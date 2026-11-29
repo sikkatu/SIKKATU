@@ -178,5 +178,10 @@ fn main() {
         };
         outs.push(Out { id: case.id.clone(), result, nanos: t0.elapsed().as_nanos() });
     }
-    println!("{}", serde_json::to_string(&json!({"crate": "i_overlay", "results": outs})).unwrap());
+    // out/geom.json must be byte-stable between x86_64 and aarch64 runs.
+    let results: Vec<Value> = outs.iter().map(|o| json!({"id": o.id, "result": o.result})).collect();
+    println!("{}", serde_json::to_string(&json!({"crate": "i_overlay", "results": results})).unwrap());
+    let times: Vec<Value> = outs.iter().map(|o| json!({"id": o.id, "nanos": o.nanos})).collect();
+    std::fs::create_dir_all("out").ok();
+    std::fs::write("out/geom.times.json", serde_json::to_string(&json!(times)).unwrap()).unwrap();
 }
