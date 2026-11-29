@@ -1,0 +1,11 @@
+[package]
+name = "sikkatu-agent"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "диалог sikkatu chat, защита текста, навыки"
+
+[dependencies]
+sikkatu-model.workspace = true
+sikkatu-llm.workspace = true
+sikkatu-ops.workspace = true

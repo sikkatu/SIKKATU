@@ -1,0 +1,13 @@
+[package]
+name = "sikkatu-plan"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "генератор планировки: шаги раздела 6, оценка вариантов, правка"
+
+[dependencies]
+sikkatu-model.workspace = true
+sikkatu-geom.workspace = true
+sikkatu-llm.workspace = true
+sikkatu-struct.workspace = true
+sikkatu-verify.workspace = true

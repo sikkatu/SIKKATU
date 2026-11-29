@@ -1,0 +1,20 @@
+[package]
+name = "sikkatu-ops"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "реестр и dispatch, ворота, журнал, транзакция, снимки, блокировка, Call и Reply"
+
+[dependencies]
+sikkatu-geom.workspace = true
+sikkatu-model.workspace = true
+sikkatu-llm.workspace = true
+sikkatu-norms.workspace = true
+sikkatu-verify.workspace = true
+sikkatu-ifc.workspace = true
+sikkatu-brief.workspace = true
+sikkatu-struct.workspace = true
+sikkatu-plan.workspace = true
+sikkatu-solve.workspace = true
+sikkatu-design.workspace = true
+sikkatu-docs.workspace = true

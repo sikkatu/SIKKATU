@@ -1,0 +1,11 @@
+[package]
+name = "sikkatu-docs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "количества, чертежи DXF, ведомости, отчёт"
+
+[dependencies]
+sikkatu-model.workspace = true
+sikkatu-geom.workspace = true
+sikkatu-llm.workspace = true

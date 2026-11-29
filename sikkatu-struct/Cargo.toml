@@ -1,0 +1,11 @@
+[package]
+name = "sikkatu-struct"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "каркас и сваи (struct.derive), нагрузки и сочетания (loads.build)"
+
+[dependencies]
+sikkatu-model.workspace = true
+sikkatu-geom.workspace = true
+sikkatu-norms.workspace = true

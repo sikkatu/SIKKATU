@@ -1,0 +1,8 @@
+[package]
+name = "sikkatu-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "бинарник sikkatu: разбор входа, actor и channel, вывод ответа"
+
+[dependencies]

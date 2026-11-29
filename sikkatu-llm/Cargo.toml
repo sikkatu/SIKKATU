@@ -1,0 +1,8 @@
+[package]
+name = "sikkatu-llm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "LlmClient (live / replay / off), llm.jsonl, структурный ответ; единственный крейт с сетью"
+
+[dependencies]
