@@ -82,7 +82,7 @@ SIKKATU 输出的是设计文件包，它**不会签字，也不提供任何认�
 
 SIKKATU 是在自建的 AI 服务器上编写的，速度不算快。捐款可以用来支付云端 AI 服务商的费用，加快开发。没有捐款，项目也会继续推进，只是更慢。
 
-**比特币（BTC）：** `YOUR_BTC_ADDRESS_HERE`
+**比特币（BTC）：** `bc1ptchy3yh0jku4k89a4vvnxz23hefha9zlf58axfvse7hxy4zqceksmqurw9`
 
 捐款完全自愿，不会换来对路线图的影响，也不构成任何交付时间的承诺。
 
