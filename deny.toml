@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# cargo-deny: лицензии зависимостей. Список разрешённых — предложение (PR 1.1);
+# любую другую лицензию добавляем только после проверки совместимости с
+# AGPL-3.0 и записи в THIRD_PARTY_NOTICES.md (решение 21).
+
+[licenses]
+version = 2
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "Unicode-3.0",
+    "MPL-2.0",
+    "CC0-1.0",
+    "LGPL-3.0",
+    "GPL-3.0",
+    "AGPL-3.0",
+]
+
+[bans]
+multiple-versions = "warn"
+wildcards = "allow"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

@@ -1,0 +1,9 @@
+[package]
+name = "sikkatu-norms"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "трейт NormPackage, реестр пакетов, пакет sp-ru (код и данные data/norms/sp-ru/)"
+
+[dependencies]
+sikkatu-model.workspace = true

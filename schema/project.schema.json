@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/sikkatu/SIKKATU/schema/project.schema.json",
+  "title": "Sikkatu project.json (заглушка PR 1.1; типы появляются в PR 1.3)",
+  "type": "object",
+  "properties": {
+    "schema_version": { "type": "string" },
+    "meta": { "type": "object" },
+    "blocks": { "type": "object" }
+  },
+  "required": ["schema_version", "meta"]
+}

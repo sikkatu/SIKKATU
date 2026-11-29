@@ -1,0 +1,47 @@
+[workspace]
+resolver = "2"
+members = [
+    "sikkatu-geom",
+    "sikkatu-model",
+    "sikkatu-llm",
+    "sikkatu-norms",
+    "sikkatu-verify",
+    "sikkatu-ifc",
+    "sikkatu-brief",
+    "sikkatu-struct",
+    "sikkatu-plan",
+    "sikkatu-solve",
+    "sikkatu-design",
+    "sikkatu-docs",
+    "sikkatu-ops",
+    "sikkatu-agent",
+    "sikkatu-api",
+    "sikkatu-cli",
+    "xtask",
+]
+exclude = ["spikes"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2021"
+license = "AGPL-3.0-or-later"
+
+[workspace.dependencies]
+sikkatu-geom = { path = "sikkatu-geom" }
+sikkatu-model = { path = "sikkatu-model" }
+sikkatu-llm = { path = "sikkatu-llm" }
+sikkatu-norms = { path = "sikkatu-norms" }
+sikkatu-verify = { path = "sikkatu-verify" }
+sikkatu-ifc = { path = "sikkatu-ifc" }
+sikkatu-brief = { path = "sikkatu-brief" }
+sikkatu-struct = { path = "sikkatu-struct" }
+sikkatu-plan = { path = "sikkatu-plan" }
+sikkatu-solve = { path = "sikkatu-solve" }
+sikkatu-design = { path = "sikkatu-design" }
+sikkatu-docs = { path = "sikkatu-docs" }
+sikkatu-ops = { path = "sikkatu-ops" }
+sikkatu-agent = { path = "sikkatu-agent" }
+sikkatu-api = { path = "sikkatu-api" }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"

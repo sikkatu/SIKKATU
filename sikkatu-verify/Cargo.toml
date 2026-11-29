@@ -1,0 +1,12 @@
+[package]
+name = "sikkatu-verify"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "ядро проверок (Check, CheckCtx, Scope), ворота по схеме, загрузчик правил, verify.all, трейт CadView"
+
+[dependencies]
+sikkatu-model.workspace = true
+sikkatu-geom.workspace = true
+sikkatu-norms.workspace = true
+sikkatu-ifc.workspace = true

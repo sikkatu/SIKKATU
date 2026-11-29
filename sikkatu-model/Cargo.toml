@@ -1,0 +1,9 @@
+[package]
+name = "sikkatu-model"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "типы блоков project.json, каноническая запись, model_hash, Issue, validate"
+
+[dependencies]
+sikkatu-geom.workspace = true

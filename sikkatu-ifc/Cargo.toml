@@ -1,0 +1,10 @@
+[package]
+name = "sikkatu-ifc"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "выпуск IFC и чтение его обратно (openbim-ifc)"
+
+[dependencies]
+sikkatu-model.workspace = true
+sikkatu-geom.workspace = true

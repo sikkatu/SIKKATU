@@ -1,0 +1,97 @@
+набор	файлы	вид	готовит	pr
+empty	tests/fixtures/empty/project.json	О	PR	1.3
+house-a	tests/fixtures/house-a/project.json tests/fixtures/house-a/inputs/geology.json tests/fixtures/house-a/inputs/local/th-{materials,piles,rebar}.json	О	партнёр, владелец, кодер	1.3
+house-b	tests/fixtures/house-b/project.json	О	кодер	1.3
+bad	tests/fixtures/bad/*	П	PR	1.3
+geom	tests/geom/cases.json	Э	кодер	1.2
+ops-catalog	tests/ops_catalog.tsv	Э	кодер	2.2
+cad	tests/cad/*.json	Р	PR	2.6
+briefs	tests/briefs/b{01..10}.txt tests/briefs/b{01..10}.brief.json	Э	владелец	3.2
+briefs-replay	tests/briefs/b{01..10}.replay.json	Р	PR	3.2
+eval-api	tests/eval/api.json	Р	PR	3.2
+sketch	tests/sketch/s{01..06}.dxf	П	владелец, кодер	3.3
+sketch-graph	tests/sketch/s01.graph.json	Э	владелец	3.3
+geology	tests/geology/g{01..05}.json	П	партнёр, кодер	3.3
+plans-b01-b06	tests/plans/b{01..06}.seed1.json	З	PR	3.5
+injection	tests/injection/{ru,en,clean}.txt	П	владелец, кодер	3.6
+chat-c01	tests/chat/c01.in tests/chat/c01.expected.jsonl	З	кодер	3.6
+chat-c01-replay	tests/chat/c01.replay.json	Р	кодер	3.6
+norms-sp	tests/norms/{materials.in,materials.expected,combinations.expected}.json	Э	партнёр	4.1
+pile-pc	tests/pile/pc{01..06}.json	Э	партнёр	4.1
+pile-sel	tests/pile/sel{01..07}.json	Э	партнёр	4.2
+house-a-struct	tests/fixtures/house-a/expected/struct.json	Э	партнёр	4.2
+house-a-loads	tests/fixtures/house-a/expected/loads.md	Э	партнёр	4.3
+site	tests/site/g0{1,2}.geojson tests/site/g0{1,2}.expected.json	Э	владелец	4.3
+site-bad	tests/site/bad-{multi,hole}.geojson	П	PR	4.3
+ref-01-10	tests/ref/ref-{01..10}/{hand.md,expected.json}	Э	партнёр	4.4
+ref-scheme	tests/ref/ref-{01..10}/{scheme.json,expected.sp}	З	PR	4.4
+house-a-runs	tests/fixtures/house-a/runs/*/input/meta.json	З	PR	4.4
+stub	tests/stub/suanpan-{hang,fail}	П	PR	4.4
+ref-xc	tests/ref/ref-{01..10}/xc.json	Р	PR	4.5
+trace	tests/trace/events.jsonl tests/trace/expected.txt	З	PR	4.7
+section-sc	tests/section/sc{01..12}.json	Э	партнёр	5.1
+section-xc	tests/section/sc{01..12}.xc.json	Р	PR	5.1
+section-lira	tests/section/lira/li*.json	Э	партнёр	5.1
+member-dc	tests/member/dc{01..08}.json	Э	партнёр	5.2
+detailing-dt	tests/detailing/dt{01..06}.json	Э	партнёр	5.3
+house-a-quantities	tests/fixtures/house-a/expected/quantities.md	Э	партнёр	5.5
+roof-rf	tests/roof/rf{01..04}.json	Э	партнёр	5.7
+brief-b08-sketch	tests/briefs/b08.dxf	Э	владелец	5.7
+plans-b08-b09	tests/plans/b0{8,9}.seed1.json	З	PR	5.7
+mutants	tests/mutants/*.json	П	кодер	5.8
+house-b-script	tests/fixtures/house-b/script.jsonl	О	кодер	5.8
+house-b-replay	tests/fixtures/house-b/house-b.replay.json	Р	PR	5.8
+ref-11-12	tests/ref/ref-{11,12}/{hand.md,expected.json}	Э	партнёр	6.1
+ref-11-12-gen	tests/ref/ref-{11,12}/{scheme.json,expected.sp}	З	PR	6.1
+ref-12-h5	tests/ref/ref-12/frozen/*.h5	Р	PR	6.1
+hazards	tests/norms/hazards.{in,expected}.json	Э	партнёр	6.2
+ds-01-03	tests/ds/ds{01..03}/{hand.md,hazards.json,expected.json}	Э	партнёр	6.2
+degenerate	tests/seismic/degenerate.json	Э	партнёр	6.2
+house-a-hazards	tests/fixtures/house-a/inputs/local/th-hazards.json	О	PR	6.2
+ds-04	tests/ds/ds04/{hand.md,hazards.json,expected.json}	Э	партнёр	6.3
+drawing	tests/drawing/{sh01,sh02,sh03,sh04,dim01,plan01}.json tests/drawing/sheets.test.json	Э	кодер	6.4
+drawing-golden	tests/drawing/plan01.expected.dxf	З	PR	6.4
+house-a-setout	tests/fixtures/house-a/expected/setout.csv	Э	партнёр	6.4
+report-units	tests/report/units_cases.json	Э	кодер	6.6
+rationale	tests/chat/rationale.replay.json	Р	кодер	6.6
+fork	tests/fork/{edit.jsonl,expected.diff.json,spans.json,house-b.changes.expected.json,quantities.expected.json}	Э	кодер	7.1
+lock	tests/lock/{decisions.jsonl,decisions.expected.json,lock01.json,lock02.json,pinwheel.json}	Э	кодер	7.2
+edit-op	tests/edit/op{01..08}.json	Э	кодер	7.3
+edits-ed	tests/edits/ed{01..06}.expected.json	Э	кодер	7.4
+eval-edit	tests/eval/edit/e{01..21}.{json,in}	Э	владелец, кодер	7.5
+eval-edit-replay	tests/eval/edit/e{01..21}.replay.json tests/eval/edit.json	Р	PR	7.5
+drawing-text	tests/drawing/{title01,scale_note,hatch01}.json	Э	PR	7.7
+cost	tests/cost/{c01,c02,bad_prices}.json	Э	кодер	7.8
+house-a-cost	tests/fixtures/house-a/expected/cost.md tests/fixtures/house-a/inputs/local/th-prices.json	Э	партнёр	7.8
+permit	tests/report/permit/pt{01..04}.{rules,verify}.json tests/report/permit/pt{01..04}.expected.md	Э	партнёр, кодер	7.8
+timings	tests/timings/{x86_64.json,tablet.json,expected.md}	Э	кодер	7.9
+acceptance	tests/acceptance.tsv	Э	PR	7.10
+mep-ifc	tests/mep/ifc/project.json	О	PR	8.2
+vendor-vi	tests/vendor/vi{01..06}/doc*.pdf tests/vendor/vi{01..06}/expected.pack.json tests/vendor/vi{01..06}/expected.review.json	Э	кодер	8.3
+vendor-replay	tests/vendor/vi{01..06}/ingest.replay.json	Р	кодер	8.3
+midea-pack	tests/vendor/midea/*.pack.json	З	партнёр	8.3
+mep-data-vendor	data/mep/vendor_required.json	Э	партнёр	8.3
+loads-ld	tests/mep/loads/ld{01..04}/*	Э	партнёр	8.4
+mep-data-loads	data/mep/loads.json data/norms/sp-ru/mep/vent.json	Э	партнёр	8.4
+vrf-vs	tests/mep/vrf/vs{01..04}/*	Э	партнёр	8.5
+mep-data-select	data/mep/{cooling_rooms,idu_rules,placement}.json	Э	партнёр	8.5
+route-rt	tests/mep/route/rt{01..08}/*	Э	кодер	8.6
+vrf-vn	tests/mep/vrf/vn{01..08}/*	Э	партнёр	8.6
+mep-data-route	data/mep/{levels,route,struct_zones,refrigerant}.json	Э	партнёр	8.6
+hydro-hy	tests/mep/hydro/hy{01..04}/*	Э	партнёр	8.7
+mep-data-dhw	data/norms/sp-ru/mep/water.json	Э	партнёр	8.7
+vent-vt	tests/mep/vent/vt{01..05}/*	Э	партнёр	8.8
+openings-op	tests/mep/openings/op{01..06}/*	Э	партнёр	8.8
+mep-data-vent	data/mep/{vent_rules,openings,sleeves,duct}.json	Э	партнёр	8.8
+house-m	tests/fixtures/house-m/project.json tests/fixtures/house-m/inputs/local/th-climate.json tests/fixtures/house-m/script.jsonl tests/fixtures/house-m/expected/mep.md	О	партнёр, кодер	8.9
+house-m-runs	tests/fixtures/house-m/runs/mep-*/*	З	PR	8.9
+mep-mutants	tests/mutants/mep/mm{01..16}.json	П	кодер	8.9
+water-wt	tests/mep/water/wt{01..06}/*	Э	партнёр	8.10
+mep-data-water	data/mep/{fixtures,water}.json	Э	партнёр	8.10
+sewer-sw	tests/mep/sewer/sw{01..05}/*	Э	партнёр	8.11
+mep-data-sewer	data/norms/sp-ru/mep/sewer.json	Э	партнёр	8.11
+house-m-water	tests/fixtures/house-m/inputs/local/th-water.json	О	партнёр	8.12
+chat-c02	tests/chat/c02.in tests/chat/c02.expected.jsonl	З	кодер	8.13
+chat-c02-replay	tests/chat/c02.replay.json	Р	кодер	8.13
+acceptance-mep	tests/acceptance_mep.tsv	Э	PR	8.14
+houses	tests/houses/*.dxf	Э	владелец	9.7

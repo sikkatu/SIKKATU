@@ -1,0 +1,8 @@
+[package]
+name = "sikkatu-geom"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "целочисленная геометрия в миллиметрах: Pt, Poly, inset, buildable, пересечения и объединения"
+
+[dependencies]
