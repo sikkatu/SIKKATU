@@ -82,7 +82,7 @@ SIKKATU produces a design package. It does **not** sign or certify anything. Bef
 
 SIKKATU is coded on a self-hosted AI server, which is not very fast. Donations let us pay cloud AI providers and speed up development. The project will keep moving without donations, only more slowly.
 
-**Bitcoin (BTC):** `YOUR_BTC_ADDRESS_HERE`
+**Bitcoin (BTC):** `bc1ptchy3yh0jku4k89a4vvnxz23hefha9zlf58axfvse7hxy4zqceksmqurw9`
 
 Donations are voluntary and do not buy influence over the roadmap or any promise of delivery dates.
 
