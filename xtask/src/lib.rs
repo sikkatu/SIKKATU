@@ -72,7 +72,7 @@ pub fn is_skipped(rel: &Path) -> bool {
     let s = rel.to_string_lossy();
     s.starts_with(".git/")
         || s.starts_with("target/")
-        || s.starts_with("third_party/")
+        || s.starts_with("third_party/") || s.contains("/target/") || s.ends_with(".log")
         || s == "LICENSE"
 }
 
