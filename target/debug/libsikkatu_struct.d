@@ -1,0 +1,1 @@
+/home/sikkatu-work/SIKKATU/target/debug/libsikkatu_struct.rlib: /home/sikkatu-work/SIKKATU/sikkatu-geom/src/lib.rs /home/sikkatu-work/SIKKATU/sikkatu-model/src/lib.rs /home/sikkatu-work/SIKKATU/sikkatu-norms/src/lib.rs /home/sikkatu-work/SIKKATU/sikkatu-struct/src/lib.rs

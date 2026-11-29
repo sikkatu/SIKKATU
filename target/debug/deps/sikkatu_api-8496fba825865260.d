@@ -1,0 +1,9 @@
+/home/sikkatu-work/SIKKATU/target/debug/deps/sikkatu_api-8496fba825865260.d: sikkatu-api/src/lib.rs Cargo.toml
+
+/home/sikkatu-work/SIKKATU/target/debug/deps/libsikkatu_api-8496fba825865260.rmeta: sikkatu-api/src/lib.rs Cargo.toml
+
+sikkatu-api/src/lib.rs:
+Cargo.toml:
+
+# env-dep:CLIPPY_ARGS=-D__CLIPPY_HACKERY__warnings__CLIPPY_HACKERY__
+# env-dep:CLIPPY_CONF_DIR

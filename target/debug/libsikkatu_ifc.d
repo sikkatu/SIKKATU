@@ -1,0 +1,1 @@
+/home/sikkatu-work/SIKKATU/target/debug/libsikkatu_ifc.rlib: /home/sikkatu-work/SIKKATU/sikkatu-geom/src/lib.rs /home/sikkatu-work/SIKKATU/sikkatu-ifc/src/lib.rs /home/sikkatu-work/SIKKATU/sikkatu-model/src/lib.rs

@@ -1,0 +1,11 @@
+[package]
+name = "sikkatu-design"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "деформационная модель сечения, подбор и конструирование арматуры, цикл подбора"
+
+[dependencies]
+sikkatu-model.workspace = true
+sikkatu-geom.workspace = true
+sikkatu-norms.workspace = true
