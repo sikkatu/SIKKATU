@@ -1,0 +1,17 @@
+arch	OK	uname -m = aarch64 (ждём aarch64)
+libc	OK	getconf GNU_LIBC_VERSION = glibc 2.39
+rustc	OK	rustc 1.100.1 (нужно не ниже 1.99)
+cargo	OK	cargo 1.100.1 (3acc79c0c 2026-11-05)
+rustup	INFO	stable-aarch64-unknown-linux-gnu (active, default);
+cc	OK	/usr/bin/cc
+make	OK	/usr/bin/make
+cmake	FAIL	cmake не найден
+git	OK	/usr/bin/git
+python3	OK	/usr/bin/python3
+libhdf5	FAIL	нет pkg-config, hdf5 не проверить
+df-home	INFO	/dev/block/dm-103 462G 178G 284G 39% /
+df-sdcard	INFO	/storage/emulated/0 462G 178G 284G 39% /sdcard
+free-m	INFO	total=15432MB available=5769MB
+nproc	INFO	nproc = 8
+probe-build	OK	сборка serde_json+httparse+ureq за 28 с (bin: 470872 байт)
+tls-net	OK	HTTP 401 (без ключа -- норм)
