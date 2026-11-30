@@ -4,24 +4,6 @@ version = 4
 
 [[package]]
 name = "i_float"
-version = "0.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "05c1bf7c09215235e94b5263120e9d7d90998d25c9dfb5ecb8fd0dee306d3453"
-dependencies = [
- "serde",
-]
-
-[[package]]
-name = "i_float"
-version = "1.16.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "813145bb0ad5b60f55cbbf3c74cdceda1c0a9d253b35c4cc36ae0df7887cb78f"
-dependencies = [
- "libm",
-]
-
-[[package]]
-name = "i_float"
 version = "5.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9ecaff1ce29bcacd72cdf581ba6fce636ef4c4e0b2da7e7846dd0137d98141e2"
@@ -41,19 +23,10 @@ version = "9.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c72f9301c5ab9d2c207a4bdfefbc0b22b7a9750816e49585d4e44904b76390c9"
 dependencies = [
- "i_float 5.0.0",
+ "i_float",
  "i_key_sort",
- "i_shape 5.0.0",
+ "i_shape",
  "i_tree",
-]
-
-[[package]]
-name = "i_shape"
-version = "1.18.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bfa9eac533d7509a8ab87672b60ac610c17240f9ea4851d26227689fdfe349c8"
-dependencies = [
- "i_float 1.16.0",
 ]
 
 [[package]]
@@ -62,7 +35,7 @@ version = "5.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fa1878f91ef7921feaf1b2346253ebc5e661878b22d5715195c1d5dcf0f20ae5"
 dependencies = [
- "i_float 5.0.0",
+ "i_float",
 ]
 
 [[package]]
@@ -111,9 +84,7 @@ dependencies = [
 name = "s-geom-probe"
 version = "0.1.0"
 dependencies = [
- "i_float 0.8.0",
  "i_overlay",
- "i_shape 1.18.0",
  "serde",
  "serde_json",
 ]
