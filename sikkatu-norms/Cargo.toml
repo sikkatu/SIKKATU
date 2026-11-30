@@ -7,3 +7,6 @@ description = "трейт NormPackage, реестр пакетов, пакет s
 
 [dependencies]
 sikkatu-model.workspace = true
+
+[lints]
+workspace = true

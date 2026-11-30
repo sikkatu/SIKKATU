@@ -49,6 +49,7 @@ pub fn glob_match(pattern: &str, path: &str) -> bool {
     match_here(pattern.as_bytes(), path.as_bytes())
 }
 
+/// Как в `glob`: `*` и `?` не заходят за `/` (то есть не выходят за один элемент пути).
 fn match_here(pat: &[u8], txt: &[u8]) -> bool {
     if pat.is_empty() {
         return txt.is_empty();
@@ -60,12 +61,21 @@ fn match_here(pat: &[u8], txt: &[u8]) -> bool {
             i += 1;
         }
         let rest = &pat[i..];
-        return (0..=txt.len()).any(|j| match_here(rest, &txt[j..]));
+        let mut j = 0;
+        loop {
+            if match_here(rest, &txt[j..]) {
+                return true;
+            }
+            if j == txt.len() || txt[j] == b'/' {
+                return false;
+            }
+            j += 1;
+        }
     }
     if txt.is_empty() {
         return false;
     }
-    if pat[0] == b'?' || pat[0] == txt[0] {
+    if (pat[0] == b'?' && txt[0] != b'/') || pat[0] == txt[0] {
         return match_here(&pat[1..], &txt[1..]);
     }
     false
@@ -82,9 +92,16 @@ pub fn expand(root: &Path, mask: &str) -> Vec<PathBuf> {
             }
             continue;
         }
-        let all = crate::walk_files(root);
-        for rel in all {
-            if glob_match(&m, &rel.to_string_lossy()) && is_nonempty_file(&root.join(&rel)) {
+        // Маска с `*`/`?` может попасть и в файл, и в каталог (`tests/fixtures/bad/*`):
+        // каталог считается найденным, если в нём на любой глубине есть непустой файл.
+        let files = crate::walk_files(root);
+        let dirs = crate::walk_dirs(root);
+        for rel in files.into_iter().chain(dirs) {
+            if !glob_match(&m, &rel.to_string_lossy()) {
+                continue;
+            }
+            let full = root.join(&rel);
+            if is_nonempty_file(&full) || (full.is_dir() && dir_has_content(&full)) {
                 out.push(rel);
             }
         }
@@ -196,4 +213,48 @@ fn walk_check(dir: &Path) -> bool {
         }
     }
     false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn star_does_not_cross_slash() {
+        assert!(glob_match("tests/a/*.json", "tests/a/x.json"));
+        assert!(!glob_match("tests/a/*.json", "tests/a/b/x.json"));
+        assert!(glob_match("tests/*/x.json", "tests/a/x.json"));
+        assert!(!glob_match("tests/*/x.json", "tests/a/b/x.json"));
+        assert!(!glob_match("tests/a?x", "tests/a/x"));
+        assert!(glob_match("tests/a?x", "tests/abx"));
+    }
+
+    #[test]
+    fn braces_and_ranges() {
+        assert_eq!(
+            expand_braces("tests/ref/ref-{01..03}/hand.md"),
+            vec![
+                "tests/ref/ref-01/hand.md",
+                "tests/ref/ref-02/hand.md",
+                "tests/ref/ref-03/hand.md"
+            ]
+        );
+        assert_eq!(
+            expand_braces("data/th-{materials,piles}.json"),
+            vec!["data/th-materials.json", "data/th-piles.json"]
+        );
+    }
+
+    #[test]
+    fn star_matches_directory_with_nested_file() {
+        let tmp = std::env::temp_dir().join(format!("xtask-glob-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        std::fs::create_dir_all(tmp.join("tests/bad/one/deep")).unwrap();
+        std::fs::write(tmp.join("tests/bad/one/deep/f.json"), "{}").unwrap();
+        std::fs::create_dir_all(tmp.join("tests/empty/dir")).unwrap();
+        assert!(!expand(&tmp, "tests/bad/*").is_empty());
+        assert!(expand(&tmp, "tests/bad/*.json").is_empty());
+        assert!(expand(&tmp, "tests/empty/*").is_empty());
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
 }

@@ -7,3 +7,6 @@ description = "типы блоков project.json, каноническая за
 
 [dependencies]
 sikkatu-geom.workspace = true
+
+[lints]
+workspace = true

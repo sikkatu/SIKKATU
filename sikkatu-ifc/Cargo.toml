@@ -8,3 +8,6 @@ description = "выпуск IFC и чтение его обратно (openbim-i
 [dependencies]
 sikkatu-model.workspace = true
 sikkatu-geom.workspace = true
+
+[lints]
+workspace = true
