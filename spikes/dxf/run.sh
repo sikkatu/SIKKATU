@@ -1,13 +1,9 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# S-DXF: сборка и прогон пробы, файл out/probe.dxf проверяется в SikkatuCAD.
-set -u
+# S-DXF: тесты (запись, чтение, сверка), затем out/probe.dxf для ручной проверки в SikkatuCAD.
+set -euo pipefail
 cd "$(dirname "$0")"
-mkdir -p out
-arch=$(uname -m)
-echo "== S-DXF on $arch =="
-t0=$(date +%s%N)
-cargo test --release 2>&1 | tail -5
-t1=$(date +%s%N)
-echo "time_total_ms=$(( (t1-t0)/1000000 ))"
-./target/release/s-dxf-probe | tee out/run.txt
+echo "== S-DXF on $(uname -m) =="
+cargo test --release
+cargo run --release --quiet | tee out_run.txt
+mkdir -p out && mv out_run.txt out/run.txt

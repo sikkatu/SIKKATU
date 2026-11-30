@@ -1,0 +1,2 @@
+per_type={"Arc": 1, "Circle": 1, "Line": 1, "LwPolyline": 1, "MText": 1, "Text": 1}
+strings=["Колонна К-1", "Спальня 12,5 м²"]
