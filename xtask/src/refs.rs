@@ -27,9 +27,16 @@ pub struct Row {
 }
 
 pub fn run(args: &[String]) -> i32 {
+    let pr_limit = match parse_pr_arg(args) {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!("refs-check: {e}");
+            eprintln!("использование: cargo xtask refs-check [--pr N.M]");
+            return 2;
+        }
+    };
     let root = crate::workspace_root();
     let phase = read_phase(&root);
-    let pr_limit = parse_pr_arg(args);
     match check_all(&root, phase, pr_limit.as_deref()) {
         Ok(missing) if missing.is_empty() => {
             println!("refs-check: все наборы на месте");
@@ -102,11 +109,7 @@ pub fn refs_tsv_problems(text: &str) -> Vec<String> {
                 row.set, row.kind
             ));
         }
-        let mut it = row.pr.split('.');
-        let (a, b) = (it.next(), it.next());
-        let ok = matches!((a, b, it.next()), (Some(a), Some(b), None)
-            if a.chars().all(|c| c.is_ascii_digit()) && !a.is_empty()
-                && b.chars().all(|c| c.is_ascii_digit()) && !b.is_empty());
+        let ok = crate::is_pr_number(&row.pr);
         if !ok {
             problems.push(format!("набор «{}»: PR «{}» не вида N.M", row.set, row.pr));
         } else if let Some(ph) = crate::pr_phase(&row.pr) {
@@ -207,13 +210,40 @@ pub fn compare_pr(a: &str, b: &str) -> std::cmp::Ordering {
     pa.cmp(&pb)
 }
 
-fn parse_pr_arg(args: &[String]) -> Option<String> {
-    let mut i = 0;
-    while i < args.len() {
-        if args[i] == "--pr" {
-            return args.get(i + 1).cloned();
+/// `Ok(None)` — аргументов нет; `Ok(Some("N.M"))` — `--pr N.M`; всё остальное — ошибка
+/// использования (код выхода 2), а не молчаливый успех.
+fn parse_pr_arg(args: &[String]) -> Result<Option<String>, String> {
+    let mut it = args.iter();
+    let mut pr = None;
+    while let Some(a) = it.next() {
+        if a != "--pr" {
+            return Err(format!("неизвестный аргумент «{a}»"));
         }
-        i += 1;
+        let value = it.next().ok_or("после --pr нужен номер вида N.M")?;
+        if !crate::is_pr_number(value) {
+            return Err(format!("--pr «{value}»: ждём номер вида N.M, например 1.3"));
+        }
+        pr = Some(value.clone());
     }
-    None
+    Ok(pr)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn v(a: &[&str]) -> Vec<String> {
+        a.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn pr_arg_is_strict() {
+        assert_eq!(parse_pr_arg(&v(&[])), Ok(None));
+        assert_eq!(parse_pr_arg(&v(&["--pr", "1.3"])), Ok(Some("1.3".into())));
+        assert!(parse_pr_arg(&v(&["--pr"])).is_err());
+        assert!(parse_pr_arg(&v(&["--pr", "abc"])).is_err());
+        assert!(parse_pr_arg(&v(&["--pr", "1.2.3"])).is_err());
+        assert!(parse_pr_arg(&v(&["--pr", "1."])).is_err());
+        assert!(parse_pr_arg(&v(&["1.3"])).is_err());
+    }
 }

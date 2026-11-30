@@ -36,23 +36,7 @@ pub fn run(args: &[String]) -> i32 {
 }
 
 fn parse_pr_arg(args: &[String]) -> Option<String> {
-    let mut i = 0;
-    while i < args.len() {
-        if args[i] == "--pr" {
-            if let Some(s) = args.get(i + 1) {
-                let mut it = s.split('.');
-                let (a, b, c) = (it.next(), it.next(), it.next());
-                let ok = matches!((a, b, c), (Some(a), Some(b), None)
-                    if !a.is_empty() && !b.is_empty()
-                        && a.chars().all(|ch| ch.is_ascii_digit())
-                        && b.chars().all(|ch| ch.is_ascii_digit()));
-                if ok {
-                    return Some(s.clone());
-                }
-            }
-            return None;
-        }
-        i += 1;
-    }
-    None
+    let i = args.iter().position(|a| a == "--pr")?;
+    let value = args.get(i + 1)?;
+    crate::is_pr_number(value).then(|| value.clone())
 }

@@ -9,3 +9,6 @@ description = "каркас и сваи (struct.derive), нагрузки и с�
 sikkatu-model.workspace = true
 sikkatu-geom.workspace = true
 sikkatu-norms.workspace = true
+
+[lints]
+workspace = true

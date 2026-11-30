@@ -74,3 +74,77 @@ fn license_headers() {
         missing.join("\n")
     );
 }
+
+/// PR 1.1: каталоги `data/`, `schema/`, `tests/` и `third_party/` существуют.
+#[test]
+fn required_dirs_exist() {
+    let root = root();
+    for d in ["data", "schema", "tests", "third_party"] {
+        assert!(
+            root.join(d).is_dir(),
+            "нет каталога {d}/ (git не хранит пустые каталоги: положите .gitkeep)"
+        );
+    }
+}
+
+/// PR 1.1: у каждого крейта своя строка в `[workspace.members]`, и она одна из шестнадцати + `xtask`.
+#[test]
+fn workspace_members_are_the_sixteen_crates_and_xtask() {
+    let text = std::fs::read_to_string(root().join("Cargo.toml")).unwrap();
+    let members: Vec<&str> = text
+        .lines()
+        .map(str::trim)
+        .filter(|l| l.starts_with('"') && l.ends_with("\","))
+        .map(|l| l.trim_matches(|c| c == '"' || c == ','))
+        .collect();
+    let mut expected: Vec<String> = [
+        "geom", "model", "llm", "norms", "verify", "ifc", "brief", "struct", "plan", "solve",
+        "design", "docs", "ops", "agent", "api", "cli",
+    ]
+    .iter()
+    .map(|n| format!("sikkatu-{n}"))
+    .collect();
+    expected.push("xtask".into());
+    let mut got: Vec<String> = members.iter().map(|s| s.to_string()).collect();
+    got.sort();
+    expected.sort();
+    assert_eq!(got, expected);
+}
+
+/// Бинарник называется `sikkatu` (раздел 3, таблица крейтов: `sikkatu-cli`).
+#[test]
+fn cli_binary_is_named_sikkatu() {
+    let text = std::fs::read_to_string(root().join("sikkatu-cli/Cargo.toml")).unwrap();
+    assert!(text.contains("[[bin]]") && text.contains("name = \"sikkatu\""));
+}
+
+/// Каждый крейт берёт общие правила линтов из `[workspace.lints]`.
+#[test]
+fn every_member_inherits_workspace_lints() {
+    let root = root();
+    for entry in std::fs::read_dir(&root).unwrap().flatten() {
+        let name = entry.file_name().to_string_lossy().to_string();
+        if !(name.starts_with("sikkatu-") || name == "xtask") {
+            continue;
+        }
+        let m = std::fs::read_to_string(entry.path().join("Cargo.toml")).unwrap();
+        assert!(
+            m.contains("[lints]") && m.contains("workspace = true"),
+            "{name}: нет [lints] workspace = true"
+        );
+    }
+}
+
+/// `refs-check` с неверным `--pr` — ошибка использования (код 2), а не тихий успех.
+#[test]
+fn refs_check_rejects_bad_pr_argument() {
+    for args in [
+        vec!["--pr"],
+        vec!["--pr", "abc"],
+        vec!["--pr", "1.2.3"],
+        vec!["1.3"],
+    ] {
+        let args: Vec<String> = args.into_iter().map(String::from).collect();
+        assert_eq!(xtask::refs::run(&args), 2, "{args:?}");
+    }
+}

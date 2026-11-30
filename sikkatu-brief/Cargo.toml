@@ -9,3 +9,6 @@ description = "бриф и участок, эскиз DXF и журнал скв
 sikkatu-model.workspace = true
 sikkatu-geom.workspace = true
 sikkatu-llm.workspace = true
+
+[lints]
+workspace = true
