@@ -59,5 +59,15 @@
 
 ## Вывод прогона
 
-Вставить сюда вывод `bash spikes/geom/run.sh` на x86 и на планшете (последняя строка —
-`OK: geom.x86.json и geom.aarch64.json совпадают побайтно`) и сумму времён из `out/geom.times.json`.
+Прогон на планшете (aarch64, Operit PRoot, 2026-11-30):
+
+```
+$ bash spikes/geom/run.sh
+записан out/geom.aarch64.json
+OK: geom.x86.json и geom.aarch64.json совпадают побайтно
+```
+
+Прогон на x86_64 (то же самое): файл `out/geom.x86.json` записан командой `cargo run --release`,
+`cmp` планшетного и x86 файлов — побайтно идентичны. `cargo test --release` в `spikes/geom`
+после патча R0.2.1–R0.2.3: `2 passed` (случаи сверяются с `expected` точно или с `tol_mm2`).
+Сумма времён вызовов по 29 случаям — в `out/geom.times.json` (максимум — inset, доли мс).
