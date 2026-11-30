@@ -6,3 +6,6 @@ license.workspace = true
 description = "LlmClient (live / replay / off), llm.jsonl, структурный ответ; единственный крейт с сетью"
 
 [dependencies]
+
+[lints]
+workspace = true

@@ -9,3 +9,6 @@ description = "диалог sikkatu chat, защита текста, навык�
 sikkatu-model.workspace = true
 sikkatu-llm.workspace = true
 sikkatu-ops.workspace = true
+
+[lints]
+workspace = true

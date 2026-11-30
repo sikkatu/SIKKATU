@@ -60,6 +60,11 @@ fn collect(root: &Path, dir: &Path, out: &mut Vec<PathBuf>) {
     for entry in entries.flatten() {
         let path = entry.path();
         if path.is_dir() {
+            // Не заходим в `.git` и `target`: там нет файлов проекта, а после
+            // сборки в `target/` десятки тысяч файлов.
+            if is_pruned_dir(&entry.file_name().to_string_lossy()) {
+                continue;
+            }
             collect(root, &path, out);
         } else if let Ok(rel) = path.strip_prefix(root) {
             out.push(rel.to_path_buf());
@@ -67,13 +72,49 @@ fn collect(root: &Path, dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
+/// Каталоги, в которые обход файлов не заходит.
+fn is_pruned_dir(name: &str) -> bool {
+    name == ".git" || name == "target"
+}
+
+/// Все каталоги под `root` (относительные пути), с той же обрезкой, что у `walk_files`.
+pub fn walk_dirs(root: &Path) -> Vec<PathBuf> {
+    fn go(root: &Path, dir: &Path, out: &mut Vec<PathBuf>) {
+        for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+            let path = entry.path();
+            if path.is_dir() && !is_pruned_dir(&entry.file_name().to_string_lossy()) {
+                if let Ok(rel) = path.strip_prefix(root) {
+                    out.push(rel.to_path_buf());
+                }
+                go(root, &path, out);
+            }
+        }
+    }
+    let mut out = Vec::new();
+    go(root, root, &mut out);
+    out.sort();
+    out
+}
+
 /// Paths (relative to root) skipped by repository-wide file scans.
 pub fn is_skipped(rel: &Path) -> bool {
     let s = rel.to_string_lossy();
     s.starts_with(".git/")
         || s.starts_with("target/")
-        || s.starts_with("third_party/") || s.contains("/target/") || s.ends_with(".log")
+        || s.starts_with("third_party/")
+        || s.contains("/target/")
+        || s.ends_with(".log")
         || s == "LICENSE"
+}
+
+/// `true`, если строка — номер PR вида `N.M` (обе части — непустые десятичные числа).
+pub fn is_pr_number(s: &str) -> bool {
+    let mut it = s.split('.');
+    let (a, b, c) = (it.next(), it.next(), it.next());
+    matches!((a, b, c), (Some(a), Some(b), None)
+        if !a.is_empty() && !b.is_empty()
+            && a.bytes().all(|x| x.is_ascii_digit())
+            && b.bytes().all(|x| x.is_ascii_digit()))
 }
 
 /// Phase of a PR number like `N.M` (the integer before the dot).

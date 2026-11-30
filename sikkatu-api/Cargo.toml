@@ -7,3 +7,6 @@ description = "HTTP и MCP"
 
 [dependencies]
 sikkatu-ops.workspace = true
+
+[lints]
+workspace = true

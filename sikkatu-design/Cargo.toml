@@ -9,3 +9,6 @@ description = "деформационная модель сечения, под�
 sikkatu-model.workspace = true
 sikkatu-geom.workspace = true
 sikkatu-norms.workspace = true
+
+[lints]
+workspace = true

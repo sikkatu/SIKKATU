@@ -18,3 +18,6 @@ sikkatu-plan.workspace = true
 sikkatu-solve.workspace = true
 sikkatu-design.workspace = true
 sikkatu-docs.workspace = true
+
+[lints]
+workspace = true

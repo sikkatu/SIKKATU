@@ -10,3 +10,6 @@ sikkatu-model.workspace = true
 sikkatu-geom.workspace = true
 sikkatu-norms.workspace = true
 sikkatu-ifc.workspace = true
+
+[lints]
+workspace = true
