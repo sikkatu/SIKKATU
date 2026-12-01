@@ -1,25 +1,26 @@
-# S-DXF: чертежи через `acadrust`
+# S-DXF: drawings through `acadrust`
 
-Прогон: `bash spikes/dxf/run.sh` (сначала `cargo test --release`, затем `out/probe.dxf` и `out/run.txt`).
-Лицензия пакета `acadrust` `=0.5.5` — MPL-2.0 (совместима с AGPL-3.0, разрешена в `deny.toml`).
+Run: `bash spikes/dxf/run.sh` (first `cargo test --release`, then `out/probe.dxf` and `out/run.txt`).
+Licence of `acadrust` `=0.5.5` is MPL-2.0 (compatible with AGPL-3.0, allow-listed in `deny.toml`).
 
-## Что проверено тестом (`tests/roundtrip.rs`: запись → файл → чтение → сверка)
+## Covered by the test (`tests/roundtrip.rs`: write - file - read back - compare)
 
-| Элемент | Результат |
+| Item | Result |
 | --- | --- |
-| Запись AC1027 (`DxfVersion::AC1027`) | да |
-| `Line`, `Arc`, `Circle`, `LwPolyline` | число объектов по типам после чтения то же |
-| `Text` и `MText` с кириллицей («Колонна К-1», «Спальня 12,5 м²») | строки после чтения побайтно те же |
-| Слои `SKT_WALLS` (красный) и `SKT_TEXT` (белый) | слои есть в таблице прочитанного файла, на них лежат 4 и 2 объекта |
+| AC1027 write (`DxfVersion::AC1027`) | yes |
+| `Line`, `Arc`, `Circle`, `LwPolyline` | entity counts per type match after read-back |
+| `Text` and `MText` with Cyrillic | strings byte-identical after read-back |
+| Layers `SKT_WALLS` (red) and `SKT_TEXT` (white) | both layers survive the round trip and hold 4 and 2 entities on them |
 
-## Не сделано (шесть тестов с `#[ignore]` в `tests/roundtrip.rs`; PR 0.3 не принят, пока они не зелёные)
+## Not done (six `#[ignore]` tests in `tests/roundtrip.rs`; PR 0.3 is not accepted until all of them are green)
 
-Тип линии слоя; `Hatch` (узор и заливка); линейный `Dimension`; блок и `Insert`; `Table`; лист (layout) с
-видовым экраном 1:50. Ручная проверка на планшете в SikkatuCAD (кириллица, число на размере,
-штриховка, слои, лист с видовым экраном, снимки экрана в `spikes/dxf/shots/`) — после этого.
+Layer line type; `Hatch` (pattern and solid); linear `Dimension`; block and `Insert`; `Table`;
+a layout with a viewport at 1:50. Manual check of `out/probe.dxf` on the tablet in SikkatuCAD
+(Cyrillic text, dimension value, hatch, layers, the viewport sheet, screenshots into
+`spikes/dxf/shots/`) comes after those are done.
 
-## Решение
+## Decision
 
-Не принято: нужны все элементы из списка выше. Решения по «Правилам чертежей» раздела 10 (версия DXF,
-один файл на лист, геометрия 1:1 в модели, стиль текста для кириллицы, листы или только пространство
-модели) записать здесь отдельными строками после прогона.
+Not accepted yet: all elements from the list above must pass first. Decisions on the drawing
+conventions (DXF version, one file per sheet, geometry at 1:1 in model space, text style for
+Cyrillic, paper layouts or model space only) are recorded here line by line after the run.

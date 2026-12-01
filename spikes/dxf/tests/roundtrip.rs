@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! Приёмка PR 0.3: `cargo test --release` пишет лист, читает обратно и сверяет всё.
+//! PR 0.3 acceptance: `cargo test --release` writes the sheet, reads it back
+//! and compares everything.
 use acadrust::entities::EntityType;
 use s_dxf_probe::*;
 use std::collections::BTreeMap;
@@ -9,11 +10,11 @@ fn roundtrip() -> acadrust::document::CadDocument {
     let path = std::env::temp_dir().join(format!("s-dxf-probe-{}.dxf", std::process::id()));
     acadrust::DxfWriter::new(&doc)
         .write_to_file(&path)
-        .expect("запись");
+        .expect("write");
     let back = acadrust::DxfReader::from_file(&path)
-        .expect("открытие")
+        .expect("open")
         .read()
-        .expect("чтение");
+        .expect("read");
     let _ = std::fs::remove_file(&path);
     back
 }
@@ -66,7 +67,7 @@ fn layers_with_colors_are_in_the_file_and_used() {
     for want in [LAYER_WALLS, LAYER_TEXT] {
         assert!(
             layers.iter().any(|n| n == want),
-            "слоя {want} нет в файле: {layers:?}"
+            "layer {want} not found in file: {layers:?}"
         );
     }
     let on_walls = back
@@ -80,55 +81,56 @@ fn layers_with_colors_are_in_the_file_and_used() {
     assert_eq!((on_walls, on_text), (4, 2));
 }
 
-// Остальные элементы PR 0.3. Каждый тест снимается с `#[ignore]` вместе с кодом в
-// `build_probe_doc` (или в отдельной функции): тест читает файл обратно и сверяет число
-// объектов этого типа, слой и ключевые поля. Подсказки по API `acadrust` 0.5.5 — рядом.
+// Remaining PR 0.3 elements. Each test is un-`#[ignore]`d together with the code
+// in `build_probe_doc` (or a helper): the test reads the file back and compares
+// this entity type count, layer, and key fields. `acadrust` 0.5.5 API hints below.
 
 #[test]
-#[ignore = "PR 0.3: не сделано — тип линии слоя"]
+#[ignore = "PR 0.3: not done - layer line type"]
 fn layer_has_linetype() {
-    // Слою: `layer.line_type = "DASHED".into()`; сам тип добавить в `doc.line_types`
-    // (`acadrust::tables::LineType::new("DASHED")` + элементы штриха) до добавления слоя.
+    // Layer: `layer.line_type = "DASHED".into()`; the type itself goes to `doc.line_types`
+    // (`acadrust::tables::LineType::new("DASHED")` plus dash elements) before adding the layer.
     todo!()
 }
 
 #[test]
-#[ignore = "PR 0.3: не сделано — Hatch (узор и заливка)"]
+#[ignore = "PR 0.3: not done - Hatch (pattern and solid)"]
 fn hatch_pattern_and_solid() {
-    // `acadrust::entities::Hatch` (src/entities/hatch.rs): `HatchPattern::solid()` для заливки,
-    // `HatchPattern::new("ANSI31")` + `add_line` для узора; контур — `BoundaryPath::add_edge`.
+    // `acadrust::entities::Hatch` (src/entities/hatch.rs): `HatchPattern::solid()` for solid fill,
+    // `HatchPattern::new("ANSI31")` + `add_line` for a pattern; boundary - `BoundaryPath::add_edge`.
     todo!()
 }
 
 #[test]
-#[ignore = "PR 0.3: не сделано — линейный размер (Dimension)"]
+#[ignore = "PR 0.3: not done - linear Dimension"]
 fn linear_dimension_value_equals_measured() {
-    // `acadrust::entities::dimension` (линейный размер от двух точек); сверить прочитанное
-    // измеренное значение с расстоянием между точками (в мм), а не только факт наличия.
+    // `acadrust::entities::dimension` (linear dimension from two points); compare the read
+    // measurement with the distance between the points (in mm), not just its presence.
     todo!()
 }
 
 #[test]
-#[ignore = "PR 0.3: не сделано — блок и Insert"]
+#[ignore = "PR 0.3: not done - block and Insert"]
 fn block_and_insert() {
-    // `Insert::new("ИМЯ_БЛОКА", Vector3)` (src/entities/insert.rs); блок — через
-    // `doc.block_records` и сущности блока. Проверить, что Insert после чтения ссылается на блок.
+    // `Insert::new("BLOCK_NAME", Vector3)` (src/entities/insert.rs); the block is defined via
+    // `doc.block_records` and block entities. Check that the Insert still references the block
+    // after read-back.
     todo!()
 }
 
 #[test]
-#[ignore = "PR 0.3: не сделано — Table"]
+#[ignore = "PR 0.3: not done - Table"]
 fn table_entity() {
-    // `acadrust::entities::Table` (src/entities/table.rs): ячейки с кириллицей; сверить строки.
+    // `acadrust::entities::Table` (src/entities/table.rs): cells with non-ASCII text; compare strings.
     todo!()
 }
 
 #[test]
-#[ignore = "PR 0.3: не сделано — лист (layout) с видовым экраном 1:50"]
+#[ignore = "PR 0.3: not done - layout with viewport at 1:50"]
 fn layout_with_viewport_scale_1_to_50() {
-    // `doc.add_layout("A3")`, затем `doc.add_entity_to_layout(EntityType::Viewport(vp), "A3")`;
-    // `Viewport::with_size(center, width, height)` (src/entities/viewport.rs) и масштаб 1:50.
-    // Проверить после чтения: лист есть, видовой экран на нём, масштаб равен 1:50.
+    // `doc.add_layout("A3")`, then `doc.add_entity_to_layout(EntityType::Viewport(vp), "A3")`;
+    // `Viewport::with_size(center, width, height)` (src/entities/viewport.rs) and the 1:50 scale.
+    // Check after read-back: the layout exists, the viewport sits on it, scale equals 1:50.
     todo!()
 }
 

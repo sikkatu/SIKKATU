@@ -1,5 +1,5 @@
 {
-  "_comment": "Случаи для спайка S-GEOM (PR 0.2): ответы посчитаны вручную, координаты в мм.",
+  "_comment": "Cases for the S-GEOM probe (PR 0.2): answers are hand-computed, coordinates in mm.",
   "cases": [
     {
       "id": "rect-01",
@@ -197,7 +197,7 @@
       ],
       "expected": {
         "closed": true,
-        "note": "список точек замкнут явно"
+        "note": "the point list is explicitly closed"
       }
     },
     {
@@ -219,7 +219,7 @@
       ],
       "expected": {
         "closed": false,
-        "note": "список точек не замкнут явно"
+        "note": "the point list is not closed explicitly"
       }
     },
     {
@@ -362,7 +362,7 @@
       "offset_mm": 100,
       "expected": {
         "area_mm2": 14040000,
-        "note": "острые углы (Miter): 5800*1800 + 1800*2000; вручную"
+        "note": "sharp corners (Miter): 5800*1800 + 1800*2000; hand-computed"
       }
     },
     {
@@ -396,7 +396,7 @@
       ],
       "expected": {
         "area_mm2": 13190000,
-        "note": "низ 100, право 100, две стороны выемки 0, верх 500, лево 300; вручную: 5600*1900 + 1700*1500"
+        "note": "bottom 100, right 100, the two notch sides 0, top 500, left 300; hand-computed: 5600*1900 + 1700*1500"
       },
       "edge_offsets_mm": [
         100,
@@ -431,7 +431,7 @@
       "expected": {
         "area_mm2": 32773467,
         "tol_mm2": 5000,
-        "note": "пересечение четырёх полуплоскостей, вручную: 7250*(4000-350*sqrt(17)/4-150)+(7750^2-500^2)/8 = 32 773 467; допуск 5000: смещение косой стороны округляется до целого мм (0,5 мм * 8246 мм)"
+        "note": "intersection of four half-planes, hand-computed: 7250*(4000-350*sqrt(17)/4-150)+(7750^2-500^2)/8 = 32 773 467; tolerance 5000: the slanted side offset rounds to whole mm (0.5 mm * 8246 mm)"
       },
       "edge_offsets_mm": [
         150,
@@ -771,7 +771,7 @@
       "offset_mm": 150,
       "expected": {
         "area_mm2": 0,
-        "note": "контур разваливается — пустой результат"
+        "note": "the contour collapses - empty result"
       }
     },
     {
@@ -805,7 +805,7 @@
       ],
       "expected": {
         "self_intersects": true,
-        "note": "контур касается сам себя в вершине (2000, 2000)"
+        "note": "the contour touches itself at vertex (2000, 2000)"
       }
     },
     {
@@ -839,7 +839,7 @@
       ],
       "expected": {
         "self_intersects": true,
-        "note": "вершина (2000, 0) лежит на стороне (0, 0)-(4000, 0)"
+        "note": "vertex (2000, 0) lies on the side (0, 0)-(4000, 0)"
       }
     },
     {
@@ -877,7 +877,7 @@
       ],
       "expected": {
         "self_intersects": true,
-        "note": "стороны (0, 0)-(4000, 0) и (1000, 0)-(0, 0) накладываются"
+        "note": "sides (0, 0)-(4000, 0) and (1000, 0)-(0, 0) overlap"
       }
     },
     {
