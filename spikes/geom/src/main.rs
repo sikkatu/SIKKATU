@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Проба S-GEOM (PR 0.2): печатает результаты случаев в stdout, времена — в out/geom.times.json.
+// S-GEOM probe (PR 0.2): prints case results to stdout, timings to out/geom.times.json.
 use s_geom_probe::{compute, load_cases};
 use serde_json::{json, Value};
 
@@ -13,7 +13,7 @@ fn main() {
         times.push(json!({"id": case.id, "nanos": t0.elapsed().as_nanos() as u64}));
         results.push(json!({"id": case.id, "result": result}));
     }
-    // stdout должен совпадать побайтно между x86_64 и aarch64 (времена вынесены отдельно).
+    // stdout must match byte for byte between x86_64 and aarch64 (timings kept aside).
     println!(
         "{}",
         serde_json::to_string(&json!({"crate": "i_overlay", "results": results})).unwrap()

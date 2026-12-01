@@ -1,2 +1,2 @@
-suanpan.rev — коммит suanPan для сборки в CI (раздел 7, CI rule 4).
-xc.rev — коммит XC, записывает PR 4.5 (cargo xtask xc-refresh).
+suanpan.rev - the suanPan commit that CI builds.
+xc.rev - the XC commit, recorded by PR 4.5 (cargo xtask xc-refresh).

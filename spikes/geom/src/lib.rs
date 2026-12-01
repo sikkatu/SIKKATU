@@ -26,7 +26,8 @@ pub struct Case {
     pub edge_offsets_mm: Option<Vec<i64>>,
     #[serde(default)]
     pub pt: Option<[i64; 2]>,
-    /// Ответ, посчитанный вручную (поля сравниваются с `result`; `note` и `tol_mm2` служебные).
+    /// Hand-computed expected answer (fields compared against `result`;
+    /// `note` and `tol_mm2` are auxiliary).
     pub expected: Value,
 }
 
@@ -53,14 +54,14 @@ fn is_closed(poly: &[[i64; 2]]) -> bool {
     false
 }
 
-/// Знак ориентации тройки точек: 1, 0 или -1 (результат в `i128`: без переполнения).
+/// Orientation sign of a point triple: 1, 0 or -1 (computed in `i128`, no overflow).
 fn orient(a: &[i64; 2], b: &[i64; 2], c: &[i64; 2]) -> i32 {
     let v = (b[0] - a[0]) as i128 * (c[1] - a[1]) as i128
         - (b[1] - a[1]) as i128 * (c[0] - a[0]) as i128;
     v.signum() as i32
 }
 
-/// Точка `p`, лежащая на прямой `ab`, находится внутри отрезка `ab` (включая концы).
+/// Point `p` lying on the line through `ab` is inside segment `ab` (endpoints included).
 fn within(a: &[i64; 2], b: &[i64; 2], p: &[i64; 2]) -> bool {
     p[0] >= a[0].min(b[0])
         && p[0] <= a[0].max(b[0])
@@ -68,7 +69,7 @@ fn within(a: &[i64; 2], b: &[i64; 2], p: &[i64; 2]) -> bool {
         && p[1] <= a[1].max(b[1])
 }
 
-/// Отрезки `ab` и `cd` имеют хотя бы одну общую точку (касание и наложение считаются).
+/// Segments `ab` and `cd` share at least one point (touching and overlap count).
 fn segments_touch(a: &[i64; 2], b: &[i64; 2], c: &[i64; 2], d: &[i64; 2]) -> bool {
     let (o1, o2, o3, o4) = (
         orient(a, b, c),
@@ -85,9 +86,9 @@ fn segments_touch(a: &[i64; 2], b: &[i64; 2], c: &[i64; 2], d: &[i64; 2]) -> boo
         || (o4 == 0 && within(c, d, b))
 }
 
-/// Контур пересекает сам себя: пересечение, касание вершиной о сторону, наложение
-/// коллинеарных сторон. Соседние стороны имеют общую вершину; они «пересекаются», только
-/// если идут из неё в одну сторону по одной прямой (наложение).
+/// The contour crosses itself: an intersection, a vertex touching a side, or an
+/// overlap of collinear sides. Adjacent sides share a vertex; they "cross" only
+/// when they run from it in the same direction along one line (overlap).
 fn self_intersects(poly: &[[i64; 2]]) -> bool {
     let n = poly.len();
     if n < 4 {
@@ -98,7 +99,7 @@ fn self_intersects(poly: &[[i64; 2]]) -> bool {
         for j in (i + 1)..n {
             let (c, d) = (poly[j], poly[(j + 1) % n]);
             if j == i + 1 || (i == 0 && j == n - 1) {
-                // общая вершина: `b == c` (j = i + 1) или `a == d` (замыкающая пара)
+                // shared vertex: `b == c` (j = i + 1) or `a == d` (wrap-around pair)
                 let (shared, p, q) = if j == i + 1 { (b, a, d) } else { (a, b, c) };
                 let (v1, v2) = (
                     (p[0] - shared[0], p[1] - shared[1]),
@@ -128,7 +129,7 @@ fn isqrt(n: i128) -> i128 {
     x
 }
 
-/// Деление с округлением к ближайшему целому (половина — от нуля).
+/// Division with rounding to the nearest integer (halves away from zero).
 fn div_round(a: i128, b: i128) -> i128 {
     let half = b / 2;
     if a >= 0 {
@@ -138,10 +139,10 @@ fn div_round(a: i128, b: i128) -> i128 {
     }
 }
 
-/// Участок минус полосы вдоль каждой стороны: у стороны i своя ширина offs[i] (мм,
-/// по нормали внутрь). Контур должен идти против часовой стрелки.
+/// Plot minus the strips along every side: side i has width offs[i] (mm, along
+/// the inward normal). The contour must go counter-clockwise.
 fn buildable_edges(poly: &[[i64; 2]], offs: &[i64]) -> Vec<Vec<Vec<Pt>>> {
-    assert_eq!(poly.len(), offs.len(), "по одному отступу на сторону");
+    assert_eq!(poly.len(), offs.len(), "one offset per side");
     let n = poly.len();
     let mut bands: Vec<Vec<Pt>> = Vec::new();
     for i in 0..n {
@@ -152,7 +153,7 @@ fn buildable_edges(poly: &[[i64; 2]], offs: &[i64]) -> Vec<Vec<Vec<Pt>>> {
         }
         let (dx, dy) = ((b[0] - a[0]) as i128, (b[1] - a[1]) as i128);
         let len = isqrt(dx * dx + dy * dy);
-        // внутренняя нормаль для контура против часовой стрелки: (-dy, dx) / len
+        // inward normal for a counter-clockwise contour: (-dy, dx) / len
         let (ox, oy) = (
             div_round(-dy * d, len) as i64,
             div_round(dx * d, len) as i64,
@@ -164,8 +165,8 @@ fn buildable_edges(poly: &[[i64; 2]], offs: &[i64]) -> Vec<Vec<Vec<Pt>>> {
             [a[0] + ox, a[1] + oy],
         ]));
     }
-    // полосы идут против часовой стрелки только если контур такой; порядок обхода
-    // полосы (a, b, b+n, a+n) — против часовой стрелки при внутренней нормали слева
+    // Strips run counter-clockwise only when the contour does; the (a, b, b+n, a+n)
+    // walk order stays counter-clockwise when the inward normal is on the left
     let site = to_pts(poly);
     let mut cut: Vec<Vec<Pt>> = Vec::new();
     for band in bands {
@@ -190,7 +191,7 @@ fn shapes_total_area(shapes: &Vec<Vec<Vec<Pt>>>) -> i64 {
     total
 }
 
-/// Считает один случай; ответ — те же поля, что в `expected`.
+/// Computes one case; the answer carries the same fields as `expected`.
 pub fn compute(case: &Case) -> Value {
     match case.op.as_str() {
         "signed_area" => json!({"area_mm2": signed_area2(&case.poly)}),
@@ -233,15 +234,15 @@ pub fn compute(case: &Case) -> Value {
     }
 }
 
-/// Читает `cases.json` (рядом с `Cargo.toml`).
+/// Reads `cases.json` (next to `Cargo.toml`).
 pub fn load_cases() -> Vec<Case> {
     let raw = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/cases.json"))
-        .expect("нет cases.json");
+        .expect("no cases.json");
     let v: Value = serde_json::from_str(&raw).unwrap();
     serde_json::from_value(v["cases"].clone()).unwrap()
 }
 
-/// Сверка с ручным ответом: числа — точно или с допуском `tol_mm2`, остальное — точно.
+/// Comparison with the hand-computed answer: numbers exact or within `tol_mm2`, the rest exact.
 pub fn matches_expected(result: &Value, expected: &Value) -> bool {
     let tol = expected["tol_mm2"].as_i64().unwrap_or(0);
     expected.as_object().unwrap().iter().all(|(k, v)| {

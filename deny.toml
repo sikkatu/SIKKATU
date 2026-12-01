@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# cargo-deny: лицензии зависимостей. Список разрешённых — предложение (PR 1.1);
-# любую другую лицензию добавляем только после проверки совместимости с
-# AGPL-3.0 и записи в THIRD_PARTY_NOTICES.md (решение 21).
+# cargo-deny: dependency licences. The allow-list is a proposal (PR 1.1);
+# add any other licence only after checking AGPL-3.0 compatibility and
+# recording it in THIRD_PARTY_NOTICES.md.
 
 [licenses]
 version = 2
@@ -15,8 +15,8 @@ allow = [
     "Unicode-3.0",
     "MPL-2.0",
     "CC0-1.0",
-    # Современные SPDX-идентификаторы. Старые «GPL-3.0», «LGPL-3.0», «AGPL-3.0» — это
-    # только «-only»: они НЕ покрывают «AGPL-3.0-or-later» у самих крейтов проекта.
+    # Modern SPDX identifiers. The old "GPL-3.0", "LGPL-3.0", "AGPL-3.0" spellings
+    # mean "-only" and do NOT cover "AGPL-3.0-or-later" used by the project crates.
     "LGPL-3.0-only",
     "LGPL-3.0-or-later",
     "GPL-3.0-only",
@@ -24,7 +24,7 @@ allow = [
     "AGPL-3.0-only",
     "AGPL-3.0-or-later",
 ]
-# Пока зависимостей нет, часть разрешённых лицензий не встречается: это не ошибка.
+# While there are no dependencies some allow-listed licences stay unused: not an error.
 unused-allowed-license = "allow"
 
 [bans]

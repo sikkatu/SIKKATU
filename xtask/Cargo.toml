@@ -3,7 +3,7 @@ name = "xtask"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "служебные команды cargo xtask: schema, tablet-report, refs-check"
+description = "cargo xtask helper commands: schema, tablet-report, refs-check"
 
 [dependencies]
 

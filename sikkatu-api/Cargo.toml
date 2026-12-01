@@ -3,7 +3,7 @@ name = "sikkatu-api"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "HTTP и MCP"
+description = "HTTP and MCP"
 
 [dependencies]
 sikkatu-ops.workspace = true

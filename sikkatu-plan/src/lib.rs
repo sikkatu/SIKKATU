@@ -1,2 +1,2 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Пустая заготовка крейта sikkatu-plan; содержимое добавляют PR по мере фаз.
+// Placeholder crate sikkatu-plan; PRs fill it in as phases progress.

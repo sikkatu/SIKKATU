@@ -19,7 +19,7 @@ fn run(args: Vec<String>) -> i32 {
         Some("tablet-report") => xtask::tablet::run(&rest),
         Some("refs-check") => xtask::refs::run(&rest),
         Some(other) => {
-            eprintln!("xtask: неизвестная команда «{other}»");
+            eprintln!("xtask: unknown command {other:?}");
             print_help();
             2
         }
@@ -27,15 +27,13 @@ fn run(args: Vec<String>) -> i32 {
 }
 
 fn print_help() {
-    println!("cargo xtask — служебные команды Sikkatu");
+    println!("cargo xtask - Sikkatu helper commands");
     println!();
     println!(
-        "  schema [--check]         строит schema/project.schema.json из типов (PR 1.1: заглушка)"
+        "  schema [--check]         build schema/project.schema.json from types (placeholder until PR 1.3)"
     );
+    println!("  tablet-report --pr N.M   run tablet commands of PR N.M and write the report");
     println!(
-        "  tablet-report --pr N.M   отчёт команд пометки «планшет» для PR N.M (PR 1.1: заглушка)"
-    );
-    println!(
-        "  refs-check [--pr N.M]    сверяет реестр наборов tests/refs.tsv с файлами (раздел 17)"
+        "  refs-check [--pr N.M]    verify the reference sets in tests/refs.tsv against the files"
     );
 }

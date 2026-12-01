@@ -3,7 +3,7 @@ name = "sikkatu-docs"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "количества, чертежи DXF, ведомости, отчёт"
+description = "quantities, DXF drawings, schedules, report"
 
 [dependencies]
 sikkatu-model.workspace = true

@@ -18,7 +18,11 @@ chat-c01	tests/chat/c01.in tests/chat/c01.expected.jsonl	golden	coder	3.6
 chat-c01-replay	tests/chat/c01.replay.json	recorded	coder	3.6
 norms-sp	tests/norms/{materials.in,materials.expected,combinations.expected}.json	ref	partner	4.1
 pile-pc	tests/pile/pc{01..06}.json	ref	partner	4.1
+th-geo-01	tests/geology/th01/{geology.json,report-tables.json}	ref	owner, partner	3.3
+sp24-rows	tests/pile/sp24rows.json	ref	partner	4.1
+seismic-th	tests/seismic/th/cases.json	ref	partner	4.1
 pile-sel	tests/pile/sel{01..07}.json	ref	partner	4.2
+fc	tests/foundation/fc{01..06}.json	ref	partner	4.2
 house-a-struct	tests/fixtures/house-a/expected/struct.json	ref	partner	4.2
 house-a-loads	tests/fixtures/house-a/expected/loads.md	ref	partner	4.3
 site	tests/site/g0{1,2}.geojson tests/site/g0{1,2}.expected.json	ref	owner	4.3
@@ -32,7 +36,7 @@ trace	tests/trace/events.jsonl tests/trace/expected.txt	golden	PR	4.7
 section-sc	tests/section/sc{01..12}.json	ref	partner	5.1
 section-xc	tests/section/sc{01..12}.xc.json	recorded	PR	5.1
 section-lira	tests/section/lira/li*.json	ref	partner	5.1
-member-dc	tests/member/dc{01..08}.json	ref	partner	5.2
+member-dc	tests/member/dc{01..10}.json	ref	partner	5.2
 detailing-dt	tests/detailing/dt{01..06}.json	ref	partner	5.3
 house-a-quantities	tests/fixtures/house-a/expected/quantities.md	ref	partner	5.5
 roof-rf	tests/roof/rf{01..04}.json	ref	partner	5.7
@@ -65,7 +69,7 @@ cost	tests/cost/{c01,c02,bad_prices}.json	ref	coder	7.8
 house-a-cost	tests/fixtures/house-a/expected/cost.md tests/fixtures/house-a/inputs/local/th-prices.json	ref	partner	7.8
 permit	tests/report/permit/pt{01..04}.{rules,verify}.json tests/report/permit/pt{01..04}.expected.md	ref	partner, coder	7.8
 timings	tests/timings/{x86_64.json,tablet.json,expected.md}	ref	coder	7.9
-acceptance	tests/acceptance.tsv	ref	PR	7.10
+acceptance	tests/acceptance.tsv	ref	PR	1.4
 mep-ifc	tests/mep/ifc/project.json	sample	PR	8.2
 vendor-vi	tests/vendor/vi{01..06}/doc*.pdf tests/vendor/vi{01..06}/expected.pack.json tests/vendor/vi{01..06}/expected.review.json	ref	coder	8.3
 vendor-replay	tests/vendor/vi{01..06}/ingest.replay.json	recorded	coder	8.3

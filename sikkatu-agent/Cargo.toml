@@ -3,7 +3,7 @@ name = "sikkatu-agent"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "диалог sikkatu chat, защита текста, навыки"
+description = "sikkatu chat dialog, prompt-injection guard, skills"
 
 [dependencies]
 sikkatu-model.workspace = true

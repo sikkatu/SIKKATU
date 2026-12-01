@@ -3,7 +3,7 @@ name = "sikkatu-geom"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "целочисленная геометрия в миллиметрах: Pt, Poly, inset, buildable, пересечения и объединения"
+description = "integer geometry in millimetres: Pt, Poly, inset, buildable, intersections and unions"
 
 [dependencies]
 
