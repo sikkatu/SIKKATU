@@ -17,7 +17,7 @@ ANSI_1252
   9
 $HANDSEED
   5
-37
+39
   9
 $INSBASE
  10
@@ -4911,7 +4911,7 @@ LAYER
 100
 AcDbSymbolTable
  70
-     1
+     3
   0
 LAYER
   5
@@ -4924,6 +4924,54 @@ AcDbSymbolTableRecord
 AcDbLayerTableRecord
   2
 0
+ 70
+     0
+ 62
+     7
+  6
+Continuous
+370
+    -3
+390
+2F
+290
+     1
+  0
+LAYER
+  5
+36
+330
+2
+100
+AcDbSymbolTableRecord
+100
+AcDbLayerTableRecord
+  2
+SKT_WALLS
+ 70
+     0
+ 62
+     1
+  6
+Continuous
+370
+    -3
+390
+2F
+290
+     1
+  0
+LAYER
+  5
+37
+330
+2
+100
+AcDbSymbolTableRecord
+100
+AcDbLayerTableRecord
+  2
+SKT_TEXT
  70
      0
  62
@@ -5361,7 +5409,7 @@ LINE
 100
 AcDbEntity
   8
-0
+SKT_WALLS
 100
 AcDbLine
  10
@@ -5385,7 +5433,7 @@ ARC
 100
 AcDbEntity
   8
-0
+SKT_WALLS
 100
 AcDbCircle
  10
@@ -5411,7 +5459,7 @@ CIRCLE
 100
 AcDbEntity
   8
-0
+SKT_WALLS
 100
 AcDbCircle
  10
@@ -5431,7 +5479,7 @@ LWPOLYLINE
 100
 AcDbEntity
   8
-0
+SKT_WALLS
 100
 AcDbPolyline
  90
@@ -5489,7 +5537,7 @@ TEXT
 100
 AcDbEntity
   8
-0
+SKT_TEXT
 100
 AcDbText
  10
@@ -5519,7 +5567,7 @@ MTEXT
 100
 AcDbEntity
   8
-0
+SKT_TEXT
 100
 AcDbMText
  10
