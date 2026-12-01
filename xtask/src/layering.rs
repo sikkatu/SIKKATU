@@ -57,54 +57,111 @@ pub fn allowed_deps(crate_name: &str) -> &'static [&'static str] {
     }
 }
 
-/// Names of workspace crates that count for layering (prefix `sikkatu-`).
+/// Крейты рабочего пространства, которые считаются в правилах слоёв:
+/// `sikkatu-*` и `xtask` (от `xtask` не зависит никто).
 fn is_workspace_dep(name: &str) -> bool {
-    name.starts_with("sikkatu-")
+    name.starts_with("sikkatu-") || name == "xtask"
 }
 
-/// Parses `[dependencies]` section names of a crate manifest that are
-/// workspace crates (`sikkatu-*`).
-pub fn declared_sikkatu_deps(manifest: &str) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut in_deps = false;
-    for line in manifest.lines() {
-        let line = line.trim();
+/// Внешние пакеты, которым разрешён только перечисленный круг крейтов (раздел 3,
+/// «Внешние пакеты»). `xtask` в этой проверке не участвует.
+pub fn external_allowed(pkg: &str) -> Option<&'static [&'static str]> {
+    match pkg {
+        "openbim-ifc" => Some(&["sikkatu-ifc"]),
+        "ureq" => Some(&["sikkatu-llm"]),
+        "acadrust" => Some(&["sikkatu-brief", "sikkatu-docs", "sikkatu-verify"]),
+        "cadbridge" => Some(&["sikkatu-verify"]),
+        _ => None,
+    }
+}
+
+/// Прямые зависимости крейта из `[dependencies]` и `[target.*.dependencies]`:
+/// имена пакетов (с учётом `package = "..."`), без повторов, по алфавиту.
+/// Понимает все три записи: `имя = "1"`, `имя.workspace = true`, `имя = { … }`
+/// и отдельную таблицу `[dependencies.имя]`.
+pub fn declared_deps(manifest: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    // 0 — вне зависимостей, 1 — список зависимостей, 2 — таблица одной зависимости
+    let mut mode = 0;
+    let mut table_name = String::new();
+    let mut table_package: Option<String> = None;
+    let flush = |mode: i32, name: &str, package: &Option<String>, out: &mut Vec<String>| {
+        if mode == 2 {
+            out.push(package.clone().unwrap_or_else(|| name.to_string()));
+        }
+    };
+    for raw in manifest.lines() {
+        let line = raw.trim();
         if line.starts_with('[') {
-            in_deps = line == "[dependencies]";
+            flush(mode, &table_name, &table_package, &mut out);
+            table_package = None;
+            let header = line.trim_matches(|c| c == '[' || c == ']').trim();
+            let parts: Vec<&str> = header.split('.').collect();
+            let last_is_deps = parts.last() == Some(&"dependencies");
+            let table_dep = parts.len() >= 2 && parts[parts.len() - 2] == "dependencies";
+            if header == "dependencies" || (last_is_deps && parts[0] == "target") {
+                mode = 1;
+            } else if table_dep && (parts.len() == 2 || parts[0] == "target") {
+                mode = 2;
+                table_name = parts[parts.len() - 1].trim_matches('"').to_string();
+            } else {
+                mode = 0;
+            }
             continue;
         }
-        if in_deps && !line.is_empty() && !line.starts_with('#') {
-            if let Some(name) = line.split('=').next() {
-                let name = name.trim();
-                let name = name.split(".").next().unwrap_or("");
-                if is_workspace_dep(name) {
-                    out.push(name.to_string());
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        match mode {
+            1 => {
+                let key = line.split('=').next().unwrap_or("").trim();
+                let name = key.split('.').next().unwrap_or("").trim().trim_matches('"');
+                if name.is_empty() {
+                    continue;
+                }
+                let package = inline_package(line).unwrap_or_else(|| name.to_string());
+                out.push(package);
+            }
+            2 => {
+                if let Some(rest) = line.strip_prefix("package") {
+                    if let Some(v) = rest.trim().strip_prefix('=') {
+                        table_package = Some(v.trim().trim_matches('"').to_string());
+                    }
                 }
             }
+            _ => {}
         }
     }
+    flush(mode, &table_name, &table_package, &mut out);
     out.sort();
     out.dedup();
     out
 }
 
-/// Validates the layering rules over the declared dependencies of every crate
-/// in the workspace. Returns problem messages (empty = pass).
-pub fn layering_problems(root: &std::path::Path) -> Vec<String> {
-    let names = all_crate_names(root);
+/// `package = "реальное-имя"` внутри строки-таблицы `имя = { … }`.
+fn inline_package(line: &str) -> Option<String> {
+    let at = line.find("package")?;
+    let rest = line[at + "package".len()..]
+        .trim_start()
+        .strip_prefix('=')?;
+    let rest = rest.trim_start().strip_prefix('"')?;
+    Some(rest.split('"').next()?.to_string())
+}
+
+/// Зависимости крейта среди `sikkatu-*`.
+pub fn declared_sikkatu_deps(manifest: &str) -> Vec<String> {
+    declared_deps(manifest)
+        .into_iter()
+        .filter(|d| is_workspace_dep(d))
+        .collect()
+}
+
+/// Нарушения правил раздела 3 для одного крейта по тексту его `Cargo.toml`.
+pub fn manifest_problems(name: &str, manifest: &str) -> Vec<String> {
     let mut problems = Vec::new();
-    for name in &names {
-        let manifest_path = root.join(name).join("Cargo.toml");
-        let manifest = match std::fs::read_to_string(&manifest_path) {
-            Ok(m) => m,
-            Err(e) => {
-                problems.push(format!("{name}: нет Cargo.toml: {e}"));
-                continue;
-            }
-        };
-        let deps = declared_sikkatu_deps(&manifest);
-        let allowed = allowed_deps(name);
-        for d in &deps {
+    let allowed = allowed_deps(name);
+    for d in declared_deps(manifest) {
+        if is_workspace_dep(&d) {
             if d == "xtask" {
                 problems.push(format!("[{name}] зависимость от xtask запрещена"));
             } else if name == "xtask" {
@@ -119,6 +176,28 @@ pub fn layering_problems(root: &std::path::Path) -> Vec<String> {
                     }
                 ));
             }
+        } else if name != "xtask" {
+            if let Some(owners) = external_allowed(&d) {
+                if !owners.contains(&name) {
+                    problems.push(format!(
+                        "[{name}] внешний пакет {d} разрешён только в: {}",
+                        owners.join(", ")
+                    ));
+                }
+            }
+        }
+    }
+    problems
+}
+
+/// Validates the layering rules over the declared dependencies of every crate
+/// in the workspace. Returns problem messages (empty = pass).
+pub fn layering_problems(root: &std::path::Path) -> Vec<String> {
+    let mut problems = Vec::new();
+    for name in &all_crate_names(root) {
+        match std::fs::read_to_string(root.join(name).join("Cargo.toml")) {
+            Ok(manifest) => problems.extend(manifest_problems(name, &manifest)),
+            Err(e) => problems.push(format!("{name}: нет Cargo.toml: {e}")),
         }
     }
     problems
@@ -137,4 +216,92 @@ fn all_crate_names(root: &std::path::Path) -> Vec<String> {
     }
     names.sort();
     names
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn manifest(deps: &str) -> String {
+        format!("[package]\nname = \"x\"\n\n{deps}")
+    }
+
+    #[test]
+    fn agent_may_not_depend_on_subject_crate() {
+        let ok = manifest("[dependencies]\nsikkatu-ops.workspace = true\n");
+        assert!(manifest_problems("sikkatu-agent", &ok).is_empty());
+        let bad = manifest("[dependencies]\nsikkatu-brief.workspace = true\n");
+        assert_eq!(manifest_problems("sikkatu-agent", &bad).len(), 1);
+    }
+
+    #[test]
+    fn table_form_rename_and_target_are_seen() {
+        let table = manifest("[dependencies.sikkatu-plan]\npath = \"../sikkatu-plan\"\n");
+        assert_eq!(manifest_problems("sikkatu-agent", &table).len(), 1);
+        let renamed =
+            manifest("[dependencies]\nplan = { package = \"sikkatu-plan\", path = \"x\" }\n");
+        assert_eq!(manifest_problems("sikkatu-agent", &renamed).len(), 1);
+        let target = manifest("[target.'cfg(unix)'.dependencies]\nsikkatu-plan.workspace = true\n");
+        assert_eq!(manifest_problems("sikkatu-api", &target).len(), 1);
+        let quoted =
+            manifest("[target.\"cfg(unix)\".dependencies.sikkatu-plan]\nworkspace = true\n");
+        assert_eq!(manifest_problems("sikkatu-api", &quoted).len(), 1);
+    }
+
+    #[test]
+    fn dev_dependencies_section_is_not_dependencies() {
+        let m = manifest("[dev-dependencies]\nsikkatu-brief.workspace = true\n");
+        assert!(manifest_problems("sikkatu-agent", &m).is_empty());
+    }
+
+    #[test]
+    fn geom_and_llm_depend_on_no_sikkatu_crate() {
+        let m = manifest("[dependencies]\nsikkatu-model.workspace = true\n");
+        assert_eq!(manifest_problems("sikkatu-geom", &m).len(), 1);
+        assert_eq!(manifest_problems("sikkatu-llm", &m).len(), 1);
+    }
+
+    #[test]
+    fn verify_does_not_depend_on_solve_or_plan() {
+        for bad in [
+            "sikkatu-solve",
+            "sikkatu-design",
+            "sikkatu-plan",
+            "sikkatu-struct",
+            "sikkatu-docs",
+        ] {
+            let m = manifest(&format!("[dependencies]\n{bad}.workspace = true\n"));
+            assert_eq!(manifest_problems("sikkatu-verify", &m).len(), 1, "{bad}");
+        }
+    }
+
+    #[test]
+    fn ifc_and_docs_are_independent() {
+        let m = manifest("[dependencies]\nsikkatu-docs.workspace = true\n");
+        assert_eq!(manifest_problems("sikkatu-ifc", &m).len(), 1);
+        let m = manifest("[dependencies]\nsikkatu-ifc.workspace = true\n");
+        assert_eq!(manifest_problems("sikkatu-docs", &m).len(), 1);
+    }
+
+    #[test]
+    fn external_packages_stay_in_their_crates() {
+        let ureq = manifest("[dependencies]\nureq = \"2\"\n");
+        assert!(manifest_problems("sikkatu-llm", &ureq).is_empty());
+        assert_eq!(manifest_problems("sikkatu-geom", &ureq).len(), 1);
+        let ifc = manifest("[dependencies]\nopenbim-ifc = \"0.42.0\"\n");
+        assert!(manifest_problems("sikkatu-ifc", &ifc).is_empty());
+        assert_eq!(manifest_problems("sikkatu-docs", &ifc).len(), 1);
+        let dxf = manifest("[dependencies]\nacadrust = \"=0.5.5\"\n");
+        for ok in ["sikkatu-brief", "sikkatu-docs", "sikkatu-verify"] {
+            assert!(manifest_problems(ok, &dxf).is_empty(), "{ok}");
+        }
+        assert_eq!(manifest_problems("sikkatu-plan", &dxf).len(), 1);
+    }
+
+    #[test]
+    fn nothing_depends_on_xtask() {
+        let m = manifest("[dependencies]\nxtask.workspace = true\n");
+        assert_eq!(manifest_problems("sikkatu-ops", &m).len(), 1);
+        assert!(manifest_problems("sikkatu-ops", &m)[0].contains("xtask"));
+    }
 }

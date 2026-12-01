@@ -1,0 +1,2 @@
+per_type={"Arc": 1, "Circle": 1, "Line": 1, "LwPolyline": 1, "MText": 1, "Text": 1}
+layers=["0", "SKT_WALLS", "SKT_TEXT"]

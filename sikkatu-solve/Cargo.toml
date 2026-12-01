@@ -9,3 +9,6 @@ description = "вход suanPan, запуск дочернего процесс�
 sikkatu-model.workspace = true
 sikkatu-geom.workspace = true
 sikkatu-norms.workspace = true
+
+[lints]
+workspace = true

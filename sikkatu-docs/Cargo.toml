@@ -9,3 +9,6 @@ description = "количества, чертежи DXF, ведомости, о�
 sikkatu-model.workspace = true
 sikkatu-geom.workspace = true
 sikkatu-llm.workspace = true
+
+[lints]
+workspace = true

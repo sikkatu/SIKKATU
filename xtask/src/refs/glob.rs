@@ -49,6 +49,7 @@ pub fn glob_match(pattern: &str, path: &str) -> bool {
     match_here(pattern.as_bytes(), path.as_bytes())
 }
 
+/// see note below
 fn match_here(pat: &[u8], txt: &[u8]) -> bool {
     if pat.is_empty() {
         return txt.is_empty();
@@ -60,12 +61,21 @@ fn match_here(pat: &[u8], txt: &[u8]) -> bool {
             i += 1;
         }
         let rest = &pat[i..];
-        return (0..=txt.len()).any(|j| match_here(rest, &txt[j..]));
+        let mut j = 0;
+        loop {
+            if match_here(rest, &txt[j..]) {
+                return true;
+            }
+            if j == txt.len() || txt[j] == b'/' {
+                return false;
+            }
+            j += 1;
+        }
     }
     if txt.is_empty() {
         return false;
     }
-    if pat[0] == b'?' || pat[0] == txt[0] {
+    if (pat[0] == b'?' && txt[0] != b'/') || pat[0] == txt[0] {
         return match_here(&pat[1..], &txt[1..]);
     }
     false
@@ -82,9 +92,16 @@ pub fn expand(root: &Path, mask: &str) -> Vec<PathBuf> {
             }
             continue;
         }
-        let all = crate::walk_files(root);
-        for rel in all {
-            if glob_match(&m, &rel.to_string_lossy()) && is_nonempty_file(&root.join(&rel)) {
+        // see note below
+        // see note below
+        let files = crate::walk_files(root);
+        let dirs = crate::walk_dirs(root);
+        for rel in files.into_iter().chain(dirs) {
+            if !glob_match(&m, &rel.to_string_lossy()) {
+                continue;
+            }
+            let full = root.join(&rel);
+            if is_nonempty_file(&full) || (full.is_dir() && dir_has_content(&full)) {
                 out.push(rel);
             }
         }
@@ -94,86 +111,68 @@ pub fn expand(root: &Path, mask: &str) -> Vec<PathBuf> {
     out
 }
 
-/// First path segment (candidate catalogue) of the first non-brace mask.
-pub fn first_dir_candidate(root: &Path, files: &[String]) -> Option<String> {
-    for f in files {
-        if f.contains('{') {
-            continue;
-        }
-        // Take the directory of the first expanded literal path.
-        let p = root.join(f);
-        if let Some(parent) = p.parent() {
-            if parent.exists() {
-                return Some(f.clone());
-            }
-        }
+/// Per-file SOURCE.md lookup for the reference kind (review item K2).
+/// Starts at the file case directory and walks up, stopping at the first-level
+/// catalogue lying directly under tests/ or data/. The root tests/SOURCE.md
+/// (or data/SOURCE.md) counts only for the files that lie directly in tests/
+/// (or data/).
+pub fn find_source_md(root: &Path, rel_file: &Path) -> bool {
+    let comps: Vec<String> = rel_file
+        .components()
+        .map(|c| c.as_os_str().to_string_lossy().to_string())
+        .collect();
+    if comps.len() < 2 {
+        return false;
     }
-    None
-}
-
-/// `SOURCE.md` lookup for kind Э: in the catalogue of the file's mask and up
-/// to `tests/` or `data/` inclusive. Must contain the keys Кто, Дата, Источник.
-pub fn find_source_md(root: &Path, file_mask: &str) -> bool {
-    // Catalogue = literal directory of the mask without single file name.
-    let mut dir = root.join(file_mask);
-    if dir.is_file()
-        || file_mask.contains('*')
-        || file_mask.contains('?')
-        || file_mask.contains('{')
-    {
-        dir = root.join(file_mask).parent().unwrap_or(root).to_path_buf();
-    }
-    // Walk up until (and including) tests/ or data/; also allow the root of those.
-    let mut cur = dir.clone();
+    // Boundary depth: root catalogue itself when the file sits directly
+    // in tests/ or data/ (2 components), otherwise one level deeper (3+).
+    let boundary_idx = if comps.len() == 2 { 1 } else { 2 };
+    let mut depth = comps.len() - 1;
     loop {
-        let cand = cur.join("SOURCE.md");
+        if depth < boundary_idx {
+            return false;
+        }
+        let mut dir = root.to_path_buf();
+        for c in &comps[..depth] {
+            dir.push(c);
+        }
+        let cand = dir.join("SOURCE.md");
         if is_nonempty_file(&cand) && source_md_ok(&cand) {
             return true;
         }
-        let name = cur.file_name().map(|n| n.to_string_lossy().to_string());
-        if name.as_deref() == Some("tests") || name.as_deref() == Some("data") {
-            // Checked the boundary catalogue itself already; stop after it.
+        if depth == boundary_idx {
             return false;
         }
-        if !cur.pop() || cur == root {
-            // Also allow SOURCE.md directly in tests/ or data/ root.
-            if root.join("tests").join("SOURCE.md").is_file() {
-                return true;
-            }
-            return false;
-        }
-        if !cur.starts_with(root) {
-            return false;
-        }
+        depth -= 1;
     }
 }
 
+// SOURCE.md must carry the keys Who, Date and Source with non-empty values.
 fn source_md_ok(path: &Path) -> bool {
     let text = std::fs::read_to_string(path).unwrap_or_default();
-    let mut kto = false;
-    let mut data = false;
-    let mut ist = false;
+    let mut who = false;
+    let mut date = false;
+    let mut source = false;
     for line in text.lines() {
         let l = line.trim();
-        if let Some(rest) = l.strip_prefix("Кто:") {
+        if let Some(rest) = l.strip_prefix("Who:") {
             if !rest.trim().is_empty() {
-                kto = true;
+                who = true;
             }
         }
-        if let Some(rest) = l.strip_prefix("Дата:") {
+        if let Some(rest) = l.strip_prefix("Date:") {
             if !rest.trim().is_empty() {
-                data = true;
+                date = true;
             }
         }
-        if let Some(rest) = l.strip_prefix("Источник:") {
+        if let Some(rest) = l.strip_prefix("Source:") {
             if !rest.trim().is_empty() {
-                ist = true;
+                source = true;
             }
         }
     }
-    kto && data && ist
+    who && date && source
 }
-
 pub fn is_nonempty_file(p: &Path) -> bool {
     p.is_file() && std::fs::metadata(p).map(|m| m.len() > 0).unwrap_or(false)
 }
@@ -196,4 +195,48 @@ fn walk_check(dir: &Path) -> bool {
         }
     }
     false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn star_does_not_cross_slash() {
+        assert!(glob_match("tests/a/*.json", "tests/a/x.json"));
+        assert!(!glob_match("tests/a/*.json", "tests/a/b/x.json"));
+        assert!(glob_match("tests/*/x.json", "tests/a/x.json"));
+        assert!(!glob_match("tests/*/x.json", "tests/a/b/x.json"));
+        assert!(!glob_match("tests/a?x", "tests/a/x"));
+        assert!(glob_match("tests/a?x", "tests/abx"));
+    }
+
+    #[test]
+    fn braces_and_ranges() {
+        assert_eq!(
+            expand_braces("tests/ref/ref-{01..03}/hand.md"),
+            vec![
+                "tests/ref/ref-01/hand.md",
+                "tests/ref/ref-02/hand.md",
+                "tests/ref/ref-03/hand.md"
+            ]
+        );
+        assert_eq!(
+            expand_braces("data/th-{materials,piles}.json"),
+            vec!["data/th-materials.json", "data/th-piles.json"]
+        );
+    }
+
+    #[test]
+    fn star_matches_directory_with_nested_file() {
+        let tmp = std::env::temp_dir().join(format!("xtask-glob-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        std::fs::create_dir_all(tmp.join("tests/bad/one/deep")).unwrap();
+        std::fs::write(tmp.join("tests/bad/one/deep/f.json"), "{}").unwrap();
+        std::fs::create_dir_all(tmp.join("tests/empty/dir")).unwrap();
+        assert!(!expand(&tmp, "tests/bad/*").is_empty());
+        assert!(expand(&tmp, "tests/bad/*.json").is_empty());
+        assert!(expand(&tmp, "tests/empty/*").is_empty());
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
 }

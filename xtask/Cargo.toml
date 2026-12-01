@@ -6,3 +6,6 @@ license.workspace = true
 description = "служебные команды cargo xtask: schema, tablet-report, refs-check"
 
 [dependencies]
+
+[lints]
+workspace = true

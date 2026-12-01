@@ -11,3 +11,6 @@ sikkatu-geom.workspace = true
 sikkatu-llm.workspace = true
 sikkatu-struct.workspace = true
 sikkatu-verify.workspace = true
+
+[lints]
+workspace = true

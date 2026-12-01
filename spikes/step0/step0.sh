@@ -3,13 +3,17 @@
 # Шаг 0: платформа. Только читает и печатает OK, FAIL или INFO по каждому пункту.
 # Формат строки: <имя пункта>\t<OK|FAIL|INFO>\t<подробность>
 # Запуск: bash step0.sh  (переменная SIKKATU_API_URL — адрес API модели владельца)
+# Код выхода всегда 0: скрипт сообщает, а не решает. Каждая строка FAIL получает в
+# RESULT.md запись «что делаем вместо» (приёмка PR 0.1).
 set -u
 
 API_URL="${SIKKATU_API_URL:-https://api.example.com/v1/models}"
 
-log() { printf '%s\t%s\t%s\n' "$1" "$2" "$3"; }
-
-overall=0
+fails=0
+log() {
+  printf '%s\t%s\t%s\n' "$1" "$2" "$3"
+  if [ "$2" = "FAIL" ]; then fails=$((fails + 1)); fi
+}
 
 # 1. Архитектура (ждём aarch64)
 arch=$(uname -m)
@@ -17,7 +21,6 @@ if [ "$arch" = "aarch64" ] || [ "$arch" = "arm64" ]; then
   log "arch" "OK" "uname -m = $arch (ждём aarch64)"
 else
   log "arch" "FAIL" "uname -m = $arch (ждём aarch64)"
-  overall=1
 fi
 
 # 2. Библиотека C
@@ -44,17 +47,14 @@ if command -v rustc >/dev/null 2>&1; then
     log "rustc" "OK" "rustc $rt (нужно не ниже 1.99)"
   else
     log "rustc" "FAIL" "rustc $rt (нужно не ниже 1.99)"
-    overall=1
   fi
 else
   log "rustc" "FAIL" "rustc не найден"
-  overall=1
 fi
 if command -v cargo >/dev/null 2>&1; then
   log "cargo" "OK" "$(cargo -V)"
 else
   log "cargo" "FAIL" "cargo не найден"
-  overall=1
 fi
 if command -v rustup >/dev/null 2>&1; then
   log "rustup" "INFO" "$(rustup toolchain list | tr '\n' '; ')"
@@ -68,7 +68,6 @@ for t in cc make cmake git python3; do
     log "$t" "OK" "$(command -v "$t")"
   else
     log "$t" "FAIL" "$t не найден"
-    overall=1
   fi
 done
 
@@ -80,8 +79,10 @@ if command -v pkg-config >/dev/null 2>&1; then
   else
     log "libhdf5" "FAIL" "hdf5 не найден через pkg-config"
   fi
+elif ldconfig -p 2>/dev/null | grep -q 'libhdf5'; then
+  log "libhdf5" "OK" "libhdf5 найдена через ldconfig (pkg-config нет)"
 else
-  log "libhdf5" "FAIL" "нет pkg-config, hdf5 не проверить"
+  log "libhdf5" "FAIL" "нет pkg-config и libhdf5 в ldconfig: hdf5 не проверить"
 fi
 
 # 6. Диск и память
@@ -127,17 +128,17 @@ else
 fi
 
 # 8. HTTPS-запрос к API модели владельца (TLS + сеть): 401 без ключа достаточно
-cat > "$probe/src/main.rs" <<EOF
+cat > "$probe/src/main.rs" <<'EOF'
 fn main() {
-    let url = "$API_URL";
-    match ureq::get(url).call() {
+    let url = std::env::var("SIKKATU_API_URL").expect("SIKKATU_API_URL");
+    match ureq::get(&url).call() {
         Ok(r) => println!("HTTP {}", r.status()),
         Err(ureq::Error::Status(code, _)) => println!("HTTP {} (без ключа -- норм)", code),
         Err(e) => println!("ERR {}", e),
     }
 }
 EOF
-out=$(cd "$probe" && timeout 30 cargo run --release --quiet 2>/dev/null)
+out=$(cd "$probe" && SIKKATU_API_URL="$API_URL" timeout 30 cargo run --release --quiet 2>/dev/null)
 if echo "$out" | grep -q '^HTTP'; then
   log "tls-net" "OK" "$out"
 else
@@ -145,4 +146,5 @@ else
 fi
 
 rm -rf "$probe"
-exit $overall
+log "summary" "INFO" "строк FAIL: $fails (у каждой нужна запись «что делаем вместо» в RESULT.md)"
+exit 0
