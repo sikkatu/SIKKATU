@@ -15,6 +15,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: No target/ in git
+        run: test -z "$(git ls-files target)"
       - name: Rust toolchain (из rust-toolchain.toml)
         # `rustup toolchain install` без аргументов ставит toolchain из rust-toolchain.toml;
         # новый rustup сам его не ставит, поэтому `rustup show` недостаточно.
