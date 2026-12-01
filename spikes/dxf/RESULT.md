@@ -1,7 +1,7 @@
 # S-DXF: чертежи через `acadrust`
 
 Прогон: `bash spikes/dxf/run.sh` (сначала `cargo test --release`, затем `out/probe.dxf` и `out/run.txt`).
-Версия пакета — `acadrust` `=0.5.5` (MIT).
+Лицензия пакета `acadrust` `=0.5.5` — MPL-2.0 (совместима с AGPL-3.0, разрешена в `deny.toml`).
 
 ## Что проверено тестом (`tests/roundtrip.rs`: запись → файл → чтение → сверка)
 
