@@ -49,7 +49,7 @@ pub fn glob_match(pattern: &str, path: &str) -> bool {
     match_here(pattern.as_bytes(), path.as_bytes())
 }
 
-/// Как в `glob`: `*` и `?` не заходят за `/` (то есть не выходят за один элемент пути).
+/// see note below
 fn match_here(pat: &[u8], txt: &[u8]) -> bool {
     if pat.is_empty() {
         return txt.is_empty();
@@ -92,8 +92,8 @@ pub fn expand(root: &Path, mask: &str) -> Vec<PathBuf> {
             }
             continue;
         }
-        // Маска с `*`/`?` может попасть и в файл, и в каталог (`tests/fixtures/bad/*`):
-        // каталог считается найденным, если в нём на любой глубине есть непустой файл.
+        // see note below
+        // see note below
         let files = crate::walk_files(root);
         let dirs = crate::walk_dirs(root);
         for rel in files.into_iter().chain(dirs) {
@@ -111,86 +111,68 @@ pub fn expand(root: &Path, mask: &str) -> Vec<PathBuf> {
     out
 }
 
-/// First path segment (candidate catalogue) of the first non-brace mask.
-pub fn first_dir_candidate(root: &Path, files: &[String]) -> Option<String> {
-    for f in files {
-        if f.contains('{') {
-            continue;
-        }
-        // Take the directory of the first expanded literal path.
-        let p = root.join(f);
-        if let Some(parent) = p.parent() {
-            if parent.exists() {
-                return Some(f.clone());
-            }
-        }
+/// Per-file SOURCE.md lookup for the reference kind (review item K2).
+/// Starts at the file case directory and walks up, stopping at the first-level
+/// catalogue lying directly under tests/ or data/. The root tests/SOURCE.md
+/// (or data/SOURCE.md) counts only for the files that lie directly in tests/
+/// (or data/).
+pub fn find_source_md(root: &Path, rel_file: &Path) -> bool {
+    let comps: Vec<String> = rel_file
+        .components()
+        .map(|c| c.as_os_str().to_string_lossy().to_string())
+        .collect();
+    if comps.len() < 2 {
+        return false;
     }
-    None
-}
-
-/// `SOURCE.md` lookup for kind Э: in the catalogue of the file's mask and up
-/// to `tests/` or `data/` inclusive. Must contain the keys Кто, Дата, Источник.
-pub fn find_source_md(root: &Path, file_mask: &str) -> bool {
-    // Catalogue = literal directory of the mask without single file name.
-    let mut dir = root.join(file_mask);
-    if dir.is_file()
-        || file_mask.contains('*')
-        || file_mask.contains('?')
-        || file_mask.contains('{')
-    {
-        dir = root.join(file_mask).parent().unwrap_or(root).to_path_buf();
-    }
-    // Walk up until (and including) tests/ or data/; also allow the root of those.
-    let mut cur = dir.clone();
+    // Boundary depth: root catalogue itself when the file sits directly
+    // in tests/ or data/ (2 components), otherwise one level deeper (3+).
+    let boundary_idx = if comps.len() == 2 { 1 } else { 2 };
+    let mut depth = comps.len() - 1;
     loop {
-        let cand = cur.join("SOURCE.md");
+        if depth < boundary_idx {
+            return false;
+        }
+        let mut dir = root.to_path_buf();
+        for c in &comps[..depth] {
+            dir.push(c);
+        }
+        let cand = dir.join("SOURCE.md");
         if is_nonempty_file(&cand) && source_md_ok(&cand) {
             return true;
         }
-        let name = cur.file_name().map(|n| n.to_string_lossy().to_string());
-        if name.as_deref() == Some("tests") || name.as_deref() == Some("data") {
-            // Checked the boundary catalogue itself already; stop after it.
+        if depth == boundary_idx {
             return false;
         }
-        if !cur.pop() || cur == root {
-            // Also allow SOURCE.md directly in tests/ or data/ root.
-            if root.join("tests").join("SOURCE.md").is_file() {
-                return true;
-            }
-            return false;
-        }
-        if !cur.starts_with(root) {
-            return false;
-        }
+        depth -= 1;
     }
 }
 
+// SOURCE.md must carry the keys Who, Date and Source with non-empty values.
 fn source_md_ok(path: &Path) -> bool {
     let text = std::fs::read_to_string(path).unwrap_or_default();
-    let mut kto = false;
-    let mut data = false;
-    let mut ist = false;
+    let mut who = false;
+    let mut date = false;
+    let mut source = false;
     for line in text.lines() {
         let l = line.trim();
-        if let Some(rest) = l.strip_prefix("Кто:") {
+        if let Some(rest) = l.strip_prefix("Who:") {
             if !rest.trim().is_empty() {
-                kto = true;
+                who = true;
             }
         }
-        if let Some(rest) = l.strip_prefix("Дата:") {
+        if let Some(rest) = l.strip_prefix("Date:") {
             if !rest.trim().is_empty() {
-                data = true;
+                date = true;
             }
         }
-        if let Some(rest) = l.strip_prefix("Источник:") {
+        if let Some(rest) = l.strip_prefix("Source:") {
             if !rest.trim().is_empty() {
-                ist = true;
+                source = true;
             }
         }
     }
-    kto && data && ist
+    who && date && source
 }
-
 pub fn is_nonempty_file(p: &Path) -> bool {
     p.is_file() && std::fs::metadata(p).map(|m| m.len() > 0).unwrap_or(false)
 }
