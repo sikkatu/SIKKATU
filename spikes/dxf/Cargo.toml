@@ -6,3 +6,11 @@ license = "AGPL-3.0-or-later"
 
 [dependencies]
 acadrust = "=0.5.5"
+
+[lib]
+name = "s_dxf_probe"
+path = "src/lib.rs"
+
+[[bin]]
+name = "s-dxf-probe"
+path = "src/main.rs"

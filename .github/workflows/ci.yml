@@ -15,15 +15,33 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Rust toolchain (from rust-toolchain.toml)
-        run: rustup show
+      - name: No target/ in git
+        run: test -z "$(git ls-files target)"
+      - name: Rust toolchain (из rust-toolchain.toml)
+        # `rustup toolchain install` без аргументов ставит toolchain из rust-toolchain.toml;
+        # новый rustup сам его не ставит, поэтому `rustup show` недостаточно.
+        run: rustup toolchain install
+      - name: cargo build --workspace
+        run: cargo build --workspace --locked
       - name: cargo fmt --check
         run: cargo fmt --all -- --check
-      - name: cargo clippy --workspace --all-targets -- -D warnings
-        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: cargo clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: cargo test --workspace
-        run: cargo test --workspace
+        run: cargo test --workspace --locked
+      - name: cargo metadata — шестнадцать крейтов sikkatu-* и xtask
+        run: |
+          test "$(cargo metadata --no-deps --format-version 1 | jq '.packages | length')" = 17
       - name: cargo xtask schema --check
         run: cargo xtask schema --check
       - name: cargo xtask refs-check
         run: cargo xtask refs-check
+
+  deny:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: cargo deny check licenses
+        uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check licenses
