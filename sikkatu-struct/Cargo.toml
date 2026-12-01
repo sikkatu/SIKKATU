@@ -3,7 +3,7 @@ name = "sikkatu-struct"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "каркас и сваи (struct.derive), нагрузки и сочетания (loads.build)"
+description = "frame and piles (struct.derive), loads and combinations (loads.build)"
 
 [dependencies]
 sikkatu-model.workspace = true

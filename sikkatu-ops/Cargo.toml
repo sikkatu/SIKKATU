@@ -3,7 +3,7 @@ name = "sikkatu-ops"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "реестр и dispatch, ворота, журнал, транзакция, снимки, блокировка, Call и Reply"
+description = "registry and dispatch, gates, journal, transaction, snapshots, locking, Call and Reply"
 
 [dependencies]
 sikkatu-geom.workspace = true

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# openbim-ifc 0.42.0 требует rustc не ниже 1.99 (раздел 4).
+# openbim-ifc 0.42.0 requires rustc 1.99 or newer.
 [toolchain]
 channel = "1.99.0"
 components = ["rustfmt", "clippy"]

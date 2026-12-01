@@ -3,7 +3,7 @@ name = "sikkatu-cli"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "бинарник sikkatu: разбор входа, actor и channel, вывод ответа"
+description = "the sikkatu binary: input parsing, actor and channel, reply output"
 
 [[bin]]
 name = "sikkatu"

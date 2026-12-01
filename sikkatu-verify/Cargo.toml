@@ -3,7 +3,7 @@ name = "sikkatu-verify"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "ядро проверок (Check, CheckCtx, Scope), ворота по схеме, загрузчик правил, verify.all, трейт CadView"
+description = "verification core (Check, CheckCtx, Scope), schema gates, rule loader, verify.all, CadView trait"
 
 [dependencies]
 sikkatu-model.workspace = true

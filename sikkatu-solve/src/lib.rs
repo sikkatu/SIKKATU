@@ -1,2 +1,2 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Пустая заготовка крейта sikkatu-solve; содержимое добавляют PR по мере фаз.
+// Placeholder crate sikkatu-solve; PRs fill it in as phases progress.

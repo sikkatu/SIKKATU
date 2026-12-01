@@ -10,7 +10,7 @@
 //! `xtask` may depend on any crate, the reverse is forbidden.
 
 /// Upper bound of allowed direct dependencies among workspace crates
-/// (section 3 table, "Зависит от").
+/// (dependency table of the architecture).
 pub fn allowed_deps(crate_name: &str) -> &'static [&'static str] {
     match crate_name {
         "sikkatu-geom" => &[],
@@ -57,14 +57,14 @@ pub fn allowed_deps(crate_name: &str) -> &'static [&'static str] {
     }
 }
 
-/// Крейты рабочего пространства, которые считаются в правилах слоёв:
-/// `sikkatu-*` и `xtask` (от `xtask` не зависит никто).
+/// Workspace crates covered by the layering rules:
+/// `sikkatu-*` and `xtask` (nobody may depend on `xtask`).
 fn is_workspace_dep(name: &str) -> bool {
     name.starts_with("sikkatu-") || name == "xtask"
 }
 
-/// Внешние пакеты, которым разрешён только перечисленный круг крейтов (раздел 3,
-/// «Внешние пакеты»). `xtask` в этой проверке не участвует.
+/// External packages allowed only in a listed set of crates.
+/// `xtask` takes no part in this check.
 pub fn external_allowed(pkg: &str) -> Option<&'static [&'static str]> {
     match pkg {
         "openbim-ifc" => Some(&["sikkatu-ifc"]),
@@ -75,13 +75,13 @@ pub fn external_allowed(pkg: &str) -> Option<&'static [&'static str]> {
     }
 }
 
-/// Прямые зависимости крейта из `[dependencies]` и `[target.*.dependencies]`:
-/// имена пакетов (с учётом `package = "..."`), без повторов, по алфавиту.
-/// Понимает все три записи: `имя = "1"`, `имя.workspace = true`, `имя = { … }`
-/// и отдельную таблицу `[dependencies.имя]`.
+/// Direct crate dependencies from `[dependencies]` and `[target.*.dependencies]`:
+/// package names (honouring `package = "..."`), de-duplicated, sorted.
+/// Understands all three spellings: `name = "1"`, `name.workspace = true`,
+/// `name = { ... }` and the per-dependency table `[dependencies.name]`.
 pub fn declared_deps(manifest: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
-    // 0 — вне зависимостей, 1 — список зависимостей, 2 — таблица одной зависимости
+    // 0 - outside dependencies, 1 - dependency list, 2 - single-dependency table
     let mut mode = 0;
     let mut table_name = String::new();
     let mut table_package: Option<String> = None;
@@ -138,7 +138,7 @@ pub fn declared_deps(manifest: &str) -> Vec<String> {
     out
 }
 
-/// `package = "реальное-имя"` внутри строки-таблицы `имя = { … }`.
+/// `package = "real-name"` inside a table row `name = { ... }`.
 fn inline_package(line: &str) -> Option<String> {
     let at = line.find("package")?;
     let rest = line[at + "package".len()..]
@@ -148,7 +148,7 @@ fn inline_package(line: &str) -> Option<String> {
     Some(rest.split('"').next()?.to_string())
 }
 
-/// Зависимости крейта среди `sikkatu-*`.
+/// Crate dependencies among `sikkatu-*`.
 pub fn declared_sikkatu_deps(manifest: &str) -> Vec<String> {
     declared_deps(manifest)
         .into_iter()
@@ -156,19 +156,19 @@ pub fn declared_sikkatu_deps(manifest: &str) -> Vec<String> {
         .collect()
 }
 
-/// Нарушения правил раздела 3 для одного крейта по тексту его `Cargo.toml`.
+/// Layering-rule violations of one crate based on its `Cargo.toml` text.
 pub fn manifest_problems(name: &str, manifest: &str) -> Vec<String> {
     let mut problems = Vec::new();
     let allowed = allowed_deps(name);
     for d in declared_deps(manifest) {
         if is_workspace_dep(&d) {
             if d == "xtask" {
-                problems.push(format!("[{name}] зависимость от xtask запрещена"));
+                problems.push(format!("[{name}] dependency on xtask is forbidden"));
             } else if name == "xtask" {
                 // xtask may depend on any crate; nothing to check.
             } else if !allowed.contains(&d.as_str()) {
                 problems.push(format!(
-                    "[{name}] зависимость {d} запрещена правилами раздела 3 (разрешённые: {})",
+                    "[{name}] dependency {d} breaks the layering rules (allowed: {})",
                     if allowed.is_empty() {
                         "—".to_string()
                     } else {
@@ -180,7 +180,7 @@ pub fn manifest_problems(name: &str, manifest: &str) -> Vec<String> {
             if let Some(owners) = external_allowed(&d) {
                 if !owners.contains(&name) {
                     problems.push(format!(
-                        "[{name}] внешний пакет {d} разрешён только в: {}",
+                        "[{name}] external package {d} is only allowed in: {}",
                         owners.join(", ")
                     ));
                 }
@@ -197,7 +197,7 @@ pub fn layering_problems(root: &std::path::Path) -> Vec<String> {
     for name in &all_crate_names(root) {
         match std::fs::read_to_string(root.join(name).join("Cargo.toml")) {
             Ok(manifest) => problems.extend(manifest_problems(name, &manifest)),
-            Err(e) => problems.push(format!("{name}: нет Cargo.toml: {e}")),
+            Err(e) => problems.push(format!("{name}: no Cargo.toml: {e}")),
         }
     }
     problems

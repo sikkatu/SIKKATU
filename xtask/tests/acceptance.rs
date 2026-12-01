@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! Acceptance tests of PR 1.1 (section 16): `layering`, `refs_tsv_valid`,
-//! `license_headers`. All are run by `cargo test -p xtask` in CI.
+//! Acceptance tests: `layering`, `refs_tsv_valid`, `license_headers`.
+//! All are run by `cargo test -p xtask` in CI.
 
 use std::path::PathBuf;
 
@@ -13,7 +13,7 @@ fn layering() {
     let problems = xtask::layering::layering_problems(&root());
     assert!(
         problems.is_empty(),
-        "нарушены правила зависимостей раздела 3:\n{}",
+        "layering rules are broken:\n{}",
         problems.join("\n")
     );
 }
@@ -21,11 +21,11 @@ fn layering() {
 #[test]
 fn refs_tsv_valid() {
     let path = root().join("tests").join("refs.tsv");
-    let text = std::fs::read_to_string(&path).expect("нет tests/refs.tsv");
+    let text = std::fs::read_to_string(&path).expect("tests/refs.tsv not found");
     let problems = xtask::refs::refs_tsv_problems(&text);
     assert!(
         problems.is_empty(),
-        "tests/refs.tsv не проходит правила 7 раздела 17:\n{}",
+        "tests/refs.tsv breaks the registry format rules:\n{}",
         problems.join("\n")
     );
 }
@@ -66,28 +66,28 @@ fn license_headers() {
     }
     // LICENSE must sit at the root.
     if !root.join("LICENSE").is_file() {
-        missing.push("LICENSE (нет в корне)".to_string());
+        missing.push("LICENSE (missing at root)".to_string());
     }
     assert!(
         missing.is_empty(),
-        "нет строки SPDX-License-Identifier (или license.workspace) в:\n{}",
+        "no SPDX-License-Identifier line (or license.workspace) in:\n{}",
         missing.join("\n")
     );
 }
 
-/// PR 1.1: каталоги `data/`, `schema/`, `tests/` и `third_party/` существуют.
+/// The directories `data/`, `schema/`, `tests/` and `third_party/` must exist.
 #[test]
 fn required_dirs_exist() {
     let root = root();
     for d in ["data", "schema", "tests", "third_party"] {
         assert!(
             root.join(d).is_dir(),
-            "нет каталога {d}/ (git не хранит пустые каталоги: положите .gitkeep)"
+            "no directory {d}/ (git does not keep empty directories: add a .gitkeep)"
         );
     }
 }
 
-/// PR 1.1: у каждого крейта своя строка в `[workspace.members]`, и она одна из шестнадцати + `xtask`.
+/// Every crate has its own line in `[workspace.members]`: exactly the sixteen crates plus `xtask`.
 #[test]
 fn workspace_members_are_the_sixteen_crates_and_xtask() {
     let text = std::fs::read_to_string(root().join("Cargo.toml")).unwrap();
@@ -111,14 +111,14 @@ fn workspace_members_are_the_sixteen_crates_and_xtask() {
     assert_eq!(got, expected);
 }
 
-/// Бинарник называется `sikkatu` (раздел 3, таблица крейтов: `sikkatu-cli`).
+/// The binary is named `sikkatu` (crate `sikkatu-cli`).
 #[test]
 fn cli_binary_is_named_sikkatu() {
     let text = std::fs::read_to_string(root().join("sikkatu-cli/Cargo.toml")).unwrap();
     assert!(text.contains("[[bin]]") && text.contains("name = \"sikkatu\""));
 }
 
-/// Каждый крейт берёт общие правила линтов из `[workspace.lints]`.
+/// Every crate inherits the shared lint rules from `[workspace.lints]`.
 #[test]
 fn every_member_inherits_workspace_lints() {
     let root = root();
@@ -130,12 +130,12 @@ fn every_member_inherits_workspace_lints() {
         let m = std::fs::read_to_string(entry.path().join("Cargo.toml")).unwrap();
         assert!(
             m.contains("[lints]") && m.contains("workspace = true"),
-            "{name}: нет [lints] workspace = true"
+            "{name}: missing [lints] workspace = true"
         );
     }
 }
 
-/// `refs-check` с неверным `--pr` — ошибка использования (код 2), а не тихий успех.
+/// `refs-check` with a bad `--pr` is a usage error (exit 2), not a silent success.
 #[test]
 fn refs_check_rejects_bad_pr_argument() {
     for args in [

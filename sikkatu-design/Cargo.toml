@@ -3,7 +3,7 @@ name = "sikkatu-design"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "деформационная модель сечения, подбор и конструирование арматуры, цикл подбора"
+description = "section deformation model, reinforcement selection and detailing, design loop"
 
 [dependencies]
 sikkatu-model.workspace = true
