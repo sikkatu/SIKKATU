@@ -131,3 +131,20 @@ fn layout_with_viewport_scale_1_to_50() {
     // Проверить после чтения: лист есть, видовой экран на нём, масштаб равен 1:50.
     todo!()
 }
+
+#[test]
+fn layer_colors_survive_roundtrip() {
+    let doc = roundtrip();
+    let walls = doc.layers.get("SKT_WALLS").expect("SKT_WALLS layer must exist");
+    let text = doc.layers.get("SKT_TEXT").expect("SKT_TEXT layer must exist");
+    assert!(
+        walls.color == acadrust::types::Color::RED,
+        "SKT_WALLS must keep RED after read-back, got {:?}",
+        walls.color
+    );
+    assert!(
+        text.color == acadrust::types::Color::WHITE,
+        "SKT_TEXT must keep WHITE after read-back, got {:?}",
+        text.color
+    );
+}
