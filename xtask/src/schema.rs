@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! `cargo xtask schema [--check]` — builds `schema/project.schema.json`
+//! `cargo xtask schema [--check]` - builds `schema/project.schema.json`
 //! from the project model types (PR 1.3 provides the types via `schemars`).
 //! Until then this is a placeholder that keeps the command surface stable;
 //! `--check` compares the file in the repository with the generated one.
@@ -13,15 +13,15 @@ pub fn run(args: &[String]) -> i32 {
     if check {
         match std::fs::read_to_string(&path) {
             Ok(existing) if existing == generated => {
-                println!("schema: файл schema/project.schema.json совпадает");
+                println!("schema: schema/project.schema.json matches");
                 0
             }
             Ok(_) => {
-                eprintln!("schema: schema/project.schema.json отличается от сгенерированного");
+                eprintln!("schema: schema/project.schema.json differs from generated");
                 1
             }
             Err(_) => {
-                eprintln!("schema: нет файла schema/project.schema.json");
+                eprintln!("schema: no file schema/project.schema.json");
                 1
             }
         }
@@ -31,11 +31,11 @@ pub fn run(args: &[String]) -> i32 {
         }
         match std::fs::write(&path, &generated) {
             Ok(()) => {
-                println!("schema: записан schema/project.schema.json");
+                println!("schema: wrote schema/project.schema.json");
                 0
             }
             Err(e) => {
-                eprintln!("schema: не удалось записать файл: {e}");
+                eprintln!("schema: cannot write file: {e}");
                 1
             }
         }
@@ -50,7 +50,7 @@ pub fn generate() -> String {
     s.push_str("  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n");
     s.push_str("  \"$id\": \"https://github.com/sikkatu/SIKKATU/schema/project.schema.json\",\n");
     s.push_str(
-        "  \"title\": \"Sikkatu project.json (заглушка PR 1.1; типы появляются в PR 1.3)\",\n",
+        "  \"title\": \"Sikkatu project.json (placeholder of PR 1.1; types arrive in PR 1.3)\",\n",
     );
     s.push_str("  \"type\": \"object\",\n");
     s.push_str("  \"properties\": {\n");

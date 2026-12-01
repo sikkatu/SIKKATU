@@ -3,7 +3,7 @@ name = "sikkatu-brief"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "бриф и участок, эскиз DXF и журнал скважин: разбор, факты с source, резюме"
+description = "brief and site, DXF sketch and borehole log: parsing, facts with source, summary"
 
 [dependencies]
 sikkatu-model.workspace = true

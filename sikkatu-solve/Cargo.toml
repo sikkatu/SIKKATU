@@ -3,7 +3,7 @@ name = "sikkatu-solve"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "вход suanPan, запуск дочернего процесса, разбор результатов"
+description = "suanPan input, child process run, results parsing"
 
 [dependencies]
 sikkatu-model.workspace = true

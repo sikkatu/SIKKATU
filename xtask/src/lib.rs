@@ -20,7 +20,7 @@ pub fn workspace_root() -> PathBuf {
             return dir;
         }
         if !dir.pop() {
-            panic!("не найден корневой Cargo.toml рабочего пространства");
+            panic!("workspace root Cargo.toml not found");
         }
     }
 }
@@ -29,7 +29,7 @@ pub fn workspace_root() -> PathBuf {
 /// (`pub const PHASE: u32 = N;`).
 pub fn read_phase(root: &Path) -> u32 {
     let src = root.join("sikkatu-ops/src/lib.rs");
-    let text = std::fs::read_to_string(&src).expect("нет sikkatu-ops/src/lib.rs");
+    let text = std::fs::read_to_string(&src).expect("sikkatu-ops/src/lib.rs not found");
     for line in text.lines() {
         let line = line.trim();
         if let Some(rest) = line.strip_prefix("pub const PHASE: u32 =") {
@@ -38,10 +38,10 @@ pub fn read_phase(root: &Path) -> u32 {
                 .chars()
                 .take_while(|c| c.is_ascii_digit())
                 .collect();
-            return digits.parse().expect("PHASE — не число");
+            return digits.parse().expect("PHASE is not a number");
         }
     }
-    panic!("в sikkatu-ops/src/lib.rs нет строки pub const PHASE: u32 = …;");
+    panic!("sikkatu-ops/src/lib.rs has no line pub const PHASE: u32 = ...;");
 }
 
 /// All files under `root`, as paths relative to `root`, sorted for stability.
@@ -60,8 +60,8 @@ fn collect(root: &Path, dir: &Path, out: &mut Vec<PathBuf>) {
     for entry in entries.flatten() {
         let path = entry.path();
         if path.is_dir() {
-            // Не заходим в `.git` и `target`: там нет файлов проекта, а после
-            // сборки в `target/` десятки тысяч файлов.
+            // Skip `.git` and `target`: no project files there, and after a build
+            // `target/` holds tens of thousands of files.
             if is_pruned_dir(&entry.file_name().to_string_lossy()) {
                 continue;
             }
@@ -72,12 +72,12 @@ fn collect(root: &Path, dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// Каталоги, в которые обход файлов не заходит.
+/// Catalogues that the file walk skips.
 fn is_pruned_dir(name: &str) -> bool {
     name == ".git" || name == "target"
 }
 
-/// Все каталоги под `root` (относительные пути), с той же обрезкой, что у `walk_files`.
+/// All directories under `root` (relative paths), pruned like `walk_files`.
 pub fn walk_dirs(root: &Path) -> Vec<PathBuf> {
     fn go(root: &Path, dir: &Path, out: &mut Vec<PathBuf>) {
         for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
@@ -107,7 +107,7 @@ pub fn is_skipped(rel: &Path) -> bool {
         || s == "LICENSE"
 }
 
-/// `true`, если строка — номер PR вида `N.M` (обе части — непустые десятичные числа).
+/// `true` if the string is a PR number of the form `N.M` (both parts non-empty decimals).
 pub fn is_pr_number(s: &str) -> bool {
     let mut it = s.split('.');
     let (a, b, c) = (it.next(), it.next(), it.next());
