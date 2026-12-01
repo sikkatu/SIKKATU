@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Печатает число объектов по типам и строки после записи и чтения `out/probe.dxf`.
+// Prints entity counts per type and strings after writing and reading `out/probe.dxf`.
 use s_dxf_probe::build_probe_doc;
 use std::collections::BTreeMap;
 
@@ -8,11 +8,11 @@ fn main() {
     let doc = build_probe_doc();
     acadrust::DxfWriter::new(&doc)
         .write_to_file("out/probe.dxf")
-        .expect("запись");
+        .expect("write");
     let back = acadrust::DxfReader::from_file("out/probe.dxf")
-        .expect("открытие")
+        .expect("open")
         .read()
-        .expect("чтение");
+        .expect("read");
     let mut per_type: BTreeMap<String, usize> = BTreeMap::new();
     for e in back.entities() {
         let name = format!("{e:?}");

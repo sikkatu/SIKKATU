@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! Каждый случай `cases.json` считается кодом пробы и сверяется с ручным ответом.
+//! Every case in `cases.json` is computed by the probe code and compared
+//! against the hand-computed answer.
 use s_geom_probe::{compute, load_cases, matches_expected};
 
 #[test]
 fn at_least_20_cases() {
-    assert!(load_cases().len() >= 20, "нужно не менее 20 случаев");
+    assert!(load_cases().len() >= 20, "need at least 20 cases");
 }
 
 #[test]
@@ -15,20 +16,20 @@ fn every_case_matches_hand_answer() {
             case.expected
                 .as_object()
                 .is_some_and(|o| o.keys().any(|k| k != "note")),
-            "у случая {} нет числового или логического ответа",
+            "case {} has no numeric or boolean answer",
             case.id
         );
         let result = compute(&case);
         if !matches_expected(&result, &case.expected) {
             bad.push(format!(
-                "{}: получено {result}, ожидалось {}",
+                "{}: got {result}, expected {}",
                 case.id, case.expected
             ));
         }
     }
     assert!(
         bad.is_empty(),
-        "расхождения с ручными ответами:\n{}",
+        "mismatches against hand-computed answers:\n{}",
         bad.join("\n")
     );
 }

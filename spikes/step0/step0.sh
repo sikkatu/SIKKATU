@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Шаг 0: платформа. Только читает и печатает OK, FAIL или INFO по каждому пункту.
-# Формат строки: <имя пункта>\t<OK|FAIL|INFO>\t<подробность>
-# Запуск: bash step0.sh  (переменная SIKKATU_API_URL — адрес API модели владельца)
-# Код выхода всегда 0: скрипт сообщает, а не решает. Каждая строка FAIL получает в
-# RESULT.md запись «что делаем вместо» (приёмка PR 0.1).
+# Step 0: platform probe. Only reads and prints OK, FAIL, or INFO per item.
+# Row format: <item>\t<OK|FAIL|INFO>\t<details>
+# Run: bash step0.sh  (SIKKATU_API_URL - owner model API URL).
+# Exit code is always 0: the script reports, it does not decide. Every FAIL row
+# gets a "what we do instead" entry in RESULT.md.
 set -u
 
 API_URL="${SIKKATU_API_URL:-https://api.example.com/v1/models}"
@@ -15,15 +15,15 @@ log() {
   if [ "$2" = "FAIL" ]; then fails=$((fails + 1)); fi
 }
 
-# 1. Архитектура (ждём aarch64)
+# 1. Architecture (expect aarch64)
 arch=$(uname -m)
 if [ "$arch" = "aarch64" ] || [ "$arch" = "arm64" ]; then
-  log "arch" "OK" "uname -m = $arch (ждём aarch64)"
+  log "arch" "OK" "uname -m = $arch (expect aarch64)"
 else
-  log "arch" "FAIL" "uname -m = $arch (ждём aarch64)"
+  log "arch" "FAIL" "uname -m = $arch (expect aarch64)"
 fi
 
-# 2. Библиотека C
+# 2. C library
 libc_line=$(getconf GNU_LIBC_VERSION 2>/dev/null)
 if [ -n "$libc_line" ]; then
   log "libc" "OK" "getconf GNU_LIBC_VERSION = $libc_line"
@@ -34,58 +34,58 @@ else
   elif [ -n "$libc_line" ]; then
     log "libc" "OK" "ldd --version = $libc_line"
   else
-    log "libc" "FAIL" "не удалось определить libc"
+    log "libc" "FAIL" "cannot detect libc"
   fi
 fi
 
-# 3. Rust: rustc и cargo, нужен rustc не ниже 1.99
+# 3. Rust: rustc and cargo, need rustc 1.99 or newer
 if command -v rustc >/dev/null 2>&1; then
   rt=$(rustc -vV | sed -n 's/^rustc \([0-9.]*\).*/\1/p')
   rt_maj=$(echo "$rt" | cut -d. -f1)
   rt_min=$(echo "$rt" | cut -d. -f2)
   if [ "$rt_maj" -gt 1 ] || { [ "$rt_maj" -eq 1 ] && [ "$rt_min" -ge 99 ]; }; then
-    log "rustc" "OK" "rustc $rt (нужно не ниже 1.99)"
+    log "rustc" "OK" "rustc $rt (need 1.99 or newer)"
   else
-    log "rustc" "FAIL" "rustc $rt (нужно не ниже 1.99)"
+    log "rustc" "FAIL" "rustc $rt (need 1.99 or newer)"
   fi
 else
-  log "rustc" "FAIL" "rustc не найден"
+  log "rustc" "FAIL" "rustc not found"
 fi
 if command -v cargo >/dev/null 2>&1; then
   log "cargo" "OK" "$(cargo -V)"
 else
-  log "cargo" "FAIL" "cargo не найден"
+  log "cargo" "FAIL" "cargo not found"
 fi
 if command -v rustup >/dev/null 2>&1; then
   log "rustup" "INFO" "$(rustup toolchain list | tr '\n' '; ')"
 else
-  log "rustup" "INFO" "нет; новее 1.99 этим способом не поставить"
+  log "rustup" "INFO" "missing; cannot install 1.99 or newer this way"
 fi
 
-# 4. Инструменты сборки
+# 4. Build tools
 for t in cc make cmake git python3; do
   if command -v "$t" >/dev/null 2>&1; then
     log "$t" "OK" "$(command -v "$t")"
   else
-    log "$t" "FAIL" "$t не найден"
+    log "$t" "FAIL" "$t not found"
   fi
 done
 
-# 5. libhdf5 (нужен suanPan)
+# 5. libhdf5 (suanPan needs it)
 if command -v pkg-config >/dev/null 2>&1; then
   h5=$(pkg-config --modversion hdf5 2>/dev/null)
   if [ -n "$h5" ]; then
     log "libhdf5" "OK" "pkg-config --modversion hdf5 = $h5"
   else
-    log "libhdf5" "FAIL" "hdf5 не найден через pkg-config"
+    log "libhdf5" "FAIL" "hdf5 not found via pkg-config"
   fi
 elif ldconfig -p 2>/dev/null | grep -q 'libhdf5'; then
-  log "libhdf5" "OK" "libhdf5 найдена через ldconfig (pkg-config нет)"
+  log "libhdf5" "OK" "libhdf5 found via ldconfig (no pkg-config)"
 else
-  log "libhdf5" "FAIL" "нет pkg-config и libhdf5 в ldconfig: hdf5 не проверить"
+  log "libhdf5" "FAIL" "no pkg-config and no libhdf5 in ldconfig: cannot check hdf5"
 fi
 
-# 6. Диск и память
+# 6. Disk and memory
 log "df-home" "INFO" "$(df -h "$HOME" | tail -1 | tr -s ' ')"
 log "df-sdcard" "INFO" "$(df -h /sdcard 2>/dev/null | tail -1 | tr -s ' ')"
 if command -v free >/dev/null 2>&1; then
@@ -95,7 +95,7 @@ else
 fi
 log "nproc" "INFO" "nproc = $(nproc)"
 
-# 7. Сборка пробного крейта с serde_json, httparse и ureq (время сборки)
+# 7. Build a probe crate with serde_json, httparse and ureq (timed build)
 probe="$PWD/.step0-probe"
 rm -rf "$probe"
 mkdir -p "$probe/src"
@@ -122,18 +122,18 @@ EOF
 t0=$(date +%s)
 if (cd "$probe" && cargo build --release >/dev/null 2>&1); then
   t1=$(date +%s)
-  log "probe-build" "OK" "сборка serde_json+httparse+ureq за $((t1-t0)) с (bin: $(stat -c %s "$probe/target/release/step0-probe" 2>/dev/null) байт)"
+  log "probe-build" "OK" "serde_json+httparse+ureq build in $((t1-t0)) s (bin: $(stat -c %s "$probe/target/release/step0-probe" 2>/dev/null) bytes)"
 else
-  log "probe-build" "FAIL" "пробный крейт не собрался"
+  log "probe-build" "FAIL" "probe crate failed to build"
 fi
 
-# 8. HTTPS-запрос к API модели владельца (TLS + сеть): 401 без ключа достаточно
+# 8. HTTPS request to the owner model API (TLS + network): 401 without a key is enough
 cat > "$probe/src/main.rs" <<'EOF'
 fn main() {
     let url = std::env::var("SIKKATU_API_URL").expect("SIKKATU_API_URL");
     match ureq::get(&url).call() {
         Ok(r) => println!("HTTP {}", r.status()),
-        Err(ureq::Error::Status(code, _)) => println!("HTTP {} (без ключа -- норм)", code),
+        Err(ureq::Error::Status(code, _)) => println!("HTTP {} (no key -- fine)", code),
         Err(e) => println!("ERR {}", e),
     }
 }
@@ -142,9 +142,9 @@ out=$(cd "$probe" && SIKKATU_API_URL="$API_URL" timeout 30 cargo run --release -
 if echo "$out" | grep -q '^HTTP'; then
   log "tls-net" "OK" "$out"
 else
-  log "tls-net" "FAIL" "нет ответа от $API_URL: $out"
+  log "tls-net" "FAIL" "no reply from $API_URL: $out"
 fi
 
 rm -rf "$probe"
-log "summary" "INFO" "строк FAIL: $fails (у каждой нужна запись «что делаем вместо» в RESULT.md)"
+log "summary" "INFO" "FAIL rows: $fails (each needs a what-we-do-instead note in RESULT.md)"
 exit 0

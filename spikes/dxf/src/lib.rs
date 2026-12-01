@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! Проба S-DXF (PR 0.3): запись и чтение DXF через `acadrust` 0.5.5 (версия AC1027).
-//! `build_probe_doc` собирает тестовый лист; тесты в `tests/roundtrip.rs` пишут его
-//! на диск, читают обратно и сверяют число объектов по типам, слои и все строки.
+//! S-DXF probe (PR 0.3): DXF write and read back through `acadrust` 0.5.5
+//! (version AC1027).
+//! `build_probe_doc` builds a test sheet; tests in `tests/roundtrip.rs` write it
+//! to disk, read it back and compare entity counts per type, layers and strings.
 use acadrust::document::CadDocument;
 use acadrust::entities::{Arc, Circle, EntityType, Line, LwPolyline, LwVertex, MText, Text};
 use acadrust::tables::Layer;
@@ -9,22 +10,21 @@ use acadrust::types::{Color, DxfVersion, Vector3};
 
 pub const LAYER_WALLS: &str = "SKT_WALLS";
 pub const LAYER_TEXT: &str = "SKT_TEXT";
-pub const TEXT_COLUMN: &str = "Колонна К-1";
-pub const TEXT_BEDROOM: &str = "Спальня 12,5 м²";
+pub const TEXT_COLUMN: &str = "\u{41a}\u{43e}\u{43b}\u{43e}\u{43d}\u{43d}\u{430} \u{41a}-1";
+pub const TEXT_BEDROOM: &str = "\u{421}\u{43f}\u{430}\u{43b}\u{44c}\u{43d}\u{44f} 12,5 \u{43c}\u{b2}";
 
-/// Тестовый лист: слои, `Line`, `Arc`, `Circle`, `LwPolyline`, `Text`, `MText`.
-/// Остальные элементы PR 0.3 (`Hatch`, `Dimension`, блок и `Insert`, `Table`, лист с
-/// видовым экраном, тип линии слоя) добавляются сюда же — по одному, каждый со своим тестом.
+/// Test sheet: layers, `Line`, `Arc`, `Circle`, `LwPolyline`, `Text`, `MText`.
+/// The remaining PR 0.3 elements (`Hatch`, `Dimension`, block and `Insert`, `Table`,
+/// a layout with viewport, layer line type) go here one by one, each with its own test.
 pub fn build_probe_doc() -> CadDocument {
     let mut doc = CadDocument::with_version(DxfVersion::AC1027);
 
-    // Слой надо ДОБАВИТЬ в таблицу документа: `Layer::new` сам ничего не регистрирует.
     let mut walls = Layer::new(LAYER_WALLS);
     walls.color = Color::RED;
-    doc.layers.add(walls).expect("слой SKT_WALLS");
+    doc.layers.add(walls).expect("add layer SKT_WALLS");
     let mut text = Layer::new(LAYER_TEXT);
     text.color = Color::WHITE;
-    doc.layers.add(text).expect("слой SKT_TEXT");
+    doc.layers.add(text).expect("add layer SKT_TEXT");
 
     let mut line = Line::from_coords(0., 0., 0., 6000., 0., 0.);
     line.common.layer = LAYER_WALLS.to_string();
