@@ -30,7 +30,7 @@ Every person should be able to get a safe, well-engineered home, and the cost of
 
 SIKKATU's goal is to give **everyone a high-quality house design for free**. A traditional design project takes weeks or months of manual work and costs thousands of dollars. It also carries a big and frequent risk: you run into unqualified people with diplomas who produce faulty designs, and then the house cracks or even collapses. We aim to cut the time by orders of magnitude and the cost to almost nothing, by taking the slow manual routine out of the process and leaving the part that really needs a human: a licensed engineer's review and signature.
 
-> **Status.** The detailed technical specification is complete and kept private. Implementation is in progress. There is nothing to install yet and no release. Watch or star the repository to follow along.
+> **Status.** The detailed technical specification is complete and kept private. Implementation is in progress. There is nothing to install yet and no release. Watch or star the repository to follow along. Development progress is reported on the [project status page](docs/PROJECT_STATUS.md).
 
 ## What it does
 
