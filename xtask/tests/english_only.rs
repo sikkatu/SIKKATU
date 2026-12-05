@@ -21,6 +21,11 @@ fn allowed(rel: &str) -> bool {
     if rel.contains(".expected.") {
         return true;
     }
+    // The owner's status page in Russian, a translation of docs/PROJECT_STATUS.md
+    // linked from README.ru.md (owner decision).
+    if rel == "docs/PROJECT_STATUS.ru.md" {
+        return true;
+    }
     // probe.dxf keeps its Cyrillic test content intact.
     rel == "spikes/dxf/out/probe.dxf"
 }
