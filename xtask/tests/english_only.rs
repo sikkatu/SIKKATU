@@ -25,8 +25,34 @@ fn allowed(rel: &str) -> bool {
     rel == "spikes/dxf/out/probe.dxf"
 }
 
+/// Every Unicode block of the Cyrillic script, not only the basic one
+/// (U+0400–U+04FF): the supplement and the extended blocks carry letters too.
+fn is_cyrillic(c: char) -> bool {
+    matches!(c,
+        '\u{0400}'..='\u{052F}'
+            | '\u{1C80}'..='\u{1C8F}'
+            | '\u{2DE0}'..='\u{2DFF}'
+            | '\u{A640}'..='\u{A69F}'
+            | '\u{1E030}'..='\u{1E08F}')
+}
+
 fn has_cyrillic(text: &str) -> bool {
-    text.chars().any(|c| ('\u{400}'..='\u{4FF}').contains(&c))
+    text.chars().any(is_cyrillic)
+}
+
+#[test]
+fn cyrillic_blocks_are_all_seen() {
+    for c in [
+        '\u{0416}',
+        '\u{0501}',
+        '\u{1C80}',
+        '\u{2DE0}',
+        '\u{A640}',
+        '\u{1E030}',
+    ] {
+        assert!(has_cyrillic(&c.to_string()), "U+{:04X}", c as u32);
+    }
+    assert!(!has_cyrillic("plain ASCII, \u{4E2D}\u{6587}"));
 }
 
 #[test]
@@ -34,10 +60,12 @@ fn english_only() {
     let root: PathBuf = xtask::workspace_root();
     let mut bad: Vec<String> = Vec::new();
     for rel in xtask::walk_files(&root) {
-        if xtask::is_skipped(&rel) {
+        let s = rel.to_string_lossy().to_string();
+        // `is_skipped` leaves out vendored `third_party/` for the licence check,
+        // but the notes written there by people must be English too.
+        if xtask::is_skipped(&rel) && !s.starts_with("third_party/") {
             continue;
         }
-        let s = rel.to_string_lossy().to_string();
         if allowed(&s) {
             continue;
         }
@@ -75,4 +103,17 @@ fn registry_header_is_english() {
         header, "set\tfiles\tkind\tprepared_by\tpr",
         "tests/refs.tsv header must use the English column names"
     );
+}
+
+/// `tests/acceptance.tsv` (from PR 1.4 on) has the English header and `where` values.
+#[test]
+fn acceptance_header_is_english() {
+    let root: PathBuf = xtask::workspace_root();
+    let path = root.join("tests").join("acceptance.tsv");
+    let Ok(text) = std::fs::read_to_string(&path) else {
+        return; // not created yet
+    };
+    if let Err(e) = xtask::tablet::parse_acceptance_tsv(&text) {
+        panic!("tests/acceptance.tsv: {e}");
+    }
 }
