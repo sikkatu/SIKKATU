@@ -89,28 +89,51 @@ Probe binary, release, stripped:
 
 ## Tablet (aarch64, Operit)
 
-To be filled from the tablet run:
+Probe run on the tablet (aarch64, Android, rustc 1.99.0): `bash spikes/ifc/run.sh` with
+`CADTOOL` pointing at `cadtool` built from `sikkatucad` commit `55c10de` (the probe itself is in
+`out/run.aarch64.md`; sha256 of all five files is byte-identical to x86 — `run.sh` ends with
+`OK: the five files are byte-identical on x86 and aarch64`).
 
-1. `bash spikes/ifc/run.sh` (with `CADTOOL=` pointing at the `cadtool` built on the tablet).
-2. Commit `out/run.aarch64.md` and `out/sha256.aarch64.txt`. `run.sh` itself compares the sha256 of the five files with x86 and prints `OK` or `MISMATCH`.
-3. In the SikkatuCAD app, open each file. Measure the time from opening the file to the model on screen. Check that every class is visible. Save screenshots as `spikes/ifc/shots/<file>.png`.
+`mesh_report` on the tablet, both paths (see `out/run.aarch64.md`): cad-lib 0.47–0.50 s and
+cadtool 0.50–0.55 s for the full house (both bodies, 5336 products, 0 failed, 307 718 triangles).
 
-| file | size, MiB | open in SikkatuCAD, s | all classes visible | screenshot |
-| --- | --- | --- | --- | --- |
-| `house-full-swept.ifc` | | | | |
-| `house-full-mapped.ifc` | | | | |
-| `house-main-swept.ifc` | | | | |
-| `house-main-mapped.ifc` | | | | |
-| `house-none.ifc` | | | | |
+Ten round-trip tests pass on the tablet as well.
+
+The five files were opened in SikkatuCAD 1.1.0 on the tablet (OnePlus OPD2415, Android 16).
+The app reports the load time itself in its FPS test dialog (`N elements / M tri / load N ms`),
+so the time is the app's own parse-and-mesh time from picking the file to a drawn model, not a
+stopwatch on the agent side. The element count matches the probe census (site, building
+and three storeys have no body of their own). Rebar visibility was checked by pixel
+diff: `swept` and `mapped` render identically, so `IfcMappedItem` bars are shown.
+
+| file | size, MiB | load in SikkatuCAD, ms | elements / triangles | fps, avg | screenshot |
+| --- | --- | --- | --- | --- | --- |
+| `house-full-swept.ifc` | 2.77 | 526 | 5 332 / 307 706 | 118.6 | `shots/house-full-swept.png` |
+| `house-full-mapped.ifc` | 2.04 | 487 | 5 332 / 307 706 | 92.0 | `shots/house-full-mapped.png` |
+| `house-main-swept.ifc` | 0.77 | 87 | 1 849 / 48 068 | 92.1 | `shots/house-main-swept.png` |
+| `house-main-mapped.ifc` | 0.70 | 94 | 1 849 / 48 068 | 91.9 | `shots/house-main-mapped.png` |
+| `house-none.ifc` | 0.05 | 7 | 105 / 1 412 | 92.3 | `shots/house-none.png` |
+
+Pixel checks (`shots/rebar-closeup-swept-vs-mapped.png`): `full-swept` against `full-mapped`
+differs only in the title bar text (0.042 % of pixels, the 3D render is identical), and `main`
+is the same (0.048 %). `full` against `none` differs by 0.176 % of pixels — the rebar itself.
 
 ## Decisions
 
 Proposals from the x86 run; each one is confirmed or changed after the tablet run.
 
-1. **`rebar` default for the tablet**: `full` if `house-full-*` opens in SikkatuCAD in 30 s or less, otherwise `main`. Open: needs the tablet times.
-2. **Bar body**: `IfcMappedItem`. The file is 26 % smaller (2.04 against 2.77 MiB), and SikkatuCAD's mesher builds the same 307 718 triangles from it. Confirmed only if the app shows the mapped bars on the tablet.
-3. **Classes to rewrite**: none on x86. Every class reads back unchanged and meshes without failure. Confirmed by the screenshots.
-4. **`CadLib` or `CadTool`**: `CadTool` stays the default. `cadbridge` adds 10.5 MB to the binary, and `mesh_report` takes the same time on both paths on x86. To be confirmed with the tablet sizes and times.
+1. **`rebar` default for the tablet**: `full`. `house-full-swept.ifc` opens in 526 ms and
+   `house-full-mapped.ifc` in 487 ms — well under the 30 s cut-off, in the app's own load time.
+   `main` (87–94 ms) remains the fallback for weaker devices.
+2. **Bar body**: `IfcMappedItem`. The mapped file is 26 % smaller (2.04 against 2.77 MiB), the
+   load is not slower (487 against 526 ms), and the pixel diff shows the bars render identically
+   to the per-bar `IfcSweptDiskSolid` version (`shots/rebar-closeup-swept-vs-mapped.png`).
+3. **Classes to rewrite**: none. Every class reads back unchanged and meshes without failure on
+   x86 and on the tablet; the five in-app screenshots (`shots/house-*.png`) show each model with
+   its expected element count (5 332 / 1 849 / 105) and no empty file.
+4. **`CadLib` or `CadTool`**: `CadTool` stays the default. On the tablet `cadbridge` adds 8.2 MB to
+   the binary (2 168 896 without, 10 361 992 with) and `mesh_report` is not faster in process
+   (cad-lib 0.47–0.50 s against cadtool 0.50–0.55 s on the full house).
 
 ## Notes for PR 2.5 and 5.6
 
