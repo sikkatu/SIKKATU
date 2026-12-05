@@ -37,6 +37,25 @@ jobs:
       - name: cargo xtask refs-check
         run: cargo xtask refs-check
 
+  # S-IFC (PR 0.4): the probe built and tested on x86_64 with the rustc of
+  # rust-toolchain.toml (openbim-ifc needs 1.99 or newer); sha256 of the five
+  # files for the byte-for-byte comparison with the tablet. Without cadbridge:
+  # the in-process mesh_report runs in spikes/ifc/run.sh.
+  spike-ifc:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust toolchain (from rust-toolchain.toml)
+        run: rustup toolchain install
+      - name: S-IFC probe tests
+        working-directory: spikes/ifc
+        run: cargo test --release --locked
+      - name: S-IFC files and their sha256
+        working-directory: spikes/ifc
+        run: |
+          cargo run --release --locked -- all --out out
+          (cd out && sha256sum house-*.ifc)
+
   deny:
     runs-on: ubuntu-latest
     steps:
