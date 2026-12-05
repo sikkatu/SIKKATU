@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! Mask expansion for `refs-check` (section 17, rule 6): `*` and `?` as in
+//! Mask expansion for `refs-check`: `*` and `?` as in
 //! `glob`; `{a,b}` and `{01..10}` (zero-padded ranges) expand here. An
 //! expanded path without `*`/`?` must exist and be non-empty; with them — at
 //! least one matching non-empty file; a catalogue is non-empty when at any
@@ -111,7 +111,7 @@ pub fn expand(root: &Path, mask: &str) -> Vec<PathBuf> {
     out
 }
 
-/// Per-file SOURCE.md lookup for the reference kind (review item K2).
+/// Per-file SOURCE.md lookup for the reference kind.
 /// Starts at the file case directory and walks up, stopping at the first-level
 /// catalogue lying directly under tests/ or data/. The root tests/SOURCE.md
 /// (or data/SOURCE.md) counts only for the files that lie directly in tests/

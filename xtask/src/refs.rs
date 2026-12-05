@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! `cargo xtask refs-check [--pr N.M]` — verifies the reference-set registry
-//! `tests/refs.tsv` against the files (rules 6 and 7 of the tests chapter).
+//! `tests/refs.tsv` against the files.
 //!
 //! * Without `--pr`: rows whose PR phase is not later than PHASE (constant in
 //!   `sikkatu-ops/src/lib.rs`), including rows prepared by the PR itself.

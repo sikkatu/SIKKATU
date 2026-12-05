@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! `cargo xtask` — build and check commands for the Sikkatu workspace.
-//! Commands and their PRs come from the xtask catalogue (section 17).
+//! `cargo xtask --help` lists the commands; each one is a module of the
+//! `xtask` library (`schema`, `tablet`, `refs`).
 
 fn main() {
     let code = run(std::env::args().skip(1).collect());
