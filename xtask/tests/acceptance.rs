@@ -118,13 +118,13 @@ fn cli_binary_is_named_sikkatu() {
     assert!(text.contains("[[bin]]") && text.contains("name = \"sikkatu\""));
 }
 
-/// Every crate inherits the shared lint rules from `[workspace.lints]`.
+/// Every crate except `xtask` inherits the shared lint rules from `[workspace.lints]`.
 #[test]
 fn every_member_inherits_workspace_lints() {
     let root = root();
     for entry in std::fs::read_dir(&root).unwrap().flatten() {
         let name = entry.file_name().to_string_lossy().to_string();
-        if !(name.starts_with("sikkatu-") || name == "xtask") {
+        if !name.starts_with("sikkatu-") {
             continue;
         }
         let m = std::fs::read_to_string(entry.path().join("Cargo.toml")).unwrap();
@@ -133,6 +133,69 @@ fn every_member_inherits_workspace_lints() {
             "{name}: missing [lints] workspace = true"
         );
     }
+}
+
+/// `key = value` lines of every `[<prefix>.<tool>]` table, as `(tool.key, value)`.
+fn lint_tables(manifest: &str, prefix: &str) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    let mut tool: Option<String> = None;
+    for line in manifest.lines().map(str::trim) {
+        if line.starts_with('[') {
+            let header = line.trim_matches(|c| c == '[' || c == ']');
+            tool = header
+                .strip_prefix(prefix)
+                .and_then(|t| t.strip_prefix('.'))
+                .map(str::to_string);
+            continue;
+        }
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        if let (Some(t), Some((k, v))) = (&tool, line.split_once('=')) {
+            out.push((format!("{t}.{}", k.trim()), v.trim().to_string()));
+        }
+    }
+    out.sort();
+    out
+}
+
+/// A crate with its own `[lints]` table does not inherit `[workspace.lints]`, so
+/// xtask repeats the workspace rules. They must stay equal, except that
+/// `unsafe_code` is `deny` in xtask (one allowed block around `wait4`) and
+/// `forbid` everywhere else.
+#[test]
+fn xtask_lints_match_workspace_except_unsafe_code() {
+    let root = root();
+    let ws = std::fs::read_to_string(root.join("Cargo.toml")).unwrap();
+    let xt = std::fs::read_to_string(root.join("xtask/Cargo.toml")).unwrap();
+    let ws_rules = lint_tables(&ws, "workspace.lints");
+    let xt_rules = lint_tables(&xt, "lints");
+    let unsafe_key = "rust.unsafe_code".to_string();
+    assert!(
+        ws_rules.contains(&(unsafe_key.clone(), "\"forbid\"".into())),
+        "workspace must keep unsafe_code = \"forbid\": {ws_rules:?}"
+    );
+    assert!(
+        xt_rules.contains(&(unsafe_key.clone(), "\"deny\"".into())),
+        "xtask must set unsafe_code = \"deny\": {xt_rules:?}"
+    );
+    let strip = |v: &[(String, String)]| -> Vec<(String, String)> {
+        v.iter()
+            .filter(|(k, _)| *k != unsafe_key)
+            .cloned()
+            .collect()
+    };
+    assert_eq!(
+        strip(&xt_rules),
+        strip(&ws_rules),
+        "xtask lint tables must repeat [workspace.lints] (except unsafe_code)"
+    );
+}
+
+/// `tablet-report-*.md` is written into the workspace root and must never be committed.
+#[test]
+fn tablet_reports_are_gitignored() {
+    assert!(xtask::tablet::workspace_gitignore_ignores_reports(&root()));
 }
 
 /// `refs-check` with a bad `--pr` is a usage error (exit 2), not a silent success.

@@ -12,7 +12,7 @@
 //! Source, searched up from the file, stopping at the first-level catalogue
 //! under tests/ or data/. Missing items are listed, exit code 1 (2 on usage).
 
-mod glob;
+pub mod glob;
 
 use crate::read_phase;
 

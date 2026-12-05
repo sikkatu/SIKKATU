@@ -6,6 +6,13 @@ license.workspace = true
 description = "cargo xtask helper commands: schema, tablet-report, refs-check"
 
 [dependencies]
+libc = "0.2"
 
-[lints]
-workspace = true
+# Own lint tables instead of `[lints] workspace = true`: a crate with its own
+# table inherits nothing from `[workspace.lints]`, so every workspace rule is
+# repeated here. The only difference is `unsafe_code = "deny"` (not `forbid`),
+# so the single `unsafe` block around `wait4` in `src/tablet.rs` can opt in with
+# `#[allow(unsafe_code)]`. The test `xtask_lints_match_workspace_except_unsafe_code`
+# fails when this table drifts from the workspace one.
+[lints.rust]
+unsafe_code = "deny"

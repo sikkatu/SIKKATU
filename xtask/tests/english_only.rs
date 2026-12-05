@@ -41,9 +41,13 @@ fn english_only() {
         if allowed(&s) {
             continue;
         }
-        let lang_ext = LANG_EXT
-            .iter()
-            .any(|ext| s.ends_with(ext) || s.ends_with(&format!(".{ext}")));
+        // The extension is the part after the last dot of the file name
+        // (Path::extension), not a suffix of the whole path: `ends_with("sh")`
+        // would also match a file named e.g. "brush".
+        let lang_ext = std::path::Path::new(&s)
+            .extension()
+            .map(|e| LANG_EXT.contains(&e.to_string_lossy().as_ref()))
+            .unwrap_or(false);
         if !lang_ext {
             continue;
         }
