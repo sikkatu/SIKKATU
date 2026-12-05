@@ -1,0 +1,5 @@
+5c6a6eff3bf14367266a15df2c2bfcbac0fc839292bd2bc94103683a80cc172c  house-full-mapped.ifc
+15f1391916cacbd36a942cd2cbd7bdf701f7d69475adaeaacbdb13c64f6867ee  house-full-swept.ifc
+9be6288a0c56d5583db1297f55b25b9ba9d0e3f9dac48efdfea6ad52040a9a2f  house-main-mapped.ifc
+8b5f5a9a17f68b29b228b7f466122110e279247e2b8f61bf5c7e1648105b9a0d  house-main-swept.ifc
+55d783d720bd8206c0dde06aa93eb624e060cd1694ddff4ad945eb4909dea902  house-none.ifc
