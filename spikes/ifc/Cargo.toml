@@ -1,0 +1,29 @@
+[package]
+name = "s-ifc-probe"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-or-later"
+description = "S-IFC probe: write and read back a synthetic two-storey house with reinforcement through openbim-ifc"
+
+[dependencies]
+# The facade exposes the library as `ifc`. `authoring` brings the schema-checked
+# EntityBuilder, `occurrence` the typed occurrence writer of ifc-occurrence.
+openbim-ifc = { version = "=0.42.0", default-features = false, features = ["step", "authoring", "occurrence"] }
+ifc-occurrence = "=0.4.0"
+serde_json = "1"
+# In-process mesh_report of SikkatuCAD (`CadLib`), only with `--features cad-lib`.
+cadbridge = { git = "https://github.com/sikkatu/sikkatucad", rev = "55c10de259b4752006de9fd1105d720796815001", optional = true }
+
+[features]
+cad-lib = ["dep:cadbridge"]
+
+[lib]
+name = "s_ifc_probe"
+path = "src/lib.rs"
+
+[[bin]]
+name = "s-ifc-probe"
+path = "src/main.rs"
+
+[profile.release]
+strip = true
