@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! `cargo test -p xtask layering` — dependency rules of section 3.
+//! `cargo test -p xtask layering` — dependency rules among workspace crates.
 //! The table is an upper bound: a crate may depend on fewer `sikkatu-*` crates
 //! from its row, never on more. Cycles are forbidden. Special rules:
 //! `sikkatu-geom` and `sikkatu-llm` depend on no other `sikkatu-*` crate;

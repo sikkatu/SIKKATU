@@ -19,7 +19,7 @@ and overlapping sides).
 
 | Needed function | How it is covered |
 | --- | --- |
-| Polygon intersection, union and difference areas (H1) | `SingleIntOverlay::overlay`, `OverlayRule::{Intersect,Union,Difference}`, `FillRule::NonZero`; area via the shoelace formula |
+| Polygon intersection, union and difference areas | `SingleIntOverlay::overlay`, `OverlayRule::{Intersect,Union,Difference}`, `FillRule::NonZero`; area via the shoelace formula |
 | Contour offset (`inset`, area by inner faces) | `IntOutlineOffset::outline` + `IntOutlineStyle::new(-offset)` with sharp corners (`IntLineJoin::Miter`); L-shape area checked by hand (14 040 000 mm2) |
 | Plot minus setbacks per side (`buildable`), including a non-convex plot | strips along each side subtracted with `OverlayRule::Difference`; checked on the L-plot and on the quad with four different setbacks |
 | Self-intersection and closure | own functions: pairwise segment contact (touch and overlap included); closure is an explicitly repeated first vertex; bowtie, touching and overlapping cases are all found |
