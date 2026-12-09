@@ -197,31 +197,39 @@ fn report_totals(label: &str, path: &Path, secs: f64, reply: &serde_json::Value)
     failed == Some(0) && data.get("verdict").is_none()
 }
 
+/// `CadLib`: the library entry of SikkatuCAD, `cadbridge::api_global::call`, with
+/// `"path"`; the reply is the envelope `{"ok":…,"data":…}`. The library keeps the
+/// file in its session table, so `close_all` follows.
 #[cfg(feature = "cad-lib")]
 fn mesh_report_lib(path: &Path) -> i32 {
-    let bytes = match std::fs::read(path) {
-        Ok(b) => b,
+    let abs = match std::fs::canonicalize(path) {
+        Ok(p) => p,
         Err(e) => {
             eprintln!("s-ifc-probe: cannot read {}: {e}", path.display());
             return 1;
         }
     };
+    let request =
+        serde_json::json!({"op": "mesh_report", "path": abs, "detail": "problems"}).to_string();
     let t = Instant::now();
-    let doc = match cadbridge::ifc_doc::IfcDoc::open(bytes) {
-        Ok(d) => d,
-        Err(e) => {
-            eprintln!("s-ifc-probe: cadbridge cannot open {}: {e}", path.display());
-            return 1;
-        }
-    };
-    let reply = match doc.dispatch(MESH_REPORT, 0) {
+    let (status, body) = cadbridge::api_global::call(&request, true);
+    let secs = t.elapsed().as_secs_f64();
+    let _ = cadbridge::api_global::call(r#"{"op":"close_all"}"#, true);
+    let reply: serde_json::Value = match serde_json::from_str(&body) {
         Ok(v) => v,
-        Err((code, msg)) => {
-            eprintln!("s-ifc-probe: mesh_report failed: {code}: {msg}");
+        Err(e) => {
+            eprintln!("s-ifc-probe: cadbridge answered no JSON ({status}): {e}");
             return 1;
         }
     };
-    let ok = report_totals("cad-lib", path, t.elapsed().as_secs_f64(), &reply);
+    if status != 200 || reply["ok"] != true {
+        eprintln!(
+            "s-ifc-probe: mesh_report failed ({status}): {}",
+            reply["error"]
+        );
+        return 1;
+    }
+    let ok = report_totals("cad-lib", path, secs, &reply);
     i32::from(!ok)
 }
 
