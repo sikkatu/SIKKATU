@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! `s-ifc-probe`: write the house variants, read them back, time
 //! `mesh_report` of SikkatuCAD in process (`--features cad-lib`) or through an
-//! external `cadtool`.
+//! external `cadtool`, and check the files in the running SikkatuCAD app
+//! through its HTTP API.
 //!
 //! ```text
 //! s-ifc-probe all [--out DIR]                 five variants into DIR (default out/), table on stdout
@@ -9,6 +10,8 @@
 //! s-ifc-probe check FILE                      read back, products per class
 //! s-ifc-probe mesh-report FILE                in process (needs --features cad-lib)
 //! s-ifc-probe tool-report FILE --cadtool PATH through `cadtool call FILE '{"op":"mesh_report",...}'`
+//! s-ifc-probe app-check [--dir out] [--shots shots] [--url http://127.0.0.1:8765]
+//!                                             the five files in the SikkatuCAD app; token in SIKKATU_CAD_TOKEN
 //! ```
 //!
 //! Exit code 0 when everything matched, 1 when a check failed, 2 on bad usage.
@@ -18,10 +21,13 @@ use std::time::Instant;
 
 use s_ifc_probe::{build, census, file_name, read, write, Body, Rebar, VARIANTS};
 
+mod app;
+
 fn usage(msg: &str) -> ! {
     eprintln!("s-ifc-probe: {msg}");
     eprintln!("usage: s-ifc-probe all [--out DIR] | write --rebar full|main|none --body swept|mapped --out FILE");
     eprintln!("       | check FILE | mesh-report FILE | tool-report FILE --cadtool PATH");
+    eprintln!("       | app-check [--dir out] [--shots shots] [--url http://127.0.0.1:8765]");
     exit(2);
 }
 
@@ -64,6 +70,15 @@ fn main() {
             (Some(f), Some(tool)) => mesh_report_tool(Path::new(f), &tool),
             _ => usage("tool-report needs a file and --cadtool PATH"),
         },
+        Some("app-check") => {
+            let dir = PathBuf::from(flag(&args, "--dir").unwrap_or_else(|| "out".into()));
+            let shots = PathBuf::from(flag(&args, "--shots").unwrap_or_else(|| "shots".into()));
+            let url = flag(&args, "--url").unwrap_or_else(|| "http://127.0.0.1:8765".into());
+            match std::env::var("SIKKATU_CAD_TOKEN") {
+                Ok(token) if !token.is_empty() => app::check(&url, &token, &dir, &shots),
+                _ => usage("app-check needs the API token of SikkatuCAD in SIKKATU_CAD_TOKEN"),
+            }
+        }
         _ => usage("unknown command"),
     };
     exit(code);
