@@ -11,8 +11,10 @@ description = "S-IFC probe: write and read back a synthetic two-storey house wit
 openbim-ifc = { version = "=0.42.0", default-features = false, features = ["step", "authoring", "occurrence"] }
 ifc-occurrence = "=0.4.0"
 serde_json = "1"
-# In-process mesh_report of SikkatuCAD (`CadLib`), only with `--features cad-lib`.
-cadbridge = { git = "https://github.com/sikkatu/sikkatucad", rev = "55c10de259b4752006de9fd1105d720796815001", optional = true }
+# In-process mesh_report of SikkatuCAD 1.3.1 (`CadLib`, entry `cadbridge::api_global::call`),
+# only with `--features cad-lib`; without default features the JNI part of the crate stays out.
+# Same openbim-ifc version as above: one copy in the binary.
+cadbridge = { git = "https://github.com/sikkatu/SikkatuCAD", rev = "46a13503441f60f98616ad0cb67150fbec4fcdaf", default-features = false, optional = true }
 
 [features]
 cad-lib = ["dep:cadbridge"]

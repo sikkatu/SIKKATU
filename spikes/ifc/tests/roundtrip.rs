@@ -297,24 +297,31 @@ fn foundation_roof_and_stair_use_the_intended_types() {
     );
 }
 
-/// SikkatuCAD's own mesher (cadbridge, in process) meshes every product of
-/// both full variants.
+/// SikkatuCAD's own mesher meshes every product of both full variants, called
+/// as `CadLib` does: `cadbridge::api_global::call` with `"path"`, then `close_all`.
 #[cfg(feature = "cad-lib")]
 #[test]
 fn sikkatucad_meshes_every_product() {
+    let dir = std::env::temp_dir().join(format!("s-ifc-probe-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
     for body in [Body::Swept, Body::Mapped] {
-        let bytes = write(&build(Rebar::Full, body).model);
-        let doc = cadbridge::ifc_doc::IfcDoc::open(bytes).expect("cadbridge opens the file");
-        let reply = doc
-            .dispatch(r#"{"op":"mesh_report","detail":"problems"}"#, 0)
-            .expect("mesh_report");
-        let totals = &reply["totals"];
-        assert_eq!(totals["failed"], 0, "{body:?}: {reply}");
+        let path = dir.join(file_name(Rebar::Full, body));
+        std::fs::write(&path, write(&build(Rebar::Full, body).model)).unwrap();
+        let request = serde_json::json!({"op": "mesh_report", "path": path, "detail": "problems"});
+        let (status, reply) = cadbridge::api_global::call(&request.to_string(), true);
+        let _ = cadbridge::api_global::call(r#"{"op":"close_all"}"#, true);
+        assert_eq!(status, 200, "{body:?}: {reply}");
+        let reply: serde_json::Value = serde_json::from_str(&reply).unwrap();
+        assert_eq!(reply["ok"], true, "{body:?}: {reply}");
+        let data = &reply["data"];
+        let totals = &data["totals"];
+        assert_eq!(totals["failed"], 0, "{body:?}: {data}");
         assert_eq!(totals["ok"], totals["products"], "{body:?}: {totals}");
         assert!(
-            reply.get("verdict").is_none(),
+            data.get("verdict").is_none(),
             "{body:?}: {}",
-            reply["verdict"]
+            data["verdict"]
         );
     }
+    let _ = std::fs::remove_dir_all(&dir);
 }
