@@ -142,6 +142,12 @@ It writes:
 - `out/app.aarch64.md`: the five files in the app (open time, what is drawn per class, `mesh_report`), the decisions of the run and the files handed over;
 - `shots/app-<file>-front.png` (level 1 from the south: door and window) and `shots/app-<file>-rebar.png` (the bars alone). The app draws them through `view` from the meshes its 3D screen shows.
 
+Run of 2026-12-10 (rustc 1.99.0, Android kernel 6.6, SikkatuCAD 1.3.1):
+
+- every file passed: all classes drawn, `mesh_report` without failures on both paths;
+- both full files are in the folder `s-ifc` with the same sha256 as here;
+- the nine pictures are byte for byte the ones the same core draws on x86.
+
 ### Files for SikkatuCAD
 
 SikkatuCAD measures open time, memory and frame rate on its side. It gets two files for that: `house-full-swept.ifc` and `house-full-mapped.ifc`.
@@ -155,7 +161,7 @@ SikkatuCAD measures open time, memory and frame rate on its side. It gets two fi
 
 1. **`rebar` default for the tablet**: `full`.
    - The rule: `full` when both full files open in the app in 30 s or less, otherwise `main`.
-   - SikkatuCAD 1.1.0 loaded them in 526 and 487 ms (FPS test dialog).
+   - SikkatuCAD 1.3.1 on the tablet: 0.55 s for `house-full-swept.ifc`, 0.72 s for `house-full-mapped.ifc` (`open` + `scene`, `out/app.aarch64.md`); 1.1.0 loaded them in 526 and 487 ms (FPS test dialog).
    - `app-check` applies the rule on every run: "Decisions from this run" in `out/app.aarch64.md`.
 2. **Bar body**: `IfcMappedItem`, on these grounds:
    - the file is 26 % smaller (2.04 against 2.77 MiB);
@@ -166,9 +172,9 @@ SikkatuCAD measures open time, memory and frame rate on its side. It gets two fi
    - On the tablet the app draws every element (the counts above).
    - `app-check` checks every class in every file; the door and window show in `shots/app-*-front.png`.
 4. **`CadLib` or `CadTool`**: `CadTool` stays the default.
-   - `cadbridge` makes the probe 22.2 MB instead of 2.5 MB (x86, SikkatuCAD 1.3.1).
-   - `mesh_report` is not faster in process: 0.41 s against 0.45–0.48 s for the full house on x86.
-   - The tablet sizes and times are in `out/run.aarch64.md`.
+   - Binary: `cadbridge` makes the probe 18.2 MB instead of 2.3 MB on the tablet, 22.2 MB instead of 2.5 MB on x86.
+   - `mesh_report` of the full house: on x86 0.41 s in process against 0.45–0.48 s through `cadtool`; on the tablet 0.37 s (`mapped`) and 0.54 s (`swept`) in process against 0.57 and 0.60 s (`out/run.aarch64.md`).
+   - In process saves at most 0.2 s per report on the tablet and costs 16 MB of binary. For a report made once per check that is not worth it.
 
 ## Notes for SikkatuCAD
 
