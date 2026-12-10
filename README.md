@@ -28,9 +28,19 @@
 
 Every person should be able to get a safe, well-engineered home, and the cost of design should not stand in the way.
 
-SIKKATU's goal is to give **everyone a high-quality house design for free**. A traditional design project takes weeks or months of manual work and costs thousands of dollars. It also carries a big and frequent risk: you run into unqualified people with diplomas who produce faulty designs, and then the house cracks or even collapses. We aim to cut the time by orders of magnitude and the cost to almost nothing, by taking the slow manual routine out of the process and leaving the part that really needs a human: a licensed engineer's review and signature.
+**Our main goal is to give every person on Earth a free, high-quality design of their future home.** Today that design is paid work: architects, structural engineers and the other designers around the construction business spend weeks or months on it, and it costs thousands of dollars. It also carries a big and frequent risk: you run into unqualified people with diplomas who produce faulty designs, and then the house cracks or even collapses. SIKKATU is built to do that work itself, so that a private house no longer needs a paid design team: the time drops by orders of magnitude and the cost to almost nothing. What stays with a human is what the law requires in many countries: a licensed engineer's review and signature.
 
 > **Status.** The detailed technical specification is complete and kept private. Implementation is in progress. There is nothing to install yet and no release. Watch or star the repository to follow along. Development progress is reported on the [project status page](docs/PROJECT_STATUS.md).
+
+## Free for everyone, no hidden agenda
+
+SIKKATU is free and will stay free. The open code here is not bait for a paid service: there is no paid service.
+
+- **No paid tier.** No "pro" version, no subscription, no credits, no account, now or later. Every feature is for everyone.
+- **No bait and switch.** A common trick among "free, open-source" building tools: the promo videos show an AI that designs the building for you, while the fact that this generator is not in the repository, runs only on the vendor's servers and is paid for with credits and subscriptions is mentioned in passing, deep in the README, where an ordinary person will not find it. Their open code is a shop window and a client for their paid cloud. SIKKATU is the opposite: everything that designs the house (floor plans, structure, analysis, reinforcement, building services, checks, drawings) is in this repository under AGPL-3.0-or-later and runs on your own device.
+- **No SIKKATU cloud.** We run no servers, so nothing about you or your house comes to us, and there will be nothing to sell you later.
+- **The language model is your choice:** your own key with a provider you pick, or a model you run yourself. SIKKATU adds nothing to what the provider charges.
+- **The only money involved is voluntary:** donations (see below) speed up development and buy nothing.
 
 ## What it does
 
