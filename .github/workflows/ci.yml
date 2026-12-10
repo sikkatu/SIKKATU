@@ -56,6 +56,23 @@ jobs:
           cargo run --release --locked -- all --out out
           (cd out && sha256sum house-*.ifc)
 
+  # S-SUANPAN (PR 0.5): the probe's own tests, both HDF5 readers (hdf5-metno needs libhdf5).
+  # suanPan itself runs in .github/workflows/suanpan.yml.
+  spike-suanpan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust toolchain (from rust-toolchain.toml)
+        run: rustup toolchain install
+      - name: libhdf5
+        run: sudo apt-get update && sudo apt-get install -y libhdf5-dev
+      - name: S-SUANPAN probe tests, hdf5-pure only
+        working-directory: spikes/suanpan
+        run: cargo test --release --locked
+      - name: S-SUANPAN probe tests, hdf5-pure and hdf5-metno
+        working-directory: spikes/suanpan
+        run: cargo test --release --locked --features metno
+
   deny:
     runs-on: ubuntu-latest
     steps:

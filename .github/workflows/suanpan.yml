@@ -1,0 +1,121 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# S-SUANPAN (PR 0.5): suanPan at commit bf64343 (ModalRecorder and ModalForceRecorder are newer
+# than the 4.3 release) built on x86_64 and aarch64 runners with glibc 2.39 (Ubuntu 24.04, the
+# same glibc as on the tablet), every shared library it needs next to the binary
+# (RPATH=$ORIGIN, spikes/suanpan/bundle.sh). The probe runs on both runners against the 4.3
+# release and this build; its reports are kept as artifacts. The two archives and the source
+# of the build go to the prerelease suanpan-bf64343 of this repository, where
+# spikes/suanpan/run.sh fetches them on the tablet. No Python.
+name: suanpan
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/suanpan.yml'
+      - 'spikes/suanpan/**'
+
+permissions:
+  contents: read
+
+env:
+  SUANPAN_COMMIT: bf64343c56d96fed97623fd0880eb67d174075ce
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            arch: amd64
+          - os: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: suanPan source at the pinned commit
+        run: |
+          git clone --filter=blob:none https://github.com/TLCFEM/suanPan "$RUNNER_TEMP/suanPan"
+          git -C "$RUNNER_TEMP/suanPan" checkout "$SUANPAN_COMMIT"
+          git -C "$RUNNER_TEMP/suanPan" submodule update --init --recursive
+      - name: Build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake gfortran libglvnd-dev dpkg-dev xz-utils patchelf libhdf5-dev
+      - name: Build suanPan (OpenBLAS, no MKL, no VTK)
+        working-directory: ${{ runner.temp }}/suanPan
+        run: |
+          start=$(date +%s)
+          ./Script/linux-dependency.sh ${{ matrix.os }}
+          cmake -S . -B build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX=build/dist \
+            -DSP_BUILD_PARALLEL=ON \
+            -DSP_ENABLE_AOCL=OFF \
+            -DSP_ENABLE_ARMA_SMALL_MEMORY=OFF \
+            -DSP_ENABLE_AVX2=OFF \
+            -DSP_ENABLE_IOMP=OFF \
+            -DSP_ENABLE_MKL=OFF \
+            -DSP_ENABLE_SHARED_MKL=OFF \
+            -DSP_ENABLE_VTK=OFF
+          cmake --build build --target install --config Release -j "$(nproc)"
+          echo "BUILD_SECONDS=$(( $(date +%s) - start ))" >> "$GITHUB_ENV"
+      - name: Bundle with RPATH=$ORIGIN
+        run: |
+          name=suanPan-bf64343-linux-${{ matrix.arch }}
+          bash spikes/suanpan/bundle.sh "$RUNNER_TEMP/suanPan/build/dist/bin/suanPan" "$RUNNER_TEMP/$name"
+          {
+            echo "suanPan commit $SUANPAN_COMMIT"
+            echo "runner ${{ matrix.os }}, $(ldd --version | head -1)"
+            echo "build seconds $BUILD_SECONDS"
+          } > "$RUNNER_TEMP/$name/BUILD.txt"
+          tar -C "$RUNNER_TEMP" -czf "$name.tar.gz" "$name"
+          sha256sum "$name.tar.gz" | tee "$name.tar.gz.sha256"
+          du -sh "$RUNNER_TEMP/$name" "$name.tar.gz"
+      - name: Rust toolchain (from rust-toolchain.toml)
+        run: rustup toolchain install
+      - name: Probe against the 4.3 release and this build
+        # The report is the result of the spike; a failed check must not stop the release of
+        # the build the tablet needs.
+        continue-on-error: true
+        run: SUANPAN_DEV="$RUNNER_TEMP/suanPan-bf64343-linux-${{ matrix.arch }}" bash spikes/suanpan/run.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: suanpan-${{ matrix.arch }}
+          path: |
+            suanPan-bf64343-linux-*.tar.gz
+            suanPan-bf64343-linux-*.tar.gz.sha256
+            spikes/suanpan/out/run.*.md
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: suanpan-*
+          merge-multiple: true
+      - name: Source of the build (GPL-3.0, with submodules)
+        run: |
+          git clone --filter=blob:none https://github.com/TLCFEM/suanPan src
+          git -C src checkout "$SUANPAN_COMMIT"
+          git -C src submodule update --init --recursive
+          tar --exclude=.git -czf suanPan-bf64343-source.tar.gz -C src .
+      - name: Publish to the prerelease suanpan-bf64343
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view suanpan-bf64343 -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create suanpan-bf64343 -R "$GITHUB_REPOSITORY" --prerelease \
+              --title "suanPan bf64343 for S-SUANPAN" \
+              --notes "suanPan (GPL-3.0, https://github.com/TLCFEM/suanPan) at commit $SUANPAN_COMMIT, built by .github/workflows/suanpan.yml for the S-SUANPAN spike. The source of the build is attached."
+          fi
+          gh release upload suanpan-bf64343 -R "$GITHUB_REPOSITORY" --clobber \
+            suanPan-bf64343-linux-*.tar.gz suanPan-bf64343-linux-*.tar.gz.sha256 suanPan-bf64343-source.tar.gz
