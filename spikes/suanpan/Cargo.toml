@@ -1,0 +1,26 @@
+[package]
+name = "s-suanpan-probe"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-or-later"
+description = "S-SUANPAN probe: runs suanPan on reference models and checks the answers by hand formulas"
+
+[dependencies]
+# Pure-Rust HDF5 reader, no C library (builds on the tablet).
+hdf5-pure = "=0.48.0"
+# The C-library binding; needs libhdf5 (libhdf5-dev on Ubuntu), so only with --features metno.
+hdf5-metno = { version = "=0.15.3", optional = true }
+
+[features]
+metno = ["dep:hdf5-metno"]
+
+[lib]
+name = "s_suanpan_probe"
+path = "src/lib.rs"
+
+[[bin]]
+name = "s-suanpan-probe"
+path = "src/main.rs"
+
+[profile.release]
+strip = true
