@@ -1,6 +1,6 @@
 # SIKKATU — Project Status
 
-Overall estimated progress: 6.3%
+Overall estimated progress: 7.4%
 Current stage: Phase 1
 Development status: Active development
 
@@ -10,7 +10,7 @@ SIKKATU is an open-source engineering software project under active development.
 
 The initial repository infrastructure has been established, and the first technical prototypes have been implemented and tested.
 
-Estimated overall project completion: 6.3%.
+Estimated overall project completion: 7.4%.
 
 This is an indicative estimate of implementation progress against the planned project scope.
 
@@ -18,7 +18,7 @@ This is an indicative estimate of implementation progress against the planned pr
 
 | Phase | Name | Progress |
 | --- | --- | --- |
-| 0 | Platform Validation and Technical Prototypes | 58% |
+| 0 | Platform Validation and Technical Prototypes | 71% |
 | 1 | Model and Journal | 25% |
 | 2 | Core Application Foundation | 0% |
 | 3 | Architectural Design | 0% |
@@ -32,7 +32,7 @@ Phase percentages represent estimated completion within each phase. The overall 
 
 ## Phase 0 — Platform Validation and Technical Prototypes
 
-Estimated completion: 58%
+Estimated completion: 71%
 
 Phase 0 contains six independent technical validation work items.
 
@@ -42,7 +42,7 @@ Phase 0 contains six independent technical validation work items.
 | 0.2 | Geometry prototype | Completed |
 | 0.3 | Drawing interoperability | Partially completed |
 | 0.4 | IFC interoperability | Completed |
-| 0.5 | Structural calculation validation | In progress |
+| 0.5 | Structural calculation validation | Completed |
 | 0.6 | Application integration validation | Not started |
 
 ### Verified Results
@@ -57,7 +57,8 @@ Phase 0 contains six independent technical validation work items.
 - Additional drawing validation remains in progress.
 - IFC writing and reading validated on a two-storey house model with 5,227 reinforcing bars.
 - IFC files matched byte-for-byte between x86_64 and ARM64 and opened in SikkatuCAD on the tablet.
-- Structural calculation validation is in progress: reference models and ARM64 solver builds are prepared.
+- Structural solver validated on the tablet: reference beams, frames, springs, pile caps and modal analysis match hand calculations; all acceptance checks pass on ARM64.
+- Solver results are byte-for-byte repeatable; the ARM64 solver build is published once and pinned by checksum.
 
 Phase 0 is not yet complete.
 
