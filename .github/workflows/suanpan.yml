@@ -117,6 +117,8 @@ jobs:
         # The report is the result; a failed check must not stop the publication of the build.
         continue-on-error: true
         run: |
+          # The checkout holds the committed tablet report; only this runner's report may be left.
+          rm -f spikes/suanpan/out/run.*.md
           SUANPAN_DEV="$RUNNER_TEMP/$SUANPAN_NAME" \
           SUANPAN_DEV_SHA=$(cut -d' ' -f1 "$SUANPAN_NAME.tar.gz.sha256") \
           bash spikes/suanpan/run.sh
@@ -124,7 +126,11 @@ jobs:
         if: always()
         run: |
           mkdir -p "report-${{ matrix.arch }}"
-          cp spikes/suanpan/out/run.*.md "$SUANPAN_NAME.tar.gz.sha256" "report-${{ matrix.arch }}/" || true
+          case "$(uname -m)" in
+            x86_64) label=x86 ;;
+            *) label=aarch64 ;;
+          esac
+          cp "spikes/suanpan/out/run.$label.md" "$SUANPAN_NAME.tar.gz.sha256" "report-${{ matrix.arch }}/" || true
           cp "$RUNNER_TEMP/$SUANPAN_NAME/BUILD.txt" "report-${{ matrix.arch }}/BUILD.txt" || true
           echo "published before this run: ${{ steps.pub.outputs.published }}" > "report-${{ matrix.arch }}/SOURCE.txt"
       - uses: actions/upload-artifact@v4
