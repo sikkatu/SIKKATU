@@ -1,25 +1,35 @@
 # S-SUANPAN: suanPan on the tablet
 
-Probe: `spikes/suanpan` (outside the workspace). Run on the tablet, one command:
+Status: done. On the tablet (`out/run.aarch64.md`, aarch64, glibc 2.39, PRoot) every acceptance
+check passes on both builds: 76 on the 4.3 release, 89 on the `bf64343` build. The decisions are
+at the end.
+
+Probe: `spikes/suanpan` (outside the workspace). On the tablet, one command:
 
 ```text
 bash spikes/suanpan/run.sh
 ```
 
-It fetches the official 4.3 release for the architecture (sha256 checked) and the build of commit
-`bf64343` from the prerelease `suanpan-bf64343` of this repository, prints version, size and `ldd`
-of both, runs every model on both and writes `out/run.<arch>.md`. `SUANPAN_43=DIR` and
-`SUANPAN_DEV=DIR` use folders already on the machine. Nothing is done by hand.
+It fetches the official 4.3 release for the architecture and the CI build of the commit in
+`third_party/suanpan.rev`, checks the sha256 of both, prints version, size and `ldd` of both,
+runs every model on both and writes `out/run.<arch>.md`. A cached archive whose sha256 differs
+from `third_party/suanpan.sha256` is downloaded again. `SUANPAN_43=DIR` and `SUANPAN_DEV=DIR` use
+folders already on the machine. Nothing is done by hand.
 
 CI:
 
-- `ci.yml`, job `spike-suanpan`: the probe's own tests (hand numbers, recorder and log parsing, HDF5
-  fixtures) with `hdf5-pure` and with `hdf5-metno`.
-- `suanpan.yml`: builds suanPan `bf64343` on `ubuntu-24.04` (x86_64) and `ubuntu-24.04-arm`
-  (aarch64), glibc 2.39 on both, as on the tablet. `bundle.sh` puts every shared library except
-  the C library next to the binary with `RPATH=$ORIGIN`. The probe runs on both runners against 4.3
-  and this build (reports in the run's artifacts). The archives, their sha256 and the source of the
-  build (GPL-3.0) go to the prerelease `suanpan-bf64343`.
+- `ci.yml`, job `spike-suanpan`: the probe's own tests (hand numbers, model text, recorder and
+  log parsing, HDF5 fixtures) with `hdf5-pure` and with `hdf5-metno`.
+- `suanpan.yml`: builds the commit of `third_party/suanpan.rev` on `ubuntu-24.04` (x86_64) and
+  `ubuntu-24.04-arm` (aarch64), glibc 2.39 on both, as on the tablet. `bundle.sh` puts every
+  shared library except the C library next to the binary with `RPATH=$ORIGIN`. The build is made
+  once: the archives, their sha256 and the source (GPL-3.0) go to the prerelease
+  `suanpan-bf64343` and are never replaced there. Later runs download the archives, check them
+  against `third_party/suanpan.sha256` and run the probe on both runners against 4.3 and the
+  build.
+- Both workflows end with the job `evidence` (`.github/ci-evidence.sh`). It puts the result of
+  every job, the end of each job's log and, for `suanpan`, the probe reports on the branch
+  `ci-evidence`. Anyone can read it with `git fetch origin ci-evidence`, without a GitHub login.
 
 Units in every model: N, mm, MPa, t, s.
 
@@ -37,132 +47,183 @@ Units in every model: N, mm, MPa, t, s.
 | `models/ref-09.sp` | pile cap: rigid link by `mpc`, four `Joint` springs | 2.000 mm; 8.889e-4 rad; 266.667 / 133.333 kN; 1.000 mm |
 | `models/raft-column.sp` | B31 column on an S4 plate on four corner springs | 141.667 / 108.333 kN |
 | `models/ref-11.sp` | cantilever with a point mass; Modal, ModalForce, Eigen recorders | 6.892; 11.486; 137.83 Hz; 100% masses |
-| `models/ref-12.sp` | two-storey shear frame, floors tied by `mpc` | 5.246; 13.734 Hz; 6.155 / 1.453; 37.889 / 2.111 t (finding: see item 5) |
+| `models/ref-12.sp` | two-storey shear frame, floors tied by `mpc` | 5.246; 13.734 Hz; 6.155 / 1.453; 37.889 / 2.111 t (finding: suanPan crashes) |
 | `models/ref-12-truss.sp` | the same, floors tied by a stiff `T3D2` | the same |
 | `models/ref-12-single.sp` | the same with one 800 x 400 column, no link | the same |
 
-The probe writes the rest itself: the 12 runs of the sign table and the 6 of the axes table
-(item 3), and the Spring01/Spring02 attempts (item 4).
+The probe writes the rest itself (`src/models.rs`): the 12 runs of the sign table, the 10
+cantilevers of the axes table and ref-05 turned into the YZ plane twice (item 3), and the
+Spring01/Spring02 attempts (item 4).
 
-Rules every model follows, from the sources:
+Rules every model follows:
 
-- `analyze` alone refuses to run after any warning or error (`Toolbox/command.cpp`). The models
-  use `analyze ignore-warning`: errors still stop it, and the warnings stay in the log.
-- `-np` hides every warning and error, not only progress output. The probe runs with `-nu -nc` and
-  reads the log. Once, for ref-01 and ref-02, it checks that `-nu -nc -np` writes the same recorder
-  files.
+- `analyze` alone refuses to run after any warning or error (`Toolbox/command.cpp`), and every
+  small model gets one: "the storage requirement for the banded matrix is larger than that of a
+  full matrix". The models use `analyze ignore-warning`: errors still stop the step, and the
+  warnings stay in the log.
+- The exit code does not tell success. A step that stops on an error (a singular system in
+  `spring01-y`) still exits 0; a crash ends with a signal (11). The probe reads the log for
+  `[ERROR]` lines and checks that every recorder file it needs exists.
+- `-np` hides every warning and error, not only progress output. The probe runs with `-nu -nc`
+  and reads the log. For ref-01 and ref-02 it checks that `-nu -nc -np` writes the same recorder
+  files (it does).
 - A `Joint` gives its nodes no DOF labels. On a node that only Joints touch, `fix`, `cload` and
   `mpc` find nothing, so the system is singular or unloaded. Such a node gets a zero mass
   (`mass tag node 0 1 2 3`), which labels U1, U2, U3. The test
   `every_joint_node_has_labelled_dofs` guards it.
-- Every B31 uses an orientation vector that keeps the B3DL direction matrix symmetric: 0 0 1 for
-  members along X, 1 0 0 for members along Z (see item 3). The test
-  `every_b31_has_a_symmetric_b3dl_matrix` guards it.
+- Every B31 uses an orientation vector that keeps the B3DL direction matrix symmetric (item 3):
+  for a member along the unit vector `x`, `n = (x + e1)/|x + e1|` and `v = 2*(n.e3)*n - e3`; for
+  `x = -e1`, `v = e3`. Along +X this gives `0 0 1`, along +Y `0 0 -1`, along +Z `1 0 0`. The test
+  `every_b31_has_a_symmetric_b3dl_matrix` guards the committed models, and
+  `symmetric_orientation_rule` the rule itself.
 
-## What the sources already say (commit `bf64343`; the same parts in 4.3)
+## Results
 
-To be confirmed by the runs; each item names the check that does it.
+Tablet, build `bf64343`; the 4.3 release gives the same numbers wherever it has the feature.
 
-1. **Release 4.3.** `suanPan-linux-arm64-openblas.tar.gz` needs glibc symbols up to `GLIBC_2.39`
-   (`readelf -V` of the binary and of `lib/`, 2026-12-10): the tablet has 2.39. Its RUNPATH is
-   `/../lib`, not `$ORIGIN/../lib`: suanPan's `Script/linux-patcher.sh` calls
-   `patchelf --set-rpath "$ORIGIN/../lib"` in double quotes, so the shell drops `$ORIGIN`. The
-   binary therefore runs only through `suanPan.sh`, which sets `LD_LIBRARY_PATH`. `bundle.sh`
-   quotes it correctly. suanPan's `CHANGELOG.md` lists `ModalRecorder` and `ModalForceRecorder`
-   under version 4.4, not 4.3.1. Commit `bf64343` ("Add MKL guard", 2026-11-25) comes after both
-   (2026-11-11 and 2026-11-12).
-2. **Uniform load.** `lineudl3d` lumps q*le/2 of every segment on its two nodes, without moments.
-   The mid-span deflection is then 1 - 0.8/n^2 of the exact one: 5% low with 4 sub-elements and
-   0.31% low with 16. The nodal moments stay exact. Consistent nodal loads (the end moments
-   +-q*le^2/12) give exact nodal deflections for any n. The B31 section moments, though, then
-   come from nodal displacements only, so they differ from the true ones by q*le^2/12.
-3. **B31 output.** `Element S` gives, for each of the 6 Lobatto points from node i to node j,
-   the section resistance `[N, M1, M2]`:
-   - `M1` is minus the sum of sigma*y*A (about local z);
-   - `M2` is the sum of sigma*z*A (about local y);
-   - there is no shear and no torsion.
+1. **Installation.**
 
-   Axes (`B3DL`): x runs from node i to node j, y = normalise(v x x), z = x x y. So the vector `v`
-   of `orientation B3DL tag vx vy vz` becomes the local z axis when it is normal to the element.
-   `B3DL.cpp` builds the direction matrix with these axes as columns, then applies the matrix
-   itself to global vectors (`to_local_vec`) where its transpose is due. That is right only
-   when the matrix is symmetric:
-   - members along X with `0 0 1`: symmetric;
-   - members along Z with `1 0 0`: symmetric;
-   - members along Y with `0 0 1`: not symmetric;
-   - members along Z with `0 1 0`: not symmetric (an axial load would meet bending stiffness).
+   | | release 4.3 | CI build `bf64343` |
+   | --- | --- | --- |
+   | version printed | 4.3.0 | 4.3.1 |
+   | folder | 60 MB | 50 MB |
+   | RUNPATH | `/../lib` | `$ORIGIN` |
+   | `ldd` of the bare binary | `libtbb.so.12` not found | nothing missing |
+   | newest glibc symbol | `GLIBC_2.39` | `GLIBC_2.38` |
+   | how it runs | only through `suanPan.sh` (sets `LD_LIBRARY_PATH`) | directly |
 
-   The axes table runs these four cases against L/(E*A) and L^3/(3*E*I). If it confirms the
-   problem, it goes to suanPan upstream, and `sikkatu-solve` has to choose its orientation
-   vectors (or member element) with it in mind.
+   The 4.3 RUNPATH lost `$ORIGIN`: suanPan's `Script/linux-patcher.sh` calls
+   `patchelf --set-rpath "$ORIGIN/../lib"` in double quotes. `bundle.sh` quotes it correctly. The
+   build takes 654 s on the aarch64 runner. suanPan's `CHANGELOG.md` lists `ModalRecorder` and
+   `ModalForceRecorder` under 4.4. Commit `bf64343` ("Add MKL guard", 2026-11-25) has both.
+2. **ref-01, ref-02.** ref-01 is exact: 0.960 mm, 30.0 kN*m, 10.0 kN, and 10.0 kN shear from the
+   moment slope of every element. ref-02 with 16 B31: mid-span -0.312%, moments exact, reactions
+   30.0 kN. `Node RF` is the sum of the element forces at the node, so at a support it also holds
+   the load lumped there (28.125 kN): the reaction is RF minus that load. ref-05 is within 2%
+   (sway +1.40%; the hand formula ignores axial strain). `lineudl3d` lumps q*le/2 of every
+   segment on its two nodes, without moments, so the mid-span deflection is 1 - 0.8/n^2 of the
+   exact one: -5.000% with 4 sub-elements (ref-02-n4), -0.31% with 16; the nodal moments stay
+   exact. Consistent nodal loads (end moments +-q*le^2/12) give exact deflections for any n
+   (ref-02-cons), but the B31 moments then come from nodal displacements only and are off by
+   q*le^2/12 (+4.167%).
+3. **B31 output, signs and axes.** `Element S` gives, for each of the 6 Lobatto points from node
+   i to node j, `[N, M1, M2]`; no shear, no torsion. With a load at the tip of a cantilever along
+   +X (local axes = global), S at the support:
 
-   B31 sets its torsional stiffness to 1e3 times its largest bending or axial term, so torsion is
-   not physical. The probe measures the twist against T*L/(G*J).
-4. **Springs.** `Spring01` and `Spring02` are two-node, two-DOF (U1, U2) axial springs along the
-   line of their nodes (`Spring02` takes a strain-stress material). Neither is a three-direction
-   spring. `Joint` is: one `Elastic1D` per degree of freedom, in global axes, zero length allowed.
-5. **Rigid link.** suanPan has no rigid-body constraint. `mpc` writes linear rows
-   sum(weight*u) = 0 with Lagrange multipliers, so u_head = u_node + theta x r for every pile head
-   (`ref-09.sp`, with `set symm_mat false` as in suanPan's own example). Two limits:
-   - **Static step.** The Newton solver first solves with the stiffness alone, then adds the
-     multipliers (`Solver/Newton.cpp`). So the stiffness without the links must not be singular.
-     In `ref-09` a very soft B31 (E = 0.01 MPa) hangs the rigid node from a fixed point; it moves
-     the answers by about 4e-6 of them.
-   - **Frequency step.** Arnoldi passes only K and M to the eigensolver (`Solver/Arnoldi.cpp`).
-     An `mpc` is therefore dropped, and `ref-12` should show 5.246 Hz twice. `ref-12-truss` ties
-     the floors with stiff `T3D2` bars instead (E*A/L = 1e4 times the storey stiffness).
+   | load at the tip | S[0] = N | S[1] = M about local z | S[2] = M about local y |
+   | --- | --- | --- | --- |
+   | +Fx | +Fx (tension +) | 0 | 0 |
+   | +Fy | 0 | +Fy*L | 0 |
+   | +Fz | 0 | 0 | -Fz*L |
+   | +Mz | 0 | +Mz | 0 |
+   | +My | 0 | 0 | +My |
+   | +Mx | 0 | 0 | 0 |
 
-   `FixedLength3D` (`R3D2`) keeps only a distance.
+   So S[1] and S[2] are the moments about local z and y of everything beyond the section
+   (r x F + M), and every sign flips with the load. Shear comes from the slope of S or from RF.
+   B31 sets its torsional stiffness to 1e3 times its largest bending or axial term: the tip twist
+   is 8.0e-9 rad against 8.5e-5 for T*L/(G*J), so torsion is not physical.
 
-   **Column and raft:** S4 has six DOFs per node (membrane with drilling UR3, plate UR1 and UR2),
-   like B31, so a shared node carries the column moment into the plate. The drilling rotation has
-   no stiffness when all nodes turn alike, so the raft holds UR3 of one node.
-6. **HDF5.** Every dataset is native double, shape `[n, 1]`, with default properties:
+   Axes (`B3DL`): x runs from node i to node j, y = normalise(v x x), z = x x y. `B3DL.cpp` builds
+   the direction matrix with these axes as columns and applies it to global vectors where its
+   transpose is due; that is right only when the matrix is symmetric. The first tablet run
+   confirmed it: along +X with `0 0 1` and along +Z with `1 0 0` everything is exact; along +Y
+   with `0 0 1` the deflection is right but the rotation has the wrong sign (UR1 = -4.8e-4
+   against +4.8e-4); along +Z with `0 1 0` a sideways load meets the axial stiffness (0.00667 mm
+   instead of 0.960) and an axial load the bending stiffness (2.667 mm instead of 0.00667). The
+   axes table now compares the whole tip displacement and rotation with beam theory for ten
+   cantilevers along X, Y, Z and the inclined 1 2 2, each with a symmetric and a non-symmetric
+   vector, and ref-05 turned into the YZ plane must give the numbers of ref-05 in XZ: acceptance
+   for the symmetric vectors, a finding for the others.
+4. **Springs.** `Joint` is the three-direction spring: one `Elastic1D` per DOF in global axes,
+   zero length allowed; 1000 N gives 1.0, 0.5 and 0.3333 mm along X, Y, Z, and ref-06 is exact.
+   `Spring01` and `Spring02` are two-node axial springs along the line of their nodes with U1, U2
+   only: along that line Spring01 gives 1.0 mm; across it the system is singular (Y) or the load
+   finds no DOF (Z). `Spring02` takes a strain-stress material and divides its stiffness by L^2
+   (`Spring02.cpp`): 1e6 mm along X.
+5. **Rigid link and raft.** suanPan has no rigid-body constraint. `mpc` writes linear rows
+   sum(weight*u) = 0 with Lagrange multipliers: u_head = u_node + theta x r for every pile head,
+   with `set symm_mat false` as in suanPan's own example. The Newton solver first solves with the
+   stiffness alone (`Solver/Newton.cpp`), so the stiffness without the links must not be
+   singular: in ref-09 a very soft B31 (E = 0.01 MPa) hangs the rigid node from a fixed point.
+   ref-09 is exact: 2.000 mm, 8.889e-4 rad, 266.667 / 133.333 kN per pile, 20.0 kN horizontal,
+   and every pile head follows the rigid motion within 3.4e-9 mm. In a frequency step `mpc`
+   crashes suanPan (signal 11) on both builds: ref-12 writes nothing. A stiff `T3D2` tie
+   (ref-12-truss) or the single column (ref-12-single) gives the hand answers.
+
+   Column and raft: S4 has six DOFs per node, like B31, so a shared node carries the column
+   moment into the plate. The drilling rotation UR3 has no stiffness when all nodes turn alike,
+   so the raft holds UR3 of one node. The spring forces are those of the hand calculation,
+   141.667 kN on the side of the moment and 108.333 kN on the other, 500.0 kN in all.
+6. **HDF5 (`ModalRecorder`).** Every dataset is native double, shape `[n, 1]`:
    - `R{T}-Modal.h5`: `Frequency`; one group per direction (`ParticipationFactor`,
      `EffectiveMass`); `Mode i/N{node}`;
-   - `R{T}-ModalForce.h5`: `Mode i/Nodes/N{node}` and `Mode i/Elements/E{element}`;
+   - `R{T}-ModalForce.h5`: `Mode i/Nodes/N{node}` and `Mode i/Elements/E{element}` (12 values
+     for a B31);
    - `Eigenvalue.h5` (fixed name).
 
-   `hdf5-pure` 0.48.0 reads fixtures written by libhdf5 1.10 with the same calls value for value,
-   like `hdf5-metno` 0.15.3 (`tests/fixtures`). `peek eigenvalue` prints Armadillo's default
-   format: 4 or 5 significant digits, not 6. The probe records the digits printed and compares the
-   frequencies to six digits with `Eigenvalue.h5`.
-
-   In 4.3, `ModalForce` is an unknown recorder. That is an error, and `analyze` then does not run.
-   So for 4.3 the probe drops the `Modal` and `ModalForce` lines and takes the frequencies from
-   `Eigenvalue.h5`.
-7. **ModalForceRecorder.** K*phi assembled per node and K_e*phi_e per element (global axes, 12
-   values for a B31). The probe checks K*phi = omega^2*m*phi at the mass node of `ref-11`.
-8. **Threads.** suanPan runs elements on TBB (no environment variable), BLAS on OpenBLAS and
-   OpenMP. `set num_threads` changes only SuperLU-MT. Assembly goes by graph colours, so the order
-   of the sums does not depend on the thread count. HDF5 files carry object times by default, so
-   the byte comparison uses the plain text recorders. The probe runs `ref-02`, `ref-05` and
-   `raft-column` twice in each of four modes:
-   - default;
-   - `OMP_NUM_THREADS`, `OPENBLAS_NUM_THREADS`, `MKL_NUM_THREADS` = 1;
-   - the same plus `set num_threads 1`;
-   - the same plus `taskset -c 0`.
+   `hdf5-pure` 0.48.0 reads them on the tablet (there is no libhdf5 there); in CI it reads
+   fixtures written by libhdf5 value for value like `hdf5-metno` 0.15.3. ref-11: 6.89161, 11.4860
+   and 137.832 Hz, identical to `Eigenvalue.h5`; effective mass shares 1.0. The log
+   (`peek eigenvalue`) prints Armadillo's default format, 5 significant digits (3.2e-6 relative
+   difference), so the six-digit check is against `Eigenvalue.h5`. ref-12-truss and
+   ref-12-single: 5.24604 and 13.7343 Hz, participation factors 6.15537 and 1.45309, effective
+   masses 37.8885 and 2.11146 t. In 4.3 `Modal` and `ModalForce` are unknown recorders, which is
+   an error that stops `analyze`; there the frequencies come from `Eigenvalue.h5` only.
+7. **`ModalForceRecorder`** works on `bf64343`: K*phi per node and K_e*phi_e per element in
+   global axes; at the mass node of ref-11, K*phi = omega^2*m*phi within 7e-10 for the three
+   modes.
+8. **Threads.** ref-02, ref-05 and raft-column twice in each of four modes (default;
+   `OMP_NUM_THREADS`, `OPENBLAS_NUM_THREADS`, `MKL_NUM_THREADS` = 1; the same plus
+   `set num_threads 1`; the same plus `taskset -c 0`): the plain recorder files are identical
+   byte for byte between the two runs and across all modes. The default is the fastest
+   (0.58-0.76 s against 0.82-0.88 s). Assembly goes by graph colours, so the order of the sums
+   does not depend on the thread count. HDF5 files carry object times, so the comparison uses
+   the plain text recorders.
 
 ## Runs
 
-| where | rustc | report |
-| --- | --- | --- |
-| tablet (aarch64, PRoot) | - | `out/run.aarch64.md` (to be committed after the run) |
-| CI x86_64, CI aarch64 | toolchain file | artifacts `suanpan-amd64`, `suanpan-arm64` of the workflow `suanpan` |
+| where | report |
+| --- | --- |
+| tablet (aarch64, PRoot, glibc 2.39, rustc 1.99.0) | `out/run.aarch64.md` |
+| CI x86_64, CI aarch64 | branch `ci-evidence`, folder `suanpan/main` |
 
 ## Decisions
 
-Open until the tablet run:
+1. **How suanPan reaches the tablet:** the CI build of the commit in `third_party/suanpan.rev`
+   (`bf64343`), for statics and for frequencies alike. `sikkatu-solve` takes the archive of the
+   prerelease `suanpan-bf64343`, checks it against `third_party/suanpan.sha256` and unpacks it
+   anywhere: it runs directly (`RPATH=$ORIGIN`, glibc symbols up to 2.38). The 4.3 release is not
+   used: it has neither `ModalRecorder` nor `ModalForceRecorder` and runs only through its
+   wrapper. A new commit means a new `third_party/suanpan.rev`; CI builds and publishes it once,
+   and its sha256 goes into `third_party/suanpan.sha256`.
+2. **How `sikkatu-solve` runs it:** `suanPan -nu -nc -f model.sp` in the work folder, without
+   `-np`, and every model ends with `analyze ignore-warning`. A run has failed when suanPan exits
+   non-zero or on a signal, when its output has an `[ERROR]` line, or when a recorder file is
+   missing.
+   Warnings go to the run's log.
+3. **Environment:** none. No thread variables; the output is identical in every mode, and the
+   default is the fastest.
+4. **Spring element:** `Joint`, one `Elastic1D` per direction, global axes. Every node that only
+   Joints touch gets a zero mass `mass tag node 0 1 2 3`.
+5. **Rigid link of a separate pile cap:** in statics, `mpc` rows u_head = u_node + theta x r
+   with `set symm_mat false`, and the cap node held by a very soft element so that the stiffness
+   is not singular without the links. In a frequency step no `mpc`: the pile heads are tied to
+   the cap node by stiff elements (E*A/L at least 1e4 times the stiffness they tie).
+6. **Column and raft:** the B31 column and the S4 plate share the node; one plate node holds UR3.
+7. **Element axes:** every B31 takes its orientation vector from the symmetric rule above, so
+   suanPan's transposition error does not matter. S[1] is Mz and S[2] is My in local axes, signs
+   as in the table; shear from the slope of the moments or from RF; torsion is not read from B31.
+8. **Uniform loads on members:** `lineudl3d` with every member divided into at least 16 B31
+   (deflection 0.31% low, nodal moments exact).
+9. **HDF5:** `hdf5-pure` 0.48.0, no C library. Frequencies come from `R{T}-Modal.h5`; the check
+   against `Eigenvalue.h5` must give no difference, the log only its 5 digits.
 
-- how suanPan reaches the tablet: the 4.3 release (statics), the `bf64343` build (modal);
-- the spring element;
-- the rigid link and the column-raft node;
-- how HDF5 is read;
-- the environment `sikkatu-solve` starts the solver with.
+## For suanPan upstream (not reported yet)
 
-The source reading above points to:
-
-- `Joint` with labelled nodes;
-- `mpc` for statics and a stiff element (or the single column) for frequencies;
-- a shared node;
-- `hdf5-pure`.
+- `B3DL` applies its direction matrix untransposed: wrong axes unless the matrix is symmetric
+  (the axes table of item 3 shows it).
+- `mpc` in a frequency step crashes (signal 11).
+- `Script/linux-patcher.sh` loses `$ORIGIN` in double quotes, so the release RUNPATH is
+  `/../lib`.
+- A step that stops on an error leaves the exit code 0.
