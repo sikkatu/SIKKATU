@@ -1,0 +1,22 @@
+[package]
+name = "s-operit-probe"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-or-later"
+description = "S-OPERIT probe: the four ways Operit can reach Sikkatu (CLI, MCP over stdio, HTTP on 127.0.0.1, terminal) and File::lock on the tablet"
+
+[dependencies]
+# The HTTP server of the probe is the one Sikkatu will have: std::net and httparse, no async runtime.
+httparse = "=1.10.1"
+serde_json = "1"
+
+[lib]
+name = "s_operit_probe"
+path = "src/lib.rs"
+
+[[bin]]
+name = "probe"
+path = "src/main.rs"
+
+[profile.release]
+strip = true

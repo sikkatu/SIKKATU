@@ -74,6 +74,24 @@ jobs:
         working-directory: spikes/suanpan
         run: cargo test --release --locked --features metno
 
+  # S-OPERIT (PR 0.6): the probe's own checks on x86_64 - the command line, MCP in both protocol
+  # eras, HTTP with tokens and jobs, File::lock, the Operit package against the probe's texts.
+  # Operit itself runs on the tablet only (spikes/operit-probe/run.sh).
+  spike-operit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust toolchain (from rust-toolchain.toml)
+        run: rustup toolchain install
+      - name: S-OPERIT probe fmt and clippy
+        working-directory: spikes/operit-probe
+        run: |
+          cargo fmt -- --check
+          cargo clippy --release --all-targets --locked -- -D warnings
+      - name: S-OPERIT probe tests
+        working-directory: spikes/operit-probe
+        run: cargo test --release --locked
+
   deny:
     runs-on: ubuntu-latest
     steps:
@@ -86,7 +104,7 @@ jobs:
   # Results of this run on the branch ci-evidence, readable with git without a GitHub login.
   # Pull requests from forks have no write token and are left out.
   evidence:
-    needs: [test, spike-ifc, spike-suanpan, deny]
+    needs: [test, spike-ifc, spike-suanpan, spike-operit, deny]
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     permissions:
