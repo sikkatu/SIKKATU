@@ -34,6 +34,9 @@ fn hand_numbers_match_the_reference_tasks() {
     assert!(close(hand::ref09::reaction_high(), 266_667.0, 2e-6));
     assert!(close(hand::ref09::reaction_low(), 133_333.0, 3e-6));
     assert!(close(hand::ref09::sway(), 1.000, 1e-12));
+    let f = hand::ref09::frequencies();
+    assert!(close(f[0], 14.2353, 1e-5) && close(f[1], 14.2353, 1e-5));
+    assert!(close(f[2], 31.8310, 1e-5));
     assert!(close(hand::raft::reaction_high(), 141_666.7, 1e-6));
     assert!(close(hand::raft::reaction_low(), 108_333.3, 1e-6));
     let f = hand::ref11::frequencies();
@@ -242,6 +245,8 @@ fn committed_models_are_complete() {
         ("ref-06", models::REF06),
         ("springs-joint", models::SPRINGS_JOINT),
         ("ref-09", models::REF09),
+        ("ref-09-stiff", models::REF09_STIFF),
+        ("ref-09-stiff-modal", models::REF09_STIFF_MODAL),
         ("raft-column", models::RAFT),
         ("ref-11", models::REF11),
         ("ref-12", models::REF12),
@@ -327,6 +332,8 @@ fn all_models() -> Vec<(&'static str, &'static str)> {
         ("ref-06", models::REF06),
         ("springs-joint", models::SPRINGS_JOINT),
         ("ref-09", models::REF09),
+        ("ref-09-stiff", models::REF09_STIFF),
+        ("ref-09-stiff-modal", models::REF09_STIFF_MODAL),
         ("raft-column", models::RAFT),
         ("ref-11", models::REF11),
         ("ref-12", models::REF12),

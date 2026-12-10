@@ -712,93 +712,105 @@ pub fn item4(ctx: &mut Ctx) {
     ctx.report.line("");
 }
 
+/// The checks of a pile cap model against the ref-09 hand values: node displacements, pile
+/// forces, and how closely the pile heads follow the rigid motion of the node (`kin_tol`, mm).
+fn pile_cap(ctx: &mut Ctx, r: &Run, tag: &str, kin_tol: f64) {
+    let m = ctx.rec(r, "R1-U1.txt");
+    let piles = [
+        (11, 750.0, 750.0),
+        (12, -750.0, 750.0),
+        (13, -750.0, -750.0),
+        (14, 750.0, -750.0),
+    ];
+    let pu: Vec<Option<Vec<f64>>> = piles
+        .iter()
+        .map(|(n, _, _)| ctx.rec(r, &format!("R1-U{n}.txt")))
+        .collect();
+    let ps: Vec<Option<Vec<f64>>> = (31..=34)
+        .map(|e| ctx.rec(r, &format!("R2-S{e}.txt")))
+        .collect();
+    ctx.report.add(Check::new(
+        "5",
+        &format!("{tag} settlement of the node, mm (-U3)"),
+        get(&m, 2).map(|v| -v),
+        hand::ref09::settlement(),
+        0.005,
+    ));
+    ctx.report.add(Check::new(
+        "5",
+        &format!("{tag} |rotation| of the node, rad (UR1)"),
+        get(&m, 3).map(f64::abs),
+        hand::ref09::rotation(),
+        0.005,
+    ));
+    ctx.report.add(Check::new(
+        "5",
+        &format!("{tag} node displacement along X, mm (U1)"),
+        get(&m, 0),
+        hand::ref09::sway(),
+        0.005,
+    ));
+    for (i, (n, _, y)) in piles.iter().enumerate() {
+        let h = if *y > 0.0 {
+            hand::ref09::reaction_high()
+        } else {
+            hand::ref09::reaction_low()
+        };
+        ctx.report.add(Check::new(
+            "5",
+            &format!("{tag} axial force of pile {n} (y = {y}), N"),
+            get(&ps[i], 2).map(f64::abs),
+            h,
+            0.005,
+        ));
+        ctx.report.add(Check::new(
+            "5",
+            &format!("{tag} horizontal force of pile {n}, N"),
+            get(&ps[i], 0).map(f64::abs),
+            hand::ref09::shear_per_pile(),
+            0.005,
+        ));
+    }
+    // kinematics: u_pile = u_node + theta x r
+    if let Some(mv) = m.as_ref() {
+        for (i, (n, dx, dy)) in piles.iter().enumerate() {
+            let want = [
+                mv[0] - mv[5] * dy,
+                mv[1] + mv[5] * dx,
+                mv[2] + mv[3] * dy - mv[4] * dx,
+            ];
+            let dev = pu[i]
+                .as_ref()
+                .map(|v| (0..3).map(|k| (v[k] - want[k]).abs()).fold(0.0, f64::max));
+            ctx.report.add(
+                Check::new(
+                    "5",
+                    &format!("{tag} pile {n}: |u - (u_node + theta x r)|, mm"),
+                    dev,
+                    0.0,
+                    kin_tol,
+                )
+                .scale(1.0),
+            );
+        }
+    }
+}
+
 /// Item 5: rigid link of a pile cap (ref-09) and a column on a raft.
 pub fn item5(ctx: &mut Ctx) {
     ctx.report
-        .line("## 5. Rigid link of a separate pile cap (ref-09) and a B31 column on an S4 raft");
+        .line("## 5. Rigid link of a separate pile cap (ref-09: mpc; ref-09-stiff: stiff B31) and a B31 column on an S4 raft");
     ctx.report.line("");
     let q = RunOptions::quiet();
     let from = ctx.report.checks.len();
     if let Some(r) = ctx.run(models::REF09, "ref-09", &q) {
-        let m = ctx.rec(&r, "R1-U1.txt");
-        let piles = [
-            (11, 750.0, 750.0),
-            (12, -750.0, 750.0),
-            (13, -750.0, -750.0),
-            (14, 750.0, -750.0),
-        ];
-        let pu: Vec<Option<Vec<f64>>> = piles
-            .iter()
-            .map(|(n, _, _)| ctx.rec(&r, &format!("R1-U{n}.txt")))
-            .collect();
-        let ps: Vec<Option<Vec<f64>>> = (31..=34)
-            .map(|e| ctx.rec(&r, &format!("R2-S{e}.txt")))
-            .collect();
-        ctx.report.add(Check::new(
-            "5",
-            "ref-09 settlement of the node, mm (-U3)",
-            get(&m, 2).map(|v| -v),
-            hand::ref09::settlement(),
-            0.005,
-        ));
-        ctx.report.add(Check::new(
-            "5",
-            "ref-09 |rotation| of the node, rad (UR1)",
-            get(&m, 3).map(f64::abs),
-            hand::ref09::rotation(),
-            0.005,
-        ));
-        ctx.report.add(Check::new(
-            "5",
-            "ref-09 node displacement along X, mm (U1)",
-            get(&m, 0),
-            hand::ref09::sway(),
-            0.005,
-        ));
-        for (i, (n, _, y)) in piles.iter().enumerate() {
-            let h = if *y > 0.0 {
-                hand::ref09::reaction_high()
-            } else {
-                hand::ref09::reaction_low()
-            };
-            ctx.report.add(Check::new(
-                "5",
-                &format!("ref-09 axial force of pile {n} (y = {y}), N"),
-                get(&ps[i], 2).map(f64::abs),
-                h,
-                0.005,
-            ));
-            ctx.report.add(Check::new(
-                "5",
-                &format!("ref-09 horizontal force of pile {n}, N"),
-                get(&ps[i], 0).map(f64::abs),
-                hand::ref09::shear_per_pile(),
-                0.005,
-            ));
-        }
-        // kinematics: u_pile = u_node + theta x r
-        if let Some(mv) = m.as_ref() {
-            for (i, (n, dx, dy)) in piles.iter().enumerate() {
-                let want = [
-                    mv[0] - mv[5] * dy,
-                    mv[1] + mv[5] * dx,
-                    mv[2] + mv[3] * dy - mv[4] * dx,
-                ];
-                let dev = pu[i]
-                    .as_ref()
-                    .map(|v| (0..3).map(|k| (v[k] - want[k]).abs()).fold(0.0, f64::max));
-                ctx.report.add(
-                    Check::new(
-                        "5",
-                        &format!("ref-09 pile {n}: |u - (u_node + theta x r)|, mm"),
-                        dev,
-                        0.0,
-                        1e-6,
-                    )
-                    .scale(1.0),
-                );
-            }
-        }
+        pile_cap(ctx, &r, "ref-09", 1e-6);
+    }
+    // The same cap with stiff B31 arms instead of mpc; the arms are flexible by about 6e-5 of
+    // the springs, so the heads may leave the rigid motion by up to 0.5% of the settlement.
+    if let Some(r) = ctx.run(models::REF09_STIFF, "ref-09-stiff", &q) {
+        let tol = 0.005 * hand::ref09::settlement();
+        pile_cap(ctx, &r, "ref-09-stiff", tol);
     }
     if let Some(r) = ctx.run(models::RAFT, "raft-column", &q) {
         let f: Vec<Option<f64>> = (401..=404)
@@ -1030,8 +1042,9 @@ fn modal_consistency(
 
 /// Items 6 and 7: modal recorders, HDF5 reading, ModalForceRecorder; rigid link in eigen.
 pub fn item6(ctx: &mut Ctx) {
-    ctx.report
-        .line("## 6-7. ModalRecorder, ModalForceRecorder and HDF5 (ref-11, ref-12)");
+    ctx.report.line(
+        "## 6-7. ModalRecorder, ModalForceRecorder and HDF5 (ref-11, ref-12, ref-09-stiff-modal)",
+    );
     ctx.report.line("");
     let readers: Vec<&'static str> = h5::readers().iter().map(|r| r.name()).collect();
     ctx.report
@@ -1186,6 +1199,24 @@ pub fn item6(ctx: &mut Ctx) {
                 }
             }
         }
+    }
+    // The pile cap of ref-09 tied by stiff B31 arms, in a frequency step: the stiff elements
+    // that replace mpc must work where mpc crashes.
+    let tag = "ref-09-stiff-modal";
+    if let Some(r) = ctx.run(&adapt(models::REF09_STIFF_MODAL), tag, &opt) {
+        let log = parse_eigen_log(&r.stdout);
+        let (modal, _force, eig) = modal_files(ctx, &r, tag);
+        let (freq, src) = frequencies(&modal, &eig, &log.0);
+        for (i, h) in hand::ref09::frequencies().iter().enumerate() {
+            ctx.report.add(Check::new(
+                "6",
+                &format!("{tag} f{} from {src}, Hz", i + 1),
+                freq.get(i).copied(),
+                *h,
+                0.01,
+            ));
+        }
+        modal_consistency(ctx, tag, &freq, src, &eig, &log, true);
     }
     ctx.report.line("");
     ctx.report.table_from(from);

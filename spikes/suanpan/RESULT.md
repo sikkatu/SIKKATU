@@ -1,8 +1,15 @@
 # S-SUANPAN: suanPan on the tablet
 
-Status: done. On the tablet (`out/run.aarch64.md`, aarch64, glibc 2.39, PRoot) every acceptance
-check passes on both builds: 76 on the 4.3 release, 89 on the `bf64343` build. The decisions are
-at the end.
+Status: done. On the tablet (aarch64, glibc 2.39, PRoot) every acceptance check passed on both
+builds of the first run: 76 on the 4.3 release, 89 on the `bf64343` build. The decisions are at
+the end.
+
+Since 2026-12-10 the build is suanPan 4.4 (commit `01880e6`, `third_party/suanpan.rev`). For the
+parts the decisions rest on, its sources are those of `bf64343`: `B3DL.cpp`, `MPC.cpp`,
+`Joint.cpp`, `Spring01.cpp`, `Spring02.cpp`, `T3D2.cpp` and `LineUDL.cpp` are unchanged, `Arnoldi`
+still hands the eigensolver K and M only, and the recorders changed for MPI runs only. The probe
+runs on 4.4 in CI and on the tablet; `out/run.aarch64.md` is the latest tablet report, and the
+numbers below are from the first run on `bf64343`.
 
 Probe: `spikes/suanpan` (outside the workspace). On the tablet, one command:
 
@@ -24,9 +31,9 @@ CI:
   `ubuntu-24.04-arm` (aarch64), glibc 2.39 on both, as on the tablet. `bundle.sh` puts every
   shared library except the C library next to the binary with `RPATH=$ORIGIN`. The build is made
   once: the archives, their sha256 and the source (GPL-3.0) go to the prerelease
-  `suanpan-bf64343` and are never replaced there. Later runs download the archives, check them
-  against `third_party/suanpan.sha256` and run the probe on both runners against 4.3 and the
-  build.
+  `suanpan-<first 7 characters of the commit>` and are never replaced there. `pin.sh` then writes
+  their sha256 to `third_party/suanpan.sha256`. Later runs download the archives, check them
+  against that file and run the probe on both runners against 4.3 and the build.
 - Both workflows end with the job `evidence` (`.github/ci-evidence.sh`). It puts the result of
   every job, the end of each job's log and, for `suanpan`, the probe reports on the branch
   `ci-evidence`. Anyone can read it with `git fetch origin ci-evidence`, without a GitHub login.
@@ -45,6 +52,8 @@ Units in every model: N, mm, MPa, t, s.
 | `models/ref-06.sp` | column on a `Joint` spring | 4.250 mm; 7.625 mm |
 | `models/springs-joint.sp` | `Joint`, 1000 N along X, Y, Z | 1.0; 0.5; 0.3333 mm |
 | `models/ref-09.sp` | pile cap: rigid link by `mpc`, four `Joint` springs | 2.000 mm; 8.889e-4 rad; 266.667 / 133.333 kN; 1.000 mm |
+| `models/ref-09-stiff.sp` | the same cap tied to the pile heads by stiff B31 (E = 3e8 MPa) | the same |
+| `models/ref-09-stiff-modal.sp` | that cap with 10.0 t on the node, frequency step | 14.2353 (X, Y); 31.8310 Hz |
 | `models/raft-column.sp` | B31 column on an S4 plate on four corner springs | 141.667 / 108.333 kN |
 | `models/ref-11.sp` | cantilever with a point mass; Modal, ModalForce, Eigen recorders | 6.892; 11.486; 137.83 Hz; 100% masses |
 | `models/ref-12.sp` | two-storey shear frame, floors tied by `mpc` | 5.246; 13.734 Hz; 6.155 / 1.453; 37.889 / 2.111 t (finding: suanPan crashes) |
@@ -151,6 +160,12 @@ Tablet, build `bf64343`; the 4.3 release gives the same numbers wherever it has 
    crashes suanPan (signal 11) on both builds: ref-12 writes nothing. A stiff `T3D2` tie
    (ref-12-truss) or the single column (ref-12-single) gives the hand answers.
 
+   Stiff elements instead of `mpc` (added after the first tablet run): ref-09-stiff ties the node
+   to the pile heads by four B31 arms with E = 3e8 MPa; an arm's flexibility is 6e-5 of the axial
+   pile spring, so the hand values hold within 0.5% and the heads follow the rigid motion within
+   0.5% of the settlement. ref-09-stiff-modal runs the same cap in a frequency step, where `mpc`
+   crashes. Both are acceptance checks.
+
    Column and raft: S4 has six DOFs per node, like B31, so a shared node carries the column
    moment into the plate. The drilling rotation UR3 has no stiffness when all nodes turn alike,
    so the raft holds UR3 of one node. The spring forces are those of the hand calculation,
@@ -170,9 +185,9 @@ Tablet, build `bf64343`; the 4.3 release gives the same numbers wherever it has 
    ref-12-single: 5.24604 and 13.7343 Hz, participation factors 6.15537 and 1.45309, effective
    masses 37.8885 and 2.11146 t. In 4.3 `Modal` and `ModalForce` are unknown recorders, which is
    an error that stops `analyze`; there the frequencies come from `Eigenvalue.h5` only.
-7. **`ModalForceRecorder`** works on `bf64343`: K*phi per node and K_e*phi_e per element in
-   global axes; at the mass node of ref-11, K*phi = omega^2*m*phi within 7e-10 for the three
-   modes.
+7. **`ModalForceRecorder`** works on `bf64343` (4.4 changed it for MPI runs only): K*phi per
+   node and K_e*phi_e per element in global axes; at the mass node of ref-11,
+   K*phi = omega^2*m*phi within 7e-10 for the three modes.
 8. **Threads.** ref-02, ref-05 and raft-column twice in each of four modes (default;
    `OMP_NUM_THREADS`, `OPENBLAS_NUM_THREADS`, `MKL_NUM_THREADS` = 1; the same plus
    `set num_threads 1`; the same plus `taskset -c 0`): the plain recorder files are identical
@@ -191,12 +206,15 @@ Tablet, build `bf64343`; the 4.3 release gives the same numbers wherever it has 
 ## Decisions
 
 1. **How suanPan reaches the tablet:** the CI build of the commit in `third_party/suanpan.rev`
-   (`bf64343`), for statics and for frequencies alike. `sikkatu-solve` takes the archive of the
-   prerelease `suanpan-bf64343`, checks it against `third_party/suanpan.sha256` and unpacks it
-   anywhere: it runs directly (`RPATH=$ORIGIN`, glibc symbols up to 2.38). The 4.3 release is not
-   used: it has neither `ModalRecorder` nor `ModalForceRecorder` and runs only through its
-   wrapper. A new commit means a new `third_party/suanpan.rev`; CI builds and publishes it once,
-   and its sha256 goes into `third_party/suanpan.sha256`.
+   (suanPan 4.4, `01880e6`; `bf64343` before 2026-12-10), for statics and for frequencies alike.
+   `sikkatu-solve` takes the archive of the prerelease `suanpan-<first 7 characters>`, checks it
+   against `third_party/suanpan.sha256` and unpacks it anywhere: it runs directly
+   (`RPATH=$ORIGIN`, glibc symbols up to 2.38). The release from suanPan's own site is not used:
+   4.3 has neither `ModalRecorder` nor `ModalForceRecorder`, and its RUNPATH makes it run only
+   through its wrapper. suanPan is updated as new versions come out: a new
+   `third_party/suanpan.rev`; CI builds and publishes it once; `pin.sh` writes its sha256 to
+   `third_party/suanpan.sha256`; the probe passes in CI and on the tablet before anything else
+   uses it.
 2. **How `sikkatu-solve` runs it:** `suanPan -nu -nc -f model.sp` in the work folder, without
    `-np`, and every model ends with `analyze ignore-warning`. A run has failed when suanPan exits
    non-zero or on a signal, when its output has an `[ERROR]` line, or when a recorder file is
@@ -206,16 +224,18 @@ Tablet, build `bf64343`; the 4.3 release gives the same numbers wherever it has 
    default is the fastest.
 4. **Spring element:** `Joint`, one `Elastic1D` per direction, global axes. Every node that only
    Joints touch gets a zero mass `mass tag node 0 1 2 3`.
-5. **Rigid link of a separate pile cap:** in statics, `mpc` rows u_head = u_node + theta x r
-   with `set symm_mat false`, and the cap node held by a very soft element so that the stiffness
-   is not singular without the links. In a frequency step no `mpc`: the pile heads are tied to
-   the cap node by stiff elements (E*A/L at least 1e4 times the stiffness they tie).
+5. **Rigid link of a separate pile cap:** stiff B31 from the cap node to the pile heads, in
+   statics and in frequency steps alike (one scheme for both): stiffness at least 1e4 times that
+   of the pile springs, density 0, the weight and mass of the cap on its node (ref-09-stiff,
+   ref-09-stiff-modal). `mpc` is not used: it is exact in statics, but needs a non-symmetric
+   solver and a stiffness that is not singular without the links, and it crashes a frequency
+   step.
 6. **Column and raft:** the B31 column and the S4 plate share the node; one plate node holds UR3.
 7. **Element axes:** every B31 takes its orientation vector from the symmetric rule above, so
    suanPan's transposition error does not matter. S[1] is Mz and S[2] is My in local axes, signs
    as in the table; shear from the slope of the moments or from RF; torsion is not read from B31.
-8. **Uniform loads on members:** `lineudl3d` with every member divided into at least 16 B31
-   (deflection 0.31% low, nodal moments exact).
+8. **Uniform loads on members:** a member under `lineudl3d` is divided into at least 16 B31
+   (deflection 0.31% low, nodal moments exact); other members into at least 4.
 9. **HDF5:** `hdf5-pure` 0.48.0, no C library. Frequencies come from `R{T}-Modal.h5`; the check
    against `Eigenvalue.h5` must give no difference, the log only its 5 digits.
 

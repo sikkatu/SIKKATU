@@ -116,6 +116,13 @@ pub mod ref09 {
     pub fn shear_per_pile() -> f64 {
         H / 4.0
     }
+    /// Point mass on the node of ref-09-stiff-modal, t.
+    pub const MASS: f64 = 10.0;
+    /// Two horizontal modes and the vertical one of the cap on its four piles, Hz.
+    pub fn frequencies() -> [f64; 3] {
+        let f = |k: f64| (4.0 * k / MASS).sqrt() / (2.0 * std::f64::consts::PI);
+        [f(KH), f(KH), f(KZ)]
+    }
 }
 
 /// Raft: square plate of side A on four corner springs, column with N and M at the centre.
