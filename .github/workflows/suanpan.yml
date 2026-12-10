@@ -1,11 +1,15 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# S-SUANPAN (PR 0.5): suanPan at commit bf64343 (ModalRecorder and ModalForceRecorder are newer
-# than the 4.3 release) built on x86_64 and aarch64 runners with glibc 2.39 (Ubuntu 24.04, the
-# same glibc as on the tablet), every shared library it needs next to the binary
-# (RPATH=$ORIGIN, spikes/suanpan/bundle.sh). The probe runs on both runners against the 4.3
-# release and this build; its reports are kept as artifacts. The two archives and the source
-# of the build go to the prerelease suanpan-bf64343 of this repository, where
-# spikes/suanpan/run.sh fetches them on the tablet. No Python.
+# suanPan for the project (S-SUANPAN, PR 0.5): the commit in third_party/suanpan.rev (bf64343:
+# ModalRecorder and ModalForceRecorder are newer than the 4.3 release) built on x86_64 and
+# aarch64 runners with glibc 2.39 (Ubuntu 24.04, the same glibc as on the tablet), every shared
+# library it needs next to the binary (RPATH=$ORIGIN, spikes/suanpan/bundle.sh).
+#
+# The build is made once. Its archives, their sha256 and the source of the build go to the
+# prerelease suanpan-<first 7 characters of the commit> of this repository and are never
+# replaced there; later runs download the archives (checked against third_party/suanpan.sha256)
+# instead of building again, and spikes/suanpan/run.sh takes them from there on the tablet. The
+# probe runs on both runners against the 4.3 release and this build. The last job puts the
+# reports and the job logs on the branch ci-evidence (.github/ci-evidence.sh). No Python.
 name: suanpan
 
 on:
@@ -14,13 +18,15 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/suanpan.yml'
+      - '.github/ci-evidence.sh'
+      - 'third_party/suanpan.*'
       - 'spikes/suanpan/**'
+      - '!spikes/suanpan/out/**'
 
 permissions:
   contents: read
 
 env:
-  SUANPAN_COMMIT: bf64343c56d96fed97623fd0880eb67d174075ce
   CARGO_TERM_COLOR: always
 
 jobs:
@@ -37,16 +43,45 @@ jobs:
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
+      - name: Commit and names
+        run: |
+          rev=$(tr -d '[:space:]' < third_party/suanpan.rev)
+          test "${#rev}" = 40
+          {
+            echo "SUANPAN_COMMIT=$rev"
+            echo "SUANPAN_TAG=suanpan-${rev:0:7}"
+            echo "SUANPAN_NAME=suanPan-${rev:0:7}-linux-${{ matrix.arch }}"
+          } >> "$GITHUB_ENV"
+      - name: The published build, if there is one
+        id: pub
+        run: |
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/$SUANPAN_TAG/$SUANPAN_NAME.tar.gz"
+          if ! curl -fsSL -o "$SUANPAN_NAME.tar.gz" "$url"; then
+            rm -f "$SUANPAN_NAME.tar.gz"
+            echo "not published yet: building"
+            echo "published=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          sha256sum "$SUANPAN_NAME.tar.gz" | tee "$SUANPAN_NAME.tar.gz.sha256"
+          if ! sha256sum -c --ignore-missing third_party/suanpan.sha256; then
+            echo "::error::$SUANPAN_NAME.tar.gz in the prerelease $SUANPAN_TAG is not the one in third_party/suanpan.sha256; put its sha256 (above) there"
+            exit 1
+          fi
+          tar -C "$RUNNER_TEMP" -xzf "$SUANPAN_NAME.tar.gz"
+          echo "published=true" >> "$GITHUB_OUTPUT"
       - name: suanPan source at the pinned commit
+        if: steps.pub.outputs.published != 'true'
         run: |
           git clone --filter=blob:none https://github.com/TLCFEM/suanPan "$RUNNER_TEMP/suanPan"
           git -C "$RUNNER_TEMP/suanPan" checkout "$SUANPAN_COMMIT"
           git -C "$RUNNER_TEMP/suanPan" submodule update --init --recursive
       - name: Build tools
+        if: steps.pub.outputs.published != 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential cmake gfortran libglvnd-dev dpkg-dev xz-utils patchelf libhdf5-dev
       - name: Build suanPan (OpenBLAS, no MKL, no VTK)
+        if: steps.pub.outputs.published != 'true'
         working-directory: ${{ runner.temp }}/suanPan
         run: |
           start=$(date +%s)
@@ -65,57 +100,119 @@ jobs:
           cmake --build build --target install --config Release -j "$(nproc)"
           echo "BUILD_SECONDS=$(( $(date +%s) - start ))" >> "$GITHUB_ENV"
       - name: Bundle with RPATH=$ORIGIN
+        if: steps.pub.outputs.published != 'true'
         run: |
-          name=suanPan-bf64343-linux-${{ matrix.arch }}
-          bash spikes/suanpan/bundle.sh "$RUNNER_TEMP/suanPan/build/dist/bin/suanPan" "$RUNNER_TEMP/$name"
+          bash spikes/suanpan/bundle.sh "$RUNNER_TEMP/suanPan/build/dist/bin/suanPan" "$RUNNER_TEMP/$SUANPAN_NAME"
           {
             echo "suanPan commit $SUANPAN_COMMIT"
             echo "runner ${{ matrix.os }}, $(ldd --version | head -1)"
             echo "build seconds $BUILD_SECONDS"
-          } > "$RUNNER_TEMP/$name/BUILD.txt"
-          tar -C "$RUNNER_TEMP" -czf "$name.tar.gz" "$name"
-          sha256sum "$name.tar.gz" | tee "$name.tar.gz.sha256"
-          du -sh "$RUNNER_TEMP/$name" "$name.tar.gz"
+          } > "$RUNNER_TEMP/$SUANPAN_NAME/BUILD.txt"
+          tar -C "$RUNNER_TEMP" -czf "$SUANPAN_NAME.tar.gz" "$SUANPAN_NAME"
+          sha256sum "$SUANPAN_NAME.tar.gz" | tee "$SUANPAN_NAME.tar.gz.sha256"
+          du -sh "$RUNNER_TEMP/$SUANPAN_NAME" "$SUANPAN_NAME.tar.gz"
       - name: Rust toolchain (from rust-toolchain.toml)
         run: rustup toolchain install
       - name: Probe against the 4.3 release and this build
-        # The report is the result of the spike; a failed check must not stop the release of
-        # the build the tablet needs.
+        # The report is the result; a failed check must not stop the publication of the build.
         continue-on-error: true
-        run: SUANPAN_DEV="$RUNNER_TEMP/suanPan-bf64343-linux-${{ matrix.arch }}" bash spikes/suanpan/run.sh
+        run: |
+          SUANPAN_DEV="$RUNNER_TEMP/$SUANPAN_NAME" \
+          SUANPAN_DEV_SHA=$(cut -d' ' -f1 "$SUANPAN_NAME.tar.gz.sha256") \
+          bash spikes/suanpan/run.sh
+      - name: Reports for ci-evidence
+        if: always()
+        run: |
+          mkdir -p "report-${{ matrix.arch }}"
+          cp spikes/suanpan/out/run.*.md "$SUANPAN_NAME.tar.gz.sha256" "report-${{ matrix.arch }}/" || true
+          cp "$RUNNER_TEMP/$SUANPAN_NAME/BUILD.txt" "report-${{ matrix.arch }}/BUILD.txt" || true
+          echo "published before this run: ${{ steps.pub.outputs.published }}" > "report-${{ matrix.arch }}/SOURCE.txt"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: suanpan-${{ matrix.arch }}
+          name: suanpan-report-${{ matrix.arch }}
+          path: report-${{ matrix.arch }}/
+      - uses: actions/upload-artifact@v4
+        if: steps.pub.outputs.published != 'true'
+        with:
+          name: suanpan-build-${{ matrix.arch }}
           path: |
-            suanPan-bf64343-linux-*.tar.gz
-            suanPan-bf64343-linux-*.tar.gz.sha256
-            spikes/suanpan/out/run.*.md
+            ${{ env.SUANPAN_NAME }}.tar.gz
+            ${{ env.SUANPAN_NAME }}.tar.gz.sha256
 
   release:
     needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v4
         with:
-          pattern: suanpan-*
+          sparse-checkout: third_party
+      - name: What the prerelease already has
+        id: have
+        run: |
+          rev=$(tr -d '[:space:]' < third_party/suanpan.rev)
+          short=${rev:0:7}
+          {
+            echo "SUANPAN_COMMIT=$rev"
+            echo "SUANPAN_TAG=suanpan-$short"
+            echo "SHORT=$short"
+          } >> "$GITHUB_ENV"
+          gh release view "suanpan-$short" -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' > "$RUNNER_TEMP/have.txt" 2>/dev/null || : > "$RUNNER_TEMP/have.txt"
+          missing=false
+          for f in "suanPan-$short-linux-amd64.tar.gz" "suanPan-$short-linux-arm64.tar.gz" "suanPan-$short-source.tar.gz"; do
+            grep -qxF "$f" "$RUNNER_TEMP/have.txt" || { echo "missing: $f"; missing=true; }
+          done
+          echo "missing=$missing" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        if: steps.have.outputs.missing == 'true'
+        continue-on-error: true
+        with:
+          pattern: suanpan-build-*
           merge-multiple: true
       - name: Source of the build (GPL-3.0, with submodules)
+        if: steps.have.outputs.missing == 'true'
         run: |
+          grep -qxF "suanPan-$SHORT-source.tar.gz" "$RUNNER_TEMP/have.txt" && exit 0
           git clone --filter=blob:none https://github.com/TLCFEM/suanPan src
           git -C src checkout "$SUANPAN_COMMIT"
           git -C src submodule update --init --recursive
-          tar --exclude=.git -czf suanPan-bf64343-source.tar.gz -C src .
-      - name: Publish to the prerelease suanpan-bf64343
+          tar --exclude=.git -czf "suanPan-$SHORT-source.tar.gz" -C src .
+      - name: Publish what is missing (an asset already there is never replaced)
+        if: steps.have.outputs.missing == 'true'
+        run: |
+          if ! gh release view "$SUANPAN_TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$SUANPAN_TAG" -R "$GITHUB_REPOSITORY" --prerelease \
+              --title "suanPan $SHORT" \
+              --notes "suanPan (GPL-3.0, https://github.com/TLCFEM/suanPan) at commit $SUANPAN_COMMIT, built by .github/workflows/suanpan.yml. The source of the build is attached."
+          fi
+          for f in suanPan-"$SHORT"-linux-*.tar.gz suanPan-"$SHORT"-linux-*.tar.gz.sha256 "suanPan-$SHORT-source.tar.gz"; do
+            [ -e "$f" ] || continue
+            grep -qxF "$f" "$RUNNER_TEMP/have.txt" && continue
+            gh release upload "$SUANPAN_TAG" -R "$GITHUB_REPOSITORY" "$f"
+          done
+
+  evidence:
+    needs: [build, release]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: suanpan-report-*
+          path: reports
+      - name: Results on the branch ci-evidence
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          if ! gh release view suanpan-bf64343 -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release create suanpan-bf64343 -R "$GITHUB_REPOSITORY" --prerelease \
-              --title "suanPan bf64343 for S-SUANPAN" \
-              --notes "suanPan (GPL-3.0, https://github.com/TLCFEM/suanPan) at commit $SUANPAN_COMMIT, built by .github/workflows/suanpan.yml for the S-SUANPAN spike. The source of the build is attached."
-          fi
-          gh release upload suanpan-bf64343 -R "$GITHUB_REPOSITORY" --clobber \
-            suanPan-bf64343-linux-*.tar.gz suanPan-bf64343-linux-*.tar.gz.sha256 suanPan-bf64343-source.tar.gz
+        run: bash .github/ci-evidence.sh reports/*
