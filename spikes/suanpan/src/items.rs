@@ -529,9 +529,14 @@ pub fn item3(ctx: &mut Ctx) {
         }
     }
     // A frame turned into the YZ plane: the same numbers as ref-05 in the XZ plane, to the last
-    // digits, only if the beam along Y has a symmetric matrix.
+    // digits, only if the beam along Y has a symmetric matrix. Sway and base moments hardly
+    // feel a wrong beam matrix (it turns the beam's shear and axial force), so the vertical
+    // reactions and the beam's axial force are compared too; by statics the beam carries the
+    // horizontal reaction of the unloaded column.
     let xz = ctx.run(models::REF05, "ref-05-xz", &q).map(|r| {
         let u5 = ctx.rec(&r, "R1-U5.txt");
+        let rf1 = ctx.rec(&r, "R2-RF1.txt");
+        let rf6 = ctx.rec(&r, "R2-RF6.txt");
         let rows: Vec<Option<Vec<f64>>> = [1, 5]
             .iter()
             .map(|e| ctx.rec(&r, &format!("R3-S{e}.txt")))
@@ -541,30 +546,45 @@ pub fn item3(ctx: &mut Ctx) {
             get(&u5, 0),
             moment_at(&rows, 1, 0, k),
             moment_at(&rows, 2, 0, k),
+            get(&rf1, 2),
+            get(&rf6, 2),
+            get(&rf6, 0).map(f64::abs),
         ]
     });
-    let xz = xz.unwrap_or([None; 3]);
+    let xz = xz.unwrap_or([None; 6]);
     for (v, tag) in [([0, 0, -1], "frame-yz-sym"), ([0, 0, 1], "frame-yz-nonsym")] {
         let Some(r) = ctx.run(&models::frame_yz(v), tag, &q) else {
             continue;
         };
         let u5 = ctx.rec(&r, "R1-U5.txt");
+        let rf1 = ctx.rec(&r, "R2-RF1.txt");
+        let rf6 = ctx.rec(&r, "R2-RF6.txt");
         let rows: Vec<Option<Vec<f64>>> = [1, 5]
             .iter()
             .map(|e| ctx.rec(&r, &format!("R3-S{e}.txt")))
             .collect();
+        let beam = ctx.rec(&r, "R3-S9.txt");
         let k = moment_index(&rows);
         let got = [
             get(&u5, 1),
             moment_at(&rows, 1, 0, k),
             moment_at(&rows, 2, 0, k),
+            get(&rf1, 2),
+            get(&rf6, 2),
+            beam.as_deref()
+                .and_then(|b| b31_point(b, 0))
+                .map(|s| s[0].abs()),
         ];
         let what = [
             "sway along Y, mm (ref-05: along X)".to_string(),
             format!("|M| at the base y = 0, N*mm (S[{k}])"),
             format!("|M| at the base y = 6000, N*mm (S[{k}])"),
+            "vertical reaction at the base y = 0, N (RF3)".to_string(),
+            "vertical reaction at the base y = 6000, N (RF3)".to_string(),
+            "|N| of the beam (S[0] of element 9; ref-05: |horizontal reaction| at node 6), N"
+                .to_string(),
         ];
-        for i in 0..3 {
+        for i in 0..got.len() {
             let Some(want) = xz[i] else {
                 continue;
             };

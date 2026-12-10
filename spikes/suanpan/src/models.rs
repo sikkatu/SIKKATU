@@ -346,7 +346,8 @@ pub fn axis_case(c: &AxisCase) -> String {
 
 /// ref-05 turned into the YZ plane: the beam runs along Y with orientation `v`, the columns
 /// along Z with 1 0 0; P = 20 kN along +Y at the top of the column at y = 0. The answers are
-/// those of ref-05 whatever the plane, if the element axes are right.
+/// those of ref-05 whatever the plane, if the element axes are right. Element 9 is the first
+/// beam element (from the loaded column), recorded for its axial force.
 pub fn frame_yz(v: [i32; 3]) -> String {
     let mut t = format!(
         "# ref-05 in the YZ plane, beam orientation {} {} {}\n\
@@ -386,7 +387,7 @@ pub fn frame_yz(v: [i32; 3]) -> String {
     ));
     t.push_str("cload 1 0 20000 U2 5\n");
     t.push_str(
-        "plainrecorder 1 Node U 5\nplainrecorder 2 Node RF 1 6\nplainrecorder 3 Element S 1 5\n",
+        "plainrecorder 1 Node U 5\nplainrecorder 2 Node RF 1 6\nplainrecorder 3 Element S 1 5 9\n",
     );
     t.push_str(STATIC);
     t.push_str("analyze ignore-warning\nsave recorder 1 2 3\nexit\n");

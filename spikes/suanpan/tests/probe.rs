@@ -524,6 +524,8 @@ fn frame_yz_models() {
     let sym = models::frame_yz([0, 0, -1]);
     assert!(sym.contains("orientation B3DL 1 0 0 -1"));
     assert!(sym.contains("cload 1 0 20000 U2 5"));
+    assert!(sym.contains("plainrecorder 2 Node RF 1 6\nplainrecorder 3 Element S 1 5 9\n"));
+    assert!(sym.contains("element B31 9 5 11 1 1\n"));
     assert!(sym.trim_end().ends_with("exit"));
     assert!(models::frame_yz([0, 0, 1]).contains("orientation B3DL 1 0 0 1"));
 }
