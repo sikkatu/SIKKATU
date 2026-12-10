@@ -1,14 +1,15 @@
 # ci on main: success
 
-- commit: `a7623ca2b056c4f22bfe3fb1be3730a5b096f896` PR 0.5: S-SUANPAN results on the tablet with suanPan 4.4
-- run: https://github.com/sikkatu/SIKKATU/actions/runs/48544596468 (attempt 1, event push)
-- written: 2026-12-10T12:22:27Z
+- commit: `779076e7abc81e95b68b2ce3d7125f4c044067e2` Project status: PR 0.6 in progress
+- run: https://github.com/sikkatu/SIKKATU/actions/runs/48593144582 (attempt 1, event push)
+- written: 2026-12-10T16:30:01Z
 
 | Job | Result | Minutes | Failed steps |
 | --- | --- | --- | --- |
 | spike-ifc | success | 0.6 |  |
-| test | success | 0.3 |  |
-| spike-suanpan | success | 1.4 |  |
+| spike-suanpan | success | 1.5 |  |
 | deny | success | 0.6 |  |
+| test | success | 0.3 |  |
+| spike-operit | success | 0.5 |  |
 
 Logs: `logs/<job>.log`, the last 3000 lines of each finished job.
