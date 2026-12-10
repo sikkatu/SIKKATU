@@ -128,76 +128,184 @@ pub fn spring_case(kind: &str, dir: char) -> String {
     t
 }
 
-/// One member direction of the axes table: a cantilever of section B (local z width 500,
-/// local y height 300), L = 3000 mm in four B31, fixed at node 1, 10 kN on the tip node 5.
+/// One member of the axes table: a cantilever of section B (width 500 along local z, height
+/// 300 along local y), L = 3000 mm in four B31, fixed at node 1, 10 kN on the tip node 5.
 #[derive(Clone, Copy, Debug)]
 pub struct AxisCase {
     pub label: &'static str,
-    /// Unit vector of the member, node 1 to node 5.
+    /// Direction of the member, node 1 to node 5, in whole numbers (scaled to L).
     pub dir: [i32; 3],
     /// The `orientation B3DL` vector.
     pub v: [i32; 3],
-    /// Loaded degree of freedom of the tip and the displacement component read.
-    pub dof: &'static str,
-    pub component: usize,
-    /// `true`: axial load (L/(E*A)); `false`: bending about local y (L^3/(3*E*I_y), I_y = 3.125e9).
-    pub axial: bool,
+    /// Global direction of the tip force (a unit axis).
+    pub force: [i32; 3],
 }
 
-/// Members along X, Y and Z with orientation vectors that make the B3DL direction matrix
-/// symmetric (X with 0 0 1, Z with 1 0 0) and not symmetric (Y with 0 0 1, Z with 0 1 0).
-pub const AXIS_CASES: [AxisCase; 6] = [
+/// Members along X, Y, Z and inclined, each with an orientation vector that keeps the B3DL
+/// direction matrix symmetric and with one that does not.
+pub const AXIS_CASES: [AxisCase; 10] = [
     AxisCase {
-        label: "+X, v = 0 0 1, Fz",
+        label: "+X, v = 0 0 1 (symmetric), Fz",
         dir: [1, 0, 0],
         v: [0, 0, 1],
-        dof: "U3",
-        component: 2,
-        axial: false,
+        force: [0, 0, 1],
     },
     AxisCase {
-        label: "+Y, v = 0 0 1, Fz",
+        label: "+X, v = 0 1 0 (not symmetric), Fz",
+        dir: [1, 0, 0],
+        v: [0, 1, 0],
+        force: [0, 0, 1],
+    },
+    AxisCase {
+        label: "+Y, v = 0 0 -1 (symmetric), Fz",
+        dir: [0, 1, 0],
+        v: [0, 0, -1],
+        force: [0, 0, 1],
+    },
+    AxisCase {
+        label: "+Y, v = 0 0 1 (not symmetric), Fz",
         dir: [0, 1, 0],
         v: [0, 0, 1],
-        dof: "U3",
-        component: 2,
-        axial: false,
+        force: [0, 0, 1],
     },
     AxisCase {
-        label: "+Z, v = 1 0 0, Fx",
+        label: "+Z, v = 1 0 0 (symmetric), Fx",
         dir: [0, 0, 1],
         v: [1, 0, 0],
-        dof: "U1",
-        component: 0,
-        axial: false,
+        force: [1, 0, 0],
     },
     AxisCase {
-        label: "+Z, v = 1 0 0, Fz",
+        label: "+Z, v = 1 0 0 (symmetric), Fz",
         dir: [0, 0, 1],
         v: [1, 0, 0],
-        dof: "U3",
-        component: 2,
-        axial: true,
+        force: [0, 0, 1],
     },
     AxisCase {
-        label: "+Z, v = 0 1 0, Fy",
+        label: "+Z, v = 0 1 0 (not symmetric), Fy",
         dir: [0, 0, 1],
         v: [0, 1, 0],
-        dof: "U2",
-        component: 1,
-        axial: false,
+        force: [0, 1, 0],
     },
     AxisCase {
-        label: "+Z, v = 0 1 0, Fz",
+        label: "+Z, v = 0 1 0 (not symmetric), Fz",
         dir: [0, 0, 1],
         v: [0, 1, 0],
-        dof: "U3",
-        component: 2,
-        axial: true,
+        force: [0, 0, 1],
+    },
+    AxisCase {
+        label: "1 2 2, v = 2 1 -2 (symmetric), Fz",
+        dir: [1, 2, 2],
+        v: [2, 1, -2],
+        force: [0, 0, 1],
+    },
+    AxisCase {
+        label: "1 2 2, v = 0 0 1 (not symmetric), Fz",
+        dir: [1, 2, 2],
+        v: [0, 0, 1],
+        force: [0, 0, 1],
     },
 ];
 
+fn unit(a: [f64; 3]) -> [f64; 3] {
+    let n = (a[0] * a[0] + a[1] * a[1] + a[2] * a[2]).sqrt();
+    [a[0] / n, a[1] / n, a[2] / n]
+}
+
+fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
+}
+
+fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+fn f3(a: [i32; 3]) -> [f64; 3] {
+    a.map(f64::from)
+}
+
+/// Local axes as B3DL defines them: x along the member, y = normalise(v x x), z = x x y.
+pub fn local_axes(dir: [f64; 3], v: [f64; 3]) -> [[f64; 3]; 3] {
+    let x = unit(dir);
+    let y = unit(cross(v, x));
+    let z = cross(x, y);
+    [x, y, z]
+}
+
+/// The orientation vector that makes the B3DL direction matrix symmetric for a member along
+/// `dir`: the matrix is then the half turn about n = (x + e1)/|x + e1|, and v is its local z,
+/// 2*n*n_z - e3. A member along -X takes 0 0 1.
+pub fn symmetric_orientation(dir: [f64; 3]) -> [f64; 3] {
+    let x = unit(dir);
+    let s = [x[0] + 1.0, x[1], x[2]];
+    if dot(s, s) < 1e-24 {
+        return [0.0, 0.0, 1.0];
+    }
+    let n = unit(s);
+    [
+        2.0 * n[0] * n[2],
+        2.0 * n[1] * n[2],
+        2.0 * n[2] * n[2] - 1.0,
+    ]
+}
+
+/// Whether the B3DL direction matrix (columns x, y, z) of a member is symmetric.
+pub fn b3dl_symmetric(dir: [f64; 3], v: [f64; 3]) -> bool {
+    let m = local_axes(dir, v);
+    [(0, 1), (0, 2), (1, 2)]
+        .iter()
+        .all(|&(i, j)| (m[j][i] - m[i][j]).abs() < 1e-12)
+}
+
+/// Section B of the axes table: I about local y (bending towards local z) and about local z.
+const AX_I_Y: f64 = 300.0 * 500.0 * 500.0 * 500.0 / 12.0;
+const AX_I_Z: f64 = 500.0 * 300.0 * 300.0 * 300.0 / 12.0;
+const AX_A: f64 = 300.0 * 500.0;
+const AX_E: f64 = 30_000.0;
+/// Length of the axes cantilevers, mm.
+pub const AX_L: f64 = 3000.0;
+const AX_P: f64 = 10_000.0;
+
+/// Tip displacement and rotation of the cantilever by beam theory in the member's true local
+/// axes (global components).
+pub fn axis_expected(c: &AxisCase) -> ([f64; 3], [f64; 3]) {
+    let [x, y, z] = local_axes(f3(c.dir), f3(c.v));
+    let f = f3(c.force).map(|k| k * AX_P);
+    let mut u = [0.0; 3];
+    let mut r = [0.0; 3];
+    let fa = dot(f, x);
+    for k in 0..3 {
+        u[k] += fa * AX_L / (AX_E * AX_A) * x[k];
+    }
+    for (e, i) in [(y, AX_I_Z), (z, AX_I_Y)] {
+        let ft = dot(f, e);
+        let rot = cross(x, e);
+        for k in 0..3 {
+            u[k] += ft * AX_L.powi(3) / (3.0 * AX_E * i) * e[k];
+            r[k] += ft * AX_L.powi(2) / (2.0 * AX_E * i) * rot[k];
+        }
+    }
+    (u, r)
+}
+
+/// Name of the work folder of an axes case: `+X, v = 0 0 1 (symmetric), Fz` -> `axes-pXv001sFz`.
+pub fn axis_name(c: &AxisCase) -> String {
+    let short = c
+        .label
+        .replace("(not symmetric)", "n")
+        .replace("(symmetric)", "s")
+        .replace([' ', ',', '='], "")
+        .replace('+', "p")
+        .replace('-', "m");
+    format!("axes-{short}")
+}
+
 pub fn axis_case(c: &AxisCase) -> String {
+    let dir = f3(c.dir);
+    let norm = dot(dir, dir).sqrt();
     let mut t = format!(
         "# axes table: cantilever {}\n\
          material Elastic1D 1 30000\n\
@@ -206,24 +314,80 @@ pub fn axis_case(c: &AxisCase) -> String {
         c.label, c.v[0], c.v[1], c.v[2]
     );
     for i in 0..5 {
-        let d = 750 * i;
+        // whole millimetres when |dir| is whole (1 2 2 has length 3)
+        let s = 750.0 * f64::from(i) / norm;
         t.push_str(&format!(
             "node {} {} {} {}\n",
             i + 1,
-            c.dir[0] * d,
-            c.dir[1] * d,
-            c.dir[2] * d
+            dir[0] * s,
+            dir[1] * s,
+            dir[2] * s
         ));
     }
     for i in 0..4 {
         t.push_str(&format!("element B31 {} {} {} 1 1\n", i + 1, i + 1, i + 2));
     }
-    t.push_str(&format!(
-        "fix 1 E 1\ncload 1 0 10000 {} 5\nplainrecorder 1 Node U 5\n",
-        c.dof
-    ));
+    t.push_str("fix 1 E 1\n");
+    for (k, dof) in ["U1", "U2", "U3"].iter().enumerate() {
+        if c.force[k] != 0 {
+            t.push_str(&format!(
+                "cload 1 0 {} {dof} 5\n",
+                AX_P * f64::from(c.force[k])
+            ));
+        }
+    }
+    t.push_str("plainrecorder 1 Node U 5\n");
     t.push_str(STATIC);
     t.push_str("analyze ignore-warning\nsave recorder 1\nexit\n");
+    t
+}
+
+/// ref-05 turned into the YZ plane: the beam runs along Y with orientation `v`, the columns
+/// along Z with 1 0 0; P = 20 kN along +Y at the top of the column at y = 0. The answers are
+/// those of ref-05 whatever the plane, if the element axes are right.
+pub fn frame_yz(v: [i32; 3]) -> String {
+    let mut t = format!(
+        "# ref-05 in the YZ plane, beam orientation {} {} {}\n\
+         material Elastic1D 1 30000\n\
+         section Rectangle3D 1 500 300 1\n\
+         section Rectangle3D 2 400 400 1\n\
+         orientation B3DL 1 {} {} {}\n\
+         orientation B3DL 2 1 0 0\n",
+        v[0], v[1], v[2], v[0], v[1], v[2]
+    );
+    for i in 0..5 {
+        t.push_str(&format!("node {} 0 0 {}\n", 1 + i, 750 * i));
+    }
+    for i in 0..5 {
+        t.push_str(&format!("node {} 0 6000 {}\n", 6 + i, 750 * i));
+    }
+    for i in 0..3 {
+        t.push_str(&format!("node {} 0 {} 3000\n", 11 + i, 1500 * (i + 1)));
+    }
+    let mut e = 1;
+    for i in 0..4 {
+        t.push_str(&format!("element B31 {e} {} {} 2 2\n", 1 + i, 2 + i));
+        e += 1;
+    }
+    for i in 0..4 {
+        t.push_str(&format!("element B31 {e} {} {} 2 2\n", 6 + i, 7 + i));
+        e += 1;
+    }
+    let chain = [5, 11, 12, 13, 10];
+    for w in chain.windows(2) {
+        t.push_str(&format!("element B31 {e} {} {} 1 1\n", w[0], w[1]));
+        e += 1;
+    }
+    let rest = "2 3 4 5 7 8 9 10 11 12 13";
+    t.push_str(&format!(
+        "fix 1 E 1 6\nfix 2 U1 {rest}\nfix 3 UR2 {rest}\nfix 4 UR3 {rest}\n"
+    ));
+    t.push_str("cload 1 0 20000 U2 5\n");
+    t.push_str(
+        "plainrecorder 1 Node U 5\nplainrecorder 2 Node RF 1 6\nplainrecorder 3 Element S 1 5\n",
+    );
+    t.push_str(STATIC);
+    t.push_str("analyze ignore-warning\nsave recorder 1 2 3\nexit\n");
     t
 }
 

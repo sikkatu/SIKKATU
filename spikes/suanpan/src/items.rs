@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::h5::{self, Reader};
-use crate::models::{self, TipLoad, SIGN_L, SIGN_LE, TIP_LOADS};
+use crate::models::{self, TipLoad, SIGN_L, TIP_LOADS};
 use crate::{
     b31_point, compare_recorders, fmt_num, hand, parse_eigen_log, run_model, Check, Report, Run,
     RunOptions, Suanpan,
@@ -458,44 +458,130 @@ pub fn item3(ctx: &mut Ctx) {
     }
     ctx.report.line("");
     ctx.report.table_from(from);
-    let _ = SIGN_LE;
 
     // Axes: members along X, Y, Z; the B3DL vector with a symmetric and a non-symmetric
     // direction matrix (suanPan applies the matrix built from the local axes as columns to
     // global vectors directly; that is right only when the matrix is symmetric).
-    ctx.report.line("Axes: cantilevers of section B along X, Y and Z, 10 kN at the tip; the tip displacement against L/(E*A) or L^3/(3*E*I_y), I_y = 3.125e9:");
+    ctx.report.line(
+        "Axes: cantilevers of section B, 10 kN at the tip, against beam theory in the member's own \
+         local axes; relative error of the tip displacement and of the tip rotation (vectors). \
+         Symmetric: the B3DL direction matrix is symmetric for that member and vector.",
+    );
     ctx.report.line("");
     let from = ctx.report.checks.len();
+    // Relative error of a 3-vector. A zero expected vector (no rotation under an axial load) is
+    // measured against `floor` instead: the tip displacement over the length.
+    let rel = |got: Option<&[f64]>, want: &[f64; 3], floor: f64| -> Option<f64> {
+        let got = got?;
+        let d: f64 = (0..3)
+            .map(|k| (got[k] - want[k]).powi(2))
+            .sum::<f64>()
+            .sqrt();
+        let n: f64 = want.iter().map(|w| w * w).sum::<f64>().sqrt();
+        Some(d / n.max(floor))
+    };
     for c in models::AXIS_CASES.iter() {
-        let name = format!(
-            "axes-{}",
-            c.label.replace([' ', ',', '='], "").replace('+', "p")
-        );
+        let name = models::axis_name(c);
         let Some(r) = ctx.run(&models::axis_case(c), &name, &q) else {
             continue;
         };
         let u = ctx.rec(&r, "R1-U5.txt");
-        let hand = if c.axial {
-            10_000.0 * SIGN_L / (hand::E * hand::A_B)
-        } else {
-            10_000.0 * SIGN_L.powi(3) / (3.0 * hand::E * hand::I_B)
-        };
-        ctx.report.add(
-            Check::new(
+        let (want_u, want_r) = models::axis_expected(c);
+        let symmetric = models::b3dl_symmetric(c.dir.map(f64::from), c.v.map(f64::from));
+        let shown = u
+            .as_ref()
+            .map(|v| v.iter().map(|x| fmt_num(*x)).collect::<Vec<_>>().join(", "))
+            .unwrap_or_else(|| "none".into());
+        let want = want_u
+            .iter()
+            .chain(want_r.iter())
+            .map(|x| fmt_num(*x))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let floor = want_u.iter().map(|w| w * w).sum::<f64>().sqrt() / models::AX_L;
+        for (what, got, exp) in [
+            (
+                "displacement",
+                rel(u.as_ref().and_then(|v| v.get(0..3)), &want_u, 0.0),
+                "u",
+            ),
+            (
+                "rotation",
+                rel(u.as_ref().and_then(|v| v.get(3..6)), &want_r, floor),
+                "r",
+            ),
+        ] {
+            let mut ch = Check::new(
                 "3",
-                &format!("axes {}: tip displacement, mm", c.label),
-                get(&u, c.component),
-                hand,
+                &format!("axes {}: tip {what}, relative error", c.label),
+                got,
+                0.0,
                 0.005,
             )
-            .finding()
-            .note(&format!(
-                "all six: {}",
-                u.as_ref()
-                    .map(|v| v.iter().map(|x| fmt_num(*x)).collect::<Vec<_>>().join(", "))
-                    .unwrap_or_else(|| "none".into())
-            )),
-        );
+            .scale(1.0);
+            if exp == "u" {
+                ch = ch.note(&format!("suanPan {shown}; theory {want}"));
+            }
+            if !symmetric {
+                ch = ch.finding();
+            }
+            ctx.report.add(ch);
+        }
+    }
+    // A frame turned into the YZ plane: the same numbers as ref-05 in the XZ plane, to the last
+    // digits, only if the beam along Y has a symmetric matrix.
+    let xz = ctx.run(models::REF05, "ref-05-xz", &q).map(|r| {
+        let u5 = ctx.rec(&r, "R1-U5.txt");
+        let rows: Vec<Option<Vec<f64>>> = [1, 5]
+            .iter()
+            .map(|e| ctx.rec(&r, &format!("R3-S{e}.txt")))
+            .collect();
+        let k = moment_index(&rows);
+        [
+            get(&u5, 0),
+            moment_at(&rows, 1, 0, k),
+            moment_at(&rows, 2, 0, k),
+        ]
+    });
+    let xz = xz.unwrap_or([None; 3]);
+    for (v, tag) in [([0, 0, -1], "frame-yz-sym"), ([0, 0, 1], "frame-yz-nonsym")] {
+        let Some(r) = ctx.run(&models::frame_yz(v), tag, &q) else {
+            continue;
+        };
+        let u5 = ctx.rec(&r, "R1-U5.txt");
+        let rows: Vec<Option<Vec<f64>>> = [1, 5]
+            .iter()
+            .map(|e| ctx.rec(&r, &format!("R3-S{e}.txt")))
+            .collect();
+        let k = moment_index(&rows);
+        let got = [
+            get(&u5, 1),
+            moment_at(&rows, 1, 0, k),
+            moment_at(&rows, 2, 0, k),
+        ];
+        let what = [
+            "sway along Y, mm (ref-05: along X)".to_string(),
+            format!("|M| at the base y = 0, N*mm (S[{k}])"),
+            format!("|M| at the base y = 6000, N*mm (S[{k}])"),
+        ];
+        for i in 0..3 {
+            let Some(want) = xz[i] else {
+                continue;
+            };
+            let ch = Check::new(
+                "3",
+                &format!("{tag} (beam v = {} {} {}): {}", v[0], v[1], v[2], what[i]),
+                got[i],
+                want,
+                1e-5,
+            )
+            .note("against ref-05 in the XZ plane");
+            ctx.report.add(if tag == "frame-yz-sym" {
+                ch
+            } else {
+                ch.finding()
+            });
+        }
     }
     ctx.report.line("");
     ctx.report.table_from(from);

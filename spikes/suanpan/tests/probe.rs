@@ -428,14 +428,106 @@ fn every_b31_has_a_symmetric_b3dl_matrix() {
 
 #[test]
 fn axes_and_old_build() {
-    let t = models::axis_case(&models::AXIS_CASES[1]);
+    let t = models::axis_case(&models::AXIS_CASES[2]);
     assert!(t.contains("node 5 0 3000 0"));
-    assert!(t.contains("orientation B3DL 1 0 0 1"));
+    assert!(t.contains("orientation B3DL 1 0 0 -1"));
     assert!(t.contains("cload 1 0 10000 U3 5"));
+    let t = models::axis_case(&models::AXIS_CASES[8]);
+    assert!(t.contains("node 2 250 500 500"));
+    assert!(t.contains("node 5 1000 2000 2000"));
     let stripped = models::without_modal_recorders(models::REF11);
     assert!(!stripped
         .lines()
         .any(|l| l.starts_with("hdf5recorder") && l.contains("Modal")));
     assert!(stripped.contains("hdf5recorder 3 Eigen"));
     assert!(stripped.trim_end().ends_with("exit"));
+}
+
+/// The rule for a symmetric B3DL matrix holds for every direction, and the axes cases say
+/// which of them are symmetric as their labels claim.
+#[test]
+fn symmetric_orientation_rule() {
+    let mut dirs = vec![
+        [1.0, 0.0, 0.0],
+        [-1.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0],
+        [0.0, -1.0, 0.0],
+        [0.0, 0.0, 1.0],
+        [0.0, 0.0, -1.0],
+    ];
+    for i in 0..200 {
+        let t = f64::from(i) * 0.37;
+        dirs.push([
+            t.sin() * (1.3 * t).cos(),
+            (0.7 * t).cos(),
+            (2.1 * t).sin() + 0.01,
+        ]);
+    }
+    for d in dirs {
+        let v = models::symmetric_orientation(d);
+        assert!(models::b3dl_symmetric(d, v), "{d:?} -> {v:?}");
+    }
+    let v = models::symmetric_orientation([0.0, 0.0, 1.0]);
+    assert!((v[0] - 1.0).abs() < 1e-15 && v[1].abs() < 1e-15 && v[2].abs() < 1e-15);
+    let v = models::symmetric_orientation([0.0, 1.0, 0.0]);
+    assert!(v[0].abs() < 1e-15 && v[1].abs() < 1e-15 && (v[2] + 1.0).abs() < 1e-15);
+    let v = models::symmetric_orientation([1.0, 2.0, 2.0]);
+    assert!(
+        (v[0] - 2.0 / 3.0).abs() < 1e-15
+            && (v[1] - 1.0 / 3.0).abs() < 1e-15
+            && (v[2] + 2.0 / 3.0).abs() < 1e-15
+    );
+    for c in models::AXIS_CASES.iter() {
+        let sym = models::b3dl_symmetric(c.dir.map(f64::from), c.v.map(f64::from));
+        assert_eq!(sym, c.label.contains("(symmetric)"), "{}", c.label);
+    }
+}
+
+#[test]
+fn axes_expected_values() {
+    // +X with Fz: 0.960 mm up, rotation about -Y; +Y with Fz: rotation about +X.
+    let (u, r) = models::axis_expected(&models::AXIS_CASES[0]);
+    assert!((u[2] - 0.96).abs() < 1e-12 && (r[1] + 4.8e-4).abs() < 1e-15);
+    let (u, r) = models::axis_expected(&models::AXIS_CASES[3]);
+    assert!((u[2] - 0.96).abs() < 1e-12 && (r[0] - 4.8e-4).abs() < 1e-15);
+    // +Z with Fz is axial: L/(E*A).
+    let (u, _) = models::axis_expected(&models::AXIS_CASES[5]);
+    assert!((u[2] - 3000.0 / (30_000.0 * 150_000.0) * 10_000.0).abs() < 1e-15);
+    // Axial shortening does not depend on the orientation vector, and the work of the
+    // load is positive.
+    for c in models::AXIS_CASES.iter() {
+        let (u, _) = models::axis_expected(c);
+        let d = c.dir.map(f64::from);
+        let n = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
+        let f = c.force.map(f64::from);
+        let along: f64 = (0..3).map(|k| u[k] * d[k] / n).sum();
+        let fx: f64 = (0..3).map(|k| f[k] * d[k] / n).sum();
+        let axial = fx * 10_000.0 * 3000.0 / (30_000.0 * 150_000.0);
+        assert!((along - axial).abs() < 1e-12, "{}", c.label);
+        assert!(
+            (0..3).map(|k| u[k] * f[k]).sum::<f64>() > 0.0,
+            "{}",
+            c.label
+        );
+    }
+}
+
+#[test]
+fn frame_yz_models() {
+    let sym = models::frame_yz([0, 0, -1]);
+    assert!(sym.contains("orientation B3DL 1 0 0 -1"));
+    assert!(sym.contains("cload 1 0 20000 U2 5"));
+    assert!(sym.trim_end().ends_with("exit"));
+    assert!(models::frame_yz([0, 0, 1]).contains("orientation B3DL 1 0 0 1"));
+}
+
+#[test]
+fn axes_work_folders_are_unique() {
+    let names: Vec<String> = models::AXIS_CASES.iter().map(models::axis_name).collect();
+    assert_eq!(names[0], "axes-pXv001sFz");
+    assert_eq!(names[8], "axes-122v21m2sFz");
+    let mut sorted = names.clone();
+    sorted.sort();
+    sorted.dedup();
+    assert_eq!(sorted.len(), names.len(), "{names:?}");
 }
