@@ -28,7 +28,7 @@ use std::process::Command;
 use std::time::Instant;
 
 /// A suanPan installation: a release folder with `suanPan.sh` (4.3), or a folder holding the
-/// binary itself with its libraries next to it (the CI build of `bf64343`).
+/// binary itself with its libraries next to it (the CI build of `third_party/suanpan.rev`).
 #[derive(Clone, Debug)]
 pub struct Suanpan {
     pub launcher: PathBuf,

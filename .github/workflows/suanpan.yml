@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# suanPan for the project (S-SUANPAN, PR 0.5): the commit in third_party/suanpan.rev (bf64343:
-# ModalRecorder and ModalForceRecorder are newer than the 4.3 release) built on x86_64 and
-# aarch64 runners with glibc 2.39 (Ubuntu 24.04, the same glibc as on the tablet), every shared
+# suanPan for the project (S-SUANPAN, PR 0.5): the commit in third_party/suanpan.rev (suanPan
+# 4.4 or newer: ModalRecorder and ModalForceRecorder are not in the 4.3 release) built on x86_64
+# and aarch64 runners with glibc 2.39 (Ubuntu 24.04, the same glibc as on the tablet), every shared
 # library it needs next to the binary (RPATH=$ORIGIN, spikes/suanpan/bundle.sh).
 #
 # The build is made once. Its archives, their sha256 and the source of the build go to the
 # prerelease suanpan-<first 7 characters of the commit> of this repository and are never
-# replaced there; later runs download the archives (checked against third_party/suanpan.sha256)
-# instead of building again, and spikes/suanpan/run.sh takes them from there on the tablet. The
+# replaced there; spikes/suanpan/pin.sh then writes their sha256 to third_party/suanpan.sha256,
+# and later runs download the archives (checked against that file) instead of building again, and spikes/suanpan/run.sh takes them from there on the tablet. The
 # probe runs on both runners against the 4.3 release and this build. The last job puts the
 # reports and the job logs on the branch ci-evidence (.github/ci-evidence.sh). No Python.
 name: suanpan

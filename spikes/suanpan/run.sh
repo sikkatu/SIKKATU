@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # S-SUANPAN: suanPan on this machine. For the official 4.3 release and for the CI build of the
-# commit in third_party/suanpan.rev (bf64343: ModalRecorder, ModalForceRecorder): version,
+# commit in third_party/suanpan.rev (4.4 or newer: ModalRecorder, ModalForceRecorder): version,
 # size, ldd (no "not found" allowed), then the probe with all items. Writes out/run.<arch>.md;
 # the work folders of the runs stay in out/work/ and are not committed.
 #
@@ -68,7 +68,7 @@ if [ -z "${SUANPAN_DEV:-}" ]; then
   have=""
   [ -f "$tgz" ] && have=$(sha256sum "$tgz" | cut -d' ' -f1)
   if [ -z "$pin" ]; then
-    echo "   no sha256 for $name.tar.gz in third_party/suanpan.sha256" >&2
+    echo "   no sha256 for $name.tar.gz in third_party/suanpan.sha256 (run spikes/suanpan/pin.sh once CI has published it)" >&2
   elif [ "$have" != "$pin" ]; then
     echo "== downloading $name"
     if fetch "https://github.com/sikkatu/SIKKATU/releases/download/suanpan-$short/$name.tar.gz" "$tgz.part"; then
