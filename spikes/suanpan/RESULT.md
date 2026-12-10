@@ -7,9 +7,10 @@ the end.
 Since 2026-12-10 the build is suanPan 4.4 (commit `01880e6`, `third_party/suanpan.rev`). For the
 parts the decisions rest on, its sources are those of `bf64343`: `B3DL.cpp`, `MPC.cpp`,
 `Joint.cpp`, `Spring01.cpp`, `Spring02.cpp`, `T3D2.cpp` and `LineUDL.cpp` are unchanged, `Arnoldi`
-still hands the eigensolver K and M only, and the recorders changed for MPI runs only. The probe
-runs on 4.4 in CI and on the tablet; `out/run.aarch64.md` is the latest tablet report, and the
-numbers below are from the first run on `bf64343`.
+still hands the eigensolver K and M only, and the recorders changed for MPI runs only. On 4.4
+every acceptance check passed on the tablet and on both CI runners: 121 on `01880e6` and 107 on
+the 4.3 release (no modal recorders there). `out/run.aarch64.md` is that tablet report. The
+numbers below are from the first run on `bf64343`; where 4.4 gave something new, it is said.
 
 Probe: `spikes/suanpan` (outside the workspace). On the tablet, one command:
 
@@ -144,6 +145,12 @@ Tablet, build `bf64343`; the 4.3 release gives the same numbers wherever it has 
    cantilevers along X, Y, Z and the inclined 1 2 2, each with a symmetric and a non-symmetric
    vector, and ref-05 turned into the YZ plane must give the numbers of ref-05 in XZ: acceptance
    for the symmetric vectors, a finding for the others.
+
+   On 4.4 the YZ frame with the non-symmetric vector gave the sway and base moments of ref-05 as
+   well, to the last digit: the wrong matrix turns the beam's shear and axial force, and sway and
+   base moments hardly feel that. The YZ frame now also compares the vertical reactions at both
+   bases (RF3) and the beam's axial force (S[0] of the first beam element, which by statics is
+   the horizontal reaction of the unloaded column); these are the numbers the wrong matrix moves.
 4. **Springs.** `Joint` is the three-direction spring: one `Elastic1D` per DOF in global axes,
    zero length allowed; 1000 N gives 1.0, 0.5 and 0.3333 mm along X, Y, Z, and ref-06 is exact.
    `Spring01` and `Spring02` are two-node axial springs along the line of their nodes with U1, U2
@@ -164,7 +171,10 @@ Tablet, build `bf64343`; the 4.3 release gives the same numbers wherever it has 
    to the pile heads by four B31 arms with E = 3e8 MPa; an arm's flexibility is 6e-5 of the axial
    pile spring, so the hand values hold within 0.5% and the heads follow the rigid motion within
    0.5% of the settlement. ref-09-stiff-modal runs the same cap in a frequency step, where `mpc`
-   crashes. Both are acceptance checks.
+   crashes. Both are acceptance checks. On 4.4 (tablet): settlement 2.00012 mm (+0.006%), every
+   force exact, the pile heads within 1.7e-4 mm of the rigid motion; ref-09-stiff-modal 14.2352,
+   14.2352 and 31.8300 Hz against 14.2353, 14.2353 and 31.8310 (-0.003% at most). `mpc` in a
+   frequency step still crashes on 4.4 (ref-12, signal).
 
    Column and raft: S4 has six DOFs per node, like B31, so a shared node carries the column
    moment into the plate. The drilling rotation UR3 has no stiffness when all nodes turn alike,
@@ -191,8 +201,9 @@ Tablet, build `bf64343`; the 4.3 release gives the same numbers wherever it has 
 8. **Threads.** ref-02, ref-05 and raft-column twice in each of four modes (default;
    `OMP_NUM_THREADS`, `OPENBLAS_NUM_THREADS`, `MKL_NUM_THREADS` = 1; the same plus
    `set num_threads 1`; the same plus `taskset -c 0`): the plain recorder files are identical
-   byte for byte between the two runs and across all modes. The default is the fastest
-   (0.58-0.76 s against 0.82-0.88 s). Assembly goes by graph colours, so the order of the sums
+   byte for byte between the two runs and across all modes. On the first run the default was
+   the fastest (0.58-0.76 s against 0.82-0.88 s); on 4.4 every run takes 0.05-0.15 s and no mode
+   is faster every time. Assembly goes by graph colours, so the order of the sums
    does not depend on the thread count. HDF5 files carry object times, so the comparison uses
    the plain text recorders.
 
@@ -220,8 +231,8 @@ Tablet, build `bf64343`; the 4.3 release gives the same numbers wherever it has 
    non-zero or on a signal, when its output has an `[ERROR]` line, or when a recorder file is
    missing.
    Warnings go to the run's log.
-3. **Environment:** none. No thread variables; the output is identical in every mode, and the
-   default is the fastest.
+3. **Environment:** none. No thread variables; the output is identical in every mode, and no
+   mode is faster at these sizes.
 4. **Spring element:** `Joint`, one `Elastic1D` per direction, global axes. Every node that only
    Joints touch gets a zero mass `mass tag node 0 1 2 3`.
 5. **Rigid link of a separate pile cap:** stiff B31 from the cap node to the pile heads, in
