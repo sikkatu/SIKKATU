@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# CI x86_64, rules of the PR checklist: no model key, no Python.
+# CI x86_64, rules of the PR checklist: no model key, no Python. The last job puts the result of
+# every job and the ends of their logs on the branch ci-evidence (.github/ci-evidence.sh).
 name: ci
 
 on:
@@ -81,3 +82,22 @@ jobs:
         uses: EmbarkStudios/cargo-deny-action@v2
         with:
           command: check licenses
+
+  # Results of this run on the branch ci-evidence, readable with git without a GitHub login.
+  # Pull requests from forks have no write token and are left out.
+  evidence:
+    needs: [test, spike-ifc, spike-suanpan, deny]
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github
+          persist-credentials: false
+      - name: Results on the branch ci-evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/ci-evidence.sh
