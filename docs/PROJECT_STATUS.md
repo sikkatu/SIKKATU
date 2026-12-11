@@ -1,6 +1,6 @@
 # SIKKATU — Project Status
 
-Overall estimated progress: 8.8%
+Overall estimated progress: 9.2%
 Current stage: Phase 1
 Development status: Active development
 
@@ -10,7 +10,7 @@ SIKKATU is an open-source engineering software project under active development.
 
 The initial repository infrastructure has been established, and the first technical prototypes have been implemented and tested.
 
-Estimated overall project completion: 8.8%.
+Estimated overall project completion: 9.2%.
 
 This is an indicative estimate of implementation progress against the planned project scope.
 
@@ -19,7 +19,7 @@ This is an indicative estimate of implementation progress against the planned pr
 | Phase | Name | Progress |
 | --- | --- | --- |
 | 0 | Platform Validation and Technical Prototypes | 88% |
-| 1 | Model and Journal | 25% |
+| 1 | Model and Journal | 31% |
 | 2 | Core Application Foundation | 0% |
 | 3 | Architectural Design | 0% |
 | 4 | Structural Analysis | 0% |
@@ -62,6 +62,27 @@ Phase 0 contains six independent technical validation work items.
 - Operit integration verified on the tablet: the assistant reaches the designer over local HTTP (the main route), MCP and the terminal, with Cyrillic intact, long operations as jobs, file locks in the Linux environment and files delivered to SikkatuCAD.
 
 Phase 0 is not yet complete.
+
+## Phase 1 — Model and Journal
+
+Estimated completion: 31%
+
+Phase 1 contains four work items: the repository foundation, the geometry kernel, the project model and the journal.
+
+| PR | Work item | Status |
+| --- | --- | --- |
+| 1.1 | Repository and CI | Completed |
+| 1.2 | Geometry kernel | In progress |
+| 1.3 | Project model | Not started |
+| 1.4 | Journal, transactions and locking | Not started |
+
+### Verified Results
+
+- Workspace of sixteen crates with CI checks for formatting, lints, tests, licences, the project schema and reference sets.
+- Geometry kernel on integer millimetres: areas, orientation, point location, self-intersection, inset, buildable area and boolean operations.
+- The kernel passes 33 hand-checked cases and property tests; its results file matches byte-for-byte on x86_64, and the ARM64 check on the tablet is pending.
+
+Phase 1 is not yet complete.
 
 ## Current Development Stage
 
