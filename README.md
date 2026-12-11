@@ -44,10 +44,10 @@ SIKKATU is free and will stay free. The open code here is not bait for a paid se
 
 ## What it does
 
-You describe the house in plain words (and optionally attach a sketch and a borehole log). SIKKATU does the rest:
+You draw the plan of the house you like, roughly, on paper or in any CAD program, and describe the rest in plain words (a borehole log helps too). SIKKATU does the rest:
 
 1. **Reads the brief** and asks only for what is missing.
-2. **Generates floor-plan variants** and applies the one you choose.
+2. **Takes your plan as the floor plan** within about 20 cm: walls snap to a 100 mm grid and to the column lines, and you see every change it made. No plan yet? It generates floor-plan variants and applies the one you choose.
 3. **Derives the structure:** frame, driven RC piles, foundation, loads.
 4. **Analyses it** with a finite-element solver: statics, vibration modes, wind, seismic.
 5. **Selects and details the reinforcement.**
