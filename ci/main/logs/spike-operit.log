@@ -1,1 +1,220 @@
-(no log: the response contains terminal escape sequences; pass --allow-escape-sequences to output it anyway)
+Current runner version: '2.338.2'
+##[group]Runner Image Provisioner
+Hosted Compute Agent
+Version: 20261111.635
+Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+Build Date: 2026-11-11T01:49:01Z
+Worker ID: {698a70ca-4ac5-48e2-b1e9-2419ec4b86cd}
+Region: southcentralus
+Cloud: Azure
+##[endgroup]
+##[group]Operating System
+Ubuntu
+26.04.1
+LTS
+##[endgroup]
+##[group]Runner Image
+Image: ubuntu-26.04
+Version: 20261129.15.1
+Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261129.15/images/ubuntu/Ubuntu2604-Readme.md
+Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261129.15
+##[endgroup]
+##[group]GITHUB_TOKEN Permissions
+Contents: read
+Metadata: read
+Packages: read
+##[endgroup]
+Secret source: Actions
+Cache mode: write
+Prepare workflow directory
+Prepare all required actions
+Getting action download info
+Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+Complete job name: spike-operit
+##[group]Run actions/checkout@v4
+with:
+  repository: sikkatu/SIKKATU
+  token: ***
+  ssh-strict: true
+  ssh-user: git
+  persist-credentials: true
+  clean: true
+  sparse-checkout-cone-mode: true
+  fetch-depth: 1
+  fetch-tags: false
+  show-progress: true
+  lfs: false
+  submodules: false
+  set-safe-directory: true
+  allow-unsafe-pr-checkout: false
+env:
+  CARGO_TERM_COLOR: always
+##[endgroup]
+Syncing repository: sikkatu/SIKKATU
+##[group]Getting Git version info
+Working directory is '/home/runner/work/SIKKATU/SIKKATU'
+[command]/usr/bin/git version
+git version 2.56.1
+##[endgroup]
+Temporarily overriding HOME='/home/runner/work/_temp/951ac834-a89e-43af-8517-6350d64ae301' before making global git config changes
+Adding repository directory to the temporary git global config as a safe directory
+[command]/usr/bin/git config --global --add safe.directory /home/runner/work/SIKKATU/SIKKATU
+Deleting the contents of '/home/runner/work/SIKKATU/SIKKATU'
+##[group]Initializing the repository
+[command]/usr/bin/git init /home/runner/work/SIKKATU/SIKKATU
+hint: Using 'master' as the name for the initial branch. This default branch name
+hint: will change to "main" in Git 3.0. To configure the initial branch name
+hint: to use in all of your new repositories, which will suppress this warning,
+hint: call:
+hint:
+hint: 	git config --global init.defaultBranch <name>
+hint:
+hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+hint: 'development'. The just-created branch can be renamed via this command:
+hint:
+hint: 	git branch -m <name>
+hint:
+hint: Disable this message with "git config set advice.defaultBranchName false"
+Initialized empty Git repository in /home/runner/work/SIKKATU/SIKKATU/.git/
+[command]/usr/bin/git remote add origin https://github.com/sikkatu/SIKKATU
+##[endgroup]
+##[group]Disabling automatic garbage collection
+[command]/usr/bin/git config --local gc.auto 0
+##[endgroup]
+##[group]Setting up auth
+[command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+[command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+[command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+[command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+[command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+##[endgroup]
+##[group]Fetching the repository
+[command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +eaa3beb174ccc3e20ffdda1d4adafd0537899aa2:refs/remotes/origin/main
+From https://github.com/sikkatu/SIKKATU
+ * [new ref]         eaa3beb174ccc3e20ffdda1d4adafd0537899aa2 -> origin/main
+##[endgroup]
+##[group]Determining the checkout info
+##[endgroup]
+[command]/usr/bin/git sparse-checkout disable
+[command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+##[group]Checking out the ref
+[command]/usr/bin/git checkout --progress --force -B main refs/remotes/origin/main
+Switched to a new branch 'main'
+branch 'main' set up to track 'origin/main'.
+##[endgroup]
+[command]/usr/bin/git log -1 --format=%H
+eaa3beb174ccc3e20ffdda1d4adafd0537899aa2
+##[group]Run rustup toolchain install
+rustup toolchain install
+shell: /usr/bin/bash -e {0}
+env:
+  CARGO_TERM_COLOR: always
+##[endgroup]
+info: syncing channel updates for 1.99.0-x86_64-unknown-linux-gnu
+info: latest update on 2026-10-01 for version 1.99.0 (b940084d7 2026-09-28)
+info: downloading 5 components
+info: the active toolchain `1.99.0-x86_64-unknown-linux-gnu` has been installed
+info: it's active because: overridden by '/home/runner/work/SIKKATU/SIKKATU/rust-toolchain.toml'
+##[group]Run cargo fmt -- --check
+cargo fmt -- --check
+cargo clippy --release --all-targets --locked -- -D warnings
+shell: /usr/bin/bash -e {0}
+env:
+  CARGO_TERM_COLOR: always
+##[endgroup]
+    Updating crates.io index
+ Downloading crates ...
+  Downloaded itoa v1.0.19
+  Downloaded serde_json v1.0.157
+  Downloaded zmij v1.0.23
+  Downloaded httparse v1.10.1
+  Downloaded serde_core v1.0.230
+  Downloaded memchr v2.8.4
+   Compiling serde_core v1.0.230
+   Compiling zmij v1.0.23
+   Compiling httparse v1.10.1
+   Compiling serde_json v1.0.157
+    Checking memchr v2.8.4
+    Checking itoa v1.0.19
+    Checking s-operit-probe v0.1.0 (/home/runner/work/SIKKATU/SIKKATU/spikes/operit-probe)
+    Finished `release` profile [optimized] target(s) in 1.96s
+##[group]Run cargo test --release --locked
+cargo test --release --locked
+shell: /usr/bin/bash -e {0}
+env:
+  CARGO_TERM_COLOR: always
+##[endgroup]
+   Compiling serde_core v1.0.230
+   Compiling zmij v1.0.23
+   Compiling memchr v2.8.4
+   Compiling itoa v1.0.19
+   Compiling httparse v1.10.1
+   Compiling serde_json v1.0.157
+   Compiling s-operit-probe v0.1.0 (/home/runner/work/SIKKATU/SIKKATU/spikes/operit-probe)
+    Finished `release` profile [optimized] target(s) in 5.86s
+     Running unittests src/lib.rs (target/release/deps/s_operit_probe-522a505554e99410)
+
+running 16 tests
+test cad::tests::address_from_url ... ok
+test client::tests::parses_content_length_and_chunked_bodies ... ok
+test ops::tests::catalog_and_summary ... ok
+test ops::tests::codes_statuses_exits ... ok
+test journal::tests::chain_and_seq ... ok
+test report::tests::empty_log_says_not_checked ... ok
+test report::tests::route_b_needs_the_package_cyrillic_and_a_long_job ... ok
+test report::tests::verdicts_from_entries ... ok
+test texts::tests::keys_and_placeholders ... ok
+test report::tests::no_cyrillic_in_the_report ... ok
+test texts::tests::missing_key_panics - should panic ... ok
+test util::tests::secrets_compare ... ok
+test util::tests::utc_dates ... ok
+test ops::tests::big_lines_and_size ... ok
+test util::tests::sha256_matches_the_standard_vectors ... ok
+test ops::tests::echo_types_and_wait ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.30s
+
+     Running unittests src/main.rs (target/release/deps/probe-4be87730473bb716)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/probe.rs (target/release/deps/probe-93ad98d2b908d699)
+
+running 8 tests
+test cad_against_a_stand_in ... ok
+test command_line_codes_and_journal ... ok
+test mcp_stateless_era ... ok
+test operit_package_matches_the_probe ... ok
+test token_file_rules ... ok
+test mcp_initialize_era ... ok
+test http_routes_tokens_and_jobs ... ok
+test lock_in_a_local_directory_and_report ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.01s
+
+   Doc-tests s_operit_probe
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+Post job cleanup.
+[command]/usr/bin/git version
+git version 2.56.1
+Temporarily overriding HOME='/home/runner/work/_temp/032cf55a-5b9a-4a06-805f-a42fc97f42da' before making global git config changes
+Adding repository directory to the temporary git global config as a safe directory
+[command]/usr/bin/git config --global --add safe.directory /home/runner/work/SIKKATU/SIKKATU
+[command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+[command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+http.https://github.com/.extraheader
+[command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+[command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+[command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+Cleaning up orphan processes
+##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

@@ -1,1 +1,660 @@
-(no log: the response contains terminal escape sequences; pass --allow-escape-sequences to output it anyway)
+Current runner version: '2.338.2'
+##[group]Runner Image Provisioner
+Hosted Compute Agent
+Version: 20261111.635
+Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+Build Date: 2026-11-11T01:49:01Z
+Worker ID: {1dce4a16-8f68-4c3b-bdac-7b46ca4524c9}
+Region: northcentralus
+Cloud: Azure
+##[endgroup]
+##[group]Operating System
+Ubuntu
+26.04.1
+LTS
+##[endgroup]
+##[group]Runner Image
+Image: ubuntu-26.04
+Version: 20261129.15.1
+Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261129.15/images/ubuntu/Ubuntu2604-Readme.md
+Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261129.15
+##[endgroup]
+##[group]GITHUB_TOKEN Permissions
+Contents: read
+Metadata: read
+Packages: read
+##[endgroup]
+Secret source: Actions
+Cache mode: write
+Prepare workflow directory
+Prepare all required actions
+Getting action download info
+Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+Complete job name: spike-suanpan
+##[group]Run actions/checkout@v4
+with:
+  repository: sikkatu/SIKKATU
+  token: ***
+  ssh-strict: true
+  ssh-user: git
+  persist-credentials: true
+  clean: true
+  sparse-checkout-cone-mode: true
+  fetch-depth: 1
+  fetch-tags: false
+  show-progress: true
+  lfs: false
+  submodules: false
+  set-safe-directory: true
+  allow-unsafe-pr-checkout: false
+env:
+  CARGO_TERM_COLOR: always
+##[endgroup]
+Syncing repository: sikkatu/SIKKATU
+##[group]Getting Git version info
+Working directory is '/home/runner/work/SIKKATU/SIKKATU'
+[command]/usr/bin/git version
+git version 2.56.1
+##[endgroup]
+Temporarily overriding HOME='/home/runner/work/_temp/c76ecd8a-2867-4995-b472-08860a01ed8a' before making global git config changes
+Adding repository directory to the temporary git global config as a safe directory
+[command]/usr/bin/git config --global --add safe.directory /home/runner/work/SIKKATU/SIKKATU
+Deleting the contents of '/home/runner/work/SIKKATU/SIKKATU'
+##[group]Initializing the repository
+[command]/usr/bin/git init /home/runner/work/SIKKATU/SIKKATU
+hint: Using 'master' as the name for the initial branch. This default branch name
+hint: will change to "main" in Git 3.0. To configure the initial branch name
+hint: to use in all of your new repositories, which will suppress this warning,
+hint: call:
+hint:
+hint: 	git config --global init.defaultBranch <name>
+hint:
+hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+hint: 'development'. The just-created branch can be renamed via this command:
+hint:
+hint: 	git branch -m <name>
+hint:
+hint: Disable this message with "git config set advice.defaultBranchName false"
+Initialized empty Git repository in /home/runner/work/SIKKATU/SIKKATU/.git/
+[command]/usr/bin/git remote add origin https://github.com/sikkatu/SIKKATU
+##[endgroup]
+##[group]Disabling automatic garbage collection
+[command]/usr/bin/git config --local gc.auto 0
+##[endgroup]
+##[group]Setting up auth
+[command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+[command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+[command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+[command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+[command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+##[endgroup]
+##[group]Fetching the repository
+[command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +eaa3beb174ccc3e20ffdda1d4adafd0537899aa2:refs/remotes/origin/main
+From https://github.com/sikkatu/SIKKATU
+ * [new ref]         eaa3beb174ccc3e20ffdda1d4adafd0537899aa2 -> origin/main
+##[endgroup]
+##[group]Determining the checkout info
+##[endgroup]
+[command]/usr/bin/git sparse-checkout disable
+[command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+##[group]Checking out the ref
+[command]/usr/bin/git checkout --progress --force -B main refs/remotes/origin/main
+Switched to a new branch 'main'
+branch 'main' set up to track 'origin/main'.
+##[endgroup]
+[command]/usr/bin/git log -1 --format=%H
+eaa3beb174ccc3e20ffdda1d4adafd0537899aa2
+##[group]Run rustup toolchain install
+rustup toolchain install
+shell: /usr/bin/bash -e {0}
+env:
+  CARGO_TERM_COLOR: always
+##[endgroup]
+info: syncing channel updates for 1.99.0-x86_64-unknown-linux-gnu
+info: latest update on 2026-10-01 for version 1.99.0 (b940084d7 2026-09-28)
+info: downloading 5 components
+info: the active toolchain `1.99.0-x86_64-unknown-linux-gnu` has been installed
+info: it's active because: overridden by '/home/runner/work/SIKKATU/SIKKATU/rust-toolchain.toml'
+##[group]Run sudo apt-get update && sudo apt-get install -y libhdf5-dev
+sudo apt-get update && sudo apt-get install -y libhdf5-dev
+shell: /usr/bin/bash -e {0}
+env:
+  CARGO_TERM_COLOR: always
+##[endgroup]
+Get:1 file:/etc/apt/apt-mirrors.txt Mirrorlist [144 B]
+Get:6 https://packages.microsoft.com/ubuntu/26.04/prod resolute InRelease [3964 B]
+Hit:2 http://azure.archive.ubuntu.com/ubuntu resolute InRelease
+Get:3 http://azure.archive.ubuntu.com/ubuntu resolute-updates InRelease [137 kB]
+Get:4 http://azure.archive.ubuntu.com/ubuntu resolute-backports InRelease [137 kB]
+Get:5 http://azure.archive.ubuntu.com/ubuntu resolute-security InRelease [137 kB]
+Get:7 https://packages.microsoft.com/ubuntu/26.04/prod resolute/main amd64 Packages [213 kB]
+Get:8 https://packages.microsoft.com/ubuntu/26.04/prod resolute/main arm64 Packages [197 kB]
+Get:9 https://packages.microsoft.com/ubuntu/26.04/prod resolute/main armhf Packages [1186 B]
+Get:10 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 Packages [992 kB]
+Get:11 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main Translation-en [220 kB]
+Get:12 http://azure.archive.ubuntu.com/ubuntu resolute-updates/universe amd64v3 Packages [478 kB]
+Get:13 http://azure.archive.ubuntu.com/ubuntu resolute-updates/universe Translation-en [161 kB]
+Get:14 http://azure.archive.ubuntu.com/ubuntu resolute-updates/restricted amd64v3 Packages [708 kB]
+Get:15 http://azure.archive.ubuntu.com/ubuntu resolute-updates/restricted Translation-en [145 kB]
+Get:16 http://azure.archive.ubuntu.com/ubuntu resolute-updates/multiverse amd64v3 Packages [18.5 kB]
+Get:17 http://azure.archive.ubuntu.com/ubuntu resolute-updates/multiverse Translation-en [2512 B]
+Get:18 http://azure.archive.ubuntu.com/ubuntu resolute-security/main amd64v3 Packages [836 kB]
+Get:19 http://azure.archive.ubuntu.com/ubuntu resolute-security/main Translation-en [182 kB]
+Get:20 http://azure.archive.ubuntu.com/ubuntu resolute-security/universe amd64v3 Packages [287 kB]
+Get:21 http://azure.archive.ubuntu.com/ubuntu resolute-security/universe Translation-en [103 kB]
+Get:22 http://azure.archive.ubuntu.com/ubuntu resolute-security/restricted amd64v3 Packages [684 kB]
+Get:23 http://azure.archive.ubuntu.com/ubuntu resolute-security/restricted Translation-en [142 kB]
+Get:24 http://azure.archive.ubuntu.com/ubuntu resolute-security/multiverse amd64v3 Packages [28.7 kB]
+Get:25 http://azure.archive.ubuntu.com/ubuntu resolute-security/multiverse Translation-en [4024 B]
+Fetched 5819 kB in 1s (10.9 MB/s)
+Reading package lists...
+Reading package lists...
+Building dependency tree...
+Reading state information...
+Solving dependencies...
+The following additional packages will be installed:
+  comerr-dev hdf5-helpers krb5-multidev libaec-dev libaec0 libbrotli-dev
+  libcurl4-openssl-dev libevent-2.1-7t64 libevent-core-2.1-7t64
+  libgnutls-dane0t64 libgnutls-openssl27t64 libgnutls28-dev libgssrpc4t64
+  libhdf5-310 libhdf5-cpp-310 libhdf5-fortran-310 libhdf5-hl-310
+  libhdf5-hl-cpp-310 libhdf5-hl-fortran-310 libidn2-dev libjpeg-dev
+  libjpeg-turbo8-dev libjpeg8-dev libkadm5clnt-mit12 libkadm5srv-mit12
+  libkdb5-10t64 libkrb5-dev libldap-common libldap-dev libldap2 libnghttp2-14
+  libnghttp2-dev libp11-kit-dev libpsl-dev librtmp-dev libssh2-1-dev libsz2
+  libtasn1-6-dev libtasn1-doc libunbound8 nettle-dev
+Suggested packages:
+  doc-base krb5-doc libcurl4-doc libidn-dev dns-root-data gnutls-bin
+  gnutls-doc krb5-user libhdf5-doc libnghttp2-doc p11-kit-doc
+The following NEW packages will be installed:
+  comerr-dev hdf5-helpers krb5-multidev libaec-dev libaec0 libbrotli-dev
+  libcurl4-openssl-dev libevent-2.1-7t64 libgnutls-dane0t64
+  libgnutls-openssl27t64 libgnutls28-dev libgssrpc4t64 libhdf5-310
+  libhdf5-cpp-310 libhdf5-dev libhdf5-fortran-310 libhdf5-hl-310
+  libhdf5-hl-cpp-310 libhdf5-hl-fortran-310 libidn2-dev libjpeg-dev
+  libjpeg-turbo8-dev libjpeg8-dev libkadm5clnt-mit12 libkadm5srv-mit12
+  libkdb5-10t64 libkrb5-dev libldap-dev libnghttp2-dev libp11-kit-dev
+  libpsl-dev librtmp-dev libssh2-1-dev libsz2 libtasn1-6-dev libtasn1-doc
+  libunbound8 nettle-dev
+The following packages will be upgraded:
+  libevent-core-2.1-7t64 libldap-common libldap2 libnghttp2-14
+4 upgraded, 38 newly installed, 0 to remove and 161 not upgraded.
+Need to get 11.6 MB of archives.
+After this operation, 43.6 MB of additional disk space will be used.
+Get:1 file:/etc/apt/apt-mirrors.txt Mirrorlist [144 B]
+Get:2 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libnghttp2-14 amd64 1.68.0-2ubuntu0.3 [72.2 kB]
+Get:3 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 hdf5-helpers amd64 1.14.6+repack-2 [17.3 kB]
+Get:4 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 comerr-dev amd64 2.1-1.47.2-3ubuntu4 [44.6 kB]
+Get:5 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libgssrpc4t64 amd64 1.22.1-2ubuntu4.3 [58.6 kB]
+Get:6 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libkadm5clnt-mit12 amd64 1.22.1-2ubuntu4.3 [40.1 kB]
+Get:7 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libkdb5-10t64 amd64 1.22.1-2ubuntu4.3 [42.2 kB]
+Get:8 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libkadm5srv-mit12 amd64 1.22.1-2ubuntu4.3 [55.6 kB]
+Get:9 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 krb5-multidev amd64 1.22.1-2ubuntu4.3 [126 kB]
+Get:10 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libaec0 amd64 1.1.5-1 [22.8 kB]
+Get:11 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libbrotli-dev amd64 1.2.0-3ubuntu0.1 [371 kB]
+Get:12 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 libidn2-dev amd64 2.3.8-4build1 [121 kB]
+Get:13 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libkrb5-dev amd64 1.22.1-2ubuntu4.3 [11.9 kB]
+Get:14 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libldap-common all 2.6.13+dfsg-0ubuntu0.26.04.1 [25.8 kB]
+Get:15 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libldap2 amd64 2.6.13+dfsg-0ubuntu0.26.04.1 [194 kB]
+Get:16 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libldap-dev amd64 2.6.13+dfsg-0ubuntu0.26.04.1 [317 kB]
+Get:17 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libnghttp2-dev amd64 1.68.0-2ubuntu0.3 [115 kB]
+Get:18 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 libpsl-dev amd64 0.21.2-1.1build2 [78.7 kB]
+Get:19 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libevent-2.1-7t64 amd64 2.1.12-stable-10ubuntu0.3 [146 kB]
+Get:20 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libunbound8 amd64 1.24.2-1ubuntu2.4 [462 kB]
+Get:21 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libgnutls-dane0t64 amd64 3.8.12-2ubuntu1.1 [25.3 kB]
+Get:22 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libgnutls-openssl27t64 amd64 3.8.12-2ubuntu1.1 [25.5 kB]
+Get:23 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 libp11-kit-dev amd64 0.26.2-2 [30.9 kB]
+Get:24 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 libtasn1-6-dev amd64 4.21.0-2 [92.4 kB]
+Get:25 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 nettle-dev amd64 3.10.2-1 [1178 kB]
+Get:26 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libgnutls28-dev amd64 3.8.12-2ubuntu1.1 [1110 kB]
+Get:27 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 librtmp-dev amd64 2.4+20151223.gitfa8646d.1-3 [69.4 kB]
+Get:28 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libssh2-1-dev amd64 1.11.1-1ubuntu0.26.04.4 [284 kB]
+Get:29 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libcurl4-openssl-dev amd64 8.18.0-1ubuntu2.8 [547 kB]
+Get:30 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libevent-core-2.1-7t64 amd64 2.1.12-stable-10ubuntu0.3 [92.9 kB]
+Get:31 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libsz2 amd64 1.1.5-1 [18.1 kB]
+Get:32 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libhdf5-310 amd64 1.14.6+repack-2 [1435 kB]
+Get:33 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libhdf5-cpp-310 amd64 1.14.6+repack-2 [125 kB]
+Get:34 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libhdf5-fortran-310 amd64 1.14.6+repack-2 [106 kB]
+Get:35 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libhdf5-hl-310 amd64 1.14.6+repack-2 [60.2 kB]
+Get:36 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libhdf5-hl-fortran-310 amd64 1.14.6+repack-2 [32.1 kB]
+Get:37 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libhdf5-hl-cpp-310 amd64 1.14.6+repack-2 [11.9 kB]
+Get:38 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 libjpeg-turbo8-dev amd64 2.1.5-4ubuntu4 [310 kB]
+Get:39 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 libjpeg8-dev amd64 8c-2ubuntu12 [1490 B]
+Get:40 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 libjpeg-dev amd64 8c-2ubuntu12 [1492 B]
+Get:41 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libaec-dev amd64 1.1.5-1 [23.7 kB]
+Get:42 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libhdf5-dev amd64 1.14.6+repack-2 [3391 kB]
+Get:43 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 libtasn1-doc all 4.21.0-2 [310 kB]
+Fetched 11.6 MB in 0s (28.2 MB/s)
+(Reading database ... 
+(Reading database ... 5%
+(Reading database ... 10%
+(Reading database ... 15%
+(Reading database ... 20%
+(Reading database ... 25%
+(Reading database ... 30%
+(Reading database ... 35%
+(Reading database ... 40%
+(Reading database ... 45%
+(Reading database ... 50%
+(Reading database ... 55%
+(Reading database ... 60%
+(Reading database ... 65%
+(Reading database ... 70%
+(Reading database ... 75%
+(Reading database ... 80%
+(Reading database ... 85%
+(Reading database ... 90%
+(Reading database ... 95%
+(Reading database ... 100%
+(Reading database ... 214387 files and directories currently installed.)
+Preparing to unpack .../00-libnghttp2-14_1.68.0-2ubuntu0.3_amd64v3.deb ...
+Unpacking libnghttp2-14:amd64 (1.68.0-2ubuntu0.3) over (1.68.0-2ubuntu0.2) ...
+Selecting previously unselected package hdf5-helpers.
+Preparing to unpack .../01-hdf5-helpers_1.14.6+repack-2_amd64v3.deb ...
+Unpacking hdf5-helpers (1.14.6+repack-2) ...
+Selecting previously unselected package comerr-dev:amd64.
+Preparing to unpack .../02-comerr-dev_2.1-1.47.2-3ubuntu4_amd64v3.deb ...
+Unpacking comerr-dev:amd64 (2.1-1.47.2-3ubuntu4) ...
+Selecting previously unselected package libgssrpc4t64:amd64.
+Preparing to unpack .../03-libgssrpc4t64_1.22.1-2ubuntu4.3_amd64v3.deb ...
+Unpacking libgssrpc4t64:amd64 (1.22.1-2ubuntu4.3) ...
+Selecting previously unselected package libkadm5clnt-mit12:amd64.
+Preparing to unpack .../04-libkadm5clnt-mit12_1.22.1-2ubuntu4.3_amd64v3.deb ...
+Unpacking libkadm5clnt-mit12:amd64 (1.22.1-2ubuntu4.3) ...
+Selecting previously unselected package libkdb5-10t64:amd64.
+Preparing to unpack .../05-libkdb5-10t64_1.22.1-2ubuntu4.3_amd64v3.deb ...
+Unpacking libkdb5-10t64:amd64 (1.22.1-2ubuntu4.3) ...
+Selecting previously unselected package libkadm5srv-mit12:amd64.
+Preparing to unpack .../06-libkadm5srv-mit12_1.22.1-2ubuntu4.3_amd64v3.deb ...
+Unpacking libkadm5srv-mit12:amd64 (1.22.1-2ubuntu4.3) ...
+Selecting previously unselected package krb5-multidev:amd64.
+Preparing to unpack .../07-krb5-multidev_1.22.1-2ubuntu4.3_amd64v3.deb ...
+Unpacking krb5-multidev:amd64 (1.22.1-2ubuntu4.3) ...
+Selecting previously unselected package libaec0:amd64.
+Preparing to unpack .../08-libaec0_1.1.5-1_amd64v3.deb ...
+Unpacking libaec0:amd64 (1.1.5-1) ...
+Selecting previously unselected package libbrotli-dev:amd64.
+Preparing to unpack .../09-libbrotli-dev_1.2.0-3ubuntu0.1_amd64v3.deb ...
+Unpacking libbrotli-dev:amd64 (1.2.0-3ubuntu0.1) ...
+Selecting previously unselected package libidn2-dev:amd64.
+Preparing to unpack .../10-libidn2-dev_2.3.8-4build1_amd64v3.deb ...
+Unpacking libidn2-dev:amd64 (2.3.8-4build1) ...
+Selecting previously unselected package libkrb5-dev:amd64.
+Preparing to unpack .../11-libkrb5-dev_1.22.1-2ubuntu4.3_amd64v3.deb ...
+Unpacking libkrb5-dev:amd64 (1.22.1-2ubuntu4.3) ...
+Preparing to unpack .../12-libldap-common_2.6.13+dfsg-0ubuntu0.26.04.1_all.deb ...
+Unpacking libldap-common (2.6.13+dfsg-0ubuntu0.26.04.1) over (2.6.10+dfsg-1ubuntu5) ...
+Preparing to unpack .../13-libldap2_2.6.13+dfsg-0ubuntu0.26.04.1_amd64v3.deb ...
+Unpacking libldap2:amd64 (2.6.13+dfsg-0ubuntu0.26.04.1) over (2.6.10+dfsg-1ubuntu5) ...
+Selecting previously unselected package libldap-dev:amd64.
+Preparing to unpack .../14-libldap-dev_2.6.13+dfsg-0ubuntu0.26.04.1_amd64v3.deb ...
+Unpacking libldap-dev:amd64 (2.6.13+dfsg-0ubuntu0.26.04.1) ...
+Selecting previously unselected package libnghttp2-dev:amd64.
+Preparing to unpack .../15-libnghttp2-dev_1.68.0-2ubuntu0.3_amd64v3.deb ...
+Unpacking libnghttp2-dev:amd64 (1.68.0-2ubuntu0.3) ...
+Selecting previously unselected package libpsl-dev:amd64.
+Preparing to unpack .../16-libpsl-dev_0.21.2-1.1build2_amd64v3.deb ...
+Unpacking libpsl-dev:amd64 (0.21.2-1.1build2) ...
+Selecting previously unselected package libevent-2.1-7t64:amd64.
+Preparing to unpack .../17-libevent-2.1-7t64_2.1.12-stable-10ubuntu0.3_amd64v3.deb ...
+Unpacking libevent-2.1-7t64:amd64 (2.1.12-stable-10ubuntu0.3) ...
+Selecting previously unselected package libunbound8:amd64.
+Preparing to unpack .../18-libunbound8_1.24.2-1ubuntu2.4_amd64v3.deb ...
+Unpacking libunbound8:amd64 (1.24.2-1ubuntu2.4) ...
+Selecting previously unselected package libgnutls-dane0t64:amd64.
+Preparing to unpack .../19-libgnutls-dane0t64_3.8.12-2ubuntu1.1_amd64v3.deb ...
+Unpacking libgnutls-dane0t64:amd64 (3.8.12-2ubuntu1.1) ...
+Selecting previously unselected package libgnutls-openssl27t64:amd64.
+Preparing to unpack .../20-libgnutls-openssl27t64_3.8.12-2ubuntu1.1_amd64v3.deb ...
+Unpacking libgnutls-openssl27t64:amd64 (3.8.12-2ubuntu1.1) ...
+Selecting previously unselected package libp11-kit-dev:amd64.
+Preparing to unpack .../21-libp11-kit-dev_0.26.2-2_amd64v3.deb ...
+Unpacking libp11-kit-dev:amd64 (0.26.2-2) ...
+Selecting previously unselected package libtasn1-6-dev:amd64.
+Preparing to unpack .../22-libtasn1-6-dev_4.21.0-2_amd64v3.deb ...
+Unpacking libtasn1-6-dev:amd64 (4.21.0-2) ...
+Selecting previously unselected package nettle-dev:amd64.
+Preparing to unpack .../23-nettle-dev_3.10.2-1_amd64v3.deb ...
+Unpacking nettle-dev:amd64 (3.10.2-1) ...
+Selecting previously unselected package libgnutls28-dev:amd64.
+Preparing to unpack .../24-libgnutls28-dev_3.8.12-2ubuntu1.1_amd64v3.deb ...
+Unpacking libgnutls28-dev:amd64 (3.8.12-2ubuntu1.1) ...
+Selecting previously unselected package librtmp-dev:amd64.
+Preparing to unpack .../25-librtmp-dev_2.4+20151223.gitfa8646d.1-3_amd64v3.deb ...
+Unpacking librtmp-dev:amd64 (2.4+20151223.gitfa8646d.1-3) ...
+Selecting previously unselected package libssh2-1-dev:amd64.
+Preparing to unpack .../26-libssh2-1-dev_1.11.1-1ubuntu0.26.04.4_amd64v3.deb ...
+Unpacking libssh2-1-dev:amd64 (1.11.1-1ubuntu0.26.04.4) ...
+Selecting previously unselected package libcurl4-openssl-dev:amd64.
+Preparing to unpack .../27-libcurl4-openssl-dev_8.18.0-1ubuntu2.8_amd64v3.deb ...
+Unpacking libcurl4-openssl-dev:amd64 (8.18.0-1ubuntu2.8) ...
+Preparing to unpack .../28-libevent-core-2.1-7t64_2.1.12-stable-10ubuntu0.3_amd64v3.deb ...
+Unpacking libevent-core-2.1-7t64:amd64 (2.1.12-stable-10ubuntu0.3) over (2.1.12-stable-10ubuntu0.2) ...
+Selecting previously unselected package libsz2:amd64.
+Preparing to unpack .../29-libsz2_1.1.5-1_amd64v3.deb ...
+Unpacking libsz2:amd64 (1.1.5-1) ...
+Selecting previously unselected package libhdf5-310:amd64.
+Preparing to unpack .../30-libhdf5-310_1.14.6+repack-2_amd64v3.deb ...
+Unpacking libhdf5-310:amd64 (1.14.6+repack-2) ...
+Selecting previously unselected package libhdf5-cpp-310:amd64.
+Preparing to unpack .../31-libhdf5-cpp-310_1.14.6+repack-2_amd64v3.deb ...
+Unpacking libhdf5-cpp-310:amd64 (1.14.6+repack-2) ...
+Selecting previously unselected package libhdf5-fortran-310:amd64.
+Preparing to unpack .../32-libhdf5-fortran-310_1.14.6+repack-2_amd64v3.deb ...
+Unpacking libhdf5-fortran-310:amd64 (1.14.6+repack-2) ...
+Selecting previously unselected package libhdf5-hl-310:amd64.
+Preparing to unpack .../33-libhdf5-hl-310_1.14.6+repack-2_amd64v3.deb ...
+Unpacking libhdf5-hl-310:amd64 (1.14.6+repack-2) ...
+Selecting previously unselected package libhdf5-hl-fortran-310:amd64.
+Preparing to unpack .../34-libhdf5-hl-fortran-310_1.14.6+repack-2_amd64v3.deb ...
+Unpacking libhdf5-hl-fortran-310:amd64 (1.14.6+repack-2) ...
+Selecting previously unselected package libhdf5-hl-cpp-310:amd64.
+Preparing to unpack .../35-libhdf5-hl-cpp-310_1.14.6+repack-2_amd64v3.deb ...
+Unpacking libhdf5-hl-cpp-310:amd64 (1.14.6+repack-2) ...
+Selecting previously unselected package libjpeg-turbo8-dev:amd64.
+Preparing to unpack .../36-libjpeg-turbo8-dev_2.1.5-4ubuntu4_amd64v3.deb ...
+Unpacking libjpeg-turbo8-dev:amd64 (2.1.5-4ubuntu4) ...
+Selecting previously unselected package libjpeg8-dev:amd64.
+Preparing to unpack .../37-libjpeg8-dev_8c-2ubuntu12_amd64v3.deb ...
+Unpacking libjpeg8-dev:amd64 (8c-2ubuntu12) ...
+Selecting previously unselected package libjpeg-dev:amd64.
+Preparing to unpack .../38-libjpeg-dev_8c-2ubuntu12_amd64v3.deb ...
+Unpacking libjpeg-dev:amd64 (8c-2ubuntu12) ...
+Selecting previously unselected package libaec-dev:amd64.
+Preparing to unpack .../39-libaec-dev_1.1.5-1_amd64v3.deb ...
+Unpacking libaec-dev:amd64 (1.1.5-1) ...
+Selecting previously unselected package libhdf5-dev.
+Preparing to unpack .../40-libhdf5-dev_1.14.6+repack-2_amd64v3.deb ...
+Unpacking libhdf5-dev (1.14.6+repack-2) ...
+Selecting previously unselected package libtasn1-doc.
+Preparing to unpack .../41-libtasn1-doc_4.21.0-2_all.deb ...
+Unpacking libtasn1-doc (4.21.0-2) ...
+Setting up libgnutls-openssl27t64:amd64 (3.8.12-2ubuntu1.1) ...
+Setting up libjpeg-turbo8-dev:amd64 (2.1.5-4ubuntu4) ...
+Setting up hdf5-helpers (1.14.6+repack-2) ...
+Setting up nettle-dev:amd64 (3.10.2-1) ...
+Setting up libtasn1-doc (4.21.0-2) ...
+Setting up libnghttp2-14:amd64 (1.68.0-2ubuntu0.3) ...
+Setting up libevent-2.1-7t64:amd64 (2.1.12-stable-10ubuntu0.3) ...
+Setting up libldap-common (2.6.13+dfsg-0ubuntu0.26.04.1) ...
+Setting up libaec0:amd64 (1.1.5-1) ...
+Setting up libpsl-dev:amd64 (0.21.2-1.1build2) ...
+Setting up libunbound8:amd64 (1.24.2-1ubuntu2.4) ...
+Setting up libgnutls-dane0t64:amd64 (3.8.12-2ubuntu1.1) ...
+Setting up libgssrpc4t64:amd64 (1.22.1-2ubuntu4.3) ...
+Setting up comerr-dev:amd64 (2.1-1.47.2-3ubuntu4) ...
+Setting up libssh2-1-dev:amd64 (1.11.1-1ubuntu0.26.04.4) ...
+Setting up libidn2-dev:amd64 (2.3.8-4build1) ...
+Setting up libevent-core-2.1-7t64:amd64 (2.1.12-stable-10ubuntu0.3) ...
+Setting up libjpeg8-dev:amd64 (8c-2ubuntu12) ...
+Setting up libtasn1-6-dev:amd64 (4.21.0-2) ...
+Setting up libldap2:amd64 (2.6.13+dfsg-0ubuntu0.26.04.1) ...
+Setting up libbrotli-dev:amd64 (1.2.0-3ubuntu0.1) ...
+Setting up libp11-kit-dev:amd64 (0.26.2-2) ...
+Setting up libsz2:amd64 (1.1.5-1) ...
+Setting up libkadm5clnt-mit12:amd64 (1.22.1-2ubuntu4.3) ...
+Setting up libgnutls28-dev:amd64 (3.8.12-2ubuntu1.1) ...
+Setting up libnghttp2-dev:amd64 (1.68.0-2ubuntu0.3) ...
+Setting up libkdb5-10t64:amd64 (1.22.1-2ubuntu4.3) ...
+Setting up libaec-dev:amd64 (1.1.5-1) ...
+Setting up libjpeg-dev:amd64 (8c-2ubuntu12) ...
+Setting up libldap-dev:amd64 (2.6.13+dfsg-0ubuntu0.26.04.1) ...
+Setting up librtmp-dev:amd64 (2.4+20151223.gitfa8646d.1-3) ...
+Setting up libhdf5-310:amd64 (1.14.6+repack-2) ...
+Setting up libkadm5srv-mit12:amd64 (1.22.1-2ubuntu4.3) ...
+Setting up libhdf5-fortran-310:amd64 (1.14.6+repack-2) ...
+Setting up krb5-multidev:amd64 (1.22.1-2ubuntu4.3) ...
+Setting up libhdf5-cpp-310:amd64 (1.14.6+repack-2) ...
+Setting up libhdf5-hl-310:amd64 (1.14.6+repack-2) ...
+Setting up libkrb5-dev:amd64 (1.22.1-2ubuntu4.3) ...
+Setting up libcurl4-openssl-dev:amd64 (8.18.0-1ubuntu2.8) ...
+Setting up libhdf5-hl-cpp-310:amd64 (1.14.6+repack-2) ...
+Setting up libhdf5-hl-fortran-310:amd64 (1.14.6+repack-2) ...
+Setting up libhdf5-dev (1.14.6+repack-2) ...
+update-alternatives: using /usr/lib/x86_64-linux-gnu/pkgconfig/hdf5-serial.pc to provide /usr/lib/x86_64-linux-gnu/pkgconfig/hdf5.pc (hdf5.pc) in auto mode
+Processing triggers for libc-bin (2.43-2ubuntu2.7) ...
+Processing triggers for man-db (2.13.1-1build1) ...
+Not building database; man-db/auto-update is not 'true'.
+Processing triggers for install-info (7.2-5ubuntu2) ...
+
+Running kernel seems to be up-to-date.
+
+Restarting services...
+ systemctl restart packagekit.service php8.5-fpm.service
+
+Service restarts being deferred:
+ systemctl restart hosted-compute-agent.service
+
+No containers need to be restarted.
+
+No user sessions are running outdated binaries.
+
+No VM guests are running outdated hypervisor (qemu) binaries on this host.
+##[group]Run cargo test --release --locked
+cargo test --release --locked
+shell: /usr/bin/bash -e {0}
+env:
+  CARGO_TERM_COLOR: always
+##[endgroup]
+    Updating crates.io index
+ Downloading crates ...
+  Downloaded byteorder v1.5.1
+  Downloaded cfg-if v1.0.5
+  Downloaded adler2 v2.0.1
+  Downloaded flate2 v1.1.11
+  Downloaded crc32fast v1.5.6
+  Downloaded hdf5-pure-core v0.48.0
+  Downloaded simd-adler32 v0.3.10
+  Downloaded hdf5-pure-space v0.48.0
+  Downloaded miniz_oxide v0.9.1
+  Downloaded hdf5-pure-filter v0.48.0
+  Downloaded hdf5-pure-format v0.48.0
+  Downloaded hdf5-pure v0.48.0
+   Compiling crc32fast v1.5.6
+   Compiling simd-adler32 v0.3.10
+   Compiling adler2 v2.0.1
+   Compiling cfg-if v1.0.5
+   Compiling hdf5-pure-core v0.48.0
+   Compiling byteorder v1.5.1
+   Compiling miniz_oxide v0.9.1
+   Compiling flate2 v1.1.11
+   Compiling hdf5-pure-space v0.48.0
+   Compiling hdf5-pure-filter v0.48.0
+   Compiling hdf5-pure-format v0.48.0
+   Compiling hdf5-pure v0.48.0
+   Compiling s-suanpan-probe v0.1.0 (/home/runner/work/SIKKATU/SIKKATU/spikes/suanpan)
+    Finished `release` profile [optimized] target(s) in 47.03s
+     Running unittests src/lib.rs (target/release/deps/s_suanpan_probe-2a5eb43f13aa20d4)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (target/release/deps/s_suanpan_probe-8b2723bfbda667fe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/probe.rs (target/release/deps/probe-855156d7dee6c9e9)
+
+running 20 tests
+test axes_expected_values ... ok
+test axes_and_old_build ... ok
+test axes_work_folders_are_unique ... ok
+test b31_rows ... ok
+test checks_and_numbers ... ok
+test eigen_log ... ok
+test committed_models_are_complete ... ok
+test every_joint_node_has_labelled_dofs ... ok
+test frame_yz_models ... ok
+test generated_models ... ok
+test hand_numbers_match_the_reference_tasks ... ok
+test every_b31_has_a_symmetric_b3dl_matrix ... ok
+test lobatto_points ... ok
+test hdf5_eigenvalue_fixture ... ok
+test lumped_load_error ... ok
+test ref_02_has_sixteen_elements_and_the_mid_node ... ok
+test symmetric_orientation_rule ... ok
+test raw_ascii_and_recorder ... ok
+test hdf5_modal_fixture_every_reader ... ok
+test hdf5_modal_force_fixture ... ok
+
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests s_suanpan_probe
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+##[group]Run cargo test --release --locked --features metno
+cargo test --release --locked --features metno
+shell: /usr/bin/bash -e {0}
+env:
+  CARGO_TERM_COLOR: always
+##[endgroup]
+ Downloading crates ...
+  Downloaded matrixmultiply v0.3.11
+  Downloaded rawpointer v0.2.1
+  Downloaded proc-macro-crate v3.5.0
+  Downloaded hdf5-metno-derive v0.10.2
+  Downloaded pastey v0.2.3
+  Downloaded scopeguard v1.2.0
+  Downloaded toml_datetime v1.1.3+spec-1.1.0
+  Downloaded autocfg v1.5.1
+  Downloaded equivalent v1.0.3
+  Downloaded hdf5-metno-types v0.11.1
+  Downloaded libloading v0.8.9
+  Downloaded lock_api v0.4.14
+  Downloaded num-complex v0.4.6
+  Downloaded num-integer v0.1.47
+  Downloaded parking_lot v0.12.5
+  Downloaded parking_lot_core v0.9.12
+  Downloaded pkg-config v0.3.34
+  Downloaded quote v1.0.47
+  Downloaded smallvec v1.16.6
+  Downloaded toml_parser v1.1.7+spec-1.1.0
+  Downloaded ascii v1.1.0
+  Downloaded hdf5-metno-sys v0.12.8
+  Downloaded num-traits v0.2.19
+  Downloaded proc-macro2 v1.0.107
+  Downloaded serde_core v1.0.230
+  Downloaded unicode-ident v1.0.27
+  Downloaded bitflags v2.13.2
+  Downloaded toml_edit v0.25.21+spec-1.1.0
+  Downloaded indexmap v2.14.2
+  Downloaded memchr v2.8.4
+  Downloaded hashbrown v0.17.2
+  Downloaded regex v1.13.2
+  Downloaded winnow v1.0.5
+  Downloaded aho-corasick v1.1.5
+  Downloaded hdf5-metno v0.15.3
+  Downloaded ndarray v0.17.2
+  Downloaded syn v3.0.10
+  Downloaded regex-syntax v0.8.12
+  Downloaded regex-automata v0.4.19
+  Downloaded libc v0.2.191
+   Compiling memchr v2.8.4
+   Compiling autocfg v1.5.1
+   Compiling regex-syntax v0.8.12
+   Compiling cfg-if v1.0.5
+   Compiling libloading v0.8.9
+   Compiling pkg-config v0.3.34
+   Compiling libc v0.2.191
+   Compiling aho-corasick v1.1.5
+   Compiling num-traits v0.2.19
+   Compiling proc-macro2 v1.0.107
+   Compiling parking_lot_core v0.9.12
+   Compiling equivalent v1.0.3
+   Compiling hashbrown v0.17.2
+   Compiling smallvec v1.16.6
+   Compiling scopeguard v1.2.0
+   Compiling quote v1.0.47
+   Compiling regex-automata v0.4.19
+   Compiling winnow v1.0.5
+   Compiling unicode-ident v1.0.27
+   Compiling lock_api v0.4.14
+   Compiling indexmap v2.14.2
+   Compiling toml_parser v1.1.7+spec-1.1.0
+   Compiling matrixmultiply v0.3.11
+   Compiling toml_datetime v1.1.3+spec-1.1.0
+   Compiling toml_edit v0.25.21+spec-1.1.0
+   Compiling parking_lot v0.12.5
+   Compiling regex v1.13.2
+   Compiling hdf5-metno-types v0.11.1
+   Compiling rawpointer v0.2.1
+   Compiling syn v3.0.10
+   Compiling proc-macro-crate v3.5.0
+   Compiling hdf5-metno-sys v0.12.8
+   Compiling num-integer v0.1.47
+   Compiling num-complex v0.4.6
+   Compiling hdf5-metno v0.15.3
+   Compiling ascii v1.1.0
+   Compiling ndarray v0.17.2
+   Compiling bitflags v2.13.2
+   Compiling hdf5-metno-derive v0.10.2
+   Compiling pastey v0.2.3
+   Compiling s-suanpan-probe v0.1.0 (/home/runner/work/SIKKATU/SIKKATU/spikes/suanpan)
+    Finished `release` profile [optimized] target(s) in 19.33s
+     Running unittests src/lib.rs (target/release/deps/s_suanpan_probe-fc665e89c992358a)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (target/release/deps/s_suanpan_probe-74b6b76d9ce60084)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/probe.rs (target/release/deps/probe-47f5ad6f1b8c0484)
+
+
+running 20 tests
+test axes_and_old_build ... ok
+test axes_expected_values ... ok
+test axes_work_folders_are_unique ... ok
+test b31_rows ... ok
+test checks_and_numbers ... ok
+test eigen_log ... ok
+test committed_models_are_complete ... ok
+test every_joint_node_has_labelled_dofs ... ok
+test frame_yz_models ... ok
+test every_b31_has_a_symmetric_b3dl_matrix ... ok
+test hand_numbers_match_the_reference_tasks ... ok
+test generated_models ... ok
+test lobatto_points ... ok
+test lumped_load_error ... ok
+test raw_ascii_and_recorder ... ok
+test ref_02_has_sixteen_elements_and_the_mid_node ... ok
+test symmetric_orientation_rule ... ok
+test hdf5_eigenvalue_fixture ... ok
+test hdf5_modal_fixture_every_reader ... ok
+test hdf5_modal_force_fixture ... ok
+
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+   Doc-tests s_suanpan_probe
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+Post job cleanup.
+[command]/usr/bin/git version
+git version 2.56.1
+Temporarily overriding HOME='/home/runner/work/_temp/154ffcd0-a946-4e3c-8fe6-9bd7fc66fa80' before making global git config changes
+Adding repository directory to the temporary git global config as a safe directory
+[command]/usr/bin/git config --global --add safe.directory /home/runner/work/SIKKATU/SIKKATU
+[command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+[command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+http.https://github.com/.extraheader
+[command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+[command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+[command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+Cleaning up orphan processes
+##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

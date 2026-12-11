@@ -1,1 +1,284 @@
-(no log: the response contains terminal escape sequences; pass --allow-escape-sequences to output it anyway)
+Current runner version: '2.338.2'
+##[group]Runner Image Provisioner
+Hosted Compute Agent
+Version: 20261111.635
+Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+Build Date: 2026-11-11T01:49:01Z
+Worker ID: {7b1c22df-353f-4c0f-a0d4-1c35656f2f49}
+Region: westus3
+Cloud: Azure
+##[endgroup]
+##[group]Operating System
+Ubuntu
+26.04.1
+LTS
+##[endgroup]
+##[group]Runner Image
+Image: ubuntu-26.04
+Version: 20261129.15.1
+Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261129.15/images/ubuntu/Ubuntu2604-Readme.md
+Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261129.15
+##[endgroup]
+##[group]GITHUB_TOKEN Permissions
+Contents: read
+Metadata: read
+Packages: read
+##[endgroup]
+Secret source: Actions
+Cache mode: write
+Prepare workflow directory
+Prepare all required actions
+Getting action download info
+Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+Complete job name: spike-ifc
+##[group]Run actions/checkout@v4
+with:
+  repository: sikkatu/SIKKATU
+  token: ***
+  ssh-strict: true
+  ssh-user: git
+  persist-credentials: true
+  clean: true
+  sparse-checkout-cone-mode: true
+  fetch-depth: 1
+  fetch-tags: false
+  show-progress: true
+  lfs: false
+  submodules: false
+  set-safe-directory: true
+  allow-unsafe-pr-checkout: false
+env:
+  CARGO_TERM_COLOR: always
+##[endgroup]
+Syncing repository: sikkatu/SIKKATU
+##[group]Getting Git version info
+Working directory is '/home/runner/work/SIKKATU/SIKKATU'
+[command]/usr/bin/git version
+git version 2.56.1
+##[endgroup]
+Temporarily overriding HOME='/home/runner/work/_temp/2c477b00-ddb4-44c6-99d0-620b212a7ecf' before making global git config changes
+Adding repository directory to the temporary git global config as a safe directory
+[command]/usr/bin/git config --global --add safe.directory /home/runner/work/SIKKATU/SIKKATU
+Deleting the contents of '/home/runner/work/SIKKATU/SIKKATU'
+##[group]Initializing the repository
+[command]/usr/bin/git init /home/runner/work/SIKKATU/SIKKATU
+hint: Using 'master' as the name for the initial branch. This default branch name
+hint: will change to "main" in Git 3.0. To configure the initial branch name
+hint: to use in all of your new repositories, which will suppress this warning,
+hint: call:
+hint:
+hint: 	git config --global init.defaultBranch <name>
+hint:
+hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+hint: 'development'. The just-created branch can be renamed via this command:
+hint:
+hint: 	git branch -m <name>
+hint:
+hint: Disable this message with "git config set advice.defaultBranchName false"
+Initialized empty Git repository in /home/runner/work/SIKKATU/SIKKATU/.git/
+[command]/usr/bin/git remote add origin https://github.com/sikkatu/SIKKATU
+##[endgroup]
+##[group]Disabling automatic garbage collection
+[command]/usr/bin/git config --local gc.auto 0
+##[endgroup]
+##[group]Setting up auth
+[command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+[command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+[command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+[command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+[command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+##[endgroup]
+##[group]Fetching the repository
+[command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +eaa3beb174ccc3e20ffdda1d4adafd0537899aa2:refs/remotes/origin/main
+From https://github.com/sikkatu/SIKKATU
+ * [new ref]         eaa3beb174ccc3e20ffdda1d4adafd0537899aa2 -> origin/main
+##[endgroup]
+##[group]Determining the checkout info
+##[endgroup]
+[command]/usr/bin/git sparse-checkout disable
+[command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+##[group]Checking out the ref
+[command]/usr/bin/git checkout --progress --force -B main refs/remotes/origin/main
+Switched to a new branch 'main'
+branch 'main' set up to track 'origin/main'.
+##[endgroup]
+[command]/usr/bin/git log -1 --format=%H
+eaa3beb174ccc3e20ffdda1d4adafd0537899aa2
+##[group]Run rustup toolchain install
+rustup toolchain install
+shell: /usr/bin/bash -e {0}
+env:
+  CARGO_TERM_COLOR: always
+##[endgroup]
+info: syncing channel updates for 1.99.0-x86_64-unknown-linux-gnu
+info: latest update on 2026-10-01 for version 1.99.0 (b940084d7 2026-09-28)
+info: downloading 5 components
+info: the active toolchain `1.99.0-x86_64-unknown-linux-gnu` has been installed
+info: it's active because: overridden by '/home/runner/work/SIKKATU/SIKKATU/rust-toolchain.toml'
+##[group]Run cargo test --release --locked
+cargo test --release --locked
+shell: /usr/bin/bash -e {0}
+env:
+  CARGO_TERM_COLOR: always
+##[endgroup]
+    Updating git repository `https://github.com/sikkatu/SikkatuCAD`
+    Updating crates.io index
+ Downloading crates ...
+  Downloaded const-random v0.1.20
+  Downloaded bincode v2.0.1
+  Downloaded bincode_derive v2.0.1
+  Downloaded cfg-if v1.0.5
+  Downloaded multiversion_no_op v1.0.0
+  Downloaded ahash v0.8.16
+  Downloaded getrandom v0.3.4
+  Downloaded scopeguard v1.2.0
+  Downloaded itoa v1.0.19
+  Downloaded crunchy v0.2.4
+  Downloaded unty v0.0.4
+  Downloaded version_check v0.9.5
+  Downloaded const-random-macro v0.1.18
+  Downloaded rustversion v1.0.23
+  Downloaded quote v1.0.47
+  Downloaded thiserror-impl v2.0.21
+  Downloaded tiny-keccak v2.0.2
+  Downloaded core_detect v1.0.0
+  Downloaded simdutf8 v0.1.5
+  Downloaded memmap2 v0.9.12
+  Downloaded thiserror v2.0.21
+  Downloaded zmij v1.0.23
+  Downloaded virtue v0.0.18
+  Downloaded once_cell v1.21.4
+  Downloaded unicode-ident v1.0.27
+  Downloaded ifc-author v0.4.2
+  Downloaded getrandom v0.4.3
+  Downloaded proc-macro2 v1.0.107
+  Downloaded serde_core v1.0.229
+  Downloaded ifc-step v0.6.5
+  Downloaded serde v1.0.229
+  Downloaded memchr v2.8.3
+  Downloaded ifc-model v0.4.8
+  Downloaded serde_json v1.0.151
+  Downloaded ifc-schema v0.3.7
+  Downloaded syn v3.0.10
+  Downloaded zerocopy v0.8.66
+  Downloaded encoding_rs v0.8.44
+  Downloaded openbim-ifc v0.42.0
+  Downloaded libc v0.2.191
+  Downloaded ifc-template-catalog v0.4.5
+  Downloaded openbim-step v0.11.4
+  Downloaded ifc-occurrence v0.4.0
+   Compiling libc v0.2.191
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.27
+   Compiling cfg-if v1.0.5
+   Compiling quote v1.0.47
+   Compiling version_check v0.9.5
+   Compiling getrandom v0.4.3
+   Compiling zerocopy v0.8.66
+   Compiling ahash v0.8.16
+   Compiling thiserror v2.0.21
+   Compiling rustversion v1.0.23
+   Compiling once_cell v1.21.4
+   Compiling syn v3.0.10
+   Compiling virtue v0.0.18
+   Compiling encoding_rs v0.8.44
+   Compiling unty v0.0.4
+   Compiling scopeguard v1.2.0
+   Compiling multiversion_no_op v1.0.0
+   Compiling bincode_derive v2.0.1
+   Compiling core_detect v1.0.0
+   Compiling simdutf8 v0.1.5
+   Compiling memchr v2.8.3
+   Compiling bincode v2.0.1
+   Compiling thiserror-impl v2.0.21
+   Compiling zmij v1.0.23
+   Compiling getrandom v0.3.4
+   Compiling serde_core v1.0.229
+   Compiling memmap2 v0.9.12
+   Compiling serde_json v1.0.151
+   Compiling openbim-step v0.11.4
+   Compiling ifc-model v0.4.8
+   Compiling ifc-schema v0.3.7
+   Compiling ifc-occurrence v0.4.0
+   Compiling ifc-author v0.4.2
+   Compiling ifc-step v0.6.5
+   Compiling itoa v1.0.19
+   Compiling openbim-ifc v0.42.0
+   Compiling s-ifc-probe v0.1.0 (/home/runner/work/SIKKATU/SIKKATU/spikes/ifc)
+    Finished `release` profile [optimized] target(s) in 25.64s
+     Running unittests src/lib.rs (target/release/deps/s_ifc_probe-193c07b067ee39e3)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (target/release/deps/s_ifc_probe-5540e532c6b0b322)
+
+running 4 tests
+test app::tests::parses_content_length_and_chunked_bodies ... ok
+test app::tests::utc_dates_and_versions ... ok
+test app::tests::sends_the_token_and_the_body_to_a_local_server ... ok
+test app::tests::sha256_matches_the_standard_vectors ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/roundtrip.rs (target/release/deps/roundtrip-35eddd48f1a87c80)
+
+running 9 tests
+test door_and_window_fill_two_openings_of_one_wall ... ok
+test foundation_roof_and_stair_use_the_intended_types ... ok
+test bars_are_typed_aggregated_and_steel ... ok
+test full_has_5000_bars_main_has_no_ligatures_none_has_no_bars ... ok
+test elements_keep_their_global_ids_across_variants ... ok
+test every_required_class_is_written ... ok
+test swept_and_mapped_bodies_are_built_as_designed ... ok
+test read_back_has_the_same_classes_and_global_ids ... ok
+test second_write_is_byte_identical ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.54s
+
+   Doc-tests s_ifc_probe
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+##[group]Run cargo run --release --locked -- all --out out
+cargo run --release --locked -- all --out out
+(cd out && sha256sum house-*.ifc)
+shell: /usr/bin/bash -e {0}
+env:
+  CARGO_TERM_COLOR: always
+##[endgroup]
+    Finished `release` profile [optimized] target(s) in 0.03s
+     Running `target/release/s-ifc-probe all --out out`
+| file | bars | bar types | size, MiB | build + write, s | read, s | products | read back equals written |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `house-full-swept.ifc` | 5227 | 13 | 2.77 | 0.17 | 0.04 | 5342 | yes |
+| `house-full-mapped.ifc` | 5227 | 13 | 2.04 | 0.12 | 0.03 | 5342 | yes |
+| `house-main-swept.ifc` | 1744 | 9 | 0.77 | 0.05 | 0.01 | 1859 | yes |
+| `house-main-mapped.ifc` | 1744 | 9 | 0.70 | 0.04 | 0.01 | 1859 | yes |
+| `house-none.ifc` | 0 | 0 | 0.05 | 0.00 | 0.00 | 115 | yes |
+5c6a6eff3bf14367266a15df2c2bfcbac0fc839292bd2bc94103683a80cc172c  house-full-mapped.ifc
+15f1391916cacbd36a942cd2cbd7bdf701f7d69475adaeaacbdb13c64f6867ee  house-full-swept.ifc
+9be6288a0c56d5583db1297f55b25b9ba9d0e3f9dac48efdfea6ad52040a9a2f  house-main-mapped.ifc
+8b5f5a9a17f68b29b228b7f466122110e279247e2b8f61bf5c7e1648105b9a0d  house-main-swept.ifc
+55d783d720bd8206c0dde06aa93eb624e060cd1694ddff4ad945eb4909dea902  house-none.ifc
+Post job cleanup.
+[command]/usr/bin/git version
+git version 2.56.1
+Temporarily overriding HOME='/home/runner/work/_temp/99f57237-b64f-4e86-80c7-19a3b5c7f2c7' before making global git config changes
+Adding repository directory to the temporary git global config as a safe directory
+[command]/usr/bin/git config --global --add safe.directory /home/runner/work/SIKKATU/SIKKATU
+[command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+[command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+http.https://github.com/.extraheader
+[command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+[command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+[command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+Cleaning up orphan processes
+##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
