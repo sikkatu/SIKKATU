@@ -6,6 +6,12 @@ license.workspace = true
 description = "integer geometry in millimetres: Pt, Poly, inset, buildable, intersections and unions"
 
 [dependencies]
+# The integer kernel chosen by S-GEOM (PR 0.2), pinned to the version checked there.
+i_overlay = "=9.2.1"
+
+[dev-dependencies]
+proptest = "1"
+serde_json = "1"
 
 [lints]
 workspace = true

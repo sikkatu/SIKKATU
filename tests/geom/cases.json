@@ -1,0 +1,1045 @@
+{
+  "_comment": "Geometry cases of sikkatu-geom (PR 1.2): answers are hand-computed, coordinates in mm. The first 29 cases come from the S-GEOM probe (PR 0.2); L-04, tri-sharp, notch-sharp and pt-03 were added for PR 1.2. An answer field is compared exactly unless tol_mm2 is given; note is a comment.",
+  "cases": [
+    {
+      "id": "rect-01",
+      "op": "signed_area",
+      "poly": [
+        [
+          0,
+          0
+        ],
+        [
+          6000,
+          0
+        ],
+        [
+          6000,
+          4000
+        ],
+        [
+          0,
+          4000
+        ]
+      ],
+      "expected": {
+        "area_mm2": 24000000
+      }
+    },
+    {
+      "id": "rect-02",
+      "op": "orientation",
+      "poly": [
+        [
+          0,
+          0
+        ],
+        [
+          6000,
+          0
+        ],
+        [
+          6000,
+          4000
+        ],
+        [
+          0,
+          4000
+        ]
+      ],
+      "expected": {
+        "ccw": true
+      }
+    },
+    {
+      "id": "rect-03",
+      "op": "inset",
+      "poly": [
+        [
+          0,
+          0
+        ],
+        [
+          6000,
+          0
+        ],
+        [
+          6000,
+          4000
+        ],
+        [
+          0,
+          4000
+        ]
+      ],
+      "offset_mm": 100,
+      "expected": {
+        "area_mm2": 22040000,
+        "bbox_mm": [
+          5800,
+          3800
+        ]
+      }
+    },
+    {
+      "id": "rect-04",
+      "op": "buildable",
+      "poly": [
+        [
+          0,
+          0
+        ],
+        [
+          6000,
+          0
+        ],
+        [
+          6000,
+          4000
+        ],
+        [
+          0,
+          4000
+        ]
+      ],
+      "expected": {
+        "area_mm2": 22040000
+      },
+      "edge_offsets_mm": [
+        100,
+        100,
+        100,
+        100
+      ]
+    },
+    {
+      "id": "rect-05",
+      "op": "point_in",
+      "poly": [
+        [
+          0,
+          0
+        ],
+        [
+          6000,
+          0
+        ],
+        [
+          6000,
+          4000
+        ],
+        [
+          0,
+          4000
+        ]
+      ],
+      "pt": [
+        3000,
+        2000
+      ],
+      "expected": {
+        "inside": true
+      }
+    },
+    {
+      "id": "rect-06",
+      "op": "point_in",
+      "poly": [
+        [
+          0,
+          0
+        ],
+        [
+          6000,
+          0
+        ],
+        [
+          6000,
+          4000
+        ],
+        [
+          0,
+          4000
+        ]
+      ],
+      "pt": [
+        6100,
+        2000
+      ],
+      "expected": {
+        "inside": false
+      }
+    },
+    {
+      "id": "rect-07",
+      "op": "closed",
+      "poly": [
+        [
+          0,
+          0
+        ],
+        [
+          6000,
+          0
+        ],
+        [
+          6000,
+          4000
+        ],
+        [
+          0,
+          4000
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "expected": {
+        "closed": true,
+        "note": "the point list is explicitly closed"
+      }
+    },
+    {
+      "id": "open-01",
+      "op": "closed",
+      "poly": [
+        [
+          0,
+          0
+        ],
+        [
+          6000,
+          0
+        ],
+        [
+          6000,
+          4000
+        ]
+      ],
+      "expected": {
+        "closed": false,
+        "note": "the point list is not closed explicitly"
+      }
+    },
+    {
+      "id": "self-01",
+      "op": "self_intersects",
+      "poly": [
+        [
+          0,
+          0
+        ],
+        [
+          6000,
+          0
+        ],
+        [
+          0,
+          4000
+        ],
+        [
+          6000,
+          4000
+        ]
+      ],
+      "expected": {
+        "self_intersects": true
+      }
+    },
+    {
+      "id": "self-02",
+      "op": "self_intersects",
+      "poly": [
+        [
+          0,
+          0
+        ],
+        [
+          6000,
+          0
+        ],
+        [
+          6000,
+          4000
+        ],
+        [
+          0,
+          4000
+        ]
+      ],
+      "expected": {
+        "self_intersects": false
+      }
+    },
+    {
+      "id": "eight-01",
+      "op": "self_intersects",
+      "poly": [
+        [
+          0,
+          0
+        ],
+        [
+          6000,
+          4000
+        ],
+        [
+          6000,
+          0
+        ],
+        [
+          0,
+          4000
+        ]
+      ],
+      "expected": {
+        "self_intersects": true
+      }
+    },
+    {
+      "id": "L-01",
+      "op": "signed_area",
+      "poly": [
+        [
+          0,
+          0
+        ],
+        [
+          6000,
+          0
+        ],
+        [
+          6000,
+          2000
+        ],
+        [
+          2000,
+          2000
+        ],
+        [
+          2000,
+          4000
+        ],
+        [
+          0,
+          4000
+        ]
+      ],
+      "expected": {
+        "area_mm2": 16000000
+      }
+    },
+    {
+      "id": "L-02",
+      "op": "inset",
+      "poly": [
+        [
+          0,
+          0
+        ],
+        [
+          6000,
+          0
+        ],
+        [
+          6000,
+          2000
+        ],
+        [
+          2000,
+          2000
+        ],
+        [
+          2000,
+          4000
+        ],
+        [
+          0,
+          4000
+        ]
+      ],
+      "offset_mm": 100,
+      "expected": {
+        "area_mm2": 14040000,
+        "note": "sharp corners (Miter): 5800*1800 + 1800*2000; hand-computed"
+      }
+    },
+    {
+      "id": "L-03",
+      "op": "buildable",
+      "poly": [
+        [
+          0,
+          0
+        ],
+        [
+          6000,
+          0
+        ],
+        [
+          6000,
+          2000
+        ],
+        [
+          2000,
+          2000
+        ],
+        [
+          2000,
+          4000
+        ],
+        [
+          0,
+          4000
+        ]
+      ],
+      "expected": {
+        "area_mm2": 13190000,
+        "note": "bottom 100, right 100, the two notch sides 0, top 500, left 300; hand-computed: 5600*1900 + 1700*1500"
+      },
+      "edge_offsets_mm": [
+        100,
+        100,
+        0,
+        0,
+        500,
+        300
+      ]
+    },
+    {
+      "id": "quad-01",
+      "op": "buildable",
+      "poly": [
+        [
+          0,
+          0
+        ],
+        [
+          8000,
+          0
+        ],
+        [
+          8000,
+          6000
+        ],
+        [
+          0,
+          4000
+        ]
+      ],
+      "expected": {
+        "area_mm2": 32773467,
+        "tol_mm2": 5000,
+        "note": "intersection of four half-planes, hand-computed: 7250*(4000-350*sqrt(17)/4-150)+(7750^2-500^2)/8 = 32 773 467; tolerance 5000: the slanted side offset rounds to whole mm (0.5 mm * 8246 mm)"
+      },
+      "edge_offsets_mm": [
+        150,
+        250,
+        350,
+        500
+      ]
+    },
+    {
+      "id": "reflex-01",
+      "op": "self_intersects",
+      "poly": [
+        [
+          0,
+          0
+        ],
+        [
+          6000,
+          0
+        ],
+        [
+          6000,
+          2000
+        ],
+        [
+          3000,
+          3000
+        ],
+        [
+          6000,
+          4000
+        ],
+        [
+          0,
+          4000
+        ]
+      ],
+      "expected": {
+        "self_intersects": false
+      }
+    },
+    {
+      "id": "reflex-02",
+      "op": "signed_area",
+      "poly": [
+        [
+          0,
+          0
+        ],
+        [
+          6000,
+          0
+        ],
+        [
+          6000,
+          2000
+        ],
+        [
+          3000,
+          3000
+        ],
+        [
+          6000,
+          4000
+        ],
+        [
+          0,
+          4000
+        ]
+      ],
+      "expected": {
+        "area_mm2": 21000000
+      }
+    },
+    {
+      "id": "bool-01",
+      "op": "intersection",
+      "poly": [
+        [
+          0,
+          0
+        ],
+        [
+          6000,
+          0
+        ],
+        [
+          6000,
+          4000
+        ],
+        [
+          0,
+          4000
+        ]
+      ],
+      "other": [
+        [
+          4000,
+          0
+        ],
+        [
+          10000,
+          0
+        ],
+        [
+          10000,
+          4000
+        ],
+        [
+          4000,
+          4000
+        ]
+      ],
+      "expected": {
+        "area_mm2": 8000000
+      }
+    },
+    {
+      "id": "bool-02",
+      "op": "union",
+      "poly": [
+        [
+          0,
+          0
+        ],
+        [
+          6000,
+          0
+        ],
+        [
+          6000,
+          4000
+        ],
+        [
+          0,
+          4000
+        ]
+      ],
+      "other": [
+        [
+          4000,
+          0
+        ],
+        [
+          10000,
+          0
+        ],
+        [
+          10000,
+          4000
+        ],
+        [
+          4000,
+          4000
+        ]
+      ],
+      "expected": {
+        "area_mm2": 40000000
+      }
+    },
+    {
+      "id": "bool-03",
+      "op": "difference",
+      "poly": [
+        [
+          0,
+          0
+        ],
+        [
+          6000,
+          0
+        ],
+        [
+          6000,
+          4000
+        ],
+        [
+          0,
+          4000
+        ]
+      ],
+      "other": [
+        [
+          4000,
+          0
+        ],
+        [
+          10000,
+          0
+        ],
+        [
+          10000,
+          4000
+        ],
+        [
+          4000,
+          4000
+        ]
+      ],
+      "expected": {
+        "area_mm2": 16000000
+      }
+    },
+    {
+      "id": "pt-01",
+      "op": "point_in",
+      "poly": [
+        [
+          3000,
+          3000
+        ],
+        [
+          6000,
+          1500
+        ],
+        [
+          9000,
+          3000
+        ],
+        [
+          6000,
+          4500
+        ]
+      ],
+      "pt": [
+        6000,
+        3000
+      ],
+      "expected": {
+        "inside": true
+      }
+    },
+    {
+      "id": "pt-02",
+      "op": "point_in",
+      "poly": [
+        [
+          3000,
+          3000
+        ],
+        [
+          6000,
+          1500
+        ],
+        [
+          9000,
+          3000
+        ],
+        [
+          6000,
+          4500
+        ]
+      ],
+      "pt": [
+        6000,
+        1000
+      ],
+      "expected": {
+        "inside": false
+      }
+    },
+    {
+      "id": "dup-01",
+      "op": "signed_area",
+      "poly": [
+        [
+          0,
+          0
+        ],
+        [
+          6000,
+          0
+        ],
+        [
+          6000,
+          4000
+        ],
+        [
+          6000,
+          4000
+        ],
+        [
+          0,
+          4000
+        ]
+      ],
+      "expected": {
+        "area_mm2": 24000000
+      }
+    },
+    {
+      "id": "cw-01",
+      "op": "orientation",
+      "poly": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          4000
+        ],
+        [
+          6000,
+          4000
+        ],
+        [
+          6000,
+          0
+        ]
+      ],
+      "expected": {
+        "ccw": false
+      }
+    },
+    {
+      "id": "inset-empty",
+      "op": "inset",
+      "poly": [
+        [
+          0,
+          0
+        ],
+        [
+          200,
+          0
+        ],
+        [
+          200,
+          100
+        ],
+        [
+          0,
+          100
+        ]
+      ],
+      "offset_mm": 150,
+      "expected": {
+        "area_mm2": 0,
+        "note": "the contour collapses - empty result"
+      }
+    },
+    {
+      "id": "touch-01",
+      "op": "self_intersects",
+      "poly": [
+        [
+          0,
+          0
+        ],
+        [
+          4000,
+          0
+        ],
+        [
+          2000,
+          2000
+        ],
+        [
+          4000,
+          4000
+        ],
+        [
+          0,
+          4000
+        ],
+        [
+          2000,
+          2000
+        ]
+      ],
+      "expected": {
+        "self_intersects": true,
+        "note": "the contour touches itself at vertex (2000, 2000)"
+      }
+    },
+    {
+      "id": "touch-02",
+      "op": "self_intersects",
+      "poly": [
+        [
+          0,
+          0
+        ],
+        [
+          4000,
+          0
+        ],
+        [
+          4000,
+          4000
+        ],
+        [
+          2000,
+          4000
+        ],
+        [
+          2000,
+          0
+        ],
+        [
+          0,
+          4000
+        ]
+      ],
+      "expected": {
+        "self_intersects": true,
+        "note": "vertex (2000, 0) lies on the side (0, 0)-(4000, 0)"
+      }
+    },
+    {
+      "id": "overlap-01",
+      "op": "self_intersects",
+      "poly": [
+        [
+          0,
+          0
+        ],
+        [
+          4000,
+          0
+        ],
+        [
+          4000,
+          2000
+        ],
+        [
+          1000,
+          2000
+        ],
+        [
+          1000,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          4000
+        ]
+      ],
+      "expected": {
+        "self_intersects": true,
+        "note": "sides (0, 0)-(4000, 0) and (1000, 0)-(0, 0) overlap"
+      }
+    },
+    {
+      "id": "rect-08",
+      "op": "self_intersects",
+      "poly": [
+        [
+          0,
+          0
+        ],
+        [
+          6000,
+          0
+        ],
+        [
+          6000,
+          4000
+        ],
+        [
+          0,
+          4000
+        ]
+      ],
+      "expected": {
+        "self_intersects": false
+      }
+    },
+    {
+      "id": "L-04",
+      "op": "buildable",
+      "poly": [
+        [
+          0,
+          0
+        ],
+        [
+          6000,
+          0
+        ],
+        [
+          6000,
+          2000
+        ],
+        [
+          2000,
+          2000
+        ],
+        [
+          2000,
+          4000
+        ],
+        [
+          0,
+          4000
+        ]
+      ],
+      "edge_offsets_mm": [
+        100,
+        100,
+        200,
+        300,
+        500,
+        300
+      ],
+      "expected": {
+        "area_mm2": 11900000,
+        "note": "setbacks on both sides of the inward corner (2000, 2000): 200 along the notch side, 300 along the vertical one; the strips carry on until their inner edges meet, so the 300 x 200 rectangle at the corner is cut too (on the safe side). Hand-computed: 5600*1700 + 1400*1700; without the corner rectangle it would be 11 960 000"
+      }
+    },
+    {
+      "id": "tri-sharp",
+      "op": "inset",
+      "poly": [
+        [
+          0,
+          0
+        ],
+        [
+          10000,
+          0
+        ],
+        [
+          10000,
+          3000
+        ]
+      ],
+      "offset_mm": 100,
+      "expected": {
+        "area_mm2": 12747543,
+        "tol_mm2": 5000,
+        "note": "corner of 16.7 degrees at (0, 0): an inward offset of a convex corner needs no join, the inset is the similar triangle about the incenter, sharp corner kept. Hand-computed: r = 15 000 000 / 11 720.153 = 1279.847 mm, area = 15 000 000 * ((r - 100) / r)^2 = 12 747 543; tolerance 5000: vertices are whole millimetres"
+      }
+    },
+    {
+      "id": "notch-sharp",
+      "op": "inset",
+      "poly": [
+        [
+          0,
+          0
+        ],
+        [
+          10000,
+          0
+        ],
+        [
+          10000,
+          6000
+        ],
+        [
+          5500,
+          6000
+        ],
+        [
+          5000,
+          3000
+        ],
+        [
+          4500,
+          6000
+        ],
+        [
+          0,
+          6000
+        ]
+      ],
+      "offset_mm": 100,
+      "expected": {
+        "area_mm2": 54797056,
+        "tol_mm2": 3000,
+        "note": "V-notch of 18.9 degrees with its tip at (5000, 3000): inset, the tip becomes a join sharper than the 30-degree limit, and Miter clips it instead of keeping the point. A sharp miter would reach y = 2391.7 (100 / sin 9.46 = 608.3 below the tip) and leave 56 840 000 - 2 051 327 = 54 788 673; the clip runs across the bisector at y = 2616 (about 100 / sin 15 = 386 below the tip; the height is read from the result), which gives back the 8 383 mm2 tip: 54 797 056; tolerance 3000: vertices are whole millimetres"
+      }
+    },
+    {
+      "id": "pt-03",
+      "op": "locate",
+      "poly": [
+        [
+          0,
+          0
+        ],
+        [
+          6000,
+          0
+        ],
+        [
+          6000,
+          4000
+        ],
+        [
+          0,
+          4000
+        ]
+      ],
+      "pt": [
+        6000,
+        2000
+      ],
+      "expected": {
+        "location": "boundary",
+        "note": "a point on a side is on the boundary, not inside"
+      }
+    }
+  ]
+}
