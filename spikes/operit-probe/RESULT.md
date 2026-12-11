@@ -8,7 +8,7 @@ turns the log into the S-OPERIT table.
 Status: **done.** Run on the tablet on 2026-12-10 and 2026-12-11: aarch64, Ubuntu 24.04 in the
 PRoot of Operit, glibc 2.39, rustc 1.99.0, Operit 1.12.2, SikkatuCAD 1.3.1. All eight checks
 work. Report: `out/run.aarch64.md`; log: `out/probe.aarch64.log`. The route for Sikkatu is B,
-then A, with C as the fallback (Decisions).
+then A, with C as the fallback (Decisions); the owner confirmed the decisions on 2026-12-11.
 
 ## The probe
 
@@ -130,6 +130,8 @@ Operit's `Tools` (Node, not committed): every tool, the 70 s waits included, gav
 facts; the stand-in is not Operit, so this checks the package's own logic only.
 
 ## Decisions
+
+Confirmed by the owner on 2026-12-11.
 
 1. **Route: B first, A second, C as the fallback.** Route A works (check 3), and MCP is the
    standard, typed way. But on Operit 1.12.2 route A needs node, pnpm, a marker folder and a start
