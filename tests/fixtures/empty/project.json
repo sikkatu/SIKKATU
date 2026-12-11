@@ -1,0 +1,52 @@
+{
+  "meta": {
+    "uuid": "00000000-0000-4000-8000-000000000001",
+    "title": "empty",
+    "schema_version": "1.0.0",
+    "created_at": "2026-01-01T00:00:00Z",
+    "updated_at": "2026-01-01T00:00:00Z",
+    "engine_version": "0.0.0",
+    "norm_package": "sp-ru",
+    "next_id": {}
+  },
+  "site": {},
+  "geology": {
+    "boreholes": [],
+    "piles": [],
+    "shallow": [],
+    "recommendations": []
+  },
+  "hazards": {},
+  "brief": {
+    "program": [],
+    "features": [],
+    "assumptions": [],
+    "open_questions": []
+  },
+  "levels": [],
+  "grid": [],
+  "lib": {
+    "materials": [],
+    "sections": [],
+    "wall_types": [],
+    "opening_types": []
+  },
+  "arch": {
+    "spaces": [],
+    "walls": [],
+    "openings": [],
+    "stairs": [],
+    "roofs": []
+  },
+  "struct": {
+    "columns": [],
+    "beams": [],
+    "slabs": [],
+    "footings": [],
+    "piles": []
+  },
+  "loads": {
+    "cases": []
+  },
+  "design_settings": {}
+}

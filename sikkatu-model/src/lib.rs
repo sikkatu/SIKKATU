@@ -1,2 +1,28 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Placeholder crate sikkatu-model; PRs fill it in as phases progress.
+//! The project model: the types of `project.json`, ids and origins, facts with sources,
+//! the canonical file and its hashes, findings ([`Issue`] and [`Code`]), the checks of
+//! the model group (`validate`), the change record of a journal line (`delta`), and the
+//! JSON Schema built from the types.
+//!
+//! Lengths and coordinates are whole millimetres within 10 km of the project origin;
+//! every product of coordinates is computed by `sikkatu-geom` in `i128`.
+
+pub mod canonical;
+pub mod diff;
+pub mod fact;
+pub mod ids;
+pub mod issue;
+pub mod model;
+pub mod patch;
+pub mod schema;
+pub mod units;
+pub mod validate;
+
+pub use canonical::{content_hash, from_json_str, from_value, sha256_hex, to_canonical};
+pub use diff::{apply_delta, delta, revert_delta, DeltaEntry};
+pub use fact::{Fact, Origin, Source};
+pub use ids::*;
+pub use issue::{sort_issues, Code, Group, Issue, Severity};
+pub use model::*;
+pub use units::{Deg, Kn, Mm, Mpa, Real, Xy, Xyz, MAX_MM};
+pub use validate::{validate, validate_text};

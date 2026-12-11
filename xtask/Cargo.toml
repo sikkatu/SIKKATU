@@ -7,6 +7,7 @@ description = "cargo xtask helper commands: schema, tablet-report, refs-check"
 
 [dependencies]
 libc = "0.2"
+sikkatu-model.workspace = true
 
 # Own lint tables instead of `[lints] workspace = true`: a crate with its own
 # table inherits nothing from `[workspace.lints]`, so every workspace rule is

@@ -1,0 +1,45 @@
+{
+  "note": "Тестовые значения образца house-a, не данные Таиланда; формат уточняют PR 4.1 и 4.2.",
+  "source": "test",
+  "bars": [
+    {
+      "grade": "SD40",
+      "d_mm": 10,
+      "area_mm2": 78.5
+    },
+    {
+      "grade": "SD40",
+      "d_mm": 12,
+      "area_mm2": 113.1
+    },
+    {
+      "grade": "SD40",
+      "d_mm": 16,
+      "area_mm2": 201.1
+    },
+    {
+      "grade": "SD40",
+      "d_mm": 20,
+      "area_mm2": 314.2
+    },
+    {
+      "grade": "SD40",
+      "d_mm": 25,
+      "area_mm2": 490.9
+    },
+    {
+      "grade": "SR24",
+      "d_mm": 6,
+      "area_mm2": 28.3
+    },
+    {
+      "grade": "SR24",
+      "d_mm": 9,
+      "area_mm2": 63.6
+    }
+  ],
+  "stock_lengths_mm": [
+    10000,
+    12000
+  ]
+}

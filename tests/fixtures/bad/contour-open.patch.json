@@ -1,0 +1,10 @@
+[
+  {
+    "op": "remove",
+    "path": "/arch/spaces/0/contour/3"
+  },
+  {
+    "op": "remove",
+    "path": "/arch/spaces/0/contour/2"
+  }
+]

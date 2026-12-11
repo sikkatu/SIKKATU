@@ -1,0 +1,4595 @@
+{
+  "meta": {
+    "uuid": "00000000-0000-4000-8000-0000000000a1",
+    "title": "house-a",
+    "schema_version": "1.0.0",
+    "created_at": "2026-01-01T00:00:00Z",
+    "updated_at": "2026-01-01T00:00:00Z",
+    "engine_version": "0.0.0",
+    "norm_package": "sp-ru",
+    "next_id": {
+      "bem": 35,
+      "bh": 4,
+      "col": 13,
+      "ftg": 30,
+      "grd": 8,
+      "lvl": 3,
+      "mat": 4,
+      "opn": 23,
+      "otp": 5,
+      "pil": 23,
+      "rof": 2,
+      "sec": 5,
+      "slb": 7,
+      "spc": 10,
+      "str": 2,
+      "wal": 32,
+      "wtp": 3
+    }
+  },
+  "site": {
+    "boundary": {
+      "value": [
+        [
+          0,
+          0
+        ],
+        [
+          16000,
+          0
+        ],
+        [
+          16000,
+          15000
+        ],
+        [
+          0,
+          15000
+        ]
+      ],
+      "source": {
+        "kind": "assumption",
+        "reason": "образец: значение задано вручную"
+      }
+    },
+    "utm_origin": {
+      "value": {
+        "zone": 47,
+        "hemisphere": "N",
+        "east_mm": 431500000,
+        "north_mm": 873200000
+      },
+      "source": {
+        "kind": "assumption",
+        "reason": "образец: значение задано вручную"
+      }
+    },
+    "road_edge": {
+      "value": 0,
+      "source": {
+        "kind": "assumption",
+        "reason": "образец: значение задано вручную"
+      }
+    },
+    "setbacks": {
+      "value": [
+        3000,
+        2000,
+        2000,
+        2000
+      ],
+      "source": {
+        "kind": "assumption",
+        "reason": "образец: значение задано вручную"
+      }
+    },
+    "north_angle_deg": {
+      "value": 0,
+      "source": {
+        "kind": "assumption",
+        "reason": "образец: значение задано вручную"
+      }
+    },
+    "ground_z_mm": {
+      "value": -300,
+      "source": {
+        "kind": "assumption",
+        "reason": "образец: значение задано вручную"
+      }
+    }
+  },
+  "geology": {
+    "report": {
+      "id": "TEST-0001",
+      "lab": "Test laboratory",
+      "date": "2026-01-01",
+      "site_text": "Test site of the fixture",
+      "engineer": "Test engineer",
+      "licence": "test",
+      "file": "inputs/geology/report.pdf"
+    },
+    "boreholes": [
+      {
+        "id": "bh-1",
+        "x_mm": 1500,
+        "y_mm": 2500,
+        "ground_z_mm": -300,
+        "gwt_depth_mm": 1500,
+        "end_mm": 9000,
+        "samples": [
+          {
+            "from_mm": 1000,
+            "to_mm": 1450,
+            "method": "ss",
+            "uscs": "CL",
+            "n": 9,
+            "w_pct": 24,
+            "ll_pct": 38,
+            "pl_pct": 19,
+            "gamma_kn_m3": 19,
+            "uc_pocket_kpa": null,
+            "src": {
+              "page": 12,
+              "quote": "1.00 - 1.45 CL 9"
+            }
+          },
+          {
+            "from_mm": 2500,
+            "to_mm": 2950,
+            "method": "ss",
+            "uscs": "CL",
+            "n": 14,
+            "w_pct": null,
+            "ll_pct": null,
+            "pl_pct": null,
+            "gamma_kn_m3": null,
+            "uc_pocket_kpa": null,
+            "src": {
+              "page": 12,
+              "quote": "2.50 - 2.95 CL 14"
+            }
+          },
+          {
+            "from_mm": 4000,
+            "to_mm": 4450,
+            "method": "ss",
+            "uscs": "SC",
+            "n": 22,
+            "w_pct": 18.5,
+            "ll_pct": 31,
+            "pl_pct": 17,
+            "gamma_kn_m3": 20,
+            "uc_pocket_kpa": null,
+            "src": {
+              "page": 12,
+              "quote": "4.00 - 4.45 SC 22"
+            }
+          },
+          {
+            "from_mm": 5500,
+            "to_mm": 5950,
+            "method": "ss",
+            "uscs": "SC",
+            "n": 30,
+            "w_pct": null,
+            "ll_pct": null,
+            "pl_pct": null,
+            "gamma_kn_m3": null,
+            "uc_pocket_kpa": null,
+            "src": {
+              "page": 12,
+              "quote": "5.50 - 5.95 SC 30"
+            }
+          },
+          {
+            "from_mm": 7000,
+            "to_mm": 7450,
+            "method": "ss",
+            "uscs": "SM",
+            "n": 38,
+            "w_pct": 16,
+            "ll_pct": null,
+            "pl_pct": null,
+            "gamma_kn_m3": 20.5,
+            "uc_pocket_kpa": null,
+            "src": {
+              "page": 12,
+              "quote": "7.00 - 7.45 SM 38"
+            }
+          },
+          {
+            "from_mm": 8500,
+            "to_mm": 8950,
+            "method": "ss",
+            "uscs": "SM",
+            "n": 45,
+            "w_pct": null,
+            "ll_pct": null,
+            "pl_pct": null,
+            "gamma_kn_m3": null,
+            "uc_pocket_kpa": null,
+            "src": {
+              "page": 12,
+              "quote": "8.50 - 8.95 SM 45"
+            }
+          }
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "bh-2",
+        "x_mm": 14000,
+        "y_mm": 7600,
+        "ground_z_mm": -300,
+        "gwt_depth_mm": 1500,
+        "end_mm": 9000,
+        "samples": [
+          {
+            "from_mm": 1000,
+            "to_mm": 1450,
+            "method": "ss",
+            "uscs": "CL",
+            "n": 9,
+            "w_pct": 24,
+            "ll_pct": 38,
+            "pl_pct": 19,
+            "gamma_kn_m3": 19,
+            "uc_pocket_kpa": null,
+            "src": {
+              "page": 13,
+              "quote": "1.00 - 1.45 CL 9"
+            }
+          },
+          {
+            "from_mm": 2500,
+            "to_mm": 2950,
+            "method": "ss",
+            "uscs": "CL",
+            "n": 14,
+            "w_pct": null,
+            "ll_pct": null,
+            "pl_pct": null,
+            "gamma_kn_m3": null,
+            "uc_pocket_kpa": null,
+            "src": {
+              "page": 13,
+              "quote": "2.50 - 2.95 CL 14"
+            }
+          },
+          {
+            "from_mm": 4000,
+            "to_mm": 4450,
+            "method": "ss",
+            "uscs": "SC",
+            "n": 22,
+            "w_pct": 18.5,
+            "ll_pct": 31,
+            "pl_pct": 17,
+            "gamma_kn_m3": 20,
+            "uc_pocket_kpa": null,
+            "src": {
+              "page": 13,
+              "quote": "4.00 - 4.45 SC 22"
+            }
+          },
+          {
+            "from_mm": 5500,
+            "to_mm": 5950,
+            "method": "ss",
+            "uscs": "SC",
+            "n": 30,
+            "w_pct": null,
+            "ll_pct": null,
+            "pl_pct": null,
+            "gamma_kn_m3": null,
+            "uc_pocket_kpa": null,
+            "src": {
+              "page": 13,
+              "quote": "5.50 - 5.95 SC 30"
+            }
+          },
+          {
+            "from_mm": 7000,
+            "to_mm": 7450,
+            "method": "ss",
+            "uscs": "SM",
+            "n": 38,
+            "w_pct": 16,
+            "ll_pct": null,
+            "pl_pct": null,
+            "gamma_kn_m3": 20.5,
+            "uc_pocket_kpa": null,
+            "src": {
+              "page": 13,
+              "quote": "7.00 - 7.45 SM 38"
+            }
+          },
+          {
+            "from_mm": 8500,
+            "to_mm": 8950,
+            "method": "ss",
+            "uscs": "SM",
+            "n": 45,
+            "w_pct": null,
+            "ll_pct": null,
+            "pl_pct": null,
+            "gamma_kn_m3": null,
+            "uc_pocket_kpa": null,
+            "src": {
+              "page": 13,
+              "quote": "8.50 - 8.95 SM 45"
+            }
+          }
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "bh-3",
+        "x_mm": 7800,
+        "y_mm": 12700,
+        "ground_z_mm": -300,
+        "gwt_depth_mm": 1500,
+        "end_mm": 9000,
+        "samples": [
+          {
+            "from_mm": 1000,
+            "to_mm": 1450,
+            "method": "ss",
+            "uscs": "CL",
+            "n": 9,
+            "w_pct": 24,
+            "ll_pct": 38,
+            "pl_pct": 19,
+            "gamma_kn_m3": 19,
+            "uc_pocket_kpa": null,
+            "src": {
+              "page": 14,
+              "quote": "1.00 - 1.45 CL 9"
+            }
+          },
+          {
+            "from_mm": 2500,
+            "to_mm": 2950,
+            "method": "ss",
+            "uscs": "CL",
+            "n": 14,
+            "w_pct": null,
+            "ll_pct": null,
+            "pl_pct": null,
+            "gamma_kn_m3": null,
+            "uc_pocket_kpa": null,
+            "src": {
+              "page": 14,
+              "quote": "2.50 - 2.95 CL 14"
+            }
+          },
+          {
+            "from_mm": 4000,
+            "to_mm": 4450,
+            "method": "ss",
+            "uscs": "SC",
+            "n": 22,
+            "w_pct": 18.5,
+            "ll_pct": 31,
+            "pl_pct": 17,
+            "gamma_kn_m3": 20,
+            "uc_pocket_kpa": null,
+            "src": {
+              "page": 14,
+              "quote": "4.00 - 4.45 SC 22"
+            }
+          },
+          {
+            "from_mm": 5500,
+            "to_mm": 5950,
+            "method": "ss",
+            "uscs": "SC",
+            "n": 30,
+            "w_pct": null,
+            "ll_pct": null,
+            "pl_pct": null,
+            "gamma_kn_m3": null,
+            "uc_pocket_kpa": null,
+            "src": {
+              "page": 14,
+              "quote": "5.50 - 5.95 SC 30"
+            }
+          },
+          {
+            "from_mm": 7000,
+            "to_mm": 7450,
+            "method": "ss",
+            "uscs": "SM",
+            "n": 38,
+            "w_pct": 16,
+            "ll_pct": null,
+            "pl_pct": null,
+            "gamma_kn_m3": 20.5,
+            "uc_pocket_kpa": null,
+            "src": {
+              "page": 14,
+              "quote": "7.00 - 7.45 SM 38"
+            }
+          },
+          {
+            "from_mm": 8500,
+            "to_mm": 8950,
+            "method": "ss",
+            "uscs": "SM",
+            "n": 45,
+            "w_pct": null,
+            "ll_pct": null,
+            "pl_pct": null,
+            "gamma_kn_m3": null,
+            "uc_pocket_kpa": null,
+            "src": {
+              "page": 14,
+              "quote": "8.50 - 8.95 SM 45"
+            }
+          }
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      }
+    ],
+    "piles": [
+      {
+        "borehole": "bh-1",
+        "install": "driven",
+        "friction_from_mm": 1500,
+        "fs_t_per_m": [
+          {
+            "from_mm": 1500,
+            "to_mm": 3000,
+            "v": 2.4
+          },
+          {
+            "from_mm": 3000,
+            "to_mm": 4500,
+            "v": 3.6
+          },
+          {
+            "from_mm": 4500,
+            "to_mm": 6000,
+            "v": 4.8
+          },
+          {
+            "from_mm": 6000,
+            "to_mm": 7500,
+            "v": 6
+          }
+        ],
+        "qb_t_m2": [
+          {
+            "tip_mm": 6000,
+            "v": 180
+          },
+          {
+            "tip_mm": 7500,
+            "v": 240
+          }
+        ],
+        "fs_options": [
+          2.5,
+          3
+        ],
+        "concrete_t_m3": 2.4,
+        "src": {
+          "page": 30,
+          "quote": "Compression Driven Pile Calculation for BH - 1"
+        }
+      },
+      {
+        "borehole": "bh-2",
+        "install": "driven",
+        "friction_from_mm": 1500,
+        "fs_t_per_m": [
+          {
+            "from_mm": 1500,
+            "to_mm": 3000,
+            "v": 2.4
+          },
+          {
+            "from_mm": 3000,
+            "to_mm": 4500,
+            "v": 3.6
+          },
+          {
+            "from_mm": 4500,
+            "to_mm": 6000,
+            "v": 4.8
+          },
+          {
+            "from_mm": 6000,
+            "to_mm": 7500,
+            "v": 6
+          }
+        ],
+        "qb_t_m2": [
+          {
+            "tip_mm": 6000,
+            "v": 180
+          },
+          {
+            "tip_mm": 7500,
+            "v": 240
+          }
+        ],
+        "fs_options": [
+          2.5,
+          3
+        ],
+        "concrete_t_m3": 2.4,
+        "src": {
+          "page": 31,
+          "quote": "Compression Driven Pile Calculation for BH - 2"
+        }
+      },
+      {
+        "borehole": "bh-3",
+        "install": "driven",
+        "friction_from_mm": 1500,
+        "fs_t_per_m": [
+          {
+            "from_mm": 1500,
+            "to_mm": 3000,
+            "v": 2.4
+          },
+          {
+            "from_mm": 3000,
+            "to_mm": 4500,
+            "v": 3.6
+          },
+          {
+            "from_mm": 4500,
+            "to_mm": 6000,
+            "v": 4.8
+          },
+          {
+            "from_mm": 6000,
+            "to_mm": 7500,
+            "v": 6
+          }
+        ],
+        "qb_t_m2": [
+          {
+            "tip_mm": 6000,
+            "v": 180
+          },
+          {
+            "tip_mm": 7500,
+            "v": 240
+          }
+        ],
+        "fs_options": [
+          2.5,
+          3
+        ],
+        "concrete_t_m3": 2.4,
+        "src": {
+          "page": 32,
+          "quote": "Compression Driven Pile Calculation for BH - 3"
+        }
+      }
+    ],
+    "shallow": [
+      {
+        "borehole": "bh-1",
+        "depth_mm": 1500,
+        "qa_t_m2": 12.5,
+        "fs": 3,
+        "src": {
+          "page": 40
+        }
+      }
+    ],
+    "recommendations": [
+      {
+        "text": "Driven precast piles with the tip below 6.0 m are recommended.",
+        "page": 41
+      }
+    ]
+  },
+  "hazards": {},
+  "brief": {
+    "program": [],
+    "features": [],
+    "assumptions": [],
+    "open_questions": []
+  },
+  "levels": [
+    {
+      "id": "lvl-1",
+      "name": "Этаж 1",
+      "elevation_mm": 0,
+      "height_mm": 3100,
+      "origin": {
+        "op": 1,
+        "rule": "external"
+      }
+    },
+    {
+      "id": "lvl-2",
+      "name": "Этаж 2",
+      "elevation_mm": 3100,
+      "height_mm": 3100,
+      "origin": {
+        "op": 1,
+        "rule": "external"
+      }
+    }
+  ],
+  "grid": [
+    {
+      "id": "grd-1",
+      "dir": "x",
+      "pos_mm": 3000,
+      "label": "1",
+      "from_mm": 3000,
+      "to_mm": 12200,
+      "origin": {
+        "op": 1,
+        "rule": "external"
+      }
+    },
+    {
+      "id": "grd-2",
+      "dir": "x",
+      "pos_mm": 6000,
+      "label": "2",
+      "from_mm": 3000,
+      "to_mm": 12200,
+      "origin": {
+        "op": 1,
+        "rule": "external"
+      }
+    },
+    {
+      "id": "grd-3",
+      "dir": "x",
+      "pos_mm": 9600,
+      "label": "3",
+      "from_mm": 3000,
+      "to_mm": 12200,
+      "origin": {
+        "op": 1,
+        "rule": "external"
+      }
+    },
+    {
+      "id": "grd-4",
+      "dir": "x",
+      "pos_mm": 12600,
+      "label": "4",
+      "from_mm": 3000,
+      "to_mm": 12200,
+      "origin": {
+        "op": 1,
+        "rule": "external"
+      }
+    },
+    {
+      "id": "grd-5",
+      "dir": "y",
+      "pos_mm": 4000,
+      "label": "А",
+      "from_mm": 2000,
+      "to_mm": 13600,
+      "origin": {
+        "op": 1,
+        "rule": "external"
+      }
+    },
+    {
+      "id": "grd-6",
+      "dir": "y",
+      "pos_mm": 7600,
+      "label": "Б",
+      "from_mm": 2000,
+      "to_mm": 13600,
+      "origin": {
+        "op": 1,
+        "rule": "external"
+      }
+    },
+    {
+      "id": "grd-7",
+      "dir": "y",
+      "pos_mm": 11200,
+      "label": "В",
+      "from_mm": 2000,
+      "to_mm": 13600,
+      "origin": {
+        "op": 1,
+        "rule": "external"
+      }
+    }
+  ],
+  "lib": {
+    "materials": [
+      {
+        "id": "mat-1",
+        "kind": "concrete",
+        "grade": "fc' 240 ksc",
+        "norm_class": "B25",
+        "density_kg_m3": 2500,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "mat-2",
+        "kind": "rebar",
+        "grade": "SD40",
+        "norm_class": "A400",
+        "density_kg_m3": 7850,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "mat-3",
+        "kind": "masonry",
+        "grade": "AAC block G2",
+        "norm_class": "D600",
+        "density_kg_m3": 600,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      }
+    ],
+    "sections": [
+      {
+        "id": "sec-1",
+        "shape": "rect",
+        "b_mm": 300,
+        "h_mm": 300,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "sec-2",
+        "shape": "rect",
+        "b_mm": 200,
+        "h_mm": 400,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "sec-3",
+        "shape": "rect",
+        "b_mm": 200,
+        "h_mm": 400,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "sec-4",
+        "shape": "rect",
+        "b_mm": 300,
+        "h_mm": 300,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      }
+    ],
+    "wall_types": [
+      {
+        "id": "wtp-1",
+        "name": "Наружная стена 200",
+        "thickness_mm": 200,
+        "material": "mat-3",
+        "infill_gap": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wtp-2",
+        "name": "Перегородка 100",
+        "thickness_mm": 100,
+        "material": "mat-3",
+        "infill_gap": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      }
+    ],
+    "opening_types": [
+      {
+        "id": "otp-1",
+        "name": "Дверь 900",
+        "kind": "door",
+        "width_mm": 900,
+        "height_mm": 2100,
+        "sill_mm": 0,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "otp-2",
+        "name": "Дверь 800",
+        "kind": "door",
+        "width_mm": 800,
+        "height_mm": 2100,
+        "sill_mm": 0,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "otp-3",
+        "name": "Окно 1200",
+        "kind": "window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_mm": 900,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "otp-4",
+        "name": "Окно 600",
+        "kind": "window",
+        "width_mm": 600,
+        "height_mm": 600,
+        "sill_mm": 1500,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      }
+    ]
+  },
+  "arch": {
+    "spaces": [
+      {
+        "id": "spc-1",
+        "level": "lvl-1",
+        "kind": "living",
+        "name": "Гостиная",
+        "contour": [
+          [
+            3000,
+            4000
+          ],
+          [
+            6000,
+            4000
+          ],
+          [
+            6000,
+            11200
+          ],
+          [
+            3000,
+            11200
+          ]
+        ],
+        "net_area_m2": 19.95,
+        "open_sides": [],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "spc-2",
+        "level": "lvl-1",
+        "kind": "hall",
+        "name": "Холл",
+        "contour": [
+          [
+            6000,
+            4000
+          ],
+          [
+            9600,
+            4000
+          ],
+          [
+            9600,
+            11200
+          ],
+          [
+            6000,
+            11200
+          ]
+        ],
+        "net_area_m2": 24.5,
+        "open_sides": [],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "spc-3",
+        "level": "lvl-1",
+        "kind": "kitchen",
+        "name": "Кухня",
+        "contour": [
+          [
+            9600,
+            4000
+          ],
+          [
+            12600,
+            4000
+          ],
+          [
+            12600,
+            7600
+          ],
+          [
+            9600,
+            7600
+          ]
+        ],
+        "net_area_m2": 9.8325,
+        "open_sides": [],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "spc-4",
+        "level": "lvl-1",
+        "kind": "bathroom",
+        "name": "Санузел 1",
+        "contour": [
+          [
+            9600,
+            7600
+          ],
+          [
+            12600,
+            7600
+          ],
+          [
+            12600,
+            11200
+          ],
+          [
+            9600,
+            11200
+          ]
+        ],
+        "net_area_m2": 9.8325,
+        "open_sides": [],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "spc-5",
+        "level": "lvl-2",
+        "kind": "bedroom",
+        "name": "Спальня 1",
+        "contour": [
+          [
+            3000,
+            4000
+          ],
+          [
+            6000,
+            4000
+          ],
+          [
+            6000,
+            7600
+          ],
+          [
+            3000,
+            7600
+          ]
+        ],
+        "net_area_m2": 9.8325,
+        "open_sides": [],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "spc-6",
+        "level": "lvl-2",
+        "kind": "bedroom",
+        "name": "Спальня 2",
+        "contour": [
+          [
+            3000,
+            7600
+          ],
+          [
+            6000,
+            7600
+          ],
+          [
+            6000,
+            11200
+          ],
+          [
+            3000,
+            11200
+          ]
+        ],
+        "net_area_m2": 9.8325,
+        "open_sides": [],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "spc-7",
+        "level": "lvl-2",
+        "kind": "hall",
+        "name": "Холл 2",
+        "contour": [
+          [
+            6000,
+            4000
+          ],
+          [
+            9600,
+            4000
+          ],
+          [
+            9600,
+            11200
+          ],
+          [
+            6000,
+            11200
+          ]
+        ],
+        "net_area_m2": 24.5,
+        "open_sides": [],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "spc-8",
+        "level": "lvl-2",
+        "kind": "bedroom",
+        "name": "Спальня 3",
+        "contour": [
+          [
+            9600,
+            4000
+          ],
+          [
+            12600,
+            4000
+          ],
+          [
+            12600,
+            7600
+          ],
+          [
+            9600,
+            7600
+          ]
+        ],
+        "net_area_m2": 9.8325,
+        "open_sides": [],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "spc-9",
+        "level": "lvl-2",
+        "kind": "bathroom",
+        "name": "Санузел 2",
+        "contour": [
+          [
+            9600,
+            7600
+          ],
+          [
+            12600,
+            7600
+          ],
+          [
+            12600,
+            11200
+          ],
+          [
+            9600,
+            11200
+          ]
+        ],
+        "net_area_m2": 9.8325,
+        "open_sides": [],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      }
+    ],
+    "walls": [
+      {
+        "id": "wal-1",
+        "level": "lvl-1",
+        "a": [
+          3000,
+          4000
+        ],
+        "b": [
+          6000,
+          4000
+        ],
+        "type": "wtp-1",
+        "height_mm": 3100,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-2",
+        "level": "lvl-1",
+        "a": [
+          6000,
+          4000
+        ],
+        "b": [
+          9600,
+          4000
+        ],
+        "type": "wtp-1",
+        "height_mm": 3100,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-3",
+        "level": "lvl-1",
+        "a": [
+          9600,
+          4000
+        ],
+        "b": [
+          12600,
+          4000
+        ],
+        "type": "wtp-1",
+        "height_mm": 3100,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-4",
+        "level": "lvl-1",
+        "a": [
+          12600,
+          4000
+        ],
+        "b": [
+          12600,
+          7600
+        ],
+        "type": "wtp-1",
+        "height_mm": 3100,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-5",
+        "level": "lvl-1",
+        "a": [
+          12600,
+          7600
+        ],
+        "b": [
+          12600,
+          11200
+        ],
+        "type": "wtp-1",
+        "height_mm": 3100,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-6",
+        "level": "lvl-1",
+        "a": [
+          12600,
+          11200
+        ],
+        "b": [
+          9600,
+          11200
+        ],
+        "type": "wtp-1",
+        "height_mm": 3100,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-7",
+        "level": "lvl-1",
+        "a": [
+          9600,
+          11200
+        ],
+        "b": [
+          6000,
+          11200
+        ],
+        "type": "wtp-1",
+        "height_mm": 3100,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-8",
+        "level": "lvl-1",
+        "a": [
+          6000,
+          11200
+        ],
+        "b": [
+          3000,
+          11200
+        ],
+        "type": "wtp-1",
+        "height_mm": 3100,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-9",
+        "level": "lvl-1",
+        "a": [
+          3000,
+          11200
+        ],
+        "b": [
+          3000,
+          7600
+        ],
+        "type": "wtp-1",
+        "height_mm": 3100,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-10",
+        "level": "lvl-1",
+        "a": [
+          3000,
+          7600
+        ],
+        "b": [
+          3000,
+          4000
+        ],
+        "type": "wtp-1",
+        "height_mm": 3100,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-11",
+        "level": "lvl-1",
+        "a": [
+          6000,
+          4000
+        ],
+        "b": [
+          6000,
+          7600
+        ],
+        "type": "wtp-2",
+        "height_mm": 3100,
+        "external": false,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-12",
+        "level": "lvl-1",
+        "a": [
+          6000,
+          7600
+        ],
+        "b": [
+          6000,
+          11200
+        ],
+        "type": "wtp-2",
+        "height_mm": 3100,
+        "external": false,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-13",
+        "level": "lvl-1",
+        "a": [
+          9600,
+          4000
+        ],
+        "b": [
+          9600,
+          7600
+        ],
+        "type": "wtp-2",
+        "height_mm": 3100,
+        "external": false,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-14",
+        "level": "lvl-1",
+        "a": [
+          9600,
+          7600
+        ],
+        "b": [
+          9600,
+          11200
+        ],
+        "type": "wtp-2",
+        "height_mm": 3100,
+        "external": false,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-15",
+        "level": "lvl-1",
+        "a": [
+          9600,
+          7600
+        ],
+        "b": [
+          12600,
+          7600
+        ],
+        "type": "wtp-2",
+        "height_mm": 3100,
+        "external": false,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-16",
+        "level": "lvl-2",
+        "a": [
+          3000,
+          4000
+        ],
+        "b": [
+          6000,
+          4000
+        ],
+        "type": "wtp-1",
+        "height_mm": 3100,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-17",
+        "level": "lvl-2",
+        "a": [
+          6000,
+          4000
+        ],
+        "b": [
+          9600,
+          4000
+        ],
+        "type": "wtp-1",
+        "height_mm": 3100,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-18",
+        "level": "lvl-2",
+        "a": [
+          9600,
+          4000
+        ],
+        "b": [
+          12600,
+          4000
+        ],
+        "type": "wtp-1",
+        "height_mm": 3100,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-19",
+        "level": "lvl-2",
+        "a": [
+          12600,
+          4000
+        ],
+        "b": [
+          12600,
+          7600
+        ],
+        "type": "wtp-1",
+        "height_mm": 3100,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-20",
+        "level": "lvl-2",
+        "a": [
+          12600,
+          7600
+        ],
+        "b": [
+          12600,
+          11200
+        ],
+        "type": "wtp-1",
+        "height_mm": 3100,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-21",
+        "level": "lvl-2",
+        "a": [
+          12600,
+          11200
+        ],
+        "b": [
+          9600,
+          11200
+        ],
+        "type": "wtp-1",
+        "height_mm": 3100,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-22",
+        "level": "lvl-2",
+        "a": [
+          9600,
+          11200
+        ],
+        "b": [
+          6000,
+          11200
+        ],
+        "type": "wtp-1",
+        "height_mm": 3100,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-23",
+        "level": "lvl-2",
+        "a": [
+          6000,
+          11200
+        ],
+        "b": [
+          3000,
+          11200
+        ],
+        "type": "wtp-1",
+        "height_mm": 3100,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-24",
+        "level": "lvl-2",
+        "a": [
+          3000,
+          11200
+        ],
+        "b": [
+          3000,
+          7600
+        ],
+        "type": "wtp-1",
+        "height_mm": 3100,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-25",
+        "level": "lvl-2",
+        "a": [
+          3000,
+          7600
+        ],
+        "b": [
+          3000,
+          4000
+        ],
+        "type": "wtp-1",
+        "height_mm": 3100,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-26",
+        "level": "lvl-2",
+        "a": [
+          6000,
+          4000
+        ],
+        "b": [
+          6000,
+          7600
+        ],
+        "type": "wtp-2",
+        "height_mm": 3100,
+        "external": false,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-27",
+        "level": "lvl-2",
+        "a": [
+          6000,
+          7600
+        ],
+        "b": [
+          6000,
+          11200
+        ],
+        "type": "wtp-2",
+        "height_mm": 3100,
+        "external": false,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-28",
+        "level": "lvl-2",
+        "a": [
+          3000,
+          7600
+        ],
+        "b": [
+          6000,
+          7600
+        ],
+        "type": "wtp-2",
+        "height_mm": 3100,
+        "external": false,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-29",
+        "level": "lvl-2",
+        "a": [
+          9600,
+          4000
+        ],
+        "b": [
+          9600,
+          7600
+        ],
+        "type": "wtp-2",
+        "height_mm": 3100,
+        "external": false,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-30",
+        "level": "lvl-2",
+        "a": [
+          9600,
+          7600
+        ],
+        "b": [
+          9600,
+          11200
+        ],
+        "type": "wtp-2",
+        "height_mm": 3100,
+        "external": false,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-31",
+        "level": "lvl-2",
+        "a": [
+          9600,
+          7600
+        ],
+        "b": [
+          12600,
+          7600
+        ],
+        "type": "wtp-2",
+        "height_mm": 3100,
+        "external": false,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      }
+    ],
+    "openings": [
+      {
+        "id": "opn-1",
+        "host": "wal-2",
+        "kind": "door",
+        "offset_mm": 1350,
+        "width_mm": 900,
+        "sill_mm": 0,
+        "head_mm": 2100,
+        "type": "otp-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "opn-2",
+        "host": "wal-11",
+        "kind": "door",
+        "offset_mm": 1300,
+        "width_mm": 900,
+        "sill_mm": 0,
+        "head_mm": 2100,
+        "type": "otp-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "opn-3",
+        "host": "wal-13",
+        "kind": "door",
+        "offset_mm": 1300,
+        "width_mm": 900,
+        "sill_mm": 0,
+        "head_mm": 2100,
+        "type": "otp-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "opn-4",
+        "host": "wal-14",
+        "kind": "door",
+        "offset_mm": 200,
+        "width_mm": 800,
+        "sill_mm": 0,
+        "head_mm": 2100,
+        "type": "otp-2",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "opn-5",
+        "host": "wal-1",
+        "kind": "window",
+        "offset_mm": 900,
+        "width_mm": 1200,
+        "sill_mm": 900,
+        "head_mm": 2100,
+        "type": "otp-3",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "opn-6",
+        "host": "wal-10",
+        "kind": "window",
+        "offset_mm": 1200,
+        "width_mm": 1200,
+        "sill_mm": 900,
+        "head_mm": 2100,
+        "type": "otp-3",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "opn-7",
+        "host": "wal-9",
+        "kind": "window",
+        "offset_mm": 1200,
+        "width_mm": 1200,
+        "sill_mm": 900,
+        "head_mm": 2100,
+        "type": "otp-3",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "opn-8",
+        "host": "wal-3",
+        "kind": "window",
+        "offset_mm": 900,
+        "width_mm": 1200,
+        "sill_mm": 900,
+        "head_mm": 2100,
+        "type": "otp-3",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "opn-9",
+        "host": "wal-4",
+        "kind": "window",
+        "offset_mm": 1200,
+        "width_mm": 1200,
+        "sill_mm": 900,
+        "head_mm": 2100,
+        "type": "otp-3",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "opn-10",
+        "host": "wal-5",
+        "kind": "window",
+        "offset_mm": 1500,
+        "width_mm": 600,
+        "sill_mm": 1500,
+        "head_mm": 2100,
+        "type": "otp-4",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "opn-11",
+        "host": "wal-26",
+        "kind": "door",
+        "offset_mm": 1300,
+        "width_mm": 900,
+        "sill_mm": 0,
+        "head_mm": 2100,
+        "type": "otp-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "opn-12",
+        "host": "wal-27",
+        "kind": "door",
+        "offset_mm": 200,
+        "width_mm": 900,
+        "sill_mm": 0,
+        "head_mm": 2100,
+        "type": "otp-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "opn-13",
+        "host": "wal-29",
+        "kind": "door",
+        "offset_mm": 1300,
+        "width_mm": 900,
+        "sill_mm": 0,
+        "head_mm": 2100,
+        "type": "otp-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "opn-14",
+        "host": "wal-30",
+        "kind": "door",
+        "offset_mm": 200,
+        "width_mm": 800,
+        "sill_mm": 0,
+        "head_mm": 2100,
+        "type": "otp-2",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "opn-15",
+        "host": "wal-16",
+        "kind": "window",
+        "offset_mm": 900,
+        "width_mm": 1200,
+        "sill_mm": 900,
+        "head_mm": 2100,
+        "type": "otp-3",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "opn-16",
+        "host": "wal-25",
+        "kind": "window",
+        "offset_mm": 1200,
+        "width_mm": 1200,
+        "sill_mm": 900,
+        "head_mm": 2100,
+        "type": "otp-3",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "opn-17",
+        "host": "wal-24",
+        "kind": "window",
+        "offset_mm": 1200,
+        "width_mm": 1200,
+        "sill_mm": 900,
+        "head_mm": 2100,
+        "type": "otp-3",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "opn-18",
+        "host": "wal-23",
+        "kind": "window",
+        "offset_mm": 900,
+        "width_mm": 1200,
+        "sill_mm": 900,
+        "head_mm": 2100,
+        "type": "otp-3",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "opn-19",
+        "host": "wal-18",
+        "kind": "window",
+        "offset_mm": 900,
+        "width_mm": 1200,
+        "sill_mm": 900,
+        "head_mm": 2100,
+        "type": "otp-3",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "opn-20",
+        "host": "wal-19",
+        "kind": "window",
+        "offset_mm": 1200,
+        "width_mm": 1200,
+        "sill_mm": 900,
+        "head_mm": 2100,
+        "type": "otp-3",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "opn-21",
+        "host": "wal-20",
+        "kind": "window",
+        "offset_mm": 1500,
+        "width_mm": 600,
+        "sill_mm": 1500,
+        "head_mm": 2100,
+        "type": "otp-4",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "opn-22",
+        "host": "wal-17",
+        "kind": "window",
+        "offset_mm": 1200,
+        "width_mm": 1200,
+        "sill_mm": 900,
+        "head_mm": 2100,
+        "type": "otp-3",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      }
+    ],
+    "stairs": [
+      {
+        "id": "str-1",
+        "from": "lvl-1",
+        "to": "lvl-2",
+        "kind": "u_shape",
+        "rect": {
+          "min": [
+            6100,
+            8750
+          ],
+          "max": [
+            9200,
+            11050
+          ]
+        },
+        "risers": 17,
+        "tread_mm": 250,
+        "width_mm": 1100,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      }
+    ],
+    "roofs": [
+      {
+        "id": "rof-1",
+        "kind": "shed",
+        "slope_deg": 5,
+        "overhang_mm": 600,
+        "planes": [
+          {
+            "points": [
+              [
+                2400,
+                3400,
+                6148
+              ],
+              [
+                13200,
+                3400,
+                6148
+              ],
+              [
+                13200,
+                11800,
+                6882
+              ],
+              [
+                2400,
+                11800,
+                6882
+              ]
+            ]
+          }
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      }
+    ]
+  },
+  "struct": {
+    "foundation_choice": {
+      "kind": "pile_caps",
+      "rule": 5,
+      "reason": "Отдельные ростверки дают меньше бетона, чем фундаментная плита (образец, значение задано вручную)."
+    },
+    "columns": [
+      {
+        "id": "col-1",
+        "node": {
+          "x": "grd-1",
+          "y": "grd-5"
+        },
+        "bottom_z_mm": -300,
+        "top_z_mm": 6200,
+        "section": "sec-1",
+        "material": "mat-1",
+        "rotation_deg": 0,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "col-2",
+        "node": {
+          "x": "grd-2",
+          "y": "grd-5"
+        },
+        "bottom_z_mm": -300,
+        "top_z_mm": 6200,
+        "section": "sec-1",
+        "material": "mat-1",
+        "rotation_deg": 0,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "col-3",
+        "node": {
+          "x": "grd-3",
+          "y": "grd-5"
+        },
+        "bottom_z_mm": -300,
+        "top_z_mm": 6200,
+        "section": "sec-1",
+        "material": "mat-1",
+        "rotation_deg": 0,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "col-4",
+        "node": {
+          "x": "grd-4",
+          "y": "grd-5"
+        },
+        "bottom_z_mm": -300,
+        "top_z_mm": 6200,
+        "section": "sec-1",
+        "material": "mat-1",
+        "rotation_deg": 0,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "col-5",
+        "node": {
+          "x": "grd-1",
+          "y": "grd-6"
+        },
+        "bottom_z_mm": -300,
+        "top_z_mm": 6200,
+        "section": "sec-1",
+        "material": "mat-1",
+        "rotation_deg": 0,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "col-6",
+        "node": {
+          "x": "grd-2",
+          "y": "grd-6"
+        },
+        "bottom_z_mm": -300,
+        "top_z_mm": 6200,
+        "section": "sec-1",
+        "material": "mat-1",
+        "rotation_deg": 0,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "col-7",
+        "node": {
+          "x": "grd-3",
+          "y": "grd-6"
+        },
+        "bottom_z_mm": -300,
+        "top_z_mm": 6200,
+        "section": "sec-1",
+        "material": "mat-1",
+        "rotation_deg": 0,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "col-8",
+        "node": {
+          "x": "grd-4",
+          "y": "grd-6"
+        },
+        "bottom_z_mm": -300,
+        "top_z_mm": 6200,
+        "section": "sec-1",
+        "material": "mat-1",
+        "rotation_deg": 0,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "col-9",
+        "node": {
+          "x": "grd-1",
+          "y": "grd-7"
+        },
+        "bottom_z_mm": -300,
+        "top_z_mm": 6200,
+        "section": "sec-1",
+        "material": "mat-1",
+        "rotation_deg": 0,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "col-10",
+        "node": {
+          "x": "grd-2",
+          "y": "grd-7"
+        },
+        "bottom_z_mm": -300,
+        "top_z_mm": 6200,
+        "section": "sec-1",
+        "material": "mat-1",
+        "rotation_deg": 0,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "col-11",
+        "node": {
+          "x": "grd-3",
+          "y": "grd-7"
+        },
+        "bottom_z_mm": -300,
+        "top_z_mm": 6200,
+        "section": "sec-1",
+        "material": "mat-1",
+        "rotation_deg": 0,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "col-12",
+        "node": {
+          "x": "grd-4",
+          "y": "grd-7"
+        },
+        "bottom_z_mm": -300,
+        "top_z_mm": 6200,
+        "section": "sec-1",
+        "material": "mat-1",
+        "rotation_deg": 0,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      }
+    ],
+    "beams": [
+      {
+        "id": "bem-1",
+        "a": {
+          "x": "grd-1",
+          "y": "grd-5"
+        },
+        "b": {
+          "x": "grd-2",
+          "y": "grd-5"
+        },
+        "level": "lvl-2",
+        "kind": "floor",
+        "section": "sec-2",
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "bem-2",
+        "a": {
+          "x": "grd-2",
+          "y": "grd-5"
+        },
+        "b": {
+          "x": "grd-3",
+          "y": "grd-5"
+        },
+        "level": "lvl-2",
+        "kind": "floor",
+        "section": "sec-2",
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "bem-3",
+        "a": {
+          "x": "grd-3",
+          "y": "grd-5"
+        },
+        "b": {
+          "x": "grd-4",
+          "y": "grd-5"
+        },
+        "level": "lvl-2",
+        "kind": "floor",
+        "section": "sec-2",
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "bem-4",
+        "a": {
+          "x": "grd-1",
+          "y": "grd-6"
+        },
+        "b": {
+          "x": "grd-2",
+          "y": "grd-6"
+        },
+        "level": "lvl-2",
+        "kind": "floor",
+        "section": "sec-2",
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "bem-5",
+        "a": {
+          "x": "grd-2",
+          "y": "grd-6"
+        },
+        "b": {
+          "x": "grd-3",
+          "y": "grd-6"
+        },
+        "level": "lvl-2",
+        "kind": "floor",
+        "section": "sec-2",
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "bem-6",
+        "a": {
+          "x": "grd-3",
+          "y": "grd-6"
+        },
+        "b": {
+          "x": "grd-4",
+          "y": "grd-6"
+        },
+        "level": "lvl-2",
+        "kind": "floor",
+        "section": "sec-2",
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "bem-7",
+        "a": {
+          "x": "grd-1",
+          "y": "grd-7"
+        },
+        "b": {
+          "x": "grd-2",
+          "y": "grd-7"
+        },
+        "level": "lvl-2",
+        "kind": "floor",
+        "section": "sec-2",
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "bem-8",
+        "a": {
+          "x": "grd-2",
+          "y": "grd-7"
+        },
+        "b": {
+          "x": "grd-3",
+          "y": "grd-7"
+        },
+        "level": "lvl-2",
+        "kind": "floor",
+        "section": "sec-2",
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "bem-9",
+        "a": {
+          "x": "grd-3",
+          "y": "grd-7"
+        },
+        "b": {
+          "x": "grd-4",
+          "y": "grd-7"
+        },
+        "level": "lvl-2",
+        "kind": "floor",
+        "section": "sec-2",
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "bem-10",
+        "a": {
+          "x": "grd-1",
+          "y": "grd-5"
+        },
+        "b": {
+          "x": "grd-1",
+          "y": "grd-6"
+        },
+        "level": "lvl-2",
+        "kind": "floor",
+        "section": "sec-2",
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "bem-11",
+        "a": {
+          "x": "grd-1",
+          "y": "grd-6"
+        },
+        "b": {
+          "x": "grd-1",
+          "y": "grd-7"
+        },
+        "level": "lvl-2",
+        "kind": "floor",
+        "section": "sec-2",
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "bem-12",
+        "a": {
+          "x": "grd-2",
+          "y": "grd-5"
+        },
+        "b": {
+          "x": "grd-2",
+          "y": "grd-6"
+        },
+        "level": "lvl-2",
+        "kind": "floor",
+        "section": "sec-2",
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "bem-13",
+        "a": {
+          "x": "grd-2",
+          "y": "grd-6"
+        },
+        "b": {
+          "x": "grd-2",
+          "y": "grd-7"
+        },
+        "level": "lvl-2",
+        "kind": "floor",
+        "section": "sec-2",
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "bem-14",
+        "a": {
+          "x": "grd-3",
+          "y": "grd-5"
+        },
+        "b": {
+          "x": "grd-3",
+          "y": "grd-6"
+        },
+        "level": "lvl-2",
+        "kind": "floor",
+        "section": "sec-2",
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "bem-15",
+        "a": {
+          "x": "grd-3",
+          "y": "grd-6"
+        },
+        "b": {
+          "x": "grd-3",
+          "y": "grd-7"
+        },
+        "level": "lvl-2",
+        "kind": "floor",
+        "section": "sec-2",
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "bem-16",
+        "a": {
+          "x": "grd-4",
+          "y": "grd-5"
+        },
+        "b": {
+          "x": "grd-4",
+          "y": "grd-6"
+        },
+        "level": "lvl-2",
+        "kind": "floor",
+        "section": "sec-2",
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "bem-17",
+        "a": {
+          "x": "grd-4",
+          "y": "grd-6"
+        },
+        "b": {
+          "x": "grd-4",
+          "y": "grd-7"
+        },
+        "level": "lvl-2",
+        "kind": "floor",
+        "section": "sec-2",
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "bem-18",
+        "a": {
+          "x": "grd-1",
+          "y": "grd-5"
+        },
+        "b": {
+          "x": "grd-2",
+          "y": "grd-5"
+        },
+        "level": "lvl-2",
+        "kind": "roof",
+        "section": "sec-2",
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "bem-19",
+        "a": {
+          "x": "grd-2",
+          "y": "grd-5"
+        },
+        "b": {
+          "x": "grd-3",
+          "y": "grd-5"
+        },
+        "level": "lvl-2",
+        "kind": "roof",
+        "section": "sec-2",
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "bem-20",
+        "a": {
+          "x": "grd-3",
+          "y": "grd-5"
+        },
+        "b": {
+          "x": "grd-4",
+          "y": "grd-5"
+        },
+        "level": "lvl-2",
+        "kind": "roof",
+        "section": "sec-2",
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "bem-21",
+        "a": {
+          "x": "grd-1",
+          "y": "grd-6"
+        },
+        "b": {
+          "x": "grd-2",
+          "y": "grd-6"
+        },
+        "level": "lvl-2",
+        "kind": "roof",
+        "section": "sec-2",
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "bem-22",
+        "a": {
+          "x": "grd-2",
+          "y": "grd-6"
+        },
+        "b": {
+          "x": "grd-3",
+          "y": "grd-6"
+        },
+        "level": "lvl-2",
+        "kind": "roof",
+        "section": "sec-2",
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "bem-23",
+        "a": {
+          "x": "grd-3",
+          "y": "grd-6"
+        },
+        "b": {
+          "x": "grd-4",
+          "y": "grd-6"
+        },
+        "level": "lvl-2",
+        "kind": "roof",
+        "section": "sec-2",
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "bem-24",
+        "a": {
+          "x": "grd-1",
+          "y": "grd-7"
+        },
+        "b": {
+          "x": "grd-2",
+          "y": "grd-7"
+        },
+        "level": "lvl-2",
+        "kind": "roof",
+        "section": "sec-2",
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "bem-25",
+        "a": {
+          "x": "grd-2",
+          "y": "grd-7"
+        },
+        "b": {
+          "x": "grd-3",
+          "y": "grd-7"
+        },
+        "level": "lvl-2",
+        "kind": "roof",
+        "section": "sec-2",
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "bem-26",
+        "a": {
+          "x": "grd-3",
+          "y": "grd-7"
+        },
+        "b": {
+          "x": "grd-4",
+          "y": "grd-7"
+        },
+        "level": "lvl-2",
+        "kind": "roof",
+        "section": "sec-2",
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "bem-27",
+        "a": {
+          "x": "grd-1",
+          "y": "grd-5"
+        },
+        "b": {
+          "x": "grd-1",
+          "y": "grd-6"
+        },
+        "level": "lvl-2",
+        "kind": "roof",
+        "section": "sec-2",
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "bem-28",
+        "a": {
+          "x": "grd-1",
+          "y": "grd-6"
+        },
+        "b": {
+          "x": "grd-1",
+          "y": "grd-7"
+        },
+        "level": "lvl-2",
+        "kind": "roof",
+        "section": "sec-2",
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "bem-29",
+        "a": {
+          "x": "grd-2",
+          "y": "grd-5"
+        },
+        "b": {
+          "x": "grd-2",
+          "y": "grd-6"
+        },
+        "level": "lvl-2",
+        "kind": "roof",
+        "section": "sec-2",
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "bem-30",
+        "a": {
+          "x": "grd-2",
+          "y": "grd-6"
+        },
+        "b": {
+          "x": "grd-2",
+          "y": "grd-7"
+        },
+        "level": "lvl-2",
+        "kind": "roof",
+        "section": "sec-2",
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "bem-31",
+        "a": {
+          "x": "grd-3",
+          "y": "grd-5"
+        },
+        "b": {
+          "x": "grd-3",
+          "y": "grd-6"
+        },
+        "level": "lvl-2",
+        "kind": "roof",
+        "section": "sec-2",
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "bem-32",
+        "a": {
+          "x": "grd-3",
+          "y": "grd-6"
+        },
+        "b": {
+          "x": "grd-3",
+          "y": "grd-7"
+        },
+        "level": "lvl-2",
+        "kind": "roof",
+        "section": "sec-2",
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "bem-33",
+        "a": {
+          "x": "grd-4",
+          "y": "grd-5"
+        },
+        "b": {
+          "x": "grd-4",
+          "y": "grd-6"
+        },
+        "level": "lvl-2",
+        "kind": "roof",
+        "section": "sec-2",
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "bem-34",
+        "a": {
+          "x": "grd-4",
+          "y": "grd-6"
+        },
+        "b": {
+          "x": "grd-4",
+          "y": "grd-7"
+        },
+        "level": "lvl-2",
+        "kind": "roof",
+        "section": "sec-2",
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      }
+    ],
+    "slabs": [
+      {
+        "id": "slb-1",
+        "level": "lvl-2",
+        "contour": [
+          [
+            3000,
+            4000
+          ],
+          [
+            6000,
+            4000
+          ],
+          [
+            6000,
+            7600
+          ],
+          [
+            3000,
+            7600
+          ]
+        ],
+        "thickness_mm": 130,
+        "span_type": "two_way",
+        "holes": [],
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "slb-2",
+        "level": "lvl-2",
+        "contour": [
+          [
+            6000,
+            4000
+          ],
+          [
+            9600,
+            4000
+          ],
+          [
+            9600,
+            7600
+          ],
+          [
+            6000,
+            7600
+          ]
+        ],
+        "thickness_mm": 130,
+        "span_type": "two_way",
+        "holes": [],
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "slb-3",
+        "level": "lvl-2",
+        "contour": [
+          [
+            9600,
+            4000
+          ],
+          [
+            12600,
+            4000
+          ],
+          [
+            12600,
+            7600
+          ],
+          [
+            9600,
+            7600
+          ]
+        ],
+        "thickness_mm": 130,
+        "span_type": "two_way",
+        "holes": [],
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "slb-4",
+        "level": "lvl-2",
+        "contour": [
+          [
+            3000,
+            7600
+          ],
+          [
+            6000,
+            7600
+          ],
+          [
+            6000,
+            11200
+          ],
+          [
+            3000,
+            11200
+          ]
+        ],
+        "thickness_mm": 130,
+        "span_type": "two_way",
+        "holes": [],
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "slb-5",
+        "level": "lvl-2",
+        "contour": [
+          [
+            6000,
+            7600
+          ],
+          [
+            9600,
+            7600
+          ],
+          [
+            9600,
+            11200
+          ],
+          [
+            6000,
+            11200
+          ]
+        ],
+        "thickness_mm": 130,
+        "span_type": "two_way",
+        "holes": [
+          "str-1"
+        ],
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "slb-6",
+        "level": "lvl-2",
+        "contour": [
+          [
+            9600,
+            7600
+          ],
+          [
+            12600,
+            7600
+          ],
+          [
+            12600,
+            11200
+          ],
+          [
+            9600,
+            11200
+          ]
+        ],
+        "thickness_mm": 130,
+        "span_type": "two_way",
+        "holes": [],
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      }
+    ],
+    "footings": [
+      {
+        "id": "ftg-1",
+        "kind": "pile_cap",
+        "contour": [
+          [
+            2650,
+            3650
+          ],
+          [
+            3350,
+            3650
+          ],
+          [
+            3350,
+            4350
+          ],
+          [
+            2650,
+            4350
+          ]
+        ],
+        "top_z_mm": -300,
+        "thickness_mm": 600,
+        "piles": [
+          "pil-1"
+        ],
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "ftg-2",
+        "kind": "pile_cap",
+        "contour": [
+          [
+            5200,
+            3650
+          ],
+          [
+            6800,
+            3650
+          ],
+          [
+            6800,
+            4350
+          ],
+          [
+            5200,
+            4350
+          ]
+        ],
+        "top_z_mm": -300,
+        "thickness_mm": 600,
+        "piles": [
+          "pil-2",
+          "pil-3"
+        ],
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "ftg-3",
+        "kind": "pile_cap",
+        "contour": [
+          [
+            8800,
+            3650
+          ],
+          [
+            10400,
+            3650
+          ],
+          [
+            10400,
+            4350
+          ],
+          [
+            8800,
+            4350
+          ]
+        ],
+        "top_z_mm": -300,
+        "thickness_mm": 600,
+        "piles": [
+          "pil-4",
+          "pil-5"
+        ],
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "ftg-4",
+        "kind": "pile_cap",
+        "contour": [
+          [
+            12250,
+            3650
+          ],
+          [
+            12950,
+            3650
+          ],
+          [
+            12950,
+            4350
+          ],
+          [
+            12250,
+            4350
+          ]
+        ],
+        "top_z_mm": -300,
+        "thickness_mm": 600,
+        "piles": [
+          "pil-6"
+        ],
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "ftg-5",
+        "kind": "pile_cap",
+        "contour": [
+          [
+            2200,
+            7250
+          ],
+          [
+            3800,
+            7250
+          ],
+          [
+            3800,
+            7950
+          ],
+          [
+            2200,
+            7950
+          ]
+        ],
+        "top_z_mm": -300,
+        "thickness_mm": 600,
+        "piles": [
+          "pil-7",
+          "pil-8"
+        ],
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "ftg-6",
+        "kind": "pile_cap",
+        "contour": [
+          [
+            5200,
+            6990
+          ],
+          [
+            6800,
+            6990
+          ],
+          [
+            6800,
+            8470
+          ],
+          [
+            5200,
+            8470
+          ]
+        ],
+        "top_z_mm": -300,
+        "thickness_mm": 600,
+        "piles": [
+          "pil-9",
+          "pil-10",
+          "pil-11"
+        ],
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "ftg-7",
+        "kind": "pile_cap",
+        "contour": [
+          [
+            8800,
+            6990
+          ],
+          [
+            10400,
+            6990
+          ],
+          [
+            10400,
+            8470
+          ],
+          [
+            8800,
+            8470
+          ]
+        ],
+        "top_z_mm": -300,
+        "thickness_mm": 600,
+        "piles": [
+          "pil-12",
+          "pil-13",
+          "pil-14"
+        ],
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "ftg-8",
+        "kind": "pile_cap",
+        "contour": [
+          [
+            11800,
+            7250
+          ],
+          [
+            13400,
+            7250
+          ],
+          [
+            13400,
+            7950
+          ],
+          [
+            11800,
+            7950
+          ]
+        ],
+        "top_z_mm": -300,
+        "thickness_mm": 600,
+        "piles": [
+          "pil-15",
+          "pil-16"
+        ],
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "ftg-9",
+        "kind": "pile_cap",
+        "contour": [
+          [
+            2650,
+            10850
+          ],
+          [
+            3350,
+            10850
+          ],
+          [
+            3350,
+            11550
+          ],
+          [
+            2650,
+            11550
+          ]
+        ],
+        "top_z_mm": -300,
+        "thickness_mm": 600,
+        "piles": [
+          "pil-17"
+        ],
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "ftg-10",
+        "kind": "pile_cap",
+        "contour": [
+          [
+            5200,
+            10850
+          ],
+          [
+            6800,
+            10850
+          ],
+          [
+            6800,
+            11550
+          ],
+          [
+            5200,
+            11550
+          ]
+        ],
+        "top_z_mm": -300,
+        "thickness_mm": 600,
+        "piles": [
+          "pil-18",
+          "pil-19"
+        ],
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "ftg-11",
+        "kind": "pile_cap",
+        "contour": [
+          [
+            8800,
+            10850
+          ],
+          [
+            10400,
+            10850
+          ],
+          [
+            10400,
+            11550
+          ],
+          [
+            8800,
+            11550
+          ]
+        ],
+        "top_z_mm": -300,
+        "thickness_mm": 600,
+        "piles": [
+          "pil-20",
+          "pil-21"
+        ],
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "ftg-12",
+        "kind": "pile_cap",
+        "contour": [
+          [
+            12250,
+            10850
+          ],
+          [
+            12950,
+            10850
+          ],
+          [
+            12950,
+            11550
+          ],
+          [
+            12250,
+            11550
+          ]
+        ],
+        "top_z_mm": -300,
+        "thickness_mm": 600,
+        "piles": [
+          "pil-22"
+        ],
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "ftg-13",
+        "kind": "grade_beam",
+        "a": {
+          "x": "grd-1",
+          "y": "grd-5"
+        },
+        "b": {
+          "x": "grd-2",
+          "y": "grd-5"
+        },
+        "top_z_mm": -300,
+        "section": "sec-3",
+        "piles": [],
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "ftg-14",
+        "kind": "grade_beam",
+        "a": {
+          "x": "grd-2",
+          "y": "grd-5"
+        },
+        "b": {
+          "x": "grd-3",
+          "y": "grd-5"
+        },
+        "top_z_mm": -300,
+        "section": "sec-3",
+        "piles": [],
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "ftg-15",
+        "kind": "grade_beam",
+        "a": {
+          "x": "grd-3",
+          "y": "grd-5"
+        },
+        "b": {
+          "x": "grd-4",
+          "y": "grd-5"
+        },
+        "top_z_mm": -300,
+        "section": "sec-3",
+        "piles": [],
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "ftg-16",
+        "kind": "grade_beam",
+        "a": {
+          "x": "grd-1",
+          "y": "grd-6"
+        },
+        "b": {
+          "x": "grd-2",
+          "y": "grd-6"
+        },
+        "top_z_mm": -300,
+        "section": "sec-3",
+        "piles": [],
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "ftg-17",
+        "kind": "grade_beam",
+        "a": {
+          "x": "grd-2",
+          "y": "grd-6"
+        },
+        "b": {
+          "x": "grd-3",
+          "y": "grd-6"
+        },
+        "top_z_mm": -300,
+        "section": "sec-3",
+        "piles": [],
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "ftg-18",
+        "kind": "grade_beam",
+        "a": {
+          "x": "grd-3",
+          "y": "grd-6"
+        },
+        "b": {
+          "x": "grd-4",
+          "y": "grd-6"
+        },
+        "top_z_mm": -300,
+        "section": "sec-3",
+        "piles": [],
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "ftg-19",
+        "kind": "grade_beam",
+        "a": {
+          "x": "grd-1",
+          "y": "grd-7"
+        },
+        "b": {
+          "x": "grd-2",
+          "y": "grd-7"
+        },
+        "top_z_mm": -300,
+        "section": "sec-3",
+        "piles": [],
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "ftg-20",
+        "kind": "grade_beam",
+        "a": {
+          "x": "grd-2",
+          "y": "grd-7"
+        },
+        "b": {
+          "x": "grd-3",
+          "y": "grd-7"
+        },
+        "top_z_mm": -300,
+        "section": "sec-3",
+        "piles": [],
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "ftg-21",
+        "kind": "grade_beam",
+        "a": {
+          "x": "grd-3",
+          "y": "grd-7"
+        },
+        "b": {
+          "x": "grd-4",
+          "y": "grd-7"
+        },
+        "top_z_mm": -300,
+        "section": "sec-3",
+        "piles": [],
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "ftg-22",
+        "kind": "grade_beam",
+        "a": {
+          "x": "grd-1",
+          "y": "grd-5"
+        },
+        "b": {
+          "x": "grd-1",
+          "y": "grd-6"
+        },
+        "top_z_mm": -300,
+        "section": "sec-3",
+        "piles": [],
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "ftg-23",
+        "kind": "grade_beam",
+        "a": {
+          "x": "grd-1",
+          "y": "grd-6"
+        },
+        "b": {
+          "x": "grd-1",
+          "y": "grd-7"
+        },
+        "top_z_mm": -300,
+        "section": "sec-3",
+        "piles": [],
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "ftg-24",
+        "kind": "grade_beam",
+        "a": {
+          "x": "grd-2",
+          "y": "grd-5"
+        },
+        "b": {
+          "x": "grd-2",
+          "y": "grd-6"
+        },
+        "top_z_mm": -300,
+        "section": "sec-3",
+        "piles": [],
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "ftg-25",
+        "kind": "grade_beam",
+        "a": {
+          "x": "grd-2",
+          "y": "grd-6"
+        },
+        "b": {
+          "x": "grd-2",
+          "y": "grd-7"
+        },
+        "top_z_mm": -300,
+        "section": "sec-3",
+        "piles": [],
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "ftg-26",
+        "kind": "grade_beam",
+        "a": {
+          "x": "grd-3",
+          "y": "grd-5"
+        },
+        "b": {
+          "x": "grd-3",
+          "y": "grd-6"
+        },
+        "top_z_mm": -300,
+        "section": "sec-3",
+        "piles": [],
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "ftg-27",
+        "kind": "grade_beam",
+        "a": {
+          "x": "grd-3",
+          "y": "grd-6"
+        },
+        "b": {
+          "x": "grd-3",
+          "y": "grd-7"
+        },
+        "top_z_mm": -300,
+        "section": "sec-3",
+        "piles": [],
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "ftg-28",
+        "kind": "grade_beam",
+        "a": {
+          "x": "grd-4",
+          "y": "grd-5"
+        },
+        "b": {
+          "x": "grd-4",
+          "y": "grd-6"
+        },
+        "top_z_mm": -300,
+        "section": "sec-3",
+        "piles": [],
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "ftg-29",
+        "kind": "grade_beam",
+        "a": {
+          "x": "grd-4",
+          "y": "grd-6"
+        },
+        "b": {
+          "x": "grd-4",
+          "y": "grd-7"
+        },
+        "top_z_mm": -300,
+        "section": "sec-3",
+        "piles": [],
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      }
+    ],
+    "piles": [
+      {
+        "id": "pil-1",
+        "x_mm": 3000,
+        "y_mm": 4000,
+        "head_z_mm": -850,
+        "length_mm": 6000,
+        "section": "sec-4",
+        "material": "mat-1",
+        "cap": "ftg-1",
+        "column": "col-1",
+        "borehole": "bh-1",
+        "install_design": "driven",
+        "k_v_kn_per_mm": {
+          "value": 30,
+          "source": {
+            "kind": "assumption",
+            "reason": "образец: значение задано вручную"
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 3,
+          "source": {
+            "kind": "assumption",
+            "reason": "образец: значение задано вручную"
+          }
+        },
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "pil-2",
+        "x_mm": 5550,
+        "y_mm": 4000,
+        "head_z_mm": -850,
+        "length_mm": 6000,
+        "section": "sec-4",
+        "material": "mat-1",
+        "cap": "ftg-2",
+        "column": "col-2",
+        "borehole": "bh-1",
+        "install_design": "driven",
+        "k_v_kn_per_mm": {
+          "value": 30,
+          "source": {
+            "kind": "assumption",
+            "reason": "образец: значение задано вручную"
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 3,
+          "source": {
+            "kind": "assumption",
+            "reason": "образец: значение задано вручную"
+          }
+        },
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "pil-3",
+        "x_mm": 6450,
+        "y_mm": 4000,
+        "head_z_mm": -850,
+        "length_mm": 6000,
+        "section": "sec-4",
+        "material": "mat-1",
+        "cap": "ftg-2",
+        "column": "col-2",
+        "borehole": "bh-1",
+        "install_design": "driven",
+        "k_v_kn_per_mm": {
+          "value": 30,
+          "source": {
+            "kind": "assumption",
+            "reason": "образец: значение задано вручную"
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 3,
+          "source": {
+            "kind": "assumption",
+            "reason": "образец: значение задано вручную"
+          }
+        },
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "pil-4",
+        "x_mm": 9150,
+        "y_mm": 4000,
+        "head_z_mm": -850,
+        "length_mm": 6000,
+        "section": "sec-4",
+        "material": "mat-1",
+        "cap": "ftg-3",
+        "column": "col-3",
+        "borehole": "bh-2",
+        "install_design": "driven",
+        "k_v_kn_per_mm": {
+          "value": 30,
+          "source": {
+            "kind": "assumption",
+            "reason": "образец: значение задано вручную"
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 3,
+          "source": {
+            "kind": "assumption",
+            "reason": "образец: значение задано вручную"
+          }
+        },
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "pil-5",
+        "x_mm": 10050,
+        "y_mm": 4000,
+        "head_z_mm": -850,
+        "length_mm": 6000,
+        "section": "sec-4",
+        "material": "mat-1",
+        "cap": "ftg-3",
+        "column": "col-3",
+        "borehole": "bh-2",
+        "install_design": "driven",
+        "k_v_kn_per_mm": {
+          "value": 30,
+          "source": {
+            "kind": "assumption",
+            "reason": "образец: значение задано вручную"
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 3,
+          "source": {
+            "kind": "assumption",
+            "reason": "образец: значение задано вручную"
+          }
+        },
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "pil-6",
+        "x_mm": 12600,
+        "y_mm": 4000,
+        "head_z_mm": -850,
+        "length_mm": 6000,
+        "section": "sec-4",
+        "material": "mat-1",
+        "cap": "ftg-4",
+        "column": "col-4",
+        "borehole": "bh-2",
+        "install_design": "driven",
+        "k_v_kn_per_mm": {
+          "value": 30,
+          "source": {
+            "kind": "assumption",
+            "reason": "образец: значение задано вручную"
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 3,
+          "source": {
+            "kind": "assumption",
+            "reason": "образец: значение задано вручную"
+          }
+        },
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "pil-7",
+        "x_mm": 2550,
+        "y_mm": 7600,
+        "head_z_mm": -850,
+        "length_mm": 6000,
+        "section": "sec-4",
+        "material": "mat-1",
+        "cap": "ftg-5",
+        "column": "col-5",
+        "borehole": "bh-1",
+        "install_design": "driven",
+        "k_v_kn_per_mm": {
+          "value": 30,
+          "source": {
+            "kind": "assumption",
+            "reason": "образец: значение задано вручную"
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 3,
+          "source": {
+            "kind": "assumption",
+            "reason": "образец: значение задано вручную"
+          }
+        },
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "pil-8",
+        "x_mm": 3450,
+        "y_mm": 7600,
+        "head_z_mm": -850,
+        "length_mm": 6000,
+        "section": "sec-4",
+        "material": "mat-1",
+        "cap": "ftg-5",
+        "column": "col-5",
+        "borehole": "bh-1",
+        "install_design": "driven",
+        "k_v_kn_per_mm": {
+          "value": 30,
+          "source": {
+            "kind": "assumption",
+            "reason": "образец: значение задано вручную"
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 3,
+          "source": {
+            "kind": "assumption",
+            "reason": "образец: значение задано вручную"
+          }
+        },
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "pil-9",
+        "x_mm": 5550,
+        "y_mm": 7340,
+        "head_z_mm": -850,
+        "length_mm": 6000,
+        "section": "sec-4",
+        "material": "mat-1",
+        "cap": "ftg-6",
+        "column": "col-6",
+        "borehole": "bh-3",
+        "install_design": "driven",
+        "k_v_kn_per_mm": {
+          "value": 30,
+          "source": {
+            "kind": "assumption",
+            "reason": "образец: значение задано вручную"
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 3,
+          "source": {
+            "kind": "assumption",
+            "reason": "образец: значение задано вручную"
+          }
+        },
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "pil-10",
+        "x_mm": 6450,
+        "y_mm": 7340,
+        "head_z_mm": -850,
+        "length_mm": 6000,
+        "section": "sec-4",
+        "material": "mat-1",
+        "cap": "ftg-6",
+        "column": "col-6",
+        "borehole": "bh-3",
+        "install_design": "driven",
+        "k_v_kn_per_mm": {
+          "value": 30,
+          "source": {
+            "kind": "assumption",
+            "reason": "образец: значение задано вручную"
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 3,
+          "source": {
+            "kind": "assumption",
+            "reason": "образец: значение задано вручную"
+          }
+        },
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "pil-11",
+        "x_mm": 6000,
+        "y_mm": 8120,
+        "head_z_mm": -850,
+        "length_mm": 6000,
+        "section": "sec-4",
+        "material": "mat-1",
+        "cap": "ftg-6",
+        "column": "col-6",
+        "borehole": "bh-3",
+        "install_design": "driven",
+        "k_v_kn_per_mm": {
+          "value": 30,
+          "source": {
+            "kind": "assumption",
+            "reason": "образец: значение задано вручную"
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 3,
+          "source": {
+            "kind": "assumption",
+            "reason": "образец: значение задано вручную"
+          }
+        },
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "pil-12",
+        "x_mm": 9150,
+        "y_mm": 7340,
+        "head_z_mm": -850,
+        "length_mm": 6000,
+        "section": "sec-4",
+        "material": "mat-1",
+        "cap": "ftg-7",
+        "column": "col-7",
+        "borehole": "bh-2",
+        "install_design": "driven",
+        "k_v_kn_per_mm": {
+          "value": 30,
+          "source": {
+            "kind": "assumption",
+            "reason": "образец: значение задано вручную"
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 3,
+          "source": {
+            "kind": "assumption",
+            "reason": "образец: значение задано вручную"
+          }
+        },
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "pil-13",
+        "x_mm": 10050,
+        "y_mm": 7340,
+        "head_z_mm": -850,
+        "length_mm": 6000,
+        "section": "sec-4",
+        "material": "mat-1",
+        "cap": "ftg-7",
+        "column": "col-7",
+        "borehole": "bh-2",
+        "install_design": "driven",
+        "k_v_kn_per_mm": {
+          "value": 30,
+          "source": {
+            "kind": "assumption",
+            "reason": "образец: значение задано вручную"
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 3,
+          "source": {
+            "kind": "assumption",
+            "reason": "образец: значение задано вручную"
+          }
+        },
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "pil-14",
+        "x_mm": 9600,
+        "y_mm": 8120,
+        "head_z_mm": -850,
+        "length_mm": 6000,
+        "section": "sec-4",
+        "material": "mat-1",
+        "cap": "ftg-7",
+        "column": "col-7",
+        "borehole": "bh-2",
+        "install_design": "driven",
+        "k_v_kn_per_mm": {
+          "value": 30,
+          "source": {
+            "kind": "assumption",
+            "reason": "образец: значение задано вручную"
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 3,
+          "source": {
+            "kind": "assumption",
+            "reason": "образец: значение задано вручную"
+          }
+        },
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "pil-15",
+        "x_mm": 12150,
+        "y_mm": 7600,
+        "head_z_mm": -850,
+        "length_mm": 6000,
+        "section": "sec-4",
+        "material": "mat-1",
+        "cap": "ftg-8",
+        "column": "col-8",
+        "borehole": "bh-2",
+        "install_design": "driven",
+        "k_v_kn_per_mm": {
+          "value": 30,
+          "source": {
+            "kind": "assumption",
+            "reason": "образец: значение задано вручную"
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 3,
+          "source": {
+            "kind": "assumption",
+            "reason": "образец: значение задано вручную"
+          }
+        },
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "pil-16",
+        "x_mm": 13050,
+        "y_mm": 7600,
+        "head_z_mm": -850,
+        "length_mm": 6000,
+        "section": "sec-4",
+        "material": "mat-1",
+        "cap": "ftg-8",
+        "column": "col-8",
+        "borehole": "bh-2",
+        "install_design": "driven",
+        "k_v_kn_per_mm": {
+          "value": 30,
+          "source": {
+            "kind": "assumption",
+            "reason": "образец: значение задано вручную"
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 3,
+          "source": {
+            "kind": "assumption",
+            "reason": "образец: значение задано вручную"
+          }
+        },
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "pil-17",
+        "x_mm": 3000,
+        "y_mm": 11200,
+        "head_z_mm": -850,
+        "length_mm": 6000,
+        "section": "sec-4",
+        "material": "mat-1",
+        "cap": "ftg-9",
+        "column": "col-9",
+        "borehole": "bh-3",
+        "install_design": "driven",
+        "k_v_kn_per_mm": {
+          "value": 30,
+          "source": {
+            "kind": "assumption",
+            "reason": "образец: значение задано вручную"
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 3,
+          "source": {
+            "kind": "assumption",
+            "reason": "образец: значение задано вручную"
+          }
+        },
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "pil-18",
+        "x_mm": 5550,
+        "y_mm": 11200,
+        "head_z_mm": -850,
+        "length_mm": 6000,
+        "section": "sec-4",
+        "material": "mat-1",
+        "cap": "ftg-10",
+        "column": "col-10",
+        "borehole": "bh-3",
+        "install_design": "driven",
+        "k_v_kn_per_mm": {
+          "value": 30,
+          "source": {
+            "kind": "assumption",
+            "reason": "образец: значение задано вручную"
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 3,
+          "source": {
+            "kind": "assumption",
+            "reason": "образец: значение задано вручную"
+          }
+        },
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "pil-19",
+        "x_mm": 6450,
+        "y_mm": 11200,
+        "head_z_mm": -850,
+        "length_mm": 6000,
+        "section": "sec-4",
+        "material": "mat-1",
+        "cap": "ftg-10",
+        "column": "col-10",
+        "borehole": "bh-3",
+        "install_design": "driven",
+        "k_v_kn_per_mm": {
+          "value": 30,
+          "source": {
+            "kind": "assumption",
+            "reason": "образец: значение задано вручную"
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 3,
+          "source": {
+            "kind": "assumption",
+            "reason": "образец: значение задано вручную"
+          }
+        },
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "pil-20",
+        "x_mm": 9150,
+        "y_mm": 11200,
+        "head_z_mm": -850,
+        "length_mm": 6000,
+        "section": "sec-4",
+        "material": "mat-1",
+        "cap": "ftg-11",
+        "column": "col-11",
+        "borehole": "bh-3",
+        "install_design": "driven",
+        "k_v_kn_per_mm": {
+          "value": 30,
+          "source": {
+            "kind": "assumption",
+            "reason": "образец: значение задано вручную"
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 3,
+          "source": {
+            "kind": "assumption",
+            "reason": "образец: значение задано вручную"
+          }
+        },
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "pil-21",
+        "x_mm": 10050,
+        "y_mm": 11200,
+        "head_z_mm": -850,
+        "length_mm": 6000,
+        "section": "sec-4",
+        "material": "mat-1",
+        "cap": "ftg-11",
+        "column": "col-11",
+        "borehole": "bh-3",
+        "install_design": "driven",
+        "k_v_kn_per_mm": {
+          "value": 30,
+          "source": {
+            "kind": "assumption",
+            "reason": "образец: значение задано вручную"
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 3,
+          "source": {
+            "kind": "assumption",
+            "reason": "образец: значение задано вручную"
+          }
+        },
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "pil-22",
+        "x_mm": 12600,
+        "y_mm": 11200,
+        "head_z_mm": -850,
+        "length_mm": 6000,
+        "section": "sec-4",
+        "material": "mat-1",
+        "cap": "ftg-12",
+        "column": "col-12",
+        "borehole": "bh-2",
+        "install_design": "driven",
+        "k_v_kn_per_mm": {
+          "value": 30,
+          "source": {
+            "kind": "assumption",
+            "reason": "образец: значение задано вручную"
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 3,
+          "source": {
+            "kind": "assumption",
+            "reason": "образец: значение задано вручную"
+          }
+        },
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      }
+    ]
+  },
+  "loads": {
+    "cases": []
+  },
+  "design_settings": {}
+}

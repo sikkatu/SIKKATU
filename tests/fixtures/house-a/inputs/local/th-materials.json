@@ -1,0 +1,29 @@
+{
+  "note": "Тестовые значения образца house-a, не данные Таиланда; формат уточняют PR 4.1 и 4.2.",
+  "source": "test",
+  "concrete": [
+    {
+      "grade": "fc' 240 ksc",
+      "fc_cylinder_mpa": 23.5,
+      "norm_class": "B25",
+      "density_kg_m3": 2500
+    }
+  ],
+  "rebar": [
+    {
+      "grade": "SD40",
+      "fy_min_mpa": 390,
+      "fu_min_mpa": 560,
+      "elongation_min_pct": 15,
+      "norm_class": "A400",
+      "density_kg_m3": 7850
+    }
+  ],
+  "masonry": [
+    {
+      "grade": "AAC block G2",
+      "norm_class": "D600",
+      "density_kg_m3": 600
+    }
+  ]
+}

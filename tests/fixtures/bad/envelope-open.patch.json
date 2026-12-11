@@ -1,0 +1,10 @@
+[
+  {
+    "op": "replace",
+    "path": "/arch/walls/0/b",
+    "value": [
+      5900,
+      4000
+    ]
+  }
+]

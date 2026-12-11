@@ -1,0 +1,7 @@
+[
+  {
+    "op": "replace",
+    "path": "/site/north_angle_deg/value",
+    "value": "NaN"
+  }
+]

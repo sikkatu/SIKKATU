@@ -1,12 +1,2905 @@
 {
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/sikkatu/SIKKATU/schema/project.schema.json",
-  "title": "Sikkatu project.json (placeholder of PR 1.1; types arrive in PR 1.3)",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Sikkatu project.json, schema 1.0.0",
+  "description": "The whole model, one `project.json`.",
   "type": "object",
   "properties": {
-    "schema_version": { "type": "string" },
-    "meta": { "type": "object" },
-    "blocks": { "type": "object" }
+    "arch": {
+      "$ref": "#/$defs/Arch"
+    },
+    "brief": {
+      "$ref": "#/$defs/Brief"
+    },
+    "design_settings": {
+      "$ref": "#/$defs/DesignSettings"
+    },
+    "geology": {
+      "$ref": "#/$defs/Geology"
+    },
+    "grid": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/GridAxis"
+      }
+    },
+    "hazards": {
+      "$ref": "#/$defs/Hazards"
+    },
+    "levels": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Level"
+      }
+    },
+    "lib": {
+      "$ref": "#/$defs/Lib"
+    },
+    "loads": {
+      "$ref": "#/$defs/Loads"
+    },
+    "meta": {
+      "$ref": "#/$defs/Meta"
+    },
+    "site": {
+      "$ref": "#/$defs/Site"
+    },
+    "struct": {
+      "$ref": "#/$defs/StructBlock"
+    }
   },
-  "required": ["schema_version", "meta"]
+  "additionalProperties": false,
+  "required": [
+    "meta",
+    "site",
+    "geology",
+    "hazards",
+    "brief",
+    "levels",
+    "grid",
+    "lib",
+    "arch",
+    "struct",
+    "loads",
+    "design_settings"
+  ],
+  "$defs": {
+    "Adjacency": {
+      "type": "object",
+      "properties": {
+        "rel": {
+          "$ref": "#/$defs/AdjacencyRule"
+        },
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "to": {
+          "$ref": "#/$defs/SpcId"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "to",
+        "rel",
+        "source"
+      ]
+    },
+    "AdjacencyRule": {
+      "type": "string",
+      "enum": [
+        "must",
+        "prefer",
+        "avoid"
+      ]
+    },
+    "AnyLevel": {
+      "type": "string",
+      "enum": [
+        "any"
+      ]
+    },
+    "Arch": {
+      "description": "The architecture: rooms, walls, openings, stairs, roofs.",
+      "type": "object",
+      "properties": {
+        "derived_from": {
+          "description": "`content_hash` of the brief the plan was built from.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sha256Hex"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "openings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Opening"
+          }
+        },
+        "roofs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Roof"
+          }
+        },
+        "spaces": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Space"
+          }
+        },
+        "stairs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Stair"
+          }
+        },
+        "walls": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Wall"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "spaces",
+        "walls",
+        "openings",
+        "stairs",
+        "roofs"
+      ]
+    },
+    "AreaRange": {
+      "type": "object",
+      "properties": {
+        "max": {
+          "$ref": "#/$defs/Real"
+        },
+        "min": {
+          "$ref": "#/$defs/Real"
+        },
+        "target": {
+          "$ref": "#/$defs/Real"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "min",
+        "target",
+        "max"
+      ]
+    },
+    "AsId": {
+      "type": "string",
+      "pattern": "^as-[1-9][0-9]*$"
+    },
+    "Assumption": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/AsId"
+        },
+        "impact": {
+          "$ref": "#/$defs/Impact"
+        },
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "text",
+        "impact",
+        "source"
+      ]
+    },
+    "Beam": {
+      "description": "A beam between two grid nodes: a floor beam at the floor of `level`, a roof beam at\nthe top of `level`.",
+      "type": "object",
+      "properties": {
+        "a": {
+          "$ref": "#/$defs/Node"
+        },
+        "b": {
+          "$ref": "#/$defs/Node"
+        },
+        "id": {
+          "$ref": "#/$defs/BemId"
+        },
+        "kind": {
+          "$ref": "#/$defs/BeamKind"
+        },
+        "level": {
+          "$ref": "#/$defs/LvlId"
+        },
+        "material": {
+          "$ref": "#/$defs/MatId"
+        },
+        "origin": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Origin"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "section": {
+          "$ref": "#/$defs/SecId"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "a",
+        "b",
+        "level",
+        "kind",
+        "section",
+        "material"
+      ]
+    },
+    "BeamKind": {
+      "type": "string",
+      "enum": [
+        "floor",
+        "roof",
+        "lintel"
+      ]
+    },
+    "BemId": {
+      "type": "string",
+      "pattern": "^bem-[1-9][0-9]*$"
+    },
+    "BhId": {
+      "type": "string",
+      "pattern": "^bh-[1-9][0-9]*$"
+    },
+    "Borehole": {
+      "type": "object",
+      "properties": {
+        "end_mm": {
+          "$ref": "#/$defs/Mm"
+        },
+        "ground_z_mm": {
+          "$ref": "#/$defs/Mm"
+        },
+        "gwt_depth_mm": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Mm"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id": {
+          "$ref": "#/$defs/BhId"
+        },
+        "lat": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Real"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "lon": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Real"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "origin": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Origin"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "samples": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Sample"
+          }
+        },
+        "x_mm": {
+          "$ref": "#/$defs/Mm"
+        },
+        "y_mm": {
+          "$ref": "#/$defs/Mm"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "x_mm",
+        "y_mm",
+        "ground_z_mm",
+        "end_mm",
+        "samples"
+      ]
+    },
+    "Brief": {
+      "description": "The program of the house. Every value is a fact with its source.",
+      "type": "object",
+      "properties": {
+        "assumptions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Assumption"
+          }
+        },
+        "budget": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Fact_of_Budget"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "entry_side": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Fact_of_Side"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "features": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Fact_of_string"
+          }
+        },
+        "footprint": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Fact_of_Footprint"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "levels_count": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Fact_of_uint8"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "open_questions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/OpenQuestion"
+          }
+        },
+        "program": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ProgramRoom"
+          }
+        },
+        "roof": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Fact_of_RoofWish"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "structure": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Fact_of_StructureSystem"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "style": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Fact_of_string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "program",
+        "features",
+        "assumptions",
+        "open_questions"
+      ]
+    },
+    "Budget": {
+      "type": "object",
+      "properties": {
+        "currency": {
+          "type": "string"
+        },
+        "per_m2": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Real"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "total": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Real"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "currency"
+      ]
+    },
+    "ColId": {
+      "type": "string",
+      "pattern": "^col-[1-9][0-9]*$"
+    },
+    "Column": {
+      "description": "A column at a grid node, from `bottom_z_mm` to `top_z_mm`; turned 0 or 90 degrees.",
+      "type": "object",
+      "properties": {
+        "bottom_z_mm": {
+          "$ref": "#/$defs/Mm"
+        },
+        "id": {
+          "$ref": "#/$defs/ColId"
+        },
+        "material": {
+          "$ref": "#/$defs/MatId"
+        },
+        "node": {
+          "$ref": "#/$defs/Node"
+        },
+        "origin": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Origin"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "rotation_deg": {
+          "type": "integer",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0
+        },
+        "section": {
+          "$ref": "#/$defs/SecId"
+        },
+        "top_z_mm": {
+          "$ref": "#/$defs/Mm"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "node",
+        "bottom_z_mm",
+        "top_z_mm",
+        "section",
+        "material",
+        "rotation_deg"
+      ]
+    },
+    "Deg": {
+      "description": "Degrees.",
+      "type": "number"
+    },
+    "DesignSettings": {
+      "description": "Settings of the design and manual choices of the engineer.",
+      "type": "object",
+      "properties": {
+        "foundation": {
+          "description": "The foundation the user asked for; it overrides the automatic choice.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FoundationKind"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "Fact_of_AreaRange": {
+      "description": "A value with its source.",
+      "type": "object",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "value": {
+          "$ref": "#/$defs/AreaRange"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "source"
+      ]
+    },
+    "Fact_of_Array_of_Mm": {
+      "description": "A value with its source.",
+      "type": "object",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "value": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Mm"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "source"
+      ]
+    },
+    "Fact_of_Array_of_Xy": {
+      "description": "A value with its source.",
+      "type": "object",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "value": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Xy"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "source"
+      ]
+    },
+    "Fact_of_Budget": {
+      "description": "A value with its source.",
+      "type": "object",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "value": {
+          "$ref": "#/$defs/Budget"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "source"
+      ]
+    },
+    "Fact_of_Deg": {
+      "description": "A value with its source.",
+      "type": "object",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "value": {
+          "$ref": "#/$defs/Deg"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "source"
+      ]
+    },
+    "Fact_of_Footprint": {
+      "description": "A value with its source.",
+      "type": "object",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "value": {
+          "$ref": "#/$defs/Footprint"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "source"
+      ]
+    },
+    "Fact_of_Mm": {
+      "description": "A value with its source.",
+      "type": "object",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "value": {
+          "$ref": "#/$defs/Mm"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "source"
+      ]
+    },
+    "Fact_of_Real": {
+      "description": "A value with its source.",
+      "type": "object",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "value": {
+          "$ref": "#/$defs/Real"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "source"
+      ]
+    },
+    "Fact_of_RoofWish": {
+      "description": "A value with its source.",
+      "type": "object",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "value": {
+          "$ref": "#/$defs/RoofWish"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "source"
+      ]
+    },
+    "Fact_of_Side": {
+      "description": "A value with its source.",
+      "type": "object",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "value": {
+          "$ref": "#/$defs/Side"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "source"
+      ]
+    },
+    "Fact_of_StructureSystem": {
+      "description": "A value with its source.",
+      "type": "object",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "value": {
+          "$ref": "#/$defs/StructureSystem"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "source"
+      ]
+    },
+    "Fact_of_UtmOrigin": {
+      "description": "A value with its source.",
+      "type": "object",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "value": {
+          "$ref": "#/$defs/UtmOrigin"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "source"
+      ]
+    },
+    "Fact_of_boolean": {
+      "description": "A value with its source.",
+      "type": "object",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "value": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "source"
+      ]
+    },
+    "Fact_of_string": {
+      "description": "A value with its source.",
+      "type": "object",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "source"
+      ]
+    },
+    "Fact_of_uint32": {
+      "description": "A value with its source.",
+      "type": "object",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "value": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "source"
+      ]
+    },
+    "Fact_of_uint8": {
+      "description": "A value with its source.",
+      "type": "object",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "value": {
+          "type": "integer",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "source"
+      ]
+    },
+    "Footing": {
+      "description": "A raft on piles, a pile cap or a grade beam. A raft and a pile cap have a contour,\na thickness and piles; a grade beam has two grid nodes and a section. Every kind\nhas its top level.",
+      "type": "object",
+      "properties": {
+        "a": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Node"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "b": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Node"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "contour": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/Xy"
+          }
+        },
+        "id": {
+          "$ref": "#/$defs/FtgId"
+        },
+        "kind": {
+          "$ref": "#/$defs/FootingKind"
+        },
+        "material": {
+          "$ref": "#/$defs/MatId"
+        },
+        "origin": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Origin"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "piles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PilId"
+          }
+        },
+        "section": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SecId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "thickness_mm": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Mm"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "top_z_mm": {
+          "$ref": "#/$defs/Mm"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "top_z_mm",
+        "piles",
+        "material"
+      ]
+    },
+    "FootingKind": {
+      "type": "string",
+      "enum": [
+        "raft",
+        "pile_cap",
+        "grade_beam"
+      ]
+    },
+    "Footprint": {
+      "type": "object",
+      "properties": {
+        "max_area_m2": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Real"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "max_side_mm": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Mm"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "shape": {
+          "$ref": "#/$defs/FootprintShape"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "shape"
+      ]
+    },
+    "FootprintShape": {
+      "type": "string",
+      "enum": [
+        "rect",
+        "L",
+        "any"
+      ]
+    },
+    "FoundationChoice": {
+      "description": "The rule (1 to 5) that chose the foundation and the reason in plain words.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/FoundationKind"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "rule": {
+          "type": "integer",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "rule",
+        "reason"
+      ]
+    },
+    "FoundationKind": {
+      "description": "The kind of foundation: a raft on piles or separate pile caps with grade beams.",
+      "type": "string",
+      "enum": [
+        "raft",
+        "pile_caps"
+      ]
+    },
+    "FtgId": {
+      "type": "string",
+      "pattern": "^ftg-[1-9][0-9]*$"
+    },
+    "GeoReport": {
+      "type": "object",
+      "properties": {
+        "date": {
+          "type": "string"
+        },
+        "engineer": {
+          "type": "string"
+        },
+        "file": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "lab": {
+          "type": "string"
+        },
+        "licence": {
+          "type": "string"
+        },
+        "site_text": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "lab",
+        "date",
+        "site_text",
+        "engineer",
+        "licence",
+        "file"
+      ]
+    },
+    "Geology": {
+      "description": "The transfer of the site investigation report (format `sikkatu-geology/2`).\nDepths are positive downwards from the borehole's ground level.",
+      "type": "object",
+      "properties": {
+        "boreholes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Borehole"
+          }
+        },
+        "piles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PileTable"
+          }
+        },
+        "recommendations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Recommendation"
+          }
+        },
+        "report": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GeoReport"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "shallow": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ShallowTable"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "boreholes",
+        "piles",
+        "shallow",
+        "recommendations"
+      ]
+    },
+    "GrdId": {
+      "type": "string",
+      "pattern": "^grd-[1-9][0-9]*$"
+    },
+    "GridAxis": {
+      "description": "A grid axis. `dir: x` is the line x = `pos_mm` (it runs along Y and `from_mm`,\n`to_mm` are y values); `dir: y` is the line y = `pos_mm`.",
+      "type": "object",
+      "properties": {
+        "dir": {
+          "$ref": "#/$defs/GridDir"
+        },
+        "from_mm": {
+          "$ref": "#/$defs/Mm"
+        },
+        "id": {
+          "$ref": "#/$defs/GrdId"
+        },
+        "label": {
+          "type": "string"
+        },
+        "origin": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Origin"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pos_mm": {
+          "$ref": "#/$defs/Mm"
+        },
+        "to_mm": {
+          "$ref": "#/$defs/Mm"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "dir",
+        "pos_mm",
+        "label",
+        "from_mm",
+        "to_mm"
+      ]
+    },
+    "GridDir": {
+      "type": "string",
+      "enum": [
+        "x",
+        "y"
+      ]
+    },
+    "Hazards": {
+      "description": "Wind, seismic and ground category of the site; filled when the site hazards arrive.",
+      "type": "object",
+      "additionalProperties": false
+    },
+    "Hemisphere": {
+      "type": "string",
+      "enum": [
+        "N",
+        "S"
+      ]
+    },
+    "Impact": {
+      "type": "string",
+      "enum": [
+        "high",
+        "low"
+      ]
+    },
+    "LayerValue": {
+      "type": "object",
+      "properties": {
+        "from_mm": {
+          "$ref": "#/$defs/Mm"
+        },
+        "to_mm": {
+          "$ref": "#/$defs/Mm"
+        },
+        "v": {
+          "$ref": "#/$defs/Real"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "from_mm",
+        "to_mm",
+        "v"
+      ]
+    },
+    "LcId": {
+      "type": "string",
+      "pattern": "^lc-[1-9][0-9]*$"
+    },
+    "Level": {
+      "description": "A storey: the floor level and the height from floor to floor.",
+      "type": "object",
+      "properties": {
+        "elevation_mm": {
+          "$ref": "#/$defs/Mm"
+        },
+        "height_mm": {
+          "$ref": "#/$defs/Mm"
+        },
+        "id": {
+          "$ref": "#/$defs/LvlId"
+        },
+        "name": {
+          "type": "string"
+        },
+        "origin": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Origin"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "elevation_mm",
+        "height_mm"
+      ]
+    },
+    "Lib": {
+      "description": "Materials, sections and types shared by elements.",
+      "type": "object",
+      "properties": {
+        "materials": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Material"
+          }
+        },
+        "opening_types": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/OpeningType"
+          }
+        },
+        "sections": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Section"
+          }
+        },
+        "wall_types": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WallType"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "materials",
+        "sections",
+        "wall_types",
+        "opening_types"
+      ]
+    },
+    "LoadCase": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/LcId"
+        },
+        "name": {
+          "type": "string"
+        },
+        "origin": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Origin"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name"
+      ]
+    },
+    "Loads": {
+      "description": "Load cases; the loads themselves arrive with the load builder.",
+      "type": "object",
+      "properties": {
+        "built_from": {
+          "description": "`content_hash` of the blocks and the norm package the loads were built from.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LoadsBuiltFrom"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cases": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LoadCase"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "cases"
+      ]
+    },
+    "LoadsBuiltFrom": {
+      "type": "object",
+      "properties": {
+        "arch": {
+          "$ref": "#/$defs/Sha256Hex"
+        },
+        "lib": {
+          "$ref": "#/$defs/Sha256Hex"
+        },
+        "norms": {
+          "$ref": "#/$defs/Sha256Hex"
+        },
+        "struct": {
+          "$ref": "#/$defs/Sha256Hex"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "struct",
+        "arch",
+        "lib",
+        "norms"
+      ]
+    },
+    "LvlId": {
+      "type": "string",
+      "pattern": "^lvl-[1-9][0-9]*$"
+    },
+    "MatId": {
+      "type": "string",
+      "pattern": "^mat-[1-9][0-9]*$"
+    },
+    "Material": {
+      "description": "A material: the local grade as written (cylinder strength, SD40) and the class of\nthe norm package it counts as.",
+      "type": "object",
+      "properties": {
+        "density_kg_m3": {
+          "$ref": "#/$defs/Real"
+        },
+        "grade": {
+          "type": "string"
+        },
+        "id": {
+          "$ref": "#/$defs/MatId"
+        },
+        "kind": {
+          "$ref": "#/$defs/MaterialKind"
+        },
+        "norm_class": {
+          "type": "string"
+        },
+        "origin": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Origin"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "grade",
+        "norm_class",
+        "density_kg_m3"
+      ]
+    },
+    "MaterialKind": {
+      "type": "string",
+      "enum": [
+        "concrete",
+        "rebar",
+        "masonry"
+      ]
+    },
+    "Meta": {
+      "description": "Project identity, versions and id counters.",
+      "type": "object",
+      "properties": {
+        "created_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "engine_version": {
+          "type": "string"
+        },
+        "next_id": {
+          "description": "The next free number for each id prefix; numbers of deleted elements are not\ngiven out again.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "format": "uint64",
+            "minimum": 0
+          }
+        },
+        "norm_package": {
+          "type": "string"
+        },
+        "rationale": {
+          "description": "SHA-256 of the current draft of the report's rationale (`inputs/blobs/<sha256>`).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sha256Hex"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "schema_version": {
+          "$ref": "#/$defs/SchemaVersion"
+        },
+        "solver_version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "title": {
+          "$ref": "#/$defs/Title"
+        },
+        "updated_at": {
+          "description": "`ts` of the last journal line that changed the model.",
+          "$ref": "#/$defs/Timestamp"
+        },
+        "uuid": {
+          "$ref": "#/$defs/Uuid"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "uuid",
+        "title",
+        "schema_version",
+        "created_at",
+        "updated_at",
+        "engine_version",
+        "norm_package",
+        "next_id"
+      ]
+    },
+    "Mm": {
+      "description": "Whole millimetres, at most 10,000,000 in magnitude.",
+      "type": "integer",
+      "maximum": 10000000,
+      "minimum": -10000000
+    },
+    "Node": {
+      "description": "A grid node: the crossing of an `x` axis and a `y` axis.",
+      "type": "object",
+      "properties": {
+        "x": {
+          "$ref": "#/$defs/GrdId"
+        },
+        "y": {
+          "$ref": "#/$defs/GrdId"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "x",
+        "y"
+      ]
+    },
+    "OpenQuestion": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/QId"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "text"
+      ]
+    },
+    "Opening": {
+      "description": "A door or window in a wall: `offset_mm` from the wall's end `a` along its axis to\nthe near jamb; sill and head from the floor.",
+      "type": "object",
+      "properties": {
+        "head_mm": {
+          "$ref": "#/$defs/Mm"
+        },
+        "host": {
+          "$ref": "#/$defs/WalId"
+        },
+        "id": {
+          "$ref": "#/$defs/OpnId"
+        },
+        "kind": {
+          "$ref": "#/$defs/OpeningKind"
+        },
+        "offset_mm": {
+          "$ref": "#/$defs/Mm"
+        },
+        "origin": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Origin"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sill_mm": {
+          "$ref": "#/$defs/Mm"
+        },
+        "type": {
+          "$ref": "#/$defs/OtpId"
+        },
+        "width_mm": {
+          "$ref": "#/$defs/Mm"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "host",
+        "kind",
+        "offset_mm",
+        "width_mm",
+        "sill_mm",
+        "head_mm",
+        "type"
+      ]
+    },
+    "OpeningKind": {
+      "type": "string",
+      "enum": [
+        "door",
+        "window"
+      ]
+    },
+    "OpeningType": {
+      "description": "A door or window type.",
+      "type": "object",
+      "properties": {
+        "height_mm": {
+          "$ref": "#/$defs/Mm"
+        },
+        "id": {
+          "$ref": "#/$defs/OtpId"
+        },
+        "kind": {
+          "$ref": "#/$defs/OpeningKind"
+        },
+        "name": {
+          "type": "string"
+        },
+        "origin": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Origin"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sill_mm": {
+          "$ref": "#/$defs/Mm"
+        },
+        "width_mm": {
+          "$ref": "#/$defs/Mm"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "kind",
+        "width_mm",
+        "height_mm",
+        "sill_mm"
+      ]
+    },
+    "OpnId": {
+      "type": "string",
+      "pattern": "^opn-[1-9][0-9]*$"
+    },
+    "Origin": {
+      "description": "The journal line that made an element and the rule that did; `rule` is `user` for a\ndirect request and `external` for an element that appeared in a hand edit.",
+      "type": "object",
+      "properties": {
+        "op": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 1
+        },
+        "rule": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "op",
+        "rule"
+      ]
+    },
+    "OtpId": {
+      "type": "string",
+      "pattern": "^otp-[1-9][0-9]*$"
+    },
+    "PageRef": {
+      "description": "A page of the report and a short quote.",
+      "type": "object",
+      "properties": {
+        "page": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "quote": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "page"
+      ]
+    },
+    "PilId": {
+      "type": "string",
+      "pattern": "^pil-[1-9][0-9]*$"
+    },
+    "Pile": {
+      "description": "A driven pile: head point, length, section, its cap, its column (`null` for a pile\nunder a wall), the borehole it was designed by and the spring stiffnesses of its head.",
+      "type": "object",
+      "properties": {
+        "borehole": {
+          "$ref": "#/$defs/BhId"
+        },
+        "cap": {
+          "$ref": "#/$defs/FtgId"
+        },
+        "column": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ColId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "head_z_mm": {
+          "$ref": "#/$defs/Mm"
+        },
+        "id": {
+          "$ref": "#/$defs/PilId"
+        },
+        "install_design": {
+          "$ref": "#/$defs/PileInstall"
+        },
+        "k_h_kn_per_mm": {
+          "$ref": "#/$defs/Fact_of_Real"
+        },
+        "k_v_kn_per_mm": {
+          "$ref": "#/$defs/Fact_of_Real"
+        },
+        "length_mm": {
+          "$ref": "#/$defs/Mm"
+        },
+        "material": {
+          "$ref": "#/$defs/MatId"
+        },
+        "origin": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Origin"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "section": {
+          "$ref": "#/$defs/SecId"
+        },
+        "x_mm": {
+          "$ref": "#/$defs/Mm"
+        },
+        "y_mm": {
+          "$ref": "#/$defs/Mm"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "x_mm",
+        "y_mm",
+        "head_z_mm",
+        "length_mm",
+        "section",
+        "material",
+        "cap",
+        "borehole",
+        "install_design",
+        "k_v_kn_per_mm",
+        "k_h_kn_per_mm"
+      ]
+    },
+    "PileInstall": {
+      "type": "string",
+      "enum": [
+        "driven",
+        "prebored"
+      ]
+    },
+    "PileTable": {
+      "description": "A pile capacity table of the report, in the report's units.",
+      "type": "object",
+      "properties": {
+        "borehole": {
+          "$ref": "#/$defs/BhId"
+        },
+        "concrete_t_m3": {
+          "$ref": "#/$defs/Real"
+        },
+        "friction_from_mm": {
+          "$ref": "#/$defs/Mm"
+        },
+        "fs_options": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Real"
+          }
+        },
+        "fs_t_per_m": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LayerValue"
+          }
+        },
+        "install": {
+          "$ref": "#/$defs/PileInstall"
+        },
+        "qb_t_m2": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TipValue"
+          }
+        },
+        "src": {
+          "$ref": "#/$defs/PageRef"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "borehole",
+        "install",
+        "friction_from_mm",
+        "fs_t_per_m",
+        "qb_t_m2",
+        "fs_options",
+        "concrete_t_m3",
+        "src"
+      ]
+    },
+    "ProgramLevel": {
+      "description": "The storey of a program room: 0 is the first floor, `any` lets the planner choose.",
+      "anyOf": [
+        {
+          "type": "integer",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0
+        },
+        {
+          "$ref": "#/$defs/AnyLevel"
+        }
+      ]
+    },
+    "ProgramRoom": {
+      "description": "A room of the program; the same `spc` id continues in `arch`.",
+      "type": "object",
+      "properties": {
+        "adjacent": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Adjacency"
+          }
+        },
+        "area_m2": {
+          "$ref": "#/$defs/Fact_of_AreaRange"
+        },
+        "daylight": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Fact_of_boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ensuite_of": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SpcId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id": {
+          "$ref": "#/$defs/SpcId"
+        },
+        "kind": {
+          "$ref": "#/$defs/RoomKind"
+        },
+        "level": {
+          "$ref": "#/$defs/ProgramLevel"
+        },
+        "min_width_mm": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Fact_of_Mm"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "name",
+        "level",
+        "area_m2",
+        "adjacent"
+      ]
+    },
+    "QId": {
+      "type": "string",
+      "pattern": "^q-[1-9][0-9]*$"
+    },
+    "Real": {
+      "description": "A finite number in the unit its field name gives.",
+      "type": "number"
+    },
+    "Recommendation": {
+      "description": "A recommendation of the report, word for word.",
+      "type": "object",
+      "properties": {
+        "page": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "text",
+        "page"
+      ]
+    },
+    "Rect": {
+      "description": "An axis-aligned rectangle by its lower-left and upper-right corners.",
+      "type": "object",
+      "properties": {
+        "max": {
+          "$ref": "#/$defs/Xy"
+        },
+        "min": {
+          "$ref": "#/$defs/Xy"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "min",
+        "max"
+      ]
+    },
+    "RofId": {
+      "type": "string",
+      "pattern": "^rof-[1-9][0-9]*$"
+    },
+    "Roof": {
+      "description": "A roof: shape and load only; the planes of its slopes with their corners.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RofId"
+        },
+        "kind": {
+          "$ref": "#/$defs/RoofKind"
+        },
+        "origin": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Origin"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "overhang_mm": {
+          "$ref": "#/$defs/Mm"
+        },
+        "planes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RoofPlane"
+          }
+        },
+        "slope_deg": {
+          "$ref": "#/$defs/Deg"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "slope_deg",
+        "overhang_mm",
+        "planes"
+      ]
+    },
+    "RoofKind": {
+      "type": "string",
+      "enum": [
+        "gable",
+        "hip",
+        "shed",
+        "flat"
+      ]
+    },
+    "RoofPlane": {
+      "type": "object",
+      "properties": {
+        "points": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Xyz"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "points"
+      ]
+    },
+    "RoofWish": {
+      "type": "object",
+      "properties": {
+        "slope_deg": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Deg"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "type": {
+          "$ref": "#/$defs/RoofWishKind"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type"
+      ]
+    },
+    "RoofWishKind": {
+      "type": "string",
+      "enum": [
+        "gable",
+        "hip",
+        "shed",
+        "flat",
+        "any"
+      ]
+    },
+    "RoomKind": {
+      "description": "Kinds of rooms.",
+      "type": "string",
+      "enum": [
+        "living",
+        "dining",
+        "kitchen",
+        "bedroom",
+        "bathroom",
+        "toilet",
+        "hall",
+        "corridor",
+        "stair",
+        "terrace",
+        "carport",
+        "storage",
+        "utility",
+        "office",
+        "other"
+      ]
+    },
+    "Sample": {
+      "description": "One sample of a borehole log. Lab values the report does not give are `null`.",
+      "type": "object",
+      "properties": {
+        "from_mm": {
+          "$ref": "#/$defs/Mm"
+        },
+        "gamma_kn_m3": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Real"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ll_pct": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Real"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "method": {
+          "type": "string"
+        },
+        "n": {
+          "description": "SPT blows per 300 mm.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "pen_mm": {
+          "description": "Penetration of a refusal such as 50/6''.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Mm"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pl_pct": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Real"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "src": {
+          "$ref": "#/$defs/PageRef"
+        },
+        "to_mm": {
+          "$ref": "#/$defs/Mm"
+        },
+        "uc_pocket_kpa": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Real"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "uscs": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "w_pct": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Real"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "from_mm",
+        "to_mm",
+        "method",
+        "src"
+      ]
+    },
+    "SchemaVersion": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+    "SecId": {
+      "type": "string",
+      "pattern": "^sec-[1-9][0-9]*$"
+    },
+    "Section": {
+      "description": "A cross-section; v1 has rectangles only.",
+      "type": "object",
+      "properties": {
+        "b_mm": {
+          "$ref": "#/$defs/Mm"
+        },
+        "h_mm": {
+          "$ref": "#/$defs/Mm"
+        },
+        "id": {
+          "$ref": "#/$defs/SecId"
+        },
+        "origin": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Origin"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "shape": {
+          "$ref": "#/$defs/SectionShape"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "shape",
+        "b_mm",
+        "h_mm"
+      ]
+    },
+    "SectionShape": {
+      "type": "string",
+      "enum": [
+        "rect"
+      ]
+    },
+    "Sha256Hex": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "ShallowTable": {
+      "description": "An allowable bearing pressure of the report for a shallow foundation.",
+      "type": "object",
+      "properties": {
+        "borehole": {
+          "$ref": "#/$defs/BhId"
+        },
+        "depth_mm": {
+          "$ref": "#/$defs/Mm"
+        },
+        "fs": {
+          "$ref": "#/$defs/Real"
+        },
+        "qa_t_m2": {
+          "$ref": "#/$defs/Real"
+        },
+        "src": {
+          "$ref": "#/$defs/PageRef"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "borehole",
+        "depth_mm",
+        "qa_t_m2",
+        "fs",
+        "src"
+      ]
+    },
+    "Side": {
+      "description": "A side of the project frame.",
+      "type": "string",
+      "enum": [
+        "N",
+        "E",
+        "S",
+        "W"
+      ]
+    },
+    "Site": {
+      "description": "The plot. Every value is a fact with its source.",
+      "type": "object",
+      "properties": {
+        "boundary": {
+          "description": "The plot contour, millimetres from the project origin; the closing side is implied.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Fact_of_Array_of_Xy"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ground_z_mm": {
+          "description": "The ground level against 0.000.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Fact_of_Mm"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "north_angle_deg": {
+          "description": "The angle of true north from the project Y axis, degrees.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Fact_of_Deg"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "road_edge": {
+          "description": "The side of the boundary along the road: side `i` runs from vertex `i` to `i + 1`.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Fact_of_uint32"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "setbacks": {
+          "description": "One setback per side of the boundary.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Fact_of_Array_of_Mm"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "utm_origin": {
+          "description": "The first vertex of the plot rounded to a whole UTM metre: the project origin.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Fact_of_UtmOrigin"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "Slab": {
+      "description": "A floor slab of `level`, its top at the floor level; holes for stairs.",
+      "type": "object",
+      "properties": {
+        "contour": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Xy"
+          }
+        },
+        "holes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StrId"
+          }
+        },
+        "id": {
+          "$ref": "#/$defs/SlbId"
+        },
+        "level": {
+          "$ref": "#/$defs/LvlId"
+        },
+        "material": {
+          "$ref": "#/$defs/MatId"
+        },
+        "origin": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Origin"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "span_type": {
+          "$ref": "#/$defs/SpanType"
+        },
+        "thickness_mm": {
+          "$ref": "#/$defs/Mm"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "level",
+        "contour",
+        "thickness_mm",
+        "span_type",
+        "holes",
+        "material"
+      ]
+    },
+    "SlbId": {
+      "type": "string",
+      "pattern": "^slb-[1-9][0-9]*$"
+    },
+    "Source": {
+      "description": "Where a fact came from; `kind` selects the fields.",
+      "oneOf": [
+        {
+          "description": "The user said it: the journal line and the words.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "user"
+            },
+            "op": {
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 1
+            },
+            "quote": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "op",
+            "quote"
+          ]
+        },
+        {
+          "description": "Taken from a sketch: the file and the DXF handle.",
+          "type": "object",
+          "properties": {
+            "file": {
+              "type": "string"
+            },
+            "handle": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "sketch"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "file",
+            "handle"
+          ]
+        },
+        {
+          "description": "Taken from a file of the user: the file and a JSON Pointer into it.",
+          "type": "object",
+          "properties": {
+            "file": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "file"
+            },
+            "pointer": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "file",
+            "pointer"
+          ]
+        },
+        {
+          "description": "A default from the data of the program: the key under `data/defaults/`.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "default"
+            },
+            "rule": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "rule"
+          ]
+        },
+        {
+          "description": "An assumption of the agent the user has not answered yet.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "assumption"
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "reason"
+          ]
+        },
+        {
+          "description": "Computed from other fields: their paths.",
+          "type": "object",
+          "properties": {
+            "from": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "kind": {
+              "type": "string",
+              "const": "derived"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "from"
+          ]
+        }
+      ]
+    },
+    "Space": {
+      "description": "A room. The contour runs along wall axes; `net_area_m2` is by the inner faces.\n`open_sides` are the sides without walls (a terrace, a carport).",
+      "type": "object",
+      "properties": {
+        "contour": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Xy"
+          }
+        },
+        "id": {
+          "$ref": "#/$defs/SpcId"
+        },
+        "kind": {
+          "$ref": "#/$defs/RoomKind"
+        },
+        "level": {
+          "$ref": "#/$defs/LvlId"
+        },
+        "name": {
+          "type": "string"
+        },
+        "net_area_m2": {
+          "$ref": "#/$defs/Real"
+        },
+        "open_sides": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0
+          }
+        },
+        "origin": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Origin"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "level",
+        "kind",
+        "name",
+        "contour",
+        "net_area_m2",
+        "open_sides"
+      ]
+    },
+    "SpanType": {
+      "type": "string",
+      "enum": [
+        "one_way",
+        "two_way"
+      ]
+    },
+    "SpcId": {
+      "type": "string",
+      "pattern": "^spc-[1-9][0-9]*$"
+    },
+    "Stair": {
+      "description": "A stair between two levels inside a rectangle. The riser height is not stored: it\nis the storey height divided by `risers`.",
+      "type": "object",
+      "properties": {
+        "from": {
+          "$ref": "#/$defs/LvlId"
+        },
+        "id": {
+          "$ref": "#/$defs/StrId"
+        },
+        "kind": {
+          "$ref": "#/$defs/StairKind"
+        },
+        "origin": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Origin"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "rect": {
+          "$ref": "#/$defs/Rect"
+        },
+        "risers": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "to": {
+          "$ref": "#/$defs/LvlId"
+        },
+        "tread_mm": {
+          "$ref": "#/$defs/Mm"
+        },
+        "width_mm": {
+          "$ref": "#/$defs/Mm"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "from",
+        "to",
+        "kind",
+        "rect",
+        "risers",
+        "tread_mm",
+        "width_mm"
+      ]
+    },
+    "StairKind": {
+      "type": "string",
+      "enum": [
+        "straight",
+        "u_shape"
+      ]
+    },
+    "StrId": {
+      "type": "string",
+      "pattern": "^str-[1-9][0-9]*$"
+    },
+    "StructBlock": {
+      "description": "The frame and the foundation.",
+      "type": "object",
+      "properties": {
+        "beams": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Beam"
+          }
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Column"
+          }
+        },
+        "derived_from": {
+          "description": "`content_hash` of the blocks the frame was derived from.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StructDerivedFrom"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "footings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Footing"
+          }
+        },
+        "foundation_choice": {
+          "description": "Which foundation was chosen and why.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FoundationChoice"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "piles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Pile"
+          }
+        },
+        "slabs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Slab"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "columns",
+        "beams",
+        "slabs",
+        "footings",
+        "piles"
+      ]
+    },
+    "StructDerivedFrom": {
+      "type": "object",
+      "properties": {
+        "arch": {
+          "$ref": "#/$defs/Sha256Hex"
+        },
+        "geology": {
+          "$ref": "#/$defs/Sha256Hex"
+        },
+        "grid": {
+          "$ref": "#/$defs/Sha256Hex"
+        },
+        "levels": {
+          "$ref": "#/$defs/Sha256Hex"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "arch",
+        "grid",
+        "levels",
+        "geology"
+      ]
+    },
+    "StructureSystem": {
+      "description": "The structural system; v1 has one.",
+      "type": "string",
+      "enum": [
+        "rc_frame"
+      ]
+    },
+    "Timestamp": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+    },
+    "TipValue": {
+      "type": "object",
+      "properties": {
+        "tip_mm": {
+          "$ref": "#/$defs/Mm"
+        },
+        "v": {
+          "$ref": "#/$defs/Real"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "tip_mm",
+        "v"
+      ]
+    },
+    "Title": {
+      "type": "string",
+      "maxLength": 80
+    },
+    "UtmOrigin": {
+      "description": "The project origin in UTM.",
+      "type": "object",
+      "properties": {
+        "east_mm": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "hemisphere": {
+          "$ref": "#/$defs/Hemisphere"
+        },
+        "north_mm": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "zone": {
+          "type": "integer",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "zone",
+        "hemisphere",
+        "east_mm",
+        "north_mm"
+      ]
+    },
+    "Uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "WalId": {
+      "type": "string",
+      "pattern": "^wal-[1-9][0-9]*$"
+    },
+    "Wall": {
+      "description": "A wall: its axis from `a` to `b` on its level, from the floor up `height_mm`.\nIn v1 every wall is infill of the frame, so `load_bearing` is false.",
+      "type": "object",
+      "properties": {
+        "a": {
+          "$ref": "#/$defs/Xy"
+        },
+        "b": {
+          "$ref": "#/$defs/Xy"
+        },
+        "external": {
+          "type": "boolean"
+        },
+        "height_mm": {
+          "$ref": "#/$defs/Mm"
+        },
+        "id": {
+          "$ref": "#/$defs/WalId"
+        },
+        "level": {
+          "$ref": "#/$defs/LvlId"
+        },
+        "load_bearing": {
+          "type": "boolean"
+        },
+        "origin": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Origin"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "type": {
+          "$ref": "#/$defs/WtpId"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "level",
+        "a",
+        "b",
+        "type",
+        "height_mm",
+        "external",
+        "load_bearing"
+      ]
+    },
+    "WallType": {
+      "description": "A wall type: an infill wall of the frame. `infill_gap` is true when the infill is\nseparated from the frame by a gap (it changes the seismic factors).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/WtpId"
+        },
+        "infill_gap": {
+          "type": "boolean"
+        },
+        "material": {
+          "$ref": "#/$defs/MatId"
+        },
+        "name": {
+          "type": "string"
+        },
+        "origin": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Origin"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "thickness_mm": {
+          "$ref": "#/$defs/Mm"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "thickness_mm",
+        "material",
+        "infill_gap"
+      ]
+    },
+    "WtpId": {
+      "type": "string",
+      "pattern": "^wtp-[1-9][0-9]*$"
+    },
+    "Xy": {
+      "description": "A point in plan: `[x, y]` in millimetres from the project origin.",
+      "type": "array",
+      "maxItems": 2,
+      "minItems": 2,
+      "prefixItems": [
+        {
+          "$ref": "#/$defs/Mm"
+        },
+        {
+          "$ref": "#/$defs/Mm"
+        }
+      ]
+    },
+    "Xyz": {
+      "description": "A point in space: `[x, y, z]` in millimetres; z is up from the level 0.000.",
+      "type": "array",
+      "maxItems": 3,
+      "minItems": 3,
+      "prefixItems": [
+        {
+          "$ref": "#/$defs/Mm"
+        },
+        {
+          "$ref": "#/$defs/Mm"
+        },
+        {
+          "$ref": "#/$defs/Mm"
+        }
+      ]
+    }
+  }
 }

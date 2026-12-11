@@ -1,0 +1,18 @@
+{
+  "note": "Тестовые значения образца house-a, не данные Таиланда; формат уточняют PR 4.1 и 4.2.",
+  "source": "test",
+  "piles": [
+    {
+      "section_mm": 300,
+      "lengths_mm": [
+        6000,
+        7500,
+        9000
+      ],
+      "max_length_mm": 24000,
+      "joint": "welded steel plate",
+      "concrete": "fc' 400 ksc",
+      "rebar": "4-DB12, SD40"
+    }
+  ]
+}

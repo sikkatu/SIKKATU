@@ -7,6 +7,15 @@ description = "project.json block types, canonical serialization, model_hash, Is
 
 [dependencies]
 sikkatu-geom.workspace = true
+schemars = "1.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_path_to_error = "0.1"
+sha2 = "0.11"
+ryu = "1"
+
+[dev-dependencies]
+proptest = "1"
 
 [lints]
 workspace = true

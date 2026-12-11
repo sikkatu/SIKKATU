@@ -1,0 +1,997 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! The checks of the model group: is the file correct data. Schema and ranges, ids and
+//! origins, references, finite numbers, positive sizes, storey bands, closed contours
+//! without self-intersections, openings inside their walls, a closed ring of external
+//! walls on every level. Whether architecture and frame agree (a wall on a support, a
+//! column down to the foundation) is for the checks of `sikkatu-verify`.
+//!
+//! Ported from HarnessBIM `verify/proofs.py` 28-131: finite coordinates, positive
+//! extents, storey bands, envelope closure (`_envelope_closure`) and space area.
+//! Messages name places as `<id>.<field>` or as a JSON Pointer and state numbers in
+//! millimetres with field names, so the Russian templates read the same everywhere.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::OnceLock;
+
+use serde::Serialize;
+use serde_json::Value;
+
+use crate::canonical::from_json_str;
+use crate::ids::split_id;
+use crate::issue::{sort_issues, Code, Issue};
+use crate::model::*;
+use crate::units::{poly, Mm, Xy, NOT_FINITE};
+
+/// Tolerances of the checks themselves (`data/tolerances.json`): practice, not a norm.
+#[derive(Clone, Copy, Debug, serde::Deserialize)]
+pub struct Tolerances {
+    pub overlap_mm: i64,
+    pub closure_mm: i64,
+}
+
+/// The tolerances, read once.
+pub fn tolerances() -> Tolerances {
+    #[derive(serde::Deserialize)]
+    struct File {
+        #[allow(dead_code)]
+        note: String,
+        overlap_mm: i64,
+        closure_mm: i64,
+    }
+    static T: OnceLock<Tolerances> = OnceLock::new();
+    *T.get_or_init(|| {
+        let f: File = serde_json::from_str(include_str!("../../data/tolerances.json"))
+            .expect("data/tolerances.json has note, overlap_mm, closure_mm");
+        Tolerances {
+            overlap_mm: f.overlap_mm,
+            closure_mm: f.closure_mm,
+        }
+    })
+}
+
+/// Reads and checks a `project.json` text.
+pub fn validate_text(text: &str) -> Vec<Issue> {
+    match from_json_str(text) {
+        Ok(p) => validate(&p),
+        Err(i) => vec![i],
+    }
+}
+
+/// The findings of the model group, in report order.
+pub fn validate(p: &Project) -> Vec<Issue> {
+    let elems = elements(p);
+    let mut out = Vec::new();
+    check_finite(p, &elems, &mut out);
+    check_ids(p, &elems, &mut out);
+    check_refs(p, &elems, &mut out);
+    check_ranges(p, &mut out);
+    check_sizes(p, &mut out);
+    check_levels(p, &mut out);
+    check_contours(p, &mut out);
+    check_openings(p, &mut out);
+    check_envelope(p, &mut out);
+    sort_issues(&mut out);
+    out
+}
+
+// ------------------------------------------------------------------ elements
+
+/// One element of the model as the checks see it.
+struct Elem {
+    id: String,
+    pointer: String,
+    has_origin: bool,
+    not_finite: bool,
+}
+
+fn not_finite<T: Serialize>(v: &T) -> bool {
+    matches!(serde_json::to_value(v), Err(e) if e.to_string().contains(NOT_FINITE))
+}
+
+fn push_all<T: Serialize>(
+    out: &mut Vec<Elem>,
+    coll: &str,
+    items: &[T],
+    id: impl Fn(&T) -> &str,
+    origin: impl Fn(&T) -> bool,
+) {
+    for (i, it) in items.iter().enumerate() {
+        out.push(Elem {
+            id: id(it).to_string(),
+            pointer: format!("{coll}/{i}"),
+            has_origin: origin(it),
+            not_finite: not_finite(it),
+        });
+    }
+}
+
+/// Every element in the order of the file.
+fn elements(p: &Project) -> Vec<Elem> {
+    let mut v = Vec::new();
+    push_all(
+        &mut v,
+        "/geology/boreholes",
+        &p.geology.boreholes,
+        |e| e.id.as_str(),
+        |e| e.origin.is_some(),
+    );
+    push_all(
+        &mut v,
+        "/levels",
+        &p.levels,
+        |e| e.id.as_str(),
+        |e| e.origin.is_some(),
+    );
+    push_all(
+        &mut v,
+        "/grid",
+        &p.grid,
+        |e| e.id.as_str(),
+        |e| e.origin.is_some(),
+    );
+    push_all(
+        &mut v,
+        "/lib/materials",
+        &p.lib.materials,
+        |e| e.id.as_str(),
+        |e| e.origin.is_some(),
+    );
+    push_all(
+        &mut v,
+        "/lib/sections",
+        &p.lib.sections,
+        |e| e.id.as_str(),
+        |e| e.origin.is_some(),
+    );
+    push_all(
+        &mut v,
+        "/lib/wall_types",
+        &p.lib.wall_types,
+        |e| e.id.as_str(),
+        |e| e.origin.is_some(),
+    );
+    push_all(
+        &mut v,
+        "/lib/opening_types",
+        &p.lib.opening_types,
+        |e| e.id.as_str(),
+        |e| e.origin.is_some(),
+    );
+    push_all(
+        &mut v,
+        "/arch/spaces",
+        &p.arch.spaces,
+        |e| e.id.as_str(),
+        |e| e.origin.is_some(),
+    );
+    push_all(
+        &mut v,
+        "/arch/walls",
+        &p.arch.walls,
+        |e| e.id.as_str(),
+        |e| e.origin.is_some(),
+    );
+    push_all(
+        &mut v,
+        "/arch/openings",
+        &p.arch.openings,
+        |e| e.id.as_str(),
+        |e| e.origin.is_some(),
+    );
+    push_all(
+        &mut v,
+        "/arch/stairs",
+        &p.arch.stairs,
+        |e| e.id.as_str(),
+        |e| e.origin.is_some(),
+    );
+    push_all(
+        &mut v,
+        "/arch/roofs",
+        &p.arch.roofs,
+        |e| e.id.as_str(),
+        |e| e.origin.is_some(),
+    );
+    let s = &p.structure;
+    push_all(
+        &mut v,
+        "/struct/columns",
+        &s.columns,
+        |e| e.id.as_str(),
+        |e| e.origin.is_some(),
+    );
+    push_all(
+        &mut v,
+        "/struct/beams",
+        &s.beams,
+        |e| e.id.as_str(),
+        |e| e.origin.is_some(),
+    );
+    push_all(
+        &mut v,
+        "/struct/slabs",
+        &s.slabs,
+        |e| e.id.as_str(),
+        |e| e.origin.is_some(),
+    );
+    push_all(
+        &mut v,
+        "/struct/footings",
+        &s.footings,
+        |e| e.id.as_str(),
+        |e| e.origin.is_some(),
+    );
+    push_all(
+        &mut v,
+        "/struct/piles",
+        &s.piles,
+        |e| e.id.as_str(),
+        |e| e.origin.is_some(),
+    );
+    push_all(
+        &mut v,
+        "/loads/cases",
+        &p.loads.cases,
+        |e| e.id.as_str(),
+        |e| e.origin.is_some(),
+    );
+    v
+}
+
+fn issue(code: Code, ids: &[&str], params: &[(&str, String)]) -> Issue {
+    Issue::new(code, ids.iter().map(|s| s.to_string()).collect(), params)
+}
+
+// ------------------------------------------------------------------ finite numbers
+
+fn check_finite(p: &Project, elems: &[Elem], out: &mut Vec<Issue>) {
+    for e in elems.iter().filter(|e| e.not_finite) {
+        out.push(
+            issue(Code::CoordNotFinite, &[&e.id], &[("where", e.id.clone())])
+                .with_data("path", Value::String(e.pointer.clone())),
+        );
+    }
+    let blocks: [(&str, bool); 6] = [
+        ("/site", not_finite(&p.site)),
+        ("/brief", not_finite(&p.brief)),
+        ("/geology/piles", not_finite(&p.geology.piles)),
+        ("/geology/shallow", not_finite(&p.geology.shallow)),
+        ("/hazards", not_finite(&p.hazards)),
+        ("/design_settings", not_finite(&p.design_settings)),
+    ];
+    for (pointer, bad) in blocks {
+        if bad {
+            out.push(
+                issue(Code::CoordNotFinite, &[], &[("where", pointer.to_string())])
+                    .with_data("path", Value::String(pointer.to_string())),
+            );
+        }
+    }
+}
+
+// ------------------------------------------------------------------ ids and origins
+
+fn check_ids(p: &Project, elems: &[Elem], out: &mut Vec<Issue>) {
+    let mut count: BTreeMap<&str, usize> = BTreeMap::new();
+    for e in elems {
+        *count.entry(e.id.as_str()).or_default() += 1;
+    }
+    for (id, n) in &count {
+        if *n > 1 {
+            out.push(issue(Code::IdDuplicate, &[id], &[("count", n.to_string())]));
+        }
+    }
+    for e in elems.iter().filter(|e| !e.has_origin) {
+        out.push(
+            issue(Code::OriginMissing, &[&e.id], &[])
+                .with_data("path", Value::String(format!("{}/origin", e.pointer))),
+        );
+    }
+    // Counters: a known prefix, above every number in use.
+    for prefix in p.meta.next_id.keys() {
+        if !crate::ids::PREFIXES.contains(&prefix.as_str()) {
+            let at = format!("/meta/next_id/{prefix}");
+            out.push(schema(&[], &at, "unknown id prefix"));
+        }
+    }
+    let mut reported = BTreeSet::new();
+    for e in elems {
+        if let Some((prefix, n)) = split_id(&e.id) {
+            let next = p.meta.next_id.get(prefix).copied().unwrap_or(0);
+            if next <= n && reported.insert(prefix.to_string()) {
+                let at = format!("/meta/next_id/{prefix}");
+                let why = format!("next_id {next} is not above {} in use", e.id);
+                out.push(schema(&[&e.id], &at, &why));
+            }
+        }
+    }
+}
+
+fn schema(ids: &[&str], pointer: &str, reason: &str) -> Issue {
+    issue(
+        Code::SchemaInvalid,
+        ids,
+        &[
+            ("where", pointer.to_string()),
+            ("reason", reason.to_string()),
+        ],
+    )
+    .with_data("path", Value::String(pointer.to_string()))
+}
+
+// ------------------------------------------------------------------ references
+
+struct Refs<'a> {
+    ids: BTreeSet<&'a str>,
+    out: &'a mut Vec<Issue>,
+}
+
+impl Refs<'_> {
+    fn need(&mut self, owner: &str, field: &str, target: &str) {
+        if !self.ids.contains(target) {
+            self.out.push(issue(
+                Code::RefMissing,
+                &[owner],
+                &[
+                    ("where", format!("{owner}.{field}")),
+                    ("ref", target.to_string()),
+                ],
+            ));
+        }
+    }
+
+    fn node(&mut self, owner: &str, field: &str, n: &Node) {
+        self.need(owner, &format!("{field}.x"), n.x.as_str());
+        self.need(owner, &format!("{field}.y"), n.y.as_str());
+    }
+}
+
+fn check_refs(p: &Project, elems: &[Elem], out: &mut Vec<Issue>) {
+    let ids: BTreeSet<&str> = elems.iter().map(|e| e.id.as_str()).collect();
+    let mut r = Refs { ids, out };
+    for w in &p.lib.wall_types {
+        r.need(w.id.as_str(), "material", w.material.as_str());
+    }
+    for s in &p.arch.spaces {
+        r.need(s.id.as_str(), "level", s.level.as_str());
+    }
+    for w in &p.arch.walls {
+        r.need(w.id.as_str(), "level", w.level.as_str());
+        r.need(w.id.as_str(), "type", w.wall_type.as_str());
+    }
+    for o in &p.arch.openings {
+        r.need(o.id.as_str(), "host", o.host.as_str());
+        r.need(o.id.as_str(), "type", o.opening_type.as_str());
+    }
+    for s in &p.arch.stairs {
+        r.need(s.id.as_str(), "from", s.from.as_str());
+        r.need(s.id.as_str(), "to", s.to.as_str());
+    }
+    let st = &p.structure;
+    for c in &st.columns {
+        let id = c.id.as_str();
+        r.node(id, "node", &c.node);
+        r.need(id, "section", c.section.as_str());
+        r.need(id, "material", c.material.as_str());
+    }
+    for b in &st.beams {
+        let id = b.id.as_str();
+        r.node(id, "a", &b.a);
+        r.node(id, "b", &b.b);
+        r.need(id, "level", b.level.as_str());
+        r.need(id, "section", b.section.as_str());
+        r.need(id, "material", b.material.as_str());
+    }
+    for s in &st.slabs {
+        let id = s.id.as_str();
+        r.need(id, "level", s.level.as_str());
+        for h in &s.holes {
+            r.need(id, "holes", h.as_str());
+        }
+        r.need(id, "material", s.material.as_str());
+    }
+    for f in &st.footings {
+        let id = f.id.as_str();
+        if let Some(a) = &f.a {
+            r.node(id, "a", a);
+        }
+        if let Some(b) = &f.b {
+            r.node(id, "b", b);
+        }
+        if let Some(s) = &f.section {
+            r.need(id, "section", s.as_str());
+        }
+        for pl in &f.piles {
+            r.need(id, "piles", pl.as_str());
+        }
+        r.need(id, "material", f.material.as_str());
+    }
+    for pl in &st.piles {
+        let id = pl.id.as_str();
+        r.need(id, "section", pl.section.as_str());
+        r.need(id, "material", pl.material.as_str());
+        r.need(id, "cap", pl.cap.as_str());
+        if let Some(c) = &pl.column {
+            r.need(id, "column", c.as_str());
+        }
+        r.need(id, "borehole", pl.borehole.as_str());
+    }
+    for (i, t) in p.geology.piles.iter().enumerate() {
+        if !r.ids.contains(t.borehole.as_str()) {
+            let at = format!("/geology/piles/{i}/borehole");
+            r.out.push(issue(
+                Code::RefMissing,
+                &[],
+                &[("where", at), ("ref", t.borehole.to_string())],
+            ));
+        }
+    }
+    for (i, t) in p.geology.shallow.iter().enumerate() {
+        if !r.ids.contains(t.borehole.as_str()) {
+            let at = format!("/geology/shallow/{i}/borehole");
+            r.out.push(issue(
+                Code::RefMissing,
+                &[],
+                &[("where", at), ("ref", t.borehole.to_string())],
+            ));
+        }
+    }
+    // Inside the brief: adjacency and ensuite point at rooms of the program.
+    let program: BTreeSet<&str> = p.brief.program.iter().map(|x| x.id.as_str()).collect();
+    for (i, room) in p.brief.program.iter().enumerate() {
+        for (j, a) in room.adjacent.iter().enumerate() {
+            if !program.contains(a.to.as_str()) {
+                let at = format!("/brief/program/{i}/adjacent/{j}/to");
+                r.out.push(issue(
+                    Code::RefMissing,
+                    &[],
+                    &[("where", at), ("ref", a.to.to_string())],
+                ));
+            }
+        }
+        if let Some(e) = &room.ensuite_of {
+            if !program.contains(e.as_str()) {
+                let at = format!("/brief/program/{i}/ensuite_of");
+                r.out.push(issue(
+                    Code::RefMissing,
+                    &[],
+                    &[("where", at), ("ref", e.to_string())],
+                ));
+            }
+        }
+    }
+    // A node pairs an x axis with a y axis.
+    let dir: BTreeMap<&str, GridDir> = p.grid.iter().map(|g| (g.id.as_str(), g.dir)).collect();
+    let mut nodes: Vec<(&str, &str, &Node)> = Vec::new();
+    for c in &st.columns {
+        nodes.push((c.id.as_str(), "node", &c.node));
+    }
+    for b in &st.beams {
+        nodes.push((b.id.as_str(), "a", &b.a));
+        nodes.push((b.id.as_str(), "b", &b.b));
+    }
+    for f in &st.footings {
+        for (field, n) in [("a", &f.a), ("b", &f.b)] {
+            if let Some(n) = n {
+                nodes.push((f.id.as_str(), field, n));
+            }
+        }
+    }
+    for (owner, field, n) in nodes {
+        let bad_x = dir.get(n.x.as_str()).is_some_and(|d| *d != GridDir::X);
+        let bad_y = dir.get(n.y.as_str()).is_some_and(|d| *d != GridDir::Y);
+        if bad_x || bad_y {
+            let reason =
+                format!("{owner}.{field}: x must be an axis with dir x, y an axis with dir y");
+            r.out
+                .push(schema(&[owner], &format!("{owner}.{field}"), &reason));
+        }
+    }
+}
+
+// ------------------------------------------------------------------ ranges
+
+fn check_ranges(p: &Project, out: &mut Vec<Issue>) {
+    let site = &p.site;
+    let sides = site.boundary.as_ref().map(|b| b.value.len());
+    if let Some(u) = &site.utm_origin {
+        let u = &u.value;
+        if !(1..=60).contains(&u.zone) {
+            out.push(schema(
+                &[],
+                "/site/utm_origin/value/zone",
+                "UTM zone is 1 to 60",
+            ));
+        }
+        let lim = 10_000_000_000i64;
+        if !(0..=lim).contains(&u.east_mm) || !(0..=lim).contains(&u.north_mm) {
+            out.push(schema(
+                &[],
+                "/site/utm_origin/value",
+                "UTM easting and northing are 0 to 1e10 mm",
+            ));
+        }
+    }
+    if let Some(r) = &site.road_edge {
+        if sides.is_none_or(|n| r.value as usize >= n) {
+            out.push(schema(
+                &[],
+                "/site/road_edge/value",
+                "road_edge is a side of the boundary",
+            ));
+        }
+    }
+    if let Some(s) = &site.setbacks {
+        if sides != Some(s.value.len()) {
+            out.push(schema(
+                &[],
+                "/site/setbacks/value",
+                "one setback per side of the boundary",
+            ));
+        }
+    }
+    if let Some(a) = &site.north_angle_deg {
+        if !(a.value.0 > -360.0 && a.value.0 < 360.0) {
+            out.push(schema(
+                &[],
+                "/site/north_angle_deg/value",
+                "north angle is within one turn",
+            ));
+        }
+    }
+    for (i, b) in p.geology.boreholes.iter().enumerate() {
+        let lat_bad = b.lat.is_some_and(|v| !(-90.0..=90.0).contains(&v.0));
+        let lon_bad = b.lon.is_some_and(|v| !(-180.0..=180.0).contains(&v.0));
+        if lat_bad || lon_bad {
+            let at = format!("/geology/boreholes/{i}");
+            out.push(schema(
+                &[b.id.as_str()],
+                &at,
+                "latitude is -90 to 90, longitude -180 to 180",
+            ));
+        }
+    }
+    for (i, r) in p.arch.roofs.iter().enumerate() {
+        if !(r.slope_deg.0 >= 0.0 && r.slope_deg.0 < 90.0) {
+            let at = format!("/arch/roofs/{i}/slope_deg");
+            out.push(schema(
+                &[r.id.as_str()],
+                &at,
+                "slope is 0 to below 90 degrees",
+            ));
+        }
+    }
+    for (i, c) in p.structure.columns.iter().enumerate() {
+        if c.rotation_deg != 0 && c.rotation_deg != 90 {
+            let at = format!("/struct/columns/{i}/rotation_deg");
+            out.push(schema(
+                &[c.id.as_str()],
+                &at,
+                "a column turns 0 or 90 degrees",
+            ));
+        }
+    }
+    if let Some(fc) = &p.structure.foundation_choice {
+        if !(1..=5).contains(&fc.rule) {
+            out.push(schema(
+                &[],
+                "/struct/foundation_choice/rule",
+                "the choice rules are 1 to 5",
+            ));
+        }
+    }
+    for (i, f) in p.structure.footings.iter().enumerate() {
+        let at = format!("/struct/footings/{i}");
+        let id = f.id.as_str();
+        let plate = f.contour.is_some() && f.thickness_mm.is_some();
+        let beamish = f.a.is_some() || f.b.is_some() || f.section.is_some();
+        match f.kind {
+            FootingKind::Raft | FootingKind::PileCap => {
+                if !plate || beamish {
+                    out.push(schema(
+                        &[id],
+                        &at,
+                        "a raft or pile cap has contour and thickness_mm, no a, b, section",
+                    ));
+                }
+            }
+            FootingKind::GradeBeam => {
+                let ok = f.a.is_some() && f.b.is_some() && f.section.is_some();
+                if !ok || f.contour.is_some() || f.thickness_mm.is_some() || !f.piles.is_empty() {
+                    out.push(schema(
+                        &[id],
+                        &at,
+                        "a grade beam has a, b and section, no contour, thickness_mm, piles",
+                    ));
+                }
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------ sizes
+
+struct Sizes<'a> {
+    out: &'a mut Vec<Issue>,
+}
+
+impl Sizes<'_> {
+    /// `value` must be above zero.
+    fn positive(&mut self, id: &str, field: &str, value: i128) {
+        if value <= 0 {
+            self.report(id, field, value.to_string());
+        }
+    }
+
+    /// `value` must not be negative.
+    fn not_negative(&mut self, id: &str, field: &str, value: i128) {
+        if value < 0 {
+            self.report(id, field, value.to_string());
+        }
+    }
+
+    fn report(&mut self, id: &str, field: &str, value: String) {
+        let ids: Vec<&str> = if id.contains('-') && split_id(id).is_some() {
+            vec![id]
+        } else {
+            vec![]
+        };
+        self.out.push(issue(
+            Code::SizeNotPositive,
+            &ids,
+            &[("where", format!("{id}.{field}")), ("value", value)],
+        ));
+    }
+}
+
+fn span(a: Mm, b: Mm) -> i128 {
+    i128::from(b.0) - i128::from(a.0)
+}
+
+fn len2(a: Xy, b: Xy) -> i128 {
+    let dx = i128::from(b.0 .0 - a.0 .0);
+    let dy = i128::from(b.1 .0 - a.1 .0);
+    dx * dx + dy * dy
+}
+
+fn check_sizes(p: &Project, out: &mut Vec<Issue>) {
+    let mut s = Sizes { out };
+    if let Some(sb) = &p.site.setbacks {
+        for (i, d) in sb.value.iter().enumerate() {
+            s.not_negative("site", &format!("setbacks[{i}]"), d.0.into());
+        }
+    }
+    for b in &p.geology.boreholes {
+        s.positive(b.id.as_str(), "end_mm", b.end_mm.0.into());
+    }
+    for l in &p.levels {
+        s.positive(l.id.as_str(), "height_mm", l.height_mm.0.into());
+    }
+    for g in &p.grid {
+        s.positive(g.id.as_str(), "to_mm - from_mm", span(g.from_mm, g.to_mm));
+    }
+    for m in &p.lib.materials {
+        if m.density_kg_m3.0 <= 0.0 {
+            s.report(
+                m.id.as_str(),
+                "density_kg_m3",
+                crate::canonical::canonical_f64(m.density_kg_m3.0),
+            );
+        }
+    }
+    for x in &p.lib.sections {
+        s.positive(x.id.as_str(), "b_mm", x.b_mm.0.into());
+        s.positive(x.id.as_str(), "h_mm", x.h_mm.0.into());
+    }
+    for w in &p.lib.wall_types {
+        s.positive(w.id.as_str(), "thickness_mm", w.thickness_mm.0.into());
+    }
+    for o in &p.lib.opening_types {
+        s.positive(o.id.as_str(), "width_mm", o.width_mm.0.into());
+        s.positive(o.id.as_str(), "height_mm", o.height_mm.0.into());
+        s.not_negative(o.id.as_str(), "sill_mm", o.sill_mm.0.into());
+    }
+    for x in &p.arch.spaces {
+        if x.net_area_m2.0 <= 0.0 {
+            s.report(
+                x.id.as_str(),
+                "net_area_m2",
+                crate::canonical::canonical_f64(x.net_area_m2.0),
+            );
+        }
+    }
+    for w in &p.arch.walls {
+        s.positive(w.id.as_str(), "height_mm", w.height_mm.0.into());
+        s.positive(w.id.as_str(), "length", len2(w.a, w.b));
+    }
+    for o in &p.arch.openings {
+        s.positive(o.id.as_str(), "width_mm", o.width_mm.0.into());
+        s.positive(
+            o.id.as_str(),
+            "head_mm - sill_mm",
+            span(o.sill_mm, o.head_mm),
+        );
+    }
+    for x in &p.arch.stairs {
+        let id = x.id.as_str();
+        s.positive(id, "risers", x.risers.into());
+        s.positive(id, "tread_mm", x.tread_mm.0.into());
+        s.positive(id, "width_mm", x.width_mm.0.into());
+        s.positive(
+            id,
+            "rect.max.x - rect.min.x",
+            span(x.rect.min.0, x.rect.max.0),
+        );
+        s.positive(
+            id,
+            "rect.max.y - rect.min.y",
+            span(x.rect.min.1, x.rect.max.1),
+        );
+    }
+    for r in &p.arch.roofs {
+        s.not_negative(r.id.as_str(), "overhang_mm", r.overhang_mm.0.into());
+    }
+    let st = &p.structure;
+    for c in &st.columns {
+        s.positive(
+            c.id.as_str(),
+            "top_z_mm - bottom_z_mm",
+            span(c.bottom_z_mm, c.top_z_mm),
+        );
+    }
+    for b in &st.beams {
+        if b.a == b.b {
+            s.report(b.id.as_str(), "length", "0".into());
+        }
+    }
+    for x in &st.slabs {
+        s.positive(x.id.as_str(), "thickness_mm", x.thickness_mm.0.into());
+    }
+    for f in &st.footings {
+        if let Some(t) = f.thickness_mm {
+            s.positive(f.id.as_str(), "thickness_mm", t.0.into());
+        }
+        if let (Some(a), Some(b)) = (&f.a, &f.b) {
+            if a == b {
+                s.report(f.id.as_str(), "length", "0".into());
+            }
+        }
+    }
+    for x in &st.piles {
+        let id = x.id.as_str();
+        s.positive(id, "length_mm", x.length_mm.0.into());
+        for (field, k) in [
+            ("k_v_kn_per_mm", x.k_v_kn_per_mm.value),
+            ("k_h_kn_per_mm", x.k_h_kn_per_mm.value),
+        ] {
+            if k.0 <= 0.0 {
+                s.report(id, field, crate::canonical::canonical_f64(k.0));
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------ storey bands
+
+fn check_levels(p: &Project, out: &mut Vec<Issue>) {
+    let mut lv: Vec<&Level> = p.levels.iter().collect();
+    lv.sort_by(|a, b| a.elevation_mm.cmp(&b.elevation_mm).then(a.id.cmp(&b.id)));
+    for w in lv.windows(2) {
+        let (lo, hi) = (w[0], w[1]);
+        let top = i128::from(lo.elevation_mm.0) + i128::from(lo.height_mm.0);
+        if i128::from(hi.elevation_mm.0) != top {
+            let detail = format!(
+                "{}.elevation_mm = {} \u{2260} {}.elevation_mm + height_mm = {}",
+                hi.id, hi.elevation_mm.0, lo.id, top
+            );
+            out.push(issue(
+                Code::LevelOrder,
+                &[hi.id.as_str(), lo.id.as_str()],
+                &[("detail", detail)],
+            ));
+        }
+    }
+    let by_id: BTreeMap<&str, &Level> = p.levels.iter().map(|l| (l.id.as_str(), l)).collect();
+    let tol = i128::from(tolerances().closure_mm);
+    for w in &p.arch.walls {
+        if let Some(l) = by_id.get(w.level.as_str()) {
+            if i128::from(w.height_mm.0) > i128::from(l.height_mm.0) + tol {
+                let detail = format!(
+                    "{}.height_mm = {} > {}.height_mm = {}",
+                    w.id, w.height_mm.0, l.id, l.height_mm.0
+                );
+                out.push(issue(
+                    Code::LevelOrder,
+                    &[w.id.as_str()],
+                    &[("detail", detail)],
+                ));
+            }
+        }
+    }
+    for s in &p.arch.stairs {
+        if let (Some(a), Some(b)) = (by_id.get(s.from.as_str()), by_id.get(s.to.as_str())) {
+            if a.elevation_mm >= b.elevation_mm {
+                let detail = format!(
+                    "{}: from {} ({}) is not below to {} ({})",
+                    s.id, a.id, a.elevation_mm.0, b.id, b.elevation_mm.0
+                );
+                out.push(issue(
+                    Code::LevelOrder,
+                    &[s.id.as_str()],
+                    &[("detail", detail)],
+                ));
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------ contours
+
+fn check_contour(id: &str, place: &str, pts: &[Xy], out: &mut Vec<Issue>) {
+    let ids: Vec<&str> = if split_id(id).is_some() {
+        vec![id]
+    } else {
+        vec![]
+    };
+    let n = pts.len();
+    let repeated = (0..n).any(|i| pts[i] == pts[(i + 1) % n]);
+    if n < 3 || repeated {
+        out.push(issue(
+            Code::ContourOpen,
+            &ids,
+            &[("where", place.to_string())],
+        ));
+        return;
+    }
+    let pl = poly(pts);
+    if pl.self_intersects() {
+        out.push(issue(
+            Code::ContourSelfIntersect,
+            &ids,
+            &[("where", place.to_string())],
+        ));
+    } else if pl.area() == 0 {
+        out.push(issue(
+            Code::SizeNotPositive,
+            &ids,
+            &[("where", place.to_string()), ("value", "0".into())],
+        ));
+    }
+}
+
+fn check_contours(p: &Project, out: &mut Vec<Issue>) {
+    if let Some(b) = &p.site.boundary {
+        check_contour("site", "site.boundary", &b.value, out);
+    }
+    for s in &p.arch.spaces {
+        check_contour(s.id.as_str(), &format!("{}.contour", s.id), &s.contour, out);
+        let sides = s.contour.len() as u32;
+        if s.open_sides.iter().any(|&i| i >= sides) {
+            let at = format!("{}.open_sides", s.id);
+            out.push(schema(
+                &[s.id.as_str()],
+                &at,
+                "open_sides are sides of the contour",
+            ));
+        }
+    }
+    for r in &p.arch.roofs {
+        for (i, pl) in r.planes.iter().enumerate() {
+            let n = pl.points.len();
+            let repeated = (0..n).any(|k| pl.points[k] == pl.points[(k + 1) % n]);
+            if n < 3 || repeated {
+                let place = format!("{}.planes[{i}]", r.id);
+                out.push(issue(
+                    Code::ContourOpen,
+                    &[r.id.as_str()],
+                    &[("where", place)],
+                ));
+            }
+        }
+    }
+    for s in &p.structure.slabs {
+        check_contour(s.id.as_str(), &format!("{}.contour", s.id), &s.contour, out);
+    }
+    for f in &p.structure.footings {
+        if let Some(c) = &f.contour {
+            check_contour(f.id.as_str(), &format!("{}.contour", f.id), c, out);
+        }
+    }
+}
+
+// ------------------------------------------------------------------ openings
+
+fn check_openings(p: &Project, out: &mut Vec<Issue>) {
+    let walls: BTreeMap<&str, &Wall> = p.arch.walls.iter().map(|w| (w.id.as_str(), w)).collect();
+    for o in &p.arch.openings {
+        let Some(w) = walls.get(o.host.as_str()) else {
+            continue;
+        };
+        let end = i128::from(o.offset_mm.0) + i128::from(o.width_mm.0);
+        let mut problems = Vec::new();
+        if o.offset_mm.0 < 0 {
+            problems.push(format!("offset_mm = {} < 0", o.offset_mm.0));
+        }
+        if end > 0 && end * end > len2(w.a, w.b) {
+            problems.push(format!("offset_mm + width_mm = {end} > {}.length", w.id));
+        }
+        if o.sill_mm.0 < 0 {
+            problems.push(format!("sill_mm = {} < 0", o.sill_mm.0));
+        }
+        if o.head_mm > w.height_mm {
+            problems.push(format!(
+                "head_mm = {} > {}.height_mm = {}",
+                o.head_mm.0, w.id, w.height_mm.0
+            ));
+        }
+        if !problems.is_empty() {
+            out.push(issue(
+                Code::OpeningOutsideWall,
+                &[o.id.as_str(), w.id.as_str()],
+                &[("host", w.id.to_string()), ("detail", problems.join("; "))],
+            ));
+        }
+    }
+}
+
+// ------------------------------------------------------------------ envelope
+
+/// Every end of an external wall meets the end of another external wall of its level
+/// within the closure tolerance (`_envelope_closure`).
+fn check_envelope(p: &Project, out: &mut Vec<Issue>) {
+    let tol = i128::from(tolerances().closure_mm);
+    let mut by_level: BTreeMap<&str, Vec<(&Wall, Xy)>> = BTreeMap::new();
+    for w in p.arch.walls.iter().filter(|w| w.external) {
+        let ends = by_level.entry(w.level.as_str()).or_default();
+        ends.push((w, w.a));
+        ends.push((w, w.b));
+    }
+    for (level, ends) in &by_level {
+        if ends.len() < 2 {
+            continue;
+        }
+        for (w, pt) in ends {
+            let peers = ends
+                .iter()
+                .filter(|(_, q)| len2(*pt, *q) <= tol * tol)
+                .count();
+            if peers < 2 {
+                out.push(issue(
+                    Code::EnvelopeOpen,
+                    &[w.id.as_str()],
+                    &[
+                        ("level", level.to_string()),
+                        ("x", pt.0 .0.to_string()),
+                        ("y", pt.1 .0.to_string()),
+                        ("tol", tol.to_string()),
+                    ],
+                ));
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ids::{Timestamp, Title, Uuid};
+
+    fn empty() -> Project {
+        Project::new(
+            Uuid::parse("00000000-0000-4000-8000-000000000001").unwrap(),
+            Title::parse("t").unwrap(),
+            Timestamp::parse("2026-01-01T00:00:00Z").unwrap(),
+        )
+    }
+
+    #[test]
+    fn an_empty_project_is_clean() {
+        assert!(validate(&empty()).is_empty());
+    }
+
+    #[test]
+    fn tolerances_load() {
+        let t = tolerances();
+        assert_eq!((t.overlap_mm, t.closure_mm), (1, 50));
+    }
+}

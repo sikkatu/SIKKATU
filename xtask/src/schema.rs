@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! `cargo xtask schema [--check]` - builds `schema/project.schema.json`
-//! from the project model types (PR 1.3 provides the types via `schemars`).
-//! Until then this is a placeholder that keeps the command surface stable;
+//! from the project model types (`schemars` in `sikkatu-model`);
 //! `--check` compares the file in the repository with the generated one.
 
 /// Entry point used both by the CLI and by the acceptance tests.
@@ -42,23 +41,8 @@ pub fn run(args: &[String]) -> i32 {
     }
 }
 
-/// Schema text — the canonical byte-for-byte form checked into the repo.
-/// PR 1.3 replaces this placeholder with `schemars` output from the model types.
+/// Schema text — the canonical byte-for-byte form checked into the repo, built from
+/// the model types.
 pub fn generate() -> String {
-    let mut s = String::new();
-    s.push_str("{\n");
-    s.push_str("  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n");
-    s.push_str("  \"$id\": \"https://github.com/sikkatu/SIKKATU/schema/project.schema.json\",\n");
-    s.push_str(
-        "  \"title\": \"Sikkatu project.json (placeholder of PR 1.1; types arrive in PR 1.3)\",\n",
-    );
-    s.push_str("  \"type\": \"object\",\n");
-    s.push_str("  \"properties\": {\n");
-    s.push_str("    \"schema_version\": { \"type\": \"string\" },\n");
-    s.push_str("    \"meta\": { \"type\": \"object\" },\n");
-    s.push_str("    \"blocks\": { \"type\": \"object\" }\n");
-    s.push_str("  },\n");
-    s.push_str("  \"required\": [\"schema_version\", \"meta\"]\n");
-    s.push_str("}\n");
-    s
+    sikkatu_model::schema::project_schema_text()
 }

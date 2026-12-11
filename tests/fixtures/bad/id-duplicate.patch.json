@@ -1,0 +1,7 @@
+[
+  {
+    "op": "copy",
+    "from": "/arch/walls/10",
+    "path": "/arch/walls/-"
+  }
+]

@@ -30,9 +30,7 @@ fn run(args: Vec<String>) -> i32 {
 fn print_help() {
     println!("cargo xtask - Sikkatu helper commands");
     println!();
-    println!(
-        "  schema [--check]         build schema/project.schema.json from types (placeholder until PR 1.3)"
-    );
+    println!("  schema [--check]         build schema/project.schema.json from the model types");
     println!("  tablet-report --pr N.M   run tablet commands of PR N.M and write the report");
     println!(
         "  refs-check [--pr N.M]    verify the reference sets in tests/refs.tsv against the files"

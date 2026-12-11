@@ -1,0 +1,983 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! The blocks of `project.json`. Field order here is the order of the canonical file.
+//! Unknown fields are refused everywhere. An optional field is left out of the file when
+//! it is empty, except the few the format writes as `null` on purpose (the lab values of
+//! a geology sample, the column of a pile). Element arrays are kept sorted by `id`.
+//!
+//! Blocks that later work fills in start small: `hazards` is empty until the site
+//! hazards arrive, `loads` holds load cases without loads, `design_settings` only the
+//! foundation choice. Adding fields there is a minor version of the schema.
+
+use std::collections::BTreeMap;
+
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+use crate::fact::{Fact, Origin, Source};
+use crate::ids::*;
+use crate::units::{Deg, Mm, Real, Xy, Xyz};
+
+/// The version of the schema this crate reads and writes.
+pub const SCHEMA_VERSION: &str = "1.0.0";
+
+/// The norm package of a new project.
+pub const DEFAULT_NORM_PACKAGE: &str = "sp-ru";
+
+/// The whole model, one `project.json`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Project {
+    pub meta: Meta,
+    pub site: Site,
+    pub geology: Geology,
+    pub hazards: Hazards,
+    pub brief: Brief,
+    pub levels: Vec<Level>,
+    pub grid: Vec<GridAxis>,
+    pub lib: Lib,
+    pub arch: Arch,
+    #[serde(rename = "struct")]
+    pub structure: StructBlock,
+    pub loads: Loads,
+    pub design_settings: DesignSettings,
+}
+
+// ---------------------------------------------------------------- meta
+
+/// Project identity, versions and id counters.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Meta {
+    pub uuid: Uuid,
+    pub title: Title,
+    pub schema_version: SchemaVersion,
+    pub created_at: Timestamp,
+    /// `ts` of the last journal line that changed the model.
+    pub updated_at: Timestamp,
+    pub engine_version: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub solver_version: Option<String>,
+    pub norm_package: String,
+    /// The next free number for each id prefix; numbers of deleted elements are not
+    /// given out again.
+    pub next_id: BTreeMap<String, u64>,
+    /// SHA-256 of the current draft of the report's rationale (`inputs/blobs/<sha256>`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rationale: Option<Sha256Hex>,
+}
+
+// ---------------------------------------------------------------- site
+
+/// The plot. Every value is a fact with its source.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Site {
+    /// The plot contour, millimetres from the project origin; the closing side is implied.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub boundary: Option<Fact<Vec<Xy>>>,
+    /// The first vertex of the plot rounded to a whole UTM metre: the project origin.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub utm_origin: Option<Fact<UtmOrigin>>,
+    /// The side of the boundary along the road: side `i` runs from vertex `i` to `i + 1`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub road_edge: Option<Fact<u32>>,
+    /// One setback per side of the boundary.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub setbacks: Option<Fact<Vec<Mm>>>,
+    /// The angle of true north from the project Y axis, degrees.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub north_angle_deg: Option<Fact<Deg>>,
+    /// The ground level against 0.000.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ground_z_mm: Option<Fact<Mm>>,
+}
+
+/// The project origin in UTM.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct UtmOrigin {
+    pub zone: u8,
+    pub hemisphere: Hemisphere,
+    pub east_mm: i64,
+    pub north_mm: i64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub enum Hemisphere {
+    N,
+    S,
+}
+
+// ---------------------------------------------------------------- geology
+
+/// The transfer of the site investigation report (format `sikkatu-geology/2`).
+/// Depths are positive downwards from the borehole's ground level.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Geology {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub report: Option<GeoReport>,
+    pub boreholes: Vec<Borehole>,
+    pub piles: Vec<PileTable>,
+    pub shallow: Vec<ShallowTable>,
+    pub recommendations: Vec<Recommendation>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GeoReport {
+    pub id: String,
+    pub lab: String,
+    pub date: String,
+    pub site_text: String,
+    pub engineer: String,
+    pub licence: String,
+    pub file: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Borehole {
+    pub id: BhId,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lat: Option<Real>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lon: Option<Real>,
+    pub x_mm: Mm,
+    pub y_mm: Mm,
+    pub ground_z_mm: Mm,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gwt_depth_mm: Option<Mm>,
+    pub end_mm: Mm,
+    pub samples: Vec<Sample>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<Origin>,
+}
+
+/// One sample of a borehole log. Lab values the report does not give are `null`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Sample {
+    pub from_mm: Mm,
+    pub to_mm: Mm,
+    pub method: String,
+    pub uscs: Option<String>,
+    /// SPT blows per 300 mm.
+    pub n: Option<u32>,
+    /// Penetration of a refusal such as 50/6''.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pen_mm: Option<Mm>,
+    pub w_pct: Option<Real>,
+    pub ll_pct: Option<Real>,
+    pub pl_pct: Option<Real>,
+    pub gamma_kn_m3: Option<Real>,
+    pub uc_pocket_kpa: Option<Real>,
+    pub src: PageRef,
+}
+
+/// A page of the report and a short quote.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PageRef {
+    pub page: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quote: Option<String>,
+}
+
+/// A pile capacity table of the report, in the report's units.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PileTable {
+    pub borehole: BhId,
+    pub install: PileInstall,
+    pub friction_from_mm: Mm,
+    pub fs_t_per_m: Vec<LayerValue>,
+    pub qb_t_m2: Vec<TipValue>,
+    pub fs_options: Vec<Real>,
+    pub concrete_t_m3: Real,
+    pub src: PageRef,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct LayerValue {
+    pub from_mm: Mm,
+    pub to_mm: Mm,
+    pub v: Real,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TipValue {
+    pub tip_mm: Mm,
+    pub v: Real,
+}
+
+/// An allowable bearing pressure of the report for a shallow foundation.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ShallowTable {
+    pub borehole: BhId,
+    pub depth_mm: Mm,
+    pub qa_t_m2: Real,
+    pub fs: Real,
+    pub src: PageRef,
+}
+
+/// A recommendation of the report, word for word.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Recommendation {
+    pub text: String,
+    pub page: u32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum PileInstall {
+    Driven,
+    Prebored,
+}
+
+// ---------------------------------------------------------------- hazards
+
+/// Wind, seismic and ground category of the site; filled when the site hazards arrive.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Hazards {}
+
+// ---------------------------------------------------------------- brief
+
+/// The program of the house. Every value is a fact with its source.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Brief {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub levels_count: Option<Fact<u8>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub entry_side: Option<Fact<Side>>,
+    pub program: Vec<ProgramRoom>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub footprint: Option<Fact<Footprint>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub roof: Option<Fact<RoofWish>>,
+    pub features: Vec<Fact<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub style: Option<Fact<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub budget: Option<Fact<Budget>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub structure: Option<Fact<StructureSystem>>,
+    pub assumptions: Vec<Assumption>,
+    pub open_questions: Vec<OpenQuestion>,
+}
+
+/// A side of the project frame.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub enum Side {
+    N,
+    E,
+    S,
+    W,
+}
+
+/// A room of the program; the same `spc` id continues in `arch`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ProgramRoom {
+    pub id: SpcId,
+    pub kind: RoomKind,
+    pub name: String,
+    pub level: ProgramLevel,
+    pub area_m2: Fact<AreaRange>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min_width_mm: Option<Fact<Mm>>,
+    pub adjacent: Vec<Adjacency>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub daylight: Option<Fact<bool>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ensuite_of: Option<SpcId>,
+}
+
+/// The storey of a program room: 0 is the first floor, `any` lets the planner choose.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(untagged)]
+pub enum ProgramLevel {
+    Index(u8),
+    Any(AnyLevel),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub enum AnyLevel {
+    #[serde(rename = "any")]
+    Any,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AreaRange {
+    pub min: Real,
+    pub target: Real,
+    pub max: Real,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Adjacency {
+    pub to: SpcId,
+    pub rel: AdjacencyRule,
+    pub source: Source,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum AdjacencyRule {
+    Must,
+    Prefer,
+    Avoid,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Footprint {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_area_m2: Option<Real>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_side_mm: Option<Mm>,
+    pub shape: FootprintShape,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub enum FootprintShape {
+    #[serde(rename = "rect")]
+    Rect,
+    #[serde(rename = "L")]
+    L,
+    #[serde(rename = "any")]
+    Any,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RoofWish {
+    #[serde(rename = "type")]
+    pub kind: RoofWishKind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slope_deg: Option<Deg>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum RoofWishKind {
+    Gable,
+    Hip,
+    Shed,
+    Flat,
+    Any,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Budget {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub total: Option<Real>,
+    pub currency: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub per_m2: Option<Real>,
+}
+
+/// The structural system; v1 has one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum StructureSystem {
+    RcFrame,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Assumption {
+    pub id: AsId,
+    pub text: String,
+    pub impact: Impact,
+    pub source: Source,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Impact {
+    High,
+    Low,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct OpenQuestion {
+    pub id: QId,
+    pub text: String,
+}
+
+// ---------------------------------------------------------------- levels and grid
+
+/// A storey: the floor level and the height from floor to floor.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Level {
+    pub id: LvlId,
+    pub name: String,
+    pub elevation_mm: Mm,
+    pub height_mm: Mm,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<Origin>,
+}
+
+/// A grid axis. `dir: x` is the line x = `pos_mm` (it runs along Y and `from_mm`,
+/// `to_mm` are y values); `dir: y` is the line y = `pos_mm`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GridAxis {
+    pub id: GrdId,
+    pub dir: GridDir,
+    pub pos_mm: Mm,
+    pub label: String,
+    pub from_mm: Mm,
+    pub to_mm: Mm,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<Origin>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum GridDir {
+    X,
+    Y,
+}
+
+/// A grid node: the crossing of an `x` axis and a `y` axis.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Node {
+    pub x: GrdId,
+    pub y: GrdId,
+}
+
+// ---------------------------------------------------------------- lib
+
+/// Materials, sections and types shared by elements.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Lib {
+    pub materials: Vec<Material>,
+    pub sections: Vec<Section>,
+    pub wall_types: Vec<WallType>,
+    pub opening_types: Vec<OpeningType>,
+}
+
+/// A material: the local grade as written (cylinder strength, SD40) and the class of
+/// the norm package it counts as.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Material {
+    pub id: MatId,
+    pub kind: MaterialKind,
+    pub grade: String,
+    pub norm_class: String,
+    pub density_kg_m3: Real,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<Origin>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum MaterialKind {
+    Concrete,
+    Rebar,
+    Masonry,
+}
+
+/// A cross-section; v1 has rectangles only.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Section {
+    pub id: SecId,
+    pub shape: SectionShape,
+    pub b_mm: Mm,
+    pub h_mm: Mm,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<Origin>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SectionShape {
+    Rect,
+}
+
+/// A wall type: an infill wall of the frame. `infill_gap` is true when the infill is
+/// separated from the frame by a gap (it changes the seismic factors).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct WallType {
+    pub id: WtpId,
+    pub name: String,
+    pub thickness_mm: Mm,
+    pub material: MatId,
+    pub infill_gap: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<Origin>,
+}
+
+/// A door or window type.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct OpeningType {
+    pub id: OtpId,
+    pub name: String,
+    pub kind: OpeningKind,
+    pub width_mm: Mm,
+    pub height_mm: Mm,
+    pub sill_mm: Mm,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<Origin>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum OpeningKind {
+    Door,
+    Window,
+}
+
+// ---------------------------------------------------------------- arch
+
+/// The architecture: rooms, walls, openings, stairs, roofs.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Arch {
+    /// `content_hash` of the brief the plan was built from.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub derived_from: Option<Sha256Hex>,
+    pub spaces: Vec<Space>,
+    pub walls: Vec<Wall>,
+    pub openings: Vec<Opening>,
+    pub stairs: Vec<Stair>,
+    pub roofs: Vec<Roof>,
+}
+
+/// A room. The contour runs along wall axes; `net_area_m2` is by the inner faces.
+/// `open_sides` are the sides without walls (a terrace, a carport).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Space {
+    pub id: SpcId,
+    pub level: LvlId,
+    pub kind: RoomKind,
+    pub name: String,
+    pub contour: Vec<Xy>,
+    pub net_area_m2: Real,
+    pub open_sides: Vec<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<Origin>,
+}
+
+/// Kinds of rooms.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum RoomKind {
+    Living,
+    Dining,
+    Kitchen,
+    Bedroom,
+    Bathroom,
+    Toilet,
+    Hall,
+    Corridor,
+    Stair,
+    Terrace,
+    Carport,
+    Storage,
+    Utility,
+    Office,
+    Other,
+}
+
+impl RoomKind {
+    /// A room people live in, which needs daylight.
+    pub fn habitable(self) -> bool {
+        matches!(
+            self,
+            RoomKind::Living | RoomKind::Dining | RoomKind::Bedroom | RoomKind::Office
+        )
+    }
+
+    /// A room with water: bathroom, toilet, kitchen, utility.
+    pub fn wet(self) -> bool {
+        matches!(
+            self,
+            RoomKind::Bathroom | RoomKind::Toilet | RoomKind::Kitchen | RoomKind::Utility
+        )
+    }
+}
+
+/// A wall: its axis from `a` to `b` on its level, from the floor up `height_mm`.
+/// In v1 every wall is infill of the frame, so `load_bearing` is false.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Wall {
+    pub id: WalId,
+    pub level: LvlId,
+    pub a: Xy,
+    pub b: Xy,
+    #[serde(rename = "type")]
+    pub wall_type: WtpId,
+    pub height_mm: Mm,
+    pub external: bool,
+    pub load_bearing: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<Origin>,
+}
+
+/// A door or window in a wall: `offset_mm` from the wall's end `a` along its axis to
+/// the near jamb; sill and head from the floor.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Opening {
+    pub id: OpnId,
+    pub host: WalId,
+    pub kind: OpeningKind,
+    pub offset_mm: Mm,
+    pub width_mm: Mm,
+    pub sill_mm: Mm,
+    pub head_mm: Mm,
+    #[serde(rename = "type")]
+    pub opening_type: OtpId,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<Origin>,
+}
+
+/// A stair between two levels inside a rectangle. The riser height is not stored: it
+/// is the storey height divided by `risers`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Stair {
+    pub id: StrId,
+    pub from: LvlId,
+    pub to: LvlId,
+    pub kind: StairKind,
+    pub rect: Rect,
+    pub risers: u32,
+    pub tread_mm: Mm,
+    pub width_mm: Mm,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<Origin>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum StairKind {
+    Straight,
+    UShape,
+}
+
+/// An axis-aligned rectangle by its lower-left and upper-right corners.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Rect {
+    pub min: Xy,
+    pub max: Xy,
+}
+
+/// A roof: shape and load only; the planes of its slopes with their corners.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Roof {
+    pub id: RofId,
+    pub kind: RoofKind,
+    pub slope_deg: Deg,
+    pub overhang_mm: Mm,
+    pub planes: Vec<RoofPlane>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<Origin>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum RoofKind {
+    Gable,
+    Hip,
+    Shed,
+    Flat,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RoofPlane {
+    pub points: Vec<Xyz>,
+}
+
+// ---------------------------------------------------------------- struct
+
+/// The frame and the foundation.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct StructBlock {
+    /// `content_hash` of the blocks the frame was derived from.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub derived_from: Option<StructDerivedFrom>,
+    /// Which foundation was chosen and why.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub foundation_choice: Option<FoundationChoice>,
+    pub columns: Vec<Column>,
+    pub beams: Vec<Beam>,
+    pub slabs: Vec<Slab>,
+    pub footings: Vec<Footing>,
+    pub piles: Vec<Pile>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct StructDerivedFrom {
+    pub arch: Sha256Hex,
+    pub grid: Sha256Hex,
+    pub levels: Sha256Hex,
+    pub geology: Sha256Hex,
+}
+
+/// The kind of foundation: a raft on piles or separate pile caps with grade beams.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum FoundationKind {
+    Raft,
+    PileCaps,
+}
+
+/// The rule (1 to 5) that chose the foundation and the reason in plain words.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FoundationChoice {
+    pub kind: FoundationKind,
+    pub rule: u8,
+    pub reason: String,
+}
+
+/// A column at a grid node, from `bottom_z_mm` to `top_z_mm`; turned 0 or 90 degrees.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Column {
+    pub id: ColId,
+    pub node: Node,
+    pub bottom_z_mm: Mm,
+    pub top_z_mm: Mm,
+    pub section: SecId,
+    pub material: MatId,
+    pub rotation_deg: u16,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<Origin>,
+}
+
+/// A beam between two grid nodes: a floor beam at the floor of `level`, a roof beam at
+/// the top of `level`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Beam {
+    pub id: BemId,
+    pub a: Node,
+    pub b: Node,
+    pub level: LvlId,
+    pub kind: BeamKind,
+    pub section: SecId,
+    pub material: MatId,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<Origin>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum BeamKind {
+    Floor,
+    Roof,
+    Lintel,
+}
+
+/// A floor slab of `level`, its top at the floor level; holes for stairs.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Slab {
+    pub id: SlbId,
+    pub level: LvlId,
+    pub contour: Vec<Xy>,
+    pub thickness_mm: Mm,
+    pub span_type: SpanType,
+    pub holes: Vec<StrId>,
+    pub material: MatId,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<Origin>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SpanType {
+    OneWay,
+    TwoWay,
+}
+
+/// A raft on piles, a pile cap or a grade beam. A raft and a pile cap have a contour,
+/// a thickness and piles; a grade beam has two grid nodes and a section. Every kind
+/// has its top level.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Footing {
+    pub id: FtgId,
+    pub kind: FootingKind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub contour: Option<Vec<Xy>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub a: Option<Node>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub b: Option<Node>,
+    pub top_z_mm: Mm,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thickness_mm: Option<Mm>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub section: Option<SecId>,
+    pub piles: Vec<PilId>,
+    pub material: MatId,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<Origin>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum FootingKind {
+    Raft,
+    PileCap,
+    GradeBeam,
+}
+
+/// A driven pile: head point, length, section, its cap, its column (`null` for a pile
+/// under a wall), the borehole it was designed by and the spring stiffnesses of its head.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Pile {
+    pub id: PilId,
+    pub x_mm: Mm,
+    pub y_mm: Mm,
+    pub head_z_mm: Mm,
+    pub length_mm: Mm,
+    pub section: SecId,
+    pub material: MatId,
+    pub cap: FtgId,
+    pub column: Option<ColId>,
+    pub borehole: BhId,
+    pub install_design: PileInstall,
+    pub k_v_kn_per_mm: Fact<Real>,
+    pub k_h_kn_per_mm: Fact<Real>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<Origin>,
+}
+
+// ---------------------------------------------------------------- loads, settings
+
+/// Load cases; the loads themselves arrive with the load builder.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Loads {
+    /// `content_hash` of the blocks and the norm package the loads were built from.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub built_from: Option<LoadsBuiltFrom>,
+    pub cases: Vec<LoadCase>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct LoadsBuiltFrom {
+    #[serde(rename = "struct")]
+    pub structure: Sha256Hex,
+    pub arch: Sha256Hex,
+    pub lib: Sha256Hex,
+    pub norms: Sha256Hex,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct LoadCase {
+    pub id: LcId,
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<Origin>,
+}
+
+/// Settings of the design and manual choices of the engineer.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DesignSettings {
+    /// The foundation the user asked for; it overrides the automatic choice.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub foundation: Option<FoundationKind>,
+}
+
+// ---------------------------------------------------------------- construction
+
+impl Project {
+    /// A new project with empty blocks.
+    pub fn new(uuid: Uuid, title: Title, now: Timestamp) -> Project {
+        Project {
+            meta: Meta {
+                uuid,
+                title,
+                schema_version: SchemaVersion::parse(SCHEMA_VERSION).expect("valid version"),
+                created_at: now.clone(),
+                updated_at: now,
+                engine_version: env!("CARGO_PKG_VERSION").to_string(),
+                solver_version: None,
+                norm_package: DEFAULT_NORM_PACKAGE.to_string(),
+                next_id: BTreeMap::new(),
+                rationale: None,
+            },
+            site: Site::default(),
+            geology: Geology::default(),
+            hazards: Hazards::default(),
+            brief: Brief::default(),
+            levels: Vec::new(),
+            grid: Vec::new(),
+            lib: Lib::default(),
+            arch: Arch::default(),
+            structure: StructBlock::default(),
+            loads: Loads::default(),
+            design_settings: DesignSettings::default(),
+        }
+    }
+
+    /// Sorts every element array and every list of ids by id: the canonical order.
+    pub fn normalize(&mut self) {
+        self.levels.sort_by(|a, b| a.id.cmp(&b.id));
+        self.grid.sort_by(|a, b| a.id.cmp(&b.id));
+        self.geology.boreholes.sort_by(|a, b| a.id.cmp(&b.id));
+        self.brief.program.sort_by(|a, b| a.id.cmp(&b.id));
+        self.brief.assumptions.sort_by(|a, b| a.id.cmp(&b.id));
+        self.brief.open_questions.sort_by(|a, b| a.id.cmp(&b.id));
+        let lib = &mut self.lib;
+        lib.materials.sort_by(|a, b| a.id.cmp(&b.id));
+        lib.sections.sort_by(|a, b| a.id.cmp(&b.id));
+        lib.wall_types.sort_by(|a, b| a.id.cmp(&b.id));
+        lib.opening_types.sort_by(|a, b| a.id.cmp(&b.id));
+        let arch = &mut self.arch;
+        arch.spaces.sort_by(|a, b| a.id.cmp(&b.id));
+        arch.walls.sort_by(|a, b| a.id.cmp(&b.id));
+        arch.openings.sort_by(|a, b| a.id.cmp(&b.id));
+        arch.stairs.sort_by(|a, b| a.id.cmp(&b.id));
+        arch.roofs.sort_by(|a, b| a.id.cmp(&b.id));
+        let st = &mut self.structure;
+        st.columns.sort_by(|a, b| a.id.cmp(&b.id));
+        st.beams.sort_by(|a, b| a.id.cmp(&b.id));
+        st.slabs.sort_by(|a, b| a.id.cmp(&b.id));
+        for s in &mut st.slabs {
+            s.holes.sort();
+        }
+        st.footings.sort_by(|a, b| a.id.cmp(&b.id));
+        for f in &mut st.footings {
+            f.piles.sort();
+        }
+        st.piles.sort_by(|a, b| a.id.cmp(&b.id));
+        self.loads.cases.sort_by(|a, b| a.id.cmp(&b.id));
+    }
+}

@@ -1,0 +1,7 @@
+[
+  {
+    "op": "replace",
+    "path": "/levels/1/elevation_mm",
+    "value": 3000
+  }
+]

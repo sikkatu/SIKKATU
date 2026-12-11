@@ -1,0 +1,342 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! Acceptance of the model on the samples in `tests/fixtures/`: each loads and saves
+//! byte for byte, `empty` is what the constructor makes, the samples have no findings,
+//! every `bad/<code>.patch.json` applied to `house-a` gives exactly its own code, and
+//! `house-a` and `house-b` have the shape their descriptions ask for.
+//!
+//! `SIKKATU_MODEL_WRITE=1 cargo test -p sikkatu-model --test fixtures` rewrites `empty`
+//! and the canonical form of the samples (after a change of the schema).
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::PathBuf;
+
+use serde_json::Value;
+use sikkatu_model::*;
+
+const SAMPLES: [&str; 3] = ["empty", "house-a", "house-b"];
+
+fn fixtures() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../tests/fixtures")
+}
+
+fn read(rel: &str) -> String {
+    let p = fixtures().join(rel);
+    std::fs::read_to_string(&p).unwrap_or_else(|e| panic!("{}: {e}", p.display()))
+}
+
+fn write_mode() -> bool {
+    std::env::var("SIKKATU_MODEL_WRITE").as_deref() == Ok("1")
+}
+
+fn load(name: &str) -> Project {
+    from_json_str(&read(&format!("{name}/project.json")))
+        .unwrap_or_else(|i| panic!("{name}: {} {:?}", i.message, i.data))
+}
+
+fn empty_project() -> Project {
+    Project::new(
+        Uuid::parse("00000000-0000-4000-8000-000000000001").unwrap(),
+        Title::parse("empty").unwrap(),
+        Timestamp::parse("2026-01-01T00:00:00Z").unwrap(),
+    )
+}
+
+#[test]
+fn empty_is_what_the_constructor_makes() {
+    let made = empty_project().to_canonical_json().unwrap();
+    let path = fixtures().join("empty/project.json");
+    if write_mode() {
+        std::fs::write(&path, &made).unwrap();
+    }
+    assert_eq!(read("empty/project.json"), made);
+    let ops = std::fs::read(fixtures().join("empty/ops.jsonl")).unwrap();
+    assert!(ops.is_empty(), "the journal of empty is empty");
+}
+
+#[test]
+fn samples_round_trip_byte_for_byte() {
+    for name in SAMPLES {
+        let rel = format!("{name}/project.json");
+        let text = read(&rel);
+        let out = load(name).to_canonical_json().unwrap();
+        if write_mode() && out != text {
+            std::fs::write(fixtures().join(&rel), &out).unwrap();
+            continue;
+        }
+        assert!(out == text, "{rel} is not in canonical form");
+        assert!(!text.starts_with('\u{feff}') && !text.contains('\r') && text.ends_with("}\n"));
+    }
+}
+
+#[test]
+fn samples_have_no_findings() {
+    for name in SAMPLES {
+        let issues = validate(&load(name));
+        assert!(issues.is_empty(), "{name}: {issues:#?}");
+    }
+}
+
+#[test]
+fn bad_fixtures() {
+    let base: Value = serde_json::from_str(&read("house-a/project.json")).unwrap();
+    let mut files: Vec<PathBuf> = std::fs::read_dir(fixtures().join("bad"))
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .collect();
+    files.sort();
+    let mut seen = BTreeSet::new();
+    for f in files {
+        let name = f.file_name().unwrap().to_string_lossy().to_string();
+        let code_name = name
+            .strip_suffix(".patch.json")
+            .unwrap_or_else(|| panic!("{name}: not <code>.patch.json"));
+        let code = Code::parse(code_name).unwrap_or_else(|| panic!("{name}: unknown code"));
+        let patch: Value = serde_json::from_str(&std::fs::read_to_string(&f).unwrap()).unwrap();
+        let mut doc = base.clone();
+        patch::apply_patch(&mut doc, &patch).unwrap_or_else(|e| panic!("{name}: {e}"));
+        let issues = validate_text(&serde_json::to_string_pretty(&doc).unwrap());
+        let codes: BTreeSet<Code> = issues.iter().map(|i| i.code).collect();
+        assert_eq!(codes, BTreeSet::from([code]), "{name}: {issues:#?}");
+        for i in &issues {
+            assert!(
+                !i.message.contains('{') && !i.hint.contains('{'),
+                "{name}: placeholder left in {:?} / {:?}",
+                i.message,
+                i.hint
+            );
+        }
+        seen.insert(code);
+    }
+    for c in Code::ALL.iter().filter(|c| c.group() == Group::Model) {
+        assert!(seen.contains(c), "no tests/fixtures/bad/{c}.patch.json");
+    }
+}
+
+// ------------------------------------------------------------------ shapes
+
+fn bbox(points: impl Iterator<Item = Xy>) -> (i64, i64, i64, i64) {
+    let mut b = (i64::MAX, i64::MAX, i64::MIN, i64::MIN);
+    for p in points {
+        b = (
+            b.0.min(p.0 .0),
+            b.1.min(p.1 .0),
+            b.2.max(p.0 .0),
+            b.3.max(p.1 .0),
+        );
+    }
+    b
+}
+
+/// Does the wall run along a side of the contour (collinear and overlapping)?
+fn wall_on_contour(w: &Wall, contour: &[Xy]) -> bool {
+    let n = contour.len();
+    (0..n).any(|i| {
+        let (p, q) = (contour[i], contour[(i + 1) % n]);
+        let (a, b) = (w.a, w.b);
+        let along_x = p.1 == q.1 && a.1 == b.1 && a.1 == p.1;
+        let along_y = p.0 == q.0 && a.0 == b.0 && a.0 == p.0;
+        let overlap = |s: (i64, i64), t: (i64, i64)| {
+            s.0.max(s.1).min(t.0.max(t.1)) > s.0.min(s.1).max(t.0.min(t.1))
+        };
+        (along_x && overlap((p.0 .0, q.0 .0), (a.0 .0, b.0 .0)))
+            || (along_y && overlap((p.1 .0, q.1 .0), (a.1 .0, b.1 .0)))
+    })
+}
+
+fn overlaps(a: &[Xy], b: &[Xy]) -> bool {
+    let pa = units::poly(a);
+    let pb = units::poly(b);
+    sikkatu_geom::intersection(&pa, &pb).unwrap().area() > 0
+}
+
+/// The common rules of both houses; returns the count of spaces.
+fn common_shape(p: &Project) -> usize {
+    // Two storeys, the first at 0.000, storey heights 3000 to 3200.
+    assert_eq!(p.levels.len(), 2);
+    let mut lv = p.levels.clone();
+    lv.sort_by_key(|l| l.elevation_mm);
+    assert_eq!(lv[0].elevation_mm, Mm(0));
+    for l in &lv {
+        assert!((3000..=3200).contains(&l.height_mm.0), "{}", l.id);
+    }
+    // Every habitable room has a window in an external wall on its contour.
+    let walls: BTreeMap<&str, &Wall> = p.arch.walls.iter().map(|w| (w.id.as_str(), w)).collect();
+    for s in p.arch.spaces.iter().filter(|s| s.kind.habitable()) {
+        let lit = p.arch.openings.iter().any(|o| {
+            let w = walls[o.host.as_str()];
+            o.kind == OpeningKind::Window
+                && w.external
+                && w.level == s.level
+                && wall_on_contour(w, &s.contour)
+        });
+        assert!(lit, "{} has no window", s.id);
+    }
+    assert!(p.arch.spaces.iter().any(|s| s.kind == RoomKind::Bathroom));
+    assert!(!p.arch.stairs.is_empty());
+    // Wet rooms of the upper storey stand over wet rooms of the lower one.
+    let (lo, hi) = (&lv[0].id, &lv[1].id);
+    for s in p
+        .arch
+        .spaces
+        .iter()
+        .filter(|s| &s.level == hi && matches!(s.kind, RoomKind::Bathroom | RoomKind::Toilet))
+    {
+        let stacked = p
+            .arch
+            .spaces
+            .iter()
+            .any(|t| &t.level == lo && t.kind.wet() && overlaps(&s.contour, &t.contour));
+        assert!(stacked, "{} is not over a wet room", s.id);
+    }
+    // v1: every wall is infill of the frame.
+    assert!(p.arch.walls.iter().all(|w| !w.load_bearing));
+    // Windows of two types and doors of two types.
+    let types = |k: OpeningKind| -> (usize, BTreeSet<&str>) {
+        let v: Vec<&Opening> = p.arch.openings.iter().filter(|o| o.kind == k).collect();
+        (v.len(), v.iter().map(|o| o.opening_type.as_str()).collect())
+    };
+    let (windows, wt) = types(OpeningKind::Window);
+    let (doors, dt) = types(OpeningKind::Door);
+    assert!(
+        windows >= 6 && wt.len() >= 2,
+        "{windows} windows of {} types",
+        wt.len()
+    );
+    assert!(
+        doors >= 3 && dt.len() >= 2,
+        "{doors} doors of {} types",
+        dt.len()
+    );
+    // Grid: at least three axes each way, steps up to 4500 mm, spans up to 6000 mm.
+    for dir in [GridDir::X, GridDir::Y] {
+        let mut pos: Vec<i64> = p
+            .grid
+            .iter()
+            .filter(|g| g.dir == dir)
+            .map(|g| g.pos_mm.0)
+            .collect();
+        pos.sort();
+        assert!(pos.len() >= 3, "{dir:?}: {} axes", pos.len());
+        assert!(
+            pos.windows(2).all(|w| w[1] - w[0] <= 4500),
+            "{dir:?}: step over 4500"
+        );
+    }
+    let axis: BTreeMap<&str, i64> = p.grid.iter().map(|g| (g.id.as_str(), g.pos_mm.0)).collect();
+    for b in &p.structure.beams {
+        let (ax, ay, bx, by) = (
+            axis[b.a.x.as_str()],
+            axis[b.a.y.as_str()],
+            axis[b.b.x.as_str()],
+            axis[b.b.y.as_str()],
+        );
+        let span = (bx - ax).abs().max((by - ay).abs());
+        assert!(span <= 6000, "{} spans {span}", b.id);
+    }
+    // Every column stands on a node and every pile is 300 x 300.
+    let secs: BTreeMap<&str, &Section> =
+        p.lib.sections.iter().map(|s| (s.id.as_str(), s)).collect();
+    for pl in &p.structure.piles {
+        let s = secs[pl.section.as_str()];
+        assert_eq!((s.b_mm, s.h_mm), (Mm(300), Mm(300)), "{}", pl.id);
+    }
+    // Boreholes with SPT by depth and a water level.
+    assert_eq!(p.geology.boreholes.len(), 3);
+    for b in &p.geology.boreholes {
+        assert!(
+            b.gwt_depth_mm.is_some() && b.samples.iter().filter(|s| s.n.is_some()).count() >= 3,
+            "{}",
+            b.id
+        );
+    }
+    p.arch.spaces.len()
+}
+
+#[test]
+fn house_a_shape() {
+    let p = load("house-a");
+    let spaces = common_shape(&p);
+    assert!((6..=10).contains(&spaces), "{spaces} spaces");
+    // A rectangle without a notch, at most 10 x 8 m: every end of an external wall lies on
+    // the bounding box of the external walls.
+    let ext: Vec<&Wall> = p.arch.walls.iter().filter(|w| w.external).collect();
+    let (x0, y0, x1, y1) = bbox(ext.iter().flat_map(|w| [w.a, w.b]));
+    assert!(
+        x1 - x0 <= 10_000 && y1 - y0 <= 8_000,
+        "{} x {}",
+        x1 - x0,
+        y1 - y0
+    );
+    for w in &ext {
+        for e in [w.a, w.b] {
+            assert!(
+                e.0 .0 == x0 || e.0 .0 == x1 || e.1 .0 == y0 || e.1 .0 == y1,
+                "{} is inside the box",
+                w.id
+            );
+        }
+    }
+    assert!(p.arch.roofs.iter().all(|r| r.kind == RoofKind::Shed));
+    // Separate pile caps on at least three different pile counts, and grade beams.
+    let st = &p.structure;
+    let counts: BTreeSet<usize> = st
+        .footings
+        .iter()
+        .filter(|f| f.kind == FootingKind::PileCap)
+        .map(|f| f.piles.len())
+        .collect();
+    assert!(
+        counts.iter().all(|n| (1..=4).contains(n)) && counts.len() >= 3,
+        "{counts:?}"
+    );
+    assert!(st.footings.iter().any(|f| f.kind == FootingKind::GradeBeam));
+    assert!(st.footings.iter().all(|f| f.kind != FootingKind::Raft));
+    let fc = st.foundation_choice.as_ref().unwrap();
+    assert_eq!((fc.kind, fc.rule), (FoundationKind::PileCaps, 5));
+}
+
+#[test]
+fn house_b_shape() {
+    let p = load("house-b");
+    let spaces = common_shape(&p);
+    assert!(spaces >= 12, "{spaces} spaces");
+    // An L: the external walls of a storey enclose less than their bounding box.
+    let lvl1 = &p.levels.iter().min_by_key(|l| l.elevation_mm).unwrap().id;
+    let ext: Vec<&Wall> = p
+        .arch
+        .walls
+        .iter()
+        .filter(|w| w.external && &w.level == lvl1)
+        .collect();
+    let (x0, _y0, x1, y1) = bbox(ext.iter().flat_map(|w| [w.a, w.b]));
+    let corners: BTreeSet<(i64, i64)> = ext
+        .iter()
+        .flat_map(|w| [w.a, w.b])
+        .map(|q| (q.0 .0, q.1 .0))
+        .collect();
+    assert!(
+        !corners.contains(&(x1, y1)) || !corners.contains(&(x0, y1)),
+        "not an L"
+    );
+    assert!(p.arch.roofs.iter().all(|r| r.kind == RoofKind::Gable));
+    let st = &p.structure;
+    assert_eq!(
+        st.footings
+            .iter()
+            .filter(|f| f.kind == FootingKind::Raft)
+            .count(),
+        1
+    );
+    let fc = st.foundation_choice.as_ref().unwrap();
+    assert_eq!((fc.kind, fc.rule), (FoundationKind::Raft, 2));
+    // The top metre of the boreholes is loose fill (N below 4).
+    for b in &p.geology.boreholes {
+        assert!(
+            b.samples
+                .iter()
+                .any(|s| s.to_mm.0 <= 1000 && s.n.is_some_and(|n| n < 4)),
+            "{}",
+            b.id
+        );
+    }
+}

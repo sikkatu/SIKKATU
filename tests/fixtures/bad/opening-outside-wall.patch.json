@@ -1,0 +1,7 @@
+[
+  {
+    "op": "replace",
+    "path": "/arch/openings/0/offset_mm",
+    "value": 3000
+  }
+]
