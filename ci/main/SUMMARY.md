@@ -1,15 +1,15 @@
 # ci on main: success
 
-- commit: `aedd1237952a538b65cef1ba8ca77ea455233a9e` Project status: PR 1.2 completed
-- run: https://github.com/sikkatu/SIKKATU/actions/runs/48821155795 (attempt 1, event push)
-- written: 2026-12-11T16:08:11Z
+- commit: `3ae374d598dd1fd124d30ba993aa553ab3ff52e1` Project status: PR 1.3 in progress
+- run: https://github.com/sikkatu/SIKKATU/actions/runs/48845271523 (attempt 1, event push)
+- written: 2026-12-11T18:16:34Z
 
 | Job | Result | Minutes | Failed steps |
 | --- | --- | --- | --- |
+| spike-ifc | success | 0.6 |  |
+| test | success | 0.8 |  |
 | deny | success | 0.6 |  |
-| spike-suanpan | success | 1.5 |  |
-| spike-ifc | success | 0.7 |  |
+| spike-suanpan | success | 1 |  |
 | spike-operit | success | 0.5 |  |
-| test | success | 0.6 |  |
 
 Logs: `logs/<job>.log`, the last 3000 lines of each finished job.
