@@ -1,6 +1,6 @@
 # SIKKATU — Project Status
 
-Overall estimated progress: 10.2%
+Overall estimated progress: 10.6%
 Current stage: Phase 1
 Development status: Active development
 
@@ -10,7 +10,7 @@ SIKKATU is an open-source engineering software project under active development.
 
 The initial repository infrastructure has been established, and the first technical prototypes have been implemented and tested.
 
-Estimated overall project completion: 10.2%.
+Estimated overall project completion: 10.6%.
 
 This is an indicative estimate of implementation progress against the planned project scope.
 
@@ -19,7 +19,7 @@ This is an indicative estimate of implementation progress against the planned pr
 | Phase | Name | Progress |
 | --- | --- | --- |
 | 0 | Platform Validation and Technical Prototypes | 88% |
-| 1 | Model and Journal | 50% |
+| 1 | Model and Journal | 56% |
 | 2 | Core Application Foundation | 0% |
 | 3 | Architectural Design | 0% |
 | 4 | Structural Analysis | 0% |
@@ -65,7 +65,7 @@ Phase 0 is not yet complete.
 
 ## Phase 1 — Model and Journal
 
-Estimated completion: 50%
+Estimated completion: 56%
 
 Phase 1 contains four work items: the repository foundation, the geometry kernel, the project model and the journal.
 
@@ -73,7 +73,7 @@ Phase 1 contains four work items: the repository foundation, the geometry kernel
 | --- | --- | --- |
 | 1.1 | Repository and CI | Completed |
 | 1.2 | Geometry kernel | Completed |
-| 1.3 | Project model | Not started |
+| 1.3 | Project model | In progress |
 | 1.4 | Journal, transactions and locking | Not started |
 
 ### Verified Results
@@ -81,6 +81,8 @@ Phase 1 contains four work items: the repository foundation, the geometry kernel
 - Workspace of sixteen crates with CI checks for formatting, lints, tests, licences, the project schema and reference sets.
 - Geometry kernel on integer millimetres: areas, orientation, point location, self-intersection, inset, buildable area and boolean operations.
 - The kernel passes 33 hand-checked cases and property tests; its results file matches byte-for-byte on x86_64 and on ARM64 (the tablet).
+- Project model: the types of the project file and its JSON Schema, a canonical form with content hashes, findings with Russian messages, the model checks and the change record of each operation.
+- Three sample projects (empty, a two-storey house on pile caps, an L-shaped house on a raft) load and save byte-for-byte and pass the model checks; each kind of model defect has a broken sample that gives exactly its own finding. The owner still has to approve the sample house plans.
 
 Phase 1 is not yet complete.
 
