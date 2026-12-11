@@ -1,6 +1,6 @@
 # S-OPERIT on aarch64
 
-Probe 0.1.0, `probe.log`: 149 lines from 2026-12-10T16:32:11.425Z to 2026-12-11T13:30:05.360Z.
+Probe 0.1.0, `probe.log`: 151 lines from 2026-12-10T16:32:11.425Z to 2026-12-11T14:05:20.056Z.
 Torn lines: 0; lines written without the lock: 0.
 
 Cyrillic is written as `\u{...}` escapes here (Markdown in the repository stays English); `probe.<arch>.log` has it as it arrived.
@@ -16,7 +16,7 @@ Cyrillic is written as `\u{...}` escapes here (Markdown in the repository stays 
 | 5 | route C: terminal | works | catalog: true; wait >= 60 s: true; 1 MB whole: true; exit code 6 seen: true |
 | 6 | actor and channel | works | cli/agent: 13, cli/user: 2, http/agent: 10, mcp/agent: 9 |
 | 7 | tool permissions | works | permission_mcp: Allowed globally; with Ask on model_summary: dialog shown, user pressed Always allow; permission_package: no; Allowed globally; permission_terminal: no; Allowed globally; forbid_works: y |
-| 8 | SikkatuCAD from Linux | **does not work** | now: true; >= 10 min after the screen was closed: true; seen in the Inbox: false |
+| 8 | SikkatuCAD from Linux | works | now: true; >= 10 min after the screen was closed: true; seen in the Inbox: true |
 
 ## 1. Binary
 
@@ -154,6 +154,7 @@ Command-line calls without `--as-agent`:
 
 - 2026-12-10T17:14:12.545Z: ok true, health `{"api":1,"ok":true,"version":"1.3.1"}`, file `sikkatu-probe/probe.dxf` 48417 bytes, sha256 in the app the same: true
 - 2026-12-10T17:25:09.057Z: ok true, health `{"api":1,"ok":true,"version":"1.3.1"}`, 10.0 min after the screen was closed
+- 2026-12-11T13:59:00.524Z: ok true, health `{"api":1,"ok":true,"version":"1.3.1"}`, file `sikkatu-probe/probe.dxf` 48417 bytes, sha256 in the app the same: true
 
 - the probe's own HTTP server 10 min later, display off: alive true
 
@@ -181,3 +182,4 @@ Command-line calls without `--as-agent`:
 - forbid_works: y
 - cad_visible: n
 - notes: Operit 1.12.2. Bridge does not self-start after app restart: manual 'node ~/bridge/index.js 8752' needed every time, even with node and pnpm installed. mcp-bridge-daemon tail: 'MCP service sikkatu-probe is ready with 5 tools'; 'Service has been idle for over 300s. Unspawning...'; 'Helper process exited with code null, signal SIGTERM' - the daemon respawns per request but does not listen 8752 on its own.
+- cad_visible: y
