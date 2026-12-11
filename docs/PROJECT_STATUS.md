@@ -1,6 +1,6 @@
 # SIKKATU — Project Status
 
-Overall estimated progress: 11.6%
+Overall estimated progress: 11.5%
 Current stage: Phase 1
 Development status: Active development
 
@@ -10,7 +10,7 @@ SIKKATU is an open-source engineering software project under active development.
 
 The initial repository infrastructure has been established, and the first technical prototypes have been implemented and tested.
 
-Estimated overall project completion: 11.6%.
+Estimated overall project completion: 11.5%.
 
 This is an indicative estimate of implementation progress against the planned project scope.
 
