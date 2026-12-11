@@ -11,6 +11,9 @@ briefs-replay	tests/briefs/b{01..10}.replay.json	recorded	PR	3.2
 eval-api	tests/eval/api.json	recorded	PR	3.2
 sketch	tests/sketch/s{01..06}.dxf	broken	owner, coder	3.3
 sketch-graph	tests/sketch/s01.graph.json	ref	owner	3.3
+sketch-plans	tests/sketch/p{01..03}.dxf	ref	owner	3.7
+sketch-plans-bad	tests/sketch/p{04,05}.dxf	broken	coder	3.7
+sketch-plans-golden	tests/sketch/p{01..03}.plan.json	golden	PR	3.7
 geology	tests/geology/g{01..05}.json	broken	partner, coder	3.3
 plans-b01-b06	tests/plans/b{01..06}.seed1.json	golden	PR	3.5
 injection	tests/injection/{ru,en,clean}.txt	broken	owner, coder	3.6
