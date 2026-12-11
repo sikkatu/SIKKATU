@@ -85,8 +85,13 @@ jq -r '.[] | select(.status == "completed" and .conclusion != "skipped") | "\(.i
 while IFS=$'\t' read -r id name; do
   f="$out/logs/$(printf '%s' "$name" | slug).log"
   got=""
+  # curl, not gh api: gh refuses to print a log with terminal escape sequences (every job log
+  # has colours). The API answers with a redirect to a signed address; curl does not send the
+  # token on to that other host.
   for i in 1 2 3 4 5 6; do
-    if api "repos/$repo/actions/jobs/$id/logs" > "$tmp/raw" 2> "$tmp/err"; then got=1; break; fi
+    if curl -fsSL -H "Authorization: Bearer $token" -H 'Accept: application/vnd.github+json' \
+      -o "$tmp/raw" "${GITHUB_API_URL:-https://api.github.com}/repos/$repo/actions/jobs/$id/logs" \
+      2> "$tmp/err"; then got=1; break; fi
     sleep $((i * 5))
   done
   if [ -z "$got" ]; then
