@@ -1,6 +1,6 @@
 # SIKKATU — Project Status
 
-Overall estimated progress: 11.5%
+Overall estimated progress: 11.8%
 Current stage: Phase 1
 Development status: Active development
 
@@ -10,7 +10,7 @@ SIKKATU is an open-source engineering software project under active development.
 
 The initial repository infrastructure has been established, and the first technical prototypes have been implemented and tested.
 
-Estimated overall project completion: 11.5%.
+Estimated overall project completion: 11.8%.
 
 This is an indicative estimate of implementation progress against the planned project scope.
 
@@ -19,7 +19,7 @@ This is an indicative estimate of implementation progress against the planned pr
 | Phase | Name | Progress |
 | --- | --- | --- |
 | 0 | Platform Validation and Technical Prototypes | 88% |
-| 1 | Model and Journal | 75% |
+| 1 | Model and Journal | 81% |
 | 2 | Core Application Foundation | 0% |
 | 3 | Architectural Design | 0% |
 | 4 | Structural Analysis | 0% |
@@ -65,7 +65,7 @@ Phase 0 is not yet complete.
 
 ## Phase 1 — Model and Journal
 
-Estimated completion: 75%
+Estimated completion: 81%
 
 Phase 1 contains four work items: the repository foundation, the geometry kernel, the project model and the journal.
 
@@ -74,7 +74,7 @@ Phase 1 contains four work items: the repository foundation, the geometry kernel
 | 1.1 | Repository and CI | Completed |
 | 1.2 | Geometry kernel | Completed |
 | 1.3 | Project model | Completed |
-| 1.4 | Journal, transactions and locking | Not started |
+| 1.4 | Journal, transactions and locking | In progress |
 
 ### Verified Results
 
@@ -83,6 +83,7 @@ Phase 1 contains four work items: the repository foundation, the geometry kernel
 - The kernel passes 33 hand-checked cases and property tests; its results file matches byte-for-byte on x86_64 and on ARM64 (the tablet).
 - Project model: the types of the project file and its JSON Schema, a canonical form with content hashes, findings with Russian messages, the model checks and the change record of each operation.
 - Three sample projects (empty, a two-storey house on pile caps, an L-shaped house on a raft) load and save byte-for-byte and pass the model checks; each kind of model defect has a broken sample that gives exactly its own finding. The owner approved the sample house plans.
+- Journal of operations: every call is one line chained by hashes; changes go through a transaction with rollback, crash recovery and snapshots; the project lock lets reads run in parallel and keeps writes apart. Tests in CI cut a write short in the middle and run two processes on one project; the tablet run is still to come.
 
 Phase 1 is not yet complete.
 
