@@ -279,12 +279,19 @@ pub struct Template {
     pub hint: String,
 }
 
-/// The templates of `data/messages_ru.json`, read once.
+/// The finding templates of `data/messages_ru.json` (its `issues` object), read once.
+/// The same file holds the messages of call codes (`calls`) and the reasons they name
+/// (`reasons`), read by `sikkatu-ops`.
 pub fn templates() -> &'static BTreeMap<String, Template> {
+    #[derive(Deserialize)]
+    struct File {
+        issues: BTreeMap<String, Template>,
+    }
     static T: OnceLock<BTreeMap<String, Template>> = OnceLock::new();
     T.get_or_init(|| {
-        serde_json::from_str(include_str!("../../data/messages_ru.json"))
-            .expect("data/messages_ru.json is a map from code to message and hint")
+        let f: File = serde_json::from_str(include_str!("../../data/messages_ru.json"))
+            .expect("data/messages_ru.json has issues: code -> message and hint");
+        f.issues
     })
 }
 

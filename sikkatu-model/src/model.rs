@@ -947,6 +947,56 @@ impl Project {
         }
     }
 
+    /// Calls `f` on the `origin` of every element, in the order of the file.
+    pub fn for_each_origin_mut(&mut self, mut f: impl FnMut(&mut Option<Origin>)) {
+        macro_rules! each {
+            ($($v:expr),* $(,)?) => { $( for e in $v.iter_mut() { f(&mut e.origin); } )* };
+        }
+        each!(
+            self.geology.boreholes,
+            self.levels,
+            self.grid,
+            self.lib.materials,
+            self.lib.sections,
+            self.lib.wall_types,
+            self.lib.opening_types,
+            self.arch.spaces,
+            self.arch.walls,
+            self.arch.openings,
+            self.arch.stairs,
+            self.arch.roofs,
+            self.structure.columns,
+            self.structure.beams,
+            self.structure.slabs,
+            self.structure.footings,
+            self.structure.piles,
+            self.loads.cases,
+        );
+    }
+
+    /// The number of elements (everything with an id of its own).
+    pub fn element_count(&self) -> usize {
+        let (l, a, s) = (&self.lib, &self.arch, &self.structure);
+        self.geology.boreholes.len()
+            + self.levels.len()
+            + self.grid.len()
+            + l.materials.len()
+            + l.sections.len()
+            + l.wall_types.len()
+            + l.opening_types.len()
+            + a.spaces.len()
+            + a.walls.len()
+            + a.openings.len()
+            + a.stairs.len()
+            + a.roofs.len()
+            + s.columns.len()
+            + s.beams.len()
+            + s.slabs.len()
+            + s.footings.len()
+            + s.piles.len()
+            + self.loads.cases.len()
+    }
+
     /// Sorts every element array and every list of ids by id: the canonical order.
     pub fn normalize(&mut self) {
         self.levels.sort_by(|a, b| a.id.cmp(&b.id));

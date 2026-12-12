@@ -629,6 +629,8 @@ dependencies = [
 name = "sikkatu-ops"
 version = "0.0.0"
 dependencies = [
+ "serde",
+ "serde_json",
  "sikkatu-brief",
  "sikkatu-design",
  "sikkatu-docs",
@@ -641,6 +643,7 @@ dependencies = [
  "sikkatu-solve",
  "sikkatu-struct",
  "sikkatu-verify",
+ "tempfile",
 ]
 
 [[package]]

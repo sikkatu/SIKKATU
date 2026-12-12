@@ -30,6 +30,10 @@ jobs:
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: cargo test --workspace
         run: cargo test --workspace --locked
+      - name: journal crash points (PR 1.4), as tests/acceptance.tsv writes them
+        run: |
+          SIKKATU_FAILPOINT=after-log-append cargo test -p sikkatu-ops --locked crash_recovery
+          SIKKATU_FAILPOINT=during-log-append cargo test -p sikkatu-ops --locked torn_tail
       - name: cargo metadata - sixteen sikkatu-* crates and xtask
         run: |
           test "$(cargo metadata --no-deps --format-version 1 | jq '.packages | length')" = 17

@@ -1,0 +1,677 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! A project directory and the way every call goes through it.
+//!
+//! [`Store::run`] takes the project lock (shared for reading, exclusive otherwise),
+//! brings the directory to a consistent state, runs the work and journals the call,
+//! refusals included. A change is a transaction (HarnessBIM `agents/transaction.py`
+//! 35-123):
+//!
+//! 1. a copy of the model and its `model_hash`;
+//! 2. the work on the copy;
+//! 3. the checks;
+//! 4. an `error` the model did not have before rolls back: the model stays, the
+//!    journal gets a `rolled-back` line with the counts of the findings of the copy
+//!    (errors already there, say after a hand edit, do not block a change that adds
+//!    none);
+//! 5. otherwise commit, as two writes in this order: the journal line (`sync_data`),
+//!    then `project.json` through a temporary file (`sync_all`, rename, `sync_all` of
+//!    the directory).
+//!
+//! `meta.updated_at` moves to the time of the call only on a line that changed the
+//! model. Before a `destructive` or `irreversible` call the model is copied into
+//! `snapshots/<seq>.json`; the last [`SNAPSHOTS_KEPT`] copies are kept.
+//!
+//! Opening a directory repairs what a crash can leave:
+//! * a torn last journal line goes to `ops.jsonl.torn`;
+//! * a model equal to `before` of the last line (a crash between the two writes of a
+//!   commit): the line is repeated through [`Replay`], and when the result is the
+//!   line's `after` the file is written; otherwise the project does not open
+//!   (`project-out-of-sync` with `data.seq`);
+//! * a model equal to neither (a hand edit, or a project that has elements but no
+//!   journal): before the next call the line `project.external_edit` is written; it
+//!   gives every element without `origin` its number and the rule `external`.
+//!
+//! The operations themselves arrive with the registry; until then a call brings its
+//! work as a closure, and recovery repeats a line through [`Replay`].
+
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+
+use serde_json::{Map, Value};
+use sikkatu_model::{
+    content_hash, delta, from_json_str, validate, Issue, Origin, Project, SchemaVersion, Severity,
+    Sha256Hex, Timestamp, Title, Uuid, SCHEMA_VERSION,
+};
+
+use crate::call::{CallCode, CallError};
+use crate::journal::{zero_hash, Actor, Channel, Counts, Effect, Journal, Line, Stats};
+use crate::lock::{lock_project, LockMode};
+use crate::util::write_durable;
+
+/// How many snapshots are kept.
+pub const SNAPSHOTS_KEPT: usize = 20;
+
+/// The name of the line that records a hand edit.
+pub const EXTERNAL_EDIT: &str = "project.external_edit";
+
+/// A call as the caller knows it before running it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Call {
+    pub op: String,
+    /// Arguments after the defaults of the schema are filled in.
+    pub args: Value,
+    pub actor: Actor,
+    pub channel: Channel,
+    pub effect: Effect,
+    /// The time of the call; the only clock an operation sees.
+    pub ts: Timestamp,
+    pub reason: Option<String>,
+    pub llm: Vec<String>,
+}
+
+/// What an operation knows about its own line: the number new elements take as their
+/// `origin.op` and the time of the call.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Ctx {
+    pub seq: u64,
+    pub ts: Timestamp,
+}
+
+type ReadFn<'a> = Box<dyn FnOnce(&Project, &Ctx) -> Result<Value, CallError> + 'a>;
+type WriteFn<'a> = Box<dyn FnOnce(&mut Project, &Ctx) -> Result<Value, CallError> + 'a>;
+
+/// What a call does with the model.
+pub enum Work<'a> {
+    /// Reads the model; the call has the effect `read`.
+    Read(ReadFn<'a>),
+    /// Changes a copy of the model; the call has any other effect.
+    Write(WriteFn<'a>),
+}
+
+/// Repeats a journal line on the model it started from.
+pub trait Replay {
+    fn replay(&self, line: &Line, model: &mut Project) -> Result<(), String>;
+}
+
+/// A call that went through.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Done {
+    pub seq: u64,
+    pub value: Value,
+    pub issues: Vec<Issue>,
+    pub before: Sha256Hex,
+    pub after: Sha256Hex,
+}
+
+/// What opening a directory had to repair.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Repairs {
+    /// Bytes moved into `ops.jsonl.torn`.
+    pub torn_bytes: u64,
+    /// The journal line repeated after a crash between its two writes.
+    pub replayed: Option<u64>,
+}
+
+/// A project directory.
+pub struct Store<'a> {
+    pub root: PathBuf,
+    pub replay: &'a dyn Replay,
+    /// The checks of a transaction: the model group until the gate checks arrive.
+    pub checks: fn(&Project) -> Vec<Issue>,
+}
+
+/// The directory as found on disk.
+enum State {
+    Consistent { model: Project, last: Option<Line> },
+    Torn,
+    Crash { model: Project, line: Line },
+    External { model: Project, last: Option<Line> },
+}
+
+fn internal(e: impl std::fmt::Display) -> CallError {
+    CallError::new(CallCode::Internal, &[("reason", e.to_string())])
+}
+
+fn io_error(e: io::Error) -> CallError {
+    internal(e)
+}
+
+fn counts(issues: &[Issue]) -> Counts {
+    let n = |s: Severity| issues.iter().filter(|i| i.severity == s).count() as u64;
+    Counts {
+        error: n(Severity::Error),
+        warning: n(Severity::Warning),
+    }
+}
+
+fn stats(p: &Project) -> Stats {
+    Stats {
+        elements: p.element_count() as u64,
+        overlaps: 0,
+    }
+}
+
+/// The errors of `after` that `before` did not have, by code and elements.
+fn new_errors(before: &[Issue], after: &[Issue]) -> bool {
+    let key = |i: &Issue| (i.code, i.ids.clone());
+    let old: Vec<_> = before
+        .iter()
+        .filter(|i| i.severity == Severity::Error)
+        .map(key)
+        .collect();
+    after
+        .iter()
+        .filter(|i| i.severity == Severity::Error)
+        .any(|i| !old.contains(&key(i)))
+}
+
+fn hash(p: &Project) -> Result<Sha256Hex, CallError> {
+    p.model_hash().map_err(internal)
+}
+
+fn out_of_sync(seq: u64, reason: &str) -> CallError {
+    CallError::with_reason(
+        CallCode::ProjectOutOfSync,
+        reason,
+        &[("seq", seq.to_string())],
+    )
+    .data("seq", Value::from(seq))
+}
+
+/// The content hash of a project with empty blocks; a project without a journal whose
+/// content differs from it was filled by hand.
+fn empty_content() -> Result<Sha256Hex, CallError> {
+    let p = Project::new(
+        Uuid::parse("00000000-0000-4000-8000-000000000000").map_err(internal)?,
+        Title::parse("").map_err(internal)?,
+        Timestamp::parse("2026-01-01T00:00:00Z").map_err(internal)?,
+    );
+    content_hash(&p).map_err(internal)
+}
+
+/// Sets `meta.updated_at` to `ts` when the model is no longer `before`. Returns whether
+/// the model changed.
+fn touch(model: &mut Project, before: &Sha256Hex, ts: &Timestamp) -> Result<bool, CallError> {
+    if &hash(model)? == before {
+        return Ok(false);
+    }
+    model.meta.updated_at = ts.clone();
+    Ok(true)
+}
+
+/// The line of a call before the journal gives it `seq` and `prev`.
+fn line_of(call: &Call, before: &Sha256Hex, after: &Sha256Hex, result: &str) -> Line {
+    Line {
+        seq: 0,
+        ts: call.ts.clone(),
+        op: call.op.clone(),
+        args: call.args.clone(),
+        actor: call.actor,
+        channel: call.channel,
+        effect: call.effect,
+        before: before.clone(),
+        after: after.clone(),
+        result: result.to_string(),
+        issues: Counts::default(),
+        stats: Stats::default(),
+        delta: Some(Vec::new()),
+        llm: call.llm.clone(),
+        reason: call.reason.clone(),
+        prev: zero_hash(),
+        hash: None,
+    }
+}
+
+impl<'a> Store<'a> {
+    /// A store whose checks are the model group (`sikkatu_model::validate`).
+    pub fn new(root: &Path, replay: &'a dyn Replay) -> Store<'a> {
+        Store {
+            root: root.to_path_buf(),
+            replay,
+            checks: validate,
+        }
+    }
+
+    fn journal(&self) -> Journal {
+        Journal::new(&self.root)
+    }
+
+    fn project_path(&self) -> PathBuf {
+        self.root.join("project.json")
+    }
+
+    /// Creates a project directory: `project.json` in canonical form, an empty
+    /// `ops.jsonl` and `inputs/`. Creating is not journaled; a project that already has
+    /// elements gets its `project.external_edit` line with the first call. A directory
+    /// that already holds a project is refused (`bad-request`).
+    pub fn create(root: &Path, project: &Project) -> Result<(), CallError> {
+        if root.join("project.json").exists() || root.join("ops.jsonl").exists() {
+            return Err(CallError::with_reason(
+                CallCode::BadRequest,
+                "project-exists",
+                &[],
+            ));
+        }
+        fs::create_dir_all(root.join("inputs")).map_err(io_error)?;
+        let text = project.to_canonical_json().map_err(internal)?;
+        write_durable(&root.join("ops.jsonl"), b"").map_err(io_error)?;
+        write_durable(&root.join("project.json"), text.as_bytes()).map_err(io_error)
+    }
+
+    /// Reads `project.json`: `project-not-found` when there is none, `project-too-new`
+    /// for a newer major schema, `op-failed` with the finding for a file that does not
+    /// load as a model.
+    pub fn load(&self) -> Result<Project, CallError> {
+        let text = match fs::read_to_string(self.project_path()) {
+            Ok(t) => t,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {
+                return Err(CallError::new(
+                    CallCode::ProjectNotFound,
+                    &[("project", self.root.display().to_string())],
+                ))
+            }
+            Err(e) => return Err(io_error(e)),
+        };
+        let found = serde_json::from_str::<Value>(&text)
+            .ok()
+            .and_then(|v| {
+                v.pointer("/meta/schema_version")
+                    .and_then(Value::as_str)
+                    .map(str::to_string)
+            })
+            .and_then(|s| SchemaVersion::parse(&s).ok());
+        if let Some(found) = found {
+            let known = SchemaVersion::parse(SCHEMA_VERSION).map_err(internal)?;
+            if found.major() > known.major() {
+                return Err(CallError::new(
+                    CallCode::ProjectTooNew,
+                    &[("found", found.to_string()), ("known", known.to_string())],
+                ));
+            }
+        }
+        from_json_str(&text).map_err(|issue| {
+            CallError::with_reason(
+                CallCode::OpFailed,
+                "project-json-invalid",
+                &[("op", "project.open".into())],
+            )
+            .issues(vec![issue])
+        })
+    }
+
+    /// Looks at the journal tail and the model.
+    fn inspect(&self) -> Result<State, CallError> {
+        let j = self.journal();
+        let tail = {
+            let mut l = j.lock()?;
+            j.tail(&mut l)?
+        };
+        if tail.torn.is_some() {
+            return Ok(State::Torn);
+        }
+        let model = match (self.load(), &tail.last) {
+            (Ok(m), _) => m,
+            (Err(e), Some(last)) if e.code == CallCode::ProjectNotFound => {
+                return Err(out_of_sync(last.seq, "project-json-missing"))
+            }
+            (Err(e), _) => return Err(e),
+        };
+        let h = hash(&model)?;
+        Ok(match tail.last {
+            Some(line) if line.after == h => State::Consistent {
+                model,
+                last: Some(line),
+            },
+            Some(line) if line.before == h && line.before != line.after => {
+                State::Crash { model, line }
+            }
+            Some(line) => State::External {
+                model,
+                last: Some(line),
+            },
+            None if content_hash(&model).map_err(internal)? == empty_content()? => {
+                State::Consistent { model, last: None }
+            }
+            None => State::External { model, last: None },
+        })
+    }
+
+    /// Cuts a torn tail and finishes a commit cut short by a crash; the caller holds
+    /// the exclusive project lock. A hand edit is left for the next call to record.
+    fn repair(&self, repairs: &mut Repairs) -> Result<(), CallError> {
+        loop {
+            match self.inspect()? {
+                State::Torn => {
+                    let j = self.journal();
+                    let mut l = j.lock()?;
+                    repairs.torn_bytes += j.cut_torn(&mut l)?;
+                }
+                State::Crash { mut model, line } => {
+                    self.replay
+                        .replay(&line, &mut model)
+                        .map_err(|_| out_of_sync(line.seq, "replay-failed"))?;
+                    touch(&mut model, &line.before, &line.ts)?;
+                    if hash(&model)? != line.after {
+                        return Err(out_of_sync(line.seq, "replay-mismatch"));
+                    }
+                    self.write_model(&model)?;
+                    repairs.replayed = Some(line.seq);
+                }
+                State::Consistent { .. } | State::External { .. } => return Ok(()),
+            }
+        }
+    }
+
+    /// Opens the directory under the exclusive lock and repairs it without writing a
+    /// journal line.
+    pub fn recover(&self) -> Result<Repairs, CallError> {
+        let _held = lock_project(&self.root, LockMode::Exclusive)?;
+        let mut r = Repairs::default();
+        self.repair(&mut r)?;
+        Ok(r)
+    }
+
+    /// Walks the chain of the journal: the number of lines and the last hash.
+    pub fn verify(&self) -> Result<(u64, Sha256Hex), CallError> {
+        self.journal().verify()
+    }
+
+    fn write_model(&self, model: &Project) -> Result<(), CallError> {
+        let text = model.to_canonical_json().map_err(internal)?;
+        write_durable(&self.project_path(), text.as_bytes()).map_err(io_error)
+    }
+
+    /// Copies the model into `snapshots/<seq>.json` and drops all but the last copies.
+    fn snapshot(&self, model: &Project, seq: u64) -> Result<(), CallError> {
+        let dir = self.root.join("snapshots");
+        fs::create_dir_all(&dir).map_err(io_error)?;
+        let text = model.to_canonical_json().map_err(internal)?;
+        write_durable(&dir.join(format!("{seq}.json")), text.as_bytes()).map_err(io_error)?;
+        let mut kept: Vec<u64> = fs::read_dir(&dir)
+            .map_err(io_error)?
+            .filter_map(Result::ok)
+            .filter_map(|e| {
+                e.file_name()
+                    .to_str()
+                    .and_then(|n| n.strip_suffix(".json"))
+                    .and_then(|n| n.parse().ok())
+            })
+            .collect();
+        kept.sort_unstable();
+        let extra = kept.len().saturating_sub(SNAPSHOTS_KEPT);
+        for s in &kept[..extra] {
+            fs::remove_file(dir.join(format!("{s}.json"))).map_err(io_error)?;
+        }
+        Ok(())
+    }
+
+    /// Writes `project.external_edit` for a hand edit and the model in canonical form:
+    /// elements without `origin` get the number of the line and the rule `external`.
+    fn record_external_edit(
+        &self,
+        call: &Call,
+        mut model: Project,
+        last: Option<Line>,
+    ) -> Result<(Project, Line), CallError> {
+        let seq = last.as_ref().map_or(1, |l| l.seq + 1);
+        let before = last.map_or_else(zero_hash, |l| l.after);
+        model.for_each_origin_mut(|o| {
+            if o.is_none() {
+                *o = Some(Origin::new(seq, "external"));
+            }
+        });
+        model.meta.updated_at = call.ts.clone();
+        let after = hash(&model)?;
+        let issues = (self.checks)(&model);
+        let mut line = line_of(call, &before, &after, "ok");
+        line.op = EXTERNAL_EDIT.into();
+        line.args = Value::Object(Map::new());
+        line.actor = Actor::User;
+        line.effect = Effect::Destructive;
+        line.issues = counts(&issues);
+        line.stats = stats(&model);
+        line.delta = None;
+        line.llm = Vec::new();
+        line.reason = None;
+        let line = self.journal().append(line, Some(seq))?;
+        self.write_model(&model)?;
+        Ok((model, line))
+    }
+
+    /// Runs one call: lock, repair, work, journal, commit.
+    pub fn run(&self, call: &Call, work: Work<'_>) -> Result<Done, CallError> {
+        let reading = matches!(work, Work::Read(_));
+        if reading != (call.effect == Effect::Read) {
+            return Err(CallError::with_reason(
+                CallCode::Internal,
+                "work-mismatch",
+                &[],
+            ));
+        }
+        let mode = if reading {
+            LockMode::Shared
+        } else {
+            LockMode::Exclusive
+        };
+        let mut held = lock_project(&self.root, mode)?;
+        let mut state = self.inspect()?;
+        if !matches!(state, State::Consistent { .. }) && held.mode == LockMode::Shared {
+            // A repair needs the directory alone: let go and come back exclusive.
+            drop(held);
+            held = lock_project(&self.root, LockMode::Exclusive)?;
+            state = self.inspect()?;
+        }
+        if matches!(state, State::Torn | State::Crash { .. }) {
+            self.repair(&mut Repairs::default())?;
+            state = self.inspect()?;
+        }
+        let (model, last) = match state {
+            State::Consistent { model, last } => (model, last),
+            State::External { model, last } => {
+                let (model, line) = self.record_external_edit(call, model, last)?;
+                (model, Some(line))
+            }
+            State::Torn | State::Crash { .. } => return Err(internal("repair did not finish")),
+        };
+        let done = self.execute(call, work, model, last);
+        drop(held);
+        done
+    }
+
+    fn execute(
+        &self,
+        call: &Call,
+        work: Work<'_>,
+        model: Project,
+        last: Option<Line>,
+    ) -> Result<Done, CallError> {
+        let before = hash(&model)?;
+        let ctx = Ctx {
+            seq: last.as_ref().map_or(1, |l| l.seq + 1),
+            ts: call.ts.clone(),
+        };
+        let journal = self.journal();
+        match work {
+            Work::Read(f) => {
+                // Readers share the project, so the number is taken at the append.
+                let issues = (self.checks)(&model);
+                let mut line = line_of(call, &before, &before, "ok");
+                line.issues = counts(&issues);
+                line.stats = stats(&model);
+                match f(&model, &ctx) {
+                    Ok(value) => {
+                        let l = journal.append(line, None)?;
+                        Ok(Done {
+                            seq: l.seq,
+                            value,
+                            issues,
+                            before: before.clone(),
+                            after: before,
+                        })
+                    }
+                    Err(mut e) => {
+                        line.result = e.code.as_str().into();
+                        e.seq = Some(journal.append(line, None)?.seq);
+                        Err(e)
+                    }
+                }
+            }
+            Work::Write(f) => {
+                if matches!(call.effect, Effect::Destructive | Effect::Irreversible) {
+                    self.snapshot(&model, ctx.seq)?;
+                }
+                let mut candidate = model.clone();
+                let value = match f(&mut candidate, &ctx) {
+                    Ok(v) => v,
+                    Err(mut e) => {
+                        let issues = (self.checks)(&model);
+                        let mut line = line_of(call, &before, &before, e.code.as_str());
+                        line.issues = counts(&issues);
+                        line.stats = stats(&model);
+                        e.seq = Some(journal.append(line, Some(ctx.seq))?.seq);
+                        return Err(e);
+                    }
+                };
+                let issues = (self.checks)(&candidate);
+                if new_errors(&(self.checks)(&model), &issues) {
+                    let code = CallCode::RolledBack;
+                    let mut line = line_of(call, &before, &before, code.as_str());
+                    line.issues = counts(&issues);
+                    line.stats = stats(&model);
+                    let seq = journal.append(line, Some(ctx.seq))?.seq;
+                    let mut e =
+                        CallError::with_reason(code, "checks-error", &[("op", call.op.clone())])
+                            .issues(issues);
+                    e.seq = Some(seq);
+                    return Err(e);
+                }
+                let changed = touch(&mut candidate, &before, &call.ts)?;
+                let after = hash(&candidate)?;
+                let mut line = line_of(call, &before, &after, "ok");
+                line.issues = counts(&issues);
+                line.stats = stats(&candidate);
+                line.delta = Some(delta(&model, &candidate).map_err(internal)?);
+                let l = journal.append(line, Some(ctx.seq))?;
+                if changed {
+                    self.write_model(&candidate)?;
+                }
+                Ok(Done {
+                    seq: l.seq,
+                    value,
+                    issues,
+                    before,
+                    after,
+                })
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::lock::FAKE_LOCK_ERROR;
+
+    struct NoReplay;
+
+    impl Replay for NoReplay {
+        fn replay(&self, _: &Line, _: &mut Project) -> Result<(), String> {
+            Err("no operations".into())
+        }
+    }
+
+    fn empty() -> Project {
+        Project::new(
+            Uuid::parse("00000000-0000-4000-8000-000000000001").unwrap(),
+            Title::parse("t").unwrap(),
+            Timestamp::parse("2026-01-01T00:00:00Z").unwrap(),
+        )
+    }
+
+    fn call(op: &str, effect: Effect) -> Call {
+        Call {
+            op: op.into(),
+            args: Value::Object(Map::new()),
+            actor: Actor::User,
+            channel: Channel::Cli,
+            effect,
+            ts: Timestamp::parse("2026-01-02T00:00:00Z").unwrap(),
+            reason: None,
+            llm: Vec::new(),
+        }
+    }
+
+    fn read<'a>() -> Work<'a> {
+        Work::Read(Box::new(|_, _| Ok(Value::Null)))
+    }
+
+    #[test]
+    fn lock_unsupported_refused() {
+        let d = tempfile::tempdir().unwrap();
+        Store::create(d.path(), &empty()).unwrap();
+        let s = Store::new(d.path(), &NoReplay);
+        s.run(&call("probe.read", Effect::Read), read()).unwrap();
+        let journal = fs::read(d.path().join("ops.jsonl")).unwrap();
+        let model = fs::read(d.path().join("project.json")).unwrap();
+        FAKE_LOCK_ERROR.with(|c| c.set(Some(io::ErrorKind::Unsupported)));
+        let r = s.run(&call("probe.read", Effect::Read), read());
+        let w = s.run(
+            &call("probe.write", Effect::Additive),
+            Work::Write(Box::new(|p, _| {
+                p.meta.title = Title::parse("u").unwrap();
+                Ok(Value::Null)
+            })),
+        );
+        FAKE_LOCK_ERROR.with(|c| c.set(None));
+        for e in [r.unwrap_err(), w.unwrap_err()] {
+            assert_eq!(e.code, CallCode::BadRequest);
+            assert_eq!(e.data["reason"], "lock-unsupported");
+            assert!(e.message.contains("Linux Operit"), "{}", e.message);
+            assert_eq!(e.seq, None, "a refused lock is not journaled");
+        }
+        assert_eq!(fs::read(d.path().join("ops.jsonl")).unwrap(), journal);
+        assert_eq!(fs::read(d.path().join("project.json")).unwrap(), model);
+    }
+
+    #[test]
+    fn work_and_effect_agree() {
+        let d = tempfile::tempdir().unwrap();
+        Store::create(d.path(), &empty()).unwrap();
+        let s = Store::new(d.path(), &NoReplay);
+        let e = s
+            .run(&call("probe.read", Effect::Additive), read())
+            .unwrap_err();
+        assert_eq!(e.code, CallCode::Internal);
+        assert_eq!(fs::read(d.path().join("ops.jsonl")).unwrap(), b"");
+    }
+
+    #[test]
+    fn a_project_is_created_once() {
+        let d = tempfile::tempdir().unwrap();
+        Store::create(d.path(), &empty()).unwrap();
+        let e = Store::create(d.path(), &empty()).unwrap_err();
+        assert_eq!(e.code, CallCode::BadRequest);
+        assert_eq!(e.data["reason"], "project-exists");
+    }
+
+    #[test]
+    fn a_missing_project_and_a_newer_schema_are_refused() {
+        let d = tempfile::tempdir().unwrap();
+        let gone = d.path().join("gone");
+        let e = Store::new(&gone, &NoReplay)
+            .run(&call("probe.read", Effect::Read), read())
+            .unwrap_err();
+        assert_eq!(e.code, CallCode::ProjectNotFound);
+        Store::create(d.path(), &empty()).unwrap();
+        let path = d.path().join("project.json");
+        let text = fs::read_to_string(&path).unwrap();
+        fs::write(&path, text.replace("\"1.0.0\"", "\"2.0.0\"")).unwrap();
+        let e = Store::new(d.path(), &NoReplay)
+            .run(&call("probe.read", Effect::Read), read())
+            .unwrap_err();
+        assert_eq!(e.code, CallCode::ProjectTooNew);
+        assert!(e.message.contains("2.0.0"), "{}", e.message);
+        assert_eq!(fs::read(d.path().join("ops.jsonl")).unwrap(), b"");
+    }
+}

@@ -110,6 +110,25 @@ pub fn to_canonical<T: Serialize + ?Sized>(value: &T) -> Result<String, serde_js
     Ok(String::from_utf8(out).expect("serde_json writes UTF-8"))
 }
 
+/// Writes any value as one canonical line: no spaces, no newline, numbers as in the
+/// canonical file. A journal line and the hash over it use this form.
+pub fn to_canonical_line<T: Serialize + ?Sized>(value: &T) -> Result<String, serde_json::Error> {
+    struct Line;
+    impl Formatter for Line {
+        fn write_f64<W: ?Sized + io::Write>(&mut self, w: &mut W, value: f64) -> io::Result<()> {
+            w.write_all(canonical_f64(value).as_bytes())
+        }
+
+        fn write_f32<W: ?Sized + io::Write>(&mut self, w: &mut W, value: f32) -> io::Result<()> {
+            w.write_all(canonical_f64(f64::from(value)).as_bytes())
+        }
+    }
+    let mut out = Vec::new();
+    let mut ser = serde_json::Serializer::with_formatter(&mut out, Line);
+    value.serialize(&mut ser)?;
+    Ok(String::from_utf8(out).expect("serde_json writes UTF-8"))
+}
+
 /// SHA-256 of bytes as 64 lowercase hex digits.
 pub fn sha256_hex(bytes: &[u8]) -> Sha256Hex {
     let digest = Sha256::digest(bytes);
@@ -320,6 +339,10 @@ mod tests {
             "{\n  \"b\": 3,\n  \"a\": [\n    1,\n    2\n  ],\n  \"c\": []\n}\n"
         );
         assert!(to_canonical(&crate::units::Real(f64::NAN)).is_err());
+        assert_eq!(
+            to_canonical_line(&t).unwrap(),
+            "{\"b\":3,\"a\":[1,2],\"c\":[]}"
+        );
     }
 
     #[test]
