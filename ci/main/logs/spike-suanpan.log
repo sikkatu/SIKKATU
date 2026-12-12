@@ -4,9 +4,9 @@ Hosted Compute Agent
 Version: 20261111.635
 Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
 Build Date: 2026-11-11T01:49:01Z
-Worker ID: {e9c1c0d8-231f-4f64-aa45-038249bbbbbc}
-Region: us-east-1
-Cloud: AWS
+Worker ID: {675b5b28-0245-489c-a6ff-b8dd4e4841bb}
+Region: centralus
+Cloud: Azure
 ##[endgroup]
 ##[group]Operating System
 Ubuntu
@@ -56,7 +56,7 @@ Working directory is '/home/runner/work/SIKKATU/SIKKATU'
 [command]/usr/bin/git version
 git version 2.56.1
 ##[endgroup]
-Temporarily overriding HOME='/home/runner/work/_temp/e7d0a757-c218-443f-957b-199bfb5928c3' before making global git config changes
+Temporarily overriding HOME='/home/runner/work/_temp/9e488a5d-2c95-4c90-b2cf-317a827ff332' before making global git config changes
 Adding repository directory to the temporary git global config as a safe directory
 [command]/usr/bin/git config --global --add safe.directory /home/runner/work/SIKKATU/SIKKATU
 Deleting the contents of '/home/runner/work/SIKKATU/SIKKATU'
@@ -91,9 +91,9 @@ Initialized empty Git repository in /home/runner/work/SIKKATU/SIKKATU/.git/
 [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
 ##[endgroup]
 ##[group]Fetching the repository
-[command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +d7985ce78ed8b7a5f6ffbed0924a0695c8331bb6:refs/remotes/origin/main
+[command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +7fbe0aa26270396a0a76458caaa0481012dfe54d:refs/remotes/origin/main
 From https://github.com/sikkatu/SIKKATU
- * [new ref]         d7985ce78ed8b7a5f6ffbed0924a0695c8331bb6 -> origin/main
+ * [new ref]         7fbe0aa26270396a0a76458caaa0481012dfe54d -> origin/main
 ##[endgroup]
 ##[group]Determining the checkout info
 ##[endgroup]
@@ -105,7 +105,7 @@ Switched to a new branch 'main'
 branch 'main' set up to track 'origin/main'.
 ##[endgroup]
 [command]/usr/bin/git log -1 --format=%H
-d7985ce78ed8b7a5f6ffbed0924a0695c8331bb6
+7fbe0aa26270396a0a76458caaa0481012dfe54d
 ##[group]Run rustup toolchain install
 rustup toolchain install
 shell: /usr/bin/bash -e {0}
@@ -123,33 +123,33 @@ shell: /usr/bin/bash -e {0}
 env:
   CARGO_TERM_COLOR: always
 ##[endgroup]
-Get:1 file:/etc/apt/apt-mirrors.txt Mirrorlist [152 B]
-Hit:2 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute InRelease
-Get:3 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute-updates InRelease [137 kB]
-Get:4 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute-backports InRelease [137 kB]
+Get:1 file:/etc/apt/apt-mirrors.txt Mirrorlist [144 B]
+Hit:2 http://azure.archive.ubuntu.com/ubuntu resolute InRelease
 Get:6 https://packages.microsoft.com/ubuntu/26.04/prod resolute InRelease [3964 B]
-Get:5 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute-security InRelease [137 kB]
-Get:7 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 Packages [992 kB]
-Get:8 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute-updates/main Translation-en [220 kB]
-Get:9 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute-updates/universe amd64v3 Packages [478 kB]
-Get:10 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute-updates/universe Translation-en [161 kB]
-Get:11 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute-updates/restricted amd64v3 Packages [708 kB]
-Get:15 https://packages.microsoft.com/ubuntu/26.04/prod resolute/main arm64 Packages [197 kB]
-Get:12 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute-updates/restricted Translation-en [145 kB]
-Get:13 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute-updates/multiverse amd64v3 Packages [18.5 kB]
-Get:14 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute-updates/multiverse Translation-en [2512 B]
-Get:25 https://packages.microsoft.com/ubuntu/26.04/prod resolute/main amd64 Packages [213 kB]
-Get:16 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute-backports/universe amd64v3 Packages [3144 B]
-Get:17 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute-security/main amd64v3 Packages [857 kB]
-Get:26 https://packages.microsoft.com/ubuntu/26.04/prod resolute/main armhf Packages [1186 B]
-Get:18 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute-security/main Translation-en [185 kB]
-Get:19 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute-security/universe amd64v3 Packages [613 kB]
-Get:20 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute-security/universe Translation-en [122 kB]
-Get:21 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute-security/restricted amd64v3 Packages [684 kB]
-Get:22 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute-security/restricted Translation-en [142 kB]
-Get:23 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute-security/multiverse amd64v3 Packages [28.7 kB]
-Get:24 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute-security/multiverse Translation-en [4024 B]
-Fetched 6192 kB in 1s (12.4 MB/s)
+Get:3 http://azure.archive.ubuntu.com/ubuntu resolute-updates InRelease [137 kB]
+Get:4 http://azure.archive.ubuntu.com/ubuntu resolute-backports InRelease [137 kB]
+Get:5 http://azure.archive.ubuntu.com/ubuntu resolute-security InRelease [137 kB]
+Get:7 https://packages.microsoft.com/ubuntu/26.04/prod resolute/main arm64 Packages [198 kB]
+Get:8 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 Packages [992 kB]
+Get:16 https://packages.microsoft.com/ubuntu/26.04/prod resolute/main armhf Packages [1186 B]
+Get:9 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main Translation-en [220 kB]
+Get:17 https://packages.microsoft.com/ubuntu/26.04/prod resolute/main amd64 Packages [213 kB]
+Get:10 http://azure.archive.ubuntu.com/ubuntu resolute-updates/universe amd64v3 Packages [478 kB]
+Get:11 http://azure.archive.ubuntu.com/ubuntu resolute-updates/universe Translation-en [161 kB]
+Get:12 http://azure.archive.ubuntu.com/ubuntu resolute-updates/restricted amd64v3 Packages [708 kB]
+Get:13 http://azure.archive.ubuntu.com/ubuntu resolute-updates/restricted Translation-en [145 kB]
+Get:14 http://azure.archive.ubuntu.com/ubuntu resolute-updates/multiverse amd64v3 Packages [18.5 kB]
+Get:15 http://azure.archive.ubuntu.com/ubuntu resolute-updates/multiverse Translation-en [2512 B]
+Get:18 http://azure.archive.ubuntu.com/ubuntu resolute-backports/universe amd64v3 Packages [3144 B]
+Get:19 http://azure.archive.ubuntu.com/ubuntu resolute-security/main amd64v3 Packages [857 kB]
+Get:20 http://azure.archive.ubuntu.com/ubuntu resolute-security/main Translation-en [185 kB]
+Get:21 http://azure.archive.ubuntu.com/ubuntu resolute-security/universe amd64v3 Packages [613 kB]
+Get:22 http://azure.archive.ubuntu.com/ubuntu resolute-security/universe Translation-en [122 kB]
+Get:23 http://azure.archive.ubuntu.com/ubuntu resolute-security/restricted amd64v3 Packages [684 kB]
+Get:24 http://azure.archive.ubuntu.com/ubuntu resolute-security/restricted Translation-en [142 kB]
+Get:25 http://azure.archive.ubuntu.com/ubuntu resolute-security/multiverse amd64v3 Packages [28.7 kB]
+Get:26 http://azure.archive.ubuntu.com/ubuntu resolute-security/multiverse Translation-en [4024 B]
+Fetched 6192 kB in 0s (16.9 MB/s)
 Reading package lists...
 Reading package lists...
 Building dependency tree...
@@ -180,53 +180,53 @@ The following NEW packages will be installed:
   libunbound8 nettle-dev
 The following packages will be upgraded:
   libevent-core-2.1-7t64 libldap-common libldap2 libnghttp2-14
-4 upgraded, 38 newly installed, 0 to remove and 197 not upgraded.
+4 upgraded, 38 newly installed, 0 to remove and 202 not upgraded.
 Need to get 11.6 MB of archives.
 After this operation, 43.6 MB of additional disk space will be used.
-Get:1 file:/etc/apt/apt-mirrors.txt Mirrorlist [152 B]
-Get:2 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libnghttp2-14 amd64 1.68.0-2ubuntu0.3 [72.2 kB]
-Get:3 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute/universe amd64v3 hdf5-helpers amd64 1.14.6+repack-2 [17.3 kB]
-Get:4 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute/main amd64v3 comerr-dev amd64 2.1-1.47.2-3ubuntu4 [44.6 kB]
-Get:5 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libgssrpc4t64 amd64 1.22.1-2ubuntu4.3 [58.6 kB]
-Get:6 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libkadm5clnt-mit12 amd64 1.22.1-2ubuntu4.3 [40.1 kB]
-Get:7 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libkdb5-10t64 amd64 1.22.1-2ubuntu4.3 [42.2 kB]
-Get:8 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libkadm5srv-mit12 amd64 1.22.1-2ubuntu4.3 [55.6 kB]
-Get:9 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 krb5-multidev amd64 1.22.1-2ubuntu4.3 [126 kB]
-Get:10 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libaec0 amd64 1.1.5-1 [22.8 kB]
-Get:11 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libbrotli-dev amd64 1.2.0-3ubuntu0.1 [371 kB]
-Get:12 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute/main amd64v3 libidn2-dev amd64 2.3.8-4build1 [121 kB]
-Get:13 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libkrb5-dev amd64 1.22.1-2ubuntu4.3 [11.9 kB]
-Get:14 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libldap-common all 2.6.13+dfsg-0ubuntu0.26.04.1 [25.8 kB]
-Get:15 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libldap2 amd64 2.6.13+dfsg-0ubuntu0.26.04.1 [194 kB]
-Get:16 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libldap-dev amd64 2.6.13+dfsg-0ubuntu0.26.04.1 [317 kB]
-Get:17 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libnghttp2-dev amd64 1.68.0-2ubuntu0.3 [115 kB]
-Get:18 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute/main amd64v3 libpsl-dev amd64 0.21.2-1.1build2 [78.7 kB]
-Get:19 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libevent-2.1-7t64 amd64 2.1.12-stable-10ubuntu0.3 [146 kB]
-Get:20 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libunbound8 amd64 1.24.2-1ubuntu2.4 [462 kB]
-Get:21 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libgnutls-dane0t64 amd64 3.8.12-2ubuntu1.1 [25.3 kB]
-Get:22 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libgnutls-openssl27t64 amd64 3.8.12-2ubuntu1.1 [25.5 kB]
-Get:23 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute/main amd64v3 libp11-kit-dev amd64 0.26.2-2 [30.9 kB]
-Get:24 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute/main amd64v3 libtasn1-6-dev amd64 4.21.0-2 [92.4 kB]
-Get:25 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute/main amd64v3 nettle-dev amd64 3.10.2-1 [1178 kB]
-Get:26 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libgnutls28-dev amd64 3.8.12-2ubuntu1.1 [1110 kB]
-Get:27 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute/main amd64v3 librtmp-dev amd64 2.4+20151223.gitfa8646d.1-3 [69.4 kB]
-Get:28 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libssh2-1-dev amd64 1.11.1-1ubuntu0.26.04.4 [284 kB]
-Get:29 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libcurl4-openssl-dev amd64 8.18.0-1ubuntu2.8 [547 kB]
-Get:30 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libevent-core-2.1-7t64 amd64 2.1.12-stable-10ubuntu0.3 [92.9 kB]
-Get:31 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libsz2 amd64 1.1.5-1 [18.1 kB]
-Get:32 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libhdf5-310 amd64 1.14.6+repack-2 [1435 kB]
-Get:33 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libhdf5-cpp-310 amd64 1.14.6+repack-2 [125 kB]
-Get:34 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libhdf5-fortran-310 amd64 1.14.6+repack-2 [106 kB]
-Get:35 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libhdf5-hl-310 amd64 1.14.6+repack-2 [60.2 kB]
-Get:36 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libhdf5-hl-fortran-310 amd64 1.14.6+repack-2 [32.1 kB]
-Get:37 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libhdf5-hl-cpp-310 amd64 1.14.6+repack-2 [11.9 kB]
-Get:38 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute/main amd64v3 libjpeg-turbo8-dev amd64 2.1.5-4ubuntu4 [310 kB]
-Get:39 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute/main amd64v3 libjpeg8-dev amd64 8c-2ubuntu12 [1490 B]
-Get:40 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute/main amd64v3 libjpeg-dev amd64 8c-2ubuntu12 [1492 B]
-Get:41 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libaec-dev amd64 1.1.5-1 [23.7 kB]
-Get:42 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libhdf5-dev amd64 1.14.6+repack-2 [3391 kB]
-Get:43 http://us-east-1.ec2.archive.ubuntu.com/ubuntu resolute/main amd64v3 libtasn1-doc all 4.21.0-2 [310 kB]
-Fetched 11.6 MB in 0s (51.3 MB/s)
+Get:1 file:/etc/apt/apt-mirrors.txt Mirrorlist [144 B]
+Get:2 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libnghttp2-14 amd64 1.68.0-2ubuntu0.3 [72.2 kB]
+Get:3 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 hdf5-helpers amd64 1.14.6+repack-2 [17.3 kB]
+Get:4 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 comerr-dev amd64 2.1-1.47.2-3ubuntu4 [44.6 kB]
+Get:5 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libgssrpc4t64 amd64 1.22.1-2ubuntu4.3 [58.6 kB]
+Get:6 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libkadm5clnt-mit12 amd64 1.22.1-2ubuntu4.3 [40.1 kB]
+Get:7 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libkdb5-10t64 amd64 1.22.1-2ubuntu4.3 [42.2 kB]
+Get:8 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libkadm5srv-mit12 amd64 1.22.1-2ubuntu4.3 [55.6 kB]
+Get:9 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 krb5-multidev amd64 1.22.1-2ubuntu4.3 [126 kB]
+Get:10 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libaec0 amd64 1.1.5-1 [22.8 kB]
+Get:11 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libbrotli-dev amd64 1.2.0-3ubuntu0.1 [371 kB]
+Get:12 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 libidn2-dev amd64 2.3.8-4build1 [121 kB]
+Get:13 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libkrb5-dev amd64 1.22.1-2ubuntu4.3 [11.9 kB]
+Get:14 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libldap-common all 2.6.13+dfsg-0ubuntu0.26.04.1 [25.8 kB]
+Get:15 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libldap2 amd64 2.6.13+dfsg-0ubuntu0.26.04.1 [194 kB]
+Get:16 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libldap-dev amd64 2.6.13+dfsg-0ubuntu0.26.04.1 [317 kB]
+Get:17 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libnghttp2-dev amd64 1.68.0-2ubuntu0.3 [115 kB]
+Get:18 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 libpsl-dev amd64 0.21.2-1.1build2 [78.7 kB]
+Get:19 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libevent-2.1-7t64 amd64 2.1.12-stable-10ubuntu0.3 [146 kB]
+Get:20 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libunbound8 amd64 1.24.2-1ubuntu2.4 [462 kB]
+Get:21 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libgnutls-dane0t64 amd64 3.8.12-2ubuntu1.1 [25.3 kB]
+Get:22 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libgnutls-openssl27t64 amd64 3.8.12-2ubuntu1.1 [25.5 kB]
+Get:23 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 libp11-kit-dev amd64 0.26.2-2 [30.9 kB]
+Get:24 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 libtasn1-6-dev amd64 4.21.0-2 [92.4 kB]
+Get:25 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 nettle-dev amd64 3.10.2-1 [1178 kB]
+Get:26 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libgnutls28-dev amd64 3.8.12-2ubuntu1.1 [1110 kB]
+Get:27 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 librtmp-dev amd64 2.4+20151223.gitfa8646d.1-3 [69.4 kB]
+Get:28 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libssh2-1-dev amd64 1.11.1-1ubuntu0.26.04.4 [284 kB]
+Get:29 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libcurl4-openssl-dev amd64 8.18.0-1ubuntu2.8 [547 kB]
+Get:30 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libevent-core-2.1-7t64 amd64 2.1.12-stable-10ubuntu0.3 [92.9 kB]
+Get:31 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libsz2 amd64 1.1.5-1 [18.1 kB]
+Get:32 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libhdf5-310 amd64 1.14.6+repack-2 [1435 kB]
+Get:33 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libhdf5-cpp-310 amd64 1.14.6+repack-2 [125 kB]
+Get:34 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libhdf5-fortran-310 amd64 1.14.6+repack-2 [106 kB]
+Get:35 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libhdf5-hl-310 amd64 1.14.6+repack-2 [60.2 kB]
+Get:36 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libhdf5-hl-fortran-310 amd64 1.14.6+repack-2 [32.1 kB]
+Get:37 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libhdf5-hl-cpp-310 amd64 1.14.6+repack-2 [11.9 kB]
+Get:38 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 libjpeg-turbo8-dev amd64 2.1.5-4ubuntu4 [310 kB]
+Get:39 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 libjpeg8-dev amd64 8c-2ubuntu12 [1490 B]
+Get:40 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 libjpeg-dev amd64 8c-2ubuntu12 [1492 B]
+Get:41 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libaec-dev amd64 1.1.5-1 [23.7 kB]
+Get:42 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libhdf5-dev amd64 1.14.6+repack-2 [3391 kB]
+Get:43 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 libtasn1-doc all 4.21.0-2 [310 kB]
+Fetched 11.6 MB in 0s (32.7 MB/s)
 (Reading database ... 
 (Reading database ... 5%
 (Reading database ... 10%
@@ -248,7 +248,7 @@ Fetched 11.6 MB in 0s (51.3 MB/s)
 (Reading database ... 90%
 (Reading database ... 95%
 (Reading database ... 100%
-(Reading database ... 214064 files and directories currently installed.)
+(Reading database ... 214387 files and directories currently installed.)
 Preparing to unpack .../00-libnghttp2-14_1.68.0-2ubuntu0.3_amd64v3.deb ...
 Unpacking libnghttp2-14:amd64 (1.68.0-2ubuntu0.3) over (1.68.0-2ubuntu0.2) ...
 Selecting previously unselected package hdf5-helpers.
@@ -441,13 +441,13 @@ env:
     Updating crates.io index
  Downloading crates ...
   Downloaded adler2 v2.0.1
+  Downloaded byteorder v1.5.1
   Downloaded cfg-if v1.0.5
   Downloaded flate2 v1.1.11
-  Downloaded crc32fast v1.5.6
-  Downloaded hdf5-pure-core v0.48.0
-  Downloaded byteorder v1.5.1
   Downloaded simd-adler32 v0.3.10
+  Downloaded crc32fast v1.5.6
   Downloaded miniz_oxide v0.9.1
+  Downloaded hdf5-pure-core v0.48.0
   Downloaded hdf5-pure-space v0.48.0
   Downloaded hdf5-pure-filter v0.48.0
   Downloaded hdf5-pure-format v0.48.0
@@ -458,21 +458,21 @@ env:
    Compiling simd-adler32 v0.3.10
    Compiling adler2 v2.0.1
    Compiling miniz_oxide v0.9.1
-   Compiling flate2 v1.1.11
    Compiling byteorder v1.5.1
-   Compiling hdf5-pure-filter v0.48.0
+   Compiling flate2 v1.1.11
    Compiling hdf5-pure-format v0.48.0
+   Compiling hdf5-pure-filter v0.48.0
    Compiling hdf5-pure-space v0.48.0
    Compiling hdf5-pure v0.48.0
    Compiling s-suanpan-probe v0.1.0 (/home/runner/work/SIKKATU/SIKKATU/spikes/suanpan)
-    Finished `release` profile [optimized] target(s) in 34.14s
+    Finished `release` profile [optimized] target(s) in 28.05s
      Running unittests src/lib.rs (target/release/deps/s_suanpan_probe-2a5eb43f13aa20d4)
 
 running 0 tests
-     Running unittests src/main.rs (target/release/deps/s_suanpan_probe-8b2723bfbda667fe)
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
+     Running unittests src/main.rs (target/release/deps/s_suanpan_probe-8b2723bfbda667fe)
 
 running 0 tests
 
@@ -481,26 +481,26 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
      Running tests/probe.rs (target/release/deps/probe-855156d7dee6c9e9)
 
 running 20 tests
-test axes_work_folders_are_unique ... ok
 test axes_and_old_build ... ok
-test b31_rows ... ok
+test axes_work_folders_are_unique ... ok
 test axes_expected_values ... ok
+test b31_rows ... ok
 test checks_and_numbers ... ok
-test eigen_log ... ok
 test committed_models_are_complete ... ok
+test eigen_log ... ok
 test frame_yz_models ... ok
-test generated_models ... ok
 test hand_numbers_match_the_reference_tasks ... ok
+test generated_models ... ok
+test every_joint_node_has_labelled_dofs ... ok
 test hdf5_eigenvalue_fixture ... ok
-test hdf5_modal_fixture_every_reader ... ok
 test lobatto_points ... ok
-test hdf5_modal_force_fixture ... ok
+test lumped_load_error ... ok
+test every_b31_has_a_symmetric_b3dl_matrix ... ok
+test hdf5_modal_fixture_every_reader ... ok
 test raw_ascii_and_recorder ... ok
 test ref_02_has_sixteen_elements_and_the_mid_node ... ok
 test symmetric_orientation_rule ... ok
-test every_b31_has_a_symmetric_b3dl_matrix ... ok
-test every_joint_node_has_labelled_dofs ... ok
-test lumped_load_error ... ok
+test hdf5_modal_force_fixture ... ok
 
 test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
@@ -517,67 +517,67 @@ env:
   CARGO_TERM_COLOR: always
 ##[endgroup]
  Downloading crates ...
-  Downloaded autocfg v1.5.1
-  Downloaded indexmap v2.14.2
-  Downloaded hdf5-metno-types v0.11.1
-  Downloaded matrixmultiply v0.3.11
-  Downloaded hashbrown v0.17.2
+  Downloaded equivalent v1.0.3
   Downloaded bitflags v2.13.2
-  Downloaded parking_lot v0.12.5
-  Downloaded num-traits v0.2.19
-  Downloaded quote v1.0.47
-  Downloaded toml_edit v0.25.21+spec-1.1.0
-  Downloaded aho-corasick v1.1.5
+  Downloaded ascii v1.1.0
   Downloaded hdf5-metno-derive v0.10.2
   Downloaded scopeguard v1.2.0
-  Downloaded smallvec v1.16.6
-  Downloaded hdf5-metno-sys v0.12.8
-  Downloaded serde_core v1.0.230
+  Downloaded proc-macro-crate v3.5.0
+  Downloaded rawpointer v0.2.1
+  Downloaded autocfg v1.5.1
+  Downloaded pkg-config v0.3.34
+  Downloaded libloading v0.8.9
+  Downloaded lock_api v0.4.14
   Downloaded num-integer v0.1.47
-  Downloaded regex-syntax v0.8.12
-  Downloaded parking_lot_core v0.9.12
-  Downloaded num-complex v0.4.6
-  Downloaded regex-automata v0.4.19
+  Downloaded quote v1.0.47
+  Downloaded toml_datetime v1.1.3+spec-1.1.0
   Downloaded pastey v0.2.3
-  Downloaded ascii v1.1.0
-  Downloaded syn v3.0.10
-  Downloaded proc-macro2 v1.0.107
-  Downloaded winnow v1.0.5
-  Downloaded libc v0.2.191
+  Downloaded hdf5-metno-types v0.11.1
+  Downloaded parking_lot v0.12.5
+  Downloaded parking_lot_core v0.9.12
+  Downloaded smallvec v1.16.6
   Downloaded toml_parser v1.1.7+spec-1.1.0
   Downloaded unicode-ident v1.0.27
-  Downloaded lock_api v0.4.14
-  Downloaded equivalent v1.0.3
-  Downloaded pkg-config v0.3.34
-  Downloaded toml_datetime v1.1.3+spec-1.1.0
-  Downloaded proc-macro-crate v3.5.0
-  Downloaded ndarray v0.17.2
-  Downloaded libloading v0.8.9
-  Downloaded regex v1.13.2
+  Downloaded num-complex v0.4.6
+  Downloaded num-traits v0.2.19
+  Downloaded hdf5-metno-sys v0.12.8
+  Downloaded proc-macro2 v1.0.107
+  Downloaded serde_core v1.0.230
+  Downloaded matrixmultiply v0.3.11
+  Downloaded toml_edit v0.25.21+spec-1.1.0
   Downloaded memchr v2.8.4
+  Downloaded indexmap v2.14.2
+  Downloaded aho-corasick v1.1.5
+  Downloaded hashbrown v0.17.2
+  Downloaded regex v1.13.2
+  Downloaded winnow v1.0.5
   Downloaded hdf5-metno v0.15.3
-  Downloaded rawpointer v0.2.1
-   Compiling memchr v2.8.4
+  Downloaded ndarray v0.17.2
+  Downloaded syn v3.0.10
+  Downloaded regex-syntax v0.8.12
+  Downloaded regex-automata v0.4.19
+  Downloaded libc v0.2.191
    Compiling autocfg v1.5.1
+   Compiling memchr v2.8.4
    Compiling regex-syntax v0.8.12
    Compiling cfg-if v1.0.5
    Compiling libloading v0.8.9
-   Compiling libc v0.2.191
    Compiling pkg-config v0.3.34
+   Compiling libc v0.2.191
    Compiling aho-corasick v1.1.5
    Compiling num-traits v0.2.19
    Compiling proc-macro2 v1.0.107
    Compiling parking_lot_core v0.9.12
-   Compiling equivalent v1.0.3
-   Compiling hashbrown v0.17.2
    Compiling smallvec v1.16.6
    Compiling scopeguard v1.2.0
-   Compiling regex-automata v0.4.19
+   Compiling equivalent v1.0.3
    Compiling quote v1.0.47
+   Compiling hashbrown v0.17.2
+   Compiling regex-automata v0.4.19
    Compiling winnow v1.0.5
    Compiling unicode-ident v1.0.27
-   Compiling lock_api v0.4.14
    Compiling indexmap v2.14.2
+   Compiling lock_api v0.4.14
    Compiling toml_parser v1.1.7+spec-1.1.0
    Compiling matrixmultiply v0.3.11
    Compiling toml_datetime v1.1.3+spec-1.1.0
@@ -588,17 +588,17 @@ env:
    Compiling rawpointer v0.2.1
    Compiling proc-macro-crate v3.5.0
    Compiling syn v3.0.10
+   Compiling num-complex v0.4.6
    Compiling hdf5-metno-sys v0.12.8
    Compiling num-integer v0.1.47
-   Compiling num-complex v0.4.6
    Compiling hdf5-metno v0.15.3
    Compiling ascii v1.1.0
    Compiling ndarray v0.17.2
    Compiling pastey v0.2.3
-   Compiling bitflags v2.13.2
    Compiling hdf5-metno-derive v0.10.2
+   Compiling bitflags v2.13.2
    Compiling s-suanpan-probe v0.1.0 (/home/runner/work/SIKKATU/SIKKATU/spikes/suanpan)
-    Finished `release` profile [optimized] target(s) in 13.62s
+    Finished `release` profile [optimized] target(s) in 11.81s
      Running unittests src/lib.rs (target/release/deps/s_suanpan_probe-fc665e89c992358a)
 
 running 0 tests
@@ -610,28 +610,28 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
-
      Running tests/probe.rs (target/release/deps/probe-47f5ad6f1b8c0484)
+
 
 running 20 tests
 test axes_and_old_build ... ok
 test axes_work_folders_are_unique ... ok
 test b31_rows ... ok
-test axes_expected_values ... ok
-test committed_models_are_complete ... ok
 test checks_and_numbers ... ok
+test axes_expected_values ... ok
 test eigen_log ... ok
 test frame_yz_models ... ok
+test committed_models_are_complete ... ok
+test every_b31_has_a_symmetric_b3dl_matrix ... ok
+test every_joint_node_has_labelled_dofs ... ok
 test generated_models ... ok
 test hand_numbers_match_the_reference_tasks ... ok
-test every_joint_node_has_labelled_dofs ... ok
-test every_b31_has_a_symmetric_b3dl_matrix ... ok
-test hdf5_eigenvalue_fixture ... ok
-test lumped_load_error ... ok
 test lobatto_points ... ok
+test lumped_load_error ... ok
 test raw_ascii_and_recorder ... ok
 test ref_02_has_sixteen_elements_and_the_mid_node ... ok
 test symmetric_orientation_rule ... ok
+test hdf5_eigenvalue_fixture ... ok
 test hdf5_modal_fixture_every_reader ... ok
 test hdf5_modal_force_fixture ... ok
 
@@ -646,7 +646,7 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 Post job cleanup.
 [command]/usr/bin/git version
 git version 2.56.1
-Temporarily overriding HOME='/home/runner/work/_temp/65731f35-48b8-43eb-93a1-b2aeb5ea5fb8' before making global git config changes
+Temporarily overriding HOME='/home/runner/work/_temp/67e115cd-0789-49ed-9b05-25c2dc17bb2c' before making global git config changes
 Adding repository directory to the temporary git global config as a safe directory
 [command]/usr/bin/git config --global --add safe.directory /home/runner/work/SIKKATU/SIKKATU
 [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
