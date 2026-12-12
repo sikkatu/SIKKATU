@@ -158,8 +158,8 @@ publish() {
   rm -rf "$work"
   git -c init.defaultBranch="$branch" init -q "$work" || return 1
   cd "$work" || return 1
-  git config user.name 'github-actions[bot]'
-  git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+  git config user.name 'sikkatu'
+  git config user.email 'sikkatu@users.noreply.github.com'
   git config http.https://github.com/.extraheader \
     "AUTHORIZATION: basic $(printf 'x-access-token:%s' "$token" | base64 -w0)"
   git remote add origin "$remote"
