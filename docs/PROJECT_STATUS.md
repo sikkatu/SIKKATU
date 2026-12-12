@@ -1,6 +1,6 @@
 # SIKKATU — Project Status
 
-Overall estimated progress: 12.8%
+Overall estimated progress: 13.2%
 Current stage: Phase 2
 Development status: Active development
 
@@ -10,7 +10,7 @@ SIKKATU is an open-source engineering software project under active development.
 
 The initial repository infrastructure has been established, and the first technical prototypes have been implemented and tested.
 
-Estimated overall project completion: 12.8%.
+Estimated overall project completion: 13.2%.
 
 This is an indicative estimate of implementation progress against the planned project scope.
 
@@ -20,7 +20,7 @@ This is an indicative estimate of implementation progress against the planned pr
 | --- | --- | --- |
 | 0 | Platform Validation and Technical Prototypes | 88% |
 | 1 | Model and Journal | 100% |
-| 2 | Core Application Foundation | 0% |
+| 2 | Core Application Foundation | 4% |
 | 3 | Architectural Design | 0% |
 | 4 | Structural Analysis | 0% |
 | 5 | Reinforcement and Quantities | 0% |
@@ -86,6 +86,27 @@ Phase 1 contains four work items: the repository foundation, the geometry kernel
 - Journal of operations: every call is one line chained by hashes; changes go through a transaction with rollback, crash recovery and snapshots; the project lock lets reads run in parallel and keeps writes apart. Tests in CI cut a write short in the middle and run two processes on one project; they pass on x86_64 and on ARM64 (the tablet).
 
 Phase 1 is complete.
+
+## Phase 2 — Core Application Foundation
+
+Estimated completion: 4%
+
+Phase 2 contains six work items: the SikkatuCAD core as a library, the operation registry, the command line, the verification core, IFC export and the check of exported models by the SikkatuCAD core.
+
+| PR | Work item | Status |
+| --- | --- | --- |
+| 2.1 | SikkatuCAD core as a library without JNI | In progress |
+| 2.2 | Operation registry, dispatch and effect gates | Not started |
+| 2.3 | Command line | Not started |
+| 2.4 | Verification core | Not started |
+| 2.5 | IFC export | Not started |
+| 2.6 | Check of exported models by the SikkatuCAD core | Not started |
+
+### Verified Results
+
+- The SikkatuCAD core (release 1.3.3) links into Sikkatu as a library without JNI behind an optional build feature; it builds and answers inside the process on x86_64; the ARM64 checks in CI and on the tablet are still to come.
+
+Phase 2 is not yet complete.
 
 ## Current Development Stage
 
