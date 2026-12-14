@@ -4,9 +4,9 @@ Hosted Compute Agent
 Version: 20261111.635
 Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
 Build Date: 2026-11-11T01:49:01Z
-Worker ID: {16f2f817-fcff-45e4-b6c0-65af50951cd1}
-Region: us-east-1
-Cloud: AWS
+Worker ID: {c3e4f122-8fa7-4740-adaa-b6c8dfc7e3df}
+Region: eastus2
+Cloud: Azure
 ##[endgroup]
 ##[group]Operating System
 Ubuntu
@@ -56,7 +56,7 @@ Working directory is '/home/runner/work/SIKKATU/SIKKATU'
 [command]/usr/bin/git version
 git version 2.56.1
 ##[endgroup]
-Temporarily overriding HOME='/home/runner/work/_temp/a2034851-0069-487b-826a-f78afdb7b2fb' before making global git config changes
+Temporarily overriding HOME='/home/runner/work/_temp/7d78a781-6e80-4691-bbb0-ec07355d0070' before making global git config changes
 Adding repository directory to the temporary git global config as a safe directory
 [command]/usr/bin/git config --global --add safe.directory /home/runner/work/SIKKATU/SIKKATU
 Deleting the contents of '/home/runner/work/SIKKATU/SIKKATU'
@@ -91,9 +91,9 @@ Initialized empty Git repository in /home/runner/work/SIKKATU/SIKKATU/.git/
 [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
 ##[endgroup]
 ##[group]Fetching the repository
-[command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +a5582ff058f4318af2bdc41c0b4b5c8f53a049e3:refs/remotes/origin/main
+[command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +af49dc2813d25b1b04f550d50097f921b25e31b4:refs/remotes/origin/main
 From https://github.com/sikkatu/SIKKATU
- * [new ref]         a5582ff058f4318af2bdc41c0b4b5c8f53a049e3 -> origin/main
+ * [new ref]         af49dc2813d25b1b04f550d50097f921b25e31b4 -> origin/main
 ##[endgroup]
 ##[group]Determining the checkout info
 ##[endgroup]
@@ -105,7 +105,7 @@ Switched to a new branch 'main'
 branch 'main' set up to track 'origin/main'.
 ##[endgroup]
 [command]/usr/bin/git log -1 --format=%H
-a5582ff058f4318af2bdc41c0b4b5c8f53a049e3
+af49dc2813d25b1b04f550d50097f921b25e31b4
 ##[group]Run test -z "$(git ls-files target)"
 test -z "$(git ls-files target)"
 shell: /usr/bin/bash -e {0}
@@ -132,94 +132,152 @@ env:
     Updating crates.io index
     Updating git repository `https://github.com/sikkatu/SikkatuCAD`
  Downloading crates ...
-  Downloaded itoa v1.0.19
-  Downloaded proc-macro2 v1.0.107
-  Downloaded ref-cast v1.0.27
-  Downloaded quote v1.0.47
-  Downloaded ryu v1.0.23
-  Downloaded ref-cast-impl v1.0.27
-  Downloaded i_tree v0.20.0
-  Downloaded libm v0.2.16
-  Downloaded block-buffer v0.12.2
-  Downloaded dyn-clone v1.0.20
-  Downloaded schemars v1.2.3
+  Downloaded cfg-if v1.0.5
+  Downloaded bincode_derive v2.0.1
+  Downloaded simdutf8 v0.1.5
+  Downloaded typenum v1.20.1
+  Downloaded ahash v0.8.17
+  Downloaded thiserror v2.0.21
+  Downloaded getrandom v0.4.4
+  Downloaded serde_derive v1.0.230
   Downloaded sha2 v0.11.3
-  Downloaded hybrid-array v0.4.16
-  Downloaded digest v0.11.3
+  Downloaded unicode-ident v1.0.27
+  Downloaded const-random v0.1.20
+  Downloaded openbim-step v0.11.4
+  Downloaded dyn-clone v1.0.20
+  Downloaded block-buffer v0.12.2
+  Downloaded serde v1.0.230
+  Downloaded thiserror-impl v2.0.21
+  Downloaded ifc-occurrence v0.4.0
+  Downloaded ifc-schema v0.3.7
   Downloaded serde_path_to_error v0.1.20
   Downloaded const-oid v0.10.3
-  Downloaded cpufeatures v0.3.2
-  Downloaded typenum v1.20.1
-  Downloaded schemars_derive v1.2.3
-  Downloaded serde_derive v1.0.230
-  Downloaded zmij v1.0.23
   Downloaded crypto-common v0.2.2
-  Downloaded cfg-if v1.0.5
-  Downloaded serde_derive_internals v0.30.0
-  Downloaded serde_core v1.0.230
-  Downloaded unicode-ident v1.0.27
-  Downloaded memchr v2.8.4
-  Downloaded serde v1.0.230
-  Downloaded i_float v5.0.0
+  Downloaded scopeguard v1.2.0
+  Downloaded crunchy v0.2.4
+  Downloaded multiversion_no_op v1.0.0
+  Downloaded const-random-macro v0.1.18
+  Downloaded ref-cast-impl v1.0.27
   Downloaded i_key_sort v0.12.0
-  Downloaded serde_json v1.0.157
+  Downloaded rustversion v1.0.23
+  Downloaded serde_derive_internals v0.30.0
+  Downloaded zmij v1.0.23
+  Downloaded unty v0.0.4
+  Downloaded version_check v0.9.5
   Downloaded i_shape v5.0.0
-  Downloaded syn v3.0.10
+  Downloaded itoa v1.0.19
+  Downloaded ref-cast v1.0.27
+  Downloaded rand_core v0.10.1
+  Downloaded proc-macro2 v1.0.107
+  Downloaded ryu v1.0.23
+  Downloaded tiny-keccak v2.0.2
+  Downloaded virtue v0.0.18
+  Downloaded core_detect v1.0.0
+  Downloaded i_tree v0.20.0
+  Downloaded quote v1.0.47
+  Downloaded getrandom v0.3.4
+  Downloaded serde_core v1.0.230
+  Downloaded memmap2 v0.9.12
+  Downloaded schemars v1.2.3
+  Downloaded ifc-author v0.4.2
+  Downloaded schemars_derive v1.2.3
+  Downloaded cpufeatures v0.3.2
+  Downloaded libm v0.2.16
+  Downloaded bincode v2.0.1
+  Downloaded serde_json v1.0.157
+  Downloaded i_float v5.0.0
+  Downloaded ifc-model v0.4.8
+  Downloaded ifc-validate v0.8.2
   Downloaded i_overlay v9.2.1
+  Downloaded zerocopy v0.8.66
+  Downloaded encoding_rs v0.8.44
+  Downloaded openbim-ifc v0.42.0
+  Downloaded memchr v2.8.4
+  Downloaded ifc-template-catalog v0.4.5
   Downloaded libc v0.2.191
+  Downloaded hybrid-array v0.4.16
+  Downloaded syn v3.0.10
+  Downloaded ifc-step v0.6.5
+  Downloaded once_cell v1.21.4
+  Downloaded digest v0.11.3
    Compiling proc-macro2 v1.0.107
-   Compiling unicode-ident v1.0.27
    Compiling quote v1.0.47
-   Compiling libm v0.2.16
+   Compiling unicode-ident v1.0.27
+   Compiling cfg-if v1.0.5
    Compiling serde_core v1.0.230
+   Compiling libm v0.2.16
+   Compiling memchr v2.8.4
    Compiling typenum v1.20.1
    Compiling syn v3.0.10
    Compiling hybrid-array v0.4.16
+   Compiling libc v0.2.191
    Compiling zmij v1.0.23
    Compiling i_float v5.0.0
-   Compiling serde v1.0.230
-   Compiling itoa v1.0.19
    Compiling cpufeatures v0.3.2
-   Compiling serde_json v1.0.157
    Compiling ref-cast v1.0.27
+   Compiling serde v1.0.230
+   Compiling serde_json v1.0.157
+   Compiling itoa v1.0.19
    Compiling i_shape v5.0.0
-   Compiling block-buffer v0.12.2
-   Compiling crypto-common v0.2.2
    Compiling serde_derive_internals v0.30.0
-   Compiling i_tree v0.20.0
-   Compiling i_key_sort v0.12.0
-   Compiling memchr v2.8.4
-   Compiling const-oid v0.10.3
    Compiling serde_derive v1.0.230
    Compiling ref-cast-impl v1.0.27
+   Compiling crypto-common v0.2.2
+   Compiling block-buffer v0.12.2
+   Compiling i_tree v0.20.0
+   Compiling zerocopy v0.8.66
+   Compiling i_key_sort v0.12.0
+   Compiling const-oid v0.10.3
+   Compiling getrandom v0.3.4
+   Compiling version_check v0.9.5
    Compiling digest v0.11.3
-   Compiling schemars_derive v1.2.3
    Compiling i_overlay v9.2.1
+   Compiling ahash v0.8.17
+   Compiling schemars_derive v1.2.3
+   Compiling rustversion v1.0.23
+   Compiling thiserror v2.0.21
    Compiling dyn-clone v1.0.20
-   Compiling cfg-if v1.0.5
    Compiling sha2 v0.11.3
-   Compiling serde_path_to_error v0.1.20
    Compiling sikkatu-geom v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-geom)
-   Compiling ryu v1.0.23
-   Compiling sikkatu-llm v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-llm)
-   Compiling libc v0.2.191
+   Compiling thiserror-impl v2.0.21
    Compiling schemars v1.2.3
+   Compiling serde_path_to_error v0.1.20
+   Compiling ryu v1.0.23
+   Compiling once_cell v1.21.4
    Compiling sikkatu-model v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-model)
+   Compiling virtue v0.0.18
+   Compiling encoding_rs v0.8.44
+   Compiling unty v0.0.4
+   Compiling scopeguard v1.2.0
+   Compiling multiversion_no_op v1.0.0
+   Compiling simdutf8 v0.1.5
+   Compiling bincode_derive v2.0.1
+   Compiling core_detect v1.0.0
+   Compiling bincode v2.0.1
+   Compiling ifc-model v0.4.8
+   Compiling ifc-schema v0.3.7
+   Compiling openbim-step v0.11.4
+   Compiling memmap2 v0.9.12
+   Compiling ifc-author v0.4.2
+   Compiling ifc-occurrence v0.4.0
+   Compiling ifc-step v0.6.5
+   Compiling sikkatu-llm v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-llm)
    Compiling sikkatu-norms v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-norms)
-   Compiling sikkatu-ifc v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-ifc)
-   Compiling sikkatu-brief v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-brief)
-   Compiling sikkatu-verify v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-verify)
+   Compiling openbim-ifc v0.42.0
    Compiling sikkatu-struct v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-struct)
-   Compiling sikkatu-design v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-design)
    Compiling sikkatu-solve v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-solve)
+   Compiling sikkatu-design v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-design)
+   Compiling sikkatu-brief v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-brief)
    Compiling sikkatu-docs v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-docs)
+   Compiling sikkatu-ifc v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-ifc)
+   Compiling sikkatu-verify v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-verify)
    Compiling sikkatu-plan v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-plan)
    Compiling sikkatu-ops v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-ops)
    Compiling xtask v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/xtask)
    Compiling sikkatu-cli v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-cli)
    Compiling sikkatu-api v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-api)
    Compiling sikkatu-agent v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-agent)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 11.83s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 20.56s
 ##[group]Run cargo fmt --all -- --check
 cargo fmt --all -- --check
 shell: /usr/bin/bash -e {0}
@@ -233,175 +291,196 @@ env:
   CARGO_TERM_COLOR: always
 ##[endgroup]
  Downloading crates ...
-  Downloaded errno v0.3.15
-  Downloaded rand_core v0.10.1
   Downloaded autocfg v1.5.1
-  Downloaded bit-set v0.11.1
-  Downloaded fnv v1.0.7
-  Downloaded quick-error v1.2.3
-  Downloaded unarray v0.1.4
-  Downloaded equivalent v1.0.3
-  Downloaded toml_datetime v1.1.3+spec-1.1.0
-  Downloaded rusty-fork v0.3.1
   Downloaded wait-timeout v0.2.1
-  Downloaded proc-macro-crate v3.5.0
-  Downloaded borsh-derive v1.9.0
-  Downloaded bitflags v2.13.2
-  Downloaded fastrand v2.5.0
-  Downloaded once_cell v1.21.4
-  Downloaded chacha20 v0.10.2
-  Downloaded rand_xorshift v0.5.0
-  Downloaded toml_edit v0.25.21+spec-1.1.0
-  Downloaded bytes v1.12.2
-  Downloaded cfg_aliases v0.2.2
-  Downloaded core_detect v1.0.0
   Downloaded bit-vec v0.10.2
-  Downloaded tempfile v3.27.0
-  Downloaded num-traits v0.2.19
-  Downloaded rand v0.10.5
-  Downloaded indexmap v2.14.2
+  Downloaded bit-set v0.11.1
+  Downloaded bitflags v2.13.2
   Downloaded borsh v1.9.0
-  Downloaded hashbrown v0.17.2
+  Downloaded num-traits v0.2.19
+  Downloaded equivalent v1.0.3
+  Downloaded unarray v0.1.4
+  Downloaded errno v0.3.15
+  Downloaded rand_xorshift v0.5.0
+  Downloaded quick-error v1.2.3
+  Downloaded borsh-derive v1.9.0
+  Downloaded fnv v1.0.7
+  Downloaded proc-macro-crate v3.5.0
+  Downloaded rusty-fork v0.3.1
   Downloaded toml_parser v1.1.7+spec-1.1.0
-  Downloaded getrandom v0.4.4
-  Downloaded proptest v1.12.0
+  Downloaded chacha20 v0.10.2
+  Downloaded fastrand v2.5.0
+  Downloaded tempfile v3.27.0
+  Downloaded cfg_aliases v0.2.2
+  Downloaded toml_datetime v1.1.3+spec-1.1.0
+  Downloaded toml_edit v0.25.21+spec-1.1.0
+  Downloaded indexmap v2.14.2
+  Downloaded bytes v1.12.2
+  Downloaded rand v0.10.5
+  Downloaded hashbrown v0.17.2
   Downloaded winnow v1.0.5
+  Downloaded proptest v1.12.0
   Downloaded regex-syntax v0.8.12
   Downloaded rustix v1.1.6
   Downloaded linux-raw-sys v0.12.1
     Checking cfg-if v1.0.5
-    Checking libm v0.2.16
+    Checking memchr v2.8.4
     Checking serde_core v1.0.230
+    Checking libm v0.2.16
+    Checking libc v0.2.191
     Checking cpufeatures v0.3.2
     Checking itoa v1.0.19
     Checking zmij v1.0.23
     Checking i_tree v0.20.0
+    Checking i_float v5.0.0
     Checking i_key_sort v0.12.0
     Checking typenum v1.20.1
-    Checking memchr v2.8.4
+    Checking i_shape v5.0.0
     Checking const-oid v0.10.3
     Checking ref-cast v1.0.27
-    Checking i_float v5.0.0
+    Checking getrandom v0.3.4
     Checking dyn-clone v1.0.20
-    Checking ryu v1.0.23
-    Checking libc v0.2.191
-    Checking hybrid-array v0.4.16
-    Checking i_shape v5.0.0
     Checking i_overlay v9.2.1
+    Checking once_cell v1.21.4
+    Checking ryu v1.0.23
+    Checking core_detect v1.0.0
+    Checking zerocopy v0.8.66
+    Checking hybrid-array v0.4.16
+    Checking serde_json v1.0.157
     Checking block-buffer v0.12.2
     Checking crypto-common v0.2.2
-    Checking rand_core v0.10.1
-    Checking serde_json v1.0.157
+    Checking sikkatu-geom v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-geom)
     Checking serde v1.0.230
+    Checking serde_path_to_error v0.1.20
+    Checking thiserror v2.0.21
+    Checking unty v0.0.4
+    Checking bincode v2.0.1
+    Checking schemars v1.2.3
     Checking digest v0.11.3
     Checking sha2 v0.11.3
-    Checking serde_path_to_error v0.1.20
-    Checking schemars v1.2.3
-    Checking sikkatu-geom v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-geom)
-   Compiling getrandom v0.4.4
+    Checking scopeguard v1.2.0
+    Checking simdutf8 v0.1.5
+    Checking encoding_rs v0.8.44
+    Checking memmap2 v0.9.12
+    Checking sikkatu-model v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-model)
     Checking sikkatu-llm v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-llm)
    Compiling rustix v1.1.6
-    Checking bitflags v2.13.2
     Checking linux-raw-sys v0.12.1
+    Checking bitflags v2.13.2
+    Checking openbim-step v0.11.4
     Checking fastrand v2.5.0
-    Checking once_cell v1.21.4
+    Checking ahash v0.8.17
+    Checking rand_core v0.10.1
+   Compiling getrandom v0.4.4
+    Checking ifc-model v0.4.8
+    Checking ifc-schema v0.3.7
+    Checking tempfile v3.27.0
+    Checking ifc-step v0.6.5
+    Checking ifc-occurrence v0.4.0
+    Checking ifc-validate v0.8.2
+    Checking ifc-author v0.4.2
    Compiling autocfg v1.5.1
     Checking wait-timeout v0.2.1
     Checking quick-error v1.2.3
-    Checking bit-vec v0.10.2
-    Checking sikkatu-model v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-model)
-   Compiling num-traits v0.2.19
     Checking fnv v1.0.7
+   Compiling num-traits v0.2.19
+    Checking bit-vec v0.10.2
+    Checking openbim-ifc v0.42.0
     Checking bit-set v0.11.1
+    Checking rusty-fork v0.3.1
     Checking rand v0.10.5
     Checking chacha20 v0.10.2
+    Checking sikkatu-norms v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-norms)
+    Checking sikkatu-struct v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-struct)
+    Checking sikkatu-solve v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-solve)
+    Checking sikkatu-design v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-design)
+    Checking sikkatu-docs v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-docs)
+    Checking sikkatu-brief v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-brief)
     Checking rand_xorshift v0.5.0
     Checking regex-syntax v0.8.12
-    Checking core_detect v1.0.0
     Checking unarray v0.1.4
-    Checking tempfile v3.27.0
-    Checking rusty-fork v0.3.1
-    Checking proptest v1.12.0
-    Checking sikkatu-norms v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-norms)
     Checking sikkatu-ifc v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-ifc)
-    Checking sikkatu-docs v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-docs)
-    Checking sikkatu-struct v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-struct)
-    Checking sikkatu-design v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-design)
     Checking sikkatu-verify v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-verify)
-    Checking sikkatu-solve v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-solve)
-    Checking sikkatu-brief v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-brief)
     Checking sikkatu-plan v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-plan)
     Checking xtask v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/xtask)
     Checking sikkatu-ops v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-ops)
+    Checking proptest v1.12.0
     Checking sikkatu-cli v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-cli)
     Checking sikkatu-agent v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-agent)
     Checking sikkatu-api v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-api)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 7.21s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 12.01s
 ##[group]Run cargo test --workspace --locked
 cargo test --workspace --locked
 shell: /usr/bin/bash -e {0}
 env:
   CARGO_TERM_COLOR: always
 ##[endgroup]
-   Compiling rand_core v0.10.1
+   Compiling once_cell v1.21.4
    Compiling linux-raw-sys v0.12.1
    Compiling bitflags v2.13.2
-   Compiling once_cell v1.21.4
-   Compiling getrandom v0.4.4
    Compiling fastrand v2.5.0
+   Compiling ahash v0.8.17
+   Compiling rand_core v0.10.1
    Compiling wait-timeout v0.2.1
-   Compiling bit-vec v0.10.2
+   Compiling getrandom v0.4.4
+   Compiling ifc-model v0.4.8
+   Compiling ifc-schema v0.3.7
    Compiling rustix v1.1.6
+   Compiling bit-vec v0.10.2
    Compiling quick-error v1.2.3
    Compiling fnv v1.0.7
    Compiling bit-set v0.11.1
-   Compiling num-traits v0.2.19
    Compiling rand v0.10.5
-   Compiling chacha20 v0.10.2
-   Compiling rand_xorshift v0.5.0
-   Compiling regex-syntax v0.8.12
-   Compiling core_detect v1.0.0
-   Compiling unarray v0.1.4
-   Compiling xtask v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/xtask)
-   Compiling sikkatu-agent v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-agent)
-   Compiling sikkatu-api v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-api)
-   Compiling sikkatu-plan v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-plan)
-   Compiling sikkatu-verify v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-verify)
+   Compiling ifc-occurrence v0.4.0
+   Compiling ifc-step v0.6.5
+   Compiling ifc-validate v0.8.2
+   Compiling ifc-author v0.4.2
    Compiling tempfile v3.27.0
+   Compiling chacha20 v0.10.2
+   Compiling openbim-ifc v0.42.0
    Compiling rusty-fork v0.3.1
-   Compiling sikkatu-ops v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-ops)
-   Compiling proptest v1.12.0
-   Compiling sikkatu-cli v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-cli)
-   Compiling sikkatu-design v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-design)
-   Compiling sikkatu-solve v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-solve)
-   Compiling sikkatu-struct v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-struct)
+   Compiling rand_xorshift v0.5.0
+   Compiling num-traits v0.2.19
+   Compiling unarray v0.1.4
+   Compiling regex-syntax v0.8.12
    Compiling sikkatu-docs v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-docs)
    Compiling sikkatu-brief v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-brief)
+   Compiling sikkatu-solve v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-solve)
+   Compiling sikkatu-design v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-design)
+   Compiling sikkatu-struct v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-struct)
    Compiling sikkatu-norms v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-norms)
-   Compiling sikkatu-ifc v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-ifc)
    Compiling sikkatu-llm v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-llm)
+   Compiling sikkatu-ifc v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-ifc)
+   Compiling sikkatu-verify v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-verify)
+   Compiling sikkatu-plan v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-plan)
+   Compiling sikkatu-ops v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-ops)
+   Compiling proptest v1.12.0
+   Compiling xtask v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/xtask)
+   Compiling sikkatu-cli v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-cli)
+   Compiling sikkatu-agent v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-agent)
+   Compiling sikkatu-api v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-api)
    Compiling sikkatu-geom v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-geom)
    Compiling sikkatu-model v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-model)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 9.91s
-     Running unittests src/lib.rs (target/debug/deps/sikkatu_agent-e20ce90e70fe58c7)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 18.49s
+     Running unittests src/lib.rs (target/debug/deps/sikkatu_agent-8b8f6f92f7bea04a)
 
 running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running unittests src/lib.rs (target/debug/deps/sikkatu_api-fca3c16430b6290a)
+     Running unittests src/lib.rs (target/debug/deps/sikkatu_api-c660b9966fb27e2b)
 
 running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running unittests src/lib.rs (target/debug/deps/sikkatu_brief-87a4d5e96178586b)
+     Running unittests src/lib.rs (target/debug/deps/sikkatu_brief-649376e7064df0a3)
 
 running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running unittests src/lib.rs (target/debug/deps/sikkatu_cli-a0c6f1e661f0ef61)
+     Running unittests src/lib.rs (target/debug/deps/sikkatu_cli-2c51eb02058eeff6)
 
 running 3 tests
 test tests::short_commands_take_typed_flags ... ok
@@ -410,52 +489,53 @@ test tests::progress_ticks_while_the_call_runs ... ok
 
 test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
 
-     Running unittests src/main.rs (target/debug/deps/sikkatu-31562f1a316bcde8)
+     Running unittests src/main.rs (target/debug/deps/sikkatu-170054695bfb1f86)
 
 running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests/cli.rs (target/debug/deps/cli-01c3a25b4e1aa21c)
+     Running tests/cli.rs (target/debug/deps/cli-b08ac01443678968)
 
-running 8 tests
+running 9 tests
 test catalog_from_the_binary ... ok
 test cli_actor_pipe ... ok
+test confirmation_phrase_from_the_terminal ... ok
 test actor_not_settable ... ok
+test terminal_output_is_russian_and_json_is_one_line ... ok
 test short_commands_match_registry ... ok
 test same_reply_all_channels ... ok
-test terminal_output_is_russian_and_json_is_one_line ... ok
-test confirmation_phrase_from_the_terminal ... ok
+test export_command ... ok
 test verify_command ... ok
 
-test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.73s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.75s
 
-     Running unittests src/lib.rs (target/debug/deps/sikkatu_design-605ac41226d4330a)
-
-running 0 tests
-
-test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
-
-     Running unittests src/lib.rs (target/debug/deps/sikkatu_docs-197d7819c9869ee0)
+     Running unittests src/lib.rs (target/debug/deps/sikkatu_design-85902b06c0bafc68)
 
 running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running unittests src/lib.rs (target/debug/deps/sikkatu_geom-7ad9069658c80254)
+     Running unittests src/lib.rs (target/debug/deps/sikkatu_docs-ff24a637572e7311)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/sikkatu_geom-69572ef957b12b1e)
 
 running 10 tests
 test num::tests::scaled_components ... ok
-test overlay::tests::errors ... ok
-test overlay::tests::buildable_follows_sides_of_a_clockwise_contour ... ok
-test overlay::tests::booleans_of_two_rectangles ... ok
 test num::tests::rounding_division ... ok
+test overlay::tests::booleans_of_two_rectangles ... ok
+test overlay::tests::buildable_follows_sides_of_a_clockwise_contour ... ok
+test overlay::tests::errors ... ok
 test poly::tests::area_and_orientation ... ok
 test poly::tests::point_location ... ok
-test overlay::tests::nearly_straight_inward_corner_is_cut_off_exactly ... ok
-test poly::tests::extreme_coordinates_do_not_overflow ... ok
-     Running tests/cases.rs (target/debug/deps/cases-48a5095ab76562e9)
 test poly::tests::ring_closure ... ok
+test poly::tests::extreme_coordinates_do_not_overflow ... ok
+test overlay::tests::nearly_straight_inward_corner_is_cut_off_exactly ... ok
+     Running tests/cases.rs (target/debug/deps/cases-5d126049ce0e07c8)
 
 test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
@@ -467,20 +547,32 @@ test results_file_is_byte_identical ... ok
 
 test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests/props.rs (target/debug/deps/props-aff9da9de815b18b)
+     Running tests/props.rs (target/debug/deps/props-f0026953fdf49cb3)
 
 running 3 tests
 test rectangles_union_area_exact ... ok
 test convex_union_area_within_rounding ... ok
 test inset_and_buildable_do_not_panic ... ok
 
-test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
 
-     Running unittests src/lib.rs (target/debug/deps/sikkatu_ifc-751da6710ff3a06e)
+     Running unittests src/lib.rs (target/debug/deps/sikkatu_ifc-af67e5750eb56683)
 
-running 0 tests
+running 1 test
+test ifc_map::tests::doors_and_windows_take_their_depth_and_stay_in_the_wall ... ok
 
-test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/export.rs (target/debug/deps/export-29f0ea2db55e8b09)
+
+running 5 tests
+test a_model_that_does_not_resolve_is_refused ... ok
+test skt_element_carries_the_ids_and_names_stay_russian ... ok
+test read_back_gives_the_products_of_the_model ... ok
+test the_file_passes_the_schema_validation ... ok
+test the_same_model_gives_the_same_bytes ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.34s
 
      Running unittests src/lib.rs (target/debug/deps/sikkatu_llm-e8832488c3cadb65)
 
@@ -488,41 +580,41 @@ running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running unittests src/lib.rs (target/debug/deps/sikkatu_model-4681faab5db06af7)
+     Running unittests src/lib.rs (target/debug/deps/sikkatu_model-198967b29c2e37dc)
 
 running 19 tests
 test canonical::tests::canonical_text_layout ... ok
-test canonical::tests::shortest_numbers ... ok
 test canonical::tests::content_hash_sorts_and_drops_provenance ... ok
+test canonical::tests::non_json_numbers_are_not_finite ... ok
+test canonical::tests::shortest_numbers ... ok
 test fact::tests::a_fact_needs_its_source ... ok
 test fact::tests::source_is_tagged_by_kind ... ok
 test ids::tests::typed_ids_check_their_prefix ... ok
 test ids::tests::checked_strings ... ok
 test ids::tests::ids_split_and_sort ... ok
-test canonical::tests::non_json_numbers_are_not_finite ... ok
 test issue::tests::codes_are_kebab_and_unique ... ok
+test issue::tests::every_code_has_a_template_and_no_other_key_exists ... ok
 test issue::tests::issue_json_and_order ... ok
 test patch::tests::rfc_6902_operations ... ok
-test issue::tests::every_code_has_a_template_and_no_other_key_exists ... ok
 test units::tests::mm_range_is_enforced ... ok
 test units::tests::non_finite_reals_do_not_serialize ... ok
-test validate::tests::tolerances_load ... ok
 test units::tests::points_are_arrays ... ok
 test validate::tests::an_empty_project_is_clean ... ok
+test validate::tests::tolerances_load ... ok
 test schema::tests::schema_is_draft_2020_12_and_closed ... ok
 
 test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
-     Running tests/delta.rs (target/debug/deps/delta-621427e71f0e9b00)
+     Running tests/delta.rs (target/debug/deps/delta-546d9170dacb770e)
 
 running 3 tests
 test delta_entries_name_elements_and_blocks ... ok
 test delta_roundtrip_on_samples ... ok
 test delta_roundtrip ... ok
 
-test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.89s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.56s
 
-     Running tests/fixtures.rs (target/debug/deps/fixtures-0fe8205b7acab36a)
+     Running tests/fixtures.rs (target/debug/deps/fixtures-26da335e2e62074d)
 
 running 6 tests
 test empty_is_what_the_constructor_makes ... ok
@@ -532,33 +624,33 @@ test samples_have_no_findings ... ok
 test samples_round_trip_byte_for_byte ... ok
 test bad_fixtures ... ok
 
-test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
 
-     Running tests/hash.rs (target/debug/deps/hash-9515e4c405fd68a8)
+     Running tests/hash.rs (target/debug/deps/hash-ac311cf1301f0cd4)
 
 running 1 test
 test content_hash_ignores_provenance ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.02s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.37s
 
-     Running unittests src/lib.rs (target/debug/deps/sikkatu_norms-af635dc6910899a6)
+     Running unittests src/lib.rs (target/debug/deps/sikkatu_norms-6b3f007b619e2703)
 
 running 0 tests
+     Running unittests src/lib.rs (target/debug/deps/sikkatu_ops-63b49ac23aaa79f7)
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running unittests src/lib.rs (target/debug/deps/sikkatu_ops-8fe0325b21bfe786)
 
-running 25 tests
-test call::tests::every_call_code_has_a_message_and_no_other_key_exists ... ok
+running 27 tests
 test call::tests::errors_fill_their_templates ... ok
+test call::tests::every_call_code_has_a_message_and_no_other_key_exists ... ok
 test dispatch::tests::project_names_over_http_are_plain_names ... ok
 test call::tests::a_call_is_parsed_and_actor_is_no_field_of_it ... ok
 test dispatch::tests::the_command_line_actor_comes_from_the_terminals ... ok
 test dispatch::tests::random_uuids_are_version_4_and_differ ... ok
-test gates::tests::the_file_tightens_and_never_relaxes ... ok
 test gates::tests::the_default_table ... ok
 test gates::tests::a_file_that_does_not_parse_is_an_error ... ok
+test gates::tests::the_file_tightens_and_never_relaxes ... ok
 test journal::tests::a_sealed_line_checks_and_any_change_breaks_it ... ok
 test journal::tests::append_chains_and_verify_walks ... ok
 test lock::tests::unsupported_file_system_is_a_bad_request ... ok
@@ -566,19 +658,21 @@ test journal::tests::broken_ends_are_found_and_cut ... ok
 test ops::tests::release_paths_stay_inside_out ... ok
 test ops::tests::verify_scopes_are_the_scopes_of_the_suite ... ok
 test registry::tests::arguments_get_their_defaults_and_errors_name_the_field ... ok
+test release::tests::a_swap_leaves_one_out_and_nothing_else ... ok
+test release::tests::recovery_puts_back_what_a_crash_left ... ok
 test store::tests::a_missing_project_and_a_newer_schema_are_refused ... ok
 test store::tests::a_project_is_created_once ... ok
+test journal::tests::a_long_last_line_is_read_whole ... ok
 test store::tests::lock_unsupported_refused ... ok
 test store::tests::work_and_effect_agree ... ok
-test util::tests::durable_write_replaces_the_file ... ok
 test util::tests::unix_seconds_to_utc ... ok
-test journal::tests::a_long_last_line_is_read_whole ... ok
+test util::tests::durable_write_replaces_the_file ... ok
 test lock::tests::shared_locks_share_and_exclusive_waits ... ok
 test ops::tests::element_arrays_are_the_elements_the_model_counts ... ok
 
-test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
 
-     Running tests/dispatch.rs (target/debug/deps/dispatch-9cd0886b6f7d4d02)
+     Running tests/dispatch.rs (target/debug/deps/dispatch-f38689fff6bd1edb)
 
 running 17 tests
 test child_internal ... ignored, started by every_call_code_has_mapping as a child process
@@ -588,8 +682,8 @@ test gates::effect_depends_on_state ... ok
 test gates::every_op_has_effect ... ok
 test gates::gates_json_cannot_relax_irreversible ... ok
 test gates::gates_json_invalid_closes_the_gates ... ok
-test gates::agent_cannot_write_rules ... ok
 test dry_run_writes_nothing ... ok
+test gates::agent_cannot_write_rules ... ok
 test project_new_equals_empty ... ok
 test project_restore_keeps_the_snapshot ... ok
 test gates::gates_json_tightens_destructive ... ok
@@ -599,45 +693,56 @@ test verify_all_findings_are_the_reply ... ok
 test reading_operations ... ok
 test every_call_code_has_mapping ... ok
 
-test result: ok. 16 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 10.39s
+test result: ok. 16 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 10.63s
 
-     Running tests/journal.rs (target/debug/deps/journal-392b1e0de3472fd8)
+     Running tests/export.rs (target/debug/deps/export-48d9d8032a68fd30)
+
+running 5 tests
+test child_export ... ignored, started by export_swap_crash as a child process
+test export_checks_blocked ... ok
+test export_keeps_edited_file ... ok
+test export_swap_crash ... ok
+test export_writes_the_release ... ok
+
+test result: ok. 4 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 1.34s
+
+     Running tests/journal.rs (target/debug/deps/journal-a4b2b2f997640938)
 
 running 12 tests
 test child ... ignored, started by the tests below as a child process
 test a_hand_edit_is_recorded_once ... ok
 test old_errors_do_not_block_a_change_that_adds_none ... ok
-test oplog_byte_change_breaks_the_chain ... ok
 test crash_recovery_out_of_sync ... ok
 test crash_recovery_completes_the_model ... ok
 test oplog_delta ... ok
 test snapshots_keep_the_last_20 ... ok
+test oplog_byte_change_breaks_the_chain ... ok
 test updated_at_moves_on_change_only ... ok
 test torn_tail_goes_to_ops_jsonl_torn ... ok
 test oplog_chain_of_1000_lines ... ok
 test lock_two_processes ... ok
 
-test result: ok. 11 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 10.92s
+test result: ok. 11 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 12.48s
 
-     Running unittests src/lib.rs (target/debug/deps/sikkatu_plan-453029a00d06c5ce)
-
-running 0 tests
-
-test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
-
-     Running unittests src/lib.rs (target/debug/deps/sikkatu_solve-09b7ffced3a86987)
+     Running unittests src/lib.rs (target/debug/deps/sikkatu_plan-c9e580d17f35b3af)
 
 running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running unittests src/lib.rs (target/debug/deps/sikkatu_struct-5a179cb71e0ba409)
+     Running unittests src/lib.rs (target/debug/deps/sikkatu_solve-a812fb1e12af0af5)
 
 running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running unittests src/lib.rs (target/debug/deps/sikkatu_struct-ac683481517ac558)
 
-     Running unittests src/lib.rs (target/debug/deps/sikkatu_verify-777eb4f4327ddd1e)
+
+     Running unittests src/lib.rs (target/debug/deps/sikkatu_verify-0351afb42670a9ab)
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
 
 running 6 tests
 test rules::tests::sp_ru_loads_and_every_rule_names_its_source ... ok
@@ -649,95 +754,97 @@ test rules::tests::an_invalid_rule_keeps_the_pack_out ... ok
 
 test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests/bad_fixtures.rs (target/debug/deps/bad_fixtures-0a5d24af1f31b211)
+     Running tests/bad_fixtures.rs (target/debug/deps/bad_fixtures-d1922ea2c30e9a0e)
 
-running 4 tests
+running 5 tests
 test every_code_has_fixture ... ok
 test a_model_that_does_not_parse_is_schema_invalid ... ok
 test samples_verify_without_error_and_the_same_every_time ... ok
+test bad_release_fixtures ... ok
 test bad_fixtures ... ok
 
-test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.24s
 
-     Running tests/cad_lib.rs (target/debug/deps/cad_lib-af0e3c43f3ecc5f8)
+     Running tests/cad_lib.rs (target/debug/deps/cad_lib-f51d7e79fa1e5dfd)
 
 running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests/gates.rs (target/debug/deps/gates-b69046cfec2630b9)
+     Running tests/gates.rs (target/debug/deps/gates-2188a6722cabdcac)
 
 running 3 tests
 test schema_invalid_skips_every_other_check ... ok
-test gates_block_operations_with_the_findings_that_stop_them ... ok
 test the_suite_runs_in_the_order_of_the_scopes_with_schema_first ... ok
+test gates_block_operations_with_the_findings_that_stop_them ... ok
 
-test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
 
-     Running unittests src/lib.rs (target/debug/deps/xtask-2f0e26c13af018cf)
+     Running unittests src/lib.rs (target/debug/deps/xtask-2ba99399c4b4e916)
 
-running 24 tests
-test layering::tests::dev_dependencies_section_is_not_dependencies ... ok
+running 25 tests
 test layering::tests::agent_may_not_depend_on_subject_crate ... ok
+test layering::tests::dev_dependencies_section_is_not_dependencies ... ok
 test layering::tests::external_packages_stay_in_their_crates ... ok
 test layering::tests::geom_and_llm_depend_on_no_sikkatu_crate ... ok
-test layering::tests::nothing_depends_on_xtask ... ok
-test layering::tests::table_form_rename_and_target_are_seen ... ok
 test layering::tests::ifc_and_docs_are_independent ... ok
+test layering::tests::nothing_depends_on_xtask ... ok
 test layering::tests::verify_does_not_depend_on_solve_or_plan ... ok
 test refs::glob::tests::braces_and_ranges ... ok
 test refs::glob::tests::star_does_not_cross_slash ... ok
-test tablet::tests::bad_header_is_reported_with_code_one ... ok
+test layering::tests::table_form_rename_and_target_are_seen ... ok
+test refs::glob::tests::star_matches_directory_with_nested_file ... ok
 test refs::tests::source_md_found_per_expanded_file_under_ref ... ok
 test refs::tests::source_md_missing_in_one_ref_directory_is_reported ... ok
-test refs::glob::tests::star_matches_directory_with_nested_file ... ok
+test tablet::tests::bad_header_is_reported_with_code_one ... ok
 test tablet::tests::command_that_cannot_start_is_a_failure ... ok
 test tablet::tests::missing_acceptance_tsv_fails_with_code_one ... ok
-test tablet::tests::pr_without_rows_reports_nothing_to_do ... ok
-test tablet::tests::report_files_are_gitignored ... ok
-test tablet::tests::row_with_three_columns_is_reported ... ok
 test tablet::tests::exit_code_and_signal_are_reported ... ok
-test tablet::tests::unknown_where_value_is_reported ... ok
 test tablet::tests::failing_command_writes_full_report_and_exit_one ... ok
+test tablet::tests::pr_without_rows_reports_nothing_to_do ... ok
+test tablet::tests::row_with_three_columns_is_reported ... ok
+test tablet::tests::report_files_are_gitignored ... ok
+test tablet::tests::unknown_where_value_is_reported ... ok
 test verify_golden::tests::verify_golden_matches_and_refuses_other_arguments ... ok
 30000000
 test tablet::tests::peak_memory_is_recorded_in_mib ... ok
+test ifc_golden::tests::ifc_golden_matches_and_refuses_other_arguments ... ok
 
-test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.62s
 
-     Running unittests src/main.rs (target/debug/deps/xtask-cdd1a76610e5d137)
+     Running unittests src/main.rs (target/debug/deps/xtask-6502b188fb1e02ab)
 
 running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests/acceptance.rs (target/debug/deps/acceptance-791c0eca27b429ac)
+     Running tests/acceptance.rs (target/debug/deps/acceptance-0e4a8d77ce9faaf3)
 
 running 12 tests
 test cli_binary_is_named_sikkatu ... ok
 test cad_lib_dependency_is_optional_and_pinned ... ok
 test every_member_inherits_workspace_lints ... ok
 test cad_lib_one_copy_of_shared_crates_and_no_jni ... ok
-test layering ... ok
 test refs_check_rejects_bad_pr_argument ... ok
+test layering ... ok
 test tablet_reports_are_gitignored ... ok
 test workspace_members_are_the_sixteen_crates_and_xtask ... ok
 test xtask_lints_match_workspace_except_unsafe_code ... ok
-test license_headers ... ok
-test refs_tsv_valid ... ok
 test required_dirs_exist ... ok
+test refs_tsv_valid ... ok
+test license_headers ... ok
 
 test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests/english_only.rs (target/debug/deps/english_only-430019797eeff6a0)
+     Running tests/english_only.rs (target/debug/deps/english_only-88a3d3b07e9b6a23)
 
 running 4 tests
-test registry_header_is_english ... ok
 test cyrillic_blocks_are_all_seen ... ok
+test registry_header_is_english ... ok
 test acceptance_header_is_english ... ok
 test english_only ... ok
 
-test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
 
    Doc-tests sikkatu_agent
 
@@ -844,54 +951,94 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 ##[group]Run SIKKATU_FAILPOINT=after-log-append cargo test -p sikkatu-ops --locked crash_recovery
 SIKKATU_FAILPOINT=after-log-append cargo test -p sikkatu-ops --locked crash_recovery
 SIKKATU_FAILPOINT=during-log-append cargo test -p sikkatu-ops --locked torn_tail
+SIKKATU_FAILPOINT=during-out-swap cargo test -p sikkatu-ops --locked export_swap_crash
 shell: /usr/bin/bash -e {0}
 env:
   CARGO_TERM_COLOR: always
 ##[endgroup]
-   Compiling libc v0.2.191
-   Compiling getrandom v0.4.4
-   Compiling tempfile v3.27.0
+   Compiling openbim-ifc v0.42.0
+   Compiling sikkatu-ifc v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-ifc)
+   Compiling sikkatu-verify v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-verify)
+   Compiling sikkatu-plan v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-plan)
    Compiling sikkatu-ops v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-ops)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.28s
-     Running unittests src/lib.rs (target/debug/deps/sikkatu_ops-0ea307a63dd11fcb)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.56s
+     Running unittests src/lib.rs (target/debug/deps/sikkatu_ops-c80dca7471a3ef23)
 
 running 0 tests
 
-     Running tests/dispatch.rs (target/debug/deps/dispatch-f80e91ad4a8eb469)
-test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 25 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.00s
 
+     Running tests/dispatch.rs (target/debug/deps/dispatch-f470e4dca3fc977d)
 
 running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 17 filtered out; finished in 0.00s
 
-     Running tests/journal.rs (target/debug/deps/journal-58c1a461882facd0)
+     Running tests/export.rs (target/debug/deps/export-598021eb7a76cfcc)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests/journal.rs (target/debug/deps/journal-06432121656cf8c2)
 
 running 2 tests
 test crash_recovery_completes_the_model ... ok
 test crash_recovery_out_of_sync ... ok
 
-test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.11s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.16s
 
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.04s
-     Running unittests src/lib.rs (target/debug/deps/sikkatu_ops-0ea307a63dd11fcb)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.07s
+     Running unittests src/lib.rs (target/debug/deps/sikkatu_ops-c80dca7471a3ef23)
 
 running 0 tests
 
-test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 25 filtered out; finished in 0.00s
-     Running tests/dispatch.rs (target/debug/deps/dispatch-f80e91ad4a8eb469)
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.00s
+     Running tests/dispatch.rs (target/debug/deps/dispatch-f470e4dca3fc977d)
 
 
 running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 17 filtered out; finished in 0.00s
 
-     Running tests/journal.rs (target/debug/deps/journal-58c1a461882facd0)
+     Running tests/export.rs (target/debug/deps/export-598021eb7a76cfcc)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+     Running tests/journal.rs (target/debug/deps/journal-06432121656cf8c2)
+
 
 running 1 test
 test torn_tail_goes_to_ops_jsonl_torn ... ok
 
 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 11 filtered out; finished in 0.18s
+
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s
+     Running unittests src/lib.rs (target/debug/deps/sikkatu_ops-c80dca7471a3ef23)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.00s
+
+     Running tests/dispatch.rs (target/debug/deps/dispatch-f470e4dca3fc977d)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 17 filtered out; finished in 0.00s
+
+     Running tests/export.rs (target/debug/deps/export-598021eb7a76cfcc)
+
+running 1 test
+test export_swap_crash ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.94s
+
+     Running tests/journal.rs (target/debug/deps/journal-06432121656cf8c2)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s
 
 ##[group]Run test "$(cargo metadata --no-deps --format-version 1 | jq '.packages | length')" = 17
 test "$(cargo metadata --no-deps --format-version 1 | jq '.packages | length')" = 17
@@ -914,7 +1061,7 @@ shell: /usr/bin/bash -e {0}
 env:
   CARGO_TERM_COLOR: always
 ##[endgroup]
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.03s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.04s
      Running `target/debug/xtask refs-check`
 refs-check: all reference sets in place
 ##[group]Run cargo xtask verify-golden
@@ -923,22 +1070,31 @@ shell: /usr/bin/bash -e {0}
 env:
   CARGO_TERM_COLOR: always
 ##[endgroup]
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.03s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.04s
      Running `target/debug/xtask verify-golden`
 verify-golden: tests/verify/ matches the answers of the samples
-##[group]Run cargo xtask refs-check --pr 2.4
-cargo xtask refs-check --pr 2.4
+##[group]Run cargo xtask ifc-golden
+cargo xtask ifc-golden
 shell: /usr/bin/bash -e {0}
 env:
   CARGO_TERM_COLOR: always
 ##[endgroup]
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.03s
-     Running `target/debug/xtask refs-check --pr 2.4`
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.05s
+     Running `target/debug/xtask ifc-golden`
+ifc-golden: the IFC files of the samples match tests/ifc/
+##[group]Run cargo xtask refs-check --pr 2.5
+cargo xtask refs-check --pr 2.5
+shell: /usr/bin/bash -e {0}
+env:
+  CARGO_TERM_COLOR: always
+##[endgroup]
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.05s
+     Running `target/debug/xtask refs-check --pr 2.5`
 refs-check: all reference sets in place
 Post job cleanup.
 [command]/usr/bin/git version
 git version 2.56.1
-Temporarily overriding HOME='/home/runner/work/_temp/fc9d8536-0b08-4a2a-96cf-b86b5d9249e1' before making global git config changes
+Temporarily overriding HOME='/home/runner/work/_temp/55f8440d-d6ff-4fab-8017-e5313404f577' before making global git config changes
 Adding repository directory to the temporary git global config as a safe directory
 [command]/usr/bin/git config --global --add safe.directory /home/runner/work/SIKKATU/SIKKATU
 [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
