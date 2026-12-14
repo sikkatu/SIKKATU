@@ -30,14 +30,31 @@ pub const IFCBEAM: &str = "IFCBEAM";
 pub const IFCFOOTING: &str = "IFCFOOTING";
 pub const IFCPILE: &str = "IFCPILE";
 
-/// The thickness the planes of a roof are drawn with: the model keeps a roof as its
-/// planes and its load, the roof structure is not designed in v1 (proposed).
-pub const ROOF_PLANE_MM: i64 = 100;
+/// The thickness the planes of a roof are drawn with: a pitched roof on timber rafters,
+/// rafters 50 x 150, counter-battens 50 x 50, battens 25 x 100 and about 25 of covering
+/// (the usual build-up; the model keeps a roof as its planes and its load, the roof
+/// structure is not designed in v1). The roof type takes it over when it has one.
+pub const ROOF_PLANE_MM: i64 = 250;
 /// How far the void of an opening reaches out of each face of its wall, so it cuts the
 /// wall cleanly.
 pub const OPENING_MARGIN_MM: i64 = 10;
-/// The depth of the body of a door or a window in its opening (proposed).
-pub const FILL_DEPTH_MM: i64 = 60;
+/// The depth of the body of a door: the width of the bars of its box, 74 mm in
+/// GOST 6629-88. The opening type takes it over when it has one.
+pub const DOOR_DEPTH_MM: i64 = 74;
+/// The depth of the body of a window: the mounting width of the common PVC profile
+/// systems is 58-82 mm, 70 the most usual (GOST 30674-99 recommends a box of 80 mm and
+/// more where the joint must keep the cold out). The opening type takes it over when it
+/// has one.
+pub const WINDOW_DEPTH_MM: i64 = 70;
+
+/// The depth of the body of a door or a window, not deeper than its wall.
+pub fn fill_depth(kind: OpeningKind, wall_mm: i64) -> i64 {
+    let d = match kind {
+        OpeningKind::Door => DOOR_DEPTH_MM,
+        OpeningKind::Window => WINDOW_DEPTH_MM,
+    };
+    d.min(wall_mm)
+}
 /// The depth of the waist under the steps of a flight and of a landing (proposed).
 pub const STAIR_WAIST_MM: i64 = 200;
 
@@ -216,5 +233,21 @@ impl CommonSet {
             k.push_str(&format!(" {n}={v:?}"));
         }
         k
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn doors_and_windows_take_their_depth_and_stay_in_the_wall() {
+        assert_eq!(fill_depth(OpeningKind::Door, 200), DOOR_DEPTH_MM);
+        assert_eq!(fill_depth(OpeningKind::Window, 200), WINDOW_DEPTH_MM);
+        assert_eq!(
+            fill_depth(OpeningKind::Door, 60),
+            60,
+            "not deeper than the wall"
+        );
     }
 }

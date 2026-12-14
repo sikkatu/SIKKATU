@@ -979,7 +979,7 @@ impl<'p> Writer<'p> {
             ],
         );
         let fill_pl = self.place(Some(place), [0.0; 3], None, None);
-        let depth = mm(map::FILL_DEPTH_MM).min(t_mm);
+        let depth = mm(map::fill_depth(o.kind, t_mm as i64));
         let profile = self.rect(width / 2.0, 0.0, width, depth, None);
         let solid = self.extrude(profile, height, None);
         let body = self.body(&[solid]);
