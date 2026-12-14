@@ -3,12 +3,13 @@ name = "xtask"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "cargo xtask helper commands: schema, tablet-report, refs-check, verify-golden"
+description = "cargo xtask helper commands: schema, tablet-report, refs-check, verify-golden, ifc-golden"
 
 [dependencies]
 libc = "0.2"
 sikkatu-model.workspace = true
 sikkatu-verify.workspace = true
+sikkatu-ifc.workspace = true
 
 # Own lint tables instead of `[lints] workspace = true`: a crate with its own
 # table inherits nothing from `[workspace.lints]`, so every workspace rule is

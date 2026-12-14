@@ -6,6 +6,7 @@ bad	tests/fixtures/bad/*	broken	PR	1.3
 geom	tests/geom/cases.json	ref	coder	1.2
 ops-catalog	tests/ops_catalog.tsv	ref	coder	2.2
 verify-golden	tests/verify/{house-a,house-b}.json	golden	PR	2.4
+ifc-golden	tests/ifc/{house-a,house-b}.sha256	golden	PR	2.5
 cad	tests/cad/*.json	recorded	PR	2.6
 briefs	tests/briefs/b{01..10}.txt tests/briefs/b{01..10}.brief.json	ref	owner	3.2
 briefs-replay	tests/briefs/b{01..10}.replay.json	recorded	PR	3.2

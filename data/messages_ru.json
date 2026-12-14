@@ -588,6 +588,9 @@
     "manifest-invalid": "out/manifest.json не разобран",
     "norm-package-unknown": "пакет норм «{package}» неизвестен; проверки не запускались",
     "rules-invalid": "пакет правил «{package}» не загружается; замечания — в error.issues",
+    "export-no-writer": "этой части выпуска ({path}) в этой версии ещё нет; сейчас выпускается только ifc",
+    "checks-gate": "в модели есть замечания, при которых она не запускается; они в error.issues",
+    "ifc-roundtrip": "IFC, прочитанный обратно, не совпал с моделью; замечание — в error.issues",
     "cli-command-unknown": "команды «{command}» нет; список — sikkatu --help",
     "cli-op-missing": "после call нужно имя операции",
     "cli-flag-unknown": "у команды нет флага {flag}",
@@ -609,7 +612,8 @@
     "model.get": "Элемент модели по id или часть project.json по указателю JSON.",
     "model.list": "Элементы одного вида: id и простые поля, без контуров; постранично (offset, limit до 200).",
     "out.list": "Файлы выпуска out/ по manifest.json: размер, sha256, на месте ли файл и сделан ли выпуск из текущей модели.",
-    "verify.all": "Все проверки или одна область (scope): какие прошли, какие пропущены и почему, замечания, что не проверялось; выход 1, если есть error."
+    "verify.all": "Все проверки или одна область (scope): какие прошли, какие пропущены и почему, замечания, что не проверялось; выход 1, если есть error.",
+    "export.all": "Выпуск в out/: сейчас IFC модели (only=ifc). Не запускается, пока в модели есть ошибки; файл читается обратно и сверяется с моделью; ответ — manifest.json."
   },
   "cli": {
     "usage": "Как вызвать:\n  sikkatu call ОПЕРАЦИЯ [--project ДИР] [--args JSON|@ФАЙЛ|-] [--reason ТЕКСТ] [--llm live|off|replay:ФАЙЛ] [--dry-run] [--json] [--as-agent]\n  sikkatu ГРУППА ДЕЙСТВИЕ [--имя-поля ЗНАЧЕНИЕ ...] [те же флаги]\n  sikkatu ГРУППА ДЕЙСТВИЕ --help\n\nЗначение, которое начинается с «@», читается из файла; «@@» — буквальная «@». Проект: --project, иначе текущий каталог, если в нём есть project.json, иначе переменная SIKKATU_PROJECT. Если stdout — не терминал или указан --json, ответ печатается одной строкой JSON.\n\nОперации:",
@@ -640,6 +644,9 @@
     "verify_skipped": "Пропущены: {checks}.",
     "verify_not_verified": "Не проверялось:",
     "verify_clean": "Замечаний нет.",
+    "export_head": "Выпуск в out/:",
+    "export_file": "  {path} — {bytes} байт",
+    "export_verify": "Проверки при выпуске: ошибок {errors}, предупреждений {warnings}; строк «не проверялось»: {not_verified}.",
     "catalog_line": "  {op} — {description} [{effect}]",
     "progress": "{op}: идёт {secs} с…",
     "confirm_irreversible": "Операция {op} необратима. {description}\nПроект: {project}",

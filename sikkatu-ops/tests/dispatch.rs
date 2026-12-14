@@ -194,6 +194,8 @@ fn sample_calls(dir: &Path, new_dir: &Path) -> Vec<Call> {
         call("model.get", json!({"id": "wal-1"}), dir),
         call("model.list", json!({"kind": "wal"}), dir),
         call("out.list", json!({}), dir),
+        call("verify.all", json!({}), dir),
+        call("export.all", json!({}), dir),
     ]
 }
 
@@ -544,7 +546,7 @@ const CODES: [(&str, u16, i32, u32); 23] = [
     ("ops-chain-broken", 409, 3, 2),
     ("ops-replay-mismatch", 409, 3, 3),
     ("gate-blocked", 403, 4, 2),
-    ("checks-blocked", 409, 4, 3),
+    ("checks-blocked", 409, 4, 2),
     ("element-locked", 409, 4, 7),
     ("summary-stale", 409, 4, 3),
     ("llm-off", 409, 5, 3),
@@ -706,6 +708,18 @@ fn every_call_code_has_mapping() {
     let r = dispatch(&call("ops.verify", json!({}), &chain), &user());
     assert_eq!(r.error.as_ref().unwrap().data["seq"], 1);
     see(r, "ops-chain-broken");
+
+    // The gates of the checks: a release of a model with an error does not start.
+    let broken = root.join("broken");
+    Store::create(
+        &broken,
+        &house_a_with("/arch/walls/0/level", json!("lvl-99")),
+    )
+    .unwrap();
+    see(
+        dispatch(&call("export.all", json!({}), &broken), &user()),
+        "checks-blocked",
+    );
 
     // The project lock held elsewhere for longer than the wait.
     let held = lock_project(&p, LockMode::Exclusive).unwrap();

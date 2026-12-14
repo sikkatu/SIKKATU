@@ -9,6 +9,7 @@
 //! `timing_ms`, which the suite measures and no check does.
 
 use std::collections::BTreeMap;
+use std::path::Path;
 use std::sync::OnceLock;
 use std::time::Instant;
 
@@ -19,6 +20,7 @@ use sikkatu_model::{
 };
 
 use crate::check::{Check, CheckCtx, CheckReport, Scope};
+use crate::export::ExportCheck;
 use crate::rules::RulePack;
 use crate::schema::{SchemaCheck, SCHEMA};
 
@@ -129,15 +131,27 @@ impl Suite {
     /// The checks of Sikkatu.
     pub fn standard() -> &'static Suite {
         static S: OnceLock<Suite> = OnceLock::new();
-        S.get_or_init(|| Suite::new(vec![Box::new(SchemaCheck)]))
+        S.get_or_init(|| Suite::new(vec![Box::new(SchemaCheck), Box::new(ExportCheck)]))
     }
 
     pub fn checks(&self) -> &[Box<dyn Check>] {
         &self.checks
     }
 
-    /// Runs the checks of `scope` (all when `None`); `schema` runs whatever the scope.
+    /// Runs the checks of `scope` (all when `None`) without a release; `schema` runs
+    /// whatever the scope.
     pub fn run(&self, input: Input, rules: &RulePack, scope: Option<Scope>) -> SuiteRun {
+        self.run_with(input, rules, scope, None)
+    }
+
+    /// [`Suite::run`] with the release in `release` (`out/` of the project).
+    pub fn run_with(
+        &self,
+        input: Input,
+        rules: &RulePack,
+        scope: Option<Scope>,
+        release: Option<&Path>,
+    ) -> SuiteRun {
         let start = Instant::now();
         let selected = self
             .checks
@@ -165,13 +179,20 @@ impl Suite {
             }
             Input::Model(model) => {
                 model_hash = model.model_hash().ok();
-                let ctx = CheckCtx::new(model, rules);
+                let ctx = CheckCtx::new(model, rules).with_release(release);
                 let mut blocked = false;
                 for c in selected {
                     if blocked {
                         skipped.push(Skipped {
                             check: c.id().to_string(),
                             reason: BLOCKED_BY_SCHEMA.to_string(),
+                        });
+                        continue;
+                    }
+                    if let Some(reason) = c.skip(&ctx) {
+                        skipped.push(Skipped {
+                            check: c.id().to_string(),
+                            reason: reason.to_string(),
                         });
                         continue;
                     }
@@ -285,18 +306,31 @@ fn package_of_text(text: &str) -> Option<String> {
         .map(str::to_string)
 }
 
-/// `verify.all` on a model: the rule pack of its norm package, the standard suite.
-/// The error is the findings of a pack that does not load, or `None` for a package
-/// Sikkatu does not know.
+/// The rule pack of the norm package of `model`. The error is the findings of a pack
+/// that does not load, or `None` for a package Sikkatu does not know.
+pub fn rules_of(model: &Project) -> Result<&'static RulePack, Option<Vec<Issue>>> {
+    match RulePack::built_in(model.meta.norm_package.as_str()) {
+        Some(Ok(r)) => Ok(r),
+        Some(Err(issues)) => Err(Some(issues.clone())),
+        None => Err(None),
+    }
+}
+
+/// `verify.all` on a model without a release: the rule pack of its norm package, the
+/// standard suite.
 pub fn verify(model: &Project, scope: Option<Scope>) -> Result<VerifyReport, Option<Vec<Issue>>> {
-    let package = model.meta.norm_package.as_str();
-    let rules = match RulePack::built_in(package) {
-        Some(Ok(r)) => r,
-        Some(Err(issues)) => return Err(Some(issues.clone())),
-        None => return Err(None),
-    };
-    let run = Suite::standard().run(Input::Model(model), rules, scope);
-    Ok(run.into_report(rules, Some(package)))
+    verify_in(model, scope, None)
+}
+
+/// `verify.all` on a model with its release in `release` (`out/` of the project).
+pub fn verify_in(
+    model: &Project,
+    scope: Option<Scope>,
+    release: Option<&Path>,
+) -> Result<VerifyReport, Option<Vec<Issue>>> {
+    let rules = rules_of(model)?;
+    let run = Suite::standard().run_with(Input::Model(model), rules, scope, release);
+    Ok(run.into_report(rules, Some(model.meta.norm_package.as_str())))
 }
 
 /// `verify.all` on the text of a `project.json`, which may not parse.
@@ -334,9 +368,10 @@ mod tests {
     #[test]
     fn not_verified_follows_the_scope() {
         let all = not_verified(None, Some("sp-ru"));
-        let structure = not_verified(Some(Scope::Struct), None);
+        let mut parts = not_verified(Some(Scope::Struct), None);
+        parts.extend(not_verified(Some(Scope::Export), None));
         assert!(!all.is_empty());
-        assert_eq!(all, structure, "today only the struct scope has lines");
+        assert_eq!(all, parts, "today the struct and export scopes have lines");
         let mep = not_verified(Some(Scope::Mep), None);
         assert!(!mep.is_empty());
         assert!(

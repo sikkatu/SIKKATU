@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! The suite on the samples: every spoiled sample of `tests/fixtures/bad/` gives exactly
-//! its own code, every code a check of the suite can give has its sample, the clean
+//! The suite on the samples: every spoiled sample of `tests/fixtures/bad/` (a JSON Patch
+//! to `house-a`, or a directory with a spoiled release in `out/`) gives exactly its own
+//! code, every code a check of the suite can give has its sample, the clean
 //! samples give no error, and the answer is the same bytes run after run and machine
 //! after machine (`tests/verify/*.json`, without `timing_ms`).
 //!
@@ -13,8 +14,8 @@ use std::path::PathBuf;
 
 use serde_json::Value;
 use sikkatu_model::patch::apply_patch;
-use sikkatu_model::Code;
-use sikkatu_verify::{verify_text, Suite, VerifyReport};
+use sikkatu_model::{from_json_str, Code};
+use sikkatu_verify::{verify_in, verify_text, Suite, VerifyReport};
 
 /// Codes given by operations, not by checks; they have tests of their operations.
 const RUNTIME: [&str; 19] = [
@@ -84,6 +85,37 @@ fn bad_fixtures() {
     assert!(seen >= 11, "{seen} spoiled samples");
 }
 
+/// A spoiled release: `tests/fixtures/bad/<code>/out/` holds the release of `house-a`
+/// with one fault; the suite on `house-a` with that release gives exactly the code.
+#[test]
+fn bad_release_fixtures() {
+    let model = from_json_str(&read("fixtures/house-a/project.json")).unwrap();
+    let mut seen = 0;
+    for e in fs::read_dir(tests_dir().join("fixtures/bad")).unwrap() {
+        let e = e.unwrap();
+        if !e.file_type().unwrap().is_dir() {
+            continue;
+        }
+        let name = e.file_name().to_string_lossy().to_string();
+        let code = code_of(&name).unwrap_or_else(|| panic!("{name}: no code"));
+        let out = e.path().join("out");
+        assert!(
+            out.join("manifest.json").exists(),
+            "{name}: no out/manifest.json"
+        );
+        let r = verify_in(&model, None, Some(&out)).unwrap();
+        let codes: BTreeSet<&str> = r.issues.iter().map(|i| i.code.as_str()).collect();
+        assert_eq!(codes, BTreeSet::from([code.as_str()]), "{name}");
+        assert!(
+            r.checks_skipped.is_empty(),
+            "{name}: {:?}",
+            r.checks_skipped
+        );
+        seen += 1;
+    }
+    assert!(seen >= 1, "{seen} spoiled releases");
+}
+
 #[test]
 fn every_code_has_fixture() {
     let names: Vec<String> = fs::read_dir(tests_dir().join("fixtures/bad"))
@@ -116,7 +148,10 @@ fn samples_verify_without_error_and_the_same_every_time() {
         let first = report(&text);
         assert_eq!(first.score().errors, 0, "{name}: {:?}", first.issues);
         assert_eq!(first.checks_run, ["schema"]);
-        assert!(first.checks_skipped.is_empty());
+        // Without a release the check of the release does not run.
+        assert_eq!(first.checks_skipped.len(), 1);
+        assert_eq!(first.checks_skipped[0].check, "export");
+        assert_eq!(first.checks_skipped[0].reason, "no-release");
         assert!(first.model_hash.is_some());
         let again = report(&text);
         assert_eq!(first.steady_json(), again.steady_json(), "{name}");

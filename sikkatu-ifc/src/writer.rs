@@ -1,0 +1,1516 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! The writer: the model as an IFC4 file (`openbim-ifc` 0.42.0), lengths in millimetres.
+//!
+//! Spatial structure, geometry, materials, property sets and relationships are written
+//! with the schema-checked `EntityBuilder`; the building elements with
+//! `ifc_occurrence::create`, which also checks the `PredefinedType`. The STEP header has
+//! no clock: its time is `meta.updated_at`. Placements and bodies use only `+ - * /` and
+//! `sqrt` on `f64`, which round the same on every machine, so one model gives the same
+//! bytes on x86_64 and on aarch64 (S-IFC). Elements are written in the order of their
+//! id numbers.
+
+use std::collections::BTreeMap;
+
+use ifc::occurrence::table::{self, Occurrence};
+use ifc::occurrence::{create, OccurrenceDraft};
+use ifc::schema::Schema;
+use ifc::{Codec, EntityBuilder, EntityId, Model, StepCodec, Transaction, Value};
+use sikkatu_model::{
+    Column, Footing, FootingKind, GrdId, Level, LvlId, MatId, Node, Opening, OpeningKind, Origin,
+    Pile, Project, Roof, SecId, Slab, Space, Stair, StairKind, Wall, WtpId, Xy,
+};
+
+use crate::ifc_map::{self as map, by_number, guid, CommonSet, Prop};
+
+/// How many bars the file carries. Bars arrive with phase 5; until then every value
+/// writes the same file.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Rebar {
+    #[default]
+    Full,
+    /// Main bars only, no ligatures.
+    Main,
+    None,
+}
+
+/// What `export` writes besides the model.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct IfcOptions {
+    pub rebar: Rebar,
+}
+
+/// Why the model could not be written: an entity the schema refused, or a reference the
+/// model does not resolve. The checks of `schema` run before `export.all`, so either is
+/// a fault of the program.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct IfcError(pub String);
+
+impl std::fmt::Display for IfcError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for IfcError {}
+
+/// The schema the file is written against: IFC4 ADD2 TC1.
+pub fn schema() -> &'static Schema {
+    ifc::schema::ifc4()
+}
+
+/// The model as STEP bytes.
+pub fn export(p: &Project, options: &IfcOptions) -> Result<Vec<u8>, IfcError> {
+    let model = build(p, options)?;
+    let mut out = Vec::new();
+    StepCodec
+        .write(&model, &mut out)
+        .map_err(|e| IfcError(format!("writing STEP: {e}")))?;
+    Ok(out)
+}
+
+/// The model as an IFC model in memory.
+pub fn build(p: &Project, _options: &IfcOptions) -> Result<Model, IfcError> {
+    let mut w = Writer::new(p);
+    w.project();
+    match w.error {
+        Some(e) => Err(IfcError(e)),
+        None => Ok(w.m),
+    }
+}
+
+const UP: [f64; 3] = [0.0, 0.0, 1.0];
+const X: [f64; 3] = [1.0, 0.0, 0.0];
+const Y: [f64; 3] = [0.0, 1.0, 0.0];
+
+fn r(id: EntityId) -> Value {
+    Value::Ref(id)
+}
+fn t(s: &str) -> Value {
+    Value::Text(s.into())
+}
+fn en(s: &str) -> Value {
+    Value::Enum(s.into())
+}
+fn f(x: f64) -> Value {
+    Value::Real(x)
+}
+fn refs(ids: &[EntityId]) -> Value {
+    Value::List(ids.iter().map(|&i| Value::Ref(i)).collect())
+}
+fn typed(type_name: &str, value: Value) -> Value {
+    Value::Typed {
+        type_name: type_name.into(),
+        value: Box::new(value),
+    }
+}
+fn mm(v: i64) -> f64 {
+    v as f64
+}
+fn xy(p: &Xy) -> [f64; 2] {
+    [mm(p.0 .0), mm(p.1 .0)]
+}
+fn sub3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+}
+fn dot3(a: [f64; 3], b: [f64; 3]) -> f64 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+fn cross3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
+}
+fn length3(a: [f64; 3]) -> f64 {
+    dot3(a, a).sqrt()
+}
+
+/// Elements that end up in one storey, and what is aggregated there.
+#[derive(Default)]
+struct Storey {
+    placement: Option<EntityId>,
+    entity: Option<EntityId>,
+    elevation: i64,
+    contained: Vec<EntityId>,
+    spaces: Vec<EntityId>,
+}
+
+struct Writer<'p> {
+    p: &'p Project,
+    uuid: String,
+    m: Model,
+    s: &'static Schema,
+    error: Option<String>,
+    dirs: BTreeMap<[u64; 3], EntityId>,
+    origin: EntityId,
+    ident: EntityId,
+    body_ctx: EntityId,
+    axis_ctx: EntityId,
+    storeys: BTreeMap<String, Storey>,
+    lowest: Option<&'p Level>,
+    materials: BTreeMap<String, EntityId>,
+    /// Elements by the material entity they are associated with (a material, a layer
+    /// set usage or a profile set usage), in the order of first use.
+    associations: BTreeMap<String, (EntityId, Vec<EntityId>)>,
+    /// Elements by their common property set.
+    commons: BTreeMap<String, (CommonSet, Vec<EntityId>)>,
+}
+
+impl<'p> Writer<'p> {
+    fn new(p: &'p Project) -> Writer<'p> {
+        let mut m = Model::new();
+        let h = m.header_mut();
+        h.description = vec!["ViewDefinition [ReferenceView_V1.2]".into()];
+        h.implementation_level = "2;1".into();
+        h.name = "model.ifc".into();
+        // No clock: the time of the model.
+        h.time_stamp = p.meta.updated_at.as_str().trim_end_matches('Z').to_string();
+        h.author = vec![String::new()];
+        h.organization = vec![String::new()];
+        h.preprocessor_version = "openbim-ifc 0.42.0".into();
+        h.originating_system = format!("Sikkatu {}", env!("CARGO_PKG_VERSION"));
+        h.authorization = String::new();
+        h.schema = vec!["IFC4".into()];
+        let mut w = Writer {
+            p,
+            uuid: p.meta.uuid.as_str().to_string(),
+            m,
+            s: schema(),
+            error: None,
+            dirs: BTreeMap::new(),
+            origin: EntityId(0),
+            ident: EntityId(0),
+            body_ctx: EntityId(0),
+            axis_ctx: EntityId(0),
+            storeys: BTreeMap::new(),
+            lowest: p
+                .levels
+                .iter()
+                .min_by_key(|l| (l.elevation_mm.0, l.id.number())),
+            materials: BTreeMap::new(),
+            associations: BTreeMap::new(),
+            commons: BTreeMap::new(),
+        };
+        w.origin = w.point3([0.0, 0.0, 0.0]);
+        w.ident = w.ent("IfcAxis2Placement3D", vec![("Location", r(w.origin))]);
+        w
+    }
+
+    fn fail(&mut self, message: String) {
+        if self.error.is_none() {
+            self.error = Some(message);
+        }
+    }
+
+    fn gid(&self, key: &[&str]) -> String {
+        guid(&self.uuid, key)
+    }
+
+    /// One schema-checked entity; a refusal is kept and the export fails.
+    fn ent(&mut self, entity: &str, attrs: Vec<(&str, Value)>) -> EntityId {
+        let mut b = EntityBuilder::new(self.s, entity);
+        for (k, v) in attrs {
+            b = b.set(k, v);
+        }
+        match b.insert(&mut self.m) {
+            Ok(id) => id,
+            Err(e) => {
+                self.fail(format!("{entity}: {e}"));
+                EntityId(0)
+            }
+        }
+    }
+
+    /// One building element through `ifc-occurrence`.
+    fn occ(
+        &mut self,
+        kind: Occurrence,
+        guid: &str,
+        predefined: &str,
+        name: &str,
+        placement: EntityId,
+        shape: Option<EntityId>,
+    ) -> EntityId {
+        let mut draft = OccurrenceDraft::new().name(name).placement(placement);
+        if let Some(s) = shape {
+            draft = draft.representation(s);
+        }
+        let mut tx = Transaction::new(&self.m);
+        let id = match create(&mut tx, &self.m, kind, guid, Some(predefined), None, draft) {
+            Ok(id) => id,
+            Err(e) => {
+                self.fail(format!("{}: {e}", kind.type_name));
+                return EntityId(0);
+            }
+        };
+        if let Err(c) = tx.commit(&mut self.m) {
+            self.fail(format!("{}: {} commit conflicts", kind.type_name, c.len()));
+        }
+        id
+    }
+
+    // ------------------------------------------------------------------ geometry
+
+    fn point3(&mut self, p: [f64; 3]) -> EntityId {
+        let c = Value::List(p.iter().map(|&x| f(x)).collect());
+        self.ent("IfcCartesianPoint", vec![("Coordinates", c)])
+    }
+
+    fn point2(&mut self, p: [f64; 2]) -> EntityId {
+        let c = Value::List(vec![f(p[0]), f(p[1])]);
+        self.ent("IfcCartesianPoint", vec![("Coordinates", c)])
+    }
+
+    fn dir(&mut self, d: [f64; 3]) -> EntityId {
+        let key = [d[0].to_bits(), d[1].to_bits(), d[2].to_bits()];
+        if let Some(&id) = self.dirs.get(&key) {
+            return id;
+        }
+        let ratios = Value::List(d.iter().map(|&x| f(x)).collect());
+        let id = self.ent("IfcDirection", vec![("DirectionRatios", ratios)]);
+        self.dirs.insert(key, id);
+        id
+    }
+
+    /// An `IfcAxis2Placement3D` at `at` with local Z `z` and local X `x` (ratios, not
+    /// unit vectors; IFC normalises them).
+    fn axis(&mut self, at: [f64; 3], z: Option<[f64; 3]>, x: Option<[f64; 3]>) -> EntityId {
+        if at == [0.0; 3] && z.is_none() && x.is_none() {
+            return self.ident;
+        }
+        let loc = if at == [0.0; 3] {
+            self.origin
+        } else {
+            self.point3(at)
+        };
+        let mut attrs = vec![("Location", r(loc))];
+        if z.is_some() || x.is_some() {
+            let z = self.dir(z.unwrap_or(UP));
+            let x = self.dir(x.unwrap_or(X));
+            attrs.push(("Axis", r(z)));
+            attrs.push(("RefDirection", r(x)));
+        }
+        self.ent("IfcAxis2Placement3D", attrs)
+    }
+
+    fn place(
+        &mut self,
+        rel: Option<EntityId>,
+        at: [f64; 3],
+        z: Option<[f64; 3]>,
+        x: Option<[f64; 3]>,
+    ) -> EntityId {
+        let a = self.axis(at, z, x);
+        let mut attrs = vec![("RelativePlacement", r(a))];
+        if let Some(p) = rel {
+            attrs.insert(0, ("PlacementRelTo", r(p)));
+        }
+        self.ent("IfcLocalPlacement", attrs)
+    }
+
+    fn rep(&mut self, ctx: EntityId, id: &str, kind: &str, items: &[EntityId]) -> EntityId {
+        self.ent(
+            "IfcShapeRepresentation",
+            vec![
+                ("ContextOfItems", r(ctx)),
+                ("RepresentationIdentifier", t(id)),
+                ("RepresentationType", t(kind)),
+                ("Items", refs(items)),
+            ],
+        )
+    }
+
+    fn shape(&mut self, reps: &[EntityId]) -> EntityId {
+        self.ent(
+            "IfcProductDefinitionShape",
+            vec![("Representations", refs(reps))],
+        )
+    }
+
+    /// A body of swept solids.
+    fn body(&mut self, solids: &[EntityId]) -> EntityId {
+        let rep = self.rep(self.body_ctx, "Body", "SweptSolid", solids);
+        self.shape(&[rep])
+    }
+
+    /// A `w` by `d` rectangle centred at (`cx`, `cy`).
+    fn rect(&mut self, cx: f64, cy: f64, w: f64, d: f64, name: Option<&str>) -> EntityId {
+        let c = self.point2([cx, cy]);
+        let pos = self.ent("IfcAxis2Placement2D", vec![("Location", r(c))]);
+        let mut attrs = vec![
+            ("ProfileType", en("AREA")),
+            ("Position", r(pos)),
+            ("XDim", f(w)),
+            ("YDim", f(d)),
+        ];
+        if let Some(n) = name {
+            attrs.insert(1, ("ProfileName", t(n)));
+        }
+        self.ent("IfcRectangleProfileDef", attrs)
+    }
+
+    fn polyline2(&mut self, pts: &[[f64; 2]], closed: bool) -> EntityId {
+        let mut ids: Vec<EntityId> = pts.iter().map(|&p| self.point2(p)).collect();
+        if closed {
+            ids.push(ids[0]);
+        }
+        self.ent("IfcPolyline", vec![("Points", refs(&ids))])
+    }
+
+    /// A closed outline with holes.
+    fn outline(&mut self, outer: &[[f64; 2]], holes: &[Vec<[f64; 2]>]) -> EntityId {
+        let curve = self.polyline2(outer, true);
+        if holes.is_empty() {
+            return self.ent(
+                "IfcArbitraryClosedProfileDef",
+                vec![("ProfileType", en("AREA")), ("OuterCurve", r(curve))],
+            );
+        }
+        let inner: Vec<EntityId> = holes.iter().map(|h| self.polyline2(h, true)).collect();
+        self.ent(
+            "IfcArbitraryProfileDefWithVoids",
+            vec![
+                ("ProfileType", en("AREA")),
+                ("OuterCurve", r(curve)),
+                ("InnerCurves", refs(&inner)),
+            ],
+        )
+    }
+
+    /// `profile` swept `depth` along local Z of `position` (the placement of the
+    /// element when `None`).
+    fn extrude(&mut self, profile: EntityId, depth: f64, position: Option<EntityId>) -> EntityId {
+        let up = self.dir(UP);
+        let mut attrs = vec![
+            ("SweptArea", r(profile)),
+            ("ExtrudedDirection", r(up)),
+            ("Depth", f(depth)),
+        ];
+        if let Some(p) = position {
+            attrs.insert(1, ("Position", r(p)));
+        }
+        self.ent("IfcExtrudedAreaSolid", attrs)
+    }
+
+    // ------------------------------------------------------------------ the model
+
+    fn level(&self, id: &LvlId) -> Option<&'p Level> {
+        self.p.levels.iter().find(|l| &l.id == id)
+    }
+
+    fn need<T>(&mut self, what: Option<T>, message: impl FnOnce() -> String) -> Option<T> {
+        if what.is_none() {
+            self.fail(message());
+        }
+        what
+    }
+
+    /// The storey an element at height `z` belongs to: the highest level at or below
+    /// it, or the lowest level for the foundation under it.
+    fn storey_at(&self, z: i64) -> String {
+        let mut levels: Vec<&Level> = self.p.levels.iter().collect();
+        levels.sort_by_key(|l| (l.elevation_mm.0, l.id.number()));
+        levels
+            .iter()
+            .rev()
+            .find(|l| l.elevation_mm.0 <= z)
+            .or(levels.first())
+            .map(|l| l.id.as_str().to_string())
+            .unwrap_or_default()
+    }
+
+    /// The placement and the elevation of a storey.
+    fn storey(&mut self, id: &str) -> Option<(EntityId, i64)> {
+        let s = self.storeys.get(id);
+        match s.and_then(|s| s.placement.map(|p| (p, s.elevation))) {
+            Some(x) => Some(x),
+            None => {
+                self.fail(format!("no storey {id}"));
+                None
+            }
+        }
+    }
+
+    fn contain(&mut self, storey: &str, element: EntityId) {
+        if let Some(s) = self.storeys.get_mut(storey) {
+            s.contained.push(element);
+        }
+    }
+
+    fn grid(&self, id: &GrdId) -> Option<i64> {
+        self.p.grid.iter().find(|g| &g.id == id).map(|g| g.pos_mm.0)
+    }
+
+    fn node(&mut self, n: &Node) -> Option<[f64; 2]> {
+        let x = self.grid(&n.x);
+        let y = self.grid(&n.y);
+        match (x, y) {
+            (Some(x), Some(y)) => Some([mm(x), mm(y)]),
+            _ => {
+                self.fail(format!("node {}/{}", n.x.as_str(), n.y.as_str()));
+                None
+            }
+        }
+    }
+
+    fn section(&mut self, id: &SecId) -> Option<(f64, f64)> {
+        let s = self.p.lib.sections.iter().find(|s| &s.id == id);
+        let s = self.need(s, || format!("no section {}", id.as_str()))?;
+        Some((mm(s.b_mm.0), mm(s.h_mm.0)))
+    }
+
+    fn material(&mut self, id: &MatId) -> Option<EntityId> {
+        if let Some(&e) = self.materials.get(id.as_str()) {
+            return Some(e);
+        }
+        let mat = self.p.lib.materials.iter().find(|m| &m.id == id);
+        let mat = self.need(mat, || format!("no material {}", id.as_str()))?;
+        let category = match mat.kind {
+            sikkatu_model::MaterialKind::Concrete => "concrete",
+            sikkatu_model::MaterialKind::Rebar => "steel",
+            sikkatu_model::MaterialKind::Masonry => "masonry",
+        };
+        let e = self.ent(
+            "IfcMaterial",
+            vec![
+                ("Name", t(&mat.grade)),
+                ("Description", t(&mat.norm_class)),
+                ("Category", t(category)),
+            ],
+        );
+        let density = self.ent(
+            "IfcPropertySingleValue",
+            vec![
+                ("Name", t("MassDensity")),
+                (
+                    "NominalValue",
+                    typed("IFCMASSDENSITYMEASURE", f(mat.density_kg_m3.0)),
+                ),
+            ],
+        );
+        self.ent(
+            "IfcMaterialProperties",
+            vec![
+                ("Name", t("Pset_MaterialCommon")),
+                ("Properties", refs(&[density])),
+                ("Material", r(e)),
+            ],
+        );
+        self.materials.insert(id.as_str().to_string(), e);
+        Some(e)
+    }
+
+    fn associate(&mut self, key: String, material: EntityId, element: EntityId) {
+        self.associations
+            .entry(key)
+            .or_insert((material, Vec::new()))
+            .1
+            .push(element);
+    }
+
+    /// The element gets the material itself (slabs, footings).
+    fn associate_material(&mut self, id: &MatId, element: EntityId) {
+        if let Some(m) = self.material(id) {
+            self.associate(format!("material {}", id.as_str()), m, element);
+        }
+    }
+
+    /// The element gets the profile set of its section and material (columns, beams,
+    /// piles, grade beams).
+    fn associate_profile(&mut self, sec: &SecId, mat: &MatId, element: EntityId) {
+        let key = format!("profile {} {}", sec.as_str(), mat.as_str());
+        if let Some((usage, _)) = self.associations.get(&key) {
+            let usage = *usage;
+            self.associate(key, usage, element);
+            return;
+        }
+        let (Some((b, h)), Some(m)) = (self.section(sec), self.material(mat)) else {
+            return;
+        };
+        let profile = self.rect(0.0, 0.0, b, h, Some(sec.as_str()));
+        let mp = self.ent(
+            "IfcMaterialProfile",
+            vec![("Material", r(m)), ("Profile", r(profile))],
+        );
+        let set = self.ent(
+            "IfcMaterialProfileSet",
+            vec![
+                ("Name", t(&format!("{} {}", sec.as_str(), mat.as_str()))),
+                ("MaterialProfiles", refs(&[mp])),
+            ],
+        );
+        let usage = self.ent(
+            "IfcMaterialProfileSetUsage",
+            vec![
+                ("ForProfileSet", r(set)),
+                ("CardinalPoint", Value::Integer(5)),
+            ],
+        );
+        self.associate(key, usage, element);
+    }
+
+    /// The wall gets the layer set of its type: one layer until types have layers,
+    /// `AXIS2`, `POSITIVE`, the reference line in the middle of the thickness, so the
+    /// first layer lies right of the axis.
+    fn associate_layers(&mut self, wtp: &WtpId, element: EntityId) {
+        let key = format!("layers {}", wtp.as_str());
+        if let Some((usage, _)) = self.associations.get(&key) {
+            let usage = *usage;
+            self.associate(key, usage, element);
+            return;
+        }
+        let ty = self.p.lib.wall_types.iter().find(|w| &w.id == wtp);
+        let Some(ty) = self.need(ty, || format!("no wall type {}", wtp.as_str())) else {
+            return;
+        };
+        let Some(m) = self.material(&ty.material) else {
+            return;
+        };
+        let thickness = mm(ty.thickness_mm.0);
+        let layer = self.ent(
+            "IfcMaterialLayer",
+            vec![("Material", r(m)), ("LayerThickness", f(thickness))],
+        );
+        let set = self.ent(
+            "IfcMaterialLayerSet",
+            vec![
+                ("MaterialLayers", refs(&[layer])),
+                ("LayerSetName", t(&ty.name)),
+            ],
+        );
+        let usage = self.ent(
+            "IfcMaterialLayerSetUsage",
+            vec![
+                ("ForLayerSet", r(set)),
+                ("LayerSetDirection", en("AXIS2")),
+                ("DirectionSense", en("POSITIVE")),
+                ("OffsetFromReferenceLine", f(-thickness / 2.0)),
+            ],
+        );
+        self.associate(key, usage, element);
+    }
+
+    fn common(&mut self, set: CommonSet, element: EntityId) {
+        self.commons
+            .entry(set.key())
+            .or_insert((set, Vec::new()))
+            .1
+            .push(element);
+    }
+
+    /// `SKT_Element`: the id of the element and where it came from.
+    fn skt_element(&mut self, id: &str, origin: Option<&Origin>, element: EntityId) {
+        let mut props = vec![self.ent(
+            "IfcPropertySingleValue",
+            vec![
+                ("Name", t("id")),
+                ("NominalValue", typed("IFCIDENTIFIER", t(id))),
+            ],
+        )];
+        if let Some(o) = origin {
+            let text = sikkatu_model::to_canonical_line(o).unwrap_or_default();
+            props.push(self.ent(
+                "IfcPropertySingleValue",
+                vec![
+                    ("Name", t("origin")),
+                    ("NominalValue", typed("IFCTEXT", t(&text))),
+                ],
+            ));
+        }
+        let pset = self.ent(
+            "IfcPropertySet",
+            vec![
+                ("GlobalId", t(&self.gid(&["pset", "SKT_Element", id]))),
+                ("Name", t("SKT_Element")),
+                ("HasProperties", refs(&props)),
+            ],
+        );
+        self.ent(
+            "IfcRelDefinesByProperties",
+            vec![
+                ("GlobalId", t(&self.gid(&["defines", "SKT_Element", id]))),
+                ("RelatedObjects", refs(&[element])),
+                ("RelatingPropertyDefinition", r(pset)),
+            ],
+        );
+    }
+
+    fn rel_aggregates(&mut self, key: &str, whole: EntityId, parts: &[EntityId]) {
+        if parts.is_empty() {
+            return;
+        }
+        self.ent(
+            "IfcRelAggregates",
+            vec![
+                ("GlobalId", t(&self.gid(&["aggregates", key]))),
+                ("RelatingObject", r(whole)),
+                ("RelatedObjects", refs(parts)),
+            ],
+        );
+    }
+
+    fn project(&mut self) {
+        let p = self.p;
+        let length = self.ent(
+            "IfcSIUnit",
+            vec![
+                ("UnitType", en("LENGTHUNIT")),
+                ("Prefix", en("MILLI")),
+                ("Name", en("METRE")),
+            ],
+        );
+        let area = self.ent(
+            "IfcSIUnit",
+            vec![("UnitType", en("AREAUNIT")), ("Name", en("SQUARE_METRE"))],
+        );
+        let volume = self.ent(
+            "IfcSIUnit",
+            vec![("UnitType", en("VOLUMEUNIT")), ("Name", en("CUBIC_METRE"))],
+        );
+        let angle = self.ent(
+            "IfcSIUnit",
+            vec![("UnitType", en("PLANEANGLEUNIT")), ("Name", en("RADIAN"))],
+        );
+        let units = self.ent(
+            "IfcUnitAssignment",
+            vec![("Units", refs(&[length, area, volume, angle]))],
+        );
+        let model_ctx = self.ent(
+            "IfcGeometricRepresentationContext",
+            vec![
+                ("ContextType", t("Model")),
+                ("CoordinateSpaceDimension", Value::Integer(3)),
+                ("Precision", f(1e-5)),
+                ("WorldCoordinateSystem", r(self.ident)),
+            ],
+        );
+        self.body_ctx = self.ent(
+            "IfcGeometricRepresentationSubContext",
+            vec![
+                ("ContextIdentifier", t("Body")),
+                ("ContextType", t("Model")),
+                ("ParentContext", r(model_ctx)),
+                ("TargetView", en("MODEL_VIEW")),
+            ],
+        );
+        self.axis_ctx = self.ent(
+            "IfcGeometricRepresentationSubContext",
+            vec![
+                ("ContextIdentifier", t("Axis")),
+                ("ContextType", t("Model")),
+                ("ParentContext", r(model_ctx)),
+                ("TargetView", en("GRAPH_VIEW")),
+            ],
+        );
+        let project = self.ent(
+            "IfcProject",
+            vec![
+                ("GlobalId", t(&self.gid(&["project"]))),
+                ("Name", t(p.meta.title.as_str())),
+                ("RepresentationContexts", refs(&[model_ctx])),
+                ("UnitsInContext", r(units)),
+            ],
+        );
+        let site_pl = self.place(None, [0.0; 3], None, None);
+        let site = self.ent(
+            "IfcSite",
+            vec![
+                ("GlobalId", t(&self.gid(&["site"]))),
+                ("Name", t(p.meta.title.as_str())),
+                ("ObjectPlacement", r(site_pl)),
+                ("CompositionType", en("ELEMENT")),
+            ],
+        );
+        let bld_pl = self.place(Some(site_pl), [0.0; 3], None, None);
+        let building = self.ent(
+            "IfcBuilding",
+            vec![
+                ("GlobalId", t(&self.gid(&["building"]))),
+                ("Name", t(p.meta.title.as_str())),
+                ("ObjectPlacement", r(bld_pl)),
+                ("CompositionType", en("ELEMENT")),
+            ],
+        );
+        let mut storey_ids = Vec::new();
+        for l in by_number(&p.levels, |l| l.id.as_str()) {
+            let e = l.elevation_mm.0;
+            let pl = self.place(Some(bld_pl), [0.0, 0.0, mm(e)], None, None);
+            let st = self.ent(
+                "IfcBuildingStorey",
+                vec![
+                    ("GlobalId", t(&self.gid(&[l.id.as_str()]))),
+                    ("Name", t(&l.name)),
+                    ("ObjectPlacement", r(pl)),
+                    ("CompositionType", en("ELEMENT")),
+                    ("Elevation", f(mm(e))),
+                ],
+            );
+            self.skt_element(l.id.as_str(), l.origin.as_ref(), st);
+            storey_ids.push(st);
+            self.storeys.insert(
+                l.id.as_str().to_string(),
+                Storey {
+                    placement: Some(pl),
+                    entity: Some(st),
+                    elevation: e,
+                    ..Storey::default()
+                },
+            );
+        }
+        self.rel_aggregates("project", project, &[site]);
+        self.rel_aggregates("site", site, &[building]);
+        self.rel_aggregates("building", building, &storey_ids);
+
+        for s in by_number(&p.arch.spaces, |s| s.id.as_str()) {
+            self.space(s);
+        }
+        for w in by_number(&p.arch.walls, |w| w.id.as_str()) {
+            self.wall(w);
+        }
+        for s in by_number(&p.arch.stairs, |s| s.id.as_str()) {
+            self.stair(s);
+        }
+        for r in by_number(&p.arch.roofs, |r| r.id.as_str()) {
+            self.roof(r);
+        }
+        for s in by_number(&p.structure.slabs, |s| s.id.as_str()) {
+            self.slab(s);
+        }
+        for c in by_number(&p.structure.columns, |c| c.id.as_str()) {
+            self.column(c);
+        }
+        for b in by_number(&p.structure.beams, |b| b.id.as_str()) {
+            self.beam(b);
+        }
+        for x in by_number(&p.structure.footings, |x| x.id.as_str()) {
+            self.footing(x);
+        }
+        for x in by_number(&p.structure.piles, |x| x.id.as_str()) {
+            self.pile(x);
+        }
+        self.relationships();
+    }
+
+    /// Containment, spaces, materials and the common property sets, written last so
+    /// each relationship lists all its elements.
+    fn relationships(&mut self) {
+        let storeys = std::mem::take(&mut self.storeys);
+        for (id, s) in &storeys {
+            let Some(st) = s.entity else { continue };
+            if !s.contained.is_empty() {
+                self.ent(
+                    "IfcRelContainedInSpatialStructure",
+                    vec![
+                        ("GlobalId", t(&self.gid(&["contains", id]))),
+                        ("RelatedElements", refs(&s.contained)),
+                        ("RelatingStructure", r(st)),
+                    ],
+                );
+            }
+            self.rel_aggregates(&format!("{id} spaces"), st, &s.spaces);
+        }
+        self.storeys = storeys;
+        let associations = std::mem::take(&mut self.associations);
+        for (key, (material, elements)) in &associations {
+            self.ent(
+                "IfcRelAssociatesMaterial",
+                vec![
+                    ("GlobalId", t(&self.gid(&["material", key]))),
+                    ("RelatedObjects", refs(elements)),
+                    ("RelatingMaterial", r(*material)),
+                ],
+            );
+        }
+        let commons = std::mem::take(&mut self.commons);
+        for (key, (set, elements)) in &commons {
+            let props: Vec<EntityId> = set
+                .props
+                .iter()
+                .map(|(name, v)| {
+                    let value = match v {
+                        Prop::Bool(b) => typed("IFCBOOLEAN", Value::Bool(*b)),
+                        Prop::Count(n) => typed("IFCCOUNTMEASURE", Value::Integer(*n)),
+                        Prop::Length(x) => typed("IFCPOSITIVELENGTHMEASURE", f(*x)),
+                    };
+                    self.ent(
+                        "IfcPropertySingleValue",
+                        vec![("Name", t(name)), ("NominalValue", value)],
+                    )
+                })
+                .collect();
+            let pset = self.ent(
+                "IfcPropertySet",
+                vec![
+                    ("GlobalId", t(&self.gid(&["pset", key]))),
+                    ("Name", t(set.name)),
+                    ("HasProperties", refs(&props)),
+                ],
+            );
+            self.ent(
+                "IfcRelDefinesByProperties",
+                vec![
+                    ("GlobalId", t(&self.gid(&["defines", key]))),
+                    ("RelatedObjects", refs(elements)),
+                    ("RelatingPropertyDefinition", r(pset)),
+                ],
+            );
+        }
+    }
+
+    // ------------------------------------------------------------------ elements
+
+    fn space(&mut self, s: &Space) {
+        let Some(level) = self.level(&s.level) else {
+            self.fail(format!("{}: no level", s.id.as_str()));
+            return;
+        };
+        let Some((pl, _)) = self.storey(s.level.as_str()) else {
+            return;
+        };
+        let place = self.place(Some(pl), [0.0; 3], None, None);
+        let outline: Vec<[f64; 2]> = s.contour.iter().map(xy).collect();
+        let profile = self.outline(&outline, &[]);
+        let solid = self.extrude(profile, mm(level.height_mm.0), None);
+        let body = self.body(&[solid]);
+        let e = self.ent(
+            "IfcSpace",
+            vec![
+                ("GlobalId", t(&self.gid(&[s.id.as_str()]))),
+                ("Name", t(s.id.as_str())),
+                ("ObjectPlacement", r(place)),
+                ("Representation", r(body)),
+                ("LongName", t(&s.name)),
+                ("CompositionType", en("ELEMENT")),
+                ("PredefinedType", en("INTERNAL")),
+            ],
+        );
+        self.skt_element(s.id.as_str(), s.origin.as_ref(), e);
+        self.common(
+            CommonSet::new(
+                "Pset_SpaceCommon",
+                vec![("IsExternal", Prop::Bool(map::space_external(s.kind)))],
+            ),
+            e,
+        );
+        if let Some(st) = self.storeys.get_mut(s.level.as_str()) {
+            st.spaces.push(e);
+        }
+    }
+
+    fn wall(&mut self, w: &Wall) {
+        let Some((pl, _)) = self.storey(w.level.as_str()) else {
+            return;
+        };
+        let ty = self.p.lib.wall_types.iter().find(|x| x.id == w.wall_type);
+        let Some(ty) = self.need(ty, || format!("{}: no wall type", w.id.as_str())) else {
+            return;
+        };
+        let thickness = mm(ty.thickness_mm.0);
+        let [ax, ay] = xy(&w.a);
+        let [bx, by] = xy(&w.b);
+        let (dx, dy) = (bx - ax, by - ay);
+        let len = (dx * dx + dy * dy).sqrt();
+        let place = self.place(Some(pl), [ax, ay, 0.0], Some(UP), Some([dx, dy, 0.0]));
+        let axis_line = self.polyline2(&[[0.0, 0.0], [len, 0.0]], false);
+        let axis = self.rep(self.axis_ctx, "Axis", "Curve2D", &[axis_line]);
+        let profile = self.rect(len / 2.0, 0.0, len, thickness, None);
+        let solid = self.extrude(profile, mm(w.height_mm.0), None);
+        let body = self.rep(self.body_ctx, "Body", "SweptSolid", &[solid]);
+        let shape = self.shape(&[axis, body]);
+        let e = self.occ(
+            table::IFCWALL,
+            &self.gid(&[w.id.as_str()]),
+            map::wall_type(w),
+            w.id.as_str(),
+            place,
+            Some(shape),
+        );
+        self.skt_element(w.id.as_str(), w.origin.as_ref(), e);
+        self.associate_layers(&w.wall_type, e);
+        self.common(
+            CommonSet::new(
+                "Pset_WallCommon",
+                vec![
+                    ("IsExternal", Prop::Bool(w.external)),
+                    ("LoadBearing", Prop::Bool(w.load_bearing)),
+                ],
+            ),
+            e,
+        );
+        self.contain(w.level.as_str(), e);
+        let openings: Vec<&Opening> = by_number(&self.p.arch.openings, |o| o.id.as_str())
+            .into_iter()
+            .filter(|o| o.host == w.id)
+            .collect();
+        for o in openings {
+            self.opening(o, w, e, place, thickness);
+        }
+    }
+
+    /// The void in the wall and the door or window that fills it.
+    fn opening(&mut self, o: &Opening, w: &Wall, wall: EntityId, wall_pl: EntityId, t_mm: f64) {
+        let width = mm(o.width_mm.0);
+        let height = mm(o.head_mm.0 - o.sill_mm.0);
+        let place = self.place(
+            Some(wall_pl),
+            [mm(o.offset_mm.0), 0.0, mm(o.sill_mm.0)],
+            None,
+            None,
+        );
+        let margin = mm(map::OPENING_MARGIN_MM);
+        let profile = self.rect(width / 2.0, 0.0, width, t_mm + 2.0 * margin, None);
+        let solid = self.extrude(profile, height, None);
+        let body = self.body(&[solid]);
+        let void = self.occ(
+            table::IFCOPENINGELEMENT,
+            &self.gid(&[o.id.as_str(), "void"]),
+            "OPENING",
+            o.id.as_str(),
+            place,
+            Some(body),
+        );
+        self.ent(
+            "IfcRelVoidsElement",
+            vec![
+                ("GlobalId", t(&self.gid(&["voids", o.id.as_str()]))),
+                ("RelatingBuildingElement", r(wall)),
+                ("RelatedOpeningElement", r(void)),
+            ],
+        );
+        let fill_pl = self.place(Some(place), [0.0; 3], None, None);
+        let depth = mm(map::FILL_DEPTH_MM).min(t_mm);
+        let profile = self.rect(width / 2.0, 0.0, width, depth, None);
+        let solid = self.extrude(profile, height, None);
+        let body = self.body(&[solid]);
+        let (kind, predefined, pset) = match o.kind {
+            OpeningKind::Door => (table::IFCDOOR, "DOOR", "Pset_DoorCommon"),
+            OpeningKind::Window => (table::IFCWINDOW, "WINDOW", "Pset_WindowCommon"),
+        };
+        let e = self.occ(
+            kind,
+            &self.gid(&[o.id.as_str()]),
+            predefined,
+            o.id.as_str(),
+            fill_pl,
+            Some(body),
+        );
+        self.ent(
+            "IfcRelFillsElement",
+            vec![
+                ("GlobalId", t(&self.gid(&["fills", o.id.as_str()]))),
+                ("RelatingOpeningElement", r(void)),
+                ("RelatedBuildingElement", r(e)),
+            ],
+        );
+        self.skt_element(o.id.as_str(), o.origin.as_ref(), e);
+        self.common(
+            CommonSet::new(pset, vec![("IsExternal", Prop::Bool(w.external))]),
+            e,
+        );
+        self.contain(w.level.as_str(), e);
+    }
+
+    fn slab(&mut self, s: &Slab) {
+        let (Some(level), Some(lowest)) = (self.level(&s.level), self.lowest) else {
+            self.fail(format!("{}: no level", s.id.as_str()));
+            return;
+        };
+        let Some((pl, _)) = self.storey(s.level.as_str()) else {
+            return;
+        };
+        let thickness = mm(s.thickness_mm.0);
+        let place = self.place(Some(pl), [0.0, 0.0, -thickness], None, None);
+        let outer: Vec<[f64; 2]> = s.contour.iter().map(xy).collect();
+        let mut holes = Vec::new();
+        for h in &s.holes {
+            let stair = self.p.arch.stairs.iter().find(|x| &x.id == h);
+            let Some(stair) = self.need(stair, || {
+                format!("{}: no stair {}", s.id.as_str(), h.as_str())
+            }) else {
+                return;
+            };
+            let [x0, y0] = xy(&stair.rect.min);
+            let [x1, y1] = xy(&stair.rect.max);
+            holes.push(vec![[x0, y0], [x1, y0], [x1, y1], [x0, y1]]);
+        }
+        let profile = self.outline(&outer, &holes);
+        let solid = self.extrude(profile, thickness, None);
+        let body = self.body(&[solid]);
+        let e = self.occ(
+            table::IFCSLAB,
+            &self.gid(&[s.id.as_str()]),
+            map::slab_type(level, lowest),
+            s.id.as_str(),
+            place,
+            Some(body),
+        );
+        self.skt_element(s.id.as_str(), s.origin.as_ref(), e);
+        self.associate_material(&s.material, e);
+        self.common(
+            CommonSet::new(
+                "Pset_SlabCommon",
+                vec![
+                    ("IsExternal", Prop::Bool(false)),
+                    ("LoadBearing", Prop::Bool(true)),
+                ],
+            ),
+            e,
+        );
+        self.contain(s.level.as_str(), e);
+    }
+
+    fn column(&mut self, c: &Column) {
+        let Some([x, y]) = self.node(&c.node) else {
+            return;
+        };
+        let storey = self.storey_at(c.bottom_z_mm.0);
+        let Some((pl, elevation)) = self.storey(&storey) else {
+            return;
+        };
+        let along = match c.rotation_deg {
+            0 => X,
+            90 => Y,
+            180 => [-1.0, 0.0, 0.0],
+            270 => [0.0, -1.0, 0.0],
+            other => {
+                self.fail(format!("{}: rotation {other}", c.id.as_str()));
+                return;
+            }
+        };
+        let Some((b, h)) = self.section(&c.section) else {
+            return;
+        };
+        let place = self.place(
+            Some(pl),
+            [x, y, mm(c.bottom_z_mm.0 - elevation)],
+            Some(UP),
+            Some(along),
+        );
+        let profile = self.rect(0.0, 0.0, b, h, Some(c.section.as_str()));
+        let solid = self.extrude(profile, mm(c.top_z_mm.0 - c.bottom_z_mm.0), None);
+        let body = self.body(&[solid]);
+        let e = self.occ(
+            table::IFCCOLUMN,
+            &self.gid(&[c.id.as_str()]),
+            "COLUMN",
+            c.id.as_str(),
+            place,
+            Some(body),
+        );
+        self.skt_element(c.id.as_str(), c.origin.as_ref(), e);
+        self.associate_profile(&c.section, &c.material, e);
+        self.common(
+            CommonSet::new(
+                "Pset_ColumnCommon",
+                vec![
+                    ("IsExternal", Prop::Bool(false)),
+                    ("LoadBearing", Prop::Bool(true)),
+                ],
+            ),
+            e,
+        );
+        self.contain(&storey, e);
+    }
+
+    /// A member between two grid nodes with its top at `top_z`: placed at the first
+    /// node with local X along it, its section swept from node to node.
+    fn member(
+        &mut self,
+        a: &Node,
+        b: &Node,
+        top_z: i64,
+        section: &SecId,
+        storey: &str,
+    ) -> Option<(EntityId, EntityId)> {
+        let [ax, ay] = self.node(a)?;
+        let [bx, by] = self.node(b)?;
+        let (w, h) = self.section(section)?;
+        let (pl, elevation) = self.storey(storey)?;
+        let (dx, dy) = (bx - ax, by - ay);
+        let len = (dx * dx + dy * dy).sqrt();
+        let place = self.place(
+            Some(pl),
+            [ax, ay, mm(top_z - elevation) - h / 2.0],
+            Some(UP),
+            Some([dx, dy, 0.0]),
+        );
+        // In the solid's own axes local Z runs along the member, X across it, Y up.
+        let position = self.axis([0.0; 3], Some(X), Some(Y));
+        let profile = self.rect(0.0, 0.0, w, h, Some(section.as_str()));
+        let solid = self.extrude(profile, len, Some(position));
+        let body = self.body(&[solid]);
+        Some((place, body))
+    }
+
+    fn beam(&mut self, b: &sikkatu_model::Beam) {
+        let Some(level) = self.level(&b.level) else {
+            self.fail(format!("{}: no level", b.id.as_str()));
+            return;
+        };
+        let top = match b.kind {
+            sikkatu_model::BeamKind::Floor => level.elevation_mm.0,
+            sikkatu_model::BeamKind::Roof | sikkatu_model::BeamKind::Lintel => {
+                level.elevation_mm.0 + level.height_mm.0
+            }
+        };
+        let Some((place, body)) = self.member(&b.a, &b.b, top, &b.section, b.level.as_str()) else {
+            return;
+        };
+        let e = self.occ(
+            table::IFCBEAM,
+            &self.gid(&[b.id.as_str()]),
+            map::beam_type(b.kind),
+            b.id.as_str(),
+            place,
+            Some(body),
+        );
+        self.skt_element(b.id.as_str(), b.origin.as_ref(), e);
+        self.associate_profile(&b.section, &b.material, e);
+        self.common(
+            CommonSet::new(
+                "Pset_BeamCommon",
+                vec![
+                    ("IsExternal", Prop::Bool(false)),
+                    ("LoadBearing", Prop::Bool(true)),
+                ],
+            ),
+            e,
+        );
+        self.contain(b.level.as_str(), e);
+    }
+
+    fn footing(&mut self, x: &Footing) {
+        let storey = self.storey_at(x.top_z_mm.0);
+        let made = match x.kind {
+            FootingKind::GradeBeam => {
+                let (Some(a), Some(b), Some(sec)) = (&x.a, &x.b, &x.section) else {
+                    self.fail(format!(
+                        "{}: a grade beam needs a, b and section",
+                        x.id.as_str()
+                    ));
+                    return;
+                };
+                self.member(a, b, x.top_z_mm.0, sec, &storey)
+            }
+            FootingKind::Raft | FootingKind::PileCap => {
+                let (Some(contour), Some(thickness)) = (&x.contour, x.thickness_mm) else {
+                    self.fail(format!(
+                        "{}: a cap needs contour and thickness",
+                        x.id.as_str()
+                    ));
+                    return;
+                };
+                let Some((pl, elevation)) = self.storey(&storey) else {
+                    return;
+                };
+                let th = mm(thickness.0);
+                let place = self.place(
+                    Some(pl),
+                    [0.0, 0.0, mm(x.top_z_mm.0 - elevation) - th],
+                    None,
+                    None,
+                );
+                let outer: Vec<[f64; 2]> = contour.iter().map(xy).collect();
+                let profile = self.outline(&outer, &[]);
+                let solid = self.extrude(profile, th, None);
+                let body = self.body(&[solid]);
+                Some((place, body))
+            }
+        };
+        let Some((place, body)) = made else { return };
+        let e = self.occ(
+            table::IFCFOOTING,
+            &self.gid(&[x.id.as_str()]),
+            map::footing_type(x.kind),
+            x.id.as_str(),
+            place,
+            Some(body),
+        );
+        self.skt_element(x.id.as_str(), x.origin.as_ref(), e);
+        match (&x.kind, &x.section) {
+            (FootingKind::GradeBeam, Some(sec)) => self.associate_profile(sec, &x.material, e),
+            _ => self.associate_material(&x.material, e),
+        }
+        self.common(
+            CommonSet::new(
+                "Pset_FootingCommon",
+                vec![("LoadBearing", Prop::Bool(true))],
+            ),
+            e,
+        );
+        self.contain(&storey, e);
+    }
+
+    fn pile(&mut self, x: &Pile) {
+        let storey = self.storey_at(x.head_z_mm.0);
+        let Some((pl, elevation)) = self.storey(&storey) else {
+            return;
+        };
+        let Some((b, h)) = self.section(&x.section) else {
+            return;
+        };
+        let place = self.place(
+            Some(pl),
+            [
+                mm(x.x_mm.0),
+                mm(x.y_mm.0),
+                mm(x.head_z_mm.0 - x.length_mm.0 - elevation),
+            ],
+            None,
+            None,
+        );
+        let profile = self.rect(0.0, 0.0, b, h, Some(x.section.as_str()));
+        let solid = self.extrude(profile, mm(x.length_mm.0), None);
+        let body = self.body(&[solid]);
+        let e = self.occ(
+            table::IFCPILE,
+            &self.gid(&[x.id.as_str()]),
+            "DRIVEN",
+            x.id.as_str(),
+            place,
+            Some(body),
+        );
+        self.skt_element(x.id.as_str(), x.origin.as_ref(), e);
+        self.associate_profile(&x.section, &x.material, e);
+        self.common(
+            CommonSet::new("Pset_PileCommon", vec![("LoadBearing", Prop::Bool(true))]),
+            e,
+        );
+        self.contain(&storey, e);
+    }
+
+    /// The roof on the top level; each plane a slab `ROOF` inside it, its points the
+    /// underside, swept `ROOF_PLANE_MM` along the normal that points up.
+    fn roof(&mut self, roof: &Roof) {
+        let top = self
+            .p
+            .levels
+            .iter()
+            .max_by_key(|l| (l.elevation_mm.0, l.id.number()))
+            .map(|l| l.id.as_str().to_string());
+        let Some(storey) = self.need(top, || "no levels".to_string()) else {
+            return;
+        };
+        let Some((pl, elevation)) = self.storey(&storey) else {
+            return;
+        };
+        let place = self.place(Some(pl), [0.0; 3], None, None);
+        let e = self.occ(
+            table::IFCROOF,
+            &self.gid(&[roof.id.as_str()]),
+            map::roof_type(roof.kind),
+            roof.id.as_str(),
+            place,
+            None,
+        );
+        self.skt_element(roof.id.as_str(), roof.origin.as_ref(), e);
+        self.common(
+            CommonSet::new("Pset_RoofCommon", vec![("IsExternal", Prop::Bool(true))]),
+            e,
+        );
+        self.contain(&storey, e);
+        let mut parts = Vec::new();
+        for (i, plane) in roof.planes.iter().enumerate() {
+            let pts: Vec<[f64; 3]> = plane
+                .points
+                .iter()
+                .map(|q| [mm(q.0 .0), mm(q.1 .0), mm(q.2 .0 - elevation)])
+                .collect();
+            if pts.len() < 3 {
+                self.fail(format!(
+                    "{}: plane {} has {} points",
+                    roof.id.as_str(),
+                    i + 1,
+                    pts.len()
+                ));
+                return;
+            }
+            let o = pts[0];
+            let u = sub3(pts[1], o);
+            let mut n = cross3(u, sub3(pts[pts.len() - 1], o));
+            if n[2] < 0.0 {
+                n = [-n[0], -n[1], -n[2]];
+            }
+            let v = cross3(n, u);
+            let (lu, lv) = (length3(u), length3(v));
+            if lu == 0.0 || lv == 0.0 {
+                self.fail(format!(
+                    "{}: plane {} is degenerate",
+                    roof.id.as_str(),
+                    i + 1
+                ));
+                return;
+            }
+            let local: Vec<[f64; 2]> = pts
+                .iter()
+                .map(|&q| {
+                    let d = sub3(q, o);
+                    [dot3(d, u) / lu, dot3(d, v) / lv]
+                })
+                .collect();
+            let spl = self.place(Some(place), o, Some(n), Some(u));
+            let profile = self.outline(&local, &[]);
+            let solid = self.extrude(profile, mm(map::ROOF_PLANE_MM), None);
+            let body = self.body(&[solid]);
+            let n_text = (i + 1).to_string();
+            let slab = self.occ(
+                table::IFCSLAB,
+                &self.gid(&[roof.id.as_str(), "plane", &n_text]),
+                "ROOF",
+                &format!("{} {}", roof.id.as_str(), n_text),
+                spl,
+                Some(body),
+            );
+            parts.push(slab);
+        }
+        self.rel_aggregates(&format!("{} planes", roof.id.as_str()), e, &parts);
+    }
+
+    /// The stair in its rectangle: one flight along the long side, or (U-shaped) two
+    /// flights side by side with a landing across the far end. The first flight starts
+    /// at the low corner of the rectangle (proposed: the model does not say where the
+    /// stair starts).
+    fn stair(&mut self, s: &Stair) {
+        let (Some(from), Some(to)) = (self.level(&s.from), self.level(&s.to)) else {
+            self.fail(format!("{}: no level", s.id.as_str()));
+            return;
+        };
+        let Some((pl, _)) = self.storey(s.from.as_str()) else {
+            return;
+        };
+        let least = match s.kind {
+            StairKind::Straight => 2,
+            StairKind::UShape => 4,
+        };
+        if s.risers < least {
+            self.fail(format!("{}: {} risers", s.id.as_str(), s.risers));
+            return;
+        }
+        let rise = mm(to.elevation_mm.0 - from.elevation_mm.0) / f64::from(s.risers);
+        let tread = mm(s.tread_mm.0);
+        let width = mm(s.width_mm.0);
+        let [x0, y0] = xy(&s.rect.min);
+        let [x1, y1] = xy(&s.rect.max);
+        // Along the long side: `run` is the direction of the first flight, `across` the
+        // side the second flight lies on.
+        let along_x = x1 - x0 >= y1 - y0;
+        let (run, across): ([f64; 3], [f64; 3]) = if along_x { (X, Y) } else { (Y, X) };
+        let (len, side) = if along_x {
+            (x1 - x0, y1 - y0)
+        } else {
+            (y1 - y0, x1 - x0)
+        };
+        let at = |a: f64, b: f64, z: f64| -> [f64; 3] {
+            if along_x {
+                [x0 + a, y0 + b, z]
+            } else {
+                [x0 + b, y0 + a, z]
+            }
+        };
+        let mut solids = Vec::new();
+        let place = self.place(Some(pl), [0.0; 3], None, None);
+        match s.kind {
+            StairKind::Straight => {
+                let n = s.risers;
+                let p = self.flight(at(0.0, 0.0, 0.0), run, across, width, n, rise, tread);
+                solids.push(p);
+            }
+            StairKind::UShape => {
+                let first = s.risers.div_ceil(2);
+                let second = s.risers - first;
+                let run1 = f64::from(first - 1) * tread;
+                let landing_z = f64::from(first) * rise;
+                solids.push(self.flight(at(0.0, 0.0, 0.0), run, across, width, first, rise, tread));
+                // The landing: from the end of the first flight to the far end, across the
+                // whole rectangle.
+                let waist = mm(map::STAIR_WAIST_MM);
+                let depth = len - run1;
+                let centre = at(run1 + depth / 2.0, side / 2.0, landing_z - waist);
+                let pos = self.axis(centre, Some(UP), Some(run));
+                let profile = self.rect(0.0, 0.0, depth, side, None);
+                solids.push(self.extrude(profile, waist, Some(pos)));
+                // The second flight comes back on the other side of the rectangle.
+                let back = [-run[0], -run[1], -run[2]];
+                let start = at(run1, side, landing_z);
+                let p = self.flight(
+                    start,
+                    back,
+                    [-across[0], -across[1], -across[2]],
+                    width,
+                    second,
+                    rise,
+                    tread,
+                );
+                solids.push(p);
+            }
+        }
+        let body = self.body(&solids);
+        let e = self.occ(
+            table::IFCSTAIR,
+            &self.gid(&[s.id.as_str()]),
+            map::stair_type(s.kind),
+            s.id.as_str(),
+            place,
+            Some(body),
+        );
+        self.skt_element(s.id.as_str(), s.origin.as_ref(), e);
+        self.common(
+            CommonSet::new(
+                "Pset_StairCommon",
+                vec![
+                    ("NumberOfRiser", Prop::Count(i64::from(s.risers))),
+                    ("RiserHeight", Prop::Length(rise)),
+                    ("TreadLength", Prop::Length(tread)),
+                ],
+            ),
+            e,
+        );
+        self.contain(s.from.as_str(), e);
+    }
+
+    /// One flight of `risers` risers rising from `start` along `run`; its width lies on
+    /// the `toward` side of `start`. The side profile is the steps over a waist, swept
+    /// across the width.
+    #[allow(clippy::too_many_arguments)]
+    fn flight(
+        &mut self,
+        start: [f64; 3],
+        run: [f64; 3],
+        toward: [f64; 3],
+        width: f64,
+        risers: u32,
+        rise: f64,
+        tread: f64,
+    ) -> EntityId {
+        // Steps up to the last tread; the last riser is the front of the landing or the
+        // edge of the floor above. The underside runs `STAIR_WAIST_MM` under the line of
+        // the nosings.
+        let mut outline = vec![[0.0, 0.0]];
+        for k in 0..risers - 1 {
+            let k = f64::from(k);
+            outline.push([k * tread, (k + 1.0) * rise]);
+            outline.push([(k + 1.0) * tread, (k + 1.0) * rise]);
+        }
+        let last = f64::from(risers - 1);
+        let waist = mm(map::STAIR_WAIST_MM);
+        outline.push([last * tread, last * rise - waist]);
+        outline.push([waist * tread / rise, 0.0]);
+        // The profile lies in the plane of `run` and up: local X along `run`, local Z
+        // = `run` x up, so local Y = Z x X is up. The sweep along local Z covers the
+        // width; when `toward` points the other way it starts `width` further on.
+        let z = cross3(run, UP);
+        let origin = if dot3(z, toward) > 0.0 {
+            start
+        } else {
+            [
+                start[0] + toward[0] * width,
+                start[1] + toward[1] * width,
+                start[2] + toward[2] * width,
+            ]
+        };
+        let pos = self.axis(origin, Some(z), Some(run));
+        let profile = self.outline(&outline, &[]);
+        self.extrude(profile, width, Some(pos))
+    }
+}

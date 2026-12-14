@@ -16,7 +16,8 @@
 //!    pointer of the field) and written back in full form, defaults filled in;
 //! 4. the effect is worked out from the model; a destructive or irreversible call needs a
 //!    `reason` (`bad-args`, `/reason`);
-//! 5. the effect gates (`gate-blocked`; a confirmation is asked of the terminal);
+//! 5. the effect gates (`gate-blocked`; a confirmation is asked of the terminal), then
+//!    the gates of the checks for an operation in their table (`checks-blocked`);
 //! 6. the work: a read journals its line, a change runs as a transaction with a snapshot
 //!    before a destructive or irreversible call (`op-failed`, `rolled-back`); a check
 //!    (`verify.all`) is a read whose findings are its own;
@@ -351,6 +352,26 @@ fn run(registry: &Registry, call: &Call, env: &Env) -> Result<Success, CallError
     }
 }
 
+/// The gates of the checks: an operation with a row in the gate table does not start
+/// while the model has a finding of that row (`checks-blocked`, the findings in
+/// `error.issues`).
+fn pass_checks(op: &OpDef, model: &Project) -> Result<(), CallError> {
+    if sikkatu_verify::gate(op.name).is_none() {
+        return Ok(());
+    }
+    let issues = sikkatu_verify::gate_findings(op.name, model)
+        .map_err(|e| crate::ops::rules_error(op.name, model, e))?;
+    if issues.is_empty() {
+        return Ok(());
+    }
+    Err(CallError::with_reason(
+        CallCode::ChecksBlocked,
+        "checks-gate",
+        &[("op", op.name.to_string())],
+    )
+    .issues(issues))
+}
+
 /// `project.new`: the directory gets `project.json`, an empty journal and `inputs/`.
 /// Creating is not journaled; the journal starts empty.
 fn create(op: &OpDef, call: &Call, env: &Env, ts: Timestamp) -> Result<Success, CallError> {
@@ -455,6 +476,9 @@ fn on_project(
         }
     };
     if let Err(e) = pass_gates(op, inv.effect, &policy, env, &root, call.dry_run) {
+        return Err(refuse(opened, &inv, e));
+    }
+    if let Err(e) = pass_checks(op, &opened.model) {
         return Err(refuse(opened, &inv, e));
     }
 

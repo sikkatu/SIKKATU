@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! The operations of phase 2: the catalog, creating, restoring and deleting a project,
-//! purging snapshots, reading the journal, reading the model and the release, and the
-//! checks (`verify.all`, PR 2.4).
-//!
-//! `export.all` arrives with the IFC release (PR 2.5).
+//! purging snapshots, reading the journal, reading the model and the release, the
+//! checks (`verify.all`, PR 2.4) and the release of the IFC file (`export.all`, PR 2.5).
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -27,7 +25,7 @@ use crate::registry::{
 /// What a project directory may hold (the layout of a project, plus the lock and the
 /// temporary file of a durable write); `project.delete` removes a directory only when it
 /// holds nothing else.
-pub const PROJECT_ENTRIES: [&str; 13] = [
+pub const PROJECT_ENTRIES: [&str; 15] = [
     ".lock",
     "project.json",
     "project.json.tmp",
@@ -40,6 +38,8 @@ pub const PROJECT_ENTRIES: [&str; 13] = [
     "inputs",
     "runs",
     "out",
+    "out.tmp",
+    "out.old",
     "edited",
 ];
 
@@ -289,6 +289,58 @@ impl VerifyScope {
     }
 }
 
+/// The parts of a release `export.all {only}` names. Phase 2 writes `ifc`; the others
+/// arrive with their writers (schedules 5, drawings and report 6, PDF 7).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ExportPart {
+    Ifc,
+    Schedules,
+    Dxf,
+    Report,
+    Pdf,
+}
+
+/// How many bars the IFC file carries (bars arrive with phase 5).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum RebarArg {
+    #[default]
+    Full,
+    Main,
+    None,
+}
+
+impl RebarArg {
+    fn ifc(self) -> sikkatu_ifc::Rebar {
+        match self {
+            RebarArg::Full => sikkatu_ifc::Rebar::Full,
+            RebarArg::Main => sikkatu_ifc::Rebar::Main,
+            RebarArg::None => sikkatu_ifc::Rebar::None,
+        }
+    }
+}
+
+/// `export.all {only?, rebar?}`. Until PR 7.6 `only` is one part; a part without a
+/// writer in this version is `bad-args`.
+#[derive(Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ExportArgs {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub only: Option<ExportPart>,
+    #[serde(default)]
+    pub rebar: RebarArg,
+}
+
+impl Args for ExportArgs {
+    fn check(&self) -> Result<(), ArgsError> {
+        match self.only {
+            None | Some(ExportPart::Ifc) => Ok(()),
+            Some(_) => Err(ArgsError::new("/only", "export-no-writer")),
+        }
+    }
+}
+
 /// `verify.all {scope?}`.
 #[derive(Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -392,6 +444,13 @@ pub fn all() -> Vec<OpDef> {
             true,
             Kind::Check(verify_all),
             VerifyArgs
+        ),
+        op!(
+            "export.all",
+            Fixed(Additive),
+            true,
+            Kind::Write(export_all),
+            ExportArgs
         ),
     ]
 }
@@ -712,25 +771,74 @@ fn out_list(model: &Project, _: &Value, ctx: &OpCtx) -> Result<Value, CallError>
 /// `verify.all {scope?}`: the suite of `sikkatu-verify` on the model, with the rule pack
 /// of its norm package. The answer is the `VerifyReport` of the suite; its findings are
 /// the findings of the reply, so the command line exits with 1 when one is an `error`.
-fn verify_all(model: &Project, args: &Value, _: &OpCtx) -> Result<(Value, Vec<Issue>), CallError> {
+fn verify_all(
+    model: &Project,
+    args: &Value,
+    ctx: &OpCtx,
+) -> Result<(Value, Vec<Issue>), CallError> {
     let a: VerifyArgs = typed(args)?;
-    let package = ("package", model.meta.norm_package.clone());
-    let report = sikkatu_verify::verify(model, a.scope.scope()).map_err(|e| match e {
-        None => op_failed(
-            "verify.all",
-            "norm-package-unknown",
-            std::slice::from_ref(&package),
-        ),
-        Some(issues) => op_failed(
-            "verify.all",
-            "rules-invalid",
-            std::slice::from_ref(&package),
-        )
-        .issues(issues),
-    })?;
+    let out = ctx.root.join(crate::release::OUT);
+    let report = sikkatu_verify::verify_in(model, a.scope.scope(), Some(&out))
+        .map_err(|e| rules_error("verify.all", model, e))?;
     let issues = report.issues.clone();
     let value = serde_json::to_value(&report).map_err(internal)?;
     Ok((value, issues))
+}
+
+/// `op-failed` for a norm package without a rule pack (`norm-package-unknown`) or with
+/// one that does not load (`rules-invalid`, its findings in `error.issues`).
+pub fn rules_error(op: &str, model: &Project, e: Option<Vec<Issue>>) -> CallError {
+    let package = ("package", model.meta.norm_package.clone());
+    match e {
+        None => op_failed(op, "norm-package-unknown", std::slice::from_ref(&package)),
+        Some(issues) => {
+            op_failed(op, "rules-invalid", std::slice::from_ref(&package)).issues(issues)
+        }
+    }
+}
+
+/// `export.all {only?, rebar?}`: the release of the model. The gates of the checks have
+/// let the call through (dispatch). The IFC file is built, read back and held against
+/// the model (`op-failed` with `ifc-roundtrip-mismatch` when it differs); then, unless
+/// this is a dry run or a replay, `out.tmp/` with the file and `manifest.json` replaces
+/// `out/`. The answer is the manifest. The model is not changed.
+fn export_all(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
+    let a: ExportArgs = typed(args)?;
+    let options = sikkatu_ifc::IfcOptions {
+        rebar: a.rebar.ifc(),
+    };
+    let bytes = sikkatu_ifc::export(model, &options).map_err(internal)?;
+    let want = sikkatu_ifc::expected(model);
+    let found = sikkatu_ifc::read_census(&bytes).map_err(internal)?;
+    if let Some(issue) = want.mismatch(&found) {
+        return Err(op_failed("export.all", "ifc-roundtrip", &[]).issues(vec![issue]));
+    }
+    let report =
+        sikkatu_verify::verify(model, None).map_err(|e| rules_error("export.all", model, e))?;
+    let verify = json!({
+        "checks_run": report.checks_run,
+        "checks_skipped": report.checks_skipped,
+        "errors": report.score().errors,
+        "warnings": report.score().warnings,
+        "not_verified": report.not_verified.len(),
+    });
+    let files = [crate::release::ReleaseFile {
+        path: sikkatu_verify::export::MODEL_IFC,
+        phase: 2,
+        bytes,
+    }];
+    let manifest = crate::release::manifest(crate::release::ManifestParts {
+        model,
+        rules_hash: report.rules_hash.as_str(),
+        verify,
+        files: &files,
+        counts: json!({"ifc": want.to_json()}),
+        options: json!({"rebar": a.rebar}),
+    });
+    if ctx.touches_files() {
+        crate::release::publish(ctx.root, &files, &manifest).map_err(internal)?;
+    }
+    Ok(manifest)
 }
 
 #[cfg(test)]

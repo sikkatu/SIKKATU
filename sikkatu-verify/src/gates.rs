@@ -8,7 +8,7 @@
 //! in the suite yet blocks nothing. The rows of the engineering systems arrive with
 //! phase 8.
 
-use sikkatu_model::{sort_issues, Code, Issue, Severity};
+use sikkatu_model::{sort_issues, Code, Issue, Project, Severity};
 
 use crate::schema::SCHEMA;
 use crate::suite::SuiteRun;
@@ -87,6 +87,15 @@ pub const GATES: &[Gate] = &[
         ],
     },
 ];
+
+/// The findings that keep `op` from starting on `model`: the standard suite on the model
+/// alone, without the release (`export` judges the release a new `export.all` replaces).
+/// The error is that of [`crate::rules_of`].
+pub fn gate_findings(op: &str, model: &Project) -> Result<Vec<Issue>, Option<Vec<Issue>>> {
+    let rules = crate::suite::rules_of(model)?;
+    let run = crate::suite::Suite::standard().run(crate::suite::Input::Model(model), rules, None);
+    Ok(blocking(op, &run))
+}
 
 /// The gate of an operation, if it has one.
 pub fn gate(op: &str) -> Option<&'static Gate> {

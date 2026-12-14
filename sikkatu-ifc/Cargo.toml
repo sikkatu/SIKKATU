@@ -8,6 +8,17 @@ description = "IFC export and read-back (openbim-ifc)"
 [dependencies]
 sikkatu-model.workspace = true
 sikkatu-geom.workspace = true
+# The facade exposes the library as `ifc`. `step` writes and reads ISO 10303-21,
+# `authoring` brings the schema-checked EntityBuilder, `occurrence` the typed occurrence
+# writer (ifc-occurrence). The same version as the optional cadbridge of sikkatu-verify,
+# so a build with cad-lib carries one copy.
+openbim-ifc = { version = "=0.42.0", default-features = false, features = ["step", "authoring", "occurrence"] }
+serde_json = "1"
+
+[dev-dependencies]
+# Tests only: the schema and integrity validation of the written file (ifc-validate),
+# without the property catalogue.
+openbim-ifc = { version = "=0.42.0", default-features = false, features = ["step", "authoring", "occurrence", "validate"] }
 
 [lints]
 workspace = true

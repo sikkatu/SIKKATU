@@ -18,3 +18,7 @@ and the `axiolid-*` crates ("MPL-2.0 OR LicenseRef-Commercial"); Sikkatu takes t
 under the open licence of each pair. `deny.toml` checks every feature
 (`[graph] all-features = true`), so this tree is checked although the feature is off
 by default.
+
+Since PR 2.5 `sikkatu-ifc` links `openbim-ifc` 0.42.0 and its `ifc-*` crates in every
+build (features `step`, `authoring` and `occurrence`; `validate` in its tests only),
+under AGPL-3.0-or-later, the open licence of the pair.

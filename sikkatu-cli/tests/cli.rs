@@ -518,3 +518,69 @@ fn verify_command() {
     assert!(out.contains(&error_line), "{out}");
     assert!(!out.contains(&cli_text("verify_clean")), "{out}");
 }
+
+// ------------------------------------------------------------------ export
+
+/// `sikkatu export --only ifc` (`export.all`): the release in `out/`, a part without a
+/// writer refused, the Russian summary in a terminal; `sikkatu verify --scope export` on
+/// the spoiled release of `tests/fixtures/bad/ifc-roundtrip-mismatch/` gives exactly
+/// that code and exits with 1.
+#[test]
+fn export_command() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("p");
+    project(&p);
+    let (code, out) = run(
+        &["export", "--only", "ifc", "--project", path(&p)],
+        &[],
+        None,
+    );
+    assert_eq!(code, 0, "{out}");
+    let r = reply(&out);
+    assert_eq!(r["op"], "export.all");
+    assert_eq!(r["result"]["files"][0]["path"], "model.ifc");
+    let ifc = fs::read(p.join("out/model.ifc")).unwrap();
+    assert_eq!(r["result"]["files"][0]["bytes"], ifc.len());
+    let (code, out) = run(
+        &["export", "--only", "dxf", "--project", path(&p)],
+        &[],
+        None,
+    );
+    assert_eq!(code, 2, "{out}");
+    assert_eq!(reply(&out)["error"]["data"]["reason"], "export-no-writer");
+    let (code, out) = pty(&["export", "--project", path(&p)], &[], None);
+    assert_eq!(code, 0, "{out}");
+    assert!(out.contains(&cli_text("export_head")), "{out}");
+    assert!(out.contains("model.ifc"), "{out}");
+    // The release reads back: verify checks it.
+    let (code, out) = run(
+        &["verify", "--scope", "export", "--project", path(&p)],
+        &[],
+        None,
+    );
+    assert_eq!(code, 0, "{out}");
+    assert_eq!(
+        reply(&out)["result"]["checks_run"],
+        json!(["schema", "export"])
+    );
+
+    let spoiled = d.path().join("spoiled");
+    project(&spoiled);
+    copy_dir(
+        &repo().join("tests/fixtures/bad/ifc-roundtrip-mismatch/out"),
+        &spoiled.join("out"),
+    );
+    let (code, out) = run(
+        &["verify", "--scope", "export", "--project", path(&spoiled)],
+        &[],
+        None,
+    );
+    assert_eq!(code, 1, "{out}");
+    let codes: Vec<Value> = reply(&out)["issues"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| i["code"].clone())
+        .collect();
+    assert_eq!(codes, [json!("ifc-roundtrip-mismatch")]);
+}

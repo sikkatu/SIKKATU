@@ -3,6 +3,7 @@
 //! and the rules and answers with its findings; it changes nothing and has no clock.
 
 use std::collections::BTreeMap;
+use std::path::Path;
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -62,11 +63,24 @@ impl Scope {
 pub struct CheckCtx<'a> {
     pub model: &'a Project,
     pub rules: &'a RulePack,
+    /// The release to check (`out/` of the project), when the suite runs on a project
+    /// directory; the gates before an operation run without it.
+    pub release: Option<&'a Path>,
 }
 
 impl<'a> CheckCtx<'a> {
     pub fn new(model: &'a Project, rules: &'a RulePack) -> CheckCtx<'a> {
-        CheckCtx { model, rules }
+        CheckCtx {
+            model,
+            rules,
+            release: None,
+        }
+    }
+
+    /// The same context with the release in `dir`.
+    pub fn with_release(mut self, dir: Option<&'a Path>) -> CheckCtx<'a> {
+        self.release = dir;
+        self
     }
 }
 
@@ -90,5 +104,10 @@ pub trait Check: Send + Sync {
     fn scope(&self) -> Scope;
     /// Every code the check can give; each has its spoiled sample in `tests/fixtures/bad/`.
     fn codes(&self) -> Vec<Code>;
+    /// Why the check does not run on this context (`no-release`, later `no-results`),
+    /// or `None` when it runs. A check that does not run is listed in `checks_skipped`.
+    fn skip(&self, _ctx: &CheckCtx) -> Option<&'static str> {
+        None
+    }
     fn run(&self, ctx: &CheckCtx) -> CheckReport;
 }

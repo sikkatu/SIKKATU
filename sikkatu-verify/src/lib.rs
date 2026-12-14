@@ -9,16 +9,18 @@
 //! its source.
 
 pub mod check;
+pub mod export;
 pub mod gates;
 pub mod rules;
 pub mod schema;
 pub mod suite;
 
 pub use check::{Check, CheckCtx, CheckReport, Scope};
-pub use gates::{blocking, gate, Gate, Needs, GATES};
+pub use export::{ExportCheck, EXPORT, NO_RELEASE};
+pub use gates::{blocking, gate, gate_findings, Gate, Needs, GATES};
 pub use rules::{Loaded, Rase, Rule, RulePack, Source};
 pub use schema::{SchemaCheck, SCHEMA};
 pub use suite::{
-    not_verified, verify, verify_text, Input, Score, Skipped, Suite, SuiteRun, VerifyReport,
-    BLOCKED_BY_SCHEMA,
+    not_verified, rules_of, verify, verify_in, verify_text, Input, Score, Skipped, Suite, SuiteRun,
+    VerifyReport, BLOCKED_BY_SCHEMA,
 };

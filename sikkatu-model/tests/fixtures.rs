@@ -79,9 +79,11 @@ fn samples_have_no_findings() {
 #[test]
 fn bad_fixtures() {
     let base: Value = serde_json::from_str(&read("house-a/project.json")).unwrap();
+    // Directories are spoiled releases (`<code>/out/`); sikkatu-verify checks them.
     let mut files: Vec<PathBuf> = std::fs::read_dir(fixtures().join("bad"))
         .unwrap()
         .map(|e| e.unwrap().path())
+        .filter(|p| p.is_file())
         .collect();
     files.sort();
     let mut seen = BTreeSet::new();

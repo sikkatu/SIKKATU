@@ -578,6 +578,33 @@ fn render_verify(result: &Value, out: &mut String) {
     }
 }
 
+/// The answer of `export.all` (its manifest): the files of the release and the checks
+/// at the time of the release.
+fn render_export(result: &Value, out: &mut String) {
+    out.push_str(&text("export_head", &[]));
+    out.push('\n');
+    for f in result["files"].as_array().into_iter().flatten() {
+        out.push_str(&text(
+            "export_file",
+            &[
+                ("path", f["path"].as_str().unwrap_or("")),
+                ("bytes", &f["bytes"].to_string()),
+            ],
+        ));
+        out.push('\n');
+    }
+    let v = &result["verify"];
+    out.push_str(&text(
+        "export_verify",
+        &[
+            ("errors", &v["errors"].to_string()),
+            ("warnings", &v["warnings"].to_string()),
+            ("not_verified", &v["not_verified"].to_string()),
+        ],
+    ));
+    out.push('\n');
+}
+
 /// The reply in Russian, as a terminal shows it.
 pub fn render(reply: &Reply) -> String {
     let v = serde_json::to_value(reply).expect("a reply is JSON");
@@ -608,6 +635,8 @@ pub fn render(reply: &Reply) -> String {
             }
         } else if op == "verify.all" {
             render_verify(result, &mut out);
+        } else if op == "export.all" {
+            render_export(result, &mut out);
         } else if !result.is_null() {
             out.push_str(&serde_json::to_string_pretty(result).unwrap_or_default());
             out.push('\n');

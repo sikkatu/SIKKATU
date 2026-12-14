@@ -40,6 +40,7 @@ checksum = "ee2b2e91eb5db869ce567ad25f44ac14e1e3d1017d9866214b4314c108909860"
 dependencies = [
  "cfg-if",
  "const-random",
+ "getrandom 0.3.4",
  "getrandom 0.4.4",
  "once_cell",
  "serde",
@@ -1160,6 +1161,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "ifc-occurrence"
+version = "0.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "36799b4e0f238d9cb4766a25915294a458201741059e9c479c10fac91e369efc"
+dependencies = [
+ "ifc-model",
+ "ifc-schema",
+]
+
+[[package]]
 name = "ifc-properties"
 version = "0.10.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1402,6 +1413,7 @@ dependencies = [
  "ifc-georef",
  "ifc-material",
  "ifc-model",
+ "ifc-occurrence",
  "ifc-properties",
  "ifc-schema",
  "ifc-spatial",
@@ -1799,6 +1811,8 @@ dependencies = [
 name = "sikkatu-ifc"
 version = "0.0.0"
 dependencies = [
+ "openbim-ifc",
+ "serde_json",
  "sikkatu-geom",
  "sikkatu-model",
 ]
@@ -1947,7 +1961,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.4.4",
+ "getrandom 0.3.4",
  "once_cell",
  "rustix",
  "windows-sys",
@@ -2208,6 +2222,7 @@ name = "xtask"
 version = "0.0.0"
 dependencies = [
  "libc",
+ "sikkatu-ifc",
  "sikkatu-model",
  "sikkatu-verify",
 ]

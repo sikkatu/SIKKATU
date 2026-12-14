@@ -1,0 +1,68 @@
+{
+  "counts": {
+    "ifc": {
+      "guids_sha256": "1ed009da1a231d401483eb49262275eb3d2063e642ec6b743e5a3303ea9beeef",
+      "products": {
+        "IFCBEAM": 34,
+        "IFCBUILDING": 1,
+        "IFCBUILDINGSTOREY": 2,
+        "IFCCOLUMN": 12,
+        "IFCDOOR": 8,
+        "IFCFOOTING": 29,
+        "IFCOPENINGELEMENT": 22,
+        "IFCPILE": 22,
+        "IFCROOF": 1,
+        "IFCSITE": 1,
+        "IFCSLAB": 7,
+        "IFCSPACE": 9,
+        "IFCSTAIR": 1,
+        "IFCWALL": 31,
+        "IFCWINDOW": 14
+      }
+    }
+  },
+  "engine": {
+    "commit": null,
+    "version": "0.0.0"
+  },
+  "files": [
+    {
+      "bytes": 168073,
+      "path": "model.ifc",
+      "phase": 2,
+      "sha256": "6469fc924b2e32cb36b4bc89cbdb147f515a15f3022c3a54c07debcedeea8c9a"
+    }
+  ],
+  "generated_from": "2026-01-01T00:00:00Z",
+  "model_hash": "b4f18cb3b78257cb932073b65d0d764adc02238753d599d15c417ba65bedc07a",
+  "norm_package": {
+    "edition": null,
+    "hash": null,
+    "id": "sp-ru"
+  },
+  "options": {
+    "rebar": "full"
+  },
+  "project": {
+    "title": "house-a",
+    "uuid": "00000000-0000-4000-8000-0000000000a1"
+  },
+  "rules_hash": "51c15dac7483541d237a038837b2ac9b51de601a26bd2b357a946bc37f6db389",
+  "run_id": null,
+  "schema": 1,
+  "solver": null,
+  "verify": {
+    "checks_run": [
+      "schema"
+    ],
+    "checks_skipped": [
+      {
+        "check": "export",
+        "reason": "no-release"
+      }
+    ],
+    "errors": 0,
+    "not_verified": 15,
+    "warnings": 0
+  }
+}

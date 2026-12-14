@@ -30,10 +30,11 @@ jobs:
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: cargo test --workspace
         run: cargo test --workspace --locked
-      - name: journal crash points (PR 1.4), as tests/acceptance.tsv writes them
+      - name: crash points of the journal (PR 1.4) and of the release (PR 2.5), as tests/acceptance.tsv writes them
         run: |
           SIKKATU_FAILPOINT=after-log-append cargo test -p sikkatu-ops --locked crash_recovery
           SIKKATU_FAILPOINT=during-log-append cargo test -p sikkatu-ops --locked torn_tail
+          SIKKATU_FAILPOINT=during-out-swap cargo test -p sikkatu-ops --locked export_swap_crash
       - name: cargo metadata - sixteen sikkatu-* crates and xtask
         run: |
           test "$(cargo metadata --no-deps --format-version 1 | jq '.packages | length')" = 17
@@ -43,8 +44,10 @@ jobs:
         run: cargo xtask refs-check
       - name: cargo xtask verify-golden (PR 2.4)
         run: cargo xtask verify-golden
-      - name: cargo xtask refs-check --pr 2.4 (the sets of the PRs in work, as tests/acceptance.tsv writes it)
-        run: cargo xtask refs-check --pr 2.4
+      - name: cargo xtask ifc-golden (PR 2.5)
+        run: cargo xtask ifc-golden
+      - name: cargo xtask refs-check --pr 2.5 (the sets of the PRs in work, as tests/acceptance.tsv writes it)
+        run: cargo xtask refs-check --pr 2.5
 
   # S-IFC (PR 0.4): the probe built and tested on x86_64 with the rustc of
   # rust-toolchain.toml (openbim-ifc needs 1.99 or newer); sha256 of the five
