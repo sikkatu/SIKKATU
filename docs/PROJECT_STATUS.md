@@ -1,6 +1,6 @@
 # SIKKATU — Project Status
 
-Overall estimated progress: 15.3%
+Overall estimated progress: 15.6%
 Current stage: Phase 2
 Development status: Active development
 
@@ -10,7 +10,7 @@ SIKKATU is an open-source engineering software project under active development.
 
 The initial repository infrastructure has been established, and the first technical prototypes have been implemented and tested.
 
-Estimated overall project completion: 15.3%.
+Estimated overall project completion: 15.6%.
 
 This is an indicative estimate of implementation progress against the planned project scope.
 
@@ -20,7 +20,7 @@ This is an indicative estimate of implementation progress against the planned pr
 | --- | --- | --- |
 | 0 | Platform Validation and Technical Prototypes | 100% |
 | 1 | Model and Journal | 100% |
-| 2 | Core Application Foundation | 17% |
+| 2 | Core Application Foundation | 21% |
 | 3 | Architectural Design | 0% |
 | 4 | Structural Analysis | 0% |
 | 5 | Reinforcement and Quantities | 0% |
@@ -89,14 +89,14 @@ Phase 1 is complete.
 
 ## Phase 2 — Core Application Foundation
 
-Estimated completion: 17%
+Estimated completion: 21%
 
 Phase 2 contains six work items: the SikkatuCAD core as a library, the operation registry, the command line, the verification core, IFC export and the check of exported models by the SikkatuCAD core.
 
 | PR | Work item | Status |
 | --- | --- | --- |
 | 2.1 | SikkatuCAD core as a library without JNI | Completed |
-| 2.2 | Operation registry, dispatch and effect gates | Not started |
+| 2.2 | Operation registry, dispatch and effect gates | In progress |
 | 2.3 | Command line | Not started |
 | 2.4 | Verification core | Not started |
 | 2.5 | IFC export | Not started |
@@ -105,6 +105,7 @@ Phase 2 contains six work items: the SikkatuCAD core as a library, the operation
 ### Verified Results
 
 - The SikkatuCAD core (release 1.3.3) links into Sikkatu as a library without JNI behind an optional build feature; it builds and answers inside the process on x86_64 and on ARM64 (in CI and on the tablet).
+- Every call goes through one entrance with the operation registry, the effect gates and the journal: the operations of phase 2 (catalog, project, journal, model and release reading) work on x86_64 in CI, including dry runs that write nothing; the tablet run is still to come.
 
 Phase 2 is not yet complete.
 
