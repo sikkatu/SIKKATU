@@ -1,0 +1,276 @@
+{
+  "brief": {
+    "assumptions": [
+      {
+        "id": "as-1",
+        "impact": "high",
+        "source": {
+          "kind": "default",
+          "rule": "brief.setback_mm"
+        },
+        "text": "Отступ дома от границ участка — 2000 мм: вы его не называли, это значение по умолчанию."
+      }
+    ],
+    "entry_side": {
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "entrance from the west"
+      },
+      "value": "W"
+    },
+    "features": [
+      {
+        "source": {
+          "kind": "user",
+          "op": 1,
+          "quote": "good cross ventilation"
+        },
+        "value": "cross_ventilation"
+      }
+    ],
+    "levels_count": {
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "two-storey house"
+      },
+      "value": 2
+    },
+    "open_questions": [],
+    "program": [
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.living"
+          },
+          "value": {
+            "max": 40,
+            "min": 16,
+            "target": 22
+          }
+        },
+        "id": "spc-1",
+        "kind": "living",
+        "level": 0,
+        "name": "Living room"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.kitchen"
+          },
+          "value": {
+            "max": 20,
+            "min": 9,
+            "target": 12
+          }
+        },
+        "id": "spc-2",
+        "kind": "kitchen",
+        "level": 0,
+        "name": "Kitchen"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bedroom"
+          },
+          "value": {
+            "max": 25,
+            "min": 8,
+            "target": 14
+          }
+        },
+        "id": "spc-3",
+        "kind": "bedroom",
+        "level": 1,
+        "name": "Bedroom 1"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bedroom"
+          },
+          "value": {
+            "max": 25,
+            "min": 8,
+            "target": 14
+          }
+        },
+        "id": "spc-4",
+        "kind": "bedroom",
+        "level": 1,
+        "name": "Bedroom 2"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bedroom"
+          },
+          "value": {
+            "max": 25,
+            "min": 8,
+            "target": 14
+          }
+        },
+        "id": "spc-5",
+        "kind": "bedroom",
+        "level": 1,
+        "name": "Bedroom 3"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bathroom"
+          },
+          "value": {
+            "max": 8,
+            "min": 3,
+            "target": 4.5
+          }
+        },
+        "id": "spc-6",
+        "kind": "bathroom",
+        "level": 1,
+        "name": "Bathroom 1"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bathroom"
+          },
+          "value": {
+            "max": 8,
+            "min": 3,
+            "target": 4.5
+          }
+        },
+        "ensuite_of": "spc-3",
+        "id": "spc-7",
+        "kind": "bathroom",
+        "level": 1,
+        "name": "Bathroom 2"
+      }
+    ],
+    "roof": {
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "Gable roof"
+      },
+      "value": {
+        "type": "gable"
+      }
+    },
+    "total_area_m2": {
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "house of about 160 m2"
+      },
+      "value": 160
+    }
+  },
+  "missing": {
+    "blocking": [],
+    "issues": [],
+    "other": [
+      {
+        "field": "budget",
+        "impact": "low",
+        "label": "бюджет"
+      }
+    ],
+    "questions": []
+  },
+  "replies": [
+    {
+      "assumptions": [
+        {
+          "id": "as-1",
+          "impact": "high",
+          "text": "Отступ дома от границ участка — 2000 мм: вы его не называли, это значение по умолчанию."
+        }
+      ],
+      "facts_added": [
+        "site.boundary",
+        "site.setbacks",
+        "brief.entry_side",
+        "brief.features",
+        "brief.levels_count",
+        "brief.program",
+        "brief.roof",
+        "brief.total_area_m2"
+      ],
+      "not_placed": [],
+      "questions": [],
+      "read_by": "model",
+      "text_blob": "9377f969d6624336a1914216f25bb9afa918a7304366a2cbacd59d2001f4fe9d"
+    }
+  ],
+  "site": {
+    "boundary": {
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "a plot 20 by 35 m"
+      },
+      "value": [
+        [
+          0,
+          0
+        ],
+        [
+          20000,
+          0
+        ],
+        [
+          20000,
+          35000
+        ],
+        [
+          0,
+          35000
+        ]
+      ]
+    },
+    "setbacks": {
+      "source": {
+        "kind": "default",
+        "rule": "brief.setback_mm"
+      },
+      "value": [
+        2000,
+        2000,
+        2000,
+        2000
+      ]
+    }
+  },
+  "summary": {
+    "assumptions": [
+      {
+        "id": "as-1",
+        "impact": "high",
+        "text": "Отступ дома от границ участка — 2000 мм: вы его не называли, это значение по умолчанию."
+      }
+    ],
+    "summary_hash": "8e18e598b8b0152c853573160e4530ba52db286d6cdd430c80674f30db72774d",
+    "text": "Резюме брифа\nЭтажей: 2.\nПлощадь дома: около 160 м².\nУчасток: 20 × 35 м, отступы от границ 2 м.\nВход: с запада.\nПомещения (7): Living room: 22 м², Kitchen: 12 м², Bedroom 1: 14 м², Bedroom 2: 14 м², Bedroom 3: 14 м², Bathroom 1: 4,5 м², Bathroom 2: 4,5 м².\nЭтаж 1: Living room, Kitchen.\nЭтаж 2: Bedroom 1, Bedroom 2, Bedroom 3, Bathroom 1, Bathroom 2.\nСанузел при спальне: Bathroom 2 — Bedroom 1.\nКровля: двускатная.\nПожелания: сквозное проветривание.\nДопущения:\n— Отступ дома от границ участка — 2000 мм: вы его не называли, это значение по умолчанию."
+  }
+}

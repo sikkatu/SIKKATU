@@ -1,0 +1,56 @@
+{
+  "note": "Словарь запасного разбора брифа (parse_fallback, без модели языка). Слово подходит к основе, если начинается с неё (регистр не важен, ё = е); numbers, by_words, metres и area_units — только целые слова. Разбор берёт только простые обороты; чего здесь нет, читает модель или агент. Названия помещений — в data/room_names.json.",
+  "numbers": {
+    "один": 1, "одна": 1, "одну": 1, "одно": 1, "одного": 1, "одной": 1,
+    "два": 2, "две": 2, "двух": 2,
+    "три": 3, "трех": 3,
+    "четыре": 4, "четырех": 4,
+    "пять": 5, "пяти": 5,
+    "шесть": 6, "шести": 6,
+    "one": 1, "single": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6
+  },
+  "levels": [
+    ["одноэтажн", 1], ["двухэтажн", 2], ["трехэтажн", 3],
+    ["single-stor", 1], ["one-stor", 1], ["two-stor", 2], ["three-stor", 3],
+    ["bungalow", 1]
+  ],
+  "level_nouns": ["этаж", "stor", "floor", "level"],
+  "floors": [
+    ["перв", 1], ["втор", 2], ["трет", 3],
+    ["first", 1], ["ground", 1], ["second", 2], ["third", 3],
+    ["внизу", 1], ["наверху", 2], ["downstairs", 1], ["upstairs", 2]
+  ],
+  "floor_alone": ["внизу", "наверху", "downstairs", "upstairs"],
+  "sides": [
+    ["север", "N"], ["юг", "S"], ["юж", "S"], ["восток", "E"], ["восточ", "E"], ["запад", "W"],
+    ["north", "N"], ["south", "S"], ["east", "E"], ["west", "W"]
+  ],
+  "entry_words": ["вход", "въезд", "дорог", "entrance", "entry", "road", "access"],
+  "plot_words": ["участок", "участк", "plot", "site"],
+  "by_words": ["на", "x", "х", "×", "by"],
+  "metres": ["м", "метр", "метра", "метров", "метрах", "m", "metre", "metres", "meter", "meters"],
+  "area_units": ["м²", "м2", "кв", "m²", "m2", "sqm", "sq"],
+  "area_unit_stems": ["квадрат", "square"],
+  "total_words": ["площад", "дом", "house", "home", "total", "area"],
+  "setback_words": ["отступ", "setback"],
+  "roof_words": ["крыш", "кровл", "roof"],
+  "roofs": [
+    ["двускатн", "gable"], ["четырехскатн", "hip"], ["вальмов", "hip"], ["односкатн", "shed"], ["плоск", "flat"],
+    ["gable", "gable"], ["hip", "hip"], ["shed", "shed"], ["mono-pitch", "shed"], ["flat", "flat"]
+  ],
+  "features": [
+    ["проветрив", "cross_ventilation"], ["бассейн", "pool"], ["духов", "spirit_house"], ["солнечн", "solar_panels"], ["сад", "garden"],
+    ["ventilation", "cross_ventilation"], ["pool", "pool"], ["spirit", "spirit_house"], ["solar", "solar_panels"], ["garden", "garden"]
+  ],
+  "links": [
+    ["рядом", "prefer"], ["возле", "prefer"], ["смежн", "must"], ["подальше", "avoid"],
+    ["next", "prefer"], ["near", "prefer"], ["adjacent", "must"], ["away", "avoid"]
+  ],
+  "budget_words": ["бюджет", "budget"],
+  "currencies": [
+    ["бат", "THB"], ["thb", "THB"], ["baht", "THB"], ["руб", "RUB"], ["rub", "RUB"],
+    ["долл", "USD"], ["usd", "USD"], ["$", "USD"], ["dollar", "USD"], ["евро", "EUR"], ["eur", "EUR"]
+  ],
+  "millions": ["млн", "миллион", "million", "mln"],
+  "thousands": ["тыс", "тысяч", "thousand"]
+}

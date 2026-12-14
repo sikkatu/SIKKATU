@@ -1,0 +1,19 @@
+# Briefs
+
+Who: drafted with sikkatu in PR 3.2 of sikkatu; the owner checks every text and its summary and puts in the words of real clients before the PR closes
+Date: 2026-12-15
+Source: typical wishes of clients for a private house in Thailand, written in their manner: b01-b03 full and simple, b04-b06 incomplete, b07 infeasible, b08 with a plot of irregular shape (its sketch b08.dxf comes with PR 5.7), b09 in English with a gable roof, b10 a dialogue of six replies.
+
+## Files
+
+- `bNN.txt`: the words of the client; replies of a dialogue are separated by a line `---`.
+- `bNN.hand.json`: the answers of a model written by hand, one per reply, in the schema
+  `BriefFacts` of `sikkatu-brief`. `cargo xtask brief-golden --hand` turns them into
+  `bNN.replay.json` through a stand-in profile on the machine (`model`: `hand`), so the
+  requests and keys are those of the current template.
+- `bNN.replay.json`: the recorded answers (`--llm replay`); `cargo xtask llm-eval
+  --record` writes them from a live model instead.
+- `bNN.brief.json`: what reading the brief gives (`site`, `brief`, the answers of
+  `brief.parse`, `brief.missing` and `brief.summary`), written by
+  `cargo xtask brief-golden --update` and compared byte for byte by `brief-golden`.
+- `words.json`: words of rooms and their kinds for a unit test of `sikkatu-brief`.

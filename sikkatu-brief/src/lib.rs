@@ -1,2 +1,28 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Placeholder crate sikkatu-brief; PRs fill it in as phases progress.
+//! The brief and the site: the words of the user become facts with their sources.
+//!
+//! * [`BriefFacts`]: what one reply states, every statement with the user's words; the
+//!   schema of the answer of the language model (template `brief-parse`) and of the
+//!   `facts` an outside agent passes;
+//! * [`parse_fallback`]: the same statements read without a model, for simple briefs;
+//! * [`apply()`]: the statements become facts of `brief` and `site` (the program
+//!   normalizer: rooms by kind, areas from `data/room_kinds.json`, bathrooms and setbacks
+//!   by default as assumptions, `brief-conflict` for two values of one field);
+//! * [`missing`] and [`summary`]: what the brief lacks with at most three questions, and
+//!   the summary the user confirms, both from the data, not from a model;
+//! * [`parse_request`]: the request to the model; [`SiteSet`]: the plot in numbers.
+
+pub mod apply;
+pub mod data;
+pub mod facts;
+pub mod fallback;
+pub mod prompt;
+pub mod site;
+pub mod summary;
+
+pub use apply::{apply, defaults_of, fit_site, Applied, Conflict, Lang};
+pub use facts::{BriefFacts, RoomSaid, Said};
+pub use fallback::parse_fallback;
+pub use prompt::{answer_problems, parse_request, BRIEF_PARSE};
+pub use site::{SiteError, SiteSet};
+pub use summary::{missing, summary, summary_hash, Missing};

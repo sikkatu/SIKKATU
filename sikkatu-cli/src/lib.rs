@@ -619,6 +619,53 @@ fn render_export(result: &Value, out: &mut String) {
     }
 }
 
+/// The summary of the brief as its lines, and what the brief lacks as words with the
+/// questions to ask.
+fn render_brief(op: &str, result: &Value, out: &mut String) {
+    if op == "brief.summary" {
+        out.push_str(result["text"].as_str().unwrap_or(""));
+        out.push('\n');
+        let hash = result["summary_hash"].as_str().unwrap_or("");
+        out.push_str(&text("brief_hash", &[("hash", hash)]));
+        out.push('\n');
+        return;
+    }
+    let labels: Vec<&str> = result["blocking"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|f| f["label"].as_str())
+        .collect();
+    if labels.is_empty() {
+        out.push_str(&text("brief_complete", &[]));
+    } else {
+        out.push_str(&text("brief_blocking", &[("list", &labels.join(", "))]));
+    }
+    out.push('\n');
+    for q in result["questions"].as_array().into_iter().flatten() {
+        let options: Vec<&str> = q["options"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|o| o["label"].as_str())
+            .collect();
+        let default = q["default"]
+            .as_u64()
+            .and_then(|i| options.get(i as usize).copied())
+            .unwrap_or("");
+        out.push_str(&text(
+            "brief_question",
+            &[
+                ("text", q["text"].as_str().unwrap_or("")),
+                ("options", &options.join(", ")),
+                ("default", default),
+            ],
+        ));
+        out.push('\n');
+    }
+    render_issues(result["issues"].as_array().map_or(&[], Vec::as_slice), out);
+}
+
 /// The reply in Russian, as a terminal shows it.
 pub fn render(reply: &Reply) -> String {
     let v = serde_json::to_value(reply).expect("a reply is JSON");
@@ -651,6 +698,8 @@ pub fn render(reply: &Reply) -> String {
             render_verify(result, &mut out);
         } else if op == "export.all" {
             render_export(result, &mut out);
+        } else if op == "brief.summary" || op == "brief.missing" {
+            render_brief(op, result, &mut out);
         } else if !result.is_null() {
             out.push_str(&serde_json::to_string_pretty(result).unwrap_or_default());
             out.push('\n');

@@ -39,6 +39,7 @@ use sikkatu_model::{validate, Issue, Project, Sha256Hex, Timestamp, Uuid};
 use crate::call::{Call, CallCode, CallError, LlmMode, Reply, ReplyStats};
 use crate::gates::{Decision, Policy};
 use crate::journal::{Actor, Channel, Effect, Line};
+use crate::llm::{resolve_mode, ModelCalls};
 use crate::lock::{lock_project, LockMode};
 use crate::ops::{new_project, project_entries};
 use crate::registry::{Kind, LlmUse, OpCtx, OpDef, Registry};
@@ -158,12 +159,15 @@ impl Replay for RegistryReplay<'_> {
         let Kind::Write(f) = op.kind else {
             return Err(format!("{} does not change the model", line.op));
         };
+        // The model answers again from the records of its keys, never from the network.
+        let calls = ModelCalls::for_replay(&line.llm, &self.root);
         let ctx = OpCtx {
             root: &self.root,
             seq: line.seq,
             ts: line.ts.clone(),
             dry_run: false,
             replay: true,
+            llm: &calls,
         };
         f(model, &line.args, &ctx)
             .map(|_| ())
@@ -324,12 +328,8 @@ fn run(registry: &Registry, call: &Call, env: &Env) -> Result<Success, CallError
     if call.llm.is_some() && matches!(env.channel, Channel::Http | Channel::Mcp) {
         return Err(bad_request("llm-not-accepted"));
     }
-    let mode = match &call.llm {
-        Some(s) => LlmMode::parse(s).ok_or_else(|| bad_request("llm-invalid"))?,
-        None => env.llm.clone().unwrap_or(LlmMode::Off),
-    };
-    if call.dry_run && mode == LlmMode::Live && op.llm != LlmUse::None {
-        return Err(bad_request("dry-run-live"));
+    if let Some(s) = &call.llm {
+        LlmMode::parse(s).ok_or_else(|| bad_request("llm-invalid"))?;
     }
     let ts = (env.clock)();
     match op.kind {
@@ -427,6 +427,7 @@ fn on_project(
     ts: Timestamp,
 ) -> Result<Success, CallError> {
     let root = project_root(call, env)?;
+    let calls = model_calls(op, call, env, &root)?;
     let reading = op.effect.possible() == [Effect::Read];
     let mode = if reading || call.dry_run {
         LockMode::Shared
@@ -488,6 +489,7 @@ fn on_project(
         ts: ts.clone(),
         dry_run: call.dry_run,
         replay: false,
+        llm: &calls,
     };
     let effect = inv.effect;
     match op.kind {
@@ -496,7 +498,9 @@ fn on_project(
                 if failpoint("op-panic") {
                     panic!("failpoint op-panic");
                 }
-                f(m, &args, &ctx(c.seq, &c.ts))
+                let out = f(m, &args, &ctx(c.seq, &c.ts));
+                c.llm.borrow_mut().extend(calls.take_keys());
+                out
             }));
             let done = opened.execute(&inv, work, call.dry_run)?;
             Ok(Success::of(done, effect))
@@ -507,7 +511,9 @@ fn on_project(
                 if failpoint("op-panic") {
                     panic!("failpoint op-panic");
                 }
-                let (value, issues) = f(m, &args, &ctx(c.seq, &c.ts))?;
+                let out = f(m, &args, &ctx(c.seq, &c.ts));
+                c.llm.borrow_mut().extend(calls.take_keys());
+                let (value, issues) = out?;
                 *found.borrow_mut() = Some(issues);
                 Ok(value)
             }));
@@ -522,7 +528,9 @@ fn on_project(
                 if failpoint("op-panic") {
                     panic!("failpoint op-panic");
                 }
-                f(m, &args, &ctx(c.seq, &c.ts))
+                let out = f(m, &args, &ctx(c.seq, &c.ts));
+                c.llm.borrow_mut().extend(calls.take_keys());
+                out
             }));
             let done = opened.execute(&inv, work, call.dry_run)?;
             Ok(Success::of(done, effect))
@@ -530,6 +538,25 @@ fn on_project(
         Kind::Delete => delete(opened, &inv, call.dry_run),
         Kind::Catalog | Kind::Create => unreachable!("not an operation on a project"),
     }
+}
+
+/// The model of a call of `op` on the project `root`: off for an operation that does
+/// not call it; otherwise the mode of the call, of the launch, of
+/// `inputs/local/llm.json`, or off. A dry run cannot reach a live model
+/// (`dry-run-live`). Refused before the project is opened, so not journaled.
+fn model_calls(op: &OpDef, call: &Call, env: &Env, root: &Path) -> Result<ModelCalls, CallError> {
+    if op.llm == LlmUse::None {
+        return Ok(ModelCalls::off());
+    }
+    let given = match &call.llm {
+        Some(s) => Some(LlmMode::parse(s).ok_or_else(|| bad_request("llm-invalid"))?),
+        None => env.llm.clone(),
+    };
+    let mode = resolve_mode(given.as_ref(), root)?;
+    if call.dry_run && mode == LlmMode::Live {
+        return Err(bad_request("dry-run-live"));
+    }
+    Ok(ModelCalls::new(mode, root, env.clock))
 }
 
 /// `project.delete`: removes the project directory, journal included, while holding its

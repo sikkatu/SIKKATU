@@ -1,7 +1,7 @@
 {
   "$id": "https://github.com/sikkatu/SIKKATU/schema/project.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Sikkatu project.json, schema 1.0.0",
+  "title": "Sikkatu project.json, schema 1.1.0",
   "description": "The whole model, one `project.json`.",
   "type": "object",
   "properties": {
@@ -359,6 +359,17 @@
             }
           ]
         },
+        "confirmed": {
+          "description": "The summary the user confirmed (`brief.confirm`, schema 1.1); it holds while\n`summary_hash` equals the hash of the current summary.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Confirmation"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "entry_side": {
           "anyOf": [
             {
@@ -431,6 +442,17 @@
           "anyOf": [
             {
               "$ref": "#/$defs/Fact_of_string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "total_area_m2": {
+          "description": "The floor area of the whole house as the user names it, all storeys (schema 1.1).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Fact_of_Real"
             },
             {
               "type": "null"
@@ -530,6 +552,25 @@
         "section",
         "material",
         "rotation_deg"
+      ]
+    },
+    "Confirmation": {
+      "description": "A confirmed summary of the brief: its hash and the journal line of the confirmation.",
+      "type": "object",
+      "properties": {
+        "op": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 1
+        },
+        "summary_hash": {
+          "$ref": "#/$defs/Sha256Hex"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "summary_hash",
+        "op"
       ]
     },
     "Deg": {
@@ -654,6 +695,23 @@
         },
         "value": {
           "$ref": "#/$defs/Footprint"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "source"
+      ]
+    },
+    "Fact_of_Glazing": {
+      "description": "A value with its source.",
+      "type": "object",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "value": {
+          "$ref": "#/$defs/Glazing"
         }
       },
       "additionalProperties": false,
@@ -1094,6 +1152,39 @@
         "shallow",
         "recommendations"
       ]
+    },
+    "Glazing": {
+      "description": "A wish about the windows of a room: the share of the length of its outside walls\nunder glass (0 to 1), windows down to the floor, the way they open.",
+      "type": "object",
+      "properties": {
+        "operation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WindowOperation"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "share": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Real"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "to_floor": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false
     },
     "GrdId": {
       "type": "string",
@@ -1828,6 +1919,17 @@
           "anyOf": [
             {
               "$ref": "#/$defs/SpcId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "glazing": {
+          "description": "More glass than the daylight minimum, when the user asks for it (schema 1.1).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Fact_of_Glazing"
             },
             {
               "type": "null"
@@ -2864,6 +2966,16 @@
         "thickness_mm",
         "material",
         "infill_gap"
+      ]
+    },
+    "WindowOperation": {
+      "description": "How a window opens.",
+      "type": "string",
+      "enum": [
+        "sliding",
+        "casement",
+        "awning",
+        "fixed"
       ]
     },
     "WtpId": {

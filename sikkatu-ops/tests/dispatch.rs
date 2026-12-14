@@ -13,7 +13,7 @@ use std::process::Command;
 
 use serde_json::{json, Value};
 use sikkatu_model::{
-    from_json_str, sha256_hex, to_canonical_line, Project, Timestamp, Title, Uuid,
+    from_json_str, sha256_hex, to_canonical_line, Project, Timestamp, Title, Uuid, SCHEMA_VERSION,
 };
 use sikkatu_ops::call::described_ops;
 use sikkatu_ops::{
@@ -559,6 +559,16 @@ const CODES: [(&str, u16, i32, u32); 23] = [
     ("internal", 500, 70, 2),
 ];
 
+/// A code of a phase still open is required once the operation that gives it is in the
+/// registry (a closed phase requires all of its codes).
+const GIVERS: [(&str, &str); 5] = [
+    ("ops-replay-mismatch", "ops.replay"),
+    ("summary-stale", "brief.confirm"),
+    ("llm-off", "vendor.ingest"),
+    ("llm-replay-miss", "brief.parse"),
+    ("llm-unavailable", "brief.parse"),
+];
+
 /// Runs `model.summary` on the project named by `SIKKATU_TEST_DISPATCH` and writes the
 /// reply next to it; started by `every_call_code_has_mapping` with a crash point.
 #[test]
@@ -653,7 +663,7 @@ fn every_call_code_has_mapping() {
     let text = fs::read_to_string(newer.join("project.json")).unwrap();
     fs::write(
         newer.join("project.json"),
-        text.replace("\"1.0.0\"", "\"2.0.0\""),
+        text.replace(&format!("\"{SCHEMA_VERSION}\""), "\"2.0.0\""),
     )
     .unwrap();
     see(
@@ -728,6 +738,26 @@ fn every_call_code_has_mapping() {
     assert_eq!(r.error.as_ref().unwrap().data["retry_after_s"], 10);
     see(r, "project-busy");
 
+    // The brief: a summary that changed since it was shown, a replay without the
+    // answer, a live model without its profile.
+    let b = root.join("brief");
+    new_empty(&b);
+    let mut c = call(
+        "brief.confirm",
+        json!({"summary_hash": "0".repeat(64), "owner_reply": "ok"}),
+        &b,
+    );
+    see(dispatch(&c, &user()), "summary-stale");
+    fs::write(root.join("empty.replay.json"), "").unwrap();
+    c = call("brief.parse", json!({"text": "two-storey house"}), &b);
+    c.llm = Some(format!(
+        "replay:{}",
+        root.join("empty.replay.json").display()
+    ));
+    see(dispatch(&c, &user()), "llm-replay-miss");
+    c.llm = Some("live".into());
+    see(dispatch(&c, &user()), "llm-unavailable");
+
     // A panic inside the operation, in a child process: no line, the model unchanged.
     let before = tree(&p);
     let o = Command::new(std::env::current_exe().unwrap())
@@ -750,14 +780,14 @@ fn every_call_code_has_mapping() {
     assert_eq!(tree(&p), before);
     seen.insert("internal");
 
-    let reach = Registry::standard()
-        .ops()
-        .iter()
-        .map(|o| o.phase)
-        .max()
-        .unwrap();
+    let reg = Registry::standard();
     for (name, _, _, phase) in CODES {
-        if phase <= reach {
+        let giver = GIVERS.iter().find(|g| g.0 == name).map(|g| g.1);
+        let required = match giver {
+            Some(op) if phase > PHASE => reg.get(op).is_some(),
+            _ => phase <= reg.ops().iter().map(|o| o.phase).max().unwrap(),
+        };
+        if required {
             assert!(seen.contains(name), "no call here gives {name}");
         }
     }
@@ -844,7 +874,7 @@ fn project_new_equals_empty() {
     assert_eq!(r.seq, None, "creating is not journaled");
     assert_eq!(
         r.result.unwrap(),
-        json!({"schema_version": "1.0.0", "norm_package": "sp-ru"})
+        json!({"schema_version": SCHEMA_VERSION, "norm_package": "sp-ru"})
     );
     assert_eq!(
         fs::read(dir.join("project.json")).unwrap(),

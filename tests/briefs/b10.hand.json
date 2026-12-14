@@ -1,0 +1,136 @@
+[
+  {},
+  {
+    "plot": [
+      {
+        "value": {
+          "width_m": 20,
+          "depth_m": 30
+        },
+        "source": {
+          "kind": "user",
+          "quote": "Участок 20 на 30 метров"
+        }
+      }
+    ],
+    "entry_side": [
+      {
+        "value": "S",
+        "source": {
+          "kind": "user",
+          "quote": "дорога с южной стороны"
+        }
+      }
+    ]
+  },
+  {
+    "levels_count": [
+      {
+        "value": 2,
+        "source": {
+          "kind": "user",
+          "quote": "Два этажа"
+        }
+      }
+    ]
+  },
+  {
+    "rooms": [
+      {
+        "kind": "bedroom",
+        "count": 2,
+        "source": {
+          "kind": "user",
+          "quote": "Спален три"
+        }
+      },
+      {
+        "kind": "bedroom",
+        "count": 1,
+        "name": "Детская",
+        "source": {
+          "kind": "user",
+          "quote": "одна из них детская"
+        }
+      },
+      {
+        "kind": "bathroom",
+        "count": 2,
+        "source": {
+          "kind": "user",
+          "quote": "Санузлов два"
+        }
+      }
+    ]
+  },
+  {
+    "total_area_m2": [
+      {
+        "value": 150,
+        "source": {
+          "kind": "user",
+          "quote": "Площадь где-то 150 квадратов"
+        }
+      }
+    ],
+    "rooms": [
+      {
+        "kind": "terrace",
+        "count": 1,
+        "source": {
+          "kind": "user",
+          "quote": "терраса"
+        }
+      },
+      {
+        "kind": "carport",
+        "count": 1,
+        "source": {
+          "kind": "user",
+          "quote": "навес для машины"
+        }
+      }
+    ]
+  },
+  {
+    "rooms": [
+      {
+        "kind": "living",
+        "count": 1,
+        "area_m2": 30,
+        "source": {
+          "kind": "user",
+          "quote": "Гостиная нужна большая, метров 30"
+        }
+      },
+      {
+        "kind": "kitchen",
+        "count": 1,
+        "source": {
+          "kind": "user",
+          "quote": "кухня рядом с гостиной"
+        }
+      },
+      {
+        "kind": "office",
+        "count": 1,
+        "floor": 2,
+        "source": {
+          "kind": "user",
+          "quote": "Кабинет на втором этаже"
+        }
+      }
+    ],
+    "links": [
+      {
+        "a": "kitchen",
+        "b": "living",
+        "rel": "prefer",
+        "source": {
+          "kind": "user",
+          "quote": "кухня рядом с гостиной"
+        }
+      }
+    ]
+  }
+]

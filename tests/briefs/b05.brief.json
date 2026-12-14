@@ -1,0 +1,263 @@
+{
+  "brief": {
+    "assumptions": [
+      {
+        "id": "as-1",
+        "impact": "high",
+        "source": {
+          "kind": "default",
+          "rule": "brief.setback_mm"
+        },
+        "text": "Отступ дома от границ участка — 2000 мм: вы его не называли, это значение по умолчанию."
+      }
+    ],
+    "entry_side": {
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "вход с запада"
+      },
+      "value": "W"
+    },
+    "features": [],
+    "levels_count": {
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "Дом двухэтажный"
+      },
+      "value": 2
+    },
+    "open_questions": [],
+    "program": [],
+    "roof": {
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "с плоской крышей"
+      },
+      "value": {
+        "type": "flat"
+      }
+    },
+    "style": {
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "современный"
+      },
+      "value": "современный"
+    }
+  },
+  "missing": {
+    "blocking": [
+      {
+        "field": "bedrooms",
+        "impact": "high",
+        "label": "число спален"
+      },
+      {
+        "field": "total_area_m2",
+        "impact": "high",
+        "label": "площадь дома или предельное пятно застройки"
+      }
+    ],
+    "issues": [
+      {
+        "code": "brief-missing-blocking",
+        "data": {
+          "field": "bedrooms"
+        },
+        "hint": "Ответьте на вопрос об этом поле.",
+        "ids": [],
+        "message": "В брифе не заполнено обязательное поле: число спален.",
+        "severity": "error"
+      },
+      {
+        "code": "brief-missing-blocking",
+        "data": {
+          "field": "total_area_m2"
+        },
+        "hint": "Ответьте на вопрос об этом поле.",
+        "ids": [],
+        "message": "В брифе не заполнено обязательное поле: площадь дома или предельное пятно застройки.",
+        "severity": "error"
+      }
+    ],
+    "other": [
+      {
+        "field": "budget",
+        "impact": "low",
+        "label": "бюджет"
+      }
+    ],
+    "questions": [
+      {
+        "default": 1,
+        "field": "bedrooms",
+        "options": [
+          {
+            "label": "одна",
+            "value": 1
+          },
+          {
+            "label": "две",
+            "value": 2
+          },
+          {
+            "label": "три",
+            "value": 3
+          },
+          {
+            "label": "четыре",
+            "value": 4
+          }
+        ],
+        "text": "Сколько спален?"
+      },
+      {
+        "default": 1,
+        "field": "total_area_m2",
+        "options": [
+          {
+            "label": "около 80 м²",
+            "value": 80
+          },
+          {
+            "label": "около 120 м²",
+            "value": 120
+          },
+          {
+            "label": "около 160 м²",
+            "value": 160
+          },
+          {
+            "label": "около 200 м²",
+            "value": 200
+          }
+        ],
+        "text": "Какой площади дом, все этажи вместе?"
+      }
+    ]
+  },
+  "replies": [
+    {
+      "assumptions": [
+        {
+          "id": "as-1",
+          "impact": "high",
+          "text": "Отступ дома от границ участка — 2000 мм: вы его не называли, это значение по умолчанию."
+        }
+      ],
+      "facts_added": [
+        "site.boundary",
+        "site.setbacks",
+        "brief.entry_side",
+        "brief.levels_count",
+        "brief.roof",
+        "brief.style"
+      ],
+      "not_placed": [],
+      "questions": [
+        {
+          "default": 1,
+          "field": "bedrooms",
+          "options": [
+            {
+              "label": "одна",
+              "value": 1
+            },
+            {
+              "label": "две",
+              "value": 2
+            },
+            {
+              "label": "три",
+              "value": 3
+            },
+            {
+              "label": "четыре",
+              "value": 4
+            }
+          ],
+          "text": "Сколько спален?"
+        },
+        {
+          "default": 1,
+          "field": "total_area_m2",
+          "options": [
+            {
+              "label": "около 80 м²",
+              "value": 80
+            },
+            {
+              "label": "около 120 м²",
+              "value": 120
+            },
+            {
+              "label": "около 160 м²",
+              "value": 160
+            },
+            {
+              "label": "около 200 м²",
+              "value": 200
+            }
+          ],
+          "text": "Какой площади дом, все этажи вместе?"
+        }
+      ],
+      "read_by": "model",
+      "text_blob": "8993c7c01d5ffb0ade61a6ead4fb196c4c269b4cd4cfb097e741babd12a3751c"
+    }
+  ],
+  "site": {
+    "boundary": {
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "Участок 15 на 25"
+      },
+      "value": [
+        [
+          0,
+          0
+        ],
+        [
+          15000,
+          0
+        ],
+        [
+          15000,
+          25000
+        ],
+        [
+          0,
+          25000
+        ]
+      ]
+    },
+    "setbacks": {
+      "source": {
+        "kind": "default",
+        "rule": "brief.setback_mm"
+      },
+      "value": [
+        2000,
+        2000,
+        2000,
+        2000
+      ]
+    }
+  },
+  "summary": {
+    "assumptions": [
+      {
+        "id": "as-1",
+        "impact": "high",
+        "text": "Отступ дома от границ участка — 2000 мм: вы его не называли, это значение по умолчанию."
+      }
+    ],
+    "summary_hash": "230aed7a5aec9b49e17427864723ae0e65f35eac47e95032b66a3bb6e721de66",
+    "text": "Резюме брифа\nЭтажей: 2.\nПлощадь дома не названа.\nУчасток: 15 × 25 м, отступы от границ 2 м.\nВход: с запада.\nПомещения не названы.\nКровля: плоская.\nСтиль: современный.\nНе хватает: число спален, площадь дома или предельное пятно застройки.\nДопущения:\n— Отступ дома от границ участка — 2000 мм: вы его не называли, это значение по умолчанию."
+  }
+}

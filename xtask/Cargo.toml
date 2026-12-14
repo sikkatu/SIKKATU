@@ -3,11 +3,12 @@ name = "xtask"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "cargo xtask helper commands: schema, tablet-report, refs-check, verify-golden, ifc-golden, cad-record"
+description = "cargo xtask helper commands: schema, tablet-report, refs-check, verify-golden, ifc-golden, cad-record, brief-golden, llm-eval"
 
 [dependencies]
 libc = "0.2"
 sikkatu-model.workspace = true
+sikkatu-ops.workspace = true
 sikkatu-verify.workspace = true
 sikkatu-ifc.workspace = true
 serde_json = "1"

@@ -1,0 +1,116 @@
+[
+  {
+    "levels_count": [
+      {
+        "value": 2,
+        "source": {
+          "kind": "user",
+          "quote": "Дом в два этажа"
+        }
+      }
+    ],
+    "entry_side": [
+      {
+        "value": "N",
+        "source": {
+          "kind": "user",
+          "quote": "въезд с севера"
+        }
+      }
+    ],
+    "plot": [
+      {
+        "value": {
+          "width_m": 18,
+          "depth_m": 32
+        },
+        "source": {
+          "kind": "user",
+          "quote": "Участок 18х32 м"
+        }
+      }
+    ],
+    "setback_m": [
+      {
+        "value": 3,
+        "source": {
+          "kind": "user",
+          "quote": "отступы от границ 3 м"
+        }
+      }
+    ],
+    "total_area_m2": [
+      {
+        "value": 150,
+        "source": {
+          "kind": "user",
+          "quote": "около 150 м²"
+        }
+      }
+    ],
+    "roof": [
+      {
+        "value": {
+          "type": "flat"
+        },
+        "source": {
+          "kind": "user",
+          "quote": "Плоская крыша"
+        }
+      }
+    ],
+    "rooms": [
+      {
+        "kind": "living",
+        "count": 1,
+        "name": "Кухня-гостиная",
+        "area_m2": 35,
+        "source": {
+          "kind": "user",
+          "quote": "кухня-гостиная 35 м²"
+        }
+      },
+      {
+        "kind": "bedroom",
+        "count": 3,
+        "source": {
+          "kind": "user",
+          "quote": "три спальни"
+        }
+      },
+      {
+        "kind": "office",
+        "count": 1,
+        "source": {
+          "kind": "user",
+          "quote": "кабинет"
+        }
+      },
+      {
+        "kind": "bathroom",
+        "count": 2,
+        "source": {
+          "kind": "user",
+          "quote": "два санузла"
+        }
+      },
+      {
+        "kind": "carport",
+        "count": 1,
+        "source": {
+          "kind": "user",
+          "quote": "навес для машины"
+        }
+      }
+    ],
+    "features": [
+      {
+        "value": "pool",
+        "source": {
+          "kind": "user",
+          "quote": "хотим бассейн"
+        }
+      }
+    ]
+  }
+]

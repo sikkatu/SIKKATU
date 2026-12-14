@@ -1,0 +1,65 @@
+[
+  {
+    "levels_count": [
+      {
+        "value": 1,
+        "source": {
+          "kind": "user",
+          "quote": "Дом в один этаж"
+        }
+      }
+    ],
+    "entry_side": [
+      {
+        "value": "N",
+        "source": {
+          "kind": "user",
+          "quote": "вход с севера"
+        }
+      }
+    ],
+    "total_area_m2": [
+      {
+        "value": 100,
+        "source": {
+          "kind": "user",
+          "quote": "около 100 м²"
+        }
+      }
+    ],
+    "rooms": [
+      {
+        "kind": "living",
+        "count": 1,
+        "source": {
+          "kind": "user",
+          "quote": "гостиная"
+        }
+      },
+      {
+        "kind": "kitchen",
+        "count": 1,
+        "source": {
+          "kind": "user",
+          "quote": "кухня"
+        }
+      },
+      {
+        "kind": "bedroom",
+        "count": 2,
+        "source": {
+          "kind": "user",
+          "quote": "две спальни"
+        }
+      },
+      {
+        "kind": "bathroom",
+        "count": 1,
+        "source": {
+          "kind": "user",
+          "quote": "санузел"
+        }
+      }
+    ]
+  }
+]

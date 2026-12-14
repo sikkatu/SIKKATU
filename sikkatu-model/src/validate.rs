@@ -287,9 +287,12 @@ fn check_ids(p: &Project, elems: &[Elem], out: &mut Vec<Issue>) {
                 .with_data("path", Value::String(format!("{}/origin", e.pointer))),
         );
     }
-    // Counters: a known prefix, above every number in use.
+    // Counters: a known prefix (of an element, or of an assumption or open question of
+    // the brief), above every number in use.
     for prefix in p.meta.next_id.keys() {
-        if !crate::ids::PREFIXES.contains(&prefix.as_str()) {
+        let known = crate::ids::PREFIXES.contains(&prefix.as_str())
+            || crate::ids::BRIEF_PREFIXES.contains(&prefix.as_str());
+        if !known {
             let at = format!("/meta/next_id/{prefix}");
             out.push(schema(&[], &at, "unknown id prefix"));
         }
@@ -303,6 +306,41 @@ fn check_ids(p: &Project, elems: &[Elem], out: &mut Vec<Issue>) {
                 let why = format!("next_id {next} is not above {} in use", e.id);
                 out.push(schema(&[&e.id], &at, &why));
             }
+        }
+    }
+}
+
+/// The numbers of the brief: one to three storeys, positive areas in order, a glazed
+/// share between 0 and 1.
+fn check_brief_ranges(b: &Brief, out: &mut Vec<Issue>) {
+    if let Some(n) = &b.levels_count {
+        if !(1..=3).contains(&n.value) {
+            out.push(schema(
+                &[],
+                "/brief/levels_count/value",
+                "one to three storeys",
+            ));
+        }
+    }
+    if let Some(a) = &b.total_area_m2 {
+        if a.value.0 <= 0.0 {
+            out.push(schema(
+                &[],
+                "/brief/total_area_m2/value",
+                "the area is above zero",
+            ));
+        }
+    }
+    for (i, room) in b.program.iter().enumerate() {
+        let r = &room.area_m2.value;
+        if !(r.min.0 > 0.0 && r.min.0 <= r.target.0 && r.target.0 <= r.max.0) {
+            let at = format!("/brief/program/{i}/area_m2/value");
+            out.push(schema(&[room.id.as_str()], &at, "0 < min <= target <= max"));
+        }
+        let share = room.glazing.as_ref().and_then(|g| g.value.share);
+        if share.is_some_and(|s| !(0.0..=1.0).contains(&s.0)) {
+            let at = format!("/brief/program/{i}/glazing/value/share");
+            out.push(schema(&[room.id.as_str()], &at, "a share is 0 to 1"));
         }
     }
 }
@@ -492,6 +530,7 @@ fn check_refs(p: &Project, elems: &[Elem], out: &mut Vec<Issue>) {
 // ------------------------------------------------------------------ ranges
 
 fn check_ranges(p: &Project, out: &mut Vec<Issue>) {
+    check_brief_ranges(&p.brief, out);
     let site = &p.site;
     let sides = site.boundary.as_ref().map(|b| b.value.len());
     if let Some(u) = &site.utm_origin {

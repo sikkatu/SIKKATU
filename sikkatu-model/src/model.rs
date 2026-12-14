@@ -18,7 +18,7 @@ use crate::ids::*;
 use crate::units::{Deg, Mm, Real, Xy, Xyz};
 
 /// The version of the schema this crate reads and writes.
-pub const SCHEMA_VERSION: &str = "1.0.0";
+pub const SCHEMA_VERSION: &str = "1.1.0";
 
 /// The norm package of a new project.
 pub const DEFAULT_NORM_PACKAGE: &str = "sp-ru";
@@ -256,6 +256,9 @@ pub struct Brief {
     pub levels_count: Option<Fact<u8>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub entry_side: Option<Fact<Side>>,
+    /// The floor area of the whole house as the user names it, all storeys (schema 1.1).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub total_area_m2: Option<Fact<Real>>,
     pub program: Vec<ProgramRoom>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub footprint: Option<Fact<Footprint>>,
@@ -270,6 +273,18 @@ pub struct Brief {
     pub structure: Option<Fact<StructureSystem>>,
     pub assumptions: Vec<Assumption>,
     pub open_questions: Vec<OpenQuestion>,
+    /// The summary the user confirmed (`brief.confirm`, schema 1.1); it holds while
+    /// `summary_hash` equals the hash of the current summary.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub confirmed: Option<Confirmation>,
+}
+
+/// A confirmed summary of the brief: its hash and the journal line of the confirmation.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Confirmation {
+    pub summary_hash: Sha256Hex,
+    pub op: std::num::NonZeroU64,
 }
 
 /// A side of the project frame.
@@ -295,8 +310,34 @@ pub struct ProgramRoom {
     pub adjacent: Vec<Adjacency>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub daylight: Option<Fact<bool>>,
+    /// More glass than the daylight minimum, when the user asks for it (schema 1.1).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub glazing: Option<Fact<Glazing>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ensuite_of: Option<SpcId>,
+}
+
+/// A wish about the windows of a room: the share of the length of its outside walls
+/// under glass (0 to 1), windows down to the floor, the way they open.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Glazing {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub share: Option<Real>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub to_floor: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub operation: Option<WindowOperation>,
+}
+
+/// How a window opens.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum WindowOperation {
+    Sliding,
+    Casement,
+    Awning,
+    Fixed,
 }
 
 /// The storey of a program room: 0 is the first floor, `any` lets the planner choose.

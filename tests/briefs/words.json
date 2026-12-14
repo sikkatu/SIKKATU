@@ -1,0 +1,15 @@
+[
+  ["Спальни", "bedroom"],
+  ["спален", "bedroom"],
+  ["кухня-гостиная", "living"],
+  ["Кухни-столовой", "kitchen"],
+  ["кухню", "kitchen"],
+  ["санузла", "bathroom"],
+  ["Ванные", "bathroom"],
+  ["навес", "carport"],
+  ["hallway", "corridor"],
+  ["Hall", "hall"],
+  ["bedrooms", "bedroom"],
+  ["дом", null],
+  ["участок", null]
+]

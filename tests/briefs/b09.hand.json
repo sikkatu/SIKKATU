@@ -1,0 +1,111 @@
+[
+  {
+    "levels_count": [
+      {
+        "value": 2,
+        "source": {
+          "kind": "user",
+          "quote": "two-storey house"
+        }
+      }
+    ],
+    "total_area_m2": [
+      {
+        "value": 160,
+        "source": {
+          "kind": "user",
+          "quote": "house of about 160 m2"
+        }
+      }
+    ],
+    "plot": [
+      {
+        "value": {
+          "width_m": 20,
+          "depth_m": 35
+        },
+        "source": {
+          "kind": "user",
+          "quote": "a plot 20 by 35 m"
+        }
+      }
+    ],
+    "entry_side": [
+      {
+        "value": "W",
+        "source": {
+          "kind": "user",
+          "quote": "entrance from the west"
+        }
+      }
+    ],
+    "rooms": [
+      {
+        "kind": "living",
+        "count": 1,
+        "floor": 1,
+        "source": {
+          "kind": "user",
+          "quote": "Downstairs a living room"
+        }
+      },
+      {
+        "kind": "kitchen",
+        "count": 1,
+        "floor": 1,
+        "source": {
+          "kind": "user",
+          "quote": "a kitchen"
+        }
+      },
+      {
+        "kind": "bedroom",
+        "count": 3,
+        "floor": 2,
+        "source": {
+          "kind": "user",
+          "quote": "upstairs three bedrooms"
+        }
+      },
+      {
+        "kind": "bathroom",
+        "count": 1,
+        "floor": 2,
+        "source": {
+          "kind": "user",
+          "quote": "two bathrooms"
+        }
+      },
+      {
+        "kind": "bathroom",
+        "count": 1,
+        "floor": 2,
+        "ensuite": true,
+        "source": {
+          "kind": "user",
+          "quote": "one of them an ensuite for the master bedroom"
+        }
+      }
+    ],
+    "roof": [
+      {
+        "value": {
+          "type": "gable"
+        },
+        "source": {
+          "kind": "user",
+          "quote": "Gable roof"
+        }
+      }
+    ],
+    "features": [
+      {
+        "value": "cross_ventilation",
+        "source": {
+          "kind": "user",
+          "quote": "good cross ventilation"
+        }
+      }
+    ]
+  }
+]

@@ -1,0 +1,389 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! The operations of the brief and the site (PR 3.2) through `dispatch`: the reading
+//! without a model, the summary and its confirmation, a contradiction, the facts of an
+//! outside agent, `site.set`, and a live reading through a stand-in profile on this
+//! machine: its keys on the journal line, its answer in `llm.jsonl`, the line repeated
+//! from that answer after a crash, and no coordinate of the plot in anything sent
+//! (`egress_whitelist`).
+
+use std::fs;
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::TcpListener;
+use std::path::Path;
+use std::sync::{Arc, Mutex};
+
+use serde_json::{json, Value};
+use sikkatu_model::{from_json_str, Project, Timestamp, Uuid};
+use sikkatu_ops::{dispatch, Actor, Call, Channel, Env, Journal, Reply};
+
+fn clock() -> Timestamp {
+    Timestamp::parse("2026-03-01T00:00:00Z").unwrap()
+}
+
+fn uuid() -> Result<Uuid, String> {
+    Uuid::parse("00000000-0000-4000-8000-000000000001").map_err(|e| e.to_string())
+}
+
+fn user() -> Env<'static> {
+    let mut e = Env::new(Actor::User, Channel::Cli);
+    e.clock = clock;
+    e.uuid = uuid;
+    e
+}
+
+fn call(op: &str, args: Value, project: &Path) -> Call {
+    let mut c = Call::new(op);
+    c.args = args;
+    c.project = Some(project.display().to_string());
+    c
+}
+
+fn off(op: &str, args: Value, project: &Path) -> Call {
+    let mut c = call(op, args, project);
+    c.llm = Some("off".into());
+    c
+}
+
+fn code(r: &Reply) -> &'static str {
+    r.error.as_ref().map_or("ok", |e| e.code.as_str())
+}
+
+fn reason(r: &Reply) -> Value {
+    r.error.as_ref().map_or(Value::Null, |e| {
+        e.data.get("reason").cloned().unwrap_or(Value::Null)
+    })
+}
+
+fn new_project(dir: &Path) {
+    let r = dispatch(&call("project.new", json!({"title": "t"}), dir), &user());
+    assert!(r.ok, "{}", r.to_json());
+}
+
+fn model(dir: &Path) -> Project {
+    from_json_str(&fs::read_to_string(dir.join("project.json")).unwrap()).unwrap()
+}
+
+const BRIEF: &str = "A two-storey house of about 150 m2 on a plot 20 by 30 m, entrance \
+                     from the south. Three bedrooms, a living room and a kitchen.";
+
+#[test]
+fn reading_without_a_model_then_summary_and_confirmation() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("p");
+    new_project(&p);
+    let r = dispatch(&off("brief.parse", json!({"text": BRIEF}), &p), &user());
+    assert!(r.ok, "{}", r.to_json());
+    let v = r.result.clone().unwrap();
+    assert_eq!(v["read_by"], "fallback");
+    assert_eq!(v["questions"], json!([]));
+    let blob = v["text_blob"].as_str().unwrap();
+    assert_eq!(
+        fs::read_to_string(p.join("inputs/blobs").join(blob)).unwrap(),
+        BRIEF
+    );
+    let m = model(&p);
+    assert_eq!(m.brief.levels_count.as_ref().unwrap().value, 2);
+    assert_eq!(m.site.boundary.as_ref().unwrap().value.len(), 4);
+    // Three bedrooms bring two bathrooms and the plot its setbacks, both assumed.
+    assert_eq!(m.brief.program.len(), 7);
+    assert_eq!(m.brief.assumptions.len(), 2);
+    let line = Journal::new(&p).lines().unwrap().pop().unwrap();
+    assert!(line.llm.is_empty(), "the fallback asks no model");
+
+    let missing = dispatch(&call("brief.missing", json!({}), &p), &user());
+    assert_eq!(missing.result.unwrap()["blocking"], json!([]));
+    let s = dispatch(&call("brief.summary", json!({}), &p), &user());
+    let s = s.result.unwrap();
+    let text = s["text"].as_str().unwrap();
+    assert!(text.lines().count() <= 15, "{text}");
+    let hash = s["summary_hash"].as_str().unwrap().to_string();
+
+    let confirm = |h: &str| {
+        dispatch(
+            &call(
+                "brief.confirm",
+                json!({"summary_hash": h, "owner_reply": "ok"}),
+                &p,
+            ),
+            &user(),
+        )
+    };
+    let wrong = confirm(&"0".repeat(64));
+    assert_eq!(code(&wrong), "summary-stale");
+    assert_eq!(wrong.error.unwrap().data["summary_hash"], json!(hash));
+    let ok = confirm(&hash);
+    assert!(ok.ok, "{}", ok.to_json());
+    let c = model(&p).brief.confirmed.unwrap();
+    assert_eq!(c.summary_hash.as_str(), hash);
+    // A change of the brief after the confirmation makes that summary stale.
+    let r = dispatch(
+        &off("brief.parse", json!({"text": "Gable roof."}), &p),
+        &user(),
+    );
+    assert!(r.ok, "{}", r.to_json());
+    assert_eq!(code(&confirm(&hash)), "summary-stale");
+}
+
+#[test]
+fn an_incomplete_brief_is_not_confirmed() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("p");
+    new_project(&p);
+    let r = dispatch(
+        &off("brief.parse", json!({"text": "Two bedrooms."}), &p),
+        &user(),
+    );
+    let q = &r.result.unwrap()["questions"];
+    assert_eq!(
+        q.as_array().unwrap().len(),
+        3,
+        "at most three questions: {q}"
+    );
+    assert_eq!(q[0]["field"], "levels_count");
+    let s = dispatch(&call("brief.summary", json!({}), &p), &user())
+        .result
+        .unwrap();
+    let r = dispatch(
+        &call(
+            "brief.confirm",
+            json!({"summary_hash": s["summary_hash"], "owner_reply": "ok"}),
+            &p,
+        ),
+        &user(),
+    );
+    assert_eq!(
+        (code(&r), reason(&r)),
+        ("op-failed", json!("brief-incomplete"))
+    );
+    let codes: Vec<&str> = r
+        .error
+        .as_ref()
+        .unwrap()
+        .issues
+        .iter()
+        .map(|i| i.code.as_str())
+        .collect();
+    assert_eq!(codes, ["brief-missing-blocking"; 4]);
+}
+
+#[test]
+fn a_contradiction_writes_nothing() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("p");
+    new_project(&p);
+    let before = fs::read(p.join("project.json")).unwrap();
+    let text = "A two-storey house. Better make it 3 floors.";
+    let r = dispatch(&off("brief.parse", json!({"text": text}), &p), &user());
+    assert_eq!(
+        (code(&r), reason(&r)),
+        ("op-failed", json!("brief-conflict"))
+    );
+    let e = r.error.unwrap();
+    assert_eq!(e.issues[0].code.as_str(), "brief-conflict");
+    assert!(
+        e.message.contains("two-storey") && e.message.contains("3 floors"),
+        "{}",
+        e.message
+    );
+    assert_eq!(fs::read(p.join("project.json")).unwrap(), before);
+    let line = Journal::new(&p).lines().unwrap().pop().unwrap();
+    assert_eq!(line.result, "op-failed");
+}
+
+#[test]
+fn facts_of_an_outside_agent_are_checked_against_the_words() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("p");
+    new_project(&p);
+    let text = "We need a single-storey house.";
+    let facts = |quote: &str| json!({"levels_count": [{"value": 1, "source": {"kind": "user", "quote": quote}}]});
+    let mut c = call(
+        "brief.parse",
+        json!({"text": text, "facts": facts("two storeys")}),
+        &p,
+    );
+    // The mode does not matter: the model of Sikkatu is not asked.
+    c.llm = Some("live".into());
+    let r = dispatch(&c, &user());
+    assert_eq!(
+        (code(&r), reason(&r)),
+        ("op-failed", json!("brief-facts-invalid"))
+    );
+    assert_eq!(
+        r.error.unwrap().data["problems"][0]["pointer"],
+        "/levels_count/0/source/quote"
+    );
+    c.args = json!({"text": text, "facts": facts("SINGLE-storey   house")});
+    let r = dispatch(&c, &user());
+    assert!(r.ok, "{}", r.to_json());
+    assert_eq!(r.result.unwrap()["read_by"], "agent");
+    assert!(!p.join("llm.jsonl").exists());
+}
+
+#[test]
+fn site_set_checks_its_values_and_keeps_setbacks_in_step() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("p");
+    new_project(&p);
+    let set = |args: Value| dispatch(&call("site.set", args, &p), &user());
+    let bad = [
+        (json!({"quote": "q"}), "", "site-nothing-given"),
+        (
+            json!({"boundary": [[0, 0], [10000, 10000], [10000, 0], [0, 10000]], "quote": "q"}),
+            "/boundary",
+            "site-boundary-invalid",
+        ),
+        (
+            json!({"setbacks": 2000, "quote": "q"}),
+            "/setbacks",
+            "site-no-boundary-yet",
+        ),
+        (
+            json!({"entry_side": "S", "quote": " "}),
+            "/quote",
+            "arg-missing",
+        ),
+    ];
+    for (args, path, why) in bad {
+        let r = set(args.clone());
+        assert_eq!((code(&r), reason(&r)), ("bad-args", json!(why)), "{args}");
+        assert_eq!(r.error.unwrap().data["path"], path, "{args}");
+    }
+    let r = set(
+        json!({"boundary": {"width_mm": 20000, "depth_mm": 30000}, "road_edge": 0,
+                       "quote": "a plot 20 by 30, road on the south"}),
+    );
+    assert!(r.ok, "{}", r.to_json());
+    let m = model(&p);
+    assert_eq!(m.site.setbacks.as_ref().unwrap().value.len(), 4);
+    assert_eq!(m.brief.assumptions.len(), 1);
+    let r = set(json!({"road_edge": 4, "quote": "q"}));
+    assert_eq!(
+        (code(&r), reason(&r)),
+        ("bad-args", json!("site-no-such-side"))
+    );
+    let r = set(json!({"setbacks": [1000, 2000, 3000], "quote": "q"}));
+    assert_eq!(
+        (code(&r), reason(&r)),
+        ("bad-args", json!("site-setbacks-count"))
+    );
+    let r = set(json!({"setbacks": 3000, "quote": "three metres from every side"}));
+    assert!(r.ok, "{}", r.to_json());
+    let m = model(&p);
+    assert!(
+        m.brief.assumptions.is_empty(),
+        "the user named the setbacks"
+    );
+    // A contour of five points: the equal setbacks spread to its sides, the road edge
+    // stays, the entry needs no word of its own.
+    let r = set(
+        json!({"boundary": [[0, 0], [20000, 0], [20000, 30000], [8000, 30000], [0, 20000]],
+                       "quote": "the plot has a cut corner"}),
+    );
+    assert!(r.ok, "{}", r.to_json());
+    let m = model(&p);
+    assert_eq!(m.site.setbacks.unwrap().value.len(), 5);
+    assert_eq!(m.site.road_edge.unwrap().value, 0);
+}
+
+/// A stand-in profile of the `openai-compatible` format: answers in order, keeps every
+/// request body.
+struct StandIn {
+    port: u16,
+    bodies: Arc<Mutex<Vec<String>>>,
+}
+
+fn stand_in(answers: Vec<String>) -> StandIn {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let bodies = Arc::new(Mutex::new(Vec::new()));
+    let kept = Arc::clone(&bodies);
+    std::thread::spawn(move || {
+        for (n, stream) in listener.incoming().enumerate() {
+            let mut s = stream.unwrap();
+            let mut reader = BufReader::new(s.try_clone().unwrap());
+            let mut length = 0;
+            loop {
+                let mut line = String::new();
+                reader.read_line(&mut line).unwrap();
+                let l = line.trim_end().to_ascii_lowercase();
+                if l.is_empty() {
+                    break;
+                }
+                if let Some(v) = l.strip_prefix("content-length:") {
+                    length = v.trim().parse().unwrap();
+                }
+            }
+            let mut body = vec![0; length];
+            reader.read_exact(&mut body).unwrap();
+            kept.lock().unwrap().push(String::from_utf8(body).unwrap());
+            let content = answers.get(n).cloned().unwrap_or_default();
+            let reply = json!({"choices": [{"message": {"content": content}}],
+                               "usage": {"prompt_tokens": 10, "completion_tokens": 5}})
+            .to_string();
+            let head = format!(
+                "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n",
+                reply.len()
+            );
+            s.write_all(head.as_bytes()).unwrap();
+            s.write_all(reply.as_bytes()).unwrap();
+        }
+    });
+    StandIn { port, bodies }
+}
+
+#[test]
+fn egress_whitelist() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("p");
+    new_project(&p);
+    // A plot with control coordinates that appear nowhere else.
+    let r = dispatch(
+        &call(
+            "site.set",
+            json!({"boundary": [[0, 0], [23457, 0], [23457, 31239], [11113, 31239], [0, 19871]],
+                   "quote": "the plot from the survey"}),
+            &p,
+        ),
+        &user(),
+    );
+    assert!(r.ok, "{}", r.to_json());
+    let text = "A two-storey house with three bedrooms.";
+    let answer = json!({
+        "levels_count": [{"value": 2, "source": {"kind": "user", "quote": "two-storey house"}}],
+        "rooms": [{"kind": "bedroom", "count": 3,
+                   "source": {"kind": "user", "quote": "three bedrooms"}}]
+    })
+    .to_string();
+    let s = stand_in(vec![answer]);
+    let cfg = json!({"profiles": {"api": {"format": "openai-compatible",
+        "url": format!("http://127.0.0.1:{}", s.port), "model": "stand-in"}}});
+    fs::create_dir_all(p.join("inputs/local")).unwrap();
+    fs::write(p.join("inputs/local/llm.json"), cfg.to_string()).unwrap();
+    let before = fs::read(p.join("project.json")).unwrap();
+
+    // The mode comes from inputs/local/llm.json: live.
+    let r = dispatch(&call("brief.parse", json!({"text": text}), &p), &user());
+    assert!(r.ok, "{}", r.to_json());
+    assert_eq!(r.result.as_ref().unwrap()["read_by"], "model");
+    let line = Journal::new(&p).lines().unwrap().pop().unwrap();
+    assert_eq!(line.llm.len(), 1, "one call, one key");
+    let records = fs::read_to_string(p.join("llm.jsonl")).unwrap();
+    assert!(records.contains(&line.llm[0]));
+    let sent = s.bodies.lock().unwrap().join("\n");
+    for control in ["23457", "31239", "11113", "19871", "uuid", "project.json"] {
+        assert!(!records.contains(control), "{control} in llm.jsonl");
+        assert!(!sent.contains(control), "{control} sent to the model");
+    }
+    assert!(sent.contains("three bedrooms"), "the words of the user go");
+
+    // A crash after the journal line and before project.json: the next call repeats the
+    // line from the recorded answer, without the network.
+    let after = fs::read(p.join("project.json")).unwrap();
+    fs::write(p.join("project.json"), &before).unwrap();
+    fs::remove_file(p.join("inputs/local/llm.json")).unwrap();
+    let r = dispatch(&call("model.summary", json!({}), &p), &user());
+    assert!(r.ok, "{}", r.to_json());
+    assert_eq!(fs::read(p.join("project.json")).unwrap(), after);
+    assert_eq!(s.bodies.lock().unwrap().len(), 1, "the repeat asked nobody");
+}

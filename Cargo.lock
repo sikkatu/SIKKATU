@@ -2198,6 +2198,9 @@ dependencies = [
 name = "sikkatu-brief"
 version = "0.0.0"
 dependencies = [
+ "schemars",
+ "serde",
+ "serde_json",
  "sikkatu-geom",
  "sikkatu-llm",
  "sikkatu-model",
@@ -2837,6 +2840,7 @@ dependencies = [
  "serde_json",
  "sikkatu-ifc",
  "sikkatu-model",
+ "sikkatu-ops",
  "sikkatu-verify",
 ]
 

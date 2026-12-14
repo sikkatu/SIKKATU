@@ -1,0 +1,290 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! The operations of the brief and the site (PR 3.2): `brief.parse`, `brief.missing`,
+//! `brief.summary`, `brief.confirm` and `site.set`. The work is `sikkatu-brief`'s; here
+//! are the arguments, the model of the call and the codes.
+//!
+//! `brief.parse {text, facts?}` reads one reply of the user: `facts` of an outside agent
+//! when given (the model of Sikkatu is not called), else the model of the call, else
+//! (`--llm off`) the fallback reading of simple briefs. The quotes of every statement
+//! are checked against `text` whoever made them; the text is kept in
+//! `inputs/blobs/<sha256>`. A contradiction is `op-failed` with `brief-conflict`, a wrong
+//! answer of the model `op-failed` with `llm-invalid-output`: nothing is written then.
+
+use std::fs;
+use std::io::Write;
+
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use sikkatu_brief::{
+    answer_problems, apply, defaults_of, missing, parse_fallback, parse_request, summary,
+    summary_hash, BriefFacts, Lang, SiteSet,
+};
+use sikkatu_model::{sha256_hex, Code, Confirmation, Issue, Project, Sha256Hex};
+
+use crate::call::{CallCode, CallError, LlmMode};
+use crate::journal::Effect;
+use crate::llm::call_error;
+use crate::ops::{op_failed, NoArgs};
+use crate::registry::{
+    parse_args, schema_of, typed, Args, ArgsError, EffectRule, Kind, LlmUse, OpCtx, OpDef,
+};
+
+/// The longest text of one reply, in bytes: a longer input belongs in a file.
+pub const TEXT_MAX: usize = 4096;
+
+/// The longest reply of the user to a summary, in characters.
+pub const REPLY_MAX: usize = 1000;
+
+/// `brief.parse {text, facts?}`.
+#[derive(Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct BriefParseArgs {
+    /// The user's words, as they said them.
+    pub text: String,
+    /// What an outside agent read in `text`; then the model of Sikkatu is not called.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub facts: Option<BriefFacts>,
+}
+
+impl Args for BriefParseArgs {
+    fn check(&self) -> Result<(), ArgsError> {
+        if self.text.trim().is_empty() {
+            return Err(ArgsError::new("/text", "arg-missing"));
+        }
+        if self.text.len() > TEXT_MAX {
+            return Err(ArgsError::new("/text", "arg-too-long"));
+        }
+        Ok(())
+    }
+}
+
+/// `brief.confirm {summary_hash, owner_reply}`.
+#[derive(Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct BriefConfirmArgs {
+    /// The hash `brief.summary` gave with the summary the user saw.
+    pub summary_hash: Sha256Hex,
+    /// The user's answer to the summary, in their words.
+    pub owner_reply: String,
+}
+
+impl Args for BriefConfirmArgs {
+    fn check(&self) -> Result<(), ArgsError> {
+        if self.owner_reply.trim().is_empty() {
+            return Err(ArgsError::new("/owner_reply", "arg-missing"));
+        }
+        if self.owner_reply.chars().count() > REPLY_MAX {
+            return Err(ArgsError::new("/owner_reply", "arg-too-long"));
+        }
+        Ok(())
+    }
+}
+
+impl Args for SiteSet {}
+
+fn def(
+    name: &'static str,
+    effect: Effect,
+    llm: LlmUse,
+    kind: Kind,
+    args: fn(&Value) -> Result<Value, ArgsError>,
+    schema: fn() -> Value,
+) -> OpDef {
+    OpDef {
+        name,
+        effect: EffectRule::Fixed(effect),
+        llm,
+        agent: true,
+        phase: 3,
+        kind,
+        args,
+        schema,
+    }
+}
+
+/// The operations of the brief and the site, in the order of the catalog.
+pub fn ops() -> Vec<OpDef> {
+    use Effect::*;
+    vec![
+        def(
+            "brief.parse",
+            Additive,
+            LlmUse::Optional,
+            Kind::Write(brief_parse),
+            parse_args::<BriefParseArgs>,
+            schema_of::<BriefParseArgs>,
+        ),
+        def(
+            "brief.missing",
+            Read,
+            LlmUse::None,
+            Kind::Read(brief_missing),
+            parse_args::<NoArgs>,
+            schema_of::<NoArgs>,
+        ),
+        def(
+            "brief.summary",
+            Read,
+            LlmUse::None,
+            Kind::Read(brief_summary),
+            parse_args::<NoArgs>,
+            schema_of::<NoArgs>,
+        ),
+        def(
+            "brief.confirm",
+            Additive,
+            LlmUse::None,
+            Kind::Write(brief_confirm),
+            parse_args::<BriefConfirmArgs>,
+            schema_of::<BriefConfirmArgs>,
+        ),
+        def(
+            "site.set",
+            Additive,
+            LlmUse::None,
+            Kind::Write(site_set),
+            parse_args::<SiteSet>,
+            schema_of::<SiteSet>,
+        ),
+    ]
+}
+
+fn internal(e: impl std::fmt::Display) -> CallError {
+    CallError::new(CallCode::Internal, &[("reason", e.to_string())])
+}
+
+/// Keeps `text` in `inputs/blobs/<sha256>`; the name is its hash.
+fn keep_text(ctx: &OpCtx, text: &str) -> Result<String, CallError> {
+    let hash = sha256_hex(text.as_bytes()).as_str().to_string();
+    if !ctx.touches_files() {
+        return Ok(hash);
+    }
+    let dir = ctx.root.join("inputs").join("blobs");
+    let path = dir.join(&hash);
+    if path.exists() {
+        return Ok(hash);
+    }
+    fs::create_dir_all(&dir).map_err(internal)?;
+    let tmp = dir.join(format!("{hash}.tmp"));
+    let mut f = fs::File::create(&tmp).map_err(internal)?;
+    f.write_all(text.as_bytes())
+        .and_then(|()| f.sync_all())
+        .map_err(internal)?;
+    fs::rename(&tmp, &path).map_err(internal)?;
+    Ok(hash)
+}
+
+/// Who read the words: an outside agent, the model of Sikkatu, or the fallback.
+fn brief_parse(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
+    let a: BriefParseArgs = typed(args)?;
+    let text = a.text.as_str();
+    let (facts, read_by) = match a.facts {
+        Some(f) => {
+            let v = serde_json::to_value(&f).map_err(internal)?;
+            let problems = answer_problems(&v, text);
+            if !problems.is_empty() {
+                return Err(op_failed("brief.parse", "brief-facts-invalid", &[])
+                    .data("problems", json!(problems)));
+            }
+            (f, "agent")
+        }
+        None => match ctx.llm.mode() {
+            LlmMode::Off => (parse_fallback(text), "fallback"),
+            _ => {
+                let req = parse_request(model, text).map_err(|e| call_error("brief.parse", e))?;
+                let check = |v: &Value| answer_problems(v, text);
+                let s = ctx
+                    .llm
+                    .structured::<BriefFacts>("brief.parse", req, &check)?;
+                (s.value, "model")
+            }
+        },
+    };
+    let blob = keep_text(ctx, text)?;
+    let applied = apply(model, &facts, ctx.seq, Lang::of(text)).map_err(|c| {
+        let issue = Issue::new(
+            Code::BriefConflict,
+            Vec::new(),
+            &[("detail", c.detail.clone())],
+        )
+        .with_data("field", json!(c.field));
+        op_failed("brief.parse", "brief-conflict", &[("detail", c.detail)]).issues(vec![issue])
+    })?;
+    let m = missing(model);
+    Ok(json!({
+        "read_by": read_by,
+        "text_blob": blob,
+        "facts_added": applied.facts_added,
+        "assumptions": applied.assumptions,
+        "not_placed": applied.not_placed,
+        "questions": m.questions,
+    }))
+}
+
+fn brief_missing(model: &Project, _: &Value, _: &OpCtx) -> Result<Value, CallError> {
+    serde_json::to_value(missing(model)).map_err(internal)
+}
+
+fn assumptions_of(model: &Project) -> Value {
+    json!(model
+        .brief
+        .assumptions
+        .iter()
+        .map(|a| json!({"id": a.id.as_str(), "text": a.text, "impact": a.impact}))
+        .collect::<Vec<_>>())
+}
+
+fn brief_summary(model: &Project, _: &Value, _: &OpCtx) -> Result<Value, CallError> {
+    Ok(json!({
+        "text": summary(model),
+        "summary_hash": summary_hash(model).as_str(),
+        "assumptions": assumptions_of(model),
+    }))
+}
+
+/// Confirms the summary the user saw: refused as `summary-stale` when the brief changed
+/// since, and while a blocking field is empty (`op-failed`, `brief-incomplete`).
+fn brief_confirm(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
+    let a: BriefConfirmArgs = typed(args)?;
+    let now = summary_hash(model);
+    if now != a.summary_hash {
+        return Err(
+            CallError::new(CallCode::SummaryStale, &[]).data("summary_hash", json!(now.as_str()))
+        );
+    }
+    let m = missing(model);
+    let blocking: Vec<Issue> = m
+        .issues
+        .into_iter()
+        .filter(|i| i.code == Code::BriefMissingBlocking)
+        .collect();
+    if !blocking.is_empty() {
+        return Err(op_failed("brief.confirm", "brief-incomplete", &[]).issues(blocking));
+    }
+    model.brief.confirmed = Some(Confirmation {
+        summary_hash: now.clone(),
+        op: std::num::NonZeroU64::new(ctx.seq).expect("journal lines start at 1"),
+    });
+    Ok(json!({
+        "summary_hash": now.as_str(),
+        "assumptions": assumptions_of(model),
+    }))
+}
+
+fn site_set(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
+    let a: SiteSet = typed(args)?;
+    a.check(model).map_err(|e| {
+        let mut err = ArgsError::new(e.path, e.reason);
+        err.detail = String::new();
+        err.into_call_error("site.set")
+    })?;
+    let changed = a.apply(model, ctx.seq);
+    let assumptions = defaults_of(model);
+    let m = missing(model);
+    Ok(json!({
+        "facts_added": changed,
+        "assumptions": assumptions,
+        "questions": m.questions,
+    }))
+}

@@ -1,0 +1,252 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! The data the brief is read with, compiled in: the kinds of rooms
+//! (`data/room_kinds.json`), the names of rooms (`data/room_names.json`) and the
+//! defaults of the brief (`data/defaults/brief.json`). A file that does not fit its
+//! type fails the first test that touches it, not a user's call.
+
+use std::collections::BTreeMap;
+use std::sync::OnceLock;
+
+use serde::Deserialize;
+use serde_json::Value;
+use sikkatu_model::RoomKind;
+
+/// The areas of a kind, m².
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Areas {
+    pub min: f64,
+    pub target: f64,
+    pub max: f64,
+}
+
+/// One kind of room.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct KindData {
+    pub name_ru: String,
+    pub name_en: String,
+    pub habitable: bool,
+    pub wet: bool,
+    pub needs_daylight: bool,
+    pub area_m2: Areas,
+    pub min_width_mm: i64,
+    pub door_width_mm: Option<i64>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct KindsFile {
+    #[allow(dead_code)]
+    note: String,
+    kinds: BTreeMap<String, KindData>,
+}
+
+/// The name of a kind as `data/room_kinds.json` keys it (`bedroom`).
+pub fn kind_key(kind: RoomKind) -> String {
+    serde_json::to_value(kind)
+        .ok()
+        .and_then(|v| v.as_str().map(str::to_string))
+        .unwrap_or_default()
+}
+
+/// The data of `kind`.
+pub fn kind(kind: RoomKind) -> &'static KindData {
+    static K: OnceLock<BTreeMap<String, KindData>> = OnceLock::new();
+    let all = K.get_or_init(|| {
+        let f: KindsFile = serde_json::from_str(include_str!("../../data/room_kinds.json"))
+            .expect("data/room_kinds.json: note and kinds");
+        f.kinds
+    });
+    all.get(&kind_key(kind))
+        .unwrap_or_else(|| panic!("data/room_kinds.json has no {}", kind_key(kind)))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NamesFile {
+    #[allow(dead_code)]
+    note: String,
+    stems: Vec<(String, RoomKind)>,
+    compounds: Vec<(String, String, RoomKind, String)>,
+}
+
+/// The names of rooms: stems and compounds (two stems, the kind, the name of the room).
+pub struct Names {
+    /// Longest stem first.
+    pub stems: Vec<(String, RoomKind)>,
+    pub compounds: Vec<(String, String, RoomKind, String)>,
+}
+
+/// The table of `data/room_names.json`.
+pub fn names() -> &'static Names {
+    static N: OnceLock<Names> = OnceLock::new();
+    N.get_or_init(|| {
+        let f: NamesFile = serde_json::from_str(include_str!("../../data/room_names.json"))
+            .expect("data/room_names.json: note, stems and compounds");
+        let mut stems = f.stems;
+        stems.sort_by(|a, b| {
+            b.0.chars()
+                .count()
+                .cmp(&a.0.chars().count())
+                .then(a.0.cmp(&b.0))
+        });
+        Names {
+            stems,
+            compounds: f.compounds,
+        }
+    })
+}
+
+/// A word in the form the names are matched in: lowercase, Cyrillic yo (U+0451) as ye
+/// (U+0435).
+pub fn fold(word: &str) -> String {
+    word.to_lowercase().replace('\u{0451}', "\u{0435}")
+}
+
+/// The kind a word names, if the table knows it.
+pub fn kind_of_word(word: &str) -> Option<RoomKind> {
+    room_of_word(word).map(|(k, _)| k)
+}
+
+/// The kind a word names and, for a compound (a kitchen-living room), the name of the room.
+pub fn room_of_word(word: &str) -> Option<(RoomKind, Option<&'static str>)> {
+    let w = fold(word);
+    let n = names();
+    if let Some((first, second)) = w.split_once('-') {
+        for (a, b, k, name) in &n.compounds {
+            if first.starts_with(a.as_str()) && second.starts_with(b.as_str()) {
+                return Some((*k, Some(name.as_str())));
+            }
+        }
+    }
+    n.stems
+        .iter()
+        .find(|(stem, _)| w.starts_with(stem.as_str()))
+        .map(|(_, k)| (*k, None))
+}
+
+/// A question of `brief.missing`: its text, the choices and the one taken by default.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct QuestionData {
+    pub text: String,
+    pub options: Vec<OptionData>,
+    pub default: usize,
+}
+
+#[derive(Clone, Debug, Deserialize, serde::Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct OptionData {
+    pub label: String,
+    pub value: Value,
+}
+
+/// The defaults of the brief.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Defaults {
+    #[allow(dead_code)]
+    note: String,
+    pub setback_mm: i64,
+    pub bedrooms_per_bathroom: u32,
+    pub area_band: Band,
+    pub questions_per_round: usize,
+    pub texts: Texts,
+    pub labels: BTreeMap<String, String>,
+    pub questions: BTreeMap<String, QuestionData>,
+}
+
+/// The texts of the assumptions the brief makes by itself.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Texts {
+    /// `{mm}`.
+    pub setback: String,
+    /// `{n}`, `{per}`.
+    pub bathrooms: String,
+    /// The reason of the area of a bathroom added by default.
+    pub bathrooms_reason: String,
+}
+
+impl Defaults {
+    /// The label of a field of `brief.missing`.
+    pub fn label(&self, field: &str) -> String {
+        self.labels
+            .get(field)
+            .cloned()
+            .unwrap_or_else(|| field.to_string())
+    }
+}
+
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Band {
+    pub min: f64,
+    pub max: f64,
+}
+
+/// `data/defaults/brief.json`.
+pub fn defaults() -> &'static Defaults {
+    static D: OnceLock<Defaults> = OnceLock::new();
+    D.get_or_init(|| {
+        serde_json::from_str(include_str!("../../data/defaults/brief.json"))
+            .expect("data/defaults/brief.json fits Defaults")
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const ALL: [RoomKind; 15] = [
+        RoomKind::Living,
+        RoomKind::Dining,
+        RoomKind::Kitchen,
+        RoomKind::Bedroom,
+        RoomKind::Bathroom,
+        RoomKind::Toilet,
+        RoomKind::Hall,
+        RoomKind::Corridor,
+        RoomKind::Stair,
+        RoomKind::Terrace,
+        RoomKind::Carport,
+        RoomKind::Storage,
+        RoomKind::Utility,
+        RoomKind::Office,
+        RoomKind::Other,
+    ];
+
+    #[test]
+    fn every_kind_has_its_data_in_order() {
+        for k in ALL {
+            let d = kind(k);
+            let a = d.area_m2;
+            assert!(
+                0.0 < a.min && a.min <= a.target && a.target <= a.max,
+                "{k:?}"
+            );
+            assert!(d.min_width_mm > 0, "{k:?}");
+            assert_eq!(d.habitable, k.habitable(), "{k:?}");
+        }
+        let d = defaults();
+        assert!(d.setback_mm > 0 && d.bedrooms_per_bathroom > 0);
+        assert!(d.area_band.min < 1.0 && d.area_band.max > 1.0);
+        for (field, q) in &d.questions {
+            assert!((2..=4).contains(&q.options.len()), "{field}");
+            assert!(q.default < q.options.len(), "{field}");
+        }
+    }
+
+    #[test]
+    fn words_name_kinds() {
+        // The cases are in a file of their own: the sources stay English.
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../tests/briefs/words.json");
+        let text = std::fs::read_to_string(path).unwrap();
+        let cases: Vec<(String, Option<RoomKind>)> = serde_json::from_str(&text).unwrap();
+        assert!(cases.len() >= 10);
+        for (w, k) in cases {
+            assert_eq!(kind_of_word(&w), k, "{w}");
+        }
+    }
+}

@@ -76,11 +76,29 @@ pub struct Invocation {
 }
 
 /// What an operation knows about its own line: the number new elements take as their
-/// `origin.op` and the time of the call.
+/// `origin.op` and the time of the call. The operation adds the keys of the language
+/// model calls it made to `llm`; the line records them.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Ctx {
     pub seq: u64,
     pub ts: Timestamp,
+    pub llm: std::cell::RefCell<Vec<String>>,
+}
+
+impl Ctx {
+    pub fn new(seq: u64, ts: Timestamp) -> Ctx {
+        Ctx {
+            seq,
+            ts,
+            llm: Default::default(),
+        }
+    }
+}
+
+/// `line` with the model keys of the call added.
+fn with_keys(mut line: Line, ctx: &Ctx) -> Line {
+    line.llm.extend(ctx.llm.borrow().iter().cloned());
+    line
 }
 
 type ReadFn<'a> = Box<dyn FnOnce(&Project, &Ctx) -> Result<Value, CallError> + 'a>;
@@ -596,10 +614,7 @@ impl Opened<'_, '_> {
             store, model, last, ..
         } = self;
         let before = hash(&model)?;
-        let ctx = Ctx {
-            seq: last.as_ref().map_or(1, |l| l.seq + 1),
-            ts: call.ts.clone(),
-        };
+        let ctx = Ctx::new(last.as_ref().map_or(1, |l| l.seq + 1), call.ts.clone());
         let journal = store.journal();
         match work {
             Work::Read(f) => {
@@ -609,7 +624,9 @@ impl Opened<'_, '_> {
                 line.issues = counts(&issues);
                 line.stats = stats(&model);
                 let elements = line.stats.elements;
-                match f(&model, &ctx) {
+                let result = f(&model, &ctx);
+                let mut line = with_keys(line, &ctx);
+                match result {
                     Ok(value) => {
                         let seq = if dry_run {
                             None
@@ -644,7 +661,8 @@ impl Opened<'_, '_> {
                     Err(mut e) => {
                         if !dry_run {
                             let issues = (store.checks)(&model);
-                            let mut line = line_of(call, &before, &before, e.code.as_str());
+                            let mut line =
+                                with_keys(line_of(call, &before, &before, e.code.as_str()), &ctx);
                             line.issues = counts(&issues);
                             line.stats = stats(&model);
                             e.seq = Some(journal.append(line, Some(ctx.seq))?.seq);
@@ -659,7 +677,8 @@ impl Opened<'_, '_> {
                         CallError::with_reason(code, "checks-error", &[("op", call.op.clone())])
                             .issues(issues.clone());
                     if !dry_run {
-                        let mut line = line_of(call, &before, &before, code.as_str());
+                        let mut line =
+                            with_keys(line_of(call, &before, &before, code.as_str()), &ctx);
                         line.issues = counts(&issues);
                         line.stats = stats(&model);
                         e.seq = Some(journal.append(line, Some(ctx.seq))?.seq);
@@ -679,7 +698,7 @@ impl Opened<'_, '_> {
                         elements,
                     });
                 }
-                let mut line = line_of(call, &before, &after, "ok");
+                let mut line = with_keys(line_of(call, &before, &after, "ok"), &ctx);
                 line.issues = counts(&issues);
                 line.stats = stats(&candidate);
                 line.delta = Some(delta(&model, &candidate).map_err(internal)?);
@@ -798,7 +817,11 @@ mod tests {
         Store::create(d.path(), &empty()).unwrap();
         let path = d.path().join("project.json");
         let text = fs::read_to_string(&path).unwrap();
-        fs::write(&path, text.replace("\"1.0.0\"", "\"2.0.0\"")).unwrap();
+        fs::write(
+            &path,
+            text.replace(&format!("\"{SCHEMA_VERSION}\""), "\"2.0.0\""),
+        )
+        .unwrap();
         let e = Store::new(d.path(), &NoReplay)
             .run(&call("probe.read", Effect::Read), read())
             .unwrap_err();

@@ -1,0 +1,37 @@
+[
+  {
+    "rooms": [
+      {
+        "kind": "bedroom",
+        "count": 3,
+        "source": {
+          "kind": "user",
+          "quote": "три спальни"
+        }
+      },
+      {
+        "kind": "living",
+        "count": 1,
+        "glazing": {
+          "operation": "sliding",
+          "source": {
+            "kind": "user",
+            "quote": "в гостиной большие окна, лучше раздвижные"
+          }
+        },
+        "source": {
+          "kind": "user",
+          "quote": "гостиная"
+        }
+      },
+      {
+        "kind": "kitchen",
+        "count": 1,
+        "source": {
+          "kind": "user",
+          "quote": "кухня"
+        }
+      }
+    ]
+  }
+]

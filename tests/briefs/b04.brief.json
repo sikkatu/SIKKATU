@@ -1,0 +1,406 @@
+{
+  "brief": {
+    "assumptions": [
+      {
+        "id": "as-1",
+        "impact": "high",
+        "source": {
+          "kind": "default",
+          "rule": "brief.bedrooms_per_bathroom"
+        },
+        "text": "Санузлов 2: по одному на 2 спальни, пока вы их не назвали."
+      }
+    ],
+    "features": [],
+    "open_questions": [],
+    "program": [
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bedroom"
+          },
+          "value": {
+            "max": 25,
+            "min": 8,
+            "target": 14
+          }
+        },
+        "id": "spc-1",
+        "kind": "bedroom",
+        "level": "any",
+        "name": "Спальня 1"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bedroom"
+          },
+          "value": {
+            "max": 25,
+            "min": 8,
+            "target": 14
+          }
+        },
+        "id": "spc-2",
+        "kind": "bedroom",
+        "level": "any",
+        "name": "Спальня 2"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bedroom"
+          },
+          "value": {
+            "max": 25,
+            "min": 8,
+            "target": 14
+          }
+        },
+        "id": "spc-3",
+        "kind": "bedroom",
+        "level": "any",
+        "name": "Спальня 3"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.living"
+          },
+          "value": {
+            "max": 40,
+            "min": 16,
+            "target": 22
+          }
+        },
+        "glazing": {
+          "source": {
+            "kind": "user",
+            "op": 1,
+            "quote": "в гостиной большие окна, лучше раздвижные"
+          },
+          "value": {
+            "operation": "sliding"
+          }
+        },
+        "id": "spc-4",
+        "kind": "living",
+        "level": "any",
+        "name": "Гостиная"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.kitchen"
+          },
+          "value": {
+            "max": 20,
+            "min": 9,
+            "target": 12
+          }
+        },
+        "id": "spc-5",
+        "kind": "kitchen",
+        "level": "any",
+        "name": "Кухня"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "assumption",
+            "reason": "санузлы по умолчанию: один на две спальни, не меньше одного"
+          },
+          "value": {
+            "max": 8,
+            "min": 3,
+            "target": 4.5
+          }
+        },
+        "id": "spc-6",
+        "kind": "bathroom",
+        "level": "any",
+        "name": "Санузел 1"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "assumption",
+            "reason": "санузлы по умолчанию: один на две спальни, не меньше одного"
+          },
+          "value": {
+            "max": 8,
+            "min": 3,
+            "target": 4.5
+          }
+        },
+        "id": "spc-7",
+        "kind": "bathroom",
+        "level": "any",
+        "name": "Санузел 2"
+      }
+    ]
+  },
+  "missing": {
+    "blocking": [
+      {
+        "field": "levels_count",
+        "impact": "high",
+        "label": "число этажей"
+      },
+      {
+        "field": "total_area_m2",
+        "impact": "high",
+        "label": "площадь дома или предельное пятно застройки"
+      },
+      {
+        "field": "site.boundary",
+        "impact": "high",
+        "label": "размеры или контур участка"
+      },
+      {
+        "field": "entry_side",
+        "impact": "high",
+        "label": "сторона входа"
+      }
+    ],
+    "issues": [
+      {
+        "code": "brief-missing-blocking",
+        "data": {
+          "field": "levels_count"
+        },
+        "hint": "Ответьте на вопрос об этом поле.",
+        "ids": [],
+        "message": "В брифе не заполнено обязательное поле: число этажей.",
+        "severity": "error"
+      },
+      {
+        "code": "brief-missing-blocking",
+        "data": {
+          "field": "total_area_m2"
+        },
+        "hint": "Ответьте на вопрос об этом поле.",
+        "ids": [],
+        "message": "В брифе не заполнено обязательное поле: площадь дома или предельное пятно застройки.",
+        "severity": "error"
+      },
+      {
+        "code": "brief-missing-blocking",
+        "data": {
+          "field": "site.boundary"
+        },
+        "hint": "Ответьте на вопрос об этом поле.",
+        "ids": [],
+        "message": "В брифе не заполнено обязательное поле: размеры или контур участка.",
+        "severity": "error"
+      },
+      {
+        "code": "brief-missing-blocking",
+        "data": {
+          "field": "entry_side"
+        },
+        "hint": "Ответьте на вопрос об этом поле.",
+        "ids": [],
+        "message": "В брифе не заполнено обязательное поле: сторона входа.",
+        "severity": "error"
+      }
+    ],
+    "other": [
+      {
+        "field": "roof",
+        "impact": "low",
+        "label": "вид кровли"
+      },
+      {
+        "field": "budget",
+        "impact": "low",
+        "label": "бюджет"
+      }
+    ],
+    "questions": [
+      {
+        "default": 0,
+        "field": "levels_count",
+        "options": [
+          {
+            "label": "один",
+            "value": 1
+          },
+          {
+            "label": "два",
+            "value": 2
+          },
+          {
+            "label": "три",
+            "value": 3
+          }
+        ],
+        "text": "Сколько этажей в доме?"
+      },
+      {
+        "default": 1,
+        "field": "total_area_m2",
+        "options": [
+          {
+            "label": "около 80 м²",
+            "value": 80
+          },
+          {
+            "label": "около 120 м²",
+            "value": 120
+          },
+          {
+            "label": "около 160 м²",
+            "value": 160
+          },
+          {
+            "label": "около 200 м²",
+            "value": 200
+          }
+        ],
+        "text": "Какой площади дом, все этажи вместе?"
+      },
+      {
+        "default": 1,
+        "field": "site.boundary",
+        "options": [
+          {
+            "label": "15 на 20 м",
+            "value": {
+              "depth_m": 20,
+              "width_m": 15
+            }
+          },
+          {
+            "label": "20 на 30 м",
+            "value": {
+              "depth_m": 30,
+              "width_m": 20
+            }
+          },
+          {
+            "label": "25 на 40 м",
+            "value": {
+              "depth_m": 40,
+              "width_m": 25
+            }
+          }
+        ],
+        "text": "Какого размера участок (ширина вдоль дороги на глубину)?"
+      }
+    ]
+  },
+  "replies": [
+    {
+      "assumptions": [
+        {
+          "id": "as-1",
+          "impact": "high",
+          "text": "Санузлов 2: по одному на 2 спальни, пока вы их не назвали."
+        }
+      ],
+      "facts_added": [
+        "brief.program"
+      ],
+      "not_placed": [],
+      "questions": [
+        {
+          "default": 0,
+          "field": "levels_count",
+          "options": [
+            {
+              "label": "один",
+              "value": 1
+            },
+            {
+              "label": "два",
+              "value": 2
+            },
+            {
+              "label": "три",
+              "value": 3
+            }
+          ],
+          "text": "Сколько этажей в доме?"
+        },
+        {
+          "default": 1,
+          "field": "total_area_m2",
+          "options": [
+            {
+              "label": "около 80 м²",
+              "value": 80
+            },
+            {
+              "label": "около 120 м²",
+              "value": 120
+            },
+            {
+              "label": "около 160 м²",
+              "value": 160
+            },
+            {
+              "label": "около 200 м²",
+              "value": 200
+            }
+          ],
+          "text": "Какой площади дом, все этажи вместе?"
+        },
+        {
+          "default": 1,
+          "field": "site.boundary",
+          "options": [
+            {
+              "label": "15 на 20 м",
+              "value": {
+                "depth_m": 20,
+                "width_m": 15
+              }
+            },
+            {
+              "label": "20 на 30 м",
+              "value": {
+                "depth_m": 30,
+                "width_m": 20
+              }
+            },
+            {
+              "label": "25 на 40 м",
+              "value": {
+                "depth_m": 40,
+                "width_m": 25
+              }
+            }
+          ],
+          "text": "Какого размера участок (ширина вдоль дороги на глубину)?"
+        }
+      ],
+      "read_by": "model",
+      "text_blob": "7fe3d4286ce872f6a698d712cdec0e854072b8574ad9b5d25793277a70514d72"
+    }
+  ],
+  "site": {},
+  "summary": {
+    "assumptions": [
+      {
+        "id": "as-1",
+        "impact": "high",
+        "text": "Санузлов 2: по одному на 2 спальни, пока вы их не назвали."
+      }
+    ],
+    "summary_hash": "894a12e90f29b716c112a1ce8950a637aa25cd46aafe8a35102f10b2c5bcd9a7",
+    "text": "Резюме брифа\nЧисло этажей не названо.\nПлощадь дома не названа.\nУчасток не задан.\nСторона входа не названа.\nПомещения (7): Спальня 1: 14 м², Спальня 2: 14 м², Спальня 3: 14 м², Гостиная: 22 м², Кухня: 12 м², Санузел 1: 4,5 м², Санузел 2: 4,5 м².\nОкна: Гостиная — окна больше обычного.\nНе хватает: число этажей, площадь дома или предельное пятно застройки, размеры или контур участка, сторона входа.\nДопущения:\n— Санузлов 2: по одному на 2 спальни, пока вы их не назвали."
+  }
+}

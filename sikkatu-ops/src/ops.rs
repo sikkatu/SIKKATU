@@ -368,11 +368,12 @@ macro_rules! op {
     };
 }
 
-/// The operations of phase 2, in the order of the catalog.
+/// The operations of Sikkatu, in the order of the catalog: those of phase 2 and, from
+/// PR 3.2, the brief and the site (`crate::brief`).
 pub fn all() -> Vec<OpDef> {
     use Effect::*;
     use EffectRule::Fixed;
-    vec![
+    let mut all = vec![
         op!("ops.catalog", Fixed(Read), true, Kind::Catalog, NoArgs),
         op!(
             "project.new",
@@ -438,6 +439,9 @@ pub fn all() -> Vec<OpDef> {
             ModelListArgs
         ),
         op!("out.list", Fixed(Read), true, Kind::Read(out_list), NoArgs),
+    ];
+    all.extend(crate::brief::ops());
+    all.extend([
         op!(
             "verify.all",
             Fixed(Read),
@@ -452,7 +456,8 @@ pub fn all() -> Vec<OpDef> {
             Kind::Write(export_all),
             ExportArgs
         ),
-    ]
+    ]);
+    all
 }
 
 // ---------------------------------------------------------------- project

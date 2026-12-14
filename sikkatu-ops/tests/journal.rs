@@ -104,20 +104,14 @@ struct Probe;
 
 impl Replay for Probe {
     fn replay(&self, line: &Line, model: &mut Project) -> Result<(), String> {
-        let ctx = Ctx {
-            seq: line.seq,
-            ts: line.ts.clone(),
-        };
+        let ctx = Ctx::new(line.seq, line.ts.clone());
         apply(&line.op, &line.args, &ctx, model, false)
     }
 }
 
 /// `probe.hold` and `probe.title` as operations of the registry, for `dispatch`.
 fn as_op(name: &str, args: &Value, ctx: &OpCtx, model: &mut Project) -> Result<Value, CallError> {
-    let c = Ctx {
-        seq: ctx.seq,
-        ts: ctx.ts.clone(),
-    };
+    let c = Ctx::new(ctx.seq, ctx.ts.clone());
     apply(name, args, &c, model, !ctx.replay)
         .map(|_| Value::Null)
         .map_err(|e| CallError::new(CallCode::OpFailed, &[("op", name.into()), ("reason", e)]))

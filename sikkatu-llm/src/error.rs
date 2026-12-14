@@ -75,7 +75,8 @@ impl std::fmt::Display for LlmError {
 impl std::error::Error for LlmError {}
 
 impl LlmError {
-    pub(crate) fn unavailable(reason: impl Into<String>) -> LlmError {
+    /// `Unavailable` with `reason`.
+    pub fn unavailable(reason: impl Into<String>) -> LlmError {
         LlmError::Unavailable {
             reason: reason.into(),
         }

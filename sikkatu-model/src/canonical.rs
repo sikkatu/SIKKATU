@@ -226,8 +226,13 @@ pub fn from_value(value: &Value) -> Result<Project, Issue> {
             let ids = owner_ids(value, &pointer);
             let non_finite =
                 matches!(found, Some(Value::String(s)) if NON_FINITE_MARKERS.contains(&s.as_str()));
+            // A fact of `site` or `brief` without its source has a code of its own.
+            let no_source = reason.starts_with("missing field `source`")
+                && (pointer.starts_with("/site") || pointer.starts_with("/brief"));
             let code = if non_finite {
                 Code::CoordNotFinite
+            } else if no_source {
+                Code::SchemaMissingSource
             } else {
                 Code::SchemaInvalid
             };

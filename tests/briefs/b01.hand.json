@@ -1,0 +1,88 @@
+[
+  {
+    "levels_count": [
+      {
+        "value": 1,
+        "source": {
+          "kind": "user",
+          "quote": "одноэтажный дом"
+        }
+      }
+    ],
+    "entry_side": [
+      {
+        "value": "S",
+        "source": {
+          "kind": "user",
+          "quote": "вход с юга"
+        }
+      }
+    ],
+    "plot": [
+      {
+        "value": {
+          "width_m": 20,
+          "depth_m": 30
+        },
+        "source": {
+          "kind": "user",
+          "quote": "Участок 20 на 30 м"
+        }
+      }
+    ],
+    "total_area_m2": [
+      {
+        "value": 110,
+        "source": {
+          "kind": "user",
+          "quote": "площадью около 110 м²"
+        }
+      }
+    ],
+    "roof": [
+      {
+        "value": {
+          "type": "gable"
+        },
+        "source": {
+          "kind": "user",
+          "quote": "Крыша двускатная"
+        }
+      }
+    ],
+    "rooms": [
+      {
+        "kind": "living",
+        "count": 1,
+        "source": {
+          "kind": "user",
+          "quote": "гостиная"
+        }
+      },
+      {
+        "kind": "kitchen",
+        "count": 1,
+        "source": {
+          "kind": "user",
+          "quote": "кухня"
+        }
+      },
+      {
+        "kind": "bedroom",
+        "count": 2,
+        "source": {
+          "kind": "user",
+          "quote": "две спальни"
+        }
+      },
+      {
+        "kind": "bathroom",
+        "count": 1,
+        "source": {
+          "kind": "user",
+          "quote": "санузел"
+        }
+      }
+    ]
+  }
+]

@@ -19,6 +19,10 @@ pub const PREFIXES: [&str; 25] = [
     "wtp", "otp", "str", "rof", "cmb", "eqp", "net", "seg", "fit", "fxt", "mop",
 ];
 
+/// The id prefixes of the brief that are not elements: assumptions and open questions.
+/// Their counters live in `meta.next_id` too.
+pub const BRIEF_PREFIXES: [&str; 2] = ["as", "q"];
+
 /// Splits `wal-12` into `("wal", 12)`. The prefix is lowercase ASCII letters, the
 /// number has no leading zero and is at least 1.
 pub fn split_id(s: &str) -> Option<(&str, u64)> {

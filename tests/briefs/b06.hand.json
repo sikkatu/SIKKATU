@@ -1,0 +1,58 @@
+[
+  {
+    "total_area_m2": [
+      {
+        "value": 90,
+        "source": {
+          "kind": "user",
+          "quote": "Дом около 90 квадратов"
+        }
+      }
+    ],
+    "rooms": [
+      {
+        "kind": "bedroom",
+        "count": 1,
+        "source": {
+          "kind": "user",
+          "quote": "одна спальня"
+        }
+      },
+      {
+        "kind": "living",
+        "count": 1,
+        "name": "Кухня-гостиная",
+        "glazing": {
+          "to_floor": true,
+          "source": {
+            "kind": "user",
+            "quote": "Из гостиной на террасу — окна в пол"
+          }
+        },
+        "source": {
+          "kind": "user",
+          "quote": "кухня-гостиная"
+        }
+      },
+      {
+        "kind": "terrace",
+        "count": 1,
+        "source": {
+          "kind": "user",
+          "quote": "большая терраса"
+        }
+      }
+    ],
+    "links": [
+      {
+        "a": "terrace",
+        "b": "living",
+        "rel": "must",
+        "source": {
+          "kind": "user",
+          "quote": "Из гостиной на террасу"
+        }
+      }
+    ]
+  }
+]

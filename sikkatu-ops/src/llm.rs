@@ -9,11 +9,14 @@
 //! profile is `llm-unavailable`, and an answer that stays wrong after the repair is
 //! `op-failed` with `llm-invalid-output`: nothing of it is applied.
 
-use std::path::Path;
+use std::cell::RefCell;
+use std::path::{Path, PathBuf};
 
+use schemars::JsonSchema;
+use serde::de::DeserializeOwned;
 use serde_json::{json, Value};
-use sikkatu_llm::{Config, LlmClient, LlmError, Mode};
-use sikkatu_model::{Code, Issue};
+use sikkatu_llm::{Config, LlmClient, LlmError, Mode, Problem, Request, Structured, LLM_JSONL};
+use sikkatu_model::{Code, Issue, Timestamp};
 
 use crate::call::{CallCode, CallError, LlmMode};
 use crate::ops::op_failed;
@@ -49,6 +52,83 @@ pub fn client(
     LlmClient::new(m, root)
         .map(|c| c.with_clock(clock))
         .map_err(|e| call_error("", e))
+}
+
+/// The language model of one call: its mode, the client made on first use, and the
+/// keys of the requests it answered (the journal line records them). An operation
+/// reaches the model only through it.
+pub struct ModelCalls {
+    mode: LlmMode,
+    root: PathBuf,
+    clock: fn() -> Timestamp,
+    client: RefCell<Option<LlmClient>>,
+    /// How many keys of the client are already handed to the line.
+    handed: RefCell<usize>,
+}
+
+impl ModelCalls {
+    pub fn new(mode: LlmMode, root: &Path, clock: fn() -> Timestamp) -> ModelCalls {
+        ModelCalls {
+            mode,
+            root: root.to_path_buf(),
+            clock,
+            client: RefCell::new(None),
+            handed: RefCell::new(0),
+        }
+    }
+
+    /// No model: what every operation that does not call it gets.
+    pub fn off() -> ModelCalls {
+        ModelCalls::new(LlmMode::Off, Path::new(""), crate::util::utc_now)
+    }
+
+    /// The calls of a journal line being repeated: the answers recorded in the
+    /// project's `llm.jsonl` when the line made calls, none otherwise.
+    pub fn for_replay(keys: &[String], root: &Path) -> ModelCalls {
+        let mode = if keys.is_empty() {
+            LlmMode::Off
+        } else {
+            LlmMode::Replay(root.join(LLM_JSONL).to_string_lossy().to_string())
+        };
+        ModelCalls::new(mode, root, crate::util::utc_now)
+    }
+
+    pub fn mode(&self) -> &LlmMode {
+        &self.mode
+    }
+
+    /// The answer to `req` as a `T` (see [`LlmClient::structured`]); a fault of the model
+    /// is the code of a call of `op`.
+    pub fn structured<T>(
+        &self,
+        op: &str,
+        req: Request,
+        check: &dyn Fn(&Value) -> Vec<Problem>,
+    ) -> Result<Structured<T>, CallError>
+    where
+        T: DeserializeOwned + JsonSchema,
+    {
+        let mut slot = self.client.borrow_mut();
+        if slot.is_none() {
+            let clock = self.clock;
+            let c = client(&self.mode, &self.root, move || clock().as_str().to_string())?;
+            *slot = Some(c);
+        }
+        let c = slot.as_mut().expect("made above");
+        c.structured(req, check).map_err(|e| call_error(op, e))
+    }
+
+    /// The keys answered since the last time they were taken.
+    pub fn take_keys(&self) -> Vec<String> {
+        let slot = self.client.borrow();
+        let Some(c) = slot.as_ref() else {
+            return Vec::new();
+        };
+        let mut handed = self.handed.borrow_mut();
+        let keys = c.keys()[*handed..].to_vec();
+        *handed = c.keys().len();
+        keys
+    }
 }
 
 /// The error of a call of `op` for a fault of the model.

@@ -7,6 +7,7 @@
 //! the transaction with crash recovery and snapshots ([`store`]) are only reached
 //! through it.
 
+pub mod brief;
 pub mod call;
 pub mod dispatch;
 pub mod gates;
@@ -30,6 +31,7 @@ pub use gates::{Decision, Policy, GATES_FILE};
 pub use journal::{
     open_line, seal, zero_hash, Actor, Channel, Counts, Effect, Journal, Line, Stats,
 };
+pub use llm::ModelCalls;
 pub use lock::{lock_project, LockMode, LOCK_POLL, LOCK_WAIT};
 pub use registry::{Args, ArgsError, CheckFn, EffectRule, Kind, LlmUse, OpCtx, OpDef, Registry};
 pub use store::{

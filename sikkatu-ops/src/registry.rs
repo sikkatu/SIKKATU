@@ -117,6 +117,8 @@ pub struct OpCtx<'a> {
     pub dry_run: bool,
     /// The line is being repeated after a crash: no file outside the model is touched.
     pub replay: bool,
+    /// The language model of the call (`off` for an operation that does not call it).
+    pub llm: &'a crate::llm::ModelCalls,
 }
 
 impl OpCtx<'_> {

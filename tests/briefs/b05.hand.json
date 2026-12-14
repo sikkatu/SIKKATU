@@ -1,0 +1,54 @@
+[
+  {
+    "levels_count": [
+      {
+        "value": 2,
+        "source": {
+          "kind": "user",
+          "quote": "Дом двухэтажный"
+        }
+      }
+    ],
+    "entry_side": [
+      {
+        "value": "W",
+        "source": {
+          "kind": "user",
+          "quote": "вход с запада"
+        }
+      }
+    ],
+    "plot": [
+      {
+        "value": {
+          "width_m": 15,
+          "depth_m": 25
+        },
+        "source": {
+          "kind": "user",
+          "quote": "Участок 15 на 25"
+        }
+      }
+    ],
+    "roof": [
+      {
+        "value": {
+          "type": "flat"
+        },
+        "source": {
+          "kind": "user",
+          "quote": "с плоской крышей"
+        }
+      }
+    ],
+    "style": [
+      {
+        "value": "современный",
+        "source": {
+          "kind": "user",
+          "quote": "современный"
+        }
+      }
+    ]
+  }
+]

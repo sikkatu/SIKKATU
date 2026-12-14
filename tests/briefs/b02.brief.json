@@ -1,0 +1,291 @@
+{
+  "brief": {
+    "assumptions": [
+      {
+        "id": "as-1",
+        "impact": "high",
+        "source": {
+          "kind": "default",
+          "rule": "brief.setback_mm"
+        },
+        "text": "Отступ дома от границ участка — 2000 мм: вы его не называли, это значение по умолчанию."
+      }
+    ],
+    "entry_side": {
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "дорога и вход с востока"
+      },
+      "value": "E"
+    },
+    "features": [],
+    "levels_count": {
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "Двухэтажный дом"
+      },
+      "value": 2
+    },
+    "open_questions": [],
+    "program": [
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "user",
+            "op": 1,
+            "quote": "На первом этаже гостиная 30 м²"
+          },
+          "value": {
+            "max": 36,
+            "min": 27,
+            "target": 30
+          }
+        },
+        "id": "spc-1",
+        "kind": "living",
+        "level": 0,
+        "name": "Гостиная"
+      },
+      {
+        "adjacent": [
+          {
+            "rel": "prefer",
+            "source": {
+              "kind": "user",
+              "op": 1,
+              "quote": "Кухня рядом с гостиной"
+            },
+            "to": "spc-1"
+          }
+        ],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.kitchen"
+          },
+          "value": {
+            "max": 20,
+            "min": 9,
+            "target": 12
+          }
+        },
+        "id": "spc-2",
+        "kind": "kitchen",
+        "level": 0,
+        "name": "Кухня"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.office"
+          },
+          "value": {
+            "max": 16,
+            "min": 7,
+            "target": 10
+          }
+        },
+        "id": "spc-3",
+        "kind": "office",
+        "level": 0,
+        "name": "Кабинет"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "user",
+            "op": 1,
+            "quote": "на втором этаже три спальни по 15 м²"
+          },
+          "value": {
+            "max": 18,
+            "min": 13.5,
+            "target": 15
+          }
+        },
+        "id": "spc-4",
+        "kind": "bedroom",
+        "level": 1,
+        "name": "Спальня 1"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "user",
+            "op": 1,
+            "quote": "на втором этаже три спальни по 15 м²"
+          },
+          "value": {
+            "max": 18,
+            "min": 13.5,
+            "target": 15
+          }
+        },
+        "id": "spc-5",
+        "kind": "bedroom",
+        "level": 1,
+        "name": "Спальня 2"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "user",
+            "op": 1,
+            "quote": "на втором этаже три спальни по 15 м²"
+          },
+          "value": {
+            "max": 18,
+            "min": 13.5,
+            "target": 15
+          }
+        },
+        "id": "spc-6",
+        "kind": "bedroom",
+        "level": 1,
+        "name": "Спальня 3"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bathroom"
+          },
+          "value": {
+            "max": 8,
+            "min": 3,
+            "target": 4.5
+          }
+        },
+        "id": "spc-7",
+        "kind": "bathroom",
+        "level": 1,
+        "name": "Санузел 1"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bathroom"
+          },
+          "value": {
+            "max": 8,
+            "min": 3,
+            "target": 4.5
+          }
+        },
+        "id": "spc-8",
+        "kind": "bathroom",
+        "level": 1,
+        "name": "Санузел 2"
+      }
+    ],
+    "total_area_m2": {
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "Общая площадь примерно 180 м²"
+      },
+      "value": 180
+    }
+  },
+  "missing": {
+    "blocking": [],
+    "issues": [],
+    "other": [
+      {
+        "field": "roof",
+        "impact": "low",
+        "label": "вид кровли"
+      },
+      {
+        "field": "budget",
+        "impact": "low",
+        "label": "бюджет"
+      }
+    ],
+    "questions": []
+  },
+  "replies": [
+    {
+      "assumptions": [
+        {
+          "id": "as-1",
+          "impact": "high",
+          "text": "Отступ дома от границ участка — 2000 мм: вы его не называли, это значение по умолчанию."
+        }
+      ],
+      "facts_added": [
+        "site.boundary",
+        "site.setbacks",
+        "brief.entry_side",
+        "brief.levels_count",
+        "brief.program",
+        "brief.total_area_m2"
+      ],
+      "not_placed": [],
+      "questions": [],
+      "read_by": "model",
+      "text_blob": "911b08d4cb8b4ade935edb73040279870a93e6cab65e2fecf0c742c8cdaeae7e"
+    }
+  ],
+  "site": {
+    "boundary": {
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "на участке 25 на 40 м"
+      },
+      "value": [
+        [
+          0,
+          0
+        ],
+        [
+          25000,
+          0
+        ],
+        [
+          25000,
+          40000
+        ],
+        [
+          0,
+          40000
+        ]
+      ]
+    },
+    "setbacks": {
+      "source": {
+        "kind": "default",
+        "rule": "brief.setback_mm"
+      },
+      "value": [
+        2000,
+        2000,
+        2000,
+        2000
+      ]
+    }
+  },
+  "summary": {
+    "assumptions": [
+      {
+        "id": "as-1",
+        "impact": "high",
+        "text": "Отступ дома от границ участка — 2000 мм: вы его не называли, это значение по умолчанию."
+      }
+    ],
+    "summary_hash": "f26822f8b4be9a31ec7ab141e9a9b91ac533a011d14451289fac2511cc26f4a8",
+    "text": "Резюме брифа\nЭтажей: 2.\nПлощадь дома: около 180 м².\nУчасток: 25 × 40 м, отступы от границ 2 м.\nВход: с востока.\nПомещения (8): Гостиная: 30 м², Кухня: 12 м², Кабинет: 10 м², Спальня 1: 15 м², Спальня 2: 15 м², Спальня 3: 15 м², Санузел 1: 4,5 м², Санузел 2: 4,5 м².\nЭтаж 1: Гостиная, Кухня, Кабинет.\nЭтаж 2: Спальня 1, Спальня 2, Спальня 3, Санузел 1, Санузел 2.\nРядом: Кухня — Гостиная.\nДопущения:\n— Отступ дома от границ участка — 2000 мм: вы его не называли, это значение по умолчанию."
+  }
+}

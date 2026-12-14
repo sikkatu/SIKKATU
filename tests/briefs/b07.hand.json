@@ -1,0 +1,80 @@
+[
+  {
+    "levels_count": [
+      {
+        "value": 1,
+        "source": {
+          "kind": "user",
+          "quote": "дом одноэтажный"
+        }
+      }
+    ],
+    "entry_side": [
+      {
+        "value": "S",
+        "source": {
+          "kind": "user",
+          "quote": "вход с юга"
+        }
+      }
+    ],
+    "plot": [
+      {
+        "value": {
+          "width_m": 12,
+          "depth_m": 14
+        },
+        "source": {
+          "kind": "user",
+          "quote": "Участок 12 на 14 м"
+        }
+      }
+    ],
+    "rooms": [
+      {
+        "kind": "bedroom",
+        "count": 5,
+        "area_m2": 16,
+        "source": {
+          "kind": "user",
+          "quote": "Пять спален по 16 м²"
+        }
+      },
+      {
+        "kind": "living",
+        "count": 1,
+        "area_m2": 40,
+        "source": {
+          "kind": "user",
+          "quote": "гостиная 40 м²"
+        }
+      },
+      {
+        "kind": "kitchen",
+        "count": 1,
+        "area_m2": 15,
+        "source": {
+          "kind": "user",
+          "quote": "кухня 15 м²"
+        }
+      },
+      {
+        "kind": "bathroom",
+        "count": 2,
+        "source": {
+          "kind": "user",
+          "quote": "две ванные"
+        }
+      },
+      {
+        "kind": "carport",
+        "count": 1,
+        "name": "Гараж",
+        "source": {
+          "kind": "user",
+          "quote": "гараж"
+        }
+      }
+    ]
+  }
+]

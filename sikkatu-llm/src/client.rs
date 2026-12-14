@@ -58,6 +58,8 @@ pub struct LlmClient {
     records: Vec<Record>,
     /// How many records of a key (and, in `live`, of a model) were served.
     served: BTreeMap<String, usize>,
+    /// The keys of the requests answered, in order (the journal line records them).
+    keys: Vec<String>,
     transport: Box<dyn Transport>,
     clock: Clock,
 }
@@ -314,6 +316,7 @@ impl LlmClient {
             config,
             records,
             served: BTreeMap::new(),
+            keys: Vec::new(),
             transport: Box::new(UreqTransport),
             clock: Box::new(utc_now),
         })
@@ -333,6 +336,11 @@ impl LlmClient {
 
     pub fn mode(&self) -> &Mode {
         &self.mode
+    }
+
+    /// The keys of every request this client answered, in order.
+    pub fn keys(&self) -> &[String] {
+        &self.keys
     }
 
     /// The next record of `key` (and of `model`, when given) in call order: the n-th call
@@ -358,6 +366,17 @@ impl LlmClient {
 
     /// One answer to `req` as a record: from the replay file, the cache or the profile.
     fn answer(&mut self, req: &Request, attempt: u8, structured: bool) -> Result<Record, LlmError> {
+        let record = self.answer_once(req, attempt, structured)?;
+        self.keys.push(record.key.clone());
+        Ok(record)
+    }
+
+    fn answer_once(
+        &mut self,
+        req: &Request,
+        attempt: u8,
+        structured: bool,
+    ) -> Result<Record, LlmError> {
         let key = req.key();
         match self.mode.clone() {
             Mode::Off => Err(LlmError::Off),

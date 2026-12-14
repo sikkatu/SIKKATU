@@ -82,7 +82,7 @@ fn bad_fixtures() {
         assert_eq!(r.checks_run, ["schema"], "{name}");
         seen += 1;
     }
-    assert!(seen >= 11, "{seen} spoiled samples");
+    assert!(seen >= 12, "{seen} spoiled samples");
 }
 
 /// A spoiled release: `tests/fixtures/bad/<code>/out/` holds the release of `house-a`

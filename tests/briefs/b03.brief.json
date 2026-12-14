@@ -1,0 +1,273 @@
+{
+  "brief": {
+    "assumptions": [],
+    "entry_side": {
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "въезд с севера"
+      },
+      "value": "N"
+    },
+    "features": [
+      {
+        "source": {
+          "kind": "user",
+          "op": 1,
+          "quote": "хотим бассейн"
+        },
+        "value": "pool"
+      }
+    ],
+    "levels_count": {
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "Дом в два этажа"
+      },
+      "value": 2
+    },
+    "open_questions": [],
+    "program": [
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "user",
+            "op": 1,
+            "quote": "кухня-гостиная 35 м²"
+          },
+          "value": {
+            "max": 42,
+            "min": 31.5,
+            "target": 35
+          }
+        },
+        "id": "spc-1",
+        "kind": "living",
+        "level": "any",
+        "name": "Кухня-гостиная"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bedroom"
+          },
+          "value": {
+            "max": 25,
+            "min": 8,
+            "target": 14
+          }
+        },
+        "id": "spc-2",
+        "kind": "bedroom",
+        "level": "any",
+        "name": "Спальня 1"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bedroom"
+          },
+          "value": {
+            "max": 25,
+            "min": 8,
+            "target": 14
+          }
+        },
+        "id": "spc-3",
+        "kind": "bedroom",
+        "level": "any",
+        "name": "Спальня 2"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bedroom"
+          },
+          "value": {
+            "max": 25,
+            "min": 8,
+            "target": 14
+          }
+        },
+        "id": "spc-4",
+        "kind": "bedroom",
+        "level": "any",
+        "name": "Спальня 3"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.office"
+          },
+          "value": {
+            "max": 16,
+            "min": 7,
+            "target": 10
+          }
+        },
+        "id": "spc-5",
+        "kind": "office",
+        "level": "any",
+        "name": "Кабинет"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bathroom"
+          },
+          "value": {
+            "max": 8,
+            "min": 3,
+            "target": 4.5
+          }
+        },
+        "id": "spc-6",
+        "kind": "bathroom",
+        "level": "any",
+        "name": "Санузел 1"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bathroom"
+          },
+          "value": {
+            "max": 8,
+            "min": 3,
+            "target": 4.5
+          }
+        },
+        "id": "spc-7",
+        "kind": "bathroom",
+        "level": "any",
+        "name": "Санузел 2"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.carport"
+          },
+          "value": {
+            "max": 36,
+            "min": 15,
+            "target": 18
+          }
+        },
+        "id": "spc-8",
+        "kind": "carport",
+        "level": "any",
+        "name": "Навес для машины"
+      }
+    ],
+    "roof": {
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "Плоская крыша"
+      },
+      "value": {
+        "type": "flat"
+      }
+    },
+    "total_area_m2": {
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "около 150 м²"
+      },
+      "value": 150
+    }
+  },
+  "missing": {
+    "blocking": [],
+    "issues": [],
+    "other": [
+      {
+        "field": "budget",
+        "impact": "low",
+        "label": "бюджет"
+      }
+    ],
+    "questions": []
+  },
+  "replies": [
+    {
+      "assumptions": [],
+      "facts_added": [
+        "site.boundary",
+        "site.setbacks",
+        "brief.entry_side",
+        "brief.features",
+        "brief.levels_count",
+        "brief.program",
+        "brief.roof",
+        "brief.total_area_m2"
+      ],
+      "not_placed": [],
+      "questions": [],
+      "read_by": "model",
+      "text_blob": "eda991b00d1fea676bb48c92043d63fddcc68d6b374dc14bed2dd6c429c231bf"
+    }
+  ],
+  "site": {
+    "boundary": {
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "Участок 18х32 м"
+      },
+      "value": [
+        [
+          0,
+          0
+        ],
+        [
+          18000,
+          0
+        ],
+        [
+          18000,
+          32000
+        ],
+        [
+          0,
+          32000
+        ]
+      ]
+    },
+    "setbacks": {
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "отступы от границ 3 м"
+      },
+      "value": [
+        3000,
+        3000,
+        3000,
+        3000
+      ]
+    }
+  },
+  "summary": {
+    "assumptions": [],
+    "summary_hash": "8def62c1a3d352acc2fd301be3cb1891a3873c0c72fe7515e2e1f6cbadc45f90",
+    "text": "Резюме брифа\nЭтажей: 2.\nПлощадь дома: около 150 м².\nУчасток: 18 × 32 м, отступы от границ 3 м.\nВход: с севера.\nПомещения (8): Кухня-гостиная: 35 м², Спальня 1: 14 м², Спальня 2: 14 м², Спальня 3: 14 м², Кабинет: 10 м², Санузел 1: 4,5 м², Санузел 2: 4,5 м², Навес для машины: 18 м².\nКровля: плоская.\nПожелания: бассейн."
+  }
+}

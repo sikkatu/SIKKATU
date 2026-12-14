@@ -1,0 +1,103 @@
+[
+  {
+    "levels_count": [
+      {
+        "value": 2,
+        "source": {
+          "kind": "user",
+          "quote": "Двухэтажный дом"
+        }
+      }
+    ],
+    "entry_side": [
+      {
+        "value": "E",
+        "source": {
+          "kind": "user",
+          "quote": "дорога и вход с востока"
+        }
+      }
+    ],
+    "plot": [
+      {
+        "value": {
+          "width_m": 25,
+          "depth_m": 40
+        },
+        "source": {
+          "kind": "user",
+          "quote": "на участке 25 на 40 м"
+        }
+      }
+    ],
+    "total_area_m2": [
+      {
+        "value": 180,
+        "source": {
+          "kind": "user",
+          "quote": "Общая площадь примерно 180 м²"
+        }
+      }
+    ],
+    "rooms": [
+      {
+        "kind": "living",
+        "count": 1,
+        "floor": 1,
+        "area_m2": 30,
+        "source": {
+          "kind": "user",
+          "quote": "На первом этаже гостиная 30 м²"
+        }
+      },
+      {
+        "kind": "kitchen",
+        "count": 1,
+        "floor": 1,
+        "source": {
+          "kind": "user",
+          "quote": "кухня"
+        }
+      },
+      {
+        "kind": "office",
+        "count": 1,
+        "floor": 1,
+        "source": {
+          "kind": "user",
+          "quote": "кабинет"
+        }
+      },
+      {
+        "kind": "bedroom",
+        "count": 3,
+        "floor": 2,
+        "area_m2": 15,
+        "source": {
+          "kind": "user",
+          "quote": "на втором этаже три спальни по 15 м²"
+        }
+      },
+      {
+        "kind": "bathroom",
+        "count": 2,
+        "floor": 2,
+        "source": {
+          "kind": "user",
+          "quote": "две ванные"
+        }
+      }
+    ],
+    "links": [
+      {
+        "a": "kitchen",
+        "b": "living",
+        "rel": "prefer",
+        "source": {
+          "kind": "user",
+          "quote": "Кухня рядом с гостиной"
+        }
+      }
+    ]
+  }
+]
