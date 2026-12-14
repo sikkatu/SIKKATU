@@ -1,0 +1,458 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! The `sikkatu` binary: short commands from the registry, `@FILE` and `@@`, who makes a
+//! call, the confirmation in the terminal, and the same reply through `dispatch` and
+//! through the command line.
+//!
+//! Calls run with stdin from `/dev/null` and stdout into a pipe, so they are the agent's.
+//! A terminal is given by `script` (util-linux), which runs the command in a
+//! pseudo-terminal.
+
+use std::fs;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+
+use serde_json::{json, Value};
+use sikkatu_cli::{flags_of, op_help, short_command};
+use sikkatu_model::{from_json_str, Project};
+use sikkatu_ops::{dispatch, Actor, Call, CallCode, Channel, Env, Journal, Line, Registry, Store};
+
+fn bin() -> &'static str {
+    env!("CARGO_BIN_EXE_sikkatu")
+}
+
+fn repo() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("..")
+}
+
+fn house_a() -> Project {
+    let p = repo().join("tests/fixtures/house-a/project.json");
+    from_json_str(&fs::read_to_string(p).unwrap()).unwrap()
+}
+
+/// house-a with its first journal line.
+fn project(dir: &Path) {
+    Store::create(dir, &house_a()).unwrap();
+    let (code, out) = run(&["model", "summary", "--project", path(dir)], &[], None);
+    assert_eq!(code, 0, "{out}");
+}
+
+fn path(p: &Path) -> &str {
+    p.to_str().unwrap()
+}
+
+fn lines(dir: &Path) -> Vec<Line> {
+    Journal::new(dir).lines().unwrap()
+}
+
+/// Runs the binary with a pipe for stdout; returns the exit code and stdout.
+fn run(args: &[&str], env: &[(&str, &str)], stdin: Option<&str>) -> (i32, String) {
+    let mut c = Command::new(bin());
+    c.args(args)
+        .env_remove("SIKKATU_AS_AGENT")
+        .env_remove("SIKKATU_PROJECT")
+        .stdin(if stdin.is_some() {
+            Stdio::piped()
+        } else {
+            Stdio::null()
+        })
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    for (k, v) in env {
+        c.env(k, v);
+    }
+    let mut child = c.spawn().unwrap();
+    if let Some(s) = stdin {
+        child.stdin.take().unwrap().write_all(s.as_bytes()).unwrap();
+    }
+    let o = child.wait_with_output().unwrap();
+    (
+        o.status.code().unwrap_or(-1),
+        String::from_utf8_lossy(&o.stdout).to_string(),
+    )
+}
+
+fn quote(s: &str) -> String {
+    format!("'{}'", s.replace('\'', r"'\''"))
+}
+
+/// Runs the binary in a pseudo-terminal (`script`); `input` is typed into it.
+fn pty(args: &[&str], env: &[(&str, &str)], input: Option<&str>) -> (i32, String) {
+    let line: Vec<String> = std::iter::once(bin())
+        .chain(args.iter().copied())
+        .map(quote)
+        .collect();
+    let mut c = Command::new("script");
+    c.args(["-q", "-e", "-c", &line.join(" "), "/dev/null"])
+        .env_remove("SIKKATU_AS_AGENT")
+        .env_remove("SIKKATU_PROJECT")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    for (k, v) in env {
+        c.env(k, v);
+    }
+    let mut child = c
+        .spawn()
+        .expect("script (util-linux) gives the tests a terminal");
+    {
+        let mut stdin = child.stdin.take().unwrap();
+        if let Some(s) = input {
+            stdin.write_all(s.as_bytes()).unwrap();
+        }
+    }
+    let o = child.wait_with_output().unwrap();
+    (
+        o.status.code().unwrap_or(-1),
+        String::from_utf8_lossy(&o.stdout).replace('\r', ""),
+    )
+}
+
+fn reply(out: &str) -> Value {
+    let line = out
+        .lines()
+        .find(|l| l.starts_with('{'))
+        .unwrap_or_else(|| panic!("no JSON in: {out}"));
+    serde_json::from_str(line).unwrap()
+}
+
+fn cli_text(key: &str) -> String {
+    let all: Value =
+        serde_json::from_str(&fs::read_to_string(repo().join("data/messages_ru.json")).unwrap())
+            .unwrap();
+    all["cli"][key].as_str().unwrap().to_string()
+}
+
+fn copy_dir(from: &Path, to: &Path) {
+    fs::create_dir_all(to).unwrap();
+    for e in fs::read_dir(from).unwrap() {
+        let e = e.unwrap();
+        let target = to.join(e.file_name());
+        if e.file_type().unwrap().is_dir() {
+            copy_dir(&e.path(), &target);
+        } else {
+            fs::copy(e.path(), target).unwrap();
+        }
+    }
+}
+
+// ------------------------------------------------------------------ short commands
+
+#[test]
+fn short_commands_match_registry() {
+    for op in Registry::standard().ops() {
+        let help = op_help(op);
+        let (flags, objects) = flags_of(op);
+        let schema = (op.schema)();
+        for name in schema["properties"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .map(|p| p.0)
+        {
+            let flag = format!("--{}", name.replace('_', "-"));
+            if flags.iter().any(|f| &f.field == name) {
+                assert!(help.contains(&flag), "{}: no {flag} in\n{help}", op.name);
+            } else {
+                assert!(objects.contains(name), "{}: {name}", op.name);
+                assert!(help.contains(name.as_str()), "{}: {name}", op.name);
+            }
+        }
+        let cmd = short_command(op.name);
+        let mut args: Vec<&str> = cmd.split(' ').collect();
+        args.push("--help");
+        let (code, out) = run(&args, &[], None);
+        assert_eq!((code, out.as_str()), (0, help.as_str()), "{}", op.name);
+    }
+
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("p");
+    project(&p);
+    // `@FILE` reads the value from a file.
+    let file = d.path().join("pointer.txt");
+    fs::write(&file, "/meta/title").unwrap();
+    let at = format!("@{}", path(&file));
+    let (code, out) = run(
+        &["model", "get", "--project", path(&p), "--pointer", &at],
+        &[],
+        None,
+    );
+    assert_eq!(code, 0, "{out}");
+    assert_eq!(reply(&out)["result"]["value"], json!(house_a().meta.title));
+    // `@@` is a literal `@`: the refused arguments are journaled as given.
+    let (code, out) = run(
+        &["model", "get", "--project", path(&p), "--pointer", "@@x"],
+        &[],
+        None,
+    );
+    assert_eq!(code, 2, "{out}");
+    assert_eq!(reply(&out)["error"]["code"], "bad-args");
+    assert_eq!(lines(&p).last().unwrap().args, json!({"pointer": "@x"}));
+    // `--args` from a file and from stdin.
+    let args_file = d.path().join("args.json");
+    fs::write(&args_file, r#"{"limit": 2}"#).unwrap();
+    let at = format!("@{}", path(&args_file));
+    let (code, out) = run(
+        &["call", "ops.log", "--project", path(&p), "--args", &at],
+        &[],
+        None,
+    );
+    assert_eq!(code, 0, "{out}");
+    assert_eq!(reply(&out)["result"]["lines"].as_array().unwrap().len(), 2);
+    let (code, out) = run(
+        &["call", "ops.log", "--project", path(&p), "--args", "-"],
+        &[],
+        Some(r#"{"limit": 1}"#),
+    );
+    assert_eq!(code, 0, "{out}");
+    assert_eq!(reply(&out)["result"]["lines"].as_array().unwrap().len(), 1);
+    // The project from the current directory, then from SIKKATU_PROJECT.
+    let (code, out) = run(&["ops", "verify"], &[("SIKKATU_PROJECT", path(&p))], None);
+    assert_eq!(code, 0, "{out}");
+    let o = Command::new(bin())
+        .args(["ops", "verify"])
+        .current_dir(&p)
+        .env_remove("SIKKATU_PROJECT")
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stdout));
+}
+
+#[test]
+fn catalog_from_the_binary() {
+    let names: Vec<&str> = Registry::standard().ops().iter().map(|o| o.name).collect();
+    let (code, out) = run(&["call", "ops.catalog", "--json"], &[], None);
+    assert_eq!(code, 0, "{out}");
+    let listed: Vec<String> = reply(&out)["result"]["ops"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|o| o["op"].as_str().unwrap().to_string())
+        .collect();
+    assert_eq!(listed, names);
+    // In a terminal: one line per operation, with its description.
+    let (code, out) = pty(&["ops", "catalog"], &[], None);
+    assert_eq!(code, 0, "{out}");
+    for op in Registry::standard().ops() {
+        let desc = sikkatu_ops::op_description(op.name).unwrap();
+        assert!(
+            out.lines()
+                .any(|l| l.contains(&format!("{} ", op.name)) && l.contains(desc)),
+            "{} in\n{out}",
+            op.name
+        );
+    }
+}
+
+// ------------------------------------------------------------------ who makes a call
+
+#[test]
+fn actor_not_settable() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("p");
+    project(&p);
+    let actor = |p: &Path| lines(p).last().unwrap().actor;
+    // Without a terminal no variable makes the call a user's.
+    let (code, _) = run(
+        &["model", "summary", "--project", path(&p)],
+        &[("SIKKATU_AS_AGENT", "0"), ("SIKKATU_ACTOR", "user")],
+        None,
+    );
+    assert_eq!((code, actor(&p)), (0, Actor::Agent));
+    // No flag sets it either: the command is refused before the project is opened.
+    let before = lines(&p).len();
+    let (code, out) = run(
+        &["model", "summary", "--project", path(&p), "--actor", "user"],
+        &[],
+        None,
+    );
+    assert_eq!(code, 2);
+    assert_eq!(reply(&out)["error"]["data"]["reason"], "cli-flag-unknown");
+    assert_eq!(lines(&p).len(), before);
+    // Nor an argument.
+    let (code, out) = run(
+        &[
+            "call",
+            "model.summary",
+            "--project",
+            path(&p),
+            "--args",
+            r#"{"actor": "user"}"#,
+        ],
+        &[],
+        None,
+    );
+    assert_eq!(code, 2);
+    assert_eq!(reply(&out)["error"]["code"], "bad-args");
+    assert_eq!(actor(&p), Actor::Agent);
+    // Nor a field of the call.
+    let e = Call::parse(r#"{"op": "model.summary", "actor": "user"}"#).unwrap_err();
+    assert_eq!(e.code, CallCode::BadRequest);
+    // In a terminal the call is the user's, and --as-agent or SIKKATU_AS_AGENT=1 lower it.
+    let summary = ["model", "summary", "--project", path(&p)];
+    let (code, out) = pty(&summary, &[], None);
+    assert_eq!((code, actor(&p)), (0, Actor::User), "{out}");
+    let mut lowered = summary.to_vec();
+    lowered.push("--as-agent");
+    let (code, _) = pty(&lowered, &[], None);
+    assert_eq!((code, actor(&p)), (0, Actor::Agent));
+    let (code, _) = pty(&summary, &[("SIKKATU_AS_AGENT", "1")], None);
+    assert_eq!((code, actor(&p)), (0, Actor::Agent));
+}
+
+#[test]
+fn cli_actor_pipe() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("p");
+    project(&p);
+    // Into a pipe the call is the agent's: an irreversible operation is refused.
+    let (code, out) = run(
+        &[
+            "call",
+            "project.delete",
+            "--project",
+            path(&p),
+            "--reason",
+            "gone",
+        ],
+        &[],
+        None,
+    );
+    assert_eq!(code, 4, "{out}");
+    assert_eq!(reply(&out)["error"]["code"], "gate-blocked");
+    assert!(p.join("project.json").exists());
+    // In a terminal with --json the reply is JSON and the call stays the user's.
+    let (code, out) = pty(
+        &["model", "summary", "--project", path(&p), "--json"],
+        &[],
+        None,
+    );
+    assert_eq!(code, 0, "{out}");
+    assert_eq!(reply(&out)["op"], "model.summary");
+    assert_eq!(lines(&p).last().unwrap().actor, Actor::User);
+}
+
+#[test]
+fn confirmation_phrase_from_the_terminal() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("house");
+    project(&p);
+    let phrase = cli_text("phrase_irreversible").replace("{name}", "house");
+    let del = [
+        "project",
+        "delete",
+        "--project",
+        path(&p),
+        "--reason",
+        "gone",
+        "--json",
+    ];
+    let (code, out) = pty(&del, &[], Some("no\n"));
+    assert_eq!(code, 4, "{out}");
+    assert_eq!(reply(&out)["error"]["data"]["reason"], "confirm-declined");
+    assert!(p.join("project.json").exists());
+    let (code, out) = pty(&del, &[], Some(&format!("{phrase}\n")));
+    assert_eq!(code, 0, "{out}");
+    assert!(out.contains(&phrase), "the phrase is shown: {out}");
+    assert!(!p.exists());
+}
+
+// ------------------------------------------------------------------ the same reply
+
+#[test]
+fn same_reply_all_channels() {
+    let d = tempfile::tempdir().unwrap();
+    let template = d.path().join("template");
+    project(&template);
+    let calls: Vec<(&str, Value, Option<&str>)> = vec![
+        ("ops.catalog", json!({}), None),
+        ("model.summary", json!({}), None),
+        ("model.get", json!({"id": "wal-1"}), None),
+        ("model.list", json!({"kind": "wal", "limit": 5}), None),
+        ("ops.verify", json!({}), None),
+        ("ops.log", json!({"limit": 500}), None),
+        ("project.delete", json!({}), Some("gone")),
+        ("no.such", json!({}), None),
+    ];
+    // Without a terminal both are the agent's on the command line.
+    let env = Env::new(Actor::Agent, Channel::Cli);
+    for (i, (op, args, reason)) in calls.iter().enumerate() {
+        let (a, b) = (
+            d.path().join(format!("a{i}")),
+            d.path().join(format!("b{i}")),
+        );
+        copy_dir(&template, &a);
+        copy_dir(&template, &b);
+        let mut c = Call::new(op);
+        c.args = args.clone();
+        c.project = Some(path(&a).to_string());
+        c.reason = reason.map(str::to_string);
+        let mut direct: Value = serde_json::from_str(&dispatch(&c, &env).to_json()).unwrap();
+        let args_text = args.to_string();
+        let mut cli = vec![
+            "call",
+            op,
+            "--project",
+            path(&b),
+            "--args",
+            &args_text,
+            "--json",
+        ];
+        if let Some(r) = reason {
+            cli.extend(["--reason", r]);
+        }
+        let (code, out) = run(&cli, &[], None);
+        let mut through_cli = reply(&out);
+        for r in [&mut direct, &mut through_cli] {
+            r.as_object_mut().unwrap().remove("timing_ms");
+        }
+        assert_eq!(through_cli, direct, "{op}");
+        let expected = if direct["ok"] == true {
+            0
+        } else {
+            CallCode::parse(direct["error"]["code"].as_str().unwrap())
+                .unwrap()
+                .exit_code()
+        };
+        assert_eq!(code, expected, "{op}");
+    }
+}
+
+// ------------------------------------------------------------------ output and exit codes
+
+#[test]
+fn terminal_output_is_russian_and_json_is_one_line() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("p");
+    project(&p);
+    let (code, out) = pty(&["ops", "verify", "--project", path(&p)], &[], None);
+    assert_eq!(code, 0);
+    let head = cli_text("ok")
+        .replace("{op}", "ops.verify")
+        .replace("{seq}", &lines(&p).last().unwrap().seq.to_string());
+    assert!(out.starts_with(&head), "{out}");
+    let (code, out) = pty(
+        &["ops", "log", "--project", path(&p), "--limit", "500"],
+        &[],
+        None,
+    );
+    assert_eq!(code, 2);
+    let failed = cli_text("failed").replace("{op}", "ops.log");
+    assert!(
+        out.starts_with(failed.split("{message}").next().unwrap()),
+        "{out}"
+    );
+    let (code, out) = run(&["ops", "verify", "--project", path(&p)], &[], None);
+    assert_eq!(code, 0);
+    assert_eq!(out.lines().count(), 1);
+    reply(&out);
+    let (code, out) = run(&["no", "such"], &[], None);
+    assert_eq!(
+        (code, reply(&out)["error"]["code"].clone()),
+        (2, json!("unknown-op"))
+    );
+    let (code, out) = run(&[], &[], None);
+    assert_eq!(code, 0);
+    assert!(out.contains("sikkatu ops log"), "{out}");
+}

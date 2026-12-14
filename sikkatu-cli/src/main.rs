@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! CLI entry point placeholder; the real command surface arrives in PR 2.3.
+//! The `sikkatu` binary: every command becomes one call of `dispatch`.
 
 fn main() {
-    eprintln!("sikkatu: CLI arrives in PR 2.3");
-    std::process::exit(2);
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    std::process::exit(sikkatu_cli::main_with(&args));
 }

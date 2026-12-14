@@ -1,0 +1,811 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! The command line of Sikkatu. Every command becomes one `Call` handed to
+//! `sikkatu_ops::dispatch`; the command line only reads its input, sets `actor` and
+//! `channel` from its environment and shows the `Reply`.
+//!
+//! ```text
+//! sikkatu call OP [--project DIR] [--args JSON|@FILE|-] [--reason TEXT] [--llm MODE]
+//!                 [--dry-run] [--json] [--as-agent]
+//! sikkatu GROUP ACTION [--field-name VALUE ...] [the same flags]
+//! sikkatu verify | export | fork DIR        (verify.all, export.all, project.fork)
+//! ```
+//!
+//! * A short command `GROUP ACTION` is the operation `GROUP.ACTION` (a dash in the action
+//!   is an underscore). Its flags come from the JSON Schema of the arguments: every
+//!   top-level field of a scalar type is `--field-name` (underscores become dashes);
+//!   objects and arrays go through `--args`. A value that starts with `@` is read from that
+//!   file; `@@` stands for a literal `@`.
+//! * The project is `--project`, else the current directory when it holds
+//!   `project.json`, else `SIKKATU_PROJECT`.
+//! * `actor` is `user` only when stdin and stdout are terminals; `--as-agent` and
+//!   `SIKKATU_AS_AGENT=1` lower it, nothing raises it. Only a `user` call gets the terminal
+//!   (`/dev/tty`) for a confirmation phrase.
+//! * Output: in a terminal the reply in Russian (texts of `data/messages_ru.json`, object
+//!   `cli`); otherwise, or with `--json`, one line of JSON. A call longer than 5 s prints a
+//!   line every 5 s to stderr. The exit code is the reply's.
+
+use std::fs::{File, OpenOptions};
+use std::io::{self, BufRead, BufReader, IsTerminal, Read, Write};
+use std::path::{Path, PathBuf};
+use std::sync::{mpsc, OnceLock};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use serde_json::{Map, Value};
+use sikkatu_ops::{
+    dispatch, op_description, Actor, Call, CallCode, CallError, Effect, Env, OpDef, Registry,
+    Reply, Terminal,
+};
+
+/// How often a running call shows that it is still running.
+pub const PROGRESS_EVERY: Duration = Duration::from_secs(5);
+
+// ---------------------------------------------------------------- texts
+
+fn texts() -> &'static Map<String, Value> {
+    static T: OnceLock<Map<String, Value>> = OnceLock::new();
+    T.get_or_init(|| {
+        let all: Value = serde_json::from_str(include_str!("../../data/messages_ru.json"))
+            .expect("data/messages_ru.json is JSON");
+        all["cli"]
+            .as_object()
+            .cloned()
+            .expect("data/messages_ru.json has the object cli")
+    })
+}
+
+/// The text `key` of the command line with `{name}` parameters filled in.
+pub fn text(key: &str, params: &[(&str, &str)]) -> String {
+    let mut s = texts()
+        .get(key)
+        .and_then(Value::as_str)
+        .unwrap_or(key)
+        .to_string();
+    for (k, v) in params {
+        s = s.replace(&format!("{{{k}}}"), v);
+    }
+    s
+}
+
+// ---------------------------------------------------------------- flags from the schema
+
+/// The type of a value given on the command line.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Scalar {
+    Text,
+    Integer,
+    Number,
+    Flag,
+}
+
+impl Scalar {
+    fn text_key(self) -> &'static str {
+        match self {
+            Scalar::Text => "kind_string",
+            Scalar::Integer => "kind_integer",
+            Scalar::Number => "kind_number",
+            Scalar::Flag => "kind_boolean",
+        }
+    }
+}
+
+fn kind_of_type(t: &str) -> Option<Scalar> {
+    match t {
+        "string" => Some(Scalar::Text),
+        "integer" => Some(Scalar::Integer),
+        "number" => Some(Scalar::Number),
+        "boolean" => Some(Scalar::Flag),
+        _ => None,
+    }
+}
+
+fn is_null(s: &Value) -> bool {
+    s.get("type").and_then(Value::as_str) == Some("null")
+}
+
+/// The scalar type of the schema `s` (inside the schema `root`), or none for an
+/// object, an array or anything unclear.
+fn scalar_of(root: &Value, s: &Value, depth: u32) -> Option<Scalar> {
+    if depth > 8 {
+        return None;
+    }
+    if let Some(r) = s.get("$ref").and_then(Value::as_str) {
+        let name = r.strip_prefix("#/$defs/")?;
+        return scalar_of(root, root.get("$defs")?.get(name)?, depth + 1);
+    }
+    for key in ["anyOf", "oneOf"] {
+        if let Some(list) = s.get(key).and_then(Value::as_array) {
+            let kinds: Vec<Option<Scalar>> = list
+                .iter()
+                .filter(|b| !is_null(b))
+                .map(|b| scalar_of(root, b, depth + 1))
+                .collect();
+            let first = *kinds.first()?;
+            return if kinds.iter().all(|k| *k == first) {
+                first
+            } else {
+                None
+            };
+        }
+    }
+    if let Some(values) = s.get("enum").and_then(Value::as_array) {
+        if values.iter().all(Value::is_string) {
+            return Some(Scalar::Text);
+        }
+    }
+    if s.get("const").is_some_and(Value::is_string) {
+        return Some(Scalar::Text);
+    }
+    match s.get("type") {
+        Some(Value::String(t)) => kind_of_type(t),
+        Some(Value::Array(ts)) => {
+            let ts: Vec<&str> = ts
+                .iter()
+                .filter_map(Value::as_str)
+                .filter(|t| *t != "null")
+                .collect();
+            match ts.as_slice() {
+                [one] => kind_of_type(one),
+                _ => None,
+            }
+        }
+        _ => None,
+    }
+}
+
+/// One flag of a short command.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FieldFlag {
+    /// `--` and the field name with dashes.
+    pub flag: String,
+    /// The field of the arguments.
+    pub field: String,
+    pub kind: Scalar,
+    pub required: bool,
+    pub default: Option<Value>,
+}
+
+/// The flags of an operation, and the fields that only `--args` can give.
+pub fn flags_of(op: &OpDef) -> (Vec<FieldFlag>, Vec<String>) {
+    let schema = (op.schema)();
+    let required: Vec<&str> = schema["required"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
+    let mut flags = Vec::new();
+    let mut objects = Vec::new();
+    for (name, prop) in schema["properties"].as_object().into_iter().flatten() {
+        match scalar_of(&schema, prop, 0) {
+            Some(kind) => flags.push(FieldFlag {
+                flag: format!("--{}", name.replace('_', "-")),
+                field: name.clone(),
+                kind,
+                required: required.contains(&name.as_str()),
+                default: prop.get("default").cloned(),
+            }),
+            None => objects.push(name.clone()),
+        }
+    }
+    (flags, objects)
+}
+
+// ---------------------------------------------------------------- help
+
+/// The short command of an operation: `ops.log` is `ops log`.
+pub fn short_command(op: &str) -> String {
+    op.replacen('.', " ", 1)
+}
+
+fn effect_text(op: &OpDef) -> String {
+    op.effect.catalog_text()
+}
+
+/// The help of the whole program: how to call it and every operation.
+pub fn general_help(registry: &Registry) -> String {
+    let mut out = text("usage", &[]);
+    out.push('\n');
+    for op in registry.ops() {
+        out.push_str(&text(
+            "command_line",
+            &[
+                ("command", &short_command(op.name)),
+                ("description", op_description(op.name).unwrap_or("")),
+            ],
+        ));
+        out.push('\n');
+    }
+    out
+}
+
+/// The help of one operation: its description, effect and flags.
+pub fn op_help(op: &OpDef) -> String {
+    let mut out = text(
+        "op_header",
+        &[
+            ("command", &short_command(op.name)),
+            ("op", op.name),
+            ("description", op_description(op.name).unwrap_or("")),
+        ],
+    );
+    out.push('\n');
+    let agent = text(if op.agent { "agent_yes" } else { "agent_no" }, &[]);
+    out.push_str(&text(
+        "op_effect",
+        &[("effect", &effect_text(op)), ("agent", &agent)],
+    ));
+    out.push('\n');
+    let (flags, objects) = flags_of(op);
+    out.push_str(&text("flags", &[]));
+    out.push('\n');
+    if flags.is_empty() {
+        out.push_str(&text("no_flags", &[]));
+        out.push('\n');
+    }
+    for f in &flags {
+        let note = if f.required {
+            text("note_required", &[])
+        } else if let Some(d) = &f.default {
+            text("note_default", &[("value", &d.to_string())])
+        } else {
+            String::new()
+        };
+        out.push_str(&format!(
+            "  {} {}{}\n",
+            f.flag,
+            text(f.kind.text_key(), &[]),
+            note
+        ));
+    }
+    if !objects.is_empty() {
+        out.push_str(&text("object_fields", &[("fields", &objects.join(", "))]));
+        out.push('\n');
+    }
+    out.push_str(&text("common", &[]));
+    out.push('\n');
+    out
+}
+
+// ---------------------------------------------------------------- parsing
+
+/// A command ready to run.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Request {
+    pub call: Call,
+    /// `--json`: print the reply as JSON even in a terminal.
+    pub json: bool,
+    /// `--as-agent`.
+    pub as_agent: bool,
+}
+
+/// What the command line asks for.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Command {
+    Help(String),
+    Run(Request),
+}
+
+/// What parsing reads besides the arguments.
+pub struct Context<'a> {
+    pub cwd: PathBuf,
+    /// `SIKKATU_PROJECT`.
+    pub env_project: Option<String>,
+    pub stdin: &'a mut dyn Read,
+}
+
+/// A command line that is not understood: the operation, when known, and a
+/// `bad-request` (or `unknown-op`).
+pub type ParseError = (String, CallError);
+
+fn usage(op: &str, reason: &str, params: &[(&str, String)]) -> ParseError {
+    (
+        op.to_string(),
+        CallError::with_reason(CallCode::BadRequest, reason, params),
+    )
+}
+
+fn read_file(op: &str, path: &str) -> Result<String, ParseError> {
+    std::fs::read_to_string(path).map_err(|_| usage(op, "cli-file", &[("file", path.into())]))
+}
+
+/// A value of `kind` from the command line: `@FILE` is read from the file, `@@` stands for
+/// a literal `@`. A value that does not parse as its type stays text, and `dispatch`
+/// answers `bad-args` naming the field.
+fn value_of(op: &str, raw: &str, kind: Scalar) -> Result<Value, ParseError> {
+    let text = if let Some(rest) = raw.strip_prefix("@@") {
+        format!("@{rest}")
+    } else if let Some(path) = raw.strip_prefix('@') {
+        read_file(op, path)?
+    } else {
+        raw.to_string()
+    };
+    let t = text.trim();
+    Ok(match kind {
+        Scalar::Text => Value::String(text),
+        Scalar::Integer => t
+            .parse::<i64>()
+            .map(Value::from)
+            .or_else(|_| t.parse::<u64>().map(Value::from))
+            .unwrap_or(Value::String(text)),
+        Scalar::Number => t
+            .parse::<f64>()
+            .ok()
+            .and_then(serde_json::Number::from_f64)
+            .map(Value::Number)
+            .unwrap_or(Value::String(text)),
+        Scalar::Flag => match t {
+            "true" => Value::Bool(true),
+            "false" => Value::Bool(false),
+            _ => Value::String(text),
+        },
+    })
+}
+
+/// Parses the arguments of the program (without its name).
+pub fn parse(
+    args: &[String],
+    registry: &Registry,
+    ctx: &mut Context,
+) -> Result<Command, ParseError> {
+    let first = args.first().map(String::as_str);
+    if matches!(first, None | Some("-h" | "--help" | "help")) {
+        return Ok(Command::Help(general_help(registry)));
+    }
+    let first = first.unwrap_or_default();
+    // The operation, the rest of the arguments, whether field flags are taken, and the
+    // arguments a shortcut gives itself.
+    let (op_name, rest, short, mut args_obj) = match first {
+        "call" => {
+            let op = args
+                .get(1)
+                .filter(|a| !a.starts_with('-'))
+                .ok_or_else(|| usage("", "cli-op-missing", &[]))?;
+            (op.clone(), &args[2..], false, Map::new())
+        }
+        "verify" => ("verify.all".to_string(), &args[1..], true, Map::new()),
+        "export" => ("export.all".to_string(), &args[1..], true, Map::new()),
+        "fork" => {
+            let dir = args
+                .get(1)
+                .filter(|a| !a.starts_with('-'))
+                .ok_or_else(|| usage("project.fork", "cli-fork-dir", &[]))?;
+            let mut m = Map::new();
+            m.insert("to".into(), Value::String(dir.clone()));
+            ("project.fork".to_string(), &args[2..], true, m)
+        }
+        group => {
+            let action = args
+                .get(1)
+                .filter(|a| !a.starts_with('-'))
+                .ok_or_else(|| usage("", "cli-command-unknown", &[("command", group.into())]))?;
+            let op = format!("{group}.{}", action.replace('-', "_"));
+            (op, &args[2..], true, Map::new())
+        }
+    };
+    let op_def = registry.get(&op_name);
+    if short && op_def.is_none() {
+        return Err((
+            op_name.clone(),
+            CallError::new(CallCode::UnknownOp, &[("op", op_name)]),
+        ));
+    }
+    let (fields, _) = op_def.map(flags_of).unwrap_or_default();
+
+    let mut call = Call::new(&op_name);
+    let mut json = false;
+    let mut as_agent = false;
+    let mut given_args: Option<Value> = None;
+    let mut i = 0;
+    while i < rest.len() {
+        let flag = rest[i].as_str();
+        let value = |i: usize| {
+            rest.get(i + 1)
+                .cloned()
+                .ok_or_else(|| usage(&op_name, "cli-flag-value", &[("flag", flag.into())]))
+        };
+        match flag {
+            "-h" | "--help" => {
+                return match op_def {
+                    Some(op) => Ok(Command::Help(op_help(op))),
+                    None => Err((
+                        op_name.clone(),
+                        CallError::new(CallCode::UnknownOp, &[("op", op_name.clone())]),
+                    )),
+                }
+            }
+            "--json" => json = true,
+            "--as-agent" => as_agent = true,
+            "--dry-run" => call.dry_run = true,
+            "--project" => {
+                call.project = Some(value(i)?);
+                i += 1;
+            }
+            "--reason" => {
+                call.reason = Some(value(i)?);
+                i += 1;
+            }
+            "--llm" => {
+                call.llm = Some(value(i)?);
+                i += 1;
+            }
+            "--args" => {
+                let raw = value(i)?;
+                let text = if raw == "-" {
+                    let mut s = String::new();
+                    ctx.stdin
+                        .read_to_string(&mut s)
+                        .map_err(|_| usage(&op_name, "cli-stdin", &[]))?;
+                    s
+                } else if let Some(path) = raw.strip_prefix('@') {
+                    read_file(&op_name, path)?
+                } else {
+                    raw
+                };
+                let v: Value = serde_json::from_str(&text)
+                    .map_err(|_| usage(&op_name, "cli-args-json", &[]))?;
+                given_args = Some(v);
+                i += 1;
+            }
+            _ => {
+                let field = if short {
+                    fields.iter().find(|f| f.flag == flag)
+                } else {
+                    None
+                };
+                let Some(f) = field else {
+                    return Err(usage(
+                        &op_name,
+                        "cli-flag-unknown",
+                        &[("flag", flag.into())],
+                    ));
+                };
+                let next = rest.get(i + 1).map(String::as_str);
+                if f.kind == Scalar::Flag && next.is_none_or(|n| n.starts_with("--")) {
+                    args_obj.insert(f.field.clone(), Value::Bool(true));
+                } else {
+                    let raw = value(i)?;
+                    args_obj.insert(f.field.clone(), value_of(&op_name, &raw, f.kind)?);
+                    i += 1;
+                }
+            }
+        }
+        i += 1;
+    }
+
+    // A field named `reason` (operations whose arguments keep the reason) takes the
+    // reason of the call unless it was given itself.
+    if let (Some(r), true) = (&call.reason, fields.iter().any(|f| f.field == "reason")) {
+        args_obj
+            .entry("reason".to_string())
+            .or_insert_with(|| Value::String(r.clone()));
+    }
+    call.args = match given_args {
+        Some(Value::Object(mut m)) => {
+            m.extend(args_obj);
+            Value::Object(m)
+        }
+        Some(other) if args_obj.is_empty() => other,
+        Some(_) => return Err(usage(&op_name, "args-not-object", &[])),
+        None => Value::Object(args_obj),
+    };
+    if call.project.is_none() {
+        call.project = if ctx.cwd.join("project.json").is_file() {
+            Some(ctx.cwd.display().to_string())
+        } else {
+            ctx.env_project.clone().filter(|p| !p.is_empty())
+        };
+    }
+    Ok(Command::Run(Request {
+        call,
+        json,
+        as_agent,
+    }))
+}
+
+// ---------------------------------------------------------------- output
+
+fn severity_word(s: &str) -> String {
+    text(&format!("severity_{s}"), &[])
+}
+
+fn render_issues(issues: &[Value], out: &mut String) {
+    if issues.is_empty() {
+        return;
+    }
+    let count = |s: &str| issues.iter().filter(|i| i["severity"] == s).count();
+    out.push_str(&text(
+        "issues",
+        &[
+            ("errors", &count("error").to_string()),
+            ("warnings", &count("warning").to_string()),
+        ],
+    ));
+    out.push('\n');
+    for i in issues {
+        out.push_str(&format!(
+            "  {} {}: {}\n",
+            severity_word(i["severity"].as_str().unwrap_or("")),
+            i["code"].as_str().unwrap_or(""),
+            i["message"].as_str().unwrap_or("")
+        ));
+        if let Some(h) = i["hint"].as_str().filter(|h| !h.is_empty()) {
+            out.push_str(&format!("    {h}\n"));
+        }
+    }
+}
+
+/// The reply in Russian, as a terminal shows it.
+pub fn render(reply: &Reply) -> String {
+    let v = serde_json::to_value(reply).expect("a reply is JSON");
+    let op = v["op"].as_str().unwrap_or("");
+    let mut out = String::new();
+    if reply.ok {
+        let head = if reply.dry_run == Some(true) {
+            text("dry_run", &[("op", op)])
+        } else if let Some(seq) = reply.seq {
+            text("ok", &[("op", op), ("seq", &seq.to_string())])
+        } else {
+            text("ok_no_seq", &[("op", op)])
+        };
+        out.push_str(&head);
+        out.push('\n');
+        let result = &v["result"];
+        if op == "ops.catalog" {
+            for o in result["ops"].as_array().into_iter().flatten() {
+                out.push_str(&text(
+                    "catalog_line",
+                    &[
+                        ("op", o["op"].as_str().unwrap_or("")),
+                        ("description", o["description"].as_str().unwrap_or("")),
+                        ("effect", o["effect"].as_str().unwrap_or("")),
+                    ],
+                ));
+                out.push('\n');
+            }
+        } else if !result.is_null() {
+            out.push_str(&serde_json::to_string_pretty(result).unwrap_or_default());
+            out.push('\n');
+        }
+        render_issues(v["issues"].as_array().map_or(&[], Vec::as_slice), &mut out);
+    } else {
+        let e = &v["error"];
+        out.push_str(&text(
+            "failed",
+            &[("op", op), ("message", e["message"].as_str().unwrap_or(""))],
+        ));
+        out.push('\n');
+        render_issues(e["issues"].as_array().map_or(&[], Vec::as_slice), &mut out);
+    }
+    out
+}
+
+/// Runs `f`, telling `sink` every `every` that `op` is still running.
+pub fn with_progress<T>(
+    op: &str,
+    every: Duration,
+    mut sink: impl FnMut(String) + Send + 'static,
+    f: impl FnOnce() -> T,
+) -> T {
+    let (tx, rx) = mpsc::channel::<()>();
+    let op = op.to_string();
+    let start = Instant::now();
+    let ticker = thread::spawn(move || {
+        while let Err(mpsc::RecvTimeoutError::Timeout) = rx.recv_timeout(every) {
+            let secs = start.elapsed().as_secs().to_string();
+            sink(text("progress", &[("op", &op), ("secs", &secs)]));
+        }
+    });
+    let out = f();
+    drop(tx);
+    let _ = ticker.join();
+    out
+}
+
+// ---------------------------------------------------------------- the terminal
+
+/// The terminal of a `user` call: the confirmation phrase is read from `/dev/tty`.
+pub struct Tty {
+    file: File,
+}
+
+impl Tty {
+    /// `/dev/tty`, when this process has one.
+    pub fn open() -> Option<Tty> {
+        OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open("/dev/tty")
+            .ok()
+            .map(|file| Tty { file })
+    }
+}
+
+/// The name of the project directory, as the confirmation phrase uses it.
+pub fn project_name(project: &Path) -> String {
+    let p = project
+        .canonicalize()
+        .unwrap_or_else(|_| project.to_path_buf());
+    p.file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_else(|| p.display().to_string())
+}
+
+/// The phrase that confirms a call with `effect` on `project`.
+pub fn confirm_phrase(effect: Effect, project: &Path) -> String {
+    let key = if effect == Effect::Irreversible {
+        "phrase_irreversible"
+    } else {
+        "phrase_destructive"
+    };
+    text(key, &[("name", &project_name(project))])
+}
+
+impl Terminal for Tty {
+    fn confirm(&self, op: &str, effect: Effect, project: &Path) -> bool {
+        let phrase = confirm_phrase(effect, project);
+        let what_key = if effect == Effect::Irreversible {
+            "confirm_irreversible"
+        } else {
+            "confirm_destructive"
+        };
+        let what = text(
+            what_key,
+            &[
+                ("op", op),
+                ("description", op_description(op).unwrap_or("")),
+                ("project", &project.display().to_string()),
+            ],
+        );
+        let ask = text("confirm_ask", &[("phrase", &phrase)]);
+        let mut w = &self.file;
+        if writeln!(w, "{what}\n{ask}").is_err() {
+            return false;
+        }
+        let mut line = String::new();
+        if BufReader::new(&self.file).read_line(&mut line).is_err() {
+            return false;
+        }
+        line.trim_end_matches(['\n', '\r']) == phrase
+    }
+}
+
+// ---------------------------------------------------------------- the program
+
+/// Runs the program with `args` (without its name); returns the exit code.
+pub fn main_with(args: &[String]) -> i32 {
+    let json_out = args.iter().any(|a| a == "--json") || !io::stdout().is_terminal();
+    let mut stdin = io::stdin();
+    let mut ctx = Context {
+        cwd: std::env::current_dir().unwrap_or_default(),
+        env_project: std::env::var("SIKKATU_PROJECT").ok(),
+        stdin: &mut stdin,
+    };
+    let reply = match parse(args, Registry::standard(), &mut ctx) {
+        Ok(Command::Help(h)) => {
+            print!("{h}");
+            return 0;
+        }
+        Ok(Command::Run(r)) => {
+            let mut env = Env::cli(r.as_agent);
+            let tty = if env.actor == Actor::User {
+                Tty::open()
+            } else {
+                None
+            };
+            env.terminal = tty.as_ref().map(|t| t as &dyn Terminal);
+            with_progress(
+                &r.call.op,
+                PROGRESS_EVERY,
+                |line| eprintln!("{line}"),
+                || dispatch(&r.call, &env),
+            )
+        }
+        Err((op, e)) => Reply::failure(&op, e),
+    };
+    let out = if json_out {
+        format!("{}\n", reply.to_json())
+    } else {
+        render(&reply)
+    };
+    let mut stdout = io::stdout().lock();
+    let _ = stdout.write_all(out.as_bytes());
+    let _ = stdout.flush();
+    reply.exit_code()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn parse_args(args: &[&str]) -> Result<Command, ParseError> {
+        let args: Vec<String> = args.iter().map(|s| s.to_string()).collect();
+        let mut stdin = io::empty();
+        let mut ctx = Context {
+            cwd: PathBuf::from("/nonexistent"),
+            env_project: Some("/env/project".into()),
+            stdin: &mut stdin,
+        };
+        parse(&args, Registry::standard(), &mut ctx)
+    }
+
+    fn call_of(args: &[&str]) -> Call {
+        match parse_args(args).unwrap() {
+            Command::Run(r) => r.call,
+            Command::Help(h) => panic!("help: {h}"),
+        }
+    }
+
+    #[test]
+    fn short_commands_take_typed_flags() {
+        let c = call_of(&["ops", "log", "--limit", "5", "--from", "2"]);
+        assert_eq!(c.op, "ops.log");
+        assert_eq!(c.args, serde_json::json!({"limit": 5, "from": 2}));
+        assert_eq!(c.project.as_deref(), Some("/env/project"));
+        let c = call_of(&[
+            "model",
+            "list",
+            "--kind",
+            "wal",
+            "--level",
+            "lvl-1",
+            "--project",
+            "p",
+        ]);
+        assert_eq!(c.args, serde_json::json!({"kind": "wal", "level": "lvl-1"}));
+        assert_eq!(c.project.as_deref(), Some("p"));
+        // A value that is not a number stays text, for dispatch to refuse with its field.
+        let c = call_of(&["ops", "log", "--limit", "many"]);
+        assert_eq!(c.args, serde_json::json!({"limit": "many"}));
+        let c = call_of(&["call", "ops.log", "--args", r#"{"limit": 3}"#, "--dry-run"]);
+        assert_eq!(
+            (c.args.clone(), c.dry_run),
+            (serde_json::json!({"limit": 3}), true)
+        );
+        let c = call_of(&["model", "get", "--pointer", "@@x"]);
+        assert_eq!(c.args, serde_json::json!({"pointer": "@x"}));
+    }
+
+    #[test]
+    fn what_is_not_understood_is_a_bad_request() {
+        for (args, reason) in [
+            (vec!["call"], "cli-op-missing"),
+            (vec!["ops"], "cli-command-unknown"),
+            (vec!["ops", "log", "--limit"], "cli-flag-value"),
+            (vec!["ops", "log", "--actor", "user"], "cli-flag-unknown"),
+            (vec!["call", "ops.log", "--limit", "5"], "cli-flag-unknown"),
+            (vec!["call", "ops.log", "--args", "{"], "cli-args-json"),
+            (vec!["fork"], "cli-fork-dir"),
+        ] {
+            let (_, e) = parse_args(&args).unwrap_err();
+            assert_eq!(e.code, CallCode::BadRequest, "{args:?}");
+            assert_eq!(e.data["reason"], reason, "{args:?}");
+            assert!(!e.message.contains('{'), "{}", e.message);
+        }
+        let (op, e) = parse_args(&["no", "such"]).unwrap_err();
+        assert_eq!((op.as_str(), e.code), ("no.such", CallCode::UnknownOp));
+        assert!(matches!(parse_args(&[]).unwrap(), Command::Help(_)));
+        assert!(matches!(
+            parse_args(&["ops", "log", "--help"]).unwrap(),
+            Command::Help(_)
+        ));
+    }
+
+    #[test]
+    fn progress_ticks_while_the_call_runs() {
+        let (tx, rx) = mpsc::channel();
+        let n = with_progress(
+            "ops.log",
+            Duration::from_millis(20),
+            move |l| tx.send(l).unwrap(),
+            || {
+                thread::sleep(Duration::from_millis(110));
+                7
+            },
+        );
+        assert_eq!(n, 7);
+        let lines: Vec<String> = rx.try_iter().collect();
+        assert!(lines.len() >= 3, "{lines:?}");
+        assert!(lines[0].contains("ops.log"));
+    }
+}

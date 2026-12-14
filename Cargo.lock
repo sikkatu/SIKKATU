@@ -1761,6 +1761,12 @@ dependencies = [
 [[package]]
 name = "sikkatu-cli"
 version = "0.0.0"
+dependencies = [
+ "serde_json",
+ "sikkatu-model",
+ "sikkatu-ops",
+ "tempfile",
+]
 
 [[package]]
 name = "sikkatu-design"
