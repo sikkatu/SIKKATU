@@ -912,11 +912,22 @@ impl<'p> Writer<'p> {
         let (dx, dy) = (bx - ax, by - ay);
         let len = (dx * dx + dy * dy).sqrt();
         let place = self.place(Some(pl), [ax, ay, 0.0], Some(UP), Some([dx, dy, 0.0]));
-        let axis_line = self.polyline2(&[[0.0, 0.0], [len, 0.0]], false);
+        // The body stops at the columns and under the beam or slab above (`extent`);
+        // a wall cut under part of its length is one vertical extrusion per part.
+        let pieces = crate::extent::wall_pieces(self.p, w);
+        let (start, end) = match (pieces.first(), pieces.last()) {
+            (Some(f), Some(l)) => (f.from_mm, l.to_mm),
+            _ => (0.0, len),
+        };
+        let axis_line = self.polyline2(&[[start, 0.0], [end, 0.0]], false);
         let axis = self.rep(self.axis_ctx, "Axis", "Curve2D", &[axis_line]);
-        let profile = self.rect(len / 2.0, 0.0, len, thickness, None);
-        let solid = self.extrude(profile, mm(w.height_mm.0), None);
-        let body = self.rep(self.body_ctx, "Body", "SweptSolid", &[solid]);
+        let mut solids = Vec::new();
+        for piece in &pieces {
+            let run = piece.to_mm - piece.from_mm;
+            let profile = self.rect(piece.from_mm + run / 2.0, 0.0, run, thickness, None);
+            solids.push(self.extrude(profile, mm(piece.height_mm), None));
+        }
+        let body = self.rep(self.body_ctx, "Body", "SweptSolid", &solids);
         let shape = self.shape(&[axis, body]);
         let e = self.occ(
             table::IFCWALL,

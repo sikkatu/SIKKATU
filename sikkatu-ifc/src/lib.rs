@@ -5,7 +5,8 @@
 //! project: one product per element, its `GlobalId` from its id, its id and origin in
 //! the property set `SKT_Element`, the common property set of its class, its material
 //! (a layer set for a wall, a profile set for a column, a beam or a pile). The table
-//! "element -> class" is [`ifc_map`]. Bars arrive with phase 5, quantities with the
+//! "element -> class" is [`ifc_map`]; the body of a wall stops at the columns and under
+//! the beam or slab above it ([`extent`]). Bars arrive with phase 5, quantities with the
 //! schedules; the analysis model is not written.
 //!
 //! [`expected`] and [`read_census`] count products per class and their `GlobalId`s,
@@ -13,9 +14,11 @@
 //! against the other.
 
 pub mod census;
+pub mod extent;
 pub mod ifc_map;
 mod writer;
 
 pub use census::{census_of, expected, mismatch_issue, read_census, Census};
+pub use extent::{wall_pieces, Piece};
 pub use ifc_map::{guid, planned, Planned};
 pub use writer::{build, export, schema, IfcError, IfcOptions, Rebar};
