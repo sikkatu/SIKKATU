@@ -1,6 +1,6 @@
 # SIKKATU — Project Status
 
-Overall estimated progress: 18.4%
+Overall estimated progress: 19.4%
 Current stage: Phase 2
 Development status: Active development
 
@@ -10,7 +10,7 @@ SIKKATU is an open-source engineering software project under active development.
 
 The initial repository infrastructure has been established, and the first technical prototypes have been implemented and tested.
 
-Estimated overall project completion: 18.4%.
+Estimated overall project completion: 19.4%.
 
 This is an indicative estimate of implementation progress against the planned project scope.
 
@@ -20,7 +20,7 @@ This is an indicative estimate of implementation progress against the planned pr
 | --- | --- | --- |
 | 0 | Platform Validation and Technical Prototypes | 100% |
 | 1 | Model and Journal | 100% |
-| 2 | Core Application Foundation | 54% |
+| 2 | Core Application Foundation | 67% |
 | 3 | Architectural Design | 0% |
 | 4 | Structural Analysis | 0% |
 | 5 | Reinforcement and Quantities | 0% |
@@ -89,7 +89,7 @@ Phase 1 is complete.
 
 ## Phase 2 — Core Application Foundation
 
-Estimated completion: 54%
+Estimated completion: 67%
 
 Phase 2 contains six work items: the SikkatuCAD core as a library, the operation registry, the command line, the verification core, IFC export and the check of exported models by the SikkatuCAD core.
 
@@ -98,7 +98,7 @@ Phase 2 contains six work items: the SikkatuCAD core as a library, the operation
 | 2.1 | SikkatuCAD core as a library without JNI | Completed |
 | 2.2 | Operation registry, dispatch and effect gates | Completed |
 | 2.3 | Command line | Completed |
-| 2.4 | Verification core | In progress |
+| 2.4 | Verification core | Completed |
 | 2.5 | IFC export | Not started |
 | 2.6 | Check of exported models by the SikkatuCAD core | Not started |
 
@@ -107,7 +107,7 @@ Phase 2 contains six work items: the SikkatuCAD core as a library, the operation
 - The SikkatuCAD core (release 1.3.3) links into Sikkatu as a library without JNI behind an optional build feature; it builds and answers inside the process on x86_64 and on ARM64 (in CI and on the tablet).
 - Every call goes through one entrance with the operation registry, the effect gates and the journal: the operations of phase 2 (catalog, project, journal, model and release reading) work on x86_64 in CI and on ARM64 on the tablet, including dry runs that write nothing.
 - The `sikkatu` command line works on top of that entrance: short commands built from the operation registry, Russian output in a terminal and JSON otherwise, a confirmation phrase in the terminal for irreversible operations; checked on x86_64 in CI and on ARM64 on the tablet.
-- The verification core runs every check through one suite with `schema` as its gate: `sikkatu verify` (`verify.all`) answers with the checks that ran and those that did not, the findings and what was not verified; a rule pack of norms loads only when every rule names its source; checked on x86_64 in CI, the tablet run is still to come.
+- The verification core runs every check through one suite with `schema` as its gate: `sikkatu verify` (`verify.all`) answers with the checks that ran and those that did not, the findings and what was not verified; a rule pack of norms loads only when every rule names its source; checked on x86_64 in CI and on ARM64 on the tablet.
 
 Phase 2 is not yet complete.
 
