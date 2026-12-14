@@ -1,2 +1,6 @@
-per_type={"Arc": 1, "Circle": 1, "Line": 1, "LwPolyline": 1, "MText": 1, "Text": 1}
-layers=["0", "SKT_WALLS", "SKT_TEXT"]
+model_space={"Arc": 1, "Circle": 1, "Dimension": 1, "Hatch": 2, "Insert": 2, "Line": 2, "LwPolyline": 2, "MText": 1, "Table": 1, "Text": 3}
+model_space_layers={"AXIS": 1, "COL": 2, "DIM": 1, "FRAME": 1, "HATCH-CUT": 1, "TEXT": 4, "TITLE": 1, "WALL": 4, "WALL-CUT": 1}
+block_COL_MARK={"Line": 2, "LwPolyline": 1}
+layout_A3={"Text": 1, "Viewport": 2}
+layers=["0:Continuous", "WALL:Continuous", "TEXT:Continuous", "AXIS:SKT_DASHDOT", "WALL-CUT:Continuous", "HATCH-CUT:Continuous", "COL:Continuous", "DIM:Continuous", "FRAME:Continuous", "TITLE:Continuous"]
+line_types=["Continuous", "ByLayer", "ByBlock", "SKT_DASHDOT"] text_styles=["Standard", "SKT"] dim_styles=["Standard", "SKT_DIM"] insunits=4

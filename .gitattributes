@@ -1,0 +1,3 @@
+# DXF files keep their CRLF line ends byte for byte (the S-DXF sheet is compared
+# byte for byte), so git diffs and patches them as binary.
+*.dxf binary
