@@ -1,6 +1,6 @@
 # SIKKATU — Project Status
 
-Overall estimated progress: 20.8%
+Overall estimated progress: 21.2%
 Current stage: Phase 2
 Development status: Active development
 
@@ -10,7 +10,7 @@ SIKKATU is an open-source engineering software project under active development.
 
 The initial repository infrastructure has been established, and the first technical prototypes have been implemented and tested.
 
-Estimated overall project completion: 20.8%.
+Estimated overall project completion: 21.2%.
 
 This is an indicative estimate of implementation progress against the planned project scope.
 
@@ -20,7 +20,7 @@ This is an indicative estimate of implementation progress against the planned pr
 | --- | --- | --- |
 | 0 | Platform Validation and Technical Prototypes | 100% |
 | 1 | Model and Journal | 100% |
-| 2 | Core Application Foundation | 83% |
+| 2 | Core Application Foundation | 88% |
 | 3 | Architectural Design | 0% |
 | 4 | Structural Analysis | 0% |
 | 5 | Reinforcement and Quantities | 0% |
@@ -89,7 +89,7 @@ Phase 1 is complete.
 
 ## Phase 2 — Core Application Foundation
 
-Estimated completion: 83%
+Estimated completion: 88%
 
 Phase 2 contains six work items: the SikkatuCAD core as a library, the operation registry, the command line, the verification core, IFC export and the check of exported models by the SikkatuCAD core.
 
@@ -100,7 +100,7 @@ Phase 2 contains six work items: the SikkatuCAD core as a library, the operation
 | 2.3 | Command line | Completed |
 | 2.4 | Verification core | Completed |
 | 2.5 | IFC export | Completed |
-| 2.6 | Check of exported models by the SikkatuCAD core | Not started |
+| 2.6 | Check of exported models by the SikkatuCAD core | In progress |
 
 ### Verified Results
 
@@ -109,6 +109,7 @@ Phase 2 contains six work items: the SikkatuCAD core as a library, the operation
 - The `sikkatu` command line works on top of that entrance: short commands built from the operation registry, Russian output in a terminal and JSON otherwise, a confirmation phrase in the terminal for irreversible operations; checked on x86_64 in CI and on ARM64 on the tablet.
 - The verification core runs every check through one suite with `schema` as its gate: `sikkatu verify` (`verify.all`) answers with the checks that ran and those that did not, the findings and what was not verified; a rule pack of norms loads only when every rule names its source; checked on x86_64 in CI and on ARM64 on the tablet.
 - `sikkatu export` writes the model as IFC4 into `out/model.ifc` with its `manifest.json`: walls with doors and windows, rooms, slabs, the roof, the stair, columns, beams, pile caps, grade beams and piles, each with a GlobalId that stays the same through every rebuild and its Sikkatu id; the file is read back and checked against the model before it replaces `out/`, a model with errors is not released, and a crash in the middle never leaves a half-written `out/`; checked on x86_64 in CI and on ARM64 on the tablet, and the file opens in SikkatuCAD.
+- The release is checked a second way, by the SikkatuCAD core: `sikkatu export` and `sikkatu verify` ask it to build every element of the IFC file, through its `cadtool` or inside the process, and a release with an element the core cannot build is not made; without the core the release is made and the answer says the file was not checked by it. Wall bodies now end at the faces of the columns and under the beams. Checked on x86_64 in CI; the tablet run is still to come.
 
 Phase 2 is not yet complete.
 
