@@ -1,6 +1,6 @@
 # SIKKATU — Project Status
 
-Overall estimated progress: 22.6%
+Overall estimated progress: 23.6%
 Current stage: Phase 3
 Development status: Active development
 
@@ -10,7 +10,7 @@ SIKKATU is an open-source engineering software project under active development.
 
 The initial repository infrastructure has been established, and the first technical prototypes have been implemented and tested.
 
-Estimated overall project completion: 22.6%.
+Estimated overall project completion: 23.6%.
 
 This is an indicative estimate of implementation progress against the planned project scope.
 
@@ -21,7 +21,7 @@ This is an indicative estimate of implementation progress against the planned pr
 | 0 | Platform Validation and Technical Prototypes | 100% |
 | 1 | Model and Journal | 100% |
 | 2 | Core Application Foundation | 100% |
-| 3 | Architectural Design | 4% |
+| 3 | Architectural Design | 14% |
 | 4 | Structural Analysis | 0% |
 | 5 | Reinforcement and Quantities | 0% |
 | 6 | Engineering Analysis and Documentation | 0% |
@@ -115,13 +115,13 @@ Phase 2 is complete.
 
 ## Phase 3 — Architectural Design
 
-Estimated completion: 4%
+Estimated completion: 14%
 
 Phase 3 contains seven work items: the language model client, the brief and the site, the sketch and the boreholes, the core of the plan generator, its openings, stairs, roof and editing, the agent with its dialogue and safeguards, and the plan taken from the user's own sketch.
 
 | PR | Work item | Status |
 | --- | --- | --- |
-| 3.1 | Language model client | In progress |
+| 3.1 | Language model client | Completed |
 | 3.2 | Brief and site | Not started |
 | 3.3 | Sketch and boreholes | Not started |
 | 3.4 | Plan generator: core | Not started |
@@ -131,7 +131,7 @@ Phase 3 contains seven work items: the language model client, the brief and the 
 
 ### Verified Results
 
-- The language model client answers in three modes: live from a profile (sikkatu or an OpenAI-compatible server, also one on the user's own machine), from a file of recorded answers, or not at all; every live answer is recorded and the same request is answered again from the record. An answer is taken only when it matches its full JSON schema and its quotes are in the user's words, with one repair, otherwise nothing of it is applied; the API key never leaves its header, and plain HTTP goes only to the user's own machine. Checked on x86_64 in CI; the tablet run is still to come.
+- The language model client answers in three modes: live from a profile (sikkatu or an OpenAI-compatible server, also one on the user's own machine), from a file of recorded answers, or not at all; every live answer is recorded and the same request is answered again from the record. An answer is taken only when it matches its full JSON schema and its quotes are in the user's words, with one repair, otherwise nothing of it is applied; the API key never leaves its header, and plain HTTP goes only to the user's own machine. Checked on x86_64 in CI and on ARM64 on the tablet, where the client reaches the sikkatu API over TLS.
 
 Phase 3 is not yet complete.
 
