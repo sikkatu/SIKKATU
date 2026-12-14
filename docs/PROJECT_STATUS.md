@@ -1,6 +1,6 @@
 # SIKKATU — Project Status
 
-Overall estimated progress: 13.2%
+Overall estimated progress: 15.3%
 Current stage: Phase 2
 Development status: Active development
 
@@ -10,7 +10,7 @@ SIKKATU is an open-source engineering software project under active development.
 
 The initial repository infrastructure has been established, and the first technical prototypes have been implemented and tested.
 
-Estimated overall project completion: 13.2%.
+Estimated overall project completion: 15.3%.
 
 This is an indicative estimate of implementation progress against the planned project scope.
 
@@ -18,9 +18,9 @@ This is an indicative estimate of implementation progress against the planned pr
 
 | Phase | Name | Progress |
 | --- | --- | --- |
-| 0 | Platform Validation and Technical Prototypes | 88% |
+| 0 | Platform Validation and Technical Prototypes | 100% |
 | 1 | Model and Journal | 100% |
-| 2 | Core Application Foundation | 4% |
+| 2 | Core Application Foundation | 17% |
 | 3 | Architectural Design | 0% |
 | 4 | Structural Analysis | 0% |
 | 5 | Reinforcement and Quantities | 0% |
@@ -32,7 +32,7 @@ Phase percentages represent estimated completion within each phase. The overall 
 
 ## Phase 0 — Platform Validation and Technical Prototypes
 
-Estimated completion: 88%
+Estimated completion: 100%
 
 Phase 0 contains six independent technical validation work items.
 
@@ -40,7 +40,7 @@ Phase 0 contains six independent technical validation work items.
 | --- | --- | --- |
 | 0.1 | Platform validation | Completed |
 | 0.2 | Geometry prototype | Completed |
-| 0.3 | Drawing interoperability | Partially completed |
+| 0.3 | Drawing interoperability | Completed |
 | 0.4 | IFC interoperability | Completed |
 | 0.5 | Structural calculation validation | Completed |
 | 0.6 | Application integration validation | Completed |
@@ -54,14 +54,14 @@ Phase 0 contains six independent technical validation work items.
 - Cross-platform test outputs matched byte-for-byte.
 - Initial DXF writing and read-back implemented.
 - Basic drawing entities, text and layers tested.
-- The full test sheet (hatches, a dimension, a block, a table, a paper layout at 1:50, a line type, the link to the model) is written, read back and read by the SikkatuCAD core in CI; the check on the tablet screen is still to come.
+- The full test sheet (hatches, a dimension, a block, a table, a paper layout at 1:50, a line type, the link to the model) is written, read back and read by the SikkatuCAD core in CI; checked on the tablet screen as well.
 - IFC writing and reading validated on a two-storey house model with 5,227 reinforcing bars.
 - IFC files matched byte-for-byte between x86_64 and ARM64 and opened in SikkatuCAD on the tablet.
 - Structural solver validated on the tablet: reference beams, frames, springs, pile caps and modal analysis match hand calculations; all acceptance checks pass on ARM64.
 - Solver results are byte-for-byte repeatable; the ARM64 solver build is published once and pinned by checksum.
 - Operit integration verified on the tablet: the assistant reaches the designer over local HTTP (the main route), MCP and the terminal, with Cyrillic intact, long operations as jobs, file locks in the Linux environment and files delivered to SikkatuCAD.
 
-Phase 0 is not yet complete.
+Phase 0 is complete.
 
 ## Phase 1 — Model and Journal
 
@@ -89,13 +89,13 @@ Phase 1 is complete.
 
 ## Phase 2 — Core Application Foundation
 
-Estimated completion: 4%
+Estimated completion: 17%
 
 Phase 2 contains six work items: the SikkatuCAD core as a library, the operation registry, the command line, the verification core, IFC export and the check of exported models by the SikkatuCAD core.
 
 | PR | Work item | Status |
 | --- | --- | --- |
-| 2.1 | SikkatuCAD core as a library without JNI | In progress |
+| 2.1 | SikkatuCAD core as a library without JNI | Completed |
 | 2.2 | Operation registry, dispatch and effect gates | Not started |
 | 2.3 | Command line | Not started |
 | 2.4 | Verification core | Not started |
@@ -104,7 +104,7 @@ Phase 2 contains six work items: the SikkatuCAD core as a library, the operation
 
 ### Verified Results
 
-- The SikkatuCAD core (release 1.3.3) links into Sikkatu as a library without JNI behind an optional build feature; it builds and answers inside the process on x86_64; the ARM64 checks in CI and on the tablet are still to come.
+- The SikkatuCAD core (release 1.3.3) links into Sikkatu as a library without JNI behind an optional build feature; it builds and answers inside the process on x86_64 and on ARM64 (in CI and on the tablet).
 
 Phase 2 is not yet complete.
 
