@@ -37,7 +37,7 @@ pub const LLM_FILE: &str = "inputs/local/llm.json";
 pub enum Format {
     /// `POST {url}/v1/messages`, the key in `x-api-key`.
     #[serde(rename = "anthropic")]
-    sikkatu,
+    Messages,
     /// `POST {url}/chat/completions`, the key as a bearer token.
     #[serde(rename = "openai-compatible")]
     OpenAiCompatible,
@@ -215,7 +215,7 @@ impl Profile {
         match self.format {
             Format::OpenAiCompatible => true,
             // Dates compare as text.
-            Format::sikkatu => self.anthropic_version().as_str() < "2026-10-21",
+            Format::Messages => self.anthropic_version().as_str() < "2026-10-21",
         }
     }
 
@@ -267,7 +267,7 @@ mod tests {
         .unwrap();
         let (name, p) = c.active().unwrap();
         assert_eq!(name, "api");
-        assert_eq!(p.format, Format::sikkatu);
+        assert_eq!(p.format, Format::Messages);
         assert!(p.sends_temperature());
         let mut later = p.clone();
         later.anthropic_version = Some("2026-10-21".into());

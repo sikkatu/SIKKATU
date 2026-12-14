@@ -210,7 +210,7 @@ fn wire(
         body.insert("temperature".into(), json!(req.temperature));
     }
     let url = match profile.format {
-        Format::sikkatu => {
+        Format::Messages => {
             if let Some(k) = key {
                 headers.push(("x-api-key".into(), k.to_string()));
             }
@@ -255,7 +255,7 @@ fn read_answer(format: Format, body: &str) -> Result<(String, Usage), String> {
         .map_err(|_| "the answer of the profile is not JSON".to_string())?;
     let n = |x: &Value| x.as_u64().unwrap_or(0);
     match format {
-        Format::sikkatu => {
+        Format::Messages => {
             let blocks = v["content"].as_array().ok_or("the answer has no content")?;
             let text: String = blocks
                 .iter()
