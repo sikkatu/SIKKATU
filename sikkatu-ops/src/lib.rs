@@ -1,22 +1,37 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Operation registry, dispatch, gates, journal, transactions and project lock.
 //!
-//! PR 1.4 brings the journal ([`journal`]), the project lock ([`lock`]), the
-//! transaction with crash recovery and snapshots ([`store`]) and the call codes
-//! ([`call`]). The registry, dispatch and gates arrive in PR 2.2.
+//! Every interface turns its input into a [`Call`] and hands it to [`dispatch`], which
+//! answers with a [`Reply`]: the registry ([`registry`], operations in [`ops`]), the
+//! effect gates ([`gates`]), the project lock ([`lock`]), the journal ([`journal`]) and
+//! the transaction with crash recovery and snapshots ([`store`]) are only reached
+//! through it.
 
 pub mod call;
+pub mod dispatch;
+pub mod gates;
 pub mod journal;
 pub mod lock;
+pub mod ops;
+pub mod registry;
 pub mod store;
 pub mod util;
 
-pub use call::{reason_text, CallCode, CallError};
+pub use call::{
+    op_description, reason_text, Call, CallCode, CallError, LlmMode, Reply, ReplyStats,
+};
+pub use dispatch::{
+    cli_actor, dispatch, dispatch_with, random_uuid, Env, RegistryReplay, Terminal,
+};
+pub use gates::{Decision, Policy, GATES_FILE};
 pub use journal::{
     open_line, seal, zero_hash, Actor, Channel, Counts, Effect, Journal, Line, Stats,
 };
 pub use lock::{lock_project, LockMode, LOCK_POLL, LOCK_WAIT};
-pub use store::{Call, Ctx, Done, Repairs, Replay, Store, Work, EXTERNAL_EDIT, SNAPSHOTS_KEPT};
+pub use registry::{Args, ArgsError, EffectRule, Kind, LlmUse, OpCtx, OpDef, Registry};
+pub use store::{
+    Ctx, Done, Invocation, Opened, Repairs, Replay, Store, Work, EXTERNAL_EDIT, SNAPSHOTS_KEPT,
+};
 pub use util::utc_now;
 
 /// Current project phase; read by `cargo xtask refs-check` to decide which

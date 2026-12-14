@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! The journal, the transaction and the project lock, driven by probe operations that
-//! live only in this file (the catalog of operations arrives later).
+//! live only in this file. `lock_two_processes` goes through `dispatch`, the probe
+//! operations added to the registry; the other tests drive the store directly.
 //!
 //! Tests that crash or race run this same test binary again as child processes: the
 //! ignored test `child` reads its steps from the variable `SIKKATU_TEST_CHILD`. A child
@@ -17,8 +18,9 @@ use serde_json::{json, Value};
 use sikkatu_model::{from_value, Origin, Project, Timestamp, Title, Uuid};
 use sikkatu_ops::util::timestamp_from_unix;
 use sikkatu_ops::{
-    Actor, Call, CallCode, CallError, Channel, Ctx, Done, Effect, Journal, Line, Replay, Store,
-    Work, EXTERNAL_EDIT, LOCK_WAIT, SNAPSHOTS_KEPT,
+    dispatch_with, Actor, ArgsError, Call, CallCode, CallError, Channel, Ctx, Done, Effect,
+    EffectRule, Env, Invocation, Journal, Kind, Line, LlmUse, OpCtx, OpDef, Registry, Replay,
+    Store, Work, EXTERNAL_EDIT, LOCK_WAIT, SNAPSHOTS_KEPT,
 };
 
 // ------------------------------------------------------------------ probe operations
@@ -110,6 +112,50 @@ impl Replay for Probe {
     }
 }
 
+/// `probe.hold` and `probe.title` as operations of the registry, for `dispatch`.
+fn as_op(name: &str, args: &Value, ctx: &OpCtx, model: &mut Project) -> Result<Value, CallError> {
+    let c = Ctx {
+        seq: ctx.seq,
+        ts: ctx.ts.clone(),
+    };
+    apply(name, args, &c, model, !ctx.replay)
+        .map(|_| Value::Null)
+        .map_err(|e| CallError::new(CallCode::OpFailed, &[("op", name.into()), ("reason", e)]))
+}
+
+fn op_hold(m: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
+    as_op("probe.hold", args, ctx, m)
+}
+
+fn op_title(m: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
+    as_op("probe.title", args, ctx, m)
+}
+
+fn any_args(v: &Value) -> Result<Value, ArgsError> {
+    Ok(v.clone())
+}
+
+fn any_schema() -> Value {
+    json!({"type": "object"})
+}
+
+fn probe_registry() -> Registry {
+    let probe = |name, f| OpDef {
+        name,
+        effect: EffectRule::Fixed(Effect::Additive),
+        llm: LlmUse::None,
+        agent: true,
+        phase: 2,
+        kind: Kind::Write(f),
+        args: any_args,
+        schema: any_schema,
+    };
+    Registry::standard_with(vec![
+        probe("probe.hold", op_hold),
+        probe("probe.title", op_title),
+    ])
+}
+
 fn material(id: &str, density: u64) -> Value {
     json!({"id": id, "kind": "concrete", "grade": "probe", "norm_class": "B25", "density_kg_m3": density})
 }
@@ -118,8 +164,8 @@ fn ts(n: u64) -> Timestamp {
     timestamp_from_unix(1_767_225_600 + n)
 }
 
-fn call(op: &str, args: Value, effect: Effect, at: Timestamp) -> Call {
-    Call {
+fn call(op: &str, args: Value, effect: Effect, at: Timestamp) -> Invocation {
+    Invocation {
         op: op.into(),
         args,
         actor: Actor::User,
@@ -132,7 +178,7 @@ fn call(op: &str, args: Value, effect: Effect, at: Timestamp) -> Call {
 }
 
 /// Runs a probe call: `probe.read` reads, `probe.fail` fails, the rest change.
-fn run(store: &Store, c: &Call) -> Result<Done, CallError> {
+fn run(store: &Store, c: &Invocation) -> Result<Done, CallError> {
     match c.op.as_str() {
         "probe.read" => store.run(
             c,
@@ -194,8 +240,9 @@ fn model_of(dir: &Path) -> Project {
 
 // ------------------------------------------------------------------ child processes
 
-/// Runs the steps of `SIKKATU_TEST_CHILD`: `create`, `call` and `reads`; writes what
-/// happened to the file `out` when there is one.
+/// Runs the steps of `SIKKATU_TEST_CHILD`: `create`, `call`, `reads` (through the store)
+/// and `dispatch` (`n` times through `dispatch`); writes what happened to the file `out`
+/// when there is one.
 #[test]
 #[ignore = "started by the tests below as a child process"]
 fn child() {
@@ -239,6 +286,28 @@ fn child() {
                     }
                 }
                 report.push(json!({"ok": ok, "errors": errors}));
+            }
+            "dispatch" => {
+                let registry = probe_registry();
+                let env = Env::new(Actor::User, Channel::Cli);
+                let mut c = Call::new(step["op"].as_str().unwrap());
+                if step["args"].is_object() {
+                    c.args = step["args"].clone();
+                }
+                c.project = Some(dir.display().to_string());
+                c.reason = step["reason"].as_str().map(str::to_string);
+                let start = Instant::now();
+                let (mut ok, mut errors, mut last) = (0, Vec::new(), Value::Null);
+                for _ in 0..step["n"].as_u64().unwrap_or(1) {
+                    let r = dispatch_with(&registry, &c, &env);
+                    match &r.error {
+                        None => ok += 1,
+                        Some(e) => errors.push(e.code.as_str().to_string()),
+                    }
+                    last = serde_json::from_str(&r.to_json()).unwrap();
+                }
+                let ms = start.elapsed().as_millis() as u64;
+                report.push(json!({"ok": ok, "errors": errors, "last": last, "ms": ms}));
             }
             other => panic!("unknown step {other}"),
         }
@@ -331,7 +400,7 @@ fn oplog_chain_of_1000_lines() {
         } else {
             call("probe.read", json!({"i": i}), Effect::Read, ts(i + 1))
         };
-        assert_eq!(run(&s, &c).unwrap().seq, i + 1);
+        assert_eq!(run(&s, &c).unwrap().seq, Some(i + 1));
     }
     let all = lines(d.path());
     let (n, last) = s.verify().unwrap();
@@ -399,7 +468,8 @@ fn oplog_delta() {
     });
     let done = run(&s, &call("probe.edit", args, Effect::Additive, ts(5))).unwrap();
     assert_eq!(
-        done.seq, 2,
+        done.seq,
+        Some(2),
         "a journal-less project with elements gets its edit line first"
     );
     let raw = raw_lines(d.path());
@@ -571,6 +641,7 @@ fn wait_for(path: &Path) {
 
 #[test]
 fn lock_two_processes() {
+    // Every call goes through `dispatch`, as every interface does.
     let root = tempfile::tempdir().unwrap();
 
     // A second process waits 10 s and gets project-busy.
@@ -580,19 +651,21 @@ fn lock_two_processes() {
     let (held, release) = (root.path().join("held"), root.path().join("release"));
     let holder = spawn(
         &one,
-        json!([{"do": "call", "op": "probe.hold", "ts": 1,
+        json!([{"do": "dispatch", "op": "probe.hold",
                 "args": {"held": held, "release": release, "title": "a"}}]),
         None,
     );
     wait_for(&held);
     let r = in_child(
         &one,
-        json!([{"do": "call", "op": "probe.title", "ts": 2, "args": {"title": "b"}}]),
+        json!([{"do": "dispatch", "op": "probe.title", "args": {"title": "b"}}]),
     );
     std::fs::write(&release, b"").unwrap();
     finished(holder.wait_with_output().unwrap());
-    assert_eq!(r[0]["code"], "project-busy", "{r}");
-    assert_eq!(r[0]["data"]["retry_after_s"], LOCK_WAIT.as_secs());
+    assert_eq!(r[0]["errors"], json!(["project-busy"]), "{r}");
+    let busy = &r[0]["last"];
+    assert_eq!(busy["error"]["data"]["retry_after_s"], LOCK_WAIT.as_secs());
+    assert_eq!(busy["seq"], Value::Null, "{r}");
     assert!(
         r[0]["ms"].as_u64().unwrap() >= LOCK_WAIT.as_millis() as u64,
         "{r}"
@@ -610,7 +683,7 @@ fn lock_two_processes() {
         .map(|t| {
             spawn(
                 &two,
-                json!([{"do": "call", "op": "probe.hold", "ts": 3,
+                json!([{"do": "dispatch", "op": "probe.hold",
                         "args": {"ms": 300, "title": t}}]),
                 None,
             )
@@ -626,7 +699,8 @@ fn lock_two_processes() {
     assert_eq!(all[1].before, all[0].after);
     assert_eq!(model_of(&two).model_hash().unwrap(), all[1].after);
 
-    // Two readers of 100 calls each: 200 lines, no number twice, an unbroken chain.
+    // Two readers of 100 calls of model.summary each: 200 lines, no number twice, an
+    // unbroken chain.
     let three = root.path().join("readers");
     std::fs::create_dir(&three).unwrap();
     in_child(&three, json!([{"do": "create"}]));
@@ -640,7 +714,8 @@ fn lock_two_processes() {
         .map(|(t, out)| {
             spawn(
                 &three,
-                json!([{"do": "reads", "n": 100, "args": {"reader": t}}]),
+                json!([{"do": "dispatch", "op": "model.summary", "n": 100,
+                        "reason": format!("reader {t}")}]),
                 Some(out),
             )
         })
@@ -657,8 +732,17 @@ fn lock_two_processes() {
     let seqs: Vec<u64> = all.iter().map(|l| l.seq).collect();
     assert_eq!(seqs, (1..=200).collect::<Vec<_>>());
     for t in ["a", "b"] {
-        assert_eq!(all.iter().filter(|l| l.args["reader"] == t).count(), 100);
+        let reason = format!("reader {t}");
+        assert_eq!(
+            all.iter()
+                .filter(|l| l.reason.as_deref() == Some(reason.as_str()))
+                .count(),
+            100
+        );
     }
+    assert!(all
+        .iter()
+        .all(|l| l.op == "model.summary" && l.result == "ok"));
 }
 
 // ------------------------------------------------------------------ updated_at, snapshots, hand edits

@@ -58,10 +58,17 @@ in the same process, through `cadbridge::api_global::call` (`info`, `scene`).
    on Windows shows every language of the sheets (Arial has no Thai); the wall sheets of
    SikkatuCAD use it too. `acadrust` 0.5.5 keeps the font file (`tahoma.ttf`) but not the
    TrueType face name (AutoCAD keeps that as XDATA of `ACAD`); the file is what programs use.
+9. **SikkatuCAD draws text smaller than the sheet does.** The 2D view of the app (1.3.3,
+   `DxfCanvasView.kt`) sets the font size of a `TEXT` to 0.45 x its height on the screen and
+   to at least 18 px; capitals come out at about a third of the height the DXF gives, and at
+   the view of the whole sheet every label of this sheet sits at the 18 px floor (so do the
+   0.18 mm cells of the table, which is why they look like the other labels there; zoomed
+   in, they stay at 18 px). Whether labels of a sheet run into each other is therefore
+   checked on the geometry by the writer of sheets, not by looking at SikkatuCAD.
 
-## Proposed drawing rules (the owner confirms)
+## Drawing rules (confirmed by the owner on 2026-12-14)
 
-| Rule | Proposal | Evidence |
+| Rule | Decision | Evidence |
 | --- | --- | --- |
 | Version | AC1027 (R2013) | read and written by both |
 | Sheet | one file per sheet; model space at 1:1 in millimetres; frame and title at the sheet scale; no paper layouts | finding 6 |
@@ -72,19 +79,21 @@ in the same process, through `cadbridge::api_global::call` (`info`, `scene`).
 | Line types | own types (`SKT_*`) with lengths in model millimetres at the sheet scale, total length set | finding 2 |
 | Link to the model | XDATA `SKT`: `guid:<GlobalId>`, application `SKT` in `APPID` | finding 7 |
 
-## Left for the tablet (manual)
+## Checked on the tablet (2026-12-14)
 
-Open `out/probe.dxf` (as committed) in SikkatuCAD 1.3.3 on the tablet and note for each line
-yes or no, with screenshots into `spikes/dxf/shots/`:
+`out/probe.dxf` as committed, opened in SikkatuCAD 1.3.3 on the tablet (as `probe_1.dxf`).
+Screenshots in `shots/`, the status bar of the tablet cut off.
 
-1. Cyrillic of the two labels and the title, and the Thai label under the bedroom, are
-   readable (the table cells are expected tiny: finding 5).
-2. The dimension shows `6000`.
-3. The column section is filled and the wall strip is hatched at 45 degrees.
-4. The layers list shows `AXIS`, `WALL`, `WALL-CUT`, `HATCH-CUT`, `COL`, `DIM`, `TEXT`,
-   `FRAME`, `TITLE` with their colours; the axis line under the dimension is dash-dot.
-5. Both column marks are drawn, the second one turned 45 degrees.
-6. Tap the room outline (the rectangle above the wall) and write down what its card shows;
-   the GlobalId `0YvctVUKr0kugbFTf53O9L` is expected among its data. "Show in model" needs an
-   IFC with that GlobalId in the same exchange folder, so it is not part of this check.
-7. The paper layout `A3` is not offered (expected: finding 6).
+| Check | Answer | Screenshot |
+| --- | --- | --- |
+| 1. Cyrillic of the two labels and the title, the Thai label | yes: all readable; the table cells look like the other labels at this view (finding 9) | `shots/sheet.png` |
+| 2. The dimension shows `6000` | yes | `shots/sheet.png` |
+| 3. The column section filled, the wall strip hatched at 45 degrees | yes | `shots/fit.png` |
+| 4. The layers with their colours, the axis dash-dot | yes: `0` and the nine layers of the sheet (the list counts drawn pieces: `WALL-CUT` 53 for the lines of one hatch); the axis is dash-dot | `shots/layers.png` |
+| 5. Both column marks, the second turned 45 degrees | yes | `shots/sheet.png` |
+| 6. The card of the room outline | `LWPOLYLINE` on `WALL`, GUID `0YvctVUKr0kugbFTf53O9L`, perimeter 20 000 mm, area 24 000 000 mm², closed, points (0, 4000) (6000, 4000) (6000, 8000) (0, 8000) | `shots/room-card.png`, `shots/room-points.png` |
+| 7. The paper layout `A3` is not offered | yes, as expected (finding 6) | - |
+
+The card of the table (`shots/table-card.png`) says its geometry cannot be typed in the
+app: one more reason for schedules drawn with lines and `TEXT`, whose texts the user can
+edit one by one.

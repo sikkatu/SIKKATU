@@ -41,6 +41,8 @@ jobs:
         run: cargo xtask schema --check
       - name: cargo xtask refs-check
         run: cargo xtask refs-check
+      - name: cargo xtask refs-check --pr 2.2 (the sets of the PRs in work, as tests/acceptance.tsv writes it)
+        run: cargo xtask refs-check --pr 2.2
 
   # S-IFC (PR 0.4): the probe built and tested on x86_64 with the rustc of
   # rust-toolchain.toml (openbim-ifc needs 1.99 or newer); sha256 of the five

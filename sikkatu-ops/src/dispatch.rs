@@ -1,0 +1,578 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! `dispatch(Call) -> Reply`: the one entrance every interface goes through. The gates,
+//! the journal, the project lock and the transaction live here and nowhere else, so an
+//! operation added to the registry is at once in every interface and no interface can go
+//! around the gates.
+//!
+//! The path of one call:
+//!
+//! 1. the operation is looked up (`unknown-op`); the envelope is checked (`bad-request`:
+//!    `args` not an object, `llm` through HTTP or MCP, a dry run with a live model);
+//! 2. an operation on a project takes the project lock, reads `project.json` and holds it
+//!    against the journal (`project-not-found`, `project-busy`, `project-too-new`,
+//!    `project-out-of-sync`; a hand edit gets its line `project.external_edit`);
+//!    refusals up to here are not journaled;
+//! 3. the arguments are checked against the type of the operation (`bad-args` with the
+//!    pointer of the field) and written back in full form, defaults filled in;
+//! 4. the effect is worked out from the model; a destructive or irreversible call needs a
+//!    `reason` (`bad-args`, `/reason`);
+//! 5. the effect gates (`gate-blocked`; a confirmation is asked of the terminal);
+//! 6. the work: a read journals its line, a change runs as a transaction with a snapshot
+//!    before a destructive or irreversible call (`op-failed`, `rolled-back`);
+//! 7. the reply. A panic anywhere is `internal`: no line, the model unchanged.
+//!
+//! A dry run takes the same path on a copy: no line, no snapshot, no file; a refusal of a
+//! dry run is not journaled either.
+
+use std::fs::{self, File};
+use std::io::Read;
+use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::path::{Component, Path, PathBuf};
+use std::time::Instant;
+
+use serde_json::{json, Value};
+use sikkatu_model::{validate, Issue, Project, Sha256Hex, Timestamp, Uuid};
+
+use crate::call::{Call, CallCode, CallError, LlmMode, Reply, ReplyStats};
+use crate::gates::{Decision, Policy};
+use crate::journal::{Actor, Channel, Effect, Line};
+use crate::lock::{lock_project, LockMode};
+use crate::ops::{new_project, project_entries};
+use crate::registry::{Kind, LlmUse, OpCtx, OpDef, Registry};
+use crate::store::{Done, Invocation, Opened, Replay, Store, Work};
+use crate::util::{failpoint, utc_now};
+
+/// The longest `reason`, in characters.
+pub const REASON_MAX: usize = 300;
+
+/// The terminal of the person who made the call: the only thing that can confirm a call
+/// the gates hold for confirmation. Text from the language model never stands for it.
+pub trait Terminal {
+    /// Asks the person to confirm `op` with `effect` on `project`; true when confirmed.
+    fn confirm(&self, op: &str, effect: Effect, project: &Path) -> bool;
+}
+
+/// What the interface knows about the call besides the call itself.
+pub struct Env<'a> {
+    /// Decided by the interface from its environment, never by the call.
+    pub actor: Actor,
+    pub channel: Channel,
+    /// HTTP and MCP: the directory of projects; `project` is then one name inside it.
+    /// CLI: none, and `project` is a path.
+    pub projects_dir: Option<PathBuf>,
+    /// The terminal that can confirm; none for a pipe, a script or a server.
+    pub terminal: Option<&'a dyn Terminal>,
+    /// The model mode given at launch (`--llm`).
+    pub llm: Option<LlmMode>,
+    /// The time of a call.
+    pub clock: fn() -> Timestamp,
+    /// The `meta.uuid` of a new project.
+    pub uuid: fn() -> Result<Uuid, String>,
+}
+
+impl<'a> Env<'a> {
+    /// The environment of `actor` on `channel`: no terminal, the clock of the machine
+    /// and random project ids.
+    pub fn new(actor: Actor, channel: Channel) -> Env<'a> {
+        Env {
+            actor,
+            channel,
+            projects_dir: None,
+            terminal: None,
+            llm: None,
+            clock: utc_now,
+            uuid: random_uuid,
+        }
+    }
+}
+
+/// Who makes a call from the command line: `user` only when both stdin and stdout are a
+/// terminal and the call was not lowered to `agent` by `--as-agent` or
+/// `SIKKATU_AS_AGENT=1`. Nothing raises a call to `user`: a script, `cron`, `ssh`
+/// without a terminal and a child process of another program are the agent.
+pub fn cli_actor(
+    stdin_tty: bool,
+    stdout_tty: bool,
+    as_agent_flag: bool,
+    as_agent_var: Option<&str>,
+) -> Actor {
+    if stdin_tty && stdout_tty && !as_agent_flag && as_agent_var != Some("1") {
+        Actor::User
+    } else {
+        Actor::Agent
+    }
+}
+
+impl Env<'_> {
+    /// The environment of the command line: the actor from the terminals of this process,
+    /// `--as-agent` and `SIKKATU_AS_AGENT`.
+    pub fn cli(as_agent_flag: bool) -> Env<'static> {
+        use std::io::IsTerminal;
+        let var = std::env::var("SIKKATU_AS_AGENT").ok();
+        let actor = cli_actor(
+            std::io::stdin().is_terminal(),
+            std::io::stdout().is_terminal(),
+            as_agent_flag,
+            var.as_deref(),
+        );
+        Env::new(actor, Channel::Cli)
+    }
+}
+
+/// A version 4 UUID from `/dev/urandom`.
+pub fn random_uuid() -> Result<Uuid, String> {
+    let mut b = [0u8; 16];
+    File::open("/dev/urandom")
+        .and_then(|mut f| f.read_exact(&mut b))
+        .map_err(|e| e.to_string())?;
+    b[6] = (b[6] & 0x0f) | 0x40;
+    b[8] = (b[8] & 0x3f) | 0x80;
+    let h: String = b.iter().map(|x| format!("{x:02x}")).collect();
+    let text = format!(
+        "{}-{}-{}-{}-{}",
+        &h[0..8],
+        &h[8..12],
+        &h[12..16],
+        &h[16..20],
+        &h[20..32]
+    );
+    Uuid::parse(&text).map_err(|e| e.to_string())
+}
+
+/// Repeats a journal line through the registry: the operation runs again with the
+/// arguments, the number and the time the line keeps.
+pub struct RegistryReplay<'r> {
+    pub registry: &'r Registry,
+    pub root: PathBuf,
+}
+
+impl Replay for RegistryReplay<'_> {
+    fn replay(&self, line: &Line, model: &mut Project) -> Result<(), String> {
+        let op = self
+            .registry
+            .get(&line.op)
+            .ok_or_else(|| format!("{} is not in the registry", line.op))?;
+        let Kind::Write(f) = op.kind else {
+            return Err(format!("{} does not change the model", line.op));
+        };
+        let ctx = OpCtx {
+            root: &self.root,
+            seq: line.seq,
+            ts: line.ts.clone(),
+            dry_run: false,
+            replay: true,
+        };
+        f(model, &line.args, &ctx)
+            .map(|_| ())
+            .map_err(|e| e.message)
+    }
+}
+
+/// A call that went through, before it becomes a reply.
+struct Success {
+    seq: Option<u64>,
+    effect: Effect,
+    value: Value,
+    issues: Option<Vec<Issue>>,
+    stats: Option<ReplyStats>,
+    model_hash: Option<Sha256Hex>,
+}
+
+impl Success {
+    fn of(done: Done, effect: Effect) -> Success {
+        let stats = ReplyStats::of(done.elements, &done.issues);
+        Success {
+            seq: done.seq,
+            effect,
+            value: done.value,
+            issues: Some(done.issues),
+            stats: Some(stats),
+            model_hash: Some(done.after),
+        }
+    }
+}
+
+/// Runs a call through the operations of Sikkatu.
+pub fn dispatch(call: &Call, env: &Env) -> Reply {
+    dispatch_with(Registry::standard(), call, env)
+}
+
+/// Runs a call through `registry` (tests add probe operations to the standard ones).
+pub fn dispatch_with(registry: &Registry, call: &Call, env: &Env) -> Reply {
+    let start = Instant::now();
+    let outcome = catch_unwind(AssertUnwindSafe(|| run(registry, call, env)));
+    let outcome = outcome.unwrap_or_else(|_| {
+        Err(CallError::new(
+            CallCode::Internal,
+            &[("reason", "panic".to_string())],
+        ))
+    });
+    match outcome {
+        Ok(s) => Reply {
+            ok: true,
+            op: call.op.clone(),
+            seq: s.seq,
+            dry_run: call.dry_run.then_some(true),
+            effect: Some(s.effect),
+            result: Some(s.value),
+            issues: s.issues,
+            stats: s.stats,
+            model_hash: s.model_hash,
+            error: None,
+            timing_ms: Some(start.elapsed().as_millis() as u64),
+        },
+        Err(e) => {
+            let mut r = Reply::failure(&call.op, e);
+            r.dry_run = call.dry_run.then_some(true);
+            r
+        }
+    }
+}
+
+fn bad_request(reason: &str) -> CallError {
+    CallError::with_reason(CallCode::BadRequest, reason, &[])
+}
+
+fn gate_blocked(op: &OpDef, effect: Effect, reason: &str) -> CallError {
+    let name = serde_json::to_value(effect).expect("an effect");
+    CallError::with_reason(
+        CallCode::GateBlocked,
+        reason,
+        &[
+            ("op", op.name.to_string()),
+            ("effect", name.as_str().unwrap_or("").to_string()),
+        ],
+    )
+    .data("effect", name)
+}
+
+/// The project directory of a call: a path for the CLI; one plain name inside the
+/// directory of projects for HTTP and MCP.
+fn project_root(call: &Call, env: &Env) -> Result<PathBuf, CallError> {
+    let given = call
+        .project
+        .as_deref()
+        .filter(|p| !p.is_empty())
+        .ok_or_else(|| bad_request("project-required"))?;
+    match &env.projects_dir {
+        None => Ok(PathBuf::from(given)),
+        Some(dir) => {
+            let mut parts = Path::new(given).components();
+            match (parts.next(), parts.next()) {
+                (Some(Component::Normal(name)), None) => Ok(dir.join(name)),
+                _ => Err(bad_request("project-name-invalid")),
+            }
+        }
+    }
+}
+
+/// A destructive or irreversible call needs its `reason`; no reason is longer than
+/// [`REASON_MAX`] characters.
+fn check_reason(op: &OpDef, call: &Call, effect: Effect) -> Result<(), CallError> {
+    let reason = call.reason.as_deref().unwrap_or("");
+    let path = ("path", "/reason".to_string());
+    let err = |key| {
+        CallError::with_reason(
+            CallCode::BadArgs,
+            key,
+            &[("op", op.name.to_string()), path.clone()],
+        )
+        .data("path", Value::from("/reason"))
+    };
+    if reason.chars().count() > REASON_MAX {
+        return Err(err("reason-too-long"));
+    }
+    if reason.trim().is_empty() && matches!(effect, Effect::Destructive | Effect::Irreversible) {
+        return Err(err("reason-required"));
+    }
+    Ok(())
+}
+
+/// The effect gates for one call; `Ok` lets it through.
+fn pass_gates(
+    op: &OpDef,
+    effect: Effect,
+    policy: &Policy,
+    env: &Env,
+    root: &Path,
+    dry_run: bool,
+) -> Result<(), CallError> {
+    match policy.decide(env.actor, effect, op.agent) {
+        (Decision::Allow, _) => Ok(()),
+        (Decision::Block, reason) => Err(gate_blocked(op, effect, reason)),
+        (Decision::Confirm, _) => match env.terminal {
+            None => Err(gate_blocked(op, effect, "confirm-no-terminal")),
+            // A dry run changes nothing, so it does not ask; it goes as far as a real
+            // call would with a terminal.
+            Some(_) if dry_run => Ok(()),
+            Some(t) if t.confirm(op.name, effect, root) => Ok(()),
+            Some(_) => Err(gate_blocked(op, effect, "confirm-declined")),
+        },
+    }
+}
+
+fn run(registry: &Registry, call: &Call, env: &Env) -> Result<Success, CallError> {
+    let op = registry
+        .get(&call.op)
+        .ok_or_else(|| CallError::new(CallCode::UnknownOp, &[("op", call.op.clone())]))?;
+    if !call.args.is_object() {
+        return Err(bad_request("args-not-object"));
+    }
+    if call.llm.is_some() && matches!(env.channel, Channel::Http | Channel::Mcp) {
+        return Err(bad_request("llm-not-accepted"));
+    }
+    let mode = match &call.llm {
+        Some(s) => LlmMode::parse(s).ok_or_else(|| bad_request("llm-invalid"))?,
+        None => env.llm.clone().unwrap_or(LlmMode::Off),
+    };
+    if call.dry_run && mode == LlmMode::Live && op.llm != LlmUse::None {
+        return Err(bad_request("dry-run-live"));
+    }
+    let ts = (env.clock)();
+    match op.kind {
+        Kind::Catalog => {
+            (op.args)(&call.args).map_err(|e| e.into_call_error(op.name))?;
+            check_reason(op, call, Effect::Read)?;
+            Ok(Success {
+                seq: None,
+                effect: Effect::Read,
+                value: registry.catalog(),
+                issues: None,
+                stats: None,
+                model_hash: None,
+            })
+        }
+        Kind::Create => create(op, call, env, ts),
+        Kind::Read(_) | Kind::Write(_) | Kind::Delete => on_project(registry, op, call, env, ts),
+    }
+}
+
+/// `project.new`: the directory gets `project.json`, an empty journal and `inputs/`.
+/// Creating is not journaled; the journal starts empty.
+fn create(op: &OpDef, call: &Call, env: &Env, ts: Timestamp) -> Result<Success, CallError> {
+    let root = project_root(call, env)?;
+    let args = (op.args)(&call.args).map_err(|e| e.into_call_error(op.name))?;
+    check_reason(op, call, Effect::Additive)?;
+    pass_gates(
+        op,
+        Effect::Additive,
+        &Policy::default(),
+        env,
+        &root,
+        call.dry_run,
+    )?;
+    if root.join("project.json").exists() || root.join("ops.jsonl").exists() {
+        return Err(CallError::with_reason(
+            CallCode::BadRequest,
+            "project-exists",
+            &[],
+        ));
+    }
+    let uuid = (env.uuid)().map_err(|e| CallError::new(CallCode::Internal, &[("reason", e)]))?;
+    let (project, value) = new_project(&args, uuid, ts)?;
+    if failpoint("op-panic") {
+        panic!("failpoint op-panic");
+    }
+    if !call.dry_run {
+        fs::create_dir_all(&root)
+            .map_err(|e| CallError::new(CallCode::Internal, &[("reason", e.to_string())]))?;
+        let _held = lock_project(&root, LockMode::Exclusive)?;
+        Store::create(&root, &project)?;
+    }
+    let issues = validate(&project);
+    let hash = project
+        .model_hash()
+        .map_err(|e| CallError::new(CallCode::Internal, &[("reason", e.to_string())]))?;
+    Ok(Success {
+        seq: None,
+        effect: Effect::Additive,
+        value,
+        stats: Some(ReplyStats::of(project.element_count() as u64, &issues)),
+        issues: Some(issues),
+        model_hash: Some(hash),
+    })
+}
+
+/// An operation on an existing project.
+fn on_project(
+    registry: &Registry,
+    op: &OpDef,
+    call: &Call,
+    env: &Env,
+    ts: Timestamp,
+) -> Result<Success, CallError> {
+    let root = project_root(call, env)?;
+    let reading = op.effect.possible() == [Effect::Read];
+    let mode = if reading || call.dry_run {
+        LockMode::Shared
+    } else {
+        LockMode::Exclusive
+    };
+    let replay = RegistryReplay {
+        registry,
+        root: root.clone(),
+    };
+    let store = Store::new(&root, &replay);
+    let opened = store.open(mode, &ts, !call.dry_run)?;
+
+    // From here on a refusal is journaled, unless this is a dry run.
+    let mut inv = Invocation {
+        op: op.name.to_string(),
+        args: call.args.clone(),
+        actor: env.actor,
+        channel: env.channel,
+        effect: op.effect.strictest(),
+        ts: ts.clone(),
+        reason: call.reason.clone(),
+        llm: Vec::new(),
+    };
+    let refuse = |opened: Opened, inv: &Invocation, e: CallError| -> CallError {
+        if call.dry_run {
+            e
+        } else {
+            opened.refuse(inv, e)
+        }
+    };
+    let args = match (op.args)(&call.args) {
+        Ok(a) => a,
+        Err(e) => return Err(refuse(opened, &inv, e.into_call_error(op.name))),
+    };
+    inv.args = args.clone();
+    inv.effect = op.effect.of(&opened.model, &args);
+    if let Err(e) = check_reason(op, call, inv.effect) {
+        return Err(refuse(opened, &inv, e));
+    }
+    let policy = match Policy::load(&root) {
+        Ok(p) => p,
+        Err(detail) => {
+            let e = gate_blocked(op, inv.effect, "gates-json-invalid")
+                .data("detail", Value::from(detail));
+            return Err(refuse(opened, &inv, e));
+        }
+    };
+    if let Err(e) = pass_gates(op, inv.effect, &policy, env, &root, call.dry_run) {
+        return Err(refuse(opened, &inv, e));
+    }
+
+    let ctx = |seq: u64, ts: &Timestamp| OpCtx {
+        root: &root,
+        seq,
+        ts: ts.clone(),
+        dry_run: call.dry_run,
+        replay: false,
+    };
+    let effect = inv.effect;
+    match op.kind {
+        Kind::Read(f) => {
+            let work = Work::Read(Box::new(|m, c| {
+                if failpoint("op-panic") {
+                    panic!("failpoint op-panic");
+                }
+                f(m, &args, &ctx(c.seq, &c.ts))
+            }));
+            let done = opened.execute(&inv, work, call.dry_run)?;
+            Ok(Success::of(done, effect))
+        }
+        Kind::Write(f) => {
+            let work = Work::Write(Box::new(|m, c| {
+                if failpoint("op-panic") {
+                    panic!("failpoint op-panic");
+                }
+                f(m, &args, &ctx(c.seq, &c.ts))
+            }));
+            let done = opened.execute(&inv, work, call.dry_run)?;
+            Ok(Success::of(done, effect))
+        }
+        Kind::Delete => delete(opened, &inv, call.dry_run),
+        Kind::Catalog | Kind::Create => unreachable!("not an operation on a project"),
+    }
+}
+
+/// `project.delete`: removes the project directory, journal included, while holding its
+/// lock. A directory holding anything that is not the project's is refused
+/// (`op-failed`): the files of the user are not removed by an operation.
+fn delete(opened: Opened, inv: &Invocation, dry_run: bool) -> Result<Success, CallError> {
+    let root = opened.root().to_path_buf();
+    let (ours, foreign) = project_entries(&root)?;
+    if !foreign.is_empty() {
+        let e = crate::ops::op_failed(
+            &inv.op,
+            "delete-foreign-files",
+            &[("entries", foreign.join(", "))],
+        )
+        .data("entries", json!(foreign));
+        return Err(if dry_run { e } else { opened.refuse(inv, e) });
+    }
+    if failpoint("op-panic") {
+        panic!("failpoint op-panic");
+    }
+    if !dry_run {
+        fs::remove_dir_all(&root)
+            .map_err(|e| CallError::new(CallCode::Internal, &[("reason", e.to_string())]))?;
+    }
+    drop(opened);
+    Ok(Success {
+        seq: None,
+        effect: Effect::Irreversible,
+        value: json!({"removed": root.display().to_string(), "entries": ours}),
+        issues: None,
+        stats: None,
+        model_hash: None,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn random_uuids_are_version_4_and_differ() {
+        let a = random_uuid().unwrap();
+        let b = random_uuid().unwrap();
+        assert_ne!(a, b);
+        let s = a.as_str();
+        assert_eq!(&s[14..15], "4");
+        assert!("89ab".contains(&s[19..20]), "{s}");
+    }
+
+    #[test]
+    fn the_command_line_actor_comes_from_the_terminals() {
+        use Actor::*;
+        assert_eq!(cli_actor(true, true, false, None), User);
+        for var in [None, Some("0"), Some(""), Some("1"), Some("user")] {
+            for flag in [false, true] {
+                // Without both terminals nothing makes the call a user's.
+                assert_eq!(cli_actor(false, true, flag, var), Agent);
+                assert_eq!(cli_actor(true, false, flag, var), Agent);
+                assert_eq!(cli_actor(false, false, flag, var), Agent);
+            }
+        }
+        assert_eq!(cli_actor(true, true, true, None), Agent);
+        assert_eq!(cli_actor(true, true, false, Some("1")), Agent);
+        assert_eq!(cli_actor(true, true, false, Some("0")), User);
+        // The tests run without a terminal on stdout.
+        assert_eq!(Env::cli(true).actor, Agent);
+    }
+
+    #[test]
+    fn project_names_over_http_are_plain_names() {
+        let mut env = Env::new(Actor::Agent, Channel::Http);
+        env.projects_dir = Some(PathBuf::from("/srv/projects"));
+        let mut c = Call::new("model.summary");
+        for bad in ["../x", "/etc", "a/b", "..", "."] {
+            c.project = Some(bad.into());
+            let e = project_root(&c, &env).unwrap_err();
+            assert_eq!(e.data["reason"], "project-name-invalid", "{bad}");
+        }
+        c.project = Some("house".into());
+        assert_eq!(
+            project_root(&c, &env).unwrap(),
+            PathBuf::from("/srv/projects/house")
+        );
+        c.project = None;
+        assert_eq!(
+            project_root(&c, &env).unwrap_err().data["reason"],
+            "project-required"
+        );
+    }
+}

@@ -1,0 +1,698 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! The operations of phase 2: the catalog, creating, restoring and deleting a project,
+//! purging snapshots, reading the journal and reading the model and the release.
+//!
+//! `verify.all` arrives with the core of the checks (PR 2.4), `export.all` with the IFC
+//! release (PR 2.5).
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::io;
+use std::path::Path;
+
+use schemars::{json_schema, JsonSchema, Schema, SchemaGenerator};
+use serde::{Deserialize, Deserializer, Serialize};
+use serde_json::{json, Map, Value};
+use sikkatu_model::{from_json_str, split_id, validate, LvlId, Project, Severity, Title, PREFIXES};
+
+use crate::call::{CallCode, CallError};
+use crate::journal::{Effect, Journal};
+use crate::registry::{
+    parse_args, schema_of, typed, Args, ArgsError, EffectRule, Kind, LlmUse, OpCtx, OpDef,
+};
+
+/// What a project directory may hold (the layout of a project, plus the lock and the
+/// temporary file of a durable write); `project.delete` removes a directory only when it
+/// holds nothing else.
+pub const PROJECT_ENTRIES: [&str; 13] = [
+    ".lock",
+    "project.json",
+    "project.json.tmp",
+    "ops.jsonl",
+    "ops.jsonl.torn",
+    "llm.jsonl",
+    "snapshots",
+    "sessions",
+    "trace",
+    "inputs",
+    "runs",
+    "out",
+    "edited",
+];
+
+/// The arrays of the model whose items are elements (they have an id of their own), as
+/// JSON pointers into `project.json`; the same list `Project::element_count` counts.
+pub const ELEMENT_ARRAYS: [&str; 18] = [
+    "/geology/boreholes",
+    "/levels",
+    "/grid",
+    "/lib/materials",
+    "/lib/sections",
+    "/lib/wall_types",
+    "/lib/opening_types",
+    "/arch/spaces",
+    "/arch/walls",
+    "/arch/openings",
+    "/arch/stairs",
+    "/arch/roofs",
+    "/struct/columns",
+    "/struct/beams",
+    "/struct/slabs",
+    "/struct/footings",
+    "/struct/piles",
+    "/loads/cases",
+];
+
+fn internal(e: impl std::fmt::Display) -> CallError {
+    CallError::new(CallCode::Internal, &[("reason", e.to_string())])
+}
+
+/// `op-failed` of `op` with a reason of `data/messages_ru.json`.
+pub fn op_failed(op: &str, reason: &str, params: &[(&str, String)]) -> CallError {
+    let mut all = vec![("op", op.to_string())];
+    all.extend(params.iter().cloned());
+    CallError::with_reason(CallCode::OpFailed, reason, &all)
+}
+
+/// `bad-args` of `op` found while the operation runs (an id that is not in the model).
+fn bad_arg(op: &str, path: &str, reason: &'static str, params: &[(&str, String)]) -> CallError {
+    let mut all = vec![("op", op.to_string()), ("path", path.to_string())];
+    all.extend(params.iter().cloned());
+    CallError::with_reason(CallCode::BadArgs, reason, &all).data("path", Value::from(path))
+}
+
+// ---------------------------------------------------------------- arguments
+
+/// No arguments.
+#[derive(Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct NoArgs {}
+
+impl Args for NoArgs {}
+
+/// The norm packages Sikkatu knows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
+pub enum NormPackageId {
+    #[serde(rename = "sp-ru")]
+    SpRu,
+}
+
+impl NormPackageId {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            NormPackageId::SpRu => "sp-ru",
+        }
+    }
+}
+
+fn sp_ru() -> NormPackageId {
+    NormPackageId::SpRu
+}
+
+/// `project.new {title, norm_package?}`.
+#[derive(Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ProjectNewArgs {
+    pub title: Title,
+    #[serde(default = "sp_ru")]
+    pub norm_package: NormPackageId,
+}
+
+impl Args for ProjectNewArgs {}
+
+/// `project.restore {seq}`.
+#[derive(Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RestoreArgs {
+    #[schemars(range(min = 1))]
+    pub seq: u64,
+}
+
+impl Args for RestoreArgs {
+    fn check(&self) -> Result<(), ArgsError> {
+        if self.seq == 0 {
+            return Err(ArgsError::new("/seq", "arg-range"));
+        }
+        Ok(())
+    }
+}
+
+/// `snapshots.purge {keep?}`.
+#[derive(Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PurgeArgs {
+    #[serde(default)]
+    pub keep: u64,
+}
+
+impl Args for PurgeArgs {}
+
+fn twenty() -> u64 {
+    20
+}
+
+/// `ops.log {from?, limit?}`.
+#[derive(Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct OpsLogArgs {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 1))]
+    pub from: Option<u64>,
+    #[serde(default = "twenty")]
+    #[schemars(range(min = 1, max = 100))]
+    pub limit: u64,
+}
+
+impl Args for OpsLogArgs {
+    fn check(&self) -> Result<(), ArgsError> {
+        if self.from == Some(0) {
+            return Err(ArgsError::new("/from", "arg-range"));
+        }
+        if !(1..=100).contains(&self.limit) {
+            return Err(ArgsError::new("/limit", "arg-range"));
+        }
+        Ok(())
+    }
+}
+
+/// `model.get {id?, pointer?}`: exactly one of the two.
+#[derive(Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ModelGetArgs {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pointer: Option<String>,
+}
+
+impl Args for ModelGetArgs {
+    fn check(&self) -> Result<(), ArgsError> {
+        match (&self.id, &self.pointer) {
+            (Some(_), Some(_)) | (None, None) => Err(ArgsError::new("", "id-or-pointer")),
+            (None, Some(p)) if !(p.is_empty() || p.starts_with('/')) => {
+                Err(ArgsError::new("/pointer", "arg-invalid"))
+            }
+            _ => Ok(()),
+        }
+    }
+}
+
+/// An element prefix of the model (`wal`, `spc`, ...).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct ElementKind(String);
+
+impl<'de> Deserialize<'de> for ElementKind {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<ElementKind, D::Error> {
+        let s = String::deserialize(d)?;
+        if PREFIXES.contains(&s.as_str()) {
+            Ok(ElementKind(s))
+        } else {
+            Err(serde::de::Error::custom(format!(
+                "unknown element kind `{s}`"
+            )))
+        }
+    }
+}
+
+impl JsonSchema for ElementKind {
+    fn schema_name() -> std::borrow::Cow<'static, str> {
+        "ElementKind".into()
+    }
+
+    fn json_schema(_: &mut SchemaGenerator) -> Schema {
+        json_schema!({"type": "string", "enum": PREFIXES})
+    }
+}
+
+fn fifty() -> u64 {
+    50
+}
+
+/// `model.list {kind, level?, offset?, limit?}`.
+#[derive(Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ModelListArgs {
+    pub kind: ElementKind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub level: Option<LvlId>,
+    #[serde(default)]
+    pub offset: u64,
+    #[serde(default = "fifty")]
+    #[schemars(range(min = 1, max = 200))]
+    pub limit: u64,
+}
+
+impl Args for ModelListArgs {
+    fn check(&self) -> Result<(), ArgsError> {
+        if !(1..=200).contains(&self.limit) {
+            return Err(ArgsError::new("/limit", "arg-range"));
+        }
+        Ok(())
+    }
+}
+
+// ---------------------------------------------------------------- the registry
+
+macro_rules! op {
+    ($name:literal, $effect:expr, $agent:literal, $kind:expr, $args:ty) => {
+        OpDef {
+            name: $name,
+            effect: $effect,
+            llm: LlmUse::None,
+            agent: $agent,
+            phase: 2,
+            kind: $kind,
+            args: parse_args::<$args>,
+            schema: schema_of::<$args>,
+        }
+    };
+}
+
+/// The operations of phase 2, in the order of the catalog.
+pub fn all() -> Vec<OpDef> {
+    use Effect::*;
+    use EffectRule::Fixed;
+    vec![
+        op!("ops.catalog", Fixed(Read), true, Kind::Catalog, NoArgs),
+        op!(
+            "project.new",
+            Fixed(Additive),
+            true,
+            Kind::Create,
+            ProjectNewArgs
+        ),
+        op!(
+            "project.restore",
+            Fixed(Destructive),
+            true,
+            Kind::Write(project_restore),
+            RestoreArgs
+        ),
+        op!(
+            "project.delete",
+            Fixed(Irreversible),
+            false,
+            Kind::Delete,
+            NoArgs
+        ),
+        op!(
+            "snapshots.purge",
+            Fixed(Irreversible),
+            false,
+            Kind::Write(snapshots_purge),
+            PurgeArgs
+        ),
+        op!(
+            "ops.log",
+            Fixed(Read),
+            true,
+            Kind::Read(ops_log),
+            OpsLogArgs
+        ),
+        op!(
+            "ops.verify",
+            Fixed(Read),
+            true,
+            Kind::Read(ops_verify),
+            NoArgs
+        ),
+        op!(
+            "model.summary",
+            Fixed(Read),
+            true,
+            Kind::Read(model_summary),
+            NoArgs
+        ),
+        op!(
+            "model.get",
+            Fixed(Read),
+            true,
+            Kind::Read(model_get),
+            ModelGetArgs
+        ),
+        op!(
+            "model.list",
+            Fixed(Read),
+            true,
+            Kind::Read(model_list),
+            ModelListArgs
+        ),
+        op!("out.list", Fixed(Read), true, Kind::Read(out_list), NoArgs),
+    ]
+}
+
+// ---------------------------------------------------------------- project
+
+/// The project `project.new` writes: empty blocks, the current schema, the norm package
+/// of the arguments.
+pub fn new_project(
+    args: &Value,
+    uuid: sikkatu_model::Uuid,
+    now: sikkatu_model::Timestamp,
+) -> Result<(Project, Value), CallError> {
+    let a: ProjectNewArgs = typed(args)?;
+    let mut p = Project::new(uuid, a.title, now);
+    p.meta.norm_package = a.norm_package.as_str().to_string();
+    let result = json!({
+        "schema_version": p.meta.schema_version.to_string(),
+        "norm_package": p.meta.norm_package,
+    });
+    Ok((p, result))
+}
+
+fn snapshot_path(root: &Path, seq: u64) -> std::path::PathBuf {
+    root.join("snapshots").join(format!("{seq}.json"))
+}
+
+/// `project.restore {seq}`: `snapshots/<seq>.json` becomes the model. The store has
+/// already copied the current model into the snapshot of this call. The project keeps
+/// its identity, and the id counters keep the larger value of the two: a number given
+/// out once is not given out again.
+fn project_restore(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
+    let a: RestoreArgs = typed(args)?;
+    let path = snapshot_path(ctx.root, a.seq);
+    let seq = ("seq", a.seq.to_string());
+    let text = match fs::read_to_string(&path) {
+        Ok(t) => t,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {
+            return Err(op_failed("project.restore", "snapshot-missing", &[seq])
+                .data("seq", Value::from(a.seq)))
+        }
+        Err(e) => return Err(internal(e)),
+    };
+    let mut snap = from_json_str(&text).map_err(|issue| {
+        op_failed(
+            "project.restore",
+            "snapshot-invalid",
+            std::slice::from_ref(&seq),
+        )
+        .data("seq", Value::from(a.seq))
+        .issues(vec![issue])
+    })?;
+    for (prefix, n) in &model.meta.next_id {
+        let e = snap.meta.next_id.entry(prefix.clone()).or_insert(*n);
+        *e = (*e).max(*n);
+    }
+    snap.meta.uuid = model.meta.uuid.clone();
+    snap.meta.created_at = model.meta.created_at.clone();
+    *model = snap;
+    let snapshot = if ctx.dry_run {
+        Value::Null
+    } else {
+        Value::from(ctx.seq)
+    };
+    Ok(json!({"restored": a.seq, "snapshot": snapshot}))
+}
+
+/// The numbers of the snapshots in `snapshots/`, in order.
+fn snapshot_numbers(root: &Path) -> Result<Vec<u64>, CallError> {
+    let dir = root.join("snapshots");
+    let entries = match fs::read_dir(&dir) {
+        Ok(e) => e,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(e) => return Err(internal(e)),
+    };
+    let mut seqs: Vec<u64> = entries
+        .filter_map(Result::ok)
+        .filter_map(|e| {
+            e.file_name()
+                .to_str()
+                .and_then(|n| n.strip_suffix(".json"))
+                .and_then(|n| n.parse().ok())
+        })
+        .collect();
+    seqs.sort_unstable();
+    Ok(seqs)
+}
+
+/// `snapshots.purge {keep?}`: keeps the last `keep` snapshots and removes the others.
+/// The model does not change.
+fn snapshots_purge(_: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
+    let a: PurgeArgs = typed(args)?;
+    let seqs = snapshot_numbers(ctx.root)?;
+    let cut = seqs.len().saturating_sub(a.keep as usize);
+    let (removed, kept) = seqs.split_at(cut);
+    if ctx.touches_files() {
+        for s in removed {
+            fs::remove_file(snapshot_path(ctx.root, *s)).map_err(internal)?;
+        }
+    }
+    Ok(json!({"removed": removed, "kept": kept}))
+}
+
+/// The entries of a project directory that `project.delete` would remove, and those
+/// that are not the project's.
+pub fn project_entries(root: &Path) -> Result<(Vec<String>, Vec<String>), CallError> {
+    let mut ours = Vec::new();
+    let mut foreign = Vec::new();
+    for e in fs::read_dir(root).map_err(internal)? {
+        let name = e
+            .map_err(internal)?
+            .file_name()
+            .to_string_lossy()
+            .to_string();
+        if PROJECT_ENTRIES.contains(&name.as_str()) {
+            ours.push(name);
+        } else {
+            foreign.push(name);
+        }
+    }
+    ours.sort();
+    foreign.sort();
+    Ok((ours, foreign))
+}
+
+// ---------------------------------------------------------------- journal
+
+/// `ops.log {from?, limit?}`: journal lines from number `from`, or the last `limit`.
+fn ops_log(_: &Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
+    let a: OpsLogArgs = typed(args)?;
+    let lines = Journal::new(ctx.root).lines()?;
+    let limit = a.limit as usize;
+    let picked: Vec<_> = match a.from {
+        Some(from) => lines.iter().filter(|l| l.seq >= from).take(limit).collect(),
+        None => lines[lines.len().saturating_sub(limit)..].iter().collect(),
+    };
+    Ok(json!({"lines": picked, "last": lines.last().map(|l| l.seq)}))
+}
+
+/// `ops.verify`: walks the chain; a broken line is `ops-chain-broken` with its number.
+fn ops_verify(_: &Project, _: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
+    let (lines, last_hash) = Journal::new(ctx.root).verify()?;
+    Ok(json!({"lines": lines, "last_hash": last_hash}))
+}
+
+// ---------------------------------------------------------------- model
+
+/// Every element of the model: its id, the pointer to it and its JSON.
+pub fn elements(model: &Project) -> Result<Vec<(String, String, Value)>, CallError> {
+    let v = serde_json::to_value(model).map_err(internal)?;
+    let mut out = Vec::new();
+    for array in ELEMENT_ARRAYS {
+        for (i, e) in v
+            .pointer(array)
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .enumerate()
+        {
+            let id = e["id"].as_str().unwrap_or("").to_string();
+            out.push((id, format!("{array}/{i}"), e.clone()));
+        }
+    }
+    Ok(out)
+}
+
+/// `model.summary`: counts by kind, levels, rooms with their use and area, and the
+/// number of findings; no coordinates.
+fn model_summary(model: &Project, _: &Value, _: &OpCtx) -> Result<Value, CallError> {
+    let mut counts: BTreeMap<String, u64> = BTreeMap::new();
+    for (id, _, _) in elements(model)? {
+        if let Some((prefix, _)) = split_id(&id) {
+            *counts.entry(prefix.to_string()).or_default() += 1;
+        }
+    }
+    let levels: Vec<Value> = model
+        .levels
+        .iter()
+        .map(|l| {
+            json!({"id": l.id, "name": l.name, "elevation_mm": l.elevation_mm,
+                   "height_mm": l.height_mm})
+        })
+        .collect();
+    let spaces: Vec<Value> = model
+        .arch
+        .spaces
+        .iter()
+        .map(|s| {
+            json!({"id": s.id, "level": s.level, "kind": s.kind, "name": s.name,
+                   "net_area_m2": s.net_area_m2})
+        })
+        .collect();
+    let issues = validate(model);
+    let n = |sev: Severity| issues.iter().filter(|i| i.severity == sev).count();
+    Ok(json!({
+        "title": model.meta.title,
+        "norm_package": model.meta.norm_package,
+        "counts": counts,
+        "levels": levels,
+        "spaces": spaces,
+        "issues": {"errors": n(Severity::Error), "warnings": n(Severity::Warning)},
+    }))
+}
+
+/// `model.get {id?, pointer?}`: an element by id (with its origin) or a part of
+/// `project.json` by JSON pointer.
+fn model_get(model: &Project, args: &Value, _: &OpCtx) -> Result<Value, CallError> {
+    let a: ModelGetArgs = typed(args)?;
+    if let Some(id) = a.id {
+        let found = elements(model)?.into_iter().find(|(i, _, _)| *i == id);
+        return match found {
+            Some((_, pointer, value)) => Ok(json!({"pointer": pointer, "value": value})),
+            None => Err(bad_arg("model.get", "/id", "id-unknown", &[("id", id)])),
+        };
+    }
+    let pointer = a.pointer.unwrap_or_default();
+    let v = serde_json::to_value(model).map_err(internal)?;
+    match v.pointer(&pointer) {
+        Some(value) => Ok(json!({"pointer": pointer, "value": value})),
+        None => Err(bad_arg(
+            "model.get",
+            "/pointer",
+            "pointer-missing",
+            &[("pointer", pointer)],
+        )),
+    }
+}
+
+/// `model.list {kind, level?, offset?, limit?}`: the ids and the plain fields (strings,
+/// numbers, flags; no contours, no origins) of the elements of one kind.
+fn model_list(model: &Project, args: &Value, _: &OpCtx) -> Result<Value, CallError> {
+    let a: ModelListArgs = typed(args)?;
+    let level = a.level.as_ref().map(|l| l.as_str().to_string());
+    let all: Vec<Value> = elements(model)?
+        .into_iter()
+        .filter(|(id, _, _)| split_id(id).is_some_and(|(p, _)| p == a.kind.0))
+        .filter(|(_, _, e)| {
+            level
+                .as_ref()
+                .is_none_or(|l| e["level"].as_str() == Some(l))
+        })
+        .map(|(_, _, e)| {
+            let brief: Map<String, Value> = e
+                .as_object()
+                .into_iter()
+                .flatten()
+                .filter(|(_, v)| !(v.is_array() || v.is_object() || v.is_null()))
+                .map(|(k, v)| (k.clone(), v.clone()))
+                .collect();
+            Value::Object(brief)
+        })
+        .collect();
+    let items: Vec<&Value> = all
+        .iter()
+        .skip(a.offset as usize)
+        .take(a.limit as usize)
+        .collect();
+    Ok(json!({"kind": a.kind, "total": all.len(), "offset": a.offset, "items": items}))
+}
+
+// ---------------------------------------------------------------- release
+
+/// A path of `manifest.json`: relative, inside `out/`.
+fn safe_relative(p: &str) -> bool {
+    !p.is_empty()
+        && !p.starts_with('/')
+        && !p.contains('\\')
+        && p.split('/').all(|s| !s.is_empty() && s != "." && s != "..")
+}
+
+/// `out.list`: the files of `out/` by `manifest.json`, each `ok`, `changed` or
+/// `missing`, and whether the release was made from the model as it is now.
+fn out_list(model: &Project, _: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
+    let out = ctx.root.join("out");
+    let text = match fs::read_to_string(out.join("manifest.json")) {
+        Ok(t) => t,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {
+            return Ok(json!({"manifest": false, "fresh": null, "files": []}))
+        }
+        Err(e) => return Err(internal(e)),
+    };
+    let invalid = || op_failed("out.list", "manifest-invalid", &[]);
+    let m: Value = serde_json::from_str(&text).map_err(|_| invalid())?;
+    let made_from = m["model_hash"].as_str().ok_or_else(invalid)?;
+    let now = model.model_hash().map_err(internal)?;
+    let mut files = Vec::new();
+    for f in m["files"].as_array().ok_or_else(invalid)? {
+        let (Some(path), Some(bytes), Some(sha)) = (
+            f["path"].as_str(),
+            f["bytes"].as_u64(),
+            f["sha256"].as_str(),
+        ) else {
+            return Err(invalid());
+        };
+        if !safe_relative(path) {
+            return Err(invalid());
+        }
+        let state = match fs::read(out.join(path)) {
+            Ok(b) if b.len() as u64 == bytes && sikkatu_model::sha256_hex(&b).as_str() == sha => {
+                "ok"
+            }
+            Ok(_) => "changed",
+            Err(e) if e.kind() == io::ErrorKind::NotFound => "missing",
+            Err(e) => return Err(internal(e)),
+        };
+        files.push(json!({"path": path, "bytes": bytes, "sha256": sha, "state": state}));
+    }
+    Ok(json!({
+        "manifest": true,
+        "fresh": made_from == now.as_str(),
+        "model_hash": made_from,
+        "files": files,
+    }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn house_a() -> Project {
+        let p = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../tests/fixtures/house-a/project.json"
+        );
+        from_json_str(&fs::read_to_string(p).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn element_arrays_are_the_elements_the_model_counts() {
+        let p = house_a();
+        let all = elements(&p).unwrap();
+        assert_eq!(all.len(), p.element_count());
+        assert!(all.len() > 10);
+        for (id, pointer, value) in &all {
+            assert!(split_id(id).is_some(), "{id}");
+            assert!(PREFIXES.contains(&split_id(id).unwrap().0), "{id}");
+            let v = serde_json::to_value(&p).unwrap();
+            assert_eq!(v.pointer(pointer), Some(value));
+        }
+    }
+
+    #[test]
+    fn release_paths_stay_inside_out() {
+        for ok in ["model.ifc", "drawings/a1.dxf"] {
+            assert!(safe_relative(ok), "{ok}");
+        }
+        for bad in [
+            "",
+            "/etc/passwd",
+            "../project.json",
+            "a/../b",
+            "a//b",
+            "a\\b",
+            "./a",
+        ] {
+            assert!(!safe_relative(bad), "{bad}");
+        }
+    }
+}

@@ -1826,8 +1826,10 @@ dependencies = [
 name = "sikkatu-ops"
 version = "0.0.0"
 dependencies = [
+ "schemars",
  "serde",
  "serde_json",
+ "serde_path_to_error",
  "sikkatu-brief",
  "sikkatu-design",
  "sikkatu-docs",

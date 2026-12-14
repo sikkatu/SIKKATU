@@ -31,8 +31,12 @@
 //!   journal): before the next call the line `project.external_edit` is written; it
 //!   gives every element without `origin` its number and the rule `external`.
 //!
-//! The operations themselves arrive with the registry; until then a call brings its
-//! work as a closure, and recovery repeats a line through [`Replay`].
+//! [`Store::open`] does the locking and the repairs and hands back an [`Opened`]
+//! project: `dispatch` validates the arguments, works out the effect from the model and
+//! asks the gates on it, then either refuses ([`Opened::refuse`], a journal line with the
+//! code) or runs the work ([`Opened::execute`]). A dry run takes the same path on a copy:
+//! no journal line, no snapshot, no file written. [`Store::run`] is open and execute in
+//! one step, for work given as a closure; recovery repeats a line through [`Replay`].
 
 use std::fs;
 use std::io;
@@ -46,7 +50,7 @@ use sikkatu_model::{
 
 use crate::call::{CallCode, CallError};
 use crate::journal::{zero_hash, Actor, Channel, Counts, Effect, Journal, Line, Stats};
-use crate::lock::{lock_project, LockMode};
+use crate::lock::{lock_project, Held, LockMode};
 use crate::util::write_durable;
 
 /// How many snapshots are kept.
@@ -55,9 +59,10 @@ pub const SNAPSHOTS_KEPT: usize = 20;
 /// The name of the line that records a hand edit.
 pub const EXTERNAL_EDIT: &str = "project.external_edit";
 
-/// A call as the caller knows it before running it.
+/// A call as the journal records it: the operation with its arguments in full form, who
+/// made it, how it came in, its effect and its time.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Call {
+pub struct Invocation {
     pub op: String,
     /// Arguments after the defaults of the schema are filled in.
     pub args: Value,
@@ -94,14 +99,16 @@ pub trait Replay {
     fn replay(&self, line: &Line, model: &mut Project) -> Result<(), String>;
 }
 
-/// A call that went through.
+/// A call that went through. `seq` is its journal line; a dry run has none.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Done {
-    pub seq: u64,
+    pub seq: Option<u64>,
     pub value: Value,
     pub issues: Vec<Issue>,
     pub before: Sha256Hex,
     pub after: Sha256Hex,
+    /// The number of elements after the call.
+    pub elements: u64,
 }
 
 /// What opening a directory had to repair.
@@ -201,7 +208,7 @@ fn touch(model: &mut Project, before: &Sha256Hex, ts: &Timestamp) -> Result<bool
 }
 
 /// The line of a call before the journal gives it `seq` and `prev`.
-fn line_of(call: &Call, before: &Sha256Hex, after: &Sha256Hex, result: &str) -> Line {
+fn line_of(call: &Invocation, before: &Sha256Hex, after: &Sha256Hex, result: &str) -> Line {
     Line {
         seq: 0,
         ts: call.ts.clone(),
@@ -410,37 +417,105 @@ impl<'a> Store<'a> {
     /// elements without `origin` get the number of the line and the rule `external`.
     fn record_external_edit(
         &self,
-        call: &Call,
+        ts: &Timestamp,
         mut model: Project,
         last: Option<Line>,
     ) -> Result<(Project, Line), CallError> {
         let seq = last.as_ref().map_or(1, |l| l.seq + 1);
         let before = last.map_or_else(zero_hash, |l| l.after);
-        model.for_each_origin_mut(|o| {
-            if o.is_none() {
-                *o = Some(Origin::new(seq, "external"));
-            }
-        });
-        model.meta.updated_at = call.ts.clone();
+        adopt_external(&mut model, seq, ts);
         let after = hash(&model)?;
         let issues = (self.checks)(&model);
-        let mut line = line_of(call, &before, &after, "ok");
-        line.op = EXTERNAL_EDIT.into();
-        line.args = Value::Object(Map::new());
-        line.actor = Actor::User;
-        line.effect = Effect::Destructive;
-        line.issues = counts(&issues);
-        line.stats = stats(&model);
-        line.delta = None;
-        line.llm = Vec::new();
-        line.reason = None;
+        let line = Line {
+            seq: 0,
+            ts: ts.clone(),
+            op: EXTERNAL_EDIT.into(),
+            args: Value::Object(Map::new()),
+            actor: Actor::User,
+            channel: Channel::Cli,
+            effect: Effect::Destructive,
+            before,
+            after,
+            result: "ok".into(),
+            issues: counts(&issues),
+            stats: stats(&model),
+            delta: None,
+            llm: Vec::new(),
+            reason: None,
+            prev: zero_hash(),
+            hash: None,
+        };
         let line = self.journal().append(line, Some(seq))?;
         self.write_model(&model)?;
         Ok((model, line))
     }
 
+    /// Takes the project lock in `mode`, repairs what a crash left and reads the model.
+    ///
+    /// A hand edit is recorded with the line `project.external_edit` at `ts`; with
+    /// `record` false (a dry run) nothing is written: the edit is taken into the model in
+    /// memory only, and a directory that needs a repair is refused (`bad-request`).
+    /// The lock is exclusive whenever something is to be written.
+    pub fn open(
+        &self,
+        mode: LockMode,
+        ts: &Timestamp,
+        record: bool,
+    ) -> Result<Opened<'_, 'a>, CallError> {
+        let mut held = lock_project(&self.root, mode)?;
+        let mut state = self.inspect()?;
+        let writes = match state {
+            State::Consistent { .. } => false,
+            State::External { .. } => record,
+            State::Torn | State::Crash { .. } => true,
+        };
+        if writes && !record {
+            return Err(CallError::with_reason(
+                CallCode::BadRequest,
+                "dry-run-repair",
+                &[],
+            ));
+        }
+        if writes && held.mode == LockMode::Shared {
+            // A repair or a recorded hand edit needs the directory alone: let go and
+            // come back exclusive.
+            drop(held);
+            held = lock_project(&self.root, LockMode::Exclusive)?;
+            state = self.inspect()?;
+        }
+        if matches!(state, State::Torn | State::Crash { .. }) {
+            if !record {
+                return Err(CallError::with_reason(
+                    CallCode::BadRequest,
+                    "dry-run-repair",
+                    &[],
+                ));
+            }
+            self.repair(&mut Repairs::default())?;
+            state = self.inspect()?;
+        }
+        let (model, last) = match state {
+            State::Consistent { model, last } => (model, last),
+            State::External { model, last } if record => {
+                let (model, line) = self.record_external_edit(ts, model, last)?;
+                (model, Some(line))
+            }
+            State::External { mut model, last } => {
+                adopt_external(&mut model, last.as_ref().map_or(1, |l| l.seq + 1), ts);
+                (model, last)
+            }
+            State::Torn | State::Crash { .. } => return Err(internal("repair did not finish")),
+        };
+        Ok(Opened {
+            store: self,
+            _held: held,
+            model,
+            last,
+        })
+    }
+
     /// Runs one call: lock, repair, work, journal, commit.
-    pub fn run(&self, call: &Call, work: Work<'_>) -> Result<Done, CallError> {
+    pub fn run(&self, call: &Invocation, work: Work<'_>) -> Result<Done, CallError> {
         let reading = matches!(work, Work::Read(_));
         if reading != (call.effect == Effect::Read) {
             return Err(CallError::with_reason(
@@ -454,114 +529,171 @@ impl<'a> Store<'a> {
         } else {
             LockMode::Exclusive
         };
-        let mut held = lock_project(&self.root, mode)?;
-        let mut state = self.inspect()?;
-        if !matches!(state, State::Consistent { .. }) && held.mode == LockMode::Shared {
-            // A repair needs the directory alone: let go and come back exclusive.
-            drop(held);
-            held = lock_project(&self.root, LockMode::Exclusive)?;
-            state = self.inspect()?;
+        self.open(mode, &call.ts, true)?.execute(call, work, false)
+    }
+}
+
+/// Gives every element without `origin` the origin `external` of line `seq` and moves
+/// `meta.updated_at`: what the line `project.external_edit` does to a hand-edited model.
+fn adopt_external(model: &mut Project, seq: u64, ts: &Timestamp) {
+    model.for_each_origin_mut(|o| {
+        if o.is_none() {
+            *o = Some(Origin::new(seq, "external"));
         }
-        if matches!(state, State::Torn | State::Crash { .. }) {
-            self.repair(&mut Repairs::default())?;
-            state = self.inspect()?;
-        }
-        let (model, last) = match state {
-            State::Consistent { model, last } => (model, last),
-            State::External { model, last } => {
-                let (model, line) = self.record_external_edit(call, model, last)?;
-                (model, Some(line))
-            }
-            State::Torn | State::Crash { .. } => return Err(internal("repair did not finish")),
-        };
-        let done = self.execute(call, work, model, last);
-        drop(held);
-        done
+    });
+    model.meta.updated_at = ts.clone();
+}
+
+/// A project opened under its lock, ready for one call.
+pub struct Opened<'s, 'a> {
+    store: &'s Store<'a>,
+    _held: Held,
+    /// The model as the call finds it.
+    pub model: Project,
+    last: Option<Line>,
+}
+
+impl Opened<'_, '_> {
+    /// The project directory.
+    pub fn root(&self) -> &Path {
+        &self.store.root
     }
 
-    fn execute(
-        &self,
-        call: &Call,
+    /// The number the line of this call takes when the project is held alone.
+    pub fn next_seq(&self) -> u64 {
+        self.last.as_ref().map_or(1, |l| l.seq + 1)
+    }
+
+    /// Journals a refusal made before the work: a line with the code of `err` as its
+    /// `result`, the model unchanged. Returns `err` with that line's number.
+    pub fn refuse(self, call: &Invocation, mut err: CallError) -> CallError {
+        let line = (|| {
+            let before = hash(&self.model)?;
+            let issues = (self.store.checks)(&self.model);
+            let mut line = line_of(call, &before, &before, err.code.as_str());
+            line.issues = counts(&issues);
+            line.stats = stats(&self.model);
+            self.store.journal().append(line, None)
+        })();
+        match line {
+            Ok(l) => {
+                err.seq = Some(l.seq);
+                err
+            }
+            Err(e) => e,
+        }
+    }
+
+    /// Runs the work: a read journals its line; a change is a transaction. With
+    /// `dry_run` the same work runs on a copy and nothing is written.
+    pub fn execute(
+        self,
+        call: &Invocation,
         work: Work<'_>,
-        model: Project,
-        last: Option<Line>,
+        dry_run: bool,
     ) -> Result<Done, CallError> {
+        let Opened {
+            store, model, last, ..
+        } = self;
         let before = hash(&model)?;
         let ctx = Ctx {
             seq: last.as_ref().map_or(1, |l| l.seq + 1),
             ts: call.ts.clone(),
         };
-        let journal = self.journal();
+        let journal = store.journal();
         match work {
             Work::Read(f) => {
                 // Readers share the project, so the number is taken at the append.
-                let issues = (self.checks)(&model);
+                let issues = (store.checks)(&model);
                 let mut line = line_of(call, &before, &before, "ok");
                 line.issues = counts(&issues);
                 line.stats = stats(&model);
+                let elements = line.stats.elements;
                 match f(&model, &ctx) {
                     Ok(value) => {
-                        let l = journal.append(line, None)?;
+                        let seq = if dry_run {
+                            None
+                        } else {
+                            Some(journal.append(line, None)?.seq)
+                        };
                         Ok(Done {
-                            seq: l.seq,
+                            seq,
                             value,
                             issues,
                             before: before.clone(),
                             after: before,
+                            elements,
                         })
                     }
                     Err(mut e) => {
                         line.result = e.code.as_str().into();
-                        e.seq = Some(journal.append(line, None)?.seq);
+                        if !dry_run {
+                            e.seq = Some(journal.append(line, None)?.seq);
+                        }
                         Err(e)
                     }
                 }
             }
             Work::Write(f) => {
-                if matches!(call.effect, Effect::Destructive | Effect::Irreversible) {
-                    self.snapshot(&model, ctx.seq)?;
+                if !dry_run && matches!(call.effect, Effect::Destructive | Effect::Irreversible) {
+                    store.snapshot(&model, ctx.seq)?;
                 }
                 let mut candidate = model.clone();
                 let value = match f(&mut candidate, &ctx) {
                     Ok(v) => v,
                     Err(mut e) => {
-                        let issues = (self.checks)(&model);
-                        let mut line = line_of(call, &before, &before, e.code.as_str());
-                        line.issues = counts(&issues);
-                        line.stats = stats(&model);
-                        e.seq = Some(journal.append(line, Some(ctx.seq))?.seq);
+                        if !dry_run {
+                            let issues = (store.checks)(&model);
+                            let mut line = line_of(call, &before, &before, e.code.as_str());
+                            line.issues = counts(&issues);
+                            line.stats = stats(&model);
+                            e.seq = Some(journal.append(line, Some(ctx.seq))?.seq);
+                        }
                         return Err(e);
                     }
                 };
-                let issues = (self.checks)(&candidate);
-                if new_errors(&(self.checks)(&model), &issues) {
+                let issues = (store.checks)(&candidate);
+                if new_errors(&(store.checks)(&model), &issues) {
                     let code = CallCode::RolledBack;
-                    let mut line = line_of(call, &before, &before, code.as_str());
-                    line.issues = counts(&issues);
-                    line.stats = stats(&model);
-                    let seq = journal.append(line, Some(ctx.seq))?.seq;
                     let mut e =
                         CallError::with_reason(code, "checks-error", &[("op", call.op.clone())])
-                            .issues(issues);
-                    e.seq = Some(seq);
+                            .issues(issues.clone());
+                    if !dry_run {
+                        let mut line = line_of(call, &before, &before, code.as_str());
+                        line.issues = counts(&issues);
+                        line.stats = stats(&model);
+                        e.seq = Some(journal.append(line, Some(ctx.seq))?.seq);
+                    }
                     return Err(e);
                 }
                 let changed = touch(&mut candidate, &before, &call.ts)?;
                 let after = hash(&candidate)?;
+                let elements = stats(&candidate).elements;
+                if dry_run {
+                    return Ok(Done {
+                        seq: None,
+                        value,
+                        issues,
+                        before,
+                        after,
+                        elements,
+                    });
+                }
                 let mut line = line_of(call, &before, &after, "ok");
                 line.issues = counts(&issues);
                 line.stats = stats(&candidate);
                 line.delta = Some(delta(&model, &candidate).map_err(internal)?);
                 let l = journal.append(line, Some(ctx.seq))?;
                 if changed {
-                    self.write_model(&candidate)?;
+                    store.write_model(&candidate)?;
                 }
                 Ok(Done {
-                    seq: l.seq,
+                    seq: Some(l.seq),
                     value,
                     issues,
                     before,
                     after,
+                    elements,
                 })
             }
         }
@@ -589,8 +721,8 @@ mod tests {
         )
     }
 
-    fn call(op: &str, effect: Effect) -> Call {
-        Call {
+    fn call(op: &str, effect: Effect) -> Invocation {
+        Invocation {
             op: op.into(),
             args: Value::Object(Map::new()),
             actor: Actor::User,

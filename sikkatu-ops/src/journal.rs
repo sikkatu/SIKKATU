@@ -293,17 +293,7 @@ impl Journal {
     /// `prev` is the hash of the line before. Returns the number of lines and the last
     /// hash; a fault is `ops-chain-broken` with `data.seq`.
     pub fn verify(&self) -> Result<(u64, Sha256Hex), CallError> {
-        // Under the journal lock, so a line being appended is not read half written.
-        let text = if self.path.exists() {
-            let mut j = self.lock()?;
-            let f = j.file();
-            let mut b = Vec::new();
-            f.seek(SeekFrom::Start(0)).map_err(io_error)?;
-            f.read_to_end(&mut b).map_err(io_error)?;
-            b
-        } else {
-            Vec::new()
-        };
+        let text = self.read_all()?;
         let mut prev = zero_hash();
         let mut n = 0u64;
         let mut rest: &[u8] = &text;
@@ -337,13 +327,24 @@ impl Journal {
         Ok((n, prev))
     }
 
-    /// Every line, each checked by its own hash (for replay and for tests).
+    /// The whole file, read under the journal lock so that a line being appended is not
+    /// read half written; empty when there is no journal.
+    fn read_all(&self) -> Result<Vec<u8>, CallError> {
+        if !self.path.exists() {
+            return Ok(Vec::new());
+        }
+        let mut j = self.lock()?;
+        let f = j.file();
+        let mut b = Vec::new();
+        f.seek(SeekFrom::Start(0)).map_err(io_error)?;
+        f.read_to_end(&mut b).map_err(io_error)?;
+        Ok(b)
+    }
+
+    /// Every line, each checked by its own hash (for `ops.log`, replay and tests).
     pub fn lines(&self) -> Result<Vec<Line>, CallError> {
-        let text = match std::fs::read_to_string(&self.path) {
-            Ok(t) => t,
-            Err(e) if e.kind() == io::ErrorKind::NotFound => String::new(),
-            Err(e) => return Err(io_error(e)),
-        };
+        let bytes = self.read_all()?;
+        let text = String::from_utf8_lossy(&bytes);
         text.lines()
             .enumerate()
             .map(|(i, l)| {
