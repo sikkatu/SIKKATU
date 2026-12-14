@@ -27,10 +27,10 @@
   },
   "files": [
     {
-      "bytes": 168073,
+      "bytes": 168087,
       "path": "model.ifc",
       "phase": 2,
-      "sha256": "4d8d0c8b9ebfff580e317c32a32dca6ee0512c4b937cdac3d7516996b6595bef"
+      "sha256": "7881efddc1733826b5ee76e63fca8ebc9c82a14d13ae3678961577880b4ec17f"
     }
   ],
   "generated_from": "2026-01-01T00:00:00Z",

@@ -41,11 +41,11 @@ pub const OPENING_MARGIN_MM: i64 = 10;
 /// The depth of the body of a door: the width of the bars of its box, 74 mm in
 /// GOST 6629-88. The opening type takes it over when it has one.
 pub const DOOR_DEPTH_MM: i64 = 74;
-/// The depth of the body of a window: the mounting width of the common PVC profile
-/// systems is 58-82 mm, 70 the most usual (GOST 30674-99 recommends a box of 80 mm and
-/// more where the joint must keep the cold out). The opening type takes it over when it
-/// has one.
-pub const WINDOW_DEPTH_MM: i64 = 70;
+/// The depth of the body of a window: an aluminium sliding window, the usual window
+/// made to order for a house (100 mm deep in the ready-made ranges). Hinged warm
+/// aluminium systems are 72-75 mm deep, lift-and-slide systems about 160 mm, PVC
+/// systems 58-82 mm. The opening type takes it over when it has one.
+pub const WINDOW_DEPTH_MM: i64 = 100;
 
 /// The depth of the body of a door or a window, not deeper than its wall.
 pub fn fill_depth(kind: OpeningKind, wall_mm: i64) -> i64 {
