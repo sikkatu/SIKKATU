@@ -28,7 +28,7 @@ pub use journal::{
     open_line, seal, zero_hash, Actor, Channel, Counts, Effect, Journal, Line, Stats,
 };
 pub use lock::{lock_project, LockMode, LOCK_POLL, LOCK_WAIT};
-pub use registry::{Args, ArgsError, EffectRule, Kind, LlmUse, OpCtx, OpDef, Registry};
+pub use registry::{Args, ArgsError, CheckFn, EffectRule, Kind, LlmUse, OpCtx, OpDef, Registry};
 pub use store::{
     Ctx, Done, Invocation, Opened, Repairs, Replay, Store, Work, EXTERNAL_EDIT, SNAPSHOTS_KEPT,
 };

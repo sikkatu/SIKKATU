@@ -1885,6 +1885,8 @@ name = "sikkatu-verify"
 version = "0.0.0"
 dependencies = [
  "cadbridge",
+ "schemars",
+ "serde",
  "serde_json",
  "sikkatu-geom",
  "sikkatu-ifc",
@@ -2207,6 +2209,7 @@ version = "0.0.0"
 dependencies = [
  "libc",
  "sikkatu-model",
+ "sikkatu-verify",
 ]
 
 [[package]]

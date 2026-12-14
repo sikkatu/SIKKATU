@@ -1,0 +1,348 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! The suite: the order of the checks, the gate of `schema`, the fold into the answer of
+//! `verify.all` and the comparison of two versions (HarnessBIM `verify/suite.py` 79-213,
+//! 246-288: the order and the fold, not the formula of a score).
+//!
+//! `schema` runs first and always; an `error` there stops every other check, which is
+//! listed in `checks_skipped` with the reason `blocked-by-schema`. Findings are sorted by
+//! severity, code and first id; the answer is the same bytes on every machine except
+//! `timing_ms`, which the suite measures and no check does.
+
+use std::collections::BTreeMap;
+use std::sync::OnceLock;
+use std::time::Instant;
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use sikkatu_model::{
+    from_json_str, sort_issues, to_canonical, Issue, Project, Severity, Sha256Hex,
+};
+
+use crate::check::{Check, CheckCtx, CheckReport, Scope};
+use crate::rules::RulePack;
+use crate::schema::{SchemaCheck, SCHEMA};
+
+/// Why a check did not run.
+pub const BLOCKED_BY_SCHEMA: &str = "blocked-by-schema";
+
+/// What the suite reads: a model, or the finding that `project.json` does not parse.
+pub enum Input<'a> {
+    Model(&'a Project),
+    Unreadable(Issue),
+}
+
+/// A check that did not run, and why.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Skipped {
+    pub check: String,
+    pub reason: String,
+}
+
+/// Two versions compare by `(errors, warnings)`: fewer errors first, then fewer
+/// warnings. `design.iterate` and the fix loop of the agent stop by the same rule.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+pub struct Score {
+    pub errors: u64,
+    pub warnings: u64,
+}
+
+impl Score {
+    pub fn of(issues: &[Issue]) -> Score {
+        let n = |s: Severity| issues.iter().filter(|i| i.severity == s).count() as u64;
+        Score {
+            errors: n(Severity::Error),
+            warnings: n(Severity::Warning),
+        }
+    }
+
+    /// Whether this version is better than `other`.
+    pub fn better_than(self, other: Score) -> bool {
+        self < other
+    }
+}
+
+/// The checks of one run, with what each found.
+pub struct SuiteRun {
+    pub model_hash: Option<Sha256Hex>,
+    pub reports: Vec<CheckReport>,
+    pub skipped: Vec<Skipped>,
+    /// The scope asked for; `None` for all.
+    pub scope: Option<Scope>,
+    pub timing_ms: u64,
+}
+
+/// The answer of `verify.all`.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct VerifyReport {
+    /// `None` when `project.json` does not parse.
+    pub model_hash: Option<Sha256Hex>,
+    pub rules_hash: Sha256Hex,
+    pub checks_run: Vec<String>,
+    pub checks_skipped: Vec<Skipped>,
+    pub issues: Vec<Issue>,
+    pub not_verified: Vec<String>,
+    pub stats: BTreeMap<String, f64>,
+    pub timing_ms: u64,
+}
+
+impl VerifyReport {
+    pub fn score(&self) -> Score {
+        Score::of(&self.issues)
+    }
+
+    /// The answer in canonical JSON without `timing_ms`: the same bytes on every machine
+    /// and every run (the form of `tests/verify/*.json`).
+    pub fn steady_json(&self) -> String {
+        let mut v = serde_json::to_value(self).expect("a report is plain JSON");
+        if let Some(o) = v.as_object_mut() {
+            o.remove("timing_ms");
+        }
+        to_canonical(&v).expect("a report is plain JSON")
+    }
+}
+
+/// An ordered set of checks with `schema` first.
+pub struct Suite {
+    checks: Vec<Box<dyn Check>>,
+}
+
+impl Suite {
+    /// A suite of `checks`, put in the order of the scopes (a stable sort) with `schema`
+    /// first. Panics on two checks with one id or without `schema`.
+    pub fn new(mut checks: Vec<Box<dyn Check>>) -> Suite {
+        checks.sort_by_key(|c| (c.id() != SCHEMA, c.scope()));
+        assert_eq!(
+            checks.first().map(|c| c.id()),
+            Some(SCHEMA),
+            "no check schema"
+        );
+        for (i, c) in checks.iter().enumerate() {
+            assert!(
+                checks[..i].iter().all(|o| o.id() != c.id()),
+                "check {} twice",
+                c.id()
+            );
+        }
+        Suite { checks }
+    }
+
+    /// The checks of Sikkatu.
+    pub fn standard() -> &'static Suite {
+        static S: OnceLock<Suite> = OnceLock::new();
+        S.get_or_init(|| Suite::new(vec![Box::new(SchemaCheck)]))
+    }
+
+    pub fn checks(&self) -> &[Box<dyn Check>] {
+        &self.checks
+    }
+
+    /// Runs the checks of `scope` (all when `None`); `schema` runs whatever the scope.
+    pub fn run(&self, input: Input, rules: &RulePack, scope: Option<Scope>) -> SuiteRun {
+        let start = Instant::now();
+        let selected = self
+            .checks
+            .iter()
+            .filter(|c| c.id() == SCHEMA || scope.is_none_or(|s| c.scope() == s));
+        let mut reports = Vec::new();
+        let mut skipped = Vec::new();
+        let model_hash;
+        match input {
+            Input::Unreadable(issue) => {
+                model_hash = None;
+                reports.push(CheckReport {
+                    check: SCHEMA,
+                    scope: Scope::Model,
+                    model_hash: None,
+                    issues: vec![issue],
+                    stats: BTreeMap::new(),
+                });
+                for c in selected.filter(|c| c.id() != SCHEMA) {
+                    skipped.push(Skipped {
+                        check: c.id().to_string(),
+                        reason: BLOCKED_BY_SCHEMA.to_string(),
+                    });
+                }
+            }
+            Input::Model(model) => {
+                model_hash = model.model_hash().ok();
+                let ctx = CheckCtx::new(model, rules);
+                let mut blocked = false;
+                for c in selected {
+                    if blocked {
+                        skipped.push(Skipped {
+                            check: c.id().to_string(),
+                            reason: BLOCKED_BY_SCHEMA.to_string(),
+                        });
+                        continue;
+                    }
+                    let mut report = c.run(&ctx);
+                    sort_issues(&mut report.issues);
+                    if c.id() == SCHEMA {
+                        blocked = report.issues.iter().any(|i| i.severity == Severity::Error);
+                    }
+                    reports.push(report);
+                }
+            }
+        }
+        SuiteRun {
+            model_hash,
+            reports,
+            skipped,
+            scope,
+            timing_ms: start.elapsed().as_millis() as u64,
+        }
+    }
+}
+
+impl SuiteRun {
+    /// Every finding of the run, in report order.
+    pub fn issues(&self) -> Vec<Issue> {
+        let mut all: Vec<Issue> = self
+            .reports
+            .iter()
+            .flat_map(|r| r.issues.iter().cloned())
+            .collect();
+        sort_issues(&mut all);
+        all
+    }
+
+    pub fn score(&self) -> Score {
+        Score::of(&self.issues())
+    }
+
+    /// The report of a check that ran.
+    pub fn report_of(&self, check: &str) -> Option<&CheckReport> {
+        self.reports.iter().find(|r| r.check == check)
+    }
+
+    /// The answer of `verify.all`. `package` is the norm package of the model, for the
+    /// lines of `not_verified` that belong to it.
+    pub fn into_report(self, rules: &RulePack, package: Option<&str>) -> VerifyReport {
+        let issues = self.issues();
+        let mut stats: BTreeMap<String, f64> = BTreeMap::new();
+        for r in &self.reports {
+            for (k, v) in &r.stats {
+                stats.insert(k.clone(), *v);
+            }
+        }
+        let score = Score::of(&issues);
+        stats.insert("errors".into(), score.errors as f64);
+        stats.insert("warnings".into(), score.warnings as f64);
+        VerifyReport {
+            model_hash: self.model_hash,
+            rules_hash: rules.hash().clone(),
+            checks_run: self.reports.iter().map(|r| r.check.to_string()).collect(),
+            checks_skipped: self.skipped,
+            issues,
+            not_verified: not_verified(self.scope, package),
+            stats,
+            timing_ms: self.timing_ms,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+struct NotVerified {
+    scopes: BTreeMap<String, Vec<String>>,
+    packages: BTreeMap<String, Vec<String>>,
+}
+
+fn not_verified_data() -> &'static NotVerified {
+    static N: OnceLock<NotVerified> = OnceLock::new();
+    N.get_or_init(|| {
+        serde_json::from_str(include_str!("../../data/not_verified.json"))
+            .expect("data/not_verified.json has scopes and packages")
+    })
+}
+
+/// The lines of `data/not_verified.json` for a run of `scope` (all when `None`) on a
+/// model of the norm package `package`. The scope `mep` counts only when it is asked for:
+/// a project without engineering systems answers as v1 does.
+pub fn not_verified(scope: Option<Scope>, package: Option<&str>) -> Vec<String> {
+    let data = not_verified_data();
+    let mut out = Vec::new();
+    for s in Scope::ALL {
+        let wanted = match scope {
+            None => s != Scope::Mep,
+            Some(one) => one == s,
+        };
+        if wanted {
+            out.extend(data.scopes.get(s.as_str()).into_iter().flatten().cloned());
+        }
+    }
+    if let Some(p) = package {
+        out.extend(data.packages.get(p).into_iter().flatten().cloned());
+    }
+    out
+}
+
+/// The norm package a `project.json` text names, if it says.
+fn package_of_text(text: &str) -> Option<String> {
+    serde_json::from_str::<Value>(text)
+        .ok()?
+        .pointer("/meta/norm_package")?
+        .as_str()
+        .map(str::to_string)
+}
+
+/// `verify.all` on a model: the rule pack of its norm package, the standard suite.
+/// The error is the findings of a pack that does not load, or `None` for a package
+/// Sikkatu does not know.
+pub fn verify(model: &Project, scope: Option<Scope>) -> Result<VerifyReport, Option<Vec<Issue>>> {
+    let package = model.meta.norm_package.as_str();
+    let rules = match RulePack::built_in(package) {
+        Some(Ok(r)) => r,
+        Some(Err(issues)) => return Err(Some(issues.clone())),
+        None => return Err(None),
+    };
+    let run = Suite::standard().run(Input::Model(model), rules, scope);
+    Ok(run.into_report(rules, Some(package)))
+}
+
+/// `verify.all` on the text of a `project.json`, which may not parse.
+pub fn verify_text(text: &str, scope: Option<Scope>) -> Result<VerifyReport, Option<Vec<Issue>>> {
+    match from_json_str(text) {
+        Ok(model) => verify(&model, scope),
+        Err(issue) => {
+            let package = package_of_text(text).unwrap_or_else(|| "sp-ru".to_string());
+            let rules = match RulePack::built_in(&package) {
+                Some(Ok(r)) => r,
+                Some(Err(issues)) => return Err(Some(issues.clone())),
+                None => return Err(None),
+            };
+            let run = Suite::standard().run(Input::Unreadable(issue), rules, scope);
+            Ok(run.into_report(rules, Some(&package)))
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn versions_compare_by_errors_then_warnings() {
+        let s = |errors, warnings| Score { errors, warnings };
+        assert!(s(0, 9).better_than(s(1, 0)));
+        assert!(s(1, 2).better_than(s(1, 3)));
+        assert!(!s(1, 3).better_than(s(1, 3)));
+        let mut v = vec![s(2, 0), s(0, 5), s(0, 1), s(1, 0)];
+        v.sort();
+        assert_eq!(v, [s(0, 1), s(0, 5), s(1, 0), s(2, 0)]);
+    }
+
+    #[test]
+    fn not_verified_follows_the_scope() {
+        let all = not_verified(None, Some("sp-ru"));
+        let structure = not_verified(Some(Scope::Struct), None);
+        assert!(!all.is_empty());
+        assert_eq!(all, structure, "today only the struct scope has lines");
+        let mep = not_verified(Some(Scope::Mep), None);
+        assert!(!mep.is_empty());
+        assert!(
+            mep.iter().all(|l| !all.contains(l)),
+            "mep only when asked for"
+        );
+        assert!(not_verified(Some(Scope::Model), None).is_empty());
+    }
+}

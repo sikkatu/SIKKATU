@@ -12,7 +12,9 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use serde_json::{json, Value};
-use sikkatu_model::{from_json_str, sha256_hex, Project, Timestamp, Title, Uuid};
+use sikkatu_model::{
+    from_json_str, sha256_hex, to_canonical_line, Project, Timestamp, Title, Uuid,
+};
 use sikkatu_ops::call::described_ops;
 use sikkatu_ops::{
     dispatch, dispatch_with, lock_project, Actor, ArgsError, Call, CallCode, Channel, Effect,
@@ -355,7 +357,7 @@ mod gates {
             let read_only = possible == [Effect::Read];
             assert_eq!(
                 read_only,
-                matches!(op.kind, Kind::Read(_) | Kind::Catalog),
+                matches!(op.kind, Kind::Read(_) | Kind::Check(_) | Kind::Catalog),
                 "{}",
                 op.name
             );
@@ -1043,6 +1045,88 @@ fn reading_operations() {
         (code(&r), reason(&r)),
         ("op-failed", json!("manifest-invalid"))
     );
+}
+
+/// house-a with one change made through its JSON.
+fn house_a_with(pointer: &str, value: Value) -> Project {
+    let mut v = serde_json::to_value(house_a()).unwrap();
+    *v.pointer_mut(pointer).unwrap() = value;
+    sikkatu_model::from_value(&v).unwrap()
+}
+
+/// `verify.all`: the report of the checks as the result and its findings as the findings
+/// of the reply (exit 1 on an `error`), the same bytes on every call but `timing_ms`,
+/// `schema` in every scope, and a norm package Sikkatu does not know refused.
+#[test]
+fn verify_all_findings_are_the_reply() {
+    let d = tempfile::tempdir().unwrap();
+    let dir = d.path().join("p");
+    Store::create(&dir, &house_a()).unwrap();
+    let golden: Value = serde_json::from_str(
+        &fs::read_to_string(repo().join("tests/verify/house-a.json")).unwrap(),
+    )
+    .unwrap();
+    let mut results = Vec::new();
+    for _ in 0..2 {
+        let r = dispatch(&call("verify.all", json!({}), &dir), &agent());
+        assert!(r.ok, "{}", r.to_json());
+        assert_eq!((r.exit_code(), r.effect), (0, Some(Effect::Read)));
+        let mut res = r.result.clone().unwrap();
+        assert_eq!(res["model_hash"], json!(r.model_hash.as_ref().unwrap()));
+        assert_eq!(res["issues"], json!(r.issues.as_ref().unwrap()));
+        assert!(res["timing_ms"].is_u64());
+        res.as_object_mut().unwrap().remove("timing_ms");
+        results.push(to_canonical_line(&res).unwrap());
+        // The first call adopts the copy (`project.external_edit` moves `updated_at`),
+        // so the hash is not the fixture's; the rest is the answer of the library.
+        res["model_hash"] = golden["model_hash"].clone();
+        assert_eq!(
+            to_canonical_line(&res).unwrap(),
+            to_canonical_line(&golden).unwrap()
+        );
+    }
+    assert_eq!(results[0], results[1]);
+    assert_eq!(lines(&dir).last().unwrap().args, json!({"scope": "all"}));
+    // One scope: schema runs whatever the scope; the mep lines only when asked for.
+    let r = dispatch(&call("verify.all", json!({"scope": "mep"}), &dir), &agent());
+    let res = r.result.unwrap();
+    assert_eq!(res["checks_run"], json!(["schema"]));
+    assert_ne!(res["not_verified"], golden["not_verified"]);
+    let r = dispatch(
+        &call("verify.all", json!({"scope": "everything"}), &dir),
+        &agent(),
+    );
+    assert_eq!(code(&r), "bad-args");
+    assert_eq!(r.error.unwrap().data["path"], "/scope");
+
+    // A finding of the schema is a finding of the reply: the call goes through, exit 1.
+    let broken = d.path().join("broken");
+    Store::create(
+        &broken,
+        &house_a_with("/arch/walls/0/level", json!("lvl-99")),
+    )
+    .unwrap();
+    let r = dispatch(&call("verify.all", json!({}), &broken), &agent());
+    assert!(r.ok, "{}", r.to_json());
+    assert_eq!(r.exit_code(), 1);
+    let codes: Vec<&str> = r.issues.iter().flatten().map(|i| i.code.as_str()).collect();
+    assert!(codes.contains(&"ref-missing"), "{codes:?}");
+    assert_eq!(r.stats.unwrap().errors as usize, codes.len());
+    assert_eq!(r.result.unwrap()["checks_run"], json!(["schema"]));
+
+    // A norm package without a rule pack: op-failed, no report.
+    let other = d.path().join("other");
+    Store::create(
+        &other,
+        &house_a_with("/meta/norm_package", json!("eurocode")),
+    )
+    .unwrap();
+    let r = dispatch(&call("verify.all", json!({}), &other), &agent());
+    assert_eq!(
+        (code(&r), reason(&r)),
+        ("op-failed", json!("norm-package-unknown"))
+    );
+    assert_eq!(r.exit_code(), 6);
 }
 
 #[test]

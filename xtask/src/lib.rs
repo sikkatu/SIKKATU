@@ -5,6 +5,7 @@ pub mod layering;
 pub mod refs;
 pub mod schema;
 pub mod tablet;
+pub mod verify_golden;
 
 use std::path::{Path, PathBuf};
 

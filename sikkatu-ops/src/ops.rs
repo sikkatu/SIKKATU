@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! The operations of phase 2: the catalog, creating, restoring and deleting a project,
-//! purging snapshots, reading the journal and reading the model and the release.
+//! purging snapshots, reading the journal, reading the model and the release, and the
+//! checks (`verify.all`, PR 2.4).
 //!
-//! `verify.all` arrives with the core of the checks (PR 2.4), `export.all` with the IFC
-//! release (PR 2.5).
+//! `export.all` arrives with the IFC release (PR 2.5).
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -13,7 +13,10 @@ use std::path::Path;
 use schemars::{json_schema, JsonSchema, Schema, SchemaGenerator};
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{json, Map, Value};
-use sikkatu_model::{from_json_str, split_id, validate, LvlId, Project, Severity, Title, PREFIXES};
+use sikkatu_model::{
+    from_json_str, split_id, validate, Issue, LvlId, Project, Severity, Title, PREFIXES,
+};
+use sikkatu_verify::Scope;
 
 use crate::call::{CallCode, CallError};
 use crate::journal::{Effect, Journal};
@@ -251,6 +254,51 @@ impl Args for ModelListArgs {
     }
 }
 
+/// The scope of `verify.all`: one area of the checks, or all of them.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum VerifyScope {
+    #[default]
+    All,
+    Model,
+    Input,
+    Plan,
+    Struct,
+    Results,
+    Design,
+    Mep,
+    Export,
+    Report,
+}
+
+impl VerifyScope {
+    /// The scope of the suite; `None` for all.
+    pub fn scope(self) -> Option<Scope> {
+        Some(match self {
+            VerifyScope::All => return None,
+            VerifyScope::Model => Scope::Model,
+            VerifyScope::Input => Scope::Input,
+            VerifyScope::Plan => Scope::Plan,
+            VerifyScope::Struct => Scope::Struct,
+            VerifyScope::Results => Scope::Results,
+            VerifyScope::Design => Scope::Design,
+            VerifyScope::Mep => Scope::Mep,
+            VerifyScope::Export => Scope::Export,
+            VerifyScope::Report => Scope::Report,
+        })
+    }
+}
+
+/// `verify.all {scope?}`.
+#[derive(Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct VerifyArgs {
+    #[serde(default)]
+    pub scope: VerifyScope,
+}
+
+impl Args for VerifyArgs {}
+
 // ---------------------------------------------------------------- the registry
 
 macro_rules! op {
@@ -338,6 +386,13 @@ pub fn all() -> Vec<OpDef> {
             ModelListArgs
         ),
         op!("out.list", Fixed(Read), true, Kind::Read(out_list), NoArgs),
+        op!(
+            "verify.all",
+            Fixed(Read),
+            true,
+            Kind::Check(verify_all),
+            VerifyArgs
+        ),
     ]
 }
 
@@ -652,6 +707,32 @@ fn out_list(model: &Project, _: &Value, ctx: &OpCtx) -> Result<Value, CallError>
     }))
 }
 
+// ---------------------------------------------------------------- checks
+
+/// `verify.all {scope?}`: the suite of `sikkatu-verify` on the model, with the rule pack
+/// of its norm package. The answer is the `VerifyReport` of the suite; its findings are
+/// the findings of the reply, so the command line exits with 1 when one is an `error`.
+fn verify_all(model: &Project, args: &Value, _: &OpCtx) -> Result<(Value, Vec<Issue>), CallError> {
+    let a: VerifyArgs = typed(args)?;
+    let package = ("package", model.meta.norm_package.clone());
+    let report = sikkatu_verify::verify(model, a.scope.scope()).map_err(|e| match e {
+        None => op_failed(
+            "verify.all",
+            "norm-package-unknown",
+            std::slice::from_ref(&package),
+        ),
+        Some(issues) => op_failed(
+            "verify.all",
+            "rules-invalid",
+            std::slice::from_ref(&package),
+        )
+        .issues(issues),
+    })?;
+    let issues = report.issues.clone();
+    let value = serde_json::to_value(&report).map_err(internal)?;
+    Ok((value, issues))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -676,6 +757,24 @@ mod tests {
             let v = serde_json::to_value(&p).unwrap();
             assert_eq!(v.pointer(pointer), Some(value));
         }
+    }
+
+    #[test]
+    fn verify_scopes_are_the_scopes_of_the_suite() {
+        let names: Vec<Value> = Scope::ALL.iter().map(|s| json!(s.as_str())).collect();
+        for (s, name) in Scope::ALL.iter().zip(&names) {
+            let v: VerifyScope = serde_json::from_value(name.clone()).unwrap();
+            assert_eq!(v.scope(), Some(*s));
+        }
+        let all: VerifyScope = serde_json::from_value(json!("all")).unwrap();
+        assert_eq!(all.scope(), None);
+        let schema = schema_of::<VerifyArgs>();
+        let listed = schema
+            .pointer("/$defs/VerifyScope/enum")
+            .unwrap()
+            .as_array()
+            .unwrap();
+        assert_eq!(listed.len(), Scope::ALL.len() + 1);
     }
 
     #[test]

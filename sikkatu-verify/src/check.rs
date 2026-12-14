@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! The contract of a check (HarnessBIM `verify/base.py` 14-73): a check reads the model
+//! and the rules and answers with its findings; it changes nothing and has no clock.
+
+use std::collections::BTreeMap;
+
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use sikkatu_model::{Code, Issue, Project, Sha256Hex};
+
+use crate::rules::RulePack;
+
+/// The areas of the checks, in the order `verify.all` runs them.
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum Scope {
+    Model,
+    Input,
+    Plan,
+    Struct,
+    Results,
+    Design,
+    Mep,
+    Export,
+    Report,
+}
+
+impl Scope {
+    /// Every scope, in the order of `verify.all`.
+    pub const ALL: [Scope; 9] = [
+        Scope::Model,
+        Scope::Input,
+        Scope::Plan,
+        Scope::Struct,
+        Scope::Results,
+        Scope::Design,
+        Scope::Mep,
+        Scope::Export,
+        Scope::Report,
+    ];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Scope::Model => "model",
+            Scope::Input => "input",
+            Scope::Plan => "plan",
+            Scope::Struct => "struct",
+            Scope::Results => "results",
+            Scope::Design => "design",
+            Scope::Mep => "mep",
+            Scope::Export => "export",
+            Scope::Report => "report",
+        }
+    }
+}
+
+/// What a check reads. Built with [`CheckCtx::new`]; the norm package (PR 4.1) and the
+/// runs of the current scheme (PR 4.3) join it when they exist.
+#[non_exhaustive]
+pub struct CheckCtx<'a> {
+    pub model: &'a Project,
+    pub rules: &'a RulePack,
+}
+
+impl<'a> CheckCtx<'a> {
+    pub fn new(model: &'a Project, rules: &'a RulePack) -> CheckCtx<'a> {
+        CheckCtx { model, rules }
+    }
+}
+
+/// What one check found.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct CheckReport {
+    /// The id of the check (`schema`, `load-path`).
+    pub check: &'static str,
+    pub scope: Scope,
+    /// The model the check read; `None` when `project.json` does not parse.
+    pub model_hash: Option<Sha256Hex>,
+    pub issues: Vec<Issue>,
+    /// Counts of the check (`elements`, `overlap_pairs`, `rule.<id>`).
+    pub stats: BTreeMap<String, f64>,
+}
+
+/// One check of the suite.
+pub trait Check: Send + Sync {
+    /// The id, unique in the suite.
+    fn id(&self) -> &'static str;
+    fn scope(&self) -> Scope;
+    /// Every code the check can give; each has its spoiled sample in `tests/fixtures/bad/`.
+    fn codes(&self) -> Vec<Code>;
+    fn run(&self, ctx: &CheckCtx) -> CheckReport;
+}

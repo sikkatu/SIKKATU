@@ -193,9 +193,14 @@ pub fn flags_of(op: &OpDef) -> (Vec<FieldFlag>, Vec<String>) {
 
 // ---------------------------------------------------------------- help
 
-/// The short command of an operation: `ops.log` is `ops log`.
+/// The short command of an operation: `ops.log` is `ops log`; `verify.all` and
+/// `export.all` are the shortcuts `verify` and `export`.
 pub fn short_command(op: &str) -> String {
-    op.replacen('.', " ", 1)
+    match op {
+        "verify.all" => "verify".to_string(),
+        "export.all" => "export".to_string(),
+        _ => op.replacen('.', " ", 1),
+    }
 }
 
 fn effect_text(op: &OpDef) -> String {
@@ -535,6 +540,44 @@ fn render_issues(issues: &[Value], out: &mut String) {
     }
 }
 
+/// The answer of `verify.all`: the checks that ran, those that did not and why, and what
+/// was not verified; the findings follow as in every reply.
+fn render_verify(result: &Value, out: &mut String) {
+    let list = |key: &str| result[key].as_array().map_or(&[][..], Vec::as_slice);
+    let run: Vec<&str> = list("checks_run")
+        .iter()
+        .filter_map(Value::as_str)
+        .collect();
+    out.push_str(&text("verify_run", &[("checks", &run.join(", "))]));
+    out.push('\n');
+    let skipped: Vec<String> = list("checks_skipped")
+        .iter()
+        .map(|s| {
+            format!(
+                "{} ({})",
+                s["check"].as_str().unwrap_or(""),
+                s["reason"].as_str().unwrap_or("")
+            )
+        })
+        .collect();
+    if !skipped.is_empty() {
+        out.push_str(&text("verify_skipped", &[("checks", &skipped.join(", "))]));
+        out.push('\n');
+    }
+    let not_verified = list("not_verified");
+    if !not_verified.is_empty() {
+        out.push_str(&text("verify_not_verified", &[]));
+        out.push('\n');
+        for line in not_verified.iter().filter_map(Value::as_str) {
+            out.push_str(&format!("  - {line}\n"));
+        }
+    }
+    if list("issues").is_empty() {
+        out.push_str(&text("verify_clean", &[]));
+        out.push('\n');
+    }
+}
+
 /// The reply in Russian, as a terminal shows it.
 pub fn render(reply: &Reply) -> String {
     let v = serde_json::to_value(reply).expect("a reply is JSON");
@@ -563,6 +606,8 @@ pub fn render(reply: &Reply) -> String {
                 ));
                 out.push('\n');
             }
+        } else if op == "verify.all" {
+            render_verify(result, &mut out);
         } else if !result.is_null() {
             out.push_str(&serde_json::to_string_pretty(result).unwrap_or_default());
             out.push('\n');

@@ -18,12 +18,14 @@
 //!    `reason` (`bad-args`, `/reason`);
 //! 5. the effect gates (`gate-blocked`; a confirmation is asked of the terminal);
 //! 6. the work: a read journals its line, a change runs as a transaction with a snapshot
-//!    before a destructive or irreversible call (`op-failed`, `rolled-back`);
+//!    before a destructive or irreversible call (`op-failed`, `rolled-back`); a check
+//!    (`verify.all`) is a read whose findings are its own;
 //! 7. the reply. A panic anywhere is `internal`: no line, the model unchanged.
 //!
 //! A dry run takes the same path on a copy: no line, no snapshot, no file; a refusal of a
 //! dry run is not journaled either.
 
+use std::cell::RefCell;
 use std::fs::{self, File};
 use std::io::Read;
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -343,7 +345,9 @@ fn run(registry: &Registry, call: &Call, env: &Env) -> Result<Success, CallError
             })
         }
         Kind::Create => create(op, call, env, ts),
-        Kind::Read(_) | Kind::Write(_) | Kind::Delete => on_project(registry, op, call, env, ts),
+        Kind::Read(_) | Kind::Check(_) | Kind::Write(_) | Kind::Delete => {
+            on_project(registry, op, call, env, ts)
+        }
     }
 }
 
@@ -471,6 +475,22 @@ fn on_project(
                 f(m, &args, &ctx(c.seq, &c.ts))
             }));
             let done = opened.execute(&inv, work, call.dry_run)?;
+            Ok(Success::of(done, effect))
+        }
+        Kind::Check(f) => {
+            let found = RefCell::new(None);
+            let work = Work::Read(Box::new(|m, c| {
+                if failpoint("op-panic") {
+                    panic!("failpoint op-panic");
+                }
+                let (value, issues) = f(m, &args, &ctx(c.seq, &c.ts))?;
+                *found.borrow_mut() = Some(issues);
+                Ok(value)
+            }));
+            let mut done = opened.execute(&inv, work, call.dry_run)?;
+            if let Some(issues) = found.into_inner() {
+                done.issues = issues;
+            }
             Ok(Success::of(done, effect))
         }
         Kind::Write(f) => {

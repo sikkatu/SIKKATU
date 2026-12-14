@@ -586,6 +586,8 @@
     "snapshot-invalid": "снимок {seq} не читается как модель",
     "delete-foreign-files": "в каталоге проекта есть не его файлы ({entries}); перенесите их сами",
     "manifest-invalid": "out/manifest.json не разобран",
+    "norm-package-unknown": "пакет норм «{package}» неизвестен; проверки не запускались",
+    "rules-invalid": "пакет правил «{package}» не загружается; замечания — в error.issues",
     "cli-command-unknown": "команды «{command}» нет; список — sikkatu --help",
     "cli-op-missing": "после call нужно имя операции",
     "cli-flag-unknown": "у команды нет флага {flag}",
@@ -606,7 +608,8 @@
     "model.summary": "Сводка модели без координат: число элементов по видам, этажи, помещения с назначением и площадью, число замечаний.",
     "model.get": "Элемент модели по id или часть project.json по указателю JSON.",
     "model.list": "Элементы одного вида: id и простые поля, без контуров; постранично (offset, limit до 200).",
-    "out.list": "Файлы выпуска out/ по manifest.json: размер, sha256, на месте ли файл и сделан ли выпуск из текущей модели."
+    "out.list": "Файлы выпуска out/ по manifest.json: размер, sha256, на месте ли файл и сделан ли выпуск из текущей модели.",
+    "verify.all": "Все проверки или одна область (scope): какие прошли, какие пропущены и почему, замечания, что не проверялось; выход 1, если есть error."
   },
   "cli": {
     "usage": "Как вызвать:\n  sikkatu call ОПЕРАЦИЯ [--project ДИР] [--args JSON|@ФАЙЛ|-] [--reason ТЕКСТ] [--llm live|off|replay:ФАЙЛ] [--dry-run] [--json] [--as-agent]\n  sikkatu ГРУППА ДЕЙСТВИЕ [--имя-поля ЗНАЧЕНИЕ ...] [те же флаги]\n  sikkatu ГРУППА ДЕЙСТВИЕ --help\n\nЗначение, которое начинается с «@», читается из файла; «@@» — буквальная «@». Проект: --project, иначе текущий каталог, если в нём есть project.json, иначе переменная SIKKATU_PROJECT. Если stdout — не терминал или указан --json, ответ печатается одной строкой JSON.\n\nОперации:",
@@ -633,6 +636,10 @@
     "severity_error": "ошибка",
     "severity_warning": "предупреждение",
     "severity_info": "сведения",
+    "verify_run": "Проверки выполнены: {checks}.",
+    "verify_skipped": "Пропущены: {checks}.",
+    "verify_not_verified": "Не проверялось:",
+    "verify_clean": "Замечаний нет.",
     "catalog_line": "  {op} — {description} [{effect}]",
     "progress": "{op}: идёт {secs} с…",
     "confirm_irreversible": "Операция {op} необратима. {description}\nПроект: {project}",

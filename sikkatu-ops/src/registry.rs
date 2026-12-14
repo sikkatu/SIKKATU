@@ -15,7 +15,7 @@ use schemars::JsonSchema;
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 use serde_json::{json, Value};
-use sikkatu_model::{Project, Timestamp};
+use sikkatu_model::{Issue, Project, Timestamp};
 
 use crate::call::{op_description, CallCode, CallError};
 use crate::journal::Effect;
@@ -130,6 +130,9 @@ impl OpCtx<'_> {
 pub type ReadFn = fn(&Project, &Value, &OpCtx) -> Result<Value, CallError>;
 /// Changes a copy of the model (and, for some operations, files of the project).
 pub type WriteFn = fn(&mut Project, &Value, &OpCtx) -> Result<Value, CallError>;
+/// Reads the model and gives its own findings: they become the `issues` of the reply,
+/// in place of the model checks every read reports.
+pub type CheckFn = fn(&Project, &Value, &OpCtx) -> Result<(Value, Vec<Issue>), CallError>;
 
 /// How `dispatch` runs an operation.
 #[derive(Clone, Copy)]
@@ -141,6 +144,8 @@ pub enum Kind {
     /// Removes the project directory: `project.delete`.
     Delete,
     Read(ReadFn),
+    /// A read whose findings are the reply's: `verify.all`.
+    Check(CheckFn),
     Write(WriteFn),
 }
 
@@ -312,7 +317,7 @@ impl Registry {
             );
             let possible = op.effect.possible();
             let fits = match op.kind {
-                Kind::Catalog | Kind::Read(_) => possible == [Effect::Read],
+                Kind::Catalog | Kind::Read(_) | Kind::Check(_) => possible == [Effect::Read],
                 Kind::Create => possible == [Effect::Additive],
                 Kind::Delete => possible == [Effect::Irreversible],
                 Kind::Write(_) => !possible.contains(&Effect::Read),

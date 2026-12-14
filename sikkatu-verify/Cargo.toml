@@ -10,6 +10,9 @@ sikkatu-model.workspace = true
 sikkatu-geom.workspace = true
 sikkatu-norms.workspace = true
 sikkatu-ifc.workspace = true
+schemars = "1.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 cadbridge = { git = "https://github.com/sikkatu/SikkatuCAD", rev = "fbd39d123bfcbc2ee5dd32c266639950bb758a4b", default-features = false, optional = true }
 
 [dev-dependencies]

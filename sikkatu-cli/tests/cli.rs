@@ -14,7 +14,7 @@ use std::process::{Command, Stdio};
 
 use serde_json::{json, Value};
 use sikkatu_cli::{flags_of, op_help, short_command};
-use sikkatu_model::{from_json_str, Project};
+use sikkatu_model::{from_json_str, to_canonical_line, Project};
 use sikkatu_ops::{dispatch, Actor, Call, CallCode, Channel, Env, Journal, Line, Registry, Store};
 
 fn bin() -> &'static str {
@@ -455,4 +455,66 @@ fn terminal_output_is_russian_and_json_is_one_line() {
     let (code, out) = run(&[], &[], None);
     assert_eq!(code, 0);
     assert!(out.contains("sikkatu ops log"), "{out}");
+}
+
+// ------------------------------------------------------------------ verify
+
+/// The reply without what changes from run to run: `timing_ms` (of the reply and of the
+/// answer) and `seq`, the number of the journal line.
+fn steady(out: &str) -> String {
+    let mut r = reply(out);
+    let o = r.as_object_mut().unwrap();
+    o.remove("timing_ms");
+    o.remove("seq");
+    r["result"].as_object_mut().unwrap().remove("timing_ms");
+    to_canonical_line(&r).unwrap()
+}
+
+/// `sikkatu verify` (`verify.all`): house-a has no `error`, two runs give the same bytes
+/// but `timing_ms` and `seq`, `--scope` takes one area, and a model with an `error`
+/// exits with 1, its findings listed in Russian in a terminal.
+#[test]
+fn verify_command() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("p");
+    project(&p);
+    let mut seen = Vec::new();
+    for _ in 0..2 {
+        let (code, out) = run(&["verify", "--project", path(&p)], &[], None);
+        assert_eq!(code, 0, "{out}");
+        assert_eq!(reply(&out)["op"], "verify.all");
+        assert_eq!(reply(&out)["stats"]["errors"], 0);
+        seen.push(steady(&out));
+    }
+    assert_eq!(seen[0], seen[1]);
+    let (code, out) = run(
+        &["verify", "--project", path(&p), "--scope", "struct"],
+        &[],
+        None,
+    );
+    assert_eq!(code, 0, "{out}");
+    assert_eq!(reply(&out)["result"]["checks_run"], json!(["schema"]));
+    assert_eq!(lines(&p).last().unwrap().args, json!({"scope": "struct"}));
+    let (code, out) = pty(&["verify", "--project", path(&p)], &[], None);
+    assert_eq!(code, 0, "{out}");
+    assert!(out.contains(&cli_text("verify_clean")), "{out}");
+
+    let broken = d.path().join("broken");
+    let mut v = serde_json::to_value(house_a()).unwrap();
+    v["arch"]["walls"][0]["level"] = json!("lvl-99");
+    Store::create(&broken, &sikkatu_model::from_value(&v).unwrap()).unwrap();
+    let (code, out) = run(&["verify", "--project", path(&broken)], &[], None);
+    assert_eq!(code, 1, "{out}");
+    let r = reply(&out);
+    assert_eq!(r["ok"], true);
+    assert!(r["issues"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|i| i["code"] == "ref-missing"));
+    let (code, out) = pty(&["verify", "--project", path(&broken)], &[], None);
+    assert_eq!(code, 1, "{out}");
+    let error_line = format!("  {} ref-missing: ", cli_text("severity_error"));
+    assert!(out.contains(&error_line), "{out}");
+    assert!(!out.contains(&cli_text("verify_clean")), "{out}");
 }

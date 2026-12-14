@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! `cargo xtask` — build and check commands for the Sikkatu workspace.
 //! `cargo xtask --help` lists the commands; each one is a module of the
-//! `xtask` library (`schema`, `tablet`, `refs`).
+//! `xtask` library (`schema`, `tablet`, `refs`, `verify_golden`).
 
 fn main() {
     let code = run(std::env::args().skip(1).collect());
@@ -19,6 +19,7 @@ fn run(args: Vec<String>) -> i32 {
         Some("schema") => xtask::schema::run(&rest),
         Some("tablet-report") => xtask::tablet::run(&rest),
         Some("refs-check") => xtask::refs::run(&rest),
+        Some("verify-golden") => xtask::verify_golden::run(&rest),
         Some(other) => {
             eprintln!("xtask: unknown command {other:?}");
             print_help();
@@ -34,5 +35,8 @@ fn print_help() {
     println!("  tablet-report --pr N.M   run tablet commands of PR N.M and write the report");
     println!(
         "  refs-check [--pr N.M]    verify the reference sets in tests/refs.tsv against the files"
+    );
+    println!(
+        "  verify-golden [--update] the answers of verify.all on the samples against tests/verify/"
     );
 }
