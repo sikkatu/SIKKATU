@@ -3,6 +3,11 @@
 # add any other licence only after checking AGPL-3.0 compatibility and
 # recording it in THIRD_PARTY_NOTICES.md.
 
+# Every cargo feature of the workspace, so the optional cadbridge (feature cad-lib of
+# sikkatu-verify, PR 2.1) and its tree are checked although the feature is off by default.
+[graph]
+all-features = true
+
 [licenses]
 version = 2
 allow = [
@@ -34,3 +39,5 @@ wildcards = "allow"
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
+# SikkatuCAD as a library (cadbridge, PR 2.1), written as in sikkatu-verify/Cargo.toml.
+allow-git = ["https://github.com/sikkatu/SikkatuCAD"]

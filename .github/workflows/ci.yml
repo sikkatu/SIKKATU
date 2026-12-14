@@ -96,19 +96,51 @@ jobs:
         working-directory: spikes/operit-probe
         run: cargo test --release --locked
 
+  # SikkatuCAD as a library (PR 2.1): sikkatu-verify with the feature cad-lib builds without
+  # JNI on x86_64 and aarch64 (the same runners SikkatuCAD builds cadtool on), and the core
+  # of SikkatuCAD answers inside the process.
+  cad-lib:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-22.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: rustup (the arm image may come without it)
+        run: |
+          uname -m
+          if ! command -v rustup >/dev/null; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain none
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          fi
+      - name: Rust toolchain (from rust-toolchain.toml)
+        run: rustup toolchain install
+      - name: no jni in the cad-lib tree
+        run: |
+          cargo tree -p sikkatu-verify --features cad-lib -e normal --locked > cad-lib-tree.txt
+          grep 'cadbridge v' cad-lib-tree.txt
+          if grep ' jni v' cad-lib-tree.txt; then echo "jni is in the cad-lib tree"; exit 1; fi
+      - name: cargo check with cad-lib
+        run: cargo check -p sikkatu-verify --features cad-lib --locked
+      - name: cargo clippy with cad-lib
+        run: cargo clippy -p sikkatu-verify --features cad-lib --all-targets --locked -- -D warnings
+      - name: the core answers in the process
+        run: cargo test -p sikkatu-verify --features cad-lib --locked cad_lib
+
   deny:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: cargo deny check licenses
+      - name: cargo deny check licenses sources (all features, see deny.toml)
         uses: EmbarkStudios/cargo-deny-action@v2
         with:
-          command: check licenses
+          command: check licenses sources
 
   # Results of this run on the branch ci-evidence, readable with git without a GitHub login.
   # Pull requests from forks have no write token and are left out.
   evidence:
-    needs: [test, spike-ifc, spike-suanpan, spike-operit, deny]
+    needs: [test, spike-ifc, spike-suanpan, spike-operit, cad-lib, deny]
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     permissions:

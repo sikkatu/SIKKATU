@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! Acceptance tests: `layering`, `refs_tsv_valid`, `license_headers`.
+//! Acceptance tests: `layering`, `refs_tsv_valid`, `license_headers`, the `cad_lib_*` rules of
+//! the optional SikkatuCAD library and the other workspace rules.
 //! All are run by `cargo test -p xtask` in CI.
 
 use std::path::PathBuf;
@@ -210,4 +211,91 @@ fn refs_check_rejects_bad_pr_argument() {
         let args: Vec<String> = args.into_iter().map(String::from).collect();
         assert_eq!(xtask::refs::run(&args), 2, "{args:?}");
     }
+}
+
+/// The line of `cadbridge` in `sikkatu-verify/Cargo.toml`.
+fn cadbridge_line(manifest: &str) -> Option<&str> {
+    manifest
+        .lines()
+        .map(str::trim)
+        .find(|l| l.starts_with("cadbridge ") || l.starts_with("cadbridge="))
+}
+
+/// The value of `key = "..."` inside an inline table line.
+fn inline_value<'a>(line: &'a str, key: &str) -> Option<&'a str> {
+    let at = line.find(&format!("{key} = \""))? + key.len() + 4;
+    line[at..].split('"').next()
+}
+
+/// SikkatuCAD as a library (PR 2.1): `cadbridge` comes only through the cargo feature
+/// `cad-lib` of `sikkatu-verify`, off by default, without its own default features (they
+/// bring JNI), from the SikkatuCAD repository at an exact commit; `deny.toml` allows that
+/// repository written the same way.
+#[test]
+fn cad_lib_dependency_is_optional_and_pinned() {
+    let root = root();
+    let manifest = std::fs::read_to_string(root.join("sikkatu-verify/Cargo.toml")).unwrap();
+    let line = cadbridge_line(&manifest).expect("sikkatu-verify depends on cadbridge");
+    assert!(line.contains("optional = true"), "{line}");
+    assert!(line.contains("default-features = false"), "{line}");
+    let git = inline_value(line, "git").expect("a git dependency");
+    assert_eq!(git, "https://github.com/sikkatu/SikkatuCAD", "{line}");
+    let rev = inline_value(line, "rev").expect("an exact rev");
+    assert!(
+        rev.len() == 40
+            && rev
+                .chars()
+                .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()),
+        "rev must be a full commit hash: {rev}"
+    );
+    assert!(
+        manifest.contains("cad-lib = [\"dep:cadbridge\"]"),
+        "feature cad-lib = [\"dep:cadbridge\"] in sikkatu-verify"
+    );
+    assert!(
+        !manifest
+            .lines()
+            .any(|l| l.trim_start().starts_with("default =") && l.contains("cad-lib")),
+        "cad-lib stays off by default"
+    );
+    let deny = std::fs::read_to_string(root.join("deny.toml")).unwrap();
+    assert!(
+        deny.contains(&format!("allow-git = [\"{git}\"]")),
+        "deny.toml allows {git}"
+    );
+    assert!(
+        deny.contains("all-features = true"),
+        "cargo deny checks the optional tree too"
+    );
+}
+
+/// `jni` never enters the lock file, and the crates SikkatuCAD shares with Sikkatu
+/// (`acadrust`, `openbim-ifc`) stay one version each: with `cad-lib` a second version
+/// would be a second copy in the binary, and a file checked by one copy would be
+/// opened by the other.
+#[test]
+fn cad_lib_one_copy_of_shared_crates_and_no_jni() {
+    let lock = std::fs::read_to_string(root().join("Cargo.lock")).unwrap();
+    let versions = |name: &str| -> Vec<String> {
+        let head = format!("[[package]]\nname = \"{name}\"\nversion = \"");
+        lock.match_indices(&head)
+            .map(|(i, _)| {
+                lock[i + head.len()..]
+                    .split('"')
+                    .next()
+                    .unwrap_or("")
+                    .to_string()
+            })
+            .collect()
+    };
+    assert!(
+        versions("jni").is_empty(),
+        "jni is in Cargo.lock: {:?}",
+        versions("jni")
+    );
+    for shared in ["acadrust", "openbim-ifc"] {
+        let v = versions(shared);
+        assert!(v.len() <= 1, "{shared} in Cargo.lock more than once: {v:?}");
+    }
+    assert_eq!(versions("cadbridge").len(), 1, "cadbridge is locked once");
 }

@@ -10,3 +10,11 @@ allow-list in `deny.toml` (MIT, Apache-2.0, BSD, ISC, Zlib, Unicode-3.0,
 MPL-2.0, CC0-1.0, LGPL-3.0, GPL-3.0, AGPL-3.0 in their modern SPDX spellings
 "-only" and "-or-later"). suanPan and XC are invoked as separate processes and
 are not part of the build.
+
+With the optional cargo feature `cad-lib` of `sikkatu-verify` (PR 2.1) the core of
+SikkatuCAD (`cadbridge`, AGPL-3.0-or-later, same owner) is linked in. It brings
+`openbim-ifc` and its `ifc-*` crates ("AGPL-3.0-or-later OR LicenseRef-Commercial")
+and the `axiolid-*` crates ("MPL-2.0 OR LicenseRef-Commercial"); Sikkatu takes them
+under the open licence of each pair. `deny.toml` checks every feature
+(`[graph] all-features = true`), so this tree is checked although the feature is off
+by default.

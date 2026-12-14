@@ -10,6 +10,13 @@ sikkatu-model.workspace = true
 sikkatu-geom.workspace = true
 sikkatu-norms.workspace = true
 sikkatu-ifc.workspace = true
+cadbridge = { git = "https://github.com/sikkatu/SikkatuCAD", rev = "fbd39d123bfcbc2ee5dd32c266639950bb758a4b", default-features = false, optional = true }
+
+[dev-dependencies]
+serde_json = "1"
+
+[features]
+cad-lib = ["dep:cadbridge"]
 
 [lints]
 workspace = true
