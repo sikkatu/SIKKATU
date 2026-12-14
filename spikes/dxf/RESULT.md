@@ -65,6 +65,16 @@ in the same process, through `cadbridge::api_global::call` (`info`, `scene`).
    0.18 mm cells of the table, which is why they look like the other labels there; zoomed
    in, they stay at 18 px). Whether labels of a sheet run into each other is therefore
    checked on the geometry by the writer of sheets, not by looking at SikkatuCAD.
+10. **Two calls at once can lose a session of the global API of SikkatuCAD.** A request
+    that names a file (`"path"`) opens a session by itself (at most 4; the least recently
+    used auto-opened one is dropped to make room), and the operation runs after the session
+    table is taken a second time (`api_global.rs`, `open_named` and then `call_inner`). A
+    call from another thread in between can drop that session, and the request answers
+    `no_session`. In CI one run of `tests/sikkatucad.rs` failed this way (six tests, six
+    files); eight threads on eight files gave 5 such answers in 320 calls here, and none
+    once the calls take one lock. The tests now call the core one at a time; Sikkatu calls
+    the core one at a time too until SikkatuCAD runs the open and the operation under one
+    lock.
 
 ## Drawing rules (confirmed by the owner on 2026-12-14)
 

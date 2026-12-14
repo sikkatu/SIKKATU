@@ -7,6 +7,14 @@
 use s_dxf_probe::*;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+
+/// One call of the core at a time. A request that names a file opens a session of the
+/// global API by itself (at most 4; the least recently used one is dropped to make room)
+/// and runs the operation after taking the session table a second time; a call of another
+/// test in between can drop that session, and the request answers `no_session` (finding 10
+/// of `RESULT.md`). The tests write six files, so the tests share this lock.
+static CORE: Mutex<()> = Mutex::new(());
 
 /// Writes the sheet to its own file (tests run in parallel).
 fn written(tag: &str) -> PathBuf {
@@ -20,7 +28,10 @@ fn written(tag: &str) -> PathBuf {
 /// One operation of SikkatuCAD on the file; the `data` of the answer.
 fn cad(op: &str, path: &Path) -> Value {
     let request = json!({"op": op, "path": path.to_str().expect("utf-8 path")});
-    let (status, body) = cadbridge::api_global::call(&request.to_string(), true);
+    let (status, body) = {
+        let _one = CORE.lock().unwrap_or_else(|e| e.into_inner());
+        cadbridge::api_global::call(&request.to_string(), true)
+    };
     assert_eq!(status, 200, "{op}: {body}");
     let v: Value = serde_json::from_str(&body).expect("JSON answer");
     v["data"].clone()
