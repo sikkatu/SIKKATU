@@ -54,7 +54,7 @@ Phase 0 contains six independent technical validation work items.
 - Cross-platform test outputs matched byte-for-byte.
 - Initial DXF writing and read-back implemented.
 - Basic drawing entities, text and layers tested.
-- Additional drawing validation remains in progress.
+- The full test sheet (hatches, a dimension, a block, a table, a paper layout at 1:50, a line type, the link to the model) is written, read back and read by the SikkatuCAD core in CI; the check on the tablet screen is still to come.
 - IFC writing and reading validated on a two-storey house model with 5,227 reinforcing bars.
 - IFC files matched byte-for-byte between x86_64 and ARM64 and opened in SikkatuCAD on the tablet.
 - Structural solver validated on the tablet: reference beams, frames, springs, pile caps and modal analysis match hand calculations; all acceptance checks pass on ARM64.
