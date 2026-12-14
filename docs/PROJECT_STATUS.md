@@ -1,6 +1,6 @@
 # SIKKATU — Project Status
 
-Overall estimated progress: 24.0%
+Overall estimated progress: 25.0%
 Current stage: Phase 3
 Development status: Active development
 
@@ -10,7 +10,7 @@ SIKKATU is an open-source engineering software project under active development.
 
 The initial repository infrastructure has been established, and the first technical prototypes have been implemented and tested.
 
-Estimated overall project completion: 24.0%.
+Estimated overall project completion: 25.0%.
 
 This is an indicative estimate of implementation progress against the planned project scope.
 
@@ -21,7 +21,7 @@ This is an indicative estimate of implementation progress against the planned pr
 | 0 | Platform Validation and Technical Prototypes | 100% |
 | 1 | Model and Journal | 100% |
 | 2 | Core Application Foundation | 100% |
-| 3 | Architectural Design | 18% |
+| 3 | Architectural Design | 29% |
 | 4 | Structural Analysis | 0% |
 | 5 | Reinforcement and Quantities | 0% |
 | 6 | Engineering Analysis and Documentation | 0% |
@@ -115,14 +115,14 @@ Phase 2 is complete.
 
 ## Phase 3 — Architectural Design
 
-Estimated completion: 18%
+Estimated completion: 29%
 
 Phase 3 contains seven work items: the language model client, the brief and the site, the sketch and the boreholes, the core of the plan generator, its openings, stairs, roof and editing, the agent with its dialogue and safeguards, and the plan taken from the user's own sketch.
 
 | PR | Work item | Status |
 | --- | --- | --- |
 | 3.1 | Language model client | Completed |
-| 3.2 | Brief and site | In progress |
+| 3.2 | Brief and site | Completed |
 | 3.3 | Sketch and boreholes | Not started |
 | 3.4 | Plan generator: core | Not started |
 | 3.5 | Plan generator: openings, stairs, roof and editing | Not started |
@@ -132,7 +132,7 @@ Phase 3 contains seven work items: the language model client, the brief and the 
 ### Verified Results
 
 - The language model client answers in three modes: live from a profile (a Messages API or an OpenAI-compatible server, also one on the user's own machine), from a file of recorded answers, or not at all; every live answer is recorded and the same request is answered again from the record. An answer is taken only when it matches its full JSON schema and its quotes are in the user's words, with one repair, otherwise nothing of it is applied; the API key never leaves its header, and plain HTTP goes only to the user's own machine. Checked on x86_64 in CI and on ARM64 on the tablet, where the client reaches the API of the model over TLS.
-- The brief takes the words of the user, in Russian or English, and keeps every value with the words it came from: storeys, the plot and its setbacks, the side of the entry, the area of the house, and the rooms with their areas, storeys, links and windows. The facts come from an outside agent, from the language model, or, without a model, from a plain reading of simple briefs that gives the same facts. A contradiction writes nothing; the brief names what it lacks with at most three questions, says when its rooms cannot fit on the plot, and gives a summary of at most 15 lines with its assumptions for the user to confirm. Ten sample briefs are read from recorded answers to the same bytes every time. Checked on x86_64 in CI; the tablet run is still to come.
+- The brief takes the words of the user, in Russian or English, and keeps every value with the words it came from: storeys, the plot and its setbacks, the side of the entry, the area of the house, and the rooms with their areas, storeys, links and windows. The facts come from an outside agent, from the language model, or, without a model, from a plain reading of simple briefs that gives the same facts. A contradiction writes nothing; the brief names what it lacks with at most three questions, says when its rooms cannot fit on the plot, and gives a summary of at most 15 lines with its assumptions for the user to confirm. Ten sample briefs, read by the owner, are read from recorded answers to the same bytes every time. Checked on x86_64 in CI and on ARM64 on the tablet.
 
 Phase 3 is not yet complete.
 
