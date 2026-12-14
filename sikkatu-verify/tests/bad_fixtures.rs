@@ -15,7 +15,7 @@ use std::path::PathBuf;
 use serde_json::Value;
 use sikkatu_model::patch::apply_patch;
 use sikkatu_model::{from_json_str, Code};
-use sikkatu_verify::{verify_in, verify_text, Suite, VerifyReport};
+use sikkatu_verify::{verify_in, verify_text, CadRecorded, Suite, VerifyReport};
 
 /// Codes given by operations, not by checks; they have tests of their operations.
 const RUNTIME: [&str; 19] = [
@@ -86,10 +86,12 @@ fn bad_fixtures() {
 }
 
 /// A spoiled release: `tests/fixtures/bad/<code>/out/` holds the release of `house-a`
-/// with one fault; the suite on `house-a` with that release gives exactly the code.
+/// with one fault; the suite on `house-a` with that release gives exactly the code. The
+/// core of SikkatuCAD answers with its record of `house-a`, so every check runs.
 #[test]
 fn bad_release_fixtures() {
     let model = from_json_str(&read("fixtures/house-a/project.json")).unwrap();
+    let cad = CadRecorded::load(&tests_dir().join("cad/house-a.json")).unwrap();
     let mut seen = 0;
     for e in fs::read_dir(tests_dir().join("fixtures/bad")).unwrap() {
         let e = e.unwrap();
@@ -103,7 +105,7 @@ fn bad_release_fixtures() {
             out.join("manifest.json").exists(),
             "{name}: no out/manifest.json"
         );
-        let r = verify_in(&model, None, Some(&out)).unwrap();
+        let r = verify_in(&model, None, Some(&out), Some(&cad)).unwrap();
         let codes: BTreeSet<&str> = r.issues.iter().map(|i| i.code.as_str()).collect();
         assert_eq!(codes, BTreeSet::from([code.as_str()]), "{name}");
         assert!(
@@ -148,10 +150,13 @@ fn samples_verify_without_error_and_the_same_every_time() {
         let first = report(&text);
         assert_eq!(first.score().errors, 0, "{name}: {:?}", first.issues);
         assert_eq!(first.checks_run, ["schema"]);
-        // Without a release the check of the release does not run.
-        assert_eq!(first.checks_skipped.len(), 1);
-        assert_eq!(first.checks_skipped[0].check, "export");
-        assert_eq!(first.checks_skipped[0].reason, "no-release");
+        // Without a release the checks of the release do not run.
+        let skipped: Vec<(&str, &str)> = first
+            .checks_skipped
+            .iter()
+            .map(|s| (s.check.as_str(), s.reason.as_str()))
+            .collect();
+        assert_eq!(skipped, [("export", "no-release"), ("mesh", "no-release")]);
         assert!(first.model_hash.is_some());
         let again = report(&text);
         assert_eq!(first.steady_json(), again.steady_json(), "{name}");

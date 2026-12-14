@@ -19,6 +19,7 @@ use sikkatu_model::{
     from_json_str, sort_issues, to_canonical, Issue, Project, Severity, Sha256Hex,
 };
 
+use crate::cad::{CadView, MeshCheck};
 use crate::check::{Check, CheckCtx, CheckReport, Scope};
 use crate::export::ExportCheck;
 use crate::rules::RulePack;
@@ -131,7 +132,13 @@ impl Suite {
     /// The checks of Sikkatu.
     pub fn standard() -> &'static Suite {
         static S: OnceLock<Suite> = OnceLock::new();
-        S.get_or_init(|| Suite::new(vec![Box::new(SchemaCheck), Box::new(ExportCheck)]))
+        S.get_or_init(|| {
+            Suite::new(vec![
+                Box::new(SchemaCheck),
+                Box::new(ExportCheck),
+                Box::new(MeshCheck),
+            ])
+        })
     }
 
     pub fn checks(&self) -> &[Box<dyn Check>] {
@@ -141,16 +148,18 @@ impl Suite {
     /// Runs the checks of `scope` (all when `None`) without a release; `schema` runs
     /// whatever the scope.
     pub fn run(&self, input: Input, rules: &RulePack, scope: Option<Scope>) -> SuiteRun {
-        self.run_with(input, rules, scope, None)
+        self.run_with(input, rules, scope, None, None)
     }
 
-    /// [`Suite::run`] with the release in `release` (`out/` of the project).
+    /// [`Suite::run`] with the release in `release` (`out/` of the project) and the core
+    /// of SikkatuCAD `cad`.
     pub fn run_with(
         &self,
         input: Input,
         rules: &RulePack,
         scope: Option<Scope>,
         release: Option<&Path>,
+        cad: Option<&dyn CadView>,
     ) -> SuiteRun {
         let start = Instant::now();
         let selected = self
@@ -179,7 +188,9 @@ impl Suite {
             }
             Input::Model(model) => {
                 model_hash = model.model_hash().ok();
-                let ctx = CheckCtx::new(model, rules).with_release(release);
+                let ctx = CheckCtx::new(model, rules)
+                    .with_release(release)
+                    .with_cad(cad);
                 let mut blocked = false;
                 for c in selected {
                     if blocked {
@@ -237,7 +248,8 @@ impl SuiteRun {
     }
 
     /// The answer of `verify.all`. `package` is the norm package of the model, for the
-    /// lines of `not_verified` that belong to it.
+    /// lines of `not_verified` that belong to it; a check skipped for a reason of
+    /// `skipped` in `data/not_verified.json` adds the lines of that reason.
     pub fn into_report(self, rules: &RulePack, package: Option<&str>) -> VerifyReport {
         let issues = self.issues();
         let mut stats: BTreeMap<String, f64> = BTreeMap::new();
@@ -247,6 +259,12 @@ impl SuiteRun {
             }
         }
         let score = Score::of(&issues);
+        let mut lines = not_verified(self.scope, package);
+        for line in skipped_lines(&self.skipped) {
+            if !lines.contains(&line) {
+                lines.push(line);
+            }
+        }
         stats.insert("errors".into(), score.errors as f64);
         stats.insert("warnings".into(), score.warnings as f64);
         VerifyReport {
@@ -255,7 +273,7 @@ impl SuiteRun {
             checks_run: self.reports.iter().map(|r| r.check.to_string()).collect(),
             checks_skipped: self.skipped,
             issues,
-            not_verified: not_verified(self.scope, package),
+            not_verified: lines,
             stats,
             timing_ms: self.timing_ms,
         }
@@ -266,13 +284,15 @@ impl SuiteRun {
 struct NotVerified {
     scopes: BTreeMap<String, Vec<String>>,
     packages: BTreeMap<String, Vec<String>>,
+    /// Lines by the reason a check was skipped (`no-cad-view`).
+    skipped: BTreeMap<String, Vec<String>>,
 }
 
 fn not_verified_data() -> &'static NotVerified {
     static N: OnceLock<NotVerified> = OnceLock::new();
     N.get_or_init(|| {
         serde_json::from_str(include_str!("../../data/not_verified.json"))
-            .expect("data/not_verified.json has scopes and packages")
+            .expect("data/not_verified.json has scopes, packages and skipped")
     })
 }
 
@@ -293,6 +313,21 @@ pub fn not_verified(scope: Option<Scope>, package: Option<&str>) -> Vec<String> 
     }
     if let Some(p) = package {
         out.extend(data.packages.get(p).into_iter().flatten().cloned());
+    }
+    out
+}
+
+/// The lines of `data/not_verified.json` for the reasons checks were skipped, in the
+/// order of the skips.
+pub fn skipped_lines(skipped: &[Skipped]) -> Vec<String> {
+    let data = not_verified_data();
+    let mut out: Vec<String> = Vec::new();
+    for s in skipped {
+        for line in data.skipped.get(&s.reason).into_iter().flatten() {
+            if !out.contains(line) {
+                out.push(line.clone());
+            }
+        }
     }
     out
 }
@@ -319,17 +354,19 @@ pub fn rules_of(model: &Project) -> Result<&'static RulePack, Option<Vec<Issue>>
 /// `verify.all` on a model without a release: the rule pack of its norm package, the
 /// standard suite.
 pub fn verify(model: &Project, scope: Option<Scope>) -> Result<VerifyReport, Option<Vec<Issue>>> {
-    verify_in(model, scope, None)
+    verify_in(model, scope, None, None)
 }
 
-/// `verify.all` on a model with its release in `release` (`out/` of the project).
+/// `verify.all` on a model with its release in `release` (`out/` of the project) and the
+/// core of SikkatuCAD `cad`.
 pub fn verify_in(
     model: &Project,
     scope: Option<Scope>,
     release: Option<&Path>,
+    cad: Option<&dyn CadView>,
 ) -> Result<VerifyReport, Option<Vec<Issue>>> {
     let rules = rules_of(model)?;
-    let run = Suite::standard().run_with(Input::Model(model), rules, scope, release);
+    let run = Suite::standard().run_with(Input::Model(model), rules, scope, release, cad);
     Ok(run.into_report(rules, Some(model.meta.norm_package.as_str())))
 }
 
@@ -366,12 +403,19 @@ mod tests {
     }
 
     #[test]
-    fn not_verified_follows_the_scope() {
+    fn not_verified_follows_the_scope_and_the_skips() {
         let all = not_verified(None, Some("sp-ru"));
-        let mut parts = not_verified(Some(Scope::Struct), None);
-        parts.extend(not_verified(Some(Scope::Export), None));
+        let parts = not_verified(Some(Scope::Struct), None);
         assert!(!all.is_empty());
-        assert_eq!(all, parts, "today the struct and export scopes have lines");
+        assert_eq!(all, parts, "today only the struct scope has lines");
+        let skip = |reason: &str| Skipped {
+            check: "mesh".into(),
+            reason: reason.into(),
+        };
+        let cad = skipped_lines(&[skip("no-cad-view"), skip("no-cad-view")]);
+        assert_eq!(cad.len(), 1, "one line, once");
+        assert!(cad[0].contains("IFC") && cad[0].contains("SikkatuCAD"));
+        assert!(skipped_lines(&[skip("no-release")]).is_empty());
         let mep = not_verified(Some(Scope::Mep), None);
         assert!(!mep.is_empty());
         assert!(

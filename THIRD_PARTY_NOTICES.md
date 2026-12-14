@@ -17,7 +17,9 @@ SikkatuCAD (`cadbridge`, AGPL-3.0-or-later, same owner) is linked in. It brings
 and the `axiolid-*` crates ("MPL-2.0 OR LicenseRef-Commercial"); Sikkatu takes them
 under the open licence of each pair. `deny.toml` checks every feature
 (`[graph] all-features = true`), so this tree is checked although the feature is off
-by default.
+by default. Since PR 2.6 `sikkatu-ops` and `sikkatu-cli` pass the feature through
+(`cargo build -p sikkatu-cli --features cad-lib`), so the `sikkatu` binary can carry the
+core; the default build runs the external `cadtool` instead.
 
 Since PR 2.5 `sikkatu-ifc` links `openbim-ifc` 0.42.0 and its `ifc-*` crates in every
 build (features `step`, `authoring` and `occurrence`; `validate` in its tests only),

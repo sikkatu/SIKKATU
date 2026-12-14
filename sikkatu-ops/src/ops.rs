@@ -12,7 +12,7 @@ use schemars::{json_schema, JsonSchema, Schema, SchemaGenerator};
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{json, Map, Value};
 use sikkatu_model::{
-    from_json_str, split_id, validate, Issue, LvlId, Project, Severity, Title, PREFIXES,
+    from_json_str, split_id, validate, Code, Issue, LvlId, Project, Severity, Title, PREFIXES,
 };
 use sikkatu_verify::Scope;
 
@@ -778,7 +778,13 @@ fn verify_all(
 ) -> Result<(Value, Vec<Issue>), CallError> {
     let a: VerifyArgs = typed(args)?;
     let out = ctx.root.join(crate::release::OUT);
-    let report = sikkatu_verify::verify_in(model, a.scope.scope(), Some(&out))
+    let scope = a.scope.scope();
+    // The core of SikkatuCAD only matters to the scope of the release.
+    let cad = match scope {
+        None | Some(Scope::Export) => crate::tools::cad_view_for("verify.all", ctx.root)?,
+        Some(_) => None,
+    };
+    let report = sikkatu_verify::verify_in(model, scope, Some(&out), cad.as_deref())
         .map_err(|e| rules_error("verify.all", model, e))?;
     let issues = report.issues.clone();
     let value = serde_json::to_value(&report).map_err(internal)?;
@@ -799,9 +805,12 @@ pub fn rules_error(op: &str, model: &Project, e: Option<Vec<Issue>>) -> CallErro
 
 /// `export.all {only?, rebar?}`: the release of the model. The gates of the checks have
 /// let the call through (dispatch). The IFC file is built, read back and held against
-/// the model (`op-failed` with `ifc-roundtrip-mismatch` when it differs); then, unless
-/// this is a dry run or a replay, `out.tmp/` with the file and `manifest.json` replaces
-/// `out/`. The answer is the manifest. The model is not changed.
+/// the model (`op-failed` with `ifc-roundtrip-mismatch` when it differs). Then, unless
+/// this is a dry run or a replay, it is written into `out.tmp/` and the suite runs on
+/// it with the core of SikkatuCAD that `inputs/local/tools.json` chooses: a product the
+/// core cannot build is `op-failed` with `ifc-mesh-failed`, `out.tmp/` is removed and
+/// `out/` stays as it was; otherwise `manifest.json` completes `out.tmp/`, which
+/// replaces `out/`. The answer is the manifest. The model is not changed.
 fn export_all(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
     let a: ExportArgs = typed(args)?;
     let options = sikkatu_ifc::IfcOptions {
@@ -813,8 +822,43 @@ fn export_all(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, C
     if let Some(issue) = want.mismatch(&found) {
         return Err(op_failed("export.all", "ifc-roundtrip", &[]).issues(vec![issue]));
     }
-    let report =
-        sikkatu_verify::verify(model, None).map_err(|e| rules_error("export.all", model, e))?;
+    // A replay repeats the line after a crash and touches no file: no outside program.
+    let cad = if ctx.replay {
+        None
+    } else {
+        crate::tools::cad_view_for("export.all", ctx.root)?
+    };
+    let files = [crate::release::ReleaseFile {
+        path: sikkatu_verify::export::MODEL_IFC,
+        phase: 2,
+        bytes,
+    }];
+    let staged = if ctx.touches_files() {
+        Some(crate::release::stage(ctx.root, &files).map_err(internal)?)
+    } else {
+        None
+    };
+    let report = match sikkatu_verify::verify_in(model, None, staged.as_deref(), cad.as_deref()) {
+        Ok(r) => r,
+        Err(e) => {
+            if staged.is_some() {
+                crate::release::discard(ctx.root).map_err(internal)?;
+            }
+            return Err(rules_error("export.all", model, e));
+        }
+    };
+    let mesh: Vec<Issue> = report
+        .issues
+        .iter()
+        .filter(|i| i.code == Code::IfcMeshFailed)
+        .cloned()
+        .collect();
+    if !mesh.is_empty() {
+        if staged.is_some() {
+            crate::release::discard(ctx.root).map_err(internal)?;
+        }
+        return Err(op_failed("export.all", "ifc-mesh", &[]).issues(mesh));
+    }
     let verify = json!({
         "checks_run": report.checks_run,
         "checks_skipped": report.checks_skipped,
@@ -822,11 +866,6 @@ fn export_all(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, C
         "warnings": report.score().warnings,
         "not_verified": report.not_verified.len(),
     });
-    let files = [crate::release::ReleaseFile {
-        path: sikkatu_verify::export::MODEL_IFC,
-        phase: 2,
-        bytes,
-    }];
     let manifest = crate::release::manifest(crate::release::ManifestParts {
         model,
         rules_hash: report.rules_hash.as_str(),
@@ -835,8 +874,8 @@ fn export_all(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, C
         counts: json!({"ifc": want.to_json()}),
         options: json!({"rebar": a.rebar}),
     });
-    if ctx.touches_files() {
-        crate::release::publish(ctx.root, &files, &manifest).map_err(internal)?;
+    if staged.is_some() {
+        crate::release::swap_in(ctx.root, &manifest).map_err(internal)?;
     }
     Ok(manifest)
 }

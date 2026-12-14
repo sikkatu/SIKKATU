@@ -1,0 +1,220 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! `inputs/local/tools.json`: where the outside programs are and how the release is
+//! checked by SikkatuCAD. The user writes it, no operation does; it holds the token of the
+//! HTTP API of SikkatuCAD (`cad_api`), so it is readable by its owner only (mode 0600)
+//! and nothing of it but the choice of the view goes into a reply or the journal.
+//!
+//! `cad` picks the core of SikkatuCAD for the check `mesh`:
+//!
+//! * `auto` (the default): `cadtool` when it is named and can be run, else the core in
+//!   this process when the build has the feature `cad-lib`, else none (the check is
+//!   skipped with `no-cad-view`);
+//! * `tool`, `lib`: that one, and a refusal `cad-view-missing` when it is not there;
+//! * `off`: none.
+//!
+//! `cadtool` is a path (a relative one from the project directory) or a name looked up in
+//! `PATH`. `cad_api`, `publish_keep`, `suanpan` and `xc` belong to later phases and are
+//! only read here, so a file written for them now stays valid.
+
+use std::fs;
+use std::io;
+use std::path::Path;
+
+use serde::Deserialize;
+use sikkatu_verify::{cad_lib, CadTool, CadView};
+
+use crate::call::CallError;
+use crate::ops::op_failed;
+
+/// Where the user names the outside programs.
+pub const TOOLS_FILE: &str = "inputs/local/tools.json";
+
+/// How the release is checked by SikkatuCAD.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CadMode {
+    #[default]
+    Auto,
+    Tool,
+    Lib,
+    Off,
+}
+
+impl CadMode {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            CadMode::Auto => "auto",
+            CadMode::Tool => "tool",
+            CadMode::Lib => "lib",
+            CadMode::Off => "off",
+        }
+    }
+}
+
+/// The HTTP API of SikkatuCAD (phase 6). The token never leaves this struct: it has no
+/// `Debug` that would print it.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CadApi {
+    pub port: u16,
+    token: String,
+}
+
+impl CadApi {
+    /// The token, for the client of the API.
+    pub fn token(&self) -> &str {
+        &self.token
+    }
+}
+
+impl std::fmt::Debug for CadApi {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CadApi")
+            .field("port", &self.port)
+            .field("token", &"<hidden>")
+            .finish()
+    }
+}
+
+/// The settings of `tools.json`.
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Tools {
+    #[serde(default)]
+    pub cad: CadMode,
+    pub cadtool: Option<String>,
+    pub cad_api: Option<CadApi>,
+    pub publish_keep: Option<u64>,
+    pub suanpan: Option<String>,
+    pub xc: Option<String>,
+}
+
+/// Why `tools.json` was not taken.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ToolsError {
+    /// Readable by others than its owner.
+    Mode(u32),
+    /// Not JSON or not these keys: where the parser stopped. The text of the parser is
+    /// not kept, because it can quote a value of the file.
+    Invalid {
+        line: usize,
+        column: usize,
+    },
+    Unreadable(String),
+}
+
+impl Tools {
+    /// The settings in `text`.
+    pub fn from_json(text: &str) -> Result<Tools, ToolsError> {
+        serde_json::from_str(text).map_err(|e| ToolsError::Invalid {
+            line: e.line(),
+            column: e.column(),
+        })
+    }
+
+    /// The settings of the project `root`: the defaults when it has no `tools.json`.
+    pub fn load(root: &Path) -> Result<Tools, ToolsError> {
+        let path = root.join(TOOLS_FILE);
+        let meta = match fs::metadata(&path) {
+            Ok(m) => m,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Tools::default()),
+            Err(e) => return Err(ToolsError::Unreadable(e.kind().to_string())),
+        };
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = meta.permissions().mode() & 0o777;
+            if mode & 0o077 != 0 {
+                return Err(ToolsError::Mode(mode));
+            }
+        }
+        #[cfg(not(unix))]
+        let _ = meta;
+        let text =
+            fs::read_to_string(&path).map_err(|e| ToolsError::Unreadable(e.kind().to_string()))?;
+        Tools::from_json(&text)
+    }
+
+    /// The core of SikkatuCAD these settings choose for the project `root`, or `None`;
+    /// the error is the `cad` asked for that is not there.
+    pub fn cad_view(&self, root: &Path) -> Result<Option<Box<dyn CadView>>, CadMode> {
+        let tool = || {
+            self.cadtool
+                .as_deref()
+                .and_then(|name| CadTool::find(name, root))
+                .map(|p| Box::new(CadTool::new(p)) as Box<dyn CadView>)
+        };
+        match self.cad {
+            CadMode::Off => Ok(None),
+            CadMode::Tool => tool().map(Some).ok_or(CadMode::Tool),
+            CadMode::Lib => cad_lib().map(Some).ok_or(CadMode::Lib),
+            CadMode::Auto => Ok(tool().or_else(cad_lib)),
+        }
+    }
+}
+
+/// The core of SikkatuCAD for the project `root` as `op` sees it: the refusals
+/// `tools-json-mode`, `tools-json-invalid` and `cad-view-missing` when it cannot say.
+pub fn cad_view_for(op: &str, root: &Path) -> Result<Option<Box<dyn CadView>>, CallError> {
+    let tools = Tools::load(root).map_err(|e| match e {
+        ToolsError::Mode(mode) => {
+            op_failed(op, "tools-json-mode", &[("mode", format!("{mode:o}"))])
+        }
+        ToolsError::Invalid { line, column } => op_failed(
+            op,
+            "tools-json-invalid",
+            &[("line", line.to_string()), ("column", column.to_string())],
+        ),
+        ToolsError::Unreadable(why) => op_failed(op, "tools-json-unreadable", &[("detail", why)]),
+    })?;
+    tools
+        .cad_view(root)
+        .map_err(|m| op_failed(op, "cad-view-missing", &[("cad", m.as_str().to_string())]))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_file_takes_known_keys_only_and_hides_the_token() {
+        let t = Tools::from_json(
+            r#"{"cad": "tool", "cadtool": "/opt/cadtool", "cad_api": {"port": 8765, "token": "abc"},
+                "publish_keep": 5, "suanpan": "/opt/suanPan", "xc": "xc"}"#,
+        )
+        .unwrap();
+        assert_eq!(t.cad, CadMode::Tool);
+        assert_eq!(t.cad_api.as_ref().unwrap().token(), "abc");
+        assert!(!format!("{t:?}").contains("abc"));
+        assert_eq!(Tools::from_json("{}").unwrap().cad, CadMode::Auto);
+        for text in [
+            "{",
+            r#"{"cad": "maybe"}"#,
+            r#"{"cadtol": "/opt/cadtool"}"#,
+            r#"{"cad_api": "abc"}"#,
+        ] {
+            assert!(
+                matches!(Tools::from_json(text), Err(ToolsError::Invalid { .. })),
+                "{text}"
+            );
+        }
+    }
+
+    #[test]
+    fn off_and_missing_views() {
+        let d = tempfile::tempdir().unwrap();
+        let off = Tools::from_json(r#"{"cad": "off", "cadtool": "/bin/sh"}"#).unwrap();
+        assert!(off.cad_view(d.path()).unwrap().is_none());
+        let tool = Tools::from_json(r#"{"cad": "tool", "cadtool": "no/such/cadtool"}"#).unwrap();
+        assert_eq!(tool.cad_view(d.path()).err(), Some(CadMode::Tool));
+        let auto = Tools::from_json(r#"{"cadtool": "no/such/cadtool"}"#).unwrap();
+        assert_eq!(
+            auto.cad_view(d.path()).unwrap().is_some(),
+            sikkatu_verify::LIB_BUILT
+        );
+        let lib = Tools::from_json(r#"{"cad": "lib"}"#).unwrap();
+        assert_eq!(lib.cad_view(d.path()).is_ok(), sikkatu_verify::LIB_BUILT);
+        // No file: the defaults.
+        assert_eq!(Tools::load(d.path()).unwrap().cad, CadMode::Auto);
+    }
+}

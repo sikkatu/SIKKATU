@@ -3,7 +3,7 @@ name = "sikkatu-verify"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "verification core (Check, CheckCtx, Scope), schema gates, rule loader, verify.all, CadView trait"
+description = "verification core (Check, CheckCtx, Scope), schema gates, rule loader, verify.all, CadView (cadtool, cad-lib, records)"
 
 [dependencies]
 sikkatu-model.workspace = true
@@ -17,6 +17,7 @@ cadbridge = { git = "https://github.com/sikkatu/SikkatuCAD", rev = "fbd39d123bfc
 
 [dev-dependencies]
 serde_json = "1"
+tempfile = "3"
 
 [features]
 cad-lib = ["dep:cadbridge"]

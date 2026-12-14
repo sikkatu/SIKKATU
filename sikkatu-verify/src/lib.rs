@@ -6,8 +6,10 @@
 //! [`Suite`] runs the checks in order with `schema` as the gate and folds them into the
 //! answer of `verify.all` ([`VerifyReport`]); [`gates`] says which findings keep an
 //! operation from starting; [`RulePack`] holds the thresholds of norms as data, each with
-//! its source.
+//! its source; [`cad`] asks the core of SikkatuCAD about the IFC file of a release
+//! ([`CadView`]: `cadtool`, the core in the process, or a record).
 
+pub mod cad;
 pub mod check;
 pub mod export;
 pub mod gates;
@@ -15,12 +17,16 @@ pub mod rules;
 pub mod schema;
 pub mod suite;
 
+pub use cad::{
+    cad_lib, mesh_findings, mesh_issue, CadRecorded, CadTool, CadView, MeshCheck, LIB_BUILT, MESH,
+    MESH_REQUEST, NO_CAD_VIEW,
+};
 pub use check::{Check, CheckCtx, CheckReport, Scope};
 pub use export::{ExportCheck, EXPORT, NO_RELEASE};
 pub use gates::{blocking, gate, gate_findings, Gate, Needs, GATES};
 pub use rules::{Loaded, Rase, Rule, RulePack, Source};
 pub use schema::{SchemaCheck, SCHEMA};
 pub use suite::{
-    not_verified, rules_of, verify, verify_in, verify_text, Input, Score, Skipped, Suite, SuiteRun,
-    VerifyReport, BLOCKED_BY_SCHEMA,
+    not_verified, rules_of, skipped_lines, verify, verify_in, verify_text, Input, Score, Skipped,
+    Suite, SuiteRun, VerifyReport, BLOCKED_BY_SCHEMA,
 };

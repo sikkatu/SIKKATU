@@ -46,8 +46,8 @@ jobs:
         run: cargo xtask verify-golden
       - name: cargo xtask ifc-golden (PR 2.5)
         run: cargo xtask ifc-golden
-      - name: cargo xtask refs-check --pr 2.5 (the sets of the PRs in work, as tests/acceptance.tsv writes it)
-        run: cargo xtask refs-check --pr 2.5
+      - name: cargo xtask refs-check --pr 2.6 (the sets of the PRs in work, as tests/acceptance.tsv writes it)
+        run: cargo xtask refs-check --pr 2.6
 
   # S-IFC (PR 0.4): the probe built and tested on x86_64 with the rustc of
   # rust-toolchain.toml (openbim-ifc needs 1.99 or newer); sha256 of the five
@@ -123,7 +123,8 @@ jobs:
 
   # SikkatuCAD as a library (PR 2.1): sikkatu-verify with the feature cad-lib builds without
   # JNI on x86_64 and aarch64 (the same runners SikkatuCAD builds cadtool on), and the core
-  # of SikkatuCAD answers inside the process.
+  # of SikkatuCAD answers inside the process. Since PR 2.6 it meshes the IFC files of the
+  # samples there, with the same counts as the records of cadtool in tests/cad/.
   cad-lib:
     strategy:
       fail-fast: false
@@ -150,8 +151,8 @@ jobs:
         run: cargo check -p sikkatu-verify --features cad-lib --locked
       - name: cargo clippy with cad-lib
         run: cargo clippy -p sikkatu-verify --features cad-lib --all-targets --locked -- -D warnings
-      - name: the core answers in the process
-        run: cargo test -p sikkatu-verify --features cad-lib --locked cad_lib
+      - name: the core answers in the process (cad_lib) and checks releases (cad_view)
+        run: cargo test -p sikkatu-verify --features cad-lib --locked cad_
 
   deny:
     runs-on: ubuntu-latest

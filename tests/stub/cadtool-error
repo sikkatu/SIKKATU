@@ -1,0 +1,7 @@
+#!/bin/sh
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# A stand-in for cadtool of SikkatuCAD in tests: it fails the way cadtool fails on a file
+# it cannot read, with the reason on stderr and exit code 1.
+echo "opened $2 in 1 ms" >&2
+echo "cadtool: ERR:read: the file is not IFC" >&2
+exit 1

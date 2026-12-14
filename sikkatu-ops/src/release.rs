@@ -11,7 +11,7 @@
 
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde_json::{json, Value};
 use sikkatu_model::{sha256_hex, Project};
@@ -57,8 +57,15 @@ fn write_synced(path: &Path, bytes: &[u8]) -> io::Result<()> {
 /// Writes `files` and then `manifest` into `out.tmp/` and swaps it in for `out/`.
 /// The crash point `during-out-swap` ends the process between the two renames.
 pub fn publish(root: &Path, files: &[ReleaseFile], manifest: &Value) -> io::Result<()> {
+    stage(root, files)?;
+    swap_in(root, manifest)
+}
+
+/// Puts right what a crash left and writes `files` into a new `out.tmp/`, whose path is
+/// the answer: the release is checked there before [`swap_in`] or [`discard`].
+pub fn stage(root: &Path, files: &[ReleaseFile]) -> io::Result<PathBuf> {
     recover(root)?;
-    let (out, tmp, old) = (root.join(OUT), root.join(OUT_TMP), root.join(OUT_OLD));
+    let tmp = root.join(OUT_TMP);
     fs::create_dir(&tmp)?;
     for f in files {
         let path = tmp.join(f.path);
@@ -67,6 +74,22 @@ pub fn publish(root: &Path, files: &[ReleaseFile], manifest: &Value) -> io::Resu
         }
         write_synced(&path, &f.bytes)?;
     }
+    Ok(tmp)
+}
+
+/// Removes a staged `out.tmp/` that is not to be released; `out/` stays as it was.
+pub fn discard(root: &Path) -> io::Result<()> {
+    let tmp = root.join(OUT_TMP);
+    if tmp.exists() {
+        fs::remove_dir_all(&tmp)?;
+    }
+    sync_dir(root)
+}
+
+/// Writes `manifest` as the last file of the staged `out.tmp/` and swaps it in for
+/// `out/`.
+pub fn swap_in(root: &Path, manifest: &Value) -> io::Result<()> {
+    let (out, tmp, old) = (root.join(OUT), root.join(OUT_TMP), root.join(OUT_OLD));
     let text = sikkatu_model::to_canonical(manifest).map_err(io::Error::other)?;
     write_synced(&tmp.join(MANIFEST), text.as_bytes())?;
     sync_dir(&tmp)?;

@@ -552,6 +552,21 @@ fn export_command() {
     assert_eq!(code, 0, "{out}");
     assert!(out.contains(&cli_text("export_head")), "{out}");
     assert!(out.contains("model.ifc"), "{out}");
+    // Without cadtool the terminal says SikkatuCAD did not check the file; with it, that
+    // its core built every element.
+    assert!(out.contains(&cli_text("export_mesh_skipped")), "{out}");
+    let tools = p.join("inputs/local/tools.json");
+    fs::create_dir_all(tools.parent().unwrap()).unwrap();
+    let stub = repo().join("tests/stub/cadtool-ok").canonicalize().unwrap();
+    fs::write(&tools, json!({"cadtool": stub}).to_string()).unwrap();
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&tools, fs::Permissions::from_mode(0o600)).unwrap();
+    }
+    let (code, out) = pty(&["export", "--project", path(&p)], &[], None);
+    assert_eq!(code, 0, "{out}");
+    assert!(out.contains(&cli_text("export_mesh_ran")), "{out}");
+    fs::remove_file(&tools).unwrap();
     // The release reads back: verify checks it.
     let (code, out) = run(
         &["verify", "--scope", "export", "--project", path(&p)],

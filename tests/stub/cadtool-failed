@@ -1,0 +1,11 @@
+#!/bin/sh
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# A stand-in for cadtool of SikkatuCAD in tests: `cadtool-failed call FILE JSON` checks
+# that FILE is there and prints the record tests/cad/house-a-failed.json, as cadtool prints the
+# data of mesh_report.
+if [ "$1" != call ] || [ ! -f "$2" ] || [ -z "$3" ]; then
+    echo "cadtool: usage: call FILE JSON" >&2
+    exit 2
+fi
+echo "opened $2 in 1 ms" >&2
+exec cat "$(dirname "$0")/../cad/house-a-failed.json"

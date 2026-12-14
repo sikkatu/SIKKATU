@@ -17,5 +17,10 @@ serde_json = "1"
 sikkatu-model.workspace = true
 tempfile = "3"
 
+[features]
+# The core of SikkatuCAD in the process for the check of a release (off by default:
+# cadtool is the default way, the feature only passes through to sikkatu-verify).
+cad-lib = ["sikkatu-ops/cad-lib"]
+
 [lints]
 workspace = true

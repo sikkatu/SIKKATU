@@ -26,5 +26,10 @@ serde_path_to_error = "0.1"
 [dev-dependencies]
 tempfile = "3"
 
+[features]
+# The core of SikkatuCAD in the process for the check of a release (off by default:
+# cadtool is the default way, the feature only passes through to sikkatu-verify).
+cad-lib = ["sikkatu-verify/cad-lib"]
+
 [lints]
 workspace = true

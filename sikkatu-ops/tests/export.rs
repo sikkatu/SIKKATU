@@ -271,3 +271,184 @@ fn export_swap_crash() {
         "the same model, the same release"
     );
 }
+
+// ------------------------------------------------------------------ the core of SikkatuCAD
+
+/// Writes `inputs/local/tools.json` of the project with the mode `mode`.
+fn tools_json(dir: &Path, value: &Value, mode: u32) {
+    use std::os::unix::fs::PermissionsExt;
+    let path = dir.join(sikkatu_ops::TOOLS_FILE);
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(&path, value.to_string()).unwrap();
+    fs::set_permissions(&path, fs::Permissions::from_mode(mode)).unwrap();
+}
+
+/// The stand-in for cadtool named `name` (`tests/stub/`).
+fn stub(name: &str) -> String {
+    repo()
+        .join("tests/stub")
+        .join(name)
+        .canonicalize()
+        .unwrap()
+        .display()
+        .to_string()
+}
+
+fn mesh_skip(manifest: &Value) -> Option<String> {
+    manifest["verify"]["checks_skipped"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s["check"] == "mesh")
+        .map(|s| s["reason"].as_str().unwrap().to_string())
+}
+
+#[test]
+fn export_mesh_checks_the_release_through_cadtool() {
+    let d = tempfile::tempdir().unwrap();
+    let dir = d.path().join("p");
+    Store::create(&dir, &house_a()).unwrap();
+    // Without a cadtool (and in a build without cad-lib) the release is made, and the
+    // manifest says the core of SikkatuCAD did not check it.
+    let r = export(&dir);
+    assert!(r.ok, "{}", r.to_json());
+    let unchecked = r.result.unwrap();
+    if !sikkatu_verify::LIB_BUILT {
+        assert_eq!(mesh_skip(&unchecked).as_deref(), Some("no-cad-view"));
+    }
+    // With cadtool the check runs on the staged file and the release goes out.
+    tools_json(&dir, &json!({"cadtool": stub("cadtool-ok")}), 0o600);
+    let r = export(&dir);
+    assert!(r.ok, "{}", r.to_json());
+    let m = r.result.unwrap();
+    assert!(m["verify"]["checks_run"]
+        .as_array()
+        .unwrap()
+        .contains(&json!("mesh")));
+    assert_eq!(mesh_skip(&m), None);
+    if !sikkatu_verify::LIB_BUILT {
+        assert_eq!(
+            m["verify"]["not_verified"].as_u64().unwrap() + 1,
+            unchecked["verify"]["not_verified"].as_u64().unwrap(),
+            "the line of the core goes away"
+        );
+    }
+    let r = dispatch(&call("verify.all", json!({}), &dir), &user());
+    let v = r.result.unwrap();
+    assert_eq!(v["checks_run"], json!(["schema", "export", "mesh"]));
+    assert_eq!(v["stats"]["mesh_products"], 189.0);
+    assert!(!dir.join("out.tmp").exists());
+}
+
+#[test]
+fn export_mesh_failed_keeps_out() {
+    let d = tempfile::tempdir().unwrap();
+    let dir = d.path().join("p");
+    Store::create(&dir, &house_a()).unwrap();
+    tools_json(&dir, &json!({"cad": "off"}), 0o600);
+    assert!(export(&dir).ok);
+    let release = tree(&dir.join("out"));
+    for (stub_name, reason) in [("cadtool-failed", "mesh"), ("cadtool-error", "cad-error")] {
+        tools_json(
+            &dir,
+            &json!({"cad": "tool", "cadtool": stub(stub_name)}),
+            0o600,
+        );
+        let r = export(&dir);
+        assert_eq!(code(&r), "op-failed", "{}", r.to_json());
+        let e = r.error.unwrap();
+        assert_eq!(e.data["reason"], "ifc-mesh", "{stub_name}");
+        assert_eq!(e.issues.len(), 1);
+        assert_eq!(e.issues[0].code.as_str(), "ifc-mesh-failed");
+        assert_eq!(e.issues[0].data.as_ref().unwrap()["reason"], reason);
+        if reason == "mesh" {
+            assert_eq!(e.issues[0].ids, ["wal-1"]);
+        }
+        // The release that was there stays, and nothing is left half done.
+        assert_eq!(tree(&dir.join("out")), release, "{stub_name}");
+        assert!(!dir.join("out.tmp").exists() && !dir.join("out.old").exists());
+    }
+    // verify.all on the release finds the same, and says it as a finding of `mesh`.
+    tools_json(&dir, &json!({"cadtool": stub("cadtool-failed")}), 0o600);
+    let r = dispatch(&call("verify.all", json!({}), &dir), &user());
+    let v = r.result.unwrap();
+    let codes: Vec<&str> = v["issues"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| i["code"].as_str().unwrap())
+        .collect();
+    assert_eq!(codes, ["ifc-mesh-failed"]);
+    // A scope without the release does not ask SikkatuCAD at all.
+    let r = dispatch(
+        &call("verify.all", json!({"scope": "struct"}), &dir),
+        &user(),
+    );
+    assert_eq!(r.result.unwrap()["issues"], json!([]));
+}
+
+#[test]
+fn export_tools_json_refusals() {
+    let d = tempfile::tempdir().unwrap();
+    let dir = d.path().join("p");
+    Store::create(&dir, &house_a()).unwrap();
+    for (value, mode, reason) in [
+        (json!({"cad": "off"}), 0o644, "tools-json-mode"),
+        (json!({"cad": "sometimes"}), 0o600, "tools-json-invalid"),
+        (json!({"cad": "tool"}), 0o600, "cad-view-missing"),
+        (
+            json!({"cad": "tool", "cadtool": "no/such/cadtool"}),
+            0o600,
+            "cad-view-missing",
+        ),
+    ] {
+        tools_json(&dir, &value, mode);
+        for op in ["export.all", "verify.all"] {
+            let r = dispatch(&call(op, json!({}), &dir), &user());
+            assert_eq!(code(&r), "op-failed", "{op} {value}");
+            assert_eq!(r.error.unwrap().data["reason"], reason, "{op} {value}");
+        }
+        assert!(!dir.join("out").exists() && !dir.join("out.tmp").exists());
+    }
+}
+
+/// The token of `cad_api` stays in `tools.json`: no reply, no line of the journal and no
+/// file of the project holds it, whatever the file says and whatever is refused.
+#[test]
+fn secret_not_logged() {
+    const SECRET: &str = "tok-5a1c9e0d7b3f4e21a8c6d0f9b2e4a7c1";
+    let d = tempfile::tempdir().unwrap();
+    let dir = d.path().join("p");
+    Store::create(&dir, &house_a()).unwrap();
+    let mut replies = Vec::new();
+    for (value, mode) in [
+        (
+            json!({"cadtool": stub("cadtool-ok"), "cad_api": {"port": 8765, "token": SECRET}}),
+            0o600,
+        ),
+        (
+            json!({"cadtool": stub("cadtool-failed"), "cad_api": {"port": 8765, "token": SECRET}}),
+            0o600,
+        ),
+        (json!({"cad_api": {"port": 8765, "token": SECRET}}), 0o640),
+        // The token where a table should be: the parser's own words would quote it.
+        (json!({"cad_api": SECRET}), 0o600),
+        (json!({"cad_api": {"port": SECRET, "token": SECRET}}), 0o600),
+    ] {
+        tools_json(&dir, &value, mode);
+        for op in ["export.all", "verify.all"] {
+            replies.push(dispatch(&call(op, json!({}), &dir), &user()).to_json());
+        }
+    }
+    for r in &replies {
+        assert!(!r.contains(SECRET), "{r}");
+    }
+    let tools = PathBuf::from(sikkatu_ops::TOOLS_FILE);
+    for (path, bytes) in tree(&dir) {
+        if path == tools {
+            continue;
+        }
+        let found = bytes.windows(SECRET.len()).any(|w| w == SECRET.as_bytes());
+        assert!(!found, "{} holds the token", path.display());
+    }
+}

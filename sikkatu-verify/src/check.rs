@@ -9,6 +9,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use sikkatu_model::{Code, Issue, Project, Sha256Hex};
 
+use crate::cad::CadView;
 use crate::rules::RulePack;
 
 /// The areas of the checks, in the order `verify.all` runs them.
@@ -66,6 +67,9 @@ pub struct CheckCtx<'a> {
     /// The release to check (`out/` of the project), when the suite runs on a project
     /// directory; the gates before an operation run without it.
     pub release: Option<&'a Path>,
+    /// The core of SikkatuCAD, when `cadtool` or `cad-lib` is there (`inputs/local/
+    /// tools.json` decides).
+    pub cad: Option<&'a dyn CadView>,
 }
 
 impl<'a> CheckCtx<'a> {
@@ -74,12 +78,19 @@ impl<'a> CheckCtx<'a> {
             model,
             rules,
             release: None,
+            cad: None,
         }
     }
 
     /// The same context with the release in `dir`.
     pub fn with_release(mut self, dir: Option<&'a Path>) -> CheckCtx<'a> {
         self.release = dir;
+        self
+    }
+
+    /// The same context with the core of SikkatuCAD.
+    pub fn with_cad(mut self, cad: Option<&'a dyn CadView>) -> CheckCtx<'a> {
+        self.cad = cad;
         self
     }
 }
@@ -104,8 +115,9 @@ pub trait Check: Send + Sync {
     fn scope(&self) -> Scope;
     /// Every code the check can give; each has its spoiled sample in `tests/fixtures/bad/`.
     fn codes(&self) -> Vec<Code>;
-    /// Why the check does not run on this context (`no-release`, later `no-results`),
-    /// or `None` when it runs. A check that does not run is listed in `checks_skipped`.
+    /// Why the check does not run on this context (`no-release`, `no-cad-view`, later
+    /// `no-results`), or `None` when it runs. A check that does not run is listed in
+    /// `checks_skipped`.
     fn skip(&self, _ctx: &CheckCtx) -> Option<&'static str> {
         None
     }

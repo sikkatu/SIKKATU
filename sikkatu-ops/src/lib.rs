@@ -16,6 +16,7 @@ pub mod ops;
 pub mod registry;
 pub mod release;
 pub mod store;
+pub mod tools;
 pub mod util;
 
 pub use call::{
@@ -33,6 +34,7 @@ pub use registry::{Args, ArgsError, CheckFn, EffectRule, Kind, LlmUse, OpCtx, Op
 pub use store::{
     Ctx, Done, Invocation, Opened, Repairs, Replay, Store, Work, EXTERNAL_EDIT, SNAPSHOTS_KEPT,
 };
+pub use tools::{CadMode, Tools, TOOLS_FILE};
 pub use util::utc_now;
 
 /// Current project phase; read by `cargo xtask refs-check` to decide which

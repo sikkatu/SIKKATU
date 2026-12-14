@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! `cargo xtask` — build and check commands for the Sikkatu workspace.
 //! `cargo xtask --help` lists the commands; each one is a module of the
-//! `xtask` library (`schema`, `tablet`, `refs`, `verify_golden`, `ifc_golden`).
+//! `xtask` library (`schema`, `tablet`, `refs`, `verify_golden`, `ifc_golden`,
+//! `cad_record`).
 
 fn main() {
     let code = run(std::env::args().skip(1).collect());
@@ -21,6 +22,7 @@ fn run(args: Vec<String>) -> i32 {
         Some("refs-check") => xtask::refs::run(&rest),
         Some("verify-golden") => xtask::verify_golden::run(&rest),
         Some("ifc-golden") => xtask::ifc_golden::run(&rest),
+        Some("cad-record") => xtask::cad_record::run(&rest),
         Some(other) => {
             eprintln!("xtask: unknown command {other:?}");
             print_help();
@@ -41,4 +43,7 @@ fn print_help() {
         "  verify-golden [--update] the answers of verify.all on the samples against tests/verify/"
     );
     println!("  ifc-golden [--update]    the IFC files of the samples against tests/ifc/");
+    println!(
+        "  cad-record --cadtool PATH --version TEXT\n                           record mesh_report of SikkatuCAD on the samples into tests/cad/"
+    );
 }

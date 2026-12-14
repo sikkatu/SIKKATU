@@ -59,6 +59,10 @@
       {
         "check": "export",
         "reason": "no-release"
+      },
+      {
+        "check": "mesh",
+        "reason": "no-cad-view"
       }
     ],
     "errors": 0,

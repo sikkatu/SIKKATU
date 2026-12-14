@@ -578,8 +578,8 @@ fn render_verify(result: &Value, out: &mut String) {
     }
 }
 
-/// The answer of `export.all` (its manifest): the files of the release and the checks
-/// at the time of the release.
+/// The answer of `export.all` (its manifest): the files of the release, the checks at
+/// the time of the release and whether the core of SikkatuCAD built the IFC file.
 fn render_export(result: &Value, out: &mut String) {
     out.push_str(&text("export_head", &[]));
     out.push('\n');
@@ -603,6 +603,20 @@ fn render_export(result: &Value, out: &mut String) {
         ],
     ));
     out.push('\n');
+    let ran = v["checks_run"]
+        .as_array()
+        .is_some_and(|a| a.iter().any(|c| c == "mesh"));
+    let skipped = v["checks_skipped"]
+        .as_array()
+        .and_then(|a| a.iter().find(|s| s["check"] == "mesh"))
+        .and_then(|s| s["reason"].as_str());
+    if ran {
+        out.push_str(&text("export_mesh_ran", &[]));
+        out.push('\n');
+    } else if skipped == Some("no-cad-view") {
+        out.push_str(&text("export_mesh_skipped", &[]));
+        out.push('\n');
+    }
 }
 
 /// The reply in Russian, as a terminal shows it.
