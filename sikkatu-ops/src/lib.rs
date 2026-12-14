@@ -11,6 +11,7 @@ pub mod call;
 pub mod dispatch;
 pub mod gates;
 pub mod journal;
+pub mod llm;
 pub mod lock;
 pub mod ops;
 pub mod registry;

@@ -1,0 +1,293 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! `inputs/local/llm.json`: the profiles of the model and where their keys are.
+//!
+//! ```json
+//! {
+//!   "mode": "live",
+//!   "profile": "api",
+//!   "profiles": {
+//!     "api": { "format": "anthropic", "url": "https://api.anthropic.com",
+//!              "model": "<model>", "key_env": "ANTHROPIC_API_KEY", "constrained": true },
+//!     "local": { "format": "openai-compatible", "url": "http://127.0.0.1:8080/v1",
+//!                "model": "<model>" }
+//!   }
+//! }
+//! ```
+//!
+//! `mode` (`live` or `off`, `live` by default) is what the file says when neither the call
+//! nor the launch names a mode; `profile` is the profile every task uses until the route of
+//! PR 4.7 (`api` by default). `route` and `budget` belong to PR 4.7 and are only kept. The
+//! key is read from the variable `key_env` or from the file `key_file`, which must lie
+//! outside the project and be readable by its owner only; a profile on this machine may
+//! have no key.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+use serde::Deserialize;
+use serde_json::Value;
+
+use crate::error::LlmError;
+
+/// Where the user describes the model.
+pub const LLM_FILE: &str = "inputs/local/llm.json";
+
+/// How the profile is spoken to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+pub enum Format {
+    /// `POST {url}/v1/messages`, the key in `x-api-key`.
+    #[serde(rename = "anthropic")]
+    sikkatu,
+    /// `POST {url}/chat/completions`, the key as a bearer token.
+    #[serde(rename = "openai-compatible")]
+    OpenAiCompatible,
+}
+
+/// One profile of `llm.json`.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Profile {
+    pub format: Format,
+    /// The base address: `https://...`, or `http://` on this machine.
+    pub url: String,
+    pub model: String,
+    /// The environment variable that holds the key.
+    #[serde(default)]
+    pub key_env: Option<String>,
+    /// A file outside the project that holds the key (mode 0600).
+    #[serde(default)]
+    pub key_file: Option<PathBuf>,
+    /// The profile can force the schema of the answer.
+    #[serde(default)]
+    pub constrained: bool,
+    /// `anthropic-version` of the requests (`2023-06-01` by default). From
+    /// `2026-10-21` on the API takes no `temperature`, so none is sent.
+    #[serde(default)]
+    pub anthropic_version: Option<String>,
+    /// Seconds for the whole exchange (120 by default).
+    #[serde(default)]
+    pub timeout_s: Option<u64>,
+}
+
+fn default_profile() -> String {
+    "api".to_string()
+}
+
+/// What `llm.json` says.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Config {
+    #[serde(default)]
+    pub mode: Option<String>,
+    #[serde(default = "default_profile")]
+    pub profile: String,
+    pub profiles: BTreeMap<String, Profile>,
+    /// PR 4.7.
+    #[serde(default)]
+    pub route: Option<Value>,
+    /// PR 4.7.
+    #[serde(default)]
+    pub budget: Option<Value>,
+}
+
+impl Config {
+    /// The settings in `text`. The reason of a refusal names the line and column only: the
+    /// parser's own words can quote a value of the file.
+    pub fn from_json(text: &str) -> Result<Config, LlmError> {
+        let c: Config = serde_json::from_str(text).map_err(|e| {
+            LlmError::unavailable(format!(
+                "{LLM_FILE} is not valid (line {}, column {})",
+                e.line(),
+                e.column()
+            ))
+        })?;
+        if let Some(m) = &c.mode {
+            if m != "live" && m != "off" {
+                return Err(LlmError::unavailable(format!(
+                    "{LLM_FILE}: mode is live or off"
+                )));
+            }
+        }
+        for (name, p) in &c.profiles {
+            check_address(&p.url).map_err(|why| {
+                LlmError::unavailable(format!("{LLM_FILE}: profile {name}: {why}"))
+            })?;
+        }
+        Ok(c)
+    }
+
+    /// The settings of the project `root`, `None` when it has no `llm.json`.
+    pub fn load(root: &Path) -> Result<Option<Config>, LlmError> {
+        match std::fs::read_to_string(root.join(LLM_FILE)) {
+            Ok(text) => Config::from_json(&text).map(Some),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(LlmError::unavailable(format!("{LLM_FILE}: {}", e.kind()))),
+        }
+    }
+
+    /// The profile every task uses, with its name.
+    pub fn active(&self) -> Result<(&str, &Profile), LlmError> {
+        self.profiles
+            .get_key_value(&self.profile)
+            .map(|(k, v)| (k.as_str(), v))
+            .ok_or_else(|| {
+                LlmError::unavailable(format!("{LLM_FILE}: no profile {}", self.profile))
+            })
+    }
+}
+
+/// Whether requests may go to `url`: `https://` to any host, `http://` only to this
+/// machine (`127.0.0.1`, `[::1]`, `localhost`); no user name or password in the address.
+pub fn check_address(url: &str) -> Result<(), String> {
+    let (scheme, rest) = url
+        .split_once("://")
+        .ok_or_else(|| "the address has no scheme".to_string())?;
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+    if authority.is_empty() {
+        return Err("the address has no host".to_string());
+    }
+    if authority.contains('@') {
+        return Err("the address holds a user name".to_string());
+    }
+    let host = if let Some(v6) = authority.strip_prefix('[') {
+        v6.split(']').next().unwrap_or("")
+    } else {
+        authority.split(':').next().unwrap_or("")
+    };
+    match scheme {
+        "https" => Ok(()),
+        "http" if matches!(host, "127.0.0.1" | "::1" | "localhost") => Ok(()),
+        "http" => Err(format!("plain http only to this machine, not to {host}")),
+        other => Err(format!("the scheme {other} is not allowed")),
+    }
+}
+
+impl Profile {
+    /// The key of the profile, if it has one. `project` is the project directory: a key
+    /// file inside it is refused, as is one that others can read.
+    pub fn key(&self, project: &Path) -> Result<Option<String>, LlmError> {
+        if let Some(var) = &self.key_env {
+            return match std::env::var(var) {
+                Ok(v) if !v.trim().is_empty() => Ok(Some(v.trim().to_string())),
+                _ => Err(LlmError::unavailable(format!(
+                    "the variable {var} holds no key"
+                ))),
+            };
+        }
+        let Some(file) = &self.key_file else {
+            return Ok(None);
+        };
+        let abs = std::path::absolute(file)
+            .map_err(|e| LlmError::unavailable(format!("key file: {}", e.kind())))?;
+        let inside = std::path::absolute(project)
+            .map(|p| abs.starts_with(p))
+            .unwrap_or(true);
+        if inside {
+            return Err(LlmError::unavailable(
+                "the key file lies inside the project; keep it outside",
+            ));
+        }
+        let meta = std::fs::metadata(&abs)
+            .map_err(|e| LlmError::unavailable(format!("key file: {}", e.kind())))?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = meta.permissions().mode() & 0o777;
+            if mode & 0o077 != 0 {
+                return Err(LlmError::unavailable(format!(
+                    "the key file can be read by others (mode {mode:o}); chmod 600"
+                )));
+            }
+        }
+        #[cfg(not(unix))]
+        let _ = meta;
+        let text = std::fs::read_to_string(&abs)
+            .map_err(|e| LlmError::unavailable(format!("key file: {}", e.kind())))?;
+        let key = text.trim().to_string();
+        if key.is_empty() {
+            return Err(LlmError::unavailable("the key file is empty"));
+        }
+        Ok(Some(key))
+    }
+
+    /// Whether `temperature` goes with a request of this profile.
+    pub(crate) fn sends_temperature(&self) -> bool {
+        match self.format {
+            Format::OpenAiCompatible => true,
+            // Dates compare as text.
+            Format::sikkatu => self.anthropic_version().as_str() < "2026-10-21",
+        }
+    }
+
+    pub(crate) fn anthropic_version(&self) -> String {
+        self.anthropic_version
+            .clone()
+            .unwrap_or_else(|| "2023-06-01".to_string())
+    }
+
+    pub(crate) fn timeout_s(&self) -> u64 {
+        self.timeout_s.unwrap_or(120)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn addresses() {
+        for ok in [
+            "https://api.anthropic.com",
+            "https://example.org:8443/v1",
+            "http://127.0.0.1:8080/v1",
+            "http://localhost/v1",
+            "http://[::1]:9000",
+        ] {
+            assert_eq!(check_address(ok), Ok(()), "{ok}");
+        }
+        for bad in [
+            "http://example.org/v1",
+            "http://192.168.1.5:8080",
+            "ftp://127.0.0.1",
+            "https://user:pw@example.org",
+            "example.org",
+            "https:///v1",
+        ] {
+            assert!(check_address(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn the_file_is_read_with_its_profiles() {
+        let c = Config::from_json(
+            r#"{"profiles": {"api": {"format": "anthropic", "url": "https://api.anthropic.com",
+                "model": "m", "key_env": "K", "constrained": true}},
+                "route": {"extract": "api"}}"#,
+        )
+        .unwrap();
+        let (name, p) = c.active().unwrap();
+        assert_eq!(name, "api");
+        assert_eq!(p.format, Format::sikkatu);
+        assert!(p.sends_temperature());
+        let mut later = p.clone();
+        later.anthropic_version = Some("2026-10-21".into());
+        assert!(!later.sends_temperature());
+        for bad in [
+            r#"{"profiles": {}, "mode": "on"}"#,
+            r#"{"profiles": {"api": {"format": "anthropic", "url": "http://example.org", "model": "m"}}}"#,
+            r#"{"profiles": {}, "extra": 1}"#,
+            r#"{"profiles": {"api": {"format": "anthropic", "url": "https://a", "model": "m", "key": "SECRET-IN-FILE"}}}"#,
+        ] {
+            match Config::from_json(bad) {
+                Err(LlmError::Unavailable { reason }) => {
+                    assert!(!reason.contains("SECRET"), "{reason}")
+                }
+                other => panic!("{bad}: {other:?}"),
+            }
+        }
+        assert!(Config::from_json(r#"{"profiles": {}}"#)
+            .unwrap()
+            .active()
+            .is_err());
+    }
+}

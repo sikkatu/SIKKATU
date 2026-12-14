@@ -1,0 +1,563 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! The client: where an answer comes from in each mode, and how it is recorded.
+
+use std::collections::BTreeMap;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+
+use serde::de::DeserializeOwned;
+use serde_json::{json, Map, Value};
+
+use crate::config::{check_address, Config, Format, Profile};
+use crate::error::{LlmError, Problem};
+use crate::prompt::{Prompt, REPAIR};
+use crate::record::{nearest, read_records, Message, Record, RecordResponse, Request, Role, Usage};
+use crate::structured::{parse_tolerant, schema_of, schema_problems, Structured};
+use crate::transport::{Transport, UreqTransport};
+
+/// The file of the project every live answer is written to.
+pub const LLM_JSONL: &str = "llm.jsonl";
+/// At most this many faults go into the repair note.
+const NOTE_PROBLEMS: usize = 20;
+/// At most this much of a refusal of the profile goes into a reason.
+const SNIPPET: usize = 300;
+
+/// Where answers come from.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Mode {
+    /// From the profile of `llm.json`, each answer written to `llm.jsonl`.
+    Live,
+    /// Only from this file of records.
+    Replay(PathBuf),
+    /// Nowhere.
+    Off,
+}
+
+impl Mode {
+    /// `live`, `off` or `replay:FILE`.
+    pub fn parse(s: &str) -> Option<Mode> {
+        match s {
+            "live" => Some(Mode::Live),
+            "off" => Some(Mode::Off),
+            _ => s
+                .strip_prefix("replay:")
+                .filter(|f| !f.is_empty())
+                .map(|f| Mode::Replay(PathBuf::from(f))),
+        }
+    }
+}
+
+type Clock = Box<dyn Fn() -> String + Send + Sync>;
+
+/// The language model as an operation sees it.
+pub struct LlmClient {
+    mode: Mode,
+    project: PathBuf,
+    config: Option<Config>,
+    /// The records of the replay file, or the project's own (the cache of `live`).
+    records: Vec<Record>,
+    /// How many records of a key (and, in `live`, of a model) were served.
+    served: BTreeMap<String, usize>,
+    transport: Box<dyn Transport>,
+    clock: Clock,
+}
+
+impl std::fmt::Debug for LlmClient {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("LlmClient")
+            .field("mode", &self.mode)
+            .field("project", &self.project)
+            .field("records", &self.records.len())
+            .finish()
+    }
+}
+
+/// The time of a record when the caller gives no clock: now, in UTC, to the second.
+pub(crate) fn utc_now() -> String {
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let (days, rem) = (secs / 86_400, secs % 86_400);
+    // The civil date of a day count (Howard Hinnant's algorithm).
+    let z = days as i64 + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    format!(
+        "{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z",
+        rem / 3600,
+        rem % 3600 / 60,
+        rem % 60
+    )
+}
+
+fn read_text(path: &Path) -> Result<Option<String>, LlmError> {
+    match std::fs::read_to_string(path) {
+        Ok(t) => Ok(Some(t)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(LlmError::unavailable(format!(
+            "{}: {}",
+            path.display(),
+            e.kind()
+        ))),
+    }
+}
+
+/// `text` with every copy of `secret` replaced: no reason may carry a key.
+fn scrub(text: &str, secret: Option<&str>) -> String {
+    match secret {
+        Some(k) if !k.is_empty() => text.replace(k, "<key>"),
+        _ => text.to_string(),
+    }
+}
+
+fn snippet(text: &str) -> String {
+    let mut s: String = text.chars().take(SNIPPET).collect();
+    if s.len() < text.len() {
+        s.push('…');
+    }
+    s
+}
+
+/// The schema as `anthropic` takes it for a forced answer: no numeric or length bounds,
+/// no `pattern`, string formats only of its list, `oneOf` as `anyOf`, every object closed.
+/// The answer is still checked against the full schema.
+fn reduced_schema(v: &Value) -> Value {
+    const DROP: [&str; 10] = [
+        "minimum",
+        "maximum",
+        "exclusiveMinimum",
+        "exclusiveMaximum",
+        "multipleOf",
+        "minLength",
+        "maxLength",
+        "pattern",
+        "maxItems",
+        "$schema",
+    ];
+    const FORMATS: [&str; 10] = [
+        "date-time",
+        "time",
+        "date",
+        "duration",
+        "email",
+        "hostname",
+        "uri",
+        "ipv4",
+        "ipv6",
+        "uuid",
+    ];
+    match v {
+        Value::Object(map) => {
+            let mut out = Map::new();
+            for (k, child) in map {
+                if DROP.contains(&k.as_str()) {
+                    continue;
+                }
+                if k == "format" && !child.as_str().is_some_and(|f| FORMATS.contains(&f)) {
+                    continue;
+                }
+                if k == "minItems" && child.as_u64().is_some_and(|n| n > 1) {
+                    continue;
+                }
+                let key = if k == "oneOf" {
+                    "anyOf".to_string()
+                } else {
+                    k.clone()
+                };
+                out.insert(key, reduced_schema(child));
+            }
+            if out.contains_key("properties") {
+                out.insert("additionalProperties".into(), Value::Bool(false));
+            }
+            Value::Object(out)
+        }
+        Value::Array(items) => Value::Array(items.iter().map(reduced_schema).collect()),
+        other => other.clone(),
+    }
+}
+
+fn role(r: Role) -> &'static str {
+    match r {
+        Role::User => "user",
+        Role::Assistant => "assistant",
+    }
+}
+
+/// The URL, headers and body of `req` for `profile`.
+fn wire(
+    profile: &Profile,
+    key: Option<&str>,
+    req: &Request,
+) -> (String, Vec<(String, String)>, String) {
+    let base = profile.url.trim_end_matches('/');
+    let mut headers = vec![("content-type".to_string(), "application/json".to_string())];
+    let messages: Vec<Value> = req
+        .messages
+        .iter()
+        .map(|m| json!({"role": role(m.role), "content": m.content}))
+        .collect();
+    let mut body = Map::new();
+    body.insert("model".into(), json!(profile.model));
+    body.insert("max_tokens".into(), json!(req.max_tokens));
+    if profile.sends_temperature() {
+        body.insert("temperature".into(), json!(req.temperature));
+    }
+    let url = match profile.format {
+        Format::sikkatu => {
+            if let Some(k) = key {
+                headers.push(("x-api-key".into(), k.to_string()));
+            }
+            headers.push(("anthropic-version".into(), profile.anthropic_version()));
+            if !req.system.is_empty() {
+                body.insert("system".into(), json!(req.system));
+            }
+            body.insert("messages".into(), Value::Array(messages));
+            if let (true, Some(schema)) = (profile.constrained, &req.schema) {
+                body.insert(
+                    "output_config".into(),
+                    json!({"format": {"type": "json_schema", "schema": reduced_schema(schema)}}),
+                );
+            }
+            format!("{base}/v1/messages")
+        }
+        Format::OpenAiCompatible => {
+            if let Some(k) = key {
+                headers.push(("authorization".into(), format!("Bearer {k}")));
+            }
+            let mut all = Vec::new();
+            if !req.system.is_empty() {
+                all.push(json!({"role": "system", "content": req.system}));
+            }
+            all.extend(messages);
+            body.insert("messages".into(), Value::Array(all));
+            if let (true, Some(schema)) = (profile.constrained, &req.schema) {
+                body.insert(
+                    "response_format".into(),
+                    json!({"type": "json_schema", "json_schema": {"name": "answer", "schema": schema}}),
+                );
+            }
+            format!("{base}/chat/completions")
+        }
+    };
+    (url, headers, Value::Object(body).to_string())
+}
+
+/// The text and the usage of an answer of `format`.
+fn read_answer(format: Format, body: &str) -> Result<(String, Usage), String> {
+    let v: Value = serde_json::from_str(body)
+        .map_err(|_| "the answer of the profile is not JSON".to_string())?;
+    let n = |x: &Value| x.as_u64().unwrap_or(0);
+    match format {
+        Format::sikkatu => {
+            let blocks = v["content"].as_array().ok_or("the answer has no content")?;
+            let text: String = blocks
+                .iter()
+                .filter(|b| b["type"] == "text")
+                .filter_map(|b| b["text"].as_str())
+                .collect();
+            let usage = Usage {
+                input_tokens: n(&v["usage"]["input_tokens"]),
+                output_tokens: n(&v["usage"]["output_tokens"]),
+            };
+            Ok((text, usage))
+        }
+        Format::OpenAiCompatible => {
+            let text = v["choices"][0]["message"]["content"]
+                .as_str()
+                .ok_or("the answer has no choices[0].message.content")?
+                .to_string();
+            let usage = Usage {
+                input_tokens: n(&v["usage"]["prompt_tokens"]),
+                output_tokens: n(&v["usage"]["completion_tokens"]),
+            };
+            Ok((text, usage))
+        }
+    }
+}
+
+impl LlmClient {
+    /// A client in `mode` for the project `root`: `live` reads `inputs/local/llm.json` (and
+    /// the project's `llm.jsonl` as its cache), `replay:FILE` reads the file.
+    pub fn new(mode: Mode, root: &Path) -> Result<LlmClient, LlmError> {
+        let (config, records) = match &mode {
+            Mode::Off => (None, Vec::new()),
+            Mode::Replay(file) => {
+                let text = read_text(file)?.ok_or_else(|| {
+                    LlmError::unavailable(format!(
+                        "the replay file {} is not there",
+                        file.display()
+                    ))
+                })?;
+                (None, read_records(&text).map_err(LlmError::unavailable)?)
+            }
+            Mode::Live => {
+                let config = Config::load(root)?.ok_or_else(|| {
+                    LlmError::unavailable(format!("{} is not there", crate::config::LLM_FILE))
+                })?;
+                let own = match read_text(&root.join(LLM_JSONL))? {
+                    Some(t) => read_records(&t).map_err(LlmError::unavailable)?,
+                    None => Vec::new(),
+                };
+                (Some(config), own)
+            }
+        };
+        Ok(LlmClient {
+            mode,
+            project: root.to_path_buf(),
+            config,
+            records,
+            served: BTreeMap::new(),
+            transport: Box::new(UreqTransport),
+            clock: Box::new(utc_now),
+        })
+    }
+
+    /// The same client with another transport (the tests' stand-in).
+    pub fn with_transport(mut self, transport: Box<dyn Transport>) -> LlmClient {
+        self.transport = transport;
+        self
+    }
+
+    /// The same client with the caller's clock for the `ts` of records.
+    pub fn with_clock(mut self, clock: impl Fn() -> String + Send + Sync + 'static) -> LlmClient {
+        self.clock = Box::new(clock);
+        self
+    }
+
+    pub fn mode(&self) -> &Mode {
+        &self.mode
+    }
+
+    /// The next record of `key` (and of `model`, when given) in call order: the n-th call
+    /// gets the n-th record. `repeat` serves the last one again when they run out.
+    fn serve(&mut self, key: &str, model: Option<&str>, repeat: bool) -> Option<Record> {
+        let hits: Vec<&Record> = self
+            .records
+            .iter()
+            .filter(|r| r.key == key && model.is_none_or(|m| r.model == m))
+            .collect();
+        let slot = format!("{key}/{}", model.unwrap_or(""));
+        let n = self.served.get(&slot).copied().unwrap_or(0);
+        let pick = match hits.get(n) {
+            Some(r) => Some((*r).clone()),
+            None if repeat => hits.last().map(|r| (*r).clone()),
+            None => None,
+        };
+        if pick.is_some() {
+            self.served.insert(slot, n + 1);
+        }
+        pick
+    }
+
+    /// One answer to `req` as a record: from the replay file, the cache or the profile.
+    fn answer(&mut self, req: &Request, attempt: u8, structured: bool) -> Result<Record, LlmError> {
+        let key = req.key();
+        match self.mode.clone() {
+            Mode::Off => Err(LlmError::Off),
+            Mode::Replay(_) => self
+                .serve(&key, None, true)
+                .ok_or_else(|| LlmError::ReplayMiss {
+                    nearest: nearest(req, &self.records),
+                    key,
+                }),
+            Mode::Live => {
+                let config = self.config.clone().expect("live has a config");
+                let (name, profile) = config.active()?;
+                if req.temperature == 0.0 {
+                    if let Some(hit) = self.serve(&key, Some(&profile.model), false) {
+                        return Ok(hit);
+                    }
+                }
+                let secret = profile.key(&self.project)?;
+                check_address(&profile.url).map_err(LlmError::unavailable)?;
+                let (url, headers, body) = wire(profile, secret.as_deref(), req);
+                let reply = self
+                    .transport
+                    .post(&url, &headers, &body, profile.timeout_s())
+                    .map_err(|e| LlmError::unavailable(scrub(&e, secret.as_deref())))?;
+                if reply.status != 200 {
+                    return Err(LlmError::unavailable(scrub(
+                        &format!(
+                            "the profile answered {}: {}",
+                            reply.status,
+                            snippet(&reply.body)
+                        ),
+                        secret.as_deref(),
+                    )));
+                }
+                let (text, usage) = read_answer(profile.format, &reply.body)
+                    .map_err(|e| LlmError::unavailable(scrub(&e, secret.as_deref())))?;
+                let record = Record {
+                    key,
+                    task: req.task.clone(),
+                    prompt_id: req.prompt_id.clone(),
+                    prompt_version: req.prompt_version,
+                    profile: name.to_string(),
+                    model: profile.model.clone(),
+                    request: req.to_record(),
+                    response: RecordResponse {
+                        json: structured.then(|| parse_tolerant(&text).ok()).flatten(),
+                        text,
+                    },
+                    usage,
+                    attempt,
+                    ts: (self.clock)(),
+                };
+                self.append(&record)?;
+                Ok(record)
+            }
+        }
+    }
+
+    /// Adds `record` to `llm.jsonl` of the project (and to the cache of this client).
+    fn append(&mut self, record: &Record) -> Result<(), LlmError> {
+        let line = serde_json::to_string(record).expect("a record serialises");
+        let path = self.project.join(LLM_JSONL);
+        let mut f = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&path)
+            .map_err(|e| LlmError::unavailable(format!("{LLM_JSONL}: {}", e.kind())))?;
+        f.write_all(format!("{line}\n").as_bytes())
+            .and_then(|()| f.sync_data())
+            .map_err(|e| LlmError::unavailable(format!("{LLM_JSONL}: {}", e.kind())))?;
+        // A later equal call in this client is answered in order, as on a replay.
+        let slot = format!("{}/{}", record.key, record.model);
+        let before = self
+            .records
+            .iter()
+            .filter(|r| r.key == record.key && r.model == record.model)
+            .count();
+        self.records.push(record.clone());
+        self.served.insert(slot, before + 1);
+        Ok(())
+    }
+
+    /// A plain answer (a reply in the dialogue, a draft of the report).
+    pub fn complete(&mut self, req: &Request) -> Result<Record, LlmError> {
+        self.answer(req, 1, false)
+    }
+
+    /// The answer to `req` as a `T`: the schema of `T` goes with the request, the answer is
+    /// checked against it and by `check` (for example [`crate::quote_problems`]); on a
+    /// fault the request goes once more with the answer and its faults, and a second fault
+    /// is [`LlmError::InvalidOutput`].
+    pub fn structured<T>(
+        &mut self,
+        mut req: Request,
+        check: &dyn Fn(&Value) -> Vec<Problem>,
+    ) -> Result<Structured<T>, LlmError>
+    where
+        T: DeserializeOwned + schemars::JsonSchema,
+    {
+        let schema = schema_of::<T>();
+        req.schema = Some(schema.clone());
+        let first = self.answer(&req, 1, true)?;
+        let problems = match judge::<T>(&schema, &first.response.text, check) {
+            Ok((value, json)) => {
+                return Ok(Structured {
+                    value,
+                    json,
+                    attempt: 1,
+                })
+            }
+            Err(p) => p,
+        };
+        let note = Prompt::parse(REPAIR)?;
+        let list: Vec<String> = problems
+            .iter()
+            .take(NOTE_PROBLEMS)
+            .map(|p| {
+                let at = if p.pointer.is_empty() {
+                    "/"
+                } else {
+                    p.pointer.as_str()
+                };
+                format!("- {at}: {}", p.message)
+            })
+            .collect();
+        let mut again = req.clone();
+        again
+            .messages
+            .push(Message::assistant(first.response.text.clone()));
+        again.messages.push(Message::user(
+            note.render(&[("problems", &list.join("\n"))]),
+        ));
+        let second = self.answer(&again, 2, true)?;
+        match judge::<T>(&schema, &second.response.text, check) {
+            Ok((value, json)) => Ok(Structured {
+                value,
+                json,
+                attempt: 2,
+            }),
+            Err(problems) => Err(LlmError::InvalidOutput {
+                problems,
+                attempts: 2,
+            }),
+        }
+    }
+}
+
+/// The answer in `text` as a `T`, or every fault found.
+fn judge<T: DeserializeOwned>(
+    schema: &Value,
+    text: &str,
+    check: &dyn Fn(&Value) -> Vec<Problem>,
+) -> Result<(T, Value), Vec<Problem>> {
+    let v = parse_tolerant(text).map_err(|p| vec![p])?;
+    let mut problems = schema_problems(schema, &v);
+    problems.extend(check(&v));
+    if !problems.is_empty() {
+        return Err(problems);
+    }
+    let value =
+        serde_json::from_value(v.clone()).map_err(|e| vec![Problem::new("", e.to_string())])?;
+    Ok((value, v))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn modes_and_the_clock() {
+        assert_eq!(Mode::parse("live"), Some(Mode::Live));
+        assert_eq!(
+            Mode::parse("replay:b01.replay.json"),
+            Some(Mode::Replay("b01.replay.json".into()))
+        );
+        assert_eq!(Mode::parse("replay:"), None);
+        assert_eq!(Mode::parse("on"), None);
+        let now = utc_now();
+        assert_eq!(now.len(), 20);
+        assert!(now.starts_with("20") && now.ends_with('Z'), "{now}");
+    }
+
+    #[test]
+    fn the_forced_schema_of_anthropic_is_reduced() {
+        let full = json!({"$schema": "x", "type": "object", "properties": {
+            "n": {"type": "integer", "format": "uint32", "minimum": 0},
+            "d": {"type": "string", "format": "date"},
+            "k": {"oneOf": [{"type": "string", "pattern": "^a"}, {"type": "null"}]},
+            "l": {"type": "array", "minItems": 2, "items": {"type": "object", "properties": {"x": {"type": "number"}}}}
+        }});
+        let r = reduced_schema(&full);
+        assert_eq!(
+            r,
+            json!({"type": "object", "additionalProperties": false, "properties": {
+                "n": {"type": "integer"},
+                "d": {"type": "string", "format": "date"},
+                "k": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+                "l": {"type": "array", "items": {"type": "object", "additionalProperties": false,
+                      "properties": {"x": {"type": "number"}}}}
+            }})
+        );
+    }
+}

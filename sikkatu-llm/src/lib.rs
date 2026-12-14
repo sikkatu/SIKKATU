@@ -1,2 +1,43 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Placeholder crate sikkatu-llm; PRs fill it in as phases progress.
+//! The language model, for the operations that read words: one client, three modes, one
+//! record of every answer.
+//!
+//! * [`Mode`]: `live` asks the profile of `inputs/local/llm.json` and writes each answer
+//!   to `llm.jsonl` of the project; `replay:FILE` answers only from a file of records;
+//!   `off` never asks (an operation that needs the model refuses with `llm-off`).
+//! * [`Record`]: one line of `llm.jsonl`. Its `key` is the SHA-256 of the canonical JSON of
+//!   the request without the model, so a replay does not depend on the model, while in
+//!   `live` a record of another model is not taken as a cached answer. Equal keys are served
+//!   in the order of the calls.
+//! * [`LlmClient::structured`]: the answer as a typed value. The text is parsed with
+//!   tolerance (a fenced block or the first balanced object), checked against the full
+//!   JSON schema of the type and by the caller's own checks (quotes: [`quote_problems`]);
+//!   on any fault the request goes once more with the previous answer and the faults; a
+//!   second fault is [`LlmError::InvalidOutput`] and nothing is applied.
+//! * [`Config`]: the profiles of `inputs/local/llm.json` (`anthropic` or
+//!   `openai-compatible`). The key comes from an environment variable or from a file
+//!   outside the project that only its owner can read; it is sent in a header and nowhere
+//!   else, and no record, error or file of the project holds it.
+//! * Addresses: `https://` to the host of a profile, `http://` only to this machine, no
+//!   redirects ([`check_address`]).
+//!
+//! This is the only crate that talks to the network. The choice of a profile per class
+//! of task and the token budget come with PR 4.7.
+
+mod client;
+mod config;
+mod error;
+mod prompt;
+mod record;
+mod structured;
+mod transport;
+
+pub use client::{LlmClient, Mode, LLM_JSONL};
+pub use config::{check_address, Config, Format, Profile, LLM_FILE};
+pub use error::{LlmError, Nearest, Problem};
+pub use prompt::Prompt;
+pub use record::{
+    canonical, sha256_hex, Message, Record, RecordRequest, RecordResponse, Request, Role, Usage,
+};
+pub use structured::{find_quote, parse_tolerant, quote_problems, schema_of, Structured};
+pub use transport::{Reply, Transport, UreqTransport};

@@ -1,0 +1,83 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! What can go wrong when an operation asks the model. The operations turn these into the
+//! codes of a call: `llm-off`, `llm-replay-miss`, `llm-unavailable` and, for an answer
+//! that stays wrong after the repair, `op-failed` with `llm-invalid-output`.
+
+use serde::Serialize;
+
+/// One fault of an answer: where (a JSON Pointer into the answer, empty for the whole of
+/// it) and what.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Problem {
+    pub pointer: String,
+    pub message: String,
+}
+
+impl Problem {
+    pub fn new(pointer: impl Into<String>, message: impl Into<String>) -> Problem {
+        Problem {
+            pointer: pointer.into(),
+            message: message.into(),
+        }
+    }
+}
+
+/// The record closest to a request that no record answers, and how it differs.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Nearest {
+    pub key: String,
+    pub prompt_id: String,
+    pub prompt_version: u32,
+    /// `prompt_version 1 -> 2`, `schema_hash`, `system`, `messages/0` and the like.
+    pub diff: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum LlmError {
+    /// The mode is `off`.
+    Off,
+    /// The replay file has no answer to this request.
+    ReplayMiss {
+        key: String,
+        nearest: Option<Nearest>,
+    },
+    /// No profile, no key, a refused address, no network, no answer or an answer the
+    /// client cannot read. The reason never holds the key.
+    Unavailable { reason: String },
+    /// The answer stayed wrong after one repair.
+    InvalidOutput {
+        problems: Vec<Problem>,
+        attempts: u8,
+    },
+}
+
+impl std::fmt::Display for LlmError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            LlmError::Off => write!(f, "the language model is off"),
+            LlmError::ReplayMiss { key, .. } => write!(f, "no recorded answer for {key}"),
+            LlmError::Unavailable { reason } => {
+                write!(f, "the language model is unavailable: {reason}")
+            }
+            LlmError::InvalidOutput { problems, attempts } => write!(
+                f,
+                "the answer failed its checks after {attempts} attempts: {}",
+                problems
+                    .iter()
+                    .map(|p| format!("{} {}", p.pointer, p.message))
+                    .collect::<Vec<_>>()
+                    .join("; ")
+            ),
+        }
+    }
+}
+
+impl std::error::Error for LlmError {}
+
+impl LlmError {
+    pub(crate) fn unavailable(reason: impl Into<String>) -> LlmError {
+        LlmError::Unavailable {
+            reason: reason.into(),
+        }
+    }
+}

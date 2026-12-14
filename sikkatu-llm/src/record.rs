@@ -1,0 +1,310 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! A request to the model, the record of its answer (one line of `llm.jsonl`) and the key
+//! that ties them.
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use sha2::{Digest, Sha256};
+
+use crate::error::Nearest;
+
+/// Who speaks in a message.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Role {
+    User,
+    Assistant,
+}
+
+/// One message of a conversation with the model.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Message {
+    pub role: Role,
+    pub content: String,
+}
+
+impl Message {
+    pub fn user(content: impl Into<String>) -> Message {
+        Message {
+            role: Role::User,
+            content: content.into(),
+        }
+    }
+
+    pub fn assistant(content: impl Into<String>) -> Message {
+        Message {
+            role: Role::Assistant,
+            content: content.into(),
+        }
+    }
+}
+
+/// What an operation asks of the model.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Request {
+    /// The class of the task (`extract`, `zone`, `choose`, `write`, `chat`).
+    pub task: String,
+    /// The template the request is built from (`data/prompts/<id>.md`) and its version.
+    pub prompt_id: String,
+    pub prompt_version: u32,
+    /// The system part and the conversation.
+    pub system: String,
+    pub messages: Vec<Message>,
+    /// The JSON schema of the answer, when the answer is structured.
+    pub schema: Option<Value>,
+    pub temperature: f64,
+    pub max_tokens: u32,
+}
+
+/// The request as a record keeps it: the schema by its hash.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RecordRequest {
+    pub system: String,
+    pub messages: Vec<Message>,
+    pub schema_hash: Option<String>,
+    pub temperature: f64,
+    pub max_tokens: u32,
+}
+
+/// The answer: its text and, when it parsed, its JSON.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RecordResponse {
+    pub text: String,
+    pub json: Option<Value>,
+}
+
+/// Tokens in and out, as the profile counted them.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Usage {
+    pub input_tokens: u64,
+    pub output_tokens: u64,
+}
+
+/// One line of `llm.jsonl` (and of a replay file of the tests).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Record {
+    pub key: String,
+    pub task: String,
+    pub prompt_id: String,
+    pub prompt_version: u32,
+    pub profile: String,
+    pub model: String,
+    pub request: RecordRequest,
+    pub response: RecordResponse,
+    pub usage: Usage,
+    /// 1 for the first answer, 2 for the answer after a repair.
+    pub attempt: u8,
+    pub ts: String,
+}
+
+/// The JSON text with sorted keys and no spaces: the same value gives the same bytes.
+pub fn canonical(v: &Value) -> String {
+    // serde_json keeps object keys sorted (no `preserve_order` in this workspace), and
+    // numbers print the shortest form that reads back to the same value.
+    serde_json::to_string(v).expect("a Value always serialises")
+}
+
+/// The SHA-256 of `bytes` in lower-case hex.
+pub fn sha256_hex(bytes: &[u8]) -> String {
+    let digest = Sha256::digest(bytes);
+    let mut out = String::with_capacity(64);
+    for b in digest.iter() {
+        out.push_str(&format!("{b:02x}"));
+    }
+    out
+}
+
+impl Request {
+    /// The hash of the schema of the answer (of its canonical JSON).
+    pub fn schema_hash(&self) -> Option<String> {
+        self.schema
+            .as_ref()
+            .map(|s| sha256_hex(canonical(s).as_bytes()))
+    }
+
+    /// The request as a record keeps it.
+    pub fn to_record(&self) -> RecordRequest {
+        RecordRequest {
+            system: self.system.clone(),
+            messages: self.messages.clone(),
+            schema_hash: self.schema_hash(),
+            temperature: self.temperature,
+            max_tokens: self.max_tokens,
+        }
+    }
+
+    /// The key of the request: SHA-256 of the canonical JSON of [`RecordRequest`], which
+    /// does not hold the model.
+    pub fn key(&self) -> String {
+        let v = serde_json::to_value(self.to_record()).expect("a request serialises");
+        sha256_hex(canonical(&v).as_bytes())
+    }
+}
+
+/// How `record` differs from the request: what to look at when a replay misses.
+fn differences(req: &Request, record: &Record) -> Vec<String> {
+    let mut out = Vec::new();
+    if record.prompt_id != req.prompt_id {
+        out.push(format!(
+            "prompt_id {} -> {}",
+            record.prompt_id, req.prompt_id
+        ));
+    }
+    if record.prompt_version != req.prompt_version {
+        out.push(format!(
+            "prompt_version {} -> {}",
+            record.prompt_version, req.prompt_version
+        ));
+    }
+    let now = req.to_record();
+    let was = &record.request;
+    if was.schema_hash != now.schema_hash {
+        out.push("schema_hash".to_string());
+    }
+    if was.system != now.system {
+        out.push("system".to_string());
+    }
+    if was.messages.len() != now.messages.len() {
+        out.push(format!(
+            "messages: {} -> {}",
+            was.messages.len(),
+            now.messages.len()
+        ));
+    } else if let Some(i) = was
+        .messages
+        .iter()
+        .zip(&now.messages)
+        .position(|(a, b)| a != b)
+    {
+        out.push(format!("messages/{i}"));
+    }
+    if was.temperature != now.temperature {
+        out.push(format!(
+            "temperature {} -> {}",
+            was.temperature, now.temperature
+        ));
+    }
+    if was.max_tokens != now.max_tokens {
+        out.push(format!(
+            "max_tokens {} -> {}",
+            was.max_tokens, now.max_tokens
+        ));
+    }
+    out
+}
+
+/// The record closest to a request no record answers: of the same template if there is
+/// one, else of the same task, else any; the fewest differences, the first in the file
+/// on a tie.
+pub(crate) fn nearest(req: &Request, records: &[Record]) -> Option<Nearest> {
+    let pick = |pool: Vec<&Record>| -> Option<Nearest> {
+        pool.into_iter()
+            .map(|r| (differences(req, r), r))
+            .min_by_key(|(d, _)| d.len())
+            .map(|(diff, r)| Nearest {
+                key: r.key.clone(),
+                prompt_id: r.prompt_id.clone(),
+                prompt_version: r.prompt_version,
+                diff,
+            })
+    };
+    let same_prompt: Vec<&Record> = records
+        .iter()
+        .filter(|r| r.prompt_id == req.prompt_id)
+        .collect();
+    if !same_prompt.is_empty() {
+        return pick(same_prompt);
+    }
+    let same_task: Vec<&Record> = records.iter().filter(|r| r.task == req.task).collect();
+    if !same_task.is_empty() {
+        return pick(same_task);
+    }
+    pick(records.iter().collect())
+}
+
+/// The records of a file: JSON lines (`llm.jsonl`) or one JSON array (`bNN.replay.json`).
+pub(crate) fn read_records(text: &str) -> Result<Vec<Record>, String> {
+    let trimmed = text.trim_start();
+    if trimmed.starts_with('[') {
+        return serde_json::from_str(trimmed).map_err(|e| format!("records: {e}"));
+    }
+    let mut out = Vec::new();
+    for (i, line) in text.lines().enumerate() {
+        if line.trim().is_empty() {
+            continue;
+        }
+        out.push(serde_json::from_str(line).map_err(|e| format!("records line {}: {e}", i + 1))?);
+    }
+    Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn req() -> Request {
+        Request {
+            task: "extract".into(),
+            prompt_id: "brief-parse".into(),
+            prompt_version: 1,
+            system: "system".into(),
+            messages: vec![Message::user("hello")],
+            schema: Some(json!({"type": "object"})),
+            temperature: 0.0,
+            max_tokens: 1000,
+        }
+    }
+
+    #[test]
+    fn the_key_ignores_the_template_name_and_follows_the_words() {
+        let a = req();
+        let mut b = req();
+        b.prompt_version = 2;
+        assert_eq!(
+            a.key(),
+            b.key(),
+            "the version alone does not change the request"
+        );
+        b.messages[0].content = "hello!".into();
+        assert_ne!(a.key(), b.key());
+        assert_eq!(a.key().len(), 64);
+        // Canonical: keys sorted, no spaces.
+        assert_eq!(
+            canonical(&json!({"b": 1, "a": [true, null]})),
+            r#"{"a":[true,null],"b":1}"#
+        );
+    }
+
+    #[test]
+    fn records_read_as_lines_or_as_an_array() {
+        let r = Record {
+            key: req().key(),
+            task: "extract".into(),
+            prompt_id: "brief-parse".into(),
+            prompt_version: 1,
+            profile: "api".into(),
+            model: "m".into(),
+            request: req().to_record(),
+            response: RecordResponse {
+                text: "{}".into(),
+                json: Some(json!({})),
+            },
+            usage: Usage::default(),
+            attempt: 1,
+            ts: "2026-01-01T00:00:00Z".into(),
+        };
+        let line = serde_json::to_string(&r).unwrap();
+        assert_eq!(
+            read_records(&format!("{line}\n\n{line}\n")).unwrap().len(),
+            2
+        );
+        assert_eq!(read_records(&format!("[{line}]")).unwrap(), [r]);
+        assert!(read_records("{").is_err());
+    }
+}

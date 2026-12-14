@@ -6,7 +6,7 @@ required by the project licence policy.
 
 Currently the project vendors no third-party source code. Dependencies pulled
 by Cargo are listed by `cargo deny check licenses` and must stay within the
-allow-list in `deny.toml` (MIT, Apache-2.0, BSD, ISC, Zlib, Unicode-3.0,
+allow-list in `deny.toml` (MIT, MIT-0, Apache-2.0, BSD, ISC, Zlib, Unicode-3.0,
 MPL-2.0, CC0-1.0, LGPL-3.0, GPL-3.0, AGPL-3.0 in their modern SPDX spellings
 "-only" and "-or-later"). suanPan and XC are invoked as separate processes and
 are not part of the build.
@@ -24,3 +24,9 @@ core; the default build runs the external `cadtool` instead.
 Since PR 2.5 `sikkatu-ifc` links `openbim-ifc` 0.42.0 and its `ifc-*` crates in every
 build (features `step`, `authoring` and `occurrence`; `validate` in its tests only),
 under AGPL-3.0-or-later, the open licence of the pair.
+
+Since PR 3.1 `sikkatu-llm` talks to the network with `ureq` 3 over `rustls` with the
+`ring` provider (Apache-2.0 AND ISC) and the certificates of the system
+(`rustls-native-certs`); it validates answers with `jsonschema` 0.66 without its
+network features. `jsonschema` brings `borrow-or-share` under MIT-0 (MIT No
+Attribution, OSI approved, no conditions), which `deny.toml` allows for that reason.
