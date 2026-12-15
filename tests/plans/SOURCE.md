@@ -1,0 +1,18 @@
+# Plans of the briefs
+
+Who: written with sikkatu in PR 3.5 of sikkatu; the owner checks the replies and rates the variants (`cargo xtask plan-sheet`)
+Date: 2026-12-15
+Source: the briefs b01-b06 of `tests/briefs/`; for the incomplete briefs b04-b06 a reply of the client to the questions the summary asks, written in the manner of the briefs.
+
+## Files
+
+- `bNN.answer.txt` (b04-b06): what the client answers to the questions of the summary
+  (the plot, the entrance, the storeys, the area, or the rooms the brief leaves out).
+  `cargo xtask plan-golden` reads it with `--llm off` after the brief itself, which is
+  read from `tests/briefs/bNN.replay.json`.
+- `bNN.seed1.json`: `runs/plan-<hash>/candidates.json` of `plan.generate {seed: 1}` on
+  the confirmed brief: three variants with their storeys, grid, types of walls and
+  openings, rooms, walls, doors with their swing, windows, stair and roof. Written by
+  `cargo xtask plan-golden --update` on x86_64 and compared byte for byte by
+  `cargo xtask plan-golden` in CI and on the tablet. A change of the generator or of its
+  data changes them: the new files come in the same PR.

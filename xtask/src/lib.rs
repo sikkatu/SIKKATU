@@ -5,6 +5,7 @@ pub mod brief;
 pub mod cad_record;
 pub mod ifc_golden;
 pub mod layering;
+pub mod plan;
 pub mod refs;
 pub mod schema;
 pub mod tablet;

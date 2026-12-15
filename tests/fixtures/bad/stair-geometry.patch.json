@@ -1,0 +1,3 @@
+[
+  {"op": "replace", "path": "/arch/stairs/0/risers", "value": 12}
+]

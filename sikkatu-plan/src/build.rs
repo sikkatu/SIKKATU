@@ -5,10 +5,14 @@
 //! Walls go along the sides of the rooms, one wall where the rooms on its two sides
 //! stay the same: a partition between two closed rooms, an outside wall between a closed
 //! room and the outside or an open room (a terrace, a carport), no wall between an open
-//! room and the outside or another open room (the open sides of a terrace or a carport). The net
-//! area of a room is its rectangle less the strips of the walls around it, counted in
-//! cells: the rooms of a storey and its walls add up to its outline to the mm².
-//! The grid is every line of a wall, of an open room and of the outline.
+//! room and the outside or another open room (the open sides of a terrace or a carport),
+//! and none between the room of a stair and a room one passes through (a hall, a
+//! corridor, a living or dining room): the stair opens into it. An outside wall runs
+//! counterclockwise seen from above, so its first layer, on the right of its axis, is
+//! the outer one (`offset_mm` of openings counts from its `a`). The net area of a room
+//! is its rectangle less the strips of the walls around it, counted in cells: the rooms
+//! of a storey and its walls add up to its outline to the mm². The grid is every line
+//! of a wall, of an open room and of the outline.
 
 use std::collections::BTreeMap;
 
@@ -60,7 +64,8 @@ fn next(p: &Project, prefix: &str) -> u64 {
     p.meta.next_id.get(prefix).copied().unwrap_or(1).max(1)
 }
 
-/// A wall before its id: level, ends, outside or not.
+/// A wall before its id: level, ends, outside or not, and for an outside wall whether
+/// the inside lies on the high side of its line.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct Seg {
     level: usize,
@@ -69,12 +74,22 @@ struct Seg {
     lo: i64,
     hi: i64,
     external: bool,
+    inside_high: bool,
 }
 
 /// What lies on each side of a stretch of a line: a room or the outside.
 type Sides = (Option<usize>, Option<usize>);
 
-fn segments(level: usize, rooms: &[(usize, Rect)], open: &dyn Fn(usize) -> bool) -> Vec<Seg> {
+/// What stands between two rooms, or a room and the outside.
+pub struct Between<'a> {
+    /// A terrace or a carport: no outside walls.
+    pub open: &'a dyn Fn(usize) -> bool,
+    /// Two rooms with no wall between them (a stair and a room one passes through).
+    pub merged: &'a dyn Fn(usize, usize) -> bool,
+}
+
+fn segments(level: usize, rooms: &[(usize, Rect)], by: &Between) -> Vec<Seg> {
+    let open = by.open;
     let mut out = Vec::new();
     for along_x in [true, false] {
         // Line position -> (lo, hi, room, room lies on the high side of the line).
@@ -95,16 +110,19 @@ fn segments(level: usize, rooms: &[(usize, Rect)], open: &dyn Fn(usize) -> bool)
             let mut run: Option<(i64, i64, Sides)> = None;
             let flush = |run: &mut Option<(i64, i64, Sides)>, out: &mut Vec<Seg>| {
                 if let Some((lo, hi, (low, high))) = run.take() {
-                    let external = match (low, high) {
+                    // (outside or not, the inside on the high side)
+                    let kind = match (low, high) {
                         (Some(a), Some(b)) => match (open(a), open(b)) {
-                            (false, false) => Some(false),
+                            (false, false) => (!(by.merged)(a, b)).then_some((false, true)),
                             (true, true) => None,
-                            _ => Some(true),
+                            (false, true) => Some((true, false)),
+                            (true, false) => Some((true, true)),
                         },
-                        (Some(a), None) | (None, Some(a)) => (!open(a)).then_some(true),
+                        (Some(a), None) => (!open(a)).then_some((true, false)),
+                        (None, Some(a)) => (!open(a)).then_some((true, true)),
                         (None, None) => None,
                     };
-                    if let Some(external) = external {
+                    if let Some((external, inside_high)) = kind {
                         out.push(Seg {
                             level,
                             along_x,
@@ -112,6 +130,7 @@ fn segments(level: usize, rooms: &[(usize, Rect)], open: &dyn Fn(usize) -> bool)
                             lo,
                             hi,
                             external,
+                            inside_high,
                         });
                     }
                 }
@@ -149,7 +168,15 @@ pub fn level_nets(prog: &Program, level: usize, rooms: &[(usize, Rect)]) -> Vec<
     let rules = plan_rules();
     let (ext_t, int_t) = (rules.wall_external_mm, rules.wall_internal_mm);
     let open = |i: usize| prog.rooms[i].open;
-    let segs = segments(level, rooms, &open);
+    let merged = |a: usize, b: usize| prog.merged(a, b);
+    let segs = segments(
+        level,
+        rooms,
+        &Between {
+            open: &open,
+            merged: &merged,
+        },
+    );
     let strips: Vec<Poly> = segs
         .iter()
         .map(|s| {
@@ -287,9 +314,14 @@ pub fn build(p: &Project, prog: &Program, lay: &Layout, russian: bool) -> Built 
         },
     ];
     let open = |i: usize| prog.rooms[i].open;
+    let merged = |a: usize, b: usize| prog.merged(a, b);
+    let by = Between {
+        open: &open,
+        merged: &merged,
+    };
     let mut segs: Vec<Seg> = Vec::new();
     for (l, rooms) in lay.levels.iter().enumerate() {
-        segs.extend(segments(l, rooms, &open));
+        segs.extend(segments(l, rooms, &by));
     }
     segs.sort();
     let wal0 = next(p, "wal");
@@ -297,11 +329,21 @@ pub fn build(p: &Project, prog: &Program, lay: &Layout, russian: bool) -> Built 
         .iter()
         .enumerate()
         .map(|(k, s)| {
-            let (a, b) = if s.along_x {
+            // Counterclockwise for an outside wall: the inside on its left. Along x the
+            // left of +x is high; along y the left of +y is low.
+            let forward = if !s.external {
+                true
+            } else if s.along_x {
+                s.inside_high
+            } else {
+                !s.inside_high
+            };
+            let (lo, hi) = if s.along_x {
                 (Xy::new(s.lo, s.pos), Xy::new(s.hi, s.pos))
             } else {
                 (Xy::new(s.pos, s.lo), Xy::new(s.pos, s.hi))
             };
+            let (a, b) = if forward { (lo, hi) } else { (hi, lo) };
             Wall {
                 id: WalId::new(wal0 + k as u64),
                 level: levels[s.level].id.clone(),
@@ -313,6 +355,7 @@ pub fn build(p: &Project, prog: &Program, lay: &Layout, russian: bool) -> Built 
                     int_id.clone()
                 },
                 height_mm: levels[s.level].height_mm,
+                height_b_mm: None,
                 external: s.external,
                 load_bearing: false,
                 origin: None,
@@ -458,7 +501,15 @@ mod tests {
             (2, Rect::new(8000, 0, 11000, 5000)),
         ];
         let open = |i: usize| i == 2;
-        let segs = segments(0, &rooms, &open);
+        let merged = |_: usize, _: usize| false;
+        let segs = segments(
+            0,
+            &rooms,
+            &Between {
+                open: &open,
+                merged: &merged,
+            },
+        );
         let walls: Vec<(bool, i64, i64, i64, bool)> = segs
             .iter()
             .map(|s| (s.along_x, s.pos, s.lo, s.hi, s.external))

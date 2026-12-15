@@ -56,7 +56,7 @@ fn uuid() -> Result<Uuid, String> {
     Uuid::parse("00000000-0000-4000-8000-000000000032").map_err(|e| e.to_string())
 }
 
-fn env() -> Env<'static> {
+pub fn env() -> Env<'static> {
     let mut e = Env::new(Actor::User, Channel::Cli);
     e.clock = clock;
     e.uuid = uuid;

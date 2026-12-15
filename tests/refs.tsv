@@ -19,6 +19,7 @@ sketch-plans-bad	tests/sketch/p{04,05}.dxf	broken	coder	3.7
 sketch-plans-golden	tests/sketch/p{01..03}.plan.json	golden	PR	3.7
 geology	tests/geology/g{01..05}.json	broken	partner, coder	3.3
 plans-b01-b06	tests/plans/b{01..06}.seed1.json	golden	PR	3.5
+plans-answers	tests/plans/b{04..06}.answer.txt	ref	PR	3.5
 injection	tests/injection/{ru,en,clean}.txt	broken	owner, coder	3.6
 chat-c01	tests/chat/c01.in tests/chat/c01.expected.jsonl	golden	coder	3.6
 chat-c01-replay	tests/chat/c01.replay.json	recorded	coder	3.6

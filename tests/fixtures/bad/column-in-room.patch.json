@@ -1,6 +1,5 @@
 [
-  {"op": "add", "path": "/grid/-", "value": {"id": "grd-8", "dir": "x", "pos_mm": 4500, "label": "1а", "from_mm": 3000, "to_mm": 12200, "origin": {"op": 1, "rule": "external"}}},
-  {"op": "add", "path": "/arch/walls/-", "value": {"id": "wal-32", "level": "lvl-2", "a": [4500, 4000], "b": [4500, 7600], "type": "wtp-2", "height_mm": 3100, "external": false, "load_bearing": false, "origin": {"op": 1, "rule": "external"}}},
-  {"op": "replace", "path": "/meta/next_id/grd", "value": 9},
-  {"op": "replace", "path": "/meta/next_id/wal", "value": 33}
+  {"op": "remove", "path": "/arch/openings/1"},
+  {"op": "remove", "path": "/arch/walls/11"},
+  {"op": "remove", "path": "/arch/walls/10"}
 ]

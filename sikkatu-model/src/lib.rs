@@ -10,6 +10,7 @@
 //! every product of coordinates is computed by `sikkatu-geom` in `i128`.
 
 pub mod canonical;
+pub mod catalog;
 pub mod diff;
 pub mod fact;
 pub mod frame;

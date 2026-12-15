@@ -249,7 +249,8 @@ fn brief_summary(model: &Project, _: &Value, _: &OpCtx) -> Result<Value, CallErr
 }
 
 /// Confirms the summary the user saw: refused as `summary-stale` when the brief changed
-/// since, and while a blocking field is empty (`op-failed`, `brief-incomplete`).
+/// since, and while a blocking field is empty (`op-failed`, `brief-incomplete`). A summary
+/// already confirmed stays confirmed by its first line.
 fn brief_confirm(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
     let a: BriefConfirmArgs = typed(args)?;
     let now = summary_hash(model);
@@ -267,10 +268,14 @@ fn brief_confirm(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value
     if !blocking.is_empty() {
         return Err(op_failed("brief.confirm", "brief-incomplete", &[]).issues(blocking));
     }
-    model.brief.confirmed = Some(Confirmation {
-        summary_hash: now.clone(),
-        op: std::num::NonZeroU64::new(ctx.seq).expect("journal lines start at 1"),
-    });
+    // The same summary confirmed again changes nothing: the brief, and so the plans
+    // made from it, stay as they were.
+    if model.brief.confirmed.as_ref().map(|c| &c.summary_hash) != Some(&now) {
+        model.brief.confirmed = Some(Confirmation {
+            summary_hash: now.clone(),
+            op: std::num::NonZeroU64::new(ctx.seq).expect("journal lines start at 1"),
+        });
+    }
     Ok(json!({
         "summary_hash": now.as_str(),
         "assumptions": assumptions_of(model),

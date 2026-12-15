@@ -1,25 +1,29 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! The generator of plans: from the confirmed brief and the plot
-//! to up to five variants of storeys, a grid, walls and rooms, each with its criteria
-//! and its findings; the same `seed` gives the same bytes on every machine. Openings,
-//! the stair itself and the roof come later; the room of the stair is placed now, in one
-//! place on every storey.
+//! to up to five variants of storeys, a grid, walls, rooms, doors, windows, the stair and
+//! the roof, each with its criteria and its findings; the same `seed` gives the same
+//! bytes on every machine.
 //!
 //! The way: the rooms and their storeys ([`zoning`]), outlines of the house
 //! ([`footprint`]), the cuts of the storey with the most rooms ([`search`]), then of the
 //! others around its stair (or the ground storey first, when that gives nothing), the
-//! blocks of the model ([`build`]), the check `plan` of `sikkatu-verify` on each
+//! blocks of the model ([`build`]), the stair ([`stairs`]), the doors and windows
+//! ([`openings`]), the roof ([`roof`]), the check `plan` of `sikkatu-verify` on each
 //! variant, the criteria ([`score`]). When no storey can be cut at all, the floor grows
 //! a little and the search runs again. A variant with an error never leaves the
-//! generator; the best ones that differ (by the rooms of each kind and their walls in
-//! common) are given; when none is left the answer is [`Failure::NoCandidate`] with what
-//! stood in the way and what to relax.
+//! generator; the best ones that differ (by the rooms of each kind their doors join, or
+//! a room moved by more than `distinct_mm`) are given; when none is left the answer is
+//! [`Failure::NoCandidate`] with what stood in the way and what to relax.
 
 pub mod build;
+pub mod edit;
 pub mod footprint;
+pub mod openings;
 pub mod rng;
+pub mod roof;
 pub mod score;
 pub mod search;
+pub mod stairs;
 pub mod weights;
 pub mod zoning;
 
@@ -29,10 +33,11 @@ use serde::Serialize;
 use sikkatu_geom::ortho::Rect;
 use sikkatu_model::program::{plan_rules, stair_shapes};
 use sikkatu_model::{
-    to_canonical, Arch, Code, GridAxis, Issue, Level, Material, Project, Severity, WallType,
+    to_canonical, Arch, Code, GridAxis, Issue, Level, Material, OpeningKind, OpeningType, Project,
+    Severity, WallType,
 };
 use sikkatu_struct::{counts, derive_frame};
-use sikkatu_verify::plan::{fill, plan_issues, plan_texts, shared_len};
+use sikkatu_verify::plan::{fill, passages, plan_issues, plan_texts};
 
 use crate::build::{build, Layout};
 use crate::footprint::{entry_side, footprints};
@@ -84,6 +89,7 @@ pub struct FrameSummary {
 pub struct LibAdd {
     pub materials: Vec<Material>,
     pub wall_types: Vec<WallType>,
+    pub opening_types: Vec<OpeningType>,
 }
 
 /// One variant.
@@ -98,6 +104,9 @@ pub struct Candidate {
     /// The outline by wall axes: x0, y0, x1, y1.
     pub footprint: [i64; 4],
     pub frame: FrameSummary,
+    /// A gable or hip roof the brief asked for is shed until PR 5.7.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub roof_later: bool,
     pub levels: Vec<Level>,
     pub grid: Vec<GridAxis>,
     pub lib: LibAdd,
@@ -145,7 +154,8 @@ struct Raw {
     /// (storey, kind) -> the centres of its rooms, doubled, sorted: rooms of one kind
     /// swap without making another variant.
     centres: BTreeMap<(String, String), Vec<(i64, i64)>>,
-    /// Pairs of kinds (with their storeys) whose rooms share a wall a door can take.
+    /// Pairs of kinds (with their storeys) whose rooms a door, a passage or the stair
+    /// joins.
     graph: Vec<(String, String)>,
 }
 
@@ -166,7 +176,7 @@ pub fn generate(p: &Project, o: &Options) -> Result<Generated, Failure> {
     if let Some(f) = o.footprints {
         w.search.footprints = f;
     }
-    let prog = program(p, o.zoning.as_ref()).map_err(Failure::Zoning)?;
+    let mut prog = program(p, o.zoning.as_ref()).map_err(Failure::Zoning)?;
     let russian = zoning::russian(p.brief.program.iter().map(|r| r.name.clone()));
     let sums: Vec<f64> = (0..prog.levels)
         .map(|l| prog.on_level(l).iter().map(|&i| prog.rooms[i].target).sum())
@@ -190,6 +200,13 @@ pub fn generate(p: &Project, o: &Options) -> Result<Generated, Failure> {
     // A margin on both sides keeps room for the cuts to land on the lattice.
     let (lo, hi) = (lo * 1.05, hi * 0.95);
     let floor_m2 = if lo <= hi { wish.max(lo).min(hi) } else { lo };
+    // A hall that may run through its storey as a corridor takes up to its share of the
+    // largest floor the search may try.
+    let share = rules.hall.corridor_share;
+    for r in prog.rooms.iter_mut().filter(|r| r.corridor) {
+        r.max = r.max.max(share * floor_m2 * 1.45);
+    }
+    let prog = prog;
     let hx = rules.wall_external_mm / 2;
     let min_side = prog.rooms.iter().map(|r| r.min_w).max().unwrap_or(0) + 2 * hx;
     let t = plan_texts();
@@ -249,6 +266,10 @@ pub fn generate(p: &Project, o: &Options) -> Result<Generated, Failure> {
     }
     if ok.is_empty() {
         return Err(Failure::NoCandidate(Box::new(report(&bad, tried))));
+    }
+    // A column stands in a room only when no variant does without one.
+    if ok.iter().any(|r| r.cand.frame.in_rooms == 0) {
+        ok.retain(|r| r.cand.frame.in_rooms == 0);
     }
     let mut all_scores: Vec<Scores> = ok.iter().map(|r| r.cand.scores.clone()).collect();
     relative_cost(&mut all_scores);
@@ -330,8 +351,8 @@ impl Attempt<'_> {
         }
         let per_fp = (w.search.budget / fps.len() as u64).max(1);
         // The storey with the most rooms is cut first and the others follow around its
-        // stair, the rest of each storey free; when that gives nothing for an outline,
-        // the ground storey goes first.
+        // stair, the rest of each storey free; then the ground storey first: the stair
+        // where the rooms of the ground can reach it.
         let mut crowded: Vec<usize> = (0..prog.levels).collect();
         crowded.sort_by(|&a, &b| {
             let n = |l: usize| prog.on_level(l).len();
@@ -369,14 +390,12 @@ impl Attempt<'_> {
                 };
                 let c0 = ctx(0, Vec::new());
                 let cf = ctx(first, Vec::new());
-                let start = cf.start(
-                    vec![Leaf {
-                        r: fp.r,
-                        rooms: prog.on_level(first),
-                    }],
-                    0.0,
-                );
-                let firsts = cf.search(start.into_iter().collect(), &mut budget);
+                let mut starts: Vec<search::State> = cf
+                    .start(vec![Leaf::free(fp.r, prog.on_level(first))], 0.0)
+                    .into_iter()
+                    .collect();
+                starts.extend(cf.spine_starts());
+                let firsts = cf.search(starts, &mut budget);
                 used += per_fp / 2 - budget.0;
                 let keep = w.search.ground_keep;
                 let n_first = firsts.len().min(keep);
@@ -408,14 +427,12 @@ impl Attempt<'_> {
                         cl.pinned = Some((stair, srect));
                         let mut b = Budget(rest_budget / n_first.max(1) as u64);
                         let before = b.0;
-                        let start = cl.start(
-                            vec![Leaf {
-                                r: fp.r,
-                                rooms: prog.on_level(l),
-                            }],
-                            0.0,
-                        );
-                        let found = cl.search(start.into_iter().collect(), &mut b);
+                        let mut starts: Vec<search::State> = cl
+                            .start(vec![Leaf::free(fp.r, prog.on_level(l))], 0.0)
+                            .into_iter()
+                            .collect();
+                        starts.extend(cl.spine_starts());
+                        let found = cl.search(starts, &mut b);
                         let spent = before - b.0;
                         rest_budget = rest_budget.saturating_sub(spent);
                         used += spent;
@@ -439,9 +456,7 @@ impl Attempt<'_> {
                     let lay = Layout { fp: fp.r, levels };
                     raws.push(variant(p, prog, &lay, &c0, self.north, self.russian, w));
                 }
-                if raws.len() > before_raws {
-                    break;
-                }
+                let _ = before_raws;
             }
         }
         (raws, used, fps.len())
@@ -486,11 +501,30 @@ fn variant(
     w: &Weights,
 ) -> Raw {
     let built = build(p, prog, lay, russian);
-    let q = built.project(p);
+    let mut q = built.project(p);
+    // Steps 7, 6 and 8: the stair first (the doors reach upstairs by it), the doors and
+    // windows, the roof and the walls it raises.
+    q.arch.stairs = stairs::place(&q);
+    let placed = openings::place(&q, russian);
+    q.arch.openings = placed.openings;
+    q.lib.opening_types.extend(placed.types.iter().cloned());
+    let roofed = roof::place(&q, &lay.fp);
+    let mut roof_later = false;
+    if let Some(r) = roofed {
+        for (id, ha, hb) in &r.raised {
+            if let Some(wl) = q.arch.walls.iter_mut().find(|x| &x.id == id) {
+                wl.height_mm = *ha;
+                wl.height_b_mm = *hb;
+            }
+        }
+        q.arch.roofs = vec![r.roof];
+        roof_later = r.pitched_later;
+    }
+    q.normalize();
     let (issues, _) = plan_issues(&q);
     let frame = derive_frame(&q.levels, &q.grid, &q.arch);
     let fc = counts(&frame);
-    let scores = criteria(prog, lay, &q.arch, &frame, c0, north);
+    let scores = criteria(prog, lay, &q, &frame, c0, north);
     let errors: Vec<Issue> = issues
         .iter()
         .filter(|i| i.severity == Severity::Error)
@@ -545,15 +579,19 @@ fn variant(
     for v in centres.values_mut() {
         v.sort_unstable();
     }
-    let door = plan_rules().door_mm;
+    // The graph of the ways between the rooms by their kinds: doors, passages, stairs.
+    let n = q.arch.spaces.len();
     let mut graph = Vec::new();
-    for (i, a) in q.arch.spaces.iter().enumerate() {
-        for b in &q.arch.spaces[i + 1..] {
-            if a.level == b.level && shared_len(&a.contour, &b.contour) >= door {
-                let (x, y) = (tag(a), tag(b));
-                graph.push(if x <= y { (x, y) } else { (y, x) });
+    for (a, b) in passages(&q) {
+        let name = |i: usize| {
+            if i == n {
+                "outside".to_string()
+            } else {
+                tag(&q.arch.spaces[i])
             }
-        }
+        };
+        let (x, y) = (name(a), name(b));
+        graph.push(if x <= y { (x, y) } else { (y, x) });
     }
     graph.sort();
     let cand = Candidate {
@@ -568,11 +606,13 @@ fn variant(
             in_rooms: fc.in_rooms,
             over_soft: fc.over_soft,
         },
+        roof_later,
         levels: built.levels,
         grid: built.grid,
         lib: LibAdd {
             materials: built.materials,
             wall_types: built.wall_types,
+            opening_types: placed.types,
         },
         arch: q.arch,
     };
@@ -603,7 +643,20 @@ fn explain(c: &Candidate, levels: usize, w: &Weights) -> String {
         .iter()
         .min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(b.0)))
         .map_or(String::new(), |b| name(b.0));
-    fill(
+    let count = |k: OpeningKind| c.arch.openings.iter().filter(|o| o.kind == k).count();
+    let roof = c.arch.roofs.first().map_or(String::new(), |r| {
+        let key = match r.kind {
+            sikkatu_model::RoofKind::Flat => "flat",
+            sikkatu_model::RoofKind::Shed => "shed",
+            sikkatu_model::RoofKind::Gable => "gable",
+            sikkatu_model::RoofKind::Hip => "hip",
+        };
+        fill(
+            t.roof_names.get(key).map_or("", |s| s.as_str()),
+            &[("deg", sikkatu_model::input::num(r.slope_deg.0))],
+        )
+    });
+    let mut text = fill(
         &t.explain,
         &[
             ("w", m(x1 - x0)),
@@ -613,12 +666,20 @@ fn explain(c: &Candidate, levels: usize, w: &Weights) -> String {
                 "floor",
                 sikkatu_model::input::num(((x1 - x0) * (y1 - y0)) as f64 / 1e6),
             ),
+            ("doors", count(OpeningKind::Door).to_string()),
+            ("windows", count(OpeningKind::Window).to_string()),
+            ("roof", roof),
             ("columns", c.frame.columns.to_string()),
             ("score", sikkatu_model::input::num(c.score * 100.0) + " %"),
             ("best", best),
             ("worst", worst),
         ],
-    )
+    );
+    if c.roof_later {
+        text.push(' ');
+        text.push_str(&t.roof_later);
+    }
+    text
 }
 
 fn report(bad: &[Raw], tried: usize) -> NoCandidate {

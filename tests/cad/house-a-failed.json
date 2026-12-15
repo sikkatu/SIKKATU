@@ -14,7 +14,7 @@
   "failures_by_reason": {
     "profile outer ring folds back on itself at vertex N": 1
   },
-  "ifc_sha256": "bd36d915287dd4b3de0cb886d36033ce96b88a48dcd70fd55197cfcc39853b25",
+  "ifc_sha256": "253390b25cb678291fd94f9e63bcbf0f1ffa11fc310ca8c2905a167571857240",
   "mesh_ms": 6,
   "products": [
     {

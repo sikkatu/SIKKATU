@@ -11,7 +11,8 @@
 //! planes of a roof) and the spatial structure get keys of their own words.
 
 use sikkatu_model::{
-    BeamKind, FootingKind, Level, OpeningKind, Project, RoofKind, RoomKind, StairKind, Wall,
+    BeamKind, FootingKind, Level, OpeningKind, OpeningMaterial, Operation, Project, RoofKind,
+    RoomKind, StairKind, Wall,
 };
 
 pub const IFCSITE: &str = "IFCSITE";
@@ -30,31 +31,72 @@ pub const IFCBEAM: &str = "IFCBEAM";
 pub const IFCFOOTING: &str = "IFCFOOTING";
 pub const IFCPILE: &str = "IFCPILE";
 
-/// The thickness the planes of a roof are drawn with: a pitched roof on timber rafters,
-/// rafters 50 x 150, counter-battens 50 x 50, battens 25 x 100 and about 25 of covering
-/// (the usual build-up; the model keeps a roof as its planes and its load, the roof
-/// structure is not designed in v1). The roof type takes it over when it has one.
-pub const ROOF_PLANE_MM: i64 = 250;
 /// How far the void of an opening reaches out of each face of its wall, so it cuts the
 /// wall cleanly.
 pub const OPENING_MARGIN_MM: i64 = 10;
-/// The depth of the body of a door: the width of the bars of its box, 74 mm in
-/// GOST 6629-88. The opening type takes it over when it has one.
-pub const DOOR_DEPTH_MM: i64 = 74;
-/// The depth of the body of a window: an aluminium sliding window, the usual window
-/// made to order for a house (100 mm deep in the ready-made ranges). Hinged warm
-/// aluminium systems are 72-75 mm deep, lift-and-slide systems about 160 mm, PVC
-/// systems 58-82 mm. The opening type takes it over when it has one.
-pub const WINDOW_DEPTH_MM: i64 = 100;
+/// From this width a sliding door has two leaves sliding apart (`DOUBLE_DOOR_SLIDING`),
+/// below it one (`SLIDING_TO_LEFT`).
+pub const DOUBLE_SLIDING_MM: i64 = 1500;
+/// The widest sash of a hinged window, and the widest sliding window of two sashes.
+pub const HINGED_SASH_MM: i64 = 700;
+pub const SLIDING_TWO_MM: i64 = 2400;
 
-/// The depth of the body of a door or a window, not deeper than its wall.
-pub fn fill_depth(kind: OpeningKind, wall_mm: i64) -> i64 {
-    let d = match kind {
-        OpeningKind::Door => DOOR_DEPTH_MM,
-        OpeningKind::Window => WINDOW_DEPTH_MM,
-    };
-    d.min(wall_mm)
+/// `IfcDoorTypeOperationEnum` of a door that opens by `op`, `width_mm` wide; a hinged
+/// leaf has its hinges at the low x of the frame of the door when `hinge_low` (the frame
+/// of IFC: x across the width, the leaf opening towards +y). A fixed door is refused by
+/// the checks of the model.
+pub fn door_operation(op: Operation, width_mm: i64, hinge_low: bool) -> &'static str {
+    match op {
+        Operation::Hinged | Operation::Fixed if hinge_low => "SINGLE_SWING_LEFT",
+        Operation::Hinged | Operation::Fixed => "SINGLE_SWING_RIGHT",
+        Operation::Sliding | Operation::LiftSlide if width_mm >= DOUBLE_SLIDING_MM => {
+            "DOUBLE_DOOR_SLIDING"
+        }
+        Operation::Sliding | Operation::LiftSlide => "SLIDING_TO_LEFT",
+    }
 }
+
+/// The panels of a door of `operation` (`IfcDoorPanelProperties`): position, the way
+/// the panel moves, its share of the width (none for the whole width).
+pub fn door_panels(operation: &str) -> Vec<(&'static str, &'static str, Option<f64>)> {
+    match operation {
+        "DOUBLE_DOOR_SLIDING" => vec![
+            ("LEFT", "SLIDING", Some(0.5)),
+            ("RIGHT", "SLIDING", Some(0.5)),
+        ],
+        "SLIDING_TO_LEFT" | "SLIDING_TO_RIGHT" => vec![("MIDDLE", "SLIDING", None)],
+        _ => vec![("MIDDLE", "SWINGING", None)],
+    }
+}
+
+/// `IfcWindowTypePartitioningEnum` of a window that opens by `op`, `width_mm` wide, and
+/// the user-defined partitioning when the enumeration has none: a fixed light is one
+/// panel; hinged sashes are up to `HINGED_SASH_MM` wide, one to three of them; a
+/// sliding window has two sashes up to `SLIDING_TWO_MM`, four above it.
+pub fn window_partitioning(op: Operation, width_mm: i64) -> (&'static str, Option<&'static str>) {
+    match op {
+        Operation::Fixed => ("SINGLE_PANEL", None),
+        Operation::Hinged if width_mm <= HINGED_SASH_MM => ("SINGLE_PANEL", None),
+        Operation::Hinged if width_mm <= 2 * HINGED_SASH_MM => ("DOUBLE_PANEL_VERTICAL", None),
+        Operation::Hinged => ("TRIPLE_PANEL_VERTICAL", None),
+        Operation::Sliding | Operation::LiftSlide if width_mm <= SLIDING_TWO_MM => {
+            ("DOUBLE_PANEL_VERTICAL", None)
+        }
+        Operation::Sliding | Operation::LiftSlide => {
+            ("USERDEFINED", Some("QUADRUPLE_PANEL_VERTICAL"))
+        }
+    }
+}
+
+/// The material of a door or window frame in IFC: name and category.
+pub fn opening_material(m: OpeningMaterial) -> (&'static str, &'static str) {
+    match m {
+        OpeningMaterial::Aluminium => ("Aluminium", "aluminium"),
+        OpeningMaterial::Pvc => ("PVC", "plastic"),
+        OpeningMaterial::Wood => ("Wood", "wood"),
+    }
+}
+
 /// The depth of the waist under the steps of a flight and of a landing (proposed).
 pub const STAIR_WAIST_MM: i64 = 200;
 
@@ -241,13 +283,35 @@ mod tests {
     use super::*;
 
     #[test]
-    fn doors_and_windows_take_their_depth_and_stay_in_the_wall() {
-        assert_eq!(fill_depth(OpeningKind::Door, 200), DOOR_DEPTH_MM);
-        assert_eq!(fill_depth(OpeningKind::Window, 200), WINDOW_DEPTH_MM);
+    fn doors_and_windows_say_how_they_open() {
         assert_eq!(
-            fill_depth(OpeningKind::Door, 60),
-            60,
-            "not deeper than the wall"
+            door_operation(Operation::Hinged, 800, true),
+            "SINGLE_SWING_LEFT"
+        );
+        assert_eq!(
+            door_operation(Operation::Hinged, 800, false),
+            "SINGLE_SWING_RIGHT"
+        );
+        assert_eq!(
+            door_operation(Operation::Sliding, 1800, true),
+            "DOUBLE_DOOR_SLIDING"
+        );
+        assert_eq!(
+            door_operation(Operation::Sliding, 900, true),
+            "SLIDING_TO_LEFT"
+        );
+        assert_eq!(door_panels("DOUBLE_DOOR_SLIDING").len(), 2);
+        assert_eq!(
+            window_partitioning(Operation::Hinged, 600).0,
+            "SINGLE_PANEL"
+        );
+        assert_eq!(
+            window_partitioning(Operation::Sliding, 1500).0,
+            "DOUBLE_PANEL_VERTICAL"
+        );
+        assert_eq!(
+            window_partitioning(Operation::Sliding, 3000),
+            ("USERDEFINED", Some("QUADRUPLE_PANEL_VERTICAL"))
         );
     }
 }

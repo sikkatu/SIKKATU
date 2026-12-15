@@ -100,7 +100,10 @@ fn bad_fixtures() {
         let mut issues = validate_text(&text);
         // A sample of the plan is a valid model whose plan is wrong: the check `plan` of
         // sikkatu-verify finds it (its test of the samples); the model has nothing.
-        if matches!(code.group(), Group::Plan | Group::Warnings) {
+        if matches!(
+            code.group(),
+            Group::Plan | Group::Warnings | Group::Staleness
+        ) {
             assert!(issues.is_empty(), "{name}: {issues:#?}");
             seen.insert(code);
             continue;

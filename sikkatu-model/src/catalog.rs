@@ -1,0 +1,273 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! What the generator of plans builds from and the check `plan` judges by, besides the
+//! rules of `program`: the types of walls (`data/walls.json`), the doors and the rules
+//! of openings, windows sized to the project (`data/openings.json`), the roofs
+//! (`data/roof.json`), and how a stair splits into flights. Read once; the same numbers
+//! everywhere. The thresholds of the norms are the rules of the norm package
+//! (`data/rules/<package>.json`); a test of `sikkatu-verify` holds these numbers to them.
+
+use std::collections::BTreeMap;
+use std::sync::OnceLock;
+
+use serde::Deserialize;
+
+use crate::model::{OpeningKind, OpeningMaterial, Operation, RoofKind, StairKind};
+use crate::program::stair_rules;
+
+/// One type of wall of `data/walls.json`.
+#[derive(Clone, Debug, Deserialize)]
+pub struct WallData {
+    /// `external` or `internal`.
+    pub key: String,
+    /// `{t}` stands for the thickness.
+    pub name_ru: String,
+    pub name_en: String,
+    pub thickness_mm: i64,
+    /// A key of `materials`.
+    pub material: String,
+    pub infill_gap: bool,
+}
+
+/// A material of `data/walls.json`.
+#[derive(Clone, Debug, Deserialize)]
+pub struct WallMaterial {
+    pub kind: crate::model::MaterialKind,
+    pub grade_ru: String,
+    pub grade_en: String,
+    pub norm_class: String,
+    pub density_kg_m3: f64,
+}
+
+/// `data/walls.json`.
+#[derive(Clone, Debug, Deserialize)]
+pub struct WallsFile {
+    #[allow(dead_code)]
+    note: String,
+    pub types: Vec<WallData>,
+    pub materials: BTreeMap<String, WallMaterial>,
+}
+
+/// The types of walls, read once.
+pub fn wall_data() -> &'static WallsFile {
+    static W: OnceLock<WallsFile> = OnceLock::new();
+    W.get_or_init(|| {
+        serde_json::from_str(include_str!("../../data/walls.json"))
+            .expect("data/walls.json holds the types of walls")
+    })
+}
+
+/// One door or window of `data/openings.json`.
+#[derive(Clone, Debug, Deserialize)]
+pub struct OpeningData {
+    pub key: String,
+    pub kind: OpeningKind,
+    pub width_mm: i64,
+    pub height_mm: i64,
+    pub sill_mm: i64,
+    pub material: OpeningMaterial,
+    pub operation: Operation,
+    pub name_ru: String,
+    pub name_en: String,
+}
+
+/// `data/openings.json`: the rules of openings and the types the generator takes.
+#[derive(Clone, Debug, Deserialize)]
+pub struct OpeningRules {
+    #[allow(dead_code)]
+    note: String,
+    /// The windows of a room that needs daylight, against the net area of its floor.
+    pub daylight_ratio: f64,
+    /// An opening keeps this far from the end of its wall and from every column on it.
+    pub node_clear_mm: i64,
+    /// Before the frame, the head of an opening keeps this far under the storey height.
+    pub head_margin_mm: i64,
+    pub door_head_mm: i64,
+    /// A window of a room: its sill and head, and its least width.
+    pub window_sill_mm: i64,
+    pub window_head_mm: i64,
+    pub window_min_mm: i64,
+    /// The window of a wet or service room for the air: its area against the floor,
+    /// and its height under the head.
+    pub vent_ratio: f64,
+    pub vent_height_mm: i64,
+    /// The step of the sizes of a window, made to the size of the project.
+    pub custom_step_mm: i64,
+    /// The shortest side two rooms share without a wall that one can walk through.
+    pub passage_min_mm: i64,
+    pub types: Vec<OpeningData>,
+}
+
+impl OpeningRules {
+    /// The type of `key`.
+    pub fn by_key(&self, key: &str) -> &OpeningData {
+        self.types
+            .iter()
+            .find(|t| t.key == key)
+            .unwrap_or_else(|| panic!("data/openings.json has no type {key}"))
+    }
+
+    /// The door of `width` mm, else the narrowest wider one, else the widest.
+    pub fn door(&self, width: i64) -> &OpeningData {
+        let mut doors: Vec<&OpeningData> = self
+            .types
+            .iter()
+            .filter(|t| t.kind == OpeningKind::Door && t.key.starts_with("door-"))
+            .collect();
+        doors.sort_by_key(|t| t.width_mm);
+        doors
+            .iter()
+            .find(|t| t.width_mm >= width)
+            .or(doors.last())
+            .copied()
+            .expect("data/openings.json has doors")
+    }
+}
+
+/// The rules of openings, read once.
+pub fn opening_rules() -> &'static OpeningRules {
+    static O: OnceLock<OpeningRules> = OnceLock::new();
+    O.get_or_init(|| {
+        serde_json::from_str(include_str!("../../data/openings.json"))
+            .expect("data/openings.json holds the doors, the windows and their rules")
+    })
+}
+
+/// One kind of roof of `data/roof.json`.
+#[derive(Clone, Copy, Debug, Deserialize)]
+pub struct RoofData {
+    pub slope_deg: f64,
+    pub overhang_mm: i64,
+    pub thickness_mm: i64,
+}
+
+/// `data/roof.json`.
+#[derive(Clone, Debug, Deserialize)]
+pub struct RoofRules {
+    #[allow(dead_code)]
+    note: String,
+    pub default_kind: RoofKind,
+    /// The kind built for a pitched roof the generator does not make yet.
+    pub pitched_now: RoofKind,
+    pub kinds: BTreeMap<String, RoofData>,
+}
+
+impl RoofRules {
+    pub fn of(&self, k: RoofKind) -> RoofData {
+        let key = match k {
+            RoofKind::Flat => "flat",
+            RoofKind::Shed => "shed",
+            RoofKind::Gable => "gable",
+            RoofKind::Hip => "hip",
+        };
+        *self
+            .kinds
+            .get(key)
+            .unwrap_or_else(|| panic!("data/roof.json has no kind {key}"))
+    }
+}
+
+/// The kinds of roofs, read once.
+pub fn roof_rules() -> &'static RoofRules {
+    static R: OnceLock<RoofRules> = OnceLock::new();
+    R.get_or_init(|| {
+        serde_json::from_str(include_str!("../../data/roof.json"))
+            .expect("data/roof.json holds the kinds of roofs")
+    })
+}
+
+/// The risers of each flight of a stair of `kind` with `risers` risers over a storey of
+/// `height_mm`: a U-shaped stair has two flights, the first the larger half; a straight
+/// one as many flights in line as it takes to rise no more than `flight_rise_max_mm`
+/// each and to have no more than `flight_risers_max` risers each (a stair of one flight
+/// up to `flight_risers_max_single`), the risers shared as evenly as can be, the first
+/// ones larger.
+pub fn flights(kind: StairKind, risers: u32, height_mm: i64) -> Vec<u32> {
+    let n = risers.max(1);
+    let r = stair_rules();
+    let parts = match kind {
+        StairKind::UShape => 2,
+        StairKind::Straight => {
+            let max = r.flight_rise_max_mm.max(1);
+            let by_rise = ((height_mm + max - 1) / max).max(1) as u32;
+            let by_count = if n <= r.flight_risers_max_single {
+                1
+            } else {
+                n.div_ceil(r.flight_risers_max.max(1))
+            };
+            by_rise.max(by_count).min(n)
+        }
+    };
+    let base = n / parts;
+    let extra = n % parts;
+    (0..parts).map(|k| base + u32::from(k < extra)).collect()
+}
+
+/// The length a stair takes along its run, and across it: a straight stair is its
+/// treads (one less than the risers of each flight) and a landing as long as the stair
+/// is wide between two flights; a U-shaped one is the treads of its longer flight and
+/// the landing, and across it two flights and the gap between them.
+pub fn stair_extent(
+    kind: StairKind,
+    risers: u32,
+    tread_mm: i64,
+    width_mm: i64,
+    height_mm: i64,
+) -> (i64, i64) {
+    let f = flights(kind, risers, height_mm);
+    match kind {
+        StairKind::Straight => {
+            let treads: i64 = f.iter().map(|&k| i64::from(k) - 1).sum();
+            let landings = f.len() as i64 - 1;
+            (treads * tread_mm + landings * width_mm, width_mm)
+        }
+        StairKind::UShape => {
+            let longest = f.iter().map(|&k| i64::from(k) - 1).max().unwrap_or(0);
+            (
+                longest * tread_mm + width_mm,
+                2 * width_mm + stair_rules().gap_mm,
+            )
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_data_loads() {
+        let o = opening_rules();
+        assert_eq!(o.daylight_ratio, 0.125);
+        assert_eq!(o.door(700).width_mm, 700);
+        assert_eq!(o.door(800).width_mm, 900);
+        assert_eq!(o.window_head_mm - o.window_sill_mm, 1200);
+        assert_eq!(o.by_key("entry").width_mm, 1000);
+        let w = wall_data();
+        assert!(w.materials.contains_key(&w.types[0].material));
+        let r = roof_rules();
+        assert_eq!(r.of(RoofKind::Shed).slope_deg, 12.0);
+        assert_eq!(r.pitched_now, RoofKind::Shed);
+    }
+
+    #[test]
+    fn flights_of_a_storey_of_3200() {
+        // 17 risers: a U-shaped stair 9 + 8, a straight one two flights in line (it
+        // rises over 3 m).
+        assert_eq!(flights(StairKind::UShape, 17, 3200), vec![9, 8]);
+        assert_eq!(flights(StairKind::Straight, 17, 3200), vec![9, 8]);
+        assert_eq!(flights(StairKind::Straight, 15, 2900), vec![15]);
+        assert_eq!(flights(StairKind::Straight, 20, 2900), vec![10, 10]);
+        // 15 treads of 250 and a landing of 900; U: 8 treads and the landing, two
+        // flights and the gap.
+        assert_eq!(
+            stair_extent(StairKind::Straight, 17, 250, 900, 3200),
+            (4650, 900)
+        );
+        assert_eq!(
+            stair_extent(StairKind::UShape, 17, 250, 900, 3200),
+            (2900, 1900)
+        );
+        let s = crate::program::stair_shapes(3200);
+        assert_eq!((s.risers, s.tread_mm), (17, 250));
+    }
+}

@@ -1808,7 +1808,7 @@
         "id": "opn-4",
         "host": "wal-14",
         "kind": "door",
-        "offset_mm": 200,
+        "offset_mm": 300,
         "width_mm": 800,
         "sill_mm": 0,
         "head_mm": 2100,
@@ -1920,7 +1920,7 @@
         "id": "opn-12",
         "host": "wal-27",
         "kind": "door",
-        "offset_mm": 200,
+        "offset_mm": 300,
         "width_mm": 900,
         "sill_mm": 0,
         "head_mm": 2100,
@@ -1948,7 +1948,7 @@
         "id": "opn-14",
         "host": "wal-30",
         "kind": "door",
-        "offset_mm": 200,
+        "offset_mm": 300,
         "width_mm": 800,
         "sill_mm": 0,
         "head_mm": 2100,
@@ -2087,9 +2087,9 @@
             11050
           ]
         },
-        "risers": 17,
-        "tread_mm": 250,
-        "width_mm": 1100,
+        "risers": 18,
+        "tread_mm": 260,
+        "width_mm": 1000,
         "origin": {
           "op": 1,
           "rule": "external"

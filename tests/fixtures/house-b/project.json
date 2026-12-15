@@ -16,7 +16,7 @@
       "lvl": 3,
       "mat": 4,
       "opn": 33,
-      "otp": 5,
+      "otp": 6,
       "pil": 20,
       "rof": 3,
       "sec": 5,
@@ -931,6 +931,18 @@
         "width_mm": 600,
         "height_mm": 600,
         "sill_mm": 1500,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "otp-5",
+        "name": "Окно 1500",
+        "kind": "window",
+        "width_mm": 1500,
+        "height_mm": 1200,
+        "sill_mm": 900,
         "origin": {
           "op": 1,
           "rule": "external"
@@ -2416,9 +2428,9 @@
     "openings": [
       {
         "id": "opn-1",
-        "host": "wal-13",
+        "host": "wal-14",
         "kind": "door",
-        "offset_mm": 150,
+        "offset_mm": 1350,
         "width_mm": 900,
         "sill_mm": 0,
         "head_mm": 2100,
@@ -2502,7 +2514,7 @@
         "id": "opn-7",
         "host": "wal-24",
         "kind": "door",
-        "offset_mm": 150,
+        "offset_mm": 300,
         "width_mm": 900,
         "sill_mm": 0,
         "head_mm": 2100,
@@ -2516,11 +2528,11 @@
         "id": "opn-8",
         "host": "wal-1",
         "kind": "window",
-        "offset_mm": 1200,
-        "width_mm": 1200,
+        "offset_mm": 1050,
+        "width_mm": 1500,
         "sill_mm": 900,
         "head_mm": 2100,
-        "type": "otp-3",
+        "type": "otp-5",
         "origin": {
           "op": 1,
           "rule": "external"
@@ -2530,11 +2542,11 @@
         "id": "opn-9",
         "host": "wal-2",
         "kind": "window",
-        "offset_mm": 1200,
-        "width_mm": 1200,
+        "offset_mm": 1050,
+        "width_mm": 1500,
         "sill_mm": 900,
         "head_mm": 2100,
-        "type": "otp-3",
+        "type": "otp-5",
         "origin": {
           "op": 1,
           "rule": "external"
@@ -2712,7 +2724,7 @@
         "id": "opn-22",
         "host": "wal-49",
         "kind": "door",
-        "offset_mm": 150,
+        "offset_mm": 300,
         "width_mm": 900,
         "sill_mm": 0,
         "head_mm": 2100,
@@ -2740,11 +2752,11 @@
         "id": "opn-24",
         "host": "wal-27",
         "kind": "window",
-        "offset_mm": 1200,
-        "width_mm": 1200,
+        "offset_mm": 1050,
+        "width_mm": 1500,
         "sill_mm": 900,
         "head_mm": 2100,
-        "type": "otp-3",
+        "type": "otp-5",
         "origin": {
           "op": 1,
           "rule": "external"
@@ -2879,9 +2891,9 @@
             14700
           ]
         },
-        "risers": 17,
-        "tread_mm": 250,
-        "width_mm": 1100,
+        "risers": 18,
+        "tread_mm": 260,
+        "width_mm": 1000,
         "origin": {
           "op": 1,
           "rule": "external"

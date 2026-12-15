@@ -16,7 +16,8 @@ use serde_json::Value;
 use sikkatu_model::patch::apply_patch;
 use sikkatu_model::{from_json_str, Code};
 use sikkatu_verify::{
-    verify_in, verify_text, CadRecorded, Check, InputCheck, PlanCheck, Suite, VerifyReport,
+    verify_in, verify_text, CadRecorded, Check, InputCheck, PlanCheck, StalePlanCheck, Suite,
+    VerifyReport,
 };
 
 /// Codes given by operations, not by checks; they have tests of their operations.
@@ -90,16 +91,18 @@ fn bad_fixtures() {
         // An error of the schema stops every other check; a finding of the inputs or of
         // the plan comes from the checks after it (no release, so no check of the
         // release).
-        let by_schema = !InputCheck.codes().contains(&code) && !PlanCheck.codes().contains(&code);
+        let by_schema = !InputCheck.codes().contains(&code)
+            && !PlanCheck.codes().contains(&code)
+            && !StalePlanCheck.codes().contains(&code);
         let want: &[&str] = if by_schema {
             &["schema"]
         } else {
-            &["schema", "input", "plan"]
+            &["schema", "input", "plan", "stale-plan"]
         };
         assert_eq!(r.checks_run, want, "{name}");
         seen += 1;
     }
-    assert!(seen >= 30, "{seen} spoiled samples");
+    assert!(seen >= 35, "{seen} spoiled samples");
 }
 
 /// A spoiled release: `tests/fixtures/bad/<code>/out/` holds the release of `house-a`
@@ -166,7 +169,7 @@ fn samples_verify_without_error_and_the_same_every_time() {
         let text = read(&format!("fixtures/{name}/project.json"));
         let first = report(&text);
         assert_eq!(first.score().errors, 0, "{name}: {:?}", first.issues);
-        assert_eq!(first.checks_run, ["schema", "input", "plan"]);
+        assert_eq!(first.checks_run, ["schema", "input", "plan", "stale-plan"]);
         // Without a release the checks of the release do not run.
         let skipped: Vec<(&str, &str)> = first
             .checks_skipped

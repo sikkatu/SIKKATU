@@ -2,7 +2,7 @@
 //! `cargo xtask` — build and check commands for the Sikkatu workspace.
 //! `cargo xtask --help` lists the commands; each one is a module of the
 //! `xtask` library (`schema`, `tablet`, `refs`, `verify_golden`, `ifc_golden`,
-//! `cad_record`, `brief`).
+//! `cad_record`, `brief`, `plan`).
 
 fn main() {
     let code = run(std::env::args().skip(1).collect());
@@ -25,6 +25,8 @@ fn run(args: Vec<String>) -> i32 {
         Some("cad-record") => xtask::cad_record::run(&rest),
         Some("brief-golden") => xtask::brief::run(&rest),
         Some("llm-eval") => xtask::brief::eval(&rest),
+        Some("plan-golden") => xtask::plan::golden(&rest),
+        Some("plan-sheet") => xtask::plan::sheet(&rest),
         Some(other) => {
             eprintln!("xtask: unknown command {other:?}");
             print_help();
@@ -53,5 +55,11 @@ fn print_help() {
     );
     println!(
         "  llm-eval --config FILE --profile NAME [--runs N] [--compare FILE] [--record]\n                           read the briefs with a live model and measure the answers"
+    );
+    println!(
+        "  plan-golden [bNN] [--update]\n                           the plans of b01-b06 (seed 1) against tests/plans/bNN.seed1.json"
+    );
+    println!(
+        "  plan-sheet bNN | --candidates FILE [--out FILE]\n                           the variants of a brief as one DXF (target/plan-sheet/bNN.dxf)"
     );
 }

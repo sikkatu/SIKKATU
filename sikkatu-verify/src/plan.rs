@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! The check `plan`: the hard requirements of a plan that can be judged without
-//! openings, stairs and roofs, and its two warnings.
-//! The generator of plans (`sikkatu-plan`) keeps only variants this check passes, by
-//! calling [`plan_issues`] on each.
+//! The check `plan`: the hard requirements of a plan and its two warnings,
+//! and the check `stale-plan`. The generator of plans (`sikkatu-plan`) keeps only
+//! variants this check passes, by calling [`plan_issues`] on each.
 //!
 //! - Rooms: the rooms of a storey do not overlap (`plan-room-overlap`) and leave no hole
 //!   and no separate piece (`plan-gap`).
@@ -12,13 +11,40 @@
 //! - One outline: every storey has the outline of the lowest one (`plan-footprint-mismatch`).
 //! - The grid: every wall lies on an axis of the grid within its extent (`wall-off-grid`).
 //! - Spans: no span of the light frame is longer than the hard limit (`span-over-limit`);
-//!   a column of the frame inside a room of the lowest storey is `column-in-room`.
+//!   a column of the frame inside a room of any storey is `column-in-room`.
 //! - For a plan made from the brief (`arch.derived_from` is set): the net area of a
 //!   room of the program within its `min…max` (`room-area-low`, `room-area-high`),
 //!   its width by the inner faces (`room-width-low`), the rooms, their kinds,
 //!   storeys and `must` neighbours as the program says (`program-mismatch`), and a room
 //!   out of proportion with its fair share (`room-area-off-target`). A plan drawn by
 //!   hand without a brief (`house-a`) has no program to hold against.
+//!
+//! The thresholds of the norms come from the rules of the norm package of the project
+//! (`data/rules/<package>.json`, [`PlanNorms`]), each with its document, edition and
+//! clause:
+//!
+//! - Daylight (`daylight-ratio`): a room that needs it (a habitable one, or as the
+//!   brief says) has windows in its outside walls of at least the ratio of its net floor
+//!   (`room-no-daylight`); a glazed sliding door counts as a window.
+//! - Stairs: the height of a riser and the least tread (`stair-riser-tread`), the risers
+//!   of each flight (`stair-flight-risers`), from the storeys the rule names the width and
+//!   the slope (`stair-internal-width-slope`), all in whole numbers; the flights and their
+//!   landings, each as long as the stair is wide (`stair-landing-width`), inside the
+//!   rectangle; the rectangle inside a room of both its storeys (`stair-geometry`).
+//!
+//! The way in: from the outside of the lowest storey every room is reached through
+//! doors, stretches two rooms share without a wall, the open sides of a room of the
+//! lowest storey and the stairs, and through rooms one passes through only (a hall, a
+//! corridor, a living or dining room, a stair, a terrace, a carport): a bedroom, a
+//! bathroom, a kitchen is never on the way to another room, but for an ensuite bathroom
+//! from its bedroom and the rooms of `entered_from` of `data/plan_rules.json`
+//! (`room-unreachable`, with `reason` `no-way`, `no-entry` or `through-room` and the
+//! rooms in `via`).
+//!
+//! - Openings: no nearer than `node_clear_mm` to an end of the wall or a column of the
+//!   light frame on it, the head under the beam over the wall, or before the frame
+//!   `head_margin_mm` under the storey (`opening-near-node`).
+//! - `stale-plan`: a plan made from the brief whose brief has changed since.
 //!
 //! The geometry is orthogonal, as the plans of v1 are: rooms are cut into the cells of a
 //! [`Raster`] and every area is an exact sum. A contour with a slanted side is left to
@@ -31,18 +57,122 @@ use serde::Deserialize;
 use serde_json::json;
 use sikkatu_geom::ortho::{is_orthogonal, minus, or, Mask, Raster, Rect};
 use sikkatu_geom::{difference, Poly};
-use sikkatu_model::frame::{frame_rules, light_frame};
+use sikkatu_model::catalog::{flights, opening_rules, stair_extent};
+use sikkatu_model::frame::{frame_rules, light_frame, Frame};
 use sikkatu_model::input::num;
 use sikkatu_model::program::{fair_targets, kind_data, plan_rules, room_min_width_mm};
 use sikkatu_model::units::poly;
 use sikkatu_model::{
-    AdjacencyRule, Code, GridDir, Issue, Level, ProgramLevel, Project, Space, Wall,
+    content_hash, AdjacencyRule, BeamKind, Code, GridDir, Issue, Level, OpeningKind, Operation,
+    ProgramLevel, Project, Space, StairStart, Wall,
 };
 
 use crate::check::{Check, CheckCtx, CheckReport, Scope};
+use crate::layout::{holds_rect, open_between, open_to_outside, room_at, room_sides, wall_line};
+use crate::rules::{Rule, RulePack};
 
 /// The id of the check.
 pub const PLAN: &str = "plan";
+
+/// The steps of a stair: the height of a riser and the least tread
+/// (`stair-riser-tread`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct StepNorm {
+    pub riser_min_mm: i64,
+    pub riser_max_mm: i64,
+    pub tread_min_mm: i64,
+}
+
+/// The risers of a flight (`stair-flight-risers`): at least, at most, at most in a stair
+/// of one flight.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FlightNorm {
+    pub risers_min: u32,
+    pub risers_max: u32,
+    pub risers_max_single: u32,
+}
+
+/// The width and the slope of a stair inside a dwelling, from `levels_from` storeys up
+/// (`stair-internal-width-slope`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct InternalStairNorm {
+    pub width_min_mm: i64,
+    pub slope_max: f64,
+    pub levels_from: usize,
+}
+
+/// The thresholds the check holds a plan to, read from the rules of the norm package
+/// (`data/rules/<package>.json`), where each number stands with its document, edition
+/// and clause. A rule the pack does not have is not checked.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PlanNorms {
+    /// The windows of a room that needs daylight against its floor
+    /// (`daylight-ratio`).
+    pub daylight_ratio: Option<f64>,
+    pub step: Option<StepNorm>,
+    pub flight: Option<FlightNorm>,
+    pub internal: Option<InternalStairNorm>,
+}
+
+fn param_f(r: &Rule, key: &str) -> Option<f64> {
+    r.params.get(key)?.as_f64()
+}
+
+fn param_i(r: &Rule, key: &str) -> Option<i64> {
+    let v = r.params.get(key)?;
+    v.as_i64().or_else(|| v.as_f64().map(|x| x.round() as i64))
+}
+
+impl PlanNorms {
+    /// The thresholds of the rules of `rules`.
+    pub fn of(rules: &RulePack) -> PlanNorms {
+        let rule = |id: &str| rules.get(id);
+        let count = |r: &Rule, key: &str| param_i(r, key).map(|x| x.max(0) as u32);
+        PlanNorms {
+            daylight_ratio: rule("daylight-ratio").and_then(|r| param_f(r, "ratio_min")),
+            step: rule("stair-riser-tread").and_then(|r| {
+                Some(StepNorm {
+                    riser_min_mm: param_i(r, "riser_min_mm")?,
+                    riser_max_mm: param_i(r, "riser_max_mm")?,
+                    tread_min_mm: param_i(r, "tread_min_mm")?,
+                })
+            }),
+            flight: rule("stair-flight-risers").and_then(|r| {
+                Some(FlightNorm {
+                    risers_min: count(r, "risers_min")?,
+                    risers_max: count(r, "risers_max")?,
+                    risers_max_single: count(r, "risers_max_single")?,
+                })
+            }),
+            internal: rule("stair-internal-width-slope").and_then(|r| {
+                Some(InternalStairNorm {
+                    width_min_mm: param_i(r, "width_min_mm")?,
+                    slope_max: param_f(r, "slope_max")?,
+                    levels_from: count(r, "levels_from")? as usize,
+                })
+            }),
+        }
+    }
+
+    /// The thresholds of the pack of the norm package of `p`, else of `sp-ru`.
+    pub fn of_project(p: &Project) -> PlanNorms {
+        let pack = |id: &str| match RulePack::built_in(id) {
+            Some(Ok(r)) => Some(r),
+            _ => None,
+        };
+        pack(p.meta.norm_package.as_str())
+            .or_else(|| pack("sp-ru"))
+            .map_or(
+                PlanNorms {
+                    daylight_ratio: None,
+                    step: None,
+                    flight: None,
+                    internal: None,
+                },
+                PlanNorms::of,
+            )
+    }
+}
 
 /// The texts of the details (`data/plan_texts_ru.json`).
 #[derive(Deserialize)]
@@ -66,6 +196,16 @@ pub struct PlanTexts {
     pub span: String,
     pub off_target: String,
     pub column: String,
+    pub daylight: String,
+    pub unreachable: String,
+    pub unreachable_no_entry: String,
+    pub unreachable_through: String,
+    pub stair: String,
+    pub stair_reasons: BTreeMap<String, String>,
+    pub near_node: String,
+    pub head_over_beam: String,
+    pub stale: String,
+    pub custom_window: String,
     pub hall_name: String,
     pub stair_name: String,
     pub level_name: String,
@@ -74,7 +214,11 @@ pub struct PlanTexts {
     pub masonry: String,
     pub axis_letters: Vec<String>,
     pub explain: String,
+    pub roof_names: BTreeMap<String, String>,
+    pub roof_later: String,
     pub criteria: BTreeMap<String, String>,
+    /// The words of `cargo xtask plan-sheet`.
+    pub sheet: BTreeMap<String, String>,
     pub no_candidate: String,
     pub no_footprint: String,
     pub no_layout: String,
@@ -471,10 +615,9 @@ fn grid_issues(p: &Project, out: &mut Vec<Issue>) {
 }
 
 /// Spans and the columns inside rooms.
-fn frame_issues(p: &Project, out: &mut Vec<Issue>, stats: &mut BTreeMap<String, f64>) {
+fn frame_issues(f: &Frame, out: &mut Vec<Issue>, stats: &mut BTreeMap<String, f64>) {
     let t = plan_texts();
     let r = frame_rules();
-    let f = light_frame(&p.levels, &p.grid, &p.arch, &r);
     for s in f.over_hard(&r) {
         out.push(
             Issue::new(
@@ -514,6 +657,599 @@ fn frame_issues(p: &Project, out: &mut Vec<Issue>, stats: &mut BTreeMap<String, 
     stats.insert("columns".into(), f.columns.len() as f64);
     stats.insert("columns_in_rooms".into(), f.in_room.len() as f64);
     stats.insert("spans_over_soft".into(), f.over_soft(&r) as f64);
+}
+
+/// The rooms and walls of one storey.
+struct Storey<'a> {
+    id: &'a str,
+    lowest: bool,
+    /// Indices into `p.arch.spaces`.
+    rooms: Vec<usize>,
+    walls: Vec<&'a Wall>,
+}
+
+fn storeys(p: &Project) -> Vec<Storey<'_>> {
+    let order = levels_in_order(p);
+    order
+        .iter()
+        .enumerate()
+        .map(|(k, l)| Storey {
+            id: l.id.as_str(),
+            lowest: k == 0,
+            rooms: (0..p.arch.spaces.len())
+                .filter(|&i| p.arch.spaces[i].level == l.id)
+                .collect(),
+            walls: p.arch.walls.iter().filter(|w| w.level == l.id).collect(),
+        })
+        .collect()
+}
+
+/// Whether a room must have daylight: as the brief says for a room of the program of a
+/// plan made from it, else when it is habitable.
+pub fn needs_daylight(p: &Project, s: &Space) -> bool {
+    if program_applies(p) {
+        if let Some(r) = p.brief.program.iter().find(|r| r.id == s.id) {
+            if let Some(d) = &r.daylight {
+                return d.value;
+            }
+        }
+    }
+    s.kind.habitable()
+}
+
+/// Whether an opening lets daylight in: a window, or a glazed sliding door.
+pub fn glazed(p: &Project, o: &sikkatu_model::Opening) -> bool {
+    match o.kind {
+        OpeningKind::Window => true,
+        OpeningKind::Door => p
+            .lib
+            .opening_types
+            .iter()
+            .find(|t| t.id == o.opening_type)
+            .is_some_and(|t| {
+                matches!(
+                    t.operation_or_default(),
+                    Operation::Sliding | Operation::LiftSlide
+                )
+            }),
+    }
+}
+
+/// The area of the windows in the outside walls of `s`, mm².
+pub fn daylight_mm2(p: &Project, s: &Space) -> i128 {
+    let walls: BTreeMap<&str, &Wall> = p
+        .arch
+        .walls
+        .iter()
+        .filter(|w| w.level == s.level && w.external)
+        .map(|w| (w.id.as_str(), w))
+        .collect();
+    let sides = room_sides(&s.contour);
+    p.arch
+        .openings
+        .iter()
+        .filter(|o| glazed(p, o))
+        .filter_map(|o| {
+            let w = walls.get(o.host.as_str())?;
+            let l = wall_line(w)?;
+            let (a, b) = l.span_of(o);
+            sides
+                .iter()
+                .any(|sd| sd.along_x == l.along_x && sd.pos == l.pos && sd.lo <= a && b <= sd.hi)
+                .then(|| i128::from(o.width_mm.0) * i128::from((o.head_mm.0 - o.sill_mm.0).max(0)))
+        })
+        .sum()
+}
+
+/// `1/x` of a share and `1:x` of a slope, to two places, with a decimal comma.
+fn one_over(x: f64) -> String {
+    let r = (100.0 / x).round() / 100.0;
+    if r.fract() == 0.0 {
+        format!("{}", r as i64)
+    } else {
+        format!("{r}").replace('.', ",")
+    }
+}
+
+/// Windows of the rooms that need daylight.
+fn daylight_issues(p: &Project, norms: &PlanNorms, out: &mut Vec<Issue>) {
+    let t = plan_texts();
+    let Some(ratio) = norms.daylight_ratio else {
+        return;
+    };
+    for s in &p.arch.spaces {
+        if !needs_daylight(p, s) {
+            continue;
+        }
+        let have = daylight_mm2(p, s) as f64 / 1e6;
+        let need = ratio * s.net_area_m2.0;
+        if have + 1e-9 < need {
+            out.push(
+                Issue::new(
+                    Code::RoomNoDaylight,
+                    vec![s.id.to_string()],
+                    &[(
+                        "detail",
+                        fill(
+                            &t.daylight,
+                            &[
+                                ("have", num(have)),
+                                ("need", num(need)),
+                                ("ratio", format!("1/{}", one_over(ratio))),
+                                ("floor", num(s.net_area_m2.0)),
+                            ],
+                        ),
+                    )],
+                )
+                .with_data("have_m2", json!(have))
+                .with_data("need_m2", json!(need))
+                .with_data("rule", json!("daylight-ratio")),
+            );
+        }
+    }
+}
+
+/// The ways between the rooms (indices of `p.arch.spaces`; `n` is the outside): doors,
+/// open stretches, open sides of the lowest storey, stairs.
+pub fn passages(p: &Project) -> Vec<(usize, usize)> {
+    let spaces: Vec<&Space> = p.arch.spaces.iter().collect();
+    let outside = spaces.len();
+    let min = opening_rules().passage_min_mm;
+    let mut edges: Vec<(usize, usize)> = Vec::new();
+    let walls: BTreeMap<&str, &Wall> = p.arch.walls.iter().map(|w| (w.id.as_str(), w)).collect();
+    let st = storeys(p);
+    for lv in &st {
+        // Doors.
+        for o in p
+            .arch
+            .openings
+            .iter()
+            .filter(|o| o.kind == OpeningKind::Door)
+        {
+            let Some(w) = walls.get(o.host.as_str()) else {
+                continue;
+            };
+            if w.level.as_str() != lv.id {
+                continue;
+            }
+            let Some(l) = wall_line(w) else {
+                continue;
+            };
+            let (a, b) = l.span_of(o);
+            let low = room_at(&spaces, &lv.rooms, l.along_x, l.pos, a, b, false);
+            let high = room_at(&spaces, &lv.rooms, l.along_x, l.pos, a, b, true);
+            match (low, high) {
+                (Some(x), Some(y)) => edges.push((x, y)),
+                (Some(x), None) | (None, Some(x)) if lv.lowest => edges.push((x, outside)),
+                _ => {}
+            }
+        }
+        // Stretches with no wall between two rooms, and to the outside below.
+        for (k, &i) in lv.rooms.iter().enumerate() {
+            for &j in &lv.rooms[k + 1..] {
+                if open_between(spaces[i], spaces[j], &lv.walls) >= min {
+                    edges.push((i, j));
+                }
+            }
+            if lv.lowest {
+                let others: Vec<&Space> = lv
+                    .rooms
+                    .iter()
+                    .filter(|&&j| j != i)
+                    .map(|&j| spaces[j])
+                    .collect();
+                if open_to_outside(spaces[i], &others, &lv.walls) >= min {
+                    edges.push((i, outside));
+                }
+            }
+        }
+    }
+    // Stairs.
+    for s in &p.arch.stairs {
+        let (x0, y0, x1, y1) = (
+            s.rect.min.0 .0,
+            s.rect.min.1 .0,
+            s.rect.max.0 .0,
+            s.rect.max.1 .0,
+        );
+        let room_on = |lvl: &sikkatu_model::LvlId| {
+            spaces
+                .iter()
+                .position(|sp| &sp.level == lvl && holds_rect(&sp.contour, x0, y0, x1, y1))
+        };
+        if let (Some(a), Some(b)) = (room_on(&s.from), room_on(&s.to)) {
+            edges.push((a, b));
+        }
+    }
+    edges.sort_unstable();
+    edges.dedup();
+    edges
+}
+
+/// The rooms of the brief's ensuite bathrooms (indices of `p.arch.spaces`), each with
+/// its bedroom.
+pub fn ensuite_pairs(p: &Project) -> BTreeMap<usize, usize> {
+    let index: BTreeMap<&str, usize> = p
+        .arch
+        .spaces
+        .iter()
+        .enumerate()
+        .map(|(i, s)| (s.id.as_str(), i))
+        .collect();
+    p.brief
+        .program
+        .iter()
+        .filter_map(|r| {
+            let e = r.ensuite_of.as_ref()?;
+            Some((*index.get(r.id.as_str())?, *index.get(e.as_str())?))
+        })
+        .collect()
+}
+
+/// Whether the room `to` may be entered from the room `from` (indices of
+/// `p.arch.spaces`; `n` is the outside): from the outside or a room one passes through
+/// always; from another room only an ensuite bathroom from its bedroom and the rooms of
+/// `entered_from` of `data/plan_rules.json`.
+pub fn may_enter(p: &Project, ensuite: &BTreeMap<usize, usize>, from: usize, to: usize) -> bool {
+    let spaces = &p.arch.spaces;
+    let r = plan_rules();
+    from == spaces.len()
+        || r.is_transit(spaces[from].kind)
+        || ensuite.get(&to) == Some(&from)
+        || (to < spaces.len() && r.enters_from(spaces[from].kind, spaces[to].kind))
+}
+
+/// Every room is reached from the outside of the lowest storey, and through rooms one
+/// passes through only: a bedroom, a bathroom, a kitchen is never on the way to another
+/// room, but for an ensuite bathroom from its bedroom and the rooms of `entered_from`.
+fn reach_issues(p: &Project, out: &mut Vec<Issue>) {
+    let t = plan_texts();
+    let n = p.arch.spaces.len();
+    if n == 0 {
+        return;
+    }
+    let spaces = &p.arch.spaces;
+    let edges = passages(p);
+    let mut adj: Vec<Vec<usize>> = vec![Vec::new(); n + 1];
+    for &(a, b) in &edges {
+        adj[a].push(b);
+        adj[b].push(a);
+    }
+    // Every way, the nearest first, with the room each is reached from.
+    let mut seen = vec![false; n + 1];
+    let mut parent: Vec<Option<usize>> = vec![None; n + 1];
+    let mut queue = std::collections::VecDeque::from([n]);
+    seen[n] = true;
+    while let Some(v) = queue.pop_front() {
+        for &u in &adj[v] {
+            if !seen[u] {
+                seen[u] = true;
+                parent[u] = Some(v);
+                queue.push_back(u);
+            }
+        }
+    }
+    // The ways that keep to the rules: on from a room only into a room it may lead to.
+    let ensuite = ensuite_pairs(p);
+    let mut fine = vec![false; n + 1];
+    let mut stack = vec![n];
+    fine[n] = true;
+    while let Some(v) = stack.pop() {
+        for &u in &adj[v] {
+            if !fine[u] && may_enter(p, &ensuite, v, u) {
+                fine[u] = true;
+                stack.push(u);
+            }
+        }
+    }
+    let entry = !adj[n].is_empty();
+    let name = |i: usize| format!("\u{ab}{}\u{bb} ({})", spaces[i].name, spaces[i].id);
+    for (i, s) in spaces.iter().enumerate() {
+        if fine[i] {
+            continue;
+        }
+        if !seen[i] {
+            let detail = if entry {
+                t.unreachable.clone()
+            } else {
+                t.unreachable_no_entry.clone()
+            };
+            out.push(
+                Issue::new(
+                    Code::RoomUnreachable,
+                    vec![s.id.to_string()],
+                    &[("detail", detail)],
+                )
+                .with_data("reason", json!(if entry { "no-way" } else { "no-entry" })),
+            );
+            continue;
+        }
+        // The rooms the nearest way passes through against the rules.
+        let mut via: Vec<usize> = Vec::new();
+        let mut v = i;
+        while let Some(u) = parent[v] {
+            if u != n && !may_enter(p, &ensuite, u, v) {
+                via.push(u);
+            }
+            v = u;
+        }
+        via.reverse();
+        let words: Vec<String> = via.iter().map(|&u| name(u)).collect();
+        out.push(
+            Issue::new(
+                Code::RoomUnreachable,
+                vec![s.id.to_string()],
+                &[(
+                    "detail",
+                    fill(&t.unreachable_through, &[("via", words.join(", "))]),
+                )],
+            )
+            .with_data("reason", json!("through-room"))
+            .with_data(
+                "via",
+                json!(via
+                    .iter()
+                    .map(|&u| spaces[u].id.to_string())
+                    .collect::<Vec<_>>()),
+            ),
+        );
+    }
+}
+
+/// The stairs: the steps, the risers of each flight and, from `levels_from` storeys,
+/// the width and the slope by the rules of the pack; the flights and their landings
+/// (each as long as the stair is wide) inside the rectangle; the rectangle inside a
+/// room of both its storeys.
+fn stair_issues(p: &Project, norms: &PlanNorms, out: &mut Vec<Issue>) {
+    let t = plan_texts();
+    let storeys = p.levels.len();
+    for s in &p.arch.stairs {
+        let lv = |id: &sikkatu_model::LvlId| p.levels.iter().find(|l| &l.id == id);
+        let mut reasons: Vec<&str> = Vec::new();
+        let (Some(from), Some(to)) = (lv(&s.from), lv(&s.to)) else {
+            continue;
+        };
+        let h = to.elevation_mm.0 - from.elevation_mm.0;
+        let n = i64::from(s.risers);
+        let b = s.tread_mm.0;
+        if h <= 0 || n == 0 {
+            reasons.push("levels");
+        } else {
+            if let Some(st) = norms.step {
+                // Whole numbers: riser_min <= h / n <= riser_max.
+                if st.riser_max_mm * n < h || h < st.riser_min_mm * n {
+                    reasons.push("riser");
+                }
+                if b < st.tread_min_mm {
+                    reasons.push("tread");
+                }
+            }
+            if let Some(f) = norms.flight {
+                let parts = flights(s.kind, s.risers, h);
+                let max = if parts.len() == 1 {
+                    f.risers_max_single
+                } else {
+                    f.risers_max
+                };
+                if parts.iter().any(|&k| k < f.risers_min || k > max) {
+                    reasons.push("flight");
+                }
+            }
+            if let Some(i) = norms.internal.filter(|i| storeys >= i.levels_from) {
+                if s.width_mm.0 < i.width_min_mm {
+                    reasons.push("width");
+                }
+                if h as f64 > i.slope_max * (b * n) as f64 + 1e-9 {
+                    reasons.push("slope");
+                }
+            }
+            let (run, across) = stair_extent(s.kind, s.risers, b, s.width_mm.0, h);
+            let (w, d) = (
+                s.rect.max.0 .0 - s.rect.min.0 .0,
+                s.rect.max.1 .0 - s.rect.min.1 .0,
+            );
+            let (len, side) = match s.start_or_default() {
+                StairStart::XMin | StairStart::XMax => (w, d),
+                StairStart::YMin | StairStart::YMax => (d, w),
+            };
+            if len < run || side < across {
+                reasons.push("size");
+            }
+        }
+        let (x0, y0, x1, y1) = (
+            s.rect.min.0 .0,
+            s.rect.min.1 .0,
+            s.rect.max.0 .0,
+            s.rect.max.1 .0,
+        );
+        let inside = |lvl: &sikkatu_model::LvlId| {
+            p.arch
+                .spaces
+                .iter()
+                .any(|sp| &sp.level == lvl && holds_rect(&sp.contour, x0, y0, x1, y1))
+        };
+        if !(inside(&s.from) && inside(&s.to)) {
+            reasons.push("outside-room");
+        }
+        if reasons.is_empty() {
+            continue;
+        }
+        let mut limits: Vec<(&str, String)> = Vec::new();
+        if let Some(st) = norms.step {
+            limits.push(("riser_min", st.riser_min_mm.to_string()));
+            limits.push(("riser_max", st.riser_max_mm.to_string()));
+            limits.push(("tread_min", st.tread_min_mm.to_string()));
+        }
+        if let Some(f) = norms.flight {
+            limits.push(("risers_min", f.risers_min.to_string()));
+            limits.push(("risers_max", f.risers_max.to_string()));
+            limits.push(("risers_max_single", f.risers_max_single.to_string()));
+        }
+        if let Some(i) = norms.internal {
+            limits.push(("width_min", i.width_min_mm.to_string()));
+            limits.push(("slope", format!("1:{}", one_over(i.slope_max))));
+            limits.push(("levels_from", i.levels_from.to_string()));
+        }
+        let words: Vec<String> = reasons
+            .iter()
+            .map(|k| {
+                let tpl = t
+                    .stair_reasons
+                    .get(*k)
+                    .cloned()
+                    .unwrap_or_else(|| k.to_string());
+                fill(&tpl, &limits)
+            })
+            .collect();
+        let riser = if n > 0 { h as f64 / n as f64 } else { 0.0 };
+        let parts = if n > 0 && h > 0 {
+            flights(s.kind, s.risers, h)
+        } else {
+            Vec::new()
+        };
+        out.push(
+            Issue::new(
+                Code::StairGeometry,
+                vec![s.id.to_string()],
+                &[(
+                    "detail",
+                    fill(
+                        &t.stair,
+                        &[
+                            ("what", words.join("; ")),
+                            ("n", n.to_string()),
+                            ("riser", num((riser * 10.0).round() / 10.0)),
+                            ("tread", b.to_string()),
+                        ],
+                    ),
+                )],
+            )
+            .with_data("reasons", json!(reasons))
+            .with_data("flights", json!(parts)),
+        );
+    }
+}
+
+/// The underside of what is over a wall of a storey with the top `top` (absolute): the
+/// lowest underside of a beam along the wall over `[a, b]` of its line, if the frame has
+/// one.
+fn beam_under(p: &Project, w: &Wall, top: i64, a: i64, b: i64) -> Option<i64> {
+    let l = wall_line(w)?;
+    let pos = |id: &sikkatu_model::GrdId| p.grid.iter().find(|g| &g.id == id).map(|g| g.pos_mm.0);
+    p.structure
+        .beams
+        .iter()
+        .filter_map(|bm| {
+            let bl = p.levels.iter().find(|x| x.id == bm.level)?;
+            let btop = match bm.kind {
+                BeamKind::Floor => bl.elevation_mm.0,
+                _ => bl.elevation_mm.0 + bl.height_mm.0,
+            };
+            if btop != top {
+                return None;
+            }
+            let (ax, ay, bx, by) = (pos(&bm.a.x)?, pos(&bm.a.y)?, pos(&bm.b.x)?, pos(&bm.b.y)?);
+            let (on, lo, hi) = if l.along_x {
+                (ay == l.pos && by == l.pos, ax.min(bx), ax.max(bx))
+            } else {
+                (ax == l.pos && bx == l.pos, ay.min(by), ay.max(by))
+            };
+            if !on || hi <= a || b <= lo {
+                return None;
+            }
+            let depth = p
+                .lib
+                .sections
+                .iter()
+                .find(|s| s.id == bm.section)
+                .map(|s| s.h_mm.0)?;
+            Some(btop - depth)
+        })
+        .min()
+}
+
+/// Openings clear of the nodes and under the beams.
+fn opening_issues(p: &Project, f: &Frame, out: &mut Vec<Issue>) {
+    let t = plan_texts();
+    let o_rules = opening_rules();
+    let clear = o_rules.node_clear_mm;
+    let walls: BTreeMap<&str, &Wall> = p.arch.walls.iter().map(|w| (w.id.as_str(), w)).collect();
+    for o in &p.arch.openings {
+        let Some(w) = walls.get(o.host.as_str()) else {
+            continue;
+        };
+        let Some(l) = wall_line(w) else {
+            continue;
+        };
+        let Some(level) = p.levels.iter().find(|x| x.id == w.level) else {
+            continue;
+        };
+        let (a, b) = l.span_of(o);
+        let mut nodes = vec![l.lo, l.hi];
+        for &(x, y) in &f.columns {
+            let (tt, pp) = if l.along_x { (x, y) } else { (y, x) };
+            if pp == l.pos && l.lo < tt && tt < l.hi {
+                nodes.push(tt);
+            }
+        }
+        nodes.sort_unstable();
+        nodes.dedup();
+        let near = nodes
+            .iter()
+            .filter(|&&c| a - clear < c && c < b + clear)
+            .map(|&c| {
+                if c <= a {
+                    a - c
+                } else if c >= b {
+                    c - b
+                } else {
+                    0
+                }
+            })
+            .min();
+        if let Some(gap) = near {
+            out.push(
+                Issue::new(
+                    Code::OpeningNearNode,
+                    vec![o.id.to_string()],
+                    &[(
+                        "detail",
+                        fill(
+                            &t.near_node,
+                            &[("gap", gap.to_string()), ("min", clear.to_string())],
+                        ),
+                    )],
+                )
+                .with_data("reason", json!("node"))
+                .with_data("gap_mm", json!(gap)),
+            );
+        }
+        let top = level.elevation_mm.0 + level.height_mm.0;
+        let limit = match beam_under(p, w, top, a, b) {
+            Some(u) => u - level.elevation_mm.0,
+            None => level.height_mm.0 - o_rules.head_margin_mm,
+        };
+        if o.head_mm.0 > limit {
+            out.push(
+                Issue::new(
+                    Code::OpeningNearNode,
+                    vec![o.id.to_string()],
+                    &[(
+                        "detail",
+                        fill(
+                            &t.head_over_beam,
+                            &[
+                                ("head", o.head_mm.0.to_string()),
+                                ("max", limit.to_string()),
+                            ],
+                        ),
+                    )],
+                )
+                .with_data("reason", json!("head-over-beam"))
+                .with_data("max_mm", json!(limit)),
+            );
+        }
+    }
 }
 
 /// Areas, widths, the program and the fair shares, for a plan made from the brief.
@@ -708,8 +1444,13 @@ pub fn program_applies(p: &Project) -> bool {
     p.arch.derived_from.is_some() && !p.brief.program.is_empty()
 }
 
-/// Every finding of the check and its counts.
+/// Every finding of the check and its counts, by the rules of the norm package of `p`.
 pub fn plan_issues(p: &Project) -> (Vec<Issue>, BTreeMap<String, f64>) {
+    plan_issues_with(p, &PlanNorms::of_project(p))
+}
+
+/// Every finding of the check and its counts, by the thresholds `norms`.
+pub fn plan_issues_with(p: &Project, norms: &PlanNorms) -> (Vec<Issue>, BTreeMap<String, f64>) {
     let mut out = Vec::new();
     let mut stats = BTreeMap::new();
     stats.insert("rooms".to_string(), p.arch.spaces.len() as f64);
@@ -720,10 +1461,15 @@ pub fn plan_issues(p: &Project) -> (Vec<Issue>, BTreeMap<String, f64>) {
     layout_issues(&c, &mut out);
     site_issues(p, &mut out);
     grid_issues(p, &mut out);
-    frame_issues(p, &mut out, &mut stats);
+    let f = light_frame(&p.levels, &p.grid, &p.arch, &frame_rules());
+    frame_issues(&f, &mut out, &mut stats);
     if program_applies(p) {
         program_issues(p, &mut out);
     }
+    daylight_issues(p, norms, &mut out);
+    reach_issues(p, &mut out);
+    stair_issues(p, norms, &mut out);
+    opening_issues(p, &f, &mut out);
     stats.insert(
         "program_checked".to_string(),
         if program_applies(p) { 1.0 } else { 0.0 },
@@ -758,12 +1504,16 @@ impl Check for PlanCheck {
             Code::SpanOverLimit,
             Code::RoomAreaOffTarget,
             Code::ColumnInRoom,
+            Code::RoomNoDaylight,
+            Code::RoomUnreachable,
+            Code::StairGeometry,
+            Code::OpeningNearNode,
         ]
     }
 
     fn run(&self, ctx: &CheckCtx) -> CheckReport {
         let p = ctx.model;
-        let (issues, stats) = plan_issues(p);
+        let (issues, stats) = plan_issues_with(p, &PlanNorms::of(ctx.rules));
         CheckReport {
             check: PLAN,
             scope: Scope::Plan,
@@ -774,10 +1524,111 @@ impl Check for PlanCheck {
     }
 }
 
+/// The id of the check of a plan that no longer follows its brief.
+pub const STALE_PLAN: &str = "stale-plan";
+
+/// The finding `stale-plan` of a plan made from a brief that has changed since:
+/// `arch.derived_from` is not the `content_hash` of the brief.
+pub fn stale_plan_issues(p: &Project) -> Vec<Issue> {
+    let Some(from) = &p.arch.derived_from else {
+        return Vec::new();
+    };
+    let Ok(now) = content_hash(&p.brief) else {
+        return Vec::new();
+    };
+    if &now == from {
+        return Vec::new();
+    }
+    vec![Issue::new(
+        Code::StalePlan,
+        Vec::new(),
+        &[("detail", plan_texts().stale.clone())],
+    )
+    .with_data("block", json!("arch"))
+    .with_data("derived_from", json!(from.as_str()))
+    .with_data("brief", json!(now.as_str()))]
+}
+
+/// Whether each block was built from the current inputs; in phase 3 the plan against
+/// the brief (the frame and the loads join with phase 4).
+pub struct StalePlanCheck;
+
+impl Check for StalePlanCheck {
+    fn id(&self) -> &'static str {
+        STALE_PLAN
+    }
+
+    fn scope(&self) -> Scope {
+        Scope::Plan
+    }
+
+    fn codes(&self) -> Vec<Code> {
+        vec![Code::StalePlan]
+    }
+
+    fn run(&self, ctx: &CheckCtx) -> CheckReport {
+        let p = ctx.model;
+        CheckReport {
+            check: STALE_PLAN,
+            scope: Scope::Plan,
+            model_hash: p.model_hash().ok(),
+            issues: stale_plan_issues(p),
+            stats: BTreeMap::new(),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use sikkatu_model::catalog::opening_rules;
     use sikkatu_model::from_json_str;
+    use sikkatu_model::program::{stair_rules, stair_shapes};
+    use sikkatu_model::StairKind;
+
+    /// The numbers the generator builds by (`data/stairs.json`, `data/openings.json`)
+    /// keep within the rules of the pack the check holds them to.
+    #[test]
+    fn the_generator_keeps_within_the_norms() {
+        let pack = RulePack::built_in("sp-ru").unwrap().as_ref().unwrap();
+        let n = PlanNorms::of(pack);
+        assert_eq!(n, PlanNorms::of_project(&house("house-a")));
+        let (st, fl, inside) = (n.step.unwrap(), n.flight.unwrap(), n.internal.unwrap());
+        let s = stair_rules();
+        assert!(st.riser_min_mm <= s.riser_max_mm && s.riser_max_mm <= st.riser_max_mm);
+        assert!(s.tread_min_mm >= st.tread_min_mm);
+        assert!(s.slope_max <= inside.slope_max);
+        assert!(s.flight_width_mm >= inside.width_min_mm);
+        assert!(s.flight_risers_max <= fl.risers_max);
+        assert!(s.flight_risers_max_single <= fl.risers_max_single);
+        assert!(opening_rules().daylight_ratio >= n.daylight_ratio.unwrap());
+        // Every storey height from 2.5 m to 4 m gives a stair the check passes.
+        for h in (2500..=4000).step_by(100) {
+            let sh = stair_shapes(h);
+            let n_r = sh.risers;
+            assert!(
+                st.riser_max_mm * n_r >= h && h >= st.riser_min_mm * n_r,
+                "{h}"
+            );
+            assert!(sh.tread_mm >= st.tread_min_mm, "{h}");
+            assert!(
+                h as f64 <= inside.slope_max * (sh.tread_mm * n_r) as f64,
+                "{h}"
+            );
+            for kind in [StairKind::Straight, StairKind::UShape] {
+                let parts = flights(kind, n_r as u32, h);
+                let max = if parts.len() == 1 {
+                    fl.risers_max_single
+                } else {
+                    fl.risers_max
+                };
+                assert!(
+                    parts.iter().all(|&k| fl.risers_min <= k && k <= max),
+                    "{h} {kind:?} {parts:?}"
+                );
+            }
+        }
+    }
 
     fn house(name: &str) -> Project {
         let text = std::fs::read_to_string(format!(
@@ -797,6 +1648,44 @@ mod tests {
             assert_eq!(stats["program_checked"], 0.0);
             assert!(stats["columns"] >= 12.0, "{name}");
         }
+    }
+
+    /// The bathroom upstairs entered only through a bedroom: `through-room`, by way of
+    /// that bedroom (the sample `room-unreachable`); from its bedroom as the ensuite of
+    /// the brief it is right. A kitchen without its door: `no-way`.
+    #[test]
+    fn a_bathroom_through_a_bedroom() {
+        let mut p = house("house-a");
+        let o = p
+            .arch
+            .openings
+            .iter_mut()
+            .find(|o| o.id.as_str() == "opn-14")
+            .unwrap();
+        o.host = sikkatu_model::WalId::new(31);
+        o.offset_mm = sikkatu_model::Mm(1100);
+        let (issues, _) = plan_issues(&p);
+        assert_eq!(issues.len(), 1, "{issues:?}");
+        let i = &issues[0];
+        assert_eq!(
+            (i.code, i.ids.clone()),
+            (Code::RoomUnreachable, vec!["spc-9".to_string()])
+        );
+        let data = i.data.as_ref().unwrap();
+        assert_eq!(data["reason"], json!("through-room"));
+        assert_eq!(data["via"], json!(["spc-8"]));
+        let spaces = p.arch.spaces.clone();
+        let ensuite = BTreeMap::from([(8usize, 7usize)]);
+        assert_eq!(spaces[8].id.as_str(), "spc-9");
+        assert!(may_enter(&p, &ensuite, 7, 8) && !may_enter(&p, &ensuite, 8, 7));
+        assert!(!may_enter(&p, &BTreeMap::new(), 7, 8));
+        // Without the door of the kitchen: no way at all.
+        let mut p = house("house-a");
+        p.arch.openings.retain(|o| o.id.as_str() != "opn-3");
+        let (issues, _) = plan_issues(&p);
+        assert_eq!(issues.len(), 1, "{issues:?}");
+        assert_eq!(issues[0].ids, vec!["spc-3".to_string()]);
+        assert_eq!(issues[0].data.as_ref().unwrap()["reason"], json!("no-way"));
     }
 
     #[test]

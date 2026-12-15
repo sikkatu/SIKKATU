@@ -58,8 +58,12 @@ pub struct Room {
     pub public: bool,
     pub private: bool,
     pub circulation: bool,
+    /// Needs daylight: a habitable room, or as the brief says.
+    pub daylight: bool,
     /// The room the entrance leads into.
     pub entry: bool,
+    /// An added hall that may run through its storey as a corridor (`corridor_share`).
+    pub corridor: bool,
     /// The bedroom of an ensuite bathroom.
     pub ensuite_of: Option<usize>,
 }
@@ -92,6 +96,14 @@ impl Program {
         } else {
             (r.target, r.min, r.max)
         }
+    }
+
+    /// Two rooms with no wall between them: the stair and a room one passes through
+    /// (`hub_kinds` of `data/plan_rules.json`), into which the stair opens.
+    pub fn merged(&self, a: usize, b: usize) -> bool {
+        let rules = plan_rules();
+        let (ka, kb) = (self.rooms[a].kind, self.rooms[b].kind);
+        (ka == RoomKind::Stair && rules.is_hub(kb)) || (kb == RoomKind::Stair && rules.is_hub(ka))
     }
 
     pub fn on_level(&self, l: usize) -> Vec<usize> {
@@ -195,7 +207,9 @@ pub fn program(p: &Project, agent: Option<&Zoning>) -> Result<Program, ZoningErr
                 public: rules.public_kinds.contains(&r.kind),
                 private: rules.private_kinds.contains(&r.kind),
                 circulation: rules.is_circulation(r.kind),
+                daylight: r.daylight.as_ref().map_or(r.kind.habitable(), |d| d.value),
                 entry: false,
+                corridor: false,
                 ensuite_of: r
                     .ensuite_of
                     .as_ref()
@@ -354,7 +368,9 @@ pub fn program(p: &Project, agent: Option<&Zoning>) -> Result<Program, ZoningErr
                 public: false,
                 private: false,
                 circulation: true,
+                daylight: false,
                 entry: false,
+                corridor: false,
                 ensuite_of: None,
             });
             next += 1;
@@ -368,9 +384,10 @@ pub fn program(p: &Project, agent: Option<&Zoning>) -> Result<Program, ZoningErr
         let hd = kind_data(RoomKind::Hall);
         for l in 0..n {
             let on: Vec<&Room> = rooms.iter().filter(|r| r.level == l).collect();
-            // An upper storey always gets a landing at its stair; the ground one a hall
-            // from `from_rooms` rooms on.
-            if l == 0 && on.len() < h.from_rooms {
+            // A storey of a house with a stair always gets a hall at its stair (a
+            // landing upstairs, the entrance hall below); the one storey of a house
+            // without a stair from `from_rooms` rooms on.
+            if n < 2 && on.len() < h.from_rooms {
                 continue;
             }
             let sum: f64 = on.iter().map(|r| r.target).sum();
@@ -379,6 +396,10 @@ pub fn program(p: &Project, agent: Option<&Zoning>) -> Result<Program, ZoningErr
             // with play up to its usual size on a small storey.
             let min = part(h.share.min).max(hd.area_m2.min);
             let target = part(h.share.target).max(min);
+            // With four rooms or more to enter, the hall may run through the storey as a
+            // corridor: up to `corridor_share` of the floor.
+            let doors = on.iter().filter(|r| !r.circulation && !r.open).count();
+            let corridor = doors >= 4;
             let max = part(h.share.max).max(hd.area_m2.max).max(target);
             rooms.push(Room {
                 id: SpcId::new(next),
@@ -395,7 +416,9 @@ pub fn program(p: &Project, agent: Option<&Zoning>) -> Result<Program, ZoningErr
                 public: true,
                 private: false,
                 circulation: true,
+                daylight: false,
                 entry: false,
+                corridor,
                 ensuite_of: None,
             });
             next += 1;

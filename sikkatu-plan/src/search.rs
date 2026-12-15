@@ -6,10 +6,18 @@
 //! again, until every part holds one room. A beam search keeps the `beam` cheapest
 //! states at each depth; the cost of a state adds up the distance of its finished rooms
 //! from their share, their shape, their place against the entrance and the wishes the
-//! cuts have broken. A finished room that breaks its area, its width or (the stair) the
-//! stair it must hold is dropped at once by a first guess of its walls; a finished
-//! storey counts only when every room holds by the exact walls, and a storey with no
-//! room of the entrance on the side of the entrance costs more.
+//! cuts have broken. A finished room that breaks its area, its width, (the stair) the
+//! stair it must hold or (a room that needs daylight) the outside walls for its windows
+//! is dropped at once by a first guess of its walls; a finished storey counts only when
+//! every room holds by the exact walls and every room can have its door from a room one
+//! passes through (an ensuite bathroom from its bedroom, a pantry from the kitchen, the
+//! stair open into one: [`LevelCtx::access_misses`]); it costs more when no room of the
+//! entrance is on the side of the entrance.
+//!
+//! Besides the whole outline, the search starts from spines: the hall or corridor of the
+//! storey as a strip across the outline with the other rooms in bands on its sides, each
+//! band cut only across the strip ([`LevelCtx::spine_starts`]), so that every room opens
+//! onto it.
 //!
 //! On a storey that follows another, the room of the stair is pinned to its rectangle
 //! below: a cut never crosses it, may run along its edge, and cuts it out exactly.
@@ -32,6 +40,20 @@ use crate::zoning::Program;
 pub struct Leaf {
     pub r: Rect,
     pub rooms: Vec<usize>,
+    /// A band along a spine: cut only by vertical lines (`true`) or only by horizontal
+    /// ones, so that each of its rooms keeps the side on the spine; its parts too.
+    pub across: Option<bool>,
+}
+
+impl Leaf {
+    /// A part cut every way.
+    pub fn free(r: Rect, rooms: Vec<usize>) -> Leaf {
+        Leaf {
+            r,
+            rooms,
+            across: None,
+        }
+    }
 }
 
 /// A state of the search.
@@ -150,6 +172,117 @@ impl LevelCtx<'_> {
             })
     }
 
+    /// A room that needs daylight in `r` (net `area_m2`) has outside walls long enough
+    /// for its windows: their width from the sill to the head of a window, plus the clear
+    /// space at the columns of each side. A first guess; the plan check is exact.
+    pub fn daylight_ok(&self, r: &Rect, area_m2: f64) -> bool {
+        let o = sikkatu_model::catalog::opening_rules();
+        let h = (o.window_head_mm - o.window_sill_mm).max(1);
+        let need = (o.daylight_ratio * area_m2 * 1e6 / h as f64).ceil() as i64;
+        let fp = &self.fp;
+        let usable: i64 = [
+            (r.x0 == fp.x0, r.height()),
+            (r.x1 == fp.x1, r.height()),
+            (r.y0 == fp.y0, r.width()),
+            (r.y1 == fp.y1, r.width()),
+        ]
+        .iter()
+        .filter(|(on, _)| *on)
+        .map(|(_, len)| (len - 2 * o.node_clear_mm).max(0))
+        .sum();
+        usable >= need
+    }
+
+    /// The rooms of a finished storey that cannot have their door from a room the way
+    /// may run through (a hall, a corridor, a living or dining room; the room of the
+    /// stair, which opens into one): they share no side long enough for the door and the
+    /// clear space at the columns. An ensuite bathroom has its door from its bedroom, a
+    /// room of `entered_from` may have it from a room of its kinds that has its own door
+    /// right (a pantry from the kitchen); a bedroom, a bathroom, a kitchen is never on the
+    /// way to another room. The rooms one passes through that do not hang together the
+    /// same way count too, and so does a stair that touches none of them. A finished
+    /// storey with any of them is dropped.
+    pub fn access_misses(&self, rooms: &[(usize, Rect)]) -> usize {
+        let rs = &self.prog.rooms;
+        let clear = 2 * sikkatu_model::catalog::opening_rules().node_clear_mm;
+        let shared = |a: &Rect, b: &Rect| -> i64 {
+            let ox = a.x1.min(b.x1) - a.x0.max(b.x0);
+            let oy = a.y1.min(b.y1) - a.y0.max(b.y0);
+            if (a.x1 == b.x0 || b.x1 == a.x0) && oy > 0 {
+                oy
+            } else if (a.y1 == b.y0 || b.y1 == a.y0) && ox > 0 {
+                ox
+            } else {
+                0
+            }
+        };
+        let door = |i: usize, j: usize| -> i64 {
+            let w = [rs[i].kind, rs[j].kind]
+                .iter()
+                .filter_map(|&k| sikkatu_model::program::kind_data(k).door_width_mm)
+                .min()
+                .unwrap_or(900);
+            w + clear
+        };
+        let hub = |i: usize| self.rules.is_transit(rs[i].kind) && !rs[i].open;
+        let hubs: Vec<&(usize, Rect)> = rooms.iter().filter(|(i, _)| hub(*i)).collect();
+        if hubs.is_empty() {
+            return rooms.len().saturating_sub(1);
+        }
+        // The rooms one passes through hang together.
+        let mut seen = vec![false; hubs.len()];
+        let mut stack = vec![0usize];
+        seen[0] = true;
+        while let Some(k) = stack.pop() {
+            for (m, h) in hubs.iter().enumerate() {
+                if !seen[m] && shared(&hubs[k].1, &h.1) >= door(hubs[k].0, h.0) {
+                    seen[m] = true;
+                    stack.push(m);
+                }
+            }
+        }
+        let apart = seen.iter().filter(|&&x| !x).count();
+        let touches = |i: usize, r: &Rect, j: usize| {
+            rooms
+                .iter()
+                .any(|&(k, kr)| k == j && shared(r, &kr) >= door(i, j))
+        };
+        let touches_hub =
+            |i: usize, r: &Rect| hubs.iter().any(|&&(h, hr)| shared(r, &hr) >= door(i, h));
+        // A room with its door right: from a room one passes through, an ensuite from its
+        // bedroom.
+        let direct = |i: usize, r: &Rect| -> bool {
+            let room = &rs[i];
+            if room.kind == RoomKind::Stair {
+                hubs.len() == 1
+                    || hubs.iter().any(|&&(h, hr)| {
+                        h != i && rs[h].kind != RoomKind::Stair && shared(r, &hr) >= door(i, h)
+                    })
+            } else if hub(i) || room.open {
+                true
+            } else if let Some(b) = room.ensuite_of {
+                touches(i, r, b)
+            } else {
+                touches_hub(i, r)
+            }
+        };
+        rooms
+            .iter()
+            .filter(|&&(i, r)| {
+                let ok = direct(i, &r)
+                    || (rs[i].ensuite_of.is_none()
+                        && rooms.iter().any(|&(j, jr)| {
+                            j != i
+                                && self.rules.enters_from(rs[j].kind, rs[i].kind)
+                                && shared(&r, &jr) >= door(i, j)
+                                && direct(j, &jr)
+                        }));
+                !ok
+            })
+            .count()
+            + apart
+    }
+
     /// The cost of a finished room in `r`, or `None` when it breaks a hard rule.
     pub fn finish(&self, i: usize, r: &Rect) -> Option<f64> {
         if let Some((si, sr)) = self.pinned {
@@ -167,6 +300,9 @@ impl LevelCtx<'_> {
             return None;
         }
         if room.kind == RoomKind::Stair && !self.shapes.fits(w, d) {
+            return None;
+        }
+        if room.daylight && !self.daylight_ok(r, area) {
             return None;
         }
         let p = &self.w.penalties;
@@ -196,13 +332,22 @@ impl LevelCtx<'_> {
     }
 
     fn key(leaves: &[Leaf]) -> u64 {
-        let mut items: Vec<(Rect, Vec<usize>)> =
-            leaves.iter().map(|l| (l.r, l.rooms.clone())).collect();
+        let mut items: Vec<(Rect, Vec<usize>, u64)> = leaves
+            .iter()
+            .map(|l| (l.r, l.rooms.clone(), l.across.map_or(2, u64::from)))
+            .collect();
         items.sort();
-        fnv(items.iter().flat_map(|(r, rooms)| {
-            [r.x0 as u64, r.y0 as u64, r.x1 as u64, r.y1 as u64, u64::MAX]
-                .into_iter()
-                .chain(rooms.iter().map(|&i| i as u64))
+        fnv(items.iter().flat_map(|(r, rooms, across)| {
+            [
+                r.x0 as u64,
+                r.y0 as u64,
+                r.x1 as u64,
+                r.y1 as u64,
+                *across,
+                u64::MAX,
+            ]
+            .into_iter()
+            .chain(rooms.iter().map(|&i| i as u64))
         }))
     }
 
@@ -217,6 +362,151 @@ impl LevelCtx<'_> {
         }
         let key = Self::key(&leaves);
         Some(State { leaves, cost, key })
+    }
+
+    /// Starts with a spine: the hall or the corridor of the storey as a strip of its
+    /// least width across the whole outline, the other rooms in a band on one or both
+    /// sides of it, each band cut only across the strip so that every room of it opens
+    /// onto the strip (the corridor with rooms on its sides). The bands share the floor
+    /// by the fair shares of their rooms; with the stair pinned, a band holds it only
+    /// when its rectangle spans the band from the outline to the strip. The cheapest
+    /// `beam` of them.
+    pub fn spine_starts(&self) -> Vec<State> {
+        let rs = &self.prog.rooms;
+        let on = self.prog.on_level(self.level);
+        let Some(h) = on
+            .iter()
+            .copied()
+            .find(|&i| matches!(rs[i].kind, RoomKind::Hall | RoomKind::Corridor))
+        else {
+            return Vec::new();
+        };
+        let others: Vec<usize> = on.iter().copied().filter(|&i| i != h).collect();
+        let m = others.len();
+        if !(2..=10).contains(&m) {
+            return Vec::new();
+        }
+        let lat = self.rules.lattice_mm;
+        let ti = self.rules.wall_internal_mm;
+        let hx = self.hx();
+        let fp = self.fp;
+        let up = |v: i64| v.div_euclid(lat) * lat + if v.rem_euclid(lat) > 0 { lat } else { 0 };
+        let down = |v: i64| v.div_euclid(lat) * lat;
+        let share = |i: usize| self.fair[i].max(rs[i].min).min(rs[i].max);
+        let widest = |g: &[usize]| g.iter().map(|&i| rs[i].min_w).max().unwrap_or(0);
+        let mut out: Vec<State> = Vec::new();
+        for along_x in [true, false] {
+            // The strip runs along x between `s0` and `s1` in y, else along y.
+            let (lo, hi) = if along_x {
+                (fp.y0, fp.y1)
+            } else {
+                (fp.x0, fp.x1)
+            };
+            let len = if along_x { fp.width() } else { fp.height() };
+            let rect = |a: i64, b: i64| {
+                if along_x {
+                    Rect::new(fp.x0, a, fp.x1, b)
+                } else {
+                    Rect::new(a, fp.y0, b, fp.y1)
+                }
+            };
+            // The stair pinned at the outline: the band it may stand in, (low band, its
+            // edge on the strip).
+            let pin: Option<(usize, bool, i64)> = self.pinned.and_then(|(si, sr)| {
+                let (a, b) = if along_x {
+                    (sr.y0, sr.y1)
+                } else {
+                    (sr.x0, sr.x1)
+                };
+                if a == lo {
+                    Some((si, true, b))
+                } else if b == hi {
+                    Some((si, false, a))
+                } else {
+                    None
+                }
+            });
+            if self.pinned.is_some() && pin.is_none() {
+                continue;
+            }
+            for mask in 0u32..(1 << m) {
+                let low: Vec<usize> = (0..m)
+                    .filter(|k| mask & (1 << k) != 0)
+                    .map(|k| others[k])
+                    .collect();
+                let high: Vec<usize> = (0..m)
+                    .filter(|k| mask & (1 << k) == 0)
+                    .map(|k| others[k])
+                    .collect();
+                let edge = low.is_empty() || high.is_empty();
+                let t = if edge {
+                    up(rs[h].min_w + hx + ti / 2)
+                } else {
+                    up(rs[h].min_w + ti)
+                };
+                let s0 = match pin {
+                    Some((si, true, e)) if low.contains(&si) => e,
+                    Some((si, false, e)) if high.contains(&si) => e - t,
+                    Some(_) => continue,
+                    None if low.is_empty() => lo,
+                    None if high.is_empty() => hi - t,
+                    None => {
+                        let (fa, fb) = (
+                            low.iter().map(|&i| share(i)).sum::<f64>(),
+                            high.iter().map(|&i| share(i)).sum::<f64>(),
+                        );
+                        let total = (hi - lo - t) as f64;
+                        lo + down((total * fa / (fa + fb)) as i64 + lat / 2)
+                    }
+                };
+                let s1 = s0 + t;
+                if s0 < lo
+                    || s1 > hi
+                    || (s0 == lo) != low.is_empty()
+                    || (s1 == hi) != high.is_empty()
+                {
+                    continue;
+                }
+                // Each band is deep enough for the widest of its rooms and its net floor
+                // lies near what its rooms can take.
+                let fits = |g: &[usize], a: i64, b: i64| -> bool {
+                    if g.is_empty() {
+                        return true;
+                    }
+                    let depth = b - a - hx - ti / 2;
+                    let floor = (depth * (len - 2 * hx)) as f64 / 1e6;
+                    let min: f64 = g.iter().map(|&i| rs[i].min).sum();
+                    let max: f64 = g.iter().map(|&i| rs[i].max).sum();
+                    depth >= widest(g) && floor >= min * 0.95 && floor <= max * 1.15
+                };
+                if !fits(&low, lo, s0) || !fits(&high, s1, hi) {
+                    continue;
+                }
+                let mut leaves = Vec::new();
+                if !low.is_empty() {
+                    leaves.push(Leaf {
+                        r: rect(lo, s0),
+                        rooms: low.clone(),
+                        across: Some(along_x),
+                    });
+                }
+                leaves.push(Leaf::free(rect(s0, s1), vec![h]));
+                if !high.is_empty() {
+                    leaves.push(Leaf {
+                        r: rect(s1, hi),
+                        rooms: high.clone(),
+                        across: Some(along_x),
+                    });
+                }
+                if let Some(st) = self.start(leaves, 0.0) {
+                    out.push(st);
+                }
+            }
+        }
+        out.sort_by(|a, b| a.cost.total_cmp(&b.cost).then(a.key.cmp(&b.key)));
+        out.dedup_by(|a, b| a.key == b.key);
+        out.truncate(self.w.search.beam.max(1));
+        out
     }
 
     /// The groups to try for the rooms of a part: every split for a few rooms, else the
@@ -306,6 +596,9 @@ impl LevelCtx<'_> {
             let widest = |g: &[usize]| g.iter().map(|&i| rs[i].min_w).max().unwrap_or(0);
             let any_open = |g: &[usize]| g.iter().all(|&i| rs[i].open);
             for vertical in [true, false] {
+                if leaf.across.is_some_and(|v| v != vertical) {
+                    continue;
+                }
                 if !budget.take() {
                     return out;
                 }
@@ -381,6 +674,46 @@ impl LevelCtx<'_> {
                 }
                 if free && lo <= hi {
                     positions.push((down(want + lat / 2)).max(lo).min(hi));
+                    // The two bounds too: a part as small or as large as its rooms allow.
+                    positions.push(lo);
+                    positions.push(hi);
+                    // The stair alone on one side: also where it takes the sizes of its
+                    // straight or U-shaped flights.
+                    for (g, low) in [(&a, true), (&b, false)] {
+                        if g.len() == 1 && rs[g[0]].kind == RoomKind::Stair {
+                            let sh = &self.shapes;
+                            for d in [sh.u_shape.0, sh.u_shape.1, sh.straight.0, sh.straight.1] {
+                                let pos = if low {
+                                    up(p0 + h0 + d + ti / 2)
+                                } else {
+                                    down(p1 - h1 - ti / 2 - d)
+                                };
+                                let net = if low {
+                                    pos - ti / 2 - p0 - h0
+                                } else {
+                                    p1 - h1 - ti / 2 - pos
+                                };
+                                if p0 < pos && pos < p1 && sh.fits(across_net, net) {
+                                    positions.push(pos);
+                                }
+                            }
+                        }
+                    }
+                    // A room one passes through alone on one side: also as a strip of its
+                    // least width, a corridor the rooms of the other side open into.
+                    for (g, low) in [(&a, true), (&b, false)] {
+                        if g.len() == 1 && self.rules.is_hub(rs[g[0]].kind) && !rs[g[0]].open {
+                            let w = rs[g[0]].min_w;
+                            let pos = if low {
+                                up(base + w)
+                            } else {
+                                down(p1 - h1 - ti / 2 - w)
+                            };
+                            if lo <= pos && pos <= hi {
+                                positions.push(pos);
+                            }
+                        }
+                    }
                 }
                 positions.sort_unstable();
                 positions.dedup();
@@ -429,10 +762,12 @@ impl LevelCtx<'_> {
                     leaves[li] = Leaf {
                         r: ra,
                         rooms: a.clone(),
+                        across: leaf.across,
                     };
                     leaves.push(Leaf {
                         r: rb,
                         rooms: b.clone(),
+                        across: leaf.across,
                     });
                     let key = Self::key(&leaves);
                     out.push(State { leaves, cost, key });
@@ -461,7 +796,9 @@ impl LevelCtx<'_> {
                     // A finished state counts only when its rooms hold by the exact walls.
                     let rooms: Vec<(usize, Rect)> =
                         s.leaves.iter().map(|l| (l.rooms[0], l.r)).collect();
-                    if level_holds(self.prog, self.level, &rooms, &self.shapes) {
+                    if level_holds(self.prog, self.level, &rooms, &self.shapes)
+                        && self.access_misses(&rooms) == 0
+                    {
                         let mut d = s.clone();
                         if !self.entry_ok(&rooms) {
                             d.cost += self.w.penalties.entry;
@@ -518,5 +855,88 @@ mod tests {
     fn a_budget_runs_out() {
         let mut b = Budget(2);
         assert!(b.take() && b.take() && !b.take());
+    }
+
+    fn room(kind: RoomKind, area: (f64, f64, f64), min_w: i64) -> crate::zoning::Room {
+        let rules = sikkatu_model::program::plan_rules();
+        crate::zoning::Room {
+            id: sikkatu_model::SpcId::new(1),
+            kind,
+            name: format!("{kind:?}"),
+            level: 0,
+            target: area.1,
+            min: area.0,
+            max: area.2,
+            min_w,
+            added: false,
+            open: false,
+            wet: matches!(kind, RoomKind::Bathroom),
+            public: kind == RoomKind::Hall,
+            private: kind == RoomKind::Bedroom,
+            circulation: rules.is_circulation(kind),
+            daylight: false,
+            entry: kind == RoomKind::Hall,
+            corridor: kind == RoomKind::Hall,
+            ensuite_of: None,
+        }
+    }
+
+    /// A hall and three rooms on one storey of 9 x 7 m: a bathroom that touches only a
+    /// bedroom misses its door; the spines run the hall across the outline with the rooms
+    /// in bands cut only across it.
+    #[test]
+    fn rooms_open_onto_a_spine() {
+        let prog = Program {
+            rooms: vec![
+                room(RoomKind::Hall, (3.0, 8.0, 14.0), 1400),
+                room(RoomKind::Bedroom, (8.0, 14.0, 25.0), 2500),
+                room(RoomKind::Bedroom, (8.0, 14.0, 25.0), 2500),
+                room(RoomKind::Bathroom, (3.0, 4.5, 8.0), 1500),
+            ],
+            links: Vec::new(),
+            levels: 1,
+            zoned_by: "rules",
+        };
+        let w = Weights::for_seed(1);
+        let rules = sikkatu_model::program::plan_rules();
+        let ctx = LevelCtx {
+            prog: &prog,
+            level: 0,
+            fp: Rect::new(0, 0, 9000, 7000),
+            w: &w,
+            rules,
+            entry: Side::S,
+            shapes: sikkatu_model::program::stair_shapes(3200),
+            stack_wet: Vec::new(),
+            fair: vec![8.0, 20.0, 20.0, 6.0],
+            seed: 1,
+            pinned: None,
+        };
+        // The hall a strip along x in the middle, the rooms on both sides of it.
+        let good = [
+            (0, Rect::new(0, 3000, 9000, 4500)),
+            (1, Rect::new(0, 0, 4500, 3000)),
+            (2, Rect::new(4500, 0, 9000, 3000)),
+            (3, Rect::new(0, 4500, 9000, 7000)),
+        ];
+        assert_eq!(ctx.access_misses(&good), 0);
+        // The bathroom behind the second bedroom, away from the hall.
+        let bad = [
+            (0, Rect::new(0, 0, 1700, 7000)),
+            (1, Rect::new(1700, 0, 9000, 3500)),
+            (2, Rect::new(1700, 3500, 6500, 7000)),
+            (3, Rect::new(6500, 3500, 9000, 7000)),
+        ];
+        assert_eq!(ctx.access_misses(&bad), 1);
+        let spines = ctx.spine_starts();
+        assert!(!spines.is_empty());
+        for st in &spines {
+            let hall = st.leaves.iter().find(|l| l.rooms == vec![0]).unwrap();
+            let along_x = hall.r.x0 == 0 && hall.r.x1 == 9000;
+            assert!(along_x || (hall.r.y0 == 0 && hall.r.y1 == 7000));
+            for l in st.leaves.iter().filter(|l| l.rooms != vec![0]) {
+                assert_eq!(l.across, Some(along_x));
+            }
+        }
     }
 }

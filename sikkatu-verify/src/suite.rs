@@ -23,7 +23,7 @@ use crate::cad::{CadView, MeshCheck};
 use crate::check::{Check, CheckCtx, CheckReport, Scope};
 use crate::export::ExportCheck;
 use crate::input::InputCheck;
-use crate::plan::PlanCheck;
+use crate::plan::{PlanCheck, StalePlanCheck};
 use crate::rules::RulePack;
 use crate::schema::{SchemaCheck, SCHEMA};
 
@@ -139,6 +139,7 @@ impl Suite {
                 Box::new(SchemaCheck),
                 Box::new(InputCheck),
                 Box::new(PlanCheck),
+                Box::new(StalePlanCheck),
                 Box::new(ExportCheck),
                 Box::new(MeshCheck),
             ])
@@ -411,8 +412,12 @@ mod tests {
         let all = not_verified(None, Some("sp-ru"));
         let mut parts = not_verified(Some(Scope::Plan), None);
         parts.extend(not_verified(Some(Scope::Struct), None));
+        parts.extend(not_verified(Some(Scope::Design), None));
         assert!(!all.is_empty());
-        assert_eq!(all, parts, "today the scopes plan and struct have lines");
+        assert_eq!(
+            all, parts,
+            "today the scopes plan, struct and design have lines"
+        );
         let skip = |reason: &str| Skipped {
             check: "mesh".into(),
             reason: reason.into(),

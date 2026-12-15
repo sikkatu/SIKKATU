@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! The criteria of quality: each from 0 to 1, 1 the better, folded into
 //! `score` by the weights of `data/plan_weights.json` (the fold of `suite_reward`). Two
-//! criteria join the ten first ones, because without doors the cuts alone must keep
-//! the rooms reachable and the common part of the house at the entrance: `access` (a
-//! room shares a wall a door can take with a room one passes through) and `zoning` (the
-//! common rooms in the half at the entrance, the bedrooms in the far half, a room one
-//! passes through on the side of the entrance).
+//! criteria join the ten first ones: `access` (a room is entered from a room one passes
+//! through, an ensuite bathroom from its bedroom, by its doors) and `zoning` (the common
+//! rooms in the half at the entrance, the bedrooms in the far half, a room one passes
+//! through on the side of the entrance). `cross_vent` counts the habitable rooms with
+//! windows on two sides.
 //!
 //! `cost_proxy` is first the length of walls per m² of floor; [`relative_cost`] turns
 //! it into the share of the best candidate once all are known.
@@ -15,9 +15,10 @@ use std::collections::BTreeMap;
 use sikkatu_geom::ortho::Rect;
 use sikkatu_model::frame::Frame;
 use sikkatu_model::program::{fair_targets, plan_rules};
-use sikkatu_model::{Arch, RoomKind};
+use sikkatu_model::{Arch, OpeningKind, Project, RoomKind};
 use sikkatu_struct::counts;
-use sikkatu_verify::plan::shared_len;
+use sikkatu_verify::layout::{room_sides, wall_line};
+use sikkatu_verify::plan::{passages, shared_len};
 
 use crate::build::Layout;
 use crate::footprint::east_west;
@@ -55,11 +56,12 @@ fn outside_sides(fp: &Rect, r: &Rect) -> [bool; 4] {
 pub fn criteria(
     prog: &Program,
     lay: &Layout,
-    arch: &Arch,
+    q: &Project,
     frame: &Frame,
     ctx0: &LevelCtx,
     north_deg: f64,
 ) -> Scores {
+    let arch = &q.arch;
     let rules = plan_rules();
     let door = rules.door_mm;
     let rs = &prog.rooms;
@@ -213,7 +215,7 @@ pub fn criteria(
                 beds.push(if west { 0.0 } else { 1.0 });
             }
             if rs[i].kind.habitable() {
-                let dirs = o.iter().filter(|&&b| b).count();
+                let dirs = window_sides(arch, &rs[i].id);
                 vent.push(if dirs >= 2 { 1.0 } else { 0.0 });
             }
         }
@@ -277,8 +279,15 @@ pub fn criteria(
         }
     }
     out.insert("zoning".into(), 0.5 * mean(&zone) + 0.5 * entry_ok);
-    // access: every room shares a door's wall with a room one passes through; an
-    // ensuite bathroom with its bedroom; the stair with a hall when the storey has one.
+    // access: every room is entered from a room one passes through (a hall, a corridor,
+    // a living or dining room, upstairs the stair), an ensuite bathroom from its bedroom,
+    // by its doors and passages.
+    let ways = passages(q);
+    let index = |i: usize| arch.spaces.iter().position(|s| s.id == rs[i].id);
+    let joined = |i: usize, j: usize| match (index(i), index(j)) {
+        (Some(a), Some(b)) => ways.contains(&(a.min(b), a.max(b))),
+        _ => false,
+    };
     let mut acc = Vec::new();
     for l in 0..prog.levels {
         let on = prog.on_level(l);
@@ -298,10 +307,9 @@ pub fn criteria(
                 continue;
             }
             let ok = if let Some(b) = r.ensuite_of {
-                shares(arch, prog, i, b, door)
+                joined(i, b)
             } else {
-                hubs.iter()
-                    .any(|&h| h != i && shares(arch, prog, i, h, door))
+                hubs.iter().any(|&h| h != i && joined(i, h))
             };
             acc.push(if ok { 1.0 } else { 0.0 });
         }
@@ -311,6 +319,38 @@ pub fn criteria(
         assert!(out.contains_key(c), "criterion {c}");
     }
     out
+}
+
+/// On how many sides of the room `id` its windows look out.
+fn window_sides(arch: &Arch, id: &sikkatu_model::SpcId) -> usize {
+    let Some(s) = arch.spaces.iter().find(|s| &s.id == id) else {
+        return 0;
+    };
+    let sides = room_sides(&s.contour);
+    let mut dirs: Vec<(bool, i64)> = Vec::new();
+    for o in arch
+        .openings
+        .iter()
+        .filter(|o| o.kind == OpeningKind::Window)
+    {
+        let Some(w) = arch
+            .walls
+            .iter()
+            .find(|w| w.id == o.host && w.level == s.level)
+        else {
+            continue;
+        };
+        let Some(l) = wall_line(w) else { continue };
+        let (a, b) = l.span_of(o);
+        if sides
+            .iter()
+            .any(|sd| sd.along_x == l.along_x && sd.pos == l.pos && sd.lo <= a && b <= sd.hi)
+            && !dirs.contains(&(l.along_x, l.pos))
+        {
+            dirs.push((l.along_x, l.pos));
+        }
+    }
+    dirs.len()
 }
 
 /// `cost_proxy` as the share of the best candidate (the least wall per m²).

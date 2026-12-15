@@ -150,3 +150,74 @@ fn a_model_that_does_not_resolve_is_refused() {
     let e = export(&p, &IfcOptions::default()).unwrap_err();
     assert!(e.0.contains("section"), "{e}");
 }
+
+/// The first variant of the plan of reference of b02 (two storeys under a shed roof)
+/// as a model.
+fn generated() -> Project {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../tests/plans/b02.seed1.json");
+    let run: serde_json::Value = serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap();
+    let c = &run["candidates"][0];
+    let mut p = sample("empty");
+    let de = |v: &serde_json::Value| v.clone();
+    p.levels = serde_json::from_value(de(&c["levels"])).unwrap();
+    p.grid = serde_json::from_value(de(&c["grid"])).unwrap();
+    p.lib.materials = serde_json::from_value(de(&c["lib"]["materials"])).unwrap();
+    p.lib.wall_types = serde_json::from_value(de(&c["lib"]["wall_types"])).unwrap();
+    p.lib.opening_types = serde_json::from_value(de(&c["lib"]["opening_types"])).unwrap();
+    p.arch = serde_json::from_value(de(&c["arch"])).unwrap();
+    p
+}
+
+#[test]
+fn a_generated_plan_carries_its_types_sizes_and_sloping_walls() {
+    let p = generated();
+    assert!(
+        p.arch.walls.iter().any(|w| w.height_b_mm.is_some()),
+        "walls under the slope"
+    );
+    let m = build(&p, &IfcOptions::default()).unwrap();
+    let report = ifc::validate::validate(&m, sikkatu_ifc::schema());
+    let errors: Vec<String> = report
+        .findings()
+        .iter()
+        .filter(|f| {
+            matches!(
+                f.severity,
+                ifc::validate::Severity::Error | ifc::validate::Severity::EvaluationError
+            )
+        })
+        .map(|f| format!("{}: {}", f.rule, f.message))
+        .collect();
+    assert!(errors.is_empty(), "{}", errors.join("\n"));
+    let count = |class: &str| m.iter().filter(|(_, e)| &*e.type_name == class).count();
+    // One type per opening type and way of opening, each tied to its doors or windows.
+    assert!(count("IFCDOORTYPE") >= 1 && count("IFCWINDOWTYPE") >= 1);
+    assert_eq!(
+        count("IFCRELDEFINESBYTYPE"),
+        count("IFCDOORTYPE") + count("IFCWINDOWTYPE")
+    );
+    assert!(count("IFCDOORPANELPROPERTIES") >= count("IFCDOORTYPE"));
+    // Every door and window has the size of its opening.
+    let widths: BTreeSet<String> = p
+        .arch
+        .openings
+        .iter()
+        .map(|o| format!("{} {}", o.id.as_str(), o.width_mm.0))
+        .collect();
+    let mut found = BTreeSet::new();
+    for (_, e) in m.iter() {
+        if matches!(&*e.type_name, "IFCDOOR" | "IFCWINDOW") {
+            let name = e.text(2).unwrap().to_string();
+            let width = match e.attribute(9) {
+                Some(Value::Real(w)) => *w,
+                other => panic!("{name}: OverallWidth {other:?}"),
+            };
+            assert!(
+                matches!(e.attribute(8), Some(Value::Real(h)) if *h > 0.0),
+                "{name}"
+            );
+            found.insert(format!("{name} {}", width as i64));
+        }
+    }
+    assert_eq!(found, widths);
+}

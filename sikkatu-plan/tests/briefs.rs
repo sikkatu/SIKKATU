@@ -14,8 +14,8 @@
 
 use serde_json::Value;
 use sikkatu_model::{
-    sha256_hex, Adjacency, AdjacencyRule, Brief, Project, RoomKind, Severity, Site, Source,
-    Timestamp, Title, Uuid, Xy,
+    sha256_hex, Adjacency, AdjacencyRule, Brief, OpeningKind, Operation, Project, RoofKind,
+    RoofWishKind, RoomKind, Severity, Site, Source, Timestamp, Title, Uuid, Xy,
 };
 use sikkatu_plan::zoning::{ZoneRoom, Zoning};
 use sikkatu_plan::{candidates_json, generate, Candidate, Failure, Options};
@@ -45,6 +45,9 @@ fn applied(p: &Project, c: &Candidate) -> Project {
     q.grid = c.grid.clone();
     q.lib.materials.extend(c.lib.materials.iter().cloned());
     q.lib.wall_types.extend(c.lib.wall_types.iter().cloned());
+    q.lib
+        .opening_types
+        .extend(c.lib.opening_types.iter().cloned());
     q.arch = c.arch.clone();
     q.normalize();
     q
@@ -102,6 +105,42 @@ fn feasible_briefs_give_variants_the_check_passes() {
             assert!(stairs.windows(2).all(|w| w[0].contour == w[1].contour));
             assert!(!c.explain.is_empty() && (0.0..=1.0).contains(&c.score));
             assert!(c.arch.derived_from.is_some());
+            // A stair between each two storeys, one roof; every hinged door says how it
+            // swings, every opening has its type.
+            assert_eq!(c.arch.stairs.len(), c.levels.len() - 1, "{name} {}", c.id);
+            assert_eq!(c.arch.roofs.len(), 1, "{name} {}", c.id);
+            for o in &c.arch.openings {
+                let t = c.lib.opening_types.iter().find(|t| t.id == o.opening_type);
+                let t = t.unwrap_or_else(|| panic!("{name} {}: {}", c.id, o.id));
+                let hinged = t.operation == Some(Operation::Hinged);
+                if o.kind == OpeningKind::Door && hinged {
+                    assert!(o.swing.is_some(), "{name} {}: {}", c.id, o.id);
+                }
+            }
+            // Under a shed roof the walls of the top storey rise to the slope; the walls
+            // below keep the height of their storey.
+            let top = c.levels.iter().max_by_key(|l| l.elevation_mm.0).unwrap();
+            let raised = |w: &&sikkatu_model::Wall| {
+                let h = c.levels.iter().find(|l| l.id == w.level).unwrap().height_mm;
+                w.height_mm > h || w.height_b() > h
+            };
+            let up: Vec<_> = c.arch.walls.iter().filter(raised).collect();
+            assert!(up.iter().all(|w| w.level == top.id), "{name} {}", c.id);
+            if c.arch.roofs[0].kind == RoofKind::Shed {
+                assert!(!up.is_empty(), "{name} {}", c.id);
+            }
+            // b01 and b09 ask for a gable roof: shed until PR 5.7, and the answer says so.
+            let pitched =
+                p.brief.roof.as_ref().is_some_and(|w| {
+                    matches!(w.value.kind, RoofWishKind::Gable | RoofWishKind::Hip)
+                });
+            assert_eq!(c.roof_later, pitched, "{name} {}", c.id);
+            if pitched {
+                assert_eq!(c.arch.roofs[0].kind, RoofKind::Shed);
+                assert!(c
+                    .explain
+                    .contains(&sikkatu_verify::plan::plan_texts().roof_later));
+            }
         }
     }
 }
@@ -116,7 +155,7 @@ fn the_same_seed_gives_the_same_bytes() {
     // its data changes them: the new value goes here in the same PR.
     assert_eq!(
         sha256_hex(a.as_bytes()).as_str(),
-        "91eb6d1433d2598c48d175aa6905b411b3f91527158cec5eb614a4a9f5b5d882",
+        "ac459c5bac575e70347e9e0a3d6ffe5e4ce2c1d3628b049cfbb30cb3a43ab06d",
         "the variants of b01 with seed 1 changed"
     );
     let other = Options {

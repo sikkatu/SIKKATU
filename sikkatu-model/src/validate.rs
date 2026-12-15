@@ -531,6 +531,14 @@ fn check_refs(p: &Project, elems: &[Elem], out: &mut Vec<Issue>) {
 
 fn check_ranges(p: &Project, out: &mut Vec<Issue>) {
     check_brief_ranges(&p.brief, out);
+    for (i, t) in p.lib.opening_types.iter().enumerate() {
+        if t.kind == crate::model::OpeningKind::Door
+            && t.operation == Some(crate::model::Operation::Fixed)
+        {
+            let at = format!("/lib/opening_types/{i}/operation");
+            out.push(schema(&[t.id.as_str()], &at, "a door is not fixed"));
+        }
+    }
     let site = &p.site;
     let sides = site.boundary.as_ref().map(|b| b.value.len());
     if let Some(u) = &site.utm_origin {
@@ -739,6 +747,9 @@ fn check_sizes(p: &Project, out: &mut Vec<Issue>) {
         s.positive(o.id.as_str(), "width_mm", o.width_mm.0.into());
         s.positive(o.id.as_str(), "height_mm", o.height_mm.0.into());
         s.not_negative(o.id.as_str(), "sill_mm", o.sill_mm.0.into());
+        if let Some(d) = o.depth_mm {
+            s.positive(o.id.as_str(), "depth_mm", d.0.into());
+        }
     }
     for x in &p.arch.spaces {
         if x.net_area_m2.0 <= 0.0 {
@@ -751,6 +762,9 @@ fn check_sizes(p: &Project, out: &mut Vec<Issue>) {
     }
     for w in &p.arch.walls {
         s.positive(w.id.as_str(), "height_mm", w.height_mm.0.into());
+        if let Some(h) = w.height_b_mm {
+            s.positive(w.id.as_str(), "height_b_mm", h.0.into());
+        }
         s.positive(w.id.as_str(), "length", len2(w.a, w.b));
     }
     for o in &p.arch.openings {
@@ -779,6 +793,9 @@ fn check_sizes(p: &Project, out: &mut Vec<Issue>) {
     }
     for r in &p.arch.roofs {
         s.not_negative(r.id.as_str(), "overhang_mm", r.overhang_mm.0.into());
+        if let Some(t) = r.thickness_mm {
+            s.positive(r.id.as_str(), "thickness_mm", t.0.into());
+        }
     }
     let st = &p.structure;
     for c in &st.columns {
@@ -842,12 +859,21 @@ fn check_levels(p: &Project, out: &mut Vec<Issue>) {
     }
     let by_id: BTreeMap<&str, &Level> = p.levels.iter().map(|l| (l.id.as_str(), l)).collect();
     let tol = i128::from(tolerances().closure_mm);
+    // A wall of the highest storey under a roof may rise above the storey to the
+    // underside of a slope (a wall under the high edge of a shed roof).
+    let under_roof =
+        |w: &crate::Wall| !p.arch.roofs.is_empty() && lv.last().is_some_and(|l| l.id == w.level);
     for w in &p.arch.walls {
         if let Some(l) = by_id.get(w.level.as_str()) {
-            if i128::from(w.height_mm.0) > i128::from(l.height_mm.0) + tol {
+            let (field, h) = if w.height_b().0 > w.height_mm.0 {
+                ("height_b_mm", w.height_b().0)
+            } else {
+                ("height_mm", w.height_mm.0)
+            };
+            if i128::from(h) > i128::from(l.height_mm.0) + tol && !under_roof(w) {
                 let detail = format!(
-                    "{}.height_mm = {} > {}.height_mm = {}",
-                    w.id, w.height_mm.0, l.id, l.height_mm.0
+                    "{}.{field} = {} > {}.height_mm = {}",
+                    w.id, h, l.id, l.height_mm.0
                 );
                 out.push(issue(
                     Code::LevelOrder,
@@ -967,10 +993,12 @@ fn check_openings(p: &Project, out: &mut Vec<Issue>) {
         if o.sill_mm.0 < 0 {
             problems.push(format!("sill_mm = {} < 0", o.sill_mm.0));
         }
-        if o.head_mm > w.height_mm {
+        if o.head_mm > w.least_height() {
             problems.push(format!(
                 "head_mm = {} > {}.height_mm = {}",
-                o.head_mm.0, w.id, w.height_mm.0
+                o.head_mm.0,
+                w.id,
+                w.least_height().0
             ));
         }
         if !problems.is_empty() {

@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! The writer: the model as an IFC4 file (`openbim-ifc` 0.42.0), lengths in millimetres.
 //!
-//! Spatial structure, geometry, materials, property sets and relationships are written
-//! with the schema-checked `EntityBuilder`; the building elements with
-//! `ifc_occurrence::create`, which also checks the `PredefinedType`. The STEP header has
+//! Spatial structure, geometry, materials, property sets, relationships, the types of
+//! the doors and windows and the doors and windows themselves (which carry their
+//! overall size) are written with the schema-checked `EntityBuilder`; the other
+//! building elements with `ifc_occurrence::create`, which also checks the
+//! `PredefinedType`. The STEP header has
 //! no clock: its time is `meta.updated_at`. Placements and bodies use only `+ - * /` and
 //! `sqrt` on `f64`, which round the same on every machine, so one model gives the same
 //! bytes on x86_64 and on aarch64 (S-IFC). Elements are written in the order of their
@@ -16,8 +18,9 @@ use ifc::occurrence::{create, OccurrenceDraft};
 use ifc::schema::Schema;
 use ifc::{Codec, EntityBuilder, EntityId, Model, StepCodec, Transaction, Value};
 use sikkatu_model::{
-    Column, Footing, FootingKind, GrdId, Level, LvlId, MatId, Node, Opening, OpeningKind, Origin,
-    Pile, Project, Roof, SecId, Slab, Space, Stair, StairKind, Wall, WtpId, Xy,
+    catalog, Column, Footing, FootingKind, GrdId, Jamb, Level, LvlId, MatId, Node, Opening,
+    OpeningKind, OpeningType, Operation, Origin, Pile, Project, Roof, SecId, Slab, Space, Stair,
+    StairHand, StairKind, StairStart, SwingSide, Wall, WtpId, Xy,
 };
 
 use crate::ifc_map::{self as map, by_number, guid, CommonSet, Prop};
@@ -155,6 +158,8 @@ struct Writer<'p> {
     associations: BTreeMap<String, (EntityId, Vec<EntityId>)>,
     /// Elements by their common property set.
     commons: BTreeMap<String, (CommonSet, Vec<EntityId>)>,
+    /// Doors and windows by their type (`otp` and the way it opens).
+    fill_types: BTreeMap<String, (EntityId, Vec<EntityId>)>,
 }
 
 impl<'p> Writer<'p> {
@@ -191,6 +196,7 @@ impl<'p> Writer<'p> {
             materials: BTreeMap::new(),
             associations: BTreeMap::new(),
             commons: BTreeMap::new(),
+            fill_types: BTreeMap::new(),
         };
         w.origin = w.point3([0.0, 0.0, 0.0]);
         w.ident = w.ent("IfcAxis2Placement3D", vec![("Location", r(w.origin))]);
@@ -822,6 +828,17 @@ impl<'p> Writer<'p> {
                 ],
             );
         }
+        let fill_types = std::mem::take(&mut self.fill_types);
+        for (key, (ty, elements)) in &fill_types {
+            self.ent(
+                "IfcRelDefinesByType",
+                vec![
+                    ("GlobalId", t(&self.gid(&["type", key]))),
+                    ("RelatedObjects", refs(elements)),
+                    ("RelatingType", r(*ty)),
+                ],
+            );
+        }
         let commons = std::mem::take(&mut self.commons);
         for (key, (set, elements)) in &commons {
             let props: Vec<EntityId> = set
@@ -924,8 +941,22 @@ impl<'p> Writer<'p> {
         let mut solids = Vec::new();
         for piece in &pieces {
             let run = piece.to_mm - piece.from_mm;
-            let profile = self.rect(piece.from_mm + run / 2.0, 0.0, run, thickness, None);
-            solids.push(self.extrude(profile, mm(piece.height_mm), None));
+            if piece.height_mm == piece.height_to_mm {
+                let profile = self.rect(piece.from_mm + run / 2.0, 0.0, run, thickness, None);
+                solids.push(self.extrude(profile, mm(piece.height_mm), None));
+            } else {
+                // A sloping top: the side of the piece in the vertical plane of the axis,
+                // swept across the thickness (local X along the axis, local Y up).
+                let side = [
+                    [piece.from_mm, 0.0],
+                    [piece.to_mm, 0.0],
+                    [piece.to_mm, mm(piece.height_to_mm)],
+                    [piece.from_mm, mm(piece.height_mm)],
+                ];
+                let pos = self.axis([0.0, thickness / 2.0, 0.0], Some([0.0, -1.0, 0.0]), Some(X));
+                let profile = self.outline(&side, &[]);
+                solids.push(self.extrude(profile, thickness, Some(pos)));
+            }
         }
         let body = self.rep(self.body_ctx, "Body", "SweptSolid", &solids);
         let shape = self.shape(&[axis, body]);
@@ -989,23 +1020,73 @@ impl<'p> Writer<'p> {
                 ("RelatedOpeningElement", r(void)),
             ],
         );
-        let fill_pl = self.place(Some(place), [0.0; 3], None, None);
-        let depth = mm(map::fill_depth(o.kind, t_mm as i64));
+        let ty = self
+            .p
+            .lib
+            .opening_types
+            .iter()
+            .find(|x| x.id == o.opening_type);
+        let Some(ty) = self.need(ty, || format!("{}: no opening type", o.id.as_str())) else {
+            return;
+        };
+        let op = ty.operation_or_default();
+        // A leaf that opens to the right of the wall gets the frame turned round, so it
+        // opens towards +y as IFC draws it; its hinges then are at the low x when they
+        // are at the jamb nearer `b`.
+        let (turned, hinge_low) = match (o.kind, op) {
+            (OpeningKind::Door, Operation::Hinged) => {
+                let sw = o.swing_or_default();
+                let turned = sw.side == SwingSide::Right;
+                (turned, (sw.hinge == Jamb::A) != turned)
+            }
+            _ => (false, true),
+        };
+        let fill_pl = if turned {
+            self.place(
+                Some(place),
+                [width, 0.0, 0.0],
+                Some(UP),
+                Some([-1.0, 0.0, 0.0]),
+            )
+        } else {
+            self.place(Some(place), [0.0; 3], None, None)
+        };
+        // The frame is as deep as its type, not deeper than the wall.
+        let depth = mm(ty.depth_or_default().0.min(t_mm as i64));
         let profile = self.rect(width / 2.0, 0.0, width, depth, None);
         let solid = self.extrude(profile, height, None);
         let body = self.body(&[solid]);
-        let (kind, predefined, pset) = match o.kind {
-            OpeningKind::Door => (table::IFCDOOR, "DOOR", "Pset_DoorCommon"),
-            OpeningKind::Window => (table::IFCWINDOW, "WINDOW", "Pset_WindowCommon"),
+        let gid = self.gid(&[o.id.as_str()]);
+        let mut attrs = vec![
+            ("GlobalId", t(&gid)),
+            ("Name", t(o.id.as_str())),
+            ("ObjectPlacement", r(fill_pl)),
+            ("Representation", r(body)),
+            ("OverallHeight", f(height)),
+            ("OverallWidth", f(width)),
+        ];
+        let (entity, pset, scheme, user) = match o.kind {
+            OpeningKind::Door => {
+                let operation = map::door_operation(op, o.width_mm.0, hinge_low);
+                attrs.push(("PredefinedType", en("DOOR")));
+                attrs.push(("OperationType", en(operation)));
+                ("IfcDoor", "Pset_DoorCommon", operation, None)
+            }
+            OpeningKind::Window => {
+                let (partitioning, user) = map::window_partitioning(op, o.width_mm.0);
+                attrs.push(("PredefinedType", en("WINDOW")));
+                attrs.push(("PartitioningType", en(partitioning)));
+                if let Some(u) = user {
+                    attrs.push(("UserDefinedPartitioningType", t(u)));
+                }
+                ("IfcWindow", "Pset_WindowCommon", partitioning, user)
+            }
         };
-        let e = self.occ(
-            kind,
-            &self.gid(&[o.id.as_str()]),
-            predefined,
-            o.id.as_str(),
-            fill_pl,
-            Some(body),
-        );
+        let e = self.ent(entity, attrs);
+        let type_key = self.fill_type(ty, scheme, user);
+        if let Some(x) = self.fill_types.get_mut(&type_key) {
+            x.1.push(e);
+        }
         self.ent(
             "IfcRelFillsElement",
             vec![
@@ -1020,6 +1101,79 @@ impl<'p> Writer<'p> {
             e,
         );
         self.contain(w.level.as_str(), e);
+    }
+
+    /// The `IfcDoorType` or `IfcWindowType` of an opening type that opens by `scheme`
+    /// (`OperationType` of a door, `PartitioningType` of a window): written on first use,
+    /// with the panels of a door and the material of the frame; its key.
+    fn fill_type(&mut self, ty: &OpeningType, scheme: &str, user: Option<&str>) -> String {
+        let key = format!("{} {scheme}", ty.id.as_str());
+        if self.fill_types.contains_key(&key) {
+            return key;
+        }
+        let gid = self.gid(&[ty.id.as_str(), scheme]);
+        let e = match ty.kind {
+            OpeningKind::Door => {
+                let panels: Vec<EntityId> = map::door_panels(scheme)
+                    .into_iter()
+                    .map(|(position, operation, width)| {
+                        let mut attrs = vec![
+                            (
+                                "GlobalId",
+                                t(&self.gid(&[ty.id.as_str(), scheme, "panel", position])),
+                            ),
+                            ("PanelOperation", en(operation)),
+                            ("PanelPosition", en(position)),
+                        ];
+                        if let Some(w) = width {
+                            attrs.push(("PanelWidth", f(w)));
+                        }
+                        self.ent("IfcDoorPanelProperties", attrs)
+                    })
+                    .collect();
+                self.ent(
+                    "IfcDoorType",
+                    vec![
+                        ("GlobalId", t(&gid)),
+                        ("Name", t(&ty.name)),
+                        ("HasPropertySets", refs(&panels)),
+                        ("Tag", t(ty.id.as_str())),
+                        ("PredefinedType", en("DOOR")),
+                        ("OperationType", en(scheme)),
+                    ],
+                )
+            }
+            OpeningKind::Window => {
+                let mut attrs = vec![
+                    ("GlobalId", t(&gid)),
+                    ("Name", t(&ty.name)),
+                    ("Tag", t(ty.id.as_str())),
+                    ("PredefinedType", en("WINDOW")),
+                    ("PartitioningType", en(scheme)),
+                ];
+                if let Some(u) = user {
+                    attrs.push(("UserDefinedPartitioningType", t(u)));
+                }
+                self.ent("IfcWindowType", attrs)
+            }
+        };
+        let material = ty.material_or_default();
+        let (name, category) = map::opening_material(material);
+        let mkey = format!("frame {category}");
+        let m = match self.materials.get(&mkey) {
+            Some(&m) => m,
+            None => {
+                let m = self.ent(
+                    "IfcMaterial",
+                    vec![("Name", t(name)), ("Category", t(category))],
+                );
+                self.materials.insert(mkey.clone(), m);
+                m
+            }
+        };
+        self.associate(mkey, m, e);
+        self.fill_types.insert(key.clone(), (e, Vec::new()));
+        key
     }
 
     fn slab(&mut self, s: &Slab) {
@@ -1292,7 +1446,7 @@ impl<'p> Writer<'p> {
     }
 
     /// The roof on the top level; each plane a slab `ROOF` inside it, its points the
-    /// underside, swept `ROOF_PLANE_MM` along the normal that points up.
+    /// underside, swept the thickness of the roof along the normal that points up.
     fn roof(&mut self, roof: &Roof) {
         let top = self
             .p
@@ -1362,7 +1516,7 @@ impl<'p> Writer<'p> {
                 .collect();
             let spl = self.place(Some(place), o, Some(n), Some(u));
             let profile = self.outline(&local, &[]);
-            let solid = self.extrude(profile, mm(map::ROOF_PLANE_MM), None);
+            let solid = self.extrude(profile, mm(roof.thickness_or_default().0), None);
             let body = self.body(&[solid]);
             let n_text = (i + 1).to_string();
             let slab = self.occ(
@@ -1378,10 +1532,12 @@ impl<'p> Writer<'p> {
         self.rel_aggregates(&format!("{} planes", roof.id.as_str()), e, &parts);
     }
 
-    /// The stair in its rectangle: one flight along the long side, or (U-shaped) two
-    /// flights side by side with a landing across the far end. The first flight starts
-    /// at the low corner of the rectangle (proposed: the model does not say where the
-    /// stair starts).
+    /// The stair in its rectangle: the first riser on the side `start`, the flights of
+    /// `catalog::flights`. A straight stair runs its flights in line with a landing as
+    /// long as the stair is wide between each two; a U-shaped one has two flights side
+    /// by side and a landing across the far end. The first flight lies on the `hand`
+    /// side of the rectangle as one faces up it, the second flight of a U-shaped stair
+    /// on the other side.
     fn stair(&mut self, s: &Stair) {
         let (Some(from), Some(to)) = (self.level(&s.from), self.level(&s.to)) else {
             self.fail(format!("{}: no level", s.id.as_str()));
@@ -1390,64 +1546,81 @@ impl<'p> Writer<'p> {
         let Some((pl, _)) = self.storey(s.from.as_str()) else {
             return;
         };
-        let least = match s.kind {
-            StairKind::Straight => 2,
-            StairKind::UShape => 4,
-        };
-        if s.risers < least {
+        let height = to.elevation_mm.0 - from.elevation_mm.0;
+        let flights = catalog::flights(s.kind, s.risers, height);
+        if flights.iter().any(|&n| n < 2) {
             self.fail(format!("{}: {} risers", s.id.as_str(), s.risers));
             return;
         }
-        let rise = mm(to.elevation_mm.0 - from.elevation_mm.0) / f64::from(s.risers);
+        let rise = mm(height) / f64::from(s.risers);
         let tread = mm(s.tread_mm.0);
         let width = mm(s.width_mm.0);
         let [x0, y0] = xy(&s.rect.min);
         let [x1, y1] = xy(&s.rect.max);
-        // Along the long side: `run` is the direction of the first flight, `across` the
-        // side the second flight lies on.
-        let along_x = x1 - x0 >= y1 - y0;
-        let (run, across): ([f64; 3], [f64; 3]) = if along_x { (X, Y) } else { (Y, X) };
-        let (len, side) = if along_x {
-            (x1 - x0, y1 - y0)
-        } else {
-            (y1 - y0, x1 - x0)
+        // `run` up the first flight from the side `start`, `corner` the end of that side
+        // on the right hand; `at(a, b, z)` is `a` up the run and `b` to the left of it.
+        let (run, corner, len, side) = match s.start_or_default() {
+            StairStart::XMin => (X, [x0, y0], x1 - x0, y1 - y0),
+            StairStart::XMax => ([-1.0, 0.0, 0.0], [x1, y1], x1 - x0, y1 - y0),
+            StairStart::YMin => (Y, [x1, y0], y1 - y0, x1 - x0),
+            StairStart::YMax => ([0.0, -1.0, 0.0], [x0, y1], y1 - y0, x1 - x0),
         };
+        let right = cross3(run, UP);
+        let left = [-right[0], -right[1], -right[2]];
         let at = |a: f64, b: f64, z: f64| -> [f64; 3] {
-            if along_x {
-                [x0 + a, y0 + b, z]
-            } else {
-                [x0 + b, y0 + a, z]
-            }
+            [
+                corner[0] + run[0] * a + left[0] * b,
+                corner[1] + run[1] * a + left[1] * b,
+                z,
+            ]
         };
+        let on_right = s.hand_or_default() == StairHand::Right;
+        let waist = mm(map::STAIR_WAIST_MM);
         let mut solids = Vec::new();
         let place = self.place(Some(pl), [0.0; 3], None, None);
+        // A landing: `depth` up the run from `a`, `breadth` to the left from `b`, its top
+        // at `z`.
+        let landing = |w: &mut Self, a: f64, depth: f64, b: f64, breadth: f64, z: f64| {
+            let centre = at(a + depth / 2.0, b + breadth / 2.0, z - waist);
+            let pos = w.axis(centre, Some(UP), Some(run));
+            let profile = w.rect(0.0, 0.0, depth, breadth, None);
+            w.extrude(profile, waist, Some(pos))
+        };
         match s.kind {
             StairKind::Straight => {
-                let n = s.risers;
-                let p = self.flight(at(0.0, 0.0, 0.0), run, across, width, n, rise, tread);
-                solids.push(p);
+                // The flights on the `hand` side of the rectangle.
+                let (b, toward) = if on_right { (0.0, left) } else { (side, right) };
+                let band = if on_right { 0.0 } else { side - width };
+                let (mut a, mut z) = (0.0, 0.0);
+                for (k, &n) in flights.iter().enumerate() {
+                    if k > 0 {
+                        solids.push(landing(self, a, width, band, width, z));
+                        a += width;
+                    }
+                    solids.push(self.flight(at(a, b, z), run, toward, width, n, rise, tread));
+                    a += f64::from(n - 1) * tread;
+                    z += f64::from(n) * rise;
+                }
             }
             StairKind::UShape => {
-                let first = s.risers.div_ceil(2);
-                let second = s.risers - first;
+                let (first, second) = (flights[0], flights[1]);
                 let run1 = f64::from(first - 1) * tread;
                 let landing_z = f64::from(first) * rise;
-                solids.push(self.flight(at(0.0, 0.0, 0.0), run, across, width, first, rise, tread));
+                let (b1, toward1, b2, toward2) = if on_right {
+                    (0.0, left, side, right)
+                } else {
+                    (side, right, 0.0, left)
+                };
+                solids.push(self.flight(at(0.0, b1, 0.0), run, toward1, width, first, rise, tread));
                 // The landing: from the end of the first flight to the far end, across the
                 // whole rectangle.
-                let waist = mm(map::STAIR_WAIST_MM);
-                let depth = len - run1;
-                let centre = at(run1 + depth / 2.0, side / 2.0, landing_z - waist);
-                let pos = self.axis(centre, Some(UP), Some(run));
-                let profile = self.rect(0.0, 0.0, depth, side, None);
-                solids.push(self.extrude(profile, waist, Some(pos)));
+                solids.push(landing(self, run1, len - run1, 0.0, side, landing_z));
                 // The second flight comes back on the other side of the rectangle.
                 let back = [-run[0], -run[1], -run[2]];
-                let start = at(run1, side, landing_z);
                 let p = self.flight(
-                    start,
+                    at(run1, b2, landing_z),
                     back,
-                    [-across[0], -across[1], -across[2]],
+                    toward2,
                     width,
                     second,
                     rise,

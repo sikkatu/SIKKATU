@@ -1,0 +1,140 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! Step 8 of the candidates: the roof over the outline, flat or shed (`data/roof.json`);
+//! a gable or hip roof the brief asks for is shed until PR 5.7 builds them, and the
+//! answer says so. The plane of a roof is its underside: a flat roof lies on the top of
+//! the walls of the highest storey; a shed roof rises across the short side of the
+//! outline from the top of the low wall, the high edge on the side nearest north, by the
+//! slope (the brief's, else the kind's), with the overhang all round. Under a shed roof
+//! the outside walls of the highest storey rise to its underside: the high wall level
+//! with it, the walls along the slope with a slanted top (`height_b_mm`), so no gap is
+//! left under the roof. Heights are whole millimetres; the tangent of the slope comes
+//! from `libm`, so every machine gives the same ones.
+
+use sikkatu_geom::ortho::Rect;
+use sikkatu_model::catalog::roof_rules;
+use sikkatu_model::{Deg, Mm, Project, RofId, Roof, RoofKind, RoofPlane, RoofWishKind, WalId, Xyz};
+use sikkatu_verify::layout::wall_line;
+use sikkatu_verify::plan::levels_in_order;
+
+/// The roof of a variant and the walls it raises: (wall, height at `a`, height at `b`
+/// when it differs).
+#[derive(Clone, Debug)]
+pub struct Built {
+    pub roof: Roof,
+    pub raised: Vec<(WalId, Mm, Option<Mm>)>,
+    /// The brief asked for a pitched roof the generator does not make yet.
+    pub pitched_later: bool,
+}
+
+/// The kind of roof for the brief of `p`, and whether a pitched wish waits for PR 5.7.
+pub fn kind_for(p: &Project) -> (RoofKind, bool) {
+    let r = roof_rules();
+    match p.brief.roof.as_ref().map(|w| w.value.kind) {
+        Some(RoofWishKind::Flat) => (RoofKind::Flat, false),
+        Some(RoofWishKind::Shed) => (RoofKind::Shed, false),
+        Some(RoofWishKind::Gable | RoofWishKind::Hip) => (r.pitched_now, true),
+        Some(RoofWishKind::Any) | None => (r.default_kind, false),
+    }
+}
+
+/// The roof over the outline `fp` of the plan of `p`.
+pub fn place(p: &Project, fp: &Rect) -> Option<Built> {
+    let order = levels_in_order(p);
+    let top = order.last()?;
+    let z_top = top.elevation_mm.0 + top.height_mm.0;
+    let (kind, pitched_later) = kind_for(p);
+    let data = roof_rules().of(kind);
+    let wished = p
+        .brief
+        .roof
+        .as_ref()
+        .and_then(|w| w.value.slope_deg)
+        .map(|d| d.0);
+    let slope = match kind {
+        RoofKind::Flat => 0.0,
+        _ if pitched_later => data.slope_deg,
+        _ => wished.unwrap_or(data.slope_deg),
+    };
+    let o = data.overhang_mm;
+    let id = RofId::new(p.meta.next_id.get("rof").copied().unwrap_or(1).max(1));
+    let (x0, y0, x1, y1) = (fp.x0 - o, fp.y0 - o, fp.x1 + o, fp.y1 + o);
+    let mut raised = Vec::new();
+    let planes = if kind == RoofKind::Flat || slope == 0.0 {
+        vec![RoofPlane {
+            points: vec![
+                Xyz::new(x0, y0, z_top),
+                Xyz::new(x1, y0, z_top),
+                Xyz::new(x1, y1, z_top),
+                Xyz::new(x0, y1, z_top),
+            ],
+        }]
+    } else {
+        let tan = libm::tan(slope / 180.0 * core::f64::consts::PI);
+        // Across the short side; the high edge on the side whose outward normal points
+        // the most to the north (north is +y turned by the angle of the site).
+        let t = p.site.north_angle_deg.as_ref().map_or(0.0, |a| a.value.0) / 180.0
+            * core::f64::consts::PI;
+        let (nx, ny) = (-libm::sin(t), libm::cos(t));
+        let along_y = fp.height() <= fp.width();
+        // The rise runs along `along_y` (y from y0 to y1, or x); `up` true when it rises
+        // toward the larger coordinate.
+        let up = if along_y { ny >= 0.0 } else { nx >= 0.0 };
+        let (lo, hi) = if along_y {
+            (fp.y0, fp.y1)
+        } else {
+            (fp.x0, fp.x1)
+        };
+        let base = if up { lo } else { hi };
+        let z = |c: i64| -> i64 {
+            let d = if up { c - base } else { base - c };
+            z_top + (d as f64 * tan).round() as i64
+        };
+        let pts = if along_y {
+            vec![
+                Xyz::new(x0, y0, z(y0)),
+                Xyz::new(x1, y0, z(y0)),
+                Xyz::new(x1, y1, z(y1)),
+                Xyz::new(x0, y1, z(y1)),
+            ]
+        } else {
+            vec![
+                Xyz::new(x0, y0, z(x0)),
+                Xyz::new(x1, y0, z(x1)),
+                Xyz::new(x1, y1, z(x1)),
+                Xyz::new(x0, y1, z(x0)),
+            ]
+        };
+        // The outside walls of the highest storey up to the underside.
+        for w in p
+            .arch
+            .walls
+            .iter()
+            .filter(|w| w.level == top.id && w.external)
+        {
+            let Some(_) = wall_line(w) else { continue };
+            let at = |q: &sikkatu_model::Xy| if along_y { q.1 .0 } else { q.0 .0 };
+            let (ha, hb) = (
+                z(at(&w.a)) - top.elevation_mm.0,
+                z(at(&w.b)) - top.elevation_mm.0,
+            );
+            if ha == w.height_mm.0 && hb == ha {
+                continue;
+            }
+            raised.push((w.id.clone(), Mm(ha), (hb != ha).then_some(Mm(hb))));
+        }
+        vec![RoofPlane { points: pts }]
+    };
+    Some(Built {
+        roof: Roof {
+            id,
+            kind,
+            slope_deg: Deg(slope),
+            overhang_mm: Mm(o),
+            thickness_mm: Some(Mm(data.thickness_mm)),
+            planes,
+            origin: None,
+        },
+        raised,
+        pitched_later,
+    })
+}

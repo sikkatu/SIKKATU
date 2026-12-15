@@ -1,0 +1,4 @@
+[
+  {"op": "replace", "path": "/arch/openings/13/host", "value": "wal-31"},
+  {"op": "replace", "path": "/arch/openings/13/offset_mm", "value": 1100}
+]

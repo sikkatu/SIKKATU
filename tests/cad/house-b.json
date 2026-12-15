@@ -12,7 +12,7 @@
     ]
   },
   "failures_by_reason": {},
-  "ifc_sha256": "8fc59b5957396c3684780f4779883c4998542377858e1582facb74a9e2feeb44",
+  "ifc_sha256": "6cd663e7b8098808a59cfdefc7e8ac42913e40b88e0647857da2dc83d639522e",
   "mesh_ms": 4,
   "products": [],
   "recorded": true,
@@ -22,6 +22,6 @@
     "failed": 0,
     "ok": 243,
     "products": 243,
-    "triangles": 3080
+    "triangles": 3088
   }
 }

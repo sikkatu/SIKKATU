@@ -1,0 +1,5 @@
+[
+  {"op": "remove", "path": "/arch/openings/6"},
+  {"op": "remove", "path": "/arch/openings/5"},
+  {"op": "remove", "path": "/arch/openings/4"}
+]

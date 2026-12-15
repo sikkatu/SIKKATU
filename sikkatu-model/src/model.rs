@@ -18,7 +18,7 @@ use crate::ids::*;
 use crate::units::{Deg, Mm, Real, Xy, Xyz};
 
 /// The version of the schema this crate reads and writes.
-pub const SCHEMA_VERSION: &str = "1.2.0";
+pub const SCHEMA_VERSION: &str = "1.3.0";
 
 /// The norm package of a new project.
 pub const DEFAULT_NORM_PACKAGE: &str = "sp-ru";
@@ -584,7 +584,10 @@ pub struct WallType {
     pub origin: Option<Origin>,
 }
 
-/// A door or window type.
+/// A door or window type. `material`, `operation` and `depth_mm` (schema 1.3) say what
+/// is ordered: without them a window is an aluminium sliding one and a door a wooden
+/// hinged one, and the depth is that of the way it opens (`fill_depth_mm`). `custom` is
+/// true for a type made to the size of the project rather than taken from a catalogue.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct OpeningType {
@@ -595,7 +598,79 @@ pub struct OpeningType {
     pub height_mm: Mm,
     pub sill_mm: Mm,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub material: Option<OpeningMaterial>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub operation: Option<Operation>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub depth_mm: Option<Mm>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub custom: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub origin: Option<Origin>,
+}
+
+fn is_false(b: &bool) -> bool {
+    !*b
+}
+
+impl OpeningType {
+    /// The material as ordered: the type's, else aluminium for a window and wood for a
+    /// door.
+    pub fn material_or_default(&self) -> OpeningMaterial {
+        self.material.unwrap_or(match self.kind {
+            OpeningKind::Window => OpeningMaterial::Aluminium,
+            OpeningKind::Door => OpeningMaterial::Wood,
+        })
+    }
+
+    /// The way it opens: the type's, else sliding for a window and hinged for a door.
+    pub fn operation_or_default(&self) -> Operation {
+        self.operation.unwrap_or(match self.kind {
+            OpeningKind::Window => Operation::Sliding,
+            OpeningKind::Door => Operation::Hinged,
+        })
+    }
+
+    /// The depth of the frame: the type's, else by the way it opens (`fill_depth_mm`).
+    pub fn depth_or_default(&self) -> Mm {
+        self.depth_mm.unwrap_or(Mm(fill_depth_mm(
+            self.kind,
+            self.operation_or_default(),
+            self.material_or_default(),
+        )))
+    }
+}
+
+/// The usual depth of the frame of a door or a window by the way it opens: fixed and
+/// hinged 75 mm (warm aluminium systems, Alutech W72, Schüco AWS 75), sliding 100 mm
+/// (the ready-made aluminium sliding windows), lift-and-slide 160 mm (Alutech SL160);
+/// a wooden hinged door 74 mm (the bars of its box, GOST 6629-88).
+pub fn fill_depth_mm(kind: OpeningKind, op: Operation, material: OpeningMaterial) -> i64 {
+    match (kind, op, material) {
+        (OpeningKind::Door, Operation::Hinged, OpeningMaterial::Wood) => 74,
+        (_, Operation::Fixed | Operation::Hinged, _) => 75,
+        (_, Operation::Sliding, _) => 100,
+        (_, Operation::LiftSlide, _) => 160,
+    }
+}
+
+/// What a door or window is made of.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum OpeningMaterial {
+    Aluminium,
+    Pvc,
+    Wood,
+}
+
+/// How a door or window opens; a door is never `fixed`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Operation {
+    Fixed,
+    Hinged,
+    Sliding,
+    LiftSlide,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -677,7 +752,9 @@ impl RoomKind {
 }
 
 /// A wall: its axis from `a` to `b` on its level, from the floor up `height_mm`.
-/// In v1 every wall is infill of the frame, so `load_bearing` is false.
+/// In v1 every wall is infill of the frame, so `load_bearing` is false. A wall under a
+/// slope of the roof has a slanted top: `height_mm` at the end `a`, `height_b_mm` at
+/// the end `b` (schema 1.3); without it the top is level.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Wall {
@@ -688,14 +765,29 @@ pub struct Wall {
     #[serde(rename = "type")]
     pub wall_type: WtpId,
     pub height_mm: Mm,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub height_b_mm: Option<Mm>,
     pub external: bool,
     pub load_bearing: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub origin: Option<Origin>,
 }
 
+impl Wall {
+    /// The height at the end `b`.
+    pub fn height_b(&self) -> Mm {
+        self.height_b_mm.unwrap_or(self.height_mm)
+    }
+
+    /// The lower of the heights at the two ends.
+    pub fn least_height(&self) -> Mm {
+        self.height_mm.min(self.height_b())
+    }
+}
+
 /// A door or window in a wall: `offset_mm` from the wall's end `a` along its axis to
-/// the near jamb; sill and head from the floor.
+/// the near jamb; sill and head from the floor. `swing` says how the leaf of a hinged
+/// door opens (schema 1.3); other openings ignore it.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Opening {
@@ -709,11 +801,51 @@ pub struct Opening {
     #[serde(rename = "type")]
     pub opening_type: OtpId,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub swing: Option<Swing>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub origin: Option<Origin>,
 }
 
+impl Opening {
+    /// How the leaf swings: the opening's own, else to the left of the wall with the
+    /// hinges at the jamb nearer `a`.
+    pub fn swing_or_default(&self) -> Swing {
+        self.swing.unwrap_or(Swing {
+            side: SwingSide::Left,
+            hinge: Jamb::A,
+        })
+    }
+}
+
+/// How the leaf of a hinged door opens: `side` is the side of the wall, looking from its
+/// end `a` to `b`, the leaf swings into; `hinge` the jamb the hinges are on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Swing {
+    pub side: SwingSide,
+    pub hinge: Jamb,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SwingSide {
+    Left,
+    Right,
+}
+
+/// A jamb of an opening: the one nearer the wall's end `a` or the one nearer `b`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Jamb {
+    A,
+    B,
+}
+
 /// A stair between two levels inside a rectangle. The riser height is not stored: it
-/// is the storey height divided by `risers`.
+/// is the storey height divided by `risers`. `start` is the side of `rect` at the first
+/// riser and `hand` the side of the first flight as one faces up it (schema 1.3);
+/// without them the stair starts at the lower side of the long axis, first flight on
+/// the right.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Stair {
@@ -726,7 +858,33 @@ pub struct Stair {
     pub tread_mm: Mm,
     pub width_mm: Mm,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start: Option<StairStart>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hand: Option<StairHand>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub origin: Option<Origin>,
+}
+
+impl Stair {
+    /// Where the first riser is: the stair's own side, else the lower side of the long
+    /// axis of `rect`.
+    pub fn start_or_default(&self) -> StairStart {
+        self.start.unwrap_or({
+            let (w, d) = (
+                self.rect.max.0 .0 - self.rect.min.0 .0,
+                self.rect.max.1 .0 - self.rect.min.1 .0,
+            );
+            if w >= d {
+                StairStart::XMin
+            } else {
+                StairStart::YMin
+            }
+        })
+    }
+
+    pub fn hand_or_default(&self) -> StairHand {
+        self.hand.unwrap_or(StairHand::Right)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -734,6 +892,24 @@ pub struct Stair {
 pub enum StairKind {
     Straight,
     UShape,
+}
+
+/// A side of the rectangle of a stair.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum StairStart {
+    XMin,
+    XMax,
+    YMin,
+    YMax,
+}
+
+/// The side of the first flight as one faces up it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum StairHand {
+    Left,
+    Right,
 }
 
 /// An axis-aligned rectangle by its lower-left and upper-right corners.
@@ -744,7 +920,9 @@ pub struct Rect {
     pub max: Xy,
 }
 
-/// A roof: shape and load only; the planes of its slopes with their corners.
+/// A roof: shape and load only; the planes of its slopes with their corners (the
+/// underside), and the thickness of the roof above them (schema 1.3; without it 250 mm,
+/// a pitched roof on rafters).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Roof {
@@ -752,9 +930,20 @@ pub struct Roof {
     pub kind: RoofKind,
     pub slope_deg: Deg,
     pub overhang_mm: Mm,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thickness_mm: Option<Mm>,
     pub planes: Vec<RoofPlane>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub origin: Option<Origin>,
+}
+
+/// The thickness of a roof without one of its own.
+pub const ROOF_THICKNESS_MM: i64 = 250;
+
+impl Roof {
+    pub fn thickness_or_default(&self) -> Mm {
+        self.thickness_mm.unwrap_or(Mm(ROOF_THICKNESS_MM))
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

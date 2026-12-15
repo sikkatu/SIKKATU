@@ -13,17 +13,35 @@
 //! top of the wall lies within its thickness. Where several of them are over one part
 //! of the wall, the lowest underside wins. Decisions are taken on whole millimetres;
 //! only the trim at a column of a wall off the axes of the grid is a fraction.
+//!
+//! A wall with a height of its own at the end `b` (a wall raised under a shed roof) has a
+//! sloping top, the straight line between its two heights; something over it counts
+//! where its underside is under the higher end and its top over the lower one, and the
+//! top of each piece is the lower of that underside and the line, in whole millimetres.
 
 use sikkatu_geom::{Location, Poly, Pt};
 use sikkatu_model::{BeamKind, Level, Node, Project, SecId, Wall};
 
 /// One piece of the body of a wall: from `from_mm` to `to_mm` along the axis, counted
-/// from the end `a`, and `height_mm` up from the floor of its storey.
+/// from the end `a`, `height_mm` up from the floor of its storey at `from_mm` and
+/// `height_to_mm` at `to_mm` (the same but under a sloping top).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Piece {
     pub from_mm: f64,
     pub to_mm: f64,
     pub height_mm: i64,
+    pub height_to_mm: i64,
+}
+
+impl Piece {
+    fn flat(from_mm: f64, to_mm: f64, height_mm: i64) -> Piece {
+        Piece {
+            from_mm,
+            to_mm,
+            height_mm,
+            height_to_mm: height_mm,
+        }
+    }
 }
 
 /// Something over part of the wall: from `from` to `to` along the axis, its underside
@@ -64,10 +82,12 @@ pub fn wall_pieces(p: &Project, w: &Wall) -> Vec<Piece> {
     let b = (w.b.0 .0, w.b.1 .0);
     let (dx, dy) = (b.0 - a.0, b.1 - a.1);
     let len = ((dx * dx + dy * dy) as f64).sqrt();
+    let (ha, hb) = (w.height_mm.0, w.height_b().0);
     let whole = vec![Piece {
         from_mm: 0.0,
         to_mm: len,
-        height_mm: w.height_mm.0,
+        height_mm: ha,
+        height_to_mm: hb,
     }];
     let Some(lvl) = level(p, &w.level) else {
         return whole;
@@ -76,7 +96,9 @@ pub fn wall_pieces(p: &Project, w: &Wall) -> Vec<Piece> {
         return whole;
     }
     let z0 = lvl.elevation_mm.0;
-    let z1 = z0 + w.height_mm.0;
+    // The top of the wall: its highest and its lowest point.
+    let z1 = z0 + ha.max(hb);
+    let z1_low = z0 + ha.min(hb);
 
     // The faces of the columns at the two ends.
     let trim = |end: (i64, i64)| -> f64 {
@@ -120,7 +142,7 @@ pub fn wall_pieces(p: &Project, w: &Wall) -> Vec<Piece> {
             BeamKind::Roof | BeamKind::Lintel => bl.elevation_mm.0 + bl.height_mm.0,
         };
         let bottom = top - depth;
-        if !(bottom > z0 && bottom < z1 && top >= z1) {
+        if !(bottom > z0 && bottom < z1 && top >= z1_low) {
             continue;
         }
         if cross(a, b, na) != 0 || cross(a, b, nb) != 0 {
@@ -139,7 +161,7 @@ pub fn wall_pieces(p: &Project, w: &Wall) -> Vec<Piece> {
         };
         let top = sl.elevation_mm.0;
         let bottom = top - s.thickness_mm.0;
-        if !(bottom > z0 && bottom < z1 && top >= z1) {
+        if !(bottom > z0 && bottom < z1 && top >= z1_low) {
             continue;
         }
         let contour = Poly::new(s.contour.iter().map(|q| Pt::new(q.0 .0, q.1 .0)).collect());
@@ -163,22 +185,81 @@ pub fn wall_pieces(p: &Project, w: &Wall) -> Vec<Piece> {
     }
     cuts.sort_by(f64::total_cmp);
     cuts.dedup();
-    let mut pieces: Vec<Piece> = Vec::new();
-    for pair in cuts.windows(2) {
-        let (u, v) = (pair[0], pair[1]);
-        let top = covers
+    let under = |u: f64, v: f64| -> Option<i64> {
+        covers
             .iter()
             .filter(|c| c.from <= u && c.to >= v)
-            .map(|c| c.bottom)
-            .fold(z1, i64::min);
-        let height_mm = top - z0;
-        match pieces.last_mut() {
-            Some(last) if last.height_mm == height_mm => last.to_mm = v,
-            _ => pieces.push(Piece {
-                from_mm: u,
-                to_mm: v,
-                height_mm,
-            }),
+            .map(|c| c.bottom - z0)
+            .min()
+    };
+    let mut pieces: Vec<Piece> = Vec::new();
+    if ha == hb {
+        for pair in cuts.windows(2) {
+            let (u, v) = (pair[0], pair[1]);
+            let height_mm = under(u, v).map_or(ha, |h| h.min(ha));
+            match pieces.last_mut() {
+                Some(last) if last.height_mm == height_mm => last.to_mm = v,
+                _ => pieces.push(Piece::flat(u, v, height_mm)),
+            }
+        }
+        return pieces;
+    }
+    // A sloping top: the line between the two heights, under the covers.
+    let line = |x: f64| ha as f64 + (hb - ha) as f64 * x / len;
+    let whole_mm = |x: f64| (x + 0.5).floor() as i64;
+    for pair in cuts.windows(2) {
+        let (u, v) = (pair[0], pair[1]);
+        let mut parts: Vec<(f64, f64, Option<i64>)> = Vec::new();
+        match under(u, v) {
+            None => parts.push((u, v, None)),
+            Some(h) => {
+                let (lu, lv) = (line(u), line(v));
+                let hf = h as f64;
+                if (hf - lu) * (hf - lv) < 0.0 {
+                    // The underside crosses the line inside the part.
+                    let x = u + (v - u) * (hf - lu) / (lv - lu);
+                    let (first, second) = if lu < hf {
+                        (None, Some(h))
+                    } else {
+                        (Some(h), None)
+                    };
+                    parts.push((u, x, first));
+                    parts.push((x, v, second));
+                } else if hf <= lu.min(lv) {
+                    parts.push((u, v, Some(h)));
+                } else {
+                    parts.push((u, v, None));
+                }
+            }
+        }
+        for (u, v, flat) in parts {
+            let piece = match flat {
+                Some(h) => Piece::flat(u, v, h),
+                None => Piece {
+                    from_mm: u,
+                    to_mm: v,
+                    height_mm: whole_mm(line(u)),
+                    height_to_mm: whole_mm(line(v)),
+                },
+            };
+            match pieces.last_mut() {
+                Some(last)
+                    if last.height_mm == last.height_to_mm
+                        && piece.height_mm == piece.height_to_mm
+                        && last.height_mm == piece.height_mm =>
+                {
+                    last.to_mm = v
+                }
+                Some(last)
+                    if last.height_mm != last.height_to_mm
+                        && piece.height_mm != piece.height_to_mm
+                        && last.height_to_mm == piece.height_mm =>
+                {
+                    last.to_mm = v;
+                    last.height_to_mm = piece.height_to_mm;
+                }
+                _ => pieces.push(piece),
+            }
         }
     }
     pieces
@@ -203,14 +284,7 @@ mod tests {
         // wal-1: 3000 mm on the axis between two 300 x 300 columns, under a floor
         // beam 200 x 400 at the top of the first storey (3100).
         let w = wall(&p, "wal-1");
-        assert_eq!(
-            wall_pieces(&p, w),
-            [Piece {
-                from_mm: 150.0,
-                to_mm: 2850.0,
-                height_mm: 2700
-            }]
-        );
+        assert_eq!(wall_pieces(&p, w), [Piece::flat(150.0, 2850.0, 2700)]);
         // Every wall of house-a is under a beam and between two columns.
         for w in &p.arch.walls {
             let pieces = wall_pieces(&p, w);
@@ -235,14 +309,7 @@ mod tests {
         let w = wall(&p, "wal-1").clone();
         // Without the beam over wal-1 the slab slb-1 (lvl-2, 130 mm) still holds it.
         beams_on_line_4000(&mut p, None);
-        assert_eq!(
-            wall_pieces(&p, &w),
-            [Piece {
-                from_mm: 150.0,
-                to_mm: 2850.0,
-                height_mm: 2970
-            }]
-        );
+        assert_eq!(wall_pieces(&p, &w), [Piece::flat(150.0, 2850.0, 2970)]);
         // Without the slabs too, the wall keeps the height of the storey.
         p.structure.slabs.clear();
         assert_eq!(wall_pieces(&p, &w)[0].height_mm, 3100);
@@ -257,16 +324,8 @@ mod tests {
         assert_eq!(
             wall_pieces(&q, &long),
             [
-                Piece {
-                    from_mm: 150.0,
-                    to_mm: 3000.0,
-                    height_mm: 2700
-                },
-                Piece {
-                    from_mm: 3000.0,
-                    to_mm: 4000.0,
-                    height_mm: 3100
-                }
+                Piece::flat(150.0, 3000.0, 2700),
+                Piece::flat(3000.0, 4000.0, 3100)
             ]
         );
     }
@@ -276,13 +335,45 @@ mod tests {
         let p = house_a();
         let mut w = wall(&p, "wal-1").clone();
         w.level = sikkatu_model::LvlId::new(9);
+        assert_eq!(wall_pieces(&p, &w), [Piece::flat(0.0, 3000.0, 3100)]);
+    }
+
+    #[test]
+    fn a_wall_under_a_shed_roof_slopes_and_stops_under_a_beam() {
+        let p = house_a();
+        let mut w = wall(&p, "wal-1").clone();
+        // Without anything over it: 3100 at a, 3700 at b over 3000, the line rises
+        // 0.2 mm per mm from the face of the column at 150.
+        let mut bare = p.clone();
+        bare.structure.slabs.clear();
+        beams_on_line_4000(&mut bare, None);
+        w.height_b_mm = Some(sikkatu_model::Mm(3700));
+        assert_eq!(
+            wall_pieces(&bare, &w),
+            [Piece {
+                from_mm: 150.0,
+                to_mm: 2850.0,
+                height_mm: 3130,
+                height_to_mm: 3670
+            }]
+        );
+        // Under the floor beam (underside 2700) the whole top is the beam.
+        assert_eq!(wall_pieces(&p, &w), [Piece::flat(150.0, 2850.0, 2700)]);
+        // From 2500 to 3100 the line meets the underside at 1000: sloping up to it,
+        // flat under the beam after it.
+        w.height_mm = sikkatu_model::Mm(2500);
+        w.height_b_mm = Some(sikkatu_model::Mm(3100));
         assert_eq!(
             wall_pieces(&p, &w),
-            [Piece {
-                from_mm: 0.0,
-                to_mm: 3000.0,
-                height_mm: 3100
-            }]
+            [
+                Piece {
+                    from_mm: 150.0,
+                    to_mm: 1000.0,
+                    height_mm: 2530,
+                    height_to_mm: 2700
+                },
+                Piece::flat(1000.0, 2850.0, 2700)
+            ]
         );
     }
 }

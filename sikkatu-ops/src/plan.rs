@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! `plan.generate {variants?, seed?, zoning?}` (PR 3.4): variants of a plan for the
-//! confirmed brief. The work is `sikkatu-plan`'s; here are the arguments, the gate of the
-//! confirmation and the file of the run.
+//! The operations of the plan: `plan.generate` (PR 3.4), `plan.apply`, `arch.move_wall`,
+//! `arch.resize_room` and `arch.swap_rooms` (PR 3.5). The work is `sikkatu-plan`'s; here
+//! are the arguments, the gates and the files.
 //!
+//! `plan.generate {variants?, seed?, zoning?}`: variants of a plan for the confirmed
+//! brief.
 //! The brief must be confirmed as it stands: the hash of its current summary equals
 //! `brief.confirmed.summary_hash`, else `op-failed` with `brief-not-confirmed` and the
 //! hash to show. `project.json` does not change; the variants go to
@@ -11,7 +13,24 @@
 //! error is `op-failed` with `plan-no-candidate`, its finding and `data.report`: what
 //! stood in the way and what to relax. A zoning that names a room or a storey the brief
 //! does not have is `bad-args`.
+//!
+//! `plan.apply {run, candidate}` writes a variant of a run into `levels`, `grid`, `lib`
+//! and `arch` in one change: the file of the run becomes a blob before the line is
+//! journaled, so the line repeats the same bytes. A run made for another brief or plot
+//! (`brief_hash`, `site_hash`) is refused (`op-failed`, `plan-run-stale`). The elements
+//! take numbers from the counters of the model as they stand (a second variant applied
+//! never reuses the numbers of the first), the rooms of the program keep theirs, every
+//! element gets the origin of the line, `arch.derived_from` the hash of the brief. A
+//! frame and loads built on the plan it replaces are taken away: they name its elements,
+//! and `struct.derive` builds them again (phase 4). Additive on an empty architecture,
+//! destructive otherwise.
+//!
+//! `arch.move_wall {id, offset_mm}`, `arch.resize_room {id, width_mm?, depth_mm?}` and
+//! `arch.swap_rooms {a, b}` change the plan in place (`sikkatu_plan::edit`); the checks
+//! of the transaction and the check of the plan roll back an edit that leaves an error
+//! the model did not have (`rolled-back`). Elements they add take the origin of the line.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::Write;
 
@@ -19,11 +38,16 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sikkatu_brief::summary_hash;
-use sikkatu_model::{content_hash, sha256_hex, to_canonical, Project};
+use sikkatu_model::{
+    content_hash, sha256_hex, to_canonical, Arch, GridAxis, Issue, Level, Material, OpeningType,
+    Origin, Project, Severity, Sha256Hex, SpcId, WalId, WallType,
+};
+use sikkatu_plan::edit::{move_wall, resize_room, swap_rooms, EditError};
 use sikkatu_plan::zoning::Zoning;
 use sikkatu_plan::{generate, Failure, Options};
 
 use crate::call::{CallCode, CallError};
+use crate::inputs::{get_blob, put_blob};
 use crate::journal::Effect;
 use crate::ops::op_failed;
 use crate::registry::{
@@ -151,17 +175,522 @@ fn plan_generate(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value
     }
 }
 
+// ---------------------------------------------------------------- plan.apply
+
+/// `plan.apply {run, candidate}`.
+#[derive(Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PlanApplyArgs {
+    /// The run of `plan.generate`: `plan-` and twelve hex digits.
+    pub run: String,
+    /// The variant of the run: `c1` to `c5`.
+    pub candidate: String,
+    /// The file of the run, kept as a blob before the line is journaled.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blob: Option<Sha256Hex>,
+}
+
+impl Args for PlanApplyArgs {
+    fn check(&self) -> Result<(), ArgsError> {
+        let run_ok = self.run.len() == 17
+            && self.run.starts_with("plan-")
+            && self.run[5..]
+                .chars()
+                .all(|c| c.is_ascii_digit() || ('a'..='f').contains(&c));
+        if !run_ok {
+            return Err(ArgsError::new("/run", "arg-invalid"));
+        }
+        let c = self.candidate.as_bytes();
+        if !(c.len() == 2 && c[0] == b'c' && (b'1'..=b'5').contains(&c[1])) {
+            return Err(ArgsError::new("/candidate", "arg-invalid"));
+        }
+        Ok(())
+    }
+}
+
+/// The file of the run becomes a blob named in the arguments.
+fn prepare_apply(args: &Value, root: &std::path::Path) -> Result<Value, CallError> {
+    let mut a: PlanApplyArgs = typed(args)?;
+    if a.blob.is_none() {
+        let path = root.join("runs").join(&a.run).join("candidates.json");
+        let bytes = fs::read(&path)
+            .map_err(|_| op_failed("plan.apply", "plan-run-missing", &[("run", a.run.clone())]))?;
+        a.blob = Some(put_blob(root, &bytes)?);
+    }
+    serde_json::to_value(a).map_err(internal)
+}
+
+/// The architecture is not empty: applying replaces it.
+fn replaces(model: &Project, _: &Value) -> bool {
+    !(model.arch.spaces.is_empty() && model.arch.walls.is_empty())
+}
+
+#[derive(Deserialize)]
+struct RunFile {
+    brief_hash: Sha256Hex,
+    site_hash: Sha256Hex,
+    candidates: Vec<RunCandidate>,
+}
+
+#[derive(Deserialize)]
+struct RunLib {
+    materials: Vec<Material>,
+    wall_types: Vec<WallType>,
+    opening_types: Vec<OpeningType>,
+}
+
+#[derive(Deserialize)]
+struct RunCandidate {
+    id: String,
+    levels: Vec<Level>,
+    grid: Vec<GridAxis>,
+    lib: RunLib,
+    arch: Arch,
+}
+
+/// Old number -> new number for the ids of one prefix of a variant.
+type Renumber = BTreeMap<String, String>;
+
+fn renumber<'a>(
+    model: &mut Project,
+    prefix: &str,
+    ids: impl Iterator<Item = &'a str>,
+    keep: &dyn Fn(&str) -> bool,
+) -> Renumber {
+    let mut list: Vec<&str> = ids.collect();
+    list.sort_by_key(|s| sikkatu_model::split_id(s).map_or(u64::MAX, |(_, n)| n));
+    let mut map = Renumber::new();
+    for id in list {
+        if keep(id) {
+            map.insert(id.to_string(), id.to_string());
+            continue;
+        }
+        let n = model.meta.next_id.entry(prefix.to_string()).or_insert(1);
+        let v = (*n).max(1);
+        *n = v + 1;
+        map.insert(id.to_string(), format!("{prefix}-{v}"));
+    }
+    map
+}
+
+fn mapped<T: Serialize + serde::de::DeserializeOwned>(
+    v: &T,
+    maps: &BTreeMap<&str, Renumber>,
+) -> Result<T, CallError> {
+    // Every string that is an id of a renumbered prefix takes its new number.
+    fn walk(v: &mut Value, maps: &BTreeMap<&str, Renumber>) {
+        match v {
+            Value::String(s) => {
+                if let Some((prefix, _)) = sikkatu_model::split_id(s) {
+                    if let Some(new) = maps.get(prefix).and_then(|m| m.get(s.as_str())) {
+                        *s = new.clone();
+                    }
+                }
+            }
+            Value::Array(a) => a.iter_mut().for_each(|x| walk(x, maps)),
+            Value::Object(o) => o.values_mut().for_each(|x| walk(x, maps)),
+            _ => {}
+        }
+    }
+    let mut j = serde_json::to_value(v).map_err(internal)?;
+    walk(&mut j, maps);
+    serde_json::from_value(j).map_err(internal)
+}
+
+/// Every element without an origin takes the origin of line `seq` and rule `rule`.
+pub fn stamp(model: &mut Project, seq: u64, rule: &str) {
+    let o = || Some(Origin::new(seq, rule));
+    macro_rules! set {
+        ($list:expr) => {
+            for x in $list.iter_mut().filter(|x| x.origin.is_none()) {
+                x.origin = o();
+            }
+        };
+    }
+    set!(model.levels);
+    set!(model.grid);
+    set!(model.lib.materials);
+    set!(model.lib.wall_types);
+    set!(model.lib.opening_types);
+    set!(model.arch.spaces);
+    set!(model.arch.walls);
+    set!(model.arch.openings);
+    set!(model.arch.stairs);
+    set!(model.arch.roofs);
+}
+
+fn plan_apply(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
+    let a: PlanApplyArgs = typed(args)?;
+    let op = "plan.apply";
+    let blob = a
+        .blob
+        .clone()
+        .ok_or_else(|| op_failed(op, "plan-run-missing", &[("run", a.run.clone())]))?;
+    let bytes = get_blob(op, ctx.root, &blob)?;
+    let file: RunFile = serde_json::from_slice(&bytes)
+        .map_err(|_| op_failed(op, "plan-run-missing", &[("run", a.run.clone())]))?;
+    let brief_now = content_hash(&model.brief).map_err(internal)?;
+    let site_now = content_hash(&model.site).map_err(internal)?;
+    if file.brief_hash != brief_now || file.site_hash != site_now {
+        return Err(op_failed(op, "plan-run-stale", &[("run", a.run.clone())])
+            .data("brief_changed", json!(file.brief_hash != brief_now))
+            .data("site_changed", json!(file.site_hash != site_now)));
+    }
+    let Some(c) = file.candidates.into_iter().find(|c| c.id == a.candidate) else {
+        return Err(ArgsError::new("/candidate", "plan-candidate-missing").into_call_error(op));
+    };
+    // New numbers from the counters of the model; storeys it has and the rooms of the
+    // program keep theirs.
+    let have_levels: Vec<String> = model.levels.iter().map(|l| l.id.to_string()).collect();
+    let program: Vec<String> = model
+        .brief
+        .program
+        .iter()
+        .map(|r| r.id.to_string())
+        .collect();
+    let mut maps: BTreeMap<&str, Renumber> = BTreeMap::new();
+    let keep_level = |id: &str| have_levels.iter().any(|x| x == id);
+    let keep_room = |id: &str| program.iter().any(|x| x == id);
+    let never = |_: &str| false;
+    let lv = renumber(
+        model,
+        "lvl",
+        c.levels.iter().map(|l| l.id.as_str()),
+        &keep_level,
+    );
+    maps.insert("lvl", lv);
+    let sp = renumber(
+        model,
+        "spc",
+        c.arch.spaces.iter().map(|s| s.id.as_str()),
+        &keep_room,
+    );
+    maps.insert("spc", sp);
+    let gr = renumber(model, "grd", c.grid.iter().map(|g| g.id.as_str()), &never);
+    maps.insert("grd", gr);
+    // A material the model already has (the same but for its id) is used, not copied.
+    let mut reuse = Renumber::new();
+    for m in &c.lib.materials {
+        let same = |e: &Material| {
+            let mut x = m.clone();
+            x.id = e.id.clone();
+            x.origin = e.origin.clone();
+            &x == e
+        };
+        if let Some(e) = model.lib.materials.iter().find(|e| same(e)) {
+            reuse.insert(m.id.to_string(), e.id.to_string());
+        }
+    }
+    let fresh = |id: &str| !reuse.contains_key(id);
+    let new_mats: Vec<Material> = c
+        .lib
+        .materials
+        .iter()
+        .filter(|m| fresh(m.id.as_str()))
+        .cloned()
+        .collect();
+    let mut ma = renumber(model, "mat", new_mats.iter().map(|m| m.id.as_str()), &never);
+    ma.extend(reuse.clone());
+    maps.insert("mat", ma);
+    let wt = renumber(
+        model,
+        "wtp",
+        c.lib.wall_types.iter().map(|t| t.id.as_str()),
+        &never,
+    );
+    maps.insert("wtp", wt);
+    let ot = renumber(
+        model,
+        "otp",
+        c.lib.opening_types.iter().map(|t| t.id.as_str()),
+        &never,
+    );
+    maps.insert("otp", ot);
+    let wa = renumber(
+        model,
+        "wal",
+        c.arch.walls.iter().map(|w| w.id.as_str()),
+        &never,
+    );
+    maps.insert("wal", wa);
+    let on = renumber(
+        model,
+        "opn",
+        c.arch.openings.iter().map(|o| o.id.as_str()),
+        &never,
+    );
+    maps.insert("opn", on);
+    let st = renumber(
+        model,
+        "str",
+        c.arch.stairs.iter().map(|s| s.id.as_str()),
+        &never,
+    );
+    maps.insert("str", st);
+    let ro = renumber(
+        model,
+        "rof",
+        c.arch.roofs.iter().map(|r| r.id.as_str()),
+        &never,
+    );
+    maps.insert("rof", ro);
+    let levels: Vec<Level> = mapped(&c.levels, &maps)?;
+    let grid: Vec<GridAxis> = mapped(&c.grid, &maps)?;
+    let materials: Vec<Material> = mapped(&new_mats, &maps)?;
+    let wall_types: Vec<WallType> = mapped(&c.lib.wall_types, &maps)?;
+    let opening_types: Vec<OpeningType> = mapped(&c.lib.opening_types, &maps)?;
+    let mut arch: Arch = mapped(&c.arch, &maps)?;
+    arch.derived_from = Some(brief_now);
+    // The frame and loads of the plan this one replaces name its elements: they go.
+    let st = &model.structure;
+    let had_frame = !(st.columns.is_empty()
+        && st.beams.is_empty()
+        && st.slabs.is_empty()
+        && st.footings.is_empty()
+        && st.piles.is_empty());
+    if had_frame {
+        model.structure = Default::default();
+        model.loads = Default::default();
+    }
+    model.levels = levels;
+    model.grid = grid;
+    model.arch = Default::default();
+    // Types nothing names any more go; the new ones come in.
+    model.lib.wall_types.clear();
+    model.lib.opening_types.clear();
+    model.lib.materials.extend(materials);
+    model.lib.wall_types.extend(wall_types);
+    model.lib.opening_types.extend(opening_types);
+    for x in model.levels.iter_mut() {
+        x.origin = None;
+    }
+    for x in arch.spaces.iter_mut() {
+        x.origin = None;
+    }
+    model.arch = arch;
+    // Counters above every number in use.
+    for (prefix, n) in [
+        ("lvl", model.levels.iter().map(|x| x.id.number()).max()),
+        ("grd", model.grid.iter().map(|x| x.id.number()).max()),
+        ("spc", model.arch.spaces.iter().map(|x| x.id.number()).max()),
+    ] {
+        if let Some(n) = n {
+            let e = model.meta.next_id.entry(prefix.to_string()).or_insert(1);
+            *e = (*e).max(n + 1);
+        }
+    }
+    stamp(model, ctx.seq, "plan.apply");
+    model.normalize();
+    let count =
+        |k: sikkatu_model::OpeningKind| model.arch.openings.iter().filter(|o| o.kind == k).count();
+    Ok(json!({
+        "run": a.run,
+        "candidate": a.candidate,
+        "levels": model.levels.len(),
+        "rooms": model.arch.spaces.len(),
+        "walls": model.arch.walls.len(),
+        "doors": count(sikkatu_model::OpeningKind::Door),
+        "windows": count(sikkatu_model::OpeningKind::Window),
+        "stairs": model.arch.stairs.len(),
+        "roofs": model.arch.roofs.len(),
+        "frame_removed": had_frame,
+    }))
+}
+
+// ---------------------------------------------------------------- local edits
+
+fn edit_error(op: &str, e: EditError) -> CallError {
+    ArgsError::new(e.path, e.reason).into_call_error(op)
+}
+
+/// The check of the plan judges an edit the way the transaction judges the model: an
+/// error of the plan it did not have before rolls the edit back (`rolled-back`).
+fn plan_guard(op: &str, before: &Project, after: &Project) -> Result<(), CallError> {
+    let key = |i: &Issue| (i.code, i.ids.clone());
+    let errors = |p: &Project| -> Vec<Issue> {
+        sikkatu_verify::plan_issues(p)
+            .0
+            .into_iter()
+            .filter(|i| i.severity == Severity::Error)
+            .collect()
+    };
+    let old: Vec<_> = errors(before).iter().map(key).collect();
+    let fresh: Vec<Issue> = errors(after)
+        .into_iter()
+        .filter(|i| !old.contains(&key(i)))
+        .collect();
+    if fresh.is_empty() {
+        return Ok(());
+    }
+    Err(
+        CallError::with_reason(CallCode::RolledBack, "checks-error", &[("op", op.into())])
+            .issues(fresh),
+    )
+}
+
+/// `arch.move_wall {id, offset_mm}`.
+#[derive(Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MoveWallArgs {
+    /// The wall, `wal-N`.
+    pub id: WalId,
+    /// Across the wall, a multiple of the lattice: toward larger x for a wall along y,
+    /// toward larger y for a wall along x.
+    pub offset_mm: i64,
+}
+
+impl Args for MoveWallArgs {}
+
+fn arch_move_wall(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
+    let a: MoveWallArgs = typed(args)?;
+    let op = "arch.move_wall";
+    if !model.arch.walls.iter().any(|w| w.id == a.id) {
+        return Err(ArgsError::new("/id", "id-unknown")
+            .into_call_error(op)
+            .data("id", json!(a.id.as_str())));
+    }
+    let before = model.clone();
+    move_wall(model, &a.id, a.offset_mm).map_err(|e| edit_error(op, e))?;
+    plan_guard(op, &before, model)?;
+    stamp(model, ctx.seq, op);
+    Ok(json!({"id": a.id.as_str(), "offset_mm": a.offset_mm}))
+}
+
+/// `arch.resize_room {id, width_mm?, depth_mm?}`.
+#[derive(Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ResizeRoomArgs {
+    /// The room, `spc-N`, a rectangle.
+    pub id: SpcId,
+    /// The new size along x by the axes of its walls.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub width_mm: Option<i64>,
+    /// The new size along y by the axes of its walls.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub depth_mm: Option<i64>,
+}
+
+impl Args for ResizeRoomArgs {
+    fn check(&self) -> Result<(), ArgsError> {
+        if self.width_mm.is_none() && self.depth_mm.is_none() {
+            return Err(ArgsError::new("/width_mm", "arg-missing"));
+        }
+        Ok(())
+    }
+}
+
+fn arch_resize_room(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
+    let a: ResizeRoomArgs = typed(args)?;
+    let op = "arch.resize_room";
+    if !model.arch.spaces.iter().any(|s| s.id == a.id) {
+        return Err(ArgsError::new("/id", "id-unknown")
+            .into_call_error(op)
+            .data("id", json!(a.id.as_str())));
+    }
+    let before = model.clone();
+    resize_room(model, &a.id, a.width_mm, a.depth_mm).map_err(|e| edit_error(op, e))?;
+    plan_guard(op, &before, model)?;
+    stamp(model, ctx.seq, op);
+    let s = model
+        .arch
+        .spaces
+        .iter()
+        .find(|s| s.id == a.id)
+        .expect("there");
+    Ok(json!({"id": a.id.as_str(), "net_area_m2": s.net_area_m2.0}))
+}
+
+/// `arch.swap_rooms {a, b}`.
+#[derive(Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SwapRoomsArgs {
+    /// A room, `spc-N`.
+    pub a: SpcId,
+    /// The other room.
+    pub b: SpcId,
+}
+
+impl Args for SwapRoomsArgs {}
+
+fn arch_swap_rooms(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
+    let x: SwapRoomsArgs = typed(args)?;
+    let op = "arch.swap_rooms";
+    for (id, path) in [(&x.a, "/a"), (&x.b, "/b")] {
+        if !model.arch.spaces.iter().any(|s| &s.id == id) {
+            return Err(ArgsError::new(path, "id-unknown")
+                .into_call_error(op)
+                .data("id", json!(id.as_str())));
+        }
+    }
+    let russian = sikkatu_plan::zoning::russian(model.arch.spaces.iter().map(|s| s.name.clone()));
+    let before = model.clone();
+    swap_rooms(model, &x.a, &x.b, russian).map_err(|e| edit_error(op, e))?;
+    plan_guard(op, &before, model)?;
+    stamp(model, ctx.seq, op);
+    Ok(json!({"a": x.a.as_str(), "b": x.b.as_str(), "openings": model.arch.openings.len()}))
+}
+
 /// The operations of the plan, in the order of the catalog.
 pub fn ops() -> Vec<OpDef> {
-    vec![OpDef {
-        name: "plan.generate",
-        effect: EffectRule::Fixed(Effect::Additive),
-        llm: LlmUse::Optional,
-        agent: true,
-        phase: 3,
-        kind: Kind::Write(plan_generate),
-        args: parse_args::<PlanGenerateArgs>,
-        schema: schema_of::<PlanGenerateArgs>,
-        prepare: None,
-    }]
+    vec![
+        OpDef {
+            name: "plan.generate",
+            effect: EffectRule::Fixed(Effect::Additive),
+            llm: LlmUse::Optional,
+            agent: true,
+            phase: 3,
+            kind: Kind::Write(plan_generate),
+            args: parse_args::<PlanGenerateArgs>,
+            schema: schema_of::<PlanGenerateArgs>,
+            prepare: None,
+        },
+        OpDef {
+            name: "plan.apply",
+            effect: EffectRule::ByState {
+                low: Effect::Additive,
+                high: Effect::Destructive,
+                raised: replaces,
+            },
+            llm: LlmUse::None,
+            agent: true,
+            phase: 3,
+            kind: Kind::Write(plan_apply),
+            args: parse_args::<PlanApplyArgs>,
+            schema: schema_of::<PlanApplyArgs>,
+            prepare: Some(prepare_apply),
+        },
+        OpDef {
+            name: "arch.move_wall",
+            effect: EffectRule::Fixed(Effect::Destructive),
+            llm: LlmUse::None,
+            agent: true,
+            phase: 3,
+            kind: Kind::Write(arch_move_wall),
+            args: parse_args::<MoveWallArgs>,
+            schema: schema_of::<MoveWallArgs>,
+            prepare: None,
+        },
+        OpDef {
+            name: "arch.resize_room",
+            effect: EffectRule::Fixed(Effect::Destructive),
+            llm: LlmUse::None,
+            agent: true,
+            phase: 3,
+            kind: Kind::Write(arch_resize_room),
+            args: parse_args::<ResizeRoomArgs>,
+            schema: schema_of::<ResizeRoomArgs>,
+            prepare: None,
+        },
+        OpDef {
+            name: "arch.swap_rooms",
+            effect: EffectRule::Fixed(Effect::Destructive),
+            llm: LlmUse::None,
+            agent: true,
+            phase: 3,
+            kind: Kind::Write(arch_swap_rooms),
+            args: parse_args::<SwapRoomsArgs>,
+            schema: schema_of::<SwapRoomsArgs>,
+            prepare: None,
+        },
+    ]
 }

@@ -48,8 +48,10 @@ jobs:
         run: cargo xtask ifc-golden
       - name: cargo xtask brief-golden (PR 3.2)
         run: cargo xtask brief-golden
-      - name: cargo xtask refs-check --pr 3.4 (the sets of the PRs in work, as tests/acceptance.tsv writes it)
-        run: cargo xtask refs-check --pr 3.4
+      - name: cargo xtask plan-golden (PR 3.5)
+        run: cargo xtask plan-golden
+      - name: cargo xtask refs-check --pr 3.5 (the sets of the PRs in work, as tests/acceptance.tsv writes it)
+        run: cargo xtask refs-check --pr 3.5
 
   # S-IFC (PR 0.4): the probe built and tested on x86_64 with the rustc of
   # rust-toolchain.toml (openbim-ifc needs 1.99 or newer); sha256 of the five

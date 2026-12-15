@@ -124,7 +124,7 @@ fn export_writes_the_release() {
     let v = r.result.unwrap();
     assert_eq!(
         v["checks_run"],
-        json!(["schema", "input", "plan", "export"])
+        json!(["schema", "input", "plan", "stale-plan", "export"])
     );
     assert_eq!(v["issues"], json!([]));
     assert!(v["stats"]["ifc_products"].as_f64().unwrap() > 100.0);
@@ -340,7 +340,7 @@ fn export_mesh_checks_the_release_through_cadtool() {
     let v = r.result.unwrap();
     assert_eq!(
         v["checks_run"],
-        json!(["schema", "input", "plan", "export", "mesh"])
+        json!(["schema", "input", "plan", "stale-plan", "export", "mesh"])
     );
     assert_eq!(v["stats"]["mesh_products"], 189.0);
     assert!(!dir.join("out.tmp").exists());

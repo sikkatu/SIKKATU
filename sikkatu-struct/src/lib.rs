@@ -15,7 +15,7 @@ pub fn rules() -> FrameRules {
     frame_rules()
 }
 
-/// The columns, the spans and the columns inside rooms of the lowest storey of a plan.
+/// The columns, the spans and the columns inside rooms of any storey of a plan.
 pub fn derive_frame(levels: &[Level], grid: &[GridAxis], arch: &Arch) -> Frame {
     light_frame(levels, grid, arch, &frame_rules())
 }

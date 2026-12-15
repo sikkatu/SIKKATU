@@ -15,7 +15,7 @@ use std::sync::OnceLock;
 
 use serde::Deserialize;
 
-use crate::model::{ProgramRoom, RoomKind};
+use crate::model::{ProgramRoom, RoomKind, StairKind};
 
 /// One kind of room of `data/room_kinds.json`.
 #[derive(Clone, Debug, Deserialize)]
@@ -104,24 +104,37 @@ pub struct HallRule {
     /// hall nor a corridor.
     pub from_rooms: usize,
     pub share: Shares,
+    /// With four rooms or more to enter, the hall may take up to this share of the floor
+    /// to run through the storey as a corridor.
+    pub corridor_share: f64,
 }
 
-/// The numbers of a stair the room of the stair must hold (`data/plan_rules.json`).
+/// The numbers of the stairs the generator builds (`data/stairs.json`), within the
+/// rules of the norm package that the check `plan` holds a stair to.
 #[derive(Clone, Debug, Deserialize)]
 pub struct StairRule {
     pub riser_max_mm: i64,
     pub tread_min_mm: i64,
     pub tread_step_mm: i64,
+    /// The step of a person: `2 riser + tread` within these, for comfort.
     pub step_rule_mm: [i64; 2],
+    /// Rise over tread at most.
+    pub slope_max: f64,
+    /// A flight rises at most this much; a landing then.
     pub flight_rise_max_mm: i64,
+    /// Risers of a flight at most; of a stair of one flight.
+    pub flight_risers_max: u32,
+    pub flight_risers_max_single: u32,
     pub flight_width_mm: i64,
+    /// Between the two flights of a U-shaped stair.
     pub gap_mm: i64,
     pub target_m2: f64,
     pub max_m2: f64,
 }
 
-/// `data/plan_rules.json`.
-#[derive(Clone, Debug, Deserialize)]
+/// The rules of a plan: `data/plan_rules.json` with the thicknesses of the walls the
+/// generator builds (`data/walls.json`) and the numbers of a stair (`data/stairs.json`).
+#[derive(Clone, Debug)]
 pub struct PlanRules {
     pub lattice_mm: i64,
     pub storey_height_mm: i64,
@@ -138,6 +151,36 @@ pub struct PlanRules {
     pub circulation_kinds: Vec<RoomKind>,
     pub public_kinds: Vec<RoomKind>,
     pub private_kinds: Vec<RoomKind>,
+    pub hub_kinds: Vec<RoomKind>,
+    pub entered_from: Vec<EnteredFrom>,
+}
+
+/// A room of `kind` may be entered from a room of one of the kinds `from` that one does
+/// not pass through (a pantry from the kitchen, a dressing room from the bedroom).
+#[derive(Clone, Debug, Deserialize)]
+pub struct EnteredFrom {
+    pub kind: RoomKind,
+    pub from: Vec<RoomKind>,
+}
+
+#[derive(Deserialize)]
+struct PlanRulesFile {
+    #[allow(dead_code)]
+    note: String,
+    lattice_mm: i64,
+    storey_height_mm: i64,
+    open_space_share: f64,
+    off_target_share: f64,
+    door_mm: i64,
+    room_aspect_ok: f64,
+    circulation_max_share: f64,
+    hall: HallRule,
+    open_kinds: Vec<RoomKind>,
+    circulation_kinds: Vec<RoomKind>,
+    public_kinds: Vec<RoomKind>,
+    private_kinds: Vec<RoomKind>,
+    hub_kinds: Vec<RoomKind>,
+    entered_from: Vec<EnteredFrom>,
 }
 
 impl PlanRules {
@@ -149,49 +192,117 @@ impl PlanRules {
     pub fn is_circulation(&self, k: RoomKind) -> bool {
         self.circulation_kinds.contains(&k)
     }
+
+    /// A room one passes through: doors lead out of it, a stair opens into it.
+    pub fn is_hub(&self, k: RoomKind) -> bool {
+        self.hub_kinds.contains(&k)
+    }
+
+    /// A room the way to other rooms may run through: a hub, a hall, a corridor, a
+    /// stair, a terrace or a carport. Every other room is entered from one of them, never
+    /// through a bedroom, a bathroom or a kitchen; but for the rooms of
+    /// [`PlanRules::enters_from`] and an ensuite bathroom from its bedroom.
+    pub fn is_transit(&self, k: RoomKind) -> bool {
+        self.is_hub(k) || self.is_circulation(k) || self.is_open(k)
+    }
+
+    /// A room of kind `to` may be entered from a room of kind `from` that one does not
+    /// pass through (`entered_from` of `data/plan_rules.json`).
+    pub fn enters_from(&self, from: RoomKind, to: RoomKind) -> bool {
+        self.entered_from
+            .iter()
+            .any(|e| e.kind == to && e.from.contains(&from))
+    }
 }
 
 /// The rules of a plan, read once.
 pub fn plan_rules() -> &'static PlanRules {
     static R: OnceLock<PlanRules> = OnceLock::new();
     R.get_or_init(|| {
-        serde_json::from_str(include_str!("../../data/plan_rules.json"))
-            .expect("data/plan_rules.json holds the rules of a plan")
+        let f: PlanRulesFile = serde_json::from_str(include_str!("../../data/plan_rules.json"))
+            .expect("data/plan_rules.json holds the rules of a plan");
+        let walls = crate::catalog::wall_data();
+        let thick = |key: &str| {
+            walls
+                .types
+                .iter()
+                .find(|t| t.key == key)
+                .map(|t| t.thickness_mm)
+                .unwrap_or_else(|| panic!("data/walls.json has no type {key}"))
+        };
+        PlanRules {
+            lattice_mm: f.lattice_mm,
+            storey_height_mm: f.storey_height_mm,
+            wall_external_mm: thick("external"),
+            wall_internal_mm: thick("internal"),
+            open_space_share: f.open_space_share,
+            off_target_share: f.off_target_share,
+            door_mm: f.door_mm,
+            room_aspect_ok: f.room_aspect_ok,
+            circulation_max_share: f.circulation_max_share,
+            hall: f.hall,
+            stair: stair_rules().clone(),
+            open_kinds: f.open_kinds,
+            circulation_kinds: f.circulation_kinds,
+            public_kinds: f.public_kinds,
+            private_kinds: f.private_kinds,
+            hub_kinds: f.hub_kinds,
+            entered_from: f.entered_from,
+        }
+    })
+}
+
+/// The numbers of a stair, read once.
+pub fn stair_rules() -> &'static StairRule {
+    #[derive(Deserialize)]
+    struct File {
+        #[allow(dead_code)]
+        note: String,
+        #[serde(flatten)]
+        rule: StairRule,
+    }
+    static R: OnceLock<StairRule> = OnceLock::new();
+    R.get_or_init(|| {
+        let f: File = serde_json::from_str(include_str!("../../data/stairs.json"))
+            .expect("data/stairs.json holds the numbers of a stair");
+        f.rule
     })
 }
 
 /// The sizes a room of a stair must hold for a storey of `height_mm`: the straight
 /// stair with a landing halfway and the U-shaped one, each as (short side, long side) by
-/// the inner faces, and the tread. Risers: the height over the highest riser, rounded
-/// up; the tread is the smallest multiple of the step from the shortest tread that keeps
-/// 2·riser + tread inside the rule, checked in whole numbers as `600 n <= 2 H + b n <=
-/// 640 n`. A flight rises at most `flight_rise_max_mm`; a landing is as long as the
-/// flight is wide.
+/// the inner faces, and the tread. Risers: the fewest from the height over the highest
+/// riser up; the tread is the smallest multiple of the step from the shortest tread that
+/// keeps 2·riser + tread inside the rule, checked in whole numbers as `600 n <= 2 H + b n
+/// <= 640 n`, and the stair no steeper than `slope_max`. The flights by
+/// [`crate::catalog::flights`]; a landing is as long as the flight is wide.
 pub fn stair_shapes(height_mm: i64) -> StairShapes {
-    let s = &plan_rules().stair;
-    let n = (height_mm + s.riser_max_mm - 1) / s.riser_max_mm;
+    let s = stair_rules();
+    // The fewest risers no higher than the most, with a tread of the step of a person
+    // (2 rise + tread within the rule) no shorter than the least and not steeper than
+    // the slope; whole millimetres: the tread in steps.
+    let mut n = ((height_mm + s.riser_max_mm - 1) / s.riser_max_mm).max(1);
     let mut b = s.tread_min_mm;
-    while !(s.step_rule_mm[0] * n <= 2 * height_mm + b * n
-        && 2 * height_mm + b * n <= s.step_rule_mm[1] * n)
-    {
-        b += s.tread_step_mm;
-        if b > 1000 {
-            break;
+    'risers: for _ in 0..40 {
+        b = s.tread_min_mm;
+        while 2 * height_mm + b * n <= s.step_rule_mm[1] * n {
+            let steep = height_mm as f64 > s.slope_max * (b * n) as f64;
+            if s.step_rule_mm[0] * n <= 2 * height_mm + b * n && !steep {
+                break 'risers;
+            }
+            b += s.tread_step_mm;
         }
+        n += 1;
     }
-    let flights = ((height_mm + s.flight_rise_max_mm - 1) / s.flight_rise_max_mm).max(1);
-    let treads = n - flights;
     let w = s.flight_width_mm;
-    let landings = flights - 1;
-    let straight = (w, treads * b + landings * w);
-    // Two flights side by side; the longer one sets the length.
-    let half = (treads + 1) / 2;
-    let u_shape = (2 * w + s.gap_mm, half * b + w);
+    let ext = |k| crate::catalog::stair_extent(k, n as u32, b, w, height_mm);
+    let (straight_len, straight_w) = ext(StairKind::Straight);
+    let (u_len, u_w) = ext(StairKind::UShape);
     StairShapes {
         risers: n,
         tread_mm: b,
-        straight,
-        u_shape,
+        straight: (straight_w, straight_len),
+        u_shape: (u_w, u_len),
     }
 }
 
@@ -205,11 +316,14 @@ pub struct StairShapes {
 }
 
 impl StairShapes {
-    /// A room of `a` by `b` (inner faces) holds one of the two stairs.
+    /// A room of `a` by `b` (inner faces) holds one of the two stairs and leaves no
+    /// more than a landing of the flight's width at each end of it: the room of a stair
+    /// is not a corridor.
     pub fn fits(&self, a: i64, b: i64) -> bool {
         let (s, l) = (a.min(b), a.max(b));
-        (s >= self.straight.0 && l >= self.straight.1)
-            || (s >= self.u_shape.0 && l >= self.u_shape.1)
+        let spare = 3 * self.straight.0;
+        (s >= self.straight.0 && l >= self.straight.1 && l <= self.straight.1 + spare)
+            || (s >= self.u_shape.0 && l >= self.u_shape.1 && l <= self.u_shape.1 + spare)
     }
 
     /// The smaller of the two areas, m².
@@ -295,15 +409,20 @@ mod tests {
 
     #[test]
     fn a_stair_of_3200() {
-        // 19 risers of 168.4 mm; 2 x 168.4 + 250 is below 600, so the tread is 265.
+        // 16 risers of 200 mm leave 2 x 200 + 250 over 640: 17 risers of 188.2 mm,
+        // 2 x 188.2 + 250 = 626.5 within the step of a person, the tread 250 (not steeper
+        // than 1:1.25).
         let s = stair_shapes(3200);
-        assert_eq!((s.risers, s.tread_mm), (19, 265));
-        // Over 3 m: two flights and a landing; 17 treads.
-        assert_eq!(s.straight, (1000, 17 * 265 + 1000));
-        assert_eq!(s.u_shape, (2100, 9 * 265 + 1000));
-        assert!(s.fits(2100, 3400) && s.fits(5600, 1000) && !s.fits(1900, 3400));
+        assert_eq!((s.risers, s.tread_mm), (17, 250));
+        // Over 3 m: two flights of 9 and 8 risers and a landing; 15 treads.
+        assert_eq!(s.straight, (900, 15 * 250 + 900));
+        assert_eq!(s.u_shape, (1900, 8 * 250 + 900));
+        assert!(s.fits(1900, 3000) && s.fits(5600, 900) && !s.fits(1800, 3400));
+        // A strip along a whole house is a corridor, not the room of a stair.
+        assert!(!s.fits(1200, 8000) && s.fits(1200, 7300));
         // A storey under 3 m has one flight.
         let low = stair_shapes(2800);
+        assert_eq!((low.risers, low.tread_mm), (15, 250));
         assert_eq!(low.straight.1, (low.risers - 1) * low.tread_mm);
     }
 
