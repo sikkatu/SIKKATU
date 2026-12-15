@@ -22,6 +22,7 @@ use sikkatu_model::{
 use crate::cad::{CadView, MeshCheck};
 use crate::check::{Check, CheckCtx, CheckReport, Scope};
 use crate::export::ExportCheck;
+use crate::input::InputCheck;
 use crate::rules::RulePack;
 use crate::schema::{SchemaCheck, SCHEMA};
 
@@ -135,6 +136,7 @@ impl Suite {
         S.get_or_init(|| {
             Suite::new(vec![
                 Box::new(SchemaCheck),
+                Box::new(InputCheck),
                 Box::new(ExportCheck),
                 Box::new(MeshCheck),
             ])

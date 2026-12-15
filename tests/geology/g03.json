@@ -1,0 +1,199 @@
+{
+  "schema": "sikkatu-geology/2",
+  "report": {
+    "id": "g03",
+    "lab": "the laboratory of th-geo-01",
+    "date": "2025-02-18",
+    "site_text": "BH-1 of th-geo-01, placed by hand",
+    "engineer": "(removed)",
+    "licence": "(removed)",
+    "file": "inputs/geology/report.pdf"
+  },
+  "boreholes": [
+    {
+      "id": "bh-1",
+      "x_mm": 4000,
+      "y_mm": 6000,
+      "ground_z_mm": 0,
+      "end_mm": 6000,
+      "samples": [
+        {
+          "from_mm": 1000,
+          "to_mm": 1450,
+          "method": "ss",
+          "uscs": "CL",
+          "n": 50,
+          "w_pct": 18.9,
+          "ll_pct": null,
+          "pl_pct": null,
+          "gamma_kn_m3": 20.0,
+          "uc_pocket_kpa": null,
+          "src": {
+            "page": 52,
+            "quote": "1.00 - 1.45 CL 18.9 2.04 50"
+          }
+        },
+        {
+          "from_mm": 1500,
+          "to_mm": 1950,
+          "method": "ss",
+          "uscs": "CL",
+          "n": 50,
+          "w_pct": 21.0,
+          "ll_pct": 42.4,
+          "pl_pct": 20.8,
+          "gamma_kn_m3": 20.0,
+          "uc_pocket_kpa": null,
+          "src": {
+            "page": 52,
+            "quote": "1.50 - 1.95 CL 42.4 20.8 21.6 21.0 2.04 >50.0 50"
+          }
+        },
+        {
+          "from_mm": 2000,
+          "to_mm": 2450,
+          "method": "ss",
+          "uscs": "CL",
+          "n": 67,
+          "w_pct": 18.0,
+          "ll_pct": null,
+          "pl_pct": null,
+          "gamma_kn_m3": 21.4,
+          "uc_pocket_kpa": null,
+          "src": {
+            "page": 52,
+            "quote": "2.00 - 2.45 CL 18.0 2.18 67"
+          }
+        },
+        {
+          "from_mm": 2500,
+          "to_mm": 2950,
+          "method": "ss",
+          "uscs": "CL",
+          "n": 50,
+          "pen_mm": 152,
+          "w_pct": 17.6,
+          "ll_pct": 38.9,
+          "pl_pct": 22.5,
+          "gamma_kn_m3": 21.2,
+          "uc_pocket_kpa": null,
+          "src": {
+            "page": 52,
+            "quote": "2.50 - 2.95 CL 38.9 22.5 16.4 17.6 2.16 >50.0 50/6''"
+          }
+        },
+        {
+          "from_mm": 3000,
+          "to_mm": 3450,
+          "method": "ss",
+          "uscs": "CL",
+          "n": 58,
+          "w_pct": 19.4,
+          "ll_pct": null,
+          "pl_pct": null,
+          "gamma_kn_m3": 20.6,
+          "uc_pocket_kpa": null,
+          "src": {
+            "page": 52,
+            "quote": "3.00 - 3.45 CL 19.4 2.10 58"
+          }
+        },
+        {
+          "from_mm": 4500,
+          "to_mm": 4950,
+          "method": "ss",
+          "uscs": "CL",
+          "n": 50,
+          "pen_mm": 152,
+          "w_pct": 20.9,
+          "ll_pct": 36.6,
+          "pl_pct": 22.7,
+          "gamma_kn_m3": 21.3,
+          "uc_pocket_kpa": null,
+          "src": {
+            "page": 52,
+            "quote": "4.50 - 4.95 CL 36.6 22.7 13.9 20.9 2.17 >50.0 50/6''"
+          }
+        },
+        {
+          "from_mm": 6000,
+          "to_mm": 6450,
+          "method": "ss",
+          "uscs": "CL",
+          "n": 50,
+          "pen_mm": 102,
+          "w_pct": 18.2,
+          "ll_pct": null,
+          "pl_pct": null,
+          "gamma_kn_m3": 21.4,
+          "uc_pocket_kpa": null,
+          "src": {
+            "page": 52,
+            "quote": "6.00 - 6.45 CL 18.2 2.18 50/4''"
+          }
+        }
+      ]
+    }
+  ],
+  "piles": [
+    {
+      "borehole": "bh-1",
+      "install": "driven",
+      "friction_from_mm": 1500,
+      "fs_t_per_m": [
+        {
+          "from_mm": 1500,
+          "to_mm": 3000,
+          "v": 19.95
+        },
+        {
+          "from_mm": 3000,
+          "to_mm": 4500,
+          "v": 23.14
+        },
+        {
+          "from_mm": 4500,
+          "to_mm": 6000,
+          "v": 27.93
+        }
+      ],
+      "qb_t_m2": [
+        {
+          "tip_mm": 4000,
+          "v": 347
+        },
+        {
+          "tip_mm": 5000,
+          "v": 419
+        }
+      ],
+      "fs_options": [
+        2.5,
+        3.0
+      ],
+      "concrete_t_m3": 2.4,
+      "src": {
+        "page": 11,
+        "quote": "Compression Driven Pile Calculation for BH – 1"
+      }
+    }
+  ],
+  "shallow": [
+    {
+      "borehole": "bh-1",
+      "depth_mm": 1500,
+      "qa_t_m2": 30.19,
+      "fs": 5.0,
+      "src": {
+        "page": 35,
+        "quote": "1.50 30.19"
+      }
+    }
+  ],
+  "recommendations": [
+    {
+      "text": "It is recommended to primarily use spread foundations. If driven piles are necessary, it is advisable to use Pre-Bored method to install the pile tips without causing damage.",
+      "page": 39
+    }
+  ]
+}

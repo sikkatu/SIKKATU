@@ -96,7 +96,13 @@ fn bad_fixtures() {
         let patch: Value = serde_json::from_str(&std::fs::read_to_string(&f).unwrap()).unwrap();
         let mut doc = base.clone();
         patch::apply_patch(&mut doc, &patch).unwrap_or_else(|e| panic!("{name}: {e}"));
-        let issues = validate_text(&serde_json::to_string_pretty(&doc).unwrap());
+        let text = serde_json::to_string_pretty(&doc).unwrap();
+        let mut issues = validate_text(&text);
+        // A sample of the inputs is a valid model whose inputs are wrong.
+        if issues.is_empty() {
+            let model = sikkatu_model::from_json_str(&text).unwrap();
+            issues = sikkatu_model::input::input_issues(&model);
+        }
         let codes: BTreeSet<Code> = issues.iter().map(|i| i.code).collect();
         assert_eq!(codes, BTreeSet::from([code]), "{name}: {issues:#?}");
         for i in &issues {

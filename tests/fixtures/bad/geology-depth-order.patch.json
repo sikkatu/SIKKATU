@@ -1,0 +1,4 @@
+[
+  {"op": "replace", "path": "/geology/boreholes/0/samples/1/from_mm", "value": 900},
+  {"op": "replace", "path": "/geology/boreholes/0/samples/1/to_mm", "value": 1350}
+]

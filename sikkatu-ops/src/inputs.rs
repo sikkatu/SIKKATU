@@ -1,0 +1,509 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! The operations of the sketch and the boreholes (PR 3.3): `sketch.read`, `sketch.add`,
+//! `sketch.render` and `geology.import`. The work is `sikkatu-brief`'s; here are the
+//! arguments, the files and the codes.
+//!
+//! A file of the user is named by its path inside `inputs/` of the project (never
+//! `inputs/local/`, which holds keys, nor `inputs/blobs/`), by the hash of a blob
+//! already in `inputs/blobs/`, or (`geology.import`) given as `data`. Before the call is
+//! journaled its bytes are kept in `inputs/blobs/<sha256>` and the arguments name that
+//! blob, so repeating the line reads the same bytes whatever happened to the file since
+//! (a dry run reads the file and keeps nothing).
+//!
+//! A sketch or a borehole file with an error writes nothing: `op-failed` with
+//! `sketch-invalid` or `geology-invalid` and the findings in `error.issues`; warnings
+//! go with the facts in `findings`.
+
+use std::fs;
+use std::io::Write;
+use std::path::{Component, Path, PathBuf};
+
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use sikkatu_brief::geology::{self, Place};
+use sikkatu_brief::missing;
+use sikkatu_brief::sketch::{self, Item};
+use sikkatu_model::{sha256_hex, Issue, Project, Severity, Sha256Hex};
+
+use crate::call::{CallCode, CallError};
+use crate::journal::Effect;
+use crate::ops::op_failed;
+use crate::registry::{
+    parse_args, schema_of, typed, Args, ArgsError, EffectRule, Kind, LlmUse, OpCtx, OpDef,
+};
+
+/// The largest sketch, bytes.
+pub const DXF_MAX: u64 = 20 * 1024 * 1024;
+/// The largest borehole file, bytes.
+pub const GEOLOGY_MAX: u64 = 4 * 1024 * 1024;
+/// The most objects one `sketch.add` draws.
+pub const ITEMS_MAX: usize = 500;
+/// The sketch `sketch.add` draws on.
+pub const SKETCH_FILE: &str = "inputs/sketch.dxf";
+/// What `sketch.render` writes.
+pub const READBACK_FILE: &str = "inputs/sketch.readback.dxf";
+
+fn internal(e: impl std::fmt::Display) -> CallError {
+    CallError::new(CallCode::Internal, &[("reason", e.to_string())])
+}
+
+/// A path of a file of the user: relative, inside `inputs/`, not in `inputs/local/` or
+/// `inputs/blobs/`, plain names only, at most 200 bytes.
+pub fn input_path(file: &str) -> Result<PathBuf, ArgsError> {
+    let bad = || ArgsError::new("/file", "file-path");
+    if file.len() > 200 || file.contains('\\') {
+        return Err(bad());
+    }
+    let p = Path::new(file);
+    let parts: Vec<&str> = p
+        .components()
+        .map(|c| match c {
+            Component::Normal(s) => s.to_str().ok_or(()),
+            _ => Err(()),
+        })
+        .collect::<Result<_, _>>()
+        .map_err(|()| bad())?;
+    if parts.len() < 2 || parts[0] != "inputs" || matches!(parts[1], "local" | "blobs") {
+        return Err(bad());
+    }
+    Ok(p.to_path_buf())
+}
+
+fn blob_path(root: &Path, sha: &Sha256Hex) -> PathBuf {
+    root.join("inputs").join("blobs").join(sha.as_str())
+}
+
+/// Keeps `bytes` in `inputs/blobs/<sha256>`; the name is their hash.
+pub fn put_blob(root: &Path, bytes: &[u8]) -> Result<Sha256Hex, CallError> {
+    let sha = sha256_hex(bytes);
+    let path = blob_path(root, &sha);
+    if path.exists() {
+        return Ok(sha);
+    }
+    let dir = root.join("inputs").join("blobs");
+    fs::create_dir_all(&dir).map_err(internal)?;
+    let tmp = dir.join(format!("{}.tmp", sha.as_str()));
+    let mut f = fs::File::create(&tmp).map_err(internal)?;
+    f.write_all(bytes)
+        .and_then(|()| f.sync_all())
+        .map_err(internal)?;
+    fs::rename(&tmp, &path).map_err(internal)?;
+    Ok(sha)
+}
+
+/// The bytes of a blob, checked against its name.
+pub fn get_blob(op: &str, root: &Path, sha: &Sha256Hex) -> Result<Vec<u8>, CallError> {
+    let missing = || op_failed(op, "blob-missing", &[("blob", sha.as_str().to_string())]);
+    let bytes = fs::read(blob_path(root, sha)).map_err(|_| missing())?;
+    if sha256_hex(&bytes) != *sha {
+        return Err(missing());
+    }
+    Ok(bytes)
+}
+
+/// The bytes of a file of the project, at most `max`.
+fn read_input(op: &str, root: &Path, file: &str, max: u64) -> Result<Vec<u8>, CallError> {
+    let path = root.join(input_path(file).map_err(|e| e.into_call_error(op))?);
+    let meta = fs::metadata(&path)
+        .map_err(|_| op_failed(op, "file-missing", &[("file", file.to_string())]))?;
+    if !meta.is_file() {
+        return Err(op_failed(op, "file-missing", &[("file", file.to_string())]));
+    }
+    if meta.len() > max {
+        return Err(op_failed(
+            op,
+            "file-too-big",
+            &[("file", file.to_string()), ("max", max.to_string())],
+        ));
+    }
+    fs::read(&path).map_err(internal)
+}
+
+/// The bytes of a call: the blob when named, else the file.
+fn load(
+    op: &str,
+    ctx: &OpCtx,
+    file: Option<&str>,
+    blob: Option<&Sha256Hex>,
+    max: u64,
+) -> Result<Vec<u8>, CallError> {
+    match (blob, file) {
+        (Some(sha), _) => get_blob(op, ctx.root, sha),
+        (None, Some(f)) => read_input(op, ctx.root, f, max),
+        (None, None) => Err(ArgsError::new("/file", "arg-missing").into_call_error(op)),
+    }
+}
+
+/// The name a fact gives the file: the path, or the blob.
+fn file_name(file: Option<&str>, blob: Option<&Sha256Hex>) -> String {
+    match (file, blob) {
+        (Some(f), _) => f.to_string(),
+        (None, Some(sha)) => format!("inputs/blobs/{}", sha.as_str()),
+        (None, None) => String::new(),
+    }
+}
+
+fn errors_of(found: &[Issue]) -> bool {
+    found.iter().any(|i| i.severity == Severity::Error)
+}
+
+// ---------------------------------------------------------------- arguments
+
+/// `sketch.read {file?, blob?}`.
+#[derive(Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SketchReadArgs {
+    /// The DXF file inside `inputs/` of the project (`inputs/sketch.dxf`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file: Option<String>,
+    /// The DXF file as a blob of `inputs/blobs/`; Sikkatu names the blob of `file`
+    /// itself before the call is journaled.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blob: Option<Sha256Hex>,
+}
+
+impl Args for SketchReadArgs {
+    fn check(&self) -> Result<(), ArgsError> {
+        match (&self.file, &self.blob) {
+            (None, None) => Err(ArgsError::new("/file", "arg-missing")),
+            (Some(f), _) => input_path(f).map(|_| ()),
+            _ => Ok(()),
+        }
+    }
+}
+
+/// The sketch `sketch.add` draws on, as Sikkatu names it before the call is journaled.
+#[derive(Clone, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Base {
+    /// The blob of `inputs/sketch.dxf` as it was; `null` when there was none.
+    pub blob: Option<Sha256Hex>,
+}
+
+/// `sketch.add {items}`.
+#[derive(Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SketchAddArgs {
+    /// What to draw, in millimetres of the frame of the sketch.
+    pub items: Vec<Item>,
+    /// Set by Sikkatu: the sketch the items are drawn on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base: Option<Base>,
+}
+
+impl Args for SketchAddArgs {
+    fn check(&self) -> Result<(), ArgsError> {
+        if self.items.is_empty() {
+            return Err(ArgsError::new("/items", "arg-missing"));
+        }
+        if self.items.len() > ITEMS_MAX {
+            return Err(ArgsError::new("/items", "arg-too-long"));
+        }
+        for (i, it) in self.items.iter().enumerate() {
+            if let Some((path, reason)) = sketch::item_problem(it) {
+                return Err(ArgsError::new(&format!("/items/{i}{path}"), reason));
+            }
+        }
+        Ok(())
+    }
+}
+
+/// `geology.import {file?, blob?, data?, place?}`.
+#[derive(Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GeologyImportArgs {
+    /// The borehole file inside `inputs/` of the project (`inputs/geology.json`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file: Option<String>,
+    /// The file as a blob of `inputs/blobs/`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blob: Option<Sha256Hex>,
+    /// The file itself, format `sikkatu-geology/2`; kept as a blob before the call is
+    /// journaled.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub data: Option<Value>,
+    /// Where one borehole of latitude and longitude is in the project; the others go
+    /// around it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub place: Option<Place>,
+}
+
+impl Args for GeologyImportArgs {
+    fn check(&self) -> Result<(), ArgsError> {
+        let given = [
+            self.file.is_some(),
+            self.blob.is_some(),
+            self.data.is_some(),
+        ];
+        match given.iter().filter(|g| **g).count() {
+            0 => return Err(ArgsError::new("/file", "arg-missing")),
+            1 => {}
+            _ if self.data.is_some() => return Err(ArgsError::new("/data", "arg-invalid")),
+            _ => {}
+        }
+        if let Some(f) = &self.file {
+            input_path(f)?;
+        }
+        if self.data.as_ref().is_some_and(|d| !d.is_object()) {
+            return Err(ArgsError::new("/data", "arg-type"));
+        }
+        Ok(())
+    }
+}
+
+// ---------------------------------------------------------------- preparing
+
+/// `sketch.read`: the bytes of `file` become a blob named in the arguments.
+fn prepare_read(args: &Value, root: &Path) -> Result<Value, CallError> {
+    let mut a: SketchReadArgs = typed(args)?;
+    if a.blob.is_none() {
+        if let Some(f) = &a.file {
+            let bytes = read_input("sketch.read", root, f, DXF_MAX)?;
+            a.blob = Some(put_blob(root, &bytes)?);
+        }
+    }
+    serde_json::to_value(a).map_err(internal)
+}
+
+/// `sketch.add`: the sketch as it is before the call becomes a blob (or `null`).
+fn prepare_add(args: &Value, root: &Path) -> Result<Value, CallError> {
+    let mut a: SketchAddArgs = typed(args)?;
+    let blob = if root.join(SKETCH_FILE).is_file() {
+        let bytes = read_input("sketch.add", root, SKETCH_FILE, DXF_MAX)?;
+        Some(put_blob(root, &bytes)?)
+    } else {
+        None
+    };
+    a.base = Some(Base { blob });
+    serde_json::to_value(a).map_err(internal)
+}
+
+/// `geology.import`: `file` or `data` becomes a blob named in the arguments.
+fn prepare_geology(args: &Value, root: &Path) -> Result<Value, CallError> {
+    let mut a: GeologyImportArgs = typed(args)?;
+    if a.blob.is_none() {
+        let bytes = match (&a.file, a.data.take()) {
+            (_, Some(d)) => serde_json::to_vec_pretty(&d).map_err(internal)?,
+            (Some(f), None) => read_input("geology.import", root, f, GEOLOGY_MAX)?,
+            (None, None) => return serde_json::to_value(a).map_err(internal),
+        };
+        a.blob = Some(put_blob(root, &bytes)?);
+    }
+    serde_json::to_value(a).map_err(internal)
+}
+
+// ---------------------------------------------------------------- operations
+
+/// Reads a sketch: refused with its errors, else its facts are written.
+fn sketch_read(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
+    let a: SketchReadArgs = typed(args)?;
+    let bytes = load(
+        "sketch.read",
+        ctx,
+        a.file.as_deref(),
+        a.blob.as_ref(),
+        DXF_MAX,
+    )?;
+    let file = file_name(a.file.as_deref(), a.blob.as_ref());
+    take_sketch(model, "sketch.read", &bytes, &file)
+}
+
+fn take_sketch(
+    model: &mut Project,
+    op: &str,
+    bytes: &[u8],
+    file: &str,
+) -> Result<Value, CallError> {
+    let s = sketch::read(bytes)
+        .map_err(|e| op_failed(op, "sketch-file-invalid", &[("detail", e.0)]))?;
+    let found = sketch::check(&s);
+    if errors_of(&found) {
+        return Err(op_failed(op, "sketch-invalid", &[]).issues(found));
+    }
+    let applied = sketch::apply_sketch(model, &s, file, bytes);
+    let m = missing(model);
+    Ok(json!({
+        "file": file,
+        "sha256": sha256_hex(bytes).as_str(),
+        "facts_added": applied.facts_added,
+        "assumptions": applied.assumptions,
+        "rooms": sketch::rooms_report(&s),
+        "neighbours": sketch::graph(&s),
+        "findings": found,
+        "questions": m.questions,
+    }))
+}
+
+/// Draws items into `inputs/sketch.dxf` and reads the result as `sketch.read` does;
+/// nothing is written when the result has an error.
+fn sketch_add(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
+    let a: SketchAddArgs = typed(args)?;
+    let base = match &a.base {
+        Some(Base { blob: Some(sha) }) => Some(get_blob("sketch.add", ctx.root, sha)?),
+        Some(Base { blob: None }) => None,
+        // A dry run: the file as it is now.
+        None if ctx.root.join(SKETCH_FILE).is_file() => {
+            Some(read_input("sketch.add", ctx.root, SKETCH_FILE, DXF_MAX)?)
+        }
+        None => None,
+    };
+    let bytes = sketch::add(base.as_deref(), &a.items)
+        .map_err(|e| op_failed("sketch.add", "sketch-file-invalid", &[("detail", e.0)]))?;
+    let value = take_sketch(model, "sketch.add", &bytes, SKETCH_FILE)?;
+    if ctx.touches_files() {
+        put_blob(ctx.root, &bytes)?;
+        write_file(ctx.root, SKETCH_FILE, &bytes)?;
+    }
+    Ok(value)
+}
+
+fn write_file(root: &Path, rel: &str, bytes: &[u8]) -> Result<(), CallError> {
+    let path = root.join(rel);
+    if let Some(dir) = path.parent() {
+        fs::create_dir_all(dir).map_err(internal)?;
+    }
+    let tmp = path.with_extension("dxf.tmp");
+    let mut f = fs::File::create(&tmp).map_err(internal)?;
+    f.write_all(bytes)
+        .and_then(|()| f.sync_all())
+        .map_err(internal)?;
+    fs::rename(&tmp, &path).map_err(internal)
+}
+
+/// Draws the sketch the model was read from back into `inputs/sketch.readback.dxf`.
+fn sketch_render(model: &mut Project, _: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
+    let Some(input) = model.meta.sketch.clone() else {
+        return Err(op_failed("sketch.render", "sketch-none", &[]));
+    };
+    let bytes = get_blob("sketch.render", ctx.root, &input.sha256)?;
+    let s = sketch::read(&bytes)
+        .map_err(|e| op_failed("sketch.render", "sketch-file-invalid", &[("detail", e.0)]))?;
+    let out = sketch::render(&s)
+        .map_err(|e| op_failed("sketch.render", "sketch-file-invalid", &[("detail", e.0)]))?;
+    if ctx.touches_files() {
+        write_file(ctx.root, READBACK_FILE, &out)?;
+    }
+    Ok(json!({
+        "file": READBACK_FILE,
+        "sha256": sha256_hex(&out).as_str(),
+        "from": input.file,
+        "rooms": sketch::rooms_report(&s),
+        "neighbours": sketch::graph(&s),
+    }))
+}
+
+/// Takes the borehole file into the block `geology`: refused with its errors or when a
+/// borehole has no place in the project.
+fn geology_import(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
+    let a: GeologyImportArgs = typed(args)?;
+    let op = "geology.import";
+    let bytes = match &a.data {
+        // A dry run: the data as given.
+        Some(d) if a.blob.is_none() => serde_json::to_vec_pretty(d).map_err(internal)?,
+        _ => load(op, ctx, a.file.as_deref(), a.blob.as_ref(), GEOLOGY_MAX)?,
+    };
+    let text = String::from_utf8(bytes)
+        .map_err(|_| op_failed(op, "geology-file-invalid", &[("detail", "UTF-8".into())]))?;
+    let f = geology::read(&text).map_err(|e| op_failed(op, e.reason, &[("detail", e.detail)]))?;
+    let found = geology::check(&f);
+    if errors_of(&found) {
+        return Err(op_failed(op, "geology-invalid", &[]).issues(found));
+    }
+    let (at, by) = geology::place(&f, &model.site, a.place.as_ref())
+        .map_err(|e| op_failed(op, e.reason, &[("detail", e.detail)]))?;
+    geology::import(model, &f, &at, ctx.seq);
+    let samples: usize = f.boreholes.iter().map(|b| b.samples.len()).sum();
+    Ok(json!({
+        "boreholes": f.boreholes.len(),
+        "samples": samples,
+        "piles": f.piles.len(),
+        "shallow": f.shallow.len(),
+        "recommendations": f.recommendations.len(),
+        "placed_by": by,
+        "findings": found,
+    }))
+}
+
+// ---------------------------------------------------------------- the registry
+
+fn def(
+    name: &'static str,
+    kind: Kind,
+    args: fn(&Value) -> Result<Value, ArgsError>,
+    schema: fn() -> Value,
+    prepare: Option<crate::registry::PrepareFn>,
+) -> OpDef {
+    OpDef {
+        name,
+        effect: EffectRule::Fixed(Effect::Additive),
+        llm: LlmUse::None,
+        agent: true,
+        phase: 3,
+        kind,
+        args,
+        schema,
+        prepare,
+    }
+}
+
+/// The operations of the sketch, in the order of the catalog.
+pub fn sketch_ops() -> Vec<OpDef> {
+    vec![
+        def(
+            "sketch.read",
+            Kind::Write(sketch_read),
+            parse_args::<SketchReadArgs>,
+            schema_of::<SketchReadArgs>,
+            Some(prepare_read),
+        ),
+        def(
+            "sketch.add",
+            Kind::Write(sketch_add),
+            parse_args::<SketchAddArgs>,
+            schema_of::<SketchAddArgs>,
+            Some(prepare_add),
+        ),
+        def(
+            "sketch.render",
+            Kind::Write(sketch_render),
+            parse_args::<crate::ops::NoArgs>,
+            schema_of::<crate::ops::NoArgs>,
+            None,
+        ),
+    ]
+}
+
+/// `geology.import`.
+pub fn geology_ops() -> Vec<OpDef> {
+    vec![def(
+        "geology.import",
+        Kind::Write(geology_import),
+        parse_args::<GeologyImportArgs>,
+        schema_of::<GeologyImportArgs>,
+        Some(prepare_geology),
+    )]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn paths_of_inputs() {
+        assert!(input_path("inputs/sketch.dxf").is_ok());
+        assert!(input_path("inputs/geology/report.json").is_ok());
+        for bad in [
+            "sketch.dxf",
+            "inputs",
+            "/inputs/sketch.dxf",
+            "inputs/../project.json",
+            "inputs/local/llm.json",
+            "inputs/blobs/abc",
+            "inputs\\sketch.dxf",
+            "./inputs/sketch.dxf",
+        ] {
+            assert_eq!(input_path(bad).unwrap_err().reason, "file-path", "{bad}");
+        }
+    }
+}

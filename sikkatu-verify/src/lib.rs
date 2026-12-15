@@ -13,6 +13,7 @@ pub mod cad;
 pub mod check;
 pub mod export;
 pub mod gates;
+pub mod input;
 pub mod rules;
 pub mod schema;
 pub mod suite;
@@ -24,6 +25,7 @@ pub use cad::{
 pub use check::{Check, CheckCtx, CheckReport, Scope};
 pub use export::{ExportCheck, EXPORT, NO_RELEASE};
 pub use gates::{blocking, gate, gate_findings, Gate, Needs, GATES};
+pub use input::{InputCheck, INPUT};
 pub use rules::{Loaded, Rase, Rule, RulePack, Source};
 pub use schema::{SchemaCheck, SCHEMA};
 pub use suite::{

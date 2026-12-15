@@ -13,8 +13,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sikkatu_model::units::poly;
 use sikkatu_model::{
-    content_hash, AdjacencyRule, Code, Impact, Issue, ProgramLevel, Project, RoomKind, Sha256Hex,
+    content_hash, AdjacencyRule, Impact, Issue, ProgramLevel, Project, RoomKind, Sha256Hex,
 };
+
+use sikkatu_model::input::is_empty_field;
 
 use crate::data::{defaults, kind_key, OptionData};
 
@@ -58,9 +60,13 @@ struct Templates {
     assumption: String,
     more: String,
     kind_names: BTreeMap<String, String>,
+    #[allow(dead_code)]
     infeasible: String,
+    #[allow(dead_code)]
     limit_site: String,
+    #[allow(dead_code)]
     limit_footprint: String,
+    #[allow(dead_code)]
     limit_total: String,
 }
 
@@ -80,15 +86,7 @@ fn fill(template: &str, vars: &[(&str, String)]) -> String {
     s
 }
 
-/// A number as the Russian texts write it: tenths at most, a decimal comma.
-pub fn num(x: f64) -> String {
-    let r = (x * 10.0).round() / 10.0;
-    if r.fract() == 0.0 {
-        format!("{}", r as i64)
-    } else {
-        format!("{r:.1}").replace('.', ",")
-    }
-}
+pub use sikkatu_model::input::num;
 
 /// The Russian name of a kind (of `data/brief_summary_ru.json`), for the prompt and the texts.
 pub fn kind_name(k: RoomKind) -> String {
@@ -141,34 +139,6 @@ pub struct Missing {
     pub issues: Vec<Issue>,
 }
 
-/// The blocking fields, in the order they are asked about.
-pub const BLOCKING: [&str; 5] = [
-    "levels_count",
-    "bedrooms",
-    "total_area_m2",
-    "site.boundary",
-    "entry_side",
-];
-
-fn is_empty_field(p: &Project, field: &str) -> bool {
-    let b = &p.brief;
-    match field {
-        "levels_count" => b.levels_count.is_none(),
-        "bedrooms" => !b.program.iter().any(|r| r.kind == RoomKind::Bedroom),
-        "total_area_m2" => {
-            b.total_area_m2.is_none()
-                && b.footprint
-                    .as_ref()
-                    .is_none_or(|f| f.value.max_area_m2.is_none())
-        }
-        "site.boundary" => p.site.boundary.is_none(),
-        "entry_side" => b.entry_side.is_none() && p.site.road_edge.is_none(),
-        "roof" => b.roof.is_none(),
-        "budget" => b.budget.is_none(),
-        _ => false,
-    }
-}
-
 /// What the brief lacks, at most `questions_per_round` questions, and its findings.
 pub fn missing(p: &Project) -> Missing {
     let d = defaults();
@@ -199,18 +169,7 @@ pub fn missing(p: &Project) -> Missing {
         })
         .take(d.questions_per_round)
         .collect();
-    let mut issues: Vec<Issue> = blocking
-        .iter()
-        .map(|f| {
-            Issue::new(
-                Code::BriefMissingBlocking,
-                Vec::new(),
-                &[("detail", f.label.clone())],
-            )
-            .with_data("field", json!(f.field))
-        })
-        .collect();
-    issues.extend(infeasible(p));
+    let issues = sikkatu_model::input::brief_issues(p);
     Missing {
         blocking,
         other,
@@ -219,52 +178,7 @@ pub fn missing(p: &Project) -> Missing {
     }
 }
 
-/// The area of the plot inside its setbacks, m², when both are known.
-pub fn buildable_m2(p: &Project) -> Option<f64> {
-    let b = p.site.boundary.as_ref()?;
-    let s = p.site.setbacks.as_ref()?;
-    let offs: Vec<i64> = s.value.iter().map(|m| m.0).collect();
-    let region = poly(&b.value).buildable(&offs).ok()?;
-    Some(region.area() as f64 / 1e6)
-}
-
-/// `brief-infeasible`: the smallest areas of the rooms add up to more than the house can
-/// hold: the plot inside its setbacks or the footprint, times the storeys, or the area of
-/// the house the user named. The message gives both numbers.
-pub fn infeasible(p: &Project) -> Option<Issue> {
-    let b = &p.brief;
-    if b.program.is_empty() {
-        return None;
-    }
-    let sum: f64 = b.program.iter().map(|r| r.area_m2.value.min.0).sum();
-    let levels = b.levels_count.as_ref().map(|l| f64::from(l.value));
-    let mut limits: Vec<(f64, String)> = Vec::new();
-    if let (Some(area), Some(n)) = (buildable_m2(p), levels) {
-        let cap = area * n;
-        let vars = [("area", num(area)), ("levels", num(n)), ("cap", num(cap))];
-        limits.push((cap, fill(&t().limit_site, &vars)));
-    }
-    let fp = b.footprint.as_ref().and_then(|f| f.value.max_area_m2);
-    if let (Some(area), Some(n)) = (fp, levels) {
-        let cap = area.0 * n;
-        let vars = [("area", num(area.0)), ("levels", num(n)), ("cap", num(cap))];
-        limits.push((cap, fill(&t().limit_footprint, &vars)));
-    }
-    if let Some(total) = &b.total_area_m2 {
-        let cap = total.value.0;
-        limits.push((cap, fill(&t().limit_total, &[("cap", num(cap))])));
-    }
-    let (cap, limit) = limits.into_iter().min_by(|a, b| a.0.total_cmp(&b.0))?;
-    if sum <= cap {
-        return None;
-    }
-    let detail = fill(&t().infeasible, &[("sum", num(sum)), ("limit", limit)]);
-    Some(
-        Issue::new(Code::BriefInfeasible, Vec::new(), &[("detail", detail)])
-            .with_data("sum_min_m2", json!(sum))
-            .with_data("capacity_m2", json!(cap)),
-    )
-}
+pub use sikkatu_model::input::{buildable_m2, infeasible, BLOCKING};
 
 /// The hash a summary is shown and confirmed with: `site` and `brief` without the
 /// confirmation itself.

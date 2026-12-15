@@ -364,6 +364,7 @@ macro_rules! op {
             kind: $kind,
             args: parse_args::<$args>,
             schema: schema_of::<$args>,
+            prepare: None,
         }
     };
 }

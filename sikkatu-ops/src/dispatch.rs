@@ -482,6 +482,15 @@ fn on_project(
     if let Err(e) = pass_checks(op, &opened.model) {
         return Err(refuse(opened, &inv, e));
     }
+    // A file the arguments name becomes a blob, and the line names the blob.
+    let args = match op.prepare {
+        Some(prepare) if !call.dry_run => match prepare(&args, &root) {
+            Ok(a) => a,
+            Err(e) => return Err(refuse(opened, &inv, e)),
+        },
+        _ => args,
+    };
+    inv.args = args.clone();
 
     let ctx = |seq: u64, ts: &Timestamp| OpCtx {
         root: &root,

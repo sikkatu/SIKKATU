@@ -1,0 +1,3 @@
+[
+  {"op": "add", "path": "/brief/levels_count", "value": {"value": 2, "source": {"kind": "user", "op": 1, "quote": "two storeys"}}}
+]

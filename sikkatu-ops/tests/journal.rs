@@ -143,6 +143,7 @@ fn probe_registry() -> Registry {
         kind: Kind::Write(f),
         args: any_args,
         schema: any_schema,
+        prepare: None,
     };
     Registry::standard_with(vec![
         probe("probe.hold", op_hold),

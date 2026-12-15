@@ -1,6 +1,7 @@
 {
   "checks_run": [
-    "schema"
+    "schema",
+    "input"
   ],
   "checks_skipped": [
     {
@@ -32,8 +33,11 @@
   ],
   "rules_hash": "51c15dac7483541d237a038837b2ac9b51de601a26bd2b357a946bc37f6db389",
   "stats": {
+    "boreholes": 3,
+    "brief_checked": 0,
     "elements": 236,
     "errors": 0,
+    "program_rooms": 0,
     "warnings": 0
   }
 }

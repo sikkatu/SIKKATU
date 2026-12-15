@@ -2198,6 +2198,8 @@ dependencies = [
 name = "sikkatu-brief"
 version = "0.0.0"
 dependencies = [
+ "acadrust",
+ "libm",
  "schemars",
  "serde",
  "serde_json",
@@ -2239,6 +2241,7 @@ name = "sikkatu-geom"
 version = "0.0.0"
 dependencies = [
  "i_overlay 9.2.1",
+ "libm",
  "proptest",
  "serde_json",
 ]

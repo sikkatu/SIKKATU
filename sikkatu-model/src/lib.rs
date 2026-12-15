@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! The project model: the types of `project.json`, ids and origins, facts with sources,
 //! the canonical file and its hashes, findings ([`Issue`] and [`Code`]), the checks of
-//! the model group (`validate`), the change record of a journal line (`delta`), and the
-//! JSON Schema built from the types.
+//! the model group (`validate`), the checks of the inputs (`input`), the change record
+//! of a journal line (`delta`), and the JSON Schema built from the types.
 //!
 //! Lengths and coordinates are whole millimetres within 10 km of the project origin;
 //! every product of coordinates is computed by `sikkatu-geom` in `i128`.
@@ -11,6 +11,7 @@ pub mod canonical;
 pub mod diff;
 pub mod fact;
 pub mod ids;
+pub mod input;
 pub mod issue;
 pub mod model;
 pub mod patch;

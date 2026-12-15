@@ -1,7 +1,7 @@
 {
   "$id": "https://github.com/sikkatu/SIKKATU/schema/project.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Sikkatu project.json, schema 1.1.0",
+  "title": "Sikkatu project.json, schema 1.2.0",
   "description": "The whole model, one `project.json`.",
   "type": "object",
   "properties": {
@@ -1259,6 +1259,23 @@
         "low"
       ]
     },
+    "InputFile": {
+      "description": "A file of the user the model was read from: its name as the facts give it and its\ncopy in `inputs/blobs/<sha256>`, which never changes.",
+      "type": "object",
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "sha256": {
+          "$ref": "#/$defs/Sha256Hex"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "file",
+        "sha256"
+      ]
+    },
     "LayerValue": {
       "type": "object",
       "properties": {
@@ -1522,6 +1539,17 @@
         },
         "schema_version": {
           "$ref": "#/$defs/SchemaVersion"
+        },
+        "sketch": {
+          "description": "The sketch the facts with source `sketch` were read from (schema 1.2).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/InputFile"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "solver_version": {
           "type": [
@@ -1822,10 +1850,20 @@
       ]
     },
     "PileInstall": {
-      "type": "string",
-      "enum": [
-        "driven",
-        "prebored"
+      "description": "How a pile goes into the ground. A table of the report may be for bored piles (its\nfriction serves the pre-bored method); a pile of the design is driven, with or\nwithout pre-boring (`bored` there is a schema error).",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "driven",
+            "prebored"
+          ]
+        },
+        {
+          "description": "Schema 1.2.",
+          "type": "string",
+          "const": "bored"
+        }
       ]
     },
     "PileTable": {

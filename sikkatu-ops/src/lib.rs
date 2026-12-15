@@ -11,6 +11,7 @@ pub mod brief;
 pub mod call;
 pub mod dispatch;
 pub mod gates;
+pub mod inputs;
 pub mod journal;
 pub mod llm;
 pub mod lock;
@@ -33,7 +34,9 @@ pub use journal::{
 };
 pub use llm::ModelCalls;
 pub use lock::{lock_project, LockMode, LOCK_POLL, LOCK_WAIT};
-pub use registry::{Args, ArgsError, CheckFn, EffectRule, Kind, LlmUse, OpCtx, OpDef, Registry};
+pub use registry::{
+    Args, ArgsError, CheckFn, EffectRule, Kind, LlmUse, OpCtx, OpDef, PrepareFn, Registry,
+};
 pub use store::{
     Ctx, Done, Invocation, Opened, Repairs, Replay, Store, Work, EXTERNAL_EDIT, SNAPSHOTS_KEPT,
 };

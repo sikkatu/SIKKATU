@@ -18,7 +18,7 @@ use crate::ids::*;
 use crate::units::{Deg, Mm, Real, Xy, Xyz};
 
 /// The version of the schema this crate reads and writes.
-pub const SCHEMA_VERSION: &str = "1.1.0";
+pub const SCHEMA_VERSION: &str = "1.2.0";
 
 /// The norm package of a new project.
 pub const DEFAULT_NORM_PACKAGE: &str = "sp-ru";
@@ -64,6 +64,18 @@ pub struct Meta {
     /// SHA-256 of the current draft of the report's rationale (`inputs/blobs/<sha256>`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rationale: Option<Sha256Hex>,
+    /// The sketch the facts with source `sketch` were read from (schema 1.2).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sketch: Option<InputFile>,
+}
+
+/// A file of the user the model was read from: its name as the facts give it and its
+/// copy in `inputs/blobs/<sha256>`, which never changes.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct InputFile {
+    pub file: String,
+    pub sha256: Sha256Hex,
 }
 
 // ---------------------------------------------------------------- site
@@ -232,11 +244,16 @@ pub struct Recommendation {
     pub page: u32,
 }
 
+/// How a pile goes into the ground. A table of the report may be for bored piles (its
+/// friction serves the pre-bored method); a pile of the design is driven, with or
+/// without pre-boring (`bored` there is a schema error).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum PileInstall {
     Driven,
     Prebored,
+    /// Schema 1.2.
+    Bored,
 }
 
 // ---------------------------------------------------------------- hazards
@@ -973,6 +990,7 @@ impl Project {
                 norm_package: DEFAULT_NORM_PACKAGE.to_string(),
                 next_id: BTreeMap::new(),
                 rationale: None,
+                sketch: None,
             },
             site: Site::default(),
             geology: Geology::default(),

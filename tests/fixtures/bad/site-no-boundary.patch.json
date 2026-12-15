@@ -1,0 +1,5 @@
+[
+  {"op": "remove", "path": "/site/road_edge"},
+  {"op": "remove", "path": "/site/setbacks"},
+  {"op": "remove", "path": "/site/boundary"}
+]

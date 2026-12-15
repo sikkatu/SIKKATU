@@ -325,6 +325,7 @@ fn probe_registry() -> Registry {
             kind: Kind::Read(ask),
             args: any_args,
             schema: any_schema,
+            prepare: None,
         },
         OpDef {
             name: "probe.level",
@@ -339,6 +340,7 @@ fn probe_registry() -> Registry {
             kind: Kind::Write(add_level),
             args: any_args,
             schema: any_schema,
+            prepare: None,
         },
     ])
 }
@@ -374,6 +376,7 @@ mod gates {
             kind: Kind::Read(|_, _, _| Ok(Value::Null)),
             args: any_args,
             schema: any_schema,
+            prepare: None,
         };
         assert!(std::panic::catch_unwind(|| Registry::standard_with(vec![bad])).is_err());
         let twice = *Registry::standard().get("ops.log").unwrap();

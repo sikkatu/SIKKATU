@@ -1,0 +1,21 @@
+{
+  "schema": "sikkatu-geology/2",
+  "report": {
+    "id": "g05",
+    "lab": "the laboratory of th-geo-01",
+    "date": "2025-02-18",
+    "site_text": "BH-1 of th-geo-01, placed by hand",
+    "engineer": "(removed)",
+    "licence": "(removed)",
+    "file": "inputs/geology/report.pdf"
+  },
+  "boreholes": [],
+  "piles": [],
+  "shallow": [],
+  "recommendations": [
+    {
+      "text": "It is recommended to primarily use spread foundations. If driven piles are necessary, it is advisable to use Pre-Bored method to install the pile tips without causing damage.",
+      "page": 39
+    }
+  ]
+}

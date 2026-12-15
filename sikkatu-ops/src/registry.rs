@@ -128,6 +128,9 @@ impl OpCtx<'_> {
     }
 }
 
+/// Rewrites checked arguments with the project directory at hand (`OpDef::prepare`).
+pub type PrepareFn = fn(&Value, &Path) -> Result<Value, CallError>;
+
 /// Reads the model and the files of the project.
 pub type ReadFn = fn(&Project, &Value, &OpCtx) -> Result<Value, CallError>;
 /// Changes a copy of the model (and, for some operations, files of the project).
@@ -280,6 +283,9 @@ pub struct OpDef {
     pub args: fn(&Value) -> Result<Value, ArgsError>,
     /// The JSON Schema of the arguments.
     pub schema: fn() -> Value,
+    /// Turns a file the arguments name into a blob of `inputs/blobs/` before the call
+    /// is journaled, so the line names bytes that never change (not on a dry run).
+    pub prepare: Option<PrepareFn>,
 }
 
 impl OpDef {

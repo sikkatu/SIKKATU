@@ -11,7 +11,7 @@ cad	tests/cad/*.json	recorded	PR	2.6
 briefs	tests/briefs/b{01..10}.txt tests/briefs/b{01..10}.brief.json	ref	owner	3.2
 briefs-replay	tests/briefs/b{01..10}.replay.json	recorded	PR	3.2
 briefs-hand	tests/briefs/b{01..10}.hand.json	ref	PR	3.2
-eval-api	tests/eval/api.json	recorded	PR	3.2
+eval-api	tests/eval/api.json	recorded	PR	3.6
 sketch	tests/sketch/s{01..06}.dxf	broken	owner, coder	3.3
 sketch-graph	tests/sketch/s01.graph.json	ref	owner	3.3
 sketch-plans	tests/sketch/p{01..03}.dxf	ref	owner	3.7

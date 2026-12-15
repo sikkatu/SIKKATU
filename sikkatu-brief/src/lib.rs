@@ -16,8 +16,10 @@ pub mod apply;
 pub mod data;
 pub mod facts;
 pub mod fallback;
+pub mod geology;
 pub mod prompt;
 pub mod site;
+pub mod sketch;
 pub mod summary;
 
 pub use apply::{apply, defaults_of, fit_site, Applied, Conflict, Lang};

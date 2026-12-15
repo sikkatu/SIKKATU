@@ -1,0 +1,6 @@
+[
+  {"op": "add", "path": "/brief/levels_count", "value": {"value": 1, "source": {"kind": "user", "op": 1, "quote": "one storey"}}},
+  {"op": "add", "path": "/brief/total_area_m2", "value": {"value": 10, "source": {"kind": "user", "op": 1, "quote": "10 square metres"}}},
+  {"op": "add", "path": "/brief/program/0", "value": {"id": "spc-10", "kind": "bedroom", "name": "Bedroom", "level": 0, "area_m2": {"value": {"min": 12, "target": 14, "max": 16}, "source": {"kind": "user", "op": 1, "quote": "a bedroom of 14"}}, "adjacent": []}},
+  {"op": "replace", "path": "/meta/next_id/spc", "value": 11}
+]

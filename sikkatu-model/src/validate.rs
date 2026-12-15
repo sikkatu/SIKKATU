@@ -600,6 +600,16 @@ fn check_ranges(p: &Project, out: &mut Vec<Issue>) {
             ));
         }
     }
+    for (i, pl) in p.structure.piles.iter().enumerate() {
+        if pl.install_design == crate::model::PileInstall::Bored {
+            let at = format!("/struct/piles/{i}/install_design");
+            out.push(schema(
+                &[pl.id.as_str()],
+                &at,
+                "a pile of the design is driven, with or without pre-boring",
+            ));
+        }
+    }
     for (i, c) in p.structure.columns.iter().enumerate() {
         if c.rotation_deg != 0 && c.rotation_deg != 90 {
             let at = format!("/struct/columns/{i}/rotation_deg");

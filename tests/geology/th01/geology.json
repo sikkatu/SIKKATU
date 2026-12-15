@@ -1,0 +1,1256 @@
+{
+  "schema": "sikkatu-geology/2",
+  "report": {
+    "id": "th-geo-01",
+    "lab": "a soil laboratory in Thailand (name removed)",
+    "date": "2025-02-18",
+    "site_text": "Residential house, Phang Nga province (name and address removed)",
+    "engineer": "(removed)",
+    "licence": "(removed)",
+    "file": "inputs/geology/report.pdf"
+  },
+  "boreholes": [
+    {
+      "id": "bh-1",
+      "lat": 8.607165,
+      "lon": 98.045912,
+      "ground_z_mm": 0,
+      "gwt_depth_mm": 1200,
+      "end_mm": 6000,
+      "samples": [
+        {
+          "from_mm": 1000,
+          "to_mm": 1450,
+          "method": "ss",
+          "uscs": "CL",
+          "n": 50,
+          "w_pct": 18.9,
+          "ll_pct": null,
+          "pl_pct": null,
+          "gamma_kn_m3": 20.0,
+          "uc_pocket_kpa": null,
+          "src": {
+            "page": 52,
+            "quote": "1.00 - 1.45 CL 18.9 2.04 50"
+          }
+        },
+        {
+          "from_mm": 1500,
+          "to_mm": 1950,
+          "method": "ss",
+          "uscs": "CL",
+          "n": 50,
+          "w_pct": 21.0,
+          "ll_pct": 42.4,
+          "pl_pct": 20.8,
+          "gamma_kn_m3": 20.0,
+          "uc_pocket_kpa": null,
+          "src": {
+            "page": 52,
+            "quote": "1.50 - 1.95 CL 42.4 20.8 21.6 21.0 2.04 >50.0 50"
+          }
+        },
+        {
+          "from_mm": 2000,
+          "to_mm": 2450,
+          "method": "ss",
+          "uscs": "CL",
+          "n": 67,
+          "w_pct": 18.0,
+          "ll_pct": null,
+          "pl_pct": null,
+          "gamma_kn_m3": 21.4,
+          "uc_pocket_kpa": null,
+          "src": {
+            "page": 52,
+            "quote": "2.00 - 2.45 CL 18.0 2.18 67"
+          }
+        },
+        {
+          "from_mm": 2500,
+          "to_mm": 2950,
+          "method": "ss",
+          "uscs": "CL",
+          "n": 50,
+          "pen_mm": 152,
+          "w_pct": 17.6,
+          "ll_pct": 38.9,
+          "pl_pct": 22.5,
+          "gamma_kn_m3": 21.2,
+          "uc_pocket_kpa": null,
+          "src": {
+            "page": 52,
+            "quote": "2.50 - 2.95 CL 38.9 22.5 16.4 17.6 2.16 >50.0 50/6''"
+          }
+        },
+        {
+          "from_mm": 3000,
+          "to_mm": 3450,
+          "method": "ss",
+          "uscs": "CL",
+          "n": 58,
+          "w_pct": 19.4,
+          "ll_pct": null,
+          "pl_pct": null,
+          "gamma_kn_m3": 20.6,
+          "uc_pocket_kpa": null,
+          "src": {
+            "page": 52,
+            "quote": "3.00 - 3.45 CL 19.4 2.10 58"
+          }
+        },
+        {
+          "from_mm": 4500,
+          "to_mm": 4950,
+          "method": "ss",
+          "uscs": "CL",
+          "n": 50,
+          "pen_mm": 152,
+          "w_pct": 20.9,
+          "ll_pct": 36.6,
+          "pl_pct": 22.7,
+          "gamma_kn_m3": 21.3,
+          "uc_pocket_kpa": null,
+          "src": {
+            "page": 52,
+            "quote": "4.50 - 4.95 CL 36.6 22.7 13.9 20.9 2.17 >50.0 50/6''"
+          }
+        },
+        {
+          "from_mm": 6000,
+          "to_mm": 6450,
+          "method": "ss",
+          "uscs": "CL",
+          "n": 50,
+          "pen_mm": 102,
+          "w_pct": 18.2,
+          "ll_pct": null,
+          "pl_pct": null,
+          "gamma_kn_m3": 21.4,
+          "uc_pocket_kpa": null,
+          "src": {
+            "page": 52,
+            "quote": "6.00 - 6.45 CL 18.2 2.18 50/4''"
+          }
+        }
+      ]
+    },
+    {
+      "id": "bh-2",
+      "lat": 8.606949,
+      "lon": 98.045804,
+      "ground_z_mm": 0,
+      "gwt_depth_mm": 1500,
+      "end_mm": 10500,
+      "samples": [
+        {
+          "from_mm": 1000,
+          "to_mm": 1450,
+          "method": "ss",
+          "uscs": "CL",
+          "n": 30,
+          "w_pct": 12.5,
+          "ll_pct": null,
+          "pl_pct": null,
+          "gamma_kn_m3": 18.6,
+          "uc_pocket_kpa": null,
+          "src": {
+            "page": 52,
+            "quote": "1.00 - 1.45 CL 12.5 1.90 30"
+          }
+        },
+        {
+          "from_mm": 1500,
+          "to_mm": 1950,
+          "method": "ss",
+          "uscs": "CL",
+          "n": 40,
+          "w_pct": 10.3,
+          "ll_pct": 38.9,
+          "pl_pct": 21.5,
+          "gamma_kn_m3": 20.9,
+          "uc_pocket_kpa": null,
+          "src": {
+            "page": 52,
+            "quote": "1.50 - 1.95 CL 38.9 21.5 17.4 10.3 2.13 >50.0 40"
+          }
+        },
+        {
+          "from_mm": 2000,
+          "to_mm": 2450,
+          "method": "ss",
+          "uscs": "CL",
+          "n": 66,
+          "w_pct": 13.4,
+          "ll_pct": null,
+          "pl_pct": null,
+          "gamma_kn_m3": 21.4,
+          "uc_pocket_kpa": null,
+          "src": {
+            "page": 52,
+            "quote": "2.00 - 2.45 CL 13.4 2.18 66"
+          }
+        },
+        {
+          "from_mm": 2500,
+          "to_mm": 2950,
+          "method": "ss",
+          "uscs": "CL",
+          "n": 72,
+          "w_pct": 12.0,
+          "ll_pct": 48.0,
+          "pl_pct": 21.4,
+          "gamma_kn_m3": 21.6,
+          "uc_pocket_kpa": null,
+          "src": {
+            "page": 52,
+            "quote": "2.50 - 2.95 CL 48.0 21.4 26.6 12.0 2.20 >50.0 72"
+          }
+        },
+        {
+          "from_mm": 3000,
+          "to_mm": 3450,
+          "method": "ss",
+          "uscs": "CL",
+          "n": 62,
+          "w_pct": 14.6,
+          "ll_pct": null,
+          "pl_pct": null,
+          "gamma_kn_m3": 21.3,
+          "uc_pocket_kpa": null,
+          "src": {
+            "page": 52,
+            "quote": "3.00 - 3.45 CL 14.6 2.17 62"
+          }
+        },
+        {
+          "from_mm": 4500,
+          "to_mm": 4950,
+          "method": "ss",
+          "uscs": "CL",
+          "n": 32,
+          "w_pct": 18.1,
+          "ll_pct": 42.4,
+          "pl_pct": 20.7,
+          "gamma_kn_m3": 19.0,
+          "uc_pocket_kpa": null,
+          "src": {
+            "page": 52,
+            "quote": "4.50 - 4.95 CL 42.4 20.7 21.7 18.1 1.94 >50.0 32"
+          }
+        },
+        {
+          "from_mm": 6000,
+          "to_mm": 6450,
+          "method": "ss",
+          "uscs": "CL",
+          "n": 46,
+          "w_pct": 17.2,
+          "ll_pct": null,
+          "pl_pct": null,
+          "gamma_kn_m3": 21.1,
+          "uc_pocket_kpa": null,
+          "src": {
+            "page": 52,
+            "quote": "6.00 - 6.45 CL 17.2 2.15 46"
+          }
+        },
+        {
+          "from_mm": 7500,
+          "to_mm": 7950,
+          "method": "ss",
+          "uscs": "CL",
+          "n": 50,
+          "pen_mm": 127,
+          "w_pct": 16.0,
+          "ll_pct": 34.6,
+          "pl_pct": 21.7,
+          "gamma_kn_m3": 21.3,
+          "uc_pocket_kpa": null,
+          "src": {
+            "page": 52,
+            "quote": "7.50 - 7.95 CL 34.6 21.7 12.9 16.0 2.17 >50.0 50/5''"
+          }
+        },
+        {
+          "from_mm": 9000,
+          "to_mm": 9450,
+          "method": "ss",
+          "uscs": "CL",
+          "n": 50,
+          "pen_mm": 127,
+          "w_pct": 14.8,
+          "ll_pct": null,
+          "pl_pct": null,
+          "gamma_kn_m3": 21.1,
+          "uc_pocket_kpa": null,
+          "src": {
+            "page": 52,
+            "quote": "9.00 - 9.45 CL 14.8 2.15 50/5''"
+          }
+        },
+        {
+          "from_mm": 10500,
+          "to_mm": 10950,
+          "method": "ss",
+          "uscs": "CL",
+          "n": 50,
+          "pen_mm": 127,
+          "w_pct": 13.1,
+          "ll_pct": 25.8,
+          "pl_pct": 17.3,
+          "gamma_kn_m3": 21.0,
+          "uc_pocket_kpa": null,
+          "src": {
+            "page": 52,
+            "quote": "10.50 - 10.95 CL 25.8 17.3 8.5 13.1 2.14 >50.0 50/5''"
+          }
+        }
+      ]
+    },
+    {
+      "id": "bh-3",
+      "lat": 8.60698,
+      "lon": 98.045612,
+      "ground_z_mm": -1000,
+      "gwt_depth_mm": 1500,
+      "end_mm": 9000,
+      "samples": [
+        {
+          "from_mm": 1000,
+          "to_mm": 1450,
+          "method": "ss",
+          "uscs": "CL",
+          "n": 41,
+          "w_pct": 24.5,
+          "ll_pct": 41.3,
+          "pl_pct": 20.0,
+          "gamma_kn_m3": 20.5,
+          "uc_pocket_kpa": null,
+          "src": {
+            "page": 53,
+            "quote": "1.00 - 1.45 CL 41.3 20.0 21.3 24.5 2.09 >50.0 41"
+          }
+        },
+        {
+          "from_mm": 1500,
+          "to_mm": 1950,
+          "method": "ss",
+          "uscs": "CL",
+          "n": 55,
+          "w_pct": 26.1,
+          "ll_pct": null,
+          "pl_pct": null,
+          "gamma_kn_m3": 21.0,
+          "uc_pocket_kpa": null,
+          "src": {
+            "page": 53,
+            "quote": "1.50 - 1.95 CL 26.1 2.14 55"
+          }
+        },
+        {
+          "from_mm": 2000,
+          "to_mm": 2450,
+          "method": "ss",
+          "uscs": "CL",
+          "n": 78,
+          "w_pct": 20.6,
+          "ll_pct": 36.4,
+          "pl_pct": 21.8,
+          "gamma_kn_m3": 21.6,
+          "uc_pocket_kpa": null,
+          "src": {
+            "page": 53,
+            "quote": "2.00 - 2.45 CL 36.4 21.8 14.6 20.6 2.20 >50.0 78"
+          }
+        },
+        {
+          "from_mm": 2500,
+          "to_mm": 2950,
+          "method": "ss",
+          "uscs": "CL",
+          "n": 58,
+          "w_pct": 21.4,
+          "ll_pct": null,
+          "pl_pct": null,
+          "gamma_kn_m3": 21.2,
+          "uc_pocket_kpa": null,
+          "src": {
+            "page": 53,
+            "quote": "2.50 - 2.95 CL 21.4 2.16 58"
+          }
+        },
+        {
+          "from_mm": 3000,
+          "to_mm": 3450,
+          "method": "ss",
+          "uscs": "CL",
+          "n": 44,
+          "w_pct": 19.1,
+          "ll_pct": 44.8,
+          "pl_pct": 23.0,
+          "gamma_kn_m3": 20.6,
+          "uc_pocket_kpa": null,
+          "src": {
+            "page": 53,
+            "quote": "3.00 - 3.45 CL 44.8 23.0 21.8 19.1 2.10 >50.0 44"
+          }
+        },
+        {
+          "from_mm": 4500,
+          "to_mm": 4950,
+          "method": "ss",
+          "uscs": "CL",
+          "n": 44,
+          "w_pct": 20.2,
+          "ll_pct": null,
+          "pl_pct": null,
+          "gamma_kn_m3": 20.6,
+          "uc_pocket_kpa": null,
+          "src": {
+            "page": 53,
+            "quote": "4.50 - 4.95 CL 20.2 2.10 44"
+          }
+        },
+        {
+          "from_mm": 6000,
+          "to_mm": 6450,
+          "method": "ss",
+          "uscs": "CL",
+          "n": 57,
+          "w_pct": 32.7,
+          "ll_pct": 40.1,
+          "pl_pct": 21.2,
+          "gamma_kn_m3": 21.2,
+          "uc_pocket_kpa": null,
+          "src": {
+            "page": 53,
+            "quote": "6.00 - 6.45 CL 40.1 21.2 18.9 32.7 2.16 >50.0 57"
+          }
+        },
+        {
+          "from_mm": 7500,
+          "to_mm": 7950,
+          "method": "ss",
+          "uscs": "CL",
+          "n": 79,
+          "pen_mm": 152,
+          "w_pct": 31.4,
+          "ll_pct": null,
+          "pl_pct": null,
+          "gamma_kn_m3": 21.5,
+          "uc_pocket_kpa": null,
+          "src": {
+            "page": 53,
+            "quote": "7.50 - 7.95 CL 31.4 2.19 79/6''"
+          }
+        },
+        {
+          "from_mm": 9000,
+          "to_mm": 9450,
+          "method": "ss",
+          "uscs": "CL",
+          "n": 67,
+          "w_pct": 30.9,
+          "ll_pct": 47.0,
+          "pl_pct": 21.9,
+          "gamma_kn_m3": 21.3,
+          "uc_pocket_kpa": null,
+          "src": {
+            "page": 53,
+            "quote": "9.00 - 9.45 CL 47.0 21.9 25.1 30.9 2.17 >50.0 67"
+          }
+        }
+      ]
+    },
+    {
+      "id": "bh-4",
+      "lat": 8.606206,
+      "lon": 98.04557,
+      "ground_z_mm": 0,
+      "gwt_depth_mm": 2500,
+      "end_mm": 10500,
+      "samples": [
+        {
+          "from_mm": 1000,
+          "to_mm": 1450,
+          "method": "ss",
+          "uscs": "CL",
+          "n": 28,
+          "w_pct": 18.9,
+          "ll_pct": null,
+          "pl_pct": null,
+          "gamma_kn_m3": 18.6,
+          "uc_pocket_kpa": null,
+          "src": {
+            "page": 53,
+            "quote": "1.00 - 1.45 CL 18.9 1.90 28"
+          }
+        },
+        {
+          "from_mm": 1500,
+          "to_mm": 1950,
+          "method": "ss",
+          "uscs": "CL",
+          "n": 33,
+          "w_pct": 20.1,
+          "ll_pct": 45.6,
+          "pl_pct": 22.2,
+          "gamma_kn_m3": 19.0,
+          "uc_pocket_kpa": 441.3,
+          "src": {
+            "page": 53,
+            "quote": "1.50 - 1.95 CL 45.6 22.2 23.4 20.1 1.94 45.0 33"
+          }
+        },
+        {
+          "from_mm": 2000,
+          "to_mm": 2450,
+          "method": "ss",
+          "uscs": "CL",
+          "n": 52,
+          "w_pct": 19.0,
+          "ll_pct": null,
+          "pl_pct": null,
+          "gamma_kn_m3": 21.0,
+          "uc_pocket_kpa": null,
+          "src": {
+            "page": 53,
+            "quote": "2.00 - 2.45 CL 19.0 2.14 52"
+          }
+        },
+        {
+          "from_mm": 2500,
+          "to_mm": 2950,
+          "method": "ss",
+          "uscs": "CL",
+          "n": 43,
+          "w_pct": 22.3,
+          "ll_pct": 41.2,
+          "pl_pct": 20.7,
+          "gamma_kn_m3": 20.5,
+          "uc_pocket_kpa": null,
+          "src": {
+            "page": 53,
+            "quote": "2.50 - 2.95 CL 41.2 20.7 20.5 22.3 2.09 >50.0 43"
+          }
+        },
+        {
+          "from_mm": 3000,
+          "to_mm": 3450,
+          "method": "ss",
+          "uscs": "CL",
+          "n": 47,
+          "w_pct": 21.1,
+          "ll_pct": null,
+          "pl_pct": null,
+          "gamma_kn_m3": 20.8,
+          "uc_pocket_kpa": null,
+          "src": {
+            "page": 53,
+            "quote": "3.00 - 3.45 CL 21.1 2.12 47"
+          }
+        },
+        {
+          "from_mm": 4500,
+          "to_mm": 4950,
+          "method": "ss",
+          "uscs": "CL",
+          "n": 47,
+          "w_pct": 21.6,
+          "ll_pct": 37.2,
+          "pl_pct": 21.6,
+          "gamma_kn_m3": 20.8,
+          "uc_pocket_kpa": null,
+          "src": {
+            "page": 53,
+            "quote": "4.50 - 4.95 CL 37.2 21.6 15.6 21.6 2.12 >50.0 47"
+          }
+        },
+        {
+          "from_mm": 6000,
+          "to_mm": 6450,
+          "method": "ss",
+          "uscs": "CL",
+          "n": 27,
+          "w_pct": 22.8,
+          "ll_pct": null,
+          "pl_pct": null,
+          "gamma_kn_m3": 18.6,
+          "uc_pocket_kpa": null,
+          "src": {
+            "page": 53,
+            "quote": "6.00 - 6.45 CL 22.8 1.90 27"
+          }
+        },
+        {
+          "from_mm": 7500,
+          "to_mm": 7950,
+          "method": "ss",
+          "uscs": "CL",
+          "n": 58,
+          "w_pct": 17.2,
+          "ll_pct": 36.0,
+          "pl_pct": 21.6,
+          "gamma_kn_m3": 21.1,
+          "uc_pocket_kpa": null,
+          "src": {
+            "page": 53,
+            "quote": "7.50 - 7.95 CL 36.0 21.6 14.4 17.2 2.15 >50.0 58"
+          }
+        },
+        {
+          "from_mm": 9000,
+          "to_mm": 9450,
+          "method": "ss",
+          "uscs": "CL",
+          "n": 67,
+          "w_pct": 16.4,
+          "ll_pct": null,
+          "pl_pct": null,
+          "gamma_kn_m3": 21.4,
+          "uc_pocket_kpa": null,
+          "src": {
+            "page": 53,
+            "quote": "9.00 - 9.45 CL 16.4 2.18 67"
+          }
+        },
+        {
+          "from_mm": 10500,
+          "to_mm": 10950,
+          "method": "ss",
+          "uscs": "CL",
+          "n": 50,
+          "pen_mm": 152,
+          "w_pct": 17.7,
+          "ll_pct": 40.4,
+          "pl_pct": 21.5,
+          "gamma_kn_m3": 21.3,
+          "uc_pocket_kpa": null,
+          "src": {
+            "page": 53,
+            "quote": "10.50 - 10.95 CL 40.4 21.5 18.9 17.7 2.17 >50.0 50/6''"
+          }
+        }
+      ]
+    }
+  ],
+  "piles": [
+    {
+      "borehole": "bh-1",
+      "install": "driven",
+      "friction_from_mm": 1500,
+      "fs_t_per_m": [
+        {
+          "from_mm": 1500,
+          "to_mm": 3000,
+          "v": 19.95
+        },
+        {
+          "from_mm": 3000,
+          "to_mm": 4500,
+          "v": 23.14
+        },
+        {
+          "from_mm": 4500,
+          "to_mm": 6000,
+          "v": 27.93
+        }
+      ],
+      "qb_t_m2": [
+        {
+          "tip_mm": 4000,
+          "v": 347
+        },
+        {
+          "tip_mm": 5000,
+          "v": 419
+        }
+      ],
+      "fs_options": [
+        2.5,
+        3.0
+      ],
+      "concrete_t_m3": 2.4,
+      "src": {
+        "page": 11,
+        "quote": "Compression Driven Pile Calculation for BH – 1"
+      }
+    },
+    {
+      "borehole": "bh-1",
+      "install": "bored",
+      "friction_from_mm": 1500,
+      "fs_t_per_m": [
+        {
+          "from_mm": 1500,
+          "to_mm": 3000,
+          "v": 14.96
+        },
+        {
+          "from_mm": 3000,
+          "to_mm": 4500,
+          "v": 17.36
+        },
+        {
+          "from_mm": 4500,
+          "to_mm": 6000,
+          "v": 20.95
+        }
+      ],
+      "qb_t_m2": [
+        {
+          "tip_mm": 4000,
+          "v": 278
+        },
+        {
+          "tip_mm": 5000,
+          "v": 335
+        },
+        {
+          "tip_mm": 6000,
+          "v": 360
+        }
+      ],
+      "fs_options": [
+        2.5,
+        3.0
+      ],
+      "concrete_t_m3": 2.4,
+      "src": {
+        "page": 14,
+        "quote": "Compression Bored Pile Calculation for BH – 1"
+      }
+    },
+    {
+      "borehole": "bh-2",
+      "install": "driven",
+      "friction_from_mm": 1500,
+      "fs_t_per_m": [
+        {
+          "from_mm": 1500,
+          "to_mm": 3000,
+          "v": 19.95
+        },
+        {
+          "from_mm": 3000,
+          "to_mm": 4500,
+          "v": 19.95
+        },
+        {
+          "from_mm": 4500,
+          "to_mm": 6000,
+          "v": 12.77
+        },
+        {
+          "from_mm": 6000,
+          "to_mm": 7500,
+          "v": 18.35
+        },
+        {
+          "from_mm": 7500,
+          "to_mm": 9000,
+          "v": 27.93
+        },
+        {
+          "from_mm": 9000,
+          "to_mm": 10500,
+          "v": 27.93
+        }
+      ],
+      "qb_t_m2": [
+        {
+          "tip_mm": 4000,
+          "v": 299
+        },
+        {
+          "tip_mm": 5000,
+          "v": 192
+        },
+        {
+          "tip_mm": 6000,
+          "v": 225
+        }
+      ],
+      "fs_options": [
+        2.5,
+        3.0
+      ],
+      "concrete_t_m3": 2.4,
+      "src": {
+        "page": 17,
+        "quote": "Compression Driven Pile Calculation for BH – 2"
+      }
+    },
+    {
+      "borehole": "bh-2",
+      "install": "bored",
+      "friction_from_mm": 1500,
+      "fs_t_per_m": [
+        {
+          "from_mm": 1500,
+          "to_mm": 3000,
+          "v": 14.96
+        },
+        {
+          "from_mm": 3000,
+          "to_mm": 4500,
+          "v": 14.96
+        },
+        {
+          "from_mm": 4500,
+          "to_mm": 6000,
+          "v": 9.58
+        },
+        {
+          "from_mm": 6000,
+          "to_mm": 7500,
+          "v": 13.77
+        },
+        {
+          "from_mm": 7500,
+          "to_mm": 9000,
+          "v": 20.95
+        },
+        {
+          "from_mm": 9000,
+          "to_mm": 10500,
+          "v": 20.95
+        }
+      ],
+      "qb_t_m2": [
+        {
+          "tip_mm": 4000,
+          "v": 239
+        },
+        {
+          "tip_mm": 5000,
+          "v": 153
+        },
+        {
+          "tip_mm": 6000,
+          "v": 180
+        }
+      ],
+      "fs_options": [
+        2.5,
+        3.0
+      ],
+      "concrete_t_m3": 2.4,
+      "src": {
+        "page": 20,
+        "quote": "Compression Bored Pile Calculation for BH – 2"
+      }
+    },
+    {
+      "borehole": "bh-3",
+      "install": "driven",
+      "friction_from_mm": 1500,
+      "fs_t_per_m": [
+        {
+          "from_mm": 1500,
+          "to_mm": 3000,
+          "v": 17.56
+        },
+        {
+          "from_mm": 3000,
+          "to_mm": 4500,
+          "v": 17.56
+        },
+        {
+          "from_mm": 4500,
+          "to_mm": 6000,
+          "v": 17.56
+        },
+        {
+          "from_mm": 6000,
+          "to_mm": 7500,
+          "v": 22.74
+        },
+        {
+          "from_mm": 7500,
+          "to_mm": 9000,
+          "v": 26.73
+        }
+      ],
+      "qb_t_m2": [
+        {
+          "tip_mm": 4000,
+          "v": 263
+        },
+        {
+          "tip_mm": 5000,
+          "v": 263
+        },
+        {
+          "tip_mm": 6000,
+          "v": 315
+        }
+      ],
+      "fs_options": [
+        2.5,
+        3.0
+      ],
+      "concrete_t_m3": 2.4,
+      "src": {
+        "page": 23,
+        "quote": "Compression Driven Pile Calculation for BH – 3"
+      }
+    },
+    {
+      "borehole": "bh-3",
+      "install": "bored",
+      "friction_from_mm": 1500,
+      "fs_t_per_m": [
+        {
+          "from_mm": 1500,
+          "to_mm": 3000,
+          "v": 13.17
+        },
+        {
+          "from_mm": 3000,
+          "to_mm": 4500,
+          "v": 13.17
+        },
+        {
+          "from_mm": 4500,
+          "to_mm": 6000,
+          "v": 13.17
+        },
+        {
+          "from_mm": 6000,
+          "to_mm": 7500,
+          "v": 17.06
+        },
+        {
+          "from_mm": 7500,
+          "to_mm": 9000,
+          "v": 20.05
+        }
+      ],
+      "qb_t_m2": [
+        {
+          "tip_mm": 4000,
+          "v": 211
+        },
+        {
+          "tip_mm": 5000,
+          "v": 211
+        },
+        {
+          "tip_mm": 6000,
+          "v": 252
+        }
+      ],
+      "fs_options": [
+        2.5,
+        3.0
+      ],
+      "concrete_t_m3": 2.4,
+      "src": {
+        "page": 26,
+        "quote": "Compression Bored Pile Calculation for BH – 3"
+      }
+    },
+    {
+      "borehole": "bh-4",
+      "install": "driven",
+      "friction_from_mm": 1500,
+      "fs_t_per_m": [
+        {
+          "from_mm": 1500,
+          "to_mm": 3000,
+          "v": 15.96
+        },
+        {
+          "from_mm": 3000,
+          "to_mm": 4500,
+          "v": 18.75
+        },
+        {
+          "from_mm": 4500,
+          "to_mm": 6000,
+          "v": 18.75
+        },
+        {
+          "from_mm": 6000,
+          "to_mm": 7500,
+          "v": 11.31
+        },
+        {
+          "from_mm": 7500,
+          "to_mm": 9000,
+          "v": 23.14
+        },
+        {
+          "from_mm": 9000,
+          "to_mm": 10500,
+          "v": 26.73
+        }
+      ],
+      "qb_t_m2": [
+        {
+          "tip_mm": 4000,
+          "v": 281
+        },
+        {
+          "tip_mm": 5000,
+          "v": 281
+        },
+        {
+          "tip_mm": 6000,
+          "v": 281
+        }
+      ],
+      "fs_options": [
+        2.5,
+        3.0
+      ],
+      "concrete_t_m3": 2.4,
+      "src": {
+        "page": 29,
+        "quote": "Compression Driven Pile Calculation for BH – 4"
+      }
+    },
+    {
+      "borehole": "bh-4",
+      "install": "bored",
+      "friction_from_mm": 1500,
+      "fs_t_per_m": [
+        {
+          "from_mm": 1500,
+          "to_mm": 3000,
+          "v": 11.97
+        },
+        {
+          "from_mm": 3000,
+          "to_mm": 4500,
+          "v": 14.06
+        },
+        {
+          "from_mm": 4500,
+          "to_mm": 6000,
+          "v": 14.06
+        },
+        {
+          "from_mm": 6000,
+          "to_mm": 7500,
+          "v": 8.08
+        },
+        {
+          "from_mm": 7500,
+          "to_mm": 9000,
+          "v": 17.36
+        },
+        {
+          "from_mm": 9000,
+          "to_mm": 10500,
+          "v": 20.05
+        }
+      ],
+      "qb_t_m2": [
+        {
+          "tip_mm": 4000,
+          "v": 225
+        },
+        {
+          "tip_mm": 5000,
+          "v": 225
+        },
+        {
+          "tip_mm": 6000,
+          "v": 225
+        }
+      ],
+      "fs_options": [
+        2.5,
+        3.0
+      ],
+      "concrete_t_m3": 2.4,
+      "src": {
+        "page": 32,
+        "quote": "Compression Bored Pile Calculation for BH – 4"
+      }
+    }
+  ],
+  "shallow": [
+    {
+      "borehole": "bh-1",
+      "depth_mm": 1500,
+      "qa_t_m2": 30.19,
+      "fs": 5.0,
+      "src": {
+        "page": 35,
+        "quote": "1.50 30.19"
+      }
+    },
+    {
+      "borehole": "bh-1",
+      "depth_mm": 2000,
+      "qa_t_m2": 31.5,
+      "fs": 5.0,
+      "src": {
+        "page": 35,
+        "quote": "2.00 31.50"
+      }
+    },
+    {
+      "borehole": "bh-1",
+      "depth_mm": 2500,
+      "qa_t_m2": 32.81,
+      "fs": 5.0,
+      "src": {
+        "page": 35,
+        "quote": "2.50 32.81"
+      }
+    },
+    {
+      "borehole": "bh-1",
+      "depth_mm": 3000,
+      "qa_t_m2": 34.17,
+      "fs": 5.0,
+      "src": {
+        "page": 35,
+        "quote": "3.00 34.17"
+      }
+    },
+    {
+      "borehole": "bh-2",
+      "depth_mm": 1500,
+      "qa_t_m2": 30.19,
+      "fs": 5.0,
+      "src": {
+        "page": 36,
+        "quote": "1.50 30.19"
+      }
+    },
+    {
+      "borehole": "bh-2",
+      "depth_mm": 2000,
+      "qa_t_m2": 31.5,
+      "fs": 5.0,
+      "src": {
+        "page": 36,
+        "quote": "2.00 31.50"
+      }
+    },
+    {
+      "borehole": "bh-2",
+      "depth_mm": 2500,
+      "qa_t_m2": 32.81,
+      "fs": 5.0,
+      "src": {
+        "page": 36,
+        "quote": "2.50 32.81"
+      }
+    },
+    {
+      "borehole": "bh-2",
+      "depth_mm": 3000,
+      "qa_t_m2": 34.17,
+      "fs": 5.0,
+      "src": {
+        "page": 36,
+        "quote": "3.00 34.17"
+      }
+    },
+    {
+      "borehole": "bh-3",
+      "depth_mm": 1500,
+      "qa_t_m2": 30.19,
+      "fs": 5.0,
+      "src": {
+        "page": 37,
+        "quote": "1.50 30.19"
+      }
+    },
+    {
+      "borehole": "bh-3",
+      "depth_mm": 2000,
+      "qa_t_m2": 31.5,
+      "fs": 5.0,
+      "src": {
+        "page": 37,
+        "quote": "2.00 31.50"
+      }
+    },
+    {
+      "borehole": "bh-3",
+      "depth_mm": 2500,
+      "qa_t_m2": 32.81,
+      "fs": 5.0,
+      "src": {
+        "page": 37,
+        "quote": "2.50 32.81"
+      }
+    },
+    {
+      "borehole": "bh-3",
+      "depth_mm": 3000,
+      "qa_t_m2": 34.17,
+      "fs": 5.0,
+      "src": {
+        "page": 37,
+        "quote": "3.00 34.17"
+      }
+    },
+    {
+      "borehole": "bh-4",
+      "depth_mm": 1500,
+      "qa_t_m2": 25.88,
+      "fs": 5.0,
+      "src": {
+        "page": 38,
+        "quote": "1.50 25.88"
+      }
+    },
+    {
+      "borehole": "bh-4",
+      "depth_mm": 2000,
+      "qa_t_m2": 31.5,
+      "fs": 5.0,
+      "src": {
+        "page": 38,
+        "quote": "2.00 31.50"
+      }
+    },
+    {
+      "borehole": "bh-4",
+      "depth_mm": 2500,
+      "qa_t_m2": 32.81,
+      "fs": 5.0,
+      "src": {
+        "page": 38,
+        "quote": "2.50 32.81"
+      }
+    },
+    {
+      "borehole": "bh-4",
+      "depth_mm": 3000,
+      "qa_t_m2": 34.17,
+      "fs": 5.0,
+      "src": {
+        "page": 38,
+        "quote": "3.00 34.17"
+      }
+    }
+  ],
+  "recommendations": [
+    {
+      "text": "It is recommended to primarily use spread foundations. If driven piles are necessary, it is advisable to use Pre-Bored method to install the pile tips without causing damage.",
+      "page": 39
+    },
+    {
+      "text": "For driven piles, always consider slenderness ratio. Slender pile will be more easily damaged. Drop hammer weight should be 0.75 – 2.50 times of the driven pile weight and not less than 3 tons. Consider pilot pile tests for more accurate result.",
+      "page": 39
+    },
+    {
+      "text": "The determination of pile length is controlled by blow count, which is based on the strict pilot pile test.",
+      "page": 40
+    },
+    {
+      "text": "In case of Bored Pile is digged through Sand layer and pile tip on sand layer use WET PROCESS only.",
+      "page": 16
+    }
+  ]
+}

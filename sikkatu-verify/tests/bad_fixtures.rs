@@ -15,11 +15,18 @@ use std::path::PathBuf;
 use serde_json::Value;
 use sikkatu_model::patch::apply_patch;
 use sikkatu_model::{from_json_str, Code};
-use sikkatu_verify::{verify_in, verify_text, CadRecorded, Suite, VerifyReport};
+use sikkatu_verify::{verify_in, verify_text, CadRecorded, Check, InputCheck, Suite, VerifyReport};
 
 /// Codes given by operations, not by checks; they have tests of their operations.
-const RUNTIME: [&str; 19] = [
+const RUNTIME: [&str; 26] = [
     "brief-conflict",
+    "sketch-units-suspect",
+    "sketch-open-contour",
+    "sketch-self-intersect",
+    "sketch-room-outside-plot",
+    "sketch-room-overlap",
+    "sketch-label-unknown",
+    "geology-missing",
     "llm-invalid-output",
     "plan-no-candidate",
     "sketch-shift-over",
@@ -78,11 +85,18 @@ fn bad_fixtures() {
         let r = report(&serde_json::to_string(&doc).unwrap());
         let codes: BTreeSet<&str> = r.issues.iter().map(|i| i.code.as_str()).collect();
         assert_eq!(codes, BTreeSet::from([code.as_str()]), "{name}");
-        // An error of the schema stops every other check.
-        assert_eq!(r.checks_run, ["schema"], "{name}");
+        // An error of the schema stops every other check; a finding of the inputs
+        // comes from the check after it (no release, so no check of the release).
+        let by_schema = !InputCheck.codes().contains(&code);
+        let want: &[&str] = if by_schema {
+            &["schema"]
+        } else {
+            &["schema", "input"]
+        };
+        assert_eq!(r.checks_run, want, "{name}");
         seen += 1;
     }
-    assert!(seen >= 12, "{seen} spoiled samples");
+    assert!(seen >= 18, "{seen} spoiled samples");
 }
 
 /// A spoiled release: `tests/fixtures/bad/<code>/out/` holds the release of `house-a`
@@ -149,7 +163,7 @@ fn samples_verify_without_error_and_the_same_every_time() {
         let text = read(&format!("fixtures/{name}/project.json"));
         let first = report(&text);
         assert_eq!(first.score().errors, 0, "{name}: {:?}", first.issues);
-        assert_eq!(first.checks_run, ["schema"]);
+        assert_eq!(first.checks_run, ["schema", "input"]);
         // Without a release the checks of the release do not run.
         let skipped: Vec<(&str, &str)> = first
             .checks_skipped

@@ -100,13 +100,15 @@ fn def(
         kind,
         args,
         schema,
+        prepare: None,
     }
 }
 
-/// The operations of the brief and the site, in the order of the catalog.
+/// The operations of the brief, the sketch, the site and the boreholes, in the order of
+/// the catalog (the sketch and the boreholes are `crate::inputs`).
 pub fn ops() -> Vec<OpDef> {
     use Effect::*;
-    vec![
+    let mut all = vec![
         def(
             "brief.parse",
             Additive,
@@ -139,15 +141,18 @@ pub fn ops() -> Vec<OpDef> {
             parse_args::<BriefConfirmArgs>,
             schema_of::<BriefConfirmArgs>,
         ),
-        def(
-            "site.set",
-            Additive,
-            LlmUse::None,
-            Kind::Write(site_set),
-            parse_args::<SiteSet>,
-            schema_of::<SiteSet>,
-        ),
-    ]
+    ];
+    all.extend(crate::inputs::sketch_ops());
+    all.push(def(
+        "site.set",
+        Additive,
+        LlmUse::None,
+        Kind::Write(site_set),
+        parse_args::<SiteSet>,
+        schema_of::<SiteSet>,
+    ));
+    all.extend(crate::inputs::geology_ops());
+    all
 }
 
 fn internal(e: impl std::fmt::Display) -> CallError {

@@ -106,7 +106,7 @@ fn tenth(x: f64) -> f64 {
 }
 
 /// The next number of `prefix`, counted in `meta.next_id`.
-fn next(p: &mut Project, prefix: &str) -> u64 {
+pub(crate) fn next(p: &mut Project, prefix: &str) -> u64 {
     let n = p.meta.next_id.entry(prefix.to_string()).or_insert(1);
     let id = (*n).max(1);
     *n = id + 1;
@@ -281,12 +281,12 @@ pub fn apply(p: &mut Project, f: &BriefFacts, op: u64, lang: Lang) -> Result<App
     Ok(out)
 }
 
-fn to_value<T: Serialize>(v: &T) -> Value {
+pub(crate) fn to_value<T: Serialize>(v: &T) -> Value {
     serde_json::to_value(v).unwrap_or(Value::Null)
 }
 
 /// The fields of `site` and `brief` whose values differ.
-fn changed(before: &(Value, Value), after: &(Value, Value)) -> Vec<String> {
+pub(crate) fn changed(before: &(Value, Value), after: &(Value, Value)) -> Vec<String> {
     let mut out = Vec::new();
     for (block, a, b) in [
         ("site", &before.0, &after.0),
@@ -414,7 +414,7 @@ pub fn defaults_of(p: &mut Project) -> Vec<Value> {
 /// Gives every room without a name of the user the name of its kind, numbered within
 /// its kind when there are several. `lang` is the language of the reply; without one
 /// the language of the names already there is kept.
-fn name_rooms(p: &mut Project, lang: Option<Lang>) {
+pub(crate) fn name_rooms(p: &mut Project, lang: Option<Lang>) {
     let lang = lang.unwrap_or_else(|| {
         let names: String = p.brief.program.iter().map(|r| r.name.as_str()).collect();
         if names.is_empty() {

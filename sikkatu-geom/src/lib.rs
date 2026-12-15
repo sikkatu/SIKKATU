@@ -6,10 +6,12 @@
 //! segment tests) is computed in `i128`: nothing overflows, and the same input gives the
 //! same bits on every machine. Intersection, union, difference, `inset` and `buildable`
 //! run on the integer engine of `i_overlay`; the rest is plain integer arithmetic here.
+//! [`utm`] takes latitude and longitude to UTM metres (floating point through `libm`).
 
 mod num;
 mod overlay;
 mod poly;
+pub mod utm;
 
 pub use overlay::{difference, intersection, union, GeomError, Region, Shape};
 pub use poly::{is_closed, Location, Orientation, Poly, Pt, MAX_COORD_MM};
