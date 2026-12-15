@@ -88,6 +88,17 @@ jobs:
           git diff --exit-code -- out/probe.dxf out/run.txt
           sha256sum out/probe.dxf
 
+  # S-GEOPDF (PR 3.8): pages of site investigation reports in PDF read with pdf_oxide.
+  spike-geopdf:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust toolchain (from rust-toolchain.toml)
+        run: rustup toolchain install
+      - name: S-GEOPDF probe tests
+        working-directory: spikes/geopdf
+        run: cargo test --release --locked
+
   # S-SUANPAN (PR 0.5): the probe's own tests, both HDF5 readers (hdf5-metno needs libhdf5).
   # suanPan itself runs in .github/workflows/suanpan.yml.
   spike-suanpan:
@@ -168,7 +179,7 @@ jobs:
   # Results of this run on the branch ci-evidence, readable with git without a GitHub login.
   # Pull requests from forks have no write token and are left out.
   evidence:
-    needs: [test, spike-ifc, spike-dxf, spike-suanpan, spike-operit, cad-lib, deny]
+    needs: [test, spike-ifc, spike-dxf, spike-geopdf, spike-suanpan, spike-operit, cad-lib, deny]
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     permissions:

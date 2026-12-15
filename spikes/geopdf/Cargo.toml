@@ -1,0 +1,20 @@
+[package]
+name = "s-geopdf-probe"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-or-later"
+publish = false
+
+# S-GEOPDF (PR 3.8): the reader of a site investigation report in PDF, pure Rust.
+[dependencies]
+pdf_oxide = { version = "=0.3.78", features = ["rendering"] }
+serde_json = "1"
+
+[lib]
+name = "s_geopdf_probe"
+path = "src/lib.rs"
+
+[[bin]]
+name = "s-geopdf-probe"
+path = "src/main.rs"
+

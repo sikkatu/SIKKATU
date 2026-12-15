@@ -1,3 +1,4 @@
 target/
 *.log
 tablet-report-*.md
+spikes/geopdf/out/
