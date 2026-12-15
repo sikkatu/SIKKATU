@@ -333,12 +333,16 @@ impl Sheet {
                 });
             }
             lt.pattern_length = pattern.iter().map(|l| l.abs()).sum();
+            // A record of a table needs its own handle: a reader of DXF stops on a
+            // handle of 0 or on two records with the same one.
+            lt.handle = doc.allocate_handle();
             doc.line_types.add(lt).map_err(|e| e.to_string())?;
         }
         // Tahoma has Latin, Cyrillic and Thai (the style of the sheets of SikkatuCAD).
         let mut style = TextStyle::new(TEXT_STYLE);
         style.font_file = "tahoma.ttf".to_string();
         style.true_type_font = "Tahoma".to_string();
+        style.handle = doc.allocate_handle();
         doc.text_styles.add(style).map_err(|e| e.to_string())?;
         for (name, color, lt) in LAYERS {
             let mut layer = Layer::new(name);
@@ -346,6 +350,7 @@ impl Sheet {
             if !lt.is_empty() {
                 layer.line_type = lt.to_string();
             }
+            layer.handle = doc.allocate_handle();
             doc.layers.add(layer).map_err(|e| e.to_string())?;
         }
         Ok(Sheet { doc })
@@ -393,7 +398,8 @@ impl Sheet {
     }
 
     /// Text in lines (`\P`), its middle at `at`, or its top left corner there with a
-    /// width to wrap to.
+    /// width to wrap to. Without a width the text does not wrap (a width of 0; the
+    /// default of 10 would break a label at its spaces).
     fn mtext(&mut self, value: &str, at: [f64; 2], height: f64, wrap: Option<f64>, layer: &str) {
         let mut m = MText::with_value(value, Vector3::new(at[0], at[1], 0.0));
         m.height = height;
@@ -403,19 +409,23 @@ impl Sheet {
                 m.rectangle_width = w;
                 m.attachment_point = acadrust::entities::AttachmentPoint::TopLeft;
             }
-            None => m.attachment_point = acadrust::entities::AttachmentPoint::MiddleCenter,
+            None => {
+                m.rectangle_width = 0.0;
+                m.attachment_point = acadrust::entities::AttachmentPoint::MiddleCenter;
+            }
         }
         self.add(EntityType::MText(m), layer);
     }
 
+    /// A circle in a full line, whatever the line type of its layer (the mark of an
+    /// axis on the layer of the dash-dotted axes).
     fn circle(&mut self, at: [f64; 2], r: f64, layer: &str) {
-        self.add(
-            EntityType::Circle(Circle::from_center_radius(
-                Vector3::new(at[0], at[1], 0.0),
-                r,
-            )),
-            layer,
-        );
+        let mut e = EntityType::Circle(Circle::from_center_radius(
+            Vector3::new(at[0], at[1], 0.0),
+            r,
+        ));
+        e.common_mut().linetype = "Continuous".to_string();
+        self.add(e, layer);
     }
 
     /// A counterclockwise arc from the direction `from` to `to` (unit vectors along
@@ -881,5 +891,68 @@ fn stair(s: &mut Sheet, st: &sikkatu_model::Stair, height: i64, at: &dyn Fn([f64
             false,
             "STAIR",
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The group codes and values of a DXF in text.
+    fn pairs(bytes: &[u8]) -> Vec<(String, String)> {
+        let text = String::from_utf8_lossy(bytes);
+        let lines: Vec<&str> = text.lines().collect();
+        lines
+            .chunks(2)
+            .filter(|c| c.len() == 2)
+            .map(|c| (c[0].trim().to_string(), c[1].trim().to_string()))
+            .collect()
+    }
+
+    /// The sheet of b01 reads in any CAD: every record and entity has a handle of its
+    /// own, not 0; a label does not wrap (width 0, its middle on its point); the mark
+    /// of an axis is a circle in a full line.
+    #[test]
+    fn the_sheet_is_a_sound_dxf() {
+        let path = crate::workspace_root().join("tests/plans/b01.seed1.json");
+        let run: Value = serde_json::from_slice(&fs::read(path).unwrap()).unwrap();
+        let doc = draw(&run, "b01").unwrap();
+        let bytes = acadrust::DxfWriter::new(&doc).write_to_vec().unwrap();
+        let p = pairs(&bytes);
+        let mut seen = std::collections::BTreeSet::new();
+        let mut kind = String::new();
+        let (mut mtexts, mut circles) = (0, 0);
+        let mut i = 0;
+        while i < p.len() {
+            let (code, value) = (&p[i].0, &p[i].1);
+            match code.as_str() {
+                "0" => kind = value.clone(),
+                "5" | "105" => {
+                    assert_ne!(u64::from_str_radix(value, 16).unwrap(), 0, "{kind}");
+                    assert!(seen.insert(value.clone()), "{kind} {value}");
+                }
+                _ => {}
+            }
+            if code == "0" && (value == "MTEXT" || value == "CIRCLE") {
+                // The fields of the entity, to the next one.
+                let mut j = i + 1;
+                let mut fields = Vec::new();
+                while j < p.len() && p[j].0 != "0" {
+                    fields.push(p[j].clone());
+                    j += 1;
+                }
+                let get = |c: &str| fields.iter().find(|f| f.0 == c).map(|f| f.1.clone());
+                if value == "MTEXT" && get("71").as_deref() == Some("5") {
+                    assert_eq!(get("41").map(|w| w.parse::<f64>().unwrap()), Some(0.0));
+                    mtexts += 1;
+                }
+                if value == "CIRCLE" {
+                    assert_eq!(get("6").as_deref(), Some("Continuous"));
+                    circles += 1;
+                }
+            }
+            i += 1;
+        }
+        assert!(mtexts > 0 && circles > 0);
     }
 }
