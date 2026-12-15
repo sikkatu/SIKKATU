@@ -1,6 +1,6 @@
 # SIKKATU — Project Status
 
-Overall estimated progress: 27.0%
+Overall estimated progress: 27.4%
 Current stage: Phase 3
 Development status: Active development
 
@@ -10,7 +10,7 @@ SIKKATU is an open-source engineering software project under active development.
 
 The initial repository infrastructure has been established, and the first technical prototypes have been implemented and tested.
 
-Estimated overall project completion: 27.0%.
+Estimated overall project completion: 27.4%.
 
 This is an indicative estimate of implementation progress against the planned project scope.
 
@@ -21,7 +21,7 @@ This is an indicative estimate of implementation progress against the planned pr
 | 0 | Platform Validation and Technical Prototypes | 100% |
 | 1 | Model and Journal | 100% |
 | 2 | Core Application Foundation | 100% |
-| 3 | Architectural Design | 44% |
+| 3 | Architectural Design | 47% |
 | 4 | Structural Analysis | 0% |
 | 5 | Reinforcement and Quantities | 0% |
 | 6 | Engineering Analysis and Documentation | 0% |
@@ -115,7 +115,7 @@ Phase 2 is complete.
 
 ## Phase 3 — Architectural Design
 
-Estimated completion: 44%
+Estimated completion: 47%
 
 Phase 3 contains nine work items: the language model client, the brief and the site, the sketch and the boreholes, the core of the plan generator, its openings, stairs, roof and editing, the agent with its dialogue and safeguards,, the plan taken from the user's own sketch, and the site investigation report read from the user's PDF, first as a spike.
 
@@ -124,7 +124,7 @@ Phase 3 contains nine work items: the language model client, the brief and the s
 | 3.1 | Language model client | Completed |
 | 3.2 | Brief and site | Completed |
 | 3.3 | Sketch and boreholes | Completed |
-| 3.4 | Plan generator: core | Not started |
+| 3.4 | Plan generator: core | In progress |
 | 3.5 | Plan generator: openings, stairs, roof and editing | Not started |
 | 3.6 | Agent: dialogue and safeguards | Not started |
 | 3.7 | Plan from the user's sketch | Not started |
@@ -137,6 +137,7 @@ Phase 3 contains nine work items: the language model client, the brief and the s
 - The brief takes the words of the user, in Russian or English, and keeps every value with the words it came from: storeys, the plot and its setbacks, the side of the entry, the area of the house, and the rooms with their areas, storeys, links and windows. The facts come from an outside agent, from the language model, or, without a model, from a plain reading of simple briefs that gives the same facts. A contradiction writes nothing; the brief names what it lacks with at most three questions, says when its rooms cannot fit on the plot, and gives a summary of at most 15 lines with its assumptions for the user to confirm. Ten sample briefs, read by the owner, are read from recorded answers to the same bytes every time. Checked on x86_64 in CI and on ARM64 on the tablet.
 - The sketch and the boreholes: a DXF sketch on the layers `SKT_*` becomes the plot, the rooms with their names, kinds and areas, their neighbours, the side of the entry and the north, every value with its file and the handle of its object; a sketch in wrong units or with an open or self-crossing contour writes nothing, and its captions reach the language model only as data. `sikkatu sketch render` draws what was read back into a DXF file for the user to compare. A site investigation report transferred to `geology.json` (a real Thai report of four boreholes, made anonymous) is taken with its logs, pile tables, pressures and recommendations; the boreholes are placed by UTM, and a sample whose laboratory values contradict its blow count is flagged. Checked on x86_64 in CI and on ARM64 on the tablet, and the readback opens in SikkatuCAD.
 - Reading site investigation reports in PDF (spike): `pdf_oxide`, pure Rust, turns every page into lines in which a row of a table stays whole, and into an image for a scan; the 166 rows of a real Thai report of four boreholes and the rows of test pages in English, Russian, Chinese and Thai come out whole, and the letters of Chinese and Thai come out right. Checked on x86_64 in CI and on ARM64 on the tablet.
+- Plan generator, core: from a confirmed brief and the plot, up to five variants of the house with its storeys, rooms, walls on the axes of a grid and one place for the stair on every storey; the same seed gives the same bytes. Each variant passes the plan check: rooms neither overlap nor leave gaps, every storey has one outline, the house keeps its setbacks and the free share of the plot of the Thai building rules, rooms keep their areas, widths and storeys, beams stay within their span; a brief no plan can serve answers what stood in the way and what to relax. A thousand random briefs hold these rules. Checked on x86_64 in CI; the tablet run is still to come.
 
 Phase 3 is not yet complete.
 
