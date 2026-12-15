@@ -1,7 +1,8 @@
 {
   "checks_run": [
     "schema",
-    "input"
+    "input",
+    "plan"
   ],
   "checks_skipped": [
     {
@@ -16,6 +17,8 @@
   "issues": [],
   "model_hash": "b4f18cb3b78257cb932073b65d0d764adc02238753d599d15c417ba65bedc07a",
   "not_verified": [
+    "дневной свет жилых комнат, проход к каждой комнате через двери, размеры лестницы и расстояние от проёмов до узлов каркаса",
+    "пролёты судятся по каркасу, выведенному из стен плана, а не по блоку struct",
     "групповой эффект и осадка свайного куста",
     "работа грунта под фундаментной плитой",
     "плита пола по грунту при отдельных ростверках",
@@ -35,9 +38,14 @@
   "stats": {
     "boreholes": 3,
     "brief_checked": 0,
+    "columns": 12,
+    "columns_in_rooms": 0,
     "elements": 192,
     "errors": 0,
+    "program_checked": 0,
     "program_rooms": 0,
+    "rooms": 9,
+    "spans_over_soft": 0,
     "warnings": 0
   }
 }

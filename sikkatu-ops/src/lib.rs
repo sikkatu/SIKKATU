@@ -16,6 +16,7 @@ pub mod journal;
 pub mod llm;
 pub mod lock;
 pub mod ops;
+pub mod plan;
 pub mod registry;
 pub mod release;
 pub mod store;

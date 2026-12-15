@@ -442,6 +442,7 @@ pub fn all() -> Vec<OpDef> {
         op!("out.list", Fixed(Read), true, Kind::Read(out_list), NoArgs),
     ];
     all.extend(crate::brief::ops());
+    all.extend(crate::plan::ops());
     all.extend([
         op!(
             "verify.all",

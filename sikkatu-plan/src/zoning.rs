@@ -1,0 +1,460 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! The program and the zoning: the program becomes the rooms the planner places, with
+//! their storeys. A storey given in the brief stays; the rest come from the zoning of
+//! the agent (`zoning` of `plan.generate`) or from the fallback rules:
+//!
+//! - one storey: everything on it;
+//! - the common rooms, the kitchen, the toilet, the laundry, the storage, the terrace
+//!   and the carport on the ground storey; bedrooms upstairs, spread over the upper
+//!   storeys; an ensuite bathroom with its bedroom; of two or more other bathrooms one
+//!   stays on the ground storey for guests, the rest go where the bedrooms are; a study
+//!   and the rest to the storey with the least area so far.
+//!
+//! The planner then adds a room of the stair on every storey of a house of two or more,
+//! and, when the brief names neither a hall nor a corridor, a hall: on the ground storey
+//! from `hall.from_rooms` rooms on, on every upper storey always (the landing the stair
+//! arrives at). These are rooms of the plan, not facts of the brief.
+
+use std::collections::BTreeMap;
+
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use sikkatu_model::program::{kind_data, plan_rules, room_min_width_mm, stair_shapes};
+use sikkatu_model::{AdjacencyRule, ProgramLevel, Project, RoomKind, SpcId};
+use sikkatu_verify::plan::plan_texts;
+
+/// The storeys an outside agent chose for the rooms of the program.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Zoning {
+    pub rooms: Vec<ZoneRoom>,
+}
+
+/// One room of a zoning: its `spc` id and its storey, 0 for the ground one.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ZoneRoom {
+    pub id: SpcId,
+    pub level: u8,
+}
+
+/// A room the planner places.
+#[derive(Clone, Debug)]
+pub struct Room {
+    pub id: SpcId,
+    pub kind: RoomKind,
+    pub name: String,
+    pub level: usize,
+    /// Net areas, m².
+    pub target: f64,
+    pub min: f64,
+    pub max: f64,
+    /// The smallest side by the inner faces, mm.
+    pub min_w: i64,
+    /// Added by the planner (a stair, a hall), not in the program.
+    pub added: bool,
+    pub open: bool,
+    pub wet: bool,
+    pub public: bool,
+    pub private: bool,
+    pub circulation: bool,
+    /// The room the entrance leads into.
+    pub entry: bool,
+    /// The bedroom of an ensuite bathroom.
+    pub ensuite_of: Option<usize>,
+}
+
+/// A wish about two rooms.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Link {
+    pub a: usize,
+    pub b: usize,
+    pub rel: AdjacencyRule,
+}
+
+/// The rooms of the plan and the wishes between them.
+#[derive(Clone, Debug)]
+pub struct Program {
+    pub rooms: Vec<Room>,
+    pub links: Vec<Link>,
+    pub levels: usize,
+    /// How the storeys were chosen: `rules`, `agent`.
+    pub zoned_by: &'static str,
+}
+
+impl Program {
+    /// The band a room takes part in the sharing of a floor with: its own, except the
+    /// stair, which keeps its target (a stair does not grow with the house).
+    pub fn band(&self, i: usize) -> (f64, f64, f64) {
+        let r = &self.rooms[i];
+        if r.kind == RoomKind::Stair {
+            (r.target, r.target, r.target)
+        } else {
+            (r.target, r.min, r.max)
+        }
+    }
+
+    pub fn on_level(&self, l: usize) -> Vec<usize> {
+        (0..self.rooms.len())
+            .filter(|&i| self.rooms[i].level == l)
+            .collect()
+    }
+
+    /// The index of the stair room of storey `l`.
+    pub fn stair_on(&self, l: usize) -> Option<usize> {
+        self.on_level(l)
+            .into_iter()
+            .find(|&i| self.rooms[i].kind == RoomKind::Stair)
+    }
+}
+
+/// Why the program cannot be zoned.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ZoningError {
+    pub reason: &'static str,
+    pub detail: String,
+}
+
+fn ground_kind(k: RoomKind) -> bool {
+    matches!(
+        k,
+        RoomKind::Living
+            | RoomKind::Dining
+            | RoomKind::Kitchen
+            | RoomKind::Toilet
+            | RoomKind::Utility
+            | RoomKind::Storage
+            | RoomKind::Terrace
+            | RoomKind::Carport
+            | RoomKind::Hall
+            | RoomKind::Corridor
+    )
+}
+
+/// Whether a name is in Russian: then the added rooms get Russian names too.
+pub fn russian(names: impl Iterator<Item = String>) -> bool {
+    names
+        .flat_map(|n| n.chars().collect::<Vec<_>>())
+        .any(|c| ('\u{400}'..='\u{4ff}').contains(&c))
+}
+
+/// The rooms, their storeys and the wishes of the brief of `p`, with the stair and the
+/// hall the planner adds.
+pub fn program(p: &Project, agent: Option<&Zoning>) -> Result<Program, ZoningError> {
+    let rules = plan_rules();
+    let n = p
+        .brief
+        .levels_count
+        .as_ref()
+        .map_or(1, |l| usize::from(l.value))
+        .max(1);
+    let ids: BTreeMap<&str, usize> = p
+        .brief
+        .program
+        .iter()
+        .enumerate()
+        .map(|(i, r)| (r.id.as_str(), i))
+        .collect();
+    let mut chosen: BTreeMap<usize, usize> = BTreeMap::new();
+    if let Some(z) = agent {
+        for zr in &z.rooms {
+            let Some(&i) = ids.get(zr.id.as_str()) else {
+                return Err(ZoningError {
+                    reason: "zoning-room-unknown",
+                    detail: zr.id.to_string(),
+                });
+            };
+            if usize::from(zr.level) >= n {
+                return Err(ZoningError {
+                    reason: "zoning-level-out",
+                    detail: zr.id.to_string(),
+                });
+            }
+            chosen.insert(i, usize::from(zr.level));
+        }
+    }
+    let mut rooms: Vec<Room> = p
+        .brief
+        .program
+        .iter()
+        .map(|r| {
+            let a = &r.area_m2.value;
+            let d = kind_data(r.kind);
+            Room {
+                id: r.id.clone(),
+                kind: r.kind,
+                name: r.name.clone(),
+                level: usize::MAX,
+                target: a.target.0,
+                min: a.min.0,
+                max: a.max.0,
+                min_w: room_min_width_mm(r),
+                added: false,
+                open: rules.is_open(r.kind),
+                wet: d.wet,
+                public: rules.public_kinds.contains(&r.kind),
+                private: rules.private_kinds.contains(&r.kind),
+                circulation: rules.is_circulation(r.kind),
+                entry: false,
+                ensuite_of: r
+                    .ensuite_of
+                    .as_ref()
+                    .and_then(|e| ids.get(e.as_str()).copied()),
+            }
+        })
+        .collect();
+    // Storeys: the brief, then the agent, then the rules.
+    for (i, r) in p.brief.program.iter().enumerate() {
+        if let ProgramLevel::Index(l) = r.level {
+            rooms[i].level = usize::from(l);
+        } else if let Some(&l) = chosen.get(&i) {
+            rooms[i].level = l;
+        }
+    }
+    let zoned_by = if chosen.is_empty() { "rules" } else { "agent" };
+    let open = |rooms: &Vec<Room>, i: usize| rooms[i].level == usize::MAX;
+    let free: Vec<usize> = (0..rooms.len()).filter(|&i| open(&rooms, i)).collect();
+    if n == 1 {
+        for &i in &free {
+            rooms[i].level = 0;
+        }
+    } else {
+        for &i in &free {
+            if ground_kind(rooms[i].kind) {
+                rooms[i].level = 0;
+            }
+        }
+        // Bedrooms upstairs, to the upper storey with the fewest so far.
+        for &i in &free {
+            if rooms[i].kind == RoomKind::Bedroom && open(&rooms, i) {
+                let l = (1..n)
+                    .min_by_key(|&l| {
+                        let beds = rooms
+                            .iter()
+                            .filter(|r| r.level == l && r.kind == RoomKind::Bedroom)
+                            .count();
+                        (beds, l)
+                    })
+                    .unwrap_or(1);
+                rooms[i].level = l;
+            }
+        }
+        // Ensuite bathrooms with their bedrooms.
+        for &i in &free {
+            if let Some(b) = rooms[i].ensuite_of {
+                if open(&rooms, i) && !open(&rooms, b) {
+                    rooms[i].level = rooms[b].level;
+                }
+            }
+        }
+        // Other bathrooms: one downstairs for guests when there are two or more and
+        // the ground storey has none, the rest where the bedrooms are.
+        let baths: Vec<usize> = free
+            .iter()
+            .copied()
+            .filter(|&i| rooms[i].kind == RoomKind::Bathroom && open(&rooms, i))
+            .collect();
+        let ground_wet = rooms
+            .iter()
+            .any(|r| r.level == 0 && matches!(r.kind, RoomKind::Bathroom | RoomKind::Toilet));
+        let mut rest = baths.as_slice();
+        if baths.len() >= 2 && !ground_wet {
+            rooms[baths[0]].level = 0;
+            rest = &baths[1..];
+        }
+        for &i in rest {
+            let l = (0..n)
+                .max_by_key(|&l| {
+                    let beds = rooms
+                        .iter()
+                        .filter(|r| r.level == l && r.kind == RoomKind::Bedroom)
+                        .count();
+                    let have = rooms
+                        .iter()
+                        .filter(|r| r.level == l && r.kind == RoomKind::Bathroom)
+                        .count();
+                    // Most bedrooms per bathroom; the lower storey on a tie.
+                    (beds * 100 / (have + 1), n - l)
+                })
+                .unwrap_or(0);
+            rooms[i].level = l;
+        }
+        // The rest to the storey with the least area so far.
+        for &i in &free {
+            if open(&rooms, i) {
+                let l = (0..n)
+                    .min_by(|&a, &b| {
+                        let s = |l| -> f64 {
+                            rooms
+                                .iter()
+                                .filter(|r| r.level == l)
+                                .map(|r| r.target)
+                                .sum()
+                        };
+                        s(a).total_cmp(&s(b)).then(a.cmp(&b))
+                    })
+                    .unwrap_or(0);
+                rooms[i].level = l;
+            }
+        }
+    }
+    let mut links: Vec<Link> = Vec::new();
+    for (i, r) in p.brief.program.iter().enumerate() {
+        for a in &r.adjacent {
+            if let Some(&j) = ids.get(a.to.as_str()) {
+                links.push(Link {
+                    a: i.min(j),
+                    b: i.max(j),
+                    rel: a.rel,
+                });
+            }
+        }
+        if let Some(b) = rooms[i].ensuite_of {
+            links.push(Link {
+                a: i.min(b),
+                b: i.max(b),
+                rel: AdjacencyRule::Must,
+            });
+        }
+    }
+    // Added rooms: their ids follow the counter of the model.
+    let mut next = p
+        .meta
+        .next_id
+        .get("spc")
+        .copied()
+        .unwrap_or(1)
+        .max(rooms.iter().map(|r| r.id.number() + 1).max().unwrap_or(1));
+    let ru = russian(rooms.iter().map(|r| r.name.clone()));
+    let t = plan_texts();
+    let (stair_name, hall_name) = if ru {
+        (t.stair_name.clone(), t.hall_name.clone())
+    } else {
+        (
+            kind_data(RoomKind::Stair).name_en.clone(),
+            kind_data(RoomKind::Hall).name_en.clone(),
+        )
+    };
+    if n >= 2 {
+        let shapes = stair_shapes(rules.storey_height_mm);
+        let s = &rules.stair;
+        for l in 0..n {
+            rooms.push(Room {
+                id: SpcId::new(next),
+                kind: RoomKind::Stair,
+                name: stair_name.clone(),
+                level: l,
+                target: s.target_m2.max(shapes.min_m2()),
+                min: shapes.min_m2(),
+                max: s.max_m2,
+                min_w: shapes.straight.0,
+                added: true,
+                open: false,
+                wet: false,
+                public: false,
+                private: false,
+                circulation: true,
+                entry: false,
+                ensuite_of: None,
+            });
+            next += 1;
+        }
+    }
+    let named_hall = rooms
+        .iter()
+        .any(|r| matches!(r.kind, RoomKind::Hall | RoomKind::Corridor));
+    if !named_hall {
+        let h = &rules.hall;
+        let hd = kind_data(RoomKind::Hall);
+        for l in 0..n {
+            let on: Vec<&Room> = rooms.iter().filter(|r| r.level == l).collect();
+            // An upper storey always gets a landing at its stair; the ground one a hall
+            // from `from_rooms` rooms on.
+            if l == 0 && on.len() < h.from_rooms {
+                continue;
+            }
+            let sum: f64 = on.iter().map(|r| r.target).sum();
+            let part = |share: f64| share / (1.0 - share) * sum;
+            // The shares of the floor, but never below the smallest hall of its kind and
+            // with play up to its usual size on a small storey.
+            let min = part(h.share.min).max(hd.area_m2.min);
+            let target = part(h.share.target).max(min);
+            let max = part(h.share.max).max(hd.area_m2.max).max(target);
+            rooms.push(Room {
+                id: SpcId::new(next),
+                kind: RoomKind::Hall,
+                name: hall_name.clone(),
+                level: l,
+                target,
+                min,
+                max,
+                min_w: hd.min_width_mm,
+                added: true,
+                open: false,
+                wet: false,
+                public: true,
+                private: false,
+                circulation: true,
+                entry: false,
+                ensuite_of: None,
+            });
+            next += 1;
+        }
+    }
+    // The entrance: into the hall of the ground storey, else the living room, else the
+    // first common room.
+    let ground: Vec<usize> = (0..rooms.len()).filter(|&i| rooms[i].level == 0).collect();
+    let pick = [
+        RoomKind::Hall,
+        RoomKind::Corridor,
+        RoomKind::Living,
+        RoomKind::Dining,
+    ]
+    .iter()
+    .find_map(|k| ground.iter().copied().find(|&i| rooms[i].kind == *k))
+    .or_else(|| {
+        ground
+            .iter()
+            .copied()
+            .find(|&i| rooms[i].public && !rooms[i].open)
+    })
+    .or_else(|| ground.iter().copied().find(|&i| !rooms[i].open));
+    if let Some(i) = pick {
+        rooms[i].entry = true;
+    }
+    // Wishes of good practice: the kitchen by the dining room or the living room, the
+    // stair by the hall.
+    let find = |rooms: &Vec<Room>, k: RoomKind, l: usize| {
+        (0..rooms.len()).find(|&i| rooms[i].kind == k && rooms[i].level == l)
+    };
+    for l in 0..n {
+        let kitchen = find(&rooms, RoomKind::Kitchen, l);
+        let dining = find(&rooms, RoomKind::Dining, l);
+        let living = find(&rooms, RoomKind::Living, l);
+        let hall = find(&rooms, RoomKind::Hall, l).or(find(&rooms, RoomKind::Corridor, l));
+        let stair = find(&rooms, RoomKind::Stair, l);
+        let mut add = |a: Option<usize>, b: Option<usize>| {
+            if let (Some(a), Some(b)) = (a, b) {
+                let (a, b) = (a.min(b), a.max(b));
+                if !links.iter().any(|k| k.a == a && k.b == b) {
+                    links.push(Link {
+                        a,
+                        b,
+                        rel: AdjacencyRule::Prefer,
+                    });
+                }
+            }
+        };
+        add(kitchen, dining.or(living));
+        add(dining, living);
+        add(stair, hall.or(living));
+    }
+    links.sort_by_key(|l| (l.a, l.b, l.rel as u8));
+    links.dedup();
+    Ok(Program {
+        rooms,
+        links,
+        levels: n,
+        zoned_by,
+    })
+}

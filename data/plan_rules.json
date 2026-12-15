@@ -1,0 +1,31 @@
+{
+  "note": "Правила плана, общие для генератора (sikkatu-plan) и проверки plan (sikkatu-verify). Предлагается; владелец подтверждает. open_space_share — министерское постановление № 55 (2543) Таиланда, п. 33(1): у жилого дома незастроенная часть участка не меньше 30 % площади самого большого этажа. Ширина спальни 2,5 м и коридора 1,0 м — там же, п. 20 и 21 (лежат в data/room_kinds.json). Лестница: подъём не выше 175 мм, проступь от 250 мм, 2·подъём + проступь 600…640 мм; марш поднимается не выше 3 м, дальше площадка не уже марша — п. 23 того же постановления; ширина марша 1000 мм даёт 900 мм в свету. Толщины стен — до data/walls.json (PR 3.5). hall.from_rooms — с какого числа помещений первый этаж получает холл; на верхних этажах холл-площадка у лестницы есть всегда, если в брифе нет ни холла, ни коридора. door_mm — общая стена, по которой два помещения считаются соседями: в неё встаёт дверь с запасом по 250 мм у узлов каркаса.",
+  "lattice_mm": 100,
+  "storey_height_mm": 3200,
+  "wall_external_mm": 200,
+  "wall_internal_mm": 100,
+  "open_space_share": 0.3,
+  "off_target_share": 0.1,
+  "door_mm": 1400,
+  "room_aspect_ok": 2.0,
+  "circulation_max_share": 0.12,
+  "hall": {
+    "from_rooms": 5,
+    "share": {"min": 0.06, "target": 0.08, "max": 0.1}
+  },
+  "stair": {
+    "riser_max_mm": 175,
+    "tread_min_mm": 250,
+    "tread_step_mm": 5,
+    "step_rule_mm": [600, 640],
+    "flight_rise_max_mm": 3000,
+    "flight_width_mm": 1000,
+    "gap_mm": 100,
+    "target_m2": 7.5,
+    "max_m2": 12
+  },
+  "open_kinds": ["terrace", "carport"],
+  "circulation_kinds": ["hall", "corridor", "stair"],
+  "public_kinds": ["living", "dining", "kitchen", "hall", "terrace", "carport"],
+  "private_kinds": ["bedroom", "office"]
+}

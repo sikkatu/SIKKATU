@@ -1,2 +1,702 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Placeholder crate sikkatu-plan; PRs fill it in as phases progress.
+//! The generator of plans: from the confirmed brief and the plot
+//! to up to five variants of storeys, a grid, walls and rooms, each with its criteria
+//! and its findings; the same `seed` gives the same bytes on every machine. Openings,
+//! the stair itself and the roof come later; the room of the stair is placed now, in one
+//! place on every storey.
+//!
+//! The way: the rooms and their storeys ([`zoning`]), outlines of the house
+//! ([`footprint`]), the cuts of the storey with the most rooms ([`search`]), then of the
+//! others around its stair (or the ground storey first, when that gives nothing), the
+//! blocks of the model ([`build`]), the check `plan` of `sikkatu-verify` on each
+//! variant, the criteria ([`score`]). When no storey can be cut at all, the floor grows
+//! a little and the search runs again. A variant with an error never leaves the
+//! generator; the best ones that differ (by the rooms of each kind and their walls in
+//! common) are given; when none is left the answer is [`Failure::NoCandidate`] with what
+//! stood in the way and what to relax.
+
+pub mod build;
+pub mod footprint;
+pub mod rng;
+pub mod score;
+pub mod search;
+pub mod weights;
+pub mod zoning;
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use serde::Serialize;
+use sikkatu_geom::ortho::Rect;
+use sikkatu_model::program::{plan_rules, stair_shapes};
+use sikkatu_model::{
+    to_canonical, Arch, Code, GridAxis, Issue, Level, Material, Project, Severity, WallType,
+};
+use sikkatu_struct::{counts, derive_frame};
+use sikkatu_verify::plan::{fill, plan_issues, plan_texts, shared_len};
+
+use crate::build::{build, Layout};
+use crate::footprint::{entry_side, footprints};
+use crate::rng::fnv;
+use crate::score::{criteria, fold, relative_cost, Scores};
+use crate::search::{Budget, Leaf, LevelCtx};
+use crate::weights::{Weights, CRITERIA};
+use crate::zoning::{program, Program, Zoning, ZoningError};
+
+pub use crate::zoning::ZoneRoom;
+
+/// How to generate.
+#[derive(Clone, Debug)]
+pub struct Options {
+    /// Up to this many variants (1-5).
+    pub variants: usize,
+    pub seed: u64,
+    /// The storeys an outside agent chose; the fallback rules otherwise.
+    pub zoning: Option<Zoning>,
+    /// Smaller searches for tests: the budget, the beam and the outlines.
+    pub budget: Option<u64>,
+    pub beam: Option<usize>,
+    pub footprints: Option<usize>,
+}
+
+impl Default for Options {
+    fn default() -> Options {
+        Options {
+            variants: 3,
+            seed: 1,
+            zoning: None,
+            budget: None,
+            beam: None,
+            footprints: None,
+        }
+    }
+}
+
+/// The frame of a variant in numbers.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct FrameSummary {
+    pub columns: usize,
+    pub in_rooms: usize,
+    pub over_soft: usize,
+}
+
+/// The types and materials a variant adds to `lib`.
+#[derive(Clone, Debug, Serialize)]
+pub struct LibAdd {
+    pub materials: Vec<Material>,
+    pub wall_types: Vec<WallType>,
+}
+
+/// One variant.
+#[derive(Clone, Debug, Serialize)]
+pub struct Candidate {
+    pub id: String,
+    pub score: f64,
+    pub scores: Scores,
+    /// Warnings of the check `plan` (a variant with an error is never given).
+    pub issues: Vec<Issue>,
+    pub explain: String,
+    /// The outline by wall axes: x0, y0, x1, y1.
+    pub footprint: [i64; 4],
+    pub frame: FrameSummary,
+    pub levels: Vec<Level>,
+    pub grid: Vec<GridAxis>,
+    pub lib: LibAdd,
+    pub arch: Arch,
+}
+
+/// What [`generate`] gives.
+#[derive(Clone, Debug)]
+pub struct Generated {
+    pub candidates: Vec<Candidate>,
+    /// Variants built and checked.
+    pub tried: usize,
+    pub zoned_by: &'static str,
+    /// States the searches built (of the budget).
+    pub states: u64,
+}
+
+/// What stood in the way when no variant is left.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct NoCandidate {
+    pub tried: usize,
+    /// Errors of the variants by code: how many variants had each.
+    pub violations: BTreeMap<String, usize>,
+    /// For each code, the rooms it named and how often.
+    pub rooms: BTreeMap<String, BTreeMap<String, usize>>,
+    /// Ways to relax the brief, the most frequent obstacle first.
+    pub relax: Vec<String>,
+    /// The finding `plan-no-candidate`.
+    pub issue: Issue,
+}
+
+/// Why nothing was generated.
+#[derive(Clone, Debug)]
+pub enum Failure {
+    /// The zoning given names a room or a storey the brief does not have.
+    Zoning(ZoningError),
+    NoCandidate(Box<NoCandidate>),
+}
+
+/// A built variant before it is chosen.
+struct Raw {
+    cand: Candidate,
+    errors: Vec<Issue>,
+    key: u64,
+    /// (storey, kind) -> the centres of its rooms, doubled, sorted: rooms of one kind
+    /// swap without making another variant.
+    centres: BTreeMap<(String, String), Vec<(i64, i64)>>,
+    /// Pairs of kinds (with their storeys) whose rooms share a wall a door can take.
+    graph: Vec<(String, String)>,
+}
+
+fn round4(x: f64) -> f64 {
+    (x * 1e4).round() / 1e4
+}
+
+/// Up to `o.variants` variants of a plan for the confirmed brief of `p`.
+pub fn generate(p: &Project, o: &Options) -> Result<Generated, Failure> {
+    let rules = plan_rules();
+    let mut w = Weights::for_seed(o.seed);
+    if let Some(b) = o.budget {
+        w.search.budget = b;
+    }
+    if let Some(b) = o.beam {
+        w.search.beam = b;
+    }
+    if let Some(f) = o.footprints {
+        w.search.footprints = f;
+    }
+    let prog = program(p, o.zoning.as_ref()).map_err(Failure::Zoning)?;
+    let russian = zoning::russian(p.brief.program.iter().map(|r| r.name.clone()));
+    let sums: Vec<f64> = (0..prog.levels)
+        .map(|l| prog.on_level(l).iter().map(|&i| prog.rooms[i].target).sum())
+        .collect();
+    let mins: Vec<f64> = (0..prog.levels)
+        .map(|l| prog.on_level(l).iter().map(|&i| prog.rooms[i].min).sum())
+        .collect();
+    let maxs: Vec<f64> = (0..prog.levels)
+        .map(|l| prog.on_level(l).iter().map(|&i| prog.rooms[i].max).sum())
+        .collect();
+    let k = w.search.k;
+    let need = sums.iter().fold(0.0f64, |a, &b| a.max(b)) * k;
+    // Every storey must fill the one outline: not less than the most any storey needs at
+    // its minima, not more than the least any storey can take at its maxima.
+    let lo = mins.iter().fold(0.0f64, |a, &b| a.max(b)) * k;
+    let hi = maxs.iter().fold(f64::INFINITY, |a, &b| a.min(b)) * k;
+    let wish = match &p.brief.total_area_m2 {
+        Some(t) => t.value.0 / prog.levels as f64,
+        None => need,
+    };
+    // A margin on both sides keeps room for the cuts to land on the lattice.
+    let (lo, hi) = (lo * 1.05, hi * 0.95);
+    let floor_m2 = if lo <= hi { wish.max(lo).min(hi) } else { lo };
+    let hx = rules.wall_external_mm / 2;
+    let min_side = prog.rooms.iter().map(|r| r.min_w).max().unwrap_or(0) + 2 * hx;
+    let t = plan_texts();
+    let side = entry_side(p);
+    let north = p.site.north_angle_deg.as_ref().map_or(0.0, |a| a.value.0);
+    // When no layout fits at all, the floor grows a little and the search runs again
+    // (four times at most): the minima of the rooms leave the cuts too little play.
+    let mut raws: Vec<Raw> = Vec::new();
+    let mut used = 0u64;
+    let mut any_outline = false;
+    for grow in [1.0, 1.08, 1.17, 1.3, 1.45] {
+        let a = Attempt {
+            p,
+            prog: &prog,
+            w: &w,
+            side,
+            north,
+            russian,
+            seed: o.seed,
+        };
+        let (r, u, outlines) = a.run(floor_m2 * grow, min_side);
+        used += u;
+        any_outline |= outlines > 0;
+        if !r.is_empty() {
+            raws = r;
+            break;
+        }
+    }
+    if !any_outline {
+        let issue = Issue::new(
+            Code::PlanNoCandidate,
+            Vec::new(),
+            &[("detail", t.no_footprint.clone())],
+        );
+        let relax = vec![t
+            .relax
+            .get("plan-outside-buildable")
+            .cloned()
+            .unwrap_or_default()];
+        return Err(Failure::NoCandidate(Box::new(NoCandidate {
+            tried: 0,
+            violations: BTreeMap::from([("plan-outside-buildable".to_string(), 1)]),
+            rooms: BTreeMap::new(),
+            relax,
+            issue,
+        })));
+    }
+    let tried = raws.len();
+    let mut ok: Vec<Raw> = Vec::new();
+    let mut bad: Vec<Raw> = Vec::new();
+    for r in raws {
+        if r.errors.is_empty() {
+            ok.push(r);
+        } else {
+            bad.push(r);
+        }
+    }
+    if ok.is_empty() {
+        return Err(Failure::NoCandidate(Box::new(report(&bad, tried))));
+    }
+    let mut all_scores: Vec<Scores> = ok.iter().map(|r| r.cand.scores.clone()).collect();
+    relative_cost(&mut all_scores);
+    for (r, s) in ok.iter_mut().zip(all_scores) {
+        let s: Scores = s.into_iter().map(|(k, v)| (k, round4(v))).collect();
+        r.cand.score = round4(fold(&s, &w));
+        r.cand.scores = s;
+    }
+    ok.sort_by(|a, b| {
+        b.cand
+            .score
+            .total_cmp(&a.cand.score)
+            .then(a.key.cmp(&b.key))
+    });
+    let far = i128::from(w.search.distinct_mm);
+    let mut chosen: Vec<Raw> = Vec::new();
+    for r in ok {
+        if chosen.len() >= o.variants.max(1) {
+            break;
+        }
+        let differs = chosen.iter().all(|c| {
+            c.graph != r.graph
+                || r.centres.iter().any(|(key, pts)| {
+                    c.centres.get(key).is_none_or(|other| {
+                        other.len() != pts.len()
+                            || pts.iter().zip(other).any(|(a, b)| {
+                                let (dx, dy) = ((a.0 - b.0) as i128, (a.1 - b.1) as i128);
+                                // Centres are doubled: compare with twice the distance.
+                                dx * dx + dy * dy > 4 * far * far
+                            })
+                    })
+                })
+        });
+        if differs {
+            chosen.push(r);
+        }
+    }
+    let candidates: Vec<Candidate> = chosen
+        .into_iter()
+        .enumerate()
+        .map(|(n, r)| {
+            let mut c = r.cand;
+            c.id = format!("c{}", n + 1);
+            c.explain = explain(&c, prog.levels, &w);
+            c
+        })
+        .collect();
+    Ok(Generated {
+        candidates,
+        tried,
+        zoned_by: prog.zoned_by,
+        states: used,
+    })
+}
+
+/// One pass of the search for a floor area: outlines, the cuts of every storey, the
+/// variants built and checked.
+struct Attempt<'a> {
+    p: &'a Project,
+    prog: &'a Program,
+    w: &'a Weights,
+    side: sikkatu_model::Side,
+    north: f64,
+    russian: bool,
+    seed: u64,
+}
+
+impl Attempt<'_> {
+    /// The variants, the states built and the number of outlines tried.
+    fn run(&self, floor_m2: f64, min_side: i64) -> (Vec<Raw>, u64, usize) {
+        let (p, prog, w) = (self.p, self.prog, self.w);
+        let rules = plan_rules();
+        let fps = footprints(p, floor_m2, min_side, w);
+        let shapes = stair_shapes(rules.storey_height_mm);
+        let mut used = 0u64;
+        let mut raws: Vec<Raw> = Vec::new();
+        if fps.is_empty() {
+            return (raws, 0, 0);
+        }
+        let per_fp = (w.search.budget / fps.len() as u64).max(1);
+        // The storey with the most rooms is cut first and the others follow around its
+        // stair, the rest of each storey free; when that gives nothing for an outline,
+        // the ground storey goes first.
+        let mut crowded: Vec<usize> = (0..prog.levels).collect();
+        crowded.sort_by(|&a, &b| {
+            let n = |l: usize| prog.on_level(l).len();
+            let t =
+                |l: usize| -> f64 { prog.on_level(l).iter().map(|&i| prog.rooms[i].target).sum() };
+            n(b).cmp(&n(a)).then(t(b).total_cmp(&t(a))).then(a.cmp(&b))
+        });
+        let ground: Vec<usize> = (0..prog.levels).collect();
+        let mut orders = vec![crowded];
+        if orders[0] != ground {
+            orders.push(ground);
+        }
+        let as_rooms = |s: &search::State| -> Vec<(usize, Rect)> {
+            s.leaves.iter().map(|l| (l.rooms[0], l.r)).collect()
+        };
+        for fp in &fps {
+            for order in &orders {
+                let first = order[0];
+                let before_raws = raws.len();
+                let mut budget = Budget(per_fp / 2);
+                let ctx = |level: usize, stack_wet: Vec<Rect>| -> LevelCtx {
+                    LevelCtx {
+                        prog,
+                        level,
+                        fp: fp.r,
+                        w,
+                        rules,
+                        entry: self.side,
+                        shapes,
+                        stack_wet,
+                        fair: level_fair(prog, level, fp.r, rules),
+                        seed: self.seed,
+                        pinned: None,
+                    }
+                };
+                let c0 = ctx(0, Vec::new());
+                let cf = ctx(first, Vec::new());
+                let start = cf.start(
+                    vec![Leaf {
+                        r: fp.r,
+                        rooms: prog.on_level(first),
+                    }],
+                    0.0,
+                );
+                let firsts = cf.search(start.into_iter().collect(), &mut budget);
+                used += per_fp / 2 - budget.0;
+                let keep = w.search.ground_keep;
+                let n_first = firsts.len().min(keep);
+                let mut rest_budget = per_fp - per_fp / 2;
+                for g in firsts.into_iter().take(keep) {
+                    let mut levels: Vec<Option<Vec<(usize, Rect)>>> = vec![None; prog.levels];
+                    levels[first] = Some(as_rooms(&g));
+                    let mut ok = true;
+                    let stair_first = prog.stair_on(first);
+                    let srect = g
+                        .leaves
+                        .iter()
+                        .find(|l| stair_first.is_some() && Some(l.rooms[0]) == stair_first)
+                        .map(|l| l.r);
+                    for &l in &order[1..] {
+                        let (Some(stair), Some(srect)) = (prog.stair_on(l), srect) else {
+                            ok = false;
+                            break;
+                        };
+                        // Wet rooms of the storeys next to this one, already placed.
+                        let wet: Vec<Rect> = [l.wrapping_sub(1), l + 1]
+                            .iter()
+                            .filter_map(|&k| levels.get(k).and_then(|v| v.as_ref()))
+                            .flatten()
+                            .filter(|(i, _)| prog.rooms[*i].wet)
+                            .map(|(_, r)| *r)
+                            .collect();
+                        let mut cl = ctx(l, wet);
+                        cl.pinned = Some((stair, srect));
+                        let mut b = Budget(rest_budget / n_first.max(1) as u64);
+                        let before = b.0;
+                        let start = cl.start(
+                            vec![Leaf {
+                                r: fp.r,
+                                rooms: prog.on_level(l),
+                            }],
+                            0.0,
+                        );
+                        let found = cl.search(start.into_iter().collect(), &mut b);
+                        let spent = before - b.0;
+                        rest_budget = rest_budget.saturating_sub(spent);
+                        used += spent;
+                        // The search keeps only layouts whose rooms hold by the exact walls.
+                        match found.into_iter().next() {
+                            Some(s) => levels[l] = Some(as_rooms(&s)),
+                            None => {
+                                ok = false;
+                                break;
+                            }
+                        }
+                    }
+                    if !ok {
+                        continue;
+                    }
+                    let mut levels: Vec<Vec<(usize, Rect)>> =
+                        levels.into_iter().map(|v| v.unwrap_or_default()).collect();
+                    for lv in levels.iter_mut() {
+                        lv.sort_by_key(|(i, _)| *i);
+                    }
+                    let lay = Layout { fp: fp.r, levels };
+                    raws.push(variant(p, prog, &lay, &c0, self.north, self.russian, w));
+                }
+                if raws.len() > before_raws {
+                    break;
+                }
+            }
+        }
+        (raws, used, fps.len())
+    }
+}
+
+/// The fair shares of the rooms of storey `l` in the outline `fp`: its net floor less
+/// the partitions a cut plan of those rooms has, by a first guess (in a cut plan the
+/// partitions are half the perimeters of the rooms less half the outline).
+fn level_fair(
+    prog: &Program,
+    l: usize,
+    fp: Rect,
+    rules: &sikkatu_model::program::PlanRules,
+) -> Vec<f64> {
+    let on = prog.on_level(l);
+    let hx = rules.wall_external_mm / 2;
+    let ti = rules.wall_internal_mm as f64;
+    let (w, d) = ((fp.width() - 2 * hx) as f64, (fp.height() - 2 * hx) as f64);
+    let perims: f64 = on
+        .iter()
+        .map(|&i| 4.1 * (prog.rooms[i].target * 1e6).sqrt())
+        .sum();
+    let inner = ((perims - 2.0 * (w + d)) / 2.0).max(0.0);
+    let net = (w * d - ti * inner) / 1e6;
+    let bands: Vec<(f64, f64, f64)> = on.iter().map(|&i| prog.band(i)).collect();
+    let f = sikkatu_model::program::fair_targets(&bands, net);
+    let mut out = vec![0.0; prog.rooms.len()];
+    for (&i, v) in on.iter().zip(f) {
+        out[i] = v;
+    }
+    out
+}
+
+fn variant(
+    p: &Project,
+    prog: &Program,
+    lay: &Layout,
+    c0: &LevelCtx,
+    north: f64,
+    russian: bool,
+    w: &Weights,
+) -> Raw {
+    let built = build(p, prog, lay, russian);
+    let q = built.project(p);
+    let (issues, _) = plan_issues(&q);
+    let frame = derive_frame(&q.levels, &q.grid, &q.arch);
+    let fc = counts(&frame);
+    let scores = criteria(prog, lay, &q.arch, &frame, c0, north);
+    let errors: Vec<Issue> = issues
+        .iter()
+        .filter(|i| i.severity == Severity::Error)
+        .cloned()
+        .collect();
+    let warnings: Vec<Issue> = issues
+        .into_iter()
+        .filter(|i| i.severity != Severity::Error)
+        .collect();
+    let key = fnv(lay
+        .levels
+        .iter()
+        .flatten()
+        .flat_map(|(i, r)| {
+            [
+                *i as u64,
+                r.x0 as u64,
+                r.y0 as u64,
+                r.x1 as u64,
+                r.y1 as u64,
+            ]
+        })
+        .chain([
+            lay.fp.x0 as u64,
+            lay.fp.y0 as u64,
+            lay.fp.x1 as u64,
+            lay.fp.y1 as u64,
+        ]));
+    let tag = |s: &sikkatu_model::Space| {
+        format!("{}/{}", s.level, sikkatu_model::program::kind_name(s.kind))
+    };
+    let mut centres: BTreeMap<(String, String), Vec<(i64, i64)>> = BTreeMap::new();
+    for s in &q.arch.spaces {
+        let xs: Vec<i64> = s.contour.iter().map(|v| v.0 .0).collect();
+        let ys: Vec<i64> = s.contour.iter().map(|v| v.1 .0).collect();
+        let (x0, x1) = (
+            *xs.iter().min().unwrap_or(&0),
+            *xs.iter().max().unwrap_or(&0),
+        );
+        let (y0, y1) = (
+            *ys.iter().min().unwrap_or(&0),
+            *ys.iter().max().unwrap_or(&0),
+        );
+        centres
+            .entry((
+                s.level.to_string(),
+                sikkatu_model::program::kind_name(s.kind).to_string(),
+            ))
+            .or_default()
+            .push((x0 + x1, y0 + y1));
+    }
+    for v in centres.values_mut() {
+        v.sort_unstable();
+    }
+    let door = plan_rules().door_mm;
+    let mut graph = Vec::new();
+    for (i, a) in q.arch.spaces.iter().enumerate() {
+        for b in &q.arch.spaces[i + 1..] {
+            if a.level == b.level && shared_len(&a.contour, &b.contour) >= door {
+                let (x, y) = (tag(a), tag(b));
+                graph.push(if x <= y { (x, y) } else { (y, x) });
+            }
+        }
+    }
+    graph.sort();
+    let cand = Candidate {
+        id: String::new(),
+        score: fold(&scores, w),
+        scores,
+        issues: warnings,
+        explain: String::new(),
+        footprint: [lay.fp.x0, lay.fp.y0, lay.fp.x1, lay.fp.y1],
+        frame: FrameSummary {
+            columns: fc.columns,
+            in_rooms: fc.in_rooms,
+            over_soft: fc.over_soft,
+        },
+        levels: built.levels,
+        grid: built.grid,
+        lib: LibAdd {
+            materials: built.materials,
+            wall_types: built.wall_types,
+        },
+        arch: q.arch,
+    };
+    Raw {
+        cand,
+        errors,
+        key,
+        centres,
+        graph,
+    }
+}
+
+fn explain(c: &Candidate, levels: usize, w: &Weights) -> String {
+    let t = plan_texts();
+    let [x0, y0, x1, y1] = c.footprint;
+    let m = |mm: i64| sikkatu_model::input::num(mm as f64 / 1000.0);
+    let name = |k: &str| t.criteria.get(k).cloned().unwrap_or_else(|| k.to_string());
+    let weighted: Vec<(&str, f64)> = CRITERIA
+        .iter()
+        .filter(|k| w.weight(k) > 0.0)
+        .map(|k| (*k, c.scores.get(*k).copied().unwrap_or(0.0)))
+        .collect();
+    let best = weighted
+        .iter()
+        .max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(a.0)))
+        .map_or(String::new(), |b| name(b.0));
+    let worst = weighted
+        .iter()
+        .min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(b.0)))
+        .map_or(String::new(), |b| name(b.0));
+    fill(
+        &t.explain,
+        &[
+            ("w", m(x1 - x0)),
+            ("d", m(y1 - y0)),
+            ("levels", levels.to_string()),
+            (
+                "floor",
+                sikkatu_model::input::num(((x1 - x0) * (y1 - y0)) as f64 / 1e6),
+            ),
+            ("columns", c.frame.columns.to_string()),
+            ("score", sikkatu_model::input::num(c.score * 100.0) + " %"),
+            ("best", best),
+            ("worst", worst),
+        ],
+    )
+}
+
+fn report(bad: &[Raw], tried: usize) -> NoCandidate {
+    let t = plan_texts();
+    let mut violations: BTreeMap<String, usize> = BTreeMap::new();
+    let mut rooms: BTreeMap<String, BTreeMap<String, usize>> = BTreeMap::new();
+    for r in bad {
+        let mut seen: BTreeSet<&str> = BTreeSet::new();
+        for i in &r.errors {
+            let code = i.code.as_str();
+            if seen.insert(code) {
+                *violations.entry(code.to_string()).or_default() += 1;
+            }
+            for id in &i.ids {
+                *rooms
+                    .entry(code.to_string())
+                    .or_default()
+                    .entry(id.clone())
+                    .or_default() += 1;
+            }
+        }
+    }
+    let mut top: Vec<(&String, &usize)> = violations.iter().collect();
+    top.sort_by(|a, b| b.1.cmp(a.1).then(a.0.cmp(b.0)));
+    let mut relax: Vec<String> = top
+        .iter()
+        .filter_map(|(code, _)| {
+            let tpl = t.relax.get(code.as_str())?;
+            let mut ids: Vec<(&String, &usize)> = rooms
+                .get(code.as_str())
+                .map(|m| m.iter().collect())
+                .unwrap_or_default();
+            ids.sort_by(|a, b| b.1.cmp(a.1).then(a.0.cmp(b.0)));
+            let names: Vec<String> = ids.iter().take(3).map(|(id, _)| (*id).clone()).collect();
+            Some(fill(tpl, &[("ids", names.join(", "))]))
+        })
+        .collect();
+    if tried == 0 {
+        relax.extend(t.relax.get("layout").cloned());
+    }
+    let top_text = top
+        .iter()
+        .take(3)
+        .map(|(c, n)| format!("{c} ({n})"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let detail = if tried == 0 {
+        t.no_layout.clone()
+    } else {
+        fill(
+            &t.no_candidate,
+            &[("tried", tried.to_string()), ("top", top_text)],
+        )
+    };
+    let issue = Issue::new(Code::PlanNoCandidate, Vec::new(), &[("detail", detail)])
+        .with_data("tried", serde_json::json!(tried))
+        .with_data("violations", serde_json::json!(violations));
+    NoCandidate {
+        tried,
+        violations,
+        rooms,
+        relax,
+        issue,
+    }
+}
+
+/// The candidates as the canonical text of `runs/plan-<hash>/candidates.json`.
+pub fn candidates_json(g: &Generated) -> String {
+    #[derive(Serialize)]
+    struct File<'a> {
+        candidates: &'a [Candidate],
+        tried: usize,
+        zoned_by: &'a str,
+    }
+    to_canonical(&File {
+        candidates: &g.candidates,
+        tried: g.tried,
+        zoned_by: g.zoned_by,
+    })
+    .expect("candidates are plain JSON")
+}

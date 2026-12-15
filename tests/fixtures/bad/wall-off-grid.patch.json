@@ -1,0 +1,4 @@
+[
+  {"op": "replace", "path": "/arch/walls/14/a", "value": [9600, 7650]},
+  {"op": "replace", "path": "/arch/walls/14/b", "value": [12600, 7650]}
+]

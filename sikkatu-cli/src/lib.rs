@@ -666,6 +666,26 @@ fn render_brief(op: &str, result: &Value, out: &mut String) {
     render_issues(result["issues"].as_array().map_or(&[], Vec::as_slice), out);
 }
 
+/// The variants of a plan: the file of the run and one line of each.
+fn render_plan(result: &Value, out: &mut String) {
+    out.push_str(&text(
+        "plan_run",
+        &[("file", result["file"].as_str().unwrap_or(""))],
+    ));
+    out.push('\n');
+    for c in result["candidates"].as_array().into_iter().flatten() {
+        out.push_str(&text(
+            "plan_line",
+            &[
+                ("id", c["id"].as_str().unwrap_or("")),
+                ("explain", c["explain"].as_str().unwrap_or("")),
+            ],
+        ));
+        out.push('\n');
+        render_issues(c["issues"].as_array().map_or(&[], Vec::as_slice), out);
+    }
+}
+
 /// The reply in Russian, as a terminal shows it.
 pub fn render(reply: &Reply) -> String {
     let v = serde_json::to_value(reply).expect("a reply is JSON");
@@ -700,6 +720,8 @@ pub fn render(reply: &Reply) -> String {
             render_export(result, &mut out);
         } else if op == "brief.summary" || op == "brief.missing" {
             render_brief(op, result, &mut out);
+        } else if op == "plan.generate" {
+            render_plan(result, &mut out);
         } else if !result.is_null() {
             out.push_str(&serde_json::to_string_pretty(result).unwrap_or_default());
             out.push('\n');

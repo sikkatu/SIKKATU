@@ -98,6 +98,13 @@ fn bad_fixtures() {
         patch::apply_patch(&mut doc, &patch).unwrap_or_else(|e| panic!("{name}: {e}"));
         let text = serde_json::to_string_pretty(&doc).unwrap();
         let mut issues = validate_text(&text);
+        // A sample of the plan is a valid model whose plan is wrong: the check `plan` of
+        // sikkatu-verify finds it (its test of the samples); the model has nothing.
+        if matches!(code.group(), Group::Plan | Group::Warnings) {
+            assert!(issues.is_empty(), "{name}: {issues:#?}");
+            seen.insert(code);
+            continue;
+        }
         // A sample of the inputs is a valid model whose inputs are wrong.
         if issues.is_empty() {
             let model = sikkatu_model::from_json_str(&text).unwrap();

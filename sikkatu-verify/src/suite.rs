@@ -23,6 +23,7 @@ use crate::cad::{CadView, MeshCheck};
 use crate::check::{Check, CheckCtx, CheckReport, Scope};
 use crate::export::ExportCheck;
 use crate::input::InputCheck;
+use crate::plan::PlanCheck;
 use crate::rules::RulePack;
 use crate::schema::{SchemaCheck, SCHEMA};
 
@@ -137,6 +138,7 @@ impl Suite {
             Suite::new(vec![
                 Box::new(SchemaCheck),
                 Box::new(InputCheck),
+                Box::new(PlanCheck),
                 Box::new(ExportCheck),
                 Box::new(MeshCheck),
             ])
@@ -407,9 +409,10 @@ mod tests {
     #[test]
     fn not_verified_follows_the_scope_and_the_skips() {
         let all = not_verified(None, Some("sp-ru"));
-        let parts = not_verified(Some(Scope::Struct), None);
+        let mut parts = not_verified(Some(Scope::Plan), None);
+        parts.extend(not_verified(Some(Scope::Struct), None));
         assert!(!all.is_empty());
-        assert_eq!(all, parts, "today only the struct scope has lines");
+        assert_eq!(all, parts, "today the scopes plan and struct have lines");
         let skip = |reason: &str| Skipped {
             check: "mesh".into(),
             reason: reason.into(),

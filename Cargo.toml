@@ -45,3 +45,14 @@ sikkatu-api = { path = "sikkatu-api" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
+# The generator of plans searches hundreds of thousands of states; its tests (a
+# thousand random briefs) and the operations that call it run in reasonable time only
+# optimized, also in a debug build. Optimization does not change a bit of the result.
+[profile.dev.package.sikkatu-plan]
+opt-level = 3
+
+[profile.dev.package.sikkatu-geom]
+opt-level = 3
+
+[profile.dev.package.sikkatu-model]
+opt-level = 3

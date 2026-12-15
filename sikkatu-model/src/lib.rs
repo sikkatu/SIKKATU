@@ -2,7 +2,9 @@
 //! The project model: the types of `project.json`, ids and origins, facts with sources,
 //! the canonical file and its hashes, findings ([`Issue`] and [`Code`]), the checks of
 //! the model group (`validate`), the checks of the inputs (`input`), the change record
-//! of a journal line (`delta`), and the JSON Schema built from the types.
+//! of a journal line (`delta`), and the JSON Schema built from the types. The kinds of
+//! rooms and the rules of a plan (`program`) and the light frame of a plan (`frame`) are
+//! here too: the generator of plans and the check `plan` read the same numbers.
 //!
 //! Lengths and coordinates are whole millimetres within 10 km of the project origin;
 //! every product of coordinates is computed by `sikkatu-geom` in `i128`.
@@ -10,11 +12,13 @@
 pub mod canonical;
 pub mod diff;
 pub mod fact;
+pub mod frame;
 pub mod ids;
 pub mod input;
 pub mod issue;
 pub mod model;
 pub mod patch;
+pub mod program;
 pub mod schema;
 pub mod units;
 pub mod validate;

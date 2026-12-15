@@ -2319,6 +2319,11 @@ dependencies = [
 name = "sikkatu-plan"
 version = "0.0.0"
 dependencies = [
+ "libm",
+ "proptest",
+ "schemars",
+ "serde",
+ "serde_json",
  "sikkatu-geom",
  "sikkatu-llm",
  "sikkatu-model",

@@ -7,8 +7,10 @@
 //! same bits on every machine. Intersection, union, difference, `inset` and `buildable`
 //! run on the integer engine of `i_overlay`; the rest is plain integer arithmetic here.
 //! [`utm`] takes latitude and longitude to UTM metres (floating point through `libm`).
+//! [`ortho`] cuts orthogonal plans into cells for exact overlaps, gaps and unions.
 
 mod num;
+pub mod ortho;
 mod overlay;
 mod poly;
 pub mod utm;
