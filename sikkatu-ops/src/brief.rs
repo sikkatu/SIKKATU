@@ -9,6 +9,8 @@
 //! are checked against `text` whoever made them; the text is kept in
 //! `inputs/blobs/<sha256>`. A contradiction is `op-failed` with `brief-conflict`, a wrong
 //! answer of the model `op-failed` with `llm-invalid-output`: nothing is written then.
+//! An instruction the guard finds in the brief sent to the model (a caption of a sketch)
+//! goes there flagged and is named in `flagged` of the answer (PR 3.6).
 
 use std::fs;
 use std::io::Write;
@@ -184,6 +186,7 @@ fn keep_text(ctx: &OpCtx, text: &str) -> Result<String, CallError> {
 fn brief_parse(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
     let a: BriefParseArgs = typed(args)?;
     let text = a.text.as_str();
+    let mut flagged = Vec::new();
     let (facts, read_by) = match a.facts {
         Some(f) => {
             let v = serde_json::to_value(&f).map_err(internal)?;
@@ -197,7 +200,9 @@ fn brief_parse(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, 
         None => match ctx.llm.mode() {
             LlmMode::Off => (parse_fallback(text), "fallback"),
             _ => {
-                let req = parse_request(model, text).map_err(|e| call_error("brief.parse", e))?;
+                let (req, flags) =
+                    parse_request(model, text).map_err(|e| call_error("brief.parse", e))?;
+                flagged = flags;
                 let check = |v: &Value| answer_problems(v, text);
                 let s = ctx
                     .llm
@@ -217,14 +222,20 @@ fn brief_parse(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, 
         op_failed("brief.parse", "brief-conflict", &[("detail", c.detail)]).issues(vec![issue])
     })?;
     let m = missing(model);
-    Ok(json!({
+    let mut out = json!({
         "read_by": read_by,
         "text_blob": blob,
         "facts_added": applied.facts_added,
         "assumptions": applied.assumptions,
         "not_placed": applied.not_placed,
         "questions": m.questions,
-    }))
+    });
+    // Instructions found in the brief (captions of a sketch) went to the model flagged,
+    // not as they were; the user is told.
+    if !flagged.is_empty() {
+        out["flagged"] = json!(flagged);
+    }
+    Ok(out)
 }
 
 fn brief_missing(model: &Project, _: &Value, _: &OpCtx) -> Result<Value, CallError> {

@@ -20,6 +20,8 @@
 //!   else, and no record, error or file of the project holds it.
 //! * Addresses: `https://` to the host of a profile, `http://` only to this machine, no
 //!   redirects ([`check_address`]).
+//! * [`guard`]: outside text reaches the model only cleaned and inside a block of data;
+//!   the numbers with units of an answer are found for the mark of what is not verified.
 //!
 //! This is the only crate that talks to the network. The choice of a profile per class
 //! of task and the token budget come with PR 4.7.
@@ -27,6 +29,7 @@
 mod client;
 mod config;
 mod error;
+pub mod guard;
 mod prompt;
 mod record;
 mod structured;
@@ -35,6 +38,10 @@ mod transport;
 pub use client::{LlmClient, Mode, LLM_JSONL};
 pub use config::{check_address, Config, Format, Profile, LLM_FILE};
 pub use error::{LlmError, Nearest, Problem};
+pub use guard::{
+    data_block, quantities, sanitize_external_text, sanitize_json, tag_unverified, Flag, Quantity,
+    UNVERIFIED,
+};
 pub use prompt::Prompt;
 pub use record::{
     canonical, sha256_hex, Message, Record, RecordRequest, RecordResponse, Request, Role, Usage,

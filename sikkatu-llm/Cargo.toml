@@ -7,6 +7,8 @@ description = "LlmClient (live / replay / off), llm.jsonl, structured response; 
 
 [dependencies]
 jsonschema = { version = "0.66", default-features = false }
+# The patterns of data/injection_rules.json; already in the tree through jsonschema.
+regex = "1.13"
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
 rustls-native-certs = "0.8"
 schemars = "1.2"

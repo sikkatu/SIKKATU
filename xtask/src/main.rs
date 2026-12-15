@@ -2,7 +2,7 @@
 //! `cargo xtask` — build and check commands for the Sikkatu workspace.
 //! `cargo xtask --help` lists the commands; each one is a module of the
 //! `xtask` library (`schema`, `tablet`, `refs`, `verify_golden`, `ifc_golden`,
-//! `cad_record`, `brief`, `plan`).
+//! `cad_record`, `brief`, `plan`, `chat`).
 
 fn main() {
     let code = run(std::env::args().skip(1).collect());
@@ -27,6 +27,7 @@ fn run(args: Vec<String>) -> i32 {
         Some("llm-eval") => xtask::brief::eval(&rest),
         Some("plan-golden") => xtask::plan::golden(&rest),
         Some("plan-sheet") => xtask::plan::sheet(&rest),
+        Some("chat-golden") => xtask::chat::run(&rest),
         Some(other) => {
             eprintln!("xtask: unknown command {other:?}");
             print_help();
@@ -61,5 +62,8 @@ fn print_help() {
     );
     println!(
         "  plan-sheet bNN | --candidates FILE [--out FILE]\n                           the variants of a brief as one DXF (target/plan-sheet/bNN.dxf)"
+    );
+    println!(
+        "  chat-golden [cNN] [--update] [--hand]\n                           the dialogues of tests/chat/ from their records against cNN.transcript.txt and cNN.expected.jsonl"
     );
 }

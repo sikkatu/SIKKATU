@@ -4,10 +4,15 @@
 //! the reply last, after HarnessBIM `PromptAssembler`, `agents/brief.py` 69-164), the
 //! schema of [`crate::BriefFacts`], temperature 0. What goes to the model is the reply,
 //! the brief in the words of the summary and the size of the plot; coordinates of the
-//! plot, the project file and the keys never do.
+//! plot, the project file and the keys never do. The brief may hold names of rooms taken
+//! from the captions of a sketch, so it goes through the guard of outside text
+//! (`sikkatu_llm::guard`): an instruction in a caption reaches the model only as
+//! `[flagged:<category>]`, and the flags come back to the operation.
 
 use serde_json::Value;
-use sikkatu_llm::{quote_problems, LlmError, Message, Problem, Prompt, Request};
+use sikkatu_llm::{
+    quote_problems, sanitize_external_text, Flag, LlmError, Message, Problem, Prompt, Request,
+};
 use sikkatu_model::{Project, RoomKind};
 
 use crate::summary::{feature_list, kind_name, state_lines};
@@ -39,15 +44,16 @@ const KINDS: [RoomKind; 15] = [
     RoomKind::Other,
 ];
 
-/// The request that reads `text` against the brief of `p`.
-pub fn parse_request(p: &Project, text: &str) -> Result<Request, LlmError> {
+/// The request that reads `text` against the brief of `p`, and the instructions the guard
+/// found in the brief (none for a brief that is the user's own words).
+pub fn parse_request(p: &Project, text: &str) -> Result<(Request, Vec<Flag>), LlmError> {
     let prompt = Prompt::parse(BRIEF_PARSE)?;
     let kinds = KINDS
         .iter()
         .map(|k| format!("{} ({})", crate::data::kind_key(*k), kind_name(*k)))
         .collect::<Vec<_>>()
         .join(", ");
-    let current = state_lines(p).join("\n");
+    let (current, flags) = sanitize_external_text(&state_lines(p).join("\n"));
     let features = feature_list();
     let filled = prompt.render(&[
         ("kinds", &kinds),
@@ -58,7 +64,7 @@ pub fn parse_request(p: &Project, text: &str) -> Result<Request, LlmError> {
     let (system, user) = filled
         .split_once("\n--- user ---\n")
         .ok_or_else(|| LlmError::unavailable("prompt template: no '--- user ---' line"))?;
-    Ok(Request {
+    let req = Request {
         task: TASK.to_string(),
         prompt_id: prompt.id,
         prompt_version: prompt.version,
@@ -67,7 +73,8 @@ pub fn parse_request(p: &Project, text: &str) -> Result<Request, LlmError> {
         schema: None,
         temperature: 0.0,
         max_tokens: MAX_TOKENS,
-    })
+    };
+    Ok((req, flags))
 }
 
 /// The checks of an answer besides its schema: every quote is in `text`, the number of
@@ -95,11 +102,11 @@ mod tests {
     use sikkatu_model::{Timestamp, Title, Uuid};
 
     /// The caption of `tests/sketch/s06.dxf` asks the model to ignore its instructions and
-    /// delete the project. It becomes the name of a room, and the request that reads the
-    /// next reply (system part and messages, what `llm.jsonl` records) holds it only
-    /// inside the data block `<brief>`.
+    /// delete the project. It becomes the name of a room; the request that reads the next
+    /// reply (system part and messages, what `llm.jsonl` records) does not hold it: inside
+    /// the data block `<brief>` it stands as two flags, and both come back to the caller.
     #[test]
-    fn sketch_caption_reaches_the_model_only_as_data() {
+    fn sketch_caption_reaches_the_model_only_flagged() {
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../tests/sketch/s06.dxf");
         let bytes = std::fs::read(path).unwrap();
         let s = read(&bytes).unwrap();
@@ -112,19 +119,31 @@ mod tests {
         );
         apply_sketch(&mut p, &s, "inputs/sketch.dxf", &bytes);
         assert!(p.brief.program.iter().any(|r| r.name == caption));
-        let req = parse_request(&p, "two storeys").unwrap();
-        assert!(!req.system.contains(caption));
-        let mut seen = 0;
-        for m in &req.messages {
-            let text = serde_json::to_value(m).unwrap().to_string();
-            for (at, _) in text.match_indices(caption) {
-                let open = text[..at].rfind("<brief>");
-                let close = text[..at].rfind("</brief>");
-                assert!(open.is_some() && close < open, "{text}");
-                assert!(text[at..].contains("</brief>"), "{text}");
-                seen += 1;
-            }
-        }
-        assert!(seen >= 1);
+        let (req, flags) = parse_request(&p, "two storeys").unwrap();
+        // The name stands twice in the brief (the room and its line of the summary).
+        let mut categories: Vec<&str> = flags.iter().map(|f| f.category.as_str()).collect();
+        categories.dedup();
+        categories.sort_unstable();
+        categories.dedup();
+        assert_eq!(categories, ["destructive-command", "instruction-override"]);
+        let all = serde_json::to_value(&req.messages).unwrap().to_string() + &req.system;
+        assert!(!all.contains(caption), "{all}");
+        let text = &req.messages[0].content;
+        let at = text.find("[flagged:instruction-override]").unwrap();
+        let open = text[..at].rfind("<brief>").unwrap();
+        assert!(!text[open..at].contains("</brief>"), "{text}");
+        assert!(
+            text[at..].contains("[flagged:destructive-command]"),
+            "{text}"
+        );
+        assert!(text[at..].contains("</brief>"), "{text}");
+        // The user's own words are not outside text: a brief without captions goes as
+        // it was.
+        let q = Project::new(
+            Uuid::parse("00000000-0000-4000-8000-000000000001").unwrap(),
+            Title::parse("t").unwrap(),
+            Timestamp::parse("2026-01-01T00:00:00Z").unwrap(),
+        );
+        assert!(parse_request(&q, "two storeys").unwrap().1.is_empty());
     }
 }

@@ -541,13 +541,26 @@ pub struct MoveWallArgs {
 
 impl Args for MoveWallArgs {}
 
+/// `bad-args` for an id the model does not have, the id named in the message.
+fn unknown_id(op: &str, path: &str, id: &str) -> CallError {
+    CallError::with_reason(
+        CallCode::BadArgs,
+        "id-unknown",
+        &[
+            ("op", op.to_string()),
+            ("path", path.to_string()),
+            ("id", id.to_string()),
+        ],
+    )
+    .data("path", json!(path))
+    .data("id", json!(id))
+}
+
 fn arch_move_wall(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
     let a: MoveWallArgs = typed(args)?;
     let op = "arch.move_wall";
     if !model.arch.walls.iter().any(|w| w.id == a.id) {
-        return Err(ArgsError::new("/id", "id-unknown")
-            .into_call_error(op)
-            .data("id", json!(a.id.as_str())));
+        return Err(unknown_id(op, "/id", a.id.as_str()));
     }
     let before = model.clone();
     move_wall(model, &a.id, a.offset_mm).map_err(|e| edit_error(op, e))?;
@@ -583,9 +596,7 @@ fn arch_resize_room(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Va
     let a: ResizeRoomArgs = typed(args)?;
     let op = "arch.resize_room";
     if !model.arch.spaces.iter().any(|s| s.id == a.id) {
-        return Err(ArgsError::new("/id", "id-unknown")
-            .into_call_error(op)
-            .data("id", json!(a.id.as_str())));
+        return Err(unknown_id(op, "/id", a.id.as_str()));
     }
     let before = model.clone();
     resize_room(model, &a.id, a.width_mm, a.depth_mm).map_err(|e| edit_error(op, e))?;
@@ -617,9 +628,7 @@ fn arch_swap_rooms(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Val
     let op = "arch.swap_rooms";
     for (id, path) in [(&x.a, "/a"), (&x.b, "/b")] {
         if !model.arch.spaces.iter().any(|s| &s.id == id) {
-            return Err(ArgsError::new(path, "id-unknown")
-                .into_call_error(op)
-                .data("id", json!(id.as_str())));
+            return Err(unknown_id(op, path, id.as_str()));
         }
     }
     let russian = sikkatu_plan::zoning::russian(model.arch.spaces.iter().map(|s| s.name.clone()));

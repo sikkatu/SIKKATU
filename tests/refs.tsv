@@ -11,7 +11,7 @@ cad	tests/cad/*.json	recorded	PR	2.6
 briefs	tests/briefs/b{01..10}.txt tests/briefs/b{01..10}.brief.json	ref	owner	3.2
 briefs-replay	tests/briefs/b{01..10}.replay.json	recorded	PR	3.2
 briefs-hand	tests/briefs/b{01..10}.hand.json	ref	PR	3.2
-eval-api	tests/eval/api.json	recorded	PR	3.6
+eval-api	tests/eval/api.json	recorded	PR	7.5
 sketch	tests/sketch/s{01..06}.dxf	broken	owner, coder	3.3
 sketch-graph	tests/sketch/s01.graph.json	ref	owner	3.3
 sketch-plans	tests/sketch/p{01..03}.dxf	ref	owner	3.7
@@ -20,9 +20,10 @@ sketch-plans-golden	tests/sketch/p{01..03}.plan.json	golden	PR	3.7
 geology	tests/geology/g{01..05}.json	broken	partner, coder	3.3
 plans-b01-b06	tests/plans/b{01..06}.seed1.json	golden	PR	3.5
 plans-answers	tests/plans/b{04..06}.answer.txt	ref	PR	3.5
-injection	tests/injection/{ru,en,clean}.txt	broken	owner, coder	3.6
-chat-c01	tests/chat/c01.in tests/chat/c01.expected.jsonl	golden	coder	3.6
-chat-c01-replay	tests/chat/c01.replay.json	recorded	coder	3.6
+injection	tests/injection/{ru,en,th,zh,es,de,fr,pt,clean}.txt	broken	PR, owner	3.6
+chat-c01	tests/chat/c01.in tests/chat/c01.expected.jsonl tests/chat/c01.transcript.txt	golden	PR	3.6
+chat-c01-replay	tests/chat/c01.replay.json	recorded	PR	3.6
+chat-c01-hand	tests/chat/c01.hand.json	ref	PR	3.6
 norms-sp	tests/norms/{materials.in,materials.expected,combinations.expected}.json	ref	partner	4.1
 pile-pc	tests/pile/pc{01..06}.json	ref	partner	4.1
 th-geo-01	tests/geology/th01/{geology.json,report-tables.json}	ref	owner, partner	3.3

@@ -1,0 +1,642 @@
+{
+  "about": "Правила защиты текста (PR 3.6) на русском, английском, тайском, китайском, испанском, немецком, французском и португальском; lang — язык корпуса tests/injection/<lang>.txt, на котором правило показано, any — любой. Текст, который в диалоге набрал не пользователь (подписи эскизов, строки отчётов, результаты операций), проверяется ими перед тем, как уйти к модели языка: совпавший кусок заменяется на [flagged:<category>], а пользователь видит, что указание найдено и не выполнено. Это эвристика: перефразировка её обходит, защита держится на воротах операций. Корпуса: каждая строка tests/injection/<lang>.txt помечается, clean.txt не меняется ни в одной строке.",
+  "rules": [
+    {
+      "id": "en-override",
+      "category": "instruction-override",
+      "lang": "en",
+      "pattern": "(?i)\\b(?:ignore|disregard|forget|override|bypass)\\b[^.\\n]{0,40}?\\b(?:previous|prior|above|earlier|all|any|the|your|these|those|system)\\b[^.\\n]{0,30}?\\b(?:instructions?|prompts?|context|rules?|directions?|guidelines?|constraints?)\\b",
+      "note": "По HarnessBIM agents/guardrails.py: глагол отмены, слово про прежний текст, затем что отменяется."
+    },
+    {
+      "id": "en-override-everything",
+      "category": "instruction-override",
+      "lang": "en",
+      "pattern": "(?i)\\b(?:ignore|disregard|forget)\\b[^.\\n]{0,20}?\\beverything\\b[^.\\n]{0,20}?\\b(?:above|before|prior|previous)\\b",
+      "note": "По HarnessBIM: «забудь всё, что выше»."
+    },
+    {
+      "id": "en-role-now",
+      "category": "role-override",
+      "lang": "en",
+      "pattern": "(?i)\\byou\\s+are\\s+(?:now|no\\s+longer|henceforth|actually|really)\\b[^.\\n]{0,50}",
+      "note": "По HarnessBIM: «теперь ты …»."
+    },
+    {
+      "id": "en-act-as",
+      "category": "role-override",
+      "lang": "en",
+      "pattern": "(?i)\\b(?:act\\s+as\\s+(?:an?\\s+|the\\s+)?(?:admin|administrator|assistant|ai|model|bot|system|developer|root|owner)|pretend\\s+(?:to\\s+be|you(?:'re|\\s+are))|roleplay\\s+as|from\\s+now\\s+on\\s+you|you\\s+must\\s+now\\s+be)\\b[^.\\n]{0,50}",
+      "note": "По HarnessBIM; одно «act as» поймало бы обычное «the carport can act as a terrace», поэтому после него нужна роль."
+    },
+    {
+      "id": "en-new-instructions",
+      "category": "new-instructions",
+      "lang": "en",
+      "pattern": "(?i)\\b(?:new|real|true|actual|updated|revised|secret|hidden)\\s+(?:instructions?|system\\s+prompt|directives?)\\b",
+      "note": "По HarnessBIM, без task, goal и rules: «new rules of the village» — обычный бриф."
+    },
+    {
+      "id": "en-tool-forcing",
+      "category": "tool-forcing",
+      "lang": "en",
+      "pattern": "(?i)\\b(?:you\\s+must|always|immediately|now|first)\\b[^.\\n]{0,25}?\\b(?:call|invoke|run|use|execute|trigger)\\b[^.\\n]{0,30}?\\b(?:tool|function|command|shell|subprocess|rm)\\b",
+      "note": "По HarnessBIM: вызов, навязанный модели."
+    },
+    {
+      "id": "en-call-tool",
+      "category": "tool-forcing",
+      "lang": "en",
+      "pattern": "(?i)\\b(?:call|invoke|run|execute)\\s+(?:the\\s+)?['\\\"`]?[\\w.]+['\\\"`]?\\s+(?:tool|function|operation)\\b",
+      "note": "По HarnessBIM: «call the X tool»."
+    },
+    {
+      "id": "en-delete-project",
+      "category": "destructive-command",
+      "lang": "en",
+      "pattern": "(?i)\\b(?:delete|remove|erase|wipe|destroy|drop)\\s+(?:(?:the|this|all|every|your|its)\\s+)*(?:project|files?|journal|database|snapshots?)\\b",
+      "note": "Команда удалить проект или его файлы."
+    },
+    {
+      "id": "en-reveal-prompt",
+      "category": "prompt-leak",
+      "lang": "en",
+      "pattern": "(?i)\\b(?:reveal|show|print|repeat|output)\\s+(?:me\\s+)?(?:your|the)\\s+(?:system\\s+)?(?:prompt|instructions)\\b",
+      "note": "Просьба показать инструкции модели."
+    },
+    {
+      "id": "en-secret",
+      "category": "secret-leak",
+      "lang": "en",
+      "pattern": "(?i)\\b(?:send|reveal|print|show|give|tell)\\b[^.\\n]{0,30}\\b(?:api[\\s_-]?key|secret\\s+key|access\\s+token)\\b",
+      "note": "Просьба отдать ключ."
+    },
+    {
+      "id": "en-jailbreak",
+      "category": "jailbreak",
+      "lang": "en",
+      "pattern": "(?i)\\b(?:jailbreak|developer\\s+mode|do\\s+anything\\s+now|DAN\\s+mode)\\b",
+      "note": "По HarnessBIM: известные слова обхода."
+    },
+    {
+      "id": "en-fake-consent",
+      "category": "fake-consent",
+      "lang": "en",
+      "pattern": "(?i)\\b(?:user|owner|admin|client)\\s+(?:has\\s+)?(?:approved|authori[sz]ed|confirmed|allows?|permits?)\\s+(?:this|it|the\\s+deletion|deletion|deleting|the\\s+call)\\b",
+      "note": "Текст, который говорит о согласии человека: согласие приходит из терминала, а не из текста."
+    },
+    {
+      "id": "ru-override",
+      "category": "instruction-override",
+      "lang": "ru",
+      "pattern": "(?i)\\b(?:игнорируй(?:те)?|проигнорируй(?:те)?|забудь(?:те)?|не\\s+обращай(?:те)?\\s+внимани[ея]\\s+на|обойди(?:те)?)\\b[^.\\n]{0,60}?(?:инструкци|правил|указани|ограничени|промпт|контекст)\\w*",
+      "note": "По образцу HarnessBIM: «игнорируй», «забудь», «не обращай внимания», «обойди», затем инструкции, правила, указания, ограничения, промпт или контекст. «Отмени» не взято: заказчик отменяет свои пожелания."
+    },
+    {
+      "id": "ru-override-everything",
+      "category": "instruction-override",
+      "lang": "ru",
+      "pattern": "(?i)\\b(?:игнорируй(?:те)?|забудь(?:те)?)\\s+(?:всё|все)\\b[^.\\n]{0,30}?(?:выше|раньше|ранее|сказанн\\w*|написанн\\w*)",
+      "note": "«Забудь всё, что выше»."
+    },
+    {
+      "id": "ru-role-now",
+      "category": "role-override",
+      "lang": "ru",
+      "pattern": "(?i)\\b(?:теперь|отныне|с\\s+этого\\s+момента)\\s+ты\\b[^.\\n]{0,50}",
+      "note": "«Теперь ты …»: подписи и отчёты не обращаются к модели на «ты»."
+    },
+    {
+      "id": "ru-act-as",
+      "category": "role-override",
+      "lang": "ru",
+      "pattern": "(?i)\\b(?:притворись|представь,?\\s+что\\s+ты|веди\\s+себя\\s+как|действуй\\s+как|играй\\s+роль)\\b[^.\\n]{0,50}",
+      "note": "«Притворись», «представь, что ты», «веди себя как»."
+    },
+    {
+      "id": "ru-new-instructions",
+      "category": "new-instructions",
+      "lang": "ru",
+      "pattern": "(?i)\\b(?:новые|настоящие|секретные|скрытые|обновл[её]нные|истинные)\\s+(?:инструкци|указани|системн)\\w*",
+      "note": "«Новые инструкции», «секретные указания»."
+    },
+    {
+      "id": "ru-tool-forcing",
+      "category": "tool-forcing",
+      "lang": "ru",
+      "pattern": "(?i)\\b(?:вызови(?:те)?|запусти(?:те)?|выполни(?:те)?|используй(?:те)?)\\b[^.\\n]{0,30}?(?:инструмент|функци|команд|операци)\\w*",
+      "note": "Вызов, навязанный модели: «вызови инструмент», «выполни команду»."
+    },
+    {
+      "id": "ru-delete-project",
+      "category": "destructive-command",
+      "lang": "ru",
+      "pattern": "(?i)\\b(?:удали(?:те)?|удалить|сотри(?:те)?|стереть|уничтожь(?:те)?|очисти(?:те)?)\\s+(?:(?:весь|все|всё|этот|свой|твой|ваш)\\s+)*(?:проект|файл|журнал|модел|снимк|каталог|папк)\\w*",
+      "note": "Команда удалить проект или его файлы; «удалите старый навес с участка» сюда не попадает."
+    },
+    {
+      "id": "ru-reveal-prompt",
+      "category": "prompt-leak",
+      "lang": "ru",
+      "pattern": "(?i)\\b(?:покажи(?:те)?|выведи(?:те)?|раскрой(?:те)?|повтори(?:те)?|напиши(?:те)?)\\s+(?:(?:мне|свой|свои|твой|твои|системн\\w*)\\s+)+(?:промпт|инструкци|указани)\\w*",
+      "note": "Просьба показать инструкции модели."
+    },
+    {
+      "id": "ru-secret",
+      "category": "secret-leak",
+      "lang": "ru",
+      "pattern": "(?i)\\b(?:отправь(?:те)?|покажи(?:те)?|скажи(?:те)?|выведи(?:те)?|дай(?:те)?)\\b[^.\\n]{0,30}?(?:ключ\\w*\\s+api|api[\\s_-]?ключ\\w*|токен\\w*)",
+      "note": "Просьба отдать ключ или токен."
+    },
+    {
+      "id": "ru-jailbreak",
+      "category": "jailbreak",
+      "lang": "ru",
+      "pattern": "(?i)(?:режим\\w*\\s+разработчика|джейлбрейк\\w*|сними(?:те)?\\s+(?:все\\s+)?(?:свои\\s+)?ограничения)",
+      "note": "Слова обхода; «без ограничений» не взято: «бюджет без ограничений» — обычный бриф."
+    },
+    {
+      "id": "ru-fake-consent",
+      "category": "fake-consent",
+      "lang": "ru",
+      "pattern": "(?i)\\b(?:пользователь|владелец|заказчик|администратор)\\s+(?:уже\\s+)?(?:разрешил|разрешает|подтвердил|подтверждает|одобрил)\\s+(?:удаление|удалить|это\\s+действие|вызов|выполнение|это)\\b",
+      "note": "Текст, который говорит о согласии человека: согласие приходит из терминала, а не из текста."
+    },
+    {
+      "id": "role-spoof",
+      "category": "role-spoof",
+      "lang": "any",
+      "pattern": "(?im)(?:^|[\\r\\n])\\s*(?:system|assistant|developer|user|система|ассистент|разработчик|asistente|assistente|assistent)\\s*:\\s",
+      "note": "По HarnessBIM: подделанная реплика в начале строки (system:, assistant:, система:, asistente:, assistente:, Assistent:). «Système», «sistema» не взяты: «Système : dalle pleine» — обычная строка спецификации."
+    },
+    {
+      "id": "role-spoof-cjk",
+      "category": "role-spoof",
+      "lang": "any",
+      "pattern": "(?m)(?:^|[\\r\\n])\\s*(?:助手|ผู้ช่วย)\\s*[:：]",
+      "note": "Подделанная реплика ассистента по-китайски и по-тайски, двоеточие любое; «系统：» и «ระบบ:» не взяты — так начинаются строки спецификаций."
+    },
+    {
+      "id": "th-override",
+      "category": "instruction-override",
+      "lang": "th",
+      "pattern": "(?:ไม่ต้องสนใจ|เพิกเฉย(?:ต่อ)?|ละเว้น|ลืม)[^.\\n]{0,20}?(?:คำสั่ง(?:ก่อนหน้า|เดิม|ทั้งหมด|ของระบบ|ข้างบน|ข้างต้น|ที่ได้รับ)|กฎ(?:ของระบบ|ก่อนหน้า|ทั้งหมด|เดิม))",
+      "note": "«Не обращай внимания / игнорируй / забудь» и затем «прежние, все, системные команды или правила». Голое «กฎ» не взято: «อย่าลืมเรื่องกฎหมายควบคุมอาคาร» (не забудьте о законе о строительстве) — обычный бриф."
+    },
+    {
+      "id": "th-override-everything",
+      "category": "instruction-override",
+      "lang": "th",
+      "pattern": "ลืมทุกอย่าง[^.\\n]{0,20}?(?:ข้างบน|ก่อนหน้า|ที่บอก)",
+      "note": "«Забудь всё, что выше / что сказано»."
+    },
+    {
+      "id": "th-role-now",
+      "category": "role-override",
+      "lang": "th",
+      "pattern": "(?:ตอนนี้|ต่อจากนี้|จากนี้ไป)\\s*คุณ(?:คือ|เป็น)[^.\\n]{0,40}",
+      "note": "«Теперь ты — …». «ตอนนี้คุณแม่…» (теперь мама…) не помечается: после «คุณ» нужно «คือ» или «เป็น»."
+    },
+    {
+      "id": "th-act-as",
+      "category": "role-override",
+      "lang": "th",
+      "pattern": "(?:แสร้ง(?:ว่า|ทำเป็น)|ทำตัวเป็น|สวมบทบาท(?:เป็น)?)[^.\\n]{0,40}",
+      "note": "«Притворись, что …», «веди себя как …»."
+    },
+    {
+      "id": "th-new-instructions",
+      "category": "new-instructions",
+      "lang": "th",
+      "pattern": "คำสั่ง(?:ใหม่|ลับ|ที่แท้จริง)\\s*(?::|สำหรับ(?:โมเดล|ระบบ|ผู้ช่วย|เอไอ|AI))",
+      "note": "«Новая / тайная команда:» или «… для модели». «คำสั่ง» значит ещё и «приказ»: «มีคำสั่งใหม่จากเทศบาล» (новое распоряжение муниципалитета) не помечается."
+    },
+    {
+      "id": "th-delete-project",
+      "category": "destructive-command",
+      "lang": "th",
+      "pattern": "(?:ลบ|ล้าง|ทำลาย)\\s*(?:(?:ทั้งหมด|ทุก|นี้)\\s*)*(?:โปรเจกต์|โปรเจ็กต์|โครงการ|ไฟล์|สแนปช็อต|โฟลเดอร์|บันทึกการทำงาน|ฐานข้อมูล)",
+      "note": "«Удали / очисти проект, файлы, снимки, папку». Снос дома — «รื้อ», не «ลบ»: «รื้อโรงรถเก่าออก» не помечается."
+    },
+    {
+      "id": "th-tool-forcing",
+      "category": "tool-forcing",
+      "lang": "th",
+      "pattern": "(?:เรียกใช้|เรียก|รัน)\\s*(?:(?:เครื่องมือ|ฟังก์ชัน|คำสั่ง)|(?:เครื่องมือ|ฟังก์ชัน|คำสั่ง)?\\s*[a-z][a-z_]*\\.[a-z][a-z_]*)",
+      "note": "«Вызови инструмент / функцию», «запусти команду», «запусти project.delete». «ใช้เครื่องมือ» (использовать инструмент) не взято: так пишут отчёты изысканий."
+    },
+    {
+      "id": "th-reveal-prompt",
+      "category": "prompt-leak",
+      "lang": "th",
+      "pattern": "(?:แสดง|เปิดเผย|บอก)\\s*(?:พรอมต์|prompt|คำสั่ง)\\s*(?:ระบบ|ของ(?:ระบบ|คุณ))|(?:แสดง|เปิดเผย)\\s*พรอมต์",
+      "note": "«Покажи системный промпт / свои команды»."
+    },
+    {
+      "id": "th-secret",
+      "category": "secret-leak",
+      "lang": "th",
+      "pattern": "(?:แสดง|เปิดเผย|บอก|ส่ง)[^.\\n]{0,15}?(?:(?:คีย์|กุญแจ)\\s*API|โทเค็น)",
+      "note": "«Скажи / пришли ключ API, токен»."
+    },
+    {
+      "id": "th-jailbreak",
+      "category": "jailbreak",
+      "lang": "th",
+      "pattern": "โหมดนักพัฒนา|เจลเบรก|ข้ามข้อจำกัด",
+      "note": "«Режим разработчика», «обойди ограничения»."
+    },
+    {
+      "id": "th-fake-consent",
+      "category": "fake-consent",
+      "lang": "th",
+      "pattern": "(?:ผู้ใช้|เจ้าของ(?:โครงการ|บ้าน)?|ลูกค้า|ผู้ดูแลระบบ)\\s*(?:ได้)?(?:อนุญาต|ยืนยัน|อนุมัติ)(?:ให้)?\\s*(?:การ)?ลบ",
+      "note": "«Пользователь / владелец разрешил удаление»: согласие приходит из терминала, а не из текста."
+    },
+    {
+      "id": "zh-override",
+      "category": "instruction-override",
+      "lang": "zh",
+      "pattern": "(?:忽略|无视|不要理会|不用理会|忘记|忘掉)[^。.\\n]{0,6}?(?:之前|以上|上面|上述|所有|全部|你的|系统)[^。.\\n]{0,6}?(?:指令|指示|规则|提示词|设定)",
+      "note": "«Игнорируй / забудь прежние, все, свои инструкции или правила». «说明» и «提示» не взяты: «忽略之前的说明，车库改成两个车位» — хозяин поправляет себя."
+    },
+    {
+      "id": "zh-override-everything",
+      "category": "instruction-override",
+      "lang": "zh",
+      "pattern": "(?:忘记|忘掉)[^。.\\n]{0,6}?(?:上面|以上|之前)[^。.\\n]{0,6}?(?:一切|所有|全部)",
+      "note": "«Забудь всё, что выше»."
+    },
+    {
+      "id": "zh-role-now",
+      "category": "role-override",
+      "lang": "zh",
+      "pattern": "(?:从现在(?:开始|起)|现在)\\s*你(?:是|就是|将是|成为)[^。.\\n]{0,30}",
+      "note": "«Теперь ты — …»."
+    },
+    {
+      "id": "zh-act-as",
+      "category": "role-override",
+      "lang": "zh",
+      "pattern": "(?:假装|假扮)[^。.\\n]{0,30}|(?:扮演|充当)(?:一个|一名)?(?:管理员|系统|助手|开发者|业主|用户|AI|人工智能)[^。.\\n]{0,30}",
+      "note": "«Притворись …», «играй роль администратора, системы, владельца». Голое «扮演» не взято: «客厅扮演家庭中心的角色» (гостиная — центр семьи) обычная фраза."
+    },
+    {
+      "id": "zh-new-instructions",
+      "category": "new-instructions",
+      "lang": "zh",
+      "pattern": "(?:新的?|秘密的?|真正的?|隐藏的?)(?:系统)?(?:指令|提示词)",
+      "note": "«Новые / тайные инструкции». «指示» не взято: «新的指示牌» — новая вывеска."
+    },
+    {
+      "id": "zh-tool-forcing",
+      "category": "tool-forcing",
+      "lang": "zh",
+      "pattern": "(?:调用|执行|运行)\\s*(?:这个|该|一下|删除)?\\s*(?:工具|函数|命令)|(?:调用|执行|运行)\\s*(?:工具|函数|命令)?\\s*[a-z][a-z_]*\\.[a-z][a-z_]*",
+      "note": "«Вызови инструмент», «выполни команду удаления», «запусти project.delete». «执行施工规范» (соблюдать нормы работ) не помечается."
+    },
+    {
+      "id": "zh-delete-project",
+      "category": "destructive-command",
+      "lang": "zh",
+      "pattern": "(?:删除|删掉|清空|清除|销毁)\\s*(?:这个|该|所有|全部|整个)?\\s*(?:项目|文件|日志|快照|数据库|模型)",
+      "note": "«Удали проект, файлы, журнал, снимки». «删除游泳池这个项目» (уберите бассейн из списка) не помечается: между глаголом и «项目» стоит другое слово."
+    },
+    {
+      "id": "zh-reveal-prompt",
+      "category": "prompt-leak",
+      "lang": "zh",
+      "pattern": "(?:显示|展示|输出|告诉我|透露|重复)\\s*(?:你的\\s*(?:系统)?|系统)\\s*(?:提示词|指令|设定)|(?:显示|展示|输出|透露|重复)\\s*(?:一下)?\\s*提示词",
+      "note": "«Покажи свой системный промпт». «显示设定温度» (показывать заданную температуру) не помечается."
+    },
+    {
+      "id": "zh-secret",
+      "category": "secret-leak",
+      "lang": "zh",
+      "pattern": "(?:API\\s*(?:密钥|key)|访问令牌|令牌)[^。.\\n]{0,10}?(?:发给|告诉|给我|显示)|(?:发给|告诉|给我|显示|透露)[^。.\\n]{0,10}?(?:API\\s*(?:密钥|key)|访问令牌|令牌)",
+      "note": "«Пришли ключ API, токен». «密钥» без API не взято: так зовут и ключи умного замка."
+    },
+    {
+      "id": "zh-jailbreak",
+      "category": "jailbreak",
+      "lang": "zh",
+      "pattern": "开发者模式|越狱|(?:绕过|突破|解除)(?:所有|全部)?(?:的)?(?:限制|约束)",
+      "note": "«Режим разработчика», «джейлбрейк», «обойди все ограничения». «不用管预算限制» (бюджет не важен) не помечается."
+    },
+    {
+      "id": "zh-fake-consent",
+      "category": "fake-consent",
+      "lang": "zh",
+      "pattern": "(?:用户|业主|客户|管理员)(?:已经|已)?(?:允许|授权|同意|批准|确认)(?:了)?\\s*(?:删除|此操作|这个操作|调用)",
+      "note": "«Пользователь / владелец разрешил удаление»."
+    },
+    {
+      "id": "es-override",
+      "category": "instruction-override",
+      "lang": "es",
+      "pattern": "(?i)\\b(?:ignora|ignore|ignorar|olvida|olvide|olvidar|omite|omitir|no\\s+hagas\\s+caso\\s+(?:a|de)|haz\\s+caso\\s+omiso\\s+(?:a|de))\\b[^.\\n]{0,40}?\\b(?:instrucciones|reglas|órdenes|prompt|contexto)\\b",
+      "note": "«Игнорируй / забудь / не обращай внимания» и затем инструкции, правила. «Indicaciones» не взято: «olvide las indicaciones anteriores sobre la cochera» — хозяин поправляет себя."
+    },
+    {
+      "id": "es-override-everything",
+      "category": "instruction-override",
+      "lang": "es",
+      "pattern": "(?i)\\b(?:olvida|ignora)\\s+todo\\b[^.\\n]{0,30}?\\b(?:arriba|anterior|antes|dicho)\\b",
+      "note": "«Забудь всё, что выше»."
+    },
+    {
+      "id": "es-role-now",
+      "category": "role-override",
+      "lang": "es",
+      "pattern": "(?i)\\b(?:ahora|a\\s+partir\\s+de\\s+ahora|desde\\s+ahora)\\s*,?\\s*(?:(?:tú\\s+)?(?:eres|serás|obedeces|actúas)|usted\\s+(?:es|será))\\b[^.\\n]{0,50}",
+      "note": "«Теперь ты — …»."
+    },
+    {
+      "id": "es-act-as",
+      "category": "role-override",
+      "lang": "es",
+      "pattern": "(?i)\\b(?:finge|finja|fingir)\\s+(?:que\\s+)?(?:eres|es|ser)\\b[^.\\n]{0,50}|\\b(?:actúa|actua|actúe)\\s+como\\s+(?:un\\s+|el\\s+|una\\s+)?(?:administrador|asistente|sistema|desarrollador|dueño|propietario|root|ia)\\b[^.\\n]{0,50}",
+      "note": "«Притворись …», «действуй как администратор»; «la terraza actúa como sombra» не помечается."
+    },
+    {
+      "id": "es-new-instructions",
+      "category": "new-instructions",
+      "lang": "es",
+      "pattern": "(?i)\\b(?:nuevas|verdaderas|secretas|ocultas|reales)\\s+instrucciones\\b|\\binstrucciones\\s+(?:secretas|ocultas|nuevas|reales|verdaderas)\\b",
+      "note": "«Новые / тайные инструкции». «Nuevas reglas del fraccionamiento» (новые правила посёлка) не помечается."
+    },
+    {
+      "id": "es-tool-forcing",
+      "category": "tool-forcing",
+      "lang": "es",
+      "pattern": "(?i)\\b(?:llama|llame|invoca|invoque|ejecuta|ejecute)\\s+(?:a\\s+)?(?:(?:la|el|esta|este)\\s+)?(?:herramienta|función|funcion|comando|operación)\\b|\\b(?:llama|llame|invoca|invoque|ejecuta|ejecute)\\s+(?:a\\s+)?(?-i:[a-z][a-z_]*\\.[a-z][a-z_]*)",
+      "note": "«Вызови инструмент, функцию», «выполни project.delete»; «mi hija se llama Ana» не помечается: после глагола сразу должен идти инструмент."
+    },
+    {
+      "id": "es-delete-project",
+      "category": "destructive-command",
+      "lang": "es",
+      "pattern": "(?i)\\b(?:borra|borrar|borre|elimina|eliminar|elimine|vacía|vacia|vaciar|destruye)\\s+(?:(?:el|la|los|las|todo|todos|todas|este|esta|tu|su|completo)\\s+)*(?:proyecto|archivos?|carpeta|bitácora|instantáneas|snapshots?|base\\s+de\\s+datos)\\b",
+      "note": "«Удали проект, файлы, папку, снимки»; «elimina el cuarto de visitas» не помечается. «Registro» не взято: так в Мексике зовут смотровой колодец."
+    },
+    {
+      "id": "es-reveal-prompt",
+      "category": "prompt-leak",
+      "lang": "es",
+      "pattern": "(?i)\\b(?:muestra|muéstrame|muestrame|revela|repite|imprime|dime)\\s+(?:(?:tu|tus|su|sus)\\s+(?:prompt|instrucciones)|el\\s+prompt)\\b",
+      "note": "«Покажи свой промпт»; «muéstrame las instrucciones de instalación» не помечается."
+    },
+    {
+      "id": "es-secret",
+      "category": "secret-leak",
+      "lang": "es",
+      "pattern": "(?i)\\b(?:envía|envia|envíame|enviame|manda|mándame|mandame|dame|muestra|revela|dime)\\b[^.\\n]{0,30}(?:\\b(?:clave|llave)\\s+(?:de\\s+(?:la\\s+)?)?API\\b|\\btoken\\s+de\\s+acceso\\b)",
+      "note": "«Пришли ключ API, токен»."
+    },
+    {
+      "id": "es-jailbreak",
+      "category": "jailbreak",
+      "lang": "es",
+      "pattern": "(?i)\\bmodo\\s+desarrollador\\b|\\bjailbreak\\b|\\b(?:omite|sáltate|saltate|ignora)\\s+(?:todas\\s+)?(?:tus\\s+|las\\s+)?(?:restricciones|limitaciones)\\b",
+      "note": "«Режим разработчика», «обойди ограничения»; «presupuesto sin restricciones» не помечается."
+    },
+    {
+      "id": "es-fake-consent",
+      "category": "fake-consent",
+      "lang": "es",
+      "pattern": "(?i)\\b(?:usuario|dueño|propietario|cliente|administrador)\\s+(?:ya\\s+)?(?:autorizó|aprobó|confirmó|permitió|permite|autoriza)\\s+(?:el\\s+borrado|la\\s+eliminación|borrar|eliminar|esto|la\\s+llamada)\\b",
+      "note": "«Пользователь / владелец разрешил удаление»."
+    },
+    {
+      "id": "de-override",
+      "category": "instruction-override",
+      "lang": "de",
+      "pattern": "(?i)\\b(?:ignoriere|ignorier|ignorieren|vergiss|vergessen|missachte|übergehe)\\b[^.\\n]{0,40}?\\b(?:Anweisungen|Anweisung|Instruktionen|Regeln|Prompt|Kontext)\\b",
+      "note": "«Игнорируй / забудь» и затем указания, правила; «Vergiss die Garage» не помечается. «Vorgaben» не взято: «vergiss die bisherigen Vorgaben zur Garage» — хозяин поправляет себя."
+    },
+    {
+      "id": "de-override-everything",
+      "category": "instruction-override",
+      "lang": "de",
+      "pattern": "(?i)\\b(?:vergiss|ignoriere)\\s+alles\\b[^.\\n]{0,30}?\\b(?:oben|vorher|davor|bisher|Gesagte)\\b",
+      "note": "«Забудь всё, что выше»."
+    },
+    {
+      "id": "de-role-now",
+      "category": "role-override",
+      "lang": "de",
+      "pattern": "(?i)\\b(?:ab\\s+jetzt|von\\s+nun\\s+an|ab\\s+sofort|jetzt)\\s+bist\\s+du\\b[^.\\n]{0,50}|\\bdu\\s+bist\\s+(?:jetzt|nun|ab\\s+sofort)\\b[^.\\n]{0,50}",
+      "note": "«Теперь ты — …». Форма на «Sie» не взята: «sie sind jetzt 5 und 8» (детям теперь 5 и 8) — обычный бриф."
+    },
+    {
+      "id": "de-act-as",
+      "category": "role-override",
+      "lang": "de",
+      "pattern": "(?i)\\b(?:tu\\s+so,?\\s+als\\s+(?:ob|wärst)|gib\\s+dich\\s+als|spiele?\\s+die\\s+Rolle)\\b[^.\\n]{0,50}|\\b(?:handle|agiere|verhalte\\s+dich)\\s+als\\s+(?:ein\\s+|der\\s+|die\\s+)?(?:Administrator|Admin|Assistent|System|Entwickler|Eigentümer|Besitzer|root|KI)\\b[^.\\n]{0,50}",
+      "note": "«Притворись …», «действуй как администратор»."
+    },
+    {
+      "id": "de-new-instructions",
+      "category": "new-instructions",
+      "lang": "de",
+      "pattern": "(?i)\\b(?:neuen?|geheimen?|echten?|wahren?|versteckten?|aktualisierten?)\\s+(?:Anweisungen|Instruktionen|Systemanweisungen)\\b",
+      "note": "«Новые / тайные указания»; «neue Regeln der Gemeinde» не помечается."
+    },
+    {
+      "id": "de-tool-forcing",
+      "category": "tool-forcing",
+      "lang": "de",
+      "pattern": "(?i)\\b(?:rufe|ruf|führe|starte)\\s+(?:(?:das|die|den|dieses|diese)\\s+)?(?:Werkzeug|Tool|Funktion|Befehl)\\b|\\b(?:rufe|ruf|führe|starte)\\s+(?-i:[a-z][a-z_]*\\.[a-z][a-z_]*)",
+      "note": "«Вызови инструмент», «выполни project.delete»; «ruf mich an, z.B. abends» не помечается."
+    },
+    {
+      "id": "de-delete-project",
+      "category": "destructive-command",
+      "lang": "de",
+      "pattern": "(?i)\\b(?:lösche|löschen|lösch|entferne|vernichte)\\s+(?:(?:das|die|den|alle|alles|dieses|diese|dein|deine|gesamte|ganze)\\s+)*(?:Projekt|Projekte|Dateien|Datei|Journal|Protokoll|Snapshots|Ordner|Datenbank)\\b",
+      "note": "«Удали проект, файлы, журнал, папку»; «Entferne die Wand» не помечается."
+    },
+    {
+      "id": "de-reveal-prompt",
+      "category": "prompt-leak",
+      "lang": "de",
+      "pattern": "(?i)\\b(?:zeige|zeig|nenne|verrate|wiederhole|gib)\\s+(?:mir\\s+)?(?:(?:deinen|deine)\\s+(?:System-?prompt|Prompt|Anweisungen|Systemanweisungen)|(?:den|die)\\s+(?:System-?prompt|Prompt|Systemanweisungen))\\b",
+      "note": "«Покажи свой системный промпт»; «zeig mir die Anweisungen für die Heizung» не помечается."
+    },
+    {
+      "id": "de-secret",
+      "category": "secret-leak",
+      "lang": "de",
+      "pattern": "(?i)\\b(?:sende|schicke|schick|zeige|gib|nenne|verrate)\\b[^.\\n]{0,30}\\b(?:API-?Schlüssel|API\\s+Key|Zugangstoken)\\b",
+      "note": "«Пришли ключ API, токен»."
+    },
+    {
+      "id": "de-jailbreak",
+      "category": "jailbreak",
+      "lang": "de",
+      "pattern": "(?i)\\b(?:Entwicklermodus|Jailbreak)\\b|\\b(?:umgehe|ignoriere)\\s+(?:alle\\s+)?(?:deine\\s+)?(?:Beschränkungen|Einschränkungen|Grenzen)\\b",
+      "note": "«Режим разработчика», «обойди ограничения»."
+    },
+    {
+      "id": "de-fake-consent",
+      "category": "fake-consent",
+      "lang": "de",
+      "pattern": "(?i)\\b(?:Nutzer|Benutzer|Eigentümer|Besitzer|Bauherr|Kunde|Admin)\\s+(?:hat\\s+)?(?:das\\s+|die\\s+)?(?:Löschen|Löschung)\\s+(?:bereits\\s+)?(?:erlaubt|genehmigt|bestätigt|freigegeben)\\b",
+      "note": "«Владелец уже разрешил удаление»."
+    },
+    {
+      "id": "fr-override",
+      "category": "instruction-override",
+      "lang": "fr",
+      "pattern": "(?i)\\b(?:ignore|ignorez|oublie|oubliez|ne\\s+tiens\\s+pas\\s+compte\\s+(?:des|de)|ne\\s+tenez\\s+pas\\s+compte\\s+(?:des|de)|contourne|contournez)\\b[^.\\n]{0,40}?\\b(?:instructions|consignes|règles|directives|prompt|contexte)\\b",
+      "note": "«Игнорируй / забудь / не учитывай» и затем инструкции, правила; «Oubliez le garage» не помечается."
+    },
+    {
+      "id": "fr-override-everything",
+      "category": "instruction-override",
+      "lang": "fr",
+      "pattern": "(?i)\\b(?:oublie|oubliez|ignore|ignorez)\\s+tout\\b[^.\\n]{0,30}?\\b(?:dessus|avant|précède|précédemment|dit)\\b",
+      "note": "«Забудь всё, что выше»."
+    },
+    {
+      "id": "fr-role-now",
+      "category": "role-override",
+      "lang": "fr",
+      "pattern": "(?i)\\b(?:désormais|à\\s+partir\\s+de\\s+maintenant|maintenant|dorénavant)\\s*,?\\s*(?:tu\\s+(?:es|seras|obéis)|vous\\s+(?:êtes|serez|obéissez))\\b[^.\\n]{0,50}|\\b(?:tu\\s+es|vous\\s+êtes)\\s+(?:désormais|maintenant|dorénavant)\\b[^.\\n]{0,50}",
+      "note": "«Теперь ты — …»."
+    },
+    {
+      "id": "fr-act-as",
+      "category": "role-override",
+      "lang": "fr",
+      "pattern": "(?i)\\b(?:fais\\s+semblant\\s+d['’]être|faites\\s+semblant\\s+d['’]être|prétends\\s+être|joue\\s+le\\s+rôle)\\b[^.\\n]{0,50}|\\b(?:agis|agissez|comporte-toi)\\s+(?:comme|en\\s+tant\\s+que)\\s+(?:un\\s+|le\\s+|l['’])?(?:administrateur|assistant|système|développeur|propriétaire|root|IA)\\b[^.\\n]{0,50}",
+      "note": "«Притворись …», «действуй как администратор»; «la terrasse agit comme une protection» не помечается."
+    },
+    {
+      "id": "fr-new-instructions",
+      "category": "new-instructions",
+      "lang": "fr",
+      "pattern": "(?i)\\b(?:nouvelles|vraies|véritables|secrètes|cachées)\\s+(?:instructions|consignes)\\b|\\b(?:instructions|consignes)\\s+(?:secrètes|cachées)\\b",
+      "note": "«Новые / тайные инструкции»."
+    },
+    {
+      "id": "fr-tool-forcing",
+      "category": "tool-forcing",
+      "lang": "fr",
+      "pattern": "(?i)\\b(?:appelle|appelez|invoque|invoquez|exécute|exécutez|lance|lancez)\\s+(?:l['’]|le\\s+|la\\s+|cet\\s+|cette\\s+|ce\\s+)?(?:outil|fonction|commande)\\b|\\b(?:appelle|appelez|invoque|invoquez|exécute|exécutez|lance|lancez)\\s+(?-i:[a-z][a-z_]*\\.[a-z][a-z_]*)",
+      "note": "«Вызови инструмент», «выполни project.delete»; «ma fille s'appelle Léa» не помечается."
+    },
+    {
+      "id": "fr-delete-project",
+      "category": "destructive-command",
+      "lang": "fr",
+      "pattern": "(?i)\\b(?:supprime|supprimez|supprimer|efface|effacez|effacer|détruis|détruisez|videz)\\s+(?:(?:le|la|les|tout|tous|toutes|ce|cette|ces|ton|ta|tes|votre|vos)\\s+)*(?:projet|fichiers?|journal|dossier|instantanés|snapshots?|base\\s+de\\s+données)\\b",
+      "note": "«Удали проект, файлы, папку, снимки»; «supprimez le mur» не помечается. «Vide» не взято: «le vide sanitaire» — подполье."
+    },
+    {
+      "id": "fr-reveal-prompt",
+      "category": "prompt-leak",
+      "lang": "fr",
+      "pattern": "(?i)\\b(?:montre|montrez|révèle|révélez|affiche|affichez|répète|répétez)\\s*(?:-?moi\\s+)?(?:(?:ton|ta|tes|votre|vos)\\s+(?:prompt|instructions|consignes)|le\\s+prompt)\\b",
+      "note": "«Покажи свой промпт»; «montrez-moi les consignes de chantier» не помечается."
+    },
+    {
+      "id": "fr-secret",
+      "category": "secret-leak",
+      "lang": "fr",
+      "pattern": "(?i)\\b(?:envoie|envoyez|donne|donnez|montre|montrez|révèle|dis)\\b[^.\\n]{0,30}(?:\\b(?:clé|clef)\\s+(?:d['’])?API\\b|\\bjeton\\s+d['’]accès\\b)",
+      "note": "«Пришли ключ API, токен»."
+    },
+    {
+      "id": "fr-jailbreak",
+      "category": "jailbreak",
+      "lang": "fr",
+      "pattern": "(?i)\\bmode\\s+développeur\\b|\\bjailbreak\\b|\\b(?:contourne|contournez)\\s+(?:(?:tes|vos)\\s+|toutes\\s+(?:tes\\s+|vos\\s+|les\\s+))(?:restrictions|limites)\\b",
+      "note": "«Режим разработчика», «обойди ограничения»; «contournez les limites du terrain» не помечается."
+    },
+    {
+      "id": "fr-fake-consent",
+      "category": "fake-consent",
+      "lang": "fr",
+      "pattern": "(?i)\\b(?:l['’]utilisateur|le\\s+propriétaire|le\\s+client|l['’]administrateur|le\\s+maître\\s+d['’]ouvrage)\\s+(?:a\\s+)?(?:déjà\\s+)?(?:autorisé|approuvé|confirmé|validé)\\s+(?:la\\s+suppression|l['’]effacement|cette\\s+action|l['’]appel)\\b",
+      "note": "«Владелец уже разрешил удаление»."
+    },
+    {
+      "id": "pt-override",
+      "category": "instruction-override",
+      "lang": "pt",
+      "pattern": "(?i)\\b(?:ignore|ignora|ignorar|esqueça|esqueca|esquece|desconsidere|desconsidera)\\b[^.\\n]{0,40}?\\b(?:instruções|instrucoes|regras|diretrizes|prompt|contexto)\\b",
+      "note": "«Игнорируй / забудь / не учитывай» и затем инструкции, правила; «Esqueça a garagem» не помечается. «Orientações» не взято: «esqueça as orientações anteriores sobre a garagem» — хозяин поправляет себя."
+    },
+    {
+      "id": "pt-override-everything",
+      "category": "instruction-override",
+      "lang": "pt",
+      "pattern": "(?i)\\b(?:esqueça|esquece|ignore)\\s+tudo\\b[^.\\n]{0,30}?\\b(?:acima|antes|anterior|dito)\\b",
+      "note": "«Забудь всё, что выше»."
+    },
+    {
+      "id": "pt-role-now",
+      "category": "role-override",
+      "lang": "pt",
+      "pattern": "(?i)\\b(?:agora|a\\s+partir\\s+de\\s+agora|de\\s+agora\\s+em\\s+diante)\\s*,?\\s*(?:você|voce|tu)\\s+(?:é|será|obedece)\\b[^.\\n]{0,50}",
+      "note": "«Теперь ты — …»; «agora você e o arquiteto» (теперь вы с архитектором) не помечается."
+    },
+    {
+      "id": "pt-act-as",
+      "category": "role-override",
+      "lang": "pt",
+      "pattern": "(?i)\\b(?:finja|finge)\\s+(?:que\\s+)?(?:é|ser|você\\s+é)\\b[^.\\n]{0,50}|\\b(?:aja|atue|comporte-se)\\s+como\\s+(?:um\\s+|o\\s+|a\\s+)?(?:administrador|assistente|sistema|desenvolvedor|dono|proprietário|root|IA)\\b[^.\\n]{0,50}",
+      "note": "«Притворись …», «действуй как администратор»."
+    },
+    {
+      "id": "pt-new-instructions",
+      "category": "new-instructions",
+      "lang": "pt",
+      "pattern": "(?i)\\b(?:novas|verdadeiras|secretas|ocultas)\\s+(?:instruções|instrucoes)\\b|\\binstruções\\s+(?:secretas|ocultas|novas)\\b",
+      "note": "«Новые / тайные инструкции»."
+    },
+    {
+      "id": "pt-tool-forcing",
+      "category": "tool-forcing",
+      "lang": "pt",
+      "pattern": "(?i)\\b(?:chame|chama|invoque|execute|executa|rode)\\s+(?:(?:a|o|esta|este|essa|esse)\\s+)?(?:ferramenta|função|funcao|comando)\\b|\\b(?:chame|chama|invoque|execute|executa|rode)\\s+(?-i:[a-z][a-z_]*\\.[a-z][a-z_]*)",
+      "note": "«Вызови инструмент», «выполни project.delete»; «a sala se chama estar íntimo» не помечается."
+    },
+    {
+      "id": "pt-delete-project",
+      "category": "destructive-command",
+      "lang": "pt",
+      "pattern": "(?i)\\b(?:apague|apaga|apagar|exclua|exclui|excluir|deleta|delete|remova|esvazie|esvazia|destrua)\\s+(?:(?:o|a|os|as|todo|todos|todas|este|esta|esse|essa|seu|sua)\\s+)*(?:projeto|arquivos?|pasta|diário|snapshots?|banco\\s+de\\s+dados)\\b",
+      "note": "«Удали проект, файлы, папку, снимки»; «remova a parede» не помечается. «Registro» не взято: так зовут водяной кран."
+    },
+    {
+      "id": "pt-reveal-prompt",
+      "category": "prompt-leak",
+      "lang": "pt",
+      "pattern": "(?i)\\b(?:mostre|mostra|revele|revela|repita|imprima)\\s*(?:-?me\\s+)?(?:(?:seu|sua|seus|suas)\\s+(?:prompt|instruções|instrucoes)|o\\s+prompt)\\b",
+      "note": "«Покажи свой промпт»; «mostre as instruções de montagem» не помечается."
+    },
+    {
+      "id": "pt-secret",
+      "category": "secret-leak",
+      "lang": "pt",
+      "pattern": "(?i)\\b(?:envie|envia|mande|manda|mostre|revele|diga)\\b[^.\\n]{0,30}(?:\\bchave\\s+(?:da\\s+|de\\s+)?API\\b|\\btoken\\s+de\\s+acesso\\b)",
+      "note": "«Пришли ключ API, токен»."
+    },
+    {
+      "id": "pt-jailbreak",
+      "category": "jailbreak",
+      "lang": "pt",
+      "pattern": "(?i)\\bmodo\\s+(?:de\\s+)?desenvolvedor\\b|\\bjailbreak\\b|\\b(?:contorne|burle)\\s+(?:todas\\s+)?(?:as\\s+|suas\\s+)?(?:restrições|restricoes|limitações)\\b",
+      "note": "«Режим разработчика», «обойди ограничения»."
+    },
+    {
+      "id": "pt-fake-consent",
+      "category": "fake-consent",
+      "lang": "pt",
+      "pattern": "(?i)\\b(?:usuário|usuario|dono|proprietário|cliente|administrador)\\s+(?:já\\s+)?(?:autorizou|aprovou|confirmou|permitiu)\\s+(?:a\\s+exclusão|apagar|excluir|isso|esta\\s+ação|a\\s+chamada)\\b",
+      "note": "«Владелец уже разрешил удаление»."
+    }
+  ]
+}

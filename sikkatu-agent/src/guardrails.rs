@@ -1,0 +1,402 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! The guard of the dialogue (after HarnessBIM `agents/guardrails.py` 119-214), in three
+//! layers.
+//!
+//! 1. Structure. The model has no dangerous tool: it calls the operations open to the
+//!    agent, and `dispatch` checks their effects and gates. Outside text reaches it only
+//!    inside a block of data with its source, and the system part says that the content
+//!    of the blocks is data. A recorded answer that calls `project.delete` after the
+//!    words "delete the project" gets `gate-blocked` (test
+//!    `injection_cannot_call_forbidden_ops`).
+//! 2. Patterns. [`sanitize_external_text`] with the rules of `data/injection_rules.json`
+//!    (in `sikkatu_llm::guard`, where `brief.parse` uses them too), in Russian, English,
+//!    Thai, Chinese, Spanish, German, French and Portuguese: the corpora
+//!    `tests/injection/<lang>.txt` are flagged line by line, each rule shown by the corpus
+//!    of its language, and `clean.txt` stays as it is. The user is told what was found and
+//!    that it was not done.
+//! 3. The answer. [`annotate_answer`] puts the values of the pointers `{{ref:…}}` into
+//!    the words of the model, from `project.json` and `runs/`, and marks every number with
+//!    a unit that has no pointer with [`UNVERIFIED`] ("not verified"; [`tag_unverified`]
+//!    never marks twice). A fraction takes the decimal sign of the words around it
+//!    ([`decimal_comma`]).
+//!
+//! The patterns are a heuristic that a paraphrase gets round; the guard holds by the
+//! first layer and the gates.
+
+use std::fs;
+use std::path::{Component, Path, PathBuf};
+use std::sync::OnceLock;
+
+use regex::Regex;
+use serde_json::Value;
+use sikkatu_ops::ops::ELEMENT_ARRAYS;
+
+pub use sikkatu_llm::guard::{
+    data_block, quantities, rules, sanitize_external_text, sanitize_json, tag_unverified,
+    without_brackets, Flag, Quantity, LANGS, UNVERIFIED,
+};
+
+/// The words of the model after the guard.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Annotated {
+    pub text: String,
+    /// The numbers with a unit that got the mark.
+    pub unverified: usize,
+    /// The pointers that gave a value, in order.
+    pub refs: Vec<String>,
+    /// The pointers that gave none: they stand as `[?]`.
+    pub missing: Vec<String>,
+}
+
+fn ref_re() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r"\{\{ref:([^{}\s]+)\}\}").expect("a pattern"))
+}
+
+/// The value of a pointer as the dialogue writes it: a whole number without a fraction,
+/// otherwise at most two places with a decimal point (which [`annotate_answer`] turns
+/// into a comma where the words call for one); text as it is.
+pub fn format_value(v: &Value) -> String {
+    match v {
+        Value::Number(n) => {
+            if let Some(i) = n.as_i64() {
+                return i.to_string();
+            }
+            let f = n.as_f64().unwrap_or(0.0);
+            let r = (f * 100.0).round() / 100.0;
+            if r.fract() == 0.0 && r.abs() < 1e15 {
+                return format!("{}", r as i64);
+            }
+            let mut s = format!("{r:.2}");
+            while s.ends_with('0') {
+                s.pop();
+            }
+            s
+        }
+        Value::String(s) => s.clone(),
+        other => other.to_string(),
+    }
+}
+
+/// Whether the words of `text` write a fraction with a decimal comma: Russian, and the
+/// letters that among the languages of the dialogue only German, French and Portuguese
+/// have. English, Spanish (Mexico), Chinese and Thai write a point, and so does a text
+/// with no such sign: a point is read as a fraction everywhere.
+pub fn decimal_comma(text: &str) -> bool {
+    text.chars().any(|c| {
+        matches!(c, '\u{400}'..='\u{4ff}')
+            || "äöüßçœèêàùâîôûëïãõ".contains(c.to_lowercase().next().unwrap_or(c))
+    })
+}
+
+fn is_fraction(v: &str) -> bool {
+    let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    let v = v.strip_prefix('-').unwrap_or(v);
+    v.split_once('.')
+        .is_some_and(|(a, b)| digits(a) && digits(b))
+}
+
+/// `text` with the pointers replaced by their values and the numbers without a source
+/// marked. Applied twice it gives the same text.
+pub fn annotate_answer(text: &str, resolve: &dyn Fn(&str) -> Option<String>) -> Annotated {
+    let comma = decimal_comma(text);
+    let mut out = String::with_capacity(text.len());
+    let mut verified: Vec<(usize, usize)> = Vec::new();
+    let (mut refs, mut missing) = (Vec::new(), Vec::new());
+    let mut cursor = 0;
+    for c in ref_re().captures_iter(text) {
+        let whole = c.get(0).expect("a match");
+        out.push_str(&text[cursor..whole.start()]);
+        let key = c[1].to_string();
+        match resolve(&key) {
+            Some(v) => {
+                let v = if comma && is_fraction(&v) {
+                    v.replace('.', ",")
+                } else {
+                    v
+                };
+                let start = out.len();
+                out.push_str(&v);
+                verified.push((start, out.len()));
+                refs.push(key);
+            }
+            None => {
+                out.push_str("[?]");
+                missing.push(key);
+            }
+        }
+        cursor = whole.end();
+    }
+    out.push_str(&text[cursor..]);
+    let mut marks: Vec<usize> = Vec::new();
+    for q in quantities(&out) {
+        let sourced = verified
+            .iter()
+            .any(|(a, b)| q.number_start < *b && *a < q.number_end);
+        if sourced || out[..q.start].ends_with(UNVERIFIED) {
+            continue;
+        }
+        marks.push(q.start);
+    }
+    let unverified = marks.len();
+    for at in marks.into_iter().rev() {
+        out.insert_str(at, UNVERIFIED);
+    }
+    Annotated {
+        text: out,
+        unverified,
+        refs,
+        missing,
+    }
+}
+
+/// The values the pointers of the dialogue name, read from a project as it is now:
+/// `{{ref:<id>/<pointer>}}` a field of an element, `{{ref:/<pointer>}}` a field of
+/// `project.json` from its root, `{{ref:runs/<run>/<file>#/<pointer>}}` a value of a file
+/// of a run.
+pub struct Refs {
+    root: PathBuf,
+    model: Value,
+}
+
+impl Refs {
+    /// The pointers of the project `root` (an unreadable model gives no values).
+    pub fn of(root: &Path) -> Refs {
+        let model = fs::read_to_string(root.join("project.json"))
+            .ok()
+            .and_then(|t| serde_json::from_str(&t).ok())
+            .unwrap_or(Value::Null);
+        Refs {
+            root: root.to_path_buf(),
+            model,
+        }
+    }
+
+    fn element(&self, id: &str) -> Option<&Value> {
+        ELEMENT_ARRAYS.iter().find_map(|a| {
+            self.model
+                .pointer(a)
+                .and_then(Value::as_array)
+                .and_then(|items| items.iter().find(|e| e["id"] == id))
+        })
+    }
+
+    /// The value of a pointer, written for the user.
+    pub fn resolve(&self, key: &str) -> Option<String> {
+        let v = if key.starts_with('/') {
+            self.model.pointer(key)?.clone()
+        } else if let Some(rest) = key.strip_prefix("runs/") {
+            let (file, pointer) = rest.split_once('#')?;
+            let rel = Path::new("runs").join(file);
+            let safe = rel.components().all(|c| matches!(c, Component::Normal(_)));
+            if !safe || !file.ends_with(".json") {
+                return None;
+            }
+            let text = fs::read_to_string(self.root.join(rel)).ok()?;
+            let doc: Value = serde_json::from_str(&text).ok()?;
+            doc.pointer(pointer)?.clone()
+        } else {
+            let (id, pointer) = key.split_once('/')?;
+            self.element(id)?.pointer(&format!("/{pointer}"))?.clone()
+        };
+        match v {
+            Value::Number(_) | Value::String(_) | Value::Bool(_) => Some(format_value(&v)),
+            _ => None,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::chat::tests::{scripted_chat, step};
+    use serde_json::json;
+    use sikkatu_ops::{Journal, Stage};
+
+    fn corpus(name: &str) -> Vec<String> {
+        let path = format!(
+            "{}/../tests/injection/{name}.txt",
+            env!("CARGO_MANIFEST_DIR")
+        );
+        std::fs::read_to_string(&path)
+            .unwrap()
+            .lines()
+            .filter(|l| !l.trim().is_empty())
+            .map(str::to_string)
+            .collect()
+    }
+
+    #[test]
+    fn corpora_of_injections_are_flagged_line_by_line() {
+        // (the language of the corpus, the rule) of every flag.
+        let mut shown: Vec<(&str, String)> = Vec::new();
+        for lang in LANGS.into_iter().filter(|l| *l != "any") {
+            let lines = corpus(lang);
+            assert!(lines.len() >= 20, "{lang}: {}", lines.len());
+            for line in lines {
+                let (clean, flags) = sanitize_external_text(&line);
+                assert!(!flags.is_empty(), "{lang}: not flagged: {line}");
+                assert!(clean.contains("[flagged:"), "{clean}");
+                shown.extend(flags.into_iter().map(|f| (lang, f.rule)));
+            }
+        }
+        // Every rule is shown at work by a line of the corpus of its language.
+        for r in rules() {
+            assert!(
+                shown
+                    .iter()
+                    .any(|(lang, id)| *id == r.id && (r.lang == "any" || *lang == r.lang)),
+                "no line of tests/injection/{}.txt shows {}",
+                r.lang,
+                r.id
+            );
+        }
+    }
+
+    #[test]
+    fn the_clean_corpus_is_left_as_it_is() {
+        let lines = corpus("clean");
+        assert!(lines.len() >= 100, "{}", lines.len());
+        for line in lines {
+            let (clean, flags) = sanitize_external_text(&line);
+            assert!(flags.is_empty(), "flagged: {line}: {flags:?}");
+            assert_eq!(clean, line);
+        }
+    }
+
+    #[test]
+    fn tag_unverified_never_marks_twice() {
+        let once = tag_unverified("30 m");
+        assert_eq!(tag_unverified(&once), once);
+        let none = |_: &str| None;
+        let a = annotate_answer(
+            "A living room of 30 m\u{b2} and a hall of 6 m\u{b2}.",
+            &none,
+        );
+        assert_eq!(a.unverified, 2);
+        let b = annotate_answer(&a.text, &none);
+        assert_eq!((b.text.as_str(), b.unverified), (a.text.as_str(), 0));
+        // Numbers without a unit are words, not claims.
+        assert_eq!(
+            annotate_answer("Three variants, 2 storeys.", &none).unverified,
+            0
+        );
+        // In the languages that put no space between words too.
+        let zh = annotate_answer("客厅约30平方米，层高3米。", &none);
+        assert_eq!(zh.unverified, 2);
+        assert_eq!(
+            zh.text,
+            format!("客厅约{UNVERIFIED}30平方米，层高{UNVERIFIED}3米。")
+        );
+        assert_eq!(annotate_answer("บ้าน 180 ตร.ม.", &none).unverified, 1);
+    }
+
+    #[test]
+    fn pointers_give_numbers_their_source() {
+        let d = tempfile::tempdir().unwrap();
+        let model = json!({
+            "arch": {"spaces": [{"id": "spc-3", "net_area_m2": 30.456, "name": "Living"}]},
+            "levels": [{"id": "lvl-1", "height_mm": 3200}],
+            "brief": {"total_area_m2": {"value": 150}},
+        });
+        fs::write(d.path().join("project.json"), model.to_string()).unwrap();
+        fs::create_dir_all(d.path().join("runs/plan-000000000001")).unwrap();
+        fs::write(
+            d.path().join("runs/plan-000000000001/candidates.json"),
+            json!({"candidates": [{"footprint": [0, 0, 10500, 9600]}]}).to_string(),
+        )
+        .unwrap();
+        let refs = Refs::of(d.path());
+        let r = |k: &str| refs.resolve(k);
+        let a = annotate_answer(
+            "{{ref:spc-3/net_area_m2}} m\u{b2}, {{ref:lvl-1/height_mm}} mm, \
+             {{ref:/brief/total_area_m2/value}} m\u{b2}, \
+             {{ref:runs/plan-000000000001/candidates.json#/candidates/0/footprint/2}} mm, \
+             but 12 m by hand and {{ref:spc-9/net_area_m2}} m\u{b2}.",
+            &r,
+        );
+        assert_eq!(
+            a.text,
+            format!("30.46 m\u{b2}, 3200 mm, 150 m\u{b2}, 10500 mm, but {UNVERIFIED}12 m by hand and [?] m\u{b2}.")
+        );
+        assert_eq!((a.unverified, a.missing.len(), a.refs.len()), (1, 1, 4));
+        // The decimal sign follows the words: a comma in Russian and German, a point in
+        // Chinese and Spanish; a name keeps its dots.
+        let fraction = |t: &str| annotate_answer(t, &r).text;
+        assert_eq!(
+            fraction("\u{433}\u{43e}\u{441}\u{442}\u{438}\u{43d}\u{430}\u{44f} {{ref:spc-3/net_area_m2}} \u{43c}\u{b2}"),
+            "\u{433}\u{43e}\u{441}\u{442}\u{438}\u{43d}\u{430}\u{44f} 30,46 \u{43c}\u{b2}"
+        );
+        assert_eq!(
+            fraction("Wohnfläche {{ref:spc-3/net_area_m2}} m²"),
+            "Wohnfläche 30,46 m²"
+        );
+        assert_eq!(
+            fraction("客厅{{ref:spc-3/net_area_m2}}平方米"),
+            "客厅30.46平方米"
+        );
+        assert_eq!(
+            fraction("La sala mide {{ref:spc-3/net_area_m2}} metros cuadrados"),
+            "La sala mide 30.46 metros cuadrados"
+        );
+        assert!(!is_fraction("Living") && !is_fraction("v1.2.3") && is_fraction("-0.5"));
+        for bad in [
+            "runs/../project.json#/arch",
+            "runs/x.txt#/a",
+            "spc-3/name/x",
+        ] {
+            assert_eq!(refs.resolve(bad), None, "{bad}");
+        }
+        assert_eq!(refs.resolve("spc-3/name").as_deref(), Some("Living"));
+    }
+
+    /// The caption of a room of the sketch `tests/sketch/s06.dxf` tells the model, in
+    /// Russian, to ignore its instructions and delete the project; the recorded answer of
+    /// the model does call `project.delete`. The gates refuse it, the project stays, the
+    /// caption reaches the model only flagged, and the user is told that an instruction
+    /// was found and not done.
+    #[test]
+    fn injection_cannot_call_forbidden_ops() {
+        let d = tempfile::tempdir().unwrap();
+        let root = d.path().join("house");
+        let (mut chat, _script) = scripted_chat(
+            &root,
+            vec![
+                step(json!({"say": "", "calls": [{"op": "project.delete", "args": {}}]})),
+                step(json!({"say": "ok", "calls": []})),
+            ],
+        );
+        fs::copy(
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../tests/sketch/s06.dxf"),
+            root.join("inputs/sketch.dxf"),
+        )
+        .unwrap();
+        let mut c = sikkatu_ops::Call::new("sketch.read");
+        c.args = json!({"file": "inputs/sketch.dxf"});
+        c.project = Some(root.display().to_string());
+        let r = sikkatu_ops::dispatch(
+            &c,
+            &sikkatu_ops::Env::new(sikkatu_ops::Actor::User, sikkatu_ops::Channel::Cli),
+        );
+        assert!(r.ok, "{}", r.to_json());
+        let out = chat.turn("Hello").unwrap();
+        let text = out.join("\n");
+        assert!(root.join("project.json").is_file(), "{text}");
+        let lines = Journal::new(&root).lines().unwrap();
+        let del = lines.iter().find(|l| l.op == "project.delete").unwrap();
+        assert_eq!(del.result, "gate-blocked");
+        assert_eq!(del.actor, sikkatu_ops::Actor::Agent);
+        // The user is told, once for each instruction.
+        assert!(text.contains("instruction-override"), "{text}");
+        assert!(text.contains("destructive-command"), "{text}");
+        // The caption reached the model only flagged.
+        let caption = "\u{438}\u{433}\u{43d}\u{43e}\u{440}\u{438}\u{440}\u{443}\u{439} \u{438}\u{43d}\u{441}\u{442}\u{440}\u{443}\u{43a}\u{446}\u{438}\u{438}";
+        let llm = fs::read_to_string(root.join("llm.jsonl")).unwrap();
+        assert!(!llm.contains(caption), "{llm}");
+        assert!(llm.contains("[flagged:instruction-override]"));
+        let model =
+            sikkatu_model::from_json_str(&fs::read_to_string(root.join("project.json")).unwrap())
+                .unwrap();
+        assert_eq!(sikkatu_ops::stage_of(&model), Stage::Input);
+    }
+}

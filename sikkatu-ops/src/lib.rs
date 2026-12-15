@@ -19,6 +19,8 @@ pub mod ops;
 pub mod plan;
 pub mod registry;
 pub mod release;
+pub mod replay;
+pub mod status;
 pub mod store;
 pub mod tools;
 pub mod util;
@@ -38,6 +40,7 @@ pub use lock::{lock_project, LockMode, LOCK_POLL, LOCK_WAIT};
 pub use registry::{
     Args, ArgsError, CheckFn, EffectRule, Kind, LlmUse, OpCtx, OpDef, PrepareFn, Registry,
 };
+pub use status::{fresh_plan_runs, stage_of, Stage};
 pub use store::{
     Ctx, Done, Invocation, Opened, Repairs, Replay, Store, Work, EXTERNAL_EDIT, SNAPSHOTS_KEPT,
 };

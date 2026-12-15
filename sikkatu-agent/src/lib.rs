@@ -1,2 +1,27 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Placeholder crate sikkatu-agent; PRs fill it in as phases progress.
+//! The agent of Sikkatu (PR 3.6): the dialogue `sikkatu chat` over the operations, the
+//! guard of the text around the model, and the loop "check → fix".
+//!
+//! The rule of the layer: the model proposes, Rust decides. The agent is a client of
+//! `dispatch` like the command line: it has no other way to the project, so the gates
+//! and the guard of text hold for it as for any client. It keeps no state of its own:
+//! what to do next comes from the project (`project.status`), and the replies of a
+//! dialogue lie in `sessions/<name>.jsonl`.
+//!
+//! * [`chat`]: one turn of the dialogue; the template `data/prompts/chat.md`, the skills
+//!   of the stage ([`skills`]), the replies of the session ([`session`]).
+//! * [`guardrails`]: outside text cleaned and given as data, numbers given their source
+//!   or marked as not verified.
+//! * [`refine`]: the loop with its stops and the best state.
+
+pub mod chat;
+pub mod guardrails;
+pub mod refine;
+pub mod session;
+pub mod skills;
+pub mod texts;
+
+pub use chat::{
+    journal_lines, model_for, replies, run_dialogue, AgentStep, Chat, ChatError, ChatSetup, Show,
+};
+pub use refine::{refine, Outcome, Plant, Propose, Refiner, Stop};

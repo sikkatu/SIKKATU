@@ -64,6 +64,8 @@ pub struct ModelCalls {
     client: RefCell<Option<LlmClient>>,
     /// How many keys of the client are already handed to the line.
     handed: RefCell<usize>,
+    /// Whether answers are kept in the project's `llm.jsonl` (not on a dry run).
+    keep: bool,
 }
 
 impl ModelCalls {
@@ -74,7 +76,14 @@ impl ModelCalls {
             clock,
             client: RefCell::new(None),
             handed: RefCell::new(0),
+            keep: true,
         }
+    }
+
+    /// The same calls that keep nothing in the project: a dry run writes no file.
+    pub fn keeping(mut self, keep: bool) -> ModelCalls {
+        self.keep = keep;
+        self
     }
 
     /// No model: what every operation that does not call it gets.
@@ -112,7 +121,7 @@ impl ModelCalls {
         if slot.is_none() {
             let clock = self.clock;
             let c = client(&self.mode, &self.root, move || clock().as_str().to_string())?;
-            *slot = Some(c);
+            *slot = Some(c.keeping(self.keep));
         }
         let c = slot.as_mut().expect("made above");
         c.structured(req, check).map_err(|e| call_error(op, e))

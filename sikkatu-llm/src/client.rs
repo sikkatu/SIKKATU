@@ -60,6 +60,9 @@ pub struct LlmClient {
     served: BTreeMap<String, usize>,
     /// The keys of the requests answered, in order (the journal line records them).
     keys: Vec<String>,
+    /// Whether the answers of a replay file are written to the project's own
+    /// `llm.jsonl` too (not on a dry run).
+    keep: bool,
     transport: Box<dyn Transport>,
     clock: Clock,
 }
@@ -317,9 +320,18 @@ impl LlmClient {
             records,
             served: BTreeMap::new(),
             keys: Vec::new(),
+            keep: true,
             transport: Box::new(UreqTransport),
             clock: Box::new(utc_now),
         })
+    }
+
+    /// The same client that writes nothing into the project (a dry run): neither the
+    /// answers of the profile nor those of a replay file are kept. A live client still
+    /// writes its answers, which is why a dry run never reaches a live model.
+    pub fn keeping(mut self, keep: bool) -> LlmClient {
+        self.keep = keep;
+        self
     }
 
     /// The same client with another transport (the tests' stand-in).
@@ -380,12 +392,20 @@ impl LlmClient {
         let key = req.key();
         match self.mode.clone() {
             Mode::Off => Err(LlmError::Off),
-            Mode::Replay(_) => self
-                .serve(&key, None, true)
-                .ok_or_else(|| LlmError::ReplayMiss {
-                    nearest: nearest(req, &self.records),
-                    key,
-                }),
+            Mode::Replay(file) => {
+                let record = self
+                    .serve(&key, None, true)
+                    .ok_or_else(|| LlmError::ReplayMiss {
+                        nearest: nearest(req, &self.records),
+                        key,
+                    })?;
+                // A project made from recorded answers keeps them, so that its journal
+                // repeats from the project alone (after a crash, `ops.replay`).
+                if self.keeps(&file) {
+                    self.write_line(&record)?;
+                }
+                Ok(record)
+            }
             Mode::Live => {
                 let config = self.config.clone().expect("live has a config");
                 let (name, profile) = config.active()?;
@@ -435,8 +455,21 @@ impl LlmClient {
         }
     }
 
-    /// Adds `record` to `llm.jsonl` of the project (and to the cache of this client).
-    fn append(&mut self, record: &Record) -> Result<(), LlmError> {
+    /// Whether answers read from `file` go into the project's `llm.jsonl`: the client
+    /// keeps, the directory is a project, and `file` is not that `llm.jsonl` itself.
+    fn keeps(&self, file: &Path) -> bool {
+        if !self.keep || !self.project.join("project.json").is_file() {
+            return false;
+        }
+        let own = self.project.join(LLM_JSONL);
+        match (file.canonicalize(), own.canonicalize()) {
+            (Ok(a), Ok(b)) => a != b,
+            _ => file != own,
+        }
+    }
+
+    /// Appends `record` as a line of the project's `llm.jsonl`.
+    fn write_line(&self, record: &Record) -> Result<(), LlmError> {
         let line = serde_json::to_string(record).expect("a record serialises");
         let path = self.project.join(LLM_JSONL);
         let mut f = std::fs::OpenOptions::new()
@@ -446,7 +479,14 @@ impl LlmClient {
             .map_err(|e| LlmError::unavailable(format!("{LLM_JSONL}: {}", e.kind())))?;
         f.write_all(format!("{line}\n").as_bytes())
             .and_then(|()| f.sync_data())
-            .map_err(|e| LlmError::unavailable(format!("{LLM_JSONL}: {}", e.kind())))?;
+            .map_err(|e| LlmError::unavailable(format!("{LLM_JSONL}: {}", e.kind())))
+    }
+
+    /// Adds `record` to `llm.jsonl` of the project (and to the cache of this client).
+    fn append(&mut self, record: &Record) -> Result<(), LlmError> {
+        if self.keep {
+            self.write_line(record)?;
+        }
         // A later equal call in this client is answered in order, as on a replay.
         let slot = format!("{}/{}", record.key, record.model);
         let before = self

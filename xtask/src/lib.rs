@@ -3,6 +3,7 @@
 
 pub mod brief;
 pub mod cad_record;
+pub mod chat;
 pub mod ifc_golden;
 pub mod layering;
 pub mod plan;

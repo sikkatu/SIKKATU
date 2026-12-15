@@ -144,6 +144,8 @@ pub type CheckFn = fn(&Project, &Value, &OpCtx) -> Result<(Value, Vec<Issue>), C
 pub enum Kind {
     /// Without a project: `ops.catalog`.
     Catalog,
+    /// Without a project, the projects of a directory: `project.list`.
+    List,
     /// Creates a project: `project.new`.
     Create,
     /// Removes the project directory: `project.delete`.
@@ -291,7 +293,7 @@ pub struct OpDef {
 impl OpDef {
     /// Whether the operation works on an existing project.
     pub fn needs_project(&self) -> bool {
-        !matches!(self.kind, Kind::Catalog | Kind::Create)
+        !matches!(self.kind, Kind::Catalog | Kind::List | Kind::Create)
     }
 
     /// What `ops.catalog` lists for it.
@@ -325,7 +327,9 @@ impl Registry {
             );
             let possible = op.effect.possible();
             let fits = match op.kind {
-                Kind::Catalog | Kind::Read(_) | Kind::Check(_) => possible == [Effect::Read],
+                Kind::Catalog | Kind::List | Kind::Read(_) | Kind::Check(_) => {
+                    possible == [Effect::Read]
+                }
                 Kind::Create => possible == [Effect::Additive],
                 Kind::Delete => possible == [Effect::Irreversible],
                 Kind::Write(_) => !possible.contains(&Effect::Read),

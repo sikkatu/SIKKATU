@@ -1,0 +1,1199 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! The dialogue `sikkatu chat`: the state of the project, the words of the user and the
+//! tools of the stage become calls of operations; the agent keeps no state of its own.
+//!
+//! One turn:
+//!
+//! 1. while the brief is being made (stages `input` and `summary`) the words go to
+//!    `brief.parse` as they are, as a call of the user: the model never retells them;
+//! 2. the context is read through `dispatch`: `project.status`, `brief.summary`,
+//!    `model.summary`; outside text in it is cleaned and goes as blocks of data;
+//! 3. the model answers with an [`AgentStep`] (words, calls, what to show) by the template
+//!    `data/prompts/chat.md` and the skills of the stage; its calls go through `dispatch`
+//!    as calls of the agent, with the words of the user as their reason; the dialogue
+//!    fills what only the user can give (the reply and the summary shown for
+//!    `brief.confirm`, the words for `brief.parse`); a refused call ends the calls of its
+//!    step; the answers go back to the model, up to [`STEPS_MAX`] steps;
+//! 4. after a change of the plan the plan is checked (`verify.all`, scope `plan`) and the
+//!    loop "check → fix" keeps its books ([`crate::refine`]): the best state, a repeated
+//!    set of findings, at most [`REFINE_LIMIT`] attempts; at the end the turn names the
+//!    stop and what is left, and goes back to the best state only for fewer errors;
+//! 5. the words of the model get the values of their pointers and the mark of what is not
+//!    verified ([`crate::guardrails`]); what the model asked to show is shown word for
+//!    word from the operations; the reply goes to `sessions/<name>.jsonl`.
+//!
+//! The gates hold as for any client: a call the gates keep for confirmation asks the
+//! terminal of the chat, and without one (`--input`) it is refused.
+
+use std::path::{Path, PathBuf};
+
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Map, Value};
+use sikkatu_llm::{LlmClient, LlmError, Message, Prompt, Request};
+use sikkatu_model::{Timestamp, Uuid};
+use sikkatu_ops::{
+    dispatch, op_description, Actor, Call, CallCode, Channel, Env, LlmMode, Registry, Reply,
+    Terminal,
+};
+
+use crate::guardrails::{annotate_answer, sanitize_json, without_brackets, Flag, Refs};
+use crate::refine::{Back, Refiner, Stop};
+use crate::session::{CallNote, Entry, FlagNote, Session};
+use crate::skills::for_stage;
+use crate::texts::{severity_word, text};
+
+/// The template of the dialogue, compiled in.
+pub const CHAT_PROMPT: &str = include_str!("../../data/prompts/chat.md");
+/// The replies of the session that go with a request.
+pub const HISTORY: usize = 20;
+/// The steps of the model in one turn.
+pub const STEPS_MAX: usize = 6;
+/// The attempts of the loop "check → fix" of the plan in one turn.
+pub const REFINE_LIMIT: usize = crate::refine::LIMIT;
+/// The longest text of the result of one call that goes to the model, in characters.
+pub const RESULT_MAX: usize = 6000;
+/// The longest reply of the user, in bytes (as `brief.parse` takes it).
+pub const WORDS_MAX: usize = 4096;
+/// The class of the task in the records.
+pub const TASK: &str = "chat";
+/// The largest answer, in tokens.
+pub const MAX_TOKENS: u32 = 2000;
+
+/// The operations whose change starts a check of the plan.
+pub const PLAN_CHANGING: [&str; 4] = [
+    "plan.apply",
+    "arch.move_wall",
+    "arch.resize_room",
+    "arch.swap_rooms",
+];
+
+/// Arguments the dialogue fills itself; the model does not see them.
+const HIDDEN: [(&str, &str); 2] = [("brief.parse", "facts"), ("plan.apply", "blob")];
+
+/// Operations that are not tools of the dialogue: the dialogue reads them itself.
+const NOT_TOOLS: [&str; 1] = ["project.status"];
+
+/// What the dialogue shows word for word after the words of the model.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Show {
+    /// The summary of the brief (its hash is what `brief.confirm` confirms).
+    BriefSummary,
+    /// The questions of the brief with their choices.
+    BriefQuestions,
+    /// The variants of the plan made for the brief as it stands.
+    PlanVariants,
+    /// The findings of the check of the plan.
+    PlanIssues,
+}
+
+impl Show {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Show::BriefSummary => "brief_summary",
+            Show::BriefQuestions => "brief_questions",
+            Show::PlanVariants => "plan_variants",
+            Show::PlanIssues => "plan_issues",
+        }
+    }
+}
+
+/// One call the model asks for.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct StepCall {
+    /// The name of an operation of the tools.
+    pub op: String,
+    /// Its arguments.
+    #[serde(default)]
+    pub args: Map<String, Value>,
+}
+
+/// One step of the agent in a turn: its words, its calls, what to show.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AgentStep {
+    /// Words to the user, in their language; numbers with units only as {{ref:...}}.
+    pub say: String,
+    /// The calls to make now, in order; empty when the turn is over.
+    #[serde(default)]
+    pub calls: Vec<StepCall>,
+    /// What the program shows word for word after the words.
+    #[serde(default)]
+    pub show: Vec<Show>,
+}
+
+/// What a dialogue needs besides its model.
+pub struct ChatSetup<'a> {
+    /// The project directory; made when it holds no project.
+    pub root: PathBuf,
+    /// The name of the session (`sessions/<name>.jsonl`).
+    pub session: String,
+    /// The mode of the model for the operations themselves (`brief.parse`): the launch's.
+    pub llm: Option<LlmMode>,
+    pub clock: fn() -> Timestamp,
+    pub uuid: fn() -> Result<Uuid, String>,
+    /// The terminal that confirms what the gates hold for confirmation; none with
+    /// `--input`.
+    pub terminal: Option<&'a dyn Terminal>,
+}
+
+/// Why a dialogue cannot go on.
+#[derive(Debug)]
+pub enum ChatError {
+    /// A call the dialogue needs was refused (the project, its checks).
+    Call(String),
+    /// The model did not answer; the turn is written to the session with what was done.
+    Model(LlmError),
+    /// The session file.
+    Session(String),
+}
+
+impl std::fmt::Display for ChatError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ChatError::Call(m) | ChatError::Session(m) => f.write_str(m),
+            ChatError::Model(e) => {
+                f.write_str(&text("model_failed", &[("message", &e.to_string())]))
+            }
+        }
+    }
+}
+
+impl std::error::Error for ChatError {}
+
+/// What a turn has read of the project; a change of the model makes it old.
+#[derive(Default)]
+struct Seen {
+    status: Option<Value>,
+    summary: Option<Value>,
+    plan_issues: Option<Vec<sikkatu_model::Issue>>,
+}
+
+/// A dialogue over one project.
+pub struct Chat<'a> {
+    setup: ChatSetup<'a>,
+    client: LlmClient,
+    session: Session,
+    prompt: Prompt,
+}
+
+fn now(setup: &ChatSetup) -> String {
+    (setup.clock)().as_str().to_string()
+}
+
+fn truncate(s: &str, max_chars: usize) -> String {
+    s.chars().take(max_chars).collect()
+}
+
+/// The line of a call as the user reads it.
+fn call_line(r: &Reply) -> String {
+    match (&r.error, r.seq) {
+        (None, Some(seq)) => text("call_ok", &[("op", &r.op), ("seq", &seq.to_string())]),
+        (None, None) => text("call_ok_no_seq", &[("op", &r.op)]),
+        (Some(e), _) => text("call_refused", &[("op", &r.op), ("message", &e.message)]),
+    }
+}
+
+fn note(r: &Reply) -> CallNote {
+    CallNote {
+        op: r.op.clone(),
+        seq: r.seq,
+        ok: r.ok,
+        code: r.error.as_ref().map(|e| e.code.as_str().to_string()),
+    }
+}
+
+fn compact_issues(issues: &[sikkatu_model::Issue]) -> Value {
+    json!(issues
+        .iter()
+        .take(20)
+        .map(
+            |i| json!({"code": i.code.as_str(), "severity": i.severity, "ids": i.ids,
+                        "message": i.message, "hint": i.hint})
+        )
+        .collect::<Vec<_>>())
+}
+
+/// What the model learns of a reply.
+fn result_value(r: &Reply) -> Value {
+    if r.ok {
+        let mut result = r.result.clone().unwrap_or(Value::Null);
+        let text = result.to_string();
+        if text.chars().count() > RESULT_MAX {
+            result = Value::String(format!("{}\u{2026}", truncate(&text, RESULT_MAX)));
+        }
+        json!({"op": r.op, "ok": true, "seq": r.seq, "result": result,
+               "issues": compact_issues(r.issues.as_deref().unwrap_or(&[]))})
+    } else {
+        let e = r.error.as_ref().expect("a refusal has its error");
+        json!({"op": r.op, "ok": false, "seq": r.seq, "error": {
+            "code": e.code.as_str(), "message": e.message,
+            "reason": e.data.get("reason"), "issues": compact_issues(&e.issues)}})
+    }
+}
+
+/// The type of a schema in a few words: `integer`, `[string]`, `{a: integer, b?: string}`.
+fn type_of(root: &Value, s: &Value, depth: u32) -> String {
+    if depth > 8 {
+        return "object".to_string();
+    }
+    if let Some(r) = s.get("$ref").and_then(Value::as_str) {
+        let name = r.trim_start_matches("#/$defs/");
+        return match root.get("$defs").and_then(|d| d.get(name)) {
+            Some(d) => type_of(root, d, depth + 1),
+            None => name.to_string(),
+        };
+    }
+    for key in ["anyOf", "oneOf"] {
+        if let Some(list) = s.get(key).and_then(Value::as_array) {
+            let parts: Vec<String> = list
+                .iter()
+                .filter(|b| b.get("type").and_then(Value::as_str) != Some("null"))
+                .map(|b| type_of(root, b, depth + 1))
+                .collect();
+            return parts.join("|");
+        }
+    }
+    if let Some(values) = s.get("enum").and_then(Value::as_array) {
+        let names: Vec<String> = values
+            .iter()
+            .filter_map(Value::as_str)
+            .map(str::to_string)
+            .collect();
+        if !names.is_empty() && names.len() <= 8 {
+            return names.join("|");
+        }
+        return "string".to_string();
+    }
+    let ty = match s.get("type") {
+        Some(Value::String(t)) => t.clone(),
+        Some(Value::Array(ts)) => ts
+            .iter()
+            .filter_map(Value::as_str)
+            .find(|t| *t != "null")
+            .unwrap_or("object")
+            .to_string(),
+        _ => "object".to_string(),
+    };
+    match ty.as_str() {
+        "array" => match s.get("items") {
+            Some(items) => format!("[{}]", type_of(root, items, depth + 1)),
+            None => "[]".to_string(),
+        },
+        "object" => match s.get("properties").and_then(Value::as_object) {
+            Some(_) => format!("{{{}}}", fields(root, s, depth + 1, &[])),
+            None => "object".to_string(),
+        },
+        other => other.to_string(),
+    }
+}
+
+fn fields(root: &Value, s: &Value, depth: u32, hidden: &[&str]) -> String {
+    let required: Vec<&str> = s["required"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
+    s["properties"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter(|(name, _)| !hidden.contains(&name.as_str()))
+        .map(|(name, p)| {
+            let opt = if required.contains(&name.as_str()) {
+                ""
+            } else {
+                "?"
+            };
+            format!("{name}{opt}: {}", type_of(root, p, depth))
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// The tools of the stage: the operations the gates of the checks let through now, open
+/// to the agent, with what they do, their effect and their arguments.
+pub fn tools_text(status: &Value) -> String {
+    let reg = Registry::standard();
+    let mut lines = Vec::new();
+    for name in status["gates"]["open"].as_array().into_iter().flatten() {
+        let Some(name) = name.as_str() else { continue };
+        if NOT_TOOLS.contains(&name) {
+            continue;
+        }
+        let Some(op) = reg.get(name) else { continue };
+        let hidden: Vec<&str> = HIDDEN
+            .iter()
+            .filter(|(o, _)| *o == name)
+            .map(|(_, f)| *f)
+            .collect();
+        let schema = (op.schema)();
+        lines.push(format!(
+            "- {name} [{}]: {} Args: {{{}}}",
+            op.effect.catalog_text(),
+            op_description(name).unwrap_or(""),
+            fields(&schema, &schema, 0, &hidden)
+        ));
+    }
+    lines.join("\n")
+}
+
+/// A block of data of the program's own reading: its strings cleaned, no angle brackets.
+fn block(source: &str, id: &str, v: &Value, flags: &mut Vec<(String, Flag)>) -> String {
+    let (clean, found) = sanitize_json(v);
+    flags.extend(found.into_iter().map(|(_, f)| (source.to_string(), f)));
+    let body = match &clean {
+        Value::String(s) => s.clone(),
+        other => other.to_string(),
+    };
+    let head = if id.is_empty() {
+        format!("<data source=\"{source}\">")
+    } else {
+        format!("<data source=\"{source}\" id=\"{id}\">")
+    };
+    format!("{head}\n{}\n</data>", without_brackets(&body))
+}
+
+impl<'a> Chat<'a> {
+    /// A dialogue over the project of `setup` with the model `client`: the project is made
+    /// when the directory holds none (titled by the name of the directory).
+    pub fn open(setup: ChatSetup<'a>, client: LlmClient) -> Result<Chat<'a>, ChatError> {
+        let prompt = Prompt::parse(CHAT_PROMPT).map_err(ChatError::Model)?;
+        if !setup.root.join("project.json").is_file() {
+            let title = setup
+                .root
+                .file_name()
+                .map(|n| n.to_string_lossy().to_string())
+                .unwrap_or_else(|| "project".to_string());
+            let mut c = Call::new("project.new");
+            c.args = json!({"title": title});
+            c.project = Some(setup.root.display().to_string());
+            let mut env = Env::new(Actor::User, Channel::Chat);
+            env.clock = setup.clock;
+            env.uuid = setup.uuid;
+            let r = dispatch(&c, &env);
+            if !r.ok {
+                return Err(ChatError::Call(
+                    r.error.map(|e| e.message).unwrap_or_default(),
+                ));
+            }
+        }
+        let session = Session::open(&setup.root, &setup.session).map_err(ChatError::Session)?;
+        Ok(Chat {
+            setup,
+            client,
+            session,
+            prompt,
+        })
+    }
+
+    pub fn session(&self) -> &Session {
+        &self.session
+    }
+
+    pub fn root(&self) -> &Path {
+        &self.setup.root
+    }
+
+    fn env(&self, actor: Actor) -> Env<'a> {
+        let mut e = Env::new(actor, Channel::Chat);
+        e.llm = self.setup.llm.clone();
+        e.clock = self.setup.clock;
+        e.uuid = self.setup.uuid;
+        e.terminal = match actor {
+            Actor::Agent => self.setup.terminal,
+            Actor::User => None,
+        };
+        e
+    }
+
+    fn call(&self, op: &str, args: Value, reason: Option<String>) -> Call {
+        let mut c = Call::new(op);
+        c.args = args;
+        c.project = Some(self.setup.root.display().to_string());
+        c.reason = reason;
+        c
+    }
+
+    /// A read the dialogue makes for itself.
+    fn read(&self, op: &str, args: Value) -> Result<Reply, ChatError> {
+        let r = dispatch(&self.call(op, args, None), &self.env(Actor::Agent));
+        match &r.error {
+            Some(e) => Err(ChatError::Call(e.message.clone())),
+            None => Ok(r),
+        }
+    }
+
+    fn read_result(&self, op: &str) -> Result<Value, ChatError> {
+        Ok(self.read(op, json!({}))?.result.unwrap_or(Value::Null))
+    }
+
+    /// The stage of the project now.
+    pub fn stage(&self) -> Result<String, ChatError> {
+        Ok(self.read_result("project.status")?["stage"]
+            .as_str()
+            .unwrap_or("")
+            .to_string())
+    }
+
+    /// The system part: the template and the skills of the stage.
+    fn system(&self, stage: &str) -> String {
+        let mut s = self.prompt.body.trim_end().to_string();
+        let skills = for_stage(stage);
+        if !skills.is_empty() {
+            s.push_str("\n\n");
+            for k in skills {
+                s.push_str(&format!("[{}]\n{}\n\n", k.name, k.body));
+            }
+        }
+        s.trim_end().to_string()
+    }
+
+    /// The arguments of a call of the model as `dispatch` gets them, or why the dialogue
+    /// does not make it.
+    #[allow(clippy::too_many_arguments)]
+    fn prepare(
+        &self,
+        c: &StepCall,
+        words: &str,
+        words_read: bool,
+        refine_stopped: bool,
+        shown: Option<&str>,
+        run: Option<&str>,
+    ) -> Result<Value, String> {
+        let mut args = c.args.clone();
+        for (op, field) in HIDDEN {
+            if c.op == op {
+                args.remove(field);
+            }
+        }
+        match c.op.as_str() {
+            "brief.parse" if words_read => return Err(text("why_words_read", &[])),
+            "brief.parse" => {
+                args.insert("text".into(), Value::from(words));
+            }
+            "brief.confirm" => {
+                args.insert(
+                    "owner_reply".into(),
+                    Value::from(truncate(words, sikkatu_ops::brief::REPLY_MAX)),
+                );
+                if let Some(h) = shown {
+                    args.insert("summary_hash".into(), Value::from(h));
+                }
+            }
+            op if refine_stopped && PLAN_CHANGING.contains(&op) => {
+                return Err(text("why_refine_stopped", &[]))
+            }
+            _ => {}
+        }
+        // The run of a variant, when the model names none: the last one made for the
+        // brief as it stands.
+        if c.op == "plan.apply" && !args.contains_key("run") {
+            if let Some(r) = run {
+                args.insert("run".into(), Value::from(r));
+            }
+        }
+        Ok(Value::Object(args))
+    }
+
+    /// What `show` puts before the user, word for word, and what it adds to the reply.
+    /// A read of this turn serves while no change came after it.
+    fn show(
+        &self,
+        item: Show,
+        run: Option<&str>,
+        seen: &mut Seen,
+        summary_hash: &mut Option<String>,
+    ) -> Result<Vec<String>, ChatError> {
+        let mut out = Vec::new();
+        match item {
+            Show::BriefSummary => {
+                if seen.summary.is_none() {
+                    seen.summary = Some(self.read_result("brief.summary")?);
+                }
+                let v = seen.summary.as_ref().expect("read above");
+                out.extend(v["text"].as_str().unwrap_or("").lines().map(str::to_string));
+                *summary_hash = v["summary_hash"].as_str().map(str::to_string);
+            }
+            Show::BriefQuestions => {
+                if seen.status.is_none() {
+                    seen.status = Some(self.read_result("project.status")?);
+                }
+                let v = seen.status.as_ref().expect("read above");
+                let qs = v["brief"]["questions"]
+                    .as_array()
+                    .cloned()
+                    .unwrap_or_default();
+                if !qs.is_empty() {
+                    out.push(text("questions_head", &[]));
+                }
+                for q in qs {
+                    let options: Vec<&str> = q["options"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .filter_map(|o| o["label"].as_str())
+                        .collect();
+                    out.push(text(
+                        "question",
+                        &[
+                            ("text", q["text"].as_str().unwrap_or("")),
+                            ("options", &options.join(", ")),
+                        ],
+                    ));
+                }
+            }
+            Show::PlanVariants => {
+                if seen.status.is_none() {
+                    seen.status = Some(self.read_result("project.status")?);
+                }
+                let v = seen.status.as_ref().expect("read above");
+                let runs = v["plan_runs"].as_array().cloned().unwrap_or_default();
+                let pick = runs
+                    .iter()
+                    .find(|r| Some(r["run"].as_str().unwrap_or("")) == run)
+                    .or_else(|| runs.last());
+                match pick {
+                    None => out.push(text("variants_none", &[])),
+                    Some(r) => {
+                        out.push(text(
+                            "variants_head",
+                            &[("run", r["run"].as_str().unwrap_or(""))],
+                        ));
+                        for c in r["candidates"].as_array().into_iter().flatten() {
+                            out.push(text(
+                                "variant",
+                                &[
+                                    ("id", c["id"].as_str().unwrap_or("")),
+                                    ("explain", c["explain"].as_str().unwrap_or("")),
+                                ],
+                            ));
+                        }
+                    }
+                }
+            }
+            Show::PlanIssues => {
+                if seen.plan_issues.is_none() {
+                    let r = self.read("verify.all", json!({"scope": "plan"}))?;
+                    seen.plan_issues = Some(r.issues.unwrap_or_default());
+                }
+                let issues = seen.plan_issues.clone().unwrap_or_default();
+                let s = crate::refine::score(&issues);
+                out.push(text(
+                    "plan_issues_head",
+                    &[
+                        ("errors", &s.errors.to_string()),
+                        ("warnings", &s.warnings.to_string()),
+                    ],
+                ));
+                for i in issues {
+                    let sev = serde_json::to_value(i.severity).unwrap_or_default();
+                    out.push(text(
+                        "plan_issue",
+                        &[
+                            ("severity", &severity_word(sev.as_str().unwrap_or(""))),
+                            ("code", i.code.as_str()),
+                            ("message", &i.message),
+                        ],
+                    ));
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    /// One turn: the words of the user in, the lines to print out.
+    pub fn turn(&mut self, words: &str) -> Result<Vec<String>, ChatError> {
+        let words = words.trim();
+        if words.len() > WORDS_MAX {
+            return Ok(vec![text(
+                "words_too_long",
+                &[("max", &WORDS_MAX.to_string())],
+            )]);
+        }
+        let n = self.session.next();
+        let history = self.session.history(HISTORY, &|shown: &[String]| {
+            text("shown", &[("list", &shown.join(", "))])
+        });
+        let shown_before = self.session.shown_summary().map(str::to_string);
+        self.session
+            .append(Entry::User {
+                n,
+                ts: now(&self.setup),
+                text: words.to_string(),
+            })
+            .map_err(ChatError::Session)?;
+
+        let mut out: Vec<String> = Vec::new();
+        let mut notes: Vec<CallNote> = Vec::new();
+        let mut flags: Vec<(String, Flag)> = Vec::new();
+        let mut says: Vec<String> = Vec::new();
+        let mut shown: Vec<String> = Vec::new();
+        let mut summary_hash: Option<String> = None;
+        let keys_before = self.client.keys().len();
+        let outcome = self.steps(
+            words,
+            history,
+            shown_before.as_deref(),
+            &mut out,
+            &mut notes,
+            &mut flags,
+            &mut says,
+            &mut shown,
+            &mut summary_hash,
+        );
+
+        // What was found in outside text, told once in a session.
+        let mut told: Vec<FlagNote> = Vec::new();
+        for (source, f) in flags {
+            if self.session.told(&f.rule, &f.text)
+                || told.iter().any(|t| t.rule == f.rule && t.text == f.text)
+            {
+                continue;
+            }
+            out.push(text(
+                "flag",
+                &[
+                    ("source", &source),
+                    ("category", &f.category),
+                    ("text", &f.text),
+                ],
+            ));
+            told.push(FlagNote {
+                source,
+                rule: f.rule,
+                category: f.category,
+                text: f.text,
+            });
+        }
+        let keys = self.client.keys()[keys_before..].to_vec();
+        self.session
+            .append(Entry::Agent {
+                n: n + 1,
+                ts: now(&self.setup),
+                say: says,
+                shown,
+                summary_hash,
+                calls: notes,
+                llm: keys,
+                flags: told,
+                text: out.join("\n"),
+            })
+            .map_err(ChatError::Session)?;
+        outcome.map(|()| out)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn steps(
+        &mut self,
+        words: &str,
+        history: Vec<Message>,
+        shown_before: Option<&str>,
+        out: &mut Vec<String>,
+        notes: &mut Vec<CallNote>,
+        flags: &mut Vec<(String, Flag)>,
+        says: &mut Vec<String>,
+        shown: &mut Vec<String>,
+        summary_hash: &mut Option<String>,
+    ) -> Result<(), ChatError> {
+        // 1. The words of the brief go to brief.parse as they are.
+        let status = self.read_result("project.status")?;
+        let words_read = matches!(status["stage"].as_str(), Some("input" | "summary"));
+        let mut first_results = Vec::new();
+        if words_read {
+            let r = dispatch(
+                &self.call("brief.parse", json!({"text": words}), None),
+                &self.env(Actor::User),
+            );
+            out.push(call_line(&r));
+            notes.push(note(&r));
+            if let Some(found) = r.result.as_ref().and_then(|v| v.get("flagged")) {
+                if let Ok(found) = serde_json::from_value::<Vec<Flag>>(found.clone()) {
+                    flags.extend(found.into_iter().map(|f| ("brief.parse".to_string(), f)));
+                }
+            }
+            first_results.push(result_value(&r));
+        }
+
+        // 2. The context.
+        let status = if words_read {
+            self.read_result("project.status")?
+        } else {
+            status
+        };
+        let stage = status["stage"].as_str().unwrap_or("").to_string();
+        let summary = self.read_result("brief.summary")?;
+        let model = self.read_result("model.summary")?;
+        let mut seen = Seen {
+            status: Some(status.clone()),
+            summary: Some(summary.clone()),
+            plan_issues: None,
+        };
+        let mut context = vec![
+            block("project.status", "", &status, flags),
+            block("brief.summary", "", &summary["text"], flags),
+            block("model.summary", "", &model, flags),
+            format!("<tools>\n{}\n</tools>", tools_text(&status)),
+        ];
+        if !first_results.is_empty() {
+            context.push(self.results(&first_results, flags));
+        }
+        context.push(format!("<words>\n{words}\n</words>"));
+        let mut messages = history;
+        messages.push(Message::user(context.join("\n")));
+        let system = self.system(&stage);
+
+        // 3. The steps of the model.
+        let mut refiner: Option<Refiner> = None;
+        let mut refine_stop: Option<Stop> = None;
+        let mut last_run: Option<String> = None;
+        let mut shown_hash = shown_before.map(str::to_string);
+        let mut done = false;
+        for _ in 0..STEPS_MAX {
+            let req = Request {
+                task: TASK.to_string(),
+                prompt_id: self.prompt.id.clone(),
+                prompt_version: self.prompt.version,
+                system: system.clone(),
+                messages: messages.clone(),
+                schema: None,
+                temperature: 0.0,
+                max_tokens: MAX_TOKENS,
+            };
+            let step = self
+                .client
+                .structured::<AgentStep>(req, &|_| Vec::new())
+                .map_err(ChatError::Model)?;
+            let answer = step.value;
+            let mut lines = Vec::new();
+            let mut results = Vec::new();
+            let mut changed = false;
+            for c in &answer.calls {
+                let fresh = status["plan_runs"]
+                    .as_array()
+                    .and_then(|r| r.last())
+                    .and_then(|r| r["run"].as_str())
+                    .map(str::to_string);
+                let run = last_run.clone().or(fresh);
+                let args = match self.prepare(
+                    c,
+                    words,
+                    words_read,
+                    refine_stop.is_some(),
+                    shown_hash.as_deref(),
+                    run.as_deref(),
+                ) {
+                    Ok(a) => a,
+                    Err(why) => {
+                        lines.push(text("call_skipped", &[("op", &c.op), ("why", &why)]));
+                        notes.push(CallNote {
+                            op: c.op.clone(),
+                            seq: None,
+                            ok: false,
+                            code: Some("skipped".into()),
+                        });
+                        results.push(json!({"op": c.op, "ok": false, "skipped": why}));
+                        continue;
+                    }
+                };
+                let reason = Some(truncate(words, sikkatu_ops::dispatch::REASON_MAX));
+                let r = dispatch(&self.call(&c.op, args, reason), &self.env(Actor::Agent));
+                lines.push(call_line(&r));
+                notes.push(note(&r));
+                results.push(result_value(&r));
+                if r.ok && r.effect != Some(sikkatu_ops::Effect::Read) {
+                    seen = Seen::default();
+                }
+                if r.ok && c.op == "plan.generate" {
+                    last_run = r
+                        .result
+                        .as_ref()
+                        .and_then(|v| v["run"].as_str())
+                        .map(str::to_string);
+                }
+                if r.ok && PLAN_CHANGING.contains(&c.op.as_str()) {
+                    changed = true;
+                    if r.effect == Some(sikkatu_ops::Effect::Destructive) {
+                        if let (Some(rf), Some(seq)) = (refiner.as_mut(), r.seq) {
+                            rf.changed(seq);
+                        }
+                    }
+                }
+                if !r.ok {
+                    break;
+                }
+            }
+            // 4. The check of the plan after a change.
+            if changed {
+                let r = self.read("verify.all", json!({"scope": "plan"}))?;
+                let issues = r.issues.clone().unwrap_or_default();
+                seen.plan_issues = Some(issues.clone());
+                let rf = refiner.get_or_insert_with(|| Refiner::new(REFINE_LIMIT));
+                if let Some(stop) = rf.observe(&issues) {
+                    refine_stop = Some(stop);
+                }
+                let s = rf.last();
+                results.push(json!({"op": "verify.all", "scope": "plan", "seq": r.seq,
+                                    "errors": s.errors, "warnings": s.warnings,
+                                    "issues": compact_issues(&issues)}));
+            }
+            // 5. The words, with the values of their pointers, then what to show.
+            if !answer.say.trim().is_empty() {
+                let refs = Refs::of(&self.setup.root);
+                let a = annotate_answer(answer.say.trim(), &|k| refs.resolve(k));
+                out.push(text("agent", &[("text", &a.text)]));
+                says.push(a.text);
+            }
+            out.extend(lines);
+            for item in &answer.show {
+                let mut hash = None;
+                out.extend(self.show(*item, last_run.as_deref(), &mut seen, &mut hash)?);
+                if let Some(h) = hash {
+                    shown_hash = Some(h.clone());
+                    *summary_hash = Some(h);
+                }
+                shown.push(item.as_str().to_string());
+            }
+            if answer.calls.is_empty() {
+                done = true;
+                break;
+            }
+            messages.push(Message::assistant(step.json.to_string()));
+            messages.push(Message::user(self.results(&results, flags)));
+        }
+        if !done {
+            out.push(text("steps_limit", &[("n", &STEPS_MAX.to_string())]));
+        }
+
+        // The end of the loop of the plan: the stop, what is left, the best back.
+        if let Some(rf) = refiner {
+            let stop = refine_stop.unwrap_or(if rf.last().errors == 0 {
+                Stop::Converged
+            } else {
+                Stop::NoProposal
+            });
+            let o = rf.finish(stop, Back::ByErrors);
+            if stop == Stop::Converged {
+                out.push(text(
+                    "refine_converged",
+                    &[("warnings", &o.last.warnings.to_string())],
+                ));
+            } else {
+                let reason = text(&format!("refine_reason_{}", stop.as_str()), &[]);
+                out.push(text(
+                    "refine_stopped",
+                    &[
+                        ("reason", &reason),
+                        ("errors", &o.last.errors.to_string()),
+                        ("warnings", &o.last.warnings.to_string()),
+                    ],
+                ));
+            }
+            if let Some(seq) = o.restore {
+                let r = dispatch(
+                    &self.call(
+                        "project.restore",
+                        json!({"seq": seq}),
+                        Some(text("restore_reason", &[])),
+                    ),
+                    &self.env(Actor::Agent),
+                );
+                out.push(call_line(&r));
+                notes.push(note(&r));
+                if r.ok {
+                    out.push(text("refine_restored", &[("seq", &seq.to_string())]));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn results(&self, results: &[Value], flags: &mut Vec<(String, Flag)>) -> String {
+        let blocks: Vec<String> = results
+            .iter()
+            .map(|r| {
+                let op = r["op"].as_str().unwrap_or("");
+                let id = r["seq"].as_u64().map(|s| s.to_string()).unwrap_or_default();
+                block(&format!("op:{op}"), &id, r, flags)
+            })
+            .collect();
+        format!("<results>\n{}\n</results>", blocks.join("\n"))
+    }
+}
+
+/// The model of a dialogue in `mode` for the project `root`: `live` reads
+/// `inputs/local/llm.json`, `replay:FILE` answers from the file, `off` cannot talk
+/// (`needs_model`). The records take their time from `clock`.
+pub fn model_for(
+    mode: &LlmMode,
+    root: &Path,
+    clock: fn() -> Timestamp,
+) -> Result<LlmClient, ChatError> {
+    let m = match mode {
+        LlmMode::Off => return Err(ChatError::Call(text("needs_model", &[]))),
+        LlmMode::Live => sikkatu_llm::Mode::Live,
+        LlmMode::Replay(f) => sikkatu_llm::Mode::Replay(PathBuf::from(f)),
+    };
+    LlmClient::new(m, root)
+        .map(|c| c.with_clock(move || clock().as_str().to_string()))
+        .map_err(ChatError::Model)
+}
+
+/// A whole dialogue from its replies, as `sikkatu chat --input` and the tests run it:
+/// the transcript the user reads (each reply as `you`, then the lines of the turn, turns
+/// apart by an empty line). The model and the operations both answer in `mode`.
+pub fn run_dialogue(
+    root: &Path,
+    words: &[String],
+    mode: &LlmMode,
+    clock: fn() -> Timestamp,
+    uuid: fn() -> Result<Uuid, String>,
+) -> Result<String, ChatError> {
+    let client = model_for(mode, root, clock)?;
+    let setup = ChatSetup {
+        root: root.to_path_buf(),
+        session: "main".to_string(),
+        llm: Some(mode.clone()),
+        clock,
+        uuid,
+        terminal: None,
+    };
+    let mut chat = Chat::open(setup, client)?;
+    let mut turns = Vec::new();
+    for w in words {
+        let mut lines = vec![text("you", &[("text", w)])];
+        lines.extend(chat.turn(w)?);
+        turns.push(lines.join("\n"));
+    }
+    Ok(format!("{}\n", turns.join("\n\n")))
+}
+
+/// The replies of a dialogue file: separated by a line `---`, as in `tests/briefs/`.
+pub fn replies(text: &str) -> Vec<String> {
+    text.split("\n---\n")
+        .map(|r| r.trim().to_string())
+        .filter(|r| !r.is_empty())
+        .collect()
+}
+
+/// The journal of a project as a dialogue test compares it: one line each with `seq`,
+/// `op`, `actor`, `result` and `after` (the time and the hash of a line are not
+/// compared).
+pub fn journal_lines(root: &Path) -> Result<String, String> {
+    let lines = sikkatu_ops::Journal::new(root)
+        .lines()
+        .map_err(|e| e.message)?;
+    let mut out = String::new();
+    for l in lines {
+        let v = json!({"seq": l.seq, "op": l.op, "actor": l.actor, "result": l.result,
+                       "after": l.after});
+        out.push_str(&v.to_string());
+        out.push('\n');
+    }
+    Ok(out)
+}
+
+/// The code a failed reply of the model maps to, for the exit code of `sikkatu chat`.
+pub fn model_code(e: &LlmError) -> CallCode {
+    match e {
+        LlmError::Off => CallCode::LlmOff,
+        LlmError::ReplayMiss { .. } => CallCode::LlmReplayMiss,
+        LlmError::Unavailable { .. } => CallCode::LlmUnavailable,
+        LlmError::InvalidOutput { .. } => CallCode::OpFailed,
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use super::*;
+    use std::sync::{Arc, Mutex};
+
+    use sikkatu_llm::{Mode, Reply as WireReply, Transport};
+
+    fn clock() -> Timestamp {
+        Timestamp::parse("2026-03-01T00:00:00Z").unwrap()
+    }
+
+    fn uuid() -> Result<Uuid, String> {
+        Uuid::parse("00000000-0000-4000-8000-000000000036").map_err(|e| e.to_string())
+    }
+
+    /// A model that answers from a script, in order, in the `openai-compatible` format.
+    pub(crate) struct Script(pub Arc<Mutex<Vec<String>>>);
+
+    impl Transport for Script {
+        fn post(
+            &self,
+            _: &str,
+            _: &[(String, String)],
+            _: &str,
+            _: u64,
+        ) -> Result<WireReply, String> {
+            let mut s = self.0.lock().unwrap();
+            if s.is_empty() {
+                return Ok(WireReply {
+                    status: 500,
+                    body: "{}".into(),
+                });
+            }
+            let text = s.remove(0);
+            let body = json!({"choices": [{"message": {"role": "assistant", "content": text}}],
+                              "usage": {"prompt_tokens": 0, "completion_tokens": 0}});
+            Ok(WireReply {
+                status: 200,
+                body: body.to_string(),
+            })
+        }
+    }
+
+    pub(crate) fn step(v: Value) -> String {
+        v.to_string()
+    }
+
+    /// A dialogue over a new project at `root` whose model answers `answers` in turn; the
+    /// operations call no model (`off`).
+    pub(crate) fn scripted_chat(
+        root: &Path,
+        answers: Vec<String>,
+    ) -> (Chat<'static>, Arc<Mutex<Vec<String>>>) {
+        scripted_with(root, answers, None)
+    }
+
+    fn scripted_with(
+        root: &Path,
+        answers: Vec<String>,
+        terminal: Option<&'static dyn Terminal>,
+    ) -> (Chat<'static>, Arc<Mutex<Vec<String>>>) {
+        let local = root.join("inputs/local");
+        std::fs::create_dir_all(&local).unwrap();
+        std::fs::write(
+            local.join("llm.json"),
+            json!({"profiles": {"api": {"format": "openai-compatible",
+                   "url": "http://127.0.0.1:9", "model": "script"}}})
+            .to_string(),
+        )
+        .unwrap();
+        let script = Arc::new(Mutex::new(answers));
+        let client = LlmClient::new(Mode::Live, root)
+            .unwrap()
+            .with_transport(Box::new(Script(Arc::clone(&script))));
+        let setup = ChatSetup {
+            root: root.to_path_buf(),
+            session: "main".into(),
+            llm: Some(LlmMode::Off),
+            clock,
+            uuid,
+            terminal,
+        };
+        (Chat::open(setup, client).unwrap(), script)
+    }
+
+    /// A person at the terminal who confirms everything.
+    struct Yes;
+
+    impl Terminal for Yes {
+        fn confirm(&self, _: &str, _: sikkatu_ops::Effect, _: &Path) -> bool {
+            true
+        }
+    }
+
+    static YES: Yes = Yes;
+
+    /// `inputs/local/gates.json` holds destructive calls of the agent for a confirmation:
+    /// in the dialogue without a terminal (`--input`) the call is refused, with one the
+    /// person confirms it, and the text of the model never stands for it.
+    #[test]
+    fn the_confirm_gate_asks_the_terminal_of_the_dialogue() {
+        let d = tempfile::tempdir().unwrap();
+        let answers = || {
+            vec![
+                step(json!({"say": "", "calls": [{"op": "project.restore", "args": {"seq": 9}}]})),
+                step(json!({"say": "ok"})),
+            ]
+        };
+        for (name, terminal, result) in [
+            ("a", None, "gate-blocked"),
+            ("b", Some(&YES as &'static dyn Terminal), "ok"),
+        ] {
+            let root = d.path().join(name);
+            let (mut chat, _) = scripted_with(&root, answers(), terminal);
+            std::fs::write(
+                root.join("inputs/local/gates.json"),
+                r#"{"agent": {"destructive": "confirm"}}"#,
+            )
+            .unwrap();
+            std::fs::create_dir_all(root.join("snapshots")).unwrap();
+            std::fs::copy(root.join("project.json"), root.join("snapshots/9.json")).unwrap();
+            let out = chat.turn("Two storeys.").unwrap();
+            let lines = sikkatu_ops::Journal::new(&root).lines().unwrap();
+            let r = lines.iter().find(|l| l.op == "project.restore").unwrap();
+            assert_eq!(
+                (r.result.as_str(), r.actor),
+                (result, Actor::Agent),
+                "{out:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn tools_carry_their_arguments() {
+        let status = json!({"gates": {"open": ["plan.generate", "brief.parse", "project.status", "plan.apply"]}});
+        let t = tools_text(&status);
+        let lines: Vec<&str> = t.lines().collect();
+        assert_eq!(lines.len(), 3, "{t}");
+        assert!(lines[0].starts_with("- plan.generate [additive]"), "{t}");
+        assert!(
+            lines[0].contains("zoning?: {rooms: [{id: string, level: integer}]}"),
+            "{t}"
+        );
+        assert!(lines[1].contains("Args: {text: string}"), "{t}");
+        assert!(
+            lines[2].contains("Args: {candidate: string, run: string}"),
+            "{t}"
+        );
+    }
+
+    #[test]
+    fn a_turn_goes_to_the_session_and_the_brief_reads_the_words() {
+        let d = tempfile::tempdir().unwrap();
+        let root = d.path().join("c00");
+        let (mut chat, script) = scripted_chat(
+            &root,
+            vec![step(
+                json!({"say": "Two storeys, then.", "show": ["brief_questions"]}),
+            )],
+        );
+        let out = chat.turn("Two storeys.").unwrap();
+        assert!(out[0].starts_with("\u{2192} brief.parse"), "{out:?}");
+        assert!(script.lock().unwrap().is_empty());
+        let s = chat.session();
+        assert_eq!(s.entries().len(), 2);
+        match &s.entries()[1] {
+            Entry::Agent {
+                calls, llm, shown, ..
+            } => {
+                assert_eq!(calls[0].op, "brief.parse");
+                assert_eq!(llm.len(), 1);
+                assert_eq!(shown, &["brief_questions"]);
+            }
+            other => panic!("{other:?}"),
+        }
+        // The words were read as the user's: the line of brief.parse is the user's.
+        let lines = sikkatu_ops::Journal::new(&root).lines().unwrap();
+        let parse = lines.iter().find(|l| l.op == "brief.parse").unwrap();
+        assert_eq!((parse.actor, parse.channel), (Actor::User, Channel::Chat));
+        // The words of the model with a number and no pointer are marked.
+        let (mut chat, _) = scripted_chat(
+            &d.path().join("c02"),
+            vec![step(json!({"say": "A living room of 30 m\u{b2} it is."}))],
+        );
+        let out = chat.turn("Hello").unwrap();
+        assert!(
+            out.iter().any(|l| l.contains(sikkatu_llm::UNVERIFIED)),
+            "{out:?}"
+        );
+    }
+}

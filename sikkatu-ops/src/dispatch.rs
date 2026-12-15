@@ -8,6 +8,7 @@
 //!
 //! 1. the operation is looked up (`unknown-op`); the envelope is checked (`bad-request`:
 //!    `args` not an object, `llm` through HTTP or MCP, a dry run with a live model);
+//!    `ops.catalog` and `project.list` answer here, without a project and a line;
 //! 2. an operation on a project takes the project lock, reads `project.json` and holds it
 //!    against the journal (`project-not-found`, `project-busy`, `project-too-new`,
 //!    `project-out-of-sync`; a hand edit gets its line `project.external_edit`);
@@ -345,6 +346,19 @@ fn run(registry: &Registry, call: &Call, env: &Env) -> Result<Success, CallError
                 model_hash: None,
             })
         }
+        Kind::List => {
+            let args = (op.args)(&call.args).map_err(|e| e.into_call_error(op.name))?;
+            check_reason(op, call, Effect::Read)?;
+            let dir = crate::status::list_dir(&args, env.projects_dir.as_deref())?;
+            Ok(Success {
+                seq: None,
+                effect: Effect::Read,
+                value: crate::status::list_projects(&dir)?,
+                issues: None,
+                stats: None,
+                model_hash: None,
+            })
+        }
         Kind::Create => create(op, call, env, ts),
         Kind::Read(_) | Kind::Check(_) | Kind::Write(_) | Kind::Delete => {
             on_project(registry, op, call, env, ts)
@@ -545,7 +559,9 @@ fn on_project(
             Ok(Success::of(done, effect))
         }
         Kind::Delete => delete(opened, &inv, call.dry_run),
-        Kind::Catalog | Kind::Create => unreachable!("not an operation on a project"),
+        Kind::Catalog | Kind::List | Kind::Create => {
+            unreachable!("not an operation on a project")
+        }
     }
 }
 
@@ -565,7 +581,7 @@ fn model_calls(op: &OpDef, call: &Call, env: &Env, root: &Path) -> Result<ModelC
     if call.dry_run && mode == LlmMode::Live {
         return Err(bad_request("dry-run-live"));
     }
-    Ok(ModelCalls::new(mode, root, env.clock))
+    Ok(ModelCalls::new(mode, root, env.clock).keeping(!call.dry_run))
 }
 
 /// `project.delete`: removes the project directory, journal included, while holding its

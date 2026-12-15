@@ -599,3 +599,67 @@ fn export_command() {
         .collect();
     assert_eq!(codes, [json!("ifc-roundtrip-mismatch")]);
 }
+
+/// `sikkatu chat --input` (PR 3.6): the dialogue c01 from its records, with the clock and
+/// the id of this run. What the user reads is `tests/chat/c01.transcript.txt` byte for
+/// byte (the requests to the model hold no time and no id); the journal has the lines of
+/// `c01.expected.jsonl` by `seq`, `op`, `actor` and `result` (its `after` holds the time
+/// and the id of the project); `sikkatu ops replay` repeats it in the terminal of the
+/// user and is refused to a pipe, which is the agent.
+#[test]
+fn chat_with_input_gives_the_transcript() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("c01");
+    let chat = repo().join("tests/chat");
+    let replay = format!("replay:{}", chat.join("c01.replay.json").display());
+    let (code, out) = run(
+        &[
+            "chat",
+            "--project",
+            path(&p),
+            "--llm",
+            &replay,
+            "--input",
+            path(&chat.join("c01.in")),
+        ],
+        &[],
+        None,
+    );
+    assert_eq!(code, 0, "{out}");
+    assert_eq!(
+        out,
+        fs::read_to_string(chat.join("c01.transcript.txt")).unwrap()
+    );
+    let want: Vec<Value> = fs::read_to_string(chat.join("c01.expected.jsonl"))
+        .unwrap()
+        .lines()
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect();
+    let got = lines(&p);
+    assert_eq!(got.len(), want.len());
+    for (g, w) in got.iter().zip(&want) {
+        assert_eq!(json!(g.seq), w["seq"]);
+        assert_eq!(json!(g.op), w["op"]);
+        assert_eq!(json!(g.actor), w["actor"]);
+        assert_eq!(json!(g.result), w["result"]);
+    }
+    let (code, out) = run(&["ops", "replay", "--project", path(&p)], &[], None);
+    assert_eq!(code, 4, "{out}");
+    let (code, out) = pty(&["ops", "replay", "--project", path(&p)], &[], None);
+    assert_eq!(code, 0, "{out}");
+    // The lines of the dialogue and the refused call from the pipe.
+    assert!(out.contains(&format!(" {},", want.len() + 1)), "{out}");
+    // Without a model the dialogue cannot talk.
+    let (code, out) = run(
+        &[
+            "chat",
+            "--project",
+            path(&d.path().join("x")),
+            "--llm",
+            "off",
+        ],
+        &[],
+        None,
+    );
+    assert_ne!(code, 0, "{out}");
+}

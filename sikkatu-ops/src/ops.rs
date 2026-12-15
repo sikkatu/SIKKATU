@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! The operations of phase 2: the catalog, creating, restoring and deleting a project,
 //! purging snapshots, reading the journal, reading the model and the release, the
-//! checks (`verify.all`, PR 2.4) and the release of the IFC file (`export.all`, PR 2.5).
+//! checks (`verify.all`, PR 2.4) and the release of the IFC file (`export.all`, PR 2.5);
+//! the list of the registry also takes in `project.list`, `project.status` and
+//! `ops.replay` of PR 3.6.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -369,8 +371,9 @@ macro_rules! op {
     };
 }
 
-/// The operations of Sikkatu, in the order of the catalog: those of phase 2 and, from
-/// PR 3.2, the brief and the site (`crate::brief`).
+/// The operations of Sikkatu, in the order of the catalog: those of phase 2; from PR 3.2
+/// the brief and the site (`crate::brief`); from PR 3.6 where a project stands
+/// (`crate::status`) and the replay of its journal (`crate::replay`).
 pub fn all() -> Vec<OpDef> {
     use Effect::*;
     use EffectRule::Fixed;
@@ -383,6 +386,26 @@ pub fn all() -> Vec<OpDef> {
             Kind::Create,
             ProjectNewArgs
         ),
+        OpDef {
+            phase: 3,
+            ..op!(
+                "project.list",
+                Fixed(Read),
+                true,
+                Kind::List,
+                crate::status::ListArgs
+            )
+        },
+        OpDef {
+            phase: 3,
+            ..op!(
+                "project.status",
+                Fixed(Read),
+                true,
+                Kind::Read(crate::status::project_status),
+                NoArgs
+            )
+        },
         op!(
             "project.restore",
             Fixed(Destructive),
@@ -418,6 +441,16 @@ pub fn all() -> Vec<OpDef> {
             Kind::Read(ops_verify),
             NoArgs
         ),
+        OpDef {
+            phase: 3,
+            ..op!(
+                "ops.replay",
+                Fixed(Read),
+                false,
+                Kind::Read(crate::replay::ops_replay),
+                crate::replay::ReplayArgs
+            )
+        },
         op!(
             "model.summary",
             Fixed(Read),
@@ -485,10 +518,8 @@ fn snapshot_path(root: &Path, seq: u64) -> std::path::PathBuf {
     root.join("snapshots").join(format!("{seq}.json"))
 }
 
-/// `project.restore {seq}`: `snapshots/<seq>.json` becomes the model. The store has
-/// already copied the current model into the snapshot of this call. The project keeps
-/// its identity, and the id counters keep the larger value of the two: a number given
-/// out once is not given out again.
+/// `project.restore {seq}`: `snapshots/<seq>.json` becomes the model ([`restore_into`]).
+/// The store has already copied the current model into the snapshot of this call.
 fn project_restore(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
     let a: RestoreArgs = typed(args)?;
     let path = snapshot_path(ctx.root, a.seq);
@@ -501,7 +532,7 @@ fn project_restore(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Val
         }
         Err(e) => return Err(internal(e)),
     };
-    let mut snap = from_json_str(&text).map_err(|issue| {
+    let snap = from_json_str(&text).map_err(|issue| {
         op_failed(
             "project.restore",
             "snapshot-invalid",
@@ -510,19 +541,28 @@ fn project_restore(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Val
         .data("seq", Value::from(a.seq))
         .issues(vec![issue])
     })?;
-    for (prefix, n) in &model.meta.next_id {
-        let e = snap.meta.next_id.entry(prefix.clone()).or_insert(*n);
-        *e = (*e).max(*n);
-    }
-    snap.meta.uuid = model.meta.uuid.clone();
-    snap.meta.created_at = model.meta.created_at.clone();
-    *model = snap;
+    restore_into(model, snap);
     let snapshot = if ctx.dry_run {
         Value::Null
     } else {
         Value::from(ctx.seq)
     };
     Ok(json!({"restored": a.seq, "snapshot": snapshot}))
+}
+
+/// `snap` becomes the model: the project keeps its identity (id, title, time of
+/// creation), and the id counters keep the larger value of the two (a number given out
+/// once is not given out again). The same for a restore and for its replay
+/// (`ops.replay`, which starts from the model `project.new` made with that identity).
+pub fn restore_into(model: &mut Project, mut snap: Project) {
+    for (prefix, n) in &model.meta.next_id {
+        let e = snap.meta.next_id.entry(prefix.clone()).or_insert(*n);
+        *e = (*e).max(*n);
+    }
+    snap.meta.uuid = model.meta.uuid.clone();
+    snap.meta.title = model.meta.title.clone();
+    snap.meta.created_at = model.meta.created_at.clone();
+    *model = snap;
 }
 
 /// The numbers of the snapshots in `snapshots/`, in order.

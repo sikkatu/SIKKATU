@@ -2182,9 +2182,14 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 name = "sikkatu-agent"
 version = "0.0.0"
 dependencies = [
+ "regex",
+ "schemars",
+ "serde",
+ "serde_json",
  "sikkatu-llm",
  "sikkatu-model",
  "sikkatu-ops",
+ "tempfile",
 ]
 
 [[package]]
@@ -2213,6 +2218,7 @@ name = "sikkatu-cli"
 version = "0.0.0"
 dependencies = [
  "serde_json",
+ "sikkatu-agent",
  "sikkatu-model",
  "sikkatu-ops",
  "tempfile",
@@ -2261,6 +2267,7 @@ name = "sikkatu-llm"
 version = "0.0.0"
 dependencies = [
  "jsonschema",
+ "regex",
  "rustls",
  "rustls-native-certs",
  "schemars",
@@ -2847,6 +2854,7 @@ dependencies = [
  "acadrust",
  "libc",
  "serde_json",
+ "sikkatu-agent",
  "sikkatu-ifc",
  "sikkatu-model",
  "sikkatu-ops",

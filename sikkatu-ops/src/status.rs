@@ -1,0 +1,281 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! Where a project stands (PR 3.6): `project.status` and `project.list`.
+//!
+//! The stage comes from the project alone, never from a conversation: the dialogue
+//! carries on after a restart from the same place, and an outside agent sees what the
+//! chat sees. The stages, in order:
+//!
+//! | stage | while |
+//! | --- | --- |
+//! | `input` | the brief lacks a field without which no plan is made |
+//! | `summary` | the brief is whole, but its summary is not confirmed as it stands |
+//! | `plan` | the brief is confirmed and there is no plan yet |
+//! | `edit` | a plan is in the model and no frame yet |
+//! | `structure` | the frame is in the model (phase 4) |
+//!
+//! `analysis`, `design` and `release` follow with phases 4 to 6.
+//!
+//! `project.status`: the stage, the findings of the checks of the model (`error` and
+//! `warning`), the stale blocks (`stale-*`), what the brief lacks with at most three
+//! questions, the variants of a plan made for the brief as it stands, and which
+//! operations the gates of the checks let through now. The model reads the same in
+//! `sikkatu chat`.
+//!
+//! `project.list {dir?}`: the projects of a directory (in the CLI `dir`, by default the
+//! current one; over HTTP and MCP the directory of projects, and `dir` is refused), each
+//! with its name, title, time of the last change and stage. Not journaled: it opens no
+//! project.
+
+use std::fs;
+use std::io;
+use std::path::Path;
+
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use sikkatu_brief::{missing, summary_hash};
+use sikkatu_model::{content_hash, from_json_str, Code, Issue, Project, Severity};
+use sikkatu_verify::{blocking, rules_of, Input, Suite, GATES};
+
+use crate::call::{CallCode, CallError};
+use crate::ops::{op_failed, rules_error};
+use crate::registry::{typed, Args, Kind, OpCtx, Registry};
+
+/// Where a project stands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Stage {
+    Input,
+    Summary,
+    Plan,
+    Edit,
+    Structure,
+    Analysis,
+    Design,
+    Release,
+}
+
+impl Stage {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Stage::Input => "input",
+            Stage::Summary => "summary",
+            Stage::Plan => "plan",
+            Stage::Edit => "edit",
+            Stage::Structure => "structure",
+            Stage::Analysis => "analysis",
+            Stage::Design => "design",
+            Stage::Release => "release",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Stage> {
+        [
+            Stage::Input,
+            Stage::Summary,
+            Stage::Plan,
+            Stage::Edit,
+            Stage::Structure,
+            Stage::Analysis,
+            Stage::Design,
+            Stage::Release,
+        ]
+        .into_iter()
+        .find(|x| x.as_str() == s)
+    }
+}
+
+/// The stage of `model`.
+pub fn stage_of(model: &Project) -> Stage {
+    let gaps = missing(model)
+        .issues
+        .iter()
+        .any(|i| i.code == Code::BriefMissingBlocking);
+    if gaps {
+        return Stage::Input;
+    }
+    let confirmed = model.brief.confirmed.as_ref().map(|c| &c.summary_hash);
+    if confirmed != Some(&summary_hash(model)) {
+        return Stage::Summary;
+    }
+    if model.arch.spaces.is_empty() && model.arch.walls.is_empty() {
+        return Stage::Plan;
+    }
+    let s = &model.structure;
+    let frame = !(s.columns.is_empty()
+        && s.beams.is_empty()
+        && s.slabs.is_empty()
+        && s.footings.is_empty()
+        && s.piles.is_empty());
+    if frame {
+        Stage::Structure
+    } else {
+        Stage::Edit
+    }
+}
+
+fn internal(e: impl std::fmt::Display) -> CallError {
+    CallError::new(CallCode::Internal, &[("reason", e.to_string())])
+}
+
+/// The runs of `plan.generate` in `runs/` made for the brief and the plot as they stand:
+/// the run, its seed and its variants with their explanation, in the order of the names.
+pub fn fresh_plan_runs(model: &Project, root: &Path) -> Result<Vec<Value>, CallError> {
+    let dir = root.join("runs");
+    let entries = match fs::read_dir(&dir) {
+        Ok(e) => e,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(e) => return Err(internal(e)),
+    };
+    let brief = content_hash(&model.brief).map_err(internal)?;
+    let site = content_hash(&model.site).map_err(internal)?;
+    let mut names: Vec<String> = entries
+        .filter_map(Result::ok)
+        .map(|e| e.file_name().to_string_lossy().to_string())
+        .filter(|n| n.starts_with("plan-"))
+        .collect();
+    names.sort();
+    let mut out = Vec::new();
+    for name in names {
+        let Ok(text) = fs::read_to_string(dir.join(&name).join("candidates.json")) else {
+            continue;
+        };
+        let Ok(file) = serde_json::from_str::<Value>(&text) else {
+            continue;
+        };
+        if file["brief_hash"] != brief.as_str() || file["site_hash"] != site.as_str() {
+            continue;
+        }
+        let candidates: Vec<Value> = file["candidates"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|c| json!({"id": c["id"], "explain": c["explain"]}))
+            .collect();
+        out.push(json!({"run": name, "seed": file["seed"], "candidates": candidates}));
+    }
+    Ok(out)
+}
+
+/// `project.status`.
+pub fn project_status(model: &Project, _: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
+    let rules = rules_of(model).map_err(|e| rules_error("project.status", model, e))?;
+    let run = Suite::standard().run(Input::Model(model), rules, None);
+    let issues = run.issues();
+    let n = |s: Severity| issues.iter().filter(|i| i.severity == s).count();
+    let mut stale: Vec<&str> = issues
+        .iter()
+        .map(|i| i.code.as_str())
+        .filter(|c| c.starts_with("stale-"))
+        .collect();
+    stale.sort_unstable();
+    stale.dedup();
+    let m = missing(model);
+    let blocking_fields: Vec<&str> = m.blocking.iter().map(|f| f.field.as_str()).collect();
+    let closed: Vec<(&str, Vec<Issue>)> = GATES
+        .iter()
+        .map(|g| (g.op, blocking(g.op, &run)))
+        .filter(|(_, found)| !found.is_empty())
+        .collect();
+    let open: Vec<&str> = Registry::standard()
+        .ops()
+        .iter()
+        .filter(|o| o.agent && o.needs_project() && !matches!(o.kind, Kind::Delete))
+        .map(|o| o.name)
+        .filter(|name| !closed.iter().any(|(op, _)| op == name))
+        .collect();
+    let closed: Vec<Value> = closed
+        .iter()
+        .map(|(op, found)| {
+            let mut codes: Vec<&str> = found.iter().map(|i| i.code.as_str()).collect();
+            codes.dedup();
+            json!({"op": op, "codes": codes})
+        })
+        .collect();
+    let confirmed = model.brief.confirmed.as_ref().map(|c| &c.summary_hash);
+    let now = summary_hash(model);
+    Ok(json!({
+        "stage": stage_of(model).as_str(),
+        "brief": {
+            "summary_hash": now.as_str(),
+            "confirmed": confirmed == Some(&now),
+            "blocking": blocking_fields,
+            "questions": m.questions,
+        },
+        "issues": {"errors": n(Severity::Error), "warnings": n(Severity::Warning)},
+        "stale": stale,
+        "plan_runs": fresh_plan_runs(model, ctx.root)?,
+        "gates": {"open": open, "closed": closed},
+    }))
+}
+
+// ---------------------------------------------------------------- project.list
+
+/// `project.list {dir?}`.
+#[derive(Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ListArgs {
+    /// The directory whose projects are listed (CLI only; by default the current one).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dir: Option<String>,
+}
+
+impl Args for ListArgs {}
+
+/// The projects of `dir`: every directory in it with a `project.json`, by name.
+pub fn list_projects(dir: &Path) -> Result<Value, CallError> {
+    let entries = match fs::read_dir(dir) {
+        Ok(e) => e,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {
+            return Err(op_failed(
+                "project.list",
+                "list-dir-missing",
+                &[("dir", dir.display().to_string())],
+            ))
+        }
+        Err(e) => return Err(internal(e)),
+    };
+    let mut names: Vec<String> = entries
+        .filter_map(Result::ok)
+        .filter(|e| e.path().join("project.json").is_file())
+        .map(|e| e.file_name().to_string_lossy().to_string())
+        .collect();
+    names.sort();
+    let mut projects = Vec::new();
+    for name in names {
+        let text = fs::read_to_string(dir.join(&name).join("project.json")).unwrap_or_default();
+        projects.push(match from_json_str(&text) {
+            Ok(p) => json!({
+                "name": name,
+                "title": p.meta.title,
+                "updated_at": p.meta.updated_at,
+                "stage": stage_of(&p).as_str(),
+            }),
+            Err(_) => json!({"name": name, "error": "project-json-invalid"}),
+        });
+    }
+    Ok(json!({"dir": dir.display().to_string(), "projects": projects}))
+}
+
+/// The directory `project.list` reads: the directory of projects of a server, else the
+/// `dir` of the call, else the current one.
+pub fn list_dir(
+    args: &Value,
+    projects_dir: Option<&Path>,
+) -> Result<std::path::PathBuf, CallError> {
+    let a: ListArgs = typed(args)?;
+    match (projects_dir, a.dir) {
+        (Some(_), Some(_)) => Err(CallError::with_reason(
+            CallCode::BadArgs,
+            "list-dir-fixed",
+            &[
+                ("op", "project.list".to_string()),
+                ("path", "/dir".to_string()),
+            ],
+        )
+        .data("path", Value::from("/dir"))),
+        (Some(d), None) => Ok(d.to_path_buf()),
+        (None, Some(d)) => Ok(std::path::PathBuf::from(d)),
+        (None, None) => Ok(std::path::PathBuf::from(".")),
+    }
+}

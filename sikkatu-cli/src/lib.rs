@@ -8,7 +8,12 @@
 //!                 [--dry-run] [--json] [--as-agent]
 //! sikkatu GROUP ACTION [--field-name VALUE ...] [the same flags]
 //! sikkatu verify | export | fork DIR        (verify.all, export.all, project.fork)
+//! sikkatu chat [--project DIR] [--llm MODE] [--input FILE] [--session NAME]
 //! ```
+//!
+//! * `chat` is the dialogue of `sikkatu-agent` (PR 3.6): the replies of the user from the
+//!   terminal, or from a file with `--input` (separated by a line `---`); a call the
+//!   gates hold for confirmation asks the terminal, and with `--input` nothing confirms.
 //!
 //! * A short command `GROUP ACTION` is the operation `GROUP.ACTION` (a dash in the action
 //!   is an underscore). Its flags come from the JSON Schema of the arguments: every
@@ -32,9 +37,10 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use serde_json::{Map, Value};
+use sikkatu_agent::chat::{model_code, model_for, replies, Chat, ChatError, ChatSetup};
 use sikkatu_ops::{
-    dispatch, op_description, Actor, Call, CallCode, CallError, Effect, Env, OpDef, Registry,
-    Reply, Terminal,
+    dispatch, op_description, random_uuid, utc_now, Actor, Call, CallCode, CallError, Effect, Env,
+    LlmMode, OpDef, Registry, Reply, Terminal,
 };
 
 /// How often a running call shows that it is still running.
@@ -284,11 +290,23 @@ pub struct Request {
     pub as_agent: bool,
 }
 
+/// A dialogue to start.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ChatRequest {
+    pub project: String,
+    /// `--llm`, as given.
+    pub llm: Option<String>,
+    /// `--input`: the file of the replies.
+    pub input: Option<String>,
+    pub session: String,
+}
+
 /// What the command line asks for.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Command {
     Help(String),
     Run(Request),
+    Chat(ChatRequest),
 }
 
 /// What parsing reads besides the arguments.
@@ -358,6 +376,9 @@ pub fn parse(
         return Ok(Command::Help(general_help(registry)));
     }
     let first = first.unwrap_or_default();
+    if first == "chat" {
+        return parse_chat(&args[1..], ctx);
+    }
     // The operation, the rest of the arguments, whether field flags are taken, and the
     // arguments a shortcut gives itself.
     let (op_name, rest, short, mut args_obj) = match first {
@@ -505,6 +526,45 @@ pub fn parse(
         call,
         json,
         as_agent,
+    }))
+}
+
+/// The flags of `sikkatu chat`.
+fn parse_chat(rest: &[String], ctx: &mut Context) -> Result<Command, ParseError> {
+    let (mut project, mut llm, mut input) = (None, None, None);
+    let mut session = "main".to_string();
+    let mut i = 0;
+    while i < rest.len() {
+        let flag = rest[i].as_str();
+        let value = |i: usize| {
+            rest.get(i + 1)
+                .cloned()
+                .ok_or_else(|| usage("chat", "cli-flag-value", &[("flag", flag.into())]))
+        };
+        match flag {
+            "-h" | "--help" => return Ok(Command::Help(format!("{}\n", text("chat_help", &[])))),
+            "--project" => project = Some(value(i)?),
+            "--llm" => llm = Some(value(i)?),
+            "--input" => input = Some(value(i)?),
+            "--session" => session = value(i)?,
+            _ => return Err(usage("chat", "cli-flag-unknown", &[("flag", flag.into())])),
+        }
+        i += 2;
+    }
+    let project = project
+        .or_else(|| {
+            ctx.cwd
+                .join("project.json")
+                .is_file()
+                .then(|| ctx.cwd.display().to_string())
+        })
+        .or_else(|| ctx.env_project.clone().filter(|p| !p.is_empty()))
+        .ok_or_else(|| usage("chat", "cli-chat-project", &[]))?;
+    Ok(Command::Chat(ChatRequest {
+        project,
+        llm,
+        input,
+        session,
     }))
 }
 
@@ -686,6 +746,127 @@ fn render_plan(result: &Value, out: &mut String) {
     }
 }
 
+fn names(v: &Value) -> String {
+    v.as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+fn stage_word(stage: &str) -> String {
+    static S: OnceLock<Map<String, Value>> = OnceLock::new();
+    let all = S.get_or_init(|| {
+        let v: Value = serde_json::from_str(include_str!("../../data/messages_ru.json"))
+            .expect("data/messages_ru.json is JSON");
+        v["stages"].as_object().cloned().unwrap_or_default()
+    });
+    all.get(stage)
+        .and_then(Value::as_str)
+        .unwrap_or(stage)
+        .to_string()
+}
+
+/// Where the project stands: the stage, the checks, what is stale, the runs of the plan
+/// and the gates.
+fn render_status(result: &Value, out: &mut String) {
+    let stage = stage_word(result["stage"].as_str().unwrap_or(""));
+    out.push_str(&text("status_stage", &[("stage", &stage)]));
+    out.push('\n');
+    let i = &result["issues"];
+    out.push_str(&text(
+        "status_issues",
+        &[
+            ("errors", &i["errors"].to_string()),
+            ("warnings", &i["warnings"].to_string()),
+        ],
+    ));
+    out.push('\n');
+    if result["stale"].as_array().is_some_and(|a| !a.is_empty()) {
+        out.push_str(&text("status_stale", &[("list", &names(&result["stale"]))]));
+        out.push('\n');
+    }
+    let runs: Vec<String> = result["plan_runs"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|r| r["run"].as_str().unwrap_or("").to_string())
+        .collect();
+    if !runs.is_empty() {
+        out.push_str(&text("status_runs", &[("list", &runs.join(", "))]));
+        out.push('\n');
+    }
+    for q in result["brief"]["questions"]
+        .as_array()
+        .into_iter()
+        .flatten()
+    {
+        out.push_str(&format!("\u{2014} {}\n", q["text"].as_str().unwrap_or("")));
+    }
+    out.push_str(&text(
+        "status_open",
+        &[("list", &names(&result["gates"]["open"]))],
+    ));
+    out.push('\n');
+    for c in result["gates"]["closed"].as_array().into_iter().flatten() {
+        out.push_str(&text(
+            "status_closed",
+            &[
+                ("op", c["op"].as_str().unwrap_or("")),
+                ("codes", &names(&c["codes"])),
+            ],
+        ));
+        out.push('\n');
+    }
+}
+
+/// The projects of a directory, one a line.
+fn render_list(result: &Value, out: &mut String) {
+    let all = result["projects"].as_array().cloned().unwrap_or_default();
+    if all.is_empty() {
+        out.push_str(&text(
+            "list_empty",
+            &[("dir", result["dir"].as_str().unwrap_or(""))],
+        ));
+        out.push('\n');
+    }
+    for p in all {
+        let name = p["name"].as_str().unwrap_or("");
+        let line = if p.get("error").is_some() {
+            text("list_bad", &[("name", name)])
+        } else {
+            text(
+                "list_line",
+                &[
+                    ("name", name),
+                    ("title", p["title"].as_str().unwrap_or("")),
+                    ("stage", &stage_word(p["stage"].as_str().unwrap_or(""))),
+                    ("updated_at", p["updated_at"].as_str().unwrap_or("")),
+                ],
+            )
+        };
+        out.push_str(&line);
+        out.push('\n');
+    }
+}
+
+/// The replay of the journal: how far it went and whether it stopped at a hand edit.
+fn render_replay(result: &Value, out: &mut String) {
+    out.push_str(&text(
+        "replay_done",
+        &[
+            ("lines", &result["lines"].to_string()),
+            ("repeated", &result["repeated"].to_string()),
+        ],
+    ));
+    out.push('\n');
+    if let Some(seq) = result["stopped"]["seq"].as_u64() {
+        out.push_str(&text("replay_stopped", &[("seq", &seq.to_string())]));
+        out.push('\n');
+    }
+}
+
 /// The reply in Russian, as a terminal shows it.
 pub fn render(reply: &Reply) -> String {
     let v = serde_json::to_value(reply).expect("a reply is JSON");
@@ -722,6 +903,12 @@ pub fn render(reply: &Reply) -> String {
             render_brief(op, result, &mut out);
         } else if op == "plan.generate" {
             render_plan(result, &mut out);
+        } else if op == "project.status" {
+            render_status(result, &mut out);
+        } else if op == "project.list" {
+            render_list(result, &mut out);
+        } else if op == "ops.replay" {
+            render_replay(result, &mut out);
         } else if !result.is_null() {
             out.push_str(&serde_json::to_string_pretty(result).unwrap_or_default());
             out.push('\n');
@@ -829,6 +1016,134 @@ impl Terminal for Tty {
     }
 }
 
+// ---------------------------------------------------------------- the dialogue
+
+fn chat_text(key: &str, params: &[(&str, &str)]) -> String {
+    sikkatu_agent::texts::text(key, params)
+}
+
+fn chat_exit(e: &ChatError) -> i32 {
+    match e {
+        ChatError::Model(m) => model_code(m).exit_code(),
+        ChatError::Call(_) => CallCode::OpFailed.exit_code(),
+        ChatError::Session(_) => CallCode::Internal.exit_code(),
+    }
+}
+
+/// Runs a dialogue: the replies of `--input`, or lines of the terminal until an empty
+/// one. The transcript of `--input` is what `sikkatu_agent::run_dialogue` gives.
+pub fn run_chat(c: &ChatRequest) -> i32 {
+    let root = PathBuf::from(&c.project);
+    let mode = match &c.llm {
+        Some(s) => match LlmMode::parse(s) {
+            Some(m) => m,
+            None => {
+                let e = CallError::with_reason(CallCode::BadRequest, "llm-invalid", &[]);
+                println!("{}", e.message);
+                return e.code.exit_code();
+            }
+        },
+        None => sikkatu_ops::llm::resolve_mode(None, &root).unwrap_or(LlmMode::Off),
+    };
+    let interactive = c.input.is_none() && io::stdin().is_terminal() && io::stdout().is_terminal();
+    let tty = if interactive { Tty::open() } else { None };
+    let client = match model_for(&mode, &root, utc_now) {
+        Ok(m) => m,
+        Err(e) => {
+            println!("{e}");
+            return chat_exit(&e);
+        }
+    };
+    let setup = ChatSetup {
+        root: root.clone(),
+        session: c.session.clone(),
+        llm: Some(mode),
+        clock: utc_now,
+        uuid: random_uuid,
+        terminal: tty.as_ref().map(|t| t as &dyn Terminal),
+    };
+    let mut chat = match Chat::open(setup, client) {
+        Ok(ch) => ch,
+        Err(e) => {
+            println!("{e}");
+            return chat_exit(&e);
+        }
+    };
+    let mut stdout = io::stdout();
+    let say = |lines: &[String], out: &mut io::Stdout| {
+        for l in lines {
+            let _ = writeln!(out, "{l}");
+        }
+        let _ = out.flush();
+    };
+    match &c.input {
+        Some(file) => {
+            let words = match std::fs::read_to_string(file) {
+                Ok(t) => replies(&t),
+                Err(_) => {
+                    let e = CallError::with_reason(
+                        CallCode::BadRequest,
+                        "cli-file",
+                        &[("file", file.clone())],
+                    );
+                    println!("{}", e.message);
+                    return e.code.exit_code();
+                }
+            };
+            for (i, w) in words.iter().enumerate() {
+                if i > 0 {
+                    let _ = writeln!(stdout);
+                }
+                let _ = writeln!(stdout, "{}", chat_text("you", &[("text", w)]));
+                match chat.turn(w) {
+                    Ok(lines) => say(&lines, &mut stdout),
+                    Err(e) => {
+                        let _ = writeln!(stdout, "{e}");
+                        return chat_exit(&e);
+                    }
+                }
+            }
+        }
+        None => {
+            if interactive {
+                let stage = chat.stage().unwrap_or_default();
+                let _ = writeln!(
+                    stdout,
+                    "{}",
+                    chat_text(
+                        "hello",
+                        &[
+                            ("project", &root.display().to_string()),
+                            ("stage", &sikkatu_agent::texts::stage_name(&stage)),
+                        ],
+                    )
+                );
+            }
+            let stdin = io::stdin();
+            loop {
+                if interactive {
+                    let _ = write!(stdout, "{}", chat_text("prompt", &[]));
+                    let _ = stdout.flush();
+                }
+                let mut line = String::new();
+                if stdin.lock().read_line(&mut line).unwrap_or(0) == 0 || line.trim().is_empty() {
+                    break;
+                }
+                match chat.turn(line.trim()) {
+                    Ok(lines) => say(&lines, &mut stdout),
+                    Err(e) => {
+                        let _ = writeln!(stdout, "{e}");
+                        if !interactive {
+                            return chat_exit(&e);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    0
+}
+
 // ---------------------------------------------------------------- the program
 
 /// Runs the program with `args` (without its name); returns the exit code.
@@ -845,6 +1160,7 @@ pub fn main_with(args: &[String]) -> i32 {
             print!("{h}");
             return 0;
         }
+        Ok(Command::Chat(c)) => return run_chat(&c),
         Ok(Command::Run(r)) => {
             let mut env = Env::cli(r.as_agent);
             let tty = if env.actor == Actor::User {
@@ -891,8 +1207,31 @@ mod tests {
     fn call_of(args: &[&str]) -> Call {
         match parse_args(args).unwrap() {
             Command::Run(r) => r.call,
-            Command::Help(h) => panic!("help: {h}"),
+            other => panic!("{other:?}"),
         }
+    }
+
+    #[test]
+    fn chat_takes_its_own_flags() {
+        let c = parse_args(&["chat", "--llm", "off", "--input", "c01.in"]).unwrap();
+        assert_eq!(
+            c,
+            Command::Chat(ChatRequest {
+                project: "/env/project".into(),
+                llm: Some("off".into()),
+                input: Some("c01.in".into()),
+                session: "main".into(),
+            })
+        );
+        let (op, e) = parse_args(&["chat", "--as-agent"]).unwrap_err();
+        assert_eq!(
+            (op.as_str(), &e.data["reason"]),
+            ("chat", &serde_json::json!("cli-flag-unknown"))
+        );
+        assert!(matches!(
+            parse_args(&["chat", "--help"]).unwrap(),
+            Command::Help(_)
+        ));
     }
 
     #[test]

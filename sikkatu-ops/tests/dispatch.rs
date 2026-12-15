@@ -361,7 +361,10 @@ mod gates {
             let read_only = possible == [Effect::Read];
             assert_eq!(
                 read_only,
-                matches!(op.kind, Kind::Read(_) | Kind::Check(_) | Kind::Catalog),
+                matches!(
+                    op.kind,
+                    Kind::Read(_) | Kind::Check(_) | Kind::Catalog | Kind::List
+                ),
                 "{}",
                 op.name
             );
@@ -760,6 +763,34 @@ fn every_call_code_has_mapping() {
     see(dispatch(&c, &user()), "llm-replay-miss");
     c.llm = Some("live".into());
     see(dispatch(&c, &user()), "llm-unavailable");
+
+    // A restore whose snapshot was changed after it: the replay of the journal goes
+    // through while the file is as it was, and differs at that line after.
+    let rp = root.join("replay");
+    new_empty(&rp);
+    fs::create_dir_all(rp.join("snapshots")).unwrap();
+    let empty = fs::read_to_string(rp.join("project.json")).unwrap();
+    fs::write(
+        rp.join("snapshots/9.json"),
+        serde_json::to_string(&house_a()).unwrap(),
+    )
+    .unwrap();
+    let r = dispatch(
+        &with_reason(call("project.restore", json!({"seq": 9}), &rp), "back"),
+        &user(),
+    );
+    assert!(r.ok, "{}", r.to_json());
+    let r = dispatch(&call("ops.replay", json!({}), &rp), &user());
+    assert!(r.ok, "{}", r.to_json());
+    assert_eq!(r.result.as_ref().unwrap()["repeated"], 1);
+    fs::write(rp.join("snapshots/9.json"), empty).unwrap();
+    let r = dispatch(&call("ops.replay", json!({}), &rp), &user());
+    let e = r.error.as_ref().unwrap();
+    assert_eq!(
+        (&e.data["seq"], &e.data["reason"]),
+        (&json!(1), &json!("replay-after"))
+    );
+    see(r, "ops-replay-mismatch");
 
     // A panic inside the operation, in a child process: no line, the model unchanged.
     let before = tree(&p);
