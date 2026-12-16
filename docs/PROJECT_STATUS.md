@@ -1,7 +1,7 @@
 # SIKKATU — Project Status
 
-Overall estimated progress: 33.8%
-Current stage: Phase 4
+Overall estimated progress: 31.2%
+Current stage: Phase 3
 Development status: Active development
 
 ## Overall Progress
@@ -10,7 +10,7 @@ SIKKATU is an open-source engineering software project under active development.
 
 The initial repository infrastructure has been established, and the first technical prototypes have been implemented and tested.
 
-Estimated overall project completion: 33.8%.
+Estimated overall project completion: 31.2%.
 
 This is an indicative estimate of implementation progress against the planned project scope.
 
@@ -21,7 +21,7 @@ This is an indicative estimate of implementation progress against the planned pr
 | 0 | Platform Validation and Technical Prototypes | 100% |
 | 1 | Model and Journal | 100% |
 | 2 | Core Application Foundation | 100% |
-| 3 | Architectural Design | 100% |
+| 3 | Architectural Design | 58% |
 | 4 | Structural Analysis | 0% |
 | 5 | Reinforcement and Quantities | 0% |
 | 6 | Engineering Analysis and Documentation | 0% |
@@ -115,9 +115,9 @@ Phase 2 is complete.
 
 ## Phase 3 — Architectural Design
 
-Estimated completion: 100%
+Estimated completion: 58%
 
-Phase 3 contains nine work items: the language model client, the brief and the site, the sketch and the boreholes, the core of the plan generator, its openings, stairs, roof and editing, the agent with its dialogue and safeguards, the plan taken from the user's own sketch, and the site investigation report read from the user's PDF, first as a spike.
+Phase 3 contains sixteen work items: the language model client, the brief and the site, the sketch and the boreholes, the core of the plan generator, its openings, stairs, roof and editing, the agent with its dialogue and safeguards, the plan taken from the user's own sketch, and the site investigation report read from the user's PDF, first as a spike; and seven that fix what a review of the repository found in them: the integrity of a project, the language model with privacy and the agent, the brief, the sketch, the editing and checks of a plan, the plan generator, and the norms, IFC and repository with the closing of the phase.
 
 | PR | Work item | Status |
 | --- | --- | --- |
@@ -130,6 +130,13 @@ Phase 3 contains nine work items: the language model client, the brief and the s
 | 3.7 | Plan from the user's sketch | Completed |
 | 3.8 | Reading site investigation reports in PDF: spike | Completed |
 | 3.9 | Site investigation report from PDF | Completed |
+| 3.10 | Integrity of a project | In progress |
+| 3.11 | Language model, privacy and the agent | Not started |
+| 3.12 | Brief: the user's words | Not started |
+| 3.13 | Sketch | Not started |
+| 3.14 | Plan editing and plan checks | Not started |
+| 3.15 | Plan generator | Not started |
+| 3.16 | Norms, IFC and repository; closing the phase | Not started |
 
 ### Verified Results
 
@@ -142,9 +149,10 @@ Phase 3 contains nine work items: the language model client, the brief and the s
 - Agent, dialogue and safeguards: `sikkatu chat` talks with the user about the house. While the brief is being made, the user's words go into it as they are; the agent asks at most three questions at a time, names the assumptions and shows the summary to be confirmed, then builds the variants of the plan, explains them in words, applies the one chosen and edits it on request. The program, not the model, gives every number, and a number without its source is marked as not verified. Every call of the agent goes through the same gates and journal as the command line: what cannot be undone is refused to it, and where the project asks for it a destructive change waits for the person's confirmation in the terminal. Text that is not the user's own, such as the captions of a sketch, reaches the model only as data; instructions hidden in it are flagged and the user is told. After every change the plan is checked, and the loop of fixes stops when it converges, repeats itself or reaches its limit, keeping the best state. `project.status` and `project.list` say where a project stands, and `ops.replay` repeats its journal from the start. A dialogue of ten replies gives the same transcript and journal from recorded answers every time. Checked on x86_64 in CI and on ARM64 on the tablet.
 - Plan from the user's sketch: a sketch drawn in SikkatuCAD or any CAD program, with rooms, doors, windows and a stair on each storey, becomes the plan of the house as drawn. Walls go to the nearest lines of a 100 mm grid, sides drawn with a gap or an overlap become one wall, and no wall moves more than 200 mm from where it was drawn; every move is listed with its reason, and the rooms are compared in a table: drawn, on the axes and inside the walls. Where the sketch says nothing, the program adds what the house needs: a door into a room that cannot be entered, an entrance, windows where daylight is short, the roof. A sketch that cannot keep within the tolerance, or a stair too short for its storey, is refused with what stands in the way and the ways out. Three sample sketches give the same plans byte for byte, and `plan-sheet --sketch` draws the plan over its sketch. The agent now takes the sketch path first and names the areas of the rooms against the brief. Checked on x86_64 in CI and on ARM64 on the tablet.
 - Site investigation report from PDF: the user's report, a PDF from a laboratory of any country, is read by the language model twice, the second time from the last page back and in other words, and a scanned page as a picture; every value carries its page and the words of the report, and a value whose words are not on its page is not taken. The program, not the model, converts the units (feet, pounds per cubic foot, tons per square metre, kilograms per square centimetre and others), reads blow counts and refusals, and checks the report against itself: the plasticity index, the blows, the limits of a sample, the thickness of a layer, the friction, capacity and allowable load of piles, the pressure under a footing by its formula, the number of boreholes, the object named in the introduction and in the engineer's statement, and every borehole a page names. What comes out is a draft of the transfer, now also with the layers or soil elements of the report, cone penetration tests and the parameters of piles by layer, and a list of what to ask the user, each item with its page; the agent asks, and advises asking the laboratory for a corrected report when the report is wrong. On the tables of a real Thai report the checks find exactly its one arithmetic mistake. Six short test reports (English, Russian, Chinese, Thai, a cone test and a scan) give the same drafts byte for byte from recorded answers. With it, the raft of a house on piles is written to IFC as the slab of the ground floor, room names in Spanish, Chinese and Thai are understood, and the SikkatuCAD core is that of release 1.3.5. Checked on x86_64 in CI and on ARM64 on the tablet.
+- Integrity of a project: a phrase or a file can no longer leave a project that does not open. A change whose model would not read back is rolled back; a plot or a setback in millimetres or centimetres is read in metres; a statement beyond what one reply can state (storeys, the plot, setbacks, areas, the roof, the budget) is refused to an outside agent, repaired by the language model and left out, with its words, by the plain reading. A project whose `project.json` does not read still says what is wrong, shows its journal and is brought back from a snapshot, the broken file kept beside it; every change of the model takes a snapshot and failures push none out; a snapshot copied back by hand is no longer taken for a crash, and a hand edit is recorded as made outside Sikkatu. A directory that is no project is left as it was, a dry run or a broken model setting stops only what asks the model, a borehole kilometres away is refused as a mistake in its coordinates, and old plan runs can be removed. Checked on x86_64 in CI; the tablet run is still to come.
 
-Phase 3 is complete.
+Phase 3 is not yet complete.
 
 ## Current Development Stage
 
-Phase 4 — Structural Analysis
+Phase 3 — Architectural Design
