@@ -843,6 +843,27 @@ fn render_status(result: &Value, out: &mut String) {
     let stage = stage_word(result["stage"].as_str().unwrap_or(""));
     out.push_str(&text("status_stage", &[("stage", &stage)]));
     out.push('\n');
+    // A broken project (PR 3.10): why, and the snapshots to go back to.
+    if result["stage"] == "broken" {
+        let snaps: Vec<String> = result["snapshots"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(Value::to_string)
+            .collect();
+        out.push_str(&text(
+            "status_broken",
+            &[
+                (
+                    "message",
+                    result["broken"]["message"].as_str().unwrap_or(""),
+                ),
+                ("list", &snaps.join(", ")),
+            ],
+        ));
+        out.push('\n');
+        return;
+    }
     let i = &result["issues"];
     out.push_str(&text(
         "status_issues",
@@ -1168,7 +1189,15 @@ pub fn run_chat(c: &ChatRequest) -> i32 {
                 return e.code.exit_code();
             }
         },
-        None => sikkatu_ops::llm::resolve_mode(None, &root).unwrap_or(LlmMode::Off),
+        // A broken inputs/local/llm.json says what is wrong with it (PR 3.10), not
+        // that the dialogue has no model.
+        None => match sikkatu_ops::llm::resolve_mode(None, &root) {
+            Ok(m) => m,
+            Err(e) => {
+                println!("{}", e.message);
+                return e.code.exit_code();
+            }
+        },
     };
     let interactive = c.input.is_none() && io::stdin().is_terminal() && io::stdout().is_terminal();
     let tty = if interactive { Tty::open() } else { None };

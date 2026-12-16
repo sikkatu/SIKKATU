@@ -33,6 +33,8 @@ struct Words {
     plot_words: Vec<String>,
     by_words: Vec<String>,
     metres: Vec<String>,
+    millimetres: Vec<String>,
+    centimetres: Vec<String>,
     area_units: Vec<String>,
     area_unit_stems: Vec<String>,
     total_words: Vec<String>,
@@ -160,7 +162,22 @@ fn number(w: &str) -> Option<f64> {
     words().numbers.get(w).map(|n| f64::from(*n))
 }
 
-/// `20x30`, `18x32m` (also with the Cyrillic letter ha) written as one word: the two numbers.
+/// How many metres one unit of length is: `m` 1, `mm` 0.001, `cm` 0.01 (PR 3.10).
+fn metres_per(unit: &str) -> Option<f64> {
+    let ws = words();
+    if exact(&ws.metres, unit) {
+        Some(1.0)
+    } else if exact(&ws.millimetres, unit) {
+        Some(0.001)
+    } else if exact(&ws.centimetres, unit) {
+        Some(0.01)
+    } else {
+        None
+    }
+}
+
+/// `20x30`, `18x32m`, `20000x30000mm` (also with the Cyrillic letter ha) written as one
+/// word: the two numbers in metres.
 fn by_in_word(w: &str) -> Option<(f64, f64)> {
     let sep = w.find(['x', '\u{0445}', '\u{00d7}'])?;
     let (a, rest) = w.split_at(sep);
@@ -170,10 +187,12 @@ fn by_in_word(w: &str) -> Option<(f64, f64)> {
         .take_while(|c| c.is_ascii_digit() || *c == '.' || *c == ',')
         .collect();
     let unit = &rest[digits.len()..];
-    if !(unit.is_empty() || exact(&words().metres, unit)) {
-        return None;
-    }
-    Some((number(a)?, number(&digits)?))
+    let k = if unit.is_empty() {
+        1.0
+    } else {
+        metres_per(unit)?
+    };
+    Some((number(a)? * k, number(&digits)? * k))
 }
 
 fn is_area_unit(w: &str) -> bool {
@@ -315,12 +334,16 @@ pub fn parse_fallback(text: &str) -> BriefFacts {
             }
         }
         if let Some((a, b, mut last)) = found {
-            if last + 1 < n && r.same_sentence(last, last + 1) && exact(&ws.metres, r.w(last + 1)) {
-                last += 1;
+            let mut k = 1.0;
+            if last + 1 < n && r.same_sentence(last, last + 1) {
+                if let Some(m) = metres_per(r.w(last + 1)) {
+                    k = m;
+                    last += 1;
+                }
             }
             let plot = Plot {
-                width_m: a,
-                depth_m: b,
+                width_m: a * k,
+                depth_m: b * k,
             };
             f.plot.push(Said::new(plot, &r.quote(i, last)));
             r.mark(i, last);
@@ -334,8 +357,11 @@ pub fn parse_fallback(text: &str) -> BriefFacts {
         }
         if let Some(j) = r.ahead(i, 6, |x| number(x).is_some()) {
             let u = j + 1;
-            if u < n && r.same_sentence(j, u) && exact(&ws.metres, r.w(u)) {
-                let v = number(r.w(j)).expect("found");
+            if let Some(k) = (u < n && r.same_sentence(j, u))
+                .then(|| metres_per(r.w(u)))
+                .flatten()
+            {
+                let v = number(r.w(j)).expect("found") * k;
                 f.setback_m.push(Said::new(v, &r.quote(i, u)));
                 r.mark(i, u);
             }
@@ -667,5 +693,25 @@ mod tests {
         assert_eq!(by_in_word("18x32m"), Some((18.0, 32.0)));
         assert_eq!(number("12,5"), Some(12.5));
         assert_eq!(number("three"), Some(3.0));
+    }
+
+    /// PR 3.10: the plot and the setback in millimetres or centimetres come as metres;
+    /// what is still beyond the limits of a reply the operation leaves out.
+    #[test]
+    fn millimetres_and_centimetres_are_metres() {
+        let f = parse_fallback("Plot 20000 by 30000 mm, entry from the south. Setback 300 cm.");
+        assert_eq!(f.plot[0].value.width_m, 20.0);
+        assert_eq!(f.plot[0].value.depth_m, 30.0);
+        assert_eq!(f.plot[0].source.quote, "Plot 20000 by 30000 mm");
+        assert_eq!(f.setback_m[0].value, 3.0);
+        assert_eq!(by_in_word("20000x30000mm"), Some((20.0, 30.0)));
+        assert_eq!(by_in_word("2000x3000cm"), Some((20.0, 30.0)));
+        // A unit given once is the unit of both numbers.
+        let f = parse_fallback("Plot 15000 by 10 m.");
+        assert_eq!(f.plot[0].value.width_m, 15000.0);
+        let mut f = f;
+        let left = crate::limits::take_within_limits(&mut f);
+        assert_eq!(left[0].quote, "Plot 15000 by 10 m");
+        assert!(f.plot.is_empty());
     }
 }

@@ -377,10 +377,12 @@ fn egress_whitelist() {
     }
     assert!(sent.contains("three bedrooms"), "the words of the user go");
 
-    // A crash after the journal line and before project.json: the next call repeats the
-    // line from the recorded answer, without the network.
+    // A crash after the journal line and before project.json (the commit mark still
+    // names the line): the next call repeats the line from the recorded answer, without
+    // the network.
     let after = fs::read(p.join("project.json")).unwrap();
     fs::write(p.join("project.json"), &before).unwrap();
+    fs::write(p.join(".commit"), line.seq.to_string()).unwrap();
     fs::remove_file(p.join("inputs/local/llm.json")).unwrap();
     let r = dispatch(&call("model.summary", json!({}), &p), &user());
     assert!(r.ok, "{}", r.to_json());

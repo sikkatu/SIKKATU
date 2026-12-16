@@ -12,7 +12,7 @@ use std::path::Path;
 
 use serde_json::{json, Value};
 use sikkatu_model::{content_hash, from_json_str, OpeningKind, Project, Severity, Timestamp, Uuid};
-use sikkatu_ops::{dispatch, Actor, Call, Channel, Env, Reply};
+use sikkatu_ops::{dispatch, Actor, Call, Channel, Env, Journal, Reply};
 use sikkatu_verify::plan_issues;
 
 fn clock() -> Timestamp {
@@ -130,8 +130,28 @@ fn apply_writes_a_variant_in_one_change() {
         .iter()
         .map(|r| r.id.to_string())
         .collect();
+    // PR 3.10: the run names the line that made it.
+    let made: Value = serde_json::from_str(
+        &fs::read_to_string(p.join("runs").join(&run_id).join("made.json")).unwrap(),
+    )
+    .unwrap();
+    let generated = Journal::new(&p)
+        .lines()
+        .unwrap()
+        .into_iter()
+        .rfind(|l| l.op == "plan.generate")
+        .unwrap();
+    assert_eq!(made["seq"], generated.seq);
+    // PR 3.10: a dry run reads the run itself and gives the same model as the call.
+    let journal = fs::read(p.join("ops.jsonl")).unwrap();
+    let mut c = off("plan.apply", json!({"run": run_id, "candidate": "c1"}), &p);
+    c.dry_run = true;
+    let dry = dispatch(&c, &user());
+    assert!(dry.ok, "{}", dry.to_json());
+    assert_eq!(fs::read(p.join("ops.jsonl")).unwrap(), journal);
     let r = apply(&p, &run_id, "c1", None);
     assert!(r.ok, "{}", r.to_json());
+    assert_eq!(dry.model_hash, r.model_hash);
     assert_eq!(serde_json::to_value(r.effect).unwrap(), "additive");
     let seq = r.seq.unwrap();
     let v = r.result.unwrap();

@@ -132,7 +132,8 @@ impl Policy {
         }
         let row = match actor {
             Actor::User => &self.user,
-            Actor::Agent => &self.agent,
+            // `external` never calls; were it to, it would get no more than an agent.
+            Actor::Agent | Actor::External => &self.agent,
         };
         match row[index(effect)] {
             Decision::Allow => (Decision::Allow, ""),

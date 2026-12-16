@@ -820,43 +820,48 @@ fn updated_at_moves_on_change_only() {
     assert_eq!(all[6].after, model_of(d.path()).model_hash().unwrap());
 }
 
+fn snapshot_seqs(dir: &Path) -> Vec<u64> {
+    let mut kept: Vec<u64> = std::fs::read_dir(dir.join("snapshots"))
+        .map(|d| {
+            d.map(|e| {
+                e.unwrap()
+                    .file_name()
+                    .to_str()
+                    .unwrap()
+                    .trim_end_matches(".json")
+                    .parse()
+                    .unwrap()
+            })
+            .collect()
+        })
+        .unwrap_or_default();
+    kept.sort_unstable();
+    kept
+}
+
+/// PR 3.10: every line that changes the model, of any effect, takes the snapshot of the
+/// model it started from; a read, a refusal or a rolled-back change takes none, so
+/// twenty failures do not push the good states out.
 #[test]
-fn snapshots_keep_the_last_20() {
+fn snapshots_keep_the_last_20_changes() {
     let d = tempfile::tempdir().unwrap();
     Store::create(d.path(), &empty_project()).unwrap();
     let s = Store::new(d.path(), &Probe);
     for i in 0..25u64 {
+        let effect = if i % 2 == 0 {
+            Effect::Additive
+        } else {
+            Effect::Destructive
+        };
         let c = call(
             "probe.title",
             json!({"title": format!("s{i}")}),
-            Effect::Destructive,
+            effect,
             ts(i + 1),
         );
         run(&s, &c).unwrap();
     }
-    run(
-        &s,
-        &call(
-            "probe.title",
-            json!({"title": "x"}),
-            Effect::Additive,
-            ts(30),
-        ),
-    )
-    .unwrap();
-    let mut kept: Vec<u64> = std::fs::read_dir(d.path().join("snapshots"))
-        .unwrap()
-        .map(|e| {
-            e.unwrap()
-                .file_name()
-                .to_str()
-                .unwrap()
-                .trim_end_matches(".json")
-                .parse()
-                .unwrap()
-        })
-        .collect();
-    kept.sort_unstable();
+    let kept = snapshot_seqs(d.path());
     assert_eq!(kept.len(), SNAPSHOTS_KEPT);
     assert_eq!(kept, (6..=25).collect::<Vec<_>>());
     // Snapshot 25 is the model line 25 started from.
@@ -864,6 +869,24 @@ fn snapshots_keep_the_last_20() {
     let snap = sikkatu_model::from_json_str(&snap).unwrap();
     assert_eq!(snap.meta.title.as_str(), "s23");
     assert_eq!(snap.model_hash().unwrap(), lines(d.path())[24].before);
+    // Thirty failures and reads later the same snapshots are there.
+    for i in 0..30u64 {
+        let c = if i % 3 == 0 {
+            call("probe.read", json!({}), Effect::Read, ts(40 + i))
+        } else {
+            call("probe.fail", json!({}), Effect::Destructive, ts(40 + i))
+        };
+        let _ = run(&s, &c);
+    }
+    // A call that changes nothing takes none either.
+    let same = call(
+        "probe.title",
+        json!({"title": "s24"}),
+        Effect::Additive,
+        ts(80),
+    );
+    run(&s, &same).unwrap();
+    assert_eq!(snapshot_seqs(d.path()), kept);
 }
 
 #[test]
@@ -949,7 +972,8 @@ fn a_hand_edit_is_recorded_once() {
     let edit = &all[2];
     assert_eq!(edit.before, all[1].after);
     assert_ne!(edit.after, edit.before);
-    assert_eq!((edit.actor, edit.channel), (Actor::User, Channel::Cli));
+    // PR 3.10: nobody known made the edit.
+    assert_eq!((edit.actor, edit.channel), (Actor::External, Channel::File));
     let model = model_of(d.path());
     assert_eq!(model.model_hash().unwrap(), edit.after);
     assert_eq!(model.meta.updated_at, ts(3));
@@ -971,4 +995,136 @@ fn a_hand_edit_is_recorded_once() {
         model.to_canonical_json().unwrap(),
         "the model is written back in canonical form"
     );
+}
+
+/// PR 3.10: a change whose model, written out, would not open again (a plot with a
+/// corner 20 km away: coordinates are within 10 km) rolls back with `model-unreadable`;
+/// `project.json` stays the model that opens, and no snapshot is taken.
+#[test]
+fn a_model_that_would_not_open_is_not_written() {
+    use sikkatu_model::{Fact, Source, Xy};
+    let d = tempfile::tempdir().unwrap();
+    Store::create(d.path(), &empty_project()).unwrap();
+    let s = Store::new(d.path(), &Probe);
+    let before = std::fs::read(d.path().join("project.json")).unwrap();
+    let c = call("probe.far", json!({}), Effect::Additive, ts(1));
+    let e = s
+        .run(
+            &c,
+            Work::Write(Box::new(|m, ctx| {
+                let corners = vec![
+                    Xy::new(0, 0),
+                    Xy::new(20_000_000, 0),
+                    Xy::new(20_000_000, 30_000_000),
+                    Xy::new(0, 30_000_000),
+                ];
+                let source = Source::User {
+                    op: std::num::NonZeroU64::new(ctx.seq).unwrap(),
+                    quote: "20000 by 30000".into(),
+                };
+                m.site.boundary = Some(Fact::new(corners, source));
+                Ok(Value::Null)
+            })),
+        )
+        .unwrap_err();
+    assert_eq!(e.code, CallCode::RolledBack);
+    assert_eq!(e.data["reason"], "model-unreadable");
+    assert!(
+        e.issues[0].message.contains("10000000"),
+        "{}",
+        e.issues[0].message
+    );
+    assert_eq!(
+        std::fs::read(d.path().join("project.json")).unwrap(),
+        before
+    );
+    let all = lines(d.path());
+    assert_eq!(
+        (all[0].result.as_str(), &all[0].after),
+        ("rolled-back", &all[0].before)
+    );
+    assert!(!d.path().join("snapshots").exists());
+    run(&s, &call("probe.read", json!({}), Effect::Read, ts(2))).unwrap();
+}
+
+/// PR 3.10: a snapshot copied back by hand over `project.json` is a hand edit, not a
+/// crash: the last line is not repeated over it. Only a commit mark that names the last
+/// line (left by a crash between the line and `project.json`) makes it a crash.
+#[test]
+fn a_snapshot_copied_back_by_hand_stays() {
+    let d = tempfile::tempdir().unwrap();
+    Store::create(d.path(), &empty_project()).unwrap();
+    let s = Store::new(d.path(), &Probe);
+    run(
+        &s,
+        &call(
+            "probe.title",
+            json!({"title": "a"}),
+            Effect::Additive,
+            ts(1),
+        ),
+    )
+    .unwrap();
+    let done = run(
+        &s,
+        &call(
+            "probe.title",
+            json!({"title": "b"}),
+            Effect::Additive,
+            ts(2),
+        ),
+    )
+    .unwrap();
+    assert!(
+        !d.path().join(".commit").exists(),
+        "the mark goes once committed"
+    );
+    let snap = d
+        .path()
+        .join(format!("snapshots/{}.json", done.seq.unwrap()));
+    std::fs::copy(&snap, d.path().join("project.json")).unwrap();
+    run(&s, &call("probe.read", json!({}), Effect::Read, ts(3))).unwrap();
+    assert_eq!(
+        model_of(d.path()).meta.title.as_str(),
+        "a",
+        "the hand copy stays"
+    );
+    let all = lines(d.path());
+    assert_eq!(all[2].op, EXTERNAL_EDIT);
+    // The same file with the mark of the last line is a crash: the line is repeated.
+    let d2 = tempfile::tempdir().unwrap();
+    Store::create(d2.path(), &empty_project()).unwrap();
+    let s2 = Store::new(d2.path(), &Probe);
+    run(
+        &s2,
+        &call(
+            "probe.title",
+            json!({"title": "a"}),
+            Effect::Additive,
+            ts(1),
+        ),
+    )
+    .unwrap();
+    let done = run(
+        &s2,
+        &call(
+            "probe.title",
+            json!({"title": "b"}),
+            Effect::Additive,
+            ts(2),
+        ),
+    )
+    .unwrap();
+    let snap = d2
+        .path()
+        .join(format!("snapshots/{}.json", done.seq.unwrap()));
+    std::fs::copy(&snap, d2.path().join("project.json")).unwrap();
+    std::fs::write(d2.path().join(".commit"), done.seq.unwrap().to_string()).unwrap();
+    run(&s2, &call("probe.read", json!({}), Effect::Read, ts(3))).unwrap();
+    assert_eq!(
+        model_of(d2.path()).meta.title.as_str(),
+        "b",
+        "the line is repeated"
+    );
+    assert!(!d2.path().join(".commit").exists());
 }

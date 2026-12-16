@@ -30,12 +30,15 @@ use crate::call::{CallCode, CallError};
 use crate::lock::{lock_file, Held, LockMode, LOCK_WAIT};
 use crate::util::{crash, failpoint};
 
-/// Who made the call: decided by the environment, never by an argument.
+/// Who made the call: decided by the environment, never by an argument. `external` is
+/// only the line `project.external_edit`: `project.json` changed outside Sikkatu, and
+/// nobody knows who changed it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Actor {
     User,
     Agent,
+    External,
 }
 
 /// The way the call came in.
@@ -46,6 +49,8 @@ pub enum Channel {
     Chat,
     Http,
     Mcp,
+    /// `project.json` itself: the channel of the line `project.external_edit`.
+    File,
 }
 
 /// What a call may do to the project.

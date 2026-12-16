@@ -77,21 +77,12 @@ pub fn parse_request(p: &Project, text: &str) -> Result<(Request, Vec<Flag>), Ll
     Ok((req, flags))
 }
 
-/// The checks of an answer besides its schema: every quote is in `text`, the number of
-/// storeys is 1 to 3.
+/// The checks of an answer besides its schema: every quote is in `text`, and every
+/// statement is within the limits of a reply ([`crate::limits`], PR 3.10; the number of
+/// storeys is 1 to 3 as before).
 pub fn answer_problems(answer: &Value, text: &str) -> Vec<Problem> {
     let mut out = quote_problems(answer, text);
-    if let Some(items) = answer.get("levels_count").and_then(Value::as_array) {
-        for (i, it) in items.iter().enumerate() {
-            let n = it.get("value").and_then(Value::as_u64).unwrap_or(0);
-            if !(1..=3).contains(&n) {
-                out.push(Problem::new(
-                    format!("/levels_count/{i}/value"),
-                    "a house has 1 to 3 storeys",
-                ));
-            }
-        }
-    }
+    out.extend(crate::limits::limit_problems(answer));
     out
 }
 

@@ -405,7 +405,7 @@ impl<'a> Chat<'a> {
         e.uuid = self.setup.uuid;
         e.terminal = match actor {
             Actor::Agent => self.setup.terminal,
-            Actor::User => None,
+            Actor::User | Actor::External => None,
         };
         e
     }

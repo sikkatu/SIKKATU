@@ -274,8 +274,21 @@ pub fn place(
             _ => return Err(GeologyError::new("geology-no-position", b.id.as_str())),
         }
     }
+    // A borehole far from the plot is a mistake in its coordinates (a digit of the
+    // latitude), not a borehole of this house (PR 3.10).
+    for (b, (x, y)) in f.boreholes.iter().zip(&out) {
+        let d = libm::hypot(x.0 as f64, y.0 as f64);
+        if d > FAR_MM {
+            let km = format!("{} {:.1}", b.id.as_str(), d / 1e6);
+            return Err(GeologyError::new("geology-borehole-far", km));
+        }
+    }
     Ok((out, by))
 }
+
+/// How far from the origin of the project (the first corner of the plot) a borehole
+/// may lie, mm.
+pub const FAR_MM: f64 = 2_000_000.0;
 
 /// The block `geology` of the file placed at `at`: it replaces the block of the model
 /// (a new report replaces the old one); the boreholes carry the journal line `op`.
@@ -439,6 +452,19 @@ mod tests {
             "{:?}",
             sikkatu_model::validate(&p)
         );
+        // PR 3.10: one digit of a latitude wrong (0.1 degree, some 11 km) is refused by
+        // name.
+        let mut typo = f.clone();
+        let lat = typo.boreholes[3].lat.unwrap().0;
+        typo.boreholes[3].lat = Some(Real(lat + 0.1));
+        let e = place(&typo, &site, Some(&at)).unwrap_err();
+        assert_eq!(e.reason, "geology-borehole-far");
+        assert!(
+            e.detail.starts_with(typo.boreholes[3].id.as_str()),
+            "{}",
+            e.detail
+        );
+        assert!(e.detail.ends_with(" 11.0"), "{}", e.detail);
     }
 
     #[test]

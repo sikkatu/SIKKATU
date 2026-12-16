@@ -27,10 +27,13 @@ use crate::registry::{
 /// What a project directory may hold (the layout of a project, plus the lock and the
 /// temporary file of a durable write); `project.delete` removes a directory only when it
 /// holds nothing else.
-pub const PROJECT_ENTRIES: [&str; 15] = [
+pub const PROJECT_ENTRIES: [&str; 18] = [
     ".lock",
+    ".commit",
+    ".commit.tmp",
     "project.json",
     "project.json.tmp",
+    "project.json.broken",
     "ops.jsonl",
     "ops.jsonl.torn",
     "llm.jsonl",
@@ -420,6 +423,16 @@ pub fn all() -> Vec<OpDef> {
             Kind::Delete,
             NoArgs
         ),
+        OpDef {
+            phase: 3,
+            ..op!(
+                "runs.purge",
+                Fixed(Irreversible),
+                false,
+                Kind::Write(runs_purge),
+                PurgeArgs
+            )
+        },
         op!(
             "snapshots.purge",
             Fixed(Irreversible),
@@ -519,28 +532,11 @@ fn snapshot_path(root: &Path, seq: u64) -> std::path::PathBuf {
 }
 
 /// `project.restore {seq}`: `snapshots/<seq>.json` becomes the model ([`restore_into`]).
-/// The store has already copied the current model into the snapshot of this call.
+/// The store copies the current model into the snapshot of this call when it commits
+/// (after the snapshot asked for is read, so the oldest one can be restored too).
 fn project_restore(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
     let a: RestoreArgs = typed(args)?;
-    let path = snapshot_path(ctx.root, a.seq);
-    let seq = ("seq", a.seq.to_string());
-    let text = match fs::read_to_string(&path) {
-        Ok(t) => t,
-        Err(e) if e.kind() == io::ErrorKind::NotFound => {
-            return Err(op_failed("project.restore", "snapshot-missing", &[seq])
-                .data("seq", Value::from(a.seq)))
-        }
-        Err(e) => return Err(internal(e)),
-    };
-    let snap = from_json_str(&text).map_err(|issue| {
-        op_failed(
-            "project.restore",
-            "snapshot-invalid",
-            std::slice::from_ref(&seq),
-        )
-        .data("seq", Value::from(a.seq))
-        .issues(vec![issue])
-    })?;
+    let snap = read_snapshot(ctx.root, a.seq)?;
     restore_into(model, snap);
     let snapshot = if ctx.dry_run {
         Value::Null
@@ -548,6 +544,30 @@ fn project_restore(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Val
         Value::from(ctx.seq)
     };
     Ok(json!({"restored": a.seq, "snapshot": snapshot}))
+}
+
+/// The model of `snapshots/<seq>.json`: `snapshot-missing` when there is none,
+/// `snapshot-invalid` when it does not read as a model.
+pub(crate) fn read_snapshot(root: &Path, seq: u64) -> Result<Project, CallError> {
+    let path = snapshot_path(root, seq);
+    let n = ("seq", seq.to_string());
+    let text = match fs::read_to_string(&path) {
+        Ok(t) => t,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {
+            return Err(op_failed("project.restore", "snapshot-missing", &[n])
+                .data("seq", Value::from(seq)))
+        }
+        Err(e) => return Err(internal(e)),
+    };
+    from_json_str(&text).map_err(|issue| {
+        op_failed(
+            "project.restore",
+            "snapshot-invalid",
+            std::slice::from_ref(&n),
+        )
+        .data("seq", Value::from(seq))
+        .issues(vec![issue])
+    })
 }
 
 /// `snap` becomes the model: the project keeps its identity (id, title, time of
@@ -596,6 +616,22 @@ fn snapshots_purge(_: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, 
     if ctx.touches_files() {
         for s in removed {
             fs::remove_file(snapshot_path(ctx.root, *s)).map_err(internal)?;
+        }
+    }
+    Ok(json!({"removed": removed, "kept": kept}))
+}
+
+/// `runs.purge {keep?}` (PR 3.10): removes the runs of `runs/` but the `keep` newest
+/// (by the line that made them); the model is not touched. The variants of a removed
+/// run can no longer be applied; `plan.generate` makes them again.
+fn runs_purge(_: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
+    let a: PurgeArgs = typed(args)?;
+    let runs = crate::plan::runs_in_order(ctx.root)?;
+    let cut = runs.len().saturating_sub(a.keep as usize);
+    let (removed, kept) = runs.split_at(cut);
+    if ctx.touches_files() {
+        for r in removed {
+            fs::remove_dir_all(ctx.root.join("runs").join(r)).map_err(internal)?;
         }
     }
     Ok(json!({"removed": removed, "kept": kept}))

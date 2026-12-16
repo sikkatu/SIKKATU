@@ -96,15 +96,39 @@ pub fn lock_file(file: File, mode: LockMode, wait: Duration) -> Result<Held, Cal
     }
 }
 
-/// Takes the project lock `.lock` of `dir`; `project-not-found` when there is no
-/// such directory.
+/// Whether `dir` holds a project: its `project.json`, or a journal with lines in it.
+/// An empty `ops.jsonl` alone is what a reading call left in a directory that was no
+/// project before PR 3.10.
+pub fn is_project(dir: &Path) -> bool {
+    dir.join("project.json").exists()
+        || std::fs::metadata(dir.join("ops.jsonl")).is_ok_and(|m| m.len() > 0)
+}
+
+/// Takes the project lock `.lock` of `dir`; `project-not-found` when `dir` holds no
+/// project ([`is_project`]): a call on a directory that is not a project leaves
+/// nothing in it.
 pub fn lock_project(dir: &Path, mode: LockMode) -> Result<Held, CallError> {
+    if !is_project(dir) {
+        return Err(CallError::new(
+            CallCode::ProjectNotFound,
+            &[("project", dir.display().to_string())],
+        ));
+    }
+    lock_dir(dir, mode)
+}
+
+/// Takes the lock `.lock` of the directory `dir` of a project being made.
+pub fn lock_new_project(dir: &Path) -> Result<Held, CallError> {
     if !dir.is_dir() {
         return Err(CallError::new(
             CallCode::ProjectNotFound,
             &[("project", dir.display().to_string())],
         ));
     }
+    lock_dir(dir, LockMode::Exclusive)
+}
+
+fn lock_dir(dir: &Path, mode: LockMode) -> Result<Held, CallError> {
     let file = OpenOptions::new()
         .read(true)
         .write(true)
@@ -119,9 +143,16 @@ pub fn lock_project(dir: &Path, mode: LockMode) -> Result<Held, CallError> {
 mod tests {
     use super::*;
 
+    /// A directory with a `project.json` in it.
+    fn project_dir() -> tempfile::TempDir {
+        let d = tempfile::tempdir().unwrap();
+        std::fs::write(d.path().join("project.json"), b"{}").unwrap();
+        d
+    }
+
     #[test]
     fn shared_locks_share_and_exclusive_waits() {
-        let d = tempfile::tempdir().unwrap();
+        let d = project_dir();
         let a = lock_project(d.path(), LockMode::Shared).unwrap();
         let b = lock_project(d.path(), LockMode::Shared).unwrap();
         let f = OpenOptions::new()
@@ -138,12 +169,33 @@ mod tests {
 
     #[test]
     fn unsupported_file_system_is_a_bad_request() {
-        let d = tempfile::tempdir().unwrap();
+        let d = project_dir();
         FAKE_LOCK_ERROR.with(|c| c.set(Some(io::ErrorKind::Unsupported)));
         let e = lock_project(d.path(), LockMode::Shared).unwrap_err();
         FAKE_LOCK_ERROR.with(|c| c.set(None));
         assert_eq!(e.code, CallCode::BadRequest);
         assert_eq!(e.data["reason"], "lock-unsupported");
         assert!(unsupported(&io::Error::from_raw_os_error(38)));
+    }
+
+    /// PR 3.10: a directory that is no project is left as it was: no `.lock` is made
+    /// in it, and an empty `ops.jsonl` alone does not make it a project.
+    #[test]
+    fn a_directory_without_a_project_is_not_locked() {
+        let d = tempfile::tempdir().unwrap();
+        std::fs::write(d.path().join("note.txt"), b"mine").unwrap();
+        let e = lock_project(d.path(), LockMode::Shared).unwrap_err();
+        assert_eq!(e.code, CallCode::ProjectNotFound);
+        std::fs::write(d.path().join("ops.jsonl"), b"").unwrap();
+        let e = lock_project(d.path(), LockMode::Exclusive).unwrap_err();
+        assert_eq!(e.code, CallCode::ProjectNotFound);
+        let mut names: Vec<String> = std::fs::read_dir(d.path())
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().to_string())
+            .collect();
+        names.sort();
+        assert_eq!(names, ["note.txt", "ops.jsonl"]);
+        assert!(!is_project(d.path()));
+        lock_new_project(d.path()).unwrap();
     }
 }

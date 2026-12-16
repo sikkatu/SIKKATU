@@ -11,6 +11,11 @@
 //! answer of the model `op-failed` with `llm-invalid-output`: nothing is written then.
 //! An instruction the guard finds in the brief sent to the model (a caption of a sketch)
 //! goes there flagged and is named in `flagged` of the answer (PR 3.6).
+//!
+//! Every statement is held to the limits of a reply (`data/brief_limits.json`, PR 3.10)
+//! whoever made it: `facts` beyond them are refused with `brief-facts-invalid` and the
+//! problems, the model repairs its answer, and the fallback leaves the statement out and
+//! names it in `not_taken` (its words, where and why).
 
 use std::fs;
 use std::io::Write;
@@ -187,6 +192,7 @@ fn brief_parse(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, 
     let a: BriefParseArgs = typed(args)?;
     let text = a.text.as_str();
     let mut flagged = Vec::new();
+    let mut not_taken = Vec::new();
     let (facts, read_by) = match a.facts {
         Some(f) => {
             let v = serde_json::to_value(&f).map_err(internal)?;
@@ -198,7 +204,13 @@ fn brief_parse(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, 
             (f, "agent")
         }
         None => match ctx.llm.mode() {
-            LlmMode::Off => (parse_fallback(text), "fallback"),
+            LlmMode::Off => {
+                // A number beyond the limits of a reply (a plot of 20 km read from
+                // millimetres) is left out and named; the brief then asks again.
+                let mut f = parse_fallback(text);
+                not_taken = sikkatu_brief::limits::take_within_limits(&mut f);
+                (f, "fallback")
+            }
             _ => {
                 let (req, flags) =
                     parse_request(model, text).map_err(|e| call_error("brief.parse", e))?;
@@ -234,6 +246,9 @@ fn brief_parse(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, 
     // not as they were; the user is told.
     if !flagged.is_empty() {
         out["flagged"] = json!(flagged);
+    }
+    if !not_taken.is_empty() {
+        out["not_taken"] = json!(not_taken);
     }
     Ok(out)
 }

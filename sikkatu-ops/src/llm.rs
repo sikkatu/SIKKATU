@@ -57,8 +57,14 @@ pub fn client(
 /// The language model of one call: its mode, the client made on first use, and the
 /// keys of the requests it answered (the journal line records them). An operation
 /// reaches the model only through it.
+///
+/// What keeps the model from a call (a live model in a dry run, a broken
+/// `inputs/local/llm.json`) is said when the operation asks the model, not before
+/// (PR 3.10): a call that does not need the model is not stopped by it.
 pub struct ModelCalls {
     mode: LlmMode,
+    /// Why the model cannot answer this call, said on the first request.
+    refused: Option<CallError>,
     root: PathBuf,
     clock: fn() -> Timestamp,
     client: RefCell<Option<LlmClient>>,
@@ -72,11 +78,27 @@ impl ModelCalls {
     pub fn new(mode: LlmMode, root: &Path, clock: fn() -> Timestamp) -> ModelCalls {
         ModelCalls {
             mode,
+            refused: None,
             root: root.to_path_buf(),
             clock,
             client: RefCell::new(None),
             handed: RefCell::new(0),
             keep: true,
+        }
+    }
+
+    /// Calls in `mode` that the model will not answer: every request gets `why`.
+    pub fn refusing(mode: LlmMode, root: &Path, clock: fn() -> Timestamp, why: CallError) -> Self {
+        let mut c = ModelCalls::new(mode, root, clock);
+        c.refused = Some(why);
+        c
+    }
+
+    /// `Ok` when a request can go to the model; else why it cannot.
+    pub fn ready(&self) -> Result<(), CallError> {
+        match &self.refused {
+            Some(e) => Err(e.clone()),
+            None => Ok(()),
         }
     }
 
@@ -117,6 +139,7 @@ impl ModelCalls {
     where
         T: DeserializeOwned + JsonSchema,
     {
+        self.ready()?;
         let mut slot = self.client.borrow_mut();
         if slot.is_none() {
             let clock = self.clock;

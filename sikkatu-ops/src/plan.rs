@@ -107,17 +107,54 @@ fn internal(e: impl std::fmt::Display) -> CallError {
     CallError::new(CallCode::Internal, &[("reason", e.to_string())])
 }
 
-/// Writes `text` to `runs/<run>/candidates.json` through a temporary file.
+/// Writes `text` to `runs/<run>/candidates.json` through a temporary file, and the
+/// number of the journal line that made the run to `runs/<run>/made.json` (PR 3.10:
+/// the name of a run is a hash, so the line says which run is newer).
 fn write_run(ctx: &OpCtx, run: &str, text: &str) -> Result<(), CallError> {
     let dir = ctx.root.join("runs").join(run);
     fs::create_dir_all(&dir).map_err(internal)?;
-    let path = dir.join("candidates.json");
-    let tmp = dir.join("candidates.json.tmp");
-    let mut f = fs::File::create(&tmp).map_err(internal)?;
-    f.write_all(text.as_bytes())
-        .and_then(|()| f.sync_all())
-        .map_err(internal)?;
-    fs::rename(&tmp, &path).map_err(internal)
+    for (name, bytes) in [
+        ("candidates.json", text.to_string()),
+        (MADE_FILE, json!({"seq": ctx.seq}).to_string()),
+    ] {
+        let tmp = dir.join(format!("{name}.tmp"));
+        let mut f = fs::File::create(&tmp).map_err(internal)?;
+        f.write_all(bytes.as_bytes())
+            .and_then(|()| f.sync_all())
+            .map_err(internal)?;
+        fs::rename(&tmp, dir.join(name)).map_err(internal)?;
+    }
+    Ok(())
+}
+
+/// The file of a run that names the journal line that made it.
+pub const MADE_FILE: &str = "made.json";
+
+/// The runs of `runs/`, oldest first: by the line that made them (a run of an earlier
+/// version, without `made.json`, counts as made before every other), then by name.
+pub fn runs_in_order(root: &std::path::Path) -> Result<Vec<String>, CallError> {
+    let dir = root.join("runs");
+    let entries = match fs::read_dir(&dir) {
+        Ok(e) => e,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(e) => return Err(internal(e)),
+    };
+    let mut runs: Vec<(u64, String)> = Vec::new();
+    for e in entries {
+        let e = e.map_err(internal)?;
+        if !e.path().is_dir() {
+            continue;
+        }
+        let name = e.file_name().to_string_lossy().to_string();
+        let seq = fs::read_to_string(e.path().join(MADE_FILE))
+            .ok()
+            .and_then(|t| serde_json::from_str::<Value>(&t).ok())
+            .and_then(|v| v["seq"].as_u64())
+            .unwrap_or(0);
+        runs.push((seq, name));
+    }
+    runs.sort();
+    Ok(runs.into_iter().map(|(_, n)| n).collect())
 }
 
 fn plan_generate(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
@@ -460,11 +497,14 @@ pub fn stamp(model: &mut Project, seq: u64, rule: &str) {
 fn plan_apply(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
     let a: PlanApplyArgs = typed(args)?;
     let op = "plan.apply";
-    let blob = a
-        .blob
-        .clone()
-        .ok_or_else(|| op_failed(op, "plan-run-missing", &[("run", a.run.clone())]))?;
-    let bytes = get_blob(op, ctx.root, &blob)?;
+    let missing = || op_failed(op, "plan-run-missing", &[("run", a.run.clone())]);
+    // A dry run keeps no blob (PR 3.10): it reads the run itself.
+    let bytes = match &a.blob {
+        Some(blob) => get_blob(op, ctx.root, blob)?,
+        None if ctx.dry_run => fs::read(ctx.root.join("runs").join(&a.run).join("candidates.json"))
+            .map_err(|_| missing())?,
+        None => return Err(missing()),
+    };
     let file: RunFile = serde_json::from_slice(&bytes)
         .map_err(|_| op_failed(op, "plan-run-missing", &[("run", a.run.clone())]))?;
     let brief_now = content_hash(&model.brief).map_err(internal)?;

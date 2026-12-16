@@ -11,6 +11,7 @@
 //! * [`missing`] and [`summary`]: what the brief lacks with at most three questions, and
 //!   the summary the user confirms, both from the data, not from a model;
 //! * [`parse_request`]: the request to the model; [`SiteSet`]: the plot in numbers;
+//! * [`limits`]: what one reply can state; beyond it nothing is taken (PR 3.10);
 //! * [`geology`]: the transfer of a site investigation report (`sikkatu-geology/3`);
 //!   [`pdf`], [`geology_read`] and [`geology_data`]: a report in PDF read twice by the
 //!   language model into a draft of that transfer and the discrepancies for the user
@@ -23,6 +24,7 @@ pub mod fallback;
 pub mod geology;
 pub mod geology_data;
 pub mod geology_read;
+pub mod limits;
 pub mod pdf;
 pub mod prompt;
 pub mod site;

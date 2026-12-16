@@ -19,13 +19,24 @@
 //!    `reason` (`bad-args`, `/reason`);
 //! 5. the effect gates (`gate-blocked`; a confirmation is asked of the terminal), then
 //!    the gates of the checks for an operation in their table (`checks-blocked`);
-//! 6. the work: a read journals its line, a change runs as a transaction with a snapshot
-//!    before a destructive or irreversible call (`op-failed`, `rolled-back`); a check
-//!    (`verify.all`) is a read whose findings are its own;
+//! 6. the work: a read journals its line, a change runs as a transaction (`op-failed`,
+//!    `rolled-back`; a model that would not open again is `rolled-back` with
+//!    `model-unreadable`) and, when it changes the model, takes the snapshot of the model
+//!    it started from (PR 3.10, any effect); a check (`verify.all`) is a read whose
+//!    findings are its own;
 //! 7. the reply. A panic anywhere is `internal`: no line, the model unchanged.
 //!
 //! A dry run takes the same path on a copy: no line, no snapshot, no file; a refusal of a
 //! dry run is not journaled either.
+//!
+//! A broken project (its `project.json` does not read as a model, is gone, or the
+//! journal cannot be brought back to it) still answers the operations of
+//! [`WITHOUT_MODEL`] (PR 3.10): `project.status` says what is wrong and which snapshots
+//! there are, `ops.log`, `ops.verify` and `ops.replay` read the journal,
+//! `project.delete` removes the directory and `project.restore` makes a snapshot the
+//! project, keeping the file that did not read as `project.json.broken`. Only the
+//! restore writes a line; the others are not journaled, since the model they would
+//! name is not known.
 
 use std::cell::RefCell;
 use std::fs::{self, File};
@@ -41,10 +52,10 @@ use crate::call::{Call, CallCode, CallError, LlmMode, Reply, ReplyStats};
 use crate::gates::{Decision, Policy};
 use crate::journal::{Actor, Channel, Effect, Line};
 use crate::llm::{resolve_mode, ModelCalls};
-use crate::lock::{lock_project, LockMode};
+use crate::lock::LockMode;
 use crate::ops::{new_project, project_entries};
 use crate::registry::{Kind, LlmUse, OpCtx, OpDef, Registry};
-use crate::store::{Done, Invocation, Opened, Replay, Store, Work};
+use crate::store::{is_broken, Done, Invocation, Opened, Replay, Store, Work};
 use crate::util::{failpoint, utc_now};
 
 /// The longest `reason`, in characters.
@@ -400,7 +411,7 @@ fn create(op: &OpDef, call: &Call, env: &Env, ts: Timestamp) -> Result<Success, 
         &root,
         call.dry_run,
     )?;
-    if root.join("project.json").exists() || root.join("ops.jsonl").exists() {
+    if crate::lock::is_project(&root) {
         return Err(CallError::with_reason(
             CallCode::BadRequest,
             "project-exists",
@@ -415,7 +426,7 @@ fn create(op: &OpDef, call: &Call, env: &Env, ts: Timestamp) -> Result<Success, 
     if !call.dry_run {
         fs::create_dir_all(&root)
             .map_err(|e| CallError::new(CallCode::Internal, &[("reason", e.to_string())]))?;
-        let _held = lock_project(&root, LockMode::Exclusive)?;
+        let _held = crate::lock::lock_new_project(&root)?;
         Store::create(&root, &project)?;
     }
     let issues = validate(&project);
@@ -453,7 +464,13 @@ fn on_project(
         root: root.clone(),
     };
     let store = Store::new(&root, &replay);
-    let opened = store.open(mode, &ts, !call.dry_run)?;
+    let opened = match store.open(mode, &ts, !call.dry_run) {
+        Ok(o) => o,
+        Err(e) if is_broken(&e) && WITHOUT_MODEL.contains(&op.name) => {
+            return without_model(op, call, env, &store, e, ts);
+        }
+        Err(e) => return Err(e),
+    };
 
     // From here on a refusal is journaled, unless this is a dry run.
     let mut inv = Invocation {
@@ -558,17 +575,166 @@ fn on_project(
             let done = opened.execute(&inv, work, call.dry_run)?;
             Ok(Success::of(done, effect))
         }
-        Kind::Delete => delete(opened, &inv, call.dry_run),
+        Kind::Delete => {
+            let root = opened.root().to_path_buf();
+            let held = RefCell::new(Some(opened));
+            let refuse = |e: CallError| match held.borrow_mut().take() {
+                Some(o) if !call.dry_run => o.refuse(&inv, e),
+                _ => e,
+            };
+            let out = delete(&root, &inv, call.dry_run, refuse);
+            drop(held);
+            out
+        }
         Kind::Catalog | Kind::List | Kind::Create => {
             unreachable!("not an operation on a project")
         }
     }
 }
 
+/// The operations a broken project still answers.
+pub const WITHOUT_MODEL: [&str; 6] = [
+    "project.status",
+    "project.restore",
+    "project.delete",
+    "ops.log",
+    "ops.verify",
+    "ops.replay",
+];
+
+/// An operation of [`WITHOUT_MODEL`] on a broken project; `broken` is why
+/// [`Store::open`] refused it.
+fn without_model(
+    op: &OpDef,
+    call: &Call,
+    env: &Env,
+    store: &Store,
+    broken: CallError,
+    ts: Timestamp,
+) -> Result<Success, CallError> {
+    let root = store.root.clone();
+    let args = (op.args)(&call.args).map_err(|e| e.into_call_error(op.name))?;
+    let effect = op.effect.strictest();
+    check_reason(op, call, effect)?;
+    let policy = Policy::load(&root).map_err(|d| {
+        gate_blocked(op, effect, "gates-json-invalid").data("detail", Value::from(d))
+    })?;
+    pass_gates(op, effect, &policy, env, &root, call.dry_run)?;
+    let mode = if effect == Effect::Read || call.dry_run {
+        LockMode::Shared
+    } else {
+        LockMode::Exclusive
+    };
+    let held = store.open_broken(mode)?;
+    let snapshots = crate::store::snapshot_numbers(&root.join("snapshots"))?;
+    let unread = |value: Value| Success {
+        seq: None,
+        effect,
+        value,
+        issues: Some(broken.issues.clone()),
+        stats: None,
+        model_hash: None,
+    };
+    match op.name {
+        "project.status" => Ok(unread(json!({
+            "stage": "broken",
+            "broken": {
+                "code": broken.code.as_str(),
+                "reason": broken.data.get("reason"),
+                "message": broken.message,
+            },
+            "snapshots": snapshots,
+            "last_seq": held.last.as_ref().map(|l| l.seq),
+        }))),
+        "project.delete" => {
+            let inv = invocation(op, call, env, &args, effect, &ts);
+            delete(held.root(), &inv, call.dry_run, |e| e)
+        }
+        "project.restore" => {
+            let seq = args["seq"].as_u64().unwrap_or(0);
+            let snap = crate::ops::read_snapshot(&root, seq)?;
+            let mut done = json!({"restored": seq, "snapshot": null,
+                                  "kept": crate::store::BROKEN_FILE});
+            if call.dry_run {
+                let mut s = unread(done);
+                s.model_hash = Some(snap.model_hash().map_err(|e| {
+                    CallError::new(CallCode::Internal, &[("reason", e.to_string())])
+                })?);
+                return Ok(s);
+            }
+            let inv = invocation(op, call, env, &args, effect, &ts);
+            let kept = root.join("project.json").exists();
+            if !kept {
+                done["kept"] = Value::Null;
+            }
+            let line = held.restore(&inv, snap)?;
+            Ok(Success {
+                seq: Some(line.seq),
+                effect,
+                value: done,
+                issues: None,
+                stats: None,
+                model_hash: Some(line.after),
+            })
+        }
+        _ => {
+            // The journal is read as it is; the identity of the project for `ops.replay`
+            // comes from its newest snapshot that reads.
+            let stand_in = snapshots
+                .iter()
+                .rev()
+                .find_map(|s| crate::ops::read_snapshot(&root, *s).ok())
+                .unwrap_or_else(|| {
+                    Project::new(
+                        Uuid::parse("00000000-0000-4000-8000-000000000000").expect("a uuid"),
+                        sikkatu_model::Title::parse("").expect("a title"),
+                        ts.clone(),
+                    )
+                });
+            let Kind::Read(f) = op.kind else {
+                unreachable!("ops.log, ops.verify and ops.replay read");
+            };
+            let calls = ModelCalls::off();
+            let ctx = OpCtx {
+                root: &root,
+                seq: held.last.as_ref().map_or(1, |l| l.seq + 1),
+                ts: ts.clone(),
+                dry_run: true,
+                replay: false,
+                llm: &calls,
+            };
+            Ok(unread(f(&stand_in, &args, &ctx)?))
+        }
+    }
+}
+
+/// The line of a call of `op` as the journal would record it.
+fn invocation(
+    op: &OpDef,
+    call: &Call,
+    env: &Env,
+    args: &Value,
+    effect: Effect,
+    ts: &Timestamp,
+) -> Invocation {
+    Invocation {
+        op: op.name.to_string(),
+        args: args.clone(),
+        actor: env.actor,
+        channel: env.channel,
+        effect,
+        ts: ts.clone(),
+        reason: call.reason.clone(),
+        llm: Vec::new(),
+    }
+}
+
 /// The model of a call of `op` on the project `root`: off for an operation that does
 /// not call it; otherwise the mode of the call, of the launch, of
 /// `inputs/local/llm.json`, or off. A dry run cannot reach a live model
-/// (`dry-run-live`). Refused before the project is opened, so not journaled.
+/// (`dry-run-live`), and a broken `inputs/local/llm.json` reaches no model: both are
+/// said when the operation asks the model (PR 3.10), so the facts of an agent or a plan
+/// that asks nothing go through. A mode that does not parse is refused at once.
 fn model_calls(op: &OpDef, call: &Call, env: &Env, root: &Path) -> Result<ModelCalls, CallError> {
     if op.llm == LlmUse::None {
         return Ok(ModelCalls::off());
@@ -577,18 +743,27 @@ fn model_calls(op: &OpDef, call: &Call, env: &Env, root: &Path) -> Result<ModelC
         Some(s) => Some(LlmMode::parse(s).ok_or_else(|| bad_request("llm-invalid"))?),
         None => env.llm.clone(),
     };
-    let mode = resolve_mode(given.as_ref(), root)?;
-    if call.dry_run && mode == LlmMode::Live {
-        return Err(bad_request("dry-run-live"));
-    }
-    Ok(ModelCalls::new(mode, root, env.clock).keeping(!call.dry_run))
+    let calls = match resolve_mode(given.as_ref(), root) {
+        Ok(LlmMode::Live) if call.dry_run => {
+            ModelCalls::refusing(LlmMode::Live, root, env.clock, bad_request("dry-run-live"))
+        }
+        Ok(mode) => ModelCalls::new(mode, root, env.clock),
+        Err(e) => ModelCalls::refusing(LlmMode::Live, root, env.clock, e),
+    };
+    Ok(calls.keeping(!call.dry_run))
 }
 
 /// `project.delete`: removes the project directory, journal included, while holding its
 /// lock. A directory holding anything that is not the project's is refused
 /// (`op-failed`): the files of the user are not removed by an operation.
-fn delete(opened: Opened, inv: &Invocation, dry_run: bool) -> Result<Success, CallError> {
-    let root = opened.root().to_path_buf();
+/// `refuse` journals a refusal where the project can take a line.
+fn delete(
+    root: &Path,
+    inv: &Invocation,
+    dry_run: bool,
+    refuse: impl FnOnce(CallError) -> CallError,
+) -> Result<Success, CallError> {
+    let root = root.to_path_buf();
     let (ours, foreign) = project_entries(&root)?;
     if !foreign.is_empty() {
         let e = crate::ops::op_failed(
@@ -597,7 +772,7 @@ fn delete(opened: Opened, inv: &Invocation, dry_run: bool) -> Result<Success, Ca
             &[("entries", foreign.join(", "))],
         )
         .data("entries", json!(foreign));
-        return Err(if dry_run { e } else { opened.refuse(inv, e) });
+        return Err(refuse(e));
     }
     if failpoint("op-panic") {
         panic!("failpoint op-panic");
@@ -606,7 +781,6 @@ fn delete(opened: Opened, inv: &Invocation, dry_run: bool) -> Result<Success, Ca
         fs::remove_dir_all(&root)
             .map_err(|e| CallError::new(CallCode::Internal, &[("reason", e.to_string())]))?;
     }
-    drop(opened);
     Ok(Success {
         seq: None,
         effect: Effect::Irreversible,

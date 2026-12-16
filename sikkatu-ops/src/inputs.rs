@@ -500,6 +500,9 @@ fn geology_read(_model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value
     if *ctx.llm.mode() == LlmMode::Off {
         return Err(call_error(op, LlmError::Off));
     }
+    // Why the model cannot answer (a live model in a dry run, a broken llm.json) is
+    // said before the pages are read and drawn.
+    ctx.llm.ready()?;
     let bytes = load(op, ctx, a.file.as_deref(), a.blob.as_ref(), PDF_MAX)?;
     let file = file_name(a.file.as_deref(), a.blob.as_ref());
     let bad = |e: pdf::PdfError| op_failed(op, "pdf-invalid", &[("detail", e.0)]);

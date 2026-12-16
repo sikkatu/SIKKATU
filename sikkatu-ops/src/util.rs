@@ -43,9 +43,11 @@ pub fn timestamp_from_unix(secs: u64) -> Timestamp {
 }
 
 /// The crash point named by `SIKKATU_FAILPOINT`, read at every check: a test sets it
-/// for the child process it means to crash.
+/// for the child process it means to crash. Only a build with `debug_assertions` (the
+/// tests, a debug build) reads it: a released binary cannot be cut short by the
+/// environment.
 pub fn failpoint(name: &str) -> bool {
-    std::env::var("SIKKATU_FAILPOINT").as_deref() == Ok(name)
+    cfg!(debug_assertions) && std::env::var("SIKKATU_FAILPOINT").as_deref() == Ok(name)
 }
 
 /// Ends the process at once, as a power cut would: no destructors, no flushing.

@@ -135,14 +135,10 @@ fn full_project(dir: &Path) {
     Store::create(dir, &house_a()).unwrap();
     let r = dispatch(&call("model.summary", json!({}), dir), &user());
     assert!(r.ok, "{}", r.to_json());
-    let r = dispatch(
-        &with_reason(
-            call("snapshots.purge", json!({"keep": 20}), dir),
-            "first snapshot",
-        ),
-        &env(Actor::User, Some(&Yes)),
-    );
-    assert!(r.ok, "{}", r.to_json());
+    // The snapshot of the model as line 1 found it, as a change would have left it (a
+    // change of the model is what takes snapshots since PR 3.10).
+    fs::create_dir_all(dir.join("snapshots")).unwrap();
+    fs::copy(dir.join("project.json"), dir.join("snapshots/1.json")).unwrap();
     let local = dir.join("inputs/local");
     fs::create_dir_all(&local).unwrap();
     fs::write(local.join("gates.json"), br#"{"agent": {"read": "allow"}}"#).unwrap();
@@ -310,7 +306,11 @@ fn add_level(m: &mut Project, _: &Value, ctx: &OpCtx) -> Result<Value, sikkatu_o
     Ok(json!({"level": n}))
 }
 
-fn ask(_: &Project, _: &Value, _: &OpCtx) -> Result<Value, sikkatu_ops::CallError> {
+/// Asks the model when `{"ask": true}`: no more than whether it can answer.
+fn ask(_: &Project, args: &Value, ctx: &OpCtx) -> Result<Value, sikkatu_ops::CallError> {
+    if args["ask"] == true {
+        ctx.llm.ready()?;
+    }
     Ok(Value::Null)
 }
 
@@ -395,10 +395,10 @@ mod gates {
         let r = dispatch_with(&reg, &call("probe.level", json!({}), &dir), &agent());
         assert!(r.ok, "{}", r.to_json());
         assert_eq!(r.effect, Some(Effect::Additive));
-        assert!(
-            !dir.join("snapshots").exists(),
-            "no snapshot for an additive call"
-        );
+        // PR 3.10: a change of any effect takes its snapshot.
+        assert!(dir
+            .join(format!("snapshots/{}.json", r.seq.unwrap()))
+            .exists());
         // Now destructive: a reason is required, and a snapshot is taken.
         let r = dispatch_with(&reg, &call("probe.level", json!({}), &dir), &agent());
         assert_eq!(code(&r), "bad-args", "{}", r.to_json());
@@ -497,11 +497,7 @@ mod gates {
             br#"{"agent": {"destructive": "confirm"}}"#,
         )
         .unwrap();
-        let seq = lines(&dir)
-            .iter()
-            .find(|l| l.op == "snapshots.purge")
-            .unwrap()
-            .seq;
+        let seq = 1;
         let restore = with_reason(call("project.restore", json!({"seq": seq}), &dir), "back");
         let r = dispatch(&restore, &agent());
         assert_eq!(
@@ -654,6 +650,7 @@ fn every_call_code_has_mapping() {
         .as_object_mut()
         .unwrap()
         .remove("origin");
+    fs::create_dir_all(p.join("snapshots")).unwrap();
     fs::write(p.join("snapshots/77.json"), broken.to_string()).unwrap();
     see(
         dispatch(
@@ -704,6 +701,8 @@ fn every_call_code_has_mapping() {
         hash: None,
     };
     Journal::new(&torn).append(line, Some(1)).unwrap();
+    // The commit mark of line 1: a crash, not a hand copy.
+    fs::write(torn.join(".commit"), "1").unwrap();
     see(
         dispatch(&call("model.summary", json!({}), &torn), &user()),
         "project-out-of-sync",
@@ -1241,9 +1240,10 @@ fn envelope_refusals() {
         (code(&r), reason(&r)),
         ("bad-args", json!("reason-too-long"))
     );
-    // A dry run of an operation that calls the model is refused while the model is live.
+    // A dry run that asks the model is refused while the model is live; one that does
+    // not ask it goes through (PR 3.10: the refusal comes with the request).
     let reg = probe_registry();
-    let mut ask = call("probe.ask", json!({}), &dir);
+    let mut ask = call("probe.ask", json!({"ask": true}), &dir);
     ask.dry_run = true;
     ask.llm = Some("live".into());
     let live = dispatch_with(&reg, &ask, &user());
@@ -1251,6 +1251,10 @@ fn envelope_refusals() {
         (code(&live), reason(&live)),
         ("bad-request", json!("dry-run-live"))
     );
+    let mut quiet = call("probe.ask", json!({}), &dir);
+    quiet.dry_run = true;
+    quiet.llm = Some("live".into());
+    assert!(dispatch_with(&reg, &quiet, &user()).ok);
     ask.llm = Some("off".into());
     assert!(dispatch_with(&reg, &ask, &user()).ok);
     // None of these opened the project, except the last, which is journaled.

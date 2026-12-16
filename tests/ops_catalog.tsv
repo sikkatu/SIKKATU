@@ -6,7 +6,7 @@ project.status	read	none	yes	3
 project.restore	destructive	none	yes	2
 project.fork	additive	none	yes	7
 project.delete	irreversible	none	no	2
-runs.purge	irreversible	none	no	4
+runs.purge	irreversible	none	no	3
 snapshots.purge	irreversible	none	no	2
 ops.log	read	none	yes	2
 ops.verify	read	none	yes	2

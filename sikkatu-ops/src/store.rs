@@ -12,24 +12,33 @@
 //! 4. an `error` the model did not have before rolls back: the model stays, the
 //!    journal gets a `rolled-back` line with the counts of the findings of the copy
 //!    (errors already there, say after a hand edit, do not block a change that adds
-//!    none);
-//! 5. otherwise commit, as two writes in this order: the journal line (`sync_data`),
-//!    then `project.json` through a temporary file (`sync_all`, rename, `sync_all` of
-//!    the directory).
+//!    none); so does a copy that, written out, would not read back as a model
+//!    (`model-unreadable`, PR 3.10): `project.json` never holds what cannot be opened;
+//! 5. otherwise commit: the model as it was goes to `snapshots/<seq>.json`, then the
+//!    mark [`COMMIT_MARK`] with the number of the line, the journal line (`sync_data`),
+//!    `project.json` through a temporary file (`sync_all`, rename, `sync_all` of the
+//!    directory), and the mark is taken away.
 //!
 //! `meta.updated_at` moves to the time of the call only on a line that changed the
-//! model. Before a `destructive` or `irreversible` call the model is copied into
-//! `snapshots/<seq>.json`; the last [`SNAPSHOTS_KEPT`] copies are kept.
+//! model. Only such a line takes a snapshot, of any effect, and not when the model is
+//! the same as the newest snapshot; the last [`SNAPSHOTS_KEPT`] are kept (PR 3.10: a
+//! refused or rolled-back call takes none, so failures do not push good states out).
 //!
 //! Opening a directory repairs what a crash can leave:
 //! * a torn last journal line goes to `ops.jsonl.torn`;
-//! * a model equal to `before` of the last line (a crash between the two writes of a
-//!   commit): the line is repeated through [`Replay`], and when the result is the
-//!   line's `after` the file is written; otherwise the project does not open
-//!   (`project-out-of-sync` with `data.seq`);
-//! * a model equal to neither (a hand edit, or a project that has elements but no
-//!   journal): before the next call the line `project.external_edit` is written; it
-//!   gives every element without `origin` its number and the rule `external`.
+//! * a model equal to `before` of the last line while the mark names that line (a
+//!   crash between the two writes of a commit): the line is repeated through
+//!   [`Replay`], and when the result is the line's `after` the file is written;
+//!   otherwise the project does not open (`project-out-of-sync` with `data.seq`);
+//! * a model equal to neither, or equal to `before` without the mark (a hand edit, a
+//!   snapshot copied back by hand, or a project that has elements but no journal):
+//!   before the next call the line `project.external_edit` is written (actor
+//!   `external`, channel `file`); it gives every element without `origin` its number
+//!   and the rule `external`.
+//!
+//! A `project.json` that does not read as a model, or one the journal cannot be
+//! brought back to, is a broken project: [`Store::open_broken`] holds it for the few
+//! operations that work without the model (`dispatch`).
 //!
 //! [`Store::open`] does the locking and the repairs and hands back an [`Opened`]
 //! project: `dispatch` validates the arguments, works out the effect from the model and
@@ -58,6 +67,14 @@ pub const SNAPSHOTS_KEPT: usize = 20;
 
 /// The name of the line that records a hand edit.
 pub const EXTERNAL_EDIT: &str = "project.external_edit";
+
+/// The file that says a commit is under way: the number of its journal line. A crash
+/// between the line and `project.json` leaves it behind; a hand copy of an older model
+/// does not, so the two are told apart.
+pub const COMMIT_MARK: &str = ".commit";
+
+/// Where `project.restore` keeps a `project.json` that did not read as a model.
+pub const BROKEN_FILE: &str = "project.json.broken";
 
 /// A call as the journal records it: the operation with its arguments in full form, who
 /// made it, how it came in, its effect and its time.
@@ -271,7 +288,7 @@ impl<'a> Store<'a> {
     /// elements gets its `project.external_edit` line with the first call. A directory
     /// that already holds a project is refused (`bad-request`).
     pub fn create(root: &Path, project: &Project) -> Result<(), CallError> {
-        if root.join("project.json").exists() || root.join("ops.jsonl").exists() {
+        if crate::lock::is_project(root) {
             return Err(CallError::with_reason(
                 CallCode::BadRequest,
                 "project-exists",
@@ -348,7 +365,11 @@ impl<'a> Store<'a> {
                 model,
                 last: Some(line),
             },
-            Some(line) if line.before == h && line.before != line.after => {
+            Some(line)
+                if line.before == h
+                    && line.before != line.after
+                    && self.commit_mark() == Some(line.seq) =>
+            {
                 State::Crash { model, line }
             }
             Some(line) => State::External {
@@ -381,6 +402,7 @@ impl<'a> Store<'a> {
                         return Err(out_of_sync(line.seq, "replay-mismatch"));
                     }
                     self.write_model(&model)?;
+                    self.clear_commit()?;
                     repairs.replayed = Some(line.seq);
                 }
                 State::Consistent { .. } | State::External { .. } => return Ok(()),
@@ -404,26 +426,49 @@ impl<'a> Store<'a> {
 
     fn write_model(&self, model: &Project) -> Result<(), CallError> {
         let text = model.to_canonical_json().map_err(internal)?;
+        self.write_text(&text)
+    }
+
+    fn write_text(&self, text: &str) -> Result<(), CallError> {
         write_durable(&self.project_path(), text.as_bytes()).map_err(io_error)
     }
 
-    /// Copies the model into `snapshots/<seq>.json` and drops all but the last copies.
-    fn snapshot(&self, model: &Project, seq: u64) -> Result<(), CallError> {
+    /// The number the commit mark names, if there is one.
+    fn commit_mark(&self) -> Option<u64> {
+        fs::read_to_string(self.root.join(COMMIT_MARK))
+            .ok()?
+            .trim()
+            .parse()
+            .ok()
+    }
+
+    fn mark_commit(&self, seq: u64) -> Result<(), CallError> {
+        write_durable(&self.root.join(COMMIT_MARK), seq.to_string().as_bytes()).map_err(io_error)
+    }
+
+    fn clear_commit(&self) -> Result<(), CallError> {
+        match fs::remove_file(self.root.join(COMMIT_MARK)) {
+            Ok(()) => Ok(()),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
+            Err(e) => Err(io_error(e)),
+        }
+    }
+
+    /// Copies the model (as `text`) into `snapshots/<seq>.json`, unless the newest
+    /// snapshot holds the same, and drops all but the last [`SNAPSHOTS_KEPT`].
+    fn snapshot(&self, text: &str, seq: u64) -> Result<(), CallError> {
         let dir = self.root.join("snapshots");
         fs::create_dir_all(&dir).map_err(io_error)?;
-        let text = model.to_canonical_json().map_err(internal)?;
+        let mut kept = snapshot_numbers(&dir)?;
+        let newest = kept.last().map(|s| dir.join(format!("{s}.json")));
+        if newest.is_some_and(|p| fs::read(p).is_ok_and(|b| b == text.as_bytes())) {
+            return Ok(());
+        }
         write_durable(&dir.join(format!("{seq}.json")), text.as_bytes()).map_err(io_error)?;
-        let mut kept: Vec<u64> = fs::read_dir(&dir)
-            .map_err(io_error)?
-            .filter_map(Result::ok)
-            .filter_map(|e| {
-                e.file_name()
-                    .to_str()
-                    .and_then(|n| n.strip_suffix(".json"))
-                    .and_then(|n| n.parse().ok())
-            })
-            .collect();
-        kept.sort_unstable();
+        if !kept.contains(&seq) {
+            kept.push(seq);
+            kept.sort_unstable();
+        }
         let extra = kept.len().saturating_sub(SNAPSHOTS_KEPT);
         for s in &kept[..extra] {
             fs::remove_file(dir.join(format!("{s}.json"))).map_err(io_error)?;
@@ -449,8 +494,8 @@ impl<'a> Store<'a> {
             ts: ts.clone(),
             op: EXTERNAL_EDIT.into(),
             args: Value::Object(Map::new()),
-            actor: Actor::User,
-            channel: Channel::Cli,
+            actor: Actor::External,
+            channel: Channel::File,
             effect: Effect::Destructive,
             before,
             after,
@@ -524,11 +569,33 @@ impl<'a> Store<'a> {
             }
             State::Torn | State::Crash { .. } => return Err(internal("repair did not finish")),
         };
+        if record && held.mode == LockMode::Exclusive {
+            // No commit is under way while the project is held alone: a mark left by a
+            // crash after `project.json` was written says nothing any more.
+            self.clear_commit()?;
+        }
         Ok(Opened {
             store: self,
             _held: held,
             model,
             last,
+        })
+    }
+
+    /// Holds a broken project (one [`Store::open`] refused with `project-json-invalid`
+    /// or `project-out-of-sync`) under its lock in `mode`, with the last journal line,
+    /// for the operations that work without the model.
+    pub fn open_broken(&self, mode: LockMode) -> Result<BrokenProject<'_, 'a>, CallError> {
+        let held = lock_project(&self.root, mode)?;
+        let j = self.journal();
+        let tail = {
+            let mut l = j.lock()?;
+            j.tail(&mut l)?
+        };
+        Ok(BrokenProject {
+            store: self,
+            _held: held,
+            last: tail.last,
         })
     }
 
@@ -551,6 +618,26 @@ impl<'a> Store<'a> {
     }
 }
 
+/// The numbers of the snapshots in `dir`, in order.
+pub fn snapshot_numbers(dir: &Path) -> Result<Vec<u64>, CallError> {
+    let entries = match fs::read_dir(dir) {
+        Ok(e) => e,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(e) => return Err(io_error(e)),
+    };
+    let mut kept: Vec<u64> = entries
+        .filter_map(Result::ok)
+        .filter_map(|e| {
+            e.file_name()
+                .to_str()
+                .and_then(|n| n.strip_suffix(".json"))
+                .and_then(|n| n.parse().ok())
+        })
+        .collect();
+    kept.sort_unstable();
+    Ok(kept)
+}
+
 /// Gives every element without `origin` the origin `external` of line `seq` and moves
 /// `meta.updated_at`: what the line `project.external_edit` does to a hand-edited model.
 fn adopt_external(model: &mut Project, seq: u64, ts: &Timestamp) {
@@ -560,6 +647,58 @@ fn adopt_external(model: &mut Project, seq: u64, ts: &Timestamp) {
         }
     });
     model.meta.updated_at = ts.clone();
+}
+
+/// Whether `e`, the refusal of [`Store::open`], says the project is broken: its
+/// `project.json` does not read as a model, or is missing, or the journal cannot be
+/// brought back to it.
+pub fn is_broken(e: &CallError) -> bool {
+    e.code == CallCode::ProjectOutOfSync
+        || (e.code == CallCode::OpFailed && e.data["reason"] == "project-json-invalid")
+}
+
+/// A broken project held under its lock: the last line of its journal, no model.
+pub struct BrokenProject<'s, 'a> {
+    store: &'s Store<'a>,
+    _held: Held,
+    /// The last line of the journal.
+    pub last: Option<Line>,
+}
+
+impl BrokenProject<'_, '_> {
+    /// The project directory.
+    pub fn root(&self) -> &Path {
+        &self.store.root
+    }
+
+    /// Makes `snapshot` the project: the file that did not read goes to [`BROKEN_FILE`],
+    /// the line of `call` goes on from the last line of the journal (whatever was in
+    /// `project.json` after it is not known, so the line has no `delta`), and the
+    /// model is written. Returns the line.
+    pub fn restore(&self, call: &Invocation, mut snapshot: Project) -> Result<Line, CallError> {
+        let store = self.store;
+        let path = store.project_path();
+        if path.exists() {
+            fs::rename(&path, store.root.join(BROKEN_FILE)).map_err(io_error)?;
+        }
+        let before = self
+            .last
+            .as_ref()
+            .map_or_else(zero_hash, |l| l.after.clone());
+        snapshot.meta.updated_at = call.ts.clone();
+        let after = hash(&snapshot)?;
+        let issues = (store.checks)(&snapshot);
+        let seq = self.last.as_ref().map_or(1, |l| l.seq + 1);
+        let mut line = line_of(call, &before, &after, "ok");
+        line.issues = counts(&issues);
+        line.stats = stats(&snapshot);
+        line.delta = None;
+        store.mark_commit(seq)?;
+        let line = store.journal().append(line, Some(seq))?;
+        store.write_model(&snapshot)?;
+        store.clear_commit()?;
+        Ok(line)
+    }
 }
 
 /// A project opened under its lock, ready for one call.
@@ -652,9 +791,6 @@ impl Opened<'_, '_> {
                 }
             }
             Work::Write(f) => {
-                if !dry_run && matches!(call.effect, Effect::Destructive | Effect::Irreversible) {
-                    store.snapshot(&model, ctx.seq)?;
-                }
                 let mut candidate = model.clone();
                 let value = match f(&mut candidate, &ctx) {
                     Ok(v) => v,
@@ -688,6 +824,25 @@ impl Opened<'_, '_> {
                 let changed = touch(&mut candidate, &before, &call.ts)?;
                 let after = hash(&candidate)?;
                 let elements = stats(&candidate).elements;
+                // What is written must open again: the same reading as `load`.
+                let text = candidate.to_canonical_json().map_err(internal)?;
+                if let Err(issue) = from_json_str(&text) {
+                    let code = CallCode::RolledBack;
+                    let mut e = CallError::with_reason(
+                        code,
+                        "model-unreadable",
+                        &[("op", call.op.clone())],
+                    )
+                    .issues(vec![issue]);
+                    if !dry_run {
+                        let mut line =
+                            with_keys(line_of(call, &before, &before, code.as_str()), &ctx);
+                        line.issues = counts(&(store.checks)(&model));
+                        line.stats = stats(&model);
+                        e.seq = Some(journal.append(line, Some(ctx.seq))?.seq);
+                    }
+                    return Err(e);
+                }
                 if dry_run {
                     return Ok(Done {
                         seq: None,
@@ -702,9 +857,15 @@ impl Opened<'_, '_> {
                 line.issues = counts(&issues);
                 line.stats = stats(&candidate);
                 line.delta = Some(delta(&model, &candidate).map_err(internal)?);
+                if changed {
+                    let was = model.to_canonical_json().map_err(internal)?;
+                    store.snapshot(&was, ctx.seq)?;
+                    store.mark_commit(ctx.seq)?;
+                }
                 let l = journal.append(line, Some(ctx.seq))?;
                 if changed {
-                    store.write_model(&candidate)?;
+                    store.write_text(&text)?;
+                    store.clear_commit()?;
                 }
                 Ok(Done {
                     seq: Some(l.seq),

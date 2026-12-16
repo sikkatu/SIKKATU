@@ -41,7 +41,7 @@ branches, pull requests or issues.
 
 ## Checks before handing a patch over
 
-The same as CI (`.github/workflows/ci.yml`; no Python in CI):
+The job `test` of CI (`.github/workflows/ci.yml`; no Python in CI), in its order:
 
 ```
 cargo build --workspace --locked
@@ -50,10 +50,23 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 SIKKATU_FAILPOINT=after-log-append cargo test -p sikkatu-ops --locked crash_recovery
 SIKKATU_FAILPOINT=during-log-append cargo test -p sikkatu-ops --locked torn_tail
+SIKKATU_FAILPOINT=during-out-swap cargo test -p sikkatu-ops --locked export_swap_crash
 cargo xtask schema --check
+cargo xtask refs-check
+cargo xtask verify-golden
+cargo xtask ifc-golden
+cargo xtask brief-golden
+cargo xtask plan-golden
+cargo xtask chat-golden
+cargo xtask sketch-golden
+cargo xtask geology-golden
 cargo xtask refs-check --pr N.M
-cargo deny check licenses sources
 ```
+
+The other jobs: `cargo deny check licenses sources`; each spike under `spikes/` with its
+own `cargo test --release --locked`; and `cad-lib`, the core of SikkatuCAD on x86_64 and
+arm64 (`cargo clippy -p sikkatu-verify --features cad-lib --all-targets --locked -- -D
+warnings`, `cargo test -p sikkatu-verify --features cad-lib --locked cad_`).
 
 Apply the patch to a fresh clone of `main` with `git am` and run them there: that is what
 the maintainer will do.
@@ -72,7 +85,7 @@ the maintainer will do.
 
 `docs/PROJECT_STATUS.md`, `docs/PROJECT_STATUS.ru.md` and `docs/PROJECT_STATUS.zh-CN.md`
 change together, in the status commits only. A completed row counts 1 and a row in
-progress 0.25. There are 72 rows, by phase 6, 4, 6, 7, 7, 8, 10, 10 and 14. A phase shows a
+progress 0.25. There are 81 rows, by phase 6, 4, 6, 16, 7, 8, 10, 10 and 14. A phase shows a
 whole percent; the overall figure shows one decimal. Each figure is worked out again from
 the whole table, never by adding to the last figure.
 

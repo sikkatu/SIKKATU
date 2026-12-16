@@ -608,6 +608,84 @@ fn check_ranges(p: &Project, out: &mut Vec<Issue>) {
             ));
         }
     }
+    // Depths go down from the ground: a borehole has a bottom, the water is between the
+    // ground and it, samples and layers are below the ground (PR 3.10; a sample below
+    // the bottom is the warning `sample-outside`, samples out of order the finding
+    // `geology-depth-order`, not errors of the model).
+    for (i, b) in p.geology.boreholes.iter().enumerate() {
+        let id = [b.id.as_str()];
+        let at = |f: String| format!("/geology/boreholes/{i}{f}");
+        if b.end_mm.0 <= 0 {
+            out.push(schema(
+                &id,
+                &at("/end_mm".into()),
+                "a borehole goes below the ground",
+            ));
+        }
+        if b.gwt_depth_mm.is_some_and(|w| w.0 < 0 || w.0 > b.end_mm.0) {
+            out.push(schema(
+                &id,
+                &at("/gwt_depth_mm".into()),
+                "the water is found between the ground and the bottom of the borehole",
+            ));
+        }
+        for (j, s) in b.samples.iter().enumerate() {
+            // The order of the depths is the finding `geology-depth-order`.
+            if s.from_mm.0 < 0 {
+                out.push(schema(
+                    &id,
+                    &at(format!("/samples/{j}/from_mm")),
+                    "a sample is taken below the ground",
+                ));
+            }
+        }
+        for (j, l) in b.layers.iter().enumerate() {
+            if l.top_mm.0 < 0 || l.bottom_mm.0 <= l.top_mm.0 {
+                out.push(schema(
+                    &id,
+                    &at(format!("/layers/{j}")),
+                    "a layer lies below the ground, its top above its bottom",
+                ));
+            }
+        }
+    }
+    // The brief within what a reply can state (PR 3.10; the words are held to the limits
+    // of `data/brief_limits.json` when they are read; the storeys are checked above).
+    if let Some(b) = &p.brief.budget {
+        if b.value.total.is_some_and(|t| t.0.is_nan() || t.0 <= 0.0) {
+            out.push(schema(
+                &[],
+                "/brief/budget/value/total",
+                "a budget is above 0",
+            ));
+        }
+    }
+    if let Some(r) = &p.brief.roof {
+        if r.value
+            .slope_deg
+            .is_some_and(|s| !(0.0..90.0).contains(&s.0))
+        {
+            out.push(schema(
+                &[],
+                "/brief/roof/value/slope_deg",
+                "slope is 0 to below 90 degrees",
+            ));
+        }
+    }
+    for (i, r) in p.brief.program.iter().enumerate() {
+        let a = &r.area_m2.value;
+        if [a.min.0, a.target.0, a.max.0]
+            .iter()
+            .any(|v| !(*v > 0.0 && *v <= 2000.0))
+        {
+            let at = format!("/brief/program/{i}/area_m2/value");
+            out.push(schema(
+                &[r.id.as_str()],
+                &at,
+                "a room is above 0 and at most 2000 m2",
+            ));
+        }
+    }
     for (i, b) in p.geology.boreholes.iter().enumerate() {
         let lat_bad = b.lat.is_some_and(|v| !(-90.0..=90.0).contains(&v.0));
         let lon_bad = b.lon.is_some_and(|v| !(-180.0..=180.0).contains(&v.0));
@@ -1092,5 +1170,44 @@ mod tests {
     fn tolerances_load() {
         let t = tolerances();
         assert_eq!((t.overlap_mm, t.closure_mm), (1, 50));
+    }
+
+    /// PR 3.10: depths go down from the ground, and the brief is within what a reply can
+    /// state; what an outside file or agent put past that is an error of the model.
+    #[test]
+    fn depths_and_the_brief_are_where_they_can_be() {
+        let mut v = serde_json::to_value(empty()).unwrap();
+        let sample = |from: i64, to: i64| {
+            serde_json::json!({"from_mm": from, "to_mm": to, "method": "ss", "uscs": "CL",
+                               "n": 10, "src": {"page": 1}})
+        };
+        v["geology"]["boreholes"] = serde_json::json!([{
+            "id": "bh-1", "x_mm": 0, "y_mm": 0, "ground_z_mm": 0, "end_mm": 6000,
+            "gwt_depth_mm": 7000,
+            "samples": [sample(-500, 0), sample(1000, 1450)],
+            "origin": {"op": 1, "rule": "user"}
+        }]);
+        v["brief"]["levels_count"] =
+            serde_json::json!({"value": 9, "source": {"kind": "default", "rule": "r"}});
+        v["meta"]["next_id"] = serde_json::json!({"bh": 2});
+        let p: Project = crate::from_value(&v).unwrap();
+        let at: Vec<String> = validate(&p)
+            .into_iter()
+            .filter(|i| i.code == Code::SchemaInvalid)
+            .map(|i| {
+                i.data.as_ref().unwrap()["path"]
+                    .as_str()
+                    .unwrap_or("")
+                    .to_string()
+            })
+            .collect();
+        assert_eq!(
+            at,
+            [
+                "/brief/levels_count/value",
+                "/geology/boreholes/0/gwt_depth_mm",
+                "/geology/boreholes/0/samples/0/from_mm",
+            ]
+        );
     }
 }

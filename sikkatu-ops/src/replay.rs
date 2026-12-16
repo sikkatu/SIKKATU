@@ -146,6 +146,12 @@ pub fn ops_replay(model: &Project, args: &Value, ctx: &OpCtx) -> Result<Value, C
             stopped = json!({"seq": line.seq, "reason": "external-edit"});
             break;
         }
+        // A restore of a broken project (PR 3.10): what `project.json` held before it
+        // is not known, so the replay cannot go through it.
+        if line.op == "project.restore" && line.delta.is_none() {
+            stopped = json!({"seq": line.seq, "reason": "broken-restore"});
+            break;
+        }
         let before = hash(&m)?;
         if before != line.before {
             let reason = if checked == 0 {

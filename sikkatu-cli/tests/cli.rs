@@ -662,4 +662,12 @@ fn chat_with_input_gives_the_transcript() {
         None,
     );
     assert_ne!(code, 0, "{out}");
+    // PR 3.10: a broken inputs/local/llm.json is named, not taken for "no model".
+    let x = d.path().join("x");
+    fs::create_dir_all(x.join("inputs/local")).unwrap();
+    fs::write(x.join("inputs/local/llm.json"), "{").unwrap();
+    let (code, out) = run(&["chat", "--project", path(&x)], &[], None);
+    assert_ne!(code, 0, "{out}");
+    assert!(out.contains("llm.json"), "{out}");
+    assert!(!out.contains("--llm live"), "{out}");
 }
