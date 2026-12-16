@@ -96,6 +96,7 @@ fn status_follows_the_project() {
     assert_eq!(closed[0]["op"], "plan.generate", "{closed}");
     assert!(names(&closed[0]["codes"]).contains(&"brief-missing-blocking".to_string()));
     assert!(!names(&s["gates"]["open"]).contains(&"plan.generate".to_string()));
+    assert_eq!(closed[1]["op"], "plan.from_sketch", "{closed}");
     for never in [
         "project.delete",
         "snapshots.purge",

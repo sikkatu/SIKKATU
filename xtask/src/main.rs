@@ -2,7 +2,7 @@
 //! `cargo xtask` — build and check commands for the Sikkatu workspace.
 //! `cargo xtask --help` lists the commands; each one is a module of the
 //! `xtask` library (`schema`, `tablet`, `refs`, `verify_golden`, `ifc_golden`,
-//! `cad_record`, `brief`, `plan`, `chat`).
+//! `cad_record`, `brief`, `plan`, `sketch`, `chat`).
 
 fn main() {
     let code = run(std::env::args().skip(1).collect());
@@ -27,6 +27,7 @@ fn run(args: Vec<String>) -> i32 {
         Some("llm-eval") => xtask::brief::eval(&rest),
         Some("plan-golden") => xtask::plan::golden(&rest),
         Some("plan-sheet") => xtask::plan::sheet(&rest),
+        Some("sketch-golden") => xtask::sketch::golden(&rest),
         Some("chat-golden") => xtask::chat::run(&rest),
         Some(other) => {
             eprintln!("xtask: unknown command {other:?}");
@@ -61,7 +62,10 @@ fn print_help() {
         "  plan-golden [bNN] [--update]\n                           the plans of b01-b06 (seed 1) against tests/plans/bNN.seed1.json"
     );
     println!(
-        "  plan-sheet bNN | --candidates FILE [--out FILE]\n                           the variants of a brief as one DXF (target/plan-sheet/bNN.dxf)"
+        "  plan-sheet bNN | --sketch pNN | --candidates FILE [--out FILE]\n                           the variants of a brief, or the plan of a sketch over it, as one DXF"
+    );
+    println!(
+        "  sketch-golden [pNN] [--update]\n                           the plans of p01-p03 from their sketches against tests/sketch/pNN.plan.json; p04, p05 refused"
     );
     println!(
         "  chat-golden [cNN] [--update] [--hand]\n                           the dialogues of tests/chat/ from their records against cNN.transcript.txt and cNN.expected.jsonl"

@@ -23,6 +23,7 @@ pub mod rng;
 pub mod roof;
 pub mod score;
 pub mod search;
+pub mod sketch;
 pub mod stairs;
 pub mod weights;
 pub mod zoning;
@@ -111,6 +112,12 @@ pub struct Candidate {
     pub grid: Vec<GridAxis>,
     pub lib: LibAdd,
     pub arch: Arch,
+    /// The plan from a sketch: what was moved or added, each line with its words.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub changes: Vec<sketch::Change>,
+    /// The plan from a sketch: the area of each room as drawn and in the model.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub areas: Vec<sketch::AreaRow>,
 }
 
 /// What [`generate`] gives.
@@ -615,6 +622,8 @@ fn variant(
             opening_types: placed.types,
         },
         arch: q.arch,
+        changes: Vec::new(),
+        areas: Vec::new(),
     };
     Raw {
         cand,

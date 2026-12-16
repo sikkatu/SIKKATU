@@ -8,8 +8,11 @@
 //!   `--llm off`. The summary is confirmed, `plan.generate {seed: 1}` runs, and
 //!   `runs/plan-<hash>/candidates.json` is compared with `tests/plans/bNN.seed1.json`
 //!   byte for byte. `--update` writes the files anew (not in CI).
-//! * `plan-sheet bNN | --candidates FILE [--out FILE]`: the variants of the brief `bNN`
-//!   (made as above) or of a `candidates.json` as one DXF in millimetres: a column per
+//! * `plan-sheet bNN | --sketch pNN | --candidates FILE [--out FILE]`: the variants of
+//!   the brief `bNN` (made as above), the plan of the sketch `pNN` (made as
+//!   `sketch-golden` makes it, the sketch drawn over each storey in red dashes and the
+//!   list of changes under the column) or of a `candidates.json` as one DXF in
+//!   millimetres: a column per
 //!   variant, its storeys one under another, each with its axes, walls, doors with their
 //!   swing, windows, stair, columns of the light frame, rooms with their names and
 //!   areas, the roof over the top storey; above each column the explanation of the
@@ -197,6 +200,7 @@ pub fn sheet(args: &[String]) -> i32 {
     let mut out: Option<PathBuf> = None;
     let mut file: Option<PathBuf> = None;
     let mut name: Option<String> = None;
+    let mut sketch: Option<String> = None;
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
@@ -209,17 +213,51 @@ pub fn sheet(args: &[String]) -> i32 {
                 }
                 i += 1;
             }
+            "--sketch" if i + 1 < args.len() => {
+                sketch = Some(args[i + 1].clone());
+                i += 1;
+            }
             a if !a.starts_with("--") && name.is_none() => name = Some(a.to_string()),
             a => {
                 eprintln!("plan-sheet: unexpected {a:?}");
-                eprintln!("usage: cargo xtask plan-sheet bNN | --candidates FILE [--out FILE]");
+                eprintln!(
+                    "usage: cargo xtask plan-sheet bNN | --sketch pNN | --candidates FILE [--out FILE]"
+                );
                 return 2;
             }
         }
         i += 1;
     }
-    let (label, bytes) = match (&name, &file) {
-        (Some(n), None) => {
+    let mut drawn: Option<sikkatu_brief::sketch::Sketch> = None;
+    let (label, bytes) = match (&name, &file, &sketch) {
+        (None, None, Some(n)) => {
+            let tmp = match TempDir::new("sheet") {
+                Ok(t) => t,
+                Err(e) => {
+                    eprintln!("plan-sheet: {e}");
+                    return 1;
+                }
+            };
+            let path = crate::workspace_root().join(format!("tests/sketch/{n}.dxf"));
+            match fs::read(&path)
+                .map_err(|e| format!("{}: {e}", path.display()))
+                .and_then(|b| sikkatu_brief::sketch::read(&b).map_err(|e| e.0))
+            {
+                Ok(s) => drawn = Some(s),
+                Err(e) => {
+                    eprintln!("plan-sheet: {e}");
+                    return 1;
+                }
+            }
+            match crate::sketch::plan_bytes(tmp.path(), n) {
+                Ok(b) => (n.clone(), b),
+                Err(e) => {
+                    eprintln!("plan-sheet: {e}");
+                    return 1;
+                }
+            }
+        }
+        (Some(n), None, None) => {
             let tmp = match TempDir::new("sheet") {
                 Ok(t) => t,
                 Err(e) => {
@@ -235,7 +273,7 @@ pub fn sheet(args: &[String]) -> i32 {
                 }
             }
         }
-        (None, Some(f)) => match fs::read(f) {
+        (None, Some(f), None) => match fs::read(f) {
             Ok(b) => ("candidates".to_string(), b),
             Err(e) => {
                 eprintln!("plan-sheet: {}: {e}", f.display());
@@ -243,7 +281,9 @@ pub fn sheet(args: &[String]) -> i32 {
             }
         },
         _ => {
-            eprintln!("usage: cargo xtask plan-sheet bNN | --candidates FILE [--out FILE]");
+            eprintln!(
+                "usage: cargo xtask plan-sheet bNN | --sketch pNN | --candidates FILE [--out FILE]"
+            );
             return 2;
         }
     };
@@ -254,7 +294,7 @@ pub fn sheet(args: &[String]) -> i32 {
             return 1;
         }
     };
-    let doc = match draw(&run, &label) {
+    let doc = match draw_over(&run, &label, drawn.as_ref()) {
         Ok(d) => d,
         Err(e) => {
             eprintln!("plan-sheet: {e}");
@@ -272,7 +312,17 @@ pub fn sheet(args: &[String]) -> i32 {
     match acadrust::DxfWriter::new(&doc).write_to_file(&path) {
         Ok(()) => {
             let n = run["candidates"].as_array().map_or(0, Vec::len);
-            println!("plan-sheet: wrote {} ({n} variants)", path.display());
+            if drawn.is_some() {
+                let changes = run["candidates"][0]["changes"]
+                    .as_array()
+                    .map_or(0, Vec::len);
+                println!(
+                    "plan-sheet: wrote {} (the plan over its sketch, {changes} changes)",
+                    path.display()
+                );
+            } else {
+                println!("plan-sheet: wrote {} ({n} variants)", path.display());
+            }
             0
         }
         Err(e) => {
@@ -300,7 +350,8 @@ const AXIS_MARK: f64 = 350.0;
 /// The mark of a column of the light frame.
 const COLUMN: f64 = 200.0;
 
-const LAYERS: [(&str, Color, &str); 9] = [
+const LAYERS: [(&str, Color, &str); 10] = [
+    ("SKETCH", Color::RED, LT_ROOF),
     ("AXIS", Color::MAGENTA, LT_AXIS),
     ("WALL", Color::WHITE, ""),
     ("WINDOW", Color::CYAN, ""),
@@ -527,6 +578,16 @@ impl<'a> Variant<'a> {
 
 /// The DXF of the variants of `run` (`candidates.json`).
 pub fn draw(run: &Value, label: &str) -> Result<CadDocument, String> {
+    draw_over(run, label, None)
+}
+
+/// [`draw`], with the sketch the plan was made from over each storey (red dashes) and
+/// the list of its changes under the column.
+pub fn draw_over(
+    run: &Value,
+    label: &str,
+    sketch: Option<&sikkatu_brief::sketch::Sketch>,
+) -> Result<CadDocument, String> {
     let texts = plan_texts();
     let word = |k: &str| texts.sheet.get(k).cloned().unwrap_or_default();
     let cands = run["candidates"].as_array().ok_or("no candidates")?;
@@ -538,14 +599,30 @@ pub fn draw(run: &Value, label: &str) -> Result<CadDocument, String> {
     let width = variants.iter().map(|v| size(v, 0)).fold(0.0, f64::max) + 2.0 * AXIS_OUT;
     let height = variants.iter().map(|v| size(v, 1)).fold(0.0, f64::max) + 2.0 * AXIS_OUT;
     let mut s = Sheet::new()?;
-    let title = fill(
-        &word("title"),
-        &[
-            ("name", label.to_string()),
-            ("seed", run["seed"].to_string()),
-            ("count", cands.len().to_string()),
-        ],
-    );
+    let title = match sketch {
+        None => fill(
+            &word("title"),
+            &[
+                ("name", label.to_string()),
+                ("seed", run["seed"].to_string()),
+                ("count", cands.len().to_string()),
+            ],
+        ),
+        Some(_) => fill(
+            &word("sketch_title"),
+            &[
+                ("name", label.to_string()),
+                (
+                    "count",
+                    cands
+                        .first()
+                        .and_then(|c| c["changes"].as_array())
+                        .map_or(0, Vec::len)
+                        .to_string(),
+                ),
+            ],
+        ),
+    };
     s.text(&title, [0.0, 0.0], 600.0, "TITLE");
     // The explanations wrapped to the width of a column; the storeys start under the
     // longest.
@@ -569,7 +646,8 @@ pub fn draw(run: &Value, label: &str) -> Result<CadDocument, String> {
         let frame = light_frame(&v.levels, &v.grid, &v.arch, &frame_rules());
         let top = v.levels.last().map(|l| l.id.clone());
         let mut y_top = first;
-        for l in &v.levels {
+        let storeys = sketch.map(|sk| sk.storeys()).unwrap_or_default();
+        for (li, l) in v.levels.iter().enumerate() {
             // The lower left corner of the outline of this storey on the sheet.
             let f = &v.c["footprint"];
             let base = [
@@ -597,6 +675,9 @@ pub fn draw(run: &Value, label: &str) -> Result<CadDocument, String> {
                 Some(&l.id) == top.as_ref(),
                 &word,
             );
+            if let (Some(sk), Some(&k)) = (sketch, storeys.get(li)) {
+                over(&mut s, sk, k, &at);
+            }
             y_top -= height + STOREY_GAP;
         }
         s.text(
@@ -605,8 +686,40 @@ pub fn draw(run: &Value, label: &str) -> Result<CadDocument, String> {
             400.0,
             "TITLE",
         );
+        if sketch.is_some() {
+            let mut y = y_top + STOREY_GAP - 2000.0;
+            s.text(&word("changes"), [ox, y], 350.0, "TITLE");
+            for ch in v.c["changes"].as_array().into_iter().flatten() {
+                for line in wrap(ch["text"].as_str().unwrap_or(""), width * 2.0, EXPLAIN_H) {
+                    y -= EXPLAIN_H * 1.5;
+                    s.text(&line, [ox, y], EXPLAIN_H, "TITLE");
+                }
+            }
+        }
     }
     Ok(s.doc)
+}
+
+/// The rooms, doors, windows and stairs of storey `k` of the sketch as drawn.
+fn over(
+    s: &mut Sheet,
+    sk: &sikkatu_brief::sketch::Sketch,
+    k: u8,
+    at: &dyn Fn([f64; 2]) -> [f64; 2],
+) {
+    let pt = |x: i64, y: i64| at([x as f64, y as f64]);
+    for c in sk
+        .rooms
+        .iter()
+        .chain(sk.stairs.iter())
+        .filter(|c| c.storey == k)
+    {
+        let pts: Vec<[f64; 2]> = c.pts.iter().map(|p| pt(p.x, p.y)).collect();
+        s.polyline(&pts, true, "SKETCH");
+    }
+    for o in sk.openings.iter().filter(|o| o.storey == k) {
+        s.line(pt(o.a.x, o.a.y), pt(o.b.x, o.b.y), "SKETCH");
+    }
 }
 
 /// One storey of a variant, placed by `at`.

@@ -746,6 +746,75 @@ fn render_plan(result: &Value, out: &mut String) {
     }
 }
 
+/// The plan from a sketch: the file of the run, its line, every change in words and the
+/// areas as drawn and in the plan.
+fn render_sketch_plan(result: &Value, out: &mut String) {
+    out.push_str(&text(
+        "sketch_run",
+        &[("file", result["file"].as_str().unwrap_or(""))],
+    ));
+    out.push('\n');
+    // Square metres as the texts write them: whole without a fraction, else with a comma.
+    let num = |v: &Value| {
+        let x = v.as_f64().unwrap_or(0.0);
+        let mut t = format!("{:.2}", (x * 100.0).round() / 100.0);
+        while t.contains('.') && (t.ends_with('0') || t.ends_with('.')) {
+            t.pop();
+        }
+        t.replace('.', ",")
+    };
+    for c in result["candidates"].as_array().into_iter().flatten() {
+        out.push_str(&text(
+            "plan_line",
+            &[
+                ("id", c["id"].as_str().unwrap_or("")),
+                ("explain", c["explain"].as_str().unwrap_or("")),
+            ],
+        ));
+        out.push('\n');
+        let changes = c["changes"].as_array().map_or(&[][..], Vec::as_slice);
+        if !changes.is_empty() {
+            out.push_str(&text(
+                "sketch_changes",
+                &[("n", &changes.len().to_string())],
+            ));
+            out.push('\n');
+            for ch in changes {
+                out.push_str(&text(
+                    "sketch_change",
+                    &[("text", ch["text"].as_str().unwrap_or(""))],
+                ));
+                out.push('\n');
+            }
+        }
+        let areas = c["areas"].as_array().map_or(&[][..], Vec::as_slice);
+        if !areas.is_empty() {
+            out.push_str(&text("sketch_areas", &[]));
+            out.push('\n');
+            for a in areas {
+                let name = a["name"].as_str().unwrap_or("").to_string();
+                let name = if name.is_empty() {
+                    a["id"].as_str().unwrap_or("").to_string()
+                } else {
+                    name
+                };
+                out.push_str(&text(
+                    "sketch_area",
+                    &[
+                        ("name", &name),
+                        ("storey", &a["storey"].to_string()),
+                        ("sketch", &num(&a["sketch_m2"])),
+                        ("model", &num(&a["model_m2"])),
+                        ("net", &num(&a["net_m2"])),
+                    ],
+                ));
+                out.push('\n');
+            }
+        }
+        render_issues(c["issues"].as_array().map_or(&[], Vec::as_slice), out);
+    }
+}
+
 fn names(v: &Value) -> String {
     v.as_array()
         .into_iter()
@@ -903,6 +972,8 @@ pub fn render(reply: &Reply) -> String {
             render_brief(op, result, &mut out);
         } else if op == "plan.generate" {
             render_plan(result, &mut out);
+        } else if op == "plan.from_sketch" {
+            render_sketch_plan(result, &mut out);
         } else if op == "project.status" {
             render_status(result, &mut out);
         } else if op == "project.list" {
@@ -1305,5 +1376,40 @@ mod tests {
         let lines: Vec<String> = rx.try_iter().collect();
         assert!(lines.len() >= 3, "{lines:?}");
         assert!(lines[0].contains("ops.log"));
+    }
+
+    #[test]
+    fn a_plan_of_a_sketch_is_told_with_its_changes_and_areas() {
+        let mut out = String::new();
+        render_sketch_plan(
+            &serde_json::json!({
+                "file": "runs/plan-000000000001/candidates.json",
+                "candidates": [{
+                    "id": "c1",
+                    "explain": "E",
+                    "changes": [{"text": "T1"}, {"text": "T2"}],
+                    "areas": [
+                        {"id": "spc-1", "name": "", "storey": 1,
+                         "sketch_m2": 27.29, "model_m2": 27, "net_m2": 25.456},
+                    ],
+                    "issues": [],
+                }],
+            }),
+            &mut out,
+        );
+        assert!(
+            out.contains("runs/plan-000000000001/candidates.json"),
+            "{out}"
+        );
+        assert!(
+            out.contains("(2)") && out.contains("    T1\n    T2\n"),
+            "{out}"
+        );
+        // A room without a name goes by its id, a fraction with a comma.
+        assert!(out.contains("    spc-1 ("), "{out}");
+        assert!(
+            out.ends_with(": 27,29 \u{2192} 27 \u{2192} 25,46\n"),
+            "{out}"
+        );
     }
 }

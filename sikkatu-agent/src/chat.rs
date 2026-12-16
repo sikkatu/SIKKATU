@@ -807,7 +807,7 @@ impl<'a> Chat<'a> {
                 if r.ok && r.effect != Some(sikkatu_ops::Effect::Read) {
                     seen = Seen::default();
                 }
-                if r.ok && c.op == "plan.generate" {
+                if r.ok && (c.op == "plan.generate" || c.op == "plan.from_sketch") {
                     last_run = r
                         .result
                         .as_ref()

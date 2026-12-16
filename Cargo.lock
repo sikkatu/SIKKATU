@@ -2855,6 +2855,7 @@ dependencies = [
  "libc",
  "serde_json",
  "sikkatu-agent",
+ "sikkatu-brief",
  "sikkatu-ifc",
  "sikkatu-model",
  "sikkatu-ops",

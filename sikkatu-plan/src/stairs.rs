@@ -119,35 +119,27 @@ fn place_rect(b: &Rect, start: StairStart, hand: StairHand, run: i64, across: i6
     }
 }
 
-/// The stairs of the plan of `p`, numbered from the counter of its model.
-pub fn place(p: &Project) -> Vec<Stair> {
-    let order = levels_in_order(p);
-    if order.len() < 2 {
-        return Vec::new();
-    }
-    let rooms: Vec<Option<&Space>> = order
-        .iter()
-        .map(|l| {
-            p.arch
-                .spaces
-                .iter()
-                .find(|s| s.level == l.id && s.kind == RoomKind::Stair)
-        })
-        .collect();
-    if rooms.iter().any(|r| r.is_none()) {
-        return Vec::new();
-    }
-    let rooms: Vec<&Space> = rooms.into_iter().flatten().collect();
-    let r = bbox(rooms[0]);
-    if rooms.iter().any(|s| bbox(s) != r) {
-        return Vec::new();
-    }
-    // The box every storey leaves inside the walls, and the open sides of each storey.
-    let mut inner = r;
+/// How a stair stands in its rectangle.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Arranged {
+    pub kind: StairKind,
+    pub start: StairStart,
+    pub hand: StairHand,
+    /// The rectangle of the flights and landings.
+    pub rect: Rect,
+    pub risers: i64,
+    pub tread_mm: i64,
+    pub width_mm: i64,
+}
+
+/// The box `r` leaves inside the walls on its sides on the storeys `order`, and for each
+/// storey which of its sides (x min, x max, y min, y max) are open.
+pub fn inner_box(p: &Project, r: &Rect, order: &[&sikkatu_model::Level]) -> (Rect, Vec<[bool; 4]>) {
+    let mut inner = *r;
     let mut open: Vec<[bool; 4]> = Vec::new();
-    for l in &order {
+    for l in order {
         let walls: Vec<&Wall> = p.arch.walls.iter().filter(|w| w.level == l.id).collect();
-        let s = sides_of(&r, &walls, p);
+        let s = sides_of(r, &walls, p);
         inner = Rect::new(
             inner.x0.max(r.x0 + s[0].0),
             inner.y0.max(r.y0 + s[2].0),
@@ -156,6 +148,17 @@ pub fn place(p: &Project) -> Vec<Stair> {
         );
         open.push([s[0].1, s[1].1, s[2].1, s[3].1]);
     }
+    (inner, open)
+}
+
+/// The best way a stair from the first of `order` to the next goes up in the rectangle
+/// `r` (by the axes of the walls around it, or inside a room), or `None` when no stair of
+/// either kind fits in it.
+pub fn arrange(p: &Project, r: &Rect, order: &[&sikkatu_model::Level]) -> Option<Arranged> {
+    if order.len() < 2 {
+        return None;
+    }
+    let (inner, open) = inner_box(p, r, order);
     let height = order[1].elevation_mm.0 - order[0].elevation_mm.0;
     let shapes = stair_shapes(height);
     let w = plan_rules().stair.flight_width_mm;
@@ -215,26 +218,78 @@ pub fn place(p: &Project) -> Vec<Stair> {
             }
         }
     }
-    let Some((_, kind, start, hand, rect)) = best else {
+    let (_, kind, start, hand, rect) = best?;
+    Some(Arranged {
+        kind,
+        start,
+        hand,
+        rect,
+        risers: n,
+        tread_mm: tread,
+        width_mm: w,
+    })
+}
+
+/// The stair of `a` from storey `from` to `to`, numbered `id`.
+pub fn stair_of(
+    a: &Arranged,
+    id: StrId,
+    from: &sikkatu_model::LvlId,
+    to: &sikkatu_model::LvlId,
+) -> Stair {
+    Stair {
+        id,
+        from: from.clone(),
+        to: to.clone(),
+        kind: a.kind,
+        rect: sikkatu_model::Rect {
+            min: Xy::new(a.rect.x0, a.rect.y0),
+            max: Xy::new(a.rect.x1, a.rect.y1),
+        },
+        risers: a.risers as u32,
+        tread_mm: Mm(a.tread_mm),
+        width_mm: Mm(a.width_mm),
+        start: Some(a.start),
+        hand: Some(a.hand),
+        origin: None,
+    }
+}
+
+/// The stairs of the plan of `p`, numbered from the counter of its model.
+pub fn place(p: &Project) -> Vec<Stair> {
+    let order = levels_in_order(p);
+    if order.len() < 2 {
+        return Vec::new();
+    }
+    let rooms: Vec<Option<&Space>> = order
+        .iter()
+        .map(|l| {
+            p.arch
+                .spaces
+                .iter()
+                .find(|s| s.level == l.id && s.kind == RoomKind::Stair)
+        })
+        .collect();
+    if rooms.iter().any(|r| r.is_none()) {
+        return Vec::new();
+    }
+    let rooms: Vec<&Space> = rooms.into_iter().flatten().collect();
+    let r = bbox(rooms[0]);
+    if rooms.iter().any(|s| bbox(s) != r) {
+        return Vec::new();
+    }
+    let Some(a) = arrange(p, &r, &order) else {
         return Vec::new();
     };
     let str0 = p.meta.next_id.get("str").copied().unwrap_or(1).max(1);
     (0..order.len() - 1)
-        .map(|k| Stair {
-            id: StrId::new(str0 + k as u64),
-            from: order[k].id.clone(),
-            to: order[k + 1].id.clone(),
-            kind,
-            rect: sikkatu_model::Rect {
-                min: Xy::new(rect.x0, rect.y0),
-                max: Xy::new(rect.x1, rect.y1),
-            },
-            risers: n as u32,
-            tread_mm: Mm(tread),
-            width_mm: Mm(w),
-            start: Some(start),
-            hand: Some(hand),
-            origin: None,
+        .map(|k| {
+            stair_of(
+                &a,
+                StrId::new(str0 + k as u64),
+                &order[k].id,
+                &order[k + 1].id,
+            )
         })
         .collect()
 }

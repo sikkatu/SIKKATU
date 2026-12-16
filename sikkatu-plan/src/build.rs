@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! From rooms in rectangles to the blocks of the model: storeys, the grid, the walls
-//! with their types and the rooms with their net areas.
+//! From rooms in rectangles (the generator) or in orthogonal contours (the plan from a
+//! sketch) to the blocks of the model: storeys, the grid, the walls with their types and
+//! the rooms with their net areas.
 //!
 //! Walls go along the sides of the rooms, one wall where the rooms on its two sides
 //! stay the same: a partition between two closed rooms, an outside wall between a closed
@@ -80,6 +81,69 @@ struct Seg {
 /// What lies on each side of a stretch of a line: a room or the outside.
 type Sides = (Option<usize>, Option<usize>);
 
+/// A side of a room on a line: along x or y, the line, its extent, and whether the
+/// room lies on the high side of the line.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Edge {
+    pub along_x: bool,
+    pub pos: i64,
+    pub lo: i64,
+    pub hi: i64,
+    pub inside_high: bool,
+}
+
+/// The sides of an orthogonal contour run counterclockwise, in its order (a side that
+/// is neither along x nor along y is left out).
+pub fn edges_of(contour: &[Xy]) -> Vec<Edge> {
+    let pts: Vec<sikkatu_geom::Pt> = contour
+        .iter()
+        .map(|v| sikkatu_geom::Pt::new(v.0 .0, v.1 .0))
+        .collect();
+    let ccw = Poly::new(pts.clone()).is_ccw();
+    let n = pts.len();
+    let mut out = Vec::new();
+    for i in 0..n {
+        let (a, b) = (pts[i], pts[(i + 1) % n]);
+        // Counterclockwise the room lies on the left of a side: above one run toward +x,
+        // left of one run toward +y.
+        if a.y == b.y && a.x != b.x {
+            let up = b.x > a.x;
+            out.push(Edge {
+                along_x: true,
+                pos: a.y,
+                lo: a.x.min(b.x),
+                hi: a.x.max(b.x),
+                inside_high: up == ccw,
+            });
+        } else if a.x == b.x && a.y != b.y {
+            let up = b.y > a.y;
+            out.push(Edge {
+                along_x: false,
+                pos: a.x,
+                lo: a.y.min(b.y),
+                hi: a.y.max(b.y),
+                inside_high: up != ccw,
+            });
+        }
+    }
+    out
+}
+
+/// The sides of a rectangle as a counterclockwise contour gives them.
+fn rect_edges(r: &Rect) -> Vec<Edge> {
+    edges_of(&rect_contour(r))
+}
+
+/// A rectangle as a contour: counterclockwise from its lowest left corner.
+pub fn rect_contour(r: &Rect) -> Vec<Xy> {
+    vec![
+        Xy::new(r.x0, r.y0),
+        Xy::new(r.x1, r.y0),
+        Xy::new(r.x1, r.y1),
+        Xy::new(r.x0, r.y1),
+    ]
+}
+
 /// What stands between two rooms, or a room and the outside.
 pub struct Between<'a> {
     /// A terrace or a carport: no outside walls.
@@ -89,18 +153,23 @@ pub struct Between<'a> {
 }
 
 fn segments(level: usize, rooms: &[(usize, Rect)], by: &Between) -> Vec<Seg> {
+    let edges: Vec<(usize, Vec<Edge>)> = rooms.iter().map(|(i, r)| (*i, rect_edges(r))).collect();
+    segments_of(level, &edges, by)
+}
+
+/// The walls of one storey from the sides of its rooms.
+fn segments_of(level: usize, rooms: &[(usize, Vec<Edge>)], by: &Between) -> Vec<Seg> {
     let open = by.open;
     let mut out = Vec::new();
     for along_x in [true, false] {
         // Line position -> (lo, hi, room, room lies on the high side of the line).
         let mut lines: BTreeMap<i64, Vec<(i64, i64, usize, bool)>> = BTreeMap::new();
-        for &(i, r) in rooms {
-            if along_x {
-                lines.entry(r.y0).or_default().push((r.x0, r.x1, i, true));
-                lines.entry(r.y1).or_default().push((r.x0, r.x1, i, false));
-            } else {
-                lines.entry(r.x0).or_default().push((r.y0, r.y1, i, true));
-                lines.entry(r.x1).or_default().push((r.y0, r.y1, i, false));
+        for (i, edges) in rooms {
+            for e in edges.iter().filter(|e| e.along_x == along_x) {
+                lines
+                    .entry(e.pos)
+                    .or_default()
+                    .push((e.lo, e.hi, *i, e.inside_high));
             }
         }
         for (&pos, sides) in &lines {
@@ -245,11 +314,60 @@ fn axis_label(letters: &[String], i: usize) -> String {
     }
 }
 
+/// A room as the blocks are built from it: its id, kind and name, whether it is open
+/// (a terrace, a carport), its storey and its contour by the axes of its walls.
+#[derive(Clone, Debug)]
+pub struct RoomIn {
+    pub id: sikkatu_model::SpcId,
+    pub kind: sikkatu_model::RoomKind,
+    pub name: String,
+    pub open: bool,
+    pub level: usize,
+    pub contour: Vec<Xy>,
+}
+
 /// The blocks of `lay` for the project `p` and its rooms `prog`.
 pub fn build(p: &Project, prog: &Program, lay: &Layout, russian: bool) -> Built {
+    let mut rooms: Vec<RoomIn> = Vec::new();
+    let mut index: Vec<usize> = Vec::new();
+    for (l, level) in lay.levels.iter().enumerate() {
+        for &(i, r) in level {
+            let room = &prog.rooms[i];
+            rooms.push(RoomIn {
+                id: room.id.clone(),
+                kind: room.kind,
+                name: room.name.clone(),
+                open: room.open,
+                level: l,
+                contour: rect_contour(&r),
+            });
+            index.push(i);
+        }
+    }
+    let merged = |a: usize, b: usize| prog.merged(index[a], index[b]);
+    build_rooms(p, prog.levels, &rooms, &lay.fp, &merged, russian)
+}
+
+/// Two rooms with no wall between them: a stair and a room one passes through.
+pub fn merged_kinds(a: sikkatu_model::RoomKind, b: sikkatu_model::RoomKind) -> bool {
+    let rules = plan_rules();
+    let stair = sikkatu_model::RoomKind::Stair;
+    (a == stair && rules.is_hub(b)) || (b == stair && rules.is_hub(a))
+}
+
+/// The blocks of `rooms` on `levels` storeys inside the box `fp` of the outline; `merged`
+/// says which two rooms (indices into `rooms`) have no wall between them.
+pub fn build_rooms(
+    p: &Project,
+    levels_n: usize,
+    rooms: &[RoomIn],
+    fp: &Rect,
+    merged: &dyn Fn(usize, usize) -> bool,
+    russian: bool,
+) -> Built {
     let rules = plan_rules();
     let t = plan_texts();
-    let n = prog.levels;
+    let n = levels_n;
     // Storeys: the model's own when it has as many, else new ones.
     let mut own: Vec<&Level> = p.levels.iter().collect();
     own.sort_by(|a, b| a.elevation_mm.cmp(&b.elevation_mm).then(a.id.cmp(&b.id)));
@@ -313,15 +431,18 @@ pub fn build(p: &Project, prog: &Program, lay: &Layout, russian: bool) -> Built 
             origin: None,
         },
     ];
-    let open = |i: usize| prog.rooms[i].open;
-    let merged = |a: usize, b: usize| prog.merged(a, b);
+    let open = |i: usize| rooms[i].open;
     let by = Between {
         open: &open,
-        merged: &merged,
+        merged,
     };
     let mut segs: Vec<Seg> = Vec::new();
-    for (l, rooms) in lay.levels.iter().enumerate() {
-        segs.extend(segments(l, rooms, &by));
+    for l in 0..n {
+        let on: Vec<(usize, Vec<Edge>)> = (0..rooms.len())
+            .filter(|&i| rooms[i].level == l)
+            .map(|i| (i, edges_of(&rooms[i].contour)))
+            .collect();
+        segs.extend(segments_of(l, &on, &by));
     }
     segs.sort();
     let wal0 = next(p, "wal");
@@ -363,7 +484,7 @@ pub fn build(p: &Project, prog: &Program, lay: &Layout, russian: bool) -> Built 
         })
         .collect();
     // The grid: every line of a wall, of an open room and of the outline.
-    let fp = lay.fp;
+    let fp = *fp;
     let mut xs: Vec<i64> = vec![fp.x0, fp.x1];
     let mut ys: Vec<i64> = vec![fp.y0, fp.y1];
     for s in &segs {
@@ -373,11 +494,14 @@ pub fn build(p: &Project, prog: &Program, lay: &Layout, russian: bool) -> Built 
             xs.push(s.pos);
         }
     }
-    for rooms in &lay.levels {
-        for &(i, r) in rooms {
-            if open(i) {
-                xs.extend([r.x0, r.x1]);
-                ys.extend([r.y0, r.y1]);
+    for (i, r) in rooms.iter().enumerate() {
+        if open(i) {
+            for e in edges_of(&r.contour) {
+                if e.along_x {
+                    ys.push(e.pos);
+                } else {
+                    xs.push(e.pos);
+                }
             }
         }
     }
@@ -411,7 +535,7 @@ pub fn build(p: &Project, prog: &Program, lay: &Layout, russian: bool) -> Built 
     }
     // Rooms with their net areas.
     let mut spaces = Vec::new();
-    for (l, rooms) in lay.levels.iter().enumerate() {
+    for (l, level) in levels.iter().enumerate().take(n) {
         let strips: Vec<Poly> = segs
             .iter()
             .filter(|s| s.level == l)
@@ -424,48 +548,46 @@ pub fn build(p: &Project, prog: &Program, lay: &Layout, russian: bool) -> Built 
                 }
             })
             .collect();
-        let room_polys: Vec<Poly> = rooms.iter().map(|(_, r)| r.poly()).collect();
+        let on: Vec<usize> = (0..rooms.len()).filter(|&i| rooms[i].level == l).collect();
+        let room_polys: Vec<Poly> = on
+            .iter()
+            .map(|&i| sikkatu_model::units::poly(&rooms[i].contour))
+            .collect();
         let refs: Vec<&Poly> = strips.iter().chain(room_polys.iter()).collect();
         let ras = Raster::new(&refs, &[]);
         let mut walled = ras.empty();
         for s in &strips {
             walled = or(&walled, &ras.mask(s));
         }
-        for (&(i, r), rp) in rooms.iter().zip(&room_polys) {
-            let room = &prog.rooms[i];
+        for (&i, rp) in on.iter().zip(&room_polys) {
+            let room = &rooms[i];
             let net = ras.area(&minus(&ras.mask(rp), &walled));
-            // Sides 0..3 of the contour: south, east, north, west. A side is open when
-            // no wall of the storey runs along any part of it.
+            // A side of the contour is open when no wall of the storey runs along any
+            // part of it (of a rectangle: south, east, north, west).
             let walled_side = |along_x: bool, pos: i64, lo: i64, hi: i64| {
                 segs.iter().any(|s| {
                     s.level == l && s.along_x == along_x && s.pos == pos && s.lo < hi && lo < s.hi
                 })
             };
             let mut open_sides = Vec::new();
-            for (k, (along_x, pos, lo, hi)) in [
-                (true, r.y0, r.x0, r.x1),
-                (false, r.x1, r.y0, r.y1),
-                (true, r.y1, r.x0, r.x1),
-                (false, r.x0, r.y0, r.y1),
-            ]
-            .into_iter()
-            .enumerate()
-            {
+            let c = &room.contour;
+            for k in 0..c.len() {
+                let (a, b) = (c[k], c[(k + 1) % c.len()]);
+                let (along_x, pos, lo, hi) = if a.1 == b.1 {
+                    (true, a.1 .0, a.0 .0.min(b.0 .0), a.0 .0.max(b.0 .0))
+                } else {
+                    (false, a.0 .0, a.1 .0.min(b.1 .0), a.1 .0.max(b.1 .0))
+                };
                 if !walled_side(along_x, pos, lo, hi) {
                     open_sides.push(k as u32);
                 }
             }
             spaces.push(Space {
                 id: room.id.clone(),
-                level: levels[l].id.clone(),
+                level: level.id.clone(),
                 kind: room.kind,
                 name: room.name.clone(),
-                contour: vec![
-                    Xy::new(r.x0, r.y0),
-                    Xy::new(r.x1, r.y0),
-                    Xy::new(r.x1, r.y1),
-                    Xy::new(r.x0, r.y1),
-                ],
+                contour: room.contour.clone(),
                 net_area_m2: Real(net as f64 / 1e6),
                 open_sides,
                 origin: None,

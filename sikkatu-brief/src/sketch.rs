@@ -3,15 +3,31 @@
 //! with their source `{kind: sketch, file, handle}`, read by Rust without a language
 //! model. The plot (`SKT_PLOT`, one closed LWPOLYLINE) becomes `site.boundary`; the
 //! rooms (`SKT_ROOM`, closed LWPOLYLINEs) with their names (`SKT_LABEL`, TEXT or MTEXT
-//! inside the contour) become rooms of the program, their areas the targets; rooms
-//! whose borders run side by side become neighbours (`prefer`); the side of the plot
-//! nearest to `SKT_ENTRY` (a POINT or a short LINE) is the side of the entry;
-//! `SKT_NORTH` (a LINE towards north) gives `site.north_angle_deg`. Units come from
-//! `$INSUNITS`; without it the drawing is read in millimetres and the size of the plot
-//! is checked (`sketch-units-suspect`). The thresholds are in `data/sketch.json`.
+//! inside the contour) become rooms of the program; rooms whose borders run side by
+//! side on one storey become neighbours (`prefer`); the side of the plot nearest to
+//! `SKT_ENTRY` (a POINT or a short LINE) is the side of the entry; `SKT_NORTH` (a LINE
+//! towards north) gives `site.north_angle_deg`. Units come from `$INSUNITS`; without it
+//! the drawing is read in millimetres and the size of the plot is checked
+//! (`sketch-units-suspect`). The thresholds are in `data/sketch.json`.
 //!
-//! Doors, windows, stairs and the storeys of the layer suffix `-2` come with the plan
-//! from the sketch (PR 3.7); here those layers are not read.
+//! A storey is the suffix of a layer (PR 3.7): `SKT_ROOM-2`, `SKT_LABEL-2`,
+//! `SKT_DOOR-2`, `SKT_WINDOW-2` and `SKT_STAIR-2` are the second storey, a layer without
+//! one the first; the plot, the entry and the north belong to the site. A door or a
+//! window (`SKT_DOOR`, `SKT_WINDOW`) is a LINE (or an open LWPOLYLINE) along a wall: its
+//! middle is the place, its length the width; a stair (`SKT_STAIR`, a closed
+//! LWPOLYLINE) goes from its storey to the next. Those are what `plan.from_sketch` builds
+//! the plan from; here they only give two warnings (`sketch-opening-off-wall`,
+//! `sketch-stair-missing`). A label may carry its kind whatever its language: XDATA of
+//! the application `SKT` with the string `kind:<kind>` (SikkatuCAD writes it); else the
+//! words of `data/room_names.json` give it.
+//!
+//! The rooms of the sketch are drawn by the axes of their walls, the program counts the
+//! area inside them: the area a room gets is its contour less half of a wall along each
+//! side (an outside wall where no room of the storey lies across the side, a partition
+//! where one does; `data/walls.json`), and its band is that area with every side moved in
+//! and out by the tolerance of the plan from the sketch (`data/sketch_plan.json`): the
+//! plan built from the sketch holds it whatever the walls snap to. The rooms of a storey
+//! give the storeys of the house, their areas the area of the house.
 //!
 //! A label is data: its text is cleaned (no `<`, `>`, braces or control characters,
 //! at most `label_max_chars`) before it becomes the name of a room, and the request to
@@ -24,28 +40,49 @@ use acadrust::entities::mtext_format::parse_mtext;
 use acadrust::entities::{
     EntityType, Line, LwPolyline, LwVertex, Point, Text, TextHorizontalAlignment,
 };
-use acadrust::tables::Layer;
+use acadrust::tables::{AppId, Layer};
 use acadrust::types::{Color, DxfVersion, Vector3};
+use acadrust::xdata::{ExtendedDataRecord, XDataValue};
 use acadrust::{CadDocument, DxfReader, DxfWriter};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sikkatu_geom::{difference, intersection, Poly, Pt};
+use sikkatu_model::catalog::sketch_plan_rules;
+use sikkatu_model::program::plan_rules;
 use sikkatu_model::{
     sha256_hex, Adjacency, AdjacencyRule, AreaRange, Code, Deg, Fact, InputFile, Issue,
     ProgramLevel, ProgramRoom, Project, Real, RoomKind, Side, Source, SpcId, Xy,
 };
 
 use crate::apply::{changed, defaults_of, fit_site, name_rooms, next, to_value, Applied, Lang};
-use crate::data::{defaults, kind_key, room_of_word};
+use crate::data::{kind_key, room_of_word};
 
 /// The layers this reading knows.
-pub const LAYERS: [&str; 5] = [
+pub const LAYERS: [&str; 8] = [
     "SKT_PLOT",
     "SKT_ROOM",
     "SKT_LABEL",
     "SKT_ENTRY",
     "SKT_NORTH",
+    "SKT_DOOR",
+    "SKT_WINDOW",
+    "SKT_STAIR",
 ];
+
+/// The layers that carry a storey as a suffix (`SKT_ROOM-2`).
+pub const STOREY_LAYERS: [&str; 5] = [
+    "SKT_ROOM",
+    "SKT_LABEL",
+    "SKT_DOOR",
+    "SKT_WINDOW",
+    "SKT_STAIR",
+];
+
+/// The highest storey a suffix names.
+pub const STOREYS_MAX: u8 = 9;
+
+/// The application of the XDATA of a label (`kind:<kind>`).
+pub const XDATA_APP: &str = "SKT";
 
 /// `$INSUNITS` of millimetres.
 const INSUNITS_MM: i16 = 4;
@@ -89,17 +126,50 @@ pub fn sketch_data() -> &'static SketchData {
     })
 }
 
-/// A contour of the sketch: its DXF handle, its vertices in millimetres, and the gap
-/// between its ends when the polyline is not closed (0 when it is).
+/// The layer of `base` on `storey` (1 has no suffix; the site's layers never have one).
+pub fn layer_name(base: &str, storey: u8) -> String {
+    if storey <= 1 || !STOREY_LAYERS.contains(&base) {
+        base.to_string()
+    } else {
+        format!("{base}-{storey}")
+    }
+}
+
+/// The layer of the sketch and the storey a layer name stands for, case ignored; `None`
+/// for any other layer.
+pub fn split_layer(name: &str) -> Option<(&'static str, u8)> {
+    let up = name.trim().to_ascii_uppercase();
+    for base in LAYERS {
+        if up == base {
+            return Some((base, 1));
+        }
+        if !STOREY_LAYERS.contains(&base) {
+            continue;
+        }
+        let n = up
+            .strip_prefix(base)
+            .and_then(|r| r.strip_prefix('-'))
+            .and_then(|r| r.parse::<u8>().ok());
+        if let Some(n) = n.filter(|n| (1..=STOREYS_MAX).contains(n)) {
+            return Some((base, n));
+        }
+    }
+    None
+}
+
+/// A contour of the sketch: its DXF handle, its storey (1 for the plot), its vertices in
+/// millimetres, and the gap between its ends when the polyline is not closed (0 when it
+/// is).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Contour {
     pub handle: String,
+    pub storey: u8,
     pub pts: Vec<Pt>,
     pub gap_mm: i64,
 }
 
 impl Contour {
-    fn poly(&self) -> Poly {
+    pub fn poly(&self) -> Poly {
         Poly::new(self.pts.clone())
     }
 
@@ -111,14 +181,21 @@ impl Contour {
     fn closed(&self) -> bool {
         self.gap_mm <= sketch_data().gap_mm && self.pts.len() >= 3
     }
+
+    /// Closed and not crossing itself.
+    pub fn good(&self) -> bool {
+        self.closed() && !self.poly().self_intersects()
+    }
 }
 
-/// A text of `SKT_LABEL`.
+/// A text of `SKT_LABEL`, with the kind its XDATA names.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Label {
     pub handle: String,
+    pub storey: u8,
     pub text: String,
     pub at: Pt,
+    pub kind: Option<RoomKind>,
 }
 
 /// A point of `SKT_ENTRY` (a LINE gives its middle).
@@ -136,6 +213,37 @@ pub struct Arrow {
     pub to: (f64, f64),
 }
 
+/// A door or a window of the sketch: the ends of its line.
+#[derive(Clone, Debug, PartialEq)]
+pub struct OpeningMark {
+    pub handle: String,
+    pub storey: u8,
+    pub door: bool,
+    pub a: Pt,
+    pub b: Pt,
+}
+
+impl OpeningMark {
+    /// The middle of the line.
+    pub fn mid(&self) -> (f64, f64) {
+        (
+            (self.a.x + self.b.x) as f64 / 2.0,
+            (self.a.y + self.b.y) as f64 / 2.0,
+        )
+    }
+
+    /// The length of the line, mm.
+    pub fn len(&self) -> f64 {
+        let (dx, dy) = ((self.b.x - self.a.x) as f64, (self.b.y - self.a.y) as f64);
+        (dx * dx + dy * dy).sqrt()
+    }
+
+    /// No length.
+    pub fn is_empty(&self) -> bool {
+        self.a == self.b
+    }
+}
+
 /// What the sketch holds on its layers, in millimetres of its frame, in the order of
 /// the file.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -149,6 +257,18 @@ pub struct Sketch {
     pub labels: Vec<Label>,
     pub entries: Vec<Mark>,
     pub norths: Vec<Arrow>,
+    pub openings: Vec<OpeningMark>,
+    pub stairs: Vec<Contour>,
+}
+
+impl Sketch {
+    /// The storeys that have rooms, lowest first.
+    pub fn storeys(&self) -> Vec<u8> {
+        let mut v: Vec<u8> = self.rooms.iter().map(|r| r.storey).collect();
+        v.sort_unstable();
+        v.dedup();
+        v
+    }
 }
 
 /// Why a file is not a sketch.
@@ -169,10 +289,6 @@ pub fn scale_of(insunits: i16) -> f64 {
 
 fn handle_text(h: acadrust::Handle) -> String {
     format!("{:X}", h.value())
-}
-
-fn layer_is(layer: &str, name: &str) -> bool {
-    layer.eq_ignore_ascii_case(name)
 }
 
 /// A whole millimetre of a coordinate; `None` beyond the range of the geometry.
@@ -202,7 +318,7 @@ pub fn clean_label(text: &str) -> String {
         .collect()
 }
 
-fn contour(pl: &LwPolyline, scale: f64) -> Option<Contour> {
+fn contour(pl: &LwPolyline, scale: f64, storey: u8) -> Option<Contour> {
     let mut pts: Vec<Pt> = Vec::new();
     for v in &pl.vertices {
         let p = Pt::new(to_mm(v.location.x, scale)?, to_mm(v.location.y, scale)?);
@@ -222,8 +338,23 @@ fn contour(pl: &LwPolyline, scale: f64) -> Option<Contour> {
     };
     Some(Contour {
         handle: handle_text(pl.common.handle),
+        storey,
         pts,
         gap_mm,
+    })
+}
+
+/// The kind of room a key of `data/room_kinds.json` names (`living`, ...).
+pub fn kind_of_key(key: &str) -> Option<RoomKind> {
+    serde_json::from_value(json!(key.trim().to_ascii_lowercase())).ok()
+}
+
+/// The kind the XDATA `SKT` of an entity names (`kind:<kind>`).
+fn xdata_kind(e: &EntityType) -> Option<RoomKind> {
+    let rec = e.common().extended_data.get_record(XDATA_APP)?;
+    rec.values.iter().find_map(|v| match v {
+        XDataValue::String(s) => s.trim().strip_prefix("kind:").and_then(kind_of_key),
+        _ => None,
     })
 }
 
@@ -250,61 +381,88 @@ fn from_doc(doc: &CadDocument) -> Result<Sketch, SketchError> {
         ..Sketch::default()
     };
     for e in doc.model_space_entities() {
-        let layer = e.common().layer.as_str();
+        let Some((layer, storey)) = split_layer(&e.common().layer) else {
+            continue;
+        };
         let handle = handle_text(e.common().handle);
-        match e {
-            EntityType::LwPolyline(pl) if layer_is(layer, "SKT_PLOT") => {
+        let pt = |x: f64, y: f64| -> Result<Pt, SketchError> {
+            Ok(Pt::new(
+                to_mm(x, scale).ok_or_else(|| far(&handle))?,
+                to_mm(y, scale).ok_or_else(|| far(&handle))?,
+            ))
+        };
+        match (layer, e) {
+            ("SKT_PLOT", EntityType::LwPolyline(pl)) => {
                 s.plots
-                    .push(contour(pl, scale).ok_or_else(|| far(&handle))?);
+                    .push(contour(pl, scale, 1).ok_or_else(|| far(&handle))?);
             }
-            EntityType::LwPolyline(pl) if layer_is(layer, "SKT_ROOM") => {
+            ("SKT_ROOM", EntityType::LwPolyline(pl)) => {
                 s.rooms
-                    .push(contour(pl, scale).ok_or_else(|| far(&handle))?);
+                    .push(contour(pl, scale, storey).ok_or_else(|| far(&handle))?);
             }
-            EntityType::Text(t) if layer_is(layer, "SKT_LABEL") => {
-                let at = Pt::new(
-                    to_mm(t.insertion_point.x, scale).ok_or_else(|| far(&handle))?,
-                    to_mm(t.insertion_point.y, scale).ok_or_else(|| far(&handle))?,
-                );
+            ("SKT_STAIR", EntityType::LwPolyline(pl)) => {
+                s.stairs
+                    .push(contour(pl, scale, storey).ok_or_else(|| far(&handle))?);
+            }
+            ("SKT_LABEL", EntityType::Text(t)) => {
+                let at = pt(t.insertion_point.x, t.insertion_point.y)?;
                 s.labels.push(Label {
                     handle,
+                    storey,
                     text: clean_label(&t.value),
                     at,
+                    kind: xdata_kind(e),
                 });
             }
-            EntityType::MText(t) if layer_is(layer, "SKT_LABEL") => {
-                let at = Pt::new(
-                    to_mm(t.insertion_point.x, scale).ok_or_else(|| far(&handle))?,
-                    to_mm(t.insertion_point.y, scale).ok_or_else(|| far(&handle))?,
-                );
+            ("SKT_LABEL", EntityType::MText(t)) => {
+                let at = pt(t.insertion_point.x, t.insertion_point.y)?;
                 let plain = parse_mtext(&t.value, true).to_plain_text();
                 s.labels.push(Label {
                     handle,
+                    storey,
                     text: clean_label(&plain),
                     at,
+                    kind: xdata_kind(e),
                 });
             }
-            EntityType::Point(p) if layer_is(layer, "SKT_ENTRY") => {
-                let at = Pt::new(
-                    to_mm(p.location.x, scale).ok_or_else(|| far(&handle))?,
-                    to_mm(p.location.y, scale).ok_or_else(|| far(&handle))?,
-                );
+            ("SKT_ENTRY", EntityType::Point(p)) => {
+                let at = pt(p.location.x, p.location.y)?;
                 s.entries.push(Mark { handle, at });
             }
-            EntityType::Line(l) if layer_is(layer, "SKT_ENTRY") => {
-                let mx = (l.start.x + l.end.x) / 2.0;
-                let my = (l.start.y + l.end.y) / 2.0;
-                let at = Pt::new(
-                    to_mm(mx, scale).ok_or_else(|| far(&handle))?,
-                    to_mm(my, scale).ok_or_else(|| far(&handle))?,
-                );
+            ("SKT_ENTRY", EntityType::Line(l)) => {
+                let at = pt((l.start.x + l.end.x) / 2.0, (l.start.y + l.end.y) / 2.0)?;
                 s.entries.push(Mark { handle, at });
             }
-            EntityType::Line(l) if layer_is(layer, "SKT_NORTH") => {
+            ("SKT_NORTH", EntityType::Line(l)) => {
                 s.norths.push(Arrow {
                     handle,
                     from: (l.start.x * scale, l.start.y * scale),
                     to: (l.end.x * scale, l.end.y * scale),
+                });
+            }
+            ("SKT_DOOR" | "SKT_WINDOW", EntityType::Line(l)) => {
+                let a = pt(l.start.x, l.start.y)?;
+                let b = pt(l.end.x, l.end.y)?;
+                s.openings.push(OpeningMark {
+                    handle,
+                    storey,
+                    door: layer == "SKT_DOOR",
+                    a,
+                    b,
+                });
+            }
+            ("SKT_DOOR" | "SKT_WINDOW", EntityType::LwPolyline(pl)) => {
+                let (Some(first), Some(last)) = (pl.vertices.first(), pl.vertices.last()) else {
+                    continue;
+                };
+                let a = pt(first.location.x, first.location.y)?;
+                let b = pt(last.location.x, last.location.y)?;
+                s.openings.push(OpeningMark {
+                    handle,
+                    storey,
+                    door: layer == "SKT_DOOR",
+                    a,
+                    b,
                 });
             }
             _ => {}
@@ -313,11 +471,13 @@ fn from_doc(doc: &CadDocument) -> Result<Sketch, SketchError> {
     Ok(s)
 }
 
-/// The room of each label: the first label (in the order of the file) whose point lies
-/// inside the contour.
-fn label_of(s: &Sketch, room: &Contour) -> Option<usize> {
+/// The label of a room: the first label of its storey (in the order of the file) whose
+/// point lies inside the contour.
+pub fn label_of(s: &Sketch, room: &Contour) -> Option<usize> {
     let poly = room.poly();
-    s.labels.iter().position(|l| poly.contains(l.at))
+    s.labels
+        .iter()
+        .position(|l| l.storey == room.storey && poly.contains(l.at))
 }
 
 /// The kind a label names, by the words of `data/room_names.json`: the first word of
@@ -328,14 +488,35 @@ pub fn kind_of_label(text: &str) -> Option<RoomKind> {
         .map(|(k, _)| k)
 }
 
+/// The kind of room `i` of the sketch: what the XDATA of its label says, else its words.
+pub fn room_kind(s: &Sketch, i: usize) -> Option<RoomKind> {
+    let l = &s.labels[label_of(s, &s.rooms[i])?];
+    l.kind.or_else(|| kind_of_label(&l.text))
+}
+
 fn ids(v: &[&str]) -> Vec<String> {
     v.iter().map(|s| s.to_string()).collect()
+}
+
+/// The distance from `p` to the segment `a`-`b`, mm.
+fn to_segment(p: (f64, f64), a: Pt, b: Pt) -> f64 {
+    let (ax, ay, bx, by) = (a.x as f64, a.y as f64, b.x as f64, b.y as f64);
+    let (dx, dy) = (bx - ax, by - ay);
+    let l2 = dx * dx + dy * dy;
+    let t = if l2 == 0.0 {
+        0.0
+    } else {
+        (((p.0 - ax) * dx + (p.1 - ay) * dy) / l2).clamp(0.0, 1.0)
+    };
+    let (qx, qy) = (ax + t * dx - p.0, ay + t * dy - p.1);
+    (qx * qx + qy * qy).sqrt()
 }
 
 /// The findings of a sketch: errors (`sketch-units-suspect`, `sketch-open-contour`,
 /// `sketch-self-intersect`) stop its reading, and a plot of a suspect size is the only
 /// finding (in wrong units every measure is wrong); warnings (`sketch-room-outside-plot`,
-/// `sketch-room-overlap`, `sketch-label-unknown`) go with the facts.
+/// `sketch-room-overlap` on one storey, `sketch-label-unknown`,
+/// `sketch-opening-off-wall`, `sketch-stair-missing`) go with the facts.
 pub fn check(s: &Sketch) -> Vec<Issue> {
     let d = sketch_data();
     let mut out = Vec::new();
@@ -368,7 +549,12 @@ pub fn check(s: &Sketch) -> Vec<Issue> {
             }
         }
     }
-    let contours = s.plots.iter().take(1).chain(s.rooms.iter());
+    let contours = s
+        .plots
+        .iter()
+        .take(1)
+        .chain(s.rooms.iter())
+        .chain(s.stairs.iter());
     for c in contours {
         if !c.closed() {
             out.push(
@@ -387,9 +573,8 @@ pub fn check(s: &Sketch) -> Vec<Issue> {
             ));
         }
     }
-    let good = |c: &Contour| c.closed() && !c.poly().self_intersects();
-    let plot = s.plots.first().filter(|c| good(c));
-    let rooms: Vec<&Contour> = s.rooms.iter().filter(|c| good(c)).collect();
+    let plot = s.plots.first().filter(|c| c.good());
+    let rooms: Vec<&Contour> = s.rooms.iter().filter(|c| c.good()).collect();
     if let Some(plot) = plot {
         for r in &rooms {
             let outside = difference(&r.poly(), &plot.poly())
@@ -404,7 +589,7 @@ pub fn check(s: &Sketch) -> Vec<Issue> {
         }
     }
     for (i, a) in rooms.iter().enumerate() {
-        for b in &rooms[i + 1..] {
+        for b in rooms[i + 1..].iter().filter(|b| b.storey == a.storey) {
             let common = intersection(&a.poly(), &b.poly())
                 .map(|g| g.area() as f64 / 1e6)
                 .unwrap_or(0.0);
@@ -419,7 +604,8 @@ pub fn check(s: &Sketch) -> Vec<Issue> {
     }
     for r in &rooms {
         match label_of(s, r) {
-            Some(l) if kind_of_label(&s.labels[l].text).is_some() => {}
+            Some(l) if s.labels[l].kind.is_some() || kind_of_label(&s.labels[l].text).is_some() => {
+            }
             Some(l) => out.push(Issue::new(
                 Code::SketchLabelUnknown,
                 ids(&[&r.handle, &s.labels[l].handle]),
@@ -432,6 +618,47 @@ pub fn check(s: &Sketch) -> Vec<Issue> {
             )),
         }
     }
+    // A door or a window lies along a side of a room of its storey.
+    let sp = sketch_plan_rules();
+    let reach = sp.opening_reach_mm as f64;
+    for o in &s.openings {
+        let near = rooms.iter().filter(|r| r.storey == o.storey).any(|r| {
+            let n = r.pts.len();
+            (0..n).any(|k| to_segment(o.mid(), r.pts[k], r.pts[(k + 1) % n]) <= reach)
+        });
+        if !near {
+            let what = if o.door {
+                &sp.texts.door
+            } else {
+                &sp.texts.window
+            };
+            out.push(
+                Issue::new(
+                    Code::SketchOpeningOffWall,
+                    ids(&[&o.handle]),
+                    &[("detail", what.clone()), ("reach", reach.to_string())],
+                )
+                .with_data("storey", json!(o.storey)),
+            );
+        }
+    }
+    // A stair from every storey with rooms above it: its own layer, or a room of a stair.
+    let storeys = s.storeys();
+    for &k in &storeys {
+        if !storeys.contains(&(k + 1)) {
+            continue;
+        }
+        let drawn = s.stairs.iter().any(|c| c.storey == k)
+            || (0..s.rooms.len())
+                .any(|i| s.rooms[i].storey == k && room_kind(s, i) == Some(RoomKind::Stair));
+        if !drawn {
+            out.push(Issue::new(
+                Code::SketchStairMissing,
+                Vec::new(),
+                &[("from", k.to_string()), ("to", (k + 1).to_string())],
+            ));
+        }
+    }
     out
 }
 
@@ -439,70 +666,88 @@ fn round_to(x: f64, per: f64) -> f64 {
     (x * per).round() / per
 }
 
+/// The parts of the side `p`-`q` (as distances from `p`, mm) that a parallel side of `b`
+/// runs along within `near_mm`, unioned.
+fn covered_by(p: (f64, f64), q: (f64, f64), b: &Contour) -> Vec<(f64, f64)> {
+    let d = sketch_data();
+    let sin_tol = libm::sin(d.parallel_deg.to_radians());
+    let (dx, dy) = (q.0 - p.0, q.1 - p.1);
+    let len = (dx * dx + dy * dy).sqrt();
+    if len == 0.0 {
+        return Vec::new();
+    }
+    let (ux, uy) = (dx / len, dy / len);
+    let mut covered: Vec<(f64, f64)> = Vec::new();
+    let n = b.pts.len();
+    for i in 0..n {
+        let (r, s) = (b.pts[i], b.pts[(i + 1) % n]);
+        let (r, s) = ((r.x as f64, r.y as f64), (s.x as f64, s.y as f64));
+        let (ex, ey) = (s.0 - r.0, s.1 - r.1);
+        let elen = (ex * ex + ey * ey).sqrt();
+        if elen == 0.0 || (ux * ey - uy * ex).abs() / elen > sin_tol {
+            continue;
+        }
+        let along = |x: (f64, f64)| (x.0 - p.0) * ux + (x.1 - p.1) * uy;
+        let across = |x: (f64, f64)| ((x.0 - p.0) * uy - (x.1 - p.1) * ux).abs();
+        if across(r).max(across(s)) > d.near_mm {
+            continue;
+        }
+        let (t0, t1) = (along(r), along(s));
+        let lo = t0.min(t1).max(0.0);
+        let hi = t0.max(t1).min(len);
+        if hi > lo {
+            covered.push((lo, hi));
+        }
+    }
+    union_of(covered)
+}
+
+/// A union of intervals, sorted.
+fn union_of(mut v: Vec<(f64, f64)>) -> Vec<(f64, f64)> {
+    v.sort_by(|x, y| x.0.total_cmp(&y.0));
+    let mut out: Vec<(f64, f64)> = Vec::new();
+    for (lo, hi) in v {
+        match out.last_mut() {
+            Some(last) if lo <= last.1 => last.1 = last.1.max(hi),
+            _ => out.push((lo, hi)),
+        }
+    }
+    out
+}
+
+fn total(v: &[(f64, f64)]) -> f64 {
+    v.iter().map(|(a, b)| b - a).sum()
+}
+
+fn sides(c: &Contour) -> Vec<((f64, f64), (f64, f64))> {
+    let n = c.pts.len();
+    (0..n)
+        .map(|i| {
+            let (p, q) = (c.pts[i], c.pts[(i + 1) % n]);
+            ((p.x as f64, p.y as f64), (q.x as f64, q.y as f64))
+        })
+        .collect()
+}
+
 /// The length of the border of `a` that runs within `near_mm` of the border of `b`,
 /// side against parallel side, millimetres.
 fn shared_mm(a: &Contour, b: &Contour) -> f64 {
-    let d = sketch_data();
-    let sin_tol = libm::sin(d.parallel_deg.to_radians());
-    let sides = |c: &Contour| -> Vec<((f64, f64), (f64, f64))> {
-        let n = c.pts.len();
-        (0..n)
-            .map(|i| {
-                let (p, q) = (c.pts[i], c.pts[(i + 1) % n]);
-                ((p.x as f64, p.y as f64), (q.x as f64, q.y as f64))
-            })
-            .collect()
-    };
-    let mut total = 0.0;
-    for (p, q) in sides(a) {
-        let (dx, dy) = (q.0 - p.0, q.1 - p.1);
-        let len = (dx * dx + dy * dy).sqrt();
-        if len == 0.0 {
-            continue;
-        }
-        let (ux, uy) = (dx / len, dy / len);
-        let mut covered: Vec<(f64, f64)> = Vec::new();
-        for (r, s) in sides(b) {
-            let (ex, ey) = (s.0 - r.0, s.1 - r.1);
-            let elen = (ex * ex + ey * ey).sqrt();
-            if elen == 0.0 || (ux * ey - uy * ex).abs() / elen > sin_tol {
-                continue;
-            }
-            let along = |x: (f64, f64)| (x.0 - p.0) * ux + (x.1 - p.1) * uy;
-            let across = |x: (f64, f64)| ((x.0 - p.0) * uy - (x.1 - p.1) * ux).abs();
-            if across(r).max(across(s)) > d.near_mm {
-                continue;
-            }
-            let (t0, t1) = (along(r), along(s));
-            let lo = t0.min(t1).max(0.0);
-            let hi = t0.max(t1).min(len);
-            if hi > lo {
-                covered.push((lo, hi));
-            }
-        }
-        // The union of the covered parts of this side.
-        covered.sort_by(|x, y| x.0.total_cmp(&y.0));
-        let mut end = f64::NEG_INFINITY;
-        for (lo, hi) in covered {
-            let from = lo.max(end);
-            if hi > from {
-                total += hi - from;
-            }
-            end = end.max(hi);
-        }
-    }
-    total
+    sides(a)
+        .into_iter()
+        .map(|(p, q)| total(&covered_by(p, q, b)))
+        .sum()
 }
 
-/// The neighbours among the rooms (indices into `s.rooms`, `i < j`): the border of
-/// either runs within `near_mm` of the other on at least `shared_mm`.
+/// The neighbours among the rooms (indices into `s.rooms`, `i < j`): rooms of one storey
+/// the border of either of which runs within `near_mm` of the other on at least
+/// `shared_mm`.
 pub fn neighbours(s: &Sketch) -> Vec<(usize, usize)> {
     let d = sketch_data();
     let mut out = Vec::new();
     for i in 0..s.rooms.len() {
         for j in i + 1..s.rooms.len() {
             let (a, b) = (&s.rooms[i], &s.rooms[j]);
-            if a.pts.len() < 3 || b.pts.len() < 3 {
+            if a.storey != b.storey || a.pts.len() < 3 || b.pts.len() < 3 {
                 continue;
             }
             if shared_mm(a, b).max(shared_mm(b, a)) >= d.shared_mm {
@@ -511,6 +756,91 @@ pub fn neighbours(s: &Sketch) -> Vec<(usize, usize)> {
         }
     }
     out
+}
+
+/// The area of room `i` inside its walls and its band, m²: (min, target, max). Each side
+/// loses half of the wall along it (a partition where a closed room lies across it, an
+/// outside wall where an open room or nothing does; an open room has a wall only toward
+/// a closed one), and the band moves every side in and out by `tolerance_mm` more.
+pub fn net_band(s: &Sketch, i: usize, kinds: &[RoomKind]) -> (f64, f64, f64) {
+    let rules = plan_rules();
+    let (he, hi) = (
+        rules.wall_external_mm as f64 / 2.0,
+        rules.wall_internal_mm as f64 / 2.0,
+    );
+    let tol = sketch_plan_rules().tolerance_mm as f64;
+    let room = &s.rooms[i];
+    let poly = room.poly().to_ccw();
+    let c = Contour {
+        pts: poly.points().to_vec(),
+        ..room.clone()
+    };
+    let open = |k: usize| rules.is_open(kinds[k]);
+    let me_open = open(i);
+    let others: Vec<usize> = (0..s.rooms.len())
+        .filter(|&j| j != i && s.rooms[j].storey == room.storey && s.rooms[j].pts.len() >= 3)
+        .collect();
+    let sd = sides(&c);
+    // Half the wall of each side, mm.
+    let half: Vec<f64> = sd
+        .iter()
+        .map(|&(p, q)| {
+            let len = ((q.0 - p.0) * (q.0 - p.0) + (q.1 - p.1) * (q.1 - p.1)).sqrt();
+            if len == 0.0 {
+                return 0.0;
+            }
+            let mut closed: Vec<(f64, f64)> = Vec::new();
+            let mut opened: Vec<(f64, f64)> = Vec::new();
+            for &j in &others {
+                let parts = covered_by(p, q, &s.rooms[j]);
+                if open(j) {
+                    opened.extend(parts);
+                } else {
+                    closed.extend(parts);
+                }
+            }
+            let closed = union_of(closed);
+            let lc = total(&closed);
+            let lo =
+                (total(&union_of(opened.iter().chain(&closed).copied().collect())) - lc).max(0.0);
+            let lu = (len - lc - lo).max(0.0);
+            let sum = if me_open {
+                lc * he
+            } else {
+                lc * hi + lo * he + lu * he
+            };
+            sum / len
+        })
+        .collect();
+    let n = sd.len();
+    let area = c.poly().area() as f64;
+    let net = |d: f64| -> f64 {
+        let mut a = area;
+        for (k, &(p, q)) in sd.iter().enumerate() {
+            let len = ((q.0 - p.0) * (q.0 - p.0) + (q.1 - p.1) * (q.1 - p.1)).sqrt();
+            a -= len * (half[k] + d);
+        }
+        // The corners: a convex one gives back the square the two strips share, a
+        // reflex one takes one more.
+        for k in 0..n {
+            let prev = (k + n - 1) % n;
+            let (a0, a1) = sd[prev];
+            let (_, b1) = sd[k];
+            let cross = (a1.0 - a0.0) * (b1.1 - a1.1) - (a1.1 - a0.1) * (b1.0 - a1.0);
+            let sign = if cross > 0.0 {
+                1.0
+            } else if cross < 0.0 {
+                -1.0
+            } else {
+                0.0
+            };
+            a += sign * (half[prev] + d) * (half[k] + d);
+        }
+        a.max(0.0) / 1e6
+    };
+    let floor = |x: f64| (x * 10.0).floor() / 10.0;
+    let ceil = |x: f64| (x * 10.0).ceil() / 10.0;
+    (floor(net(tol)), tenth(net(0.0)), ceil(net(-tol)))
 }
 
 /// The names of the rooms as the graph of `tests/sketch/s01.graph.json` gives them:
@@ -652,17 +982,20 @@ fn tenth(x: f64) -> f64 {
 /// A room of the sketch as the program sees it.
 struct SketchRoom {
     handle: String,
+    storey: u8,
     kind: RoomKind,
     name: String,
-    area_m2: f64,
+    band: (f64, f64, f64),
 }
 
 /// Writes the facts of a sketch without errors into the model: the plot, the north,
-/// the side of the entry and the rooms; `meta.sketch` names the file and the hash of
-/// its `bytes`. The rooms of a kind the
-/// sketch has replace the rooms of that kind (their ids kept in order, as a reply that
-/// names a kind does, `apply`); rooms that an earlier sketch gave and this one does not
-/// go; rooms of the user's words of other kinds stay.
+/// the side of the entry, the storeys and the rooms with their storeys and their areas
+/// inside the walls, the area of the house; `meta.sketch` names the file and the hash
+/// of its `bytes`. The rooms of a kind the sketch has replace the rooms of that kind
+/// (their ids kept in order, as a reply that names a kind does, `apply`); rooms that an
+/// earlier sketch gave and this one does not go; rooms of the user's words of other
+/// kinds stay. The area of the house the user named stays; one an earlier sketch gave
+/// follows this one.
 pub fn apply_sketch(p: &mut Project, s: &Sketch, file: &str, bytes: &[u8]) -> Applied {
     let before = (to_value(&p.site), to_value(&p.brief));
     let mut out = Applied::default();
@@ -686,36 +1019,52 @@ pub fn apply_sketch(p: &mut Project, s: &Sketch, file: &str, bytes: &[u8]) -> Ap
     fit_site(p);
 
     // The rooms, in the order of the file.
+    let kinds: Vec<RoomKind> = (0..s.rooms.len())
+        .map(|i| room_kind(s, i).unwrap_or(RoomKind::Other))
+        .collect();
     let rooms: Vec<SketchRoom> = s
         .rooms
         .iter()
-        .map(|r| {
-            let label = label_of(s, r).map(|l| s.labels[l].text.clone());
-            let kind = label
-                .as_deref()
-                .and_then(kind_of_label)
-                .unwrap_or(RoomKind::Other);
-            SketchRoom {
-                handle: r.handle.clone(),
-                kind,
-                name: label.unwrap_or_default(),
-                area_m2: r.area_m2(),
-            }
+        .enumerate()
+        .map(|(i, r)| SketchRoom {
+            handle: r.handle.clone(),
+            storey: r.storey,
+            kind: kinds[i],
+            name: label_of(s, r)
+                .map(|l| s.labels[l].text.clone())
+                .unwrap_or_default(),
+            band: net_band(s, i, &kinds),
         })
         .collect();
-    let mut kinds: Vec<RoomKind> = Vec::new();
-    for r in &rooms {
-        if !kinds.contains(&r.kind) {
-            kinds.push(r.kind);
+    // The storeys, numbered from the lowest the sketch has.
+    let storeys = s.storeys();
+    let index_of = |storey: u8| storeys.iter().position(|&k| k == storey).unwrap_or(0) as u8;
+    if let Some(top) = rooms.iter().find(|r| Some(&r.storey) == storeys.last()) {
+        p.brief.levels_count = Some(Fact::new(storeys.len() as u8, source(file, &top.handle)));
+    }
+    let from_a_sketch = |src: &Source| matches!(src, Source::Sketch { .. });
+    if let Some(first) = rooms.first() {
+        if p.brief
+            .total_area_m2
+            .as_ref()
+            .is_none_or(|t| from_a_sketch(&t.source))
+        {
+            let sum: f64 = rooms.iter().map(|r| r.band.1).sum();
+            p.brief.total_area_m2 = Some(Fact::new(Real(sum.round()), source(file, &first.handle)));
         }
     }
-    let from_sketch = |r: &ProgramRoom| matches!(r.area_m2.source, Source::Sketch { .. });
+    let mut seen_kinds: Vec<RoomKind> = Vec::new();
+    for r in &rooms {
+        if !seen_kinds.contains(&r.kind) {
+            seen_kinds.push(r.kind);
+        }
+    }
+    let from_sketch = |r: &ProgramRoom| from_a_sketch(&r.area_m2.source);
     p.brief
         .program
-        .retain(|r| !(from_sketch(r) && !kinds.contains(&r.kind)));
-    let band = defaults().area_band;
+        .retain(|r| !(from_sketch(r) && !seen_kinds.contains(&r.kind)));
     let mut id_of: Vec<Option<SpcId>> = vec![None; rooms.len()];
-    for k in &kinds {
+    for k in &seen_kinds {
         let mut old: Vec<usize> = (0..p.brief.program.len())
             .filter(|&i| p.brief.program[i].kind == *k)
             .collect();
@@ -727,7 +1076,7 @@ pub fn apply_sketch(p: &mut Project, s: &Sketch, file: &str, bytes: &[u8]) -> Ap
                 let words: Vec<Adjacency> = r
                     .adjacent
                     .iter()
-                    .filter(|a| !matches!(a.source, Source::Sketch { .. }))
+                    .filter(|a| !from_a_sketch(&a.source))
                     .cloned()
                     .collect();
                 (r.id.clone(), words)
@@ -742,17 +1091,17 @@ pub fn apply_sketch(p: &mut Project, s: &Sketch, file: &str, bytes: &[u8]) -> Ap
         }
         for (&i, id) in mine.iter().zip(ids) {
             let r = &rooms[i];
-            let a = tenth(r.area_m2);
+            let (min, target, max) = r.band;
             p.brief.program.push(ProgramRoom {
                 id: id.clone(),
                 kind: r.kind,
                 name: r.name.clone(),
-                level: ProgramLevel::Index(0),
+                level: ProgramLevel::Index(index_of(r.storey)),
                 area_m2: Fact::new(
                     AreaRange {
-                        min: Real(tenth(a * band.min)),
-                        target: Real(a),
-                        max: Real(tenth(a * band.max)),
+                        min: Real(min),
+                        target: Real(target),
+                        max: Real(max),
                     },
                     source(file, &r.handle),
                 ),
@@ -792,18 +1141,21 @@ pub fn apply_sketch(p: &mut Project, s: &Sketch, file: &str, bytes: &[u8]) -> Ap
     out
 }
 
-/// What `sketch.read` tells about the rooms: name, kind, area, where in the plot, the
-/// neighbours by name.
+/// What `sketch.read` tells about the rooms: storey, name, kind, area inside the walls,
+/// where in the plot, the neighbours by name.
 pub fn rooms_report(s: &Sketch) -> Value {
     let names = room_names(s);
     let pairs = neighbours(s);
     let plot = s.plots.first();
+    let kinds: Vec<RoomKind> = (0..s.rooms.len())
+        .map(|i| room_kind(s, i).unwrap_or(RoomKind::Other))
+        .collect();
     let rows: Vec<Value> = s
         .rooms
         .iter()
         .enumerate()
         .map(|(i, r)| {
-            let kind = kind_of_label(&names[i]).map(kind_key);
+            let kind = room_kind(s, i).map(kind_key);
             let near: Vec<&str> = pairs
                 .iter()
                 .filter_map(|&(a, b)| {
@@ -818,9 +1170,10 @@ pub fn rooms_report(s: &Sketch) -> Value {
                 .collect();
             json!({
                 "handle": r.handle,
+                "storey": r.storey,
                 "name": names[i],
                 "kind": kind,
-                "area_m2": tenth(r.area_m2()),
+                "area_m2": net_band(s, i, &kinds).1,
                 "position": plot.map(|pl| position(pl, r)),
                 "neighbours": near,
             })
@@ -835,6 +1188,21 @@ fn new_doc() -> CadDocument {
     let mut doc = CadDocument::with_version(DxfVersion::AC1027);
     doc.header.insertion_units = INSUNITS_MM;
     doc
+}
+
+/// The colour of a layer of the sketch (ACI).
+fn color_of(base: &str) -> i16 {
+    match base {
+        "SKT_PLOT" => 3,
+        "SKT_ROOM" => 5,
+        "SKT_LABEL" => 7,
+        "SKT_ENTRY" => 1,
+        "SKT_NORTH" => 2,
+        "SKT_DOOR" => 30,
+        "SKT_WINDOW" => 4,
+        "SKT_STAIR" => 6,
+        _ => 7,
+    }
 }
 
 fn ensure_layer(doc: &mut CadDocument, name: &str, color: i16) {
@@ -880,34 +1248,55 @@ fn line(a: (f64, f64), b: (f64, f64), layer: &str) -> EntityType {
     EntityType::Line(l)
 }
 
+/// `e` with the XDATA `kind:<kind>` of the application `SKT`, registered in `doc`.
+fn with_kind(doc: &mut CadDocument, mut e: EntityType, kind: RoomKind) -> EntityType {
+    if !doc.app_ids.contains(XDATA_APP) {
+        // A record of a table needs a handle of its own: with 0 other readers of DXF
+        // refuse the file.
+        let mut app = AppId::new(XDATA_APP);
+        app.handle = doc.allocate_handle();
+        let _ = doc.app_ids.add(app);
+    }
+    let mut rec = ExtendedDataRecord::new(XDATA_APP);
+    rec.add_value(XDataValue::String(format!("kind:{}", kind_key(kind))));
+    e.common_mut().extended_data.add_record(rec);
+    e
+}
+
 fn write(doc: &CadDocument) -> Result<Vec<u8>, SketchError> {
     DxfWriter::new(doc)
         .write_to_vec()
         .map_err(|e| SketchError(e.to_string()))
 }
 
-/// One object `sketch.add` draws: its layer, its points in millimetres of the frame of
-/// the sketch, the text of a label.
+/// One object `sketch.add` draws: its layer (a storey as its suffix: `SKT_ROOM-2`), its
+/// points in millimetres of the frame of the sketch, the text of a label and its kind.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Item {
-    /// `SKT_PLOT` or `SKT_ROOM` (a closed contour, 3 points or more), `SKT_LABEL` (one
-    /// point and `text`), `SKT_ENTRY` (one point), `SKT_NORTH` (two points, towards north).
+    /// `SKT_PLOT`, `SKT_ROOM` or `SKT_STAIR` (a closed contour, 3 points or more),
+    /// `SKT_LABEL` (one point and `text`), `SKT_ENTRY` (one point), `SKT_NORTH` (two
+    /// points, towards north), `SKT_DOOR` or `SKT_WINDOW` (two points along a wall: the
+    /// middle is the place, the length the width). `-2` after `SKT_ROOM`, `SKT_LABEL`,
+    /// `SKT_DOOR`, `SKT_WINDOW` or `SKT_STAIR` puts the object on the second storey.
     pub layer: String,
     pub points: Vec<[f64; 2]>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text: Option<String>,
+    /// For a label: the kind of the room (`living`, `kitchen`, `bedroom`, ...), whatever
+    /// the language of the text.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
 }
 
 /// What is wrong with an item: the JSON pointer below the item and the reason.
 pub fn item_problem(it: &Item) -> Option<(&'static str, &'static str)> {
-    let layer = LAYERS.iter().find(|l| layer_is(&it.layer, l));
-    let Some(layer) = layer else {
+    let Some((layer, _)) = split_layer(&it.layer) else {
         return Some(("/layer", "arg-invalid"));
     };
     let n = it.points.len();
-    let ok = match *layer {
-        "SKT_PLOT" | "SKT_ROOM" => (3..=1000).contains(&n),
+    let ok = match layer {
+        "SKT_PLOT" | "SKT_ROOM" | "SKT_STAIR" => (3..=1000).contains(&n),
         "SKT_LABEL" | "SKT_ENTRY" => n == 1,
         _ => n == 2,
     };
@@ -923,7 +1312,14 @@ pub fn item_problem(it: &Item) -> Option<(&'static str, &'static str)> {
     {
         return Some(("/points", "arg-range"));
     }
-    match (*layer, &it.text) {
+    match (layer, &it.kind) {
+        ("SKT_LABEL", Some(k)) if kind_of_key(k).is_none() => {
+            return Some(("/kind", "arg-invalid"))
+        }
+        (l, Some(_)) if l != "SKT_LABEL" => return Some(("/kind", "arg-unknown")),
+        _ => {}
+    }
+    match (layer, &it.text) {
         ("SKT_LABEL", None) => Some(("/text", "arg-missing")),
         ("SKT_LABEL", Some(t)) if t.trim().is_empty() => Some(("/text", "arg-missing")),
         ("SKT_LABEL", Some(t)) if t.chars().count() > 200 => Some(("/text", "arg-too-long")),
@@ -947,39 +1343,44 @@ pub fn add(base: Option<&[u8]>, items: &[Item]) -> Result<Vec<u8>, SketchError> 
         None => new_doc(),
     };
     let per = scale_of(doc.header.insertion_units);
-    for (name, color) in [
-        ("SKT_PLOT", 3),
-        ("SKT_ROOM", 5),
-        ("SKT_LABEL", 7),
-        ("SKT_ENTRY", 1),
-        ("SKT_NORTH", 2),
+    for name in [
+        "SKT_PLOT",
+        "SKT_ROOM",
+        "SKT_LABEL",
+        "SKT_ENTRY",
+        "SKT_NORTH",
     ] {
-        ensure_layer(&mut doc, name, color);
+        ensure_layer(&mut doc, name, color_of(name));
     }
     let height = sketch_data().text_mm / per;
     for it in items {
-        let layer = LAYERS
-            .iter()
-            .find(|l| layer_is(&it.layer, l))
-            .copied()
-            .ok_or_else(|| SketchError(format!("layer {}", it.layer)))?;
+        let (base, storey) =
+            split_layer(&it.layer).ok_or_else(|| SketchError(format!("layer {}", it.layer)))?;
+        let name = layer_name(base, storey);
+        ensure_layer(&mut doc, &name, color_of(base));
         let pts: Vec<(f64, f64)> = it.points.iter().map(|p| (p[0] / per, p[1] / per)).collect();
-        let e = match layer {
-            "SKT_PLOT" | "SKT_ROOM" => polyline(&pts, layer),
-            "SKT_LABEL" => text(
-                &clean_label(it.text.as_deref().unwrap_or_default()),
-                pts[0].0,
-                pts[0].1,
-                height,
-                layer,
-            ),
+        let e = match base {
+            "SKT_PLOT" | "SKT_ROOM" | "SKT_STAIR" => polyline(&pts, &name),
+            "SKT_LABEL" => {
+                let t = text(
+                    &clean_label(it.text.as_deref().unwrap_or_default()),
+                    pts[0].0,
+                    pts[0].1,
+                    height,
+                    &name,
+                );
+                match it.kind.as_deref().and_then(kind_of_key) {
+                    Some(k) => with_kind(&mut doc, t, k),
+                    None => t,
+                }
+            }
             "SKT_ENTRY" => {
                 let mut pt = Point::new();
                 pt.location = Vector3::new(pts[0].0, pts[0].1, 0.0);
-                pt.common.layer = layer.to_string();
+                pt.common.layer = name.clone();
                 EntityType::Point(pt)
             }
-            _ => line(pts[0], pts[1], layer),
+            _ => line(pts[0], pts[1], &name),
         };
         doc.add_entity(e).map_err(|e| SketchError(e.to_string()))?;
     }
@@ -987,23 +1388,24 @@ pub fn add(base: Option<&[u8]>, items: &[Item]) -> Result<Vec<u8>, SketchError> 
 }
 
 /// The sketch drawn back as it was read, for the user to compare in SikkatuCAD: the
-/// plot and the rooms on their layers, each room with its name, kind and area
-/// (`READ_AREA`), lines between the centres of neighbours (`READ_NEAR`), the entry (with
+/// plot and the rooms of every storey on their layers, each room with its name, kind and
+/// area inside the walls (`READ_AREA`), lines between the centres of neighbours
+/// (`READ_NEAR`), the doors, the windows and the stairs on their layers, the entry (with
 /// a cross on `READ_ENTRY`: a point alone is hard to see) and the north. Millimetres,
 /// `$INSUNITS` 4.
 pub fn render(s: &Sketch) -> Result<Vec<u8>, SketchError> {
     let d = sketch_data();
     let mut doc = new_doc();
-    for (name, color) in [
-        ("SKT_PLOT", 3),
-        ("SKT_ROOM", 5),
-        ("SKT_LABEL", 7),
-        ("SKT_ENTRY", 1),
-        ("SKT_NORTH", 2),
-        ("READ_AREA", 4),
-        ("READ_NEAR", 6),
-        ("READ_ENTRY", 1),
+    for name in [
+        "SKT_PLOT",
+        "SKT_ROOM",
+        "SKT_LABEL",
+        "SKT_ENTRY",
+        "SKT_NORTH",
     ] {
+        ensure_layer(&mut doc, name, color_of(name));
+    }
+    for (name, color) in [("READ_AREA", 4), ("READ_NEAR", 6), ("READ_ENTRY", 1)] {
         ensure_layer(&mut doc, name, color);
     }
     let f = |p: &Pt| (p.x as f64, p.y as f64);
@@ -1015,6 +1417,10 @@ pub fn render(s: &Sketch) -> Result<Vec<u8>, SketchError> {
         )
     };
     let add = |doc: &mut CadDocument, e: EntityType| -> Result<(), SketchError> {
+        if let Some((base, _)) = split_layer(&e.common().layer) {
+            let name = e.common().layer.clone();
+            ensure_layer(doc, &name, color_of(base));
+        }
         doc.add_entity(e)
             .map(|_| ())
             .map_err(|e| SketchError(e.to_string()))
@@ -1024,11 +1430,14 @@ pub fn render(s: &Sketch) -> Result<Vec<u8>, SketchError> {
         add(&mut doc, polyline(&pts, "SKT_PLOT"))?;
     }
     let names = room_names(s);
+    let kinds: Vec<RoomKind> = (0..s.rooms.len())
+        .map(|i| room_kind(s, i).unwrap_or(RoomKind::Other))
+        .collect();
     for (i, r) in s.rooms.iter().enumerate() {
         let pts: Vec<(f64, f64)> = r.pts.iter().map(f).collect();
-        add(&mut doc, polyline(&pts, "SKT_ROOM"))?;
+        add(&mut doc, polyline(&pts, &layer_name("SKT_ROOM", r.storey)))?;
         let (cx, cy) = centre(r);
-        let kind = kind_of_label(&names[i])
+        let kind = room_kind(s, i)
             .map(kind_key)
             .unwrap_or_else(|| d.texts.unknown.clone());
         let name = if names[i].is_empty() {
@@ -1039,11 +1448,19 @@ pub fn render(s: &Sketch) -> Result<Vec<u8>, SketchError> {
         let area = d
             .texts
             .area
-            .replace("{area}", &crate::summary::num(r.area_m2()));
-        add(
-            &mut doc,
-            centred(&name, cx, cy + d.text_mm * 0.75, d.text_mm, "SKT_LABEL"),
-        )?;
+            .replace("{area}", &crate::summary::num(net_band(s, i, &kinds).1));
+        let label = centred(
+            &name,
+            cx,
+            cy + d.text_mm * 0.75,
+            d.text_mm,
+            &layer_name("SKT_LABEL", r.storey),
+        );
+        let label = match room_kind(s, i) {
+            Some(k) => with_kind(&mut doc, label, k),
+            None => label,
+        };
+        add(&mut doc, label)?;
         add(
             &mut doc,
             centred(
@@ -1060,6 +1477,17 @@ pub fn render(s: &Sketch) -> Result<Vec<u8>, SketchError> {
             &mut doc,
             line(centre(&s.rooms[i]), centre(&s.rooms[j]), "READ_NEAR"),
         )?;
+    }
+    for o in &s.openings {
+        let base = if o.door { "SKT_DOOR" } else { "SKT_WINDOW" };
+        add(
+            &mut doc,
+            line(f(&o.a), f(&o.b), &layer_name(base, o.storey)),
+        )?;
+    }
+    for c in &s.stairs {
+        let pts: Vec<(f64, f64)> = c.pts.iter().map(f).collect();
+        add(&mut doc, polyline(&pts, &layer_name("SKT_STAIR", c.storey)))?;
     }
     if let Some(e) = s.entries.first() {
         let mut pt = Point::new();
@@ -1166,6 +1594,25 @@ mod tests {
         assert_eq!(p, q);
     }
 
+    /// The kinds of the objects of a DXF file whose handle (group 5, or 105 for a
+    /// dimension style) is 0.
+    fn zero_handles(bytes: &[u8]) -> Vec<String> {
+        let text = String::from_utf8_lossy(bytes);
+        let lines: Vec<&str> = text.lines().map(str::trim).collect();
+        let mut kind = "";
+        let mut out = Vec::new();
+        for pair in lines.chunks(2) {
+            if let [code, value] = pair {
+                match *code {
+                    "0" => kind = value,
+                    "5" | "105" if *value == "0" => out.push(kind.to_string()),
+                    _ => {}
+                }
+            }
+        }
+        out
+    }
+
     #[test]
     fn sketch_add_then_read_round_trips() {
         let items = vec![
@@ -1178,6 +1625,7 @@ mod tests {
                     [0.0, 30000.0],
                 ],
                 text: None,
+                kind: None,
             },
             Item {
                 layer: "SKT_ROOM".into(),
@@ -1188,21 +1636,25 @@ mod tests {
                     [2000.0, 6000.0],
                 ],
                 text: None,
+                kind: None,
             },
             Item {
                 layer: "skt_label".into(),
                 points: vec![[3000.0, 3000.0]],
                 text: Some("Kitchen <b>".into()),
+                kind: None,
             },
             Item {
                 layer: "SKT_ENTRY".into(),
                 points: vec![[10000.0, 0.0]],
                 text: None,
+                kind: None,
             },
             Item {
                 layer: "SKT_NORTH".into(),
                 points: vec![[0.0, 0.0], [1000.0, 1000.0]],
                 text: None,
+                kind: None,
             },
         ];
         for it in &items {
@@ -1221,12 +1673,162 @@ mod tests {
         let more = add(Some(&bytes), &items[1..3]).unwrap();
         assert_eq!(read(&more).unwrap().rooms.len(), 2);
         assert_eq!(add(None, &items).unwrap(), bytes);
-        let bad = Item {
-            layer: "SKT_DOOR".into(),
-            points: vec![[0.0, 0.0], [1.0, 0.0]],
-            text: None,
+        for (layer, n, problem) in [
+            ("SKT_ROOF", 2, Some(("/layer", "arg-invalid"))),
+            ("SKT_PLOT-2", 4, Some(("/layer", "arg-invalid"))),
+            ("SKT_DOOR-2", 2, None),
+            ("SKT_DOOR", 3, Some(("/points", "arg-invalid"))),
+            ("skt_stair-3", 4, None),
+        ] {
+            let it = Item {
+                layer: layer.into(),
+                points: vec![[0.0, 0.0]; n],
+                text: None,
+                kind: None,
+            };
+            assert_eq!(item_problem(&it), problem, "{layer}");
+        }
+        let label = |kind: &str| Item {
+            layer: "SKT_LABEL".into(),
+            points: vec![[0.0, 0.0]],
+            text: Some("Sala".into()),
+            kind: Some(kind.into()),
         };
-        assert_eq!(item_problem(&bad), Some(("/layer", "arg-invalid")));
+        assert_eq!(item_problem(&label("living")), None);
+        assert_eq!(
+            item_problem(&label("ballroom")),
+            Some(("/kind", "arg-invalid"))
+        );
+    }
+
+    /// A rectangle of `w` by `d` at `(x, y)`.
+    fn rect(x: f64, y: f64, w: f64, d: f64) -> Vec<[f64; 2]> {
+        vec![[x, y], [x + w, y], [x + w, y + d], [x, y + d]]
+    }
+
+    fn item(layer: &str, points: Vec<[f64; 2]>) -> Item {
+        Item {
+            layer: layer.into(),
+            points,
+            text: None,
+            kind: None,
+        }
+    }
+
+    #[test]
+    fn storeys_doors_windows_stairs_and_kinds_are_read() {
+        let mut items = vec![
+            item("SKT_PLOT", rect(0.0, 0.0, 20000.0, 30000.0)),
+            item("SKT_ROOM", rect(3000.0, 3000.0, 6000.0, 5000.0)),
+            item("SKT_ROOM", rect(9000.0, 3000.0, 4000.0, 5000.0)),
+            item("SKT_ROOM-2", rect(3000.0, 3000.0, 10000.0, 5000.0)),
+            item("SKT_DOOR", vec![[5000.0, 3000.0], [6000.0, 3000.0]]),
+            item("SKT_WINDOW-2", vec![[13000.0, 4000.0], [13000.0, 6000.0]]),
+            item("SKT_WINDOW", vec![[5000.0, 12000.0], [6000.0, 12000.0]]),
+            item("SKT_STAIR", rect(3000.0, 6000.0, 3000.0, 1000.0)),
+        ];
+        // A Spanish name with its kind in the XDATA; a Russian one by its word.
+        items.push(Item {
+            text: Some("Sala".into()),
+            kind: Some("living".into()),
+            ..item("SKT_LABEL", vec![[4000.0, 4000.0]])
+        });
+        items.push(Item {
+            text: Some("\u{41a}\u{443}\u{445}\u{43d}\u{44f}".into()),
+            ..item("SKT_LABEL", vec![[10000.0, 4000.0]])
+        });
+        items.push(Item {
+            text: Some("Rec\u{e1}mara".into()),
+            kind: Some("bedroom".into()),
+            ..item("SKT_LABEL-2", vec![[4000.0, 4000.0]])
+        });
+        let bytes = add(None, &items).unwrap();
+        // Every object written has a handle of its own: a reader of DXF (ezdxf, other
+        // CAD programs) stops on a handle of 0, as the application SKT once had.
+        assert_eq!(zero_handles(&bytes), Vec::<String>::new());
+        let s = read(&bytes).unwrap();
+        assert_eq!(s.storeys(), [1, 2]);
+        assert_eq!(s.rooms[2].storey, 2);
+        assert_eq!(room_kind(&s, 0), Some(RoomKind::Living));
+        assert_eq!(room_kind(&s, 1), Some(RoomKind::Kitchen));
+        // The label of the second storey names its room only.
+        assert_eq!(room_kind(&s, 2), Some(RoomKind::Bedroom));
+        assert_eq!(s.openings.len(), 3);
+        assert!(s.openings[0].door && !s.openings[1].door);
+        assert_eq!((s.openings[1].storey, s.openings[1].len()), (2, 2000.0));
+        assert_eq!(s.stairs.len(), 1);
+        // The window far from every wall is the one warning; the stair is drawn.
+        let found: Vec<(&str, Vec<String>)> = check(&s)
+            .iter()
+            .map(|i| (i.code.as_str(), i.ids.clone()))
+            .collect();
+        assert_eq!(
+            found,
+            [(
+                "sketch-opening-off-wall",
+                vec![s.openings[2].handle.clone()]
+            )]
+        );
+        // Without the stair the house has no way up.
+        let no_stair: Vec<Item> = items
+            .iter()
+            .filter(|i| i.layer != "SKT_STAIR")
+            .cloned()
+            .collect();
+        let s2 = read(&add(None, &no_stair).unwrap()).unwrap();
+        assert!(check(&s2)
+            .iter()
+            .any(|i| i.code == Code::SketchStairMissing));
+        // The brief: two storeys, the rooms on theirs, the house's area from the rooms.
+        let mut p = Project::new(
+            sikkatu_model::Uuid::parse("00000000-0000-4000-8000-000000000001").unwrap(),
+            sikkatu_model::Title::parse("t").unwrap(),
+            sikkatu_model::Timestamp::parse("2026-01-01T00:00:00Z").unwrap(),
+        );
+        apply_sketch(&mut p, &s, "inputs/sketch.dxf", &bytes);
+        assert_eq!(p.brief.levels_count.as_ref().unwrap().value, 2);
+        let levels: Vec<(RoomKind, ProgramLevel)> = p
+            .brief
+            .program
+            .iter()
+            .map(|r| (r.kind, r.level.clone()))
+            .collect();
+        assert!(levels.contains(&(RoomKind::Bedroom, ProgramLevel::Index(1))));
+        assert!(levels.contains(&(RoomKind::Living, ProgramLevel::Index(0))));
+        let sum: f64 = p
+            .brief
+            .program
+            .iter()
+            .filter(|r| matches!(r.area_m2.source, Source::Sketch { .. }))
+            .map(|r| r.area_m2.value.target.0)
+            .sum();
+        assert_eq!(p.brief.total_area_m2.as_ref().unwrap().value.0, sum.round());
+        // The readback keeps the storeys, the kinds and the openings.
+        let back = read(&render(&s).unwrap()).unwrap();
+        assert_eq!(back.storeys(), [1, 2]);
+        assert_eq!(back.openings.len(), 3);
+        assert_eq!(room_kind(&back, 0), Some(RoomKind::Living));
+    }
+
+    #[test]
+    fn areas_are_inside_the_walls_and_their_band_is_the_tolerance() {
+        // A living room of 6 by 5 m with a kitchen of 4 by 5 m east of it: the living
+        // room loses half an outside wall (100 mm) on three sides and half a partition
+        // (50 mm) on the fourth, the corners give back their squares.
+        let items = vec![
+            item("SKT_ROOM", rect(3000.0, 3000.0, 6000.0, 5000.0)),
+            item("SKT_ROOM", rect(9000.0, 3000.0, 4000.0, 5000.0)),
+        ];
+        let s = read(&add(None, &items).unwrap()).unwrap();
+        let kinds = [RoomKind::Living, RoomKind::Kitchen];
+        let (min, target, max) = net_band(&s, 0, &kinds);
+        assert_eq!(target, 28.1);
+        // Every side 200 mm in, then out.
+        assert_eq!((min, max), (23.9, 32.5));
+        assert_eq!(net_band(&s, 1, &kinds).1, 18.5);
+        // A carport has walls only toward the rooms it leans on.
+        let open = [RoomKind::Living, RoomKind::Carport];
+        assert_eq!(net_band(&s, 1, &open).1, 19.5);
     }
 
     #[test]

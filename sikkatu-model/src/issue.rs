@@ -124,6 +124,8 @@ codes! {
     SketchRoomOutsidePlot => "sketch-room-outside-plot", SketchAndBoreholes, Warning;
     SketchRoomOverlap => "sketch-room-overlap", SketchAndBoreholes, Warning;
     SketchLabelUnknown => "sketch-label-unknown", SketchAndBoreholes, Warning;
+    SketchOpeningOffWall => "sketch-opening-off-wall", SketchAndBoreholes, Warning;
+    SketchStairMissing => "sketch-stair-missing", SketchAndBoreholes, Warning;
     GeologyGwtMissing => "geology-gwt-missing", SketchAndBoreholes, Warning;
     GeologyNSuspect => "geology-n-suspect", SketchAndBoreholes, Warning;
     GeologyDepthOrder => "geology-depth-order", Boreholes, Error;
@@ -149,6 +151,7 @@ codes! {
     ProgramMismatch => "program-mismatch", Plan, Error;
     SpanOverLimit => "span-over-limit", Plan, Error;
     PlanNoCandidate => "plan-no-candidate", Plan, Error;
+    SketchShiftOver => "sketch-shift-over", Plan, Error;
     RoomAreaOffTarget => "room-area-off-target", Warnings, Warning;
     ColumnInRoom => "column-in-room", Warnings, Warning;
     GeologyFar => "geology-far", Warnings, Warning;
@@ -394,7 +397,7 @@ mod tests {
             );
             assert_eq!(Code::parse(s), Some(*c));
         }
-        assert_eq!(Code::ALL.len(), 118);
+        assert_eq!(Code::ALL.len(), 121);
         assert_eq!(
             Code::ALL
                 .iter()

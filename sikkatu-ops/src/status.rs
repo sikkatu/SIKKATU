@@ -152,7 +152,12 @@ pub fn fresh_plan_runs(model: &Project, root: &Path) -> Result<Vec<Value>, CallE
             .flatten()
             .map(|c| json!({"id": c["id"], "explain": c["explain"]}))
             .collect();
-        out.push(json!({"run": name, "seed": file["seed"], "candidates": candidates}));
+        let mut run = json!({"run": name, "seed": file["seed"], "candidates": candidates});
+        // A plan from a sketch names its sketch instead of a seed.
+        if let Some(sketch) = file["sketch"]["file"].as_str() {
+            run["sketch"] = json!(sketch);
+        }
+        out.push(run);
     }
     Ok(out)
 }

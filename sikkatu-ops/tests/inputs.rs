@@ -192,11 +192,16 @@ fn sketch_add_draws_the_sketch_of_the_agent() {
         .filter(|r| matches!(r.area_m2.source, Source::Sketch { .. }))
         .map(|r| format!("{:?} {}", r.kind, r.area_m2.value.target.0))
         .collect();
-    assert_eq!(kinds, ["Living 30", "Kitchen 20"]);
+    // The areas inside the walls: a partition between the two rooms, outside walls round.
+    assert_eq!(kinds, ["Living 28.1", "Kitchen 18.5"]);
     let living = &m.brief.program[0];
     assert_eq!(living.adjacent.len(), 1);
-    // A layer of the plan from the sketch (PR 3.7) is not drawn yet.
-    let bad = json!([{"layer": "SKT_DOOR", "points": [[0, 0], [900, 0]]}]);
+    // A door drawn on the wall between them; a layer the sketch does not have is refused.
+    let door = json!([{"layer": "SKT_DOOR", "points": [[9000, 5000], [9000, 5900]]}]);
+    let r = run("sketch.add", json!({ "items": door }), &p);
+    assert!(r.ok, "{}", r.to_json());
+    assert_eq!(r.result.unwrap()["findings"], json!([]));
+    let bad = json!([{"layer": "SKT_ROOF", "points": [[0, 0], [900, 0]]}]);
     let r = run("sketch.add", json!({ "items": bad }), &p);
     assert_eq!(r.error.unwrap().data["path"], "/items/0/layer");
 }

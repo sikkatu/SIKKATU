@@ -9,6 +9,7 @@ pub mod layering;
 pub mod plan;
 pub mod refs;
 pub mod schema;
+pub mod sketch;
 pub mod tablet;
 pub mod verify_golden;
 

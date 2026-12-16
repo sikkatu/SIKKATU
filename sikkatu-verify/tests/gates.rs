@@ -152,6 +152,11 @@ fn gates_block_operations_with_the_findings_that_stop_them() {
     ]);
     let run = s.run(Input::Model(&model), rules(), None);
     assert_eq!(codes(blocking("plan.generate", &run)), ["site-no-boundary"]);
+    // The plan of a sketch waits for the same checks as the variants of a brief.
+    assert_eq!(
+        codes(blocking("plan.from_sketch", &run)),
+        ["site-no-boundary"]
+    );
     assert_eq!(
         codes(blocking("struct.derive", &run)),
         ["plan-gap", "site-no-boundary"]

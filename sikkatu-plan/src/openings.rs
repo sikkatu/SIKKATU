@@ -32,6 +32,11 @@
 //!
 //! Every opening keeps `node_clear_mm` from the columns, the ends of its wall and the
 //! other openings, and its head stays under the storey less `head_margin_mm`.
+//!
+//! The plan from a sketch ([`place_with`]) brings its own doors and windows; the rules
+//! then only add what the plan cannot do without: a door into a room the way does not
+//! reach, an entrance when the sketch has no door outside, windows while a room that
+//! needs daylight has too little.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -70,6 +75,23 @@ enum Spec {
     },
 }
 
+/// An opening the sketch fixes: its wall (an index into `arch.walls`), its stretch on
+/// the line of the wall, its kind, sill and head, the type of a door (its key in
+/// `data/openings.json`; a window is made to its size), the room a door opens into (an
+/// index into `arch.spaces`), the handle of its object in the sketch.
+#[derive(Clone, Debug)]
+pub struct Given {
+    pub wall: usize,
+    pub lo: i64,
+    pub hi: i64,
+    pub kind: OpeningKind,
+    pub sill: i64,
+    pub head: i64,
+    pub door_key: Option<String>,
+    pub into: Option<usize>,
+    pub handle: String,
+}
+
 /// An opening before its id.
 #[derive(Clone, Debug)]
 struct Hole {
@@ -85,11 +107,18 @@ struct Hole {
     /// The room a door opens into (the outside is `spaces.len()`).
     into: Option<usize>,
     swing: Option<Swing>,
+    /// The handle of the object of the sketch it comes from.
+    handle: Option<String>,
 }
 
 /// The stretches of a wall's line where an opening may stand: between its ends and the
 /// columns on it, `clear` mm away from each, less what other openings take.
-fn free_stretches(l: &WallLine, cols: &[i64], taken: &[(i64, i64)], clear: i64) -> Vec<(i64, i64)> {
+pub fn free_stretches(
+    l: &WallLine,
+    cols: &[i64],
+    taken: &[(i64, i64)],
+    clear: i64,
+) -> Vec<(i64, i64)> {
     let mut nodes: Vec<i64> = vec![l.lo, l.hi];
     nodes.extend(cols.iter().copied().filter(|&c| l.lo < c && c < l.hi));
     nodes.sort_unstable();
@@ -246,6 +275,18 @@ fn op_of_code(c: u8) -> Operation {
 /// The doors and windows of the plan of `p`, numbered from the counters of its model;
 /// `russian` names the types in Russian.
 pub fn place(p: &Project, russian: bool) -> Placed {
+    place_with(p, russian, None).0
+}
+
+/// The doors and windows of the plan of `p` with the openings of a sketch `given`: those
+/// first, then what the rules add; with the openings, the handle of the object of the
+/// sketch each comes from (none for one the rules added).
+pub fn place_with(
+    p: &Project,
+    russian: bool,
+    given: Option<&[Given]>,
+) -> (Placed, Vec<Option<String>>) {
+    let sketch = given.is_some();
     let o_rules = opening_rules();
     let clear = o_rules.node_clear_mm;
     let order = levels_in_order(p);
@@ -326,6 +367,36 @@ pub fn place(p: &Project, russian: bool) -> Placed {
                 .unwrap_or_else(|| panic!("data/openings.json has no type {key}")),
         )
     };
+    // The openings of the sketch, as drawn.
+    for g in given.unwrap_or_default() {
+        let Some(lv) = sides.get(g.wall).and_then(|s| s.2) else {
+            continue;
+        };
+        let spec = match (&g.door_key, g.kind) {
+            (Some(key), OpeningKind::Door) => catalogue(key),
+            _ => Spec::Custom {
+                kind: 1,
+                width: g.hi - g.lo,
+                height: g.head - g.sill,
+                sill: g.sill,
+                operation: op_code(Operation::Sliding),
+            },
+        };
+        holes.push(Hole {
+            level: lv,
+            wall: g.wall,
+            lo: g.lo,
+            hi: g.hi,
+            kind: g.kind,
+            sill: g.sill,
+            head: g.head,
+            spec,
+            into: g.into,
+            swing: None,
+            handle: Some(g.handle.clone()),
+        });
+        taken[g.wall].push((g.lo, g.hi));
+    }
     // A door of `want` (else `fallback`) width centred in the longest free stretch of wall
     // `k`; false when none holds it.
     let door_in = |k: usize,
@@ -364,6 +435,7 @@ pub fn place(p: &Project, russian: bool) -> Placed {
                     spec: spec.clone(),
                     into: Some(into),
                     swing: None,
+                    handle: None,
                 });
                 taken[k].push((lo, lo + width));
                 return true;
@@ -426,6 +498,30 @@ pub fn place(p: &Project, russian: bool) -> Placed {
     }
     entries.sort();
     let mut entry_room: Option<usize> = None;
+    // A door of the sketch in an outside wall of the lowest storey is the entrance: to the
+    // street, or to a terrace or a carport open to it.
+    for g in given.unwrap_or_default() {
+        if g.kind != OpeningKind::Door || !walls[g.wall].external {
+            continue;
+        }
+        let (low, high, lv) = sides[g.wall];
+        if lv != Some(0) {
+            continue;
+        }
+        let open = |r: usize| plan_rules().is_open(spaces[r].kind);
+        let room = match (low, high) {
+            (Some(r), None) | (None, Some(r)) => Some(r),
+            (Some(a), Some(b)) if open(a) && !open(b) => Some(b),
+            (Some(a), Some(b)) if open(b) && !open(a) => Some(a),
+            _ => None,
+        };
+        if room.is_some() {
+            entry_room = entry_room.or(room);
+        }
+    }
+    if entry_room.is_some() {
+        entries.clear();
+    }
     for &(_, _, k) in &entries {
         let ty = vec![
             (catalogue("entry"), o_rules.by_key("entry").width_mm),
@@ -445,6 +541,21 @@ pub fn place(p: &Project, russian: bool) -> Placed {
     let mut edges: Vec<(f64, usize, usize, Option<usize>)> = Vec::new();
     if let Some(r) = entry_room {
         edges.push((0.0, outside, r, None));
+    }
+    // The doors of the sketch join their rooms as they are.
+    let mut given_between: BTreeSet<(usize, usize)> = BTreeSet::new();
+    for g in given.unwrap_or_default() {
+        if g.kind != OpeningKind::Door {
+            continue;
+        }
+        let Some((low, high, Some(_))) = sides.get(g.wall).copied() else {
+            continue;
+        };
+        let (a, b) = (low.unwrap_or(outside), high.unwrap_or(outside));
+        if a != b {
+            edges.push((0.0, a.min(b), a.max(b), None));
+            given_between.insert((a.min(b), a.max(b)));
+        }
     }
     let min_pass = o_rules.passage_min_mm;
     for (lv, rooms) in rooms_on.iter().enumerate() {
@@ -520,7 +631,7 @@ pub fn place(p: &Project, russian: bool) -> Placed {
     });
     let mut in_tree = vec![false; outside + 1];
     in_tree[outside] = true;
-    let mut doors_between: BTreeSet<(usize, usize)> = BTreeSet::new();
+    let mut doors_between: BTreeSet<(usize, usize)> = given_between;
     loop {
         // The cheapest edge out of the tree into a room the way may go into from there.
         let next = edges
@@ -552,9 +663,14 @@ pub fn place(p: &Project, russian: bool) -> Placed {
         in_tree[a] = true;
         in_tree[b] = true;
     }
-    // Pairs the brief binds, and a living room by a terrace.
-    let mut extra: BTreeSet<(usize, usize)> = musts.clone();
-    for (_, low, high) in sides.iter().map(|s| (s.2, s.0, s.1)) {
+    // Pairs the brief binds, and a living room by a terrace (the generator's; the plan of
+    // a sketch keeps the doors it has).
+    let mut extra: BTreeSet<(usize, usize)> = if sketch {
+        BTreeSet::new()
+    } else {
+        musts.clone()
+    };
+    for (_, low, high) in sides.iter().map(|s| (s.2, s.0, s.1)).filter(|_| !sketch) {
         if let (Some(a), Some(b)) = (low, high) {
             let g = |k: RoomKind| matches!(k, RoomKind::Living | RoomKind::Dining);
             let o = |k: RoomKind| k == RoomKind::Terrace;
@@ -598,7 +714,8 @@ pub fn place(p: &Project, russian: bool) -> Placed {
         if plan_rules().is_open(kind) {
             continue;
         }
-        let wants = needs_daylight(p, s) || kind_data(kind).needs_daylight;
+        // The plan of a sketch adds windows only where the check asks for daylight.
+        let wants = needs_daylight(p, s) || (!sketch && kind_data(kind).needs_daylight);
         let small = !wants && (wet(kind) || kind == RoomKind::Utility);
         if !wants && !small {
             continue;
@@ -646,6 +763,7 @@ pub fn place(p: &Project, russian: bool) -> Placed {
                 },
                 into: None,
                 swing: None,
+                handle: None,
             });
             taken[k].push((lo, lo + width));
         };
@@ -668,6 +786,10 @@ pub fn place(p: &Project, russian: bool) -> Placed {
             let width = floor_to(want.max(least).min(b - a), step);
             (width >= least).then(|| (floor_to(a + (b - a - width) / 2, 50).max(a), width))
         };
+        if small && sketch {
+            // A wet room of a sketch keeps the windows it has (or none: an extract fan).
+            continue;
+        }
         if small {
             // A window for the air: `vent_height_mm` high under the head, its area
             // `vent_ratio` of the floor.
@@ -699,8 +821,24 @@ pub fn place(p: &Project, russian: bool) -> Placed {
         let to_floor = glazing.and_then(|g| g.to_floor).unwrap_or(false);
         let share = glazing.and_then(|g| g.share).map(|x| x.0);
         let op = operation_of(glazing.and_then(|g| g.operation));
-        let mut area: f64 = 0.0;
-        if glazing.is_some() && (to_floor || share.is_some()) {
+        // The windows and glazed sliding doors of the sketch in the outside walls of the
+        // room count first.
+        let lets_light = |g: &&Given| match (&g.door_key, g.kind) {
+            (_, OpeningKind::Window) => true,
+            (Some(key), OpeningKind::Door) => matches!(
+                o_rules.by_key(key).operation,
+                Operation::Sliding | Operation::LiftSlide
+            ),
+            (None, OpeningKind::Door) => false,
+        };
+        let mut area: f64 = given
+            .unwrap_or_default()
+            .iter()
+            .filter(|g| outer.iter().any(|&(k, _)| k == g.wall))
+            .filter(lets_light)
+            .map(|g| ((g.hi - g.lo) * (g.head - g.sill)) as f64)
+            .sum();
+        if !sketch && glazing.is_some() && (to_floor || share.is_some()) {
             // Windows over the share of the outside walls the brief asks for (all of
             // each free stretch for a window down to the floor).
             let total: i64 = outer
@@ -765,7 +903,7 @@ pub fn place(p: &Project, russian: bool) -> Placed {
             }
         }
         let first = sides_of.len().min(2);
-        if area < need && first > 0 {
+        if !sketch && area < need && first > 0 {
             let width = up_to(((need - area) / h as f64).ceil() as i64);
             let each = up_to((width + first as i64 - 1) / first as i64);
             for side in sides_of.iter().take(first) {
@@ -877,7 +1015,7 @@ fn finish(
     walls: &[&Wall],
     lines: &[Option<WallLine>],
     russian: bool,
-) -> Placed {
+) -> (Placed, Vec<Option<String>>) {
     let o_rules = opening_rules();
     let next = |prefix: &str| p.meta.next_id.get(prefix).copied().unwrap_or(1).max(1);
     // Types: the catalogue in its order, then those made to order by their sizes.
@@ -954,6 +1092,11 @@ fn finish(
     }
     holes.sort_by_key(|h| (h.level, walls[h.wall].id.number(), h.lo));
     let opn0 = next("opn");
+    let handles: Vec<Option<String>> = holes
+        .iter()
+        .filter(|h| lines[h.wall].is_some())
+        .map(|h| h.handle.clone())
+        .collect();
     let openings = holes
         .iter()
         .enumerate()
@@ -974,7 +1117,7 @@ fn finish(
             })
         })
         .collect();
-    Placed { openings, types }
+    (Placed { openings, types }, handles)
 }
 
 #[cfg(test)]

@@ -1,0 +1,1091 @@
+{
+  "brief_hash": "b1d5043eba6eed28646ecdf4509280109577722887b8edd9c6eabd4fbe022405",
+  "candidates": [
+    {
+      "arch": {
+        "derived_from": "b1d5043eba6eed28646ecdf4509280109577722887b8edd9c6eabd4fbe022405",
+        "openings": [
+          {
+            "head_mm": 2100,
+            "host": "wal-1",
+            "id": "opn-1",
+            "kind": "window",
+            "offset_mm": 1300,
+            "sill_mm": 900,
+            "type": "otp-6",
+            "width_mm": 1500
+          },
+          {
+            "head_mm": 2100,
+            "host": "wal-2",
+            "id": "opn-2",
+            "kind": "window",
+            "offset_mm": 600,
+            "sill_mm": 900,
+            "type": "otp-6",
+            "width_mm": 1500
+          },
+          {
+            "head_mm": 2100,
+            "host": "wal-3",
+            "id": "opn-3",
+            "kind": "door",
+            "offset_mm": 1600,
+            "sill_mm": 0,
+            "swing": {
+              "hinge": "a",
+              "side": "right"
+            },
+            "type": "otp-2",
+            "width_mm": 900
+          },
+          {
+            "head_mm": 2100,
+            "host": "wal-4",
+            "id": "opn-4",
+            "kind": "door",
+            "offset_mm": 1000,
+            "sill_mm": 0,
+            "swing": {
+              "hinge": "a",
+              "side": "left"
+            },
+            "type": "otp-2",
+            "width_mm": 900
+          },
+          {
+            "head_mm": 2100,
+            "host": "wal-5",
+            "id": "opn-5",
+            "kind": "door",
+            "offset_mm": 1000,
+            "sill_mm": 0,
+            "swing": {
+              "hinge": "a",
+              "side": "right"
+            },
+            "type": "otp-2",
+            "width_mm": 900
+          },
+          {
+            "head_mm": 2100,
+            "host": "wal-6",
+            "id": "opn-6",
+            "kind": "door",
+            "offset_mm": 1100,
+            "sill_mm": 0,
+            "swing": {
+              "hinge": "a",
+              "side": "right"
+            },
+            "type": "otp-1",
+            "width_mm": 700
+          },
+          {
+            "head_mm": 2100,
+            "host": "wal-7",
+            "id": "opn-7",
+            "kind": "window",
+            "offset_mm": 1100,
+            "sill_mm": 900,
+            "type": "otp-5",
+            "width_mm": 1200
+          },
+          {
+            "head_mm": 2100,
+            "host": "wal-9",
+            "id": "opn-8",
+            "kind": "door",
+            "offset_mm": 1500,
+            "sill_mm": 0,
+            "type": "otp-4",
+            "width_mm": 1800
+          },
+          {
+            "head_mm": 2100,
+            "host": "wal-10",
+            "id": "opn-9",
+            "kind": "door",
+            "offset_mm": 400,
+            "sill_mm": 0,
+            "swing": {
+              "hinge": "b",
+              "side": "right"
+            },
+            "type": "otp-3",
+            "width_mm": 1000
+          },
+          {
+            "head_mm": 2100,
+            "host": "wal-14",
+            "id": "opn-10",
+            "kind": "window",
+            "offset_mm": 2000,
+            "sill_mm": 900,
+            "type": "otp-5",
+            "width_mm": 1200
+          }
+        ],
+        "roofs": [
+          {
+            "id": "rof-1",
+            "kind": "shed",
+            "overhang_mm": 900,
+            "planes": [
+              {
+                "points": [
+                  [
+                    2200,
+                    2100,
+                    3009
+                  ],
+                  [
+                    13400,
+                    2100,
+                    5389
+                  ],
+                  [
+                    13400,
+                    13400,
+                    5389
+                  ],
+                  [
+                    2200,
+                    13400,
+                    3009
+                  ]
+                ]
+              }
+            ],
+            "slope_deg": 12,
+            "thickness_mm": 250
+          }
+        ],
+        "spaces": [
+          {
+            "contour": [
+              [
+                3100,
+                3000
+              ],
+              [
+                12500,
+                3000
+              ],
+              [
+                12500,
+                5400
+              ],
+              [
+                3100,
+                5400
+              ]
+            ],
+            "id": "spc-1",
+            "kind": "terrace",
+            "level": "lvl-1",
+            "name": "Терраса",
+            "net_area_m2": 21.62,
+            "open_sides": [
+              0,
+              1,
+              3
+            ]
+          },
+          {
+            "contour": [
+              [
+                3100,
+                5400
+              ],
+              [
+                7800,
+                5400
+              ],
+              [
+                7800,
+                9600
+              ],
+              [
+                3100,
+                9600
+              ]
+            ],
+            "id": "spc-2",
+            "kind": "living",
+            "level": "lvl-1",
+            "name": "Гостиная",
+            "net_area_m2": 18.4275,
+            "open_sides": []
+          },
+          {
+            "contour": [
+              [
+                7800,
+                5400
+              ],
+              [
+                9600,
+                5400
+              ],
+              [
+                9600,
+                12500
+              ],
+              [
+                7800,
+                12500
+              ]
+            ],
+            "id": "spc-3",
+            "kind": "hall",
+            "level": "lvl-1",
+            "name": "Холл",
+            "net_area_m2": 11.73,
+            "open_sides": []
+          },
+          {
+            "contour": [
+              [
+                9600,
+                5400
+              ],
+              [
+                12500,
+                5400
+              ],
+              [
+                12500,
+                9600
+              ],
+              [
+                9600,
+                9600
+              ]
+            ],
+            "id": "spc-4",
+            "kind": "kitchen",
+            "level": "lvl-1",
+            "name": "Кухня",
+            "net_area_m2": 11.1375,
+            "open_sides": []
+          },
+          {
+            "contour": [
+              [
+                3100,
+                9600
+              ],
+              [
+                7800,
+                9600
+              ],
+              [
+                7800,
+                12500
+              ],
+              [
+                3100,
+                12500
+              ]
+            ],
+            "id": "spc-5",
+            "kind": "bedroom",
+            "level": "lvl-1",
+            "name": "Спальня",
+            "net_area_m2": 12.5125,
+            "open_sides": []
+          },
+          {
+            "contour": [
+              [
+                9600,
+                9600
+              ],
+              [
+                12500,
+                9600
+              ],
+              [
+                12500,
+                12500
+              ],
+              [
+                9600,
+                12500
+              ]
+            ],
+            "id": "spc-6",
+            "kind": "bathroom",
+            "level": "lvl-1",
+            "name": "Ванная",
+            "net_area_m2": 7.5625,
+            "open_sides": []
+          }
+        ],
+        "stairs": [],
+        "walls": [
+          {
+            "a": [
+              3100,
+              9600
+            ],
+            "b": [
+              3100,
+              5400
+            ],
+            "external": true,
+            "height_mm": 3200,
+            "id": "wal-1",
+            "level": "lvl-1",
+            "load_bearing": false,
+            "type": "wtp-1"
+          },
+          {
+            "a": [
+              3100,
+              12500
+            ],
+            "b": [
+              3100,
+              9600
+            ],
+            "external": true,
+            "height_mm": 3200,
+            "id": "wal-2",
+            "level": "lvl-1",
+            "load_bearing": false,
+            "type": "wtp-1"
+          },
+          {
+            "a": [
+              7800,
+              5400
+            ],
+            "b": [
+              7800,
+              9600
+            ],
+            "external": false,
+            "height_mm": 3200,
+            "id": "wal-3",
+            "level": "lvl-1",
+            "load_bearing": false,
+            "type": "wtp-2"
+          },
+          {
+            "a": [
+              7800,
+              9600
+            ],
+            "b": [
+              7800,
+              12500
+            ],
+            "external": false,
+            "height_mm": 3200,
+            "id": "wal-4",
+            "level": "lvl-1",
+            "load_bearing": false,
+            "type": "wtp-2"
+          },
+          {
+            "a": [
+              9600,
+              5400
+            ],
+            "b": [
+              9600,
+              9600
+            ],
+            "external": false,
+            "height_mm": 3200,
+            "id": "wal-5",
+            "level": "lvl-1",
+            "load_bearing": false,
+            "type": "wtp-2"
+          },
+          {
+            "a": [
+              9600,
+              9600
+            ],
+            "b": [
+              9600,
+              12500
+            ],
+            "external": false,
+            "height_mm": 3200,
+            "id": "wal-6",
+            "level": "lvl-1",
+            "load_bearing": false,
+            "type": "wtp-2"
+          },
+          {
+            "a": [
+              12500,
+              5400
+            ],
+            "b": [
+              12500,
+              9600
+            ],
+            "external": true,
+            "height_mm": 5198,
+            "id": "wal-7",
+            "level": "lvl-1",
+            "load_bearing": false,
+            "type": "wtp-1"
+          },
+          {
+            "a": [
+              12500,
+              9600
+            ],
+            "b": [
+              12500,
+              12500
+            ],
+            "external": true,
+            "height_mm": 5198,
+            "id": "wal-8",
+            "level": "lvl-1",
+            "load_bearing": false,
+            "type": "wtp-1"
+          },
+          {
+            "a": [
+              3100,
+              5400
+            ],
+            "b": [
+              7800,
+              5400
+            ],
+            "external": true,
+            "height_b_mm": 4199,
+            "height_mm": 3200,
+            "id": "wal-9",
+            "level": "lvl-1",
+            "load_bearing": false,
+            "type": "wtp-1"
+          },
+          {
+            "a": [
+              7800,
+              5400
+            ],
+            "b": [
+              9600,
+              5400
+            ],
+            "external": true,
+            "height_b_mm": 4582,
+            "height_mm": 4199,
+            "id": "wal-10",
+            "level": "lvl-1",
+            "load_bearing": false,
+            "type": "wtp-1"
+          },
+          {
+            "a": [
+              9600,
+              5400
+            ],
+            "b": [
+              12500,
+              5400
+            ],
+            "external": true,
+            "height_b_mm": 5198,
+            "height_mm": 4582,
+            "id": "wal-11",
+            "level": "lvl-1",
+            "load_bearing": false,
+            "type": "wtp-1"
+          },
+          {
+            "a": [
+              3100,
+              9600
+            ],
+            "b": [
+              7800,
+              9600
+            ],
+            "external": false,
+            "height_mm": 3200,
+            "id": "wal-12",
+            "level": "lvl-1",
+            "load_bearing": false,
+            "type": "wtp-2"
+          },
+          {
+            "a": [
+              9600,
+              9600
+            ],
+            "b": [
+              12500,
+              9600
+            ],
+            "external": false,
+            "height_mm": 3200,
+            "id": "wal-13",
+            "level": "lvl-1",
+            "load_bearing": false,
+            "type": "wtp-2"
+          },
+          {
+            "a": [
+              7800,
+              12500
+            ],
+            "b": [
+              3100,
+              12500
+            ],
+            "external": true,
+            "height_b_mm": 3200,
+            "height_mm": 4199,
+            "id": "wal-14",
+            "level": "lvl-1",
+            "load_bearing": false,
+            "type": "wtp-1"
+          },
+          {
+            "a": [
+              9600,
+              12500
+            ],
+            "b": [
+              7800,
+              12500
+            ],
+            "external": true,
+            "height_b_mm": 4199,
+            "height_mm": 4582,
+            "id": "wal-15",
+            "level": "lvl-1",
+            "load_bearing": false,
+            "type": "wtp-1"
+          },
+          {
+            "a": [
+              12500,
+              12500
+            ],
+            "b": [
+              9600,
+              12500
+            ],
+            "external": true,
+            "height_b_mm": 4582,
+            "height_mm": 5198,
+            "id": "wal-16",
+            "level": "lvl-1",
+            "load_bearing": false,
+            "type": "wtp-1"
+          }
+        ]
+      },
+      "areas": [
+        {
+          "id": "spc-1",
+          "model_m2": 22.56,
+          "name": "Терраса",
+          "net_m2": 21.62,
+          "sketch_m2": 22.27,
+          "storey": 1
+        },
+        {
+          "id": "spc-2",
+          "model_m2": 19.74,
+          "name": "Гостиная",
+          "net_m2": 18.43,
+          "sketch_m2": 18.49,
+          "storey": 1
+        },
+        {
+          "id": "spc-3",
+          "model_m2": 12.78,
+          "name": "Холл",
+          "net_m2": 11.73,
+          "sketch_m2": 11.1,
+          "storey": 1
+        },
+        {
+          "id": "spc-4",
+          "model_m2": 12.18,
+          "name": "Кухня",
+          "net_m2": 11.14,
+          "sketch_m2": 11.04,
+          "storey": 1
+        },
+        {
+          "id": "spc-5",
+          "model_m2": 13.63,
+          "name": "Спальня",
+          "net_m2": 12.51,
+          "sketch_m2": 12.84,
+          "storey": 1
+        },
+        {
+          "id": "spc-6",
+          "model_m2": 8.41,
+          "name": "Ванная",
+          "net_m2": 7.56,
+          "sketch_m2": 7.76,
+          "storey": 1
+        }
+      ],
+      "changes": [
+        {
+          "axis": "x",
+          "from_mm": 12480,
+          "ids": [
+            "spc-4"
+          ],
+          "kind": "wall",
+          "reason": "align",
+          "shift_mm": 20,
+          "text": "Стена у помещений Кухня: ось x = 12480 → 12500 мм, сдвиг 20 мм — на одну линию со стеной другого помещения или этажа.",
+          "to_mm": 12500
+        },
+        {
+          "axis": "x",
+          "from_mm": 12600,
+          "ids": [
+            "spc-1"
+          ],
+          "kind": "wall",
+          "reason": "align",
+          "shift_mm": -100,
+          "text": "Стена у помещений Терраса: ось x = 12600 → 12500 мм, сдвиг 100 мм — на одну линию со стеной другого помещения или этажа.",
+          "to_mm": 12500
+        },
+        {
+          "axis": "y",
+          "from_mm": 5320,
+          "ids": [
+            "spc-1"
+          ],
+          "kind": "wall",
+          "reason": "merge",
+          "shift_mm": 80,
+          "text": "Стена у помещений Терраса: ось y = 5320 → 5400 мм, сдвиг 80 мм — стены соседей, нарисованные с зазором или внахлёст, сведены в одну.",
+          "to_mm": 5400
+        },
+        {
+          "axis": "y",
+          "from_mm": 5480,
+          "ids": [
+            "spc-2"
+          ],
+          "kind": "wall",
+          "reason": "merge",
+          "shift_mm": -80,
+          "text": "Стена у помещений Гостиная: ось y = 5480 → 5400 мм, сдвиг 80 мм — стены соседей, нарисованные с зазором или внахлёст, сведены в одну.",
+          "to_mm": 5400
+        },
+        {
+          "axis": "y",
+          "from_mm": 5510,
+          "ids": [
+            "spc-3",
+            "spc-4"
+          ],
+          "kind": "wall",
+          "reason": "merge",
+          "shift_mm": -110,
+          "text": "Стена у помещений Холл, Кухня: ось y = 5510 → 5400 мм, сдвиг 110 мм — стены соседей, нарисованные с зазором или внахлёст, сведены в одну.",
+          "to_mm": 5400
+        },
+        {
+          "axis": "x",
+          "from_mm": 3000,
+          "ids": [
+            "spc-1"
+          ],
+          "kind": "wall",
+          "reason": "align",
+          "shift_mm": 100,
+          "text": "Стена у помещений Терраса: ось x = 3000 → 3100 мм, сдвиг 100 мм — на одну линию со стеной другого помещения или этажа.",
+          "to_mm": 3100
+        },
+        {
+          "axis": "x",
+          "from_mm": 3095,
+          "ids": [
+            "spc-5"
+          ],
+          "kind": "wall",
+          "reason": "align",
+          "shift_mm": 5,
+          "text": "Стена у помещений Спальня: ось x = 3095 → 3100 мм, сдвиг 5 мм — на одну линию со стеной другого помещения или этажа.",
+          "to_mm": 3100
+        },
+        {
+          "axis": "x",
+          "from_mm": 7690,
+          "ids": [
+            "spc-5"
+          ],
+          "kind": "wall",
+          "reason": "merge",
+          "shift_mm": 110,
+          "text": "Стена у помещений Спальня: ось x = 7690 → 7800 мм, сдвиг 110 мм — стены соседей, нарисованные с зазором или внахлёст, сведены в одну.",
+          "to_mm": 7800
+        },
+        {
+          "axis": "x",
+          "from_mm": 7700,
+          "ids": [
+            "spc-2"
+          ],
+          "kind": "wall",
+          "reason": "merge",
+          "shift_mm": 100,
+          "text": "Стена у помещений Гостиная: ось x = 7700 → 7800 мм, сдвиг 100 мм — стены соседей, нарисованные с зазором или внахлёст, сведены в одну.",
+          "to_mm": 7800
+        },
+        {
+          "axis": "x",
+          "from_mm": 7900,
+          "ids": [
+            "spc-3"
+          ],
+          "kind": "wall",
+          "reason": "merge",
+          "shift_mm": -100,
+          "text": "Стена у помещений Холл: ось x = 7900 → 7800 мм, сдвиг 100 мм — стены соседей, нарисованные с зазором или внахлёст, сведены в одну.",
+          "to_mm": 7800
+        },
+        {
+          "axis": "y",
+          "from_mm": 9500,
+          "ids": [
+            "spc-2"
+          ],
+          "kind": "wall",
+          "reason": "merge",
+          "shift_mm": 100,
+          "text": "Стена у помещений Гостиная: ось y = 9500 → 9600 мм, сдвиг 100 мм — стены соседей, нарисованные с зазором или внахлёст, сведены в одну.",
+          "to_mm": 9600
+        },
+        {
+          "axis": "y",
+          "from_mm": 9710,
+          "ids": [
+            "spc-5"
+          ],
+          "kind": "wall",
+          "reason": "merge",
+          "shift_mm": -110,
+          "text": "Стена у помещений Спальня: ось y = 9710 → 9600 мм, сдвиг 110 мм — стены соседей, нарисованные с зазором или внахлёст, сведены в одну.",
+          "to_mm": 9600
+        },
+        {
+          "axis": "x",
+          "from_mm": 9490,
+          "ids": [
+            "spc-3"
+          ],
+          "kind": "wall",
+          "reason": "merge",
+          "shift_mm": 110,
+          "text": "Стена у помещений Холл: ось x = 9490 → 9600 мм, сдвиг 110 мм — стены соседей, нарисованные с зазором или внахлёст, сведены в одну.",
+          "to_mm": 9600
+        },
+        {
+          "axis": "x",
+          "from_mm": 9690,
+          "ids": [
+            "spc-6"
+          ],
+          "kind": "wall",
+          "reason": "merge",
+          "shift_mm": -90,
+          "text": "Стена у помещений Ванная: ось x = 9690 → 9600 мм, сдвиг 90 мм — стены соседей, нарисованные с зазором или внахлёст, сведены в одну.",
+          "to_mm": 9600
+        },
+        {
+          "axis": "x",
+          "from_mm": 9700,
+          "ids": [
+            "spc-4"
+          ],
+          "kind": "wall",
+          "reason": "merge",
+          "shift_mm": -100,
+          "text": "Стена у помещений Кухня: ось x = 9700 → 9600 мм, сдвиг 100 мм — стены соседей, нарисованные с зазором или внахлёст, сведены в одну.",
+          "to_mm": 9600
+        },
+        {
+          "axis": "y",
+          "from_mm": 12480,
+          "ids": [
+            "spc-6"
+          ],
+          "kind": "wall",
+          "reason": "align",
+          "shift_mm": 20,
+          "text": "Стена у помещений Ванная: ось y = 12480 → 12500 мм, сдвиг 20 мм — на одну линию со стеной другого помещения или этажа.",
+          "to_mm": 12500
+        },
+        {
+          "axis": "y",
+          "from_mm": 12490,
+          "ids": [
+            "spc-3"
+          ],
+          "kind": "wall",
+          "reason": "align",
+          "shift_mm": 10,
+          "text": "Стена у помещений Холл: ось y = 12490 → 12500 мм, сдвиг 10 мм — на одну линию со стеной другого помещения или этажа.",
+          "to_mm": 12500
+        },
+        {
+          "axis": "y",
+          "from_mm": 12505,
+          "ids": [
+            "spc-5"
+          ],
+          "kind": "wall",
+          "reason": "align",
+          "shift_mm": -5,
+          "text": "Стена у помещений Спальня: ось y = 12505 → 12500 мм, сдвиг 5 мм — на одну линию со стеной другого помещения или этажа.",
+          "to_mm": 12500
+        },
+        {
+          "axis": "y",
+          "from_mm": 9480,
+          "ids": [
+            "spc-4"
+          ],
+          "kind": "wall",
+          "reason": "merge",
+          "shift_mm": 120,
+          "text": "Стена у помещений Кухня: ось y = 9480 → 9600 мм, сдвиг 120 мм — стены соседей, нарисованные с зазором или внахлёст, сведены в одну.",
+          "to_mm": 9600
+        },
+        {
+          "axis": "y",
+          "from_mm": 9720,
+          "ids": [
+            "spc-6"
+          ],
+          "kind": "wall",
+          "reason": "merge",
+          "shift_mm": -120,
+          "text": "Стена у помещений Ванная: ось y = 9720 → 9600 мм, сдвиг 120 мм — стены соседей, нарисованные с зазором или внахлёст, сведены в одну.",
+          "to_mm": 9600
+        },
+        {
+          "ids": [
+            "opn-6"
+          ],
+          "kind": "opening",
+          "reason": "added",
+          "text": "Добавлена дверь opn-6 (Холл, Ванная): иначе в помещение Ванная не пройти.",
+          "width_to_mm": 700
+        }
+      ],
+      "explain": "План по эскизу: пятно 9,4 × 9,5 м, этажей 1, помещений 6; дверей 6, окон 4, односкатная 12°; колонн 12. Поправок 21, наибольший сдвиг стены 120 мм.",
+      "footprint": [
+        3100,
+        3000,
+        12500,
+        12500
+      ],
+      "frame": {
+        "columns": 12,
+        "in_rooms": 0,
+        "over_soft": 0
+      },
+      "grid": [
+        {
+          "dir": "x",
+          "from_mm": 3000,
+          "id": "grd-1",
+          "label": "1",
+          "pos_mm": 3100,
+          "to_mm": 12500
+        },
+        {
+          "dir": "x",
+          "from_mm": 3000,
+          "id": "grd-2",
+          "label": "2",
+          "pos_mm": 7800,
+          "to_mm": 12500
+        },
+        {
+          "dir": "x",
+          "from_mm": 3000,
+          "id": "grd-3",
+          "label": "3",
+          "pos_mm": 9600,
+          "to_mm": 12500
+        },
+        {
+          "dir": "x",
+          "from_mm": 3000,
+          "id": "grd-4",
+          "label": "4",
+          "pos_mm": 12500,
+          "to_mm": 12500
+        },
+        {
+          "dir": "y",
+          "from_mm": 3100,
+          "id": "grd-5",
+          "label": "А",
+          "pos_mm": 3000,
+          "to_mm": 12500
+        },
+        {
+          "dir": "y",
+          "from_mm": 3100,
+          "id": "grd-6",
+          "label": "Б",
+          "pos_mm": 5400,
+          "to_mm": 12500
+        },
+        {
+          "dir": "y",
+          "from_mm": 3100,
+          "id": "grd-7",
+          "label": "В",
+          "pos_mm": 9600,
+          "to_mm": 12500
+        },
+        {
+          "dir": "y",
+          "from_mm": 3100,
+          "id": "grd-8",
+          "label": "Г",
+          "pos_mm": 12500,
+          "to_mm": 12500
+        }
+      ],
+      "id": "c1",
+      "issues": [],
+      "levels": [
+        {
+          "elevation_mm": 0,
+          "height_mm": 3200,
+          "id": "lvl-1",
+          "name": "Этаж 1"
+        }
+      ],
+      "lib": {
+        "materials": [
+          {
+            "density_kg_m3": 1200,
+            "grade": "Кладка",
+            "id": "mat-1",
+            "kind": "masonry",
+            "norm_class": "masonry"
+          }
+        ],
+        "opening_types": [
+          {
+            "depth_mm": 75,
+            "height_mm": 2100,
+            "id": "otp-1",
+            "kind": "door",
+            "material": "pvc",
+            "name": "Дверь 700 × 2100",
+            "operation": "hinged",
+            "sill_mm": 0,
+            "width_mm": 700
+          },
+          {
+            "depth_mm": 74,
+            "height_mm": 2100,
+            "id": "otp-2",
+            "kind": "door",
+            "material": "wood",
+            "name": "Дверь 900 × 2100",
+            "operation": "hinged",
+            "sill_mm": 0,
+            "width_mm": 900
+          },
+          {
+            "depth_mm": 74,
+            "height_mm": 2100,
+            "id": "otp-3",
+            "kind": "door",
+            "material": "wood",
+            "name": "Входная дверь 1000 × 2100",
+            "operation": "hinged",
+            "sill_mm": 0,
+            "width_mm": 1000
+          },
+          {
+            "depth_mm": 100,
+            "height_mm": 2100,
+            "id": "otp-4",
+            "kind": "door",
+            "material": "aluminium",
+            "name": "Раздвижная дверь 1800 × 2100",
+            "operation": "sliding",
+            "sill_mm": 0,
+            "width_mm": 1800
+          },
+          {
+            "custom": true,
+            "depth_mm": 100,
+            "height_mm": 1200,
+            "id": "otp-5",
+            "kind": "window",
+            "material": "aluminium",
+            "name": "Окно 1200 × 1200 под заказ",
+            "operation": "sliding",
+            "sill_mm": 900,
+            "width_mm": 1200
+          },
+          {
+            "custom": true,
+            "depth_mm": 100,
+            "height_mm": 1200,
+            "id": "otp-6",
+            "kind": "window",
+            "material": "aluminium",
+            "name": "Окно 1500 × 1200 под заказ",
+            "operation": "sliding",
+            "sill_mm": 900,
+            "width_mm": 1500
+          }
+        ],
+        "wall_types": [
+          {
+            "id": "wtp-1",
+            "infill_gap": false,
+            "material": "mat-1",
+            "name": "Наружная стена 200",
+            "thickness_mm": 200
+          },
+          {
+            "id": "wtp-2",
+            "infill_gap": false,
+            "material": "mat-1",
+            "name": "Перегородка 100",
+            "thickness_mm": 100
+          }
+        ]
+      },
+      "score": 0,
+      "scores": {}
+    }
+  ],
+  "site_hash": "6bee769018430915d6a62840388addcdfcd342ed29149f13e233d3dbc0331bae",
+  "sketch": {
+    "file": "inputs/sketch.dxf",
+    "sha256": "2aee2e5ee43d156f7ad6c8b0b4b99a7554200f52f08dd81d348f77d21393e316"
+  },
+  "tolerance_mm": 200,
+  "tried": 1,
+  "zoned_by": "sketch"
+}

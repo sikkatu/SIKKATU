@@ -14,6 +14,18 @@
 //! stood in the way and what to relax. A zoning that names a room or a storey the brief
 //! does not have is `bad-args`.
 //!
+//! `plan.from_sketch {tolerance_mm?}` (PR 3.7, decision 23): the plan the user drew, from
+//! the sketch the brief was read from (`meta.sketch`, its blob), taken as it is within
+//! the tolerance (`data/sketch_plan.json`, 200 mm; the argument changes it for one call).
+//! The brief must be confirmed as for `plan.generate`; no sketch read, or one without a
+//! room of the program, is `bad-args` (`sketch-none`, `sketch-no-rooms`). The plan goes
+//! to `runs/plan-<hash>/candidates.json` as one candidate `c1` with `changes` and `areas`;
+//! `project.json` does not change, `plan.apply` writes it. A side that would move farther
+//! than the tolerance, or a contour off the axes, is `op-failed` with
+//! `sketch-shift-over` and its ways out; a stair that does not fit is `op-failed` with
+//! `stair-geometry` and the sizes it needs; a plan that still has an error of the check
+//! `plan` is `op-failed` with `plan-sketch-errors` and those errors.
+//!
 //! `plan.apply {run, candidate}` writes a variant of a run into `levels`, `grid`, `lib`
 //! and `arch` in one change: the file of the run becomes a blob before the line is
 //! journaled, so the line repeats the same bytes. A run made for another brief or plot
@@ -43,6 +55,7 @@ use sikkatu_model::{
     Origin, Project, Severity, Sha256Hex, SpcId, WalId, WallType,
 };
 use sikkatu_plan::edit::{move_wall, resize_room, swap_rooms, EditError};
+use sikkatu_plan::sketch::{from_sketch, Mark, OpeningIn, SketchFailure, SketchIn};
 use sikkatu_plan::zoning::Zoning;
 use sikkatu_plan::{generate, Failure, Options};
 
@@ -175,13 +188,138 @@ fn plan_generate(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value
     }
 }
 
+// ---------------------------------------------------------------- plan.from_sketch
+
+/// The largest tolerance a call may ask for, mm.
+pub const TOLERANCE_MAX: i64 = 1000;
+
+/// `plan.from_sketch {tolerance_mm?}`.
+#[derive(Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PlanFromSketchArgs {
+    /// No side of the sketch moves farther, 0 to 1000 mm; `data/sketch_plan.json` (200)
+    /// when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tolerance_mm: Option<i64>,
+}
+
+impl Args for PlanFromSketchArgs {
+    fn check(&self) -> Result<(), ArgsError> {
+        if self
+            .tolerance_mm
+            .is_some_and(|t| !(0..=TOLERANCE_MAX).contains(&t))
+        {
+            return Err(ArgsError::new("/tolerance_mm", "arg-range"));
+        }
+        Ok(())
+    }
+}
+
+/// The sketch as the plan is built from it: rooms and stairs that close and do not
+/// cross themselves, the doors and the windows.
+fn sketch_in(s: &sikkatu_brief::sketch::Sketch) -> SketchIn {
+    let mark = |c: &sikkatu_brief::sketch::Contour| Mark {
+        handle: c.handle.clone(),
+        storey: c.storey,
+        pts: c.pts.iter().map(|p| (p.x, p.y)).collect(),
+    };
+    SketchIn {
+        rooms: s.rooms.iter().filter(|c| c.good()).map(mark).collect(),
+        stairs: s.stairs.iter().filter(|c| c.good()).map(mark).collect(),
+        openings: s
+            .openings
+            .iter()
+            .filter(|o| !o.is_empty())
+            .map(|o| OpeningIn {
+                handle: o.handle.clone(),
+                storey: o.storey,
+                door: o.door,
+                a: (o.a.x, o.a.y),
+                b: (o.b.x, o.b.y),
+            })
+            .collect(),
+    }
+}
+
+fn plan_from_sketch(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
+    let a: PlanFromSketchArgs = typed(args)?;
+    let op = "plan.from_sketch";
+    let Some(input) = model.meta.sketch.clone() else {
+        return Err(ArgsError::new("", "sketch-none").into_call_error(op));
+    };
+    let now = summary_hash(model);
+    if model.brief.confirmed.as_ref().map(|c| &c.summary_hash) != Some(&now) {
+        return Err(
+            op_failed(op, "brief-not-confirmed", &[]).data("summary_hash", json!(now.as_str()))
+        );
+    }
+    let bytes = get_blob(op, ctx.root, &input.sha256)?;
+    let s = sikkatu_brief::sketch::read(&bytes)
+        .map_err(|e| op_failed(op, "sketch-file-invalid", &[("detail", e.0)]))?;
+    let tol = a
+        .tolerance_mm
+        .unwrap_or(sikkatu_model::catalog::sketch_plan_rules().tolerance_mm);
+    let plan = match from_sketch(model, &sketch_in(&s), tol) {
+        Ok(p) => p,
+        Err(SketchFailure::NoRooms) => {
+            return Err(ArgsError::new("", "sketch-no-rooms").into_call_error(op));
+        }
+        Err(SketchFailure::Refused(i)) => {
+            let reason = if i.code == sikkatu_model::Code::SketchShiftOver {
+                "sketch-shift-over"
+            } else {
+                "stair-geometry"
+            };
+            return Err(op_failed(op, reason, &[]).issues(vec![*i]));
+        }
+    };
+    if !plan.errors.is_empty() {
+        return Err(op_failed(op, "plan-sketch-errors", &[])
+            .issues(plan.errors.clone())
+            .data(
+                "changes",
+                serde_json::to_value(&plan.candidate.changes).map_err(internal)?,
+            ));
+    }
+    let c = &plan.candidate;
+    let file = json!({
+        "brief_hash": content_hash(&model.brief).map_err(internal)?.as_str(),
+        "site_hash": content_hash(&model.site).map_err(internal)?.as_str(),
+        "sketch": {"file": input.file, "sha256": input.sha256.as_str()},
+        "tolerance_mm": tol,
+        "zoned_by": "sketch",
+        "tried": 1,
+        "candidates": [serde_json::to_value(c).map_err(internal)?],
+    });
+    let text = to_canonical(&file).map_err(internal)?;
+    let sha = sha256_hex(text.as_bytes());
+    let run = format!("plan-{}", &sha.as_str()[..12]);
+    if ctx.touches_files() {
+        write_run(ctx, &run, &text)?;
+    }
+    Ok(json!({
+        "run": run,
+        "file": format!("runs/{run}/candidates.json"),
+        "sha256": sha.as_str(),
+        "tolerance_mm": tol,
+        "max_shift_mm": plan.max_shift_mm,
+        "candidates": [{
+            "id": c.id,
+            "explain": c.explain,
+            "changes": c.changes,
+            "areas": c.areas,
+            "issues": c.issues,
+        }],
+    }))
+}
+
 // ---------------------------------------------------------------- plan.apply
 
 /// `plan.apply {run, candidate}`.
 #[derive(Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct PlanApplyArgs {
-    /// The run of `plan.generate`: `plan-` and twelve hex digits.
+    /// The run of `plan.generate` or `plan.from_sketch`: `plan-` and twelve hex digits.
     pub run: String,
     /// The variant of the run: `c1` to `c5`.
     pub candidate: String,
@@ -651,6 +789,17 @@ pub fn ops() -> Vec<OpDef> {
             kind: Kind::Write(plan_generate),
             args: parse_args::<PlanGenerateArgs>,
             schema: schema_of::<PlanGenerateArgs>,
+            prepare: None,
+        },
+        OpDef {
+            name: "plan.from_sketch",
+            effect: EffectRule::Fixed(Effect::Additive),
+            llm: LlmUse::None,
+            agent: true,
+            phase: 3,
+            kind: Kind::Write(plan_from_sketch),
+            args: parse_args::<PlanFromSketchArgs>,
+            schema: schema_of::<PlanFromSketchArgs>,
             prepare: None,
         },
         OpDef {

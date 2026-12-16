@@ -397,6 +397,8 @@ mod tests {
         let model =
             sikkatu_model::from_json_str(&fs::read_to_string(root.join("project.json")).unwrap())
                 .unwrap();
-        assert_eq!(sikkatu_ops::stage_of(&model), Stage::Input);
+        // The sketch gave the storeys and the area of the house too: the brief waits for
+        // its summary.
+        assert_eq!(sikkatu_ops::stage_of(&model), Stage::Summary);
     }
 }

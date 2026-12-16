@@ -48,6 +48,11 @@ pub const GATES: &[Gate] = &[
         codes: &[],
     },
     Gate {
+        op: "plan.from_sketch",
+        needs: Needs::Checks(&["schema", "input"]),
+        codes: &[],
+    },
+    Gate {
         op: "struct.derive",
         needs: Needs::Checks(&["schema", "input", "plan"]),
         codes: &[],

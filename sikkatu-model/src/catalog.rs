@@ -2,8 +2,8 @@
 //! What the generator of plans builds from and the check `plan` judges by, besides the
 //! rules of `program`: the types of walls (`data/walls.json`), the doors and the rules
 //! of openings, windows sized to the project (`data/openings.json`), the roofs
-//! (`data/roof.json`), and how a stair splits into flights. Read once; the same numbers
-//! everywhere. The thresholds of the norms are the rules of the norm package
+//! (`data/roof.json`), the plan from a sketch (`data/sketch_plan.json`), and how a stair
+//! splits into flights. Read once; the same numbers everywhere. The thresholds of the norms are the rules of the norm package
 //! (`data/rules/<package>.json`); a test of `sikkatu-verify` holds these numbers to them.
 
 use std::collections::BTreeMap;
@@ -164,6 +164,80 @@ impl RoofRules {
             .get(key)
             .unwrap_or_else(|| panic!("data/roof.json has no kind {key}"))
     }
+}
+
+/// The words of the plan from a sketch (Russian).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SketchPlanTexts {
+    /// Why a change was made: `lattice`, `align`, `merge`, `added`, `clear`, `type`,
+    /// `dropped`, `lengthen`.
+    pub reasons: BTreeMap<String, String>,
+    pub wall: String,
+    pub opening: String,
+    pub added_door: String,
+    pub added_entry: String,
+    pub added_window: String,
+    pub dropped: String,
+    pub dropped_far: String,
+    pub dropped_narrow: String,
+    pub stair: String,
+    pub door: String,
+    pub window: String,
+    pub outside: String,
+    pub explain: String,
+    pub roof_outline: String,
+    pub shift_line: String,
+    pub shift_angle: String,
+    pub shift_collapsed: String,
+    pub way_move: String,
+    pub way_split: String,
+    pub way_tolerance: String,
+    pub way_straighten: String,
+    pub way_redraw: String,
+    pub stair_named: String,
+    pub stair_unnamed: String,
+    pub stair_missing: String,
+    pub stair_shape: String,
+    pub stair_room: String,
+    pub stair_short: String,
+    pub way_longer: String,
+    pub way_u: String,
+    pub way_straight: String,
+    pub way_stair_draw: String,
+    pub way_stair_rect: String,
+    pub way_stair_inside: String,
+}
+
+/// The plan from a sketch (`data/sketch_plan.json`): the tolerance of decision 23 and the
+/// steps the sides, the openings and the areas of the brief keep to.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SketchPlanRules {
+    #[allow(dead_code)]
+    note: String,
+    /// No side of the sketch moves farther.
+    pub tolerance_mm: i64,
+    pub lattice_mm: i64,
+    /// Sides nearer to each other are one line of walls.
+    pub merge_mm: i64,
+    /// A side off an axis by no more than this is along it.
+    pub ortho_deg: f64,
+    /// A door or a window goes onto a wall of its storey no farther than this.
+    pub opening_reach_mm: i64,
+    pub opening_snap_mm: i64,
+    /// An opening that would have to be narrower by more than this is not carried over.
+    pub opening_max_resize_mm: i64,
+    pub texts: SketchPlanTexts,
+}
+
+/// The plan from a sketch, read once.
+pub fn sketch_plan_rules() -> &'static SketchPlanRules {
+    static S: OnceLock<SketchPlanRules> = OnceLock::new();
+    S.get_or_init(|| {
+        serde_json::from_str(include_str!("../../data/sketch_plan.json"))
+            .expect("data/sketch_plan.json fits SketchPlanRules")
+    })
 }
 
 /// The kinds of roofs, read once.
