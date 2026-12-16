@@ -6,7 +6,7 @@ stand-ins for `cadtool` in `tests/stub/`).
 
 - `house-a.json`, `house-b.json`: the reply of
   `cadtool call <sample>.ifc '{"op":"mesh_report","detail":"problems"}'` (SikkatuCAD
-  1.3.3, commit `fbd39d1`), with three keys beside it: `recorded` (`true`, a live run),
+  1.3.5, commit `99ed40f`), with three keys beside it: `recorded` (`true`, a live run),
   `source` (the command and the version) and `ifc_sha256` (the file the reply is about:
   the line of `tests/ifc/<sample>.sha256`). Written by
   `cargo xtask cad-record --cadtool PATH --version TEXT`; the output of that run goes

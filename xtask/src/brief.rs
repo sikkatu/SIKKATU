@@ -96,7 +96,7 @@ pub fn replies(text: &str) -> Vec<String> {
         .collect()
 }
 
-fn call(op: &str, args: Value, project: &Path, llm: Option<&str>) -> Call {
+pub(crate) fn call(op: &str, args: Value, project: &Path, llm: Option<&str>) -> Call {
     let mut c = Call::new(op);
     c.args = args;
     c.project = Some(project.display().to_string());
@@ -320,7 +320,7 @@ impl StandIn {
 }
 
 /// The records of a project's `llm.jsonl` as a pretty JSON array.
-fn records_of(project: &Path) -> Result<String, String> {
+pub(crate) fn records_of(project: &Path) -> Result<String, String> {
     let text = fs::read_to_string(project.join("llm.jsonl")).unwrap_or_default();
     let mut all = Vec::new();
     for line in text.lines().filter(|l| !l.trim().is_empty()) {

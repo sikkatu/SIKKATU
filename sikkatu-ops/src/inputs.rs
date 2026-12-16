@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! The operations of the sketch and the boreholes (PR 3.3): `sketch.read`, `sketch.add`,
-//! `sketch.render` and `geology.import`. The work is `sikkatu-brief`'s; here are the
-//! arguments, the files and the codes.
+//! `sketch.render` and `geology.import`; and `geology.read` (PR 3.9), which reads the PDF
+//! of a site investigation report with the language model into a draft of the transfer
+//! (`inputs/geology.draft.json`) and a list of discrepancies for the user. The work is
+//! `sikkatu-brief`'s; here are the arguments, the files and the codes.
 //!
 //! A file of the user is named by its path inside `inputs/` of the project (never
 //! `inputs/local/`, which holds keys, nor `inputs/blobs/`), by the hash of a blob
@@ -22,12 +24,16 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sikkatu_brief::geology::{self, Place};
+use sikkatu_brief::geology_read::{self, Answer, Reading, Which};
 use sikkatu_brief::missing;
+use sikkatu_brief::pdf;
 use sikkatu_brief::sketch::{self, Item};
+use sikkatu_llm::{Image, LlmError};
 use sikkatu_model::{sha256_hex, Issue, Project, Severity, Sha256Hex};
 
-use crate::call::{CallCode, CallError};
+use crate::call::{CallCode, CallError, LlmMode};
 use crate::journal::Effect;
+use crate::llm::call_error;
 use crate::ops::op_failed;
 use crate::registry::{
     parse_args, schema_of, typed, Args, ArgsError, EffectRule, Kind, LlmUse, OpCtx, OpDef,
@@ -37,6 +43,12 @@ use crate::registry::{
 pub const DXF_MAX: u64 = 20 * 1024 * 1024;
 /// The largest borehole file, bytes.
 pub const GEOLOGY_MAX: u64 = 4 * 1024 * 1024;
+/// The largest report in PDF, bytes (scans of 100 pages fit).
+pub const PDF_MAX: u64 = 64 * 1024 * 1024;
+/// The most pages of a report `geology.read` reads.
+pub const PAGES_MAX: usize = 300;
+/// What `geology.read` writes: the draft of the transfer.
+pub const DRAFT_FILE: &str = "inputs/geology.draft.json";
 /// The most objects one `sketch.add` draws.
 pub const ITEMS_MAX: usize = 500;
 /// The sketch `sketch.add` draws on.
@@ -219,8 +231,8 @@ pub struct GeologyImportArgs {
     /// The file as a blob of `inputs/blobs/`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub blob: Option<Sha256Hex>,
-    /// The file itself, format `sikkatu-geology/2`; kept as a blob before the call is
-    /// journaled.
+    /// The file itself, format `sikkatu-geology/3` (or `/2`); kept as a blob before the
+    /// call is journaled.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub data: Option<Value>,
     /// Where one borehole of latitude and longitude is in the project; the others go
@@ -252,6 +264,29 @@ impl Args for GeologyImportArgs {
     }
 }
 
+/// `geology.read {file?, blob?}`.
+#[derive(Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GeologyReadArgs {
+    /// The PDF of the report inside `inputs/` of the project (`inputs/geology/report.pdf`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file: Option<String>,
+    /// The PDF as a blob of `inputs/blobs/`; Sikkatu names the blob of `file` itself
+    /// before the call is journaled.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blob: Option<Sha256Hex>,
+}
+
+impl Args for GeologyReadArgs {
+    fn check(&self) -> Result<(), ArgsError> {
+        match (&self.file, &self.blob) {
+            (None, None) => Err(ArgsError::new("/file", "arg-missing")),
+            (Some(f), _) => input_path(f).map(|_| ()),
+            _ => Ok(()),
+        }
+    }
+}
+
 // ---------------------------------------------------------------- preparing
 
 /// `sketch.read`: the bytes of `file` become a blob named in the arguments.
@@ -276,6 +311,18 @@ fn prepare_add(args: &Value, root: &Path) -> Result<Value, CallError> {
         None
     };
     a.base = Some(Base { blob });
+    serde_json::to_value(a).map_err(internal)
+}
+
+/// `geology.read`: the bytes of the PDF become a blob named in the arguments.
+fn prepare_geology_read(args: &Value, root: &Path) -> Result<Value, CallError> {
+    let mut a: GeologyReadArgs = typed(args)?;
+    if a.blob.is_none() {
+        if let Some(f) = &a.file {
+            let bytes = read_input("geology.read", root, f, PDF_MAX)?;
+            a.blob = Some(put_blob(root, &bytes)?);
+        }
+    }
     serde_json::to_value(a).map_err(internal)
 }
 
@@ -363,7 +410,9 @@ fn write_file(root: &Path, rel: &str, bytes: &[u8]) -> Result<(), CallError> {
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir).map_err(internal)?;
     }
-    let tmp = path.with_extension("dxf.tmp");
+    let mut tmp = path.clone().into_os_string();
+    tmp.push(".tmp");
+    let tmp = PathBuf::from(tmp);
     let mut f = fs::File::create(&tmp).map_err(internal)?;
     f.write_all(bytes)
         .and_then(|()| f.sync_all())
@@ -413,8 +462,13 @@ fn geology_import(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Valu
     let (at, by) = geology::place(&f, &model.site, a.place.as_ref())
         .map_err(|e| op_failed(op, e.reason, &[("detail", e.detail)]))?;
     geology::import(model, &f, &at, ctx.seq);
+    // The draft of `geology.read` is taken: the user has answered it, and the skill that
+    // asks about it is no longer needed. Its bytes stay as the blob the line names.
+    if a.file.as_deref() == Some(DRAFT_FILE) && ctx.touches_files() {
+        let _ = fs::remove_file(ctx.root.join(DRAFT_FILE));
+    }
     let samples: usize = f.boreholes.iter().map(|b| b.samples.len()).sum();
-    Ok(json!({
+    let mut out = json!({
         "boreholes": f.boreholes.len(),
         "samples": samples,
         "piles": f.piles.len(),
@@ -422,7 +476,103 @@ fn geology_import(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Valu
         "recommendations": f.recommendations.len(),
         "placed_by": by,
         "findings": found,
-    }))
+    });
+    for (k, n) in [
+        ("layers", f.layers.len()),
+        ("cpt", f.cpt.len()),
+        ("pile_params", f.pile_params.len()),
+    ] {
+        if n > 0 {
+            out[k] = json!(n);
+        }
+    }
+    Ok(out)
+}
+
+/// Reads the PDF of a report twice with the language model (`sikkatu_brief::geology_read`):
+/// the draft of the transfer goes to `inputs/geology.draft.json` and into the answer
+/// with the discrepancies the user is to answer; the model of the project does not
+/// change. A scan goes to the model as a picture, drawn only when a live model will see
+/// it (a recorded answer names the picture by the PDF and the page).
+fn geology_read(_model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
+    let a: GeologyReadArgs = typed(args)?;
+    let op = "geology.read";
+    if *ctx.llm.mode() == LlmMode::Off {
+        return Err(call_error(op, LlmError::Off));
+    }
+    let bytes = load(op, ctx, a.file.as_deref(), a.blob.as_ref(), PDF_MAX)?;
+    let file = file_name(a.file.as_deref(), a.blob.as_ref());
+    let bad = |e: pdf::PdfError| op_failed(op, "pdf-invalid", &[("detail", e.0)]);
+    let doc = pdf::open(&bytes).map_err(bad)?;
+    if doc.page_count() > PAGES_MAX {
+        return Err(op_failed(
+            op,
+            "pdf-too-long",
+            &[
+                ("pages", doc.page_count().to_string()),
+                ("max", PAGES_MAX.to_string()),
+            ],
+        ));
+    }
+    let pages = doc.pages().map_err(bad)?;
+    let (shown, flags) = geology_read::shown_pages(&pages);
+    let sha = sha256_hex(&bytes);
+    let live = *ctx.llm.mode() == LlmMode::Live;
+    let mut readings: [Vec<Answer>; 2] = [Vec::new(), Vec::new()];
+    let mut requests = 0;
+    for (i, which) in [Which::A, Which::B].into_iter().enumerate() {
+        for part in geology_read::parts(&pages, which) {
+            let image = match part.pages.first() {
+                Some(n) if part.scan => Some(Image {
+                    media_type: "image/jpeg".to_string(),
+                    id: geology_read::image_id(sha.as_str(), *n),
+                    bytes: if live {
+                        doc.image(*n as usize - 1).map_err(bad)?
+                    } else {
+                        Vec::new()
+                    },
+                }),
+                _ => None,
+            };
+            let req = geology_read::request(which, &part, &shown, image)
+                .map_err(|e| call_error(op, e))?;
+            let check = |v: &Value| geology_read::answer_problems(v, &part);
+            let s = ctx.llm.structured::<Reading>(op, req, &check)?;
+            requests += 1;
+            readings[i].push(Answer {
+                part,
+                reading: s.value,
+            });
+        }
+    }
+    let outcome = geology_read::assemble(&file, &shown, &readings[0], &readings[1]);
+    let findings = geology::check(&outcome.draft);
+    let text = serde_json::to_string_pretty(&outcome.draft).map_err(internal)? + "\n";
+    if ctx.touches_files() {
+        write_file(ctx.root, DRAFT_FILE, text.as_bytes())?;
+    }
+    let scans: Vec<u32> = pages
+        .iter()
+        .filter(|p| p.scan())
+        .map(|p| p.number)
+        .collect();
+    let mut out = json!({
+        "file": file,
+        "sha256": sha.as_str(),
+        "pages": pages.len(),
+        "scans": scans,
+        "requests": requests,
+        "draft_file": DRAFT_FILE,
+        "draft_sha256": sha256_hex(text.as_bytes()).as_str(),
+        "draft": outcome.draft,
+        "discrepancies": outcome.discrepancies,
+        "findings": findings,
+    });
+    // Instructions found in the report reached the model only flagged; the user is told.
+    if !flags.is_empty() {
+        out["flagged"] = json!(flags);
+    }
+    Ok(out)
 }
 
 // ---------------------------------------------------------------- the registry
@@ -474,15 +624,26 @@ pub fn sketch_ops() -> Vec<OpDef> {
     ]
 }
 
-/// `geology.import`.
+/// `geology.read` and `geology.import`.
 pub fn geology_ops() -> Vec<OpDef> {
-    vec![def(
-        "geology.import",
-        Kind::Write(geology_import),
-        parse_args::<GeologyImportArgs>,
-        schema_of::<GeologyImportArgs>,
-        Some(prepare_geology),
-    )]
+    let mut read = def(
+        "geology.read",
+        Kind::Write(geology_read),
+        parse_args::<GeologyReadArgs>,
+        schema_of::<GeologyReadArgs>,
+        Some(prepare_geology_read),
+    );
+    read.llm = LlmUse::Required;
+    vec![
+        read,
+        def(
+            "geology.import",
+            Kind::Write(geology_import),
+            parse_args::<GeologyImportArgs>,
+            schema_of::<GeologyImportArgs>,
+            Some(prepare_geology),
+        ),
+    ]
 }
 
 #[cfg(test)]

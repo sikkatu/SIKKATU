@@ -21,7 +21,7 @@ use sikkatu_verify::{
 };
 
 /// Codes given by operations, not by checks; they have tests of their operations.
-const RUNTIME: [&str; 26] = [
+const RUNTIME: [&str; 28] = [
     "brief-conflict",
     "sketch-units-suspect",
     "sketch-open-contour",
@@ -29,6 +29,8 @@ const RUNTIME: [&str; 26] = [
     "sketch-room-outside-plot",
     "sketch-room-overlap",
     "sketch-label-unknown",
+    "sketch-label-missing",
+    "sketch-label-many",
     "geology-missing",
     "llm-invalid-output",
     "plan-no-candidate",

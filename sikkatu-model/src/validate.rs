@@ -251,11 +251,14 @@ fn check_finite(p: &Project, elems: &[Elem], out: &mut Vec<Issue>) {
                 .with_data("path", Value::String(e.pointer.clone())),
         );
     }
-    let blocks: [(&str, bool); 6] = [
+    let blocks: [(&str, bool); 9] = [
         ("/site", not_finite(&p.site)),
         ("/brief", not_finite(&p.brief)),
         ("/geology/piles", not_finite(&p.geology.piles)),
         ("/geology/shallow", not_finite(&p.geology.shallow)),
+        ("/geology/layers", not_finite(&p.geology.layers)),
+        ("/geology/cpt", not_finite(&p.geology.cpt)),
+        ("/geology/pile_params", not_finite(&p.geology.pile_params)),
         ("/hazards", not_finite(&p.hazards)),
         ("/design_settings", not_finite(&p.design_settings)),
     ];
@@ -473,6 +476,25 @@ fn check_refs(p: &Project, elems: &[Elem], out: &mut Vec<Issue>) {
                 &[("where", at), ("ref", t.borehole.to_string())],
             ));
         }
+    }
+    // The layers of a borehole and the parameters of piles name layers of the report.
+    let layers: BTreeSet<&str> = p.geology.layers.iter().map(|l| l.id.as_str()).collect();
+    let mut layer_ref = |at: String, id: &str| {
+        if !layers.contains(id) {
+            r.out.push(issue(
+                Code::RefMissing,
+                &[],
+                &[("where", at), ("ref", id.to_string())],
+            ));
+        }
+    };
+    for (i, b) in p.geology.boreholes.iter().enumerate() {
+        for (j, l) in b.layers.iter().enumerate() {
+            layer_ref(format!("/geology/boreholes/{i}/layers/{j}/layer"), &l.layer);
+        }
+    }
+    for (i, x) in p.geology.pile_params.iter().enumerate() {
+        layer_ref(format!("/geology/pile_params/{i}/layer"), &x.layer);
     }
     // Inside the brief: adjacency and ensuite point at rooms of the program.
     let program: BTreeSet<&str> = p.brief.program.iter().map(|x| x.id.as_str()).collect();

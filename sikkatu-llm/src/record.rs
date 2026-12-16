@@ -16,12 +16,33 @@ pub enum Role {
     Assistant,
 }
 
+/// A picture that goes with a message (class `vision`: a scanned page of a report).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Image {
+    /// `image/jpeg` or `image/png`.
+    pub media_type: String,
+    /// What the picture is, in words that are the same on every machine: the SHA-256 of
+    /// its file, or of the PDF with the page and the resolution it is drawn at
+    /// (`pdf:<sha256>:page:3:dpi:150`; a drawing may differ in its last bits from one
+    /// processor to another). The key of a request and its record hold this, not the
+    /// bytes, so a recorded answer serves on any machine and `llm.jsonl` stays small.
+    pub id: String,
+    /// The picture itself: it goes to the profile and nowhere else.
+    #[serde(skip)]
+    pub bytes: Vec<u8>,
+}
+
 /// One message of a conversation with the model.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Message {
     pub role: Role,
     pub content: String,
+    /// Pictures that go with the words (none for most messages; then the message is
+    /// written, and keyed, as before pictures existed).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub images: Vec<Image>,
 }
 
 impl Message {
@@ -29,6 +50,16 @@ impl Message {
         Message {
             role: Role::User,
             content: content.into(),
+            images: Vec::new(),
+        }
+    }
+
+    /// A message of the user with pictures.
+    pub fn user_with(content: impl Into<String>, images: Vec<Image>) -> Message {
+        Message {
+            role: Role::User,
+            content: content.into(),
+            images,
         }
     }
 
@@ -36,14 +67,19 @@ impl Message {
         Message {
             role: Role::Assistant,
             content: content.into(),
+            images: Vec::new(),
         }
     }
 }
 
+/// The class of a task that reads pictures: its requests go to the profile that reads
+/// them ([`crate::Config::vision`]).
+pub const VISION: &str = "vision";
+
 /// What an operation asks of the model.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Request {
-    /// The class of the task (`extract`, `zone`, `choose`, `write`, `chat`).
+    /// The class of the task (`extract`, `vision`, `zone`, `choose`, `write`, `chat`).
     pub task: String,
     /// The template the request is built from (`data/prompts/<id>.md`) and its version.
     pub prompt_id: String,
@@ -278,6 +314,34 @@ mod tests {
         assert_eq!(
             canonical(&json!({"b": 1, "a": [true, null]})),
             r#"{"a":[true,null],"b":1}"#
+        );
+    }
+
+    #[test]
+    fn a_picture_is_keyed_by_what_it_is_not_by_its_bytes() {
+        let picture = |bytes: &[u8]| Image {
+            media_type: "image/jpeg".into(),
+            id: "pdf:ab:page:1:dpi:150".into(),
+            bytes: bytes.to_vec(),
+        };
+        let mut a = req();
+        a.task = VISION.into();
+        a.messages = vec![Message::user_with("page 1", vec![picture(b"one")])];
+        let mut b = a.clone();
+        b.messages[0].images[0].bytes = b"two".to_vec();
+        assert_eq!(a.key(), b.key(), "the bytes do not count");
+        b.messages[0].images[0].id = "pdf:ab:page:2:dpi:150".into();
+        assert_ne!(a.key(), b.key());
+        // The record holds the id, not the bytes; a message without pictures is written
+        // as before they existed.
+        let text = serde_json::to_string(&a.to_record()).unwrap();
+        assert!(
+            text.contains("pdf:ab:page:1:dpi:150") && !text.contains("bytes"),
+            "{text}"
+        );
+        assert_eq!(
+            serde_json::to_string(&Message::user("x")).unwrap(),
+            r#"{"role":"user","content":"x"}"#
         );
     }
 

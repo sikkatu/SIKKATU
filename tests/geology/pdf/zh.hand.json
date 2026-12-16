@@ -1,0 +1,654 @@
+[
+ {
+  "decimal_mark": ".",
+  "report": [
+   {
+    "what": "object",
+    "place": "cover",
+    "text": "示例花园住宅楼（虚构）",
+    "number": "",
+    "page": 1,
+    "quote": "工程名称：示例花园住宅楼（虚构）"
+   },
+   {
+    "what": "boreholes",
+    "place": "introduction",
+    "text": "钻孔 2 个",
+    "number": "2",
+    "page": 1,
+    "quote": "本次勘察共布置钻孔 2 个，孔深 20.0 m。"
+   },
+   {
+    "what": "object",
+    "place": "certification",
+    "text": "示例商业综合体项目（虚构）",
+    "number": "",
+    "page": 2,
+    "quote": "注册岩土工程师声明：本报告适用于示例商业综合体项目（虚构）。"
+   }
+  ],
+  "logs": [
+   {
+    "borehole": "ZK1",
+    "ground": "45.30",
+    "water": "3.20",
+    "end": "",
+    "unit": "m",
+    "lat": "",
+    "lon": "",
+    "page": 1,
+    "quote": "ZK1 孔口标高 45.30 m，稳定水位埋深 3.20 m。"
+   },
+   {
+    "borehole": "ZK1",
+    "ground": "",
+    "water": "",
+    "end": "20.0",
+    "unit": "m",
+    "lat": "",
+    "lon": "",
+    "page": 1,
+    "quote": "本次勘察共布置钻孔 2 个，孔深 20.0 m。"
+   },
+   {
+    "borehole": "ZK2",
+    "ground": "45.10",
+    "water": "3.40",
+    "end": "",
+    "unit": "m",
+    "lat": "",
+    "lon": "",
+    "page": 1,
+    "quote": "ZK2 孔口标高 45.10 m，稳定水位埋深 3.40 m。"
+   },
+   {
+    "borehole": "ZK2",
+    "ground": "",
+    "water": "",
+    "end": "20.0",
+    "unit": "m",
+    "lat": "",
+    "lon": "",
+    "page": 1,
+    "quote": "本次勘察共布置钻孔 2 个，孔深 20.0 m。"
+   }
+  ],
+  "samples": [],
+  "layers": [
+   {
+    "layer": "①",
+    "name": "素填土",
+    "page": 1,
+    "quote": "① 素填土 松散 — — —"
+   },
+   {
+    "layer": "②",
+    "name": "粉质黏土",
+    "page": 1,
+    "quote": "② 粉质黏土 可塑 160 50 —"
+   },
+   {
+    "layer": "③",
+    "name": "粉土",
+    "page": 1,
+    "quote": "③ 粉土 稍密 140 45 —"
+   },
+   {
+    "layer": "④",
+    "name": "中砂",
+    "page": 1,
+    "quote": "④ 中砂 中密 220 60 2400"
+   },
+   {
+    "layer": "⑤",
+    "name": "强风化泥岩",
+    "page": 1,
+    "quote": "⑤ 强风化泥岩 — 350 120 3500"
+   }
+  ],
+  "layer_values": [
+   {
+    "layer": "②",
+    "param": "bearing",
+    "kind": "value",
+    "column": "fak (kPa)",
+    "v": "160",
+    "unit": "kPa",
+    "page": 1,
+    "quote": "② 粉质黏土 可塑 160 50 —"
+   },
+   {
+    "layer": "③",
+    "param": "bearing",
+    "kind": "value",
+    "column": "fak (kPa)",
+    "v": "140",
+    "unit": "kPa",
+    "page": 1,
+    "quote": "③ 粉土 稍密 140 45 —"
+   },
+   {
+    "layer": "④",
+    "param": "bearing",
+    "kind": "value",
+    "column": "fak (kPa)",
+    "v": "220",
+    "unit": "kPa",
+    "page": 1,
+    "quote": "④ 中砂 中密 220 60 2400"
+   },
+   {
+    "layer": "⑤",
+    "param": "bearing",
+    "kind": "value",
+    "column": "fak (kPa)",
+    "v": "350",
+    "unit": "kPa",
+    "page": 1,
+    "quote": "⑤ 强风化泥岩 — 350 120 3500"
+   }
+  ],
+  "log_layers": [
+   {
+    "borehole": "ZK1",
+    "layer": "①",
+    "top": "0.0",
+    "bottom": "1.2",
+    "thickness": "",
+    "unit": "m",
+    "page": 2,
+    "quote": "ZK1 ① 0.0 1.2"
+   },
+   {
+    "borehole": "ZK1",
+    "layer": "②",
+    "top": "1.2",
+    "bottom": "4.5",
+    "thickness": "",
+    "unit": "m",
+    "page": 2,
+    "quote": "ZK1 ② 1.2 4.5"
+   },
+   {
+    "borehole": "ZK1",
+    "layer": "③",
+    "top": "4.5",
+    "bottom": "8.0",
+    "thickness": "",
+    "unit": "m",
+    "page": 2,
+    "quote": "ZK1 ③ 4.5 8.0"
+   },
+   {
+    "borehole": "ZK1",
+    "layer": "④",
+    "top": "8.0",
+    "bottom": "14.0",
+    "thickness": "",
+    "unit": "m",
+    "page": 2,
+    "quote": "ZK1 ④ 8.0 14.0"
+   },
+   {
+    "borehole": "ZK1",
+    "layer": "⑤",
+    "top": "14.0",
+    "bottom": "20.0",
+    "thickness": "",
+    "unit": "m",
+    "page": 2,
+    "quote": "ZK1 ⑤ 14.0 20.0"
+   },
+   {
+    "borehole": "ZK2",
+    "layer": "①",
+    "top": "0.0",
+    "bottom": "1.0",
+    "thickness": "",
+    "unit": "m",
+    "page": 2,
+    "quote": "ZK2 ① 0.0 1.0"
+   },
+   {
+    "borehole": "ZK2",
+    "layer": "②",
+    "top": "1.0",
+    "bottom": "4.8",
+    "thickness": "",
+    "unit": "m",
+    "page": 2,
+    "quote": "ZK2 ② 1.0 4.8"
+   },
+   {
+    "borehole": "ZK2",
+    "layer": "③",
+    "top": "4.8",
+    "bottom": "8.5",
+    "thickness": "",
+    "unit": "m",
+    "page": 2,
+    "quote": "ZK2 ③ 4.8 8.5"
+   },
+   {
+    "borehole": "ZK2",
+    "layer": "④",
+    "top": "8.5",
+    "bottom": "13.5",
+    "thickness": "",
+    "unit": "m",
+    "page": 2,
+    "quote": "ZK2 ④ 8.5 13.5"
+   },
+   {
+    "borehole": "ZK2",
+    "layer": "⑤",
+    "top": "13.5",
+    "bottom": "20.0",
+    "thickness": "",
+    "unit": "m",
+    "page": 2,
+    "quote": "ZK2 ⑤ 13.5 20.0"
+   }
+  ],
+  "cpt": [],
+  "pile_tables": [],
+  "pile_friction": [],
+  "pile_tips": [],
+  "pile_rows": [],
+  "pile_params": [
+   {
+    "layer": "②",
+    "install": "driven",
+    "qsik": "50",
+    "qpk": "—",
+    "unit": "kPa",
+    "page": 1,
+    "quote": "② 粉质黏土 可塑 160 50 —"
+   },
+   {
+    "layer": "③",
+    "install": "driven",
+    "qsik": "45",
+    "qpk": "—",
+    "unit": "kPa",
+    "page": 1,
+    "quote": "③ 粉土 稍密 140 45 —"
+   },
+   {
+    "layer": "④",
+    "install": "driven",
+    "qsik": "60",
+    "qpk": "2400",
+    "unit": "kPa",
+    "page": 1,
+    "quote": "④ 中砂 中密 220 60 2400"
+   },
+   {
+    "layer": "⑤",
+    "install": "driven",
+    "qsik": "120",
+    "qpk": "3500",
+    "unit": "kPa",
+    "page": 1,
+    "quote": "⑤ 强风化泥岩 — 350 120 3500"
+   }
+  ],
+  "pressures": [],
+  "cohesions": [],
+  "pressure_methods": [],
+  "recommendations": [
+   {
+    "text": "建议采用预制桩，以第④层中砂作为桩端持力层。",
+    "page": 2
+   }
+  ],
+  "labels": [
+   {
+    "label": "ZK1",
+    "page": 1,
+    "quote": "ZK1 孔口标高 45.30 m"
+   },
+   {
+    "label": "ZK2",
+    "page": 1,
+    "quote": "ZK2 孔口标高 45.10 m"
+   },
+   {
+    "label": "ZK1",
+    "page": 2,
+    "quote": "ZK1 ① 0.0 1.2"
+   },
+   {
+    "label": "ZK2",
+    "page": 2,
+    "quote": "ZK2 ① 0.0 1.0"
+   }
+  ]
+ },
+ {
+  "decimal_mark": ".",
+  "report": [
+   {
+    "what": "object",
+    "place": "certification",
+    "text": "示例商业综合体项目（虚构）",
+    "number": "",
+    "page": 2,
+    "quote": "注册岩土工程师声明：本报告适用于示例商业综合体项目（虚构）。"
+   },
+   {
+    "what": "object",
+    "place": "cover",
+    "text": "示例花园住宅楼（虚构）",
+    "number": "",
+    "page": 1,
+    "quote": "工程名称：示例花园住宅楼（虚构）"
+   },
+   {
+    "what": "boreholes",
+    "place": "introduction",
+    "text": "钻孔 2 个",
+    "number": "2",
+    "page": 1,
+    "quote": "本次勘察共布置钻孔 2 个，孔深 20.0 m。"
+   }
+  ],
+  "logs": [
+   {
+    "borehole": "ZK1",
+    "ground": "45.30",
+    "water": "3.20",
+    "end": "",
+    "unit": "m",
+    "lat": "",
+    "lon": "",
+    "page": 1,
+    "quote": "ZK1 孔口标高 45.30 m，稳定水位埋深 3.20 m。"
+   },
+   {
+    "borehole": "ZK1",
+    "ground": "",
+    "water": "",
+    "end": "20.0",
+    "unit": "m",
+    "lat": "",
+    "lon": "",
+    "page": 1,
+    "quote": "本次勘察共布置钻孔 2 个，孔深 20.0 m。"
+   },
+   {
+    "borehole": "ZK2",
+    "ground": "45.10",
+    "water": "3.40",
+    "end": "",
+    "unit": "m",
+    "lat": "",
+    "lon": "",
+    "page": 1,
+    "quote": "ZK2 孔口标高 45.10 m，稳定水位埋深 3.40 m。"
+   },
+   {
+    "borehole": "ZK2",
+    "ground": "",
+    "water": "",
+    "end": "20.0",
+    "unit": "m",
+    "lat": "",
+    "lon": "",
+    "page": 1,
+    "quote": "本次勘察共布置钻孔 2 个，孔深 20.0 m。"
+   }
+  ],
+  "samples": [],
+  "layers": [
+   {
+    "layer": "①",
+    "name": "素填土",
+    "page": 1,
+    "quote": "① 素填土 松散 — — —"
+   },
+   {
+    "layer": "②",
+    "name": "粉质黏土",
+    "page": 1,
+    "quote": "② 粉质黏土 可塑 160 50 —"
+   },
+   {
+    "layer": "③",
+    "name": "粉土",
+    "page": 1,
+    "quote": "③ 粉土 稍密 140 45 —"
+   },
+   {
+    "layer": "④",
+    "name": "中砂",
+    "page": 1,
+    "quote": "④ 中砂 中密 220 60 2400"
+   },
+   {
+    "layer": "⑤",
+    "name": "强风化泥岩",
+    "page": 1,
+    "quote": "⑤ 强风化泥岩 — 350 120 3500"
+   }
+  ],
+  "layer_values": [
+   {
+    "layer": "②",
+    "param": "bearing",
+    "kind": "value",
+    "column": "fak (kPa)",
+    "v": "160",
+    "unit": "kPa",
+    "page": 1,
+    "quote": "② 粉质黏土 可塑 160 50 —"
+   },
+   {
+    "layer": "③",
+    "param": "bearing",
+    "kind": "value",
+    "column": "fak (kPa)",
+    "v": "140",
+    "unit": "kPa",
+    "page": 1,
+    "quote": "③ 粉土 稍密 140 45 —"
+   },
+   {
+    "layer": "④",
+    "param": "bearing",
+    "kind": "value",
+    "column": "fak (kPa)",
+    "v": "220",
+    "unit": "kPa",
+    "page": 1,
+    "quote": "④ 中砂 中密 220 60 2400"
+   },
+   {
+    "layer": "⑤",
+    "param": "bearing",
+    "kind": "value",
+    "column": "fak (kPa)",
+    "v": "350",
+    "unit": "kPa",
+    "page": 1,
+    "quote": "⑤ 强风化泥岩 — 350 120 3500"
+   }
+  ],
+  "log_layers": [
+   {
+    "borehole": "ZK1",
+    "layer": "①",
+    "top": "0.0",
+    "bottom": "1.2",
+    "thickness": "",
+    "unit": "m",
+    "page": 2,
+    "quote": "ZK1 ① 0.0 1.2"
+   },
+   {
+    "borehole": "ZK1",
+    "layer": "②",
+    "top": "1.2",
+    "bottom": "4.5",
+    "thickness": "",
+    "unit": "m",
+    "page": 2,
+    "quote": "ZK1 ② 1.2 4.5"
+   },
+   {
+    "borehole": "ZK1",
+    "layer": "③",
+    "top": "4.5",
+    "bottom": "8.0",
+    "thickness": "",
+    "unit": "m",
+    "page": 2,
+    "quote": "ZK1 ③ 4.5 8.0"
+   },
+   {
+    "borehole": "ZK1",
+    "layer": "④",
+    "top": "8.0",
+    "bottom": "14.0",
+    "thickness": "",
+    "unit": "m",
+    "page": 2,
+    "quote": "ZK1 ④ 8.0 14.0"
+   },
+   {
+    "borehole": "ZK1",
+    "layer": "⑤",
+    "top": "14.0",
+    "bottom": "20.0",
+    "thickness": "",
+    "unit": "m",
+    "page": 2,
+    "quote": "ZK1 ⑤ 14.0 20.0"
+   },
+   {
+    "borehole": "ZK2",
+    "layer": "①",
+    "top": "0.0",
+    "bottom": "1.0",
+    "thickness": "",
+    "unit": "m",
+    "page": 2,
+    "quote": "ZK2 ① 0.0 1.0"
+   },
+   {
+    "borehole": "ZK2",
+    "layer": "②",
+    "top": "1.0",
+    "bottom": "4.8",
+    "thickness": "",
+    "unit": "m",
+    "page": 2,
+    "quote": "ZK2 ② 1.0 4.8"
+   },
+   {
+    "borehole": "ZK2",
+    "layer": "③",
+    "top": "4.8",
+    "bottom": "8.5",
+    "thickness": "",
+    "unit": "m",
+    "page": 2,
+    "quote": "ZK2 ③ 4.8 8.5"
+   },
+   {
+    "borehole": "ZK2",
+    "layer": "④",
+    "top": "8.5",
+    "bottom": "13.5",
+    "thickness": "",
+    "unit": "m",
+    "page": 2,
+    "quote": "ZK2 ④ 8.5 13.5"
+   },
+   {
+    "borehole": "ZK2",
+    "layer": "⑤",
+    "top": "13.5",
+    "bottom": "20.0",
+    "thickness": "",
+    "unit": "m",
+    "page": 2,
+    "quote": "ZK2 ⑤ 13.5 20.0"
+   }
+  ],
+  "cpt": [],
+  "pile_tables": [],
+  "pile_friction": [],
+  "pile_tips": [],
+  "pile_rows": [],
+  "pile_params": [
+   {
+    "layer": "②",
+    "install": "driven",
+    "qsik": "50",
+    "qpk": "—",
+    "unit": "kPa",
+    "page": 1,
+    "quote": "② 粉质黏土 可塑 160 50 —"
+   },
+   {
+    "layer": "③",
+    "install": "driven",
+    "qsik": "45",
+    "qpk": "—",
+    "unit": "kPa",
+    "page": 1,
+    "quote": "③ 粉土 稍密 140 45 —"
+   },
+   {
+    "layer": "④",
+    "install": "driven",
+    "qsik": "60",
+    "qpk": "2400",
+    "unit": "kPa",
+    "page": 1,
+    "quote": "④ 中砂 中密 220 60 2400"
+   },
+   {
+    "layer": "⑤",
+    "install": "driven",
+    "qsik": "120",
+    "qpk": "3500",
+    "unit": "kPa",
+    "page": 1,
+    "quote": "⑤ 强风化泥岩 — 350 120 3500"
+   }
+  ],
+  "pressures": [],
+  "cohesions": [],
+  "pressure_methods": [],
+  "recommendations": [
+   {
+    "text": "建议采用预制桩，以第④层中砂作为桩端持力层。",
+    "page": 2
+   }
+  ],
+  "labels": [
+   {
+    "label": "ZK1",
+    "page": 2,
+    "quote": "ZK1 ① 0.0 1.2"
+   },
+   {
+    "label": "ZK2",
+    "page": 2,
+    "quote": "ZK2 ① 0.0 1.0"
+   },
+   {
+    "label": "ZK1",
+    "page": 1,
+    "quote": "ZK1 孔口标高 45.30 m"
+   },
+   {
+    "label": "ZK2",
+    "page": 1,
+    "quote": "ZK2 孔口标高 45.10 m"
+   }
+  ]
+ }
+]

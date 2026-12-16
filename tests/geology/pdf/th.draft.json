@@ -1,0 +1,245 @@
+{
+  "discrepancies": [
+    {
+      "kind": "assumed-ground",
+      "page": 1,
+      "text": "Стр. 1, BH-1: отметка устья скважины не напечатана; взят 0.",
+      "what": "BH-1"
+    },
+    {
+      "kind": "assumed-ground",
+      "page": 1,
+      "text": "Стр. 1, BH-2: отметка устья скважины не напечатана; взят 0.",
+      "what": "BH-2"
+    },
+    {
+      "kind": "arithmetic",
+      "page": 2,
+      "quotes": [
+        "0.26 x 0.26 4.00 36.79 23.47 0.65 59.61 23.48 19.87"
+      ],
+      "text": "Стр. 2, BH – 1, square 0.26 m, 4.00 m, Qa FS 2.5: напечатано 23.48 t, а по формуле отчёта Qu / FS выходит 23.84 t.",
+      "values": [
+        "23.48 t",
+        "23.84 t"
+      ],
+      "what": "BH – 1, square 0.26 m, 4.00 m, Qa FS 2.5"
+    },
+    {
+      "kind": "arithmetic",
+      "page": 3,
+      "quotes": [
+        "3.00 34.17",
+        "3.00 21.88"
+      ],
+      "text": "Стр. 3, BH-2, 3.00 m, qa: напечатано 34.17 t/m2, а по формуле отчёта c · Nc / FS (Skempton), c = 21.88 t/m2 выходит 34.13 t/m2.",
+      "values": [
+        "34.17 t/m2",
+        "34.13 t/m2"
+      ],
+      "what": "BH-2, 3.00 m, qa"
+    },
+    {
+      "kind": "borehole-unknown",
+      "page": 3,
+      "quotes": [
+        "Cohesion of BH-11"
+      ],
+      "text": "Стр. 3: названа скважина BH-11, а её журнала в отчёте нет; похоже на перенос из чужого отчёта.",
+      "values": [
+        "BH-11"
+      ],
+      "what": "BH-11"
+    }
+  ],
+  "draft": {
+    "boreholes": [
+      {
+        "end_mm": 6000,
+        "ground_z_mm": 0,
+        "gwt_depth_mm": 1200,
+        "id": "bh-1",
+        "label": "BH-1",
+        "samples": [
+          {
+            "from_mm": 1000,
+            "gamma_kn_m3": 20.0,
+            "ll_pct": null,
+            "method": "ss",
+            "n": 50,
+            "pl_pct": null,
+            "src": {
+              "page": 1,
+              "quote": "1.00 - 1.45 CL 18.9 2.04 50"
+            },
+            "to_mm": 1450,
+            "uc_pocket_kpa": null,
+            "uscs": "CL",
+            "w_pct": 18.9
+          },
+          {
+            "from_mm": 2000,
+            "gamma_kn_m3": 21.4,
+            "ll_pct": null,
+            "method": "ss",
+            "n": 67,
+            "pl_pct": null,
+            "src": {
+              "page": 1,
+              "quote": "2.00 - 2.45 CL 18.0 2.18 67"
+            },
+            "to_mm": 2450,
+            "uc_pocket_kpa": null,
+            "uscs": "CL",
+            "w_pct": 18.0
+          }
+        ]
+      },
+      {
+        "end_mm": 6000,
+        "ground_z_mm": 0,
+        "gwt_depth_mm": 1500,
+        "id": "bh-2",
+        "label": "BH-2",
+        "samples": [
+          {
+            "from_mm": 1000,
+            "gamma_kn_m3": 19.7,
+            "ll_pct": null,
+            "method": "ss",
+            "n": 38,
+            "pl_pct": null,
+            "src": {
+              "page": 1,
+              "quote": "1.00 - 1.45 CL 21.3 2.01 38"
+            },
+            "to_mm": 1450,
+            "uc_pocket_kpa": null,
+            "uscs": "CL",
+            "w_pct": 21.3
+          },
+          {
+            "from_mm": 2000,
+            "gamma_kn_m3": 20.2,
+            "ll_pct": null,
+            "method": "ss",
+            "n": 45,
+            "pl_pct": null,
+            "src": {
+              "page": 1,
+              "quote": "2.00 - 2.45 CL 19.6 2.06 45"
+            },
+            "to_mm": 2450,
+            "uc_pocket_kpa": null,
+            "uscs": "CL",
+            "w_pct": 19.6
+          }
+        ]
+      }
+    ],
+    "piles": [
+      {
+        "borehole": "bh-1",
+        "concrete_t_m3": 2.4,
+        "friction_from_mm": 1500,
+        "fs_options": [
+          2.5,
+          3.0
+        ],
+        "fs_t_per_m": [
+          {
+            "from_mm": 1500,
+            "to_mm": 3000,
+            "v": 19.95
+          },
+          {
+            "from_mm": 3000,
+            "to_mm": 4500,
+            "v": 23.14
+          },
+          {
+            "from_mm": 4500,
+            "to_mm": 6000,
+            "v": 27.93
+          }
+        ],
+        "install": "driven",
+        "qb_t_m2": [
+          {
+            "tip_mm": 4000,
+            "v": 347.0
+          },
+          {
+            "tip_mm": 5000,
+            "v": 419.0
+          }
+        ],
+        "src": {
+          "page": 2,
+          "quote": "Skin friction from 1.50 m, concrete 2.4 t/m3, FS = 2.5 and 3.0"
+        }
+      }
+    ],
+    "recommendations": [],
+    "report": {
+      "date": "",
+      "engineer": "",
+      "file": "inputs/geology/th.pdf",
+      "id": "",
+      "lab": "",
+      "licence": "",
+      "site_text": "บ้านพักอาศัย 2 ชั้น หมู่บ้านตัวอย่าง (สมมติ)"
+    },
+    "schema": "sikkatu-geology/3",
+    "shallow": [
+      {
+        "borehole": "bh-2",
+        "depth_mm": 1500,
+        "fs": 5.0,
+        "qa_t_m2": 30.19,
+        "src": {
+          "page": 3,
+          "quote": "1.50 30.19"
+        }
+      },
+      {
+        "borehole": "bh-2",
+        "depth_mm": 2000,
+        "fs": 5.0,
+        "qa_t_m2": 31.5,
+        "src": {
+          "page": 3,
+          "quote": "2.00 31.50"
+        }
+      },
+      {
+        "borehole": "bh-2",
+        "depth_mm": 2500,
+        "fs": 5.0,
+        "qa_t_m2": 32.81,
+        "src": {
+          "page": 3,
+          "quote": "2.50 32.81"
+        }
+      },
+      {
+        "borehole": "bh-2",
+        "depth_mm": 3000,
+        "fs": 5.0,
+        "qa_t_m2": 34.17,
+        "src": {
+          "page": 3,
+          "quote": "3.00 34.17"
+        }
+      }
+    ]
+  },
+  "draft_file": "inputs/geology.draft.json",
+  "draft_sha256": "667421a47d18fabe9d39d7bb73c124aad99691d96d1cec1cd86e94d88aee9b7a",
+  "file": "inputs/geology/th.pdf",
+  "findings": [],
+  "pages": 3,
+  "requests": 2,
+  "scans": [],
+  "sha256": "ab3c3b0686e826e4d9491e972aa19df74f47b4de5bec3fc3000aa7e9de825444"
+}

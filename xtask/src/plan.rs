@@ -505,7 +505,11 @@ impl Sheet {
 /// `text` in lines no wider than `width` for letters `height` high (about two thirds as
 /// wide).
 fn wrap(text: &str, width: f64, height: f64) -> Vec<String> {
-    let max = ((width / (0.65 * height)) as usize).max(10);
+    lines_of(text, ((width / (0.65 * height)) as usize).max(10))
+}
+
+/// `text` in lines of at most `max` letters, broken at spaces (a longer word stays whole).
+fn lines_of(text: &str, max: usize) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     let mut line = String::new();
     for word in text.split_whitespace() {
@@ -521,6 +525,28 @@ fn wrap(text: &str, width: f64, height: f64) -> Vec<String> {
         out.push(line);
     }
     out
+}
+
+/// What the name of a room keeps clear of its walls on the sheet, mm: the walls drawn
+/// over the axes and a little air.
+const ROOM_LABEL_MARGIN: f64 = 400.0;
+/// The letters of a room's name, mm high, and the smallest they may get.
+const ROOM_LABEL_HEIGHT: f64 = 220.0;
+const ROOM_LABEL_MIN: f64 = 140.0;
+
+/// The name of a room in lines no wider than `width` (letters about 0.65 of their height
+/// wide), and the height of its letters: 220 mm, less when its longest word does not fit,
+/// but not under 140 mm.
+fn room_label(name: &str, width: f64) -> (Vec<String>, f64) {
+    let longest = name
+        .split_whitespace()
+        .map(|w| w.chars().count())
+        .max()
+        .unwrap_or(0)
+        .max(1) as f64;
+    let height = (width / (0.65 * longest)).clamp(ROOM_LABEL_MIN, ROOM_LABEL_HEIGHT);
+    let max = ((width / (0.65 * height)) as usize).max(1);
+    (lines_of(name, max), height)
 }
 
 fn num(v: &Value) -> f64 {
@@ -767,10 +793,14 @@ fn storey(
             &word("area"),
             &[("area", sikkatu_model::input::num(sp.net_area_m2.0))],
         );
+        // The name in lines that fit the room between its walls (a long name such as
+        // that of a hall of the second storey would cross them), smaller letters when
+        // one word alone is wider.
+        let (lines, height) = room_label(&sp.name, hx - lx - ROOM_LABEL_MARGIN);
         s.mtext(
-            &format!("{}\\P{area}", sp.name),
+            &format!("{}\\P{area}", lines.join("\\P")),
             at([(lx + hx) / 2.0, (ly + hy) / 2.0]),
-            220.0,
+            height,
             None,
             "ROOM",
         );
@@ -1010,6 +1040,26 @@ fn stair(s: &mut Sheet, st: &sikkatu_model::Stair, height: i64, at: &dyn Fn([f64
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A long name breaks into lines that fit between the walls of its room; a word
+    /// wider than the room makes the letters smaller, down to 140 mm.
+    #[test]
+    fn room_names_fit_their_rooms() {
+        // "Hall of the second storey" in Russian, in a room 2.2 m wide inside.
+        let hall = "\u{425}\u{43e}\u{43b}\u{43b} \u{432}\u{442}\u{43e}\u{440}\u{43e}\u{433}\u{43e} \u{44d}\u{442}\u{430}\u{436}\u{430}";
+        let (lines, h) = room_label(hall, 2200.0 - ROOM_LABEL_MARGIN);
+        assert_eq!(h, ROOM_LABEL_HEIGHT);
+        assert_eq!(lines.len(), 2, "{lines:?}");
+        for l in &lines {
+            assert!(l.chars().count() as f64 * 0.65 * h <= 1800.0, "{l}");
+        }
+        // A short name stays on one line.
+        assert_eq!(room_label("Kitchen", 3000.0).0, ["Kitchen"]);
+        // One long word in a narrow room: smaller letters, never under the least.
+        let (lines, h) = room_label("Storeroom", 1000.0);
+        assert_eq!(lines, ["Storeroom"]);
+        assert!((ROOM_LABEL_MIN..ROOM_LABEL_HEIGHT).contains(&h), "{h}");
+    }
 
     /// The group codes and values of a DXF in text.
     fn pairs(bytes: &[u8]) -> Vec<(String, String)> {

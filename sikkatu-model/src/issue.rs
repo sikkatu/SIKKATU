@@ -124,6 +124,8 @@ codes! {
     SketchRoomOutsidePlot => "sketch-room-outside-plot", SketchAndBoreholes, Warning;
     SketchRoomOverlap => "sketch-room-overlap", SketchAndBoreholes, Warning;
     SketchLabelUnknown => "sketch-label-unknown", SketchAndBoreholes, Warning;
+    SketchLabelMissing => "sketch-label-missing", SketchAndBoreholes, Warning;
+    SketchLabelMany => "sketch-label-many", SketchAndBoreholes, Warning;
     SketchOpeningOffWall => "sketch-opening-off-wall", SketchAndBoreholes, Warning;
     SketchStairMissing => "sketch-stair-missing", SketchAndBoreholes, Warning;
     GeologyGwtMissing => "geology-gwt-missing", SketchAndBoreholes, Warning;
@@ -397,7 +399,7 @@ mod tests {
             );
             assert_eq!(Code::parse(s), Some(*c));
         }
-        assert_eq!(Code::ALL.len(), 121);
+        assert_eq!(Code::ALL.len(), 123);
         assert_eq!(
             Code::ALL
                 .iter()

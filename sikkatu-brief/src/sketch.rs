@@ -484,7 +484,11 @@ pub fn label_of(s: &Sketch, room: &Contour) -> Option<usize> {
 /// the label the table knows.
 pub fn kind_of_label(text: &str) -> Option<RoomKind> {
     text.split_whitespace()
-        .find_map(|w| room_of_word(w.trim_matches(|c: char| !c.is_alphanumeric() && c != '-')))
+        .find_map(|w| {
+            room_of_word(w.trim_matches(|c: char| {
+                !c.is_alphanumeric() && c != '-' && !crate::data::unspaced(c)
+            }))
+        })
         .map(|(k, _)| k)
 }
 
@@ -602,20 +606,34 @@ pub fn check(s: &Sketch) -> Vec<Issue> {
             }
         }
     }
+    // Every room one caption inside, of a kind the words or its XDATA name; the codes
+    // are those SikkatuCAD gives while drawing (its `sketch` check), so the person reads
+    // the same remark in both programs.
     for r in &rooms {
-        match label_of(s, r) {
-            Some(l) if s.labels[l].kind.is_some() || kind_of_label(&s.labels[l].text).is_some() => {
+        let poly = r.poly();
+        let inside: Vec<usize> = (0..s.labels.len())
+            .filter(|&l| s.labels[l].storey == r.storey && poly.contains(s.labels[l].at))
+            .collect();
+        match inside.as_slice() {
+            [] => out.push(Issue::new(Code::SketchLabelMissing, ids(&[&r.handle]), &[])),
+            [l] if s.labels[*l].kind.is_some() || kind_of_label(&s.labels[*l].text).is_some() => {}
+            [l] => out.push(Issue::new(
+                Code::SketchLabelUnknown,
+                ids(&[&r.handle, &s.labels[*l].handle]),
+                &[("detail", s.labels[*l].text.clone())],
+            )),
+            many => {
+                let mut handles = vec![r.handle.as_str()];
+                handles.extend(many.iter().map(|&l| s.labels[l].handle.as_str()));
+                out.push(
+                    Issue::new(
+                        Code::SketchLabelMany,
+                        ids(&handles),
+                        &[("detail", s.labels[many[0]].text.clone())],
+                    )
+                    .with_data("taken", json!(s.labels[many[0]].handle)),
+                );
             }
-            Some(l) => out.push(Issue::new(
-                Code::SketchLabelUnknown,
-                ids(&[&r.handle, &s.labels[l].handle]),
-                &[("detail", s.labels[l].text.clone())],
-            )),
-            None => out.push(Issue::new(
-                Code::SketchLabelUnknown,
-                ids(&[&r.handle]),
-                &[("detail", d.texts.no_label.clone())],
-            )),
         }
     }
     // A door or a window lies along a side of a room of its storey.
@@ -1840,6 +1858,81 @@ mod tests {
         assert_eq!(back.plots[0].pts, s.plots[0].pts);
         assert_eq!(graph(&back), graph(&s));
         assert_eq!(render(&s).unwrap(), bytes, "the same bytes every time");
+    }
+
+    /// A room without a caption is sketch-label-missing, a room with two
+    /// sketch-label-many (the first by the file is taken), as SikkatuCAD says them.
+    #[test]
+    fn rooms_without_or_with_two_captions() {
+        let item = |layer: &str, points: Vec<[f64; 2]>, text: Option<&str>| Item {
+            layer: layer.into(),
+            points,
+            text: text.map(str::to_string),
+            kind: None,
+        };
+        let square = |x: f64| {
+            vec![
+                [x, 2000.0],
+                [x + 4000.0, 2000.0],
+                [x + 4000.0, 6000.0],
+                [x, 6000.0],
+            ]
+        };
+        let items = vec![
+            item(
+                "SKT_PLOT",
+                vec![
+                    [0.0, 0.0],
+                    [20000.0, 0.0],
+                    [20000.0, 30000.0],
+                    [0.0, 30000.0],
+                ],
+                None,
+            ),
+            item("SKT_ROOM", square(2000.0), None),
+            item("SKT_ROOM", square(8000.0), None),
+            item("SKT_LABEL", vec![[9000.0, 3000.0]], Some("Kitchen")),
+            item("SKT_LABEL", vec![[10000.0, 5000.0]], Some("Storage")),
+        ];
+        let s = read(&add(None, &items).unwrap()).unwrap();
+        let found = check(&s);
+        let codes: Vec<&str> = found.iter().map(|i| i.code.as_str()).collect();
+        assert_eq!(
+            codes,
+            ["sketch-label-missing", "sketch-label-many"],
+            "{found:?}"
+        );
+        assert_eq!(found[0].ids, [s.rooms[0].handle.clone()]);
+        assert_eq!(found[1].ids.len(), 3);
+        assert!(found[1].message.contains("Kitchen"), "{}", found[1].message);
+        assert_eq!(room_kind(&s, 1), Some(RoomKind::Kitchen));
+    }
+
+    /// A caption names its kind in the languages of SikkatuCAD: Spanish of Mexico, and
+    /// Chinese and Thai, whose words stand without spaces (escapes keep the sources
+    /// English: "Rec\u{e1}mara principal", a master bedroom (south), bedroom 2, a stair
+    /// room).
+    #[test]
+    fn captions_in_other_languages_name_kinds() {
+        for (text, kind) in [
+            ("Rec\u{e1}mara principal", Some(RoomKind::Bedroom)),
+            (
+                "\u{4e3b}\u{5367}\u{5ba4}\u{ff08}\u{5357}\u{ff09}",
+                Some(RoomKind::Bedroom),
+            ),
+            (
+                "\u{e2b}\u{e49}\u{e2d}\u{e07}\u{e19}\u{e2d}\u{e19} 2",
+                Some(RoomKind::Bedroom),
+            ),
+            ("\u{697c}\u{68af}\u{95f4}", Some(RoomKind::Stair)),
+            (
+                "\u{e17}\u{e35}\u{e48}\u{e08}\u{e2d}\u{e14}\u{e23}\u{e16}",
+                Some(RoomKind::Carport),
+            ),
+            ("\u{82b1}\u{56ed}", None),
+        ] {
+            assert_eq!(kind_of_label(text), kind, "{text}");
+        }
     }
 
     #[test]

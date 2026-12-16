@@ -1,0 +1,522 @@
+{
+  "discrepancies": [
+    {
+      "kind": "reading-mismatch",
+      "page": 1,
+      "quotes": [
+        "1 Суглинок тугопластичный 1,96 0,32 0,71 24 19 14",
+        "1 Суглинок тугопластичный 1,96 0,32 0,71 24 19 14"
+      ],
+      "text": "Стр. 1, слой 1, c, кПа: первое чтение — 24 кПа, второе — 21 кПа; в черновике первое.",
+      "values": [
+        "24 кПа",
+        "21 кПа"
+      ],
+      "what": "слой 1, c, кПа"
+    },
+    {
+      "kind": "boreholes-count",
+      "page": 1,
+      "quotes": [
+        "Пробурено 3 скважины глубиной 12,0 м."
+      ],
+      "text": "Стр. 1: в тексте отчёта скважин 3, а журналов 2.",
+      "values": [
+        "3",
+        "2"
+      ],
+      "what": "boreholes"
+    },
+    {
+      "kind": "out-of-limits",
+      "page": 1,
+      "quotes": [
+        "4 Супесь пластичная 2,93 0,48 0,55 12 24 11"
+      ],
+      "text": "Стр. 1, слой 4, ρ, г/см³: 2,93 г/см³ → 28,7 kN/m³ — вне пределов 12…24; похоже на опечатку отчёта или ошибку чтения.",
+      "values": [
+        "2,93 г/см³ → 28,7 kN/m³",
+        "12…24"
+      ],
+      "what": "слой 4, ρ, г/см³"
+    },
+    {
+      "kind": "thickness",
+      "page": 2,
+      "quotes": [
+        "2 2 3,0 7,8 4,2"
+      ],
+      "text": "Стр. 2, Скважина 2, слой 2: напечатана мощность 4,2 м, а подошва минус кровля — 4,8 м.",
+      "values": [
+        "4,2 м",
+        "4,8 м"
+      ],
+      "what": "Скважина 2, слой 2"
+    }
+  ],
+  "draft": {
+    "boreholes": [
+      {
+        "end_mm": 12000,
+        "ground_z_mm": 124600,
+        "gwt_depth_mm": 2800,
+        "id": "bh-1",
+        "label": "Скважина 1",
+        "layers": [
+          {
+            "bottom_mm": 3200,
+            "layer": "1",
+            "src": {
+              "page": 2,
+              "quote": "1 1 0,0 3,2 3,2"
+            },
+            "top_mm": 0
+          },
+          {
+            "bottom_mm": 7500,
+            "layer": "2",
+            "src": {
+              "page": 2,
+              "quote": "2 2 3,2 7,5 4,3"
+            },
+            "top_mm": 3200
+          },
+          {
+            "bottom_mm": 12000,
+            "layer": "3",
+            "src": {
+              "page": 2,
+              "quote": "3 3 7,5 12,0 4,5"
+            },
+            "top_mm": 7500
+          }
+        ],
+        "samples": []
+      },
+      {
+        "end_mm": 12000,
+        "ground_z_mm": 124100,
+        "gwt_depth_mm": 2500,
+        "id": "bh-2",
+        "label": "Скважина 2",
+        "layers": [
+          {
+            "bottom_mm": 3000,
+            "layer": "1",
+            "src": {
+              "page": 2,
+              "quote": "1 1 0,0 3,0 3,0"
+            },
+            "top_mm": 0
+          },
+          {
+            "bottom_mm": 7800,
+            "layer": "2",
+            "src": {
+              "page": 2,
+              "quote": "2 2 3,0 7,8 4,2"
+            },
+            "top_mm": 3000
+          },
+          {
+            "bottom_mm": 12000,
+            "layer": "4",
+            "src": {
+              "page": 2,
+              "quote": "3 4 7,8 12,0 4,2"
+            },
+            "top_mm": 7800
+          }
+        ],
+        "samples": []
+      }
+    ],
+    "layers": [
+      {
+        "id": "1",
+        "name": "Суглинок тугопластичный",
+        "soil": "loam",
+        "src": {
+          "page": 1,
+          "quote": "1 Суглинок тугопластичный 1,96 0,32 0,71 24 19 14"
+        },
+        "values": [
+          {
+            "kind": "design",
+            "param": "c_kpa",
+            "src": {
+              "page": 1,
+              "quote": "1 1,94 21 18"
+            },
+            "v": 21.0
+          },
+          {
+            "kind": "normative",
+            "param": "c_kpa",
+            "src": {
+              "page": 1,
+              "quote": "1 Суглинок тугопластичный 1,96 0,32 0,71 24 19 14"
+            },
+            "v": 24.0
+          },
+          {
+            "kind": "normative",
+            "param": "e",
+            "src": {
+              "page": 1,
+              "quote": "1 Суглинок тугопластичный 1,96 0,32 0,71 24 19 14"
+            },
+            "v": 0.71
+          },
+          {
+            "kind": "normative",
+            "param": "e_mpa",
+            "src": {
+              "page": 1,
+              "quote": "1 Суглинок тугопластичный 1,96 0,32 0,71 24 19 14"
+            },
+            "v": 14.0
+          },
+          {
+            "kind": "design",
+            "param": "gamma_kn_m3",
+            "src": {
+              "page": 1,
+              "quote": "1 1,94 21 18"
+            },
+            "v": 19.0
+          },
+          {
+            "kind": "normative",
+            "param": "gamma_kn_m3",
+            "src": {
+              "page": 1,
+              "quote": "1 Суглинок тугопластичный 1,96 0,32 0,71 24 19 14"
+            },
+            "v": 19.2
+          },
+          {
+            "kind": "normative",
+            "param": "il",
+            "src": {
+              "page": 1,
+              "quote": "1 Суглинок тугопластичный 1,96 0,32 0,71 24 19 14"
+            },
+            "v": 0.32
+          },
+          {
+            "kind": "design",
+            "param": "phi_deg",
+            "src": {
+              "page": 1,
+              "quote": "1 1,94 21 18"
+            },
+            "v": 18.0
+          },
+          {
+            "kind": "normative",
+            "param": "phi_deg",
+            "src": {
+              "page": 1,
+              "quote": "1 Суглинок тугопластичный 1,96 0,32 0,71 24 19 14"
+            },
+            "v": 19.0
+          }
+        ]
+      },
+      {
+        "id": "2",
+        "name": "Глина полутвёрдая",
+        "soil": "clay",
+        "src": {
+          "page": 1,
+          "quote": "2 Глина полутвёрдая 2,01 0,12 0,68 41 17 18"
+        },
+        "values": [
+          {
+            "kind": "design",
+            "param": "c_kpa",
+            "src": {
+              "page": 1,
+              "quote": "2 1,99 37 16"
+            },
+            "v": 37.0
+          },
+          {
+            "kind": "normative",
+            "param": "c_kpa",
+            "src": {
+              "page": 1,
+              "quote": "2 Глина полутвёрдая 2,01 0,12 0,68 41 17 18"
+            },
+            "v": 41.0
+          },
+          {
+            "kind": "normative",
+            "param": "e",
+            "src": {
+              "page": 1,
+              "quote": "2 Глина полутвёрдая 2,01 0,12 0,68 41 17 18"
+            },
+            "v": 0.68
+          },
+          {
+            "kind": "normative",
+            "param": "e_mpa",
+            "src": {
+              "page": 1,
+              "quote": "2 Глина полутвёрдая 2,01 0,12 0,68 41 17 18"
+            },
+            "v": 18.0
+          },
+          {
+            "kind": "design",
+            "param": "gamma_kn_m3",
+            "src": {
+              "page": 1,
+              "quote": "2 1,99 37 16"
+            },
+            "v": 19.5
+          },
+          {
+            "kind": "normative",
+            "param": "gamma_kn_m3",
+            "src": {
+              "page": 1,
+              "quote": "2 Глина полутвёрдая 2,01 0,12 0,68 41 17 18"
+            },
+            "v": 19.7
+          },
+          {
+            "kind": "normative",
+            "param": "il",
+            "src": {
+              "page": 1,
+              "quote": "2 Глина полутвёрдая 2,01 0,12 0,68 41 17 18"
+            },
+            "v": 0.12
+          },
+          {
+            "kind": "design",
+            "param": "phi_deg",
+            "src": {
+              "page": 1,
+              "quote": "2 1,99 37 16"
+            },
+            "v": 16.0
+          },
+          {
+            "kind": "normative",
+            "param": "phi_deg",
+            "src": {
+              "page": 1,
+              "quote": "2 Глина полутвёрдая 2,01 0,12 0,68 41 17 18"
+            },
+            "v": 17.0
+          }
+        ]
+      },
+      {
+        "id": "3",
+        "name": "Песок средней крупности",
+        "soil": "sand",
+        "src": {
+          "page": 1,
+          "quote": "3 Песок средней крупности 1,98 — 0,58 1 35 30"
+        },
+        "values": [
+          {
+            "kind": "design",
+            "param": "c_kpa",
+            "src": {
+              "page": 1,
+              "quote": "3 1,96 0 33"
+            },
+            "v": 0.0
+          },
+          {
+            "kind": "normative",
+            "param": "c_kpa",
+            "src": {
+              "page": 1,
+              "quote": "3 Песок средней крупности 1,98 — 0,58 1 35 30"
+            },
+            "v": 1.0
+          },
+          {
+            "kind": "normative",
+            "param": "e",
+            "src": {
+              "page": 1,
+              "quote": "3 Песок средней крупности 1,98 — 0,58 1 35 30"
+            },
+            "v": 0.58
+          },
+          {
+            "kind": "normative",
+            "param": "e_mpa",
+            "src": {
+              "page": 1,
+              "quote": "3 Песок средней крупности 1,98 — 0,58 1 35 30"
+            },
+            "v": 30.0
+          },
+          {
+            "kind": "design",
+            "param": "gamma_kn_m3",
+            "src": {
+              "page": 1,
+              "quote": "3 1,96 0 33"
+            },
+            "v": 19.2
+          },
+          {
+            "kind": "normative",
+            "param": "gamma_kn_m3",
+            "src": {
+              "page": 1,
+              "quote": "3 Песок средней крупности 1,98 — 0,58 1 35 30"
+            },
+            "v": 19.4
+          },
+          {
+            "kind": "design",
+            "param": "phi_deg",
+            "src": {
+              "page": 1,
+              "quote": "3 1,96 0 33"
+            },
+            "v": 33.0
+          },
+          {
+            "kind": "normative",
+            "param": "phi_deg",
+            "src": {
+              "page": 1,
+              "quote": "3 Песок средней крупности 1,98 — 0,58 1 35 30"
+            },
+            "v": 35.0
+          }
+        ]
+      },
+      {
+        "id": "4",
+        "name": "Супесь пластичная",
+        "soil": "sandy_loam",
+        "src": {
+          "page": 1,
+          "quote": "4 Супесь пластичная 2,93 0,48 0,55 12 24 11"
+        },
+        "values": [
+          {
+            "kind": "design",
+            "param": "c_kpa",
+            "src": {
+              "page": 1,
+              "quote": "4 2,01 10 22"
+            },
+            "v": 10.0
+          },
+          {
+            "kind": "normative",
+            "param": "c_kpa",
+            "src": {
+              "page": 1,
+              "quote": "4 Супесь пластичная 2,93 0,48 0,55 12 24 11"
+            },
+            "v": 12.0
+          },
+          {
+            "kind": "normative",
+            "param": "e",
+            "src": {
+              "page": 1,
+              "quote": "4 Супесь пластичная 2,93 0,48 0,55 12 24 11"
+            },
+            "v": 0.55
+          },
+          {
+            "kind": "normative",
+            "param": "e_mpa",
+            "src": {
+              "page": 1,
+              "quote": "4 Супесь пластичная 2,93 0,48 0,55 12 24 11"
+            },
+            "v": 11.0
+          },
+          {
+            "kind": "design",
+            "param": "gamma_kn_m3",
+            "src": {
+              "page": 1,
+              "quote": "4 2,01 10 22"
+            },
+            "v": 19.7
+          },
+          {
+            "kind": "normative",
+            "param": "gamma_kn_m3",
+            "src": {
+              "page": 1,
+              "quote": "4 Супесь пластичная 2,93 0,48 0,55 12 24 11"
+            },
+            "v": 28.7
+          },
+          {
+            "kind": "normative",
+            "param": "il",
+            "src": {
+              "page": 1,
+              "quote": "4 Супесь пластичная 2,93 0,48 0,55 12 24 11"
+            },
+            "v": 0.48
+          },
+          {
+            "kind": "design",
+            "param": "phi_deg",
+            "src": {
+              "page": 1,
+              "quote": "4 2,01 10 22"
+            },
+            "v": 22.0
+          },
+          {
+            "kind": "normative",
+            "param": "phi_deg",
+            "src": {
+              "page": 1,
+              "quote": "4 Супесь пластичная 2,93 0,48 0,55 12 24 11"
+            },
+            "v": 24.0
+          }
+        ]
+      }
+    ],
+    "piles": [],
+    "recommendations": [
+      {
+        "page": 3,
+        "text": "Фундаменты рекомендуется опирать на суглинок тугопластичный ИГЭ-1."
+      }
+    ],
+    "report": {
+      "date": "",
+      "engineer": "",
+      "file": "inputs/geology/ru.pdf",
+      "id": "",
+      "lab": "",
+      "licence": "",
+      "site_text": "индивидуальный жилой дом, участок 12, пос. Примерный (вымышленный адрес)"
+    },
+    "schema": "sikkatu-geology/3",
+    "shallow": []
+  },
+  "draft_file": "inputs/geology.draft.json",
+  "draft_sha256": "53533f8dd187b043edfe3908e41a373cb68bafedbfe650e8cc4ff64233175a57",
+  "file": "inputs/geology/ru.pdf",
+  "findings": [],
+  "pages": 3,
+  "requests": 2,
+  "scans": [],
+  "sha256": "f340d02b88c383c607c61b5408ebcdebd41212367e5fe6eea6ee79e49c5d5bdc"
+}

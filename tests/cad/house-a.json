@@ -13,10 +13,10 @@
   },
   "failures_by_reason": {},
   "ifc_sha256": "253390b25cb678291fd94f9e63bcbf0f1ffa11fc310ca8c2905a167571857240",
-  "mesh_ms": 3,
+  "mesh_ms": 8,
   "products": [],
   "recorded": true,
-  "source": "cadtool call house-a.ifc '{\"op\":\"mesh_report\",\"detail\":\"problems\"}', SikkatuCAD 1.3.3 (fbd39d1), x86_64",
+  "source": "cadtool call house-a.ifc '{\"op\":\"mesh_report\",\"detail\":\"problems\"}', SikkatuCAD 1.3.5 (99ed40f), x86_64",
   "totals": {
     "empty": 0,
     "failed": 0,

@@ -54,8 +54,10 @@ jobs:
         run: cargo xtask chat-golden
       - name: cargo xtask sketch-golden (PR 3.7)
         run: cargo xtask sketch-golden
-      - name: cargo xtask refs-check --pr 3.7 (the sets of the PRs in work, as tests/acceptance.tsv writes it)
-        run: cargo xtask refs-check --pr 3.7
+      - name: cargo xtask geology-golden (PR 3.9)
+        run: cargo xtask geology-golden
+      - name: cargo xtask refs-check --pr 3.9 (the sets of the PRs in work, as tests/acceptance.tsv writes it)
+        run: cargo xtask refs-check --pr 3.9
 
   # S-IFC (PR 0.4): the probe built and tested on x86_64 with the rustc of
   # rust-toolchain.toml (openbim-ifc needs 1.99 or newer); sha256 of the five
@@ -143,7 +145,8 @@ jobs:
   # SikkatuCAD as a library (PR 2.1): sikkatu-verify with the feature cad-lib builds without
   # JNI on x86_64 and aarch64 (the same runners SikkatuCAD builds cadtool on), and the core
   # of SikkatuCAD answers inside the process. Since PR 2.6 it meshes the IFC files of the
-  # samples there, with the same counts as the records of cadtool in tests/cad/.
+  # samples there, with the same counts as the records of cadtool in tests/cad/. Pinned to
+  # release 1.3.5 since PR 3.9.
   cad-lib:
     strategy:
       fail-fast: false

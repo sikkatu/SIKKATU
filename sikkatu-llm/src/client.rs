@@ -195,6 +195,55 @@ fn role(r: Role) -> &'static str {
     }
 }
 
+/// `bytes` in base64 (RFC 4648, with padding), as a picture goes in a request.
+pub(crate) fn base64(bytes: &[u8]) -> String {
+    const ABC: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let b = [
+            chunk[0],
+            chunk.get(1).copied().unwrap_or(0),
+            chunk.get(2).copied().unwrap_or(0),
+        ];
+        let n = (u32::from(b[0]) << 16) | (u32::from(b[1]) << 8) | u32::from(b[2]);
+        for i in 0..4 {
+            if i <= chunk.len() {
+                out.push(ABC[((n >> (18 - 6 * i)) & 63) as usize] as char);
+            } else {
+                out.push('=');
+            }
+        }
+    }
+    out
+}
+
+/// A message as `format` takes it: its text alone, or with its pictures (the pictures
+/// first for `anthropic`, as its documentation advises; `image_url` with a data URL for
+/// `openai-compatible`).
+fn message_json(format: Format, m: &Message) -> Value {
+    if m.images.is_empty() {
+        return json!({"role": role(m.role), "content": m.content});
+    }
+    let mut parts: Vec<Value> = Vec::new();
+    match format {
+        Format::Messages => {
+            for i in &m.images {
+                parts.push(json!({"type": "image", "source": {
+                    "type": "base64", "media_type": i.media_type, "data": base64(&i.bytes)}}));
+            }
+            parts.push(json!({"type": "text", "text": m.content}));
+        }
+        Format::OpenAiCompatible => {
+            parts.push(json!({"type": "text", "text": m.content}));
+            for i in &m.images {
+                parts.push(json!({"type": "image_url", "image_url": {
+                    "url": format!("data:{};base64,{}", i.media_type, base64(&i.bytes))}}));
+            }
+        }
+    }
+    json!({"role": role(m.role), "content": parts})
+}
+
 /// The URL, headers and body of `req` for `profile`.
 fn wire(
     profile: &Profile,
@@ -206,7 +255,7 @@ fn wire(
     let messages: Vec<Value> = req
         .messages
         .iter()
-        .map(|m| json!({"role": role(m.role), "content": m.content}))
+        .map(|m| message_json(profile.format, m))
         .collect();
     let mut body = Map::new();
     body.insert("model".into(), json!(profile.model));
@@ -408,7 +457,18 @@ impl LlmClient {
             }
             Mode::Live => {
                 let config = self.config.clone().expect("live has a config");
-                let (name, profile) = config.active()?;
+                let (name, profile) = config.for_task(&req.task)?;
+                if let Some(i) = req
+                    .messages
+                    .iter()
+                    .flat_map(|m| &m.images)
+                    .find(|i| i.bytes.is_empty())
+                {
+                    return Err(LlmError::unavailable(format!(
+                        "the picture {} has no bytes",
+                        i.id
+                    )));
+                }
                 if req.temperature == 0.0 {
                     if let Some(hit) = self.serve(&key, Some(&profile.model), false) {
                         return Ok(hit);
@@ -597,6 +657,38 @@ mod tests {
         let now = utc_now();
         assert_eq!(now.len(), 20);
         assert!(now.starts_with("20") && now.ends_with('Z'), "{now}");
+    }
+
+    #[test]
+    fn pictures_go_in_base64_in_the_format_of_the_profile() {
+        assert_eq!(base64(b""), "");
+        assert_eq!(base64(b"f"), "Zg==");
+        assert_eq!(base64(b"fo"), "Zm8=");
+        assert_eq!(base64(b"foo"), "Zm9v");
+        assert_eq!(base64(b"foobar"), "Zm9vYmFy");
+        assert_eq!(base64(&[0xff, 0xd8, 0xff]), "/9j/");
+        let m = Message::user_with(
+            "page 2",
+            vec![crate::Image {
+                media_type: "image/jpeg".into(),
+                id: "pdf:x:page:2:dpi:150".into(),
+                bytes: vec![0xff, 0xd8, 0xff],
+            }],
+        );
+        assert_eq!(
+            message_json(Format::Messages, &m),
+            json!({"role": "user", "content": [
+                {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": "/9j/"}},
+                {"type": "text", "text": "page 2"}]})
+        );
+        assert_eq!(
+            message_json(Format::OpenAiCompatible, &m)["content"][1],
+            json!({"type": "image_url", "image_url": {"url": "data:image/jpeg;base64,/9j/"}})
+        );
+        assert_eq!(
+            message_json(Format::Messages, &Message::user("x")),
+            json!({"role": "user", "content": "x"})
+        );
     }
 
     #[test]

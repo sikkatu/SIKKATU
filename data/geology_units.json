@@ -1,0 +1,63 @@
+{
+  "note": "Единицы отчётов изысканий (PR 3.9). Модель языка переписывает число и единицу как напечатано; перевод в единицы модели делает Rust по этой таблице: значение × factor своей единицы / factor единицы поля. Написание единицы сравнивается без регистра и пробелов, ² и ³ как 2 и 3, без ^ и точки на конце. Если единица отчёта совпадает с единицей поля, число берётся как напечатано; переведённое округляется до places знаков поля. Ударов SPT: N — на 300 мм (на фут — то же); тройка ударов на 6 дюймов (3-4-5): N — сумма двух последних, первые 6 дюймов — посадка; отказ — удары на длину меньше 300 мм (50/4\", 50/15 см) или знак отказа из refusal_marks; одна напечатанная глубина пробы SPT — её начало, конец — на spt_drive_mm ниже. Десятичный знак отчёта (запятая или точка) называет модель.",
+  "quantities": {
+    "length": {
+      "units": [
+        {"unit": "mm", "factor": 1, "spellings": ["mm", "мм", "毫米"]},
+        {"unit": "cm", "factor": 10, "spellings": ["cm", "см", "厘米", "ซม"]},
+        {"unit": "m", "factor": 1000, "spellings": ["m", "м", "米", "ม", "เมตร", "meter", "metre", "meters", "metres"]},
+        {"unit": "ft", "factor": 304.8, "spellings": ["ft", "feet", "foot", "'", "фут"]},
+        {"unit": "in", "factor": 25.4, "spellings": ["in", "inch", "inches", "\"", "''", "дюйм"]}
+      ]
+    },
+    "pressure": {
+      "units": [
+        {"unit": "kPa", "factor": 1, "spellings": ["kpa", "кпа", "kn/m2", "кн/м2", "千帕"]},
+        {"unit": "MPa", "factor": 1000, "spellings": ["mpa", "мпа", "mn/m2", "n/mm2", "兆帕"]},
+        {"unit": "t/m2", "factor": 9.80665, "spellings": ["t/m2", "tf/m2", "ton/m2", "tons/m2", "т/м2", "тс/м2", "ตัน/ตร.ม", "ตัน/ม2", "ตัน/ตารางเมตร"]},
+        {"unit": "kgf/cm2", "factor": 98.0665, "spellings": ["kgf/cm2", "kg/cm2", "кгс/см2", "кг/см2", "ksc"]},
+        {"unit": "tsf", "factor": 95.7605, "spellings": ["tsf", "ton/ft2", "tons/ft2"]},
+        {"unit": "psf", "factor": 0.0478803, "spellings": ["psf", "lb/ft2"]},
+        {"unit": "psi", "factor": 6.89476, "spellings": ["psi", "lb/in2"]}
+      ]
+    },
+    "unit_weight": {
+      "units": [
+        {"unit": "kN/m3", "factor": 1, "spellings": ["kn/m3", "кн/м3"]},
+        {"unit": "t/m3", "factor": 9.80665, "spellings": ["t/m3", "tf/m3", "ton/m3", "т/м3", "тс/м3", "ตัน/ลบ.ม", "ตัน/ม3"]},
+        {"unit": "g/cm3", "factor": 9.80665, "spellings": ["g/cm3", "g/cc", "г/см3"]},
+        {"unit": "pcf", "factor": 0.157087, "spellings": ["pcf", "lb/ft3"]}
+      ]
+    },
+    "force": {
+      "units": [
+        {"unit": "t", "factor": 1, "spellings": ["t", "ton", "tons", "tf", "т", "тс", "ตัน"]},
+        {"unit": "kN", "factor": 0.101972, "spellings": ["kn", "кн", "千牛"]}
+      ]
+    },
+    "force_per_length": {
+      "units": [
+        {"unit": "t/m", "factor": 1, "spellings": ["t/m", "ton/m", "т/м", "ตัน/ม"]},
+        {"unit": "kN/m", "factor": 0.101972, "spellings": ["kn/m", "кн/м"]}
+      ]
+    },
+    "percent": {
+      "units": [
+        {"unit": "%", "factor": 1, "spellings": ["%", "pct", "percent"]}
+      ]
+    },
+    "angle": {
+      "units": [
+        {"unit": "deg", "factor": 1, "spellings": ["°", "deg", "degree", "degrees", "град", "度"]}
+      ]
+    },
+    "none": {
+      "units": [
+        {"unit": "", "factor": 1, "spellings": [""]}
+      ]
+    }
+  },
+  "spt_drive_mm": 450,
+  "refusal_marks": ["r", "ref", "ref.", "refusal", "отказ", "拒锤"],
+  "refusal_blows": 50
+}

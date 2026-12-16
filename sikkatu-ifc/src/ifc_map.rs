@@ -176,7 +176,7 @@ pub fn planned(p: &Project) -> Vec<Planned> {
         out.push(element(IFCBEAM, b.id.as_str()));
     }
     for f in by_number(&p.structure.footings, |f| f.id.as_str()) {
-        out.push(element(IFCFOOTING, f.id.as_str()));
+        out.push(element(footing_class(f.kind), f.id.as_str()));
     }
     for x in by_number(&p.structure.piles, |x| x.id.as_str()) {
         out.push(element(IFCPILE, x.id.as_str()));
@@ -218,10 +218,23 @@ pub fn beam_type(kind: BeamKind) -> &'static str {
     }
 }
 
-/// `PILE_CAP` for a raft on piles and a separate cap, `FOOTING_BEAM` for a grade beam.
+/// The class of a footing: a raft is the floor of the lowest storey on the ground and
+/// part of the foundation, which IFC4 writes as `IfcSlab` (`BASESLAB`, "a floor slab
+/// against the ground ... also called a mat foundation"; slab foundations are not
+/// `IfcFooting`); a cap and a grade beam are `IfcFooting`.
+pub fn footing_class(kind: FootingKind) -> &'static str {
+    match kind {
+        FootingKind::Raft => IFCSLAB,
+        FootingKind::PileCap | FootingKind::GradeBeam => IFCFOOTING,
+    }
+}
+
+/// `BASESLAB` for a raft (an `IfcSlab`), `PILE_CAP` for a separate cap, `FOOTING_BEAM` for
+/// a grade beam.
 pub fn footing_type(kind: FootingKind) -> &'static str {
     match kind {
-        FootingKind::Raft | FootingKind::PileCap => "PILE_CAP",
+        FootingKind::Raft => "BASESLAB",
+        FootingKind::PileCap => "PILE_CAP",
         FootingKind::GradeBeam => "FOOTING_BEAM",
     }
 }
@@ -281,6 +294,16 @@ impl CommonSet {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// PR 3.9: a raft is a slab against the ground (`IfcSlab` `BASESLAB`), a cap and a
+    /// grade beam are footings.
+    #[test]
+    fn a_raft_is_a_base_slab() {
+        let of = |k| (footing_class(k), footing_type(k));
+        assert_eq!(of(FootingKind::Raft), (IFCSLAB, "BASESLAB"));
+        assert_eq!(of(FootingKind::PileCap), (IFCFOOTING, "PILE_CAP"));
+        assert_eq!(of(FootingKind::GradeBeam), (IFCFOOTING, "FOOTING_BEAM"));
+    }
 
     #[test]
     fn doors_and_windows_say_how_they_open() {

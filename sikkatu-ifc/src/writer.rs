@@ -1384,8 +1384,13 @@ impl<'p> Writer<'p> {
             }
         };
         let Some((place, body)) = made else { return };
+        // A raft is a slab (`map::footing_class`).
+        let class = match x.kind {
+            FootingKind::Raft => table::IFCSLAB,
+            FootingKind::PileCap | FootingKind::GradeBeam => table::IFCFOOTING,
+        };
         let e = self.occ(
-            table::IFCFOOTING,
+            class,
             &self.gid(&[x.id.as_str()]),
             map::footing_type(x.kind),
             x.id.as_str(),
@@ -1397,13 +1402,21 @@ impl<'p> Writer<'p> {
             (FootingKind::GradeBeam, Some(sec)) => self.associate_profile(sec, &x.material, e),
             _ => self.associate_material(&x.material, e),
         }
-        self.common(
-            CommonSet::new(
+        // A raft is a slab: the common set of a slab, as the floors of the storeys above.
+        let common = match x.kind {
+            FootingKind::Raft => CommonSet::new(
+                "Pset_SlabCommon",
+                vec![
+                    ("IsExternal", Prop::Bool(false)),
+                    ("LoadBearing", Prop::Bool(true)),
+                ],
+            ),
+            _ => CommonSet::new(
                 "Pset_FootingCommon",
                 vec![("LoadBearing", Prop::Bool(true))],
             ),
-            e,
-        );
+        };
+        self.common(common, e);
         self.contain(&storey, e);
     }
 

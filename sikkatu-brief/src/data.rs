@@ -109,7 +109,21 @@ pub fn kind_of_word(word: &str) -> Option<RoomKind> {
     room_of_word(word).map(|(k, _)| k)
 }
 
+/// Whether `c` is a letter of a script written without spaces between words (Chinese,
+/// Japanese kana, Thai): a stem in such a script may stand anywhere in a word.
+pub fn unspaced(c: char) -> bool {
+    matches!(c,
+        '\u{0e00}'..='\u{0e7f}'   // Thai
+        | '\u{3040}'..='\u{30ff}' // kana
+        | '\u{3400}'..='\u{4dbf}' // CJK extension A
+        | '\u{4e00}'..='\u{9fff}' // CJK unified ideographs
+        | '\u{f900}'..='\u{faff}' // CJK compatibility ideographs
+    )
+}
+
 /// The kind a word names and, for a compound (a kitchen-living room), the name of the room.
+/// A word starts with its stem; a stem in Chinese or Thai, which put no spaces between
+/// words, may stand anywhere in it (`主卧室`, `ห้องนอนใหญ่`). The longest stem wins.
 pub fn room_of_word(word: &str) -> Option<(RoomKind, Option<&'static str>)> {
     let w = fold(word);
     let n = names();
@@ -122,7 +136,13 @@ pub fn room_of_word(word: &str) -> Option<(RoomKind, Option<&'static str>)> {
     }
     n.stems
         .iter()
-        .find(|(stem, _)| w.starts_with(stem.as_str()))
+        .find(|(stem, _)| {
+            if stem.chars().any(unspaced) {
+                w.contains(stem.as_str())
+            } else {
+                w.starts_with(stem.as_str())
+            }
+        })
         .map(|(_, k)| (*k, None))
 }
 

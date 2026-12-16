@@ -2,7 +2,7 @@
 //! `cargo xtask` — build and check commands for the Sikkatu workspace.
 //! `cargo xtask --help` lists the commands; each one is a module of the
 //! `xtask` library (`schema`, `tablet`, `refs`, `verify_golden`, `ifc_golden`,
-//! `cad_record`, `brief`, `plan`, `sketch`, `chat`).
+//! `cad_record`, `brief`, `plan`, `sketch`, `chat`, `geology`).
 
 fn main() {
     let code = run(std::env::args().skip(1).collect());
@@ -29,6 +29,7 @@ fn run(args: Vec<String>) -> i32 {
         Some("plan-sheet") => xtask::plan::sheet(&rest),
         Some("sketch-golden") => xtask::sketch::golden(&rest),
         Some("chat-golden") => xtask::chat::run(&rest),
+        Some("geology-golden") => xtask::geology::run(&rest),
         Some(other) => {
             eprintln!("xtask: unknown command {other:?}");
             print_help();
@@ -69,5 +70,11 @@ fn print_help() {
     );
     println!(
         "  chat-golden [cNN] [--update] [--hand]\n                           the dialogues of tests/chat/ from their records against cNN.transcript.txt and cNN.expected.jsonl"
+    );
+    println!(
+        "  geology-golden [NAME] [--update] [--hand] [--lines NAME]\n                           the reports of tests/geology/pdf/ read from their records against NAME.draft.json"
+    );
+    println!(
+        "  geology-golden --live --config FILE --profile P --pdf PATH [--compare REF]\n                           a report of the owner read by a live model, compared with a transfer"
     );
 }

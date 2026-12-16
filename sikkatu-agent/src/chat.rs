@@ -40,7 +40,7 @@ use sikkatu_ops::{
 use crate::guardrails::{annotate_answer, sanitize_json, without_brackets, Flag, Refs};
 use crate::refine::{Back, Refiner, Stop};
 use crate::session::{CallNote, Entry, FlagNote, Session};
-use crate::skills::for_stage;
+use crate::skills::for_state;
 use crate::texts::{severity_word, text};
 
 /// The template of the dialogue, compiled in.
@@ -439,10 +439,12 @@ impl<'a> Chat<'a> {
             .to_string())
     }
 
-    /// The system part: the template and the skills of the stage.
-    fn system(&self, stage: &str) -> String {
+    /// The system part: the template and the skills of the stage and of the states of
+    /// the project (`geology-draft` while a draft of a report waits).
+    fn system(&self, stage: &str, draft: bool) -> String {
         let mut s = self.prompt.body.trim_end().to_string();
-        let skills = for_stage(stage);
+        let states: &[&str] = if draft { &["geology-draft"] } else { &[] };
+        let skills = for_state(stage, states);
         if !skills.is_empty() {
             s.push_str("\n\n");
             for k in skills {
@@ -744,7 +746,8 @@ impl<'a> Chat<'a> {
         context.push(format!("<words>\n{words}\n</words>"));
         let mut messages = history;
         messages.push(Message::user(context.join("\n")));
-        let system = self.system(&stage);
+        let mut draft = status["geology_draft"].as_bool().unwrap_or(false);
+        let mut system = self.system(&stage, draft);
 
         // 3. The steps of the model.
         let mut refiner: Option<Refiner> = None;
@@ -806,6 +809,11 @@ impl<'a> Chat<'a> {
                 results.push(result_value(&r));
                 if r.ok && r.effect != Some(sikkatu_ops::Effect::Read) {
                     seen = Seen::default();
+                }
+                // A draft of a report read now: its skill speaks from the next step on.
+                if r.ok && c.op == "geology.read" && !draft {
+                    draft = true;
+                    system = self.system(&stage, draft);
                 }
                 if r.ok && (c.op == "plan.generate" || c.op == "plan.from_sketch") {
                     last_run = r

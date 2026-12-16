@@ -23,6 +23,11 @@
 //! * [`guard`]: outside text reaches the model only cleaned and inside a block of data;
 //!   the numbers with units of an answer are found for the mark of what is not verified.
 //!
+//! * Pictures ([`Image`], PR 3.9): a message may carry pictures (a scanned page of a
+//!   report); a request of the class [`VISION`] goes to the profile that reads them
+//!   (`vision` of `llm.json`, else the active profile when it says `images: true`). A
+//!   picture is keyed and recorded by what it is, never by its bytes.
+//!
 //! This is the only crate that talks to the network. The choice of a profile per class
 //! of task and the token budget come with PR 4.7.
 
@@ -44,7 +49,8 @@ pub use guard::{
 };
 pub use prompt::Prompt;
 pub use record::{
-    canonical, sha256_hex, Message, Record, RecordRequest, RecordResponse, Request, Role, Usage,
+    canonical, sha256_hex, Image, Message, Record, RecordRequest, RecordResponse, Request, Role,
+    Usage, VISION,
 };
 pub use structured::{find_quote, parse_tolerant, quote_problems, schema_of, Structured};
 pub use transport::{Reply, Transport, UreqTransport};

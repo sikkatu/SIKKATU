@@ -1,0 +1,290 @@
+{
+  "discrepancies": [
+    {
+      "kind": "site-names",
+      "page": 2,
+      "quotes": [
+        "工程名称：示例花园住宅楼（虚构）",
+        "注册岩土工程师声明：本报告适用于示例商业综合体项目（虚构）。"
+      ],
+      "text": "Стр. 1 и 2: объект на титуле или во введении — «示例花园住宅楼（虚构）», а в заверении инженера — «示例商业综合体项目（虚构）»; отчёт мог быть составлен по чужому.",
+      "values": [
+        "示例花园住宅楼（虚构）",
+        "示例商业综合体项目（虚构）"
+      ],
+      "what": "object"
+    }
+  ],
+  "draft": {
+    "boreholes": [
+      {
+        "end_mm": 20000,
+        "ground_z_mm": 45300,
+        "gwt_depth_mm": 3200,
+        "id": "bh-1",
+        "label": "ZK1",
+        "layers": [
+          {
+            "bottom_mm": 1200,
+            "layer": "①",
+            "src": {
+              "page": 2,
+              "quote": "ZK1 ① 0.0 1.2"
+            },
+            "top_mm": 0
+          },
+          {
+            "bottom_mm": 4500,
+            "layer": "②",
+            "src": {
+              "page": 2,
+              "quote": "ZK1 ② 1.2 4.5"
+            },
+            "top_mm": 1200
+          },
+          {
+            "bottom_mm": 8000,
+            "layer": "③",
+            "src": {
+              "page": 2,
+              "quote": "ZK1 ③ 4.5 8.0"
+            },
+            "top_mm": 4500
+          },
+          {
+            "bottom_mm": 14000,
+            "layer": "④",
+            "src": {
+              "page": 2,
+              "quote": "ZK1 ④ 8.0 14.0"
+            },
+            "top_mm": 8000
+          },
+          {
+            "bottom_mm": 20000,
+            "layer": "⑤",
+            "src": {
+              "page": 2,
+              "quote": "ZK1 ⑤ 14.0 20.0"
+            },
+            "top_mm": 14000
+          }
+        ],
+        "samples": []
+      },
+      {
+        "end_mm": 20000,
+        "ground_z_mm": 45100,
+        "gwt_depth_mm": 3400,
+        "id": "bh-2",
+        "label": "ZK2",
+        "layers": [
+          {
+            "bottom_mm": 1000,
+            "layer": "①",
+            "src": {
+              "page": 2,
+              "quote": "ZK2 ① 0.0 1.0"
+            },
+            "top_mm": 0
+          },
+          {
+            "bottom_mm": 4800,
+            "layer": "②",
+            "src": {
+              "page": 2,
+              "quote": "ZK2 ② 1.0 4.8"
+            },
+            "top_mm": 1000
+          },
+          {
+            "bottom_mm": 8500,
+            "layer": "③",
+            "src": {
+              "page": 2,
+              "quote": "ZK2 ③ 4.8 8.5"
+            },
+            "top_mm": 4800
+          },
+          {
+            "bottom_mm": 13500,
+            "layer": "④",
+            "src": {
+              "page": 2,
+              "quote": "ZK2 ④ 8.5 13.5"
+            },
+            "top_mm": 8500
+          },
+          {
+            "bottom_mm": 20000,
+            "layer": "⑤",
+            "src": {
+              "page": 2,
+              "quote": "ZK2 ⑤ 13.5 20.0"
+            },
+            "top_mm": 13500
+          }
+        ],
+        "samples": []
+      }
+    ],
+    "layers": [
+      {
+        "id": "①",
+        "name": "素填土",
+        "soil": "fill",
+        "src": {
+          "page": 1,
+          "quote": "① 素填土 松散 — — —"
+        },
+        "values": []
+      },
+      {
+        "id": "②",
+        "name": "粉质黏土",
+        "soil": "loam",
+        "src": {
+          "page": 1,
+          "quote": "② 粉质黏土 可塑 160 50 —"
+        },
+        "values": [
+          {
+            "kind": "value",
+            "param": "fak_kpa",
+            "src": {
+              "page": 1,
+              "quote": "② 粉质黏土 可塑 160 50 —"
+            },
+            "v": 160.0
+          }
+        ]
+      },
+      {
+        "id": "③",
+        "name": "粉土",
+        "soil": "silt",
+        "src": {
+          "page": 1,
+          "quote": "③ 粉土 稍密 140 45 —"
+        },
+        "values": [
+          {
+            "kind": "value",
+            "param": "fak_kpa",
+            "src": {
+              "page": 1,
+              "quote": "③ 粉土 稍密 140 45 —"
+            },
+            "v": 140.0
+          }
+        ]
+      },
+      {
+        "id": "④",
+        "name": "中砂",
+        "soil": "sand",
+        "src": {
+          "page": 1,
+          "quote": "④ 中砂 中密 220 60 2400"
+        },
+        "values": [
+          {
+            "kind": "value",
+            "param": "fak_kpa",
+            "src": {
+              "page": 1,
+              "quote": "④ 中砂 中密 220 60 2400"
+            },
+            "v": 220.0
+          }
+        ]
+      },
+      {
+        "id": "⑤",
+        "name": "强风化泥岩",
+        "soil": "rock",
+        "src": {
+          "page": 1,
+          "quote": "⑤ 强风化泥岩 — 350 120 3500"
+        },
+        "values": [
+          {
+            "kind": "value",
+            "param": "fak_kpa",
+            "src": {
+              "page": 1,
+              "quote": "⑤ 强风化泥岩 — 350 120 3500"
+            },
+            "v": 350.0
+          }
+        ]
+      }
+    ],
+    "pile_params": [
+      {
+        "install": "driven",
+        "layer": "②",
+        "qsik_kpa": 50.0,
+        "src": {
+          "page": 1,
+          "quote": "② 粉质黏土 可塑 160 50 —"
+        }
+      },
+      {
+        "install": "driven",
+        "layer": "③",
+        "qsik_kpa": 45.0,
+        "src": {
+          "page": 1,
+          "quote": "③ 粉土 稍密 140 45 —"
+        }
+      },
+      {
+        "install": "driven",
+        "layer": "④",
+        "qpk_kpa": 2400.0,
+        "qsik_kpa": 60.0,
+        "src": {
+          "page": 1,
+          "quote": "④ 中砂 中密 220 60 2400"
+        }
+      },
+      {
+        "install": "driven",
+        "layer": "⑤",
+        "qpk_kpa": 3500.0,
+        "qsik_kpa": 120.0,
+        "src": {
+          "page": 1,
+          "quote": "⑤ 强风化泥岩 — 350 120 3500"
+        }
+      }
+    ],
+    "piles": [],
+    "recommendations": [
+      {
+        "page": 2,
+        "text": "建议采用预制桩，以第④层中砂作为桩端持力层。"
+      }
+    ],
+    "report": {
+      "date": "",
+      "engineer": "",
+      "file": "inputs/geology/zh.pdf",
+      "id": "",
+      "lab": "",
+      "licence": "",
+      "site_text": "示例花园住宅楼（虚构）"
+    },
+    "schema": "sikkatu-geology/3",
+    "shallow": []
+  },
+  "draft_file": "inputs/geology.draft.json",
+  "draft_sha256": "03841ad24205fd300f2ff7dc358b35d746d7b89e3639f0f852caf73d35619ccf",
+  "file": "inputs/geology/zh.pdf",
+  "findings": [],
+  "pages": 2,
+  "requests": 2,
+  "scans": [],
+  "sha256": "460bbeb6236eb71c473914e31543b657d42c9672a2e04139565d2dd058e51c62"
+}

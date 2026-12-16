@@ -1,24 +1,35 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! The skills: `data/skills/<name>.md`, a header between two `---` lines (`name`, `when`:
-//! the stages or operations it is for) and the instructions. A skill is attached by the
-//! state of the project, never by the choice of the model, so what a request holds
-//! follows from the data and repeats. PR 3.6 brings `brief-dialog` (the stages `input`
-//! and `summary`) and `plan-review` (`plan` and `edit`); the files are also what
+//! the stages or the states of the project it is for) and the instructions. A skill is
+//! attached by the state of the project, never by the choice of the model, so what a
+//! request holds follows from the data and repeats. PR 3.6 brings `brief-dialog` (the
+//! stages `input` and `summary`) and `plan-review` (`plan` and `edit`); PR 3.9
+//! `geology-from-report`, for the state `geology-draft` (a draft of `geology.read` waits
+//! in `inputs/geology.draft.json`, whatever the stage). The files are also what
 //! `GET /skills` and the prompts of MCP give out with phase 6.
 
 use std::sync::OnceLock;
 
 /// The skill files, compiled in: `(name, text)`.
-pub const SKILL_FILES: [(&str, &str); 2] = [
+pub const SKILL_FILES: [(&str, &str); 3] = [
     (
         "brief-dialog",
         include_str!("../../data/skills/brief-dialog.md"),
+    ),
+    (
+        "geology-from-report",
+        include_str!("../../data/skills/geology-from-report.md"),
     ),
     (
         "plan-review",
         include_str!("../../data/skills/plan-review.md"),
     ),
 ];
+
+/// The states of a project a skill may be for besides the stages: `geology-draft`, a
+/// draft of a report waiting for the answers of the user (`geology_draft` of
+/// `project.status`).
+pub const STATES: [&str; 1] = ["geology-draft"];
 
 /// One skill.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -77,9 +88,18 @@ pub fn skills() -> &'static [Skill] {
 
 /// The skills of a stage.
 pub fn for_stage(stage: &str) -> Vec<&'static Skill> {
+    for_state(stage, &[])
+}
+
+/// The skills of a stage and of the states of [`STATES`] the project is in.
+pub fn for_state(stage: &str, states: &[&str]) -> Vec<&'static Skill> {
     skills()
         .iter()
-        .filter(|s| s.when.iter().any(|w| w == stage))
+        .filter(|s| {
+            s.when
+                .iter()
+                .any(|w| w == stage || states.contains(&w.as_str()))
+        })
         .collect()
 }
 
@@ -100,7 +120,10 @@ mod tests {
         for (s, (name, _)) in skills().iter().zip(SKILL_FILES) {
             assert_eq!(s.name, name);
             for w in &s.when {
-                assert!(sikkatu_ops::Stage::parse(w).is_some(), "{name}: {w}");
+                assert!(
+                    sikkatu_ops::Stage::parse(w).is_some() || STATES.contains(&w.as_str()),
+                    "{name}: {w}"
+                );
             }
             assert!(!s.body.is_empty());
         }
@@ -108,6 +131,15 @@ mod tests {
             |st: &str| -> Vec<String> { for_stage(st).iter().map(|s| s.name.clone()).collect() };
         assert_eq!(names("input"), ["brief-dialog"]);
         assert_eq!(names("edit"), ["plan-review"]);
+        // A draft of a report brings its skill to any stage.
+        let with = |st: &str| -> Vec<String> {
+            for_state(st, &["geology-draft"])
+                .iter()
+                .map(|s| s.name.clone())
+                .collect()
+        };
+        assert_eq!(with("edit"), ["geology-from-report", "plan-review"]);
+        assert_eq!(with("structure"), ["geology-from-report"]);
         assert!(names("structure").is_empty());
         assert!(parse_skill("---\nname: x\n---\nbody").is_err());
     }

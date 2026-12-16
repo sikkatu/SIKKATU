@@ -29,6 +29,7 @@ sketch.add	additive	none	yes	3
 sketch.render	additive	none	yes	3
 site.set	additive	none	yes	3
 site.import_geojson	additive	none	yes	4
+geology.read	additive	required	yes	3
 geology.import	additive	none	yes	3
 plan.generate	additive	optional	yes	3
 plan.from_sketch	additive	none	yes	3

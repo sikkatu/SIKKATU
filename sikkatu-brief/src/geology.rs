@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! The transfer of a site investigation report (`inputs/geology.json`, format
-//! `sikkatu-geology/2`) into the block `geology`. The file repeats the report: borehole
-//! logs with SPT and laboratory values, the capacity tables of piles and the allowable
-//! pressures under footings in the report's units, its recommendations word for word,
-//! each number with the page of the report. Units of the model are taken once, at the
-//! transfer (kN/m³, kPa); the tables keep tons, since the method of the report repeats
-//! them.
+//! `sikkatu-geology/3`; files of `/2` read as they are) into the block `geology`. The file
+//! repeats the report: borehole logs with SPT and laboratory values, the capacity tables
+//! of piles and the allowable pressures under footings in the report's units, its
+//! recommendations word for word, each number with the page of the report. Units of the
+//! model are taken once, at the transfer (kN/m³, kPa); the tables keep tons, since the
+//! method of the report repeats them. `/3` (PR 3.9) adds what reports of other countries
+//! give: the layers or soil elements of the report with their normative and design
+//! values (`layers`), the layers of each borehole, cone penetration tests (`cpt`) and the
+//! parameters of piles by layer (`pile_params`), and the name the report gives a
+//! borehole (`label`). `geology.read` writes such a file from the PDF of the report.
 //!
 //! A borehole is placed in the project by its `x_mm`, `y_mm` when the file gives them;
 //! else its latitude and longitude go through UTM: in the zone of the project origin
@@ -20,18 +24,21 @@ use serde::{Deserialize, Serialize};
 use sikkatu_geom::utm::{forward, forward_in};
 use sikkatu_model::input::borehole_issues;
 use sikkatu_model::{
-    BhId, Borehole, Code, GeoReport, Geology, Hemisphere, Issue, Mm, Origin, PileTable, Project,
-    Real, Recommendation, Sample, ShallowTable, Site,
+    BhId, BhLayer, Borehole, Code, Cpt, GeoLayer, GeoReport, Geology, Hemisphere, Issue, Mm,
+    Origin, PileParam, PileTable, Project, Real, Recommendation, Sample, SchemaVersion,
+    ShallowTable, Site, SCHEMA_VERSION,
 };
 
 /// The format of the file.
-pub const FORMAT: &str = "sikkatu-geology/2";
+pub const FORMAT: &str = "sikkatu-geology/3";
+/// The format before PR 3.9: read as it is.
+pub const FORMAT_2: &str = "sikkatu-geology/2";
 
 /// The file `inputs/geology.json`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct GeologyFile {
-    /// `sikkatu-geology/2`.
+    /// `sikkatu-geology/3` (or `/2`).
     pub schema: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub report: Option<GeoReport>,
@@ -42,6 +49,15 @@ pub struct GeologyFile {
     pub shallow: Vec<ShallowTable>,
     #[serde(default)]
     pub recommendations: Vec<Recommendation>,
+    /// `/3`: the layers or soil elements of the report.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub layers: Vec<GeoLayer>,
+    /// `/3`: cone penetration tests.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cpt: Vec<Cpt>,
+    /// `/3`: the parameters of piles by layer.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pile_params: Vec<PileParam>,
 }
 
 /// A borehole of the file: like one of the model, its place in the project optional.
@@ -49,6 +65,9 @@ pub struct GeologyFile {
 #[serde(deny_unknown_fields)]
 pub struct BoreholeIn {
     pub id: BhId,
+    /// `/3`: the name the report gives it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lat: Option<Real>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -62,6 +81,9 @@ pub struct BoreholeIn {
     pub gwt_depth_mm: Option<Mm>,
     pub end_mm: Mm,
     pub samples: Vec<Sample>,
+    /// `/3`: the layers of the report in it, top down.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub layers: Vec<BhLayer>,
 }
 
 /// Where the user puts one borehole in the project (`geology.import {place}`).
@@ -98,11 +120,54 @@ pub fn read(text: &str) -> Result<GeologyFile, GeologyError> {
             e.to_string().chars().take(200).collect::<String>(),
         )
     })?;
-    if f.schema != FORMAT {
+    if f.schema != FORMAT && f.schema != FORMAT_2 {
         return Err(GeologyError::new(
             "geology-file-invalid",
             format!("schema {}", f.schema),
         ));
+    }
+    if f.schema == FORMAT_2 {
+        let newer = [
+            (!f.layers.is_empty(), "layers"),
+            (!f.cpt.is_empty(), "cpt"),
+            (!f.pile_params.is_empty(), "pile_params"),
+            (
+                f.boreholes.iter().any(|b| !b.layers.is_empty()),
+                "boreholes/layers",
+            ),
+            (
+                f.boreholes.iter().any(|b| b.label.is_some()),
+                "boreholes/label",
+            ),
+        ];
+        if let Some((_, field)) = newer.iter().find(|(has, _)| *has) {
+            return Err(GeologyError::new(
+                "geology-file-invalid",
+                format!("{field} is of {FORMAT}, the file says {FORMAT_2}"),
+            ));
+        }
+    }
+    let mut layers = BTreeSet::new();
+    for l in &f.layers {
+        if !layers.insert(l.id.as_str()) {
+            return Err(GeologyError::new(
+                "geology-file-invalid",
+                format!("layer {} twice", l.id),
+            ));
+        }
+    }
+    let named = f
+        .boreholes
+        .iter()
+        .flat_map(|b| b.layers.iter().map(|l| l.layer.as_str()))
+        .chain(f.pile_params.iter().map(|x| x.layer.as_str()));
+    for id in named {
+        if !layers.contains(id) {
+            return Err(GeologyError::new(
+                "geology-file-invalid",
+                format!("no layer {id}"),
+            ));
+        }
     }
     let mut seen = BTreeSet::new();
     for b in &f.boreholes {
@@ -129,10 +194,11 @@ pub fn read(text: &str) -> Result<GeologyFile, GeologyError> {
     Ok(f)
 }
 
-/// The findings of a file: `geology-missing` when it has no borehole, then those of
-/// each log (`geology-depth-order`, `geology-gwt-missing`, `geology-n-suspect`).
+/// The findings of a file: `geology-missing` when it has neither a borehole nor a cone
+/// penetration test, then those of each log (`geology-depth-order`,
+/// `geology-gwt-missing`, `geology-n-suspect`).
 pub fn check(f: &GeologyFile) -> Vec<Issue> {
-    if f.boreholes.is_empty() {
+    if f.boreholes.is_empty() && f.cpt.is_empty() {
         return vec![Issue::new(Code::GeologyMissing, Vec::new(), &[])];
     }
     f.boreholes
@@ -220,6 +286,7 @@ pub fn import(p: &mut Project, f: &GeologyFile, at: &[(Mm, Mm)], op: u64) {
         .zip(at)
         .map(|(b, (x, y))| Borehole {
             id: b.id.clone(),
+            label: b.label.clone(),
             lat: b.lat,
             lon: b.lon,
             x_mm: *x,
@@ -228,6 +295,7 @@ pub fn import(p: &mut Project, f: &GeologyFile, at: &[(Mm, Mm)], op: u64) {
             gwt_depth_mm: b.gwt_depth_mm,
             end_mm: b.end_mm,
             samples: b.samples.clone(),
+            layers: b.layers.clone(),
             origin: Some(Origin::new(op, "geology.import")),
         })
         .collect();
@@ -244,7 +312,16 @@ pub fn import(p: &mut Project, f: &GeologyFile, at: &[(Mm, Mm)], op: u64) {
         piles: f.piles.clone(),
         shallow: f.shallow.clone(),
         recommendations: f.recommendations.clone(),
+        layers: f.layers.clone(),
+        cpt: f.cpt.clone(),
+        pile_params: f.pile_params.clone(),
     };
+    // The block is written in the schema of this program: a project of an older minor
+    // version takes it.
+    let now = SchemaVersion::parse(SCHEMA_VERSION).expect("valid version");
+    if p.meta.schema_version.numbers() < now.numbers() {
+        p.meta.schema_version = now;
+    }
 }
 
 #[cfg(test)]
@@ -373,5 +450,37 @@ mod tests {
             {"id": "bh-1", "ground_z_mm": 0, "end_mm": 1, "samples": []},
             {"id": "bh-1", "ground_z_mm": 0, "end_mm": 1, "samples": []}]}"#;
         assert_eq!(read(twice).unwrap_err().reason, "geology-file-invalid");
+        // PR 3.9: the fields of /3 in a file of /2, a layer twice, a layer nobody has.
+        let layer = r#"{"id": "1", "name": "clay", "values": [], "src": {"page": 3}}"#;
+        let bh = |layers: &str| {
+            format!(
+                r#"{{"id": "bh-1", "ground_z_mm": 0, "end_mm": 6000, "samples": [],
+                "layers": [{layers}]}}"#
+            )
+        };
+        let in_1 = r#"{"layer": "1", "top_mm": 0, "bottom_mm": 2000, "src": {"page": 4}}"#;
+        let in_2 = r#"{"layer": "2", "top_mm": 2000, "bottom_mm": 6000, "src": {"page": 4}}"#;
+        let file = |schema: &str, layers: &str, bh: &str| {
+            format!(r#"{{"schema": "{schema}", "layers": [{layers}], "boreholes": [{bh}]}}"#)
+        };
+        let good = file(FORMAT, layer, &bh(in_1));
+        assert_eq!(read(&good).unwrap().boreholes[0].layers.len(), 1);
+        let cases = [
+            (file(FORMAT_2, layer, &bh("")), "layers is of"),
+            (file(FORMAT_2, "", &bh(in_1)), "boreholes/layers is of"),
+            (
+                file(FORMAT, &format!("{layer}, {layer}"), &bh("")),
+                "layer 1 twice",
+            ),
+            (
+                file(FORMAT, layer, &bh(&format!("{in_1}, {in_2}"))),
+                "no layer 2",
+            ),
+        ];
+        for (text, detail) in cases {
+            let e = read(&text).unwrap_err();
+            assert_eq!(e.reason, "geology-file-invalid");
+            assert!(e.detail.starts_with(detail), "{}", e.detail);
+        }
     }
 }

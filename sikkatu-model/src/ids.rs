@@ -379,11 +379,17 @@ checked_string!(
 impl SchemaVersion {
     /// The major number.
     pub fn major(&self) -> u64 {
-        self.0
-            .split('.')
-            .next()
-            .and_then(|m| m.parse().ok())
-            .unwrap_or(0)
+        self.numbers().0
+    }
+
+    /// Major, minor and patch, to compare versions as numbers (1.10.0 is after 1.4.0).
+    pub fn numbers(&self) -> (u64, u64, u64) {
+        let mut n = self.0.split('.').map(|p| p.parse().unwrap_or(0));
+        (
+            n.next().unwrap_or(0),
+            n.next().unwrap_or(0),
+            n.next().unwrap_or(0),
+        )
     }
 }
 
@@ -423,6 +429,10 @@ mod tests {
         assert!(SchemaVersion::parse("1.0.0").is_ok());
         assert!(SchemaVersion::parse("1.00.0").is_err());
         assert_eq!(SchemaVersion::parse("12.3.4").unwrap().major(), 12);
+        assert!(
+            SchemaVersion::parse("1.10.0").unwrap().numbers()
+                > SchemaVersion::parse("1.4.0").unwrap().numbers()
+        );
         assert!(Sha256Hex::parse(&"a".repeat(64)).is_ok());
         assert!(Sha256Hex::parse(&"A".repeat(64)).is_err());
         assert!(Title::parse(&"x".repeat(80)).is_ok());

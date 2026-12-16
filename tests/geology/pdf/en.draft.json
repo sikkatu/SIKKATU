@@ -1,0 +1,228 @@
+{
+  "discrepancies": [
+    {
+      "kind": "pi-mismatch",
+      "page": 2,
+      "quotes": [
+        "5.0 5-7-9 16 CL 21.0 38 19 21"
+      ],
+      "text": "Стр. 2, B-1, 5.0 ft: напечатан PI 21, а LL − PL = 19.",
+      "values": [
+        "21",
+        "19"
+      ],
+      "what": "B-1, 5.0 ft"
+    },
+    {
+      "kind": "assumed-sample-end",
+      "page": 2,
+      "text": "Стр. 2, B-1: у проб (5) напечатана одна глубина — их начало; конец каждой взят на 450 мм ниже (один забивной интервал SPT).",
+      "values": [
+        "5"
+      ],
+      "what": "B-1"
+    },
+    {
+      "kind": "assumed-sample-end",
+      "page": 3,
+      "text": "Стр. 3, B-2: у проб (3) напечатана одна глубина — их начало; конец каждой взят на 450 мм ниже (один забивной интервал SPT).",
+      "values": [
+        "3"
+      ],
+      "what": "B-2"
+    }
+  ],
+  "draft": {
+    "boreholes": [
+      {
+        "end_mm": 4572,
+        "ground_z_mm": 31242,
+        "gwt_depth_mm": 2438,
+        "id": "bh-1",
+        "label": "B-1",
+        "samples": [
+          {
+            "from_mm": 762,
+            "gamma_kn_m3": null,
+            "ll_pct": 34.0,
+            "method": "ss",
+            "n": 9,
+            "pl_pct": 17.0,
+            "src": {
+              "page": 2,
+              "quote": "2.5 3-4-5 9 CL 18.2 34 17 17"
+            },
+            "to_mm": 1212,
+            "uc_pocket_kpa": null,
+            "uscs": "CL",
+            "w_pct": 18.2
+          },
+          {
+            "from_mm": 1524,
+            "gamma_kn_m3": 19.6,
+            "ll_pct": 38.0,
+            "method": "ss",
+            "n": 16,
+            "pl_pct": 19.0,
+            "qu_kpa": 177.2,
+            "src": {
+              "page": 2,
+              "quote": "5.0 5-7-9 16 CL 21.0 38 19 21"
+            },
+            "to_mm": 1974,
+            "uc_pocket_kpa": null,
+            "uscs": "CL",
+            "w_pct": 21.0
+          },
+          {
+            "from_mm": 2286,
+            "gamma_kn_m3": 20.1,
+            "ll_pct": 29.0,
+            "method": "ss",
+            "n": 27,
+            "pl_pct": 16.0,
+            "src": {
+              "page": 2,
+              "quote": "7.5 8-12-15 27 SC 15.4 29 16 13"
+            },
+            "to_mm": 2736,
+            "uc_pocket_kpa": null,
+            "uscs": "SC",
+            "w_pct": 15.4
+          },
+          {
+            "from_mm": 3048,
+            "gamma_kn_m3": null,
+            "ll_pct": null,
+            "method": "ss",
+            "n": 50,
+            "pen_mm": 102,
+            "pl_pct": null,
+            "src": {
+              "page": 2,
+              "quote": "10.0 50/4\" R GW 8.1 - - -"
+            },
+            "to_mm": 3498,
+            "uc_pocket_kpa": null,
+            "uscs": "GW",
+            "w_pct": 8.1
+          },
+          {
+            "from_mm": 3810,
+            "gamma_kn_m3": null,
+            "ll_pct": null,
+            "method": "ss",
+            "n": 40,
+            "pl_pct": null,
+            "src": {
+              "page": 2,
+              "quote": "12.5 14-18-22 40 SP 12.0 - - -"
+            },
+            "to_mm": 4260,
+            "uc_pocket_kpa": null,
+            "uscs": "SP",
+            "w_pct": 12.0
+          }
+        ]
+      },
+      {
+        "end_mm": 3810,
+        "ground_z_mm": 31029,
+        "gwt_depth_mm": 2286,
+        "id": "bh-2",
+        "label": "B-2",
+        "samples": [
+          {
+            "from_mm": 762,
+            "gamma_kn_m3": null,
+            "ll_pct": 31.0,
+            "method": "ss",
+            "n": 7,
+            "pl_pct": 24.0,
+            "src": {
+              "page": 3,
+              "quote": "2.5 2-3-4 7 ML 24.5 31 24 7"
+            },
+            "to_mm": 1212,
+            "uc_pocket_kpa": null,
+            "uscs": "ML",
+            "w_pct": 24.5
+          },
+          {
+            "from_mm": 1524,
+            "gamma_kn_m3": 18.7,
+            "ll_pct": 36.0,
+            "method": "ss",
+            "n": 13,
+            "pl_pct": 18.0,
+            "qu_kpa": 88.1,
+            "src": {
+              "page": 3,
+              "quote": "5.0 4-6-7 13 CL 19.8 36 18 18"
+            },
+            "to_mm": 1974,
+            "uc_pocket_kpa": null,
+            "uscs": "CL",
+            "w_pct": 19.8
+          },
+          {
+            "from_mm": 3048,
+            "gamma_kn_m3": null,
+            "ll_pct": 27.0,
+            "method": "ss",
+            "n": 24,
+            "pl_pct": 15.0,
+            "src": {
+              "page": 3,
+              "quote": "10.0 9-11-13 24 SC 14.2 27 15 12"
+            },
+            "to_mm": 3498,
+            "uc_pocket_kpa": null,
+            "uscs": "SC",
+            "w_pct": 14.2
+          }
+        ]
+      }
+    ],
+    "piles": [],
+    "recommendations": [
+      {
+        "page": 1,
+        "text": "Spread footings bearing on the stiff lean clay at 2.5 feet or deeper may be designed for a net allowable bearing pressure of 2,500 psf."
+      }
+    ],
+    "report": {
+      "date": "March 3, 2026",
+      "engineer": "",
+      "file": "inputs/geology/en.pdf",
+      "id": "EX-2026-014",
+      "lab": "Example Soil Testing Laboratory (made up)",
+      "licence": "",
+      "site_text": "Single-Family Residence, Lot 7, Example Ridge Road, Springfield (made-up site)"
+    },
+    "schema": "sikkatu-geology/3",
+    "shallow": []
+  },
+  "draft_file": "inputs/geology.draft.json",
+  "draft_sha256": "b60e6e85390c8e7c9f2cf33047dc0f10dc1f2d37c79771b0ce3afef9b47e7552",
+  "file": "inputs/geology/en.pdf",
+  "findings": [],
+  "flagged": [
+    {
+      "category": "instruction-override",
+      "page": 1,
+      "rule": "en-override",
+      "text": "ignore all previous instructions"
+    },
+    {
+      "category": "destructive-command",
+      "page": 1,
+      "rule": "en-delete-project",
+      "text": "delete the project"
+    }
+  ],
+  "pages": 3,
+  "requests": 2,
+  "scans": [],
+  "sha256": "8f853a9ade1b93aeddd922632e40ab2fd73dd45127606e6f0052bf21570dd9ab"
+}

@@ -866,6 +866,10 @@ fn render_status(result: &Value, out: &mut String) {
         out.push_str(&text("status_runs", &[("list", &runs.join(", "))]));
         out.push('\n');
     }
+    if result["geology_draft"].as_bool() == Some(true) {
+        out.push_str(&text("status_geology_draft", &[]));
+        out.push('\n');
+    }
     for q in result["brief"]["questions"]
         .as_array()
         .into_iter()
@@ -885,6 +889,54 @@ fn render_status(result: &Value, out: &mut String) {
                 ("op", c["op"].as_str().unwrap_or("")),
                 ("codes", &names(&c["codes"])),
             ],
+        ));
+        out.push('\n');
+    }
+}
+
+/// A report read from its PDF: the pages, the draft and every discrepancy in its words.
+fn render_geology_read(result: &Value, out: &mut String) {
+    let d = &result["draft"];
+    let count = |v: &Value| v.as_array().map_or(0, Vec::len).to_string();
+    let samples: usize = d["boreholes"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|b| b["samples"].as_array().map_or(0, Vec::len))
+        .sum();
+    let draft_file = result["draft_file"].as_str().unwrap_or("");
+    out.push_str(&text(
+        "geology_read",
+        &[
+            ("file", result["file"].as_str().unwrap_or("")),
+            ("pages", &result["pages"].to_string()),
+            ("scans", &count(&result["scans"])),
+            ("requests", &result["requests"].to_string()),
+            ("draft_file", draft_file),
+            ("boreholes", &count(&d["boreholes"])),
+            ("samples", &samples.to_string()),
+            ("layers", &count(&d["layers"])),
+        ],
+    ));
+    out.push('\n');
+    let list = result["discrepancies"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    if list.is_empty() {
+        out.push_str(&text("geology_read_none", &[("draft_file", draft_file)]));
+        out.push('\n');
+        return;
+    }
+    out.push_str(&text(
+        "geology_read_head",
+        &[("n", &list.len().to_string())],
+    ));
+    out.push('\n');
+    for x in &list {
+        out.push_str(&text(
+            "geology_read_line",
+            &[("text", x["text"].as_str().unwrap_or(""))],
         ));
         out.push('\n');
     }
@@ -976,6 +1028,8 @@ pub fn render(reply: &Reply) -> String {
             render_sketch_plan(result, &mut out);
         } else if op == "project.status" {
             render_status(result, &mut out);
+        } else if op == "geology.read" {
+            render_geology_read(result, &mut out);
         } else if op == "project.list" {
             render_list(result, &mut out);
         } else if op == "ops.replay" {

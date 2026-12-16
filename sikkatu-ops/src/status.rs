@@ -17,7 +17,8 @@
 //!
 //! `project.status`: the stage, the findings of the checks of the model (`error` and
 //! `warning`), the stale blocks (`stale-*`), what the brief lacks with at most three
-//! questions, the variants of a plan made for the brief as it stands, and which
+//! questions, the variants of a plan made for the brief as it stands, whether a draft of
+//! a report waits for the answers of the user (`geology_draft`, PR 3.9), and which
 //! operations the gates of the checks let through now. The model reads the same in
 //! `sikkatu chat`.
 //!
@@ -210,6 +211,8 @@ pub fn project_status(model: &Project, _: &Value, ctx: &OpCtx) -> Result<Value, 
         "issues": {"errors": n(Severity::Error), "warnings": n(Severity::Warning)},
         "stale": stale,
         "plan_runs": fresh_plan_runs(model, ctx.root)?,
+        // A draft of a report from geology.read waits for the answers of the user.
+        "geology_draft": ctx.root.join(crate::inputs::DRAFT_FILE).is_file(),
         "gates": {"open": open, "closed": closed},
     }))
 }

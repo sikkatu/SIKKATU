@@ -1,0 +1,125 @@
+{
+  "discrepancies": [
+    {
+      "kind": "reading-mismatch",
+      "page": 1,
+      "quotes": [
+        "5.0 6-8-10 18 CL 17.9",
+        "5.0 6-8-10 18 CH 17.9"
+      ],
+      "text": "Стр. 1, B-3, 5.0 ft, uscs: первое чтение — CL, второе — CH; в черновике первое.",
+      "values": [
+        "CL",
+        "CH"
+      ],
+      "what": "B-3, 5.0 ft, uscs"
+    },
+    {
+      "kind": "scan-quote",
+      "page": 1,
+      "quotes": [
+        "5.0 6-8-10 18 CL 17.9",
+        "5.0 6-8-10 18 CH 17.9"
+      ],
+      "text": "Стр. 1 (скан), B-3, 5.0 ft: чтения видят строку по-разному — «5.0 6-8-10 18 CL 17.9» и «5.0 6-8-10 18 CH 17.9».",
+      "values": [
+        "5.0 6-8-10 18 CL 17.9",
+        "5.0 6-8-10 18 CH 17.9"
+      ],
+      "what": "B-3, 5.0 ft"
+    },
+    {
+      "kind": "assumed-sample-end",
+      "page": 1,
+      "text": "Стр. 1, B-3: у проб (3) напечатана одна глубина — их начало; конец каждой взят на 450 мм ниже (один забивной интервал SPT).",
+      "values": [
+        "3"
+      ],
+      "what": "B-3"
+    }
+  ],
+  "draft": {
+    "boreholes": [
+      {
+        "end_mm": 3048,
+        "ground_z_mm": 30754,
+        "gwt_depth_mm": 1981,
+        "id": "bh-3",
+        "label": "B-3",
+        "samples": [
+          {
+            "from_mm": 762,
+            "gamma_kn_m3": null,
+            "ll_pct": null,
+            "method": "ss",
+            "n": 11,
+            "pl_pct": null,
+            "src": {
+              "page": 1,
+              "quote": "2.5 3-5-6 11 CL 20.4"
+            },
+            "to_mm": 1212,
+            "uc_pocket_kpa": null,
+            "uscs": "CL",
+            "w_pct": 20.4
+          },
+          {
+            "from_mm": 1524,
+            "gamma_kn_m3": null,
+            "ll_pct": null,
+            "method": "ss",
+            "n": 18,
+            "pl_pct": null,
+            "src": {
+              "page": 1,
+              "quote": "5.0 6-8-10 18 CL 17.9"
+            },
+            "to_mm": 1974,
+            "uc_pocket_kpa": null,
+            "uscs": "CL",
+            "w_pct": 17.9
+          },
+          {
+            "from_mm": 2286,
+            "gamma_kn_m3": null,
+            "ll_pct": null,
+            "method": "ss",
+            "n": 30,
+            "pl_pct": null,
+            "src": {
+              "page": 1,
+              "quote": "7.5 10-13-17 30 SC 13.6"
+            },
+            "to_mm": 2736,
+            "uc_pocket_kpa": null,
+            "uscs": "SC",
+            "w_pct": 13.6
+          }
+        ]
+      }
+    ],
+    "piles": [],
+    "recommendations": [],
+    "report": {
+      "date": "",
+      "engineer": "",
+      "file": "inputs/geology/scan.pdf",
+      "id": "",
+      "lab": "",
+      "licence": "",
+      "site_text": ""
+    },
+    "schema": "sikkatu-geology/3",
+    "shallow": []
+  },
+  "draft_file": "inputs/geology.draft.json",
+  "draft_sha256": "6e98ad8f69fb281c5abf83afaf7f6a3d94aa198423759efaf46b17471e6ae305",
+  "file": "inputs/geology/scan.pdf",
+  "findings": [],
+  "pages": 1,
+  "requests": 2,
+  "scans": [
+    1
+  ],
+  "sha256": "edee9fb0044c167ef3a42f9550a8a8f1a56d228b01365eeef05e311b79ee10f5"
+}

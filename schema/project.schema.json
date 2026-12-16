@@ -1,7 +1,7 @@
 {
   "$id": "https://github.com/sikkatu/SIKKATU/schema/project.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Sikkatu project.json, schema 1.3.0",
+  "title": "Sikkatu project.json, schema 1.4.0",
   "description": "The whole model, one `project.json`.",
   "type": "object",
   "properties": {
@@ -264,6 +264,32 @@
       "type": "string",
       "pattern": "^bh-[1-9][0-9]*$"
     },
+    "BhLayer": {
+      "description": "A layer of the report in a borehole, schema 1.4.",
+      "type": "object",
+      "properties": {
+        "bottom_mm": {
+          "$ref": "#/$defs/Mm"
+        },
+        "layer": {
+          "description": "The `id` of a layer of `geology.layers`.",
+          "type": "string"
+        },
+        "src": {
+          "$ref": "#/$defs/PageRef"
+        },
+        "top_mm": {
+          "$ref": "#/$defs/Mm"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "layer",
+        "top_mm",
+        "bottom_mm",
+        "src"
+      ]
+    },
     "Borehole": {
       "type": "object",
       "properties": {
@@ -286,6 +312,13 @@
         "id": {
           "$ref": "#/$defs/BhId"
         },
+        "label": {
+          "description": "The name the report gives it (`B-1`, `ZK1`), schema 1.4.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "lat": {
           "anyOf": [
             {
@@ -295,6 +328,13 @@
               "type": "null"
             }
           ]
+        },
+        "layers": {
+          "description": "The layers of the report in this borehole, top down (schema 1.4).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/BhLayer"
+          }
         },
         "lon": {
           "anyOf": [
@@ -571,6 +611,67 @@
       "required": [
         "summary_hash",
         "op"
+      ]
+    },
+    "Cpt": {
+      "description": "A cone penetration test, schema 1.4.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "Its name in the report (`CPT-1`).",
+          "type": "string"
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CptPoint"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "points"
+      ]
+    },
+    "CptPoint": {
+      "type": "object",
+      "properties": {
+        "depth_mm": {
+          "$ref": "#/$defs/Mm"
+        },
+        "fs_kpa": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Real"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "qc_mpa": {
+          "$ref": "#/$defs/Real"
+        },
+        "src": {
+          "$ref": "#/$defs/PageRef"
+        },
+        "u2_kpa": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Real"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "depth_mm",
+        "qc_mpa",
+        "src"
       ]
     },
     "Deg": {
@@ -1070,6 +1171,47 @@
       "type": "string",
       "pattern": "^ftg-[1-9][0-9]*$"
     },
+    "GeoLayer": {
+      "description": "A layer or soil element of the report (the engineering-geological element, IGE, of a Russian report, a numbered layer of\na Chinese one), schema 1.4.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The number the report gives it, as printed (`1`, `②`).",
+          "type": "string"
+        },
+        "name": {
+          "description": "Its name in the report.",
+          "type": "string"
+        },
+        "soil": {
+          "description": "The kind of soil its name says (`data/geology_words.json`).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SoilKind"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "src": {
+          "$ref": "#/$defs/PageRef"
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SoilValue"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "values",
+        "src"
+      ]
+    },
     "GeoReport": {
       "type": "object",
       "properties": {
@@ -1107,13 +1249,34 @@
       ]
     },
     "Geology": {
-      "description": "The transfer of the site investigation report (format `sikkatu-geology/2`).\nDepths are positive downwards from the borehole's ground level.",
+      "description": "The transfer of the site investigation report (format `sikkatu-geology/3`, a\nsuperset of `/2`). Depths are positive downwards from the borehole's ground level.\nSchema 1.4 adds what reports of other countries give: the layers or soil elements of\nthe report with their values, the cone penetration tests and the parameters of piles\nby layer; empty, they are left out of the file.",
       "type": "object",
       "properties": {
         "boreholes": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/Borehole"
+          }
+        },
+        "cpt": {
+          "description": "Schema 1.4.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Cpt"
+          }
+        },
+        "layers": {
+          "description": "Schema 1.4.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GeoLayer"
+          }
+        },
+        "pile_params": {
+          "description": "Schema 1.4.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PileParam"
           }
         },
         "piles": {
@@ -1282,6 +1445,42 @@
       "enum": [
         "a",
         "b"
+      ]
+    },
+    "LayerParam": {
+      "description": "What a value of a layer is, and its unit in the model.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "w_pct",
+            "il",
+            "ip_pct",
+            "c_kpa",
+            "phi_deg",
+            "sr"
+          ]
+        },
+        {
+          "description": "Unit weight, kN/m3 (a density of the report times g).",
+          "type": "string",
+          "const": "gamma_kn_m3"
+        },
+        {
+          "description": "Void ratio.",
+          "type": "string",
+          "const": "e"
+        },
+        {
+          "description": "Modulus of deformation.",
+          "type": "string",
+          "const": "e_mpa"
+        },
+        {
+          "description": "Bearing resistance of the report (`fak`, `R0`).",
+          "type": "string",
+          "const": "fak_kpa"
+        }
       ]
     },
     "LayerValue": {
@@ -1936,6 +2135,48 @@
         }
       ]
     },
+    "PileParam": {
+      "description": "The parameters of a pile by layer, as Chinese reports give them (`qsik` along the\nshaft, `qpk` under the tip), schema 1.4. The method of the report is the same as for\na table: friction by layer plus the tip.",
+      "type": "object",
+      "properties": {
+        "install": {
+          "$ref": "#/$defs/PileInstall"
+        },
+        "layer": {
+          "description": "The `id` of a layer of `geology.layers`.",
+          "type": "string"
+        },
+        "qpk_kpa": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Real"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "qsik_kpa": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Real"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "src": {
+          "$ref": "#/$defs/PageRef"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "layer",
+        "install",
+        "src"
+      ]
+    },
     "PileTable": {
       "description": "A pile capacity table of the report, in the report's units.",
       "type": "object",
@@ -2314,6 +2555,21 @@
             }
           ]
         },
+        "qu_kpa": {
+          "description": "The unconfined compressive strength of the laboratory, schema 1.4.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Real"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "refusal": {
+          "description": "A refusal the report marks without its penetration (`R`, `>50`), schema 1.4.",
+          "type": "boolean"
+        },
         "src": {
           "$ref": "#/$defs/PageRef"
         },
@@ -2576,6 +2832,58 @@
     "SlbId": {
       "type": "string",
       "pattern": "^slb-[1-9][0-9]*$"
+    },
+    "SoilKind": {
+      "description": "The kind of soil of a layer.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "fill",
+            "organic",
+            "clay",
+            "silt",
+            "sand",
+            "gravel",
+            "rock"
+          ]
+        },
+        {
+          "description": "loam of a Russian report (suglinok), silty clay.",
+          "type": "string",
+          "const": "loam"
+        },
+        {
+          "description": "sandy loam of a Russian report (supes).",
+          "type": "string",
+          "const": "sandy_loam"
+        }
+      ]
+    },
+    "SoilValue": {
+      "description": "One value of a layer in the units of the model.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/ValueKind"
+        },
+        "param": {
+          "$ref": "#/$defs/LayerParam"
+        },
+        "src": {
+          "$ref": "#/$defs/PageRef"
+        },
+        "v": {
+          "$ref": "#/$defs/Real"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "param",
+        "kind",
+        "v",
+        "src"
+      ]
     },
     "Source": {
       "description": "Where a fact came from; `kind` selects the fields.",
@@ -3053,6 +3361,15 @@
     "Uuid": {
       "type": "string",
       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "ValueKind": {
+      "description": "A normative or a design value of a layer, or a value the report does not name either.",
+      "type": "string",
+      "enum": [
+        "normative",
+        "design",
+        "value"
+      ]
     },
     "WalId": {
       "type": "string",

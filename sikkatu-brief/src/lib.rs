@@ -10,13 +10,20 @@
 //!   by default as assumptions, `brief-conflict` for two values of one field);
 //! * [`missing`] and [`summary`]: what the brief lacks with at most three questions, and
 //!   the summary the user confirms, both from the data, not from a model;
-//! * [`parse_request`]: the request to the model; [`SiteSet`]: the plot in numbers.
+//! * [`parse_request`]: the request to the model; [`SiteSet`]: the plot in numbers;
+//! * [`geology`]: the transfer of a site investigation report (`sikkatu-geology/3`);
+//!   [`pdf`], [`geology_read`] and [`geology_data`]: a report in PDF read twice by the
+//!   language model into a draft of that transfer and the discrepancies for the user
+//!   (PR 3.9).
 
 pub mod apply;
 pub mod data;
 pub mod facts;
 pub mod fallback;
 pub mod geology;
+pub mod geology_data;
+pub mod geology_read;
+pub mod pdf;
 pub mod prompt;
 pub mod site;
 pub mod sketch;

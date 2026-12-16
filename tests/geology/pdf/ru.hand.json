@@ -1,0 +1,1044 @@
+[
+ {
+  "decimal_mark": ",",
+  "report": [
+   {
+    "what": "object",
+    "place": "introduction",
+    "text": "индивидуальный жилой дом, участок 12, пос. Примерный (вымышленный адрес)",
+    "number": "",
+    "page": 1,
+    "quote": "Объект: индивидуальный жилой дом, участок 12, пос. Примерный (вымышленный адрес)."
+   },
+   {
+    "what": "boreholes",
+    "place": "introduction",
+    "text": "3 скважины",
+    "number": "3",
+    "page": 1,
+    "quote": "Пробурено 3 скважины глубиной 12,0 м."
+   },
+   {
+    "what": "object",
+    "place": "certification",
+    "text": "индивидуальный жилой дом, участок 12, пос. Примерный (вымышленный адрес)",
+    "number": "",
+    "page": 3,
+    "quote": "Отчёт выполнен для объекта: индивидуальный жилой дом, участок 12, пос. Примерный"
+   }
+  ],
+  "logs": [
+   {
+    "borehole": "Скважина 1",
+    "ground": "124,60",
+    "water": "2,80",
+    "end": "12,0",
+    "unit": "м",
+    "lat": "",
+    "lon": "",
+    "page": 2,
+    "quote": "Скважина 1. Абс. отм. устья 124,60 м, УГВ 2,80 м, глубина 12,0 м"
+   },
+   {
+    "borehole": "Скважина 2",
+    "ground": "124,10",
+    "water": "2,50",
+    "end": "12,0",
+    "unit": "м",
+    "lat": "",
+    "lon": "",
+    "page": 2,
+    "quote": "Скважина 2. Абс. отм. устья 124,10 м, УГВ 2,50 м, глубина 12,0 м"
+   }
+  ],
+  "samples": [],
+  "layers": [
+   {
+    "layer": "1",
+    "name": "Суглинок тугопластичный",
+    "page": 1,
+    "quote": "1 Суглинок тугопластичный 1,96 0,32 0,71 24 19 14"
+   },
+   {
+    "layer": "2",
+    "name": "Глина полутвёрдая",
+    "page": 1,
+    "quote": "2 Глина полутвёрдая 2,01 0,12 0,68 41 17 18"
+   },
+   {
+    "layer": "3",
+    "name": "Песок средней крупности",
+    "page": 1,
+    "quote": "3 Песок средней крупности 1,98 — 0,58 1 35 30"
+   },
+   {
+    "layer": "4",
+    "name": "Супесь пластичная",
+    "page": 1,
+    "quote": "4 Супесь пластичная 2,93 0,48 0,55 12 24 11"
+   }
+  ],
+  "layer_values": [
+   {
+    "layer": "1",
+    "param": "density",
+    "kind": "normative",
+    "column": "ρ, г/см³",
+    "v": "1,96",
+    "unit": "г/см³",
+    "page": 1,
+    "quote": "1 Суглинок тугопластичный 1,96 0,32 0,71 24 19 14"
+   },
+   {
+    "layer": "1",
+    "param": "liquidity_index",
+    "kind": "normative",
+    "column": "IL",
+    "v": "0,32",
+    "unit": "",
+    "page": 1,
+    "quote": "1 Суглинок тугопластичный 1,96 0,32 0,71 24 19 14"
+   },
+   {
+    "layer": "1",
+    "param": "void_ratio",
+    "kind": "normative",
+    "column": "e",
+    "v": "0,71",
+    "unit": "",
+    "page": 1,
+    "quote": "1 Суглинок тугопластичный 1,96 0,32 0,71 24 19 14"
+   },
+   {
+    "layer": "1",
+    "param": "cohesion",
+    "kind": "normative",
+    "column": "c, кПа",
+    "v": "24",
+    "unit": "кПа",
+    "page": 1,
+    "quote": "1 Суглинок тугопластичный 1,96 0,32 0,71 24 19 14"
+   },
+   {
+    "layer": "1",
+    "param": "friction_angle",
+    "kind": "normative",
+    "column": "φ, °",
+    "v": "19",
+    "unit": "°",
+    "page": 1,
+    "quote": "1 Суглинок тугопластичный 1,96 0,32 0,71 24 19 14"
+   },
+   {
+    "layer": "1",
+    "param": "modulus",
+    "kind": "normative",
+    "column": "E, МПа",
+    "v": "14",
+    "unit": "МПа",
+    "page": 1,
+    "quote": "1 Суглинок тугопластичный 1,96 0,32 0,71 24 19 14"
+   },
+   {
+    "layer": "2",
+    "param": "density",
+    "kind": "normative",
+    "column": "ρ, г/см³",
+    "v": "2,01",
+    "unit": "г/см³",
+    "page": 1,
+    "quote": "2 Глина полутвёрдая 2,01 0,12 0,68 41 17 18"
+   },
+   {
+    "layer": "2",
+    "param": "liquidity_index",
+    "kind": "normative",
+    "column": "IL",
+    "v": "0,12",
+    "unit": "",
+    "page": 1,
+    "quote": "2 Глина полутвёрдая 2,01 0,12 0,68 41 17 18"
+   },
+   {
+    "layer": "2",
+    "param": "void_ratio",
+    "kind": "normative",
+    "column": "e",
+    "v": "0,68",
+    "unit": "",
+    "page": 1,
+    "quote": "2 Глина полутвёрдая 2,01 0,12 0,68 41 17 18"
+   },
+   {
+    "layer": "2",
+    "param": "cohesion",
+    "kind": "normative",
+    "column": "c, кПа",
+    "v": "41",
+    "unit": "кПа",
+    "page": 1,
+    "quote": "2 Глина полутвёрдая 2,01 0,12 0,68 41 17 18"
+   },
+   {
+    "layer": "2",
+    "param": "friction_angle",
+    "kind": "normative",
+    "column": "φ, °",
+    "v": "17",
+    "unit": "°",
+    "page": 1,
+    "quote": "2 Глина полутвёрдая 2,01 0,12 0,68 41 17 18"
+   },
+   {
+    "layer": "2",
+    "param": "modulus",
+    "kind": "normative",
+    "column": "E, МПа",
+    "v": "18",
+    "unit": "МПа",
+    "page": 1,
+    "quote": "2 Глина полутвёрдая 2,01 0,12 0,68 41 17 18"
+   },
+   {
+    "layer": "3",
+    "param": "density",
+    "kind": "normative",
+    "column": "ρ, г/см³",
+    "v": "1,98",
+    "unit": "г/см³",
+    "page": 1,
+    "quote": "3 Песок средней крупности 1,98 — 0,58 1 35 30"
+   },
+   {
+    "layer": "3",
+    "param": "void_ratio",
+    "kind": "normative",
+    "column": "e",
+    "v": "0,58",
+    "unit": "",
+    "page": 1,
+    "quote": "3 Песок средней крупности 1,98 — 0,58 1 35 30"
+   },
+   {
+    "layer": "3",
+    "param": "cohesion",
+    "kind": "normative",
+    "column": "c, кПа",
+    "v": "1",
+    "unit": "кПа",
+    "page": 1,
+    "quote": "3 Песок средней крупности 1,98 — 0,58 1 35 30"
+   },
+   {
+    "layer": "3",
+    "param": "friction_angle",
+    "kind": "normative",
+    "column": "φ, °",
+    "v": "35",
+    "unit": "°",
+    "page": 1,
+    "quote": "3 Песок средней крупности 1,98 — 0,58 1 35 30"
+   },
+   {
+    "layer": "3",
+    "param": "modulus",
+    "kind": "normative",
+    "column": "E, МПа",
+    "v": "30",
+    "unit": "МПа",
+    "page": 1,
+    "quote": "3 Песок средней крупности 1,98 — 0,58 1 35 30"
+   },
+   {
+    "layer": "4",
+    "param": "density",
+    "kind": "normative",
+    "column": "ρ, г/см³",
+    "v": "2,93",
+    "unit": "г/см³",
+    "page": 1,
+    "quote": "4 Супесь пластичная 2,93 0,48 0,55 12 24 11"
+   },
+   {
+    "layer": "4",
+    "param": "liquidity_index",
+    "kind": "normative",
+    "column": "IL",
+    "v": "0,48",
+    "unit": "",
+    "page": 1,
+    "quote": "4 Супесь пластичная 2,93 0,48 0,55 12 24 11"
+   },
+   {
+    "layer": "4",
+    "param": "void_ratio",
+    "kind": "normative",
+    "column": "e",
+    "v": "0,55",
+    "unit": "",
+    "page": 1,
+    "quote": "4 Супесь пластичная 2,93 0,48 0,55 12 24 11"
+   },
+   {
+    "layer": "4",
+    "param": "cohesion",
+    "kind": "normative",
+    "column": "c, кПа",
+    "v": "12",
+    "unit": "кПа",
+    "page": 1,
+    "quote": "4 Супесь пластичная 2,93 0,48 0,55 12 24 11"
+   },
+   {
+    "layer": "4",
+    "param": "friction_angle",
+    "kind": "normative",
+    "column": "φ, °",
+    "v": "24",
+    "unit": "°",
+    "page": 1,
+    "quote": "4 Супесь пластичная 2,93 0,48 0,55 12 24 11"
+   },
+   {
+    "layer": "4",
+    "param": "modulus",
+    "kind": "normative",
+    "column": "E, МПа",
+    "v": "11",
+    "unit": "МПа",
+    "page": 1,
+    "quote": "4 Супесь пластичная 2,93 0,48 0,55 12 24 11"
+   },
+   {
+    "layer": "1",
+    "param": "density",
+    "kind": "design",
+    "column": "ρ, г/см³",
+    "v": "1,94",
+    "unit": "г/см³",
+    "page": 1,
+    "quote": "1 1,94 21 18"
+   },
+   {
+    "layer": "1",
+    "param": "cohesion",
+    "kind": "design",
+    "column": "c, кПа",
+    "v": "21",
+    "unit": "кПа",
+    "page": 1,
+    "quote": "1 1,94 21 18"
+   },
+   {
+    "layer": "1",
+    "param": "friction_angle",
+    "kind": "design",
+    "column": "φ, °",
+    "v": "18",
+    "unit": "°",
+    "page": 1,
+    "quote": "1 1,94 21 18"
+   },
+   {
+    "layer": "2",
+    "param": "density",
+    "kind": "design",
+    "column": "ρ, г/см³",
+    "v": "1,99",
+    "unit": "г/см³",
+    "page": 1,
+    "quote": "2 1,99 37 16"
+   },
+   {
+    "layer": "2",
+    "param": "cohesion",
+    "kind": "design",
+    "column": "c, кПа",
+    "v": "37",
+    "unit": "кПа",
+    "page": 1,
+    "quote": "2 1,99 37 16"
+   },
+   {
+    "layer": "2",
+    "param": "friction_angle",
+    "kind": "design",
+    "column": "φ, °",
+    "v": "16",
+    "unit": "°",
+    "page": 1,
+    "quote": "2 1,99 37 16"
+   },
+   {
+    "layer": "3",
+    "param": "density",
+    "kind": "design",
+    "column": "ρ, г/см³",
+    "v": "1,96",
+    "unit": "г/см³",
+    "page": 1,
+    "quote": "3 1,96 0 33"
+   },
+   {
+    "layer": "3",
+    "param": "cohesion",
+    "kind": "design",
+    "column": "c, кПа",
+    "v": "0",
+    "unit": "кПа",
+    "page": 1,
+    "quote": "3 1,96 0 33"
+   },
+   {
+    "layer": "3",
+    "param": "friction_angle",
+    "kind": "design",
+    "column": "φ, °",
+    "v": "33",
+    "unit": "°",
+    "page": 1,
+    "quote": "3 1,96 0 33"
+   },
+   {
+    "layer": "4",
+    "param": "density",
+    "kind": "design",
+    "column": "ρ, г/см³",
+    "v": "2,01",
+    "unit": "г/см³",
+    "page": 1,
+    "quote": "4 2,01 10 22"
+   },
+   {
+    "layer": "4",
+    "param": "cohesion",
+    "kind": "design",
+    "column": "c, кПа",
+    "v": "10",
+    "unit": "кПа",
+    "page": 1,
+    "quote": "4 2,01 10 22"
+   },
+   {
+    "layer": "4",
+    "param": "friction_angle",
+    "kind": "design",
+    "column": "φ, °",
+    "v": "22",
+    "unit": "°",
+    "page": 1,
+    "quote": "4 2,01 10 22"
+   }
+  ],
+  "log_layers": [
+   {
+    "borehole": "Скважина 1",
+    "layer": "1",
+    "top": "0,0",
+    "bottom": "3,2",
+    "thickness": "3,2",
+    "unit": "м",
+    "page": 2,
+    "quote": "1 1 0,0 3,2 3,2"
+   },
+   {
+    "borehole": "Скважина 1",
+    "layer": "2",
+    "top": "3,2",
+    "bottom": "7,5",
+    "thickness": "4,3",
+    "unit": "м",
+    "page": 2,
+    "quote": "2 2 3,2 7,5 4,3"
+   },
+   {
+    "borehole": "Скважина 1",
+    "layer": "3",
+    "top": "7,5",
+    "bottom": "12,0",
+    "thickness": "4,5",
+    "unit": "м",
+    "page": 2,
+    "quote": "3 3 7,5 12,0 4,5"
+   },
+   {
+    "borehole": "Скважина 2",
+    "layer": "1",
+    "top": "0,0",
+    "bottom": "3,0",
+    "thickness": "3,0",
+    "unit": "м",
+    "page": 2,
+    "quote": "1 1 0,0 3,0 3,0"
+   },
+   {
+    "borehole": "Скважина 2",
+    "layer": "2",
+    "top": "3,0",
+    "bottom": "7,8",
+    "thickness": "4,2",
+    "unit": "м",
+    "page": 2,
+    "quote": "2 2 3,0 7,8 4,2"
+   },
+   {
+    "borehole": "Скважина 2",
+    "layer": "4",
+    "top": "7,8",
+    "bottom": "12,0",
+    "thickness": "4,2",
+    "unit": "м",
+    "page": 2,
+    "quote": "3 4 7,8 12,0 4,2"
+   }
+  ],
+  "cpt": [],
+  "pile_tables": [],
+  "pile_friction": [],
+  "pile_tips": [],
+  "pile_rows": [],
+  "pile_params": [],
+  "pressures": [],
+  "cohesions": [],
+  "pressure_methods": [],
+  "recommendations": [
+   {
+    "text": "Фундаменты рекомендуется опирать на суглинок тугопластичный ИГЭ-1.",
+    "page": 3
+   }
+  ],
+  "labels": [
+   {
+    "label": "Скважина 1",
+    "page": 2,
+    "quote": "Скважина 1. Абс. отм. устья 124,60 м"
+   },
+   {
+    "label": "Скважина 2",
+    "page": 2,
+    "quote": "Скважина 2. Абс. отм. устья 124,10 м"
+   }
+  ]
+ },
+ {
+  "decimal_mark": ",",
+  "report": [
+   {
+    "what": "object",
+    "place": "certification",
+    "text": "индивидуальный жилой дом, участок 12, пос. Примерный (вымышленный адрес)",
+    "number": "",
+    "page": 3,
+    "quote": "Отчёт выполнен для объекта: индивидуальный жилой дом, участок 12, пос. Примерный"
+   },
+   {
+    "what": "object",
+    "place": "introduction",
+    "text": "индивидуальный жилой дом, участок 12, пос. Примерный (вымышленный адрес)",
+    "number": "",
+    "page": 1,
+    "quote": "Объект: индивидуальный жилой дом, участок 12, пос. Примерный (вымышленный адрес)."
+   },
+   {
+    "what": "boreholes",
+    "place": "introduction",
+    "text": "3 скважины",
+    "number": "3",
+    "page": 1,
+    "quote": "Пробурено 3 скважины глубиной 12,0 м."
+   }
+  ],
+  "logs": [
+   {
+    "borehole": "Скважина 1",
+    "ground": "124,60",
+    "water": "2,80",
+    "end": "12,0",
+    "unit": "м",
+    "lat": "",
+    "lon": "",
+    "page": 2,
+    "quote": "Скважина 1. Абс. отм. устья 124,60 м, УГВ 2,80 м, глубина 12,0 м"
+   },
+   {
+    "borehole": "Скважина 2",
+    "ground": "124,10",
+    "water": "2,50",
+    "end": "12,0",
+    "unit": "м",
+    "lat": "",
+    "lon": "",
+    "page": 2,
+    "quote": "Скважина 2. Абс. отм. устья 124,10 м, УГВ 2,50 м, глубина 12,0 м"
+   }
+  ],
+  "samples": [],
+  "layers": [
+   {
+    "layer": "1",
+    "name": "Суглинок тугопластичный",
+    "page": 1,
+    "quote": "1 Суглинок тугопластичный 1,96 0,32 0,71 24 19 14"
+   },
+   {
+    "layer": "2",
+    "name": "Глина полутвёрдая",
+    "page": 1,
+    "quote": "2 Глина полутвёрдая 2,01 0,12 0,68 41 17 18"
+   },
+   {
+    "layer": "3",
+    "name": "Песок средней крупности",
+    "page": 1,
+    "quote": "3 Песок средней крупности 1,98 — 0,58 1 35 30"
+   },
+   {
+    "layer": "4",
+    "name": "Супесь пластичная",
+    "page": 1,
+    "quote": "4 Супесь пластичная 2,93 0,48 0,55 12 24 11"
+   }
+  ],
+  "layer_values": [
+   {
+    "layer": "1",
+    "param": "density",
+    "kind": "normative",
+    "column": "ρ, г/см³",
+    "v": "1,96",
+    "unit": "г/см³",
+    "page": 1,
+    "quote": "1 Суглинок тугопластичный 1,96 0,32 0,71 24 19 14"
+   },
+   {
+    "layer": "1",
+    "param": "liquidity_index",
+    "kind": "normative",
+    "column": "IL",
+    "v": "0,32",
+    "unit": "",
+    "page": 1,
+    "quote": "1 Суглинок тугопластичный 1,96 0,32 0,71 24 19 14"
+   },
+   {
+    "layer": "1",
+    "param": "void_ratio",
+    "kind": "normative",
+    "column": "e",
+    "v": "0,71",
+    "unit": "",
+    "page": 1,
+    "quote": "1 Суглинок тугопластичный 1,96 0,32 0,71 24 19 14"
+   },
+   {
+    "layer": "1",
+    "param": "cohesion",
+    "kind": "normative",
+    "column": "c, кПа",
+    "v": "21",
+    "unit": "кПа",
+    "page": 1,
+    "quote": "1 Суглинок тугопластичный 1,96 0,32 0,71 24 19 14"
+   },
+   {
+    "layer": "1",
+    "param": "friction_angle",
+    "kind": "normative",
+    "column": "φ, °",
+    "v": "19",
+    "unit": "°",
+    "page": 1,
+    "quote": "1 Суглинок тугопластичный 1,96 0,32 0,71 24 19 14"
+   },
+   {
+    "layer": "1",
+    "param": "modulus",
+    "kind": "normative",
+    "column": "E, МПа",
+    "v": "14",
+    "unit": "МПа",
+    "page": 1,
+    "quote": "1 Суглинок тугопластичный 1,96 0,32 0,71 24 19 14"
+   },
+   {
+    "layer": "2",
+    "param": "density",
+    "kind": "normative",
+    "column": "ρ, г/см³",
+    "v": "2,01",
+    "unit": "г/см³",
+    "page": 1,
+    "quote": "2 Глина полутвёрдая 2,01 0,12 0,68 41 17 18"
+   },
+   {
+    "layer": "2",
+    "param": "liquidity_index",
+    "kind": "normative",
+    "column": "IL",
+    "v": "0,12",
+    "unit": "",
+    "page": 1,
+    "quote": "2 Глина полутвёрдая 2,01 0,12 0,68 41 17 18"
+   },
+   {
+    "layer": "2",
+    "param": "void_ratio",
+    "kind": "normative",
+    "column": "e",
+    "v": "0,68",
+    "unit": "",
+    "page": 1,
+    "quote": "2 Глина полутвёрдая 2,01 0,12 0,68 41 17 18"
+   },
+   {
+    "layer": "2",
+    "param": "cohesion",
+    "kind": "normative",
+    "column": "c, кПа",
+    "v": "41",
+    "unit": "кПа",
+    "page": 1,
+    "quote": "2 Глина полутвёрдая 2,01 0,12 0,68 41 17 18"
+   },
+   {
+    "layer": "2",
+    "param": "friction_angle",
+    "kind": "normative",
+    "column": "φ, °",
+    "v": "17",
+    "unit": "°",
+    "page": 1,
+    "quote": "2 Глина полутвёрдая 2,01 0,12 0,68 41 17 18"
+   },
+   {
+    "layer": "2",
+    "param": "modulus",
+    "kind": "normative",
+    "column": "E, МПа",
+    "v": "18",
+    "unit": "МПа",
+    "page": 1,
+    "quote": "2 Глина полутвёрдая 2,01 0,12 0,68 41 17 18"
+   },
+   {
+    "layer": "3",
+    "param": "density",
+    "kind": "normative",
+    "column": "ρ, г/см³",
+    "v": "1,98",
+    "unit": "г/см³",
+    "page": 1,
+    "quote": "3 Песок средней крупности 1,98 — 0,58 1 35 30"
+   },
+   {
+    "layer": "3",
+    "param": "void_ratio",
+    "kind": "normative",
+    "column": "e",
+    "v": "0,58",
+    "unit": "",
+    "page": 1,
+    "quote": "3 Песок средней крупности 1,98 — 0,58 1 35 30"
+   },
+   {
+    "layer": "3",
+    "param": "cohesion",
+    "kind": "normative",
+    "column": "c, кПа",
+    "v": "1",
+    "unit": "кПа",
+    "page": 1,
+    "quote": "3 Песок средней крупности 1,98 — 0,58 1 35 30"
+   },
+   {
+    "layer": "3",
+    "param": "friction_angle",
+    "kind": "normative",
+    "column": "φ, °",
+    "v": "35",
+    "unit": "°",
+    "page": 1,
+    "quote": "3 Песок средней крупности 1,98 — 0,58 1 35 30"
+   },
+   {
+    "layer": "3",
+    "param": "modulus",
+    "kind": "normative",
+    "column": "E, МПа",
+    "v": "30",
+    "unit": "МПа",
+    "page": 1,
+    "quote": "3 Песок средней крупности 1,98 — 0,58 1 35 30"
+   },
+   {
+    "layer": "4",
+    "param": "density",
+    "kind": "normative",
+    "column": "ρ, г/см³",
+    "v": "2,93",
+    "unit": "г/см³",
+    "page": 1,
+    "quote": "4 Супесь пластичная 2,93 0,48 0,55 12 24 11"
+   },
+   {
+    "layer": "4",
+    "param": "liquidity_index",
+    "kind": "normative",
+    "column": "IL",
+    "v": "0,48",
+    "unit": "",
+    "page": 1,
+    "quote": "4 Супесь пластичная 2,93 0,48 0,55 12 24 11"
+   },
+   {
+    "layer": "4",
+    "param": "void_ratio",
+    "kind": "normative",
+    "column": "e",
+    "v": "0,55",
+    "unit": "",
+    "page": 1,
+    "quote": "4 Супесь пластичная 2,93 0,48 0,55 12 24 11"
+   },
+   {
+    "layer": "4",
+    "param": "cohesion",
+    "kind": "normative",
+    "column": "c, кПа",
+    "v": "12",
+    "unit": "кПа",
+    "page": 1,
+    "quote": "4 Супесь пластичная 2,93 0,48 0,55 12 24 11"
+   },
+   {
+    "layer": "4",
+    "param": "friction_angle",
+    "kind": "normative",
+    "column": "φ, °",
+    "v": "24",
+    "unit": "°",
+    "page": 1,
+    "quote": "4 Супесь пластичная 2,93 0,48 0,55 12 24 11"
+   },
+   {
+    "layer": "4",
+    "param": "modulus",
+    "kind": "normative",
+    "column": "E, МПа",
+    "v": "11",
+    "unit": "МПа",
+    "page": 1,
+    "quote": "4 Супесь пластичная 2,93 0,48 0,55 12 24 11"
+   },
+   {
+    "layer": "1",
+    "param": "density",
+    "kind": "design",
+    "column": "ρ, г/см³",
+    "v": "1,94",
+    "unit": "г/см³",
+    "page": 1,
+    "quote": "1 1,94 21 18"
+   },
+   {
+    "layer": "1",
+    "param": "cohesion",
+    "kind": "design",
+    "column": "c, кПа",
+    "v": "21",
+    "unit": "кПа",
+    "page": 1,
+    "quote": "1 1,94 21 18"
+   },
+   {
+    "layer": "1",
+    "param": "friction_angle",
+    "kind": "design",
+    "column": "φ, °",
+    "v": "18",
+    "unit": "°",
+    "page": 1,
+    "quote": "1 1,94 21 18"
+   },
+   {
+    "layer": "2",
+    "param": "density",
+    "kind": "design",
+    "column": "ρ, г/см³",
+    "v": "1,99",
+    "unit": "г/см³",
+    "page": 1,
+    "quote": "2 1,99 37 16"
+   },
+   {
+    "layer": "2",
+    "param": "cohesion",
+    "kind": "design",
+    "column": "c, кПа",
+    "v": "37",
+    "unit": "кПа",
+    "page": 1,
+    "quote": "2 1,99 37 16"
+   },
+   {
+    "layer": "2",
+    "param": "friction_angle",
+    "kind": "design",
+    "column": "φ, °",
+    "v": "16",
+    "unit": "°",
+    "page": 1,
+    "quote": "2 1,99 37 16"
+   },
+   {
+    "layer": "3",
+    "param": "density",
+    "kind": "design",
+    "column": "ρ, г/см³",
+    "v": "1,96",
+    "unit": "г/см³",
+    "page": 1,
+    "quote": "3 1,96 0 33"
+   },
+   {
+    "layer": "3",
+    "param": "cohesion",
+    "kind": "design",
+    "column": "c, кПа",
+    "v": "0",
+    "unit": "кПа",
+    "page": 1,
+    "quote": "3 1,96 0 33"
+   },
+   {
+    "layer": "3",
+    "param": "friction_angle",
+    "kind": "design",
+    "column": "φ, °",
+    "v": "33",
+    "unit": "°",
+    "page": 1,
+    "quote": "3 1,96 0 33"
+   },
+   {
+    "layer": "4",
+    "param": "density",
+    "kind": "design",
+    "column": "ρ, г/см³",
+    "v": "2,01",
+    "unit": "г/см³",
+    "page": 1,
+    "quote": "4 2,01 10 22"
+   },
+   {
+    "layer": "4",
+    "param": "cohesion",
+    "kind": "design",
+    "column": "c, кПа",
+    "v": "10",
+    "unit": "кПа",
+    "page": 1,
+    "quote": "4 2,01 10 22"
+   },
+   {
+    "layer": "4",
+    "param": "friction_angle",
+    "kind": "design",
+    "column": "φ, °",
+    "v": "22",
+    "unit": "°",
+    "page": 1,
+    "quote": "4 2,01 10 22"
+   }
+  ],
+  "log_layers": [
+   {
+    "borehole": "Скважина 1",
+    "layer": "1",
+    "top": "0,0",
+    "bottom": "3,2",
+    "thickness": "3,2",
+    "unit": "м",
+    "page": 2,
+    "quote": "1 1 0,0 3,2 3,2"
+   },
+   {
+    "borehole": "Скважина 1",
+    "layer": "2",
+    "top": "3,2",
+    "bottom": "7,5",
+    "thickness": "4,3",
+    "unit": "м",
+    "page": 2,
+    "quote": "2 2 3,2 7,5 4,3"
+   },
+   {
+    "borehole": "Скважина 1",
+    "layer": "3",
+    "top": "7,5",
+    "bottom": "12,0",
+    "thickness": "4,5",
+    "unit": "м",
+    "page": 2,
+    "quote": "3 3 7,5 12,0 4,5"
+   },
+   {
+    "borehole": "Скважина 2",
+    "layer": "1",
+    "top": "0,0",
+    "bottom": "3,0",
+    "thickness": "3,0",
+    "unit": "м",
+    "page": 2,
+    "quote": "1 1 0,0 3,0 3,0"
+   },
+   {
+    "borehole": "Скважина 2",
+    "layer": "2",
+    "top": "3,0",
+    "bottom": "7,8",
+    "thickness": "4,2",
+    "unit": "м",
+    "page": 2,
+    "quote": "2 2 3,0 7,8 4,2"
+   },
+   {
+    "borehole": "Скважина 2",
+    "layer": "4",
+    "top": "7,8",
+    "bottom": "12,0",
+    "thickness": "4,2",
+    "unit": "м",
+    "page": 2,
+    "quote": "3 4 7,8 12,0 4,2"
+   }
+  ],
+  "cpt": [],
+  "pile_tables": [],
+  "pile_friction": [],
+  "pile_tips": [],
+  "pile_rows": [],
+  "pile_params": [],
+  "pressures": [],
+  "cohesions": [],
+  "pressure_methods": [],
+  "recommendations": [
+   {
+    "text": "Фундаменты рекомендуется опирать на суглинок тугопластичный ИГЭ-1.",
+    "page": 3
+   }
+  ],
+  "labels": [
+   {
+    "label": "Скважина 1",
+    "page": 2,
+    "quote": "Скважина 1. Абс. отм. устья 124,60 м"
+   },
+   {
+    "label": "Скважина 2",
+    "page": 2,
+    "quote": "Скважина 2. Абс. отм. устья 124,10 м"
+   }
+  ]
+ }
+]

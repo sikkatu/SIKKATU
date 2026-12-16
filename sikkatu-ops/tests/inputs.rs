@@ -265,3 +265,96 @@ fn geology_import_places_th01_and_verify_finds_its_suspect_sample() {
     assert!(line.args.get("data").is_none(), "{}", line.args);
     assert_eq!(model(&p).geology.boreholes.len(), 1);
 }
+
+/// PR 3.9: `geology.read` reads the PDF of a report with the recorded answers of the model
+/// (`tests/geology/pdf/en.replay.json`) into `inputs/geology.draft.json` and a list of
+/// discrepancies; the model does not change, the line names the blob of the PDF and the
+/// two requests; without a model it is `llm-off`, a dry run keeps nothing; the draft,
+/// once the user has placed its boreholes, is what `geology.import` takes, and the draft
+/// is gone after it.
+#[test]
+fn geology_read_writes_a_draft_that_geology_import_takes() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("p");
+    new_project(&p);
+    put(&p, "inputs/geology/en.pdf", "tests/geology/pdf/en.pdf");
+    let before = fs::read(p.join("project.json")).unwrap();
+    let replay = repo().join("tests/geology/pdf/en.replay.json");
+    let read = |llm: &str, dry: bool| {
+        let mut c = call("geology.read", json!({"file": "inputs/geology/en.pdf"}), &p);
+        c.llm = Some(llm.to_string());
+        c.dry_run = dry;
+        dispatch(&c, &agent())
+    };
+    let draft = p.join("inputs/geology.draft.json");
+    let r = read(&format!("replay:{}", replay.display()), true);
+    assert!(r.ok, "{}", r.to_json());
+    assert!(!draft.exists() && !p.join("inputs/blobs").exists());
+    let r = read("off", false);
+    assert_eq!(r.error.as_ref().unwrap().code.as_str(), "llm-off");
+    assert!(!draft.exists());
+
+    let r = read(&format!("replay:{}", replay.display()), false);
+    assert!(r.ok, "{}", r.to_json());
+    let v = r.result.clone().unwrap();
+    assert_eq!(
+        (v["pages"].clone(), v["requests"].clone()),
+        (json!(3), json!(2))
+    );
+    let kinds: Vec<&str> = v["discrepancies"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|d| d["kind"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        kinds,
+        ["pi-mismatch", "assumed-sample-end", "assumed-sample-end"]
+    );
+    assert_eq!(v["flagged"].as_array().unwrap().len(), 2);
+    let text = fs::read_to_string(&draft).unwrap();
+    assert_eq!(
+        v["draft_sha256"],
+        json!(sha256_hex(text.as_bytes()).as_str())
+    );
+    assert_eq!(
+        fs::read(p.join("project.json")).unwrap(),
+        before,
+        "the model stays"
+    );
+    let line = Journal::new(&p).lines().unwrap().pop().unwrap();
+    let pdf = sha256_hex(&fs::read(p.join("inputs/geology/en.pdf")).unwrap());
+    assert_eq!(line.args["blob"], json!(pdf.as_str()));
+    assert_eq!(line.llm.len(), 2);
+    let status = run("project.status", json!({}), &p).result.unwrap();
+    assert_eq!(status["geology_draft"], json!(true));
+
+    // The user says where the boreholes are; the draft goes in, and is gone.
+    let mut f: Value = serde_json::from_str(&text).unwrap();
+    for (i, b) in f["boreholes"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .enumerate()
+    {
+        b["x_mm"] = json!(5000 + 10_000 * i as i64);
+        b["y_mm"] = json!(5000);
+    }
+    fs::write(&draft, serde_json::to_string_pretty(&f).unwrap()).unwrap();
+    let r = run(
+        "geology.import",
+        json!({"file": "inputs/geology.draft.json"}),
+        &p,
+    );
+    assert!(r.ok, "{}", r.to_json());
+    assert_eq!(r.result.as_ref().unwrap()["samples"], json!(8));
+    let m = model(&p);
+    assert_eq!(m.geology.boreholes[0].label.as_deref(), Some("B-1"));
+    assert_eq!(
+        m.geology.boreholes[0].samples[3].pen_mm.map(|x| x.0),
+        Some(102)
+    );
+    assert!(!draft.exists());
+    let status = run("project.status", json!({}), &p).result.unwrap();
+    assert_eq!(status["geology_draft"], json!(false));
+}

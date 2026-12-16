@@ -18,7 +18,7 @@ use crate::ids::*;
 use crate::units::{Deg, Mm, Real, Xy, Xyz};
 
 /// The version of the schema this crate reads and writes.
-pub const SCHEMA_VERSION: &str = "1.3.0";
+pub const SCHEMA_VERSION: &str = "1.4.0";
 
 /// The norm package of a new project.
 pub const DEFAULT_NORM_PACKAGE: &str = "sp-ru";
@@ -122,8 +122,11 @@ pub enum Hemisphere {
 
 // ---------------------------------------------------------------- geology
 
-/// The transfer of the site investigation report (format `sikkatu-geology/2`).
-/// Depths are positive downwards from the borehole's ground level.
+/// The transfer of the site investigation report (format `sikkatu-geology/3`, a
+/// superset of `/2`). Depths are positive downwards from the borehole's ground level.
+/// Schema 1.4 adds what reports of other countries give: the layers or soil elements of
+/// the report with their values, the cone penetration tests and the parameters of piles
+/// by layer; empty, they are left out of the file.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Geology {
@@ -133,6 +136,15 @@ pub struct Geology {
     pub piles: Vec<PileTable>,
     pub shallow: Vec<ShallowTable>,
     pub recommendations: Vec<Recommendation>,
+    /// Schema 1.4.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub layers: Vec<GeoLayer>,
+    /// Schema 1.4.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cpt: Vec<Cpt>,
+    /// Schema 1.4.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pile_params: Vec<PileParam>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -151,6 +163,9 @@ pub struct GeoReport {
 #[serde(deny_unknown_fields)]
 pub struct Borehole {
     pub id: BhId,
+    /// The name the report gives it (`B-1`, `ZK1`), schema 1.4.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lat: Option<Real>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -162,6 +177,9 @@ pub struct Borehole {
     pub gwt_depth_mm: Option<Mm>,
     pub end_mm: Mm,
     pub samples: Vec<Sample>,
+    /// The layers of the report in this borehole, top down (schema 1.4).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub layers: Vec<BhLayer>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub origin: Option<Origin>,
 }
@@ -179,11 +197,143 @@ pub struct Sample {
     /// Penetration of a refusal such as 50/6''.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pen_mm: Option<Mm>,
+    /// A refusal the report marks without its penetration (`R`, `>50`), schema 1.4.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub refusal: bool,
     pub w_pct: Option<Real>,
     pub ll_pct: Option<Real>,
     pub pl_pct: Option<Real>,
     pub gamma_kn_m3: Option<Real>,
     pub uc_pocket_kpa: Option<Real>,
+    /// The unconfined compressive strength of the laboratory, schema 1.4.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub qu_kpa: Option<Real>,
+    pub src: PageRef,
+}
+
+/// A layer or soil element of the report (the engineering-geological element, IGE, of a Russian report, a numbered layer of
+/// a Chinese one), schema 1.4.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GeoLayer {
+    /// The number the report gives it, as printed (`1`, `②`).
+    pub id: String,
+    /// Its name in the report.
+    pub name: String,
+    /// The kind of soil its name says (`data/geology_words.json`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub soil: Option<SoilKind>,
+    pub values: Vec<SoilValue>,
+    pub src: PageRef,
+}
+
+/// One value of a layer in the units of the model.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SoilValue {
+    pub param: LayerParam,
+    pub kind: ValueKind,
+    pub v: Real,
+    pub src: PageRef,
+}
+
+/// What a value of a layer is, and its unit in the model.
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum LayerParam {
+    /// Unit weight, kN/m3 (a density of the report times g).
+    GammaKnM3,
+    WPct,
+    Il,
+    IpPct,
+    /// Void ratio.
+    E,
+    CKpa,
+    PhiDeg,
+    /// Modulus of deformation.
+    EMpa,
+    /// Bearing resistance of the report (`fak`, `R0`).
+    FakKpa,
+    Sr,
+}
+
+/// A normative or a design value of a layer, or a value the report does not name either.
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum ValueKind {
+    Normative,
+    Design,
+    Value,
+}
+
+/// The kind of soil of a layer.
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum SoilKind {
+    Fill,
+    Organic,
+    Clay,
+    /// loam of a Russian report (suglinok), silty clay.
+    Loam,
+    /// sandy loam of a Russian report (supes).
+    SandyLoam,
+    Silt,
+    Sand,
+    Gravel,
+    Rock,
+}
+
+/// A layer of the report in a borehole, schema 1.4.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct BhLayer {
+    /// The `id` of a layer of `geology.layers`.
+    pub layer: String,
+    pub top_mm: Mm,
+    pub bottom_mm: Mm,
+    pub src: PageRef,
+}
+
+/// A cone penetration test, schema 1.4.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Cpt {
+    /// Its name in the report (`CPT-1`).
+    pub id: String,
+    pub points: Vec<CptPoint>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CptPoint {
+    pub depth_mm: Mm,
+    pub qc_mpa: Real,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fs_kpa: Option<Real>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub u2_kpa: Option<Real>,
+    pub src: PageRef,
+}
+
+/// The parameters of a pile by layer, as Chinese reports give them (`qsik` along the
+/// shaft, `qpk` under the tip), schema 1.4. The method of the report is the same as for
+/// a table: friction by layer plus the tip.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PileParam {
+    /// The `id` of a layer of `geology.layers`.
+    pub layer: String,
+    pub install: PileInstall,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub qsik_kpa: Option<Real>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub qpk_kpa: Option<Real>,
     pub src: PageRef,
 }
 

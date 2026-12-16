@@ -35,3 +35,10 @@ Since PR 3.3 `sikkatu-brief` reads and writes sketches with `acadrust` 0.5.5 (MP
 DXF crate of SikkatuCAD, the version the spike S-DXF checked), unchanged and as a separate
 crate, so MPL-2.0 asks nothing of the rest of Sikkatu; `sikkatu-geom` uses `libm` (MIT OR
 Apache-2.0) for the UTM projection.
+
+Since PR 3.9 `sikkatu-brief` reads site investigation reports in PDF with `pdf_oxide`
+0.3.78 (MIT OR Apache-2.0, pure Rust, the version the spike S-GEOPDF of PR 3.8 checked)
+with its feature `rendering`, which draws a scanned page with `tiny-skia` (BSD-3-Clause)
+and finds the fonts of the system with `fontdb` (MIT). Every crate of its tree has a
+licence of the allow-list (some under one branch of a choice, such as MIT of
+"Unlicense OR MIT"); none of them is C code to build.

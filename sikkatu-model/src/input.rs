@@ -113,6 +113,43 @@ pub fn borehole_issues(id: &str, gwt_depth_mm: Option<Mm>, samples: &[Sample]) -
     out
 }
 
+/// The limits a value of a sample of a report keeps (PR 3.9): water content 0 to
+/// 150 %, unit weight 12 to 24 kN/m3, blows 0 to 100 (a refusal is a remark of its own),
+/// liquidity index -1 to 2. A value outside is a mistake of the report or of its reading.
+pub const SAMPLE_LIMITS: [(&str, f64, f64); 4] = [
+    ("w_pct", 0.0, 150.0),
+    ("gamma_kn_m3", 12.0, 24.0),
+    ("n", 0.0, 100.0),
+    ("il", -1.0, 2.0),
+];
+
+/// The values of a sample outside [`SAMPLE_LIMITS`]: the field, the value, its limits. The
+/// blows of a refusal are not judged by the limits.
+pub fn sample_out_of_limits(s: &Sample) -> Vec<(&'static str, f64, f64, f64)> {
+    let refusal = s.refusal || s.pen_mm.is_some();
+    let values = [
+        ("w_pct", s.w_pct.map(|x| x.0)),
+        ("gamma_kn_m3", s.gamma_kn_m3.map(|x| x.0)),
+        ("n", s.n.filter(|_| !refusal).map(f64::from)),
+        ("il", liquidity_index(s)),
+    ];
+    let mut out = Vec::new();
+    for ((field, v), (_, lo, hi)) in values.into_iter().zip(SAMPLE_LIMITS) {
+        if let Some(v) = v {
+            if v < lo || v > hi {
+                out.push((field, v, lo, hi));
+            }
+        }
+    }
+    out
+}
+
+/// Whether a sample starts inside its borehole: at or below the ground and not below
+/// the depth of the borehole (the last SPT drive goes 450 mm under it).
+pub fn sample_inside(s: &Sample, end_mm: Mm) -> bool {
+    s.from_mm.0 >= 0 && s.from_mm.0 <= end_mm.0
+}
+
 /// Hundredths with a decimal comma.
 fn num2(x: f64) -> String {
     format!("{:.2}", (x * 100.0).round() / 100.0).replace('.', ",")
@@ -295,11 +332,13 @@ mod tests {
             uscs: Some("CL".into()),
             n: Some(n),
             pen_mm: None,
+            refusal: false,
             w_pct: Some(Real(w)),
             ll_pct: ll.map(Real),
             pl_pct: pl.map(Real),
             gamma_kn_m3: None,
             uc_pocket_kpa: None,
+            qu_kpa: None,
             src: PageRef {
                 page: 1,
                 quote: None,
@@ -320,6 +359,23 @@ mod tests {
         assert_eq!(codes, ["geology-n-suspect"]);
         assert_eq!(out[0].ids, ["bh-3"]);
         assert!(out[0].message.contains("IL 0,61"), "{}", out[0].message);
+    }
+
+    #[test]
+    fn samples_keep_their_limits_and_their_borehole() {
+        let mut s = sample(1000, 41, 24.5, Some(41.3), Some(20.0));
+        assert!(sample_out_of_limits(&s).is_empty());
+        s.w_pct = Some(Real(160.0));
+        s.gamma_kn_m3 = Some(Real(28.7));
+        s.n = Some(120);
+        let found: Vec<&str> = sample_out_of_limits(&s).iter().map(|x| x.0).collect();
+        // IL (160 - 20) / 21.3 is above 2 as well.
+        assert_eq!(found, ["w_pct", "gamma_kn_m3", "n", "il"]);
+        // The blows of a refusal are a remark of their own.
+        s.refusal = true;
+        assert!(!sample_out_of_limits(&s).iter().any(|x| x.0 == "n"));
+        assert!(sample_inside(&s, Mm(1000)));
+        assert!(!sample_inside(&s, Mm(900)));
     }
 
     #[test]
@@ -367,6 +423,7 @@ mod tests {
         );
         p.geology.boreholes.push(Borehole {
             id: BhId::new(1),
+            label: None,
             lat: None,
             lon: None,
             x_mm: Mm(0),
@@ -375,6 +432,7 @@ mod tests {
             gwt_depth_mm: None,
             end_mm: Mm(6000),
             samples: Vec::new(),
+            layers: Vec::new(),
             origin: None,
         });
         assert!(codes(&p).contains("geology-gwt-missing"));

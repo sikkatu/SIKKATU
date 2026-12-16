@@ -16,7 +16,9 @@
 //!
 //! `mode` (`live` or `off`, `live` by default) is what the file says when neither the call
 //! nor the launch names a mode; `profile` is the profile every task uses until the route of
-//! PR 4.7 (`api` by default). `route` and `budget` belong to PR 4.7 and are only kept. The
+//! PR 4.7 (`api` by default), but for the class `vision` (pictures, PR 3.9): its requests go
+//! to the profile `vision` names, else to `profile`, and that profile must say
+//! `"images": true`. `route` and `budget` belong to PR 4.7 and are only kept. The
 //! key is read from the variable `key_env` or from the file `key_file`, which must lie
 //! outside the project and be readable by its owner only; a profile on this machine may
 //! have no key.
@@ -67,6 +69,9 @@ pub struct Profile {
     /// Seconds for the whole exchange (120 by default).
     #[serde(default)]
     pub timeout_s: Option<u64>,
+    /// The model of the profile reads pictures (PR 3.9).
+    #[serde(default)]
+    pub images: bool,
 }
 
 fn default_profile() -> String {
@@ -82,6 +87,9 @@ pub struct Config {
     #[serde(default = "default_profile")]
     pub profile: String,
     pub profiles: BTreeMap<String, Profile>,
+    /// The profile of the class `vision` (PR 3.9); `profile` when not given.
+    #[serde(default)]
+    pub vision: Option<String>,
     /// PR 4.7.
     #[serde(default)]
     pub route: Option<Value>,
@@ -127,12 +135,29 @@ impl Config {
 
     /// The profile every task uses, with its name.
     pub fn active(&self) -> Result<(&str, &Profile), LlmError> {
+        self.named(&self.profile)
+    }
+
+    fn named(&self, name: &str) -> Result<(&str, &Profile), LlmError> {
         self.profiles
-            .get_key_value(&self.profile)
+            .get_key_value(name)
             .map(|(k, v)| (k.as_str(), v))
-            .ok_or_else(|| {
-                LlmError::unavailable(format!("{LLM_FILE}: no profile {}", self.profile))
-            })
+            .ok_or_else(|| LlmError::unavailable(format!("{LLM_FILE}: no profile {name}")))
+    }
+
+    /// The profile of a task of class `task`, with its name: for `vision` the profile
+    /// `vision` names (else the active one), which must read pictures.
+    pub fn for_task(&self, task: &str) -> Result<(&str, &Profile), LlmError> {
+        if task != crate::record::VISION {
+            return self.active();
+        }
+        let (name, p) = self.named(self.vision.as_deref().unwrap_or(&self.profile))?;
+        if !p.images {
+            return Err(LlmError::unavailable(format!(
+                "{LLM_FILE}: the profile {name} reads no pictures; a scanned page needs a profile with \"images\": true, named in \"vision\""
+            )));
+        }
+        Ok((name, p))
     }
 }
 
@@ -289,5 +314,27 @@ mod tests {
             .unwrap()
             .active()
             .is_err());
+    }
+
+    #[test]
+    fn pictures_go_to_the_profile_that_reads_them() {
+        let c = Config::from_json(
+            r#"{"profile": "local", "vision": "api", "profiles": {
+                "api": {"format": "anthropic", "url": "https://api.anthropic.com", "model": "m", "images": true},
+                "local": {"format": "openai-compatible", "url": "http://127.0.0.1:8080/v1", "model": "small"}}}"#,
+        )
+        .unwrap();
+        assert_eq!(c.for_task("extract").unwrap().0, "local");
+        assert_eq!(c.for_task(crate::VISION).unwrap().0, "api");
+        // Without vision the active profile serves, if it reads pictures.
+        let c = Config::from_json(
+            r#"{"profile": "local", "profiles": {
+                "local": {"format": "openai-compatible", "url": "http://127.0.0.1:8080/v1", "model": "small"}}}"#,
+        )
+        .unwrap();
+        match c.for_task(crate::VISION) {
+            Err(LlmError::Unavailable { reason }) => assert!(reason.contains("images"), "{reason}"),
+            other => panic!("{other:?}"),
+        }
     }
 }
