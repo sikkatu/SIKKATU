@@ -1414,22 +1414,32 @@ mod tests {
         ));
     }
 
+    /// The call ends once it has seen three ticks: the test waits for the ticker, not for
+    /// a sleep that a busy machine outruns (110 ms gave two ticks of 20 ms on CI).
     #[test]
     fn progress_ticks_while_the_call_runs() {
         let (tx, rx) = mpsc::channel();
+        let (tick, ticked) = mpsc::channel();
         let n = with_progress(
             "ops.log",
             Duration::from_millis(20),
-            move |l| tx.send(l).unwrap(),
+            move |l| {
+                tx.send(l).unwrap();
+                let _ = tick.send(());
+            },
             || {
-                thread::sleep(Duration::from_millis(110));
+                for _ in 0..3 {
+                    ticked
+                        .recv_timeout(Duration::from_secs(60))
+                        .expect("a tick within 60 s");
+                }
                 7
             },
         );
         assert_eq!(n, 7);
         let lines: Vec<String> = rx.try_iter().collect();
         assert!(lines.len() >= 3, "{lines:?}");
-        assert!(lines[0].contains("ops.log"));
+        assert!(lines.iter().all(|l| l.contains("ops.log")), "{lines:?}");
     }
 
     #[test]
