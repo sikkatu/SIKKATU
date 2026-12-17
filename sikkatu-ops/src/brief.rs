@@ -3,9 +3,11 @@
 //! `brief.summary`, `brief.confirm` and `site.set`. The work is `sikkatu-brief`'s; here
 //! are the arguments, the model of the call and the codes.
 //!
-//! `brief.parse {text, facts?}` reads one reply of the user: `facts` of an outside agent
-//! when given (the model of Sikkatu is not called), else the model of the call, else
-//! (`--llm off`) the fallback reading of simple briefs. The quotes of every statement
+//! `brief.parse {text, asked?, facts?}` reads one reply of the user: `facts` of an outside
+//! agent when given (the model of Sikkatu is not called), else the model of the call, else
+//! (`--llm off`) the fallback reading of simple briefs. `asked` is what the dialogue told
+//! the user before the reply (PR 3.11): the model reads a short answer ("three") with the
+//! question it answers; it is never a fact itself. The quotes of every statement
 //! are checked against `text` whoever made them; the text is kept in
 //! `inputs/blobs/<sha256>`. A contradiction is `op-failed` with `brief-conflict`, a wrong
 //! answer of the model `op-failed` with `llm-invalid-output`: nothing is written then.
@@ -43,12 +45,20 @@ pub const TEXT_MAX: usize = 4096;
 /// The longest reply of the user to a summary, in characters.
 pub const REPLY_MAX: usize = 1000;
 
-/// `brief.parse {text, facts?}`.
+/// The longest `asked` of `brief.parse`, in bytes: the model reads its last
+/// [`sikkatu_brief::ASKED_MAX`] characters.
+pub const ASKED_BYTES_MAX: usize = 16 * 1024;
+
+/// `brief.parse {text, asked?, facts?}`.
 #[derive(Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct BriefParseArgs {
     /// The user's words, as they said them.
     pub text: String,
+    /// What the user was told before these words: the question a short answer answers
+    /// (PR 3.11). Data for the model, never a fact.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub asked: Option<String>,
     /// What an outside agent read in `text`; then the model of Sikkatu is not called.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub facts: Option<BriefFacts>,
@@ -61,6 +71,13 @@ impl Args for BriefParseArgs {
         }
         if self.text.len() > TEXT_MAX {
             return Err(ArgsError::new("/text", "arg-too-long"));
+        }
+        if self
+            .asked
+            .as_ref()
+            .is_some_and(|a| a.len() > ASKED_BYTES_MAX)
+        {
+            return Err(ArgsError::new("/asked", "arg-too-long"));
         }
         Ok(())
     }
@@ -212,8 +229,9 @@ fn brief_parse(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, 
                 (f, "fallback")
             }
             _ => {
+                let asked = a.asked.as_deref().unwrap_or("");
                 let (req, flags) =
-                    parse_request(model, text).map_err(|e| call_error("brief.parse", e))?;
+                    parse_request(model, text, asked).map_err(|e| call_error("brief.parse", e))?;
                 flagged = flags;
                 let check = |v: &Value| answer_problems(v, text);
                 let s = ctx

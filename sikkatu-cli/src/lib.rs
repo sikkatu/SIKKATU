@@ -1288,6 +1288,12 @@ pub fn run_chat(c: &ChatRequest) -> i32 {
                 if stdin.lock().read_line(&mut line).unwrap_or(0) == 0 || line.trim().is_empty() {
                     break;
                 }
+                // A model on the user's server may take minutes: the user is told it
+                // works (PR 3.11).
+                if interactive {
+                    let _ = writeln!(stdout, "{}", chat_text("waiting", &[]));
+                    let _ = stdout.flush();
+                }
                 match chat.turn(line.trim()) {
                     Ok(lines) => say(&lines, &mut stdout),
                     Err(e) => {

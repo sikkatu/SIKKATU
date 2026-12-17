@@ -24,10 +24,15 @@
 //! have no key.
 //!
 //! What goes with a request depends on the model, not only on the format (PR 3.11):
-//! `send_temperature` (only `openai-compatible` by default: the newer models of the Messages
-//! API and the reasoning models of OpenAI refuse any temperature but their own),
-//! `max_tokens_field` (`openai-compatible` only: `max_completion_tokens` for the API of
-//! OpenAI) and `retries` (repeats after 429, 5xx or a broken connection).
+//! `send_temperature` (no by default: the newer models of the Messages API and the
+//! reasoning models of OpenAI refuse any temperature but their own, and a reasoning model
+//! on a server of the user, decoding greedily at temperature 0, goes round in its thinking
+//! until the token limit), `max_tokens_field` (`openai-compatible` only:
+//! `max_completion_tokens` for the API of OpenAI), `retries` (repeats after 429, 5xx or a
+//! broken connection) and `extra_body`: fields added to the body of every request, such as
+//! the sampling a model asks for (`temperature`, `top_p`) or whether it thinks
+//! (`chat_template_kwargs`, `reasoning_effort`); a field the program sets itself stays the
+//! program's, and fields that change the form of the answer are refused.
 //!
 //! `private_http` lets a profile speak plain `http://` to a server in a private network
 //! (PR 3.11): its address must be an IP of `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`,
@@ -86,12 +91,13 @@ pub struct Profile {
     /// The model of the profile reads pictures (PR 3.9).
     #[serde(default)]
     pub images: bool,
-    /// Whether a request carries the temperature it asks for (PR 3.11): by default only
-    /// `openai-compatible`, whose servers on this machine keep to it. The newer models of
-    /// the Messages API refuse any value but their own (400) under every version of the
-    /// API, as do the reasoning models of OpenAI, so their profiles leave it out; with
-    /// `anthropic_version` `2026-10-21` or later it is never sent. The record keeps the
-    /// temperature of the request either way.
+    /// Whether a request carries the temperature of its template (PR 3.11): no by
+    /// default. The newer models of the Messages API refuse any value but their own (400)
+    /// under every version of the API, as do the reasoning models of OpenAI; a reasoning
+    /// model on a server of the user decodes greedily at temperature 0 and goes round in its
+    /// thinking until the token limit. Without it the server takes the sampling of the
+    /// model, or the one `extra_body` names. With `anthropic_version` `2026-10-21` or later
+    /// it is never sent. The record keeps the temperature of the request either way.
     #[serde(default)]
     pub send_temperature: Option<bool>,
     /// `openai-compatible` only: the field of the token limit, `max_tokens` (by default)
@@ -106,7 +112,29 @@ pub struct Profile {
     /// machine: a server behind WireGuard or another VPN.
     #[serde(default)]
     pub private_http: bool,
+    /// Fields added to the body of every request (PR 3.11): the sampling the model asks
+    /// for (`"top_p": 0.95`), whether it thinks (`"chat_template_kwargs": {"enable_thinking":
+    /// false}`, `"reasoning_effort": "low"`). A field the program sets itself (the model, the
+    /// messages, the token limit, a temperature it sends, a forced schema) stays the
+    /// program's; [`EXTRA_REFUSED`] are refused.
+    #[serde(default)]
+    pub extra_body: Option<serde_json::Map<String, Value>>,
 }
+
+/// Fields `extra_body` may not hold: they change the form of the answer the program reads
+/// (a stream, several answers, calls of tools instead of text).
+pub const EXTRA_REFUSED: [&str; 7] = [
+    "stream",
+    "stream_options",
+    "n",
+    "tools",
+    "tool_choice",
+    "functions",
+    "function_call",
+];
+
+/// The longest `extra_body`, as JSON text, in bytes.
+pub const EXTRA_MAX: usize = 4096;
 
 /// The seconds of one exchange when the profile names none.
 pub const TIMEOUT_S: u64 = 300;
@@ -336,6 +364,16 @@ impl Profile {
         if self.timeout_s == Some(0) {
             return Err("timeout_s is above 0".to_string());
         }
+        if let Some(extra) = &self.extra_body {
+            if let Some(k) = EXTRA_REFUSED.iter().find(|k| extra.contains_key(**k)) {
+                return Err(format!(
+                    "extra_body: {k} changes the form of the answer, it is not taken"
+                ));
+            }
+            if Value::Object(extra.clone()).to_string().len() > EXTRA_MAX {
+                return Err(format!("extra_body is longer than {EXTRA_MAX} bytes"));
+            }
+        }
         Ok(())
     }
 
@@ -347,7 +385,7 @@ impl Profile {
     /// Whether `temperature` goes with a request of this profile.
     pub(crate) fn sends_temperature(&self) -> bool {
         match self.format {
-            Format::OpenAiCompatible => self.send_temperature.unwrap_or(true),
+            Format::OpenAiCompatible => self.send_temperature.unwrap_or(false),
             Format::Messages => {
                 self.send_temperature.unwrap_or(false) && self.version_takes_temperature()
             }
@@ -433,6 +471,34 @@ mod tests {
         }
         let err = check_address("http://8.8.8.8/v1", true).unwrap_err();
         assert!(err.contains("private network"), "{err}");
+    }
+
+    #[test]
+    fn what_a_profile_adds_to_the_body() {
+        let file = |extra: &str| {
+            format!(
+                r#"{{"profiles": {{"api": {{"format": "openai-compatible",
+                    "url": "http://127.0.0.1:8080/v1", "model": "m", "extra_body": {extra}}}}}}}"#
+            )
+        };
+        let c = Config::from_json(&file(
+            r#"{"top_p": 0.95, "chat_template_kwargs": {"enable_thinking": false}}"#,
+        ))
+        .unwrap();
+        let p = c.active().unwrap().1;
+        assert_eq!(p.extra_body.as_ref().unwrap()["top_p"], 0.95);
+        // No temperature by default, for either format.
+        assert!(!p.sends_temperature());
+        for refused in EXTRA_REFUSED {
+            let err = Config::from_json(&file(&format!(r#"{{"{refused}": true}}"#)))
+                .unwrap_err()
+                .to_string();
+            assert!(err.contains(&format!("extra_body: {refused} ")), "{err}");
+        }
+        let long = format!(r#"{{"x": "{}"}}"#, "a".repeat(EXTRA_MAX));
+        let err = Config::from_json(&file(&long)).unwrap_err().to_string();
+        assert!(err.contains("longer than"), "{err}");
+        assert!(Config::from_json(&file("[1]")).is_err());
     }
 
     #[test]

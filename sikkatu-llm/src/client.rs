@@ -485,6 +485,10 @@ fn wire(
             format!("{base}/chat/completions")
         }
     };
+    // What the profile adds: a field the program set stays the program's.
+    for (k, v) in profile.extra_body.iter().flatten() {
+        body.entry(k.clone()).or_insert_with(|| v.clone());
+    }
     (url, headers, Value::Object(body).to_string())
 }
 
@@ -859,8 +863,10 @@ impl LlmClient {
                     self.count(&key, Some(&model));
                     return self.append(record);
                 }
-                // The cache: an answer at temperature 0 of the same model that finished
-                // and passes its checks (PR 3.11: a wrong answer is asked again).
+                // The cache: a request at temperature 0 wants one reading of the same
+                // words, so an answer of the same model that finished and passes its checks
+                // serves again (PR 3.11: a wrong answer is asked again), whether the
+                // temperature went with it or the server sampled as the model asks.
                 if req.temperature == 0.0 {
                     let usable = |r: &Record| r.stop.is_none() && take(r);
                     if let Some(hit) = self.serve(&key, Some(&model), false, &usable) {

@@ -552,7 +552,8 @@ fn live_bodies_follow_the_profile() {
     );
     assert_eq!(body["max_completion_tokens"], 2000);
     assert_eq!(body["response_format"]["type"], "json_schema");
-    // A server on this machine keeps both, as before.
+    // A server on this machine: no temperature by default (a reasoning model decoding
+    // greedily goes round in its thinking), the limit as max_tokens.
     let server = Server::start(vec![openai(&good())]);
     let root = with_profile(
         &d.path().join("e"),
@@ -565,10 +566,54 @@ fn live_bodies_follow_the_profile() {
         .complete(&request(1, WORDS))
         .unwrap();
     let body = body_of(&server, 0);
-    assert_eq!(
-        (body["temperature"].clone(), body["max_tokens"].clone()),
-        (json!(0.0), json!(2000))
+    assert!(body.get("temperature").is_none(), "{body}");
+    assert_eq!(body["max_tokens"], 2000);
+    // The temperature of the template when the profile asks for it.
+    let server = Server::start(vec![openai(&good())]);
+    let root = with_profile(
+        &d.path().join("e2"),
+        "openai-compatible",
+        &format!("{}/v1", server.url()),
+        json!({"send_temperature": true}),
     );
+    LlmClient::new(Mode::Live, &root)
+        .unwrap()
+        .complete(&request(1, WORDS))
+        .unwrap();
+    assert_eq!(body_of(&server, 0)["temperature"], 0.0);
+    // What the profile adds: the sampling and the thinking of its model; a field the
+    // program sets stays the program's.
+    let server = Server::start(vec![openai(&good()), openai(&good())]);
+    let extra = json!({"temperature": 1.0, "top_p": 0.95, "model": "other",
+                       "max_tokens": 5, "messages": [],
+                       "chat_template_kwargs": {"enable_thinking": false}});
+    let root = with_profile(
+        &d.path().join("e3"),
+        "openai-compatible",
+        &format!("{}/v1", server.url()),
+        json!({"extra_body": extra}),
+    );
+    let mut c = LlmClient::new(Mode::Live, &root).unwrap();
+    c.complete(&request(1, WORDS)).unwrap();
+    let body = body_of(&server, 0);
+    assert_eq!(body["temperature"], 1.0);
+    assert_eq!(body["top_p"], 0.95);
+    assert_eq!(body["chat_template_kwargs"]["enable_thinking"], false);
+    assert_ne!(body["model"], "other");
+    assert_eq!(body["max_tokens"], 2000);
+    assert!(!body["messages"].as_array().unwrap().is_empty(), "{body}");
+    // A temperature the program sends is the program's.
+    let root2 = with_profile(
+        &d.path().join("e4"),
+        "openai-compatible",
+        &format!("{}/v1", server.url()),
+        json!({"extra_body": {"temperature": 1.0}, "send_temperature": true}),
+    );
+    LlmClient::new(Mode::Live, &root2)
+        .unwrap()
+        .complete(&request(1, WORDS))
+        .unwrap();
+    assert_eq!(body_of(&server, 1)["temperature"], 0.0);
     // A schema with a free object cannot be forced on anthropic: it goes without
     // output_config and the answer is checked all the same.
     #[derive(Debug, Deserialize, JsonSchema)]

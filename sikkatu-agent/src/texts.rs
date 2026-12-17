@@ -68,6 +68,7 @@ mod tests {
             "call_refused",
             "call_skipped",
             "why_words_read",
+            "waiting",
             "why_refine_stopped",
             "why_args",
             "turn_recovered",

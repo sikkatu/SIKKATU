@@ -8,7 +8,8 @@
 //!    `brief.parse` as they are, as a call of the user: the model never retells them;
 //!    after the confirmation they go there too when the reading without a model finds
 //!    that they change the summary of the brief (a dry run, PR 3.11), whatever the model
-//!    does with them;
+//!    does with them. What the dialogue told the user last goes with them as `asked`
+//!    (PR 3.11): a short answer ("three") is read as the answer to its question;
 //! 2. the context is read through `dispatch`: `project.status`, `brief.summary`,
 //!    `model.summary`; outside text in it is cleaned and goes as blocks of data, and the
 //!    location of the plot never goes ([`crate::private`], PR 3.11);
@@ -80,7 +81,36 @@ pub const PLAN_CHANGING: [&str; 4] = [
 ];
 
 /// Arguments the dialogue fills itself; the model does not see them.
-const HIDDEN: [(&str, &str); 2] = [("brief.parse", "facts"), ("plan.apply", "blob")];
+const HIDDEN: [(&str, &str); 3] = [
+    ("brief.parse", "facts"),
+    ("brief.parse", "asked"),
+    ("plan.apply", "blob"),
+];
+
+/// How the line of a call begins (`chat.call_*` of `data/messages_ru.json`): such lines
+/// are not part of what the dialogue told the user.
+const CALL_MARK: &str = "\u{2192} ";
+
+/// What the dialogue told the user in its last reply (PR 3.11): its words, the summary and
+/// the questions it showed, without the lines of its calls; empty before the first reply.
+/// `brief.parse` reads the next words with it, so "three" after "How many bedrooms?" is
+/// three bedrooms.
+pub fn last_told(session: &Session) -> String {
+    session
+        .entries()
+        .iter()
+        .rev()
+        .find_map(|e| match e {
+            Entry::Agent { text, .. } => Some(
+                text.lines()
+                    .filter(|l| !l.starts_with(CALL_MARK))
+                    .collect::<Vec<_>>()
+                    .join("\n"),
+            ),
+            Entry::User { .. } => None,
+        })
+        .unwrap_or_default()
+}
 
 /// Operations that are not tools of the dialogue: the dialogue reads them itself.
 const NOT_TOOLS: [&str; 1] = ["project.status"];
@@ -506,6 +536,7 @@ impl<'a> Chat<'a> {
         &self,
         c: &StepCall,
         words: &str,
+        asked: &str,
         words_read: bool,
         refine_stopped: bool,
         shown: Option<&str>,
@@ -521,6 +552,9 @@ impl<'a> Chat<'a> {
             "brief.parse" if words_read => return Err(text("why_words_read", &[])),
             "brief.parse" => {
                 args.insert("text".into(), Value::from(words));
+                if !asked.is_empty() {
+                    args.insert("asked".into(), Value::from(asked));
+                }
             }
             "brief.confirm" => {
                 args.insert(
@@ -668,6 +702,7 @@ impl<'a> Chat<'a> {
             text("shown", &[("list", &shown.join(", "))])
         });
         let shown_before = self.session.shown_summary().map(str::to_string);
+        let asked = last_told(&self.session);
         self.session
             .append(Entry::User {
                 n,
@@ -686,6 +721,7 @@ impl<'a> Chat<'a> {
         let keys_before = self.client.keys().len();
         let outcome = self.steps(
             words,
+            &asked,
             history,
             shown_before.as_deref(),
             &mut out,
@@ -743,6 +779,7 @@ impl<'a> Chat<'a> {
     fn steps(
         &mut self,
         words: &str,
+        asked: &str,
         history: Vec<Message>,
         shown_before: Option<&str>,
         out: &mut Vec<String>,
@@ -775,8 +812,12 @@ impl<'a> Chat<'a> {
             .map(str::to_string);
         let mut first_results = Vec::new();
         if words_read {
+            let mut args = json!({"text": words});
+            if !asked.is_empty() {
+                args["asked"] = Value::from(asked);
+            }
             let r = dispatch(
-                &self.call("brief.parse", json!({"text": words}), None),
+                &self.call("brief.parse", args, None),
                 &self.env(Actor::User),
             );
             out.push(call_line(&r));
@@ -855,6 +896,7 @@ impl<'a> Chat<'a> {
                 let args = match self.prepare(
                     c,
                     words,
+                    asked,
                     words_read,
                     refine_stop.is_some(),
                     shown_hash.as_deref(),
@@ -1526,5 +1568,53 @@ pub(crate) mod tests {
             out.iter().any(|l| l.contains(sikkatu_llm::UNVERIFIED)),
             "{out:?}"
         );
+    }
+
+    /// The words of a turn go to brief.parse with what the dialogue told the user before
+    /// them, without the lines of its calls: "three" after "How many bedrooms?" (PR 3.11).
+    /// The model of the dialogue does not see the argument: the dialogue fills it.
+    #[test]
+    fn a_short_answer_is_read_with_the_question_before_it() {
+        let d = tempfile::tempdir().unwrap();
+        let root = d.path().join("c03");
+        let (mut chat, _) = scripted_chat(
+            &root,
+            vec![
+                step(json!({"say": "Two storeys. How many bedrooms?"})),
+                step(json!({"say": "Three bedrooms."})),
+            ],
+        );
+        assert_eq!(last_told(chat.session()), "");
+        chat.turn("Two storeys.").unwrap();
+        chat.turn("Three.").unwrap();
+        let lines = sikkatu_ops::Journal::new(&root).lines().unwrap();
+        let parses: Vec<_> = lines.iter().filter(|l| l.op == "brief.parse").collect();
+        assert_eq!(parses.len(), 2);
+        assert!(
+            parses[0].args.get("asked").is_none(),
+            "{:?}",
+            parses[0].args
+        );
+        assert_eq!(
+            parses[1].args["asked"],
+            "Sikkatu: Two storeys. How many bedrooms?"
+        );
+        assert_eq!(last_told(chat.session()), "Sikkatu: Three bedrooms.");
+        let status = chat.read_result("project.status").unwrap();
+        let tools = tools_text(&status);
+        let parse = tools
+            .lines()
+            .find(|l| l.starts_with("- brief.parse "))
+            .unwrap();
+        assert!(parse.ends_with(" Args: {text: string}"), "{parse}");
+    }
+
+    /// The lines of calls begin with the mark [`last_told`] leaves out.
+    #[test]
+    fn the_lines_of_calls_begin_with_their_mark() {
+        let params = [("op", "x"), ("seq", "1"), ("message", "m"), ("why", "w")];
+        for key in ["call_ok", "call_ok_no_seq", "call_refused", "call_skipped"] {
+            assert!(text(key, &params).starts_with(CALL_MARK), "{key}");
+        }
     }
 }
