@@ -18,8 +18,9 @@
 //!   `openai-compatible`). The key comes from an environment variable or from a file
 //!   outside the project that only its owner can read; it is sent in a header and nowhere
 //!   else, and no record, error or file of the project holds it.
-//! * Addresses: `https://` to the host of a profile, `http://` only to this machine, no
-//!   redirects ([`check_address`]).
+//! * Addresses: `https://` to the host of a profile, `http://` only to this machine or,
+//!   when the profile says `private_http`, to an IP of a private network; no redirects
+//!   ([`check_address`]).
 //! * [`guard`]: outside text reaches the model only cleaned and inside a block of data;
 //!   the numbers with units of an answer are found for the mark of what is not verified.
 //!
@@ -35,7 +36,9 @@
 //!   growing pause or the `retry-after` of the profile; the cache of `live` serves no answer
 //!   that failed its checks or stopped short; `llm.jsonl` is appended under its own lock and
 //!   a torn last line is set aside into `llm.jsonl.torn`; the answers of a journal line are
-//!   kept with its number, so its repeat takes those answers.
+//!   kept with its number, so its repeat takes those answers. A server that forces a schema
+//!   does not show it to the model, so a template names the fields of its answer itself
+//!   ([`fields_in_words`]); the thinking a server leaves in the text is not read.
 //!
 //! This is the only crate that talks to the network. The choice of a profile per class
 //! of task and the token budget come with PR 4.7.
@@ -63,5 +66,8 @@ pub use record::{
     canonical, sha256_hex, Image, Message, Record, RecordRequest, RecordResponse, Request, Role,
     Usage, STOP_LENGTH, STOP_REFUSAL, VISION,
 };
-pub use structured::{find_quote, parse_tolerant, quote_problems, schema_of, Structured};
+pub use structured::{
+    fields_in_words, find_quote, parse_tolerant, quote_problems, schema_of, type_in_words,
+    Structured,
+};
 pub use transport::{Failure, Reply, Transport, UreqTransport};

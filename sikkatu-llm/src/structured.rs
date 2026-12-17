@@ -15,6 +15,9 @@ pub struct Structured<T> {
     pub attempt: u8,
 }
 
+/// The end of the thinking of a reasoning model in the text of its answer.
+const THINK_END: &str = "</think>";
+
 /// The JSON schema of `T`, as `schemars` writes it.
 pub fn schema_of<T: schemars::JsonSchema>() -> Value {
     serde_json::to_value(schemars::schema_for!(T)).expect("a schema serialises")
@@ -50,9 +53,15 @@ fn balanced_end(s: &str, start: usize) -> Option<usize> {
 }
 
 /// The JSON of an answer, read with tolerance: the whole text, else a fenced block
-/// (` ```json ` or ` ``` `), else the first balanced object in the text.
+/// (` ```json ` or ` ``` `), else the first balanced object in the text. The thinking of a
+/// reasoning model that a server leaves in the text (`<think>...</think>` before the
+/// answer, PR 3.11) is not read: only what follows its end.
 pub fn parse_tolerant(text: &str) -> Result<Value, Problem> {
-    let t = text.trim();
+    let t = match text.rfind(THINK_END) {
+        Some(i) => &text[i + THINK_END.len()..],
+        None => text,
+    };
+    let t = t.trim();
     if let Ok(v) = serde_json::from_str::<Value>(t) {
         return Ok(v);
     }
@@ -93,6 +102,102 @@ pub(crate) fn schema_problems(schema: &Value, instance: &Value) -> Vec<Problem> 
         .iter_errors(instance)
         .map(|e| Problem::new(e.instance_path().to_string(), e.to_string()))
         .collect()
+}
+
+/// The type of a schema in a few words, as a template shows it to the model:
+/// `integer`, `[string]`, `a|b` for a few allowed values, `{a: integer, b?: string}` (`?`:
+/// the field may be left out). A server that forces a schema does not show it to the model
+/// (PR 3.11), so the template names the fields itself.
+pub fn type_in_words(root: &Value, s: &Value) -> String {
+    type_of(root, s, 0)
+}
+
+/// The fields of the object schema `s` in a few words, `hidden` left out:
+/// `a: integer, b?: string`.
+pub fn fields_in_words(root: &Value, s: &Value, hidden: &[&str]) -> String {
+    fields(root, s, 0, hidden)
+}
+
+/// How deep [`type_of`] follows a schema: a schema that refers to itself ends there.
+const WORDS_DEPTH: u32 = 16;
+
+fn type_of(root: &Value, s: &Value, depth: u32) -> String {
+    if depth > WORDS_DEPTH {
+        return "object".to_string();
+    }
+    if let Some(r) = s.get("$ref").and_then(Value::as_str) {
+        let name = r.trim_start_matches("#/$defs/");
+        return match root.get("$defs").and_then(|d| d.get(name)) {
+            Some(d) => type_of(root, d, depth + 1),
+            None => name.to_string(),
+        };
+    }
+    for key in ["anyOf", "oneOf"] {
+        if let Some(list) = s.get(key).and_then(Value::as_array) {
+            let parts: Vec<String> = list
+                .iter()
+                .filter(|b| b.get("type").and_then(Value::as_str) != Some("null"))
+                .map(|b| type_of(root, b, depth + 1))
+                .collect();
+            return parts.join("|");
+        }
+    }
+    if let Some(values) = s.get("enum").and_then(Value::as_array) {
+        let names: Vec<String> = values
+            .iter()
+            .filter_map(Value::as_str)
+            .map(str::to_string)
+            .collect();
+        if !names.is_empty() && names.len() <= 8 {
+            return names.join("|");
+        }
+        return "string".to_string();
+    }
+    let ty = match s.get("type") {
+        Some(Value::String(t)) => t.clone(),
+        Some(Value::Array(ts)) => ts
+            .iter()
+            .filter_map(Value::as_str)
+            .find(|t| *t != "null")
+            .unwrap_or("object")
+            .to_string(),
+        _ => "object".to_string(),
+    };
+    match ty.as_str() {
+        "array" => match s.get("items") {
+            Some(items) => format!("[{}]", type_of(root, items, depth + 1)),
+            None => "[]".to_string(),
+        },
+        "object" => match s.get("properties").and_then(Value::as_object) {
+            Some(_) => format!("{{{}}}", fields(root, s, depth + 1, &[])),
+            None => "object".to_string(),
+        },
+        other => other.to_string(),
+    }
+}
+
+fn fields(root: &Value, s: &Value, depth: u32, hidden: &[&str]) -> String {
+    let required: Vec<&str> = s["required"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
+    s["properties"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter(|(name, _)| !hidden.contains(&name.as_str()))
+        .map(|(name, p)| {
+            let opt = if required.contains(&name.as_str()) {
+                ""
+            } else {
+                "?"
+            };
+            format!("{name}{opt}: {}", type_of(root, p, depth))
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// Lower case and no white space: how quotes are compared.
@@ -177,6 +282,53 @@ mod tests {
         );
         assert!(parse_tolerant("no json here").is_err());
         assert!(parse_tolerant("{\"a\": ").is_err());
+    }
+
+    #[test]
+    fn thinking_left_in_the_text_is_not_read() {
+        // A brace in the thinking would be the first balanced object.
+        let text = "<think>The user wants {\"floors\": 2}? No: levels_count.</think>\n{\"levels_count\": 2}";
+        assert_eq!(parse_tolerant(text).unwrap(), json!({"levels_count": 2}));
+        assert_eq!(
+            parse_tolerant("<think>a</think><think>b {\"x\": 1}</think> ```json\n{\"y\": 2}\n```")
+                .unwrap(),
+            json!({"y": 2})
+        );
+        assert!(parse_tolerant("<think>{\"x\": 1}</think>").is_err());
+    }
+
+    #[test]
+    fn a_schema_in_words() {
+        let s = json!({
+            "type": "object", "required": ["a"],
+            "properties": {
+                "a": {"type": "integer"},
+                "b": {"type": ["string", "null"]},
+                "c": {"type": "array", "items": {"$ref": "#/$defs/C"}},
+                "d": {"enum": ["x", "y"]}
+            },
+            "$defs": {"C": {"type": "object", "required": ["k"],
+                            "properties": {"k": {"type": "number"}, "q": {"type": "boolean"}}}}
+        });
+        assert_eq!(
+            fields_in_words(&s, &s, &[]),
+            "a: integer, b?: string, c?: [{k: number, q?: boolean}], d?: x|y"
+        );
+        assert_eq!(fields_in_words(&s, &s, &["b", "c"]), "a: integer, d?: x|y");
+        assert_eq!(
+            type_in_words(&s, &s["properties"]["c"]),
+            "[{k: number, q?: boolean}]"
+        );
+        // A schema that refers to itself ends at the depth of the words.
+        let r = json!({"$ref": "#/$defs/N", "$defs": {"N": {"type": "object", "properties": {
+            "next": {"$ref": "#/$defs/N"}}}}});
+        let w = type_in_words(&r, &r);
+        assert!(w.starts_with("{next?: {next?: "), "start {w:?}");
+        assert!(
+            w.contains("{next?: object}") && w.ends_with("}}"),
+            "end {w:?}"
+        );
+        assert!(w.matches("next").count() <= WORDS_DEPTH as usize, "{w}");
     }
 
     #[test]

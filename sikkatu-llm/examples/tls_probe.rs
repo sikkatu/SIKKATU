@@ -10,7 +10,7 @@ fn main() {
     let url = std::env::args()
         .nth(1)
         .unwrap_or_else(|| "https://api.anthropic.com/v1/messages".to_string());
-    if let Err(why) = check_address(&url) {
+    if let Err(why) = check_address(&url, false) {
         eprintln!("tls_probe: {why}");
         std::process::exit(2);
     }

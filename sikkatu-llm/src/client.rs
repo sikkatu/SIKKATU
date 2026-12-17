@@ -872,7 +872,7 @@ impl LlmClient {
                     return Err(LlmError::unavailable(why.clone()));
                 }
                 let secret = profile.key(&self.project)?;
-                check_address(&profile.url).map_err(LlmError::unavailable)?;
+                check_address(&profile.url, profile.private_http).map_err(LlmError::unavailable)?;
                 let (url, headers, body) = wire(profile, secret.as_deref(), req);
                 let reply = self.exchange(profile, &url, &headers, &body, secret.as_deref())?;
                 let (text, usage, stop) = read_answer(profile.format, &reply.body)
@@ -955,9 +955,18 @@ impl LlmClient {
                     };
                     (self.pause)(wait);
                 }
+                Err(f) if f.timeout => {
+                    // The words of the transport ("timeout: global") do not say which
+                    // time ran out.
+                    return Err(LlmError::unavailable(format!(
+                        "no answer in {} s (timeout_s of the profile){}",
+                        profile.timeout_s(),
+                        tries(n)
+                    )));
+                }
                 Err(f) => {
                     let why = scrub(&format!("{}{}", f.message, tries(n)), secret);
-                    if last || f.timeout {
+                    if last {
                         return Err(LlmError::unavailable(why));
                     }
                     (self.pause)(backoff(n));

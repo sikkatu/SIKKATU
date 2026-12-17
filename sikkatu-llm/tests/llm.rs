@@ -369,6 +369,22 @@ fn egress_whitelist() {
             other => panic!("{url}: {other:?}"),
         }
     }
+    // A profile that says private_http may speak plain http to an IP of a private network
+    // (a server behind WireGuard), still not to a name.
+    let private = |dir: &str, url: &str| {
+        let root = d.path().join(dir);
+        let llm = json!({"profiles": {"api": {"format": "openai-compatible", "url": url,
+                                              "model": "m", "private_http": true}}});
+        write_mode(&root.join("inputs/local/llm.json"), &llm.to_string(), 0o600);
+        LlmClient::new(Mode::Live, &root)
+    };
+    assert!(private("vpn", "http://192.168.1.20:8080/v1").is_ok());
+    match private("name", "http://gpu.lan:8080/v1") {
+        Err(LlmError::Unavailable { reason }) => {
+            assert!(reason.contains("private network"), "{reason}")
+        }
+        other => panic!("{other:?}"),
+    }
     // A redirect to another host is not followed.
     let server = Server::start(vec![Reply {
         status: 302,
@@ -684,7 +700,12 @@ fn requests_go_again_after_a_pause() {
         json!({"timeout_s": 1}),
     );
     let (mut c, pauses) = pausing(&root);
-    assert!(c.complete(&request(1, WORDS)).is_err());
+    match c.complete(&request(1, WORDS)) {
+        Err(LlmError::Unavailable { reason }) => {
+            assert_eq!(reason, "no answer in 1 s (timeout_s of the profile)")
+        }
+        other => panic!("{other:?}"),
+    }
     assert_eq!(pauses.lock().unwrap().len(), 0);
 }
 

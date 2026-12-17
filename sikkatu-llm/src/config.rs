@@ -28,6 +28,12 @@
 //! API and the reasoning models of OpenAI refuse any temperature but their own),
 //! `max_tokens_field` (`openai-compatible` only: `max_completion_tokens` for the API of
 //! OpenAI) and `retries` (repeats after 429, 5xx or a broken connection).
+//!
+//! `private_http` lets a profile speak plain `http://` to a server in a private network
+//! (PR 3.11): its address must be an IP of `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`,
+//! `100.64.0.0/10` or `fc00::/7`, never a name. The key goes in clear on that network, so
+//! it is for a network that is encrypted itself (WireGuard, another VPN) or one the user
+//! keeps alone.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -56,7 +62,8 @@ pub enum Format {
 #[serde(deny_unknown_fields)]
 pub struct Profile {
     pub format: Format,
-    /// The base address: `https://...`, or `http://` on this machine.
+    /// The base address: `https://...`, or `http://` on this machine (or in a private
+    /// network with `private_http`).
     pub url: String,
     pub model: String,
     /// The environment variable that holds the key.
@@ -95,6 +102,10 @@ pub struct Profile {
     /// ([`RETRIES`] by default, at most [`RETRIES_MAX`]); not after a timeout.
     #[serde(default)]
     pub retries: Option<u32>,
+    /// Plain `http://` also to an IP of a private network (PR 3.11), not only to this
+    /// machine: a server behind WireGuard or another VPN.
+    #[serde(default)]
+    pub private_http: bool,
 }
 
 /// The seconds of one exchange when the profile names none.
@@ -165,7 +176,7 @@ impl Config {
             }
         }
         for (name, p) in &c.profiles {
-            check_address(&p.url).map_err(|why| {
+            check_address(&p.url, p.private_http).map_err(|why| {
                 LlmError::unavailable(format!("{LLM_FILE}: profile {name}: {why}"))
             })?;
             p.check().map_err(|why| {
@@ -213,8 +224,9 @@ impl Config {
 }
 
 /// Whether requests may go to `url`: `https://` to any host, `http://` only to this
-/// machine (`127.0.0.1`, `[::1]`, `localhost`); no user name or password in the address.
-pub fn check_address(url: &str) -> Result<(), String> {
+/// machine (`127.0.0.1`, `[::1]`, `localhost`) or, when `private_http`, to an IP of a
+/// private network; no user name or password in the address.
+pub fn check_address(url: &str, private_http: bool) -> Result<(), String> {
     let (scheme, rest) = url
         .split_once("://")
         .ok_or_else(|| "the address has no scheme".to_string())?;
@@ -233,8 +245,26 @@ pub fn check_address(url: &str) -> Result<(), String> {
     match scheme {
         "https" => Ok(()),
         "http" if matches!(host, "127.0.0.1" | "::1" | "localhost") => Ok(()),
+        "http" if private_http && is_private_ip(host) => Ok(()),
+        "http" if private_http => Err(format!(
+            "plain http only to this machine or an IP of a private network, not to {host}"
+        )),
         "http" => Err(format!("plain http only to this machine, not to {host}")),
         other => Err(format!("the scheme {other} is not allowed")),
+    }
+}
+
+/// Whether `host` is the IP of a private network: `10.0.0.0/8`, `172.16.0.0/12`,
+/// `192.168.0.0/16`, the shared space `100.64.0.0/10` (Tailscale and other VPNs) or the
+/// unique local `fc00::/7`. Not a name, which could resolve anywhere, and not link-local.
+pub fn is_private_ip(host: &str) -> bool {
+    match host.parse::<std::net::IpAddr>() {
+        Ok(std::net::IpAddr::V4(ip)) => {
+            let [a, b, ..] = ip.octets();
+            ip.is_private() || (a == 100 && (64..128).contains(&b))
+        }
+        Ok(std::net::IpAddr::V6(ip)) => ip.segments()[0] & 0xfe00 == 0xfc00,
+        Err(_) => false,
     }
 }
 
@@ -360,7 +390,8 @@ mod tests {
             "http://localhost/v1",
             "http://[::1]:9000",
         ] {
-            assert_eq!(check_address(ok), Ok(()), "{ok}");
+            assert_eq!(check_address(ok, false), Ok(()), "{ok}");
+            assert_eq!(check_address(ok, true), Ok(()), "{ok}");
         }
         for bad in [
             "http://example.org/v1",
@@ -370,8 +401,59 @@ mod tests {
             "example.org",
             "https:///v1",
         ] {
-            assert!(check_address(bad).is_err(), "{bad}");
+            assert!(check_address(bad, false).is_err(), "{bad}");
         }
+        // A private network: plain http to its IPs only with private_http, never to a
+        // name, a public IP, a link-local one or with a user name.
+        for private in [
+            "http://192.168.220.2:30007/v1",
+            "http://10.1.2.3/v1",
+            "http://172.16.0.1:8000/v1",
+            "http://172.31.255.254/v1",
+            "http://100.64.0.7:8080/v1",
+            "http://100.127.1.1/v1",
+            "http://[fd12:3456::1]:8000/v1",
+        ] {
+            assert!(check_address(private, false).is_err(), "{private}");
+            assert_eq!(check_address(private, true), Ok(()), "{private}");
+        }
+        for bad in [
+            "http://example.org/v1",
+            "http://server.lan:8000/v1",
+            "http://8.8.8.8/v1",
+            "http://172.32.0.1/v1",
+            "http://100.128.0.1/v1",
+            "http://169.254.169.254/v1",
+            "http://[fe80::1]/v1",
+            "http://[2001:db8::1]/v1",
+            "http://user:pw@192.168.1.5/v1",
+            "ftp://192.168.1.5",
+        ] {
+            assert!(check_address(bad, true).is_err(), "{bad}");
+        }
+        let err = check_address("http://8.8.8.8/v1", true).unwrap_err();
+        assert!(err.contains("private network"), "{err}");
+    }
+
+    #[test]
+    fn a_private_network_is_named_by_the_profile() {
+        let file = |extra: &str| {
+            format!(
+                r#"{{"profiles": {{"api": {{"format": "openai-compatible",
+                    "url": "http://192.168.220.2:30007/v1", "model": "mimo-pro"{extra}}}}}}}"#
+            )
+        };
+        let err = Config::from_json(&file("")).unwrap_err().to_string();
+        assert!(err.contains("plain http only to this machine"), "{err}");
+        let c = Config::from_json(&file(r#", "private_http": true"#)).unwrap();
+        assert!(c.active().unwrap().1.private_http);
+        let err = Config::from_json(
+            r#"{"profiles": {"api": {"format": "openai-compatible", "url": "http://gpu.lan/v1",
+                "model": "m", "private_http": true}}}"#,
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(err.contains("private network, not to gpu.lan"), "{err}");
     }
 
     #[test]

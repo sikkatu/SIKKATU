@@ -39,7 +39,7 @@ use std::path::{Path, PathBuf};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
-use sikkatu_llm::{LlmClient, LlmError, Message, Problem, Prompt, Request};
+use sikkatu_llm::{fields_in_words, LlmClient, LlmError, Message, Problem, Prompt, Request};
 use sikkatu_model::{Timestamp, Uuid};
 use sikkatu_ops::{
     dispatch, op_description, Actor, Call, CallCode, Channel, Env, LlmMode, Registry, Reply,
@@ -273,86 +273,6 @@ fn result_value(r: &Reply) -> Value {
     }
 }
 
-/// The type of a schema in a few words: `integer`, `[string]`, `{a: integer, b?: string}`.
-fn type_of(root: &Value, s: &Value, depth: u32) -> String {
-    if depth > 8 {
-        return "object".to_string();
-    }
-    if let Some(r) = s.get("$ref").and_then(Value::as_str) {
-        let name = r.trim_start_matches("#/$defs/");
-        return match root.get("$defs").and_then(|d| d.get(name)) {
-            Some(d) => type_of(root, d, depth + 1),
-            None => name.to_string(),
-        };
-    }
-    for key in ["anyOf", "oneOf"] {
-        if let Some(list) = s.get(key).and_then(Value::as_array) {
-            let parts: Vec<String> = list
-                .iter()
-                .filter(|b| b.get("type").and_then(Value::as_str) != Some("null"))
-                .map(|b| type_of(root, b, depth + 1))
-                .collect();
-            return parts.join("|");
-        }
-    }
-    if let Some(values) = s.get("enum").and_then(Value::as_array) {
-        let names: Vec<String> = values
-            .iter()
-            .filter_map(Value::as_str)
-            .map(str::to_string)
-            .collect();
-        if !names.is_empty() && names.len() <= 8 {
-            return names.join("|");
-        }
-        return "string".to_string();
-    }
-    let ty = match s.get("type") {
-        Some(Value::String(t)) => t.clone(),
-        Some(Value::Array(ts)) => ts
-            .iter()
-            .filter_map(Value::as_str)
-            .find(|t| *t != "null")
-            .unwrap_or("object")
-            .to_string(),
-        _ => "object".to_string(),
-    };
-    match ty.as_str() {
-        "array" => match s.get("items") {
-            Some(items) => format!("[{}]", type_of(root, items, depth + 1)),
-            None => "[]".to_string(),
-        },
-        "object" => match s.get("properties").and_then(Value::as_object) {
-            Some(_) => format!("{{{}}}", fields(root, s, depth + 1, &[])),
-            None => "object".to_string(),
-        },
-        other => other.to_string(),
-    }
-}
-
-fn fields(root: &Value, s: &Value, depth: u32, hidden: &[&str]) -> String {
-    let required: Vec<&str> = s["required"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(Value::as_str)
-        .collect();
-    s["properties"]
-        .as_object()
-        .into_iter()
-        .flatten()
-        .filter(|(name, _)| !hidden.contains(&name.as_str()))
-        .map(|(name, p)| {
-            let opt = if required.contains(&name.as_str()) {
-                ""
-            } else {
-                "?"
-            };
-            format!("{name}{opt}: {}", type_of(root, p, depth))
-        })
-        .collect::<Vec<_>>()
-        .join(", ")
-}
-
 /// The tools of the stage: the operations the gates of the checks let through now, open
 /// to the agent, with what they do, their effect and their arguments.
 pub fn tools_text(status: &Value) -> String {
@@ -374,7 +294,7 @@ pub fn tools_text(status: &Value) -> String {
             "- {name} [{}]: {} Args: {{{}}}",
             op.effect.catalog_text(),
             op_description(name).unwrap_or(""),
-            fields(&schema, &schema, 0, &hidden)
+            fields_in_words(&schema, &schema, &hidden)
         ));
     }
     lines.join("\n")

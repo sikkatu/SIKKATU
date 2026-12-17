@@ -3,7 +3,10 @@
 //! `data/prompts/brief-parse.md` (rules and allowed values first, the current brief and
 //! the reply last, after HarnessBIM `PromptAssembler`, `agents/brief.py` 69-164), the
 //! schema of [`crate::BriefFacts`] with the limits of a reply on its numbers
-//! ([`crate::limits::facts_schema`], PR 3.11), temperature 0. What goes to the model is the reply,
+//! ([`crate::limits::facts_schema`], PR 3.11), temperature 0. The template names the
+//! fields of the answer itself ([`answer_fields`]): a server that forces the schema does
+//! not show it to the model, which then writes a field it guesses (`floors`) into one the
+//! schema allows. What goes to the model is the reply,
 //! the brief in the words of the summary and the size of the plot; coordinates of the
 //! plot, the project file and the keys never do. The brief may hold names of rooms taken
 //! from the captions of a sketch, so it goes through the guard of outside text
@@ -12,7 +15,8 @@
 
 use serde_json::Value;
 use sikkatu_llm::{
-    quote_problems, sanitize_external_text, Flag, LlmError, Message, Problem, Prompt, Request,
+    quote_problems, sanitize_external_text, type_in_words, Flag, LlmError, Message, Problem,
+    Prompt, Request,
 };
 use sikkatu_model::{Project, RoomKind};
 
@@ -57,7 +61,10 @@ pub fn parse_request(p: &Project, text: &str) -> Result<(Request, Vec<Flag>), Ll
         .join(", ");
     let (current, flags) = sanitize_external_text(&state_lines(p).join("\n"));
     let features = feature_list();
+    let schema = crate::limits::facts_schema();
+    let answer = answer_fields(&schema);
     let filled = prompt.render(&[
+        ("answer", &answer),
         ("kinds", &kinds),
         ("features", &features),
         ("current", &current),
@@ -72,11 +79,36 @@ pub fn parse_request(p: &Project, text: &str) -> Result<(Request, Vec<Flag>), Ll
         prompt_version: prompt.version,
         system: system.trim_end().to_string(),
         messages: vec![Message::user(user.trim_end())],
-        schema: Some(crate::limits::facts_schema()),
+        schema: Some(schema),
         temperature: 0.0,
         max_tokens: MAX_TOKENS,
     };
     Ok((req, flags))
+}
+
+/// The fields of the answer, one line each, in the words of the template: `- name?: type`
+/// (PR 3.11).
+pub fn answer_fields(schema: &Value) -> String {
+    let required: Vec<&str> = schema["required"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
+    schema["properties"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .map(|(name, p)| {
+            let opt = if required.contains(&name.as_str()) {
+                ""
+            } else {
+                "?"
+            };
+            format!("- {name}{opt}: {}", type_in_words(schema, p))
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 /// The checks of an answer besides its schema: every quote is in `text`, and every
@@ -138,5 +170,43 @@ mod tests {
             Timestamp::parse("2026-01-01T00:00:00Z").unwrap(),
         );
         assert!(parse_request(&q, "two storeys").unwrap().1.is_empty());
+    }
+
+    /// A server that forces the schema does not show it to the model, so the template
+    /// names every field of the answer with its type, and the schema sent with the
+    /// request is the one it names.
+    #[test]
+    fn the_template_names_the_fields_of_the_answer() {
+        let p = Project::new(
+            Uuid::parse("00000000-0000-4000-8000-000000000001").unwrap(),
+            Title::parse("t").unwrap(),
+            Timestamp::parse("2026-01-01T00:00:00Z").unwrap(),
+        );
+        let (req, _) = parse_request(&p, "two storeys").unwrap();
+        let schema = req.schema.clone().unwrap();
+        assert_eq!(schema, crate::limits::facts_schema());
+        let fields = schema["properties"].as_object().unwrap();
+        assert_eq!(fields.len(), 12);
+        for name in fields.keys() {
+            assert!(
+                req.system.contains(&format!("\n- {name}?: ")),
+                "{name}: {}",
+                req.system
+            );
+        }
+        // The fields of an object come in the order of their names.
+        assert!(req.system.contains(
+            "\n- levels_count?: [{source: {kind: user, quote: string}, value: integer}]\n"
+        ));
+        assert!(req.system.contains(
+            "\n- plot?: [{source: {kind: user, quote: string}, value: {depth_m: number, width_m: number}}]\n"
+        ));
+        // Deep fields are written out too: the words of a wish about windows.
+        assert!(req.system.contains(
+            "glazing?: {operation?: sliding|casement|awning|fixed, share?: number, source: {kind: user, quote: string}, to_floor?: boolean}"
+        ));
+        assert!(!req.system.contains("object"), "{}", req.system);
+        assert!(!req.system.contains("{answer}"), "{}", req.system);
+        assert_eq!(req.prompt_version, 3);
     }
 }
