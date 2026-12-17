@@ -1,19 +1,19 @@
 # ci on main: success
 
-- commit: `dfe7800ec42fc48c4ab1cc98cf0aa773aa65a97d` Project status: PR 3.10 in progress
-- run: https://github.com/sikkatu/SIKKATU/actions/runs/49908255980 (attempt 1, event push)
-- written: 2026-12-16T21:33:39Z
+- commit: `a288bb851a54e6dcf562e006cd2214a30b4dbece` Project status: PR 3.10 completed
+- run: https://github.com/sikkatu/SIKKATU/actions/runs/49991937877 (attempt 1, event push)
+- written: 2026-12-17T06:37:15Z
 
 | Job | Result | Minutes | Failed steps |
 | --- | --- | --- | --- |
-| spike-dxf | success | 6 |  |
-| test | success | 10.3 |  |
-| spike-suanpan | success | 1.3 |  |
-| spike-geopdf | success | 3.6 |  |
-| deny | success | 0.6 |  |
-| spike-operit | success | 0.5 |  |
-| cad-lib (ubuntu-latest) | success | 3.9 |  |
-| cad-lib (ubuntu-22.04-arm) | success | 3.7 |  |
+| spike-dxf | success | 4.4 |  |
+| spike-operit | success | 0.6 |  |
+| cad-lib (ubuntu-latest) | success | 3.6 |  |
+| test | success | 10.8 |  |
+| deny | success | 0.7 |  |
+| cad-lib (ubuntu-22.04-arm) | success | 3.6 |  |
+| spike-geopdf | success | 3.5 |  |
+| spike-suanpan | success | 1.4 |  |
 | spike-ifc | success | 0.6 |  |
 
 Logs: `logs/<job>.log`, the last 3000 lines of each finished job.
