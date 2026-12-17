@@ -1,19 +1,19 @@
 # ci on main: success
 
-- commit: `a288bb851a54e6dcf562e006cd2214a30b4dbece` Project status: PR 3.10 completed
-- run: https://github.com/sikkatu/SIKKATU/actions/runs/49991937877 (attempt 1, event push)
-- written: 2026-12-17T06:37:15Z
+- commit: `baf2d63cc4da53ca55421f763624fe5dac736e54` Project status: PR 3.11 in progress
+- run: https://github.com/sikkatu/SIKKATU/actions/runs/50014152484 (attempt 1, event push)
+- written: 2026-12-17T09:00:14Z
 
 | Job | Result | Minutes | Failed steps |
 | --- | --- | --- | --- |
-| spike-dxf | success | 4.4 |  |
+| spike-dxf | success | 4.2 |  |
+| deny | success | 0.6 |  |
+| cad-lib (ubuntu-latest) | success | 3.3 |  |
 | spike-operit | success | 0.6 |  |
-| cad-lib (ubuntu-latest) | success | 3.6 |  |
-| test | success | 10.8 |  |
-| deny | success | 0.7 |  |
-| cad-lib (ubuntu-22.04-arm) | success | 3.6 |  |
-| spike-geopdf | success | 3.5 |  |
-| spike-suanpan | success | 1.4 |  |
-| spike-ifc | success | 0.6 |  |
+| spike-suanpan | success | 1.2 |  |
+| spike-geopdf | success | 4.8 |  |
+| test | success | 9.3 |  |
+| spike-ifc | success | 0.5 |  |
+| cad-lib (ubuntu-22.04-arm) | success | 3.7 |  |
 
 Logs: `logs/<job>.log`, the last 3000 lines of each finished job.
