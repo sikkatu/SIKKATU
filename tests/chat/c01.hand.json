@@ -181,14 +181,11 @@
     "calls": [
       {
         "op": "brief.confirm",
-        "args": {}
+        "args": "{}"
       },
       {
         "op": "plan.generate",
-        "args": {
-          "variants": 3,
-          "seed": 1
-        }
+        "args": "{\"variants\": 3, \"seed\": 1}"
       }
     ]
   },
@@ -204,9 +201,7 @@
     "calls": [
       {
         "op": "plan.apply",
-        "args": {
-          "candidate": "c2"
-        }
+        "args": "{\"candidate\": \"c2\"}"
       }
     ]
   },
@@ -222,9 +217,7 @@
     "calls": [
       {
         "op": "model.get",
-        "args": {
-          "id": "spc-9"
-        }
+        "args": "{\"id\": \"spc-9\"}"
       }
     ]
   },
@@ -233,10 +226,7 @@
     "calls": [
       {
         "op": "arch.resize_room",
-        "args": {
-          "id": "spc-9",
-          "width_mm": 3100
-        }
+        "args": "{\"id\": \"spc-9\", \"width_mm\": 3100}"
       }
     ]
   },

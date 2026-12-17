@@ -136,7 +136,22 @@ pub struct Record {
     /// 1 for the first answer, 2 for the answer after a repair.
     pub attempt: u8,
     pub ts: String,
+    /// Why the model stopped short (PR 3.11): [`STOP_LENGTH`] when the answer ran into
+    /// its token limit, [`STOP_REFUSAL`] when the model declined; absent when it finished.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stop: Option<String>,
+    /// The journal line the answer was asked for (PR 3.11): a repeat of that line takes
+    /// its answers by it. Absent outside an operation (a reply of the dialogue).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seq: Option<u64>,
 }
+
+/// The answer ran into the token limit of its request (`stop_reason` `max_tokens` or
+/// `model_context_window_exceeded`, `finish_reason` `length`).
+pub const STOP_LENGTH: &str = "length";
+/// The model declined to answer (`stop_reason` `refusal`, `finish_reason`
+/// `content_filter`, a `refusal` of the message).
+pub const STOP_REFUSAL: &str = "refusal";
 
 /// The JSON text with sorted keys and no spaces: the same value gives the same bytes.
 pub fn canonical(v: &Value) -> String {
@@ -264,17 +279,26 @@ pub(crate) fn nearest(req: &Request, records: &[Record]) -> Option<Nearest> {
 }
 
 /// The records of a file: JSON lines (`llm.jsonl`) or one JSON array (`bNN.replay.json`).
+/// A last line without its `\n` that does not read is what a crash during an append
+/// leaves (PR 3.11): it was never used, so it is passed over; any other line that does not
+/// read is an error.
 pub(crate) fn read_records(text: &str) -> Result<Vec<Record>, String> {
     let trimmed = text.trim_start();
     if trimmed.starts_with('[') {
         return serde_json::from_str(trimmed).map_err(|e| format!("records: {e}"));
     }
+    let torn_at = text.rfind('\n').map_or(0, |i| i + 1);
     let mut out = Vec::new();
     for (i, line) in text.lines().enumerate() {
         if line.trim().is_empty() {
             continue;
         }
-        out.push(serde_json::from_str(line).map_err(|e| format!("records line {}: {e}", i + 1))?);
+        match serde_json::from_str(line) {
+            Ok(r) => out.push(r),
+            // The unfinished tail: the bytes after the last newline.
+            Err(_) if text.len() > torn_at && text[torn_at..].trim_end() == line.trim_end() => {}
+            Err(e) => return Err(format!("records line {}: {e}", i + 1)),
+        }
     }
     Ok(out)
 }
@@ -362,13 +386,26 @@ mod tests {
             usage: Usage::default(),
             attempt: 1,
             ts: "2026-01-01T00:00:00Z".into(),
+            stop: None,
+            seq: None,
         };
         let line = serde_json::to_string(&r).unwrap();
+        // A record that finished and has no line of the journal is written as before.
+        assert!(!line.contains("stop") && !line.contains("seq"), "{line}");
         assert_eq!(
             read_records(&format!("{line}\n\n{line}\n")).unwrap().len(),
             2
         );
-        assert_eq!(read_records(&format!("[{line}]")).unwrap(), [r]);
-        assert!(read_records("{").is_err());
+        assert_eq!(
+            read_records(&format!("[{line}]")).unwrap(),
+            std::slice::from_ref(&r)
+        );
+        // A torn last line is passed over; a whole last line without its newline is read;
+        // a damaged line before the end is an error.
+        let half = &line[..line.len() / 2];
+        assert_eq!(read_records(&format!("{line}\n{half}")).unwrap().len(), 1);
+        assert_eq!(read_records(&format!("{line}\n{line}")).unwrap().len(), 2);
+        assert!(read_records(&format!("{half}\n{line}\n")).is_err());
+        assert!(read_records("{").is_ok_and(|r| r.is_empty()));
     }
 }

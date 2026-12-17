@@ -4,14 +4,15 @@
 //! for every reader of the words: the answer of the language model is repaired against
 //! them, the `facts` of an outside agent are refused (`brief-facts-invalid`), and the
 //! fallback leaves out what is beyond them and says so (`not_taken`), so that a number
-//! read in the wrong unit asks the user again instead of reaching the model.
+//! read in the wrong unit asks the user again instead of reaching the model. From PR 3.11
+//! the schema of the answer of the model carries them too ([`facts_schema`]).
 
 use std::collections::BTreeSet;
 use std::sync::OnceLock;
 
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
-use sikkatu_llm::Problem;
+use serde_json::{json, Value};
+use sikkatu_llm::{schema_of, Problem};
 
 use crate::facts::BriefFacts;
 
@@ -41,6 +42,67 @@ fn limits() -> &'static Limits {
         serde_json::from_str(include_str!("../../data/brief_limits.json"))
             .expect("data/brief_limits.json fits its type")
     })
+}
+
+/// Puts `range` on the number schema `v` (whole numbers for an integer).
+fn bound(v: &mut Value, range: [f64; 2]) {
+    let whole = v["type"] == "integer";
+    let n = |x: f64| if whole { json!(x as i64) } else { json!(x) };
+    v["minimum"] = n(range[0]);
+    v["maximum"] = n(range[1]);
+}
+
+/// The schema of the answer of the template `brief-parse` (PR 3.11): [`BriefFacts`] with
+/// the limits of a reply on its numbers, so that the model knows them (a forced schema of
+/// `anthropic` names them in words) and the check of the answer holds it to them. A
+/// statement whose kind is shared by fields of other limits (`Said_double`) is written
+/// out in its field.
+pub fn facts_schema() -> Value {
+    let l = limits();
+    let mut s = schema_of::<BriefFacts>();
+    let def = |s: &Value, name: &str| s["$defs"][name].clone();
+    // The statements of one field: the value of the statement within `range`.
+    let own = |s: &mut Value, field: &str, kind: &str, range: [f64; 2]| {
+        let mut said = def(s, kind);
+        bound(&mut said["properties"]["value"], range);
+        s["properties"][field]["items"] = said;
+    };
+    own(&mut s, "levels_count", "Said_uint8", l.levels);
+    own(&mut s, "setback_m", "Said_double", l.setback_m);
+    own(&mut s, "total_area_m2", "Said_double", l.total_area_m2);
+    // Kinds of one field each: bounded where they are defined.
+    let defs = &mut s["$defs"];
+    bound(&mut defs["Plot"]["properties"]["width_m"], l.plot_m);
+    bound(&mut defs["Plot"]["properties"]["depth_m"], l.plot_m);
+    bound(
+        &mut defs["FootprintSaid"]["properties"]["max_area_m2"],
+        l.footprint_area_m2,
+    );
+    bound(
+        &mut defs["FootprintSaid"]["properties"]["max_side_m"],
+        l.footprint_side_m,
+    );
+    bound(
+        &mut defs["RoofSaid"]["properties"]["slope_deg"],
+        l.roof_slope_deg,
+    );
+    bound(
+        &mut defs["BudgetSaid"]["properties"]["total"],
+        l.budget_total,
+    );
+    bound(&mut defs["RoomSaid"]["properties"]["count"], l.room_count);
+    bound(&mut defs["RoomSaid"]["properties"]["floor"], l.room_floor);
+    bound(
+        &mut defs["RoomSaid"]["properties"]["area_m2"],
+        l.room_area_m2,
+    );
+    bound(
+        &mut defs["GlazingSaid"]["properties"]["share"],
+        l.glazing_share,
+    );
+    // Every group holds at least one room.
+    s["properties"]["rooms"]["maxItems"] = json!(l.rooms_total as u64);
+    s
 }
 
 /// A statement of a reply left out because it is beyond the limits: its words, where it
@@ -264,6 +326,89 @@ mod tests {
 
     /// The statements an outside agent was able to pass before PR 3.10: each is beyond
     /// a limit now.
+    /// The schema of the answer carries the limits of the file, field by field, and the
+    /// forced schema of `anthropic` stays within what its API compiles.
+    #[test]
+    fn the_schema_of_the_answer_carries_the_limits() {
+        let s = facts_schema();
+        let at = |p: &str| s.pointer(p).cloned().unwrap_or(Value::Null);
+        let range = |p: &str| (at(&format!("{p}/minimum")), at(&format!("{p}/maximum")));
+        assert_eq!(
+            range("/properties/levels_count/items/properties/value"),
+            (json!(1), json!(3))
+        );
+        assert_eq!(
+            range("/properties/setback_m/items/properties/value"),
+            (json!(0.0), json!(100.0))
+        );
+        assert_eq!(
+            range("/properties/total_area_m2/items/properties/value"),
+            (json!(10.0), json!(2000.0))
+        );
+        assert_eq!(
+            range("/$defs/RoofSaid/properties/slope_deg"),
+            (json!(0.0), json!(60.0))
+        );
+        assert_eq!(
+            range("/$defs/BudgetSaid/properties/total"),
+            (json!(1.0), json!(1e13))
+        );
+        assert_eq!(
+            range("/$defs/FootprintSaid/properties/max_side_m"),
+            (json!(3.0), json!(200.0))
+        );
+        assert_eq!(
+            range("/$defs/RoomSaid/properties/count"),
+            (json!(1), json!(10))
+        );
+        assert_eq!(at("/properties/rooms/maxItems"), json!(40));
+        // An answer beyond them breaks the schema itself.
+        let v = json!({"setback_m": [{"value": 150.0, "source": {"kind": "user", "quote": "x"}}]});
+        assert!(
+            breaks_schema(&s, &v),
+            "a setback of 150 m breaks the schema"
+        );
+        let v = json!({"setback_m": [{"value": 5.0, "source": {"kind": "user", "quote": "x"}}]});
+        assert!(!breaks_schema(&s, &v));
+        let forced =
+            sikkatu_llm::forced_schema(sikkatu_llm::Format::Messages, &s).expect("within limits");
+        assert!(
+            forced.to_string().contains("[minimum 0.0, maximum 100.0]"),
+            "{forced}"
+        );
+    }
+
+    /// Whether `v` as the answer of the model breaks `schema`: the answer is served from a
+    /// record through the client, which checks it against the schema of the request (and
+    /// misses the record of its repair when it does not pass).
+    fn breaks_schema(schema: &Value, v: &Value) -> bool {
+        let mut req = sikkatu_llm::Request {
+            task: "extract".into(),
+            prompt_id: "brief-parse".into(),
+            prompt_version: 1,
+            system: String::new(),
+            messages: Vec::new(),
+            schema: Some(schema.clone()),
+            temperature: 0.0,
+            max_tokens: 1,
+        };
+        req.messages.push(sikkatu_llm::Message::user(v.to_string()));
+        // A replay file with this answer, read back through the client.
+        let d = std::env::temp_dir().join(format!("sikkatu-limits-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let rec = json!([{"key": req.key(), "task": "extract", "prompt_id": "brief-parse",
+            "prompt_version": 1, "profile": "hand", "model": "hand",
+            "request": req.to_record(), "response": {"text": v.to_string(), "json": v},
+            "usage": {"input_tokens": 0, "output_tokens": 0}, "attempt": 1, "ts": "t"}]);
+        let file = d.join("r.json");
+        std::fs::write(&file, rec.to_string()).unwrap();
+        let mut c =
+            sikkatu_llm::LlmClient::new(sikkatu_llm::Mode::Replay(file), &d).expect("replay");
+        let broken = c.structured::<BriefFacts>(req, &|_| Vec::new()).is_err();
+        let _ = std::fs::remove_dir_all(&d);
+        broken
+    }
+
     #[test]
     fn facts_beyond_the_limits_are_named() {
         let mut f = BriefFacts::default();

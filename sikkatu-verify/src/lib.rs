@@ -17,6 +17,7 @@ pub mod input;
 pub mod layout;
 pub mod plan;
 pub mod rules;
+pub mod run;
 pub mod schema;
 pub mod suite;
 

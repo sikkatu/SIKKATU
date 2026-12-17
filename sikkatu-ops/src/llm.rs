@@ -7,15 +7,23 @@
 //! `off` is `llm-off`, a replay without the answer is `llm-replay-miss` with the nearest
 //! record and how it differs (`data.nearest`), anything between the client and the
 //! profile is `llm-unavailable`, and an answer that stays wrong after the repair is
-//! `op-failed` with `llm-invalid-output`: nothing of it is applied.
+//! `op-failed` with `llm-invalid-output`: nothing of it is applied. From PR 3.11 an answer
+//! cut off at its token limit is `op-failed` with `llm-truncated` and one the model
+//! declined `op-failed` with `llm-refused`.
+//!
+//! The answers of a call are kept with its journal line, and a repeat of the line takes
+//! those (PR 3.11). A live call asks the model ahead, before it takes its project
+//! ([`ModelCalls::ahead`], `dispatch`): the project is not locked while the model thinks.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 
 use schemars::JsonSchema;
 use serde::de::DeserializeOwned;
 use serde_json::{json, Value};
-use sikkatu_llm::{Config, LlmClient, LlmError, Mode, Problem, Request, Structured, LLM_JSONL};
+use sikkatu_llm::{
+    Config, LlmClient, LlmError, Mode, Problem, Record, Request, Structured, LLM_JSONL,
+};
 use sikkatu_model::{Code, Issue, Timestamp};
 
 use crate::call::{CallCode, CallError, LlmMode};
@@ -72,6 +80,14 @@ pub struct ModelCalls {
     handed: RefCell<usize>,
     /// Whether answers are kept in the project's `llm.jsonl` (not on a dry run).
     keep: bool,
+    /// The journal line the answers are asked for.
+    line: Cell<Option<u64>>,
+    /// Answers asked ahead, before the call took its project (PR 3.11).
+    prefetched: RefCell<Vec<Record>>,
+    /// Why the call sends no request now: asking ahead found the profile unreachable.
+    offline: Option<String>,
+    /// Why the profile could not be reached by these calls, if it could not.
+    unreachable: RefCell<Option<String>>,
 }
 
 impl ModelCalls {
@@ -84,7 +100,42 @@ impl ModelCalls {
             client: RefCell::new(None),
             handed: RefCell::new(0),
             keep: true,
+            line: Cell::new(None),
+            prefetched: RefCell::new(Vec::new()),
+            offline: None,
+            unreachable: RefCell::new(None),
         }
+    }
+
+    /// Why the profile could not be reached by these calls (`llm-unavailable`), if so.
+    pub fn unreachable(&self) -> Option<String> {
+        self.unreachable.borrow().clone()
+    }
+
+    /// The same calls with the answers asked ahead (`prefetched`); with `offline` the
+    /// profile could not be reached then, and a request they do not answer gets that
+    /// reason at once instead of a second wait while the project is held.
+    pub fn ahead(mut self, prefetched: Vec<Record>, offline: Option<String>) -> ModelCalls {
+        self.prefetched = RefCell::new(prefetched);
+        self.offline = offline;
+        self
+    }
+
+    /// The answers from now on are asked for the journal line `seq`.
+    pub fn at_line(&self, seq: u64) {
+        self.line.set(Some(seq));
+        if let Some(c) = self.client.borrow_mut().as_mut() {
+            c.at_line(seq);
+        }
+    }
+
+    /// The answers the profile gave these calls (asking ahead hands them on).
+    pub fn fresh(&self) -> Vec<Record> {
+        self.client
+            .borrow()
+            .as_ref()
+            .map(|c| c.fresh().to_vec())
+            .unwrap_or_default()
     }
 
     /// Calls in `mode` that the model will not answer: every request gets `why`.
@@ -113,15 +164,18 @@ impl ModelCalls {
         ModelCalls::new(LlmMode::Off, Path::new(""), crate::util::utc_now)
     }
 
-    /// The calls of a journal line being repeated: the answers recorded in the
-    /// project's `llm.jsonl` when the line made calls, none otherwise.
-    pub fn for_replay(keys: &[String], root: &Path) -> ModelCalls {
+    /// The calls of the journal line `seq` being repeated: the answers recorded in the
+    /// project's `llm.jsonl` when the line made calls (those kept with the line first),
+    /// none otherwise.
+    pub fn for_replay(keys: &[String], root: &Path, seq: u64) -> ModelCalls {
         let mode = if keys.is_empty() {
             LlmMode::Off
         } else {
             LlmMode::Replay(root.join(LLM_JSONL).to_string_lossy().to_string())
         };
-        ModelCalls::new(mode, root, crate::util::utc_now)
+        let calls = ModelCalls::new(mode, root, crate::util::utc_now);
+        calls.at_line(seq);
+        calls
     }
 
     pub fn mode(&self) -> &LlmMode {
@@ -143,11 +197,24 @@ impl ModelCalls {
         let mut slot = self.client.borrow_mut();
         if slot.is_none() {
             let clock = self.clock;
-            let c = client(&self.mode, &self.root, move || clock().as_str().to_string())?;
-            *slot = Some(c.keeping(self.keep));
+            let mut c = client(&self.mode, &self.root, move || clock().as_str().to_string())?
+                .keeping(self.keep)
+                .with_prefetched(self.prefetched.take());
+            if let Some(why) = &self.offline {
+                c = c.offline(why.clone());
+            }
+            if let Some(seq) = self.line.get() {
+                c.at_line(seq);
+            }
+            *slot = Some(c);
         }
         let c = slot.as_mut().expect("made above");
-        c.structured(req, check).map_err(|e| call_error(op, e))
+        c.structured(req, check).map_err(|e| {
+            if let LlmError::Unavailable { reason } = &e {
+                *self.unreachable.borrow_mut() = Some(reason.clone());
+            }
+            call_error(op, e)
+        })
     }
 
     /// The keys answered since the last time they were taken.
@@ -194,6 +261,22 @@ pub fn call_error(op: &str, e: LlmError) -> CallError {
                 .with_data("problems", json!(problems))
                 .with_data("attempts", json!(attempts));
             op_failed(op, "llm-invalid-output", &[]).issues(vec![issue])
+        }
+        LlmError::Truncated {
+            max_tokens,
+            output_tokens,
+        } => op_failed(
+            op,
+            "llm-truncated",
+            &[
+                ("max_tokens", max_tokens.to_string()),
+                ("output_tokens", output_tokens.to_string()),
+            ],
+        )
+        .data("max_tokens", json!(max_tokens))
+        .data("output_tokens", json!(output_tokens)),
+        LlmError::Refused { message } => {
+            op_failed(op, "llm-refused", &[]).data("message", json!(message))
         }
     }
 }
@@ -248,6 +331,29 @@ mod tests {
             bad.issues[0].message.contains("/facts/4 wrong; +2"),
             "{}",
             bad.issues[0].message
+        );
+        // An answer cut off or declined has its own reason, not llm-invalid-output.
+        let cut = call_error(
+            "brief.parse",
+            LlmError::Truncated {
+                max_tokens: 16000,
+                output_tokens: 16000,
+            },
+        );
+        assert_eq!(
+            (code(&cut), &cut.data["reason"], &cut.data["max_tokens"]),
+            ("op-failed", &json!("llm-truncated"), &json!(16000))
+        );
+        assert!(cut.message.contains("16000"), "{}", cut.message);
+        let no = call_error(
+            "brief.parse",
+            LlmError::Refused {
+                message: "no".into(),
+            },
+        );
+        assert_eq!(
+            (code(&no), &no.data["reason"]),
+            ("op-failed", &json!("llm-refused"))
         );
     }
 

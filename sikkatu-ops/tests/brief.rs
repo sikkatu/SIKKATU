@@ -4,12 +4,13 @@
 //! outside agent, `site.set`, and a live reading through a stand-in profile on this
 //! machine: its keys on the journal line, its answer in `llm.jsonl`, the line repeated
 //! from that answer after a crash, and no coordinate of the plot in anything sent
-//! (`egress_whitelist`).
+//! (`egress_whitelist`). From PR 3.11: the project is free while the model answers, and a
+//! wrong answer is asked again while each line repeats with its own answers.
 
 use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use serde_json::{json, Value};
@@ -287,17 +288,35 @@ fn site_set_checks_its_values_and_keeps_setbacks_in_step() {
 }
 
 /// A stand-in profile of the `openai-compatible` format: answers in order, keeps every
-/// request body.
+/// request body and, given a project, whether nobody held it while the request came.
 struct StandIn {
     port: u16,
     bodies: Arc<Mutex<Vec<String>>>,
+    free: Arc<Mutex<Vec<bool>>>,
 }
 
 fn stand_in(answers: Vec<String>) -> StandIn {
+    stand_in_full(answers.into_iter().map(|a| (200, a)).collect(), None)
+}
+
+/// Whether the project lock of `dir` can be taken alone now (a lock of the file is held
+/// by its open file, so this process can test it as any other).
+fn project_free(dir: &Path) -> bool {
+    let f = fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(dir.join(".lock"))
+        .unwrap();
+    f.try_lock().is_ok()
+}
+
+fn stand_in_full(answers: Vec<(u16, String)>, project: Option<PathBuf>) -> StandIn {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();
     let bodies = Arc::new(Mutex::new(Vec::new()));
+    let free = Arc::new(Mutex::new(Vec::new()));
     let kept = Arc::clone(&bodies);
+    let seen = Arc::clone(&free);
     std::thread::spawn(move || {
         for (n, stream) in listener.incoming().enumerate() {
             let mut s = stream.unwrap();
@@ -317,19 +336,129 @@ fn stand_in(answers: Vec<String>) -> StandIn {
             let mut body = vec![0; length];
             reader.read_exact(&mut body).unwrap();
             kept.lock().unwrap().push(String::from_utf8(body).unwrap());
-            let content = answers.get(n).cloned().unwrap_or_default();
-            let reply = json!({"choices": [{"message": {"content": content}}],
-                               "usage": {"prompt_tokens": 10, "completion_tokens": 5}})
-            .to_string();
+            if let Some(p) = &project {
+                seen.lock().unwrap().push(project_free(p));
+            }
+            let (status, content) = answers
+                .get(n)
+                .or(answers.last())
+                .cloned()
+                .unwrap_or((200, String::new()));
+            let reply = if status == 200 {
+                json!({"choices": [{"message": {"content": content}}],
+                       "usage": {"prompt_tokens": 10, "completion_tokens": 5}})
+                .to_string()
+            } else {
+                content
+            };
             let head = format!(
-                "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n",
+                "HTTP/1.1 {status} X\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n",
                 reply.len()
             );
             s.write_all(head.as_bytes()).unwrap();
             s.write_all(reply.as_bytes()).unwrap();
         }
     });
-    StandIn { port, bodies }
+    StandIn { port, bodies, free }
+}
+
+/// `inputs/local/llm.json` of `p` with one profile at the stand-in `s`.
+fn live_profile(p: &Path, s: &StandIn, more: Value) {
+    let mut profile = json!({"format": "openai-compatible",
+        "url": format!("http://127.0.0.1:{}", s.port), "model": "stand-in"});
+    for (k, v) in more.as_object().unwrap() {
+        profile[k] = v.clone();
+    }
+    fs::create_dir_all(p.join("inputs/local")).unwrap();
+    fs::write(
+        p.join("inputs/local/llm.json"),
+        json!({"profiles": {"api": profile}}).to_string(),
+    )
+    .unwrap();
+}
+
+/// A reading of `text` stated by the words `quote`.
+fn levels(quote: &str) -> String {
+    json!({"levels_count": [{"value": 2, "source": {"kind": "user", "quote": quote}}]}).to_string()
+}
+
+/// A live reading asks the model before it takes the project (PR 3.11): while the model
+/// answers, nobody holds the project; the line takes the answer asked ahead, with no second
+/// request, and keeps it with its number. When the profile cannot be reached, the call
+/// does not ask it again while it holds the project.
+#[test]
+fn the_project_is_free_while_the_model_answers() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("p");
+    new_project(&p);
+    let s = stand_in_full(vec![(200, levels("two storeys"))], Some(p.clone()));
+    live_profile(&p, &s, json!({}));
+    let r = dispatch(
+        &call("brief.parse", json!({"text": "two storeys"}), &p),
+        &user(),
+    );
+    assert!(r.ok, "{}", r.to_json());
+    assert_eq!(*s.free.lock().unwrap(), [true], "the project was held");
+    assert_eq!(s.bodies.lock().unwrap().len(), 1, "one request");
+    let line = Journal::new(&p).lines().unwrap().pop().unwrap();
+    assert_eq!(line.llm.len(), 1);
+    let rec: Value =
+        serde_json::from_str(fs::read_to_string(p.join("llm.jsonl")).unwrap().trim()).unwrap();
+    assert_eq!(
+        (rec["key"].clone(), rec["seq"].clone()),
+        (json!(line.llm[0]), json!(line.seq))
+    );
+    // A profile that does not answer: asked once, ahead, and not again under the lock.
+    let s = stand_in_full(vec![(503, "{}".into())], Some(p.clone()));
+    live_profile(&p, &s, json!({"retries": 0}));
+    let r = dispatch(
+        &call("brief.parse", json!({"text": "three storeys"}), &p),
+        &user(),
+    );
+    assert_eq!(code(&r), "llm-unavailable", "{}", r.to_json());
+    assert_eq!(s.bodies.lock().unwrap().len(), 1, "asked once");
+    // The reason is the profile's, said once.
+    let message = r.error.unwrap().message;
+    assert!(message.contains("503"), "{message}");
+    assert_eq!(
+        message.matches("the profile answered").count(),
+        1,
+        "{message}"
+    );
+}
+
+/// A wrong answer stays in `llm.jsonl` but is not served again (PR 3.11): the same words
+/// after `llm-invalid-output` ask the model anew, and `ops.replay` repeats each line with
+/// the answers kept with it.
+#[test]
+fn a_wrong_answer_is_asked_again() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("p");
+    new_project(&p);
+    let s = stand_in(vec![
+        levels("three storeys"),
+        levels("four storeys"),
+        levels("two storeys"),
+    ]);
+    live_profile(&p, &s, json!({}));
+    let words = json!({"text": "A house of two storeys."});
+    let r = dispatch(&call("brief.parse", words.clone(), &p), &user());
+    assert_eq!(reason(&r), "llm-invalid-output", "{}", r.to_json());
+    assert_eq!(s.bodies.lock().unwrap().len(), 2);
+    let r = dispatch(&call("brief.parse", words, &p), &user());
+    assert!(r.ok, "{}", r.to_json());
+    assert_eq!(
+        s.bodies.lock().unwrap().len(),
+        3,
+        "the wrong answer was not served"
+    );
+    let lines = Journal::new(&p).lines().unwrap();
+    let r = dispatch(&call("ops.replay", json!({}), &p), &user());
+    assert!(r.ok, "{}", r.to_json());
+    assert_eq!(
+        r.result.unwrap()["after"],
+        json!(lines.last().unwrap().after)
+    );
 }
 
 #[test]

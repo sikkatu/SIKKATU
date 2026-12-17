@@ -338,6 +338,8 @@
         }
       ],
       "read_by": "model",
+      "stated": 5,
+      "summary_changed": true,
       "text_blob": "b67afd83c807b37d4bf391bda2cd22cb0982d3731aa4fb75318f54b1634b0f03"
     }
   ],

@@ -2,7 +2,8 @@
 //! The request that reads one reply of the user with the language model: the template
 //! `data/prompts/brief-parse.md` (rules and allowed values first, the current brief and
 //! the reply last, after HarnessBIM `PromptAssembler`, `agents/brief.py` 69-164), the
-//! schema of [`crate::BriefFacts`], temperature 0. What goes to the model is the reply,
+//! schema of [`crate::BriefFacts`] with the limits of a reply on its numbers
+//! ([`crate::limits::facts_schema`], PR 3.11), temperature 0. What goes to the model is the reply,
 //! the brief in the words of the summary and the size of the plot; coordinates of the
 //! plot, the project file and the keys never do. The brief may hold names of rooms taken
 //! from the captions of a sketch, so it goes through the guard of outside text
@@ -23,8 +24,9 @@ pub const BRIEF_PARSE: &str = include_str!("../../data/prompts/brief-parse.md");
 /// The class of the task in the records (`extract`).
 pub const TASK: &str = "extract";
 
-/// The largest answer, in tokens.
-pub const MAX_TOKENS: u32 = 4000;
+/// The largest answer, in tokens: the model thinks before it answers, and its thinking
+/// counts against the limit (PR 3.11).
+pub const MAX_TOKENS: u32 = 16_000;
 
 const KINDS: [RoomKind; 15] = [
     RoomKind::Living,
@@ -70,7 +72,7 @@ pub fn parse_request(p: &Project, text: &str) -> Result<(Request, Vec<Flag>), Ll
         prompt_version: prompt.version,
         system: system.trim_end().to_string(),
         messages: vec![Message::user(user.trim_end())],
-        schema: None,
+        schema: Some(crate::limits::facts_schema()),
         temperature: 0.0,
         max_tokens: MAX_TOKENS,
     };

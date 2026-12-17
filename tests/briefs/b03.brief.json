@@ -222,6 +222,8 @@
       "not_placed": [],
       "questions": [],
       "read_by": "model",
+      "stated": 12,
+      "summary_changed": true,
       "text_blob": "eda991b00d1fea676bb48c92043d63fddcc68d6b374dc14bed2dd6c429c231bf"
     }
   ],

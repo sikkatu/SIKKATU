@@ -2,7 +2,8 @@
 //! Where a project stands, and its journal repeated (PR 3.6): `project.status` along
 //! the way of b01 (read without a model, confirmed, planned, a variant applied, the
 //! brief changed after it), `project.list` of a directory, and `ops.replay` of that
-//! journal from its start, with `until` and after a hand edit.
+//! journal from its start, with `until` and after a hand edit. From PR 3.11 the variants
+//! of the status come in the order of the lines that made them.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -177,6 +178,42 @@ fn status_follows_the_project() {
     assert_eq!(s["stage"], "summary");
     assert_eq!(s["stale"], json!(["stale-plan"]));
     assert_eq!(s["plan_runs"], json!([]));
+}
+
+/// The runs of b01 for `seeds`, made in that order in a new project at `dir`.
+fn runs_of(dir: &Path, seeds: &[u64]) -> Vec<String> {
+    b01(dir);
+    confirm(dir);
+    seeds
+        .iter()
+        .map(|seed| {
+            let v = ok(dispatch(
+                &off("plan.generate", json!({"seed": seed}), dir),
+                &user(),
+            ));
+            v["run"].as_str().unwrap().to_string()
+        })
+        .collect()
+}
+
+/// The newest run is the one the latest line made, not the last by name: the status
+/// lists the runs in the order of the lines that made them (PR 3.11).
+#[test]
+fn plan_runs_follow_the_lines_that_made_them() {
+    let d = tempfile::tempdir().unwrap();
+    // The names are hashes of the runs: made the other way round, the later run comes
+    // first by name.
+    let names = runs_of(&d.path().join("a"), &[1, 2]);
+    let seeds = if names[0] > names[1] { [1, 2] } else { [2, 1] };
+    let made = runs_of(&d.path().join("b"), &seeds);
+    assert!(made[0] > made[1], "{made:?}");
+    let listed: Vec<String> = status(&d.path().join("b"))["plan_runs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r["run"].as_str().unwrap().to_string())
+        .collect();
+    assert_eq!(listed, made);
 }
 
 #[test]

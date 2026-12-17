@@ -13,9 +13,11 @@
 //! * [`guardrails`]: outside text cleaned and given as data, numbers given their source
 //!   or marked as not verified.
 //! * [`refine`]: the loop with its stops and the best state.
+//! * [`private`]: where the plot lies never goes to the model (PR 3.11).
 
 pub mod chat;
 pub mod guardrails;
+pub mod private;
 pub mod refine;
 pub mod session;
 pub mod skills;

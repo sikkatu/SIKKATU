@@ -27,6 +27,15 @@
 //!   report); a request of the class [`VISION`] goes to the profile that reads them
 //!   (`vision` of `llm.json`, else the active profile when it says `images: true`). A
 //!   picture is keyed and recorded by what it is, never by its bytes.
+//! * Live models of today (PR 3.11): the temperature goes only where the profile takes it,
+//!   the token limit in the field the profile names; a forced schema goes only when it is
+//!   within what the API compiles ([`forced_schema`]); why the model stopped is read, and an
+//!   answer cut at its token limit or declined is its own error ([`LlmError::Truncated`],
+//!   [`LlmError::Refused`]); 429, 408, 5xx and a broken connection are asked again after a
+//!   growing pause or the `retry-after` of the profile; the cache of `live` serves no answer
+//!   that failed its checks or stopped short; `llm.jsonl` is appended under its own lock and
+//!   a torn last line is set aside into `llm.jsonl.torn`; the answers of a journal line are
+//!   kept with its number, so its repeat takes those answers.
 //!
 //! This is the only crate that talks to the network. The choice of a profile per class
 //! of task and the token budget come with PR 4.7.
@@ -40,8 +49,10 @@ mod record;
 mod structured;
 mod transport;
 
-pub use client::{LlmClient, Mode, LLM_JSONL};
-pub use config::{check_address, Config, Format, Profile, LLM_FILE};
+pub use client::{forced_schema, LlmClient, Mode, LLM_JSONL, LLM_TORN, OPTIONAL_MAX, UNIONS_MAX};
+pub use config::{
+    check_address, Config, Format, Profile, TokensField, LLM_FILE, RETRIES, RETRIES_MAX, TIMEOUT_S,
+};
 pub use error::{LlmError, Nearest, Problem};
 pub use guard::{
     data_block, quantities, sanitize_external_text, sanitize_json, tag_unverified, Flag, Quantity,
@@ -50,7 +61,7 @@ pub use guard::{
 pub use prompt::Prompt;
 pub use record::{
     canonical, sha256_hex, Image, Message, Record, RecordRequest, RecordResponse, Request, Role,
-    Usage, VISION,
+    Usage, STOP_LENGTH, STOP_REFUSAL, VISION,
 };
 pub use structured::{find_quote, parse_tolerant, quote_problems, schema_of, Structured};
-pub use transport::{Reply, Transport, UreqTransport};
+pub use transport::{Failure, Reply, Transport, UreqTransport};

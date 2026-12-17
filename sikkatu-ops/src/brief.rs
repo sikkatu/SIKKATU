@@ -224,6 +224,8 @@ fn brief_parse(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, 
         },
     };
     let blob = keep_text(ctx, text)?;
+    let stated = facts.count();
+    let shown = summary_hash(model);
     let applied = apply(model, &facts, ctx.seq, Lang::of(text)).map_err(|c| {
         let issue = Issue::new(
             Code::BriefConflict,
@@ -234,10 +236,15 @@ fn brief_parse(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, 
         op_failed("brief.parse", "brief-conflict", &[("detail", c.detail)]).issues(vec![issue])
     })?;
     let m = missing(model);
+    // How many statements the words held and whether they change what the summary of
+    // the brief says (PR 3.11): after a confirmation the dialogue reads words as the
+    // user's when both are so.
     let mut out = json!({
         "read_by": read_by,
         "text_blob": blob,
+        "stated": stated,
         "facts_added": applied.facts_added,
+        "summary_changed": summary_hash(model) != shown,
         "assumptions": applied.assumptions,
         "not_placed": applied.not_placed,
         "questions": m.questions,

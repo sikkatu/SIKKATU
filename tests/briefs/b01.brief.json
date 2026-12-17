@@ -173,6 +173,8 @@
       "not_placed": [],
       "questions": [],
       "read_by": "model",
+      "stated": 9,
+      "summary_changed": true,
       "text_blob": "033043fa2fc2905515201fda6d6fa3fded01a38278adf75ddec41ec6a39db57c"
     }
   ],

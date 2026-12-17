@@ -1230,6 +1230,11 @@ pub fn run_chat(c: &ChatRequest) -> i32 {
         }
         let _ = out.flush();
     };
+    // A turn cut off last time is closed first (PR 3.11).
+    if !chat.recovered().is_empty() {
+        say(chat.recovered(), &mut stdout);
+        let _ = writeln!(stdout);
+    }
     match &c.input {
         Some(file) => {
             let words = match std::fs::read_to_string(file) {

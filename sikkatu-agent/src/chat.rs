@@ -6,14 +6,19 @@
 //!
 //! 1. while the brief is being made (stages `input` and `summary`) the words go to
 //!    `brief.parse` as they are, as a call of the user: the model never retells them;
+//!    after the confirmation they go there too when the reading without a model finds
+//!    that they change the summary of the brief (a dry run, PR 3.11), whatever the model
+//!    does with them;
 //! 2. the context is read through `dispatch`: `project.status`, `brief.summary`,
-//!    `model.summary`; outside text in it is cleaned and goes as blocks of data;
+//!    `model.summary`; outside text in it is cleaned and goes as blocks of data, and the
+//!    location of the plot never goes ([`crate::private`], PR 3.11);
 //! 3. the model answers with an [`AgentStep`] (words, calls, what to show) by the template
 //!    `data/prompts/chat.md` and the skills of the stage; its calls go through `dispatch`
 //!    as calls of the agent, with the words of the user as their reason; the dialogue
 //!    fills what only the user can give (the reply and the summary shown for
-//!    `brief.confirm`, the words for `brief.parse`); a refused call ends the calls of its
-//!    step; the answers go back to the model, up to [`STEPS_MAX`] steps;
+//!    `brief.confirm`, the words for `brief.parse`, the run whose variants the user saw
+//!    for `plan.apply`, PR 3.11); a refused call ends the calls of its step; the answers
+//!    go back to the model, up to [`STEPS_MAX`] steps;
 //! 4. after a change of the plan the plan is checked (`verify.all`, scope `plan`) and the
 //!    loop "check → fix" keeps its books ([`crate::refine`]): the best state, a repeated
 //!    set of findings, at most [`REFINE_LIMIT`] attempts; at the end the turn names the
@@ -24,13 +29,17 @@
 //!
 //! The gates hold as for any client: a call the gates keep for confirmation asks the
 //! terminal of the chat, and without one (`--input`) it is refused.
+//!
+//! A turn cut off after the user's words (the process ended in the middle) is closed when
+//! the dialogue opens again (PR 3.11): the calls of the journal it made become a reply of
+//! the session, so the model knows what was done, and the user is told.
 
 use std::path::{Path, PathBuf};
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
-use sikkatu_llm::{LlmClient, LlmError, Message, Prompt, Request};
+use sikkatu_llm::{LlmClient, LlmError, Message, Problem, Prompt, Request};
 use sikkatu_model::{Timestamp, Uuid};
 use sikkatu_ops::{
     dispatch, op_description, Actor, Call, CallCode, Channel, Env, LlmMode, Registry, Reply,
@@ -38,6 +47,7 @@ use sikkatu_ops::{
 };
 
 use crate::guardrails::{annotate_answer, sanitize_json, without_brackets, Flag, Refs};
+use crate::private::without_location;
 use crate::refine::{Back, Refiner, Stop};
 use crate::session::{CallNote, Entry, FlagNote, Session};
 use crate::skills::for_state;
@@ -57,8 +67,9 @@ pub const RESULT_MAX: usize = 6000;
 pub const WORDS_MAX: usize = 4096;
 /// The class of the task in the records.
 pub const TASK: &str = "chat";
-/// The largest answer, in tokens.
-pub const MAX_TOKENS: u32 = 2000;
+/// The largest answer, in tokens: the model thinks before it answers, and its thinking
+/// counts against the limit (PR 3.11).
+pub const MAX_TOKENS: u32 = 16_000;
 
 /// The operations whose change starts a check of the plan.
 pub const PLAN_CHANGING: [&str; 4] = [
@@ -105,9 +116,35 @@ impl Show {
 pub struct StepCall {
     /// The name of an operation of the tools.
     pub op: String,
-    /// Its arguments.
+    /// Its arguments as the text of one JSON object, `{}` when there are none. A text and
+    /// not an object, so that the schema of the answer stays closed and the API can force
+    /// it (PR 3.11), as the arguments of a tool call of OpenAI are.
     #[serde(default)]
-    pub args: Map<String, Value>,
+    pub args: String,
+}
+
+/// The arguments in `text` (an empty text is no arguments), or `None` when it is not
+/// one JSON object.
+pub fn call_args(text: &str) -> Option<Map<String, Value>> {
+    if text.trim().is_empty() {
+        return Some(Map::new());
+    }
+    match serde_json::from_str::<Value>(text) {
+        Ok(Value::Object(m)) => Some(m),
+        _ => None,
+    }
+}
+
+/// The faults of a step besides its schema: arguments that are not one JSON object.
+pub fn step_problems(v: &Value) -> Vec<Problem> {
+    v["calls"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .enumerate()
+        .filter(|(_, c)| c["args"].as_str().is_some_and(|a| call_args(a).is_none()))
+        .map(|(i, _)| Problem::new(format!("/calls/{i}/args"), "not the text of a JSON object"))
+        .collect()
 }
 
 /// One step of the agent in a turn: its words, its calls, what to show.
@@ -177,6 +214,8 @@ pub struct Chat<'a> {
     client: LlmClient,
     session: Session,
     prompt: Prompt,
+    /// What the dialogue says on opening about a turn that was cut off.
+    recovered: Vec<String>,
 }
 
 fn now(setup: &ChatSetup) -> String {
@@ -216,10 +255,10 @@ fn compact_issues(issues: &[sikkatu_model::Issue]) -> Value {
         .collect::<Vec<_>>())
 }
 
-/// What the model learns of a reply.
+/// What the model learns of a reply: never where the plot lies.
 fn result_value(r: &Reply) -> Value {
     if r.ok {
-        let mut result = r.result.clone().unwrap_or(Value::Null);
+        let mut result = without_location(r.result.as_ref().unwrap_or(&Value::Null));
         let text = result.to_string();
         if text.chars().count() > RESULT_MAX {
             result = Value::String(format!("{}\u{2026}", truncate(&text, RESULT_MAX)));
@@ -341,9 +380,10 @@ pub fn tools_text(status: &Value) -> String {
     lines.join("\n")
 }
 
-/// A block of data of the program's own reading: its strings cleaned, no angle brackets.
+/// A block of data of the program's own reading: its strings cleaned, no angle brackets,
+/// no location of the plot.
 fn block(source: &str, id: &str, v: &Value, flags: &mut Vec<(String, Flag)>) -> String {
-    let (clean, found) = sanitize_json(v);
+    let (clean, found) = sanitize_json(&without_location(v));
     flags.extend(found.into_iter().map(|(_, f)| (source.to_string(), f)));
     let body = match &clean {
         Value::String(s) => s.clone(),
@@ -382,12 +422,83 @@ impl<'a> Chat<'a> {
             }
         }
         let session = Session::open(&setup.root, &setup.session).map_err(ChatError::Session)?;
-        Ok(Chat {
+        let mut chat = Chat {
             setup,
             client,
             session,
             prompt,
-        })
+            recovered: Vec::new(),
+        };
+        chat.recover()?;
+        Ok(chat)
+    }
+
+    /// Closes a turn that was cut off after the user's words (PR 3.11): the lines of the
+    /// journal the dialogue wrote since (channel `chat`, not reads, after every line the
+    /// session names, not before the words) become the reply of that turn, marked as
+    /// recovered.
+    fn recover(&mut self) -> Result<(), ChatError> {
+        let Some(since) = self.session.cut_off().map(str::to_string) else {
+            return Ok(());
+        };
+        let known = self.session.last_seq().unwrap_or(0);
+        let lines = sikkatu_ops::Journal::new(&self.setup.root)
+            .lines()
+            .unwrap_or_default();
+        // The reads of the dialogue itself tell the model nothing.
+        let made: Vec<_> = lines
+            .iter()
+            .filter(|l| {
+                l.channel == Channel::Chat
+                    && l.effect != sikkatu_ops::Effect::Read
+                    && l.seq > known
+                    && l.ts.as_str() >= since.as_str()
+            })
+            .collect();
+        let mut out = Vec::new();
+        let mut calls = Vec::new();
+        if made.is_empty() {
+            out.push(text("turn_recovered_none", &[]));
+        } else {
+            out.push(text("turn_recovered", &[]));
+        }
+        for l in made {
+            let ok = l.result == "ok";
+            out.push(if ok {
+                text("call_ok", &[("op", &l.op), ("seq", &l.seq.to_string())])
+            } else {
+                text("call_refused", &[("op", &l.op), ("message", &l.result)])
+            });
+            calls.push(CallNote {
+                op: l.op.clone(),
+                seq: Some(l.seq),
+                ok,
+                code: (!ok).then(|| l.result.clone()),
+            });
+        }
+        self.session
+            .append(Entry::Agent {
+                n: self.session.next(),
+                ts: now(&self.setup),
+                say: Vec::new(),
+                shown: Vec::new(),
+                summary_hash: None,
+                calls,
+                llm: Vec::new(),
+                flags: Vec::new(),
+                text: out.join("\n"),
+                run: None,
+                recovered: true,
+            })
+            .map_err(ChatError::Session)?;
+        self.recovered = out;
+        Ok(())
+    }
+
+    /// What the dialogue told on opening about a turn that was cut off (empty when none
+    /// was).
+    pub fn recovered(&self) -> &[String] {
+        &self.recovered
     }
 
     pub fn session(&self) -> &Session {
@@ -454,6 +565,20 @@ impl<'a> Chat<'a> {
         s.trim_end().to_string()
     }
 
+    /// Whether `words` state facts of the brief that change what its summary says, as
+    /// the reading without a model finds (a dry run: nothing is written, nothing is
+    /// asked).
+    fn changes_brief(&self, words: &str) -> bool {
+        let mut c = self.call("brief.parse", json!({"text": words}), None);
+        c.llm = Some("off".to_string());
+        c.dry_run = true;
+        let r = dispatch(&c, &self.env(Actor::User));
+        r.ok && r
+            .result
+            .as_ref()
+            .is_some_and(|v| v["stated"].as_u64().unwrap_or(0) > 0 && v["summary_changed"] == true)
+    }
+
     /// The arguments of a call of the model as `dispatch` gets them, or why the dialogue
     /// does not make it.
     #[allow(clippy::too_many_arguments)]
@@ -466,7 +591,7 @@ impl<'a> Chat<'a> {
         shown: Option<&str>,
         run: Option<&str>,
     ) -> Result<Value, String> {
-        let mut args = c.args.clone();
+        let mut args = call_args(&c.args).ok_or_else(|| text("why_args", &[]))?;
         for (op, field) in HIDDEN {
             if c.op == op {
                 args.remove(field);
@@ -509,6 +634,7 @@ impl<'a> Chat<'a> {
         run: Option<&str>,
         seen: &mut Seen,
         summary_hash: &mut Option<String>,
+        run_shown: &mut Option<String>,
     ) -> Result<Vec<String>, ChatError> {
         let mut out = Vec::new();
         match item {
@@ -561,6 +687,7 @@ impl<'a> Chat<'a> {
                 match pick {
                     None => out.push(text("variants_none", &[])),
                     Some(r) => {
+                        *run_shown = r["run"].as_str().map(str::to_string);
                         out.push(text(
                             "variants_head",
                             &[("run", r["run"].as_str().unwrap_or(""))],
@@ -635,6 +762,7 @@ impl<'a> Chat<'a> {
         let mut says: Vec<String> = Vec::new();
         let mut shown: Vec<String> = Vec::new();
         let mut summary_hash: Option<String> = None;
+        let mut run_shown: Option<String> = None;
         let keys_before = self.client.keys().len();
         let outcome = self.steps(
             words,
@@ -646,6 +774,7 @@ impl<'a> Chat<'a> {
             &mut says,
             &mut shown,
             &mut summary_hash,
+            &mut run_shown,
         );
 
         // What was found in outside text, told once in a session.
@@ -683,6 +812,8 @@ impl<'a> Chat<'a> {
                 llm: keys,
                 flags: told,
                 text: out.join("\n"),
+                run: run_shown,
+                recovered: false,
             })
             .map_err(ChatError::Session)?;
         outcome.map(|()| out)
@@ -700,10 +831,28 @@ impl<'a> Chat<'a> {
         says: &mut Vec<String>,
         shown: &mut Vec<String>,
         summary_hash: &mut Option<String>,
+        run_shown: &mut Option<String>,
     ) -> Result<(), ChatError> {
-        // 1. The words of the brief go to brief.parse as they are.
+        // 1. The words of the brief go to brief.parse as they are: while the brief is
+        // made, and after its confirmation when they change what its summary says.
         let status = self.read_result("project.status")?;
-        let words_read = matches!(status["stage"].as_str(), Some("input" | "summary"));
+        let words_read = match status["stage"].as_str() {
+            Some("input" | "summary") => true,
+            Some("broken") | None => false,
+            Some(_) => self.changes_brief(words),
+        };
+        // The run whose variants the user saw, while it is still made for the brief.
+        let fresh_runs: Vec<String> = status["plan_runs"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|r| r["run"].as_str().map(str::to_string))
+            .collect();
+        let seen_run = self
+            .session
+            .shown_run()
+            .filter(|r| fresh_runs.iter().any(|f| f == r))
+            .map(str::to_string);
         let mut first_results = Vec::new();
         if words_read {
             let r = dispatch(
@@ -752,7 +901,9 @@ impl<'a> Chat<'a> {
         // 3. The steps of the model.
         let mut refiner: Option<Refiner> = None;
         let mut refine_stop: Option<Stop> = None;
-        let mut last_run: Option<String> = None;
+        // The run `plan.apply` takes when the model names none: the one made in this turn,
+        // else the one whose variants the user saw, else the newest made for the brief.
+        let mut last_run: Option<String> = seen_run;
         let mut shown_hash = shown_before.map(str::to_string);
         let mut done = false;
         for _ in 0..STEPS_MAX {
@@ -768,7 +919,7 @@ impl<'a> Chat<'a> {
             };
             let step = self
                 .client
-                .structured::<AgentStep>(req, &|_| Vec::new())
+                .structured::<AgentStep>(req, &step_problems)
                 .map_err(ChatError::Model)?;
             let answer = step.value;
             let mut lines = Vec::new();
@@ -858,7 +1009,18 @@ impl<'a> Chat<'a> {
             out.extend(lines);
             for item in &answer.show {
                 let mut hash = None;
-                out.extend(self.show(*item, last_run.as_deref(), &mut seen, &mut hash)?);
+                let mut run = None;
+                out.extend(self.show(
+                    *item,
+                    last_run.as_deref(),
+                    &mut seen,
+                    &mut hash,
+                    &mut run,
+                )?);
+                if run.is_some() {
+                    last_run.clone_from(&run);
+                    *run_shown = run;
+                }
                 if let Some(h) = hash {
                     shown_hash = Some(h.clone());
                     *summary_hash = Some(h);
@@ -1010,7 +1172,9 @@ pub fn model_code(e: &LlmError) -> CallCode {
         LlmError::Off => CallCode::LlmOff,
         LlmError::ReplayMiss { .. } => CallCode::LlmReplayMiss,
         LlmError::Unavailable { .. } => CallCode::LlmUnavailable,
-        LlmError::InvalidOutput { .. } => CallCode::OpFailed,
+        LlmError::InvalidOutput { .. } | LlmError::Truncated { .. } | LlmError::Refused { .. } => {
+            CallCode::OpFailed
+        }
     }
 }
 
@@ -1019,7 +1183,7 @@ pub(crate) mod tests {
     use super::*;
     use std::sync::{Arc, Mutex};
 
-    use sikkatu_llm::{Mode, Reply as WireReply, Transport};
+    use sikkatu_llm::{Failure, Mode, Reply as WireReply, Transport};
 
     fn clock() -> Timestamp {
         Timestamp::parse("2026-03-01T00:00:00Z").unwrap()
@@ -1039,21 +1203,15 @@ pub(crate) mod tests {
             _: &[(String, String)],
             _: &str,
             _: u64,
-        ) -> Result<WireReply, String> {
+        ) -> Result<WireReply, Failure> {
             let mut s = self.0.lock().unwrap();
             if s.is_empty() {
-                return Ok(WireReply {
-                    status: 500,
-                    body: "{}".into(),
-                });
+                return Ok(WireReply::new(400, "{}"));
             }
             let text = s.remove(0);
             let body = json!({"choices": [{"message": {"role": "assistant", "content": text}}],
                               "usage": {"prompt_tokens": 0, "completion_tokens": 0}});
-            Ok(WireReply {
-                status: 200,
-                body: body.to_string(),
-            })
+            Ok(WireReply::new(200, body.to_string()))
         }
     }
 
@@ -1099,6 +1257,249 @@ pub(crate) mod tests {
         (Chat::open(setup, client).unwrap(), script)
     }
 
+    /// A call of the user from the command line, the model off.
+    fn by_user(root: &Path, op: &str, args: Value) -> Reply {
+        let mut c = Call::new(op);
+        c.args = args;
+        c.project = Some(root.display().to_string());
+        c.llm = Some("off".into());
+        let mut e = Env::new(Actor::User, Channel::Cli);
+        e.clock = clock;
+        e.uuid = uuid;
+        let r = dispatch(&c, &e);
+        assert!(r.ok, "{}", r.to_json());
+        r
+    }
+
+    fn repo(path: &str) -> PathBuf {
+        PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/..")).join(path)
+    }
+
+    /// The location of the plot never reaches the model (PR 3.11): the contour, the
+    /// latitude and longitude of the boreholes and the words of the report about the site
+    /// are taken out of what `model.get` and `ops.log` answer before the answers go back to
+    /// the model (`egress_whitelist` of the dialogue).
+    #[test]
+    fn egress_whitelist_of_the_dialogue() {
+        let d = tempfile::tempdir().unwrap();
+        let root = d.path().join("c03");
+        let get = |p: &str| json!({"op": "model.get", "args": json!({"pointer": p}).to_string()});
+        let (mut chat, script) = scripted_chat(
+            &root,
+            vec![
+                step(
+                    json!({"say": "", "calls": [get("/site"), get("/site/boundary"),
+                    get("/geology"), {"op": "ops.log", "args": "{}"}]}),
+                ),
+                step(json!({"say": "Done."})),
+            ],
+        );
+        by_user(
+            &root,
+            "site.set",
+            json!({"boundary": [[0, 0], [23457, 0], [23457, 31239], [11113, 31239], [0, 19871]],
+                   "quote": "the plot from the survey"}),
+        );
+        std::fs::create_dir_all(root.join("inputs")).unwrap();
+        std::fs::copy(
+            repo("tests/geology/th01/geology.json"),
+            root.join("inputs/geology.json"),
+        )
+        .unwrap();
+        by_user(
+            &root,
+            "geology.import",
+            json!({"file": "inputs/geology.json",
+                   "place": {"borehole": "bh-1", "x_mm": 12000, "y_mm": 25000}}),
+        );
+        chat.turn("Where is the plot?").unwrap();
+        assert!(script.lock().unwrap().is_empty());
+        let sent = std::fs::read_to_string(root.join(sikkatu_llm::LLM_JSONL)).unwrap();
+        for control in [
+            "23457",
+            "31239",
+            "11113",
+            "19871",
+            "8.607165",
+            "98.045912",
+            "Phang Nga",
+        ] {
+            assert!(!sent.contains(control), "{control} went to the model");
+        }
+        assert!(sent.contains(crate::private::HIDDEN), "{sent}");
+        // What is not the location still goes: the depth of a borehole, the setbacks.
+        assert!(sent.contains("end_mm"), "{sent}");
+    }
+
+    /// `plan.apply` without a run takes the run whose variants the user saw, not the
+    /// newest run made for the brief (PR 3.11).
+    #[test]
+    fn plan_apply_takes_the_run_the_user_saw() {
+        let d = tempfile::tempdir().unwrap();
+        // Two runs of b01 made one after the other: their names, and which comes first.
+        let runs = |root: &Path, seeds: &[u64]| -> Vec<String> {
+            let text = std::fs::read_to_string(repo("tests/briefs/b01.txt")).unwrap();
+            for reply in text.split("\n---\n") {
+                by_user(root, "brief.parse", json!({"text": reply.trim()}));
+            }
+            let s = by_user(root, "brief.summary", json!({}));
+            let hash = s.result.unwrap()["summary_hash"].clone();
+            by_user(
+                root,
+                "brief.confirm",
+                json!({"summary_hash": hash, "owner_reply": "yes"}),
+            );
+            seeds
+                .iter()
+                .map(|seed| {
+                    let r = by_user(root, "plan.generate", json!({"seed": seed}));
+                    r.result.unwrap()["run"].as_str().unwrap().to_string()
+                })
+                .collect()
+        };
+        let probe = d.path().join("probe/c04");
+        std::fs::create_dir_all(probe.parent().unwrap()).unwrap();
+        by_user(&probe, "project.new", json!({"title": "c04"}));
+        let names = runs(&probe, &[1, 2]);
+        // The run the user sees is the older one and the first by name: neither the
+        // newest nor the last by name.
+        let seeds = if names[0] < names[1] { [1, 2] } else { [2, 1] };
+        let root = d.path().join("c04");
+        let (mut chat, _) = scripted_chat(
+            &root,
+            vec![
+                step(json!({"say": "", "show": ["plan_variants"]})),
+                step(json!({"say": "", "calls": [{"op": "plan.apply",
+                    "args": "{\"candidate\": \"c1\"}"}]})),
+                step(json!({"say": "Done."})),
+            ],
+        );
+        let made = runs(&root, &seeds[..1]);
+        // "Show the variants", in Russian as the brief of b01.
+        chat.turn("\u{041f}\u{043e}\u{043a}\u{0430}\u{0436}\u{0438}\u{0442}\u{0435} \u{0432}\u{0430}\u{0440}\u{0438}\u{0430}\u{043d}\u{0442}\u{044b}.").unwrap();
+        assert_eq!(chat.session().shown_run(), Some(made[0].as_str()));
+        let newer = by_user(&root, "plan.generate", json!({"seed": seeds[1]}));
+        let newer = newer.result.unwrap()["run"].as_str().unwrap().to_string();
+        assert!(made[0] < newer);
+        // "We take the first variant".
+        chat.turn("\u{0411}\u{0435}\u{0440}\u{0451}\u{043c} \u{043f}\u{0435}\u{0440}\u{0432}\u{044b}\u{0439} \u{0432}\u{0430}\u{0440}\u{0438}\u{0430}\u{043d}\u{0442}.").unwrap();
+        let lines = sikkatu_ops::Journal::new(&root).lines().unwrap();
+        let apply = lines.iter().rev().find(|l| l.op == "plan.apply").unwrap();
+        assert_eq!(apply.args["run"], json!(made[0]), "{:?}", apply.result);
+    }
+
+    /// A turn cut off after the user's words is closed when the dialogue opens again:
+    /// the calls it made come from the journal into the session, and the user is told
+    /// (PR 3.11).
+    #[test]
+    fn a_cut_off_turn_is_closed_on_opening() {
+        let d = tempfile::tempdir().unwrap();
+        let root = d.path().join("c05");
+        let (mut chat, _) = scripted_chat(&root, vec![step(json!({"say": "Noted."}))]);
+        chat.turn("Two storeys.").unwrap();
+        // The process ends after the words of the next turn and one call of it.
+        let mut s = Session::open(&root, "main").unwrap();
+        s.append(Entry::User {
+            n: s.next(),
+            ts: clock().as_str().to_string(),
+            text: "Three bedrooms.".into(),
+        })
+        .unwrap();
+        let mut c = Call::new("brief.parse");
+        c.args = json!({"text": "Three bedrooms."});
+        c.project = Some(root.display().to_string());
+        c.llm = Some("off".into());
+        let mut e = Env::new(Actor::User, Channel::Chat);
+        e.clock = clock;
+        e.uuid = uuid;
+        let seq = dispatch(&c, &e).seq.unwrap();
+        drop(chat);
+        let (chat, _) = scripted_chat(&root, Vec::new());
+        assert_eq!(chat.recovered().len(), 2, "{:?}", chat.recovered());
+        assert!(chat.recovered()[1].contains(&seq.to_string()));
+        match chat.session().entries().last().unwrap() {
+            Entry::Agent {
+                calls, recovered, ..
+            } => {
+                assert!(*recovered);
+                assert_eq!(
+                    (calls[0].op.as_str(), calls[0].seq),
+                    ("brief.parse", Some(seq))
+                );
+            }
+            other => panic!("{other:?}"),
+        }
+        // Opened again: nothing more to close.
+        let (chat, _) = scripted_chat(&root, Vec::new());
+        assert!(chat.recovered().is_empty());
+    }
+
+    /// After the brief is confirmed, words that change its summary go to brief.parse as
+    /// the user's, whatever the model does; other words do not (PR 3.11).
+    #[test]
+    fn words_that_change_the_brief_are_read_after_the_confirmation() {
+        let d = tempfile::tempdir().unwrap();
+        let root = d.path().join("c06");
+        let (mut chat, _) = scripted_chat(
+            &root,
+            vec![
+                step(json!({"say": "Noted."})),
+                step(json!({"say": "Noted."})),
+                step(json!({"say": "Noted."})),
+            ],
+        );
+        let text = std::fs::read_to_string(repo("tests/briefs/b01.txt")).unwrap();
+        for reply in text.split("\n---\n") {
+            by_user(&root, "brief.parse", json!({"text": reply.trim()}));
+        }
+        let s = by_user(&root, "brief.summary", json!({}));
+        let hash = s.result.unwrap()["summary_hash"].clone();
+        by_user(
+            &root,
+            "brief.confirm",
+            json!({"summary_hash": hash, "owner_reply": "yes"}),
+        );
+        let parses = |root: &Path| {
+            sikkatu_ops::Journal::new(root)
+                .lines()
+                .unwrap()
+                .iter()
+                .filter(|l| l.op == "brief.parse")
+                .count()
+        };
+        let before = parses(&root);
+        // "Show the plan": no fact of the brief.
+        let out = chat.turn("\u{041f}\u{043e}\u{043a}\u{0430}\u{0436}\u{0438}\u{0442}\u{0435} \u{043f}\u{043b}\u{0430}\u{043d}.").unwrap();
+        assert_eq!(parses(&root), before, "{out:?}");
+        // The same number of storeys again changes nothing.
+        // "One storey", as the brief already says.
+        let out = chat.turn("\u{042d}\u{0442}\u{0430}\u{0436}\u{0435}\u{0439} \u{043e}\u{0434}\u{0438}\u{043d}.").unwrap();
+        assert_eq!(parses(&root), before, "{out:?}");
+        // "Make three storeys".
+        let out = chat.turn("\u{0421}\u{0434}\u{0435}\u{043b}\u{0430}\u{0439}\u{0442}\u{0435} \u{0442}\u{0440}\u{0438} \u{044d}\u{0442}\u{0430}\u{0436}\u{0430}.").unwrap();
+        assert_eq!(parses(&root), before + 1, "{out:?}");
+        let lines = sikkatu_ops::Journal::new(&root).lines().unwrap();
+        let line = lines.iter().rev().find(|l| l.op == "brief.parse").unwrap();
+        assert_eq!((line.actor, line.channel), (Actor::User, Channel::Chat));
+    }
+
+    /// Arguments that are not one JSON object are a fault of the step, repaired once.
+    #[test]
+    fn arguments_go_as_the_text_of_an_object() {
+        assert_eq!(call_args(""), Some(Map::new()));
+        assert_eq!(call_args("{\"seq\": 9}").unwrap()["seq"], 9);
+        assert_eq!(call_args("[1]"), None);
+        let p =
+            step_problems(&json!({"calls": [{"op": "a", "args": "{}"}, {"op": "b", "args": "x"}]}));
+        assert_eq!(
+            p.iter().map(|p| p.pointer.as_str()).collect::<Vec<_>>(),
+            ["/calls/1/args"]
+        );
+        // The schema of a step is closed and within what the API compiles.
+        let schema = sikkatu_llm::schema_of::<AgentStep>();
+        assert!(sikkatu_llm::forced_schema(sikkatu_llm::Format::Messages, &schema).is_some());
+    }
+
     /// A person at the terminal who confirms everything.
     struct Yes;
 
@@ -1118,7 +1519,9 @@ pub(crate) mod tests {
         let d = tempfile::tempdir().unwrap();
         let answers = || {
             vec![
-                step(json!({"say": "", "calls": [{"op": "project.restore", "args": {"seq": 9}}]})),
+                step(
+                    json!({"say": "", "calls": [{"op": "project.restore", "args": "{\"seq\": 9}"}]}),
+                ),
                 step(json!({"say": "ok"})),
             ]
         };

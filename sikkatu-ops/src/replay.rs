@@ -110,7 +110,7 @@ fn repeat(
     let Kind::Write(f) = op.kind else {
         return Err(mismatch(line.seq, "replay-not-a-write", &line.op));
     };
-    let calls = ModelCalls::for_replay(&line.llm, ctx.root);
+    let calls = ModelCalls::for_replay(&line.llm, ctx.root, line.seq);
     let octx = OpCtx {
         root: ctx.root,
         seq: line.seq,

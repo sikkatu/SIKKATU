@@ -1,18 +1,26 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! The client of the model against a stand-in of its API on this machine (`common`):
 //! structured answers and their repair, quotes, replay, the cache of `live`, the key and
-//! the addresses.
+//! the addresses; from PR 3.11 the request of each profile, the repeats after 429, 5xx
+//! and a broken connection, answers cut off or declined, wrong answers left out of the
+//! cache, a torn `llm.jsonl` and answers asked ahead.
 
 mod common;
 
 use std::path::Path;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
-use common::{anthropic, files, openai, project, write_mode, Reply, Server};
+use common::{
+    anthropic, anthropic_stopped, files, openai, project, status, write_mode, Reply, Server, DROP,
+    SLOW,
+};
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use sikkatu_llm::{
-    quote_problems, Config, LlmClient, LlmError, Message, Mode, Problem, Record, Request, LLM_JSONL,
+    quote_problems, schema_of, Config, LlmClient, LlmError, Message, Mode, Problem, Record,
+    Request, LLM_JSONL, LLM_TORN,
 };
 
 #[derive(Debug, PartialEq, Deserialize, JsonSchema)]
@@ -396,10 +404,7 @@ fn egress_whitelist() {
         .keys()
         .map(String::as_str)
         .collect();
-    assert_eq!(
-        keys,
-        ["max_tokens", "messages", "model", "system", "temperature"]
-    );
+    assert_eq!(keys, ["max_tokens", "messages", "model", "system"]);
     assert!(!server.got()[0].body.contains("473215"));
 }
 
@@ -452,5 +457,425 @@ fn live_request_formats() {
     assert!(body.get("temperature").is_none());
     let schema = &body["output_config"]["format"]["schema"];
     assert_eq!(schema["additionalProperties"], false);
-    assert!(!schema.to_string().contains("minimum"), "{schema}");
+    assert!(!schema.to_string().contains("\"minimum\""), "{schema}");
+    // The bound is said in words instead.
+    assert!(
+        schema.to_string().contains("[minimum 1, maximum 3]"),
+        "{schema}"
+    );
+}
+
+/// A profile of `kind` at `url` with the extra fields `more`, its key in a file outside.
+fn with_profile(dir: &Path, format: &str, url: &str, more: Value) -> std::path::PathBuf {
+    let key = dir.join("k");
+    write_mode(&key, "k-1", 0o600);
+    let root = dir.join("p");
+    let mut profile = json!({"format": format, "url": url, "model": "m", "key_file": key});
+    for (k, v) in more.as_object().unwrap() {
+        profile[k] = v.clone();
+    }
+    write_mode(
+        &root.join("inputs/local/llm.json"),
+        &json!({"profiles": {"api": profile}}).to_string(),
+        0o600,
+    );
+    root
+}
+
+fn body_of(server: &Server, n: usize) -> Value {
+    serde_json::from_str(&server.got()[n].body).unwrap()
+}
+
+/// The request follows the model of the profile, whatever the version of the API: the
+/// Messages API gets no temperature unless the profile says so, a reasoning model of OpenAI neither and
+/// its limit as `max_completion_tokens`; a schema the API cannot compile is not forced.
+#[test]
+fn live_bodies_follow_the_profile() {
+    let d = tempfile::tempdir().unwrap();
+    // The Messages API with the default version: no temperature, the limit as max_tokens.
+    let server = Server::start(vec![anthropic(&good())]);
+    let root = with_profile(&d.path().join("a"), "anthropic", &server.url(), json!({}));
+    LlmClient::new(Mode::Live, &root)
+        .unwrap()
+        .complete(&request(1, WORDS))
+        .unwrap();
+    let body = body_of(&server, 0);
+    assert_eq!(server.got()[0].headers["anthropic-version"], "2023-06-01");
+    assert!(body.get("temperature").is_none(), "{body}");
+    assert_eq!(body["max_tokens"], 2000);
+    // An older model that takes it, when the profile says so.
+    let server = Server::start(vec![anthropic(&good())]);
+    let root = with_profile(
+        &d.path().join("b"),
+        "anthropic",
+        &server.url(),
+        json!({"send_temperature": true}),
+    );
+    LlmClient::new(Mode::Live, &root)
+        .unwrap()
+        .complete(&request(1, WORDS))
+        .unwrap();
+    assert_eq!(body_of(&server, 0)["temperature"], 0.0);
+    // A reasoning model of OpenAI.
+    let server = Server::start(vec![openai(&good())]);
+    let root = with_profile(
+        &d.path().join("c"),
+        "openai-compatible",
+        &format!("{}/v1", server.url()),
+        json!({"send_temperature": false, "max_tokens_field": "max_completion_tokens",
+               "constrained": true}),
+    );
+    LlmClient::new(Mode::Live, &root)
+        .unwrap()
+        .structured::<Answer>(request(1, WORDS), &quotes)
+        .unwrap();
+    let body = body_of(&server, 0);
+    assert!(
+        body.get("temperature").is_none() && body.get("max_tokens").is_none(),
+        "{body}"
+    );
+    assert_eq!(body["max_completion_tokens"], 2000);
+    assert_eq!(body["response_format"]["type"], "json_schema");
+    // A server on this machine keeps both, as before.
+    let server = Server::start(vec![openai(&good())]);
+    let root = with_profile(
+        &d.path().join("e"),
+        "openai-compatible",
+        &format!("{}/v1", server.url()),
+        json!({}),
+    );
+    LlmClient::new(Mode::Live, &root)
+        .unwrap()
+        .complete(&request(1, WORDS))
+        .unwrap();
+    let body = body_of(&server, 0);
+    assert_eq!(
+        (body["temperature"].clone(), body["max_tokens"].clone()),
+        (json!(0.0), json!(2000))
+    );
+    // A schema with a free object cannot be forced on anthropic: it goes without
+    // output_config and the answer is checked all the same.
+    #[derive(Debug, Deserialize, JsonSchema)]
+    #[allow(dead_code)]
+    struct Free {
+        args: serde_json::Map<String, Value>,
+    }
+    let server = Server::start(vec![anthropic(r#"{"args": {"a": 1}}"#)]);
+    let root = with_profile(
+        &d.path().join("f"),
+        "anthropic",
+        &server.url(),
+        json!({"constrained": true}),
+    );
+    LlmClient::new(Mode::Live, &root)
+        .unwrap()
+        .structured::<Free>(request(1, WORDS), &|_| Vec::new())
+        .unwrap();
+    assert!(body_of(&server, 0).get("output_config").is_none());
+}
+
+/// A client of `root` that notes its pauses instead of sleeping.
+fn pausing(root: &Path) -> (LlmClient, Arc<Mutex<Vec<Duration>>>) {
+    let pauses = Arc::new(Mutex::new(Vec::new()));
+    let p = Arc::clone(&pauses);
+    let c = LlmClient::new(Mode::Live, root)
+        .unwrap()
+        .with_pause(move |d| p.lock().unwrap().push(d));
+    (c, pauses)
+}
+
+/// 429, 5xx and a broken connection are asked again after a growing pause or the
+/// `retry-after` of the profile, at most as often as the profile allows; a refusal of the
+/// request, a long `retry-after` and a timeout are not.
+#[test]
+fn requests_go_again_after_a_pause() {
+    let d = tempfile::tempdir().unwrap();
+    let dir = |n: &str| d.path().join(n);
+    // 429 with retry-after, then 503, then the answer.
+    let server = Server::start(vec![
+        status(429, &[("retry-after", "2")]),
+        status(503, &[]),
+        anthropic(&good()),
+    ]);
+    let root = with_profile(&dir("a"), "anthropic", &server.url(), json!({}));
+    let (mut c, pauses) = pausing(&root);
+    assert_eq!(
+        c.structured::<Answer>(request(1, WORDS), &quotes)
+            .unwrap()
+            .attempt,
+        1
+    );
+    assert_eq!(server.count(), 3);
+    assert_eq!(
+        *pauses.lock().unwrap(),
+        [Duration::from_secs(2), Duration::from_secs(2)]
+    );
+    // Only the answer is on record.
+    assert_eq!(records(&root).len(), 1);
+    // 529 every time: three attempts by default, then the reason.
+    let server = Server::start(vec![status(529, &[])]);
+    let root = with_profile(&dir("b"), "anthropic", &server.url(), json!({}));
+    let (mut c, pauses) = pausing(&root);
+    match c.complete(&request(1, WORDS)) {
+        Err(LlmError::Unavailable { reason }) => {
+            assert!(reason.contains("529 (attempt 3 of 3)"), "{reason}")
+        }
+        other => panic!("{other:?}"),
+    }
+    assert_eq!(server.count(), 3);
+    assert_eq!(
+        *pauses.lock().unwrap(),
+        [Duration::from_secs(1), Duration::from_secs(2)]
+    );
+    // The profile allows none: one attempt.
+    let server = Server::start(vec![status(503, &[])]);
+    let root = with_profile(&dir("c"), "anthropic", &server.url(), json!({"retries": 0}));
+    assert!(pausing(&root).0.complete(&request(1, WORDS)).is_err());
+    assert_eq!(server.count(), 1);
+    // A broken connection, then the answer.
+    let server = Server::start(vec![
+        Reply {
+            status: DROP,
+            headers: Vec::new(),
+            body: String::new(),
+        },
+        anthropic(&good()),
+    ]);
+    let root = with_profile(&dir("e"), "anthropic", &server.url(), json!({}));
+    let (mut c, pauses) = pausing(&root);
+    c.complete(&request(1, WORDS)).unwrap();
+    assert_eq!((server.count(), pauses.lock().unwrap().len()), (2, 1));
+    // Not again: a refused request, x-should-retry false, a retry-after over a minute.
+    for (n, reply) in [
+        status(400, &[]),
+        status(500, &[("x-should-retry", "false")]),
+        status(429, &[("retry-after", "3600")]),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let server = Server::start(vec![reply, anthropic(&good())]);
+        let root = with_profile(
+            &dir(&format!("f{n}")),
+            "anthropic",
+            &server.url(),
+            json!({}),
+        );
+        let (mut c, pauses) = pausing(&root);
+        match c.complete(&request(1, WORDS)) {
+            Err(LlmError::Unavailable { reason }) if n == 2 => {
+                assert!(reason.contains("asks to wait 3600 s"), "{reason}")
+            }
+            Err(LlmError::Unavailable { .. }) => {}
+            other => panic!("{other:?}"),
+        }
+        assert_eq!((server.count(), pauses.lock().unwrap().len()), (1, 0));
+    }
+    // A timeout is not asked again: the profile had its time.
+    let server = Server::start(vec![Reply {
+        status: SLOW,
+        headers: Vec::new(),
+        body: serde_json::to_string(&json!({"content": [], "usage": {}})).unwrap(),
+    }]);
+    let root = with_profile(
+        &dir("g"),
+        "anthropic",
+        &server.url(),
+        json!({"timeout_s": 1}),
+    );
+    let (mut c, pauses) = pausing(&root);
+    assert!(c.complete(&request(1, WORDS)).is_err());
+    assert_eq!(pauses.lock().unwrap().len(), 0);
+}
+
+/// An answer cut off at its token limit or declined is its own error, not an answer
+/// without JSON; it is not repaired, its record says why it stopped, the cache does not
+/// serve it and a replay gives the same error.
+#[test]
+fn answers_that_stop_short_have_their_own_errors() {
+    let d = tempfile::tempdir().unwrap();
+    let server = Server::start(vec![
+        anthropic_stopped(r#"{"facts": [{"field": "levels_count", "va"#, "max_tokens"),
+        anthropic_stopped("", "refusal"),
+        anthropic(&good()),
+    ]);
+    let root = live(d.path(), &server, "model-a");
+    let mut c = LlmClient::new(Mode::Live, &root).unwrap();
+    match c.structured::<Answer>(request(1, WORDS), &quotes) {
+        Err(LlmError::Truncated {
+            max_tokens,
+            output_tokens,
+        }) => assert_eq!((max_tokens, output_tokens), (2000, 2000)),
+        other => panic!("{other:?}"),
+    }
+    assert_eq!(server.count(), 1, "a cut answer is not repaired");
+    let e = LlmClient::new(Mode::Live, &root)
+        .unwrap()
+        .structured::<Answer>(request(1, WORDS), &quotes)
+        .unwrap_err();
+    assert!(matches!(e, LlmError::Refused { .. }), "{e:?}");
+    assert!(e.to_string().contains("declined"), "{e}");
+    let stops: Vec<Option<String>> = records(&root).into_iter().map(|r| r.stop).collect();
+    assert_eq!(
+        stops,
+        [Some("length".to_string()), Some("refusal".to_string())]
+    );
+    // Neither is served from the cache: the third client asks and gets the answer.
+    LlmClient::new(Mode::Live, &root)
+        .unwrap()
+        .structured::<Answer>(request(1, WORDS), &quotes)
+        .unwrap();
+    assert_eq!(server.count(), 3);
+    // A replay of the first record gives the same error.
+    let mut r = LlmClient::new(Mode::Replay(root.join(LLM_JSONL)), &root).unwrap();
+    assert!(matches!(
+        r.structured::<Answer>(request(1, WORDS), &quotes),
+        Err(LlmError::Truncated { .. })
+    ));
+}
+
+/// A wrong answer stays on record, but the cache of `live` does not serve it: the next
+/// call asks the profile again. The answers of a journal line are kept with its number,
+/// so a repeat of each line gets its own.
+#[test]
+fn wrong_answers_are_not_cached() {
+    let d = tempfile::tempdir().unwrap();
+    let server = Server::start(vec![
+        anthropic(&out_of_bounds()),
+        anthropic("I do not know."),
+        anthropic(&good()),
+    ]);
+    let root = live(d.path(), &server, "model-a");
+    let mut c = LlmClient::new(Mode::Live, &root).unwrap();
+    c.at_line(5);
+    assert!(matches!(
+        c.structured::<Answer>(request(1, WORDS), &quotes),
+        Err(LlmError::InvalidOutput { .. })
+    ));
+    let mut c = LlmClient::new(Mode::Live, &root).unwrap();
+    c.at_line(6);
+    assert_eq!(
+        c.structured::<Answer>(request(1, WORDS), &quotes)
+            .unwrap()
+            .attempt,
+        1
+    );
+    assert_eq!(server.count(), 3);
+    // Now the good answer is cached.
+    LlmClient::new(Mode::Live, &root)
+        .unwrap()
+        .structured::<Answer>(request(1, WORDS), &quotes)
+        .unwrap();
+    assert_eq!(server.count(), 3);
+    let seqs: Vec<Option<u64>> = records(&root).into_iter().map(|r| r.seq).collect();
+    assert_eq!(seqs, [Some(5), Some(5), Some(6)]);
+    // The repeat of line 6 takes its answer, the repeat of line 5 its wrong ones.
+    let file = root.join(LLM_JSONL);
+    let mut r = LlmClient::new(Mode::Replay(file.clone()), &root).unwrap();
+    r.at_line(6);
+    assert_eq!(
+        r.structured::<Answer>(request(1, WORDS), &quotes)
+            .unwrap()
+            .attempt,
+        1
+    );
+    let mut r = LlmClient::new(Mode::Replay(file), &root).unwrap();
+    r.at_line(5);
+    assert!(matches!(
+        r.structured::<Answer>(request(1, WORDS), &quotes),
+        Err(LlmError::InvalidOutput { .. })
+    ));
+}
+
+/// A crash during an append leaves a torn last line in `llm.jsonl`: the client still
+/// opens, and the next append sets the torn bytes aside into `llm.jsonl.torn`; a whole
+/// last record without its newline gets one.
+#[test]
+fn a_torn_llm_jsonl_is_mended() {
+    let d = tempfile::tempdir().unwrap();
+    let server = Server::start(vec![anthropic(&good())]);
+    let root = live(d.path(), &server, "model-a");
+    let mut c = LlmClient::new(Mode::Live, &root).unwrap();
+    let mut warm = request(1, WORDS);
+    warm.temperature = 0.5;
+    c.structured::<Answer>(warm.clone(), &quotes).unwrap();
+    let file = root.join(LLM_JSONL);
+    let whole = std::fs::read_to_string(&file).unwrap();
+    let half = &whole[..whole.len() / 2];
+    std::fs::write(&file, format!("{whole}{half}")).unwrap();
+    let mut c = LlmClient::new(Mode::Live, &root).unwrap();
+    c.structured::<Answer>(warm.clone(), &quotes).unwrap();
+    assert_eq!(records(&root).len(), 2);
+    assert_eq!(
+        std::fs::read_to_string(root.join(LLM_TORN)).unwrap(),
+        format!("{half}\n")
+    );
+    // A whole record without its newline.
+    let text = std::fs::read_to_string(&file).unwrap();
+    std::fs::write(&file, text.trim_end()).unwrap();
+    LlmClient::new(Mode::Live, &root)
+        .unwrap()
+        .structured::<Answer>(warm, &quotes)
+        .unwrap();
+    assert_eq!(records(&root).len(), 3);
+    assert_eq!(
+        std::fs::read_to_string(root.join(LLM_TORN))
+            .unwrap()
+            .lines()
+            .count(),
+        1
+    );
+}
+
+/// Answers asked ahead (outside the lock of the project) are written only when the
+/// operation serves them, with its line; a client that may not ask answers what no record
+/// answers with the reason it was given.
+#[test]
+fn answers_asked_ahead_are_written_when_served() {
+    let d = tempfile::tempdir().unwrap();
+    let server = Server::start(vec![anthropic(&good())]);
+    let root = live(d.path(), &server, "model-a");
+    let mut ahead = LlmClient::new(Mode::Live, &root).unwrap().keeping(false);
+    ahead
+        .structured::<Answer>(request(1, WORDS), &quotes)
+        .unwrap();
+    assert!(!root.join(LLM_JSONL).exists());
+    let asked = ahead.fresh().to_vec();
+    assert_eq!(asked.len(), 1);
+    let mut c = LlmClient::new(Mode::Live, &root)
+        .unwrap()
+        .with_prefetched(asked)
+        .offline("the profile did not answer ahead");
+    c.at_line(7);
+    c.structured::<Answer>(request(1, WORDS), &quotes).unwrap();
+    assert_eq!(server.count(), 1);
+    assert_eq!(c.keys().len(), 1);
+    let recs = records(&root);
+    assert_eq!((recs.len(), recs[0].seq), (1, Some(7)));
+    match c.complete(&request(2, WORDS)) {
+        Err(LlmError::Unavailable { reason }) => assert!(reason.contains("ahead"), "{reason}"),
+        other => panic!("{other:?}"),
+    }
+    assert_eq!(server.count(), 1);
+}
+
+/// A schema the caller gives goes with the request instead of the schema of the type.
+#[test]
+fn the_schema_of_the_request_is_kept() {
+    let d = tempfile::tempdir().unwrap();
+    let server = Server::start(vec![anthropic(&good())]);
+    let root = live(d.path(), &server, "model-a");
+    let mut schema = schema_of::<Answer>();
+    schema["description"] = json!("given");
+    let mut req = request(1, WORDS);
+    req.schema = Some(schema.clone());
+    LlmClient::new(Mode::Live, &root)
+        .unwrap()
+        .structured::<Answer>(req.clone(), &quotes)
+        .unwrap();
+    assert_eq!(
+        records(&root)[0].request.schema_hash,
+        req.schema_hash(),
+        "the hash is of the schema given"
+    );
 }

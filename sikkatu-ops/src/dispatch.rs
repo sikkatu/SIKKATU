@@ -29,6 +29,12 @@
 //! A dry run takes the same path on a copy: no line, no snapshot, no file; a refusal of a
 //! dry run is not journaled either.
 //!
+//! A change that asks a live model asks it before step 2 (PR 3.11, [`ask_ahead`]): the
+//! model of the project is read under the shared lock and let go, the operation runs as a
+//! dry run on a copy, and the answers it got go with the call, which then takes the
+//! project and is served those answers. So no client waits for the project while the
+//! model thinks; only what changed meanwhile is asked again, under the lock.
+//!
 //! A broken project (its `project.json` does not read as a model, is gone, or the
 //! journal cannot be brought back to it) still answers the operations of
 //! [`WITHOUT_MODEL`] (PR 3.10): `project.status` says what is wrong and which snapshots
@@ -172,7 +178,7 @@ impl Replay for RegistryReplay<'_> {
             return Err(format!("{} does not change the model", line.op));
         };
         // The model answers again from the records of its keys, never from the network.
-        let calls = ModelCalls::for_replay(&line.llm, &self.root);
+        let calls = ModelCalls::for_replay(&line.llm, &self.root, line.seq);
         let ctx = OpCtx {
             root: &self.root,
             seq: line.seq,
@@ -464,6 +470,11 @@ fn on_project(
         root: root.clone(),
     };
     let store = Store::new(&root, &replay);
+    let calls = if mode == LockMode::Exclusive && *calls.mode() == LlmMode::Live {
+        ask_ahead(op, call, env, &store, calls, &ts)
+    } else {
+        calls
+    };
     let opened = match store.open(mode, &ts, !call.dry_run) {
         Ok(o) => o,
         Err(e) if is_broken(&e) && WITHOUT_MODEL.contains(&op.name) => {
@@ -538,6 +549,7 @@ fn on_project(
                 if failpoint("op-panic") {
                     panic!("failpoint op-panic");
                 }
+                calls.at_line(c.seq);
                 let out = f(m, &args, &ctx(c.seq, &c.ts));
                 c.llm.borrow_mut().extend(calls.take_keys());
                 out
@@ -551,6 +563,7 @@ fn on_project(
                 if failpoint("op-panic") {
                     panic!("failpoint op-panic");
                 }
+                calls.at_line(c.seq);
                 let out = f(m, &args, &ctx(c.seq, &c.ts));
                 c.llm.borrow_mut().extend(calls.take_keys());
                 let (value, issues) = out?;
@@ -568,6 +581,7 @@ fn on_project(
                 if failpoint("op-panic") {
                     panic!("failpoint op-panic");
                 }
+                calls.at_line(c.seq);
                 let out = f(m, &args, &ctx(c.seq, &c.ts));
                 c.llm.borrow_mut().extend(calls.take_keys());
                 out
@@ -590,6 +604,56 @@ fn on_project(
             unreachable!("not an operation on a project")
         }
     }
+}
+
+/// Asks the model ahead for a change of `call` that asks a live model (PR 3.11): the
+/// model of the project is read under the shared lock, which is let go at once; the
+/// operation runs on a copy as a dry run with a live client that writes nothing; the
+/// answers it got go with `calls`, and when the profile could not be reached the call
+/// does not try again while it holds the project. Nothing is asked when the call would
+/// not run: its arguments, its reason, the effect gates without a confirmation and the
+/// gates of the checks must let it through. Whatever goes wrong here, the call goes on
+/// as before and says it itself.
+fn ask_ahead(
+    op: &OpDef,
+    call: &Call,
+    env: &Env,
+    store: &Store,
+    calls: ModelCalls,
+    ts: &Timestamp,
+) -> ModelCalls {
+    if calls.ready().is_err() {
+        return calls;
+    }
+    let Kind::Write(f) = op.kind else {
+        return calls;
+    };
+    let (mut model, seq) = match store.open(LockMode::Shared, ts, false) {
+        Ok(opened) => (opened.model.clone(), opened.next_seq()),
+        Err(_) => return calls,
+    };
+    let Ok(args) = (op.args)(&call.args) else {
+        return calls;
+    };
+    let effect = op.effect.of(&model, &args);
+    let runs = check_reason(op, call, effect).is_ok()
+        && Policy::load(&store.root)
+            .is_ok_and(|p| p.decide(env.actor, effect, op.agent).0 == Decision::Allow)
+        && pass_checks(op, &model).is_ok();
+    if !runs {
+        return calls;
+    }
+    let ahead = ModelCalls::new(LlmMode::Live, &store.root, env.clock).keeping(false);
+    let ctx = OpCtx {
+        root: &store.root,
+        seq,
+        ts: ts.clone(),
+        dry_run: true,
+        replay: false,
+        llm: &ahead,
+    };
+    let _ = f(&mut model, &args, &ctx);
+    calls.ahead(ahead.fresh(), ahead.unreachable())
 }
 
 /// The operations a broken project still answers.

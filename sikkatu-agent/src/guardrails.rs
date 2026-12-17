@@ -362,7 +362,7 @@ mod tests {
         let (mut chat, _script) = scripted_chat(
             &root,
             vec![
-                step(json!({"say": "", "calls": [{"op": "project.delete", "args": {}}]})),
+                step(json!({"say": "", "calls": [{"op": "project.delete", "args": "{}"}]})),
                 step(json!({"say": "ok", "calls": []})),
             ],
         );

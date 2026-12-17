@@ -20,12 +20,40 @@ pub struct Got {
     pub body: String,
 }
 
-/// One scripted answer: the status, extra headers and the body.
+/// One scripted answer: the status, extra headers and the body. Status [`DROP`] closes
+/// the connection without an answer; [`SLOW`] answers 200 with the body after 3 s.
 #[derive(Clone, Debug)]
 pub struct Reply {
     pub status: u16,
     pub headers: Vec<(String, String)>,
     pub body: String,
+}
+
+/// The connection is closed without an answer.
+pub const DROP: u16 = 0;
+/// The answer comes after 3 s.
+pub const SLOW: u16 = 1;
+
+/// An answer with `status`, `headers` and an error body.
+pub fn status(code: u16, headers: &[(&str, &str)]) -> Reply {
+    Reply {
+        status: code,
+        headers: headers
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect(),
+        body: format!("{{\"type\": \"error\", \"error\": {{\"type\": \"e{code}\"}}}}"),
+    }
+}
+
+/// An answer of the `anthropic` format with `text` that stopped for `reason`.
+pub fn anthropic_stopped(text: &str, reason: &str) -> Reply {
+    ok(json!({
+        "id": "msg_1", "type": "message", "role": "assistant",
+        "content": [{"type": "text", "text": text}],
+        "stop_reason": reason,
+        "usage": {"input_tokens": 120, "output_tokens": 2000}
+    }))
 }
 
 pub fn ok(body: Value) -> Reply {
@@ -101,10 +129,18 @@ impl Server {
                     });
                     got.len()
                 };
-                let reply = {
+                let mut reply = {
                     let script = s.lock().unwrap();
                     script[(n_got - 1).min(script.len() - 1)].clone()
                 };
+                if reply.status == DROP {
+                    let _ = stream.shutdown(std::net::Shutdown::Both);
+                    continue;
+                }
+                if reply.status == SLOW {
+                    std::thread::sleep(std::time::Duration::from_secs(3));
+                    reply.status = 200;
+                }
                 let mut out = format!(
                     "HTTP/1.1 {} X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n",
                     reply.status,

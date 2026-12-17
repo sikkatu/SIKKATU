@@ -321,6 +321,8 @@
         }
       ],
       "read_by": "model",
+      "stated": 0,
+      "summary_changed": false,
       "text_blob": "3d1bd458a3706b0190402e64be0a01833a1549804bda977fa670f452a500b7fd"
     },
     {
@@ -405,6 +407,8 @@
         }
       ],
       "read_by": "model",
+      "stated": 2,
+      "summary_changed": true,
       "text_blob": "bc958e57ab06370ab1c183fbb97c3226c76b4b1004fbf148cd4a099507cce097"
     },
     {
@@ -462,6 +466,8 @@
         }
       ],
       "read_by": "model",
+      "stated": 1,
+      "summary_changed": true,
       "text_blob": "7cb1e818f4836b34aa2da32403e80f2840b04fdc43b33807c967531befd1e9b6"
     },
     {
@@ -496,6 +502,8 @@
         }
       ],
       "read_by": "model",
+      "stated": 3,
+      "summary_changed": true,
       "text_blob": "8afbf019c75d8bffa457182d4c4614abade0642c076b093557463c110230718c"
     },
     {
@@ -507,6 +515,8 @@
       "not_placed": [],
       "questions": [],
       "read_by": "model",
+      "stated": 3,
+      "summary_changed": true,
       "text_blob": "e7f582e127598a1266d9e7595dad0dce3f117fc3cda83a5acda453d13c07af46"
     },
     {
@@ -517,6 +527,8 @@
       "not_placed": [],
       "questions": [],
       "read_by": "model",
+      "stated": 4,
+      "summary_changed": true,
       "text_blob": "9bfcf2585560c2d474caa00322594865e8a1bf5449c388adf48e08c7ff3762f8"
     }
   ],

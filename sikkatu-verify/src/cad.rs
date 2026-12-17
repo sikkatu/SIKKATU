@@ -6,7 +6,9 @@
 //! Three ways reach the core:
 //!
 //! * [`CadTool`] runs the external `cadtool call FILE '{"op":"mesh_report",...}'`, which
-//!   prints `data` without the envelope (exit 1 and the reason on stderr when it fails);
+//!   prints `data` without the envelope (exit 1 and the reason on stderr when it fails),
+//!   within the limits of [`crate::run`] (PR 3.11: time, memory, files, output, a clean
+//!   environment, the whole process group stopped);
 //! * `CadLib` (cargo feature `cad-lib`) calls `cadbridge::api_global::call` in this
 //!   process and reads `{"ok":…,"data":…}`, then closes every session; the calls go one at
 //!   a time, because two of them at once can lose a session in SikkatuCAD 1.3.3;
@@ -21,13 +23,13 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use serde_json::{json, Value};
 use sikkatu_model::{Code, Issue, Project};
 
 use crate::check::{Check, CheckCtx, CheckReport, Scope};
 use crate::export::{MODEL_IFC, NO_RELEASE};
+use crate::run::{run_limited, Limits, CADTOOL_LIMITS};
 
 /// The id of the check.
 pub const MESH: &str = "mesh";
@@ -49,6 +51,7 @@ pub trait CadView: Send + Sync {
 /// The external `cadtool` of SikkatuCAD.
 pub struct CadTool {
     program: PathBuf,
+    limits: Limits,
 }
 
 /// Whether `p` is a file this process may run.
@@ -68,9 +71,19 @@ fn runnable(p: &Path) -> bool {
 }
 
 impl CadTool {
-    /// `cadtool` at `program`, as it is: [`CadTool::find`] says whether it runs.
+    /// `cadtool` at `program`, as it is: [`CadTool::find`] says whether it runs. It runs
+    /// within [`CADTOOL_LIMITS`].
     pub fn new(program: PathBuf) -> CadTool {
-        CadTool { program }
+        CadTool {
+            program,
+            limits: CADTOOL_LIMITS,
+        }
+    }
+
+    /// The same `cadtool` within other limits.
+    pub fn with_limits(mut self, limits: Limits) -> CadTool {
+        self.limits = limits;
+        self
     }
 
     /// The program named by `name`: a path (relative ones from `base`, the project
@@ -97,12 +110,19 @@ impl CadView for CadTool {
     }
 
     fn mesh_report(&self, file: &Path) -> Result<Value, String> {
-        let out = Command::new(&self.program)
-            .arg("call")
-            .arg(file)
-            .arg(MESH_REQUEST)
-            .output()
-            .map_err(|e| format!("cadtool: {e}"))?;
+        if !runnable(&self.program) {
+            return Err(format!(
+                "cadtool: {} is not a program this process may run",
+                self.program.display()
+            ));
+        }
+        let args = [
+            std::ffi::OsStr::new("call"),
+            file.as_os_str(),
+            std::ffi::OsStr::new(MESH_REQUEST),
+        ];
+        let out =
+            run_limited(&self.program, &args, &self.limits).map_err(|e| format!("cadtool: {e}"))?;
         if !out.status.success() {
             let err = String::from_utf8_lossy(&out.stderr);
             let last = err

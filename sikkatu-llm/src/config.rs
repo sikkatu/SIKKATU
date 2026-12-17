@@ -22,6 +22,12 @@
 //! key is read from the variable `key_env` or from the file `key_file`, which must lie
 //! outside the project and be readable by its owner only; a profile on this machine may
 //! have no key.
+//!
+//! What goes with a request depends on the model, not only on the format (PR 3.11):
+//! `send_temperature` (only `openai-compatible` by default: the newer models of the Messages
+//! API and the reasoning models of OpenAI refuse any temperature but their own),
+//! `max_tokens_field` (`openai-compatible` only: `max_completion_tokens` for the API of
+//! OpenAI) and `retries` (repeats after 429, 5xx or a broken connection).
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -66,12 +72,54 @@ pub struct Profile {
     /// `2026-10-21` on the API takes no `temperature`, so none is sent.
     #[serde(default)]
     pub anthropic_version: Option<String>,
-    /// Seconds for the whole exchange (120 by default).
+    /// Seconds for one exchange ([`TIMEOUT_S`] by default): the model thinks before it
+    /// answers, and its thinking counts against the time too.
     #[serde(default)]
     pub timeout_s: Option<u64>,
     /// The model of the profile reads pictures (PR 3.9).
     #[serde(default)]
     pub images: bool,
+    /// Whether a request carries the temperature it asks for (PR 3.11): by default only
+    /// `openai-compatible`, whose servers on this machine keep to it. The newer models of
+    /// the Messages API refuse any value but their own (400) under every version of the
+    /// API, as do the reasoning models of OpenAI, so their profiles leave it out; with
+    /// `anthropic_version` `2026-10-21` or later it is never sent. The record keeps the
+    /// temperature of the request either way.
+    #[serde(default)]
+    pub send_temperature: Option<bool>,
+    /// `openai-compatible` only: the field of the token limit, `max_tokens` (by default)
+    /// or `max_completion_tokens` (the API of OpenAI: its reasoning models take no other).
+    #[serde(default)]
+    pub max_tokens_field: Option<TokensField>,
+    /// How many times a request goes again after 429, 408, a 5xx or a broken connection
+    /// ([`RETRIES`] by default, at most [`RETRIES_MAX`]); not after a timeout.
+    #[serde(default)]
+    pub retries: Option<u32>,
+}
+
+/// The seconds of one exchange when the profile names none.
+pub const TIMEOUT_S: u64 = 300;
+/// The repeats of a request when the profile names none.
+pub const RETRIES: u32 = 2;
+/// The most repeats a profile may ask for.
+pub const RETRIES_MAX: u32 = 10;
+
+/// The field of a request of `openai-compatible` that carries the token limit.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+pub enum TokensField {
+    #[serde(rename = "max_tokens")]
+    MaxTokens,
+    #[serde(rename = "max_completion_tokens")]
+    MaxCompletionTokens,
+}
+
+impl TokensField {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            TokensField::MaxTokens => "max_tokens",
+            TokensField::MaxCompletionTokens => "max_completion_tokens",
+        }
+    }
 }
 
 fn default_profile() -> String {
@@ -118,6 +166,9 @@ impl Config {
         }
         for (name, p) in &c.profiles {
             check_address(&p.url).map_err(|why| {
+                LlmError::unavailable(format!("{LLM_FILE}: profile {name}: {why}"))
+            })?;
+            p.check().map_err(|why| {
                 LlmError::unavailable(format!("{LLM_FILE}: profile {name}: {why}"))
             })?;
         }
@@ -235,13 +286,54 @@ impl Profile {
         Ok(Some(key))
     }
 
+    /// What the fields of the profile say together; the reason when they disagree.
+    fn check(&self) -> Result<(), String> {
+        if self.format == Format::Messages && self.max_tokens_field.is_some() {
+            return Err("max_tokens_field is for openai-compatible".to_string());
+        }
+        if self.format == Format::Messages
+            && self.send_temperature == Some(true)
+            && !self.version_takes_temperature()
+        {
+            return Err(format!(
+                "send_temperature: API version {} takes no temperature",
+                self.anthropic_version()
+            ));
+        }
+        if self.retries.is_some_and(|r| r > RETRIES_MAX) {
+            return Err(format!("retries is at most {RETRIES_MAX}"));
+        }
+        if self.timeout_s == Some(0) {
+            return Err("timeout_s is above 0".to_string());
+        }
+        Ok(())
+    }
+
+    fn version_takes_temperature(&self) -> bool {
+        // Dates compare as text.
+        self.anthropic_version().as_str() < "2026-10-21"
+    }
+
     /// Whether `temperature` goes with a request of this profile.
     pub(crate) fn sends_temperature(&self) -> bool {
         match self.format {
-            Format::OpenAiCompatible => true,
-            // Dates compare as text.
-            Format::Messages => self.anthropic_version().as_str() < "2026-10-21",
+            Format::OpenAiCompatible => self.send_temperature.unwrap_or(true),
+            Format::Messages => {
+                self.send_temperature.unwrap_or(false) && self.version_takes_temperature()
+            }
         }
+    }
+
+    /// The field of the request that carries the token limit.
+    pub(crate) fn tokens_field(&self) -> TokensField {
+        match self.format {
+            Format::Messages => TokensField::MaxTokens,
+            Format::OpenAiCompatible => self.max_tokens_field.unwrap_or(TokensField::MaxTokens),
+        }
+    }
+
+    pub(crate) fn retries(&self) -> u32 {
+        self.retries.unwrap_or(RETRIES)
     }
 
     pub(crate) fn anthropic_version(&self) -> String {
@@ -251,7 +343,7 @@ impl Profile {
     }
 
     pub(crate) fn timeout_s(&self) -> u64 {
-        self.timeout_s.unwrap_or(120)
+        self.timeout_s.unwrap_or(TIMEOUT_S)
     }
 }
 
@@ -293,15 +385,35 @@ mod tests {
         let (name, p) = c.active().unwrap();
         assert_eq!(name, "api");
         assert_eq!(p.format, Format::Messages);
-        assert!(p.sends_temperature());
-        let mut later = p.clone();
-        later.anthropic_version = Some("2026-10-21".into());
-        assert!(!later.sends_temperature());
+        assert_eq!((p.timeout_s(), p.retries()), (TIMEOUT_S, RETRIES));
+        assert_eq!(p.tokens_field(), TokensField::MaxTokens);
+        // The Messages API gets no temperature unless the profile says so, and never from API
+        // version 2026-10-21 on.
+        assert!(!p.sends_temperature());
+        let mut older = p.clone();
+        older.send_temperature = Some(true);
+        assert!(older.sends_temperature());
+        older.anthropic_version = Some("2026-10-21".into());
+        assert!(!older.sends_temperature());
+        let local = Config::from_json(
+            r#"{"profiles": {"o": {"format": "openai-compatible", "url": "https://api.openai.com/v1",
+                "model": "o", "send_temperature": false, "max_tokens_field": "max_completion_tokens",
+                "retries": 4}}}"#,
+        )
+        .unwrap();
+        let o = &local.profiles["o"];
+        assert!(!o.sends_temperature());
+        assert_eq!(o.tokens_field(), TokensField::MaxCompletionTokens);
+        assert_eq!(o.retries(), 4);
         for bad in [
             r#"{"profiles": {}, "mode": "on"}"#,
             r#"{"profiles": {"api": {"format": "anthropic", "url": "http://example.org", "model": "m"}}}"#,
             r#"{"profiles": {}, "extra": 1}"#,
             r#"{"profiles": {"api": {"format": "anthropic", "url": "https://a", "model": "m", "key": "SECRET-IN-FILE"}}}"#,
+            r#"{"profiles": {"api": {"format": "anthropic", "url": "https://a", "model": "m", "max_tokens_field": "max_tokens"}}}"#,
+            r#"{"profiles": {"api": {"format": "anthropic", "url": "https://a", "model": "m", "send_temperature": true, "anthropic_version": "2026-10-21"}}}"#,
+            r#"{"profiles": {"api": {"format": "openai-compatible", "url": "https://a", "model": "m", "retries": 11}}}"#,
+            r#"{"profiles": {"api": {"format": "openai-compatible", "url": "https://a", "model": "m", "timeout_s": 0}}}"#,
         ] {
             match Config::from_json(bad) {
                 Err(LlmError::Unavailable { reason }) => {

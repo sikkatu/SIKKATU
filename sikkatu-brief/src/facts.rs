@@ -238,4 +238,20 @@ impl BriefFacts {
     pub fn is_empty(&self) -> bool {
         *self == BriefFacts::default()
     }
+
+    /// How many statements there are, of every field.
+    pub fn count(&self) -> usize {
+        self.levels_count.len()
+            + self.entry_side.len()
+            + self.plot.len()
+            + self.setback_m.len()
+            + self.total_area_m2.len()
+            + self.footprint.len()
+            + self.roof.len()
+            + self.rooms.len()
+            + self.links.len()
+            + self.features.len()
+            + self.style.len()
+            + self.budget.len()
+    }
 }

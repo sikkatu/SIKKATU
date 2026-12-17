@@ -4,7 +4,9 @@
 //! project is not here: it is in the project. The file keeps what was said, so that a
 //! request carries the last replies and the dialogue goes on after a restart, and what
 //! the user was shown (the hash of the summary of the brief that `brief.confirm`
-//! confirms).
+//! confirms; from PR 3.11 the run whose variants were shown, which `plan.apply` takes).
+//! A turn cut off after the user's words (the process ended) gets a reply of its own when
+//! the dialogue opens again: the calls of the journal it made (PR 3.11).
 
 use std::fs;
 use std::io::Write;
@@ -65,6 +67,13 @@ pub enum Entry {
         flags: Vec<FlagNote>,
         /// What the user read, as printed.
         text: String,
+        /// The run whose variants this reply showed (PR 3.11).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        run: Option<String>,
+        /// The reply was put together from the journal when the dialogue opened again
+        /// after its turn was cut off (PR 3.11).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        recovered: bool,
     },
 }
 
@@ -138,6 +147,34 @@ impl Session {
             } => Some(h.as_str()),
             _ => None,
         })
+    }
+
+    /// The run whose variants the user was shown last.
+    pub fn shown_run(&self) -> Option<&str> {
+        self.entries.iter().rev().find_map(|e| match e {
+            Entry::Agent { run: Some(r), .. } => Some(r.as_str()),
+            _ => None,
+        })
+    }
+
+    /// The time of the user's words when they are the last reply: a turn that has no
+    /// reply of the agent was cut off.
+    pub fn cut_off(&self) -> Option<&str> {
+        match self.entries.last() {
+            Some(Entry::User { ts, .. }) => Some(ts.as_str()),
+            _ => None,
+        }
+    }
+
+    /// The last journal line any reply of this session names.
+    pub fn last_seq(&self) -> Option<u64> {
+        self.entries
+            .iter()
+            .filter_map(|e| match e {
+                Entry::Agent { calls, .. } => calls.iter().filter_map(|c| c.seq).max(),
+                Entry::User { .. } => None,
+            })
+            .max()
     }
 
     /// Whether this flag was already told to the user.
@@ -222,9 +259,13 @@ mod tests {
                 llm: Vec::new(),
                 flags: Vec::new(),
                 text: String::new(),
+                run: (n == 2).then(|| "plan-7".to_string()),
+                recovered: false,
             })
             .unwrap();
         }
+        assert_eq!(s.cut_off(), None);
+        assert_eq!(s.last_seq(), Some(3));
         let path = d.path().join("sessions/main.jsonl");
         let mut text = fs::read_to_string(&path).unwrap();
         text.push_str("{\"role\": \"us");
@@ -232,6 +273,17 @@ mod tests {
         let s = Session::open(d.path(), "main").unwrap();
         assert_eq!(s.entries().len(), 6);
         assert_eq!(s.shown_summary(), Some("h2"));
+        assert_eq!(s.shown_run(), Some("plan-7"));
+        // A reply written before PR 3.11 reads, and a reply without a run or a recovery
+        // is written as before.
+        let old: Entry =
+            serde_json::from_str(r#"{"role": "agent", "n": 2, "ts": "t", "say": [], "text": ""}"#)
+                .unwrap();
+        let line = serde_json::to_string(&old).unwrap();
+        assert!(
+            !line.contains("run") && !line.contains("recovered"),
+            "{line}"
+        );
         let h = s.history(3, &|shown| format!("<{}>", shown.join(",")));
         // The last three replies start with an agent's: the conversation starts with the
         // user's words after it.

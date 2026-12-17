@@ -220,6 +220,8 @@
       "not_placed": [],
       "questions": [],
       "read_by": "model",
+      "stated": 11,
+      "summary_changed": true,
       "text_blob": "9377f969d6624336a1914216f25bb9afa918a7304366a2cbacd59d2001f4fe9d"
     }
   ],

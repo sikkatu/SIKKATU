@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! What can go wrong when an operation asks the model. The operations turn these into the
-//! codes of a call: `llm-off`, `llm-replay-miss`, `llm-unavailable` and, for an answer
-//! that stays wrong after the repair, `op-failed` with `llm-invalid-output`.
+//! codes of a call: `llm-off`, `llm-replay-miss`, `llm-unavailable` and `op-failed` with
+//! the reason `llm-invalid-output` (an answer that stays wrong after the repair),
+//! `llm-truncated` (cut off at its token limit) or `llm-refused` (the model declined).
 
 use serde::Serialize;
 
@@ -49,6 +50,11 @@ pub enum LlmError {
         problems: Vec<Problem>,
         attempts: u8,
     },
+    /// The answer ran into the token limit of its request and was cut off (PR 3.11): it
+    /// is not repaired, a longer answer needs a larger limit.
+    Truncated { max_tokens: u32, output_tokens: u64 },
+    /// The model declined to answer (PR 3.11); `message` is what it said, if anything.
+    Refused { message: String },
 }
 
 impl std::fmt::Display for LlmError {
@@ -68,6 +74,19 @@ impl std::fmt::Display for LlmError {
                     .collect::<Vec<_>>()
                     .join("; ")
             ),
+            LlmError::Truncated {
+                max_tokens,
+                output_tokens,
+            } => write!(
+                f,
+                "the answer was cut off at its limit of {max_tokens} tokens ({output_tokens} written)"
+            ),
+            LlmError::Refused { message } if message.trim().is_empty() => {
+                write!(f, "the model declined to answer")
+            }
+            LlmError::Refused { message } => {
+                write!(f, "the model declined to answer: {}", message.trim())
+            }
         }
     }
 }

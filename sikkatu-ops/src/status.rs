@@ -120,22 +120,17 @@ fn internal(e: impl std::fmt::Display) -> CallError {
 }
 
 /// The runs of `plan.generate` in `runs/` made for the brief and the plot as they stand:
-/// the run, its seed and its variants with their explanation, in the order of the names.
+/// the run, its seed and its variants with their explanation, oldest first by the journal
+/// line that made them (`runs/<run>/made.json`, PR 3.11): the last one is the newest,
+/// whatever its name.
 pub fn fresh_plan_runs(model: &Project, root: &Path) -> Result<Vec<Value>, CallError> {
     let dir = root.join("runs");
-    let entries = match fs::read_dir(&dir) {
-        Ok(e) => e,
-        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(e) => return Err(internal(e)),
-    };
     let brief = content_hash(&model.brief).map_err(internal)?;
     let site = content_hash(&model.site).map_err(internal)?;
-    let mut names: Vec<String> = entries
-        .filter_map(Result::ok)
-        .map(|e| e.file_name().to_string_lossy().to_string())
+    let names: Vec<String> = crate::plan::runs_in_order(root)?
+        .into_iter()
         .filter(|n| n.starts_with("plan-"))
         .collect();
-    names.sort();
     let mut out = Vec::new();
     for name in names {
         let Ok(text) = fs::read_to_string(dir.join(&name).join("candidates.json")) else {
