@@ -866,6 +866,10 @@ impl<'a> Chat<'a> {
         // else the one whose variants the user saw, else the newest made for the brief.
         let mut last_run: Option<String> = seen_run;
         let mut shown_hash = shown_before.map(str::to_string);
+        // The summary went stale under the user's "yes" (PR 3.11): the dialogue shows it
+        // anew, and the user confirms it with their next words, not with these.
+        let mut stale = false;
+        let mut reshown = false;
         let mut done = false;
         for _ in 0..STEPS_MAX {
             let req = Request {
@@ -893,15 +897,20 @@ impl<'a> Chat<'a> {
                     .and_then(|r| r["run"].as_str())
                     .map(str::to_string);
                 let run = last_run.clone().or(fresh);
-                let args = match self.prepare(
-                    c,
-                    words,
-                    asked,
-                    words_read,
-                    refine_stop.is_some(),
-                    shown_hash.as_deref(),
-                    run.as_deref(),
-                ) {
+                let prepared = if stale && c.op == "brief.confirm" {
+                    Err(text("why_summary_stale", &[]))
+                } else {
+                    self.prepare(
+                        c,
+                        words,
+                        asked,
+                        words_read,
+                        refine_stop.is_some(),
+                        shown_hash.as_deref(),
+                        run.as_deref(),
+                    )
+                };
+                let args = match prepared {
                     Ok(a) => a,
                     Err(why) => {
                         lines.push(text("call_skipped", &[("op", &c.op), ("why", &why)]));
@@ -920,6 +929,11 @@ impl<'a> Chat<'a> {
                 lines.push(call_line(&r));
                 notes.push(note(&r));
                 results.push(result_value(&r));
+                if c.op == "brief.confirm"
+                    && r.error.as_ref().map(|e| e.code.as_str()) == Some("summary-stale")
+                {
+                    stale = true;
+                }
                 if r.ok && r.effect != Some(sikkatu_ops::Effect::Read) {
                     seen = Seen::default();
                 }
@@ -969,7 +983,15 @@ impl<'a> Chat<'a> {
                 says.push(a.text);
             }
             out.extend(lines);
-            for item in &answer.show {
+            // A stale summary is shown anew once, whether the model asks or not.
+            let mut show_items = answer.show.clone();
+            if stale && !reshown {
+                if !show_items.contains(&Show::BriefSummary) {
+                    show_items.push(Show::BriefSummary);
+                }
+                reshown = true;
+            }
+            for item in &show_items {
                 let mut hash = None;
                 let mut run = None;
                 out.extend(self.show(
@@ -1607,6 +1629,65 @@ pub(crate) mod tests {
             .find(|l| l.starts_with("- brief.parse "))
             .unwrap();
         assert!(parse.ends_with(" Args: {text: string}"), "{parse}");
+    }
+
+    /// A summary that went stale after the user saw it (PR 3.11): the confirmation is
+    /// refused once, the dialogue shows the summary anew by itself, a second confirmation
+    /// in the same turn is not made, and the user's next "yes" confirms what they now saw.
+    #[test]
+    fn a_stale_summary_is_shown_anew_not_confirmed_again() {
+        let d = tempfile::tempdir().unwrap();
+        let root = d.path().join("c05");
+        let confirm = || step(json!({"say": "", "calls": [{"op": "brief.confirm", "args": "{}"}]}));
+        let (mut chat, _) = scripted_chat(
+            &root,
+            vec![
+                step(json!({"say": "", "show": ["brief_summary"]})),
+                confirm(),
+                confirm(),
+                step(json!({"say": "Is the new summary right?"})),
+                confirm(),
+                step(json!({"say": "Confirmed."})),
+            ],
+        );
+        let b01 = std::fs::read_to_string(repo("tests/briefs/b01.txt")).unwrap();
+        by_user(&root, "brief.parse", json!({"text": b01.trim()}));
+        chat.turn("Show the summary.").unwrap();
+        let seen = chat.session().shown_summary().unwrap().to_string();
+        // The brief changes after the user saw its summary: two storeys, not one.
+        let r = by_user(&root, "brief.parse", json!({"text": "Two storeys."}));
+        assert_eq!(r.result.unwrap()["summary_changed"], true);
+        let now = by_user(&root, "brief.summary", json!({}));
+        let now = now.result.unwrap()["summary_hash"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        assert_ne!(seen, now);
+        let out = chat.turn("Yes.").unwrap();
+        let skipped = text("why_summary_stale", &[]);
+        assert_eq!(
+            out.iter().filter(|l| l.contains(&skipped)).count(),
+            1,
+            "{out:?}"
+        );
+        assert_eq!(chat.session().shown_summary(), Some(now.as_str()));
+        let lines = sikkatu_ops::Journal::new(&root).lines().unwrap();
+        let confirms: Vec<_> = lines
+            .iter()
+            .filter(|l| l.op == "brief.confirm")
+            .map(|l| l.result.as_str())
+            .collect();
+        assert_eq!(confirms, ["summary-stale"]);
+        // The next "yes" confirms the summary the user saw last.
+        chat.turn("Yes.").unwrap();
+        let lines = sikkatu_ops::Journal::new(&root).lines().unwrap();
+        let last = lines
+            .iter()
+            .rev()
+            .find(|l| l.op == "brief.confirm")
+            .unwrap();
+        assert_eq!(last.args["summary_hash"], json!(now));
+        assert_eq!(last.result, "ok");
     }
 
     /// The lines of calls begin with the mark [`last_told`] leaves out.

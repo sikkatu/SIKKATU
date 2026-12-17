@@ -7,7 +7,9 @@
 //! agent when given (the model of Sikkatu is not called), else the model of the call, else
 //! (`--llm off`) the fallback reading of simple briefs. `asked` is what the dialogue told
 //! the user before the reply (PR 3.11): the model reads a short answer ("three") with the
-//! question it answers; it is never a fact itself. The quotes of every statement
+//! question it answers; it is never a fact itself. Words that only say again what the
+//! brief says (`said_again`) leave it as it was, so a "yes" to its summary does not make
+//! the summary the user saw stale. The quotes of every statement
 //! are checked against `text` whoever made them; the text is kept in
 //! `inputs/blobs/<sha256>`. A contradiction is `op-failed` with `brief-conflict`, a wrong
 //! answer of the model `op-failed` with `llm-invalid-output`: nothing is written then.
@@ -244,7 +246,8 @@ fn brief_parse(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, 
     let blob = keep_text(ctx, text)?;
     let stated = facts.count();
     let shown = summary_hash(model);
-    let applied = apply(model, &facts, ctx.seq, Lang::of(text)).map_err(|c| {
+    let before = model.clone();
+    let mut applied = apply(model, &facts, ctx.seq, Lang::of(text)).map_err(|c| {
         let issue = Issue::new(
             Code::BriefConflict,
             Vec::new(),
@@ -253,6 +256,14 @@ fn brief_parse(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, 
         .with_data("field", json!(c.field));
         op_failed("brief.parse", "brief-conflict", &[("detail", c.detail)]).issues(vec![issue])
     })?;
+    // Words that say again what the brief says (a "yes" to its summary, read with the
+    // summary as the question; a value repeated) leave the brief as it was, sources and
+    // all (PR 3.11): else the summary the user saw goes stale under their "yes".
+    let said_again = stated > 0 && said_view(&before) == said_view(model);
+    if said_again {
+        *model = before;
+        applied = Default::default();
+    }
     let m = missing(model);
     // How many statements the words held and whether they change what the summary of
     // the brief says (PR 3.11): after a confirmation the dialogue reads words as the
@@ -275,7 +286,59 @@ fn brief_parse(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, 
     if !not_taken.is_empty() {
         out["not_taken"] = json!(not_taken);
     }
+    if said_again {
+        out["said_again"] = json!(true);
+    }
     Ok(out)
+}
+
+/// What the brief says, without where it was said: `site` and `brief` without the
+/// confirmation, the journal line and the quote of the user's words, with the rooms named
+/// by their kind and place among the rooms of that kind instead of their ids (words said
+/// again make the rooms of their kind anew).
+fn said_view(p: &Project) -> Value {
+    let mut brief = p.brief.clone();
+    brief.confirmed = None;
+    let mut v = json!({"site": p.site, "brief": brief});
+    let mut names = std::collections::HashMap::new();
+    let mut per_kind = std::collections::HashMap::new();
+    for r in v["brief"]["program"].as_array().into_iter().flatten() {
+        let kind = r["kind"].as_str().unwrap_or("").to_string();
+        let n = per_kind.entry(kind.clone()).or_insert(0u32);
+        *n += 1;
+        if let Some(id) = r["id"].as_str() {
+            names.insert(id.to_string(), format!("{kind}#{n}"));
+        }
+    }
+    fn walk(v: &mut Value, names: &std::collections::HashMap<String, String>) {
+        match v {
+            Value::Object(o) => {
+                if o.get("kind").and_then(Value::as_str) == Some("user") {
+                    o.remove("op");
+                    o.remove("quote");
+                }
+                for key in ["id", "to"] {
+                    if let Some(name) = o
+                        .get(key)
+                        .and_then(Value::as_str)
+                        .and_then(|id| names.get(id))
+                    {
+                        o.insert(key.to_string(), Value::from(name.clone()));
+                    }
+                }
+                for x in o.values_mut() {
+                    walk(x, names);
+                }
+            }
+            Value::Array(a) => a.iter_mut().for_each(|x| walk(x, names)),
+            _ => {}
+        }
+    }
+    walk(&mut v, &names);
+    if let Some(rooms) = v["brief"]["program"].as_array_mut() {
+        rooms.sort_by(|a, b| a["id"].to_string().cmp(&b["id"].to_string()));
+    }
+    v
 }
 
 fn brief_missing(model: &Project, _: &Value, _: &OpCtx) -> Result<Value, CallError> {

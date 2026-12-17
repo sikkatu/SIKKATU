@@ -221,6 +221,71 @@ fn facts_of_an_outside_agent_are_checked_against_the_words() {
     assert!(!p.join("llm.jsonl").exists());
 }
 
+/// Words that say again what the brief says (a "yes" to its summary read with the
+/// summary as the question, PR 3.11) leave the brief as it was, sources and all, so the
+/// summary the user saw stays the one they confirm; words that change a value change it.
+#[test]
+fn words_said_again_leave_the_brief_as_it_was() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("p");
+    new_project(&p);
+    let parse = |text: &str, facts: Value| {
+        let r = dispatch(
+            &call("brief.parse", json!({"text": text, "facts": facts}), &p),
+            &user(),
+        );
+        assert!(r.ok, "{}", r.to_json());
+        r.result.unwrap()
+    };
+    let said = |levels: u8, quote: &str, bedrooms: u8| {
+        json!({
+            "levels_count": [{"value": levels, "source": {"kind": "user", "quote": quote}}],
+            "total_area_m2": [{"value": 160, "source": {"kind": "user", "quote": quote}}],
+            "entry_side": [{"value": "S", "source": {"kind": "user", "quote": quote}}],
+            "plot": [{"value": {"width_m": 20, "depth_m": 30},
+                      "source": {"kind": "user", "quote": quote}}],
+            "rooms": [{"kind": "bedroom", "count": bedrooms,
+                       "source": {"kind": "user", "quote": quote}},
+                      {"kind": "living", "count": 1,
+                       "source": {"kind": "user", "quote": quote}}],
+            "links": [{"a": "living", "b": "bedroom", "rel": "prefer",
+                       "source": {"kind": "user", "quote": quote}}]
+        })
+    };
+    let first = parse(
+        "Two storeys, three bedrooms and a living room near them.",
+        said(2, "Two storeys", 3),
+    );
+    assert!(!first["facts_added"].as_array().unwrap().is_empty());
+    let summary = |p: &Path| {
+        let r = dispatch(&call("brief.summary", json!({}), p), &user());
+        r.result.unwrap()["summary_hash"].clone()
+    };
+    let shown = summary(&p);
+    let before = model(&p).brief;
+    // "Yes, that is right": the same values with other words.
+    let again = parse("Yes, that is right.", said(2, "Yes", 3));
+    assert_eq!(again["said_again"], true, "{again}");
+    assert_eq!(again["facts_added"], json!([]));
+    assert_eq!(again["summary_changed"], false);
+    assert_eq!(summary(&p), shown);
+    assert_eq!(model(&p).brief, before);
+    let r = dispatch(
+        &call(
+            "brief.confirm",
+            json!({"summary_hash": shown, "owner_reply": "Yes, that is right."}),
+            &p,
+        ),
+        &user(),
+    );
+    assert_eq!(code(&r), "ok", "{}", r.to_json());
+    // A value that changes is taken.
+    let changed = parse("Three storeys.", said(3, "Three storeys", 3));
+    assert!(changed.get("said_again").is_none(), "{changed}");
+    assert_eq!(changed["summary_changed"], true);
+    assert_eq!(model(&p).brief.levels_count.unwrap().value, 3);
+}
+
 #[test]
 fn site_set_checks_its_values_and_keeps_setbacks_in_step() {
     let d = tempfile::tempdir().unwrap();
