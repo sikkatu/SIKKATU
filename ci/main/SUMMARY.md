@@ -1,19 +1,19 @@
 # ci on main: success
 
-- commit: `45fbf8093716d4e2e4d07d030cdc1bcfb9d46b04` PR 3.12: parts of rooms already counted, the token limit of a profile
-- run: https://github.com/sikkatu/SIKKATU/actions/runs/50230157840 (attempt 1, event push)
-- written: 2026-12-18T05:20:05Z
+- commit: `c34864c4b009f27f4d3db72d923cc71f86cd9722` PR 3.12: the knowledge of an architect
+- run: https://github.com/sikkatu/SIKKATU/actions/runs/50314378863 (attempt 1, event push)
+- written: 2026-12-18T14:32:42Z
 
 | Job | Result | Minutes | Failed steps |
 | --- | --- | --- | --- |
-| spike-geopdf | success | 3.6 |  |
-| spike-dxf | success | 4.3 |  |
 | deny | success | 0.8 |  |
-| test | success | 9.4 |  |
-| spike-ifc | success | 0.7 |  |
 | spike-operit | success | 0.5 |  |
-| cad-lib (ubuntu-22.04-arm) | success | 3.6 |  |
-| spike-suanpan | success | 1.6 |  |
-| cad-lib (ubuntu-latest) | success | 4.5 |  |
+| test | success | 10.6 |  |
+| spike-dxf | success | 3.7 |  |
+| cad-lib (ubuntu-latest) | success | 3.8 |  |
+| spike-geopdf | success | 3.6 |  |
+| spike-suanpan | success | 1.5 |  |
+| spike-ifc | success | 0.6 |  |
+| cad-lib (ubuntu-22.04-arm) | success | 3.4 |  |
 
 Logs: `logs/<job>.log`, the last 3000 lines of each finished job.
