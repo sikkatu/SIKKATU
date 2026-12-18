@@ -253,7 +253,7 @@ mod tests {
         let schema = req.schema.clone().unwrap();
         assert_eq!(schema, crate::limits::facts_schema());
         let fields = schema["properties"].as_object().unwrap();
-        assert_eq!(fields.len(), 12);
+        assert_eq!(fields.len(), 16);
         for name in fields.keys() {
             assert!(
                 req.system.contains(&format!("\n- {name}?: ")),
@@ -270,10 +270,10 @@ mod tests {
         ));
         // Deep fields are written out too: the words of a wish about windows.
         assert!(req.system.contains(
-            "glazing?: {operation?: sliding|casement|awning|fixed, share?: number, source: {kind: user, quote: string}, to_floor?: boolean}"
+            "glazing?: {operation?: sliding|casement|awning|fixed, share?: number, side?: N|E|S|W|front|back, source: {kind: user, quote: string}, to_floor?: boolean}"
         ));
         assert!(!req.system.contains("object"), "{}", req.system);
         assert!(!req.system.contains("{answer}"), "{}", req.system);
-        assert_eq!(req.prompt_version, 5);
+        assert_eq!(req.prompt_version, 6);
     }
 }

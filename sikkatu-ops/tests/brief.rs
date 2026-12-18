@@ -286,6 +286,50 @@ fn words_said_again_leave_the_brief_as_it_was() {
     assert_eq!(model(&p).brief.levels_count.unwrap().value, 3);
 }
 
+/// A quote with the user's typo corrected (the owner's "sanzel", 18 December, here in
+/// English) is found, and the brief keeps the user's own words (PR 3.12); a quote with
+/// another number is still refused.
+#[test]
+fn a_typo_corrected_in_the_quote_is_the_users_words() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("p");
+    new_project(&p);
+    let text = "The bathrom on the first floor has no windows.";
+    let facts = |quote: &str| {
+        json!({
+            "rooms": [{"kind": "bathroom", "floor": 1, "daylight": false,
+                       "source": {"kind": "user", "quote": quote}}]
+        })
+    };
+    let r = dispatch(
+        &call(
+            "brief.parse",
+            json!({"text": text, "facts": facts("bathroom on the first floor has no windows")}),
+            &p,
+        ),
+        &user(),
+    );
+    assert!(r.ok, "{}", r.to_json());
+    let room = &model(&p).brief.program[0];
+    assert!(!room.daylight.as_ref().unwrap().value);
+    let quote = match &room.daylight.as_ref().unwrap().source {
+        sikkatu_model::Source::User { quote, .. } => quote.clone(),
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(quote, "bathrom on the first floor has no windows");
+    let r = dispatch(
+        &call(
+            "brief.parse",
+            json!({"text": "A house of 150 m2.",
+                   "facts": {"total_area_m2": [{"value": 160,
+                       "source": {"kind": "user", "quote": "A house of 160 m2"}}]}}),
+            &p,
+        ),
+        &user(),
+    );
+    assert_eq!(reason(&r), "brief-facts-invalid", "{}", r.to_json());
+}
+
 #[test]
 fn site_set_checks_its_values_and_keeps_setbacks_in_step() {
     let d = tempfile::tempdir().unwrap();

@@ -185,6 +185,8 @@ fn project(s: &SketchIn) -> Project {
             daylight: None,
             glazing: None,
             ensuite_of: None,
+            double_height: None,
+            contour: None,
         });
     }
     p

@@ -326,13 +326,14 @@ pub fn from_sketch(
     let tol = tolerance_mm.max(0);
     let lat = r.lattice_mm.max(1);
     let tan_max = libm::tan(r.ortho_deg * core::f64::consts::PI / 180.0);
-    // The rooms of the program by the handle of the contour they were read from.
+    // The rooms of the program by the handle of the contour they were read from: kept
+    // apart when the user named the area of the room in words (schema 1.5).
     let by_handle: BTreeMap<&str, &ProgramRoom> = p
         .brief
         .program
         .iter()
-        .filter_map(|r| match &r.area_m2.source {
-            Source::Sketch { handle, .. } => Some((handle.as_str(), r)),
+        .filter_map(|r| match (&r.contour, &r.area_m2.source) {
+            (Some(handle), _) | (None, Source::Sketch { handle, .. }) => Some((handle.as_str(), r)),
             _ => None,
         })
         .collect();

@@ -34,6 +34,8 @@ struct Limits {
     glazing_share: [f64; 2],
     rooms_total: f64,
     budget_total: [f64; 2],
+    storey_height_m: [f64; 2],
+    note_chars: usize,
 }
 
 fn limits() -> &'static Limits {
@@ -44,9 +46,13 @@ fn limits() -> &'static Limits {
     })
 }
 
-/// Puts `range` on the number schema `v` (whole numbers for an integer).
+/// Puts `range` on the number schema `v` (whole numbers for an integer, also one that may
+/// be left out).
 fn bound(v: &mut Value, range: [f64; 2]) {
-    let whole = v["type"] == "integer";
+    let whole = v["type"] == "integer"
+        || v["type"]
+            .as_array()
+            .is_some_and(|t| t.iter().any(|x| x == "integer"));
     let n = |x: f64| if whole { json!(x as i64) } else { json!(x) };
     v["minimum"] = n(range[0]);
     v["maximum"] = n(range[1]);
@@ -70,6 +76,11 @@ pub fn facts_schema() -> Value {
     own(&mut s, "levels_count", "Said_uint8", l.levels);
     own(&mut s, "setback_m", "Said_double", l.setback_m);
     own(&mut s, "total_area_m2", "Said_double", l.total_area_m2);
+    own(&mut s, "storey_height_m", "Said_double", l.storey_height_m);
+    // A note is a short wish, not a retelling.
+    let mut note = def(&s, "Said_string");
+    note["properties"]["value"]["maxLength"] = json!(l.note_chars);
+    s["properties"]["notes"]["items"] = note;
     // Kinds of one field each: bounded where they are defined.
     let defs = &mut s["$defs"];
     bound(&mut defs["Plot"]["properties"]["width_m"], l.plot_m);
@@ -92,6 +103,8 @@ pub fn facts_schema() -> Value {
     );
     bound(&mut defs["RoomSaid"]["properties"]["count"], l.room_count);
     bound(&mut defs["RoomSaid"]["properties"]["floor"], l.room_floor);
+    bound(&mut defs["LinkSaid"]["properties"]["a_floor"], l.room_floor);
+    bound(&mut defs["LinkSaid"]["properties"]["b_floor"], l.room_floor);
     bound(
         &mut defs["RoomSaid"]["properties"]["area_m2"],
         l.room_area_m2,
@@ -204,6 +217,26 @@ pub fn limit_problems(answer: &Value) -> Vec<Problem> {
         let at = format!("/budget/{i}/value/total");
         check(at, it["value"].get("total"), l.budget_total, "the budget");
     }
+    for (i, it) in items("storey_height_m") {
+        let at = format!("/storey_height_m/{i}/value");
+        check(
+            at,
+            it.get("value"),
+            l.storey_height_m,
+            "the height of a storey, m,",
+        );
+    }
+    for (i, it) in items("links") {
+        for end in ["a_floor", "b_floor"] {
+            check(
+                format!("/links/{i}/{end}"),
+                it.get(end),
+                l.room_floor,
+                "a storey",
+            );
+        }
+    }
+
     let mut total = 0.0;
     for (i, it) in items("rooms") {
         check(
@@ -231,7 +264,8 @@ pub fn limit_problems(answer: &Value) -> Vec<Problem> {
             l.glazing_share,
             "a share of glass",
         );
-        total += it.get("count").and_then(Value::as_f64).unwrap_or(0.0);
+        // A group without a count adds a room at most.
+        total += it.get("count").and_then(Value::as_f64).unwrap_or(1.0);
     }
     if total > l.rooms_total {
         out.push(Problem::new(
@@ -241,6 +275,15 @@ pub fn limit_problems(answer: &Value) -> Vec<Problem> {
                 l.rooms_total
             ),
         ));
+    }
+    for (i, it) in items("notes") {
+        let n = it["value"].as_str().map_or(0, |t| t.chars().count());
+        if n > l.note_chars {
+            out.push(Problem::new(
+                format!("/notes/{i}/value"),
+                format!("a note is at most {} characters, not {n}", l.note_chars),
+            ));
+        }
     }
     storeys.extend(out);
     storeys
@@ -313,13 +356,15 @@ mod tests {
     fn room(count: u8, area: Option<f64>, floor: Option<u8>) -> RoomSaid {
         RoomSaid {
             kind: RoomKind::Bedroom,
-            count,
+            count: Some(count),
             name: None,
             floor,
             area_m2: area,
+            area_bound: None,
             ensuite: None,
             daylight: None,
             glazing: None,
+            double_height: None,
             source: Quote::new("bedroom"),
         }
     }

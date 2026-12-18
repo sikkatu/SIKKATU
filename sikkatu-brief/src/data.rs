@@ -171,6 +171,10 @@ pub struct Defaults {
     pub setback_mm: i64,
     pub bedrooms_per_bathroom: u32,
     pub area_band: Band,
+    /// The band of an area named as "not less than" (PR 3.12).
+    pub area_at_least: Band,
+    /// The band of an area named as "not more than" (PR 3.12).
+    pub area_at_most: Band,
     pub questions_per_round: usize,
     pub texts: Texts,
     pub labels: BTreeMap<String, String>,
@@ -252,6 +256,8 @@ mod tests {
         let d = defaults();
         assert!(d.setback_mm > 0 && d.bedrooms_per_bathroom > 0);
         assert!(d.area_band.min < 1.0 && d.area_band.max > 1.0);
+        assert!(d.area_at_least.min == 1.0 && d.area_at_least.max > 1.0);
+        assert!(d.area_at_most.min < 1.0 && d.area_at_most.max == 1.0);
         for (field, q) in &d.questions {
             assert!((2..=4).contains(&q.options.len()), "{field}");
             assert!(q.default < q.options.len(), "{field}");

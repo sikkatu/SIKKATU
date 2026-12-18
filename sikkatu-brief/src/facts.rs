@@ -8,11 +8,15 @@
 //! A field that the user can state once is a list of statements all the same: two
 //! different values of one field in one text are a contradiction Rust finds
 //! (`brief-conflict`), not one the model settles. Rooms are groups (`count` rooms of one
-//! kind with what is said about them); the groups of one kind add up.
+//! kind with what is said about them); the groups of one kind add up. A group without
+//! `count` speaks of rooms of its kind the brief already has (PR 3.12): what it says is
+//! laid on them, the rest of them stays.
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use sikkatu_model::{AdjacencyRule, FootprintShape, RoofWishKind, RoomKind, Side, WindowOperation};
+use sikkatu_model::{
+    AdjacencyRule, Facade, FootprintShape, RoofWishKind, RoomKind, Side, WindowOperation,
+};
 
 /// The words a statement rests on: always the user's.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -159,7 +163,20 @@ pub struct GlazingSaid {
     pub to_floor: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub operation: Option<WindowOperation>,
+    /// The facade the windows face: a side of the world, `front` (the side of the entry)
+    /// or `back`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub side: Option<Facade>,
     pub source: Quote,
+}
+
+/// How the area the user names holds: about it (the default), at least it, at most it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum AreaBound {
+    About,
+    AtLeast,
+    AtMost,
 }
 
 /// A group of rooms of one kind: how many and what is said about them.
@@ -167,8 +184,11 @@ pub struct GlazingSaid {
 #[serde(deny_unknown_fields)]
 pub struct RoomSaid {
     pub kind: RoomKind,
+    /// How many rooms the group has, when the words say it. Without it the words speak of
+    /// rooms of the kind the brief already has (one is added when it has none).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(range(min = 1, max = 10))]
-    pub count: u8,
+    pub count: Option<u8>,
     /// The name the user gives, when it says more than the kind (a nursery, a master bedroom).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
@@ -180,6 +200,9 @@ pub struct RoomSaid {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(range(min = 1.0, max = 200.0))]
     pub area_m2: Option<f64>,
+    /// "Not less than" (`at_least`) or "not more than" (`at_most`) the area.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub area_bound: Option<AreaBound>,
     /// A bathroom that belongs to a bedroom.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ensuite: Option<bool>,
@@ -187,16 +210,26 @@ pub struct RoomSaid {
     pub daylight: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub glazing: Option<GlazingSaid>,
+    /// Two storeys high, a "second light".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub double_height: Option<bool>,
     pub source: Quote,
 }
 
-/// Two kinds of rooms the user wants together or apart.
+/// Two kinds of rooms the user wants together or apart. When the brief has several rooms
+/// of a kind, the storey says which (`a_floor`, `b_floor`, counted from 1).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct LinkSaid {
     pub a: RoomKind,
     pub b: RoomKind,
     pub rel: AdjacencyRule,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 1, max = 3))]
+    pub a_floor: Option<u8>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 1, max = 3))]
+    pub b_floor: Option<u8>,
     pub source: Quote,
 }
 
@@ -231,12 +264,54 @@ pub struct BriefFacts {
     pub style: Vec<Said<String>>,
     #[serde(default)]
     pub budget: Vec<Said<BudgetSaid>>,
+    /// The height from floor to floor, metres.
+    #[serde(default)]
+    pub storey_height_m: Vec<Said<f64>>,
+    /// Kinds of rooms the user does not want.
+    #[serde(default)]
+    pub refused_rooms: Vec<Said<RoomKind>>,
+    /// Wishes that are not rooms the user does not want.
+    #[serde(default)]
+    pub refused_features: Vec<Said<Feature>>,
+    /// Wishes the other fields have no place for, in short words of the user.
+    #[serde(default)]
+    pub notes: Vec<Said<String>>,
 }
 
 impl BriefFacts {
     /// True when nothing is stated.
     pub fn is_empty(&self) -> bool {
         *self == BriefFacts::default()
+    }
+
+    /// Every quote found in `text` only with slips (a typo of the user the model
+    /// corrected, another dash) becomes the user's own words there (PR 3.12): the brief
+    /// keeps what the user wrote. Quotes not in the text stay for the check to refuse.
+    pub fn own_words(&mut self, text: &str) {
+        fn walk(v: &mut serde_json::Value, text: &str) {
+            match v {
+                serde_json::Value::Object(o) => {
+                    if o.get("kind").and_then(|k| k.as_str()) == Some("user") {
+                        if let Some(q) = o.get_mut("quote") {
+                            let found = q.as_str().and_then(|s| sikkatu_llm::quote_in(text, s));
+                            if let Some(m) = found.filter(|m| !m.exact) {
+                                *q = serde_json::Value::from(text[m.span].trim());
+                            }
+                        }
+                    }
+                    o.values_mut().for_each(|x| walk(x, text));
+                }
+                serde_json::Value::Array(a) => a.iter_mut().for_each(|x| walk(x, text)),
+                _ => {}
+            }
+        }
+        let Ok(mut v) = serde_json::to_value(&*self) else {
+            return;
+        };
+        walk(&mut v, text);
+        if let Ok(f) = serde_json::from_value(v) {
+            *self = f;
+        }
     }
 
     /// How many statements there are, of every field.
@@ -253,5 +328,9 @@ impl BriefFacts {
             + self.features.len()
             + self.style.len()
             + self.budget.len()
+            + self.storey_height_m.len()
+            + self.refused_rooms.len()
+            + self.refused_features.len()
+            + self.notes.len()
     }
 }

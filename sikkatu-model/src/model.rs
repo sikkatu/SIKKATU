@@ -18,7 +18,7 @@ use crate::ids::*;
 use crate::units::{Deg, Mm, Real, Xy, Xyz};
 
 /// The version of the schema this crate reads and writes.
-pub const SCHEMA_VERSION: &str = "1.4.0";
+pub const SCHEMA_VERSION: &str = "1.5.0";
 
 /// The norm package of a new project.
 pub const DEFAULT_NORM_PACKAGE: &str = "sp-ru";
@@ -438,6 +438,20 @@ pub struct Brief {
     pub budget: Option<Fact<Budget>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub structure: Option<Fact<StructureSystem>>,
+    /// The height from floor to floor the user names (schema 1.5).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub storey_height_mm: Option<Fact<Mm>>,
+    /// Wishes the brief has no field for, each with the user's words (schema 1.5): nothing
+    /// the user says is lost.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub notes: Vec<Fact<String>>,
+    /// Kinds of rooms the user does not want (schema 1.5): no room of such a kind is
+    /// assumed or kept until the user names one again.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub refused_rooms: Vec<Fact<RoomKind>>,
+    /// Wishes that are not rooms the user does not want (`pool`), schema 1.5.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub refused_features: Vec<Fact<String>>,
     pub assumptions: Vec<Assumption>,
     pub open_questions: Vec<OpenQuestion>,
     /// The summary the user confirmed (`brief.confirm`, schema 1.1); it holds while
@@ -482,6 +496,14 @@ pub struct ProgramRoom {
     pub glazing: Option<Fact<Glazing>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ensuite_of: Option<SpcId>,
+    /// A room two storeys high (a "second light", schema 1.5): above it the floor of the
+    /// upper storey is left open, with a gallery along the opening.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub double_height: Option<Fact<bool>>,
+    /// The handle of the contour of the sketch the room was read from, kept when the user
+    /// names its area in words (schema 1.5).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub contour: Option<String>,
 }
 
 /// A wish about the windows of a room: the share of the length of its outside walls
@@ -495,6 +517,23 @@ pub struct Glazing {
     pub to_floor: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub operation: Option<WindowOperation>,
+    /// The facade the windows face (schema 1.5).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub side: Option<Facade>,
+}
+
+/// A facade of the house: a side of the project frame, or the side of the entry
+/// (`front`) and the one opposite it (`back`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub enum Facade {
+    N,
+    E,
+    S,
+    W,
+    #[serde(rename = "front")]
+    Front,
+    #[serde(rename = "back")]
+    Back,
 }
 
 /// How a window opens.

@@ -1,7 +1,7 @@
 {
   "$id": "https://github.com/sikkatu/SIKKATU/schema/project.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Sikkatu project.json, schema 1.4.0",
+  "title": "Sikkatu project.json, schema 1.5.0",
   "description": "The whole model, one `project.json`.",
   "type": "object",
   "properties": {
@@ -446,6 +446,13 @@
             }
           ]
         },
+        "notes": {
+          "description": "Wishes the brief has no field for, each with the user's words (schema 1.5): nothing\nthe user says is lost.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Fact_of_string"
+          }
+        },
         "open_questions": {
           "type": "array",
           "items": {
@@ -458,10 +465,35 @@
             "$ref": "#/$defs/ProgramRoom"
           }
         },
+        "refused_features": {
+          "description": "Wishes that are not rooms the user does not want (`pool`), schema 1.5.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Fact_of_string"
+          }
+        },
+        "refused_rooms": {
+          "description": "Kinds of rooms the user does not want (schema 1.5): no room of such a kind is\nassumed or kept until the user names one again.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Fact_of_RoomKind"
+          }
+        },
         "roof": {
           "anyOf": [
             {
               "$ref": "#/$defs/Fact_of_RoofWish"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "storey_height_mm": {
+          "description": "The height from floor to floor the user names (schema 1.5).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Fact_of_Mm"
             },
             {
               "type": "null"
@@ -696,6 +728,18 @@
       },
       "additionalProperties": false
     },
+    "Facade": {
+      "description": "A facade of the house: a side of the project frame, or the side of the entry\n(`front`) and the one opposite it (`back`).",
+      "type": "string",
+      "enum": [
+        "N",
+        "E",
+        "S",
+        "W",
+        "front",
+        "back"
+      ]
+    },
     "Fact_of_AreaRange": {
       "description": "A value with its source.",
       "type": "object",
@@ -864,6 +908,23 @@
         },
         "value": {
           "$ref": "#/$defs/RoofWish"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "source"
+      ]
+    },
+    "Fact_of_RoomKind": {
+      "description": "A value with its source.",
+      "type": "object",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "value": {
+          "$ref": "#/$defs/RoomKind"
         }
       },
       "additionalProperties": false,
@@ -1334,6 +1395,17 @@
           "anyOf": [
             {
               "$ref": "#/$defs/Real"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "side": {
+          "description": "The facade the windows face (schema 1.5).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Facade"
             },
             {
               "type": "null"
@@ -2254,7 +2326,25 @@
         "area_m2": {
           "$ref": "#/$defs/Fact_of_AreaRange"
         },
+        "contour": {
+          "description": "The handle of the contour of the sketch the room was read from, kept when the user\nnames its area in words (schema 1.5).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "daylight": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Fact_of_boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "double_height": {
+          "description": "A room two storeys high (a \"second light\", schema 1.5): above it the floor of the\nupper storey is left open, with a gallery along the opening.",
           "anyOf": [
             {
               "$ref": "#/$defs/Fact_of_boolean"

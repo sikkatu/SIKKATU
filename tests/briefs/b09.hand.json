@@ -60,7 +60,17 @@
       },
       {
         "kind": "bedroom",
-        "count": 3,
+        "count": 1,
+        "floor": 2,
+        "name": "Master bedroom",
+        "source": {
+          "kind": "user",
+          "quote": "the master bedroom"
+        }
+      },
+      {
+        "kind": "bedroom",
+        "count": 2,
         "floor": 2,
         "source": {
           "kind": "user",

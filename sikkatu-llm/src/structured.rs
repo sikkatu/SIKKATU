@@ -200,7 +200,8 @@ fn fields(root: &Value, s: &Value, depth: u32, hidden: &[&str]) -> String {
         .join(", ")
 }
 
-/// Lower case and no white space: how quotes are compared.
+/// Lower case and no white space: how quotes were compared before PR 3.12, and still are
+/// to tell an exact quote from one found with slips.
 fn squeeze(s: &str) -> String {
     s.chars()
         .filter(|c| !c.is_whitespace())
@@ -208,11 +209,129 @@ fn squeeze(s: &str) -> String {
         .collect()
 }
 
-/// Whether `quote` is in `text` word for word, ignoring white space and case. An empty
-/// quote is not found.
+/// The characters of a text as quotes are compared, each with the bytes of the text it
+/// comes from: lower case, no white space and no quotation marks, Cyrillic yo (U+0451) as
+/// ye (U+0435), every dash a hyphen.
+fn folded(s: &str) -> Vec<(char, usize, usize)> {
+    let mut out = Vec::new();
+    for (at, c) in s.char_indices() {
+        let end = at + c.len_utf8();
+        if c.is_whitespace()
+            || matches!(
+                c,
+                '"' | '\''
+                    | '`'
+                    | '\u{00ab}'
+                    | '\u{00bb}'
+                    | '\u{2018}'
+                    | '\u{2019}'
+                    | '\u{201a}'
+                    | '\u{201c}'
+                    | '\u{201d}'
+                    | '\u{201e}'
+            )
+        {
+            continue;
+        }
+        for l in c.to_lowercase() {
+            let l = match l {
+                '\u{0451}' => '\u{0435}',
+                '\u{2010}'..='\u{2015}' | '\u{2212}' => '-',
+                other => other,
+            };
+            out.push((l, at, end));
+        }
+    }
+    out
+}
+
+/// How many slips a quote of `n` compared characters may have: none below six, then one
+/// per fifteen, at least one.
+fn slips(n: usize) -> usize {
+    if n < 6 {
+        0
+    } else {
+        (n / 15).max(1)
+    }
+}
+
+/// Where a quote stands in a text.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct QuoteMatch {
+    /// The bytes of the text the quote stands on.
+    pub span: std::ops::Range<usize>,
+    /// Word for word, ignoring white space and case (the comparison before PR 3.12).
+    pub exact: bool,
+}
+
+/// Where `quote` stands in `text` (PR 3.12). Compared without white space, case,
+/// quotation marks, the kind of dash and the dots of yo; a quote of six characters and
+/// more may differ by a slip per fifteen (a typo of the user the model corrected), but
+/// its digits never: a number is the user's or not there. A quote of one character
+/// stands only for a text that is that one character.
+pub fn quote_in(text: &str, quote: &str) -> Option<QuoteMatch> {
+    let q: Vec<char> = folded(quote).into_iter().map(|c| c.0).collect();
+    let t = folded(text);
+    if q.is_empty() || t.is_empty() {
+        return None;
+    }
+    let exact = !squeeze(quote).is_empty() && squeeze(text).contains(&squeeze(quote));
+    let span = |a: usize, b: usize| t[a].1..t[b - 1].2;
+    if q.len() < 2 {
+        let whole = t.len() == q.len() && t.iter().zip(&q).all(|(a, b)| a.0 == *b);
+        return whole.then(|| QuoteMatch {
+            span: span(0, t.len()),
+            exact,
+        });
+    }
+    let tc: Vec<char> = t.iter().map(|c| c.0).collect();
+    if let Some(at) = tc.windows(q.len()).position(|w| w == q.as_slice()) {
+        return Some(QuoteMatch {
+            span: span(at, at + q.len()),
+            exact,
+        });
+    }
+    let budget = slips(q.len());
+    if budget == 0 {
+        return None;
+    }
+    let digits =
+        |c: &[char]| -> Vec<char> { c.iter().copied().filter(char::is_ascii_digit).collect() };
+    let want = digits(&q);
+    // The least edits of the quote onto a part of the text ending at each character
+    // (Sellers): every column holds the cost and where that part starts.
+    let m = q.len();
+    let mut col: Vec<(usize, usize)> = (0..=m).map(|i| (i, 0)).collect();
+    let mut best: Option<(usize, usize, usize)> = None;
+    for j in 1..=tc.len() {
+        let mut next = vec![(0, j); m + 1];
+        for i in 1..=m {
+            let sub = (
+                col[i - 1].0 + usize::from(q[i - 1] != tc[j - 1]),
+                col[i - 1].1,
+            );
+            let skip_quote = (next[i - 1].0 + 1, next[i - 1].1);
+            let skip_text = (col[i].0 + 1, col[i].1);
+            next[i] = [sub, skip_quote, skip_text]
+                .into_iter()
+                .min_by_key(|c| c.0)
+                .expect("three choices");
+        }
+        let (cost, start) = next[m];
+        if cost <= budget && best.is_none_or(|b| cost < b.0) && digits(&tc[start..j]) == want {
+            best = Some((cost, start, j));
+        }
+        col = next;
+    }
+    best.map(|(_, a, b)| QuoteMatch {
+        span: span(a, b),
+        exact: false,
+    })
+}
+
+/// Whether `quote` stands in `text` ([`quote_in`]). An empty quote is not found.
 pub fn find_quote(text: &str, quote: &str) -> bool {
-    let q = squeeze(quote);
-    !q.is_empty() && squeeze(text).contains(&q)
+    quote_in(text, quote).is_some()
 }
 
 fn escape_pointer(key: &str) -> String {
@@ -329,6 +448,44 @@ mod tests {
             "end {w:?}"
         );
         assert!(w.matches("next").count() <= WORDS_DEPTH as usize, "{w}");
+    }
+
+    /// A typo of the user the model corrected in its quote is found, and the quote is
+    /// then the user's words; a number is never found by a slip (PR 3.12).
+    #[test]
+    fn quotes_with_slips() {
+        // The words of the owner, 18 December: "sanzel" for "sanuzel" (a bathroom),
+        // written as escapes: the sources stay English.
+        let text = "\u{0421}\u{0430}\u{043d}\u{0437}\u{0435}\u{043b} \u{043d}\u{0430} \u{043f}\u{0435}\u{0440}\u{0432}\u{043e}\u{043c} \u{044d}\u{0442}\u{0430}\u{0436}\u{0435}.";
+        let quote = "\u{0441}\u{0430}\u{043d}\u{0443}\u{0437}\u{0435}\u{043b} \u{043d}\u{0430} \u{043f}\u{0435}\u{0440}\u{0432}\u{043e}\u{043c} \u{044d}\u{0442}\u{0430}\u{0436}\u{0435}";
+        let m = quote_in(text, quote).expect("one slip in 21 characters");
+        assert!(!m.exact);
+        assert_eq!(&text[m.span.clone()], &text[..text.len() - 1]);
+        // Another kind of dash and quotation marks are no slips at all.
+        let text = "a two-storey \u{00ab}house\u{00bb}";
+        let m = quote_in(text, "two\u{2013}storey house").unwrap();
+        assert_eq!(&text[m.span], "two-storey \u{00ab}house");
+        // Digits are the user's: 25 is not 26, however long the quote.
+        let text = "bedrooms of not less than 25 square metres";
+        assert!(find_quote(
+            text,
+            "bedroms of not less than 25 square metres"
+        ));
+        assert!(!find_quote(
+            text,
+            "bedrooms of not less than 26 square metres"
+        ));
+        assert!(!find_quote(
+            text,
+            "bedrooms of not less than 250 square metres"
+        ));
+        // Two slips in a short quote are too many; a short quote takes none.
+        assert!(!find_quote("entry from the south", "entry from the north"));
+        assert!(!find_quote("a hall", "hell"));
+        // One character stands only for a whole text of one character.
+        assert!(find_quote(" 3 ", "3"));
+        assert!(!find_quote("3 storeys", "3"));
+        assert!(!find_quote("a house", "a"));
     }
 
     #[test]

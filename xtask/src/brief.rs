@@ -164,7 +164,8 @@ pub fn pretty(v: &Value) -> String {
 }
 
 /// `site` and `brief` with each source reduced to its kind and the confirmation left
-/// out: the facts, whoever read them.
+/// out: the facts, whoever read them. The notes of the brief (PR 3.12) are left out too:
+/// a wish without a field of its own is free words, not a value two readers can agree on.
 pub fn facts_only(golden: &Value) -> Value {
     fn walk(v: &Value) -> Value {
         match v {
@@ -183,7 +184,11 @@ pub fn facts_only(golden: &Value) -> Value {
             other => other.clone(),
         }
     }
-    json!({"site": walk(&golden["site"]), "brief": walk(&golden["brief"])})
+    let mut brief = walk(&golden["brief"]);
+    if let Some(m) = brief.as_object_mut() {
+        m.remove("notes");
+    }
+    json!({"site": walk(&golden["site"]), "brief": brief})
 }
 
 fn leaves(v: &Value, path: String, out: &mut Vec<(String, Value)>) {

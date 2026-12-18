@@ -67,7 +67,7 @@ pub use record::{
     Usage, STOP_LENGTH, STOP_REFUSAL, VISION,
 };
 pub use structured::{
-    fields_in_words, find_quote, parse_tolerant, quote_problems, schema_of, type_in_words,
-    Structured,
+    fields_in_words, find_quote, parse_tolerant, quote_in, quote_problems, schema_of,
+    type_in_words, QuoteMatch, Structured,
 };
 pub use transport::{Failure, Reply, Transport, UreqTransport};

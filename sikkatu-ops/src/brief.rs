@@ -13,6 +13,8 @@
 //! are checked against `text` whoever made them; the text is kept in
 //! `inputs/blobs/<sha256>`. A contradiction is `op-failed` with `brief-conflict`, a wrong
 //! answer of the model `op-failed` with `llm-invalid-output`: nothing is written then.
+//! A quote the model wrote with a slip (the user's typo corrected) is found and becomes
+//! the user's own words before anything is applied (PR 3.12).
 //! An instruction the guard finds in the brief sent to the model (a caption of a sketch)
 //! goes there flagged and is named in `flagged` of the answer (PR 3.6).
 //!
@@ -243,6 +245,9 @@ fn brief_parse(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, 
             }
         },
     };
+    // A quote with slips is the user's words in the brief (PR 3.12).
+    let mut facts = facts;
+    facts.own_words(text);
     let blob = keep_text(ctx, text)?;
     let stated = facts.count();
     let shown = summary_hash(model);

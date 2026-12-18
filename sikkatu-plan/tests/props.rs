@@ -143,6 +143,8 @@ fn project(c: &Case) -> Project {
             daylight: None,
             glazing: None,
             ensuite_of: None,
+            double_height: None,
+            contour: None,
         });
     }
     p.brief.total_area_m2 = Some(Fact::new(Real(c.total.unwrap_or(1.1) * sum * 1.1), user()));

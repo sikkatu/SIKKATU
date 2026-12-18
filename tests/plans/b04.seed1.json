@@ -1,9 +1,9 @@
 {
-  "brief_hash": "31cdb15df5d98555417bc55486853f52bf4415bb79b98f06ff24b8d9c21d99dc",
+  "brief_hash": "cf38b4877da5469e5e4f36816217f4ace4f6110fda73fa549c1754f9399e5170",
   "candidates": [
     {
       "arch": {
-        "derived_from": "31cdb15df5d98555417bc55486853f52bf4415bb79b98f06ff24b8d9c21d99dc",
+        "derived_from": "cf38b4877da5469e5e4f36816217f4ace4f6110fda73fa549c1754f9399e5170",
         "openings": [
           {
             "head_mm": 2100,
@@ -1142,7 +1142,7 @@
     },
     {
       "arch": {
-        "derived_from": "31cdb15df5d98555417bc55486853f52bf4415bb79b98f06ff24b8d9c21d99dc",
+        "derived_from": "cf38b4877da5469e5e4f36816217f4ace4f6110fda73fa549c1754f9399e5170",
         "openings": [
           {
             "head_mm": 2100,
@@ -2317,7 +2317,7 @@
     },
     {
       "arch": {
-        "derived_from": "31cdb15df5d98555417bc55486853f52bf4415bb79b98f06ff24b8d9c21d99dc",
+        "derived_from": "cf38b4877da5469e5e4f36816217f4ace4f6110fda73fa549c1754f9399e5170",
         "openings": [
           {
             "head_mm": 2100,

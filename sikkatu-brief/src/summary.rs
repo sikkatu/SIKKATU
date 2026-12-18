@@ -41,6 +41,8 @@ struct Templates {
     rooms: String,
     rooms_none: String,
     room: String,
+    room_at_least: String,
+    room_at_most: String,
     floor: String,
     near: String,
     apart: String,
@@ -49,6 +51,13 @@ struct Templates {
     glazing_share: String,
     glazing_floor: String,
     glazing_room: String,
+    glazing_side: String,
+    facades: BTreeMap<String, String>,
+    double_height: String,
+    no_windows: String,
+    storey_height: String,
+    refused: String,
+    notes: String,
     roof: String,
     roofs: BTreeMap<String, String>,
     features: String,
@@ -237,13 +246,17 @@ pub fn state_lines(p: &Project) -> Vec<String> {
             .program
             .iter()
             .map(|r| {
-                fill(
-                    &tt.room,
-                    &[
-                        ("name", r.name.clone()),
-                        ("area", num(r.area_m2.value.target.0)),
-                    ],
-                )
+                // "Not less than" keeps the area named as the least, "not more than" as
+                // the most (PR 3.12).
+                let a = &r.area_m2.value;
+                let (template, area) = if a.min == a.target && a.target.0 < a.max.0 {
+                    (&tt.room_at_least, a.min.0)
+                } else if a.max == a.target && a.min.0 < a.target.0 {
+                    (&tt.room_at_most, a.max.0)
+                } else {
+                    (&tt.room, a.target.0)
+                };
+                fill(template, &[("name", r.name.clone()), ("area", num(area))])
             })
             .collect();
         out.push(fill(
@@ -309,16 +322,44 @@ pub fn state_lines(p: &Project) -> Vec<String> {
             .filter_map(|r| {
                 let g = &r.glazing.as_ref()?.value;
                 let name = ("name", r.name.clone());
-                Some(match (g.share, g.to_floor) {
+                let text = match (g.share, g.to_floor) {
                     (Some(s), _) => fill(&tt.glazing_share, &[name, ("pct", num(s.0 * 100.0))]),
                     (None, Some(true)) => fill(&tt.glazing_floor, &[name]),
                     _ => fill(&tt.glazing_room, &[name]),
+                };
+                Some(match g.side.and_then(|s| key_of(&s)) {
+                    Some(side) => {
+                        let facade = tt.facades.get(&side).cloned().unwrap_or(side);
+                        fill(&tt.glazing_side, &[("text", text), ("facade", facade)])
+                    }
+                    None => text,
                 })
             })
             .collect();
         if !glass.is_empty() {
             out.push(fill(&tt.glazing, &[("list", glass.join(", "))]));
         }
+        let names_of = |want: &dyn Fn(&sikkatu_model::ProgramRoom) -> bool| -> Vec<String> {
+            b.program
+                .iter()
+                .filter(|r| want(r))
+                .map(|r| r.name.clone())
+                .collect()
+        };
+        let high = names_of(&|r| r.double_height.as_ref().is_some_and(|h| h.value));
+        if !high.is_empty() {
+            out.push(fill(&tt.double_height, &[("names", high.join(", "))]));
+        }
+        let dark = names_of(&|r| r.daylight.as_ref().is_some_and(|d| !d.value));
+        if !dark.is_empty() {
+            out.push(fill(&tt.no_windows, &[("names", dark.join(", "))]));
+        }
+    }
+    if let Some(h) = &b.storey_height_mm {
+        out.push(fill(
+            &tt.storey_height,
+            &[("m", num(h.value.0 as f64 / 1000.0))],
+        ));
     }
     if let Some(r) = &b.roof {
         let key = serde_json::to_value(r.value.kind).unwrap_or(Value::Null);
@@ -352,7 +393,32 @@ pub fn state_lines(p: &Project) -> Vec<String> {
             &[("total", total), ("currency", bu.value.currency.clone())],
         ));
     }
+    let refused: Vec<String> = b
+        .refused_rooms
+        .iter()
+        .map(|r| kind_name(r.value))
+        .chain(b.refused_features.iter().map(|f| {
+            tt.feature_names
+                .get(&f.value)
+                .cloned()
+                .unwrap_or_else(|| f.value.clone())
+        }))
+        .collect();
+    if !refused.is_empty() {
+        out.push(fill(&tt.refused, &[("list", refused.join(", "))]));
+    }
+    if !b.notes.is_empty() {
+        let list: Vec<String> = b.notes.iter().map(|n| n.value.clone()).collect();
+        out.push(fill(&tt.notes, &[("list", list.join("; "))]));
+    }
     out
+}
+
+/// The name a value serializes to (`front`, `N`).
+fn key_of<T: Serialize>(v: &T) -> Option<String> {
+    serde_json::to_value(v)
+        .ok()
+        .and_then(|x| x.as_str().map(str::to_string))
 }
 
 fn plot_line(p: &Project) -> String {

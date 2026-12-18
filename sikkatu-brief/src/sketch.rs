@@ -1077,7 +1077,8 @@ pub fn apply_sketch(p: &mut Project, s: &Sketch, file: &str, bytes: &[u8]) -> Ap
             seen_kinds.push(r.kind);
         }
     }
-    let from_sketch = |r: &ProgramRoom| from_a_sketch(&r.area_m2.source);
+    // A room of the sketch whose area the user named in words keeps its contour apart.
+    let from_sketch = |r: &ProgramRoom| from_a_sketch(&r.area_m2.source) || r.contour.is_some();
     p.brief
         .program
         .retain(|r| !(from_sketch(r) && !seen_kinds.contains(&r.kind)));
@@ -1128,6 +1129,8 @@ pub fn apply_sketch(p: &mut Project, s: &Sketch, file: &str, bytes: &[u8]) -> Ap
                 daylight: None,
                 glazing: None,
                 ensuite_of: None,
+                double_height: None,
+                contour: None,
             });
             id_of[i] = Some(id);
         }

@@ -455,6 +455,8 @@ pub fn parse_fallback(text: &str) -> BriefFacts {
                     a: ka,
                     b: kb,
                     rel,
+                    a_floor: None,
+                    b_floor: None,
                     source: Quote::new(&r.quote(ia, ib)),
                 });
             }
@@ -589,13 +591,15 @@ fn rooms(r: &mut Reader, f: &mut BriefFacts) {
         seen.push(kind);
         let group = RoomSaid {
             kind,
-            count: c.unwrap_or(1),
+            count: Some(c.unwrap_or(1)),
             name: name.map(str::to_string),
             floor: floor[i],
             area_m2: area,
+            area_bound: None,
             ensuite: None,
             daylight: None,
             glazing: None,
+            double_height: None,
             source: Quote::new(&r.quote(first, last)),
         };
         f.rooms.push(group);
@@ -632,7 +636,10 @@ mod tests {
         let rooms: Vec<Row> = f
             .rooms
             .iter()
-            .map(|g| (g.kind, g.count, g.floor, g.area_m2, g.source.quote.as_str()))
+            .map(|g| {
+                let n = g.count.unwrap_or(0);
+                (g.kind, n, g.floor, g.area_m2, g.source.quote.as_str())
+            })
             .collect();
         assert_eq!(
             rooms,
