@@ -134,12 +134,14 @@ pub fn answer_fields(schema: &Value) -> String {
         .join("\n")
 }
 
-/// The checks of an answer besides its schema: every quote is in `text`, and every
+/// The checks of an answer besides its schema: every quote is in `text`, every
 /// statement is within the limits of a reply ([`crate::limits`], PR 3.10; the number of
-/// storeys is 1 to 3 as before).
-pub fn answer_problems(answer: &Value, text: &str) -> Vec<Problem> {
+/// storeys is 1 to 3 as before), and every area, length, share and sum stands in its quote
+/// or in the question `asked` ([`crate::numbers`], PR 3.12).
+pub fn answer_problems(answer: &Value, text: &str, asked: &str) -> Vec<Problem> {
     let mut out = quote_problems(answer, text);
     out.extend(crate::limits::limit_problems(answer));
+    out.extend(crate::numbers::number_problems(answer, asked));
     out
 }
 

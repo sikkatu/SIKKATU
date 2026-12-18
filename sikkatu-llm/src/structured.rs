@@ -246,12 +246,26 @@ fn folded(s: &str) -> Vec<(char, usize, usize)> {
 }
 
 /// How many slips a quote of `n` compared characters may have: none below six, then one
-/// per fifteen, at least one.
-fn slips(n: usize) -> usize {
-    if n < 6 {
+/// per fifteen, at least one. A quote in a script where one sign is a whole word or
+/// syllable (Chinese, Japanese, Korean, Thai, Lao, Khmer, Myanmar) has none: south and
+/// north differ there by one sign (PR 3.12).
+fn slips(q: &[char]) -> usize {
+    let dense = q.iter().any(|&c| {
+        matches!(c,
+            '\u{3040}'..='\u{30ff}'
+                | '\u{3400}'..='\u{4dbf}'
+                | '\u{4e00}'..='\u{9fff}'
+                | '\u{f900}'..='\u{faff}'
+                | '\u{1100}'..='\u{11ff}'
+                | '\u{ac00}'..='\u{d7af}'
+                | '\u{0e00}'..='\u{0eff}'
+                | '\u{1000}'..='\u{109f}'
+                | '\u{1780}'..='\u{17ff}')
+    });
+    if dense || q.len() < 6 {
         0
     } else {
-        (n / 15).max(1)
+        (q.len() / 15).max(1)
     }
 }
 
@@ -291,7 +305,7 @@ pub fn quote_in(text: &str, quote: &str) -> Option<QuoteMatch> {
             exact,
         });
     }
-    let budget = slips(q.len());
+    let budget = slips(&q);
     if budget == 0 {
         return None;
     }
@@ -482,6 +496,15 @@ mod tests {
         // Two slips in a short quote are too many; a short quote takes none.
         assert!(!find_quote("entry from the south", "entry from the north"));
         assert!(!find_quote("a hall", "hell"));
+        // Chinese and Thai take no slip: south is not north by one sign.
+        let zh = "\u{5165}\u{53e3}\u{5728}\u{5357}\u{8fb9}\u{ff0c}\u{9760}\u{8fd1}\u{9053}\u{8def}";
+        assert!(find_quote(zh, "\u{5165}\u{53e3}\u{5728}\u{5357}\u{8fb9}"));
+        assert!(!find_quote(
+            zh,
+            "\u{5165}\u{53e3}\u{5728}\u{5317}\u{8fb9}\u{ff0c}\u{9760}\u{8fd1}\u{9053}\u{8def}"
+        ));
+        let th = "\u{0e17}\u{0e32}\u{0e07}\u{0e40}\u{0e02}\u{0e49}\u{0e32}\u{0e14}\u{0e49}\u{0e32}\u{0e19}\u{0e43}\u{0e15}\u{0e49}";
+        assert!(!find_quote(th, "\u{0e17}\u{0e32}\u{0e07}\u{0e40}\u{0e02}\u{0e49}\u{0e32}\u{0e14}\u{0e49}\u{0e32}\u{0e19}\u{0e40}\u{0e2b}\u{0e19}\u{0e37}\u{0e2d}"));
         // One character stands only for a whole text of one character.
         assert!(find_quote(" 3 ", "3"));
         assert!(!find_quote("3 storeys", "3"));

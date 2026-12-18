@@ -165,6 +165,41 @@ fn an_incomplete_brief_is_not_confirmed() {
         .map(|i| i.code.as_str())
         .collect();
     assert_eq!(codes, ["brief-missing-blocking"; 4]);
+    // An explicit "no" is no confirmation, before anything else (PR 3.12); "no
+    // objections" is not a "no".
+    for (reply, no) in [
+        ("No, the kitchen is wrong", Some("no")),
+        (
+            "\u{041d}\u{0435}\u{0442}, \u{043d}\u{0435} \u{0442}\u{0430}\u{043a}",
+            Some("\u{043d}\u{0435}\u{0442}"),
+        ),
+        (
+            "Everything is fine except that it is not right",
+            Some("not right"),
+        ),
+        (
+            "\u{4e0d}\u{5bf9}\u{ff0c}\u{53a8}\u{623f}\u{8981}\u{5927}\u{4e00}\u{70b9}",
+            Some("\u{4e0d}"),
+        ),
+        ("Yes, no objections", None),
+        ("Yes, all right", None),
+    ] {
+        let r = dispatch(
+            &call(
+                "brief.confirm",
+                json!({"summary_hash": s["summary_hash"], "owner_reply": reply}),
+                &p,
+            ),
+            &user(),
+        );
+        match no {
+            Some(w) => {
+                assert_eq!(reason(&r), json!("brief-reply-no"), "{reply}");
+                assert!(r.to_json().contains(w), "{reply}: {}", r.to_json());
+            }
+            None => assert_eq!(reason(&r), json!("brief-incomplete"), "{reply}"),
+        }
+    }
 }
 
 #[test]
@@ -229,9 +264,16 @@ fn words_said_again_leave_the_brief_as_it_was() {
     let d = tempfile::tempdir().unwrap();
     let p = d.path().join("p");
     new_project(&p);
+    // The question the words answer holds the numbers the facts restate (PR 3.12: a
+    // number stands in its quote or in the question).
+    let asked = "About 160 m2 on a plot 20 x 30 m?";
     let parse = |text: &str, facts: Value| {
         let r = dispatch(
-            &call("brief.parse", json!({"text": text, "facts": facts}), &p),
+            &call(
+                "brief.parse",
+                json!({"text": text, "facts": facts, "asked": asked}),
+                &p,
+            ),
             &user(),
         );
         assert!(r.ok, "{}", r.to_json());
@@ -328,6 +370,25 @@ fn a_typo_corrected_in_the_quote_is_the_users_words() {
         &user(),
     );
     assert_eq!(reason(&r), "brief-facts-invalid", "{}", r.to_json());
+}
+
+/// Words no statement stands on are named, whoever read them (PR 3.12); a greeting and
+/// an agreement are no such words.
+#[test]
+fn unread_words_are_named() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("p");
+    new_project(&p);
+    let text = "Hello! Two storeys. We want a lift and a wine cellar. Yes, fine.";
+    let facts =
+        json!({"levels_count": [{"value": 2, "source": {"kind": "user", "quote": "Two storeys"}}]});
+    let r = dispatch(
+        &call("brief.parse", json!({"text": text, "facts": facts}), &p),
+        &user(),
+    );
+    assert!(r.ok, "{}", r.to_json());
+    let unread = &r.result.unwrap()["unread"];
+    assert_eq!(unread, &json!(["We want a lift", "a wine cellar"]));
 }
 
 #[test]

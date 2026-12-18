@@ -11,11 +11,12 @@
 use std::sync::OnceLock;
 
 use serde::Deserialize;
-use sikkatu_model::{AdjacencyRule, RoofWishKind, RoomKind, Side};
+use sikkatu_model::{AdjacencyRule, FootprintShape, RoofWishKind, RoomKind, Side};
 
 use crate::data::{fold, room_of_word};
 use crate::facts::{
-    BriefFacts, BudgetSaid, Currency, Feature, LinkSaid, Plot, Quote, RoofSaid, RoomSaid, Said,
+    BriefFacts, BudgetSaid, Currency, Feature, FootprintSaid, LinkSaid, Plot, Quote, RoofSaid,
+    RoomSaid, Said,
 };
 
 #[derive(Deserialize)]
@@ -23,7 +24,14 @@ use crate::facts::{
 struct Words {
     #[allow(dead_code)]
     note: String,
-    numbers: std::collections::BTreeMap<String, u32>,
+    numbers: std::collections::BTreeMap<String, f64>,
+    half_levels: Vec<String>,
+    house_words: Vec<String>,
+    road_words: Vec<String>,
+    area_units_other: Vec<Unit>,
+    land_units: Vec<Unit>,
+    range_words: Vec<(String, String)>,
+    filler: Vec<String>,
     levels: Vec<(String, u8)>,
     level_nouns: Vec<String>,
     floors: Vec<(String, u8)>,
@@ -47,6 +55,70 @@ struct Words {
     currencies: Vec<(String, Currency)>,
     millions: Vec<String>,
     thousands: Vec<String>,
+    confirm_no: ConfirmNo,
+}
+
+/// A unit of area other than the square metre: its words (all whole but the last, which
+/// is a stem) and how many m² one of it is.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Unit {
+    words: Vec<String>,
+    m2: f64,
+}
+
+/// The words of an explicit "no" to the summary of a brief (PR 3.12).
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ConfirmNo {
+    first: Vec<String>,
+    any: Vec<String>,
+    except: Vec<String>,
+}
+
+/// The words that make `reply` an explicit "no" to the summary of a brief: its first word
+/// a word of "no", or a turn of "not so" anywhere in it, unless it says "no objections"
+/// (`confirm_no` of `data/brief_words.json`). A reply in a script without spaces between
+/// words (Chinese, Thai) is read by its beginning.
+pub fn reply_says_no(reply: &str) -> Option<String> {
+    let c = &words().confirm_no;
+    let text = fold(reply.trim());
+    // Words joined by single spaces, the punctuation between them dropped.
+    let flat: String = text
+        .split(|ch: char| !(ch.is_alphanumeric() || ch == '\''))
+        .filter(|w| !w.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ");
+    let padded = format!(" {flat} ");
+    let has = |phrase: &String| {
+        let p = fold(phrase);
+        if p.chars().any(char::is_whitespace)
+            || p.chars()
+                .all(|ch| ch.is_ascii() || ('\u{0400}'..='\u{04ff}').contains(&ch))
+        {
+            padded.contains(&format!(" {p} "))
+        } else {
+            flat.contains(&p)
+        }
+    };
+    if c.except.iter().any(has) {
+        return None;
+    }
+    let first = flat.split(' ').next().unwrap_or("");
+    let by_first = c.first.iter().find(|w| {
+        let w = fold(w);
+        let spaced = w
+            .chars()
+            .all(|ch| ch.is_ascii() || ('\u{0400}'..='\u{04ff}').contains(&ch));
+        if spaced {
+            first == w
+        } else {
+            flat.starts_with(&w)
+        }
+    });
+    by_first
+        .or_else(|| c.any.iter().find(|p| has(p)))
+        .map(|w| w.to_string())
 }
 
 fn words() -> &'static Words {
@@ -135,6 +207,8 @@ fn tokens(text: &str) -> Vec<Tok> {
                 sentence += 1;
                 part = 0;
             }
+            // A dash between two numbers ("120\u{2013}150") is a range, not a pause.
+            '\u{2014}' | '\u{2013}' if between_digits(text, at, c) => {}
             ',' | ':' | '(' | ')' | '\u{2014}' | '\u{2013}' => part += 1,
             '\u{00d7}' | '$' => out.push(Tok {
                 start: at,
@@ -150,6 +224,47 @@ fn tokens(text: &str) -> Vec<Tok> {
     out
 }
 
+/// Whether the dash `c` at `at` stands between two digits, spaces aside.
+fn between_digits(text: &str, at: usize, c: char) -> bool {
+    let before = text[..at].trim_end().chars().last();
+    let after = text[at + c.len_utf8()..].trim_start().chars().next();
+    before.is_some_and(|b| b.is_ascii_digit()) && after.is_some_and(|a| a.is_ascii_digit())
+}
+
+/// The middle of a range written as one word ("120-150").
+fn range_in_word(w: &str) -> Option<f64> {
+    let (a, b) = w.split_once('-')?;
+    Some((number(a)? + number(b)?) / 2.0)
+}
+
+/// A side of the world named alone: "south", "southern", not "south-east" (a side of two
+/// is no side of the entry, PR 3.12).
+fn side_of(w: &str) -> Option<Side> {
+    let ws = words();
+    let (stem, side) = ws
+        .sides
+        .iter()
+        .filter(|(s, _)| w.starts_with(s.as_str()))
+        .max_by_key(|(s, _)| s.chars().count())?;
+    let rest = &w[stem.len()..];
+    let two = ws
+        .sides
+        .iter()
+        .any(|(s, v)| v != side && rest.contains(s.as_str()));
+    (!two).then_some(*side)
+}
+
+/// Whether `w` names two sides of the world ("south-east").
+fn two_sides(w: &str) -> bool {
+    let ws = words();
+    ws.sides.iter().any(|(s, _)| w.starts_with(s.as_str())) && side_of(w).is_none()
+}
+
+/// A number in words of the vocabulary ("three", "one and a half"), any case.
+pub fn number_word(w: &str) -> Option<f64> {
+    words().numbers.get(&fold(w)).copied()
+}
+
 /// A number written in digits (`2,5` and `2.5` alike) or in words.
 fn number(w: &str) -> Option<f64> {
     if w.chars().next().is_some_and(|c| c.is_ascii_digit()) {
@@ -159,7 +274,7 @@ fn number(w: &str) -> Option<f64> {
         }
         return None;
     }
-    words().numbers.get(w).map(|n| f64::from(*n))
+    words().numbers.get(w).copied()
 }
 
 /// How many metres one unit of length is: `m` 1, `mm` 0.001, `cm` 0.01 (PR 3.10).
@@ -242,9 +357,62 @@ impl Reader<'_> {
             .find(|&j| f(self.w(j)))
     }
 
-    /// A number at `j` followed by an area unit: the area and the index of the unit.
+    /// One of `units` right after `j`: how many m² one is and the index of its last word.
+    fn unit_at(&self, j: usize, units: &[Unit]) -> Option<(f64, usize)> {
+        units.iter().find_map(|u| {
+            let last = j + u.words.len();
+            if last >= self.t.len() || !self.same_sentence(j, last) {
+                return None;
+            }
+            let fits = u.words.iter().enumerate().all(|(k, w)| {
+                let x = self.w(j + 1 + k);
+                if k + 1 == u.words.len() {
+                    x.starts_with(w.as_str())
+                } else {
+                    x == w
+                }
+            });
+            fits.then_some((u.m2, last))
+        })
+    }
+
+    /// The number at `j`, or the middle of a range ending at `j` ("120-150", "120 \u{2013}
+    /// 150", "from 120 to 150", PR 3.12).
+    fn value_at(&self, j: usize) -> Option<f64> {
+        let w = self.w(j);
+        if let Some(m) = range_in_word(w) {
+            return Some(m);
+        }
+        let v = number(w)?;
+        if j >= 1 && self.same_sentence(j - 1, j) {
+            let gap = self.text[self.t[j - 1].end..self.t[j].start].trim();
+            if let (Some(a), true) = (
+                number(self.w(j - 1)),
+                matches!(gap, "-" | "\u{2013}" | "\u{2014}"),
+            ) {
+                return Some((a + v) / 2.0);
+            }
+        }
+        if j >= 3 && self.same_sentence(j - 3, j) {
+            let pair = (self.w(j - 3), self.w(j - 1));
+            let range = words()
+                .range_words
+                .iter()
+                .any(|(a, b)| pair == (a.as_str(), b.as_str()));
+            if let (true, Some(a)) = (range, number(self.w(j - 2))) {
+                return Some((a + v) / 2.0);
+            }
+        }
+        Some(v)
+    }
+
+    /// A number at `j` followed by a unit of area of a house or a room: the area in m² and
+    /// the index of the unit's last word. Square feet are taken in m² (PR 3.12).
     fn area_at(&self, j: usize) -> Option<(f64, usize)> {
-        let v = number(self.w(j))?;
+        let v = self.value_at(j)?;
+        if let Some((k, u)) = self.unit_at(j, &words().area_units_other) {
+            return Some((v * k, u));
+        }
         let u = j + 1;
         (u < self.t.len() && self.same_sentence(j, u) && is_area_unit(self.w(u))).then_some((v, u))
     }
@@ -264,6 +432,22 @@ pub fn parse_fallback(text: &str) -> BriefFacts {
 
     for i in 0..n {
         let w = r.w(i).to_string();
+        // A storey and a half: two storeys, the upper one under the roof, and a note of
+        // the words (PR 3.12).
+        let half_word = starts(&ws.half_levels, &w);
+        let half_number = number(&w) == Some(1.5)
+            && i + 1 < n
+            && r.same_sentence(i, i + 1)
+            && starts(&ws.level_nouns, r.w(i + 1))
+            && !is_floor_noun(r.w(i + 1));
+        if half_word || half_number {
+            let last = if half_word { i } else { i + 1 };
+            let quote = r.quote(i, last);
+            f.levels_count.push(Said::new(2, &quote));
+            f.notes.push(Said::new(quote.clone(), &quote));
+            r.mark(i, last);
+            continue;
+        }
         // Storeys: a word of its own, or a number and "storeys" (not "on the 2nd floor").
         if let Some(v) = stem_value(&ws.levels, &w) {
             f.levels_count.push(Said::new(v, &r.quote(i, i)));
@@ -293,15 +477,31 @@ pub fn parse_fallback(text: &str) -> BriefFacts {
         }
     }
 
-    // The entry: "entry ... from the south".
+    // The entry: "entry ... from the south"; the road the same way. The road is the side
+    // of the entry to the plot: an entry from another side is the door of the house, a
+    // note. A side of two ("south-east") is no side of the entry: a note (PR 3.12).
+    let mut entries: Vec<(Side, String, bool)> = Vec::new();
     for i in 0..n {
-        if r.used[i] || !starts(&ws.entry_words, r.w(i)) {
+        let road = starts(&ws.road_words, r.w(i));
+        if r.used[i] || !(road || starts(&ws.entry_words, r.w(i))) {
             continue;
         }
-        if let Some(j) = r.ahead(i, 5, |x| stem_value(&ws.sides, x).is_some()) {
-            let side = stem_value(&ws.sides, r.w(j)).expect("found");
-            f.entry_side.push(Said::new(side, &r.quote(i, j)));
-            r.mark(i, j);
+        let Some(j) = r.ahead(i, 5, |x| side_of(x).is_some() || two_sides(x)) else {
+            continue;
+        };
+        let quote = r.quote(i, j);
+        r.mark(i, j);
+        match side_of(r.w(j)) {
+            Some(side) => entries.push((side, quote, road)),
+            None => f.notes.push(Said::new(quote.clone(), &quote)),
+        }
+    }
+    let road: Vec<Side> = entries.iter().filter(|e| e.2).map(|e| e.0).collect();
+    for (side, quote, is_road) in entries {
+        if is_road || road.is_empty() || road.contains(&side) {
+            f.entry_side.push(Said::new(side, &quote));
+        } else {
+            f.notes.push(Said::new(quote.clone(), &quote));
         }
     }
 
@@ -346,6 +546,72 @@ pub fn parse_fallback(text: &str) -> BriefFacts {
                 depth_m: b * k,
             };
             f.plot.push(Said::new(plot, &r.quote(i, last)));
+            r.mark(i, last);
+        }
+    }
+
+    // The area of a plot in sotkas, acres or hectares: a note, the plot needs its sides
+    // (PR 3.12).
+    for i in 0..n {
+        if r.used[i] || !starts(&ws.plot_words, r.w(i)) {
+            continue;
+        }
+        let land = (i + 1..n.min(i + 5))
+            .take_while(|&j| r.same_sentence(i, j))
+            .find_map(|j| {
+                number(r.w(j))?;
+                r.unit_at(j, &ws.land_units).map(|(_, u)| u)
+            });
+        if let Some(u) = land {
+            let quote = r.quote(i, u);
+            f.notes.push(Said::new(quote.clone(), &quote));
+            r.mark(i, u);
+        }
+    }
+
+    // The sides of the house: "a house 10 by 12 m" is its footprint (PR 3.12).
+    for i in 0..n {
+        if r.used[i] || !exact(&ws.house_words, r.w(i)) {
+            continue;
+        }
+        let mut found = None;
+        for j in i + 1..n.min(i + 5) {
+            if !r.same_sentence(i, j) || r.used[j] {
+                break;
+            }
+            if let Some((a, b)) = by_in_word(r.w(j)) {
+                found = Some((a, b, j));
+                break;
+            }
+            let (k, m) = (j + 1, j + 2);
+            if m < n
+                && r.same_sentence(j, m)
+                && number(r.w(j)).is_some()
+                && exact(&ws.by_words, r.w(k))
+                && number(r.w(m)).is_some()
+                && r.area_at(m).is_none()
+            {
+                let a = number(r.w(j)).expect("checked");
+                let b = number(r.w(m)).expect("checked");
+                found = Some((a, b, m));
+                break;
+            }
+        }
+        if let Some((a, b, mut last)) = found {
+            let mut k = 1.0;
+            if last + 1 < n && r.same_sentence(last, last + 1) {
+                if let Some(m) = metres_per(r.w(last + 1)) {
+                    k = m;
+                    last += 1;
+                }
+            }
+            let (a, b) = (a * k, b * k);
+            let fp = FootprintSaid {
+                max_area_m2: Some(a * b),
+                max_side_m: Some(a.max(b)),
+                shape: Some(FootprintShape::Rect),
+            };
+            f.footprint.push(Said::new(fp, &r.quote(i, last)));
             r.mark(i, last);
         }
     }
@@ -474,6 +740,217 @@ pub fn parse_fallback(text: &str) -> BriefFacts {
     f
 }
 
+/// The parts of `text` (between stops, commas, dashes and the words "and", "or", "but")
+/// that no quote of `f` stands on, each in its words; parts of only greetings and words of
+/// wanting are no parts (PR 3.12). Quotes are found as `find_quote` finds them.
+/// `brief.parse` names them (`unread`) for any reader. The fallback does not make notes of
+/// them: it cannot tell a wish from words of the dialogue ("we take the second one"), and
+/// a note changes the brief.
+pub fn unread(text: &str, f: &BriefFacts) -> Vec<String> {
+    let ws = words();
+    let mut spans: Vec<std::ops::Range<usize>> = Vec::new();
+    let mut quotes = Vec::new();
+    if let Ok(v) = serde_json::to_value(f) {
+        collect_quotes(&v, &mut quotes);
+    }
+    for q in &quotes {
+        if let Some(m) = sikkatu_llm::quote_in(text, q) {
+            spans.push(m.span);
+        }
+    }
+    let toks = tokens(text);
+    let joins = [
+        "\u{0438}",
+        "\u{0430}",
+        "\u{043d}\u{043e}",
+        "\u{0438}\u{043b}\u{0438}",
+        "and",
+        "or",
+        "but",
+        "y",
+        "o",
+        "pero",
+    ];
+    // Parts: runs of words within one part of a sentence, cut at joining words.
+    let mut parts: Vec<(usize, usize)> = Vec::new();
+    let mut cur: Option<(usize, usize, usize, usize)> = None;
+    for t in &toks {
+        let cut = joins.contains(&t.w.as_str());
+        match cur {
+            Some((a, _, s, p)) if !cut && t.sentence == s && t.part == p => {
+                cur = Some((a, t.end, s, p));
+            }
+            _ => {
+                if let Some((a, b, _, _)) = cur.take() {
+                    parts.push((a, b));
+                }
+                if !cut {
+                    cur = Some((t.start, t.end, t.sentence, t.part));
+                }
+            }
+        }
+    }
+    if let Some((a, b, _, _)) = cur {
+        parts.push((a, b));
+    }
+    parts
+        .into_iter()
+        .filter(|&(a, b)| !spans.iter().any(|s| s.start < b && a < s.end))
+        .map(|(a, b)| text[a..b].trim().to_string())
+        .filter(|p| {
+            fold(p)
+                .split(|c: char| !c.is_alphanumeric())
+                .filter(|w| !w.is_empty())
+                .any(|w| {
+                    w.chars().count() > 2 && !exact(&ws.filler, w) && !exact(&ws.house_words, w)
+                })
+        })
+        .collect()
+}
+
+/// A statement the fallback read in a reply and the model left out (PR 3.12): the field of
+/// the facts and the words of the user.
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+pub struct Missed {
+    pub field: String,
+    pub quote: String,
+}
+
+/// The values of a block of the project without where they were said.
+fn bare(v: &serde_json::Value) -> serde_json::Value {
+    match v {
+        serde_json::Value::Object(o) => serde_json::Value::Object(
+            o.iter()
+                .filter(|(k, _)| k.as_str() != "source")
+                .map(|(k, x)| (k.clone(), bare(x)))
+                .collect(),
+        ),
+        serde_json::Value::Array(a) => serde_json::Value::Array(a.iter().map(bare).collect()),
+        other => other.clone(),
+    }
+}
+
+/// Whether field `name` (`brief.levels_count`, `site.boundary`) of `a` and `b` holds other
+/// values, wherever they were said.
+fn differs(a: &sikkatu_model::Project, b: &sikkatu_model::Project, name: &str) -> bool {
+    let Some((block, key)) = name.split_once('.') else {
+        return false;
+    };
+    let of = |p: &sikkatu_model::Project| {
+        let v = match block {
+            "site" => serde_json::to_value(&p.site),
+            _ => serde_json::to_value(&p.brief),
+        };
+        v.map(|v| bare(&v[key])).unwrap_or_default()
+    };
+    of(a) != of(b)
+}
+
+/// What the fallback reads in `text` that the model's reading of it left out (PR 3.12):
+/// a field whose value the fallback's statements would change in the brief `before` and
+/// the model's (the brief `after`) did not, and a kind of room the fallback would add that
+/// `after` has none of. Values are compared without where they were said. The model's
+/// reading is applied; this only says what to ask about.
+pub fn missed_by_model(
+    before: &sikkatu_model::Project,
+    after: &sikkatu_model::Project,
+    text: &str,
+    op: u64,
+) -> Vec<Missed> {
+    let mut fb = parse_fallback(text);
+    crate::limits::take_within_limits(&mut fb);
+    let mut probe = before.clone();
+    let lang = crate::apply::Lang::of(text);
+    if crate::apply::apply(&mut probe, &fb, op, lang).is_err() {
+        return Vec::new();
+    }
+    let quote = |v: Option<&Quote>| v.map(|q| q.quote.clone()).unwrap_or_default();
+    let fields: [(&str, &str, Option<&Quote>); 10] = [
+        (
+            "levels_count",
+            "brief.levels_count",
+            fb.levels_count.first().map(|s| &s.source),
+        ),
+        (
+            "entry_side",
+            "brief.entry_side",
+            fb.entry_side.first().map(|s| &s.source),
+        ),
+        ("plot", "site.boundary", fb.plot.first().map(|s| &s.source)),
+        (
+            "setback_m",
+            "site.setbacks",
+            fb.setback_m.first().map(|s| &s.source),
+        ),
+        (
+            "total_area_m2",
+            "brief.total_area_m2",
+            fb.total_area_m2.first().map(|s| &s.source),
+        ),
+        (
+            "footprint",
+            "brief.footprint",
+            fb.footprint.first().map(|s| &s.source),
+        ),
+        ("roof", "brief.roof", fb.roof.first().map(|s| &s.source)),
+        (
+            "features",
+            "brief.features",
+            fb.features.first().map(|s| &s.source),
+        ),
+        (
+            "budget",
+            "brief.budget",
+            fb.budget.first().map(|s| &s.source),
+        ),
+        (
+            "storey_height_m",
+            "brief.storey_height_mm",
+            fb.storey_height_m.first().map(|s| &s.source),
+        ),
+    ];
+    let mut out = Vec::new();
+    for (field, changed, q) in fields {
+        if q.is_some() && differs(before, &probe, changed) && !differs(before, after, changed) {
+            out.push(Missed {
+                field: field.to_string(),
+                quote: quote(q),
+            });
+        }
+    }
+    for g in &fb.rooms {
+        let in_probe = probe.brief.program.iter().any(|r| r.kind == g.kind);
+        let in_after = after.brief.program.iter().any(|r| r.kind == g.kind);
+        let refused = after.brief.refused_rooms.iter().any(|r| r.value == g.kind);
+        let key = serde_json::to_value(g.kind)
+            .ok()
+            .and_then(|v| v.as_str().map(str::to_string))
+            .unwrap_or_default();
+        let field = format!("rooms.{key}");
+        if in_probe && !in_after && !refused && !out.iter().any(|m| m.field == field) {
+            out.push(Missed {
+                field,
+                quote: g.source.quote.clone(),
+            });
+        }
+    }
+    out
+}
+
+/// Every quote in a statement of the facts, as written.
+fn collect_quotes(v: &serde_json::Value, out: &mut Vec<String>) {
+    match v {
+        serde_json::Value::Object(o) => {
+            if let Some(q) = o.get("quote").and_then(|q| q.as_str()) {
+                out.push(q.to_string());
+            }
+            o.values().for_each(|x| collect_quotes(x, out));
+        }
+        serde_json::Value::Array(a) => a.iter().for_each(|x| collect_quotes(x, out)),
+        _ => {}
+    }
+}
+
 /// The Russian noun of storey in the locative case ("on the floor"): the storey a room is
 /// on, not a number of storeys.
 fn is_floor_noun(w: &str) -> bool {
@@ -549,7 +1026,11 @@ fn rooms(r: &mut Reader, f: &mut BriefFacts) {
         let after_link = (i.saturating_sub(3)..i)
             .filter(|&k| r.same_part(k, i))
             .any(|k| stem_value(&ws.links, r.w(k)).is_some());
-        if after_link || prev.as_deref().is_some_and(|p| prepositions.contains(&p)) {
+        // "A kitchen with a living room" names a room near another; "a house with a living
+        // room" names a room (PR 3.12).
+        let after_house = i >= 2 && r.same_part(i - 2, i) && exact(&ws.house_words, r.w(i - 2));
+        let with = prev.as_deref().is_some_and(|p| prepositions.contains(&p));
+        if after_link || (with && !after_house) {
             continue;
         }
         // The number before the word (one word may stand between), or right after it.
@@ -721,5 +1202,150 @@ mod tests {
         let left = crate::limits::take_within_limits(&mut f);
         assert_eq!(left[0].quote, "Plot 15000 by 10 m");
         assert!(f.plot.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod phrases {
+    use super::*;
+    use serde_json::{json, Value};
+
+    /// What the fallback reads in one field, as `tests/fallback/phrases.tsv` writes it.
+    fn field(text: &str, f: &BriefFacts, name: &str) -> Value {
+        match name {
+            "rooms" => json!(f
+                .rooms
+                .iter()
+                .map(|g| json!([kind_key(g.kind), g.count.unwrap_or(1)]))
+                .collect::<Vec<_>>()),
+            "areas" => json!(f.rooms.iter().filter_map(|g| g.area_m2).collect::<Vec<_>>()),
+            "levels_count" => json!(f.levels_count.iter().map(|s| s.value).collect::<Vec<_>>()),
+            "entry_side" => {
+                let sides: Vec<Side> = f.entry_side.iter().map(|s| s.value).collect();
+                serde_json::to_value(sides).expect("sides serialize")
+            }
+            "notes" => json!(f.notes.iter().map(|s| s.value.clone()).collect::<Vec<_>>()),
+            "unread" => json!(unread(text, f)),
+            "total_area_m2" => {
+                json!(f.total_area_m2.iter().map(|s| s.value).collect::<Vec<_>>())
+            }
+            "plot" => json!(f
+                .plot
+                .iter()
+                .map(|s| json!([s.value.width_m, s.value.depth_m]))
+                .collect::<Vec<_>>()),
+            "footprint" => json!(f
+                .footprint
+                .iter()
+                .map(|s| json!([s.value.max_area_m2, s.value.max_side_m]))
+                .collect::<Vec<_>>()),
+            other => panic!("no field {other}"),
+        }
+    }
+
+    fn kind_key(k: RoomKind) -> String {
+        serde_json::to_value(k)
+            .ok()
+            .and_then(|v| v.as_str().map(str::to_string))
+            .unwrap_or_default()
+    }
+
+    /// Numbers agree to the millionth; the rest exactly.
+    fn same(a: &Value, b: &Value) -> bool {
+        match (a, b) {
+            (Value::Number(x), Value::Number(y)) => {
+                (x.as_f64().unwrap() - y.as_f64().unwrap()).abs() < 1e-6
+            }
+            (Value::Array(x), Value::Array(y)) => {
+                x.len() == y.len() && x.iter().zip(y).all(|(p, q)| same(p, q))
+            }
+            _ => a == b,
+        }
+    }
+
+    /// The turns of words of the review the fallback did not read (PR 3.12), each as the
+    /// table says.
+    #[test]
+    fn the_turns_of_the_review() {
+        let table = include_str!("../../tests/fallback/phrases.tsv");
+        let mut rows = 0;
+        for line in table
+            .lines()
+            .filter(|l| !l.starts_with('#') && !l.is_empty())
+        {
+            let cols: Vec<&str> = line.split('\t').collect();
+            let [text, name, want] = cols[..] else {
+                panic!("three columns: {line}");
+            };
+            let want: Value = serde_json::from_str(want).expect("JSON");
+            let got = field(text, &parse_fallback(text), name);
+            assert!(
+                same(&got, &want),
+                "{text} / {name}: {got} instead of {want}"
+            );
+            rows += 1;
+        }
+        assert_eq!(rows, 29);
+    }
+}
+
+#[cfg(test)]
+mod beside {
+    use super::*;
+    use crate::apply::{apply, Lang};
+    use sikkatu_model::{Project, Timestamp, Title, Uuid};
+
+    /// The fallback beside the model names what the model left out: the storeys and the
+    /// kitchen of a reply the model read as three bedrooms only; nothing when the model read
+    /// all of it, or when the brief had the storeys already (PR 3.12).
+    #[test]
+    fn what_the_model_left_out_is_named() {
+        let p = Project::new(
+            Uuid::parse("00000000-0000-4000-8000-000000000001").unwrap(),
+            Title::parse("t").unwrap(),
+            Timestamp::parse("2026-01-01T00:00:00Z").unwrap(),
+        );
+        let text = "A two-storey house: three bedrooms and a kitchen.";
+        let mut model = BriefFacts::default();
+        model.rooms.push(RoomSaid {
+            kind: RoomKind::Bedroom,
+            count: Some(3),
+            of_them: None,
+            name: None,
+            floor: None,
+            area_m2: None,
+            area_bound: None,
+            ensuite: None,
+            daylight: None,
+            glazing: None,
+            double_height: None,
+            source: Quote::new("three bedrooms"),
+        });
+        let mut after = p.clone();
+        apply(&mut after, &model, 1, Lang::En).unwrap();
+        let m = missed_by_model(&p, &after, text, 1);
+        let got: Vec<(&str, &str)> = m
+            .iter()
+            .map(|m| (m.field.as_str(), m.quote.as_str()))
+            .collect();
+        assert_eq!(
+            got,
+            [("levels_count", "two-storey"), ("rooms.kitchen", "kitchen")]
+        );
+        // Read in full: nothing.
+        let mut all = parse_fallback(text);
+        crate::limits::take_within_limits(&mut all);
+        let mut after = p.clone();
+        apply(&mut after, &all, 1, Lang::En).unwrap();
+        assert!(missed_by_model(&p, &after, text, 1).is_empty());
+        // The storeys in the brief already: the model rightly said nothing of them.
+        let mut before = p.clone();
+        let mut two = BriefFacts::default();
+        two.levels_count.push(Said::new(2, "two storeys"));
+        apply(&mut before, &two, 1, Lang::En).unwrap();
+        let mut after = before.clone();
+        apply(&mut after, &model, 2, Lang::En).unwrap();
+        let m = missed_by_model(&before, &after, text, 2);
+        assert!(m.iter().all(|m| m.field != "levels_count"), "{m:?}");
     }
 }

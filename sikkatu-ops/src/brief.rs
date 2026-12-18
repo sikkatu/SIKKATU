@@ -217,7 +217,7 @@ fn brief_parse(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, 
     let (facts, read_by) = match a.facts {
         Some(f) => {
             let v = serde_json::to_value(&f).map_err(internal)?;
-            let problems = answer_problems(&v, text);
+            let problems = answer_problems(&v, text, a.asked.as_deref().unwrap_or(""));
             if !problems.is_empty() {
                 return Err(op_failed("brief.parse", "brief-facts-invalid", &[])
                     .data("problems", json!(problems)));
@@ -237,7 +237,7 @@ fn brief_parse(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, 
                 let (req, flags) =
                     parse_request(model, text, asked).map_err(|e| call_error("brief.parse", e))?;
                 flagged = flags;
-                let check = |v: &Value| answer_problems(v, text);
+                let check = |v: &Value| answer_problems(v, text, asked);
                 let s = ctx
                     .llm
                     .structured::<BriefFacts>("brief.parse", req, &check)?;
@@ -265,10 +265,19 @@ fn brief_parse(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, 
     // summary as the question; a value repeated) leave the brief as it was, sources and
     // all (PR 3.11): else the summary the user saw goes stale under their "yes".
     let said_again = stated > 0 && said_view(&before) == said_view(model);
+    // The fallback beside the model: what it reads and the model left out is named, not
+    // applied (PR 3.12).
+    let missed = if read_by == "model" && !said_again {
+        sikkatu_brief::fallback::missed_by_model(&before, model, text, ctx.seq)
+    } else {
+        Vec::new()
+    };
     if said_again {
         *model = before;
         applied = Default::default();
     }
+    // Words no statement stands on, for any reader (PR 3.12).
+    let unread = sikkatu_brief::fallback::unread(text, &facts);
     let m = missing(model);
     // How many statements the words held and whether they change what the summary of
     // the brief says (PR 3.11): after a confirmation the dialogue reads words as the
@@ -293,6 +302,12 @@ fn brief_parse(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, 
     }
     if said_again {
         out["said_again"] = json!(true);
+    }
+    if !unread.is_empty() {
+        out["unread"] = json!(unread);
+    }
+    if !missed.is_empty() {
+        out["missed_by_model"] = json!(missed);
     }
     Ok(out)
 }
@@ -372,6 +387,15 @@ fn brief_summary(model: &Project, _: &Value, _: &OpCtx) -> Result<Value, CallErr
 /// already confirmed stays confirmed by its first line.
 fn brief_confirm(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
     let a: BriefConfirmArgs = typed(args)?;
+    // An explicit "no" (a "no", "not so", "wrong") is no confirmation, whatever the hash
+    // (PR 3.12).
+    if let Some(words) = sikkatu_brief::fallback::reply_says_no(&a.owner_reply) {
+        return Err(op_failed(
+            "brief.confirm",
+            "brief-reply-no",
+            &[("detail", words)],
+        ));
+    }
     let now = summary_hash(model);
     if now != a.summary_hash {
         return Err(
