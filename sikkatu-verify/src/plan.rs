@@ -217,7 +217,7 @@ pub struct PlanTexts {
     pub roof_names: BTreeMap<String, String>,
     pub roof_later: String,
     pub criteria: BTreeMap<String, String>,
-    /// The words of `cargo xtask plan-sheet`.
+    /// The words of the sheet of the variants (`sikkatu_docs::sheet`, which reads them).
     pub sheet: BTreeMap<String, String>,
     pub no_candidate: String,
     pub no_footprint: String,

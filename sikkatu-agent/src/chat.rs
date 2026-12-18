@@ -10,9 +10,10 @@
 //!    that they change the summary of the brief (a dry run, PR 3.11), whatever the model
 //!    does with them. What the dialogue told the user last goes with them as `asked`
 //!    (PR 3.11): a short answer ("three") is read as the answer to its question;
-//! 2. the context is read through `dispatch`: `project.status`, `brief.summary`,
-//!    `model.summary`; outside text in it is cleaned and goes as blocks of data, and the
-//!    location of the plot never goes ([`crate::private`], PR 3.11);
+//! 2. the context is read through `dispatch`: `project.status`, `brief.summary` with what
+//!    in the brief the user did not say (`brief.sources`, PR 3.12), `model.summary`;
+//!    outside text in it is cleaned and goes as blocks of data, and the location of the
+//!    plot never goes ([`crate::private`], PR 3.11);
 //! 3. the model answers with an [`AgentStep`] (words, calls, what to show) by the template
 //!    `data/prompts/chat.md` and the skills of the stage; its calls go through `dispatch`
 //!    as calls of the agent, with the words of the user as their reason; the dialogue
@@ -25,8 +26,10 @@
 //!    set of findings, at most [`REFINE_LIMIT`] attempts; at the end the turn names the
 //!    stop and what is left, and goes back to the best state only for fewer errors;
 //! 5. the words of the model get the values of their pointers and the mark of what is not
-//!    verified ([`crate::guardrails`]); what the model asked to show is shown word for
-//!    word from the operations; the reply goes to `sessions/<name>.jsonl`.
+//!    verified, which a number of the brief or of its summary does not get
+//!    ([`crate::guardrails`]); what the model asked to show is shown word for word from
+//!    the operations, the variants with the path of their sheet (PR 3.12); the reply goes
+//!    to `sessions/<name>.jsonl`.
 //!
 //! The gates hold as for any client: a call the gates keep for confirmation asks the
 //! terminal of the chat, and without one (`--input`) it is refused.
@@ -47,7 +50,7 @@ use sikkatu_ops::{
     Terminal,
 };
 
-use crate::guardrails::{annotate_answer, sanitize_json, without_brackets, Flag, Refs};
+use crate::guardrails::{annotate_known, numbers_of, sanitize_json, without_brackets, Flag, Refs};
 use crate::private::without_location;
 use crate::refine::{Back, Refiner, Stop};
 use crate::session::{CallNote, Entry, FlagNote, Session};
@@ -655,6 +658,10 @@ impl<'a> Chat<'a> {
                                 ],
                             ));
                         }
+                        // The sheet of the run, to open in SikkatuCAD (PR 3.12).
+                        if let Some(path) = r["sheet"].as_str() {
+                            out.push(text("variants_sheet", &[("path", path)]));
+                        }
                     }
                 }
             }
@@ -847,6 +854,8 @@ impl<'a> Chat<'a> {
         let mut context = vec![
             block("project.status", "", &status, flags),
             block("brief.summary", "", &summary["text"], flags),
+            // What in the brief the user did not say: the rest is their words (PR 3.12).
+            block("brief.sources", "", &summary["not_said"], flags),
             block("model.summary", "", &model, flags),
             format!("<tools>\n{}\n</tools>", tools_text(&status)),
         ];
@@ -978,7 +987,12 @@ impl<'a> Chat<'a> {
             // 5. The words, with the values of their pointers, then what to show.
             if !answer.say.trim().is_empty() {
                 let refs = Refs::of(&self.setup.root);
-                let a = annotate_answer(answer.say.trim(), &|k| refs.resolve(k));
+                // The numbers of the brief and of its summary are not the model's claims.
+                let mut known = refs.brief_numbers();
+                if let Some(t) = seen.summary.as_ref().and_then(|v| v["text"].as_str()) {
+                    known.extend(numbers_of(t));
+                }
+                let a = annotate_known(answer.say.trim(), &|k| refs.resolve(k), &known);
                 out.push(text("agent", &[("text", &a.text)]));
                 says.push(a.text);
             }

@@ -56,6 +56,7 @@ struct Words {
     millions: Vec<String>,
     thousands: Vec<String>,
     confirm_no: ConfirmNo,
+    refuse: Refuse,
 }
 
 /// A unit of area other than the square metre: its words (all whole but the last, which
@@ -65,6 +66,14 @@ struct Words {
 struct Unit {
     words: Vec<String>,
     m2: f64,
+}
+
+/// The words of a refusal of a room or a wish (PR 3.12): before it or after it.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Refuse {
+    before: Vec<String>,
+    after: Vec<String>,
 }
 
 /// The words of an explicit "no" to the summary of a brief (PR 3.12).
@@ -682,10 +691,13 @@ pub fn parse_fallback(text: &str) -> BriefFacts {
         }
     }
 
+    refusals(&mut r, &mut f);
     rooms(&mut r, &mut f);
 
     // The area of the house: an area left over after the rooms, with a word of the
-    // house before it in the sentence.
+    // house before it in the sentence. The first noun of the sentence says whose area it
+    // is: a room ("the kitchen of the house ... of at least 20 m2") takes it when its
+    // group has none (PR 3.12).
     for i in 0..n {
         if r.used[i] {
             continue;
@@ -693,6 +705,27 @@ pub fn parse_fallback(text: &str) -> BriefFacts {
         let Some((v, u)) = r.area_at(i) else {
             continue;
         };
+        let start = (0..i)
+            .rev()
+            .take_while(|&k| r.same_sentence(k, i))
+            .last()
+            .unwrap_or(i);
+        let first = (start..i).find_map(|k| match room_of_word(r.w(k)) {
+            Some((kind, _)) => Some(Some(kind)),
+            None => house_noun(r.w(k)).then_some(None),
+        });
+        if let Some(Some(kind)) = first {
+            if let Some(g) = f
+                .rooms
+                .iter_mut()
+                .rev()
+                .find(|g| g.kind == kind && g.area_m2.is_none())
+            {
+                g.area_m2 = Some(v);
+                r.mark(i, u);
+                continue;
+            }
+        }
         let from = (0..i)
             .rev()
             .take_while(|&k| r.same_sentence(k, i))
@@ -731,6 +764,9 @@ pub fn parse_fallback(text: &str) -> BriefFacts {
 
     // Wishes that are not rooms.
     for i in 0..n {
+        if r.used[i] {
+            continue;
+        }
         if let Some(feature) = stem_value(&ws.features, r.w(i)) {
             if !f.features.iter().any(|s| s.value == feature) {
                 f.features.push(Said::new(feature, &r.quote(i, i)));
@@ -983,6 +1019,105 @@ fn floor_at(r: &Reader, i: usize) -> Option<(u8, usize)> {
     None
 }
 
+/// Whether `w` is a word of the house in any of its forms (the Russian genitive of
+/// "house", "houses"): a word of `house_words` and at most three letters more (not the
+/// Russian adjective "of the home").
+fn house_noun(w: &str) -> bool {
+    words()
+        .house_words
+        .iter()
+        .any(|h| w.starts_with(h.as_str()) && w.chars().count() <= h.chars().count() + 3)
+}
+
+/// Whether the words from `start` in the part of word `at` are the phrase `phrase`: its
+/// words exact, a word with a star a stem.
+fn phrase_at(r: &Reader, start: usize, at: usize, phrase: &str) -> Option<usize> {
+    let mut k = start;
+    for p in phrase.split_whitespace() {
+        if k >= r.t.len() || !r.same_part(k, at) {
+            return None;
+        }
+        let p = fold(p);
+        let ok = match p.strip_suffix('*') {
+            Some(stem) => r.w(k).starts_with(stem),
+            None => r.w(k) == p,
+        };
+        if !ok {
+            return None;
+        }
+        k += 1;
+    }
+    Some(k - 1)
+}
+
+/// The words of a refusal around word `i` in its part, with the word: a phrase of
+/// `refuse.before` that ends right before it or one word before it ("without a garage",
+/// "remove the big study"), unless a room stands right before the phrase ("a bedroom
+/// without its bathroom" is a bedroom, not a refusal of bathrooms); or a phrase of
+/// `refuse.after` right after it or one word after it ("the study is not needed", "the
+/// study we do not need").
+fn refusal_around(r: &Reader, i: usize) -> Option<(usize, usize)> {
+    let ws = words();
+    for p in &ws.refuse.before {
+        let len = p.split_whitespace().count();
+        for gap in 0..=1 {
+            let Some(start) = i.checked_sub(len + gap) else {
+                continue;
+            };
+            if phrase_at(r, start, i, p) != Some(i - gap - 1) {
+                continue;
+            }
+            let after_room =
+                start > 0 && r.same_part(start - 1, i) && room_of_word(r.w(start - 1)).is_some();
+            if !after_room {
+                return Some((start, i));
+            }
+        }
+    }
+    for p in &ws.refuse.after {
+        for gap in 0..=1 {
+            if let Some(end) = phrase_at(r, i + 1 + gap, i, p) {
+                return Some((i, end));
+            }
+        }
+    }
+    None
+}
+
+/// Refusals (PR 3.12): a room or a wish with words of refusal around it is refused, not
+/// wanted, and its words are read.
+fn refusals(r: &mut Reader, f: &mut BriefFacts) {
+    let ws = words();
+    for i in 0..r.t.len() {
+        if r.used[i] {
+            continue;
+        }
+        let room = room_of_word(r.w(i)).map(|(k, _)| k);
+        let feature = stem_value(&ws.features, r.w(i));
+        if room.is_none() && feature.is_none() {
+            continue;
+        }
+        let Some((a, b)) = refusal_around(r, i) else {
+            continue;
+        };
+        let quote = r.quote(a, b);
+        match (room, feature) {
+            (Some(k), _) => {
+                if !f.refused_rooms.iter().any(|s| s.value == k) {
+                    f.refused_rooms.push(Said::new(k, &quote));
+                }
+            }
+            (None, Some(x)) => {
+                if !f.refused_features.iter().any(|s| s.value == x) {
+                    f.refused_features.push(Said::new(x, &quote));
+                }
+            }
+            (None, None) => continue,
+        }
+        r.mark(a, b);
+    }
+}
+
 /// The groups of rooms: a room word with its number, area and storey. A room word
 /// without a number is a new group only the first time its kind is named; after a word
 /// of together or apart, or after "with", it names a room, it does not add one.
@@ -1226,6 +1361,18 @@ mod phrases {
             }
             "notes" => json!(f.notes.iter().map(|s| s.value.clone()).collect::<Vec<_>>()),
             "unread" => json!(unread(text, f)),
+            "refused_rooms" => json!(f
+                .refused_rooms
+                .iter()
+                .map(|s| kind_key(s.value))
+                .collect::<Vec<_>>()),
+            "refused_features" => serde_json::to_value(
+                f.refused_features
+                    .iter()
+                    .map(|s| s.value)
+                    .collect::<Vec<_>>(),
+            )
+            .expect("features serialize"),
             "total_area_m2" => {
                 json!(f.total_area_m2.iter().map(|s| s.value).collect::<Vec<_>>())
             }
@@ -1285,7 +1432,7 @@ mod phrases {
             );
             rows += 1;
         }
-        assert_eq!(rows, 29);
+        assert_eq!(rows, 37);
     }
 }
 
@@ -1294,6 +1441,30 @@ mod beside {
     use super::*;
     use crate::apply::{apply, Lang};
     use sikkatu_model::{Project, Timestamp, Title, Uuid};
+
+    /// The owner's description reads without a model too: the area of the kitchen in a
+    /// sentence about the kitchen is the kitchen's, not a second area of the house that
+    /// made the reading a conflict (PR 3.12).
+    #[test]
+    fn the_owners_description_reads_without_a_model() {
+        let mut p = Project::new(
+            Uuid::parse("00000000-0000-4000-8000-000000000001").unwrap(),
+            Title::parse("t").unwrap(),
+            Timestamp::parse("2026-01-01T00:00:00Z").unwrap(),
+        );
+        let text = include_str!("../../tests/briefs/b20.txt");
+        let f = parse_fallback(text);
+        let total: Vec<f64> = f.total_area_m2.iter().map(|s| s.value).collect();
+        assert_eq!(total, [500.0]);
+        let kitchen: Vec<Option<f64>> = f
+            .rooms
+            .iter()
+            .filter(|g| g.kind == RoomKind::Kitchen)
+            .map(|g| g.area_m2)
+            .collect();
+        assert_eq!(kitchen, [Some(20.0)]);
+        apply(&mut p, &f, 1, Lang::of(text)).unwrap();
+    }
 
     /// The fallback beside the model names what the model left out: the storeys and the
     /// kitchen of a reply the model read as three bedrooms only; nothing when the model read

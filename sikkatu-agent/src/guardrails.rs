@@ -17,7 +17,9 @@
 //! 3. The answer. [`annotate_answer`] puts the values of the pointers `{{ref:…}}` into
 //!    the words of the model, from `project.json` and `runs/`, and marks every number with
 //!    a unit that has no pointer with [`UNVERIFIED`] ("not verified"; [`tag_unverified`]
-//!    never marks twice). A fraction takes the decimal sign of the words around it
+//!    never marks twice). A number that stands in the brief or its summary is not marked
+//!    ([`annotate_known`], [`Refs::brief_numbers`], PR 3.12): the user said it or the
+//!    program computed it. A fraction takes the decimal sign of the words around it
 //!    ([`decimal_comma`]).
 //!
 //! The patterns are a heuristic that a paraphrase gets round; the guard holds by the
@@ -96,9 +98,47 @@ fn is_fraction(v: &str) -> bool {
         .is_some_and(|(a, b)| digits(a) && digits(b))
 }
 
+/// The value of a number as the words write it: `1 500`, `2,5`, `2.5`.
+fn number_value(written: &str) -> Option<f64> {
+    let s: String = written
+        .chars()
+        .filter(|c| !matches!(c, ' ' | '\u{a0}' | '\u{202f}'))
+        .map(|c| if c == ',' { '.' } else { c })
+        .collect();
+    s.parse().ok()
+}
+
+/// Whether the number `written` is one of `known`: as it is, or in metres of a value kept
+/// in millimetres (a setback of 2 m is 2000 in the brief).
+fn is_known(written: &str, known: &[f64]) -> bool {
+    number_value(written).is_some_and(|x| {
+        known
+            .iter()
+            .any(|&k| (x - k).abs() < 1e-6 || (x * 1000.0 - k).abs() < 0.5)
+    })
+}
+
+/// The numbers with a unit in `text` (the summary of the brief), as values.
+pub fn numbers_of(text: &str) -> Vec<f64> {
+    quantities(text)
+        .iter()
+        .filter_map(|q| number_value(&text[q.number_start..q.number_end]))
+        .collect()
+}
+
 /// `text` with the pointers replaced by their values and the numbers without a source
 /// marked. Applied twice it gives the same text.
 pub fn annotate_answer(text: &str, resolve: &dyn Fn(&str) -> Option<String>) -> Annotated {
+    annotate_known(text, resolve, &[])
+}
+
+/// [`annotate_answer`], with the numbers `known` (of the brief and its summary) not
+/// marked either: the user said them or the program computed them (PR 3.12).
+pub fn annotate_known(
+    text: &str,
+    resolve: &dyn Fn(&str) -> Option<String>,
+    known: &[f64],
+) -> Annotated {
     let comma = decimal_comma(text);
     let mut out = String::with_capacity(text.len());
     let mut verified: Vec<(usize, usize)> = Vec::new();
@@ -133,7 +173,10 @@ pub fn annotate_answer(text: &str, resolve: &dyn Fn(&str) -> Option<String>) -> 
         let sourced = verified
             .iter()
             .any(|(a, b)| q.number_start < *b && *a < q.number_end);
-        if sourced || out[..q.start].ends_with(UNVERIFIED) {
+        if sourced
+            || out[..q.start].ends_with(UNVERIFIED)
+            || is_known(&out[q.number_start..q.number_end], known)
+        {
             continue;
         }
         marks.push(q.start);
@@ -170,6 +213,32 @@ impl Refs {
             root: root.to_path_buf(),
             model,
         }
+    }
+
+    /// The numbers of the facts of the plot and the brief: their values, not where they
+    /// were said (the line of the journal) nor the questions the brief asks (PR 3.12).
+    pub fn brief_numbers(&self) -> Vec<f64> {
+        fn walk(v: &Value, out: &mut Vec<f64>) {
+            match v {
+                Value::Number(n) => out.extend(n.as_f64()),
+                Value::Array(a) => a.iter().for_each(|x| walk(x, out)),
+                Value::Object(o) => {
+                    for (k, x) in o {
+                        if !matches!(
+                            k.as_str(),
+                            "source" | "assumptions" | "open_questions" | "confirmed"
+                        ) {
+                            walk(x, out);
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        let mut out = Vec::new();
+        walk(&self.model["site"], &mut out);
+        walk(&self.model["brief"], &mut out);
+        out
     }
 
     fn element(&self, id: &str) -> Option<&Value> {
@@ -289,6 +358,41 @@ mod tests {
             format!("客厅约{UNVERIFIED}30平方米，层高{UNVERIFIED}3米。")
         );
         assert_eq!(annotate_answer("บ้าน 180 ตร.ม.", &none).unverified, 1);
+    }
+
+    /// A number of the brief or of its summary is the user's or the program's, not a claim
+    /// of the model: it is not marked, also in metres of millimetres kept; a number of a
+    /// question of the brief or of the line of the journal is (PR 3.12).
+    #[test]
+    fn numbers_of_the_brief_are_not_marked() {
+        let d = tempfile::tempdir().unwrap();
+        let model = json!({
+            "site": {"setbacks": {"value": [2000, 2000, 2000, 2000],
+                                  "source": {"kind": "default", "rule": "brief.setback_mm"}}},
+            "brief": {
+                "total_area_m2": {"value": 500,
+                                  "source": {"kind": "user", "op": 7, "quote": "500"}},
+                "open_questions": [{"options": [{"value": {"width_m": 25}}]}],
+            },
+        });
+        fs::write(d.path().join("project.json"), model.to_string()).unwrap();
+        let refs = Refs::of(d.path());
+        let mut known = refs.brief_numbers();
+        known.extend(numbers_of("Area: about 242 m\u{b2} of 500 m\u{b2}."));
+        let none = |_: &str| None;
+        let a = annotate_known(
+            "A house of 500 m\u{b2}, setbacks of 2 m, 242 m\u{b2} of rooms; a plot of 25 m, 7 m.",
+            &none,
+            &known,
+        );
+        assert_eq!(a.unverified, 2, "{}", a.text);
+        assert!(a.text.contains(&format!("{UNVERIFIED}25 m")), "{}", a.text);
+        assert!(a.text.contains(&format!("{UNVERIFIED}7 m")), "{}", a.text);
+        // Without them every number is marked, as before.
+        assert_eq!(
+            annotate_answer("A house of 500 m\u{b2}.", &none).unverified,
+            1
+        );
     }
 
     #[test]

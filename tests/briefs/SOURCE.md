@@ -2,7 +2,7 @@
 
 Who: drafted with sikkatu in PR 3.2 of sikkatu; the owner checks every text and its summary and puts in the words of real clients before the PR closes
 Date: 2026-12-15
-Source: typical wishes of clients for a private house in Thailand, written in their manner: b01-b03 full and simple, b04-b06 incomplete, b07 infeasible, b08 with a plot of irregular shape (its sketch b08.dxf comes with PR 5.7), b09 in English with a gable roof, b10 a dialogue of six replies.
+Source: typical wishes of clients for a private house in Thailand, written in their manner: b01-b03 full and simple, b04-b06 incomplete, b07 infeasible, b08 with a plot of irregular shape (its sketch b08.dxf comes with PR 5.7), b09 in English with a gable roof, b10 a dialogue of six replies. b20 (PR 3.12) is the description of the owner in the dialogue of 18 December as he typed it, typos and all, with no address; its hand answer is the reading his model gave with the template of version 8 on the tablet, which reads every fact of the description.
 
 ## Files
 

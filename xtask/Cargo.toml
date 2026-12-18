@@ -6,8 +6,6 @@ license.workspace = true
 description = "cargo xtask helper commands: schema, tablet-report, refs-check, verify-golden, ifc-golden, cad-record, brief-golden, llm-eval, plan-golden, plan-sheet, sketch-golden, chat-golden, geology-golden"
 
 [dependencies]
-# plan-sheet writes its DXF with the reader of the sketches.
-acadrust = "=0.5.5"
 libc = "0.2"
 sikkatu-model.workspace = true
 sikkatu-brief.workspace = true
@@ -15,6 +13,7 @@ sikkatu-agent.workspace = true
 sikkatu-ops.workspace = true
 sikkatu-verify.workspace = true
 sikkatu-ifc.workspace = true
+sikkatu-docs.workspace = true
 serde_json = "1"
 
 # Own lint tables instead of `[lints] workspace = true`: a crate with its own

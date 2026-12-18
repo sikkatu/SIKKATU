@@ -34,9 +34,9 @@ use serde_json::{json, Map, Value};
 use sikkatu_model::{Timestamp, Uuid};
 use sikkatu_ops::{dispatch, Actor, Call, Channel, Env, Reply};
 
-/// The briefs.
-pub const BRIEFS: [&str; 10] = [
-    "b01", "b02", "b03", "b04", "b05", "b06", "b07", "b08", "b09", "b10",
+/// The briefs: b20 is the description of the owner of 18 December (PR 3.12).
+pub const BRIEFS: [&str; 11] = [
+    "b01", "b02", "b03", "b04", "b05", "b06", "b07", "b08", "b09", "b10", "b20",
 ];
 
 /// The briefs the fallback reads as the model does.

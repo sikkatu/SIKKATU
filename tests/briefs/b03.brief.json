@@ -269,6 +269,43 @@
   },
   "summary": {
     "assumptions": [],
+    "not_said": [
+      {
+        "field": "brief.program[spc-2 Спальня 1].area_m2",
+        "rule": "room_kinds.bedroom",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-3 Спальня 2].area_m2",
+        "rule": "room_kinds.bedroom",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-4 Спальня 3].area_m2",
+        "rule": "room_kinds.bedroom",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-5 Кабинет].area_m2",
+        "rule": "room_kinds.office",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-6 Санузел 1].area_m2",
+        "rule": "room_kinds.bathroom",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-7 Санузел 2].area_m2",
+        "rule": "room_kinds.bathroom",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-8 Навес для машины].area_m2",
+        "rule": "room_kinds.carport",
+        "source": "default"
+      }
+    ],
     "summary_hash": "8def62c1a3d352acc2fd301be3cb1891a3873c0c72fe7515e2e1f6cbadc45f90",
     "text": "Резюме брифа\nЭтажей: 2.\nПлощадь дома: около 150 м².\nУчасток: 18 × 32 м, отступы от границ 3 м.\nВход: с севера.\nПомещения (8): Кухня-гостиная: 35 м², Спальня 1: 14 м², Спальня 2: 14 м², Спальня 3: 14 м², Кабинет: 10 м², Санузел 1: 4,5 м², Санузел 2: 4,5 м², Навес для машины: 18 м².\nКровля: плоская.\nПожелания: бассейн."
   }

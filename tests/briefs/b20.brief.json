@@ -1,0 +1,649 @@
+{
+  "brief": {
+    "assumptions": [
+      {
+        "id": "as-1",
+        "impact": "high",
+        "source": {
+          "kind": "default",
+          "rule": "house_program.rooms"
+        },
+        "text": "Для дома около 500 м² добавлены: Техническое помещение 8 м², Кладовая 4 м², Кабинет 14 м², Постирочная 6 м², Гардеробная 8 м² — так обычно делают в доме такого размера. Поправьте или откажитесь."
+      }
+    ],
+    "features": [],
+    "levels_count": {
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "двухэтажный дом"
+      },
+      "value": 2
+    },
+    "notes": [
+      {
+        "source": {
+          "kind": "user",
+          "op": 1,
+          "quote": "и шириной в одну сторону комнаты"
+        },
+        "value": "ширина окна — в одну сторону комнаты"
+      }
+    ],
+    "open_questions": [],
+    "program": [
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "user",
+            "op": 1,
+            "quote": "жилые комнаты не меньше 25 квадратных метров"
+          },
+          "value": {
+            "max": 37.5,
+            "min": 25,
+            "target": 25
+          }
+        },
+        "glazing": {
+          "source": {
+            "kind": "user",
+            "op": 1,
+            "quote": "вид из комнаты тоже будет на фронтовую часть дома с окном от пола до потолка"
+          },
+          "value": {
+            "side": "front",
+            "to_floor": true
+          }
+        },
+        "id": "spc-1",
+        "kind": "bedroom",
+        "level": 1,
+        "name": "Спальня 1"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "user",
+            "op": 1,
+            "quote": "жилые комнаты не меньше 25 квадратных метров"
+          },
+          "value": {
+            "max": 37.5,
+            "min": 25,
+            "target": 25
+          }
+        },
+        "id": "spc-2",
+        "kind": "bedroom",
+        "level": 1,
+        "name": "Спальня 2"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "user",
+            "op": 1,
+            "quote": "жилые комнаты не меньше 25 квадратных метров"
+          },
+          "value": {
+            "max": 37.5,
+            "min": 25,
+            "target": 25
+          }
+        },
+        "id": "spc-3",
+        "kind": "bedroom",
+        "level": 0,
+        "name": "Спальня 3"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "user",
+            "op": 1,
+            "quote": "санузлы обязаны быть не меньше 10 квадратных метров каждый"
+          },
+          "value": {
+            "max": 15,
+            "min": 10,
+            "target": 10
+          }
+        },
+        "ensuite_of": "spc-2",
+        "glazing": {
+          "source": {
+            "kind": "user",
+            "op": 1,
+            "quote": "окно от пола до потолка с фронтовой части дома"
+          },
+          "value": {
+            "side": "front",
+            "to_floor": true
+          }
+        },
+        "id": "spc-4",
+        "kind": "bathroom",
+        "level": 1,
+        "name": "Санузел 1"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "user",
+            "op": 1,
+            "quote": "санузлы обязаны быть не меньше 10 квадратных метров каждый"
+          },
+          "value": {
+            "max": 15,
+            "min": 10,
+            "target": 10
+          }
+        },
+        "ensuite_of": "spc-1",
+        "id": "spc-5",
+        "kind": "bathroom",
+        "level": 1,
+        "name": "Санузел 2"
+      },
+      {
+        "adjacent": [
+          {
+            "rel": "must",
+            "source": {
+              "kind": "user",
+              "op": 1,
+              "quote": "санузел у нее будет иметь два входа - изнутри комнаты и снаружи с галлереи"
+            },
+            "to": "spc-3"
+          },
+          {
+            "rel": "must",
+            "source": {
+              "kind": "user",
+              "op": 1,
+              "quote": "санузел у нее будет иметь два входа - изнутри комнаты и снаружи с галлереи"
+            },
+            "to": "spc-7"
+          }
+        ],
+        "area_m2": {
+          "source": {
+            "kind": "user",
+            "op": 1,
+            "quote": "санузлы обязаны быть не меньше 10 квадратных метров каждый"
+          },
+          "value": {
+            "max": 15,
+            "min": 10,
+            "target": 10
+          }
+        },
+        "daylight": {
+          "source": {
+            "kind": "user",
+            "op": 1,
+            "quote": "санузел на первом этаже не должен иметь окон"
+          },
+          "value": false
+        },
+        "ensuite_of": "spc-3",
+        "id": "spc-6",
+        "kind": "bathroom",
+        "level": 0,
+        "name": "Санузел 3"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "house_program.living"
+          },
+          "value": {
+            "max": 90,
+            "min": 24,
+            "target": 40
+          }
+        },
+        "double_height": {
+          "source": {
+            "kind": "user",
+            "op": 1,
+            "quote": "дом будет иметь так называемый второй свет"
+          },
+          "value": true
+        },
+        "id": "spc-7",
+        "kind": "living",
+        "level": "any",
+        "name": "Гостиная"
+      },
+      {
+        "adjacent": [
+          {
+            "rel": "avoid",
+            "source": {
+              "kind": "user",
+              "op": 1,
+              "quote": "кухня у дома должна быть на первом этаже в противоположном углу от жилой комнаты, и площадью не меньше 20 квадратных метров"
+            },
+            "to": "spc-3"
+          }
+        ],
+        "area_m2": {
+          "source": {
+            "kind": "user",
+            "op": 1,
+            "quote": "кухня у дома должна быть на первом этаже в противоположном углу от жилой комнаты, и площадью не меньше 20 квадратных метров"
+          },
+          "value": {
+            "max": 30,
+            "min": 20,
+            "target": 20
+          }
+        },
+        "id": "spc-8",
+        "kind": "kitchen",
+        "level": 0,
+        "name": "Кухня"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "assumption",
+            "reason": "так обычно делают в доме такого размера (technical)"
+          },
+          "value": {
+            "max": 12,
+            "min": 6,
+            "target": 8
+          }
+        },
+        "id": "spc-9",
+        "kind": "utility",
+        "level": "any",
+        "name": "Техническое помещение"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "assumption",
+            "reason": "так обычно делают в доме такого размера (storage)"
+          },
+          "value": {
+            "max": 8,
+            "min": 3,
+            "target": 4
+          }
+        },
+        "id": "spc-10",
+        "kind": "storage",
+        "level": "any",
+        "name": "Кладовая"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "assumption",
+            "reason": "так обычно делают в доме такого размера (office)"
+          },
+          "value": {
+            "max": 20,
+            "min": 12,
+            "target": 14
+          }
+        },
+        "id": "spc-11",
+        "kind": "office",
+        "level": "any",
+        "name": "Кабинет"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "assumption",
+            "reason": "так обычно делают в доме такого размера (laundry)"
+          },
+          "value": {
+            "max": 10,
+            "min": 4,
+            "target": 6
+          }
+        },
+        "id": "spc-12",
+        "kind": "utility",
+        "level": "any",
+        "name": "Постирочная"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "assumption",
+            "reason": "так обычно делают в доме такого размера (wardrobe)"
+          },
+          "value": {
+            "max": 14,
+            "min": 6,
+            "target": 8
+          }
+        },
+        "id": "spc-13",
+        "kind": "storage",
+        "level": "any",
+        "name": "Гардеробная"
+      }
+    ],
+    "total_area_m2": {
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "примерно площадью 500 квадратных метров"
+      },
+      "value": 500
+    }
+  },
+  "missing": {
+    "blocking": [
+      {
+        "field": "site.boundary",
+        "impact": "high",
+        "label": "размеры или контур участка"
+      },
+      {
+        "field": "entry_side",
+        "impact": "high",
+        "label": "сторона входа"
+      }
+    ],
+    "issues": [
+      {
+        "code": "brief-missing-blocking",
+        "data": {
+          "field": "site.boundary"
+        },
+        "hint": "Ответьте на вопрос об этом поле.",
+        "ids": [],
+        "message": "В брифе не заполнено обязательное поле: размеры или контур участка.",
+        "severity": "error"
+      },
+      {
+        "code": "brief-missing-blocking",
+        "data": {
+          "field": "entry_side"
+        },
+        "hint": "Ответьте на вопрос об этом поле.",
+        "ids": [],
+        "message": "В брифе не заполнено обязательное поле: сторона входа.",
+        "severity": "error"
+      }
+    ],
+    "other": [
+      {
+        "field": "brief.program.area",
+        "impact": "high",
+        "label": "чем занять ещё около 258 м²"
+      },
+      {
+        "field": "roof",
+        "impact": "low",
+        "label": "вид кровли"
+      },
+      {
+        "field": "budget",
+        "impact": "low",
+        "label": "бюджет"
+      }
+    ],
+    "questions": [
+      {
+        "default": 1,
+        "field": "site.boundary",
+        "options": [
+          {
+            "label": "15 на 20 м",
+            "value": {
+              "depth_m": 20,
+              "width_m": 15
+            }
+          },
+          {
+            "label": "20 на 30 м",
+            "value": {
+              "depth_m": 30,
+              "width_m": 20
+            }
+          },
+          {
+            "label": "25 на 40 м",
+            "value": {
+              "depth_m": 40,
+              "width_m": 25
+            }
+          }
+        ],
+        "text": "Какого размера участок (ширина вдоль дороги на глубину)?"
+      },
+      {
+        "default": 2,
+        "field": "entry_side",
+        "options": [
+          {
+            "label": "с севера",
+            "value": "N"
+          },
+          {
+            "label": "с востока",
+            "value": "E"
+          },
+          {
+            "label": "с юга",
+            "value": "S"
+          },
+          {
+            "label": "с запада",
+            "value": "W"
+          }
+        ],
+        "text": "С какой стороны участка дорога и вход?"
+      },
+      {
+        "default": 0,
+        "field": "brief.program.area",
+        "options": [
+          {
+            "label": "гостевая спальня",
+            "value": {
+              "kind": "bedroom",
+              "name": "Гостевая спальня"
+            }
+          },
+          {
+            "label": "спортзал",
+            "value": {
+              "kind": "other",
+              "name": "Спортзал"
+            }
+          },
+          {
+            "label": "бассейн в доме",
+            "value": {
+              "kind": "other",
+              "name": "Бассейн"
+            }
+          },
+          {
+            "label": "увеличить помещения",
+            "value": {
+              "larger": true
+            }
+          }
+        ],
+        "text": "Помещения с проходами — около 242 м² из 500 м². Чем занять ещё около 258 м²?"
+      }
+    ]
+  },
+  "replies": [
+    {
+      "assumptions": [
+        {
+          "id": "as-1",
+          "impact": "high",
+          "text": "Для дома около 500 м² добавлены: Техническое помещение 8 м², Кладовая 4 м², Кабинет 14 м², Постирочная 6 м², Гардеробная 8 м² — так обычно делают в доме такого размера. Поправьте или откажитесь."
+        }
+      ],
+      "facts_added": [
+        "brief.levels_count",
+        "brief.notes",
+        "brief.program",
+        "brief.total_area_m2"
+      ],
+      "not_placed": [],
+      "questions": [
+        {
+          "default": 1,
+          "field": "site.boundary",
+          "options": [
+            {
+              "label": "15 на 20 м",
+              "value": {
+                "depth_m": 20,
+                "width_m": 15
+              }
+            },
+            {
+              "label": "20 на 30 м",
+              "value": {
+                "depth_m": 30,
+                "width_m": 20
+              }
+            },
+            {
+              "label": "25 на 40 м",
+              "value": {
+                "depth_m": 40,
+                "width_m": 25
+              }
+            }
+          ],
+          "text": "Какого размера участок (ширина вдоль дороги на глубину)?"
+        },
+        {
+          "default": 2,
+          "field": "entry_side",
+          "options": [
+            {
+              "label": "с севера",
+              "value": "N"
+            },
+            {
+              "label": "с востока",
+              "value": "E"
+            },
+            {
+              "label": "с юга",
+              "value": "S"
+            },
+            {
+              "label": "с запада",
+              "value": "W"
+            }
+          ],
+          "text": "С какой стороны участка дорога и вход?"
+        },
+        {
+          "default": 0,
+          "field": "brief.program.area",
+          "options": [
+            {
+              "label": "гостевая спальня",
+              "value": {
+                "kind": "bedroom",
+                "name": "Гостевая спальня"
+              }
+            },
+            {
+              "label": "спортзал",
+              "value": {
+                "kind": "other",
+                "name": "Спортзал"
+              }
+            },
+            {
+              "label": "бассейн в доме",
+              "value": {
+                "kind": "other",
+                "name": "Бассейн"
+              }
+            },
+            {
+              "label": "увеличить помещения",
+              "value": {
+                "larger": true
+              }
+            }
+          ],
+          "text": "Помещения с проходами — около 242 м² из 500 м². Чем занять ещё около 258 м²?"
+        }
+      ],
+      "read_by": "model",
+      "stated": 17,
+      "summary_changed": true,
+      "text_blob": "810275f7ff98b4fd0dcad5f74adf3b52124e236fc3a9b6684499e8111e8f9a25"
+    }
+  ],
+  "site": {},
+  "summary": {
+    "assumptions": [
+      {
+        "id": "as-1",
+        "impact": "high",
+        "text": "Для дома около 500 м² добавлены: Техническое помещение 8 м², Кладовая 4 м², Кабинет 14 м², Постирочная 6 м², Гардеробная 8 м² — так обычно делают в доме такого размера. Поправьте или откажитесь."
+      }
+    ],
+    "not_said": [
+      {
+        "field": "brief.program[spc-7 Гостиная].area_m2",
+        "rule": "house_program.living",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-9 Техническое помещение].area_m2",
+        "reason": "так обычно делают в доме такого размера (technical)",
+        "source": "assumption"
+      },
+      {
+        "field": "brief.program[spc-10 Кладовая].area_m2",
+        "reason": "так обычно делают в доме такого размера (storage)",
+        "source": "assumption"
+      },
+      {
+        "field": "brief.program[spc-11 Кабинет].area_m2",
+        "reason": "так обычно делают в доме такого размера (office)",
+        "source": "assumption"
+      },
+      {
+        "field": "brief.program[spc-12 Постирочная].area_m2",
+        "reason": "так обычно делают в доме такого размера (laundry)",
+        "source": "assumption"
+      },
+      {
+        "field": "brief.program[spc-13 Гардеробная].area_m2",
+        "reason": "так обычно делают в доме такого размера (wardrobe)",
+        "source": "assumption"
+      }
+    ],
+    "summary_hash": "6604b50ed5cfb826792840034babada8510fc1ac1177e67ef7b2e3a8ebce249f",
+    "text": "Резюме брифа\nЭтажей: 2.\nПлощадь дома: около 500 м².\nУчасток не задан.\nСторона входа не названа.\nПомещения (13): Спальня 1: не меньше 25 м², Спальня 2: не меньше 25 м², Спальня 3: не меньше 25 м², Санузел 1: не меньше 10 м², Санузел 2: не меньше 10 м², Санузел 3: не меньше 10 м², Гостиная: 40 м², Кухня: не меньше 20 м², Техническое помещение: 8 м², Кладовая: 4 м², Кабинет: 14 м², Постирочная: 6 м², Гардеробная: 8 м².\nПлощадь: помещения с проходами — около 242 м² из 500 м², чем занять остальное, не сказано.\nЭтаж 1: Спальня 3, Санузел 3, Кухня.\nЭтаж 2: Спальня 1, Спальня 2, Санузел 1, Санузел 2.\nДверь между: Санузел 3 — Спальня 3, Санузел 3 — Гостиная.\nОтдельно: Кухня — Спальня 3.\nСанузел при спальне: Санузел 1 — Спальня 2, Санузел 2 — Спальня 1, Санузел 3 — Спальня 3.\nОкна: Спальня 1 — окна в пол, на сторону входа, Санузел 1 — окна в пол, на сторону входа.\nВторой свет: Гостиная.\nБез окон: Санузел 3.\nЕщё вы сказали: ширина окна — в одну сторону комнаты.\nНе хватает: размеры или контур участка, сторона входа.\nДопущения:\n— Для дома около 500 м² добавлены: Техническое помещение 8 м², Кладовая 4 м², Кабинет 14 м², Постирочная 6 м², Гардеробная 8 м² — так обычно делают в доме такого размера. Поправьте или откажитесь."
+  }
+}

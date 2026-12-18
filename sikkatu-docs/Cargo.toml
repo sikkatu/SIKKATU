@@ -9,6 +9,9 @@ description = "quantities, DXF drawings, schedules, report"
 sikkatu-model.workspace = true
 sikkatu-geom.workspace = true
 sikkatu-llm.workspace = true
+# The DXF crate of SikkatuCAD, the version the spike S-DXF checked (as in sikkatu-brief).
+acadrust = "=0.5.5"
+serde_json = "1"
 
 [lints]
 workspace = true

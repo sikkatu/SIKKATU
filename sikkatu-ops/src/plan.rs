@@ -4,7 +4,9 @@
 //! are the arguments, the gates and the files.
 //!
 //! `plan.generate {variants?, seed?, zoning?}`: variants of a plan for the confirmed
-//! brief.
+//! brief. Next to `candidates.json` of a run goes its sheet `variants.dxf`
+//! (`sikkatu_docs::sheet`, PR 3.12), the variants drawn for SikkatuCAD; the answer names
+//! it (`sheet`), and so does `plan.from_sketch`, whose sheet has the sketch over the plan.
 //! The brief must be confirmed as it stands: the hash of its current summary equals
 //! `brief.confirmed.summary_hash`, else `op-failed` with `brief-not-confirmed` and the
 //! hash to show. `project.json` does not change; the variants go to
@@ -107,24 +109,67 @@ fn internal(e: impl std::fmt::Display) -> CallError {
     CallError::new(CallCode::Internal, &[("reason", e.to_string())])
 }
 
-/// Writes `text` to `runs/<run>/candidates.json` through a temporary file, and the
-/// number of the journal line that made the run to `runs/<run>/made.json` (PR 3.10:
-/// the name of a run is a hash, so the line says which run is newer).
-fn write_run(ctx: &OpCtx, run: &str, text: &str) -> Result<(), CallError> {
+/// The file of a run that draws its variants (PR 3.12).
+pub const SHEET_FILE: &str = "variants.dxf";
+
+/// What a sketch drew, as the sheet lays it over the plan made from it: per storey of the
+/// sketch from the lowest up, its rooms and stairs that close and its doors and windows.
+pub fn overlay(s: &sikkatu_brief::sketch::Sketch) -> sikkatu_docs::sheet::Overlay {
+    let pt = |p: &sikkatu_geom::Pt| [p.x as f64, p.y as f64];
+    sikkatu_docs::sheet::Overlay {
+        storeys: s
+            .storeys()
+            .into_iter()
+            .map(|k| sikkatu_docs::sheet::OverlayStorey {
+                contours: s
+                    .rooms
+                    .iter()
+                    .chain(s.stairs.iter())
+                    .filter(|c| c.storey == k)
+                    .map(|c| c.pts.iter().map(pt).collect())
+                    .collect(),
+                lines: s
+                    .openings
+                    .iter()
+                    .filter(|o| o.storey == k)
+                    .map(|o| [pt(&o.a), pt(&o.b)])
+                    .collect(),
+            })
+            .collect(),
+    }
+}
+
+/// Writes `text` to `runs/<run>/candidates.json` through a temporary file, the number of
+/// the journal line that made the run to `runs/<run>/made.json` (PR 3.10: the name of a
+/// run is a hash, so the line says which run is newer), and its sheet to
+/// `runs/<run>/variants.dxf` (PR 3.12). The path of the sheet, from the project, when it
+/// was drawn: a sheet that cannot be drawn leaves the run as it is.
+fn write_run(
+    ctx: &OpCtx,
+    run: &str,
+    text: &str,
+    sketch: Option<&sikkatu_docs::sheet::Overlay>,
+) -> Result<Option<String>, CallError> {
     let dir = ctx.root.join("runs").join(run);
     fs::create_dir_all(&dir).map_err(internal)?;
-    for (name, bytes) in [
-        ("candidates.json", text.to_string()),
-        (MADE_FILE, json!({"seq": ctx.seq}).to_string()),
-    ] {
+    let put = |name: &str, bytes: &[u8]| -> Result<(), CallError> {
         let tmp = dir.join(format!("{name}.tmp"));
         let mut f = fs::File::create(&tmp).map_err(internal)?;
-        f.write_all(bytes.as_bytes())
+        f.write_all(bytes)
             .and_then(|()| f.sync_all())
             .map_err(internal)?;
-        fs::rename(&tmp, dir.join(name)).map_err(internal)?;
+        fs::rename(&tmp, dir.join(name)).map_err(internal)
+    };
+    put("candidates.json", text.as_bytes())?;
+    put(MADE_FILE, json!({"seq": ctx.seq}).to_string().as_bytes())?;
+    let file: Value = serde_json::from_str(text).map_err(internal)?;
+    match sikkatu_docs::sheet::dxf(&file, run, sketch) {
+        Ok(bytes) => {
+            put(SHEET_FILE, &bytes)?;
+            Ok(Some(format!("runs/{run}/{SHEET_FILE}")))
+        }
+        Err(_) => Ok(None),
     }
-    Ok(())
 }
 
 /// The file of a run that names the journal line that made it.
@@ -186,9 +231,11 @@ fn plan_generate(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value
             let text = to_canonical(&file).map_err(internal)?;
             let sha = sha256_hex(text.as_bytes());
             let run = format!("plan-{}", &sha.as_str()[..12]);
-            if ctx.touches_files() {
-                write_run(ctx, &run, &text)?;
-            }
+            let sheet = if ctx.touches_files() {
+                write_run(ctx, &run, &text, None)?
+            } else {
+                None
+            };
             let summary: Vec<Value> = g
                 .candidates
                 .iter()
@@ -202,14 +249,18 @@ fn plan_generate(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value
                     })
                 })
                 .collect();
-            Ok(json!({
+            let mut out = json!({
                 "run": run,
                 "file": format!("runs/{run}/candidates.json"),
                 "sha256": sha.as_str(),
                 "zoned_by": g.zoned_by,
                 "tried": g.tried,
                 "candidates": summary,
-            }))
+            });
+            if let Some(path) = sheet {
+                out["sheet"] = json!(path);
+            }
+            Ok(out)
         }
         Err(Failure::Zoning(z)) => {
             let mut e = ArgsError::new("/zoning", z.reason);
@@ -331,10 +382,12 @@ fn plan_from_sketch(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Va
     let text = to_canonical(&file).map_err(internal)?;
     let sha = sha256_hex(text.as_bytes());
     let run = format!("plan-{}", &sha.as_str()[..12]);
-    if ctx.touches_files() {
-        write_run(ctx, &run, &text)?;
-    }
-    Ok(json!({
+    let sheet = if ctx.touches_files() {
+        write_run(ctx, &run, &text, Some(&overlay(&s)))?
+    } else {
+        None
+    };
+    let mut out = json!({
         "run": run,
         "file": format!("runs/{run}/candidates.json"),
         "sha256": sha.as_str(),
@@ -347,7 +400,11 @@ fn plan_from_sketch(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Va
             "areas": c.areas,
             "issues": c.issues,
         }],
-    }))
+    });
+    if let Some(path) = sheet {
+        out["sheet"] = json!(path);
+    }
+    Ok(out)
 }
 
 // ---------------------------------------------------------------- plan.apply

@@ -3010,6 +3010,8 @@ dependencies = [
 name = "sikkatu-docs"
 version = "0.0.0"
 dependencies = [
+ "acadrust",
+ "serde_json",
  "sikkatu-geom",
  "sikkatu-llm",
  "sikkatu-model",
@@ -3858,11 +3860,11 @@ dependencies = [
 name = "xtask"
 version = "0.0.0"
 dependencies = [
- "acadrust",
  "libc",
  "serde_json",
  "sikkatu-agent",
  "sikkatu-brief",
+ "sikkatu-docs",
  "sikkatu-ifc",
  "sikkatu-model",
  "sikkatu-ops",

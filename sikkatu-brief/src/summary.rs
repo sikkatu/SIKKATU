@@ -98,6 +98,61 @@ fn fill(template: &str, vars: &[(&str, String)]) -> String {
 
 pub use sikkatu_model::input::num;
 
+/// The statements of the plot and the brief the user did not make (PR 3.12): a default of
+/// the program, an assumption of the architect, a value computed from others; each with
+/// its field (a room by its id and name), the kind of its source and its rule or reason.
+/// Everything else in them the user said: in words, by a sketch or by a file. The
+/// dialogue sees these, so it never calls the user's words a default.
+pub fn not_said(p: &Project) -> Vec<Value> {
+    fn walk(v: &Value, path: &str, out: &mut Vec<Value>) {
+        match v {
+            Value::Object(o) => {
+                if let Some(kind) = o.get("source").and_then(|s| s["kind"].as_str()) {
+                    if !matches!(kind, "user" | "sketch" | "file") {
+                        let mut e = json!({"field": path, "source": kind});
+                        for k in ["rule", "reason", "from"] {
+                            if let Some(x) = o["source"].get(k) {
+                                e[k] = x.clone();
+                            }
+                        }
+                        out.push(e);
+                    }
+                    return;
+                }
+                for (k, x) in o {
+                    if !matches!(k.as_str(), "assumptions" | "open_questions" | "confirmed") {
+                        walk(x, &format!("{path}.{k}"), out);
+                    }
+                }
+            }
+            Value::Array(a) => {
+                for (i, x) in a.iter().enumerate() {
+                    let id = x.get("id").and_then(Value::as_str);
+                    let name = x
+                        .get("name")
+                        .and_then(Value::as_str)
+                        .filter(|n| !n.is_empty());
+                    let at = match (id, name) {
+                        (Some(id), Some(n)) => format!("{path}[{id} {n}]"),
+                        (Some(id), None) => format!("{path}[{id}]"),
+                        _ => format!("{path}[{i}]"),
+                    };
+                    walk(x, &at, out);
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut out = Vec::new();
+    for (block, v) in [
+        ("site", serde_json::to_value(&p.site)),
+        ("brief", serde_json::to_value(&p.brief)),
+    ] {
+        walk(&v.unwrap_or(Value::Null), block, &mut out);
+    }
+    out
+}
+
 /// The Russian name of a kind (of `data/brief_summary_ru.json`), for the prompt and the texts.
 pub fn kind_name(k: RoomKind) -> String {
     t().kind_names

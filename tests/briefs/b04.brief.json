@@ -421,6 +421,43 @@
         "text": "Санузлов 2: по одному на 2 спальни, пока вы их не назвали."
       }
     ],
+    "not_said": [
+      {
+        "field": "brief.program[spc-1 Спальня 1].area_m2",
+        "rule": "room_kinds.bedroom",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-2 Спальня 2].area_m2",
+        "rule": "room_kinds.bedroom",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-3 Спальня 3].area_m2",
+        "rule": "room_kinds.bedroom",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-4 Гостиная].area_m2",
+        "rule": "room_kinds.living",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-5 Кухня].area_m2",
+        "rule": "room_kinds.kitchen",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-6 Санузел 1].area_m2",
+        "reason": "санузлы по умолчанию: один на две спальни, не меньше одного",
+        "source": "assumption"
+      },
+      {
+        "field": "brief.program[spc-7 Санузел 2].area_m2",
+        "reason": "санузлы по умолчанию: один на две спальни, не меньше одного",
+        "source": "assumption"
+      }
+    ],
     "summary_hash": "59b7fb42af603017f142b0e3b1d6cfaea1640e4b7c4b9c7894b1169caf7738a7",
     "text": "Резюме брифа\nЧисло этажей не названо.\nПлощадь дома не названа.\nУчасток не задан.\nСторона входа не названа.\nПомещения (7): Спальня 1: 14 м², Спальня 2: 14 м², Спальня 3: 14 м², Гостиная: 22 м², Кухня: 12 м², Санузел 1: 4,5 м², Санузел 2: 4,5 м².\nОкна: Гостиная — окна больше обычного.\nЕщё вы сказали: семья из четырёх человек; много света.\nНе хватает: число этажей, площадь дома или предельное пятно застройки, размеры или контур участка, сторона входа.\nДопущения:\n— Санузлов 2: по одному на 2 спальни, пока вы их не назвали."
   }

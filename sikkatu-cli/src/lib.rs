@@ -26,7 +26,8 @@
 //!   `SIKKATU_AS_AGENT=1` lower it, nothing raises it. Only a `user` call gets the terminal
 //!   (`/dev/tty`) for a confirmation phrase.
 //! * Output: in a terminal the reply in Russian (texts of `data/messages_ru.json`, object
-//!   `cli`); otherwise, or with `--json`, one line of JSON. A call longer than 5 s prints a
+//!   `cli`; the answer of `brief.parse` in words since PR 3.12, and the sheet of a plan);
+//!   otherwise, or with `--json`, one line of JSON. A call longer than 5 s prints a
 //!   line every 5 s to stderr. The exit code is the reply's.
 
 use std::fs::{File, OpenOptions};
@@ -703,27 +704,163 @@ fn render_brief(op: &str, result: &Value, out: &mut String) {
     }
     out.push('\n');
     for q in result["questions"].as_array().into_iter().flatten() {
-        let options: Vec<&str> = q["options"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|o| o["label"].as_str())
-            .collect();
-        let default = q["default"]
-            .as_u64()
-            .and_then(|i| options.get(i as usize).copied())
-            .unwrap_or("");
-        out.push_str(&text(
-            "brief_question",
-            &[
-                ("text", q["text"].as_str().unwrap_or("")),
-                ("options", &options.join(", ")),
-                ("default", default),
-            ],
-        ));
+        out.push_str(&question(q));
         out.push('\n');
     }
     render_issues(result["issues"].as_array().map_or(&[], Vec::as_slice), out);
+}
+
+/// The label of a field of the brief (`brief.program`, `site.boundary`), or the field
+/// itself when it has none.
+fn field_label(path: &str) -> String {
+    let key = format!("field_{path}");
+    let t = text(&key, &[]);
+    if t == key {
+        path.to_string()
+    } else {
+        t
+    }
+}
+
+/// The field of the brief a field of the answer of the model fills (`missed_by_model`).
+fn answer_field(field: &str) -> String {
+    match field {
+        "plot" => "site.boundary".to_string(),
+        "setback_m" => "site.setbacks".to_string(),
+        "storey_height_m" => "brief.storey_height_mm".to_string(),
+        f => format!("brief.{f}"),
+    }
+}
+
+/// The answer of `brief.parse` in words (PR 3.12): who read the words, what went into
+/// the brief, what the architect proposes, what was not taken, not placed or read into
+/// nothing, what the fallback read and the model left out, and the questions.
+fn render_parse(result: &Value, out: &mut String) {
+    let mut line = |s: String| {
+        out.push_str(&s);
+        out.push('\n');
+    };
+    let list = |key: &str| result[key].as_array().map_or(&[][..], Vec::as_slice);
+    if let Some(by) = result["read_by"].as_str() {
+        line(text(&format!("parse_by_{by}"), &[]));
+    }
+    let added: Vec<String> = list("facts_added")
+        .iter()
+        .filter_map(Value::as_str)
+        .map(field_label)
+        .collect();
+    if result["said_again"] == true {
+        line(text("parse_said_again", &[]));
+    } else if added.is_empty() {
+        line(text("parse_nothing", &[]));
+    } else {
+        line(text("parse_added", &[("list", &added.join(", "))]));
+    }
+    if !list("assumptions").is_empty() {
+        line(text("parse_assumptions", &[]));
+        for a in list("assumptions") {
+            line(text(
+                "parse_line",
+                &[("text", a["text"].as_str().unwrap_or(""))],
+            ));
+        }
+    }
+    if !list("not_taken").is_empty() {
+        line(text("parse_not_taken", &[]));
+        for n in list("not_taken") {
+            line(text(
+                "parse_not_taken_line",
+                &[
+                    ("quote", n["quote"].as_str().unwrap_or("")),
+                    ("problem", n["problem"].as_str().unwrap_or("")),
+                ],
+            ));
+        }
+    }
+    if !list("not_placed").is_empty() {
+        line(text("parse_not_placed", &[]));
+        for n in list("not_placed").iter().filter_map(Value::as_str) {
+            // "link a-b: «words»", "setback_m: «words»", "ensuite spc-N: ...".
+            let quote = n
+                .split_once('\u{00ab}')
+                .and_then(|(_, q)| q.rsplit_once('\u{00bb}'))
+                .map_or("", |(q, _)| q);
+            let s = if n.starts_with("link ") {
+                text("parse_not_placed_link", &[("quote", quote)])
+            } else if n.starts_with("setback_m:") {
+                text("parse_not_placed_setback", &[("quote", quote)])
+            } else if let Some(rest) = n.strip_prefix("ensuite ") {
+                let id = rest.split(':').next().unwrap_or("");
+                text("parse_not_placed_ensuite", &[("id", id)])
+            } else {
+                text("parse_line", &[("text", n)])
+            };
+            line(s);
+        }
+    }
+    let unread: Vec<String> = list("unread")
+        .iter()
+        .filter_map(Value::as_str)
+        .map(|u| format!("\u{00ab}{u}\u{00bb}"))
+        .collect();
+    if !unread.is_empty() {
+        line(text("parse_unread", &[("list", &unread.join(", "))]));
+    }
+    if !list("missed_by_model").is_empty() {
+        line(text("parse_missed", &[]));
+        for m in list("missed_by_model") {
+            let field = m["field"].as_str().unwrap_or("");
+            let label = if field.starts_with("rooms.") {
+                text("field_room", &[])
+            } else {
+                field_label(&answer_field(field))
+            };
+            line(text(
+                "parse_missed_line",
+                &[
+                    ("label", &label),
+                    ("quote", m["quote"].as_str().unwrap_or("")),
+                ],
+            ));
+        }
+    }
+    if !list("flagged").is_empty() {
+        line(text("parse_flagged", &[]));
+        for f in list("flagged") {
+            line(text(
+                "parse_flagged_line",
+                &[("text", f["text"].as_str().unwrap_or(""))],
+            ));
+        }
+    }
+    if !list("questions").is_empty() {
+        line(text("parse_questions", &[]));
+        for q in list("questions") {
+            line(question(q));
+        }
+    }
+}
+
+/// A question of the brief with its options and the one taken by default.
+fn question(q: &Value) -> String {
+    let options: Vec<&str> = q["options"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|o| o["label"].as_str())
+        .collect();
+    let default = q["default"]
+        .as_u64()
+        .and_then(|i| options.get(i as usize).copied())
+        .unwrap_or("");
+    text(
+        "brief_question",
+        &[
+            ("text", q["text"].as_str().unwrap_or("")),
+            ("options", &options.join(", ")),
+            ("default", default),
+        ],
+    )
 }
 
 /// The variants of a plan: the file of the run and one line of each.
@@ -743,6 +880,15 @@ fn render_plan(result: &Value, out: &mut String) {
         ));
         out.push('\n');
         render_issues(c["issues"].as_array().map_or(&[], Vec::as_slice), out);
+    }
+    render_sheet(result, out);
+}
+
+/// The sheet of a run, to open in SikkatuCAD (PR 3.12).
+fn render_sheet(result: &Value, out: &mut String) {
+    if let Some(path) = result["sheet"].as_str() {
+        out.push_str(&text("plan_sheet", &[("path", path)]));
+        out.push('\n');
     }
 }
 
@@ -813,6 +959,7 @@ fn render_sketch_plan(result: &Value, out: &mut String) {
         }
         render_issues(c["issues"].as_array().map_or(&[], Vec::as_slice), out);
     }
+    render_sheet(result, out);
 }
 
 fn names(v: &Value) -> String {
@@ -1043,6 +1190,8 @@ pub fn render(reply: &Reply) -> String {
             render_export(result, &mut out);
         } else if op == "brief.summary" || op == "brief.missing" {
             render_brief(op, result, &mut out);
+        } else if op == "brief.parse" {
+            render_parse(result, &mut out);
         } else if op == "plan.generate" {
             render_plan(result, &mut out);
         } else if op == "plan.from_sketch" {
@@ -1515,5 +1664,142 @@ mod tests {
             out.ends_with(": 27,29 \u{2192} 27 \u{2192} 25,46\n"),
             "{out}"
         );
+        // The sheet of the run, when it was drawn (PR 3.12).
+        let mut out = String::new();
+        render_plan(
+            &serde_json::json!({
+                "file": "runs/plan-000000000002/candidates.json",
+                "sheet": "runs/plan-000000000002/variants.dxf",
+                "candidates": [],
+            }),
+            &mut out,
+        );
+        assert!(
+            out.ends_with(&format!(
+                "{}\n",
+                text(
+                    "plan_sheet",
+                    &[("path", "runs/plan-000000000002/variants.dxf")]
+                )
+            )),
+            "{out}"
+        );
+    }
+
+    /// The answer of brief.parse in words (PR 3.12): every part of it a text of
+    /// `data/messages_ru.json`, not JSON; the user's words in their quotes.
+    #[test]
+    fn the_answer_of_brief_parse_is_told_in_words() {
+        let mut out = String::new();
+        render_parse(
+            &serde_json::json!({
+                "read_by": "model",
+                "facts_added": ["brief.levels_count", "brief.program", "brief.new_field"],
+                "assumptions": [{"id": "as-1", "text": "A1", "impact": "high"}],
+                "not_taken": [{"quote": "Q1", "pointer": "/plot/0", "problem": "P1"}],
+                "not_placed": [
+                    "link kitchen-corridor: \u{00ab}Q2\u{00bb}",
+                    "setback_m: \u{00ab}Q3\u{00bb}",
+                    "ensuite spc-4: no bedroom without one",
+                ],
+                "unread": ["U1", "U2"],
+                "missed_by_model": [
+                    {"field": "levels_count", "quote": "Q4"},
+                    {"field": "plot", "quote": "Q5"},
+                    {"field": "rooms.kitchen", "quote": "Q6"},
+                ],
+                "flagged": [{"rule": "r", "category": "c", "at": 0, "text": "F1"}],
+                "questions": [{"text": "T?", "options": [{"label": "o1"}, {"label": "o2"}],
+                               "default": 1}],
+            }),
+            &mut out,
+        );
+        let want = [
+            text("parse_by_model", &[]),
+            text(
+                "parse_added",
+                &[(
+                    "list",
+                    &format!(
+                        "{}, {}, brief.new_field",
+                        text("field_brief.levels_count", &[]),
+                        text("field_brief.program", &[])
+                    ),
+                )],
+            ),
+            text("parse_assumptions", &[]),
+            text("parse_line", &[("text", "A1")]),
+            text("parse_not_taken", &[]),
+            text(
+                "parse_not_taken_line",
+                &[("quote", "Q1"), ("problem", "P1")],
+            ),
+            text("parse_not_placed", &[]),
+            text("parse_not_placed_link", &[("quote", "Q2")]),
+            text("parse_not_placed_setback", &[("quote", "Q3")]),
+            text("parse_not_placed_ensuite", &[("id", "spc-4")]),
+            text(
+                "parse_unread",
+                &[("list", "\u{00ab}U1\u{00bb}, \u{00ab}U2\u{00bb}")],
+            ),
+            text("parse_missed", &[]),
+            text(
+                "parse_missed_line",
+                &[
+                    ("label", &text("field_brief.levels_count", &[])),
+                    ("quote", "Q4"),
+                ],
+            ),
+            text(
+                "parse_missed_line",
+                &[
+                    ("label", &text("field_site.boundary", &[])),
+                    ("quote", "Q5"),
+                ],
+            ),
+            text(
+                "parse_missed_line",
+                &[("label", &text("field_room", &[])), ("quote", "Q6")],
+            ),
+            text("parse_flagged", &[]),
+            text("parse_flagged_line", &[("text", "F1")]),
+            text("parse_questions", &[]),
+            text(
+                "brief_question",
+                &[("text", "T?"), ("options", "o1, o2"), ("default", "o2")],
+            ),
+        ];
+        assert_eq!(out, format!("{}\n", want.join("\n")));
+        // Every text is there: none falls back to its key.
+        for key in [
+            "parse_by_model",
+            "parse_by_fallback",
+            "parse_by_agent",
+            "parse_said_again",
+            "parse_nothing",
+            "field_room",
+        ] {
+            assert_ne!(text(key, &[]), key);
+        }
+        // Words said again, and words that gave nothing.
+        let mut out = String::new();
+        render_parse(
+            &serde_json::json!({"read_by": "fallback", "facts_added": [], "said_again": true}),
+            &mut out,
+        );
+        assert_eq!(
+            out,
+            format!(
+                "{}\n{}\n",
+                text("parse_by_fallback", &[]),
+                text("parse_said_again", &[])
+            )
+        );
+        let mut out = String::new();
+        render_parse(
+            &serde_json::json!({"read_by": "agent", "facts_added": []}),
+            &mut out,
+        );
+        assert!(out.ends_with(&format!("{}\n", text("parse_nothing", &[]))));
     }
 }

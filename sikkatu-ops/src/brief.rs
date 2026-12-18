@@ -374,11 +374,14 @@ fn assumptions_of(model: &Project) -> Value {
         .collect::<Vec<_>>())
 }
 
+/// `brief.summary`: its text, its hash, the open assumptions and what in the brief the user
+/// did not say (`not_said`, PR 3.12).
 fn brief_summary(model: &Project, _: &Value, _: &OpCtx) -> Result<Value, CallError> {
     Ok(json!({
         "text": summary(model),
         "summary_hash": summary_hash(model).as_str(),
         "assumptions": assumptions_of(model),
+        "not_said": sikkatu_brief::summary::not_said(model),
     }))
 }
 

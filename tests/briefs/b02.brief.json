@@ -287,6 +287,33 @@
         "text": "Отступ дома от границ участка — 2000 мм: вы его не называли, это значение по умолчанию."
       }
     ],
+    "not_said": [
+      {
+        "field": "site.setbacks",
+        "rule": "brief.setback_mm",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-2 Кухня].area_m2",
+        "rule": "room_kinds.kitchen",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-3 Кабинет].area_m2",
+        "rule": "room_kinds.office",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-7 Санузел 1].area_m2",
+        "rule": "room_kinds.bathroom",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-8 Санузел 2].area_m2",
+        "rule": "room_kinds.bathroom",
+        "source": "default"
+      }
+    ],
     "summary_hash": "f26822f8b4be9a31ec7ab141e9a9b91ac533a011d14451289fac2511cc26f4a8",
     "text": "Резюме брифа\nЭтажей: 2.\nПлощадь дома: около 180 м².\nУчасток: 25 × 40 м, отступы от границ 2 м.\nВход: с востока.\nПомещения (8): Гостиная: 30 м², Кухня: 12 м², Кабинет: 10 м², Спальня 1: 15 м², Спальня 2: 15 м², Спальня 3: 15 м², Санузел 1: 4,5 м², Санузел 2: 4,5 м².\nЭтаж 1: Гостиная, Кухня, Кабинет.\nЭтаж 2: Спальня 1, Спальня 2, Спальня 3, Санузел 1, Санузел 2.\nРядом: Кухня — Гостиная.\nДопущения:\n— Отступ дома от границ участка — 2000 мм: вы его не называли, это значение по умолчанию."
   }

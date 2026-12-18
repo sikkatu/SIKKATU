@@ -120,9 +120,9 @@ fn internal(e: impl std::fmt::Display) -> CallError {
 }
 
 /// The runs of `plan.generate` in `runs/` made for the brief and the plot as they stand:
-/// the run, its seed and its variants with their explanation, oldest first by the journal
-/// line that made them (`runs/<run>/made.json`, PR 3.11): the last one is the newest,
-/// whatever its name.
+/// the run, its seed, its variants with their explanation and its sheet when it has one
+/// (`sheet`, PR 3.12), oldest first by the journal line that made them
+/// (`runs/<run>/made.json`, PR 3.11): the last one is the newest, whatever its name.
 pub fn fresh_plan_runs(model: &Project, root: &Path) -> Result<Vec<Value>, CallError> {
     let dir = root.join("runs");
     let brief = content_hash(&model.brief).map_err(internal)?;
@@ -152,6 +152,9 @@ pub fn fresh_plan_runs(model: &Project, root: &Path) -> Result<Vec<Value>, CallE
         // A plan from a sketch names its sketch instead of a seed.
         if let Some(sketch) = file["sketch"]["file"].as_str() {
             run["sketch"] = json!(sketch);
+        }
+        if dir.join(&name).join(crate::plan::SHEET_FILE).is_file() {
+            run["sheet"] = json!(format!("runs/{name}/{}", crate::plan::SHEET_FILE));
         }
         out.push(run);
     }
