@@ -1,0 +1,62 @@
+{
+  "briefs": {
+    "b01": {
+      "accepted": 1.0,
+      "facts": 1.0,
+      "missing": 1.0
+    },
+    "b02": {
+      "accepted": 1.0,
+      "facts": 1.0,
+      "missing": 1.0
+    },
+    "b03": {
+      "accepted": 1.0,
+      "facts": 1.0,
+      "missing": 1.0
+    },
+    "b04": {
+      "accepted": 1.0,
+      "facts": 1.0,
+      "missing": 1.0
+    },
+    "b05": {
+      "accepted": 1.0,
+      "facts": 1.0,
+      "missing": 1.0
+    },
+    "b06": {
+      "accepted": 1.0,
+      "facts": 0.8695652173913043,
+      "missing": 1.0
+    },
+    "b07": {
+      "accepted": 1.0,
+      "facts": 0.9738562091503269,
+      "missing": 1.0
+    },
+    "b08": {
+      "accepted": 1.0,
+      "facts": 1.0,
+      "missing": 1.0
+    },
+    "b09": {
+      "accepted": 1.0,
+      "facts": 0.92601798760078,
+      "missing": 1.0
+    },
+    "b10": {
+      "accepted": 1.0,
+      "facts": 1.0,
+      "missing": 1.0
+    }
+  },
+  "model": "mimo-pro",
+  "profile": "api",
+  "runs": 3,
+  "totals": {
+    "accepted": 1.0,
+    "facts": 0.9769439414142411,
+    "missing": 1.0
+  }
+}
