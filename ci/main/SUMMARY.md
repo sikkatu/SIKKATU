@@ -1,19 +1,19 @@
 # ci on main: success
 
-- commit: `57d882996fc4c9aa588c766ca390a961d6cde714` PR 3.12: a "no" to the summary, the fallback beside the model, number…
-- run: https://github.com/sikkatu/SIKKATU/actions/runs/50341102471 (attempt 1, event push)
-- written: 2026-12-18T16:54:10Z
+- commit: `78b1780e1625ad5367cc39ce847662f5e8750e25` PR 3.12: the dialogue and its output
+- run: https://github.com/sikkatu/SIKKATU/actions/runs/50368357060 (attempt 1, event push)
+- written: 2026-12-18T19:21:19Z
 
 | Job | Result | Minutes | Failed steps |
 | --- | --- | --- | --- |
-| spike-operit | success | 0.5 |  |
-| deny | success | 0.8 |  |
-| cad-lib (ubuntu-22.04-arm) | success | 3.4 |  |
-| spike-geopdf | success | 3.9 |  |
-| cad-lib (ubuntu-latest) | success | 2.8 |  |
-| spike-ifc | success | 0.7 |  |
-| test | success | 10.9 |  |
-| spike-suanpan | success | 1.5 |  |
-| spike-dxf | success | 4.1 |  |
+| spike-suanpan | success | 1.7 |  |
+| test | success | 10.8 |  |
+| spike-ifc | success | 0.5 |  |
+| spike-dxf | success | 4.2 |  |
+| cad-lib (ubuntu-latest) | success | 3.2 |  |
+| spike-operit | success | 0.6 |  |
+| deny | success | 0.9 |  |
+| spike-geopdf | success | 4.8 |  |
+| cad-lib (ubuntu-22.04-arm) | success | 2.2 |  |
 
 Logs: `logs/<job>.log`, the last 3000 lines of each finished job.
