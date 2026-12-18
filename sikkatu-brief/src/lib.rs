@@ -26,6 +26,7 @@ pub mod geology_data;
 pub mod geology_read;
 pub mod limits;
 pub mod pdf;
+pub mod program;
 pub mod prompt;
 pub mod site;
 pub mod sketch;

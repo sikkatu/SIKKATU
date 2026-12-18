@@ -1,0 +1,523 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! The knowledge of an architect about what a house holds (PR 3.12), from
+//! `data/house_program.json`: the rules work the same with any model and without one.
+//!
+//! * A house where the user named rooms has a living room until the user refuses it: so
+//!   it is usually done (no norm asks it of a private house). The brief adds it as an
+//!   assumption, unless the least areas with it do not fit the area of the house.
+//! * A living room of a large house the user named without an area takes the areas of
+//!   the house, not those of the kind.
+//! * When the area of the house is named, the largest areas of the rooms with the share
+//!   of the circulation must reach it: else rooms usual for a house of that size are
+//!   added as assumptions, in order, until they do; when even they fall short, the user
+//!   is asked what fills the rest. Least areas above the area of the house are a
+//!   question too.
+//!
+//! What the user says wins: a room the brief added becomes the user's once they name its
+//! kind, and a refused kind is never added. A project with a sketch is left alone: its
+//! plan follows the contours.
+
+use std::sync::OnceLock;
+
+use serde::Deserialize;
+use serde_json::Value;
+use sikkatu_model::{
+    AdjacencyRule, AnyLevel, AreaRange, Fact, ProgramLevel, ProgramRoom, Project, Real, RoomKind,
+    Source, SpcId,
+};
+
+use crate::apply::{assume, next, Lang};
+use crate::data::{fold, kind, Areas, OptionData};
+use crate::summary::num;
+
+/// One room usual for a house of a size.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TierRoom {
+    pub key: String,
+    pub kind: RoomKind,
+    pub name_ru: String,
+    pub name_en: String,
+    pub area_m2: Areas,
+    /// Not added when any room of its kind is there.
+    pub any_of_kind: bool,
+    /// A guest toilet: only when every bathroom belongs to a bedroom and none opens to the
+    /// living room, the hall or a corridor.
+    #[serde(default)]
+    pub only_if_all_ensuite: bool,
+}
+
+/// The rooms of a house up to a size.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Tier {
+    pub up_to_m2: Option<f64>,
+    /// The areas of its living room, when they are not those of the kind.
+    pub living: Option<Areas>,
+    pub rooms: Vec<TierRoom>,
+}
+
+/// The texts of the knowledge of an architect.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Texts {
+    pub living_reason: String,
+    pub living: String,
+    pub rooms_reason: String,
+    pub rooms: String,
+    pub room: String,
+    pub short: String,
+    pub short_label: String,
+    pub short_line: String,
+    pub short_options: Vec<OptionData>,
+    pub over: String,
+    pub over_label: String,
+    pub over_line: String,
+    pub over_options: Vec<OptionData>,
+}
+
+/// `data/house_program.json`.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HouseProgram {
+    #[allow(dead_code)]
+    note: String,
+    pub circulation_share: f64,
+    pub short_below: f64,
+    pub over_above: f64,
+    pub tiers: Vec<Tier>,
+    pub texts: Texts,
+}
+
+/// `data/house_program.json`.
+pub fn house_program() -> &'static HouseProgram {
+    static H: OnceLock<HouseProgram> = OnceLock::new();
+    H.get_or_init(|| {
+        serde_json::from_str(include_str!("../../data/house_program.json"))
+            .expect("data/house_program.json fits HouseProgram")
+    })
+}
+
+/// The rule of the living room the brief adds, as its assumption names it.
+pub const RULE_LIVING: &str = "house_program.living";
+/// The rule of the rooms of the size of the house.
+pub const RULE_ROOMS: &str = "house_program.rooms";
+
+/// The tier of a house of `m2`.
+fn tier(m2: f64) -> &'static Tier {
+    let h = house_program();
+    h.tiers
+        .iter()
+        .find(|t| t.up_to_m2.is_none_or(|u| m2 <= u))
+        .unwrap_or_else(|| h.tiers.last().expect("tiers"))
+}
+
+fn range(a: Areas) -> AreaRange {
+    AreaRange {
+        min: Real(a.min),
+        target: Real(a.target),
+        max: Real(a.max),
+    }
+}
+
+/// The areas of a living room nothing is said of, and where they come from.
+pub(crate) fn living_area(p: &Project) -> (AreaRange, Source) {
+    let large = p
+        .brief
+        .total_area_m2
+        .as_ref()
+        .and_then(|t| tier(t.value.0).living);
+    match large {
+        Some(a) => (
+            range(a),
+            Source::Default {
+                rule: RULE_LIVING.to_string(),
+            },
+        ),
+        None => (
+            range(kind(RoomKind::Living).area_m2),
+            Source::Default {
+                rule: "room_kinds.living".to_string(),
+            },
+        ),
+    }
+}
+
+/// The reason of a room the brief added for the size of the house.
+fn room_reason(key: &str) -> String {
+    format!("{} ({key})", house_program().texts.rooms_reason)
+}
+
+/// Whether the brief added `r` as the living room of a house.
+pub(crate) fn is_assumed_living(r: &ProgramRoom) -> bool {
+    matches!(&r.area_m2.source, Source::Assumption { reason } if *reason == house_program().texts.living_reason)
+}
+
+/// The key of a room the brief added for the size of the house.
+fn assumed_key(r: &ProgramRoom) -> Option<&'static str> {
+    let Source::Assumption { reason } = &r.area_m2.source else {
+        return None;
+    };
+    house_program()
+        .tiers
+        .iter()
+        .flat_map(|t| &t.rooms)
+        .find(|x| *reason == room_reason(&x.key))
+        .map(|x| x.key.as_str())
+}
+
+/// Whether the brief added `r` by the knowledge of an architect.
+pub(crate) fn is_assumed(r: &ProgramRoom) -> bool {
+    is_assumed_living(r) || assumed_key(r).is_some()
+}
+
+/// Whether the plan of the project follows a sketch.
+fn sketched(p: &Project) -> bool {
+    p.meta.sketch.is_some()
+        || p.brief
+            .program
+            .iter()
+            .any(|r| r.contour.is_some() || matches!(r.area_m2.source, Source::Sketch { .. }))
+}
+
+/// Whether the brief refused rooms of kind `k`.
+fn refused(p: &Project, k: RoomKind) -> bool {
+    p.brief.refused_rooms.iter().any(|r| r.value == k)
+}
+
+/// The rooms that count in the area of the house: not a terrace nor a carport.
+fn counts(r: &ProgramRoom) -> bool {
+    !matches!(r.kind, RoomKind::Terrace | RoomKind::Carport)
+}
+
+/// The areas of the rooms of a house with the circulation, m².
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Balance {
+    /// The area of the house the user named.
+    pub total: f64,
+    pub least: f64,
+    pub about: f64,
+    pub most: f64,
+}
+
+impl Balance {
+    /// The largest areas do not reach the area of the house.
+    pub fn short(&self) -> bool {
+        self.most < house_program().short_below * self.total
+    }
+
+    /// The least areas are above the area of the house.
+    pub fn over(&self) -> bool {
+        self.least > house_program().over_above * self.total
+    }
+}
+
+/// The areas of the rooms of `p` with the circulation, when the area of the house is
+/// named and the brief has rooms; a project with a sketch has none.
+pub fn balance(p: &Project) -> Option<Balance> {
+    let total = p.brief.total_area_m2.as_ref()?.value.0;
+    if p.brief.program.is_empty() || sketched(p) {
+        return None;
+    }
+    let k = 1.0 + house_program().circulation_share;
+    let sum = |f: &dyn Fn(&AreaRange) -> f64| -> f64 {
+        p.brief
+            .program
+            .iter()
+            .filter(|r| counts(r))
+            .map(|r| f(&r.area_m2.value))
+            .sum::<f64>()
+            * k
+    };
+    Some(Balance {
+        total,
+        least: sum(&|a| a.min.0),
+        about: sum(&|a| a.target.0),
+        most: sum(&|a| a.max.0),
+    })
+}
+
+/// Rounds an area to whole metres for the texts.
+fn whole(x: f64) -> String {
+    num(x.round())
+}
+
+/// What the user is asked about the area of the house, with its label: what fills the
+/// rest, or what is smaller.
+pub fn area_question(p: &Project) -> Option<(String, String, Vec<OptionData>)> {
+    let b = balance(p)?;
+    let t = &house_program().texts;
+    let fill = |s: &str| {
+        s.replace("{have}", &whole(b.about))
+            .replace("{total}", &whole(b.total))
+            .replace("{gap}", &whole((b.total - b.about).max(0.0)))
+            .replace("{least}", &whole(b.least))
+    };
+    if b.short() {
+        Some((
+            fill(&t.short),
+            fill(&t.short_label),
+            t.short_options.clone(),
+        ))
+    } else if b.over() {
+        Some((fill(&t.over), fill(&t.over_label), t.over_options.clone()))
+    } else {
+        None
+    }
+}
+
+/// The line of the summary about the area of the house, when it is short or over.
+pub fn area_line(p: &Project) -> Option<String> {
+    let b = balance(p)?;
+    let t = &house_program().texts;
+    let line = if b.short() {
+        &t.short_line
+    } else if b.over() {
+        &t.over_line
+    } else {
+        return None;
+    };
+    Some(
+        line.replace("{have}", &whole(b.about))
+            .replace("{total}", &whole(b.total))
+            .replace("{least}", &whole(b.least)),
+    )
+}
+
+/// The living room of a house where the user named rooms and no living room, unless the
+/// user refused it or its least area does not fit the house; a living room the brief
+/// added goes when that no longer holds.
+pub(crate) fn ensure_living(p: &mut Project) {
+    let mine = |r: &ProgramRoom| !is_assumed(r) && !is_default_bathroom_like(r);
+    let named = p.brief.program.iter().any(mine);
+    let has_living = p
+        .brief
+        .program
+        .iter()
+        .any(|r| r.kind == RoomKind::Living && !is_assumed_living(r));
+    let (area, _) = living_area(p);
+    // The least areas with the living room, the one the brief added left out first.
+    let fits = balance(p).is_none_or(|b| {
+        let k = 1.0 + house_program().circulation_share;
+        let added: f64 = p
+            .brief
+            .program
+            .iter()
+            .filter(|r| is_assumed_living(r))
+            .map(|r| r.area_m2.value.min.0)
+            .sum();
+        let with = b.least + (area.min.0 - added) * k;
+        with <= house_program().over_above * b.total
+    });
+    let want = named && !has_living && !refused(p, RoomKind::Living) && !sketched(p) && fits;
+    let at = p.brief.program.iter().position(is_assumed_living);
+    match (want, at) {
+        (true, None) => {
+            let id = SpcId::new(next(p, "spc"));
+            p.brief.program.push(ProgramRoom {
+                id,
+                kind: RoomKind::Living,
+                name: String::new(),
+                level: ProgramLevel::Any(AnyLevel::Any),
+                area_m2: Fact::new(
+                    area,
+                    Source::Assumption {
+                        reason: house_program().texts.living_reason.clone(),
+                    },
+                ),
+                min_width_mm: None,
+                adjacent: Vec::new(),
+                daylight: None,
+                glazing: None,
+                ensuite_of: None,
+                double_height: None,
+                contour: None,
+            });
+        }
+        (true, Some(i)) => p.brief.program[i].area_m2.value = area,
+        (false, Some(i)) => {
+            p.brief.program.remove(i);
+        }
+        (false, None) => {}
+    }
+}
+
+/// A bathroom the brief assumes for bedrooms: no word of the user either.
+fn is_default_bathroom_like(r: &ProgramRoom) -> bool {
+    r.kind == RoomKind::Bathroom && matches!(r.area_m2.source, Source::Assumption { .. })
+}
+
+/// Whether a guest has a bathroom: one that belongs to no bedroom, or opens to the living
+/// room, the hall or a corridor; or a toilet.
+fn guests_have_one(p: &Project) -> bool {
+    let common = |id: &SpcId| {
+        p.brief.program.iter().any(|r| {
+            r.id == *id
+                && matches!(
+                    r.kind,
+                    RoomKind::Living | RoomKind::Hall | RoomKind::Corridor
+                )
+        })
+    };
+    p.brief.program.iter().any(|r| {
+        r.kind == RoomKind::Toilet
+            || (r.kind == RoomKind::Bathroom
+                && (r.ensuite_of.is_none()
+                    || r.adjacent
+                        .iter()
+                        .any(|a| a.rel == AdjacencyRule::Must && common(&a.to))))
+    })
+}
+
+/// The knowledge of an architect laid on the brief: the areas of a living room nothing is
+/// said of, the living room, the rooms of the size of the house. `lang` names the rooms
+/// it adds. Returns the assumptions added or changed.
+pub(crate) fn architect(p: &mut Project, lang: Lang) -> Vec<Value> {
+    let mut out = Vec::new();
+    if sketched(p) {
+        p.brief.program.retain(|r| !is_assumed(r));
+        out.extend(assume(p, RULE_LIVING, None));
+        out.extend(assume(p, RULE_ROOMS, None));
+        return out;
+    }
+    // A living room the user named without an area: the areas of the house.
+    let (area, source) = living_area(p);
+    for r in &mut p.brief.program {
+        let by_default = matches!(&r.area_m2.source, Source::Default { rule }
+            if rule == RULE_LIVING || rule == "room_kinds.living");
+        if r.kind == RoomKind::Living && by_default {
+            r.area_m2 = Fact::new(area.clone(), source.clone());
+        }
+    }
+    ensure_living(p);
+    // The rooms of the size of the house, while the largest areas fall short of it.
+    let h = house_program();
+    let mut wanted: Vec<&'static TierRoom> = Vec::new();
+    if let Some(total) = p.brief.total_area_m2.as_ref().map(|t| t.value.0) {
+        let k = 1.0 + h.circulation_share;
+        let mut most: f64 = p
+            .brief
+            .program
+            .iter()
+            .filter(|r| counts(r) && assumed_key(r).is_none())
+            .map(|r| r.area_m2.value.max.0)
+            .sum();
+        let has_rooms = p.brief.program.iter().any(|r| !is_assumed(r));
+        for x in tier(total).rooms.iter().filter(|_| has_rooms) {
+            if most * k >= h.short_below * total {
+                break;
+            }
+            let there = p.brief.program.iter().any(|r| {
+                assumed_key(r).is_none()
+                    && r.kind == x.kind
+                    && (x.any_of_kind
+                        || [&x.name_ru, &x.name_en]
+                            .iter()
+                            .any(|n| fold(r.name.trim()) == fold(n)))
+            });
+            if there || refused(p, x.kind) || (x.only_if_all_ensuite && guests_have_one(p)) {
+                continue;
+            }
+            wanted.push(x);
+            most += x.area_m2.max;
+        }
+    }
+    p.brief
+        .program
+        .retain(|r| assumed_key(r).is_none_or(|k| wanted.iter().any(|x| x.key == k)));
+    for x in &wanted {
+        if p.brief
+            .program
+            .iter()
+            .any(|r| assumed_key(r) == Some(&x.key))
+        {
+            continue;
+        }
+        let id = SpcId::new(next(p, "spc"));
+        p.brief.program.push(ProgramRoom {
+            id,
+            kind: x.kind,
+            name: match lang {
+                Lang::Ru => x.name_ru.clone(),
+                Lang::En => x.name_en.clone(),
+            },
+            level: ProgramLevel::Any(AnyLevel::Any),
+            area_m2: Fact::new(
+                range(x.area_m2),
+                Source::Assumption {
+                    reason: room_reason(&x.key),
+                },
+            ),
+            min_width_mm: None,
+            adjacent: Vec::new(),
+            daylight: None,
+            glazing: None,
+            ensuite_of: None,
+            double_height: None,
+            contour: None,
+        });
+    }
+    let living = p
+        .brief
+        .program
+        .iter()
+        .any(is_assumed_living)
+        .then(|| h.texts.living.clone());
+    out.extend(assume(p, RULE_LIVING, living));
+    let list: Vec<String> = p
+        .brief
+        .program
+        .iter()
+        .filter(|r| assumed_key(r).is_some())
+        .map(|r| {
+            h.texts
+                .room
+                .replace("{name}", &r.name)
+                .replace("{area}", &num(r.area_m2.value.target.0))
+        })
+        .collect();
+    let rooms = (!list.is_empty()).then(|| {
+        let total = p.brief.total_area_m2.as_ref().map_or(0.0, |t| t.value.0);
+        h.texts
+            .rooms
+            .replace("{total}", &whole(total))
+            .replace("{list}", &list.join(", "))
+    });
+    out.extend(assume(p, RULE_ROOMS, rooms));
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_data_holds_together() {
+        let h = house_program();
+        assert!(h.circulation_share > 0.0 && h.circulation_share < 0.5);
+        assert!(h.short_below < 1.0 && h.over_above > 1.0);
+        // Tiers grow and the last has no bound.
+        let ups: Vec<Option<f64>> = h.tiers.iter().map(|t| t.up_to_m2).collect();
+        assert!(ups.windows(2).all(|w| match w {
+            [Some(a), Some(b)] => a < b,
+            [Some(_), None] => true,
+            _ => false,
+        }));
+        assert!(h.tiers.last().unwrap().up_to_m2.is_none());
+        for t in &h.tiers {
+            for r in &t.rooms {
+                let a = r.area_m2;
+                assert!(a.min <= a.target && a.target <= a.max, "{}", r.key);
+                assert!(!r.name_ru.is_empty() && !r.name_en.is_empty());
+            }
+            if let Some(a) = t.living {
+                assert!(a.min >= kind(RoomKind::Living).area_m2.min);
+            }
+        }
+        for o in h.texts.short_options.iter().chain(&h.texts.over_options) {
+            assert!(!o.label.is_empty());
+        }
+        assert!((2..=4).contains(&h.texts.short_options.len()));
+        assert!((2..=4).contains(&h.texts.over_options.len()));
+    }
+}

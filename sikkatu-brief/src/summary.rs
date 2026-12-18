@@ -149,6 +149,9 @@ pub struct Missing {
     pub issues: Vec<Issue>,
 }
 
+/// The field of the question about the area of the house.
+pub const AREA_FIELD: &str = "brief.program.area";
+
 /// What the brief lacks, at most `questions_per_round` questions, and its findings.
 pub fn missing(p: &Project) -> Missing {
     let d = defaults();
@@ -162,12 +165,12 @@ pub fn missing(p: &Project) -> Missing {
         .filter(|f| is_empty_field(p, f))
         .map(|f| field(f, Impact::High))
         .collect();
-    let other: Vec<Field> = ["roof", "budget"]
+    let mut other: Vec<Field> = ["roof", "budget"]
         .iter()
         .filter(|f| is_empty_field(p, f))
         .map(|f| field(f, Impact::Low))
         .collect();
-    let questions = blocking
+    let mut questions: Vec<Question> = blocking
         .iter()
         .filter_map(|f| {
             d.questions.get(&f.field).map(|q| Question {
@@ -177,8 +180,26 @@ pub fn missing(p: &Project) -> Missing {
                 default: q.default,
             })
         })
-        .take(d.questions_per_round)
         .collect();
+    // The area of the house the rooms fall short of or exceed (PR 3.12): asked after the
+    // blocking fields, never blocking itself.
+    if let Some((text, label, options)) = crate::program::area_question(p) {
+        other.insert(
+            0,
+            Field {
+                field: AREA_FIELD.to_string(),
+                label,
+                impact: Impact::High,
+            },
+        );
+        questions.push(Question {
+            field: AREA_FIELD.to_string(),
+            text,
+            options,
+            default: 0,
+        });
+    }
+    questions.truncate(d.questions_per_round);
     let issues = sikkatu_model::input::brief_issues(p);
     Missing {
         blocking,
@@ -267,6 +288,7 @@ pub fn state_lines(p: &Project) -> Vec<String> {
                 ("list", list.join(", ")),
             ],
         ));
+        out.extend(crate::program::area_line(p));
         let mut floors: BTreeMap<u8, Vec<String>> = BTreeMap::new();
         for r in &b.program {
             if let Some(f) = floor_name(&r.level) {
