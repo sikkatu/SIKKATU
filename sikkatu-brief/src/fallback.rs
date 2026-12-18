@@ -592,6 +592,7 @@ fn rooms(r: &mut Reader, f: &mut BriefFacts) {
         let group = RoomSaid {
             kind,
             count: Some(c.unwrap_or(1)),
+            of_them: None,
             name: name.map(str::to_string),
             floor: floor[i],
             area_m2: area,

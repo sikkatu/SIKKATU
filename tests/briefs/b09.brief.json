@@ -142,6 +142,7 @@
             "target": 4.5
           }
         },
+        "ensuite_of": "spc-3",
         "id": "spc-6",
         "kind": "bathroom",
         "level": 1,
@@ -160,7 +161,6 @@
             "target": 4.5
           }
         },
-        "ensuite_of": "spc-3",
         "id": "spc-7",
         "kind": "bathroom",
         "level": 1,
@@ -272,7 +272,7 @@
         "text": "Отступ дома от границ участка — 2000 мм: вы его не называли, это значение по умолчанию."
       }
     ],
-    "summary_hash": "925fe8e7a78b3e31c760454b7c64187235f597b51e18ffb4db6a3c2ada369d95",
-    "text": "Резюме брифа\nЭтажей: 2.\nПлощадь дома: около 160 м².\nУчасток: 20 × 35 м, отступы от границ 2 м.\nВход: с запада.\nПомещения (7): Living room: 22 м², Kitchen: 12 м², Master bedroom: 14 м², Bedroom 1: 14 м², Bedroom 2: 14 м², Bathroom 1: 4,5 м², Bathroom 2: 4,5 м².\nЭтаж 1: Living room, Kitchen.\nЭтаж 2: Master bedroom, Bedroom 1, Bedroom 2, Bathroom 1, Bathroom 2.\nСанузел при спальне: Bathroom 2 — Master bedroom.\nКровля: двускатная.\nПожелания: сквозное проветривание.\nДопущения:\n— Отступ дома от границ участка — 2000 мм: вы его не называли, это значение по умолчанию."
+    "summary_hash": "c1e643bde715e6f53dadc542de3a7fad345a4ca1bc8577f629a791292d5814ab",
+    "text": "Резюме брифа\nЭтажей: 2.\nПлощадь дома: около 160 м².\nУчасток: 20 × 35 м, отступы от границ 2 м.\nВход: с запада.\nПомещения (7): Living room: 22 м², Kitchen: 12 м², Master bedroom: 14 м², Bedroom 1: 14 м², Bedroom 2: 14 м², Bathroom 1: 4,5 м², Bathroom 2: 4,5 м².\nЭтаж 1: Living room, Kitchen.\nЭтаж 2: Master bedroom, Bedroom 1, Bedroom 2, Bathroom 1, Bathroom 2.\nСанузел при спальне: Bathroom 1 — Master bedroom.\nКровля: двускатная.\nПожелания: сквозное проветривание.\nДопущения:\n— Отступ дома от границ участка — 2000 мм: вы его не называли, это значение по умолчанию."
   }
 }

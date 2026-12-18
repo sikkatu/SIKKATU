@@ -166,6 +166,7 @@ pub fn pretty(v: &Value) -> String {
 /// `site` and `brief` with each source reduced to its kind and the confirmation left
 /// out: the facts, whoever read them. The notes of the brief (PR 3.12) are left out too:
 /// a wish without a field of its own is free words, not a value two readers can agree on.
+/// The rooms stand in an order of their facts and the links as pairs ([`canon_rooms`]).
 pub fn facts_only(golden: &Value) -> Value {
     fn walk(v: &Value) -> Value {
         match v {
@@ -188,7 +189,65 @@ pub fn facts_only(golden: &Value) -> Value {
     if let Some(m) = brief.as_object_mut() {
         m.remove("notes");
     }
+    canon_rooms(&mut brief);
     json!({"site": walk(&golden["site"]), "brief": brief})
+}
+
+/// The rooms of `brief` (sources already reduced) in the order of their facts, numbered
+/// anew, and their links as pairs of rooms in `links` (PR 3.12): the id a reader gave a
+/// room and which of two rooms it wrote their link on are no facts of the user.
+fn canon_rooms(brief: &mut Value) {
+    let Some(rooms) = brief.get("program").and_then(Value::as_array).cloned() else {
+        return;
+    };
+    let bare = |r: &Value| {
+        let mut r = r.clone();
+        if let Some(m) = r.as_object_mut() {
+            for k in ["id", "adjacent", "ensuite_of"] {
+                m.remove(k);
+            }
+        }
+        r.to_string()
+    };
+    let mut order: Vec<usize> = (0..rooms.len()).collect();
+    order.sort_by_key(|&i| bare(&rooms[i]));
+    let id_of = |r: &Value| r["id"].as_str().unwrap_or_default().to_string();
+    let renamed: Map<String, Value> = order
+        .iter()
+        .enumerate()
+        .map(|(n, &i)| (id_of(&rooms[i]), json!(format!("spc-{}", n + 1))))
+        .collect();
+    let new = |id: &Value| -> Value {
+        id.as_str()
+            .and_then(|s| renamed.get(s))
+            .cloned()
+            .unwrap_or_else(|| id.clone())
+    };
+    let mut links: Vec<Value> = Vec::new();
+    let mut program: Vec<Value> = Vec::new();
+    for &i in &order {
+        let r = &rooms[i];
+        let me = new(&r["id"]);
+        for a in r["adjacent"].as_array().into_iter().flatten() {
+            let to = new(&a["to"]);
+            let text = |v: &Value| v.as_str().unwrap_or_default().to_string();
+            let mut ends = [text(&me), text(&to)];
+            ends.sort();
+            links.push(json!({"a": ends[0], "b": ends[1], "rel": a["rel"], "source": a["source"]}));
+        }
+        let mut r = r.clone();
+        if let Some(m) = r.as_object_mut() {
+            m.remove("adjacent");
+            m.insert("id".into(), me);
+            if let Some(e) = m.get("ensuite_of").cloned() {
+                m.insert("ensuite_of".into(), new(&e));
+            }
+        }
+        program.push(r);
+    }
+    links.sort_by_key(Value::to_string);
+    brief["program"] = Value::Array(program);
+    brief["links"] = Value::Array(links);
 }
 
 fn leaves(v: &Value, path: String, out: &mut Vec<(String, Value)>) {

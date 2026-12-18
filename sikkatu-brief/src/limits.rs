@@ -102,6 +102,7 @@ pub fn facts_schema() -> Value {
         l.budget_total,
     );
     bound(&mut defs["RoomSaid"]["properties"]["count"], l.room_count);
+    bound(&mut defs["RoomSaid"]["properties"]["of_them"], l.room_count);
     bound(&mut defs["RoomSaid"]["properties"]["floor"], l.room_floor);
     bound(&mut defs["LinkSaid"]["properties"]["a_floor"], l.room_floor);
     bound(&mut defs["LinkSaid"]["properties"]["b_floor"], l.room_floor);
@@ -238,12 +239,19 @@ pub fn limit_problems(answer: &Value) -> Vec<Problem> {
     }
 
     let mut total = 0.0;
+    let mut both = Vec::new();
     for (i, it) in items("rooms") {
         check(
             format!("/rooms/{i}/count"),
             it.get("count"),
             l.room_count,
             "a group of rooms",
+        );
+        check(
+            format!("/rooms/{i}/of_them"),
+            it.get("of_them"),
+            l.room_count,
+            "a part of a group of rooms",
         );
         check(
             format!("/rooms/{i}/floor"),
@@ -266,6 +274,16 @@ pub fn limit_problems(answer: &Value) -> Vec<Problem> {
         );
         // A group without a count adds a room at most.
         total += it.get("count").and_then(Value::as_f64).unwrap_or(1.0);
+        if it.get("count").is_some() && it.get("of_them").is_some() {
+            both.push(i);
+        }
+    }
+    for i in both {
+        out.push(Problem::new(
+            format!("/rooms/{i}/of_them"),
+            "a group says either how many rooms there are (count) or how many of those \
+             already counted it speaks of (of_them), not both",
+        ));
     }
     if total > l.rooms_total {
         out.push(Problem::new(
@@ -357,6 +375,7 @@ mod tests {
         RoomSaid {
             kind: RoomKind::Bedroom,
             count: Some(count),
+            of_them: None,
             name: None,
             floor,
             area_m2: area,
@@ -505,6 +524,15 @@ mod tests {
             .map(|p| p.pointer)
             .collect();
         assert_eq!(at, ["/roof/0/value/slope_deg", "/rooms/0/count", "/rooms"]);
+        // A group with both a count and a part of a count; a part of 20 (PR 3.12).
+        let both = json!({"rooms": [{"kind": "bedroom", "count": 2, "of_them": 1,
+                                     "source": {"kind": "user", "quote": "x"}},
+                                    {"kind": "bedroom", "of_them": 20,
+                                     "source": {"kind": "user", "quote": "x"}}]});
+        let p = limit_problems(&both);
+        let at: Vec<&str> = p.iter().map(|p| p.pointer.as_str()).collect();
+        assert_eq!(at, ["/rooms/1/of_them", "/rooms/0/of_them"]);
+        assert!(p[1].message.contains("not both"), "{}", p[1].message);
     }
 
     #[test]

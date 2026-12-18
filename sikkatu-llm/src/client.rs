@@ -438,7 +438,7 @@ fn wire(
     body.insert("model".into(), json!(profile.model));
     body.insert(
         profile.tokens_field().as_str().into(),
-        json!(req.max_tokens),
+        json!(profile.tokens(req.max_tokens)),
     );
     if profile.sends_temperature() {
         body.insert("temperature".into(), json!(req.temperature));
@@ -580,11 +580,11 @@ fn backoff(n: u32) -> Duration {
         .min(PAUSE_MAX)
 }
 
-/// The error of an answer that stopped short.
-fn stopped(record: &Record, req: &Request) -> Result<(), LlmError> {
+/// The error of an answer that stopped short at the token limit `limit`.
+fn stopped(record: &Record, limit: u32) -> Result<(), LlmError> {
     match record.stop.as_deref() {
         Some(STOP_LENGTH) => Err(LlmError::Truncated {
-            max_tokens: req.max_tokens,
+            max_tokens: limit,
             output_tokens: record.usage.output_tokens,
         }),
         Some(STOP_REFUSAL) => Err(LlmError::Refused {
@@ -1023,11 +1023,20 @@ impl LlmClient {
         Ok(record)
     }
 
+    /// The token limit of an answer to `req`: that of the profile of its task when it names
+    /// one (PR 3.12), else that of the request.
+    fn limit(&self, req: &Request) -> u32 {
+        self.config
+            .as_ref()
+            .and_then(|c| c.for_task(&req.task).ok())
+            .map_or(req.max_tokens, |(_, p)| p.tokens(req.max_tokens))
+    }
+
     /// A plain answer (a reply in the dialogue, a draft of the report). An answer that
     /// stopped short is [`LlmError::Truncated`] or [`LlmError::Refused`].
     pub fn complete(&mut self, req: &Request) -> Result<Record, LlmError> {
         let r = self.answer(req, 1, false, &|_| true)?;
-        stopped(&r, req)?;
+        stopped(&r, self.limit(req))?;
         Ok(r)
     }
 
@@ -1049,7 +1058,7 @@ impl LlmClient {
         req.schema = Some(schema.clone());
         let usable = |r: &Record| judge::<T>(&schema, &r.response.text, check).is_ok();
         let first = self.answer(&req, 1, true, &usable)?;
-        stopped(&first, &req)?;
+        stopped(&first, self.limit(&req))?;
         let problems = match judge::<T>(&schema, &first.response.text, check) {
             Ok((value, json)) => {
                 return Ok(Structured {
@@ -1081,7 +1090,7 @@ impl LlmClient {
             note.render(&[("problems", &list.join("\n"))]),
         ));
         let second = self.answer(&again, 2, true, &usable)?;
-        stopped(&second, &again)?;
+        stopped(&second, self.limit(&again))?;
         match judge::<T>(&schema, &second.response.text, check) {
             Ok((value, json)) => Ok(Structured {
                 value,

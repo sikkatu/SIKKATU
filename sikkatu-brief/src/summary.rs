@@ -44,6 +44,7 @@ struct Templates {
     room_at_least: String,
     room_at_most: String,
     floor: String,
+    door: String,
     near: String,
     apart: String,
     ensuite: String,
@@ -296,7 +297,12 @@ pub fn state_lines(p: &Project) -> Vec<String> {
                 })
                 .collect()
         };
-        let near = pairs(&|r| r != AdjacencyRule::Avoid);
+        // A link that must be is a door between the rooms (PR 3.12), not only nearness.
+        let door = pairs(&|r| r == AdjacencyRule::Must);
+        if !door.is_empty() {
+            out.push(fill(&tt.door, &[("pairs", door.join(", "))]));
+        }
+        let near = pairs(&|r| r == AdjacencyRule::Prefer);
         if !near.is_empty() {
             out.push(fill(&tt.near, &[("pairs", near.join(", "))]));
         }

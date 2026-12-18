@@ -28,7 +28,8 @@
 //! reasoning models of OpenAI refuse any temperature but their own, and a reasoning model
 //! on a server of the user, decoding greedily at temperature 0, goes round in its thinking
 //! until the token limit), `max_tokens_field` (`openai-compatible` only:
-//! `max_completion_tokens` for the API of OpenAI), `retries` (repeats after 429, 5xx or a
+//! `max_completion_tokens` for the API of OpenAI), `max_tokens` (the token limit of an
+//! answer in place of that of the request, PR 3.12), `retries` (repeats after 429, 5xx or a
 //! broken connection) and `extra_body`: fields added to the body of every request, such as
 //! the sampling a model asks for (`temperature`, `top_p`) or whether it thinks
 //! (`chat_template_kwargs`, `reasoning_effort`); a field the program sets itself stays the
@@ -119,6 +120,12 @@ pub struct Profile {
     /// program's; [`EXTRA_REFUSED`] are refused.
     #[serde(default)]
     pub extra_body: Option<serde_json::Map<String, Value>>,
+    /// The token limit of one answer, thinking included (PR 3.12), in place of the limit
+    /// of the request (16000 for a brief): higher for a model that thinks long (the
+    /// owner's model wrote 15451 tokens on a description of 900 characters), lower for a
+    /// server that takes no more. From [`MAX_TOKENS_MIN`] to [`MAX_TOKENS_MAX`].
+    #[serde(default)]
+    pub max_tokens: Option<u32>,
 }
 
 /// Fields `extra_body` may not hold: they change the form of the answer the program reads
@@ -142,6 +149,10 @@ pub const TIMEOUT_S: u64 = 300;
 pub const RETRIES: u32 = 2;
 /// The most repeats a profile may ask for.
 pub const RETRIES_MAX: u32 = 10;
+/// The least token limit a profile may name.
+pub const MAX_TOKENS_MIN: u32 = 1024;
+/// The most token limit a profile may name.
+pub const MAX_TOKENS_MAX: u32 = 200_000;
 
 /// The field of a request of `openai-compatible` that carries the token limit.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -364,6 +375,14 @@ impl Profile {
         if self.timeout_s == Some(0) {
             return Err("timeout_s is above 0".to_string());
         }
+        if self
+            .max_tokens
+            .is_some_and(|m| !(MAX_TOKENS_MIN..=MAX_TOKENS_MAX).contains(&m))
+        {
+            return Err(format!(
+                "max_tokens is {MAX_TOKENS_MIN} to {MAX_TOKENS_MAX}"
+            ));
+        }
         if let Some(extra) = &self.extra_body {
             if let Some(k) = EXTRA_REFUSED.iter().find(|k| extra.contains_key(**k)) {
                 return Err(format!(
@@ -412,6 +431,11 @@ impl Profile {
 
     pub(crate) fn timeout_s(&self) -> u64 {
         self.timeout_s.unwrap_or(TIMEOUT_S)
+    }
+
+    /// The token limit of an answer to a request that asks for `asked`.
+    pub(crate) fn tokens(&self, asked: u32) -> u32 {
+        self.max_tokens.unwrap_or(asked)
     }
 }
 
@@ -553,6 +577,10 @@ mod tests {
         assert!(!o.sends_temperature());
         assert_eq!(o.tokens_field(), TokensField::MaxCompletionTokens);
         assert_eq!(o.retries(), 4);
+        assert_eq!((o.tokens(16000), p.tokens(16000)), (16000, 16000));
+        let mut long = o.clone();
+        long.max_tokens = Some(32000);
+        assert_eq!(long.tokens(16000), 32000);
         for bad in [
             r#"{"profiles": {}, "mode": "on"}"#,
             r#"{"profiles": {"api": {"format": "anthropic", "url": "http://example.org", "model": "m"}}}"#,
@@ -562,6 +590,8 @@ mod tests {
             r#"{"profiles": {"api": {"format": "anthropic", "url": "https://a", "model": "m", "send_temperature": true, "anthropic_version": "2026-10-21"}}}"#,
             r#"{"profiles": {"api": {"format": "openai-compatible", "url": "https://a", "model": "m", "retries": 11}}}"#,
             r#"{"profiles": {"api": {"format": "openai-compatible", "url": "https://a", "model": "m", "timeout_s": 0}}}"#,
+            r#"{"profiles": {"api": {"format": "openai-compatible", "url": "https://a", "model": "m", "max_tokens": 100}}}"#,
+            r#"{"profiles": {"api": {"format": "openai-compatible", "url": "https://a", "model": "m", "max_tokens": 300000}}}"#,
         ] {
             match Config::from_json(bad) {
                 Err(LlmError::Unavailable { reason }) => {

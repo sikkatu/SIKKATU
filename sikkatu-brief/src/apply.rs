@@ -219,6 +219,7 @@ pub fn apply(p: &mut Project, f: &BriefFacts, op: u64, lang: Lang) -> Result<App
     let budget = one("budget", &f.budget)?;
     let storey = one("storey_height_m", &f.storey_height_m)?;
     refusals_conflict(f)?;
+    counts_conflict(f)?;
 
     let before = (to_value(&p.site), to_value(&p.brief));
     let mut out = Applied::default();
@@ -642,6 +643,93 @@ fn lay(r: &mut ProgramRoom, g: &RoomSaid, op: u64) {
     }
 }
 
+/// A group with neither storey nor name: of the whole kind.
+fn is_plain(g: &RoomSaid) -> bool {
+    g.floor.is_none() && g.name.is_none()
+}
+
+/// A group with a storey and no name: the rooms of the kind on one storey.
+fn is_storey(g: &RoomSaid) -> bool {
+    g.floor.is_some() && g.name.is_none()
+}
+
+/// The rooms the counted groups of one kind make together, `plain` ones or those of
+/// a storey.
+fn counted_sum(counted: &[&RoomSaid], which: fn(&RoomSaid) -> bool) -> u32 {
+    counted
+        .iter()
+        .filter(|g| which(g))
+        .map(|g| u32::from(g.count.unwrap_or(1)))
+        .sum()
+}
+
+/// Whether the counted groups of one kind name a whole number and the storeys of its rooms
+/// (the owner's "three rooms ... two of them upstairs ... the other one downstairs", read
+/// as three groups): groups of a storey under a group with neither storey nor name.
+fn parts(counted: &[&RoomSaid]) -> bool {
+    counted.iter().any(|g| is_plain(g)) && counted.iter().any(|g| is_storey(g))
+}
+
+/// How many rooms each counted group of one kind makes. Groups add up; but when the
+/// storeys are parts of a whole number, the groups of a storey make theirs first and the
+/// groups of the whole only the rest. A group with a name always adds its rooms.
+fn makers<'a>(counted: &[&'a RoomSaid]) -> Vec<(&'a RoomSaid, u8)> {
+    let count = |g: &RoomSaid| g.count.unwrap_or(1);
+    if !parts(counted) {
+        return counted.iter().map(|g| (*g, count(g))).collect();
+    }
+    let mut rest = counted_sum(counted, is_plain).saturating_sub(counted_sum(counted, is_storey));
+    let mut out: Vec<(&RoomSaid, u8)> = counted
+        .iter()
+        .filter(|g| !is_plain(g))
+        .map(|g| (*g, count(g)))
+        .collect();
+    for g in counted.iter().filter(|g| is_plain(g)) {
+        let n = rest.min(u32::from(count(g)));
+        rest -= n;
+        out.push((*g, u8::try_from(n).unwrap_or(u8::MAX)));
+    }
+    out
+}
+
+/// The storeys of a whole number that hold more rooms than it: `brief-conflict`.
+fn counts_conflict(f: &BriefFacts) -> Result<(), Conflict> {
+    let mut kinds: Vec<RoomKind> = Vec::new();
+    for g in &f.rooms {
+        if !kinds.contains(&g.kind) {
+            kinds.push(g.kind);
+        }
+    }
+    for k in kinds {
+        let counted: Vec<&RoomSaid> = f
+            .rooms
+            .iter()
+            .filter(|g| g.kind == k && g.count.is_some() && g.of_them.is_none())
+            .collect();
+        if !parts(&counted) {
+            continue;
+        }
+        let whole = counted_sum(&counted, is_plain);
+        let storeys = counted_sum(&counted, is_storey);
+        if storeys > whole {
+            let quotes: Vec<String> = counted
+                .iter()
+                .filter(|g| is_plain(g) || is_storey(g))
+                .map(|g| format!("\u{00ab}{}\u{00bb}", g.source.quote))
+                .collect();
+            return Err(Conflict {
+                field: "rooms",
+                detail: format!(
+                    "rooms: {} {whole} in all, {storeys} by storeys: {}",
+                    kind_key(k),
+                    quotes.join(", ")
+                ),
+            });
+        }
+    }
+    Ok(())
+}
+
 /// The rooms of the reply: refusals first, then each kind it names.
 fn program(p: &mut Project, f: &BriefFacts, op: u64, lang: Lang, out: &mut Applied) {
     for s in &f.refused_rooms {
@@ -667,7 +755,7 @@ fn program(p: &mut Project, f: &BriefFacts, op: u64, lang: Lang, out: &mut Appli
         let counted: Vec<&RoomSaid> = f
             .rooms
             .iter()
-            .filter(|g| g.kind == k && g.count.is_some())
+            .filter(|g| g.kind == k && g.count.is_some() && g.of_them.is_none())
             .collect();
         if !counted.is_empty() {
             // How many rooms of the kind: the rooms there go on in id order, the one of
@@ -682,8 +770,13 @@ fn program(p: &mut Project, f: &BriefFacts, op: u64, lang: Lang, out: &mut Appli
                 }
             }
             pool.sort_by(|a, b| a.id.cmp(&b.id));
-            for g in counted {
-                for _ in 0..g.count.unwrap_or(1) {
+            let makers = makers(&counted);
+            // The one group of the whole number, when the storeys are parts of it: what it
+            // says holds for every room, what a storey says for its own.
+            let plain: Vec<&RoomSaid> = counted.iter().copied().filter(|g| is_plain(g)).collect();
+            let whole = (parts(&counted) && plain.len() == 1).then(|| plain[0]);
+            for (g, n) in makers {
+                for _ in 0..n {
                     let at = pool
                         .iter()
                         .position(|r| g.floor.is_some() && on_floor(r, g.floor))
@@ -696,20 +789,73 @@ fn program(p: &mut Project, f: &BriefFacts, op: u64, lang: Lang, out: &mut Appli
                         Some(i) => pool.remove(i),
                         None => fresh(SpcId::new(next(p, "spc")), k),
                     };
-                    lay(&mut r, g, op);
-                    if g.ensuite == Some(true) {
-                        ensuite.push(r.id.clone());
+                    let said = whole.filter(|w| !std::ptr::eq(*w, g));
+                    for g in said.into_iter().chain([g]) {
+                        lay(&mut r, g, op);
+                        if g.ensuite == Some(true) && !ensuite.contains(&r.id) {
+                            ensuite.push(r.id.clone());
+                        }
                     }
                     p.brief.program.push(r);
                 }
             }
         }
-        // Words about rooms of the kind without how many: on those of the name, else of
-        // the storey, else on all of them; one is added when there are none.
+        // Words about rooms of the kind without how many, in the order of the reply. A part
+        // of those counted (`of_them`) takes so many rooms: of its name or storey first, then
+        // ones nothing marks, never one another part of the reply took. Words without a
+        // number go on the rooms of the name, else of the storey, else on all of them; one
+        // is added when there are none.
+        let mut taken: Vec<SpcId> = Vec::new();
         for g in f.rooms.iter().filter(|g| g.kind == k && g.count.is_none()) {
             let of_kind: Vec<usize> = (0..p.brief.program.len())
                 .filter(|&i| p.brief.program[i].kind == k)
                 .collect();
+            let fits = |i: usize| {
+                let r = &p.brief.program[i];
+                match (&g.name, g.floor) {
+                    (Some(n), _) => named(r, n),
+                    (None, Some(_)) => on_floor(r, g.floor),
+                    (None, None) => false,
+                }
+            };
+            let free = |i: &usize| {
+                let r = &p.brief.program[*i];
+                r.name.is_empty() || defaulted(r.kind, &r.name)
+            };
+            if let Some(n) = g.of_them {
+                let rank = |i: usize| {
+                    let r = &p.brief.program[i];
+                    if fits(i) {
+                        0
+                    } else if free(&i) && matches!(r.level, ProgramLevel::Any(_)) {
+                        1
+                    } else if free(&i) {
+                        2
+                    } else {
+                        3
+                    }
+                };
+                let mut order: Vec<usize> = of_kind
+                    .iter()
+                    .copied()
+                    .filter(|&i| !taken.contains(&p.brief.program[i].id))
+                    .collect();
+                order.sort_by_key(|&i| rank(i));
+                let mut targets: Vec<usize> = order.into_iter().take(usize::from(n)).collect();
+                while targets.len() < usize::from(n) {
+                    let id = SpcId::new(next(p, "spc"));
+                    p.brief.program.push(fresh(id, k));
+                    targets.push(p.brief.program.len() - 1);
+                }
+                for i in targets {
+                    lay(&mut p.brief.program[i], g, op);
+                    taken.push(p.brief.program[i].id.clone());
+                    if g.ensuite == Some(true) {
+                        ensuite.push(p.brief.program[i].id.clone());
+                    }
+                }
+                continue;
+            }
             let by_name: Vec<usize> = g.name.as_deref().map_or_else(Vec::new, |n| {
                 of_kind
                     .iter()
@@ -722,10 +868,6 @@ fn program(p: &mut Project, f: &BriefFacts, op: u64, lang: Lang, out: &mut Appli
                 .copied()
                 .filter(|&i| g.floor.is_some() && on_floor(&p.brief.program[i], g.floor))
                 .collect();
-            let free = |i: &usize| {
-                let r = &p.brief.program[*i];
-                r.name.is_empty() || defaulted(r.kind, &r.name)
-            };
             let targets: Vec<usize> = if !by_name.is_empty() {
                 by_name
             } else if !by_floor.is_empty() {
@@ -768,7 +910,9 @@ fn program(p: &mut Project, f: &BriefFacts, op: u64, lang: Lang, out: &mut Appli
 }
 
 /// Each bathroom said to belong to a bedroom and not yet belonging to one gets a bedroom
-/// without one, of its storey first, in id order.
+/// without one: of its storey first, and among them one the user named (a master bedroom
+/// is the one with its own bathroom), else the first. A bathroom of no storey goes on the
+/// storey of its bedroom: its door opens from it.
 fn ensuites(p: &mut Project, baths: &[SpcId], out: &mut Applied) {
     for b in baths {
         let Some(bath) = p.brief.program.iter().find(|r| r.id == *b) else {
@@ -790,15 +934,22 @@ fn ensuites(p: &mut Project, baths: &[SpcId], out: &mut Applied) {
             .iter()
             .filter(|r| r.kind == RoomKind::Bedroom && !taken.contains(&r.id))
             .collect();
+        let same = |r: &&&ProgramRoom| matches!(level, ProgramLevel::Index(_)) && r.level == level;
+        let own = |r: &&&ProgramRoom| !r.name.is_empty() && !defaulted(r.kind, &r.name);
         let pick = free
             .iter()
-            .find(|r| matches!(level, ProgramLevel::Index(_)) && r.level == level)
+            .find(|r| same(r) && own(r))
+            .or_else(|| free.iter().find(same))
+            .or_else(|| free.iter().find(own))
             .or_else(|| free.first())
-            .map(|r| r.id.clone());
+            .map(|r| (r.id.clone(), r.level.clone()));
         match pick {
-            Some(bed) => {
+            Some((bed, storey)) => {
                 if let Some(r) = p.brief.program.iter_mut().find(|r| r.id == *b) {
                     r.ensuite_of = Some(bed);
+                    if matches!(r.level, ProgramLevel::Any(_)) {
+                        r.level = storey;
+                    }
                 }
             }
             None => out
@@ -871,6 +1022,7 @@ mod tests {
         RoomSaid {
             kind,
             count: Some(count),
+            of_them: None,
             name: None,
             floor: None,
             area_m2: None,
@@ -1314,5 +1466,229 @@ mod tests {
             .push(Said::new("a wine cellar".to_string(), "a wine cellar"));
         apply(&mut p, &f, 4, Lang::En).unwrap();
         assert_eq!(p.meta.schema_version.to_string(), SCHEMA_VERSION);
+    }
+
+    /// The rooms of the owner's description of 18 December as the model read them with the
+    /// template of version 6: three rooms in all, then two of them upstairs and one
+    /// downstairs, each a group with its count. Storeys under a whole number are its parts:
+    /// three bedrooms, not six (PR 3.12).
+    #[test]
+    fn storeys_under_a_whole_number_are_its_parts() {
+        let mut p = project();
+        let mut f = BriefFacts::default();
+        let at_least = |kind, area, quote| RoomSaid {
+            area_m2: Some(area),
+            area_bound: Some(AreaBound::AtLeast),
+            ..about(kind, quote)
+        };
+        f.rooms.push(group(RoomKind::Bedroom, 3, "with 3 rooms"));
+        f.rooms.push(RoomSaid {
+            ensuite: Some(true),
+            ..group(RoomKind::Bathroom, 3, "each room its own bathroom")
+        });
+        f.rooms.push(RoomSaid {
+            floor: Some(2),
+            ..group(RoomKind::Bedroom, 2, "two rooms upstairs")
+        });
+        f.rooms.push(RoomSaid {
+            double_height: Some(true),
+            ..about(RoomKind::Living, "a second light")
+        });
+        f.rooms.push(RoomSaid {
+            floor: Some(1),
+            ..group(RoomKind::Bedroom, 1, "the other room downstairs")
+        });
+        f.rooms.push(RoomSaid {
+            floor: Some(1),
+            ensuite: Some(true),
+            ..about(RoomKind::Bathroom, "its bathroom has two doors")
+        });
+        f.rooms.push(at_least(
+            RoomKind::Bathroom,
+            10.0,
+            "bathrooms of at least 10",
+        ));
+        f.rooms
+            .push(at_least(RoomKind::Bedroom, 25.0, "rooms of at least 25"));
+        f.rooms.push(RoomSaid {
+            floor: Some(1),
+            ..at_least(RoomKind::Kitchen, 20.0, "a kitchen downstairs")
+        });
+        f.rooms.push(RoomSaid {
+            floor: Some(1),
+            daylight: Some(false),
+            ..about(
+                RoomKind::Bathroom,
+                "the bathroom downstairs without windows",
+            )
+        });
+        f.links.push(LinkSaid {
+            a_floor: Some(1),
+            ..link(
+                RoomKind::Bathroom,
+                RoomKind::Living,
+                AdjacencyRule::Must,
+                None,
+            )
+        });
+        f.links.push(LinkSaid {
+            a_floor: Some(1),
+            ..link(
+                RoomKind::Kitchen,
+                RoomKind::Bedroom,
+                AdjacencyRule::Avoid,
+                Some(1),
+            )
+        });
+        apply(&mut p, &f, 1, Lang::En).unwrap();
+        let of = |k: RoomKind| -> Vec<&ProgramRoom> {
+            p.brief.program.iter().filter(|r| r.kind == k).collect()
+        };
+        let bedrooms = of(RoomKind::Bedroom);
+        let storeys: Vec<&ProgramLevel> = bedrooms.iter().map(|r| &r.level).collect();
+        assert_eq!(storeys, [&floor(2), &floor(2), &floor(1)]);
+        assert!(bedrooms.iter().all(|r| r.area_m2.value.min.0 == 25.0));
+        let baths = of(RoomKind::Bathroom);
+        assert_eq!(baths.len(), 3);
+        assert!(baths.iter().all(|r| r.area_m2.value.min.0 == 10.0));
+        // Every bathroom belongs to a bedroom of its storey, one bedroom each.
+        let mut owners: Vec<&str> = Vec::new();
+        for b in &baths {
+            let bed = room(&p, b.ensuite_of.as_ref().unwrap().as_str());
+            assert_eq!(bed.level, b.level, "{}", b.id.as_str());
+            owners.push(bed.id.as_str());
+        }
+        owners.sort_unstable();
+        owners.dedup();
+        assert_eq!(owners.len(), 3);
+        // The bathroom downstairs: no windows, a door to the living room.
+        let down: Vec<&&ProgramRoom> = baths.iter().filter(|r| r.level == floor(1)).collect();
+        assert_eq!(down.len(), 1);
+        assert!(!down[0].daylight.as_ref().unwrap().value);
+        let living = of(RoomKind::Living)[0];
+        assert!(living.double_height.as_ref().unwrap().value);
+        assert_eq!(down[0].adjacent[0].to, living.id);
+        // The kitchen keeps apart from the bedroom downstairs only.
+        let kitchen = of(RoomKind::Kitchen)[0];
+        let apart: Vec<&str> = kitchen.adjacent.iter().map(|a| a.to.as_str()).collect();
+        assert_eq!(apart, [bedrooms[2].id.as_str()]);
+        // Storeys holding more than the whole number: a conflict.
+        let mut f = BriefFacts::default();
+        f.rooms.push(group(RoomKind::Bedroom, 3, "three bedrooms"));
+        for fl in [1, 2] {
+            f.rooms.push(RoomSaid {
+                floor: Some(fl),
+                ..group(RoomKind::Bedroom, 2, "two")
+            });
+        }
+        assert_eq!(apply(&mut p, &f, 2, Lang::En).unwrap_err().field, "rooms");
+    }
+
+    /// `of_them` speaks of so many of the rooms counted: one of three bedrooms is the
+    /// nursery, one of the rooms upstairs and the other one are two rooms; a named group
+    /// with a count adds its rooms; an ensuite bathroom goes to the master bedroom and its
+    /// storey (PR 3.12).
+    #[test]
+    fn of_them_speaks_of_rooms_already_counted() {
+        let mut p = project();
+        let part = |n: u8, quote| RoomSaid {
+            of_them: Some(n),
+            ..about(RoomKind::Bedroom, quote)
+        };
+        let mut f = BriefFacts::default();
+        f.rooms.push(group(RoomKind::Bedroom, 3, "three bedrooms"));
+        f.rooms.push(RoomSaid {
+            name: Some("Nursery".into()),
+            ..part(1, "one of them a nursery")
+        });
+        f.rooms.push(RoomSaid {
+            floor: Some(2),
+            ..part(2, "two of them upstairs")
+        });
+        apply(&mut p, &f, 1, Lang::En).unwrap();
+        let names: Vec<(&str, &ProgramLevel)> = p
+            .brief
+            .program
+            .iter()
+            .filter(|r| r.kind == RoomKind::Bedroom)
+            .map(|r| (r.name.as_str(), &r.level))
+            .collect();
+        assert_eq!(names.len(), 3, "{names:?}");
+        assert_eq!(names[0].0, "Nursery");
+        // The two upstairs are not the nursery: rooms nothing marks go first.
+        assert_eq!(*names[0].1, ProgramLevel::Any(AnyLevel::Any));
+        assert_eq!((names[1].1, names[2].1), (&floor(2), &floor(2)));
+        // One of the rooms upstairs has windows to the floor, the other one a view: two
+        // rooms, not the same one twice.
+        let mut f = BriefFacts::default();
+        for (q, share) in [("one of the rooms upstairs", 0.5), ("the other one", 0.7)] {
+            let mut g = RoomSaid {
+                floor: Some(2),
+                ..part(1, q)
+            };
+            g.glazing = Some(GlazingSaid {
+                share: Some(share),
+                to_floor: None,
+                operation: None,
+                side: None,
+                source: Quote::new(q),
+            });
+            f.rooms.push(g);
+        }
+        apply(&mut p, &f, 2, Lang::En).unwrap();
+        let shares: Vec<Option<f64>> = p
+            .brief
+            .program
+            .iter()
+            .filter(|r| r.kind == RoomKind::Bedroom)
+            .map(|r| r.glazing.as_ref().and_then(|g| g.value.share.map(|s| s.0)))
+            .collect();
+        assert_eq!(shares, [None, Some(0.5), Some(0.7)]);
+        // Two bedrooms and a nursery, each with a count: three.
+        let mut p = project();
+        let mut f = BriefFacts::default();
+        f.rooms.push(group(RoomKind::Bedroom, 2, "two bedrooms"));
+        f.rooms.push(RoomSaid {
+            name: Some("Nursery".into()),
+            ..group(RoomKind::Bedroom, 1, "and a nursery")
+        });
+        apply(&mut p, &f, 1, Lang::En).unwrap();
+        let beds = p
+            .brief
+            .program
+            .iter()
+            .filter(|r| r.kind == RoomKind::Bedroom);
+        assert_eq!(beds.count(), 3);
+        // The ensuite of a master bedroom.
+        let mut p = project();
+        let mut f = BriefFacts::default();
+        f.rooms.push(RoomSaid {
+            floor: Some(2),
+            ..group(RoomKind::Bedroom, 2, "upstairs two bedrooms")
+        });
+        f.rooms.push(RoomSaid {
+            floor: Some(2),
+            name: Some("Master bedroom".into()),
+            ..group(RoomKind::Bedroom, 1, "the master bedroom")
+        });
+        f.rooms.push(group(RoomKind::Bathroom, 2, "two bathrooms"));
+        f.rooms.push(RoomSaid {
+            of_them: Some(1),
+            ensuite: Some(true),
+            ..about(RoomKind::Bathroom, "one of them an ensuite")
+        });
+        apply(&mut p, &f, 1, Lang::En).unwrap();
+        let baths: Vec<&ProgramRoom> = p
+            .brief
+            .program
+            .iter()
+            .filter(|r| r.kind == RoomKind::Bathroom)
+            .collect();
+        assert_eq!(baths.len(), 2);
+        let ensuite: Vec<&&ProgramRoom> = baths.iter().filter(|r| r.ensuite_of.is_some()).collect();
+        assert_eq!(ensuite.len(), 1);
+        let master = room(&p, ensuite[0].ensuite_of.as_ref().unwrap().as_str());
+        assert_eq!(master.name, "Master bedroom");
+        assert_eq!(ensuite[0].level, floor(2));
     }
 }

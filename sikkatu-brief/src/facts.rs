@@ -8,9 +8,10 @@
 //! A field that the user can state once is a list of statements all the same: two
 //! different values of one field in one text are a contradiction Rust finds
 //! (`brief-conflict`), not one the model settles. Rooms are groups (`count` rooms of one
-//! kind with what is said about them); the groups of one kind add up. A group without
-//! `count` speaks of rooms of its kind the brief already has (PR 3.12): what it says is
-//! laid on them, the rest of them stays.
+//! kind with what is said about them); the groups of one kind add up. A group with
+//! `of_them` speaks of so many of the rooms of its kind already counted, and one with
+//! neither of rooms of its kind the brief already has (PR 3.12): what it says is laid on
+//! them, the rest of them stays.
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -189,6 +190,11 @@ pub struct RoomSaid {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(range(min = 1, max = 10))]
     pub count: Option<u8>,
+    /// How many of the rooms of the kind already counted the words speak of ("two of them
+    /// upstairs", "one of them a nursery"), instead of `count`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 1, max = 10))]
+    pub of_them: Option<u8>,
     /// The name the user gives, when it says more than the kind (a nursery, a master bedroom).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,

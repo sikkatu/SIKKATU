@@ -24,3 +24,32 @@ fn briefs_read_from_their_records_give_their_files() {
         }
     }
 }
+
+/// The measure of `llm-eval` takes the facts, not the ids a reader gave the rooms nor the
+/// room a link is written on (PR 3.12): the hand answer of b10 and the owner's model read
+/// "three bedrooms, one of them a nursery" with the nursery first and last.
+#[test]
+fn the_measure_takes_facts_not_ids() {
+    use serde_json::json;
+    let room = |id: &str, name: &str, adjacent: serde_json::Value| {
+        json!({"id": id, "kind": "bedroom", "name": name, "adjacent": adjacent,
+               "area_m2": {"source": {"kind": "default"}, "value": {"target": 14}}})
+    };
+    let link =
+        |to: &str| json!([{"to": to, "rel": "must", "source": {"kind": "user", "quote": "x"}}]);
+    let one = json!({"site": {}, "brief": {"program": [
+        room("spc-1", "Bedroom", link("spc-2")),
+        room("spc-2", "Nursery", json!([]))]}});
+    let two = json!({"site": {}, "brief": {"program": [
+        room("spc-1", "Nursery", link("spc-2")),
+        room("spc-2", "Bedroom", json!([]))]}});
+    assert_eq!(facts_only(&one), facts_only(&two));
+    let three = json!({"site": {}, "brief": {"program": [
+        room("spc-1", "Nursery", json!([])),
+        room("spc-2", "Bedroom", json!([]))]}});
+    assert_ne!(facts_only(&one), facts_only(&three));
+    assert_eq!(
+        xtask::brief::agreement(&facts_only(&one), &facts_only(&two)),
+        1.0
+    );
+}

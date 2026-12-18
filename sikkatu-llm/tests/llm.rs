@@ -614,6 +614,37 @@ fn live_bodies_follow_the_profile() {
         .complete(&request(1, WORDS))
         .unwrap();
     assert_eq!(body_of(&server, 1)["temperature"], 0.0);
+    // The token limit of the profile in place of that of the request (PR 3.12), and an
+    // answer cut off at it says that limit.
+    let server = Server::start(vec![
+        openai(&good()),
+        anthropic_stopped(r#"{"facts": [{"field": "levels_count", "va"#, "max_tokens"),
+    ]);
+    let root = with_profile(
+        &d.path().join("e5"),
+        "openai-compatible",
+        &format!("{}/v1", server.url()),
+        json!({"max_tokens": 32000}),
+    );
+    LlmClient::new(Mode::Live, &root)
+        .unwrap()
+        .complete(&request(1, WORDS))
+        .unwrap();
+    assert_eq!(body_of(&server, 0)["max_tokens"], 32000);
+    let root = with_profile(
+        &d.path().join("e6"),
+        "anthropic",
+        &server.url(),
+        json!({"max_tokens": 32000}),
+    );
+    match LlmClient::new(Mode::Live, &root)
+        .unwrap()
+        .structured::<Answer>(request(1, WORDS), &quotes)
+    {
+        Err(LlmError::Truncated { max_tokens, .. }) => assert_eq!(max_tokens, 32000),
+        other => panic!("{other:?}"),
+    }
+    assert_eq!(body_of(&server, 1)["max_tokens"], 32000);
     // A schema with a free object cannot be forced on anthropic: it goes without
     // output_config and the answer is checked all the same.
     #[derive(Debug, Deserialize, JsonSchema)]
