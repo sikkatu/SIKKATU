@@ -8,6 +8,7 @@
 //! budget. Every statement quotes the words it was read from, exactly as they stand in
 //! the text. What it does not read is left to the model or the agent, never guessed.
 
+use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
 use serde::Deserialize;
@@ -57,6 +58,7 @@ struct Words {
     thousands: Vec<String>,
     confirm_no: ConfirmNo,
     refuse: Refuse,
+    kind_names: BTreeMap<String, Vec<String>>,
 }
 
 /// A unit of area other than the square metre: its words (all whole but the last, which
@@ -83,6 +85,47 @@ struct ConfirmNo {
     first: Vec<String>,
     any: Vec<String>,
     except: Vec<String>,
+}
+
+/// Whether `name` names the whole kind `k` rather than a room of it ("living rooms" said of
+/// bedrooms, "bathrooms"), in any form: such a name is no name, and the rooms get the
+/// name of their kind, numbered (PR 3.12).
+pub fn names_its_kind(k: RoomKind, name: &str) -> bool {
+    let n = fold(name.trim());
+    words()
+        .kind_names
+        .get(&crate::data::kind_key(k))
+        .is_some_and(|list| list.iter().any(|w| fold(w) == n))
+}
+
+/// Whether `reply` says nothing but yes or no ("Yes, now it is all right", "No, not
+/// so"): every word of it a word of agreement or courtesy (`filler`) or a word of a plain
+/// "no" (`confirm_no`). Such a reply to a summary names no fact of the house, so the
+/// dialogue does not read it into the brief (PR 3.12): a "no" written as a note, or a
+/// "yes" read again, would change the summary the user is saying yes to.
+pub fn only_yes_or_no(reply: &str) -> bool {
+    let ws = words();
+    let text = fold(reply.trim());
+    let flat: Vec<&str> = text
+        .split(|ch: char| !(ch.is_alphanumeric() || ch == '\''))
+        .filter(|w| !w.is_empty())
+        .collect();
+    let no: Vec<String> = ws
+        .confirm_no
+        .first
+        .iter()
+        .chain(&ws.confirm_no.any)
+        .flat_map(|p| {
+            fold(p)
+                .split_whitespace()
+                .map(str::to_string)
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    !flat.is_empty()
+        && flat
+            .iter()
+            .all(|w| ws.filler.iter().any(|f| fold(f) == *w) || no.iter().any(|n| n == w))
 }
 
 /// The words that make `reply` an explicit "no" to the summary of a brief: its first word
@@ -1441,6 +1484,29 @@ mod beside {
     use super::*;
     use crate::apply::{apply, Lang};
     use sikkatu_model::{Project, Timestamp, Title, Uuid};
+
+    /// A reply of nothing but yes or no names no fact; one with a fact does (PR 3.12).
+    #[test]
+    fn only_yes_or_no_says_nothing_of_the_house() {
+        for yes in [
+            "\u{0414}\u{0430}, \u{0442}\u{0435}\u{043f}\u{0435}\u{0440}\u{044c} \u{0432}\u{0441}\u{0451} \u{0432}\u{0435}\u{0440}\u{043d}\u{043e}.",
+            "\u{041d}\u{0435}\u{0442}, \u{043d}\u{0435} \u{0442}\u{0430}\u{043a}.",
+            "Yes, that's right",
+            "No, not quite.",
+            "S\u{00ed}, est\u{00e1} bien",
+        ] {
+            assert!(only_yes_or_no(yes), "{yes}");
+        }
+        for fact in [
+            "\u{041d}\u{0435}\u{0442}, \u{043a}\u{0443}\u{0445}\u{043d}\u{044f} 25 \u{043c}\u{00b2}",
+            "Yes, and a garage",
+            "No garage",
+            "",
+            "3",
+        ] {
+            assert!(!only_yes_or_no(fact), "{fact}");
+        }
+    }
 
     /// The owner's description reads without a model too: the area of the kitchen in a
     /// sentence about the kitchen is the kitchen's, not a second area of the house that

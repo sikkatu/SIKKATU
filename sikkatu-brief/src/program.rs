@@ -348,7 +348,9 @@ fn is_default_bathroom_like(r: &ProgramRoom) -> bool {
 }
 
 /// Whether a guest has a bathroom: one that belongs to no bedroom, or opens to the living
-/// room, the hall or a corridor; or a toilet.
+/// room, the hall or a corridor; or a toilet. Not one the architect added: the guest
+/// toilet it adds would else take itself away at the next reading, and come back at the
+/// one after (PR 3.12).
 fn guests_have_one(p: &Project) -> bool {
     let common = |id: &SpcId| {
         p.brief.program.iter().any(|r| {
@@ -359,7 +361,7 @@ fn guests_have_one(p: &Project) -> bool {
                 )
         })
     };
-    p.brief.program.iter().any(|r| {
+    p.brief.program.iter().filter(|r| !is_assumed(r)).any(|r| {
         r.kind == RoomKind::Toilet
             || (r.kind == RoomKind::Bathroom
                 && (r.ensuite_of.is_none()

@@ -9,7 +9,8 @@ Source: the dialogue of the brief b10 (its six replies as the client said them),
 - `cNN.in`: the replies of the user, separated by a line `---`.
 - `cNN.hand.json`: the answers of a model written by hand, in the order they are asked
   for: the reading of each reply of the brief by `brief.parse` (for c01 those of
-  `tests/briefs/b10.hand.json`, then an empty one for the confirmation) and the steps of
+  `tests/briefs/b10.hand.json`; a plain yes or no to the summary is read by no model
+  since PR 3.12, so it has none) and the steps of
   the agent (`AgentStep` of `sikkatu-agent`: `say`, `calls`, `show`).
   `cargo xtask chat-golden --hand` turns them into `cNN.replay.json` through a stand-in
   profile on the machine (`model`: `hand`), so the requests and keys are those of the

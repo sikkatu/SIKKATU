@@ -5,7 +5,9 @@
 //!
 //! `brief.parse {text, asked?, facts?}` reads one reply of the user: `facts` of an outside
 //! agent when given (the model of Sikkatu is not called), else the model of the call, else
-//! (`--llm off`) the fallback reading of simple briefs. `asked` is what the dialogue told
+//! (`--llm off`) the fallback reading of simple briefs; a plain yes or no ("Yes, now it is
+//! all right", "No, not so") is read by none and states nothing (PR 3.12), and a reading
+//! that states nothing leaves the brief as it is. `asked` is what the dialogue told
 //! the user before the reply (PR 3.11): the model reads a short answer ("three") with the
 //! question it answers; it is never a fact itself. Words that only say again what the
 //! brief says (`said_again`) leave it as it was, so a "yes" to its summary does not make
@@ -223,6 +225,11 @@ fn brief_parse(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, 
                     .data("problems", json!(problems)));
             }
             (f, "agent")
+        }
+        // A plain yes or no names no fact of the house: the model is not asked, so it
+        // cannot write the "no" as a note (PR 3.12).
+        None if sikkatu_brief::fallback::only_yes_or_no(text) => {
+            (BriefFacts::default(), "fallback")
         }
         None => match ctx.llm.mode() {
             LlmMode::Off => {

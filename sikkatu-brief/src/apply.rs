@@ -206,8 +206,19 @@ fn assumption_value(a: &Assumption) -> Value {
     json!({"id": a.id.as_str(), "text": a.text, "impact": a.impact})
 }
 
-/// Applies the statements of one reply (journal line `op`) to the model.
+/// Applies the statements of one reply (journal line `op`) to the model. A name that
+/// names the whole kind of its group ("living rooms" said of bedrooms) is no name (PR 3.12).
 pub fn apply(p: &mut Project, f: &BriefFacts, op: u64, lang: Lang) -> Result<Applied, Conflict> {
+    let mut named = f.clone();
+    for g in &mut named.rooms {
+        if g.name
+            .as_deref()
+            .is_some_and(|n| crate::fallback::names_its_kind(g.kind, n))
+        {
+            g.name = None;
+        }
+    }
+    let f = &named;
     let levels = one("levels_count", &f.levels_count)?;
     let entry = one("entry_side", &f.entry_side)?;
     let plot = one("plot", &f.plot)?;
@@ -1077,21 +1088,52 @@ fn ensuites(
     }
 }
 
+/// The rooms of kind `k` of storey `floor`, or, when none is there and the brief has one
+/// room of the kind with no storey yet, that one: it goes on the storey the words name
+/// ("a door from the bathroom downstairs to the gallery downstairs" puts the living room
+/// downstairs, PR 3.12).
+fn of_floor(p: &mut Project, k: RoomKind, floor: Option<u8>) -> Vec<usize> {
+    let on: Vec<usize> = (0..p.brief.program.len())
+        .filter(|&i| p.brief.program[i].kind == k && on_floor(&p.brief.program[i], floor))
+        .collect();
+    let Some(n) = floor.filter(|_| on.is_empty()) else {
+        return on;
+    };
+    let all: Vec<usize> = (0..p.brief.program.len())
+        .filter(|&i| p.brief.program[i].kind == k)
+        .collect();
+    match all.as_slice() {
+        [i] if matches!(p.brief.program[*i].level, ProgramLevel::Any(_)) => {
+            p.brief.program[*i].level = ProgramLevel::Index(n.saturating_sub(1));
+            vec![*i]
+        }
+        _ => Vec::new(),
+    }
+}
+
 /// Rooms of kind `a` (of storey `a_floor` when given) get their link to rooms of kind `b`
 /// (of storey `b_floor`): to every one of them when apart, else to the one on their own
 /// storey, else the first.
 fn links(p: &mut Project, f: &BriefFacts, op: u64, out: &mut Applied) {
     for l in &f.links {
-        let tos: Vec<(SpcId, ProgramLevel)> = p
-            .brief
-            .program
-            .iter()
-            .filter(|r| r.kind == l.b && on_floor(r, l.b_floor))
-            .map(|r| (r.id.clone(), r.level.clone()))
-            .collect();
-        let froms: Vec<usize> = (0..p.brief.program.len())
-            .filter(|&i| p.brief.program[i].kind == l.a && on_floor(&p.brief.program[i], l.a_floor))
-            .collect();
+        let tos: Vec<(SpcId, ProgramLevel)> = if l.a == l.b {
+            Vec::new()
+        } else {
+            of_floor(p, l.b, l.b_floor)
+                .into_iter()
+                .map(|i| {
+                    (
+                        p.brief.program[i].id.clone(),
+                        p.brief.program[i].level.clone(),
+                    )
+                })
+                .collect()
+        };
+        let froms: Vec<usize> = if tos.is_empty() {
+            Vec::new()
+        } else {
+            of_floor(p, l.a, l.a_floor)
+        };
         if tos.is_empty() || froms.is_empty() || l.a == l.b {
             out.not_placed.push(format!(
                 "link {}-{}: \u{00ab}{}\u{00bb}",
@@ -2017,8 +2059,9 @@ mod tests {
     /// The owner's description as his model read it with the template of version 7: the
     /// bedrooms named by the owner's word for them, "each with its own bathroom", two of
     /// them upstairs, the other downstairs, and then "the other room upstairs" with its
-    /// window. Three bedrooms numbered within their name, the window on one of those
-    /// upstairs, no bedroom belonging to a bedroom (PR 3.12).
+    /// window. Three bedrooms numbered (the owner's word names the kind, so they keep its
+    /// name), the window on one of those upstairs, no bedroom belonging to a bedroom
+    /// (PR 3.12).
     #[test]
     fn the_owners_answer_of_template_7() {
         let mut p = project();
@@ -2061,7 +2104,7 @@ mod tests {
             .filter(|r| r.kind == RoomKind::Bedroom)
             .collect();
         let names: Vec<&str> = beds.iter().map(|r| r.name.as_str()).collect();
-        assert_eq!(names, ["Room 1", "Room 2", "Room 3"]);
+        assert_eq!(names, ["Bedroom 1", "Bedroom 2", "Bedroom 3"]);
         let levels: Vec<&ProgramLevel> = beds.iter().map(|r| &r.level).collect();
         assert_eq!(levels, [&floor(2), &floor(2), &floor(1)]);
         let glass: Vec<bool> = beds.iter().map(|r| r.glazing.is_some()).collect();
@@ -2073,6 +2116,139 @@ mod tests {
             .iter()
             .filter(|r| r.kind == RoomKind::Bathroom);
         assert!(baths.clone().count() == 3 && baths.clone().all(|r| r.ensuite_of.is_some()));
+    }
+
+    /// A name that names the whole kind is no name: "living rooms" said of bedrooms (in
+    /// Russian, in the plural as the owner's model wrote it) leaves them Bedroom 1-3; a
+    /// name of a room stays (PR 3.12).
+    #[test]
+    fn a_word_of_the_kind_is_no_name() {
+        let mut p = project();
+        let mut f = BriefFacts::default();
+        let rooms = "\u{0416}\u{0438}\u{043b}\u{044b}\u{0435} \u{043a}\u{043e}\u{043c}\u{043d}\u{0430}\u{0442}\u{044b}";
+        f.rooms.push(RoomSaid {
+            name: Some(rooms.into()),
+            ..group(RoomKind::Bedroom, 3, "3 living rooms")
+        });
+        f.rooms.push(RoomSaid {
+            name: Some("Nursery".into()),
+            ..group(RoomKind::Bedroom, 1, "and a nursery")
+        });
+        apply(&mut p, &f, 1, Lang::En).unwrap();
+        let mut names: Vec<&str> = p
+            .brief
+            .program
+            .iter()
+            .filter(|r| r.kind == RoomKind::Bedroom)
+            .map(|r| r.name.as_str())
+            .collect();
+        names.sort_unstable();
+        assert_eq!(names, ["Bedroom 1", "Bedroom 2", "Bedroom 3", "Nursery"]);
+    }
+
+    /// The live dialogue of 19 December on the owner's description: the door from the
+    /// bathroom downstairs to "the gallery downstairs" finds the living room, which has no
+    /// storey yet, and puts it downstairs; the bathroom that opens to it serves guests, so
+    /// no guest toilet is added; and a reading that says nothing ("yes, all right")
+    /// leaves the brief as it is, every time: the guest toilet the architect added no
+    /// longer took itself away at one reading and came back at the next (PR 3.12).
+    #[test]
+    fn the_brief_stays_as_it_is_when_nothing_is_said() {
+        let mut p = project();
+        let mut f = BriefFacts::default();
+        f.total_area_m2
+            .push(Said::new(500.0, "a house of about 500 square metres"));
+        f.rooms.push(RoomSaid {
+            floor: Some(1),
+            ..group(RoomKind::Bedroom, 1, "the room downstairs")
+        });
+        f.rooms.push(RoomSaid {
+            floor: Some(2),
+            ..group(RoomKind::Bedroom, 2, "two rooms upstairs")
+        });
+        f.rooms.push(RoomSaid {
+            ensuite: Some(true),
+            ..group(RoomKind::Bathroom, 3, "3 bathrooms, each room with its own")
+        });
+        f.rooms.push(RoomSaid {
+            double_height: Some(true),
+            ..about(RoomKind::Living, "a so-called second light")
+        });
+        let door = "its bathroom has two doors, from the room and from the gallery";
+        f.links.push(LinkSaid {
+            a_floor: Some(1),
+            source: Quote::new(door),
+            ..link(
+                RoomKind::Bathroom,
+                RoomKind::Living,
+                AdjacencyRule::Must,
+                Some(1),
+            )
+        });
+        let a = apply(&mut p, &f, 1, Lang::En).unwrap();
+        assert!(a.not_placed.is_empty(), "{:?}", a.not_placed);
+        let living = p
+            .brief
+            .program
+            .iter()
+            .find(|r| r.kind == RoomKind::Living)
+            .unwrap();
+        assert_eq!(living.level, floor(1));
+        let living = living.id.clone();
+        assert!(p
+            .brief
+            .program
+            .iter()
+            .any(|r| r.kind == RoomKind::Bathroom && r.adjacent.iter().any(|l| l.to == living)));
+        assert!(!p.brief.program.iter().any(|r| r.kind == RoomKind::Toilet));
+        // The study refused, a gym and a larger kitchen, then words of nothing.
+        let mut g = BriefFacts::default();
+        g.refused_rooms
+            .push(Said::new(RoomKind::Office, "no study"));
+        g.rooms.push(RoomSaid {
+            name: Some("Gym".into()),
+            ..group(RoomKind::Other, 1, "add a gym")
+        });
+        apply(&mut p, &g, 2, Lang::En).unwrap();
+        let mut k = BriefFacts::default();
+        k.rooms.push(RoomSaid {
+            area_m2: Some(25.0),
+            area_bound: Some(AreaBound::AtLeast),
+            ..about(RoomKind::Kitchen, "a kitchen of at least 25 metres")
+        });
+        apply(&mut p, &k, 3, Lang::En).unwrap();
+        let before = serde_json::to_value(&p.brief).unwrap();
+        for op in 4..8 {
+            apply(&mut p, &BriefFacts::default(), op, Lang::En).unwrap();
+            assert_eq!(
+                serde_json::to_value(&p.brief).unwrap(),
+                before,
+                "reading {op}"
+            );
+        }
+        // Without the door to the gallery every bathroom belongs to a bedroom: the
+        // architect adds a guest toilet, and it stays.
+        let mut q = project();
+        f.links.clear();
+        apply(&mut q, &f, 1, Lang::En).unwrap();
+        let toilets = |q: &Project| {
+            q.brief
+                .program
+                .iter()
+                .filter(|r| r.kind == RoomKind::Toilet)
+                .count()
+        };
+        assert_eq!(toilets(&q), 1);
+        let before = serde_json::to_value(&q.brief).unwrap();
+        for op in 2..6 {
+            apply(&mut q, &BriefFacts::default(), op, Lang::En).unwrap();
+            assert_eq!(toilets(&q), 1, "reading {op}");
+            assert_eq!(
+                serde_json::to_value(&q.brief).unwrap(),
+                before,
+                "reading {op}"
+            );
+        }
     }
 
     /// The owner's model read his description with the template of version 8 (18
