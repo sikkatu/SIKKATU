@@ -998,9 +998,10 @@ fn same_words(a: &str, b: &str) -> bool {
 
 /// Each bathroom said to belong to a bedroom and not yet belonging to one gets a bedroom
 /// without one. First the bathrooms named alone in the words that name a bedroom alone
-/// get that bedroom (the words of the reply, `alone`). Then the others: a bedroom of their
-/// storey first, and among them one the user named (a master bedroom is the one with its
-/// own bathroom), else the first. A bathroom of no storey goes on the storey of its
+/// get that bedroom (the words of the reply, `alone`). Then the others, never with a
+/// bedroom whose words set it apart while another is free ("one of the rooms" and "the
+/// other room"): a bedroom of their storey first, and among them one the user named (a
+/// master bedroom is the one with its own bathroom), else the first. A bathroom of no storey goes on the storey of its
 /// bedroom: its door opens from it.
 fn ensuites(
     p: &mut Project,
@@ -1069,6 +1070,15 @@ fn ensuites(
             .iter()
             .filter(|r| r.kind == RoomKind::Bedroom && !taken.contains(&r.id))
             .collect();
+        // A bedroom whose words set it apart from the bathroom's ("the other room" and
+        // "one of the rooms") is not its pair while another is free (PR 3.12).
+        let apart = |r: &ProgramRoom| {
+            words(&r.id)
+                .iter()
+                .any(|w| words(b).iter().any(|q| crate::fallback::contrast(w, q)))
+        };
+        let near: Vec<&ProgramRoom> = free.iter().copied().filter(|r| !apart(r)).collect();
+        let free = if near.is_empty() { free } else { near };
         let same = |r: &&&ProgramRoom| matches!(level, ProgramLevel::Index(_)) && r.level == level;
         let own = |r: &&&ProgramRoom| !r.name.is_empty() && !defaulted(r.kind, &r.name);
         let pick = free
@@ -2171,6 +2181,44 @@ mod tests {
             .iter()
             .filter(|r| r.kind == RoomKind::Bathroom);
         assert!(baths.clone().count() == 3 && baths.clone().all(|r| r.ensuite_of.is_some()));
+    }
+
+    /// The owner's model read his description in the live dialogue that reached the
+    /// variants (`tests/answers/b20-window-pairs.json`) without the part of "the plain
+    /// bathroom": the bathroom with the window "of one of the rooms" upstairs and "the
+    /// other room" upstairs with its window are set apart by their words, so the two
+    /// windows go to different pairs of a bedroom and its bathroom (PR 3.12).
+    #[test]
+    fn the_other_room_is_not_the_pair_of_one_of_them() {
+        let f: BriefFacts =
+            serde_json::from_str(include_str!("../../tests/answers/b20-window-pairs.json"))
+                .unwrap();
+        let mut p = project();
+        apply(&mut p, &f, 1, Lang::Ru).unwrap();
+        let of = |k: RoomKind| -> Vec<&ProgramRoom> {
+            p.brief.program.iter().filter(|r| r.kind == k).collect()
+        };
+        let lit_bed: Vec<&ProgramRoom> = of(RoomKind::Bedroom)
+            .into_iter()
+            .filter(|r| r.glazing.is_some())
+            .collect();
+        let lit_bath: Vec<&ProgramRoom> = of(RoomKind::Bathroom)
+            .into_iter()
+            .filter(|r| r.glazing.is_some())
+            .collect();
+        assert_eq!((lit_bed.len(), lit_bath.len()), (1, 1));
+        assert_eq!(lit_bed[0].level, floor(2));
+        assert_eq!(lit_bath[0].level, floor(2));
+        let owner = lit_bath[0].ensuite_of.as_ref().unwrap();
+        assert_ne!(owner, &lit_bed[0].id, "the windows are in different pairs");
+        assert_eq!(room(&p, owner.as_str()).level, floor(2));
+        let mut owners: Vec<&SpcId> = of(RoomKind::Bathroom)
+            .into_iter()
+            .filter_map(|b| b.ensuite_of.as_ref())
+            .collect();
+        owners.sort();
+        owners.dedup();
+        assert_eq!(owners.len(), 3, "every bedroom with its own bathroom");
     }
 
     /// The owner's model once read his "3 living rooms" (in Russian, rooms to sleep in)

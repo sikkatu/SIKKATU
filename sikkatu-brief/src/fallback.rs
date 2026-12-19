@@ -61,6 +61,7 @@ struct Words {
     kind_names: BTreeMap<String, Vec<String>>,
     bedroom_words: Vec<String>,
     room_phrases: Vec<RoomPhrase>,
+    contrast: Contrast,
     same_names: Vec<SameName>,
     living_words: Vec<String>,
 }
@@ -81,6 +82,14 @@ struct Unit {
 struct RoomPhrase {
     words: String,
     kind: RoomKind,
+}
+
+/// Words that set two rooms apart (PR 3.12): "the other room" and "one of the rooms".
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Contrast {
+    other: Vec<String>,
+    one_of: Vec<String>,
 }
 
 /// One name in the languages of a brief (PR 3.12).
@@ -141,6 +150,35 @@ pub fn says_bedrooms(quote: &str) -> bool {
     let q = fold(quote);
     ws.bedroom_words.iter().any(|w| q.contains(&fold(w)))
         && !ws.living_words.iter().any(|w| q.contains(&fold(w)))
+}
+
+/// Whether the words `a` and `b` set their rooms apart: one says "the other room" and the
+/// other "one of the rooms" ("the bathroom upstairs of one of the rooms has a window" and
+/// "the other room upstairs, where the bathroom is plain"), so the two are not one pair
+/// of a bedroom and its bathroom (PR 3.12).
+pub fn contrast(a: &str, b: &str) -> bool {
+    let ws = words();
+    let has = |q: &str, list: &[String]| {
+        let q = fold(q);
+        let t: Vec<&str> = q
+            .split(|ch: char| !ch.is_alphanumeric())
+            .filter(|w| !w.is_empty())
+            .collect();
+        list.iter().any(|p| {
+            let p = fold(p);
+            let words: Vec<&str> = p.split_whitespace().collect();
+            (0..t.len()).any(|i| {
+                words.iter().enumerate().all(|(k, w)| {
+                    t.get(i + k).is_some_and(|x| match w.strip_suffix('*') {
+                        Some(stem) => x.starts_with(stem),
+                        None => x == w,
+                    })
+                })
+            })
+        })
+    };
+    let (other, one) = (&ws.contrast.other, &ws.contrast.one_of);
+    (has(a, other) && has(b, one)) || (has(b, other) && has(a, one))
 }
 
 /// Whether `reply` says nothing but yes or no ("Yes, now it is all right", "No, not
