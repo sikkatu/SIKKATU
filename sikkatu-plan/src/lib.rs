@@ -99,7 +99,8 @@ pub struct Candidate {
     pub id: String,
     pub score: f64,
     pub scores: Scores,
-    /// Warnings of the check `plan` (a variant with an error is never given).
+    /// Warnings of the check `plan` (a variant with an error of `plan` is never given)
+    /// and the wishes of the user it leaves undone, `brief-unmet` (PR 3.14).
     pub issues: Vec<Issue>,
     pub explain: String,
     /// The outline by wall axes: x0, y0, x1, y1.
@@ -537,10 +538,13 @@ fn variant(
         .filter(|i| i.severity == Severity::Error)
         .cloned()
         .collect();
-    let warnings: Vec<Issue> = issues
+    // The wishes of the user the variant leaves undone go with it (PR 3.14); they do not
+    // reject it: the generator does not yet steer by them.
+    let mut warnings: Vec<Issue> = issues
         .into_iter()
         .filter(|i| i.severity != Severity::Error)
         .collect();
+    warnings.extend(sikkatu_verify::brief_issues(&q));
     let key = fnv(lay
         .levels
         .iter()
@@ -687,6 +691,10 @@ fn explain(c: &Candidate, levels: usize, w: &Weights) -> String {
     if c.roof_later {
         text.push(' ');
         text.push_str(&t.roof_later);
+    }
+    if let Some(unmet) = sikkatu_verify::brief::unmet_sentence(&c.issues) {
+        text.push(' ');
+        text.push_str(&unmet);
     }
     text
 }

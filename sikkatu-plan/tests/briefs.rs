@@ -81,7 +81,10 @@ fn feasible_briefs_give_variants_the_check_passes() {
                 .filter(|i| i.severity == Severity::Error)
                 .collect();
             assert!(errors.is_empty(), "{name} {}: {errors:?}", c.id);
-            assert_eq!(c.issues, issues, "{name} {}", c.id);
+            // The warnings of the check and the wishes left undone (PR 3.14).
+            let mut all = issues.clone();
+            all.extend(sikkatu_verify::brief_issues(&q));
+            assert_eq!(c.issues, all, "{name} {}", c.id);
             // Every room of the program is there, with the storey the brief names.
             for r in &p.brief.program {
                 let s = c.arch.spaces.iter().find(|s| s.id == r.id).unwrap();

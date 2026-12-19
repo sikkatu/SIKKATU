@@ -151,6 +151,7 @@ codes! {
     OpeningNearNode => "opening-near-node", Plan, Error;
     PlanFootprintMismatch => "plan-footprint-mismatch", Plan, Error;
     ProgramMismatch => "program-mismatch", Plan, Error;
+    BriefUnmet => "brief-unmet", Plan, Error;
     SpanOverLimit => "span-over-limit", Plan, Error;
     PlanNoCandidate => "plan-no-candidate", Plan, Error;
     SketchShiftOver => "sketch-shift-over", Plan, Error;
@@ -399,7 +400,7 @@ mod tests {
             );
             assert_eq!(Code::parse(s), Some(*c));
         }
-        assert_eq!(Code::ALL.len(), 123);
+        assert_eq!(Code::ALL.len(), 124);
         assert_eq!(
             Code::ALL
                 .iter()

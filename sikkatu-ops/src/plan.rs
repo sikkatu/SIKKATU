@@ -739,15 +739,26 @@ fn edit_error(op: &str, e: EditError) -> CallError {
 }
 
 /// The check of the plan judges an edit the way the transaction judges the model: an
-/// error of the plan it did not have before rolls the edit back (`rolled-back`).
+/// error of the plan it did not have before rolls the edit back (`rolled-back`), and so
+/// does a wish of the user's words it leaves undone that was done before (PR 3.14).
 fn plan_guard(op: &str, before: &Project, after: &Project) -> Result<(), CallError> {
-    let key = |i: &Issue| (i.code, i.ids.clone());
+    let key = |i: &Issue| {
+        let wish = i
+            .data
+            .as_ref()
+            .and_then(|d| d.get("requirement"))
+            .and_then(|v| v.as_str())
+            .map(str::to_string);
+        (i.code, i.ids.clone(), wish)
+    };
     let errors = |p: &Project| -> Vec<Issue> {
-        sikkatu_verify::plan_issues(p)
+        let mut v: Vec<Issue> = sikkatu_verify::plan_issues(p)
             .0
             .into_iter()
             .filter(|i| i.severity == Severity::Error)
-            .collect()
+            .collect();
+        v.extend(sikkatu_verify::brief_issues(p));
+        v
     };
     let old: Vec<_> = errors(before).iter().map(key).collect();
     let fresh: Vec<Issue> = errors(after)

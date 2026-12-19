@@ -434,3 +434,112 @@ fn a_repeated_confirmation_keeps_the_brief() {
     );
     assert_eq!(content_hash(&once).unwrap(), content_hash(&twice).unwrap());
 }
+
+/// PR 3.14: a wish of the user's words the plan does is kept by the edits. A bedroom of
+/// b02 is told to look out on the facade its windows face; a swap that takes it where
+/// it has no window on that facade is rolled back with `brief-unmet`, and the model
+/// stays as it was.
+#[test]
+fn an_edit_does_not_undo_a_wish_the_plan_does() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("b02");
+    let run_id = planned(&p, "b02");
+    assert!(apply(&p, &run_id, "c1", None).ok);
+    let mut m = model(&p);
+    // The facade each bedroom's windows face, by the side of its outside walls.
+    let facing = |m: &Project, id: &sikkatu_model::SpcId| -> Vec<sikkatu_model::Facade> {
+        let mut q = m.clone();
+        let all = [
+            sikkatu_model::Facade::N,
+            sikkatu_model::Facade::E,
+            sikkatu_model::Facade::S,
+            sikkatu_model::Facade::W,
+        ];
+        all.into_iter()
+            .filter(|f| {
+                let r = q.brief.program.iter_mut().find(|r| &r.id == id).unwrap();
+                r.glazing = Some(sikkatu_model::Fact::new(
+                    sikkatu_model::Glazing {
+                        share: None,
+                        to_floor: None,
+                        operation: None,
+                        side: Some(*f),
+                    },
+                    sikkatu_model::Source::User {
+                        op: std::num::NonZeroU64::new(1).unwrap(),
+                        quote: "a view to that side".into(),
+                    },
+                ));
+                sikkatu_verify::brief_issues(&q).is_empty()
+            })
+            .collect()
+    };
+    let bedrooms: Vec<sikkatu_model::SpcId> = m
+        .arch
+        .spaces
+        .iter()
+        .filter(|s| s.kind == sikkatu_model::RoomKind::Bedroom)
+        .map(|s| s.id.clone())
+        .collect();
+    let (id, side) = bedrooms
+        .iter()
+        .find_map(|id| facing(&m, id).first().map(|f| (id.clone(), *f)))
+        .expect("a bedroom with a window");
+    let r = m.brief.program.iter_mut().find(|r| r.id == id).unwrap();
+    r.glazing = Some(sikkatu_model::Fact::new(
+        sikkatu_model::Glazing {
+            share: None,
+            to_floor: None,
+            operation: None,
+            side: Some(side),
+        },
+        sikkatu_model::Source::User {
+            op: std::num::NonZeroU64::new(1).unwrap(),
+            quote: "a view to that side".into(),
+        },
+    ));
+    fs::write(p.join("project.json"), m.to_canonical_json().unwrap()).unwrap();
+    let level = m
+        .arch
+        .spaces
+        .iter()
+        .find(|s| s.id == id)
+        .unwrap()
+        .level
+        .clone();
+    let others: Vec<sikkatu_model::SpcId> = m
+        .arch
+        .spaces
+        .iter()
+        .filter(|s| s.level == level && s.id != id && s.kind != sikkatu_model::RoomKind::Stair)
+        .map(|s| s.id.clone())
+        .collect();
+    let mut kept = false;
+    for o in &others {
+        let before = model(&p);
+        let r = run(
+            "arch.swap_rooms",
+            json!({"a": id.as_str(), "b": o.as_str()}),
+            &p,
+            Some("swap"),
+        );
+        if r.ok {
+            // A swap that is made keeps the wish.
+            assert!(sikkatu_verify::brief_issues(&model(&p)).is_empty());
+            continue;
+        }
+        let wishes: Vec<_> = r
+            .error
+            .iter()
+            .flat_map(|e| &e.issues)
+            .filter(|i| i.code == sikkatu_model::Code::BriefUnmet)
+            .collect();
+        if code(&r) == "rolled-back" && !wishes.is_empty() {
+            assert_eq!(wishes[0].ids, [id.to_string()]);
+            assert_eq!(model(&p).arch, before.arch, "the model stays as it was");
+            kept = true;
+            break;
+        }
+    }
+    assert!(kept, "no swap took the bedroom away from its facade");
+}

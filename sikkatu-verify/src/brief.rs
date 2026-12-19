@@ -1,0 +1,1011 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! The check `brief`: what the user asked for in words and the plan does not do
+//! (PR 3.14). A requirement comes from a fact of the brief whose source is the user; each
+//! one the plan does not meet is the error `brief-unmet` with the user's words in
+//! `quote`, so neither `verify.all` nor the dialogue calls such a plan free of errors.
+//!
+//! - The area of the house (`total_area_m2`): within `area_share` of the area named, the
+//!   area of each storey within the inner faces of its outside walls around the rooms
+//!   that are not open (a terrace, a carport), as the area of a house is measured for
+//!   its registration ([`house_area_m2`]).
+//! - No daylight (`daylight: false`): no window or glazed door in the outside walls of
+//!   the room.
+//! - A window down to the floor (`glazing.to_floor`): a window or glazed door with its
+//!   sill at most `floor_sill_mm` above the floor, on the facade the user names when they
+//!   name one (with no window on that facade at all, the facade is the one finding).
+//! - The facade of the windows (`glazing.side`): a window or glazed door of the room on
+//!   that facade. The front is the side of the entrance of the plan (the brief's
+//!   `entry_side` without one); the back is the side opposite.
+//! - A second light (`double_height`): the storey above leaves at least `open_share` of
+//!   the room without a floor, and every stretch where a room of that storey meets the
+//!   opening has a wall at least `railing_mm` high on it, the guard of the gallery
+//!   (SP 55.13330.2016, clause 8.3).
+//! - A `must` link the user named: a door, an open stretch or the stair between the two
+//!   rooms ([`passages`]).
+//! - A living room: when the user has not refused one and the program has none, the plan
+//!   has one all the same.
+//!
+//! The storey of a room and the least area of a room the user names stay with the check
+//! `plan` (`program-mismatch`, `room-area-low`): they are errors there already, the
+//! generator keeps no variant with them and an edit that makes one is rolled back. The
+//! numbers and the words are in `data/brief_check.json`.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::OnceLock;
+
+use serde::Deserialize;
+use serde_json::json;
+use sikkatu_geom::ortho::{is_orthogonal, minus, or, Raster};
+use sikkatu_geom::Poly;
+use sikkatu_model::input::num;
+use sikkatu_model::program::plan_rules;
+use sikkatu_model::units::poly;
+use sikkatu_model::{
+    AdjacencyRule, Code, Facade, Issue, Opening, OpeningKind, Project, RoomKind, Side, Source,
+    Space,
+};
+
+use crate::check::{Check, CheckCtx, CheckReport, Scope};
+use crate::layout::{holds_point, room_sides, wall_line, RoomSide};
+use crate::plan::{fill, glazed, levels_in_order, passages, program_applies, wall_thickness};
+
+/// The id of the check.
+pub const BRIEF: &str = "brief";
+
+#[derive(Deserialize)]
+struct Rules {
+    #[allow(dead_code)]
+    note: String,
+    area_share: f64,
+    floor_sill_mm: i64,
+    open_share: f64,
+    railing_mm: i64,
+    texts: Texts,
+}
+
+#[derive(Deserialize)]
+struct Texts {
+    area: String,
+    area_hint: String,
+    dark: String,
+    dark_hint: String,
+    to_floor: String,
+    to_floor_hint: String,
+    facade: String,
+    facade_hint: String,
+    #[serde(rename = "where")]
+    where_: String,
+    single_storey: String,
+    covered: String,
+    railing: String,
+    double_hint: String,
+    passage: String,
+    passage_hint: String,
+    living: String,
+    living_quote: String,
+    living_hint: String,
+    explain: String,
+    what: BTreeMap<String, String>,
+    facades: BTreeMap<String, String>,
+}
+
+fn rules() -> &'static Rules {
+    static R: OnceLock<Rules> = OnceLock::new();
+    R.get_or_init(|| {
+        serde_json::from_str(include_str!("../../data/brief_check.json"))
+            .expect("data/brief_check.json holds the numbers and the words of the check brief")
+    })
+}
+
+/// The kinds of requirements, in the order of the explanation of a variant.
+const KINDS: [&str; 7] = [
+    "area",
+    "dark",
+    "to_floor",
+    "facade",
+    "double_height",
+    "passage",
+    "living",
+];
+
+/// The words of the user behind a fact.
+fn said(s: &Source) -> Option<&str> {
+    match s {
+        Source::User { quote, .. } => Some(quote.as_str()),
+        _ => None,
+    }
+}
+
+fn unmet(kind: &str, ids: Vec<String>, quote: &str, detail: String, hint: &str) -> Issue {
+    Issue::new(
+        Code::BriefUnmet,
+        ids,
+        &[
+            ("quote", quote.to_string()),
+            ("detail", detail),
+            ("hint", hint.to_string()),
+        ],
+    )
+    .with_data("requirement", json!(kind))
+    .with_data("quote", json!(quote))
+}
+
+/// The side an outside wall of a room faces: away from the room.
+fn facing(sd: &RoomSide) -> Side {
+    match (sd.along_x, sd.inside_high) {
+        (true, true) => Side::S,
+        (true, false) => Side::N,
+        (false, true) => Side::W,
+        (false, false) => Side::E,
+    }
+}
+
+fn opposite(s: Side) -> Side {
+    match s {
+        Side::N => Side::S,
+        Side::S => Side::N,
+        Side::E => Side::W,
+        Side::W => Side::E,
+    }
+}
+
+fn side_key(s: Side) -> &'static str {
+    match s {
+        Side::N => "N",
+        Side::E => "E",
+        Side::S => "S",
+        Side::W => "W",
+    }
+}
+
+/// The openings in the outside walls of `s` and the side each faces.
+fn outer_openings<'a>(p: &'a Project, s: &Space) -> Vec<(&'a Opening, Side)> {
+    let sides = room_sides(&s.contour);
+    let mut out = Vec::new();
+    for o in &p.arch.openings {
+        let Some(w) = p
+            .arch
+            .walls
+            .iter()
+            .find(|w| w.id == o.host && w.level == s.level && w.external)
+        else {
+            continue;
+        };
+        let Some(l) = wall_line(w) else { continue };
+        let (a, b) = l.span_of(o);
+        if let Some(sd) = sides
+            .iter()
+            .find(|sd| sd.along_x == l.along_x && sd.pos == l.pos && sd.lo <= a && b <= sd.hi)
+        {
+            out.push((o, facing(sd)));
+        }
+    }
+    out
+}
+
+/// The side of the entrance: the door in an outside wall of the lowest storey into a
+/// hall, a corridor, a living or a dining room before any other (a glazed door opens
+/// onto a terrace, not into the house), else the side the brief names.
+pub fn front(p: &Project) -> Option<Side> {
+    let lowest = levels_in_order(p).first().map(|l| l.id.clone());
+    let order = [
+        RoomKind::Hall,
+        RoomKind::Corridor,
+        RoomKind::Living,
+        RoomKind::Dining,
+    ];
+    let mut best: Option<(usize, usize, Side)> = None;
+    for s in p
+        .arch
+        .spaces
+        .iter()
+        .filter(|s| Some(&s.level) == lowest.as_ref())
+    {
+        let rank = order
+            .iter()
+            .position(|&k| k == s.kind)
+            .unwrap_or(order.len());
+        for (o, side) in outer_openings(p, s) {
+            if o.kind != OpeningKind::Door || glazed(p, o) {
+                continue;
+            }
+            let at = p
+                .arch
+                .openings
+                .iter()
+                .position(|x| x.id == o.id)
+                .unwrap_or(0);
+            if best.is_none_or(|(r, k, _)| (rank, at) < (r, k)) {
+                best = Some((rank, at, side));
+            }
+        }
+    }
+    best.map(|(_, _, s)| s)
+        .or_else(|| p.brief.entry_side.as_ref().map(|e| e.value))
+}
+
+fn facade_side(p: &Project, f: Facade) -> Option<Side> {
+    match f {
+        Facade::N => Some(Side::N),
+        Facade::E => Some(Side::E),
+        Facade::S => Some(Side::S),
+        Facade::W => Some(Side::W),
+        Facade::Front => front(p),
+        Facade::Back => front(p).map(opposite),
+    }
+}
+
+fn facade_key(f: Facade) -> &'static str {
+    match f {
+        Facade::N => "N",
+        Facade::E => "E",
+        Facade::S => "S",
+        Facade::W => "W",
+        Facade::Front => "front",
+        Facade::Back => "back",
+    }
+}
+
+/// The area of the house the way the brief names it: storey by storey, the area within
+/// the inner faces of the outside walls around the rooms that are not open (a terrace,
+/// a carport), with the inner walls; a second light counts on its lowest storey only.
+/// The outline of the rooms by the axes less the strip of half the outside wall along
+/// its perimeter: `A - P h + 4 h^2` for each piece (less `4 h^2` for each hole), `h` the
+/// half thickness of the outside walls of the storey by their length. A storey with a
+/// slanted contour counts the net areas of its rooms.
+pub fn house_area_m2(p: &Project) -> f64 {
+    let rules = plan_rules();
+    let mut total = 0.0;
+    for l in levels_in_order(p) {
+        let rooms: Vec<&Space> = p
+            .arch
+            .spaces
+            .iter()
+            .filter(|s| s.level == l.id && !rules.is_open(s.kind))
+            .collect();
+        let polys: Vec<Poly> = rooms.iter().map(|s| poly(&s.contour)).collect();
+        if rooms.is_empty() {
+            continue;
+        }
+        if polys.iter().any(|q| !is_orthogonal(q)) {
+            total += rooms.iter().map(|s| s.net_area_m2.0).sum::<f64>();
+            continue;
+        }
+        let refs: Vec<&Poly> = polys.iter().collect();
+        let ras = Raster::new(&refs, &[]);
+        let m = polys
+            .iter()
+            .fold(ras.empty(), |acc, q| or(&acc, &ras.mask(q)));
+        let area = ras.area(&m) as f64;
+        let (nx, ny) = ras.dims();
+        let on = |i: i64, j: i64| {
+            i >= 0
+                && j >= 0
+                && (i as usize) < nx
+                && (j as usize) < ny
+                && m[j as usize * nx + i as usize]
+        };
+        let mut perimeter = 0.0;
+        for (k, _) in m.iter().enumerate().filter(|(_, &c)| c) {
+            let (i, j) = ((k % nx) as i64, (k / nx) as i64);
+            let c = ras.cell(k);
+            for (di, dj, len) in [
+                (-1, 0, c.height()),
+                (1, 0, c.height()),
+                (0, -1, c.width()),
+                (0, 1, c.width()),
+            ] {
+                if !on(i + di, j + dj) {
+                    perimeter += len as f64;
+                }
+            }
+        }
+        let (mut run, mut thick) = (0i64, 0i64);
+        for w in p
+            .arch
+            .walls
+            .iter()
+            .filter(|w| w.level == l.id && w.external)
+        {
+            if let Some(line) = wall_line(w) {
+                run += line.len();
+                thick += line.len() * wall_thickness(p, w);
+            }
+        }
+        let h = if run > 0 {
+            thick as f64 / run as f64 / 2.0
+        } else {
+            rules.wall_external_mm as f64 / 2.0
+        };
+        let rings = ras.pieces(&m) as f64 - ras.pieces(&ras.holes(&m)) as f64;
+        total += (area - perimeter * h + 4.0 * h * h * rings) / 1e6;
+    }
+    total
+}
+
+/// The rooms of the storey above `s`, the share of `s` they leave open, and the
+/// stretches where one of them meets the opening without a guard as high as `railing`:
+/// `None` when a contour is not orthogonal (the check of the model judges it).
+fn opening_above<'a>(
+    p: &'a Project,
+    s: &Space,
+    up: &[&'a Space],
+    railing: i64,
+) -> Option<(f64, Vec<&'a Space>)> {
+    let ps: Poly = poly(&s.contour);
+    let ups: Vec<Poly> = up.iter().map(|u| poly(&u.contour)).collect();
+    if !is_orthogonal(&ps) || ups.iter().any(|q| !is_orthogonal(q)) {
+        return None;
+    }
+    let mut all: Vec<&Poly> = vec![&ps];
+    all.extend(ups.iter());
+    let ras = Raster::new(&all, &[]);
+    let room = ras.mask(&ps);
+    let covered = ups
+        .iter()
+        .fold(ras.empty(), |acc, q| or(&acc, &ras.mask(q)));
+    let total = ras.area(&room);
+    if total == 0 {
+        return None;
+    }
+    let open = ras.area(&minus(&room, &covered)) as f64 / total as f64;
+    // Where a room above meets the opening: a stretch of one of its sides with the room
+    // below just across it and no room of the storey above there.
+    let mut cuts: BTreeSet<i64> = BTreeSet::new();
+    for c in std::iter::once(&s.contour).chain(up.iter().map(|u| &u.contour)) {
+        for v in c {
+            cuts.insert(v.0 .0);
+            cuts.insert(v.1 .0);
+        }
+    }
+    let level = up.first().map(|u| u.level.clone());
+    let guards: Vec<_> = p
+        .arch
+        .walls
+        .iter()
+        .filter(|w| Some(&w.level) == level.as_ref() && w.least_height().0 >= railing)
+        .filter_map(wall_line)
+        .collect();
+    let mut bare: Vec<&Space> = Vec::new();
+    for u in up {
+        let mut unguarded = false;
+        for sd in room_sides(&u.contour) {
+            let across = if sd.inside_high {
+                sd.pos - 1
+            } else {
+                sd.pos + 1
+            };
+            let marks: Vec<i64> = cuts
+                .iter()
+                .copied()
+                .filter(|&c| sd.lo <= c && c <= sd.hi)
+                .collect();
+            for w in marks.windows(2) {
+                let (a, b) = (w[0], w[1]);
+                let m = (a + b) / 2;
+                let (x, y) = if sd.along_x { (m, across) } else { (across, m) };
+                let over = holds_point(&s.contour, x, y)
+                    && !up.iter().any(|v| holds_point(&v.contour, x, y));
+                if !over {
+                    continue;
+                }
+                let guarded = guards
+                    .iter()
+                    .any(|g| g.along_x == sd.along_x && g.pos == sd.pos && g.lo <= a && b <= g.hi);
+                unguarded |= !guarded;
+            }
+        }
+        if unguarded {
+            bare.push(*u);
+        }
+    }
+    Some((open, bare))
+}
+
+/// The requirements of the user's words the plan of `p` does not meet; none for a plan
+/// not made from the brief. The second value is how many requirements were checked.
+pub fn brief_check(p: &Project) -> (Vec<Issue>, usize) {
+    let mut out = Vec::new();
+    if !program_applies(p) || p.arch.spaces.is_empty() {
+        return (out, 0);
+    }
+    let r = rules();
+    let t = &r.texts;
+    let mut checked = 0;
+    let spaces: BTreeMap<&str, (usize, &Space)> = p
+        .arch
+        .spaces
+        .iter()
+        .enumerate()
+        .map(|(i, s)| (s.id.as_str(), (i, s)))
+        .collect();
+    let facade_name = |key: &str| {
+        t.facades
+            .get(key)
+            .cloned()
+            .unwrap_or_else(|| key.to_string())
+    };
+    // The area of the house.
+    if let Some(total) = &p.brief.total_area_m2 {
+        if let Some(q) = said(&total.source) {
+            checked += 1;
+            let have = house_area_m2(p);
+            let want = total.value.0;
+            if (have - want).abs() > r.area_share * want + 1e-9 {
+                out.push(
+                    unmet(
+                        "area",
+                        Vec::new(),
+                        q,
+                        fill(
+                            &t.area,
+                            &[
+                                ("have", num(have)),
+                                ("want", num(want)),
+                                ("pct", num(r.area_share * 100.0)),
+                            ],
+                        ),
+                        &t.area_hint,
+                    )
+                    .with_data("have_m2", json!(have))
+                    .with_data("want_m2", json!(want)),
+                );
+            }
+        }
+    }
+    let order = levels_in_order(p);
+    let links = passages(p);
+    let mut pairs: BTreeSet<(String, String)> = BTreeSet::new();
+    for room in &p.brief.program {
+        let Some(&(si, s)) = spaces.get(room.id.as_str()) else {
+            continue;
+        };
+        let id = s.id.to_string();
+        let name = s.name.clone();
+        let outer = outer_openings(p, s);
+        let lit: Vec<&(&Opening, Side)> = outer.iter().filter(|(o, _)| glazed(p, o)).collect();
+        // No daylight.
+        if let Some(d) = &room.daylight {
+            if let (false, Some(q)) = (d.value, said(&d.source)) {
+                checked += 1;
+                if !lit.is_empty() {
+                    let ids: Vec<String> = lit.iter().map(|(o, _)| o.id.to_string()).collect();
+                    out.push(
+                        unmet(
+                            "dark",
+                            vec![id.clone()],
+                            q,
+                            fill(
+                                &t.dark,
+                                &[("name", name.clone()), ("openings", ids.join(", "))],
+                            ),
+                            &t.dark_hint,
+                        )
+                        .with_data("openings", json!(ids)),
+                    );
+                }
+            }
+        }
+        // The windows: down to the floor, on a facade.
+        if let Some(g) = &room.glazing {
+            if let Some(q) = said(&g.source) {
+                let named = g.value.side.map(|f| (f, facade_side(p, f)));
+                // No window on the facade at all: the one down to the floor there is the
+                // same wish left undone, said once.
+                let mut no_facade = false;
+                if let Some((f, Some(side))) = named {
+                    checked += 1;
+                    if !lit.iter().any(|(_, sd)| *sd == side) {
+                        no_facade = true;
+                        out.push(
+                            unmet(
+                                "facade",
+                                vec![id.clone()],
+                                q,
+                                fill(
+                                    &t.facade,
+                                    &[("name", name.clone()), ("want", facade_name(facade_key(f)))],
+                                ),
+                                &t.facade_hint,
+                            )
+                            .with_data("side", json!(side_key(side))),
+                        );
+                    }
+                }
+                if g.value.to_floor == Some(true) {
+                    checked += 1;
+                    let side = named.and_then(|(_, s)| s);
+                    let low = lit.iter().any(|(o, sd)| {
+                        o.sill_mm.0 <= r.floor_sill_mm && side.is_none_or(|w| *sd == w)
+                    });
+                    if !low && !no_facade {
+                        let place = match named {
+                            Some((f, Some(_))) => {
+                                fill(&t.where_, &[("want", facade_name(facade_key(f)))])
+                            }
+                            _ => String::new(),
+                        };
+                        out.push(unmet(
+                            "to_floor",
+                            vec![id.clone()],
+                            q,
+                            fill(&t.to_floor, &[("name", name.clone()), ("where", place)]),
+                            &t.to_floor_hint,
+                        ));
+                    }
+                }
+            }
+        }
+        // A second light.
+        if let Some(d) = &room.double_height {
+            if let (true, Some(q)) = (d.value, said(&d.source)) {
+                checked += 1;
+                let k = order.iter().position(|l| l.id == s.level);
+                let above = k.and_then(|k| order.get(k + 1));
+                let detail = match above {
+                    None => Some((
+                        fill(&t.single_storey, &[("name", name.clone())]),
+                        json!({"single_storey": true}),
+                    )),
+                    Some(l) => {
+                        let up: Vec<&Space> =
+                            p.arch.spaces.iter().filter(|u| u.level == l.id).collect();
+                        match opening_above(p, s, &up, r.railing_mm) {
+                            None => None,
+                            Some((open, _)) if open + 1e-9 < r.open_share => Some((
+                                fill(
+                                    &t.covered,
+                                    &[
+                                        ("name", name.clone()),
+                                        ("pct", num(open * 100.0)),
+                                        ("need", num(r.open_share * 100.0)),
+                                    ],
+                                ),
+                                json!({"open_share": open}),
+                            )),
+                            Some((_, bare)) if !bare.is_empty() => Some((
+                                fill(
+                                    &t.railing,
+                                    &[
+                                        ("name", name.clone()),
+                                        ("need", r.railing_mm.to_string()),
+                                        (
+                                            "spaces",
+                                            bare.iter()
+                                                .map(|u| u.name.clone())
+                                                .collect::<Vec<_>>()
+                                                .join(", "),
+                                        ),
+                                    ],
+                                ),
+                                json!({"unguarded": bare.iter().map(|u| u.id.as_str()).collect::<Vec<_>>()}),
+                            )),
+                            Some(_) => None,
+                        }
+                    }
+                };
+                if let Some((detail, why)) = detail {
+                    out.push(
+                        unmet("double_height", vec![id.clone()], q, detail, &t.double_hint)
+                            .with_data("why", why),
+                    );
+                }
+            }
+        }
+        // The links the user named.
+        for l in room
+            .adjacent
+            .iter()
+            .filter(|l| l.rel == AdjacencyRule::Must)
+        {
+            let Some(q) = said(&l.source) else { continue };
+            let Some(&(oi, o)) = spaces.get(l.to.as_str()) else {
+                continue;
+            };
+            let (a, b) = if s.id.as_str() <= o.id.as_str() {
+                (s, o)
+            } else {
+                (o, s)
+            };
+            if !pairs.insert((a.id.to_string(), b.id.to_string())) {
+                continue;
+            }
+            checked += 1;
+            let joined = links
+                .iter()
+                .any(|&(x, y)| (x, y) == (si, oi) || (x, y) == (oi, si));
+            if !joined {
+                out.push(unmet(
+                    "passage",
+                    vec![a.id.to_string(), b.id.to_string()],
+                    q,
+                    fill(&t.passage, &[("a", a.name.clone()), ("b", b.name.clone())]),
+                    &t.passage_hint,
+                ));
+            }
+        }
+    }
+    // A living room nobody refused, when the program has none.
+    let refused = p
+        .brief
+        .refused_rooms
+        .iter()
+        .any(|k| k.value == RoomKind::Living);
+    let in_program = p.brief.program.iter().any(|r| r.kind == RoomKind::Living);
+    if !refused && !in_program {
+        checked += 1;
+        if !p.arch.spaces.iter().any(|s| s.kind == RoomKind::Living) {
+            out.push(unmet(
+                "living",
+                Vec::new(),
+                &t.living_quote,
+                t.living.clone(),
+                &t.living_hint,
+            ));
+        }
+    }
+    sikkatu_model::sort_issues(&mut out);
+    (out, checked)
+}
+
+/// [`brief_check`] without the count.
+pub fn brief_issues(p: &Project) -> Vec<Issue> {
+    brief_check(p).0
+}
+
+/// One sentence for a variant that does not do what the user asked: how many wishes and
+/// which kinds; none when it does them all.
+pub fn unmet_sentence(issues: &[Issue]) -> Option<String> {
+    let t = &rules().texts;
+    let kinds: BTreeSet<&str> = issues
+        .iter()
+        .filter(|i| i.code == Code::BriefUnmet)
+        .filter_map(|i| i.data.as_ref()?.get("requirement")?.as_str())
+        .collect();
+    let n = issues.iter().filter(|i| i.code == Code::BriefUnmet).count();
+    if n == 0 {
+        return None;
+    }
+    let what: Vec<String> = KINDS
+        .iter()
+        .filter(|k| kinds.contains(**k))
+        .filter_map(|k| t.what.get(*k).cloned())
+        .collect();
+    Some(fill(
+        &t.explain,
+        &[("n", n.to_string()), ("what", what.join(", "))],
+    ))
+}
+
+/// The requirements of the user's words a plan does not meet.
+pub struct BriefCheck;
+
+impl Check for BriefCheck {
+    fn id(&self) -> &'static str {
+        BRIEF
+    }
+
+    fn scope(&self) -> Scope {
+        Scope::Plan
+    }
+
+    fn codes(&self) -> Vec<Code> {
+        vec![Code::BriefUnmet]
+    }
+
+    fn run(&self, ctx: &CheckCtx) -> CheckReport {
+        let p = ctx.model;
+        let (issues, checked) = brief_check(p);
+        let mut stats = BTreeMap::new();
+        stats.insert("requirements".to_string(), checked as f64);
+        CheckReport {
+            check: BRIEF,
+            scope: Scope::Plan,
+            model_hash: p.model_hash().ok(),
+            issues,
+            stats,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sikkatu_model::{
+        content_hash, from_json_str, Adjacency, AnyLevel, AreaRange, Fact, Glazing, Mm,
+        ProgramLevel, ProgramRoom, Real, SpcId,
+    };
+    use std::num::NonZeroU64;
+
+    fn user(q: &str) -> Source {
+        Source::User {
+            op: NonZeroU64::new(1).unwrap(),
+            quote: q.to_string(),
+        }
+    }
+
+    /// `house-a` as a plan made from a brief of its own rooms, none of them with a wish.
+    /// Its entrance is in the south wall of the hall; the living room `spc-1` has a
+    /// window south and two west, the rooms `spc-5` and `spc-6` above it.
+    fn house() -> Project {
+        let mut p =
+            from_json_str(include_str!("../../tests/fixtures/house-a/project.json")).unwrap();
+        p.brief.program = p
+            .arch
+            .spaces
+            .iter()
+            .map(|s| ProgramRoom {
+                id: s.id.clone(),
+                kind: s.kind,
+                name: s.name.clone(),
+                level: ProgramLevel::Any(AnyLevel::Any),
+                area_m2: Fact::new(
+                    AreaRange {
+                        min: Real(1.0),
+                        target: s.net_area_m2,
+                        max: Real(100.0),
+                    },
+                    Source::Default {
+                        rule: "test".into(),
+                    },
+                ),
+                min_width_mm: None,
+                adjacent: Vec::new(),
+                daylight: None,
+                glazing: None,
+                ensuite_of: None,
+                double_height: None,
+                contour: None,
+            })
+            .collect();
+        p.arch.derived_from = Some(content_hash(&p.brief).unwrap());
+        p
+    }
+
+    fn room<'a>(p: &'a mut Project, id: &str) -> &'a mut ProgramRoom {
+        p.brief
+            .program
+            .iter_mut()
+            .find(|r| r.id.as_str() == id)
+            .unwrap()
+    }
+
+    fn glass(to_floor: bool, side: Option<Facade>) -> Option<Fact<Glazing>> {
+        Some(Fact::new(
+            Glazing {
+                share: None,
+                to_floor: Some(to_floor),
+                operation: None,
+                side,
+            },
+            user("windows"),
+        ))
+    }
+
+    /// The kinds of the wishes left undone, with the rooms.
+    fn undone(p: &Project) -> Vec<(String, Vec<String>)> {
+        brief_issues(p)
+            .iter()
+            .map(|i| {
+                assert_eq!(i.code, Code::BriefUnmet);
+                assert_eq!(i.severity, sikkatu_model::Severity::Error);
+                let kind = i.data.as_ref().unwrap()["requirement"].as_str().unwrap();
+                (kind.to_string(), i.ids.clone())
+            })
+            .collect()
+    }
+
+    fn one(kind: &str, ids: &[&str]) -> Vec<(String, Vec<String>)> {
+        vec![(
+            kind.to_string(),
+            ids.iter().map(|s| s.to_string()).collect(),
+        )]
+    }
+
+    #[test]
+    fn a_plan_with_no_wishes_does_them_all() {
+        let p = house();
+        assert_eq!(brief_check(&p), (Vec::new(), 0));
+        assert_eq!(front(&p), Some(Side::S));
+        // A plan not made from the brief is not held against it.
+        let mut q = house();
+        q.arch.derived_from = None;
+        q.brief.total_area_m2 = Some(Fact::new(Real(500.0), user("500 m2")));
+        assert!(brief_issues(&q).is_empty());
+    }
+
+    #[test]
+    fn the_area_of_the_house_is_within_its_share() {
+        let mut p = house();
+        // Two storeys of 9.6 x 7.2 m by the axes in walls of 200 mm: 9.4 x 7.0 m each
+        // within their inner faces, 131.6 m2. The rooms upstairs over the living room
+        // taken away (a second light) leave the strip of the west wall and 9.4 x 7.0
+        // less 3 x 7.2 by the axes.
+        assert!(
+            (house_area_m2(&p) - 131.6).abs() < 1e-9,
+            "{}",
+            house_area_m2(&p)
+        );
+        let mut open = p.clone();
+        open.arch
+            .spaces
+            .retain(|s| !["spc-5", "spc-6"].contains(&s.id.as_str()));
+        let upper = (6.6 - 0.2) * (7.2 - 0.2);
+        assert!((house_area_m2(&open) - (65.8 + upper)).abs() < 1e-9);
+        // 128 is met, 200 is not, and the words go into the message.
+        p.brief.total_area_m2 = Some(Fact::new(Real(128.0), user("about 128 square metres")));
+        assert!(brief_issues(&p).is_empty());
+        p.brief.total_area_m2 = Some(Fact::new(Real(200.0), user("about 200 square metres")));
+        let found = brief_issues(&p);
+        assert_eq!(undone(&p), one("area", &[]));
+        assert!(
+            found[0].message.contains("«about 200 square metres»"),
+            "{}",
+            found[0].message
+        );
+        assert!(found[0].message.contains("131,6"), "{}", found[0].message);
+        // An area the agent assumed is not the user's word.
+        p.brief.total_area_m2 = Some(Fact::new(
+            Real(200.0),
+            Source::Assumption {
+                reason: "tier".into(),
+            },
+        ));
+        assert!(brief_issues(&p).is_empty());
+    }
+
+    #[test]
+    fn a_room_without_windows_has_none() {
+        let mut p = house();
+        room(&mut p, "spc-2").daylight = Some(Fact::new(false, user("no windows in the hall")));
+        assert!(brief_issues(&p).is_empty());
+        room(&mut p, "spc-4").daylight = Some(Fact::new(false, user("no windows in the bath")));
+        assert_eq!(undone(&p), one("dark", &["spc-4"]));
+        assert_eq!(
+            brief_issues(&p)[0].data.as_ref().unwrap()["openings"],
+            json!(["opn-10"])
+        );
+    }
+
+    #[test]
+    fn windows_face_the_facade_named() {
+        let mut p = house();
+        for (side, met) in [
+            (Facade::Front, true),
+            (Facade::S, true),
+            (Facade::W, true),
+            (Facade::Back, false),
+            (Facade::E, false),
+        ] {
+            room(&mut p, "spc-1").glazing = Some(Fact::new(
+                Glazing {
+                    share: None,
+                    to_floor: None,
+                    operation: None,
+                    side: Some(side),
+                },
+                user("windows to the front"),
+            ));
+            let want = if met {
+                Vec::new()
+            } else {
+                one("facade", &["spc-1"])
+            };
+            assert_eq!(undone(&p), want, "{side:?}");
+        }
+    }
+
+    #[test]
+    fn a_window_down_to_the_floor_on_its_facade() {
+        let mut p = house();
+        room(&mut p, "spc-1").glazing = glass(true, None);
+        assert_eq!(undone(&p), one("to_floor", &["spc-1"]));
+        // The west window down to the floor: met without a facade and for the west one,
+        // not for the front.
+        let w = p
+            .arch
+            .openings
+            .iter_mut()
+            .find(|o| o.id.as_str() == "opn-6")
+            .unwrap();
+        w.sill_mm = Mm(0);
+        assert!(brief_issues(&p).is_empty());
+        room(&mut p, "spc-1").glazing = glass(true, Some(Facade::W));
+        assert!(brief_issues(&p).is_empty());
+        room(&mut p, "spc-1").glazing = glass(true, Some(Facade::Front));
+        assert_eq!(undone(&p), one("to_floor", &["spc-1"]));
+        // No window on the back at all: the facade is the one wish left undone.
+        room(&mut p, "spc-1").glazing = glass(true, Some(Facade::Back));
+        assert_eq!(undone(&p), one("facade", &["spc-1"]));
+    }
+
+    #[test]
+    fn a_second_light_has_no_floor_above_and_a_guarded_gallery() {
+        let mut p = house();
+        room(&mut p, "spc-1").double_height = Some(Fact::new(true, user("a second light")));
+        // Both bedrooms above: covered.
+        assert_eq!(undone(&p), one("double_height", &["spc-1"]));
+        assert_eq!(
+            brief_issues(&p)[0].data.as_ref().unwrap()["why"],
+            json!({"open_share": 0.0})
+        );
+        // Without the bedroom over the south half: half open, the walls on the edges of
+        // the opening (between the other bedroom and the hall of the upper storey) guard
+        // the gallery.
+        p.arch.spaces.retain(|s| s.id.as_str() != "spc-5");
+        assert!(brief_issues(&p).is_empty());
+        // Without the wall between the opening and the upper hall the gallery is bare.
+        p.arch.walls.retain(|w| w.id.as_str() != "wal-26");
+        assert_eq!(undone(&p), one("double_height", &["spc-1"]));
+        assert_eq!(
+            brief_issues(&p)[0].data.as_ref().unwrap()["why"],
+            json!({"unguarded": ["spc-7"]})
+        );
+        // A low wall of 900 mm is a guard; one of 800 mm is not.
+        let mut low = p
+            .arch
+            .walls
+            .iter()
+            .find(|w| w.id.as_str() == "wal-25")
+            .unwrap()
+            .clone();
+        low.id = sikkatu_model::WalId::new(99);
+        low.a = sikkatu_model::Xy(Mm(6000), Mm(4000));
+        low.b = sikkatu_model::Xy(Mm(6000), Mm(7600));
+        low.external = false;
+        low.height_mm = Mm(800);
+        p.arch.walls.push(low);
+        assert_eq!(undone(&p), one("double_height", &["spc-1"]));
+        p.arch.walls.last_mut().unwrap().height_mm = Mm(900);
+        assert!(brief_issues(&p).is_empty());
+    }
+
+    #[test]
+    fn rooms_the_user_joins_have_a_way_between_them() {
+        let mut p = house();
+        let link = |to: u64| Adjacency {
+            to: SpcId::new(to),
+            rel: AdjacencyRule::Must,
+            source: user("next to each other"),
+        };
+        room(&mut p, "spc-1").adjacent = vec![link(2)];
+        room(&mut p, "spc-2").adjacent = vec![link(1)];
+        assert_eq!(brief_check(&p).1, 1);
+        assert!(brief_issues(&p).is_empty());
+        room(&mut p, "spc-1").adjacent.push(link(3));
+        assert_eq!(undone(&p), one("passage", &["spc-1", "spc-3"]));
+        // A link of the rules of the program is not the user's word.
+        room(&mut p, "spc-1").adjacent[1].source = Source::Default {
+            rule: "kitchen-living".into(),
+        };
+        assert!(brief_issues(&p).is_empty());
+    }
+
+    #[test]
+    fn a_living_room_nobody_refused() {
+        let mut p = house();
+        p.brief.program.retain(|r| r.kind != RoomKind::Living);
+        assert!(brief_issues(&p).is_empty());
+        p.arch.spaces.retain(|s| s.kind != RoomKind::Living);
+        assert_eq!(undone(&p), one("living", &[]));
+        p.brief
+            .refused_rooms
+            .push(Fact::new(RoomKind::Living, user("no living room")));
+        assert!(brief_issues(&p).is_empty());
+    }
+
+    #[test]
+    fn the_sentence_of_a_variant_names_the_wishes() {
+        let mut p = house();
+        p.brief.total_area_m2 = Some(Fact::new(Real(200.0), user("200 m2")));
+        room(&mut p, "spc-1").double_height = Some(Fact::new(true, user("a second light")));
+        room(&mut p, "spc-4").daylight = Some(Fact::new(false, user("no windows")));
+        let t = &rules().texts;
+        let what = ["area", "dark", "double_height"].map(|k| t.what[k].clone());
+        assert_eq!(
+            unmet_sentence(&brief_issues(&p)).unwrap(),
+            fill(&t.explain, &[("n", "3".into()), ("what", what.join(", "))])
+        );
+        assert_eq!(unmet_sentence(&[]), None);
+    }
+}

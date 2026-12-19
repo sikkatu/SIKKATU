@@ -1294,10 +1294,12 @@ pub fn from_sketch(
         .filter(|i| i.severity == Severity::Error)
         .cloned()
         .collect();
-    let warnings: Vec<Issue> = issues
+    // With the wishes of the user's words the plan leaves undone (PR 3.14).
+    let mut warnings: Vec<Issue> = issues
         .into_iter()
         .filter(|i| i.severity != Severity::Error)
         .collect();
+    warnings.extend(sikkatu_verify::brief_issues(&q));
     let fr = derive_frame(&q.levels, &q.grid, &q.arch);
     let fc = counts(&fr);
     let mut areas: Vec<AreaRow> = Vec::new();
@@ -1351,6 +1353,10 @@ pub fn from_sketch(
     if !roof_note.is_empty() {
         explain.push(' ');
         explain.push_str(&roof_note);
+    }
+    if let Some(unmet) = sikkatu_verify::brief::unmet_sentence(&warnings) {
+        explain.push(' ');
+        explain.push_str(&unmet);
     }
     let candidate = Candidate {
         id: "c1".into(),

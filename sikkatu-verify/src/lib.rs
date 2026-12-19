@@ -9,6 +9,7 @@
 //! its source; [`cad`] asks the core of SikkatuCAD about the IFC file of a release
 //! ([`CadView`]: `cadtool`, the core in the process, or a record).
 
+pub mod brief;
 pub mod cad;
 pub mod check;
 pub mod export;
@@ -21,6 +22,7 @@ pub mod run;
 pub mod schema;
 pub mod suite;
 
+pub use brief::{brief_issues, BriefCheck, BRIEF};
 pub use cad::{
     cad_lib, mesh_findings, mesh_issue, CadRecorded, CadTool, CadView, MeshCheck, LIB_BUILT, MESH,
     MESH_REQUEST, NO_CAD_VIEW,

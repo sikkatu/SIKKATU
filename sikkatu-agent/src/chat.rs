@@ -1044,10 +1044,25 @@ impl<'a> Chat<'a> {
                 Stop::NoProposal
             });
             let o = rf.finish(stop, Back::ByErrors);
+            // The errors left that are only wishes of the user the plan does not do: the
+            // plan is not called free of errors, and the wishes are counted (PR 3.14).
+            let wishes = seen.plan_issues.as_ref().map_or(0, |v| {
+                v.iter()
+                    .filter(|i| i.code == sikkatu_model::Code::BriefUnmet)
+                    .count()
+            });
             if stop == Stop::Converged {
                 out.push(text(
                     "refine_converged",
                     &[("warnings", &o.last.warnings.to_string())],
+                ));
+            } else if o.restore.is_none() && wishes > 0 && wishes == o.last.errors {
+                out.push(text(
+                    "refine_wishes",
+                    &[
+                        ("wishes", &wishes.to_string()),
+                        ("warnings", &o.last.warnings.to_string()),
+                    ],
                 ));
             } else {
                 let reason = text(&format!("refine_reason_{}", stop.as_str()), &[]);
