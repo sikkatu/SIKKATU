@@ -252,9 +252,13 @@ fn brief_parse(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, 
                     Ok(s) => (s.value, "model"),
                     // A model that was asked and did not answer (no answer in time, no
                     // connection, a status) does not lose the user's words: the fallback
-                    // reads them, and the answer says why (PR 3.12). Wrong settings stay
-                    // an error.
-                    Err(e) if e.data.get("no_answer") == Some(&Value::Bool(true)) => {
+                    // reads them, and the answer says why (PR 3.12). Nor does one whose
+                    // answer stayed wrong after its repair, was cut off or declined
+                    // (PR 3.14). Wrong settings stay an error.
+                    Err(e)
+                        if e.data.get("no_answer") == Some(&Value::Bool(true))
+                            || e.data.get("unusable") == Some(&Value::Bool(true)) =>
+                    {
                         model_failed = Some(
                             e.data
                                 .get("reason")

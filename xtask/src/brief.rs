@@ -600,13 +600,15 @@ fn evaluate(
             let dir = TempDir::new(name)?;
             fs::write(dir.path().join("llm.json"), pretty(&cfg)).map_err(|e| e.to_string())?;
             let got = read_brief(dir.path(), name, &text, "live")?;
-            // A reply whose answer stayed wrong after the repair is op-failed with
-            // llm-invalid-output: the run is not taken.
+            // A reply the model did not read is not the model's reading: an answer that
+            // stayed wrong after the repair, was cut off or declined, or no answer at all,
+            // is read by the fallback and says why in `model_failed` (PR 3.12, PR 3.14);
+            // an older journal has llm-invalid-output. The run is not taken.
             let refused = got["replies"]
                 .as_array()
                 .into_iter()
                 .flatten()
-                .any(|r| r["reason"] == "llm-invalid-output");
+                .any(|r| r["reason"] == "llm-invalid-output" || r["model_failed"].is_string());
             if refused {
                 println!("llm-eval: {name} run {}: an answer was not taken", n + 1);
                 continue;

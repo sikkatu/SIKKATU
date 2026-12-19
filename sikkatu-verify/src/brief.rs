@@ -85,6 +85,7 @@ struct Texts {
     living_quote: String,
     living_hint: String,
     explain: String,
+    times: String,
     what: BTreeMap<String, String>,
     facades: BTreeMap<String, String>,
 }
@@ -657,19 +658,28 @@ pub fn brief_issues(p: &Project) -> Vec<Issue> {
 /// which kinds; none when it does them all.
 pub fn unmet_sentence(issues: &[Issue]) -> Option<String> {
     let t = &rules().texts;
-    let kinds: BTreeSet<&str> = issues
-        .iter()
-        .filter(|i| i.code == Code::BriefUnmet)
-        .filter_map(|i| i.data.as_ref()?.get("requirement")?.as_str())
-        .collect();
-    let n = issues.iter().filter(|i| i.code == Code::BriefUnmet).count();
+    let mut kinds: BTreeMap<&str, usize> = BTreeMap::new();
+    for i in issues.iter().filter(|i| i.code == Code::BriefUnmet) {
+        if let Some(k) = i.data.as_ref().and_then(|d| d.get("requirement")?.as_str()) {
+            *kinds.entry(k).or_default() += 1;
+        }
+    }
+    let n: usize = kinds.values().sum();
     if n == 0 {
         return None;
     }
+    // A kind left undone in more rooms than one says how many (PR 3.14).
     let what: Vec<String> = KINDS
         .iter()
-        .filter(|k| kinds.contains(**k))
-        .filter_map(|k| t.what.get(*k).cloned())
+        .filter_map(|k| {
+            let c = *kinds.get(*k)?;
+            let w = t.what.get(*k)?.clone();
+            Some(if c > 1 {
+                fill(&t.times, &[("what", w), ("n", c.to_string())])
+            } else {
+                w
+            })
+        })
         .collect();
     Some(fill(
         &t.explain,
@@ -1005,6 +1015,21 @@ mod tests {
         assert_eq!(
             unmet_sentence(&brief_issues(&p)).unwrap(),
             fill(&t.explain, &[("n", "3".into()), ("what", what.join(", "))])
+        );
+        // The kitchen without windows too: the kind left undone twice says so.
+        room(&mut p, "spc-3").daylight = Some(Fact::new(false, user("no windows")));
+        let twice = fill(
+            &t.times,
+            &[("what", t.what["dark"].clone()), ("n", "2".into())],
+        );
+        let what = [
+            t.what["area"].clone(),
+            twice,
+            t.what["double_height"].clone(),
+        ];
+        assert_eq!(
+            unmet_sentence(&brief_issues(&p)).unwrap(),
+            fill(&t.explain, &[("n", "4".into()), ("what", what.join(", "))])
         );
         assert_eq!(unmet_sentence(&[]), None);
     }

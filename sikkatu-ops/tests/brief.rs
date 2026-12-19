@@ -603,7 +603,8 @@ fn the_project_is_free_while_the_model_answers() {
 
 /// A wrong answer stays in `llm.jsonl` but is not served again (PR 3.11): the same words
 /// after `llm-invalid-output` ask the model anew, and `ops.replay` repeats each line with
-/// the answers kept with it.
+/// the answers kept with it. An answer that stays wrong after its repair does not lose
+/// the words (PR 3.14): the fallback reads them and the answer says why.
 #[test]
 fn a_wrong_answer_is_asked_again() {
     let d = tempfile::tempdir().unwrap();
@@ -617,8 +618,13 @@ fn a_wrong_answer_is_asked_again() {
     live_profile(&p, &s, json!({}));
     let words = json!({"text": "A house of two storeys."});
     let r = dispatch(&call("brief.parse", words.clone(), &p), &user());
-    assert_eq!(reason(&r), "llm-invalid-output", "{}", r.to_json());
+    assert!(r.ok, "{}", r.to_json());
     assert_eq!(s.bodies.lock().unwrap().len(), 2);
+    let v = r.result.as_ref().unwrap();
+    assert_eq!(v["read_by"], "fallback");
+    assert_eq!(v["facts_added"], json!(["brief.levels_count"]));
+    assert!(!v["model_failed"].as_str().unwrap().is_empty());
+    assert_eq!(model(&p).brief.levels_count.unwrap().value, 2);
     let r = dispatch(&call("brief.parse", words, &p), &user());
     assert!(r.ok, "{}", r.to_json());
     assert_eq!(

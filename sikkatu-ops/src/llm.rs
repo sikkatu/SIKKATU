@@ -267,7 +267,9 @@ pub fn call_error(op: &str, e: LlmError) -> CallError {
             let issue = Issue::new(Code::LlmInvalidOutput, Vec::new(), &[("detail", detail)])
                 .with_data("problems", json!(problems))
                 .with_data("attempts", json!(attempts));
-            op_failed(op, "llm-invalid-output", &[]).issues(vec![issue])
+            op_failed(op, "llm-invalid-output", &[])
+                .issues(vec![issue])
+                .data("unusable", Value::Bool(true))
         }
         LlmError::Truncated {
             max_tokens,
@@ -281,10 +283,13 @@ pub fn call_error(op: &str, e: LlmError) -> CallError {
             ],
         )
         .data("max_tokens", json!(max_tokens))
-        .data("output_tokens", json!(output_tokens)),
-        LlmError::Refused { message } => {
-            op_failed(op, "llm-refused", &[]).data("message", json!(message))
-        }
+        .data("output_tokens", json!(output_tokens))
+        .data("unusable", Value::Bool(true)),
+        // `unusable`: the model answered, and the answer stayed wrong, was cut off or
+        // declined (PR 3.14): `brief.parse` then reads the words without it.
+        LlmError::Refused { message } => op_failed(op, "llm-refused", &[])
+            .data("message", json!(message))
+            .data("unusable", Value::Bool(true)),
     }
 }
 
