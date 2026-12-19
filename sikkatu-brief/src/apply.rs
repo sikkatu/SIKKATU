@@ -207,15 +207,21 @@ fn assumption_value(a: &Assumption) -> Value {
 }
 
 /// Applies the statements of one reply (journal line `op`) to the model. A name that
-/// names the whole kind of its group ("living rooms" said of bedrooms) is no name (PR 3.12).
+/// names the whole kind of its group ("living rooms" said of bedrooms) is no name, a
+/// name of `same_names` is in the language of the brief, and bedrooms the model took for
+/// living rooms are bedrooms (PR 3.12).
 pub fn apply(p: &mut Project, f: &BriefFacts, op: u64, lang: Lang) -> Result<Applied, Conflict> {
     let mut named = f.clone();
+    bedrooms_by_their_words(&mut named);
     for g in &mut named.rooms {
         if g.name
             .as_deref()
             .is_some_and(|n| crate::fallback::names_its_kind(g.kind, n))
         {
             g.name = None;
+        }
+        if let Some(n) = &g.name {
+            g.name = Some(crate::fallback::name_in(n, lang == Lang::En));
         }
     }
     let f = &named;
@@ -1108,6 +1114,40 @@ fn of_floor(p: &mut Project, k: RoomKind, floor: Option<u8>) -> Vec<usize> {
             vec![*i]
         }
         _ => Vec::new(),
+    }
+}
+
+/// A counted group the model read as living rooms whose words name bedrooms and not the
+/// living room ("with 3 living rooms" in the Russian sense, where a living room is one to
+/// sleep in) is bedrooms, and so are the parts of it (`of_them`) and the links whose
+/// words name bedrooms; words of the living room ("a so-called second light") stay its
+/// own (PR 3.12).
+fn bedrooms_by_their_words(f: &mut BriefFacts) {
+    use crate::fallback::says_bedrooms;
+    let counted = f.rooms.iter().any(|g| {
+        g.kind == RoomKind::Living
+            && g.count.is_some()
+            && g.of_them.is_none()
+            && says_bedrooms(&g.source.quote)
+    });
+    if !counted {
+        return;
+    }
+    for g in &mut f.rooms {
+        let whole = g.count.is_some() && g.of_them.is_none() && says_bedrooms(&g.source.quote);
+        if g.kind == RoomKind::Living && (whole || g.of_them.is_some()) {
+            g.kind = RoomKind::Bedroom;
+        }
+    }
+    for l in &mut f.links {
+        if says_bedrooms(&l.source.quote) {
+            if l.a == RoomKind::Living {
+                l.a = RoomKind::Bedroom;
+            }
+            if l.b == RoomKind::Living {
+                l.b = RoomKind::Bedroom;
+            }
+        }
     }
 }
 
@@ -2118,9 +2158,41 @@ mod tests {
         assert!(baths.clone().count() == 3 && baths.clone().all(|r| r.ensuite_of.is_some()));
     }
 
+    /// The owner's model once read his "3 living rooms" (in Russian, rooms to sleep in)
+    /// as living rooms (`tests/answers/b20-living-rooms.json`, the live dialogue of 19
+    /// December): they are three bedrooms with a bathroom each, the window to the floor on
+    /// one upstairs, and the second light stays the living room's (PR 3.12).
+    #[test]
+    fn bedrooms_taken_for_living_rooms_are_bedrooms() {
+        let f: BriefFacts =
+            serde_json::from_str(include_str!("../../tests/answers/b20-living-rooms.json"))
+                .unwrap();
+        let mut p = project();
+        apply(&mut p, &f, 1, Lang::Ru).unwrap();
+        let of = |k: RoomKind| -> Vec<&ProgramRoom> {
+            p.brief.program.iter().filter(|r| r.kind == k).collect()
+        };
+        let beds = of(RoomKind::Bedroom);
+        assert_eq!(beds.len(), 3);
+        assert_eq!(beds.iter().filter(|r| r.level == floor(2)).count(), 2);
+        assert_eq!(beds.iter().filter(|r| r.level == floor(1)).count(), 1);
+        let lit: Vec<&&ProgramRoom> = beds.iter().filter(|r| r.glazing.is_some()).collect();
+        assert_eq!(lit.len(), 1);
+        assert_eq!(lit[0].level, floor(2));
+        let living = of(RoomKind::Living);
+        assert_eq!(living.len(), 1);
+        assert!(living[0].double_height.as_ref().is_some_and(|d| d.value));
+        let baths = of(RoomKind::Bathroom);
+        assert_eq!(baths.len(), 3);
+        let mut owners: Vec<&SpcId> = baths.iter().filter_map(|b| b.ensuite_of.as_ref()).collect();
+        owners.sort();
+        owners.dedup();
+        assert_eq!(owners.len(), 3, "every bedroom with its own bathroom");
+    }
+
     /// A name that names the whole kind is no name: "living rooms" said of bedrooms (in
     /// Russian, in the plural as the owner's model wrote it) leaves them Bedroom 1-3; a
-    /// name of a room stays (PR 3.12).
+    /// name of a room stays, in the language of the brief (PR 3.12).
     #[test]
     fn a_word_of_the_kind_is_no_name() {
         let mut p = project();
@@ -2144,6 +2216,18 @@ mod tests {
             .collect();
         names.sort_unstable();
         assert_eq!(names, ["Bedroom 1", "Bedroom 2", "Bedroom 3", "Nursery"]);
+        // In an English brief the Russian name of a master bedroom is the English one.
+        let mut q = project();
+        let mut g = BriefFacts::default();
+        g.rooms.push(RoomSaid {
+            name: Some(
+                "\u{0425}\u{043e}\u{0437}\u{044f}\u{0439}\u{0441}\u{043a}\u{0430}\u{044f} \u{0441}\u{043f}\u{0430}\u{043b}\u{044c}\u{043d}\u{044f}"
+                    .into(),
+            ),
+            ..group(RoomKind::Bedroom, 1, "a master bedroom")
+        });
+        apply(&mut q, &g, 1, Lang::En).unwrap();
+        assert_eq!(q.brief.program[0].name, "Master bedroom");
     }
 
     /// The live dialogue of 19 December on the owner's description: the door from the

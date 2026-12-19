@@ -59,6 +59,9 @@ struct Words {
     confirm_no: ConfirmNo,
     refuse: Refuse,
     kind_names: BTreeMap<String, Vec<String>>,
+    bedroom_words: Vec<String>,
+    same_names: Vec<SameName>,
+    living_words: Vec<String>,
 }
 
 /// A unit of area other than the square metre: its words (all whole but the last, which
@@ -68,6 +71,14 @@ struct Words {
 struct Unit {
     words: Vec<String>,
     m2: f64,
+}
+
+/// One name in the languages of a brief (PR 3.12).
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SameName {
+    ru: String,
+    en: String,
 }
 
 /// The words of a refusal of a room or a wish (PR 3.12): before it or after it.
@@ -96,6 +107,30 @@ pub fn names_its_kind(k: RoomKind, name: &str) -> bool {
         .kind_names
         .get(&crate::data::kind_key(k))
         .is_some_and(|list| list.iter().any(|w| fold(w) == n))
+}
+
+/// `name` in the language of the brief when it is one of `same_names` in another
+/// (the Russian name of a master bedroom in an English brief is "Master bedroom"), else
+/// `name` (PR 3.12).
+pub fn name_in(name: &str, english: bool) -> String {
+    let n = fold(name.trim());
+    words()
+        .same_names
+        .iter()
+        .find(|s| fold(&s.ru) == n || fold(&s.en) == n)
+        .map_or_else(
+            || name.to_string(),
+            |s| if english { s.en.clone() } else { s.ru.clone() },
+        )
+}
+
+/// Whether the words `quote` name bedrooms and not the living room: "3 living rooms"
+/// in the Russian sense, which a model may read as living rooms (PR 3.12).
+pub fn says_bedrooms(quote: &str) -> bool {
+    let ws = words();
+    let q = fold(quote);
+    ws.bedroom_words.iter().any(|w| q.contains(&fold(w)))
+        && !ws.living_words.iter().any(|w| q.contains(&fold(w)))
 }
 
 /// Whether `reply` says nothing but yes or no ("Yes, now it is all right", "No, not

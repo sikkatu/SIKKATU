@@ -1,0 +1,168 @@
+{
+  "levels_count": [
+    {
+      "source": {
+        "kind": "user",
+        "quote": "двухэтажный дом"
+      },
+      "value": 2
+    }
+  ],
+  "links": [
+    {
+      "a": "bathroom",
+      "a_floor": 1,
+      "b": "living",
+      "b_floor": 1,
+      "rel": "must",
+      "source": {
+        "kind": "user",
+        "quote": "санузел у нее будет иметь два входа - изнутри комнаты"
+      }
+    },
+    {
+      "a": "bathroom",
+      "a_floor": 1,
+      "b": "living",
+      "b_floor": 1,
+      "rel": "must",
+      "source": {
+        "kind": "user",
+        "quote": "и снаружи с галлереи"
+      }
+    },
+    {
+      "a": "kitchen",
+      "a_floor": 1,
+      "b": "living",
+      "b_floor": 1,
+      "rel": "avoid",
+      "source": {
+        "kind": "user",
+        "quote": "кухня у дома должна быть на первом этаже в противоположном углу от жилой комнаты"
+      }
+    }
+  ],
+  "notes": [
+    {
+      "source": {
+        "kind": "user",
+        "quote": "и шириной в одну сторону комнаты"
+      },
+      "value": "ширина окна в комнате на втором этаже — в одну сторону комнаты"
+    }
+  ],
+  "rooms": [
+    {
+      "area_bound": "at_least",
+      "area_m2": 25,
+      "count": 3,
+      "kind": "living",
+      "source": {
+        "kind": "user",
+        "quote": "с 3 жилыми комнатами... жилые комнаты не меньше 25 квадратных метров"
+      }
+    },
+    {
+      "floor": 2,
+      "kind": "living",
+      "of_them": 2,
+      "source": {
+        "kind": "user",
+        "quote": "две жилых комнаты будут на на втором этаже"
+      }
+    },
+    {
+      "floor": 1,
+      "kind": "living",
+      "of_them": 1,
+      "source": {
+        "kind": "user",
+        "quote": "другая жилая комната будет на первом этаже"
+      }
+    },
+    {
+      "double_height": true,
+      "kind": "living",
+      "source": {
+        "kind": "user",
+        "quote": "дом будет иметь так называемый второй свет"
+      }
+    },
+    {
+      "floor": 2,
+      "glazing": {
+        "side": "front",
+        "source": {
+          "kind": "user",
+          "quote": "вид из комнаты тоже будет на фронтовую часть дома с окном от пола до потолка"
+        },
+        "to_floor": true
+      },
+      "kind": "living",
+      "of_them": 1,
+      "source": {
+        "kind": "user",
+        "quote": "у другой комнаты на втором этаже где обычный санузел вид из комнаты тоже будет на фронтовую часть дома с окном от пола до потолка и шириной в одну сторону комнаты"
+      }
+    },
+    {
+      "area_bound": "at_least",
+      "area_m2": 10,
+      "count": 3,
+      "ensuite": true,
+      "kind": "bathroom",
+      "source": {
+        "kind": "user",
+        "quote": "3 санузлами чтобы у каждой комнаты был свой санузел... санузлы обязаны быть не меньше 10 квадратных метров каждый"
+      }
+    },
+    {
+      "floor": 2,
+      "glazing": {
+        "side": "front",
+        "source": {
+          "kind": "user",
+          "quote": "санзел на втором этаже у одной из комнат должен иметь окно от пола до потолка с фронтовой части дома"
+        },
+        "to_floor": true
+      },
+      "kind": "bathroom",
+      "of_them": 1,
+      "source": {
+        "kind": "user",
+        "quote": "санзел на втором этаже у одной из комнат должен иметь окно от пола до потолка с фронтовой части дома"
+      }
+    },
+    {
+      "daylight": false,
+      "floor": 1,
+      "kind": "bathroom",
+      "of_them": 1,
+      "source": {
+        "kind": "user",
+        "quote": "санузел на первом этаже не должен иметь окон"
+      }
+    },
+    {
+      "area_bound": "at_least",
+      "area_m2": 20,
+      "count": 1,
+      "floor": 1,
+      "kind": "kitchen",
+      "source": {
+        "kind": "user",
+        "quote": "кухня у дома должна быть на первом этаже в противоположном углу от жилой комнаты, и площадью не меньше 20 квадратных метров"
+      }
+    }
+  ],
+  "total_area_m2": [
+    {
+      "source": {
+        "kind": "user",
+        "quote": "примерно площадью 500 квадратных метров"
+      },
+      "value": 500
+    }
+  ]
+}

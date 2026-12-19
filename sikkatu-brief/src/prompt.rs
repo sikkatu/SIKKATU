@@ -276,6 +276,6 @@ mod tests {
         ));
         assert!(!req.system.contains("object"), "{}", req.system);
         assert!(!req.system.contains("{answer}"), "{}", req.system);
-        assert_eq!(req.prompt_version, 9);
+        assert_eq!(req.prompt_version, 10);
     }
 }

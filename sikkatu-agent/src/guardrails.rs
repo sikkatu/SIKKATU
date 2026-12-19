@@ -216,7 +216,9 @@ impl Refs {
     }
 
     /// The numbers of the facts of the plot and the brief: their values, not where they
-    /// were said (the line of the journal) nor the questions the brief asks (PR 3.12).
+    /// were said (the line of the journal); and those of the words of the questions the
+    /// brief asks ("about 315 m2 more"), which the program counted, not the values of
+    /// their options (PR 3.12).
     pub fn brief_numbers(&self) -> Vec<f64> {
         fn walk(v: &Value, out: &mut Vec<f64>) {
             match v {
@@ -238,6 +240,13 @@ impl Refs {
         let mut out = Vec::new();
         walk(&self.model["site"], &mut out);
         walk(&self.model["brief"], &mut out);
+        for q in self.model["brief"]["open_questions"]
+            .as_array()
+            .into_iter()
+            .flatten()
+        {
+            out.extend(numbers_of(q["text"].as_str().unwrap_or("")));
+        }
         out
     }
 
@@ -360,9 +369,10 @@ mod tests {
         assert_eq!(annotate_answer("บ้าน 180 ตร.ม.", &none).unverified, 1);
     }
 
-    /// A number of the brief or of its summary is the user's or the program's, not a claim
-    /// of the model: it is not marked, also in metres of millimetres kept; a number of a
-    /// question of the brief or of the line of the journal is (PR 3.12).
+    /// A number of the brief, of its summary or of the words of its questions is the
+    /// user's or the program's, not a claim of the model: it is not marked, also in metres
+    /// of millimetres kept; a value of an option of a question or the line of the journal
+    /// is (PR 3.12).
     #[test]
     fn numbers_of_the_brief_are_not_marked() {
         let d = tempfile::tempdir().unwrap();
@@ -372,7 +382,8 @@ mod tests {
             "brief": {
                 "total_area_m2": {"value": 500,
                                   "source": {"kind": "user", "op": 7, "quote": "500"}},
-                "open_questions": [{"options": [{"value": {"width_m": 25}}]}],
+                "open_questions": [{"text": "About 315 m\u{b2} more?",
+                                    "options": [{"value": {"width_m": 25}}]}],
             },
         });
         fs::write(d.path().join("project.json"), model.to_string()).unwrap();
@@ -381,7 +392,7 @@ mod tests {
         known.extend(numbers_of("Area: about 242 m\u{b2} of 500 m\u{b2}."));
         let none = |_: &str| None;
         let a = annotate_known(
-            "A house of 500 m\u{b2}, setbacks of 2 m, 242 m\u{b2} of rooms; a plot of 25 m, 7 m.",
+            "A house of 500 m\u{b2}, setbacks of 2 m, 242 m\u{b2} of rooms, 315 m\u{b2} more; a plot of 25 m, 7 m.",
             &none,
             &known,
         );
