@@ -209,6 +209,19 @@ pub struct ChatSetup<'a> {
     pub terminal: Option<&'a dyn Terminal>,
 }
 
+/// A failure of the model the dialogue goes on after: no answer, an answer that stayed
+/// wrong, cut off or declined (PR 3.14). Settings, a model that is off and a missing
+/// record stop it.
+fn goes_on(e: &LlmError) -> bool {
+    matches!(
+        e,
+        LlmError::NoAnswer { .. }
+            | LlmError::InvalidOutput { .. }
+            | LlmError::Truncated { .. }
+            | LlmError::Refused { .. }
+    )
+}
+
 /// Why a dialogue cannot go on.
 #[derive(Debug)]
 pub enum ChatError {
@@ -666,6 +679,16 @@ impl<'a> Chat<'a> {
                 }
             }
             Show::PlanIssues => {
+                // Before a variant is taken there is no plan to judge: the findings of each
+                // variant are in its line, not "no errors" (PR 3.14).
+                if seen.status.is_none() {
+                    seen.status = Some(self.read_result("project.status")?);
+                }
+                let stage = seen.status.as_ref().and_then(|v| v["stage"].as_str());
+                if matches!(stage, Some("input" | "summary" | "plan")) {
+                    out.push(text("plan_issues_none", &[]));
+                    return Ok(out);
+                }
                 if seen.plan_issues.is_none() {
                     let r = self.read("verify.all", json!({"scope": "plan"}))?;
                     seen.plan_issues = Some(r.issues.unwrap_or_default());
@@ -891,10 +914,32 @@ impl<'a> Chat<'a> {
                 temperature: 0.0,
                 max_tokens: MAX_TOKENS,
             };
-            let step = self
-                .client
-                .structured::<AgentStep>(req, &step_problems)
-                .map_err(ChatError::Model)?;
+            let step = match self.client.structured::<AgentStep>(req, &step_problems) {
+                Ok(step) => step,
+                // The model answered nothing it could use (PR 3.14): what the program did
+                // stays shown, the words already read show the brief they made, and the
+                // dialogue goes on with the next words. Wrong settings, a model that is
+                // off and a missing record still stop it.
+                Err(e) if goes_on(&e) => {
+                    out.push(text("model_failed", &[("message", &e.to_string())]));
+                    if words_read && shown.is_empty() {
+                        for item in [Show::BriefSummary, Show::BriefQuestions] {
+                            let mut hash = None;
+                            let mut run = None;
+                            out.extend(self.show(item, None, &mut seen, &mut hash, &mut run)?);
+                            if let Some(h) = hash {
+                                *summary_hash = Some(h);
+                            }
+                            shown.push(item.as_str().to_string());
+                        }
+                        out.push(text("model_failed_read", &[]));
+                    } else {
+                        out.push(text("model_failed_again", &[]));
+                    }
+                    return Ok(());
+                }
+                Err(e) => return Err(ChatError::Model(e)),
+            };
             let answer = step.value;
             let mut lines = Vec::new();
             let mut results = Vec::new();
@@ -1286,6 +1331,69 @@ pub(crate) mod tests {
 
     fn repo(path: &str) -> PathBuf {
         PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/..")).join(path)
+    }
+
+    /// PR 3.14: an answer of the model that stays wrong does not end the dialogue. The
+    /// words were read already (`brief.parse` reads them without a model here); the turn
+    /// shows the call, the failure, the summary and the questions they made, and the
+    /// summary counts as shown, so a yes to it confirms it. The next words go to the model
+    /// again.
+    #[test]
+    fn the_dialogue_goes_on_when_the_model_answers_nothing_usable() {
+        let d = tempfile::tempdir().unwrap();
+        let root = d.path().join("c04");
+        let (mut chat, script) = scripted_chat(
+            &root,
+            vec![
+                "no object here".into(),
+                "none here either".into(),
+                step(json!({"say": "Noted."})),
+            ],
+        );
+        let lines = chat
+            .turn("A one-storey house of 120 m2 with two bedrooms.")
+            .unwrap();
+        assert_eq!(script.lock().unwrap().len(), 1, "both attempts were asked");
+        assert!(lines[0].contains("brief.parse"), "{lines:?}");
+        assert!(lines
+            .iter()
+            .any(|l| l.starts_with(&text("model_failed", &[("message", "")]))));
+        assert_eq!(lines.last().unwrap(), &text("model_failed_read", &[]));
+        let summary = by_user(&root, "brief.summary", json!({}));
+        let first = summary.result.as_ref().unwrap()["text"]
+            .as_str()
+            .unwrap()
+            .lines()
+            .next()
+            .unwrap()
+            .to_string();
+        assert!(lines.contains(&first), "{lines:?}");
+        assert!(chat.session.shown_summary().is_some());
+        let next = chat.turn("And a terrace.").unwrap();
+        assert!(
+            next.contains(&text("agent", &[("text", "Noted.")])),
+            "{next:?}"
+        );
+    }
+
+    /// PR 3.14: before a variant is taken the findings of the plan are not "no errors".
+    #[test]
+    fn no_plan_has_no_findings_of_its_own() {
+        let d = tempfile::tempdir().unwrap();
+        let root = d.path().join("c05");
+        let (mut chat, _) = scripted_chat(
+            &root,
+            vec![step(json!({"say": "Here.", "show": ["plan_issues"]}))],
+        );
+        let lines = chat.turn("What does the check of the plan say?").unwrap();
+        assert!(lines.contains(&text("plan_issues_none", &[])), "{lines:?}");
+        assert!(!lines.iter().any(|l| l.starts_with(
+            &text("plan_issues_head", &[("errors", ""), ("warnings", "")])
+                .split(':')
+                .next()
+                .unwrap()
+                .to_string()
+        )));
     }
 
     /// The location of the plot never reaches the model (PR 3.11): the contour, the
