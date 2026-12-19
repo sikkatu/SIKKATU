@@ -76,11 +76,12 @@ pub const TASK: &str = "chat";
 pub const MAX_TOKENS: u32 = 16_000;
 
 /// The operations whose change starts a check of the plan.
-pub const PLAN_CHANGING: [&str; 4] = [
+pub const PLAN_CHANGING: [&str; 5] = [
     "plan.apply",
     "arch.move_wall",
     "arch.resize_room",
     "arch.swap_rooms",
+    "arch.edit_batch",
 ];
 
 /// Arguments the dialogue fills itself; the model does not see them.

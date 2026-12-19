@@ -46,7 +46,7 @@
 {"actor":"agent","after":"78f39944cd7a27ae26f013d44bc8a82d8a6a804cc4eba512680f84b1b9a0f0ca","op":"brief.summary","result":"ok","seq":46}
 {"actor":"agent","after":"78f39944cd7a27ae26f013d44bc8a82d8a6a804cc4eba512680f84b1b9a0f0ca","op":"model.summary","result":"ok","seq":47}
 {"actor":"agent","after":"78f39944cd7a27ae26f013d44bc8a82d8a6a804cc4eba512680f84b1b9a0f0ca","op":"model.get","result":"ok","seq":48}
-{"actor":"agent","after":"78f39944cd7a27ae26f013d44bc8a82d8a6a804cc4eba512680f84b1b9a0f0ca","op":"arch.resize_room","result":"rolled-back","seq":49}
+{"actor":"agent","after":"78f39944cd7a27ae26f013d44bc8a82d8a6a804cc4eba512680f84b1b9a0f0ca","op":"arch.resize_room","result":"bad-args","seq":49}
 {"actor":"agent","after":"78f39944cd7a27ae26f013d44bc8a82d8a6a804cc4eba512680f84b1b9a0f0ca","op":"project.status","result":"ok","seq":50}
 {"actor":"agent","after":"78f39944cd7a27ae26f013d44bc8a82d8a6a804cc4eba512680f84b1b9a0f0ca","op":"brief.summary","result":"ok","seq":51}
 {"actor":"agent","after":"78f39944cd7a27ae26f013d44bc8a82d8a6a804cc4eba512680f84b1b9a0f0ca","op":"model.summary","result":"ok","seq":52}

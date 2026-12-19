@@ -66,16 +66,17 @@ fn next(p: &Project, prefix: &str) -> u64 {
 }
 
 /// A wall before its id: level, ends, outside or not, and for an outside wall whether
-/// the inside lies on the high side of its line.
+/// the inside lies on the high side of its line. The edits draw the walls of a storey
+/// the same way (PR 3.14).
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-struct Seg {
-    level: usize,
-    along_x: bool,
-    pos: i64,
-    lo: i64,
-    hi: i64,
-    external: bool,
-    inside_high: bool,
+pub(crate) struct Seg {
+    pub(crate) level: usize,
+    pub(crate) along_x: bool,
+    pub(crate) pos: i64,
+    pub(crate) lo: i64,
+    pub(crate) hi: i64,
+    pub(crate) external: bool,
+    pub(crate) inside_high: bool,
 }
 
 /// What lies on each side of a stretch of a line: a room or the outside.
@@ -158,7 +159,7 @@ fn segments(level: usize, rooms: &[(usize, Rect)], by: &Between) -> Vec<Seg> {
 }
 
 /// The walls of one storey from the sides of its rooms.
-fn segments_of(level: usize, rooms: &[(usize, Vec<Edge>)], by: &Between) -> Vec<Seg> {
+pub(crate) fn segments_of(level: usize, rooms: &[(usize, Vec<Edge>)], by: &Between) -> Vec<Seg> {
     let open = by.open;
     let mut out = Vec::new();
     for along_x in [true, false] {

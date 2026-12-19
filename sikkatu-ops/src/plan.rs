@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! The operations of the plan: `plan.generate` (PR 3.4), `plan.apply`, `arch.move_wall`,
-//! `arch.resize_room` and `arch.swap_rooms` (PR 3.5). The work is `sikkatu-plan`'s; here
-//! are the arguments, the gates and the files.
+//! `arch.resize_room` and `arch.swap_rooms` (PR 3.5), `arch.edit_batch` (PR 3.14). The
+//! work is `sikkatu-plan`'s; here are the arguments, the gates and the files.
 //!
 //! `plan.generate {variants?, seed?, zoning?}`: variants of a plan for the confirmed
 //! brief. Next to `candidates.json` of a run goes its sheet `variants.dxf`
@@ -43,6 +43,11 @@
 //! `arch.swap_rooms {a, b}` change the plan in place (`sikkatu_plan::edit`); the checks
 //! of the transaction and the check of the plan roll back an edit that leaves an error
 //! the model did not have (`rolled-back`). Elements they add take the origin of the line.
+//! The walls follow the rooms (PR 3.14): a wall of the outline moves on every storey,
+//! doors and windows keep their place, one no wall would hold refuses the edit with its
+//! id in `data.detail`, and a pitched roof the edit made flat is `roof_flat` in the answer.
+//! `arch.edit_batch {edits}` (PR 3.14) makes up to twelve of these edits as one change and
+//! judges the plan after the last; a refused step is named in `data.edit`.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -56,7 +61,7 @@ use sikkatu_model::{
     content_hash, sha256_hex, to_canonical, Arch, GridAxis, Issue, Level, Material, OpeningType,
     Origin, Project, Severity, Sha256Hex, SpcId, WalId, WallType,
 };
-use sikkatu_plan::edit::{move_wall, resize_room, swap_rooms, EditError};
+use sikkatu_plan::edit::{move_wall, resize_room, swap_rooms, Done, EditError};
 use sikkatu_plan::sketch::{from_sketch, Mark, OpeningIn, SketchFailure, SketchIn};
 use sikkatu_plan::zoning::Zoning;
 use sikkatu_plan::{generate, Failure, Options};
@@ -735,7 +740,12 @@ fn plan_apply(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, C
 // ---------------------------------------------------------------- local edits
 
 fn edit_error(op: &str, e: EditError) -> CallError {
-    ArgsError::new(e.path, e.reason).into_call_error(op)
+    let mut a = ArgsError::new(e.path, e.reason);
+    // The element in the way, by its id (PR 3.14).
+    if let Some(id) = e.id {
+        a.detail = id;
+    }
+    a.into_call_error(op)
 }
 
 /// The check of the plan judges an edit the way the transaction judges the model: an
@@ -774,6 +784,14 @@ fn plan_guard(op: &str, before: &Project, after: &Project) -> Result<(), CallErr
     )
 }
 
+/// An edit that made a pitched roof flat says so in its answer (`roof_flat`): the outline
+/// is no longer a rectangle, and a pitched roof over it waits for PR 5.7.
+fn roof_note(v: &mut Value, done: Done) {
+    if done.roof_flat {
+        v["roof_flat"] = json!(true);
+    }
+}
+
 /// `arch.move_wall {id, offset_mm}`.
 #[derive(Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -809,10 +827,12 @@ fn arch_move_wall(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Valu
         return Err(unknown_id(op, "/id", a.id.as_str()));
     }
     let before = model.clone();
-    move_wall(model, &a.id, a.offset_mm).map_err(|e| edit_error(op, e))?;
+    let done = move_wall(model, &a.id, a.offset_mm).map_err(|e| edit_error(op, e))?;
     plan_guard(op, &before, model)?;
     stamp(model, ctx.seq, op);
-    Ok(json!({"id": a.id.as_str(), "offset_mm": a.offset_mm}))
+    let mut v = json!({"id": a.id.as_str(), "offset_mm": a.offset_mm});
+    roof_note(&mut v, done);
+    Ok(v)
 }
 
 /// `arch.resize_room {id, width_mm?, depth_mm?}`.
@@ -845,7 +865,7 @@ fn arch_resize_room(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Va
         return Err(unknown_id(op, "/id", a.id.as_str()));
     }
     let before = model.clone();
-    resize_room(model, &a.id, a.width_mm, a.depth_mm).map_err(|e| edit_error(op, e))?;
+    let done = resize_room(model, &a.id, a.width_mm, a.depth_mm).map_err(|e| edit_error(op, e))?;
     plan_guard(op, &before, model)?;
     stamp(model, ctx.seq, op);
     let s = model
@@ -854,7 +874,9 @@ fn arch_resize_room(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Va
         .iter()
         .find(|s| s.id == a.id)
         .expect("there");
-    Ok(json!({"id": a.id.as_str(), "net_area_m2": s.net_area_m2.0}))
+    let mut v = json!({"id": a.id.as_str(), "net_area_m2": s.net_area_m2.0});
+    roof_note(&mut v, done);
+    Ok(v)
 }
 
 /// `arch.swap_rooms {a, b}`.
@@ -879,10 +901,111 @@ fn arch_swap_rooms(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Val
     }
     let russian = sikkatu_plan::zoning::russian(model.arch.spaces.iter().map(|s| s.name.clone()));
     let before = model.clone();
-    swap_rooms(model, &x.a, &x.b, russian).map_err(|e| edit_error(op, e))?;
+    let done = swap_rooms(model, &x.a, &x.b, russian).map_err(|e| edit_error(op, e))?;
     plan_guard(op, &before, model)?;
     stamp(model, ctx.seq, op);
-    Ok(json!({"a": x.a.as_str(), "b": x.b.as_str(), "openings": model.arch.openings.len()}))
+    let mut v =
+        json!({"a": x.a.as_str(), "b": x.b.as_str(), "openings": model.arch.openings.len()});
+    roof_note(&mut v, done);
+    Ok(v)
+}
+
+/// The most edits one `arch.edit_batch` makes.
+pub const BATCH_MAX: usize = 12;
+
+/// One edit of `arch.edit_batch`.
+#[derive(Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct BatchEdit {
+    /// `arch.move_wall`, `arch.resize_room` or `arch.swap_rooms`.
+    pub op: String,
+    /// Its arguments, as that operation takes them.
+    pub args: Value,
+}
+
+/// `arch.edit_batch {edits}` (PR 3.14): local edits in their order as one change, the
+/// check of the plan after the last; a step that alone would break a rule may stand when
+/// a later one mends it.
+#[derive(Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct EditBatchArgs {
+    /// The edits, 1 to 12.
+    pub edits: Vec<BatchEdit>,
+}
+
+impl Args for EditBatchArgs {
+    fn check(&self) -> Result<(), ArgsError> {
+        if self.edits.is_empty() || self.edits.len() > BATCH_MAX {
+            return Err(ArgsError::new("/edits", "arg-range"));
+        }
+        for (k, e) in self.edits.iter().enumerate() {
+            let inner = match e.op.as_str() {
+                "arch.move_wall" => parse_args::<MoveWallArgs>(&e.args),
+                "arch.resize_room" => parse_args::<ResizeRoomArgs>(&e.args),
+                "arch.swap_rooms" => parse_args::<SwapRoomsArgs>(&e.args),
+                _ => return Err(ArgsError::new(&format!("/edits/{k}/op"), "arg-invalid")),
+            };
+            if let Err(mut a) = inner {
+                a.path = format!("/edits/{k}/args{}", a.path);
+                return Err(a);
+            }
+        }
+        Ok(())
+    }
+}
+
+fn arch_edit_batch(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
+    let x: EditBatchArgs = typed(args)?;
+    let op = "arch.edit_batch";
+    let before = model.clone();
+    let mut roof_flat = false;
+    for (k, e) in x.edits.iter().enumerate() {
+        let at = |path: &str| format!("/edits/{k}/args{path}");
+        // An id the model does not have, or an edit refused, names its step.
+        let step = |c: CallError| c.data("edit", json!(k));
+        let done = match e.op.as_str() {
+            "arch.move_wall" => {
+                let a: MoveWallArgs = typed(&e.args)?;
+                if !model.arch.walls.iter().any(|w| w.id == a.id) {
+                    return Err(step(unknown_id(op, &at("/id"), a.id.as_str())));
+                }
+                move_wall(model, &a.id, a.offset_mm)
+            }
+            "arch.resize_room" => {
+                let a: ResizeRoomArgs = typed(&e.args)?;
+                if !model.arch.spaces.iter().any(|s| s.id == a.id) {
+                    return Err(step(unknown_id(op, &at("/id"), a.id.as_str())));
+                }
+                resize_room(model, &a.id, a.width_mm, a.depth_mm)
+            }
+            _ => {
+                let a: SwapRoomsArgs = typed(&e.args)?;
+                for (id, path) in [(&a.a, "/a"), (&a.b, "/b")] {
+                    if !model.arch.spaces.iter().any(|s| &s.id == id) {
+                        return Err(step(unknown_id(op, &at(path), id.as_str())));
+                    }
+                }
+                let russian =
+                    sikkatu_plan::zoning::russian(model.arch.spaces.iter().map(|s| s.name.clone()));
+                swap_rooms(model, &a.a, &a.b, russian)
+            }
+        };
+        match done {
+            Ok(d) => roof_flat |= d.roof_flat,
+            Err(e) => {
+                let mut a = ArgsError::new(&at(e.path), e.reason);
+                if let Some(id) = e.id {
+                    a.detail = id;
+                }
+                return Err(step(a.into_call_error(op)));
+            }
+        }
+    }
+    plan_guard(op, &before, model)?;
+    stamp(model, ctx.seq, op);
+    let mut v = json!({"edits": x.edits.len()});
+    roof_note(&mut v, Done { roof_flat });
+    Ok(v)
 }
 
 /// The operations of the plan, in the order of the catalog.
@@ -956,6 +1079,17 @@ pub fn ops() -> Vec<OpDef> {
             kind: Kind::Write(arch_swap_rooms),
             args: parse_args::<SwapRoomsArgs>,
             schema: schema_of::<SwapRoomsArgs>,
+            prepare: None,
+        },
+        OpDef {
+            name: "arch.edit_batch",
+            effect: EffectRule::Fixed(Effect::Destructive),
+            llm: LlmUse::None,
+            agent: true,
+            phase: 3,
+            kind: Kind::Write(arch_edit_batch),
+            args: parse_args::<EditBatchArgs>,
+            schema: schema_of::<EditBatchArgs>,
             prepare: None,
         },
     ]

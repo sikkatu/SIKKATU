@@ -1592,20 +1592,39 @@ fn stair_short(
 /// The outline of the rooms of the lowest storey, counterclockwise; none when they are
 /// not one piece without holes.
 fn outline(ground: &[&RoomIn]) -> Option<Vec<Xy>> {
-    let mut acc: Option<Poly> = None;
-    for r in ground {
-        let pr = poly(&r.contour);
-        acc = Some(match acc {
-            None => pr,
-            Some(a) => {
-                let u = union(&a, &pr).ok()?;
-                if u.shapes.len() != 1 || !u.shapes[0].holes.is_empty() {
-                    return None;
+    outline_of(
+        &ground
+            .iter()
+            .map(|r| r.contour.as_slice())
+            .collect::<Vec<_>>(),
+    )
+}
+
+/// The outline of contours that make one piece without holes, counterclockwise, with no
+/// corner on a straight side; none otherwise. The edits roof a storey by it (PR 3.14).
+pub(crate) fn outline_of(contours: &[&[Xy]]) -> Option<Vec<Xy>> {
+    // Joined two at a time, any two that make one piece, until one is left: rooms in
+    // any order (two that only meet through a third join later, PR 3.14).
+    let mut pieces: Vec<Poly> = contours.iter().map(|c| poly(c)).collect();
+    while pieces.len() > 1 {
+        let mut joined = None;
+        'pairs: for i in 0..pieces.len() {
+            for j in i + 1..pieces.len() {
+                let u = union(&pieces[i], &pieces[j]).ok()?;
+                if u.shapes.len() == 1 {
+                    if !u.shapes[0].holes.is_empty() {
+                        return None;
+                    }
+                    joined = Some((i, j, u.shapes[0].outer.clone()));
+                    break 'pairs;
                 }
-                u.shapes[0].outer.clone()
             }
-        });
+        }
+        let (i, j, outer) = joined?;
+        pieces[i] = outer;
+        pieces.remove(j);
     }
+    let acc = pieces.pop();
     let ring = acc?.to_ccw();
     // Corners on a straight side go.
     let mut v: Vec<Pt> = ring.points().to_vec();

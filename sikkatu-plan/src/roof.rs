@@ -39,9 +39,6 @@ pub fn kind_for(p: &Project) -> (RoofKind, bool) {
 
 /// The roof over the outline `fp` of the plan of `p`.
 pub fn place(p: &Project, fp: &Rect) -> Option<Built> {
-    let order = levels_in_order(p);
-    let top = order.last()?;
-    let z_top = top.elevation_mm.0 + top.height_mm.0;
     let (kind, pitched_later) = kind_for(p);
     let data = roof_rules().of(kind);
     let wished = p
@@ -55,11 +52,60 @@ pub fn place(p: &Project, fp: &Rect) -> Option<Built> {
         _ if pitched_later => data.slope_deg,
         _ => wished.unwrap_or(data.slope_deg),
     };
-    let o = data.overhang_mm;
     let id = RofId::new(p.meta.next_id.get("rof").copied().unwrap_or(1).max(1));
+    let mut built = over_rect(p, fp, kind, slope, data.overhang_mm, data.thickness_mm, id)?;
+    built.pitched_later = pitched_later;
+    Some(built)
+}
+
+/// The roof again over the plan of `p` as an edit left it (PR 3.14), the way the
+/// generator roofs a plan: over the outline of the highest storey, the roof the brief
+/// asks for when that outline is a rectangle ([`place`]), a flat one otherwise
+/// ([`place_outline`]). It keeps the id and the origin of `old`.
+pub fn refit(p: &Project, old: &Roof) -> Option<Built> {
+    let order = levels_in_order(p);
+    let top = order.last()?;
+    let rooms: Vec<&[sikkatu_model::Xy]> = p
+        .arch
+        .spaces
+        .iter()
+        .filter(|s| s.level == top.id)
+        .map(|s| s.contour.as_slice())
+        .collect();
+    let xs = rooms.iter().flat_map(|c| c.iter().map(|v| v.0 .0));
+    let ys = rooms.iter().flat_map(|c| c.iter().map(|v| v.1 .0));
+    let fp = Rect::new(xs.clone().min()?, ys.clone().min()?, xs.max()?, ys.max()?);
+    let area: i128 = rooms
+        .iter()
+        .map(|c| sikkatu_model::units::poly(c).area())
+        .sum();
+    let mut built = if area == fp.area() {
+        place(p, &fp)?
+    } else {
+        place_outline(p, &crate::sketch::outline_of(&rooms)?)?
+    };
+    built.roof.id = old.id.clone();
+    built.roof.origin = old.origin.clone();
+    Some(built)
+}
+
+/// A roof of `kind` and `slope` over the rectangle `fp` with the overhang `o` all round.
+fn over_rect(
+    p: &Project,
+    fp: &Rect,
+    kind: RoofKind,
+    slope: f64,
+    o: i64,
+    thickness: i64,
+    id: RofId,
+) -> Option<Built> {
+    let order = levels_in_order(p);
+    let top = order.last()?;
+    let z_top = top.elevation_mm.0 + top.height_mm.0;
     let (x0, y0, x1, y1) = (fp.x0 - o, fp.y0 - o, fp.x1 + o, fp.y1 + o);
     let mut raised = Vec::new();
-    let planes = if kind == RoofKind::Flat || slope == 0.0 {
+    let planes_flat = kind == RoofKind::Flat || slope == 0.0;
+    let planes = if planes_flat {
         vec![RoofPlane {
             points: vec![
                 Xyz::new(x0, y0, z_top),
@@ -127,15 +173,15 @@ pub fn place(p: &Project, fp: &Rect) -> Option<Built> {
     Some(Built {
         roof: Roof {
             id,
-            kind,
-            slope_deg: Deg(slope),
+            kind: if planes_flat { RoofKind::Flat } else { kind },
+            slope_deg: Deg(if planes_flat { 0.0 } else { slope }),
             overhang_mm: Mm(o),
-            thickness_mm: Some(Mm(data.thickness_mm)),
+            thickness_mm: Some(Mm(thickness)),
             planes,
             origin: None,
         },
         raised,
-        pitched_later,
+        pitched_later: false,
     })
 }
 
@@ -145,12 +191,25 @@ pub fn place(p: &Project, fp: &Rect) -> Option<Built> {
 /// (`pitched_later` unless the brief asked for a flat roof). `outline` runs around the
 /// lowest storey by the axes of its outside walls; every side is along x or y.
 pub fn place_outline(p: &Project, outline: &[sikkatu_model::Xy]) -> Option<Built> {
+    let (wished, _) = kind_for(p);
+    let data = roof_rules().of(RoofKind::Flat);
+    let id = RofId::new(p.meta.next_id.get("rof").copied().unwrap_or(1).max(1));
+    let mut built = over_outline(p, outline, data.overhang_mm, data.thickness_mm, id)?;
+    built.pitched_later = wished != RoofKind::Flat;
+    Some(built)
+}
+
+/// A flat roof over `outline` set out by the overhang `o` all round.
+fn over_outline(
+    p: &Project,
+    outline: &[sikkatu_model::Xy],
+    o: i64,
+    thickness: i64,
+    id: RofId,
+) -> Option<Built> {
     let order = levels_in_order(p);
     let top = order.last()?;
     let z_top = top.elevation_mm.0 + top.height_mm.0;
-    let (wished, _) = kind_for(p);
-    let data = roof_rules().of(RoofKind::Flat);
-    let o = data.overhang_mm;
     let pts: Vec<sikkatu_geom::Pt> = outline
         .iter()
         .map(|v| sikkatu_geom::Pt::new(v.0 .0, v.1 .0))
@@ -172,7 +231,7 @@ pub fn place_outline(p: &Project, outline: &[sikkatu_model::Xy]) -> Option<Built
             }
         })
         .collect();
-    let mut points = Vec::new();
+    let mut corners = Vec::new();
     for i in 0..n {
         // Corner i lies between side i - 1 and side i.
         let (prev, here) = (moved[(i + n - 1) % n], moved[i]);
@@ -181,20 +240,53 @@ pub fn place_outline(p: &Project, outline: &[sikkatu_model::Xy]) -> Option<Built
             (false, true) => (prev.1, here.1),
             _ => return None,
         };
-        points.push(Xyz::new(x, y, z_top));
+        corners.push(sikkatu_geom::Pt::new(x, y));
     }
-    let id = RofId::new(p.meta.next_id.get("rof").copied().unwrap_or(1).max(1));
+    // A notch narrower than twice the overhang closes up: the sides moved out cross. The
+    // outline of the rooms grown by the overhang cell by cell is the roof then (PR 3.14).
+    let moved_ring = sikkatu_geom::Poly::new(corners.clone());
+    let sound = (0..n).all(|i| corners[i] != corners[(i + 1) % n])
+        && moved_ring.is_ccw()
+        && !moved_ring.self_intersects();
+    if !sound {
+        corners = grown(ring, o)?;
+    }
+    let points: Vec<Xyz> = corners.iter().map(|c| Xyz::new(c.x, c.y, z_top)).collect();
     Some(Built {
         roof: Roof {
             id,
             kind: RoofKind::Flat,
             slope_deg: Deg(0.0),
             overhang_mm: Mm(o),
-            thickness_mm: Some(Mm(data.thickness_mm)),
+            thickness_mm: Some(Mm(thickness)),
             planes: vec![RoofPlane { points }],
             origin: None,
         },
         raised: Vec::new(),
-        pitched_later: wished != RoofKind::Flat,
+        pitched_later: false,
     })
+}
+
+/// The outline `ring` grown by `o` all round: the union of its cells, each grown by `o`.
+fn grown(ring: &[sikkatu_geom::Pt], o: i64) -> Option<Vec<sikkatu_geom::Pt>> {
+    let poly = sikkatu_geom::Poly::new(ring.to_vec());
+    let ras = sikkatu_geom::ortho::Raster::new(&[&poly], &[]);
+    let mask = ras.mask(&poly);
+    let cells: Vec<Vec<sikkatu_model::Xy>> = mask
+        .iter()
+        .enumerate()
+        .filter(|(_, on)| **on)
+        .map(|(k, _)| {
+            let c = ras.cell(k);
+            let r = Rect::new(c.x0 - o, c.y0 - o, c.x1 + o, c.y1 + o);
+            crate::build::rect_contour(&r)
+        })
+        .collect();
+    let refs: Vec<&[sikkatu_model::Xy]> = cells.iter().map(|c| c.as_slice()).collect();
+    let out = crate::sketch::outline_of(&refs)?;
+    Some(
+        out.iter()
+            .map(|v| sikkatu_geom::Pt::new(v.0 .0, v.1 .0))
+            .collect(),
+    )
 }

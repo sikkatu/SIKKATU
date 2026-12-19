@@ -543,3 +543,102 @@ fn an_edit_does_not_undo_a_wish_the_plan_does() {
     }
     assert!(kept, "no swap took the bedroom away from its facade");
 }
+
+/// `arch.edit_batch` (PR 3.14): local edits in their order as one change, the checks after
+/// the last. A move the checks roll back alone stands in a batch with the move that takes
+/// it back; a batch is one line of the journal; a step refused names itself and changes
+/// nothing.
+#[test]
+fn a_batch_of_edits_is_one_change_judged_after_the_last() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("b02");
+    let run_id = planned(&p, "b02");
+    assert!(apply(&p, &run_id, "c1", None).ok);
+    let m = model(&p);
+    // A move the checks roll back on its own.
+    let mut lone = None;
+    'walls: for w in &m.arch.walls {
+        for step in [600, -600, 300, -300] {
+            let r = run(
+                "arch.move_wall",
+                json!({"id": w.id.as_str(), "offset_mm": step}),
+                &p,
+                Some("try"),
+            );
+            if code(&r) == "rolled-back" {
+                lone = Some((w.id.clone(), step));
+                break 'walls;
+            }
+            if r.ok {
+                // Back to the plan as it was.
+                let r = run(
+                    "arch.move_wall",
+                    json!({"id": w.id.as_str(), "offset_mm": -step}),
+                    &p,
+                    Some("back"),
+                );
+                assert!(r.ok, "{}", r.to_json());
+            }
+        }
+    }
+    let (id, step) = lone.expect("a move the checks roll back");
+    let before = model(&p);
+    let lines = Journal::new(&p).lines().unwrap().len();
+    let r = run(
+        "arch.edit_batch",
+        json!({"edits": [
+            {"op": "arch.move_wall", "args": {"id": id.as_str(), "offset_mm": step}},
+            {"op": "arch.move_wall", "args": {"id": id.as_str(), "offset_mm": -step}},
+        ]}),
+        &p,
+        Some("there and back"),
+    );
+    assert!(r.ok, "{}", r.to_json());
+    assert_eq!(r.result.as_ref().unwrap()["edits"], json!(2));
+    assert_eq!(Journal::new(&p).lines().unwrap().len(), lines + 1);
+    let after = model(&p);
+    let shape = |m: &Project| -> Vec<(String, Vec<sikkatu_model::Xy>)> {
+        m.arch
+            .spaces
+            .iter()
+            .map(|s| (s.id.to_string(), s.contour.clone()))
+            .collect()
+    };
+    assert_eq!(shape(&after), shape(&before));
+    // A step refused names itself; nothing changes.
+    let r = run(
+        "arch.edit_batch",
+        json!({"edits": [
+            {"op": "arch.move_wall", "args": {"id": id.as_str(), "offset_mm": 100}},
+            {"op": "arch.resize_room", "args": {"id": "spc-999", "width_mm": 3000}},
+        ]}),
+        &p,
+        Some("t"),
+    );
+    assert_eq!((code(&r), reason(&r)), ("bad-args", json!("id-unknown")));
+    let e = r.error.as_ref().unwrap();
+    assert_eq!(e.data["edit"], json!(1));
+    assert_eq!(e.data["path"], json!("/edits/1/args/id"));
+    assert_eq!(shape(&model(&p)), shape(&before));
+    // Arguments of a step are checked before anything runs; so are the operations and the
+    // number of steps.
+    let r = run(
+        "arch.edit_batch",
+        json!({"edits": [{"op": "arch.move_wall", "args": {"id": id.as_str(), "offset_mm": 50}}]}),
+        &p,
+        Some("t"),
+    );
+    assert_eq!((code(&r), reason(&r)), ("bad-args", json!("arg-lattice")));
+    let r = run(
+        "arch.edit_batch",
+        json!({"edits": [{"op": "plan.apply", "args": {}}]}),
+        &p,
+        Some("t"),
+    );
+    assert_eq!((code(&r), reason(&r)), ("bad-args", json!("arg-invalid")));
+    let many: Vec<Value> = (0..13)
+        .map(|_| json!({"op": "arch.move_wall", "args": {"id": id.as_str(), "offset_mm": 100}}))
+        .collect();
+    let r = run("arch.edit_batch", json!({"edits": many}), &p, Some("t"));
+    assert_eq!((code(&r), reason(&r)), ("bad-args", json!("arg-range")));
+}
