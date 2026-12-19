@@ -1,6 +1,6 @@
 # SIKKATU — Project Status
 
-Overall estimated progress: 33.5%
+Overall estimated progress: 34.4%
 Current stage: Phase 3
 Development status: Active development
 
@@ -10,7 +10,7 @@ SIKKATU is an open-source engineering software project under active development.
 
 The initial repository infrastructure has been established, and the first technical prototypes have been implemented and tested.
 
-Estimated overall project completion: 33.5%.
+Estimated overall project completion: 34.4%.
 
 This is an indicative estimate of implementation progress against the planned project scope.
 
@@ -21,7 +21,7 @@ This is an indicative estimate of implementation progress against the planned pr
 | 0 | Platform Validation and Technical Prototypes | 100% |
 | 1 | Model and Journal | 100% |
 | 2 | Core Application Foundation | 100% |
-| 3 | Architectural Design | 70% |
+| 3 | Architectural Design | 75% |
 | 4 | Structural Analysis | 0% |
 | 5 | Reinforcement and Quantities | 0% |
 | 6 | Engineering Analysis and Documentation | 0% |
@@ -115,7 +115,7 @@ Phase 2 is complete.
 
 ## Phase 3 — Architectural Design
 
-Estimated completion: 70%
+Estimated completion: 75%
 
 Phase 3 contains sixteen work items: the language model client, the brief and the site, the sketch and the boreholes, the core of the plan generator, its openings, stairs, roof and editing, the agent with its dialogue and safeguards, the plan taken from the user's own sketch, and the site investigation report read from the user's PDF, first as a spike; and seven that fix what a review of the repository found in them: the integrity of a project, the language model with privacy and the agent, the brief, the sketch, the editing and checks of a plan, the plan generator, and the norms, IFC and repository with the closing of the phase.
 
@@ -132,7 +132,7 @@ Phase 3 contains sixteen work items: the language model client, the brief and th
 | 3.9 | Site investigation report from PDF | Completed |
 | 3.10 | Integrity of a project | Completed |
 | 3.11 | Language model, privacy and the agent | Completed |
-| 3.12 | Brief: the user's words and the architect's knowledge | In progress |
+| 3.12 | Brief: the user's words and the architect's knowledge | Completed |
 | 3.13 | Sketch | Not started |
 | 3.14 | Plan editing and plan checks | Not started |
 | 3.15 | Plan generator | Not started |
@@ -151,7 +151,7 @@ Phase 3 contains sixteen work items: the language model client, the brief and th
 - Site investigation report from PDF: the user's report, a PDF from a laboratory of any country, is read by the language model twice, the second time from the last page back and in other words, and a scanned page as a picture; every value carries its page and the words of the report, and a value whose words are not on its page is not taken. The program, not the model, converts the units (feet, pounds per cubic foot, tons per square metre, kilograms per square centimetre and others), reads blow counts and refusals, and checks the report against itself: the plasticity index, the blows, the limits of a sample, the thickness of a layer, the friction, capacity and allowable load of piles, the pressure under a footing by its formula, the number of boreholes, the object named in the introduction and in the engineer's statement, and every borehole a page names. What comes out is a draft of the transfer, now also with the layers or soil elements of the report, cone penetration tests and the parameters of piles by layer, and a list of what to ask the user, each item with its page; the agent asks, and advises asking the laboratory for a corrected report when the report is wrong. On the tables of a real Thai report the checks find exactly its one arithmetic mistake. Six short test reports (English, Russian, Chinese, Thai, a cone test and a scan) give the same drafts byte for byte from recorded answers. With it, the raft of a house on piles is written to IFC as the slab of the ground floor, room names in Spanish, Chinese and Thai are understood, and the SikkatuCAD core is that of release 1.3.5. Checked on x86_64 in CI and on ARM64 on the tablet.
 - Integrity of a project: a phrase or a file can no longer leave a project that does not open. A change whose model would not read back is rolled back; a plot or a setback in millimetres or centimetres is read in metres; a statement beyond what one reply can state (storeys, the plot, setbacks, areas, the roof, the budget) is refused to an outside agent, repaired by the language model and left out, with its words, by the plain reading. A project whose `project.json` does not read still says what is wrong, shows its journal and is brought back from a snapshot, the broken file kept beside it; every change of the model takes a snapshot and failures push none out; a snapshot copied back by hand is no longer taken for a crash, and a hand edit is recorded as made outside Sikkatu. A directory that is no project is left as it was, a dry run or a broken model setting stops only what asks the model, a borehole kilometres away is refused as a mistake in its coordinates, and old plan runs can be removed. Checked on x86_64 in CI and on ARM64 on the tablet.
 - Language model, privacy and the agent: Sikkatu works with the language models of today. A request carries a temperature or a token field only where the model takes it, the model has room to think before it answers, and an answer cut off at its limit or declined says so instead of looking like a broken answer. The schemas of the answers stay within what the API can force; a busy or briefly unreachable service is asked again after a growing pause or the wait it names; a wrong answer is not served again from the record, and the record mends itself after a crash. The project is not locked while the model thinks. Where the plot lies never goes to the model in the dialogue; applying a variant takes the run whose variants the user saw; a dialogue cut off in the middle says on reopening what was done; words that change a confirmed brief are read as the brief whatever the model does; and the SikkatuCAD tool runs within limits of time, memory and output, without the keys of the user. Sikkatu also works with a model on the user's own server: plain http to it inside a private network such as WireGuard, the sampling and the thinking the model asks for, the fields of each answer named in the request, a short answer read with the question it answers, and a "yes" to the summary that confirms it. On the owner's MiMo-V2.6-Pro the ten sample briefs are read with 97.7% of their facts, and a live dialogue went from the owner's own description of a house to a confirmed brief and an applied variant. Checked on x86_64 in CI and on ARM64 on the tablet.
-- The words of the user: a reply changes only what it names, and everything said of a room before stays; a room the user does not want is taken away and stays out until they ask for it again; a wish the brief has no field for is kept in the user's words and shown in the summary; a room two storeys high (a second light), the facade the windows face, an area of "not less than", the height of a storey and the room of a wish on the storey the user names are understood; a typo of the user that the model corrected is still found in the user's words. Checked on x86_64 in CI; the tablet run is still to come.
+- The words of the user and the knowledge of the architect: a reply changes only what it names, and everything said of a room before stays; a room the user does not want is taken away and stays out until they ask for it again; a wish the brief has no field for is kept in the user's words and shown in the summary; a second light, the facade the windows face, an area of "not less than", the height of a storey, "the other room" and the bathroom of each bedroom are understood. The architect adds what a house of its size usually has, a living room, a storeroom, a laundry, and says so; the dialogue tells the user's words from the program's defaults and never calls the user's words a default. A plain "yes" or "no" to the summary changes nothing in it, and when the model does not answer the words are read without it. The variants of a plan come with their sheet for SikkatuCAD (variants.dxf). On the owner's MiMo-V2.6-Pro the eleven sample briefs, the owner's own description among them, are read with 99.5% of their facts, and a live dialogue went from the owner's description to a confirmed brief and three variants with their sheet. Checked on x86_64 in CI and on ARM64 on the tablet.
 
 Phase 3 is not yet complete.
 
