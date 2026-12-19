@@ -874,11 +874,13 @@ impl LlmClient {
                         return Ok(hit);
                     }
                 }
-                if let Some(why) = &self.offline {
-                    return Err(LlmError::unavailable(why.clone()));
-                }
                 let secret = profile.key(&self.project)?;
                 check_address(&profile.url, profile.private_http).map_err(LlmError::unavailable)?;
+                // The settings are right; the exchange asked ahead got no answer, and it is
+                // not asked again under the lock.
+                if let Some(why) = &self.offline {
+                    return Err(LlmError::no_answer(why.clone()));
+                }
                 let (url, headers, body) = wire(profile, secret.as_deref(), req);
                 let reply = self.exchange(profile, &url, &headers, &body, secret.as_deref())?;
                 let (text, usage, stop) = read_answer(profile.format, &reply.body)
@@ -910,7 +912,7 @@ impl LlmClient {
     }
 
     /// One exchange with the profile: 200, or the fault after the attempts the profile
-    /// allows (PR 3.11). A status the profile may answer otherwise next time (429, 408,
+    /// allows (PR 3.11), which is no answer (`NoAnswer`, PR 3.12). A status the profile may answer otherwise next time (429, 408,
     /// 409, 5xx, or as `x-should-retry` says) and a broken connection go again after a
     /// pause: what `retry-after` asks (up to [`RETRY_AFTER_MAX`]), else 1, 2, 4, 8 s. A
     /// timeout does not go again: the profile had its time.
@@ -934,6 +936,7 @@ impl LlmClient {
         loop {
             n += 1;
             let last = n >= attempts;
+            let started = std::time::Instant::now();
             match self.transport.post(url, headers, body, profile.timeout_s()) {
                 Ok(r) if r.status == 200 => return Ok(r),
                 Ok(r) => {
@@ -947,11 +950,11 @@ impl LlmClient {
                         secret,
                     );
                     if last || !retryable(&r) {
-                        return Err(LlmError::unavailable(why));
+                        return Err(LlmError::no_answer(why));
                     }
                     let wait = match retry_after(&r) {
                         Some(w) if w > RETRY_AFTER_MAX => {
-                            return Err(LlmError::unavailable(format!(
+                            return Err(LlmError::no_answer(format!(
                                 "{why}; it asks to wait {} s",
                                 w.as_secs()
                             )))
@@ -963,17 +966,33 @@ impl LlmClient {
                 }
                 Err(f) if f.timeout => {
                     // The words of the transport ("timeout: global") do not say which
-                    // time ran out.
-                    return Err(LlmError::unavailable(format!(
-                        "no answer in {} s (timeout_s of the profile){}",
-                        profile.timeout_s(),
-                        tries(n)
-                    )));
+                    // time ran out. A timeout well before the profile's is another one
+                    // (of the network): it says so, with how long it waited (PR 3.12).
+                    let waited = started.elapsed().as_secs();
+                    let why = if waited + 1 >= profile.timeout_s() {
+                        format!(
+                            "no answer in {} s (timeout_s of the profile){}",
+                            profile.timeout_s(),
+                            tries(n)
+                        )
+                    } else {
+                        scrub(
+                            &format!(
+                                "no answer: the exchange stopped after {waited} s, before the \
+                                 timeout_s of the profile ({} s): {}{}",
+                                profile.timeout_s(),
+                                f.message,
+                                tries(n)
+                            ),
+                            secret,
+                        )
+                    };
+                    return Err(LlmError::no_answer(why));
                 }
                 Err(f) => {
                     let why = scrub(&format!("{}{}", f.message, tries(n)), secret);
                     if last {
-                        return Err(LlmError::unavailable(why));
+                        return Err(LlmError::no_answer(why));
                     }
                     (self.pause)(backoff(n));
                 }

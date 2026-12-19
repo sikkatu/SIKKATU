@@ -7,7 +7,8 @@
 //! agent when given (the model of Sikkatu is not called), else the model of the call, else
 //! (`--llm off`) the fallback reading of simple briefs; a plain yes or no ("Yes, now it is
 //! all right", "No, not so") is read by none and states nothing (PR 3.12), and a reading
-//! that states nothing leaves the brief as it is. `asked` is what the dialogue told
+//! that states nothing leaves the brief as it is. When the model does not answer, the
+//! fallback reads the words and the answer says why (`model_failed`, PR 3.12). `asked` is what the dialogue told
 //! the user before the reply (PR 3.11): the model reads a short answer ("three") with the
 //! question it answers; it is never a fact itself. Words that only say again what the
 //! brief says (`said_again`) leave it as it was, so a "yes" to its summary does not make
@@ -216,6 +217,8 @@ fn brief_parse(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, 
     let text = a.text.as_str();
     let mut flagged = Vec::new();
     let mut not_taken = Vec::new();
+    // Why the model did not read the words, when it did not answer (PR 3.12).
+    let mut model_failed: Option<String> = None;
     let (facts, read_by) = match a.facts {
         Some(f) => {
             let v = serde_json::to_value(&f).map_err(internal)?;
@@ -245,10 +248,25 @@ fn brief_parse(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, 
                     parse_request(model, text, asked).map_err(|e| call_error("brief.parse", e))?;
                 flagged = flags;
                 let check = |v: &Value| answer_problems(v, text, asked);
-                let s = ctx
-                    .llm
-                    .structured::<BriefFacts>("brief.parse", req, &check)?;
-                (s.value, "model")
+                match ctx.llm.structured::<BriefFacts>("brief.parse", req, &check) {
+                    Ok(s) => (s.value, "model"),
+                    // A model that was asked and did not answer (no answer in time, no
+                    // connection, a status) does not lose the user's words: the fallback
+                    // reads them, and the answer says why (PR 3.12). Wrong settings stay
+                    // an error.
+                    Err(e) if e.data.get("no_answer") == Some(&Value::Bool(true)) => {
+                        model_failed = Some(
+                            e.data
+                                .get("reason")
+                                .and_then(Value::as_str)
+                                .map_or_else(|| e.message.clone(), str::to_string),
+                        );
+                        let mut f = parse_fallback(text);
+                        not_taken = sikkatu_brief::limits::take_within_limits(&mut f);
+                        (f, "fallback")
+                    }
+                    Err(e) => return Err(e),
+                }
             }
         },
     };
@@ -315,6 +333,9 @@ fn brief_parse(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, 
     }
     if !missed.is_empty() {
         out["missed_by_model"] = json!(missed);
+    }
+    if let Some(why) = model_failed {
+        out["model_failed"] = json!(why);
     }
     Ok(out)
 }

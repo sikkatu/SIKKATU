@@ -45,6 +45,10 @@ pub enum LlmError {
     /// No profile, no key, a refused address, no network, no answer or an answer the
     /// client cannot read. The reason never holds the key.
     Unavailable { reason: String },
+    /// The profile was asked and gave no answer: a status other than 200 after the
+    /// attempts it allows, no answer in time, a broken connection (PR 3.12). The settings
+    /// were right; the words may be read another way.
+    NoAnswer { reason: String },
     /// The answer stayed wrong after one repair.
     InvalidOutput {
         problems: Vec<Problem>,
@@ -62,7 +66,7 @@ impl std::fmt::Display for LlmError {
         match self {
             LlmError::Off => write!(f, "the language model is off"),
             LlmError::ReplayMiss { key, .. } => write!(f, "no recorded answer for {key}"),
-            LlmError::Unavailable { reason } => {
+            LlmError::Unavailable { reason } | LlmError::NoAnswer { reason } => {
                 write!(f, "the language model is unavailable: {reason}")
             }
             LlmError::InvalidOutput { problems, attempts } => write!(
@@ -97,6 +101,13 @@ impl LlmError {
     /// `Unavailable` with `reason`.
     pub fn unavailable(reason: impl Into<String>) -> LlmError {
         LlmError::Unavailable {
+            reason: reason.into(),
+        }
+    }
+
+    /// `NoAnswer` with `reason`.
+    pub fn no_answer(reason: impl Into<String>) -> LlmError {
+        LlmError::NoAnswer {
             reason: reason.into(),
         }
     }

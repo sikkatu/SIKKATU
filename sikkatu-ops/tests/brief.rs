@@ -578,17 +578,21 @@ fn the_project_is_free_while_the_model_answers() {
         (rec["key"].clone(), rec["seq"].clone()),
         (json!(line.llm[0]), json!(line.seq))
     );
-    // A profile that does not answer: asked once, ahead, and not again under the lock.
+    // A profile that does not answer: asked once, ahead, and not again under the lock;
+    // the words are not lost: the fallback reads them and the answer says why (PR 3.12).
     let s = stand_in_full(vec![(503, "{}".into())], Some(p.clone()));
     live_profile(&p, &s, json!({"retries": 0}));
     let r = dispatch(
         &call("brief.parse", json!({"text": "three storeys"}), &p),
         &user(),
     );
-    assert_eq!(code(&r), "llm-unavailable", "{}", r.to_json());
+    assert!(r.ok, "{}", r.to_json());
     assert_eq!(s.bodies.lock().unwrap().len(), 1, "asked once");
+    let v = r.result.unwrap();
+    assert_eq!(v["read_by"], "fallback");
+    assert_eq!(v["facts_added"], json!(["brief.levels_count"]));
     // The reason is the profile's, said once.
-    let message = r.error.unwrap().message;
+    let message = v["model_failed"].as_str().unwrap();
     assert!(message.contains("503"), "{message}");
     assert_eq!(
         message.matches("the profile answered").count(),

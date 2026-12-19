@@ -396,7 +396,8 @@ fn egress_whitelist() {
         .unwrap()
         .complete(&request(1, WORDS))
     {
-        Err(LlmError::Unavailable { reason }) => assert!(reason.contains("302"), "{reason}"),
+        // The profile was asked: no answer, not wrong settings (PR 3.12).
+        Err(LlmError::NoAnswer { reason }) => assert!(reason.contains("302"), "{reason}"),
         other => panic!("{other:?}"),
     }
     assert_eq!(server.count(), 1);
@@ -709,7 +710,7 @@ fn requests_go_again_after_a_pause() {
     let root = with_profile(&dir("b"), "anthropic", &server.url(), json!({}));
     let (mut c, pauses) = pausing(&root);
     match c.complete(&request(1, WORDS)) {
-        Err(LlmError::Unavailable { reason }) => {
+        Err(LlmError::NoAnswer { reason }) => {
             assert!(reason.contains("529 (attempt 3 of 3)"), "{reason}")
         }
         other => panic!("{other:?}"),
@@ -755,10 +756,10 @@ fn requests_go_again_after_a_pause() {
         );
         let (mut c, pauses) = pausing(&root);
         match c.complete(&request(1, WORDS)) {
-            Err(LlmError::Unavailable { reason }) if n == 2 => {
+            Err(LlmError::NoAnswer { reason }) if n == 2 => {
                 assert!(reason.contains("asks to wait 3600 s"), "{reason}")
             }
-            Err(LlmError::Unavailable { .. }) => {}
+            Err(LlmError::NoAnswer { .. }) => {}
             other => panic!("{other:?}"),
         }
         assert_eq!((server.count(), pauses.lock().unwrap().len()), (1, 0));
@@ -777,7 +778,7 @@ fn requests_go_again_after_a_pause() {
     );
     let (mut c, pauses) = pausing(&root);
     match c.complete(&request(1, WORDS)) {
-        Err(LlmError::Unavailable { reason }) => {
+        Err(LlmError::NoAnswer { reason }) => {
             assert_eq!(reason, "no answer in 1 s (timeout_s of the profile)")
         }
         other => panic!("{other:?}"),
@@ -950,7 +951,7 @@ fn answers_asked_ahead_are_written_when_served() {
     let recs = records(&root);
     assert_eq!((recs.len(), recs[0].seq), (1, Some(7)));
     match c.complete(&request(2, WORDS)) {
-        Err(LlmError::Unavailable { reason }) => assert!(reason.contains("ahead"), "{reason}"),
+        Err(LlmError::NoAnswer { reason }) => assert!(reason.contains("ahead"), "{reason}"),
         other => panic!("{other:?}"),
     }
     assert_eq!(server.count(), 1);

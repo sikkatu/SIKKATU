@@ -744,6 +744,9 @@ fn render_parse(result: &Value, out: &mut String) {
     if let Some(by) = result["read_by"].as_str() {
         line(text(&format!("parse_by_{by}"), &[]));
     }
+    if let Some(why) = result["model_failed"].as_str() {
+        line(text("parse_model_failed", &[("reason", why)]));
+    }
     let added: Vec<String> = list("facts_added")
         .iter()
         .filter_map(Value::as_str)
@@ -1794,6 +1797,21 @@ mod tests {
                 text("parse_by_fallback", &[]),
                 text("parse_said_again", &[])
             )
+        );
+        // A model that did not answer: the fallback read the words, and why is said.
+        let mut out = String::new();
+        render_parse(
+            &serde_json::json!({"read_by": "fallback", "model_failed": "R1",
+                                "facts_added": ["brief.levels_count"]}),
+            &mut out,
+        );
+        assert!(
+            out.starts_with(&format!(
+                "{}\n{}\n",
+                text("parse_by_fallback", &[]),
+                text("parse_model_failed", &[("reason", "R1")])
+            )),
+            "{out}"
         );
         let mut out = String::new();
         render_parse(

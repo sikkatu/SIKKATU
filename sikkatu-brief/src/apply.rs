@@ -1156,6 +1156,21 @@ fn bedrooms_by_their_words(f: &mut BriefFacts) {
 /// storey, else the first.
 fn links(p: &mut Project, f: &BriefFacts, op: u64, out: &mut Applied) {
     for l in &f.links {
+        // A room the words of a link name is there, unless refused: "the kitchen next to
+        // the living room" names a kitchen the reading left out of the rooms (PR 3.12).
+        // Not a hall, a corridor or a stair: the plan makes those.
+        for k in [l.a, l.b] {
+            let made_by_plan = matches!(k, RoomKind::Hall | RoomKind::Corridor | RoomKind::Stair);
+            let refused = p.brief.refused_rooms.iter().any(|x| x.value == k);
+            if l.a != l.b
+                && !made_by_plan
+                && !refused
+                && !p.brief.program.iter().any(|r| r.kind == k)
+            {
+                let id = SpcId::new(next(p, "spc"));
+                p.brief.program.push(fresh(id, k));
+            }
+        }
         let tos: Vec<(SpcId, ProgramLevel)> = if l.a == l.b {
             Vec::new()
         } else {
@@ -2188,6 +2203,66 @@ mod tests {
         owners.sort();
         owners.dedup();
         assert_eq!(owners.len(), 3, "every bedroom with its own bathroom");
+    }
+
+    /// A link names its rooms: "the kitchen next to the living room" with no kitchen in
+    /// the rooms of the reading (as the owner's model once read b10) adds the kitchen and
+    /// places the link; a refused room or a corridor is not added (PR 3.12).
+    #[test]
+    fn a_link_names_its_rooms() {
+        let mut p = project();
+        let mut f = BriefFacts::default();
+        f.rooms.push(RoomSaid {
+            area_m2: Some(30.0),
+            ..group(RoomKind::Living, 1, "a big living room of 30 metres")
+        });
+        f.links.push(LinkSaid {
+            source: Quote::new("the kitchen next to the living room"),
+            ..link(
+                RoomKind::Kitchen,
+                RoomKind::Living,
+                AdjacencyRule::Prefer,
+                None,
+            )
+        });
+        f.links.push(LinkSaid {
+            source: Quote::new("the bathroom off the corridor"),
+            ..link(
+                RoomKind::Bathroom,
+                RoomKind::Corridor,
+                AdjacencyRule::Must,
+                None,
+            )
+        });
+        f.refused_rooms
+            .push(Said::new(RoomKind::Office, "no study"));
+        f.links.push(LinkSaid {
+            source: Quote::new("the study away from the kitchen"),
+            ..link(
+                RoomKind::Office,
+                RoomKind::Kitchen,
+                AdjacencyRule::Avoid,
+                None,
+            )
+        });
+        let a = apply(&mut p, &f, 1, Lang::En).unwrap();
+        let kitchen: Vec<&ProgramRoom> = p
+            .brief
+            .program
+            .iter()
+            .filter(|r| r.kind == RoomKind::Kitchen)
+            .collect();
+        assert_eq!(kitchen.len(), 1);
+        assert!(kitchen[0]
+            .adjacent
+            .iter()
+            .any(|l| l.rel == AdjacencyRule::Prefer));
+        assert!(!p
+            .brief
+            .program
+            .iter()
+            .any(|r| matches!(r.kind, RoomKind::Corridor | RoomKind::Office)));
+        assert_eq!(a.not_placed.len(), 2, "{:?}", a.not_placed);
     }
 
     /// A name that names the whole kind is no name: "living rooms" said of bedrooms (in

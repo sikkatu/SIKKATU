@@ -60,6 +60,7 @@ struct Words {
     refuse: Refuse,
     kind_names: BTreeMap<String, Vec<String>>,
     bedroom_words: Vec<String>,
+    room_phrases: Vec<RoomPhrase>,
     same_names: Vec<SameName>,
     living_words: Vec<String>,
 }
@@ -71,6 +72,15 @@ struct Words {
 struct Unit {
     words: Vec<String>,
     m2: f64,
+}
+
+/// A room of two words or more (the Russian "living rooms", PR 3.12): a phrase of
+/// `phrase_at`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RoomPhrase {
+    words: String,
+    kind: RoomKind,
 }
 
 /// One name in the languages of a brief (PR 3.12).
@@ -1232,10 +1242,19 @@ fn rooms(r: &mut Reader, f: &mut BriefFacts) {
         if r.used[i] {
             continue;
         }
-        let Some((kind, name)) = room_of_word(r.w(i)) else {
+        // A room of two words is read at its last word ("living rooms" in the Russian sense,
+        // PR 3.12).
+        let phrase = ws.room_phrases.iter().find_map(|p| {
+            let len = p.words.split_whitespace().count();
+            let start = (i + 1).checked_sub(len)?;
+            (start < i && phrase_at(r, start, i, &p.words) == Some(i)).then_some((p.kind, start))
+        });
+        let Some((kind, name)) = room_of_word(r.w(i)).or_else(|| phrase.map(|(k, _)| (k, None)))
+        else {
             continue;
         };
-        let prev = (i > 0 && r.same_part(i - 1, i)).then(|| r.w(i - 1).to_string());
+        let i0 = phrase.map_or(i, |(_, start)| start);
+        let prev = (i0 > 0 && r.same_part(i0 - 1, i)).then(|| r.w(i0 - 1).to_string());
         let after_link = (i.saturating_sub(3)..i)
             .filter(|&k| r.same_part(k, i))
             .any(|k| stem_value(&ws.links, r.w(k)).is_some());
@@ -1510,7 +1529,7 @@ mod phrases {
             );
             rows += 1;
         }
-        assert_eq!(rows, 37);
+        assert_eq!(rows, 38);
     }
 }
 

@@ -1169,7 +1169,7 @@ pub fn model_code(e: &LlmError) -> CallCode {
     match e {
         LlmError::Off => CallCode::LlmOff,
         LlmError::ReplayMiss { .. } => CallCode::LlmReplayMiss,
-        LlmError::Unavailable { .. } => CallCode::LlmUnavailable,
+        LlmError::Unavailable { .. } | LlmError::NoAnswer { .. } => CallCode::LlmUnavailable,
         LlmError::InvalidOutput { .. } | LlmError::Truncated { .. } | LlmError::Refused { .. } => {
             CallCode::OpFailed
         }

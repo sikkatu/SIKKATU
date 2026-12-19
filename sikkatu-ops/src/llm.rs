@@ -210,7 +210,7 @@ impl ModelCalls {
         }
         let c = slot.as_mut().expect("made above");
         c.structured(req, check).map_err(|e| {
-            if let LlmError::Unavailable { reason } = &e {
+            if let LlmError::Unavailable { reason } | LlmError::NoAnswer { reason } = &e {
                 *self.unreachable.borrow_mut() = Some(reason.clone());
             }
             call_error(op, e)
@@ -239,6 +239,13 @@ pub fn call_error(op: &str, e: LlmError) -> CallError {
             .data("nearest", json!(nearest)),
         LlmError::Unavailable { reason } => {
             CallError::new(CallCode::LlmUnavailable, &[("reason", reason)])
+        }
+        // The same code; `no_answer` says the settings were right and the profile was
+        // asked (PR 3.12): `brief.parse` then reads the words without it.
+        LlmError::NoAnswer { reason } => {
+            CallError::new(CallCode::LlmUnavailable, &[("reason", reason.clone())])
+                .data("no_answer", Value::Bool(true))
+                .data("reason", Value::from(reason))
         }
         LlmError::InvalidOutput { problems, attempts } => {
             let shown: Vec<String> = problems
