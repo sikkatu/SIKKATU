@@ -143,6 +143,9 @@ pub struct PlanRules {
     pub open_space_share: f64,
     pub off_target_share: f64,
     pub door_mm: i64,
+    /// The height of the wall that guards a gallery along the opening over a room two
+    /// storeys high (PR 3.15; SP 55.13330.2016, clause 8.3: not below 0.9 m).
+    pub gallery_guard_mm: i64,
     pub room_aspect_ok: f64,
     pub circulation_max_share: f64,
     pub hall: HallRule,
@@ -153,6 +156,83 @@ pub struct PlanRules {
     pub private_kinds: Vec<RoomKind>,
     pub hub_kinds: Vec<RoomKind>,
     pub entered_from: Vec<EnteredFrom>,
+    pub area_fill: AreaFill,
+}
+
+/// How the rooms grow when the house of the brief is larger than its rooms (PR 3.15):
+/// each room that may grow by `1 + g * weight` of its kind, at most `cap` times.
+#[derive(Clone, Debug, Deserialize)]
+pub struct AreaFill {
+    pub kinds: Vec<KindGrowth>,
+}
+
+/// How a kind of room grows in [`AreaFill`]; a kind not listed does not grow.
+#[derive(Clone, Debug, Deserialize)]
+pub struct KindGrowth {
+    pub kind: RoomKind,
+    pub weight: f64,
+    pub cap: f64,
+}
+
+impl AreaFill {
+    fn of(&self, k: RoomKind) -> Option<&KindGrowth> {
+        self.kinds.iter().find(|g| g.kind == k)
+    }
+
+    /// At most how many times its area a room of kind `k` may grow: one for a kind that
+    /// does not grow.
+    pub fn cap(&self, k: RoomKind) -> f64 {
+        self.of(k).map_or(1.0, |g| g.cap.max(1.0))
+    }
+
+    /// The factor each room grows by so that the targets of the rooms reach `need_m2`:
+    /// `1 + g * weight` of its kind, at most its `cap`, one `g` for all; the rooms are
+    /// (kind, target, whether it may grow). Ones when the targets reach `need_m2`
+    /// already; every room that may grow at its cap when even that is not enough.
+    pub fn factors(&self, rooms: &[(RoomKind, f64, bool)], need_m2: f64) -> Vec<f64> {
+        let at = |g: f64| -> Vec<f64> {
+            rooms
+                .iter()
+                .map(|&(k, _, grow)| match self.of(k) {
+                    Some(kg) if grow => (1.0 + g * kg.weight).min(kg.cap.max(1.0)),
+                    _ => 1.0,
+                })
+                .collect()
+        };
+        let total = |f: &[f64]| -> f64 { rooms.iter().zip(f).map(|(r, f)| r.1 * f).sum() };
+        if total(&at(0.0)) >= need_m2 {
+            return at(0.0);
+        }
+        let (mut lo, mut hi) = (0.0f64, 1.0f64);
+        while total(&at(hi)) < need_m2 && hi < 1e6 {
+            lo = hi;
+            hi *= 2.0;
+        }
+        if total(&at(hi)) < need_m2 {
+            return at(hi);
+        }
+        for _ in 0..60 {
+            let mid = 0.5 * (lo + hi);
+            if total(&at(mid)) < need_m2 {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        at(hi)
+    }
+}
+
+/// Whether room `r` of the brief may grow past its area when the house is larger than
+/// its rooms ([`AreaFill`]): not when the user named its area "about" or "at most" (the
+/// least area below the target) or it came from a sketch or a file; "at least" may.
+pub fn may_grow(r: &crate::ProgramRoom) -> bool {
+    let a = &r.area_m2.value;
+    match r.area_m2.source {
+        crate::Source::User { .. } => a.min.0 >= a.target.0,
+        crate::Source::Sketch { .. } | crate::Source::File { .. } => false,
+        _ => true,
+    }
 }
 
 /// A room of `kind` may be entered from a room of one of the kinds `from` that one does
@@ -172,6 +252,7 @@ struct PlanRulesFile {
     open_space_share: f64,
     off_target_share: f64,
     door_mm: i64,
+    gallery_guard_mm: i64,
     room_aspect_ok: f64,
     circulation_max_share: f64,
     hall: HallRule,
@@ -181,6 +262,7 @@ struct PlanRulesFile {
     private_kinds: Vec<RoomKind>,
     hub_kinds: Vec<RoomKind>,
     entered_from: Vec<EnteredFrom>,
+    area_fill: AreaFill,
 }
 
 impl PlanRules {
@@ -244,6 +326,7 @@ pub fn plan_rules() -> &'static PlanRules {
             open_space_share: f.open_space_share,
             off_target_share: f.off_target_share,
             door_mm: f.door_mm,
+            gallery_guard_mm: f.gallery_guard_mm,
             room_aspect_ok: f.room_aspect_ok,
             circulation_max_share: f.circulation_max_share,
             hall: f.hall,
@@ -254,6 +337,7 @@ pub fn plan_rules() -> &'static PlanRules {
             private_kinds: f.private_kinds,
             hub_kinds: f.hub_kinds,
             entered_from: f.entered_from,
+            area_fill: f.area_fill,
         }
     })
 }
@@ -442,5 +526,79 @@ mod tests {
         // Beyond the bounds: every room at its minimum, or at its maximum.
         assert_eq!(fair_targets(&[(10.0, 5.0, 20.0)], 1.0), vec![5.0]);
         assert_eq!(fair_targets(&[(10.0, 5.0, 20.0)], 99.0), vec![20.0]);
+    }
+
+    /// A house larger than its rooms: the rooms that may grow do, each by its weight and
+    /// no more than the cap of its kind (`area_fill`, PR 3.15).
+    #[test]
+    fn the_rooms_grow_to_the_house_within_their_caps() {
+        let fill = &plan_rules().area_fill;
+        assert_eq!(fill.cap(RoomKind::Living), 2.0);
+        assert_eq!(fill.cap(RoomKind::Bathroom), 1.5);
+        // Kinds that do not grow: the stair, the toilet, the open rooms.
+        for k in [RoomKind::Stair, RoomKind::Toilet, RoomKind::Terrace] {
+            assert_eq!(fill.cap(k), 1.0, "{k:?}");
+        }
+        let rooms = [
+            (RoomKind::Living, 20.0, true),
+            (RoomKind::Bedroom, 14.0, true),
+            (RoomKind::Bathroom, 5.0, true),
+            (RoomKind::Stair, 8.0, false),
+            (RoomKind::Bedroom, 14.0, false),
+        ];
+        let total = |f: &[f64]| -> f64 { rooms.iter().zip(f).map(|(r, f)| r.1 * f).sum() };
+        // Enough already: nothing grows.
+        assert_eq!(fill.factors(&rooms, 50.0), vec![1.0; 5]);
+        // 61 to 75: one g for all, the living room by 1 + g, the bedroom by 1 + 0.8 g,
+        // the bathroom by 1 + 0.25 g; the stair and the bedroom that may not grow stay.
+        let f = fill.factors(&rooms, 75.0);
+        assert!((total(&f) - 75.0).abs() < 1e-6, "{f:?}");
+        let g = f[0] - 1.0;
+        assert!((f[1] - (1.0 + 0.8 * g)).abs() < 1e-9 && (f[2] - (1.0 + 0.25 * g)).abs() < 1e-9);
+        assert_eq!((f[3], f[4]), (1.0, 1.0));
+        // Far too little: every room that may grow at its cap.
+        assert_eq!(fill.factors(&rooms, 500.0), vec![2.0, 2.0, 1.5, 1.0, 1.0]);
+    }
+
+    /// A room the user named "about" or "at most" keeps its area; one named "at least"
+    /// may grow, and so does one of the defaults; one of a sketch keeps its own.
+    #[test]
+    fn what_the_user_named_does_not_grow() {
+        let room = |min: f64, target: f64, source: crate::Source| crate::ProgramRoom {
+            id: crate::SpcId::new(1),
+            kind: RoomKind::Bedroom,
+            name: "bedroom".into(),
+            level: crate::ProgramLevel::Any(crate::AnyLevel::Any),
+            area_m2: crate::Fact::new(
+                crate::AreaRange {
+                    min: crate::Real(min),
+                    target: crate::Real(target),
+                    max: crate::Real(target * 1.5),
+                },
+                source,
+            ),
+            min_width_mm: None,
+            adjacent: Vec::new(),
+            daylight: None,
+            glazing: None,
+            ensuite_of: None,
+            double_height: None,
+            contour: None,
+        };
+        let user = || crate::Source::User {
+            op: std::num::NonZeroU64::new(1).unwrap(),
+            quote: "about 14 m2".into(),
+        };
+        assert!(!may_grow(&room(12.0, 14.0, user())));
+        assert!(may_grow(&room(14.0, 14.0, user())));
+        let default = crate::Source::Default {
+            rule: "room_kinds".into(),
+        };
+        assert!(may_grow(&room(8.0, 14.0, default)));
+        let sketch = crate::Source::Sketch {
+            file: "a.dxf".into(),
+            handle: "1F".into(),
+        };
+        assert!(!may_grow(&room(14.0, 14.0, sketch)));
     }
 }

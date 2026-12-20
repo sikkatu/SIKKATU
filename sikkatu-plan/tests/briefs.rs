@@ -158,7 +158,7 @@ fn the_same_seed_gives_the_same_bytes() {
     // its data changes them: the new value goes here in the same PR.
     assert_eq!(
         sha256_hex(a.as_bytes()).as_str(),
-        "ac459c5bac575e70347e9e0a3d6ffe5e4ce2c1d3628b049cfbb30cb3a43ab06d",
+        "10622af58102613b54724ba2bf1ef475240addfb23d569ce0a6f4d74954abd02",
         "the variants of b01 with seed 1 changed"
     );
     let other = Options {

@@ -133,26 +133,26 @@ fn a_part_of_the_outline_moved_gets_a_return_wall() {
     let mut p = planned("b01");
     let before = places(&p);
     assert_eq!(p.arch.roofs[0].kind, RoofKind::Shed);
-    // The west wall of the living room (x = 4800, y 2100 to 7000) goes in by 100 mm.
+    // The west wall of the living room (x = 4500, y 2100 to 7200) goes in by 100 mm.
     let done = move_wall(&mut p, &WalId::new(1), 100).unwrap();
     let w1 = wall_line(wall(&p, 1)).unwrap();
     assert_eq!(
         (w1.along_x, w1.pos, w1.lo, w1.hi),
-        (false, 4900, 2100, 7000)
+        (false, 4600, 2100, 7200)
     );
     // The partition under the bathroom keeps its id from the new corner on; the 100 mm
     // the bathroom has to the outside now is an outside wall.
     let w12 = wall_line(wall(&p, 12)).unwrap();
-    assert_eq!((w12.pos, w12.lo, w12.hi), (7000, 4900, 7500));
+    assert_eq!((w12.pos, w12.lo, w12.hi), (7200, 4600, 7200));
     assert!(!wall(&p, 12).external);
     let ret = p
         .arch
         .walls
         .iter()
-        .find(|w| wall_line(w).is_some_and(|l| l.along_x && l.pos == 7000 && l.lo == 4800))
+        .find(|w| wall_line(w).is_some_and(|l| l.along_x && l.pos == 7200 && l.lo == 4500))
         .unwrap();
     assert!(ret.external);
-    assert_eq!(wall_line(ret).unwrap().hi, 4900);
+    assert_eq!(wall_line(ret).unwrap().hi, 4600);
     // The outline is closed, no wall is off the grid, no opening has moved but the ones
     // of the wall that moved, and those only across.
     assert_eq!(errors(&p), Vec::<Code>::new());
@@ -160,9 +160,9 @@ fn a_part_of_the_outline_moved_gets_a_return_wall() {
     for (id, (ax, pos, mid)) in &before {
         let (bx, bpos, bmid) = after[id];
         assert_eq!((ax, mid), (&bx, &bmid), "{id}");
-        assert!(bpos == *pos || (*pos == 4800 && bpos == 4900), "{id}");
+        assert!(bpos == *pos || (*pos == 4500 && bpos == 4600), "{id}");
     }
-    assert!(p.grid.iter().any(|g| g.pos_mm.0 == 4900));
+    assert!(p.grid.iter().any(|g| g.pos_mm.0 == 4600));
     // An outline with a jog under a pitched roof: the roof is flat until PR 5.7.
     assert!(done.roof_flat);
     assert_eq!(p.arch.roofs[0].kind, RoofKind::Flat);
@@ -176,12 +176,12 @@ fn the_whole_side_moved_keeps_its_roof() {
         move_wall(&mut p, &WalId::new(id), -200).unwrap();
     }
     for id in [1, 2, 3] {
-        assert_eq!(wall_line(wall(&p, id)).unwrap().pos, 4600);
+        assert_eq!(wall_line(wall(&p, id)).unwrap().pos, 4300);
     }
     assert_eq!(p.arch.roofs[0].kind, RoofKind::Shed);
     assert_eq!(p.arch.roofs[0].slope_deg, slope);
-    assert!(p.grid.iter().any(|g| g.pos_mm.0 == 4600));
-    assert!(!p.grid.iter().any(|g| g.pos_mm.0 == 4800));
+    assert!(p.grid.iter().any(|g| g.pos_mm.0 == 4300));
+    assert!(!p.grid.iter().any(|g| g.pos_mm.0 == 4500));
     assert_eq!(errors(&p), Vec::<Code>::new());
 }
 
@@ -201,7 +201,7 @@ fn a_wall_of_the_outline_moves_on_every_storey() {
             .unwrap();
         s.contour.iter().map(|v| v.0 .0).min().unwrap()
     };
-    assert_eq!((side(3), side(5)), (13000, 13000));
+    assert_eq!((side(3), side(6)), (11800, 11800));
     assert!(!plan_issues(&p)
         .0
         .iter()
@@ -210,7 +210,7 @@ fn a_wall_of_the_outline_moves_on_every_storey() {
     for (id, (ax, pos, mid)) in &before {
         let (bx, bpos, bmid) = after[id];
         assert_eq!((ax, mid), (&bx, &bmid), "{id}");
-        assert!(bpos == *pos || (*pos == 13300 && bpos == 13000), "{id}");
+        assert!(bpos == *pos || (*pos == 12100 && bpos == 11800), "{id}");
     }
 }
 
@@ -224,9 +224,9 @@ fn a_room_that_comes_to_the_stair_gets_a_wall() {
             wall_line(w).is_some_and(|l| {
                 w.level.as_str() == "lvl-1"
                     && !l.along_x
-                    && l.pos == 19000
-                    && l.lo <= 18100
-                    && 20200 <= l.hi
+                    && l.pos == 18600
+                    && l.lo <= 22000
+                    && 24400 <= l.hi
             })
         })
     };
@@ -240,9 +240,9 @@ fn a_room_that_comes_to_the_stair_gets_a_wall() {
 fn an_opening_no_wall_would_hold_refuses_the_edit() {
     let mut p = planned("b01");
     let was = p.clone();
-    // The living room 400 mm narrower from the west: its south window would stick out
+    // The living room 800 mm narrower from the west: its south window would stick out
     // past the new corner.
-    let e = move_wall(&mut p, &WalId::new(1), 400).unwrap_err();
+    let e = move_wall(&mut p, &WalId::new(1), 800).unwrap_err();
     assert_eq!(
         (e.path, e.reason, e.id.as_deref()),
         ("/offset_mm", "opening-in-the-way", Some("opn-10"))

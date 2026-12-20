@@ -35,6 +35,9 @@ pub struct Layout {
     pub fp: Rect,
     /// Per storey, lowest first: (room, rectangle).
     pub levels: Vec<Vec<(usize, Rect)>>,
+    /// The openings in the floors over rooms two storeys high: (opening of the program,
+    /// its storey, rectangle). Walls go round them, no room (PR 3.15).
+    pub voids: Vec<(usize, usize, Rect)>,
 }
 
 /// The blocks a variant brings.
@@ -77,6 +80,8 @@ pub(crate) struct Seg {
     pub(crate) hi: i64,
     pub(crate) external: bool,
     pub(crate) inside_high: bool,
+    /// The rooms on the low and the high side of the line (indices of the rooms drawn).
+    pub(crate) sides: Sides,
 }
 
 /// What lies on each side of a stretch of a line: a room or the outside.
@@ -133,6 +138,69 @@ pub fn edges_of(contour: &[Xy]) -> Vec<Edge> {
 /// The sides of a rectangle as a counterclockwise contour gives them.
 fn rect_edges(r: &Rect) -> Vec<Edge> {
     edges_of(&rect_contour(r))
+}
+
+/// The opening in the floor of storey `level` over the rooms two storeys high below it
+/// where no room of that storey lies, in rectangles between the lines of their contours
+/// (PR 3.15): what the edits draw the walls round, and the roof covers.
+pub fn void_cells(p: &Project, level: &LvlId) -> Vec<Rect> {
+    let high: Vec<&Space> = sikkatu_verify::plan::double_height(p)
+        .into_iter()
+        .filter(|(above, _)| above == level)
+        .map(|(_, s)| s)
+        .collect();
+    if high.is_empty() {
+        return Vec::new();
+    }
+    let rooms: Vec<&Space> = p.arch.spaces.iter().filter(|s| &s.level == level).collect();
+    let mut xs: Vec<i64> = Vec::new();
+    let mut ys: Vec<i64> = Vec::new();
+    for s in high.iter().chain(rooms.iter()) {
+        for v in &s.contour {
+            xs.push(v.0 .0);
+            ys.push(v.1 .0);
+        }
+    }
+    xs.sort_unstable();
+    xs.dedup();
+    ys.sort_unstable();
+    ys.dedup();
+    let holds = sikkatu_verify::layout::holds_point;
+    let mut out: Vec<Rect> = Vec::new();
+    for wy in ys.windows(2) {
+        let cy = (wy[0] + wy[1]) / 2;
+        for wx in xs.windows(2) {
+            let cx = (wx[0] + wx[1]) / 2;
+            let open = high.iter().any(|s| holds(&s.contour, cx, cy))
+                && !rooms.iter().any(|s| holds(&s.contour, cx, cy));
+            if !open {
+                continue;
+            }
+            // Cells side by side in a row make one rectangle.
+            match out.last_mut() {
+                Some(r) if r.y0 == wy[0] && r.y1 == wy[1] && r.x1 == wx[0] => r.x1 = wx[1],
+                _ => out.push(Rect::new(wx[0], wy[0], wx[1], wy[1])),
+            }
+        }
+    }
+    out
+}
+
+/// Between two neighbouring lines of `v` (sorted) farther apart than `hard`, lines at
+/// even steps no longer than `soft`, on the lattice `lat` (PR 3.15).
+pub(crate) fn span_lines(v: &[i64], soft: i64, hard: i64, lat: i64) -> Vec<i64> {
+    let mut more = Vec::new();
+    for w in v.windows(2) {
+        let gap = w[1] - w[0];
+        if gap > hard {
+            let parts = (gap + soft - 1) / soft;
+            for k in 1..parts {
+                let at = w[0] + gap * k / parts;
+                more.push((at + lat / 2).div_euclid(lat) * lat);
+            }
+        }
+    }
+    more
 }
 
 /// A rectangle as a contour: counterclockwise from its lowest left corner.
@@ -201,6 +269,7 @@ pub(crate) fn segments_of(level: usize, rooms: &[(usize, Vec<Edge>)], by: &Betwe
                             hi,
                             external,
                             inside_high,
+                            sides: (low, high),
                         });
                     }
                 }
@@ -325,6 +394,9 @@ pub struct RoomIn {
     pub open: bool,
     pub level: usize,
     pub contour: Vec<Xy>,
+    /// The opening in the floor over a room two storeys high: walls go round it as round
+    /// a room, the model gets no room for it (PR 3.15).
+    pub void: bool,
 }
 
 /// The blocks of `lay` for the project `p` and its rooms `prog`.
@@ -341,9 +413,23 @@ pub fn build(p: &Project, prog: &Program, lay: &Layout, russian: bool) -> Built 
                 open: room.open,
                 level: l,
                 contour: rect_contour(&r),
+                void: false,
             });
             index.push(i);
         }
+    }
+    for &(i, l, r) in &lay.voids {
+        let room = &prog.rooms[i];
+        rooms.push(RoomIn {
+            id: room.id.clone(),
+            kind: room.kind,
+            name: String::new(),
+            open: false,
+            level: l,
+            contour: rect_contour(&r),
+            void: true,
+        });
+        index.push(i);
     }
     let merged = |a: usize, b: usize| prog.merged(index[a], index[b]);
     build_rooms(p, prog.levels, &rooms, &lay.fp, &merged, russian)
@@ -445,6 +531,15 @@ pub fn build_rooms(
         segs.extend(segments_of(l, &on, &by));
     }
     segs.sort();
+    // Where a room one passes through meets the opening over a room two storeys high,
+    // the wall is the guard of the gallery (PR 3.15).
+    let guard = |s: &Seg| match s.sides {
+        (Some(a), Some(b)) => {
+            let hub = |i: usize| !rooms[i].void && rules.is_hub(rooms[i].kind);
+            (rooms[a].void && hub(b)) || (rooms[b].void && hub(a))
+        }
+        _ => false,
+    };
     let wal0 = next(p, "wal");
     let walls: Vec<Wall> = segs
         .iter()
@@ -475,7 +570,11 @@ pub fn build_rooms(
                 } else {
                     int_id.clone()
                 },
-                height_mm: levels[s.level].height_mm,
+                height_mm: if guard(s) {
+                    Mm(rules.gallery_guard_mm)
+                } else {
+                    levels[s.level].height_mm
+                },
                 height_b_mm: None,
                 external: s.external,
                 load_bearing: false,
@@ -509,6 +608,14 @@ pub fn build_rooms(
     xs.dedup();
     ys.sort_unstable();
     ys.dedup();
+    // Lines within the spans of the frame: it may set columns there (a large house).
+    let fr = sikkatu_model::frame::frame_rules();
+    for v in [&mut xs, &mut ys] {
+        let more = span_lines(v, fr.span_soft_mm, fr.span_hard_mm, rules.lattice_mm);
+        v.extend(more);
+        v.sort_unstable();
+        v.dedup();
+    }
     let grd0 = next(p, "grd");
     let mut grid = Vec::new();
     for (k, &x) in xs.iter().enumerate() {
@@ -548,7 +655,9 @@ pub fn build_rooms(
                 }
             })
             .collect();
-        let on: Vec<usize> = (0..rooms.len()).filter(|&i| rooms[i].level == l).collect();
+        let on: Vec<usize> = (0..rooms.len())
+            .filter(|&i| rooms[i].level == l && !rooms[i].void)
+            .collect();
         let room_polys: Vec<Poly> = on
             .iter()
             .map(|&i| sikkatu_model::units::poly(&rooms[i].contour))
@@ -647,5 +756,17 @@ mod tests {
         assert!(!walls.iter().any(|w| !w.0 && w.1 == 11000));
         assert_eq!(walls.len(), 7);
         assert_eq!(axis_label(&["A".to_string(), "B".to_string()], 3), "B1");
+    }
+
+    /// Lines farther apart than the hard limit of a span (7500 mm) get lines between
+    /// them, no farther apart than the soft limit (6000 mm), on the lattice.
+    #[test]
+    fn the_grid_keeps_within_the_spans() {
+        assert_eq!(span_lines(&[0, 7500], 6000, 7500, 100), Vec::<i64>::new());
+        assert_eq!(span_lines(&[0, 9000], 6000, 7500, 100), vec![4500]);
+        assert_eq!(
+            span_lines(&[0, 3000, 16000], 6000, 7500, 100),
+            vec![7300, 11700]
+        );
     }
 }

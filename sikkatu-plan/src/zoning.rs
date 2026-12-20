@@ -19,8 +19,8 @@ use std::collections::BTreeMap;
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use sikkatu_model::program::{kind_data, plan_rules, room_min_width_mm, stair_shapes};
-use sikkatu_model::{AdjacencyRule, ProgramLevel, Project, RoomKind, SpcId};
+use sikkatu_model::program::{kind_data, may_grow, plan_rules, room_min_width_mm, stair_shapes};
+use sikkatu_model::{AdjacencyRule, Facade, ProgramLevel, Project, RoomKind, Side, SpcId};
 use sikkatu_verify::plan::plan_texts;
 
 /// The storeys an outside agent chose for the rooms of the program.
@@ -58,7 +58,8 @@ pub struct Room {
     pub public: bool,
     pub private: bool,
     pub circulation: bool,
-    /// Needs daylight: a habitable room, or as the brief says.
+    /// Needs daylight: as the brief says, else when its kind needs it (the habitable
+    /// rooms and the kitchen).
     pub daylight: bool,
     /// The room the entrance leads into.
     pub entry: bool,
@@ -66,6 +67,18 @@ pub struct Room {
     pub corridor: bool,
     /// The bedroom of an ensuite bathroom.
     pub ensuite_of: Option<usize>,
+    /// May grow past its area when the house is larger than its rooms
+    /// ([`sikkatu_model::program::may_grow`], PR 3.15).
+    pub grow: bool,
+    /// Not a room: the opening in the floor over the room of the storey below that is
+    /// two storeys high (a second light, PR 3.15). The search cuts it out of its storey
+    /// inside the rectangle of that room, over `open_share` of it at least; the model
+    /// gets no room for it, only the walls round it (the guard of the gallery where a
+    /// room one passes through meets it).
+    pub void_of: Option<usize>,
+    /// The side of the outline the user wants its windows on (`glazing.side`; the front
+    /// is the side of the entrance): the search would have the room reach it (PR 3.15).
+    pub facade: Option<Side>,
 }
 
 /// A wish about two rooms.
@@ -91,7 +104,7 @@ impl Program {
     /// stair, which keeps its target (a stair does not grow with the house).
     pub fn band(&self, i: usize) -> (f64, f64, f64) {
         let r = &self.rooms[i];
-        if r.kind == RoomKind::Stair {
+        if r.kind == RoomKind::Stair || r.void_of.is_some() {
             (r.target, r.target, r.target)
         } else {
             (r.target, r.min, r.max)
@@ -106,7 +119,22 @@ impl Program {
 
     pub fn on_level(&self, l: usize) -> Vec<usize> {
         (0..self.rooms.len())
+            .filter(|&i| self.rooms[i].level == l && self.rooms[i].void_of.is_none())
+            .collect()
+    }
+
+    /// The rooms of storey `l` with the openings over the rooms two storeys high below
+    /// it ([`Room::void_of`]): what the search cuts the storey into.
+    pub fn cut_on_level(&self, l: usize) -> Vec<usize> {
+        (0..self.rooms.len())
             .filter(|&i| self.rooms[i].level == l)
+            .collect()
+    }
+
+    /// The opening of storey `l` over a room two storeys high below it, if any.
+    pub fn voids_on(&self, l: usize) -> Vec<usize> {
+        (0..self.rooms.len())
+            .filter(|&i| self.rooms[i].level == l && self.rooms[i].void_of.is_some())
             .collect()
     }
 
@@ -115,6 +143,25 @@ impl Program {
         self.on_level(l)
             .into_iter()
             .find(|&i| self.rooms[i].kind == RoomKind::Stair)
+    }
+}
+
+/// The side of the outline a facade of the brief is: the front is the side of the
+/// entrance `entry`, the back the one opposite.
+pub fn facade_side(f: Facade, entry: Side) -> Side {
+    let opposite = |s: Side| match s {
+        Side::N => Side::S,
+        Side::S => Side::N,
+        Side::E => Side::W,
+        Side::W => Side::E,
+    };
+    match f {
+        Facade::N => Side::N,
+        Facade::E => Side::E,
+        Facade::S => Side::S,
+        Facade::W => Side::W,
+        Facade::Front => entry,
+        Facade::Back => opposite(entry),
     }
 }
 
@@ -183,6 +230,7 @@ pub fn program(p: &Project, agent: Option<&Zoning>) -> Result<Program, ZoningErr
             chosen.insert(i, usize::from(zr.level));
         }
     }
+    let entry = crate::footprint::entry_side(p);
     let mut rooms: Vec<Room> = p
         .brief
         .program
@@ -205,13 +253,23 @@ pub fn program(p: &Project, agent: Option<&Zoning>) -> Result<Program, ZoningErr
                 public: rules.public_kinds.contains(&r.kind),
                 private: rules.private_kinds.contains(&r.kind),
                 circulation: rules.is_circulation(r.kind),
-                daylight: r.daylight.as_ref().map_or(r.kind.habitable(), |d| d.value),
+                daylight: r
+                    .daylight
+                    .as_ref()
+                    .map_or(kind_data(r.kind).needs_daylight, |d| d.value),
                 entry: false,
                 corridor: false,
                 ensuite_of: r
                     .ensuite_of
                     .as_ref()
                     .and_then(|e| ids.get(e.as_str()).copied()),
+                grow: may_grow(r),
+                void_of: None,
+                facade: r
+                    .glazing
+                    .as_ref()
+                    .and_then(|g| g.value.side)
+                    .map(|f| facade_side(f, entry)),
             }
         })
         .collect();
@@ -370,6 +428,9 @@ pub fn program(p: &Project, agent: Option<&Zoning>) -> Result<Program, ZoningErr
                 entry: false,
                 corridor: false,
                 ensuite_of: None,
+                grow: true,
+                void_of: None,
+                facade: None,
             });
             next += 1;
         }
@@ -418,6 +479,9 @@ pub fn program(p: &Project, agent: Option<&Zoning>) -> Result<Program, ZoningErr
                 entry: false,
                 corridor,
                 ensuite_of: None,
+                grow: true,
+                void_of: None,
+                facade: None,
             });
             next += 1;
         }
@@ -469,6 +533,38 @@ pub fn program(p: &Project, agent: Option<&Zoning>) -> Result<Program, ZoningErr
         add(kitchen, dining.or(living));
         add(dining, living);
         add(stair, hall.or(living));
+    }
+    // A room two storeys high (a second light) on a storey with one above: the floor
+    // above it stays open (PR 3.15).
+    for (i, r) in p.brief.program.iter().enumerate() {
+        let high = r.double_height.as_ref().is_some_and(|d| d.value);
+        let l = rooms[i].level;
+        if high && l + 1 < n {
+            rooms.push(Room {
+                // Never a room of the model: an id no model reaches.
+                id: SpcId::new(u64::from(u32::MAX)),
+                kind: RoomKind::Other,
+                name: String::new(),
+                level: l + 1,
+                target: rooms[i].target,
+                min: 0.0,
+                max: 1e6,
+                min_w: 0,
+                added: true,
+                open: false,
+                wet: false,
+                public: false,
+                private: false,
+                circulation: false,
+                daylight: false,
+                entry: false,
+                corridor: false,
+                ensuite_of: None,
+                grow: false,
+                void_of: Some(i),
+                facade: None,
+            });
+        }
     }
     links.sort_by_key(|l| (l.a, l.b, l.rel as u8));
     links.dedup();

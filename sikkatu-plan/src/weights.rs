@@ -33,6 +33,13 @@ pub struct Penalties {
     pub zone: f64,
     pub entry: f64,
     pub aspect: f64,
+    /// An opening over a room two storeys high that no hall, corridor or common room of
+    /// its storey meets: a second light without a gallery; and each of the two ways the
+    /// room two storeys high makes the storey above hard to cut: neither in a corner of
+    /// the outline nor across it, no stair beside it (PR 3.15).
+    pub gallery: f64,
+    /// A room that does not reach the facade the user wants its windows on (PR 3.15).
+    pub facade: f64,
 }
 
 /// The whole file.
@@ -96,6 +103,8 @@ impl Weights {
             &mut p.zone,
             &mut p.entry,
             &mut p.aspect,
+            &mut p.gallery,
+            &mut p.facade,
         ] {
             *v *= f();
         }

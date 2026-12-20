@@ -65,12 +65,18 @@ pub fn place(p: &Project, fp: &Rect) -> Option<Built> {
 pub fn refit(p: &Project, old: &Roof) -> Option<Built> {
     let order = levels_in_order(p);
     let top = order.last()?;
+    // With the opening over a room two storeys high below it (PR 3.15).
+    let voids: Vec<Vec<sikkatu_model::Xy>> = crate::build::void_cells(p, &top.id)
+        .iter()
+        .map(crate::build::rect_contour)
+        .collect();
     let rooms: Vec<&[sikkatu_model::Xy]> = p
         .arch
         .spaces
         .iter()
         .filter(|s| s.level == top.id)
         .map(|s| s.contour.as_slice())
+        .chain(voids.iter().map(Vec::as_slice))
         .collect();
     let xs = rooms.iter().flat_map(|c| c.iter().map(|v| v.0 .0));
     let ys = rooms.iter().flat_map(|c| c.iter().map(|v| v.1 .0));

@@ -11,7 +11,7 @@
 //! - on every storey the net areas of the rooms add up to the outline less the walls
 //!   inside it, within 1 mm² per room;
 //! - at least three briefs of four give a variant (a generator that gives up on
-//!   everything would pass the rest; on x86_64 89 % do).
+//!   everything would pass the rest; on x86_64 88 % do).
 //!
 //! The cases come from a fixed seed, so a failure repeats; the searches are small
 //! (`budget` 20 000, beam 12, three outlines) to keep a thousand cases quick.

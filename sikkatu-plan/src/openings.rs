@@ -27,8 +27,12 @@
 //! sized to the project: from the sill `window_sill_mm` to the head `window_head_mm`, its
 //! width a multiple of `custom_step_mm` and not under `window_min_mm`. A wish of the brief
 //! for more glass (`glazing`) fills its share of the outside walls, down to the floor when
-//! asked. A wet or service room with an outside wall gets a window for the air,
-//! `vent_height_mm` high under the head, its area `vent_ratio` of the floor.
+//! asked, on the facade it names first (PR 3.15); a bathroom with such a wish gets its
+//! windows so too. A wet or service room with an outside wall gets a window for the air,
+//! `vent_height_mm` high under the head, its area `vent_ratio` of the floor. A room two
+//! storeys high has a second tier in the outside walls of the storey above along the
+//! opening over it: a window over each of its own where the wall above has room, then
+//! more while it lacks daylight (PR 3.15).
 //!
 //! Every opening keeps `node_clear_mm` from the columns, the ends of its wall and the
 //! other openings, and its head stays under the storey less `head_margin_mm`.
@@ -724,7 +728,16 @@ pub fn place_with(
                     !d.value && matches!(d.source, sikkatu_model::Source::User { .. })
                 })
         });
-        let wants = !dark && (needs_daylight(p, s) || kind_data(kind).needs_daylight);
+        // A room the user wants glazed (a window down to the floor, a share of its walls)
+        // gets its windows like a room that needs daylight, a bathroom too (PR 3.15).
+        let glazed_wish = p.brief.program.iter().any(|r| {
+            r.id == s.id
+                && r.glazing
+                    .as_ref()
+                    .is_some_and(|g| g.value.to_floor == Some(true) || g.value.share.is_some())
+        });
+        let wants =
+            !dark && (needs_daylight(p, s) || kind_data(kind).needs_daylight || glazed_wish);
         let small = !wants && !dark && (wet(kind) || kind == RoomKind::Utility);
         if !wants && !small {
             continue;
@@ -829,6 +842,10 @@ pub fn place_with(
             .map(|g| &g.value);
         let to_floor = glazing.and_then(|g| g.to_floor).unwrap_or(false);
         let share = glazing.and_then(|g| g.share).map(|x| x.0);
+        // The facade the user wants the windows on, its stretches first (PR 3.15).
+        let facade = glazing
+            .and_then(|g| g.side)
+            .map(|f| crate::zoning::facade_side(f, crate::footprint::entry_side(p)));
         let op = operation_of(glazing.and_then(|g| g.operation));
         // The windows and glazed sliding doors of the sketch in the outside walls of the
         // room count first.
@@ -861,6 +878,11 @@ pub fn place_with(
             // first, those towards an open room before the others.
             let to_open = |k: usize| sides[k].0.is_some() && sides[k].1.is_some();
             let mut st = stretches(&taken);
+            if let Some(f) = facade {
+                if st.iter().any(|x| x.1 == f) {
+                    st.retain(|x| x.1 == f);
+                }
+            }
             if to_floor {
                 st.sort_by_key(|&(r, _, k, a, b)| (!to_open(k), r, std::cmp::Reverse(b - a), k, a));
                 if share.is_none() {
@@ -911,6 +933,12 @@ pub fn place_with(
                 sides_of.push(x.1);
             }
         }
+        if let Some(f) = facade {
+            if let Some(at) = sides_of.iter().position(|&x| x == f) {
+                let f = sides_of.remove(at);
+                sides_of.insert(0, f);
+            }
+        }
         let first = sides_of.len().min(2);
         if !sketch && area < need && first > 0 {
             let width = up_to(((need - area) / h as f64).ceil() as i64);
@@ -936,6 +964,102 @@ pub fn place_with(
             };
             add(k, lo, w, sill, op, &mut taken, &mut holes);
             area += (w * h) as f64;
+        }
+        // A room two storeys high has a second tier of windows in the outside walls of
+        // the storey above along the opening over it, the second light (PR 3.15): one
+        // over each window of the room where the wall above has room for it, then more
+        // while the room lacks daylight.
+        let high = program
+            .get(s.id.as_str())
+            .and_then(|r| r.double_height.as_ref())
+            .is_some_and(|d| d.value);
+        if !sketch && high && lv + 1 < order.len() {
+            let up = lv + 1;
+            let room_sides = room_sides(&s.contour);
+            let mut up_walls: Vec<(usize, Side)> = Vec::new();
+            for (k, (low, high, wlv)) in sides.iter().enumerate() {
+                if *wlv != Some(up) || !walls[k].external || low.is_some() || high.is_some() {
+                    continue;
+                }
+                let Some(l) = lines[k] else { continue };
+                let along = room_sides.iter().find(|sd| {
+                    sd.along_x == l.along_x && sd.pos == l.pos && sd.lo <= l.lo && l.hi <= sd.hi
+                });
+                if let Some(sd) = along {
+                    up_walls.push((k, facing(&l, sd.inside_high)));
+                }
+            }
+            let up_storey = order[up].height_mm.0;
+            let up_head = o_rules
+                .window_head_mm
+                .min(up_storey - o_rules.head_margin_mm);
+            let up_sill = o_rules.window_sill_mm;
+            let up_h = (up_head - up_sill).max(1);
+            let upper = |k: usize, lo: i64, width: i64| Hole {
+                level: up,
+                wall: k,
+                lo,
+                hi: lo + width,
+                kind: OpeningKind::Window,
+                sill: up_sill,
+                head: up_head,
+                spec: Spec::Custom {
+                    kind: 1,
+                    width,
+                    height: up_head - up_sill,
+                    sill: up_sill,
+                    operation: op_code(op),
+                },
+                into: None,
+                swing: None,
+                handle: None,
+            };
+            let below: Vec<(usize, i64, i64)> = holes
+                .iter()
+                .filter(|h| {
+                    h.level == lv
+                        && h.kind == OpeningKind::Window
+                        && outer.iter().any(|&(k, _)| k == h.wall)
+                })
+                .map(|h| (h.wall, h.lo, h.hi))
+                .collect();
+            for (kb, lo, hi) in below {
+                let Some(lb) = lines[kb] else { continue };
+                for &(k, _) in &up_walls {
+                    let Some(l) = lines[k] else { continue };
+                    if l.along_x != lb.along_x || l.pos != lb.pos {
+                        continue;
+                    }
+                    let free = free_stretches(&l, &cols_on(&l), &taken[k], clear);
+                    if free.iter().any(|&(a, b)| a <= lo && hi <= b) {
+                        holes.push(upper(k, lo, hi - lo));
+                        taken[k].push((lo, hi));
+                        area += ((hi - lo) * up_h) as f64;
+                    }
+                }
+            }
+            let mut free: Vec<(u8, usize, i64, i64)> = Vec::new();
+            for &(k, side) in &up_walls {
+                let Some(l) = lines[k] else { continue };
+                for (a, b) in free_stretches(&l, &cols_on(&l), &taken[k], clear) {
+                    if b - a >= least {
+                        free.push((window_rank(side, north), k, a, b));
+                    }
+                }
+            }
+            free.sort_by_key(|&(r, k, a, b)| (r, std::cmp::Reverse(b - a), k, a));
+            for (_, k, a, b) in free {
+                if area >= need {
+                    break;
+                }
+                let want = up_to(((need - area) / up_h as f64).ceil() as i64);
+                let Some((lo, width)) = fit(a, b, want) else {
+                    continue;
+                };
+                holes.push(upper(k, lo, width));
+                taken[k].push((lo, lo + width));
+                area += (width * up_h) as f64;
+            }
         }
     }
     // ---------------------------------------------------------------- the swings

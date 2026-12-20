@@ -8,11 +8,13 @@
 //!   and an open one, and round the rooms that are not open.
 //! - `wall-height-mismatch`: a wall runs from the floor to the slab of its storey; on
 //!   the highest storey an outside wall may rise to the underside of the roof, no
-//!   higher.
+//!   higher; a wall with no room of its storey on one side, over a room two storeys high
+//!   below, may be as low as the guard of a gallery (PR 3.15).
 //! - `room-area-mismatch`: the area of a room is its contour less the strips of the
 //!   walls ([`net_area_mm2`]), within 0.01 m².
-//! - `roof-misplaced`: a roof covers the highest storey by the axes of its walls and its
-//!   underside is not below the top of those walls.
+//! - `roof-misplaced`: a roof covers the highest storey by the axes of its walls, with
+//!   the opening over a room two storeys high below it (PR 3.15), and its underside is
+//!   not below the top of those walls.
 //! - `door-to-void`: a door has a room (an open terrace counts) on both sides, but the
 //!   entrance from outside, on the lowest storey only; so a door on an upper storey is
 //!   never an entrance.
@@ -26,8 +28,8 @@ use sikkatu_model::program::plan_rules;
 use sikkatu_model::units::poly;
 use sikkatu_model::{Code, Issue, LvlId, OpeningKind, Project, Roof, Space};
 
-use crate::layout::{room_at, room_sides, wall_line};
-use crate::plan::{fill, levels_in_order, plan_texts, wall_thickness};
+use crate::layout::{holds_point, room_at, room_sides, wall_line};
+use crate::plan::{double_height, fill, levels_in_order, plan_texts, wall_thickness};
 
 /// The net area of each room of storey `level` in mm², as the generator and the edits
 /// work it out: the contour less the strips of the walls of the storey, counted in
@@ -285,17 +287,54 @@ fn underside(r: &Roof, x: i64, y: i64) -> Option<f64> {
     None
 }
 
+/// Whether wall `w` has no room of its storey on one side and there, below, a room two
+/// storeys high: the guard of a gallery along the opening over that room.
+fn guards_opening(p: &Project, w: &sikkatu_model::Wall, high: &[(LvlId, &Space)]) -> bool {
+    let Some(l) = wall_line(w) else { return false };
+    let below: Vec<&Space> = high
+        .iter()
+        .filter(|(above, _)| above == &w.level)
+        .map(|(_, s)| *s)
+        .collect();
+    if below.is_empty() {
+        return false;
+    }
+    let spaces: Vec<&Space> = p.arch.spaces.iter().collect();
+    let rooms: Vec<usize> = (0..spaces.len())
+        .filter(|&i| spaces[i].level == w.level)
+        .collect();
+    let mid = (l.lo + l.hi) / 2;
+    [false, true].iter().any(|&side| {
+        let off = if side { 1 } else { -1 };
+        let (x, y) = if l.along_x {
+            (mid, l.pos + off)
+        } else {
+            (l.pos + off, mid)
+        };
+        room_at(&spaces, &rooms, l.along_x, l.pos, mid - 1, mid + 1, side).is_none()
+            && below.iter().any(|s| holds_point(&s.contour, x, y))
+    })
+}
+
 fn wall_heights(p: &Project, out: &mut Vec<Issue>) {
     let t = plan_texts();
     let order = levels_in_order(p);
     let Some(top) = order.last().map(|l| l.id.clone()) else {
         return;
     };
+    let high = double_height(p);
+    let railing = crate::brief::railing_mm();
     for w in &p.arch.walls {
         let Some(level) = p.levels.iter().find(|l| l.id == w.level) else {
             continue;
         };
-        let h = level.height_mm.0;
+        let guard = guards_opening(p, w, &high);
+        // The guard of a gallery reaches at least `railing_mm`.
+        let h = if guard {
+            railing.min(level.height_mm.0)
+        } else {
+            level.height_mm.0
+        };
         let ends = [
             (w.a, w.height_mm.0),
             (w.b, w.height_b_mm.unwrap_or(w.height_mm).0),
@@ -318,7 +357,7 @@ fn wall_heights(p: &Project, out: &mut Vec<Issue>) {
                 problems.push(say(&t.wall_low, h));
                 continue;
             }
-            if got == h {
+            if got == h || (guard && got <= level.height_mm.0) {
                 continue;
             }
             // Higher than the storey: only an outside wall of the highest storey, and no
@@ -389,11 +428,19 @@ fn roofs(p: &Project, out: &mut Vec<Issue>) {
     let z_top = (top.elevation_mm.0 + top.height_mm.0) as f64;
     // The rooms the roofs cover: the closed rooms of the highest storey (a terrace up
     // there may stay open to the sky).
+    // With the rooms two storeys high under the highest storey: over them the roof is
+    // the ceiling.
+    let high = double_height(p);
     let rooms: Vec<&Space> = p
         .arch
         .spaces
         .iter()
         .filter(|s| s.level == top.id && !rules.is_open(s.kind))
+        .chain(
+            high.iter()
+                .filter(|(above, _)| above == &top.id)
+                .map(|(_, s)| *s),
+        )
         .collect();
     if rooms.is_empty() {
         return;

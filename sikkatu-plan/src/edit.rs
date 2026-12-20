@@ -31,7 +31,9 @@ use sikkatu_model::{
 use sikkatu_verify::layout::{room_sides, signed_area2, wall_line, WallLine};
 use sikkatu_verify::plan::levels_in_order;
 
-use crate::build::{edges_of, merged_kinds, segments_of, Between, Edge};
+use crate::build::{
+    edges_of, merged_kinds, rect_contour, segments_of, span_lines, void_cells, Between, Edge,
+};
 
 /// Why an edit is not made; the operation answers `bad-args` with the reason.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -161,7 +163,7 @@ fn simplify(mut pts: Vec<(i64, i64)>) -> Vec<(i64, i64)> {
 }
 
 /// The contour with its part on the stretch `[lo, hi]` of the line `across = pos` moved
-/// to `across = to`.
+/// to `across = to`, from its lowest corner, the leftmost of those.
 pub fn shift_contour(c: &[Xy], along_x: bool, pos: i64, lo: i64, hi: i64, to: i64) -> Vec<Xy> {
     let pts: Vec<(i64, i64)> = c.iter().map(|&p| uv(p, along_x)).collect();
     let n = pts.len();
@@ -191,10 +193,16 @@ pub fn shift_contour(c: &[Xy], along_x: bool, pos: i64, lo: i64, hi: i64, to: i6
             out.push(q);
         }
     }
-    simplify(out)
+    let mut c: Vec<Xy> = simplify(out)
         .into_iter()
         .map(|(u, v)| xy(u, v, along_x))
-        .collect()
+        .collect();
+    // The contour starts at its lowest corner, the leftmost of those, as the generator
+    // draws a room: a move and the move back give the same contour.
+    if let Some(k) = (0..c.len()).min_by_key(|&k| (c[k].1 .0, c[k].0 .0)) {
+        c.rotate_left(k);
+    }
+    c
 }
 
 /// A label for a new axis next to `near`: its label with `/k`, the first free `k`.
@@ -483,7 +491,7 @@ fn redraw(
         .filter(|w| !levels.contains(&w.level))
         .cloned()
         .collect();
-    let mut fresh: Vec<(LvlId, crate::build::Seg)> = Vec::new();
+    let mut fresh: Vec<(LvlId, crate::build::Seg, Mm)> = Vec::new();
     for level in levels {
         let storey_height = p
             .levels
@@ -494,13 +502,41 @@ fn redraw(
         let rooms: Vec<&sikkatu_model::Space> =
             p.arch.spaces.iter().filter(|s| &s.level == level).collect();
         let kinds: Vec<RoomKind> = rooms.iter().map(|s| s.kind).collect();
-        let edges: Vec<(usize, Vec<Edge>)> = rooms
+        let mut edges: Vec<(usize, Vec<Edge>)> = rooms
             .iter()
             .enumerate()
             .map(|(i, s)| (i, edges_of(&s.contour)))
             .collect();
-        let open = |i: usize| rules.is_open(kinds[i]);
-        let merged = |a: usize, b: usize| merged_kinds(kinds[a], kinds[b]);
+        // The opening over a room two storeys high: the walls go round it as round a room
+        // (PR 3.15); its parts after the rooms, no wall between them.
+        let n = rooms.len();
+        for (k, r) in void_cells(p, level).iter().enumerate() {
+            edges.push((n + k, edges_of(&rect_contour(r))));
+        }
+        let open = |i: usize| i < n && rules.is_open(kinds[i]);
+        let merged = |a: usize, b: usize| {
+            if a >= n || b >= n {
+                a >= n && b >= n
+            } else {
+                merged_kinds(kinds[a], kinds[b])
+            }
+        };
+        // Where a room one passes through meets the opening, the wall is the guard of
+        // the gallery.
+        let guard = |sg: &crate::build::Seg| match sg.sides {
+            (Some(a), Some(b)) => {
+                let hub = |i: usize| i < n && rules.is_hub(kinds[i]);
+                (a >= n && hub(b)) || (b >= n && hub(a))
+            }
+            _ => false,
+        };
+        let height_of = |sg: &crate::build::Seg| {
+            if guard(sg) {
+                Mm(rules.gallery_guard_mm)
+            } else {
+                storey_height
+            }
+        };
         let segs = segments_of(
             0,
             &edges,
@@ -565,24 +601,20 @@ fn redraw(
                             nw.wall_type = t;
                         }
                     }
-                    if !same || wall_line(w).is_none_or(|x| x.pos != sg.pos) {
-                        nw.height_mm = storey_height;
+                    let by_void = matches!(sg.sides, (Some(a), _) if a >= n)
+                        || matches!(sg.sides, (_, Some(b)) if b >= n);
+                    if !same || wall_line(w).is_none_or(|x| x.pos != sg.pos) || by_void {
+                        nw.height_mm = height_of(sg);
                         nw.height_b_mm = None;
                     }
                     walls.push(nw);
                 }
-                None => fresh.push((level.clone(), sg.clone())),
+                None => fresh.push((level.clone(), sg.clone(), height_of(sg))),
             }
         }
     }
     // The walls no old wall gives an id to: new ones, numbered in the order of the lines.
-    for (level, sg) in fresh {
-        let storey_height = p
-            .levels
-            .iter()
-            .find(|l| l.id == level)
-            .map(|l| l.height_mm)
-            .expect("the storey is there");
+    for (level, sg, height_mm) in fresh {
         let wall_type = type_of(sg.external, &level).ok_or_else(|| err(path, "ref-unknown"))?;
         let (lo, hi) = if sg.along_x {
             (Xy::new(sg.lo, sg.pos), Xy::new(sg.hi, sg.pos))
@@ -602,7 +634,7 @@ fn redraw(
             a,
             b,
             wall_type,
-            height_mm: storey_height,
+            height_mm,
             height_b_mm: None,
             external: sg.external,
             load_bearing: false,
@@ -654,6 +686,67 @@ fn redraw(
         .collect();
     for (along_x, at) in gone {
         drop_axis_if_unused(p, along_x, at);
+    }
+    // The axes within the spans of the frame, as the generator draws them (PR 3.15):
+    // between two lines of walls or rooms farther apart than the hard limit of a span;
+    // such an axis no span needs any more goes.
+    let fr = sikkatu_model::frame::frame_rules();
+    for along_x in [false, true] {
+        let dir = if along_x { GridDir::Y } else { GridDir::X };
+        let on_line = |p: &Project, at: i64| {
+            p.arch
+                .walls
+                .iter()
+                .filter_map(wall_line)
+                .any(|l| l.along_x == along_x && l.pos == at)
+                || p.arch.spaces.iter().any(|s| {
+                    room_sides(&s.contour)
+                        .iter()
+                        .any(|sd| sd.along_x == along_x && sd.pos == at)
+                })
+        };
+        let axes: Vec<(i64, i64, i64)> = p
+            .grid
+            .iter()
+            .filter(|g| g.dir == dir)
+            .map(|g| (g.pos_mm.0, g.from_mm.0, g.to_mm.0))
+            .collect();
+        let mut base: Vec<i64> = axes
+            .iter()
+            .map(|a| a.0)
+            .filter(|&at| on_line(p, at))
+            .collect();
+        base.sort_unstable();
+        base.dedup();
+        let need = span_lines(&base, fr.span_soft_mm, fr.span_hard_mm, rules.lattice_mm);
+        for &(at, _, _) in &axes {
+            if !need.contains(&at) && !on_line(p, at) {
+                drop_axis_if_unused(p, along_x, at);
+            }
+        }
+        let lo = axes.iter().map(|a| a.1).min().unwrap_or(0);
+        let hi = axes.iter().map(|a| a.2).max().unwrap_or(0);
+        for at in need {
+            ensure_axis(p, along_x, at, lo, hi, at);
+        }
+    }
+    // Every axis runs across the whole house, as the generator draws them: an outline
+    // moved out takes the axes with it, so the frame has its nodes on it (PR 3.15).
+    let pts = p.arch.spaces.iter().flat_map(|s| s.contour.iter());
+    let xs: Vec<i64> = pts.clone().map(|v| v.0 .0).collect();
+    let ys: Vec<i64> = pts.map(|v| v.1 .0).collect();
+    if let (Some(&x0), Some(&x1), Some(&y0), Some(&y1)) = (
+        xs.iter().min(),
+        xs.iter().max(),
+        ys.iter().min(),
+        ys.iter().max(),
+    ) {
+        for g in p.grid.iter_mut() {
+            (g.from_mm, g.to_mm) = match g.dir {
+                GridDir::X => (Mm(y0), Mm(y1)),
+                GridDir::Y => (Mm(x0), Mm(x1)),
+            };
+        }
     }
     // The roof over the highest storey again, and the outside walls it raises.
     let mut done = Done::default();
@@ -988,18 +1081,23 @@ mod tests {
             shift_contour(&rect(0, 0, 4000, 3000), true, 3000, 0, 4000, 3300),
             rect(0, 0, 4000, 3300)
         );
-        // Part of the bottom side moves down: an L.
+        // Part of the bottom side moves down: an L, from its lowest corner.
         let c = shift_contour(&rect(0, 0, 4000, 3000), true, 0, 2000, 4000, -600);
         assert_eq!(
             c,
             vec![
-                Xy::new(0, 0),
-                Xy::new(2000, 0),
                 Xy::new(2000, -600),
                 Xy::new(4000, -600),
                 Xy::new(4000, 3000),
                 Xy::new(0, 3000),
+                Xy::new(0, 0),
+                Xy::new(2000, 0),
             ]
+        );
+        // And back: the rectangle as it was.
+        assert_eq!(
+            shift_contour(&c, true, -600, 2000, 4000, 0),
+            rect(0, 0, 4000, 3000)
         );
         // A side along y moves in.
         assert_eq!(

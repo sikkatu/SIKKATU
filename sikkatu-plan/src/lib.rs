@@ -4,9 +4,11 @@
 //! the roof, each with its criteria and its findings; the same `seed` gives the same
 //! bytes on every machine.
 //!
-//! The way: the rooms and their storeys ([`zoning`]), outlines of the house
+//! The way: the rooms and their storeys ([`zoning`]), grown to the area of the house the
+//! brief names (`area_fill` of `data/plan_rules.json`, PR 3.15), outlines of the house
 //! ([`footprint`]), the cuts of the storey with the most rooms ([`search`]), then of the
-//! others around its stair (or the ground storey first, when that gives nothing), the
+//! others around its stair and along the walls already placed, with the opening over a
+//! room two storeys high (or the ground storey first, when that gives nothing), the
 //! blocks of the model ([`mod@build`]), the stair ([`stairs`]), the doors and windows
 //! ([`openings`]), the roof ([`roof`]), the check `plan` of `sikkatu-verify` on each
 //! variant, the criteria ([`score`]). When no storey can be cut at all, the floor grows
@@ -171,8 +173,26 @@ fn round4(x: f64) -> f64 {
     (x * 1e4).round() / 1e4
 }
 
-/// Up to `o.variants` variants of a plan for the confirmed brief of `p`.
+/// Up to `o.variants` variants of a plan for the confirmed brief of `p`. A room two
+/// storeys high gets the opening over it where the storeys can be cut round it; when no
+/// variant comes out so, the variants come without it and say so (`brief-unmet`, PR 3.15).
 pub fn generate(p: &Project, o: &Options) -> Result<Generated, Failure> {
+    match generate_once(p, o, true) {
+        Err(Failure::NoCandidate(_)) if has_second_light(p) => generate_once(p, o, false),
+        other => other,
+    }
+}
+
+/// Whether the brief has a room two storeys high and the house more than one storey.
+fn has_second_light(p: &Project) -> bool {
+    p.brief.levels_count.as_ref().is_some_and(|l| l.value > 1)
+        && p.brief
+            .program
+            .iter()
+            .any(|r| r.double_height.as_ref().is_some_and(|d| d.value))
+}
+
+fn generate_once(p: &Project, o: &Options, second_light: bool) -> Result<Generated, Failure> {
     let rules = plan_rules();
     let mut w = Weights::for_seed(o.seed);
     if let Some(b) = o.budget {
@@ -185,24 +205,89 @@ pub fn generate(p: &Project, o: &Options) -> Result<Generated, Failure> {
         w.search.footprints = f;
     }
     let mut prog = program(p, o.zoning.as_ref()).map_err(Failure::Zoning)?;
+    if !second_light {
+        // The openings come last among the rooms: no index of a room moves.
+        prog.rooms.retain(|r| r.void_of.is_none());
+    }
+    let k = w.search.k;
+    // A house the brief names larger than its rooms: the rooms that may grow do, storey
+    // by storey, until their targets fill the floor (`area_fill`, PR 3.15). An opening
+    // over a room two storeys high takes floor of its storey but not area of the house:
+    // the floors grow by it, and it grows with its room, so three rounds. So does an open
+    // room (a terrace, a carport), which does not grow.
+    let mut void_net = 0.0;
+    if let Some(t) = &p.brief.total_area_m2 {
+        let base = prog.rooms.clone();
+        let open_net: f64 = base.iter().filter(|r| r.open).map(|r| r.target).sum();
+        for _ in 0..3 {
+            prog.rooms = base.clone();
+            let floor_net = (t.value.0 / k + void_net + open_net) / prog.levels as f64;
+            for l in 0..prog.levels {
+                for v in prog.voids_on(l) {
+                    if let Some(d) = prog.rooms[v].void_of {
+                        prog.rooms[v].target = prog.rooms[d].target;
+                    }
+                }
+                let on = prog.cut_on_level(l);
+                let rooms: Vec<(sikkatu_model::RoomKind, f64, bool)> = on
+                    .iter()
+                    .map(|&i| {
+                        let r = &prog.rooms[i];
+                        (r.kind, r.target, r.grow && !r.open)
+                    })
+                    .collect();
+                let f = rules.area_fill.factors(&rooms, floor_net);
+                for (&i, f) in on.iter().zip(f) {
+                    let r = &mut prog.rooms[i];
+                    r.target *= f;
+                    r.max *= f;
+                }
+            }
+            void_net = (0..prog.levels)
+                .flat_map(|l| prog.voids_on(l))
+                .map(|v| prog.rooms[v].target)
+                .sum();
+        }
+    }
     let russian = zoning::russian(p.brief.program.iter().map(|r| r.name.clone()));
     let sums: Vec<f64> = (0..prog.levels)
-        .map(|l| prog.on_level(l).iter().map(|&i| prog.rooms[i].target).sum())
+        .map(|l| {
+            prog.cut_on_level(l)
+                .iter()
+                .map(|&i| prog.rooms[i].target)
+                .sum()
+        })
         .collect();
     let mins: Vec<f64> = (0..prog.levels)
-        .map(|l| prog.on_level(l).iter().map(|&i| prog.rooms[i].min).sum())
+        .map(|l| {
+            prog.cut_on_level(l)
+                .iter()
+                .map(|&i| prog.rooms[i].min)
+                .sum()
+        })
         .collect();
     let maxs: Vec<f64> = (0..prog.levels)
-        .map(|l| prog.on_level(l).iter().map(|&i| prog.rooms[i].max).sum())
+        .map(|l| {
+            prog.cut_on_level(l)
+                .iter()
+                .map(|&i| prog.rooms[i].max)
+                .sum()
+        })
         .collect();
-    let k = w.search.k;
     let need = sums.iter().fold(0.0f64, |a, &b| a.max(b)) * k;
     // Every storey must fill the one outline: not less than the most any storey needs at
     // its minima, not more than the least any storey can take at its maxima.
     let lo = mins.iter().fold(0.0f64, |a, &b| a.max(b)) * k;
     let hi = maxs.iter().fold(f64::INFINITY, |a, &b| a.min(b)) * k;
+    // The area of a house is measured within the inner faces of its outside walls, the
+    // outline of a storey by their axes; the openings over rooms two storeys high are
+    // floor of their storeys but no area of the house (PR 3.15).
     let wish = match &p.brief.total_area_m2 {
-        Some(t) => t.value.0 / prog.levels as f64,
+        Some(t) => {
+            let inner = (t.value.0 + void_net) / prog.levels as f64;
+            let side = inner.sqrt() + rules.wall_external_mm as f64 / 1000.0;
+            side * side
+        }
         None => need,
     };
     // A margin on both sides keeps room for the cuts to land on the lattice.
@@ -373,6 +458,19 @@ impl Attempt<'_> {
         if orders[0] != ground {
             orders.push(ground);
         }
+        // An opening over a room two storeys high is cut after the storey of that room.
+        let before = |o: &[usize], a: usize, b: usize| {
+            o.iter().position(|&x| x == a) < o.iter().position(|&x| x == b)
+        };
+        orders.retain(|o| {
+            (0..prog.levels).all(|l| {
+                prog.voids_on(l).iter().all(|&v| {
+                    prog.rooms[v]
+                        .void_of
+                        .is_some_and(|d| before(o, prog.rooms[d].level, l))
+                })
+            })
+        });
         let as_rooms = |s: &search::State| -> Vec<(usize, Rect)> {
             s.leaves.iter().map(|l| (l.rooms[0], l.r)).collect()
         };
@@ -380,7 +478,12 @@ impl Attempt<'_> {
             for order in &orders {
                 let first = order[0];
                 let before_raws = raws.len();
-                let mut budget = Budget(per_fp / 2);
+                // With an opening over a room two storeys high the storeys that follow are
+                // as hard to cut as the first: a third of the budget for the first, more of
+                // its layouts tried (PR 3.15).
+                let voids = (0..prog.levels).any(|l| !prog.voids_on(l).is_empty());
+                let first_part = if voids { per_fp / 3 } else { per_fp / 2 };
+                let mut budget = Budget(first_part);
                 let ctx = |level: usize, stack_wet: Vec<Rect>| -> LevelCtx {
                     LevelCtx {
                         prog,
@@ -394,20 +497,26 @@ impl Attempt<'_> {
                         fair: level_fair(prog, level, fp.r, rules),
                         seed: self.seed,
                         pinned: None,
+                        within: Vec::new(),
+                        below: (Vec::new(), Vec::new()),
                     }
                 };
                 let c0 = ctx(0, Vec::new());
                 let cf = ctx(first, Vec::new());
                 let mut starts: Vec<search::State> = cf
-                    .start(vec![Leaf::free(fp.r, prog.on_level(first))], 0.0)
+                    .start(vec![Leaf::free(fp.r, prog.cut_on_level(first))], 0.0)
                     .into_iter()
                     .collect();
                 starts.extend(cf.spine_starts());
                 let firsts = cf.search(starts, &mut budget);
-                used += per_fp / 2 - budget.0;
-                let keep = w.search.ground_keep;
+                used += first_part - budget.0;
+                let keep = if voids {
+                    2 * w.search.ground_keep
+                } else {
+                    w.search.ground_keep
+                };
                 let n_first = firsts.len().min(keep);
-                let mut rest_budget = per_fp - per_fp / 2;
+                let mut rest_budget = per_fp - first_part;
                 for g in firsts.into_iter().take(keep) {
                     let mut levels: Vec<Option<Vec<(usize, Rect)>>> = vec![None; prog.levels];
                     levels[first] = Some(as_rooms(&g));
@@ -433,10 +542,40 @@ impl Attempt<'_> {
                             .collect();
                         let mut cl = ctx(l, wet);
                         cl.pinned = Some((stair, srect));
+                        // The walls of the storeys placed already.
+                        let mut bx: Vec<i64> = Vec::new();
+                        let mut by: Vec<i64> = Vec::new();
+                        for lv in levels.iter().flatten() {
+                            for (_, r) in lv {
+                                bx.extend([r.x0, r.x1]);
+                                by.extend([r.y0, r.y1]);
+                            }
+                        }
+                        bx.sort_unstable();
+                        bx.dedup();
+                        by.sort_unstable();
+                        by.dedup();
+                        cl.below = (bx, by);
+                        // The opening over a room two storeys high: that room's rectangle.
+                        for v in prog.voids_on(l) {
+                            let below = prog.rooms[v].void_of.and_then(|d| {
+                                levels[prog.rooms[d].level]
+                                    .as_ref()
+                                    .and_then(|lv| lv.iter().find(|(i, _)| *i == d))
+                                    .map(|(_, r)| *r)
+                            });
+                            match below {
+                                Some(r) => cl.within.push((v, r)),
+                                None => ok = false,
+                            }
+                        }
+                        if !ok {
+                            break;
+                        }
                         let mut b = Budget(rest_budget / n_first.max(1) as u64);
                         let before = b.0;
                         let mut starts: Vec<search::State> = cl
-                            .start(vec![Leaf::free(fp.r, prog.on_level(l))], 0.0)
+                            .start(vec![Leaf::free(fp.r, prog.cut_on_level(l))], 0.0)
                             .into_iter()
                             .collect();
                         starts.extend(cl.spine_starts());
@@ -458,10 +597,21 @@ impl Attempt<'_> {
                     }
                     let mut levels: Vec<Vec<(usize, Rect)>> =
                         levels.into_iter().map(|v| v.unwrap_or_default()).collect();
-                    for lv in levels.iter_mut() {
+                    let mut voids = Vec::new();
+                    for (l, lv) in levels.iter_mut().enumerate() {
+                        for &(i, r) in lv.iter() {
+                            if prog.rooms[i].void_of.is_some() {
+                                voids.push((i, l, r));
+                            }
+                        }
+                        lv.retain(|(i, _)| prog.rooms[*i].void_of.is_none());
                         lv.sort_by_key(|(i, _)| *i);
                     }
-                    let lay = Layout { fp: fp.r, levels };
+                    let lay = Layout {
+                        fp: fp.r,
+                        levels,
+                        voids,
+                    };
                     raws.push(variant(p, prog, &lay, &c0, self.north, self.russian, w));
                 }
                 let _ = before_raws;
@@ -480,7 +630,7 @@ fn level_fair(
     fp: Rect,
     rules: &sikkatu_model::program::PlanRules,
 ) -> Vec<f64> {
-    let on = prog.on_level(l);
+    let on = prog.cut_on_level(l);
     let hx = rules.wall_external_mm / 2;
     let ti = rules.wall_internal_mm as f64;
     let (w, d) = ((fp.width() - 2 * hx) as f64, (fp.height() - 2 * hx) as f64);

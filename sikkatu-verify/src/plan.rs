@@ -68,8 +68,8 @@ use sikkatu_model::input::num;
 use sikkatu_model::program::{fair_targets, kind_data, plan_rules, room_min_width_mm};
 use sikkatu_model::units::poly;
 use sikkatu_model::{
-    content_hash, AdjacencyRule, BeamKind, Code, GridDir, Issue, Level, OpeningKind, Operation,
-    ProgramLevel, Project, Space, StairStart, Wall,
+    content_hash, AdjacencyRule, BeamKind, Code, GridDir, Issue, Level, LvlId, OpeningKind,
+    Operation, ProgramLevel, Project, Space, StairStart, Wall,
 };
 
 use crate::check::{Check, CheckCtx, CheckReport, Scope};
@@ -272,6 +272,23 @@ pub fn levels_in_order(p: &Project) -> Vec<&Level> {
     v
 }
 
+/// The rooms two storeys high (a second light, `double_height` of the brief) that have a
+/// storey over them, each with the id of that storey (PR 3.15): there the floor of the
+/// storey above may be open, round the opening the storey has no room.
+pub fn double_height(p: &Project) -> Vec<(LvlId, &Space)> {
+    let order = levels_in_order(p);
+    p.brief
+        .program
+        .iter()
+        .filter(|r| r.double_height.as_ref().is_some_and(|d| d.value))
+        .filter_map(|r| p.arch.spaces.iter().find(|s| s.id == r.id))
+        .filter_map(|s| {
+            let at = order.iter().position(|l| l.id == s.level)?;
+            Some((order.get(at + 1)?.id.clone(), s))
+        })
+        .collect()
+}
+
 /// The thickness of a wall by its type; the internal default when the type is unknown.
 pub fn wall_thickness(p: &Project, w: &Wall) -> i64 {
     p.lib
@@ -400,6 +417,9 @@ struct Cells {
     raster: Raster,
     /// Per storey (lowest first): its id and the cells of each orthogonal room.
     levels: Vec<(String, Vec<(String, Mask)>)>,
+    /// Per storey: the cells of the rooms two storeys high below it, where its floor may
+    /// be open (PR 3.15).
+    open: Vec<Mask>,
 }
 
 fn cells(p: &Project) -> Cells {
@@ -424,7 +444,22 @@ fn cells(p: &Project) -> Cells {
             (l.id.to_string(), rooms)
         })
         .collect();
-    Cells { raster, levels }
+    let high = double_height(p);
+    let open = order
+        .iter()
+        .map(|l| {
+            high.iter()
+                .filter(|(above, _)| above == &l.id)
+                .map(|(_, s)| poly(&s.contour))
+                .filter(is_orthogonal)
+                .fold(raster.empty(), |acc, q| or(&acc, &raster.mask(&q)))
+        })
+        .collect();
+    Cells {
+        raster,
+        levels,
+        open,
+    }
 }
 
 /// Overlaps, gaps and one outline.
@@ -432,7 +467,7 @@ fn layout_issues(c: &Cells, out: &mut Vec<Issue>) {
     let t = plan_texts();
     let ras = &c.raster;
     let mut outlines: Vec<(&str, Mask)> = Vec::new();
-    for (level, rooms) in &c.levels {
+    for (k, (level, rooms)) in c.levels.iter().enumerate() {
         if rooms.is_empty() {
             continue;
         }
@@ -461,7 +496,8 @@ fn layout_issues(c: &Cells, out: &mut Vec<Issue>) {
                 .with_data("area_mm2", json!(a as i64)),
             );
         }
-        let mut all = ras.empty();
+        // The opening over a room two storeys high is no gap and keeps the outline.
+        let mut all = c.open[k].clone();
         for (_, m) in rooms {
             all = or(&all, m);
         }
@@ -750,7 +786,8 @@ fn storeys(p: &Project) -> Vec<Storey<'_>> {
 }
 
 /// Whether a room must have daylight: as the brief says for a room of the program of a
-/// plan made from it, else when it is habitable.
+/// plan made from it, else when its kind needs it (`needs_daylight` of
+/// `data/room_kinds.json`: the habitable rooms and the kitchen, PR 3.15).
 pub fn needs_daylight(p: &Project, s: &Space) -> bool {
     if program_applies(p) {
         if let Some(r) = p.brief.program.iter().find(|r| r.id == s.id) {
@@ -759,7 +796,7 @@ pub fn needs_daylight(p: &Project, s: &Space) -> bool {
             }
         }
     }
-    s.kind.habitable()
+    sikkatu_model::program::kind_data(s.kind).needs_daylight
 }
 
 /// Whether an opening lets daylight in: a window, or a glazed sliding door.
@@ -780,15 +817,22 @@ pub fn glazed(p: &Project, o: &sikkatu_model::Opening) -> bool {
     }
 }
 
-/// The area of the windows in the outside walls of `s`, mm².
+/// The area of the windows in the outside walls of `s`, mm²; of a room two storeys high
+/// also those of the storey above along the opening over it, where that storey has no
+/// room (the second light, PR 3.15).
 pub fn daylight_mm2(p: &Project, s: &Space) -> i128 {
+    let above: Option<LvlId> = double_height(p)
+        .into_iter()
+        .find(|(_, d)| d.id == s.id)
+        .map(|(l, _)| l);
     let walls: BTreeMap<&str, &Wall> = p
         .arch
         .walls
         .iter()
-        .filter(|w| w.level == s.level && w.external)
+        .filter(|w| w.external && (w.level == s.level || above.as_ref() == Some(&w.level)))
         .map(|w| (w.id.as_str(), w))
         .collect();
+    let spaces: Vec<&Space> = p.arch.spaces.iter().collect();
     let sides = room_sides(&s.contour);
     p.arch
         .openings
@@ -798,10 +842,19 @@ pub fn daylight_mm2(p: &Project, s: &Space) -> i128 {
             let w = walls.get(o.host.as_str())?;
             let l = wall_line(w)?;
             let (a, b) = l.span_of(o);
-            sides
-                .iter()
-                .any(|sd| sd.along_x == l.along_x && sd.pos == l.pos && sd.lo <= a && b <= sd.hi)
-                .then(|| i128::from(o.width_mm.0) * i128::from((o.head_mm.0 - o.sill_mm.0).max(0)))
+            let sd = sides.iter().find(|sd| {
+                sd.along_x == l.along_x && sd.pos == l.pos && sd.lo <= a && b <= sd.hi
+            })?;
+            if w.level != s.level {
+                // Upstairs only where no room of that storey lies behind the window.
+                let rooms: Vec<usize> = (0..spaces.len())
+                    .filter(|&i| spaces[i].level == w.level)
+                    .collect();
+                if room_at(&spaces, &rooms, l.along_x, l.pos, a, b, sd.inside_high).is_some() {
+                    return None;
+                }
+            }
+            Some(i128::from(o.width_mm.0) * i128::from((o.head_mm.0 - o.sill_mm.0).max(0)))
         })
         .sum()
 }
@@ -1369,6 +1422,13 @@ fn program_issues(p: &Project, out: &mut Vec<Issue>) {
         }
         let a = r.area_m2.value.clone();
         let area = s.net_area_m2.0;
+        // A room that may grow in a house larger than its rooms: up to `cap` times its
+        // largest area (`area_fill`, PR 3.15).
+        let max = if sikkatu_model::program::may_grow(r) {
+            a.max.0 * rules.area_fill.cap(r.kind)
+        } else {
+            a.max.0
+        };
         if area < a.min.0 - 1e-9 {
             out.push(Issue::new(
                 Code::RoomAreaLow,
@@ -1379,13 +1439,13 @@ fn program_issues(p: &Project, out: &mut Vec<Issue>) {
                 )],
             ));
         }
-        if area > a.max.0 + 1e-9 {
+        if area > max + 1e-9 {
             out.push(Issue::new(
                 Code::RoomAreaHigh,
                 vec![id.clone()],
                 &[(
                     "detail",
-                    fill(&t.area_high, &[("area", num(area)), ("max", num(a.max.0))]),
+                    fill(&t.area_high, &[("area", num(area)), ("max", num(max))]),
                 )],
             ));
         }
@@ -1472,14 +1532,27 @@ fn program_issues(p: &Project, out: &mut Vec<Issue>) {
         if rooms.is_empty() {
             continue;
         }
-        let bands: Vec<(f64, f64, f64)> = rooms
+        let actual: f64 = rooms.iter().map(|(_, s)| s.net_area_m2.0).sum();
+        // The rooms that may grow do, as the generator lets them (`area_fill`).
+        let grows: Vec<(sikkatu_model::RoomKind, f64, bool)> = rooms
             .iter()
             .map(|(r, _)| {
-                let a = &r.area_m2.value;
-                (a.target.0, a.min.0, a.max.0)
+                (
+                    r.kind,
+                    r.area_m2.value.target.0,
+                    sikkatu_model::program::may_grow(r) && !rules.is_open(r.kind),
+                )
             })
             .collect();
-        let actual: f64 = rooms.iter().map(|(_, s)| s.net_area_m2.0).sum();
+        let f = rules.area_fill.factors(&grows, actual);
+        let bands: Vec<(f64, f64, f64)> = rooms
+            .iter()
+            .zip(&f)
+            .map(|((r, _), f)| {
+                let a = &r.area_m2.value;
+                (a.target.0 * f, a.min.0, a.max.0 * f)
+            })
+            .collect();
         let fair = fair_targets(&bands, actual);
         for ((r, s), f) in rooms.iter().zip(fair) {
             let dev = (s.net_area_m2.0 - f).abs() / f;
@@ -1655,7 +1728,7 @@ mod tests {
     use sikkatu_model::catalog::opening_rules;
     use sikkatu_model::from_json_str;
     use sikkatu_model::program::{stair_rules, stair_shapes};
-    use sikkatu_model::StairKind;
+    use sikkatu_model::{RoomKind, StairKind};
 
     /// The numbers the generator builds by (`data/stairs.json`, `data/openings.json`)
     /// keep within the rules of the pack the check holds them to.
@@ -1719,6 +1792,40 @@ mod tests {
             assert_eq!(stats["program_checked"], 0.0);
             assert!(stats["columns"] >= 12.0, "{name}");
         }
+    }
+
+    /// A kitchen needs daylight, as the rooms one lives in do (SP 55.13330.2016, clause
+    /// 9.18: the living rooms and the kitchens); a bathroom does not (PR 3.15).
+    #[test]
+    fn a_kitchen_needs_daylight() {
+        let mut p = house("house-a");
+        let kitchen = p.arch.spaces.iter().find(|s| s.kind == RoomKind::Kitchen);
+        let kitchen = kitchen.unwrap().clone();
+        assert!(needs_daylight(&p, &kitchen));
+        let bathroom = p.arch.spaces.iter().find(|s| s.kind == RoomKind::Bathroom);
+        assert!(!needs_daylight(&p, bathroom.unwrap()));
+        // Its windows taken away: too few windows.
+        let all = daylight_mm2(&p, &kitchen);
+        assert!(all > 0);
+        let ids: Vec<String> = p
+            .arch
+            .openings
+            .iter()
+            .filter(|o| {
+                let mut q = p.clone();
+                q.arch.openings.retain(|x| x.id != o.id);
+                daylight_mm2(&q, &kitchen) < all
+            })
+            .map(|o| o.id.to_string())
+            .collect();
+        p.arch.openings.retain(|o| !ids.contains(&o.id.to_string()));
+        let (issues, _) = plan_issues(&p);
+        let dark: Vec<&Vec<String>> = issues
+            .iter()
+            .filter(|i| i.code == Code::RoomNoDaylight)
+            .map(|i| &i.ids)
+            .collect();
+        assert_eq!(dark, vec![&vec![kitchen.id.to_string()]]);
     }
 
     /// The bathroom upstairs entered only through a bedroom: `through-room`, by way of

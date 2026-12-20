@@ -90,6 +90,18 @@ struct Texts {
     facades: BTreeMap<String, String>,
 }
 
+/// The least share of a room two storeys high the storey above leaves without a floor
+/// (`open_share`): the generator cuts the opening at least this large (PR 3.15).
+pub fn open_share() -> f64 {
+    rules().open_share
+}
+
+/// The least height of the guard of a gallery along the opening over a room two storeys
+/// high (`railing_mm`, SP 55.13330.2016, clause 8.3).
+pub fn railing_mm() -> i64 {
+    rules().railing_mm
+}
+
 fn rules() -> &'static Rules {
     static R: OnceLock<Rules> = OnceLock::new();
     R.get_or_init(|| {
