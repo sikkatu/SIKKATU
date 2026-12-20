@@ -7,11 +7,12 @@
 //! - no door or window moves in the world: an edit that is made keeps every opening on
 //!   its line at the same place, and one on the stretch that moved moves across with it;
 //! - an edit that is made leaves no error that only a broken model or plan has: an open
-//!   outline, a wall off the grid, an opening out of its wall, a gap or an overlap of
-//!   rooms, storeys with different outlines, a missing wall between rooms, a roof off
-//!   the house; what is left are the rules of a plan the edit may break (area, width,
-//!   daylight, the way in, the stair, the distance of an opening to a node), and the
-//!   operation rolls such an edit back;
+//!   outline, a wall off the grid, an opening out of its wall, on another opening or
+//!   unlike its type, a gap or an overlap of rooms, storeys with different outlines, a
+//!   missing wall between rooms, a wall off the height of its storey, an area unlike the
+//!   contour, a roof off the house, a door into the void; what is left are the rules of
+//!   a plan the edit may break (area, width, daylight, the way in, the stair, the
+//!   distance of an opening to a node), and the operation rolls such an edit back;
 //! - the walls of the outline move: more than a third of their moves are made, on every
 //!   storey of the house at once.
 
@@ -193,7 +194,7 @@ fn errors(p: &Project) -> BTreeSet<(Code, Vec<String>)> {
 }
 
 /// Errors only a broken model or plan has.
-const BROKEN: [Code; 13] = [
+const BROKEN: [Code; 21] = [
     Code::SchemaInvalid,
     Code::RefMissing,
     Code::IdDuplicate,
@@ -201,12 +202,20 @@ const BROKEN: [Code; 13] = [
     Code::ContourOpen,
     Code::ContourSelfIntersect,
     Code::OpeningOutsideWall,
+    Code::OpeningOverlap,
+    Code::OpeningTypeMismatch,
+    Code::RoofPlanePoint,
     Code::EnvelopeOpen,
     Code::PlanRoomOverlap,
     Code::PlanGap,
     Code::WallOffGrid,
     Code::PlanFootprintMismatch,
     Code::SpanOverLimit,
+    Code::WallMissing,
+    Code::WallHeightMismatch,
+    Code::RoomAreaMismatch,
+    Code::RoofMisplaced,
+    Code::DoorToVoid,
 ];
 
 /// What an edit that is made leaves: the codes of the errors it adds.

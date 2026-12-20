@@ -14,7 +14,8 @@
 //!   a column of the frame inside a room of any storey is `column-in-room`.
 //! - For a plan made from the brief (`arch.derived_from` is set): the net area of a
 //!   room of the program within its `min…max` (`room-area-low`, `room-area-high`),
-//!   its width by the inner faces (`room-width-low`), the rooms, their kinds,
+//!   its width by the inner faces, of the largest rectangle in it when it is not a
+//!   rectangle ([`body_of`], PR 3.14) (`room-width-low`), the rooms, their kinds,
 //!   storeys and `must` neighbours as the program says (`program-mismatch`), and a room
 //!   out of proportion with its fair share (`room-area-off-target`). A plan drawn by
 //!   hand without a brief (`house-a`) has no program to hold against.
@@ -44,6 +45,10 @@
 //! - Openings: no nearer than `node_clear_mm` to an end of the wall or a column of the
 //!   light frame on it, the head under the beam over the wall, or before the frame
 //!   `head_margin_mm` under the storey (`opening-near-node`).
+//! - A whole plan ([`crate::whole`], PR 3.14): the walls where the generator puts them
+//!   (`wall-missing`), their heights to the storey and the roof
+//!   (`wall-height-mismatch`), the areas to the contours (`room-area-mismatch`), the
+//!   roofs over the house (`roof-misplaced`), no door into the void (`door-to-void`).
 //! - `stale-plan`: a plan made from the brief whose brief has changed since.
 //!
 //! The geometry is orthogonal, as the plans of v1 are: rooms are cut into the cells of a
@@ -177,6 +182,15 @@ impl PlanNorms {
 /// The texts of the details (`data/plan_texts_ru.json`).
 #[derive(Deserialize)]
 pub struct PlanTexts {
+    /// What lies past an outside wall, in a finding about two sides of it (PR 3.14).
+    pub the_street: String,
+    /// The details of `wall-height-mismatch` and `roof-misplaced` (PR 3.14).
+    pub wall_low: String,
+    pub wall_high: String,
+    pub wall_high_roof: String,
+    pub roof_bare: String,
+    pub roof_bare_at: String,
+    pub roof_low: String,
     pub overlap: String,
     pub gap_hole: String,
     pub gap_pieces: String,
@@ -267,11 +281,62 @@ pub fn wall_thickness(p: &Project, w: &Wall) -> i64 {
         .map_or(plan_rules().wall_internal_mm, |t| t.thickness_mm.0)
 }
 
-/// The width and the depth of a rectangular room by the inner faces: the axis sizes
-/// less half the thickness of the thickest wall along each side (nothing where a side
-/// has no wall, as the open side of a carport).
+/// The largest rectangle inside an orthogonal contour, by area (of equal ones the first
+/// by its left, lower, right and upper side): the body of a room that is not a
+/// rectangle, as an L of two wings or a room with a niche (PR 3.14). None for a contour
+/// that is not orthogonal.
+pub fn body_of(c: &[sikkatu_model::Xy]) -> Option<Rect> {
+    let pl = poly(c);
+    if !sikkatu_geom::ortho::is_orthogonal(&pl) {
+        return None;
+    }
+    if let Some(r) = Rect::of_poly(&pl) {
+        return Some(r);
+    }
+    let mut xs: Vec<i64> = c.iter().map(|v| v.0 .0).collect();
+    let mut ys: Vec<i64> = c.iter().map(|v| v.1 .0).collect();
+    xs.sort_unstable();
+    xs.dedup();
+    ys.sort_unstable();
+    ys.dedup();
+    let (nx, ny) = (xs.len() - 1, ys.len() - 1);
+    // Whether each cell of the lattice of its corners is inside, by its middle.
+    let inside: Vec<Vec<bool>> = (0..nx)
+        .map(|i| {
+            (0..ny)
+                .map(|j| {
+                    crate::layout::holds_point(c, (xs[i] + xs[i + 1]) / 2, (ys[j] + ys[j + 1]) / 2)
+                })
+                .collect()
+        })
+        .collect();
+    let mut best: Option<(i128, Rect)> = None;
+    for i0 in 0..nx {
+        for j0 in 0..ny {
+            for i1 in i0..nx {
+                for j1 in j0..ny {
+                    let full = (i0..=i1).all(|i| (j0..=j1).all(|j| inside[i][j]));
+                    if !full {
+                        continue;
+                    }
+                    let r = Rect::new(xs[i0], ys[j0], xs[i1 + 1], ys[j1 + 1]);
+                    let a = r.area();
+                    if best.as_ref().is_none_or(|(b, _)| a > *b) {
+                        best = Some((a, r));
+                    }
+                }
+            }
+        }
+    }
+    best.map(|(_, r)| r)
+}
+
+/// The width and the depth of a room by the inner faces: of its rectangle, or of its body
+/// when it is not a rectangle ([`body_of`], PR 3.14), the axis sizes less half the
+/// thickness of the thickest wall along each side (nothing where a side has no wall, as
+/// the open side of a carport or the side of a body inside the room).
 pub fn net_dims(p: &Project, s: &Space) -> Option<(i64, i64)> {
-    let r = Rect::of_poly(&poly(&s.contour))?;
+    let r = body_of(&s.contour)?;
     let half = |along_x: bool, pos: i64, lo: i64, hi: i64| -> i64 {
         p.arch
             .walls
@@ -1470,6 +1535,7 @@ pub fn plan_issues_with(p: &Project, norms: &PlanNorms) -> (Vec<Issue>, BTreeMap
     reach_issues(p, &mut out);
     stair_issues(p, norms, &mut out);
     opening_issues(p, &f, &mut out);
+    crate::whole::whole_issues(p, &mut out);
     stats.insert(
         "program_checked".to_string(),
         if program_applies(p) { 1.0 } else { 0.0 },
@@ -1508,6 +1574,11 @@ impl Check for PlanCheck {
             Code::RoomUnreachable,
             Code::StairGeometry,
             Code::OpeningNearNode,
+            Code::WallMissing,
+            Code::WallHeightMismatch,
+            Code::RoomAreaMismatch,
+            Code::RoofMisplaced,
+            Code::DoorToVoid,
         ]
     }
 
@@ -1707,5 +1778,67 @@ mod tests {
             .find(|s| s.id.as_str() == "spc-4")
             .unwrap();
         assert_eq!(shared_len(&kitchen.contour, &bath.contour), 3000);
+    }
+
+    /// A room that is not a rectangle is measured by its body, the largest rectangle in
+    /// it (PR 3.14): an L of two wings by the larger wing, a room with a niche without
+    /// the niche.
+    #[test]
+    fn a_room_that_is_not_a_rectangle_is_measured_by_its_body() {
+        let xy = |v: &[(i64, i64)]| -> Vec<sikkatu_model::Xy> {
+            v.iter()
+                .map(|&(x, y)| sikkatu_model::Xy::new(x, y))
+                .collect()
+        };
+        let l = xy(&[
+            (0, 0),
+            (6000, 0),
+            (6000, 2000),
+            (2000, 2000),
+            (2000, 5000),
+            (0, 5000),
+        ]);
+        assert_eq!(body_of(&l), Some(Rect::new(0, 0, 6000, 2000)));
+        // Two equal wings: the first by its sides.
+        let l = xy(&[
+            (0, 0),
+            (6000, 0),
+            (6000, 2000),
+            (2000, 2000),
+            (2000, 6000),
+            (0, 6000),
+        ]);
+        assert_eq!(body_of(&l), Some(Rect::new(0, 0, 2000, 6000)));
+        let niche = xy(&[
+            (0, 0),
+            (4000, 0),
+            (4000, 1000),
+            (4500, 1000),
+            (4500, 2000),
+            (4000, 2000),
+            (4000, 3000),
+            (0, 3000),
+        ]);
+        assert_eq!(body_of(&niche), Some(Rect::new(0, 0, 4000, 3000)));
+        assert_eq!(body_of(&xy(&[(0, 0), (10, 0), (0, 10)])), None);
+        // The kitchen of house-a with a wing into the bathroom: its body is the kitchen
+        // as it was, its sides less half the walls along them.
+        let mut p = house("house-a");
+        let k = p
+            .arch
+            .spaces
+            .iter_mut()
+            .find(|s| s.id.as_str() == "spc-3")
+            .unwrap();
+        k.contour = xy(&[
+            (9600, 4000),
+            (12600, 4000),
+            (12600, 7600),
+            (11100, 7600),
+            (11100, 9100),
+            (9600, 9100),
+        ]);
+        let k = p.arch.spaces.iter().find(|s| s.id.as_str() == "spc-3");
+        assert_eq!(net_dims(&p, k.unwrap()), Some((2850, 3450)));
     }
 }

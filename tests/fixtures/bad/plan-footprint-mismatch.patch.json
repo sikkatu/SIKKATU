@@ -1,3 +1,4 @@
 [
+  {"op": "remove", "path": "/arch/openings/13"},
   {"op": "remove", "path": "/arch/spaces/8"}
 ]

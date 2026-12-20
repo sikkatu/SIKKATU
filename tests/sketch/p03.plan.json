@@ -41,8 +41,18 @@
           },
           {
             "head_mm": 2100,
-            "host": "wal-9",
+            "host": "wal-7",
             "id": "opn-4",
+            "kind": "window",
+            "offset_mm": 3000,
+            "sill_mm": 900,
+            "type": "otp-4",
+            "width_mm": 600
+          },
+          {
+            "head_mm": 2100,
+            "host": "wal-9",
+            "id": "opn-5",
             "kind": "window",
             "offset_mm": 1500,
             "sill_mm": 900,
@@ -52,7 +62,7 @@
           {
             "head_mm": 2100,
             "host": "wal-10",
-            "id": "opn-5",
+            "id": "opn-6",
             "kind": "door",
             "offset_mm": 1500,
             "sill_mm": 0,
@@ -66,7 +76,7 @@
           {
             "head_mm": 2100,
             "host": "wal-10",
-            "id": "opn-6",
+            "id": "opn-7",
             "kind": "window",
             "offset_mm": 2900,
             "sill_mm": 900,
@@ -76,7 +86,7 @@
           {
             "head_mm": 2100,
             "host": "wal-11",
-            "id": "opn-7",
+            "id": "opn-8",
             "kind": "window",
             "offset_mm": 900,
             "sill_mm": 900,
@@ -86,7 +96,7 @@
           {
             "head_mm": 2100,
             "host": "wal-12",
-            "id": "opn-8",
+            "id": "opn-9",
             "kind": "door",
             "offset_mm": 1800,
             "sill_mm": 0,
@@ -100,7 +110,7 @@
           {
             "head_mm": 2100,
             "host": "wal-13",
-            "id": "opn-9",
+            "id": "opn-10",
             "kind": "door",
             "offset_mm": 1000,
             "sill_mm": 0,
@@ -114,7 +124,7 @@
           {
             "head_mm": 2100,
             "host": "wal-14",
-            "id": "opn-10",
+            "id": "opn-11",
             "kind": "door",
             "offset_mm": 1500,
             "sill_mm": 0,
@@ -128,7 +138,7 @@
           {
             "head_mm": 2100,
             "host": "wal-15",
-            "id": "opn-11",
+            "id": "opn-12",
             "kind": "door",
             "offset_mm": 500,
             "sill_mm": 0,
@@ -142,7 +152,7 @@
           {
             "head_mm": 2100,
             "host": "wal-16",
-            "id": "opn-12",
+            "id": "opn-13",
             "kind": "door",
             "offset_mm": 1100,
             "sill_mm": 0,
@@ -156,7 +166,7 @@
           {
             "head_mm": 2100,
             "host": "wal-17",
-            "id": "opn-13",
+            "id": "opn-14",
             "kind": "window",
             "offset_mm": 1200,
             "sill_mm": 900,
@@ -166,7 +176,7 @@
           {
             "head_mm": 2100,
             "host": "wal-18",
-            "id": "opn-14",
+            "id": "opn-15",
             "kind": "window",
             "offset_mm": 600,
             "sill_mm": 900,
@@ -176,7 +186,7 @@
           {
             "head_mm": 2100,
             "host": "wal-19",
-            "id": "opn-15",
+            "id": "opn-16",
             "kind": "window",
             "offset_mm": 700,
             "sill_mm": 900,
@@ -1025,9 +1035,18 @@
           "shift_mm": -5,
           "text": "Стена у помещений Recámara 2: ось x = 8405 → 8400 мм, сдвиг 5 мм — стены соседей, нарисованные с зазором или внахлёст, сведены в одну.",
           "to_mm": 8400
+        },
+        {
+          "ids": [
+            "opn-4"
+          ],
+          "kind": "opening",
+          "reason": "added",
+          "text": "Добавлено окно opn-4 в помещении Cocina: окон эскиза мало для дневного света.",
+          "width_to_mm": 600
         }
       ],
-      "explain": "План по эскизу: пятно 11,7 × 10,2 м, этажей 1, помещений 7; дверей 7, окон 8, плоская; колонн 11. Поправок 20, наибольший сдвиг стены 15 мм. Кровля над Г-образным пятном — плоская, скатные над таким пятном — PR 5.7.",
+      "explain": "План по эскизу: пятно 11,7 × 10,2 м, этажей 1, помещений 7; дверей 7, окон 9, плоская; колонн 11. Поправок 21, наибольший сдвиг стены 15 мм. Кровля над Г-образным пятном — плоская, скатные над таким пятном — PR 5.7.",
       "footprint": [
         3000,
         3000,

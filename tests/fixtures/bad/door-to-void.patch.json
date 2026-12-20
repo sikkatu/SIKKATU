@@ -1,0 +1,6 @@
+[
+  {"op": "replace", "path": "/arch/openings/14/kind", "value": "door"},
+  {"op": "replace", "path": "/arch/openings/14/width_mm", "value": 900},
+  {"op": "replace", "path": "/arch/openings/14/sill_mm", "value": 0},
+  {"op": "replace", "path": "/arch/openings/14/type", "value": "otp-1"}
+]

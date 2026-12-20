@@ -1,4 +1,8 @@
 [
   {"op": "replace", "path": "/arch/walls/14/a", "value": [9600, 7650]},
-  {"op": "replace", "path": "/arch/walls/14/b", "value": [12600, 7650]}
+  {"op": "replace", "path": "/arch/walls/14/b", "value": [12600, 7650]},
+  {"op": "replace", "path": "/arch/spaces/2/contour", "value": [[9600, 4000], [12600, 4000], [12600, 7650], [9600, 7650]]},
+  {"op": "replace", "path": "/arch/spaces/2/net_area_m2", "value": 9.975},
+  {"op": "replace", "path": "/arch/spaces/3/contour", "value": [[9600, 7650], [12600, 7650], [12600, 11200], [9600, 11200]]},
+  {"op": "replace", "path": "/arch/spaces/3/net_area_m2", "value": 9.69}
 ]

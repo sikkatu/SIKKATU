@@ -21,6 +21,7 @@ pub mod rules;
 pub mod run;
 pub mod schema;
 pub mod suite;
+pub mod whole;
 
 pub use brief::{brief_issues, BriefCheck, BRIEF};
 pub use cad::{

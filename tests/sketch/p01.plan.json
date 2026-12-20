@@ -113,8 +113,18 @@
           },
           {
             "head_mm": 2100,
-            "host": "wal-13",
+            "host": "wal-12",
             "id": "opn-10",
+            "kind": "window",
+            "offset_mm": 1200,
+            "sill_mm": 900,
+            "type": "otp-4",
+            "width_mm": 600
+          },
+          {
+            "head_mm": 2100,
+            "host": "wal-13",
+            "id": "opn-11",
             "kind": "door",
             "offset_mm": 1000,
             "sill_mm": 0,
@@ -128,7 +138,7 @@
           {
             "head_mm": 2100,
             "host": "wal-15",
-            "id": "opn-11",
+            "id": "opn-12",
             "kind": "door",
             "offset_mm": 1200,
             "sill_mm": 0,
@@ -142,7 +152,7 @@
           {
             "head_mm": 2100,
             "host": "wal-16",
-            "id": "opn-12",
+            "id": "opn-13",
             "kind": "window",
             "offset_mm": 1400,
             "sill_mm": 900,
@@ -152,7 +162,7 @@
           {
             "head_mm": 2100,
             "host": "wal-17",
-            "id": "opn-13",
+            "id": "opn-14",
             "kind": "window",
             "offset_mm": 700,
             "sill_mm": 900,
@@ -162,7 +172,7 @@
           {
             "head_mm": 2100,
             "host": "wal-20",
-            "id": "opn-14",
+            "id": "opn-15",
             "kind": "window",
             "offset_mm": 2300,
             "sill_mm": 900,
@@ -172,7 +182,7 @@
           {
             "head_mm": 2100,
             "host": "wal-22",
-            "id": "opn-15",
+            "id": "opn-16",
             "kind": "door",
             "offset_mm": 1000,
             "sill_mm": 0,
@@ -186,7 +196,7 @@
           {
             "head_mm": 2100,
             "host": "wal-23",
-            "id": "opn-16",
+            "id": "opn-17",
             "kind": "door",
             "offset_mm": 2000,
             "sill_mm": 0,
@@ -200,7 +210,7 @@
           {
             "head_mm": 2100,
             "host": "wal-24",
-            "id": "opn-17",
+            "id": "opn-18",
             "kind": "door",
             "offset_mm": 2000,
             "sill_mm": 0,
@@ -214,7 +224,7 @@
           {
             "head_mm": 2100,
             "host": "wal-25",
-            "id": "opn-18",
+            "id": "opn-19",
             "kind": "door",
             "offset_mm": 2000,
             "sill_mm": 0,
@@ -228,7 +238,7 @@
           {
             "head_mm": 2100,
             "host": "wal-26",
-            "id": "opn-19",
+            "id": "opn-20",
             "kind": "door",
             "offset_mm": 1000,
             "sill_mm": 0,
@@ -242,7 +252,7 @@
           {
             "head_mm": 2100,
             "host": "wal-27",
-            "id": "opn-20",
+            "id": "opn-21",
             "kind": "window",
             "offset_mm": 1500,
             "sill_mm": 900,
@@ -252,7 +262,7 @@
           {
             "head_mm": 2100,
             "host": "wal-28",
-            "id": "opn-21",
+            "id": "opn-22",
             "kind": "window",
             "offset_mm": 1500,
             "sill_mm": 900,
@@ -262,7 +272,7 @@
           {
             "head_mm": 2100,
             "host": "wal-29",
-            "id": "opn-22",
+            "id": "opn-23",
             "kind": "window",
             "offset_mm": 1000,
             "sill_mm": 900,
@@ -272,7 +282,7 @@
           {
             "head_mm": 2100,
             "host": "wal-31",
-            "id": "opn-23",
+            "id": "opn-24",
             "kind": "window",
             "offset_mm": 700,
             "sill_mm": 900,
@@ -282,7 +292,7 @@
           {
             "head_mm": 2100,
             "host": "wal-36",
-            "id": "opn-24",
+            "id": "opn-25",
             "kind": "window",
             "offset_mm": 1100,
             "sill_mm": 900,
@@ -1755,9 +1765,18 @@
             12800
           ],
           "text": "Лестница str-1: прямоугольник 9550, 9700 – 11650, 12750 → 9400, 9700 – 11800, 12800 мм — на одну линию со стеной другого помещения или этажа."
+        },
+        {
+          "ids": [
+            "opn-10"
+          ],
+          "kind": "opening",
+          "reason": "added",
+          "text": "Добавлено окно opn-10 в помещении Кухня: окон эскиза мало для дневного света.",
+          "width_to_mm": 600
         }
       ],
-      "explain": "План по эскизу: пятно 10,8 × 9 м, этажей 2, помещений 12; дверей 11, окон 13, односкатная 12°; колонн 9. Поправок 30, наибольший сдвиг стены 155 мм.",
+      "explain": "План по эскизу: пятно 10,8 × 9 м, этажей 2, помещений 12; дверей 11, окон 14, односкатная 12°; колонн 9. Поправок 31, наибольший сдвиг стены 155 мм.",
       "footprint": [
         4000,
         4000,

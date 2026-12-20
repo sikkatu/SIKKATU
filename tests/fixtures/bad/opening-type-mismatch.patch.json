@@ -1,0 +1,3 @@
+[
+  {"op": "replace", "path": "/arch/openings/4/width_mm", "value": 1000}
+]

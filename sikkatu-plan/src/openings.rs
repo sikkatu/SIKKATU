@@ -36,7 +36,7 @@
 //! The plan from a sketch ([`place_with`]) brings its own doors and windows; the rules
 //! then only add what the plan cannot do without: a door into a room the way does not
 //! reach, an entrance when the sketch has no door outside, windows while a room that
-//! needs daylight has too little.
+//! needs daylight (a kitchen too, PR 3.14) has too little.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -714,9 +714,18 @@ pub fn place_with(
         if plan_rules().is_open(kind) {
             continue;
         }
-        // The plan of a sketch adds windows only where the check asks for daylight.
-        let wants = needs_daylight(p, s) || (!sketch && kind_data(kind).needs_daylight);
-        let small = !wants && (wet(kind) || kind == RoomKind::Utility);
+        // Windows where the check asks for daylight and where the kind of the room wants
+        // it (`needs_daylight` of `data/room_kinds.json`: the kitchen too), in a plan of a
+        // sketch as well (PR 3.14). A room the user wants without windows gets none, not
+        // even one for the air.
+        let dark = p.brief.program.iter().any(|r| {
+            r.id == s.id
+                && r.daylight.as_ref().is_some_and(|d| {
+                    !d.value && matches!(d.source, sikkatu_model::Source::User { .. })
+                })
+        });
+        let wants = !dark && (needs_daylight(p, s) || kind_data(kind).needs_daylight);
+        let small = !wants && !dark && (wet(kind) || kind == RoomKind::Utility);
         if !wants && !small {
             continue;
         }

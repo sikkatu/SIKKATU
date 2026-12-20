@@ -7,7 +7,7 @@
 //! The way: the rooms and their storeys ([`zoning`]), outlines of the house
 //! ([`footprint`]), the cuts of the storey with the most rooms ([`search`]), then of the
 //! others around its stair (or the ground storey first, when that gives nothing), the
-//! blocks of the model ([`build`]), the stair ([`stairs`]), the doors and windows
+//! blocks of the model ([`mod@build`]), the stair ([`stairs`]), the doors and windows
 //! ([`openings`]), the roof ([`roof`]), the check `plan` of `sikkatu-verify` on each
 //! variant, the criteria ([`score`]). When no storey can be cut at all, the floor grows
 //! a little and the search runs again. A variant with an error never leaves the

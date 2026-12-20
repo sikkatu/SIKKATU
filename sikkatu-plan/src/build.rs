@@ -349,11 +349,10 @@ pub fn build(p: &Project, prog: &Program, lay: &Layout, russian: bool) -> Built 
     build_rooms(p, prog.levels, &rooms, &lay.fp, &merged, russian)
 }
 
-/// Two rooms with no wall between them: a stair and a room one passes through.
+/// Two rooms with no wall between them: a stair and a room one passes through
+/// ([`sikkatu_model::program::PlanRules::merged`]).
 pub fn merged_kinds(a: sikkatu_model::RoomKind, b: sikkatu_model::RoomKind) -> bool {
-    let rules = plan_rules();
-    let stair = sikkatu_model::RoomKind::Stair;
-    (a == stair && rules.is_hub(b)) || (b == stair && rules.is_hub(a))
+    plan_rules().merged(a, b)
 }
 
 /// The blocks of `rooms` on `levels` storeys inside the box `fp` of the outline; `merged`

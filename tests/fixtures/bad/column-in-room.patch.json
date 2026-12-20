@@ -1,5 +1,8 @@
 [
   {"op": "remove", "path": "/arch/openings/1"},
   {"op": "remove", "path": "/arch/walls/11"},
-  {"op": "remove", "path": "/arch/walls/10"}
+  {"op": "remove", "path": "/arch/walls/10"},
+  {"op": "remove", "path": "/arch/spaces/0"},
+  {"op": "replace", "path": "/arch/spaces/0/contour", "value": [[3000, 4000], [9600, 4000], [9600, 11200], [3000, 11200]]},
+  {"op": "replace", "path": "/arch/spaces/0/net_area_m2", "value": 45.15}
 ]

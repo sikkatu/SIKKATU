@@ -9,7 +9,7 @@
 //! whose sides lie on the stretch follow it, and a room longer than the stretch gets a
 //! jog in its side. A swap gives two rooms each other's place. Then the walls of every
 //! storey the edit touched are drawn anew from its rooms by the rule of the generator
-//! ([`crate::build`]): a wall between two rooms unless one of them is open or a stair
+//! ([`mod@crate::build`]): a wall between two rooms unless one of them is open or a stair
 //! meets a room one passes through, an outside wall round the rooms that are not open.
 //! A wall that keeps its line keeps its id, type and height; the piece of a partition
 //! that comes to face the outside is an outside wall. Doors and windows keep their place
@@ -23,16 +23,13 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use sikkatu_geom::ortho::{minus, or, Raster, Rect};
-use sikkatu_geom::Poly;
 use sikkatu_model::program::plan_rules;
-use sikkatu_model::units::poly;
 use sikkatu_model::{
     GrdId, GridAxis, GridDir, Jamb, LvlId, Mm, OpeningKind, Project, Real, RoofKind, RoomKind,
     SpcId, Swing, SwingSide, WalId, Wall, WtpId, Xy,
 };
 use sikkatu_verify::layout::{room_sides, signed_area2, wall_line, WallLine};
-use sikkatu_verify::plan::{levels_in_order, wall_thickness};
+use sikkatu_verify::plan::levels_in_order;
 
 use crate::build::{edges_of, merged_kinds, segments_of, Between, Edge};
 
@@ -71,8 +68,9 @@ fn take(p: &mut Project, prefix: &str) -> u64 {
 }
 
 /// The net area and the open sides of every room of storey `level`, from its walls:
-/// the contour less the strips of the walls, counted in cells; a side is open where no
-/// wall of the storey runs along any part of it.
+/// the contour less the strips of the walls, counted in cells
+/// ([`sikkatu_verify::whole::net_areas`], the check `plan` counts the same way); a side
+/// is open where no wall of the storey runs along any part of it.
 pub fn refresh(p: &mut Project, level: &LvlId) {
     let walls: Vec<Wall> = p
         .arch
@@ -81,38 +79,8 @@ pub fn refresh(p: &mut Project, level: &LvlId) {
         .filter(|w| &w.level == level)
         .cloned()
         .collect();
-    let strips: Vec<Poly> = walls
-        .iter()
-        .filter_map(|w| {
-            let l = wall_line(w)?;
-            let h = wall_thickness(p, w) / 2;
-            Some(if l.along_x {
-                Rect::new(l.lo, l.pos - h, l.hi, l.pos + h).poly()
-            } else {
-                Rect::new(l.pos - h, l.lo, l.pos + h, l.hi).poly()
-            })
-        })
-        .collect();
-    let rooms: Vec<(usize, Poly)> = p
-        .arch
-        .spaces
-        .iter()
-        .enumerate()
-        .filter(|(_, s)| &s.level == level)
-        .map(|(i, s)| (i, poly(&s.contour)))
-        .collect();
-    let refs: Vec<&Poly> = strips.iter().chain(rooms.iter().map(|(_, q)| q)).collect();
-    if refs.is_empty() {
-        return;
-    }
-    let ras = Raster::new(&refs, &[]);
-    let mut walled = ras.empty();
-    for s in &strips {
-        walled = or(&walled, &ras.mask(s));
-    }
-    for (i, q) in &rooms {
-        let net = ras.area(&minus(&ras.mask(q), &walled));
-        let s = &mut p.arch.spaces[*i];
+    for (i, net) in sikkatu_verify::whole::net_areas(p, level) {
+        let s = &mut p.arch.spaces[i];
         s.net_area_m2 = Real(net as f64 / 1e6);
         let n = s.contour.len();
         let mut open = Vec::new();

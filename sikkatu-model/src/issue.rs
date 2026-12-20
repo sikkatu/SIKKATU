@@ -116,6 +116,9 @@ codes! {
     ContourSelfIntersect => "contour-self-intersect", Model, Error;
     OpeningOutsideWall => "opening-outside-wall", Model, Error;
     EnvelopeOpen => "envelope-open", Model, Error;
+    OpeningOverlap => "opening-overlap", Model, Error;
+    OpeningTypeMismatch => "opening-type-mismatch", Model, Error;
+    RoofPlanePoint => "roof-plane-point", Model, Error;
     SchemaMissingSource => "schema-missing-source", FactSources, Error;
     SketchUnitsSuspect => "sketch-units-suspect", SketchAndSite, Error;
     SketchOpenContour => "sketch-open-contour", SketchAndSite, Error;
@@ -152,6 +155,11 @@ codes! {
     PlanFootprintMismatch => "plan-footprint-mismatch", Plan, Error;
     ProgramMismatch => "program-mismatch", Plan, Error;
     BriefUnmet => "brief-unmet", Plan, Error;
+    WallMissing => "wall-missing", Plan, Error;
+    WallHeightMismatch => "wall-height-mismatch", Plan, Error;
+    RoomAreaMismatch => "room-area-mismatch", Plan, Error;
+    RoofMisplaced => "roof-misplaced", Plan, Error;
+    DoorToVoid => "door-to-void", Plan, Error;
     SpanOverLimit => "span-over-limit", Plan, Error;
     PlanNoCandidate => "plan-no-candidate", Plan, Error;
     SketchShiftOver => "sketch-shift-over", Plan, Error;
@@ -400,13 +408,13 @@ mod tests {
             );
             assert_eq!(Code::parse(s), Some(*c));
         }
-        assert_eq!(Code::ALL.len(), 124);
+        assert_eq!(Code::ALL.len(), 132);
         assert_eq!(
             Code::ALL
                 .iter()
                 .filter(|c| c.group() == Group::Model)
                 .count(),
-            11
+            14
         );
     }
 

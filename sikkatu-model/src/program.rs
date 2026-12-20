@@ -198,6 +198,12 @@ impl PlanRules {
         self.hub_kinds.contains(&k)
     }
 
+    /// Two rooms with no wall between them: a stair and a room one passes through, into
+    /// which the stair opens. The generator, the edits and the check `plan` hold to it.
+    pub fn merged(&self, a: RoomKind, b: RoomKind) -> bool {
+        (a == RoomKind::Stair && self.is_hub(b)) || (b == RoomKind::Stair && self.is_hub(a))
+    }
+
     /// A room the way to other rooms may run through: a hub, a hall, a corridor, a
     /// stair, a terrace or a carport. Every other room is entered from one of them, never
     /// through a bedroom, a bathroom or a kitchen; but for the rooms of

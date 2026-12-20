@@ -1054,12 +1054,39 @@ fn check_contours(p: &Project, out: &mut Vec<Issue>) {
         for (i, pl) in r.planes.iter().enumerate() {
             let n = pl.points.len();
             let repeated = (0..n).any(|k| pl.points[k] == pl.points[(k + 1) % n]);
+            let place = format!("{}.planes[{i}]", r.id);
             if n < 3 || repeated {
-                let place = format!("{}.planes[{i}]", r.id);
                 out.push(issue(
                     Code::ContourOpen,
                     &[r.id.as_str()],
                     &[("where", place)],
+                ));
+                continue;
+            }
+            // A point on the straight line between its neighbours: the release cannot
+            // build the plane from such points (PR 3.14).
+            let pts = &pl.points;
+            let straight = (0..n).find(|&k| {
+                let (a, b, c) = (pts[(k + n - 1) % n], pts[k], pts[(k + 1) % n]);
+                let u = [
+                    i128::from(b.0 .0 - a.0 .0),
+                    i128::from(b.1 .0 - a.1 .0),
+                    i128::from(b.2 .0 - a.2 .0),
+                ];
+                let v = [
+                    i128::from(c.0 .0 - b.0 .0),
+                    i128::from(c.1 .0 - b.1 .0),
+                    i128::from(c.2 .0 - b.2 .0),
+                ];
+                u[1] * v[2] == u[2] * v[1]
+                    && u[2] * v[0] == u[0] * v[2]
+                    && u[0] * v[1] == u[1] * v[0]
+            });
+            if let Some(k) = straight {
+                out.push(issue(
+                    Code::RoofPlanePoint,
+                    &[r.id.as_str()],
+                    &[("where", format!("{place}.points[{k}]"))],
                 ));
             }
         }
@@ -1106,6 +1133,92 @@ fn check_openings(p: &Project, out: &mut Vec<Issue>) {
                 Code::OpeningOutsideWall,
                 &[o.id.as_str(), w.id.as_str()],
                 &[("host", w.id.to_string()), ("detail", problems.join("; "))],
+            ));
+        }
+    }
+    check_opening_overlap(p, out);
+    check_opening_types(p, out);
+}
+
+/// Two openings of one wall take the same stretch of it (PR 3.14).
+fn check_opening_overlap(p: &Project, out: &mut Vec<Issue>) {
+    let mut by_wall: BTreeMap<&str, Vec<&crate::model::Opening>> = BTreeMap::new();
+    for o in &p.arch.openings {
+        by_wall.entry(o.host.as_str()).or_default().push(o);
+    }
+    for (wall, list) in &by_wall {
+        for (i, a) in list.iter().enumerate() {
+            for b in &list[i + 1..] {
+                let (a0, a1) = (a.offset_mm.0, a.offset_mm.0 + a.width_mm.0);
+                let (b0, b1) = (b.offset_mm.0, b.offset_mm.0 + b.width_mm.0);
+                let common = a1.min(b1) - a0.max(b0);
+                if common > 0 {
+                    let (x, y) = if a.id <= b.id { (a, b) } else { (b, a) };
+                    out.push(
+                        issue(
+                            Code::OpeningOverlap,
+                            &[x.id.as_str(), y.id.as_str()],
+                            &[
+                                ("a", x.id.to_string()),
+                                ("b", y.id.to_string()),
+                                ("host", wall.to_string()),
+                                ("len", common.to_string()),
+                            ],
+                        )
+                        .with_data("overlap_mm", serde_json::json!(common)),
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// An opening is its type: the same kind, width, height and sill (PR 3.14).
+fn check_opening_types(p: &Project, out: &mut Vec<Issue>) {
+    let types: BTreeMap<&str, &crate::model::OpeningType> = p
+        .lib
+        .opening_types
+        .iter()
+        .map(|t| (t.id.as_str(), t))
+        .collect();
+    for o in &p.arch.openings {
+        let Some(t) = types.get(o.opening_type.as_str()) else {
+            continue;
+        };
+        let mut problems = Vec::new();
+        let ty = t.id.as_str();
+        if o.kind != t.kind {
+            problems
+                .push(format!("kind = {:?} != {ty}.kind = {:?}", o.kind, t.kind).to_lowercase());
+        }
+        if o.width_mm != t.width_mm {
+            problems.push(format!(
+                "width_mm = {} != {ty}.width_mm = {}",
+                o.width_mm.0, t.width_mm.0
+            ));
+        }
+        if o.head_mm.0 - o.sill_mm.0 != t.height_mm.0 {
+            problems.push(format!(
+                "head_mm - sill_mm = {} != {ty}.height_mm = {}",
+                o.head_mm.0 - o.sill_mm.0,
+                t.height_mm.0
+            ));
+        }
+        if o.sill_mm != t.sill_mm {
+            problems.push(format!(
+                "sill_mm = {} != {ty}.sill_mm = {}",
+                o.sill_mm.0, t.sill_mm.0
+            ));
+        }
+        if !problems.is_empty() {
+            out.push(issue(
+                Code::OpeningTypeMismatch,
+                &[o.id.as_str()],
+                &[
+                    ("id", o.id.to_string()),
+                    ("type", t.id.to_string()),
+                    ("detail", problems.join("; ")),
+                ],
             ));
         }
     }

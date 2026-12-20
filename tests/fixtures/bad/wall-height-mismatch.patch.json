@@ -1,0 +1,3 @@
+[
+  {"op": "replace", "path": "/arch/walls/0/height_mm", "value": 2800}
+]

@@ -101,9 +101,7 @@ impl Program {
     /// Two rooms with no wall between them: the stair and a room one passes through
     /// (`hub_kinds` of `data/plan_rules.json`), into which the stair opens.
     pub fn merged(&self, a: usize, b: usize) -> bool {
-        let rules = plan_rules();
-        let (ka, kb) = (self.rooms[a].kind, self.rooms[b].kind);
-        (ka == RoomKind::Stair && rules.is_hub(kb)) || (kb == RoomKind::Stair && rules.is_hub(ka))
+        plan_rules().merged(self.rooms[a].kind, self.rooms[b].kind)
     }
 
     pub fn on_level(&self, l: usize) -> Vec<usize> {
