@@ -1,6 +1,6 @@
 # SIKKATU — Project Status
 
-Overall estimated progress: 34.4%
+Overall estimated progress: 35.5%
 Current stage: Phase 3
 Development status: Active development
 
@@ -10,7 +10,7 @@ SIKKATU is an open-source engineering software project under active development.
 
 The initial repository infrastructure has been established, and the first technical prototypes have been implemented and tested.
 
-Estimated overall project completion: 34.4%.
+Estimated overall project completion: 35.5%.
 
 This is an indicative estimate of implementation progress against the planned project scope.
 
@@ -21,7 +21,7 @@ This is an indicative estimate of implementation progress against the planned pr
 | 0 | Platform Validation and Technical Prototypes | 100% |
 | 1 | Model and Journal | 100% |
 | 2 | Core Application Foundation | 100% |
-| 3 | Architectural Design | 75% |
+| 3 | Architectural Design | 81% |
 | 4 | Structural Analysis | 0% |
 | 5 | Reinforcement and Quantities | 0% |
 | 6 | Engineering Analysis and Documentation | 0% |
@@ -115,7 +115,7 @@ Phase 2 is complete.
 
 ## Phase 3 — Architectural Design
 
-Estimated completion: 75%
+Estimated completion: 81%
 
 Phase 3 contains sixteen work items: the language model client, the brief and the site, the sketch and the boreholes, the core of the plan generator, its openings, stairs, roof and editing, the agent with its dialogue and safeguards, the plan taken from the user's own sketch, and the site investigation report read from the user's PDF, first as a spike; and seven that fix what a review of the repository found in them: the integrity of a project, the language model with privacy and the agent, the brief, the sketch, the editing and checks of a plan, the plan generator, and the norms, IFC and repository with the closing of the phase.
 
@@ -134,7 +134,7 @@ Phase 3 contains sixteen work items: the language model client, the brief and th
 | 3.11 | Language model, privacy and the agent | Completed |
 | 3.12 | Brief: the user's words and the architect's knowledge | Completed |
 | 3.13 | Sketch | Not started |
-| 3.14 | Plan editing and plan checks | Not started |
+| 3.14 | Plan editing and plan checks | Completed |
 | 3.15 | Plan generator | Not started |
 | 3.16 | Norms, IFC and repository; closing the phase | Not started |
 
@@ -152,6 +152,7 @@ Phase 3 contains sixteen work items: the language model client, the brief and th
 - Integrity of a project: a phrase or a file can no longer leave a project that does not open. A change whose model would not read back is rolled back; a plot or a setback in millimetres or centimetres is read in metres; a statement beyond what one reply can state (storeys, the plot, setbacks, areas, the roof, the budget) is refused to an outside agent, repaired by the language model and left out, with its words, by the plain reading. A project whose `project.json` does not read still says what is wrong, shows its journal and is brought back from a snapshot, the broken file kept beside it; every change of the model takes a snapshot and failures push none out; a snapshot copied back by hand is no longer taken for a crash, and a hand edit is recorded as made outside Sikkatu. A directory that is no project is left as it was, a dry run or a broken model setting stops only what asks the model, a borehole kilometres away is refused as a mistake in its coordinates, and old plan runs can be removed. Checked on x86_64 in CI and on ARM64 on the tablet.
 - Language model, privacy and the agent: Sikkatu works with the language models of today. A request carries a temperature or a token field only where the model takes it, the model has room to think before it answers, and an answer cut off at its limit or declined says so instead of looking like a broken answer. The schemas of the answers stay within what the API can force; a busy or briefly unreachable service is asked again after a growing pause or the wait it names; a wrong answer is not served again from the record, and the record mends itself after a crash. The project is not locked while the model thinks. Where the plot lies never goes to the model in the dialogue; applying a variant takes the run whose variants the user saw; a dialogue cut off in the middle says on reopening what was done; words that change a confirmed brief are read as the brief whatever the model does; and the SikkatuCAD tool runs within limits of time, memory and output, without the keys of the user. Sikkatu also works with a model on the user's own server: plain http to it inside a private network such as WireGuard, the sampling and the thinking the model asks for, the fields of each answer named in the request, a short answer read with the question it answers, and a "yes" to the summary that confirms it. On the owner's MiMo-V2.6-Pro the ten sample briefs are read with 97.7% of their facts, and a live dialogue went from the owner's own description of a house to a confirmed brief and an applied variant. Checked on x86_64 in CI and on ARM64 on the tablet.
 - The words of the user and the knowledge of the architect: a reply changes only what it names, and everything said of a room before stays; a room the user does not want is taken away and stays out until they ask for it again; a wish the brief has no field for is kept in the user's words and shown in the summary; a second light, the facade the windows face, an area of "not less than", the height of a storey, "the other room" and the bathroom of each bedroom are understood. The architect adds what a house of its size usually has, a living room, a storeroom, a laundry, and says so; the dialogue tells the user's words from the program's defaults and never calls the user's words a default. A plain "yes" or "no" to the summary changes nothing in it, and when the model does not answer the words are read without it. The variants of a plan come with their sheet for SikkatuCAD (variants.dxf). On the owner's MiMo-V2.6-Pro the eleven sample briefs, the owner's own description among them, are read with 99.5% of their facts, and a live dialogue went from the owner's description to a confirmed brief and three variants with their sheet. Checked on x86_64 in CI and on ARM64 on the tablet.
+- Plan editing and plan checks: the plan is held against the user's own words: the area of the house, a room without windows, windows on the facade named and down to the floor, a second light with its guard and the passages asked for; each wish left undone is named in the user's words under its variant, and an edit that would undo a wish the plan keeps is rolled back. An edit now takes the walls with the rooms: a wall moved, a room resized or two rooms swapped redraw the walls of their storeys, no door or window moves in the world, the outline may step along the grid on every storey at once, the roof follows, and up to twelve edits go as one change judged after the last. The plan check also finds what only a broken plan has: a missing wall, a wall off the height of its storey, an area unlike its contour, a roof off the house, a door into the void, openings on each other or unlike their type; a room shaped like an L is measured by its body. Kitchens of a sketch get the windows their daylight needs. When the language model answers nothing usable, the dialogue goes on and the words are read without it. Every edit of nine sample plans was tried. Checked on x86_64 in CI and on ARM64 on the tablet.
 
 Phase 3 is not yet complete.
 
