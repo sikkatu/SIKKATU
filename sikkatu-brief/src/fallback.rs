@@ -64,6 +64,7 @@ struct Words {
     contrast: Contrast,
     same_names: Vec<SameName>,
     living_words: Vec<String>,
+    whole_words: Vec<String>,
 }
 
 /// A unit of area other than the square metre: its words (all whole but the last, which
@@ -126,6 +127,15 @@ pub fn names_its_kind(k: RoomKind, name: &str) -> bool {
         .kind_names
         .get(&crate::data::kind_key(k))
         .is_some_and(|list| list.iter().any(|w| fold(w) == n))
+}
+
+/// Whether `quote` has a word of the whole ("the whole wall", "entirely"): a share of
+/// one stands on it as on "100 %" (PR 3.15).
+pub fn says_whole(quote: &str) -> bool {
+    let ws = words();
+    fold(quote)
+        .split(|c: char| !c.is_alphanumeric())
+        .any(|w| ws.whole_words.iter().any(|x| fold(x) == w))
 }
 
 /// `name` in the language of the brief when it is one of `same_names` in another

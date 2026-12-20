@@ -50,7 +50,12 @@ struct Templates {
     ensuite: String,
     glazing: String,
     glazing_share: String,
+    glazing_share_sides: String,
+    glazing_sides: String,
+    sides_of: BTreeMap<String, String>,
+    sides_to: BTreeMap<String, String>,
     glazing_floor: String,
+    glazing_floor_also: String,
     glazing_room: String,
     glazing_side: String,
     facades: BTreeMap<String, String>,
@@ -405,11 +410,33 @@ pub fn state_lines(p: &Project) -> Vec<String> {
             .filter_map(|r| {
                 let g = &r.glazing.as_ref()?.value;
                 let name = ("name", r.name.clone());
-                let text = match (g.share, g.to_floor) {
-                    (Some(s), _) => fill(&tt.glazing_share, &[name, ("pct", num(s.0 * 100.0))]),
-                    (None, Some(true)) => fill(&tt.glazing_floor, &[name]),
-                    _ => fill(&tt.glazing_room, &[name]),
+                // The share along the sides the windows take, when the user named how
+                // many (PR 3.15).
+                let sides = |m: &BTreeMap<String, String>| {
+                    g.sides
+                        .and_then(|n| m.get(&n.to_string()).cloned())
+                        .unwrap_or_default()
                 };
+                let floor = g.to_floor == Some(true);
+                let mut text = match (g.share, g.sides) {
+                    (Some(s), Some(_)) => fill(
+                        &tt.glazing_share_sides,
+                        &[
+                            name,
+                            ("pct", num(s.0 * 100.0)),
+                            ("sides", sides(&tt.sides_of)),
+                        ],
+                    ),
+                    (Some(s), None) => fill(&tt.glazing_share, &[name, ("pct", num(s.0 * 100.0))]),
+                    (None, Some(_)) => {
+                        fill(&tt.glazing_sides, &[name, ("sides", sides(&tt.sides_to))])
+                    }
+                    (None, None) if floor => fill(&tt.glazing_floor, &[name]),
+                    (None, None) => fill(&tt.glazing_room, &[name]),
+                };
+                if floor && (g.share.is_some() || g.sides.is_some()) {
+                    text = fill(&tt.glazing_floor_also, &[("text", text)]);
+                }
                 Some(match g.side.and_then(|s| key_of(&s)) {
                     Some(side) => {
                         let facade = tt.facades.get(&side).cloned().unwrap_or(side);

@@ -46,7 +46,8 @@ pub struct Penalties {
     /// room two storeys high makes the storey above hard to cut: neither in a corner of
     /// the outline nor across it, no stair beside it (PR 3.15).
     pub gallery: f64,
-    /// A room that does not reach the facade the user wants its windows on (PR 3.15).
+    /// A room that does not reach the facade the user wants its windows on, or as many
+    /// sides of the outline as the user wants its windows on (PR 3.15).
     pub facade: f64,
 }
 

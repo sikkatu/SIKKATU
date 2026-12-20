@@ -476,6 +476,7 @@ fn an_edit_does_not_undo_a_wish_the_plan_does() {
                         to_floor: None,
                         operation: None,
                         side: Some(*f),
+                        sides: None,
                     },
                     sikkatu_model::Source::User {
                         op: std::num::NonZeroU64::new(1).unwrap(),
@@ -504,6 +505,7 @@ fn an_edit_does_not_undo_a_wish_the_plan_does() {
             to_floor: None,
             operation: None,
             side: Some(side),
+            sides: None,
         },
         sikkatu_model::Source::User {
             op: std::num::NonZeroU64::new(1).unwrap(),

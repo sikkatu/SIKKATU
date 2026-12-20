@@ -16,6 +16,13 @@
 //! - The facade of the windows (`glazing.side`): a window or glazed door of the room on
 //!   that facade. The front is the side of the entrance of the plan (the brief's
 //!   `entry_side` without one); the back is the side opposite.
+//! - The sides of the windows (`glazing.sides`, PR 3.15): windows or glazed doors on at
+//!   least that many sides of the room.
+//! - The share of glass (`glazing.share`, PR 3.15): the widths of the windows and glazed
+//!   doors on the sides the user names (as many as `sides`, the facade named first, then
+//!   the sides with the most glass), all the outside walls without a number of sides, are
+//!   that share of the length of the outside walls there, `share_slack` of it less: the
+//!   ends of the walls and the columns keep their clearance from every window.
 //! - A second light (`double_height`): the storey above leaves at least `open_share` of
 //!   the room without a floor, and every stretch where a room of that storey meets the
 //!   opening has a wall at least `railing_mm` high on it, the guard of the gallery
@@ -60,6 +67,7 @@ struct Rules {
     floor_sill_mm: i64,
     open_share: f64,
     railing_mm: i64,
+    share_slack: f64,
     texts: Texts,
 }
 
@@ -73,6 +81,10 @@ struct Texts {
     to_floor_hint: String,
     facade: String,
     facade_hint: String,
+    sides: String,
+    sides_hint: String,
+    share: String,
+    share_hint: String,
     #[serde(rename = "where")]
     where_: String,
     single_storey: String,
@@ -124,11 +136,13 @@ fn rules() -> &'static Rules {
 }
 
 /// The kinds of requirements, in the order of the explanation of a variant.
-const KINDS: [&str; 7] = [
+const KINDS: [&str; 9] = [
     "area",
     "dark",
     "to_floor",
     "facade",
+    "sides",
+    "share",
     "double_height",
     "passage",
     "living",
@@ -205,6 +219,40 @@ fn outer_openings<'a>(p: &'a Project, s: &Space) -> Vec<(&'a Opening, Side)> {
         {
             out.push((o, facing(sd)));
         }
+    }
+    out
+}
+
+/// The sides of the world in a fixed order, for tables by side.
+const SIDES: [Side; 4] = [Side::N, Side::E, Side::S, Side::W];
+
+fn side_index(s: Side) -> usize {
+    match s {
+        Side::N => 0,
+        Side::E => 1,
+        Side::S => 2,
+        Side::W => 3,
+    }
+}
+
+/// The length of the outside walls of `s` on each side it faces, by [`side_index`]
+/// (PR 3.15).
+fn outer_lengths(p: &Project, s: &Space) -> [i64; 4] {
+    let lines: Vec<_> = p
+        .arch
+        .walls
+        .iter()
+        .filter(|w| w.level == s.level && w.external)
+        .filter_map(wall_line)
+        .collect();
+    let mut out = [0i64; 4];
+    for sd in room_sides(&s.contour) {
+        let len: i64 = lines
+            .iter()
+            .filter(|l| l.along_x == sd.along_x && l.pos == sd.pos)
+            .map(|l| (l.hi.min(sd.hi) - l.lo.max(sd.lo)).max(0))
+            .sum();
+        out[side_index(facing(&sd))] += len;
     }
     out
 }
@@ -564,6 +612,83 @@ fn checked_wishes(p: &Project) -> (Vec<Issue>, Vec<Wish>) {
                             fill(&t.to_floor, &[("name", name.clone()), ("where", place)]),
                             &t.to_floor_hint,
                         ));
+                    }
+                }
+                // The sides of the room under glass, and the share of their length (all
+                // the outside walls without a number of sides), PR 3.15. With too few
+                // sides under glass the share is the same wish left undone, said once.
+                let lengths = outer_lengths(p, s);
+                let mut glass = [0i64; 4];
+                for (o, sd) in &lit {
+                    glass[side_index(*sd)] += o.width_mm.0;
+                }
+                let want_sides = g.value.sides.map(usize::from);
+                let mut few = false;
+                if let Some(n) = want_sides {
+                    wishes.push(Wish::met("sides", vec![id.clone()], q));
+                    let have = glass.iter().filter(|&&w| w > 0).count();
+                    if have < n {
+                        few = true;
+                        out.push(
+                            unmet(
+                                "sides",
+                                vec![id.clone()],
+                                q,
+                                fill(
+                                    &t.sides,
+                                    &[
+                                        ("name", name.clone()),
+                                        ("have", have.to_string()),
+                                        ("want", n.to_string()),
+                                    ],
+                                ),
+                                &t.sides_hint,
+                            )
+                            .with_data("sides", json!(have)),
+                        );
+                    }
+                }
+                if let Some(share) = g.value.share {
+                    wishes.push(Wish::met("share", vec![id.clone()], q));
+                    // The sides the share counts along: the facade named first, then the
+                    // most glass, then the longest walls.
+                    let first = named.and_then(|(_, sd)| sd);
+                    let mut order: Vec<Side> = SIDES
+                        .iter()
+                        .copied()
+                        .filter(|&sd| lengths[side_index(sd)] > 0)
+                        .collect();
+                    order.sort_by_key(|&sd| {
+                        let k = side_index(sd);
+                        (
+                            Some(sd) != first,
+                            std::cmp::Reverse(glass[k]),
+                            std::cmp::Reverse(lengths[k]),
+                            k,
+                        )
+                    });
+                    order.truncate(want_sides.unwrap_or(order.len()));
+                    let len: i64 = order.iter().map(|&sd| lengths[side_index(sd)]).sum();
+                    let gl: i64 = order.iter().map(|&sd| glass[side_index(sd)]).sum();
+                    let have = if len > 0 { gl as f64 / len as f64 } else { 0.0 };
+                    if !few && !no_facade && have + 1e-9 < share.0 * (1.0 - r.share_slack) {
+                        out.push(
+                            unmet(
+                                "share",
+                                vec![id.clone()],
+                                q,
+                                fill(
+                                    &t.share,
+                                    &[
+                                        ("name", name.clone()),
+                                        ("have", num((have * 100.0).round())),
+                                        ("want", num((share.0 * 100.0).round())),
+                                    ],
+                                ),
+                                &t.share_hint,
+                            )
+                            .with_data("share", json!(have)),
+                        );
                     }
                 }
             }
@@ -1043,6 +1168,7 @@ mod tests {
                 to_floor: Some(to_floor),
                 operation: None,
                 side,
+                sides: None,
             },
             user("windows"),
         ))
@@ -1149,6 +1275,7 @@ mod tests {
                     to_floor: None,
                     operation: None,
                     side: Some(side),
+                    sides: None,
                 },
                 user("windows to the front"),
             ));
@@ -1183,6 +1310,47 @@ mod tests {
         // No window on the back at all: the facade is the one wish left undone.
         room(&mut p, "spc-1").glazing = glass(true, Some(Facade::Back));
         assert_eq!(undone(&p), one("facade", &["spc-1"]));
+    }
+
+    /// Windows on a number of sides of the room, and the share of glass along them: the
+    /// living room `spc-1` has a window of 1.2 m in its south wall of 3 m and two in its
+    /// west walls of 7.2 m (PR 3.15).
+    #[test]
+    fn the_sides_of_the_windows_and_their_share() {
+        let mut p = house();
+        let wish = |share: Option<f64>, sides: Option<u8>, side: Option<Facade>| {
+            Some(Fact::new(
+                Glazing {
+                    share: share.map(Real),
+                    to_floor: None,
+                    operation: None,
+                    side,
+                    sides,
+                },
+                user("windows across one side"),
+            ))
+        };
+        room(&mut p, "spc-1").glazing = wish(None, Some(2), None);
+        assert!(brief_issues(&p).is_empty());
+        room(&mut p, "spc-1").glazing = wish(None, Some(3), None);
+        assert_eq!(undone(&p), one("sides", &["spc-1"]));
+        // Too few sides: the share is the same wish, said once.
+        room(&mut p, "spc-1").glazing = wish(Some(1.0), Some(3), None);
+        assert_eq!(undone(&p), one("sides", &["spc-1"]));
+        // One side, the one with the most glass (the west, a third of it).
+        room(&mut p, "spc-1").glazing = wish(Some(0.3), Some(1), None);
+        assert!(brief_issues(&p).is_empty());
+        room(&mut p, "spc-1").glazing = wish(Some(1.0), Some(1), None);
+        assert_eq!(undone(&p), one("share", &["spc-1"]));
+        // The facade named counts first: the south, 1.2 m of 3 m.
+        room(&mut p, "spc-1").glazing = wish(Some(0.5), Some(1), Some(Facade::S));
+        assert!(brief_issues(&p).is_empty());
+        room(&mut p, "spc-1").glazing = wish(Some(0.6), Some(1), Some(Facade::S));
+        assert_eq!(undone(&p), one("share", &["spc-1"]));
+        let w = wishes(&p);
+        let of = |what: &str| w.iter().find(|x| x.requirement == what).map(|x| x.status);
+        assert_eq!(of("sides"), Some(WishStatus::Met));
+        assert_eq!(of("share"), Some(WishStatus::Unmet));
     }
 
     #[test]

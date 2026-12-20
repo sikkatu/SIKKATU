@@ -470,6 +470,17 @@ impl LevelCtx<'_> {
         if room.facade.is_some_and(|f| !self.on_side(r, f)) {
             cost += p.facade;
         }
+        // Windows on two sides and more: the room reaches as many sides of the outline
+        // (PR 3.15).
+        if room.sides > 1 {
+            let reached = [Side::N, Side::E, Side::S, Side::W]
+                .iter()
+                .filter(|&&s| self.on_side(r, s))
+                .count();
+            if reached < usize::from(room.sides) {
+                cost += p.facade;
+            }
+        }
         if room.wet && !self.stack_wet.is_empty() {
             let over: i128 = self.stack_wet.iter().map(|q| q.overlap(r)).sum();
             let share = over as f64 / r.area() as f64;
@@ -1071,6 +1082,7 @@ mod tests {
             grow: false,
             void_of: None,
             facade: None,
+            sides: 0,
         }
     }
 

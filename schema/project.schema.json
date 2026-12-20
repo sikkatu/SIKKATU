@@ -1,7 +1,7 @@
 {
   "$id": "https://github.com/sikkatu/SIKKATU/schema/project.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Sikkatu project.json, schema 1.5.0",
+  "title": "Sikkatu project.json, schema 1.6.0",
   "description": "The whole model, one `project.json`.",
   "type": "object",
   "properties": {
@@ -1378,7 +1378,7 @@
       ]
     },
     "Glazing": {
-      "description": "A wish about the windows of a room: the share of the length of its outside walls\nunder glass (0 to 1), windows down to the floor, the way they open.",
+      "description": "A wish about the windows of a room: the share of the length of its outside walls\nunder glass (0 to 1), windows down to the floor, the way they open, the facade and the\nnumber of sides of the room they take.",
       "type": "object",
       "properties": {
         "operation": {
@@ -1411,6 +1411,16 @@
               "type": "null"
             }
           ]
+        },
+        "sides": {
+          "description": "How many sides of the room the windows take, 1 to 4 (schema 1.6): \"a window as\nwide as one side of the room\" is one side, a corner of glass two. The share counts\nalong these sides then, not along all the outside walls.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint8",
+          "maximum": 4,
+          "minimum": 1
         },
         "to_floor": {
           "type": [

@@ -27,6 +27,9 @@
 //! user's words with what the plan does with it (met, not met, not checked), and a
 //! sentence for the ones the program does not check; a plot shaped like an L, where the
 //! outline fits in one arm of it only.
+//!
+//! Since the part b of PR 3.15: windows across one side of a room, the front, and windows
+//! on two sides of another.
 
 use serde_json::Value;
 use sikkatu_model::{
@@ -317,6 +320,7 @@ fn a_window_down_to_the_floor_goes_on_the_facade_named() {
             to_floor: Some(true),
             operation: None,
             side: Some(Facade::Front),
+            sides: None,
         },
         Source::User {
             op: std::num::NonZeroU64::new(1).unwrap(),
@@ -358,6 +362,81 @@ fn a_window_down_to_the_floor_goes_on_the_facade_named() {
                     })
             })
     }));
+}
+
+/// A bedroom of b09 glazed down to the floor across one side, the front, and another
+/// with windows on two sides: the first has its glass on the front only, over most of
+/// it; the second sits in a corner with windows on both its outside sides (PR 3.15).
+#[test]
+fn windows_across_one_side_and_on_two() {
+    let mut p = project("b09");
+    let wish = |share: Option<f64>, to_floor: Option<bool>, side, sides| {
+        Some(Fact::new(
+            Glazing {
+                share: share.map(sikkatu_model::Real),
+                to_floor,
+                operation: None,
+                side,
+                sides: Some(sides),
+            },
+            user("a window as wide as one side of the room"),
+        ))
+    };
+    let beds: Vec<usize> = p
+        .brief
+        .program
+        .iter()
+        .enumerate()
+        .filter(|(_, r)| r.kind == RoomKind::Bedroom)
+        .map(|(i, _)| i)
+        .collect();
+    p.brief.program[beds[0]].glazing = wish(Some(1.0), Some(true), Some(Facade::Front), 1);
+    p.brief.program[beds[1]].glazing = wish(None, None, None, 2);
+    let (one, two) = (
+        p.brief.program[beds[0]].id.clone(),
+        p.brief.program[beds[1]].id.clone(),
+    );
+    let g = generate(&p, &Options::default()).unwrap();
+    let c = &g.candidates[0];
+    assert_eq!(undone(c), Vec::<String>::new());
+    let status = |id: &sikkatu_model::SpcId, what: &str| {
+        c.wishes
+            .iter()
+            .find(|w| w.requirement == what && w.ids == [id.to_string()])
+            .map(|w| w.status)
+    };
+    assert_eq!(status(&one, "sides"), Some(WishStatus::Met));
+    assert_eq!(status(&one, "share"), Some(WishStatus::Met));
+    assert_eq!(status(&two, "sides"), Some(WishStatus::Met));
+    // The windows of the first down to the floor, all of them in its front walls.
+    let q = applied(&p, c);
+    let entry = sikkatu_plan::footprint::entry_side(&q);
+    let fp = c.footprint;
+    let on_entry = |l: &sikkatu_verify::layout::WallLine| match entry {
+        Side::S => l.along_x && l.pos == fp[1],
+        Side::N => l.along_x && l.pos == fp[3],
+        Side::W => !l.along_x && l.pos == fp[0],
+        Side::E => !l.along_x && l.pos == fp[2],
+    };
+    let s = q.arch.spaces.iter().find(|s| s.id == one).unwrap();
+    let sides = room_sides(&s.contour);
+    let along = |l: &sikkatu_verify::layout::WallLine| {
+        sides
+            .iter()
+            .any(|sd| sd.along_x == l.along_x && sd.pos == l.pos && sd.lo <= l.lo && l.hi <= sd.hi)
+    };
+    let low: Vec<bool> = q
+        .arch
+        .openings
+        .iter()
+        .filter(|o| o.kind == OpeningKind::Window && o.sill_mm.0 == 0)
+        .filter_map(|o| {
+            let w = q.arch.walls.iter().find(|w| w.id == o.host)?;
+            let l = wall_line(w)?;
+            (w.level == s.level && w.external && along(&l)).then(|| on_entry(&l))
+        })
+        .collect();
+    assert!(!low.is_empty() && low.iter().all(|&f| f), "{low:?}");
 }
 
 fn user(quote: &str) -> Source {

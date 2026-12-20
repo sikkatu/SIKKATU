@@ -164,9 +164,11 @@ pub fn number_problems(answer: &Value, asked: &str) -> Vec<Problem> {
         check(format!("/rooms/{i}/area_m2"), it["area_m2"].as_f64(), &q);
         let g = &it["glazing"];
         let gq = g["source"]["quote"].as_str().unwrap_or("").to_string();
+        // All of it is a share of one in words ("the whole wall", PR 3.15).
+        let whole = g["share"].as_f64() == Some(1.0) && crate::fallback::says_whole(&gq);
         check(
             format!("/rooms/{i}/glazing/share"),
-            g["share"].as_f64(),
+            g["share"].as_f64().filter(|_| !whole),
             &gq,
         );
     }
@@ -206,5 +208,21 @@ mod tests {
             .map(|p| p.pointer)
             .collect();
         assert_eq!(p, ["/rooms/0/area_m2"]);
+    }
+
+    /// Glass over all of a wall said in words is a share of one; big windows are no
+    /// share (PR 3.15).
+    #[test]
+    fn the_whole_wall_is_a_share_of_one() {
+        let glass = |share: f64, quote: &str| {
+            let answer = json!({"rooms": [{"kind": "living", "source": {"kind": "user", "quote": "x"},
+                "glazing": {"share": share, "sides": 1, "source": {"kind": "user", "quote": quote}}}]});
+            number_problems(&answer, "").is_empty()
+        };
+        assert!(glass(1.0, "a window across the whole wall"));
+        assert!(glass(1.0, "\u{043e}\u{043a}\u{043d}\u{043e} \u{0432}\u{043e} \u{0432}\u{0441}\u{044e} \u{0441}\u{0442}\u{0435}\u{043d}\u{0443}"));
+        assert!(glass(1.0, "as wide as one side of the room"));
+        assert!(!glass(1.0, "big windows"));
+        assert!(!glass(0.8, "a window across the whole wall"));
     }
 }

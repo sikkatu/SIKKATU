@@ -81,6 +81,9 @@ pub struct Room {
     /// The side of the outline the user wants its windows on (`glazing.side`; the front
     /// is the side of the entrance): the search would have the room reach it (PR 3.15).
     pub facade: Option<Side>,
+    /// How many sides of the outline the user wants its windows on (`glazing.sides`): the
+    /// search would have the room reach as many, a corner for two (PR 3.15).
+    pub sides: u8,
 }
 
 /// A wish about two rooms.
@@ -281,6 +284,7 @@ pub fn program(p: &Project, agent: Option<&Zoning>) -> Result<Program, ZoningErr
                     .as_ref()
                     .and_then(|g| g.value.side)
                     .map(|f| facade_side(f, entry)),
+                sides: r.glazing.as_ref().and_then(|g| g.value.sides).unwrap_or(0),
             }
         })
         .collect();
@@ -482,6 +486,7 @@ pub fn program(p: &Project, agent: Option<&Zoning>) -> Result<Program, ZoningErr
                 grow: true,
                 void_of: None,
                 facade: None,
+                sides: 0,
             });
             next += 1;
         }
@@ -533,6 +538,7 @@ pub fn program(p: &Project, agent: Option<&Zoning>) -> Result<Program, ZoningErr
                 grow: true,
                 void_of: None,
                 facade: None,
+                sides: 0,
             });
             next += 1;
         }
@@ -614,6 +620,7 @@ pub fn program(p: &Project, agent: Option<&Zoning>) -> Result<Program, ZoningErr
                 grow: false,
                 void_of: Some(i),
                 facade: None,
+                sides: 0,
             });
         }
     }

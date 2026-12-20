@@ -272,10 +272,10 @@ mod tests {
         ));
         // Deep fields are written out too: the words of a wish about windows.
         assert!(req.system.contains(
-            "glazing?: {operation?: sliding|casement|awning|fixed, share?: number, side?: N|E|S|W|front|back, source: {kind: user, quote: string}, to_floor?: boolean}"
+            "glazing?: {operation?: sliding|casement|awning|fixed, share?: number, side?: N|E|S|W|front|back, sides?: integer, source: {kind: user, quote: string}, to_floor?: boolean}"
         ));
         assert!(!req.system.contains("object"), "{}", req.system);
         assert!(!req.system.contains("{answer}"), "{}", req.system);
-        assert_eq!(req.prompt_version, 10);
+        assert_eq!(req.prompt_version, 11);
     }
 }

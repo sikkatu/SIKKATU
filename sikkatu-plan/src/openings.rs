@@ -27,8 +27,9 @@
 //! sized to the project: from the sill `window_sill_mm` to the head `window_head_mm`, its
 //! width a multiple of `custom_step_mm` and not under `window_min_mm`. A wish of the brief
 //! for more glass (`glazing`) fills its share of the outside walls, down to the floor when
-//! asked, on the facade it names first (PR 3.15); a bathroom with such a wish gets its
-//! windows so too. A wet or service room with an outside wall gets a window for the air,
+//! asked, on the facade it names first (PR 3.15); with a number of sides, the share of the
+//! walls of that many sides, the facade named first, a window on each side before more on
+//! any (PR 3.15). A bathroom with such a wish gets its windows so too. A wet or service room with an outside wall gets a window for the air,
 //! `vent_height_mm` high under the head, its area `vent_ratio` of the floor. A room two
 //! storeys high has a second tier in the outside walls of the storey above along the
 //! opening over it: a window over each of its own where the wall above has room, then
@@ -732,9 +733,11 @@ pub fn place_with(
         // gets its windows like a room that needs daylight, a bathroom too (PR 3.15).
         let glazed_wish = p.brief.program.iter().any(|r| {
             r.id == s.id
-                && r.glazing
-                    .as_ref()
-                    .is_some_and(|g| g.value.to_floor == Some(true) || g.value.share.is_some())
+                && r.glazing.as_ref().is_some_and(|g| {
+                    g.value.to_floor == Some(true)
+                        || g.value.share.is_some()
+                        || g.value.sides.is_some()
+                })
         });
         let wants =
             !dark && (needs_daylight(p, s) || kind_data(kind).needs_daylight || glazed_wish);
@@ -864,11 +867,31 @@ pub fn place_with(
             .filter(lets_light)
             .map(|g| ((g.hi - g.lo) * (g.head - g.sill)) as f64)
             .sum();
+        // The sides the user names the number of (PR 3.15): the facade named first, then
+        // the best sides.
+        let chosen: Option<Vec<Side>> = glazing.and_then(|g| g.sides).map(|n| {
+            let mut order: Vec<Side> = Vec::new();
+            if let Some(f) = facade {
+                if outer.iter().any(|&(_, sd)| sd == f) {
+                    order.push(f);
+                }
+            }
+            for x in stretches(&taken) {
+                if !order.contains(&x.1) {
+                    order.push(x.1);
+                }
+            }
+            order.truncate(usize::from(n));
+            order
+        });
         if !sketch && glazing.is_some() && (to_floor || share.is_some()) {
             // Windows over the share of the outside walls the brief asks for (all of
-            // each free stretch for a window down to the floor).
+            // each free stretch for a window down to the floor); of the walls of the
+            // sides named, when the user names how many.
+            let on = |sd: Side| chosen.as_ref().is_none_or(|c| c.contains(&sd));
             let total: i64 = outer
                 .iter()
+                .filter(|&&(_, sd)| on(sd))
                 .filter_map(|&(k, _)| lines[k].map(|l| l.len()))
                 .sum();
             let mut want = share.map_or(i64::MAX, |sh| (sh * total as f64) as i64);
@@ -878,14 +901,16 @@ pub fn place_with(
             // first, those towards an open room before the others.
             let to_open = |k: usize| sides[k].0.is_some() && sides[k].1.is_some();
             let mut st = stretches(&taken);
-            if let Some(f) = facade {
+            if let Some(c) = &chosen {
+                st.retain(|x| c.contains(&x.1));
+            } else if let Some(f) = facade {
                 if st.iter().any(|x| x.1 == f) {
                     st.retain(|x| x.1 == f);
                 }
             }
             if to_floor {
                 st.sort_by_key(|&(r, _, k, a, b)| (!to_open(k), r, std::cmp::Reverse(b - a), k, a));
-                if share.is_none() {
+                if share.is_none() && chosen.is_none() {
                     let first = st.first().map(|x| (to_open(x.2), x.1));
                     st.retain(|x| {
                         first.is_some_and(
@@ -901,6 +926,55 @@ pub fn place_with(
                 }
             }
             let mut used_side: BTreeSet<usize> = BTreeSet::new();
+            if let Some(c) = &chosen {
+                // A window on each side named first, the longest stretch of each with its
+                // part of the share, then the other stretches of those sides in turn.
+                let with: Vec<Side> = c
+                    .iter()
+                    .copied()
+                    .filter(|sd| st.iter().any(|x| x.1 == *sd))
+                    .collect();
+                let mut used: BTreeSet<usize> = BTreeSet::new();
+                let mut left = with.len() as i64;
+                for sd in &with {
+                    let Some(i) = st.iter().position(|x| x.1 == *sd) else {
+                        continue;
+                    };
+                    let part = if share.is_some() {
+                        (want.max(0) + left - 1) / left.max(1)
+                    } else {
+                        i64::MAX
+                    };
+                    left -= 1;
+                    let (_, _, k, a, b) = st[i];
+                    let width = floor_to((b - a).min(part), step);
+                    if width < least {
+                        continue;
+                    }
+                    let lo = floor_to(a + (b - a - width) / 2, 50).max(a);
+                    add(k, lo, width, sill, op, &mut taken, &mut holes);
+                    used.insert(i);
+                    area += (width * (head - sill)) as f64;
+                    want -= width;
+                }
+                for (i, &(_, _, k, a, b)) in st.iter().enumerate() {
+                    if want <= 0 {
+                        break;
+                    }
+                    if used.contains(&i) {
+                        continue;
+                    }
+                    let width = floor_to((b - a).min(want), step);
+                    if width < least {
+                        continue;
+                    }
+                    let lo = floor_to(a + (b - a - width) / 2, 50).max(a);
+                    add(k, lo, width, sill, op, &mut taken, &mut holes);
+                    area += (width * (head - sill)) as f64;
+                    want -= width;
+                }
+                st.clear();
+            }
             for (_, _, k, a, b) in st {
                 if want <= 0 {
                     break;
@@ -939,7 +1013,18 @@ pub fn place_with(
                 sides_of.insert(0, f);
             }
         }
-        let first = sides_of.len().min(2);
+        // As many sides as the user names, two at least (the breeze), PR 3.15.
+        if let Some(c) = &chosen {
+            for (at, sd) in c.iter().enumerate() {
+                if let Some(from) = sides_of.iter().position(|x| x == sd) {
+                    let sd = sides_of.remove(from);
+                    sides_of.insert(at.min(sides_of.len()), sd);
+                }
+            }
+        }
+        let first = sides_of
+            .len()
+            .min(chosen.as_ref().map_or(2, |c| c.len().max(2)));
         if !sketch && area < need && first > 0 {
             let width = up_to(((need - area) / h as f64).ceil() as i64);
             let each = up_to((width + first as i64 - 1) / first as i64);

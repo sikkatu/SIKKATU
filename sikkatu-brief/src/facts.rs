@@ -168,6 +168,10 @@ pub struct GlazingSaid {
     /// or `back`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub side: Option<Facade>,
+    /// How many sides of the room the windows take (PR 3.15): "as wide as one side of
+    /// the room" is one, a corner of glass two; the share then counts along them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sides: Option<u8>,
     pub source: Quote,
 }
 

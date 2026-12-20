@@ -57,6 +57,17 @@ pub struct Tier {
     pub rooms: Vec<TierRoom>,
 }
 
+/// A room of kind `other` a house often has, with its usual areas: a gym, a pool, a
+/// sauna (PR 3.15).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NamedRoom {
+    pub key: String,
+    /// The starts of the words of its names, folded ([`fold`]).
+    pub stems: Vec<String>,
+    pub area_m2: Areas,
+}
+
 /// The texts of the knowledge of an architect.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -69,6 +80,10 @@ pub struct Texts {
     pub short: String,
     pub short_label: String,
     pub short_line: String,
+    /// The assumption on the rest of the area once the question was asked (PR 3.15).
+    pub rest: String,
+    /// An option of the question with the area of its room.
+    pub option_area: String,
     pub short_options: Vec<OptionData>,
     pub over: String,
     pub over_label: String,
@@ -86,6 +101,7 @@ pub struct HouseProgram {
     pub short_below: f64,
     pub over_above: f64,
     pub tiers: Vec<Tier>,
+    pub named: Vec<NamedRoom>,
     pub texts: Texts,
 }
 
@@ -102,6 +118,43 @@ pub fn house_program() -> &'static HouseProgram {
 pub const RULE_LIVING: &str = "house_program.living";
 /// The rule of the rooms of the size of the house.
 pub const RULE_ROOMS: &str = "house_program.rooms";
+
+/// The rule of the areas of a named room of kind `other`, before its key.
+pub const RULE_NAMED: &str = "house_program.named";
+
+/// The usual room a name names ("Home gym", a word of it starts with a stem of the room).
+pub fn named_room(name: &str) -> Option<&'static NamedRoom> {
+    let name = fold(name);
+    let words: Vec<&str> = name
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .collect();
+    house_program().named.iter().find(|n| {
+        words
+            .iter()
+            .any(|w| n.stems.iter().any(|s| w.starts_with(s.as_str())))
+    })
+}
+
+/// The areas of a room of kind `k` named `name` that no one gave numbers for, and where
+/// they come from: the usual areas of a named room of kind `other` (a gym of 25 m², not
+/// 6), else those of the kind.
+pub fn usual_area(k: RoomKind, name: &str) -> (AreaRange, Source) {
+    match named_room(name).filter(|_| k == RoomKind::Other) {
+        Some(n) => (
+            range(n.area_m2),
+            Source::Default {
+                rule: format!("{RULE_NAMED}.{}", n.key),
+            },
+        ),
+        None => (
+            range(kind(k).area_m2),
+            Source::Default {
+                rule: format!("room_kinds.{}", crate::data::kind_key(k)),
+            },
+        ),
+    }
+}
 
 /// The tier of a house of `m2`.
 fn tier(m2: f64) -> &'static Tier {
@@ -254,16 +307,85 @@ pub fn area_question(p: &Project) -> Option<(String, String, Vec<OptionData>)> {
             .replace("{least}", &whole(b.least))
     };
     if b.short() {
+        if rest_assumed(p) {
+            return None;
+        }
         Some((
             fill(&t.short),
             fill(&t.short_label),
-            t.short_options.clone(),
+            t.short_options.iter().map(with_area).collect(),
         ))
     } else if b.over() {
         Some((fill(&t.over), fill(&t.over_label), t.over_options.clone()))
     } else {
         None
     }
+}
+
+/// An option of the question on the rest of the area with the usual area of its room
+/// ("a gym, about 25 m2"), the area in its value too; an option of no room as it is.
+fn with_area(o: &OptionData) -> OptionData {
+    let kind = serde_json::from_value::<RoomKind>(o.value["kind"].clone()).ok();
+    let name = o.value["name"].as_str().unwrap_or("");
+    let Some(k) = kind else {
+        return o.clone();
+    };
+    let (a, _) = usual_area(k, name);
+    let mut value = o.value.clone();
+    let t = a.target.0;
+    value["area_m2"] = if t.fract() == 0.0 {
+        Value::from(t as i64)
+    } else {
+        Value::from(t)
+    };
+    OptionData {
+        label: house_program()
+            .texts
+            .option_area
+            .replace("{label}", &o.label)
+            .replace("{area}", &whole(a.target.0)),
+        value,
+    }
+}
+
+/// Whether a note is the answer "larger rooms" to the question on the rest of the area:
+/// the label of an option of it whose value is `larger` (PR 3.15).
+pub fn says_larger(note: &str) -> bool {
+    let n = fold(note.trim());
+    house_program()
+        .texts
+        .short_options
+        .iter()
+        .any(|o| o.value["larger"] == Value::Bool(true) && fold(&o.label) == n)
+}
+
+/// The rule of the assumption on the rest of the area of the house.
+pub const RULE_REST: &str = "house_program.rest";
+
+/// Whether the brief took the rest of the area as larger rooms: the question on it was
+/// asked once and the rooms still fall short (PR 3.15).
+pub fn rest_assumed(p: &Project) -> bool {
+    p.brief
+        .assumptions
+        .iter()
+        .any(|a| matches!(&a.source, Source::Default { rule } if rule == RULE_REST))
+}
+
+/// The assumption on the rest of the area after a reply (PR 3.15). The question on it is
+/// asked once (`asked`: the program asked it before this reply): when the rooms still
+/// fall short of the house, the rest goes to larger rooms, as the generator grows them,
+/// and the question is not asked again; when they no longer do, the assumption goes.
+/// Returns the assumption when it is new or changed.
+pub(crate) fn settle_rest(p: &mut Project, asked: bool) -> Option<Value> {
+    let short = balance(p).filter(|b| b.short());
+    let text = short.filter(|_| asked || rest_assumed(p)).map(|b| {
+        house_program()
+            .texts
+            .rest
+            .replace("{gap}", &whole((b.total - b.about).max(0.0)))
+            .replace("{total}", &whole(b.total))
+    });
+    assume(p, RULE_REST, text)
 }
 
 /// The line of the summary about the area of the house, when it is short or over.

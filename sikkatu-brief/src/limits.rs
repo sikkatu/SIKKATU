@@ -32,6 +32,7 @@ struct Limits {
     room_floor: [f64; 2],
     room_area_m2: [f64; 2],
     glazing_share: [f64; 2],
+    glazing_sides: [f64; 2],
     rooms_total: f64,
     budget_total: [f64; 2],
     storey_height_m: [f64; 2],
@@ -113,6 +114,10 @@ pub fn facts_schema() -> Value {
     bound(
         &mut defs["GlazingSaid"]["properties"]["share"],
         l.glazing_share,
+    );
+    bound(
+        &mut defs["GlazingSaid"]["properties"]["sides"],
+        l.glazing_sides,
     );
     // Every group holds at least one room.
     s["properties"]["rooms"]["maxItems"] = json!(l.rooms_total as u64);
@@ -271,6 +276,13 @@ pub fn limit_problems(answer: &Value) -> Vec<Problem> {
             share,
             l.glazing_share,
             "a share of glass",
+        );
+        let sides = it.get("glazing").and_then(|g| g.get("sides"));
+        check(
+            format!("/rooms/{i}/glazing/sides"),
+            sides,
+            l.glazing_sides,
+            "the sides of a room with windows",
         );
         // A group without a count adds a room at most.
         total += it.get("count").and_then(Value::as_f64).unwrap_or(1.0);

@@ -18,7 +18,7 @@ use crate::ids::*;
 use crate::units::{Deg, Mm, Real, Xy, Xyz};
 
 /// The version of the schema this crate reads and writes.
-pub const SCHEMA_VERSION: &str = "1.5.0";
+pub const SCHEMA_VERSION: &str = "1.6.0";
 
 /// The norm package of a new project.
 pub const DEFAULT_NORM_PACKAGE: &str = "sp-ru";
@@ -507,7 +507,8 @@ pub struct ProgramRoom {
 }
 
 /// A wish about the windows of a room: the share of the length of its outside walls
-/// under glass (0 to 1), windows down to the floor, the way they open.
+/// under glass (0 to 1), windows down to the floor, the way they open, the facade and the
+/// number of sides of the room they take.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Glazing {
@@ -520,6 +521,12 @@ pub struct Glazing {
     /// The facade the windows face (schema 1.5).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub side: Option<Facade>,
+    /// How many sides of the room the windows take, 1 to 4 (schema 1.6): "a window as
+    /// wide as one side of the room" is one side, a corner of glass two. The share counts
+    /// along these sides then, not along all the outside walls.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 1, max = 4))]
+    pub sides: Option<u8>,
 }
 
 /// A facade of the house: a side of the project frame, or the side of the entry

@@ -238,6 +238,11 @@ pub fn apply(p: &mut Project, f: &BriefFacts, op: u64, lang: Lang) -> Result<App
     refusals_conflict(f)?;
     counts_conflict(f)?;
 
+    // The program asked what fills the rest of the area before this reply (PR 3.15).
+    let asked = crate::summary::missing(p)
+        .questions
+        .iter()
+        .any(|q| q.field == crate::summary::AREA_FIELD);
     let before = (to_value(&p.site), to_value(&p.brief));
     let mut out = Applied::default();
     let b = &mut p.brief;
@@ -296,8 +301,17 @@ pub fn apply(p: &mut Project, f: &BriefFacts, op: u64, lang: Lang) -> Result<App
                 .push(Fact::new(name.to_string(), user(op, &s.source.quote)));
         }
     }
+    // "Larger rooms", the answer to the question on the rest of the area, is no wish of
+    // its own: the assumption on the rest says it (PR 3.15).
+    let larger = f
+        .notes
+        .iter()
+        .any(|s| crate::program::says_larger(&s.value));
     for s in &f.notes {
         let text = s.value.trim();
+        if crate::program::says_larger(text) {
+            continue;
+        }
         if !text.is_empty() && !b.notes.iter().any(|x| x.value == text) {
             b.notes
                 .push(Fact::new(text.to_string(), user(op, &s.source.quote)));
@@ -329,6 +343,12 @@ pub fn apply(p: &mut Project, f: &BriefFacts, op: u64, lang: Lang) -> Result<App
     }
 
     out.assumptions.extend(defaults_of(p));
+    // The question on the rest of the area is asked once: a reply that says something
+    // and leaves the rooms short of the house takes the rest as larger rooms (PR 3.15).
+    if f.count() > 0 {
+        out.assumptions
+            .extend(crate::program::settle_rest(p, asked || larger));
+    }
     let after = (to_value(&p.site), to_value(&p.brief));
     out.facts_added = changed(&before, &after);
     // The brief is written in the schema of this program: a project of an older minor
@@ -636,6 +656,16 @@ fn lay(r: &mut ProgramRoom, g: &RoomSaid, op: u64) {
     if let Some(n) = g.floor {
         r.level = ProgramLevel::Index(n.saturating_sub(1));
     }
+    // A room of kind `other` no one gave an area for takes the usual areas of its name (a
+    // gym of 25 m2, not 6) and the kind's again when its name no longer names one
+    // (PR 3.15).
+    if r.kind == RoomKind::Other
+        && matches!(&r.area_m2.source, Source::Default { rule }
+            if rule.starts_with(crate::program::RULE_NAMED) || *rule == format!("room_kinds.{}", kind_key(r.kind)))
+    {
+        let (a, source) = crate::program::usual_area(r.kind, &r.name);
+        r.area_m2 = Fact::new(a, source);
+    }
     if let Some(a) = g.area_m2 {
         // The contour of the sketch stays linked when the area becomes the user's.
         if let Source::Sketch { handle, .. } = &r.area_m2.source {
@@ -658,6 +688,7 @@ fn lay(r: &mut ProgramRoom, g: &RoomSaid, op: u64) {
                 to_floor: None,
                 operation: None,
                 side: None,
+                sides: None,
             });
         if let Some(s) = gl.share {
             v.share = Some(Real(s));
@@ -670,6 +701,9 @@ fn lay(r: &mut ProgramRoom, g: &RoomSaid, op: u64) {
         }
         if let Some(s) = gl.side {
             v.side = Some(s);
+        }
+        if let Some(n) = gl.sides {
+            v.sides = Some(n);
         }
         r.glazing = Some(Fact::new(v, user(op, &gl.source.quote)));
     }
@@ -1433,6 +1467,7 @@ mod tests {
             to_floor: Some(true),
             operation: None,
             side: Some(Facade::Front),
+            sides: None,
             source: Quote::new("windows to the floor in the bedrooms"),
         });
         f.rooms.push(g);
@@ -1870,6 +1905,7 @@ mod tests {
                 to_floor: None,
                 operation: None,
                 side: None,
+                sides: None,
                 source: Quote::new(q),
             });
             f.rooms.push(g);
@@ -2153,6 +2189,7 @@ mod tests {
             to_floor: Some(true),
             operation: None,
             side: Some(Facade::Front),
+            sides: None,
             source: Quote::new("a window to the floor"),
         });
         f.rooms.push(g);
@@ -2458,6 +2495,181 @@ mod tests {
         }
     }
 
+    /// A gym, a home cinema, a sauna the user names without an area take the usual areas
+    /// of such a room, not the 6 m2 of a room of kind `other`; an area the user names wins,
+    /// a name of no usual room keeps the areas of the kind; the options of the question on
+    /// the rest of the area name the areas of their rooms (PR 3.15).
+    #[test]
+    fn a_gym_has_the_area_of_a_gym() {
+        let mut p = project();
+        let mut f = BriefFacts::default();
+        for (name, quote) in [
+            (
+                "\u{0421}\u{043f}\u{043e}\u{0440}\u{0442}\u{0437}\u{0430}\u{043b}",
+                "a gym",
+            ),
+            ("Home cinema", "a home cinema"),
+            ("Sauna", "a sauna"),
+            ("Den", "a den"),
+        ] {
+            f.rooms.push(RoomSaid {
+                name: Some(name.into()),
+                ..group(RoomKind::Other, 1, quote)
+            });
+        }
+        f.rooms.push(RoomSaid {
+            name: Some("Pool".into()),
+            area_m2: Some(32.0),
+            ..group(RoomKind::Other, 1, "a pool of 32 m2")
+        });
+        apply(&mut p, &f, 1, Lang::En).unwrap();
+        let area = |p: &Project, name: &str| {
+            let r = p.brief.program.iter().find(|r| r.name == name).unwrap();
+            (r.area_m2.value.clone(), r.area_m2.source.clone())
+        };
+        let (gym, source) = area(
+            &p,
+            "\u{0421}\u{043f}\u{043e}\u{0440}\u{0442}\u{0437}\u{0430}\u{043b}",
+        );
+        assert_eq!((gym.min.0, gym.target.0, gym.max.0), (12.0, 25.0, 40.0));
+        assert_eq!(
+            source,
+            Source::Default {
+                rule: "house_program.named.gym".into()
+            }
+        );
+        assert_eq!(area(&p, "Home cinema").0.target.0, 20.0);
+        assert_eq!(area(&p, "Sauna").0.target.0, 8.0);
+        assert_eq!(
+            area(&p, "Den").0.target.0,
+            kind(RoomKind::Other).area_m2.target
+        );
+        assert_eq!(area(&p, "Pool").0.target.0, 32.0);
+        // A gym the brief knows by another name now: the areas of the kind again.
+        let mut g = BriefFacts::default();
+        g.rooms.push(RoomSaid {
+            name: Some("Sauna".into()),
+            ..about(RoomKind::Other, "the sauna")
+        });
+        apply(&mut p, &g, 2, Lang::En).unwrap();
+        assert_eq!(area(&p, "Sauna").0.target.0, 8.0);
+        // The options of the question: a guest bedroom of the areas of a bedroom, a gym
+        // and a pool of their own, "larger rooms" without an area.
+        let mut q = project();
+        let mut h = BriefFacts::default();
+        h.total_area_m2.push(Said::new(500.0, "500 m2"));
+        h.rooms.push(group(RoomKind::Bedroom, 2, "two bedrooms"));
+        apply(&mut q, &h, 1, Lang::En).unwrap();
+        let (_, _, options) = crate::program::area_question(&q).unwrap();
+        let areas: Vec<Option<f64>> = options
+            .iter()
+            .map(|o| o.value["area_m2"].as_f64())
+            .collect();
+        assert_eq!(
+            areas,
+            vec![
+                Some(kind(RoomKind::Bedroom).area_m2.target),
+                Some(25.0),
+                Some(60.0),
+                None
+            ]
+        );
+        assert!(
+            options[1].label.ends_with(" 25 \u{043c}\u{00b2}"),
+            "{}",
+            options[1].label
+        );
+        assert!(
+            !options[3].label.contains("\u{043c}\u{00b2}"),
+            "{}",
+            options[3].label
+        );
+    }
+
+    /// The question on the rest of the area of the house is asked once: after a reply that
+    /// says something and leaves the rooms short, the rest is larger rooms, an assumption
+    /// the summary names, and the question is not asked again; a plain reply changes
+    /// nothing; rooms enough for the house take the assumption away (PR 3.15).
+    #[test]
+    fn the_rest_of_the_area_is_asked_once() {
+        let asks = |p: &Project| {
+            crate::summary::missing(p)
+                .questions
+                .iter()
+                .any(|q| q.field == crate::summary::AREA_FIELD)
+        };
+        let mut p = project();
+        let mut f = BriefFacts::default();
+        f.total_area_m2.push(Said::new(500.0, "500 m2"));
+        f.levels_count.push(Said::new(2, "two storeys"));
+        f.rooms.push(group(RoomKind::Bedroom, 3, "three bedrooms"));
+        apply(&mut p, &f, 1, Lang::En).unwrap();
+        assert!(asks(&p));
+        assert!(!crate::program::rest_assumed(&p));
+        // Words of nothing: the brief as it was, the question still there.
+        let before = serde_json::to_value(&p.brief).unwrap();
+        apply(&mut p, &BriefFacts::default(), 2, Lang::En).unwrap();
+        assert_eq!(serde_json::to_value(&p.brief).unwrap(), before);
+        assert!(asks(&p));
+        // A gym: still short, so the rest is larger rooms and the question is not asked.
+        let mut g = BriefFacts::default();
+        g.rooms.push(RoomSaid {
+            name: Some("Gym".into()),
+            ..group(RoomKind::Other, 1, "add a gym")
+        });
+        let a = apply(&mut p, &g, 3, Lang::En).unwrap();
+        assert!(crate::program::rest_assumed(&p));
+        assert!(!asks(&p));
+        assert!(a
+            .assumptions
+            .iter()
+            .any(|v| v["text"].as_str().is_some_and(|t| t.contains("500"))));
+        let summary = crate::summary::summary(&p);
+        let rest = &p
+            .brief
+            .assumptions
+            .iter()
+            .find(|a| matches!(&a.source, Source::Default { rule } if rule == crate::program::RULE_REST))
+            .unwrap()
+            .text;
+        assert!(summary.contains(rest.as_str()), "{summary}");
+        // A plot: the question stays away.
+        let mut h = BriefFacts::default();
+        h.plot.push(Said::new(
+            Plot {
+                width_m: 30.0,
+                depth_m: 40.0,
+            },
+            "30 by 40",
+        ));
+        apply(&mut p, &h, 4, Lang::En).unwrap();
+        assert!(!asks(&p));
+        assert!(crate::program::rest_assumed(&p));
+        // A pool large enough for the rest: the assumption goes.
+        let mut k = BriefFacts::default();
+        k.rooms.push(RoomSaid {
+            name: Some("Pool".into()),
+            area_m2: Some(250.0),
+            area_bound: Some(AreaBound::AtLeast),
+            ..group(RoomKind::Other, 1, "an indoor pool of at least 250 m2")
+        });
+        apply(&mut p, &k, 5, Lang::En).unwrap();
+        assert!(!crate::program::rest_assumed(&p));
+        assert!(!asks(&p));
+        // "Larger rooms", the answer the question offers: the assumption, not a note.
+        let mut q = project();
+        apply(&mut q, &f, 1, Lang::En).unwrap();
+        let mut l = BriefFacts::default();
+        let label = crate::program::house_program().texts.short_options[3]
+            .label
+            .clone();
+        l.notes.push(Said::new(label.clone(), &label));
+        apply(&mut q, &l, 2, Lang::En).unwrap();
+        assert!(q.brief.notes.is_empty());
+        assert!(crate::program::rest_assumed(&q));
+        assert!(!asks(&q));
+    }
+
     /// The owner's model read his description with the template of version 8 (18
     /// December): the bathroom upstairs "of one of the rooms" has a window to the floor at
     /// the front, and "the other room upstairs, the one with the plain bathroom" has one
@@ -2473,6 +2685,7 @@ mod tests {
             to_floor: Some(true),
             operation: None,
             side: Some(Facade::Front),
+            sides: None,
             source: Quote::new(quote),
         };
         let other = "the other room upstairs, the one with the plain bathroom";

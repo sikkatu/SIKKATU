@@ -345,6 +345,11 @@ fn check_brief_ranges(b: &Brief, out: &mut Vec<Issue>) {
             let at = format!("/brief/program/{i}/glazing/value/share");
             out.push(schema(&[room.id.as_str()], &at, "a share is 0 to 1"));
         }
+        let sides = room.glazing.as_ref().and_then(|g| g.value.sides);
+        if sides.is_some_and(|n| !(1..=4).contains(&n)) {
+            let at = format!("/brief/program/{i}/glazing/value/sides");
+            out.push(schema(&[room.id.as_str()], &at, "a room has 1 to 4 sides"));
+        }
     }
 }
 

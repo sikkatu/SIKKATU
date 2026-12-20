@@ -347,10 +347,15 @@ fn brief_parse(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, 
 /// What the brief says, without where it was said: `site` and `brief` without the
 /// confirmation, the journal line and the quote of the user's words, with the rooms named
 /// by their kind and place among the rooms of that kind instead of their ids (words said
-/// again make the rooms of their kind anew).
+/// again make the rooms of their kind anew). Nor the assumption on the rest of the area
+/// (PR 3.15): words said again leave the summary the user saw as it was, unasked.
 fn said_view(p: &Project) -> Value {
     let mut brief = p.brief.clone();
     brief.confirmed = None;
+    brief.assumptions.retain(|a| {
+        !matches!(&a.source, sikkatu_model::Source::Default { rule }
+            if rule == sikkatu_brief::program::RULE_REST)
+    });
     let mut v = json!({"site": p.site, "brief": brief});
     let mut names = std::collections::HashMap::new();
     let mut per_kind = std::collections::HashMap::new();
