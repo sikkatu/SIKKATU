@@ -1,19 +1,19 @@
 # ci on main: success
 
-- commit: `a6efdcef840ba0014cde9117f57e225ea4c85c59` PR 3.15: the plan does what the brief asks
-- run: https://github.com/sikkatu/SIKKATU/actions/runs/50657221393 (attempt 1, event push)
-- written: 2026-12-20T17:42:50Z
+- commit: `cd1b7e8c858eb083368025e79a2669572ca9b29e` PR 3.15: the generator says why and what
+- run: https://github.com/sikkatu/SIKKATU/actions/runs/50668240411 (attempt 1, event push)
+- written: 2026-12-20T19:27:15Z
 
 | Job | Result | Minutes | Failed steps |
 | --- | --- | --- | --- |
-| spike-geopdf | success | 4.6 |  |
-| deny | success | 0.7 |  |
-| cad-lib (ubuntu-latest) | success | 3.7 |  |
-| spike-dxf | success | 3.5 |  |
+| spike-dxf | success | 5.8 |  |
+| test | success | 12 |  |
+| deny | success | 0.8 |  |
 | spike-operit | success | 0.5 |  |
-| cad-lib (ubuntu-22.04-arm) | success | 3.5 |  |
-| test | success | 10.5 |  |
-| spike-suanpan | success | 1.4 |  |
+| cad-lib (ubuntu-latest) | success | 3.8 |  |
+| spike-geopdf | success | 3.1 |  |
+| spike-suanpan | success | 1.3 |  |
+| cad-lib (ubuntu-22.04-arm) | success | 2.3 |  |
 | spike-ifc | success | 0.6 |  |
 
 Logs: `logs/<job>.log`, the last 3000 lines of each finished job.
