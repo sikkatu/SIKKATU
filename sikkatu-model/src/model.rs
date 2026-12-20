@@ -875,7 +875,8 @@ pub enum OpeningKind {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Arch {
-    /// `content_hash` of the brief the plan was built from.
+    /// `plan_inputs_hash` of the brief and the site the plan was built from (the
+    /// `content_hash` of the whole brief before PR 3.15).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub derived_from: Option<Sha256Hex>,
     pub spaces: Vec<Space>,

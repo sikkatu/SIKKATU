@@ -236,6 +236,16 @@ pub struct PlanTexts {
     pub no_candidate: String,
     pub no_footprint: String,
     pub no_layout: String,
+    /// Two rooms the brief binds on different storeys (PR 3.15).
+    pub apart: String,
+    /// Two rooms named together.
+    pub pair: String,
+    /// The variants came from another seed than the one asked for (PR 3.15).
+    pub other_seed: String,
+    /// The house smaller than the brief names: its rooms take no more (PR 3.15).
+    pub area_short: String,
+    /// The house larger than the brief names: its rooms take no less.
+    pub area_over: String,
     pub relax: BTreeMap<String, String>,
 }
 
@@ -1671,16 +1681,18 @@ impl Check for PlanCheck {
 /// The id of the check of a plan that no longer follows its brief.
 pub const STALE_PLAN: &str = "stale-plan";
 
-/// The finding `stale-plan` of a plan made from a brief that has changed since:
-/// `arch.derived_from` is not the `content_hash` of the brief.
+/// The finding `stale-plan` of a plan made from inputs that have changed since:
+/// `arch.derived_from` is not the `plan_inputs_hash` of the project (PR 3.15: a late
+/// note or answer that the plan does not depend on leaves it current), nor, for a plan
+/// made before, the `content_hash` of the brief.
 pub fn stale_plan_issues(p: &Project) -> Vec<Issue> {
     let Some(from) = &p.arch.derived_from else {
         return Vec::new();
     };
-    let Ok(now) = content_hash(&p.brief) else {
+    let Ok(now) = sikkatu_model::plan_inputs_hash(p) else {
         return Vec::new();
     };
-    if &now == from {
+    if &now == from || content_hash(&p.brief).is_ok_and(|b| &b == from) {
         return Vec::new();
     }
     vec![Issue::new(
@@ -1690,7 +1702,7 @@ pub fn stale_plan_issues(p: &Project) -> Vec<Issue> {
     )
     .with_data("block", json!("arch"))
     .with_data("derived_from", json!(from.as_str()))
-    .with_data("brief", json!(now.as_str()))]
+    .with_data("inputs", json!(now.as_str()))]
 }
 
 /// Whether each block was built from the current inputs; in phase 3 the plan against

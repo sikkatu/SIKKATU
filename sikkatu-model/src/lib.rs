@@ -25,7 +25,8 @@ pub mod units;
 pub mod validate;
 
 pub use canonical::{
-    content_hash, from_json_str, from_value, sha256_hex, to_canonical, to_canonical_line,
+    content_hash, from_json_str, from_value, plan_inputs_hash, sha256_hex, to_canonical,
+    to_canonical_line,
 };
 pub use diff::{apply_delta, delta, revert_delta, DeltaEntry};
 pub use fact::{Fact, Origin, Source};

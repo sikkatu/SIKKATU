@@ -3,7 +3,7 @@
   "candidates": [
     {
       "arch": {
-        "derived_from": "61416f94c001c4eb65f2bd5db2bfd50a6801e99084566b4dac2cf1389069f287",
+        "derived_from": "7c212ac9a39d23b7bbb76adec1a31ac24e3844ac60dc4adc33d630f533f77a48",
         "openings": [
           {
             "head_mm": 2100,
@@ -1180,7 +1180,7 @@
           }
         ]
       },
-      "explain": "Пятно 10,8 × 8,7 м, этажей 2, площадь этажа 94 м²; дверей 8, окон 13, кровля односкатная 12°; колонн 12; оценка 88,1 %. Лучше всего: соседство по брифу; слабее всего: проход в комнаты из общих помещений.",
+      "explain": "Пятно 10,8 × 8,7 м, этажей 2, площадь этажа 94 м²; дверей 8, окон 13, кровля односкатная 12°; колонн 12; оценка 87,9 %. Лучше всего: соседство по брифу; слабее всего: проход в комнаты из общих помещений.",
       "footprint": [
         12100,
         15700,
@@ -1443,11 +1443,11 @@
           }
         ]
       },
-      "score": 0.8814,
+      "score": 0.8785,
       "scores": {
         "access": 0.6667,
         "adjacency": 1,
-        "area_fit": 0.9803,
+        "area_fit": 0.9605,
         "aspect": 0.8,
         "circulation": 0.9098,
         "compactness": 0.9533,
@@ -1457,11 +1457,60 @@
         "structure": 1,
         "wet_grouping": 0.75,
         "zoning": 0.8333
-      }
+      },
+      "wishes": [
+        {
+          "quote": "Общая площадь примерно 180 м²",
+          "requirement": "area",
+          "status": "met"
+        },
+        {
+          "quote": "Двухэтажный дом",
+          "requirement": "levels",
+          "status": "met"
+        },
+        {
+          "quote": "дорога и вход с востока",
+          "requirement": "entry",
+          "status": "met"
+        },
+        {
+          "ids": [
+            "spc-1"
+          ],
+          "quote": "На первом этаже гостиная 30 м²",
+          "requirement": "room_area",
+          "status": "met"
+        },
+        {
+          "ids": [
+            "spc-4"
+          ],
+          "quote": "на втором этаже три спальни по 15 м²",
+          "requirement": "room_area",
+          "status": "met"
+        },
+        {
+          "ids": [
+            "spc-5"
+          ],
+          "quote": "на втором этаже три спальни по 15 м²",
+          "requirement": "room_area",
+          "status": "met"
+        },
+        {
+          "ids": [
+            "spc-6"
+          ],
+          "quote": "на втором этаже три спальни по 15 м²",
+          "requirement": "room_area",
+          "status": "met"
+        }
+      ]
     },
     {
       "arch": {
-        "derived_from": "61416f94c001c4eb65f2bd5db2bfd50a6801e99084566b4dac2cf1389069f287",
+        "derived_from": "7c212ac9a39d23b7bbb76adec1a31ac24e3844ac60dc4adc33d630f533f77a48",
         "openings": [
           {
             "head_mm": 2100,
@@ -2674,7 +2723,7 @@
           }
         ]
       },
-      "explain": "Пятно 9,9 × 9,6 м, этажей 2, площадь этажа 95 м²; дверей 8, окон 15, кровля односкатная 12°; колонн 9; оценка 87,5 %. Лучше всего: соседство по брифу; слабее всего: мокрые зоны вместе.",
+      "explain": "Пятно 9,9 × 9,6 м, этажей 2, площадь этажа 95 м²; дверей 8, окон 15, кровля односкатная 12°; колонн 9; оценка 86,1 %. Лучше всего: соседство по брифу; слабее всего: мокрые зоны вместе.",
       "footprint": [
         13000,
         15200,
@@ -2961,11 +3010,11 @@
           }
         ]
       },
-      "score": 0.8749,
+      "score": 0.8613,
       "scores": {
         "access": 0.6667,
         "adjacency": 1,
-        "area_fit": 0.9087,
+        "area_fit": 0.8175,
         "aspect": 0.8,
         "circulation": 0.9199,
         "compactness": 0.9461,
@@ -2975,11 +3024,60 @@
         "structure": 1,
         "wet_grouping": 0.5,
         "zoning": 1
-      }
+      },
+      "wishes": [
+        {
+          "quote": "Общая площадь примерно 180 м²",
+          "requirement": "area",
+          "status": "met"
+        },
+        {
+          "quote": "Двухэтажный дом",
+          "requirement": "levels",
+          "status": "met"
+        },
+        {
+          "quote": "дорога и вход с востока",
+          "requirement": "entry",
+          "status": "met"
+        },
+        {
+          "ids": [
+            "spc-1"
+          ],
+          "quote": "На первом этаже гостиная 30 м²",
+          "requirement": "room_area",
+          "status": "met"
+        },
+        {
+          "ids": [
+            "spc-4"
+          ],
+          "quote": "на втором этаже три спальни по 15 м²",
+          "requirement": "room_area",
+          "status": "met"
+        },
+        {
+          "ids": [
+            "spc-5"
+          ],
+          "quote": "на втором этаже три спальни по 15 м²",
+          "requirement": "room_area",
+          "status": "met"
+        },
+        {
+          "ids": [
+            "spc-6"
+          ],
+          "quote": "на втором этаже три спальни по 15 м²",
+          "requirement": "room_area",
+          "status": "met"
+        }
+      ]
     },
     {
       "arch": {
-        "derived_from": "61416f94c001c4eb65f2bd5db2bfd50a6801e99084566b4dac2cf1389069f287",
+        "derived_from": "7c212ac9a39d23b7bbb76adec1a31ac24e3844ac60dc4adc33d630f533f77a48",
         "openings": [
           {
             "head_mm": 2100,
@@ -4192,7 +4290,7 @@
           }
         ]
       },
-      "explain": "Пятно 9,9 × 9,6 м, этажей 2, площадь этажа 95 м²; дверей 8, окон 15, кровля односкатная 12°; колонн 9; оценка 87,5 %. Лучше всего: соседство по брифу; слабее всего: мокрые зоны вместе.",
+      "explain": "Пятно 9,9 × 9,6 м, этажей 2, площадь этажа 95 м²; дверей 8, окон 15, кровля односкатная 12°; колонн 9; оценка 86,1 %. Лучше всего: соседство по брифу; слабее всего: мокрые зоны вместе.",
       "footprint": [
         13000,
         15200,
@@ -4479,11 +4577,11 @@
           }
         ]
       },
-      "score": 0.8749,
+      "score": 0.8613,
       "scores": {
         "access": 0.6667,
         "adjacency": 1,
-        "area_fit": 0.9087,
+        "area_fit": 0.8175,
         "aspect": 0.8,
         "circulation": 0.9199,
         "compactness": 0.9461,
@@ -4493,9 +4591,59 @@
         "structure": 1,
         "wet_grouping": 0.5,
         "zoning": 1
-      }
+      },
+      "wishes": [
+        {
+          "quote": "Общая площадь примерно 180 м²",
+          "requirement": "area",
+          "status": "met"
+        },
+        {
+          "quote": "Двухэтажный дом",
+          "requirement": "levels",
+          "status": "met"
+        },
+        {
+          "quote": "дорога и вход с востока",
+          "requirement": "entry",
+          "status": "met"
+        },
+        {
+          "ids": [
+            "spc-1"
+          ],
+          "quote": "На первом этаже гостиная 30 м²",
+          "requirement": "room_area",
+          "status": "met"
+        },
+        {
+          "ids": [
+            "spc-4"
+          ],
+          "quote": "на втором этаже три спальни по 15 м²",
+          "requirement": "room_area",
+          "status": "met"
+        },
+        {
+          "ids": [
+            "spc-5"
+          ],
+          "quote": "на втором этаже три спальни по 15 м²",
+          "requirement": "room_area",
+          "status": "met"
+        },
+        {
+          "ids": [
+            "spc-6"
+          ],
+          "quote": "на втором этаже три спальни по 15 м²",
+          "requirement": "room_area",
+          "status": "met"
+        }
+      ]
     }
   ],
+  "inputs_hash": "7c212ac9a39d23b7bbb76adec1a31ac24e3844ac60dc4adc33d630f533f77a48",
   "seed": 1,
   "site_hash": "0765b3045d4196e7be823247c5fe031ef2e2e20c0a7a1561cc1f71d00fb0aa16",
   "tried": 29,

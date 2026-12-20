@@ -33,7 +33,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::OnceLock;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sikkatu_geom::ortho::{is_orthogonal, minus, or, Raster};
 use sikkatu_geom::Poly;
@@ -41,8 +41,8 @@ use sikkatu_model::input::num;
 use sikkatu_model::program::plan_rules;
 use sikkatu_model::units::poly;
 use sikkatu_model::{
-    AdjacencyRule, Code, Facade, Issue, Opening, OpeningKind, Project, RoomKind, Side, Source,
-    Space,
+    AdjacencyRule, Code, Facade, Issue, Opening, OpeningKind, Project, RoofKind, RoofWishKind,
+    RoomKind, Side, Source, Space,
 };
 
 use crate::check::{Check, CheckCtx, CheckReport, Scope};
@@ -86,8 +86,21 @@ struct Texts {
     living_hint: String,
     explain: String,
     times: String,
+    levels: String,
+    entry: String,
+    storey_height: String,
+    roof: String,
+    footprint: String,
+    refused: String,
+    unchecked: String,
+    more: String,
     what: BTreeMap<String, String>,
     facades: BTreeMap<String, String>,
+}
+
+/// How far the area of the house may be from the one the user names (`area_share`).
+pub fn area_share() -> f64 {
+    rules().area_share
 }
 
 /// The least share of a room two storeys high the storey above leaves without a floor
@@ -418,13 +431,19 @@ fn opening_above<'a>(
 /// The requirements of the user's words the plan of `p` does not meet; none for a plan
 /// not made from the brief. The second value is how many requirements were checked.
 pub fn brief_check(p: &Project) -> (Vec<Issue>, usize) {
+    let (out, wishes) = checked_wishes(p);
+    (out, wishes.len())
+}
+
+/// The findings of [`brief_check`] and every requirement it checks, met or not.
+fn checked_wishes(p: &Project) -> (Vec<Issue>, Vec<Wish>) {
     let mut out = Vec::new();
+    let mut wishes: Vec<Wish> = Vec::new();
     if !program_applies(p) || p.arch.spaces.is_empty() {
-        return (out, 0);
+        return (out, wishes);
     }
     let r = rules();
     let t = &r.texts;
-    let mut checked = 0;
     let spaces: BTreeMap<&str, (usize, &Space)> = p
         .arch
         .spaces
@@ -441,7 +460,7 @@ pub fn brief_check(p: &Project) -> (Vec<Issue>, usize) {
     // The area of the house.
     if let Some(total) = &p.brief.total_area_m2 {
         if let Some(q) = said(&total.source) {
-            checked += 1;
+            wishes.push(Wish::met("area", Vec::new(), q));
             let have = house_area_m2(p);
             let want = total.value.0;
             if (have - want).abs() > r.area_share * want + 1e-9 {
@@ -480,7 +499,7 @@ pub fn brief_check(p: &Project) -> (Vec<Issue>, usize) {
         // No daylight.
         if let Some(d) = &room.daylight {
             if let (false, Some(q)) = (d.value, said(&d.source)) {
-                checked += 1;
+                wishes.push(Wish::met("dark", vec![id.clone()], q));
                 if !lit.is_empty() {
                     let ids: Vec<String> = lit.iter().map(|(o, _)| o.id.to_string()).collect();
                     out.push(
@@ -507,7 +526,7 @@ pub fn brief_check(p: &Project) -> (Vec<Issue>, usize) {
                 // same wish left undone, said once.
                 let mut no_facade = false;
                 if let Some((f, Some(side))) = named {
-                    checked += 1;
+                    wishes.push(Wish::met("facade", vec![id.clone()], q));
                     if !lit.iter().any(|(_, sd)| *sd == side) {
                         no_facade = true;
                         out.push(
@@ -526,7 +545,7 @@ pub fn brief_check(p: &Project) -> (Vec<Issue>, usize) {
                     }
                 }
                 if g.value.to_floor == Some(true) {
-                    checked += 1;
+                    wishes.push(Wish::met("to_floor", vec![id.clone()], q));
                     let side = named.and_then(|(_, s)| s);
                     let low = lit.iter().any(|(o, sd)| {
                         o.sill_mm.0 <= r.floor_sill_mm && side.is_none_or(|w| *sd == w)
@@ -552,7 +571,7 @@ pub fn brief_check(p: &Project) -> (Vec<Issue>, usize) {
         // A second light.
         if let Some(d) = &room.double_height {
             if let (true, Some(q)) = (d.value, said(&d.source)) {
-                checked += 1;
+                wishes.push(Wish::met("double_height", vec![id.clone()], q));
                 let k = order.iter().position(|l| l.id == s.level);
                 let above = k.and_then(|k| order.get(k + 1));
                 let detail = match above {
@@ -623,7 +642,11 @@ pub fn brief_check(p: &Project) -> (Vec<Issue>, usize) {
             if !pairs.insert((a.id.to_string(), b.id.to_string())) {
                 continue;
             }
-            checked += 1;
+            wishes.push(Wish::met(
+                "passage",
+                vec![a.id.to_string(), b.id.to_string()],
+                q,
+            ));
             let joined = links
                 .iter()
                 .any(|&(x, y)| (x, y) == (si, oi) || (x, y) == (oi, si));
@@ -646,7 +669,7 @@ pub fn brief_check(p: &Project) -> (Vec<Issue>, usize) {
         .any(|k| k.value == RoomKind::Living);
     let in_program = p.brief.program.iter().any(|r| r.kind == RoomKind::Living);
     if !refused && !in_program {
-        checked += 1;
+        wishes.push(Wish::met("living", Vec::new(), &t.living_quote));
         if !p.arch.spaces.iter().any(|s| s.kind == RoomKind::Living) {
             out.push(unmet(
                 "living",
@@ -658,7 +681,228 @@ pub fn brief_check(p: &Project) -> (Vec<Issue>, usize) {
         }
     }
     sikkatu_model::sort_issues(&mut out);
-    (out, checked)
+    // A requirement with its finding is not met.
+    for i in &out {
+        let d = i.data.as_ref();
+        let key = d.and_then(|d| d.get("requirement")?.as_str());
+        let quote = d.and_then(|d| d.get("quote")?.as_str());
+        if let Some(w) = wishes.iter_mut().find(|w| {
+            Some(w.requirement.as_str()) == key
+                && Some(w.quote.as_str()) == quote
+                && w.ids == i.ids
+                && w.status == WishStatus::Met
+        }) {
+            w.status = WishStatus::Unmet;
+            w.detail = Some(i.message.clone());
+        }
+    }
+    (out, wishes)
+}
+
+/// What became of a wish of the user's words in a plan (PR 3.15).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WishStatus {
+    Met,
+    Unmet,
+    /// The program does not check it (yet): a note, a feature, the budget, the style.
+    Unchecked,
+}
+
+/// A wish the user said, with their words and what the plan does with it.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Wish {
+    /// The kind of the wish (`area`, `facade`, `note`, ...).
+    pub requirement: String,
+    pub status: WishStatus,
+    pub quote: String,
+    /// The rooms or openings it is about.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub ids: Vec<String>,
+    /// Why it is not met, or what it is when not checked.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
+}
+
+impl Wish {
+    fn met(requirement: &str, ids: Vec<String>, quote: &str) -> Wish {
+        Wish {
+            requirement: requirement.to_string(),
+            status: WishStatus::Met,
+            quote: quote.to_string(),
+            ids,
+            detail: None,
+        }
+    }
+}
+
+/// Every wish of the user's words and what plan `p` does with it (PR 3.15): the
+/// requirements of [`brief_check`]; the storeys, the side of the entrance, the storey
+/// height, the roof, the footprint, the rooms refused and the areas of the rooms the
+/// user named, met or not; the notes, the features, the style, the budget and the
+/// structure as not checked. Empty for a plan not made from the brief.
+pub fn wishes(p: &Project) -> Vec<Wish> {
+    let (_, mut out) = checked_wishes(p);
+    if !program_applies(p) || p.arch.spaces.is_empty() {
+        return out;
+    }
+    let t = &rules().texts;
+    let b = &p.brief;
+    let judged = |what: &str, quote: &str, ok: bool, why: &str| Wish {
+        requirement: what.to_string(),
+        status: if ok {
+            WishStatus::Met
+        } else {
+            WishStatus::Unmet
+        },
+        quote: quote.to_string(),
+        ids: Vec::new(),
+        detail: (!ok).then(|| why.to_string()),
+    };
+    let order = levels_in_order(p);
+    if let Some(f) = &b.levels_count {
+        if let Some(q) = said(&f.source) {
+            let have = order.len();
+            let why = fill(&t.levels, &[("have", have.to_string())]);
+            out.push(judged("levels", q, have == usize::from(f.value), &why));
+        }
+    }
+    if let Some(f) = &b.entry_side {
+        if let Some(q) = said(&f.source) {
+            let have = front(p);
+            let why = fill(
+                &t.entry,
+                &[(
+                    "have",
+                    have.map(|s| t.facades.get(side_key(s)).cloned().unwrap_or_default())
+                        .unwrap_or_default(),
+                )],
+            );
+            out.push(judged("entry", q, have == Some(f.value), &why));
+        }
+    }
+    if let Some(f) = &b.storey_height_mm {
+        if let Some(q) = said(&f.source) {
+            let ok = order.iter().all(|l| l.height_mm == f.value);
+            let have = order.first().map_or(0, |l| l.height_mm.0);
+            let why = fill(&t.storey_height, &[("have", have.to_string())]);
+            out.push(judged("storey_height", q, ok, &why));
+        }
+    }
+    if let Some(f) = &b.roof {
+        if let Some(q) = said(&f.source) {
+            let have = p.arch.roofs.first().map(|r| r.kind);
+            let ok = match f.value.kind {
+                RoofWishKind::Any => true,
+                RoofWishKind::Gable => have == Some(RoofKind::Gable),
+                RoofWishKind::Hip => have == Some(RoofKind::Hip),
+                RoofWishKind::Shed => have == Some(RoofKind::Shed),
+                RoofWishKind::Flat => have == Some(RoofKind::Flat),
+            };
+            out.push(judged("roof", q, ok, &t.roof));
+        }
+    }
+    if let Some(f) = &b.footprint {
+        if let Some(q) = said(&f.source) {
+            let order_ids: Vec<&sikkatu_model::LvlId> = order.iter().map(|l| &l.id).collect();
+            let ground: Vec<&Space> = p
+                .arch
+                .spaces
+                .iter()
+                .filter(|s| order_ids.first() == Some(&&s.level))
+                .collect();
+            let (mut x0, mut y0, mut x1, mut y1) = (i64::MAX, i64::MAX, i64::MIN, i64::MIN);
+            for v in ground.iter().flat_map(|s| s.contour.iter()) {
+                x0 = x0.min(v.0 .0);
+                y0 = y0.min(v.1 .0);
+                x1 = x1.max(v.0 .0);
+                y1 = y1.max(v.1 .0);
+            }
+            let (w, d) = ((x1 - x0).max(0), (y1 - y0).max(0));
+            let ok = f
+                .value
+                .max_area_m2
+                .is_none_or(|m| (w * d) as f64 / 1e6 <= m.0 + 1e-9)
+                && f.value.max_side_mm.is_none_or(|m| w.max(d) <= m.0);
+            out.push(judged("footprint", q, ok, &t.footprint));
+        }
+    }
+    for f in &b.refused_rooms {
+        if let Some(q) = said(&f.source) {
+            let ok = !p.arch.spaces.iter().any(|s| s.kind == f.value);
+            out.push(judged("refused", q, ok, &t.refused));
+        }
+    }
+    for r in &b.program {
+        if let Some(q) = said(&r.area_m2.source) {
+            let mut w = Wish::met("room_area", vec![r.id.to_string()], q);
+            if !p.arch.spaces.iter().any(|s| s.id == r.id) {
+                w.status = WishStatus::Unmet;
+            }
+            out.push(w);
+        }
+    }
+    // What the program does not check.
+    let unchecked = |what: &str, quote: &str, detail: String| Wish {
+        requirement: what.to_string(),
+        status: WishStatus::Unchecked,
+        quote: quote.to_string(),
+        ids: Vec::new(),
+        detail: Some(detail),
+    };
+    for f in &b.notes {
+        if let Some(q) = said(&f.source) {
+            out.push(unchecked("note", q, f.value.clone()));
+        }
+    }
+    for f in &b.features {
+        if let Some(q) = said(&f.source) {
+            out.push(unchecked("feature", q, f.value.clone()));
+        }
+    }
+    for f in &b.refused_features {
+        if let Some(q) = said(&f.source) {
+            out.push(unchecked("refused_feature", q, f.value.clone()));
+        }
+    }
+    if let Some(f) = &b.style {
+        if let Some(q) = said(&f.source) {
+            out.push(unchecked("style", q, f.value.clone()));
+        }
+    }
+    if let Some(f) = &b.budget {
+        if let Some(q) = said(&f.source) {
+            let what = t.what.get("budget").cloned().unwrap_or_default();
+            out.push(unchecked("budget", q, what));
+        }
+    }
+    if let Some(f) = &b.structure {
+        if let Some(q) = said(&f.source) {
+            let what = t.what.get("structure").cloned().unwrap_or_default();
+            out.push(unchecked("structure", q, what));
+        }
+    }
+    out
+}
+
+/// One sentence for the wishes the program does not check: what they are, the first
+/// few; none when there are none (PR 3.15).
+pub fn unchecked_sentence(wishes: &[Wish]) -> Option<String> {
+    let t = &rules().texts;
+    let what: Vec<&str> = wishes
+        .iter()
+        .filter(|w| w.status == WishStatus::Unchecked)
+        .filter_map(|w| w.detail.as_deref())
+        .collect();
+    if what.is_empty() {
+        return None;
+    }
+    let shown = what.len().min(5);
+    let mut list = what[..shown].join(", ");
+    if what.len() > shown {
+        list.push_str(&fill(&t.more, &[("n", (what.len() - shown).to_string())]));
+    }
+    Some(fill(&t.unchecked, &[("what", list)]))
 }
 
 /// [`brief_check`] without the count.

@@ -133,26 +133,26 @@ fn a_part_of_the_outline_moved_gets_a_return_wall() {
     let mut p = planned("b01");
     let before = places(&p);
     assert_eq!(p.arch.roofs[0].kind, RoofKind::Shed);
-    // The west wall of the living room (x = 4500, y 2100 to 7200) goes in by 100 mm.
+    // The west wall of the hall (x = 4600, y 2100 to 5300) goes in by 100 mm.
     let done = move_wall(&mut p, &WalId::new(1), 100).unwrap();
     let w1 = wall_line(wall(&p, 1)).unwrap();
     assert_eq!(
         (w1.along_x, w1.pos, w1.lo, w1.hi),
-        (false, 4600, 2100, 7200)
+        (false, 4700, 2100, 5300)
     );
-    // The partition under the bathroom keeps its id from the new corner on; the 100 mm
-    // the bathroom has to the outside now is an outside wall.
-    let w12 = wall_line(wall(&p, 12)).unwrap();
-    assert_eq!((w12.pos, w12.lo, w12.hi), (7200, 4600, 7200));
-    assert!(!wall(&p, 12).external);
+    // The partition under the bedroom keeps its id from the new corner on; the 100 mm
+    // the bedroom has to the outside now is an outside wall.
+    let w15 = wall_line(wall(&p, 15)).unwrap();
+    assert_eq!((w15.pos, w15.lo, w15.hi), (5300, 4700, 7600));
+    assert!(!wall(&p, 15).external);
     let ret = p
         .arch
         .walls
         .iter()
-        .find(|w| wall_line(w).is_some_and(|l| l.along_x && l.pos == 7200 && l.lo == 4500))
+        .find(|w| wall_line(w).is_some_and(|l| l.along_x && l.pos == 5300 && l.lo == 4600))
         .unwrap();
     assert!(ret.external);
-    assert_eq!(wall_line(ret).unwrap().hi, 4600);
+    assert_eq!(wall_line(ret).unwrap().hi, 4700);
     // The outline is closed, no wall is off the grid, no opening has moved but the ones
     // of the wall that moved, and those only across.
     assert_eq!(errors(&p), Vec::<Code>::new());
@@ -160,9 +160,9 @@ fn a_part_of_the_outline_moved_gets_a_return_wall() {
     for (id, (ax, pos, mid)) in &before {
         let (bx, bpos, bmid) = after[id];
         assert_eq!((ax, mid), (&bx, &bmid), "{id}");
-        assert!(bpos == *pos || (*pos == 4500 && bpos == 4600), "{id}");
+        assert!(bpos == *pos || (*pos == 4600 && bpos == 4700), "{id}");
     }
-    assert!(p.grid.iter().any(|g| g.pos_mm.0 == 4600));
+    assert!(p.grid.iter().any(|g| g.pos_mm.0 == 4700));
     // An outline with a jog under a pitched roof: the roof is flat until PR 5.7.
     assert!(done.roof_flat);
     assert_eq!(p.arch.roofs[0].kind, RoofKind::Flat);
@@ -172,16 +172,17 @@ fn a_part_of_the_outline_moved_gets_a_return_wall() {
 fn the_whole_side_moved_keeps_its_roof() {
     let mut p = planned("b01");
     let slope = p.arch.roofs[0].slope_deg;
-    for id in [1, 2, 3] {
+    // The west side: the walls of the hall and of the bedroom.
+    for id in [1, 2] {
         move_wall(&mut p, &WalId::new(id), -200).unwrap();
     }
-    for id in [1, 2, 3] {
-        assert_eq!(wall_line(wall(&p, id)).unwrap().pos, 4300);
+    for id in [1, 2] {
+        assert_eq!(wall_line(wall(&p, id)).unwrap().pos, 4400);
     }
     assert_eq!(p.arch.roofs[0].kind, RoofKind::Shed);
     assert_eq!(p.arch.roofs[0].slope_deg, slope);
-    assert!(p.grid.iter().any(|g| g.pos_mm.0 == 4300));
-    assert!(!p.grid.iter().any(|g| g.pos_mm.0 == 4500));
+    assert!(p.grid.iter().any(|g| g.pos_mm.0 == 4400));
+    assert!(!p.grid.iter().any(|g| g.pos_mm.0 == 4600));
     assert_eq!(errors(&p), Vec::<Code>::new());
 }
 
@@ -240,12 +241,12 @@ fn a_room_that_comes_to_the_stair_gets_a_wall() {
 fn an_opening_no_wall_would_hold_refuses_the_edit() {
     let mut p = planned("b01");
     let was = p.clone();
-    // The living room 800 mm narrower from the west: its south window would stick out
-    // past the new corner.
-    let e = move_wall(&mut p, &WalId::new(1), 800).unwrap_err();
+    // The hall 1100 mm narrower from the west: its entrance would stick out past the
+    // new corner.
+    let e = move_wall(&mut p, &WalId::new(1), 1100).unwrap_err();
     assert_eq!(
         (e.path, e.reason, e.id.as_deref()),
-        ("/offset_mm", "opening-in-the-way", Some("opn-10"))
+        ("/offset_mm", "opening-in-the-way", Some("opn-6"))
     );
     let _ = was;
 }

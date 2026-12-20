@@ -30,11 +30,13 @@
 //!
 //! `plan.apply {run, candidate}` writes a variant of a run into `levels`, `grid`, `lib`
 //! and `arch` in one change: the file of the run becomes a blob before the line is
-//! journaled, so the line repeats the same bytes. A run made for another brief or plot
-//! (`brief_hash`, `site_hash`) is refused (`op-failed`, `plan-run-stale`). The elements
-//! take numbers from the counters of the model as they stand (a second variant applied
-//! never reuses the numbers of the first), the rooms of the program keep theirs, every
-//! element gets the origin of the line, `arch.derived_from` the hash of the brief. A
+//! journaled, so the line repeats the same bytes. A run made from other inputs of the
+//! plan (`inputs_hash`, PR 3.15: the fields of the brief and the site a plan is made
+//! from; `brief_hash` and `site_hash` for a run made before) is refused (`op-failed`,
+//! `plan-run-stale`). The elements take numbers from the counters of the model as they
+//! stand (a second variant applied never reuses the numbers of the first), the rooms of
+//! the program keep theirs, every element gets the origin of the line,
+//! `arch.derived_from` the hash of the inputs of the plan. A
 //! frame and loads built on the plan it replaces are taken away: they name its elements,
 //! and `struct.derive` builds them again (phase 4). Additive on an empty architecture,
 //! destructive otherwise.
@@ -58,8 +60,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sikkatu_brief::summary_hash;
 use sikkatu_model::{
-    content_hash, sha256_hex, to_canonical, Arch, GridAxis, Issue, Level, Material, OpeningType,
-    Origin, Project, Severity, Sha256Hex, SpcId, WalId, WallType,
+    content_hash, plan_inputs_hash, sha256_hex, to_canonical, Arch, GridAxis, Issue, Level,
+    Material, OpeningType, Origin, Project, Severity, Sha256Hex, SpcId, WalId, WallType,
 };
 use sikkatu_plan::edit::{move_wall, resize_room, swap_rooms, Done, EditError};
 use sikkatu_plan::sketch::{from_sketch, Mark, OpeningIn, SketchFailure, SketchIn};
@@ -227,6 +229,7 @@ fn plan_generate(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value
             let file = json!({
                 "brief_hash": content_hash(&model.brief).map_err(internal)?.as_str(),
                 "site_hash": content_hash(&model.site).map_err(internal)?.as_str(),
+                "inputs_hash": plan_inputs_hash(model).map_err(internal)?.as_str(),
                 "seed": a.seed,
                 "variants": a.variants,
                 "zoned_by": g.zoned_by,
@@ -378,6 +381,7 @@ fn plan_from_sketch(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Va
     let file = json!({
         "brief_hash": content_hash(&model.brief).map_err(internal)?.as_str(),
         "site_hash": content_hash(&model.site).map_err(internal)?.as_str(),
+        "inputs_hash": plan_inputs_hash(model).map_err(internal)?.as_str(),
         "sketch": {"file": input.file, "sha256": input.sha256.as_str()},
         "tolerance_mm": tol,
         "zoned_by": "sketch",
@@ -466,6 +470,10 @@ fn replaces(model: &Project, _: &Value) -> bool {
 struct RunFile {
     brief_hash: Sha256Hex,
     site_hash: Sha256Hex,
+    /// `plan_inputs_hash` of the project the run was made from (PR 3.15); a run made
+    /// before has none and goes stale with any change of the brief or the site.
+    #[serde(default)]
+    inputs_hash: Option<Sha256Hex>,
     candidates: Vec<RunCandidate>,
 }
 
@@ -571,7 +579,12 @@ fn plan_apply(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, C
         .map_err(|_| op_failed(op, "plan-run-missing", &[("run", a.run.clone())]))?;
     let brief_now = content_hash(&model.brief).map_err(internal)?;
     let site_now = content_hash(&model.site).map_err(internal)?;
-    if file.brief_hash != brief_now || file.site_hash != site_now {
+    let inputs_now = plan_inputs_hash(model).map_err(internal)?;
+    let changed = match &file.inputs_hash {
+        Some(h) => *h != inputs_now,
+        None => file.brief_hash != brief_now || file.site_hash != site_now,
+    };
+    if changed {
         return Err(op_failed(op, "plan-run-stale", &[("run", a.run.clone())])
             .data("brief_changed", json!(file.brief_hash != brief_now))
             .data("site_changed", json!(file.site_hash != site_now)));
@@ -680,7 +693,7 @@ fn plan_apply(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, C
     let wall_types: Vec<WallType> = mapped(&c.lib.wall_types, &maps)?;
     let opening_types: Vec<OpeningType> = mapped(&c.lib.opening_types, &maps)?;
     let mut arch: Arch = mapped(&c.arch, &maps)?;
-    arch.derived_from = Some(brief_now);
+    arch.derived_from = Some(inputs_now);
     // The frame and loads of the plan this one replaces name its elements: they go.
     let st = &model.structure;
     let had_frame = !(st.columns.is_empty()

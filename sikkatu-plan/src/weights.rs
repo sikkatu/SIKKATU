@@ -22,6 +22,14 @@ pub struct Search {
     pub seed_jitter: f64,
     /// Two variants differ when the centre of a room moved farther than this.
     pub distinct_mm: i64,
+    /// A room whose area misses its fair share by this share or more scores nothing in
+    /// `area_fit`; one on its share scores 1 (PR 3.15).
+    pub area_fit_zero: f64,
+    /// When a seed gives no variant, so many next seeds try before the refusal.
+    pub seeds_more: u64,
+    /// Two variants with one outline differ when the rooms that moved hold at least this
+    /// share of the floor (PR 3.15).
+    pub distinct_share: f64,
 }
 
 /// Penalties of a partial state of the cuts.

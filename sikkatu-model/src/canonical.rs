@@ -203,6 +203,47 @@ pub fn content_hash<T: Serialize + ?Sized>(block: &T) -> Result<Sha256Hex, serde
     Ok(sha256_hex(to_canonical(&v)?.as_bytes()))
 }
 
+/// The hash of what a plan is made from (PR 3.15): of the brief, the storeys, the
+/// entrance, the area, the program, the footprint, the roof and the storey height; of
+/// the site, the boundary, the road, the setbacks and the north. Of each fact its value
+/// and the kind of its source (what the user said, a default, an assumption), not the
+/// words: a note, a feature, the budget, an answer to another question or the user
+/// saying the same again leaves a plan current.
+pub fn plan_inputs_hash(p: &crate::Project) -> Result<Sha256Hex, serde_json::Error> {
+    let b = &p.brief;
+    let s = &p.site;
+    let mut v = serde_json::json!({
+        "levels_count": b.levels_count,
+        "entry_side": b.entry_side,
+        "total_area_m2": b.total_area_m2,
+        "program": b.program,
+        "footprint": b.footprint,
+        "roof": b.roof,
+        "storey_height_mm": b.storey_height_mm,
+        "boundary": s.boundary,
+        "road_edge": s.road_edge,
+        "setbacks": s.setbacks,
+        "north_angle_deg": s.north_angle_deg,
+    });
+    fn kinds_only(v: &mut Value) {
+        match v {
+            Value::Object(map) => {
+                if let Some(src) = map.get_mut("source") {
+                    let kind = src.get("kind").cloned().unwrap_or(Value::Null);
+                    *src = kind;
+                }
+                for (_, x) in map.iter_mut() {
+                    kinds_only(x);
+                }
+            }
+            Value::Array(items) => items.iter_mut().for_each(kinds_only),
+            _ => {}
+        }
+    }
+    kinds_only(&mut v);
+    Ok(sha256_hex(to_canonical(&v)?.as_bytes()))
+}
+
 /// Reads `project.json`. A file that is not JSON, or does not fit the types, gives one
 /// finding: `coord-not-finite` when the cause is a number that is not finite (a number
 /// beyond the range of a real, `NaN`, `Infinity`, or such a word where a number

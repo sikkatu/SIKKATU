@@ -162,8 +162,8 @@ fn apply_writes_a_variant_in_one_change() {
     assert_eq!(v["frame_removed"], false);
     assert_eq!(
         m.arch.derived_from,
-        Some(content_hash(&m.brief).unwrap()),
-        "the hash of the brief"
+        Some(sikkatu_model::plan_inputs_hash(&m).unwrap()),
+        "the hash of the inputs of the plan"
     );
     // The rooms of the program keep their ids; every element has the origin of the line.
     for id in &program {
@@ -227,6 +227,18 @@ fn a_stale_run_a_missing_run_or_variant_is_refused() {
         (code(&r), reason(&r)),
         ("op-failed", json!("plan-run-missing"))
     );
+    // A wish the plan does not depend on, said after the run: the run still applies
+    // (PR 3.15).
+    let r = run(
+        "brief.parse",
+        // "We want solar panels on the roof."
+        json!({"text": "\u{425}\u{43e}\u{442}\u{438}\u{43c} \u{441}\u{43e}\u{43b}\u{43d}\u{435}\u{447}\u{43d}\u{44b}\u{435} \u{43f}\u{430}\u{43d}\u{435}\u{43b}\u{438} \u{43d}\u{430} \u{43a}\u{440}\u{44b}\u{448}\u{435}."}),
+        &p,
+        None,
+    );
+    assert!(r.ok, "{}", r.to_json());
+    let r = apply(&p, &run_id, "c1", None);
+    assert!(r.ok, "{}", r.to_json());
     // The brief changes after the run: the run is stale and the model stays.
     let before = fs::read(p.join("project.json")).unwrap();
     let r = run(
@@ -239,7 +251,7 @@ fn a_stale_run_a_missing_run_or_variant_is_refused() {
     assert!(r.ok, "{}", r.to_json());
     let changed = fs::read(p.join("project.json")).unwrap();
     assert_ne!(before, changed);
-    let r = apply(&p, &run_id, "c1", None);
+    let r = apply(&p, &run_id, "c1", Some("the variant again"));
     assert_eq!(
         (code(&r), reason(&r)),
         ("op-failed", json!("plan-run-stale"))

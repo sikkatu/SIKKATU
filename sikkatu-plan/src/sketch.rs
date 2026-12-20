@@ -1359,6 +1359,11 @@ pub fn from_sketch(
         explain.push(' ');
         explain.push_str(&unmet);
     }
+    let wishes = sikkatu_verify::brief::wishes(&q);
+    if let Some(left) = sikkatu_verify::brief::unchecked_sentence(&wishes) {
+        explain.push(' ');
+        explain.push_str(&left);
+    }
     let candidate = Candidate {
         id: "c1".into(),
         score: 0.0,
@@ -1382,6 +1387,7 @@ pub fn from_sketch(
         arch: q.arch,
         changes,
         areas,
+        wishes,
     };
     Ok(SketchPlan {
         candidate,

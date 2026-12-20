@@ -3,7 +3,7 @@
   "candidates": [
     {
       "arch": {
-        "derived_from": "d1e007be1fe9c4d2b411b8b7793850fa5d4a49ca6441408164468bef6963c6d0",
+        "derived_from": "12a56174efad1e916ce1a6451a0b8b54a87e8210237c77d5c4ba24fe410170f1",
         "openings": [
           {
             "head_mm": 2100,
@@ -2004,6 +2004,7 @@
       "scores": {}
     }
   ],
+  "inputs_hash": "12a56174efad1e916ce1a6451a0b8b54a87e8210237c77d5c4ba24fe410170f1",
   "site_hash": "9a2adf0736c4de7e34c71bf35e657310077a94eebc7ed5716ab38db8b8343616",
   "sketch": {
     "file": "inputs/sketch.dxf",

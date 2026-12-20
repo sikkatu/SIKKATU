@@ -8,9 +8,13 @@
 //!   x86_64, and the tablet (aarch64) gives them too.
 //! - b07 and three briefs made here give `plan-no-candidate` and no geometry: rooms too
 //!   big for the plot, a plot too narrow for the living room, a bathroom that must
-//!   touch four bedrooms.
+//!   touch four bedrooms (no layout at all since PR 3.15).
 //! - A zoning of an agent moves a room; one that names a room the brief does not have
 //!   is refused.
+//! - Since PR 3.15: the variants of a brief differ (another outline, or rooms that hold
+//!   a fifth of the floor moved); two bedrooms of one size in b01 come out alike; rooms
+//!   the brief binds share a storey, and bound rooms on two storeys are refused before
+//!   any search; a house its rooms cannot fill says why in its explanation.
 
 use serde_json::Value;
 use sikkatu_model::{
@@ -53,6 +57,45 @@ fn applied(p: &Project, c: &Candidate) -> Project {
     q
 }
 
+/// The share of the floor of `a` in rooms that stand more than 1.5 m from the room of
+/// their storey and kind in `b` (in the order of their centres).
+fn moved_share(a: &Candidate, b: &Candidate) -> f64 {
+    use std::collections::BTreeMap;
+    let rooms = |c: &Candidate| {
+        type Rooms = BTreeMap<(String, String), Vec<(i64, i64, f64)>>;
+        let mut m: Rooms = BTreeMap::new();
+        for s in &c.arch.spaces {
+            let xs = s.contour.iter().map(|v| v.0 .0);
+            let ys = s.contour.iter().map(|v| v.1 .0);
+            let cx = xs.clone().min().unwrap() + xs.max().unwrap();
+            let cy = ys.clone().min().unwrap() + ys.max().unwrap();
+            m.entry((s.level.to_string(), format!("{:?}", s.kind)))
+                .or_default()
+                .push((cx, cy, s.net_area_m2.0));
+        }
+        for v in m.values_mut() {
+            v.sort_by_key(|x| (x.0, x.1));
+        }
+        m
+    };
+    let (ra, rb) = (rooms(a), rooms(b));
+    let total: f64 = ra.values().flatten().map(|r| r.2).sum();
+    let mut moved = 0.0;
+    for (key, pts) in &ra {
+        for (k, p) in pts.iter().enumerate() {
+            let stays = rb.get(key).and_then(|o| o.get(k)).is_some_and(|q| {
+                let (dx, dy) = ((p.0 - q.0) as f64, (p.1 - q.1) as f64);
+                // Doubled centres: twice 1500 mm.
+                dx * dx + dy * dy <= 3000.0 * 3000.0
+            });
+            if !stays {
+                moved += p.2;
+            }
+        }
+    }
+    moved / total
+}
+
 fn no_candidate(p: &Project) -> sikkatu_plan::NoCandidate {
     match generate(p, &Options::default()) {
         Err(Failure::NoCandidate(n)) => *n,
@@ -72,6 +115,18 @@ fn feasible_briefs_give_variants_the_check_passes() {
             g.candidates.len()
         );
         assert_eq!(g.zoned_by, "rules");
+        // Each two variants differ: their outlines, or rooms that hold a fifth of the
+        // floor stand elsewhere (PR 3.15).
+        for (i, a) in g.candidates.iter().enumerate() {
+            for b in &g.candidates[i + 1..] {
+                assert!(
+                    a.footprint != b.footprint || moved_share(a, b) >= 0.2,
+                    "{name}: {} and {}",
+                    a.id,
+                    b.id
+                );
+            }
+        }
         for (n, c) in g.candidates.iter().enumerate() {
             assert_eq!(c.id, format!("c{}", n + 1));
             let q = applied(&p, c);
@@ -158,7 +213,7 @@ fn the_same_seed_gives_the_same_bytes() {
     // its data changes them: the new value goes here in the same PR.
     assert_eq!(
         sha256_hex(a.as_bytes()).as_str(),
-        "10622af58102613b54724ba2bf1ef475240addfb23d569ce0a6f4d74954abd02",
+        "ec4628325a2f0e96705b60175eecb2a00fedde4b88981aa2f89d6cbc686bf401",
         "the variants of b01 with seed 1 changed"
     );
     let other = Options {
@@ -214,9 +269,11 @@ fn infeasible_briefs_give_no_candidate_and_no_geometry() {
             },
         });
     }
+    // The bathroom goes upstairs with the bedrooms (PR 3.15) and the search keeps the
+    // rooms bound to it beside it: no layout at all.
     let n = no_candidate(&p);
-    assert!(n.tried > 0);
-    assert!(n.violations.contains_key("program-mismatch"), "{n:?}");
+    assert_eq!(n.tried, 0, "{n:?}");
+    assert!(!n.relax.is_empty());
     // Storeys that cannot share one outline: 60 m² of living room downstairs, one
     // small study upstairs.
     let mut p = project("b02");
@@ -300,4 +357,85 @@ fn a_zoning_of_an_agent() {
     assert!(
         matches!(generate(&p, &high), Err(Failure::Zoning(z)) if z.reason == "zoning-level-out")
     );
+}
+
+/// b01 asks for two bedrooms of 14 m²: the best variant gives them alike, not one of
+/// 8 m² beside one of 30 (`area_fit_zero`, PR 3.15).
+#[test]
+fn two_bedrooms_of_one_size_come_out_alike() {
+    let p = project("b01");
+    let g = generate(&p, &Options::default()).unwrap();
+    let beds: Vec<f64> = g.candidates[0]
+        .arch
+        .spaces
+        .iter()
+        .filter(|s| s.kind == RoomKind::Bedroom)
+        .map(|s| s.net_area_m2.0)
+        .collect();
+    assert_eq!(beds.len(), 2);
+    let (lo, hi) = (beds[0].min(beds[1]), beds[0].max(beds[1]));
+    assert!(hi <= lo * 1.25, "{beds:?}");
+}
+
+/// A bathroom bound to a bedroom (`must`) follows it upstairs; the two put on different
+/// storeys by the brief cannot share a wall, and the generator says so before any search
+/// (PR 3.15).
+#[test]
+fn rooms_the_brief_binds_share_a_storey() {
+    let mut p = project("b09");
+    let bed = p
+        .brief
+        .program
+        .iter()
+        .position(|r| r.kind == RoomKind::Bedroom)
+        .unwrap();
+    let bath = p
+        .brief
+        .program
+        .iter()
+        .position(|r| r.kind == RoomKind::Bathroom)
+        .unwrap();
+    let to = p.brief.program[bed].id.clone();
+    p.brief.program[bath].adjacent.push(Adjacency {
+        to,
+        rel: AdjacencyRule::Must,
+        source: Source::User {
+            op: std::num::NonZeroU64::new(1).unwrap(),
+            quote: "the bathroom by the bedroom".into(),
+        },
+    });
+    let prog = sikkatu_plan::zoning::program(&p, None).unwrap();
+    assert_eq!(prog.rooms[bath].level, prog.rooms[bed].level);
+    assert_eq!(prog.rooms[bed].level, 1);
+    let g = generate(&p, &Options::default()).unwrap();
+    assert!(!g.candidates.is_empty());
+    // Both put by the brief on different storeys: refused at once.
+    p.brief.program[bed].level = sikkatu_model::ProgramLevel::Index(1);
+    p.brief.program[bath].level = sikkatu_model::ProgramLevel::Index(0);
+    let n = no_candidate(&p);
+    assert_eq!(n.tried, 0);
+    assert_eq!(n.violations.get("program-mismatch"), Some(&1));
+    let names = [&p.brief.program[bath].name, &p.brief.program[bed].name];
+    assert!(
+        names.iter().all(|x| n.relax[0].contains(x.as_str())),
+        "{n:?}"
+    );
+    let text = serde_json::to_value(&n.issue).unwrap()["message"].clone();
+    assert!(names
+        .iter()
+        .all(|x| text.as_str().unwrap().contains(x.as_str())));
+}
+
+/// A house of 400 m² of the rooms of b01: they fill no more even at their largest
+/// areas, and the explanation of each variant says so (PR 3.15).
+#[test]
+fn a_house_its_rooms_cannot_fill_says_why() {
+    let mut p = project("b01");
+    p.brief.total_area_m2.as_mut().unwrap().value = sikkatu_model::units::Real(400.0);
+    let g = generate(&p, &Options::default()).unwrap();
+    let t = &sikkatu_verify::plan::plan_texts().area_short;
+    let tail = t[t.find("{have}").unwrap() + "{have}".len()..].replace("{want}", "400");
+    for c in &g.candidates {
+        assert!(c.explain.contains(&tail), "{}: {}", c.id, c.explain);
+    }
 }

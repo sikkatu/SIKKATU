@@ -103,7 +103,7 @@
       "type": "object",
       "properties": {
         "derived_from": {
-          "description": "`content_hash` of the brief the plan was built from.",
+          "description": "`plan_inputs_hash` of the brief and the site the plan was built from (the\n`content_hash` of the whole brief before PR 3.15).",
           "anyOf": [
             {
               "$ref": "#/$defs/Sha256Hex"

@@ -3,7 +3,7 @@
   "candidates": [
     {
       "arch": {
-        "derived_from": "4fe378d93a8bb5a3828d4b3b31d7300679a970fbc4a04706e1a1992007f1b4e0",
+        "derived_from": "8a7e88e6bfa86bb84cab6ad697bbc4ef7d3917d5910147c5968d2a3d6f4ac420",
         "openings": [
           {
             "head_mm": 2100,
@@ -455,7 +455,7 @@
           }
         ]
       },
-      "explain": "Пятно 10,8 × 8,7 м, этажей 1, площадь этажа 94 м²; дверей 4, окон 7, кровля односкатная 12°; колонн 12; оценка 94 %. Лучше всего: проход в комнаты из общих помещений; слабее всего: ориентация по сторонам света.",
+      "explain": "Пятно 10,8 × 8,7 м, этажей 1, площадь этажа 94 м²; дверей 4, окон 7, кровля односкатная 12°; колонн 12; оценка 93,7 %. Лучше всего: проход в комнаты из общих помещений; слабее всего: ориентация по сторонам света.",
       "footprint": [
         2100,
         8200,
@@ -666,11 +666,11 @@
           }
         ]
       },
-      "score": 0.9395,
+      "score": 0.9372,
       "scores": {
         "access": 1,
         "adjacency": 1,
-        "area_fit": 0.9843,
+        "area_fit": 0.9685,
         "aspect": 0.75,
         "circulation": 1,
         "compactness": 0.9279,
@@ -680,11 +680,45 @@
         "structure": 1,
         "wet_grouping": 1,
         "zoning": 1
-      }
+      },
+      "wishes": [
+        {
+          "quote": "Дом около 90 квадратов",
+          "requirement": "area",
+          "status": "met"
+        },
+        {
+          "ids": [
+            "spc-2"
+          ],
+          "quote": "Из гостиной на террасу — окна в пол",
+          "requirement": "to_floor",
+          "status": "met"
+        },
+        {
+          "ids": [
+            "spc-2",
+            "spc-3"
+          ],
+          "quote": "Из гостиной на террасу",
+          "requirement": "passage",
+          "status": "met"
+        },
+        {
+          "quote": "одноэтажный",
+          "requirement": "levels",
+          "status": "met"
+        },
+        {
+          "quote": "вход с востока",
+          "requirement": "entry",
+          "status": "met"
+        }
+      ]
     },
     {
       "arch": {
-        "derived_from": "4fe378d93a8bb5a3828d4b3b31d7300679a970fbc4a04706e1a1992007f1b4e0",
+        "derived_from": "8a7e88e6bfa86bb84cab6ad697bbc4ef7d3917d5910147c5968d2a3d6f4ac420",
         "openings": [
           {
             "head_mm": 2100,
@@ -1153,7 +1187,7 @@
           }
         ]
       },
-      "explain": "Пятно 10,8 × 8,7 м, этажей 1, площадь этажа 94 м²; дверей 4, окон 7, кровля односкатная 12°; колонн 12; оценка 93,7 %. Лучше всего: проход в комнаты из общих помещений; слабее всего: ориентация по сторонам света.",
+      "explain": "Пятно 10,8 × 8,7 м, этажей 1, площадь этажа 94 м²; дверей 4, окон 7, кровля односкатная 12°; колонн 12; оценка 93,5 %. Лучше всего: проход в комнаты из общих помещений; слабее всего: ориентация по сторонам света.",
       "footprint": [
         2100,
         8200,
@@ -1364,11 +1398,11 @@
           }
         ]
       },
-      "score": 0.937,
+      "score": 0.9349,
       "scores": {
         "access": 1,
         "adjacency": 1,
-        "area_fit": 0.9861,
+        "area_fit": 0.9721,
         "aspect": 0.75,
         "circulation": 1,
         "compactness": 0.9293,
@@ -1378,11 +1412,45 @@
         "structure": 1,
         "wet_grouping": 1,
         "zoning": 1
-      }
+      },
+      "wishes": [
+        {
+          "quote": "Дом около 90 квадратов",
+          "requirement": "area",
+          "status": "met"
+        },
+        {
+          "ids": [
+            "spc-2"
+          ],
+          "quote": "Из гостиной на террасу — окна в пол",
+          "requirement": "to_floor",
+          "status": "met"
+        },
+        {
+          "ids": [
+            "spc-2",
+            "spc-3"
+          ],
+          "quote": "Из гостиной на террасу",
+          "requirement": "passage",
+          "status": "met"
+        },
+        {
+          "quote": "одноэтажный",
+          "requirement": "levels",
+          "status": "met"
+        },
+        {
+          "quote": "вход с востока",
+          "requirement": "entry",
+          "status": "met"
+        }
+      ]
     },
     {
       "arch": {
-        "derived_from": "4fe378d93a8bb5a3828d4b3b31d7300679a970fbc4a04706e1a1992007f1b4e0",
+        "derived_from": "8a7e88e6bfa86bb84cab6ad697bbc4ef7d3917d5910147c5968d2a3d6f4ac420",
         "openings": [
           {
             "head_mm": 2100,
@@ -1805,7 +1873,7 @@
           }
         ]
       },
-      "explain": "Пятно 9,9 × 9,9 м, этажей 1, площадь этажа 98 м²; дверей 4, окон 4, кровля односкатная 12°; колонн 13; оценка 86 %. Лучше всего: проход в комнаты из общих помещений; слабее всего: пропорции помещений.",
+      "explain": "Пятно 9,9 × 9,9 м, этажей 1, площадь этажа 98 м²; дверей 4, окон 4, кровля односкатная 12°; колонн 13; оценка 85,6 %. Лучше всего: проход в комнаты из общих помещений; слабее всего: пропорции помещений.",
       "footprint": [
         3000,
         7600,
@@ -2002,11 +2070,11 @@
           }
         ]
       },
-      "score": 0.8599,
+      "score": 0.8558,
       "scores": {
         "access": 1,
         "adjacency": 1,
-        "area_fit": 0.9724,
+        "area_fit": 0.9449,
         "aspect": 0.5,
         "circulation": 1,
         "compactness": 0.8905,
@@ -2016,9 +2084,44 @@
         "structure": 0.9864,
         "wet_grouping": 1,
         "zoning": 0.75
-      }
+      },
+      "wishes": [
+        {
+          "quote": "Дом около 90 квадратов",
+          "requirement": "area",
+          "status": "met"
+        },
+        {
+          "ids": [
+            "spc-2"
+          ],
+          "quote": "Из гостиной на террасу — окна в пол",
+          "requirement": "to_floor",
+          "status": "met"
+        },
+        {
+          "ids": [
+            "spc-2",
+            "spc-3"
+          ],
+          "quote": "Из гостиной на террасу",
+          "requirement": "passage",
+          "status": "met"
+        },
+        {
+          "quote": "одноэтажный",
+          "requirement": "levels",
+          "status": "met"
+        },
+        {
+          "quote": "вход с востока",
+          "requirement": "entry",
+          "status": "met"
+        }
+      ]
     }
   ],
+  "inputs_hash": "8a7e88e6bfa86bb84cab6ad697bbc4ef7d3917d5910147c5968d2a3d6f4ac420",
   "seed": 1,
   "site_hash": "ddf75c426e5d67942a6e0f48e08da159997e597d605964246fb739fc7cdca356",
   "tried": 32,

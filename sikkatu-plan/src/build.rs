@@ -22,8 +22,8 @@ use sikkatu_geom::Poly;
 use sikkatu_model::program::plan_rules;
 use sikkatu_model::units::{Mm, Real, Xy};
 use sikkatu_model::{
-    content_hash, Arch, GrdId, GridAxis, GridDir, Level, LvlId, MatId, Material, MaterialKind,
-    Project, Space, WalId, Wall, WallType, WtpId,
+    Arch, GrdId, GridAxis, GridDir, Level, LvlId, MatId, Material, MaterialKind, Project, Space,
+    WalId, Wall, WallType, WtpId,
 };
 use sikkatu_verify::plan::{fill, plan_texts};
 
@@ -461,7 +461,7 @@ pub fn build_rooms(
         own.into_iter().cloned().collect()
     } else {
         let first = next(p, "lvl");
-        let h = rules.storey_height_mm;
+        let h = crate::zoning::storey_height_mm(p);
         (0..n)
             .map(|i| Level {
                 id: LvlId::new(first + i as u64),
@@ -704,7 +704,7 @@ pub fn build_rooms(
         }
     }
     let mut arch = Arch {
-        derived_from: content_hash(&p.brief).ok(),
+        derived_from: sikkatu_model::plan_inputs_hash(p).ok(),
         spaces,
         walls,
         ..Arch::default()

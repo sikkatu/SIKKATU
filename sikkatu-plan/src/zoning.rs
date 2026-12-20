@@ -8,7 +8,9 @@
 //!   and the carport on the ground storey; bedrooms upstairs, spread over the upper
 //!   storeys; an ensuite bathroom with its bedroom; of two or more other bathrooms one
 //!   stays on the ground storey for guests, the rest go where the bedrooms are; a study
-//!   and the rest to the storey with the least area so far.
+//!   and the rest to the storey with the least area so far;
+//! - a room the brief binds to another (`must`, an ensuite and its bedroom) goes where
+//!   that one is, as soon as it has a storey (PR 3.15).
 //!
 //! The planner then adds a room of the stair on every storey of a house of two or more,
 //! and, when the brief names neither a hall nor a corridor, a hall: on the ground storey
@@ -144,6 +146,15 @@ impl Program {
             .into_iter()
             .find(|&i| self.rooms[i].kind == RoomKind::Stair)
     }
+}
+
+/// The height from floor to floor of the storeys of a new plan: the one the brief names,
+/// else `storey_height_mm` of `data/plan_rules.json` (PR 3.15).
+pub fn storey_height_mm(p: &Project) -> i64 {
+    p.brief
+        .storey_height_mm
+        .as_ref()
+        .map_or(plan_rules().storey_height_mm, |h| h.value.0)
 }
 
 /// The side of the outline a facade of the brief is: the front is the side of the
@@ -284,16 +295,49 @@ pub fn program(p: &Project, agent: Option<&Zoning>) -> Result<Program, ZoningErr
     let zoned_by = if chosen.is_empty() { "rules" } else { "agent" };
     let open = |rooms: &Vec<Room>, i: usize| rooms[i].level == usize::MAX;
     let free: Vec<usize> = (0..rooms.len()).filter(|&i| open(&rooms, i)).collect();
+    // The rooms the brief binds (`must`, an ensuite and its bedroom) share a wall, so a
+    // storey: a room with no storey yet follows the one it is bound to (PR 3.15).
+    let musts: Vec<(usize, usize)> = p
+        .brief
+        .program
+        .iter()
+        .enumerate()
+        .flat_map(|(i, r)| {
+            r.adjacent
+                .iter()
+                .filter(|a| a.rel == AdjacencyRule::Must)
+                .filter_map(|a| ids.get(a.to.as_str()).copied())
+                .chain(rooms[i].ensuite_of)
+                .map(move |j| (i, j))
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    let follow = |rooms: &mut Vec<Room>| loop {
+        let mut moved = false;
+        for &(a, b) in &musts {
+            for (x, y) in [(a, b), (b, a)] {
+                if rooms[y].level == usize::MAX && rooms[x].level != usize::MAX {
+                    rooms[y].level = rooms[x].level;
+                    moved = true;
+                }
+            }
+        }
+        if !moved {
+            break;
+        }
+    };
     if n == 1 {
         for &i in &free {
             rooms[i].level = 0;
         }
     } else {
+        follow(&mut rooms);
         for &i in &free {
-            if ground_kind(rooms[i].kind) {
+            if ground_kind(rooms[i].kind) && open(&rooms, i) {
                 rooms[i].level = 0;
             }
         }
+        follow(&mut rooms);
         // Bedrooms upstairs, to the upper storey with the fewest so far.
         for &i in &free {
             if rooms[i].kind == RoomKind::Bedroom && open(&rooms, i) {
@@ -307,6 +351,7 @@ pub fn program(p: &Project, agent: Option<&Zoning>) -> Result<Program, ZoningErr
                     })
                     .unwrap_or(1);
                 rooms[i].level = l;
+                follow(&mut rooms);
             }
         }
         // Ensuite bathrooms with their bedrooms.
@@ -330,9 +375,13 @@ pub fn program(p: &Project, agent: Option<&Zoning>) -> Result<Program, ZoningErr
         let mut rest = baths.as_slice();
         if baths.len() >= 2 && !ground_wet {
             rooms[baths[0]].level = 0;
+            follow(&mut rooms);
             rest = &baths[1..];
         }
         for &i in rest {
+            if !open(&rooms, i) {
+                continue;
+            }
             let l = (0..n)
                 .max_by_key(|&l| {
                     let beds = rooms
@@ -348,6 +397,7 @@ pub fn program(p: &Project, agent: Option<&Zoning>) -> Result<Program, ZoningErr
                 })
                 .unwrap_or(0);
             rooms[i].level = l;
+            follow(&mut rooms);
         }
         // The rest to the storey with the least area so far.
         for &i in &free {
@@ -365,6 +415,7 @@ pub fn program(p: &Project, agent: Option<&Zoning>) -> Result<Program, ZoningErr
                     })
                     .unwrap_or(0);
                 rooms[i].level = l;
+                follow(&mut rooms);
             }
         }
     }
@@ -406,7 +457,7 @@ pub fn program(p: &Project, agent: Option<&Zoning>) -> Result<Program, ZoningErr
         )
     };
     if n >= 2 {
-        let shapes = stair_shapes(rules.storey_height_mm);
+        let shapes = stair_shapes(storey_height_mm(p));
         let s = &rules.stair;
         for l in 0..n {
             rooms.push(Room {

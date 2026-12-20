@@ -22,15 +22,21 @@
 //!
 //! A bathroom of b09 the user wants with a window down to the floor on the front: the
 //! best variant puts it on the side of the entrance and the window there.
+//!
+//! Since the part c of PR 3.15: the storeys as high as the brief says; every wish of the
+//! user's words with what the plan does with it (met, not met, not checked), and a
+//! sentence for the ones the program does not check; a plot shaped like an L, where the
+//! outline fits in one arm of it only.
 
 use serde_json::Value;
 use sikkatu_model::{
     Brief, Code, Facade, Fact, Glazing, GridDir, Mm, OpeningKind, Project, RoomKind, Severity,
-    Side, Site, Source, Timestamp, Title, Uuid,
+    Side, Site, Source, Timestamp, Title, Uuid, Xy,
 };
 use sikkatu_plan::build::void_cells;
 use sikkatu_plan::edit::move_wall;
 use sikkatu_plan::{generate, Candidate, Options};
+use sikkatu_verify::brief::WishStatus;
 use sikkatu_verify::layout::{room_sides, wall_line};
 use sikkatu_verify::plan::{daylight_mm2, levels_in_order};
 use sikkatu_verify::plan_issues;
@@ -352,4 +358,113 @@ fn a_window_down_to_the_floor_goes_on_the_facade_named() {
                     })
             })
     }));
+}
+
+fn user(quote: &str) -> Source {
+    Source::User {
+        op: std::num::NonZeroU64::new(1).unwrap(),
+        quote: quote.into(),
+    }
+}
+
+/// Storeys of 3 m as the user says: the levels, the stair and the wish (PR 3.15).
+#[test]
+fn the_storeys_are_as_high_as_the_brief_says() {
+    let mut p = project("b09");
+    p.brief.storey_height_mm = Some(Fact::new(Mm(3000), user("ceilings three metres")));
+    let g = generate(&p, &Options::default()).unwrap();
+    for c in &g.candidates {
+        assert!(c.levels.iter().all(|l| l.height_mm == Mm(3000)), "{}", c.id);
+        let q = applied(&p, c);
+        assert_eq!(errors(&q), Vec::new(), "{}", c.id);
+        let w = c.wishes.iter().find(|w| w.requirement == "storey_height");
+        assert_eq!(w.map(|w| w.status), Some(WishStatus::Met), "{}", c.id);
+    }
+}
+
+/// Every wish of the user's words and what the variant does with it; the ones the program
+/// does not check (a note, a feature) in a sentence of their own (PR 3.15).
+#[test]
+fn every_wish_has_its_outcome() {
+    let mut p = project("b09");
+    p.brief.notes.push(Fact::new(
+        "solar panels on the roof".to_string(),
+        user("we want solar panels"),
+    ));
+    p.brief
+        .features
+        .push(Fact::new("pool".to_string(), user("a pool in the garden")));
+    p.brief
+        .refused_rooms
+        .push(Fact::new(RoomKind::Office, user("no study")));
+    let g = generate(&p, &Options::default()).unwrap();
+    let c = &g.candidates[0];
+    let status = |what: &str| {
+        c.wishes
+            .iter()
+            .filter(|w| w.requirement == what)
+            .map(|w| w.status)
+            .collect::<Vec<_>>()
+    };
+    assert!(status("note").iter().all(|&s| s == WishStatus::Unchecked));
+    assert!(status("feature")
+        .iter()
+        .all(|&s| s == WishStatus::Unchecked));
+    assert!(c
+        .wishes
+        .iter()
+        .any(|w| w.requirement == "feature" && w.detail.as_deref() == Some("pool")));
+    assert!(status("refused").iter().all(|&s| s == WishStatus::Met));
+    let note = c
+        .wishes
+        .iter()
+        .find(|w| w.requirement == "note" && w.quote == "we want solar panels")
+        .unwrap();
+    assert_eq!(note.status, WishStatus::Unchecked);
+    assert_eq!(note.quote, "we want solar panels");
+    assert_eq!(note.detail.as_deref(), Some("solar panels on the roof"));
+    // The words the user said, each with its outcome; the area of the house among them.
+    for w in &c.wishes {
+        assert!(!w.quote.is_empty(), "{w:?}");
+    }
+    let said_area = p
+        .brief
+        .total_area_m2
+        .as_ref()
+        .is_some_and(|f| matches!(f.source, Source::User { .. }));
+    assert_eq!(status("area").len(), usize::from(said_area));
+    let sentence = sikkatu_verify::brief::unchecked_sentence(&c.wishes).unwrap();
+    assert!(sentence.contains("solar panels on the roof") && sentence.contains("pool"));
+    assert!(c.explain.ends_with(&sentence), "{}", c.explain);
+}
+
+/// A plot like an L, 16 m wide in the arm of the entrance and 16 m across the top: the
+/// middle of its bounds and the middle of the entrance side lie off the land, the house
+/// stands in an arm (PR 3.15).
+#[test]
+fn a_house_on_a_plot_shaped_like_an_l() {
+    let mut p = project("b01");
+    let b = p.site.boundary.as_mut().unwrap();
+    b.value = vec![
+        Xy::new(0, 0),
+        Xy::new(16000, 0),
+        Xy::new(16000, 20000),
+        Xy::new(40000, 20000),
+        Xy::new(40000, 36000),
+        Xy::new(0, 36000),
+    ];
+    p.site.setbacks.as_mut().unwrap().value = vec![Mm(2000); 6];
+    let g = generate(&p, &Options::default()).unwrap();
+    assert!(!g.candidates.is_empty());
+    let region = sikkatu_plan::footprint::buildable(&p).unwrap();
+    for c in &g.candidates {
+        let q = applied(&p, c);
+        assert_eq!(errors(&q), Vec::new(), "{}", c.id);
+        // The outline with its outside walls.
+        let h = sikkatu_model::program::plan_rules().wall_external_mm / 2;
+        let [x0, y0, x1, y1] = c.footprint;
+        let r = sikkatu_geom::ortho::Rect::new(x0 - h, y0 - h, x1 + h, y1 + h);
+        let out = sikkatu_geom::difference(&r.poly(), &region.shapes[0].outer).unwrap();
+        assert_eq!(out.area(), 0, "{}", c.id);
+    }
 }

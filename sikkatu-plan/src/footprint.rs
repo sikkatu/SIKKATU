@@ -3,7 +3,8 @@
 //! steps of `footprint_step_mm` around the area the storeys need, with the sides in a
 //! ratio up to `footprint_aspect_max`, in both turns; each size is tried against the
 //! side of the entrance and in the middle of the plot inside its setbacks, its outside
-//! walls included. The plot keeps its free share and the wish of the brief about
+//! walls included; on a plot of any shape where neither fits, at the places on a metre's
+//! step nearest the entrance and nearest the middle of the land (PR 3.15). The plot keeps its free share and the wish of the brief about
 //! the footprint holds. The best few by a first guess (area, proportion, orientation,
 //! closeness to the entrance) go on to the cuts.
 
@@ -76,6 +77,98 @@ fn inside(region: &Region, r: &Rect) -> bool {
         .shapes
         .iter()
         .any(|s| s.holes.is_empty() && difference(&rp, &s.outer).is_ok_and(|d| d.area() == 0))
+}
+
+/// The places of an outline `wd` by `d` (its outside walls `h` round it) inside `region`
+/// with its bounds `b`, on the lattice at a metre's step: the one nearest the side of the
+/// entrance (0) and the one nearest the middle of the land (1), when they fit.
+fn scan(
+    region: &Region,
+    b: (i64, i64, i64, i64),
+    wd: i64,
+    d: i64,
+    h: i64,
+    lat: i64,
+    side: Side,
+) -> Vec<(usize, (i64, i64))> {
+    let (bx0, by0, bx1, by1) = b;
+    let step = (1000 / lat).max(1) * lat;
+    let up = |v: i64| v.div_euclid(lat) * lat + if v.rem_euclid(lat) > 0 { lat } else { 0 };
+    // The corners first, strictly inside a piece of the land 1 mm in: cheap, and the
+    // whole outline after.
+    let corners_in = |r: &Rect| {
+        let g = r.grow(h - 1);
+        region.shapes.iter().any(|sh| {
+            [(g.x0, g.y0), (g.x1, g.y0), (g.x1, g.y1), (g.x0, g.y1)]
+                .iter()
+                .all(|&(x, y)| {
+                    let q = sikkatu_geom::Pt::new(x, y);
+                    sh.outer.contains(q) && !sh.holes.iter().any(|hole| hole.contains(q))
+                })
+        })
+    };
+    let mut cands: Vec<(i64, i64)> = Vec::new();
+    let mut y = up(by0 + h);
+    while y + d + h <= by1 {
+        let mut x = up(bx0 + h);
+        while x + wd + h <= bx1 {
+            if corners_in(&Rect::new(x, y, x + wd, y + d)) {
+                cands.push((x, y));
+            }
+            x += step;
+        }
+        y += step;
+    }
+    // The middle of the land: the centroid of its pieces by area.
+    let (mut ax, mut ay, mut a) = (0.0f64, 0.0f64, 0.0f64);
+    for sh in &region.shapes {
+        let pts = sh.outer.points();
+        let n = pts.len();
+        for i in 0..n {
+            let (p, q) = (pts[i], pts[(i + 1) % n]);
+            let cross = (p.x as f64) * (q.y as f64) - (q.x as f64) * (p.y as f64);
+            a += cross;
+            ax += (p.x + q.x) as f64 * cross;
+            ay += (p.y + q.y) as f64 * cross;
+        }
+    }
+    let (mx, my) = if a.abs() > 0.0 {
+        (ax / (3.0 * a), ay / (3.0 * a))
+    } else {
+        ((bx0 + bx1) as f64 / 2.0, (by0 + by1) as f64 / 2.0)
+    };
+    let off_middle = |&(x, y): &(i64, i64)| {
+        let (dx, dy) = (
+            x as f64 + wd as f64 / 2.0 - mx,
+            y as f64 + d as f64 / 2.0 - my,
+        );
+        dx * dx + dy * dy
+    };
+    let off_entry = |&(x, y): &(i64, i64)| match side {
+        Side::S => y - by0,
+        Side::N => by1 - (y + d),
+        Side::W => x - bx0,
+        Side::E => bx1 - (x + wd),
+    };
+    let fits = |&(x, y): &(i64, i64)| inside(region, &Rect::new(x, y, x + wd, y + d).grow(h));
+    let mut by_entry = cands.clone();
+    by_entry.sort_by(|a, b| {
+        off_entry(a)
+            .cmp(&off_entry(b))
+            .then(off_middle(a).total_cmp(&off_middle(b)))
+            .then(a.cmp(b))
+    });
+    let mut by_middle = cands;
+    by_middle.sort_by(|a, b| off_middle(a).total_cmp(&off_middle(b)).then(a.cmp(b)));
+    let mut out: Vec<(usize, (i64, i64))> = Vec::new();
+    for (k, list) in [by_entry, by_middle].into_iter().enumerate() {
+        if let Some(&at) = list.iter().find(|c| fits(c)) {
+            if !out.iter().any(|(_, o)| *o == at) {
+                out.push((k, at));
+            }
+        }
+    }
+    out
 }
 
 fn round_to(v: i64, step: i64) -> i64 {
@@ -183,11 +276,19 @@ pub fn footprints(p: &Project, area_m2: f64, min_side: i64, w: &Weights) -> Vec<
             Side::W => (up(bx0 + h), cy),
             Side::E => (down(bx1 - h - wd), cy),
         };
-        for (k, &(x0, y0)) in [at_entry, (cx, cy)].iter().enumerate() {
+        let mut spots: Vec<(usize, (i64, i64))> = [at_entry, (cx, cy)]
+            .into_iter()
+            .enumerate()
+            .filter(|&(_, (x0, y0))| inside(&region, &Rect::new(x0, y0, x0 + wd, y0 + d).grow(h)))
+            .collect();
+        if spots.is_empty() {
+            // A plot of any shape (an L, a wedge): the places the outline fits, on a
+            // metre's step over the land: the nearest to the entrance, and the nearest to
+            // the middle of the land (PR 3.15).
+            spots = scan(&region, (bx0, by0, bx1, by1), wd, d, h, lat, side);
+        }
+        for (k, (x0, y0)) in spots {
             let r = Rect::new(x0, y0, x0 + wd, y0 + d);
-            if !inside(&region, &r.grow(h)) {
-                continue;
-            }
             let ratio = wd.max(d) as f64 / wd.min(d) as f64;
             let guess = (wd * d) as f64 / target - 1.0;
             let guess = guess.abs() * 2.0

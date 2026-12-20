@@ -13,9 +13,11 @@
 //! ([`openings`]), the roof ([`roof`]), the check `plan` of `sikkatu-verify` on each
 //! variant, the criteria ([`score`]). When no storey can be cut at all, the floor grows
 //! a little and the search runs again. A variant with an error never leaves the
-//! generator; the best ones that differ (by the rooms of each kind their doors join, or
-//! a room moved by more than `distinct_mm`) are given; when none is left the answer is
-//! [`Failure::NoCandidate`] with what stood in the way and what to relax.
+//! generator; the best ones that differ (another outline, or rooms that hold
+//! `distinct_share` of the floor moved by more than `distinct_mm`, PR 3.15) are given;
+//! when none is left the next seeds try (`seeds_more`), and then the answer is
+//! [`Failure::NoCandidate`] with what stood in the way and what to relax. Rooms the brief
+//! binds on different storeys are refused before any search.
 
 pub mod build;
 pub mod edit;
@@ -40,7 +42,7 @@ use sikkatu_model::{
     Severity, WallType,
 };
 use sikkatu_struct::{counts, derive_frame};
-use sikkatu_verify::plan::{fill, passages, plan_issues, plan_texts};
+use sikkatu_verify::plan::{fill, plan_issues, plan_texts};
 
 use crate::build::{build, Layout};
 use crate::footprint::{entry_side, footprints};
@@ -121,6 +123,10 @@ pub struct Candidate {
     /// The plan from a sketch: the area of each room as drawn and in the model.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub areas: Vec<sketch::AreaRow>,
+    /// Every wish of the user's words, met, not met or not checked, with the words
+    /// (`sikkatu_verify::brief::wishes`, PR 3.15).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub wishes: Vec<sikkatu_verify::brief::Wish>,
 }
 
 /// What [`generate`] gives.
@@ -132,6 +138,9 @@ pub struct Generated {
     pub zoned_by: &'static str,
     /// States the searches built (of the budget).
     pub states: u64,
+    /// The seed that gave the variants: the one asked for, or one of the next
+    /// `seeds_more` when it gave none (PR 3.15).
+    pub seed: u64,
 }
 
 /// What stood in the way when no variant is left.
@@ -156,31 +165,69 @@ pub enum Failure {
     NoCandidate(Box<NoCandidate>),
 }
 
+/// (storey, kind) -> the centres of its rooms, doubled, sorted, each with its net area
+/// in cm².
+type Centres = BTreeMap<(String, String), Vec<(i64, i64, i64)>>;
+
 /// A built variant before it is chosen.
 struct Raw {
     cand: Candidate,
     errors: Vec<Issue>,
     key: u64,
-    /// (storey, kind) -> the centres of its rooms, doubled, sorted: rooms of one kind
-    /// swap without making another variant.
-    centres: BTreeMap<(String, String), Vec<(i64, i64)>>,
-    /// Pairs of kinds (with their storeys) whose rooms a door, a passage or the stair
-    /// joins.
-    graph: Vec<(String, String)>,
+    /// The centres of the rooms: rooms of one kind swap without making another variant.
+    centres: Centres,
 }
 
 fn round4(x: f64) -> f64 {
     (x * 1e4).round() / 1e4
 }
 
-/// Up to `o.variants` variants of a plan for the confirmed brief of `p`. A room two
-/// storeys high gets the opening over it where the storeys can be cut round it; when no
-/// variant comes out so, the variants come without it and say so (`brief-unmet`, PR 3.15).
+/// Up to `o.variants` variants of a plan for the confirmed brief of `p`. When the seed
+/// asked for gives none, the next `seeds_more` seeds try before the refusal, and the
+/// variants say which one they come from (PR 3.15); a refusal no seed changes (no room
+/// for the house on the plot, bound rooms on different storeys) comes at once. A room
+/// two storeys high gets the opening over it where the storeys can be cut round it;
+/// when no seed gives a variant so, the variants come without it and say so
+/// (`brief-unmet`).
 pub fn generate(p: &Project, o: &Options) -> Result<Generated, Failure> {
-    match generate_once(p, o, true) {
-        Err(Failure::NoCandidate(_)) if has_second_light(p) => generate_once(p, o, false),
-        other => other,
+    let more = weights::base().search.seeds_more;
+    let lights: &[bool] = if has_second_light(p) {
+        &[true, false]
+    } else {
+        &[true]
+    };
+    let mut first: Option<Failure> = None;
+    for &light in lights {
+        for k in 0..=more {
+            let seed = o.seed.wrapping_add(k);
+            let at = Options { seed, ..o.clone() };
+            match generate_once(p, &at, light) {
+                Ok(mut g) => {
+                    if seed != o.seed {
+                        let t = plan_texts();
+                        let note = fill(
+                            &t.other_seed,
+                            &[("asked", o.seed.to_string()), ("seed", seed.to_string())],
+                        );
+                        for c in g.candidates.iter_mut() {
+                            c.explain.push(' ');
+                            c.explain.push_str(&note);
+                        }
+                    }
+                    return Ok(g);
+                }
+                Err(Failure::NoCandidate(n)) => {
+                    let fixed = n.tried == 0 && !n.violations.is_empty();
+                    first.get_or_insert(Failure::NoCandidate(n));
+                    if fixed {
+                        break;
+                    }
+                }
+                Err(e) => return Err(e),
+            }
+        }
     }
+    Err(first.expect("at least one try"))
 }
 
 /// Whether the brief has a room two storeys high and the house more than one storey.
@@ -208,6 +255,11 @@ fn generate_once(p: &Project, o: &Options, second_light: bool) -> Result<Generat
     if !second_light {
         // The openings come last among the rooms: no index of a room moves.
         prog.rooms.retain(|r| r.void_of.is_none());
+    }
+    // Rooms the brief binds on different storeys can share no wall: said before any
+    // search (PR 3.15).
+    if let Some(n) = apart(&prog) {
+        return Err(Failure::NoCandidate(Box::new(n)));
     }
     let k = w.search.k;
     // A house the brief names larger than its rooms: the rooms that may grow do, storey
@@ -293,6 +345,9 @@ fn generate_once(p: &Project, o: &Options, second_light: bool) -> Result<Generat
     // A margin on both sides keeps room for the cuts to land on the lattice.
     let (lo, hi) = (lo * 1.05, hi * 0.95);
     let floor_m2 = if lo <= hi { wish.max(lo).min(hi) } else { lo };
+    // Why the house may miss the area of the brief: its rooms take no more even at their
+    // largest areas, or no less at their least ones (PR 3.15).
+    let (short, over) = (hi < wish, lo > wish);
     // A hall that may run through its storey as a corridor takes up to its share of the
     // largest floor the search may try.
     let share = rules.hall.corridor_share;
@@ -378,23 +433,35 @@ fn generate_once(p: &Project, o: &Options, second_light: bool) -> Result<Generat
             .then(a.key.cmp(&b.key))
     });
     let far = i128::from(w.search.distinct_mm);
+    // Two variants differ when their outlines do, or when the rooms that moved farther
+    // than `distinct_mm` (or stand where no room of their kind stood) hold at least
+    // `distinct_share` of the floor: a variant that only swaps two small rooms is the
+    // same plan (PR 3.15).
+    let moved_share = |a: &Raw, b: &Raw| -> f64 {
+        let total: i64 = a.centres.values().flatten().map(|c| c.2).sum();
+        let mut moved = 0i64;
+        for (key, pts) in &a.centres {
+            let other = b.centres.get(key);
+            for (k, p) in pts.iter().enumerate() {
+                let stays = other.and_then(|o| o.get(k)).is_some_and(|q| {
+                    let (dx, dy) = ((p.0 - q.0) as i128, (p.1 - q.1) as i128);
+                    // Centres are doubled: compare with twice the distance.
+                    dx * dx + dy * dy <= 4 * far * far
+                });
+                if !stays {
+                    moved += p.2;
+                }
+            }
+        }
+        moved as f64 / total.max(1) as f64
+    };
     let mut chosen: Vec<Raw> = Vec::new();
     for r in ok {
         if chosen.len() >= o.variants.max(1) {
             break;
         }
         let differs = chosen.iter().all(|c| {
-            c.graph != r.graph
-                || r.centres.iter().any(|(key, pts)| {
-                    c.centres.get(key).is_none_or(|other| {
-                        other.len() != pts.len()
-                            || pts.iter().zip(other).any(|(a, b)| {
-                                let (dx, dy) = ((a.0 - b.0) as i128, (a.1 - b.1) as i128);
-                                // Centres are doubled: compare with twice the distance.
-                                dx * dx + dy * dy > 4 * far * far
-                            })
-                    })
-                })
+            c.cand.footprint != r.cand.footprint || moved_share(&r, c) >= w.search.distinct_share
         });
         if differs {
             chosen.push(r);
@@ -407,6 +474,10 @@ fn generate_once(p: &Project, o: &Options, second_light: bool) -> Result<Generat
             let mut c = r.cand;
             c.id = format!("c{}", n + 1);
             c.explain = explain(&c, prog.levels, &w);
+            if let Some(note) = area_note(p, &c, short, over) {
+                c.explain.push(' ');
+                c.explain.push_str(&note);
+            }
             c
         })
         .collect();
@@ -415,6 +486,7 @@ fn generate_once(p: &Project, o: &Options, second_light: bool) -> Result<Generat
         tried,
         zoned_by: prog.zoned_by,
         states: used,
+        seed: o.seed,
     })
 }
 
@@ -436,7 +508,7 @@ impl Attempt<'_> {
         let (p, prog, w) = (self.p, self.prog, self.w);
         let rules = plan_rules();
         let fps = footprints(p, floor_m2, min_side, w);
-        let shapes = stair_shapes(rules.storey_height_mm);
+        let shapes = stair_shapes(zoning::storey_height_mm(p));
         let mut used = 0u64;
         let mut raws: Vec<Raw> = Vec::new();
         if fps.is_empty() {
@@ -714,10 +786,7 @@ fn variant(
             lay.fp.x1 as u64,
             lay.fp.y1 as u64,
         ]));
-    let tag = |s: &sikkatu_model::Space| {
-        format!("{}/{}", s.level, sikkatu_model::program::kind_name(s.kind))
-    };
-    let mut centres: BTreeMap<(String, String), Vec<(i64, i64)>> = BTreeMap::new();
+    let mut centres: Centres = BTreeMap::new();
     for s in &q.arch.spaces {
         let xs: Vec<i64> = s.contour.iter().map(|v| v.0 .0).collect();
         let ys: Vec<i64> = s.contour.iter().map(|v| v.1 .0).collect();
@@ -735,26 +804,12 @@ fn variant(
                 sikkatu_model::program::kind_name(s.kind).to_string(),
             ))
             .or_default()
-            .push((x0 + x1, y0 + y1));
+            .push((x0 + x1, y0 + y1, (s.net_area_m2.0 * 1e4).round() as i64));
     }
     for v in centres.values_mut() {
         v.sort_unstable();
     }
-    // The graph of the ways between the rooms by their kinds: doors, passages, stairs.
-    let n = q.arch.spaces.len();
-    let mut graph = Vec::new();
-    for (a, b) in passages(&q) {
-        let name = |i: usize| {
-            if i == n {
-                "outside".to_string()
-            } else {
-                tag(&q.arch.spaces[i])
-            }
-        };
-        let (x, y) = (name(a), name(b));
-        graph.push(if x <= y { (x, y) } else { (y, x) });
-    }
-    graph.sort();
+    let wishes = sikkatu_verify::brief::wishes(&q);
     let cand = Candidate {
         id: String::new(),
         score: fold(&scores, w),
@@ -778,14 +833,38 @@ fn variant(
         arch: q.arch,
         changes: Vec::new(),
         areas: Vec::new(),
+        wishes,
     };
     Raw {
         cand,
         errors,
         key,
         centres,
-        graph,
     }
+}
+
+/// Why the house of variant `c` misses the area of the brief by more than the check
+/// allows, as a sentence of its explanation; none when it does not (PR 3.15).
+fn area_note(p: &Project, c: &Candidate, short: bool, over: bool) -> Option<String> {
+    let want = p.brief.total_area_m2.as_ref()?.value.0;
+    let mut q = p.clone();
+    q.levels = c.levels.clone();
+    q.arch = c.arch.clone();
+    let have = sikkatu_verify::brief::house_area_m2(&q);
+    let share = sikkatu_verify::brief::area_share();
+    let t = plan_texts();
+    let tpl = if have < want * (1.0 - share) && short {
+        &t.area_short
+    } else if have > want * (1.0 + share) && over {
+        &t.area_over
+    } else {
+        return None;
+    };
+    let num = sikkatu_model::input::num;
+    Some(fill(
+        tpl,
+        &[("have", num(have.round())), ("want", num(want))],
+    ))
 }
 
 fn explain(c: &Candidate, levels: usize, w: &Weights) -> String {
@@ -846,7 +925,67 @@ fn explain(c: &Candidate, levels: usize, w: &Weights) -> String {
         text.push(' ');
         text.push_str(&unmet);
     }
+    if let Some(left) = sikkatu_verify::brief::unchecked_sentence(&c.wishes) {
+        text.push(' ');
+        text.push_str(&left);
+    }
     text
+}
+
+/// The rooms bound by the brief (`must`, an ensuite and its bedroom) that stand on
+/// different storeys, as a refusal: they would need a wall in common.
+fn apart(prog: &Program) -> Option<NoCandidate> {
+    let t = plan_texts();
+    let rs = &prog.rooms;
+    let pairs: Vec<(usize, usize)> = prog
+        .links
+        .iter()
+        .filter(|l| l.rel == sikkatu_model::AdjacencyRule::Must && rs[l.a].level != rs[l.b].level)
+        .map(|l| (l.a, l.b))
+        .collect();
+    let &(a, b) = pairs.first()?;
+    let storey = |i: usize| (rs[i].level + 1).to_string();
+    let detail = fill(
+        &t.apart,
+        &[
+            ("a", rs[a].name.clone()),
+            ("b", rs[b].name.clone()),
+            ("la", storey(a)),
+            ("lb", storey(b)),
+        ],
+    );
+    let mut rooms: BTreeMap<String, usize> = BTreeMap::new();
+    for &(x, y) in &pairs {
+        for i in [x, y] {
+            *rooms.entry(rs[i].id.to_string()).or_default() += 1;
+        }
+    }
+    let names: Vec<String> = pairs
+        .iter()
+        .map(|&(x, y)| {
+            fill(
+                &t.pair,
+                &[("a", rs[x].name.clone()), ("b", rs[y].name.clone())],
+            )
+        })
+        .collect();
+    let relax = t
+        .relax
+        .get("levels-apart")
+        .map(|tpl| fill(tpl, &[("ids", names.join(", "))]))
+        .into_iter()
+        .collect();
+    let violations = BTreeMap::from([("program-mismatch".to_string(), pairs.len())]);
+    let issue = Issue::new(Code::PlanNoCandidate, Vec::new(), &[("detail", detail)])
+        .with_data("tried", serde_json::json!(0))
+        .with_data("violations", serde_json::json!(violations));
+    Some(NoCandidate {
+        tried: 0,
+        violations,
+        rooms: BTreeMap::from([("program-mismatch".to_string(), rooms)]),
+        relax,
+        issue,
+    })
 }
 
 fn report(bad: &[Raw], tried: usize) -> NoCandidate {
@@ -880,7 +1019,14 @@ fn report(bad: &[Raw], tried: usize) -> NoCandidate {
                 .map(|m| m.iter().collect())
                 .unwrap_or_default();
             ids.sort_by(|a, b| b.1.cmp(a.1).then(a.0.cmp(b.0)));
-            let names: Vec<String> = ids.iter().take(3).map(|(id, _)| (*id).clone()).collect();
+            // The rooms by their names, as the user calls them (PR 3.15).
+            let name = |id: &String| -> String {
+                bad.iter()
+                    .flat_map(|r| r.cand.arch.spaces.iter())
+                    .find(|s| s.id.as_str() == id.as_str())
+                    .map_or_else(|| id.clone(), |s| s.name.clone())
+            };
+            let names: Vec<String> = ids.iter().take(3).map(|(id, _)| name(id)).collect();
             Some(fill(tpl, &[("ids", names.join(", "))]))
         })
         .collect();

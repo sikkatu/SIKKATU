@@ -72,7 +72,8 @@ pub fn criteria(
         let r = lay.levels[l].iter().find(|(k, _)| *k == i).map(|(_, r)| *r);
         r.map_or((1, 1), |r| ctx0.net(&r, rs[i].open))
     };
-    // area_fit: distance from the fair shares of the rooms of the program.
+    // area_fit: distance from the fair shares of the rooms of the program, nothing for a
+    // room `area_fit_zero` off its share or more (PR 3.15).
     let mut devs = Vec::new();
     for l in 0..prog.levels {
         let own: Vec<usize> = prog
@@ -90,7 +91,8 @@ pub fn criteria(
         let actual: Vec<f64> = own.iter().map(|&i| net_of(arch, prog, i)).collect();
         let fair = fair_targets(&bands, actual.iter().sum());
         for (a, f) in actual.iter().zip(fair) {
-            devs.push((a - f).abs() / f);
+            let dev = (a - f).abs() / f;
+            devs.push((dev / ctx0.w.search.area_fit_zero).min(1.0));
         }
     }
     let mean = |v: &[f64]| {

@@ -11,7 +11,9 @@
 //! - on every storey the net areas of the rooms add up to the outline less the walls
 //!   inside it, within 1 mm² per room;
 //! - at least three briefs of four give a variant (a generator that gives up on
-//!   everything would pass the rest; on x86_64 88 % do).
+//!   everything would pass the rest; on x86_64 90 % do);
+//! - when the seed asked for gives none, the next seeds try (`seeds_more`, PR 3.15): some
+//!   briefs get their variants so, and each of those variants says which seed it is from.
 //!
 //! The cases come from a fixed seed, so a failure repeats; the searches are small
 //! (`budget` 20 000, beam 12, three outlines) to keep a thousand cases quick.
@@ -260,6 +262,7 @@ fn random_briefs() {
         TestRunner::new_with_rng(config, TestRng::deterministic_rng(RngAlgorithm::ChaCha));
     let tried = Cell::new(0u32);
     let given = Cell::new(0u32);
+    let other_seed = Cell::new(0u32);
     let opts = Options {
         budget: Some(
             std::env::var("PROPS_BUDGET")
@@ -281,6 +284,17 @@ fn random_briefs() {
             match generate(&p, &opts) {
                 Ok(g) => {
                     given.set(given.get() + 1);
+                    // From another seed than the one asked: every variant says so.
+                    if g.seed != opts.seed {
+                        other_seed.set(other_seed.get() + 1);
+                        let note = sikkatu_verify::plan::plan_texts()
+                            .other_seed
+                            .replace("{asked}", &opts.seed.to_string())
+                            .replace("{seed}", &g.seed.to_string());
+                        for cand in &g.candidates {
+                            prop_assert!(cand.explain.ends_with(&note), "{c:?}");
+                        }
+                    }
                     for cand in &g.candidates {
                         let q = applied(&p, cand);
                         let (issues, _) = plan_issues(&q);
@@ -322,7 +336,13 @@ fn random_briefs() {
             Ok(())
         })
         .unwrap();
-    eprintln!("{} of {} briefs gave a variant", given.get(), tried.get());
+    eprintln!(
+        "{} of {} briefs gave a variant, {} of them from another seed",
+        given.get(),
+        tried.get(),
+        other_seed.get()
+    );
+    assert!(other_seed.get() > 0, "no brief needed another seed");
     assert!(
         given.get() * 4 >= tried.get() * 3,
         "{} of {} briefs gave a variant",
