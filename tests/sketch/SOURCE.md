@@ -50,3 +50,26 @@ Date: 2026-12-16
 - `p05.dxf`: p01 with a stair of 2 × 1.9 m: no flight of a storey fits,
   `stair-geometry` with two ways out (longer into the hall, or straight).
 
+
+## Sketches of the revision (PR 3.13)
+
+Who: drawn in PR 3.13 with acadrust 0.5.5 from s01, each the way a user's drawing goes
+wrong or a CAD program writes it; the owner replaces them with drawings of his own when he
+has them
+Date: 2026-12-21
+
+- `s07.dxf`: s01 drawn by hand: the kitchen an open polyline closed by a click 28 mm from
+  its first point, the south side of the living room a bay of 600 mm drawn as an arc
+  (bulge 0.2), the kitchen captioned in the escapes of an old code page (`\U+041A...`),
+  the first bedroom captioned by an MTEXT with its area on the second line (the Russian
+  for "Bedroom 1", then "14,2" and the Russian for "m²"): no findings, the names and the
+  neighbours of s01, the bay read along the arc.
+- `s08.dxf`: s01 with objects the reading does not take: a column drawn as a CIRCLE on
+  `SKT_ROOM`, a fence as a LINE on `SKT_PLOT`, a tree captioned on the unknown layer
+  `SKT_TREE`: `sketch-entity-unused` naming the three, the rest read as s01.
+- `s09.dxf`: s01 without its plot, drawn in metres in a drawing of millimetres
+  (`$INSUNITS` 4): `sketch-units-suspect` by the size of its rooms, with metres
+  suggested.
+- `s10.dxf`: s01 in metres of UTM (`$INSUNITS` 6, the corner of the plot at E 412345.6,
+  N 6012345.6): `sketch-origin-moved`, read from the corner of the plot floored to a whole
+  metre; the neighbours and the areas of s01.

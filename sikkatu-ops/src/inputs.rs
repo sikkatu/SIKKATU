@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! The operations of the sketch and the boreholes (PR 3.3): `sketch.read`, `sketch.add`,
-//! `sketch.render` and `geology.import`; and `geology.read` (PR 3.9), which reads the PDF
+//! `sketch.render` and `geology.import`; `sketch.remove` and `sketch.replace` (PR 3.13),
+//! which take objects away from `inputs/sketch.dxf` by handle or a room by its name; and
+//! `geology.read` (PR 3.9), which reads the PDF
 //! of a site investigation report with the language model into a draft of the transfer
 //! (`inputs/geology.draft.json`) and a list of discrepancies for the user. The work is
 //! `sikkatu-brief`'s; here are the arguments, the files and the codes.
@@ -27,7 +29,7 @@ use sikkatu_brief::geology::{self, Place};
 use sikkatu_brief::geology_read::{self, Answer, Reading, Which};
 use sikkatu_brief::missing;
 use sikkatu_brief::pdf;
-use sikkatu_brief::sketch::{self, Item};
+use sikkatu_brief::sketch::{self, Item, RemoveError, Target};
 use sikkatu_llm::{Image, LlmError};
 use sikkatu_model::{sha256_hex, Issue, Project, Severity, Sha256Hex};
 
@@ -51,7 +53,9 @@ pub const PAGES_MAX: usize = 300;
 pub const DRAFT_FILE: &str = "inputs/geology.draft.json";
 /// The most objects one `sketch.add` draws.
 pub const ITEMS_MAX: usize = 500;
-/// The sketch `sketch.add` draws on.
+/// The most objects one `sketch.remove` takes away.
+pub const TARGETS_MAX: usize = 100;
+/// The sketch `sketch.add`, `sketch.remove` and `sketch.replace` change.
 pub const SKETCH_FILE: &str = "inputs/sketch.dxf";
 /// What `sketch.render` writes.
 pub const READBACK_FILE: &str = "inputs/sketch.readback.dxf";
@@ -185,7 +189,8 @@ impl Args for SketchReadArgs {
     }
 }
 
-/// The sketch `sketch.add` draws on, as Sikkatu names it before the call is journaled.
+/// The sketch `sketch.add`, `sketch.remove` or `sketch.replace` changes, as Sikkatu names
+/// it before the call is journaled.
 #[derive(Clone, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Base {
@@ -206,18 +211,73 @@ pub struct SketchAddArgs {
 
 impl Args for SketchAddArgs {
     fn check(&self) -> Result<(), ArgsError> {
+        check_items(&self.items)
+    }
+}
+
+fn check_items(items: &[Item]) -> Result<(), ArgsError> {
+    if items.is_empty() {
+        return Err(ArgsError::new("/items", "arg-missing"));
+    }
+    if items.len() > ITEMS_MAX {
+        return Err(ArgsError::new("/items", "arg-too-long"));
+    }
+    for (i, it) in items.iter().enumerate() {
+        if let Some((path, reason)) = sketch::item_problem(it) {
+            return Err(ArgsError::new(&format!("/items/{i}{path}"), reason));
+        }
+    }
+    Ok(())
+}
+
+/// `sketch.remove {items}` (PR 3.13).
+#[derive(Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SketchRemoveArgs {
+    /// What to take away: `{handle}` of an object of a layer `SKT_*`, or `{room, storey?}`
+    /// by the name of a room; a room goes with the labels inside it.
+    pub items: Vec<Target>,
+    /// Set by Sikkatu: the sketch the objects are taken from.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base: Option<Base>,
+}
+
+impl Args for SketchRemoveArgs {
+    fn check(&self) -> Result<(), ArgsError> {
         if self.items.is_empty() {
             return Err(ArgsError::new("/items", "arg-missing"));
         }
-        if self.items.len() > ITEMS_MAX {
+        if self.items.len() > TARGETS_MAX {
             return Err(ArgsError::new("/items", "arg-too-long"));
         }
-        for (i, it) in self.items.iter().enumerate() {
-            if let Some((path, reason)) = sketch::item_problem(it) {
+        for (i, t) in self.items.iter().enumerate() {
+            if let Some((path, reason)) = sketch::target_problem(t) {
                 return Err(ArgsError::new(&format!("/items/{i}{path}"), reason));
             }
         }
         Ok(())
+    }
+}
+
+/// `sketch.replace {target, items}` (PR 3.13).
+#[derive(Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SketchReplaceArgs {
+    /// What to take away, as an item of `sketch.remove`.
+    pub target: Target,
+    /// What to draw in its place, as the items of `sketch.add`.
+    pub items: Vec<Item>,
+    /// Set by Sikkatu: the sketch the call changes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base: Option<Base>,
+}
+
+impl Args for SketchReplaceArgs {
+    fn check(&self) -> Result<(), ArgsError> {
+        if let Some((path, reason)) = sketch::target_problem(&self.target) {
+            return Err(ArgsError::new(&format!("/target{path}"), reason));
+        }
+        check_items(&self.items)
     }
 }
 
@@ -301,16 +361,35 @@ fn prepare_read(args: &Value, root: &Path) -> Result<Value, CallError> {
     serde_json::to_value(a).map_err(internal)
 }
 
-/// `sketch.add`: the sketch as it is before the call becomes a blob (or `null`).
-fn prepare_add(args: &Value, root: &Path) -> Result<Value, CallError> {
-    let mut a: SketchAddArgs = typed(args)?;
+/// The sketch as it is before a call that changes it, kept as a blob (or `null`).
+fn base_now(op: &str, root: &Path) -> Result<Base, CallError> {
     let blob = if root.join(SKETCH_FILE).is_file() {
-        let bytes = read_input("sketch.add", root, SKETCH_FILE, DXF_MAX)?;
+        let bytes = read_input(op, root, SKETCH_FILE, DXF_MAX)?;
         Some(put_blob(root, &bytes)?)
     } else {
         None
     };
-    a.base = Some(Base { blob });
+    Ok(Base { blob })
+}
+
+/// `sketch.add`: the sketch as it is before the call becomes a blob (or `null`).
+fn prepare_add(args: &Value, root: &Path) -> Result<Value, CallError> {
+    let mut a: SketchAddArgs = typed(args)?;
+    a.base = Some(base_now("sketch.add", root)?);
+    serde_json::to_value(a).map_err(internal)
+}
+
+/// `sketch.remove`: as `sketch.add`.
+fn prepare_remove(args: &Value, root: &Path) -> Result<Value, CallError> {
+    let mut a: SketchRemoveArgs = typed(args)?;
+    a.base = Some(base_now("sketch.remove", root)?);
+    serde_json::to_value(a).map_err(internal)
+}
+
+/// `sketch.replace`: as `sketch.add`.
+fn prepare_replace(args: &Value, root: &Path) -> Result<Value, CallError> {
+    let mut a: SketchReplaceArgs = typed(args)?;
+    a.base = Some(base_now("sketch.replace", root)?);
     serde_json::to_value(a).map_err(internal)
 }
 
@@ -370,7 +449,7 @@ fn take_sketch(
     }
     let applied = sketch::apply_sketch(model, &s, file, bytes);
     let m = missing(model);
-    Ok(json!({
+    let mut out = json!({
         "file": file,
         "sha256": sha256_hex(bytes).as_str(),
         "facts_added": applied.facts_added,
@@ -379,29 +458,89 @@ fn take_sketch(
         "neighbours": sketch::graph(&s),
         "findings": found,
         "questions": m.questions,
-    }))
+    });
+    // A far sketch is read from the corner of its plot: its points are millimetres from
+    // there (PR 3.13).
+    if s.origin_mm != (0, 0) {
+        out["origin_mm"] = json!([s.origin_mm.0, s.origin_mm.1]);
+    }
+    Ok(out)
 }
 
 /// Draws items into `inputs/sketch.dxf` and reads the result as `sketch.read` does;
 /// nothing is written when the result has an error.
 fn sketch_add(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
     let a: SketchAddArgs = typed(args)?;
-    let base = match &a.base {
-        Some(Base { blob: Some(sha) }) => Some(get_blob("sketch.add", ctx.root, sha)?),
-        Some(Base { blob: None }) => None,
-        // A dry run: the file as it is now.
-        None if ctx.root.join(SKETCH_FILE).is_file() => {
-            Some(read_input("sketch.add", ctx.root, SKETCH_FILE, DXF_MAX)?)
-        }
-        None => None,
-    };
+    let base = base_bytes("sketch.add", ctx, a.base.as_ref())?;
     let bytes = sketch::add(base.as_deref(), &a.items)
         .map_err(|e| op_failed("sketch.add", "sketch-file-invalid", &[("detail", e.0)]))?;
-    let value = take_sketch(model, "sketch.add", &bytes, SKETCH_FILE)?;
-    if ctx.touches_files() {
-        put_blob(ctx.root, &bytes)?;
-        write_file(ctx.root, SKETCH_FILE, &bytes)?;
+    keep_sketch(model, "sketch.add", ctx, &bytes)
+}
+
+/// The bytes of the sketch a call changes: its blob, else (a dry run) the file as it is.
+fn base_bytes(op: &str, ctx: &OpCtx, base: Option<&Base>) -> Result<Option<Vec<u8>>, CallError> {
+    match base {
+        Some(Base { blob: Some(sha) }) => Ok(Some(get_blob(op, ctx.root, sha)?)),
+        Some(Base { blob: None }) => Ok(None),
+        None if ctx.root.join(SKETCH_FILE).is_file() => {
+            Ok(Some(read_input(op, ctx.root, SKETCH_FILE, DXF_MAX)?))
+        }
+        None => Ok(None),
     }
+}
+
+/// Reads the changed sketch as `sketch.read` does and, unless it has an error, writes it.
+fn keep_sketch(
+    model: &mut Project,
+    op: &str,
+    ctx: &OpCtx,
+    bytes: &[u8],
+) -> Result<Value, CallError> {
+    let value = take_sketch(model, op, bytes, SKETCH_FILE)?;
+    if ctx.touches_files() {
+        put_blob(ctx.root, bytes)?;
+        write_file(ctx.root, SKETCH_FILE, bytes)?;
+    }
+    Ok(value)
+}
+
+fn remove_error(op: &str, e: RemoveError) -> CallError {
+    match e {
+        RemoveError::Unknown(t) => op_failed(op, "sketch-target-unknown", &[("target", t)]),
+        RemoveError::Many(t, handles) => op_failed(
+            op,
+            "sketch-target-many",
+            &[("target", t), ("handles", handles.join(", "))],
+        )
+        .data("handles", json!(handles)),
+        RemoveError::File(e) => op_failed(op, "sketch-file-invalid", &[("detail", e.0)]),
+    }
+}
+
+/// Takes objects away from `inputs/sketch.dxf` and reads the result as `sketch.read`
+/// does; nothing is written when the result has an error (PR 3.13).
+fn sketch_remove(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
+    let op = "sketch.remove";
+    let a: SketchRemoveArgs = typed(args)?;
+    let base =
+        base_bytes(op, ctx, a.base.as_ref())?.ok_or_else(|| op_failed(op, "sketch-none", &[]))?;
+    let (bytes, gone) = sketch::remove(&base, &a.items).map_err(|e| remove_error(op, e))?;
+    let mut value = keep_sketch(model, op, ctx, &bytes)?;
+    value["removed"] = json!(gone);
+    Ok(value)
+}
+
+/// Takes an object away from `inputs/sketch.dxf` and draws items in its place, in one
+/// call: as `sketch.remove` and `sketch.add` (PR 3.13).
+fn sketch_replace(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
+    let op = "sketch.replace";
+    let a: SketchReplaceArgs = typed(args)?;
+    let base =
+        base_bytes(op, ctx, a.base.as_ref())?.ok_or_else(|| op_failed(op, "sketch-none", &[]))?;
+    let (bytes, gone) =
+        sketch::replace(&base, &a.target, &a.items).map_err(|e| remove_error(op, e))?;
+    let mut value = keep_sketch(model, op, ctx, &bytes)?;
+    value["removed"] = json!(gone);
     Ok(value)
 }
 
@@ -600,6 +739,11 @@ fn def(
     }
 }
 
+fn destructive(mut op: OpDef) -> OpDef {
+    op.effect = EffectRule::Fixed(Effect::Destructive);
+    op
+}
+
 /// The operations of the sketch, in the order of the catalog.
 pub fn sketch_ops() -> Vec<OpDef> {
     vec![
@@ -617,6 +761,20 @@ pub fn sketch_ops() -> Vec<OpDef> {
             schema_of::<SketchAddArgs>,
             Some(prepare_add),
         ),
+        destructive(def(
+            "sketch.remove",
+            Kind::Write(sketch_remove),
+            parse_args::<SketchRemoveArgs>,
+            schema_of::<SketchRemoveArgs>,
+            Some(prepare_remove),
+        )),
+        destructive(def(
+            "sketch.replace",
+            Kind::Write(sketch_replace),
+            parse_args::<SketchReplaceArgs>,
+            schema_of::<SketchReplaceArgs>,
+            Some(prepare_replace),
+        )),
         def(
             "sketch.render",
             Kind::Write(sketch_render),

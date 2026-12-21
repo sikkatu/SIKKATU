@@ -219,6 +219,19 @@ fn assumed_key(r: &ProgramRoom) -> Option<&'static str> {
         .map(|x| x.key.as_str())
 }
 
+/// Where the areas of a room the brief added for the house come from once the user
+/// names the room (PR 3.13): the rule that added it, its areas kept (a plant room of a
+/// house of 500 m² stays 8 m², not the 5 m² of any utility room). `None` for a room
+/// whose areas are those of its kind.
+pub(crate) fn adopted_source(r: &ProgramRoom) -> Option<Source> {
+    let rule = if is_assumed_living(r) {
+        (r.area_m2.value != range(kind(RoomKind::Living).area_m2)).then(|| RULE_LIVING.to_string())
+    } else {
+        assumed_key(r).map(|k| format!("{RULE_ROOMS}.{k}"))
+    }?;
+    Some(Source::Default { rule })
+}
+
 /// Whether the brief added `r` by the knowledge of an architect.
 pub(crate) fn is_assumed(r: &ProgramRoom) -> bool {
     is_assumed_living(r) || assumed_key(r).is_some()

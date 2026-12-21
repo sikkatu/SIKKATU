@@ -85,10 +85,13 @@ pub const PLAN_CHANGING: [&str; 5] = [
 ];
 
 /// Arguments the dialogue fills itself; the model does not see them.
-const HIDDEN: [(&str, &str); 3] = [
+const HIDDEN: [(&str, &str); 6] = [
     ("brief.parse", "facts"),
     ("brief.parse", "asked"),
     ("plan.apply", "blob"),
+    ("sketch.add", "base"),
+    ("sketch.remove", "base"),
+    ("sketch.replace", "base"),
 ];
 
 /// How the line of a call begins (`chat.call_*` of `data/messages_ru.json`): such lines
@@ -534,16 +537,18 @@ impl<'a> Chat<'a> {
 
     /// Whether `words` state facts of the brief that change what its summary says, as
     /// the reading without a model finds (a dry run: nothing is written, nothing is
-    /// asked).
+    /// asked). Words that only name rooms the brief added by itself change nothing it
+    /// says (PR 3.13).
     fn changes_brief(&self, words: &str) -> bool {
         let mut c = self.call("brief.parse", json!({"text": words}), None);
         c.llm = Some("off".to_string());
         c.dry_run = true;
         let r = dispatch(&c, &self.env(Actor::User));
-        r.ok && r
-            .result
-            .as_ref()
-            .is_some_and(|v| v["stated"].as_u64().unwrap_or(0) > 0 && v["summary_changed"] == true)
+        r.ok && r.result.as_ref().is_some_and(|v| {
+            v["stated"].as_u64().unwrap_or(0) > 0
+                && v["summary_changed"] == true
+                && v["adopts_only"] != true
+        })
     }
 
     /// The arguments of a call of the model as `dispatch` gets them, or why the dialogue
@@ -1603,6 +1608,60 @@ pub(crate) mod tests {
         let lines = sikkatu_ops::Journal::new(&root).lines().unwrap();
         let line = lines.iter().rev().find(|l| l.op == "brief.parse").unwrap();
         assert_eq!((line.actor, line.channel), (Actor::User, Channel::Chat));
+    }
+
+    /// Words that only name a room the brief added by itself are not a change of the
+    /// confirmed brief: "swap the kitchen and the laundry" names the plant room the brief
+    /// added for a house of 300 m2, and goes to the model, not to brief.parse (PR 3.13).
+    #[test]
+    fn words_that_only_name_added_rooms_are_not_a_change_of_the_brief() {
+        let d = tempfile::tempdir().unwrap();
+        let root = d.path().join("c07");
+        let (mut chat, _) = scripted_chat(&root, vec![step(json!({"say": "Noted."}))]);
+        // "A one-storey house of 300 m2, three bedrooms, a living room, a kitchen, a plot
+        // of 30 by 40 metres, the entry from the south."
+        by_user(
+            &root,
+            "brief.parse",
+            json!({"text": "\u{041e}\u{0434}\u{043d}\u{043e}\u{044d}\u{0442}\u{0430}\u{0436}\u{043d}\u{044b}\u{0439} \u{0434}\u{043e}\u{043c} 300 \u{043c}\u{00b2}, \u{0442}\u{0440}\u{0438} \u{0441}\u{043f}\u{0430}\u{043b}\u{044c}\u{043d}\u{0438}, \u{0433}\u{043e}\u{0441}\u{0442}\u{0438}\u{043d}\u{0430}\u{044f}, \u{043a}\u{0443}\u{0445}\u{043d}\u{044f}, \u{0443}\u{0447}\u{0430}\u{0441}\u{0442}\u{043e}\u{043a} 30 \u{043d}\u{0430} 40 \u{043c}\u{0435}\u{0442}\u{0440}\u{043e}\u{0432}, \u{0432}\u{0445}\u{043e}\u{0434} \u{0441} \u{044e}\u{0433}\u{0430}."}),
+        );
+        let s = by_user(&root, "brief.summary", json!({}));
+        let hash = s.result.unwrap()["summary_hash"].clone();
+        let r = by_user(
+            &root,
+            "brief.confirm",
+            json!({"summary_hash": hash, "owner_reply": "yes"}),
+        );
+        assert!(r.ok, "{}", r.to_json());
+        let parses = sikkatu_ops::Journal::new(&root)
+            .lines()
+            .unwrap()
+            .iter()
+            .filter(|l| l.op == "brief.parse")
+            .count();
+        let words = "\u{041f}\u{043e}\u{043c}\u{0435}\u{043d}\u{044f}\u{0439}\u{0442}\u{0435} \u{043c}\u{0435}\u{0441}\u{0442}\u{0430}\u{043c}\u{0438} \u{043a}\u{0443}\u{0445}\u{043d}\u{044e} \u{0438} \u{043f}\u{043e}\u{0441}\u{0442}\u{0438}\u{0440}\u{043e}\u{0447}\u{043d}\u{0443}\u{044e}.";
+        // Read without the model (a dry run), the words adopt the plant room and change
+        // nothing else the brief says.
+        let mut c = Call::new("brief.parse");
+        c.args = json!({"text": words});
+        c.project = Some(root.display().to_string());
+        c.llm = Some("off".into());
+        c.dry_run = true;
+        let r = dispatch(&c, &Env::new(Actor::User, Channel::Cli));
+        let v = r.result.unwrap();
+        assert_eq!(v["summary_changed"], true, "{v}");
+        assert_eq!(v["adopts_only"], true, "{v}");
+        let out = chat.turn(words).unwrap();
+        let after = sikkatu_ops::Journal::new(&root)
+            .lines()
+            .unwrap()
+            .iter()
+            .filter(|l| l.op == "brief.parse")
+            .count();
+        assert_eq!(after, parses, "{out:?}");
+        let text = std::fs::read_to_string(root.join("project.json")).unwrap();
+        let p = sikkatu_model::from_json_str(&text).unwrap();
+        assert!(p.brief.confirmed.is_some(), "{out:?}");
     }
 
     /// Arguments that are not one JSON object are a fault of the step, repaired once.

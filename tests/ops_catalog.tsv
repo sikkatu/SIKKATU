@@ -26,6 +26,8 @@ brief.summary	read	none	yes	3
 brief.confirm	additive	none	yes	3
 sketch.read	additive	none	yes	3
 sketch.add	additive	none	yes	3
+sketch.remove	destructive	none	yes	3
+sketch.replace	destructive	none	yes	3
 sketch.render	additive	none	yes	3
 site.set	additive	none	yes	3
 site.import_geojson	additive	none	yes	4

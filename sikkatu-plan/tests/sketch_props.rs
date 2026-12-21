@@ -14,7 +14,8 @@
 //! - the same sketch gives the same bytes.
 //!
 //! Then two sketches the plan refuses: a line spread over 600 mm (`sketch-shift-over`
-//! with its ways out) and a slanted side (`reason: angle`).
+//! with its ways out) and a slanted side (`reason: angle`); and a door drawn where a wall
+//! ends at another goes into the wall along its line (PR 3.13).
 
 use proptest::prelude::*;
 use proptest::test_runner::{Config, RngAlgorithm, TestRng, TestRunner};
@@ -23,7 +24,7 @@ use sikkatu_model::{
     AreaRange, Code, Fact, ProgramLevel, ProgramRoom, Project, RoomKind, Source, SpcId, Timestamp,
     Title, Uuid, Xy,
 };
-use sikkatu_plan::sketch::{from_sketch, Mark, SketchFailure, SketchIn};
+use sikkatu_plan::sketch::{from_sketch, Mark, OpeningIn, SketchFailure, SketchIn};
 
 const TOL: i64 = 200;
 
@@ -359,4 +360,35 @@ fn a_sketch_beyond_the_tolerance_is_refused_with_its_ways_out() {
         }
         other => panic!("{other:?}"),
     }
+}
+
+/// A door drawn 30 mm off the wall between the first two rooms and a third one, where the
+/// wall between the first two ends: its middle lies on that wall, yet it goes into the
+/// wall along its line (PR 3.13).
+#[test]
+fn a_door_at_a_junction_goes_into_the_wall_along_its_line() {
+    let mut s = pair(8000, 8000, 0);
+    s.rooms.push(Mark {
+        handle: "A3".into(),
+        storey: 1,
+        pts: vec![(4000, 8000), (12000, 8000), (12000, 12000), (4000, 12000)],
+    });
+    s.openings.push(OpeningIn {
+        handle: "D1".into(),
+        storey: 1,
+        door: true,
+        a: (7550, 7970),
+        b: (8450, 7970),
+    });
+    let plan = from_sketch(&project(&s), &s, TOL).unwrap();
+    let ch = plan
+        .candidate
+        .changes
+        .iter()
+        .find(|c| c.handle.as_deref() == Some("D1"))
+        .unwrap();
+    // Along x on the wall y = 8000 between the first room and the third, moved off the
+    // end of the wall between the first two.
+    assert_eq!((ch.axis, ch.from_mm), (Some("x"), Some(8000)), "{ch:?}");
+    assert!(ch.text.contains("Room 3"), "{}", ch.text);
 }

@@ -294,6 +294,11 @@ fn brief_parse(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, 
     // summary as the question; a value repeated) leave the brief as it was, sources and
     // all (PR 3.11): else the summary the user saw goes stale under their "yes".
     let said_again = stated > 0 && said_view(&before) == said_view(model);
+    // Words that only name rooms the brief added by itself (they become the user's) and
+    // change nothing else it says (PR 3.13): after a confirmation the dialogue does not
+    // take them for a change of the brief ("swap the gym and the laundry" is an edit of
+    // the plan).
+    let adopts_only = stated > 0 && !said_again && adopted_view(&before) == adopted_view(model);
     // The fallback beside the model: what it reads and the model left out is named, not
     // applied (PR 3.12).
     let missed = if read_by == "model" && !said_again {
@@ -331,6 +336,9 @@ fn brief_parse(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, 
     }
     if said_again {
         out["said_again"] = json!(true);
+    }
+    if adopts_only {
+        out["adopts_only"] = json!(true);
     }
     if !unread.is_empty() {
         out["unread"] = json!(unread);
@@ -394,6 +402,30 @@ fn said_view(p: &Project) -> Value {
     walk(&mut v, &names);
     if let Some(rooms) = v["brief"]["program"].as_array_mut() {
         rooms.sort_by(|a, b| a["id"].to_string().cmp(&b["id"].to_string()));
+    }
+    v
+}
+
+/// What the brief says as [`said_view`], blind to whose its added rooms are (PR 3.13):
+/// without the source of the areas of a room the brief added for the house (an
+/// assumption, or the rule that added it once the user named the room), and without the
+/// assumptions that list such rooms.
+fn adopted_view(p: &Project) -> Value {
+    use sikkatu_brief::program::{RULE_LIVING, RULE_ROOMS};
+    let added = |rule: &str| {
+        rule == RULE_LIVING || rule == RULE_ROOMS || rule.starts_with(&format!("{RULE_ROOMS}."))
+    };
+    let mut v = said_view(p);
+    for r in v["brief"]["program"].as_array_mut().into_iter().flatten() {
+        let source = &r["area_m2"]["source"];
+        let by_house = source["kind"] == "assumption"
+            || (source["kind"] == "default" && source["rule"].as_str().is_some_and(added));
+        if by_house {
+            r["area_m2"]["source"] = Value::Null;
+        }
+    }
+    if let Some(list) = v["brief"]["assumptions"].as_array_mut() {
+        list.retain(|a| !a["source"]["rule"].as_str().is_some_and(added));
     }
     v
 }

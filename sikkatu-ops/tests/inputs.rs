@@ -4,7 +4,9 @@
 //! error writes nothing; `sketch.add` draws a sketch and `sketch.render` draws it back;
 //! `geology.import` places the boreholes of `th-geo-01` around one borehole, refuses a
 //! file with an error and a borehole without a place; files outside `inputs/` (and
-//! `inputs/local/`) are never read; `verify.all` gives the findings of the inputs.
+//! `inputs/local/`) are never read; `verify.all` gives the findings of the inputs;
+//! `sketch.remove` and `sketch.replace` (PR 3.13) take a room away with its labels by its
+//! name or handle and draw in its place.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -204,6 +206,130 @@ fn sketch_add_draws_the_sketch_of_the_agent() {
     let bad = json!([{"layer": "SKT_ROOF", "points": [[0, 0], [900, 0]]}]);
     let r = run("sketch.add", json!({ "items": bad }), &p);
     assert_eq!(r.error.unwrap().data["path"], "/items/0/layer");
+}
+
+/// A call of the agent with the words of the user as its reason.
+fn run_why(op: &str, args: Value, project: &Path) -> Reply {
+    let mut c = call(op, args, project);
+    c.reason = Some("the user asked".into());
+    dispatch(&c, &agent())
+}
+
+fn program(dir: &Path) -> Vec<String> {
+    model(dir)
+        .brief
+        .program
+        .iter()
+        .filter(|r| matches!(r.area_m2.source, Source::Sketch { .. }))
+        .map(|r| format!("{:?} {}", r.kind, r.area_m2.value.target.0))
+        .collect()
+}
+
+#[test]
+fn sketch_remove_and_replace_correct_what_was_drawn() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("p");
+    new_project(&p);
+    // Nothing to take away yet.
+    let target = json!([{"room": "Kitchen"}]);
+    let r = run_why("sketch.remove", json!({ "items": target }), &p);
+    assert_eq!(reason(&r), "sketch-none");
+    let items = json!([
+        {"layer": "SKT_PLOT", "points": [[0, 0], [15000, 0], [15000, 20000], [0, 20000]]},
+        {"layer": "SKT_ROOM", "points": [[3000, 3000], [9000, 3000], [9000, 8000], [3000, 8000]]},
+        {"layer": "SKT_LABEL", "points": [[4000, 5000]], "text": "Living room"},
+        {"layer": "SKT_ROOM", "points": [[9000, 3000], [13000, 3000], [13000, 8000], [9000, 8000]]},
+        {"layer": "SKT_LABEL", "points": [[10000, 5000]], "text": "Kitchen"},
+        {"layer": "SKT_ROOM", "points": [[3000, 8000], [7000, 8000], [7000, 12000], [3000, 12000]]},
+        {"layer": "SKT_LABEL", "points": [[4000, 10000]], "text": "Bedroom"},
+        {"layer": "SKT_ROOM", "points": [[7000, 8000], [11000, 8000], [11000, 12000], [7000, 12000]]},
+        {"layer": "SKT_LABEL", "points": [[8000, 10000]], "text": "Bedroom"},
+        {"layer": "SKT_ENTRY", "points": [[6000, 0]]}
+    ]);
+    let r = run("sketch.add", json!({ "items": items }), &p);
+    assert!(r.ok, "{}", r.to_json());
+    let rooms = r.result.unwrap()["rooms"].clone();
+    let before = fs::read(p.join("inputs/sketch.dxf")).unwrap();
+    assert_eq!(
+        program(&p),
+        [
+            "Living 28.4",
+            "Kitchen 18.6",
+            "Bedroom 14.8",
+            "Bedroom 14.8"
+        ]
+    );
+
+    // A destructive call: the agent gives the words of the user as its reason.
+    let r = run("sketch.remove", json!({ "items": target }), &p);
+    assert_eq!(reason(&r), "reason-required");
+    // Unknown and doubtful names change nothing.
+    let r = run_why("sketch.remove", json!({"items": [{"room": "Sauna"}]}), &p);
+    assert_eq!(reason(&r), "sketch-target-unknown");
+    let r = run_why("sketch.remove", json!({"items": [{"room": "bedroom"}]}), &p);
+    assert_eq!(reason(&r), "sketch-target-many");
+    let e = r.error.unwrap();
+    assert_eq!(
+        e.data["handles"],
+        json!([rooms[2]["handle"], rooms[3]["handle"]])
+    );
+    assert!(
+        e.message.contains(rooms[3]["handle"].as_str().unwrap()),
+        "{}",
+        e.message
+    );
+    let r = run_why("sketch.remove", json!({"items": [{"handle": "FFFF"}]}), &p);
+    assert_eq!(reason(&r), "sketch-target-unknown");
+    assert_eq!(fs::read(p.join("inputs/sketch.dxf")).unwrap(), before);
+
+    // The kitchen by its name, the second bedroom by its handle: each with its label.
+    let second = rooms[3]["handle"].clone();
+    let r = run_why(
+        "sketch.remove",
+        json!({"items": [{"room": " kitchen "}, {"handle": second}]}),
+        &p,
+    );
+    assert!(r.ok, "{}", r.to_json());
+    let v = r.result.unwrap();
+    assert_eq!(v["removed"].as_array().unwrap().len(), 4, "{v}");
+    assert_eq!(v["removed"][0], rooms[1]["handle"]);
+    let line = Journal::new(&p).lines().unwrap().pop().unwrap();
+    assert_eq!(line.args["base"]["blob"], sha256_hex(&before).as_str());
+    assert_eq!(program(&p), ["Living 28", "Bedroom 14.6"]);
+    // The objects left keep their handles.
+    let left: Vec<&str> = v["rooms"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r["handle"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        left,
+        [
+            rooms[0]["handle"].as_str().unwrap(),
+            rooms[2]["handle"].as_str().unwrap()
+        ]
+    );
+
+    // The living room drawn larger in its place, in one call.
+    let larger = json!([
+        {"layer": "SKT_ROOM", "points": [[1000, 3000], [9000, 3000], [9000, 8000], [1000, 8000]]},
+        {"layer": "SKT_LABEL", "points": [[4000, 5000]], "text": "Living room"}
+    ]);
+    let r = run_why(
+        "sketch.replace",
+        json!({"target": {"room": "Living room"}, "items": larger}),
+        &p,
+    );
+    assert!(r.ok, "{}", r.to_json());
+    assert_eq!(r.result.unwrap()["removed"].as_array().unwrap().len(), 2);
+    assert_eq!(program(&p), ["Living 37.6", "Bedroom 14.6"]);
+    let r = run_why(
+        "sketch.replace",
+        json!({"target": {"room": "Living room", "handle": "1F"}, "items": larger}),
+        &p,
+    );
+    assert_eq!(r.error.unwrap().data["path"], "/target/room");
 }
 
 #[test]

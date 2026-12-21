@@ -646,9 +646,13 @@ fn named(r: &ProgramRoom, name: &str) -> bool {
 /// Lays what a group says on a room; what it does not say stays as it was.
 fn lay(r: &mut ProgramRoom, g: &RoomSaid, op: u64) {
     let quote = &g.source.quote;
-    // A room the brief assumed by itself is the user's once they name it.
+    // A room the brief assumed by itself is the user's once they name it: a room added
+    // for the size of the house keeps its areas, by the rule that added it (PR 3.13).
     if matches!(r.area_m2.source, Source::Assumption { .. }) {
-        r.area_m2 = Fact::new(area_default(r.kind), rule_of(r.kind));
+        r.area_m2 = match crate::program::adopted_source(r) {
+            Some(source) => Fact::new(r.area_m2.value.clone(), source),
+            None => Fact::new(area_default(r.kind), rule_of(r.kind)),
+        };
     }
     if let Some(n) = g.name.as_ref().filter(|n| !n.trim().is_empty()) {
         r.name = n.trim().to_string();
@@ -2107,6 +2111,29 @@ mod tests {
             .assumptions
             .iter()
             .any(|a| matches!(&a.source, Source::Default { rule } if rule == RULE_LIVING)));
+        // The plant room named by the user: the user's now, with the areas the house
+        // added it with, by the rule that added it, not those of any utility room
+        // (PR 3.13).
+        let mut f = BriefFacts::default();
+        f.rooms.push(RoomSaid {
+            name: Some("Plant room".into()),
+            ..about(RoomKind::Utility, "the plant room")
+        });
+        apply(&mut p, &f, 4, Lang::En).unwrap();
+        let plant = p
+            .brief
+            .program
+            .iter()
+            .find(|r| r.name == "Plant room")
+            .unwrap();
+        let a = &plant.area_m2.value;
+        assert_eq!((a.min.0, a.target.0, a.max.0), (6.0, 8.0, 12.0));
+        assert_eq!(
+            plant.area_m2.source,
+            Source::Default {
+                rule: format!("{RULE_ROOMS}.technical")
+            }
+        );
     }
 
     /// A small house gets its living room and nothing more; a house too small for its

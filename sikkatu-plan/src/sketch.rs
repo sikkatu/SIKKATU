@@ -1010,10 +1010,11 @@ pub fn from_sketch(
     for o in &s.openings {
         let what = if o.door { &t.door } else { &t.window };
         let mid = ((o.a.0 + o.b.0) as f64 / 2.0, (o.a.1 + o.b.1) as f64 / 2.0);
-        let drawn_w = {
-            let (dx, dy) = ((o.b.0 - o.a.0) as f64, (o.b.1 - o.a.1) as f64);
-            (dx * dx + dy * dy).sqrt()
-        };
+        let (dx, dy) = ((o.b.0 - o.a.0) as f64, (o.b.1 - o.a.1) as f64);
+        let drawn_w = (dx * dx + dy * dy).sqrt();
+        // The walls along the drawn line come first (PR 3.13): at a junction the line
+        // of a door is as near to the wall that ends there as to its own.
+        let across_of = |l: &WallLine| drawn_w >= 1.0 && l.along_x != (dx.abs() >= dy.abs());
         let lv = level_of(o.storey);
         let near = lv.and_then(|lv| {
             walls
@@ -1030,7 +1031,12 @@ pub fn from_sketch(
                     ((off * off + beyond * beyond).sqrt(), k, l)
                 })
                 .filter(|(d, _, _)| *d <= r.opening_reach_mm as f64)
-                .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))
+                .min_by(|a, b| {
+                    across_of(&a.2)
+                        .cmp(&across_of(&b.2))
+                        .then(a.0.total_cmp(&b.0))
+                        .then(a.1.cmp(&b.1))
+                })
         });
         let dropped = |why: String| -> Change {
             let mut ch = Change::new("opening", "dropped");
