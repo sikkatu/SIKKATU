@@ -4,8 +4,8 @@ Hosted Compute Agent
 Version: 20261207.648
 Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
 Build Date: 2026-12-07T12:11:09Z
-Worker ID: {a0f385e3-be49-4f99-8e0c-debbb48bcab4}
-Region: northcentralus
+Worker ID: {b4d8a6a8-c4bf-4106-8ffd-d4988d7bfdb9}
+Region: southcentralus
 Cloud: Azure
 ##[endgroup]
 ##[group]Operating System
@@ -56,7 +56,7 @@ Working directory is '/home/runner/work/SIKKATU/SIKKATU'
 [command]/usr/bin/git version
 git version 2.56.1
 ##[endgroup]
-Temporarily overriding HOME='/home/runner/work/_temp/debe1dc2-5234-490a-ad99-b4e40e0d65f3' before making global git config changes
+Temporarily overriding HOME='/home/runner/work/_temp/9cea6f4e-ad80-4f59-90c3-90bd3c3ccf1b' before making global git config changes
 Adding repository directory to the temporary git global config as a safe directory
 [command]/usr/bin/git config --global --add safe.directory /home/runner/work/SIKKATU/SIKKATU
 Deleting the contents of '/home/runner/work/SIKKATU/SIKKATU'
@@ -91,9 +91,9 @@ Initialized empty Git repository in /home/runner/work/SIKKATU/SIKKATU/.git/
 [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
 ##[endgroup]
 ##[group]Fetching the repository
-[command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +12785d50be61d2355a47ce8609337105abc5dc27:refs/remotes/origin/main
+[command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +13b26fd92a0dfd5577542c5250721e5c323c08aa:refs/remotes/origin/main
 From https://github.com/sikkatu/SIKKATU
- * [new ref]         12785d50be61d2355a47ce8609337105abc5dc27 -> origin/main
+ * [new ref]         13b26fd92a0dfd5577542c5250721e5c323c08aa -> origin/main
 ##[endgroup]
 ##[group]Determining the checkout info
 ##[endgroup]
@@ -105,7 +105,7 @@ Switched to a new branch 'main'
 branch 'main' set up to track 'origin/main'.
 ##[endgroup]
 [command]/usr/bin/git log -1 --format=%H
-12785d50be61d2355a47ce8609337105abc5dc27
+13b26fd92a0dfd5577542c5250721e5c323c08aa
 ##[group]Run uname -m
 uname -m
 if ! command -v rustup >/dev/null; then
@@ -140,169 +140,169 @@ env:
     Updating git repository `https://github.com/sikkatu/SikkatuCAD`
  Downloading crates ...
   Downloaded unicode-bidi-mirroring v0.4.0
-  Downloaded unicode-ccc v0.4.0
   Downloaded unicode-ident v1.0.27
+  Downloaded unicode-ccc v0.4.0
   Downloaded unicode-properties v0.1.5
-  Downloaded anyhow v1.0.105
-  Downloaded unicode-script v0.5.9
-  Downloaded autocfg v1.5.1
-  Downloaded axiolid-brep v0.3.7
-  Downloaded encoding_rs v0.8.44
-  Downloaded axiolid-brep-audit v0.3.4
-  Downloaded const-oid v0.10.3
-  Downloaded equivalent v1.0.3
-  Downloaded acadrust v0.5.5
-  Downloaded axiolid-guarantees v0.3.3
-  Downloaded axiolid-heal v0.3.4
-  Downloaded axiolid-numeric v0.1.4
-  Downloaded axiolid-profile v0.3.4
-  Downloaded bitflags v2.13.2
-  Downloaded axiolid-linear v0.3.5
-  Downloaded crossbeam-utils v0.8.23
-  Downloaded crypto-common v0.2.2
-  Downloaded unty v0.0.4
-  Downloaded version_check v0.9.5
-  Downloaded axiolid-mesh-contracts v0.3.3
-  Downloaded axiolid-model v0.3.19
-  Downloaded axiolid-primitive v0.3.5
-  Downloaded block-buffer v0.12.2
-  Downloaded byteorder v1.5.1
-  Downloaded const-random v0.1.20
-  Downloaded ifc-model v0.4.8
-  Downloaded axiolid-mesh-compile-contract v0.3.6
-  Downloaded bincode_derive v2.0.1
-  Downloaded crossbeam-deque v0.8.8
-  Downloaded ifc-occurrence v0.4.0
-  Downloaded ifc-cost v0.5.2
-  Downloaded itoa v1.0.19
-  Downloaded axiolid-surface v0.3.6
-  Downloaded dyn-clone v1.0.20
-  Downloaded num-integer v0.1.47
-  Downloaded quote v1.0.47
-  Downloaded rustversion v1.0.23
-  Downloaded ref-cast v1.0.27
-  Downloaded scopeguard v1.2.0
-  Downloaded i_float v1.16.0
-  Downloaded ref-cast-impl v1.0.27
-  Downloaded multiversion_no_op v1.0.0
-  Downloaded num-traits v0.2.19
-  Downloaded serde_derive_internals v0.30.0
-  Downloaded simdutf8 v0.1.5
-  Downloaded thiserror v1.0.69
-  Downloaded thiserror-impl v1.0.69
-  Downloaded thiserror-impl v2.0.21
-  Downloaded schemars_derive v1.2.3
-  Downloaded serde_path_to_error v0.1.20
-  Downloaded sha2 v0.11.3
-  Downloaded simd-adler32 v0.3.10
-  Downloaded smallvec v1.16.6
-  Downloaded thiserror v2.0.21
-  Downloaded tiny-keccak v2.0.2
-  Downloaded axiolid-exact-compile-contract v0.3.3
-  Downloaded axiolid-tessellation-contract v0.3.4
-  Downloaded const-random-macro v0.1.18
-  Downloaded ifc-schema v0.3.7
-  Downloaded memmap2 v0.9.12
-  Downloaded once_cell v1.21.4
-  Downloaded proc-macro2 v1.0.107
-  Downloaded rayon-core v1.13.0
-  Downloaded regex-lite v0.1.9
-  Downloaded serde_core v1.0.230
-  Downloaded serde_derive v1.0.230
-  Downloaded axiolid-core v0.3.5
-  Downloaded core_maths v0.1.1
-  Downloaded i_tree v0.18.0
-  Downloaded log v0.4.35
-  Downloaded ryu v1.0.23
-  Downloaded adler2 v2.0.1
-  Downloaded cfg-if v1.0.5
-  Downloaded ifc-material v0.6.4
-  Downloaded ifc-properties v0.10.7
-  Downloaded ifc-step v0.6.5
-  Downloaded minimal-lexical v0.2.1
-  Downloaded miniz_oxide v0.9.1
-  Downloaded serde v1.0.230
-  Downloaded axiolid-topology v0.3.4
-  Downloaded core_detect v1.0.0
-  Downloaded cpufeatures v0.3.2
-  Downloaded digest v0.11.3
-  Downloaded i_tree v0.20.0
-  Downloaded ifc-spatial v0.6.2
-  Downloaded ifc-systems v0.6.2
-  Downloaded memchr v2.8.4
-  Downloaded nom v7.1.3
-  Downloaded num-bigint v0.5.1
-  Downloaded openbim-step v0.11.4
-  Downloaded schemars v1.2.3
-  Downloaded typenum v1.20.1
-  Downloaded web-time v1.1.0
-  Downloaded zmij v1.0.23
-  Downloaded either v1.19.0
-  Downloaded i_key_sort v0.12.0
-  Downloaded i_shape v1.18.0
-  Downloaded i_shape v5.0.0
-  Downloaded ifc-style v0.7.0
-  Downloaded indexmap v2.14.2
-  Downloaded libm v0.2.16
-  Downloaded axiolid-curve-evaluate-contract v0.3.9
-  Downloaded axiolid-mesh-boolean-contract v0.3.5
-  Downloaded axiolid-mesh-section-contract v0.3.9
-  Downloaded axiolid-spatial v0.3.6
-  Downloaded crossbeam-epoch v0.9.21
-  Downloaded crunchy v0.2.4
-  Downloaded hybrid-array v0.4.16
-  Downloaded i_key_sort v0.10.3
-  Downloaded itertools v0.14.0
-  Downloaded serde_json v1.0.157
-  Downloaded virtue v0.0.18
-  Downloaded axiolid-predicates v0.3.5
-  Downloaded crc32fast v1.5.6
-  Downloaded ifc-author v0.4.2
-  Downloaded rayon v1.12.0
-  Downloaded axiolid-mesh v0.3.6
-  Downloaded bytemuck v1.25.2
-  Downloaded getrandom v0.3.4
-  Downloaded getrandom v0.4.4
-  Downloaded ifc-classification v0.5.2
-  Downloaded axiolid-contracts v0.3.7
   Downloaded axiolid-exact v0.1.4
+  Downloaded const-random-macro v0.1.18
+  Downloaded adler2 v2.0.1
+  Downloaded axiolid-exact-compile-contract v0.3.3
+  Downloaded anyhow v1.0.105
+  Downloaded virtue v0.0.18
+  Downloaded axiolid-curve-evaluate-contract v0.3.9
   Downloaded axiolid-exact-arrangement v0.1.2
-  Downloaded ttf-parser v0.25.1
   Downloaded ahash v0.8.17
   Downloaded axiolid-inspect v0.3.10
-  Downloaded bincode v2.0.1
-  Downloaded flate2 v1.1.11
-  Downloaded i_float v5.0.0
-  Downloaded ifc-validate v0.8.2
+  Downloaded crypto-common v0.2.2
+  Downloaded unicode-script v0.5.9
+  Downloaded const-random v0.1.20
+  Downloaded crunchy v0.2.4
+  Downloaded bincode_derive v2.0.1
+  Downloaded dyn-clone v1.0.20
+  Downloaded cfg-if v1.0.5
+  Downloaded axiolid-mesh-compile-contract v0.3.6
+  Downloaded axiolid-profile v0.3.4
+  Downloaded digest v0.11.3
+  Downloaded autocfg v1.5.1
+  Downloaded i_float v1.16.0
+  Downloaded core_maths v0.1.1
+  Downloaded version_check v0.9.5
+  Downloaded i_key_sort v0.12.0
+  Downloaded i_tree v0.18.0
+  Downloaded axiolid-tessellation-contract v0.3.4
+  Downloaded axiolid-mesh-boolean-contract v0.3.5
+  Downloaded crossbeam-deque v0.8.8
+  Downloaded either v1.19.0
+  Downloaded i_tree v0.20.0
+  Downloaded axiolid-linear v0.3.5
+  Downloaded zmij v1.0.23
+  Downloaded axiolid-primitive v0.3.5
+  Downloaded axiolid-spatial v0.3.6
+  Downloaded crossbeam-epoch v0.9.21
+  Downloaded i_key_sort v0.10.3
   Downloaded axiolid-curve v0.3.12
+  Downloaded axiolid-guarantees v0.3.3
+  Downloaded bytemuck v1.25.2
+  Downloaded ifc-author v0.4.2
+  Downloaded axiolid-topology v0.3.4
+  Downloaded block-buffer v0.12.2
+  Downloaded axiolid-brep-audit v0.3.4
+  Downloaded axiolid-core v0.3.5
+  Downloaded axiolid-surface v0.3.6
+  Downloaded const-oid v0.10.3
+  Downloaded cpufeatures v0.3.2
+  Downloaded i_shape v1.18.0
+  Downloaded ifc-classification v0.5.2
+  Downloaded unty v0.0.4
+  Downloaded axiolid-contracts v0.3.7
+  Downloaded axiolid-mesh v0.3.6
+  Downloaded axiolid-mesh-contracts v0.3.3
+  Downloaded axiolid-numeric v0.1.4
+  Downloaded bitflags v2.13.2
+  Downloaded equivalent v1.0.3
+  Downloaded hybrid-array v0.4.16
+  Downloaded i_float v5.0.0
+  Downloaded ifc-occurrence v0.4.0
+  Downloaded axiolid-brep v0.3.7
+  Downloaded axiolid-predicates v0.3.5
+  Downloaded byteorder v1.5.1
+  Downloaded crossbeam-utils v0.8.23
+  Downloaded flate2 v1.1.11
+  Downloaded getrandom v0.4.4
+  Downloaded i_shape v5.0.0
+  Downloaded web-time v1.1.0
+  Downloaded axiolid-model v0.3.19
+  Downloaded core_detect v1.0.0
+  Downloaded crc32fast v1.5.6
+  Downloaded axiolid-mesh-section-contract v0.3.9
+  Downloaded bincode v2.0.1
   Downloaded ifc-georef v0.8.3
-  Downloaded rustybuzz v0.20.1
-  Downloaded axiolid-reference v0.3.19
-  Downloaded axiolid-brep-boolean v0.1.15
-  Downloaded hashbrown v0.17.2
-  Downloaded syn v2.0.119
-  Downloaded axiolid-measure v0.3.15
+  Downloaded axiolid-heal v0.3.4
+  Downloaded getrandom v0.3.4
   Downloaded axiolid-mesh-boolean-boolmesh v0.3.7
-  Downloaded ifc-alignment v0.11.0
-  Downloaded syn v3.0.10
+  Downloaded scopeguard v1.2.0
+  Downloaded axiolid-reference v0.3.19
+  Downloaded hashbrown v0.17.2
+  Downloaded axiolid-brep-boolean v0.1.15
+  Downloaded axiolid-measure v0.3.15
   Downloaded i_overlay v4.5.2
+  Downloaded ifc-alignment v0.11.0
+  Downloaded itoa v1.0.19
   Downloaded zlib-rs v0.6.9
+  Downloaded multiversion_no_op v1.0.0
   Downloaded axiolid-overlay v0.3.22
   Downloaded zerocopy v0.8.66
-  Downloaded axiolid-nurbs v0.3.10
-  Downloaded axiolid-overlay v0.4.2
-  Downloaded i_overlay v9.2.1
   Downloaded axiolid-evaluate v0.3.23
+  Downloaded axiolid-overlay v0.4.2
+  Downloaded axiolid-nurbs v0.3.10
+  Downloaded i_overlay v9.2.1
   Downloaded axiolid-construct v0.3.29
-  Downloaded openbim-ifc v0.42.0
-  Downloaded axiolid-construct v0.4.0
+  Downloaded encoding_rs v0.8.44
   Downloaded glam v0.29.3
+  Downloaded axiolid-construct v0.4.0
   Downloaded earcutr v0.5.0
-  Downloaded libc v0.2.191
   Downloaded glam v0.30.10
-  Downloaded ifc-template-catalog v0.4.5
   Downloaded axiolid-mesh-compile v0.3.50
   Downloaded ifc-geometry v0.34.1
+  Downloaded ref-cast-impl v1.0.27
+  Downloaded ref-cast v1.0.27
+  Downloaded acadrust v0.5.5
+  Downloaded thiserror-impl v2.0.21
+  Downloaded ifc-cost v0.5.2
+  Downloaded schemars_derive v1.2.3
+  Downloaded serde_path_to_error v0.1.20
+  Downloaded thiserror v1.0.69
+  Downloaded thiserror v2.0.21
+  Downloaded num-integer v0.1.47
+  Downloaded simd-adler32 v0.3.10
+  Downloaded thiserror-impl v1.0.69
+  Downloaded simdutf8 v0.1.5
+  Downloaded tiny-keccak v2.0.2
+  Downloaded serde_derive_internals v0.30.0
+  Downloaded memmap2 v0.9.12
+  Downloaded rustversion v1.0.23
+  Downloaded sha2 v0.11.3
+  Downloaded smallvec v1.16.6
+  Downloaded once_cell v1.21.4
+  Downloaded log v0.4.35
+  Downloaded proc-macro2 v1.0.107
+  Downloaded quote v1.0.47
+  Downloaded ryu v1.0.23
+  Downloaded serde_core v1.0.230
+  Downloaded num-traits v0.2.19
+  Downloaded miniz_oxide v0.9.1
+  Downloaded serde_derive v1.0.230
+  Downloaded ifc-step v0.6.5
+  Downloaded minimal-lexical v0.2.1
+  Downloaded rayon-core v1.13.0
+  Downloaded serde v1.0.230
+  Downloaded schemars v1.2.3
+  Downloaded ifc-systems v0.6.2
+  Downloaded ifc-spatial v0.6.2
+  Downloaded num-bigint v0.5.1
+  Downloaded regex-lite v0.1.9
+  Downloaded typenum v1.20.1
+  Downloaded ifc-material v0.6.4
+  Downloaded indexmap v2.14.2
+  Downloaded nom v7.1.3
+  Downloaded memchr v2.8.4
+  Downloaded openbim-step v0.11.4
+  Downloaded ifc-model v0.4.8
+  Downloaded itertools v0.14.0
+  Downloaded rayon v1.12.0
+  Downloaded ifc-validate v0.8.2
+  Downloaded serde_json v1.0.157
+  Downloaded libm v0.2.16
+  Downloaded ifc-schema v0.3.7
+  Downloaded ttf-parser v0.25.1
+  Downloaded ifc-properties v0.10.7
+  Downloaded rustybuzz v0.20.1
+  Downloaded syn v3.0.10
+  Downloaded syn v2.0.119
+  Downloaded openbim-ifc v0.42.0
+  Downloaded libc v0.2.191
+  Downloaded ifc-template-catalog v0.4.5
+  Downloaded ifc-style v0.7.0
 ├── cadbridge v0.1.0 (https://github.com/sikkatu/SikkatuCAD?rev=99ed40f6666bce0a17636f296570ffdef7c1b511#99ed40f6)
 ##[group]Run cargo check -p sikkatu-verify --features cad-lib --locked
 cargo check -p sikkatu-verify --features cad-lib --locked
@@ -311,8 +311,8 @@ env:
   CARGO_TERM_COLOR: always
 ##[endgroup]
    Compiling proc-macro2 v1.0.107
-   Compiling quote v1.0.47
    Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
     Checking glam v0.29.3
    Compiling thiserror v2.0.21
     Checking axiolid-guarantees v0.3.3
@@ -324,29 +324,29 @@ env:
    Compiling num-traits v0.2.19
    Compiling libc v0.2.191
    Compiling serde v1.0.230
+   Compiling getrandom v0.4.4
    Compiling zerocopy v0.8.66
    Compiling version_check v0.9.5
-   Compiling getrandom v0.4.4
-   Compiling ahash v0.8.17
-    Checking num-integer v0.1.47
    Compiling thiserror-impl v2.0.21
    Compiling serde_derive v1.0.230
-    Checking num-bigint v0.5.1
+   Compiling ahash v0.8.17
     Checking axiolid-core v0.3.5
+    Checking num-integer v0.1.47
     Checking axiolid-linear v0.3.5
     Checking axiolid-curve v0.3.12
-    Checking axiolid-surface v0.3.6
     Checking axiolid-mesh v0.3.6
-    Checking axiolid-contracts v0.3.7
     Checking axiolid-topology v0.3.4
+    Checking axiolid-surface v0.3.6
+    Checking num-bigint v0.5.1
+    Checking axiolid-contracts v0.3.7
     Checking once_cell v1.21.4
-    Checking axiolid-exact v0.1.4
     Checking i_float v1.16.0
     Checking i_shape v1.18.0
     Checking axiolid-curve-evaluate-contract v0.3.9
+    Checking axiolid-exact v0.1.4
     Checking axiolid-predicates v0.3.5
-    Checking i_tree v0.18.0
    Compiling virtue v0.0.18
+    Checking i_tree v0.18.0
     Checking i_key_sort v0.10.3
     Checking i_overlay v4.5.2
    Compiling bincode_derive v2.0.1
@@ -356,79 +356,80 @@ env:
     Checking bincode v2.0.1
     Checking axiolid-exact-arrangement v0.1.2
     Checking axiolid-primitive v0.3.5
+    Checking axiolid-overlay v0.4.2
     Checking axiolid-profile v0.3.4
     Checking axiolid-model v0.3.19
-    Checking axiolid-overlay v0.4.2
     Checking axiolid-mesh-contracts v0.3.3
    Compiling rustversion v1.0.23
     Checking memchr v2.8.4
     Checking axiolid-spatial v0.3.6
-    Checking axiolid-mesh-boolean-contract v0.3.5
-    Checking axiolid-numeric v0.1.4
-    Checking axiolid-nurbs v0.3.10
-   Compiling encoding_rs v0.8.44
-    Checking axiolid-mesh-section-contract v0.3.9
     Checking ifc-model v0.4.8
     Checking ifc-schema v0.3.7
-    Checking axiolid-measure v0.3.15
+    Checking axiolid-mesh-boolean-contract v0.3.5
+    Checking axiolid-numeric v0.1.4
+   Compiling encoding_rs v0.8.44
+    Checking axiolid-mesh-section-contract v0.3.9
     Checking itoa v1.0.19
+    Checking axiolid-measure v0.3.15
     Checking typenum v1.20.1
+    Checking axiolid-nurbs v0.3.10
    Compiling zmij v1.0.23
    Compiling crossbeam-utils v0.8.23
     Checking axiolid-brep-audit v0.3.4
     Checking axiolid-tessellation-contract v0.3.4
     Checking i_float v5.0.0
-    Checking axiolid-reference v0.3.19
     Checking scopeguard v1.2.0
-   Compiling multiversion_no_op v1.0.0
-    Checking hybrid-array v0.4.16
     Checking simdutf8 v0.1.5
+    Checking hybrid-array v0.4.16
+    Checking axiolid-reference v0.3.19
+   Compiling multiversion_no_op v1.0.0
     Checking core_detect v1.0.0
    Compiling serde_json v1.0.157
    Compiling crossbeam-epoch v0.9.21
-    Checking i_shape v5.0.0
     Checking axiolid-heal v0.3.4
+    Checking i_shape v5.0.0
+   Compiling cpufeatures v0.3.2
    Compiling crossbeam-deque v0.8.8
     Checking i_tree v0.20.0
     Checking i_key_sort v0.12.0
    Compiling ref-cast v1.0.27
-   Compiling cpufeatures v0.3.2
     Checking i_overlay v9.2.1
+    Checking axiolid-inspect v0.3.10
     Checking axiolid-construct v0.4.0
     Checking axiolid-brep-boolean v0.1.15
-    Checking axiolid-inspect v0.3.10
     Checking block-buffer v0.12.2
     Checking crypto-common v0.2.2
     Checking axiolid-exact-compile-contract v0.3.3
     Checking axiolid-mesh-compile-contract v0.3.6
     Checking axiolid-overlay v0.3.22
-   Compiling ref-cast-impl v1.0.27
     Checking memmap2 v0.9.12
+   Compiling ref-cast-impl v1.0.27
    Compiling serde_derive_internals v0.30.0
     Checking const-oid v0.10.3
    Compiling crc32fast v1.5.6
    Compiling getrandom v0.3.4
     Checking glam v0.30.10
-    Checking either v1.19.0
     Checking ryu v1.0.23
    Compiling rayon-core v1.13.0
+    Checking either v1.19.0
+    Checking axiolid-mesh-compile v0.3.50
    Compiling schemars_derive v1.2.3
     Checking axiolid-construct v0.3.29
-    Checking axiolid-mesh-compile v0.3.50
     Checking digest v0.11.3
     Checking openbim-step v0.11.4
     Checking ifc-alignment v0.11.0
    Compiling syn v2.0.119
+   Compiling anyhow v1.0.105
     Checking dyn-clone v1.0.20
     Checking simd-adler32 v0.3.10
     Checking adler2 v2.0.1
-   Compiling anyhow v1.0.105
    Compiling thiserror v1.0.69
     Checking miniz_oxide v0.9.1
     Checking schemars v1.2.3
-    Checking sha2 v0.11.3
     Checking ifc-step v0.6.5
+    Checking sha2 v0.11.3
     Checking sikkatu-geom v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-geom)
+    Checking serde_path_to_error v0.1.20
     Checking ifc-author v0.4.2
     Checking ifc-material v0.6.4
     Checking ifc-spatial v0.6.2
@@ -438,39 +439,38 @@ env:
     Checking axiolid-mesh-boolean-boolmesh v0.3.7
     Checking ifc-occurrence v0.4.0
     Checking ifc-validate v0.8.2
-    Checking serde_path_to_error v0.1.20
     Checking bitflags v2.13.2
+    Checking ifc-geometry v0.34.1
     Checking core_maths v0.1.1
     Checking minimal-lexical v0.2.1
     Checking hashbrown v0.17.2
-    Checking ifc-geometry v0.34.1
     Checking equivalent v1.0.3
     Checking regex-lite v0.1.9
     Checking nom v7.1.3
-    Checking sikkatu-model v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-model)
     Checking indexmap v2.14.2
     Checking ttf-parser v0.25.1
-    Checking rayon v1.12.0
+    Checking sikkatu-model v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-model)
     Checking flate2 v1.1.11
+    Checking rayon v1.12.0
     Checking itertools v0.14.0
     Checking unicode-bidi-mirroring v0.4.0
+    Checking byteorder v1.5.1
     Checking unicode-script v0.5.9
+    Checking openbim-ifc v0.42.0
     Checking web-time v1.1.0
     Checking smallvec v1.16.6
     Checking log v0.4.35
-    Checking openbim-ifc v0.42.0
     Checking bytemuck v1.25.2
-    Checking byteorder v1.5.1
     Checking unicode-properties v0.1.5
     Checking unicode-ccc v0.4.0
+    Checking acadrust v0.5.5
     Checking rustybuzz v0.20.1
     Checking earcutr v0.5.0
-    Checking acadrust v0.5.5
     Checking sikkatu-norms v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-norms)
     Checking sikkatu-ifc v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-ifc)
     Checking cadbridge v0.1.0 (https://github.com/sikkatu/SikkatuCAD?rev=99ed40f6666bce0a17636f296570ffdef7c1b511#99ed40f6)
     Checking sikkatu-verify v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-verify)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 54.90s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 38.19s
 ##[group]Run cargo clippy -p sikkatu-verify --features cad-lib --all-targets --locked -- -D warnings
 cargo clippy -p sikkatu-verify --features cad-lib --all-targets --locked -- -D warnings
 shell: /usr/bin/bash -e {0}
@@ -478,25 +478,25 @@ env:
   CARGO_TERM_COLOR: always
 ##[endgroup]
  Downloading crates ...
-  Downloaded fastrand v2.5.0
   Downloaded errno v0.3.15
   Downloaded tempfile v3.27.0
+  Downloaded fastrand v2.5.0
   Downloaded rustix v1.1.6
   Downloaded linux-raw-sys v0.12.1
     Checking bitflags v2.13.2
     Checking sikkatu-geom v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-geom)
    Compiling rustix v1.1.6
     Checking linux-raw-sys v0.12.1
-    Checking acadrust v0.5.5
-    Checking sikkatu-model v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-model)
     Checking rustybuzz v0.20.1
+    Checking sikkatu-model v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-model)
+    Checking acadrust v0.5.5
     Checking fastrand v2.5.0
     Checking tempfile v3.27.0
-    Checking sikkatu-norms v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-norms)
     Checking sikkatu-ifc v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-ifc)
+    Checking sikkatu-norms v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-norms)
     Checking cadbridge v0.1.0 (https://github.com/sikkatu/SikkatuCAD?rev=99ed40f6666bce0a17636f296570ffdef7c1b511#99ed40f6)
     Checking sikkatu-verify v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-verify)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 32.82s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 21.04s
 ##[group]Run cargo test -p sikkatu-verify --features cad-lib --locked cad_
 cargo test -p sikkatu-verify --features cad-lib --locked cad_
 shell: /usr/bin/bash -e {0}
@@ -527,16 +527,16 @@ env:
    Compiling axiolid-core v0.3.5
    Compiling axiolid-contracts v0.3.7
    Compiling axiolid-linear v0.3.5
-   Compiling axiolid-curve v0.3.12
    Compiling axiolid-mesh v0.3.6
+   Compiling axiolid-curve v0.3.12
    Compiling axiolid-surface v0.3.6
    Compiling axiolid-topology v0.3.4
    Compiling ahash v0.8.17
    Compiling axiolid-exact v0.1.4
    Compiling axiolid-curve-evaluate-contract v0.3.9
    Compiling axiolid-predicates v0.3.5
-   Compiling axiolid-evaluate v0.3.23
    Compiling axiolid-brep v0.3.7
+   Compiling axiolid-evaluate v0.3.23
    Compiling axiolid-exact-arrangement v0.1.2
    Compiling ifc-model v0.4.8
    Compiling axiolid-primitive v0.3.5
@@ -567,12 +567,12 @@ env:
    Compiling crossbeam-utils v0.8.23
    Compiling zmij v1.0.23
    Compiling axiolid-heal v0.3.4
-   Compiling i_key_sort v0.12.0
    Compiling i_tree v0.20.0
+   Compiling i_key_sort v0.12.0
    Compiling i_overlay v9.2.1
    Compiling axiolid-inspect v0.3.10
-   Compiling crossbeam-epoch v0.9.21
    Compiling serde_json v1.0.157
+   Compiling crossbeam-epoch v0.9.21
    Compiling axiolid-construct v0.4.0
    Compiling axiolid-brep-boolean v0.1.15
    Compiling block-buffer v0.12.2
@@ -582,10 +582,10 @@ env:
    Compiling axiolid-overlay v0.3.22
    Compiling bitflags v2.13.2
    Compiling memmap2 v0.9.12
-   Compiling const-oid v0.10.3
-   Compiling ryu v1.0.23
-   Compiling glam v0.30.10
    Compiling either v1.19.0
+   Compiling ryu v1.0.23
+   Compiling const-oid v0.10.3
+   Compiling glam v0.30.10
    Compiling digest v0.11.3
    Compiling ref-cast v1.0.27
    Compiling crossbeam-deque v0.8.8
@@ -630,6 +630,7 @@ env:
    Compiling thiserror v1.0.69
    Compiling anyhow v1.0.105
    Compiling itertools v0.14.0
+   Compiling smallvec v1.16.6
    Compiling log v0.4.35
    Compiling bytemuck v1.25.2
    Compiling unicode-properties v0.1.5
@@ -638,25 +639,24 @@ env:
    Compiling unicode-bidi-mirroring v0.4.0
    Compiling unicode-script v0.5.9
    Compiling web-time v1.1.0
-   Compiling smallvec v1.16.6
-   Compiling rustybuzz v0.20.1
    Compiling acadrust v0.5.5
+   Compiling rustybuzz v0.20.1
    Compiling earcutr v0.5.0
    Compiling linux-raw-sys v0.12.1
-   Compiling sikkatu-norms v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-norms)
-   Compiling sikkatu-ifc v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-ifc)
    Compiling rustix v1.1.6
+   Compiling sikkatu-ifc v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-ifc)
+   Compiling sikkatu-norms v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-norms)
    Compiling fastrand v2.5.0
    Compiling tempfile v3.27.0
    Compiling cadbridge v0.1.0 (https://github.com/sikkatu/SikkatuCAD?rev=99ed40f6666bce0a17636f296570ffdef7c1b511#99ed40f6)
    Compiling sikkatu-verify v0.0.0 (/home/runner/work/SIKKATU/SIKKATU/sikkatu-verify)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 2m 06s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 29s
      Running unittests src/lib.rs (target/debug/deps/sikkatu_verify-53232cfd549f8069)
 
 running 0 tests
 
-     Running tests/bad_fixtures.rs (target/debug/deps/bad_fixtures-224ec940f27a9c9b)
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 34 filtered out; finished in 0.00s
+     Running tests/bad_fixtures.rs (target/debug/deps/bad_fixtures-224ec940f27a9c9b)
 
 
 running 0 tests
@@ -670,7 +670,7 @@ test cad_lib_guide ... ok
 test cad_lib_mesh_report_equals_the_records ... ok
 test cad_lib_health ... ok
 
-test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.98s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.50s
 
      Running tests/cad_view.rs (target/debug/deps/cad_view-22f08e7d29828c10)
 
@@ -683,7 +683,7 @@ test cad_view_through_cadtool ... ok
 test cad_view_a_failed_product_is_ifc_mesh_failed ... ok
 test cad_view_clean_records_give_nothing ... ok
 
-test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.63s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.34s
 
      Running tests/gates.rs (target/debug/deps/gates-8d61505d262b11b7)
 
@@ -700,7 +700,7 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; fini
 Post job cleanup.
 [command]/usr/bin/git version
 git version 2.56.1
-Temporarily overriding HOME='/home/runner/work/_temp/c10df89d-f81e-4c8e-943b-bcef997a9792' before making global git config changes
+Temporarily overriding HOME='/home/runner/work/_temp/48c607f0-523a-4438-af7f-fd3f098a4f98' before making global git config changes
 Adding repository directory to the temporary git global config as a safe directory
 [command]/usr/bin/git config --global --add safe.directory /home/runner/work/SIKKATU/SIKKATU
 [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand

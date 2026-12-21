@@ -4,8 +4,8 @@ Hosted Compute Agent
 Version: 20261207.648
 Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
 Build Date: 2026-12-07T12:11:09Z
-Worker ID: {0f3f6b1f-7787-4c58-9c7f-61f4d0dc8888}
-Region: southcentralus
+Worker ID: {73152d83-862b-498b-98ab-a84821a41325}
+Region: eastus
 Cloud: Azure
 ##[endgroup]
 ##[group]Operating System
@@ -56,7 +56,7 @@ Working directory is '/home/runner/work/SIKKATU/SIKKATU'
 [command]/usr/bin/git version
 git version 2.56.1
 ##[endgroup]
-Temporarily overriding HOME='/home/runner/work/_temp/57e02cc3-cf3d-4cee-a390-32134944d5fb' before making global git config changes
+Temporarily overriding HOME='/home/runner/work/_temp/ae4ae729-a452-46b3-a140-3989350511fd' before making global git config changes
 Adding repository directory to the temporary git global config as a safe directory
 [command]/usr/bin/git config --global --add safe.directory /home/runner/work/SIKKATU/SIKKATU
 Deleting the contents of '/home/runner/work/SIKKATU/SIKKATU'
@@ -91,9 +91,9 @@ Initialized empty Git repository in /home/runner/work/SIKKATU/SIKKATU/.git/
 [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
 ##[endgroup]
 ##[group]Fetching the repository
-[command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +12785d50be61d2355a47ce8609337105abc5dc27:refs/remotes/origin/main
+[command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +13b26fd92a0dfd5577542c5250721e5c323c08aa:refs/remotes/origin/main
 From https://github.com/sikkatu/SIKKATU
- * [new ref]         12785d50be61d2355a47ce8609337105abc5dc27 -> origin/main
+ * [new ref]         13b26fd92a0dfd5577542c5250721e5c323c08aa -> origin/main
 ##[endgroup]
 ##[group]Determining the checkout info
 ##[endgroup]
@@ -105,7 +105,7 @@ Switched to a new branch 'main'
 branch 'main' set up to track 'origin/main'.
 ##[endgroup]
 [command]/usr/bin/git log -1 --format=%H
-12785d50be61d2355a47ce8609337105abc5dc27
+13b26fd92a0dfd5577542c5250721e5c323c08aa
 ##[group]Run rustup toolchain install
 rustup toolchain install
 shell: /usr/bin/bash -e {0}
@@ -125,284 +125,284 @@ env:
 ##[endgroup]
     Updating crates.io index
  Downloading crates ...
-  Downloaded adler2 v2.0.1
-  Downloaded alloc-no-stdlib v3.0.0
-  Downloaded alloc-stdlib v0.3.0
-  Downloaded aes v0.9.4
-  Downloaded aho-corasick v1.1.5
-  Downloaded crossbeam-epoch v0.9.21
-  Downloaded rustc-hash v2.1.4
-  Downloaded rustversion v1.0.23
-  Downloaded anstyle-query v1.1.6
-  Downloaded autocfg v1.5.2
-  Downloaded constant_time_eq v0.6.2
-  Downloaded anstream v1.0.1
-  Downloaded bytemuck_derive v1.12.1
-  Downloaded anstyle-parse v1.0.1
-  Downloaded arrayvec v0.7.9
-  Downloaded atoi_simd v0.18.1
-  Downloaded byteorder v1.5.1
-  Downloaded block-padding v0.4.2
-  Downloaded crypto-common v0.2.2
-  Downloaded inout v0.2.6
-  Downloaded block-buffer v0.12.2
-  Downloaded byteorder-lite v0.1.0
-  Downloaded colorchoice v1.0.6
-  Downloaded document-features v0.2.12
-  Downloaded arrayref v0.3.9
   Downloaded cpubits v0.1.1
-  Downloaded equivalent v1.0.3
-  Downloaded itoa v1.0.19
-  Downloaded scopeguard v1.2.0
-  Downloaded debug_unsafe v0.1.4
-  Downloaded multiversion_no_op v1.0.0
-  Downloaded env_filter v2.1.0
-  Downloaded is_terminal_polyfill v1.70.2
-  Downloaded hayro-ccitt v0.4.0
-  Downloaded cfg-if v1.0.5
-  Downloaded phf v0.14.0
-  Downloaded cbc v0.2.1
-  Downloaded cipher v0.5.2
-  Downloaded anstyle v1.0.15
-  Downloaded euclid v0.22.14
+  Downloaded block-padding v0.4.2
   Downloaded fastrand v2.5.0
-  Downloaded base64 v0.23.1
-  Downloaded serde v1.0.230
-  Downloaded either v1.19.0
   Downloaded fdeflate v0.3.7
-  Downloaded font-types v0.11.3
-  Downloaded md-5 v0.11.0
-  Downloaded cpufeatures v0.3.2
-  Downloaded env_logger v0.11.13
-  Downloaded phf_generator v0.14.0
-  Downloaded digest v0.11.3
-  Downloaded strict-num v0.1.1
-  Downloaded zeroize_derive v1.5.0
-  Downloaded core_detect v1.0.0
-  Downloaded memmap2 v0.9.12
-  Downloaded once_cell v1.21.4
-  Downloaded phf_shared v0.14.0
-  Downloaded polycool v0.4.0
-  Downloaded crossbeam-deque v0.8.8
-  Downloaded fast-float2 v0.2.4
-  Downloaded fax v0.2.7
-  Downloaded fax v0.3.0
-  Downloaded fontconfig-parser v0.5.9
-  Downloaded hybrid-array v0.4.16
-  Downloaded iana-time-zone v0.1.65
-  Downloaded phf_macros v0.14.0
-  Downloaded font-types v0.12.7
-  Downloaded qcms v0.3.0
-  Downloaded bitflags v2.13.2
-  Downloaded bytemuck v1.25.2
-  Downloaded const-oid v0.10.3
-  Downloaded crossbeam-utils v0.8.23
-  Downloaded getrandom v0.4.4
-  Downloaded litrs v1.1.0
   Downloaded log v0.4.35
-  Downloaded num-traits v0.2.19
-  Downloaded bytes v1.12.2
-  Downloaded hayro-jbig2 v0.3.1
-  Downloaded miniz_oxide v0.8.9
-  Downloaded miniz_oxide v0.9.1
-  Downloaded proc-macro2 v1.0.107
+  Downloaded memmap2 v0.9.12
   Downloaded crc32fast v1.5.6
-  Downloaded half v2.7.1
-  Downloaded tiny-skia-path v0.12.0
-  Downloaded utf8parse v0.2.2
-  Downloaded flate2 v1.1.11
-  Downloaded hayro-jpeg2000 v0.4.1
-  Downloaded rayon-core v1.13.0
-  Downloaded version_check v0.9.5
-  Downloaded bumpalo v3.20.4
-  Downloaded memchr v2.8.4
-  Downloaded indexmap v2.15.0
-  Downloaded jiff-core v1.1.1
-  Downloaded png v0.18.1
-  Downloaded unicode-linebreak v0.1.5
-  Downloaded fontdb v0.24.0
-  Downloaded fast_image_resize v6.2.0
-  Downloaded hashbrown v0.17.2
-  Downloaded nom v8.0.0
-  Downloaded moxcms v0.8.2
-  Downloaded zmij v1.0.23
+  Downloaded aes v0.9.4
+  Downloaded anstream v1.0.1
+  Downloaded arrayref v0.3.9
+  Downloaded atoi_simd v0.18.1
+  Downloaded bytemuck v1.25.2
+  Downloaded arrayvec v0.7.9
+  Downloaded alloc-no-stdlib v3.0.0
+  Downloaded aho-corasick v1.1.5
+  Downloaded autocfg v1.5.2
+  Downloaded anstyle-query v1.1.6
+  Downloaded thiserror v2.0.21
+  Downloaded adler2 v2.0.1
+  Downloaded base64 v0.23.1
   Downloaded chrono v0.4.46
+  Downloaded euclid v0.22.14
+  Downloaded qcms v0.3.0
+  Downloaded stringprep v0.1.5
+  Downloaded uuid v1.29.3
+  Downloaded alloc-stdlib v0.3.0
+  Downloaded bumpalo v3.20.4
+  Downloaded block-buffer v0.12.2
+  Downloaded crossbeam-epoch v0.9.21
+  Downloaded litrs v1.1.0
+  Downloaded hayro-ccitt v0.4.0
+  Downloaded document-features v0.2.12
+  Downloaded phf_macros v0.14.0
+  Downloaded brotli v9.1.5
+  Downloaded anstyle v1.0.15
+  Downloaded regex v1.13.2
+  Downloaded crossbeam-utils v0.8.23
+  Downloaded colorchoice v1.0.6
+  Downloaded env_logger v0.11.13
+  Downloaded hayro-jbig2 v0.3.1
   Downloaded kurbo v0.13.1
-  Downloaded rayon v1.12.0
-  Downloaded brotli-decompressor v6.4.2
-  Downloaded image v0.25.10
-  Downloaded harfrust v0.13.3
-  Downloaded encoding_rs v0.8.44
-  Downloaded siphasher v1.0.5
-  Downloaded quote v1.0.47
+  Downloaded flate2 v1.1.11
+  Downloaded crossbeam-deque v0.8.8
+  Downloaded equivalent v1.0.3
+  Downloaded bitflags v2.13.2
+  Downloaded byteorder v1.5.1
+  Downloaded cipher v0.5.2
+  Downloaded debug_unsafe v0.1.4
+  Downloaded hayro-jpeg2000 v0.4.1
+  Downloaded byteorder-lite v0.1.0
   Downloaded quick-error v2.0.1
+  Downloaded zeroize_derive v1.5.0
+  Downloaded constant_time_eq v0.6.2
+  Downloaded fax v0.2.7
+  Downloaded font-types v0.11.3
+  Downloaded hybrid-array v0.4.16
+  Downloaded rayon-core v1.13.0
+  Downloaded cbc v0.2.1
+  Downloaded md-5 v0.11.0
+  Downloaded inout v0.2.6
+  Downloaded rayon v1.12.0
+  Downloaded anstyle-parse v1.0.1
+  Downloaded is_terminal_polyfill v1.70.2
+  Downloaded phf_shared v0.14.0
+  Downloaded crypto-common v0.2.2
+  Downloaded proc-macro2 v1.0.107
+  Downloaded half v2.7.1
+  Downloaded num-traits v0.2.19
+  Downloaded phf_generator v0.14.0
+  Downloaded bytes v1.12.2
+  Downloaded thiserror-impl v2.0.21
+  Downloaded phf v0.14.0
+  Downloaded smallvec v1.16.6
+  Downloaded weezl v0.2.1
+  Downloaded zerocopy-derive v0.8.66
+  Downloaded cfg-if v1.0.5
+  Downloaded unicode-ident v1.0.27
+  Downloaded either v1.19.0
+  Downloaded iana-time-zone v0.1.65
+  Downloaded multiversion_no_op v1.0.0
+  Downloaded rustc-hash v2.1.4
+  Downloaded unicode-properties v0.1.5
+  Downloaded simdutf8 v0.1.5
+  Downloaded strict-num v0.1.1
+  Downloaded utf8parse v0.2.2
+  Downloaded core_detect v1.0.0
+  Downloaded cpufeatures v0.3.2
+  Downloaded digest v0.11.3
+  Downloaded env_filter v2.1.0
+  Downloaded itoa v1.0.19
+  Downloaded quote v1.0.47
+  Downloaded rustversion v1.0.23
+  Downloaded read-fonts v0.43.3
+  Downloaded tiny-skia-path v0.12.0
+  Downloaded fontconfig-parser v0.5.9
+  Downloaded miniz_oxide v0.9.1
+  Downloaded moxcms v0.8.2
+  Downloaded office_oxide v0.1.17
+  Downloaded polycool v0.4.0
+  Downloaded quick-xml v0.42.0
+  Downloaded simd-adler32 v0.3.10
+  Downloaded zune-jpeg v0.5.15
+  Downloaded bytemuck_derive v1.12.1
+  Downloaded const-oid v0.10.3
+  Downloaded fax v0.3.0
+  Downloaded fontdb v0.24.0
+  Downloaded getrandom v0.4.4
+  Downloaded jiff-core v1.1.1
+  Downloaded miniz_oxide v0.8.9
+  Downloaded once_cell v1.21.4
+  Downloaded scopeguard v1.2.0
+  Downloaded fast-float2 v0.2.4
+  Downloaded font-types v0.12.7
+  Downloaded zerocopy v0.8.66
+  Downloaded zmij v1.0.23
+  Downloaded memchr v2.8.4
+  Downloaded png v0.18.1
+  Downloaded syn v2.0.119
+  Downloaded unicode-linebreak v0.1.5
+  Downloaded write-fonts v0.48.1
+  Downloaded fast_image_resize v6.2.0
+  Downloaded indexmap v2.15.0
+  Downloaded read-fonts v0.39.2
+  Downloaded regex-automata v0.4.19
+  Downloaded syn v3.0.10
+  Downloaded taffy v0.14.0
+  Downloaded nom v8.0.0
+  Downloaded hashbrown v0.17.2
+  Downloaded pxfm v0.2.2
+  Downloaded image v0.25.10
+  Downloaded typed-path v0.13.0
   Downloaded zune-core v0.5.4
+  Downloaded harfrust v0.13.3
+  Downloaded tiny-skia v0.12.0
+  Downloaded version_check v0.9.5
+  Downloaded brotli-decompressor v6.4.2
+  Downloaded encoding_rs v0.8.44
+  Downloaded ttf-parser v0.25.1
+  Downloaded roxmltree v0.21.3
+  Downloaded serde v1.0.230
+  Downloaded skrifa v0.42.1
   Downloaded jiff v1.1.1
   Downloaded jpeg-decoder v0.3.2
-  Downloaded thiserror-impl v2.0.21
-  Downloaded zeroize v1.9.2
-  Downloaded brotli v9.1.5
-  Downloaded thiserror v2.0.21
   Downloaded libc v0.2.191
-  Downloaded office_oxide v0.1.17
-  Downloaded simd-adler32 v0.3.10
-  Downloaded simdutf8 v0.1.5
-  Downloaded unicode-ident v1.0.27
-  Downloaded subsetter v0.2.6
-  Downloaded smallvec v1.16.6
-  Downloaded unicode-properties v0.1.5
-  Downloaded sha2 v0.11.3
-  Downloaded stringprep v0.1.5
-  Downloaded weezl v0.1.12
-  Downloaded roxmltree v0.21.3
-  Downloaded serde_derive v1.0.230
-  Downloaded unicode-bidi v0.3.18
-  Downloaded serde_core v1.0.230
-  Downloaded weezl v0.2.1
-  Downloaded tinyvec v1.13.3
-  Downloaded uuid v1.29.3
-  Downloaded zopfli v0.8.4
-  Downloaded zune-jpeg v0.5.15
-  Downloaded tiff v0.11.3
-  Downloaded typenum v1.20.1
-  Downloaded unicode-normalization v0.1.26
-  Downloaded slotmap v1.1.1
-  Downloaded typed-path v0.13.0
-  Downloaded zerocopy-derive v0.8.66
-  Downloaded regex v1.13.2
   Downloaded serde_json v1.0.157
-  Downloaded zlib-rs v0.6.9
-  Downloaded ttf-parser v0.25.1
-  Downloaded quick-xml v0.42.0
-  Downloaded taffy v0.14.0
-  Downloaded tiny-skia v0.12.0
-  Downloaded write-fonts v0.48.1
-  Downloaded zip v9.9.0
-  Downloaded skrifa v0.42.1
-  Downloaded syn v2.0.119
-  Downloaded syn v3.0.10
+  Downloaded serde_core v1.0.230
+  Downloaded unicode-normalization v0.1.26
+  Downloaded zeroize v1.9.2
   Downloaded regex-syntax v0.8.12
-  Downloaded zerocopy v0.8.66
+  Downloaded siphasher v1.0.5
+  Downloaded zlib-rs v0.6.9
+  Downloaded zopfli v0.8.4
+  Downloaded sha2 v0.11.3
+  Downloaded subsetter v0.2.6
+  Downloaded tinyvec v1.13.3
+  Downloaded weezl v0.1.12
+  Downloaded slotmap v1.1.1
+  Downloaded tiff v0.11.3
+  Downloaded unicode-bidi v0.3.18
+  Downloaded serde_derive v1.0.230
+  Downloaded typenum v1.20.1
   Downloaded pdf_oxide v0.3.78
-  Downloaded read-fonts v0.39.2
-  Downloaded read-fonts v0.43.3
-  Downloaded regex-automata v0.4.19
-  Downloaded pxfm v0.2.2
+  Downloaded zip v9.9.0
    Compiling proc-macro2 v1.0.107
    Compiling quote v1.0.47
    Compiling unicode-ident v1.0.27
    Compiling cfg-if v1.0.5
    Compiling memchr v2.8.4
+   Compiling simd-adler32 v0.3.10
    Compiling rustversion v1.0.23
    Compiling typenum v1.20.1
-   Compiling simd-adler32 v0.3.10
    Compiling crc32fast v1.5.6
+   Compiling adler2 v2.0.1
+   Compiling log v0.4.35
    Compiling syn v3.0.10
    Compiling syn v2.0.119
    Compiling hybrid-array v0.4.16
-   Compiling adler2 v2.0.1
-   Compiling log v0.4.35
    Compiling libc v0.2.191
    Compiling miniz_oxide v0.9.1
    Compiling zlib-rs v0.6.9
    Compiling bytemuck_derive v1.12.1
-   Compiling crossbeam-utils v0.8.23
    Compiling autocfg v1.5.2
+   Compiling crossbeam-utils v0.8.23
    Compiling num-traits v0.2.19
-   Compiling bytemuck v1.25.2
    Compiling crypto-common v0.2.2
+   Compiling bytemuck v1.25.2
    Compiling flate2 v1.1.11
    Compiling serde_core v1.0.230
-   Compiling arrayvec v0.7.9
    Compiling crossbeam-epoch v0.9.21
-   Compiling zerocopy v0.8.66
+   Compiling arrayvec v0.7.9
+   Compiling hashbrown v0.17.2
+   Compiling equivalent v1.0.3
    Compiling crossbeam-deque v0.8.8
    Compiling smallvec v1.16.6
+   Compiling zerocopy v0.8.66
    Compiling getrandom v0.4.4
-   Compiling hashbrown v0.17.2
    Compiling version_check v0.9.5
-   Compiling equivalent v1.0.3
-   Compiling slotmap v1.1.1
    Compiling indexmap v2.15.0
+   Compiling slotmap v1.1.1
    Compiling zerocopy-derive v0.8.66
    Compiling font-types v0.11.3
-   Compiling constant_time_eq v0.6.2
    Compiling block-padding v0.4.2
+   Compiling constant_time_eq v0.6.2
    Compiling aho-corasick v1.1.5
    Compiling bitflags v2.13.2
+   Compiling serde v1.0.230
+   Compiling siphasher v1.0.5
+   Compiling thiserror v2.0.21
+   Compiling regex-syntax v0.8.12
+   Compiling cpufeatures v0.3.2
    Compiling rayon-core v1.13.0
    Compiling zmij v1.0.23
-   Compiling thiserror v2.0.21
-   Compiling serde v1.0.230
-   Compiling regex-syntax v0.8.12
-   Compiling siphasher v1.0.5
-   Compiling cpufeatures v0.3.2
    Compiling phf_shared v0.14.0
-   Compiling inout v0.2.6
    Compiling read-fonts v0.39.2
    Compiling regex-automata v0.4.19
+   Compiling inout v0.2.6
    Compiling polycool v0.4.0
    Compiling zeroize_derive v1.5.0
    Compiling thiserror-impl v2.0.21
    Compiling serde_derive v1.0.230
-   Compiling encoding_rs v0.8.44
-   Compiling miniz_oxide v0.8.9
    Compiling block-buffer v0.12.2
+   Compiling miniz_oxide v0.8.9
+   Compiling encoding_rs v0.8.44
    Compiling fdeflate v0.3.7
-   Compiling tinyvec v1.13.3
-   Compiling utf8parse v0.2.2
-   Compiling alloc-no-stdlib v3.0.0
-   Compiling bumpalo v3.20.4
-   Compiling zune-core v0.5.4
    Compiling serde_json v1.0.157
+   Compiling tinyvec v1.13.3
+   Compiling alloc-no-stdlib v3.0.0
+   Compiling utf8parse v0.2.2
    Compiling const-oid v0.10.3
    Compiling fastrand v2.5.0
-   Compiling phf_generator v0.14.0
-   Compiling digest v0.11.3
+   Compiling zune-core v0.5.4
+   Compiling bumpalo v3.20.4
    Compiling zune-jpeg v0.5.15
    Compiling zopfli v0.8.4
-   Compiling alloc-stdlib v0.3.0
+   Compiling phf_generator v0.14.0
+   Compiling digest v0.11.3
    Compiling anstyle-parse v1.0.1
+   Compiling alloc-stdlib v0.3.0
    Compiling png v0.18.1
    Compiling regex v1.13.2
    Compiling zeroize v1.9.2
    Compiling kurbo v0.13.1
-   Compiling half v2.7.1
    Compiling cipher v0.5.2
+   Compiling half v2.7.1
    Compiling font-types v0.12.7
    Compiling roxmltree v0.21.3
-   Compiling jiff-core v1.1.1
-   Compiling arrayref v0.3.9
-   Compiling strict-num v0.1.1
-   Compiling fax v0.2.7
-   Compiling core_detect v1.0.0
-   Compiling simdutf8 v0.1.5
-   Compiling multiversion_no_op v1.0.0
-   Compiling litrs v1.1.0
-   Compiling is_terminal_polyfill v1.70.2
-   Compiling pxfm v0.2.2
+   Compiling once_cell v1.21.4
    Compiling typed-path v0.13.0
+   Compiling jiff-core v1.1.1
+   Compiling either v1.19.0
+   Compiling core_detect v1.0.0
+   Compiling anstyle v1.0.15
+   Compiling simdutf8 v0.1.5
+   Compiling itoa v1.0.19
+   Compiling multiversion_no_op v1.0.0
+   Compiling debug_unsafe v0.1.4
+   Compiling arrayref v0.3.9
+   Compiling litrs v1.1.0
+   Compiling fax v0.2.7
+   Compiling is_terminal_polyfill v1.70.2
+   Compiling strict-num v0.1.1
+   Compiling pxfm v0.2.2
    Compiling colorchoice v1.0.6
    Compiling weezl v0.1.12
-   Compiling anstyle v1.0.15
    Compiling anstyle-query v1.1.6
    Compiling quick-error v2.0.1
-   Compiling either v1.19.0
-   Compiling itoa v1.0.19
    Compiling scopeguard v1.2.0
-   Compiling debug_unsafe v0.1.4
-   Compiling once_cell v1.21.4
-   Compiling atoi_simd v0.18.1
-   Compiling read-fonts v0.43.3
-   Compiling rayon v1.12.0
-   Compiling anstream v1.0.1
    Compiling tiff v0.11.3
-   Compiling moxcms v0.8.2
-   Compiling zip v9.9.0
+   Compiling anstream v1.0.1
    Compiling document-features v0.2.12
-   Compiling jiff v1.1.1
+   Compiling moxcms v0.8.2
    Compiling tiny-skia-path v0.12.0
+   Compiling atoi_simd v0.18.1
+   Compiling rayon v1.12.0
+   Compiling jiff v1.1.1
+   Compiling zip v9.9.0
    Compiling fontconfig-parser v0.5.9
+   Compiling read-fonts v0.43.3
    Compiling write-fonts v0.48.1
    Compiling env_filter v2.1.0
    Compiling quick-xml v0.42.0
@@ -411,60 +411,60 @@ env:
    Compiling unicode-normalization v0.1.26
    Compiling skrifa v0.42.1
    Compiling memmap2 v0.9.12
-   Compiling fast-float2 v0.2.4
-   Compiling cpubits v0.1.1
-   Compiling hayro-ccitt v0.4.0
-   Compiling unicode-bidi v0.3.18
-   Compiling iana-time-zone v0.1.65
-   Compiling rustc-hash v2.1.4
    Compiling byteorder-lite v0.1.0
+   Compiling unicode-bidi v0.3.18
+   Compiling cpubits v0.1.1
+   Compiling rustc-hash v2.1.4
    Compiling unicode-properties v0.1.5
-   Compiling stringprep v0.1.5
-   Compiling image v0.25.10
-   Compiling subsetter v0.2.6
+   Compiling hayro-ccitt v0.4.0
+   Compiling fast-float2 v0.2.4
+   Compiling iana-time-zone v0.1.65
    Compiling chrono v0.4.46
-   Compiling hayro-jbig2 v0.3.1
-   Compiling aes v0.9.4
    Compiling office_oxide v0.1.17
+   Compiling hayro-jbig2 v0.3.1
+   Compiling stringprep v0.1.5
+   Compiling subsetter v0.2.6
+   Compiling aes v0.9.4
+   Compiling image v0.25.10
    Compiling fontdb v0.24.0
-   Compiling brotli v9.1.5
    Compiling phf v0.14.0
+   Compiling brotli v9.1.5
+   Compiling harfrust v0.13.3
    Compiling env_logger v0.11.13
+   Compiling jpeg-decoder v0.3.2
    Compiling tiny-skia v0.12.0
    Compiling fast_image_resize v6.2.0
-   Compiling harfrust v0.13.3
-   Compiling jpeg-decoder v0.3.2
    Compiling sha2 v0.11.3
    Compiling cbc v0.2.1
    Compiling taffy v0.14.0
    Compiling md-5 v0.11.0
    Compiling uuid v1.29.3
    Compiling nom v8.0.0
-   Compiling byteorder v1.5.1
-   Compiling unicode-linebreak v0.1.5
-   Compiling fax v0.3.0
-   Compiling hayro-jpeg2000 v0.4.1
-   Compiling bytes v1.12.2
-   Compiling base64 v0.23.1
-   Compiling weezl v0.2.1
    Compiling ttf-parser v0.25.1
+   Compiling weezl v0.2.1
+   Compiling fax v0.3.0
+   Compiling byteorder v1.5.1
+   Compiling hayro-jpeg2000 v0.4.1
    Compiling qcms v0.3.0
+   Compiling base64 v0.23.1
+   Compiling unicode-linebreak v0.1.5
+   Compiling bytes v1.12.2
    Compiling pdf_oxide v0.3.78
    Compiling s-geopdf-probe v0.1.0 (/home/runner/work/SIKKATU/SIKKATU/spikes/geopdf)
-    Finished `release` profile [optimized] target(s) in 2m 48s
+    Finished `release` profile [optimized] target(s) in 4m 27s
      Running unittests src/lib.rs (target/release/deps/s_geopdf_probe-f55047be4d1c75bb)
 
 running 0 tests
-     Running unittests src/main.rs (target/release/deps/s_geopdf_probe-232de2ae29e897ee)
 
+     Running unittests src/main.rs (target/release/deps/s_geopdf_probe-232de2ae29e897ee)
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
 
 running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
-
      Running tests/read.rs (target/release/deps/read-040104de3cdd39d6)
+
 
 running 4 tests
 test the_thai_report_reads_whole_when_the_owner_gives_it ... ok
@@ -472,7 +472,7 @@ test chinese_and_thai_letters_come_out_right ... ok
 test rows_of_every_sample_stay_whole ... ok
 test a_scan_has_no_text_and_is_drawn ... ok
 
-test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
 
    Doc-tests s_geopdf_probe
 
@@ -483,7 +483,7 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 Post job cleanup.
 [command]/usr/bin/git version
 git version 2.56.1
-Temporarily overriding HOME='/home/runner/work/_temp/48a67340-49a7-419b-94ea-b415a852c5ff' before making global git config changes
+Temporarily overriding HOME='/home/runner/work/_temp/2c031a70-d6ae-44d5-bf5a-d40fbdf97c03' before making global git config changes
 Adding repository directory to the temporary git global config as a safe directory
 [command]/usr/bin/git config --global --add safe.directory /home/runner/work/SIKKATU/SIKKATU
 [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
