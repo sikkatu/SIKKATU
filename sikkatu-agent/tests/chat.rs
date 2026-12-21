@@ -4,8 +4,8 @@
 //! the project) answered from `tests/chat/c01.replay.json`, the time and the id of the
 //! project fixed. The transcript is `c01.transcript.txt` byte for byte; the journal is
 //! `c01.expected.jsonl` (`seq`, `op`, `actor`, `result`, `after` of every line); and
-//! `ops.replay` repeats that journal from the project alone. `cargo xtask chat-golden`
-//! writes the files anew.
+//! `ops.replay` repeats that journal from the project alone. The dialogue c03 (PR 3.17)
+//! is the same in English. `cargo xtask chat-golden` writes the files anew.
 
 use std::fs;
 use std::path::PathBuf;
@@ -78,4 +78,41 @@ fn chat_c01() {
     let v = r.result.unwrap();
     assert_eq!(v["after"], json!(lines.last().unwrap().after));
     assert_eq!(v["lines"], json!(lines.len()));
+}
+
+/// The dialogue c03 (PR 3.17): four replies in English, from the first words to an applied
+/// variant, answered from `tests/chat/c03.replay.json`. The project speaks English from the
+/// first reply: `brief.lang` is `en`, and the transcript (`c03.transcript.txt`) has no
+/// Russian word.
+#[test]
+fn chat_c03_in_english() {
+    let d = tempfile::tempdir().unwrap();
+    let root = d.path().join("c03");
+    let words = sikkatu_agent::replies(&fs::read_to_string(chat_dir().join("c03.in")).unwrap());
+    assert_eq!(words.len(), 4);
+    let replay = chat_dir().join("c03.replay.json");
+    let mode = LlmMode::Replay(replay.display().to_string());
+    let transcript = sikkatu_agent::run_dialogue(&root, &words, &mode, clock, uuid).unwrap();
+    assert_eq!(
+        transcript,
+        fs::read_to_string(chat_dir().join("c03.transcript.txt")).unwrap()
+    );
+    assert!(
+        !transcript
+            .chars()
+            .any(|c| ('\u{400}'..='\u{4ff}').contains(&c)),
+        "{transcript}"
+    );
+    let journal = sikkatu_agent::journal_lines(&root).unwrap();
+    assert_eq!(
+        journal,
+        fs::read_to_string(chat_dir().join("c03.expected.jsonl")).unwrap()
+    );
+    let p: sikkatu_model::Project =
+        sikkatu_model::from_json_str(&fs::read_to_string(root.join("project.json")).unwrap())
+            .unwrap();
+    assert_eq!(p.brief.lang, Some(sikkatu_model::Lang::En));
+    let lines = sikkatu_ops::Journal::new(&root).lines().unwrap();
+    let apply = lines.iter().find(|l| l.op == "plan.apply").unwrap();
+    assert_eq!(apply.result, "ok");
 }

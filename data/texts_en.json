@@ -1,0 +1,380 @@
+{
+  "note": "Texts of the program from other data files, in English (PR 3.17): the keys and placeholders of texts_ru.json.",
+  "units": {
+    "mm": "mm",
+    "m": "m",
+    "m2": "m²"
+  },
+  "brief_check": {
+    "area": "the house has {have} m², {want} m² was named (tolerance ±{pct} %)",
+    "area_hint": "Add rooms or enlarge them in the brief, or name another area of the house.",
+    "dark": "room {name} has windows: {openings}",
+    "dark_hint": "Remove the windows from the outside walls of the room or change the wish.",
+    "to_floor": "room {name} has no floor-length window{where}",
+    "to_floor_hint": "Bring a window of the room down to the floor.",
+    "facade": "room {name} has no window facing {want}",
+    "facade_hint": "Put the room against this facade or add a window in an outside wall facing it.",
+    "sides": "room {name} has windows on these sides: {have}, and {want} are needed",
+    "sides_hint": "Put the room in a corner of the house or add a window in an outside wall on another side.",
+    "share": "room {name} has glass on {have} % of the length of the walls you spoke of, and {want} % are needed",
+    "share_hint": "Widen the windows of the room in these walls.",
+    "where": " facing {want}",
+    "single_storey": "a double height for room {name} is impossible: the house has one storey",
+    "covered": "the floor of the upper storey is over room {name}: {pct} % of the area is open, at least {need} % are needed",
+    "railing": "the gallery over room {name} has no guard of at least {need} mm: {spaces}",
+    "double_hint": "Leave an opening in the floor over the room and a guard of at least 0.9 m along the gallery.",
+    "passage": "there is no door or passage between rooms {a} and {b}",
+    "passage_hint": "Put a door in their shared wall; if they have no shared wall, move the rooms together.",
+    "living": "the plan has no living room",
+    "living_quote": "a living room (it was not refused)",
+    "living_hint": "Add a living room or refuse it in the brief.",
+    "explain": "Does not meet wishes of the brief: {n} — {what}.",
+    "times": "{what} ({n})",
+    "levels": "storeys in the plan: {have}",
+    "entry": "the entrance faces {have}",
+    "storey_height": "a storey of {have} mm",
+    "roof": "the plan has another roof: the generator does not build gable and hip roofs yet",
+    "footprint": "the footprint of the house is larger than named",
+    "refused": "the plan has a room of this kind",
+    "unchecked": "Not checked by the program: {what}.",
+    "more": " and {n} more",
+    "what": {
+      "area": "area of the house",
+      "dark": "no windows",
+      "to_floor": "floor-length window",
+      "facade": "windows on a facade",
+      "sides": "windows on sides",
+      "share": "share of glass",
+      "double_height": "double height",
+      "passage": "passage between rooms",
+      "living": "living room",
+      "levels": "number of storeys",
+      "entry": "side of the entrance",
+      "storey_height": "storey height",
+      "roof": "roof",
+      "footprint": "footprint of the house",
+      "refused": "a room not wanted",
+      "room_area": "area of a room",
+      "note": "note",
+      "feature": "wish",
+      "refused_feature": "refusal",
+      "style": "style",
+      "budget": "budget",
+      "structure": "structure"
+    },
+    "facades": {
+      "N": "the north facade",
+      "E": "the east facade",
+      "S": "the south facade",
+      "W": "the west facade",
+      "front": "the facade of the entrance",
+      "back": "the back facade"
+    }
+  },
+  "brief_defaults": {
+    "texts": {
+      "setback": "The setback of the house from the boundaries of the plot is {mm} mm: you did not name it, this is the default.",
+      "bathrooms": "Bathrooms: {n}, one for every {per} bedrooms, until you name them.",
+      "bathrooms_reason": "bathrooms by default: one for two bedrooms, at least one"
+    },
+    "labels": {
+      "site.boundary": "size or contour of the plot",
+      "entry_side": "side of the entrance",
+      "levels_count": "number of storeys",
+      "bedrooms": "number of bedrooms",
+      "total_area_m2": "area of the house or the largest building footprint",
+      "footprint": "largest building footprint",
+      "roof": "kind of roof",
+      "budget": "budget"
+    },
+    "questions": {
+      "levels_count": {
+        "text": "How many storeys does the house have?",
+        "options": [
+          {
+            "label": "one",
+            "value": 1
+          },
+          {
+            "label": "two",
+            "value": 2
+          },
+          {
+            "label": "three",
+            "value": 3
+          }
+        ],
+        "default": 0
+      },
+      "bedrooms": {
+        "text": "How many bedrooms?",
+        "options": [
+          {
+            "label": "one",
+            "value": 1
+          },
+          {
+            "label": "two",
+            "value": 2
+          },
+          {
+            "label": "three",
+            "value": 3
+          },
+          {
+            "label": "four",
+            "value": 4
+          }
+        ],
+        "default": 1
+      },
+      "total_area_m2": {
+        "text": "How large is the house, all storeys together?",
+        "options": [
+          {
+            "label": "about 80 m²",
+            "value": 80
+          },
+          {
+            "label": "about 120 m²",
+            "value": 120
+          },
+          {
+            "label": "about 160 m²",
+            "value": 160
+          },
+          {
+            "label": "about 200 m²",
+            "value": 200
+          }
+        ],
+        "default": 1
+      },
+      "site.boundary": {
+        "text": "How large is the plot (width along the road by depth)?",
+        "options": [
+          {
+            "label": "15 by 20 m",
+            "value": {
+              "width_m": 15,
+              "depth_m": 20
+            }
+          },
+          {
+            "label": "20 by 30 m",
+            "value": {
+              "width_m": 20,
+              "depth_m": 30
+            }
+          },
+          {
+            "label": "25 by 40 m",
+            "value": {
+              "width_m": 25,
+              "depth_m": 40
+            }
+          }
+        ],
+        "default": 1
+      },
+      "entry_side": {
+        "text": "On which side of the plot are the road and the entrance?",
+        "options": [
+          {
+            "label": "north",
+            "value": "N"
+          },
+          {
+            "label": "east",
+            "value": "E"
+          },
+          {
+            "label": "south",
+            "value": "S"
+          },
+          {
+            "label": "west",
+            "value": "W"
+          }
+        ],
+        "default": 2
+      }
+    }
+  },
+  "house_program": {
+    "living_reason": "this is usual: the living room is the shared room of the house",
+    "living": "Living room: this is usual, it is the shared room of the house. Refuse it if you do not need it.",
+    "rooms_reason": "this is usual in a house of this size",
+    "rooms": "For a house of about {total} m² these are added: {list} — this is usual in a house of this size. Correct or refuse them.",
+    "room": "{name} {area} m²",
+    "short": "The rooms with their passages take about {have} m² of {total} m². What should take the other {gap} m² or so?",
+    "short_label": "what should take the other {gap} m² or so",
+    "short_line": "Area: the rooms with their passages take about {have} m² of {total} m².",
+    "rest": "The other {gap} m² or so of {total} m² go to more spacious rooms: the plan enlarges them to the area of the house. If you want it otherwise, say what should take this area.",
+    "option_area": "{label} — about {area} m²",
+    "short_options": [
+      {
+        "label": "guest bedroom",
+        "value": {
+          "kind": "bedroom",
+          "name": "Guest bedroom"
+        }
+      },
+      {
+        "label": "gym",
+        "value": {
+          "kind": "other",
+          "name": "Gym"
+        }
+      },
+      {
+        "label": "pool in the house",
+        "value": {
+          "kind": "other",
+          "name": "Pool"
+        }
+      },
+      {
+        "label": "larger rooms",
+        "value": {
+          "larger": true
+        }
+      }
+    ],
+    "over": "The smallest areas of the rooms with their passages come to about {least} m², more than {total} m². Enlarge the house or make the rooms smaller?",
+    "over_label": "the rooms do not fit into {total} m²",
+    "over_line": "Area: the rooms with their passages take at least {least} m², and the house is {total} m².",
+    "over_options": [
+      {
+        "label": "enlarge the house",
+        "value": {
+          "total_area_m2": "larger"
+        }
+      },
+      {
+        "label": "make the rooms smaller",
+        "value": {
+          "rooms": "smaller"
+        }
+      }
+    ]
+  },
+  "sketch": {
+    "no_label": "no caption",
+    "area": "{area} m²",
+    "unknown": "?",
+    "unused": "{type} on layer {layer} ({handle})",
+    "more": " and {n} more",
+    "room": "“{name}” ({handle})",
+    "room_bare": "{handle}, about {area} m²",
+    "plot": "the plot ({handle})",
+    "room_of": "room {room}",
+    "stair": "the stair ({handle})",
+    "plot_side": "the plot is {w} × {h} mm",
+    "room_side": "the usual room is {side} mm along its larger side",
+    "extent": "the objects of the SKT layers take {side} mm",
+    "suggest": " The drawing looks like it is in “{units}”.",
+    "target": "“{room}”",
+    "target_storey": "“{room}” on storey {storey}",
+    "origin": "x {x} m, y {y} m",
+    "units": {
+      "0": "no units, read as millimetres",
+      "1": "inches",
+      "2": "feet",
+      "4": "millimetres",
+      "5": "centimetres",
+      "6": "metres",
+      "14": "decimetres"
+    }
+  },
+  "sketch_plan": {
+    "reasons": {
+      "lattice": "onto the lattice of {lattice} mm",
+      "align": "into one line with a wall of another room or storey",
+      "merge": "walls of neighbours drawn with a gap or an overlap are brought into one",
+      "added": "added by a rule",
+      "clear": "moved away from a node of the frame or the end of a wall",
+      "type": "the width of the door is the nearest type",
+      "dropped": "there is no wall near",
+      "lengthen": "lengthened within the tolerance"
+    },
+    "wall": "Wall at rooms {rooms}: axis {axis} = {from} → {to} mm, a shift of {shift} mm — {reason}.",
+    "opening": "{what} {id} ({rooms}): the middle {from} → {to} mm along axis {axis}, the width {wfrom} → {wto} mm — {reason}.",
+    "added_door": "Door {id} added ({rooms}): otherwise room {room} cannot be entered.",
+    "added_entry": "Entrance {id} added into room {room}: the sketch has no door to the outside.",
+    "added_window": "Window {id} added in room {room}: the windows of the sketch are too few for daylight.",
+    "dropped": "{what} of the sketch (object {handle}) was not carried over: {why}.",
+    "dropped_far": "no wall of the storey is closer than {reach} mm",
+    "dropped_narrow": "the wall has no stretch {width} mm wide",
+    "stair": "Stair {id}: the rectangle {from} → {to} mm — {reason}.",
+    "door": "Door",
+    "window": "Window",
+    "outside": "the street",
+    "explain": "Plan from the sketch: footprint {w} × {d} m, storeys: {levels}, rooms: {rooms}; doors: {doors}, windows: {windows}, {roof}; columns: {columns}. Corrections: {changes}, the largest shift of a wall {max} mm.",
+    "roof_outline": "The roof over an L-shaped footprint is flat; pitched roofs over such a footprint come with PR 5.7.",
+    "shift_line": "the sides of rooms {rooms} along axis {axis} are drawn from {from} to {to} mm (a spread of {span} mm), and the lattice has no line closer than {tol} mm to them all",
+    "shift_angle": "a side of room {room} is slanted by {deg}°, and {max}° is allowed",
+    "shift_collapsed": "room {room} loses its area or crosses itself after the walls are aligned",
+    "way_move": "move the side of room {room} in the sketch by {need} mm towards the others",
+    "way_split": "if these are two different walls, set them more than {merge} mm apart",
+    "way_tolerance": "or take a tolerance of {tol} mm: plan.from_sketch with tolerance_mm {tol}",
+    "way_straighten": "straighten the side along an axis",
+    "way_redraw": "draw the room larger or join it with its neighbour",
+    "stair_named": "The stair of the sketch (object {handle}) does not fit into the plan: {detail}.",
+    "stair_unnamed": "The stair from the sketch does not fit into the plan: {detail}.",
+    "stair_missing": "there is no stair from storey {from} to storey {to}",
+    "stair_shape": "after its sides are aligned it is not a rectangle",
+    "stair_room": "on storey {storey} it does not lie wholly in one room",
+    "stair_short": "from storey {from} to storey {to}: a rectangle of {w} × {d} mm does not hold a flight for a storey height of {h} mm",
+    "way_longer": "lengthen the stair by {mm} mm, to {len} mm along axis {axis}, into room {room}",
+    "way_u": "make it a U-shaped stair: a rectangle of {w} × {d} mm",
+    "way_straight": "make it a straight stair: a rectangle of {w} × {d} mm",
+    "way_stair_draw": "draw it on the layer SKT_STAIR-{from}, or a room “stair” on both storeys",
+    "way_stair_rect": "draw it as a rectangle with its sides along the axes",
+    "way_stair_inside": "draw it inside a room that is in this place on both storeys"
+  },
+  "not_verified": {
+    "scopes": {
+      "plan": [
+        "spans are judged by the frame derived from the walls of the plan, not by the block struct",
+        "daylight is the area of the windows only (1/8 of the floor of a habitable room): sunlight and the shade of neighbouring houses are not checked, the cardinal side of the windows only where the user named it (check brief)",
+        "the headroom over a flight: the opening in the slab over the stair is its whole rectangle, cut by the frame (PR 4.2)",
+        "protection against falls from windows above the first storey with the bottom of the opening below 900 mm (Federal Law 384, art. 30, part 5; SP 538.1325800.2024, subsection 5.5): guards, sash locks and safety glass are chosen with the window supplier"
+      ],
+      "design": [
+        "the glass and frames of made-to-order windows and doors (wind, safety glazing, deflections) are designed by the supplier"
+      ],
+      "struct": [
+        "the group effect and the settlement of a pile group",
+        "the work of the soil under a raft",
+        "a ground slab with separate pile caps",
+        "the stiffness of the wall infill",
+        "soil–structure interaction in an earthquake beyond the springs at the pile heads",
+        "stair flights and rafters",
+        "a nonlinear analysis of the whole model",
+        "progressive collapse",
+        "temperature and shrinkage actions",
+        "the slab as a diaphragm: forces in its plane under wind and earthquake",
+        "wind shape factors for an L-shaped plan: the circumscribed rectangle is taken",
+        "wind uplift and suction on the roof: the roof structure is not designed",
+        "torsion of members",
+        "three-dimensional checks of joints, pile caps and the slab"
+      ],
+      "mep": [
+        "the ducts of supply ventilation and air handling units",
+        "heating",
+        "power, lighting and low-voltage systems",
+        "gas, fire alarm and fire fighting",
+        "site networks: well, sewage treatment, storm water, pool"
+      ]
+    },
+    "packages": {
+      "sp-ru": []
+    },
+    "skipped": {
+      "no-cad-view": [
+        "the geometry of the IFC was not checked by the core of SikkatuCAD"
+      ]
+    }
+  }
+}

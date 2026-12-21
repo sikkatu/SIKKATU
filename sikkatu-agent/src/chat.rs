@@ -343,7 +343,10 @@ pub fn tools_text(status: &Value) -> String {
         lines.push(format!(
             "- {name} [{}]: {} Args: {{{}}}",
             op.effect.catalog_text(),
-            op_description(name).unwrap_or(""),
+            // The agent reads its tools in one language whatever the user speaks: the
+            // texts it shows the user are theirs (PR 3.17).
+            sikkatu_ops::lang::with(sikkatu_ops::lang::Lang::Ru, || op_description(name))
+                .unwrap_or(""),
             fields_in_words(&schema, &schema, &hidden)
         ));
     }
@@ -724,9 +727,23 @@ impl<'a> Chat<'a> {
         Ok(out)
     }
 
+    /// The language of a turn (PR 3.17): the language of the project, or of the words
+    /// while the brief is empty; Russian for a project that does not read.
+    pub fn lang_for(&self, words: &str) -> sikkatu_ops::lang::Lang {
+        std::fs::read_to_string(self.setup.root.join("project.json"))
+            .ok()
+            .and_then(|t| sikkatu_model::from_json_str(&t).ok())
+            .map_or(sikkatu_ops::lang::Lang::Ru, |p| {
+                sikkatu_ops::lang::for_words(&p, words)
+                    .unwrap_or_else(|| sikkatu_ops::lang::of_project(&p))
+            })
+    }
+
     /// One turn: the words of the user in, the lines to print out.
     pub fn turn(&mut self, words: &str) -> Result<Vec<String>, ChatError> {
         let words = words.trim();
+        // The lines of the turn are in the language of the user (PR 3.17).
+        let _lang = sikkatu_ops::lang::Scope::enter(self.lang_for(words));
         if words.len() > WORDS_MAX {
             return Ok(vec![text(
                 "words_too_long",
@@ -1198,7 +1215,8 @@ pub fn run_dialogue(
     let mut chat = Chat::open(setup, client)?;
     let mut turns = Vec::new();
     for w in words {
-        let mut lines = vec![text("you", &[("text", w)])];
+        let you = sikkatu_ops::lang::with(chat.lang_for(w), || text("you", &[("text", w)]));
+        let mut lines = vec![you];
         lines.extend(chat.turn(w)?);
         turns.push(lines.join("\n"));
     }
@@ -1246,6 +1264,11 @@ pub fn model_code(e: &LlmError) -> CallCode {
 pub(crate) mod tests {
     use super::*;
     use std::sync::{Arc, Mutex};
+
+    /// `f` with the texts in English: the language of English words (PR 3.17).
+    fn en<R>(f: impl FnOnce() -> R) -> R {
+        sikkatu_ops::lang::with(sikkatu_ops::lang::Lang::En, f)
+    }
 
     use sikkatu_llm::{Failure, Mode, Reply as WireReply, Transport};
 
@@ -1361,10 +1384,14 @@ pub(crate) mod tests {
             .unwrap();
         assert_eq!(script.lock().unwrap().len(), 1, "both attempts were asked");
         assert!(lines[0].contains("brief.parse"), "{lines:?}");
+        // English words: the lines are English (PR 3.17).
         assert!(lines
             .iter()
-            .any(|l| l.starts_with(&text("model_failed", &[("message", "")]))));
-        assert_eq!(lines.last().unwrap(), &text("model_failed_read", &[]));
+            .any(|l| l.starts_with(&en(|| text("model_failed", &[("message", "")])))));
+        assert_eq!(
+            lines.last().unwrap(),
+            &en(|| text("model_failed_read", &[]))
+        );
         let summary = by_user(&root, "brief.summary", json!({}));
         let first = summary.result.as_ref().unwrap()["text"]
             .as_str()
@@ -1377,7 +1404,7 @@ pub(crate) mod tests {
         assert!(chat.session.shown_summary().is_some());
         let next = chat.turn("And a terrace.").unwrap();
         assert!(
-            next.contains(&text("agent", &[("text", "Noted.")])),
+            next.contains(&en(|| text("agent", &[("text", "Noted.")]))),
             "{next:?}"
         );
     }
@@ -1392,9 +1419,12 @@ pub(crate) mod tests {
             vec![step(json!({"say": "Here.", "show": ["plan_issues"]}))],
         );
         let lines = chat.turn("What does the check of the plan say?").unwrap();
-        assert!(lines.contains(&text("plan_issues_none", &[])), "{lines:?}");
+        assert!(
+            lines.contains(&en(|| text("plan_issues_none", &[]))),
+            "{lines:?}"
+        );
         assert!(!lines.iter().any(|l| l.starts_with(
-            &text("plan_issues_head", &[("errors", ""), ("warnings", "")])
+            &en(|| text("plan_issues_head", &[("errors", ""), ("warnings", "")]))
                 .split(':')
                 .next()
                 .unwrap()
@@ -1783,10 +1813,8 @@ pub(crate) mod tests {
             vec![step(json!({"say": "A living room of 30 m\u{b2} it is."}))],
         );
         let out = chat.turn("Hello").unwrap();
-        assert!(
-            out.iter().any(|l| l.contains(sikkatu_llm::UNVERIFIED)),
-            "{out:?}"
-        );
+        let mark = en(crate::guardrails::unverified_mark);
+        assert!(out.iter().any(|l| l.contains(&mark)), "{out:?}");
     }
 
     /// The words of a turn go to brief.parse with what the dialogue told the user before

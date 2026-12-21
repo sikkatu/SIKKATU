@@ -7,7 +7,6 @@
 
 use std::collections::BTreeMap;
 use std::fmt;
-use std::sync::OnceLock;
 
 use serde::{Deserialize, Serialize, Serializer};
 use serde_json::{Map, Value};
@@ -109,12 +108,10 @@ struct CallTemplate {
     message: String,
 }
 
+/// The messages of calls in the language of the call (PR 3.17).
 fn messages() -> &'static Messages {
-    static M: OnceLock<Messages> = OnceLock::new();
-    M.get_or_init(|| {
-        serde_json::from_str(include_str!("../../data/messages_ru.json"))
-            .expect("data/messages_ru.json has calls and reasons")
-    })
+    static M: sikkatu_model::lang::ByLang<Messages> = sikkatu_model::lang::ByLang::new();
+    sikkatu_model::lang::object(sikkatu_model::lang::TextFile::Messages, "", &M)
 }
 
 /// The text of a reason key of `data/messages_ru.json`, or the key itself.

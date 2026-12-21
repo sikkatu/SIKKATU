@@ -1,0 +1,38 @@
+You: Hello! We want a one-storey house of about 120 m2 with two bedrooms, a living room and a kitchen.
+→ brief.parse: done, journal line 2.
+Sikkatu: Hello! I have noted a one-storey house with two bedrooms, a living room and a kitchen. To build it I still need to know:
+Questions:
+— How large is the plot (width along the road by depth)? (15 by 20 m, 20 by 30 m, 25 by 40 m)
+— On which side of the plot are the road and the entrance? (north, east, south, west)
+
+You: The plot is 20 by 30 m, the road on the south side.
+→ brief.parse: done, journal line 7.
+Sikkatu: The plot and the road from the south are noted. Here is the summary of the brief; the setback from the boundaries is an assumption, you did not name it. Is it all right?
+Summary of the brief
+Storeys: 1.
+Area of the house: about 120 m².
+Plot: 20 × 30 m, setbacks from the boundaries 2 m.
+Entrance: from the south.
+Rooms (5): Bedroom 1: 14 m², Bedroom 2: 14 m², Living room: 22 m², Kitchen: 12 m², Bathroom: 4.5 m².
+Assumptions:
+— Bathrooms: 1, one for every 2 bedrooms, until you name them.
+— The setback of the house from the boundaries of the plot is 2000 mm: you did not name it, this is the default.
+
+You: Yes, that's right.
+→ brief.parse: done, journal line 12.
+Sikkatu: I confirm the brief and build three variants of the plan.
+→ brief.confirm: done, journal line 16.
+→ plan.generate: done, journal line 17.
+Sikkatu: Here are the variants. Which one do we take?
+Variants of the plan (plan-045a592a586a):
+  c1: Footprint 11.4 × 10.8 m, storeys: 1, storey area 123.1 m²; doors: 6, windows: 9, roof: shed 12°; columns: 16; score 87.1 %. Best: neighbours as the brief asks; weakest: rooms entered from shared rooms.
+  c2: Footprint 11.4 × 11.1 m, storeys: 1, storey area 126.5 m²; doors: 6, windows: 7, roof: shed 12°; columns: 16; score 83.8 %. Best: neighbours as the brief asks; weakest: rooms entered from shared rooms.
+  c3: Footprint 11.1 × 11.1 m, storeys: 1, storey area 123.2 m²; doors: 6, windows: 8, roof: shed 12°; columns: 16; score 83.1 %. Best: neighbours as the brief asks; weakest: rooms entered from shared rooms.
+Sheet of the variants for SikkatuCAD — runs/plan-045a592a586a/variants.dxf in the project folder.
+
+You: We take the first variant.
+Sikkatu: I take the first variant.
+→ plan.apply: done, journal line 22.
+Sikkatu: The first variant is in the model. Below are the findings of its check.
+Findings of the plan: errors: 0, warnings: 0.
+Check of the plan: no errors, warnings: 0.

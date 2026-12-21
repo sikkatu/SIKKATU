@@ -22,12 +22,30 @@ use crate::model::{ProgramRoom, RoomKind, StairKind};
 pub struct KindData {
     pub name_ru: String,
     pub name_en: String,
+    #[serde(rename = "name_zh-CN")]
+    pub name_zh_cn: String,
+    pub name_th: String,
+    #[serde(rename = "name_es-MX")]
+    pub name_es_mx: String,
     pub habitable: bool,
     pub wet: bool,
     pub needs_daylight: bool,
     pub area_m2: AreaBand,
     pub min_width_mm: i64,
     pub door_width_mm: Option<i64>,
+}
+
+impl KindData {
+    /// The name in the language `l` (PR 3.17).
+    pub fn name(&self, l: crate::Lang) -> &str {
+        match l {
+            crate::Lang::Ru => &self.name_ru,
+            crate::Lang::En => &self.name_en,
+            crate::Lang::ZhCn => &self.name_zh_cn,
+            crate::Lang::Th => &self.name_th,
+            crate::Lang::EsMx => &self.name_es_mx,
+        }
+    }
 }
 
 /// Areas of a kind, m².

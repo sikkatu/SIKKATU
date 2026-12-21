@@ -11,7 +11,6 @@
 
 use std::collections::BTreeMap;
 use std::f64::consts::{FRAC_PI_2, PI};
-use std::sync::OnceLock;
 
 use acadrust::document::CadDocument;
 use acadrust::entities::{
@@ -26,13 +25,9 @@ use sikkatu_model::{catalog, Arch, GridAxis, Jamb, Level, StairHand, StairKind, 
 
 /// The words of the sheet.
 fn words() -> &'static BTreeMap<String, String> {
-    static W: OnceLock<BTreeMap<String, String>> = OnceLock::new();
-    W.get_or_init(|| {
-        let all: Value = serde_json::from_str(include_str!("../../data/plan_texts_ru.json"))
-            .expect("data/plan_texts_ru.json is JSON");
-        serde_json::from_value(all["sheet"].clone())
-            .expect("data/plan_texts_ru.json has the words of the sheet")
-    })
+    static W: sikkatu_model::lang::ByLang<BTreeMap<String, String>> =
+        sikkatu_model::lang::ByLang::new();
+    sikkatu_model::lang::object(sikkatu_model::lang::TextFile::Plan, "sheet", &W)
 }
 
 /// `template` with `{key}` replaced by the values.

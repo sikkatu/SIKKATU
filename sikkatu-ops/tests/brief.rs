@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use serde_json::{json, Value};
-use sikkatu_model::{from_json_str, Project, Timestamp, Uuid};
+use sikkatu_model::{from_json_str, Lang, Project, Timestamp, Uuid};
 use sikkatu_ops::{dispatch, Actor, Call, Channel, Env, Journal, Reply};
 
 fn clock() -> Timestamp {
@@ -123,6 +123,70 @@ fn reading_without_a_model_then_summary_and_confirmation() {
     );
     assert!(r.ok, "{}", r.to_json());
     assert_eq!(code(&confirm(&hash)), "summary-stale");
+}
+
+/// The brief speaks the language of its first words (PR 3.17): English words make an
+/// English brief whose texts stay English when the user goes on in Russian, and Russian
+/// words a Russian one; a contradiction is named in the language of the words, a summary
+/// confirmed stays confirmed, and the journal repeats each line in its language.
+#[test]
+fn the_brief_speaks_the_language_of_its_first_words() {
+    let cyrillic = |s: &str| s.chars().any(|c| ('\u{400}'..='\u{4ff}').contains(&c));
+    let summary = |p: &Path| {
+        let r = dispatch(&call("brief.summary", json!({}), p), &user());
+        r.result.unwrap()
+    };
+    let d = tempfile::tempdir().unwrap();
+    let en = d.path().join("en");
+    new_project(&en);
+    // A contradiction in English words: nothing is written, the message is English.
+    let r = dispatch(
+        &off(
+            "brief.parse",
+            json!({"text": "A two-storey house. Better make it 3 floors."}),
+            &en,
+        ),
+        &user(),
+    );
+    let e = r.error.unwrap();
+    assert!(!cyrillic(&e.message), "{}", e.message);
+    assert_eq!(model(&en).brief.lang, None);
+    let r = dispatch(&off("brief.parse", json!({"text": BRIEF}), &en), &user());
+    assert!(r.ok, "{}", r.to_json());
+    assert_eq!(model(&en).brief.lang, Some(Lang::En));
+    let s = summary(&en);
+    let text = s["text"].as_str().unwrap();
+    assert!(!cyrillic(text), "{text}");
+    assert!(text.contains("Living room"), "{text}");
+    let hash = s["summary_hash"].as_str().unwrap().to_string();
+    // "Gable roof." in Russian: the brief keeps its language.
+    let gable = "\u{414}\u{432}\u{443}\u{441}\u{43a}\u{430}\u{442}\u{43d}\u{430}\u{44f} \
+                 \u{43a}\u{440}\u{44b}\u{448}\u{430}.";
+    let r = dispatch(&off("brief.parse", json!({"text": gable}), &en), &user());
+    assert!(r.ok, "{}", r.to_json());
+    let m = model(&en);
+    assert_eq!(m.brief.lang, Some(Lang::En));
+    assert!(m.brief.roof.is_some());
+    let text = summary(&en)["text"].as_str().unwrap().to_string();
+    assert!(!cyrillic(&text), "{text}");
+    assert_ne!(summary(&en)["summary_hash"].as_str().unwrap(), hash);
+    // The journal repeats from the project alone, each line in its language.
+    let r = dispatch(&call("ops.replay", json!({}), &en), &user());
+    let v = r.result.unwrap();
+    let last = Journal::new(&en).lines().unwrap().pop().unwrap();
+    assert_eq!(v["stopped"], Value::Null);
+    assert_eq!(v["after"].as_str(), Some(last.after.as_str()));
+
+    // Russian words: a Russian brief.
+    let ru = d.path().join("ru");
+    new_project(&ru);
+    let house = "\u{414}\u{43e}\u{43c} 150 \u{43c}2, \u{442}\u{440}\u{438} \
+                 \u{441}\u{43f}\u{430}\u{43b}\u{44c}\u{43d}\u{438}.";
+    let r = dispatch(&off("brief.parse", json!({"text": house}), &ru), &user());
+    assert!(r.ok, "{}", r.to_json());
+    assert_eq!(model(&ru).brief.lang, Some(Lang::Ru));
+    let text = summary(&ru)["text"].as_str().unwrap().to_string();
+    assert!(cyrillic(&text), "{text}");
 }
 
 #[test]

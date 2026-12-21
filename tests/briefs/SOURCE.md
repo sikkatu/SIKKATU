@@ -17,3 +17,9 @@ Source: typical wishes of clients for a private house in Thailand, written in th
   `brief.parse`, `brief.missing` and `brief.summary`), written by
   `cargo xtask brief-golden --update` and compared byte for byte by `brief-golden`.
 - `words.json`: words of rooms and their kinds for a unit test of `sikkatu-brief`.
+- `fallback_langs.json` (PR 3.17): replies in Chinese, Thai and Spanish (Mexico), and
+  storeys said after their rooms in all five languages, with what the reading without a
+  model takes from each (storeys, area, plot, entry, rooms, the parts it leaves unread,
+  the names of the rooms in the language of the reply), for a unit test of
+  `sikkatu-brief`. Drafted with sikkatu in PR 3.17; the Thai ones are
+  checked by a native speaker before the row closes.

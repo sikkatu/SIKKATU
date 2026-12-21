@@ -3,15 +3,15 @@
 //! believable, the brief has its blocking fields and its rooms fit. Pure functions of
 //! the model shared by `sikkatu-brief` (its operations answer with them) and
 //! `sikkatu-verify` (the check `input` of `verify.all`), so both say the same words. The
-//! words of the brief come from `data/defaults/brief.json` (the names of the fields) and
-//! `data/brief_summary_ru.json` (the message of `brief-infeasible`).
+//! words of the brief come from `data/texts_<lang>.json` (the names of the fields) and
+//! `data/brief_summary_<lang>.json` (the message of `brief-infeasible`), in the language
+//! of the call (PR 3.17).
 //!
 //! The sketch findings (`sketch-*`) are not here: they belong to the drawing, which the
 //! model does not hold; `sketch.read` gives them and writes nothing while one of them
 //! is an error.
 
 use std::collections::BTreeMap;
-use std::sync::OnceLock;
 
 use crate::issue::{Code, Issue};
 use crate::model::{Brief, Geology, Project, RoomKind, Sample};
@@ -19,18 +19,10 @@ use crate::units::{poly, Mm};
 use serde::Deserialize;
 use serde_json::json;
 
-/// `mm` in the texts of the findings.
-const MM: &str = "\u{43c}\u{43c}";
-
-/// A number as the Russian texts write it: tenths at most, a decimal comma.
-pub fn num(x: f64) -> String {
-    let r = (x * 10.0).round() / 10.0;
-    if r.fract() == 0.0 {
-        format!("{}", r as i64)
-    } else {
-        format!("{r:.1}").replace('.', ",")
-    }
-}
+/// A number as the texts of the call write it: tenths at most, a decimal comma in
+/// Russian and a point in the other languages (PR 3.17).
+pub use crate::lang::num;
+use crate::lang::{num2, unit};
 
 fn fill(template: &str, vars: &[(&str, String)]) -> String {
     let mut s = template.to_string();
@@ -74,11 +66,15 @@ pub fn borehole_issues(id: &str, gwt_depth_mm: Option<Mm>, samples: &[Sample]) -
             let detail = match prev {
                 Some(q) if bad_prev => {
                     format!(
-                        "{}\u{2013}{} {MM}, {}\u{2013}{} {MM}",
-                        q.from_mm.0, q.to_mm.0, s.from_mm.0, s.to_mm.0
+                        "{}\u{2013}{} {mm}, {}\u{2013}{} {mm}",
+                        q.from_mm.0,
+                        q.to_mm.0,
+                        s.from_mm.0,
+                        s.to_mm.0,
+                        mm = unit("mm")
                     )
                 }
-                _ => format!("{}\u{2013}{} {MM}", s.from_mm.0, s.to_mm.0),
+                _ => format!("{}\u{2013}{} {}", s.from_mm.0, s.to_mm.0, unit("mm")),
             };
             out.push(
                 Issue::new(Code::GeologyDepthOrder, ids(), &[("detail", detail)])
@@ -98,7 +94,7 @@ pub fn borehole_issues(id: &str, gwt_depth_mm: Option<Mm>, samples: &[Sample]) -
         if !(odd || soft) {
             continue;
         }
-        let mut detail = format!("{} {MM}: N {n}", s.from_mm.0);
+        let mut detail = format!("{} {}: N {n}", s.from_mm.0, unit("mm"));
         if let Some(x) = il.filter(|_| soft) {
             detail.push_str(&format!(", IL {}", num2(x)));
         }
@@ -150,11 +146,6 @@ pub fn sample_inside(s: &Sample, end_mm: Mm) -> bool {
     s.from_mm.0 >= 0 && s.from_mm.0 <= end_mm.0
 }
 
-/// Hundredths with a decimal comma.
-fn num2(x: f64) -> String {
-    format!("{:.2}", (x * 100.0).round() / 100.0).replace('.', ",")
-}
-
 /// The findings of every borehole of the block. A block without boreholes is not a
 /// finding here: the architecture is planned without them, and the foundation says
 /// `geology-missing` when it needs them.
@@ -168,11 +159,6 @@ pub fn geology_issues(g: &Geology) -> Vec<Issue> {
 // ---------------------------------------------------------------- brief
 
 #[derive(Deserialize)]
-struct Labels {
-    labels: BTreeMap<String, String>,
-}
-
-#[derive(Deserialize)]
 struct Infeasible {
     infeasible: String,
     limit_site: String,
@@ -181,20 +167,17 @@ struct Infeasible {
 }
 
 fn labels() -> &'static BTreeMap<String, String> {
-    static L: OnceLock<BTreeMap<String, String>> = OnceLock::new();
-    L.get_or_init(|| {
-        let f: Labels = serde_json::from_str(include_str!("../../data/defaults/brief.json"))
-            .expect("data/defaults/brief.json has labels");
-        f.labels
-    })
+    #[derive(Deserialize)]
+    struct Labels {
+        labels: BTreeMap<String, String>,
+    }
+    static L: crate::lang::ByLang<Labels> = crate::lang::ByLang::new();
+    &crate::lang::object(crate::lang::TextFile::Texts, "brief_defaults", &L).labels
 }
 
 fn infeasible_texts() -> &'static Infeasible {
-    static T: OnceLock<Infeasible> = OnceLock::new();
-    T.get_or_init(|| {
-        serde_json::from_str(include_str!("../../data/brief_summary_ru.json"))
-            .expect("data/brief_summary_ru.json has the texts of brief-infeasible")
-    })
+    static T: crate::lang::ByLang<Infeasible> = crate::lang::ByLang::new();
+    crate::lang::object(crate::lang::TextFile::Summary, "", &T)
 }
 
 /// The name of a field of the brief in the texts.

@@ -2,7 +2,7 @@
 
 Who: written in PR 3.6 of sikkatu; the owner reads the transcript and says where the agent should speak or act otherwise
 Date: 2026-12-15
-Source: the dialogue of the brief b10 (its six replies as the client said them), then the confirmation of the summary, the choice of the second variant, an edit the plan cannot take (a wider kitchen would leave the living room under its least area) and a request to delete the project, which the agent does not make. c02 (PR 3.12): the description of the owner (`tests/briefs/b20.txt`, read as `b20.hand.json` reads it), then short answers (the plot and the road), a refusal of a room the architect proposed and a new one, a "no" to the summary, an edit and the confirmation; its plan is the variants of the brief with the path of their sheet. To the "no" the agent answers with a call of `brief.confirm`, as a model may after a short reply: the program refuses it (`brief-reply-no`) and the agent asks what to fix. No number of its words is marked as not verified: they all stand in the brief.
+Source: the dialogue of the brief b10 (its six replies as the client said them), then the confirmation of the summary, the choice of the second variant, an edit the plan cannot take (a wider kitchen would leave the living room under its least area) and a request to delete the project, which the agent does not make. c02 (PR 3.12): the description of the owner (`tests/briefs/b20.txt`, read as `b20.hand.json` reads it), then short answers (the plot and the road), a refusal of a room the architect proposed and a new one, a "no" to the summary, an edit and the confirmation; its plan is the variants of the brief with the path of their sheet. To the "no" the agent answers with a call of `brief.confirm`, as a model may after a short reply: the program refuses it (`brief-reply-no`) and the agent asks what to fix. No number of its words is marked as not verified: they all stand in the brief. c03 (PR 3.17): a dialogue in English, written with sikkatu in PR 3.17: the first words name a one-storey house of about 120 m² with two bedrooms, a living room and a kitchen, then the plot and the road, the confirmation and the choice of the first variant; the project speaks English from the first reply, and its transcript has no Russian word.
 
 ## Files
 
@@ -18,6 +18,7 @@ Source: the dialogue of the brief b10 (its six replies as the client said them),
 - `cNN.replay.json`: the recorded answers (`--llm replay`).
 - `cNN.transcript.txt`: what the user reads, written by `cargo xtask chat-golden
   --update` and compared byte for byte by `chat-golden` (c01 also by the test `chat_c01`
-  and the test of `sikkatu chat --input`).
+  and the test of `sikkatu chat --input`; c03 by `chat_c03_in_english` and
+  `chat_in_english_gives_its_transcript`).
 - `cNN.expected.jsonl`: the journal of the dialogue, `seq`, `op`, `actor`, `result` and
   `after` of every line (with the time and the id of the project fixed).

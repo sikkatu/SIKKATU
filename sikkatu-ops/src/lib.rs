@@ -40,6 +40,8 @@ pub use lock::{lock_project, LockMode, LOCK_POLL, LOCK_WAIT};
 pub use registry::{
     Args, ArgsError, CheckFn, EffectRule, Kind, LlmUse, OpCtx, OpDef, PrepareFn, Registry,
 };
+/// The languages of the user and the language of the texts of a call (PR 3.17).
+pub use sikkatu_model::lang;
 pub use status::{fresh_plan_runs, stage_of, Stage};
 pub use store::{
     Ctx, Done, Invocation, Opened, Repairs, Replay, Store, Work, EXTERNAL_EDIT, SNAPSHOTS_KEPT,

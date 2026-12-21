@@ -33,7 +33,7 @@
 use std::fs::{File, OpenOptions};
 use std::io::{self, BufRead, BufReader, IsTerminal, Read, Write};
 use std::path::{Path, PathBuf};
-use std::sync::{mpsc, OnceLock};
+use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -49,16 +49,12 @@ pub const PROGRESS_EVERY: Duration = Duration::from_secs(5);
 
 // ---------------------------------------------------------------- texts
 
+/// The texts of the command line in the language of the call (`data/messages_<lang>.json`,
+/// object `cli`, PR 3.17).
 fn texts() -> &'static Map<String, Value> {
-    static T: OnceLock<Map<String, Value>> = OnceLock::new();
-    T.get_or_init(|| {
-        let all: Value = serde_json::from_str(include_str!("../../data/messages_ru.json"))
-            .expect("data/messages_ru.json is JSON");
-        all["cli"]
-            .as_object()
-            .cloned()
-            .expect("data/messages_ru.json has the object cli")
-    })
+    sikkatu_ops::lang::TextFile::Messages.value()["cli"]
+        .as_object()
+        .expect("data/messages_*.json has the object cli")
 }
 
 /// The text `key` of the command line with `{name}` parameters filled in.
@@ -975,13 +971,8 @@ fn names(v: &Value) -> String {
 }
 
 fn stage_word(stage: &str) -> String {
-    static S: OnceLock<Map<String, Value>> = OnceLock::new();
-    let all = S.get_or_init(|| {
-        let v: Value = serde_json::from_str(include_str!("../../data/messages_ru.json"))
-            .expect("data/messages_ru.json is JSON");
-        v["stages"].as_object().cloned().unwrap_or_default()
-    });
-    all.get(stage)
+    sikkatu_ops::lang::TextFile::Messages.value()["stages"]
+        .get(stage)
         .and_then(Value::as_str)
         .unwrap_or(stage)
         .to_string()
@@ -1330,8 +1321,39 @@ fn chat_exit(e: &ChatError) -> i32 {
 
 /// Runs a dialogue: the replies of `--input`, or lines of the terminal until an empty
 /// one. The transcript of `--input` is what `sikkatu_agent::run_dialogue` gives.
+/// The language of the project at `dir` (PR 3.17); Russian without one that reads.
+fn project_lang(dir: Option<&str>) -> sikkatu_ops::lang::Lang {
+    dir.and_then(|d| std::fs::read_to_string(Path::new(d).join("project.json")).ok())
+        .and_then(|t| project_text_lang(&t))
+        .unwrap_or(sikkatu_ops::lang::Lang::Ru)
+}
+
+/// The language of a project file's text, read without the whole model: `brief.lang`, or
+/// the language of the names of its rooms.
+fn project_text_lang(text: &str) -> Option<sikkatu_ops::lang::Lang> {
+    let v: Value = serde_json::from_str(text).ok()?;
+    if let Some(l) = v["brief"]["lang"]
+        .as_str()
+        .and_then(sikkatu_ops::lang::Lang::parse)
+    {
+        return Some(l);
+    }
+    let names: String = v["brief"]["program"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|r| r["name"].as_str())
+        .collect();
+    Some(if names.chars().any(char::is_alphabetic) {
+        sikkatu_ops::lang::Lang::of(&names)
+    } else {
+        sikkatu_ops::lang::Lang::Ru
+    })
+}
+
 pub fn run_chat(c: &ChatRequest) -> i32 {
     let root = PathBuf::from(&c.project);
+    let _lang = sikkatu_ops::lang::Scope::enter(project_lang(Some(&c.project)));
     let mode = match &c.llm {
         Some(s) => match LlmMode::parse(s) {
             Some(m) => m,
@@ -1405,6 +1427,8 @@ pub fn run_chat(c: &ChatRequest) -> i32 {
                 if i > 0 {
                     let _ = writeln!(stdout);
                 }
+                // Each turn speaks the language of its words to the project (PR 3.17).
+                let _turn = sikkatu_ops::lang::Scope::enter(chat.lang_for(w));
                 let _ = writeln!(stdout, "{}", chat_text("you", &[("text", w)]));
                 match chat.turn(w) {
                     Ok(lines) => say(&lines, &mut stdout),
@@ -1432,6 +1456,7 @@ pub fn run_chat(c: &ChatRequest) -> i32 {
             }
             let stdin = io::stdin();
             loop {
+                let _now = sikkatu_ops::lang::Scope::enter(project_lang(Some(&c.project)));
                 if interactive {
                     let _ = write!(stdout, "{}", chat_text("prompt", &[]));
                     let _ = stdout.flush();
@@ -1440,6 +1465,7 @@ pub fn run_chat(c: &ChatRequest) -> i32 {
                 if stdin.lock().read_line(&mut line).unwrap_or(0) == 0 || line.trim().is_empty() {
                     break;
                 }
+                let _turn = sikkatu_ops::lang::Scope::enter(chat.lang_for(line.trim()));
                 // A model on the user's server may take minutes: the user is told it
                 // works (PR 3.11).
                 if interactive {
@@ -1472,6 +1498,7 @@ pub fn main_with(args: &[String]) -> i32 {
         env_project: std::env::var("SIKKATU_PROJECT").ok(),
         stdin: &mut stdin,
     };
+    let mut project: Option<String> = None;
     let reply = match parse(args, Registry::standard(), &mut ctx) {
         Ok(Command::Help(h)) => {
             print!("{h}");
@@ -1479,6 +1506,7 @@ pub fn main_with(args: &[String]) -> i32 {
         }
         Ok(Command::Chat(c)) => return run_chat(&c),
         Ok(Command::Run(r)) => {
+            project.clone_from(&r.call.project);
             let mut env = Env::cli(r.as_agent);
             let tty = if env.actor == Actor::User {
                 Tty::open()
@@ -1495,6 +1523,8 @@ pub fn main_with(args: &[String]) -> i32 {
         }
         Err((op, e)) => Reply::failure(&op, e),
     };
+    // The answer is written in the language of the project as the call left it (PR 3.17).
+    let _lang = sikkatu_ops::lang::Scope::enter(project_lang(project.as_deref()));
     let out = if json_out {
         format!("{}\n", reply.to_json())
     } else {

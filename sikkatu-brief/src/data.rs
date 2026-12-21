@@ -26,12 +26,30 @@ pub struct Areas {
 pub struct KindData {
     pub name_ru: String,
     pub name_en: String,
+    #[serde(rename = "name_zh-CN")]
+    pub name_zh_cn: String,
+    pub name_th: String,
+    #[serde(rename = "name_es-MX")]
+    pub name_es_mx: String,
     pub habitable: bool,
     pub wet: bool,
     pub needs_daylight: bool,
     pub area_m2: Areas,
     pub min_width_mm: i64,
     pub door_width_mm: Option<i64>,
+}
+
+impl KindData {
+    /// The name in the language `l` (PR 3.17).
+    pub fn name(&self, l: sikkatu_model::Lang) -> &str {
+        match l {
+            sikkatu_model::Lang::Ru => &self.name_ru,
+            sikkatu_model::Lang::En => &self.name_en,
+            sikkatu_model::Lang::ZhCn => &self.name_zh_cn,
+            sikkatu_model::Lang::Th => &self.name_th,
+            sikkatu_model::Lang::EsMx => &self.name_es_mx,
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -176,6 +194,13 @@ pub struct Defaults {
     /// The band of an area named as "not more than" (PR 3.12).
     pub area_at_most: Band,
     pub questions_per_round: usize,
+}
+
+/// The texts of the defaults of the brief (`data/texts_<lang>.json`, object
+/// `brief_defaults`): the assumptions, the names of the fields, the questions.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DefaultsTexts {
     pub texts: Texts,
     pub labels: BTreeMap<String, String>,
     pub questions: BTreeMap<String, QuestionData>,
@@ -193,7 +218,7 @@ pub struct Texts {
     pub bathrooms_reason: String,
 }
 
-impl Defaults {
+impl DefaultsTexts {
     /// The label of a field of `brief.missing`.
     pub fn label(&self, field: &str) -> String {
         self.labels
@@ -208,6 +233,12 @@ impl Defaults {
 pub struct Band {
     pub min: f64,
     pub max: f64,
+}
+
+/// The texts of the defaults in the language of the call (PR 3.17).
+pub fn defaults_texts() -> &'static DefaultsTexts {
+    static T: sikkatu_model::lang::ByLang<DefaultsTexts> = sikkatu_model::lang::ByLang::new();
+    sikkatu_model::lang::object(sikkatu_model::lang::TextFile::Texts, "brief_defaults", &T)
 }
 
 /// `data/defaults/brief.json`.
@@ -258,7 +289,7 @@ mod tests {
         assert!(d.area_band.min < 1.0 && d.area_band.max > 1.0);
         assert!(d.area_at_least.min == 1.0 && d.area_at_least.max > 1.0);
         assert!(d.area_at_most.min < 1.0 && d.area_at_most.max == 1.0);
-        for (field, q) in &d.questions {
+        for (field, q) in &defaults_texts().questions {
             assert!((2..=4).contains(&q.options.len()), "{field}");
             assert!(q.default < q.options.len(), "{field}");
         }

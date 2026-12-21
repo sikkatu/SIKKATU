@@ -941,7 +941,8 @@
     "words_too_long": "Реплика длиннее {max} байт: сократите её или передайте файлом.",
     "summary_shown": "показано резюме брифа",
     "shown": "[показано: {list}]",
-    "prompt": "> "
+    "prompt": "> ",
+    "unverified": "[не проверено] "
   },
   "geology_read": {
     "layer": "слой {id}",

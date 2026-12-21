@@ -56,7 +56,6 @@
 //! the checks of the model.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::OnceLock;
 
 use serde::Deserialize;
 use serde_json::json;
@@ -179,7 +178,7 @@ impl PlanNorms {
     }
 }
 
-/// The texts of the details (`data/plan_texts_ru.json`).
+/// The texts of the details (`data/plan_texts_<lang>.json`).
 #[derive(Deserialize)]
 pub struct PlanTexts {
     /// What lies past an outside wall, in a finding about two sides of it (PR 3.14).
@@ -249,13 +248,10 @@ pub struct PlanTexts {
     pub relax: BTreeMap<String, String>,
 }
 
-/// The texts, read once.
+/// The texts in the language of the call, read once per language (PR 3.17).
 pub fn plan_texts() -> &'static PlanTexts {
-    static T: OnceLock<PlanTexts> = OnceLock::new();
-    T.get_or_init(|| {
-        serde_json::from_str(include_str!("../../data/plan_texts_ru.json"))
-            .expect("data/plan_texts_ru.json has the texts of the plan")
-    })
+    static T: sikkatu_model::lang::ByLang<PlanTexts> = sikkatu_model::lang::ByLang::new();
+    sikkatu_model::lang::object(sikkatu_model::lang::TextFile::Plan, "", &T)
 }
 
 /// `template` with `{key}` replaced by the values.
@@ -1388,7 +1384,11 @@ fn program_issues(p: &Project, out: &mut Vec<Issue>) {
     let level_no = |id: &str| order.iter().position(|l| l.id.as_str() == id);
     let spaces: BTreeMap<&str, &Space> = p.arch.spaces.iter().map(|s| (s.id.as_str(), s)).collect();
     let program: BTreeSet<&str> = p.brief.program.iter().map(|r| r.id.as_str()).collect();
-    let kind = |k| kind_data(k).name_ru.clone();
+    let kind = |k| {
+        kind_data(k)
+            .name(sikkatu_model::lang::current())
+            .to_string()
+    };
     let mismatch = |ids: Vec<String>, detail: String| {
         Issue::new(Code::ProgramMismatch, ids, &[("detail", detail)])
     };

@@ -74,15 +74,20 @@ pub fn parse_request(
     asked: &str,
 ) -> Result<(Request, Vec<Flag>), LlmError> {
     let prompt = Prompt::parse(BRIEF_PARSE)?;
-    let kinds = KINDS
-        .iter()
-        .map(|k| format!("{} ({})", crate::data::kind_key(*k), kind_name(*k)))
-        .collect::<Vec<_>>()
-        .join(", ");
-    let (current, mut flags) = sanitize_external_text(&state_lines(p).join("\n"));
+    // The template is Russian, and so is what the program writes into it, whatever the
+    // language of the user (PR 3.17): the words of the user and the names they gave reach
+    // the model as they are.
+    let (kinds, features, state) = sikkatu_model::lang::with(sikkatu_model::Lang::Ru, || {
+        let kinds = KINDS
+            .iter()
+            .map(|k| format!("{} ({})", crate::data::kind_key(*k), kind_name(*k)))
+            .collect::<Vec<_>>()
+            .join(", ");
+        (kinds, feature_list(), state_lines(p).join("\n"))
+    });
+    let (current, mut flags) = sanitize_external_text(&state);
     let (asked, asked_flags) = sanitize_external_text(&asked_tail(asked));
     flags.extend(asked_flags);
-    let features = feature_list();
     let schema = crate::limits::facts_schema();
     let answer = answer_fields(&schema);
     let filled = prompt.render(&[

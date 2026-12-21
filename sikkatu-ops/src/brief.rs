@@ -34,7 +34,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sikkatu_brief::{
     answer_problems, apply, defaults_of, missing, parse_fallback, parse_request, summary,
-    summary_hash, BriefFacts, Lang, SiteSet,
+    summary_hash, BriefFacts, SiteSet,
 };
 use sikkatu_model::{sha256_hex, Code, Confirmation, Issue, Project, Sha256Hex};
 
@@ -211,10 +211,24 @@ fn keep_text(ctx: &OpCtx, text: &str) -> Result<String, CallError> {
     Ok(hash)
 }
 
+/// The language of the user (PR 3.17): an empty brief takes it from the first words
+/// with letters; a brief of an older schema keeps the language of its rooms. The texts
+/// of the call follow it from here.
+fn take_lang(model: &mut Project, text: &str) {
+    if model.brief.lang.is_some() {
+        return;
+    }
+    if let Some(l) = crate::lang::for_words(model, text) {
+        model.brief.lang = Some(l);
+        crate::lang::set(l);
+    }
+}
+
 /// Who read the words: an outside agent, the model of Sikkatu, or the fallback.
 fn brief_parse(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
     let a: BriefParseArgs = typed(args)?;
     let text = a.text.as_str();
+    take_lang(model, text);
     let mut flagged = Vec::new();
     let mut not_taken = Vec::new();
     // Why the model did not read the words, when it did not answer (PR 3.12).
@@ -281,15 +295,16 @@ fn brief_parse(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, 
     let stated = facts.count();
     let shown = summary_hash(model);
     let before = model.clone();
-    let mut applied = apply(model, &facts, ctx.seq, Lang::of(text)).map_err(|c| {
-        let issue = Issue::new(
-            Code::BriefConflict,
-            Vec::new(),
-            &[("detail", c.detail.clone())],
-        )
-        .with_data("field", json!(c.field));
-        op_failed("brief.parse", "brief-conflict", &[("detail", c.detail)]).issues(vec![issue])
-    })?;
+    let mut applied =
+        apply(model, &facts, ctx.seq, crate::lang::of_project(model)).map_err(|c| {
+            let issue = Issue::new(
+                Code::BriefConflict,
+                Vec::new(),
+                &[("detail", c.detail.clone())],
+            )
+            .with_data("field", json!(c.field));
+            op_failed("brief.parse", "brief-conflict", &[("detail", c.detail)]).issues(vec![issue])
+        })?;
     // Words that say again what the brief says (a "yes" to its summary, read with the
     // summary as the question; a value repeated) leave the brief as it was, sources and
     // all (PR 3.11): else the summary the user saw goes stale under their "yes".

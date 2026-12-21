@@ -8,7 +8,7 @@
           "kind": "default",
           "rule": "brief.setback_mm"
         },
-        "text": "Отступ дома от границ участка — 2000 мм: вы его не называли, это значение по умолчанию."
+        "text": "The setback of the house from the boundaries of the plot is 2000 mm: you did not name it, this is the default."
       }
     ],
     "entry_side": {
@@ -29,6 +29,7 @@
         "value": "cross_ventilation"
       }
     ],
+    "lang": "en",
     "levels_count": {
       "source": {
         "kind": "user",
@@ -193,7 +194,7 @@
       {
         "field": "budget",
         "impact": "low",
-        "label": "бюджет"
+        "label": "budget"
       }
     ],
     "questions": []
@@ -204,7 +205,7 @@
         {
           "id": "as-1",
           "impact": "high",
-          "text": "Отступ дома от границ участка — 2000 мм: вы его не называли, это значение по умолчанию."
+          "text": "The setback of the house from the boundaries of the plot is 2000 mm: you did not name it, this is the default."
         }
       ],
       "facts_added": [
@@ -269,7 +270,7 @@
       {
         "id": "as-1",
         "impact": "high",
-        "text": "Отступ дома от границ участка — 2000 мм: вы его не называли, это значение по умолчанию."
+        "text": "The setback of the house from the boundaries of the plot is 2000 mm: you did not name it, this is the default."
       }
     ],
     "not_said": [
@@ -314,7 +315,7 @@
         "source": "default"
       }
     ],
-    "summary_hash": "c1e643bde715e6f53dadc542de3a7fad345a4ca1bc8577f629a791292d5814ab",
-    "text": "Резюме брифа\nЭтажей: 2.\nПлощадь дома: около 160 м².\nУчасток: 20 × 35 м, отступы от границ 2 м.\nВход: с запада.\nПомещения (7): Living room: 22 м², Kitchen: 12 м², Master bedroom: 14 м², Bedroom 1: 14 м², Bedroom 2: 14 м², Bathroom 1: 4,5 м², Bathroom 2: 4,5 м².\nЭтаж 1: Living room, Kitchen.\nЭтаж 2: Master bedroom, Bedroom 1, Bedroom 2, Bathroom 1, Bathroom 2.\nСанузел при спальне: Bathroom 1 — Master bedroom.\nКровля: двускатная.\nПожелания: сквозное проветривание.\nДопущения:\n— Отступ дома от границ участка — 2000 мм: вы его не называли, это значение по умолчанию."
+    "summary_hash": "4b9e3c42fa868e70df27d39f8f9027f07538d0fe6bb9b6043d22a81448fb614c",
+    "text": "Summary of the brief\nStoreys: 2.\nArea of the house: about 160 m².\nPlot: 20 × 35 m, setbacks from the boundaries 2 m.\nEntrance: from the west.\nRooms (7): Living room: 22 m², Kitchen: 12 m², Master bedroom: 14 m², Bedroom 1: 14 m², Bedroom 2: 14 m², Bathroom 1: 4.5 m², Bathroom 2: 4.5 m².\nStorey 1: Living room, Kitchen.\nStorey 2: Master bedroom, Bedroom 1, Bedroom 2, Bathroom 1, Bathroom 2.\nBathroom of a bedroom: Bathroom 1 — Master bedroom.\nRoof: gable.\nWishes: cross ventilation.\nAssumptions:\n— The setback of the house from the boundaries of the plot is 2000 mm: you did not name it, this is the default."
   }
 }

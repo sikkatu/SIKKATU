@@ -321,7 +321,7 @@ pub fn from_sketch(
     tolerance_mm: i64,
 ) -> Result<SketchPlan, SketchFailure> {
     let r = sketch_plan_rules();
-    let t = &r.texts;
+    let t = sikkatu_model::catalog::sketch_plan_texts();
     let rules = plan_rules();
     let tol = tolerance_mm.max(0);
     let lat = r.lattice_mm.max(1);
@@ -1404,7 +1404,7 @@ pub fn from_sketch(
 
 /// The words of a reason.
 fn reason_text(reason: &str, step: i64) -> String {
-    let t = &sketch_plan_rules().texts;
+    let t = sikkatu_model::catalog::sketch_plan_texts();
     fill(
         t.reasons.get(reason).map_or(reason, |s| s.as_str()),
         &[("lattice", step.to_string())],
@@ -1412,7 +1412,7 @@ fn reason_text(reason: &str, step: i64) -> String {
 }
 
 fn stair_issue(detail: String, handle: &str, ways: Vec<String>) -> Issue {
-    let t = &sketch_plan_rules().texts;
+    let t = sikkatu_model::catalog::sketch_plan_texts();
     let ids = if handle.is_empty() {
         Vec::new()
     } else {
@@ -1443,7 +1443,7 @@ fn stair_short(
     handle: &str,
     lv: usize,
 ) -> Issue {
-    let t = &sketch_plan_rules().texts;
+    let t = sikkatu_model::catalog::sketch_plan_texts();
     let (inner, _) = inner_box(q, rect, pair);
     let height = pair[1].elevation_mm.0 - pair[0].elevation_mm.0;
     let shapes = stair_shapes(height);

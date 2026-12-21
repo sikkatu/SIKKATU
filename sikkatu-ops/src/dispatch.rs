@@ -450,6 +450,11 @@ fn create(op: &OpDef, call: &Call, env: &Env, ts: Timestamp) -> Result<Success, 
 }
 
 /// An operation on an existing project.
+/// Runs `f` with the texts in the language of the project `m` (PR 3.17).
+fn in_lang_of<R>(m: &Project, f: impl FnOnce() -> R) -> R {
+    crate::lang::with(crate::lang::of_project(m), f)
+}
+
 fn on_project(
     registry: &Registry,
     op: &OpDef,
@@ -483,6 +488,8 @@ fn on_project(
         Err(e) => return Err(e),
     };
 
+    // The texts of the call are in the language of the project from here on (PR 3.17).
+    let _lang = crate::lang::Scope::enter(crate::lang::of_project(&opened.model));
     // From here on a refusal is journaled, unless this is a dry run.
     let mut inv = Invocation {
         op: op.name.to_string(),
@@ -550,7 +557,7 @@ fn on_project(
                     panic!("failpoint op-panic");
                 }
                 calls.at_line(c.seq);
-                let out = f(m, &args, &ctx(c.seq, &c.ts));
+                let out = in_lang_of(m, || f(m, &args, &ctx(c.seq, &c.ts)));
                 c.llm.borrow_mut().extend(calls.take_keys());
                 out
             }));
@@ -564,7 +571,7 @@ fn on_project(
                     panic!("failpoint op-panic");
                 }
                 calls.at_line(c.seq);
-                let out = f(m, &args, &ctx(c.seq, &c.ts));
+                let out = in_lang_of(m, || f(m, &args, &ctx(c.seq, &c.ts)));
                 c.llm.borrow_mut().extend(calls.take_keys());
                 let (value, issues) = out?;
                 *found.borrow_mut() = Some(issues);
@@ -582,7 +589,8 @@ fn on_project(
                     panic!("failpoint op-panic");
                 }
                 calls.at_line(c.seq);
-                let out = f(m, &args, &ctx(c.seq, &c.ts));
+                let l = crate::lang::of_project(m);
+                let out = crate::lang::with(l, || f(m, &args, &ctx(c.seq, &c.ts)));
                 c.llm.borrow_mut().extend(calls.take_keys());
                 out
             }));

@@ -87,9 +87,6 @@ pub const XDATA_APP: &str = "SKT";
 /// `$INSUNITS` of millimetres.
 const INSUNITS_MM: i16 = 4;
 
-/// `mm` in the texts.
-const MM: &str = "\u{43c}\u{43c}";
-
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SketchData {
@@ -118,7 +115,13 @@ pub struct SketchData {
     /// The units of an area below the name in a caption ("m2", "sq.m", ...), lower
     /// case, without spaces.
     pub area_units: Vec<String>,
-    pub texts: SketchTexts,
+}
+
+/// The texts of the sketch (`data/texts_<lang>.json`, object `sketch`) in the language of
+/// the call (PR 3.17).
+pub fn sketch_texts() -> &'static SketchTexts {
+    static T: sikkatu_model::lang::ByLang<SketchTexts> = sikkatu_model::lang::ByLang::new();
+    sikkatu_model::lang::object(sikkatu_model::lang::TextFile::Texts, "sketch", &T)
 }
 
 #[derive(Debug, Deserialize)]
@@ -739,7 +742,7 @@ fn from_doc(doc: &CadDocument) -> Result<Sketch, SketchError> {
 /// A room in the text of a finding: its caption and handle, or its handle and area
 /// when it has none (PR 3.13).
 pub fn room_ref(s: &Sketch, c: &Contour) -> String {
-    let t = &sketch_data().texts;
+    let t = sketch_texts();
     match label_of(s, c) {
         Some(l) => fill(
             &t.room,
@@ -817,7 +820,7 @@ fn to_segment(p: (f64, f64), a: Pt, b: Pt) -> f64 {
 /// a room by its caption (PR 3.13).
 pub fn check(s: &Sketch) -> Vec<Issue> {
     let d = sketch_data();
-    let t = &d.texts;
+    let t = sketch_texts();
     let mut out = Vec::new();
     // The units: the extent of the objects, the size of the plot, the usual size of a
     // room (PR 3.13). In wrong units every other measure is wrong too: this one is enough.
@@ -988,7 +991,10 @@ pub fn check(s: &Sketch) -> Vec<Issue> {
                     Code::SketchOpenContour,
                     ids(&[&c.handle]),
                     &[
-                        ("detail", format!("{} {MM}", c.gap_mm)),
+                        (
+                            "detail",
+                            format!("{} {}", c.gap_mm, sikkatu_model::lang::unit("mm")),
+                        ),
                         ("what", what(c, k)),
                     ],
                 )
@@ -1086,9 +1092,9 @@ pub fn check(s: &Sketch) -> Vec<Issue> {
         });
         if !near {
             let what = if o.door {
-                &sp.texts.door
+                &sikkatu_model::catalog::sketch_plan_texts().door
             } else {
-                &sp.texts.window
+                &sikkatu_model::catalog::sketch_plan_texts().window
             };
             out.push(
                 Issue::new(
@@ -1590,7 +1596,10 @@ pub fn apply_sketch(p: &mut Project, s: &Sketch, file: &str, bytes: &[u8]) -> Ap
     }
     p.brief.program.sort_by(|a, b| a.id.cmp(&b.id));
     let names: String = rooms.iter().map(|r| r.name.as_str()).collect();
-    let lang = (!names.is_empty()).then(|| Lang::of(&names));
+    let lang = p
+        .brief
+        .lang
+        .or_else(|| (!names.is_empty()).then(|| Lang::of(&names)));
     name_rooms(p, lang);
     p.meta.sketch = Some(InputFile {
         file: file.to_string(),
@@ -1913,7 +1922,7 @@ impl From<SketchError> for RemoveError {
 
 /// How a target is named in a reason: the handle, or the name and the storey.
 pub fn target_text(t: &Target) -> String {
-    let texts = &sketch_data().texts;
+    let texts = sketch_texts();
     match (&t.handle, &t.room, t.storey) {
         (Some(h), _, _) => h.clone(),
         (None, Some(r), Some(k)) => fill(
@@ -2090,14 +2099,13 @@ pub fn render(s: &Sketch) -> Result<Vec<u8>, SketchError> {
         let (cx, cy) = centre(r);
         let kind = room_kind(s, i)
             .map(kind_key)
-            .unwrap_or_else(|| d.texts.unknown.clone());
+            .unwrap_or_else(|| sketch_texts().unknown.clone());
         let name = if names[i].is_empty() {
-            d.texts.no_label.clone()
+            sketch_texts().no_label.clone()
         } else {
             names[i].clone()
         };
-        let area = d
-            .texts
+        let area = sketch_texts()
             .area
             .replace("{area}", &crate::summary::num(net_band(s, i, &kinds).1));
         let label = centred(

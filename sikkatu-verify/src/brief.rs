@@ -68,7 +68,13 @@ struct Rules {
     open_share: f64,
     railing_mm: i64,
     share_slack: f64,
-    texts: Texts,
+}
+
+/// The words of the check in the language of the call (`data/texts_<lang>.json`, object
+/// `brief_check`, PR 3.17).
+fn texts() -> &'static Texts {
+    static T: sikkatu_model::lang::ByLang<Texts> = sikkatu_model::lang::ByLang::new();
+    sikkatu_model::lang::object(sikkatu_model::lang::TextFile::Texts, "brief_check", &T)
 }
 
 #[derive(Deserialize)]
@@ -491,7 +497,7 @@ fn checked_wishes(p: &Project) -> (Vec<Issue>, Vec<Wish>) {
         return (out, wishes);
     }
     let r = rules();
-    let t = &r.texts;
+    let t = texts();
     let spaces: BTreeMap<&str, (usize, &Space)> = p
         .arch
         .spaces
@@ -871,7 +877,7 @@ pub fn wishes(p: &Project) -> Vec<Wish> {
     if !program_applies(p) || p.arch.spaces.is_empty() {
         return out;
     }
-    let t = &rules().texts;
+    let t = texts();
     let b = &p.brief;
     let judged = |what: &str, quote: &str, ok: bool, why: &str| Wish {
         requirement: what.to_string(),
@@ -1013,7 +1019,7 @@ pub fn wishes(p: &Project) -> Vec<Wish> {
 /// One sentence for the wishes the program does not check: what they are, the first
 /// few; none when there are none (PR 3.15).
 pub fn unchecked_sentence(wishes: &[Wish]) -> Option<String> {
-    let t = &rules().texts;
+    let t = texts();
     let what: Vec<&str> = wishes
         .iter()
         .filter(|w| w.status == WishStatus::Unchecked)
@@ -1038,7 +1044,7 @@ pub fn brief_issues(p: &Project) -> Vec<Issue> {
 /// One sentence for a variant that does not do what the user asked: how many wishes and
 /// which kinds; none when it does them all.
 pub fn unmet_sentence(issues: &[Issue]) -> Option<String> {
-    let t = &rules().texts;
+    let t = texts();
     let mut kinds: BTreeMap<&str, usize> = BTreeMap::new();
     for i in issues.iter().filter(|i| i.code == Code::BriefUnmet) {
         if let Some(k) = i.data.as_ref().and_then(|d| d.get("requirement")?.as_str()) {
@@ -1434,7 +1440,7 @@ mod tests {
         p.brief.total_area_m2 = Some(Fact::new(Real(200.0), user("200 m2")));
         room(&mut p, "spc-1").double_height = Some(Fact::new(true, user("a second light")));
         room(&mut p, "spc-4").daylight = Some(Fact::new(false, user("no windows")));
-        let t = &rules().texts;
+        let t = texts();
         let what = ["area", "dark", "double_height"].map(|k| t.what[k].clone());
         assert_eq!(
             unmet_sentence(&brief_issues(&p)).unwrap(),

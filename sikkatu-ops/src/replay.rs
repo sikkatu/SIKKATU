@@ -119,7 +119,9 @@ fn repeat(
         replay: true,
         llm: &calls,
     };
-    f(model, &line.args, &octx)
+    // The texts of the line in the language the project had before it (PR 3.17).
+    let l = crate::lang::of_project(model);
+    crate::lang::with(l, || f(model, &line.args, &octx))
         .map(|_| ())
         .map_err(|e| mismatch(line.seq, "replay-op-failed", &e.message))
 }

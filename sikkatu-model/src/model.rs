@@ -18,7 +18,7 @@ use crate::ids::*;
 use crate::units::{Deg, Mm, Real, Xy, Xyz};
 
 /// The version of the schema this crate reads and writes.
-pub const SCHEMA_VERSION: &str = "1.6.0";
+pub const SCHEMA_VERSION: &str = "1.7.0";
 
 /// The norm package of a new project.
 pub const DEFAULT_NORM_PACKAGE: &str = "sp-ru";
@@ -419,6 +419,10 @@ pub struct Hazards {}
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Brief {
+    /// The language of the user (schema 1.7, PR 3.17): taken from the first words of an
+    /// empty brief, changed only when the user asks; the texts of the project are in it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lang: Option<crate::Lang>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub levels_count: Option<Fact<u8>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

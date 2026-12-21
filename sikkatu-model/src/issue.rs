@@ -12,7 +12,6 @@ use std::borrow::Cow;
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
 use std::fmt;
-use std::sync::OnceLock;
 
 use schemars::{json_schema, JsonSchema, Schema, SchemaGenerator};
 use serde::{de, Deserialize, Deserializer, Serialize, Serializer};
@@ -297,20 +296,12 @@ pub struct Template {
     pub hint: String,
 }
 
-/// The finding templates of `data/messages_ru.json` (its `issues` object), read once.
-/// The same file holds the messages of call codes (`calls`) and the reasons they name
-/// (`reasons`), read by `sikkatu-ops`.
+/// The finding templates of `data/messages_<lang>.json` (its `issues` object) in the
+/// language of the call, read once per language. The same file holds the messages of
+/// call codes (`calls`) and the reasons they name (`reasons`), read by `sikkatu-ops`.
 pub fn templates() -> &'static BTreeMap<String, Template> {
-    #[derive(Deserialize)]
-    struct File {
-        issues: BTreeMap<String, Template>,
-    }
-    static T: OnceLock<BTreeMap<String, Template>> = OnceLock::new();
-    T.get_or_init(|| {
-        let f: File = serde_json::from_str(include_str!("../../data/messages_ru.json"))
-            .expect("data/messages_ru.json has issues: code -> message and hint");
-        f.issues
-    })
+    static T: crate::lang::ByLang<BTreeMap<String, Template>> = crate::lang::ByLang::new();
+    crate::lang::object(crate::lang::TextFile::Messages, "issues", &T)
 }
 
 fn render(template: &str, ids: &[String], params: &[(&str, String)]) -> String {

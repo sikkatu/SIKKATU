@@ -38,23 +38,8 @@ use sikkatu_model::{
 use crate::data::{defaults, fold, kind, kind_key};
 use crate::facts::{AreaBound, BriefFacts, RoomSaid, Said};
 
-/// The language names are given in.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Lang {
-    Ru,
-    En,
-}
-
-impl Lang {
-    /// Russian when the text has a Cyrillic letter, English otherwise.
-    pub fn of(text: &str) -> Lang {
-        if text.chars().any(|c| ('\u{0400}'..='\u{04ff}').contains(&c)) {
-            Lang::Ru
-        } else {
-            Lang::En
-        }
-    }
-}
+/// The language names are given in: the language of the brief (PR 3.17).
+pub use sikkatu_model::Lang;
 
 /// What a reply changed.
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
@@ -123,16 +108,12 @@ pub(crate) fn next(p: &mut Project, prefix: &str) -> u64 {
 
 /// The default name of a kind.
 pub fn default_name(k: RoomKind, lang: Lang) -> &'static str {
-    let d = kind(k);
-    match lang {
-        Lang::Ru => &d.name_ru,
-        Lang::En => &d.name_en,
-    }
+    kind(k).name(lang)
 }
 
 /// Whether `name` is a default name of `k` (numbered or not, in either language).
 fn defaulted(k: RoomKind, name: &str) -> bool {
-    [Lang::Ru, Lang::En].iter().any(|&l| {
+    Lang::ALL.iter().any(|&l| {
         let base = default_name(k, l);
         name == base
             || name
@@ -160,7 +141,10 @@ fn rule_of(k: RoomKind) -> Source {
 /// A bathroom the brief added by itself: its area is an assumption with this reason.
 fn is_default_bathroom(r: &ProgramRoom) -> bool {
     r.kind == RoomKind::Bathroom
-        && matches!(&r.area_m2.source, Source::Assumption { reason } if *reason == defaults().texts.bathrooms_reason)
+        && matches!(&r.area_m2.source, Source::Assumption { reason }
+        if crate::program::said_in_any_lang(reason, || {
+            crate::data::defaults_texts().texts.bathrooms_reason.clone()
+        }))
 }
 
 const RULE_SETBACK: &str = "brief.setback_mm";
@@ -221,7 +205,7 @@ pub fn apply(p: &mut Project, f: &BriefFacts, op: u64, lang: Lang) -> Result<App
             g.name = None;
         }
         if let Some(n) = &g.name {
-            g.name = Some(crate::fallback::name_in(n, lang == Lang::En));
+            g.name = Some(crate::fallback::name_in(n, lang));
         }
     }
     let f = &named;
@@ -435,7 +419,12 @@ pub fn defaults_of(p: &mut Project) -> Vec<Value> {
         .setbacks
         .as_ref()
         .is_some_and(|s| matches!(&s.source, Source::Default { rule } if rule == RULE_SETBACK));
-    let text = by_default.then(|| d.texts.setback.replace("{mm}", &d.setback_mm.to_string()));
+    let text = by_default.then(|| {
+        crate::data::defaults_texts()
+            .texts
+            .setback
+            .replace("{mm}", &d.setback_mm.to_string())
+    });
     out.extend(assume(p, RULE_SETBACK, text));
 
     // Bathrooms: only while the user has named none.
@@ -477,7 +466,7 @@ pub fn defaults_of(p: &mut Project) -> Vec<Value> {
             area_m2: Fact::new(
                 area_default(RoomKind::Bathroom),
                 Source::Assumption {
-                    reason: d.texts.bathrooms_reason.clone(),
+                    reason: crate::data::defaults_texts().texts.bathrooms_reason.clone(),
                 },
             ),
             min_width_mm: None,
@@ -490,7 +479,8 @@ pub fn defaults_of(p: &mut Project) -> Vec<Value> {
         });
     }
     let text = (want > 0).then(|| {
-        d.texts
+        crate::data::defaults_texts()
+            .texts
             .bathrooms
             .replace("{n}", &want.to_string())
             .replace("{per}", &d.bedrooms_per_bathroom.to_string())
@@ -508,14 +498,7 @@ pub fn defaults_of(p: &mut Project) -> Vec<Value> {
 /// its kind when there are several. `lang` is the language of the reply; without one
 /// the language of the names already there is kept.
 pub(crate) fn name_rooms(p: &mut Project, lang: Option<Lang>) {
-    let lang = lang.unwrap_or_else(|| {
-        let names: String = p.brief.program.iter().map(|r| r.name.as_str()).collect();
-        if names.is_empty() {
-            Lang::Ru
-        } else {
-            Lang::of(&names)
-        }
-    });
+    let lang = lang.unwrap_or_else(|| sikkatu_model::lang::of_project(p));
     let mut by_kind: BTreeMap<String, Vec<usize>> = BTreeMap::new();
     for (i, r) in p.brief.program.iter().enumerate() {
         if r.name.is_empty() || defaulted(r.kind, &r.name) {
@@ -594,8 +577,12 @@ fn refusals_conflict(f: &BriefFacts) -> Result<(), Conflict> {
     Ok(())
 }
 
-/// The language of the names of the rooms already in the brief.
+/// The language of the brief: `brief.lang`, else that of the names of its rooms
+/// (a project of an older schema).
 fn brief_lang(p: &Project) -> Option<Lang> {
+    if p.brief.lang.is_some() {
+        return p.brief.lang;
+    }
     let names: String = p.brief.program.iter().map(|r| r.name.as_str()).collect();
     (!names.is_empty()).then(|| Lang::of(&names))
 }
@@ -2687,7 +2674,7 @@ mod tests {
         let mut q = project();
         apply(&mut q, &f, 1, Lang::En).unwrap();
         let mut l = BriefFacts::default();
-        let label = crate::program::house_program().texts.short_options[3]
+        let label = crate::program::program_texts().short_options[3]
             .label
             .clone();
         l.notes.push(Said::new(label.clone(), &label));

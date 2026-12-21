@@ -38,6 +38,11 @@ pub struct TierRoom {
     pub kind: RoomKind,
     pub name_ru: String,
     pub name_en: String,
+    #[serde(rename = "name_zh-CN")]
+    pub name_zh_cn: String,
+    pub name_th: String,
+    #[serde(rename = "name_es-MX")]
+    pub name_es_mx: String,
     pub area_m2: Areas,
     /// Not added when any room of its kind is there.
     pub any_of_kind: bool,
@@ -45,6 +50,19 @@ pub struct TierRoom {
     /// living room, the hall or a corridor.
     #[serde(default)]
     pub only_if_all_ensuite: bool,
+}
+
+impl TierRoom {
+    /// The name in the language `l` (PR 3.17).
+    pub fn name(&self, l: sikkatu_model::Lang) -> &str {
+        match l {
+            sikkatu_model::Lang::Ru => &self.name_ru,
+            sikkatu_model::Lang::En => &self.name_en,
+            sikkatu_model::Lang::ZhCn => &self.name_zh_cn,
+            sikkatu_model::Lang::Th => &self.name_th,
+            sikkatu_model::Lang::EsMx => &self.name_es_mx,
+        }
+    }
 }
 
 /// The rooms of a house up to a size.
@@ -102,7 +120,22 @@ pub struct HouseProgram {
     pub over_above: f64,
     pub tiers: Vec<Tier>,
     pub named: Vec<NamedRoom>,
-    pub texts: Texts,
+}
+
+/// The texts of the knowledge of an architect (`data/texts_<lang>.json`, object
+/// `house_program`) in the language of the call (PR 3.17).
+pub fn program_texts() -> &'static Texts {
+    static T: sikkatu_model::lang::ByLang<Texts> = sikkatu_model::lang::ByLang::new();
+    sikkatu_model::lang::object(sikkatu_model::lang::TextFile::Texts, "house_program", &T)
+}
+
+/// Whether `stored` (a text written into the model in the language of its time) is the
+/// text `text` gives in any language (PR 3.17): an assumption keeps its reason when the
+/// language of the project changes.
+pub(crate) fn said_in_any_lang(stored: &str, text: impl Fn() -> String) -> bool {
+    Lang::ALL
+        .into_iter()
+        .any(|l| sikkatu_model::lang::with(l, &text) == stored)
 }
 
 /// `data/house_program.json`.
@@ -129,10 +162,17 @@ pub fn named_room(name: &str) -> Option<&'static NamedRoom> {
         .split(|c: char| !c.is_alphanumeric())
         .filter(|w| !w.is_empty())
         .collect();
+    // A stem in Chinese or Thai may stand anywhere in its word (PR 3.17).
     house_program().named.iter().find(|n| {
-        words
-            .iter()
-            .any(|w| n.stems.iter().any(|s| w.starts_with(s.as_str())))
+        words.iter().any(|w| {
+            n.stems.iter().any(|s| {
+                if s.chars().any(crate::data::unspaced) {
+                    w.contains(s.as_str())
+                } else {
+                    w.starts_with(s.as_str())
+                }
+            })
+        })
     })
 }
 
@@ -198,12 +238,13 @@ pub(crate) fn living_area(p: &Project) -> (AreaRange, Source) {
 
 /// The reason of a room the brief added for the size of the house.
 fn room_reason(key: &str) -> String {
-    format!("{} ({key})", house_program().texts.rooms_reason)
+    format!("{} ({key})", program_texts().rooms_reason)
 }
 
 /// Whether the brief added `r` as the living room of a house.
 pub(crate) fn is_assumed_living(r: &ProgramRoom) -> bool {
-    matches!(&r.area_m2.source, Source::Assumption { reason } if *reason == house_program().texts.living_reason)
+    matches!(&r.area_m2.source, Source::Assumption { reason }
+        if said_in_any_lang(reason, || program_texts().living_reason.clone()))
 }
 
 /// The key of a room the brief added for the size of the house.
@@ -215,7 +256,7 @@ fn assumed_key(r: &ProgramRoom) -> Option<&'static str> {
         .tiers
         .iter()
         .flat_map(|t| &t.rooms)
-        .find(|x| *reason == room_reason(&x.key))
+        .find(|x| said_in_any_lang(reason, || room_reason(&x.key)))
         .map(|x| x.key.as_str())
 }
 
@@ -312,7 +353,7 @@ fn whole(x: f64) -> String {
 /// rest, or what is smaller.
 pub fn area_question(p: &Project) -> Option<(String, String, Vec<OptionData>)> {
     let b = balance(p)?;
-    let t = &house_program().texts;
+    let t = program_texts();
     let fill = |s: &str| {
         s.replace("{have}", &whole(b.about))
             .replace("{total}", &whole(b.total))
@@ -352,8 +393,7 @@ fn with_area(o: &OptionData) -> OptionData {
         Value::from(t)
     };
     OptionData {
-        label: house_program()
-            .texts
+        label: program_texts()
             .option_area
             .replace("{label}", &o.label)
             .replace("{area}", &whole(a.target.0)),
@@ -365,11 +405,14 @@ fn with_area(o: &OptionData) -> OptionData {
 /// the label of an option of it whose value is `larger` (PR 3.15).
 pub fn says_larger(note: &str) -> bool {
     let n = fold(note.trim());
-    house_program()
-        .texts
-        .short_options
-        .iter()
-        .any(|o| o.value["larger"] == Value::Bool(true) && fold(&o.label) == n)
+    Lang::ALL.into_iter().any(|l| {
+        sikkatu_model::lang::with(l, || {
+            program_texts()
+                .short_options
+                .iter()
+                .any(|o| o.value["larger"] == Value::Bool(true) && fold(&o.label) == n)
+        })
+    })
 }
 
 /// The rule of the assumption on the rest of the area of the house.
@@ -392,8 +435,7 @@ pub fn rest_assumed(p: &Project) -> bool {
 pub(crate) fn settle_rest(p: &mut Project, asked: bool) -> Option<Value> {
     let short = balance(p).filter(|b| b.short());
     let text = short.filter(|_| asked || rest_assumed(p)).map(|b| {
-        house_program()
-            .texts
+        program_texts()
             .rest
             .replace("{gap}", &whole((b.total - b.about).max(0.0)))
             .replace("{total}", &whole(b.total))
@@ -404,7 +446,7 @@ pub(crate) fn settle_rest(p: &mut Project, asked: bool) -> Option<Value> {
 /// The line of the summary about the area of the house, when it is short or over.
 pub fn area_line(p: &Project) -> Option<String> {
     let b = balance(p)?;
-    let t = &house_program().texts;
+    let t = program_texts();
     let line = if b.short() {
         &t.short_line
     } else if b.over() {
@@ -457,7 +499,7 @@ pub(crate) fn ensure_living(p: &mut Project) {
                 area_m2: Fact::new(
                     area,
                     Source::Assumption {
-                        reason: house_program().texts.living_reason.clone(),
+                        reason: program_texts().living_reason.clone(),
                     },
                 ),
                 min_width_mm: None,
@@ -548,9 +590,9 @@ pub(crate) fn architect(p: &mut Project, lang: Lang) -> Vec<Value> {
                 assumed_key(r).is_none()
                     && r.kind == x.kind
                     && (x.any_of_kind
-                        || [&x.name_ru, &x.name_en]
+                        || Lang::ALL
                             .iter()
-                            .any(|n| fold(r.name.trim()) == fold(n)))
+                            .any(|&l| fold(r.name.trim()) == fold(x.name(l))))
             });
             if there || refused(p, x.kind) || (x.only_if_all_ensuite && guests_have_one(p)) {
                 continue;
@@ -574,10 +616,7 @@ pub(crate) fn architect(p: &mut Project, lang: Lang) -> Vec<Value> {
         p.brief.program.push(ProgramRoom {
             id,
             kind: x.kind,
-            name: match lang {
-                Lang::Ru => x.name_ru.clone(),
-                Lang::En => x.name_en.clone(),
-            },
+            name: x.name(lang).to_string(),
             level: ProgramLevel::Any(AnyLevel::Any),
             area_m2: Fact::new(
                 range(x.area_m2),
@@ -599,7 +638,7 @@ pub(crate) fn architect(p: &mut Project, lang: Lang) -> Vec<Value> {
         .program
         .iter()
         .any(is_assumed_living)
-        .then(|| h.texts.living.clone());
+        .then(|| program_texts().living.clone());
     out.extend(assume(p, RULE_LIVING, living));
     let list: Vec<String> = p
         .brief
@@ -607,7 +646,7 @@ pub(crate) fn architect(p: &mut Project, lang: Lang) -> Vec<Value> {
         .iter()
         .filter(|r| assumed_key(r).is_some())
         .map(|r| {
-            h.texts
+            program_texts()
                 .room
                 .replace("{name}", &r.name)
                 .replace("{area}", &num(r.area_m2.value.target.0))
@@ -615,7 +654,7 @@ pub(crate) fn architect(p: &mut Project, lang: Lang) -> Vec<Value> {
         .collect();
     let rooms = (!list.is_empty()).then(|| {
         let total = p.brief.total_area_m2.as_ref().map_or(0.0, |t| t.value.0);
-        h.texts
+        program_texts()
             .rooms
             .replace("{total}", &whole(total))
             .replace("{list}", &list.join(", "))
@@ -651,10 +690,14 @@ mod tests {
                 assert!(a.min >= kind(RoomKind::Living).area_m2.min);
             }
         }
-        for o in h.texts.short_options.iter().chain(&h.texts.over_options) {
+        for o in program_texts()
+            .short_options
+            .iter()
+            .chain(&program_texts().over_options)
+        {
             assert!(!o.label.is_empty());
         }
-        assert!((2..=4).contains(&h.texts.short_options.len()));
-        assert!((2..=4).contains(&h.texts.over_options.len()));
+        assert!((2..=4).contains(&program_texts().short_options.len()));
+        assert!((2..=4).contains(&program_texts().over_options.len()));
     }
 }

@@ -91,6 +91,12 @@ pub fn decimal_comma(text: &str) -> bool {
     })
 }
 
+/// The mark of a number whose source is not known, in the language of the project
+/// (`chat.unverified`, PR 3.17): "not verified" in brackets.
+pub fn unverified_mark() -> String {
+    crate::texts::text("unverified", &[])
+}
+
 fn is_fraction(v: &str) -> bool {
     let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
     let v = v.strip_prefix('-').unwrap_or(v);
@@ -174,7 +180,7 @@ pub fn annotate_known(
             .iter()
             .any(|(a, b)| q.number_start < *b && *a < q.number_end);
         if sourced
-            || out[..q.start].ends_with(UNVERIFIED)
+            || out[..q.start].ends_with(&unverified_mark())
             || is_known(&out[q.number_start..q.number_end], known)
         {
             continue;
@@ -182,8 +188,9 @@ pub fn annotate_known(
         marks.push(q.start);
     }
     let unverified = marks.len();
+    let mark = unverified_mark();
     for at in marks.into_iter().rev() {
-        out.insert_str(at, UNVERIFIED);
+        out.insert_str(at, &mark);
     }
     Annotated {
         text: out,

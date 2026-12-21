@@ -1,7 +1,7 @@
 {
   "$id": "https://github.com/sikkatu/SIKKATU/schema/project.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Sikkatu project.json, schema 1.6.0",
+  "title": "Sikkatu project.json, schema 1.7.0",
   "description": "The whole model, one `project.json`.",
   "type": "object",
   "properties": {
@@ -430,6 +430,17 @@
           "anyOf": [
             {
               "$ref": "#/$defs/Fact_of_Footprint"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "lang": {
+          "description": "The language of the user (schema 1.7, PR 3.17): taken from the first words of an\nempty brief, changed only when the user asks; the texts of the project are in it.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Lang"
             },
             {
               "type": "null"
@@ -1527,6 +1538,17 @@
       "enum": [
         "a",
         "b"
+      ]
+    },
+    "Lang": {
+      "description": "A language of the user.",
+      "type": "string",
+      "enum": [
+        "ru",
+        "en",
+        "zh-CN",
+        "th",
+        "es-MX"
       ]
     },
     "LayerParam": {

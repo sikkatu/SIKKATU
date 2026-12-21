@@ -8,6 +8,7 @@
 //! budget. Every statement quotes the words it was read from, exactly as they stand in
 //! the text. What it does not read is left to the model or the agent, never guessed.
 
+use sikkatu_model::Lang;
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
@@ -36,6 +37,8 @@ struct Words {
     levels: Vec<(String, u8)>,
     level_nouns: Vec<String>,
     floors: Vec<(String, u8)>,
+    /// The words of a storey that stand after its noun (the Spanish "planta baja").
+    floors_after: Vec<String>,
     floor_alone: Vec<String>,
     sides: Vec<(String, Side)>,
     entry_words: Vec<String>,
@@ -65,6 +68,13 @@ struct Words {
     same_names: Vec<SameName>,
     living_words: Vec<String>,
     whole_words: Vec<String>,
+    /// Words of Chinese or Thai that stay whole when a run is cut into words (a side of
+    /// two, the height of a storey), PR 3.17.
+    compound_words: Vec<String>,
+    floor_number: Vec<String>,
+    after_rooms: Vec<String>,
+    classifiers: Vec<String>,
+    joins: Vec<String>,
 }
 
 /// A unit of area other than the square metre: its words (all whole but the last, which
@@ -99,6 +109,23 @@ struct Contrast {
 struct SameName {
     ru: String,
     en: String,
+    #[serde(rename = "zh-CN")]
+    zh_cn: String,
+    th: String,
+    #[serde(rename = "es-MX")]
+    es_mx: String,
+}
+
+impl SameName {
+    fn get(&self, l: Lang) -> &str {
+        match l {
+            Lang::Ru => &self.ru,
+            Lang::En => &self.en,
+            Lang::ZhCn => &self.zh_cn,
+            Lang::Th => &self.th,
+            Lang::EsMx => &self.es_mx,
+        }
+    }
 }
 
 /// The words of a refusal of a room or a wish (PR 3.12): before it or after it.
@@ -140,17 +167,14 @@ pub fn says_whole(quote: &str) -> bool {
 
 /// `name` in the language of the brief when it is one of `same_names` in another
 /// (the Russian name of a master bedroom in an English brief is "Master bedroom"), else
-/// `name` (PR 3.12).
-pub fn name_in(name: &str, english: bool) -> String {
+/// `name` (PR 3.12; five languages, PR 3.17).
+pub fn name_in(name: &str, lang: Lang) -> String {
     let n = fold(name.trim());
     words()
         .same_names
         .iter()
-        .find(|s| fold(&s.ru) == n || fold(&s.en) == n)
-        .map_or_else(
-            || name.to_string(),
-            |s| if english { s.en.clone() } else { s.ru.clone() },
-        )
+        .find(|s| Lang::ALL.iter().any(|&l| fold(s.get(l)) == n))
+        .map_or_else(|| name.to_string(), |s| s.get(lang).to_string())
 }
 
 /// Whether the words `quote` name bedrooms and not the living room: "3 living rooms"
@@ -301,7 +325,184 @@ struct Tok {
 }
 
 fn word_char(c: char) -> bool {
-    c.is_alphanumeric() || c == '-' || c == '\'' || c == '²'
+    c.is_alphanumeric() || c == '-' || c == '\'' || c == '²' || is_mark(c)
+}
+
+/// Whether `w` is a noun of a storey: a stem of `level_nouns`, the whole word in Chinese
+/// and Thai (the Chinese "storey height" starts with "storey", PR 3.17).
+fn level_noun(w: &str) -> bool {
+    let ws = words();
+    if w.chars().any(crate::data::unspaced) {
+        exact(&ws.level_nouns, w)
+    } else {
+        starts(&ws.level_nouns, w)
+    }
+}
+
+/// A letter of the Thai script.
+fn thai(c: char) -> bool {
+    ('\u{0e00}'..='\u{0e7f}').contains(&c)
+}
+
+/// A vowel or tone sign written over or under a letter (Thai), part of its letter.
+fn is_mark(c: char) -> bool {
+    matches!(c, '\u{0e31}' | '\u{0e34}'..='\u{0e3a}' | '\u{0e47}'..='\u{0e4e}')
+}
+
+/// A Chinese numeral (PR 3.17).
+fn han_digit(c: char) -> Option<u32> {
+    "\u{96f6}\u{4e00}\u{4e8c}\u{4e09}\u{56db}\u{4e94}\u{516d}\u{4e03}\u{516b}\u{4e5d}"
+        .chars()
+        .position(|d| d == c)
+        .map(|p| p as u32)
+        .or((c == '\u{4e24}').then_some(2))
+        .or((c == '\u{3007}').then_some(0))
+}
+
+fn han_numeral(c: char) -> bool {
+    han_digit(c).is_some() || matches!(c, '\u{5341}' | '\u{767e}' | '\u{5343}')
+}
+
+/// A number in Chinese numerals: "\u{4e09}" 3, "\u{5341}\u{4e8c}" 12, "\u{4e00}\u{767e}\u{4e94}\u{5341}" 150.
+fn han_number(w: &str) -> Option<f64> {
+    if w.is_empty() || !w.chars().all(han_numeral) {
+        return None;
+    }
+    let (mut total, mut digit) = (0u32, None::<u32>);
+    for c in w.chars() {
+        let unit = match c {
+            '\u{5341}' => 10,
+            '\u{767e}' => 100,
+            '\u{5343}' => 1000,
+            _ => {
+                digit = han_digit(c);
+                continue;
+            }
+        };
+        total += digit.take().unwrap_or(1) * unit;
+    }
+    Some(f64::from(total + digit.unwrap_or(0)))
+}
+
+/// The words of the vocabulary written in Chinese or Thai, longest first: what a run of
+/// such letters is cut into.
+fn lexicon() -> &'static [String] {
+    static L: OnceLock<Vec<String>> = OnceLock::new();
+    L.get_or_init(|| {
+        let ws = words();
+        let mut all: Vec<String> = ws.numbers.keys().cloned().collect();
+        for list in [
+            &ws.half_levels,
+            &ws.house_words,
+            &ws.road_words,
+            &ws.filler,
+            &ws.level_nouns,
+            &ws.floor_alone,
+            &ws.entry_words,
+            &ws.plot_words,
+            &ws.by_words,
+            &ws.metres,
+            &ws.millimetres,
+            &ws.centimetres,
+            &ws.area_units,
+            &ws.area_unit_stems,
+            &ws.total_words,
+            &ws.setback_words,
+            &ws.roof_words,
+            &ws.budget_words,
+            &ws.millions,
+            &ws.thousands,
+            &ws.whole_words,
+            &ws.compound_words,
+            &ws.living_words,
+            &ws.bedroom_words,
+            &ws.refuse.before,
+            &ws.refuse.after,
+            &ws.confirm_no.first,
+            &ws.confirm_no.any,
+            &ws.confirm_no.except,
+        ] {
+            all.extend(list.iter().cloned());
+        }
+        all.extend(ws.levels.iter().map(|x| x.0.clone()));
+        all.extend(ws.floors.iter().map(|x| x.0.clone()));
+        all.extend(ws.sides.iter().map(|x| x.0.clone()));
+        all.extend(ws.roofs.iter().map(|x| x.0.clone()));
+        all.extend(ws.features.iter().map(|x| x.0.clone()));
+        all.extend(ws.links.iter().map(|x| x.0.clone()));
+        all.extend(ws.currencies.iter().map(|x| x.0.clone()));
+        all.extend(ws.kind_names.values().flatten().cloned());
+        all.extend(ws.land_units.iter().flat_map(|u| u.words.iter().cloned()));
+        all.extend(
+            ws.area_units_other
+                .iter()
+                .flat_map(|u| u.words.iter().cloned()),
+        );
+        all.extend(crate::data::names().stems.iter().map(|x| x.0.clone()));
+        let mut all: Vec<String> = all
+            .into_iter()
+            .map(|w| fold(&w))
+            .filter(|w| !w.contains(' ') && w.chars().any(crate::data::unspaced))
+            .collect();
+        all.sort_by(|a, b| b.chars().count().cmp(&a.chars().count()).then(a.cmp(b)));
+        all.dedup();
+        all
+    })
+}
+
+/// The words of `raw`, as byte ranges: the whole of it when it has no Chinese or Thai
+/// letter; else its runs of other letters and digits, its Chinese numbers, the longest
+/// words of the vocabulary and single letters with their signs between (PR 3.17).
+fn segment(raw: &str) -> Vec<(usize, usize)> {
+    if !raw.chars().any(crate::data::unspaced) {
+        return vec![(0, raw.len())];
+    }
+    let low = fold(raw);
+    // Folding keeps these scripts and the digits byte for byte; a word of other letters
+    // whose case folds to another length is kept whole.
+    if low.len() != raw.len() {
+        return vec![(0, raw.len())];
+    }
+    let chars: Vec<(usize, char)> = raw.char_indices().collect();
+    let end_of = |k: usize| chars.get(k).map_or(raw.len(), |x| x.0);
+    let mut out = Vec::new();
+    let mut k = 0;
+    while k < chars.len() {
+        let (at, c) = chars[k];
+        if !crate::data::unspaced(c) {
+            let mut m = k;
+            while m < chars.len() && !crate::data::unspaced(chars[m].1) {
+                m += 1;
+            }
+            out.push((at, end_of(m)));
+            k = m;
+            continue;
+        }
+        if let Some(word) = lexicon().iter().find(|w| low[at..].starts_with(w.as_str())) {
+            let stop = at + word.len();
+            out.push((at, stop));
+            while k < chars.len() && chars[k].0 < stop {
+                k += 1;
+            }
+            continue;
+        }
+        if han_numeral(c) {
+            let mut m = k;
+            while m < chars.len() && han_numeral(chars[m].1) {
+                m += 1;
+            }
+            out.push((at, end_of(m)));
+            k = m;
+            continue;
+        }
+        let mut m = k + 1;
+        while m < chars.len() && is_mark(chars[m].1) {
+            m += 1;
+        }
+        out.push((at, end_of(m)));
+        k = m;
+    }
+    out
 }
 
 fn tokens(text: &str) -> Vec<Tok> {
@@ -325,6 +526,12 @@ fn tokens(text: &str) -> Vec<Tok> {
                     j += 2;
                     continue;
                 }
+                // A Thai abbreviation keeps its point ("\u{e15}\u{e23}.\u{e21}", square
+                // metres, PR 3.17).
+                if thai(cj) && next == Some('.') && after.is_some_and(thai) {
+                    j += 2;
+                    continue;
+                }
                 if next.is_some_and(word_char) {
                     j += 1;
                     continue;
@@ -336,22 +543,27 @@ fn tokens(text: &str) -> Vec<Tok> {
             let raw = raw.trim_matches(|c| c == '-' || c == '\'');
             if !raw.is_empty() {
                 let start = at + text[at..].find(raw).unwrap_or(0);
-                out.push(Tok {
-                    start,
-                    end: start + raw.len(),
-                    w: fold(raw),
-                    sentence,
-                    part,
-                });
+                // Chinese and Thai put no spaces between words: such a run is cut into
+                // the words of the vocabulary (PR 3.17).
+                for (a, b) in segment(raw) {
+                    out.push(Tok {
+                        start: start + a,
+                        end: start + b,
+                        w: fold(&raw[a..b]),
+                        sentence,
+                        part,
+                    });
+                }
             }
             i = j + 1;
             continue;
         }
         match c {
-            '.' | '!' | '?' | ';' | '\n' => {
+            '.' | '!' | '?' | ';' | '\n' | '\u{3002}' | '\u{ff01}' | '\u{ff1f}' | '\u{ff1b}' => {
                 sentence += 1;
                 part = 0;
             }
+            '\u{ff0c}' | '\u{3001}' | '\u{ff1a}' | '\u{ff08}' | '\u{ff09}' => part += 1,
             // A dash between two numbers ("120\u{2013}150") is a range, not a pause.
             '\u{2014}' | '\u{2013}' if between_digits(text, at, c) => {}
             ',' | ':' | '(' | ')' | '\u{2014}' | '\u{2013}' => part += 1,
@@ -410,8 +622,21 @@ pub fn number_word(w: &str) -> Option<f64> {
     words().numbers.get(&fold(w)).copied()
 }
 
-/// A number written in digits (`2,5` and `2.5` alike) or in words.
+/// A number written in digits (`2,5` and `2.5` alike; Thai and full-width digits too) or
+/// in words (Chinese numerals, PR 3.17).
 fn number(w: &str) -> Option<f64> {
+    let ascii: String = w
+        .chars()
+        .map(|c| match c {
+            '\u{0e50}'..='\u{0e59}' => char::from(b'0' + (c as u32 - 0x0e50) as u8),
+            '\u{ff10}'..='\u{ff19}' => char::from(b'0' + (c as u32 - 0xff10) as u8),
+            _ => c,
+        })
+        .collect();
+    let w = ascii.as_str();
+    if let Some(v) = han_number(w) {
+        return Some(v);
+    }
     if w.chars().next().is_some_and(|c| c.is_ascii_digit()) {
         let t = w.replace(',', ".");
         if t.chars().all(|c| c.is_ascii_digit() || c == '.') {
@@ -583,7 +808,7 @@ pub fn parse_fallback(text: &str) -> BriefFacts {
         let half_number = number(&w) == Some(1.5)
             && i + 1 < n
             && r.same_sentence(i, i + 1)
-            && starts(&ws.level_nouns, r.w(i + 1))
+            && level_noun(r.w(i + 1))
             && !is_floor_noun(r.w(i + 1));
         if half_word || half_number {
             let last = if half_word { i } else { i + 1 };
@@ -600,7 +825,7 @@ pub fn parse_fallback(text: &str) -> BriefFacts {
             continue;
         }
         if let Some((a, b)) = w.split_once('-') {
-            if let (Some(c), true) = (count(a), starts(&ws.level_nouns, b)) {
+            if let (Some(c), true) = (count(a), level_noun(b)) {
                 if (1..=3).contains(&c) {
                     f.levels_count.push(Said::new(c, &r.quote(i, i)));
                     r.mark(i, i);
@@ -612,7 +837,7 @@ pub fn parse_fallback(text: &str) -> BriefFacts {
             let j = i + 1;
             if j < n
                 && r.same_sentence(i, j)
-                && starts(&ws.level_nouns, r.w(j))
+                && level_noun(r.w(j))
                 && !is_floor_noun(r.w(j))
                 && (1..=3).contains(&c)
             {
@@ -931,6 +1156,28 @@ pub fn unread(text: &str, f: &BriefFacts) -> Vec<String> {
         }
     }
     let toks = tokens(text);
+    // The words of the phrases of storeys, and whether a room took a storey.
+    let placed = f.rooms.iter().any(|g| g.floor.is_some());
+    let storey: Vec<std::ops::Range<usize>> = {
+        let r = Reader {
+            text,
+            used: vec![false; toks.len()],
+            t: toks.clone(),
+        };
+        let (_, in_phrase) = storeys_of_words(&r);
+        toks.iter()
+            .zip(in_phrase)
+            .filter(|(_, p)| *p)
+            .map(|(t, _)| t.start..t.end)
+            .collect()
+    };
+    let storey_part = |a: usize, b: usize| {
+        let mut inside = toks
+            .iter()
+            .filter(|t| a <= t.start && t.end <= b)
+            .peekable();
+        inside.peek().is_some() && inside.all(|t| storey.contains(&(t.start..t.end)))
+    };
     let joins = [
         "\u{0438}",
         "\u{0430}",
@@ -943,13 +1190,21 @@ pub fn unread(text: &str, f: &BriefFacts) -> Vec<String> {
         "o",
         "pero",
     ];
-    // Parts: runs of words within one part of a sentence, cut at joining words.
+    // Parts: runs of words within one part of a sentence, cut at joining words. Thai
+    // writes a space where other languages write a comma or a point: a space between two
+    // Thai letters cuts a part too (PR 3.17).
     let mut parts: Vec<(usize, usize)> = Vec::new();
     let mut cur: Option<(usize, usize, usize, usize)> = None;
     for t in &toks {
         let cut = joins.contains(&t.w.as_str());
+        let thai_space = cur.is_some_and(|(_, end, _, _)| {
+            let gap = &text[end..t.start];
+            gap.chars().any(char::is_whitespace)
+                && text[..end].chars().last().is_some_and(thai)
+                && text[t.start..].chars().next().is_some_and(thai)
+        });
         match cur {
-            Some((a, _, s, p)) if !cut && t.sentence == s && t.part == p => {
+            Some((a, _, s, p)) if !cut && !thai_space && t.sentence == s && t.part == p => {
                 cur = Some((a, t.end, s, p));
             }
             _ => {
@@ -968,14 +1223,24 @@ pub fn unread(text: &str, f: &BriefFacts) -> Vec<String> {
     parts
         .into_iter()
         .filter(|&(a, b)| !spans.iter().any(|s| s.start < b && a < s.end))
+        // A storey said before its rooms in a part of its own ("Floor 1: the living
+        // room") is read when a room took a storey (PR 3.17).
+        .filter(|&(a, b)| !(placed && storey_part(a, b)))
         .map(|(a, b)| text[a..b].trim().to_string())
         .filter(|p| {
-            fold(p)
-                .split(|c: char| !c.is_alphanumeric())
-                .filter(|w| !w.is_empty())
-                .any(|w| {
-                    w.chars().count() > 2 && !exact(&ws.filler, w) && !exact(&ws.house_words, w)
-                })
+            let word = |w: &str| !exact(&ws.filler, w) && !exact(&ws.house_words, w);
+            if !p.chars().any(crate::data::unspaced) {
+                return fold(p)
+                    .split(|c: char| !c.is_alphanumeric())
+                    .filter(|w| !w.is_empty())
+                    .any(|w| w.chars().count() > 2 && word(w));
+            }
+            // In Chinese and Thai a word of two letters is a word (PR 3.17).
+            tokens(p).iter().any(|t| {
+                let n = t.w.chars().filter(|c| !is_mark(*c)).count();
+                let unspaced = t.w.chars().any(crate::data::unspaced);
+                (n > 2 || (unspaced && n >= 2)) && word(&t.w)
+            })
         })
         .collect()
 }
@@ -1032,7 +1297,7 @@ pub fn missed_by_model(
     let mut fb = parse_fallback(text);
     crate::limits::take_within_limits(&mut fb);
     let mut probe = before.clone();
-    let lang = crate::apply::Lang::of(text);
+    let lang = sikkatu_model::lang::current();
     if crate::apply::apply(&mut probe, &fb, op, lang).is_err() {
         return Vec::new();
     }
@@ -1139,7 +1404,7 @@ fn floor_at(r: &Reader, i: usize) -> Option<(u8, usize)> {
         return stem_value(&ws.floors, w).map(|v| (v, i));
     }
     if let Some(v) = stem_value(&ws.floors, w) {
-        if next.is_some_and(|x| starts(&ws.level_nouns, x)) {
+        if next.is_some_and(level_noun) {
             return Some((v, i + 1));
         }
         let prev = (i > 0 && r.same_sentence(i - 1, i)).then(|| r.w(i - 1));
@@ -1150,6 +1415,23 @@ fn floor_at(r: &Reader, i: usize) -> Option<(u8, usize)> {
     if let (Some(c), Some(x)) = (count(w), next) {
         if is_floor_noun(x) && (1..=3).contains(&c) {
             return Some((c, i + 1));
+        }
+    }
+    // A storey noun and then its number or its word: "floor 2", the Thai "storey 1", the
+    // Spanish "planta baja" (PR 3.17). A noun after a storey word or a number belongs to
+    // them ("on the second floor three bedrooms", "2 floors"): the number after it counts
+    // rooms.
+    let prev = (i > 0 && r.same_sentence(i - 1, i)).then(|| r.w(i - 1));
+    let owned = prev.is_some_and(|p| stem_value(&ws.floors, p).is_some() || count(p).is_some());
+    if let Some(x) = next.filter(|_| level_noun(w) && !owned) {
+        // Only the nouns of `floor_number` take a number ("floor 2", not the Russian
+        // "storeys: 2").
+        let numbered = exact(&ws.floor_number, w);
+        if let Some(c) = count(x).filter(|c| numbered && (1..=3).contains(c)) {
+            return Some((c, i + 1));
+        }
+        if let Some(v) = stem_value(&ws.floors, x).filter(|_| exact(&ws.floors_after, x)) {
+            return Some((v, i + 1));
         }
     }
     None
@@ -1254,35 +1536,113 @@ fn refusals(r: &mut Reader, f: &mut BriefFacts) {
     }
 }
 
-/// The groups of rooms: a room word with its number, area and storey. A room word
-/// without a number is a new group only the first time its kind is named; after a word
-/// of together or apart, or after "with", it names a room, it does not add one.
-fn rooms(r: &mut Reader, f: &mut BriefFacts) {
+/// The storey each word is on (PR 3.17). A phrase of a storey after the rooms it is said
+/// of ("the living room on the ground floor, the bedrooms upstairs") holds for them: the
+/// rooms before it in its part of the sentence, after the phrase before it; in Chinese
+/// and Thai, which need no commas, the rooms right before a word of place
+/// (`after_rooms`: "\u{5728}", "\u{e2d}\u{e22}\u{e39}\u{e48}") and those joined to
+/// them. Any other phrase holds forward in its sentence until the next phrase, and
+/// backward within its part for the rooms nothing else placed. Also the words of the
+/// phrases themselves: the number of "storey 2" counts no rooms.
+fn storeys_of_words(r: &Reader) -> (Vec<Option<u8>>, Vec<bool>) {
     let ws = words();
     let n = r.t.len();
-    // The storey each word is on: a phrase holds forward in its sentence until the next
-    // one, and backward within its part of the sentence.
     let mut floor: Vec<Option<u8>> = vec![None; n];
-    let mut phrases = Vec::new();
+    let mut phrases: Vec<(usize, usize, u8)> = Vec::new();
     for i in 0..n {
         if let Some((v, end)) = floor_at(r, i) {
-            phrases.push((i, end, v));
+            if phrases.last().is_none_or(|p| p.1 < i) {
+                phrases.push((i, end, v));
+            }
         }
     }
-    for &(i, end, v) in &phrases {
+    let room = |k: usize| room_of_word(r.w(k)).is_some();
+    // Where the words of phrase `x` begin: after the phrase before it, in its sentence.
+    let low = |x: usize| {
+        let i = phrases[x].0;
+        let start = (0..i)
+            .rev()
+            .take_while(|&k| r.same_sentence(k, i))
+            .last()
+            .unwrap_or(i);
+        if x == 0 {
+            start
+        } else {
+            start.max(phrases[x - 1].1 + 1)
+        }
+    };
+    let mut after = vec![false; phrases.len()];
+    for (x, &(i, _, v)) in phrases.iter().enumerate() {
+        let lo = low(x);
+        if i > lo && exact(&ws.after_rooms, r.w(i - 1)) {
+            // Chinese and Thai: the rooms before the word of place, joined by "and".
+            let mut k = i - 1;
+            while k > lo {
+                let mut j = k - 1;
+                while j > lo && (count(r.w(j)).is_some() || exact(&ws.classifiers, r.w(j))) {
+                    j -= 1;
+                }
+                if !room(j) {
+                    break;
+                }
+                floor[j] = Some(v);
+                after[x] = true;
+                while j > lo && (count(r.w(j - 1)).is_some() || exact(&ws.classifiers, r.w(j - 1)))
+                {
+                    j -= 1;
+                }
+                if j > lo && exact(&ws.joins, r.w(j - 1)) {
+                    k = j - 1;
+                } else {
+                    break;
+                }
+            }
+        } else if !r.w(i).chars().any(crate::data::unspaced)
+            && (lo..i).any(|k| r.same_part(k, i) && room(k))
+        {
+            for k in (lo..i).filter(|k| r.same_part(*k, i)) {
+                floor[k] = Some(v);
+            }
+            after[x] = true;
+        }
+    }
+    for (x, &(i, end, v)) in phrases.iter().enumerate() {
+        if after[x] {
+            continue;
+        }
         for (k, slot) in floor.iter_mut().enumerate().skip(end + 1) {
             if !r.same_sentence(i, k) || phrases.iter().any(|&(p, _, _)| p == k) {
                 break;
             }
-            *slot = Some(v);
+            slot.get_or_insert(v);
         }
-        for k in (0..i).rev() {
+    }
+    for (x, &(i, _, v)) in phrases.iter().enumerate() {
+        let lo = low(x);
+        if after[x] {
+            continue;
+        }
+        for k in (lo..i).rev() {
             if !r.same_part(k, i) {
                 break;
             }
             floor[k].get_or_insert(v);
         }
     }
+    let mut in_phrase = vec![false; n];
+    for &(i, end, _) in &phrases {
+        in_phrase[i..=end].fill(true);
+    }
+    (floor, in_phrase)
+}
+
+/// The groups of rooms: a room word with its number, area and storey. A room word
+/// without a number is a new group only the first time its kind is named; after a word
+/// of together or apart, or after "with", it names a room, it does not add one.
+fn rooms(r: &mut Reader, f: &mut BriefFacts) {
+    let ws = words();
+    let n = r.t.len();
+    let (floor, in_phrase) = storeys_of_words(r);
     let prepositions = ["\u{0441}", "\u{0441}\u{043e}", "with", "to", "from", "of"];
     let mut seen: Vec<RoomKind> = Vec::new();
     #[allow(clippy::needless_range_loop)] // `i` indexes the words, the marks and the storeys
@@ -1295,9 +1655,15 @@ fn rooms(r: &mut Reader, f: &mut BriefFacts) {
         let phrase = ws.room_phrases.iter().find_map(|p| {
             let len = p.words.split_whitespace().count();
             let start = (i + 1).checked_sub(len)?;
-            (start < i && phrase_at(r, start, i, &p.words) == Some(i)).then_some((p.kind, start))
+            (start < i
+                && phrase_at(r, start, i, &p.words) == Some(i)
+                && (start..i).all(|k| !r.used[k]))
+            .then_some((p.kind, start))
         });
-        let Some((kind, name)) = room_of_word(r.w(i)).or_else(|| phrase.map(|(k, _)| (k, None)))
+        // A phrase wins over its last word: "medio ba\u{f1}o" is a toilet (PR 3.17).
+        let Some((kind, name)) = phrase
+            .map(|(k, _)| (k, None))
+            .or_else(|| room_of_word(r.w(i)))
         else {
             continue;
         };
@@ -1313,21 +1679,24 @@ fn rooms(r: &mut Reader, f: &mut BriefFacts) {
         if after_link || (with && !after_house) {
             continue;
         }
-        // The number before the word (one word may stand between), or right after it.
-        let mut first = i;
+        // The number before the word (one word may stand between), or right after it; a
+        // room of two words is quoted whole (PR 3.17).
+        let mut first = i0;
         let mut c = None;
         for back in 1..=2 {
-            if i < back || !r.same_part(i - back, i) || r.used[i - back] {
+            if i0 < back || !r.same_part(i0 - back, i) || r.used[i0 - back] || in_phrase[i0 - back]
+            {
                 break;
             }
-            if let Some(v) = count(r.w(i - back)) {
+            if let Some(v) = count(r.w(i0 - back)) {
                 c = Some(v);
-                first = i - back;
+                first = i0 - back;
                 break;
             }
         }
         let mut last = i;
-        if c.is_none() && i + 1 < n && r.same_part(i, i + 1) && !r.used[i + 1] {
+        if c.is_none() && i + 1 < n && r.same_part(i, i + 1) && !r.used[i + 1] && !in_phrase[i + 1]
+        {
             let is_area = r.area_at(i + 1).is_some();
             if let (Some(v), false) = (count(r.w(i + 1)), is_area) {
                 c = Some(v);
@@ -1350,11 +1719,15 @@ fn rooms(r: &mut Reader, f: &mut BriefFacts) {
             }
         }
         seen.push(kind);
+        // A room of kind other is named by its word ("ห้องพระ", a Thai prayer room).
+        let name = name.map(str::to_string).or_else(|| {
+            (kind == RoomKind::Other).then(|| r.text[r.t[i].start..r.t[i].end].to_string())
+        });
         let group = RoomSaid {
             kind,
             count: Some(c.unwrap_or(1)),
             of_them: None,
-            name: name.map(str::to_string),
+            name,
             floor: floor[i],
             area_m2: area,
             area_bound: None,
@@ -1607,6 +1980,92 @@ mod beside {
             "3",
         ] {
             assert!(!only_yes_or_no(fact), "{fact}");
+        }
+    }
+
+    /// Replies in Chinese, Thai and Spanish read without a model, and storeys said after
+    /// their rooms in every language (PR 3.17): the cases of
+    /// `tests/briefs/fallback_langs.json`, each with its language, what it says, the parts
+    /// left unread and the names its rooms take in its language.
+    #[test]
+    fn replies_in_every_language_read_without_a_model() {
+        type RoomRow = (RoomKind, u8, Option<u8>, Option<f64>, Option<String>);
+        #[derive(serde::Deserialize)]
+        struct Case {
+            text: String,
+            lang: Lang,
+            #[serde(default)]
+            levels_count: Vec<u8>,
+            #[serde(default)]
+            total_area_m2: Vec<f64>,
+            #[serde(default)]
+            plot: Vec<[f64; 2]>,
+            #[serde(default)]
+            entry_side: Vec<Side>,
+            #[serde(default)]
+            rooms: Vec<RoomRow>,
+            #[serde(default)]
+            unread: Vec<String>,
+            #[serde(default)]
+            names: Vec<String>,
+        }
+        let cases: Vec<Case> =
+            serde_json::from_str(include_str!("../../tests/briefs/fallback_langs.json")).unwrap();
+        assert!(cases.len() >= 19);
+        for c in cases {
+            let t = &c.text;
+            assert_eq!(Lang::of(t), c.lang, "{t}");
+            let mut f = parse_fallback(t);
+            assert_eq!(
+                f.levels_count.iter().map(|s| s.value).collect::<Vec<_>>(),
+                c.levels_count,
+                "{t}"
+            );
+            assert_eq!(
+                f.total_area_m2.iter().map(|s| s.value).collect::<Vec<_>>(),
+                c.total_area_m2,
+                "{t}"
+            );
+            assert_eq!(
+                f.plot
+                    .iter()
+                    .map(|s| [s.value.width_m, s.value.depth_m])
+                    .collect::<Vec<_>>(),
+                c.plot,
+                "{t}"
+            );
+            assert_eq!(
+                f.entry_side.iter().map(|s| s.value).collect::<Vec<_>>(),
+                c.entry_side,
+                "{t}"
+            );
+            let rooms: Vec<RoomRow> = f
+                .rooms
+                .iter()
+                .map(|g| {
+                    (
+                        g.kind,
+                        g.count.unwrap_or(0),
+                        g.floor,
+                        g.area_m2,
+                        g.name.clone(),
+                    )
+                })
+                .collect();
+            assert_eq!(rooms, c.rooms, "{t}");
+            assert_eq!(unread(t, &f), c.unread, "{t}");
+            if c.names.is_empty() {
+                continue;
+            }
+            let mut p = Project::new(
+                Uuid::parse("00000000-0000-4000-8000-000000000001").unwrap(),
+                Title::parse("t").unwrap(),
+                Timestamp::parse("2026-01-01T00:00:00Z").unwrap(),
+            );
+            crate::limits::take_within_limits(&mut f);
+            apply(&mut p, &f, 1, c.lang).unwrap();
+            let names: Vec<&str> = p.brief.program.iter().map(|r| r.name.as_str()).collect();
+            assert_eq!(names, c.names, "{t}");
         }
     }
 

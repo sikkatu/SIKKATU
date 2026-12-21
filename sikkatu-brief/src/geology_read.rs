@@ -26,7 +26,6 @@
 //!    none of them is a fault of the model, and the user decides each.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::OnceLock;
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -632,18 +631,12 @@ pub struct Discrepancy {
     pub text: String,
 }
 
-/// The texts of the discrepancies, `data/messages_ru.json` object `geology_read`.
+/// The texts of the discrepancies, `data/messages_<lang>.json` object `geology_read`, in
+/// the language of the call (PR 3.17).
 fn texts() -> &'static BTreeMap<String, String> {
-    static T: OnceLock<BTreeMap<String, String>> = OnceLock::new();
-    T.get_or_init(|| {
-        #[derive(Deserialize)]
-        struct File {
-            geology_read: BTreeMap<String, String>,
-        }
-        let f: File = serde_json::from_str(include_str!("../../data/messages_ru.json"))
-            .expect("data/messages_ru.json has geology_read");
-        f.geology_read
-    })
+    static T: sikkatu_model::lang::ByLang<BTreeMap<String, String>> =
+        sikkatu_model::lang::ByLang::new();
+    sikkatu_model::lang::object(sikkatu_model::lang::TextFile::Messages, "geology_read", &T)
 }
 
 /// The kinds of discrepancies, each with its text.

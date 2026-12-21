@@ -1,0 +1,974 @@
+{
+  "issues": {
+    "schema-invalid": {
+      "message": "The model file does not fit the schema ({where}): {reason}.",
+      "hint": "Correct the value as schema/project.schema.json says."
+    },
+    "ref-missing": {
+      "message": "Element {where} refers to {ref}, which the model does not have.",
+      "hint": "Create {ref} or correct the reference."
+    },
+    "id-duplicate": {
+      "message": "The id {id} repeats in the model: {count} elements have it.",
+      "hint": "Keep one element with this id and give the others new numbers from meta.next_id."
+    },
+    "origin-missing": {
+      "message": "Element {id} has no origin: which operation made it is unknown.",
+      "hint": "Open the project through Sikkatu: a hand edit of the file goes into the journal and the elements get their origin."
+    },
+    "coord-not-finite": {
+      "message": "The number {where} is not finite (NaN or infinity).",
+      "hint": "Write a finite value."
+    },
+    "size-not-positive": {
+      "message": "The size {where} is {value}; it must be greater than zero.",
+      "hint": "Give a positive size."
+    },
+    "level-order": {
+      "message": "The storeys are out of order: {detail}.",
+      "hint": "Each storey starts at the level where the one below ends; the elements of a storey stay within its height."
+    },
+    "contour-open": {
+      "message": "The contour {where} is not closed: it has fewer than three vertices or a vertex repeats in a row.",
+      "hint": "Give the contour at least three different vertices without repeats."
+    },
+    "contour-self-intersect": {
+      "message": "The contour {where} crosses itself.",
+      "hint": "Correct the order of the vertices or remove the loop."
+    },
+    "opening-outside-wall": {
+      "message": "Opening {id} goes beyond wall {host}: {detail}.",
+      "hint": "Move or shrink the opening so that it fits the wall."
+    },
+    "opening-overlap": {
+      "message": "Openings {a} and {b} of wall {host} overlap by {len} mm.",
+      "hint": "Space the openings along the wall or remove one of them."
+    },
+    "opening-type-mismatch": {
+      "message": "Opening {id} does not match its type {type}: {detail}.",
+      "hint": "Give the opening the type of its kind and size, or correct its size to the type."
+    },
+    "roof-plane-point": {
+      "message": "Roof vertex {where} lies on the line between its neighbours: the release does not build such a plane.",
+      "hint": "Remove the extra vertex from the roof plane."
+    },
+    "envelope-open": {
+      "message": "The outside walls of storey {level} are not closed: the end of wall {id} at ({x}, {y}) does not meet the end of another outside wall.",
+      "hint": "Join the outside walls: their ends must meet within {tol} mm."
+    },
+    "schema-missing-source": {
+      "message": "The value {where} has no source.",
+      "hint": "Say where the value comes from: the user's words, the sketch, a file, a default or an assumption."
+    },
+    "sketch-units-suspect": {
+      "message": "The sizes in the sketch do not fit its units ({units}): {detail}.{suggest}",
+      "hint": "Set the right units in the drawing ($INSUNITS; millimetres are 4) or redraw the sketch in millimetres."
+    },
+    "sketch-open-contour": {
+      "message": "The contour of {what} in the sketch is not closed: a gap of {detail}.",
+      "hint": "Close the polyline in the sketch."
+    },
+    "sketch-self-intersect": {
+      "message": "The contour of {what} in the sketch crosses itself.",
+      "hint": "Correct the contour in the sketch."
+    },
+    "site-no-boundary": {
+      "message": "The plot has no contour.",
+      "hint": "Load a sketch or the contour of the plot, or give the size of the plot in words."
+    },
+    "sketch-room-outside-plot": {
+      "message": "Room {room} in the sketch goes beyond the plot.",
+      "hint": "Check the contour of the room or of the plot."
+    },
+    "sketch-room-overlap": {
+      "message": "Rooms {room} and {other} in the sketch overlap by more than 5% of the smaller area.",
+      "hint": "Separate the rooms in the sketch."
+    },
+    "sketch-label-unknown": {
+      "message": "The room name “{detail}” in the sketch is not in the dictionary.",
+      "hint": "Say what kind of room this is."
+    },
+    "sketch-label-missing": {
+      "message": "Room {room} in the sketch has no caption: its kind is unknown.",
+      "hint": "Caption the room inside its contour (in SikkatuCAD, a name with its kind)."
+    },
+    "sketch-label-many": {
+      "message": "Room {room} in the sketch has several captions; the first in the file is taken: “{detail}”.",
+      "hint": "Keep one caption inside the contour."
+    },
+    "sketch-opening-off-wall": {
+      "message": "{detail} in the sketch does not lie on a side of a room of its storey: {ids}.",
+      "hint": "Draw the door or window along a side of the room, no farther than {reach} mm from it."
+    },
+    "sketch-stair-missing": {
+      "message": "The sketch has no stair from storey {from} to storey {to}.",
+      "hint": "Draw the stair (layer SKT_STAIR of storey {from}) or a room “stair”."
+    },
+    "sketch-entity-unused": {
+      "message": "Objects of the SKT layers in the sketch were not read: {detail}.",
+      "hint": "The contour of the plot, a room or a stair is a closed LWPOLYLINE, a caption is TEXT or MTEXT, the entry is a POINT or a LINE, the north, a door and a window are LINEs; the layers are SKT_PLOT, SKT_ROOM, SKT_LABEL, SKT_ENTRY, SKT_NORTH, SKT_DOOR, SKT_WINDOW, SKT_STAIR, with the suffix -2…-9 for rooms, captions, doors, windows and stairs of the second storey and above."
+    },
+    "sketch-origin-moved": {
+      "message": "The sketch is drawn far from the origin of the drawing (it looks like UTM coordinates or metres from a far point): the program reads it from the corner of the plot, {detail}.",
+      "hint": "Nothing needs correcting: sizes and areas do not change. If these are UTM coordinates, a borehole file with its UTM zone ties the house to the ground (geology.import)."
+    },
+    "sketch-plot-many": {
+      "message": "The sketch has several contours of the plot; the first in the file is taken: {ids}.",
+      "hint": "Keep one contour on the layer SKT_PLOT."
+    },
+    "sketch-plot-missing": {
+      "message": "The sketch has no contour of the plot (layer SKT_PLOT).",
+      "hint": "Draw the plot as a closed polyline on the layer SKT_PLOT or give its size in words."
+    },
+    "geology-gwt-missing": {
+      "message": "Borehole {ids} has no groundwater level.",
+      "hint": "Take the water level from the site investigation report."
+    },
+    "geology-n-suspect": {
+      "message": "The SPT blow count in borehole {ids} is doubtful: {detail}.",
+      "hint": "Check the value against the report; the design takes the worst of the values."
+    },
+    "geology-depth-order": {
+      "message": "The depths in borehole {ids} do not increase: {detail}.",
+      "hint": "Correct the depths of the samples from the site investigation report."
+    },
+    "geology-missing": {
+      "message": "There are no borehole data: the foundation cannot be designed.",
+      "hint": "Attach the site investigation report and carry it into geology.json."
+    },
+    "brief-missing-blocking": {
+      "message": "A required field of the brief is empty: {detail}.",
+      "hint": "Answer the question about this field."
+    },
+    "brief-conflict": {
+      "message": "The brief has two different values of one field: {detail}.",
+      "hint": "Choose one value."
+    },
+    "brief-infeasible": {
+      "message": "The brief cannot be met: {detail}.",
+      "hint": "Remove a room, add a storey or enlarge the building footprint."
+    },
+    "llm-invalid-output": {
+      "message": "The answer of the language model failed the schema or the check of its quotes: {detail}.",
+      "hint": "Rephrase the request; the value is not used."
+    },
+    "stale-plan": {
+      "message": "The block was not built from the current inputs: {detail}.",
+      "hint": "Rebuild the block with the operation that builds it."
+    },
+    "stale-results": {
+      "message": "The analysis is out of date: the structural model changed.",
+      "hint": "Run solve.run."
+    },
+    "plan-room-overlap": {
+      "message": "Rooms {ids} overlap: {detail}.",
+      "hint": "Separate the rooms."
+    },
+    "plan-gap": {
+      "message": "There is a void between rooms: {detail}.",
+      "hint": "Give the void to a neighbouring room or a corridor."
+    },
+    "plan-outside-buildable": {
+      "message": "The building goes beyond the building footprint {ids}: {detail}.",
+      "hint": "Move or shrink the building."
+    },
+    "room-area-low": {
+      "message": "The area of room {ids} is below its minimum: {detail}.",
+      "hint": "Enlarge the room."
+    },
+    "room-area-high": {
+      "message": "The area of room {ids} is above its maximum: {detail}.",
+      "hint": "Shrink the room."
+    },
+    "room-width-low": {
+      "message": "The width of room {ids} is below its minimum: {detail}.",
+      "hint": "Widen the room."
+    },
+    "room-no-daylight": {
+      "message": "Room {ids} has too few windows: {detail}.",
+      "hint": "Add or widen a window in an outside wall."
+    },
+    "room-unreachable": {
+      "message": "Room {ids} cannot be reached from the entrance: {detail}.",
+      "hint": "Add a door or a passage from the hall, a corridor, the living room or the stair."
+    },
+    "wall-off-grid": {
+      "message": "The axis of wall {ids} does not lie on a grid axis: {detail}.",
+      "hint": "Move the wall onto an axis or add an axis."
+    },
+    "stair-geometry": {
+      "message": "Stair {ids} does not fit its sizes: {detail}.",
+      "hint": "Change the number of risers, the going or the width of the flight."
+    },
+    "opening-near-node": {
+      "message": "Opening {ids} is too close to a node of the frame: {detail}.",
+      "hint": "Move the opening away from the column."
+    },
+    "plan-footprint-mismatch": {
+      "message": "The outlines of the storeys differ: {detail}.",
+      "hint": "Give the storeys one outline."
+    },
+    "program-mismatch": {
+      "message": "The plan does not match the program of the brief: {detail}.",
+      "hint": "Add the missing rooms or correct the brief."
+    },
+    "wall-missing": {
+      "message": "There is no wall between {a} and {b} for {len} mm: line {axis} = {pos} mm, from {lo} to {hi} mm.",
+      "hint": "Put a wall there: only a stair and a walk-through room open into each other, and only an open terrace and a carport open outside."
+    },
+    "wall-height-mismatch": {
+      "message": "The height of wall {id} does not fit storey {level}: {detail}.",
+      "hint": "A wall goes from the floor to the slab of its storey; an outside wall of the top storey may rise to the underside of the roof."
+    },
+    "room-area-mismatch": {
+      "message": "The area of room {id} does not fit its contour: {have} m² is written, {want} m² by the contour less the walls.",
+      "hint": "Count the area of the room again from its contour and walls."
+    },
+    "roof-misplaced": {
+      "message": "Roof {id} is not on the house: {detail}.",
+      "hint": "A roof covers the whole top storey and rests no lower than the top of its walls."
+    },
+    "door-to-void": {
+      "message": "Door {id} on storey {level} leads into a void: there is neither a room nor an open terrace behind it.",
+      "hint": "Remove the door or give it a room on that side, a balcony or a terrace; the entrance of the house is on the bottom storey only."
+    },
+    "brief-unmet": {
+      "message": "The plan does not meet the wish “{quote}”: {detail}.",
+      "hint": "{hint}"
+    },
+    "span-over-limit": {
+      "message": "Span {ids} is above its limit: {detail}.",
+      "hint": "Add an axis or a column."
+    },
+    "plan-no-candidate": {
+      "message": "The generator found no variant of the plan: {detail}.",
+      "hint": "Relax the brief or enlarge the building footprint."
+    },
+    "sketch-shift-over": {
+      "message": "The plan from the sketch does not fit within {tolerance} mm: {detail}.",
+      "hint": "{ways}"
+    },
+    "room-area-off-target": {
+      "message": "The area of room {ids} is out of proportion with the program: {detail}.",
+      "hint": "Adjust the size of the room if it matters."
+    },
+    "column-in-room": {
+      "message": "The column at node {detail} stands inside room {ids}, not in a wall.",
+      "hint": "Move the wall or the column if the column is in the way."
+    },
+    "geology-far": {
+      "message": "The nearest borehole is more than 25 m from {ids}.",
+      "hint": "Ask the laboratory to drill a borehole closer to the building."
+    },
+    "relation-mismatch": {
+      "message": "The relations in the model do not match the geometry: {detail}.",
+      "hint": "Check that the wall contains the opening and the slab rests on the beam."
+    },
+    "solver-version-mismatch": {
+      "message": "The analysis was run by another version of the solver: {detail}.",
+      "hint": "Run the model again with the current version."
+    },
+    "load-path-broken": {
+      "message": "Element {ids} has no chain of supports down to a pile.",
+      "hint": "Add a support under the element."
+    },
+    "lateral-system-missing": {
+      "message": "There is no lateral stability in direction {detail}.",
+      "hint": "Add a frame line with beams at every floor."
+    },
+    "column-gap": {
+      "message": "Column {ids} breaks between the pile cap and the roof.",
+      "hint": "Carry the column through all storeys."
+    },
+    "pile-missing-under-column": {
+      "message": "Column {ids} has no pile cap with piles under it.",
+      "hint": "Add a pile group under the column."
+    },
+    "pile-spacing": {
+      "message": "Piles {ids} stand closer than the norm: {detail}.",
+      "hint": "Space the piles further apart."
+    },
+    "element-floating": {
+      "message": "Element {ids} does not touch a support.",
+      "hint": "Lower the element onto a support or add one."
+    },
+    "bearing-missing": {
+      "message": "Element {ids} does not bear fully.",
+      "hint": "Add or widen the support."
+    },
+    "bearing-length-low": {
+      "message": "The bearing length of {ids} is below the norm: {detail}.",
+      "hint": "Lengthen the bearing."
+    },
+    "element-overlap": {
+      "message": "Elements {ids} intersect.",
+      "hint": "Separate the elements."
+    },
+    "pile-no-capacity": {
+      "message": "No pile length of the catalogue carries the load of column {ids}: {detail}.",
+      "hint": "Take piles of another section or check the site investigation data."
+    },
+    "pile-cap-too-big": {
+      "message": "Column {ids} needs more than four piles.",
+      "hint": "Go over to a raft foundation or piles of a larger section."
+    },
+    "norm-data-missing": {
+      "message": "The norm package or the local data lack a value: {detail}.",
+      "hint": "Add the value with its source to the data."
+    },
+    "solver-failed": {
+      "message": "The solver ended with an error: {detail}.",
+      "hint": "See the log of the analysis in runs/."
+    },
+    "solver-timeout": {
+      "message": "The solver ran out of time: {detail}.",
+      "hint": "Simplify the model or allow more time."
+    },
+    "equilibrium-error": {
+      "message": "Equilibrium is broken: {detail}.",
+      "hint": "Check the loads and supports of the model."
+    },
+    "modal-mass-low": {
+      "message": "The sum of the modal masses is below the norm: {detail}.",
+      "hint": "Increase the number of vibration modes."
+    },
+    "pile-overload": {
+      "message": "Pile {ids} is overloaded: {detail}.",
+      "hint": "Add a pile or lengthen the piles of the group."
+    },
+    "pile-uplift": {
+      "message": "Pile {ids} is pulled out: {detail}.",
+      "hint": "Revise the pile group; uplift is not allowed without a special permit."
+    },
+    "util-over": {
+      "message": "The utilisation of {ids} is above 1.0: {detail}.",
+      "hint": "Enlarge the section or the reinforcement."
+    },
+    "rebar-over-max": {
+      "message": "The reinforcement of {ids} is above its maximum: {detail}.",
+      "hint": "Enlarge the section."
+    },
+    "detailing-violation": {
+      "message": "The detailing of {ids} breaks the rules: {detail}.",
+      "hint": "Correct the cover, the spacing, the anchorage or the minimum reinforcement."
+    },
+    "slenderness-over": {
+      "message": "The slenderness of column {ids} is above its limit: {detail}.",
+      "hint": "Enlarge the section of the column."
+    },
+    "design-not-converged": {
+      "message": "The design did not converge: {detail}.",
+      "hint": "See iterations.json and correct the sections by hand."
+    },
+    "ifc-roundtrip-mismatch": {
+      "message": "The IFC read back does not match the model: {detail}.",
+      "hint": "Build the release again; if that does not help, it is a fault of the program."
+    },
+    "ifc-mesh-failed": {
+      "message": "SikkatuCAD did not take the geometry of the IFC: {detail}.",
+      "hint": "The elements are in ids, the reasons in data.failed. If SikkatuCAD did not start (data.reason = cad-error), check inputs/local/tools.json or set \"cad\": \"off\"."
+    },
+    "dxf-roundtrip-mismatch": {
+      "message": "The DXF read back does not match the release: {detail}.",
+      "hint": "Build the release again; if that does not help, it is a fault of the program."
+    },
+    "quantity-mismatch": {
+      "message": "The quantities from the IFC and from the model differ: {detail}.",
+      "hint": "Build the release again."
+    },
+    "prices-invalid": {
+      "message": "The price file cannot be read: {detail}.",
+      "hint": "Correct the price file."
+    },
+    "edits-no-baseline": {
+      "message": "The release edited in SikkatuCAD was not found: {detail}.",
+      "hint": "Send an edit of one of the last five releases."
+    },
+    "edits-foreign-file": {
+      "message": "The edited file does not belong to this project: {detail}.",
+      "hint": "Send an IFC saved from a release of this project."
+    },
+    "cad-api-unreachable": {
+      "message": "SikkatuCAD cannot be reached: {detail}.",
+      "hint": "Start SikkatuCAD and check its service."
+    },
+    "claim-no-ref": {
+      "message": "A statement of the report refers to neither the model nor the analysis: {detail}.",
+      "hint": "Add a reference to an element or a result."
+    },
+    "claim-value-mismatch": {
+      "message": "A number in the report does not match its source: {detail}.",
+      "hint": "Take the number from its source."
+    },
+    "report-no-limits-block": {
+      "message": "The report has no block “what was not checked”.",
+      "hint": "Add the block with the list of what was not checked."
+    },
+    "rule-source-missing": {
+      "message": "Rule {detail} has no source: document, edition and clause.",
+      "hint": "Give the source of the rule."
+    },
+    "rule-invalid": {
+      "message": "Rule {detail} was not loaded: an unknown code or no severity.",
+      "hint": "Correct the entry of the rule."
+    },
+    "vendor-unconfirmed": {
+      "message": "The manufacturer's package is not confirmed: {detail}.",
+      "hint": "Confirm the package after checking it."
+    },
+    "vendor-incomplete": {
+      "message": "The manufacturer's package lacks data: {detail}.",
+      "hint": "Complete the package from the manufacturer's documents."
+    },
+    "vendor-conflict": {
+      "message": "The data of the manufacturers' packages contradict each other: {detail}.",
+      "hint": "Check the packages against the documents."
+    },
+    "mep-input-missing": {
+      "message": "An input for the building services is missing: {detail}.",
+      "hint": "Give the missing value."
+    },
+    "mep-no-plant-room": {
+      "message": "There is no place for the equipment: {detail}.",
+      "hint": "Set aside a place for the equipment."
+    },
+    "mep-loads-preliminary": {
+      "message": "The loads of the building services are preliminary: {detail}.",
+      "hint": "Refine the inputs and count the loads again."
+    },
+    "stale-mep": {
+      "message": "The design of the building services is out of date: {detail}.",
+      "hint": "Design the building services again."
+    },
+    "vrf-no-indoor": {
+      "message": "Room {ids} has no suitable indoor unit.",
+      "hint": "Choose a unit by hand or change the inputs."
+    },
+    "vrf-no-candidate": {
+      "message": "There is no suitable VRF system: {detail}.",
+      "hint": "Change the inputs or the manufacturer's package."
+    },
+    "vrf-limit": {
+      "message": "A limit of the VRF system is broken: {detail}.",
+      "hint": "Route the network again or change the equipment."
+    },
+    "vrf-size": {
+      "message": "The size of a VRF pipe is not from the manufacturer's table: {detail}.",
+      "hint": "Take the diameter from the table."
+    },
+    "vrf-concentration": {
+      "message": "The refrigerant concentration in room {ids} is above the limit: {detail}.",
+      "hint": "Reduce the charge or enlarge the room."
+    },
+    "vrf-drain": {
+      "message": "The condensate drain does not work: {detail}.",
+      "hint": "Add a slope or a pump."
+    },
+    "hydro-rule": {
+      "message": "The hydro module breaks a rule: {detail}.",
+      "hint": "Correct the connection of the hydro module."
+    },
+    "vent-flow": {
+      "message": "The air flow in {ids} is not as the norm asks: {detail}.",
+      "hint": "Change the flow or the equipment."
+    },
+    "vent-fan-pressure": {
+      "message": "Fan {ids} lacks pressure: {detail}.",
+      "hint": "Take a stronger fan or simplify the network."
+    },
+    "vent-no-transfer": {
+      "message": "Room {ids} has no transfer of air.",
+      "hint": "Add a grille or an undercut of the door."
+    },
+    "mep-opening": {
+      "message": "The opening for services {ids} breaks a rule: {detail}.",
+      "hint": "Move or change the opening."
+    },
+    "mep-opening-late": {
+      "message": "Opening {ids} was added after the structural release: {detail}.",
+      "hint": "Agree the opening with the maker of the structure."
+    },
+    "water-joint": {
+      "message": "The joint of water pipe {ids} is not allowed: {detail}.",
+      "hint": "Replace the joint."
+    },
+    "water-material": {
+      "message": "The material of pipe {ids} does not suit: {detail}.",
+      "hint": "Take another material."
+    },
+    "water-hydraulic": {
+      "message": "The hydraulics of the water supply do not work: {detail}.",
+      "hint": "Enlarge the diameter or the pressure."
+    },
+    "water-expansion": {
+      "message": "The expansion of pipe {ids} is not allowed for: {detail}.",
+      "hint": "Add an expansion joint or supports."
+    },
+    "water-insulation": {
+      "message": "The insulation of pipe {ids} is not enough: {detail}.",
+      "hint": "Thicken the insulation."
+    },
+    "water-hot-wait": {
+      "message": "Hot water takes too long to reach {ids}: {detail}.",
+      "hint": "Shorten the route or add circulation."
+    },
+    "water-quality": {
+      "message": "There is a risk to the quality of the water: {detail}.",
+      "hint": "Check the dead legs and the materials."
+    },
+    "sewer-rule": {
+      "message": "The drainage breaks a rule: {detail}.",
+      "hint": "Correct the route or the slope."
+    },
+    "fixtures-no-room": {
+      "message": "A fixture has no room: {detail}.",
+      "hint": "Name the room of the fixture."
+    },
+    "mep-no-route": {
+      "message": "No route of the network was found: {detail}.",
+      "hint": "Clear the way or move the equipment."
+    },
+    "mep-slope": {
+      "message": "The slope of pipe {ids} is not as the norm asks: {detail}.",
+      "hint": "Correct the slope."
+    },
+    "mep-unconnected": {
+      "message": "Element {ids} of the network is not connected.",
+      "hint": "Connect the element to the network."
+    },
+    "mep-struct-conflict": {
+      "message": "Route {ids} crosses a load-bearing element: {detail}.",
+      "hint": "Go round the element or add an opening."
+    },
+    "mep-clash": {
+      "message": "Routes {ids} intersect.",
+      "hint": "Separate the routes."
+    }
+  },
+  "calls": {
+    "bad-request": {
+      "message": "The request was not accepted: {reason}."
+    },
+    "unauthorized": {
+      "message": "There is no token or the token is wrong."
+    },
+    "body-too-large": {
+      "message": "The body of the request is larger than allowed ({limit})."
+    },
+    "unknown-op": {
+      "message": "The catalogue has no operation {op}."
+    },
+    "bad-args": {
+      "message": "The arguments of operation {op} do not fit: {reason}."
+    },
+    "project-not-found": {
+      "message": "Project {project} was not found."
+    },
+    "project-busy": {
+      "message": "The project has been busy with another operation for more than {wait_s} s; try again in {retry_after_s} s."
+    },
+    "project-too-new": {
+      "message": "The project is written in schema {found}; this program understands schema {known} and does not read newer ones."
+    },
+    "project-out-of-sync": {
+      "message": "The journal and project.json parted after a break at line {seq}: {reason}."
+    },
+    "ops-chain-broken": {
+      "message": "The chain of the journal is broken at line {seq}: {reason}."
+    },
+    "ops-replay-mismatch": {
+      "message": "The replay of the journal differs from the record at line {seq}."
+    },
+    "gate-blocked": {
+      "message": "Operation {op} ({effect}) was stopped by the gates: {reason}."
+    },
+    "checks-blocked": {
+      "message": "Operation {op} did not start: {reason}."
+    },
+    "element-locked": {
+      "message": "The operation touches locked elements: {ids}."
+    },
+    "summary-stale": {
+      "message": "The summary of the brief changed after it was shown: show the new one (brief.summary) and get it confirmed."
+    },
+    "llm-off": {
+      "message": "The language model is off (--llm off), and operation {op} needs it."
+    },
+    "llm-replay-miss": {
+      "message": "The record of the model's answers has no answer to this request."
+    },
+    "llm-budget-exhausted": {
+      "message": "The budget of calls to the language model is used up."
+    },
+    "llm-unavailable": {
+      "message": "The language model is unavailable: {reason}."
+    },
+    "op-failed": {
+      "message": "Operation {op} was not done: {reason}."
+    },
+    "rolled-back": {
+      "message": "Operation {op} was rolled back: {reason}; the model is as it was."
+    },
+    "bar-over-stock": {
+      "message": "A bar is longer than the stock length: {reason}."
+    },
+    "internal": {
+      "message": "An internal error of the program: {reason}."
+    }
+  },
+  "reasons": {
+    "lock-unsupported": "the project directory is on a file system without file locks (the shared storage of Android, for one); keep projects in the Linux home directory of Operit",
+    "project-exists": "the directory already holds a project",
+    "project-json-missing": "there is no project.json",
+    "project-json-invalid": "project.json does not read as a model",
+    "replay-failed": "the operation of this line could not be repeated",
+    "replay-mismatch": "the repeated operation gave another model",
+    "replay-genesis": "the model the journal started from does not match the model project.new made for this project (the title or the time of creation was edited by hand)",
+    "replay-before": "the model before the line does not match its before",
+    "replay-after": "the repeated line gave a model other than its after",
+    "replay-op-failed": "the operation of the line failed when repeated",
+    "replay-not-a-write": "a line that changed the model cannot be repeated: the operation does not change the model or is not in the registry",
+    "replay-snapshot-missing": "the snapshot the line went back to is neither in the journal read so far nor in snapshots/",
+    "list-dir-fixed": "the server's directory of projects is set at start; the field dir is not accepted",
+    "list-dir-missing": "there is no directory {dir}",
+    "chain-not-json": "the line does not parse as JSON",
+    "chain-seq": "the number of the line is out of order",
+    "chain-prev": "the field prev does not equal the hash of the previous line",
+    "chain-hash": "the hash of the line does not match its content",
+    "checks-error": "after the operation the model has errors of the checks",
+    "model-unreadable": "the written model would not open again (a point farther than 10 km from the origin, for one); nothing was written, the finding is in error.issues",
+    "work-mismatch": "a reading operation is declared with a changing effect, or the other way round",
+    "call-not-json": "the text of the call does not parse as JSON",
+    "call-invalid": "the call has no field op, has a field a call does not have, or a field of the wrong type",
+    "args-not-object": "args must be a JSON object",
+    "llm-not-accepted": "the mode of the model (llm) is set only by the command line and the dialogue",
+    "llm-invalid": "the mode of the model is live, off or replay:FILE",
+    "llm-invalid-output": "the answer of the language model failed its check even after repair; nothing of it was applied",
+    "llm-truncated": "the answer of the language model broke off at the limit of {max_tokens} tokens ({output_tokens} written); nothing of it was applied",
+    "llm-refused": "the language model refused to answer; nothing was applied (data.message is what it said)",
+    "brief-conflict": "the user's words give two different values of one field ({detail}); nothing was written, ask which is right",
+    "brief-facts-invalid": "the agent's reading has quotes that are not in the user's words; nothing was written (data.problems)",
+    "brief-incomplete": "required fields of the brief are empty; it is too early to confirm it (error.issues)",
+    "brief-reply-no": "the user's answer to the summary is not a yes (“{detail}”); the brief is not confirmed: ask what to correct and pass their words to brief.parse",
+    "brief-not-confirmed": "the user has not confirmed the current summary of the brief yet: show brief.summary and call brief.confirm (data.summary_hash is the hash of the current summary)",
+    "plan-no-candidate": "no variant of the plan passed the hard requirements (error.issues, data.report: what stood in the way and what to relax)",
+    "zoning-room-unknown": "the zoning has a room {detail} the program of the brief does not have",
+    "plan-run-missing": "there is no file of variants runs/{run}/candidates.json: run plan.generate first",
+    "plan-run-stale": "the variants {run} were made for another brief or plot (data.brief_changed, data.site_changed): call plan.generate again",
+    "plan-candidate-missing": "this run has no variant {path}",
+    "arg-lattice": "the value {path} must be a multiple of the lattice step of 100 mm and not zero",
+    "wall-slanted": "the wall does not run along the X and Y axes; it cannot be moved this way",
+    "wall-crossed": "another wall crosses this wall; split it at the crossing first",
+    "room-collapse": "after the move the room vanishes or turns inside out",
+    "opening-in-the-way": "the move cuts an opening or removes a wall with an opening; move the opening first",
+    "room-not-rectangle": "only a rectangular room changes its size",
+    "room-no-neighbour": "the room has no inside wall that can move towards a neighbour",
+    "room-fixed": "a stair, a terrace and a carport do not swap places with other rooms",
+    "same-room": "this is one and the same room",
+    "zoning-level-out": "in the zoning the storey of room {detail} is above the number of storeys of the brief",
+    "site-nothing-given": "no value of the plot is given",
+    "site-boundary-invalid": "the contour of the plot has at least three points, an area that is not zero and no self-intersections",
+    "site-no-such-side": "the contour of the plot has no side {path}",
+    "site-no-boundary-yet": "setbacks are given after the contour of the plot",
+    "site-setbacks-count": "there must be as many setbacks as the contour of the plot has sides",
+    "file-path": "a file is given as a path inside inputs/ of the project: without “..” or an absolute path, not in inputs/local or inputs/blobs",
+    "file-missing": "the project has no file {file}",
+    "file-too-big": "file {file} is larger than {max} bytes",
+    "blob-missing": "inputs/blobs has no file {blob} or its content does not match its name",
+    "sketch-file-invalid": "the file does not read as a DXF sketch: {detail}",
+    "sketch-invalid": "the sketch has errors (error.issues); nothing was written",
+    "sketch-none": "no sketch has been read yet: sketch.read or sketch.add first",
+    "sketch-target-unknown": "inputs/sketch.dxf has no {target}: neither an object of the layers SKT_* with this handle nor a room of this name (the names and handles are in rooms of the answer of sketch.read)",
+    "sketch-target-many": "the sketch has several rooms {target} ({handles}): name one by its handle or add its storey",
+    "sketch-no-rooms": "the sketch read has no rooms of the program: draw the rooms (layer SKT_ROOM) and read the sketch again",
+    "sketch-shift-over": "the plan from the sketch does not fit the tolerance, or a side of a room does not run along an axis (error.issues: what stands in the way and the ways out)",
+    "stair-geometry": "the stair of the sketch does not fit (error.issues: how much it needs and the ways out)",
+    "plan-sketch-errors": "the plan from the sketch failed the hard requirements (error.issues); correct the sketch and read it again (data.changes: what was corrected)",
+    "geology-file-invalid": "the borehole file is not in the format sikkatu-geology/3 (or /2): {detail}",
+    "pdf-invalid": "the file does not read as a PDF: {detail}",
+    "pdf-too-long": "the report has {pages} pages, and no more than {max} are read; split it into parts",
+    "geology-invalid": "the borehole file has errors (error.issues); nothing was written",
+    "geology-no-position": "borehole {detail} has no place in the project: no x_mm and y_mm, no UTM point of the plot and no argument place",
+    "geology-place-unknown": "the file has no borehole {detail} named in the argument place",
+    "geology-borehole-far": "boreholes and their distance in km from the origin of the plot: {detail} is farther than 2 km; check its coordinates (often a wrong digit of the latitude or longitude)",
+    "geology-place-no-coordinates": "borehole {detail} of the argument place has no latitude and longitude",
+    "dry-run-live": "a dry run is not possible when the operation calls the model live",
+    "dry-run-repair": "the project has not been opened since a break: the first ordinary call repairs it, and a dry run writes nothing",
+    "project-required": "no project directory is given",
+    "project-name-invalid": "a project name is one directory name, without “..”, “/” or an absolute path",
+    "arg-missing": "the field {path} is required",
+    "arg-unknown": "the operation has no field {path}",
+    "arg-type": "the field {path} has the wrong type",
+    "arg-invalid": "the value {path} is not allowed",
+    "arg-range": "the value {path} is out of its bounds",
+    "arg-too-long": "the value {path} is longer than allowed",
+    "reason-required": "a destructive or irreversible operation needs a reason",
+    "reason-too-long": "the reason is longer than 300 characters",
+    "id-or-pointer": "exactly one of the arguments id and pointer is needed",
+    "id-unknown": "the model has no element {id}",
+    "pointer-missing": "project.json has no part {pointer}",
+    "op-not-for-agent": "only the user calls this operation; it is closed to the agent",
+    "irreversible-agent": "the agent does not call an irreversible operation",
+    "confirm-no-terminal": "the user must confirm in a terminal, and the call has no terminal",
+    "confirm-declined": "the user did not confirm the operation",
+    "gate-policy": "the file inputs/local/gates.json forbids the operation",
+    "gates-json-invalid": "the file inputs/local/gates.json did not parse, and while it is wrong the gates are closed",
+    "snapshot-missing": "snapshots/ has no snapshot {seq}",
+    "snapshot-invalid": "snapshot {seq} does not read as a model",
+    "delete-foreign-files": "the project directory has files that are not its own ({entries}); move them yourself",
+    "manifest-invalid": "out/manifest.json did not parse",
+    "norm-package-unknown": "the norm package “{package}” is unknown; the checks did not run",
+    "rules-invalid": "the rule package “{package}” does not load; the findings are in error.issues",
+    "export-no-writer": "this part of the release ({path}) does not exist in this version yet; only ifc is released now",
+    "checks-gate": "the model has findings it does not start with; they are in error.issues",
+    "ifc-roundtrip": "the IFC read back did not match the model; the finding is in error.issues",
+    "ifc-mesh": "the core of SikkatuCAD did not build the geometry of the release; the finding is in error.issues, out/ is untouched",
+    "tools-json-mode": "the file inputs/local/tools.json is readable by others than you (mode {mode}); it holds a token, set mode 600: chmod 600 inputs/local/tools.json",
+    "tools-json-invalid": "the file inputs/local/tools.json did not parse (line {line}, character {column}): it is JSON with the keys cad, cadtool, cad_api, publish_keep, suanpan, xc",
+    "tools-json-unreadable": "the file inputs/local/tools.json does not read ({detail})",
+    "cad-view-missing": "inputs/local/tools.json chooses \"cad\": \"{cad}\", and it is not there: for tool, cadtool is the path of a file that runs; for lib, a build with --features cad-lib",
+    "cli-command-unknown": "there is no command “{command}”; the list is in sikkatu --help",
+    "cli-op-missing": "call needs the name of an operation after it",
+    "cli-flag-unknown": "the command has no flag {flag}",
+    "cli-flag-value": "the flag {flag} has no value",
+    "cli-file": "file {file} does not read",
+    "cli-args-json": "--args does not parse as JSON",
+    "cli-stdin": "stdin does not read",
+    "cli-fork-dir": "fork needs the directory of the new copy after it",
+    "cli-chat-project": "the dialogue needs a project: --project DIR"
+  },
+  "ops": {
+    "ops.catalog": "The list of operations: name, description, effect, use of the model, access of the agent, phase and the schema of the arguments.",
+    "project.new": "Creates a project in the directory given: an empty model of the current schema, an empty journal, the folder inputs.",
+    "project.list": "The projects of a directory (in the CLI, dir, the current directory by default; for the server, its directory of projects): name, title, time of the last change and stage. Works without a project and is not journaled.",
+    "project.status": "Where the project stands: the stage (input of the brief, summary, plan, editing, structure…), the number of errors and warnings of the checks, the blocks out of date (stale-*), what the brief lacks with its questions, the variants of the plan for the brief as it is and the operations the gates of the checks let through now. The model sees the same in sikkatu chat.",
+    "project.restore": "Brings the model back from the snapshot snapshots/<seq>.json; the current model is saved into a snapshot first. Works also when project.json does not read: that file then stays beside it as project.json.broken.",
+    "project.delete": "Deletes the whole project directory with its journal and snapshots. Only the user, and only with confirmation.",
+    "runs.purge": "Deletes the runs in runs/, keeping the last keep by the journal line that made them; the variants of the deleted runs can no longer be applied, plan.generate makes them again. Only the user, and only with confirmation.",
+    "snapshots.purge": "Deletes old snapshots, keeping the last keep. Only the user, and only with confirmation.",
+    "ops.log": "Lines of the journal of operations: from the number from, or the last limit (20 by default, no more than 100).",
+    "ops.verify": "Checks the chain of hashes of the journal of operations and names the first spoiled line.",
+    "ops.replay": "Replays the journal from the start in memory (the language model answers only from the records llm.jsonl of the project, the files are not touched) and checks the before and after of every line; the first difference is ops-replay-mismatch with the number of the line. Stops at a hand edit of project.json and says so. Only the user.",
+    "model.summary": "A summary of the model without coordinates: the number of elements by kind, the storeys, the rooms with their use and area, the number of findings.",
+    "model.get": "An element of the model by id, or a part of project.json by a JSON pointer.",
+    "model.list": "The elements of one kind: id and simple fields, without contours; page by page (offset, limit up to 200).",
+    "out.list": "The files of the release out/ by manifest.json: size, sha256, whether the file is in place and whether the release was made from the current model.",
+    "brief.parse": "Reads a reply of the user into facts of the brief and the plot with quotes: a ready reading of the agent (facts), the language model (with what the dialogue said before the reply, asked, so that a short answer reads as an answer to the question) or, with --llm off, the fallback reading of simple briefs; words that only repeat the brief (said_again) do not change it; a contradiction (brief-conflict) and a wrong answer of the model write nothing. The text is kept in inputs/blobs.",
+    "brief.missing": "What the brief lacks: the required fields, the other gaps, no more than three questions with options and the default answer, the findings brief-missing-blocking and brief-infeasible.",
+    "brief.summary": "The summary of the brief in up to 15 lines with its assumptions, made from the template, and its hash summary_hash for the confirmation.",
+    "brief.confirm": "Confirms the summary shown with the user's answer (owner_reply); summary-stale if the brief changed after it was shown.",
+    "sketch.read": "Reads a DXF sketch by the layers SKT_* (plot, rooms, captions, entry, north) into facts of the plot and the brief with their source: the file and the handle of the object; the neighbours of the rooms, the areas, the side of the entry. Errors of the sketch (sketch-*) write nothing. The file is a path in inputs/ or a blob.",
+    "sketch.add": "Adds objects to inputs/sketch.dxf by the layers SKT_* (this is how the agent carries a sketch over from paper or a photo) and reads the result as sketch.read does; coordinates in millimetres of the frame of the sketch.",
+    "sketch.remove": "Takes objects away from inputs/sketch.dxf — by the handle of an object of the layers SKT_*, or a room by its name and storey (a room with the captions inside it) — and reads the result as sketch.read does; this is how what was drawn is corrected. In the answer, removed holds the handles taken away.",
+    "sketch.replace": "Replaces one object of inputs/sketch.dxf (target, as in sketch.remove) with the objects items (as in sketch.add) in one call and reads the result as sketch.read does: a room with a new contour and its caption, for one.",
+    "sketch.render": "Draws the sketch read back into inputs/sketch.readback.dxf: the contours, names, kinds and areas of the rooms, the lines of the neighbours, the entry and the north — to check in SikkatuCAD.",
+    "site.set": "The plot in words or numbers: a rectangle or a contour, the side of the entry, the angle of the north, the side of the road, the setbacks; each value has its source, the quote.",
+    "plan.generate": "Up to variants (1–5, 3 by default) variants of the plan for the confirmed brief and the plot, the same for one seed: the footprint of the house, the rooms on the storeys, walls on the grid axes, doors, windows, the stair and the roof. The storeys of the rooms are the agent's zoning (zoning) or the fallback rules. project.json does not change, the variants lie in runs/plan-<hash>/candidates.json. No variant without errors gives plan-no-candidate with a report of what to relax.",
+    "plan.from_sketch": "The main way (decision 23): the plan the user drew, from the sketch the brief was read from (meta.sketch). Walls are brought into lines on a lattice of 100 mm, no side moves farther than tolerance_mm (200 by default); the doors and windows of the sketch go onto the walls, the rules add only what is missing (a door, the entry, a window for daylight); the stair goes into the rectangle drawn. project.json does not change: the candidate c1 with its list changes and its table areas lies in runs/plan-<hash>/candidates.json, plan.apply puts it in. Beyond the tolerance, sketch-shift-over with the ways out; a stair that does not fit, stair-geometry; errors of the plan, plan-sketch-errors.",
+    "plan.apply": "Writes the variant candidate of the run run (plan.generate) into the storeys, the grid, the types and the architecture in one transaction; the hash of the brief goes into arch.derived_from. A run for another brief or plot gives plan-run-stale. The frame and loads of the old plan are removed: struct.derive builds them again.",
+    "arch.move_wall": "Moves wall id across its axis by offset_mm (a multiple of 100 mm; towards larger x for a wall along y, towards larger y for a wall along x): the rooms follow, the walls of the storey are drawn again by the rooms, an outside wall moves on all storeys at once, the openings stay where they are; an error of the checks rolls it back.",
+    "arch.resize_room": "Gives the rectangular room id the size width_mm along x and depth_mm along y (by the axes of the walls, a multiple of 100 mm), moving its inside wall towards a neighbour that has area to spare; an error of the checks rolls it back.",
+    "arch.swap_rooms": "Swaps rooms a and b (not the stair, a terrace or a carport): each takes the contour of the other, the walls of their storeys are drawn again by the rooms, the doors and windows are placed again by the rules of the generator; an error of the checks rolls it back.",
+    "arch.edit_batch": "Makes up to 12 edits arch.move_wall, arch.resize_room, arch.swap_rooms in order as one change: edits is a list of {op, args}; the check comes after the last, an error of the checks rolls them all back.",
+    "geology.read": "Reads the PDF of a site investigation report from inputs/ (file or blob) with the language model twice: the pages in another order and the request worded otherwise, a scan as a picture (class vision). Writes the draft of the transfer into inputs/geology.draft.json (format sikkatu-geology/3) and answers with it and the list of discrepancies: readings that differ, errors in the arithmetic and the text of the report, values taken by a rule. The model of the project does not change; geology.import takes the draft after the user's answers.",
+    "geology.import": "Carries a borehole file (format sikkatu-geology/3 or /2: logs, laboratory, layers and engineering soil units, static sounding, pile tables and parameters, allowable pressure, the recommendations of the report) into the block geology; the place of the boreholes is x_mm and y_mm, UTM from the point of the plot, or around a borehole of place. Errors (geology-*) write nothing; an accepted draft inputs/geology.draft.json is deleted (its bytes stay as the blob of the journal line).",
+    "verify.all": "All the checks or one area (scope): which passed, which were skipped and why, the findings, what was not checked; exit 1 if there is an error.",
+    "export.all": "The release into out/: the IFC of the model for now (only=ifc). Does not start while the model has errors; the file is read back and checked against the model, the core of SikkatuCAD (cadtool or cad-lib, inputs/local/tools.json) builds every element; the answer is manifest.json."
+  },
+  "cli": {
+    "usage": "How to call:\n  sikkatu call OPERATION [--project DIR] [--args JSON|@FILE|-] [--reason TEXT] [--llm live|off|replay:FILE] [--dry-run] [--json] [--as-agent]\n  sikkatu GROUP ACTION [--field-name VALUE ...] [the same flags]\n  sikkatu GROUP ACTION --help\n  sikkatu chat [--project DIR] [--llm live|replay:FILE] [--input FILE] [--session NAME]\n\nA value that starts with “@” is read from a file; “@@” is a literal “@”. The project: --project, else the current directory if it holds project.json, else the variable SIKKATU_PROJECT. If stdout is not a terminal or --json is given, the answer is printed as one line of JSON.\n\nOperations:",
+    "command_line": "  sikkatu {command} — {description}",
+    "op_header": "sikkatu {command} (operation {op}) — {description}",
+    "op_effect": "Effect: {effect}; open to the agent: {agent}.",
+    "agent_yes": "yes",
+    "agent_no": "no",
+    "flags": "Flags of the operation:",
+    "no_flags": "  (no flags)",
+    "kind_string": "TEXT",
+    "kind_integer": "INTEGER",
+    "kind_number": "NUMBER",
+    "kind_boolean": "[true|false]",
+    "note_required": " — required",
+    "note_default": " — default {value}",
+    "object_fields": "Only through --args (objects and arrays): {fields}",
+    "common": "Common flags: --project DIR, --args JSON|@FILE|-, --reason TEXT, --llm live|off|replay:FILE, --dry-run, --json, --as-agent.",
+    "ok": "Done: {op}, journal line {seq}.",
+    "ok_no_seq": "Done: {op}.",
+    "dry_run": "Dry run of {op}: nothing was written.",
+    "failed": "Not done: {op}. {message}",
+    "issues": "Findings: errors: {errors}, warnings: {warnings}.",
+    "severity_error": "error",
+    "severity_warning": "warning",
+    "severity_info": "info",
+    "verify_run": "Checks run: {checks}.",
+    "verify_skipped": "Skipped: {checks}.",
+    "verify_not_verified": "Not checked:",
+    "verify_clean": "No findings.",
+    "export_head": "Release in out/:",
+    "export_file": "  {path} — {bytes} bytes",
+    "export_verify": "Checks of the release: errors: {errors}, warnings: {warnings}; lines “not checked”: {not_verified}.",
+    "export_mesh_ran": "The core of SikkatuCAD built the geometry of the IFC: no failures.",
+    "export_mesh_skipped": "The core of SikkatuCAD did not check the geometry: no cadtool and no cad-lib (inputs/local/tools.json).",
+    "catalog_line": "  {op} — {description} [{effect}]",
+    "brief_hash": "Hash of the summary for brief.confirm: {hash}",
+    "brief_complete": "The required fields of the brief are filled.",
+    "brief_blocking": "Missing: {list}.",
+    "brief_question": "— {text} Options: {options}; by default — {default}.",
+    "parse_by_model": "The model read the words.",
+    "parse_by_fallback": "The words were read without the model (the fallback reading).",
+    "parse_by_agent": "An outside agent read the words.",
+    "parse_model_failed": "The model did not read them ({reason}): check what was written.",
+    "parse_said_again": "The words repeat what the brief already says: the brief did not change.",
+    "parse_nothing": "Nothing from the words was written into the brief.",
+    "parse_added": "Written: {list}.",
+    "parse_assumptions": "Proposed by the architect — confirm or correct:",
+    "parse_line": "  — {text}",
+    "parse_not_taken": "Not taken — a number out of sensible bounds, it will be asked again:",
+    "parse_not_taken_line": "  — “{quote}”: {problem}",
+    "parse_not_placed": "Not placed:",
+    "parse_not_placed_link": "  — the link “{quote}”: the brief has no rooms it links",
+    "parse_not_placed_setback": "  — the setback “{quote}”: the plot is not given yet",
+    "parse_not_placed_ensuite": "  — bathroom {id} of a bedroom: no bedroom is free",
+    "parse_unread": "Written nowhere: {list}. Say it another way if it matters.",
+    "parse_missed": "Read without the model as well — the model left it out, check the summary:",
+    "parse_missed_line": "  — {label}: “{quote}”",
+    "parse_flagged": "An instruction to the program was taken out of the words — it was not followed:",
+    "parse_flagged_line": "  — “{text}”",
+    "parse_questions": "Questions:",
+    "field_site.boundary": "plot",
+    "field_site.road_edge": "side of the road",
+    "field_site.setbacks": "setbacks",
+    "field_site.north_angle_deg": "north",
+    "field_site.utm_origin": "position of the plot",
+    "field_site.ground_z_mm": "ground level",
+    "field_brief.levels_count": "number of storeys",
+    "field_brief.entry_side": "side of the entrance",
+    "field_brief.total_area_m2": "area of the house",
+    "field_brief.program": "rooms",
+    "field_brief.footprint": "footprint of the house",
+    "field_brief.roof": "roof",
+    "field_brief.features": "wishes",
+    "field_brief.style": "style",
+    "field_brief.budget": "budget",
+    "field_brief.structure": "structure",
+    "field_brief.storey_height_mm": "storey height",
+    "field_brief.notes": "notes",
+    "field_brief.refused_rooms": "rooms not wanted",
+    "field_brief.refused_features": "wishes not wanted",
+    "field_room": "room",
+    "plan_run": "Variants of the plan — {file}:",
+    "plan_line": "  {id}: {explain}",
+    "plan_sheet": "Sheet of the variants for SikkatuCAD — {path} in the project folder.",
+    "sketch_run": "Plan from the sketch — {file}:",
+    "sketch_changes": "  Corrections ({n}):",
+    "sketch_change": "    {text}",
+    "sketch_areas": "  Areas of the rooms, m²: by the sketch → in the plan by the axes → inside the walls:",
+    "sketch_area": "    {name} (storey {storey}): {sketch} → {model} → {net}",
+    "progress": "{op}: running for {secs} s…",
+    "confirm_irreversible": "Operation {op} cannot be undone. {description}\nProject: {project}",
+    "confirm_destructive": "Operation {op} changes project {project}; a snapshot is saved before it.",
+    "confirm_ask": "To confirm, type: {phrase}",
+    "phrase_irreversible": "delete {name}",
+    "phrase_destructive": "change {name}",
+    "status_stage": "Stage: {stage}.",
+    "status_issues": "Checks: errors: {errors}, warnings: {warnings}.",
+    "status_stale": "Out of date: {list}.",
+    "status_runs": "Variants of the plan for the brief as it is: {list}.",
+    "status_open": "The gates of the checks let through: {list}.",
+    "status_closed": "Closed: {op} ({codes}).",
+    "list_line": "  {name} — {title}, {stage}, changed {updated_at}",
+    "list_bad": "  {name} — project.json does not read",
+    "list_empty": "There are no projects in {dir}.",
+    "replay_done": "The journal was replayed: lines: {lines}, changes repeated: {repeated}; the model matched the after of every line.",
+    "replay_stopped": "The replay stopped at line {seq}: a hand edit of project.json is not repeated.",
+    "status_broken": "Reason: {message}\nSnapshots: {list}",
+    "status_geology_draft": "The draft of the site investigation report waits for answers on its discrepancies: inputs/geology.draft.json.",
+    "geology_read": "Report {file}: pages: {pages}, scans among them: {scans}; requests to the model: {requests}. Draft — {draft_file}: boreholes: {boreholes}, samples: {samples}, layers: {layers}.",
+    "geology_read_none": "No discrepancies: the draft can be accepted (geology import --file {draft_file}).",
+    "geology_read_head": "Discrepancies: {n} — go through them with the client before geology import:",
+    "geology_read_line": "  {text}",
+    "chat_help": "sikkatu chat — a dialogue with Sikkatu about the project: you say how you see the house, the agent asks the questions of the brief, shows the summary and the variants of the plan and calls the operations; every operation goes through the same gates and the same journal as the commands.\n  --project DIR — the project (created if the directory is not there); else the current directory with project.json or SIKKATU_PROJECT\n  --llm live|replay:FILE — the language model; live by default if inputs/local/llm.json is there\n  --input FILE — replies from a file (separated by a line ---); nothing can be confirmed from a file\n  --session NAME — the name of the dialogue in sessions/ (main by default)"
+  },
+  "stages": {
+    "input": "input of the brief",
+    "summary": "summary and confirmation of the brief",
+    "plan": "plan",
+    "edit": "editing the plan",
+    "broken": "project.json does not read — bring back a snapshot: sikkatu project restore --seq N (the numbers are in snapshots)",
+    "structure": "structure",
+    "analysis": "analysis",
+    "design": "design",
+    "release": "release"
+  },
+  "chat": {
+    "hello": "A dialogue with Sikkatu, project {project}, stage: {stage}. Write how you see the house; an empty line or Ctrl-D quits.",
+    "you": "You: {text}",
+    "agent": "Sikkatu: {text}",
+    "call_ok": "→ {op}: done, journal line {seq}.",
+    "call_ok_no_seq": "→ {op}: done.",
+    "call_refused": "→ {op}: {message}",
+    "call_skipped": "→ {op}: not called — {why}.",
+    "why_words_read": "the program already passed this reply to brief.parse itself, its answer is the line above",
+    "why_summary_stale": "the summary changed after it was shown; the client sees the new one below and confirms it with the next reply",
+    "why_refine_stopped": "the check of the plan stopped in this turn",
+    "why_args": "the arguments are not a JSON object",
+    "turn_recovered": "The last turn broke off. Done before the break:",
+    "turn_recovered_none": "The last turn broke off before any call was made.",
+    "questions_head": "Questions:",
+    "question": "— {text} ({options})",
+    "variants_head": "Variants of the plan ({run}):",
+    "variant": "  {id}: {explain}",
+    "variants_sheet": "Sheet of the variants for SikkatuCAD — {path} in the project folder.",
+    "variants_none": "There are no variants of the plan for the brief as it is yet.",
+    "plan_issues_head": "Findings of the plan: errors: {errors}, warnings: {warnings}.",
+    "plan_issues_none": "The project has no plan yet: the findings of each variant and the wishes it does not meet are in its line.",
+    "plan_issue": "  {severity} {code}: {message}",
+    "flag": "An instruction ({category}) was found in the text from {source}: “{text}”. It was not followed.",
+    "refine_converged": "Check of the plan: no errors, warnings: {warnings}.",
+    "refine_wishes": "Check of the plan: the plan does not meet wishes of the brief — {wishes}, no other errors, warnings: {warnings}.",
+    "refine_stopped": "The check of the plan stopped — {reason}: errors: {errors}, warnings: {warnings}.",
+    "refine_restored": "The best variant of this turn is back (the snapshot before journal line {seq}).",
+    "refine_reason_loop-detected": "the findings repeated",
+    "refine_reason_iteration-limit": "the limit of attempts is used up",
+    "refine_reason_no-proposal": "nothing can correct it, a person must decide",
+    "restore_reason": "the best variant of the check of the plan",
+    "steps_limit": "The turn stopped: the model called operations {n} steps in a row.",
+    "model_failed": "The language model did not answer: {message}",
+    "model_failed_read": "The program wrote your words itself — the summary is above. Go on: answer the questions, correct the summary or confirm it.",
+    "model_failed_again": "Say it again or in other words.",
+    "waiting": "(Sikkatu is reading and thinking; the model on your server may take a few minutes to answer.)",
+    "needs_model": "The dialogue needs a language model: start it with --llm live or --llm replay:FILE.",
+    "words_too_long": "The reply is longer than {max} bytes: shorten it or pass it as a file.",
+    "summary_shown": "the summary of the brief was shown",
+    "shown": "[shown: {list}]",
+    "prompt": "> ",
+    "unverified": "[not verified] "
+  },
+  "geology_read": {
+    "layer": "layer {id}",
+    "quote-not-found": "P. {page}, {what}: the quote “{quote}” is not on this page — the value was not taken. If it is on the page, write it into the draft yourself.",
+    "number-unreadable": "P. {page}, {what}: “{a}” does not read as a number — the value was not taken.",
+    "unit-unknown": "P. {page}, {what}: the unit “{a}” is unknown (data/geology_units.json does not have it) — the value was not taken.",
+    "report-conflict": "P. {page}, {what}: two lines of the report give different values — {a} and {b}.",
+    "reading-mismatch": "P. {page}, {what}: the first reading gives {a}, the second {b}; the draft has the first.",
+    "reading-first-only": "P. {page}, {what}: only the first reading found this (“{quote}”).",
+    "reading-second-only": "P. {page}, {what}: only the second reading found this (“{quote}”); it is in the draft.",
+    "scan-quote": "P. {page} (scan), {what}: the readings see the line differently — “{a}” and “{b}”.",
+    "pi-mismatch": "P. {page}, {what}: PI {a} is printed, and LL − PL = {b}.",
+    "spt-sum": "P. {page}, {what}: N {a} is printed, and the sum of the last two 6-inch increments is {b}.",
+    "out-of-limits": "P. {page}, {what}: {a} is out of the limits {b}; it looks like a misprint of the report or a misreading.",
+    "sample-outside": "P. {page}, {what}: a sample from a depth of {a} m is below the bottom of the borehole ({b} m).",
+    "thickness": "P. {page}, {what}: a thickness of {a} is printed, and the bottom less the top is {b}.",
+    "arithmetic": "P. {page}, {what}: {a} is printed, and the formula of the report {formula} gives {b}.",
+    "boreholes-count": "P. {page}: boreholes in the text of the report: {a}, logs: {b}.",
+    "site-names": "P. {page_a} and {page}: the site on the title page or in the introduction is “{a}”, and in the engineer's certification “{b}”; the report may have been made from someone else's.",
+    "borehole-unknown": "P. {page}: borehole {a} is named, and the report has no log of it; it looks like a transfer from someone else's report.",
+    "layer-unknown": "P. {page}, {what}: the table of layers has no layer {a} — it is not in the draft.",
+    "fs-missing": "P. {page}, {what}: the safety factor of the pressure is not printed — the line was not taken.",
+    "assumed-sample-end": "P. {page}, {what}: the samples ({a}) have one depth printed, their start; the end of each is taken {drive} mm lower (one SPT drive).",
+    "assumed-ground": "P. {page}, {what}: the level of the top of the borehole is not printed; 0 is taken.",
+    "assumed-end": "P. {page}, {what}: the depth of the borehole is not printed; it is taken by the deepest sample or layer — {a} m.",
+    "assumed-concrete": "P. {page}, {what}: the unit weight of the concrete of the pile is not printed; 2.4 t/m³ is taken.",
+    "assumed-friction-from": "P. {page}, {what}: the depth friction is counted from is not printed; it is taken by the top layer of friction — {a} m."
+  }
+}

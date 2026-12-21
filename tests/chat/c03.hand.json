@@ -1,0 +1,121 @@
+[
+  {
+    "levels_count": [
+      {
+        "value": 1,
+        "source": {
+          "kind": "user",
+          "quote": "one-storey"
+        }
+      }
+    ],
+    "total_area_m2": [
+      {
+        "value": 120,
+        "source": {
+          "kind": "user",
+          "quote": "house of about 120 m2"
+        }
+      }
+    ],
+    "rooms": [
+      {
+        "kind": "bedroom",
+        "count": 2,
+        "source": {
+          "kind": "user",
+          "quote": "two bedrooms"
+        }
+      },
+      {
+        "kind": "living",
+        "count": 1,
+        "source": {
+          "kind": "user",
+          "quote": "a living room"
+        }
+      },
+      {
+        "kind": "kitchen",
+        "count": 1,
+        "source": {
+          "kind": "user",
+          "quote": "a kitchen"
+        }
+      }
+    ]
+  },
+  {
+    "say": "Hello! I have noted a one-storey house with two bedrooms, a living room and a kitchen. To build it I still need to know:",
+    "calls": [],
+    "show": [
+      "brief_questions"
+    ]
+  },
+  {
+    "plot": [
+      {
+        "value": {
+          "width_m": 20,
+          "depth_m": 30
+        },
+        "source": {
+          "kind": "user",
+          "quote": "plot is 20 by 30 m"
+        }
+      }
+    ],
+    "entry_side": [
+      {
+        "value": "S",
+        "source": {
+          "kind": "user",
+          "quote": "the road on the south side"
+        }
+      }
+    ]
+  },
+  {
+    "say": "The plot and the road from the south are noted. Here is the summary of the brief; the setback from the boundaries is an assumption, you did not name it. Is it all right?",
+    "calls": [],
+    "show": [
+      "brief_summary"
+    ]
+  },
+  {
+    "say": "I confirm the brief and build three variants of the plan.",
+    "calls": [
+      {
+        "op": "brief.confirm",
+        "args": "{}"
+      },
+      {
+        "op": "plan.generate",
+        "args": "{\"variants\": 3, \"seed\": 1}"
+      }
+    ]
+  },
+  {
+    "say": "Here are the variants. Which one do we take?",
+    "calls": [],
+    "show": [
+      "plan_variants"
+    ]
+  },
+  {
+    "say": "I take the first variant.",
+    "calls": [
+      {
+        "op": "plan.apply",
+        "args": "{\"candidate\": \"c1\"}"
+      }
+    ]
+  },
+  {
+    "say": "The first variant is in the model. Below are the findings of its check.",
+    "calls": [],
+    "show": [
+      "plan_issues"
+    ]
+  }
+]

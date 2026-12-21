@@ -256,7 +256,7 @@ impl SuiteRun {
 
     /// The answer of `verify.all`. `package` is the norm package of the model, for the
     /// lines of `not_verified` that belong to it; a check skipped for a reason of
-    /// `skipped` in `data/not_verified.json` adds the lines of that reason.
+    /// `skipped` of what is not checked ([`not_verified`]) adds the lines of that reason.
     pub fn into_report(self, rules: &RulePack, package: Option<&str>) -> VerifyReport {
         let issues = self.issues();
         let mut stats: BTreeMap<String, f64> = BTreeMap::new();
@@ -295,15 +295,14 @@ struct NotVerified {
     skipped: BTreeMap<String, Vec<String>>,
 }
 
+/// What is not checked, in the language of the call (`data/texts_<lang>.json`, object
+/// `not_verified`, PR 3.17).
 fn not_verified_data() -> &'static NotVerified {
-    static N: OnceLock<NotVerified> = OnceLock::new();
-    N.get_or_init(|| {
-        serde_json::from_str(include_str!("../../data/not_verified.json"))
-            .expect("data/not_verified.json has scopes, packages and skipped")
-    })
+    static N: sikkatu_model::lang::ByLang<NotVerified> = sikkatu_model::lang::ByLang::new();
+    sikkatu_model::lang::object(sikkatu_model::lang::TextFile::Texts, "not_verified", &N)
 }
 
-/// The lines of `data/not_verified.json` for a run of `scope` (all when `None`) on a
+/// The lines of what is not checked for a run of `scope` (all when `None`) on a
 /// model of the norm package `package`. The scope `mep` counts only when it is asked for:
 /// a project without engineering systems answers as v1 does.
 pub fn not_verified(scope: Option<Scope>, package: Option<&str>) -> Vec<String> {
@@ -324,7 +323,7 @@ pub fn not_verified(scope: Option<Scope>, package: Option<&str>) -> Vec<String> 
     out
 }
 
-/// The lines of `data/not_verified.json` for the reasons checks were skipped, in the
+/// The lines of what is not checked for the reasons checks were skipped, in the
 /// order of the skips.
 pub fn skipped_lines(skipped: &[Skipped]) -> Vec<String> {
     let data = not_verified_data();

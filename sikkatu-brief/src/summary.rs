@@ -7,7 +7,6 @@
 //! stale (`summary-stale`).
 
 use std::collections::BTreeMap;
-use std::sync::OnceLock;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -18,7 +17,7 @@ use sikkatu_model::{
 
 use sikkatu_model::input::is_empty_field;
 
-use crate::data::{defaults, kind_key, OptionData};
+use crate::data::{defaults, defaults_texts, kind_key, OptionData};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -85,12 +84,11 @@ struct Templates {
     limit_total: String,
 }
 
+/// The templates of the summary in the language of the call (`data/brief_summary_<lang>.json`,
+/// PR 3.17).
 fn t() -> &'static Templates {
-    static T: OnceLock<Templates> = OnceLock::new();
-    T.get_or_init(|| {
-        serde_json::from_str(include_str!("../../data/brief_summary_ru.json"))
-            .expect("data/brief_summary_ru.json fits its type")
-    })
+    static T: sikkatu_model::lang::ByLang<Templates> = sikkatu_model::lang::ByLang::new();
+    sikkatu_model::lang::object(sikkatu_model::lang::TextFile::Summary, "", &T)
 }
 
 fn fill(template: &str, vars: &[(&str, String)]) -> String {
@@ -217,7 +215,7 @@ pub fn missing(p: &Project) -> Missing {
     let d = defaults();
     let field = |f: &str, impact| Field {
         field: f.to_string(),
-        label: d.label(f),
+        label: defaults_texts().label(f),
         impact,
     };
     let blocking: Vec<Field> = BLOCKING
@@ -233,7 +231,7 @@ pub fn missing(p: &Project) -> Missing {
     let mut questions: Vec<Question> = blocking
         .iter()
         .filter_map(|f| {
-            d.questions.get(&f.field).map(|q| Question {
+            defaults_texts().questions.get(&f.field).map(|q| Question {
                 field: f.field.clone(),
                 text: q.text.clone(),
                 options: q.options.clone(),
@@ -276,6 +274,9 @@ pub use sikkatu_model::input::{buildable_m2, infeasible, BLOCKING};
 pub fn summary_hash(p: &Project) -> Sha256Hex {
     let mut brief = p.brief.clone();
     brief.confirmed = None;
+    // The same brief in another language is the same brief (PR 3.17): a confirmation
+    // holds when the user asks to speak another language.
+    brief.lang = None;
     let v = json!({"site": p.site, "brief": brief});
     content_hash(&v).expect("the brief serialises")
 }

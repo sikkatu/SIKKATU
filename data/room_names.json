@@ -147,7 +147,8 @@
     ["ซักล้าง", "utility"],
     ["ซักรีด", "utility"],
     ["ซักผ้า", "utility"],
-    ["ทำงาน", "office"]
+    ["ทำงาน", "office"],
+    ["terraza", "terrace"], ["escalera", "stair"], ["lavanderi", "utility"], ["lavandería", "utility"], ["dormitori", "bedroom"], ["室", "bedroom"], ["厅", "living"], ["卫", "bathroom"], ["工作室", "office"], ["地下室", "other"], ["健身房", "other"], ["车位", "carport"], ["储藏室", "storage"], ["洗衣房", "utility"], ["ห้องพระ", "other"], ["ห้องแม่บ้าน", "bedroom"], ["ห้องเก็บของ", "storage"]
   ],
   "compounds": [
     ["кухн", "гостин", "living", "Кухня-гостиная"],

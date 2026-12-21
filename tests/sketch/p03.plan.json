@@ -803,7 +803,7 @@
           "kind": "wall",
           "reason": "align",
           "shift_mm": 5,
-          "text": "Стена у помещений Sala: ось y = 2995 → 3000 мм, сдвиг 5 мм — на одну линию со стеной другого помещения или этажа.",
+          "text": "Wall at rooms Sala: axis y = 2995 → 3000 mm, a shift of 5 mm — into one line with a wall of another room or storey.",
           "to_mm": 3000
         },
         {
@@ -815,7 +815,7 @@
           "kind": "wall",
           "reason": "align",
           "shift_mm": -5,
-          "text": "Стена у помещений Cocina: ось y = 3005 → 3000 мм, сдвиг 5 мм — на одну линию со стеной другого помещения или этажа.",
+          "text": "Wall at rooms Cocina: axis y = 3005 → 3000 mm, a shift of 5 mm — into one line with a wall of another room or storey.",
           "to_mm": 3000
         },
         {
@@ -827,7 +827,7 @@
           "kind": "wall",
           "reason": "align",
           "shift_mm": -10,
-          "text": "Стена у помещений Cochera: ось y = 3010 → 3000 мм, сдвиг 10 мм — на одну линию со стеной другого помещения или этажа.",
+          "text": "Wall at rooms Cochera: axis y = 3010 → 3000 mm, a shift of 10 mm — into one line with a wall of another room or storey.",
           "to_mm": 3000
         },
         {
@@ -839,7 +839,7 @@
           "kind": "wall",
           "reason": "merge",
           "shift_mm": 5,
-          "text": "Стена у помещений Cocina: ось x = 8395 → 8400 мм, сдвиг 5 мм — стены соседей, нарисованные с зазором или внахлёст, сведены в одну.",
+          "text": "Wall at rooms Cocina: axis x = 8395 → 8400 mm, a shift of 5 mm — walls of neighbours drawn with a gap or an overlap are brought into one.",
           "to_mm": 8400
         },
         {
@@ -851,7 +851,7 @@
           "kind": "wall",
           "reason": "merge",
           "shift_mm": -5,
-          "text": "Стена у помещений Sala: ось x = 8405 → 8400 мм, сдвиг 5 мм — стены соседей, нарисованные с зазором или внахлёст, сведены в одну.",
+          "text": "Wall at rooms Sala: axis x = 8405 → 8400 mm, a shift of 5 mm — walls of neighbours drawn with a gap or an overlap are brought into one.",
           "to_mm": 8400
         },
         {
@@ -863,7 +863,7 @@
           "kind": "wall",
           "reason": "merge",
           "shift_mm": 5,
-          "text": "Стена у помещений Cocina: ось y = 7195 → 7200 мм, сдвиг 5 мм — стены соседей, нарисованные с зазором или внахлёст, сведены в одну.",
+          "text": "Wall at rooms Cocina: axis y = 7195 → 7200 mm, a shift of 5 mm — walls of neighbours drawn with a gap or an overlap are brought into one.",
           "to_mm": 7200
         },
         {
@@ -875,7 +875,7 @@
           "kind": "wall",
           "reason": "merge",
           "shift_mm": -5,
-          "text": "Стена у помещений Pasillo: ось y = 7205 → 7200 мм, сдвиг 5 мм — стены соседей, нарисованные с зазором или внахлёст, сведены в одну.",
+          "text": "Wall at rooms Pasillo: axis y = 7205 → 7200 mm, a shift of 5 mm — walls of neighbours drawn with a gap or an overlap are brought into one.",
           "to_mm": 7200
         },
         {
@@ -887,7 +887,7 @@
           "kind": "wall",
           "reason": "merge",
           "shift_mm": -10,
-          "text": "Стена у помещений Sala: ось y = 7210 → 7200 мм, сдвиг 10 мм — стены соседей, нарисованные с зазором или внахлёст, сведены в одну.",
+          "text": "Wall at rooms Sala: axis y = 7210 → 7200 mm, a shift of 10 mm — walls of neighbours drawn with a gap or an overlap are brought into one.",
           "to_mm": 7200
         },
         {
@@ -899,7 +899,7 @@
           "kind": "wall",
           "reason": "align",
           "shift_mm": 5,
-          "text": "Стена у помещений Pasillo: ось x = 2995 → 3000 мм, сдвиг 5 мм — на одну линию со стеной другого помещения или этажа.",
+          "text": "Wall at rooms Pasillo: axis x = 2995 → 3000 mm, a shift of 5 mm — into one line with a wall of another room or storey.",
           "to_mm": 3000
         },
         {
@@ -911,7 +911,7 @@
           "kind": "wall",
           "reason": "merge",
           "shift_mm": 5,
-          "text": "Стена у помещений Pasillo: ось x = 11395 → 11400 мм, сдвиг 5 мм — стены соседей, нарисованные с зазором или внахлёст, сведены в одну.",
+          "text": "Wall at rooms Pasillo: axis x = 11395 → 11400 mm, a shift of 5 mm — walls of neighbours drawn with a gap or an overlap are brought into one.",
           "to_mm": 11400
         },
         {
@@ -923,7 +923,7 @@
           "kind": "wall",
           "reason": "merge",
           "shift_mm": -5,
-          "text": "Стена у помещений Cochera: ось x = 11405 → 11400 мм, сдвиг 5 мм — стены соседей, нарисованные с зазором или внахлёст, сведены в одну.",
+          "text": "Wall at rooms Cochera: axis x = 11405 → 11400 mm, a shift of 5 mm — walls of neighbours drawn with a gap or an overlap are brought into one.",
           "to_mm": 11400
         },
         {
@@ -935,7 +935,7 @@
           "kind": "wall",
           "reason": "merge",
           "shift_mm": -15,
-          "text": "Стена у помещений Cocina: ось x = 11415 → 11400 мм, сдвиг 15 мм — стены соседей, нарисованные с зазором или внахлёст, сведены в одну.",
+          "text": "Wall at rooms Cocina: axis x = 11415 → 11400 mm, a shift of 15 mm — walls of neighbours drawn with a gap or an overlap are brought into one.",
           "to_mm": 11400
         },
         {
@@ -947,7 +947,7 @@
           "kind": "wall",
           "reason": "lattice",
           "shift_mm": 5,
-          "text": "Стена у помещений Cochera: ось x = 14695 → 14700 мм, сдвиг 5 мм — на решётку 100 мм.",
+          "text": "Wall at rooms Cochera: axis x = 14695 → 14700 mm, a shift of 5 mm — onto the lattice of 100 mm.",
           "to_mm": 14700
         },
         {
@@ -959,7 +959,7 @@
           "kind": "wall",
           "reason": "merge",
           "shift_mm": 5,
-          "text": "Стена у помещений Recámara 2: ось y = 8995 → 9000 мм, сдвиг 5 мм — стены соседей, нарисованные с зазором или внахлёст, сведены в одну.",
+          "text": "Wall at rooms Recámara 2: axis y = 8995 → 9000 mm, a shift of 5 mm — walls of neighbours drawn with a gap or an overlap are brought into one.",
           "to_mm": 9000
         },
         {
@@ -971,7 +971,7 @@
           "kind": "wall",
           "reason": "merge",
           "shift_mm": -5,
-          "text": "Стена у помещений Baño: ось y = 9005 → 9000 мм, сдвиг 5 мм — стены соседей, нарисованные с зазором или внахлёст, сведены в одну.",
+          "text": "Wall at rooms Baño: axis y = 9005 → 9000 mm, a shift of 5 mm — walls of neighbours drawn with a gap or an overlap are brought into one.",
           "to_mm": 9000
         },
         {
@@ -984,7 +984,7 @@
           "kind": "wall",
           "reason": "lattice",
           "shift_mm": -5,
-          "text": "Стена у помещений Recámara 1, Baño: ось x = 6605 → 6600 мм, сдвиг 5 мм — на решётку 100 мм.",
+          "text": "Wall at rooms Recámara 1, Baño: axis x = 6605 → 6600 mm, a shift of 5 mm — onto the lattice of 100 mm.",
           "to_mm": 6600
         },
         {
@@ -997,7 +997,7 @@
           "kind": "wall",
           "reason": "align",
           "shift_mm": 5,
-          "text": "Стена у помещений Baño, Recámara 2: ось y = 13195 → 13200 мм, сдвиг 5 мм — на одну линию со стеной другого помещения или этажа.",
+          "text": "Wall at rooms Baño, Recámara 2: axis y = 13195 → 13200 mm, a shift of 5 mm — into one line with a wall of another room or storey.",
           "to_mm": 13200
         },
         {
@@ -1009,7 +1009,7 @@
           "kind": "wall",
           "reason": "align",
           "shift_mm": -5,
-          "text": "Стена у помещений Recámara 1: ось y = 13205 → 13200 мм, сдвиг 5 мм — на одну линию со стеной другого помещения или этажа.",
+          "text": "Wall at rooms Recámara 1: axis y = 13205 → 13200 mm, a shift of 5 mm — into one line with a wall of another room or storey.",
           "to_mm": 13200
         },
         {
@@ -1021,7 +1021,7 @@
           "kind": "wall",
           "reason": "merge",
           "shift_mm": 10,
-          "text": "Стена у помещений Baño: ось x = 8390 → 8400 мм, сдвиг 10 мм — стены соседей, нарисованные с зазором или внахлёст, сведены в одну.",
+          "text": "Wall at rooms Baño: axis x = 8390 → 8400 mm, a shift of 10 mm — walls of neighbours drawn with a gap or an overlap are brought into one.",
           "to_mm": 8400
         },
         {
@@ -1033,7 +1033,7 @@
           "kind": "wall",
           "reason": "merge",
           "shift_mm": -5,
-          "text": "Стена у помещений Recámara 2: ось x = 8405 → 8400 мм, сдвиг 5 мм — стены соседей, нарисованные с зазором или внахлёст, сведены в одну.",
+          "text": "Wall at rooms Recámara 2: axis x = 8405 → 8400 mm, a shift of 5 mm — walls of neighbours drawn with a gap or an overlap are brought into one.",
           "to_mm": 8400
         },
         {
@@ -1042,11 +1042,11 @@
           ],
           "kind": "opening",
           "reason": "added",
-          "text": "Добавлено окно opn-4 в помещении Cocina: окон эскиза мало для дневного света.",
+          "text": "Window opn-4 added in room Cocina: the windows of the sketch are too few for daylight.",
           "width_to_mm": 600
         }
       ],
-      "explain": "План по эскизу: пятно 11,7 × 10,2 м, этажей 1, помещений 7; дверей 7, окон 9, плоская; колонн 11. Поправок 21, наибольший сдвиг стены 15 мм. Кровля над Г-образным пятном — плоская, скатные над таким пятном — PR 5.7.",
+      "explain": "Plan from the sketch: footprint 11.7 × 10.2 m, storeys: 1, rooms: 7; doors: 7, windows: 9, flat; columns: 11. Corrections: 21, the largest shift of a wall 15 mm. The roof over an L-shaped footprint is flat; pitched roofs over such a footprint come with PR 5.7.",
       "footprint": [
         3000,
         3000,
@@ -1103,7 +1103,7 @@
           "dir": "y",
           "from_mm": 3000,
           "id": "grd-6",
-          "label": "А",
+          "label": "A",
           "pos_mm": 3000,
           "to_mm": 14700
         },
@@ -1111,7 +1111,7 @@
           "dir": "y",
           "from_mm": 3000,
           "id": "grd-7",
-          "label": "Б",
+          "label": "B",
           "pos_mm": 7200,
           "to_mm": 14700
         },
@@ -1119,7 +1119,7 @@
           "dir": "y",
           "from_mm": 3000,
           "id": "grd-8",
-          "label": "В",
+          "label": "C",
           "pos_mm": 9000,
           "to_mm": 14700
         },
@@ -1127,7 +1127,7 @@
           "dir": "y",
           "from_mm": 3000,
           "id": "grd-9",
-          "label": "Г",
+          "label": "D",
           "pos_mm": 13200,
           "to_mm": 14700
         }

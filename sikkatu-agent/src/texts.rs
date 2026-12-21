@@ -1,20 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! The words the dialogue shows: `data/messages_ru.json`, objects `chat` and `stages`.
-//! No user-facing text lives in the code.
-
-use std::sync::OnceLock;
+//! The words the dialogue shows: `data/messages_<lang>.json`, objects `chat` and `stages`,
+//! in the language of the project (PR 3.17). No user-facing text lives in the code.
 
 use serde_json::{Map, Value};
 
 fn object(name: &str) -> &'static Map<String, Value> {
-    static ALL: OnceLock<Value> = OnceLock::new();
-    let all = ALL.get_or_init(|| {
-        serde_json::from_str(include_str!("../../data/messages_ru.json"))
-            .expect("data/messages_ru.json is JSON")
-    });
-    all[name]
+    sikkatu_model::lang::TextFile::Messages.value()[name]
         .as_object()
-        .unwrap_or_else(|| panic!("data/messages_ru.json has the object {name}"))
+        .unwrap_or_else(|| panic!("data/messages_*.json has the object {name}"))
 }
 
 fn fill(template: &str, params: &[(&str, &str)]) -> String {

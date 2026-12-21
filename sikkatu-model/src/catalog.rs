@@ -228,7 +228,13 @@ pub struct SketchPlanRules {
     pub opening_snap_mm: i64,
     /// An opening that would have to be narrower by more than this is not carried over.
     pub opening_max_resize_mm: i64,
-    pub texts: SketchPlanTexts,
+}
+
+/// The texts of the plan from a sketch (`data/texts_<lang>.json`, object `sketch_plan`)
+/// in the language of the call (PR 3.17).
+pub fn sketch_plan_texts() -> &'static SketchPlanTexts {
+    static T: crate::lang::ByLang<SketchPlanTexts> = crate::lang::ByLang::new();
+    crate::lang::object(crate::lang::TextFile::Texts, "sketch_plan", &T)
 }
 
 /// The plan from a sketch, read once.

@@ -117,9 +117,13 @@ fn reply(out: &str) -> Value {
 }
 
 fn cli_text(key: &str) -> String {
-    let all: Value =
-        serde_json::from_str(&fs::read_to_string(repo().join("data/messages_ru.json")).unwrap())
-            .unwrap();
+    cli_text_in("ru", key)
+}
+
+/// A text of the command line in the language of the file `data/messages_<lang>.json`.
+fn cli_text_in(lang: &str, key: &str) -> String {
+    let file = repo().join(format!("data/messages_{lang}.json"));
+    let all: Value = serde_json::from_str(&fs::read_to_string(file).unwrap()).unwrap();
     all["cli"][key].as_str().unwrap().to_string()
 }
 
@@ -455,6 +459,78 @@ fn terminal_output_is_russian_and_json_is_one_line() {
     let (code, out) = run(&[], &[], None);
     assert_eq!(code, 0);
     assert!(out.contains("sikkatu ops log"), "{out}");
+}
+
+/// The terminal speaks the language of the project (PR 3.17): English once the brief is
+/// read from English words, and the reply in JSON is the same in every language.
+#[test]
+fn terminal_output_is_in_the_language_of_the_project() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("p");
+    let (code, out) = run(
+        &[
+            "call",
+            "project.new",
+            "--project",
+            path(&p),
+            "--args",
+            r#"{"title":"t"}"#,
+        ],
+        &[],
+        None,
+    );
+    assert_eq!(code, 0, "{out}");
+    let args = json!({"text": "A one-storey house of 90 m2 with two bedrooms."}).to_string();
+    let (code, out) = run(
+        &[
+            "call",
+            "brief.parse",
+            "--project",
+            path(&p),
+            "--args",
+            &args,
+            "--llm",
+            "off",
+        ],
+        &[],
+        None,
+    );
+    assert_eq!(code, 0, "{out}");
+    let (code, out) = pty(&["ops", "verify", "--project", path(&p)], &[], None);
+    assert_eq!(code, 0);
+    let head = cli_text_in("en", "ok")
+        .replace("{op}", "ops.verify")
+        .replace("{seq}", &lines(&p).last().unwrap().seq.to_string());
+    assert!(out.starts_with(&head), "{out}");
+    assert_ne!(cli_text_in("en", "ok"), cli_text("ok"));
+}
+
+/// `sikkatu chat --input` of the dialogue c03 in English (PR 3.17): every line, the
+/// replies of the user among them, is in English, as in `tests/chat/c03.transcript.txt`.
+#[test]
+fn chat_in_english_gives_its_transcript() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("c03");
+    let chat = repo().join("tests/chat");
+    let replay = format!("replay:{}", chat.join("c03.replay.json").display());
+    let (code, out) = run(
+        &[
+            "chat",
+            "--project",
+            path(&p),
+            "--llm",
+            &replay,
+            "--input",
+            path(&chat.join("c03.in")),
+        ],
+        &[],
+        None,
+    );
+    assert_eq!(code, 0, "{out}");
+    assert_eq!(
+        out,
+        fs::read_to_string(chat.join("c03.transcript.txt")).unwrap()
+    );
 }
 
 // ------------------------------------------------------------------ verify
