@@ -841,7 +841,7 @@ fn delete(
         let e = crate::ops::op_failed(
             &inv.op,
             "delete-foreign-files",
-            &[("entries", foreign.join(", "))],
+            &[("entries", foreign.join(sikkatu_model::lang::list_sep()))],
         )
         .data("entries", json!(foreign));
         return Err(refuse(e));

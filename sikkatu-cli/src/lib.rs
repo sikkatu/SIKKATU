@@ -267,7 +267,10 @@ pub fn op_help(op: &OpDef) -> String {
         ));
     }
     if !objects.is_empty() {
-        out.push_str(&text("object_fields", &[("fields", &objects.join(", "))]));
+        out.push_str(&text(
+            "object_fields",
+            &[("fields", &objects.join(sikkatu_ops::lang::list_sep()))],
+        ));
         out.push('\n');
     }
     out.push_str(&text("common", &[]));
@@ -605,7 +608,10 @@ fn render_verify(result: &Value, out: &mut String) {
         .iter()
         .filter_map(Value::as_str)
         .collect();
-    out.push_str(&text("verify_run", &[("checks", &run.join(", "))]));
+    out.push_str(&text(
+        "verify_run",
+        &[("checks", &run.join(sikkatu_ops::lang::list_sep()))],
+    ));
     out.push('\n');
     let skipped: Vec<String> = list("checks_skipped")
         .iter()
@@ -618,7 +624,10 @@ fn render_verify(result: &Value, out: &mut String) {
         })
         .collect();
     if !skipped.is_empty() {
-        out.push_str(&text("verify_skipped", &[("checks", &skipped.join(", "))]));
+        out.push_str(&text(
+            "verify_skipped",
+            &[("checks", &skipped.join(sikkatu_ops::lang::list_sep()))],
+        ));
         out.push('\n');
     }
     let not_verified = list("not_verified");
@@ -696,7 +705,10 @@ fn render_brief(op: &str, result: &Value, out: &mut String) {
     if labels.is_empty() {
         out.push_str(&text("brief_complete", &[]));
     } else {
-        out.push_str(&text("brief_blocking", &[("list", &labels.join(", "))]));
+        out.push_str(&text(
+            "brief_blocking",
+            &[("list", &labels.join(sikkatu_ops::lang::list_sep()))],
+        ));
     }
     out.push('\n');
     for q in result["questions"].as_array().into_iter().flatten() {
@@ -753,7 +765,10 @@ fn render_parse(result: &Value, out: &mut String) {
     } else if added.is_empty() {
         line(text("parse_nothing", &[]));
     } else {
-        line(text("parse_added", &[("list", &added.join(", "))]));
+        line(text(
+            "parse_added",
+            &[("list", &added.join(sikkatu_ops::lang::list_sep()))],
+        ));
     }
     if !list("assumptions").is_empty() {
         line(text("parse_assumptions", &[]));
@@ -803,7 +818,10 @@ fn render_parse(result: &Value, out: &mut String) {
         .map(|u| format!("\u{00ab}{u}\u{00bb}"))
         .collect();
     if !unread.is_empty() {
-        line(text("parse_unread", &[("list", &unread.join(", "))]));
+        line(text(
+            "parse_unread",
+            &[("list", &unread.join(sikkatu_ops::lang::list_sep()))],
+        ));
     }
     if !list("missed_by_model").is_empty() {
         line(text("parse_missed", &[]));
@@ -856,7 +874,7 @@ fn question(q: &Value) -> String {
         "brief_question",
         &[
             ("text", q["text"].as_str().unwrap_or("")),
-            ("options", &options.join(", ")),
+            ("options", &options.join(sikkatu_ops::lang::list_sep())),
             ("default", default),
         ],
     )
@@ -967,7 +985,7 @@ fn names(v: &Value) -> String {
         .flatten()
         .filter_map(Value::as_str)
         .collect::<Vec<_>>()
-        .join(", ")
+        .join(sikkatu_ops::lang::list_sep())
 }
 
 fn stage_word(stage: &str) -> String {
@@ -999,7 +1017,7 @@ fn render_status(result: &Value, out: &mut String) {
                     "message",
                     result["broken"]["message"].as_str().unwrap_or(""),
                 ),
-                ("list", &snaps.join(", ")),
+                ("list", &snaps.join(sikkatu_ops::lang::list_sep())),
             ],
         ));
         out.push('\n');
@@ -1025,7 +1043,10 @@ fn render_status(result: &Value, out: &mut String) {
         .map(|r| r["run"].as_str().unwrap_or("").to_string())
         .collect();
     if !runs.is_empty() {
-        out.push_str(&text("status_runs", &[("list", &runs.join(", "))]));
+        out.push_str(&text(
+            "status_runs",
+            &[("list", &runs.join(sikkatu_ops::lang::list_sep()))],
+        ));
         out.push('\n');
     }
     if result["geology_draft"].as_bool() == Some(true) {

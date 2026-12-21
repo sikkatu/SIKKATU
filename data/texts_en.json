@@ -5,6 +5,7 @@
     "m": "m",
     "m2": "m²"
   },
+  "list_separator": ", ",
   "brief_check": {
     "area": "the house has {have} m², {want} m² was named (tolerance ±{pct} %)",
     "area_hint": "Add rooms or enlarge them in the brief, or name another area of the house.",

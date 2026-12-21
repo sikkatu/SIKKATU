@@ -170,7 +170,7 @@ pub fn feature_list() -> String {
         .iter()
         .map(|(k, v)| format!("{k} ({v})"))
         .collect::<Vec<_>>()
-        .join(", ")
+        .join(sikkatu_model::lang::list_sep())
 }
 
 /// A field the brief lacks.
@@ -346,7 +346,7 @@ pub fn state_lines(p: &Project) -> Vec<String> {
             &tt.rooms,
             &[
                 ("n", b.program.len().to_string()),
-                ("list", list.join(", ")),
+                ("list", list.join(sikkatu_model::lang::list_sep())),
             ],
         ));
         out.extend(crate::program::area_line(p));
@@ -359,7 +359,10 @@ pub fn state_lines(p: &Project) -> Vec<String> {
         for (f, names) in floors {
             out.push(fill(
                 &tt.floor,
-                &[("n", f.to_string()), ("names", names.join(", "))],
+                &[
+                    ("n", f.to_string()),
+                    ("names", names.join(sikkatu_model::lang::list_sep())),
+                ],
             ));
         }
         let name_of = |id: &str| {
@@ -383,15 +386,24 @@ pub fn state_lines(p: &Project) -> Vec<String> {
         // A link that must be is a door between the rooms (PR 3.12), not only nearness.
         let door = pairs(&|r| r == AdjacencyRule::Must);
         if !door.is_empty() {
-            out.push(fill(&tt.door, &[("pairs", door.join(", "))]));
+            out.push(fill(
+                &tt.door,
+                &[("pairs", door.join(sikkatu_model::lang::list_sep()))],
+            ));
         }
         let near = pairs(&|r| r == AdjacencyRule::Prefer);
         if !near.is_empty() {
-            out.push(fill(&tt.near, &[("pairs", near.join(", "))]));
+            out.push(fill(
+                &tt.near,
+                &[("pairs", near.join(sikkatu_model::lang::list_sep()))],
+            ));
         }
         let apart = pairs(&|r| r == AdjacencyRule::Avoid);
         if !apart.is_empty() {
-            out.push(fill(&tt.apart, &[("pairs", apart.join(", "))]));
+            out.push(fill(
+                &tt.apart,
+                &[("pairs", apart.join(sikkatu_model::lang::list_sep()))],
+            ));
         }
         let ens: Vec<String> = b
             .program
@@ -403,7 +415,10 @@ pub fn state_lines(p: &Project) -> Vec<String> {
             })
             .collect();
         if !ens.is_empty() {
-            out.push(fill(&tt.ensuite, &[("pairs", ens.join(", "))]));
+            out.push(fill(
+                &tt.ensuite,
+                &[("pairs", ens.join(sikkatu_model::lang::list_sep()))],
+            ));
         }
         let glass: Vec<String> = b
             .program
@@ -448,7 +463,10 @@ pub fn state_lines(p: &Project) -> Vec<String> {
             })
             .collect();
         if !glass.is_empty() {
-            out.push(fill(&tt.glazing, &[("list", glass.join(", "))]));
+            out.push(fill(
+                &tt.glazing,
+                &[("list", glass.join(sikkatu_model::lang::list_sep()))],
+            ));
         }
         let names_of = |want: &dyn Fn(&sikkatu_model::ProgramRoom) -> bool| -> Vec<String> {
             b.program
@@ -459,11 +477,17 @@ pub fn state_lines(p: &Project) -> Vec<String> {
         };
         let high = names_of(&|r| r.double_height.as_ref().is_some_and(|h| h.value));
         if !high.is_empty() {
-            out.push(fill(&tt.double_height, &[("names", high.join(", "))]));
+            out.push(fill(
+                &tt.double_height,
+                &[("names", high.join(sikkatu_model::lang::list_sep()))],
+            ));
         }
         let dark = names_of(&|r| r.daylight.as_ref().is_some_and(|d| !d.value));
         if !dark.is_empty() {
-            out.push(fill(&tt.no_windows, &[("names", dark.join(", "))]));
+            out.push(fill(
+                &tt.no_windows,
+                &[("names", dark.join(sikkatu_model::lang::list_sep()))],
+            ));
         }
     }
     if let Some(h) = &b.storey_height_mm {
@@ -492,13 +516,20 @@ pub fn state_lines(p: &Project) -> Vec<String> {
                     .unwrap_or_else(|| f.value.clone())
             })
             .collect();
-        out.push(fill(&tt.features, &[("list", list.join(", "))]));
+        out.push(fill(
+            &tt.features,
+            &[("list", list.join(sikkatu_model::lang::list_sep()))],
+        ));
     }
     if let Some(s) = &b.style {
         out.push(fill(&tt.style, &[("text", s.value.clone())]));
     }
     if let Some(bu) = &b.budget {
-        let total = bu.value.total.map(|x| num(x.0)).unwrap_or_default();
+        let total = bu
+            .value
+            .total
+            .map(|x| sikkatu_model::lang::money(x.0))
+            .unwrap_or_default();
         out.push(fill(
             &tt.budget,
             &[("total", total), ("currency", bu.value.currency.clone())],
@@ -516,7 +547,10 @@ pub fn state_lines(p: &Project) -> Vec<String> {
         }))
         .collect();
     if !refused.is_empty() {
-        out.push(fill(&tt.refused, &[("list", refused.join(", "))]));
+        out.push(fill(
+            &tt.refused,
+            &[("list", refused.join(sikkatu_model::lang::list_sep()))],
+        ));
     }
     if !b.notes.is_empty() {
         let list: Vec<String> = b.notes.iter().map(|n| n.value.clone()).collect();
@@ -579,7 +613,10 @@ pub fn summary(p: &Project) -> String {
     let m = missing(p);
     if !m.blocking.is_empty() {
         let list: Vec<String> = m.blocking.iter().map(|f| f.label.clone()).collect();
-        lines.push(fill(&tt.missing, &[("list", list.join(", "))]));
+        lines.push(fill(
+            &tt.missing,
+            &[("list", list.join(sikkatu_model::lang::list_sep()))],
+        ));
     }
     let assumed: Vec<String> = p
         .brief

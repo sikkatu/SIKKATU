@@ -75,6 +75,23 @@ struct Words {
     after_rooms: Vec<String>,
     classifiers: Vec<String>,
     joins: Vec<String>,
+    /// Words that name a room only right after a number: the Thai "3 bedrooms" of a
+    /// listing, the English "3 bed 2 bath".
+    count_rooms: Vec<(String, RoomKind)>,
+    /// The width and the depth of a plot said in words (PR 3.17).
+    width_words: Cues,
+    depth_words: Cues,
+    /// Words that may stand between a word of width or depth and its number ("ancho de").
+    cue_links: Vec<String>,
+}
+
+/// The words of one side of a plot: before its number ("width 20 m") or after it ("20 m
+/// wide").
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Cues {
+    before: Vec<String>,
+    after: Vec<String>,
 }
 
 /// A unit of area other than the square metre: its words (all whole but the last, which
@@ -439,6 +456,45 @@ fn lexicon() -> &'static [String] {
                 .flat_map(|u| u.words.iter().cloned()),
         );
         all.extend(crate::data::names().stems.iter().map(|x| x.0.clone()));
+        // The other lists of words, that the cut of a run needs as well (PR 3.17).
+        all.extend(
+            ws.range_words
+                .iter()
+                .flat_map(|(a, b)| [a.clone(), b.clone()]),
+        );
+        for list in [
+            &ws.contrast.other,
+            &ws.contrast.one_of,
+            &ws.floors_after,
+            &ws.floor_number,
+            &ws.after_rooms,
+            &ws.classifiers,
+            &ws.joins,
+            &ws.width_words.before,
+            &ws.width_words.after,
+            &ws.depth_words.before,
+            &ws.depth_words.after,
+            &ws.cue_links,
+        ] {
+            all.extend(list.iter().cloned());
+        }
+        all.extend(ws.count_rooms.iter().map(|x| x.0.clone()));
+        all.extend(
+            ws.same_names
+                .iter()
+                .flat_map(|n| Lang::ALL.map(|l| n.get(l).to_string())),
+        );
+        all.extend(
+            ws.room_phrases
+                .iter()
+                .flat_map(|p| p.words.split_whitespace().map(str::to_string)),
+        );
+        all.extend(
+            crate::program::house_program()
+                .named
+                .iter()
+                .flat_map(|n| n.stems.iter().cloned()),
+        );
         let mut all: Vec<String> = all
             .into_iter()
             .map(|w| fold(&w))
@@ -647,6 +703,87 @@ fn number(w: &str) -> Option<f64> {
     words().numbers.get(w).copied()
 }
 
+/// Whether the number at `j` is a width (`true`) or a depth of a plot by the words beside
+/// it, and the index of the last word of that: a word of its side right before it (or
+/// before a word of `cue_links`), else one after it, past its unit and a link (PR 3.17).
+fn side_cue(r: &Reader, j: usize) -> Option<(bool, usize)> {
+    let ws = words();
+    let is = |list: &[String], w: &str| {
+        list.iter().any(|c| {
+            if c.chars().any(crate::data::unspaced) {
+                w == c
+            } else {
+                w.starts_with(c.as_str())
+            }
+        })
+    };
+    let side = |w: &str, before: bool| {
+        let (a, b) = if before {
+            (&ws.width_words.before, &ws.depth_words.before)
+        } else {
+            (&ws.width_words.after, &ws.depth_words.after)
+        };
+        if is(a, w) {
+            Some(true)
+        } else if is(b, w) {
+            Some(false)
+        } else {
+            None
+        }
+    };
+    let n = r.t.len();
+    let unit = j + 1 < n && r.same_sentence(j, j + 1) && metres_per(r.w(j + 1)).is_some();
+    let end = if unit { j + 1 } else { j };
+    let mut k = j;
+    if k > 0 && r.same_sentence(k - 1, j) && exact(&ws.cue_links, r.w(k - 1)) {
+        k -= 1;
+    }
+    if k > 0 && r.same_sentence(k - 1, j) {
+        if let Some(wide) = side(r.w(k - 1), true) {
+            return Some((wide, end));
+        }
+    }
+    let mut a = end + 1;
+    if a < n && r.same_sentence(j, a) && exact(&ws.cue_links, r.w(a)) {
+        a += 1;
+    }
+    (a < n && r.same_sentence(j, a))
+        .then(|| side(r.w(a), false))
+        .flatten()
+        .map(|wide| (wide, a))
+}
+
+/// A number written with separators of thousands, without them: `5,000,000`, `1,234.5`,
+/// `5.000.000`; `5,000` too unless the comma is decimal. `None` for any other word.
+fn without_thousands(w: &str, comma_decimal: bool) -> Option<String> {
+    let (int, frac) = match w.split_once('.') {
+        Some((a, b)) if a.contains(',') && b.chars().all(|c| c.is_ascii_digit()) => (a, Some(b)),
+        _ => (w, None),
+    };
+    for sep in [',', '.'] {
+        let groups: Vec<&str> = int.split(sep).collect();
+        let fits = groups.len() >= 2
+            && (1..=3).contains(&groups[0].len())
+            && groups
+                .iter()
+                .all(|g| !g.is_empty() && g.chars().all(|c| c.is_ascii_digit()))
+            && groups[1..].iter().all(|g| g.len() == 3);
+        if !fits || (sep == '.' && (groups.len() < 3 || frac.is_some())) {
+            continue;
+        }
+        if sep == ',' && groups.len() == 2 && frac.is_none() && comma_decimal {
+            return None;
+        }
+        let mut out = groups.concat();
+        if let Some(f) = frac {
+            out.push('.');
+            out.push_str(f);
+        }
+        return Some(out);
+    }
+    None
+}
+
 /// How many metres one unit of length is: `m` 1, `mm` 0.001, `cm` 0.01 (PR 3.10).
 fn metres_per(unit: &str) -> Option<f64> {
     let ws = words();
@@ -791,7 +928,16 @@ impl Reader<'_> {
 /// The statements of `text` that the vocabulary reads.
 pub fn parse_fallback(text: &str) -> BriefFacts {
     let ws = words();
-    let t = tokens(text);
+    let mut t = tokens(text);
+    // Numbers written with commas of thousands are one number ("5,000,000"); one group
+    // after a comma ("5,000") is a thousand except in Russian, whose comma is decimal
+    // (PR 3.17).
+    let comma_decimal = Lang::of(text) == Lang::Ru;
+    for x in &mut t {
+        if let Some(w) = without_thousands(&x.w, comma_decimal) {
+            x.w = w;
+        }
+    }
     let n = t.len();
     let mut r = Reader {
         text,
@@ -916,6 +1062,44 @@ pub fn parse_fallback(text: &str) -> BriefFacts {
                 depth_m: b * k,
             };
             f.plot.push(Said::new(plot, &r.quote(i, last)));
+            r.mark(i, last);
+        }
+    }
+
+    // The plot in words: its width and its depth, each a number with a word of its side
+    // before it ("width 20 m", the Thai "wide 20 metres") or after it ("20 m wide", the
+    // Spanish "10 m de frente"), after a word of the plot in the same sentence (PR 3.17).
+    for i in 0..n {
+        if r.used[i] || !f.plot.is_empty() || !starts(&ws.plot_words, r.w(i)) {
+            continue;
+        }
+        let (mut width, mut depth, mut last) = (None, None, i);
+        for j in i + 1..n.min(i + 16) {
+            if !r.same_sentence(i, j) {
+                break;
+            }
+            let Some(v) = number(r.w(j)).filter(|_| !r.used[j]) else {
+                continue;
+            };
+            let Some((wide, end)) = side_cue(&r, j) else {
+                continue;
+            };
+            let k = (j + 1 < n && r.same_sentence(j, j + 1))
+                .then(|| metres_per(r.w(j + 1)))
+                .flatten()
+                .unwrap_or(1.0);
+            let slot = if wide { &mut width } else { &mut depth };
+            if slot.is_none() {
+                *slot = Some(v * k);
+                last = last.max(end);
+            }
+            if width.is_some() && depth.is_some() {
+                break;
+            }
+        }
+        if let (Some(width_m), Some(depth_m)) = (width, depth) {
+            f.plot
+                .push(Said::new(Plot { width_m, depth_m }, &r.quote(i, last)));
             r.mark(i, last);
         }
     }
@@ -1575,8 +1759,12 @@ fn storeys_of_words(r: &Reader) -> (Vec<Option<u8>>, Vec<bool>) {
     for (x, &(i, _, v)) in phrases.iter().enumerate() {
         let lo = low(x);
         if i > lo && exact(&ws.after_rooms, r.w(i - 1)) {
-            // Chinese and Thai: the rooms before the word of place, joined by "and".
+            // Chinese and Thai: the rooms before the word of place, joined by "and". Words
+            // of place may follow each other ("is on").
             let mut k = i - 1;
+            while k > lo && exact(&ws.after_rooms, r.w(k - 1)) {
+                k -= 1;
+            }
             while k > lo {
                 let mut j = k - 1;
                 while j > lo && (count(r.w(j)).is_some() || exact(&ws.classifiers, r.w(j))) {
@@ -1661,9 +1849,18 @@ fn rooms(r: &mut Reader, f: &mut BriefFacts) {
             .then_some((p.kind, start))
         });
         // A phrase wins over its last word: "medio ba\u{f1}o" is a toilet (PR 3.17).
+        // "3 bed 2 bath": a word that names a room only right after a number (PR 3.17).
+        let counted = || {
+            let after_number = i > 0 && r.same_part(i - 1, i) && count(r.w(i - 1)).is_some();
+            ws.count_rooms
+                .iter()
+                .find(|(w, _)| after_number && w == r.w(i))
+                .map(|(_, k)| (*k, None))
+        };
         let Some((kind, name)) = phrase
             .map(|(k, _)| (k, None))
             .or_else(|| room_of_word(r.w(i)))
+            .or_else(counted)
         else {
             continue;
         };
@@ -2005,13 +2202,17 @@ mod beside {
             #[serde(default)]
             rooms: Vec<RoomRow>,
             #[serde(default)]
+            features: Vec<Feature>,
+            #[serde(default)]
+            budget: Vec<f64>,
+            #[serde(default)]
             unread: Vec<String>,
             #[serde(default)]
             names: Vec<String>,
         }
         let cases: Vec<Case> =
             serde_json::from_str(include_str!("../../tests/briefs/fallback_langs.json")).unwrap();
-        assert!(cases.len() >= 19);
+        assert!(cases.len() >= 33);
         for c in cases {
             let t = &c.text;
             assert_eq!(Lang::of(t), c.lang, "{t}");
@@ -2053,6 +2254,16 @@ mod beside {
                 })
                 .collect();
             assert_eq!(rooms, c.rooms, "{t}");
+            assert_eq!(
+                f.features.iter().map(|s| s.value).collect::<Vec<_>>(),
+                c.features,
+                "{t}"
+            );
+            assert_eq!(
+                f.budget.iter().map(|s| s.value.total).collect::<Vec<_>>(),
+                c.budget,
+                "{t}"
+            );
             assert_eq!(unread(t, &f), c.unread, "{t}");
             if c.names.is_empty() {
                 continue;

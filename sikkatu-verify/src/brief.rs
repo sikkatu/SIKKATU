@@ -563,7 +563,10 @@ fn checked_wishes(p: &Project) -> (Vec<Issue>, Vec<Wish>) {
                             q,
                             fill(
                                 &t.dark,
-                                &[("name", name.clone()), ("openings", ids.join(", "))],
+                                &[
+                                    ("name", name.clone()),
+                                    ("openings", ids.join(sikkatu_model::lang::list_sep())),
+                                ],
                             ),
                             &t.dark_hint,
                         )
@@ -737,7 +740,7 @@ fn checked_wishes(p: &Project) -> (Vec<Issue>, Vec<Wish>) {
                                             bare.iter()
                                                 .map(|u| u.name.clone())
                                                 .collect::<Vec<_>>()
-                                                .join(", "),
+                                                .join(sikkatu_model::lang::list_sep()),
                                         ),
                                     ],
                                 ),
@@ -1029,7 +1032,7 @@ pub fn unchecked_sentence(wishes: &[Wish]) -> Option<String> {
         return None;
     }
     let shown = what.len().min(5);
-    let mut list = what[..shown].join(", ");
+    let mut list = what[..shown].join(sikkatu_model::lang::list_sep());
     if what.len() > shown {
         list.push_str(&fill(&t.more, &[("n", (what.len() - shown).to_string())]));
     }
@@ -1070,7 +1073,10 @@ pub fn unmet_sentence(issues: &[Issue]) -> Option<String> {
         .collect();
     Some(fill(
         &t.explain,
-        &[("n", n.to_string()), ("what", what.join(", "))],
+        &[
+            ("n", n.to_string()),
+            ("what", what.join(sikkatu_model::lang::list_sep())),
+        ],
     ))
 }
 
@@ -1444,7 +1450,13 @@ mod tests {
         let what = ["area", "dark", "double_height"].map(|k| t.what[k].clone());
         assert_eq!(
             unmet_sentence(&brief_issues(&p)).unwrap(),
-            fill(&t.explain, &[("n", "3".into()), ("what", what.join(", "))])
+            fill(
+                &t.explain,
+                &[
+                    ("n", "3".into()),
+                    ("what", what.join(sikkatu_model::lang::list_sep()))
+                ]
+            )
         );
         // The kitchen without windows too: the kind left undone twice says so.
         room(&mut p, "spc-3").daylight = Some(Fact::new(false, user("no windows")));
@@ -1459,7 +1471,13 @@ mod tests {
         ];
         assert_eq!(
             unmet_sentence(&brief_issues(&p)).unwrap(),
-            fill(&t.explain, &[("n", "4".into()), ("what", what.join(", "))])
+            fill(
+                &t.explain,
+                &[
+                    ("n", "4".into()),
+                    ("what", what.join(sikkatu_model::lang::list_sep()))
+                ]
+            )
         );
         assert_eq!(unmet_sentence(&[]), None);
     }

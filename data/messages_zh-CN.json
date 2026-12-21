@@ -1,0 +1,974 @@
+{
+  "issues": {
+    "schema-invalid": {
+      "message": "模型文件不符合模式（{where}）：{reason}。",
+      "hint": "按 schema/project.schema.json 的说明修改该值。"
+    },
+    "ref-missing": {
+      "message": "元素 {where} 引用了 {ref}，模型中没有它。",
+      "hint": "创建 {ref} 或修正引用。"
+    },
+    "id-duplicate": {
+      "message": "编号 {id} 在模型中重复：有 {count} 个元素使用它。",
+      "hint": "保留一个使用该编号的元素，其他元素从 meta.next_id 取新编号。"
+    },
+    "origin-missing": {
+      "message": "元素 {id} 没有来源：不知道由哪个操作创建。",
+      "hint": "通过 Sikkatu 打开项目：手工修改文件会记入日志，元素会得到来源。"
+    },
+    "coord-not-finite": {
+      "message": "数值 {where} 不是有限数（NaN 或无穷大）。",
+      "hint": "填写一个有限值。"
+    },
+    "size-not-positive": {
+      "message": "尺寸 {where} 为 {value}；必须大于零。",
+      "hint": "填写正的尺寸。"
+    },
+    "level-order": {
+      "message": "楼层顺序错误：{detail}。",
+      "hint": "每层从下一层结束的标高开始；一层的构件不超出该层高度。"
+    },
+    "contour-open": {
+      "message": "轮廓 {where} 未闭合：顶点少于三个或有连续重复的顶点。",
+      "hint": "给轮廓至少三个不重复的不同顶点。"
+    },
+    "contour-self-intersect": {
+      "message": "轮廓 {where} 自相交。",
+      "hint": "修正顶点顺序或去掉环。"
+    },
+    "opening-outside-wall": {
+      "message": "洞口 {id} 超出墙 {host}：{detail}。",
+      "hint": "移动或缩小洞口，使其位于墙内。"
+    },
+    "opening-overlap": {
+      "message": "墙 {host} 上的洞口 {a} 和 {b} 重叠 {len} 毫米。",
+      "hint": "沿墙拉开洞口或去掉其中一个。"
+    },
+    "opening-type-mismatch": {
+      "message": "洞口 {id} 与其类型 {type} 不符：{detail}。",
+      "hint": "给洞口选择符合其种类和尺寸的类型，或把尺寸改为该类型的尺寸。"
+    },
+    "roof-plane-point": {
+      "message": "屋顶顶点 {where} 位于相邻两点的连线上：本版本不生成这样的面。",
+      "hint": "从屋面中删去多余的顶点。"
+    },
+    "envelope-open": {
+      "message": "{level} 层的外墙未闭合：墙 {id} 在 ({x}, {y}) 的端点没有与另一道外墙的端点相接。",
+      "hint": "连接外墙：端点必须在 {tol} 毫米内重合。"
+    },
+    "schema-missing-source": {
+      "message": "值 {where} 没有来源。",
+      "hint": "说明该值的来源：用户的话、草图、文件、默认值或假设。"
+    },
+    "sketch-units-suspect": {
+      "message": "草图中的尺寸与其单位（{units}）不符：{detail}。{suggest}",
+      "hint": "在图纸中设置正确的单位（$INSUNITS；毫米为 4），或用毫米重新绘制草图。"
+    },
+    "sketch-open-contour": {
+      "message": "草图中{what}的轮廓未闭合：缺口 {detail}。",
+      "hint": "在草图中闭合多段线。"
+    },
+    "sketch-self-intersect": {
+      "message": "草图中{what}的轮廓自相交。",
+      "hint": "在草图中修正轮廓。"
+    },
+    "site-no-boundary": {
+      "message": "地块没有轮廓。",
+      "hint": "载入草图或地块轮廓，或用文字给出地块尺寸。"
+    },
+    "sketch-room-outside-plot": {
+      "message": "草图中的房间 {room} 超出地块。",
+      "hint": "检查房间或地块的轮廓。"
+    },
+    "sketch-room-overlap": {
+      "message": "草图中的房间 {room} 和 {other} 重叠超过较小面积的 5%。",
+      "hint": "在草图中把房间分开。"
+    },
+    "sketch-label-unknown": {
+      "message": "草图中的房间名称“{detail}”不在词典中。",
+      "hint": "说明这是什么房间。"
+    },
+    "sketch-label-missing": {
+      "message": "草图中的房间 {room} 没有标注：不知道它的类型。",
+      "hint": "在房间轮廓内标注（在 SikkatuCAD 中为带类型的名称）。"
+    },
+    "sketch-label-many": {
+      "message": "草图中的房间 {room} 有多个标注；采用文件中的第一个：“{detail}”。",
+      "hint": "在轮廓内只保留一个标注。"
+    },
+    "sketch-opening-off-wall": {
+      "message": "草图中的{detail}不在其所在楼层任一房间的边上：{ids}。",
+      "hint": "沿房间的边画门或窗，距离不超过 {reach} 毫米。"
+    },
+    "sketch-stair-missing": {
+      "message": "草图中没有从 {from} 层到 {to} 层的楼梯。",
+      "hint": "画出楼梯（{from} 层的 SKT_STAIR 图层）或一个“楼梯”房间。"
+    },
+    "sketch-entity-unused": {
+      "message": "草图中 SKT 图层上的对象未被读取：{detail}。",
+      "hint": "地块、房间或楼梯的轮廓是闭合的 LWPOLYLINE，标注是 TEXT 或 MTEXT，入口是 POINT 或 LINE，指北、门和窗是 LINE；图层为 SKT_PLOT、SKT_ROOM、SKT_LABEL、SKT_ENTRY、SKT_NORTH、SKT_DOOR、SKT_WINDOW、SKT_STAIR，二层及以上的房间、标注、门、窗和楼梯加后缀 -2…-9。"
+    },
+    "sketch-origin-moved": {
+      "message": "草图画在离图纸原点很远的地方（像是 UTM 坐标或距远处某点的米数）：程序从地块的角点读取，{detail}。",
+      "hint": "无需修改：尺寸和面积不变。如果这是 UTM 坐标，带 UTM 分区的钻孔文件会把房屋定位到场地上（geology.import）。"
+    },
+    "sketch-plot-many": {
+      "message": "草图中有多个地块轮廓；采用文件中的第一个：{ids}。",
+      "hint": "在 SKT_PLOT 图层上只保留一个轮廓。"
+    },
+    "sketch-plot-missing": {
+      "message": "草图中没有地块轮廓（SKT_PLOT 图层）。",
+      "hint": "在 SKT_PLOT 图层上把地块画成闭合多段线，或用文字给出尺寸。"
+    },
+    "geology-gwt-missing": {
+      "message": "钻孔 {ids} 没有地下水位。",
+      "hint": "从岩土勘察报告中取地下水位。"
+    },
+    "geology-n-suspect": {
+      "message": "钻孔 {ids} 中的 SPT 锤击数可疑：{detail}。",
+      "hint": "对照报告核实该值；设计取最不利值。"
+    },
+    "geology-depth-order": {
+      "message": "钻孔 {ids} 中的深度不是递增的：{detail}。",
+      "hint": "按岩土勘察报告修正取样深度。"
+    },
+    "geology-missing": {
+      "message": "没有钻孔数据：无法设计基础。",
+      "hint": "附上岩土勘察报告并录入 geology.json。"
+    },
+    "brief-missing-blocking": {
+      "message": "需求中的必填项为空：{detail}。",
+      "hint": "回答关于这一项的问题。"
+    },
+    "brief-conflict": {
+      "message": "需求中同一项有两个不同的值：{detail}。",
+      "hint": "选择一个值。"
+    },
+    "brief-infeasible": {
+      "message": "需求无法满足：{detail}。",
+      "hint": "去掉一个房间、增加一层或扩大建筑占地。"
+    },
+    "llm-invalid-output": {
+      "message": "语言模型的回答未通过模式或引文检查：{detail}。",
+      "hint": "换个说法再提；该值不被采用。"
+    },
+    "stale-plan": {
+      "message": "该模块不是由当前输入生成的：{detail}。",
+      "hint": "用生成该模块的操作重新生成。"
+    },
+    "stale-results": {
+      "message": "计算结果已过期：结构模型已改变。",
+      "hint": "运行 solve.run。"
+    },
+    "plan-room-overlap": {
+      "message": "房间 {ids} 重叠：{detail}。",
+      "hint": "把房间分开。"
+    },
+    "plan-gap": {
+      "message": "房间之间有空隙：{detail}。",
+      "hint": "把空隙并入相邻房间或走廊。"
+    },
+    "plan-outside-buildable": {
+      "message": "建筑超出建筑占地 {ids}：{detail}。",
+      "hint": "移动或缩小建筑。"
+    },
+    "room-area-low": {
+      "message": "房间 {ids} 的面积小于最小值：{detail}。",
+      "hint": "扩大房间。"
+    },
+    "room-area-high": {
+      "message": "房间 {ids} 的面积大于最大值：{detail}。",
+      "hint": "缩小房间。"
+    },
+    "room-width-low": {
+      "message": "房间 {ids} 的宽度小于最小值：{detail}。",
+      "hint": "加宽房间。"
+    },
+    "room-no-daylight": {
+      "message": "房间 {ids} 的窗户太少：{detail}。",
+      "hint": "在外墙上增加或加宽窗户。"
+    },
+    "room-unreachable": {
+      "message": "从入口无法到达房间 {ids}：{detail}。",
+      "hint": "从门厅、走廊、客厅或楼梯增加一扇门或一条通道。"
+    },
+    "wall-off-grid": {
+      "message": "墙 {ids} 的轴线不在轴网上：{detail}。",
+      "hint": "把墙移到轴线上或增加一条轴线。"
+    },
+    "stair-geometry": {
+      "message": "楼梯 {ids} 与其尺寸不符：{detail}。",
+      "hint": "改变踏步数、踏面宽度或梯段宽度。"
+    },
+    "opening-near-node": {
+      "message": "洞口 {ids} 离框架节点太近：{detail}。",
+      "hint": "把洞口移离柱子。"
+    },
+    "plan-footprint-mismatch": {
+      "message": "各层轮廓不同：{detail}。",
+      "hint": "使各层轮廓一致。"
+    },
+    "program-mismatch": {
+      "message": "平面与需求中的房间清单不符：{detail}。",
+      "hint": "补上缺少的房间或修改需求。"
+    },
+    "wall-missing": {
+      "message": "{a} 和 {b} 之间有 {len} 毫米没有墙：线 {axis} = {pos} 毫米，从 {lo} 到 {hi} 毫米。",
+      "hint": "在此处加墙：只有楼梯和穿行房间可以彼此敞开，只有开敞露台和车棚可以向室外敞开。"
+    },
+    "wall-height-mismatch": {
+      "message": "墙 {id} 的高度与 {level} 层不符：{detail}。",
+      "hint": "墙从本层地面到楼板；顶层外墙可以升到屋顶底面。"
+    },
+    "room-area-mismatch": {
+      "message": "房间 {id} 的面积与其轮廓不符：记录为 {have} 平方米，按轮廓扣除墙体为 {want} 平方米。",
+      "hint": "按轮廓和墙体重新计算房间面积。"
+    },
+    "roof-misplaced": {
+      "message": "屋顶 {id} 不在房屋上：{detail}。",
+      "hint": "屋顶覆盖整个顶层，且搁置高度不低于墙顶。"
+    },
+    "door-to-void": {
+      "message": "{level} 层的门 {id} 通向空处：门后既没有房间也没有开敞露台。",
+      "hint": "去掉这扇门，或在那一侧给它一个房间、阳台或露台；房屋入口只在底层。"
+    },
+    "brief-unmet": {
+      "message": "平面不满足愿望“{quote}”：{detail}。",
+      "hint": "{hint}"
+    },
+    "span-over-limit": {
+      "message": "跨度 {ids} 超过限值：{detail}。",
+      "hint": "增加一条轴线或一根柱。"
+    },
+    "plan-no-candidate": {
+      "message": "生成器没有找到任何平面方案：{detail}。",
+      "hint": "放宽需求或扩大建筑占地。"
+    },
+    "sketch-shift-over": {
+      "message": "由草图生成的平面无法控制在 {tolerance} 毫米以内：{detail}。",
+      "hint": "{ways}"
+    },
+    "room-area-off-target": {
+      "message": "房间 {ids} 的面积与房间清单不成比例：{detail}。",
+      "hint": "如有必要，调整房间大小。"
+    },
+    "column-in-room": {
+      "message": "节点 {detail} 处的柱位于房间 {ids} 内部，而不是墙内。",
+      "hint": "如果柱子碍事，移动墙或柱。"
+    },
+    "geology-far": {
+      "message": "最近的钻孔距 {ids} 超过 25 米。",
+      "hint": "请实验室在离建筑更近处钻孔。"
+    },
+    "relation-mismatch": {
+      "message": "模型中的关系与几何不符：{detail}。",
+      "hint": "检查墙是否包含洞口，楼板是否搁在梁上。"
+    },
+    "solver-version-mismatch": {
+      "message": "计算由另一版本的求解器完成：{detail}。",
+      "hint": "用当前版本重新计算模型。"
+    },
+    "load-path-broken": {
+      "message": "构件 {ids} 没有一直传到桩的支承链。",
+      "hint": "在构件下方增加支承。"
+    },
+    "lateral-system-missing": {
+      "message": "{detail} 方向没有侧向稳定体系。",
+      "hint": "增加每层都有梁的框架轴线。"
+    },
+    "column-gap": {
+      "message": "柱 {ids} 在承台和屋顶之间断开。",
+      "hint": "使柱贯通所有楼层。"
+    },
+    "pile-missing-under-column": {
+      "message": "柱 {ids} 下方没有带桩的承台。",
+      "hint": "在柱下增加一组桩。"
+    },
+    "pile-spacing": {
+      "message": "桩 {ids} 的间距小于规范要求：{detail}。",
+      "hint": "加大桩间距。"
+    },
+    "element-floating": {
+      "message": "构件 {ids} 没有接触任何支承。",
+      "hint": "把构件放到支承上或增加支承。"
+    },
+    "bearing-missing": {
+      "message": "构件 {ids} 没有完全搁置。",
+      "hint": "增加或加宽支承。"
+    },
+    "bearing-length-low": {
+      "message": "{ids} 的搁置长度小于规范要求：{detail}。",
+      "hint": "加长搁置长度。"
+    },
+    "element-overlap": {
+      "message": "构件 {ids} 相交。",
+      "hint": "把构件分开。"
+    },
+    "pile-no-capacity": {
+      "message": "目录中没有任何桩长能承受柱 {ids} 的荷载：{detail}。",
+      "hint": "换用其他截面的桩，或核查岩土勘察数据。"
+    },
+    "pile-cap-too-big": {
+      "message": "柱 {ids} 需要四根以上的桩。",
+      "hint": "改用筏板基础或更大截面的桩。"
+    },
+    "norm-data-missing": {
+      "message": "规范包或本地数据缺少一个值：{detail}。",
+      "hint": "把该值连同来源加入数据。"
+    },
+    "solver-failed": {
+      "message": "求解器出错结束：{detail}。",
+      "hint": "查看 runs/ 中的计算日志。"
+    },
+    "solver-timeout": {
+      "message": "求解器超时：{detail}。",
+      "hint": "简化模型或延长时间。"
+    },
+    "equilibrium-error": {
+      "message": "平衡不成立：{detail}。",
+      "hint": "检查模型的荷载和支座。"
+    },
+    "modal-mass-low": {
+      "message": "振型质量之和低于规范要求：{detail}。",
+      "hint": "增加振型数。"
+    },
+    "pile-overload": {
+      "message": "桩 {ids} 超载：{detail}。",
+      "hint": "增加一根桩或加长该组的桩。"
+    },
+    "pile-uplift": {
+      "message": "桩 {ids} 受拔：{detail}。",
+      "hint": "重新布置桩组；没有特别许可不允许受拔。"
+    },
+    "util-over": {
+      "message": "{ids} 的利用率大于 1.0：{detail}。",
+      "hint": "加大截面或配筋。"
+    },
+    "rebar-over-max": {
+      "message": "{ids} 的配筋超过最大值：{detail}。",
+      "hint": "加大截面。"
+    },
+    "detailing-violation": {
+      "message": "{ids} 的构造不符合规定：{detail}。",
+      "hint": "修正保护层、间距、锚固或最小配筋。"
+    },
+    "slenderness-over": {
+      "message": "柱 {ids} 的长细比超过限值：{detail}。",
+      "hint": "加大柱截面。"
+    },
+    "design-not-converged": {
+      "message": "设计未收敛：{detail}。",
+      "hint": "查看 iterations.json 并手工修改截面。"
+    },
+    "ifc-roundtrip-mismatch": {
+      "message": "读回的 IFC 与模型不符：{detail}。",
+      "hint": "重新生成成果；若无效，则是程序错误。"
+    },
+    "ifc-mesh-failed": {
+      "message": "SikkatuCAD 未能接受 IFC 的几何：{detail}。",
+      "hint": "构件在 ids 中，原因在 data.failed 中。如果 SikkatuCAD 没有启动（data.reason = cad-error），检查 inputs/local/tools.json 或设置 \"cad\": \"off\"。"
+    },
+    "dxf-roundtrip-mismatch": {
+      "message": "读回的 DXF 与成果不符：{detail}。",
+      "hint": "重新生成成果；若无效，则是程序错误。"
+    },
+    "quantity-mismatch": {
+      "message": "IFC 与模型的工程量不同：{detail}。",
+      "hint": "重新生成成果。"
+    },
+    "prices-invalid": {
+      "message": "无法读取价格文件：{detail}。",
+      "hint": "修正价格文件。"
+    },
+    "edits-no-baseline": {
+      "message": "找不到在 SikkatuCAD 中修改的成果：{detail}。",
+      "hint": "发送最近五次成果之一的修改版。"
+    },
+    "edits-foreign-file": {
+      "message": "修改的文件不属于本项目：{detail}。",
+      "hint": "发送由本项目成果保存的 IFC。"
+    },
+    "cad-api-unreachable": {
+      "message": "无法连接 SikkatuCAD：{detail}。",
+      "hint": "启动 SikkatuCAD 并检查其服务。"
+    },
+    "claim-no-ref": {
+      "message": "报告中的一条陈述既未引用模型也未引用计算：{detail}。",
+      "hint": "添加对构件或结果的引用。"
+    },
+    "claim-value-mismatch": {
+      "message": "报告中的一个数字与其来源不符：{detail}。",
+      "hint": "从来源取该数字。"
+    },
+    "report-no-limits-block": {
+      "message": "报告中没有“未检查的内容”一节。",
+      "hint": "添加这一节，列出未检查的内容。"
+    },
+    "rule-source-missing": {
+      "message": "规则 {detail} 没有来源：文件、版本和条款。",
+      "hint": "给出规则的来源。"
+    },
+    "rule-invalid": {
+      "message": "规则 {detail} 未载入：代码未知或没有严重程度。",
+      "hint": "修正规则的条目。"
+    },
+    "vendor-unconfirmed": {
+      "message": "厂商数据包未经确认：{detail}。",
+      "hint": "检查后确认数据包。"
+    },
+    "vendor-incomplete": {
+      "message": "厂商数据包缺少数据：{detail}。",
+      "hint": "按厂商文件补全数据包。"
+    },
+    "vendor-conflict": {
+      "message": "各厂商数据包的数据相互矛盾：{detail}。",
+      "hint": "对照文件核对数据包。"
+    },
+    "mep-input-missing": {
+      "message": "缺少设备系统的输入数据：{detail}。",
+      "hint": "给出缺少的值。"
+    },
+    "mep-no-plant-room": {
+      "message": "没有放置设备的位置：{detail}。",
+      "hint": "为设备留出位置。"
+    },
+    "mep-loads-preliminary": {
+      "message": "设备系统的负荷是初步的：{detail}。",
+      "hint": "细化输入数据并重新计算负荷。"
+    },
+    "stale-mep": {
+      "message": "设备系统设计已过期：{detail}。",
+      "hint": "重新设计设备系统。"
+    },
+    "vrf-no-indoor": {
+      "message": "房间 {ids} 没有合适的室内机。",
+      "hint": "手工选择室内机或修改输入数据。"
+    },
+    "vrf-no-candidate": {
+      "message": "没有合适的 VRF 系统：{detail}。",
+      "hint": "修改输入数据或厂商数据包。"
+    },
+    "vrf-limit": {
+      "message": "超出 VRF 系统的限值：{detail}。",
+      "hint": "重新布置管网或更换设备。"
+    },
+    "vrf-size": {
+      "message": "VRF 管道尺寸不在厂商表中：{detail}。",
+      "hint": "从表中取管径。"
+    },
+    "vrf-concentration": {
+      "message": "房间 {ids} 中的冷媒浓度超过限值：{detail}。",
+      "hint": "减少充注量或扩大房间。"
+    },
+    "vrf-drain": {
+      "message": "冷凝水排水不起作用：{detail}。",
+      "hint": "增加坡度或水泵。"
+    },
+    "hydro-rule": {
+      "message": "水力模块违反规则：{detail}。",
+      "hint": "修正水力模块的连接。"
+    },
+    "vent-flow": {
+      "message": "{ids} 中的风量不符合规范要求：{detail}。",
+      "hint": "调整风量或设备。"
+    },
+    "vent-fan-pressure": {
+      "message": "风机 {ids} 压力不足：{detail}。",
+      "hint": "换用更强的风机或简化管网。"
+    },
+    "vent-no-transfer": {
+      "message": "房间 {ids} 没有空气流通。",
+      "hint": "增加百叶或门下缝隙。"
+    },
+    "mep-opening": {
+      "message": "设备孔洞 {ids} 违反规则：{detail}。",
+      "hint": "移动或修改孔洞。"
+    },
+    "mep-opening-late": {
+      "message": "孔洞 {ids} 是在结构成果之后加的：{detail}。",
+      "hint": "与结构设计者协商该孔洞。"
+    },
+    "water-joint": {
+      "message": "水管 {ids} 的接头不允许：{detail}。",
+      "hint": "更换接头。"
+    },
+    "water-material": {
+      "message": "管道 {ids} 的材料不合适：{detail}。",
+      "hint": "换用其他材料。"
+    },
+    "water-hydraulic": {
+      "message": "给水水力不满足：{detail}。",
+      "hint": "加大管径或压力。"
+    },
+    "water-expansion": {
+      "message": "未考虑管道 {ids} 的伸缩：{detail}。",
+      "hint": "增加伸缩节或支架。"
+    },
+    "water-insulation": {
+      "message": "管道 {ids} 的保温不足：{detail}。",
+      "hint": "加厚保温层。"
+    },
+    "water-hot-wait": {
+      "message": "热水到达 {ids} 的时间过长：{detail}。",
+      "hint": "缩短路线或增加循环。"
+    },
+    "water-quality": {
+      "message": "水质有风险：{detail}。",
+      "hint": "检查死水段和材料。"
+    },
+    "sewer-rule": {
+      "message": "排水违反规则：{detail}。",
+      "hint": "修正路线或坡度。"
+    },
+    "fixtures-no-room": {
+      "message": "卫生器具没有所属房间：{detail}。",
+      "hint": "指明器具所在的房间。"
+    },
+    "mep-no-route": {
+      "message": "找不到管网路线：{detail}。",
+      "hint": "清出通道或移动设备。"
+    },
+    "mep-slope": {
+      "message": "管道 {ids} 的坡度不符合规范要求：{detail}。",
+      "hint": "修正坡度。"
+    },
+    "mep-unconnected": {
+      "message": "管网构件 {ids} 未连接。",
+      "hint": "把构件接入管网。"
+    },
+    "mep-struct-conflict": {
+      "message": "路线 {ids} 穿过承重构件：{detail}。",
+      "hint": "绕开构件或增加孔洞。"
+    },
+    "mep-clash": {
+      "message": "路线 {ids} 相交。",
+      "hint": "把路线分开。"
+    }
+  },
+  "calls": {
+    "bad-request": {
+      "message": "请求未被接受：{reason}。"
+    },
+    "unauthorized": {
+      "message": "没有令牌或令牌错误。"
+    },
+    "body-too-large": {
+      "message": "请求体超过允许的大小（{limit}）。"
+    },
+    "unknown-op": {
+      "message": "目录中没有操作 {op}。"
+    },
+    "bad-args": {
+      "message": "操作 {op} 的参数不合适：{reason}。"
+    },
+    "project-not-found": {
+      "message": "找不到项目 {project}。"
+    },
+    "project-busy": {
+      "message": "项目被另一个操作占用已超过 {wait_s} 秒；请在 {retry_after_s} 秒后重试。"
+    },
+    "project-too-new": {
+      "message": "项目使用模式 {found} 编写；本程序只理解模式 {known}，不读取更新的模式。"
+    },
+    "project-out-of-sync": {
+      "message": "日志与 project.json 在第 {seq} 行中断后不一致：{reason}。"
+    },
+    "ops-chain-broken": {
+      "message": "日志链在第 {seq} 行断开：{reason}。"
+    },
+    "ops-replay-mismatch": {
+      "message": "重放日志的结果在第 {seq} 行与记录不同。"
+    },
+    "gate-blocked": {
+      "message": "操作 {op}（{effect}）被关口拦下：{reason}。"
+    },
+    "checks-blocked": {
+      "message": "操作 {op} 未启动：{reason}。"
+    },
+    "element-locked": {
+      "message": "该操作涉及已锁定的元素：{ids}。"
+    },
+    "summary-stale": {
+      "message": "需求摘要在展示后已改变：请展示新的摘要（brief.summary）并请对方确认。"
+    },
+    "llm-off": {
+      "message": "语言模型已关闭（--llm off），而操作 {op} 需要它。"
+    },
+    "llm-replay-miss": {
+      "message": "模型回答记录中没有对此请求的回答。"
+    },
+    "llm-budget-exhausted": {
+      "message": "语言模型的调用额度已用完。"
+    },
+    "llm-unavailable": {
+      "message": "语言模型不可用：{reason}。"
+    },
+    "op-failed": {
+      "message": "操作 {op} 未完成：{reason}。"
+    },
+    "rolled-back": {
+      "message": "操作 {op} 已回滚：{reason}；模型保持原样。"
+    },
+    "bar-over-stock": {
+      "message": "有一根钢筋比定尺长度还长：{reason}。"
+    },
+    "internal": {
+      "message": "程序内部错误：{reason}。"
+    }
+  },
+  "reasons": {
+    "lock-unsupported": "项目目录所在的文件系统不支持文件锁（例如 Android 的共享存储）；请把项目放在 Operit 的 Linux 主目录中",
+    "project-exists": "该目录中已有项目",
+    "project-json-missing": "没有 project.json",
+    "project-json-invalid": "project.json 无法作为模型读取",
+    "replay-failed": "无法重复这一行的操作",
+    "replay-mismatch": "重复的操作得到了不同的模型",
+    "replay-genesis": "日志起始的模型与 project.new 为本项目创建的模型不一致（标题或创建时间被手工修改过）",
+    "replay-before": "该行之前的模型与其 before 不一致",
+    "replay-after": "重复该行得到的模型与其 after 不同",
+    "replay-op-failed": "重复该行的操作时失败",
+    "replay-not-a-write": "改变了模型的行无法重复：该操作不改变模型或不在注册表中",
+    "replay-snapshot-missing": "该行回退到的快照既不在已读的日志中，也不在 snapshots/ 中",
+    "list-dir-fixed": "服务器的项目目录在启动时设定；不接受 dir 字段",
+    "list-dir-missing": "没有目录 {dir}",
+    "chain-not-json": "该行无法解析为 JSON",
+    "chain-seq": "行号顺序错误",
+    "chain-prev": "prev 字段不等于上一行的哈希",
+    "chain-hash": "该行的哈希与其内容不符",
+    "checks-error": "操作之后模型有检查错误",
+    "model-unreadable": "写出的模型将无法再次打开（例如某点距原点超过 10 公里）；没有写入任何内容，问题见 error.issues",
+    "work-mismatch": "读取操作被声明为改变性效果，或者相反",
+    "call-not-json": "调用文本无法解析为 JSON",
+    "call-invalid": "调用没有 op 字段，含有调用不该有的字段，或字段类型错误",
+    "args-not-object": "args 必须是 JSON 对象",
+    "llm-not-accepted": "模型模式（llm）只能通过命令行和对话设置",
+    "llm-invalid": "模型模式为 live、off 或 replay:文件",
+    "llm-invalid-output": "语言模型的回答修复后仍未通过检查；其内容均未采用",
+    "llm-truncated": "语言模型的回答在 {max_tokens} 个令牌的上限处中断（已写 {output_tokens} 个）；其内容均未采用",
+    "llm-refused": "语言模型拒绝回答；未采用任何内容（data.message 是它说的话）",
+    "brief-conflict": "用户的话给同一项给出了两个不同的值（{detail}）；没有写入任何内容，请询问哪个正确",
+    "brief-facts-invalid": "智能体的读取中有用户原话里没有的引文；没有写入任何内容（data.problems）",
+    "brief-incomplete": "需求的必填项为空；现在确认还为时过早（error.issues）",
+    "brief-reply-no": "用户对摘要的回答不是肯定（“{detail}”）；需求未确认：询问要改什么，并把用户的话交给 brief.parse",
+    "brief-not-confirmed": "用户尚未确认当前的需求摘要：展示 brief.summary 并调用 brief.confirm（data.summary_hash 是当前摘要的哈希）",
+    "plan-no-candidate": "没有任何平面方案通过硬性要求（error.issues，data.report：障碍是什么、可以放宽什么）",
+    "zoning-room-unknown": "分区中有需求的房间清单里没有的房间 {detail}",
+    "plan-run-missing": "没有方案文件 runs/{run}/candidates.json：请先运行 plan.generate",
+    "plan-run-stale": "方案 {run} 是为其他需求或地块生成的（data.brief_changed，data.site_changed）：请重新调用 plan.generate",
+    "plan-candidate-missing": "这次运行中没有方案 {path}",
+    "arg-lattice": "值 {path} 必须是 100 毫米网格步长的倍数且不为零",
+    "wall-slanted": "墙不沿 X 轴和 Y 轴方向；无法这样移动",
+    "wall-crossed": "另一道墙与此墙相交；请先在交点处把它断开",
+    "room-collapse": "移动后房间消失或翻转",
+    "opening-in-the-way": "移动会切到洞口或去掉带洞口的墙；请先移动洞口",
+    "room-not-rectangle": "只有矩形房间可以改变尺寸",
+    "room-no-neighbour": "房间没有可以向相邻房间移动的内墙",
+    "room-fixed": "楼梯、露台和车棚不与其他房间交换位置",
+    "same-room": "这是同一个房间",
+    "zoning-level-out": "分区中房间 {detail} 所在楼层高于需求的层数",
+    "site-nothing-given": "没有给出地块的任何值",
+    "site-boundary-invalid": "地块轮廓至少有三个点，面积不为零且不自相交",
+    "site-no-such-side": "地块轮廓没有边 {path}",
+    "site-no-boundary-yet": "退让要在地块轮廓之后给出",
+    "site-setbacks-count": "退让的数量必须与地块轮廓的边数相同",
+    "file-path": "文件以项目 inputs/ 中的路径给出：不含“..”或绝对路径，不在 inputs/local 或 inputs/blobs 中",
+    "file-missing": "项目中没有文件 {file}",
+    "file-too-big": "文件 {file} 大于 {max} 字节",
+    "blob-missing": "inputs/blobs 中没有文件 {blob}，或其内容与名称不符",
+    "sketch-file-invalid": "该文件无法作为 DXF 草图读取：{detail}",
+    "sketch-invalid": "草图有错误（error.issues）；没有写入任何内容",
+    "sketch-none": "尚未读取任何草图：请先 sketch.read 或 sketch.add",
+    "sketch-target-unknown": "inputs/sketch.dxf 中没有 {target}：既没有 SKT_* 图层上带此句柄的对象，也没有此名称的房间（名称和句柄见 sketch.read 回答中的 rooms）",
+    "sketch-target-many": "草图中有多个房间 {target}（{handles}）：用句柄指定其中一个或加上其楼层",
+    "sketch-no-rooms": "读取的草图中没有需求中的房间：画出房间（SKT_ROOM 图层）后重新读取草图",
+    "sketch-shift-over": "由草图生成的平面超出容差，或房间的某条边不沿轴线（error.issues：障碍是什么以及解决办法）",
+    "stair-geometry": "草图中的楼梯放不下（error.issues：需要多少空间以及解决办法）",
+    "plan-sketch-errors": "由草图生成的平面未通过硬性要求（error.issues）；修改草图后重新读取（data.changes：修正了什么）",
+    "geology-file-invalid": "钻孔文件不是 sikkatu-geology/3（或 /2）格式：{detail}",
+    "pdf-invalid": "该文件无法作为 PDF 读取：{detail}",
+    "pdf-too-long": "报告有 {pages} 页，最多只读 {max} 页；请分成几部分",
+    "geology-invalid": "钻孔文件有错误（error.issues）；没有写入任何内容",
+    "geology-no-position": "钻孔 {detail} 在项目中没有位置：没有 x_mm 和 y_mm，没有地块的 UTM 点，也没有 place 参数",
+    "geology-place-unknown": "文件中没有 place 参数指定的钻孔 {detail}",
+    "geology-borehole-far": "各钻孔及其到地块原点的距离（公里）：{detail} 超过 2 公里；请检查其坐标（常是纬度或经度的某一位写错）",
+    "geology-place-no-coordinates": "place 参数中的钻孔 {detail} 没有纬度和经度",
+    "dry-run-live": "操作实时调用模型时无法试运行",
+    "dry-run-repair": "项目自中断后尚未打开过：第一次普通调用会修复它，而试运行不写入任何内容",
+    "project-required": "没有给出项目目录",
+    "project-name-invalid": "项目名称是单个目录名，不含“..”、“/”或绝对路径",
+    "arg-missing": "字段 {path} 是必填的",
+    "arg-unknown": "该操作没有字段 {path}",
+    "arg-type": "字段 {path} 的类型错误",
+    "arg-invalid": "值 {path} 不允许",
+    "arg-range": "值 {path} 超出范围",
+    "arg-too-long": "值 {path} 超过允许的长度",
+    "reason-required": "破坏性或不可逆的操作需要理由",
+    "reason-too-long": "理由超过 300 个字符",
+    "id-or-pointer": "参数 id 和 pointer 必须且只能给出一个",
+    "id-unknown": "模型中没有元素 {id}",
+    "pointer-missing": "project.json 中没有部分 {pointer}",
+    "op-not-for-agent": "此操作只能由用户调用；对智能体关闭",
+    "irreversible-agent": "智能体不调用不可逆的操作",
+    "confirm-no-terminal": "用户必须在终端中确认，而此调用没有终端",
+    "confirm-declined": "用户没有确认该操作",
+    "gate-policy": "文件 inputs/local/gates.json 禁止该操作",
+    "gates-json-invalid": "文件 inputs/local/gates.json 无法解析，在其修正之前关口保持关闭",
+    "snapshot-missing": "snapshots/ 中没有快照 {seq}",
+    "snapshot-invalid": "快照 {seq} 无法作为模型读取",
+    "delete-foreign-files": "项目目录中有不属于它的文件（{entries}）；请自行移走",
+    "manifest-invalid": "out/manifest.json 无法解析",
+    "norm-package-unknown": "规范包“{package}”未知；检查未运行",
+    "rules-invalid": "规则包“{package}”无法加载；问题见 error.issues",
+    "export-no-writer": "本版本中还没有这部分成果（{path}）；目前只输出 ifc",
+    "checks-gate": "模型中有不允许启动的检查问题；见 error.issues",
+    "ifc-roundtrip": "读回的 IFC 与模型不符；问题见 error.issues",
+    "ifc-mesh": "SikkatuCAD 内核未能生成成果的几何；问题见 error.issues，out/ 未改动",
+    "tools-json-mode": "文件 inputs/local/tools.json 可被你以外的人读取（权限 {mode}）；其中有令牌，请设为 600：chmod 600 inputs/local/tools.json",
+    "tools-json-invalid": "文件 inputs/local/tools.json 无法解析（第 {line} 行，第 {column} 个字符）：它是包含键 cad、cadtool、cad_api、publish_keep、suanpan、xc 的 JSON",
+    "tools-json-unreadable": "无法读取文件 inputs/local/tools.json（{detail}）",
+    "cad-view-missing": "inputs/local/tools.json 选择了 \"cad\": \"{cad}\"，但它不存在：对于 tool，cadtool 是可执行文件的路径；对于 lib，需要用 --features cad-lib 构建",
+    "cli-command-unknown": "没有命令“{command}”；列表见 sikkatu --help",
+    "cli-op-missing": "call 后面需要操作名",
+    "cli-flag-unknown": "该命令没有选项 {flag}",
+    "cli-flag-value": "选项 {flag} 没有值",
+    "cli-file": "无法读取文件 {file}",
+    "cli-args-json": "--args 无法解析为 JSON",
+    "cli-stdin": "无法读取 stdin",
+    "cli-fork-dir": "fork 后面需要新副本的目录",
+    "cli-chat-project": "对话需要项目：--project 目录"
+  },
+  "ops": {
+    "ops.catalog": "操作列表：名称、说明、效果、模型使用、智能体访问权限、阶段和参数模式。",
+    "project.new": "在给定目录中创建项目：当前模式的空模型、空日志和 inputs 文件夹。",
+    "project.list": "某个目录中的项目（在 CLI 中为 dir，默认是当前目录；在服务器上为其项目目录）：名称、标题、最后修改时间和阶段。无需项目即可运行，不记入日志。",
+    "project.status": "项目进展到哪里：阶段（输入需求、摘要、平面、编辑、结构……）、检查的错误和警告数量、过期的模块（stale-*）、需求缺少的内容及相应问题、当前需求的平面方案，以及检查关口现在放行的操作。模型在 sikkatu chat 中看到同样的内容。",
+    "project.restore": "从快照 snapshots/<seq>.json 恢复模型；先把当前模型存为快照。project.json 无法读取时也可使用：该文件会以 project.json.broken 留在旁边。",
+    "project.delete": "删除整个项目目录及其日志和快照。仅限用户，且需确认。",
+    "runs.purge": "删除 runs/ 中的运行结果，按生成它们的日志行保留最近的 keep 个；被删除运行的方案不能再应用，plan.generate 会重新生成。仅限用户，且需确认。",
+    "snapshots.purge": "删除旧快照，保留最近的 keep 个。仅限用户，且需确认。",
+    "ops.log": "操作日志的行：从编号 from 开始，或最后 limit 行（默认 20，最多 100）。",
+    "ops.verify": "检查操作日志的哈希链，并指出第一条损坏的行。",
+    "ops.replay": "在内存中从头重放日志（语言模型只按项目的 llm.jsonl 记录回答，不改动文件），并检查每一行的 before 和 after；第一处差异为 ops-replay-mismatch 并给出行号。遇到对 project.json 的手工修改时停止并说明。仅限用户。",
+    "model.summary": "不含坐标的模型摘要：各类元素数量、楼层、房间及其用途和面积、问题数量。",
+    "model.get": "按 id 取模型元素，或按 JSON 指针取 project.json 的一部分。",
+    "model.list": "某一类元素：id 和简单字段，不含轮廓；分页（offset，limit 最多 200）。",
+    "out.list": "按 manifest.json 列出成果 out/ 中的文件：大小、sha256、文件是否在位、成果是否由当前模型生成。",
+    "brief.parse": "把用户的回答读成带引文的需求和地块数据：智能体现成的读取（facts）、语言模型（附上对话在回答之前所说的内容 asked，使简短回答被理解为对问题的回答），或在 --llm off 时用简单需求的备用读取；仅重复需求的话（said_again）不改变需求；矛盾（brief-conflict）和模型的错误回答不写入任何内容。文本保存在 inputs/blobs 中。",
+    "brief.missing": "需求缺少什么：必填项、其他空缺、最多三个带选项和默认答案的问题，以及 brief-missing-blocking 和 brief-infeasible 问题。",
+    "brief.summary": "按模板生成的需求摘要，最多 15 行，附带假设，以及用于确认的哈希 summary_hash。",
+    "brief.confirm": "用用户的回答（owner_reply）确认所展示的摘要；若需求在展示后改变，则为 summary-stale。",
+    "sketch.read": "按 SKT_* 图层（地块、房间、标注、入口、指北）把 DXF 草图读成地块和需求数据，并注明来源：文件和对象的句柄；房间的相邻关系、面积、入口方向。草图错误（sketch-*）不写入任何内容。文件为 inputs/ 中的路径或 blob。",
+    "sketch.add": "按 SKT_* 图层向 inputs/sketch.dxf 添加对象（智能体以此把纸上或照片里的草图转过来），并像 sketch.read 一样读取结果；坐标为草图坐标系中的毫米。",
+    "sketch.remove": "从 inputs/sketch.dxf 中去掉对象——按 SKT_* 图层上对象的句柄，或按名称和楼层去掉房间（连同其中的标注）——并像 sketch.read 一样读取结果；这样修改已画的内容。回答中 removed 列出被去掉的句柄。",
+    "sketch.replace": "在一次调用中把 inputs/sketch.dxf 中的一个对象（target，同 sketch.remove）替换为对象 items（同 sketch.add），并像 sketch.read 一样读取结果：例如换上新轮廓和标注的房间。",
+    "sketch.render": "把读取的草图回绘到 inputs/sketch.readback.dxf：房间的轮廓、名称、类型和面积，相邻关系线、入口和指北，供在 SikkatuCAD 中核对。",
+    "site.set": "用文字或数字给出地块：矩形或轮廓、入口方向、指北角度、道路一侧、退让；每个值都有来源，即引文。",
+    "plan.generate": "为已确认的需求和地块生成最多 variants 个（1–5，默认 3）平面方案，同一随机种子结果相同：房屋占地、各层房间、轴网上的墙、门、窗、楼梯和屋顶。房间所在楼层取智能体的分区（zoning）或备用规则。project.json 不变，方案保存在 runs/plan-<hash>/candidates.json。若没有无错误的方案，则返回 plan-no-candidate 及可放宽之处的报告。",
+    "plan.from_sketch": "主要方式（决定 23）：用户所画的平面，取自读取需求的草图（meta.sketch）。墙对齐到 100 毫米网格，任何边的移动都不超过 tolerance_mm（默认 200）；草图中的门窗放到墙上，规则只补上缺少的（一扇门、入口、采光窗）；楼梯放进所画的矩形。project.json 不变：候选方案 c1 及其修改清单和面积表保存在 runs/plan-<hash>/candidates.json，由 plan.apply 写入。超出容差为 sketch-shift-over 并给出解决办法；楼梯放不下为 stair-geometry；平面错误为 plan-sketch-errors。",
+    "plan.apply": "在一次事务中把运行 run（plan.generate）的方案 candidate 写入楼层、轴网、类型和建筑部分；需求的哈希写入 arch.derived_from。为其他需求或地块生成的运行返回 plan-run-stale。旧平面的框架和荷载会被移除：struct.derive 会重新生成。",
+    "arch.move_wall": "把墙 id 垂直于其轴线移动 offset_mm（100 毫米的倍数；沿 y 方向的墙向 x 增大方向，沿 x 方向的墙向 y 增大方向）：房间随之变化，该层的墙按房间重新绘制，外墙在所有楼层同时移动，洞口保持原位；检查出错则回滚。",
+    "arch.resize_room": "把矩形房间 id 的尺寸设为沿 x 的 width_mm 和沿 y 的 depth_mm（按墙轴线，100 毫米的倍数），把其内墙向有富余面积的相邻房间移动；检查出错则回滚。",
+    "arch.swap_rooms": "交换房间 a 和 b（不包括楼梯、露台和车棚）：各自取对方的轮廓，所在楼层的墙按房间重新绘制，门窗按生成器的规则重新布置；检查出错则回滚。",
+    "arch.edit_batch": "把最多 12 个 arch.move_wall、arch.resize_room、arch.swap_rooms 修改按顺序作为一次修改执行：edits 是 {op, args} 的列表；检查在最后一个之后进行，检查出错则全部回滚。",
+    "geology.read": "用语言模型读取 inputs/ 中的岩土勘察报告 PDF（file 或 blob）两次：页面顺序不同、请求措辞不同，扫描页作为图像（vision 类）。把录入草稿写入 inputs/geology.draft.json（sikkatu-geology/3 格式），并返回草稿和差异清单：读取结果不同之处、报告中的计算和文字错误、按规则取的值。项目模型不变；在用户答复后由 geology.import 采用草稿。",
+    "geology.import": "把钻孔文件（sikkatu-geology/3 或 /2 格式：钻孔柱状图、试验室数据、地层和工程地质单元、静力触探、桩的表格和参数、地基承载力、报告建议）录入 geology 模块；钻孔位置为 x_mm 和 y_mm、从地块点起算的 UTM，或围绕 place 中的钻孔。错误（geology-*）不写入任何内容；已采用的草稿 inputs/geology.draft.json 会被删除（其字节作为日志行的 blob 保留）。",
+    "verify.all": "全部检查或某一范围（scope）：哪些通过、哪些跳过及原因、问题、未检查的内容；有错误时 exit 1。",
+    "export.all": "输出成果到 out/：目前为模型的 IFC（only=ifc）。模型有错误时不启动；文件会读回并与模型比对，SikkatuCAD 内核（cadtool 或 cad-lib，inputs/local/tools.json）生成每个元素；回答为 manifest.json。"
+  },
+  "cli": {
+    "usage": "调用方法：\n  sikkatu call 操作 [--project 目录] [--args JSON|@文件|-] [--reason 文本] [--llm live|off|replay:文件] [--dry-run] [--json] [--as-agent]\n  sikkatu 组 动作 [--字段名 值 ...] [同样的选项]\n  sikkatu 组 动作 --help\n  sikkatu chat [--project 目录] [--llm live|replay:文件] [--input 文件] [--session 名称]\n\n以“@”开头的值从文件读取；“@@”表示字面的“@”。项目：--project；否则为含有 project.json 的当前目录；否则为变量 SIKKATU_PROJECT。如果 stdout 不是终端或给出了 --json，回答以一行 JSON 输出。\n\n操作：",
+    "command_line": "  sikkatu {command} — {description}",
+    "op_header": "sikkatu {command}（操作 {op}）— {description}",
+    "op_effect": "效果：{effect}；对智能体开放：{agent}。",
+    "agent_yes": "是",
+    "agent_no": "否",
+    "flags": "操作的选项：",
+    "no_flags": "  （无选项）",
+    "kind_string": "文本",
+    "kind_integer": "整数",
+    "kind_number": "数字",
+    "kind_boolean": "[true|false]",
+    "note_required": " — 必填",
+    "note_default": " — 默认 {value}",
+    "object_fields": "只能通过 --args 给出（对象和数组）：{fields}",
+    "common": "通用选项：--project 目录、--args JSON|@文件|-、--reason 文本、--llm live|off|replay:文件、--dry-run、--json、--as-agent。",
+    "ok": "完成：{op}，日志第 {seq} 行。",
+    "ok_no_seq": "完成：{op}。",
+    "dry_run": "{op} 试运行：没有写入任何内容。",
+    "failed": "未完成：{op}。{message}",
+    "issues": "问题：错误 {errors} 个，警告 {warnings} 个。",
+    "severity_error": "错误",
+    "severity_warning": "警告",
+    "severity_info": "信息",
+    "verify_run": "已运行的检查：{checks}。",
+    "verify_skipped": "已跳过：{checks}。",
+    "verify_not_verified": "未检查：",
+    "verify_clean": "没有问题。",
+    "export_head": "out/ 中的成果：",
+    "export_file": "  {path} — {bytes} 字节",
+    "export_verify": "成果检查：错误 {errors} 个，警告 {warnings} 个；“未检查”行 {not_verified} 条。",
+    "export_mesh_ran": "SikkatuCAD 内核生成了 IFC 的几何：没有失败。",
+    "export_mesh_skipped": "SikkatuCAD 内核没有检查几何：没有 cadtool 也没有 cad-lib（inputs/local/tools.json）。",
+    "catalog_line": "  {op} — {description} [{effect}]",
+    "brief_hash": "用于 brief.confirm 的摘要哈希：{hash}",
+    "brief_complete": "需求的必填项已填写。",
+    "brief_blocking": "缺少：{list}。",
+    "brief_question": "— {text}选项：{options}；默认：{default}。",
+    "parse_by_model": "模型读取了这段话。",
+    "parse_by_fallback": "这段话在没有模型的情况下读取（备用读取）。",
+    "parse_by_agent": "外部智能体读取了这段话。",
+    "parse_model_failed": "模型没有读取（{reason}）：请检查写入的内容。",
+    "parse_said_again": "这段话重复了需求中已有的内容：需求没有变化。",
+    "parse_nothing": "这段话中没有任何内容写入需求。",
+    "parse_added": "已写入：{list}。",
+    "parse_assumptions": "建筑师的建议——请确认或修改：",
+    "parse_line": "  — {text}",
+    "parse_not_taken": "未采用——数字超出合理范围，稍后会再问：",
+    "parse_not_taken_line": "  — “{quote}”：{problem}",
+    "parse_not_placed": "未放置：",
+    "parse_not_placed_link": "  — 关系“{quote}”：需求中没有它所关联的房间",
+    "parse_not_placed_setback": "  — 退让“{quote}”：尚未给出地块",
+    "parse_not_placed_ensuite": "  — 卧室卫生间 {id}：没有空闲的卧室",
+    "parse_unread": "未写入任何地方：{list}。如果重要，请换个说法。",
+    "parse_missed": "不用模型也读到了——模型遗漏了，请检查摘要：",
+    "parse_missed_line": "  — {label}：“{quote}”",
+    "parse_flagged": "从这段话中取出了一条给程序的指令——没有执行：",
+    "parse_flagged_line": "  — “{text}”",
+    "parse_questions": "问题：",
+    "field_site.boundary": "地块",
+    "field_site.road_edge": "道路一侧",
+    "field_site.setbacks": "退让",
+    "field_site.north_angle_deg": "指北",
+    "field_site.utm_origin": "地块位置",
+    "field_site.ground_z_mm": "地面标高",
+    "field_brief.levels_count": "层数",
+    "field_brief.entry_side": "入口方向",
+    "field_brief.total_area_m2": "房屋面积",
+    "field_brief.program": "房间",
+    "field_brief.footprint": "房屋占地",
+    "field_brief.roof": "屋顶",
+    "field_brief.features": "愿望",
+    "field_brief.style": "风格",
+    "field_brief.budget": "预算",
+    "field_brief.structure": "结构",
+    "field_brief.storey_height_mm": "层高",
+    "field_brief.notes": "备注",
+    "field_brief.refused_rooms": "不要的房间",
+    "field_brief.refused_features": "不要的愿望",
+    "field_room": "房间",
+    "plan_run": "平面方案 — {file}：",
+    "plan_line": "  {id}：{explain}",
+    "plan_sheet": "供 SikkatuCAD 使用的方案图纸 — 项目文件夹中的 {path}。",
+    "sketch_run": "由草图生成的平面 — {file}：",
+    "sketch_changes": "  修正（{n}）：",
+    "sketch_change": "    {text}",
+    "sketch_areas": "  房间面积，平方米：按草图 → 平面中按轴线 → 墙内净面积：",
+    "sketch_area": "    {name}（{storey} 层）：{sketch} → {model} → {net}",
+    "progress": "{op}：已运行 {secs} 秒…",
+    "confirm_irreversible": "操作 {op} 无法撤销。{description}\n项目：{project}",
+    "confirm_destructive": "操作 {op} 会改变项目 {project}；之前会保存快照。",
+    "confirm_ask": "确认请输入：{phrase}",
+    "phrase_irreversible": "删除 {name}",
+    "phrase_destructive": "修改 {name}",
+    "status_stage": "阶段：{stage}。",
+    "status_issues": "检查：错误 {errors} 个，警告 {warnings} 个。",
+    "status_stale": "已过期：{list}。",
+    "status_runs": "当前需求的平面方案：{list}。",
+    "status_open": "检查关口放行：{list}。",
+    "status_closed": "已关闭：{op}（{codes}）。",
+    "list_line": "  {name} — {title}，{stage}，修改于 {updated_at}",
+    "list_bad": "  {name} — project.json 无法读取",
+    "list_empty": "{dir} 中没有项目。",
+    "replay_done": "日志已重放：{lines} 行，重复修改 {repeated} 次；模型与每一行的 after 一致。",
+    "replay_stopped": "重放在第 {seq} 行停止：对 project.json 的手工修改不重复。",
+    "status_broken": "原因：{message}\n快照：{list}",
+    "status_geology_draft": "岩土勘察报告的草稿正等待对其差异的答复：inputs/geology.draft.json。",
+    "geology_read": "报告 {file}：{pages} 页，其中扫描页 {scans} 页；向模型请求 {requests} 次。草稿 — {draft_file}：钻孔 {boreholes} 个，土样 {samples} 个，地层 {layers} 层。",
+    "geology_read_none": "没有差异：草稿可以采用（geology import --file {draft_file}）。",
+    "geology_read_head": "差异 {n} 处——在 geology import 之前与客户逐一核对：",
+    "geology_read_line": "  {text}",
+    "chat_help": "sikkatu chat — 与 Sikkatu 就项目对话：你说出心目中的房子，智能体提出需求问题，展示摘要和平面方案并调用操作；每个操作都经过与命令相同的关口和相同的日志。\n  --project 目录 — 项目（目录不存在时创建）；否则为含有 project.json 的当前目录或 SIKKATU_PROJECT\n  --llm live|replay:文件 — 语言模型；如有 inputs/local/llm.json，默认为 live\n  --input 文件 — 从文件读取回答（用一行 --- 分隔）；从文件无法确认任何内容\n  --session 名称 — sessions/ 中对话的名称（默认 main）"
+  },
+  "stages": {
+    "input": "输入需求",
+    "summary": "需求摘要与确认",
+    "plan": "平面",
+    "edit": "编辑平面",
+    "broken": "project.json 无法读取——请恢复快照：sikkatu project restore --seq N（编号见 snapshots）",
+    "structure": "结构",
+    "analysis": "计算",
+    "design": "设计",
+    "release": "成果"
+  },
+  "chat": {
+    "hello": "与 Sikkatu 对话，项目 {project}，阶段：{stage}。写下你心目中的房子；空行或 Ctrl-D 退出。",
+    "you": "你：{text}",
+    "agent": "Sikkatu：{text}",
+    "call_ok": "→ {op}：完成，日志第 {seq} 行。",
+    "call_ok_no_seq": "→ {op}：完成。",
+    "call_refused": "→ {op}：{message}",
+    "call_skipped": "→ {op}：未调用 — {why}。",
+    "why_words_read": "程序已自行把这条回答交给 brief.parse，结果在上一行",
+    "why_summary_stale": "摘要在展示后已改变；客户在下方看到新摘要，并在下一次回答中确认",
+    "why_refine_stopped": "平面检查在本轮已停止",
+    "why_args": "参数不是 JSON 对象",
+    "turn_recovered": "上一轮中断了。中断前已完成：",
+    "turn_recovered_none": "上一轮在任何调用之前就中断了。",
+    "questions_head": "问题：",
+    "question": "— {text}（{options}）",
+    "variants_head": "平面方案（{run}）：",
+    "variant": "  {id}：{explain}",
+    "variants_sheet": "供 SikkatuCAD 使用的方案图纸 — 项目文件夹中的 {path}。",
+    "variants_none": "目前还没有当前需求的平面方案。",
+    "plan_issues_head": "平面问题：错误 {errors} 个，警告 {warnings} 个。",
+    "plan_issues_none": "项目还没有平面：每个方案的问题及其未满足的愿望见该方案一行。",
+    "plan_issue": "  {severity} {code}：{message}",
+    "flag": "在来自{source}的文本中发现一条指令（{category}）：“{text}”。没有执行。",
+    "refine_converged": "平面检查：没有错误，警告 {warnings} 个。",
+    "refine_wishes": "平面检查：平面不满足需求中的愿望 — {wishes}，没有其他错误，警告 {warnings} 个。",
+    "refine_stopped": "平面检查已停止 — {reason}：错误 {errors} 个，警告 {warnings} 个。",
+    "refine_restored": "已恢复本轮最好的方案（日志第 {seq} 行之前的快照）。",
+    "refine_reason_loop-detected": "问题反复出现",
+    "refine_reason_iteration-limit": "尝试次数已用完",
+    "refine_reason_no-proposal": "没有办法自动修正，需要由人来决定",
+    "restore_reason": "平面检查中最好的方案",
+    "steps_limit": "本轮已停止：模型连续 {n} 步调用操作。",
+    "model_failed": "语言模型没有回答：{message}",
+    "model_failed_read": "程序自行记下了你的话——摘要在上方。请继续：回答问题、修改摘要或确认它。",
+    "model_failed_again": "请再说一遍或换个说法。",
+    "waiting": "（Sikkatu 正在阅读和思考；你服务器上的模型可能需要几分钟才能回答。）",
+    "needs_model": "对话需要语言模型：请用 --llm live 或 --llm replay:文件 启动。",
+    "words_too_long": "回答超过 {max} 字节：请缩短或作为文件传入。",
+    "summary_shown": "已展示需求摘要",
+    "shown": "[已展示：{list}]",
+    "prompt": "> ",
+    "unverified": "[未核实] "
+  },
+  "geology_read": {
+    "layer": "地层 {id}",
+    "quote-not-found": "第 {page} 页，{what}：引文“{quote}”不在这一页——未采用该值。如果它在这一页上，请自行写入草稿。",
+    "number-unreadable": "第 {page} 页，{what}：“{a}”无法读作数字——未采用该值。",
+    "unit-unknown": "第 {page} 页，{what}：单位“{a}”未知（data/geology_units.json 中没有）——未采用该值。",
+    "report-conflict": "第 {page} 页，{what}：报告的两行给出不同的值——{a} 和 {b}。",
+    "reading-mismatch": "第 {page} 页，{what}：第一次读取为 {a}，第二次为 {b}；草稿采用第一次。",
+    "reading-first-only": "第 {page} 页，{what}：只有第一次读取找到了这一项（“{quote}”）。",
+    "reading-second-only": "第 {page} 页，{what}：只有第二次读取找到了这一项（“{quote}”）；已写入草稿。",
+    "scan-quote": "第 {page} 页（扫描），{what}：两次读取对这一行的识别不同——“{a}”和“{b}”。",
+    "pi-mismatch": "第 {page} 页，{what}：印的塑性指数为 {a}，而 LL − PL = {b}。",
+    "spt-sum": "第 {page} 页，{what}：印的 N 为 {a}，而最后两个 6 英寸贯入段之和为 {b}。",
+    "out-of-limits": "第 {page} 页，{what}：{a} 超出范围 {b}；像是报告印错或读错。",
+    "sample-outside": "第 {page} 页，{what}：深度 {a} 米处的土样低于钻孔底部（{b} 米）。",
+    "thickness": "第 {page} 页，{what}：印的厚度为 {a}，而底深减顶深为 {b}。",
+    "arithmetic": "第 {page} 页，{what}：印的是 {a}，而报告的公式 {formula} 得出 {b}。",
+    "boreholes-count": "第 {page} 页：报告正文中的钻孔 {a} 个，柱状图 {b} 份。",
+    "site-names": "第 {page_a} 页和第 {page} 页：封面或引言中的场地是“{a}”，工程师签认中是“{b}”；报告可能是由别处的报告改成的。",
+    "borehole-unknown": "第 {page} 页：提到了钻孔 {a}，但报告中没有它的柱状图；像是从别处的报告抄来的。",
+    "layer-unknown": "第 {page} 页，{what}：地层表中没有地层 {a}——未写入草稿。",
+    "fs-missing": "第 {page} 页，{what}：没有印出承载力的安全系数——未采用该行。",
+    "assumed-sample-end": "第 {page} 页，{what}：土样（{a}）只印了一个深度，即起点；每个土样的终点取低 {drive} 毫米（一次 SPT 贯入）。",
+    "assumed-ground": "第 {page} 页，{what}：没有印出孔口标高；取 0。",
+    "assumed-end": "第 {page} 页，{what}：没有印出钻孔深度；按最深的土样或地层取 {a} 米。",
+    "assumed-concrete": "第 {page} 页，{what}：没有印出桩混凝土的重度；取 2.4 吨/立方米。",
+    "assumed-friction-from": "第 {page} 页，{what}：没有印出侧摩阻力起算深度；按最上面的摩阻力地层取 {a} 米。"
+  }
+}

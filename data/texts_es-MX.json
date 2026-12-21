@@ -1,0 +1,381 @@
+{
+  "note": "The texts of data/texts_en.json in Spanish (Mexico) (PR 3.17, second part): the same keys and placeholders.",
+  "units": {
+    "mm": "mm",
+    "m": "m",
+    "m2": "m²"
+  },
+  "list_separator": ", ",
+  "brief_check": {
+    "area": "la casa tiene {have} m², se pidieron {want} m² (tolerancia ±{pct} %)",
+    "area_hint": "Agrega cuartos o hazlos más grandes en el programa, o indica otra superficie de la casa.",
+    "dark": "el cuarto {name} tiene ventanas: {openings}",
+    "dark_hint": "Quita las ventanas de los muros exteriores del cuarto o cambia el deseo.",
+    "to_floor": "el cuarto {name} no tiene ventana de piso a techo{where}",
+    "to_floor_hint": "Baja una ventana del cuarto hasta el piso.",
+    "facade": "el cuarto {name} no tiene ventana hacia {want}",
+    "facade_hint": "Pon el cuarto junto a esa fachada o agrega una ventana en un muro exterior que dé hacia ella.",
+    "sides": "el cuarto {name} tiene ventanas en estos lados: {have}, y se necesitan {want}",
+    "sides_hint": "Pon el cuarto en una esquina de la casa o agrega una ventana en un muro exterior de otro lado.",
+    "share": "el cuarto {name} tiene vidrio en el {have} % del largo de los muros que mencionaste, y se necesita el {want} %",
+    "share_hint": "Haz más anchas las ventanas del cuarto en esos muros.",
+    "where": " hacia {want}",
+    "single_storey": "no puede haber doble altura en el cuarto {name}: la casa tiene un solo nivel",
+    "covered": "el piso del nivel de arriba queda sobre el cuarto {name}: está abierto el {pct} % de la superficie, se necesita al menos el {need} %",
+    "railing": "el mezzanine sobre el cuarto {name} no tiene un barandal de al menos {need} mm: {spaces}",
+    "double_hint": "Deja un hueco en el piso sobre el cuarto y un barandal de al menos 0.9 m a lo largo del mezzanine.",
+    "passage": "no hay puerta ni paso entre los cuartos {a} y {b}",
+    "passage_hint": "Pon una puerta en su muro común; si no tienen muro común, junta los cuartos.",
+    "living": "el plano no tiene sala",
+    "living_quote": "una sala (no se rechazó)",
+    "living_hint": "Agrega una sala o recházala en el programa.",
+    "explain": "No cumple deseos del programa: {n} — {what}.",
+    "times": "{what} ({n})",
+    "levels": "niveles en el plano: {have}",
+    "entry": "la entrada da hacia {have}",
+    "storey_height": "un nivel de {have} mm",
+    "roof": "el plano tiene otro techo: el generador todavía no hace techos a dos y a cuatro aguas",
+    "footprint": "el desplante de la casa es mayor que el indicado",
+    "refused": "el plano tiene un cuarto de este tipo",
+    "unchecked": "El programa no lo revisa: {what}.",
+    "more": " y {n} más",
+    "what": {
+      "area": "superficie de la casa",
+      "dark": "sin ventanas",
+      "to_floor": "ventana de piso a techo",
+      "facade": "ventanas en una fachada",
+      "sides": "ventanas en varios lados",
+      "share": "proporción de vidrio",
+      "double_height": "doble altura",
+      "passage": "paso entre cuartos",
+      "living": "sala",
+      "levels": "número de niveles",
+      "entry": "lado de la entrada",
+      "storey_height": "altura de entrepiso",
+      "roof": "techo",
+      "footprint": "desplante de la casa",
+      "refused": "un cuarto que no se quiere",
+      "room_area": "superficie de un cuarto",
+      "note": "nota",
+      "feature": "deseo",
+      "refused_feature": "rechazo",
+      "style": "estilo",
+      "budget": "presupuesto",
+      "structure": "estructura"
+    },
+    "facades": {
+      "N": "la fachada norte",
+      "E": "la fachada oriente",
+      "S": "la fachada sur",
+      "W": "la fachada poniente",
+      "front": "la fachada de la entrada",
+      "back": "la fachada posterior"
+    }
+  },
+  "brief_defaults": {
+    "texts": {
+      "setback": "La restricción de la casa desde los linderos del terreno es de {mm} mm: no la indicaste, es el valor por omisión.",
+      "bathrooms": "Baños: {n}, uno por cada {per} recámaras, mientras no los indiques.",
+      "bathrooms_reason": "baños por omisión: uno por cada dos recámaras, al menos uno"
+    },
+    "labels": {
+      "site.boundary": "tamaño o contorno del terreno",
+      "entry_side": "lado de la entrada",
+      "levels_count": "número de niveles",
+      "bedrooms": "número de recámaras",
+      "total_area_m2": "superficie de la casa o el desplante máximo",
+      "footprint": "desplante máximo",
+      "roof": "tipo de techo",
+      "budget": "presupuesto"
+    },
+    "questions": {
+      "levels_count": {
+        "text": "¿Cuántos niveles tiene la casa?",
+        "options": [
+          {
+            "label": "uno",
+            "value": 1
+          },
+          {
+            "label": "dos",
+            "value": 2
+          },
+          {
+            "label": "tres",
+            "value": 3
+          }
+        ],
+        "default": 0
+      },
+      "bedrooms": {
+        "text": "¿Cuántas recámaras?",
+        "options": [
+          {
+            "label": "una",
+            "value": 1
+          },
+          {
+            "label": "dos",
+            "value": 2
+          },
+          {
+            "label": "tres",
+            "value": 3
+          },
+          {
+            "label": "cuatro",
+            "value": 4
+          }
+        ],
+        "default": 1
+      },
+      "total_area_m2": {
+        "text": "¿Qué tan grande es la casa, todos los niveles juntos?",
+        "options": [
+          {
+            "label": "unos 80 m²",
+            "value": 80
+          },
+          {
+            "label": "unos 120 m²",
+            "value": 120
+          },
+          {
+            "label": "unos 160 m²",
+            "value": 160
+          },
+          {
+            "label": "unos 200 m²",
+            "value": 200
+          }
+        ],
+        "default": 1
+      },
+      "site.boundary": {
+        "text": "¿Qué tan grande es el terreno (frente sobre la calle por fondo)?",
+        "options": [
+          {
+            "label": "15 por 20 m",
+            "value": {
+              "width_m": 15,
+              "depth_m": 20
+            }
+          },
+          {
+            "label": "20 por 30 m",
+            "value": {
+              "width_m": 20,
+              "depth_m": 30
+            }
+          },
+          {
+            "label": "25 por 40 m",
+            "value": {
+              "width_m": 25,
+              "depth_m": 40
+            }
+          }
+        ],
+        "default": 1
+      },
+      "entry_side": {
+        "text": "¿De qué lado del terreno están la calle y la entrada?",
+        "options": [
+          {
+            "label": "norte",
+            "value": "N"
+          },
+          {
+            "label": "oriente",
+            "value": "E"
+          },
+          {
+            "label": "sur",
+            "value": "S"
+          },
+          {
+            "label": "poniente",
+            "value": "W"
+          }
+        ],
+        "default": 2
+      }
+    }
+  },
+  "house_program": {
+    "living_reason": "es lo usual: la sala es el cuarto común de la casa",
+    "living": "Sala: es lo usual, es el cuarto común de la casa. Recházala si no la necesitas.",
+    "rooms_reason": "es lo usual en una casa de este tamaño",
+    "rooms": "Para una casa de unos {total} m² se agregan: {list} — es lo usual en una casa de este tamaño. Corrígelos o recházalos.",
+    "room": "{name} {area} m²",
+    "short": "Los cuartos con sus pasos ocupan unos {have} m² de {total} m². ¿Qué debe ocupar los otros {gap} m² más o menos?",
+    "short_label": "qué debe ocupar los otros {gap} m² más o menos",
+    "short_line": "Superficie: los cuartos con sus pasos ocupan unos {have} m² de {total} m².",
+    "rest": "Los otros {gap} m² más o menos de {total} m² van a cuartos más amplios: el plano los agranda hasta la superficie de la casa. Si lo quieres de otro modo, di qué debe ocupar esa superficie.",
+    "option_area": "{label} — unos {area} m²",
+    "short_options": [
+      {
+        "label": "recámara de visitas",
+        "value": {
+          "kind": "bedroom",
+          "name": "Recámara de visitas"
+        }
+      },
+      {
+        "label": "gimnasio",
+        "value": {
+          "kind": "other",
+          "name": "Gimnasio"
+        }
+      },
+      {
+        "label": "alberca dentro de la casa",
+        "value": {
+          "kind": "other",
+          "name": "Alberca"
+        }
+      },
+      {
+        "label": "cuartos más grandes",
+        "value": {
+          "larger": true
+        }
+      }
+    ],
+    "over": "Las superficies mínimas de los cuartos con sus pasos suman unos {least} m², más que {total} m². ¿Agrandar la casa o hacer los cuartos más chicos?",
+    "over_label": "los cuartos no caben en {total} m²",
+    "over_line": "Superficie: los cuartos con sus pasos ocupan al menos {least} m², y la casa tiene {total} m².",
+    "over_options": [
+      {
+        "label": "agrandar la casa",
+        "value": {
+          "total_area_m2": "larger"
+        }
+      },
+      {
+        "label": "hacer los cuartos más chicos",
+        "value": {
+          "rooms": "smaller"
+        }
+      }
+    ]
+  },
+  "sketch": {
+    "no_label": "sin nombre",
+    "area": "{area} m²",
+    "unknown": "?",
+    "unused": "{type} en la capa {layer} ({handle})",
+    "more": " y {n} más",
+    "room": "«{name}» ({handle})",
+    "room_bare": "{handle}, unos {area} m²",
+    "plot": "el terreno ({handle})",
+    "room_of": "cuarto {room}",
+    "stair": "la escalera ({handle})",
+    "plot_side": "el terreno mide {w} × {h} mm",
+    "room_side": "el cuarto típico mide {side} mm por su lado mayor",
+    "extent": "los objetos de las capas SKT ocupan {side} mm",
+    "suggest": " Parece que el dibujo está en «{units}».",
+    "target": "«{room}»",
+    "target_storey": "«{room}» en el nivel {storey}",
+    "origin": "x {x} m, y {y} m",
+    "units": {
+      "0": "sin unidades, se leen como milímetros",
+      "1": "pulgadas",
+      "2": "pies",
+      "4": "milímetros",
+      "5": "centímetros",
+      "6": "metros",
+      "14": "decímetros"
+    }
+  },
+  "sketch_plan": {
+    "reasons": {
+      "lattice": "a la retícula de {lattice} mm",
+      "align": "en línea con un muro de otro cuarto o nivel",
+      "merge": "los muros de vecinos dibujados con hueco o traslape se juntan en uno",
+      "added": "agregado por una regla",
+      "clear": "alejado de un nodo de la estructura o del extremo de un muro",
+      "type": "el ancho de la puerta es el tipo más cercano",
+      "dropped": "no hay muro cerca",
+      "lengthen": "alargado dentro de la tolerancia"
+    },
+    "wall": "Muro en los cuartos {rooms}: eje {axis} = {from} → {to} mm, un movimiento de {shift} mm — {reason}.",
+    "opening": "{what} {id} ({rooms}): el centro {from} → {to} mm a lo largo del eje {axis}, el ancho {wfrom} → {wto} mm — {reason}.",
+    "added_door": "Se agregó la puerta {id} ({rooms}): sin ella no se puede entrar al cuarto {room}.",
+    "added_entry": "Se agregó la entrada {id} al cuarto {room}: el croquis no tiene puerta al exterior.",
+    "added_window": "Se agregó la ventana {id} en el cuarto {room}: las ventanas del croquis son muy pocas para la luz natural.",
+    "dropped": "{what} del croquis (objeto {handle}) no se pasó: {why}.",
+    "dropped_far": "ningún muro del nivel está a menos de {reach} mm",
+    "dropped_narrow": "el muro no tiene un tramo de {width} mm de ancho",
+    "stair": "Escalera {id}: el rectángulo {from} → {to} mm — {reason}.",
+    "door": "Puerta",
+    "window": "Ventana",
+    "outside": "la calle",
+    "explain": "Plano a partir del croquis: desplante de {w} × {d} m, niveles: {levels}, cuartos: {rooms}; puertas: {doors}, ventanas: {windows}, {roof}; columnas: {columns}. Correcciones: {changes}, el mayor movimiento de un muro {max} mm.",
+    "roof_outline": "El techo sobre un desplante en L es plano; los techos inclinados sobre un desplante así llegan con el PR 5.7.",
+    "shift_line": "los lados de los cuartos {rooms} a lo largo del eje {axis} están dibujados de {from} a {to} mm (una dispersión de {span} mm), y la retícula no tiene ninguna línea a menos de {tol} mm de todos ellos",
+    "shift_angle": "un lado del cuarto {room} está inclinado {deg}°, y se permiten {max}°",
+    "shift_collapsed": "el cuarto {room} pierde su superficie o se cruza a sí mismo después de alinear los muros",
+    "way_move": "mueve el lado del cuarto {room} en el croquis {need} mm hacia los demás",
+    "way_split": "si son dos muros distintos, sepáralos más de {merge} mm",
+    "way_tolerance": "o toma una tolerancia de {tol} mm: plan.from_sketch con tolerance_mm {tol}",
+    "way_straighten": "endereza el lado a lo largo de un eje",
+    "way_redraw": "dibuja el cuarto más grande o únelo con su vecino",
+    "stair_named": "La escalera del croquis (objeto {handle}) no cabe en el plano: {detail}.",
+    "stair_unnamed": "La escalera del croquis no cabe en el plano: {detail}.",
+    "stair_missing": "no hay escalera del nivel {from} al nivel {to}",
+    "stair_shape": "después de alinear sus lados no es un rectángulo",
+    "stair_room": "en el nivel {storey} no queda completa dentro de un cuarto",
+    "stair_short": "del nivel {from} al nivel {to}: un rectángulo de {w} × {d} mm no da cabida a un tramo para una altura de entrepiso de {h} mm",
+    "way_longer": "alarga la escalera {mm} mm, a {len} mm a lo largo del eje {axis}, hacia el cuarto {room}",
+    "way_u": "hazla una escalera en U: un rectángulo de {w} × {d} mm",
+    "way_straight": "hazla una escalera recta: un rectángulo de {w} × {d} mm",
+    "way_stair_draw": "dibújala en la capa SKT_STAIR-{from}, o un cuarto «escalera» en ambos niveles",
+    "way_stair_rect": "dibújala como un rectángulo con los lados a lo largo de los ejes",
+    "way_stair_inside": "dibújala dentro de un cuarto que esté en ese lugar en ambos niveles"
+  },
+  "not_verified": {
+    "scopes": {
+      "plan": [
+        "los claros se juzgan por la estructura derivada de los muros del plano, no por la estructura del bloque struct",
+        "la luz natural es solo la superficie de las ventanas (1/8 del piso de un cuarto habitable): no se revisan el asoleamiento ni la sombra de las casas vecinas, y la orientación de las ventanas solo donde el usuario la indicó (revisión del programa)",
+        "la altura libre sobre un tramo: el hueco en la losa sobre la escalera es su rectángulo completo, cortado por la estructura (PR 4.2)",
+        "la protección contra caídas desde ventanas arriba del primer nivel con el antepecho del vano por debajo de 900 mm (Ley Federal 384, art. 30, parte 5; SP 538.1325800.2024, inciso 5.5): los barandales, los seguros de las hojas y el vidrio de seguridad se eligen con el proveedor de ventanas"
+      ],
+      "design": [
+        "el vidrio y los marcos de ventanas y puertas sobre pedido (viento, vidrio de seguridad, deflexiones) los diseña el proveedor"
+      ],
+      "struct": [
+        "el efecto de grupo y el asentamiento de un grupo de pilotes",
+        "el trabajo del suelo bajo una losa de cimentación",
+        "una losa sobre el terreno con dados de pilotes separados",
+        "la rigidez de los muros de relleno",
+        "la interacción suelo–estructura en un sismo más allá de los resortes en las cabezas de los pilotes",
+        "los tramos de escalera y los cabios del techo",
+        "un análisis no lineal del modelo completo",
+        "el colapso progresivo",
+        "las acciones por temperatura y contracción",
+        "la losa como diafragma: fuerzas en su plano por viento y sismo",
+        "los coeficientes de forma de viento para una planta en L: se toma el rectángulo circunscrito",
+        "la succión y el levantamiento del viento en el techo: la estructura del techo no se diseña",
+        "la torsión de los elementos",
+        "las revisiones tridimensionales de nudos, dados de pilotes y la losa"
+      ],
+      "mep": [
+        "los ductos de la ventilación de suministro y las unidades manejadoras de aire",
+        "la calefacción",
+        "la fuerza, el alumbrado y los sistemas de baja tensión",
+        "el gas, la alarma contra incendio y la protección contra incendio",
+        "las redes del terreno: pozo, tratamiento de aguas negras, agua pluvial, alberca"
+      ]
+    },
+    "packages": {
+      "sp-ru": []
+    },
+    "skipped": {
+      "no-cad-view": [
+        "la geometría del IFC no la revisó el núcleo de SikkatuCAD"
+      ]
+    }
+  }
+}

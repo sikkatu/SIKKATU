@@ -657,7 +657,7 @@ pub(crate) fn architect(p: &mut Project, lang: Lang) -> Vec<Value> {
         program_texts()
             .rooms
             .replace("{total}", &whole(total))
-            .replace("{list}", &list.join(", "))
+            .replace("{list}", &list.join(sikkatu_model::lang::list_sep()))
     });
     out.extend(assume(p, RULE_ROOMS, rooms));
     out

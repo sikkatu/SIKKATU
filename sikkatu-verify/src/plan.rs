@@ -1105,7 +1105,10 @@ fn reach_issues(p: &Project, out: &mut Vec<Issue>) {
                 vec![s.id.to_string()],
                 &[(
                     "detail",
-                    fill(&t.unreachable_through, &[("via", words.join(", "))]),
+                    fill(
+                        &t.unreachable_through,
+                        &[("via", words.join(sikkatu_model::lang::list_sep()))],
+                    ),
                 )],
             )
             .with_data("reason", json!("through-room"))

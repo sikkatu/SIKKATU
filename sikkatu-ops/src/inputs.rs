@@ -510,7 +510,10 @@ fn remove_error(op: &str, e: RemoveError) -> CallError {
         RemoveError::Many(t, handles) => op_failed(
             op,
             "sketch-target-many",
-            &[("target", t), ("handles", handles.join(", "))],
+            &[
+                ("target", t),
+                ("handles", handles.join(sikkatu_model::lang::list_sep())),
+            ],
         )
         .data("handles", json!(handles)),
         RemoveError::File(e) => op_failed(op, "sketch-file-invalid", &[("detail", e.0)]),

@@ -956,7 +956,7 @@ pub fn check(s: &Sketch) -> Vec<Issue> {
             })
             .collect();
         let more = s.unused.len().saturating_sub(d.unused_shown);
-        let mut text = detail.join(", ");
+        let mut text = detail.join(sikkatu_model::lang::list_sep());
         if more > 0 {
             text.push_str(&fill(&t.more, &[("n", more.to_string())]));
         }

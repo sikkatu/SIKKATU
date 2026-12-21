@@ -803,7 +803,7 @@
           "kind": "wall",
           "reason": "align",
           "shift_mm": 5,
-          "text": "Wall at rooms Sala: axis y = 2995 → 3000 mm, a shift of 5 mm — into one line with a wall of another room or storey.",
+          "text": "Muro en los cuartos Sala: eje y = 2995 → 3000 mm, un movimiento de 5 mm — en línea con un muro de otro cuarto o nivel.",
           "to_mm": 3000
         },
         {
@@ -815,7 +815,7 @@
           "kind": "wall",
           "reason": "align",
           "shift_mm": -5,
-          "text": "Wall at rooms Cocina: axis y = 3005 → 3000 mm, a shift of 5 mm — into one line with a wall of another room or storey.",
+          "text": "Muro en los cuartos Cocina: eje y = 3005 → 3000 mm, un movimiento de 5 mm — en línea con un muro de otro cuarto o nivel.",
           "to_mm": 3000
         },
         {
@@ -827,7 +827,7 @@
           "kind": "wall",
           "reason": "align",
           "shift_mm": -10,
-          "text": "Wall at rooms Cochera: axis y = 3010 → 3000 mm, a shift of 10 mm — into one line with a wall of another room or storey.",
+          "text": "Muro en los cuartos Cochera: eje y = 3010 → 3000 mm, un movimiento de 10 mm — en línea con un muro de otro cuarto o nivel.",
           "to_mm": 3000
         },
         {
@@ -839,7 +839,7 @@
           "kind": "wall",
           "reason": "merge",
           "shift_mm": 5,
-          "text": "Wall at rooms Cocina: axis x = 8395 → 8400 mm, a shift of 5 mm — walls of neighbours drawn with a gap or an overlap are brought into one.",
+          "text": "Muro en los cuartos Cocina: eje x = 8395 → 8400 mm, un movimiento de 5 mm — los muros de vecinos dibujados con hueco o traslape se juntan en uno.",
           "to_mm": 8400
         },
         {
@@ -851,7 +851,7 @@
           "kind": "wall",
           "reason": "merge",
           "shift_mm": -5,
-          "text": "Wall at rooms Sala: axis x = 8405 → 8400 mm, a shift of 5 mm — walls of neighbours drawn with a gap or an overlap are brought into one.",
+          "text": "Muro en los cuartos Sala: eje x = 8405 → 8400 mm, un movimiento de 5 mm — los muros de vecinos dibujados con hueco o traslape se juntan en uno.",
           "to_mm": 8400
         },
         {
@@ -863,7 +863,7 @@
           "kind": "wall",
           "reason": "merge",
           "shift_mm": 5,
-          "text": "Wall at rooms Cocina: axis y = 7195 → 7200 mm, a shift of 5 mm — walls of neighbours drawn with a gap or an overlap are brought into one.",
+          "text": "Muro en los cuartos Cocina: eje y = 7195 → 7200 mm, un movimiento de 5 mm — los muros de vecinos dibujados con hueco o traslape se juntan en uno.",
           "to_mm": 7200
         },
         {
@@ -875,7 +875,7 @@
           "kind": "wall",
           "reason": "merge",
           "shift_mm": -5,
-          "text": "Wall at rooms Pasillo: axis y = 7205 → 7200 mm, a shift of 5 mm — walls of neighbours drawn with a gap or an overlap are brought into one.",
+          "text": "Muro en los cuartos Pasillo: eje y = 7205 → 7200 mm, un movimiento de 5 mm — los muros de vecinos dibujados con hueco o traslape se juntan en uno.",
           "to_mm": 7200
         },
         {
@@ -887,7 +887,7 @@
           "kind": "wall",
           "reason": "merge",
           "shift_mm": -10,
-          "text": "Wall at rooms Sala: axis y = 7210 → 7200 mm, a shift of 10 mm — walls of neighbours drawn with a gap or an overlap are brought into one.",
+          "text": "Muro en los cuartos Sala: eje y = 7210 → 7200 mm, un movimiento de 10 mm — los muros de vecinos dibujados con hueco o traslape se juntan en uno.",
           "to_mm": 7200
         },
         {
@@ -899,7 +899,7 @@
           "kind": "wall",
           "reason": "align",
           "shift_mm": 5,
-          "text": "Wall at rooms Pasillo: axis x = 2995 → 3000 mm, a shift of 5 mm — into one line with a wall of another room or storey.",
+          "text": "Muro en los cuartos Pasillo: eje x = 2995 → 3000 mm, un movimiento de 5 mm — en línea con un muro de otro cuarto o nivel.",
           "to_mm": 3000
         },
         {
@@ -911,7 +911,7 @@
           "kind": "wall",
           "reason": "merge",
           "shift_mm": 5,
-          "text": "Wall at rooms Pasillo: axis x = 11395 → 11400 mm, a shift of 5 mm — walls of neighbours drawn with a gap or an overlap are brought into one.",
+          "text": "Muro en los cuartos Pasillo: eje x = 11395 → 11400 mm, un movimiento de 5 mm — los muros de vecinos dibujados con hueco o traslape se juntan en uno.",
           "to_mm": 11400
         },
         {
@@ -923,7 +923,7 @@
           "kind": "wall",
           "reason": "merge",
           "shift_mm": -5,
-          "text": "Wall at rooms Cochera: axis x = 11405 → 11400 mm, a shift of 5 mm — walls of neighbours drawn with a gap or an overlap are brought into one.",
+          "text": "Muro en los cuartos Cochera: eje x = 11405 → 11400 mm, un movimiento de 5 mm — los muros de vecinos dibujados con hueco o traslape se juntan en uno.",
           "to_mm": 11400
         },
         {
@@ -935,7 +935,7 @@
           "kind": "wall",
           "reason": "merge",
           "shift_mm": -15,
-          "text": "Wall at rooms Cocina: axis x = 11415 → 11400 mm, a shift of 15 mm — walls of neighbours drawn with a gap or an overlap are brought into one.",
+          "text": "Muro en los cuartos Cocina: eje x = 11415 → 11400 mm, un movimiento de 15 mm — los muros de vecinos dibujados con hueco o traslape se juntan en uno.",
           "to_mm": 11400
         },
         {
@@ -947,7 +947,7 @@
           "kind": "wall",
           "reason": "lattice",
           "shift_mm": 5,
-          "text": "Wall at rooms Cochera: axis x = 14695 → 14700 mm, a shift of 5 mm — onto the lattice of 100 mm.",
+          "text": "Muro en los cuartos Cochera: eje x = 14695 → 14700 mm, un movimiento de 5 mm — a la retícula de 100 mm.",
           "to_mm": 14700
         },
         {
@@ -959,7 +959,7 @@
           "kind": "wall",
           "reason": "merge",
           "shift_mm": 5,
-          "text": "Wall at rooms Recámara 2: axis y = 8995 → 9000 mm, a shift of 5 mm — walls of neighbours drawn with a gap or an overlap are brought into one.",
+          "text": "Muro en los cuartos Recámara 2: eje y = 8995 → 9000 mm, un movimiento de 5 mm — los muros de vecinos dibujados con hueco o traslape se juntan en uno.",
           "to_mm": 9000
         },
         {
@@ -971,7 +971,7 @@
           "kind": "wall",
           "reason": "merge",
           "shift_mm": -5,
-          "text": "Wall at rooms Baño: axis y = 9005 → 9000 mm, a shift of 5 mm — walls of neighbours drawn with a gap or an overlap are brought into one.",
+          "text": "Muro en los cuartos Baño: eje y = 9005 → 9000 mm, un movimiento de 5 mm — los muros de vecinos dibujados con hueco o traslape se juntan en uno.",
           "to_mm": 9000
         },
         {
@@ -984,7 +984,7 @@
           "kind": "wall",
           "reason": "lattice",
           "shift_mm": -5,
-          "text": "Wall at rooms Recámara 1, Baño: axis x = 6605 → 6600 mm, a shift of 5 mm — onto the lattice of 100 mm.",
+          "text": "Muro en los cuartos Recámara 1, Baño: eje x = 6605 → 6600 mm, un movimiento de 5 mm — a la retícula de 100 mm.",
           "to_mm": 6600
         },
         {
@@ -997,7 +997,7 @@
           "kind": "wall",
           "reason": "align",
           "shift_mm": 5,
-          "text": "Wall at rooms Baño, Recámara 2: axis y = 13195 → 13200 mm, a shift of 5 mm — into one line with a wall of another room or storey.",
+          "text": "Muro en los cuartos Baño, Recámara 2: eje y = 13195 → 13200 mm, un movimiento de 5 mm — en línea con un muro de otro cuarto o nivel.",
           "to_mm": 13200
         },
         {
@@ -1009,7 +1009,7 @@
           "kind": "wall",
           "reason": "align",
           "shift_mm": -5,
-          "text": "Wall at rooms Recámara 1: axis y = 13205 → 13200 mm, a shift of 5 mm — into one line with a wall of another room or storey.",
+          "text": "Muro en los cuartos Recámara 1: eje y = 13205 → 13200 mm, un movimiento de 5 mm — en línea con un muro de otro cuarto o nivel.",
           "to_mm": 13200
         },
         {
@@ -1021,7 +1021,7 @@
           "kind": "wall",
           "reason": "merge",
           "shift_mm": 10,
-          "text": "Wall at rooms Baño: axis x = 8390 → 8400 mm, a shift of 10 mm — walls of neighbours drawn with a gap or an overlap are brought into one.",
+          "text": "Muro en los cuartos Baño: eje x = 8390 → 8400 mm, un movimiento de 10 mm — los muros de vecinos dibujados con hueco o traslape se juntan en uno.",
           "to_mm": 8400
         },
         {
@@ -1033,7 +1033,7 @@
           "kind": "wall",
           "reason": "merge",
           "shift_mm": -5,
-          "text": "Wall at rooms Recámara 2: axis x = 8405 → 8400 mm, a shift of 5 mm — walls of neighbours drawn with a gap or an overlap are brought into one.",
+          "text": "Muro en los cuartos Recámara 2: eje x = 8405 → 8400 mm, un movimiento de 5 mm — los muros de vecinos dibujados con hueco o traslape se juntan en uno.",
           "to_mm": 8400
         },
         {
@@ -1042,11 +1042,11 @@
           ],
           "kind": "opening",
           "reason": "added",
-          "text": "Window opn-4 added in room Cocina: the windows of the sketch are too few for daylight.",
+          "text": "Se agregó la ventana opn-4 en el cuarto Cocina: las ventanas del croquis son muy pocas para la luz natural.",
           "width_to_mm": 600
         }
       ],
-      "explain": "Plan from the sketch: footprint 11.7 × 10.2 m, storeys: 1, rooms: 7; doors: 7, windows: 9, flat; columns: 11. Corrections: 21, the largest shift of a wall 15 mm. The roof over an L-shaped footprint is flat; pitched roofs over such a footprint come with PR 5.7.",
+      "explain": "Plano a partir del croquis: desplante de 11.7 × 10.2 m, niveles: 1, cuartos: 7; puertas: 7, ventanas: 9, plano; columnas: 11. Correcciones: 21, el mayor movimiento de un muro 15 mm. El techo sobre un desplante en L es plano; los techos inclinados sobre un desplante así llegan con el PR 5.7.",
       "footprint": [
         3000,
         3000,

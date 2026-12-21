@@ -1,0 +1,974 @@
+{
+  "issues": {
+    "schema-invalid": {
+      "message": "El archivo del modelo no cumple el esquema ({where}): {reason}.",
+      "hint": "Corrige el valor como indica schema/project.schema.json."
+    },
+    "ref-missing": {
+      "message": "El elemento {where} hace referencia a {ref}, que no existe en el modelo.",
+      "hint": "Crea {ref} o corrige la referencia."
+    },
+    "id-duplicate": {
+      "message": "El id {id} se repite en el modelo: lo tienen {count} elementos.",
+      "hint": "Deja un elemento con este id y da a los demás números nuevos de meta.next_id."
+    },
+    "origin-missing": {
+      "message": "El elemento {id} no tiene origen: no se sabe qué operación lo creó.",
+      "hint": "Abre el proyecto con Sikkatu: una edición manual del archivo entra a la bitácora y los elementos reciben su origen."
+    },
+    "coord-not-finite": {
+      "message": "El número {where} no es finito (NaN o infinito).",
+      "hint": "Escribe un valor finito."
+    },
+    "size-not-positive": {
+      "message": "La medida {where} es {value}; debe ser mayor que cero.",
+      "hint": "Da una medida positiva."
+    },
+    "level-order": {
+      "message": "Los niveles están fuera de orden: {detail}.",
+      "hint": "Cada nivel empieza a la altura donde termina el de abajo; los elementos de un nivel quedan dentro de su altura."
+    },
+    "contour-open": {
+      "message": "El contorno {where} no está cerrado: tiene menos de tres vértices o un vértice se repite seguido.",
+      "hint": "Da al contorno al menos tres vértices distintos sin repetir."
+    },
+    "contour-self-intersect": {
+      "message": "El contorno {where} se cruza a sí mismo.",
+      "hint": "Corrige el orden de los vértices o quita el lazo."
+    },
+    "opening-outside-wall": {
+      "message": "El vano {id} se sale del muro {host}: {detail}.",
+      "hint": "Mueve o reduce el vano para que quepa en el muro."
+    },
+    "opening-overlap": {
+      "message": "Los vanos {a} y {b} del muro {host} se enciman {len} mm.",
+      "hint": "Separa los vanos a lo largo del muro o quita uno."
+    },
+    "opening-type-mismatch": {
+      "message": "El vano {id} no corresponde a su tipo {type}: {detail}.",
+      "hint": "Da al vano el tipo de su clase y medida, o ajusta su medida al tipo."
+    },
+    "roof-plane-point": {
+      "message": "El vértice del techo {where} queda sobre la línea entre sus vecinos: la versión no construye un plano así.",
+      "hint": "Quita el vértice sobrante del plano del techo."
+    },
+    "envelope-open": {
+      "message": "Los muros exteriores del nivel {level} no cierran: el extremo del muro {id} en ({x}, {y}) no se junta con el extremo de otro muro exterior.",
+      "hint": "Une los muros exteriores: sus extremos deben coincidir dentro de {tol} mm."
+    },
+    "schema-missing-source": {
+      "message": "El valor {where} no tiene fuente.",
+      "hint": "Di de dónde viene el valor: las palabras del usuario, el croquis, un archivo, un valor por omisión o un supuesto."
+    },
+    "sketch-units-suspect": {
+      "message": "Las medidas del croquis no corresponden a sus unidades ({units}): {detail}.{suggest}",
+      "hint": "Pon las unidades correctas en el dibujo ($INSUNITS; los milímetros son 4) o vuelve a dibujar el croquis en milímetros."
+    },
+    "sketch-open-contour": {
+      "message": "El contorno de {what} en el croquis no está cerrado: un hueco de {detail}.",
+      "hint": "Cierra la polilínea en el croquis."
+    },
+    "sketch-self-intersect": {
+      "message": "El contorno de {what} en el croquis se cruza a sí mismo.",
+      "hint": "Corrige el contorno en el croquis."
+    },
+    "site-no-boundary": {
+      "message": "El terreno no tiene contorno.",
+      "hint": "Carga un croquis o el contorno del terreno, o da la medida del terreno con palabras."
+    },
+    "sketch-room-outside-plot": {
+      "message": "El cuarto {room} del croquis se sale del terreno.",
+      "hint": "Revisa el contorno del cuarto o del terreno."
+    },
+    "sketch-room-overlap": {
+      "message": "Los cuartos {room} y {other} del croquis se enciman más del 5% de la superficie menor.",
+      "hint": "Separa los cuartos en el croquis."
+    },
+    "sketch-label-unknown": {
+      "message": "El nombre de cuarto «{detail}» del croquis no está en el diccionario.",
+      "hint": "Di qué tipo de cuarto es."
+    },
+    "sketch-label-missing": {
+      "message": "El cuarto {room} del croquis no tiene nombre: no se sabe su tipo.",
+      "hint": "Escribe el nombre del cuarto dentro de su contorno (en SikkatuCAD, un nombre con su tipo)."
+    },
+    "sketch-label-many": {
+      "message": "El cuarto {room} del croquis tiene varios nombres; se toma el primero del archivo: «{detail}».",
+      "hint": "Deja un solo nombre dentro del contorno."
+    },
+    "sketch-opening-off-wall": {
+      "message": "{detail} del croquis no está sobre un lado de un cuarto de su nivel: {ids}.",
+      "hint": "Dibuja la puerta o ventana a lo largo de un lado del cuarto, a no más de {reach} mm de él."
+    },
+    "sketch-stair-missing": {
+      "message": "El croquis no tiene escalera del nivel {from} al nivel {to}.",
+      "hint": "Dibuja la escalera (capa SKT_STAIR del nivel {from}) o un cuarto «escalera»."
+    },
+    "sketch-entity-unused": {
+      "message": "No se leyeron objetos de las capas SKT del croquis: {detail}.",
+      "hint": "El contorno del terreno, de un cuarto o de una escalera es una LWPOLYLINE cerrada, un nombre es TEXT o MTEXT, la entrada es un POINT o una LINE, el norte, una puerta y una ventana son LINE; las capas son SKT_PLOT, SKT_ROOM, SKT_LABEL, SKT_ENTRY, SKT_NORTH, SKT_DOOR, SKT_WINDOW, SKT_STAIR, con el sufijo -2…-9 para cuartos, nombres, puertas, ventanas y escaleras del segundo nivel en adelante."
+    },
+    "sketch-origin-moved": {
+      "message": "El croquis está dibujado lejos del origen del dibujo (parecen coordenadas UTM o metros desde un punto lejano): el programa lo lee desde la esquina del terreno, {detail}.",
+      "hint": "No hay que corregir nada: las medidas y superficies no cambian. Si son coordenadas UTM, un archivo de sondeos con su zona UTM ubica la casa en el terreno (geology.import)."
+    },
+    "sketch-plot-many": {
+      "message": "El croquis tiene varios contornos del terreno; se toma el primero del archivo: {ids}.",
+      "hint": "Deja un solo contorno en la capa SKT_PLOT."
+    },
+    "sketch-plot-missing": {
+      "message": "El croquis no tiene contorno del terreno (capa SKT_PLOT).",
+      "hint": "Dibuja el terreno como una polilínea cerrada en la capa SKT_PLOT o da su medida con palabras."
+    },
+    "geology-gwt-missing": {
+      "message": "El sondeo {ids} no tiene nivel de agua freática.",
+      "hint": "Toma el nivel del agua del estudio de mecánica de suelos."
+    },
+    "geology-n-suspect": {
+      "message": "El número de golpes SPT en el sondeo {ids} es dudoso: {detail}.",
+      "hint": "Compara el valor con el estudio; el diseño toma el peor de los valores."
+    },
+    "geology-depth-order": {
+      "message": "Las profundidades en el sondeo {ids} no aumentan: {detail}.",
+      "hint": "Corrige las profundidades de las muestras según el estudio de mecánica de suelos."
+    },
+    "geology-missing": {
+      "message": "No hay datos de sondeos: no se puede diseñar la cimentación.",
+      "hint": "Adjunta el estudio de mecánica de suelos y pásalo a geology.json."
+    },
+    "brief-missing-blocking": {
+      "message": "Un campo obligatorio del programa está vacío: {detail}.",
+      "hint": "Responde la pregunta sobre este campo."
+    },
+    "brief-conflict": {
+      "message": "El programa tiene dos valores distintos de un mismo campo: {detail}.",
+      "hint": "Elige un valor."
+    },
+    "brief-infeasible": {
+      "message": "El programa no se puede cumplir: {detail}.",
+      "hint": "Quita un cuarto, agrega un nivel o amplía el desplante."
+    },
+    "llm-invalid-output": {
+      "message": "La respuesta del modelo de lenguaje no pasó el esquema o la revisión de sus citas: {detail}.",
+      "hint": "Reformula la petición; el valor no se usa."
+    },
+    "stale-plan": {
+      "message": "El bloque no se construyó con los datos actuales: {detail}.",
+      "hint": "Vuelve a construir el bloque con la operación que lo construye."
+    },
+    "stale-results": {
+      "message": "El análisis está desactualizado: el modelo estructural cambió.",
+      "hint": "Ejecuta solve.run."
+    },
+    "plan-room-overlap": {
+      "message": "Los cuartos {ids} se enciman: {detail}.",
+      "hint": "Separa los cuartos."
+    },
+    "plan-gap": {
+      "message": "Hay un hueco entre cuartos: {detail}.",
+      "hint": "Da el hueco a un cuarto vecino o a un pasillo."
+    },
+    "plan-outside-buildable": {
+      "message": "La construcción se sale del desplante {ids}: {detail}.",
+      "hint": "Mueve o reduce la construcción."
+    },
+    "room-area-low": {
+      "message": "La superficie del cuarto {ids} es menor que su mínimo: {detail}.",
+      "hint": "Agranda el cuarto."
+    },
+    "room-area-high": {
+      "message": "La superficie del cuarto {ids} es mayor que su máximo: {detail}.",
+      "hint": "Reduce el cuarto."
+    },
+    "room-width-low": {
+      "message": "El ancho del cuarto {ids} es menor que su mínimo: {detail}.",
+      "hint": "Haz más ancho el cuarto."
+    },
+    "room-no-daylight": {
+      "message": "El cuarto {ids} tiene muy pocas ventanas: {detail}.",
+      "hint": "Agrega o ensancha una ventana en un muro exterior."
+    },
+    "room-unreachable": {
+      "message": "No se puede llegar al cuarto {ids} desde la entrada: {detail}.",
+      "hint": "Agrega una puerta o un paso desde el vestíbulo, un pasillo, la sala o la escalera."
+    },
+    "wall-off-grid": {
+      "message": "El eje del muro {ids} no queda sobre un eje de la retícula: {detail}.",
+      "hint": "Mueve el muro a un eje o agrega un eje."
+    },
+    "stair-geometry": {
+      "message": "La escalera {ids} no corresponde a sus medidas: {detail}.",
+      "hint": "Cambia el número de peraltes, la huella o el ancho del tramo."
+    },
+    "opening-near-node": {
+      "message": "El vano {ids} está demasiado cerca de un nodo de la estructura: {detail}.",
+      "hint": "Aleja el vano de la columna."
+    },
+    "plan-footprint-mismatch": {
+      "message": "Los contornos de los niveles difieren: {detail}.",
+      "hint": "Da a los niveles un mismo contorno."
+    },
+    "program-mismatch": {
+      "message": "El plano no corresponde al programa: {detail}.",
+      "hint": "Agrega los cuartos que faltan o corrige el programa."
+    },
+    "wall-missing": {
+      "message": "No hay muro entre {a} y {b} en {len} mm: línea {axis} = {pos} mm, de {lo} a {hi} mm.",
+      "hint": "Pon un muro ahí: solo una escalera y un cuarto de paso se abren uno al otro, y solo una terraza abierta y una cochera se abren al exterior."
+    },
+    "wall-height-mismatch": {
+      "message": "La altura del muro {id} no corresponde al nivel {level}: {detail}.",
+      "hint": "Un muro va del piso a la losa de su nivel; un muro exterior del último nivel puede subir hasta el lecho bajo del techo."
+    },
+    "room-area-mismatch": {
+      "message": "La superficie del cuarto {id} no corresponde a su contorno: está escrito {have} m², por el contorno menos los muros salen {want} m².",
+      "hint": "Vuelve a calcular la superficie del cuarto con su contorno y sus muros."
+    },
+    "roof-misplaced": {
+      "message": "El techo {id} no está sobre la casa: {detail}.",
+      "hint": "Un techo cubre todo el último nivel y no se apoya más abajo de la parte alta de sus muros."
+    },
+    "door-to-void": {
+      "message": "La puerta {id} del nivel {level} da al vacío: detrás no hay cuarto ni terraza abierta.",
+      "hint": "Quita la puerta o dale de ese lado un cuarto, un balcón o una terraza; la entrada de la casa está solo en el nivel más bajo."
+    },
+    "brief-unmet": {
+      "message": "El plano no cumple el deseo «{quote}»: {detail}.",
+      "hint": "{hint}"
+    },
+    "span-over-limit": {
+      "message": "El claro {ids} supera su límite: {detail}.",
+      "hint": "Agrega un eje o una columna."
+    },
+    "plan-no-candidate": {
+      "message": "El generador no encontró ninguna variante del plano: {detail}.",
+      "hint": "Flexibiliza el programa o amplía el desplante."
+    },
+    "sketch-shift-over": {
+      "message": "El plano a partir del croquis no cabe dentro de {tolerance} mm: {detail}.",
+      "hint": "{ways}"
+    },
+    "room-area-off-target": {
+      "message": "La superficie del cuarto {ids} no guarda proporción con el programa: {detail}.",
+      "hint": "Ajusta la medida del cuarto si importa."
+    },
+    "column-in-room": {
+      "message": "La columna en el nodo {detail} queda dentro del cuarto {ids}, no en un muro.",
+      "hint": "Mueve el muro o la columna si la columna estorba."
+    },
+    "geology-far": {
+      "message": "El sondeo más cercano está a más de 25 m de {ids}.",
+      "hint": "Pide al laboratorio un sondeo más cerca de la construcción."
+    },
+    "relation-mismatch": {
+      "message": "Las relaciones del modelo no corresponden a la geometría: {detail}.",
+      "hint": "Revisa que el muro contenga el vano y que la losa se apoye en la trabe."
+    },
+    "solver-version-mismatch": {
+      "message": "El análisis lo hizo otra versión del solver: {detail}.",
+      "hint": "Vuelve a calcular el modelo con la versión actual."
+    },
+    "load-path-broken": {
+      "message": "El elemento {ids} no tiene una cadena de apoyos hasta un pilote.",
+      "hint": "Agrega un apoyo bajo el elemento."
+    },
+    "lateral-system-missing": {
+      "message": "No hay estabilidad lateral en la dirección {detail}.",
+      "hint": "Agrega un eje de marco con trabes en cada piso."
+    },
+    "column-gap": {
+      "message": "La columna {ids} se interrumpe entre el dado de pilotes y el techo.",
+      "hint": "Lleva la columna por todos los niveles."
+    },
+    "pile-missing-under-column": {
+      "message": "La columna {ids} no tiene debajo un dado con pilotes.",
+      "hint": "Agrega un grupo de pilotes bajo la columna."
+    },
+    "pile-spacing": {
+      "message": "Los pilotes {ids} están más cerca de lo que pide la norma: {detail}.",
+      "hint": "Separa más los pilotes."
+    },
+    "element-floating": {
+      "message": "El elemento {ids} no toca ningún apoyo.",
+      "hint": "Baja el elemento hasta un apoyo o agrega uno."
+    },
+    "bearing-missing": {
+      "message": "El elemento {ids} no se apoya por completo.",
+      "hint": "Agrega o ensancha el apoyo."
+    },
+    "bearing-length-low": {
+      "message": "La longitud de apoyo de {ids} es menor que la norma: {detail}.",
+      "hint": "Alarga el apoyo."
+    },
+    "element-overlap": {
+      "message": "Los elementos {ids} se cruzan.",
+      "hint": "Separa los elementos."
+    },
+    "pile-no-capacity": {
+      "message": "Ninguna longitud de pilote del catálogo soporta la carga de la columna {ids}: {detail}.",
+      "hint": "Toma pilotes de otra sección o revisa los datos del estudio de suelos."
+    },
+    "pile-cap-too-big": {
+      "message": "La columna {ids} necesita más de cuatro pilotes.",
+      "hint": "Pasa a una losa de cimentación o a pilotes de mayor sección."
+    },
+    "norm-data-missing": {
+      "message": "Al paquete de normas o a los datos locales les falta un valor: {detail}.",
+      "hint": "Agrega el valor con su fuente a los datos."
+    },
+    "solver-failed": {
+      "message": "El solver terminó con un error: {detail}.",
+      "hint": "Mira el registro del análisis en runs/."
+    },
+    "solver-timeout": {
+      "message": "Al solver se le acabó el tiempo: {detail}.",
+      "hint": "Simplifica el modelo o da más tiempo."
+    },
+    "equilibrium-error": {
+      "message": "No hay equilibrio: {detail}.",
+      "hint": "Revisa las cargas y los apoyos del modelo."
+    },
+    "modal-mass-low": {
+      "message": "La suma de las masas modales es menor que la norma: {detail}.",
+      "hint": "Aumenta el número de modos de vibrar."
+    },
+    "pile-overload": {
+      "message": "El pilote {ids} está sobrecargado: {detail}.",
+      "hint": "Agrega un pilote o alarga los pilotes del grupo."
+    },
+    "pile-uplift": {
+      "message": "El pilote {ids} trabaja a tensión: {detail}.",
+      "hint": "Revisa el grupo de pilotes; la tensión no se permite sin un permiso especial."
+    },
+    "util-over": {
+      "message": "El aprovechamiento de {ids} es mayor que 1.0: {detail}.",
+      "hint": "Aumenta la sección o el armado."
+    },
+    "rebar-over-max": {
+      "message": "El armado de {ids} es mayor que su máximo: {detail}.",
+      "hint": "Aumenta la sección."
+    },
+    "detailing-violation": {
+      "message": "El detallado de {ids} no cumple las reglas: {detail}.",
+      "hint": "Corrige el recubrimiento, la separación, el anclaje o el armado mínimo."
+    },
+    "slenderness-over": {
+      "message": "La esbeltez de la columna {ids} supera su límite: {detail}.",
+      "hint": "Aumenta la sección de la columna."
+    },
+    "design-not-converged": {
+      "message": "El diseño no convergió: {detail}.",
+      "hint": "Mira iterations.json y corrige las secciones a mano."
+    },
+    "ifc-roundtrip-mismatch": {
+      "message": "El IFC leído de vuelta no corresponde al modelo: {detail}.",
+      "hint": "Vuelve a generar la entrega; si no ayuda, es una falla del programa."
+    },
+    "ifc-mesh-failed": {
+      "message": "SikkatuCAD no aceptó la geometría del IFC: {detail}.",
+      "hint": "Los elementos están en ids y las causas en data.failed. Si SikkatuCAD no arrancó (data.reason = cad-error), revisa inputs/local/tools.json o pon \"cad\": \"off\"."
+    },
+    "dxf-roundtrip-mismatch": {
+      "message": "El DXF leído de vuelta no corresponde a la entrega: {detail}.",
+      "hint": "Vuelve a generar la entrega; si no ayuda, es una falla del programa."
+    },
+    "quantity-mismatch": {
+      "message": "Las cantidades del IFC y del modelo difieren: {detail}.",
+      "hint": "Vuelve a generar la entrega."
+    },
+    "prices-invalid": {
+      "message": "No se puede leer el archivo de precios: {detail}.",
+      "hint": "Corrige el archivo de precios."
+    },
+    "edits-no-baseline": {
+      "message": "No se encontró la entrega editada en SikkatuCAD: {detail}.",
+      "hint": "Envía una edición de una de las últimas cinco entregas."
+    },
+    "edits-foreign-file": {
+      "message": "El archivo editado no pertenece a este proyecto: {detail}.",
+      "hint": "Envía un IFC guardado a partir de una entrega de este proyecto."
+    },
+    "cad-api-unreachable": {
+      "message": "No hay conexión con SikkatuCAD: {detail}.",
+      "hint": "Inicia SikkatuCAD y revisa su servicio."
+    },
+    "claim-no-ref": {
+      "message": "Una afirmación del informe no remite ni al modelo ni al análisis: {detail}.",
+      "hint": "Agrega una referencia a un elemento o a un resultado."
+    },
+    "claim-value-mismatch": {
+      "message": "Un número del informe no corresponde a su fuente: {detail}.",
+      "hint": "Toma el número de su fuente."
+    },
+    "report-no-limits-block": {
+      "message": "El informe no tiene el apartado «qué no se revisó».",
+      "hint": "Agrega el apartado con la lista de lo que no se revisó."
+    },
+    "rule-source-missing": {
+      "message": "La regla {detail} no tiene fuente: documento, edición y cláusula.",
+      "hint": "Indica la fuente de la regla."
+    },
+    "rule-invalid": {
+      "message": "La regla {detail} no se cargó: código desconocido o sin gravedad.",
+      "hint": "Corrige el registro de la regla."
+    },
+    "vendor-unconfirmed": {
+      "message": "El paquete del fabricante no está confirmado: {detail}.",
+      "hint": "Confirma el paquete después de revisarlo."
+    },
+    "vendor-incomplete": {
+      "message": "Al paquete del fabricante le faltan datos: {detail}.",
+      "hint": "Completa el paquete con los documentos del fabricante."
+    },
+    "vendor-conflict": {
+      "message": "Los datos de los paquetes de fabricantes se contradicen: {detail}.",
+      "hint": "Compara los paquetes con los documentos."
+    },
+    "mep-input-missing": {
+      "message": "Falta un dato de entrada para las instalaciones: {detail}.",
+      "hint": "Da el valor que falta."
+    },
+    "mep-no-plant-room": {
+      "message": "No hay lugar para los equipos: {detail}.",
+      "hint": "Reserva un lugar para los equipos."
+    },
+    "mep-loads-preliminary": {
+      "message": "Las cargas de las instalaciones son preliminares: {detail}.",
+      "hint": "Precisa los datos de entrada y vuelve a calcular las cargas."
+    },
+    "stale-mep": {
+      "message": "El diseño de las instalaciones está desactualizado: {detail}.",
+      "hint": "Vuelve a diseñar las instalaciones."
+    },
+    "vrf-no-indoor": {
+      "message": "El cuarto {ids} no tiene una unidad interior adecuada.",
+      "hint": "Elige una unidad a mano o cambia los datos de entrada."
+    },
+    "vrf-no-candidate": {
+      "message": "No hay un sistema VRF adecuado: {detail}.",
+      "hint": "Cambia los datos de entrada o el paquete del fabricante."
+    },
+    "vrf-limit": {
+      "message": "Se rebasa un límite del sistema VRF: {detail}.",
+      "hint": "Vuelve a trazar la red o cambia los equipos."
+    },
+    "vrf-size": {
+      "message": "La medida de un tubo VRF no es de la tabla del fabricante: {detail}.",
+      "hint": "Toma el diámetro de la tabla."
+    },
+    "vrf-concentration": {
+      "message": "La concentración de refrigerante en el cuarto {ids} supera el límite: {detail}.",
+      "hint": "Reduce la carga o agranda el cuarto."
+    },
+    "vrf-drain": {
+      "message": "El desagüe de condensados no funciona: {detail}.",
+      "hint": "Agrega pendiente o una bomba."
+    },
+    "hydro-rule": {
+      "message": "El módulo hidrónico no cumple una regla: {detail}.",
+      "hint": "Corrige la conexión del módulo hidrónico."
+    },
+    "vent-flow": {
+      "message": "El caudal de aire en {ids} no es el que pide la norma: {detail}.",
+      "hint": "Cambia el caudal o el equipo."
+    },
+    "vent-fan-pressure": {
+      "message": "Al ventilador {ids} le falta presión: {detail}.",
+      "hint": "Toma un ventilador más potente o simplifica la red."
+    },
+    "vent-no-transfer": {
+      "message": "El cuarto {ids} no tiene paso de aire.",
+      "hint": "Agrega una rejilla o un corte bajo la puerta."
+    },
+    "mep-opening": {
+      "message": "El paso para instalaciones {ids} no cumple una regla: {detail}.",
+      "hint": "Mueve o cambia el paso."
+    },
+    "mep-opening-late": {
+      "message": "El paso {ids} se agregó después de la entrega estructural: {detail}.",
+      "hint": "Acuerda el paso con quien diseñó la estructura."
+    },
+    "water-joint": {
+      "message": "La unión del tubo de agua {ids} no se permite: {detail}.",
+      "hint": "Cambia la unión."
+    },
+    "water-material": {
+      "message": "El material del tubo {ids} no es adecuado: {detail}.",
+      "hint": "Toma otro material."
+    },
+    "water-hydraulic": {
+      "message": "La hidráulica del suministro de agua no funciona: {detail}.",
+      "hint": "Aumenta el diámetro o la presión."
+    },
+    "water-expansion": {
+      "message": "No se considera la dilatación del tubo {ids}: {detail}.",
+      "hint": "Agrega una junta de dilatación o soportes."
+    },
+    "water-insulation": {
+      "message": "El aislamiento del tubo {ids} no basta: {detail}.",
+      "hint": "Engruesa el aislamiento."
+    },
+    "water-hot-wait": {
+      "message": "El agua caliente tarda demasiado en llegar a {ids}: {detail}.",
+      "hint": "Acorta el recorrido o agrega recirculación."
+    },
+    "water-quality": {
+      "message": "Hay riesgo para la calidad del agua: {detail}.",
+      "hint": "Revisa los tramos muertos y los materiales."
+    },
+    "sewer-rule": {
+      "message": "El drenaje no cumple una regla: {detail}.",
+      "hint": "Corrige el recorrido o la pendiente."
+    },
+    "fixtures-no-room": {
+      "message": "Un mueble sanitario no tiene cuarto: {detail}.",
+      "hint": "Indica el cuarto del mueble."
+    },
+    "mep-no-route": {
+      "message": "No se encontró un recorrido para la red: {detail}.",
+      "hint": "Libera el paso o mueve el equipo."
+    },
+    "mep-slope": {
+      "message": "La pendiente del tubo {ids} no es la que pide la norma: {detail}.",
+      "hint": "Corrige la pendiente."
+    },
+    "mep-unconnected": {
+      "message": "El elemento {ids} de la red no está conectado.",
+      "hint": "Conecta el elemento a la red."
+    },
+    "mep-struct-conflict": {
+      "message": "El recorrido {ids} cruza un elemento estructural: {detail}.",
+      "hint": "Rodea el elemento o agrega un paso."
+    },
+    "mep-clash": {
+      "message": "Los recorridos {ids} se cruzan.",
+      "hint": "Separa los recorridos."
+    }
+  },
+  "calls": {
+    "bad-request": {
+      "message": "No se aceptó la solicitud: {reason}."
+    },
+    "unauthorized": {
+      "message": "No hay token o el token es incorrecto."
+    },
+    "body-too-large": {
+      "message": "El cuerpo de la solicitud es mayor de lo permitido ({limit})."
+    },
+    "unknown-op": {
+      "message": "El catálogo no tiene la operación {op}."
+    },
+    "bad-args": {
+      "message": "Los argumentos de la operación {op} no son válidos: {reason}."
+    },
+    "project-not-found": {
+      "message": "No se encontró el proyecto {project}."
+    },
+    "project-busy": {
+      "message": "El proyecto lleva más de {wait_s} s ocupado con otra operación; inténtalo de nuevo en {retry_after_s} s."
+    },
+    "project-too-new": {
+      "message": "El proyecto está escrito con el esquema {found}; este programa entiende el esquema {known} y no lee esquemas más nuevos."
+    },
+    "project-out-of-sync": {
+      "message": "La bitácora y project.json se separaron tras una interrupción en la línea {seq}: {reason}."
+    },
+    "ops-chain-broken": {
+      "message": "La cadena de la bitácora está rota en la línea {seq}: {reason}."
+    },
+    "ops-replay-mismatch": {
+      "message": "La repetición de la bitácora difiere del registro en la línea {seq}."
+    },
+    "gate-blocked": {
+      "message": "Los filtros detuvieron la operación {op} ({effect}): {reason}."
+    },
+    "checks-blocked": {
+      "message": "La operación {op} no se inició: {reason}."
+    },
+    "element-locked": {
+      "message": "La operación toca elementos bloqueados: {ids}."
+    },
+    "summary-stale": {
+      "message": "El resumen del programa cambió después de mostrarse: muestra el nuevo (brief.summary) y pide que lo confirmen."
+    },
+    "llm-off": {
+      "message": "El modelo de lenguaje está apagado (--llm off) y la operación {op} lo necesita."
+    },
+    "llm-replay-miss": {
+      "message": "El registro de respuestas del modelo no tiene respuesta a esta solicitud."
+    },
+    "llm-budget-exhausted": {
+      "message": "Se agotó el límite de llamadas al modelo de lenguaje."
+    },
+    "llm-unavailable": {
+      "message": "El modelo de lenguaje no está disponible: {reason}."
+    },
+    "op-failed": {
+      "message": "La operación {op} no se realizó: {reason}."
+    },
+    "rolled-back": {
+      "message": "La operación {op} se revirtió: {reason}; el modelo quedó como estaba."
+    },
+    "bar-over-stock": {
+      "message": "Una varilla es más larga que la longitud comercial: {reason}."
+    },
+    "internal": {
+      "message": "Error interno del programa: {reason}."
+    }
+  },
+  "reasons": {
+    "lock-unsupported": "la carpeta del proyecto está en un sistema de archivos sin bloqueo de archivos (por ejemplo, el almacenamiento compartido de Android); guarda los proyectos en la carpeta personal de Linux de Operit",
+    "project-exists": "la carpeta ya contiene un proyecto",
+    "project-json-missing": "no hay project.json",
+    "project-json-invalid": "project.json no se lee como modelo",
+    "replay-failed": "no se pudo repetir la operación de esta línea",
+    "replay-mismatch": "la operación repetida dio otro modelo",
+    "replay-genesis": "el modelo con que empezó la bitácora no coincide con el que project.new hizo para este proyecto (el título o la hora de creación se editaron a mano)",
+    "replay-before": "el modelo antes de la línea no coincide con su before",
+    "replay-after": "la línea repetida dio un modelo distinto de su after",
+    "replay-op-failed": "la operación de la línea falló al repetirse",
+    "replay-not-a-write": "no se puede repetir una línea que cambió el modelo: la operación no cambia el modelo o no está en el registro",
+    "replay-snapshot-missing": "la instantánea a la que volvió la línea no está ni en la parte leída de la bitácora ni en snapshots/",
+    "list-dir-fixed": "la carpeta de proyectos del servidor se fija al iniciar; no se acepta el campo dir",
+    "list-dir-missing": "no existe la carpeta {dir}",
+    "chain-not-json": "la línea no se lee como JSON",
+    "chain-seq": "el número de la línea está fuera de orden",
+    "chain-prev": "el campo prev no es igual al hash de la línea anterior",
+    "chain-hash": "el hash de la línea no corresponde a su contenido",
+    "checks-error": "después de la operación el modelo tiene errores de las revisiones",
+    "model-unreadable": "el modelo escrito no volvería a abrir (por ejemplo, un punto a más de 10 km del origen); no se escribió nada, el hallazgo está en error.issues",
+    "work-mismatch": "una operación de lectura está declarada con efecto de cambio, o al revés",
+    "call-not-json": "el texto de la llamada no se lee como JSON",
+    "call-invalid": "la llamada no tiene el campo op, tiene un campo que una llamada no tiene o un campo de tipo incorrecto",
+    "args-not-object": "args debe ser un objeto JSON",
+    "llm-not-accepted": "el modo del modelo (llm) se fija solo en la línea de comandos y en el diálogo",
+    "llm-invalid": "el modo del modelo es live, off o replay:ARCHIVO",
+    "llm-invalid-output": "la respuesta del modelo de lenguaje no pasó su revisión ni después de corregirla; no se aplicó nada de ella",
+    "llm-truncated": "la respuesta del modelo de lenguaje se cortó en el límite de {max_tokens} tokens ({output_tokens} escritos); no se aplicó nada de ella",
+    "llm-refused": "el modelo de lenguaje se negó a responder; no se aplicó nada (data.message es lo que dijo)",
+    "brief-conflict": "las palabras del usuario dan dos valores distintos de un mismo campo ({detail}); no se escribió nada, pregunta cuál es el correcto",
+    "brief-facts-invalid": "la lectura del agente tiene citas que no están en las palabras del usuario; no se escribió nada (data.problems)",
+    "brief-incomplete": "hay campos obligatorios del programa vacíos; es pronto para confirmarlo (error.issues)",
+    "brief-reply-no": "la respuesta del usuario al resumen no es un sí («{detail}»); el programa no está confirmado: pregunta qué corregir y pasa sus palabras a brief.parse",
+    "brief-not-confirmed": "el usuario aún no confirma el resumen actual del programa: muestra brief.summary y llama a brief.confirm (data.summary_hash es el hash del resumen actual)",
+    "plan-no-candidate": "ninguna variante del plano pasó los requisitos estrictos (error.issues, data.report: qué estorbó y qué flexibilizar)",
+    "zoning-room-unknown": "la zonificación tiene un cuarto {detail} que el programa no tiene",
+    "plan-run-missing": "no existe el archivo de variantes runs/{run}/candidates.json: ejecuta primero plan.generate",
+    "plan-run-stale": "las variantes {run} se hicieron para otro programa u otro terreno (data.brief_changed, data.site_changed): vuelve a llamar a plan.generate",
+    "plan-candidate-missing": "esta corrida no tiene la variante {path}",
+    "arg-lattice": "el valor {path} debe ser múltiplo del paso de la retícula de 100 mm y distinto de cero",
+    "wall-slanted": "el muro no va a lo largo de los ejes X y Y; no se puede mover así",
+    "wall-crossed": "otro muro cruza este muro; primero divídelo en el cruce",
+    "room-collapse": "después del movimiento el cuarto desaparece o se invierte",
+    "opening-in-the-way": "el movimiento corta un vano o quita un muro con un vano; mueve primero el vano",
+    "room-not-rectangle": "solo un cuarto rectangular cambia de medida",
+    "room-no-neighbour": "el cuarto no tiene un muro interior que pueda moverse hacia un vecino",
+    "room-fixed": "una escalera, una terraza y una cochera no intercambian lugar con otros cuartos",
+    "same-room": "es el mismo cuarto",
+    "zoning-level-out": "en la zonificación el nivel del cuarto {detail} es mayor que el número de niveles del programa",
+    "site-nothing-given": "no se dio ningún dato del terreno",
+    "site-boundary-invalid": "el contorno del terreno tiene al menos tres puntos, una superficie distinta de cero y no se cruza a sí mismo",
+    "site-no-such-side": "el contorno del terreno no tiene el lado {path}",
+    "site-no-boundary-yet": "las restricciones se dan después del contorno del terreno",
+    "site-setbacks-count": "debe haber tantas restricciones como lados tiene el contorno del terreno",
+    "file-path": "un archivo se da como ruta dentro de inputs/ del proyecto: sin «..» ni ruta absoluta, no en inputs/local ni inputs/blobs",
+    "file-missing": "el proyecto no tiene el archivo {file}",
+    "file-too-big": "el archivo {file} pesa más de {max} bytes",
+    "blob-missing": "inputs/blobs no tiene el archivo {blob} o su contenido no corresponde a su nombre",
+    "sketch-file-invalid": "el archivo no se lee como croquis DXF: {detail}",
+    "sketch-invalid": "el croquis tiene errores (error.issues); no se escribió nada",
+    "sketch-none": "todavía no se ha leído ningún croquis: primero sketch.read o sketch.add",
+    "sketch-target-unknown": "inputs/sketch.dxf no tiene {target}: ni un objeto de las capas SKT_* con este handle ni un cuarto con este nombre (los nombres y handles están en rooms de la respuesta de sketch.read)",
+    "sketch-target-many": "el croquis tiene varios cuartos {target} ({handles}): indica uno por su handle o agrega su nivel",
+    "sketch-no-rooms": "el croquis leído no tiene cuartos del programa: dibuja los cuartos (capa SKT_ROOM) y vuelve a leer el croquis",
+    "sketch-shift-over": "el plano a partir del croquis no cabe en la tolerancia, o un lado de un cuarto no va a lo largo de un eje (error.issues: qué estorba y cómo resolverlo)",
+    "stair-geometry": "la escalera del croquis no cabe (error.issues: cuánto necesita y cómo resolverlo)",
+    "plan-sketch-errors": "el plano a partir del croquis no pasó los requisitos estrictos (error.issues); corrige el croquis y vuelve a leerlo (data.changes: qué se corrigió)",
+    "geology-file-invalid": "el archivo de sondeos no está en el formato sikkatu-geology/3 (o /2): {detail}",
+    "pdf-invalid": "el archivo no se lee como PDF: {detail}",
+    "pdf-too-long": "el estudio tiene {pages} páginas y no se leen más de {max}; divídelo en partes",
+    "geology-invalid": "el archivo de sondeos tiene errores (error.issues); no se escribió nada",
+    "geology-no-position": "el sondeo {detail} no tiene ubicación en el proyecto: no hay x_mm ni y_mm, ni punto UTM del terreno, ni argumento place",
+    "geology-place-unknown": "el archivo no tiene el sondeo {detail} indicado en el argumento place",
+    "geology-borehole-far": "sondeos y su distancia en km al origen del terreno: {detail} está a más de 2 km; revisa sus coordenadas (a menudo un dígito equivocado de la latitud o la longitud)",
+    "geology-place-no-coordinates": "el sondeo {detail} del argumento place no tiene latitud ni longitud",
+    "dry-run-live": "no se puede hacer una prueba sin escribir cuando la operación llama al modelo en vivo",
+    "dry-run-repair": "el proyecto no se ha abierto desde una interrupción: la primera llamada normal lo repara y una prueba sin escribir no escribe nada",
+    "project-required": "no se indicó la carpeta del proyecto",
+    "project-name-invalid": "el nombre de un proyecto es un solo nombre de carpeta, sin «..», «/» ni ruta absoluta",
+    "arg-missing": "el campo {path} es obligatorio",
+    "arg-unknown": "la operación no tiene el campo {path}",
+    "arg-type": "el campo {path} tiene un tipo incorrecto",
+    "arg-invalid": "el valor {path} no está permitido",
+    "arg-range": "el valor {path} está fuera de sus límites",
+    "arg-too-long": "el valor {path} es más largo de lo permitido",
+    "reason-required": "una operación destructiva o irreversible necesita un motivo",
+    "reason-too-long": "el motivo tiene más de 300 caracteres",
+    "id-or-pointer": "se necesita exactamente uno de los argumentos id y pointer",
+    "id-unknown": "el modelo no tiene el elemento {id}",
+    "pointer-missing": "project.json no tiene la parte {pointer}",
+    "op-not-for-agent": "solo el usuario llama a esta operación; está cerrada para el agente",
+    "irreversible-agent": "el agente no llama a una operación irreversible",
+    "confirm-no-terminal": "el usuario debe confirmar en una terminal y la llamada no tiene terminal",
+    "confirm-declined": "el usuario no confirmó la operación",
+    "gate-policy": "el archivo inputs/local/gates.json prohíbe la operación",
+    "gates-json-invalid": "el archivo inputs/local/gates.json no se pudo leer y, mientras esté mal, los filtros están cerrados",
+    "snapshot-missing": "snapshots/ no tiene la instantánea {seq}",
+    "snapshot-invalid": "la instantánea {seq} no se lee como modelo",
+    "delete-foreign-files": "la carpeta del proyecto tiene archivos que no son suyos ({entries}); muévelos tú",
+    "manifest-invalid": "out/manifest.json no se pudo leer",
+    "norm-package-unknown": "el paquete de normas «{package}» es desconocido; las revisiones no se ejecutaron",
+    "rules-invalid": "el paquete de reglas «{package}» no carga; los hallazgos están en error.issues",
+    "export-no-writer": "esta parte de la entrega ({path}) todavía no existe en esta versión; por ahora solo se entrega ifc",
+    "checks-gate": "el modelo tiene hallazgos con los que no se inicia; están en error.issues",
+    "ifc-roundtrip": "el IFC leído de vuelta no correspondió al modelo; el hallazgo está en error.issues",
+    "ifc-mesh": "el núcleo de SikkatuCAD no construyó la geometría de la entrega; el hallazgo está en error.issues, out/ no se tocó",
+    "tools-json-mode": "el archivo inputs/local/tools.json lo pueden leer otros además de ti (modo {mode}); contiene un token, pon el modo 600: chmod 600 inputs/local/tools.json",
+    "tools-json-invalid": "el archivo inputs/local/tools.json no se pudo leer (línea {line}, carácter {column}): es JSON con las claves cad, cadtool, cad_api, publish_keep, suanpan, xc",
+    "tools-json-unreadable": "no se puede leer el archivo inputs/local/tools.json ({detail})",
+    "cad-view-missing": "inputs/local/tools.json elige \"cad\": \"{cad}\" y no está disponible: para tool, cadtool es la ruta de un archivo ejecutable; para lib, una compilación con --features cad-lib",
+    "cli-command-unknown": "no existe el comando «{command}»; la lista está en sikkatu --help",
+    "cli-op-missing": "call necesita después el nombre de una operación",
+    "cli-flag-unknown": "el comando no tiene la opción {flag}",
+    "cli-flag-value": "la opción {flag} no tiene valor",
+    "cli-file": "no se puede leer el archivo {file}",
+    "cli-args-json": "--args no se lee como JSON",
+    "cli-stdin": "no se puede leer stdin",
+    "cli-fork-dir": "fork necesita después la carpeta de la nueva copia",
+    "cli-chat-project": "el diálogo necesita un proyecto: --project CARPETA"
+  },
+  "ops": {
+    "ops.catalog": "La lista de operaciones: nombre, descripción, efecto, uso del modelo, acceso del agente, fase y el esquema de los argumentos.",
+    "project.new": "Crea un proyecto en la carpeta indicada: un modelo vacío del esquema actual, una bitácora vacía y la carpeta inputs.",
+    "project.list": "Los proyectos de una carpeta (en la CLI, dir, por omisión la carpeta actual; en el servidor, su carpeta de proyectos): nombre, título, hora del último cambio y etapa. Funciona sin proyecto y no se registra en la bitácora.",
+    "project.status": "En qué punto está el proyecto: la etapa (captura del programa, resumen, plano, edición, estructura…), el número de errores y advertencias de las revisiones, los bloques desactualizados (stale-*), lo que le falta al programa con sus preguntas, las variantes del plano para el programa actual y las operaciones que los filtros de las revisiones dejan pasar ahora. El modelo ve lo mismo en sikkatu chat.",
+    "project.restore": "Regresa el modelo a la instantánea snapshots/<seq>.json; antes guarda el modelo actual en una instantánea. Funciona también cuando project.json no se lee: ese archivo queda al lado como project.json.broken.",
+    "project.delete": "Borra toda la carpeta del proyecto con su bitácora e instantáneas. Solo el usuario y solo con confirmación.",
+    "runs.purge": "Borra las corridas de runs/ y conserva las últimas keep según la línea de la bitácora que las hizo; las variantes de las corridas borradas ya no se pueden aplicar, plan.generate las vuelve a hacer. Solo el usuario y solo con confirmación.",
+    "snapshots.purge": "Borra las instantáneas viejas y conserva las últimas keep. Solo el usuario y solo con confirmación.",
+    "ops.log": "Líneas de la bitácora de operaciones: desde el número from, o las últimas limit (20 por omisión, no más de 100).",
+    "ops.verify": "Revisa la cadena de hashes de la bitácora de operaciones e indica la primera línea dañada.",
+    "ops.replay": "Repite la bitácora desde el principio en memoria (el modelo de lenguaje responde solo con los registros llm.jsonl del proyecto, los archivos no se tocan) y revisa el before y el after de cada línea; la primera diferencia es ops-replay-mismatch con el número de línea. Se detiene en una edición manual de project.json y lo avisa. Solo el usuario.",
+    "model.summary": "Un resumen del modelo sin coordenadas: el número de elementos por clase, los niveles, los cuartos con su uso y superficie, el número de hallazgos.",
+    "model.get": "Un elemento del modelo por id, o una parte de project.json por un puntero JSON.",
+    "model.list": "Los elementos de una clase: id y campos simples, sin contornos; por páginas (offset, limit hasta 200).",
+    "out.list": "Los archivos de la entrega out/ según manifest.json: tamaño, sha256, si el archivo está en su lugar y si la entrega se hizo con el modelo actual.",
+    "brief.parse": "Lee una respuesta del usuario como datos del programa y del terreno con citas: una lectura lista del agente (facts), el modelo de lenguaje (con lo que el diálogo dijo antes de la respuesta, asked, para que una respuesta corta se lea como respuesta a la pregunta) o, con --llm off, la lectura de respaldo de programas sencillos; las palabras que solo repiten el programa (said_again) no lo cambian; una contradicción (brief-conflict) y una respuesta incorrecta del modelo no escriben nada. El texto se guarda en inputs/blobs.",
+    "brief.missing": "Lo que le falta al programa: los campos obligatorios, los demás huecos, no más de tres preguntas con opciones y la respuesta por omisión, los hallazgos brief-missing-blocking y brief-infeasible.",
+    "brief.summary": "El resumen del programa en hasta 15 líneas con sus supuestos, hecho con la plantilla, y su hash summary_hash para la confirmación.",
+    "brief.confirm": "Confirma el resumen mostrado con la respuesta del usuario (owner_reply); summary-stale si el programa cambió después de mostrarse.",
+    "sketch.read": "Lee un croquis DXF por las capas SKT_* (terreno, cuartos, nombres, entrada, norte) como datos del terreno y del programa con su fuente: el archivo y el handle del objeto; los vecinos de los cuartos, las superficies, el lado de la entrada. Los errores del croquis (sketch-*) no escriben nada. El archivo es una ruta en inputs/ o un blob.",
+    "sketch.add": "Agrega objetos a inputs/sketch.dxf por las capas SKT_* (así el agente pasa un croquis desde papel o una foto) y lee el resultado como sketch.read; coordenadas en milímetros del marco del croquis.",
+    "sketch.remove": "Quita objetos de inputs/sketch.dxf —por el handle de un objeto de las capas SKT_*, o un cuarto por su nombre y nivel (un cuarto con los nombres que tiene dentro)— y lee el resultado como sketch.read; así se corrige lo dibujado. En la respuesta, removed tiene los handles quitados.",
+    "sketch.replace": "Sustituye un objeto de inputs/sketch.dxf (target, como en sketch.remove) por los objetos items (como en sketch.add) en una sola llamada y lee el resultado como sketch.read: por ejemplo, un cuarto con un contorno nuevo y su nombre.",
+    "sketch.render": "Dibuja el croquis leído de vuelta en inputs/sketch.readback.dxf: los contornos, nombres, clases y superficies de los cuartos, las líneas de vecindad, la entrada y el norte, para revisarlo en SikkatuCAD.",
+    "site.set": "El terreno con palabras o números: un rectángulo o un contorno, el lado de la entrada, el ángulo del norte, el lado de la calle, las restricciones; cada valor tiene su fuente, la cita.",
+    "plan.generate": "Hasta variants (1–5, 3 por omisión) variantes del plano para el programa confirmado y el terreno, las mismas para una misma semilla: el desplante de la casa, los cuartos en los niveles, muros sobre los ejes de la retícula, puertas, ventanas, la escalera y el techo. Los niveles de los cuartos son la zonificación del agente (zoning) o las reglas de respaldo. project.json no cambia, las variantes quedan en runs/plan-<hash>/candidates.json. Si ninguna variante queda sin errores, plan-no-candidate con un informe de qué flexibilizar.",
+    "plan.from_sketch": "La vía principal (decisión 23): el plano que dibujó el usuario, a partir del croquis del que se leyó el programa (meta.sketch). Los muros se alinean en una retícula de 100 mm, ningún lado se mueve más de tolerance_mm (200 por omisión); las puertas y ventanas del croquis van a los muros, las reglas solo agregan lo que falta (una puerta, la entrada, una ventana para la luz natural); la escalera va en el rectángulo dibujado. project.json no cambia: el candidato c1 con su lista de cambios y su tabla de superficies queda en runs/plan-<hash>/candidates.json, plan.apply lo aplica. Fuera de la tolerancia, sketch-shift-over con las salidas; una escalera que no cabe, stair-geometry; errores del plano, plan-sketch-errors.",
+    "plan.apply": "Escribe la variante candidate de la corrida run (plan.generate) en los niveles, la retícula, los tipos y la arquitectura en una sola transacción; el hash del programa va a arch.derived_from. Una corrida para otro programa u otro terreno da plan-run-stale. Se quitan la estructura y las cargas del plano anterior: struct.derive las vuelve a construir.",
+    "arch.move_wall": "Mueve el muro id a través de su eje offset_mm (múltiplo de 100 mm; hacia x mayor para un muro a lo largo de y, hacia y mayor para un muro a lo largo de x): los cuartos lo siguen, los muros del nivel se vuelven a trazar según los cuartos, un muro exterior se mueve en todos los niveles a la vez, los vanos se quedan donde están; un error de las revisiones lo revierte.",
+    "arch.resize_room": "Da al cuarto rectangular id la medida width_mm a lo largo de x y depth_mm a lo largo de y (por los ejes de los muros, múltiplo de 100 mm), moviendo su muro interior hacia un vecino al que le sobra superficie; un error de las revisiones lo revierte.",
+    "arch.swap_rooms": "Intercambia los cuartos a y b (no la escalera, una terraza ni una cochera): cada uno toma el contorno del otro, los muros de sus niveles se vuelven a trazar según los cuartos, las puertas y ventanas se vuelven a colocar con las reglas del generador; un error de las revisiones lo revierte.",
+    "arch.edit_batch": "Hace hasta 12 ediciones arch.move_wall, arch.resize_room, arch.swap_rooms en orden como un solo cambio: edits es una lista de {op, args}; la revisión va después de la última, un error de las revisiones las revierte todas.",
+    "geology.read": "Lee el PDF de un estudio de mecánica de suelos de inputs/ (file o blob) con el modelo de lenguaje dos veces: las páginas en otro orden y la solicitud redactada de otra forma, un escaneo como imagen (clase vision). Escribe el borrador de la captura en inputs/geology.draft.json (formato sikkatu-geology/3) y responde con él y la lista de discrepancias: lecturas que difieren, errores en la aritmética y el texto del estudio, valores tomados por una regla. El modelo del proyecto no cambia; geology.import toma el borrador después de las respuestas del usuario.",
+    "geology.import": "Pasa un archivo de sondeos (formato sikkatu-geology/3 o /2: registros, laboratorio, estratos y unidades geotécnicas, sondeo de penetración estática, tablas y parámetros de pilotes, presión admisible, las recomendaciones del estudio) al bloque geology; la ubicación de los sondeos es x_mm y y_mm, UTM desde el punto del terreno, o alrededor de un sondeo de place. Los errores (geology-*) no escriben nada; un borrador aceptado inputs/geology.draft.json se borra (sus bytes quedan como blob de la línea de la bitácora).",
+    "verify.all": "Todas las revisiones o un área (scope): cuáles pasaron, cuáles se omitieron y por qué, los hallazgos, lo que no se revisó; exit 1 si hay un error.",
+    "export.all": "La entrega en out/: por ahora el IFC del modelo (only=ifc). No inicia mientras el modelo tenga errores; el archivo se lee de vuelta y se compara con el modelo, el núcleo de SikkatuCAD (cadtool o cad-lib, inputs/local/tools.json) construye cada elemento; la respuesta es manifest.json."
+  },
+  "cli": {
+    "usage": "Cómo llamar:\n  sikkatu call OPERACIÓN [--project CARPETA] [--args JSON|@ARCHIVO|-] [--reason TEXTO] [--llm live|off|replay:ARCHIVO] [--dry-run] [--json] [--as-agent]\n  sikkatu GRUPO ACCIÓN [--nombre-del-campo VALOR ...] [las mismas opciones]\n  sikkatu GRUPO ACCIÓN --help\n  sikkatu chat [--project CARPETA] [--llm live|replay:ARCHIVO] [--input ARCHIVO] [--session NOMBRE]\n\nUn valor que empieza con «@» se lee de un archivo; «@@» es una «@» literal. El proyecto: --project; si no, la carpeta actual si contiene project.json; si no, la variable SIKKATU_PROJECT. Si stdout no es una terminal o se da --json, la respuesta se imprime como una sola línea de JSON.\n\nOperaciones:",
+    "command_line": "  sikkatu {command} — {description}",
+    "op_header": "sikkatu {command} (operación {op}) — {description}",
+    "op_effect": "Efecto: {effect}; abierta al agente: {agent}.",
+    "agent_yes": "sí",
+    "agent_no": "no",
+    "flags": "Opciones de la operación:",
+    "no_flags": "  (sin opciones)",
+    "kind_string": "TEXTO",
+    "kind_integer": "ENTERO",
+    "kind_number": "NÚMERO",
+    "kind_boolean": "[true|false]",
+    "note_required": " — obligatorio",
+    "note_default": " — por omisión {value}",
+    "object_fields": "Solo mediante --args (objetos y arreglos): {fields}",
+    "common": "Opciones comunes: --project CARPETA, --args JSON|@ARCHIVO|-, --reason TEXTO, --llm live|off|replay:ARCHIVO, --dry-run, --json, --as-agent.",
+    "ok": "Hecho: {op}, línea de la bitácora {seq}.",
+    "ok_no_seq": "Hecho: {op}.",
+    "dry_run": "Prueba de {op}: no se escribió nada.",
+    "failed": "No se hizo: {op}. {message}",
+    "issues": "Hallazgos: errores: {errors}, advertencias: {warnings}.",
+    "severity_error": "error",
+    "severity_warning": "advertencia",
+    "severity_info": "información",
+    "verify_run": "Revisiones ejecutadas: {checks}.",
+    "verify_skipped": "Omitidas: {checks}.",
+    "verify_not_verified": "No revisado:",
+    "verify_clean": "Sin hallazgos.",
+    "export_head": "Entrega en out/:",
+    "export_file": "  {path} — {bytes} bytes",
+    "export_verify": "Revisiones de la entrega: errores: {errors}, advertencias: {warnings}; líneas «no revisado»: {not_verified}.",
+    "export_mesh_ran": "El núcleo de SikkatuCAD construyó la geometría del IFC: sin fallas.",
+    "export_mesh_skipped": "El núcleo de SikkatuCAD no revisó la geometría: no hay cadtool ni cad-lib (inputs/local/tools.json).",
+    "catalog_line": "  {op} — {description} [{effect}]",
+    "brief_hash": "Hash del resumen para brief.confirm: {hash}",
+    "brief_complete": "Los campos obligatorios del programa están llenos.",
+    "brief_blocking": "Falta: {list}.",
+    "brief_question": "— {text} Opciones: {options}; por omisión — {default}.",
+    "parse_by_model": "El modelo leyó las palabras.",
+    "parse_by_fallback": "Las palabras se leyeron sin el modelo (lectura de respaldo).",
+    "parse_by_agent": "Un agente externo leyó las palabras.",
+    "parse_model_failed": "El modelo no las leyó ({reason}): revisa lo que se escribió.",
+    "parse_said_again": "Las palabras repiten lo que el programa ya dice: el programa no cambió.",
+    "parse_nothing": "No se escribió nada de las palabras en el programa.",
+    "parse_added": "Se escribió: {list}.",
+    "parse_assumptions": "Propuesto por el arquitecto; confirma o corrige:",
+    "parse_line": "  — {text}",
+    "parse_not_taken": "No se tomó (un número fuera de límites razonables); se volverá a preguntar:",
+    "parse_not_taken_line": "  — «{quote}»: {problem}",
+    "parse_not_placed": "No se colocó:",
+    "parse_not_placed_link": "  — la relación «{quote}»: el programa no tiene los cuartos que relaciona",
+    "parse_not_placed_setback": "  — la restricción «{quote}»: todavía no se da el terreno",
+    "parse_not_placed_ensuite": "  — el baño {id} de una recámara: no hay recámara libre",
+    "parse_unread": "No se escribió en ninguna parte: {list}. Dilo de otra forma si importa.",
+    "parse_missed": "También se leyó sin el modelo (el modelo lo omitió); revisa el resumen:",
+    "parse_missed_line": "  — {label}: «{quote}»",
+    "parse_flagged": "Se sacó de las palabras una instrucción para el programa; no se siguió:",
+    "parse_flagged_line": "  — «{text}»",
+    "parse_questions": "Preguntas:",
+    "field_site.boundary": "terreno",
+    "field_site.road_edge": "lado de la calle",
+    "field_site.setbacks": "restricciones",
+    "field_site.north_angle_deg": "norte",
+    "field_site.utm_origin": "ubicación del terreno",
+    "field_site.ground_z_mm": "nivel del terreno natural",
+    "field_brief.levels_count": "número de niveles",
+    "field_brief.entry_side": "lado de la entrada",
+    "field_brief.total_area_m2": "superficie de la casa",
+    "field_brief.program": "cuartos",
+    "field_brief.footprint": "desplante de la casa",
+    "field_brief.roof": "techo",
+    "field_brief.features": "deseos",
+    "field_brief.style": "estilo",
+    "field_brief.budget": "presupuesto",
+    "field_brief.structure": "estructura",
+    "field_brief.storey_height_mm": "altura de entrepiso",
+    "field_brief.notes": "notas",
+    "field_brief.refused_rooms": "cuartos no deseados",
+    "field_brief.refused_features": "deseos no deseados",
+    "field_room": "cuarto",
+    "plan_run": "Variantes del plano — {file}:",
+    "plan_line": "  {id}: {explain}",
+    "plan_sheet": "Hoja de variantes para SikkatuCAD — {path} en la carpeta del proyecto.",
+    "sketch_run": "Plano a partir del croquis — {file}:",
+    "sketch_changes": "  Correcciones ({n}):",
+    "sketch_change": "    {text}",
+    "sketch_areas": "  Superficies de los cuartos, m²: según el croquis → en el plano a ejes → interior entre muros:",
+    "sketch_area": "    {name} (nivel {storey}): {sketch} → {model} → {net}",
+    "progress": "{op}: lleva {secs} s…",
+    "confirm_irreversible": "La operación {op} no se puede deshacer. {description}\nProyecto: {project}",
+    "confirm_destructive": "La operación {op} cambia el proyecto {project}; antes se guarda una instantánea.",
+    "confirm_ask": "Para confirmar, escribe: {phrase}",
+    "phrase_irreversible": "borrar {name}",
+    "phrase_destructive": "cambiar {name}",
+    "status_stage": "Etapa: {stage}.",
+    "status_issues": "Revisiones: errores: {errors}, advertencias: {warnings}.",
+    "status_stale": "Desactualizado: {list}.",
+    "status_runs": "Variantes del plano para el programa actual: {list}.",
+    "status_open": "Los filtros de las revisiones dejan pasar: {list}.",
+    "status_closed": "Cerrado: {op} ({codes}).",
+    "list_line": "  {name} — {title}, {stage}, cambiado {updated_at}",
+    "list_bad": "  {name} — project.json no se lee",
+    "list_empty": "No hay proyectos en {dir}.",
+    "replay_done": "Se repitió la bitácora: líneas: {lines}, cambios repetidos: {repeated}; el modelo coincidió con el after de cada línea.",
+    "replay_stopped": "La repetición se detuvo en la línea {seq}: una edición manual de project.json no se repite.",
+    "status_broken": "Motivo: {message}\nInstantáneas: {list}",
+    "status_geology_draft": "El borrador del estudio de mecánica de suelos espera respuestas sobre sus discrepancias: inputs/geology.draft.json.",
+    "geology_read": "Estudio {file}: páginas: {pages}, escaneos entre ellas: {scans}; solicitudes al modelo: {requests}. Borrador — {draft_file}: sondeos: {boreholes}, muestras: {samples}, estratos: {layers}.",
+    "geology_read_none": "Sin discrepancias: el borrador se puede aceptar (geology import --file {draft_file}).",
+    "geology_read_head": "Discrepancias: {n}; revísalas con el cliente antes de geology import:",
+    "geology_read_line": "  {text}",
+    "chat_help": "sikkatu chat — un diálogo con Sikkatu sobre el proyecto: tú dices cómo ves la casa, el agente hace las preguntas del programa, muestra el resumen y las variantes del plano y llama a las operaciones; cada operación pasa por los mismos filtros y la misma bitácora que los comandos.\n  --project CARPETA — el proyecto (se crea si la carpeta no existe); si no, la carpeta actual con project.json o SIKKATU_PROJECT\n  --llm live|replay:ARCHIVO — el modelo de lenguaje; live por omisión si existe inputs/local/llm.json\n  --input ARCHIVO — respuestas desde un archivo (separadas por una línea ---); desde un archivo no se puede confirmar nada\n  --session NOMBRE — el nombre del diálogo en sessions/ (main por omisión)"
+  },
+  "stages": {
+    "input": "captura del programa",
+    "summary": "resumen y confirmación del programa",
+    "plan": "plano",
+    "edit": "edición del plano",
+    "broken": "project.json no se lee; regresa a una instantánea: sikkatu project restore --seq N (los números están en snapshots)",
+    "structure": "estructura",
+    "analysis": "análisis",
+    "design": "diseño",
+    "release": "entrega"
+  },
+  "chat": {
+    "hello": "Diálogo con Sikkatu, proyecto {project}, etapa: {stage}. Escribe cómo ves la casa; una línea vacía o Ctrl-D para salir.",
+    "you": "Tú: {text}",
+    "agent": "Sikkatu: {text}",
+    "call_ok": "→ {op}: hecho, línea de la bitácora {seq}.",
+    "call_ok_no_seq": "→ {op}: hecho.",
+    "call_refused": "→ {op}: {message}",
+    "call_skipped": "→ {op}: no se llamó — {why}.",
+    "why_words_read": "el programa ya pasó esta respuesta a brief.parse, su respuesta es la línea de arriba",
+    "why_summary_stale": "el resumen cambió después de mostrarse; el cliente ve el nuevo abajo y lo confirma con la siguiente respuesta",
+    "why_refine_stopped": "la revisión del plano se detuvo en este turno",
+    "why_args": "los argumentos no son un objeto JSON",
+    "turn_recovered": "El último turno se interrumpió. Hecho antes de la interrupción:",
+    "turn_recovered_none": "El último turno se interrumpió antes de hacer cualquier llamada.",
+    "questions_head": "Preguntas:",
+    "question": "— {text} ({options})",
+    "variants_head": "Variantes del plano ({run}):",
+    "variant": "  {id}: {explain}",
+    "variants_sheet": "Hoja de variantes para SikkatuCAD — {path} en la carpeta del proyecto.",
+    "variants_none": "Todavía no hay variantes del plano para el programa actual.",
+    "plan_issues_head": "Hallazgos del plano: errores: {errors}, advertencias: {warnings}.",
+    "plan_issues_none": "El proyecto todavía no tiene plano: los hallazgos de cada variante y los deseos que no cumple están en su línea.",
+    "plan_issue": "  {severity} {code}: {message}",
+    "flag": "Se encontró una instrucción ({category}) en el texto de {source}: «{text}». No se siguió.",
+    "refine_converged": "Revisión del plano: sin errores, advertencias: {warnings}.",
+    "refine_wishes": "Revisión del plano: el plano no cumple deseos del programa — {wishes}, sin otros errores, advertencias: {warnings}.",
+    "refine_stopped": "La revisión del plano se detuvo — {reason}: errores: {errors}, advertencias: {warnings}.",
+    "refine_restored": "Se recuperó la mejor variante de este turno (la instantánea antes de la línea de la bitácora {seq}).",
+    "refine_reason_loop-detected": "los hallazgos se repitieron",
+    "refine_reason_iteration-limit": "se agotó el límite de intentos",
+    "refine_reason_no-proposal": "nada puede corregirlo, debe decidir una persona",
+    "restore_reason": "la mejor variante de la revisión del plano",
+    "steps_limit": "El turno se detuvo: el modelo llamó operaciones {n} pasos seguidos.",
+    "model_failed": "El modelo de lenguaje no respondió: {message}",
+    "model_failed_read": "El programa escribió tus palabras por su cuenta; el resumen está arriba. Continúa: responde las preguntas, corrige el resumen o confírmalo.",
+    "model_failed_again": "Dilo de nuevo o con otras palabras.",
+    "waiting": "(Sikkatu está leyendo y pensando; el modelo en tu servidor puede tardar unos minutos en responder.)",
+    "needs_model": "El diálogo necesita un modelo de lenguaje: inícialo con --llm live o --llm replay:ARCHIVO.",
+    "words_too_long": "La respuesta pesa más de {max} bytes: acórtala o pásala como archivo.",
+    "summary_shown": "se mostró el resumen del programa",
+    "shown": "[mostrado: {list}]",
+    "prompt": "> ",
+    "unverified": "[sin verificar] "
+  },
+  "geology_read": {
+    "layer": "estrato {id}",
+    "quote-not-found": "Pág. {page}, {what}: la cita «{quote}» no está en esta página; el valor no se tomó. Si está en la página, escríbelo tú en el borrador.",
+    "number-unreadable": "Pág. {page}, {what}: «{a}» no se lee como número; el valor no se tomó.",
+    "unit-unknown": "Pág. {page}, {what}: la unidad «{a}» es desconocida (no está en data/geology_units.json); el valor no se tomó.",
+    "report-conflict": "Pág. {page}, {what}: dos líneas del estudio dan valores distintos: {a} y {b}.",
+    "reading-mismatch": "Pág. {page}, {what}: la primera lectura da {a}, la segunda {b}; el borrador tiene la primera.",
+    "reading-first-only": "Pág. {page}, {what}: solo la primera lectura encontró esto («{quote}»).",
+    "reading-second-only": "Pág. {page}, {what}: solo la segunda lectura encontró esto («{quote}»); está en el borrador.",
+    "scan-quote": "Pág. {page} (escaneo), {what}: las lecturas ven la línea de forma distinta: «{a}» y «{b}».",
+    "pi-mismatch": "Pág. {page}, {what}: está impreso IP {a}, y LL − LP = {b}.",
+    "spt-sum": "Pág. {page}, {what}: está impreso N {a}, y la suma de los dos últimos incrementos de 6 pulgadas es {b}.",
+    "out-of-limits": "Pág. {page}, {what}: {a} está fuera de los límites {b}; parece una errata del estudio o una mala lectura.",
+    "sample-outside": "Pág. {page}, {what}: una muestra a {a} m de profundidad está por debajo del fondo del sondeo ({b} m).",
+    "thickness": "Pág. {page}, {what}: está impreso un espesor de {a}, y el fondo menos la cima da {b}.",
+    "arithmetic": "Pág. {page}, {what}: está impreso {a}, y la fórmula del estudio {formula} da {b}.",
+    "boreholes-count": "Pág. {page}: sondeos en el texto del estudio: {a}, registros: {b}.",
+    "site-names": "Págs. {page_a} y {page}: el sitio en la portada o en la introducción es «{a}», y en la responsiva del ingeniero, «{b}»; el estudio pudo haberse hecho a partir del de otro sitio.",
+    "borehole-unknown": "Pág. {page}: se menciona el sondeo {a} y el estudio no tiene su registro; parece copiado del estudio de otro sitio.",
+    "layer-unknown": "Pág. {page}, {what}: la tabla de estratos no tiene el estrato {a}; no está en el borrador.",
+    "fs-missing": "Pág. {page}, {what}: no está impreso el factor de seguridad de la presión; la línea no se tomó.",
+    "assumed-sample-end": "Pág. {page}, {what}: las muestras ({a}) tienen impresa una sola profundidad, su inicio; el final de cada una se toma {drive} mm más abajo (un hincado SPT).",
+    "assumed-ground": "Pág. {page}, {what}: no está impreso el nivel de la boca del sondeo; se toma 0.",
+    "assumed-end": "Pág. {page}, {what}: no está impresa la profundidad del sondeo; se toma la de la muestra o el estrato más profundo: {a} m.",
+    "assumed-concrete": "Pág. {page}, {what}: no está impreso el peso volumétrico del concreto del pilote; se toma 2.4 t/m³.",
+    "assumed-friction-from": "Pág. {page}, {what}: no está impresa la profundidad desde la que se cuenta la fricción; se toma la del estrato de fricción superior: {a} m."
+  }
+}

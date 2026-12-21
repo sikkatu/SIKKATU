@@ -494,7 +494,10 @@ fn roofs(p: &Project, out: &mut Vec<Issue>) {
         out.push(Issue::new(
             Code::RoofMisplaced,
             ids.clone(),
-            &[("id", ids.join(", ")), ("detail", detail)],
+            &[
+                ("id", ids.join(sikkatu_model::lang::list_sep())),
+                ("detail", detail),
+            ],
         ));
     }
     // Each roof rests no lower than the top of the walls, at the corners of the rooms

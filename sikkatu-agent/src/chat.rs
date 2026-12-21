@@ -648,7 +648,7 @@ impl<'a> Chat<'a> {
                         "question",
                         &[
                             ("text", q["text"].as_str().unwrap_or("")),
-                            ("options", &options.join(", ")),
+                            ("options", &options.join(sikkatu_model::lang::list_sep())),
                         ],
                     ));
                 }
@@ -752,7 +752,10 @@ impl<'a> Chat<'a> {
         }
         let n = self.session.next();
         let history = self.session.history(HISTORY, &|shown: &[String]| {
-            text("shown", &[("list", &shown.join(", "))])
+            text(
+                "shown",
+                &[("list", &shown.join(sikkatu_model::lang::list_sep()))],
+            )
         });
         let shown_before = self.session.shown_summary().map(str::to_string);
         let asked = last_told(&self.session);

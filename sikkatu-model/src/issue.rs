@@ -305,7 +305,7 @@ pub fn templates() -> &'static BTreeMap<String, Template> {
 }
 
 fn render(template: &str, ids: &[String], params: &[(&str, String)]) -> String {
-    let mut s = template.replace("{ids}", &ids.join(", "));
+    let mut s = template.replace("{ids}", &ids.join(crate::lang::list_sep()));
     s = s.replace("{id}", ids.first().map_or("", String::as_str));
     for (k, v) in params {
         s = s.replace(&format!("{{{k}}}"), v);

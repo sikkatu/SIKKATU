@@ -1,0 +1,381 @@
+{
+  "note": "The texts of data/texts_en.json in Chinese (Simplified, China) (PR 3.17, second part): the same keys and placeholders.",
+  "units": {
+    "mm": "毫米",
+    "m": "米",
+    "m2": "平方米"
+  },
+  "list_separator": "、",
+  "brief_check": {
+    "area": "房屋面积为 {have} 平方米，要求 {want} 平方米（容差 ±{pct}%）",
+    "area_hint": "在需求中增加房间或加大房间，或给出另一个房屋面积。",
+    "dark": "房间 {name} 有窗：{openings}",
+    "dark_hint": "去掉该房间外墙上的窗，或修改这项要求。",
+    "to_floor": "房间 {name} 没有落地窗{where}",
+    "to_floor_hint": "把该房间的一扇窗降到地面。",
+    "facade": "房间 {name} 没有朝向{want}的窗",
+    "facade_hint": "把房间靠到这一立面，或在朝向它的外墙上加一扇窗。",
+    "sides": "房间 {name} 的窗在这些方向：{have}，需要 {want}",
+    "sides_hint": "把房间放在房屋的转角，或在另一侧的外墙上加一扇窗。",
+    "share": "房间 {name} 在您所说墙面长度上的玻璃占 {have}%，需要 {want}%",
+    "share_hint": "加宽该房间在这些墙上的窗。",
+    "where": "（朝向{want}）",
+    "single_storey": "房间 {name} 不能挑空：房屋只有一层",
+    "covered": "上层楼板覆盖在房间 {name} 之上：开敞面积为 {pct}%，至少需要 {need}%",
+    "railing": "房间 {name} 上方的回廊没有至少 {need} 毫米高的栏杆：{spaces}",
+    "double_hint": "在房间上方的楼板留出洞口，并沿回廊设置至少 0.9 米高的栏杆。",
+    "passage": "房间 {a} 和 {b} 之间没有门或通道",
+    "passage_hint": "在它们的共用墙上开门；如果没有共用墙，把两个房间挪到一起。",
+    "living": "平面中没有客厅",
+    "living_quote": "客厅（未被拒绝）",
+    "living_hint": "增加客厅，或在需求中拒绝它。",
+    "explain": "未满足需求中的愿望：{n} 项——{what}。",
+    "times": "{what}（{n}）",
+    "levels": "平面层数：{have}",
+    "entry": "入口朝向{have}",
+    "storey_height": "层高 {have} 毫米",
+    "roof": "平面的屋顶不同：生成器暂不能生成双坡和四坡屋顶",
+    "footprint": "房屋占地大于给定值",
+    "refused": "平面中有这类房间",
+    "unchecked": "程序未检查：{what}。",
+    "more": "，另有 {n} 项",
+    "what": {
+      "area": "房屋面积",
+      "dark": "无窗",
+      "to_floor": "落地窗",
+      "facade": "立面上的窗",
+      "sides": "多个方向的窗",
+      "share": "玻璃占比",
+      "double_height": "挑空",
+      "passage": "房间之间的通道",
+      "living": "客厅",
+      "levels": "层数",
+      "entry": "入口方向",
+      "storey_height": "层高",
+      "roof": "屋顶",
+      "footprint": "房屋占地",
+      "refused": "不需要的房间",
+      "room_area": "房间面积",
+      "note": "备注",
+      "feature": "愿望",
+      "refused_feature": "拒绝",
+      "style": "风格",
+      "budget": "预算",
+      "structure": "结构"
+    },
+    "facades": {
+      "N": "北立面",
+      "E": "东立面",
+      "S": "南立面",
+      "W": "西立面",
+      "front": "入口立面",
+      "back": "背立面"
+    }
+  },
+  "brief_defaults": {
+    "texts": {
+      "setback": "房屋距地块边界的退让为 {mm} 毫米：您没有说明，这是默认值。",
+      "bathrooms": "卫生间：{n} 个，每 {per} 间卧室一个，直到您说明为止。",
+      "bathrooms_reason": "默认卫生间：每两间卧室一个，至少一个"
+    },
+    "labels": {
+      "site.boundary": "地块尺寸或轮廓",
+      "entry_side": "入口方向",
+      "levels_count": "层数",
+      "bedrooms": "卧室数量",
+      "total_area_m2": "房屋面积或最大建筑占地",
+      "footprint": "最大建筑占地",
+      "roof": "屋顶类型",
+      "budget": "预算"
+    },
+    "questions": {
+      "levels_count": {
+        "text": "房屋有几层？",
+        "options": [
+          {
+            "label": "一层",
+            "value": 1
+          },
+          {
+            "label": "两层",
+            "value": 2
+          },
+          {
+            "label": "三层",
+            "value": 3
+          }
+        ],
+        "default": 0
+      },
+      "bedrooms": {
+        "text": "几间卧室？",
+        "options": [
+          {
+            "label": "一间",
+            "value": 1
+          },
+          {
+            "label": "两间",
+            "value": 2
+          },
+          {
+            "label": "三间",
+            "value": 3
+          },
+          {
+            "label": "四间",
+            "value": 4
+          }
+        ],
+        "default": 1
+      },
+      "total_area_m2": {
+        "text": "房屋各层合计有多大？",
+        "options": [
+          {
+            "label": "约 80 平方米",
+            "value": 80
+          },
+          {
+            "label": "约 120 平方米",
+            "value": 120
+          },
+          {
+            "label": "约 160 平方米",
+            "value": 160
+          },
+          {
+            "label": "约 200 平方米",
+            "value": 200
+          }
+        ],
+        "default": 1
+      },
+      "site.boundary": {
+        "text": "地块有多大（沿道路的宽度乘进深）？",
+        "options": [
+          {
+            "label": "15 乘 20 米",
+            "value": {
+              "width_m": 15,
+              "depth_m": 20
+            }
+          },
+          {
+            "label": "20 乘 30 米",
+            "value": {
+              "width_m": 20,
+              "depth_m": 30
+            }
+          },
+          {
+            "label": "25 乘 40 米",
+            "value": {
+              "width_m": 25,
+              "depth_m": 40
+            }
+          }
+        ],
+        "default": 1
+      },
+      "entry_side": {
+        "text": "道路和入口在地块的哪一侧？",
+        "options": [
+          {
+            "label": "北",
+            "value": "N"
+          },
+          {
+            "label": "东",
+            "value": "E"
+          },
+          {
+            "label": "南",
+            "value": "S"
+          },
+          {
+            "label": "西",
+            "value": "W"
+          }
+        ],
+        "default": 2
+      }
+    }
+  },
+  "house_program": {
+    "living_reason": "这是常规做法：客厅是全家共用的房间",
+    "living": "客厅：这是常规做法，客厅是全家共用的房间。如果不需要，可以拒绝。",
+    "rooms_reason": "这种面积的房屋通常都有",
+    "rooms": "约 {total} 平方米的房屋会加上：{list}——这种面积的房屋通常都有。请修改或拒绝。",
+    "room": "{name} {area} 平方米",
+    "short": "房间连同通道约占 {total} 平方米中的 {have} 平方米。其余约 {gap} 平方米用来做什么？",
+    "short_label": "其余约 {gap} 平方米用来做什么",
+    "short_line": "面积：房间连同通道约占 {total} 平方米中的 {have} 平方米。",
+    "rest": "{total} 平方米中其余约 {gap} 平方米用于更宽敞的房间：平面会把房间放大到房屋面积。如果您另有想法，请说明这部分面积用来做什么。",
+    "option_area": "{label}——约 {area} 平方米",
+    "short_options": [
+      {
+        "label": "客房",
+        "value": {
+          "kind": "bedroom",
+          "name": "客房"
+        }
+      },
+      {
+        "label": "健身房",
+        "value": {
+          "kind": "other",
+          "name": "健身房"
+        }
+      },
+      {
+        "label": "室内游泳池",
+        "value": {
+          "kind": "other",
+          "name": "游泳池"
+        }
+      },
+      {
+        "label": "更大的房间",
+        "value": {
+          "larger": true
+        }
+      }
+    ],
+    "over": "房间连同通道的最小面积合计约 {least} 平方米，超过 {total} 平方米。要扩大房屋，还是缩小房间？",
+    "over_label": "房间放不进 {total} 平方米",
+    "over_line": "面积：房间连同通道至少占 {least} 平方米，而房屋为 {total} 平方米。",
+    "over_options": [
+      {
+        "label": "扩大房屋",
+        "value": {
+          "total_area_m2": "larger"
+        }
+      },
+      {
+        "label": "缩小房间",
+        "value": {
+          "rooms": "smaller"
+        }
+      }
+    ]
+  },
+  "sketch": {
+    "no_label": "无名称",
+    "area": "{area} 平方米",
+    "unknown": "?",
+    "unused": "图层 {layer} 上的 {type}（{handle}）",
+    "more": "，另有 {n} 个",
+    "room": "“{name}”（{handle}）",
+    "room_bare": "{handle}，约 {area} 平方米",
+    "plot": "地块（{handle}）",
+    "room_of": "房间 {room}",
+    "stair": "楼梯（{handle}）",
+    "plot_side": "地块为 {w} × {h} 毫米",
+    "room_side": "一般房间的长边为 {side} 毫米",
+    "extent": "SKT 图层上的对象范围为 {side} 毫米",
+    "suggest": " 图纸似乎使用“{units}”。",
+    "target": "“{room}”",
+    "target_storey": "{storey} 层的“{room}”",
+    "origin": "x {x} 米，y {y} 米",
+    "units": {
+      "0": "无单位，按毫米读取",
+      "1": "英寸",
+      "2": "英尺",
+      "4": "毫米",
+      "5": "厘米",
+      "6": "米",
+      "14": "分米"
+    }
+  },
+  "sketch_plan": {
+    "reasons": {
+      "lattice": "对齐到 {lattice} 毫米的网格",
+      "align": "与另一房间或另一层的墙对齐",
+      "merge": "相邻房间画得有缝隙或重叠的墙合并为一道",
+      "added": "按规则添加",
+      "clear": "移离框架节点或墙端",
+      "type": "门宽取最接近的标准尺寸",
+      "dropped": "附近没有墙",
+      "lengthen": "在容差内加长"
+    },
+    "wall": "房间 {rooms} 处的墙：轴 {axis} = {from} → {to} 毫米，移动 {shift} 毫米——{reason}。",
+    "opening": "{what} {id}（{rooms}）：沿轴 {axis} 的中点 {from} → {to} 毫米，宽度 {wfrom} → {wto} 毫米——{reason}。",
+    "added_door": "添加了门 {id}（{rooms}）：否则无法进入房间 {room}。",
+    "added_entry": "在房间 {room} 添加了入口 {id}：草图中没有通向室外的门。",
+    "added_window": "在房间 {room} 添加了窗 {id}：草图中的窗太少，采光不足。",
+    "dropped": "草图中的{what}（对象 {handle}）未被采用：{why}。",
+    "dropped_far": "该层没有距离小于 {reach} 毫米的墙",
+    "dropped_narrow": "墙上没有 {width} 毫米宽的墙段",
+    "stair": "楼梯 {id}：矩形 {from} → {to} 毫米——{reason}。",
+    "door": "门",
+    "window": "窗",
+    "outside": "街道",
+    "explain": "由草图生成的平面：占地 {w} × {d} 米，层数：{levels}，房间：{rooms}；门：{doors}，窗：{windows}，{roof}；柱：{columns}。修正：{changes}，墙的最大移动 {max} 毫米。",
+    "roof_outline": "L 形占地上的屋顶为平屋顶；此类占地上的坡屋顶将在 PR 5.7 中提供。",
+    "shift_line": "房间 {rooms} 沿轴 {axis} 的边画在 {from} 到 {to} 毫米之间（偏差 {span} 毫米），网格上没有一条线与它们的距离都小于 {tol} 毫米",
+    "shift_angle": "房间 {room} 的一条边倾斜 {deg}°，允许 {max}°",
+    "shift_collapsed": "墙对齐后房间 {room} 失去面积或自相交",
+    "way_move": "在草图中把房间 {room} 的边向其他边移动 {need} 毫米",
+    "way_split": "如果这是两道不同的墙，把它们拉开超过 {merge} 毫米",
+    "way_tolerance": "或采用 {tol} 毫米的容差：plan.from_sketch，tolerance_mm {tol}",
+    "way_straighten": "把这条边沿轴线拉直",
+    "way_redraw": "把房间画大一些，或与相邻房间合并",
+    "stair_named": "草图中的楼梯（对象 {handle}）放不进平面：{detail}。",
+    "stair_unnamed": "草图中的楼梯放不进平面：{detail}。",
+    "stair_missing": "没有从 {from} 层到 {to} 层的楼梯",
+    "stair_shape": "各边对齐后它不是矩形",
+    "stair_room": "在 {storey} 层它不完全位于一个房间内",
+    "stair_short": "从 {from} 层到 {to} 层：{w} × {d} 毫米的矩形放不下层高 {h} 毫米的梯段",
+    "way_longer": "把楼梯加长 {mm} 毫米，沿轴 {axis} 达到 {len} 毫米，伸入房间 {room}",
+    "way_u": "改为双跑楼梯：矩形 {w} × {d} 毫米",
+    "way_straight": "改为直跑楼梯：矩形 {w} × {d} 毫米",
+    "way_stair_draw": "把它画在图层 SKT_STAIR-{from} 上，或在两层都画一个名为“楼梯”的房间",
+    "way_stair_rect": "把它画成各边沿轴线的矩形",
+    "way_stair_inside": "把它画在两层该位置都存在的房间内"
+  },
+  "not_verified": {
+    "scopes": {
+      "plan": [
+        "跨度按由平面墙体推出的框架判断，而不是按 struct 模块的结构",
+        "采光只按窗面积计算（居室地面面积的 1/8）：不检查日照和相邻房屋的遮挡，窗的朝向只在用户说明的地方检查（需求检查）",
+        "梯段上方净空：楼梯上方楼板的洞口取整个楼梯矩形，并被框架切割（PR 4.2）",
+        "一层以上、窗洞下沿低于 900 毫米的窗的防坠落保护（俄罗斯联邦法律第 384 号第 30 条第 5 款；SP 538.1325800.2024 第 5.5 节）：栏杆、窗扇锁和安全玻璃与窗户供应商一起选定"
+      ],
+      "design": [
+        "定制门窗的玻璃和框料（风荷载、安全玻璃、挠度）由供应商设计"
+      ],
+      "struct": [
+        "桩群的群桩效应和沉降",
+        "筏板下地基土的工作",
+        "带独立承台的地面板",
+        "填充墙的刚度",
+        "地震时超出桩顶弹簧之外的土–结构相互作用",
+        "楼梯梯段和椽子",
+        "整体模型的非线性分析",
+        "连续倒塌",
+        "温度和收缩作用",
+        "楼板作为隔板：风和地震下的平面内力",
+        "L 形平面的风荷载体型系数：取外接矩形",
+        "屋面的风吸力和上浮力：未设计屋顶结构",
+        "构件的扭转",
+        "节点、承台和楼板的三维验算"
+      ],
+      "mep": [
+        "送风系统的风管和空气处理机组",
+        "供暖",
+        "电力、照明和弱电系统",
+        "燃气、火灾报警和消防",
+        "场地管网：水井、污水处理、雨水、游泳池"
+      ]
+    },
+    "packages": {
+      "sp-ru": []
+    },
+    "skipped": {
+      "no-cad-view": [
+        "IFC 的几何未经 SikkatuCAD 内核检查"
+      ]
+    }
+  }
+}

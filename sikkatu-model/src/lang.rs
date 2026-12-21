@@ -56,13 +56,11 @@ impl Lang {
         self as usize
     }
 
-    /// The language whose texts are read for this one: its own once they are written,
-    /// English until then.
+    /// The language whose texts are read for this one: each language has its own since
+    /// the second part of PR 3.17. A language added later reads English until its texts
+    /// are written.
     pub fn texts(self) -> Lang {
-        match self {
-            Lang::Ru => Lang::Ru,
-            _ => Lang::En,
-        }
+        self
     }
 
     /// Whether the language writes a fraction with a decimal comma (Russian); the others
@@ -291,13 +289,29 @@ impl TextFile {
     pub fn source(self, l: Lang) -> &'static str {
         match (self, l.texts()) {
             (TextFile::Messages, Lang::Ru) => include_str!("../../data/messages_ru.json"),
-            (TextFile::Messages, _) => include_str!("../../data/messages_en.json"),
+            (TextFile::Messages, Lang::En) => include_str!("../../data/messages_en.json"),
+            (TextFile::Messages, Lang::ZhCn) => include_str!("../../data/messages_zh-CN.json"),
+            (TextFile::Messages, Lang::Th) => include_str!("../../data/messages_th.json"),
+            (TextFile::Messages, Lang::EsMx) => include_str!("../../data/messages_es-MX.json"),
             (TextFile::Summary, Lang::Ru) => include_str!("../../data/brief_summary_ru.json"),
-            (TextFile::Summary, _) => include_str!("../../data/brief_summary_en.json"),
+            (TextFile::Summary, Lang::En) => include_str!("../../data/brief_summary_en.json"),
+            (TextFile::Summary, Lang::ZhCn) => {
+                include_str!("../../data/brief_summary_zh-CN.json")
+            }
+            (TextFile::Summary, Lang::Th) => include_str!("../../data/brief_summary_th.json"),
+            (TextFile::Summary, Lang::EsMx) => {
+                include_str!("../../data/brief_summary_es-MX.json")
+            }
             (TextFile::Plan, Lang::Ru) => include_str!("../../data/plan_texts_ru.json"),
-            (TextFile::Plan, _) => include_str!("../../data/plan_texts_en.json"),
+            (TextFile::Plan, Lang::En) => include_str!("../../data/plan_texts_en.json"),
+            (TextFile::Plan, Lang::ZhCn) => include_str!("../../data/plan_texts_zh-CN.json"),
+            (TextFile::Plan, Lang::Th) => include_str!("../../data/plan_texts_th.json"),
+            (TextFile::Plan, Lang::EsMx) => include_str!("../../data/plan_texts_es-MX.json"),
             (TextFile::Texts, Lang::Ru) => include_str!("../../data/texts_ru.json"),
-            (TextFile::Texts, _) => include_str!("../../data/texts_en.json"),
+            (TextFile::Texts, Lang::En) => include_str!("../../data/texts_en.json"),
+            (TextFile::Texts, Lang::ZhCn) => include_str!("../../data/texts_zh-CN.json"),
+            (TextFile::Texts, Lang::Th) => include_str!("../../data/texts_th.json"),
+            (TextFile::Texts, Lang::EsMx) => include_str!("../../data/texts_es-MX.json"),
         }
     }
 
@@ -337,6 +351,13 @@ pub fn unit(key: &str) -> &'static str {
         .map_or_else(|| unit_key(key), String::as_str)
 }
 
+/// The mark between the items of a list in the current language (`texts_*.json`,
+/// `list_separator`): a comma and a space, and `、` in Chinese (PR 3.17).
+pub fn list_sep() -> &'static str {
+    static S: ByLang<String> = ByLang::new();
+    object(TextFile::Texts, "list_separator", &S)
+}
+
 fn unit_key(key: &str) -> &'static str {
     match key {
         "mm" => "mm",
@@ -360,6 +381,33 @@ pub fn num(x: f64) -> String {
     } else {
         s
     }
+}
+
+/// A sum of money (PR 3.17): a whole sum from 10 000 up in groups of three digits, parted
+/// by a narrow no-break space in Russian and by a comma in the other languages, as each
+/// writes money; any other sum as [`num`] writes it.
+pub fn money(x: f64) -> String {
+    let whole = x.round();
+    if (x - whole).abs() > 1e-9 || !(10_000.0..1e15).contains(&whole.abs()) {
+        return num(x);
+    }
+    let digits = format!("{}", whole.abs() as i64);
+    let sep = if current() == Lang::Ru {
+        '\u{202f}'
+    } else {
+        ','
+    };
+    let mut out = String::new();
+    for (i, d) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i) % 3 == 0 {
+            out.push(sep);
+        }
+        out.push(d);
+    }
+    if whole < 0.0 {
+        out.insert(0, '-');
+    }
+    out
 }
 
 /// Hundredths as [`num`] writes tenths.
@@ -399,9 +447,18 @@ mod tests {
     fn a_call_reads_its_texts_in_its_language_and_gives_the_language_back() {
         assert_eq!(current(), Lang::Ru);
         assert_eq!(num(2.25), "2,3");
+        // Money in groups of three digits from 10 000 up (PR 3.17).
+        assert_eq!(money(5_000_000.0), "5\u{202f}000\u{202f}000");
+        assert_eq!(money(2500.0), "2500");
+        assert_eq!(money(12_500.5), "12500,5");
+        // Items of a list: a comma in most languages, an enumeration comma in Chinese.
+        assert_eq!(list_sep(), ", ");
+        with(Lang::ZhCn, || assert_eq!(list_sep(), "\u{3001}"));
         with(Lang::EsMx, || {
             assert_eq!(num(2.25), "2.3");
             assert_eq!(num2(0.125), "0.13");
+            assert_eq!(money(5_000_000.0), "5,000,000");
+            assert_eq!(money(150_000.0), "150,000");
             with(Lang::Ru, || assert_eq!(num(14.0), "14"));
             assert_eq!(current(), Lang::EsMx);
         });
@@ -413,7 +470,10 @@ mod tests {
 
     /// Every file of texts of another language has the keys of the Russian one, the same
     /// placeholders in each text, the same values that are not texts and no Cyrillic
-    /// letter; the note of a file is its own (PR 3.17).
+    /// letter; the note of a file is its own (PR 3.17). A word the program reads back,
+    /// the same in Russian and English and without a space (`N`, `bedroom`, `?`), is the
+    /// same in every language; a Russian text with a word in it is written in Chinese
+    /// characters in the Chinese file and in Thai letters in the Thai one.
     #[test]
     fn the_texts_of_every_language_match_the_russian_ones() {
         use serde_json::Value;
@@ -429,12 +489,43 @@ mod tests {
                 })
                 .collect()
         }
-        fn walk(ru: &Value, other: &Value, path: &str, out: &mut Vec<String>) {
-            match (ru, other) {
+        fn cyrillic(c: char) -> bool {
+            ('\u{400}'..='\u{52f}').contains(&c)
+        }
+        // A word of the program: printable ASCII without a space.
+        fn machine(s: &str) -> bool {
+            !s.is_empty() && s.chars().all(|c| c.is_ascii_graphic())
+        }
+        // A Russian text with a word of two letters or more in it.
+        fn has_words(s: &str) -> bool {
+            let c: Vec<char> = s.chars().collect();
+            c.windows(2).any(|w| cyrillic(w[0]) && cyrillic(w[1]))
+        }
+        fn own_script(l: Lang, s: &str) -> bool {
+            match l {
+                Lang::ZhCn => s.chars().any(|c| ('\u{4e00}'..='\u{9fff}').contains(&c)),
+                Lang::Th => s.chars().any(|c| ('\u{e00}'..='\u{e7f}').contains(&c)),
+                _ => true,
+            }
+        }
+        struct Files<'a> {
+            ru: &'a Value,
+            en: &'a Value,
+            other: &'a Value,
+        }
+        fn walk(f: Files<'_>, l: Lang, path: &str, out: &mut Vec<String>) {
+            match (f.ru, f.other) {
                 (Value::Object(a), Value::Object(b)) => {
                     for (k, v) in a.iter().filter(|(k, _)| *k != "note") {
                         match b.get(k) {
-                            Some(w) => walk(v, w, &format!("{path}/{k}"), out),
+                            Some(w) => {
+                                let next = Files {
+                                    ru: v,
+                                    en: &f.en[k],
+                                    other: w,
+                                };
+                                walk(next, l, &format!("{path}/{k}"), out)
+                            }
                             None => out.push(format!("{path}/{k}: missing")),
                         }
                     }
@@ -444,7 +535,12 @@ mod tests {
                 }
                 (Value::Array(a), Value::Array(b)) if a.len() == b.len() => {
                     for (i, (v, w)) in a.iter().zip(b).enumerate() {
-                        walk(v, w, &format!("{path}[{i}]"), out);
+                        let next = Files {
+                            ru: v,
+                            en: &f.en[i],
+                            other: w,
+                        };
+                        walk(next, l, &format!("{path}[{i}]"), out);
                     }
                 }
                 (Value::String(a), Value::String(b)) => {
@@ -455,8 +551,16 @@ mod tests {
                             holes(b)
                         ));
                     }
-                    if b.chars().any(|c| ('\u{400}'..='\u{52f}').contains(&c)) {
+                    if b.chars().any(cyrillic) {
                         out.push(format!("{path}: Cyrillic"));
+                    }
+                    if f.en.as_str() == Some(a.as_str()) && machine(a) && a != b {
+                        out.push(format!(
+                            "{path}: the word {a:?} of the program became {b:?}"
+                        ));
+                    }
+                    if has_words(a) && !own_script(l, b) {
+                        out.push(format!("{path}: not written in {}", l.tag()));
                     }
                 }
                 (a, b) if a == b => {}
@@ -466,13 +570,19 @@ mod tests {
         let mut checked = 0;
         for file in TextFile::ALL {
             let ru: Value = serde_json::from_str(file.source(Lang::Ru)).unwrap();
+            let en: Value = serde_json::from_str(file.source(Lang::En)).unwrap();
             for l in Lang::ALL
                 .into_iter()
                 .filter(|l| *l != Lang::Ru && l.texts() == *l)
             {
                 let other: Value = serde_json::from_str(file.source(l)).unwrap();
                 let mut out = Vec::new();
-                walk(&ru, &other, "", &mut out);
+                let files = Files {
+                    ru: &ru,
+                    en: &en,
+                    other: &other,
+                };
+                walk(files, l, "", &mut out);
                 assert!(
                     out.is_empty(),
                     "data/{}_{}.json: {out:#?}",
@@ -482,8 +592,15 @@ mod tests {
                 checked += 1;
             }
         }
-        assert!(checked >= TextFile::ALL.len());
+        // Every language reads its own texts since the second part of PR 3.17.
+        assert_eq!(checked, TextFile::ALL.len() * (Lang::ALL.len() - 1));
         // The check sees what it looks for.
         assert_eq!(holes("{n} of {total} m, {x y}").len(), 2);
+        assert!(machine("bedroom") && machine("?") && !machine("a room") && !machine(""));
+        assert!(has_words("\u{43c}\u{43c}") && !has_words("\u{410}") && !has_words("{n} m"));
+        assert!(own_script(Lang::ZhCn, "\u{623f}\u{95f4} {n}") && !own_script(Lang::ZhCn, "room"));
+        assert!(
+            own_script(Lang::Th, "\u{e2b}\u{e49}\u{e2d}\u{e07}") && !own_script(Lang::Th, "room")
+        );
     }
 }

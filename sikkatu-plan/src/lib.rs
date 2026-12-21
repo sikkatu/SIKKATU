@@ -972,7 +972,7 @@ fn apart(prog: &Program) -> Option<NoCandidate> {
     let relax = t
         .relax
         .get("levels-apart")
-        .map(|tpl| fill(tpl, &[("ids", names.join(", "))]))
+        .map(|tpl| fill(tpl, &[("ids", names.join(sikkatu_model::lang::list_sep()))]))
         .into_iter()
         .collect();
     let violations = BTreeMap::from([("program-mismatch".to_string(), pairs.len())]);
@@ -1027,7 +1027,10 @@ fn report(bad: &[Raw], tried: usize) -> NoCandidate {
                     .map_or_else(|| id.clone(), |s| s.name.clone())
             };
             let names: Vec<String> = ids.iter().take(3).map(|(id, _)| name(id)).collect();
-            Some(fill(tpl, &[("ids", names.join(", "))]))
+            Some(fill(
+                tpl,
+                &[("ids", names.join(sikkatu_model::lang::list_sep()))],
+            ))
         })
         .collect();
     if tried == 0 {
@@ -1038,7 +1041,7 @@ fn report(bad: &[Raw], tried: usize) -> NoCandidate {
         .take(3)
         .map(|(c, n)| format!("{c} ({n})"))
         .collect::<Vec<_>>()
-        .join(", ");
+        .join(sikkatu_model::lang::list_sep());
     let detail = if tried == 0 {
         t.no_layout.clone()
     } else {

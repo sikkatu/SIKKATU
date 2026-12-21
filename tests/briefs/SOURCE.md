@@ -21,5 +21,9 @@ Source: typical wishes of clients for a private house in Thailand, written in th
   storeys said after their rooms in all five languages, with what the reading without a
   model takes from each (storeys, area, plot, entry, rooms, the parts it leaves unread,
   the names of the rooms in the language of the reply), for a unit test of
-  `sikkatu-brief`. Drafted with sikkatu in PR 3.17; the Thai ones are
-  checked by a native speaker before the row closes.
+  `sikkatu-brief`. Drafted with sikkatu in PR 3.17; a native speaker of Thai found the
+  Thai ones natural and wrote five sentences of their own (the master bedroom upstairs,
+  the bathtub, the Buddha room by the stair, the pool, the room of the husband outside
+  the house; PR 3.17, second part). The ones with a plot said by its width and depth,
+  counts like "4 bedrooms 3 bathrooms", the side the house faces and numbers with commas
+  of thousands follow Thai listings of houses and land.

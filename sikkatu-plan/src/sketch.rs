@@ -563,7 +563,7 @@ pub fn from_sketch(
                 fill(
                     &t.shift_line,
                     &[
-                        ("rooms", names.join(", ")),
+                        ("rooms", names.join(sikkatu_model::lang::list_sep())),
                         ("axis", axis.to_string()),
                         ("from", lo.to_string()),
                         ("to", hi.to_string()),
@@ -754,7 +754,7 @@ pub fn from_sketch(
             ch.text = fill(
                 &t.wall,
                 &[
-                    ("rooms", names.join(", ")),
+                    ("rooms", names.join(sikkatu_model::lang::list_sep())),
                     ("axis", axis.to_string()),
                     ("from", drawn.to_string()),
                     ("to", l.pos.to_string()),
@@ -1001,7 +1001,7 @@ pub fn from_sketch(
                 None => t.outside.clone(),
             })
             .collect::<Vec<_>>()
-            .join(", ")
+            .join(sikkatu_model::lang::list_sep())
     };
     let mut taken: BTreeMap<usize, Vec<(i64, i64)>> = BTreeMap::new();
     let mut given: Vec<Given> = Vec::new();
