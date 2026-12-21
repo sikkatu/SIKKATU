@@ -4,8 +4,8 @@ Hosted Compute Agent
 Version: 20261207.648
 Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
 Build Date: 2026-12-07T12:11:09Z
-Worker ID: {31a9753c-2c86-4843-ae86-a68f5ce68877}
-Region: westus2
+Worker ID: {3dc086c5-d69d-46d3-b2af-a62769c7e60e}
+Region: eastus2
 Cloud: Azure
 ##[endgroup]
 ##[group]Operating System
@@ -56,7 +56,7 @@ Working directory is '/home/runner/work/SIKKATU/SIKKATU'
 [command]/usr/bin/git version
 git version 2.56.1
 ##[endgroup]
-Temporarily overriding HOME='/home/runner/work/_temp/2632695b-51e0-4357-8e3c-77e1fff8c2a7' before making global git config changes
+Temporarily overriding HOME='/home/runner/work/_temp/85f9afad-19fc-424e-b8da-55b79211689e' before making global git config changes
 Adding repository directory to the temporary git global config as a safe directory
 [command]/usr/bin/git config --global --add safe.directory /home/runner/work/SIKKATU/SIKKATU
 Deleting the contents of '/home/runner/work/SIKKATU/SIKKATU'
@@ -91,9 +91,9 @@ Initialized empty Git repository in /home/runner/work/SIKKATU/SIKKATU/.git/
 [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
 ##[endgroup]
 ##[group]Fetching the repository
-[command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +ccad497e095bbfd947016900a6e6a07fa8c9fe21:refs/remotes/origin/main
+[command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +d9160f73e48bd4d8ddc9fc87e6885bf248a3d67e:refs/remotes/origin/main
 From https://github.com/sikkatu/SIKKATU
- * [new ref]         ccad497e095bbfd947016900a6e6a07fa8c9fe21 -> origin/main
+ * [new ref]         d9160f73e48bd4d8ddc9fc87e6885bf248a3d67e -> origin/main
 ##[endgroup]
 ##[group]Determining the checkout info
 ##[endgroup]
@@ -105,7 +105,7 @@ Switched to a new branch 'main'
 branch 'main' set up to track 'origin/main'.
 ##[endgroup]
 [command]/usr/bin/git log -1 --format=%H
-ccad497e095bbfd947016900a6e6a07fa8c9fe21
+d9160f73e48bd4d8ddc9fc87e6885bf248a3d67e
 ##[group]Run rustup toolchain install
 rustup toolchain install
 shell: /usr/bin/bash -e {0}
@@ -127,87 +127,87 @@ env:
     Updating crates.io index
  Downloading crates ...
   Downloaded const-random v0.1.20
-  Downloaded bincode_derive v2.0.1
-  Downloaded cfg-if v1.0.5
-  Downloaded ahash v0.8.16
-  Downloaded bincode v2.0.1
-  Downloaded proc-macro2 v1.0.107
-  Downloaded getrandom v0.4.3
-  Downloaded getrandom v0.3.4
-  Downloaded once_cell v1.21.4
-  Downloaded crunchy v0.2.4
-  Downloaded thiserror v2.0.21
-  Downloaded unty v0.0.4
-  Downloaded scopeguard v1.2.0
   Downloaded const-random-macro v0.1.18
   Downloaded core_detect v1.0.0
-  Downloaded virtue v0.0.18
-  Downloaded ifc-occurrence v0.4.0
-  Downloaded itoa v1.0.19
-  Downloaded multiversion_no_op v1.0.0
+  Downloaded ahash v0.8.16
+  Downloaded cfg-if v1.0.5
+  Downloaded bincode_derive v2.0.1
   Downloaded quote v1.0.47
-  Downloaded rustversion v1.0.23
-  Downloaded zmij v1.0.23
-  Downloaded serde v1.0.229
-  Downloaded serde_core v1.0.229
+  Downloaded bincode v2.0.1
   Downloaded thiserror-impl v2.0.21
-  Downloaded unicode-ident v1.0.27
+  Downloaded multiversion_no_op v1.0.0
   Downloaded simdutf8 v0.1.5
+  Downloaded unty v0.0.4
+  Downloaded itoa v1.0.19
+  Downloaded crunchy v0.2.4
+  Downloaded scopeguard v1.2.0
   Downloaded version_check v0.9.5
-  Downloaded ifc-author v0.4.2
   Downloaded tiny-keccak v2.0.2
-  Downloaded openbim-step v0.11.4
-  Downloaded memmap2 v0.9.12
-  Downloaded serde_json v1.0.151
-  Downloaded memchr v2.8.3
+  Downloaded zmij v1.0.23
+  Downloaded virtue v0.0.18
+  Downloaded thiserror v2.0.21
+  Downloaded rustversion v1.0.23
+  Downloaded unicode-ident v1.0.27
+  Downloaded once_cell v1.21.4
+  Downloaded ifc-occurrence v0.4.0
+  Downloaded proc-macro2 v1.0.107
+  Downloaded getrandom v0.4.3
+  Downloaded serde_core v1.0.229
+  Downloaded ifc-author v0.4.2
   Downloaded ifc-step v0.6.5
+  Downloaded memmap2 v0.9.12
+  Downloaded getrandom v0.3.4
+  Downloaded serde v1.0.229
+  Downloaded memchr v2.8.3
+  Downloaded openbim-step v0.11.4
   Downloaded ifc-model v0.4.8
+  Downloaded serde_json v1.0.151
   Downloaded ifc-schema v0.3.7
   Downloaded syn v3.0.10
   Downloaded zerocopy v0.8.66
   Downloaded encoding_rs v0.8.44
-  Downloaded openbim-ifc v0.42.0
-  Downloaded libc v0.2.191
   Downloaded ifc-template-catalog v0.4.5
-   Compiling libc v0.2.191
+  Downloaded libc v0.2.191
+  Downloaded openbim-ifc v0.42.0
    Compiling proc-macro2 v1.0.107
+   Compiling libc v0.2.191
    Compiling cfg-if v1.0.5
    Compiling quote v1.0.47
    Compiling unicode-ident v1.0.27
    Compiling version_check v0.9.5
-   Compiling getrandom v0.4.3
    Compiling zerocopy v0.8.66
+   Compiling getrandom v0.4.3
    Compiling ahash v0.8.16
    Compiling thiserror v2.0.21
    Compiling rustversion v1.0.23
-   Compiling syn v3.0.10
    Compiling once_cell v1.21.4
+   Compiling syn v3.0.10
    Compiling virtue v0.0.18
    Compiling encoding_rs v0.8.44
    Compiling unty v0.0.4
+   Compiling scopeguard v1.2.0
+   Compiling bincode_derive v2.0.1
+   Compiling multiversion_no_op v1.0.0
    Compiling core_detect v1.0.0
    Compiling simdutf8 v0.1.5
-   Compiling bincode_derive v2.0.1
    Compiling memchr v2.8.3
    Compiling bincode v2.0.1
-   Compiling scopeguard v1.2.0
-   Compiling multiversion_no_op v1.0.0
    Compiling thiserror-impl v2.0.21
+   Compiling getrandom v0.3.4
    Compiling serde_core v1.0.229
    Compiling zmij v1.0.23
-   Compiling getrandom v0.3.4
    Compiling memmap2 v0.9.12
    Compiling serde_json v1.0.151
    Compiling openbim-step v0.11.4
    Compiling ifc-model v0.4.8
    Compiling ifc-schema v0.3.7
-   Compiling ifc-author v0.4.2
    Compiling ifc-occurrence v0.4.0
+   Compiling ifc-author v0.4.2
    Compiling ifc-step v0.6.5
    Compiling itoa v1.0.19
    Compiling openbim-ifc v0.42.0
    Compiling s-ifc-probe v0.1.0 (/home/runner/work/SIKKATU/SIKKATU/spikes/ifc)
-    Finished `release` profile [optimized] target(s) in 20.51s
+    Finished `release` profile [optimized] target(s) in 21.05s
      Running unittests src/lib.rs (target/release/deps/s_ifc_probe-193c07b067ee39e3)
 
 running 0 tests
@@ -222,7 +222,7 @@ test app::tests::utc_dates_and_versions ... ok
 test app::tests::sends_the_token_and_the_body_to_a_local_server ... ok
 test app::tests::sha256_matches_the_standard_vectors ... ok
 
-test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
      Running tests/roundtrip.rs (target/release/deps/roundtrip-35eddd48f1a87c80)
 
@@ -237,7 +237,7 @@ test swept_and_mapped_bodies_are_built_as_designed ... ok
 test read_back_has_the_same_classes_and_global_ids ... ok
 test second_write_is_byte_identical ... ok
 
-test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.13s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.11s
 
    Doc-tests s_ifc_probe
 
@@ -256,8 +256,8 @@ env:
      Running `target/release/s-ifc-probe all --out out`
 | file | bars | bar types | size, MiB | build + write, s | read, s | products | read back equals written |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `house-full-swept.ifc` | 5227 | 13 | 2.77 | 0.16 | 0.04 | 5342 | yes |
-| `house-full-mapped.ifc` | 5227 | 13 | 2.04 | 0.10 | 0.03 | 5342 | yes |
+| `house-full-swept.ifc` | 5227 | 13 | 2.77 | 0.15 | 0.03 | 5342 | yes |
+| `house-full-mapped.ifc` | 5227 | 13 | 2.04 | 0.09 | 0.02 | 5342 | yes |
 | `house-main-swept.ifc` | 1744 | 9 | 0.77 | 0.04 | 0.01 | 1859 | yes |
 | `house-main-mapped.ifc` | 1744 | 9 | 0.70 | 0.03 | 0.01 | 1859 | yes |
 | `house-none.ifc` | 0 | 0 | 0.05 | 0.00 | 0.00 | 115 | yes |
@@ -269,7 +269,7 @@ env:
 Post job cleanup.
 [command]/usr/bin/git version
 git version 2.56.1
-Temporarily overriding HOME='/home/runner/work/_temp/40cde4c2-57ec-4aca-9816-4aee0bc74ede' before making global git config changes
+Temporarily overriding HOME='/home/runner/work/_temp/87bdb826-1e22-468b-a373-0d980fb42795' before making global git config changes
 Adding repository directory to the temporary git global config as a safe directory
 [command]/usr/bin/git config --global --add safe.directory /home/runner/work/SIKKATU/SIKKATU
 [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
