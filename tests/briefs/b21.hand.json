@@ -1,0 +1,113 @@
+[
+  {
+    "levels_count": [
+      {
+        "value": 1,
+        "source": {
+          "kind": "user",
+          "quote": "single-story home"
+        }
+      }
+    ],
+    "total_area_m2": [
+      {
+        "value": 222.97,
+        "source": {
+          "kind": "user",
+          "quote": "around 2,400 sq ft"
+        }
+      }
+    ],
+    "entry_side": [
+      {
+        "value": "S",
+        "source": {
+          "kind": "user",
+          "quote": "The front of the house should face south"
+        }
+      }
+    ],
+    "rooms": [
+      {
+        "kind": "bedroom",
+        "count": 4,
+        "source": {
+          "kind": "user",
+          "quote": "4 bedrooms"
+        }
+      },
+      {
+        "kind": "bathroom",
+        "count": 3,
+        "source": {
+          "kind": "user",
+          "quote": "3 bathrooms"
+        }
+      },
+      {
+        "kind": "living",
+        "count": 1,
+        "source": {
+          "kind": "user",
+          "quote": "a large living room"
+        }
+      },
+      {
+        "kind": "kitchen",
+        "count": 1,
+        "source": {
+          "kind": "user",
+          "quote": "the kitchen"
+        }
+      },
+      {
+        "kind": "office",
+        "count": 1,
+        "source": {
+          "kind": "user",
+          "quote": "a home office"
+        }
+      },
+      {
+        "kind": "carport",
+        "count": 1,
+        "source": {
+          "kind": "user",
+          "quote": "a two-car garage"
+        }
+      }
+    ],
+    "links": [
+      {
+        "a": "kitchen",
+        "b": "living",
+        "rel": "prefer",
+        "source": {
+          "kind": "user",
+          "quote": "with the kitchen next to it"
+        }
+      }
+    ],
+    "budget": [
+      {
+        "value": {
+          "total": 450000,
+          "currency": "USD"
+        },
+        "source": {
+          "kind": "user",
+          "quote": "Budget around $450,000"
+        }
+      }
+    ],
+    "notes": [
+      {
+        "value": "half-acre lot",
+        "source": {
+          "kind": "user",
+          "quote": "on a half-acre lot"
+        }
+      }
+    ]
+  }
+]

@@ -757,6 +757,7 @@
     "brief.missing": "需求缺少什么：必填项、其他空缺、最多三个带选项和默认答案的问题，以及 brief-missing-blocking 和 brief-infeasible 问题。",
     "brief.summary": "按模板生成的需求摘要，最多 15 行，附带假设，以及用于确认的哈希 summary_hash。",
     "brief.confirm": "用用户的回答（owner_reply）确认所展示的摘要；若需求在展示后改变，则为 summary-stale。",
+    "brief.lang": "按用户要求改用另一种语言：ru、en、zh-CN、th 或 es-MX。按类型命名的房间和假设改用该语言书写；摘要的确认和平面保持有效。",
     "sketch.read": "按 SKT_* 图层（地块、房间、标注、入口、指北）把 DXF 草图读成地块和需求数据，并注明来源：文件和对象的句柄；房间的相邻关系、面积、入口方向。草图错误（sketch-*）不写入任何内容。文件为 inputs/ 中的路径或 blob。",
     "sketch.add": "按 SKT_* 图层向 inputs/sketch.dxf 添加对象（智能体以此把纸上或照片里的草图转过来），并像 sketch.read 一样读取结果；坐标为草图坐标系中的毫米。",
     "sketch.remove": "从 inputs/sketch.dxf 中去掉对象——按 SKT_* 图层上对象的句柄，或按名称和楼层去掉房间（连同其中的标注）——并像 sketch.read 一样读取结果；这样修改已画的内容。回答中 removed 列出被去掉的句柄。",

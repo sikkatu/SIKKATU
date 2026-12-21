@@ -37,18 +37,29 @@ const UNITS: [f64; 16] = [
 
 /// The numbers written in `text`: digits with a decimal comma or point (and the same
 /// digits read with the comma as a separator of thousands), digits with spaces between
-/// thousands, and numbers in words. A digit right after a letter ("m2") is no number.
+/// thousands, and numbers in words. A digit right after a letter ("m2") is no number, but
+/// one right after a Chinese character or a Thai letter is ("\u{5bbd}20\u{7c73}"); Thai and
+/// full-width digits are digits, and Chinese numerals are numbers (PR 3.17).
 pub fn numbers_in(text: &str) -> Vec<f64> {
     let mut out = Vec::new();
-    let chars: Vec<char> = text.chars().collect();
+    let chars: Vec<char> = text
+        .chars()
+        .map(|c| match c {
+            '\u{0e50}'..='\u{0e59}' => char::from(b'0' + (c as u32 - 0x0e50) as u8),
+            '\u{ff10}'..='\u{ff19}' => char::from(b'0' + (c as u32 - 0xff10) as u8),
+            _ => c,
+        })
+        .collect();
     let mut i = 0;
     while i < chars.len() {
         // A digit after a letter belongs to a word ("m2", "ft2"), not to a number; after
-        // the letter "by" between digits ("18x32") it is a number.
+        // the letter "by" between digits ("18x32") it is a number. Chinese and Thai write
+        // no space between a word and a number.
         let by = i >= 2
             && matches!(chars[i - 1], 'x' | 'X' | '\u{0445}' | '\u{0425}')
             && chars[i - 2].is_ascii_digit();
-        if !chars[i].is_ascii_digit() || (i > 0 && chars[i - 1].is_alphabetic() && !by) {
+        let word = i > 0 && chars[i - 1].is_alphabetic() && !crate::data::unspaced(chars[i - 1]);
+        if !chars[i].is_ascii_digit() || (word && !by) {
             i += 1;
             continue;
         }
@@ -88,6 +99,17 @@ pub fn numbers_in(text: &str) -> Vec<f64> {
     {
         if let Some(n) = number_word(w) {
             out.push(n);
+        }
+    }
+    // Chinese numerals inside a run of characters ("\u{4e09}\u{5341}\u{4e07}": thirty, then ten
+    // thousand as a unit).
+    let mut run = String::new();
+    for c in chars.iter().copied().chain(std::iter::once(' ')) {
+        if crate::fallback::han_numeral(c) {
+            run.push(c);
+        } else if !run.is_empty() {
+            out.extend(crate::fallback::han_number(&run));
+            run.clear();
         }
     }
     out
@@ -196,6 +218,20 @@ mod tests {
         assert!(q(2.0, "two storeys"));
         assert!(!q(40.0, "a large living room"));
         assert!(!q(26.0, "not less than 25"));
+        // Chinese and Thai put no space before a number (PR 3.17).
+        assert!(q(20.0, "\u{5bbd}20\u{7c73}"));
+        assert!(q(30.0, "\u{957f}\u{ff13}\u{ff10}\u{7c73}"));
+        assert!(q(300_000.0, "\u{9884}\u{7b97}30\u{4e07}"));
+        assert!(q(
+            300_000.0,
+            "\u{9884}\u{7b97}\u{4e09}\u{5341}\u{4e07}\u{5143}"
+        ));
+        assert!(q(2.0, "\u{e0a}\u{e31}\u{e49}\u{e19}2"));
+        assert!(q(
+            20.0,
+            "\u{e01}\u{e27}\u{e49}\u{e32}\u{e07} \u{e52}\u{e50} \u{e40}\u{e21}\u{e15}\u{e23}"
+        ));
+        assert!(!q(2.0, "150 m2"));
         let answer = json!({
             "total_area_m2": [{"value": 500, "source": {"kind": "user", "quote": "about 500"}}],
             "rooms": [

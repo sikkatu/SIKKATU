@@ -1,0 +1,432 @@
+{
+  "brief": {
+    "assumptions": [],
+    "budget": {
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "Budget around $450,000"
+      },
+      "value": {
+        "currency": "USD",
+        "total": 450000
+      }
+    },
+    "entry_side": {
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "The front of the house should face south"
+      },
+      "value": "S"
+    },
+    "features": [],
+    "lang": "en",
+    "levels_count": {
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "single-story home"
+      },
+      "value": 1
+    },
+    "notes": [
+      {
+        "source": {
+          "kind": "user",
+          "op": 1,
+          "quote": "on a half-acre lot"
+        },
+        "value": "half-acre lot"
+      }
+    ],
+    "open_questions": [],
+    "program": [
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bedroom"
+          },
+          "value": {
+            "max": 25,
+            "min": 8,
+            "target": 14
+          }
+        },
+        "id": "spc-1",
+        "kind": "bedroom",
+        "level": "any",
+        "name": "Bedroom 1"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bedroom"
+          },
+          "value": {
+            "max": 25,
+            "min": 8,
+            "target": 14
+          }
+        },
+        "id": "spc-2",
+        "kind": "bedroom",
+        "level": "any",
+        "name": "Bedroom 2"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bedroom"
+          },
+          "value": {
+            "max": 25,
+            "min": 8,
+            "target": 14
+          }
+        },
+        "id": "spc-3",
+        "kind": "bedroom",
+        "level": "any",
+        "name": "Bedroom 3"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bedroom"
+          },
+          "value": {
+            "max": 25,
+            "min": 8,
+            "target": 14
+          }
+        },
+        "id": "spc-4",
+        "kind": "bedroom",
+        "level": "any",
+        "name": "Bedroom 4"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bathroom"
+          },
+          "value": {
+            "max": 8,
+            "min": 3,
+            "target": 4.5
+          }
+        },
+        "id": "spc-5",
+        "kind": "bathroom",
+        "level": "any",
+        "name": "Bathroom 1"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bathroom"
+          },
+          "value": {
+            "max": 8,
+            "min": 3,
+            "target": 4.5
+          }
+        },
+        "id": "spc-6",
+        "kind": "bathroom",
+        "level": "any",
+        "name": "Bathroom 2"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bathroom"
+          },
+          "value": {
+            "max": 8,
+            "min": 3,
+            "target": 4.5
+          }
+        },
+        "id": "spc-7",
+        "kind": "bathroom",
+        "level": "any",
+        "name": "Bathroom 3"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.living"
+          },
+          "value": {
+            "max": 40,
+            "min": 16,
+            "target": 22
+          }
+        },
+        "id": "spc-8",
+        "kind": "living",
+        "level": "any",
+        "name": "Living room"
+      },
+      {
+        "adjacent": [
+          {
+            "rel": "prefer",
+            "source": {
+              "kind": "user",
+              "op": 1,
+              "quote": "with the kitchen next to it"
+            },
+            "to": "spc-8"
+          }
+        ],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.kitchen"
+          },
+          "value": {
+            "max": 20,
+            "min": 9,
+            "target": 12
+          }
+        },
+        "id": "spc-9",
+        "kind": "kitchen",
+        "level": "any",
+        "name": "Kitchen"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.office"
+          },
+          "value": {
+            "max": 16,
+            "min": 7,
+            "target": 10
+          }
+        },
+        "id": "spc-10",
+        "kind": "office",
+        "level": "any",
+        "name": "Study"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.carport"
+          },
+          "value": {
+            "max": 36,
+            "min": 15,
+            "target": 18
+          }
+        },
+        "id": "spc-11",
+        "kind": "carport",
+        "level": "any",
+        "name": "Carport"
+      }
+    ],
+    "total_area_m2": {
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "around 2,400 sq ft"
+      },
+      "value": 222.97
+    }
+  },
+  "missing": {
+    "blocking": [
+      {
+        "field": "site.boundary",
+        "impact": "high",
+        "label": "size or contour of the plot"
+      }
+    ],
+    "issues": [
+      {
+        "code": "brief-missing-blocking",
+        "data": {
+          "field": "site.boundary"
+        },
+        "hint": "Answer the question about this field.",
+        "ids": [],
+        "message": "A required field of the brief is empty: size or contour of the plot.",
+        "severity": "error"
+      }
+    ],
+    "other": [
+      {
+        "field": "roof",
+        "impact": "low",
+        "label": "kind of roof"
+      }
+    ],
+    "questions": [
+      {
+        "default": 1,
+        "field": "site.boundary",
+        "options": [
+          {
+            "label": "15 by 20 m",
+            "value": {
+              "depth_m": 20,
+              "width_m": 15
+            }
+          },
+          {
+            "label": "20 by 30 m",
+            "value": {
+              "depth_m": 30,
+              "width_m": 20
+            }
+          },
+          {
+            "label": "25 by 40 m",
+            "value": {
+              "depth_m": 40,
+              "width_m": 25
+            }
+          }
+        ],
+        "text": "How large is the plot (width along the road by depth)?"
+      }
+    ]
+  },
+  "replies": [
+    {
+      "assumptions": [],
+      "facts_added": [
+        "brief.budget",
+        "brief.entry_side",
+        "brief.levels_count",
+        "brief.notes",
+        "brief.program",
+        "brief.total_area_m2"
+      ],
+      "not_placed": [],
+      "questions": [
+        {
+          "default": 1,
+          "field": "site.boundary",
+          "options": [
+            {
+              "label": "15 by 20 m",
+              "value": {
+                "depth_m": 20,
+                "width_m": 15
+              }
+            },
+            {
+              "label": "20 by 30 m",
+              "value": {
+                "depth_m": 30,
+                "width_m": 20
+              }
+            },
+            {
+              "label": "25 by 40 m",
+              "value": {
+                "depth_m": 40,
+                "width_m": 25
+              }
+            }
+          ],
+          "text": "How large is the plot (width along the road by depth)?"
+        }
+      ],
+      "read_by": "model",
+      "stated": 12,
+      "summary_changed": true,
+      "text_blob": "00cd4ca94173dc24f23bd7065b18290be77700bef07fc635fb29cd31d539fe75"
+    }
+  ],
+  "site": {},
+  "summary": {
+    "assumptions": [],
+    "not_said": [
+      {
+        "field": "brief.program[spc-1 Bedroom 1].area_m2",
+        "rule": "room_kinds.bedroom",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-2 Bedroom 2].area_m2",
+        "rule": "room_kinds.bedroom",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-3 Bedroom 3].area_m2",
+        "rule": "room_kinds.bedroom",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-4 Bedroom 4].area_m2",
+        "rule": "room_kinds.bedroom",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-5 Bathroom 1].area_m2",
+        "rule": "room_kinds.bathroom",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-6 Bathroom 2].area_m2",
+        "rule": "room_kinds.bathroom",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-7 Bathroom 3].area_m2",
+        "rule": "room_kinds.bathroom",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-8 Living room].area_m2",
+        "rule": "room_kinds.living",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-9 Kitchen].area_m2",
+        "rule": "room_kinds.kitchen",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-10 Study].area_m2",
+        "rule": "room_kinds.office",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-11 Carport].area_m2",
+        "rule": "room_kinds.carport",
+        "source": "default"
+      }
+    ],
+    "summary_hash": "fe3bc6c7fbab0722bdb4e8a043ec6329f1b86c1629bacc4be34398e6637bb588",
+    "text": "Summary of the brief\nStoreys: 1.\nArea of the house: about 223 m².\nThe plot is not given.\nEntrance: from the south.\nRooms (11): Bedroom 1: 14 m², Bedroom 2: 14 m², Bedroom 3: 14 m², Bedroom 4: 14 m², Bathroom 1: 4.5 m², Bathroom 2: 4.5 m², Bathroom 3: 4.5 m², Living room: 22 m², Kitchen: 12 m², Study: 10 m², Carport: 18 m².\nNext to each other: Kitchen — Living room.\nBudget: 450,000 USD.\nYou also said: half-acre lot.\nMissing: size or contour of the plot."
+  }
+}

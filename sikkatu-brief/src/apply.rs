@@ -494,6 +494,15 @@ pub fn defaults_of(p: &mut Project) -> Vec<Value> {
     out
 }
 
+/// The brief in another language `l` (PR 3.17): `brief.lang`, the rooms named by their
+/// kind named in `l`, the assumptions of the defaults written in `l` (the call must be in
+/// `l`). Names the user gave stay as they are. Returns the assumptions written anew.
+pub fn speak(p: &mut Project, l: Lang) -> Vec<Value> {
+    p.brief.lang = Some(l);
+    name_rooms(p, Some(l));
+    defaults_of(p)
+}
+
 /// Gives every room without a name of the user the name of its kind, numbered within
 /// its kind when there are several. `lang` is the language of the reply; without one
 /// the language of the names already there is kept.

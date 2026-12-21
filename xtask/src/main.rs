@@ -25,6 +25,7 @@ fn run(args: Vec<String>) -> i32 {
         Some("cad-record") => xtask::cad_record::run(&rest),
         Some("brief-golden") => xtask::brief::run(&rest),
         Some("llm-eval") => xtask::brief::eval(&rest),
+        Some("back-translate") => xtask::back::run(&rest),
         Some("plan-golden") => xtask::plan::golden(&rest),
         Some("plan-sheet") => xtask::plan::sheet(&rest),
         Some("sketch-golden") => xtask::sketch::golden(&rest),
@@ -58,6 +59,9 @@ fn print_help() {
     );
     println!(
         "  llm-eval --config FILE --profile NAME [--runs N] [--compare FILE] [--record]\n                           read the briefs with a live model and measure the answers"
+    );
+    println!(
+        "  back-translate --config FILE --profile NAME --lang zh-CN|th|es-MX [--out FILE]\n                           the texts of a language translated back into Russian by a live model"
     );
     println!(
         "  plan-golden [bNN] [--update]\n                           the plans of b01-b06 (seed 1) against tests/plans/bNN.seed1.json"

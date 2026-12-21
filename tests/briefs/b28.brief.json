@@ -1,0 +1,454 @@
+{
+  "brief": {
+    "assumptions": [
+      {
+        "id": "as-1",
+        "impact": "high",
+        "source": {
+          "kind": "default",
+          "rule": "house_program.living"
+        },
+        "text": "ห้องนั่งเล่น: เป็นเรื่องปกติ เพราะเป็นพื้นที่ส่วนรวมของบ้าน ถ้าไม่ต้องการก็ปฏิเสธได้"
+      },
+      {
+        "id": "as-2",
+        "impact": "high",
+        "source": {
+          "kind": "default",
+          "rule": "house_program.rooms"
+        },
+        "text": "บ้านประมาณ 250 ตร.ม. จะเพิ่ม: ห้องเครื่อง 5 ตร.ม. — บ้านขนาดนี้มักมีห้องเหล่านี้ แก้ไขหรือปฏิเสธได้"
+      }
+    ],
+    "entry_side": {
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "ทางเข้าบ้านอยู่ทางทิศตะวันออก"
+      },
+      "value": "E"
+    },
+    "features": [
+      {
+        "source": {
+          "kind": "user",
+          "op": 1,
+          "quote": "อยากได้สระว่ายน้ำ"
+        },
+        "value": "pool"
+      },
+      {
+        "source": {
+          "kind": "user",
+          "op": 1,
+          "quote": "ติดโซลาร์เซลล์บนหลังคา"
+        },
+        "value": "solar_panels"
+      }
+    ],
+    "lang": "th",
+    "levels_count": {
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "อยากสร้างบ้าน 2 ชั้น"
+      },
+      "value": 2
+    },
+    "notes": [
+      {
+        "source": {
+          "kind": "user",
+          "op": 1,
+          "quote": "ที่ดิน 1 ไร่"
+        },
+        "value": "ที่ดิน 1 ไร่"
+      }
+    ],
+    "open_questions": [],
+    "program": [
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bedroom"
+          },
+          "value": {
+            "max": 25,
+            "min": 8,
+            "target": 14
+          }
+        },
+        "id": "spc-1",
+        "kind": "bedroom",
+        "level": 1,
+        "name": "ห้องนอนใหญ่"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bedroom"
+          },
+          "value": {
+            "max": 25,
+            "min": 8,
+            "target": 14
+          }
+        },
+        "id": "spc-2",
+        "kind": "bedroom",
+        "level": "any",
+        "name": "ห้องนอน 1"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bedroom"
+          },
+          "value": {
+            "max": 25,
+            "min": 8,
+            "target": 14
+          }
+        },
+        "id": "spc-3",
+        "kind": "bedroom",
+        "level": "any",
+        "name": "ห้องนอน 2"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bedroom"
+          },
+          "value": {
+            "max": 25,
+            "min": 8,
+            "target": 14
+          }
+        },
+        "id": "spc-4",
+        "kind": "bedroom",
+        "level": "any",
+        "name": "ห้องนอน 3"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bathroom"
+          },
+          "value": {
+            "max": 8,
+            "min": 3,
+            "target": 4.5
+          }
+        },
+        "id": "spc-5",
+        "kind": "bathroom",
+        "level": "any",
+        "name": "ห้องน้ำ 1"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bathroom"
+          },
+          "value": {
+            "max": 8,
+            "min": 3,
+            "target": 4.5
+          }
+        },
+        "id": "spc-6",
+        "kind": "bathroom",
+        "level": "any",
+        "name": "ห้องน้ำ 2"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bathroom"
+          },
+          "value": {
+            "max": 8,
+            "min": 3,
+            "target": 4.5
+          }
+        },
+        "id": "spc-7",
+        "kind": "bathroom",
+        "level": "any",
+        "name": "ห้องน้ำ 3"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.office"
+          },
+          "value": {
+            "max": 16,
+            "min": 7,
+            "target": 10
+          }
+        },
+        "id": "spc-8",
+        "kind": "office",
+        "level": "any",
+        "name": "ห้องทำงาน"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "assumption",
+            "reason": "เป็นเรื่องปกติ: ห้องนั่งเล่นเป็นพื้นที่ส่วนรวมของบ้าน"
+          },
+          "value": {
+            "max": 40,
+            "min": 16,
+            "target": 22
+          }
+        },
+        "id": "spc-9",
+        "kind": "living",
+        "level": "any",
+        "name": "ห้องนั่งเล่น"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "assumption",
+            "reason": "บ้านขนาดนี้มักมีห้องเหล่านี้ (technical)"
+          },
+          "value": {
+            "max": 8,
+            "min": 4,
+            "target": 5
+          }
+        },
+        "id": "spc-10",
+        "kind": "utility",
+        "level": "any",
+        "name": "ห้องเครื่อง"
+      }
+    ],
+    "total_area_m2": {
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "ขนาดประมาณ 250 ตารางเมตร"
+      },
+      "value": 250
+    }
+  },
+  "missing": {
+    "blocking": [
+      {
+        "field": "site.boundary",
+        "impact": "high",
+        "label": "ขนาดหรือรูปร่างของที่ดิน"
+      }
+    ],
+    "issues": [
+      {
+        "code": "brief-missing-blocking",
+        "data": {
+          "field": "site.boundary"
+        },
+        "hint": "ตอบคำถามเกี่ยวกับช่องนี้",
+        "ids": [],
+        "message": "ช่องที่ต้องกรอกในความต้องการยังว่าง: ขนาดหรือรูปร่างของที่ดิน",
+        "severity": "error"
+      }
+    ],
+    "other": [
+      {
+        "field": "roof",
+        "impact": "low",
+        "label": "แบบหลังคา"
+      },
+      {
+        "field": "budget",
+        "impact": "low",
+        "label": "งบประมาณ"
+      }
+    ],
+    "questions": [
+      {
+        "default": 1,
+        "field": "site.boundary",
+        "options": [
+          {
+            "label": "15 × 20 ม.",
+            "value": {
+              "depth_m": 20,
+              "width_m": 15
+            }
+          },
+          {
+            "label": "20 × 30 ม.",
+            "value": {
+              "depth_m": 30,
+              "width_m": 20
+            }
+          },
+          {
+            "label": "25 × 40 ม.",
+            "value": {
+              "depth_m": 40,
+              "width_m": 25
+            }
+          }
+        ],
+        "text": "ที่ดินใหญ่เท่าไร (หน้ากว้างติดถนน × ความลึก)"
+      }
+    ]
+  },
+  "replies": [
+    {
+      "assumptions": [
+        {
+          "id": "as-1",
+          "impact": "high",
+          "text": "ห้องนั่งเล่น: เป็นเรื่องปกติ เพราะเป็นพื้นที่ส่วนรวมของบ้าน ถ้าไม่ต้องการก็ปฏิเสธได้"
+        },
+        {
+          "id": "as-2",
+          "impact": "high",
+          "text": "บ้านประมาณ 250 ตร.ม. จะเพิ่ม: ห้องเครื่อง 5 ตร.ม. — บ้านขนาดนี้มักมีห้องเหล่านี้ แก้ไขหรือปฏิเสธได้"
+        }
+      ],
+      "facts_added": [
+        "brief.entry_side",
+        "brief.features",
+        "brief.levels_count",
+        "brief.notes",
+        "brief.program",
+        "brief.total_area_m2"
+      ],
+      "not_placed": [],
+      "questions": [
+        {
+          "default": 1,
+          "field": "site.boundary",
+          "options": [
+            {
+              "label": "15 × 20 ม.",
+              "value": {
+                "depth_m": 20,
+                "width_m": 15
+              }
+            },
+            {
+              "label": "20 × 30 ม.",
+              "value": {
+                "depth_m": 30,
+                "width_m": 20
+              }
+            },
+            {
+              "label": "25 × 40 ม.",
+              "value": {
+                "depth_m": 40,
+                "width_m": 25
+              }
+            }
+          ],
+          "text": "ที่ดินใหญ่เท่าไร (หน้ากว้างติดถนน × ความลึก)"
+        }
+      ],
+      "read_by": "model",
+      "stated": 10,
+      "summary_changed": true,
+      "text_blob": "39309d1e33f855cf42f71328c1a2e0ea4cc053567bc4e90a1a53cde4993257f9",
+      "unread": [
+        "อยู่ต่างจังหวัด"
+      ]
+    }
+  ],
+  "site": {},
+  "summary": {
+    "assumptions": [
+      {
+        "id": "as-1",
+        "impact": "high",
+        "text": "ห้องนั่งเล่น: เป็นเรื่องปกติ เพราะเป็นพื้นที่ส่วนรวมของบ้าน ถ้าไม่ต้องการก็ปฏิเสธได้"
+      },
+      {
+        "id": "as-2",
+        "impact": "high",
+        "text": "บ้านประมาณ 250 ตร.ม. จะเพิ่ม: ห้องเครื่อง 5 ตร.ม. — บ้านขนาดนี้มักมีห้องเหล่านี้ แก้ไขหรือปฏิเสธได้"
+      }
+    ],
+    "not_said": [
+      {
+        "field": "brief.program[spc-1 ห้องนอนใหญ่].area_m2",
+        "rule": "room_kinds.bedroom",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-2 ห้องนอน 1].area_m2",
+        "rule": "room_kinds.bedroom",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-3 ห้องนอน 2].area_m2",
+        "rule": "room_kinds.bedroom",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-4 ห้องนอน 3].area_m2",
+        "rule": "room_kinds.bedroom",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-5 ห้องน้ำ 1].area_m2",
+        "rule": "room_kinds.bathroom",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-6 ห้องน้ำ 2].area_m2",
+        "rule": "room_kinds.bathroom",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-7 ห้องน้ำ 3].area_m2",
+        "rule": "room_kinds.bathroom",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-8 ห้องทำงาน].area_m2",
+        "rule": "room_kinds.office",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-9 ห้องนั่งเล่น].area_m2",
+        "reason": "เป็นเรื่องปกติ: ห้องนั่งเล่นเป็นพื้นที่ส่วนรวมของบ้าน",
+        "source": "assumption"
+      },
+      {
+        "field": "brief.program[spc-10 ห้องเครื่อง].area_m2",
+        "reason": "บ้านขนาดนี้มักมีห้องเหล่านี้ (technical)",
+        "source": "assumption"
+      }
+    ],
+    "summary_hash": "ffb86ee46522428ed16348e9caf1e3ce14d3eae31b3b5d8948499abbff9b13bc",
+    "text": "สรุปความต้องการ\nจำนวนชั้น: 2\nพื้นที่บ้าน: ประมาณ 250 ตร.ม.\nยังไม่ได้ให้ข้อมูลที่ดิน\nทางเข้า: ทางทิศตะวันออก\nห้อง (10): ห้องนอนใหญ่: 14 ตร.ม., ห้องนอน 1: 14 ตร.ม., ห้องนอน 2: 14 ตร.ม., ห้องนอน 3: 14 ตร.ม., ห้องน้ำ 1: 4.5 ตร.ม., ห้องน้ำ 2: 4.5 ตร.ม., ห้องน้ำ 3: 4.5 ตร.ม., ห้องทำงาน: 10 ตร.ม., ห้องนั่งเล่น: 22 ตร.ม., ห้องเครื่อง: 5 ตร.ม.\nชั้น 2: ห้องนอนใหญ่\nความต้องการอื่น: สระว่ายน้ำ, แผงโซลาร์เซลล์\nคุณยังบอกอีกว่า: ที่ดิน 1 ไร่\nยังขาด: ขนาดหรือรูปร่างของที่ดิน\nสิ่งที่สันนิษฐานไว้:\n— ห้องนั่งเล่น: เป็นเรื่องปกติ เพราะเป็นพื้นที่ส่วนรวมของบ้าน ถ้าไม่ต้องการก็ปฏิเสธได้\n— บ้านประมาณ 250 ตร.ม. จะเพิ่ม: ห้องเครื่อง 5 ตร.ม. — บ้านขนาดนี้มักมีห้องเหล่านี้ แก้ไขหรือปฏิเสธได้"
+  }
+}

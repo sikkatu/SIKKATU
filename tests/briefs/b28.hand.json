@@ -1,0 +1,92 @@
+[
+  {
+    "levels_count": [
+      {
+        "value": 2,
+        "source": {
+          "kind": "user",
+          "quote": "อยากสร้างบ้าน 2 ชั้น"
+        }
+      }
+    ],
+    "total_area_m2": [
+      {
+        "value": 250,
+        "source": {
+          "kind": "user",
+          "quote": "ขนาดประมาณ 250 ตารางเมตร"
+        }
+      }
+    ],
+    "entry_side": [
+      {
+        "value": "E",
+        "source": {
+          "kind": "user",
+          "quote": "ทางเข้าบ้านอยู่ทางทิศตะวันออก"
+        }
+      }
+    ],
+    "rooms": [
+      {
+        "kind": "bedroom",
+        "count": 4,
+        "source": {
+          "kind": "user",
+          "quote": "4 นอน"
+        }
+      },
+      {
+        "kind": "bathroom",
+        "count": 3,
+        "source": {
+          "kind": "user",
+          "quote": "3 น้ำ"
+        }
+      },
+      {
+        "kind": "bedroom",
+        "of_them": 1,
+        "name": "ห้องนอนใหญ่",
+        "floor": 2,
+        "source": {
+          "kind": "user",
+          "quote": "ห้องนอนใหญ่อยู่ชั้นบน"
+        }
+      },
+      {
+        "kind": "office",
+        "count": 1,
+        "source": {
+          "kind": "user",
+          "quote": "ห้องทำงาน 1 ห้อง"
+        }
+      }
+    ],
+    "features": [
+      {
+        "value": "pool",
+        "source": {
+          "kind": "user",
+          "quote": "อยากได้สระว่ายน้ำ"
+        }
+      },
+      {
+        "value": "solar_panels",
+        "source": {
+          "kind": "user",
+          "quote": "ติดโซลาร์เซลล์บนหลังคา"
+        }
+      }
+    ],
+    "notes": [
+      {
+        "value": "ที่ดิน 1 ไร่",
+        "source": {
+          "kind": "user",
+          "quote": "ที่ดิน 1 ไร่"
+        }
+      }
+    ]
+  }
+]

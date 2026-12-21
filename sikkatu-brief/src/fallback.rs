@@ -59,6 +59,7 @@ struct Words {
     currencies: Vec<(String, Currency)>,
     millions: Vec<String>,
     thousands: Vec<String>,
+    ten_thousands: Vec<String>,
     confirm_no: ConfirmNo,
     refuse: Refuse,
     kind_names: BTreeMap<String, Vec<String>>,
@@ -376,12 +377,12 @@ fn han_digit(c: char) -> Option<u32> {
         .or((c == '\u{3007}').then_some(0))
 }
 
-fn han_numeral(c: char) -> bool {
+pub(crate) fn han_numeral(c: char) -> bool {
     han_digit(c).is_some() || matches!(c, '\u{5341}' | '\u{767e}' | '\u{5343}')
 }
 
 /// A number in Chinese numerals: "\u{4e09}" 3, "\u{5341}\u{4e8c}" 12, "\u{4e00}\u{767e}\u{4e94}\u{5341}" 150.
-fn han_number(w: &str) -> Option<f64> {
+pub(crate) fn han_number(w: &str) -> Option<f64> {
     if w.is_empty() || !w.chars().all(han_numeral) {
         return None;
     }
@@ -429,6 +430,7 @@ fn lexicon() -> &'static [String] {
             &ws.budget_words,
             &ws.millions,
             &ws.thousands,
+            &ws.ten_thousands,
             &ws.whole_words,
             &ws.compound_words,
             &ws.living_words,
@@ -1224,12 +1226,26 @@ pub fn parse_fallback(text: &str) -> BriefFacts {
             } else if starts(&ws.thousands, r.w(j + 1)) {
                 total *= 1_000.0;
                 last = j + 1;
+            } else if exact(&ws.ten_thousands, r.w(j + 1)) {
+                total *= 10_000.0;
+                last = j + 1;
             }
         }
+        // The currency after the sum, or its sign before it ("$1,250,000", PR 3.17).
         let cur = (last + 1..n.min(last + 3))
             .take_while(|&k| r.same_sentence(last, k))
-            .find_map(|k| stem_value(&ws.currencies, r.w(k)).map(|c| (c, k)));
-        if let Some((currency, k)) = cur {
+            .find_map(|k| stem_value(&ws.currencies, r.w(k)).map(|c| (c, k, k)))
+            .or_else(|| {
+                (j > i + 1)
+                    .then(|| stem_value(&ws.currencies, r.w(j - 1)))
+                    .flatten()
+                    .map(|c| (c, j - 1, last))
+            });
+        if let Some((mut currency, at, k)) = cur {
+            // A dollar sign in Mexico is a peso.
+            if currency == Currency::Usd && r.w(at) == "$" && Lang::of(text) == Lang::EsMx {
+                currency = Currency::Mxn;
+            }
             f.budget
                 .push(Said::new(BudgetSaid { total, currency }, &r.quote(i, k)));
             r.mark(i, k);
@@ -2008,6 +2024,37 @@ mod tests {
         // Every quote stands in the text as it is.
         let v = serde_json::to_value(&f).unwrap();
         assert!(sikkatu_llm::quote_problems(&v, text).is_empty());
+    }
+
+    /// Pesos and yuan (PR 3.17): a dollar sign in Mexican words is a peso, the sign may
+    /// stand before the sum, and the Chinese ten thousand is a multiplier.
+    #[test]
+    fn pesos_and_yuan_are_read() {
+        let budget = |text: &str| {
+            let f = parse_fallback(text);
+            let v = serde_json::to_value(&f).unwrap();
+            assert!(sikkatu_llm::quote_problems(&v, text).is_empty(), "{text}");
+            f.budget
+                .iter()
+                .map(|b| (b.value.total, b.value.currency))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            budget("Tengo un terreno de 8x16, presupuesto de $1,250,000 para la casa."),
+            [(1_250_000.0, Currency::Mxn)]
+        );
+        assert_eq!(
+            budget("Presupuesto de 2,500,000 pesos."),
+            [(2_500_000.0, Currency::Mxn)]
+        );
+        assert_eq!(
+            budget("Budget $450,000 for the house."),
+            [(450_000.0, Currency::Usd)]
+        );
+        assert_eq!(
+            budget("\u{9884}\u{7b97}30\u{4e07}\u{5143}\u{3002}"),
+            [(300_000.0, Currency::Cny)]
+        );
     }
 
     #[test]

@@ -33,7 +33,7 @@ pub mod site;
 pub mod sketch;
 pub mod summary;
 
-pub use apply::{apply, defaults_of, fit_site, Applied, Conflict, Lang};
+pub use apply::{apply, defaults_of, fit_site, speak, Applied, Conflict, Lang};
 pub use facts::{BriefFacts, RoomSaid, Said};
 pub use fallback::parse_fallback;
 pub use prompt::{answer_problems, asked_tail, parse_request, ASKED_MAX, BRIEF_PARSE};

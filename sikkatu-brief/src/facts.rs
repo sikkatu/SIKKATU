@@ -99,7 +99,7 @@ pub struct RoofSaid {
 #[serde(deny_unknown_fields)]
 pub struct BudgetSaid {
     pub total: f64,
-    /// ISO 4217: `THB`, `RUB`, `USD`, `EUR`.
+    /// ISO 4217: `THB`, `RUB`, `USD`, `EUR`, `MXN`, `CNY` (the last two since PR 3.17).
     pub currency: Currency,
 }
 
@@ -113,6 +113,10 @@ pub enum Currency {
     Usd,
     #[serde(rename = "EUR")]
     Eur,
+    #[serde(rename = "MXN")]
+    Mxn,
+    #[serde(rename = "CNY")]
+    Cny,
 }
 
 impl Currency {
@@ -122,6 +126,8 @@ impl Currency {
             Currency::Rub => "RUB",
             Currency::Usd => "USD",
             Currency::Eur => "EUR",
+            Currency::Mxn => "MXN",
+            Currency::Cny => "CNY",
         }
     }
 }

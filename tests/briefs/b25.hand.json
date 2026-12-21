@@ -1,0 +1,111 @@
+[
+  {
+    "levels_count": [
+      {
+        "value": 2,
+        "source": {
+          "kind": "user",
+          "quote": "两层小楼"
+        }
+      }
+    ],
+    "plot": [
+      {
+        "value": {
+          "width_m": 15,
+          "depth_m": 20
+        },
+        "source": {
+          "kind": "user",
+          "quote": "宽15米、深20米"
+        }
+      }
+    ],
+    "entry_side": [
+      {
+        "value": "E",
+        "source": {
+          "kind": "user",
+          "quote": "大门朝东"
+        }
+      }
+    ],
+    "rooms": [
+      {
+        "kind": "living",
+        "count": 1,
+        "floor": 1,
+        "area_m2": 40,
+        "source": {
+          "kind": "user",
+          "quote": "楼下是40平方米左右的客厅"
+        }
+      },
+      {
+        "kind": "kitchen",
+        "count": 1,
+        "floor": 1,
+        "source": {
+          "kind": "user",
+          "quote": "厨房"
+        }
+      },
+      {
+        "kind": "dining",
+        "count": 1,
+        "floor": 1,
+        "source": {
+          "kind": "user",
+          "quote": "餐厅"
+        }
+      },
+      {
+        "kind": "bedroom",
+        "count": 4,
+        "floor": 2,
+        "area_m2": 12,
+        "area_bound": "at_least",
+        "source": {
+          "kind": "user",
+          "quote": "楼上四间卧室，每间不小于12平方米"
+        }
+      },
+      {
+        "kind": "bathroom",
+        "count": 2,
+        "floor": 2,
+        "source": {
+          "kind": "user",
+          "quote": "还有两个卫生间"
+        }
+      }
+    ],
+    "links": [
+      {
+        "a": "kitchen",
+        "b": "dining",
+        "rel": "prefer",
+        "source": {
+          "kind": "user",
+          "quote": "厨房挨着餐厅"
+        }
+      }
+    ],
+    "features": [
+      {
+        "value": "cross_ventilation",
+        "source": {
+          "kind": "user",
+          "quote": "南北通透"
+        }
+      },
+      {
+        "value": "garden",
+        "source": {
+          "kind": "user",
+          "quote": "带一个小花园"
+        }
+      }
+    ]
+  }
+]

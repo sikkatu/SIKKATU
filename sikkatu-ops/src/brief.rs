@@ -33,7 +33,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sikkatu_brief::{
-    answer_problems, apply, defaults_of, missing, parse_fallback, parse_request, summary,
+    answer_problems, apply, defaults_of, missing, parse_fallback, parse_request, speak, summary,
     summary_hash, BriefFacts, SiteSet,
 };
 use sikkatu_model::{sha256_hex, Code, Confirmation, Issue, Project, Sha256Hex};
@@ -112,6 +112,17 @@ impl Args for BriefConfirmArgs {
     }
 }
 
+/// `brief.lang {lang}` (PR 3.17): the project speaks another language at the user's
+/// request.
+#[derive(Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct BriefLangArgs {
+    /// The language: `ru`, `en`, `zh-CN`, `th` or `es-MX`.
+    pub lang: sikkatu_model::lang::Lang,
+}
+
+impl Args for BriefLangArgs {}
+
 impl Args for SiteSet {}
 
 fn def(
@@ -171,6 +182,14 @@ pub fn ops() -> Vec<OpDef> {
             Kind::Write(brief_confirm),
             parse_args::<BriefConfirmArgs>,
             schema_of::<BriefConfirmArgs>,
+        ),
+        def(
+            "brief.lang",
+            Additive,
+            LlmUse::None,
+            Kind::Write(brief_lang),
+            parse_args::<BriefLangArgs>,
+            schema_of::<BriefLangArgs>,
         ),
     ];
     all.extend(crate::inputs::sketch_ops());
@@ -509,6 +528,39 @@ fn brief_confirm(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value
     Ok(json!({
         "summary_hash": now.as_str(),
         "assumptions": assumptions_of(model),
+    }))
+}
+
+/// The project speaks the language the user asked for (PR 3.17): the rooms named by
+/// their kind and the assumptions are written in it, and the texts of this call and of the
+/// calls after it are in it. The same brief in another language is the same brief: a
+/// confirmation of its summary, and a plan made from it, stay current.
+fn brief_lang(model: &mut Project, args: &Value, _: &OpCtx) -> Result<Value, CallError> {
+    let a: BriefLangArgs = typed(args)?;
+    let was = crate::lang::of_project(model);
+    let confirmed = model
+        .brief
+        .confirmed
+        .as_ref()
+        .map(|c| c.summary_hash.clone());
+    let current = confirmed.as_ref() == Some(&summary_hash(model));
+    let plan_before = sikkatu_model::plan_inputs_hash(model).ok();
+    let plan_current = plan_before.is_some() && model.arch.derived_from == plan_before;
+    crate::lang::set(a.lang);
+    let assumptions = speak(model, a.lang);
+    if current {
+        let now = summary_hash(model);
+        if let Some(c) = model.brief.confirmed.as_mut() {
+            c.summary_hash = now;
+        }
+    }
+    if plan_current {
+        model.arch.derived_from = sikkatu_model::plan_inputs_hash(model).ok();
+    }
+    Ok(json!({
+        "lang": a.lang,
+        "was": was,
+        "assumptions": assumptions,
     }))
 }
 

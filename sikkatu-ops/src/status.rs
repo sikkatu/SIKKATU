@@ -201,6 +201,8 @@ pub fn project_status(model: &Project, _: &Value, ctx: &OpCtx) -> Result<Value, 
     Ok(json!({
         "stage": stage_of(model).as_str(),
         "brief": {
+            // The language the project speaks (PR 3.17).
+            "lang": crate::lang::of_project(model),
             "summary_hash": now.as_str(),
             "confirmed": confirmed == Some(&now),
             "blocking": blocking_fields,

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Shared helpers for the `cargo xtask` commands and their acceptance tests.
 
+pub mod back;
 pub mod brief;
 pub mod cad_record;
 pub mod chat;

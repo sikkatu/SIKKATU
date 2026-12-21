@@ -1,0 +1,118 @@
+[
+  {
+    "levels_count": [
+      {
+        "value": 2,
+        "source": {
+          "kind": "user",
+          "quote": "อยากสร้างบ้าน 2 ชั้น"
+        }
+      }
+    ],
+    "rooms": [
+      {
+        "kind": "bedroom",
+        "count": 3,
+        "source": {
+          "kind": "user",
+          "quote": "3 ห้องนอน"
+        }
+      },
+      {
+        "kind": "bathroom",
+        "count": 2,
+        "source": {
+          "kind": "user",
+          "quote": "2 ห้องน้ำ"
+        }
+      },
+      {
+        "kind": "living",
+        "count": 1,
+        "floor": 1,
+        "source": {
+          "kind": "user",
+          "quote": "ชั้นล่างขอห้องนั่งเล่น"
+        }
+      },
+      {
+        "kind": "kitchen",
+        "count": 1,
+        "floor": 1,
+        "source": {
+          "kind": "user",
+          "quote": "ห้องครัว"
+        }
+      },
+      {
+        "kind": "bedroom",
+        "of_them": 1,
+        "name": "ห้องนอนผู้สูงอายุ",
+        "floor": 1,
+        "source": {
+          "kind": "user",
+          "quote": "ห้องนอนผู้สูงอายุ 1 ห้อง"
+        }
+      },
+      {
+        "kind": "bedroom",
+        "of_them": 1,
+        "name": "ห้องนอนใหญ่",
+        "floor": 2,
+        "source": {
+          "kind": "user",
+          "quote": "ชั้นบนเป็นห้องนอนใหญ่"
+        }
+      },
+      {
+        "kind": "bedroom",
+        "of_them": 1,
+        "name": "ห้องนอนลูก",
+        "floor": 2,
+        "source": {
+          "kind": "user",
+          "quote": "ห้องนอนลูก"
+        }
+      },
+      {
+        "kind": "other",
+        "count": 1,
+        "name": "ห้องพระ",
+        "floor": 2,
+        "source": {
+          "kind": "user",
+          "quote": "ห้องพระอยู่ชั้นบน"
+        }
+      },
+      {
+        "kind": "carport",
+        "count": 1,
+        "source": {
+          "kind": "user",
+          "quote": "โรงจอดรถสำหรับรถ 2 คัน"
+        }
+      }
+    ],
+    "budget": [
+      {
+        "value": {
+          "total": 2500000,
+          "currency": "THB"
+        },
+        "source": {
+          "kind": "user",
+          "quote": "งบประมาณ 2.5 ล้านบาท"
+        }
+      }
+    ],
+    "notes": [
+      {
+        "value": "ที่ดิน 1 งาน 20 ตารางวา",
+        "source": {
+          "kind": "user",
+          "quote": "มีที่ดิน 1 งาน 20 ตารางวา"
+        }
+      }
+    ]
+  }
+]

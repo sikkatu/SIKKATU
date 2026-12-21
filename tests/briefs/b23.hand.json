@@ -1,0 +1,131 @@
+[
+  {
+    "levels_count": [
+      {
+        "value": 2,
+        "source": {
+          "kind": "user",
+          "quote": "想盖两层的房子"
+        }
+      }
+    ],
+    "plot": [
+      {
+        "value": {
+          "width_m": 10,
+          "depth_m": 12
+        },
+        "source": {
+          "kind": "user",
+          "quote": "宅基地10米×12米"
+        }
+      }
+    ],
+    "entry_side": [
+      {
+        "value": "S",
+        "source": {
+          "kind": "user",
+          "quote": "坐北朝南"
+        }
+      }
+    ],
+    "rooms": [
+      {
+        "kind": "living",
+        "count": 1,
+        "floor": 1,
+        "source": {
+          "kind": "user",
+          "quote": "一楼要客厅"
+        }
+      },
+      {
+        "kind": "kitchen",
+        "count": 1,
+        "floor": 1,
+        "source": {
+          "kind": "user",
+          "quote": "厨房"
+        }
+      },
+      {
+        "kind": "dining",
+        "count": 1,
+        "floor": 1,
+        "source": {
+          "kind": "user",
+          "quote": "餐厅"
+        }
+      },
+      {
+        "kind": "bathroom",
+        "count": 1,
+        "floor": 1,
+        "source": {
+          "kind": "user",
+          "quote": "一个卫生间"
+        }
+      },
+      {
+        "kind": "bedroom",
+        "count": 1,
+        "name": "老人房",
+        "floor": 1,
+        "source": {
+          "kind": "user",
+          "quote": "一间老人房"
+        }
+      },
+      {
+        "kind": "bedroom",
+        "count": 3,
+        "floor": 2,
+        "source": {
+          "kind": "user",
+          "quote": "二楼要三间卧室"
+        }
+      },
+      {
+        "kind": "bedroom",
+        "of_them": 1,
+        "name": "主卧",
+        "source": {
+          "kind": "user",
+          "quote": "主卧"
+        }
+      },
+      {
+        "kind": "bathroom",
+        "count": 1,
+        "floor": 2,
+        "ensuite": true,
+        "source": {
+          "kind": "user",
+          "quote": "主卧带卫生间"
+        }
+      },
+      {
+        "kind": "bathroom",
+        "count": 1,
+        "floor": 2,
+        "source": {
+          "kind": "user",
+          "quote": "一个公共卫生间"
+        }
+      }
+    ],
+    "budget": [
+      {
+        "value": {
+          "total": 300000,
+          "currency": "CNY"
+        },
+        "source": {
+          "kind": "user",
+          "quote": "预算30万左右"
+        }
+      }
+    ]
+  }
+]

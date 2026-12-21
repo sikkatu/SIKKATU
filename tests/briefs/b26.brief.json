@@ -1,0 +1,480 @@
+{
+  "brief": {
+    "assumptions": [],
+    "budget": {
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "งบประมาณ 2.5 ล้านบาท"
+      },
+      "value": {
+        "currency": "THB",
+        "total": 2500000
+      }
+    },
+    "features": [],
+    "lang": "th",
+    "levels_count": {
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "อยากสร้างบ้าน 2 ชั้น"
+      },
+      "value": 2
+    },
+    "notes": [
+      {
+        "source": {
+          "kind": "user",
+          "op": 1,
+          "quote": "มีที่ดิน 1 งาน 20 ตารางวา"
+        },
+        "value": "ที่ดิน 1 งาน 20 ตารางวา"
+      }
+    ],
+    "open_questions": [],
+    "program": [
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bedroom"
+          },
+          "value": {
+            "max": 25,
+            "min": 8,
+            "target": 14
+          }
+        },
+        "id": "spc-1",
+        "kind": "bedroom",
+        "level": 0,
+        "name": "ห้องนอนผู้สูงอายุ"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bedroom"
+          },
+          "value": {
+            "max": 25,
+            "min": 8,
+            "target": 14
+          }
+        },
+        "id": "spc-2",
+        "kind": "bedroom",
+        "level": 1,
+        "name": "ห้องนอนใหญ่"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bedroom"
+          },
+          "value": {
+            "max": 25,
+            "min": 8,
+            "target": 14
+          }
+        },
+        "id": "spc-3",
+        "kind": "bedroom",
+        "level": 1,
+        "name": "ห้องนอนลูก"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bathroom"
+          },
+          "value": {
+            "max": 8,
+            "min": 3,
+            "target": 4.5
+          }
+        },
+        "id": "spc-4",
+        "kind": "bathroom",
+        "level": "any",
+        "name": "ห้องน้ำ 1"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bathroom"
+          },
+          "value": {
+            "max": 8,
+            "min": 3,
+            "target": 4.5
+          }
+        },
+        "id": "spc-5",
+        "kind": "bathroom",
+        "level": "any",
+        "name": "ห้องน้ำ 2"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.living"
+          },
+          "value": {
+            "max": 40,
+            "min": 16,
+            "target": 22
+          }
+        },
+        "id": "spc-6",
+        "kind": "living",
+        "level": 0,
+        "name": "ห้องนั่งเล่น"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.kitchen"
+          },
+          "value": {
+            "max": 20,
+            "min": 9,
+            "target": 12
+          }
+        },
+        "id": "spc-7",
+        "kind": "kitchen",
+        "level": 0,
+        "name": "ห้องครัว"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.other"
+          },
+          "value": {
+            "max": 20,
+            "min": 2,
+            "target": 6
+          }
+        },
+        "id": "spc-8",
+        "kind": "other",
+        "level": 1,
+        "name": "ห้องพระ"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.carport"
+          },
+          "value": {
+            "max": 36,
+            "min": 15,
+            "target": 18
+          }
+        },
+        "id": "spc-9",
+        "kind": "carport",
+        "level": "any",
+        "name": "โรงจอดรถ"
+      }
+    ]
+  },
+  "missing": {
+    "blocking": [
+      {
+        "field": "total_area_m2",
+        "impact": "high",
+        "label": "พื้นที่บ้านหรือพื้นที่ฐานอาคารสูงสุด"
+      },
+      {
+        "field": "site.boundary",
+        "impact": "high",
+        "label": "ขนาดหรือรูปร่างของที่ดิน"
+      },
+      {
+        "field": "entry_side",
+        "impact": "high",
+        "label": "ด้านของทางเข้า"
+      }
+    ],
+    "issues": [
+      {
+        "code": "brief-missing-blocking",
+        "data": {
+          "field": "total_area_m2"
+        },
+        "hint": "ตอบคำถามเกี่ยวกับช่องนี้",
+        "ids": [],
+        "message": "ช่องที่ต้องกรอกในความต้องการยังว่าง: พื้นที่บ้านหรือพื้นที่ฐานอาคารสูงสุด",
+        "severity": "error"
+      },
+      {
+        "code": "brief-missing-blocking",
+        "data": {
+          "field": "site.boundary"
+        },
+        "hint": "ตอบคำถามเกี่ยวกับช่องนี้",
+        "ids": [],
+        "message": "ช่องที่ต้องกรอกในความต้องการยังว่าง: ขนาดหรือรูปร่างของที่ดิน",
+        "severity": "error"
+      },
+      {
+        "code": "brief-missing-blocking",
+        "data": {
+          "field": "entry_side"
+        },
+        "hint": "ตอบคำถามเกี่ยวกับช่องนี้",
+        "ids": [],
+        "message": "ช่องที่ต้องกรอกในความต้องการยังว่าง: ด้านของทางเข้า",
+        "severity": "error"
+      }
+    ],
+    "other": [
+      {
+        "field": "roof",
+        "impact": "low",
+        "label": "แบบหลังคา"
+      }
+    ],
+    "questions": [
+      {
+        "default": 1,
+        "field": "total_area_m2",
+        "options": [
+          {
+            "label": "ประมาณ 80 ตร.ม.",
+            "value": 80
+          },
+          {
+            "label": "ประมาณ 120 ตร.ม.",
+            "value": 120
+          },
+          {
+            "label": "ประมาณ 160 ตร.ม.",
+            "value": 160
+          },
+          {
+            "label": "ประมาณ 200 ตร.ม.",
+            "value": 200
+          }
+        ],
+        "text": "บ้านใหญ่เท่าไร รวมทุกชั้น"
+      },
+      {
+        "default": 1,
+        "field": "site.boundary",
+        "options": [
+          {
+            "label": "15 × 20 ม.",
+            "value": {
+              "depth_m": 20,
+              "width_m": 15
+            }
+          },
+          {
+            "label": "20 × 30 ม.",
+            "value": {
+              "depth_m": 30,
+              "width_m": 20
+            }
+          },
+          {
+            "label": "25 × 40 ม.",
+            "value": {
+              "depth_m": 40,
+              "width_m": 25
+            }
+          }
+        ],
+        "text": "ที่ดินใหญ่เท่าไร (หน้ากว้างติดถนน × ความลึก)"
+      },
+      {
+        "default": 2,
+        "field": "entry_side",
+        "options": [
+          {
+            "label": "ทิศเหนือ",
+            "value": "N"
+          },
+          {
+            "label": "ทิศตะวันออก",
+            "value": "E"
+          },
+          {
+            "label": "ทิศใต้",
+            "value": "S"
+          },
+          {
+            "label": "ทิศตะวันตก",
+            "value": "W"
+          }
+        ],
+        "text": "ถนนและทางเข้าอยู่ด้านไหนของที่ดิน"
+      }
+    ]
+  },
+  "replies": [
+    {
+      "assumptions": [],
+      "facts_added": [
+        "brief.budget",
+        "brief.levels_count",
+        "brief.notes",
+        "brief.program"
+      ],
+      "not_placed": [],
+      "questions": [
+        {
+          "default": 1,
+          "field": "total_area_m2",
+          "options": [
+            {
+              "label": "ประมาณ 80 ตร.ม.",
+              "value": 80
+            },
+            {
+              "label": "ประมาณ 120 ตร.ม.",
+              "value": 120
+            },
+            {
+              "label": "ประมาณ 160 ตร.ม.",
+              "value": 160
+            },
+            {
+              "label": "ประมาณ 200 ตร.ม.",
+              "value": 200
+            }
+          ],
+          "text": "บ้านใหญ่เท่าไร รวมทุกชั้น"
+        },
+        {
+          "default": 1,
+          "field": "site.boundary",
+          "options": [
+            {
+              "label": "15 × 20 ม.",
+              "value": {
+                "depth_m": 20,
+                "width_m": 15
+              }
+            },
+            {
+              "label": "20 × 30 ม.",
+              "value": {
+                "depth_m": 30,
+                "width_m": 20
+              }
+            },
+            {
+              "label": "25 × 40 ม.",
+              "value": {
+                "depth_m": 40,
+                "width_m": 25
+              }
+            }
+          ],
+          "text": "ที่ดินใหญ่เท่าไร (หน้ากว้างติดถนน × ความลึก)"
+        },
+        {
+          "default": 2,
+          "field": "entry_side",
+          "options": [
+            {
+              "label": "ทิศเหนือ",
+              "value": "N"
+            },
+            {
+              "label": "ทิศตะวันออก",
+              "value": "E"
+            },
+            {
+              "label": "ทิศใต้",
+              "value": "S"
+            },
+            {
+              "label": "ทิศตะวันตก",
+              "value": "W"
+            }
+          ],
+          "text": "ถนนและทางเข้าอยู่ด้านไหนของที่ดิน"
+        }
+      ],
+      "read_by": "model",
+      "stated": 12,
+      "summary_changed": true,
+      "text_blob": "83c6ed0c8adcb87bd7ec1a7ed2f4267890a6359e8cc5bd4a5e6c6a80ef6279b5"
+    }
+  ],
+  "site": {},
+  "summary": {
+    "assumptions": [],
+    "not_said": [
+      {
+        "field": "brief.program[spc-1 ห้องนอนผู้สูงอายุ].area_m2",
+        "rule": "room_kinds.bedroom",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-2 ห้องนอนใหญ่].area_m2",
+        "rule": "room_kinds.bedroom",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-3 ห้องนอนลูก].area_m2",
+        "rule": "room_kinds.bedroom",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-4 ห้องน้ำ 1].area_m2",
+        "rule": "room_kinds.bathroom",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-5 ห้องน้ำ 2].area_m2",
+        "rule": "room_kinds.bathroom",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-6 ห้องนั่งเล่น].area_m2",
+        "rule": "room_kinds.living",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-7 ห้องครัว].area_m2",
+        "rule": "room_kinds.kitchen",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-8 ห้องพระ].area_m2",
+        "rule": "room_kinds.other",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-9 โรงจอดรถ].area_m2",
+        "rule": "room_kinds.carport",
+        "source": "default"
+      }
+    ],
+    "summary_hash": "cabc1a5d88815d11e9c0e206b5ddfdb9f719baf42b70b847a8e071bb35a5ea31",
+    "text": "สรุปความต้องการ\nจำนวนชั้น: 2\nยังไม่ได้ระบุพื้นที่บ้าน\nยังไม่ได้ให้ข้อมูลที่ดิน\nยังไม่ได้ระบุว่าทางเข้าอยู่ด้านใด\nห้อง (9): ห้องนอนผู้สูงอายุ: 14 ตร.ม., ห้องนอนใหญ่: 14 ตร.ม., ห้องนอนลูก: 14 ตร.ม., ห้องน้ำ 1: 4.5 ตร.ม., ห้องน้ำ 2: 4.5 ตร.ม., ห้องนั่งเล่น: 22 ตร.ม., ห้องครัว: 12 ตร.ม., ห้องพระ: 6 ตร.ม., โรงจอดรถ: 18 ตร.ม.\nชั้น 1: ห้องนอนผู้สูงอายุ, ห้องนั่งเล่น, ห้องครัว\nชั้น 2: ห้องนอนใหญ่, ห้องนอนลูก, ห้องพระ\nงบประมาณ: 2,500,000 THB\nคุณยังบอกอีกว่า: ที่ดิน 1 งาน 20 ตารางวา\nยังขาด: พื้นที่บ้านหรือพื้นที่ฐานอาคารสูงสุด, ขนาดหรือรูปร่างของที่ดิน, ด้านของทางเข้า"
+  }
+}

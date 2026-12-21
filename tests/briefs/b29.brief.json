@@ -1,0 +1,512 @@
+{
+  "brief": {
+    "assumptions": [
+      {
+        "id": "as-1",
+        "impact": "high",
+        "source": {
+          "kind": "default",
+          "rule": "brief.setback_mm"
+        },
+        "text": "La restricción de la casa desde los linderos del terreno es de 2000 mm: no la indicaste, es el valor por omisión."
+      }
+    ],
+    "budget": {
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "Mi presupuesto es de $1,250,000"
+      },
+      "value": {
+        "currency": "MXN",
+        "total": 1250000
+      }
+    },
+    "features": [],
+    "lang": "es-MX",
+    "levels_count": {
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "una casa de dos plantas"
+      },
+      "value": 2
+    },
+    "open_questions": [],
+    "program": [
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.carport"
+          },
+          "value": {
+            "max": 36,
+            "min": 15,
+            "target": 18
+          }
+        },
+        "id": "spc-1",
+        "kind": "carport",
+        "level": 0,
+        "name": "Cochera"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.living"
+          },
+          "value": {
+            "max": 40,
+            "min": 16,
+            "target": 22
+          }
+        },
+        "id": "spc-2",
+        "kind": "living",
+        "level": 0,
+        "name": "Sala"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.dining"
+          },
+          "value": {
+            "max": 20,
+            "min": 8,
+            "target": 12
+          }
+        },
+        "id": "spc-3",
+        "kind": "dining",
+        "level": 0,
+        "name": "Comedor"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.kitchen"
+          },
+          "value": {
+            "max": 20,
+            "min": 9,
+            "target": 12
+          }
+        },
+        "id": "spc-4",
+        "kind": "kitchen",
+        "level": 0,
+        "name": "Cocina"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.toilet"
+          },
+          "value": {
+            "max": 3,
+            "min": 1.2,
+            "target": 1.6
+          }
+        },
+        "id": "spc-5",
+        "kind": "toilet",
+        "level": 0,
+        "name": "Medio baño"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.utility"
+          },
+          "value": {
+            "max": 10,
+            "min": 3,
+            "target": 5
+          }
+        },
+        "id": "spc-6",
+        "kind": "utility",
+        "level": 0,
+        "name": "Cuarto de lavado"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bedroom"
+          },
+          "value": {
+            "max": 25,
+            "min": 8,
+            "target": 14
+          }
+        },
+        "id": "spc-7",
+        "kind": "bedroom",
+        "level": 1,
+        "name": "Recámara principal"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bedroom"
+          },
+          "value": {
+            "max": 25,
+            "min": 8,
+            "target": 14
+          }
+        },
+        "id": "spc-8",
+        "kind": "bedroom",
+        "level": 1,
+        "name": "Recámara 1"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bedroom"
+          },
+          "value": {
+            "max": 25,
+            "min": 8,
+            "target": 14
+          }
+        },
+        "id": "spc-9",
+        "kind": "bedroom",
+        "level": 1,
+        "name": "Recámara 2"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bathroom"
+          },
+          "value": {
+            "max": 8,
+            "min": 3,
+            "target": 4.5
+          }
+        },
+        "ensuite_of": "spc-7",
+        "id": "spc-10",
+        "kind": "bathroom",
+        "level": 1,
+        "name": "Baño 1"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bathroom"
+          },
+          "value": {
+            "max": 8,
+            "min": 3,
+            "target": 4.5
+          }
+        },
+        "id": "spc-11",
+        "kind": "bathroom",
+        "level": 1,
+        "name": "Baño 2"
+      }
+    ]
+  },
+  "missing": {
+    "blocking": [
+      {
+        "field": "total_area_m2",
+        "impact": "high",
+        "label": "superficie de la casa o el desplante máximo"
+      },
+      {
+        "field": "entry_side",
+        "impact": "high",
+        "label": "lado de la entrada"
+      }
+    ],
+    "issues": [
+      {
+        "code": "brief-missing-blocking",
+        "data": {
+          "field": "total_area_m2"
+        },
+        "hint": "Responde la pregunta sobre este campo.",
+        "ids": [],
+        "message": "Un campo obligatorio del programa está vacío: superficie de la casa o el desplante máximo.",
+        "severity": "error"
+      },
+      {
+        "code": "brief-missing-blocking",
+        "data": {
+          "field": "entry_side"
+        },
+        "hint": "Responde la pregunta sobre este campo.",
+        "ids": [],
+        "message": "Un campo obligatorio del programa está vacío: lado de la entrada.",
+        "severity": "error"
+      }
+    ],
+    "other": [
+      {
+        "field": "roof",
+        "impact": "low",
+        "label": "tipo de techo"
+      }
+    ],
+    "questions": [
+      {
+        "default": 1,
+        "field": "total_area_m2",
+        "options": [
+          {
+            "label": "unos 80 m²",
+            "value": 80
+          },
+          {
+            "label": "unos 120 m²",
+            "value": 120
+          },
+          {
+            "label": "unos 160 m²",
+            "value": 160
+          },
+          {
+            "label": "unos 200 m²",
+            "value": 200
+          }
+        ],
+        "text": "¿Qué tan grande es la casa, todos los niveles juntos?"
+      },
+      {
+        "default": 2,
+        "field": "entry_side",
+        "options": [
+          {
+            "label": "norte",
+            "value": "N"
+          },
+          {
+            "label": "oriente",
+            "value": "E"
+          },
+          {
+            "label": "sur",
+            "value": "S"
+          },
+          {
+            "label": "poniente",
+            "value": "W"
+          }
+        ],
+        "text": "¿De qué lado del terreno están la calle y la entrada?"
+      }
+    ]
+  },
+  "replies": [
+    {
+      "assumptions": [
+        {
+          "id": "as-1",
+          "impact": "high",
+          "text": "La restricción de la casa desde los linderos del terreno es de 2000 mm: no la indicaste, es el valor por omisión."
+        }
+      ],
+      "facts_added": [
+        "site.boundary",
+        "site.setbacks",
+        "brief.budget",
+        "brief.levels_count",
+        "brief.program"
+      ],
+      "not_placed": [],
+      "questions": [
+        {
+          "default": 1,
+          "field": "total_area_m2",
+          "options": [
+            {
+              "label": "unos 80 m²",
+              "value": 80
+            },
+            {
+              "label": "unos 120 m²",
+              "value": 120
+            },
+            {
+              "label": "unos 160 m²",
+              "value": 160
+            },
+            {
+              "label": "unos 200 m²",
+              "value": 200
+            }
+          ],
+          "text": "¿Qué tan grande es la casa, todos los niveles juntos?"
+        },
+        {
+          "default": 2,
+          "field": "entry_side",
+          "options": [
+            {
+              "label": "norte",
+              "value": "N"
+            },
+            {
+              "label": "oriente",
+              "value": "E"
+            },
+            {
+              "label": "sur",
+              "value": "S"
+            },
+            {
+              "label": "poniente",
+              "value": "W"
+            }
+          ],
+          "text": "¿De qué lado del terreno están la calle y la entrada?"
+        }
+      ],
+      "read_by": "model",
+      "stated": 13,
+      "summary_changed": true,
+      "text_blob": "5e1b66c2251489814a7b7b322d3524c1d33e622bb5b0a94a249cc930624bce8d"
+    }
+  ],
+  "site": {
+    "boundary": {
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "un terreno de 8 x 20 m"
+      },
+      "value": [
+        [
+          0,
+          0
+        ],
+        [
+          8000,
+          0
+        ],
+        [
+          8000,
+          20000
+        ],
+        [
+          0,
+          20000
+        ]
+      ]
+    },
+    "setbacks": {
+      "source": {
+        "kind": "default",
+        "rule": "brief.setback_mm"
+      },
+      "value": [
+        2000,
+        2000,
+        2000,
+        2000
+      ]
+    }
+  },
+  "summary": {
+    "assumptions": [
+      {
+        "id": "as-1",
+        "impact": "high",
+        "text": "La restricción de la casa desde los linderos del terreno es de 2000 mm: no la indicaste, es el valor por omisión."
+      }
+    ],
+    "not_said": [
+      {
+        "field": "site.setbacks",
+        "rule": "brief.setback_mm",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-1 Cochera].area_m2",
+        "rule": "room_kinds.carport",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-2 Sala].area_m2",
+        "rule": "room_kinds.living",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-3 Comedor].area_m2",
+        "rule": "room_kinds.dining",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-4 Cocina].area_m2",
+        "rule": "room_kinds.kitchen",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-5 Medio baño].area_m2",
+        "rule": "room_kinds.toilet",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-6 Cuarto de lavado].area_m2",
+        "rule": "room_kinds.utility",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-7 Recámara principal].area_m2",
+        "rule": "room_kinds.bedroom",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-8 Recámara 1].area_m2",
+        "rule": "room_kinds.bedroom",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-9 Recámara 2].area_m2",
+        "rule": "room_kinds.bedroom",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-10 Baño 1].area_m2",
+        "rule": "room_kinds.bathroom",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-11 Baño 2].area_m2",
+        "rule": "room_kinds.bathroom",
+        "source": "default"
+      }
+    ],
+    "summary_hash": "4cb76998d292fae60e5ec145a3001424086114a0b81fc7d2186ddec4fa39b268",
+    "text": "Resumen del programa\nNiveles: 2.\nNo se indicó la superficie de la casa.\nTerreno: 8 × 20 m, restricciones de 2 m desde los linderos.\nNo se indicó el lado de la entrada.\nCuartos (11): Cochera: 18 m², Sala: 22 m², Comedor: 12 m², Cocina: 12 m², Medio baño: 1.6 m², Cuarto de lavado: 5 m², Recámara principal: 14 m², Recámara 1: 14 m², Recámara 2: 14 m², Baño 1: 4.5 m², Baño 2: 4.5 m².\nNivel 1: Cochera, Sala, Comedor, Cocina, Medio baño, Cuarto de lavado.\nNivel 2: Recámara principal, Recámara 1, Recámara 2, Baño 1, Baño 2.\nBaño propio de una recámara: Baño 1 — Recámara principal.\nPresupuesto: 1,250,000 MXN.\nFalta: superficie de la casa o el desplante máximo, lado de la entrada.\nSupuestos:\n— La restricción de la casa desde los linderos del terreno es de 2000 mm: no la indicaste, es el valor por omisión."
+  }
+}

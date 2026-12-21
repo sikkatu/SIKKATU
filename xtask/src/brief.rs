@@ -19,9 +19,11 @@
 //!   every brief with the live profile (`FILE` is an `llm.json`; the key stays where it
 //!   names it) `N` times (3 by default) and measures: the share of replies whose answer
 //!   was taken (after the repair), the share of facts equal to `bNN.brief.json`, the
-//!   share of blocking gaps equal to it. Without `--compare` it writes
-//!   `tests/eval/<NAME>.json`; with it, it fails below the thresholds or more than 0.05
-//!   below the earlier run. `--record` also writes `bNN.replay.json` from the first run.
+//!   share of blocking gaps equal to it, for each brief, each language of the briefs
+//!   (PR 3.17) and in all. Without `--compare` it writes `tests/eval/<NAME>.json`; with
+//!   it, it fails below the thresholds (in all and in each language) or more than 0.05
+//!   below the earlier run on the briefs both runs read. `--record` also writes
+//!   `bNN.replay.json` from the first run.
 
 use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -34,9 +36,11 @@ use serde_json::{json, Map, Value};
 use sikkatu_model::{Timestamp, Uuid};
 use sikkatu_ops::{dispatch, Actor, Call, Channel, Env, Reply};
 
-/// The briefs: b20 is the description of the owner of 18 December (PR 3.12).
-pub const BRIEFS: [&str; 11] = [
-    "b01", "b02", "b03", "b04", "b05", "b06", "b07", "b08", "b09", "b10", "b20",
+/// The briefs: b20 is the description of the owner of 18 December (PR 3.12); b21-b31
+/// are in English, Chinese, Thai and Spanish (Mexico) (PR 3.17).
+pub const BRIEFS: [&str; 22] = [
+    "b01", "b02", "b03", "b04", "b05", "b06", "b07", "b08", "b09", "b10", "b20", "b21", "b22",
+    "b23", "b24", "b25", "b26", "b27", "b28", "b29", "b30", "b31",
 ];
 
 /// The briefs the fallback reads as the model does.
@@ -47,6 +51,10 @@ pub const MIN_ACCEPTED: f64 = 1.0;
 pub const MIN_FACTS: f64 = 0.9;
 pub const MIN_MISSING: f64 = 0.8;
 pub const MAX_REGRESSION: f64 = 0.05;
+/// The thresholds of each language of the briefs (PR 3.17): every answer taken, facts as
+/// in the totals.
+pub const MIN_LANG_ACCEPTED: f64 = 1.0;
+pub const MIN_LANG_FACTS: f64 = 0.9;
 
 fn clock() -> Timestamp {
     Timestamp::parse("2026-03-01T00:00:00Z").expect("a time")
@@ -589,6 +597,8 @@ fn evaluate(
     cfg["mode"] = json!("live");
     let mut per = Map::new();
     let (mut acc, mut facts, mut gaps) = (0.0, 0.0, 0.0);
+    // Per language: the sums of accepted, facts and gaps, and the number of briefs.
+    let mut langs: std::collections::BTreeMap<String, [f64; 4]> = Default::default();
     for name in BRIEFS {
         let expected: Value = serde_json::from_str(&read(
             &briefs_dir(&root).join(format!("{name}.brief.json")),
@@ -628,24 +638,61 @@ fn evaluate(
         acc += a / r;
         facts += f / r;
         gaps += g / r;
+        let lang = expected["brief"]["lang"]
+            .as_str()
+            .unwrap_or("ru")
+            .to_string();
+        let sums = langs.entry(lang).or_default();
+        sums[0] += a / r;
+        sums[1] += f / r;
+        sums[2] += g / r;
+        sums[3] += 1.0;
     }
     let k = BRIEFS.len() as f64;
     let totals = json!({"accepted": acc / k, "facts": facts / k, "missing": gaps / k});
-    let report = json!({"profile": profile, "model": model, "runs": runs,
-                        "briefs": per, "totals": totals});
-    println!("llm-eval: totals {totals}");
+    let mut by_lang = Map::new();
     let mut ok = totals["accepted"].as_f64().unwrap_or(0.0) >= MIN_ACCEPTED
         && totals["facts"].as_f64().unwrap_or(0.0) >= MIN_FACTS
         && totals["missing"].as_f64().unwrap_or(0.0) >= MIN_MISSING;
+    for (lang, [a, f, g, n]) in &langs {
+        let row = json!({"accepted": a / n, "facts": f / n, "missing": g / n, "briefs": n});
+        println!("llm-eval: language {lang} {row}");
+        if a / n < MIN_LANG_ACCEPTED || f / n < MIN_LANG_FACTS {
+            println!(
+                "llm-eval: language {lang} is below its thresholds (accepted \
+                 {MIN_LANG_ACCEPTED}, facts {MIN_LANG_FACTS})"
+            );
+            ok = false;
+        }
+        by_lang.insert(lang.clone(), row);
+    }
+    let report = json!({"profile": profile, "model": model, "runs": runs,
+                        "briefs": per, "languages": by_lang, "totals": totals});
+    println!("llm-eval: totals {totals}");
     match compare {
         Some(file) => {
             let before: Value = serde_json::from_str(&read(Path::new(file))?)
                 .map_err(|e| format!("{file}: {e}"))?;
+            // On the briefs both runs read: a brief added since is no regression.
+            let both: Vec<&String> = per
+                .keys()
+                .filter(|b| before["briefs"].get(b.as_str()).is_some())
+                .collect();
+            let mean = |v: &Value, key: &str| {
+                let sum: f64 = both
+                    .iter()
+                    .map(|b| v[b.as_str()][key].as_f64().unwrap_or(0.0))
+                    .sum();
+                sum / both.len().max(1) as f64
+            };
+            let now_rows = Value::Object(per.clone());
             for key in ["accepted", "facts", "missing"] {
-                let was = before["totals"][key].as_f64().unwrap_or(0.0);
-                let now = totals[key].as_f64().unwrap_or(0.0);
+                let was = mean(&before["briefs"], key);
+                let now = mean(&now_rows, key);
                 if now + MAX_REGRESSION < was {
-                    println!("llm-eval: {key} fell from {was} to {now}");
+                    println!(
+                        "llm-eval: {key} fell from {was} to {now} on the briefs of the last run"
+                    );
                     ok = false;
                 }
             }

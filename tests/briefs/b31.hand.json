@@ -1,0 +1,106 @@
+[
+  {
+    "levels_count": [
+      {
+        "value": 2,
+        "source": {
+          "kind": "user",
+          "quote": "una casa de dos pisos"
+        }
+      }
+    ],
+    "plot": [
+      {
+        "value": {
+          "width_m": 10,
+          "depth_m": 20
+        },
+        "source": {
+          "kind": "user",
+          "quote": "un terreno de 10x20"
+        }
+      }
+    ],
+    "entry_side": [
+      {
+        "value": "S",
+        "source": {
+          "kind": "user",
+          "quote": "Orientada al sur"
+        }
+      }
+    ],
+    "rooms": [
+      {
+        "kind": "bedroom",
+        "count": 3,
+        "source": {
+          "kind": "user",
+          "quote": "tres recámaras"
+        }
+      },
+      {
+        "kind": "bathroom",
+        "count": 2,
+        "source": {
+          "kind": "user",
+          "quote": "dos baños"
+        }
+      },
+      {
+        "kind": "living",
+        "count": 1,
+        "source": {
+          "kind": "user",
+          "quote": "sala"
+        }
+      },
+      {
+        "kind": "dining",
+        "count": 1,
+        "source": {
+          "kind": "user",
+          "quote": "comedor"
+        }
+      },
+      {
+        "kind": "kitchen",
+        "count": 1,
+        "source": {
+          "kind": "user",
+          "quote": "cocina"
+        }
+      },
+      {
+        "kind": "bedroom",
+        "of_them": 1,
+        "name": "Recámara principal",
+        "source": {
+          "kind": "user",
+          "quote": "La recámara principal"
+        }
+      }
+    ],
+    "budget": [
+      {
+        "value": {
+          "total": 2000000,
+          "currency": "MXN"
+        },
+        "source": {
+          "kind": "user",
+          "quote": "Presupuesto 2 millones de pesos"
+        }
+      }
+    ],
+    "notes": [
+      {
+        "value": "primer piso: planta baja o planta alta?",
+        "source": {
+          "kind": "user",
+          "quote": "La recámara principal la queremos en el primer piso"
+        }
+      }
+    ]
+  }
+]

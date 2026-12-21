@@ -1,0 +1,130 @@
+[
+  {
+    "levels_count": [
+      {
+        "value": 2,
+        "source": {
+          "kind": "user",
+          "quote": "una casa de dos plantas"
+        }
+      }
+    ],
+    "plot": [
+      {
+        "value": {
+          "width_m": 8,
+          "depth_m": 20
+        },
+        "source": {
+          "kind": "user",
+          "quote": "un terreno de 8 x 20 m"
+        }
+      }
+    ],
+    "rooms": [
+      {
+        "kind": "carport",
+        "count": 1,
+        "floor": 1,
+        "source": {
+          "kind": "user",
+          "quote": "Planta baja: cochera para dos autos"
+        }
+      },
+      {
+        "kind": "living",
+        "count": 1,
+        "floor": 1,
+        "source": {
+          "kind": "user",
+          "quote": "sala"
+        }
+      },
+      {
+        "kind": "dining",
+        "count": 1,
+        "floor": 1,
+        "source": {
+          "kind": "user",
+          "quote": "comedor"
+        }
+      },
+      {
+        "kind": "kitchen",
+        "count": 1,
+        "floor": 1,
+        "source": {
+          "kind": "user",
+          "quote": "cocina"
+        }
+      },
+      {
+        "kind": "toilet",
+        "count": 1,
+        "floor": 1,
+        "source": {
+          "kind": "user",
+          "quote": "medio baño"
+        }
+      },
+      {
+        "kind": "utility",
+        "count": 1,
+        "floor": 1,
+        "source": {
+          "kind": "user",
+          "quote": "cuarto de lavado"
+        }
+      },
+      {
+        "kind": "bedroom",
+        "count": 3,
+        "floor": 2,
+        "source": {
+          "kind": "user",
+          "quote": "Planta alta: tres recámaras"
+        }
+      },
+      {
+        "kind": "bedroom",
+        "of_them": 1,
+        "name": "Recámara principal",
+        "source": {
+          "kind": "user",
+          "quote": "la principal"
+        }
+      },
+      {
+        "kind": "bathroom",
+        "count": 1,
+        "floor": 2,
+        "ensuite": true,
+        "source": {
+          "kind": "user",
+          "quote": "la principal con su baño"
+        }
+      },
+      {
+        "kind": "bathroom",
+        "count": 1,
+        "floor": 2,
+        "source": {
+          "kind": "user",
+          "quote": "un baño completo"
+        }
+      }
+    ],
+    "budget": [
+      {
+        "value": {
+          "total": 1250000,
+          "currency": "MXN"
+        },
+        "source": {
+          "kind": "user",
+          "quote": "Mi presupuesto es de $1,250,000"
+        }
+      }
+    ]
+  }
+]

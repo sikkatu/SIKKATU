@@ -3866,6 +3866,7 @@ dependencies = [
  "sikkatu-brief",
  "sikkatu-docs",
  "sikkatu-ifc",
+ "sikkatu-llm",
  "sikkatu-model",
  "sikkatu-ops",
  "sikkatu-verify",

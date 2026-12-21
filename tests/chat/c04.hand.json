@@ -1,0 +1,106 @@
+[
+  {
+    "levels_count": [
+      {
+        "value": 1,
+        "source": {
+          "kind": "user",
+          "quote": "una casa de una planta"
+        }
+      }
+    ],
+    "total_area_m2": [
+      {
+        "value": 100,
+        "source": {
+          "kind": "user",
+          "quote": "de unos 100 m²"
+        }
+      }
+    ],
+    "plot": [
+      {
+        "value": {
+          "width_m": 15,
+          "depth_m": 25
+        },
+        "source": {
+          "kind": "user",
+          "quote": "un terreno de 15 x 25 m"
+        }
+      }
+    ],
+    "entry_side": [
+      {
+        "value": "E",
+        "source": {
+          "kind": "user",
+          "quote": "la calle al oriente"
+        }
+      }
+    ],
+    "rooms": [
+      {
+        "kind": "bedroom",
+        "count": 2,
+        "source": {
+          "kind": "user",
+          "quote": "dos recámaras"
+        }
+      },
+      {
+        "kind": "living",
+        "count": 1,
+        "source": {
+          "kind": "user",
+          "quote": "sala"
+        }
+      },
+      {
+        "kind": "kitchen",
+        "count": 1,
+        "source": {
+          "kind": "user",
+          "quote": "cocina"
+        }
+      }
+    ]
+  },
+  {
+    "say": "Anoté la casa de una planta con dos recámaras, sala y cocina, el terreno y la calle al oriente. Este es el resumen del programa; la restricción desde los linderos es un supuesto, tú no la indicaste. ¿Está bien?",
+    "calls": [],
+    "show": [
+      "brief_summary"
+    ]
+  },
+  {},
+  {
+    "say": "Of course: I switch the project to English.",
+    "calls": [
+      {
+        "op": "brief.lang",
+        "args": "{\"lang\": \"en\"}"
+      }
+    ]
+  },
+  {
+    "say": "Here is the summary of the brief in English. Is it all right?",
+    "calls": [],
+    "show": [
+      "brief_summary"
+    ]
+  },
+  {
+    "say": "I confirm the brief.",
+    "calls": [
+      {
+        "op": "brief.confirm",
+        "args": "{}"
+      }
+    ]
+  },
+  {
+    "say": "The brief is confirmed. Shall I build the variants of the plan?",
+    "calls": []
+  }
+]

@@ -1,0 +1,110 @@
+[
+  {
+    "levels_count": [
+      {
+        "value": 2,
+        "source": {
+          "kind": "user",
+          "quote": "a detached house on two floors"
+        }
+      }
+    ],
+    "total_area_m2": [
+      {
+        "value": 180,
+        "source": {
+          "kind": "user",
+          "quote": "around 180 square metres"
+        }
+      }
+    ],
+    "plot": [
+      {
+        "value": {
+          "width_m": 15,
+          "depth_m": 30
+        },
+        "source": {
+          "kind": "user",
+          "quote": "a plot of 15 by 30 metres"
+        }
+      }
+    ],
+    "entry_side": [
+      {
+        "value": "E",
+        "source": {
+          "kind": "user",
+          "quote": "the road on the east side"
+        }
+      }
+    ],
+    "rooms": [
+      {
+        "kind": "dining",
+        "count": 1,
+        "name": "Kitchen-diner",
+        "floor": 1,
+        "source": {
+          "kind": "user",
+          "quote": "a kitchen-diner"
+        }
+      },
+      {
+        "kind": "living",
+        "count": 1,
+        "floor": 1,
+        "source": {
+          "kind": "user",
+          "quote": "a living room"
+        }
+      },
+      {
+        "kind": "toilet",
+        "count": 1,
+        "floor": 1,
+        "source": {
+          "kind": "user",
+          "quote": "a WC"
+        }
+      },
+      {
+        "kind": "bedroom",
+        "count": 3,
+        "floor": 2,
+        "source": {
+          "kind": "user",
+          "quote": "First floor: three bedrooms"
+        }
+      },
+      {
+        "kind": "bathroom",
+        "count": 1,
+        "floor": 2,
+        "source": {
+          "kind": "user",
+          "quote": "a bathroom"
+        }
+      },
+      {
+        "kind": "bedroom",
+        "of_them": 1,
+        "name": "Master bedroom",
+        "source": {
+          "kind": "user",
+          "quote": "the master bedroom"
+        }
+      },
+      {
+        "kind": "bathroom",
+        "count": 1,
+        "floor": 2,
+        "ensuite": true,
+        "source": {
+          "kind": "user",
+          "quote": "the master bedroom with an en suite"
+        }
+      }
+    ]
+  }
+]

@@ -189,6 +189,61 @@ fn the_brief_speaks_the_language_of_its_first_words() {
     assert!(cyrillic(&text), "{text}");
 }
 
+/// The project speaks another language when the user asks (PR 3.17): the rooms named
+/// by their kind and the assumptions are written in it, the summary stays confirmed, and
+/// the journal repeats the change.
+#[test]
+fn the_project_speaks_another_language_when_asked() {
+    let cyrillic = |s: &str| s.chars().any(|c| ('\u{400}'..='\u{4ff}').contains(&c));
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("p");
+    new_project(&p);
+    let r = dispatch(&off("brief.parse", json!({"text": BRIEF}), &p), &user());
+    assert!(r.ok, "{}", r.to_json());
+    let s = dispatch(&call("brief.summary", json!({}), &p), &user());
+    let hash = s.result.unwrap()["summary_hash"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let ok = dispatch(
+        &call(
+            "brief.confirm",
+            json!({"summary_hash": hash, "owner_reply": "yes"}),
+            &p,
+        ),
+        &user(),
+    );
+    assert!(ok.ok, "{}", ok.to_json());
+    let r = dispatch(&call("brief.lang", json!({"lang": "ru"}), &p), &user());
+    assert!(r.ok, "{}", r.to_json());
+    let v = r.result.unwrap();
+    assert_eq!(
+        (v["lang"].as_str(), v["was"].as_str()),
+        (Some("ru"), Some("en"))
+    );
+    let m = model(&p);
+    assert_eq!(m.brief.lang, Some(Lang::Ru));
+    assert!(
+        m.brief.program.iter().all(|r| cyrillic(&r.name)),
+        "{:?}",
+        m.brief.program
+    );
+    assert!(m.brief.assumptions.iter().all(|a| cyrillic(&a.text)));
+    let status = dispatch(&call("project.status", json!({}), &p), &user());
+    let status = status.result.unwrap();
+    assert_eq!(status["brief"]["lang"], "ru");
+    assert_eq!(status["brief"]["confirmed"], true, "{status}");
+    let s = dispatch(&call("brief.summary", json!({}), &p), &user());
+    let text = s.result.unwrap()["text"].as_str().unwrap().to_string();
+    assert!(cyrillic(&text), "{text}");
+    let r = dispatch(&call("brief.lang", json!({"lang": "fr"}), &p), &user());
+    assert_eq!(code(&r), "bad-args");
+    let r = dispatch(&call("ops.replay", json!({}), &p), &user());
+    let v = r.result.unwrap();
+    let last = Journal::new(&p).lines().unwrap().pop().unwrap();
+    assert_eq!(v["after"].as_str(), Some(last.after.as_str()));
+}
+
 #[test]
 fn an_incomplete_brief_is_not_confirmed() {
     let d = tempfile::tempdir().unwrap();

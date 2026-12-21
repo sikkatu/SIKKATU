@@ -1,0 +1,33 @@
+Tú: Hola, queremos una casa de una planta de unos 100 m² con dos recámaras, sala y cocina, en un terreno de 15 x 25 m con la calle al oriente.
+→ brief.parse: hecho, línea de la bitácora 2.
+Sikkatu: Anoté la casa de una planta con dos recámaras, sala y cocina, el terreno y la calle al oriente. Este es el resumen del programa; la restricción desde los linderos es un supuesto, tú no la indicaste. ¿Está bien?
+Resumen del programa
+Niveles: 1.
+Superficie de la casa: unos 100 m².
+Terreno: 15 × 25 m, restricciones de 2 m desde los linderos.
+Entrada: por el oriente.
+Cuartos (5): Recámara 1: 14 m², Recámara 2: 14 m², Sala: 22 m², Cocina: 12 m², Baño: 4.5 m².
+Supuestos:
+— La restricción de la casa desde los linderos del terreno es de 2000 mm: no la indicaste, es el valor por omisión.
+— Baños: 1, uno por cada 2 recámaras, mientras no los indiques.
+
+Tú: Can we continue in English, please?
+→ brief.parse: hecho, línea de la bitácora 7.
+Sikkatu: Of course: I switch the project to English.
+→ brief.lang: hecho, línea de la bitácora 11.
+Sikkatu: Here is the summary of the brief in English. Is it all right?
+Summary of the brief
+Storeys: 1.
+Area of the house: about 100 m².
+Plot: 15 × 25 m, setbacks from the boundaries 2 m.
+Entrance: from the east.
+Rooms (5): Bedroom 1: 14 m², Bedroom 2: 14 m², Living room: 22 m², Kitchen: 12 m², Bathroom: 4.5 m².
+Assumptions:
+— The setback of the house from the boundaries of the plot is 2000 mm: you did not name it, this is the default.
+— Bathrooms: 1, one for every 2 bedrooms, until you name them.
+
+You: Yes, that's right.
+→ brief.parse: done, journal line 14.
+Sikkatu: I confirm the brief.
+→ brief.confirm: done, journal line 18.
+Sikkatu: The brief is confirmed. Shall I build the variants of the plan?

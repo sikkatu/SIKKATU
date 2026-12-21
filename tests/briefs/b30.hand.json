@@ -1,0 +1,122 @@
+[
+  {
+    "levels_count": [
+      {
+        "value": 1,
+        "source": {
+          "kind": "user",
+          "quote": "una casa de una sola planta"
+        }
+      }
+    ],
+    "total_area_m2": [
+      {
+        "value": 150,
+        "source": {
+          "kind": "user",
+          "quote": "de unos 150 m²"
+        }
+      }
+    ],
+    "plot": [
+      {
+        "value": {
+          "width_m": 12,
+          "depth_m": 25
+        },
+        "source": {
+          "kind": "user",
+          "quote": "un terreno de 12 de frente por 25 de fondo"
+        }
+      }
+    ],
+    "entry_side": [
+      {
+        "value": "N",
+        "source": {
+          "kind": "user",
+          "quote": "con la entrada al norte"
+        }
+      }
+    ],
+    "rooms": [
+      {
+        "kind": "bedroom",
+        "count": 2,
+        "source": {
+          "kind": "user",
+          "quote": "dos recámaras"
+        }
+      },
+      {
+        "kind": "bathroom",
+        "count": 2,
+        "ensuite": true,
+        "source": {
+          "kind": "user",
+          "quote": "cada una con su baño"
+        }
+      },
+      {
+        "kind": "living",
+        "count": 1,
+        "source": {
+          "kind": "user",
+          "quote": "sala"
+        }
+      },
+      {
+        "kind": "dining",
+        "count": 1,
+        "source": {
+          "kind": "user",
+          "quote": "comedor"
+        }
+      },
+      {
+        "kind": "kitchen",
+        "count": 1,
+        "source": {
+          "kind": "user",
+          "quote": "cocina"
+        }
+      },
+      {
+        "kind": "office",
+        "count": 1,
+        "source": {
+          "kind": "user",
+          "quote": "un estudio"
+        }
+      },
+      {
+        "kind": "terrace",
+        "count": 1,
+        "source": {
+          "kind": "user",
+          "quote": "una terraza con asador"
+        }
+      }
+    ],
+    "roof": [
+      {
+        "value": {
+          "type": "gable"
+        },
+        "source": {
+          "kind": "user",
+          "quote": "Techo a dos aguas"
+        }
+      }
+    ],
+    "features": [
+      {
+        "value": "pool",
+        "source": {
+          "kind": "user",
+          "quote": "una alberca afuera"
+        }
+      }
+    ]
+  }
+]

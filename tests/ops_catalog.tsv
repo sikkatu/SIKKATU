@@ -24,6 +24,7 @@ brief.parse	additive	optional	yes	3
 brief.missing	read	none	yes	3
 brief.summary	read	none	yes	3
 brief.confirm	additive	none	yes	3
+brief.lang	additive	none	yes	3
 sketch.read	additive	none	yes	3
 sketch.add	additive	none	yes	3
 sketch.remove	destructive	none	yes	3

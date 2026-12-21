@@ -1,0 +1,116 @@
+[
+  {
+    "levels_count": [
+      {
+        "value": 1,
+        "source": {
+          "kind": "user",
+          "quote": "บ้านชั้นเดียว"
+        }
+      }
+    ],
+    "total_area_m2": [
+      {
+        "value": 120,
+        "source": {
+          "kind": "user",
+          "quote": "พื้นที่ใช้สอยประมาณ 120 ตร.ม."
+        }
+      }
+    ],
+    "plot": [
+      {
+        "value": {
+          "width_m": 16,
+          "depth_m": 25
+        },
+        "source": {
+          "kind": "user",
+          "quote": "ที่ดินหน้ากว้าง 16 เมตร ลึก 25 เมตร"
+        }
+      }
+    ],
+    "entry_side": [
+      {
+        "value": "S",
+        "source": {
+          "kind": "user",
+          "quote": "บ้านหันหน้าทิศใต้"
+        }
+      }
+    ],
+    "rooms": [
+      {
+        "kind": "bedroom",
+        "count": 2,
+        "source": {
+          "kind": "user",
+          "quote": "2 ห้องนอน"
+        }
+      },
+      {
+        "kind": "bathroom",
+        "count": 2,
+        "source": {
+          "kind": "user",
+          "quote": "2 ห้องน้ำ"
+        }
+      },
+      {
+        "kind": "living",
+        "count": 1,
+        "source": {
+          "kind": "user",
+          "quote": "ห้องนั่งเล่น"
+        }
+      },
+      {
+        "kind": "kitchen",
+        "count": 1,
+        "source": {
+          "kind": "user",
+          "quote": "ห้องครัว"
+        }
+      },
+      {
+        "kind": "terrace",
+        "count": 1,
+        "source": {
+          "kind": "user",
+          "quote": "มีระเบียงกว้าง ๆ"
+        }
+      }
+    ],
+    "links": [
+      {
+        "a": "living",
+        "b": "kitchen",
+        "rel": "prefer",
+        "source": {
+          "kind": "user",
+          "quote": "ห้องนั่งเล่นอยู่ใกล้ห้องครัว"
+        }
+      }
+    ],
+    "features": [
+      {
+        "value": "spirit_house",
+        "source": {
+          "kind": "user",
+          "quote": "ศาลพระภูมิ"
+        }
+      }
+    ],
+    "roof": [
+      {
+        "value": {
+          "type": "gable"
+        },
+        "source": {
+          "kind": "user",
+          "quote": "หลังคาจั่ว"
+        }
+      }
+    ]
+  }
+]

@@ -1,0 +1,334 @@
+{
+  "brief": {
+    "assumptions": [
+      {
+        "id": "as-1",
+        "impact": "high",
+        "source": {
+          "kind": "default",
+          "rule": "brief.setback_mm"
+        },
+        "text": "The setback of the house from the boundaries of the plot is 2000 mm: you did not name it, this is the default."
+      }
+    ],
+    "entry_side": {
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "the road on the east side"
+      },
+      "value": "E"
+    },
+    "features": [],
+    "lang": "en",
+    "levels_count": {
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "a detached house on two floors"
+      },
+      "value": 2
+    },
+    "open_questions": [],
+    "program": [
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.dining"
+          },
+          "value": {
+            "max": 20,
+            "min": 8,
+            "target": 12
+          }
+        },
+        "id": "spc-1",
+        "kind": "dining",
+        "level": 0,
+        "name": "Kitchen-diner"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.living"
+          },
+          "value": {
+            "max": 40,
+            "min": 16,
+            "target": 22
+          }
+        },
+        "id": "spc-2",
+        "kind": "living",
+        "level": 0,
+        "name": "Living room"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.toilet"
+          },
+          "value": {
+            "max": 3,
+            "min": 1.2,
+            "target": 1.6
+          }
+        },
+        "id": "spc-3",
+        "kind": "toilet",
+        "level": 0,
+        "name": "Toilet"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bedroom"
+          },
+          "value": {
+            "max": 25,
+            "min": 8,
+            "target": 14
+          }
+        },
+        "id": "spc-4",
+        "kind": "bedroom",
+        "level": 1,
+        "name": "Master bedroom"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bedroom"
+          },
+          "value": {
+            "max": 25,
+            "min": 8,
+            "target": 14
+          }
+        },
+        "id": "spc-5",
+        "kind": "bedroom",
+        "level": 1,
+        "name": "Bedroom 1"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bedroom"
+          },
+          "value": {
+            "max": 25,
+            "min": 8,
+            "target": 14
+          }
+        },
+        "id": "spc-6",
+        "kind": "bedroom",
+        "level": 1,
+        "name": "Bedroom 2"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bathroom"
+          },
+          "value": {
+            "max": 8,
+            "min": 3,
+            "target": 4.5
+          }
+        },
+        "id": "spc-7",
+        "kind": "bathroom",
+        "level": 1,
+        "name": "Bathroom 1"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bathroom"
+          },
+          "value": {
+            "max": 8,
+            "min": 3,
+            "target": 4.5
+          }
+        },
+        "ensuite_of": "spc-4",
+        "id": "spc-8",
+        "kind": "bathroom",
+        "level": 1,
+        "name": "Bathroom 2"
+      }
+    ],
+    "total_area_m2": {
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "around 180 square metres"
+      },
+      "value": 180
+    }
+  },
+  "missing": {
+    "blocking": [],
+    "issues": [],
+    "other": [
+      {
+        "field": "roof",
+        "impact": "low",
+        "label": "kind of roof"
+      },
+      {
+        "field": "budget",
+        "impact": "low",
+        "label": "budget"
+      }
+    ],
+    "questions": []
+  },
+  "replies": [
+    {
+      "assumptions": [
+        {
+          "id": "as-1",
+          "impact": "high",
+          "text": "The setback of the house from the boundaries of the plot is 2000 mm: you did not name it, this is the default."
+        }
+      ],
+      "facts_added": [
+        "site.boundary",
+        "site.setbacks",
+        "brief.entry_side",
+        "brief.levels_count",
+        "brief.program",
+        "brief.total_area_m2"
+      ],
+      "missed_by_model": [
+        {
+          "field": "rooms.kitchen",
+          "quote": "kitchen-diner"
+        }
+      ],
+      "not_placed": [],
+      "questions": [],
+      "read_by": "model",
+      "stated": 11,
+      "summary_changed": true,
+      "text_blob": "a650e15b82c4fd3a8838058539429173f4b32db9b60e1331bf8f501448eaf7e7"
+    }
+  ],
+  "site": {
+    "boundary": {
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "a plot of 15 by 30 metres"
+      },
+      "value": [
+        [
+          0,
+          0
+        ],
+        [
+          15000,
+          0
+        ],
+        [
+          15000,
+          30000
+        ],
+        [
+          0,
+          30000
+        ]
+      ]
+    },
+    "setbacks": {
+      "source": {
+        "kind": "default",
+        "rule": "brief.setback_mm"
+      },
+      "value": [
+        2000,
+        2000,
+        2000,
+        2000
+      ]
+    }
+  },
+  "summary": {
+    "assumptions": [
+      {
+        "id": "as-1",
+        "impact": "high",
+        "text": "The setback of the house from the boundaries of the plot is 2000 mm: you did not name it, this is the default."
+      }
+    ],
+    "not_said": [
+      {
+        "field": "site.setbacks",
+        "rule": "brief.setback_mm",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-1 Kitchen-diner].area_m2",
+        "rule": "room_kinds.dining",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-2 Living room].area_m2",
+        "rule": "room_kinds.living",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-3 Toilet].area_m2",
+        "rule": "room_kinds.toilet",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-4 Master bedroom].area_m2",
+        "rule": "room_kinds.bedroom",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-5 Bedroom 1].area_m2",
+        "rule": "room_kinds.bedroom",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-6 Bedroom 2].area_m2",
+        "rule": "room_kinds.bedroom",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-7 Bathroom 1].area_m2",
+        "rule": "room_kinds.bathroom",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-8 Bathroom 2].area_m2",
+        "rule": "room_kinds.bathroom",
+        "source": "default"
+      }
+    ],
+    "summary_hash": "11734b39f0542f9f417f72b20420496249ba9d98876e0ebc6a7d605456446e43",
+    "text": "Summary of the brief\nStoreys: 2.\nArea of the house: about 180 m².\nPlot: 15 × 30 m, setbacks from the boundaries 2 m.\nEntrance: from the east.\nRooms (8): Kitchen-diner: 12 m², Living room: 22 m², Toilet: 1.6 m², Master bedroom: 14 m², Bedroom 1: 14 m², Bedroom 2: 14 m², Bathroom 1: 4.5 m², Bathroom 2: 4.5 m².\nStorey 1: Kitchen-diner, Living room, Toilet.\nStorey 2: Master bedroom, Bedroom 1, Bedroom 2, Bathroom 1, Bathroom 2.\nBathroom of a bedroom: Bathroom 2 — Master bedroom.\nAssumptions:\n— The setback of the house from the boundaries of the plot is 2000 mm: you did not name it, this is the default."
+  }
+}

@@ -1,0 +1,414 @@
+{
+  "brief": {
+    "assumptions": [
+      {
+        "id": "as-1",
+        "impact": "high",
+        "source": {
+          "kind": "default",
+          "rule": "brief.setback_mm"
+        },
+        "text": "房屋距地块边界的退让为 2000 毫米：您没有说明，这是默认值。"
+      }
+    ],
+    "entry_side": {
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "大门朝东"
+      },
+      "value": "E"
+    },
+    "features": [
+      {
+        "source": {
+          "kind": "user",
+          "op": 1,
+          "quote": "南北通透"
+        },
+        "value": "cross_ventilation"
+      },
+      {
+        "source": {
+          "kind": "user",
+          "op": 1,
+          "quote": "带一个小花园"
+        },
+        "value": "garden"
+      }
+    ],
+    "lang": "zh-CN",
+    "levels_count": {
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "两层小楼"
+      },
+      "value": 2
+    },
+    "open_questions": [],
+    "program": [
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "user",
+            "op": 1,
+            "quote": "楼下是40平方米左右的客厅"
+          },
+          "value": {
+            "max": 48,
+            "min": 36,
+            "target": 40
+          }
+        },
+        "id": "spc-1",
+        "kind": "living",
+        "level": 0,
+        "name": "客厅"
+      },
+      {
+        "adjacent": [
+          {
+            "rel": "prefer",
+            "source": {
+              "kind": "user",
+              "op": 1,
+              "quote": "厨房挨着餐厅"
+            },
+            "to": "spc-3"
+          }
+        ],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.kitchen"
+          },
+          "value": {
+            "max": 20,
+            "min": 9,
+            "target": 12
+          }
+        },
+        "id": "spc-2",
+        "kind": "kitchen",
+        "level": 0,
+        "name": "厨房"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.dining"
+          },
+          "value": {
+            "max": 20,
+            "min": 8,
+            "target": 12
+          }
+        },
+        "id": "spc-3",
+        "kind": "dining",
+        "level": 0,
+        "name": "餐厅"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "user",
+            "op": 1,
+            "quote": "楼上四间卧室，每间不小于12平方米"
+          },
+          "value": {
+            "max": 18,
+            "min": 12,
+            "target": 12
+          }
+        },
+        "id": "spc-4",
+        "kind": "bedroom",
+        "level": 1,
+        "name": "卧室 1"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "user",
+            "op": 1,
+            "quote": "楼上四间卧室，每间不小于12平方米"
+          },
+          "value": {
+            "max": 18,
+            "min": 12,
+            "target": 12
+          }
+        },
+        "id": "spc-5",
+        "kind": "bedroom",
+        "level": 1,
+        "name": "卧室 2"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "user",
+            "op": 1,
+            "quote": "楼上四间卧室，每间不小于12平方米"
+          },
+          "value": {
+            "max": 18,
+            "min": 12,
+            "target": 12
+          }
+        },
+        "id": "spc-6",
+        "kind": "bedroom",
+        "level": 1,
+        "name": "卧室 3"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "user",
+            "op": 1,
+            "quote": "楼上四间卧室，每间不小于12平方米"
+          },
+          "value": {
+            "max": 18,
+            "min": 12,
+            "target": 12
+          }
+        },
+        "id": "spc-7",
+        "kind": "bedroom",
+        "level": 1,
+        "name": "卧室 4"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bathroom"
+          },
+          "value": {
+            "max": 8,
+            "min": 3,
+            "target": 4.5
+          }
+        },
+        "id": "spc-8",
+        "kind": "bathroom",
+        "level": 1,
+        "name": "卫生间 1"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bathroom"
+          },
+          "value": {
+            "max": 8,
+            "min": 3,
+            "target": 4.5
+          }
+        },
+        "id": "spc-9",
+        "kind": "bathroom",
+        "level": 1,
+        "name": "卫生间 2"
+      }
+    ]
+  },
+  "missing": {
+    "blocking": [
+      {
+        "field": "total_area_m2",
+        "impact": "high",
+        "label": "房屋面积或最大建筑占地"
+      }
+    ],
+    "issues": [
+      {
+        "code": "brief-missing-blocking",
+        "data": {
+          "field": "total_area_m2"
+        },
+        "hint": "回答关于这一项的问题。",
+        "ids": [],
+        "message": "需求中的必填项为空：房屋面积或最大建筑占地。",
+        "severity": "error"
+      }
+    ],
+    "other": [
+      {
+        "field": "roof",
+        "impact": "low",
+        "label": "屋顶类型"
+      },
+      {
+        "field": "budget",
+        "impact": "low",
+        "label": "预算"
+      }
+    ],
+    "questions": [
+      {
+        "default": 1,
+        "field": "total_area_m2",
+        "options": [
+          {
+            "label": "约 80 平方米",
+            "value": 80
+          },
+          {
+            "label": "约 120 平方米",
+            "value": 120
+          },
+          {
+            "label": "约 160 平方米",
+            "value": 160
+          },
+          {
+            "label": "约 200 平方米",
+            "value": 200
+          }
+        ],
+        "text": "房屋各层合计有多大？"
+      }
+    ]
+  },
+  "replies": [
+    {
+      "assumptions": [
+        {
+          "id": "as-1",
+          "impact": "high",
+          "text": "房屋距地块边界的退让为 2000 毫米：您没有说明，这是默认值。"
+        }
+      ],
+      "facts_added": [
+        "site.boundary",
+        "site.setbacks",
+        "brief.entry_side",
+        "brief.features",
+        "brief.levels_count",
+        "brief.program"
+      ],
+      "not_placed": [],
+      "questions": [
+        {
+          "default": 1,
+          "field": "total_area_m2",
+          "options": [
+            {
+              "label": "约 80 平方米",
+              "value": 80
+            },
+            {
+              "label": "约 120 平方米",
+              "value": 120
+            },
+            {
+              "label": "约 160 平方米",
+              "value": 160
+            },
+            {
+              "label": "约 200 平方米",
+              "value": 200
+            }
+          ],
+          "text": "房屋各层合计有多大？"
+        }
+      ],
+      "read_by": "model",
+      "stated": 11,
+      "summary_changed": true,
+      "text_blob": "a0e27e3275e10e8c1ffa88d498483bc99eceb3c6f131d8ba7e1d08171918a4a6"
+    }
+  ],
+  "site": {
+    "boundary": {
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "宽15米、深20米"
+      },
+      "value": [
+        [
+          0,
+          0
+        ],
+        [
+          15000,
+          0
+        ],
+        [
+          15000,
+          20000
+        ],
+        [
+          0,
+          20000
+        ]
+      ]
+    },
+    "setbacks": {
+      "source": {
+        "kind": "default",
+        "rule": "brief.setback_mm"
+      },
+      "value": [
+        2000,
+        2000,
+        2000,
+        2000
+      ]
+    }
+  },
+  "summary": {
+    "assumptions": [
+      {
+        "id": "as-1",
+        "impact": "high",
+        "text": "房屋距地块边界的退让为 2000 毫米：您没有说明，这是默认值。"
+      }
+    ],
+    "not_said": [
+      {
+        "field": "site.setbacks",
+        "rule": "brief.setback_mm",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-2 厨房].area_m2",
+        "rule": "room_kinds.kitchen",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-3 餐厅].area_m2",
+        "rule": "room_kinds.dining",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-8 卫生间 1].area_m2",
+        "rule": "room_kinds.bathroom",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-9 卫生间 2].area_m2",
+        "rule": "room_kinds.bathroom",
+        "source": "default"
+      }
+    ],
+    "summary_hash": "358d2dfdeb60edb271f51d27504c90610072ee0fbc8c7383cea81493e038d2b3",
+    "text": "需求摘要\n层数：2。\n未说明房屋面积。\n地块：15 × 20 米，距边界退让 2 米。\n入口：东侧。\n房间（9）：客厅：40 平方米、厨房：12 平方米、餐厅：12 平方米、卧室 1：至少 12 平方米、卧室 2：至少 12 平方米、卧室 3：至少 12 平方米、卧室 4：至少 12 平方米、卫生间 1：4.5 平方米、卫生间 2：4.5 平方米。\n1 层：客厅、厨房、餐厅。\n2 层：卧室 1、卧室 2、卧室 3、卧室 4、卫生间 1、卫生间 2。\n相邻：厨房 — 餐厅。\n其他需求：穿堂通风、花园。\n缺少：房屋面积或最大建筑占地。\n假设：\n— 房屋距地块边界的退让为 2000 毫米：您没有说明，这是默认值。"
+  }
+}

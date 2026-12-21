@@ -1,0 +1,450 @@
+{
+  "brief": {
+    "assumptions": [],
+    "features": [],
+    "lang": "zh-CN",
+    "levels_count": {
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "一栋三层的别墅"
+      },
+      "value": 3
+    },
+    "notes": [
+      {
+        "source": {
+          "kind": "user",
+          "op": 1,
+          "quote": "在老家有半亩地"
+        },
+        "value": "半亩地"
+      }
+    ],
+    "open_questions": [],
+    "program": [
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bedroom"
+          },
+          "value": {
+            "max": 25,
+            "min": 8,
+            "target": 14
+          }
+        },
+        "id": "spc-1",
+        "kind": "bedroom",
+        "level": "any",
+        "name": "卧室 1"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bedroom"
+          },
+          "value": {
+            "max": 25,
+            "min": 8,
+            "target": 14
+          }
+        },
+        "id": "spc-2",
+        "kind": "bedroom",
+        "level": "any",
+        "name": "卧室 2"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bedroom"
+          },
+          "value": {
+            "max": 25,
+            "min": 8,
+            "target": 14
+          }
+        },
+        "id": "spc-3",
+        "kind": "bedroom",
+        "level": "any",
+        "name": "卧室 3"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "house_program.living"
+          },
+          "value": {
+            "max": 90,
+            "min": 24,
+            "target": 40
+          }
+        },
+        "id": "spc-4",
+        "kind": "living",
+        "level": "any",
+        "name": "客厅"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.dining"
+          },
+          "value": {
+            "max": 20,
+            "min": 8,
+            "target": 12
+          }
+        },
+        "id": "spc-5",
+        "kind": "dining",
+        "level": "any",
+        "name": "餐厅"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.kitchen"
+          },
+          "value": {
+            "max": 20,
+            "min": 9,
+            "target": 12
+          }
+        },
+        "id": "spc-6",
+        "kind": "kitchen",
+        "level": "any",
+        "name": "厨房"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bathroom"
+          },
+          "value": {
+            "max": 8,
+            "min": 3,
+            "target": 4.5
+          }
+        },
+        "id": "spc-7",
+        "kind": "bathroom",
+        "level": "any",
+        "name": "卫生间 1"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.bathroom"
+          },
+          "value": {
+            "max": 8,
+            "min": 3,
+            "target": 4.5
+          }
+        },
+        "id": "spc-8",
+        "kind": "bathroom",
+        "level": "any",
+        "name": "卫生间 2"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.carport"
+          },
+          "value": {
+            "max": 36,
+            "min": 15,
+            "target": 18
+          }
+        },
+        "id": "spc-9",
+        "kind": "carport",
+        "level": "any",
+        "name": "车棚"
+      },
+      {
+        "adjacent": [],
+        "area_m2": {
+          "source": {
+            "kind": "default",
+            "rule": "room_kinds.terrace"
+          },
+          "value": {
+            "max": 30,
+            "min": 6,
+            "target": 12
+          }
+        },
+        "id": "spc-10",
+        "kind": "terrace",
+        "level": "any",
+        "name": "露台"
+      }
+    ],
+    "roof": {
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "屋顶做平顶"
+      },
+      "value": {
+        "type": "flat"
+      }
+    },
+    "total_area_m2": {
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "总建筑面积大概300平方米"
+      },
+      "value": 300
+    }
+  },
+  "missing": {
+    "blocking": [
+      {
+        "field": "site.boundary",
+        "impact": "high",
+        "label": "地块尺寸或轮廓"
+      },
+      {
+        "field": "entry_side",
+        "impact": "high",
+        "label": "入口方向"
+      }
+    ],
+    "issues": [
+      {
+        "code": "brief-missing-blocking",
+        "data": {
+          "field": "site.boundary"
+        },
+        "hint": "回答关于这一项的问题。",
+        "ids": [],
+        "message": "需求中的必填项为空：地块尺寸或轮廓。",
+        "severity": "error"
+      },
+      {
+        "code": "brief-missing-blocking",
+        "data": {
+          "field": "entry_side"
+        },
+        "hint": "回答关于这一项的问题。",
+        "ids": [],
+        "message": "需求中的必填项为空：入口方向。",
+        "severity": "error"
+      }
+    ],
+    "other": [
+      {
+        "field": "budget",
+        "impact": "low",
+        "label": "预算"
+      }
+    ],
+    "questions": [
+      {
+        "default": 1,
+        "field": "site.boundary",
+        "options": [
+          {
+            "label": "15 乘 20 米",
+            "value": {
+              "depth_m": 20,
+              "width_m": 15
+            }
+          },
+          {
+            "label": "20 乘 30 米",
+            "value": {
+              "depth_m": 30,
+              "width_m": 20
+            }
+          },
+          {
+            "label": "25 乘 40 米",
+            "value": {
+              "depth_m": 40,
+              "width_m": 25
+            }
+          }
+        ],
+        "text": "地块有多大（沿道路的宽度乘进深）？"
+      },
+      {
+        "default": 2,
+        "field": "entry_side",
+        "options": [
+          {
+            "label": "北",
+            "value": "N"
+          },
+          {
+            "label": "东",
+            "value": "E"
+          },
+          {
+            "label": "南",
+            "value": "S"
+          },
+          {
+            "label": "西",
+            "value": "W"
+          }
+        ],
+        "text": "道路和入口在地块的哪一侧？"
+      }
+    ]
+  },
+  "replies": [
+    {
+      "assumptions": [],
+      "facts_added": [
+        "brief.levels_count",
+        "brief.notes",
+        "brief.program",
+        "brief.roof",
+        "brief.total_area_m2"
+      ],
+      "not_placed": [],
+      "questions": [
+        {
+          "default": 1,
+          "field": "site.boundary",
+          "options": [
+            {
+              "label": "15 乘 20 米",
+              "value": {
+                "depth_m": 20,
+                "width_m": 15
+              }
+            },
+            {
+              "label": "20 乘 30 米",
+              "value": {
+                "depth_m": 30,
+                "width_m": 20
+              }
+            },
+            {
+              "label": "25 乘 40 米",
+              "value": {
+                "depth_m": 40,
+                "width_m": 25
+              }
+            }
+          ],
+          "text": "地块有多大（沿道路的宽度乘进深）？"
+        },
+        {
+          "default": 2,
+          "field": "entry_side",
+          "options": [
+            {
+              "label": "北",
+              "value": "N"
+            },
+            {
+              "label": "东",
+              "value": "E"
+            },
+            {
+              "label": "南",
+              "value": "S"
+            },
+            {
+              "label": "西",
+              "value": "W"
+            }
+          ],
+          "text": "道路和入口在地块的哪一侧？"
+        }
+      ],
+      "read_by": "model",
+      "stated": 11,
+      "summary_changed": true,
+      "text_blob": "71eec7cc0edaa8be91e2627c6182081970c298e8c74386cf19a2c636c14e90d0"
+    }
+  ],
+  "site": {},
+  "summary": {
+    "assumptions": [],
+    "not_said": [
+      {
+        "field": "brief.program[spc-1 卧室 1].area_m2",
+        "rule": "room_kinds.bedroom",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-2 卧室 2].area_m2",
+        "rule": "room_kinds.bedroom",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-3 卧室 3].area_m2",
+        "rule": "room_kinds.bedroom",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-4 客厅].area_m2",
+        "rule": "house_program.living",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-5 餐厅].area_m2",
+        "rule": "room_kinds.dining",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-6 厨房].area_m2",
+        "rule": "room_kinds.kitchen",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-7 卫生间 1].area_m2",
+        "rule": "room_kinds.bathroom",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-8 卫生间 2].area_m2",
+        "rule": "room_kinds.bathroom",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-9 车棚].area_m2",
+        "rule": "room_kinds.carport",
+        "source": "default"
+      },
+      {
+        "field": "brief.program[spc-10 露台].area_m2",
+        "rule": "room_kinds.terrace",
+        "source": "default"
+      }
+    ],
+    "summary_hash": "af7b39121fd5472a961c506c5050657f7b40f776eee5e08702230dc1ffbb8cfd",
+    "text": "需求摘要\n层数：3。\n房屋面积：约 300 平方米。\n未给出地块。\n未说明入口在哪一侧。\n房间（10）：卧室 1：14 平方米、卧室 2：14 平方米、卧室 3：14 平方米、客厅：40 平方米、餐厅：12 平方米、厨房：12 平方米、卫生间 1：4.5 平方米、卫生间 2：4.5 平方米、车棚：18 平方米、露台：12 平方米。\n屋顶：平屋顶。\n您还提到：半亩地。\n缺少：地块尺寸或轮廓、入口方向。"
+  }
+}

@@ -1,0 +1,100 @@
+[
+  {
+    "levels_count": [
+      {
+        "value": 3,
+        "source": {
+          "kind": "user",
+          "quote": "一栋三层的别墅"
+        }
+      }
+    ],
+    "total_area_m2": [
+      {
+        "value": 300,
+        "source": {
+          "kind": "user",
+          "quote": "总建筑面积大概300平方米"
+        }
+      }
+    ],
+    "rooms": [
+      {
+        "kind": "bedroom",
+        "count": 3,
+        "source": {
+          "kind": "user",
+          "quote": "三室"
+        }
+      },
+      {
+        "kind": "living",
+        "count": 1,
+        "source": {
+          "kind": "user",
+          "quote": "两厅"
+        }
+      },
+      {
+        "kind": "dining",
+        "count": 1,
+        "source": {
+          "kind": "user",
+          "quote": "两厅"
+        }
+      },
+      {
+        "kind": "kitchen",
+        "count": 1,
+        "source": {
+          "kind": "user",
+          "quote": "一厨"
+        }
+      },
+      {
+        "kind": "bathroom",
+        "count": 2,
+        "source": {
+          "kind": "user",
+          "quote": "两卫"
+        }
+      },
+      {
+        "kind": "carport",
+        "count": 1,
+        "source": {
+          "kind": "user",
+          "quote": "车库"
+        }
+      },
+      {
+        "kind": "terrace",
+        "count": 1,
+        "source": {
+          "kind": "user",
+          "quote": "一个大露台"
+        }
+      }
+    ],
+    "roof": [
+      {
+        "value": {
+          "type": "flat"
+        },
+        "source": {
+          "kind": "user",
+          "quote": "屋顶做平顶"
+        }
+      }
+    ],
+    "notes": [
+      {
+        "value": "半亩地",
+        "source": {
+          "kind": "user",
+          "quote": "在老家有半亩地"
+        }
+      }
+    ]
+  }
+]
