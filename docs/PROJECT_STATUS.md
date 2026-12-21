@@ -1,6 +1,6 @@
 # SIKKATU — Project Status
 
-Overall estimated progress: 37.5%
+Overall estimated progress: 37.9%
 Current stage: Phase 3
 Development status: Active development
 
@@ -10,7 +10,7 @@ SIKKATU is an open-source engineering software project under active development.
 
 The initial repository infrastructure has been established, and the first technical prototypes have been implemented and tested.
 
-Estimated overall project completion: 37.5%.
+Estimated overall project completion: 37.9%.
 
 This is an indicative estimate of implementation progress against the planned project scope.
 
@@ -21,7 +21,7 @@ This is an indicative estimate of implementation progress against the planned pr
 | 0 | Platform Validation and Technical Prototypes | 100% |
 | 1 | Model and Journal | 100% |
 | 2 | Core Application Foundation | 100% |
-| 3 | Architectural Design | 92% |
+| 3 | Architectural Design | 94% |
 | 4 | Structural Analysis | 0% |
 | 5 | Reinforcement and Quantities | 0% |
 | 6 | Engineering Analysis and Documentation | 0% |
@@ -115,7 +115,7 @@ Phase 2 is complete.
 
 ## Phase 3 — Architectural Design
 
-Estimated completion: 92%
+Estimated completion: 94%
 
 Phase 3 contains seventeen work items: the language model client, the brief and the site, the sketch and the boreholes, the core of the plan generator, its openings, stairs, roof and editing, the agent with its dialogue and safeguards, the plan taken from the user's own sketch, and the site investigation report read from the user's PDF, first as a spike; and seven that fix what a review of the repository found in them: the integrity of a project, the language model with privacy and the agent, the brief, the sketch, the editing and checks of a plan, the plan generator, and the norms, IFC and repository with the closing of the phase; and the languages of the user.
 
@@ -137,7 +137,7 @@ Phase 3 contains seventeen work items: the language model client, the brief and 
 | 3.14 | Plan editing and plan checks | Completed |
 | 3.15 | Plan generator | Completed |
 | 3.16 | Norms, IFC and repository; closing the phase | Not started |
-| 3.17 | Languages of the user | In progress |
+| 3.17 | Languages of the user | Completed |
 
 ### Verified Results
 
@@ -156,7 +156,7 @@ Phase 3 contains seventeen work items: the language model client, the brief and 
 - Plan editing and plan checks: the plan is held against the user's own words: the area of the house, a room without windows, windows on the facade named and down to the floor, a second light with its guard and the passages asked for; each wish left undone is named in the user's words under its variant, and an edit that would undo a wish the plan keeps is rolled back. An edit now takes the walls with the rooms: a wall moved, a room resized or two rooms swapped redraw the walls of their storeys, no door or window moves in the world, the outline may step along the grid on every storey at once, the roof follows, and up to twelve edits go as one change judged after the last. The plan check also finds what only a broken plan has: a missing wall, a wall off the height of its storey, an area unlike its contour, a roof off the house, a door into the void, openings on each other or unlike their type; a room shaped like an L is measured by its body. Kitchens of a sketch get the windows their daylight needs. When the language model answers nothing usable, the dialogue goes on and the words are read without it. Every edit of nine sample plans was tried. Checked on x86_64 in CI and on ARM64 on the tablet.
 - Plan generator: the plan does what the brief asks. The house reaches the area the user names, its rooms growing within the limits of their kinds; a room two storeys high gets its opening upstairs with a guarded gallery and a second tier of windows; windows go on the facade named, down to the floor, across the sides of the room the user names and over the share of their length asked for; kitchens keep their daylight, and rooms the brief binds share a wall and a storey. When a plan cannot be made, more seeds are tried first, and the answer names the rooms by their names and says what to relax; a house of another area says why; a plot of any shape takes the house where it fits; the storeys are as high as the brief says. The plan goes stale only when what it is made from changes. Each variant lists every wish of the user's words as met, not met or not checked, with their words, and the variants offered differ in earnest. The brief gives a gym, a pool, a sauna and other usual rooms their usual areas, names the areas in its question on the rest of the house, and asks that question once: afterwards the rest goes to larger rooms, as an assumption the summary names. On the owner's MiMo-V2.6-Pro the sample briefs are read again with the new template, and a live dialogue went from the owner's description to a confirmed brief, its variants, the choice and edits. Checked on x86_64 in CI and on ARM64 on the tablet, with the same bytes.
 - Sketch: a room closed by a click on its first point or just beside it is closed, a side drawn as an arc is read along the arc, captions written in the escapes of an old code page or with their area on a second line give the right names, and objects of the sketch layers that the reading does not take are named. A drawing in the wrong units says which units would fit, with or without a plot; a drawing in UTM coordinates is read from the corner of its plot, and what is added to it goes where it is drawn. The agent can take away or replace what it drew, by the name of a room or the handle of an object; findings name the rooms by their captions, and SikkatuCAD and Sikkatu give the same codes. A door drawn where two walls meet goes into the wall along its line. Words that only name a room the architect added no longer reopen a confirmed brief, and such a room keeps its area. Checked on x86_64 in CI and on ARM64 on the tablet.
-- The languages of the user (in progress): a project speaks the language of the user's first words, Russian, English, Chinese, Thai or Spanish as spoken in Mexico, and keeps it in the brief; the summary, the questions, the assumptions, the messages, the descriptions of plans and the command line are in it, and the journal repeats each change in its own language. The texts are data, one file per language, and the texts of all five languages are now written; a test holds every language to the keys and placeholders of the Russian one, keeps the words the program reads back the same in all of them and checks that the Chinese and Thai texts are written in their own script. A sum of money is written with its thousands parted, and a list in Chinese with the Chinese enumeration comma. Without a model the brief is read in all five languages, words written without spaces included; a storey said after its rooms ("the bedrooms upstairs") holds for those rooms in every language, and the plot said by its width and depth, short counts of rooms ("3 bed 2 bath"), the side the house faces and sums with commas between thousands are read as well. A native speaker of Thai found the Thai sentences natural; the words they corrected and five sentences of their own are now in the reading and its tests. The first part is checked on x86_64 in CI and on ARM64 on the tablet; the second on x86_64 in CI, its tablet run is still to come.
+- The languages of the user: a project speaks the language of the user's first words, Russian, English, Chinese, Thai or Spanish as spoken in Mexico, keeps it in the brief and changes it when the user asks; the summary, the questions, the assumptions, the messages, the descriptions of plans and the command line are in it, and the journal repeats each change in its own language. The texts of all five languages are data, one file per language, held by a test to the keys and placeholders of the Russian one, to the words the program reads back and to the script of each language; a sum of money is written with its thousands parted, and a list in Chinese with the Chinese enumeration comma. The model reads the storeys of each language (a Mexican primer piso is asked, not guessed), plots by their width and depth, square feet, rai, ngan, wa and mu, the side the house faces, short counts of rooms, pesos and yuan; without a model the brief is read in all five languages too. Eleven sample briefs in English, Chinese, Thai and Spanish were read by the owner's MiMo-V2.6-Pro, and every language reached the threshold of facts; that model also translated the Chinese and Thai texts back into Russian for a check. Checked on x86_64 in CI and on ARM64 on the tablet.
 
 Phase 3 is not yet complete.
 
