@@ -338,6 +338,118 @@ pub fn dxf(run: &Value, label: &str, sketch: Option<&Overlay>) -> Result<Vec<u8>
         .map_err(|e| e.to_string())
 }
 
+/// Where the variants stand on the sheet: a column each, its storeys one under another.
+struct Columns {
+    /// The width of a column and the height of a storey, with room for the marks of axes.
+    width: f64,
+    height: f64,
+    /// The top of the first storey, under the longest explanation.
+    first: f64,
+    /// The explanation of each variant in lines of the width of a column.
+    explains: Vec<Vec<String>>,
+}
+
+impl Columns {
+    fn of(variants: &[Variant]) -> Columns {
+        let size = |v: &Variant, k: usize| {
+            let f = &v.c["footprint"];
+            num(&f[k + 2]) - num(&f[k])
+        };
+        let widest =
+            |k: usize| variants.iter().map(|v| size(v, k)).fold(0.0, f64::max) + 2.0 * AXIS_OUT;
+        let (width, height) = (widest(0), widest(1));
+        let explains: Vec<Vec<String>> = variants
+            .iter()
+            .map(|v| wrap(v.c["explain"].as_str().unwrap_or(""), width, EXPLAIN_H))
+            .collect();
+        let lines = explains.iter().map(Vec::len).max().unwrap_or(0) as f64;
+        Columns {
+            width,
+            height,
+            first: -1700.0 - lines * EXPLAIN_H * 1.5 - 1200.0,
+            explains,
+        }
+    }
+
+    /// The left side of column `i`.
+    fn left(&self, i: usize) -> f64 {
+        i as f64 * (self.width + GAP)
+    }
+
+    /// The top of storey `li` of any variant.
+    fn top(&self, li: usize) -> f64 {
+        self.first - li as f64 * (self.height + STOREY_GAP)
+    }
+
+    /// The zero of the plan of variant `v`, column `i`, storey `li`: a point of the plan
+    /// stands on the sheet this much farther.
+    fn zero(&self, v: &Variant, i: usize, li: usize) -> [f64; 2] {
+        let f = &v.c["footprint"];
+        [
+            self.left(i) + AXIS_OUT - num(&f[0]),
+            self.top(li) - self.height + AXIS_OUT - num(&f[1]),
+        ]
+    }
+}
+
+/// How far the caption of a storey stands above its top.
+const CAPTION_UP: f64 = 300.0;
+
+/// What stands at a point of the sheet (PR 3.18): the variant, its storey, the point of
+/// the plan and the room there.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Place {
+    pub variant: String,
+    /// The storey from the lowest up, from 0, and its name.
+    pub level: usize,
+    pub level_name: String,
+    /// The point in the plan, mm.
+    pub x: i64,
+    pub y: i64,
+    /// The id and the name of the room; none in a second light and outside the plan.
+    pub room: Option<(String, String)>,
+}
+
+/// The place of the point `at` of the sheet [`dxf`] draws of `run`: the column that begins
+/// left of it, the storey whose caption is above it. None for a run without variants.
+pub fn place(run: &Value, at: [f64; 2]) -> Option<Place> {
+    let cands = run["candidates"].as_array()?;
+    let variants: Vec<Variant> = cands
+        .iter()
+        .map(Variant::new)
+        .collect::<Result<_, _>>()
+        .ok()?;
+    let c = Columns::of(&variants);
+    let i = (0..variants.len())
+        .rev()
+        .find(|&i| c.left(i) <= at[0])
+        .unwrap_or(0);
+    let v = variants.get(i)?;
+    let level = (0..v.levels.len())
+        .rev()
+        .find(|&li| c.top(li) + CAPTION_UP >= at[1])
+        .unwrap_or(0);
+    let l = v.levels.get(level)?;
+    let zero = c.zero(v, i, level);
+    let (x, y) = (at[0] - zero[0], at[1] - zero[1]);
+    let twice = |v: f64| (2.0 * v).round() as i64;
+    let room = v
+        .arch
+        .spaces
+        .iter()
+        .filter(|s| s.level == l.id)
+        .find(|s| holds(&s.contour, twice(x), twice(y)))
+        .map(|s| (s.id.to_string(), s.name.clone()));
+    Some(Place {
+        variant: v.c["id"].as_str().unwrap_or("").to_string(),
+        level,
+        level_name: l.name.clone(),
+        x: x.round() as i64,
+        y: y.round() as i64,
+        room,
+    })
+}
+
 /// [`draw`], with the sketch the plan was made from over each storey (red dashes) and
 /// the list of its changes under the column.
 pub fn draw_over(
@@ -348,12 +460,8 @@ pub fn draw_over(
     let word = |k: &str| words().get(k).cloned().unwrap_or_default();
     let cands = run["candidates"].as_array().ok_or("no candidates")?;
     let variants: Vec<Variant> = cands.iter().map(Variant::new).collect::<Result<_, _>>()?;
-    let size = |v: &Variant, k: usize| {
-        let f = &v.c["footprint"];
-        num(&f[k + 2]) - num(&f[k])
-    };
-    let width = variants.iter().map(|v| size(v, 0)).fold(0.0, f64::max) + 2.0 * AXIS_OUT;
-    let height = variants.iter().map(|v| size(v, 1)).fold(0.0, f64::max) + 2.0 * AXIS_OUT;
+    let columns = Columns::of(&variants);
+    let width = columns.width;
     let mut s = Sheet::new()?;
     let title = match sketch {
         None => fill(
@@ -380,36 +488,22 @@ pub fn draw_over(
         ),
     };
     s.text(&title, [0.0, 0.0], 600.0, "TITLE");
-    // The explanations wrapped to the width of a column; the storeys start under the
-    // longest.
-    let explains: Vec<Vec<String>> = variants
-        .iter()
-        .map(|v| wrap(v.c["explain"].as_str().unwrap_or(""), width, EXPLAIN_H))
-        .collect();
-    let lines = explains.iter().map(Vec::len).max().unwrap_or(0) as f64;
-    let first = -1700.0 - lines * EXPLAIN_H * 1.5 - 1200.0;
     for (i, v) in variants.iter().enumerate() {
-        let ox = i as f64 * (width + GAP);
+        let ox = columns.left(i);
         let head = fill(
             &word("variant"),
             &[("id", v.c["id"].as_str().unwrap_or("").to_string())],
         );
         s.text(&head, [ox, -1200.0], 500.0, "TITLE");
-        for (k, line) in explains[i].iter().enumerate() {
+        for (k, line) in columns.explains[i].iter().enumerate() {
             let y = -1700.0 - (k as f64 + 1.0) * EXPLAIN_H * 1.5;
             s.text(line, [ox, y], EXPLAIN_H, "TITLE");
         }
         let frame = light_frame(&v.levels, &v.grid, &v.arch, &frame_rules());
         let top = v.levels.last().map(|l| l.id.clone());
-        let mut y_top = first;
         for (li, l) in v.levels.iter().enumerate() {
-            // The lower left corner of the outline of this storey on the sheet.
-            let f = &v.c["footprint"];
-            let base = [
-                ox + AXIS_OUT - num(&f[0]),
-                y_top - height + AXIS_OUT - num(&f[1]),
-            ];
-            let at = |p: [f64; 2]| [p[0] + base[0], p[1] + base[1]];
+            let zero = columns.zero(v, i, li);
+            let at = |p: [f64; 2]| [p[0] + zero[0], p[1] + zero[1]];
             let caption = fill(
                 &word("storey"),
                 &[
@@ -420,7 +514,8 @@ pub fn draw_over(
                     ),
                 ],
             );
-            s.text(&caption, [ox, y_top + 300.0], 350.0, "TITLE");
+            let above = columns.top(li) + CAPTION_UP;
+            s.text(&caption, [ox, above], 350.0, "TITLE");
             storey(
                 &mut s,
                 v,
@@ -433,8 +528,8 @@ pub fn draw_over(
             if let Some(o) = sketch.and_then(|sk| sk.storeys.get(li)) {
                 over(&mut s, o, &at);
             }
-            y_top -= height + STOREY_GAP;
         }
+        let y_top = columns.top(v.levels.len());
         s.text(
             &word("rate"),
             [ox, y_top + STOREY_GAP - 900.0],
@@ -1139,5 +1234,164 @@ mod tests {
             i += 1;
         }
         assert!(mtexts > 0 && circles > 0);
+    }
+
+    /// A text of a sheet read back: its layer, words, height and point.
+    struct Read {
+        layer: String,
+        words: String,
+        height: f64,
+        x: f64,
+        y: f64,
+    }
+
+    fn texts(bytes: &[u8]) -> Vec<Read> {
+        acadrust::DxfReader::from_reader(std::io::Cursor::new(bytes.to_vec()))
+            .and_then(|r| r.read())
+            .unwrap()
+            .entities()
+            .filter_map(|e| {
+                let (words, height, at) = match e {
+                    EntityType::Text(t) => (t.value.clone(), t.height, t.insertion_point),
+                    EntityType::MText(t) => (t.value.clone(), t.height, t.insertion_point),
+                    _ => return None,
+                };
+                Some(Read {
+                    layer: e.common().layer.clone(),
+                    words,
+                    height,
+                    x: at.x,
+                    y: at.y,
+                })
+            })
+            .collect()
+    }
+
+    /// The id of a variant standing alone in a text (`c1` ... `c9`), as SikkatuCAD looks for
+    /// it: no letter, digit, `_` or `-` beside it.
+    fn variant_in(words: &str) -> Option<String> {
+        let c: Vec<char> = words.chars().collect();
+        let joins = |ch: Option<&char>| {
+            ch.is_some_and(|ch| ch.is_alphanumeric() || *ch == '_' || *ch == '-')
+        };
+        (0..c.len().saturating_sub(1))
+            .find(|&i| {
+                c[i] == 'c'
+                    && ('1'..='9').contains(&c[i + 1])
+                    && !joins(i.checked_sub(1).and_then(|k| c.get(k)))
+                    && !joins(c.get(i + 2))
+            })
+            .map(|i| c[i..i + 2].iter().collect())
+    }
+
+    /// What SikkatuCAD knows the sheet by, so that its answer (`answer.read`, PR 3.18) says
+    /// what the user meant: do not change it without changing SikkatuCAD (`PlanSheet` there,
+    /// `docs/API.md`, "An answer to a sheet of plans"). On the layer TITLE one text names the
+    /// run, the largest texts with the id of a variant stand over the columns, and the texts
+    /// larger than the explanations with names of rooms (layer ROOM) under them are the
+    /// captions of the storeys. Read this way the sheet gives every name of a room the place
+    /// [`place`] finds in the run: its variant, its storey, its name. In every language, and
+    /// the sheet of a plan from a sketch too.
+    #[test]
+    fn sikkatucad_knows_the_sheet() {
+        let read = |name: &str| -> Value {
+            let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join(format!("../tests/plans/{name}.seed1.json"));
+            serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
+        };
+        for name in ["b01", "b02", "b03", "b04", "b05", "b06"] {
+            known(&read(name), name, None);
+        }
+        let run = read("b02");
+        let sketch = Overlay {
+            storeys: Vec::new(),
+        };
+        for lang in sikkatu_model::Lang::ALL {
+            sikkatu_model::lang::with(lang, || {
+                known(&run, &format!("b02 {lang:?}"), None);
+                known(&run, &format!("b02 {lang:?}, sketch"), Some(&sketch));
+            });
+        }
+        // No variants, no place.
+        assert_eq!(
+            place(&serde_json::json!({"candidates": []}), [0.0, 0.0]),
+            None
+        );
+    }
+
+    /// Reads the sheet of `run` as SikkatuCAD does and compares with [`place`].
+    fn known(run: &Value, name: &str, sketch: Option<&Overlay>) {
+        // The label of the sheet is the name of its run.
+        let id = "plan-0123456789ab";
+        let all = texts(&dxf(run, id, sketch).unwrap());
+        let titles: Vec<&Read> = all.iter().filter(|t| t.layer == "TITLE").collect();
+        let rooms: Vec<&Read> = all.iter().filter(|t| t.layer == "ROOM").collect();
+        assert!(titles.iter().any(|t| t.words.contains(id)), "{name}");
+
+        let named: Vec<(String, &Read)> = titles
+            .iter()
+            .filter_map(|t| variant_in(&t.words).map(|v| (v, *t)))
+            .collect();
+        let large = named.iter().map(|(_, t)| t.height).fold(0.0, f64::max);
+        let mut heads: Vec<(String, &Read)> = named
+            .into_iter()
+            .filter(|(_, t)| t.height > large * 0.95)
+            .collect();
+        heads.sort_by(|a, b| a.1.x.total_cmp(&b.1.x));
+        let ids: Vec<&str> = heads.iter().map(|(v, _)| v.as_str()).collect();
+        let want: Vec<&str> = run["candidates"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|c| c["id"].as_str().unwrap())
+            .collect();
+        assert_eq!(ids, want, "{name}");
+
+        let mut met = 0;
+        for (i, (variant, head)) in heads.iter().enumerate() {
+            let right = heads.get(i + 1).map_or(f64::INFINITY, |(_, h)| h.x);
+            let here = |t: &Read| t.x >= head.x - 1.0 && t.x < right - 1.0 && t.y < head.y;
+            let under: Vec<&&Read> = titles
+                .iter()
+                .filter(|t| here(t) && t.height < head.height * 0.99)
+                .collect();
+            let small = under.iter().map(|t| t.height).fold(f64::INFINITY, f64::min);
+            let mut captions: Vec<&&&Read> =
+                under.iter().filter(|t| t.height > small * 1.2).collect();
+            captions.sort_by(|a, b| b.y.total_cmp(&a.y));
+            let ours: Vec<&&Read> = rooms.iter().filter(|t| here(t)).collect();
+            let storeys: Vec<&&&Read> = captions
+                .iter()
+                .enumerate()
+                .filter(|(k, t)| {
+                    let below = captions.get(k + 1).map_or(f64::NEG_INFINITY, |n| n.y);
+                    ours.iter().any(|r| r.y < t.y && r.y > below)
+                })
+                .map(|(_, t)| *t)
+                .collect();
+            let c = &run["candidates"][i];
+            let levels = c["levels"].as_array().unwrap();
+            assert_eq!(storeys.len(), levels.len(), "{name} {variant}");
+            for r in ours {
+                let level = storeys.iter().rposition(|s| s.y >= r.y).unwrap();
+                let p = place(run, [r.x, r.y]).unwrap();
+                assert_eq!(
+                    (p.variant.as_str(), p.level),
+                    (variant.as_str(), level),
+                    "{name}: {}",
+                    r.words
+                );
+                assert!(storeys[level].words.contains(&p.level_name));
+                // The opening over a high room has a name and is no room.
+                let open = words().get("open_above").cloned().unwrap_or_default();
+                let found = p.room.map_or(open, |(_, name)| name);
+                // The name of the room begins as its label does: a long one breaks into
+                // lines, and its area follows on a line of its own.
+                let first = r.words.split("\\P").next().unwrap();
+                assert!(found.starts_with(first), "{name}: {found} / {}", r.words);
+                met += 1;
+            }
+        }
+        assert!(met > 0, "{name}");
     }
 }

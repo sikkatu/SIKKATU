@@ -1,0 +1,38 @@
+{
+  "format": "sikkatucad-answer",
+  "version": 1,
+  "choice": "c1",
+  "variants": [
+    {
+      "id": "c1",
+      "score": 5,
+      "remark": "Этот берём."
+    },
+    {
+      "id": "c2",
+      "score": 4,
+      "remark": null
+    },
+    {
+      "id": "c3",
+      "score": 3,
+      "remark": null
+    }
+  ],
+  "notes": [
+    {
+      "variant": "c1",
+      "storey": 1,
+      "near": "Санузел",
+      "at": [
+        2400,
+        -10010
+      ],
+      "text": "Чуть побольше бы, метров шесть."
+    }
+  ],
+  "text": "",
+  "language": "ru",
+  "time": "2026-03-01T00:00:00Z",
+  "app": "1.3.5"
+}

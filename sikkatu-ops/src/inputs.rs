@@ -119,7 +119,12 @@ pub fn get_blob(op: &str, root: &Path, sha: &Sha256Hex) -> Result<Vec<u8>, CallE
 }
 
 /// The bytes of a file of the project, at most `max`.
-fn read_input(op: &str, root: &Path, file: &str, max: u64) -> Result<Vec<u8>, CallError> {
+pub(crate) fn read_input(
+    op: &str,
+    root: &Path,
+    file: &str,
+    max: u64,
+) -> Result<Vec<u8>, CallError> {
     let path = root.join(input_path(file).map_err(|e| e.into_call_error(op))?);
     let meta = fs::metadata(&path)
         .map_err(|_| op_failed(op, "file-missing", &[("file", file.to_string())]))?;
@@ -137,7 +142,7 @@ fn read_input(op: &str, root: &Path, file: &str, max: u64) -> Result<Vec<u8>, Ca
 }
 
 /// The bytes of a call: the blob when named, else the file.
-fn load(
+pub(crate) fn load(
     op: &str,
     ctx: &OpCtx,
     file: Option<&str>,

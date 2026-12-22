@@ -7,6 +7,7 @@
 //! the transaction with crash recovery and snapshots ([`store`]) are only reached
 //! through it.
 
+pub mod answer;
 pub mod brief;
 pub mod call;
 pub mod dispatch;

@@ -35,7 +35,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sikkatu_brief::{missing, summary_hash};
-use sikkatu_model::{content_hash, from_json_str, Code, Issue, Project, Severity};
+use sikkatu_model::{from_json_str, Code, Issue, Project, Severity};
 use sikkatu_verify::{blocking, rules_of, Input, Suite, GATES};
 
 use crate::call::{CallCode, CallError};
@@ -119,14 +119,14 @@ fn internal(e: impl std::fmt::Display) -> CallError {
     CallError::new(CallCode::Internal, &[("reason", e.to_string())])
 }
 
-/// The runs of `plan.generate` in `runs/` made for the brief and the plot as they stand:
-/// the run, its seed, its variants with their explanation and its sheet when it has one
-/// (`sheet`, PR 3.12), oldest first by the journal line that made them
+/// The runs of `plan.generate` in `runs/` made for the brief and the plot as they stand,
+/// the ones `plan.apply` takes (PR 3.18: a late wish the plan does not depend on leaves
+/// them there): the run, its seed, its variants with their explanation and its sheet when
+/// it has one (`sheet`, PR 3.12), oldest first by the journal line that made them
 /// (`runs/<run>/made.json`, PR 3.11): the last one is the newest, whatever its name.
 pub fn fresh_plan_runs(model: &Project, root: &Path) -> Result<Vec<Value>, CallError> {
     let dir = root.join("runs");
-    let brief = content_hash(&model.brief).map_err(internal)?;
-    let site = content_hash(&model.site).map_err(internal)?;
+    let now = crate::plan::PlanMadeFrom::of(model)?;
     let names: Vec<String> = crate::plan::runs_in_order(root)?
         .into_iter()
         .filter(|n| n.starts_with("plan-"))
@@ -139,7 +139,7 @@ pub fn fresh_plan_runs(model: &Project, root: &Path) -> Result<Vec<Value>, CallE
         let Ok(file) = serde_json::from_str::<Value>(&text) else {
             continue;
         };
-        if file["brief_hash"] != brief.as_str() || file["site_hash"] != site.as_str() {
+        if !now.fits(&file) {
             continue;
         }
         let candidates: Vec<Value> = file["candidates"]

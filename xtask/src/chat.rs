@@ -8,6 +8,10 @@
 //! journal: `seq`, `op`, `actor`, `result`, `after` of every line); then `ops.replay`
 //! repeats the journal of the project and must give the `after` of its last line.
 //!
+//! `cNN.answerK.json` (PR 3.18) is what the user answers in SikkatuCAD before their reply
+//! K on the sheet of the variants made last: it goes into `inputs/variants.answer.json`
+//! with the run and the hash of that sheet, which SikkatuCAD writes too.
+//!
 //! * `chat-golden [cNN] [--update]`: compares, or with `--update` writes both files anew
 //!   (not in CI).
 //! * `chat-golden --hand [cNN]`: records `cNN.replay.json` anew from `cNN.hand.json`, the
@@ -26,7 +30,7 @@ use sikkatu_ops::{dispatch, Actor, Call, Channel, Env, LlmMode};
 use crate::brief::{pretty, StandIn, TempDir};
 
 /// The dialogues.
-pub const DIALOGUES: [&str; 4] = ["c01", "c02", "c03", "c04"];
+pub const DIALOGUES: [&str; 5] = ["c01", "c02", "c03", "c04", "c05"];
 
 fn clock() -> Timestamp {
     Timestamp::parse("2026-03-01T00:00:00Z").expect("a time")
@@ -50,12 +54,54 @@ pub struct Run {
     pub journal: String,
 }
 
+/// Puts the answer `from` into `inputs/variants.answer.json` of the project, to the sheet
+/// of the variants made last.
+fn answer_sheet(project: &Path, from: &Path) -> Result<(), String> {
+    let mut answer: Value =
+        serde_json::from_str(&read(from)?).map_err(|e| format!("{}: {e}", from.display()))?;
+    let mut c = Call::new("project.status");
+    c.project = Some(project.display().to_string());
+    let r = dispatch(&c, &Env::new(Actor::User, Channel::Cli));
+    let run = r
+        .result
+        .as_ref()
+        .and_then(|v| v["plan_runs"].as_array()?.last()?["run"].as_str())
+        .ok_or_else(|| format!("{}: no variants to answer", from.display()))?
+        .to_string();
+    let sheet = project.join("runs").join(&run).join("variants.dxf");
+    let bytes = fs::read(&sheet).map_err(|e| format!("{}: {e}", sheet.display()))?;
+    answer["run"] = json!(run);
+    answer["sheet"] = json!({"name": "variants.dxf",
+                             "sha256": sikkatu_model::sha256_hex(&bytes).as_str()});
+    let to = project.join("inputs");
+    fs::create_dir_all(&to).map_err(|e| e.to_string())?;
+    fs::write(to.join("variants.answer.json"), pretty(&answer)).map_err(|e| e.to_string())
+}
+
 /// Runs the dialogue `name` in `dir` in `mode`, then repeats its journal.
 pub fn run_in(root: &Path, dir: &Path, name: &str, mode: &LlmMode) -> Result<Run, String> {
     let project = dir.join(name);
     let words = sikkatu_agent::replies(&read(&chat_dir(root).join(format!("{name}.in")))?);
-    let transcript = sikkatu_agent::run_dialogue(&project, &words, mode, clock, uuid)
-        .map_err(|e| format!("{name}: {e}"))?;
+    // The replies up to an answer on the sheet of the variants, then those after it.
+    let mut parts = Vec::new();
+    let mut from = 0;
+    for k in 0..=words.len() {
+        let answer = chat_dir(root).join(format!("{name}.answer{}.json", k + 1));
+        if k < words.len() && !answer.is_file() {
+            continue;
+        }
+        if k > from {
+            parts.push(
+                sikkatu_agent::run_dialogue(&project, &words[from..k], mode, clock, uuid)
+                    .map_err(|e| format!("{name}: {e}"))?,
+            );
+            from = k;
+        }
+        if k < words.len() {
+            answer_sheet(&project, &answer)?;
+        }
+    }
+    let transcript = parts.join("\n");
     let journal = sikkatu_agent::journal_lines(&project)?;
     // The journal repeats from the project alone.
     let mut c = Call::new("ops.replay");

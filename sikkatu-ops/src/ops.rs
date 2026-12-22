@@ -489,6 +489,7 @@ pub fn all() -> Vec<OpDef> {
     ];
     all.extend(crate::brief::ops());
     all.extend(crate::plan::ops());
+    all.extend(crate::answer::ops());
     all.extend([
         op!(
             "verify.all",

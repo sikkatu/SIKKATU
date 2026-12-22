@@ -41,6 +41,7 @@ arch.move_wall	destructive	none	yes	3
 arch.resize_room	destructive	none	yes	3
 arch.swap_rooms	destructive	none	yes	3
 arch.edit_batch	destructive	none	yes	3
+answer.read	additive	none	yes	3
 arch.add_opening	additive	none	yes	7
 arch.move_opening	destructive	none	yes	7
 arch.set_opening	destructive	none	yes	7

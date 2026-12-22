@@ -35,6 +35,9 @@ chat-c03-hand	tests/chat/c03.hand.json	ref	PR	3.17
 chat-c04	tests/chat/c04.in tests/chat/c04.expected.jsonl tests/chat/c04.transcript.txt	golden	PR	3.17
 chat-c04-replay	tests/chat/c04.replay.json	recorded	PR	3.17
 chat-c04-hand	tests/chat/c04.hand.json	ref	PR	3.17
+chat-c05	tests/chat/c05.in tests/chat/c05.answer{3,5}.json tests/chat/c05.expected.jsonl tests/chat/c05.transcript.txt	golden	PR	3.18
+chat-c05-replay	tests/chat/c05.replay.json	recorded	PR	3.18
+chat-c05-hand	tests/chat/c05.hand.json	ref	PR	3.18
 norms-sp	tests/norms/{materials.in,materials.expected,combinations.expected}.json	ref	partner	4.1
 pile-pc	tests/pile/pc{01..06}.json	ref	partner	4.1
 th-geo-01	tests/geology/th01/{geology.json,report-tables.json}	ref	owner, partner	3.3

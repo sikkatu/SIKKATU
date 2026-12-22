@@ -909,6 +909,64 @@ fn render_sheet(result: &Value, out: &mut String) {
     }
 }
 
+/// The answer of the user to a sheet of variants (PR 3.18): the choice, the marks, the
+/// remarks with their places, and the command that builds the variant chosen.
+fn render_answer(result: &Value, out: &mut String) {
+    let word = |v: &Value| v.as_str().unwrap_or("").to_string();
+    let run = word(&result["run"]);
+    let choice = match result["choice"].as_str() {
+        Some(id) => text("answer_choice", &[("id", id)]),
+        None => text("answer_none", &[]),
+    };
+    let mut lines = vec![format!(
+        "{} {choice}",
+        text("answer_head", &[("run", &run)])
+    )];
+    for v in result["variants"].as_array().into_iter().flatten() {
+        let score = v["score"]
+            .as_i64()
+            .map_or_else(|| text("answer_noscore", &[]), |s| s.to_string());
+        let remark = v["remark"]
+            .as_str()
+            .map_or_else(String::new, |r| format!(" — {r}"));
+        lines.push(text(
+            "answer_line",
+            &[
+                ("id", &word(&v["id"])),
+                ("score", &score),
+                ("remark", &remark),
+            ],
+        ));
+    }
+    for n in result["notes"].as_array().into_iter().flatten() {
+        let level = n["level"]
+            .as_str()
+            .map(str::to_string)
+            .or_else(|| n["storey"].as_i64().map(|s| s.to_string()));
+        let room = n["room"]
+            .as_str()
+            .or(n["near"].as_str())
+            .map(str::to_string);
+        let place: Vec<String> = level.into_iter().chain(room).collect();
+        lines.push(text(
+            "answer_note",
+            &[
+                ("id", &word(&n["variant"])),
+                ("place", &place.join(sikkatu_ops::lang::list_sep())),
+                ("text", &word(&n["text"])),
+            ],
+        ));
+    }
+    if result["stale"] == true {
+        lines.push(text("answer_stale", &[]));
+    }
+    if let Some(id) = result["apply"]["candidate"].as_str() {
+        lines.push(text("answer_next", &[("run", &run), ("id", id)]));
+    }
+    out.push_str(&lines.join("\n"));
+    out.push('\n');
+}
+
 /// The plan from a sketch: the file of the run, its line, every change in words and the
 /// areas as drawn and in the plan.
 fn render_sketch_plan(result: &Value, out: &mut String) {
@@ -1211,6 +1269,8 @@ pub fn render(reply: &Reply) -> String {
             render_plan(result, &mut out);
         } else if op == "plan.from_sketch" {
             render_sketch_plan(result, &mut out);
+        } else if op == "answer.read" {
+            render_answer(result, &mut out);
         } else if op == "project.status" {
             render_status(result, &mut out);
         } else if op == "geology.read" {

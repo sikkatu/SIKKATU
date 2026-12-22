@@ -431,14 +431,18 @@ pub struct PlanApplyArgs {
     pub blob: Option<Sha256Hex>,
 }
 
+/// Whether `run` is the name of a run of the plan: `plan-` and twelve hex digits.
+pub(crate) fn run_name_ok(run: &str) -> bool {
+    run.strip_prefix("plan-").is_some_and(|h| {
+        h.len() == 12
+            && h.bytes()
+                .all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c))
+    })
+}
+
 impl Args for PlanApplyArgs {
     fn check(&self) -> Result<(), ArgsError> {
-        let run_ok = self.run.len() == 17
-            && self.run.starts_with("plan-")
-            && self.run[5..]
-                .chars()
-                .all(|c| c.is_ascii_digit() || ('a'..='f').contains(&c));
-        if !run_ok {
+        if !run_name_ok(&self.run) {
             return Err(ArgsError::new("/run", "arg-invalid"));
         }
         let c = self.candidate.as_bytes();
@@ -466,14 +470,45 @@ fn replaces(model: &Project, _: &Value) -> bool {
     !(model.arch.spaces.is_empty() && model.arch.walls.is_empty())
 }
 
+/// What a plan of the project as it stands is made from (PR 3.18: one answer for
+/// `plan.apply`, `project.status` and `answer.read`).
+pub struct PlanMadeFrom {
+    brief: Sha256Hex,
+    site: Sha256Hex,
+    /// `plan_inputs_hash` (PR 3.15).
+    inputs: Sha256Hex,
+}
+
+impl PlanMadeFrom {
+    pub fn of(model: &Project) -> Result<PlanMadeFrom, CallError> {
+        Ok(PlanMadeFrom {
+            brief: content_hash(&model.brief).map_err(internal)?,
+            site: content_hash(&model.site).map_err(internal)?,
+            inputs: plan_inputs_hash(model).map_err(internal)?,
+        })
+    }
+
+    /// Whether the run whose `candidates.json` is `run` is made for the project as it
+    /// stands: by its `inputs_hash`; a run made before PR 3.15 has none and goes stale
+    /// with any change of the brief or the site.
+    pub fn fits(&self, run: &Value) -> bool {
+        match run["inputs_hash"].as_str() {
+            Some(h) => h == self.inputs.as_str(),
+            None => !self.brief_changed(run) && !self.site_changed(run),
+        }
+    }
+
+    fn brief_changed(&self, run: &Value) -> bool {
+        run["brief_hash"] != self.brief.as_str()
+    }
+
+    fn site_changed(&self, run: &Value) -> bool {
+        run["site_hash"] != self.site.as_str()
+    }
+}
+
 #[derive(Deserialize)]
 struct RunFile {
-    brief_hash: Sha256Hex,
-    site_hash: Sha256Hex,
-    /// `plan_inputs_hash` of the project the run was made from (PR 3.15); a run made
-    /// before has none and goes stale with any change of the brief or the site.
-    #[serde(default)]
-    inputs_hash: Option<Sha256Hex>,
     candidates: Vec<RunCandidate>,
 }
 
@@ -575,20 +610,14 @@ fn plan_apply(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, C
             .map_err(|_| missing())?,
         None => return Err(missing()),
     };
-    let file: RunFile = serde_json::from_slice(&bytes)
-        .map_err(|_| op_failed(op, "plan-run-missing", &[("run", a.run.clone())]))?;
-    let brief_now = content_hash(&model.brief).map_err(internal)?;
-    let site_now = content_hash(&model.site).map_err(internal)?;
-    let inputs_now = plan_inputs_hash(model).map_err(internal)?;
-    let changed = match &file.inputs_hash {
-        Some(h) => *h != inputs_now,
-        None => file.brief_hash != brief_now || file.site_hash != site_now,
-    };
-    if changed {
+    let run: Value = serde_json::from_slice(&bytes).map_err(|_| missing())?;
+    let now = PlanMadeFrom::of(model)?;
+    if !now.fits(&run) {
         return Err(op_failed(op, "plan-run-stale", &[("run", a.run.clone())])
-            .data("brief_changed", json!(file.brief_hash != brief_now))
-            .data("site_changed", json!(file.site_hash != site_now)));
+            .data("brief_changed", json!(now.brief_changed(&run)))
+            .data("site_changed", json!(now.site_changed(&run))));
     }
+    let file: RunFile = serde_json::from_value(run).map_err(|_| missing())?;
     let Some(c) = file.candidates.into_iter().find(|c| c.id == a.candidate) else {
         return Err(ArgsError::new("/candidate", "plan-candidate-missing").into_call_error(op));
     };
@@ -693,7 +722,7 @@ fn plan_apply(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, C
     let wall_types: Vec<WallType> = mapped(&c.lib.wall_types, &maps)?;
     let opening_types: Vec<OpeningType> = mapped(&c.lib.opening_types, &maps)?;
     let mut arch: Arch = mapped(&c.arch, &maps)?;
-    arch.derived_from = Some(inputs_now);
+    arch.derived_from = Some(now.inputs);
     // The frame and loads of the plan this one replaces name its elements: they go.
     let st = &model.structure;
     let had_frame = !(st.columns.is_empty()

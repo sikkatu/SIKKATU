@@ -18,9 +18,10 @@
 //!    `data/prompts/chat.md` and the skills of the stage; its calls go through `dispatch`
 //!    as calls of the agent, with the words of the user as their reason; the dialogue
 //!    fills what only the user can give (the reply and the summary shown for
-//!    `brief.confirm`, the words for `brief.parse`, the run whose variants the user saw
-//!    for `plan.apply`, PR 3.11); a refused call ends the calls of its step; the answers
-//!    go back to the model, up to [`STEPS_MAX`] steps;
+//!    `brief.confirm`, the words for `brief.parse`, those of the answer to the sheet of
+//!    the variants when one was read in the turn (PR 3.18), the run whose variants the
+//!    user saw for `plan.apply`, PR 3.11); a refused call ends the calls of its step; the
+//!    answers go back to the model, up to [`STEPS_MAX`] steps;
 //! 4. after a change of the plan the plan is checked (`verify.all`, scope `plan`) and the
 //!    loop "check → fix" keeps its books ([`crate::refine`]): the best state, a repeated
 //!    set of findings, at most [`REFINE_LIMIT`] attempts; at the end the turn names the
@@ -85,7 +86,10 @@ pub const PLAN_CHANGING: [&str; 5] = [
 ];
 
 /// Arguments the dialogue fills itself; the model does not see them.
-const HIDDEN: [(&str, &str); 6] = [
+const HIDDEN: [(&str, &str); 8] = [
+    // The answer to the variants is what the user wrote: a file, not words of the model.
+    ("answer.read", "data"),
+    ("answer.read", "blob"),
     ("brief.parse", "facts"),
     ("brief.parse", "asked"),
     ("plan.apply", "blob"),
@@ -566,6 +570,7 @@ impl<'a> Chat<'a> {
         refine_stopped: bool,
         shown: Option<&str>,
         run: Option<&str>,
+        answered: Option<&str>,
     ) -> Result<Value, String> {
         let mut args = call_args(&c.args).ok_or_else(|| text("why_args", &[]))?;
         for (op, field) in HIDDEN {
@@ -574,6 +579,10 @@ impl<'a> Chat<'a> {
             }
         }
         match c.op.as_str() {
+            // The words of the user in the answer read in this turn (PR 3.18).
+            "brief.parse" if answered.is_some() => {
+                args.insert("text".into(), Value::from(answered.unwrap_or("")));
+            }
             "brief.parse" if words_read => return Err(text("why_words_read", &[])),
             "brief.parse" => {
                 args.insert("text".into(), Value::from(words));
@@ -924,6 +933,8 @@ impl<'a> Chat<'a> {
         // else the one whose variants the user saw, else the newest made for the brief.
         let mut last_run: Option<String> = seen_run;
         let mut shown_hash = shown_before.map(str::to_string);
+        // What the user wrote on the sheet of the variants, read in this turn (PR 3.18).
+        let mut answered: Option<String> = None;
         // The summary went stale under the user's "yes" (PR 3.11): the dialogue shows it
         // anew, and the user confirms it with their next words, not with these.
         let mut stale = false;
@@ -988,6 +999,7 @@ impl<'a> Chat<'a> {
                         refine_stop.is_some(),
                         shown_hash.as_deref(),
                         run.as_deref(),
+                        answered.as_deref(),
                     )
                 };
                 let args = match prepared {
@@ -1028,6 +1040,18 @@ impl<'a> Chat<'a> {
                         .as_ref()
                         .and_then(|v| v["run"].as_str())
                         .map(str::to_string);
+                }
+                if r.ok && c.op == "brief.parse" {
+                    answered = None;
+                }
+                if let Some(v) = r.result.as_ref().filter(|_| r.ok && c.op == "answer.read") {
+                    answered = v["words"]
+                        .as_str()
+                        .filter(|w| !w.is_empty())
+                        .map(str::to_string);
+                    if let Some(run) = v["apply"]["run"].as_str() {
+                        last_run = Some(run.to_string());
+                    }
                 }
                 if r.ok && PLAN_CHANGING.contains(&c.op.as_str()) {
                     changed = true;
@@ -1410,6 +1434,76 @@ pub(crate) mod tests {
             next.contains(&en(|| text("agent", &[("text", "Noted.")]))),
             "{next:?}"
         );
+    }
+
+    /// PR 3.18: what the user wrote on the sheet of the variants goes to `brief.parse` word
+    /// for word, whatever the model puts there, and once; an answer the model makes up is
+    /// not taken.
+    #[test]
+    fn the_words_of_an_answer_are_the_users() {
+        let d = tempfile::tempdir().unwrap();
+        let root = d.path().join("p");
+        by_user(&root, "project.new", json!({"title": "t"}));
+        let first = "A one-storey house of about 120 m2 with two bedrooms, a living room and \
+                     a kitchen. The plot is 20 by 30 m, the road on the south side.";
+        by_user(&root, "brief.parse", json!({"text": first}));
+        let hash = by_user(&root, "brief.summary", json!({})).result.unwrap()["summary_hash"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        by_user(
+            &root,
+            "brief.confirm",
+            json!({"summary_hash": hash, "owner_reply": "yes"}),
+        );
+        let made = by_user(&root, "plan.generate", json!({"variants": 1}))
+            .result
+            .unwrap()["run"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        let answer = |remark: &str| {
+            json!({"format": "sikkatucad-answer", "version": 1, "sheet": {"sha256": ""},
+                   "run": made, "choice": null,
+                   "variants": [{"id": "c1", "score": 1, "remark": remark}]})
+        };
+        std::fs::write(
+            root.join("inputs/variants.answer.json"),
+            answer("A pantry is needed.").to_string(),
+        )
+        .unwrap();
+        let call = |op: &str, args: Value| {
+            step(json!({"say": "", "calls": [{"op": op, "args": args.to_string()}]}))
+        };
+        let (mut chat, _) = scripted_chat(
+            &root,
+            vec![
+                call("answer.read", json!({"data": answer("A pool.")})),
+                call(
+                    "answer.read",
+                    json!({"file": "inputs/variants.answer.json", "data": answer("A pool.")}),
+                ),
+                call("brief.parse", json!({"text": "A pool."})),
+                call("brief.parse", json!({"text": "A pool."})),
+                step(json!({"say": "Noted."})),
+            ],
+        );
+        let words = "I answered in SikkatuCAD.";
+        chat.turn(words).unwrap();
+        let lines = sikkatu_ops::Journal::new(&root).lines().unwrap();
+        let of = |op: &str| -> Vec<_> {
+            lines
+                .iter()
+                .filter(|l| l.op == op && l.actor == Actor::Agent && l.result == "ok")
+                .map(|l| l.args["text"].clone())
+                .collect()
+        };
+        assert_eq!(of("answer.read").len(), 1);
+        assert_eq!(
+            of("brief.parse"),
+            [json!("A pantry is needed."), json!(words)]
+        );
+        assert!(!lines.iter().any(|l| l.args.to_string().contains("A pool.")));
     }
 
     /// PR 3.14: before a variant is taken the findings of the plan are not "no errors".

@@ -505,6 +505,81 @@ fn terminal_output_is_in_the_language_of_the_project() {
     assert_ne!(cli_text_in("en", "ok"), cli_text("ok"));
 }
 
+/// `sikkatu answer read` in a terminal (PR 3.18): the variant chosen, the marks, a remark
+/// with its room, and the command that builds the variant.
+#[test]
+fn an_answer_to_the_variants_in_a_terminal() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("p");
+    let call = |op: &str, args: Value| {
+        let args = args.to_string();
+        let args = [
+            "call",
+            op,
+            "--project",
+            path(&p),
+            "--args",
+            &args,
+            "--llm",
+            "off",
+        ];
+        let (code, out) = run(&args, &[], None);
+        assert_eq!(code, 0, "{out}");
+        reply(&out)["result"].clone()
+    };
+    call("project.new", json!({"title": "t"}));
+    let words = "A one-storey house of about 120 m2 with two bedrooms, a living room and a \
+                 kitchen. The plot is 20 by 30 m, the road on the south side.";
+    call("brief.parse", json!({"text": words}));
+    let hash = call("brief.summary", json!({}))["summary_hash"].clone();
+    call(
+        "brief.confirm",
+        json!({"summary_hash": hash, "owner_reply": "yes"}),
+    );
+    let made = call("plan.generate", json!({"variants": 2}));
+    let made = made["run"].as_str().unwrap();
+    // The form of SikkatuCAD; the sheet it names is another one.
+    let answer = json!({
+        "format": "sikkatucad-answer", "version": 1, "sheet": {"name": "s.dxf", "sha256": ""},
+        "run": made, "choice": "c2",
+        "variants": [{"id": "c1", "score": null, "remark": null},
+                     {"id": "c2", "score": 4, "remark": "Good."}],
+        "notes": [{"variant": "c2", "storey": 1, "near": "Kitchen", "at": [1, 2],
+                   "text": "A door here."}],
+        "text": "", "language": "en", "time": "2026-12-22T17:11:09Z", "app": "1.3.5",
+    });
+    fs::create_dir_all(p.join("inputs")).unwrap();
+    fs::write(p.join("inputs/a.answer.json"), answer.to_string()).unwrap();
+    let args = [
+        "answer",
+        "read",
+        "--project",
+        path(&p),
+        "--file",
+        "inputs/a.answer.json",
+    ];
+    let (code, out) = pty(&args, &[], None);
+    assert_eq!(code, 0, "{out}");
+    let choice = cli_text_in("en", "answer_choice").replace("{id}", "c2");
+    let head = cli_text_in("en", "answer_head").replace("{run}", made);
+    for line in [
+        format!("{head} {choice}"),
+        "  c1: mark \u{2014}".to_string(),
+        "  c2: mark 4 \u{2014} Good.".to_string(),
+        "  c2, 1, Kitchen: A door here.".to_string(),
+    ] {
+        assert!(out.lines().any(|l| l == line), "{line:?} in {out}");
+    }
+    // The last line has the command as it is typed.
+    let next = out.lines().last().unwrap();
+    let typed = next.split("sikkatu ").nth(1).unwrap();
+    assert_eq!(typed, format!("plan apply --run {made} --candidate c2"));
+    let mut args: Vec<&str> = typed.split(' ').collect();
+    args.extend(["--project", path(&p)]);
+    let (code, out) = run(&args, &[], None);
+    assert_eq!(code, 0, "{out}");
+}
+
 /// `sikkatu chat --input` of the dialogue c03 in English (PR 3.17): every line, the
 /// replies of the user among them, is in English, as in `tests/chat/c03.transcript.txt`.
 #[test]
