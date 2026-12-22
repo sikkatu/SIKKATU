@@ -9,7 +9,7 @@ branches, pull requests or issues.
 
 1. A contributor makes the change on top of the current `main` and hands it over as a patch
    (`git format-patch --binary`). The maintainer applies it with `git am`, pushes, and runs
-   the tablet rows.
+   the tablet rows, if it has any.
 2. One row of the plan is these commits, in this order:
    - `PR N.M: <what it does>`: code, tests, its rows of `tests/acceptance.tsv`, its
      reference sets, CI steps;
@@ -76,9 +76,10 @@ the maintainer will do.
 ## Acceptance and reference sets
 
 - `tests/acceptance.tsv` (`pr`, `where`, `command`, `expected`): a row adds its commands
-  when it starts. `ci` rows run in CI; `tablet` rows run on the tablet with
-  `cargo xtask tablet-report --pr N.M`, which writes `tablet-report-N.M.md` (not
-  committed); `manual` and `key` rows are checked by a person.
+  when it starts. `ci` rows run in CI, those that ask for the same result on ARM64
+  in its job `arm64`; `tablet` rows, for what runs only there (Operit, the memory of the
+  device), run on the tablet with `cargo xtask tablet-report --pr N.M`, which writes
+  `tablet-report-N.M.md` (not committed); `manual` and `key` rows are checked by a person.
 - `tests/refs.tsv` lists the sets of test files and the row that brings each one. A set
   of kind `ref` needs a `SOURCE.md` with `Who:`, `Date:` and `Source:` next to its files or
   above them. `cargo xtask refs-check --pr N.M` checks the sets up to that row.

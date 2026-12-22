@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# CI x86_64, rules of the PR checklist: no model key, no Python. The last job puts the result of
+# CI on x86_64 and ARM64, rules of the PR checklist: no model key, no Python. The last job puts the result of
 # every job and the ends of their logs on the branch ci-evidence (.github/ci-evidence.sh).
 # An action is named by the commit of its release: a tag can be moved to other code. Every job
 # may only read the repository; the last one asks for more itself (PR 3.16).
@@ -67,6 +67,34 @@ jobs:
       - name: cargo xtask refs-check --pr 3.17 (the sets of phase 3, as tests/acceptance.tsv writes it)
         run: cargo xtask refs-check --pr 3.17
 
+  # The same on ARM64, the architecture of the tablet: the crates whose results must not depend
+  # on the machine, and every golden file byte for byte (PR 3.16). The tablet itself is left
+  # for what only runs there.
+  arm64:
+    runs-on: ubuntu-22.04-arm
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: rustup (the arm image may come without it)
+        run: |
+          uname -m
+          if ! command -v rustup >/dev/null; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain none
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          fi
+      - name: Rust toolchain (from rust-toolchain.toml)
+        run: rustup toolchain install
+      - name: the geometry, the checks, the brief, the generator, the sheets, IFC
+        run: |
+          cargo test --locked -p sikkatu-geom -p sikkatu-verify -p sikkatu-brief \
+            -p sikkatu-plan -p sikkatu-docs -p sikkatu-ifc
+      - name: the dialogues
+        run: cargo test --locked -p sikkatu-agent --test chat
+      - name: golden files
+        run: |
+          for g in verify ifc brief plan chat sketch geology; do
+            cargo xtask "$g-golden"
+          done
+
   # S-IFC (PR 0.4): the probe built and tested on x86_64 with the rustc of
   # rust-toolchain.toml (openbim-ifc needs 1.99 or newer); sha256 of the five
   # files for the byte-for-byte comparison with the tablet. Without cadbridge:
@@ -87,7 +115,7 @@ jobs:
           (cd out && sha256sum house-*.ifc)
 
   # S-DXF (PR 0.3): the test sheet written and read back by acadrust, then read by the core of
-  # SikkatuCAD (cadbridge, release 1.3.3) the way the app shows it.
+  # SikkatuCAD (cadbridge, the commit of sikkatu-verify) the way the app shows it.
   spike-dxf:
     runs-on: ubuntu-latest
     steps:
@@ -154,7 +182,7 @@ jobs:
   # JNI on x86_64 and aarch64 (the same runners SikkatuCAD builds cadtool on), and the core
   # of SikkatuCAD answers inside the process. Since PR 2.6 it meshes the IFC files of the
   # samples there, with the same counts as the records of cadtool in tests/cad/. Pinned to
-  # release 1.3.5 since PR 3.9.
+  # release 1.3.5 since PR 3.9, its main with acadrust 0.6.9 since PR 3.16.
   cad-lib:
     strategy:
       fail-fast: false
@@ -219,7 +247,7 @@ jobs:
   # Results of this run on the branch ci-evidence, readable with git without a GitHub login.
   # Pull requests from forks have no write token and are left out.
   evidence:
-    needs: [test, spike-ifc, spike-dxf, spike-geopdf, spike-suanpan, spike-operit, cad-lib, deny, advisories]
+    needs: [test, arm64, spike-ifc, spike-dxf, spike-geopdf, spike-suanpan, spike-operit, cad-lib, deny, advisories]
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     permissions:
