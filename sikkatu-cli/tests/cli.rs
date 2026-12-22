@@ -644,7 +644,10 @@ fn verify_command() {
         None,
     );
     assert_eq!(code, 0, "{out}");
-    assert_eq!(reply(&out)["result"]["checks_run"], json!(["schema"]));
+    assert_eq!(
+        reply(&out)["result"]["checks_run"],
+        json!(["schema", "norm-data"])
+    );
     assert_eq!(lines(&p).last().unwrap().args, json!({"scope": "struct"}));
     let (code, out) = pty(&["verify", "--project", path(&p)], &[], None);
     assert_eq!(code, 0, "{out}");

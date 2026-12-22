@@ -3,10 +3,12 @@ name = "sikkatu-norms"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "NormPackage trait, package registry, sp-ru package (code and data under data/norms/sp-ru/)"
+description = "NormPackage trait, package registry, sp-ru package (code and data under data/norms/sp-ru/), pile capacity by the site investigation report"
 
 [dependencies]
 sikkatu-model.workspace = true
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 
 [lints]
 workspace = true

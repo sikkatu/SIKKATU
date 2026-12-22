@@ -129,11 +129,12 @@ pub struct ManifestParts<'a> {
     pub options: Value,
 }
 
-/// `manifest.json`. `run_id`, `solver` and the edition and hash of the norm package
-/// stay `null` until the analysis (phase 4) and the norm packages (PR 4.1) exist;
-/// `quantities` and `llm` arrive with the schedules and the report.
+/// `manifest.json`. `run_id` and `solver` stay `null` until the analysis (PR 4.4) exists;
+/// `quantities` and `llm` arrive with the schedules and the report. The norm package is
+/// named with the edition and the hash of its data (PR 4.1).
 pub fn manifest(m: ManifestParts) -> Value {
     let p = m.model;
+    let norms = sikkatu_norms::package(p.meta.norm_package.as_str());
     json!({
         "schema": MANIFEST_SCHEMA,
         "project": {"uuid": p.meta.uuid.as_str(), "title": p.meta.title.as_str()},
@@ -146,7 +147,11 @@ pub fn manifest(m: ManifestParts) -> Value {
             "commit": option_env!("SIKKATU_COMMIT"),
         },
         "solver": Value::Null,
-        "norm_package": {"id": p.meta.norm_package, "edition": Value::Null, "hash": Value::Null},
+        "norm_package": {
+            "id": p.meta.norm_package,
+            "edition": norms.map(|n| n.edition()),
+            "hash": norms.map(|n| n.hash().as_str()),
+        },
         "options": m.options,
         "files": m.files.iter().map(file_entry).collect::<Vec<_>>(),
         "counts": m.counts,

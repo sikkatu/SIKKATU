@@ -99,10 +99,11 @@ fn bad_fixtures() {
         let text = serde_json::to_string_pretty(&doc).unwrap();
         let mut issues = validate_text(&text);
         // A sample of the plan is a valid model whose plan is wrong: the check `plan` of
-        // sikkatu-verify finds it (its test of the samples); the model has nothing.
+        // sikkatu-verify finds it (its test of the samples); the model has nothing. So it is
+        // with one the analysis cannot take (`norm-data`, PR 4.1).
         if matches!(
             code.group(),
-            Group::Plan | Group::Warnings | Group::Staleness
+            Group::Plan | Group::Warnings | Group::Staleness | Group::Analysis
         ) {
             assert!(issues.is_empty(), "{name}: {issues:#?}");
             seen.insert(code);

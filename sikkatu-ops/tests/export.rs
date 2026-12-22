@@ -93,6 +93,12 @@ fn export_writes_the_release() {
     );
     assert_eq!(manifest["verify"]["errors"], 0);
     assert_eq!(manifest["options"], json!({"rebar": "full"}));
+    // The norms the release was judged by: the package, its edition and its data (PR 4.1).
+    let norms = sikkatu_norms::package("sp-ru").unwrap();
+    assert_eq!(
+        manifest["norm_package"],
+        json!({"id": "sp-ru", "edition": norms.edition(), "hash": norms.hash().as_str()})
+    );
     // The file is the one the manifest names, and the manifest is on disk as answered,
     // keys sorted.
     let ifc = fs::read(dir.join("out/model.ifc")).unwrap();
@@ -124,7 +130,15 @@ fn export_writes_the_release() {
     let v = r.result.unwrap();
     assert_eq!(
         v["checks_run"],
-        json!(["schema", "input", "plan", "stale-plan", "brief", "export"])
+        json!([
+            "schema",
+            "input",
+            "plan",
+            "stale-plan",
+            "brief",
+            "norm-data",
+            "export"
+        ])
     );
     assert_eq!(v["issues"], json!([]));
     assert!(v["stats"]["ifc_products"].as_f64().unwrap() > 100.0);
@@ -346,6 +360,7 @@ fn export_mesh_checks_the_release_through_cadtool() {
             "plan",
             "stale-plan",
             "brief",
+            "norm-data",
             "export",
             "mesh"
         ])

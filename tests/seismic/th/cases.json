@@ -1,0 +1,13 @@
+{
+  "note": "Spectral accelerations of the Thai standard turned into points of SP 14: ss and s1 in g on rock, the class of the ground; or the acceleration of the ground alone, m/s2.",
+  "cases": [
+    {"name": "Kapong, Phang Nga, dense soil", "ss": 0.253, "s1": 0.117, "class": "C", "sds_g": 0.2024, "a_eq_mps2": 0.79395, "points": 7},
+    {"name": "Kapong, Phang Nga, ordinary soil", "ss": 0.253, "s1": 0.117, "class": "D", "sds_g": 0.26946, "a_eq_mps2": 1.05701, "points": 7},
+    {"name": "Mueang Chiang Mai, ordinary soil", "ss": 0.963, "s1": 0.248, "class": "D", "sds_g": 0.7157, "a_eq_mps2": 2.80746, "points": 8},
+    {"name": "Mae Ai, Chiang Mai, ordinary soil", "ss": 1.08, "s1": 0.317, "class": "D", "sds_g": 0.76896, "a_eq_mps2": 3.01637, "points": 9},
+    {"name": "made up, six points", "ss": 0.2, "s1": 0.08, "class": "B", "sds_g": 0.13333, "a_eq_mps2": 0.52302, "points": 6},
+    {"name": "made up, eight points", "ss": 0.9, "s1": 0.25, "class": "C", "sds_g": 0.624, "a_eq_mps2": 2.44774, "points": 8},
+    {"name": "on the border of six and a half", "a_eq_mps2": 0.7071067811865476, "points": 7},
+    {"name": "just under the border", "a_eq_mps2": 0.70710678, "points": 6}
+  ]
+}

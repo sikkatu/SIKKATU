@@ -1,0 +1,12 @@
+[
+  {"class": "B25", "rb_n_mpa": 18.5, "rbt_n_mpa": 1.55, "rb_mpa": 14.5, "rbt_mpa": 1.05, "eb_mpa": 30000, "creep_humid": 1.8, "creep_normal": 2.5, "creep_dry": 3.6},
+  {"class": "A400", "rs_n_mpa": 390, "rs_mpa": 340, "rsc_long_mpa": 340, "rsc_short_mpa": 340, "rsw_mpa": 280, "es_mpa": 200000},
+  {"class": "B15", "rb_n_mpa": 11, "rbt_n_mpa": 1.1, "rb_mpa": 8.5, "rbt_mpa": 0.75, "eb_mpa": 24000, "creep_humid": 2.4, "creep_normal": 3.4, "creep_dry": 4.8},
+  {"class": "B30", "rb_n_mpa": 22, "rbt_n_mpa": 1.75, "rb_mpa": 17, "rbt_mpa": 1.15, "eb_mpa": 32500, "creep_humid": 1.6, "creep_normal": 2.3, "creep_dry": 3.2},
+  {"class": "B60", "rb_n_mpa": 43, "rbt_n_mpa": 2.75, "rb_mpa": 33, "rbt_mpa": 1.8, "eb_mpa": 39500, "creep_humid": 1, "creep_normal": 1.4, "creep_dry": 2},
+  {"class": "A240", "rs_n_mpa": 240, "rs_mpa": 210, "rsc_long_mpa": 210, "rsc_short_mpa": 210, "rsw_mpa": 170, "es_mpa": 200000},
+  {"class": "A500", "rs_n_mpa": 500, "rs_mpa": 435, "rsc_long_mpa": 435, "rsc_short_mpa": 400, "rsw_mpa": 300, "es_mpa": 200000},
+  {"class": "B500", "rs_n_mpa": 500, "rs_mpa": 415, "rsc_long_mpa": 415, "rsc_short_mpa": 380, "rsw_mpa": 300, "es_mpa": 200000},
+  null,
+  null
+]

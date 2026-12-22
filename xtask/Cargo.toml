@@ -3,7 +3,7 @@ name = "xtask"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "cargo xtask helper commands: schema, tablet-report, refs-check, verify-golden, ifc-golden, cad-record, brief-golden, llm-eval, plan-golden, plan-sheet, sketch-golden, chat-golden, geology-golden"
+description = "cargo xtask helper commands: schema, tablet-report, refs-check, verify-golden, ifc-golden, cad-record, brief-golden, llm-eval, plan-golden, plan-sheet, sketch-golden, chat-golden, geology-golden, pile-check"
 
 [dependencies]
 libc = "0.2"
@@ -12,6 +12,7 @@ sikkatu-llm.workspace = true
 sikkatu-brief.workspace = true
 sikkatu-agent.workspace = true
 sikkatu-ops.workspace = true
+sikkatu-norms.workspace = true
 sikkatu-verify.workspace = true
 sikkatu-ifc.workspace = true
 sikkatu-docs.workspace = true

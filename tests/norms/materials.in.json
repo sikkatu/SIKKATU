@@ -1,0 +1,12 @@
+[
+  {"kind": "concrete", "grade": "fc' 240 ksc", "norm_class": "B25"},
+  {"kind": "rebar", "grade": "SD40", "norm_class": "A400"},
+  {"kind": "concrete", "grade": "B15", "norm_class": "B15"},
+  {"kind": "concrete", "grade": "B30", "norm_class": "B30"},
+  {"kind": "concrete", "grade": "B60", "norm_class": "B60"},
+  {"kind": "rebar", "grade": "A240", "norm_class": "A240"},
+  {"kind": "rebar", "grade": "A500C", "norm_class": "A500"},
+  {"kind": "rebar", "grade": "B500C", "norm_class": "B500"},
+  {"kind": "concrete", "grade": "B27", "norm_class": "B27"},
+  {"kind": "rebar", "grade": "SD40", "norm_class": "SD40"}
+]

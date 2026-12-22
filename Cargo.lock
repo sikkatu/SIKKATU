@@ -3101,6 +3101,8 @@ dependencies = [
 name = "sikkatu-norms"
 version = "0.0.0"
 dependencies = [
+ "serde",
+ "serde_json",
  "sikkatu-model",
 ]
 
@@ -3898,6 +3900,7 @@ dependencies = [
  "sikkatu-ifc",
  "sikkatu-llm",
  "sikkatu-model",
+ "sikkatu-norms",
  "sikkatu-ops",
  "sikkatu-verify",
 ]

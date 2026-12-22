@@ -8,6 +8,7 @@ use std::path::Path;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use sikkatu_model::{Code, Issue, Project, Sha256Hex};
+use sikkatu_norms::NormPackage;
 
 use crate::cad::CadView;
 use crate::rules::RulePack;
@@ -58,12 +59,14 @@ impl Scope {
     }
 }
 
-/// What a check reads. Built with [`CheckCtx::new`]; the norm package (PR 4.1) and the
-/// runs of the current scheme (PR 4.3) join it when they exist.
+/// What a check reads. Built with [`CheckCtx::new`]; the runs of the current scheme
+/// (PR 4.3) join it when they exist.
 #[non_exhaustive]
 pub struct CheckCtx<'a> {
     pub model: &'a Project,
     pub rules: &'a RulePack,
+    /// The norm package of the project; `None` for one Sikkatu does not know.
+    pub norms: Option<&'static dyn NormPackage>,
     /// The release to check (`out/` of the project), when the suite runs on a project
     /// directory; the gates before an operation run without it.
     pub release: Option<&'a Path>,
@@ -77,6 +80,7 @@ impl<'a> CheckCtx<'a> {
         CheckCtx {
             model,
             rules,
+            norms: sikkatu_norms::package(model.meta.norm_package.as_str()),
             release: None,
             cad: None,
         }

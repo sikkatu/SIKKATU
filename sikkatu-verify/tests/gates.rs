@@ -8,8 +8,8 @@ use std::path::PathBuf;
 
 use sikkatu_model::{from_json_str, Code, Issue, Project};
 use sikkatu_verify::{
-    blocking, gate, Check, CheckCtx, CheckReport, Input, RulePack, SchemaCheck, Scope, Suite,
-    BLOCKED_BY_SCHEMA, GATES,
+    blocking, gate, gate_findings, Check, CheckCtx, CheckReport, Input, RulePack, SchemaCheck,
+    Scope, Suite, BLOCKED_BY_SCHEMA, GATES,
 };
 
 /// A check that gives a fixed list of codes.
@@ -179,4 +179,26 @@ fn gates_block_operations_with_the_findings_that_stop_them() {
     for g in GATES {
         assert_eq!(codes(blocking(g.op, &run)), ["schema-invalid"], "{}", g.op);
     }
+}
+
+/// PR 4.1: the analysis does not start on a concrete the norm package does not know, and the
+/// answer names it; the frame may still be derived.
+#[test]
+fn the_analysis_waits_for_its_norms() {
+    let mut p: Project = from_json_str(&house_a_text()).unwrap();
+    assert_eq!(gate_findings("solve.run", &p).unwrap(), []);
+    p.lib.materials[0].norm_class = "B27".into();
+    let found = gate_findings("solve.run", &p).unwrap();
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].code, Code::NormDataMissing);
+    assert_eq!(
+        found[0].data.as_ref().unwrap()["missing"],
+        serde_json::json!(["B27"])
+    );
+    assert!(
+        found[0].message.contains("B27 (mat-1)"),
+        "{}",
+        found[0].message
+    );
+    assert_eq!(gate_findings("struct.derive", &p).unwrap(), []);
 }

@@ -24,6 +24,7 @@ use crate::cad::{CadView, MeshCheck};
 use crate::check::{Check, CheckCtx, CheckReport, Scope};
 use crate::export::ExportCheck;
 use crate::input::InputCheck;
+use crate::norms::NormDataCheck;
 use crate::plan::{PlanCheck, StalePlanCheck};
 use crate::rules::RulePack;
 use crate::schema::{SchemaCheck, SCHEMA};
@@ -141,6 +142,7 @@ impl Suite {
                 Box::new(InputCheck),
                 Box::new(PlanCheck),
                 Box::new(StalePlanCheck),
+                Box::new(NormDataCheck),
                 Box::new(BriefCheck),
                 Box::new(ExportCheck),
                 Box::new(MeshCheck),

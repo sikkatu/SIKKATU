@@ -189,6 +189,11 @@ id_type!(
     "lc"
 );
 id_type!(
+    /// A combination of load cases, `cmb-N`; the norm package numbers them.
+    CmbId,
+    "cmb"
+);
+id_type!(
     /// A borehole, `bh-N`.
     BhId,
     "bh"

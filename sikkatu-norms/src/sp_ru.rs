@@ -1,0 +1,573 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! The package `sp-ru`: the Russian codes of practice, `data/norms/sp-ru/`.
+//!
+//! The data load whole or not at all: a number without its source, a source that names no
+//! document of `documents.json`, an unknown field or a class twice is an error, which the
+//! tests of this crate find, so a program that is built has its norms.
+//!
+//! The combinations follow one rule for any set of cases. Permanent cases are in each.
+//! The others come in every subset, and within a subset each takes the lead once: the
+//! first has the factor `first`, the second `second`, the rest `other`. A combination of
+//! full loads takes the short values, one of long loads their long part and the factors
+//! of long loads.
+
+use std::collections::BTreeMap;
+use std::sync::OnceLock;
+
+use serde::Deserialize;
+use serde_json::{json, Map, Value};
+use sikkatu_model::{sha256_hex, to_canonical_line, CmbId, LcId, RoomKind, Sha256Hex};
+
+use crate::{
+    AreaLoad, CaseSpec, Combination, CombinationKind, Concrete, Duration, LimitState, Nature,
+    NormPackage, Rebar, Source,
+};
+
+/// The id of the package.
+pub const ID: &str = "sp-ru";
+
+const DOCUMENTS: &str = include_str!("../../data/norms/sp-ru/documents.json");
+const MATERIALS: &str = include_str!("../../data/norms/sp-ru/materials.json");
+const LOADS: &str = include_str!("../../data/norms/sp-ru/loads.json");
+const SEISMIC: &str = include_str!("../../data/norms/sp-ru/seismic.json");
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DocumentsFile {
+    #[allow(dead_code)]
+    note: String,
+    package: String,
+    edition: String,
+    documents: BTreeMap<String, Document>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Document {
+    doc: String,
+    edition: String,
+}
+
+/// A source as the data write it: the key of a document and the clause.
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Cite {
+    doc: String,
+    clause: String,
+}
+
+/// Rows of numbers with one source for each field.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Table<T> {
+    sources: BTreeMap<String, Cite>,
+    rows: Vec<T>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MaterialsFile {
+    #[allow(dead_code)]
+    note: String,
+    concrete: Table<Concrete>,
+    rebar: Table<Rebar>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Floor {
+    kinds: Vec<RoomKind>,
+    q_kpa: f64,
+    source: Cite,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Roof {
+    q_kpa: f64,
+    source: Cite,
+}
+
+/// One number with its source.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Number {
+    v: f64,
+    source: Cite,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Case {
+    id: LcId,
+    nature: Nature,
+    gamma_f: f64,
+    source: Cite,
+}
+
+/// The factors of combined loads by their rank.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Psi {
+    first: f64,
+    /// Long loads have none: every one after the first takes `other`.
+    #[serde(default)]
+    second: Option<f64>,
+    other: f64,
+    source: Cite,
+}
+
+impl Psi {
+    fn at(&self, rank: usize) -> f64 {
+        match rank {
+            0 => self.first,
+            1 => self.second.unwrap_or(self.other),
+            _ => self.other,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LoadsFile {
+    #[allow(dead_code)]
+    note: String,
+    floors: Vec<Floor>,
+    roof: Roof,
+    long_share: Number,
+    cases: Vec<Case>,
+    psi_short: Psi,
+    psi_long: Psi,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SeismicFile {
+    #[allow(dead_code)]
+    note: String,
+    a_7_mps2: Number,
+    beta_max: Number,
+    points_min: Number,
+    points_max: Number,
+}
+
+/// The scale of the package: the acceleration of the ground for 7 points, doubled for
+/// each point more, the plateau of its spectrum, and the points it works in.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SeismicScale {
+    pub a_7_mps2: f64,
+    pub beta_max: f64,
+    pub points_min: u8,
+    pub points_max: u8,
+    pub source: Source,
+}
+
+/// The package `sp-ru`.
+pub struct SpRu {
+    edition: String,
+    hash: Sha256Hex,
+    concrete: Table<Concrete>,
+    rebar: Table<Rebar>,
+    documents: BTreeMap<String, Document>,
+    floors: Vec<(Vec<RoomKind>, AreaLoad)>,
+    roof: AreaLoad,
+    cases: Vec<CaseSpec>,
+    psi_short: Psi,
+    psi_long: Psi,
+    scale: SeismicScale,
+}
+
+/// The numeric fields of a row, all of which its table must cite.
+fn numbers<T: serde::Serialize>(row: &T) -> Vec<String> {
+    match serde_json::to_value(row) {
+        Ok(Value::Object(m)) => m
+            .into_iter()
+            .filter(|(_, v)| v.is_number())
+            .map(|(k, _)| k)
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+impl SpRu {
+    /// Reads the package from the texts of its files.
+    fn read(documents: &str, materials: &str, loads: &str, seismic: &str) -> Result<SpRu, String> {
+        fn parse<T: serde::de::DeserializeOwned>(name: &str, text: &str) -> Result<T, String> {
+            serde_json::from_str(text).map_err(|e| format!("{name}: {e}"))
+        }
+        let d: DocumentsFile = parse("documents.json", documents)?;
+        let m: MaterialsFile = parse("materials.json", materials)?;
+        let l: LoadsFile = parse("loads.json", loads)?;
+        let s: SeismicFile = parse("seismic.json", seismic)?;
+        if d.package != ID {
+            return Err(format!("documents.json: package {}", d.package));
+        }
+        let whole = |c: &Cite| -> Result<Source, String> {
+            let doc = d
+                .documents
+                .get(&c.doc)
+                .ok_or_else(|| format!("no document {}", c.doc))?;
+            let source = Source {
+                doc: doc.doc.trim().to_string(),
+                edition: doc.edition.trim().to_string(),
+                clause: c.clause.trim().to_string(),
+            };
+            if source.doc.is_empty() || source.edition.is_empty() || source.clause.is_empty() {
+                return Err(format!(
+                    "a source without its words: {} {}",
+                    c.doc, c.clause
+                ));
+            }
+            Ok(source)
+        };
+        let cited = |table: &str, sources: &BTreeMap<String, Cite>, fields: Vec<String>| {
+            for f in &fields {
+                match sources.get(f) {
+                    Some(c) => drop(whole(c)?),
+                    None => return Err(format!("{table}: {f} has no source")),
+                }
+            }
+            match sources.keys().find(|k| !fields.contains(k)) {
+                Some(k) => Err(format!("{table}: a source of no field, {k}")),
+                None => Ok(()),
+            }
+        };
+        let once = |table: &str, classes: Vec<&String>| {
+            let twice = (1..classes.len()).find(|&i| classes[..i].contains(&classes[i]));
+            match twice {
+                Some(i) => Err(format!("{table}: {} twice", classes[i])),
+                None => Ok(()),
+            }
+        };
+        for row in &m.concrete.rows {
+            cited("concrete", &m.concrete.sources, numbers(row))?;
+        }
+        for row in &m.rebar.rows {
+            cited("rebar", &m.rebar.sources, numbers(row))?;
+        }
+        once(
+            "concrete",
+            m.concrete.rows.iter().map(|r| &r.class).collect(),
+        )?;
+        once("rebar", m.rebar.rows.iter().map(|r| &r.class).collect())?;
+        whole(&l.psi_short.source)?;
+        whole(&l.psi_long.source)?;
+        whole(&l.long_share.source)?;
+
+        let mut floors: Vec<(Vec<RoomKind>, AreaLoad)> = Vec::new();
+        for f in l.floors {
+            if let Some(k) = f
+                .kinds
+                .iter()
+                .find(|k| floors.iter().any(|(had, _)| had.contains(k)))
+            {
+                return Err(format!("floors: {k:?} twice"));
+            }
+            let source = whole(&f.source)?;
+            let q_kpa = f.q_kpa;
+            floors.push((f.kinds, AreaLoad { q_kpa, source }));
+        }
+        let roof = AreaLoad {
+            q_kpa: l.roof.q_kpa,
+            source: whole(&l.roof.source)?,
+        };
+        let mut cases = Vec::new();
+        for c in l.cases {
+            cases.push(CaseSpec {
+                id: c.id,
+                nature: c.nature,
+                gamma_f: c.gamma_f,
+                long_share: match c.nature {
+                    Nature::Permanent => 1.0,
+                    Nature::Short => l.long_share.v,
+                },
+                source: whole(&c.source)?,
+            });
+        }
+        let points = |n: &Number| -> Result<u8, String> {
+            whole(&n.source)?;
+            (0u8..=12)
+                .find(|p| f64::from(*p) == n.v)
+                .ok_or_else(|| format!("seismic.json: {} points", n.v))
+        };
+        whole(&s.beta_max.source)?;
+        let scale = SeismicScale {
+            a_7_mps2: s.a_7_mps2.v,
+            beta_max: s.beta_max.v,
+            points_min: points(&s.points_min)?,
+            points_max: points(&s.points_max)?,
+            source: whole(&s.a_7_mps2.source)?,
+        };
+        // The hash is of the data, whatever the order of keys and the spaces between them.
+        let mut all = Map::new();
+        for (name, text) in [
+            ("documents", documents),
+            ("loads", loads),
+            ("materials", materials),
+            ("seismic", seismic),
+        ] {
+            all.insert(name.into(), parse(name, text)?);
+        }
+        let line = to_canonical_line(&json!(all)).map_err(|e| format!("{e:?}"))?;
+        Ok(SpRu {
+            edition: d.edition,
+            hash: sha256_hex(line.as_bytes()),
+            concrete: m.concrete,
+            rebar: m.rebar,
+            documents: d.documents,
+            floors,
+            roof,
+            cases,
+            psi_short: l.psi_short,
+            psi_long: l.psi_long,
+            scale,
+        })
+    }
+
+    /// The source of a field of a row of materials (`rb_mpa`, `rs_mpa`).
+    pub fn material_source(&self, field: &str) -> Option<Source> {
+        let c = self
+            .concrete
+            .sources
+            .get(field)
+            .or_else(|| self.rebar.sources.get(field))?;
+        let d = self.documents.get(&c.doc)?;
+        Some(Source {
+            doc: d.doc.clone(),
+            edition: d.edition.clone(),
+            clause: c.clause.clone(),
+        })
+    }
+
+    /// The scale of seismicity.
+    pub fn seismic_scale(&self) -> &SeismicScale {
+        &self.scale
+    }
+}
+
+/// The package, read once.
+pub fn sp_ru() -> &'static SpRu {
+    static P: OnceLock<SpRu> = OnceLock::new();
+    P.get_or_init(|| {
+        SpRu::read(DOCUMENTS, MATERIALS, LOADS, SEISMIC)
+            .unwrap_or_else(|e| panic!("data/norms/sp-ru: {e}"))
+    })
+}
+
+/// Every order of the cases of `set` that differs in which leads and which comes second:
+/// the lead in turn, the rest as they are listed. With two cases these are all orders.
+fn leads(set: &[usize]) -> Vec<Vec<usize>> {
+    let mut out: Vec<Vec<usize>> = Vec::new();
+    for (i, &first) in set.iter().enumerate() {
+        let rest: Vec<usize> = [&set[..i], &set[i + 1..]].concat();
+        if rest.len() < 2 {
+            out.push([vec![first], rest].concat());
+            continue;
+        }
+        for (k, &second) in rest.iter().enumerate() {
+            out.push(
+                [
+                    vec![first, second],
+                    rest[..k].to_vec(),
+                    rest[k + 1..].to_vec(),
+                ]
+                .concat(),
+            );
+        }
+    }
+    out
+}
+
+/// A factor without the tail of binary fractions.
+fn tidy(v: f64) -> f64 {
+    (v * 1e6).round() / 1e6
+}
+
+impl NormPackage for SpRu {
+    fn id(&self) -> &str {
+        ID
+    }
+
+    fn edition(&self) -> &str {
+        &self.edition
+    }
+
+    fn hash(&self) -> &Sha256Hex {
+        &self.hash
+    }
+
+    fn concrete(&self, class: &str) -> Option<&Concrete> {
+        self.concrete.rows.iter().find(|r| r.class == class)
+    }
+
+    fn rebar(&self, class: &str) -> Option<&Rebar> {
+        self.rebar.rows.iter().find(|r| r.class == class)
+    }
+
+    fn floor_load(&self, kind: RoomKind) -> Option<&AreaLoad> {
+        self.floors
+            .iter()
+            .find(|(kinds, _)| kinds.contains(&kind))
+            .map(|(_, l)| l)
+    }
+
+    fn roof_load(&self) -> &AreaLoad {
+        &self.roof
+    }
+
+    fn load_cases(&self) -> &[CaseSpec] {
+        &self.cases
+    }
+
+    fn combinations(&self, cases: &[CaseSpec]) -> Vec<Combination> {
+        let (permanent, short): (Vec<&CaseSpec>, Vec<&CaseSpec>) =
+            cases.iter().partition(|c| c.nature == Nature::Permanent);
+        // The subsets of the short cases, the smaller first, each case leading in turn.
+        let mut sets: Vec<Vec<usize>> = (1..1usize << short.len())
+            .map(|bits| (0..short.len()).filter(|i| bits >> i & 1 == 1).collect())
+            .collect();
+        sets.sort_by_key(|s: &Vec<usize>| (s.len(), s.clone()));
+        let orders: Vec<Vec<usize>> = sets.iter().flat_map(|s| leads(s)).collect();
+
+        let mut out = Vec::new();
+        let mut add = |state: LimitState, duration: Duration, order: &[usize]| {
+            let gamma = |c: &CaseSpec| match state {
+                LimitState::Uls => c.gamma_f,
+                LimitState::Sls => 1.0,
+            };
+            let mut terms: Vec<(LcId, f64)> = permanent
+                .iter()
+                .map(|c| (c.id.clone(), tidy(gamma(c))))
+                .collect();
+            for (rank, &i) in order.iter().enumerate() {
+                let c = short[i];
+                let part = match duration {
+                    Duration::Full => self.psi_short.at(rank),
+                    Duration::Long => c.long_share * self.psi_long.at(rank),
+                };
+                terms.push((c.id.clone(), tidy(gamma(c) * part)));
+            }
+            terms.sort_by(|a, b| a.0.cmp(&b.0));
+            out.push(Combination {
+                id: CmbId::new(out.len() as u64 + 1),
+                state,
+                kind: CombinationKind::Basic,
+                duration,
+                terms,
+            });
+        };
+        for state in [LimitState::Uls, LimitState::Sls] {
+            // The weight alone acts long.
+            add(state, Duration::Long, &[]);
+            for duration in [Duration::Long, Duration::Full] {
+                for order in &orders {
+                    add(state, duration, order);
+                }
+            }
+        }
+        out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn read_with(file: &str, from: &str, to: &str) -> Result<SpRu, String> {
+        let one = |name: &str, text: &str| {
+            if name == file {
+                assert!(text.contains(from), "{name}: no {from}");
+                text.replacen(from, to, 1)
+            } else {
+                text.to_string()
+            }
+        };
+        SpRu::read(
+            &one("documents", DOCUMENTS),
+            &one("materials", MATERIALS),
+            &one("loads", LOADS),
+            &one("seismic", SEISMIC),
+        )
+    }
+
+    /// No number stands without its document, edition and clause: the package does not load
+    /// otherwise.
+    #[test]
+    fn every_number_has_source() {
+        let p = sp_ru();
+        for (file, from, to) in [
+            ("documents", "\"sp63\"", "\"sp36\""),
+            (
+                "materials",
+                "\"clause\": \"\u{442}",
+                "\"clause\": \"\", \"x\": \"\u{442}",
+            ),
+            ("materials", "\"rb_mpa\": {\"doc\"", "\"rb_mpb\": {\"doc\""),
+            ("materials", "\"doc\": \"sp63\"", "\"doc\": \"sp64\""),
+            ("materials", "\"class\": \"B20\"", "\"class\": \"B15\""),
+            ("loads", "\"doc\": \"sp20\"", "\"doc\": \"\""),
+            ("loads", "\"dining\"", "\"stair\""),
+            ("seismic", "\"clause\": \"5.5\"", "\"clause\": \" \""),
+        ] {
+            assert!(read_with(file, from, to).is_err(), "{file}: {from} -> {to}");
+        }
+        for field in ["rb_n_mpa", "eb_mpa", "creep_dry", "rs_mpa", "es_mpa"] {
+            let s = p.material_source(field).unwrap();
+            assert!(s.doc.contains("63.13330") && !s.edition.is_empty() && !s.clause.is_empty());
+        }
+        assert!(p.material_source("class").is_none());
+        // Spaces and the order of keys do not change the hash; a number does.
+        let same = read_with("loads", "{\n  \"note\"", "{\"note\"").unwrap();
+        assert_eq!(same.hash(), p.hash());
+        let other = read_with("loads", "\"q_kpa\": 0.7", "\"q_kpa\": 0.8").unwrap();
+        assert_ne!(other.hash(), p.hash());
+    }
+
+    #[test]
+    fn every_kind_of_room_has_its_load() {
+        let p = sp_ru();
+        let kinds = [
+            RoomKind::Living,
+            RoomKind::Dining,
+            RoomKind::Kitchen,
+            RoomKind::Bedroom,
+            RoomKind::Bathroom,
+            RoomKind::Toilet,
+            RoomKind::Hall,
+            RoomKind::Corridor,
+            RoomKind::Stair,
+            RoomKind::Terrace,
+            RoomKind::Carport,
+            RoomKind::Storage,
+            RoomKind::Utility,
+            RoomKind::Office,
+            RoomKind::Other,
+        ];
+        for k in kinds {
+            let q = p.floor_load(k).unwrap_or_else(|| panic!("{k:?}")).q_kpa;
+            assert!((1.5..=3.5).contains(&q), "{k:?}: {q}");
+        }
+        assert_eq!(p.floor_load(RoomKind::Bedroom).unwrap().q_kpa, 1.5);
+        assert_eq!(p.floor_load(RoomKind::Stair).unwrap().q_kpa, 3.0);
+        assert_eq!(p.roof_load().q_kpa, 0.7);
+    }
+
+    /// The leads of three cases: each first, each other second, the third last.
+    #[test]
+    fn each_case_leads_in_turn() {
+        assert_eq!(leads(&[4]), [vec![4]]);
+        assert_eq!(leads(&[4, 5]), [vec![4, 5], vec![5, 4]]);
+        assert_eq!(
+            leads(&[1, 2, 3]),
+            [
+                vec![1, 2, 3],
+                vec![1, 3, 2],
+                vec![2, 1, 3],
+                vec![2, 3, 1],
+                vec![3, 1, 2],
+                vec![3, 2, 1]
+            ]
+        );
+        assert_eq!(leads(&[1, 2, 3, 4]).len(), 12);
+    }
+}

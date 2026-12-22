@@ -2,7 +2,7 @@
 //! `cargo xtask` — build and check commands for the Sikkatu workspace.
 //! `cargo xtask --help` lists the commands; each one is a module of the
 //! `xtask` library (`schema`, `tablet`, `refs`, `verify_golden`, `ifc_golden`,
-//! `cad_record`, `brief`, `plan`, `sketch`, `chat`, `geology`).
+//! `cad_record`, `brief`, `plan`, `sketch`, `chat`, `geology`, `pile`).
 
 fn main() {
     let code = run(std::env::args().skip(1).collect());
@@ -31,6 +31,7 @@ fn run(args: Vec<String>) -> i32 {
         Some("sketch-golden") => xtask::sketch::golden(&rest),
         Some("chat-golden") => xtask::chat::run(&rest),
         Some("geology-golden") => xtask::geology::run(&rest),
+        Some("pile-check") => xtask::pile::run(&rest),
         Some(other) => {
             eprintln!("xtask: unknown command {other:?}");
             print_help();
@@ -80,5 +81,8 @@ fn print_help() {
     );
     println!(
         "  geology-golden --live --config FILE --profile P --pdf PATH [--compare REF]\n                           a report of the owner read by a live model, compared with a transfer"
+    );
+    println!(
+        "  pile-check               the capacity of piles against tests/geology/th01/report-tables.json"
     );
 }

@@ -16,8 +16,8 @@ use serde_json::Value;
 use sikkatu_model::patch::apply_patch;
 use sikkatu_model::{from_json_str, Code};
 use sikkatu_verify::{
-    verify_in, verify_text, BriefCheck, CadRecorded, Check, InputCheck, PlanCheck, StalePlanCheck,
-    Suite, VerifyReport,
+    verify_in, verify_text, BriefCheck, CadRecorded, Check, InputCheck, NormDataCheck, PlanCheck,
+    StalePlanCheck, Suite, VerifyReport,
 };
 
 /// Codes given by operations, not by checks; they have tests of their operations.
@@ -96,11 +96,19 @@ fn bad_fixtures() {
         let by_schema = !InputCheck.codes().contains(&code)
             && !PlanCheck.codes().contains(&code)
             && !StalePlanCheck.codes().contains(&code)
-            && !BriefCheck.codes().contains(&code);
+            && !BriefCheck.codes().contains(&code)
+            && !NormDataCheck.codes().contains(&code);
         let want: &[&str] = if by_schema {
             &["schema"]
         } else {
-            &["schema", "input", "plan", "stale-plan", "brief"]
+            &[
+                "schema",
+                "input",
+                "plan",
+                "stale-plan",
+                "brief",
+                "norm-data",
+            ]
         };
         assert_eq!(r.checks_run, want, "{name}");
         seen += 1;
@@ -174,7 +182,14 @@ fn samples_verify_without_error_and_the_same_every_time() {
         assert_eq!(first.score().errors, 0, "{name}: {:?}", first.issues);
         assert_eq!(
             first.checks_run,
-            ["schema", "input", "plan", "stale-plan", "brief"]
+            [
+                "schema",
+                "input",
+                "plan",
+                "stale-plan",
+                "brief",
+                "norm-data"
+            ]
         );
         // Without a release the checks of the release do not run.
         let skipped: Vec<(&str, &str)> = first
