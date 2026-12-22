@@ -1,11 +1,11 @@
 Current runner version: '2.338.2'
 ##[group]Runner Image Provisioner
 Hosted Compute Agent
-Version: 20261111.635
-Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
-Build Date: 2026-11-11T01:49:01Z
-Worker ID: {44c9e955-14bb-4149-b56c-485ae6894ca5}
-Region: westus2
+Version: 20261207.648
+Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
+Build Date: 2026-12-07T12:11:09Z
+Worker ID: {1a1a1424-68fc-477b-b703-2553540725a3}
+Region: westus
 Cloud: Azure
 ##[endgroup]
 ##[group]Operating System
@@ -15,9 +15,9 @@ LTS
 ##[endgroup]
 ##[group]Runner Image
 Image: ubuntu-26.04
-Version: 20261129.15.1
-Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261129.15/images/ubuntu/Ubuntu2604-Readme.md
-Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261129.15
+Version: 20261214.36.1
+Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261214.36/images/ubuntu/Ubuntu2604-Readme.md
+Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261214.36
 ##[endgroup]
 ##[group]GITHUB_TOKEN Permissions
 Contents: write
@@ -28,10 +28,10 @@ Cache mode: write
 Prepare workflow directory
 Prepare all required actions
 Getting action download info
-Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
-Download action repository 'actions/download-artifact@v4' (SHA:d3f86a106a0bac45b974a628896c90dbdf5c8093)
+Download action repository 'actions/checkout@11d5960a326750d5838078e36cf38b85af677262' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+Download action repository 'actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093' (SHA:d3f86a106a0bac45b974a628896c90dbdf5c8093)
 Complete job name: release
-##[group]Run actions/checkout@v4
+##[group]Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262
 with:
   sparse-checkout: third_party
   repository: sikkatu/SIKKATU
@@ -58,7 +58,7 @@ Working directory is '/home/runner/work/SIKKATU/SIKKATU'
 [command]/usr/bin/git version
 git version 2.56.1
 ##[endgroup]
-Temporarily overriding HOME='/home/runner/work/_temp/c7717a04-dbf5-4315-bbec-d95ea6a019e5' before making global git config changes
+Temporarily overriding HOME='/home/runner/work/_temp/4560116d-b2e1-4914-9d33-dc7ca0c37f6b' before making global git config changes
 Adding repository directory to the temporary git global config as a safe directory
 [command]/usr/bin/git config --global --add safe.directory /home/runner/work/SIKKATU/SIKKATU
 Deleting the contents of '/home/runner/work/SIKKATU/SIKKATU'
@@ -93,9 +93,9 @@ Initialized empty Git repository in /home/runner/work/SIKKATU/SIKKATU/.git/
 [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
 ##[endgroup]
 ##[group]Fetching the repository
-[command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --filter=blob:none --depth=1 origin +7fbe0aa26270396a0a76458caaa0481012dfe54d:refs/remotes/origin/main
+[command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --filter=blob:none --depth=1 origin +5d15fbcb72e717bb4a1760a41f414f2d293b3d80:refs/remotes/origin/main
 From https://github.com/sikkatu/SIKKATU
- * [new ref]         7fbe0aa26270396a0a76458caaa0481012dfe54d -> origin/main
+ * [new ref]         5d15fbcb72e717bb4a1760a41f414f2d293b3d80 -> origin/main
 ##[endgroup]
 ##[group]Determining the checkout info
 ##[endgroup]
@@ -108,7 +108,7 @@ Switched to a new branch 'main'
 branch 'main' set up to track 'origin/main'.
 ##[endgroup]
 [command]/usr/bin/git log -1 --format=%H
-7fbe0aa26270396a0a76458caaa0481012dfe54d
+5d15fbcb72e717bb4a1760a41f414f2d293b3d80
 ##[group]Run rev=$(tr -d '[:space:]' < third_party/suanpan.rev)
 rev=$(tr -d '[:space:]' < third_party/suanpan.rev)
 short=${rev:0:7}
@@ -131,7 +131,7 @@ env:
 Post job cleanup.
 [command]/usr/bin/git version
 git version 2.56.1
-Temporarily overriding HOME='/home/runner/work/_temp/7e172281-39d8-4d38-8d85-2f74267821ef' before making global git config changes
+Temporarily overriding HOME='/home/runner/work/_temp/669fe51e-2e5f-445a-9fec-f592fe9d5cf3' before making global git config changes
 Adding repository directory to the temporary git global config as a safe directory
 [command]/usr/bin/git config --global --add safe.directory /home/runner/work/SIKKATU/SIKKATU
 [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
@@ -143,4 +143,4 @@ http.https://github.com/.extraheader
 [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
 [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
 Cleaning up orphan processes
-##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@11d5960a326750d5838078e36cf38b85af677262. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

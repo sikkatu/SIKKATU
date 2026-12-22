@@ -1,13 +1,13 @@
 # suanpan on main: success
 
-- commit: `7fbe0aa26270396a0a76458caaa0481012dfe54d` Merge pull request #5 from sikkatu/ci-evidence-author
-- run: https://github.com/sikkatu/SIKKATU/actions/runs/48960777647 (attempt 1, event push)
-- written: 2026-12-12T10:02:28Z
+- commit: `5d15fbcb72e717bb4a1760a41f414f2d293b3d80` PR 3.16: CI reads only, pinned actions, advisories
+- run: https://github.com/sikkatu/SIKKATU/actions/runs/51054429499 (attempt 1, event push)
+- written: 2026-12-22T12:14:59Z
 
 | Job | Result | Minutes | Failed steps |
 | --- | --- | --- | --- |
-| build (ubuntu-24.04-arm, arm64) | success | 1.4 |  |
-| build (ubuntu-24.04, amd64) | success | 1.5 |  |
+| build (ubuntu-24.04, amd64) | success | 1.6 |  |
+| build (ubuntu-24.04-arm, arm64) | success | 1.1 |  |
 | release | success | 0.1 |  |
 
 Logs: `logs/<job>.log`, the last 3000 lines of each finished job.
