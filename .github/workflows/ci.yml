@@ -1,12 +1,20 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # CI x86_64, rules of the PR checklist: no model key, no Python. The last job puts the result of
 # every job and the ends of their logs on the branch ci-evidence (.github/ci-evidence.sh).
+# An action is named by the commit of its release: a tag can be moved to other code. Every job
+# may only read the repository; the last one asks for more itself (PR 3.16).
 name: ci
 
 on:
   push:
     branches: [main]
   pull_request:
+  # Once a week, for the advisories published since the last push.
+  schedule:
+    - cron: '23 4 * * 1'
+
+permissions:
+  contents: read
 
 env:
   CARGO_TERM_COLOR: always
@@ -15,7 +23,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: No target/ in git
         run: test -z "$(git ls-files target)"
       - name: Rust toolchain (from rust-toolchain.toml)
@@ -56,8 +64,8 @@ jobs:
         run: cargo xtask sketch-golden
       - name: cargo xtask geology-golden (PR 3.9)
         run: cargo xtask geology-golden
-      - name: cargo xtask refs-check --pr 3.12 (the sets of the PRs in work, as tests/acceptance.tsv writes it)
-        run: cargo xtask refs-check --pr 3.12
+      - name: cargo xtask refs-check --pr 3.17 (the sets of phase 3, as tests/acceptance.tsv writes it)
+        run: cargo xtask refs-check --pr 3.17
 
   # S-IFC (PR 0.4): the probe built and tested on x86_64 with the rustc of
   # rust-toolchain.toml (openbim-ifc needs 1.99 or newer); sha256 of the five
@@ -66,7 +74,7 @@ jobs:
   spike-ifc:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Rust toolchain (from rust-toolchain.toml)
         run: rustup toolchain install
       - name: S-IFC probe tests
@@ -83,7 +91,7 @@ jobs:
   spike-dxf:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Rust toolchain (from rust-toolchain.toml)
         run: rustup toolchain install
       - name: S-DXF probe tests
@@ -100,7 +108,7 @@ jobs:
   spike-geopdf:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Rust toolchain (from rust-toolchain.toml)
         run: rustup toolchain install
       - name: S-GEOPDF probe tests
@@ -112,7 +120,7 @@ jobs:
   spike-suanpan:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Rust toolchain (from rust-toolchain.toml)
         run: rustup toolchain install
       - name: libhdf5
@@ -130,7 +138,7 @@ jobs:
   spike-operit:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Rust toolchain (from rust-toolchain.toml)
         run: rustup toolchain install
       - name: S-OPERIT probe fmt and clippy
@@ -154,7 +162,7 @@ jobs:
         runner: [ubuntu-latest, ubuntu-22.04-arm]
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: rustup (the arm image may come without it)
         run: |
           uname -m
@@ -179,23 +187,46 @@ jobs:
   deny:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: cargo deny check licenses sources (all features, see deny.toml)
-        uses: EmbarkStudios/cargo-deny-action@v2
+        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
         with:
           command: check licenses sources
+
+  # Known vulnerabilities (RustSec) in the versions of every Cargo.lock: the workspace and the
+  # probes. An advisory that cannot be fixed goes to `ignore` of deny.toml with its reason.
+  advisories:
+    strategy:
+      fail-fast: false
+      matrix:
+        dir:
+          - .
+          - spikes/dxf
+          - spikes/geom
+          - spikes/geopdf
+          - spikes/ifc
+          - spikes/operit-probe
+          - spikes/suanpan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: cargo deny check advisories
+        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+        with:
+          command: check advisories
+          manifest-path: ./${{ matrix.dir }}/Cargo.toml
 
   # Results of this run on the branch ci-evidence, readable with git without a GitHub login.
   # Pull requests from forks have no write token and are left out.
   evidence:
-    needs: [test, spike-ifc, spike-dxf, spike-geopdf, spike-suanpan, spike-operit, cad-lib, deny]
+    needs: [test, spike-ifc, spike-dxf, spike-geopdf, spike-suanpan, spike-operit, cad-lib, deny, advisories]
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
       actions: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           sparse-checkout: .github
           persist-credentials: false

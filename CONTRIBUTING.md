@@ -63,7 +63,9 @@ cargo xtask geology-golden
 cargo xtask refs-check --pr N.M
 ```
 
-The other jobs: `cargo deny check licenses sources`; each spike under `spikes/` with its
+The other jobs: `cargo deny check licenses sources`; `cargo deny check advisories` for the
+workspace and for every spike (known vulnerabilities; run once a week without a push as
+well); each spike under `spikes/` with its
 own `cargo test --release --locked`; and `cad-lib`, the core of SikkatuCAD on x86_64 and
 arm64 (`cargo clippy -p sikkatu-verify --features cad-lib --all-targets --locked -- -D
 warnings`, `cargo test -p sikkatu-verify --features cad-lib --locked cad_`).

@@ -42,7 +42,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 180
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Commit and names
         run: |
           rev=$(tr -d '[:space:]' < third_party/suanpan.rev)
@@ -133,12 +133,12 @@ jobs:
           cp "spikes/suanpan/out/run.$label.md" "$SUANPAN_NAME.tar.gz.sha256" "report-${{ matrix.arch }}/" || true
           cp "$RUNNER_TEMP/$SUANPAN_NAME/BUILD.txt" "report-${{ matrix.arch }}/BUILD.txt" || true
           echo "published before this run: ${{ steps.pub.outputs.published }}" > "report-${{ matrix.arch }}/SOURCE.txt"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: suanpan-report-${{ matrix.arch }}
           path: report-${{ matrix.arch }}/
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: steps.pub.outputs.published != 'true'
         with:
           name: suanpan-build-${{ matrix.arch }}
@@ -154,7 +154,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           sparse-checkout: third_party
       - name: What the prerelease already has
@@ -173,7 +173,7 @@ jobs:
             grep -qxF "$f" "$RUNNER_TEMP/have.txt" || { echo "missing: $f"; missing=true; }
           done
           echo "missing=$missing" >> "$GITHUB_OUTPUT"
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         if: steps.have.outputs.missing == 'true'
         continue-on-error: true
         with:
@@ -209,11 +209,11 @@ jobs:
       contents: write
       actions: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           sparse-checkout: .github
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         continue-on-error: true
         with:
           pattern: suanpan-report-*
