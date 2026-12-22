@@ -138,7 +138,7 @@ fn cyrillic_and_thai_strings_are_identical() {
         }
     }
     let style = back.text_styles.get(TEXT_STYLE).expect("text style SKT");
-    // The file of the font is what a CAD program takes; `acadrust` 0.5.5 does not keep the
+    // The file of the font is what a CAD program takes; `acadrust` does not keep the
     // TrueType face name (written as XDATA of ACAD by AutoCAD), so it is not compared.
     assert_eq!(style.font_file, TEXT_FONT_FILE);
 }
@@ -228,7 +228,10 @@ fn linear_dimension_value_equals_measured() {
     let dims: Vec<_> = back
         .model_space_entities()
         .filter_map(|e| match e {
-            EntityType::Dimension(Dimension::Linear(d)) => Some(d),
+            EntityType::Dimension(d) => match &**d {
+                Dimension::Linear(d) => Some(d),
+                _ => None,
+            },
             _ => None,
         })
         .collect();

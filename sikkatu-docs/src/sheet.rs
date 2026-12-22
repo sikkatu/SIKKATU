@@ -145,7 +145,7 @@ impl Sheet {
             true,
         )));
         h.add_path(path);
-        self.add(EntityType::Hatch(h), layer);
+        self.add(EntityType::Hatch(Box::new(h)), layer);
         self.polyline(pts, true, layer);
     }
 
@@ -172,7 +172,7 @@ impl Sheet {
                 m.attachment_point = acadrust::entities::AttachmentPoint::MiddleCenter;
             }
         }
-        self.add(EntityType::MText(m), layer);
+        self.add(EntityType::MText(Box::new(m)), layer);
     }
 
     /// A circle in a full line, whatever the line type of its layer (the mark of an

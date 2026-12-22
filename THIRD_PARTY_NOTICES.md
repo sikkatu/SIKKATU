@@ -31,8 +31,8 @@ Since PR 3.1 `sikkatu-llm` talks to the network with `ureq` 3 over `rustls` with
 network features. `jsonschema` brings `borrow-or-share` under MIT-0 (MIT No
 Attribution, OSI approved, no conditions), which `deny.toml` allows for that reason.
 
-Since PR 3.3 `sikkatu-brief` reads and writes sketches with `acadrust` 0.5.5 (MPL-2.0, the
-DXF crate of SikkatuCAD, the version the spike S-DXF checked), unchanged and as a separate
+Since PR 3.3 `sikkatu-brief` reads and writes sketches with `acadrust` (MPL-2.0, the DXF
+crate of SikkatuCAD, 0.6.9 since PR 3.16, the version the spike S-DXF checks), unchanged and as a separate
 crate, so MPL-2.0 asks nothing of the rest of Sikkatu; `sikkatu-geom` uses `libm` (MIT OR
 Apache-2.0) for the UTM projection.
 

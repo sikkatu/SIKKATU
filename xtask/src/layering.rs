@@ -293,7 +293,7 @@ mod tests {
         let ifc = manifest("[dependencies]\nopenbim-ifc = \"0.42.0\"\n");
         assert!(manifest_problems("sikkatu-ifc", &ifc).is_empty());
         assert_eq!(manifest_problems("sikkatu-docs", &ifc).len(), 1);
-        let dxf = manifest("[dependencies]\nacadrust = \"=0.5.5\"\n");
+        let dxf = manifest("[dependencies]\nacadrust = \"=0.6.9\"\n");
         for ok in ["sikkatu-brief", "sikkatu-docs", "sikkatu-verify"] {
             assert!(manifest_problems(ok, &dxf).is_empty(), "{ok}");
         }

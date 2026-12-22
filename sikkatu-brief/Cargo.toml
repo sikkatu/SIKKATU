@@ -10,7 +10,7 @@ sikkatu-model.workspace = true
 sikkatu-geom.workspace = true
 sikkatu-llm.workspace = true
 # The DXF crate of SikkatuCAD, the version the spike S-DXF checked.
-acadrust = "=0.5.5"
+acadrust = "=0.6.9"
 # The reader of site investigation reports in PDF, the version the spike S-GEOPDF (PR 3.8)
 # checked: lines of a page from its spans, the image of a page for a scan.
 pdf_oxide = { version = "=0.3.78", features = ["rendering"] }

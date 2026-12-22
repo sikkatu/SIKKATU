@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! S-DXF probe (PR 0.3): DXF write and read back through `acadrust` 0.5.5
+//! S-DXF probe (PR 0.3): DXF write and read back through `acadrust` 0.6.9
 //! (version AC1027).
 //!
 //! `build_probe_doc` builds one test sheet the way the drawing rules propose it: a plan
@@ -217,7 +217,7 @@ fn add_hatches(doc: &mut CadDocument) {
     )));
     solid.add_path(path);
     solid.common.layer = LAYER_HATCH_CUT.to_string();
-    doc.add_entity(EntityType::Hatch(solid))
+    doc.add_entity(EntityType::Hatch(Box::new(solid)))
         .expect("solid hatch");
 
     // ANSI31: lines at 45 degrees, 3.175 mm apart on paper; the pattern data in the
@@ -240,7 +240,7 @@ fn add_hatches(doc: &mut CadDocument) {
         dash_lengths: vec![],
     });
     pattern.common.layer = LAYER_WALL_CUT.to_string();
-    doc.add_entity(EntityType::Hatch(pattern))
+    doc.add_entity(EntityType::Hatch(Box::new(pattern)))
         .expect("pattern hatch");
 }
 
@@ -276,7 +276,8 @@ fn add_model_space(doc: &mut CadDocument) {
     m.height = 6.0 * SCALE;
     m.style = TEXT_STYLE.to_string();
     m.common.layer = LAYER_TEXT.to_string();
-    doc.add_entity(EntityType::MText(m)).expect("mtext");
+    doc.add_entity(EntityType::MText(Box::new(m)))
+        .expect("mtext");
     doc.add_entity(text(TEXT_THAI, v3(4000., 8700.), 6.0, LAYER_TEXT))
         .expect("thai text");
 
@@ -286,7 +287,7 @@ fn add_model_space(doc: &mut CadDocument) {
     d.definition_point = v3(DIM_TO.0, -1000.);
     d.base.style_name = DIM_STYLE.to_string();
     d.base.common.layer = LAYER_DIM.to_string();
-    doc.add_entity(EntityType::Dimension(Dimension::Linear(d)))
+    doc.add_entity(EntityType::Dimension(Box::new(Dimension::Linear(d))))
         .expect("dimension");
 
     add_column_marks(doc);
@@ -298,8 +299,8 @@ fn add_model_space(doc: &mut CadDocument) {
     for row in &mut table.rows {
         row.height = 600.;
     }
-    // `acadrust` 0.5.5 writes no text height into the cells of a TABLE entity (only into
-    // the TABLECONTENT object), so readers fall back to 0.18: the strings survive, the
+    // `acadrust` writes no text height into the cells of a TABLE entity (only into
+    // the TABLECONTENT object), so readers fall back to 0.25 and 0.18: the strings survive, the
     // table is unreadable on a sheet. Schedules are drawn with lines and TEXT instead.
     for (r, cells) in TABLE_CELLS.iter().enumerate() {
         for (c, value) in cells.iter().enumerate() {
@@ -307,7 +308,8 @@ fn add_model_space(doc: &mut CadDocument) {
         }
     }
     table.common.layer = LAYER_TEXT.to_string();
-    doc.add_entity(EntityType::Table(table)).expect("table");
+    doc.add_entity(EntityType::Table(Box::new(table)))
+        .expect("table");
 
     let (x0, y0) = FRAME_CORNER;
     let (w, h) = (A3_MM.0 * SCALE, A3_MM.1 * SCALE);
@@ -338,7 +340,7 @@ fn add_layout(doc: &mut CadDocument) {
     vp.set_scale(1.0 / SCALE);
     vp.lock();
     vp.common.layer = LAYER_FRAME.to_string();
-    doc.add_entity_to_layout(EntityType::Viewport(vp), LAYOUT_A3)
+    doc.add_entity_to_layout(EntityType::Viewport(Box::new(vp)), LAYOUT_A3)
         .expect("viewport 1:50");
     let mut t = Text::with_value(TEXT_PAPER, v3(10., ph - 10.)).with_height(3.5);
     t.style = TEXT_STYLE.to_string();

@@ -3,7 +3,13 @@
 Run: `bash spikes/dxf/run.sh` (first `cargo test --release`, then `out/probe.dxf` and `out/run.txt`).
 CI job `spike-dxf` runs the tests and checks that `out/probe.dxf` and `out/run.txt` are what the
 code writes (the file is byte-for-byte reproducible).
-Licence of `acadrust` `=0.5.5` is MPL-2.0 (compatible with AGPL-3.0, allow-listed in `deny.toml`).
+Licence of `acadrust` `=0.6.9` is MPL-2.0 (compatible with AGPL-3.0, allow-listed in `deny.toml`).
+
+Written with `acadrust` 0.5.5 and checked in SikkatuCAD 1.3.3 (PR 0.3); since PR 3.16 with 0.6.9
+and the core of SikkatuCAD at commit `c02373a`, the version both projects take. The same objects
+and layers come back; the file is 12 KB longer (header variables, records of objects) and has no
+object with the handle 0 any more (`ezdxf` refused the old file for it), and the tests pass as before, but for the cells of
+the table (finding 5). The pictures and the check on the tablet below are of the first file.
 
 ## The test sheet
 
@@ -20,10 +26,10 @@ patterns: `cadtool` draws every line solid, while the app gets the pattern of ea
 ## Results
 
 `tests/roundtrip.rs` (12 tests): written, read back by `acadrust`, compared.
-`tests/sikkatucad.rs` (6 tests): read by the core of SikkatuCAD 1.3.3 (`cadbridge`, without JNI)
+`tests/sikkatucad.rs` (6 tests): read by the core of SikkatuCAD (`cadbridge`, without JNI)
 in the same process, through `cadbridge::api_global::call` (`info`, `scene`).
 
-| Item | `acadrust` round trip | SikkatuCAD 1.3.3 core |
+| Item | `acadrust` round trip | SikkatuCAD core |
 | --- | --- | --- |
 | AC1027, unit | version kept; `$INSUNITS` = 4 | `dwg_version` AC1027, `units` Millimeters |
 | `Line`, `Arc`, `Circle`, `LwPolyline` | counts per type and per layer match | all read, `unsupported` and `warnings` empty |
@@ -32,7 +38,7 @@ in the same process, through `cadbridge::api_global::call` (`info`, `scene`).
 | `Hatch`: solid (`HATCH-CUT`) and `ANSI31` (`WALL-CUT`) | solid flag, pattern name, 45 degrees, 79.4 mm step, boundaries kept | the solid one is a fill; `ANSI31` gives 53 lines over the 5.8 m wall |
 | Linear `Dimension`, style `SKT_DIM` | measurement 6000 = distance of the points; text not overridden; style kept | drawn from the style: `6000`, 125 mm text (2.5 mm x 50), arrows and extension lines by the style |
 | Block `COL_MARK` and two `Insert`s (one turned 45 degrees) | block content, names, points, rotation kept | both drawn |
-| `Table` 3 x 3 with Cyrillic | cell strings kept | grid and strings drawn, but every cell text is **0.18 mm** high |
+| `Table` 3 x 3 with Cyrillic | cell strings kept | grid and strings drawn, but the cell texts are **0.25 and 0.18 mm** high |
 | Layout `A3` with a viewport at 1:50 | layout, viewports 1 and 2, scale 0.02 and target kept | **not shown**: SikkatuCAD shows model space only |
 | XDATA of the application `SKT`: `guid:<GlobalId>` on a room outline | record and application kept | the outline answers with that GlobalId (`g`) |
 
@@ -46,17 +52,17 @@ in the same process, through `cadbridge::api_global::call` (`info`, `scene`).
    `DIMGAP` times `DIMSCALE`. `SKT_DIM`: 0 decimals, 2.5 mm text and arrows, `DIMSCALE` = the
    scale of the sheet.
 4. **Hatch pattern data is stored already scaled** (offset and dash lengths in model units).
-5. **No `TABLE` on sheets.** `acadrust` 0.5.5 writes no text height into the cells of a TABLE
-   entity (only into the `TABLECONTENT` object), so a reader falls back to 0.18 mm; SikkatuCAD
+5. **No `TABLE` on sheets.** `acadrust` writes no text height into the cells of a TABLE
+   entity (only into the `TABLECONTENT` object), so a reader falls back to the heights of the table style, 0.25 and 0.18 mm; SikkatuCAD
    also takes the height of the content before a style override. Schedules are drawn with lines
-   and `TEXT`. `table_cells_come_back_at_0_18` fails when this changes.
+   and `TEXT`. `table_cells_come_back_tiny` fails when this changes.
 6. **No paper layouts.** They are written and read back correctly, but SikkatuCAD shows model
    space only. `add_layout` makes the overall viewport (id 1) itself; add only the viewport id 2.
 7. **XDATA `SKT` works as rule 9 proposes**: SikkatuCAD reads `guid:<GlobalId>` of the
    application `SKT` as the identity of the object.
 8. **Text style: Tahoma, by its file.** Tahoma has Latin, Cyrillic and Thai, so a CAD program
    on Windows shows every language of the sheets (Arial has no Thai); the wall sheets of
-   SikkatuCAD use it too. `acadrust` 0.5.5 keeps the font file (`tahoma.ttf`) but not the
+   SikkatuCAD use it too. `acadrust` keeps the font file (`tahoma.ttf`) but not the
    TrueType face name (AutoCAD keeps that as XDATA of `ACAD`); the file is what programs use.
 9. **SikkatuCAD draws text smaller than the sheet does.** The 2D view of the app (1.3.3,
    `DxfCanvasView.kt`) sets the font size of a `TEXT` to 0.45 x its height on the screen and

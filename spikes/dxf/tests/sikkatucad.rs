@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! The sheet as SikkatuCAD reads it. The core of SikkatuCAD (`cadbridge`, release 1.3.3,
-//! the version on the tablet, built without JNI) opens the written file in this process
+//! The sheet as SikkatuCAD reads it. The core of SikkatuCAD (`cadbridge`, the
+//! commit sikkatu-verify takes, built without JNI) opens the written file in this process
 //! through `cadbridge::api_global::call` and answers `info` and `scene`: the same reader
 //! and the same picture the app shows. What the tablet still adds is the screen itself
 //! (fonts of the device, dash patterns, a tap on an element).
@@ -182,11 +182,12 @@ fn sikkatucad_shows_model_space_only() {
     );
 }
 
-/// Records the limitation that makes schedules lines and TEXT: `acadrust` 0.5.5 writes no
-/// text height into TABLE cells, so they come back at 0.18 mm. When this fails, the
-/// writer or the reader has changed and the rule can be looked at again.
+/// Records the limitation that makes schedules lines and TEXT: `acadrust` writes no text
+/// height into TABLE cells, so they come back at the heights of the table style, 0.25 mm in
+/// the title and the header and 0.18 mm in the rows (up to 0.5.5 at 0.18 mm everywhere). When
+/// this fails, the writer or the reader has changed and the rule can be looked at again.
 #[test]
-fn table_cells_come_back_at_0_18() {
+fn table_cells_come_back_tiny() {
     let path = written("table");
     let scene = cad("scene", &path);
     let _ = std::fs::remove_file(&path);
@@ -195,5 +196,5 @@ fn table_cells_come_back_at_0_18() {
         .map(|(_, h)| h)
         .collect();
     assert_eq!(heights.len(), 9);
-    assert!(heights.iter().all(|h| *h == 0.18), "{heights:?}");
+    assert!(heights.iter().all(|h| *h <= 0.25), "{heights:?}");
 }

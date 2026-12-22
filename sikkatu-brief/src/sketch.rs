@@ -672,7 +672,7 @@ fn from_doc(doc: &CadDocument) -> Result<Sketch, SketchError> {
             ("SKT_LABEL", EntityType::Text(t)) => {
                 let at = pt(t.insertion_point.x, t.insertion_point.y)?;
                 // A TEXT keeps a character beyond its code page as \U+XXXX (PR 3.13).
-                let plain = acadrust::io::dxf::code_page::decode_mif_escapes(&t.value);
+                let plain = decode_escapes(&t.value);
                 s.labels.push(Label {
                     handle,
                     storey,
@@ -1731,6 +1731,13 @@ fn with_kind(doc: &mut CadDocument, mut e: EntityType, kind: RoomKind) -> Entity
     rec.add_value(XDataValue::String(format!("kind:{}", kind_key(kind))));
     e.common_mut().extended_data.add_record(rec);
     e
+}
+
+/// The text of a TEXT with the letters beyond the code page of its drawing, written as
+/// `\U+XXXX` or, in the older multibyte pages, `\M+nXXXX`.
+fn decode_escapes(text: &str) -> String {
+    use acadrust::io::dxf::code_page::{decode_cif_escapes, decode_mif_escapes};
+    decode_cif_escapes(&decode_mif_escapes(text))
 }
 
 fn write(doc: &CadDocument) -> Result<Vec<u8>, SketchError> {

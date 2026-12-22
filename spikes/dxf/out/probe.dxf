@@ -17,7 +17,7 @@ ANSI_1252
   9
 $HANDSEED
   5
-5A
+65
   9
 $INSBASE
  10
@@ -95,6 +95,26 @@ $TRACEWID
  40
 0.05
   9
+$ELEVATION
+ 40
+0.0
+  9
+$THICKNESS
+ 40
+0.0
+  9
+$FILLETRAD
+ 40
+0.0
+  9
+$CHAMFERA
+ 40
+0.0
+  9
+$CHAMFERB
+ 40
+0.0
+  9
 $SKETCHINC
  40
 0.1
@@ -152,6 +172,14 @@ $AUNITS
      0
   9
 $AUPREC
+ 70
+     0
+  9
+$ANGBASE
+ 50
+0.0
+  9
+$ANGDIR
  70
      0
   9
@@ -319,6 +347,22 @@ $DIMAPOST
   1
 
   9
+$DIMTXSTY
+  7
+Standard
+  9
+$DIMLTYPE
+  6
+ByBlock
+  9
+$DIMLTEX1
+  6
+ByBlock
+  9
+$DIMLTEX2
+  6
+ByBlock
+  9
 $DIMSTYLE
   2
 Standard
@@ -348,6 +392,18 @@ $DIMAUNIT
      0
   9
 $DIMADEC
+ 70
+     0
+  9
+$DIMALTRND
+ 40
+0.0
+  9
+$DIMAZIN
+ 70
+     0
+  9
+$DIMUPT
  70
      0
   9
@@ -407,9 +463,49 @@ $DIMTFAC
  40
 1.0
   9
+$DIMFXL
+ 40
+1.0
+  9
+$DIMFXLON
+ 70
+     0
+  9
+$DIMARCSYM
+ 70
+     0
+  9
+$DIMJOGANG
+ 40
+0.7853981633974483
+  9
+$DIMTFILL
+ 70
+     0
+  9
+$DIMTFILLCLR
+ 70
+     0
+  9
+$DIMTXTDIRECTION
+ 70
+     0
+  9
 $SPLFRAME
  70
      0
+  9
+$XCLIPFRAME
+280
+2
+  9
+$DWFFRAME
+280
+2
+  9
+$DGNFRAME
+280
+0
   9
 $SOLIDHIST
 280
@@ -418,6 +514,34 @@ $SOLIDHIST
 $SHOWHIST
 280
 1
+  9
+$3DDWFPREC
+ 40
+2.0
+  9
+$PSOLWIDTH
+ 40
+0.25
+  9
+$PSOLHEIGHT
+ 40
+4.0
+  9
+$LIGHTGLYPHDISPLAY
+280
+1
+  9
+$TILEMODELIGHTSYNCH
+280
+1
+  9
+$REALWORLDSCALE
+290
+     1
+  9
+$INTERFERECOLOR
+ 62
+     1
   9
 $SPLINETYPE
  70
@@ -446,6 +570,46 @@ $SURFU
 $SURFV
  70
      6
+  9
+$USERI1
+ 70
+     0
+  9
+$USERI2
+ 70
+     0
+  9
+$USERI3
+ 70
+     0
+  9
+$USERI4
+ 70
+     0
+  9
+$USERI5
+ 70
+     0
+  9
+$USERR1
+ 40
+0.0
+  9
+$USERR2
+ 40
+0.0
+  9
+$USERR3
+ 40
+0.0
+  9
+$USERR4
+ 40
+0.0
+  9
+$USERR5
+ 40
+0.0
   9
 $WORLDVIEW
  70
@@ -483,13 +647,25 @@ $TDCREATE
  40
 0.0
   9
+$TDUCREATE
+ 40
+0.0
+  9
 $TDUPDATE
+ 40
+0.0
+  9
+$TDUUPDATE
  40
 0.0
   9
 $TDINDWG
  40
 0.0
+  9
+$UNITMODE
+ 70
+     0
   9
 $UCSORG
  10
@@ -531,7 +707,7 @@ ObjectDBX Classes
  90
      0
  91
-     0
+     1
 280
 0
 281
@@ -563,7 +739,7 @@ ObjectDBX Classes
  90
      0
  91
-     0
+     3
 280
 0
 281
@@ -579,7 +755,7 @@ ObjectDBX Classes
  90
      0
  91
-     0
+     1
 280
 0
 281
@@ -623,7 +799,7 @@ MESH
   2
 AcDbSubDMesh
   3
-AcDbSubDMesh|Description: AutoCAD subD mesh
+AcDbSubDMesh|Description: ACAD subD mesh
  90
   4095
  91
@@ -643,7 +819,7 @@ ObjectDBX Classes
  90
   1025
  91
-     0
+     1
 280
 0
 281
@@ -655,7 +831,7 @@ WIPEOUT
   2
 AcDbWipeout
   3
-WipeOut|AutoCAD Express Tool|www.autodesk.com
+WipeOut|ACAD Express Tool|www.autodesk.com
  90
    127
  91
@@ -927,7 +1103,7 @@ ARCALIGNEDTEXT
   2
 AcDbArcAlignedText
   3
-AutoCAD Express Tools
+ACAD Express Tools
  90
    127
  91
@@ -943,7 +1119,7 @@ RTEXT
   2
 AcDbRText
   3
-AutoCAD Express Tools
+ACAD Express Tools
  90
    127
  91
@@ -1313,7 +1489,7 @@ AcDbAssocValueDependency
   3
 ObjectDBX Classes
  90
-     0
+  1025
  91
      0
 280
@@ -1329,7 +1505,7 @@ AcDbAssocGeomDependency
   3
 ObjectDBX Classes
  90
-     0
+  1025
  91
      0
 280
@@ -1361,7 +1537,7 @@ AcDbAssocNetwork
   3
 ObjectDBX Classes
  90
-     0
+  1025
  91
      0
 280
@@ -1377,7 +1553,7 @@ AcDbAssoc2dConstraintGroup
   3
 ObjectDBX Classes
  90
-     0
+  1025
  91
      0
 280
@@ -1393,7 +1569,7 @@ AcDbAssocVariable
   3
 ObjectDBX Classes
  90
-     0
+  1025
  91
      0
 280
@@ -1533,7 +1709,7 @@ CLASS
   1
 ACDBASSOCASMBODYACTIONPARAM
   2
-AcDbAssocAsmbodyActionParam
+AcDbAssocAsmBodyActionParam
   3
 ObjectDBX Classes
  90
@@ -2493,7 +2669,7 @@ CLASS
   1
 BLOCKROTATEACTION
   2
-AcDbBlockRotationAction
+AcDbBlockRotateAction
   3
 ObjectDBX Classes
  90
@@ -2722,6 +2898,54 @@ CDocDataContainer
 "DERU003_CSAPP"
  90
   4095
+ 91
+     0
+280
+0
+281
+0
+  0
+CLASS
+  1
+IRD_DSC_DICT
+  2
+CIrdDscDict
+  3
+"IRD"
+ 90
+  1025
+ 91
+     0
+280
+0
+281
+0
+  0
+CLASS
+  1
+IRD_DSC_RECORD
+  2
+CIrdDscRecord
+  3
+"IRD"
+ 90
+  1025
+ 91
+     0
+280
+0
+281
+0
+  0
+CLASS
+  1
+IRD_OBJ_RECORD
+  2
+CIrdObjRecord
+  3
+"IRD"
+ 90
+  1025
  91
      0
 280
@@ -3419,13 +3643,13 @@ AcDbPointCloudObj
   0
 CLASS
   1
-ACDBPOINTCLOUDDEFEX
+ACDBPOINTCLOUDDEF_EX
   2
 AcDbPointCloudDefEx
   3
 AcDbPointCloudObj
  90
-     0
+  1024
  91
      0
 280
@@ -3457,7 +3681,7 @@ AcDbPointCloudDefReactorEx
   3
 AcDbPointCloudObj
  90
-     0
+  1025
  91
      0
 280
@@ -3473,7 +3697,7 @@ AcDbPointCloudColorMap
   3
 AcDbPointCloudObj
  90
-     0
+  1025
  91
      0
 280
@@ -4195,7 +4419,7 @@ ObjectDBX Classes
  90
   1025
  91
-     0
+     1
 280
 0
 281
@@ -4243,7 +4467,7 @@ ACDB_MLEADERSTYLE_CLASS
  90
   4095
  91
-     0
+     1
 280
 0
 281
@@ -4307,7 +4531,7 @@ ObjectDBX Classes
  90
      0
  91
-     0
+     2
 280
 0
 281
@@ -4431,7 +4655,7 @@ WIPEOUTVARIABLES
   2
 AcDbWipeoutVariables
   3
-WipeOut|AutoCAD Express Tool|www.autodesk.com
+WipeOut|ACAD Express Tool|www.autodesk.com
  90
      0
  91
@@ -4467,6 +4691,22 @@ ObjectDBX Classes
  90
   1025
  91
+     1
+280
+0
+281
+0
+  0
+CLASS
+  1
+TABLETEMPLATE
+  2
+AcDbTableTemplate
+  3
+ObjectDBX Classes
+ 90
+  1152
+ 91
      0
 280
 0
@@ -4483,7 +4723,7 @@ ObjectDBX Classes
  90
   1025
  91
-     0
+     1
 280
 0
 281
@@ -4675,7 +4915,7 @@ ObjectDBX Classes
  90
      0
  91
-     0
+     1
 280
 0
 281
@@ -4701,7 +4941,7 @@ AcDbSymbolTable
   0
 VPORT
   5
-1F
+20
 330
 8
 100
@@ -4901,13 +5141,7 @@ ByBlock
   0
 LTYPE
   5
-0
-102
-{ACAD_XDICTIONARY
-360
-C
-102
-}
+5B
 330
 5
 100
@@ -4977,13 +5211,13 @@ Continuous
 370
     -3
 390
-2F
+30
 290
      1
   0
 LAYER
   5
-50
+52
 330
 2
 100
@@ -5001,13 +5235,13 @@ Continuous
 370
     -3
 390
-2F
+30
 290
      1
   0
 LAYER
   5
-51
+53
 330
 2
 100
@@ -5025,13 +5259,13 @@ Continuous
 370
     -3
 390
-2F
+30
 290
      1
   0
 LAYER
   5
-52
+54
 330
 2
 100
@@ -5049,13 +5283,13 @@ SKT_DASHDOT
 370
     -3
 390
-2F
+30
 290
      1
   0
 LAYER
   5
-53
+55
 330
 2
 100
@@ -5073,13 +5307,13 @@ Continuous
 370
     -3
 390
-2F
+30
 290
      1
   0
 LAYER
   5
-54
+56
 330
 2
 100
@@ -5097,13 +5331,13 @@ Continuous
 370
     -3
 390
-2F
+30
 290
      1
   0
 LAYER
   5
-55
+57
 330
 2
 100
@@ -5121,13 +5355,13 @@ Continuous
 370
     -3
 390
-2F
+30
 290
      1
   0
 LAYER
   5
-56
+58
 330
 2
 100
@@ -5145,13 +5379,13 @@ Continuous
 370
     -3
 390
-2F
+30
 290
      1
   0
 LAYER
   5
-57
+59
 330
 2
 100
@@ -5169,13 +5403,13 @@ Continuous
 370
     -3
 390
-2F
+30
 290
      1
   0
 LAYER
   5
-58
+5A
 330
 2
 100
@@ -5193,7 +5427,7 @@ Continuous
 370
     -3
 390
-2F
+30
 290
      1
   0
@@ -5241,13 +5475,7 @@ txt
   0
 STYLE
   5
-0
-102
-{ACAD_XDICTIONARY
-360
-C
-102
-}
+5C
 330
 3
 100
@@ -5272,6 +5500,12 @@ SKT
 tahoma.ttf
   4
 
+1001
+ACAD
+1000
+Tahoma
+1071
+    34
   0
 ENDTAB
   0
@@ -5313,7 +5547,7 @@ APPID
 100
 AcDbSymbolTable
  70
-     4
+     5
   0
 APPID
   5
@@ -5359,13 +5593,21 @@ AcCmTransparency
   0
 APPID
   5
-0
-102
-{ACAD_XDICTIONARY
-360
-C
-102
-}
+1F
+330
+9
+100
+AcDbSymbolTableRecord
+100
+AcDbRegAppTableRecord
+  2
+AcAecLayerStandard
+ 70
+     0
+  0
+APPID
+  5
+5E
 330
 9
 100
@@ -5525,13 +5767,7 @@ Standard
   0
 DIMSTYLE
 105
-0
-102
-{ACAD_XDICTIONARY
-360
-C
-102
-}
+5D
 330
 A
 100
@@ -5680,6 +5916,8 @@ AcDbSymbolTableRecord
 AcDbBlockTableRecord
   2
 *Model_Space
+340
+2E
  70
      0
 280
@@ -5698,6 +5936,8 @@ AcDbSymbolTableRecord
 AcDbBlockTableRecord
   2
 *Paper_Space
+340
+2F
  70
      0
 280
@@ -5707,7 +5947,7 @@ AcDbBlockTableRecord
   0
 BLOCK_RECORD
   5
-3B
+3D
 330
 1
 100
@@ -5716,6 +5956,8 @@ AcDbSymbolTableRecord
 AcDbBlockTableRecord
   2
 COL_MARK
+340
+0
  70
      0
 280
@@ -5725,7 +5967,7 @@ COL_MARK
   0
 BLOCK_RECORD
   5
-46
+48
 330
 1
 100
@@ -5734,6 +5976,8 @@ AcDbSymbolTableRecord
 AcDbBlockTableRecord
   2
 *Paper_Space0
+340
+4B
  70
      0
 280
@@ -5743,7 +5987,7 @@ AcDbBlockTableRecord
   0
 BLOCK_RECORD
   5
-4D
+4F
 330
 1
 100
@@ -5752,6 +5996,8 @@ AcDbSymbolTableRecord
 AcDbBlockTableRecord
   2
 *T1
+340
+0
  70
      0
 280
@@ -5849,9 +6095,9 @@ AcDbBlockEnd
   0
 BLOCK
   5
-3C
+3E
 330
-3B
+3D
 100
 AcDbEntity
   8
@@ -5875,9 +6121,9 @@ COL_MARK
   0
 LWPOLYLINE
   5
-3E
+40
 330
-3B
+3D
 100
 AcDbEntity
   8
@@ -5933,9 +6179,9 @@ AcDbPolyline
   0
 LINE
   5
-3F
+41
 330
-3B
+3D
 100
 AcDbEntity
   8
@@ -5957,9 +6203,9 @@ AcDbLine
   0
 LINE
   5
-40
+42
 330
-3B
+3D
 100
 AcDbEntity
   8
@@ -5981,9 +6227,9 @@ AcDbLine
   0
 ENDBLK
   5
-3D
+3F
 330
-3B
+3D
 100
 AcDbEntity
   8
@@ -5993,9 +6239,9 @@ AcDbBlockEnd
   0
 BLOCK
   5
-47
+49
 330
-46
+48
 100
 AcDbEntity
  67
@@ -6021,9 +6267,9 @@ AcDbBlockBegin
   0
 VIEWPORT
   5
-4A
+4C
 330
-46
+48
 100
 AcDbEntity
  67
@@ -6042,10 +6288,10 @@ AcDbViewport
 297.0
  41
 210.0
+ 68
+     1
  69
      1
- 90
- 32768
  12
 0.0
  22
@@ -6088,8 +6334,22 @@ AcDbViewport
 0.0
  72
   1000
+ 90
+ 32768
+  1
+
 281
 0
+ 71
+     0
+ 74
+     0
+110
+0.0
+120
+0.0
+130
+0.0
 111
 1.0
 121
@@ -6102,14 +6362,28 @@ AcDbViewport
 1.0
 132
 0.0
+ 79
+     0
+146
+0.0
+170
+     0
  61
      5
+292
+     1
+282
+     1
+141
+0.0
+142
+0.0
   0
 VIEWPORT
   5
-4B
+4D
 330
-46
+48
 100
 AcDbEntity
  67
@@ -6128,10 +6402,10 @@ AcDbViewport
 420.0
  41
 297.0
+ 68
+     2
  69
      2
- 90
- 49152
  12
 0.0
  22
@@ -6174,8 +6448,22 @@ AcDbViewport
 0.0
  72
   1000
+ 90
+ 49152
+  1
+
 281
 0
+ 71
+     0
+ 74
+     0
+110
+0.0
+120
+0.0
+130
+0.0
 111
 1.0
 121
@@ -6188,14 +6476,28 @@ AcDbViewport
 1.0
 132
 0.0
+ 79
+     0
+146
+0.0
+170
+     0
  61
      5
+292
+     1
+282
+     1
+141
+0.0
+142
+0.0
   0
 TEXT
   5
-4C
+4E
 330
-46
+48
 100
 AcDbEntity
  67
@@ -6225,9 +6527,9 @@ AcDbText
   0
 ENDBLK
   5
-48
+4A
 330
-46
+48
 100
 AcDbEntity
  67
@@ -6239,9 +6541,9 @@ AcDbBlockEnd
   0
 BLOCK
   5
-4E
+50
 330
-4D
+4F
 100
 AcDbEntity
   8
@@ -6265,9 +6567,9 @@ AcDbBlockBegin
   0
 ENDBLK
   5
-4F
+51
 330
-4D
+4F
 100
 AcDbEntity
   8
@@ -6283,7 +6585,7 @@ ENTITIES
   0
 LINE
   5
-30
+32
 330
 15
 100
@@ -6307,7 +6609,7 @@ AcDbLine
   0
 ARC
   5
-31
+33
 330
 15
 100
@@ -6333,7 +6635,7 @@ AcDbArc
   0
 CIRCLE
   5
-32
+34
 330
 15
 100
@@ -6353,7 +6655,7 @@ AcDbCircle
   0
 LWPOLYLINE
   5
-33
+35
 330
 15
 100
@@ -6415,7 +6717,7 @@ guid:0YvctVUKr0kugbFTf53O9L
   0
 LINE
   5
-34
+36
 330
 15
 100
@@ -6439,7 +6741,7 @@ AcDbLine
   0
 TEXT
   5
-35
+37
 330
 15
 100
@@ -6469,7 +6771,7 @@ AcDbText
   0
 MTEXT
   5
-36
+38
 330
 15
 100
@@ -6496,6 +6798,12 @@ AcDbMText
 Спальня 12,5 м²
   7
 SKT
+ 11
+1.0
+ 21
+0.0
+ 31
+0.0
  73
      1
  44
@@ -6503,7 +6811,7 @@ SKT
   0
 TEXT
   5
-37
+39
 330
 15
 100
@@ -6533,7 +6841,7 @@ AcDbText
   0
 HATCH
   5
-38
+3A
 330
 15
 100
@@ -6597,7 +6905,7 @@ SOLID
   0
 HATCH
   5
-39
+3B
 330
 15
 100
@@ -6681,7 +6989,7 @@ ANSI31
   0
 DIMENSION
   5
-3A
+3C
 330
 15
 100
@@ -6690,6 +6998,8 @@ AcDbEntity
 DIM
 100
 AcDbDimension
+280
+0
  10
 6000.0
  20
@@ -6703,9 +7013,15 @@ AcDbDimension
  31
 0.0
  70
-     0
+    32
  42
 6000.0
+ 73
+     0
+ 74
+     0
+ 75
+     0
  53
 0.0
  71
@@ -6735,7 +7051,7 @@ AcDbRotatedDimension
   0
 INSERT
   5
-41
+43
 330
 15
 100
@@ -6755,7 +7071,7 @@ COL_MARK
   0
 INSERT
   5
-42
+44
 330
 15
 100
@@ -6777,9 +7093,15 @@ COL_MARK
   0
 ACAD_TABLE
   5
-43
+45
 330
 15
+102
+{ACAD_XDICTIONARY
+360
+5F
+102
+}
 100
 AcDbEntity
   8
@@ -6803,9 +7125,9 @@ AcDbBlockReference
 100
 AcDbTable
 342
-2C
+2D
 343
-4D
+4F
 280
 0
  11
@@ -7167,7 +7489,7 @@ ACVALUE_END
   0
 LWPOLYLINE
   5
-44
+46
 330
 15
 100
@@ -7225,7 +7547,7 @@ AcDbPolyline
   0
 TEXT
   5
-45
+47
 330
 15
 100
@@ -7273,55 +7595,51 @@ AcDbDictionary
   3
 ACAD_GROUP
 350
-20
+21
   3
 ACAD_MLINESTYLE
 350
-21
+22
   3
 ACAD_LAYOUT
 350
-22
+23
   3
 ACAD_PLOTSETTINGS
 350
-23
+24
   3
 ACAD_PLOTSTYLENAME
 350
-24
+25
   3
 ACAD_MATERIAL
 350
-25
+26
   3
 ACAD_COLOR
 350
-26
+27
   3
 ACAD_VISUALSTYLE
 350
-27
+28
   3
 ACAD_MLEADERSTYLE
 350
-28
+29
   3
 ACAD_TABLESTYLE
 350
-29
-  0
-DICTIONARY
-  5
-20
-330
-C
-100
-AcDbDictionary
-280
-0
-281
-1
+2A
+  3
+AcDbVariableDictionary
+350
+31
+  3
+ACDB_RECOMPOSE_DATA
+350
+63
   0
 DICTIONARY
   5
@@ -7334,104 +7652,10 @@ AcDbDictionary
 0
 281
 1
-  3
-Standard
-350
-2A
   0
 DICTIONARY
   5
 22
-330
-C
-100
-AcDbDictionary
-280
-0
-281
-1
-  3
-Model
-350
-2D
-  3
-Layout1
-350
-2E
-  3
-A3
-350
-49
-  0
-DICTIONARY
-  5
-23
-330
-C
-100
-AcDbDictionary
-280
-0
-281
-1
-  0
-ACDBDICTIONARYWDFLT
-  5
-24
-330
-C
-100
-AcDbDictionary
-281
-     1
-  3
-Normal
-350
-2F
-100
-AcDbDictionaryWithDefault
-340
-2F
-  0
-DICTIONARY
-  5
-25
-330
-C
-100
-AcDbDictionary
-280
-0
-281
-1
-  0
-DICTIONARY
-  5
-26
-330
-C
-100
-AcDbDictionary
-280
-0
-281
-1
-  0
-DICTIONARY
-  5
-27
-330
-C
-100
-AcDbDictionary
-280
-0
-281
-1
-  0
-DICTIONARY
-  5
-28
 330
 C
 100
@@ -7444,6 +7668,96 @@ AcDbDictionary
 Standard
 350
 2B
+  0
+DICTIONARY
+  5
+23
+330
+C
+100
+AcDbDictionary
+280
+0
+281
+1
+  3
+Model
+350
+2E
+  3
+Layout1
+350
+2F
+  3
+A3
+350
+4B
+  0
+DICTIONARY
+  5
+24
+330
+C
+100
+AcDbDictionary
+280
+0
+281
+1
+  0
+ACDBDICTIONARYWDFLT
+  5
+25
+330
+C
+100
+AcDbDictionary
+281
+     1
+  3
+Normal
+350
+30
+100
+AcDbDictionaryWithDefault
+340
+30
+  0
+DICTIONARY
+  5
+26
+330
+C
+100
+AcDbDictionary
+280
+0
+281
+1
+  0
+DICTIONARY
+  5
+27
+330
+C
+100
+AcDbDictionary
+280
+0
+281
+1
+  0
+DICTIONARY
+  5
+28
+330
+C
+100
+AcDbDictionary
+280
+0
+281
+1
   0
 DICTIONARY
   5
@@ -7461,11 +7775,27 @@ Standard
 350
 2C
   0
-MLINESTYLE
+DICTIONARY
   5
 2A
 330
-21
+C
+100
+AcDbDictionary
+280
+0
+281
+1
+  3
+Standard
+350
+2D
+  0
+MLINESTYLE
+  5
+2B
+330
+22
 100
 AcDbMlineStyle
   2
@@ -7497,11 +7827,13 @@ BYLAYER
   0
 MLEADERSTYLE
   5
-2B
+2C
 330
-28
+29
 100
 AcDbMLeaderStyle
+179
+     2
 170
      2
 171
@@ -7531,7 +7863,7 @@ AcDbMLeaderStyle
  43
 0.36
   3
-Standard
+
  44
 0.18
 300
@@ -7540,12 +7872,12 @@ Standard
 14
 174
      1
+178
+     1
 175
      1
 176
      0
-178
-     1
  93
 -1056964608
  45
@@ -7580,16 +7912,32 @@ Standard
      0
 143
 0.125
+271
+     0
+272
+     4
+273
+     0
+298
+     0
   0
 TABLESTYLE
   5
-2C
+2D
+102
+{ACAD_REACTORS
 330
-29
+2A
+102
+}
+330
+2A
 100
 AcDbTableStyle
+280
+     0
   3
-Standard
+
  70
      0
  71
@@ -7606,6 +7954,60 @@ Standard
 Standard
 140
 0.18
+170
+     2
+ 62
+     0
+ 63
+     7
+283
+0
+ 90
+   512
+ 91
+     0
+  1
+
+274
+    -2
+284
+1
+ 64
+     0
+275
+    -2
+285
+1
+ 65
+     0
+276
+    -2
+286
+1
+ 66
+     0
+277
+    -2
+287
+1
+ 67
+     0
+278
+    -2
+288
+1
+ 68
+     0
+279
+    -2
+289
+1
+ 69
+     0
+  7
+Standard
+140
+0.25
 170
      5
  62
@@ -7661,61 +8063,7 @@ Standard
 140
 0.25
 170
-     2
- 62
-     0
- 63
-     7
-283
-0
- 90
-   512
- 91
-     0
-  1
-
-274
-    -2
-284
-1
- 64
-     0
-275
-    -2
-285
-1
- 65
-     0
-276
-    -2
-286
-1
- 66
-     0
-277
-    -2
-287
-1
- 67
-     0
-278
-    -2
-288
-1
- 68
-     0
-279
-    -2
-289
-1
- 69
-     0
-  7
-Standard
-140
-0.25
-170
-     2
+     5
  62
      0
  63
@@ -7767,9 +8115,15 @@ Standard
   0
 LAYOUT
   5
-2D
+2E
+102
+{ACAD_REACTORS
 330
-22
+23
+102
+}
+330
+23
 100
 AcDbPlotSettings
   1
@@ -7893,9 +8247,15 @@ Model
   0
 LAYOUT
   5
-2E
+2F
+102
+{ACAD_REACTORS
 330
-22
+23
+102
+}
+330
+23
 100
 AcDbPlotSettings
   1
@@ -8019,21 +8379,39 @@ Layout1
   0
 ACDBPLACEHOLDER
   5
-2F
+30
 102
 {ACAD_REACTORS
 330
-24
+25
 102
 }
 330
-24
+25
+  0
+DICTIONARY
+  5
+31
+330
+C
+100
+AcDbDictionary
+280
+0
+281
+1
   0
 LAYOUT
   5
-49
+4B
+102
+{ACAD_REACTORS
 330
-22
+23
+102
+}
+330
+23
 100
 AcDbPlotSettings
   1
@@ -8153,9 +8531,1165 @@ A3
  76
      0
 330
-46
+48
 331
-4A
+4C
+  0
+DICTIONARY
+  5
+5F
+330
+45
+100
+AcDbDictionary
+280
+1
+281
+1
+  3
+ACAD_XREC_ROUNDTRIP
+360
+60
+  0
+XRECORD
+  5
+60
+330
+5F
+100
+AcDbXrecord
+280
+0
+102
+ACAD_ROUNDTRIP_2008_TABLE_ENTITY
+360
+61
+ 70
+     2
+ 90
+     1
+ 10
+0.0
+ 20
+0.0
+ 30
+0.0
+ 90
+     0
+ 90
+     2
+361
+62
+  0
+TABLECONTENT
+  5
+61
+102
+{ACAD_REACTORS
+330
+60
+102
+}
+330
+60
+100
+AcDbLinkedData
+  1
+
+300
+
+100
+AcDbLinkedTableData
+ 90
+     3
+300
+COLUMN
+  1
+LINKEDTABLEDATACOLUMN_BEGIN
+300
+
+ 91
+     0
+301
+CUSTOMDATA
+  1
+DATAMAP_BEGIN
+ 90
+     0
+309
+DATAMAP_END
+309
+LINKEDTABLEDATACOLUMN_END
+  1
+FORMATTEDTABLEDATACOLUMN_BEGIN
+300
+COLUMNTABLEFORMAT
+  1
+TABLEFORMAT_BEGIN
+ 90
+     3
+170
+     0
+309
+TABLEFORMAT_END
+309
+FORMATTEDTABLEDATACOLUMN_END
+  1
+TABLECOLUMN_BEGIN
+ 90
+     0
+ 40
+2000.0
+309
+TABLECOLUMN_END
+300
+COLUMN
+  1
+LINKEDTABLEDATACOLUMN_BEGIN
+300
+
+ 91
+     0
+301
+CUSTOMDATA
+  1
+DATAMAP_BEGIN
+ 90
+     0
+309
+DATAMAP_END
+309
+LINKEDTABLEDATACOLUMN_END
+  1
+FORMATTEDTABLEDATACOLUMN_BEGIN
+300
+COLUMNTABLEFORMAT
+  1
+TABLEFORMAT_BEGIN
+ 90
+     3
+170
+     0
+309
+TABLEFORMAT_END
+309
+FORMATTEDTABLEDATACOLUMN_END
+  1
+TABLECOLUMN_BEGIN
+ 90
+     0
+ 40
+2000.0
+309
+TABLECOLUMN_END
+300
+COLUMN
+  1
+LINKEDTABLEDATACOLUMN_BEGIN
+300
+
+ 91
+     0
+301
+CUSTOMDATA
+  1
+DATAMAP_BEGIN
+ 90
+     0
+309
+DATAMAP_END
+309
+LINKEDTABLEDATACOLUMN_END
+  1
+FORMATTEDTABLEDATACOLUMN_BEGIN
+300
+COLUMNTABLEFORMAT
+  1
+TABLEFORMAT_BEGIN
+ 90
+     3
+170
+     0
+309
+TABLEFORMAT_END
+309
+FORMATTEDTABLEDATACOLUMN_END
+  1
+TABLECOLUMN_BEGIN
+ 90
+     0
+ 40
+2000.0
+309
+TABLECOLUMN_END
+ 91
+     3
+301
+ROW
+  1
+LINKEDTABLEDATAROW_BEGIN
+ 90
+     3
+300
+CELL
+  1
+LINKEDTABLEDATACELL_BEGIN
+ 90
+     0
+300
+
+ 91
+     0
+301
+CUSTOMDATA
+  1
+DATAMAP_BEGIN
+ 90
+     0
+309
+DATAMAP_END
+ 92
+     0
+ 95
+     1
+302
+CONTENT
+  1
+CELLCONTENT_BEGIN
+ 90
+     1
+300
+VALUE
+ 93
+     0
+ 90
+     4
+  1
+Марка
+ 94
+     0
+300
+
+302
+Марка
+304
+ACVALUE_END
+ 91
+     0
+309
+CELLCONTENT_END
+  1
+FORMATTEDCELLCONTENT_BEGIN
+170
+     0
+309
+FORMATTEDCELLCONTENT_END
+309
+LINKEDTABLEDATACELL_END
+  1
+FORMATTEDTABLEDATACELL_BEGIN
+300
+CELLTABLEFORMAT
+  1
+TABLEFORMAT_BEGIN
+ 90
+     1
+170
+     0
+309
+TABLEFORMAT_END
+309
+FORMATTEDTABLEDATACELL_END
+  1
+TABLECELL_BEGIN
+ 90
+     0
+ 91
+     0
+309
+TABLECELL_END
+300
+CELL
+  1
+LINKEDTABLEDATACELL_BEGIN
+ 90
+     0
+300
+
+ 91
+     0
+301
+CUSTOMDATA
+  1
+DATAMAP_BEGIN
+ 90
+     0
+309
+DATAMAP_END
+ 92
+     0
+ 95
+     1
+302
+CONTENT
+  1
+CELLCONTENT_BEGIN
+ 90
+     1
+300
+VALUE
+ 93
+     0
+ 90
+     4
+  1
+Сечение, мм
+ 94
+     0
+300
+
+302
+Сечение, мм
+304
+ACVALUE_END
+ 91
+     0
+309
+CELLCONTENT_END
+  1
+FORMATTEDCELLCONTENT_BEGIN
+170
+     0
+309
+FORMATTEDCELLCONTENT_END
+309
+LINKEDTABLEDATACELL_END
+  1
+FORMATTEDTABLEDATACELL_BEGIN
+300
+CELLTABLEFORMAT
+  1
+TABLEFORMAT_BEGIN
+ 90
+     1
+170
+     0
+309
+TABLEFORMAT_END
+309
+FORMATTEDTABLEDATACELL_END
+  1
+TABLECELL_BEGIN
+ 90
+     0
+ 91
+     0
+309
+TABLECELL_END
+300
+CELL
+  1
+LINKEDTABLEDATACELL_BEGIN
+ 90
+     0
+300
+
+ 91
+     0
+301
+CUSTOMDATA
+  1
+DATAMAP_BEGIN
+ 90
+     0
+309
+DATAMAP_END
+ 92
+     0
+ 95
+     1
+302
+CONTENT
+  1
+CELLCONTENT_BEGIN
+ 90
+     1
+300
+VALUE
+ 93
+     0
+ 90
+     4
+  1
+Бетон
+ 94
+     0
+300
+
+302
+Бетон
+304
+ACVALUE_END
+ 91
+     0
+309
+CELLCONTENT_END
+  1
+FORMATTEDCELLCONTENT_BEGIN
+170
+     0
+309
+FORMATTEDCELLCONTENT_END
+309
+LINKEDTABLEDATACELL_END
+  1
+FORMATTEDTABLEDATACELL_BEGIN
+300
+CELLTABLEFORMAT
+  1
+TABLEFORMAT_BEGIN
+ 90
+     1
+170
+     0
+309
+TABLEFORMAT_END
+309
+FORMATTEDTABLEDATACELL_END
+  1
+TABLECELL_BEGIN
+ 90
+     0
+ 91
+     0
+309
+TABLECELL_END
+ 91
+     0
+301
+CUSTOMDATA
+  1
+DATAMAP_BEGIN
+ 90
+     0
+309
+DATAMAP_END
+309
+LINKEDTABLEDATAROW_END
+  1
+FORMATTEDTABLEDATAROW_BEGIN
+300
+ROWTABLEFORMAT
+  1
+TABLEFORMAT_BEGIN
+ 90
+     2
+170
+     0
+309
+TABLEFORMAT_END
+309
+FORMATTEDTABLEDATAROW_END
+  1
+TABLEROW_BEGIN
+ 90
+     0
+ 40
+600.0
+309
+TABLEROW_END
+301
+ROW
+  1
+LINKEDTABLEDATAROW_BEGIN
+ 90
+     3
+300
+CELL
+  1
+LINKEDTABLEDATACELL_BEGIN
+ 90
+     0
+300
+
+ 91
+     0
+301
+CUSTOMDATA
+  1
+DATAMAP_BEGIN
+ 90
+     0
+309
+DATAMAP_END
+ 92
+     0
+ 95
+     1
+302
+CONTENT
+  1
+CELLCONTENT_BEGIN
+ 90
+     1
+300
+VALUE
+ 93
+     0
+ 90
+     4
+  1
+К-1
+ 94
+     0
+300
+
+302
+К-1
+304
+ACVALUE_END
+ 91
+     0
+309
+CELLCONTENT_END
+  1
+FORMATTEDCELLCONTENT_BEGIN
+170
+     0
+309
+FORMATTEDCELLCONTENT_END
+309
+LINKEDTABLEDATACELL_END
+  1
+FORMATTEDTABLEDATACELL_BEGIN
+300
+CELLTABLEFORMAT
+  1
+TABLEFORMAT_BEGIN
+ 90
+     1
+170
+     0
+309
+TABLEFORMAT_END
+309
+FORMATTEDTABLEDATACELL_END
+  1
+TABLECELL_BEGIN
+ 90
+     0
+ 91
+     0
+309
+TABLECELL_END
+300
+CELL
+  1
+LINKEDTABLEDATACELL_BEGIN
+ 90
+     0
+300
+
+ 91
+     0
+301
+CUSTOMDATA
+  1
+DATAMAP_BEGIN
+ 90
+     0
+309
+DATAMAP_END
+ 92
+     0
+ 95
+     1
+302
+CONTENT
+  1
+CELLCONTENT_BEGIN
+ 90
+     1
+300
+VALUE
+ 93
+     0
+ 90
+     4
+  1
+400×400
+ 94
+     0
+300
+
+302
+400×400
+304
+ACVALUE_END
+ 91
+     0
+309
+CELLCONTENT_END
+  1
+FORMATTEDCELLCONTENT_BEGIN
+170
+     0
+309
+FORMATTEDCELLCONTENT_END
+309
+LINKEDTABLEDATACELL_END
+  1
+FORMATTEDTABLEDATACELL_BEGIN
+300
+CELLTABLEFORMAT
+  1
+TABLEFORMAT_BEGIN
+ 90
+     1
+170
+     0
+309
+TABLEFORMAT_END
+309
+FORMATTEDTABLEDATACELL_END
+  1
+TABLECELL_BEGIN
+ 90
+     0
+ 91
+     0
+309
+TABLECELL_END
+300
+CELL
+  1
+LINKEDTABLEDATACELL_BEGIN
+ 90
+     0
+300
+
+ 91
+     0
+301
+CUSTOMDATA
+  1
+DATAMAP_BEGIN
+ 90
+     0
+309
+DATAMAP_END
+ 92
+     0
+ 95
+     1
+302
+CONTENT
+  1
+CELLCONTENT_BEGIN
+ 90
+     1
+300
+VALUE
+ 93
+     0
+ 90
+     4
+  1
+B25
+ 94
+     0
+300
+
+302
+B25
+304
+ACVALUE_END
+ 91
+     0
+309
+CELLCONTENT_END
+  1
+FORMATTEDCELLCONTENT_BEGIN
+170
+     0
+309
+FORMATTEDCELLCONTENT_END
+309
+LINKEDTABLEDATACELL_END
+  1
+FORMATTEDTABLEDATACELL_BEGIN
+300
+CELLTABLEFORMAT
+  1
+TABLEFORMAT_BEGIN
+ 90
+     1
+170
+     0
+309
+TABLEFORMAT_END
+309
+FORMATTEDTABLEDATACELL_END
+  1
+TABLECELL_BEGIN
+ 90
+     0
+ 91
+     0
+309
+TABLECELL_END
+ 91
+     0
+301
+CUSTOMDATA
+  1
+DATAMAP_BEGIN
+ 90
+     0
+309
+DATAMAP_END
+309
+LINKEDTABLEDATAROW_END
+  1
+FORMATTEDTABLEDATAROW_BEGIN
+300
+ROWTABLEFORMAT
+  1
+TABLEFORMAT_BEGIN
+ 90
+     2
+170
+     0
+309
+TABLEFORMAT_END
+309
+FORMATTEDTABLEDATAROW_END
+  1
+TABLEROW_BEGIN
+ 90
+     0
+ 40
+600.0
+309
+TABLEROW_END
+301
+ROW
+  1
+LINKEDTABLEDATAROW_BEGIN
+ 90
+     3
+300
+CELL
+  1
+LINKEDTABLEDATACELL_BEGIN
+ 90
+     0
+300
+
+ 91
+     0
+301
+CUSTOMDATA
+  1
+DATAMAP_BEGIN
+ 90
+     0
+309
+DATAMAP_END
+ 92
+     0
+ 95
+     1
+302
+CONTENT
+  1
+CELLCONTENT_BEGIN
+ 90
+     1
+300
+VALUE
+ 93
+     0
+ 90
+     4
+  1
+Б-1
+ 94
+     0
+300
+
+302
+Б-1
+304
+ACVALUE_END
+ 91
+     0
+309
+CELLCONTENT_END
+  1
+FORMATTEDCELLCONTENT_BEGIN
+170
+     0
+309
+FORMATTEDCELLCONTENT_END
+309
+LINKEDTABLEDATACELL_END
+  1
+FORMATTEDTABLEDATACELL_BEGIN
+300
+CELLTABLEFORMAT
+  1
+TABLEFORMAT_BEGIN
+ 90
+     1
+170
+     0
+309
+TABLEFORMAT_END
+309
+FORMATTEDTABLEDATACELL_END
+  1
+TABLECELL_BEGIN
+ 90
+     0
+ 91
+     0
+309
+TABLECELL_END
+300
+CELL
+  1
+LINKEDTABLEDATACELL_BEGIN
+ 90
+     0
+300
+
+ 91
+     0
+301
+CUSTOMDATA
+  1
+DATAMAP_BEGIN
+ 90
+     0
+309
+DATAMAP_END
+ 92
+     0
+ 95
+     1
+302
+CONTENT
+  1
+CELLCONTENT_BEGIN
+ 90
+     1
+300
+VALUE
+ 93
+     0
+ 90
+     4
+  1
+300×600
+ 94
+     0
+300
+
+302
+300×600
+304
+ACVALUE_END
+ 91
+     0
+309
+CELLCONTENT_END
+  1
+FORMATTEDCELLCONTENT_BEGIN
+170
+     0
+309
+FORMATTEDCELLCONTENT_END
+309
+LINKEDTABLEDATACELL_END
+  1
+FORMATTEDTABLEDATACELL_BEGIN
+300
+CELLTABLEFORMAT
+  1
+TABLEFORMAT_BEGIN
+ 90
+     1
+170
+     0
+309
+TABLEFORMAT_END
+309
+FORMATTEDTABLEDATACELL_END
+  1
+TABLECELL_BEGIN
+ 90
+     0
+ 91
+     0
+309
+TABLECELL_END
+300
+CELL
+  1
+LINKEDTABLEDATACELL_BEGIN
+ 90
+     0
+300
+
+ 91
+     0
+301
+CUSTOMDATA
+  1
+DATAMAP_BEGIN
+ 90
+     0
+309
+DATAMAP_END
+ 92
+     0
+ 95
+     1
+302
+CONTENT
+  1
+CELLCONTENT_BEGIN
+ 90
+     1
+300
+VALUE
+ 93
+     0
+ 90
+     4
+  1
+B25
+ 94
+     0
+300
+
+302
+B25
+304
+ACVALUE_END
+ 91
+     0
+309
+CELLCONTENT_END
+  1
+FORMATTEDCELLCONTENT_BEGIN
+170
+     0
+309
+FORMATTEDCELLCONTENT_END
+309
+LINKEDTABLEDATACELL_END
+  1
+FORMATTEDTABLEDATACELL_BEGIN
+300
+CELLTABLEFORMAT
+  1
+TABLEFORMAT_BEGIN
+ 90
+     1
+170
+     0
+309
+TABLEFORMAT_END
+309
+FORMATTEDTABLEDATACELL_END
+  1
+TABLECELL_BEGIN
+ 90
+     0
+ 91
+     0
+309
+TABLECELL_END
+ 91
+     0
+301
+CUSTOMDATA
+  1
+DATAMAP_BEGIN
+ 90
+     0
+309
+DATAMAP_END
+309
+LINKEDTABLEDATAROW_END
+  1
+FORMATTEDTABLEDATAROW_BEGIN
+300
+ROWTABLEFORMAT
+  1
+TABLEFORMAT_BEGIN
+ 90
+     2
+170
+     0
+309
+TABLEFORMAT_END
+309
+FORMATTEDTABLEDATAROW_END
+  1
+TABLEROW_BEGIN
+ 90
+     0
+ 40
+600.0
+309
+TABLEROW_END
+ 92
+     0
+100
+AcDbFormattedTableData
+300
+TABLEFORMAT
+  1
+TABLEFORMAT_BEGIN
+ 90
+     4
+170
+     0
+309
+TABLEFORMAT_END
+ 90
+     0
+100
+AcDbTableContent
+340
+2D
+  0
+TABLEGEOMETRY
+  5
+62
+330
+60
+100
+AcDbTableGeometry
+ 90
+     3
+ 91
+     3
+ 92
+     9
+ 93
+     0
+ 40
+0.0
+ 41
+0.0
+330
+0
+ 94
+     0
+ 93
+     0
+ 40
+0.0
+ 41
+0.0
+330
+0
+ 94
+     0
+ 93
+     0
+ 40
+0.0
+ 41
+0.0
+330
+0
+ 94
+     0
+ 93
+     0
+ 40
+0.0
+ 41
+0.0
+330
+0
+ 94
+     0
+ 93
+     0
+ 40
+0.0
+ 41
+0.0
+330
+0
+ 94
+     0
+ 93
+     0
+ 40
+0.0
+ 41
+0.0
+330
+0
+ 94
+     0
+ 93
+     0
+ 40
+0.0
+ 41
+0.0
+330
+0
+ 94
+     0
+ 93
+     0
+ 40
+0.0
+ 41
+0.0
+330
+0
+ 94
+     0
+ 93
+     0
+ 40
+0.0
+ 41
+0.0
+330
+0
+ 94
+     0
+  0
+XRECORD
+  5
+63
+102
+{ACAD_REACTORS
+330
+C
+102
+}
+330
+C
+100
+AcDbXrecord
+280
+1
+ 90
+     1
+330
+45
   0
 ENDSEC
   0
