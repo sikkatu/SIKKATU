@@ -844,7 +844,7 @@ impl OpeningType {
 /// The usual depth of the frame of a door or a window by the way it opens: fixed and
 /// hinged 75 mm (warm aluminium systems, Alutech W72, Schüco AWS 75), sliding 100 mm
 /// (the ready-made aluminium sliding windows), lift-and-slide 160 mm (Alutech SL160);
-/// a wooden hinged door 74 mm (the bars of its box, GOST 6629-88).
+/// a wooden hinged door 74 mm (the bars of its box, GOST 6629-88, replaced by GOST 475).
 pub fn fill_depth_mm(kind: OpeningKind, op: Operation, material: OpeningMaterial) -> i64 {
     match (kind, op, material) {
         (OpeningKind::Door, Operation::Hinged, OpeningMaterial::Wood) => 74,

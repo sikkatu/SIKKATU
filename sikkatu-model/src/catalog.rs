@@ -68,6 +68,24 @@ pub struct OpeningData {
     pub operation: Operation,
     pub name_ru: String,
     pub name_en: String,
+    #[serde(rename = "name_zh-CN")]
+    pub name_zh_cn: String,
+    pub name_th: String,
+    #[serde(rename = "name_es-MX")]
+    pub name_es_mx: String,
+}
+
+impl OpeningData {
+    /// The name in the language `l` (PR 3.16).
+    pub fn name(&self, l: crate::Lang) -> &str {
+        match l {
+            crate::Lang::Ru => &self.name_ru,
+            crate::Lang::En => &self.name_en,
+            crate::Lang::ZhCn => &self.name_zh_cn,
+            crate::Lang::Th => &self.name_th,
+            crate::Lang::EsMx => &self.name_es_mx,
+        }
+    }
 }
 
 /// `data/openings.json`: the rules of openings and the types the generator takes.
@@ -94,6 +112,12 @@ pub struct OpeningRules {
     pub custom_step_mm: i64,
     /// The shortest side two rooms share without a wall that one can walk through.
     pub passage_min_mm: i64,
+    /// Rooms no norm asks daylight for (PR 3.16): a room of kind `other` of this area or
+    /// more has the windows of a living room where it has an outside wall; a hall or a
+    /// corridor of this area or more one window of this width.
+    pub other_lit_from_m2: f64,
+    pub hall_lit_from_m2: f64,
+    pub hall_window_mm: i64,
     pub types: Vec<OpeningData>,
 }
 

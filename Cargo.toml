@@ -51,6 +51,9 @@ unsafe_code = "forbid"
 [profile.dev.package.sikkatu-plan]
 opt-level = 3
 
+[profile.dev.package.sikkatu-verify]
+opt-level = 3
+
 [profile.dev.package.sikkatu-geom]
 opt-level = 3
 

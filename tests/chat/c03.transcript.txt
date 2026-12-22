@@ -24,11 +24,11 @@ Sikkatu: I confirm the brief and build three variants of the plan.
 → brief.confirm: done, journal line 16.
 → plan.generate: done, journal line 17.
 Sikkatu: Here are the variants. Which one do we take?
-Variants of the plan (plan-045a592a586a):
-  c1: Footprint 11.4 × 10.8 m, storeys: 1, storey area 123.1 m²; doors: 6, windows: 9, roof: shed 12°; columns: 16; score 87.1 %. Best: neighbours as the brief asks; weakest: rooms entered from shared rooms.
-  c2: Footprint 11.4 × 11.1 m, storeys: 1, storey area 126.5 m²; doors: 6, windows: 7, roof: shed 12°; columns: 16; score 83.8 %. Best: neighbours as the brief asks; weakest: rooms entered from shared rooms.
-  c3: Footprint 11.1 × 11.1 m, storeys: 1, storey area 123.2 m²; doors: 6, windows: 8, roof: shed 12°; columns: 16; score 83.1 %. Best: neighbours as the brief asks; weakest: rooms entered from shared rooms.
-Sheet of the variants for SikkatuCAD — runs/plan-045a592a586a/variants.dxf in the project folder.
+Variants of the plan (plan-22e1f5a06a60):
+  c1: Footprint 11.1 × 11.1 m, storeys: 1, storey area 123.2 m²; doors: 6, windows: 8, roof: shed 12°; columns: 12; score 87.6 %. Best: neighbours as the brief asks; weakest: rooms entered from shared rooms.
+  c2: Footprint 11.1 × 11.1 m, storeys: 1, storey area 123.2 m²; doors: 6, windows: 9, roof: shed 12°; columns: 16; score 85.1 %. Best: neighbours as the brief asks; weakest: rooms entered from shared rooms.
+  c3: Footprint 11.4 × 10.8 m, storeys: 1, storey area 123.1 m²; doors: 6, windows: 9, roof: shed 12°; columns: 16; score 83.3 %. Best: neighbours as the brief asks; weakest: rooms entered from shared rooms.
+Sheet of the variants for SikkatuCAD — runs/plan-22e1f5a06a60/variants.dxf in the project folder.
 
 You: We take the first variant.
 Sikkatu: I take the first variant.

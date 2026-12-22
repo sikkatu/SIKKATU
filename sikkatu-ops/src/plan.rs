@@ -912,9 +912,8 @@ fn arch_swap_rooms(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Val
             return Err(unknown_id(op, path, id.as_str()));
         }
     }
-    let russian = sikkatu_plan::zoning::russian(model.arch.spaces.iter().map(|s| s.name.clone()));
     let before = model.clone();
-    let done = swap_rooms(model, &x.a, &x.b, russian).map_err(|e| edit_error(op, e))?;
+    let done = swap_rooms(model, &x.a, &x.b).map_err(|e| edit_error(op, e))?;
     plan_guard(op, &before, model)?;
     stamp(model, ctx.seq, op);
     let mut v =
@@ -998,9 +997,7 @@ fn arch_edit_batch(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Val
                         return Err(step(unknown_id(op, &at(path), id.as_str())));
                     }
                 }
-                let russian =
-                    sikkatu_plan::zoning::russian(model.arch.spaces.iter().map(|s| s.name.clone()));
-                swap_rooms(model, &a.a, &a.b, russian)
+                swap_rooms(model, &a.a, &a.b)
             }
         };
         match done {

@@ -38,6 +38,12 @@ pub fn central_meridian(zone: u8) -> f64 {
     f64::from(zone) * 6.0 - 183.0
 }
 
+/// The code of a zone of UTM on WGS84 in the register of coordinate systems (EPSG):
+/// 32601–32660 north of the equator, 32701–32760 south of it.
+pub fn epsg(zone: u8, south: bool) -> u32 {
+    (if south { 32_700 } else { 32_600 }) + u32::from(zone)
+}
+
 /// UTM of a point in its own zone; the hemisphere by the sign of the latitude.
 pub fn forward(lat_deg: f64, lon_deg: f64) -> Utm {
     forward_in(lat_deg, lon_deg, zone_of(lon_deg), lat_deg < 0.0)
@@ -117,6 +123,12 @@ mod tests {
         assert!(u.convergence_deg.abs() < 1e-9);
         let eq = forward(0.0, 99.0);
         assert!(eq.east_m == 500_000.0 && eq.north_m == 0.0, "{eq:?}");
+    }
+
+    #[test]
+    fn the_codes_of_the_zones() {
+        assert_eq!((epsg(47, false), epsg(47, true)), (32_647, 32_747));
+        assert_eq!((epsg(1, false), epsg(60, true)), (32_601, 32_760));
     }
 
     #[test]

@@ -77,6 +77,17 @@ fn texts() -> &'static Texts {
     sikkatu_model::lang::object(sikkatu_model::lang::TextFile::Texts, "brief_check", &T)
 }
 
+/// The words for a feature of the brief (`pool`), as the summary names it; the user's own
+/// for one the program has no name for (PR 3.16).
+fn feature_name(key: &str) -> String {
+    static T: sikkatu_model::lang::ByLang<BTreeMap<String, String>> =
+        sikkatu_model::lang::ByLang::new();
+    sikkatu_model::lang::object(sikkatu_model::lang::TextFile::Summary, "feature_names", &T)
+        .get(key)
+        .cloned()
+        .unwrap_or_else(|| key.to_string())
+}
+
 #[derive(Deserialize)]
 struct Texts {
     area: String,
@@ -991,12 +1002,12 @@ pub fn wishes(p: &Project) -> Vec<Wish> {
     }
     for f in &b.features {
         if let Some(q) = said(&f.source) {
-            out.push(unchecked("feature", q, f.value.clone()));
+            out.push(unchecked("feature", q, feature_name(&f.value)));
         }
     }
     for f in &b.refused_features {
         if let Some(q) = said(&f.source) {
-            out.push(unchecked("refused_feature", q, f.value.clone()));
+            out.push(unchecked("refused_feature", q, feature_name(&f.value)));
         }
     }
     if let Some(f) = &b.style {

@@ -159,7 +159,7 @@
           },
           "value": {
             "max": 20,
-            "min": 9,
+            "min": 8,
             "target": 12
           }
         },
@@ -365,7 +365,7 @@
         "source": "default"
       }
     ],
-    "summary_hash": "ab213a7a14dd62a84543718a99ea8017ede26d1935a1fb73030eb96f4caa1367",
+    "summary_hash": "748bb86274b056d2a51b5a648bb806b5dc16ae1769684e5052336ca27bfc18e0",
     "text": "Resumen del programa\nNiveles: 1.\nSuperficie de la casa: unos 150 m².\nTerreno: 12 × 25 m, restricciones de 2 m desde los linderos.\nEntrada: por el norte.\nCuartos (9): Recámara 1: 14 m², Recámara 2: 14 m², Baño 1: 4.5 m², Baño 2: 4.5 m², Sala: 22 m², Comedor: 12 m², Cocina: 12 m², Estudio: 10 m², Terraza: 12 m².\nBaño propio de una recámara: Baño 1 — Recámara 1, Baño 2 — Recámara 2.\nTecho: a dos aguas.\nDeseos: una alberca.\nSupuestos:\n— La restricción de la casa desde los linderos del terreno es de 2000 mm: no la indicaste, es el valor por omisión."
   }
 }

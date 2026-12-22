@@ -26,14 +26,16 @@ SikkatuCAD when he has them (then `cargo xtask sketch-golden --update` writes th
 plans and he reads the `changes` of each)
 Date: 2026-12-16
 
-- `p01.dxf`: a plot of 20 × 30 m, a house of 10.8 × 9 m on two storeys as SikkatuCAD
+- `p01.dxf`: a plot of 20 × 30 m, a house of 10.8 × 9.2 m on two storeys as SikkatuCAD
   writes it: Russian MTEXT captions with their kinds in XDATA `SKT` (`kind:<kind>`),
   rooms on `SKT_ROOM-1` and `SKT_ROOM-2` (a living room, a hall, a kitchen, a utility
   room, a guest bedroom and a bathroom below; a bedroom, an upstairs hall, an east
   bedroom, an upstairs bathroom, a store and a children's room above), 11 doors and 13
   windows as lines on the walls (`SKT_DOOR-N`, `SKT_WINDOW-N`), a stair of
-  2.1 × 3.05 m in the hall (`SKT_STAIR-1`).
-- `p01.plan.json`: its plan, `plan.from_sketch` with the tolerance of 200 mm: 30 changes,
+  2.1 × 2.95 m in the hall (`SKT_STAIR-1`). Drawn anew in PR 3.16 (with p04 and p05): the
+  north rooms 200 mm deeper, the stair at the north end and the three doors beside it
+  moved to its foot, so that a person walks to every room.
+- `p01.plan.json`: its plan, `plan.from_sketch` with the tolerance of 200 mm: 34 changes,
   the largest shift 155 mm (the stair set on the walls of the hall).
 - `p02.dxf`: one storey drawn in another CAD program: TEXT captions without kinds, the
   rooms by their inner faces with gaps of about 200 mm, a terrace along the south side,
@@ -42,7 +44,7 @@ Date: 2026-12-16
   entered) and the door from the living room to the terrace is the entrance.
 - `p03.dxf`: an L-shaped house in Spanish (Mexico): a living room, a kitchen, a carport
   of 3.3 m that stands out to the north, a corridor, two bedrooms and a bathroom.
-- `p03.plan.json`: 20 changes, the largest shift 15 mm; the roof follows the outline.
+- `p03.plan.json`: 21 changes, the largest shift 15 mm; the roof follows the outline.
 - `p04.dxf`: p01 with the east side of the living room at 9670 mm and that of the bedroom
   above at 9930 mm: the sides of one line spread over 600 mm, `sketch-shift-over` with
   the ids, `need_mm` and three ways out (move the farthest side, part the walls, a wider

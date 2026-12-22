@@ -1,12 +1,12 @@
 {
   "note": "The texts of data/plan_texts_en.json in Chinese (Simplified, China) (PR 3.17, second part): the same keys and placeholders.",
-  "the_street": "街道",
+  "the_street": "室外",
   "wall_low": "在端点 ({x}, {y}) 为 {got} 毫米，低于该层的 {want} 毫米",
   "wall_high": "在端点 ({x}, {y}) 为 {got} 毫米，高于该层的 {want} 毫米",
   "wall_high_roof": "在端点 ({x}, {y}) 为 {got} 毫米，高于 {want} 毫米处的屋顶底面",
   "roof_bare": "顶层有 {area} 平方米不在屋顶之下",
   "roof_bare_at": "顶层的角点 ({x}, {y}) 不在屋顶之下",
-  "roof_low": "在点 ({x}, {y}) 屋顶底面标高为 {z} 毫米，低于墙顶的 {top} 毫米",
+  "roof_low": "在点 ({x}, {y}) 屋顶底面标高为 {z} 毫米，低于墙顶标高（{top} 毫米）",
   "overlap": "{area} 平方米",
   "gap_hole": "{level} 层有 {area} 平方米",
   "gap_pieces": "{level} 层分成了 {n} 块",
@@ -30,6 +30,7 @@
   "unreachable": "从入口没有门、通道或楼梯通向它",
   "unreachable_no_entry": "房屋没有入口：底层既没有通向室外的门，也没有开敞的一侧",
   "unreachable_through": "只能穿过{via}，而只允许穿过门厅、走廊、客厅、餐厅、楼梯、露台和车棚；卧室自带卫生间可从该卧室进入，储藏室可从厨房或卧室进入，洗衣房可从厨房进入",
+  "unreachable_blocked": "有路线通向它，但人走不过去：门前、楼梯两端和通道处都需要至少 {mm} 毫米宽的空地",
   "stair": "{what}（{n} 级踏步，踏步高 {riser} 毫米，踏面宽 {tread} 毫米）",
   "stair_reasons": {
     "levels": "楼梯的楼层不是自下而上",
@@ -46,8 +47,9 @@
   "stale": "平面应用之后需求或地块发生了变化：平面依据的内容",
   "custom_window": "窗 {w} × {h}，定制",
   "hall_name": "门厅",
+  "hall_up_name": "过厅",
   "stair_name": "楼梯",
-  "level_name": "{n} 层",
+  "level_name": "第 {n} 层",
   "wall_external": "外墙 {t}",
   "wall_internal": "隔墙 {t}",
   "masonry": "砌体",
@@ -128,6 +130,7 @@
     "area": "{area} 平方米",
     "rate": "业主评分（1–5）：____",
     "sketch_title": "草图 {name} 生成的平面：红色虚线为草图，实线为生成的平面；修正：{count}",
-    "changes": "修正："
+    "changes": "修正：",
+    "open_above": "挑空"
   }
 }

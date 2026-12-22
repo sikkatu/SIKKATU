@@ -2883,17 +2883,18 @@
         "kind": "u_shape",
         "rect": {
           "min": [
-            6700,
-            12400
+            8000,
+            11620
           ],
           "max": [
-            9800,
+            10100,
             14700
           ]
         },
         "risers": 18,
         "tread_mm": 260,
         "width_mm": 1000,
+        "start": "y_min",
         "origin": {
           "op": 1,
           "rule": "external"

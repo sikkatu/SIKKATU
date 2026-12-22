@@ -356,7 +356,7 @@ fn a_sketch_beyond_the_tolerance_is_refused_with_its_ways_out() {
     match from_sketch(&project(&s), &s, TOL) {
         Err(SketchFailure::Refused(i)) => {
             assert_eq!(i.data.as_ref().unwrap()["reason"], "angle");
-            assert!(i.message.contains("7,1"), "{}", i.message);
+            assert!(i.message.contains("7.1"), "{}", i.message);
         }
         other => panic!("{other:?}"),
     }

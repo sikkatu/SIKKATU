@@ -52,6 +52,8 @@ const EXPLAIN_H: f64 = 220.0;
 /// How far the axes run past the outline, and the radius of their marks.
 const AXIS_OUT: f64 = 1200.0;
 const AXIS_MARK: f64 = 350.0;
+/// The part of an axis that bends to a mark moved aside.
+const AXIS_BEND: f64 = 350.0;
 /// The mark of a column of the light frame.
 const COLUMN: f64 = 200.0;
 
@@ -464,6 +466,96 @@ fn over(s: &mut Sheet, o: &OverlayStorey, at: &dyn Fn([f64; 2]) -> [f64; 2]) {
     }
 }
 
+/// The places of the marks of the axes at `pos` (in order), at least `gap` apart and as
+/// near their axes as that lets them.
+fn spread(pos: &[f64], gap: f64) -> Vec<f64> {
+    // Marks that touch stand together, their middle over the middle of their axes.
+    let mut groups: Vec<(f64, usize)> = Vec::new();
+    for (i, p) in pos.iter().enumerate() {
+        let mut g = (p - i as f64 * gap, 1usize);
+        while let Some(&(m, n)) = groups.last() {
+            if m <= g.0 {
+                break;
+            }
+            groups.pop();
+            g = (
+                (m * n as f64 + g.0 * g.1 as f64) / (n + g.1) as f64,
+                n + g.1,
+            );
+        }
+        groups.push(g);
+    }
+    groups
+        .iter()
+        .flat_map(|&(m, n)| std::iter::repeat_n(m, n))
+        .enumerate()
+        .map(|(i, m)| m + i as f64 * gap)
+        .collect()
+}
+
+/// The least side of an opening in the floor of a storey the sheet names, mm: less is the
+/// thickness of the walls between its rooms.
+const OPEN_SIDE: i64 = 1000;
+
+/// The largest rectangle of storey `l` over rooms of the storeys below that no room of its
+/// own covers: the opening over a room two storeys high.
+fn open_above(v: &Variant, l: &Level) -> Option<[i64; 4]> {
+    let below = v
+        .levels
+        .iter()
+        .filter(|x| x.elevation_mm < l.elevation_mm)
+        .max_by_key(|x| x.elevation_mm)?;
+    let rects = |id: &sikkatu_model::LvlId| -> Vec<&sikkatu_model::Space> {
+        v.arch.spaces.iter().filter(|s| &s.level == id).collect()
+    };
+    let (own, under) = (rects(&l.id), rects(&below.id));
+    let lines = |x: bool| -> Vec<i64> {
+        let mut c: Vec<i64> = own
+            .iter()
+            .chain(&under)
+            .flat_map(|s| &s.contour)
+            .map(|q| if x { q.0 .0 } else { q.1 .0 })
+            .collect();
+        c.sort_unstable();
+        c.dedup();
+        c
+    };
+    let (xs, ys) = (lines(true), lines(false));
+    let holds = |s: &sikkatu_model::Space, x: i64, y: i64| -> bool {
+        // Doubled, so a middle is a whole number: a point beside no corner.
+        let c = &s.contour;
+        (0..c.len()).fold(false, |on, i| {
+            let (a, b) = (&c[i], &c[(i + 1) % c.len()]);
+            let (ay, by) = (2 * a.1 .0, 2 * b.1 .0);
+            on != ((ay > y) != (by > y) && 2 * a.0 .0 > x)
+        })
+    };
+    let open = |i: usize, j: usize| -> bool {
+        let (x, y) = (xs[i] + xs[i + 1], ys[j] + ys[j + 1]);
+        under.iter().any(|s| holds(s, x, y)) && !own.iter().any(|s| holds(s, x, y))
+    };
+    let mut best: Option<(i64, [i64; 4])> = None;
+    for i in 0..xs.len().saturating_sub(1) {
+        for j in 0..ys.len().saturating_sub(1) {
+            // The widest run of open cells of each height from this corner.
+            let mut wide = xs.len() - 1;
+            for jj in j..ys.len() - 1 {
+                let run = (i..wide).take_while(|&k| open(k, jj)).count();
+                wide = i + run;
+                if run == 0 {
+                    break;
+                }
+                let r = [xs[i], ys[j], xs[wide], ys[jj + 1]];
+                let (w, d) = (r[2] - r[0], r[3] - r[1]);
+                if w.min(d) >= OPEN_SIDE && best.is_none_or(|(a, _)| w * d > a) {
+                    best = Some((w * d, r));
+                }
+            }
+        }
+    }
+    best.map(|(_, r)| r)
+}
+
 /// One storey of a variant, placed by `at`.
 fn storey(
     s: &mut Sheet,
@@ -476,25 +568,40 @@ fn storey(
 ) {
     let f = &v.c["footprint"];
     let (x0, y0, x1, y1) = (num(&f[0]), num(&f[1]), num(&f[2]), num(&f[3]));
-    // Axes with their marks.
-    for g in &v.grid {
-        let pos = g.pos_mm.0 as f64;
-        let (a, b) = if g.dir == sikkatu_model::GridDir::X {
-            ([pos, y0 - AXIS_OUT + AXIS_MARK], [pos, y1])
-        } else {
-            ([x0 - AXIS_OUT + AXIS_MARK, pos], [x1, pos])
-        };
-        s.line(at(a), at(b), "AXIS");
-        let m = if g.dir == sikkatu_model::GridDir::X {
-            [pos, y0 - AXIS_OUT]
-        } else {
-            [x0 - AXIS_OUT, pos]
-        };
-        s.circle(at(m), AXIS_MARK, "AXIS");
-        s.mtext(&g.label, at(m), 300.0, None, "AXIS");
+    // Axes with their marks: marks that would cover each other move apart, the line of
+    // the axis bent to its mark (PR 3.16).
+    for dir in [sikkatu_model::GridDir::X, sikkatu_model::GridDir::Y] {
+        let mut axes: Vec<&GridAxis> = v.grid.iter().filter(|g| g.dir == dir).collect();
+        axes.sort_by_key(|g| g.pos_mm.0);
+        let pos: Vec<f64> = axes.iter().map(|g| g.pos_mm.0 as f64).collect();
+        for ((g, pos), m) in axes.iter().zip(&pos).zip(spread(&pos, 2.1 * AXIS_MARK)) {
+            // Along the axis from its mark; across it the place of the axis or the mark.
+            let pt = |along: f64, across: f64| {
+                if dir == sikkatu_model::GridDir::X {
+                    [across, y0 - AXIS_OUT + along]
+                } else {
+                    [x0 - AXIS_OUT + along, across]
+                }
+            };
+            let far = if dir == sikkatu_model::GridDir::X {
+                [*pos, y1]
+            } else {
+                [x1, *pos]
+            };
+            let bend = pt(AXIS_MARK + AXIS_BEND, *pos);
+            s.line(at(pt(AXIS_MARK, m)), at(bend), "AXIS");
+            s.line(at(bend), at(far), "AXIS");
+            s.circle(at(pt(0.0, m)), AXIS_MARK, "AXIS");
+            s.mtext(&g.label, at(pt(0.0, m)), 300.0, None, "AXIS");
+        }
     }
     // Rooms: name and area.
-    for sp in v.arch.spaces.iter().filter(|x| x.level == l.id) {
+    // The room of a stair needs no name over its treads.
+    let bare = |x: &sikkatu_model::Space| {
+        x.kind == sikkatu_model::RoomKind::Stair
+            && (v.arch.stairs.iter()).any(|st| st.from == l.id || st.to == l.id)
+    };
+    for sp in (v.arch.spaces.iter()).filter(|x| x.level == l.id && !bare(x)) {
         let xs = sp.contour.iter().map(|p| p.0 .0 as f64);
         let ys = sp.contour.iter().map(|p| p.1 .0 as f64);
         let (lx, hx) = (
@@ -516,6 +623,21 @@ fn storey(
         s.mtext(
             &format!("{}\\P{area}", lines.join("\\P")),
             at([(lx + hx) / 2.0, (ly + hy) / 2.0]),
+            height,
+            None,
+            "ROOM",
+        );
+    }
+    // The opening over a room two storeys high has no room of its storey: its name and a
+    // cross in it (PR 3.16).
+    if let Some(r) = open_above(v, l) {
+        let (x0, y0, x1, y1) = (r[0] as f64, r[1] as f64, r[2] as f64, r[3] as f64);
+        s.line(at([x0, y0]), at([x1, y1]), "ROOM");
+        s.line(at([x0, y1]), at([x1, y0]), "ROOM");
+        let (lines, height) = room_label(&word("open_above"), x1 - x0 - ROOM_LABEL_MARGIN);
+        s.mtext(
+            &lines.join("\\P"),
+            at([(x0 + x1) / 2.0, y0 + (y1 - y0) / 4.0]),
             height,
             None,
             "ROOM",
@@ -812,6 +934,63 @@ mod tests {
         let (lines, h) = room_label("Storeroom", 1000.0);
         assert_eq!(lines, ["Storeroom"]);
         assert!((ROOM_LABEL_MIN..ROOM_LABEL_HEIGHT).contains(&h), "{h}");
+    }
+
+    /// Marks of axes too near each other move apart evenly over the middle of their axes;
+    /// the others stay where their axes are (PR 3.16).
+    #[test]
+    fn the_marks_of_close_axes_move_apart() {
+        assert_eq!(
+            spread(&[0.0, 5000.0, 5100.0, 9000.0], 1000.0),
+            [0.0, 4550.0, 5550.0, 9000.0]
+        );
+        // The pair pushes a third one that comes to touch it.
+        let m = spread(&[0.0, 200.0, 900.0], 1000.0);
+        assert!(m.windows(2).all(|w| w[1] - w[0] >= 1000.0 - 1e-9), "{m:?}");
+        assert!((m.iter().sum::<f64>() - 1100.0).abs() < 1e-6, "{m:?}");
+        assert!(spread(&[], 1000.0).is_empty());
+    }
+
+    /// The floor no room of the upper storey covers is named and crossed out: a room taken
+    /// away from the upper storey of b02 leaves its place open (PR 3.16).
+    #[test]
+    fn the_opening_over_a_high_room_is_found() {
+        let path =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/plans/b02.seed1.json");
+        let run: Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+        let c = &run["candidates"][0];
+        let mut v = Variant::new(c).unwrap();
+        let up = v
+            .levels
+            .iter()
+            .max_by_key(|l| l.elevation_mm)
+            .unwrap()
+            .clone();
+        assert_eq!(open_above(&v, &up), None);
+        let at = v
+            .arch
+            .spaces
+            .iter()
+            .position(|s| s.level == up.id && s.kind == sikkatu_model::RoomKind::Bedroom)
+            .unwrap();
+        let room = v.arch.spaces.remove(at);
+        let xs: Vec<i64> = room.contour.iter().map(|q| q.0 .0).collect();
+        let ys: Vec<i64> = room.contour.iter().map(|q| q.1 .0).collect();
+        let want = [
+            *xs.iter().min().unwrap(),
+            *ys.iter().min().unwrap(),
+            *xs.iter().max().unwrap(),
+            *ys.iter().max().unwrap(),
+        ];
+        assert_eq!(open_above(&v, &up), Some(want));
+        // Nothing is open over the lowest storey.
+        let low = v
+            .levels
+            .iter()
+            .min_by_key(|l| l.elevation_mm)
+            .unwrap()
+            .clone();
+        assert_eq!(open_above(&v, &low), None);
     }
 
     /// The group codes and values of a DXF in text.

@@ -561,8 +561,8 @@ const CODES: [(&str, u16, i32, u32); 23] = [
     ("internal", 500, 70, 2),
 ];
 
-/// A code of a phase still open is required once the operation that gives it is in the
-/// registry (a closed phase requires all of its codes).
+/// A code one operation gives is required once that operation is in the registry; every
+/// other code of a closed phase is required.
 const GIVERS: [(&str, &str); 5] = [
     ("ops-replay-mismatch", "ops.replay"),
     ("summary-stale", "brief.confirm"),
@@ -817,7 +817,7 @@ fn every_call_code_has_mapping() {
     for (name, _, _, phase) in CODES {
         let giver = GIVERS.iter().find(|g| g.0 == name).map(|g| g.1);
         let required = match giver {
-            Some(op) if phase > PHASE => reg.get(op).is_some(),
+            Some(op) => reg.get(op).is_some(),
             _ => phase <= reg.ops().iter().map(|o| o.phase).max().unwrap(),
         };
         if required {

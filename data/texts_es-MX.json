@@ -310,7 +310,7 @@
     "stair": "Escalera {id}: el rectángulo {from} → {to} mm — {reason}.",
     "door": "Puerta",
     "window": "Ventana",
-    "outside": "la calle",
+    "outside": "el exterior",
     "explain": "Plano a partir del croquis: desplante de {w} × {d} m, niveles: {levels}, cuartos: {rooms}; puertas: {doors}, ventanas: {windows}, {roof}; columnas: {columns}. Correcciones: {changes}, el mayor movimiento de un muro {max} mm.",
     "roof_outline": "El techo sobre un desplante en L es plano; los techos inclinados sobre un desplante así llegan con el PR 5.7.",
     "shift_line": "los lados de los cuartos {rooms} a lo largo del eje {axis} están dibujados de {from} a {to} mm (una dispersión de {span} mm), y la retícula no tiene ninguna línea a menos de {tol} mm de todos ellos",

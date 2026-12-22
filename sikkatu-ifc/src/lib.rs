@@ -6,8 +6,11 @@
 //! the property set `SKT_Element`, the common property set of its class, its material
 //! (a layer set for a wall, a profile set for a column, a beam or a pile). The table
 //! "element -> class" is [`ifc_map`]; the body of a wall stops at the columns and under
-//! the beam or slab above it ([`extent`]). Bars arrive with phase 5, quantities with the
-//! schedules; the analysis model is not written.
+//! the beam or slab above it, walls share the corners where they meet, a room is the
+//! space between the faces of its walls and carries its net area ([`extent`], PR 3.16).
+//! True north and, for a plot with a place on the map, the conversion to UTM go with the
+//! project. Bars arrive with phase 5, the other quantities with the schedules; the
+//! analysis model is not written.
 //!
 //! [`expected`] and [`read_census`] count products per class and their `GlobalId`s,
 //! the model's and the file's: the release check `ifc-roundtrip-mismatch` holds one

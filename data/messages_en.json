@@ -190,7 +190,11 @@
     },
     "room-unreachable": {
       "message": "Room {ids} cannot be reached from the entrance: {detail}.",
-      "hint": "Add a door or a passage from the hall, a corridor, the living room or the stair."
+      "hint": "Add a door or a passage from the hall, a corridor, the living room or the stair; keep the floor in front of doors and at the ends of a stair free."
+    },
+    "room-from-outside": {
+      "message": "Room {ids} can only be entered from outdoors: there is no way into it from inside the house.",
+      "hint": "Add a door from the hall, a corridor or the living room, unless it is meant so."
     },
     "wall-off-grid": {
       "message": "The axis of wall {ids} does not lie on a grid axis: {detail}.",
@@ -712,7 +716,7 @@
     "confirm-no-terminal": "the user must confirm in a terminal, and the call has no terminal",
     "confirm-declined": "the user did not confirm the operation",
     "gate-policy": "the file inputs/local/gates.json forbids the operation",
-    "gates-json-invalid": "the file inputs/local/gates.json did not parse, and while it is wrong the gates are closed",
+    "gates-json-invalid": "the file inputs/local/gates.json did not parse, and until it is right the gates let no operation through",
     "snapshot-missing": "snapshots/ has no snapshot {seq}",
     "snapshot-invalid": "snapshot {seq} does not read as a model",
     "delete-foreign-files": "the project directory has files that are not its own ({entries}); move them yourself",
@@ -876,7 +880,7 @@
     "status_stale": "Out of date: {list}.",
     "status_runs": "Variants of the plan for the brief as it is: {list}.",
     "status_open": "The gates of the checks let through: {list}.",
-    "status_closed": "Closed: {op} ({codes}).",
+    "status_closed": "The gates do not let through: {op} ({codes}).",
     "list_line": "  {name} — {title}, {stage}, changed {updated_at}",
     "list_bad": "  {name} — project.json does not read",
     "list_empty": "There are no projects in {dir}.",

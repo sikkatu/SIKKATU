@@ -266,10 +266,15 @@ pub fn criteria(
     );
     // zoning: on the ground storey.
     let mut zone = Vec::new();
-    let entry_ok = if ctx0.entry_ok(&lay.levels[0]) {
-        1.0
-    } else {
-        0.0
+    // One comes in at the entrance: into the hall when the storey has one, else into a
+    // common room; past the hall into a common room is half of it (PR 3.16).
+    let entry_ok = match (
+        ctx0.entry_ok(&lay.levels[0]),
+        ctx0.hall_at_entry(&lay.levels[0]),
+    ) {
+        (true, true) => 1.0,
+        (true, false) => 0.5,
+        _ => 0.0,
     };
     for &(i, r) in &lay.levels[0] {
         let far = ctx0.from_entry(&r);

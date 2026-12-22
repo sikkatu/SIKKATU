@@ -27,12 +27,12 @@
     },
     "b06": {
       "accepted": 1.0,
-      "facts": 0.8695652173913043,
+      "facts": 1.0,
       "missing": 1.0
     },
     "b07": {
       "accepted": 1.0,
-      "facts": 0.9738562091503269,
+      "facts": 0.9967637540453075,
       "missing": 1.0
     },
     "b08": {
@@ -42,12 +42,104 @@
     },
     "b09": {
       "accepted": 1.0,
-      "facts": 0.92601798760078,
+      "facts": 1.0,
       "missing": 1.0
     },
     "b10": {
       "accepted": 1.0,
       "facts": 1.0,
+      "missing": 1.0
+    },
+    "b20": {
+      "accepted": 1.0,
+      "facts": 0.9592020592020593,
+      "missing": 1.0
+    },
+    "b21": {
+      "accepted": 1.0,
+      "facts": 0.9967320261437909,
+      "missing": 1.0
+    },
+    "b22": {
+      "accepted": 1.0,
+      "facts": 1.0,
+      "missing": 1.0
+    },
+    "b23": {
+      "accepted": 1.0,
+      "facts": 0.9252336448598131,
+      "missing": 1.0
+    },
+    "b24": {
+      "accepted": 1.0,
+      "facts": 1.0,
+      "missing": 1.0
+    },
+    "b25": {
+      "accepted": 1.0,
+      "facts": 1.0,
+      "missing": 1.0
+    },
+    "b26": {
+      "accepted": 1.0,
+      "facts": 1.0,
+      "missing": 1.0
+    },
+    "b27": {
+      "accepted": 1.0,
+      "facts": 1.0,
+      "missing": 1.0
+    },
+    "b28": {
+      "accepted": 1.0,
+      "facts": 1.0,
+      "missing": 1.0
+    },
+    "b29": {
+      "accepted": 1.0,
+      "facts": 1.0,
+      "missing": 1.0
+    },
+    "b30": {
+      "accepted": 1.0,
+      "facts": 1.0,
+      "missing": 1.0
+    },
+    "b31": {
+      "accepted": 1.0,
+      "facts": 1.0,
+      "missing": 1.0
+    }
+  },
+  "languages": {
+    "en": {
+      "accepted": 1.0,
+      "briefs": 3.0,
+      "facts": 0.9989106753812637,
+      "missing": 1.0
+    },
+    "es-MX": {
+      "accepted": 1.0,
+      "briefs": 3.0,
+      "facts": 1.0,
+      "missing": 1.0
+    },
+    "ru": {
+      "accepted": 1.0,
+      "briefs": 10.0,
+      "facts": 0.9955965813247367,
+      "missing": 1.0
+    },
+    "th": {
+      "accepted": 1.0,
+      "briefs": 3.0,
+      "facts": 1.0,
+      "missing": 1.0
+    },
+    "zh-CN": {
+      "accepted": 1.0,
+      "briefs": 3.0,
+      "facts": 0.9750778816199377,
       "missing": 1.0
     }
   },
@@ -56,7 +148,7 @@
   "runs": 3,
   "totals": {
     "accepted": 1.0,
-    "facts": 0.9769439414142411,
+    "facts": 0.9944514311023169,
     "missing": 1.0
   }
 }

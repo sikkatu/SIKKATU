@@ -18,9 +18,9 @@ use ifc::occurrence::{create, OccurrenceDraft};
 use ifc::schema::Schema;
 use ifc::{Codec, EntityBuilder, EntityId, Model, StepCodec, Transaction, Value};
 use sikkatu_model::{
-    catalog, Column, Footing, FootingKind, GrdId, Jamb, Level, LvlId, MatId, Node, Opening,
-    OpeningKind, OpeningType, Operation, Origin, Pile, Project, Roof, SecId, Slab, Space, Stair,
-    StairHand, StairKind, StairStart, SwingSide, Wall, WtpId, Xy,
+    catalog, Column, Footing, FootingKind, GrdId, Hemisphere, Jamb, Level, LvlId, MatId, Node,
+    Opening, OpeningKind, OpeningType, Operation, Origin, Pile, Project, Roof, SecId, Slab, Space,
+    Stair, StairHand, StairKind, StairStart, SwingSide, Wall, WtpId, Xy,
 };
 
 use crate::ifc_map::{self as map, by_number, guid, CommonSet, Prop};
@@ -656,6 +656,49 @@ impl<'p> Writer<'p> {
         );
     }
 
+    /// The place of the project on the map, when the plot has one (`site.utm_origin`):
+    /// the origin in metres of its zone of UTM, the axes of the project along the grid
+    /// (`geology.import` places boreholes by the same rule), millimetres to metres. The
+    /// heights of the project are from its own 0.000: no height system is named.
+    fn map_conversion(&mut self, model_ctx: EntityId) {
+        let Some(o) = self.p.site.utm_origin.as_ref().map(|o| &o.value) else {
+            return;
+        };
+        let south = o.hemisphere == Hemisphere::S;
+        let zone = format!("{}{}", o.zone, if south { "S" } else { "N" });
+        let metre = self.ent(
+            "IfcSIUnit",
+            vec![("UnitType", en("LENGTHUNIT")), ("Name", en("METRE"))],
+        );
+        let crs = self.ent(
+            "IfcProjectedCRS",
+            vec![
+                (
+                    "Name",
+                    t(&format!("EPSG:{}", sikkatu_geom::utm::epsg(o.zone, south))),
+                ),
+                ("Description", t(&format!("WGS 84 / UTM zone {zone}"))),
+                ("GeodeticDatum", t("WGS84")),
+                ("MapProjection", t("UTM")),
+                ("MapZone", t(&zone)),
+                ("MapUnit", r(metre)),
+            ],
+        );
+        self.ent(
+            "IfcMapConversion",
+            vec![
+                ("SourceCRS", r(model_ctx)),
+                ("TargetCRS", r(crs)),
+                ("Eastings", f(o.east_mm as f64 / 1000.0)),
+                ("Northings", f(o.north_mm as f64 / 1000.0)),
+                ("OrthogonalHeight", f(0.0)),
+                ("XAxisAbscissa", f(1.0)),
+                ("XAxisOrdinate", f(0.0)),
+                ("Scale", f(0.001)),
+            ],
+        );
+    }
+
     fn project(&mut self) {
         let p = self.p;
         let length = self.ent(
@@ -682,15 +725,23 @@ impl<'p> Writer<'p> {
             "IfcUnitAssignment",
             vec![("Units", refs(&[length, area, volume, angle]))],
         );
-        let model_ctx = self.ent(
-            "IfcGeometricRepresentationContext",
-            vec![
-                ("ContextType", t("Model")),
-                ("CoordinateSpaceDimension", Value::Integer(3)),
-                ("Precision", f(1e-5)),
-                ("WorldCoordinateSystem", r(self.ident)),
-            ],
-        );
+        let mut ctx = vec![
+            ("ContextType", t("Model")),
+            ("CoordinateSpaceDimension", Value::Integer(3)),
+            ("Precision", f(1e-5)),
+            ("WorldCoordinateSystem", r(self.ident)),
+        ];
+        // True north against the Y axis of the project, when the project says where it is.
+        if let Some(a) = &p.site.north_angle_deg {
+            let (x, y) = sikkatu_geom::from_north(a.value.0);
+            let north = self.ent(
+                "IfcDirection",
+                vec![("DirectionRatios", Value::List(vec![f(x), f(y)]))],
+            );
+            ctx.push(("TrueNorth", r(north)));
+        }
+        let model_ctx = self.ent("IfcGeometricRepresentationContext", ctx);
+        self.map_conversion(model_ctx);
         self.body_ctx = self.ent(
             "IfcGeometricRepresentationSubContext",
             vec![
@@ -886,10 +937,18 @@ impl<'p> Writer<'p> {
             return;
         };
         let place = self.place(Some(pl), [0.0; 3], None, None);
-        let outline: Vec<[f64; 2]> = s.contour.iter().map(xy).collect();
-        let profile = self.outline(&outline, &[]);
-        let solid = self.extrude(profile, mm(level.height_mm.0), None);
-        let body = self.body(&[solid]);
+        // The room between the faces of its walls; its contour in the model runs along
+        // their axes.
+        let mut solids = Vec::new();
+        for (outer, holes) in crate::extent::free_floor(self.p, s) {
+            let ring = |c: &[(i64, i64)]| -> Vec<[f64; 2]> {
+                c.iter().map(|&(x, y)| [mm(x), mm(y)]).collect()
+            };
+            let holes: Vec<Vec<[f64; 2]>> = holes.iter().map(|h| ring(h)).collect();
+            let profile = self.outline(&ring(&outer), &holes);
+            solids.push(self.extrude(profile, mm(level.height_mm.0), None));
+        }
+        let body = self.body(&solids);
         let e = self.ent(
             "IfcSpace",
             vec![
@@ -909,6 +968,30 @@ impl<'p> Writer<'p> {
                 vec![("IsExternal", Prop::Bool(map::space_external(s.kind)))],
             ),
             e,
+        );
+        // The net area of the room as the model gives it.
+        let area = self.ent(
+            "IfcQuantityArea",
+            vec![
+                ("Name", t("NetFloorArea")),
+                ("AreaValue", f(s.net_area_m2.0)),
+            ],
+        );
+        let set = self.ent(
+            "IfcElementQuantity",
+            vec![
+                ("GlobalId", t(&self.gid(&["quantities", s.id.as_str()]))),
+                ("Name", t("Qto_SpaceBaseQuantities")),
+                ("Quantities", refs(&[area])),
+            ],
+        );
+        self.ent(
+            "IfcRelDefinesByProperties",
+            vec![
+                ("GlobalId", t(&self.gid(&["measures", s.id.as_str()]))),
+                ("RelatedObjects", refs(&[e])),
+                ("RelatingPropertyDefinition", r(set)),
+            ],
         );
         if let Some(st) = self.storeys.get_mut(s.level.as_str()) {
             st.spaces.push(e);

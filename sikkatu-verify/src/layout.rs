@@ -190,10 +190,10 @@ pub fn wall_cover(walls: &[&Wall], along_x: bool, pos: i64) -> Vec<(i64, i64)> {
         .collect()
 }
 
-/// The longest stretch two rooms of one storey share with no wall on it: they face each
-/// other across one line and nothing stands between them there.
-pub fn open_between(a: &Space, b: &Space, walls: &[&Wall]) -> i64 {
-    let mut best = 0;
+/// The stretches two rooms of one storey share with no wall on them, each as a side of
+/// `a`: the rooms face each other across one line and nothing stands between them there.
+pub fn open_stretches(a: &Space, b: &Space, walls: &[&Wall]) -> Vec<RoomSide> {
+    let mut out = Vec::new();
     for sa in room_sides(&a.contour) {
         for sb in room_sides(&b.contour) {
             if sa.along_x != sb.along_x || sa.pos != sb.pos || sa.inside_high == sb.inside_high {
@@ -205,17 +205,26 @@ pub fn open_between(a: &Space, b: &Space, walls: &[&Wall]) -> i64 {
             }
             let cover = wall_cover(walls, sa.along_x, sa.pos);
             for (x, y) in uncovered(lo, hi, &cover) {
-                best = best.max(y - x);
+                out.push(RoomSide { lo: x, hi: y, ..sa });
             }
         }
     }
-    best
+    out
 }
 
-/// The longest stretch of a side of `s` that faces no room of its storey and has no
-/// wall: open to the outside.
-pub fn open_to_outside(s: &Space, others: &[&Space], walls: &[&Wall]) -> i64 {
-    let mut best = 0;
+/// The longest of [`open_stretches`].
+pub fn open_between(a: &Space, b: &Space, walls: &[&Wall]) -> i64 {
+    longest(&open_stretches(a, b, walls))
+}
+
+fn longest(v: &[RoomSide]) -> i64 {
+    v.iter().map(|s| s.hi - s.lo).max().unwrap_or(0)
+}
+
+/// The stretches of the sides of `s` that face no room of its storey and have no wall:
+/// open to the outside.
+pub fn outside_stretches(s: &Space, others: &[&Space], walls: &[&Wall]) -> Vec<RoomSide> {
+    let mut out = Vec::new();
     for side in room_sides(&s.contour) {
         let mut cover = wall_cover(walls, side.along_x, side.pos);
         for o in others {
@@ -229,10 +238,19 @@ pub fn open_to_outside(s: &Space, others: &[&Space], walls: &[&Wall]) -> i64 {
             }
         }
         for (x, y) in uncovered(side.lo, side.hi, &cover) {
-            best = best.max(y - x);
+            out.push(RoomSide {
+                lo: x,
+                hi: y,
+                ..side
+            });
         }
     }
-    best
+    out
+}
+
+/// The longest of [`outside_stretches`].
+pub fn open_to_outside(s: &Space, others: &[&Space], walls: &[&Wall]) -> i64 {
+    longest(&outside_stretches(s, others, walls))
 }
 
 /// Whether `(x, y)` lies inside the orthogonal contour or on it.

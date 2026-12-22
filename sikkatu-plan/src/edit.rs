@@ -967,7 +967,8 @@ pub fn resize_room(
 /// drawn anew from the rooms (a bedroom that comes to the stair gets the wall a hall did
 /// not have, PR 3.14), and the doors and windows of those storeys are placed anew by the
 /// rules of the generator (step 6).
-pub fn swap_rooms(p: &mut Project, a: &SpcId, b: &SpcId, russian: bool) -> Result<Done, EditError> {
+pub fn swap_rooms(p: &mut Project, a: &SpcId, b: &SpcId) -> Result<Done, EditError> {
+    let _lang = sikkatu_model::lang::Scope::enter(crate::zoning::lang_of(p));
     if a == b {
         return Err(err("/b", "same-room"));
     }
@@ -1021,7 +1022,7 @@ pub fn swap_rooms(p: &mut Project, a: &SpcId, b: &SpcId, russian: bool) -> Resul
         .filter(|w| levels.contains(&w.level))
         .map(|w| w.id.clone())
         .collect();
-    let placed = crate::openings::place(p, russian);
+    let placed = crate::openings::place(p);
     let mut types: BTreeMap<sikkatu_model::OtpId, sikkatu_model::OtpId> = BTreeMap::new();
     for o in placed.openings.into_iter().filter(|o| on.contains(&o.host)) {
         let t = placed

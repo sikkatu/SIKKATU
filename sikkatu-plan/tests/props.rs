@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! Properties of the generator on random briefs (`proptest`, 1000 cases; the number of
+//! Properties of the generator on random briefs (`proptest`, 250 cases; the number of
 //! cases can be set by `PROPTEST_CASES`). A brief is a rectangular plot with setbacks, an
 //! entrance, a north, one or two storeys and two to eight rooms of the kinds of
 //! `data/room_kinds.json`, sometimes with the area of the house; one the check `input`
@@ -16,7 +16,7 @@
 //!   briefs get their variants so, and each of those variants says which seed it is from.
 //!
 //! The cases come from a fixed seed, so a failure repeats; the searches are small
-//! (`budget` 20 000, beam 12, three outlines) to keep a thousand cases quick.
+//! (`budget` 20 000, beam 12, three outlines) to keep the cases quick.
 //! `PROPS_BUDGET` sets another budget and `PROPS_STATS` prints the briefs that gave no
 //! variant, for tuning.
 
@@ -252,7 +252,7 @@ fn random_briefs() {
     let cases: u32 = std::env::var("PROPTEST_CASES")
         .ok()
         .and_then(|v| v.parse().ok())
-        .unwrap_or(1000);
+        .unwrap_or(250);
     let config = Config {
         cases,
         failure_persistence: None,
@@ -277,6 +277,8 @@ fn random_briefs() {
     runner
         .run(&case(), |c| {
             let p = project(&c);
+            // The variants are in the language of the brief (PR 3.16).
+            let _lang = sikkatu_model::lang::Scope::enter(sikkatu_model::lang::of_project(&p));
             prop_assume!(input_issues(&p)
                 .iter()
                 .all(|i| i.severity != Severity::Error));

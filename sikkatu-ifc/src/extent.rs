@@ -7,6 +7,13 @@
 //! beam (or, where no beam runs along it, of the slab) above. The model keeps its
 //! parameters; only the solid is cut.
 //!
+//! Where walls meet without a column, their axes meet in a point and their bodies would
+//! cover each other inside the corner and leave a notch outside it (PR 3.16). One line
+//! of walls runs through the corner, the others stop at its face ([`joint`]): the line
+//! of a wall that does not end there, else the higher one, the thicker one, an outside
+//! one, the one that goes on behind the corner, the one along X. The bodies then fill
+//! the corner once: the volume of the walls is the volume of the house.
+//!
 //! A beam counts when it runs along the axis of the wall (both its nodes on the line of
 //! the wall) and the top of the wall lies within its depth; a slab counts when its
 //! contour holds both ends and the middle of the wall (on its edge is enough) and the
@@ -20,7 +27,7 @@
 //! top of each piece is the lower of that underside and the line, in whole millimetres.
 
 use sikkatu_geom::{Location, Poly, Pt};
-use sikkatu_model::{BeamKind, Level, Node, Project, SecId, Wall};
+use sikkatu_model::{BeamKind, Level, Node, Project, SecId, Space, Wall};
 
 /// One piece of the body of a wall: from `from_mm` to `to_mm` along the axis, counted
 /// from the end `a`, `height_mm` up from the floor of its storey at `from_mm` and
@@ -74,6 +81,120 @@ fn cross(a: (i64, i64), b: (i64, i64), c: (i64, i64)) -> i128 {
     (b.0 - a.0) as i128 * (c.1 - a.1) as i128 - (b.1 - a.1) as i128 * (c.0 - a.0) as i128
 }
 
+/// A wall that reaches a point along X or along Y: the side of the point it lies on,
+/// half its thickness, its height there, whether it goes on past the point and whether it
+/// is an outside wall.
+struct Arm {
+    along_x: bool,
+    /// On the side of the larger coordinate.
+    high: bool,
+    half: f64,
+    top: f64,
+    passes: bool,
+    external: bool,
+}
+
+/// The walls of the storey of `w` that reach the point `at`, along the axes; a wall that
+/// goes on past it is two of them.
+fn arms(p: &Project, w: &Wall, at: (i64, i64)) -> Vec<Arm> {
+    let mut out = Vec::new();
+    for v in p.arch.walls.iter().filter(|v| v.level == w.level) {
+        let (a, b) = ((v.a.0 .0, v.a.1 .0), (v.b.0 .0, v.b.1 .0));
+        let along_x = a.1 == b.1;
+        if along_x == (a.0 == b.0) {
+            continue;
+        }
+        let (pos, from, to, line, x) = if along_x {
+            (a.1, a.0, b.0, at.1, at.0)
+        } else {
+            (a.0, a.1, b.1, at.0, at.1)
+        };
+        let (lo, hi) = (from.min(to), from.max(to));
+        if line != pos || x < lo || hi < x {
+            continue;
+        }
+        let Some(ty) = p.lib.wall_types.iter().find(|t| t.id == v.wall_type) else {
+            continue;
+        };
+        let (ha, hb) = (v.height_mm.0 as f64, v.height_b().0 as f64);
+        let top = ha + (hb - ha) * (x - from) as f64 / (to - from) as f64;
+        for (high, reaches) in [(false, lo < x), (true, x < hi)] {
+            if reaches {
+                out.push(Arm {
+                    along_x,
+                    high,
+                    half: ty.thickness_mm.0 as f64 / 2.0,
+                    top,
+                    passes: lo < x && x < hi,
+                    external: v.external,
+                });
+            }
+        }
+    }
+    out
+}
+
+/// How far the body of `w` goes past its end `at` (the other end is `from`): positive
+/// when it fills the corner with the walls across it, negative when it stops at the face
+/// of the wall that does, zero when it meets the wall that goes on along its line, or
+/// nothing.
+fn joint(p: &Project, w: &Wall, at: (i64, i64), from: (i64, i64)) -> f64 {
+    let along_x = at.1 == from.1;
+    if along_x == (at.0 == from.0) {
+        return 0.0;
+    }
+    let all = arms(p, w, at);
+    let (mine, across): (Vec<&Arm>, Vec<&Arm>) = all.iter().partition(|m| m.along_x == along_x);
+    let half = |v: &[&Arm]| v.iter().map(|m| m.half).fold(0.0, f64::max);
+    if across.is_empty() {
+        return 0.0;
+    }
+    // Which of the two lines runs through.
+    let rank = |v: &[&Arm]| {
+        let top = v.iter().map(|m| m.top).fold(0.0, f64::max);
+        (
+            v.iter().any(|m| m.passes),
+            top,
+            half(v),
+            v.iter().any(|m| m.external),
+            v.len(),
+        )
+    };
+    let (a, b) = (rank(&mine), rank(&across));
+    let order =
+        a.0.cmp(&b.0)
+            .then(a.1.total_cmp(&b.1))
+            .then(a.2.total_cmp(&b.2))
+            .then(a.3.cmp(&b.3))
+            .then(a.4.cmp(&b.4))
+            .then(along_x.cmp(&!along_x));
+    if order.is_lt() {
+        return -half(&across);
+    }
+    // Along my line: alone I fill the corner; with a wall behind it the thicker one does.
+    let up = if along_x {
+        from.0 > at.0
+    } else {
+        from.1 > at.1
+    };
+    let own = mine
+        .iter()
+        .filter(|m| m.high == up)
+        .map(|m| m.half)
+        .fold(0.0, f64::max);
+    match mine
+        .iter()
+        .filter(|m| m.high != up)
+        .map(|m| m.half)
+        .reduce(f64::max)
+    {
+        None => half(&across),
+        Some(other) if own > other => half(&across),
+        Some(other) if own < other => -half(&across),
+        Some(_) => 0.0,
+    }
+}
+
 /// The pieces of the body of `w`, in order along its axis. A wall the model does not
 /// resolve (no level) and a wall of zero length give one piece of its full size, so the
 /// writer reports the fault where it always did.
@@ -100,8 +221,9 @@ pub fn wall_pieces(p: &Project, w: &Wall) -> Vec<Piece> {
     let z1 = z0 + ha.max(hb);
     let z1_low = z0 + ha.min(hb);
 
-    // The faces of the columns at the two ends.
-    let trim = |end: (i64, i64)| -> f64 {
+    // The faces of the columns at the two ends; without a column the walls that meet
+    // there share the corner.
+    let trim = |end: (i64, i64), other: (i64, i64)| -> f64 {
         let mut half: f64 = 0.0;
         for c in &p.structure.columns {
             if node(p, &c.node) != Some(end) || c.bottom_z_mm.0 >= z1 || c.top_z_mm.0 <= z0 {
@@ -118,9 +240,14 @@ pub fn wall_pieces(p: &Project, w: &Wall) -> Vec<Piece> {
             let along = (sx * dx.abs() + sy * dy.abs()) as f64 / (2.0 * len);
             half = half.max(along);
         }
-        half
+        let past = joint(p, w, end, other);
+        if half > 0.0 {
+            half.max(-past)
+        } else {
+            -past
+        }
     };
-    let (s0, s1) = (trim(a), len - trim(b));
+    let (s0, s1) = (trim(a, b), len - trim(b, a));
     if s1 <= s0 {
         return whole;
     }
@@ -148,7 +275,17 @@ pub fn wall_pieces(p: &Project, w: &Wall) -> Vec<Piece> {
         if cross(a, b, na) != 0 || cross(a, b, nb) != 0 {
             continue;
         }
-        let (u, v) = (at(na), at(nb));
+        // A beam that reaches the end of the wall covers what fills the corner too.
+        let end = |x: f64| {
+            if x <= 0.0 {
+                x.min(s0)
+            } else if x >= len {
+                x.max(s1)
+            } else {
+                x
+            }
+        };
+        let (u, v) = (end(at(na)), end(at(nb)));
         let (from, to) = (u.min(v).max(s0), u.max(v).min(s1));
         if to > from {
             covers.push(Cover { from, to, bottom });
@@ -265,6 +402,53 @@ pub fn wall_pieces(p: &Project, w: &Wall) -> Vec<Piece> {
     pieces
 }
 
+/// A ring of points in whole millimetres.
+pub type Ring = Vec<(i64, i64)>;
+
+/// The floor of a room free of walls, in parts: the outer contour of each and its holes
+/// (a pier in the middle of the room). The contour of the room runs along the axes of its
+/// walls; here it runs along their faces (PR 3.16). Its own contour when the walls leave
+/// nothing of it.
+pub fn free_floor(p: &Project, s: &Space) -> Vec<(Ring, Vec<Ring>)> {
+    let room = Poly::new(s.contour.iter().map(|v| Pt::new(v.0 .0, v.1 .0)).collect());
+    let mut bodies: Vec<Poly> = Vec::new();
+    for w in p.arch.walls.iter().filter(|w| w.level == s.level) {
+        let Some(ty) = p.lib.wall_types.iter().find(|t| t.id == w.wall_type) else {
+            continue;
+        };
+        let (ax, ay) = (w.a.0 .0 as f64, w.a.1 .0 as f64);
+        let (dx, dy) = (w.b.0 .0 as f64 - ax, w.b.1 .0 as f64 - ay);
+        let len = (dx * dx + dy * dy).sqrt();
+        if len == 0.0 {
+            continue;
+        }
+        let (ux, uy) = (dx / len, dy / len);
+        let half = ty.thickness_mm.0 as f64 / 2.0;
+        let whole = |v: f64| (v + 0.5).floor() as i64;
+        let at = |t: f64, q: f64| Pt::new(whole(ax + ux * t - uy * q), whole(ay + uy * t + ux * q));
+        // A column at the end of a wall is no wall: the floor stays the room's by the
+        // faces of the walls, so the body here runs to the corner.
+        let ends = |e: (i64, i64), o: (i64, i64)| joint(p, w, e, o).max(0.0);
+        let (a, b) = ((w.a.0 .0, w.a.1 .0), (w.b.0 .0, w.b.1 .0));
+        let (t0, t1) = (-ends(a, b), len + ends(b, a));
+        bodies.push(Poly::new(vec![
+            at(t0, -half),
+            at(t1, -half),
+            at(t1, half),
+            at(t0, half),
+        ]));
+    }
+    let ring = |c: &Poly| -> Ring { c.points().iter().map(|q| (q.x, q.y)).collect() };
+    match sikkatu_geom::without(&room, &bodies) {
+        Ok(r) if !r.is_empty() => r
+            .shapes
+            .iter()
+            .map(|s| (ring(&s.outer), s.holes.iter().map(&ring).collect()))
+            .collect(),
+        _ => vec![(ring(&room), Vec::new())],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -375,5 +559,123 @@ mod tests {
                 Piece::flat(1000.0, 2850.0, 2700)
             ]
         );
+    }
+
+    /// Walls of house-a without its frame: only their axes and thicknesses.
+    fn bare(names: &[(&str, [i64; 4], bool)]) -> Project {
+        let mut p = house_a();
+        p.structure = Default::default();
+        let of = |p: &Project, external: bool| {
+            let w = p.arch.walls.iter().find(|w| w.external == external);
+            w.unwrap().clone()
+        };
+        let (thick, thin) = (of(&p, true), of(&p, false));
+        p.arch.walls = names
+            .iter()
+            .enumerate()
+            .map(|(k, (_, r, external))| {
+                let mut w = if *external { &thick } else { &thin }.clone();
+                w.id = sikkatu_model::WalId::new(k as u64 + 1);
+                w.a = sikkatu_model::Xy::new(r[0], r[1]);
+                w.b = sikkatu_model::Xy::new(r[2], r[3]);
+                w
+            })
+            .collect();
+        p
+    }
+
+    fn runs(p: &Project) -> Vec<(f64, f64)> {
+        p.arch
+            .walls
+            .iter()
+            .map(|w| {
+                let v = wall_pieces(p, w);
+                (v[0].from_mm, v[v.len() - 1].to_mm)
+            })
+            .collect()
+    }
+
+    /// Outside walls 200 mm thick and partitions of 100 mm meet at a corner, a T, a cross
+    /// and in one line: the corner is filled once.
+    #[test]
+    fn walls_share_their_corners() {
+        // A corner: the wall along X fills it, the one along Y stops at its face.
+        let l = bare(&[
+            ("south", [0, 0, 5000, 0], true),
+            ("west", [0, 0, 0, 4000], true),
+        ]);
+        assert_eq!(runs(&l), [(-100.0, 5000.0), (100.0, 4000.0)]);
+        // A partition stops at the face of an outside wall, whether that wall goes on in
+        // one piece or in two.
+        let t = bare(&[
+            ("south", [0, 0, 5000, 0], true),
+            ("partition", [2000, 0, 2000, 4000], false),
+        ]);
+        assert_eq!(runs(&t), [(0.0, 5000.0), (100.0, 4000.0)]);
+        let two = bare(&[
+            ("south a", [0, 0, 2000, 0], true),
+            ("south b", [5000, 0, 2000, 0], true),
+            ("partition", [2000, 4000, 2000, 0], false),
+        ]);
+        assert_eq!(runs(&two), [(0.0, 2000.0), (0.0, 3000.0), (0.0, 3900.0)]);
+        // Four partitions: the two along X meet, the two along Y stop at their faces.
+        let x = bare(&[
+            ("w", [0, 0, 2000, 0], false),
+            ("e", [2000, 0, 4000, 0], false),
+            ("s", [2000, -2000, 2000, 0], false),
+            ("n", [2000, 0, 2000, 2000], false),
+        ]);
+        assert_eq!(
+            runs(&x),
+            [(0.0, 2000.0), (0.0, 2000.0), (0.0, 1950.0), (50.0, 2000.0)]
+        );
+        // An outside wall that goes on as a partition behind the wall across it (100 mm):
+        // the thicker one takes the corner, the thinner one starts behind it.
+        let mixed = bare(&[
+            ("w", [0, 0, 2000, 0], true),
+            ("e", [2000, 0, 4000, 0], false),
+            ("n", [2000, 0, 2000, 2000], false),
+        ]);
+        assert_eq!(
+            runs(&mixed),
+            [(0.0, 2050.0), (50.0, 2000.0), (100.0, 2000.0)]
+        );
+        // The guard of a gallery, a metre high, stops at the wall of the storey.
+        let mut g = bare(&[
+            ("guard", [0, 0, 2000, 0], false),
+            ("wall", [0, 0, 0, 2000], false),
+        ]);
+        g.arch.walls[0].height_mm = sikkatu_model::Mm(1000);
+        assert_eq!(runs(&g), [(50.0, 2000.0), (-50.0, 2000.0)]);
+    }
+
+    #[test]
+    fn the_free_floor_of_a_room_runs_along_the_faces() {
+        let mut p = bare(&[
+            ("south", [0, 0, 5000, 0], true),
+            ("east", [5000, 0, 5000, 4000], true),
+            ("north", [5000, 4000, 0, 4000], true),
+            ("west", [0, 4000, 0, 0], true),
+            // A pier in the room and a stub off the north wall.
+            ("pier", [2000, 1500, 2400, 1500], false),
+            ("stub", [4000, 4000, 4000, 3000], false),
+        ]);
+        let mut room = p.arch.spaces[0].clone();
+        room.contour = [(0, 0), (5000, 0), (5000, 4000), (0, 4000)]
+            .iter()
+            .map(|&(x, y)| sikkatu_model::Xy::new(x, y))
+            .collect();
+        let area = |v: &[(Ring, Vec<Ring>)]| -> i128 {
+            let of = |r: &Ring| Poly::new(r.iter().map(|&(x, y)| Pt::new(x, y)).collect()).area();
+            v.iter()
+                .map(|(o, h)| of(o) - h.iter().map(of).sum::<i128>())
+                .sum()
+        };
+        let f = free_floor(&p, &room);
+        assert_eq!((f.len(), f[0].1.len()), (1, 1));
+        assert_eq!(area(&f), 4800 * 3800 - 400 * 100 - 900 * 100);
+        // No walls: the contour itself.
+        p.arch.walls.clear();
+        assert_eq!(area(&free_floor(&p, &room)), 5000 * 4000);
     }
 }

@@ -97,7 +97,12 @@ fn moved_share(a: &Candidate, b: &Candidate) -> f64 {
 }
 
 fn no_candidate(p: &Project) -> sikkatu_plan::NoCandidate {
-    match generate(p, &Options::default()) {
+    // What cannot be cut cannot be cut by a short search either.
+    let o = Options {
+        budget: Some(200_000),
+        ..Options::default()
+    };
+    match generate(p, &o) {
         Err(Failure::NoCandidate(n)) => *n,
         Err(e) => panic!("{e:?}"),
         Ok(g) => panic!("{} variants", g.candidates.len()),
@@ -108,6 +113,8 @@ fn no_candidate(p: &Project) -> sikkatu_plan::NoCandidate {
 fn feasible_briefs_give_variants_the_check_passes() {
     for name in ["b01", "b02", "b03", "b09", "b10"] {
         let p = project(name);
+        // The variants are in the language of the brief (PR 3.16).
+        let _lang = sikkatu_model::lang::Scope::enter(sikkatu_model::lang::of_project(&p));
         let g = generate(&p, &Options::default()).unwrap_or_else(|e| panic!("{name}: {e:?}"));
         assert!(
             (1..=3).contains(&g.candidates.len()),
@@ -213,7 +220,7 @@ fn the_same_seed_gives_the_same_bytes() {
     // its data changes them: the new value goes here in the same PR.
     assert_eq!(
         sha256_hex(a.as_bytes()).as_str(),
-        "ec4628325a2f0e96705b60175eecb2a00fedde4b88981aa2f89d6cbc686bf401",
+        "45aee04640785b925be5bcb9737c4690d0792fc6f483199a0e2dee53c7c71f1c",
         "the variants of b01 with seed 1 changed"
     );
     let other = Options {

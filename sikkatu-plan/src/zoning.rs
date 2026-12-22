@@ -21,6 +21,7 @@ use std::collections::BTreeMap;
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use sikkatu_model::lang::{self, Lang};
 use sikkatu_model::program::{kind_data, may_grow, plan_rules, room_min_width_mm, stair_shapes};
 use sikkatu_model::{AdjacencyRule, Facade, ProgramLevel, Project, RoomKind, Side, SpcId};
 use sikkatu_verify::plan::plan_texts;
@@ -202,11 +203,16 @@ fn ground_kind(k: RoomKind) -> bool {
     )
 }
 
-/// Whether a name is in Russian: then the added rooms get Russian names too.
-pub fn russian(names: impl Iterator<Item = String>) -> bool {
-    names
-        .flat_map(|n| n.chars().collect::<Vec<_>>())
-        .any(|c| ('\u{400}'..='\u{4ff}').contains(&c))
+/// The language of the names a plan adds (halls, storeys, types of walls and openings):
+/// that of the project, or of the rooms of its model when it has no brief (PR 3.16).
+pub fn lang_of(p: &Project) -> Lang {
+    let said = p.brief.lang.is_some() || !p.brief.program.is_empty();
+    let names: String = p.arch.spaces.iter().map(|s| s.name.as_str()).collect();
+    if said || !names.chars().any(char::is_alphabetic) {
+        lang::of_project(p)
+    } else {
+        Lang::of(&names)
+    }
 }
 
 /// The rooms, their storeys and the wishes of the brief of `p`, with the stair and the
@@ -450,16 +456,7 @@ pub fn program(p: &Project, agent: Option<&Zoning>) -> Result<Program, ZoningErr
         .copied()
         .unwrap_or(1)
         .max(rooms.iter().map(|r| r.id.number() + 1).max().unwrap_or(1));
-    let ru = russian(rooms.iter().map(|r| r.name.clone()));
     let t = plan_texts();
-    let (stair_name, hall_name) = if ru {
-        (t.stair_name.clone(), t.hall_name.clone())
-    } else {
-        (
-            kind_data(RoomKind::Stair).name_en.clone(),
-            kind_data(RoomKind::Hall).name_en.clone(),
-        )
-    };
     if n >= 2 {
         let shapes = stair_shapes(storey_height_mm(p));
         let s = &rules.stair;
@@ -467,7 +464,7 @@ pub fn program(p: &Project, agent: Option<&Zoning>) -> Result<Program, ZoningErr
             rooms.push(Room {
                 id: SpcId::new(next),
                 kind: RoomKind::Stair,
-                name: stair_name.clone(),
+                name: t.stair_name.clone(),
                 level: l,
                 target: s.target_m2.max(shapes.min_m2()),
                 min: shapes.min_m2(),
@@ -519,7 +516,11 @@ pub fn program(p: &Project, agent: Option<&Zoning>) -> Result<Program, ZoningErr
             rooms.push(Room {
                 id: SpcId::new(next),
                 kind: RoomKind::Hall,
-                name: hall_name.clone(),
+                name: if l == 0 {
+                    t.hall_name.clone()
+                } else {
+                    t.hall_up_name.clone()
+                },
                 level: l,
                 target,
                 min,

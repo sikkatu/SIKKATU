@@ -51,4 +51,4 @@ pub use util::utc_now;
 
 /// Current project phase; read by `cargo xtask refs-check` to decide which
 /// PR rows of `tests/refs.tsv` are already expected to be in place.
-pub const PHASE: u32 = 2;
+pub const PHASE: u32 = 3;

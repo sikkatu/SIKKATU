@@ -23,7 +23,7 @@
   "room": "{name}：{area} 平方米",
   "room_at_least": "{name}：至少 {area} 平方米",
   "room_at_most": "{name}：至多 {area} 平方米",
-  "floor": "{n} 层：{names}。",
+  "floor": "第 {n} 层：{names}。",
   "door": "之间有门：{pairs}。",
   "near": "相邻：{pairs}。",
   "apart": "彼此分开：{pairs}。",
@@ -54,7 +54,7 @@
     "S": "朝南",
     "W": "朝西",
     "front": "朝向入口一侧",
-    "back": "背向入口"
+    "back": "与入口相反的一侧"
   },
   "double_height": "挑空：{names}。",
   "no_windows": "无窗：{names}。",

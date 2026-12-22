@@ -19,6 +19,17 @@ pub struct Search {
     pub beam: usize,
     pub budget: u64,
     pub ground_keep: usize,
+    /// How many finished layouts of the first storey, and of each one after it, the
+    /// search looks for before it stops while its budget lasts (PR 3.16).
+    pub finished: usize,
+    pub finished_next: usize,
+    /// How many rooms a part has at most when the search works out beforehand whether and
+    /// at what cost they can be cut out of it (PR 3.16).
+    pub look: usize,
+    /// How many states of one depth with the rooms in the same groups go on together: the
+    /// same layout with its lines moved is one idea, and others take the places left (PR
+    /// 3.16).
+    pub alike: usize,
     pub seed_jitter: f64,
     /// Two variants differ when the centre of a room moved farther than this.
     pub distinct_mm: i64,
@@ -30,6 +41,9 @@ pub struct Search {
     /// Two variants with one outline differ when the rooms that moved hold at least this
     /// share of the floor (PR 3.15).
     pub distinct_share: f64,
+    /// A plan this much under the score of the best one comes after the same plans in
+    /// other outlines (PR 3.16).
+    pub distinct_drop: f64,
 }
 
 /// Penalties of a partial state of the cuts.
@@ -41,10 +55,8 @@ pub struct Penalties {
     pub zone: f64,
     pub entry: f64,
     pub aspect: f64,
-    /// An opening over a room two storeys high that no hall, corridor or common room of
-    /// its storey meets: a second light without a gallery; and each of the two ways the
-    /// room two storeys high makes the storey above hard to cut: neither in a corner of
-    /// the outline nor across it, no stair beside it (PR 3.15).
+    /// Each of the two ways a room two storeys high makes the storey above hard to cut:
+    /// neither in a corner of the outline nor across it, no stair beside it (PR 3.15).
     pub gallery: f64,
     /// A room that does not reach the facade the user wants its windows on, or as many
     /// sides of the outline as the user wants its windows on (PR 3.15).

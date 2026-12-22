@@ -142,7 +142,8 @@ fn rect_edges(r: &Rect) -> Vec<Edge> {
 
 /// The opening in the floor of storey `level` over the rooms two storeys high below it
 /// where no room of that storey lies, in rectangles between the lines of their contours
-/// (PR 3.15): what the edits draw the walls round, and the roof covers.
+/// (PR 3.15), as few as rows and columns of them make: what the edits draw the walls
+/// round, and the roof covers.
 pub fn void_cells(p: &Project, level: &LvlId) -> Vec<Rect> {
     let high: Vec<&Space> = sikkatu_verify::plan::double_height(p)
         .into_iter()
@@ -183,7 +184,20 @@ pub fn void_cells(p: &Project, level: &LvlId) -> Vec<Rect> {
             }
         }
     }
-    out
+    // Rows of one width over each other make one too: the line of a wall that ends at the
+    // opening would else part the outside wall along it, and a window across that line
+    // would refuse every edit of the storey (PR 3.16).
+    let mut whole: Vec<Rect> = Vec::new();
+    for r in out {
+        match whole
+            .iter_mut()
+            .find(|w| w.x0 == r.x0 && w.x1 == r.x1 && w.y1 == r.y0)
+        {
+            Some(w) => w.y1 = r.y1,
+            None => whole.push(r),
+        }
+    }
+    whole
 }
 
 /// Between two neighbouring lines of `v` (sorted) farther apart than `hard`, lines at
@@ -400,7 +414,7 @@ pub struct RoomIn {
 }
 
 /// The blocks of `lay` for the project `p` and its rooms `prog`.
-pub fn build(p: &Project, prog: &Program, lay: &Layout, russian: bool) -> Built {
+pub fn build(p: &Project, prog: &Program, lay: &Layout) -> Built {
     let mut rooms: Vec<RoomIn> = Vec::new();
     let mut index: Vec<usize> = Vec::new();
     for (l, level) in lay.levels.iter().enumerate() {
@@ -432,7 +446,7 @@ pub fn build(p: &Project, prog: &Program, lay: &Layout, russian: bool) -> Built 
         index.push(i);
     }
     let merged = |a: usize, b: usize| prog.merged(index[a], index[b]);
-    build_rooms(p, prog.levels, &rooms, &lay.fp, &merged, russian)
+    build_rooms(p, prog.levels, &rooms, &lay.fp, &merged)
 }
 
 /// Two rooms with no wall between them: a stair and a room one passes through
@@ -449,7 +463,6 @@ pub fn build_rooms(
     rooms: &[RoomIn],
     fp: &Rect,
     merged: &dyn Fn(usize, usize) -> bool,
-    russian: bool,
 ) -> Built {
     let rules = plan_rules();
     let t = plan_texts();
@@ -465,11 +478,7 @@ pub fn build_rooms(
         (0..n)
             .map(|i| Level {
                 id: LvlId::new(first + i as u64),
-                name: if russian {
-                    fill(&t.level_name, &[("n", (i + 1).to_string())])
-                } else {
-                    format!("Level {}", i + 1)
-                },
+                name: fill(&t.level_name, &[("n", (i + 1).to_string())]),
                 elevation_mm: Mm(i as i64 * h),
                 height_mm: Mm(h),
                 origin: None,
@@ -483,26 +492,16 @@ pub fn build_rooms(
     let materials = vec![Material {
         id: mat.clone(),
         kind: MaterialKind::Masonry,
-        grade: if russian {
-            t.masonry.clone()
-        } else {
-            "Masonry".into()
-        },
+        grade: t.masonry.clone(),
         norm_class: "masonry".into(),
         density_kg_m3: Real(1200.0),
         origin: None,
     }];
-    let name = |tpl: &str, en: &str, th: i64| {
-        if russian {
-            fill(tpl, &[("t", th.to_string())])
-        } else {
-            format!("{en} {th}")
-        }
-    };
+    let name = |tpl: &str, th: i64| fill(tpl, &[("t", th.to_string())]);
     let wall_types = vec![
         WallType {
             id: ext_id.clone(),
-            name: name(&t.wall_external, "External wall", ext_t),
+            name: name(&t.wall_external, ext_t),
             thickness_mm: Mm(ext_t),
             material: mat.clone(),
             infill_gap: false,
@@ -510,7 +509,7 @@ pub fn build_rooms(
         },
         WallType {
             id: int_id.clone(),
-            name: name(&t.wall_internal, "Partition", int_t),
+            name: name(&t.wall_internal, int_t),
             thickness_mm: Mm(int_t),
             material: mat,
             infill_gap: false,

@@ -9,11 +9,69 @@
 //! [`utm`] takes latitude and longitude to UTM metres (floating point through `libm`).
 //! [`ortho`] cuts orthogonal plans into cells for exact overlaps, gaps and unions.
 
+/// The direction `deg` degrees counter-clockwise from +Y, as a unit vector: where true
+/// north points in the project when it lies `deg` from the Y axis. Whole quarters of a
+/// turn are exact; the rest is `libm`'s, rounded to twelve places, the same everywhere.
+pub fn from_north(deg: f64) -> (f64, f64) {
+    let quarter = deg / 90.0;
+    if quarter == quarter.floor() {
+        return match (quarter as i64).rem_euclid(4) {
+            0 => (0.0, 1.0),
+            1 => (-1.0, 0.0),
+            2 => (0.0, -1.0),
+            _ => (1.0, 0.0),
+        };
+    }
+    let a = deg.to_radians();
+    let round = |v: f64| (v * 1e12).round() / 1e12;
+    (round(-libm::sin(a)), round(libm::cos(a)))
+}
+
 mod num;
 pub mod ortho;
 mod overlay;
 mod poly;
 pub mod utm;
 
-pub use overlay::{difference, intersection, union, GeomError, Region, Shape};
+pub use overlay::{difference, intersection, union, without, GeomError, Region, Shape};
 pub use poly::{is_closed, Location, Orientation, Poly, Pt, MAX_COORD_MM};
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// North counter-clockwise from +Y: quarters are exact, the rest is a unit vector.
+    #[test]
+    fn north_turns_counter_clockwise() {
+        assert_eq!(from_north(0.0), (0.0, 1.0));
+        assert_eq!(from_north(90.0), (-1.0, 0.0));
+        assert_eq!(from_north(-90.0), (1.0, 0.0));
+        assert_eq!(from_north(540.0), (0.0, -1.0));
+        let (x, y) = from_north(30.0);
+        assert_eq!((x, y), (-0.5, 0.866_025_403_784));
+        assert!((x * x + y * y - 1.0).abs() < 1e-11);
+    }
+
+    /// A room less the bodies of its walls: one piece within them, the hole of a column.
+    #[test]
+    fn a_part_without_the_others() {
+        let sq = |x0: i64, y0: i64, x1: i64, y1: i64| {
+            Poly::new(vec![
+                Pt { x: x0, y: y0 },
+                Pt { x: x1, y: y0 },
+                Pt { x: x1, y: y1 },
+                Pt { x: x0, y: y1 },
+            ])
+        };
+        let room = sq(0, 0, 4000, 3000);
+        let r = without(&room, &[sq(-100, 0, 100, 3000), sq(2000, 1000, 2300, 1300)]).unwrap();
+        assert_eq!(r.shapes.len(), 1);
+        assert_eq!(r.shapes[0].holes.len(), 1);
+        assert_eq!(r.area(), 3900 * 3000 - 300 * 300);
+        assert_eq!(
+            without(&room, &[sq(-10, -10, 5000, 5000)]).unwrap().area(),
+            0
+        );
+        assert_eq!(without(&room, &[]).unwrap().area(), 12_000_000);
+    }
+}

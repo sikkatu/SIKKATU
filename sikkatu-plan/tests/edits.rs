@@ -22,7 +22,8 @@ use sikkatu_plan::edit::{move_wall, swap_rooms};
 use sikkatu_verify::layout::wall_line;
 use sikkatu_verify::plan_issues;
 
-/// The plan of variant c1 of `tests/plans/<name>.seed1.json` in the project of its brief,
+/// The plan of `tests/plans/edits-<name>.json` (a variant of the generator of PR 3.16, kept
+/// as it was: a better search moves the walls these tests name) in the project of its brief,
 /// with the counters of the model above every number in use.
 fn planned(name: &str) -> Project {
     let read = |path: String| -> Value {
@@ -31,7 +32,7 @@ fn planned(name: &str) -> Project {
         serde_json::from_str(&text).unwrap()
     };
     let b = read(format!("tests/briefs/{name}.brief.json"));
-    let g = read(format!("tests/plans/{name}.seed1.json"));
+    let g = read(format!("tests/plans/edits-{name}.json"));
     let c = &g["candidates"][0];
     let mut p = Project::new(
         Uuid::parse("00000000-0000-4000-8000-000000000001").unwrap(),
@@ -192,7 +193,7 @@ fn a_wall_of_the_outline_moves_on_every_storey() {
     let before = places(&p);
     // The west wall of the office on the ground floor; the bedroom over it has its west
     // side on the same stretch.
-    move_wall(&mut p, &WalId::new(1), -300).unwrap();
+    move_wall(&mut p, &WalId::new(2), -300).unwrap();
     let side = |id: u64| {
         let s = p
             .arch
@@ -224,15 +225,15 @@ fn a_room_that_comes_to_the_stair_gets_a_wall() {
         p.arch.walls.iter().any(|w| {
             wall_line(w).is_some_and(|l| {
                 w.level.as_str() == "lvl-1"
-                    && !l.along_x
-                    && l.pos == 18600
-                    && l.lo <= 22000
-                    && 24400 <= l.hi
+                    && l.along_x
+                    && l.pos == 21300
+                    && l.lo <= 15700
+                    && 18700 <= l.hi
             })
         })
     };
     assert!(!walled(&p));
-    swap_rooms(&mut p, &SpcId::new(1), &SpcId::new(3), true).unwrap();
+    swap_rooms(&mut p, &SpcId::new(1), &SpcId::new(3)).unwrap();
     assert!(walled(&p));
     assert!(!errors(&p).contains(&Code::EnvelopeOpen));
 }

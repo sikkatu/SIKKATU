@@ -1,6 +1,6 @@
 {
   "note": "The texts of data/plan_texts_en.json in Spanish (Mexico) (PR 3.17, second part): the same keys and placeholders.",
-  "the_street": "la calle",
+  "the_street": "el exterior",
   "wall_low": "en el extremo ({x}, {y}) {got} mm, por debajo de los {want} mm del nivel",
   "wall_high": "en el extremo ({x}, {y}) {got} mm, por encima de los {want} mm del nivel",
   "wall_high_roof": "en el extremo ({x}, {y}) {got} mm, por encima del lecho bajo del techo a {want} mm",
@@ -30,6 +30,7 @@
   "unreachable": "ninguna puerta, paso ni escalera lleva a él desde la entrada",
   "unreachable_no_entry": "la casa no tiene entrada: ni una puerta al exterior ni un lado abierto en el nivel más bajo",
   "unreachable_through": "solo a través de {via}, y solo se puede pasar por el vestíbulo, un pasillo, la sala, el comedor, la escalera, una terraza y una cochera; al baño propio de una recámara desde su recámara, a una bodega desde la cocina o una recámara, a un cuarto de lavado desde la cocina",
+  "unreachable_blocked": "hay un camino hasta él, pero nadie puede recorrerlo: frente a una puerta, en los dos extremos de una escalera y en un paso se necesitan al menos {mm} mm de piso libre",
   "stair": "{what} ({n} peraltes de {riser} mm, huella de {tread} mm)",
   "stair_reasons": {
     "levels": "los niveles de la escalera no van de abajo hacia arriba",
@@ -46,6 +47,7 @@
   "stale": "el programa o el terreno cambió después de aplicar el plano: de qué se hizo el plano",
   "custom_window": "Ventana {w} × {h}, sobre pedido",
   "hall_name": "Vestíbulo",
+  "hall_up_name": "Vestíbulo",
   "stair_name": "Escalera",
   "level_name": "Nivel {n}",
   "wall_external": "Muro exterior {t}",
@@ -128,6 +130,7 @@
     "area": "{area} m²",
     "rate": "Calificación del dueño (1–5): ____",
     "sketch_title": "Plano a partir del croquis {name}: el croquis en rayas rojas, el plano como quedó; correcciones: {count}",
-    "changes": "Correcciones:"
+    "changes": "Correcciones:",
+    "open_above": "Doble altura"
   }
 }

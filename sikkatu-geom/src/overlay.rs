@@ -143,6 +143,19 @@ pub fn difference(a: &Poly, b: &Poly) -> Result<Region, GeomError> {
     boolean(a, b, OverlayRule::Difference)
 }
 
+/// The part of `a` outside every one of `others`.
+pub fn without(a: &Poly, others: &[Poly]) -> Result<Region, GeomError> {
+    let all: Vec<&Poly> = std::iter::once(a).chain(others).collect();
+    check_range(&all)?;
+    let from = vec![engine_contour(a)];
+    let cut: Vec<Vec<IPt>> = others.iter().map(engine_contour).collect();
+    Ok(Region::from_engine(from.overlay(
+        &cut,
+        OverlayRule::Difference,
+        FillRule::NonZero,
+    )))
+}
+
 impl Poly {
     /// The region `d_mm` inside the contour: every side moved inwards by `d_mm`, corners
     /// kept sharp (miter), clipped only where they are sharper than 30 degrees. An

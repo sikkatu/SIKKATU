@@ -310,7 +310,7 @@
     "stair": "Stair {id}: the rectangle {from} → {to} mm — {reason}.",
     "door": "Door",
     "window": "Window",
-    "outside": "the street",
+    "outside": "outdoors",
     "explain": "Plan from the sketch: footprint {w} × {d} m, storeys: {levels}, rooms: {rooms}; doors: {doors}, windows: {windows}, {roof}; columns: {columns}. Corrections: {changes}, the largest shift of a wall {max} mm.",
     "roof_outline": "The roof over an L-shaped footprint is flat; pitched roofs over such a footprint come with PR 5.7.",
     "shift_line": "the sides of rooms {rooms} along axis {axis} are drawn from {from} to {to} mm (a spread of {span} mm), and the lattice has no line closer than {tol} mm to them all",

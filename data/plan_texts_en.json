@@ -1,6 +1,6 @@
 {
   "note": "The texts of plans in English (PR 3.17): the details of the findings of the check plan and of the answer of plan.generate, the words of the sheet. The keys and placeholders of plan_texts_ru.json.",
-  "the_street": "the street",
+  "the_street": "outdoors",
   "wall_low": "at the end ({x}, {y}) {got} mm, below the storey's {want} mm",
   "wall_high": "at the end ({x}, {y}) {got} mm, above the storey's {want} mm",
   "wall_high_roof": "at the end ({x}, {y}) {got} mm, above the underside of the roof at {want} mm",
@@ -30,6 +30,7 @@
   "unreachable": "no door, passage or stair leads into it from the entrance",
   "unreachable_no_entry": "the house has no entrance: neither a door to the outside nor an open side on the bottom storey",
   "unreachable_through": "only through {via}, and only the hall, a corridor, the living room, the dining room, the stair, a terrace and a carport may be walked through; the bathroom of a bedroom from its bedroom, a storage room from the kitchen or a bedroom, a utility room from the kitchen",
+  "unreachable_blocked": "there is a way to it, but nobody can walk it: in front of a door, at both ends of a stair and in a passage at least {mm} mm of free floor are needed",
   "stair": "{what} ({n} risers of {riser} mm, going {tread} mm)",
   "stair_reasons": {
     "levels": "the storeys of the stair do not go from bottom to top",
@@ -46,6 +47,7 @@
   "stale": "the brief or the plot changed after the plan was applied: what the plan was built from",
   "custom_window": "Window {w} × {h}, made to order",
   "hall_name": "Hall",
+  "hall_up_name": "Hall",
   "stair_name": "Stair",
   "level_name": "Storey {n}",
   "wall_external": "Outside wall {t}",
@@ -128,6 +130,7 @@
     "area": "{area} m²",
     "rate": "Owner's score (1–5): ____",
     "sketch_title": "Plan from sketch {name}: the sketch in red dashes, the plan as built; corrections: {count}",
-    "changes": "Corrections:"
+    "changes": "Corrections:",
+    "open_above": "Open to below"
   }
 }

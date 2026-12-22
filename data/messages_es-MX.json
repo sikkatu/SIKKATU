@@ -190,7 +190,11 @@
     },
     "room-unreachable": {
       "message": "No se puede llegar al cuarto {ids} desde la entrada: {detail}.",
-      "hint": "Agrega una puerta o un paso desde el vestíbulo, un pasillo, la sala o la escalera."
+      "hint": "Agrega una puerta o un paso desde el vestíbulo, un pasillo, la sala o la escalera; deja libre el piso frente a las puertas y en los extremos de la escalera."
+    },
+    "room-from-outside": {
+      "message": "Al cuarto {ids} solo se entra desde el exterior: no se puede entrar desde dentro de la casa.",
+      "hint": "Agrega una puerta desde el vestíbulo, un pasillo o la sala, salvo que así se quiera."
     },
     "wall-off-grid": {
       "message": "El eje del muro {ids} no queda sobre un eje de la retícula: {detail}.",
@@ -712,7 +716,7 @@
     "confirm-no-terminal": "el usuario debe confirmar en una terminal y la llamada no tiene terminal",
     "confirm-declined": "el usuario no confirmó la operación",
     "gate-policy": "el archivo inputs/local/gates.json prohíbe la operación",
-    "gates-json-invalid": "el archivo inputs/local/gates.json no se pudo leer y, mientras esté mal, los filtros están cerrados",
+    "gates-json-invalid": "el archivo inputs/local/gates.json no se pudo leer y, hasta que se corrija, los filtros no dejan pasar ninguna operación",
     "snapshot-missing": "snapshots/ no tiene la instantánea {seq}",
     "snapshot-invalid": "la instantánea {seq} no se lee como modelo",
     "delete-foreign-files": "la carpeta del proyecto tiene archivos que no son suyos ({entries}); muévelos tú",
@@ -876,7 +880,7 @@
     "status_stale": "Desactualizado: {list}.",
     "status_runs": "Variantes del plano para el programa actual: {list}.",
     "status_open": "Los filtros de las revisiones dejan pasar: {list}.",
-    "status_closed": "Cerrado: {op} ({codes}).",
+    "status_closed": "Los filtros no dejan pasar: {op} ({codes}).",
     "list_line": "  {name} — {title}, {stage}, cambiado {updated_at}",
     "list_bad": "  {name} — project.json no se lee",
     "list_empty": "No hay proyectos en {dir}.",

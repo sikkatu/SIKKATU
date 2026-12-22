@@ -128,6 +128,56 @@ impl std::fmt::Display for Lang {
 struct LangWords {
     es: Vec<String>,
     en: Vec<String>,
+    request: RequestWords,
+}
+
+/// The beginnings of the words by which a user asks for another language.
+#[derive(Deserialize)]
+struct RequestWords {
+    names: Vec<String>,
+    talk: Vec<String>,
+    not: Vec<String>,
+}
+
+/// Whether `text` asks the program to speak a language ("can we continue in English?"):
+/// it names one of the five and talks of talking, and not of a style (PR 3.16). Whether
+/// it says something of the house as well is for the reader of briefs to see.
+pub fn asks_for_a_language(text: &str) -> bool {
+    let t = text.to_lowercase();
+    let r = &lang_words().request;
+    // Thai and Chinese write words without spaces: only the words of the other scripts
+    // are looked for at the beginning of a word.
+    let unspaced = |c: char| is_thai(c) || is_han(c);
+    let has = |v: &[String]| {
+        v.iter().any(|w| {
+            let anywhere = w.chars().any(unspaced);
+            t.match_indices(w.as_str()).any(|(i, _)| {
+                let before = t[..i].chars().next_back();
+                anywhere || !before.is_some_and(|c| c.is_alphabetic() && !unspaced(c))
+            })
+        })
+    };
+    has(&r.names) && has(&r.talk) && !has(&r.not)
+}
+
+fn is_thai(c: char) -> bool {
+    matches!(c, '\u{0e00}'..='\u{0e7f}')
+}
+
+fn is_han(c: char) -> bool {
+    matches!(c, '\u{3400}'..='\u{4dbf}' | '\u{4e00}'..='\u{9fff}' | '\u{f900}'..='\u{faff}')
+}
+
+/// Whether `text` is written in the letters of the language: Cyrillic, Chinese, Thai or
+/// Latin ones. Words without letters fit every language.
+pub fn in_letters_of(l: Lang, text: &str) -> bool {
+    if !text.chars().any(char::is_alphabetic) {
+        return true;
+    }
+    match (Lang::of(text), l) {
+        (Lang::En | Lang::EsMx, Lang::En | Lang::EsMx) => true,
+        (a, b) => a == b,
+    }
 }
 
 /// The common words that tell Spanish from English (`data/lang_words.json`).

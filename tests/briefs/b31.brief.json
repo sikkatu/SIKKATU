@@ -187,7 +187,7 @@
           },
           "value": {
             "max": 20,
-            "min": 9,
+            "min": 8,
             "target": 12
           }
         },
@@ -398,7 +398,7 @@
         "source": "default"
       }
     ],
-    "summary_hash": "b81203c7e466c107ab2dbb02cdf7629490054f712cf7dbbcfae8c0c953cc3283",
+    "summary_hash": "3e9c020767de31ef850364e4719560eef945ba86ba523b4458ec5b81f65b1422",
     "text": "Resumen del programa\nNiveles: 2.\nNo se indicó la superficie de la casa.\nTerreno: 10 × 20 m, restricciones de 2 m desde los linderos.\nEntrada: por el sur.\nCuartos (8): Recámara principal: 14 m², Recámara 1: 14 m², Recámara 2: 14 m², Baño 1: 4.5 m², Baño 2: 4.5 m², Sala: 22 m², Comedor: 12 m², Cocina: 12 m².\nPresupuesto: 2,000,000 MXN.\nTambién dijiste: primer piso: planta baja o planta alta?.\nFalta: superficie de la casa o el desplante máximo.\nSupuestos:\n— La restricción de la casa desde los linderos del terreno es de 2000 mm: no la indicaste, es el valor por omisión."
   }
 }

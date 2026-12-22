@@ -1,29 +1,53 @@
 {
-  "brief_hash": "7dc87da3fe5350e5ab3355750e288dbb557f55514eabbe8670a35c18d86d327d",
+  "brief_hash": "309908c5ee8a8db19fe94a913bd49e7c3ba3d2427661259a8056b752bbda5ebe",
   "candidates": [
     {
       "arch": {
-        "derived_from": "7c212ac9a39d23b7bbb76adec1a31ac24e3844ac60dc4adc33d630f533f77a48",
+        "derived_from": "bb05f11a6719fbb8a42744d2bc904b6fc64c14c4058a6a0889a4cf61b0e1f615",
         "openings": [
           {
             "head_mm": 2100,
             "host": "wal-1",
             "id": "opn-1",
             "kind": "window",
-            "offset_mm": 3600,
+            "offset_mm": 3150,
+            "sill_mm": 900,
+            "type": "otp-9",
+            "width_mm": 1700
+          },
+          {
+            "head_mm": 2100,
+            "host": "wal-2",
+            "id": "opn-2",
+            "kind": "window",
+            "offset_mm": 1150,
             "sill_mm": 900,
             "type": "otp-5",
-            "width_mm": 1000
+            "width_mm": 900
+          },
+          {
+            "head_mm": 2100,
+            "host": "wal-3",
+            "id": "opn-3",
+            "kind": "door",
+            "offset_mm": 1350,
+            "sill_mm": 0,
+            "swing": {
+              "hinge": "a",
+              "side": "right"
+            },
+            "type": "otp-2",
+            "width_mm": 900
           },
           {
             "head_mm": 2100,
             "host": "wal-4",
-            "id": "opn-2",
+            "id": "opn-4",
             "kind": "door",
-            "offset_mm": 1750,
+            "offset_mm": 250,
             "sill_mm": 0,
             "swing": {
-              "hinge": "a",
+              "hinge": "b",
               "side": "left"
             },
             "type": "otp-2",
@@ -31,10 +55,20 @@
           },
           {
             "head_mm": 2100,
-            "host": "wal-5",
-            "id": "opn-3",
+            "host": "wal-7",
+            "id": "opn-5",
+            "kind": "window",
+            "offset_mm": 1250,
+            "sill_mm": 900,
+            "type": "otp-7",
+            "width_mm": 1100
+          },
+          {
+            "head_mm": 2100,
+            "host": "wal-8",
+            "id": "opn-6",
             "kind": "door",
-            "offset_mm": 1700,
+            "offset_mm": 600,
             "sill_mm": 0,
             "swing": {
               "hinge": "a",
@@ -45,77 +79,33 @@
           },
           {
             "head_mm": 2100,
-            "host": "wal-6",
-            "id": "opn-4",
+            "host": "wal-10",
+            "id": "opn-7",
             "kind": "window",
-            "offset_mm": 1050,
-            "sill_mm": 900,
-            "type": "otp-5",
-            "width_mm": 1000
-          },
-          {
-            "head_mm": 2100,
-            "host": "wal-7",
-            "id": "opn-5",
-            "kind": "window",
-            "offset_mm": 600,
+            "offset_mm": 2000,
             "sill_mm": 900,
             "type": "otp-9",
-            "width_mm": 2200
+            "width_mm": 1700
           },
           {
             "head_mm": 2100,
-            "host": "wal-8",
-            "id": "opn-6",
+            "host": "wal-11",
+            "id": "opn-8",
             "kind": "window",
-            "offset_mm": 1200,
+            "offset_mm": 1850,
             "sill_mm": 900,
-            "type": "otp-8",
-            "width_mm": 1900
-          },
-          {
-            "head_mm": 2100,
-            "host": "wal-9",
-            "id": "opn-7",
-            "kind": "door",
-            "offset_mm": 1100,
-            "sill_mm": 0,
-            "swing": {
-              "hinge": "a",
-              "side": "right"
-            },
-            "type": "otp-2",
-            "width_mm": 900
+            "type": "otp-7",
+            "width_mm": 1100
           },
           {
             "head_mm": 2100,
             "host": "wal-13",
-            "id": "opn-8",
-            "kind": "window",
-            "offset_mm": 1200,
-            "sill_mm": 900,
-            "type": "otp-8",
-            "width_mm": 1900
-          },
-          {
-            "head_mm": 2100,
-            "host": "wal-14",
             "id": "opn-9",
-            "kind": "window",
-            "offset_mm": 3250,
-            "sill_mm": 900,
-            "type": "otp-4",
-            "width_mm": 900
-          },
-          {
-            "head_mm": 2100,
-            "host": "wal-17",
-            "id": "opn-10",
             "kind": "door",
-            "offset_mm": 500,
+            "offset_mm": 2400,
             "sill_mm": 0,
             "swing": {
-              "hinge": "b",
+              "hinge": "a",
               "side": "left"
             },
             "type": "otp-2",
@@ -123,28 +113,44 @@
           },
           {
             "head_mm": 2100,
-            "host": "wal-19",
-            "id": "opn-11",
-            "kind": "door",
-            "offset_mm": 850,
-            "sill_mm": 0,
-            "swing": {
-              "hinge": "b",
-              "side": "left"
-            },
-            "type": "otp-1",
-            "width_mm": 700
+            "host": "wal-14",
+            "id": "opn-10",
+            "kind": "window",
+            "offset_mm": 2400,
+            "sill_mm": 900,
+            "type": "otp-5",
+            "width_mm": 900
           },
           {
             "head_mm": 2100,
-            "host": "wal-21",
+            "host": "wal-16",
+            "id": "opn-11",
+            "kind": "window",
+            "offset_mm": 1300,
+            "sill_mm": 900,
+            "type": "otp-6",
+            "width_mm": 1000
+          },
+          {
+            "head_mm": 2100,
+            "host": "wal-17",
             "id": "opn-12",
+            "kind": "window",
+            "offset_mm": 2200,
+            "sill_mm": 900,
+            "type": "otp-6",
+            "width_mm": 1000
+          },
+          {
+            "head_mm": 2100,
+            "host": "wal-18",
+            "id": "opn-13",
             "kind": "door",
-            "offset_mm": 500,
+            "offset_mm": 1050,
             "sill_mm": 0,
             "swing": {
-              "hinge": "b",
-              "side": "right"
+              "hinge": "a",
+              "side": "left"
             },
             "type": "otp-2",
             "width_mm": 900
@@ -152,73 +158,9 @@
           {
             "head_mm": 2100,
             "host": "wal-22",
-            "id": "opn-13",
-            "kind": "door",
-            "offset_mm": 500,
-            "sill_mm": 0,
-            "swing": {
-              "hinge": "a",
-              "side": "right"
-            },
-            "type": "otp-2",
-            "width_mm": 900
-          },
-          {
-            "head_mm": 2100,
-            "host": "wal-24",
             "id": "opn-14",
-            "kind": "window",
-            "offset_mm": 1700,
-            "sill_mm": 900,
-            "type": "otp-5",
-            "width_mm": 1000
-          },
-          {
-            "head_mm": 2100,
-            "host": "wal-25",
-            "id": "opn-15",
-            "kind": "window",
-            "offset_mm": 1700,
-            "sill_mm": 900,
-            "type": "otp-4",
-            "width_mm": 900
-          },
-          {
-            "head_mm": 2100,
-            "host": "wal-26",
-            "id": "opn-16",
-            "kind": "window",
-            "offset_mm": 1100,
-            "sill_mm": 900,
-            "type": "otp-4",
-            "width_mm": 900
-          },
-          {
-            "head_mm": 2100,
-            "host": "wal-27",
-            "id": "opn-17",
-            "kind": "window",
-            "offset_mm": 1050,
-            "sill_mm": 1500,
-            "type": "otp-6",
-            "width_mm": 1300
-          },
-          {
-            "head_mm": 2100,
-            "host": "wal-28",
-            "id": "opn-18",
-            "kind": "window",
-            "offset_mm": 1650,
-            "sill_mm": 900,
-            "type": "otp-5",
-            "width_mm": 1000
-          },
-          {
-            "head_mm": 2100,
-            "host": "wal-29",
-            "id": "opn-19",
             "kind": "door",
-            "offset_mm": 1350,
+            "offset_mm": 1150,
             "sill_mm": 0,
             "swing": {
               "hinge": "a",
@@ -229,23 +171,105 @@
           },
           {
             "head_mm": 2100,
-            "host": "wal-32",
-            "id": "opn-20",
+            "host": "wal-23",
+            "id": "opn-15",
+            "kind": "window",
+            "offset_mm": 1300,
+            "sill_mm": 900,
+            "type": "otp-6",
+            "width_mm": 1000
+          },
+          {
+            "head_mm": 2100,
+            "host": "wal-24",
+            "id": "opn-16",
             "kind": "window",
             "offset_mm": 850,
             "sill_mm": 1500,
-            "type": "otp-7",
-            "width_mm": 1400
+            "type": "otp-8",
+            "width_mm": 1300
+          },
+          {
+            "head_mm": 2100,
+            "host": "wal-26",
+            "id": "opn-17",
+            "kind": "window",
+            "offset_mm": 2150,
+            "sill_mm": 900,
+            "type": "otp-6",
+            "width_mm": 1000
+          },
+          {
+            "head_mm": 2100,
+            "host": "wal-27",
+            "id": "opn-18",
+            "kind": "window",
+            "offset_mm": 2300,
+            "sill_mm": 900,
+            "type": "otp-6",
+            "width_mm": 1000
+          },
+          {
+            "head_mm": 2100,
+            "host": "wal-29",
+            "id": "opn-19",
+            "kind": "door",
+            "offset_mm": 450,
+            "sill_mm": 0,
+            "swing": {
+              "hinge": "b",
+              "side": "right"
+            },
+            "type": "otp-2",
+            "width_mm": 900
+          },
+          {
+            "head_mm": 2100,
+            "host": "wal-30",
+            "id": "opn-20",
+            "kind": "door",
+            "offset_mm": 950,
+            "sill_mm": 0,
+            "swing": {
+              "hinge": "a",
+              "side": "right"
+            },
+            "type": "otp-2",
+            "width_mm": 900
+          },
+          {
+            "head_mm": 2100,
+            "host": "wal-32",
+            "id": "opn-21",
+            "kind": "door",
+            "offset_mm": 750,
+            "sill_mm": 0,
+            "swing": {
+              "hinge": "a",
+              "side": "left"
+            },
+            "type": "otp-1",
+            "width_mm": 700
           },
           {
             "head_mm": 2100,
             "host": "wal-34",
-            "id": "opn-21",
+            "id": "opn-22",
             "kind": "window",
-            "offset_mm": 1700,
+            "offset_mm": 1250,
             "sill_mm": 900,
+            "type": "otp-6",
+            "width_mm": 1000
+          },
+          {
+            "head_mm": 2100,
+            "host": "wal-35",
+            "id": "opn-23",
+            "kind": "window",
+            "offset_mm": 700,
+            "sill_mm": 1500,
             "type": "otp-4",
-            "width_mm": 900
+            "width_mm": 800
           }
         ],
         "roofs": [
@@ -257,24 +281,24 @@
               {
                 "points": [
                   [
-                    11200,
-                    14800,
+                    11500,
+                    14600,
                     6209
                   ],
                   [
                     23800,
-                    14800,
+                    14600,
                     6209
                   ],
                   [
                     23800,
-                    25300,
-                    8441
+                    25400,
+                    8504
                   ],
                   [
-                    11200,
-                    25300,
-                    8441
+                    11500,
+                    25400,
+                    8504
                   ]
                 ]
               }
@@ -287,264 +311,235 @@
           {
             "contour": [
               [
-                18600,
-                15700
+                12400,
+                15500
               ],
               [
-                22900,
-                15700
+                18100,
+                15500
               ],
               [
-                22900,
-                24400
+                18100,
+                21300
               ],
               [
-                18600,
-                24400
+                12400,
+                21300
               ]
             ],
             "id": "spc-1",
             "kind": "living",
             "level": "lvl-1",
             "name": "Гостиная",
-            "net_area_m2": 35.39,
+            "net_area_m2": 31.3575,
             "open_sides": []
           },
           {
             "contour": [
               [
-                15200,
-                15700
+                18100,
+                15500
               ],
               [
-                18600,
-                15700
+                22900,
+                15500
               ],
               [
-                18600,
-                22000
+                22900,
+                19900
               ],
               [
-                15200,
-                22000
+                18100,
+                19900
               ]
             ],
             "id": "spc-2",
             "kind": "kitchen",
             "level": "lvl-1",
             "name": "Кухня",
-            "net_area_m2": 20.295,
+            "net_area_m2": 19.7625,
             "open_sides": []
           },
           {
             "contour": [
               [
-                12100,
-                15700
+                12400,
+                21300
               ],
               [
-                15200,
-                15700
+                18100,
+                21300
               ],
               [
-                15200,
-                22000
+                18100,
+                24500
               ],
               [
-                12100,
-                22000
+                12400,
+                24500
               ]
             ],
             "id": "spc-3",
             "kind": "office",
             "level": "lvl-1",
             "name": "Кабинет",
-            "net_area_m2": 18.1425,
+            "net_area_m2": 16.9275,
             "open_sides": []
           },
           {
             "contour": [
               [
-                18600,
-                20100
+                12400,
+                19100
               ],
               [
-                22900,
-                20100
+                15900,
+                19100
               ],
               [
-                22900,
-                24400
+                15900,
+                24500
               ],
               [
-                18600,
-                24400
+                12400,
+                24500
               ]
             ],
             "id": "spc-4",
             "kind": "bedroom",
             "level": "lvl-2",
             "name": "Спальня 1",
-            "net_area_m2": 17.2225,
+            "net_area_m2": 17.5875,
             "open_sides": []
           },
           {
             "contour": [
               [
-                18600,
-                15700
+                12400,
+                15500
               ],
               [
-                22900,
-                15700
+                17700,
+                15500
               ],
               [
-                22900,
-                20100
+                17700,
+                19100
               ],
               [
-                18600,
-                20100
+                12400,
+                19100
               ]
             ],
             "id": "spc-5",
             "kind": "bedroom",
             "level": "lvl-2",
             "name": "Спальня 2",
-            "net_area_m2": 17.6375,
+            "net_area_m2": 17.7675,
             "open_sides": []
           },
           {
             "contour": [
               [
-                12100,
-                15700
+                17700,
+                15500
               ],
               [
-                15200,
-                15700
+                22900,
+                15500
               ],
               [
-                15200,
-                21600
+                22900,
+                19100
               ],
               [
-                12100,
-                21600
+                17700,
+                19100
               ]
             ],
             "id": "spc-6",
             "kind": "bedroom",
             "level": "lvl-2",
             "name": "Спальня 3",
-            "net_area_m2": 16.9625,
+            "net_area_m2": 17.4225,
             "open_sides": []
           },
           {
             "contour": [
               [
-                12100,
-                21600
+                20100,
+                19100
               ],
               [
-                15200,
-                21600
+                22900,
+                19100
               ],
               [
-                15200,
-                24400
+                22900,
+                22100
               ],
               [
-                12100,
-                24400
+                20100,
+                22100
               ]
             ],
             "id": "spc-7",
             "kind": "bathroom",
             "level": "lvl-2",
             "name": "Санузел 1",
-            "net_area_m2": 7.8175,
+            "net_area_m2": 7.685,
             "open_sides": []
           },
           {
             "contour": [
               [
-                15200,
-                15700
+                15900,
+                22100
               ],
               [
-                18600,
-                15700
+                18100,
+                22100
               ],
               [
-                18600,
-                18200
+                18100,
+                24500
               ],
               [
-                15200,
-                18200
+                15900,
+                24500
               ]
             ],
             "id": "spc-8",
             "kind": "bathroom",
             "level": "lvl-2",
             "name": "Санузел 2",
-            "net_area_m2": 7.755,
+            "net_area_m2": 4.725,
             "open_sides": []
           },
           {
             "contour": [
               [
-                15200,
-                22000
+                18100,
+                22100
               ],
               [
-                18600,
-                22000
+                22900,
+                22100
               ],
               [
-                18600,
-                24400
+                22900,
+                24500
               ],
               [
-                15200,
-                24400
+                18100,
+                24500
               ]
             ],
             "id": "spc-9",
             "kind": "stair",
             "level": "lvl-1",
             "name": "Лестница",
-            "net_area_m2": 7.65,
-            "open_sides": [
-              1,
-              3
-            ]
-          },
-          {
-            "contour": [
-              [
-                15200,
-                22000
-              ],
-              [
-                18600,
-                22000
-              ],
-              [
-                18600,
-                24400
-              ],
-              [
-                15200,
-                24400
-              ]
-            ],
-            "id": "spc-10",
-            "kind": "stair",
-            "level": "lvl-2",
-            "name": "Лестница",
-            "net_area_m2": 7.59,
+            "net_area_m2": 10.695,
             "open_sides": [
               0
             ]
@@ -552,58 +547,82 @@
           {
             "contour": [
               [
-                12100,
-                22000
+                18100,
+                22100
               ],
               [
-                15200,
-                22000
+                22900,
+                22100
               ],
               [
-                15200,
-                24400
+                22900,
+                24500
               ],
               [
-                12100,
-                24400
+                18100,
+                24500
+              ]
+            ],
+            "id": "spc-10",
+            "kind": "stair",
+            "level": "lvl-2",
+            "name": "Лестница",
+            "net_area_m2": 10.56,
+            "open_sides": []
+          },
+          {
+            "contour": [
+              [
+                18100,
+                19900
+              ],
+              [
+                22900,
+                19900
+              ],
+              [
+                22900,
+                22100
+              ],
+              [
+                18100,
+                22100
               ]
             ],
             "id": "spc-11",
             "kind": "hall",
             "level": "lvl-1",
             "name": "Холл",
-            "net_area_m2": 6.75,
+            "net_area_m2": 9.9975,
             "open_sides": [
-              1
+              2
             ]
           },
           {
             "contour": [
               [
-                15200,
-                18200
+                15900,
+                19100
               ],
               [
-                18600,
-                18200
+                20100,
+                19100
               ],
               [
-                18600,
-                22000
+                20100,
+                22100
               ],
               [
-                15200,
-                22000
+                15900,
+                22100
               ]
             ],
             "id": "spc-12",
             "kind": "hall",
             "level": "lvl-2",
             "name": "Холл",
-            "net_area_m2": 12.375,
-            "open_sides": [
-              2
-            ]
+            "net_area_m2": 11.9875,
+            "open_sides": []
           }
         ],
         "stairs": [
@@ -614,12 +633,12 @@
             "kind": "u_shape",
             "rect": {
               "max": [
-                18550,
-                23950
+                22800,
+                24050
               ],
               "min": [
-                15650,
-                22050
+                19900,
+                22150
               ]
             },
             "risers": 17,
@@ -632,12 +651,12 @@
         "walls": [
           {
             "a": [
-              12100,
-              22000
+              12400,
+              21300
             ],
             "b": [
-              12100,
-              15700
+              12400,
+              15500
             ],
             "external": true,
             "height_mm": 3200,
@@ -648,12 +667,12 @@
           },
           {
             "a": [
-              12100,
-              24400
+              12400,
+              24500
             ],
             "b": [
-              12100,
-              22000
+              12400,
+              21300
             ],
             "external": true,
             "height_mm": 3200,
@@ -664,12 +683,12 @@
           },
           {
             "a": [
-              15200,
-              15700
+              18100,
+              15500
             ],
             "b": [
-              15200,
-              22000
+              18100,
+              19900
             ],
             "external": false,
             "height_mm": 3200,
@@ -680,12 +699,12 @@
           },
           {
             "a": [
-              18600,
-              15700
+              18100,
+              19900
             ],
             "b": [
-              18600,
-              22000
+              18100,
+              21300
             ],
             "external": false,
             "height_mm": 3200,
@@ -696,44 +715,44 @@
           },
           {
             "a": [
-              22900,
-              15700
+              18100,
+              21300
             ],
             "b": [
-              22900,
-              24400
+              18100,
+              22100
             ],
-            "external": true,
+            "external": false,
             "height_mm": 3200,
             "id": "wal-5",
             "level": "lvl-1",
             "load_bearing": false,
-            "type": "wtp-1"
+            "type": "wtp-2"
           },
           {
             "a": [
-              12100,
-              15700
+              18100,
+              22100
             ],
             "b": [
-              15200,
-              15700
+              18100,
+              24500
             ],
-            "external": true,
+            "external": false,
             "height_mm": 3200,
             "id": "wal-6",
             "level": "lvl-1",
             "load_bearing": false,
-            "type": "wtp-1"
+            "type": "wtp-2"
           },
           {
             "a": [
-              15200,
-              15700
+              22900,
+              15500
             ],
             "b": [
-              18600,
-              15700
+              22900,
+              19900
             ],
             "external": true,
             "height_mm": 3200,
@@ -744,12 +763,12 @@
           },
           {
             "a": [
-              18600,
-              15700
+              22900,
+              19900
             ],
             "b": [
               22900,
-              15700
+              22100
             ],
             "external": true,
             "height_mm": 3200,
@@ -760,44 +779,44 @@
           },
           {
             "a": [
-              12100,
-              22000
+              22900,
+              22100
             ],
             "b": [
-              15200,
-              22000
+              22900,
+              24500
             ],
-            "external": false,
+            "external": true,
             "height_mm": 3200,
             "id": "wal-9",
             "level": "lvl-1",
             "load_bearing": false,
-            "type": "wtp-2"
+            "type": "wtp-1"
           },
           {
             "a": [
-              15200,
-              22000
+              12400,
+              15500
             ],
             "b": [
-              18600,
-              22000
+              18100,
+              15500
             ],
-            "external": false,
+            "external": true,
             "height_mm": 3200,
             "id": "wal-10",
             "level": "lvl-1",
             "load_bearing": false,
-            "type": "wtp-2"
+            "type": "wtp-1"
           },
           {
             "a": [
-              15200,
-              24400
+              18100,
+              15500
             ],
             "b": [
-              12100,
-              24400
+              22900,
+              15500
             ],
             "external": true,
             "height_mm": 3200,
@@ -808,16 +827,48 @@
           },
           {
             "a": [
-              18600,
-              24400
+              18100,
+              19900
             ],
             "b": [
-              15200,
-              24400
+              22900,
+              19900
+            ],
+            "external": false,
+            "height_mm": 3200,
+            "id": "wal-12",
+            "level": "lvl-1",
+            "load_bearing": false,
+            "type": "wtp-2"
+          },
+          {
+            "a": [
+              12400,
+              21300
+            ],
+            "b": [
+              18100,
+              21300
+            ],
+            "external": false,
+            "height_mm": 3200,
+            "id": "wal-13",
+            "level": "lvl-1",
+            "load_bearing": false,
+            "type": "wtp-2"
+          },
+          {
+            "a": [
+              18100,
+              24500
+            ],
+            "b": [
+              12400,
+              24500
             ],
             "external": true,
             "height_mm": 3200,
-            "id": "wal-12",
+            "id": "wal-14",
             "level": "lvl-1",
             "load_bearing": false,
             "type": "wtp-1"
@@ -825,93 +876,61 @@
           {
             "a": [
               22900,
-              24400
+              24500
             ],
             "b": [
-              18600,
-              24400
+              18100,
+              24500
             ],
             "external": true,
             "height_mm": 3200,
-            "id": "wal-13",
+            "id": "wal-15",
             "level": "lvl-1",
             "load_bearing": false,
             "type": "wtp-1"
           },
           {
             "a": [
-              12100,
-              21600
+              12400,
+              19100
             ],
             "b": [
-              12100,
-              15700
+              12400,
+              15500
             ],
             "external": true,
             "height_b_mm": 3200,
-            "height_mm": 4454,
-            "id": "wal-14",
-            "level": "lvl-2",
-            "load_bearing": false,
-            "type": "wtp-1"
-          },
-          {
-            "a": [
-              12100,
-              24400
-            ],
-            "b": [
-              12100,
-              21600
-            ],
-            "external": true,
-            "height_b_mm": 4454,
-            "height_mm": 5049,
-            "id": "wal-15",
-            "level": "lvl-2",
-            "load_bearing": false,
-            "type": "wtp-1"
-          },
-          {
-            "a": [
-              15200,
-              15700
-            ],
-            "b": [
-              15200,
-              18200
-            ],
-            "external": false,
-            "height_mm": 3200,
+            "height_mm": 3965,
             "id": "wal-16",
             "level": "lvl-2",
             "load_bearing": false,
-            "type": "wtp-2"
+            "type": "wtp-1"
           },
           {
             "a": [
-              15200,
-              18200
+              12400,
+              24500
             ],
             "b": [
-              15200,
-              21600
+              12400,
+              19100
             ],
-            "external": false,
-            "height_mm": 3200,
+            "external": true,
+            "height_b_mm": 3965,
+            "height_mm": 5113,
             "id": "wal-17",
             "level": "lvl-2",
             "load_bearing": false,
-            "type": "wtp-2"
+            "type": "wtp-1"
           },
           {
             "a": [
-              15200,
-              21600
+              15900,
+              19100
             ],
             "b": [
-              15200,
-              22000
+              15900,
+              22100
             ],
             "external": false,
             "height_mm": 3200,
@@ -922,12 +941,12 @@
           },
           {
             "a": [
-              15200,
-              22000
+              15900,
+              22100
             ],
             "b": [
-              15200,
-              24400
+              15900,
+              24500
             ],
             "external": false,
             "height_mm": 3200,
@@ -938,12 +957,12 @@
           },
           {
             "a": [
-              18600,
-              15700
+              17700,
+              15500
             ],
             "b": [
-              18600,
-              18200
+              17700,
+              19100
             ],
             "external": false,
             "height_mm": 3200,
@@ -954,12 +973,12 @@
           },
           {
             "a": [
-              18600,
-              18200
+              18100,
+              22100
             ],
             "b": [
-              18600,
-              20100
+              18100,
+              24500
             ],
             "external": false,
             "height_mm": 3200,
@@ -970,12 +989,12 @@
           },
           {
             "a": [
-              18600,
-              20100
+              20100,
+              19100
             ],
             "b": [
-              18600,
-              22000
+              20100,
+              22100
             ],
             "external": false,
             "height_mm": 3200,
@@ -986,32 +1005,33 @@
           },
           {
             "a": [
-              18600,
-              22000
+              22900,
+              15500
             ],
             "b": [
-              18600,
-              24400
+              22900,
+              19100
             ],
-            "external": false,
+            "external": true,
+            "height_b_mm": 3965,
             "height_mm": 3200,
             "id": "wal-23",
             "level": "lvl-2",
             "load_bearing": false,
-            "type": "wtp-2"
+            "type": "wtp-1"
           },
           {
             "a": [
               22900,
-              15700
+              19100
             ],
             "b": [
               22900,
-              20100
+              22100
             ],
             "external": true,
-            "height_b_mm": 4135,
-            "height_mm": 3200,
+            "height_b_mm": 4603,
+            "height_mm": 3965,
             "id": "wal-24",
             "level": "lvl-2",
             "load_bearing": false,
@@ -1020,15 +1040,15 @@
           {
             "a": [
               22900,
-              20100
+              22100
             ],
             "b": [
               22900,
-              24400
+              24500
             ],
             "external": true,
-            "height_b_mm": 5049,
-            "height_mm": 4135,
+            "height_b_mm": 5113,
+            "height_mm": 4603,
             "id": "wal-25",
             "level": "lvl-2",
             "load_bearing": false,
@@ -1036,12 +1056,12 @@
           },
           {
             "a": [
-              12100,
-              15700
+              12400,
+              15500
             ],
             "b": [
-              15200,
-              15700
+              17700,
+              15500
             ],
             "external": true,
             "height_mm": 3200,
@@ -1052,12 +1072,12 @@
           },
           {
             "a": [
-              15200,
-              15700
+              17700,
+              15500
             ],
             "b": [
-              18600,
-              15700
+              22900,
+              15500
             ],
             "external": true,
             "height_mm": 3200,
@@ -1068,28 +1088,28 @@
           },
           {
             "a": [
-              18600,
-              15700
+              12400,
+              19100
             ],
             "b": [
-              22900,
-              15700
+              15900,
+              19100
             ],
-            "external": true,
+            "external": false,
             "height_mm": 3200,
             "id": "wal-28",
             "level": "lvl-2",
             "load_bearing": false,
-            "type": "wtp-1"
+            "type": "wtp-2"
           },
           {
             "a": [
-              15200,
-              18200
+              15900,
+              19100
             ],
             "b": [
-              18600,
-              18200
+              17700,
+              19100
             ],
             "external": false,
             "height_mm": 3200,
@@ -1100,12 +1120,12 @@
           },
           {
             "a": [
-              18600,
-              20100
+              17700,
+              19100
             ],
             "b": [
-              22900,
-              20100
+              20100,
+              19100
             ],
             "external": false,
             "height_mm": 3200,
@@ -1116,12 +1136,12 @@
           },
           {
             "a": [
-              12100,
-              21600
+              20100,
+              19100
             ],
             "b": [
-              15200,
-              21600
+              22900,
+              19100
             ],
             "external": false,
             "height_mm": 3200,
@@ -1132,32 +1152,64 @@
           },
           {
             "a": [
-              15200,
-              24400
+              15900,
+              22100
             ],
             "b": [
-              12100,
-              24400
+              18100,
+              22100
+            ],
+            "external": false,
+            "height_mm": 3200,
+            "id": "wal-32",
+            "level": "lvl-2",
+            "load_bearing": false,
+            "type": "wtp-2"
+          },
+          {
+            "a": [
+              20100,
+              22100
+            ],
+            "b": [
+              22900,
+              22100
+            ],
+            "external": false,
+            "height_mm": 3200,
+            "id": "wal-33",
+            "level": "lvl-2",
+            "load_bearing": false,
+            "type": "wtp-2"
+          },
+          {
+            "a": [
+              15900,
+              24500
+            ],
+            "b": [
+              12400,
+              24500
             ],
             "external": true,
-            "height_mm": 5049,
-            "id": "wal-32",
+            "height_mm": 5113,
+            "id": "wal-34",
             "level": "lvl-2",
             "load_bearing": false,
             "type": "wtp-1"
           },
           {
             "a": [
-              18600,
-              24400
+              18100,
+              24500
             ],
             "b": [
-              15200,
-              24400
+              15900,
+              24500
             ],
             "external": true,
-            "height_mm": 5049,
-            "id": "wal-33",
+            "height_mm": 5113,
+            "id": "wal-35",
             "level": "lvl-2",
             "load_bearing": false,
             "type": "wtp-1"
@@ -1165,112 +1217,128 @@
           {
             "a": [
               22900,
-              24400
+              24500
             ],
             "b": [
-              18600,
-              24400
+              18100,
+              24500
             ],
             "external": true,
-            "height_mm": 5049,
-            "id": "wal-34",
+            "height_mm": 5113,
+            "id": "wal-36",
             "level": "lvl-2",
             "load_bearing": false,
             "type": "wtp-1"
           }
         ]
       },
-      "explain": "Пятно 10,8 × 8,7 м, этажей 2, площадь этажа 94 м²; дверей 8, окон 13, кровля односкатная 12°; колонн 12; оценка 87,9 %. Лучше всего: соседство по брифу; слабее всего: проход в комнаты из общих помещений.",
+      "explain": "Пятно 10,5 × 9 м, этажей 2, площадь этажа 94,5 м²; дверей 9, окон 14, кровля односкатная 12°; колонн 9; оценка 87,2 %. Лучше всего: соседство по брифу; слабее всего: мокрые зоны вместе.",
       "footprint": [
-        12100,
-        15700,
+        12400,
+        15500,
         22900,
-        24400
+        24500
       ],
       "frame": {
-        "columns": 12,
+        "columns": 9,
         "in_rooms": 0,
         "over_soft": 0
       },
       "grid": [
         {
           "dir": "x",
-          "from_mm": 15700,
+          "from_mm": 15500,
           "id": "grd-1",
           "label": "1",
-          "pos_mm": 12100,
-          "to_mm": 24400
+          "pos_mm": 12400,
+          "to_mm": 24500
         },
         {
           "dir": "x",
-          "from_mm": 15700,
+          "from_mm": 15500,
           "id": "grd-2",
           "label": "2",
-          "pos_mm": 15200,
-          "to_mm": 24400
+          "pos_mm": 15900,
+          "to_mm": 24500
         },
         {
           "dir": "x",
-          "from_mm": 15700,
+          "from_mm": 15500,
           "id": "grd-3",
           "label": "3",
-          "pos_mm": 18600,
-          "to_mm": 24400
+          "pos_mm": 17700,
+          "to_mm": 24500
         },
         {
           "dir": "x",
-          "from_mm": 15700,
+          "from_mm": 15500,
           "id": "grd-4",
           "label": "4",
-          "pos_mm": 22900,
-          "to_mm": 24400
+          "pos_mm": 18100,
+          "to_mm": 24500
         },
         {
-          "dir": "y",
-          "from_mm": 12100,
+          "dir": "x",
+          "from_mm": 15500,
           "id": "grd-5",
-          "label": "А",
-          "pos_mm": 15700,
-          "to_mm": 22900
-        },
-        {
-          "dir": "y",
-          "from_mm": 12100,
-          "id": "grd-6",
-          "label": "Б",
-          "pos_mm": 18200,
-          "to_mm": 22900
-        },
-        {
-          "dir": "y",
-          "from_mm": 12100,
-          "id": "grd-7",
-          "label": "В",
+          "label": "5",
           "pos_mm": 20100,
+          "to_mm": 24500
+        },
+        {
+          "dir": "x",
+          "from_mm": 15500,
+          "id": "grd-6",
+          "label": "6",
+          "pos_mm": 22900,
+          "to_mm": 24500
+        },
+        {
+          "dir": "y",
+          "from_mm": 12400,
+          "id": "grd-7",
+          "label": "А",
+          "pos_mm": 15500,
           "to_mm": 22900
         },
         {
           "dir": "y",
-          "from_mm": 12100,
+          "from_mm": 12400,
           "id": "grd-8",
-          "label": "Г",
-          "pos_mm": 21600,
+          "label": "Б",
+          "pos_mm": 19100,
           "to_mm": 22900
         },
         {
           "dir": "y",
-          "from_mm": 12100,
+          "from_mm": 12400,
           "id": "grd-9",
-          "label": "Д",
-          "pos_mm": 22000,
+          "label": "В",
+          "pos_mm": 19900,
           "to_mm": 22900
         },
         {
           "dir": "y",
-          "from_mm": 12100,
+          "from_mm": 12400,
           "id": "grd-10",
+          "label": "Г",
+          "pos_mm": 21300,
+          "to_mm": 22900
+        },
+        {
+          "dir": "y",
+          "from_mm": 12400,
+          "id": "grd-11",
+          "label": "Д",
+          "pos_mm": 22100,
+          "to_mm": 22900
+        },
+        {
+          "dir": "y",
+          "from_mm": 12400,
+          "id": "grd-12",
           "label": "Е",
-          "pos_mm": 24400,
+          "pos_mm": 24500,
           "to_mm": 22900
         }
       ],
@@ -1280,18 +1348,9 @@
           "code": "room-area-off-target",
           "hint": "Подправьте размеры помещения, если это важно.",
           "ids": [
-            "spc-1"
+            "spc-8"
           ],
-          "message": "Площадь помещения spc-1 не в пропорции с программой: 35,4 м² при справедливой доле 30 м² (расхождение 18 %).",
-          "severity": "warning"
-        },
-        {
-          "code": "room-area-off-target",
-          "hint": "Подправьте размеры помещения, если это важно.",
-          "ids": [
-            "spc-2"
-          ],
-          "message": "Площадь помещения spc-2 не в пропорции с программой: 20,3 м² при справедливой доле 23,9 м² (расхождение 15,1 %).",
+          "message": "Площадь помещения spc-8 не в пропорции с программой: 4,7 м² при справедливой доле 7,5 м² (расхождение 37,2 %).",
           "severity": "warning"
         }
       ],
@@ -1355,9 +1414,21 @@
           },
           {
             "custom": true,
+            "depth_mm": 75,
+            "height_mm": 600,
+            "id": "otp-4",
+            "kind": "window",
+            "material": "aluminium",
+            "name": "Окно 800 × 600 под заказ",
+            "operation": "hinged",
+            "sill_mm": 1500,
+            "width_mm": 800
+          },
+          {
+            "custom": true,
             "depth_mm": 100,
             "height_mm": 1200,
-            "id": "otp-4",
+            "id": "otp-5",
             "kind": "window",
             "material": "aluminium",
             "name": "Окно 900 × 1200 под заказ",
@@ -1369,7 +1440,7 @@
             "custom": true,
             "depth_mm": 100,
             "height_mm": 1200,
-            "id": "otp-5",
+            "id": "otp-6",
             "kind": "window",
             "material": "aluminium",
             "name": "Окно 1000 × 1200 под заказ",
@@ -1379,9 +1450,21 @@
           },
           {
             "custom": true,
+            "depth_mm": 100,
+            "height_mm": 1200,
+            "id": "otp-7",
+            "kind": "window",
+            "material": "aluminium",
+            "name": "Окно 1100 × 1200 под заказ",
+            "operation": "sliding",
+            "sill_mm": 900,
+            "width_mm": 1100
+          },
+          {
+            "custom": true,
             "depth_mm": 75,
             "height_mm": 600,
-            "id": "otp-6",
+            "id": "otp-8",
             "kind": "window",
             "material": "aluminium",
             "name": "Окно 1300 × 600 под заказ",
@@ -1391,39 +1474,15 @@
           },
           {
             "custom": true,
-            "depth_mm": 75,
-            "height_mm": 600,
-            "id": "otp-7",
-            "kind": "window",
-            "material": "aluminium",
-            "name": "Окно 1400 × 600 под заказ",
-            "operation": "hinged",
-            "sill_mm": 1500,
-            "width_mm": 1400
-          },
-          {
-            "custom": true,
-            "depth_mm": 100,
-            "height_mm": 1200,
-            "id": "otp-8",
-            "kind": "window",
-            "material": "aluminium",
-            "name": "Окно 1900 × 1200 под заказ",
-            "operation": "sliding",
-            "sill_mm": 900,
-            "width_mm": 1900
-          },
-          {
-            "custom": true,
             "depth_mm": 100,
             "height_mm": 1200,
             "id": "otp-9",
             "kind": "window",
             "material": "aluminium",
-            "name": "Окно 2200 × 1200 под заказ",
+            "name": "Окно 1700 × 1200 под заказ",
             "operation": "sliding",
             "sill_mm": 900,
-            "width_mm": 2200
+            "width_mm": 1700
           }
         ],
         "wall_types": [
@@ -1443,19 +1502,19 @@
           }
         ]
       },
-      "score": 0.8785,
+      "score": 0.8718,
       "scores": {
-        "access": 0.6667,
+        "access": 0.7778,
         "adjacency": 1,
-        "area_fit": 0.9605,
-        "aspect": 0.8,
-        "circulation": 0.9098,
-        "compactness": 0.9533,
-        "cost_proxy": 0.9805,
+        "area_fit": 0.8552,
+        "aspect": 0.9,
+        "circulation": 0.9307,
+        "compactness": 0.9477,
+        "cost_proxy": 0.9548,
         "cross_vent": 1,
-        "orientation": 0.8333,
+        "orientation": 0.6667,
         "structure": 1,
-        "wet_grouping": 0.75,
+        "wet_grouping": 0.5667,
         "zoning": 0.8333
       },
       "wishes": [
@@ -1510,38 +1569,34 @@
     },
     {
       "arch": {
-        "derived_from": "7c212ac9a39d23b7bbb76adec1a31ac24e3844ac60dc4adc33d630f533f77a48",
+        "derived_from": "bb05f11a6719fbb8a42744d2bc904b6fc64c14c4058a6a0889a4cf61b0e1f615",
         "openings": [
           {
             "head_mm": 2100,
-            "host": "wal-4",
+            "host": "wal-1",
             "id": "opn-1",
-            "kind": "door",
-            "offset_mm": 950,
-            "sill_mm": 0,
-            "swing": {
-              "hinge": "b",
-              "side": "left"
-            },
-            "type": "otp-2",
+            "kind": "window",
+            "offset_mm": 1500,
+            "sill_mm": 900,
+            "type": "otp-8",
+            "width_mm": 1800
+          },
+          {
+            "head_mm": 2100,
+            "host": "wal-2",
+            "id": "opn-2",
+            "kind": "window",
+            "offset_mm": 1350,
+            "sill_mm": 900,
+            "type": "otp-5",
             "width_mm": 900
           },
           {
             "head_mm": 2100,
-            "host": "wal-7",
-            "id": "opn-2",
-            "kind": "window",
-            "offset_mm": 250,
-            "sill_mm": 900,
-            "type": "otp-7",
-            "width_mm": 1100
-          },
-          {
-            "head_mm": 2100,
-            "host": "wal-7",
+            "host": "wal-5",
             "id": "opn-3",
             "kind": "door",
-            "offset_mm": 1600,
+            "offset_mm": 850,
             "sill_mm": 0,
             "swing": {
               "hinge": "a",
@@ -1552,50 +1607,54 @@
           },
           {
             "head_mm": 2100,
-            "host": "wal-8",
+            "host": "wal-7",
             "id": "opn-4",
             "kind": "window",
-            "offset_mm": 2450,
+            "offset_mm": 1250,
             "sill_mm": 900,
             "type": "otp-7",
             "width_mm": 1100
           },
           {
             "head_mm": 2100,
-            "host": "wal-9",
+            "host": "wal-8",
             "id": "opn-5",
             "kind": "window",
-            "offset_mm": 750,
+            "offset_mm": 1300,
             "sill_mm": 900,
-            "type": "otp-9",
-            "width_mm": 1300
+            "type": "otp-8",
+            "width_mm": 1800
           },
           {
             "head_mm": 2100,
-            "host": "wal-10",
+            "host": "wal-9",
             "id": "opn-6",
             "kind": "window",
-            "offset_mm": 1250,
+            "offset_mm": 1500,
             "sill_mm": 900,
             "type": "otp-4",
-            "width_mm": 600
+            "width_mm": 900
           },
           {
             "head_mm": 2100,
             "host": "wal-10",
             "id": "opn-7",
-            "kind": "window",
-            "offset_mm": 4350,
-            "sill_mm": 900,
-            "type": "otp-11",
-            "width_mm": 1500
+            "kind": "door",
+            "offset_mm": 1750,
+            "sill_mm": 0,
+            "swing": {
+              "hinge": "a",
+              "side": "left"
+            },
+            "type": "otp-2",
+            "width_mm": 900
           },
           {
             "head_mm": 2100,
             "host": "wal-11",
             "id": "opn-8",
             "kind": "door",
-            "offset_mm": 1550,
+            "offset_mm": 600,
             "sill_mm": 0,
             "swing": {
               "hinge": "a",
@@ -1606,79 +1665,75 @@
           },
           {
             "head_mm": 2100,
-            "host": "wal-12",
+            "host": "wal-13",
             "id": "opn-9",
             "kind": "window",
-            "offset_mm": 750,
-            "sill_mm": 900,
-            "type": "otp-9",
-            "width_mm": 1300
-          },
-          {
-            "head_mm": 2100,
-            "host": "wal-14",
-            "id": "opn-10",
-            "kind": "window",
-            "offset_mm": 1450,
-            "sill_mm": 900,
-            "type": "otp-7",
-            "width_mm": 1100
-          },
-          {
-            "head_mm": 2100,
-            "host": "wal-16",
-            "id": "opn-11",
-            "kind": "window",
-            "offset_mm": 1950,
+            "offset_mm": 2450,
             "sill_mm": 900,
             "type": "otp-5",
             "width_mm": 900
           },
           {
             "head_mm": 2100,
-            "host": "wal-17",
+            "host": "wal-14",
+            "id": "opn-10",
+            "kind": "window",
+            "offset_mm": 1400,
+            "sill_mm": 900,
+            "type": "otp-7",
+            "width_mm": 1100
+          },
+          {
+            "head_mm": 2100,
+            "host": "wal-15",
+            "id": "opn-11",
+            "kind": "window",
+            "offset_mm": 1650,
+            "sill_mm": 900,
+            "type": "otp-5",
+            "width_mm": 900
+          },
+          {
+            "head_mm": 2100,
+            "host": "wal-16",
             "id": "opn-12",
-            "kind": "door",
-            "offset_mm": 1150,
-            "sill_mm": 0,
-            "swing": {
-              "hinge": "a",
-              "side": "left"
-            },
-            "type": "otp-1",
-            "width_mm": 700
+            "kind": "window",
+            "offset_mm": 1350,
+            "sill_mm": 900,
+            "type": "otp-5",
+            "width_mm": 900
           },
           {
             "head_mm": 2100,
             "host": "wal-18",
             "id": "opn-13",
             "kind": "door",
-            "offset_mm": 250,
+            "offset_mm": 300,
             "sill_mm": 0,
             "swing": {
-              "hinge": "a",
+              "hinge": "b",
               "side": "left"
-            },
-            "type": "otp-1",
-            "width_mm": 700
-          },
-          {
-            "head_mm": 2100,
-            "host": "wal-21",
-            "id": "opn-14",
-            "kind": "door",
-            "offset_mm": 1650,
-            "sill_mm": 0,
-            "swing": {
-              "hinge": "a",
-              "side": "right"
             },
             "type": "otp-2",
             "width_mm": 900
           },
           {
             "head_mm": 2100,
-            "host": "wal-23",
+            "host": "wal-19",
+            "id": "opn-14",
+            "kind": "door",
+            "offset_mm": 1950,
+            "sill_mm": 0,
+            "swing": {
+              "hinge": "b",
+              "side": "left"
+            },
+            "type": "otp-2",
+            "width_mm": 900
+          },
+          {
+            "head_mm": 2100,
+            "host": "wal-20",
             "id": "opn-15",
             "kind": "door",
             "offset_mm": 550,
@@ -1687,69 +1742,83 @@
               "hinge": "a",
               "side": "right"
             },
-            "type": "otp-2",
-            "width_mm": 900
+            "type": "otp-1",
+            "width_mm": 700
           },
           {
             "head_mm": 2100,
-            "host": "wal-25",
+            "host": "wal-21",
             "id": "opn-16",
-            "kind": "window",
-            "offset_mm": 1900,
-            "sill_mm": 900,
-            "type": "otp-6",
-            "width_mm": 1000
-          },
-          {
-            "head_mm": 2100,
-            "host": "wal-26",
-            "id": "opn-17",
-            "kind": "window",
-            "offset_mm": 1900,
-            "sill_mm": 900,
-            "type": "otp-6",
-            "width_mm": 1000
-          },
-          {
-            "head_mm": 2100,
-            "host": "wal-27",
-            "id": "opn-18",
-            "kind": "window",
-            "offset_mm": 750,
-            "sill_mm": 1500,
-            "type": "otp-8",
-            "width_mm": 1300
-          },
-          {
-            "head_mm": 2100,
-            "host": "wal-29",
-            "id": "opn-19",
-            "kind": "window",
-            "offset_mm": 1500,
-            "sill_mm": 900,
-            "type": "otp-6",
-            "width_mm": 1000
-          },
-          {
-            "head_mm": 2100,
-            "host": "wal-32",
-            "id": "opn-20",
             "kind": "door",
-            "offset_mm": 1200,
+            "offset_mm": 550,
             "sill_mm": 0,
             "swing": {
               "hinge": "a",
-              "side": "left"
+              "side": "right"
             },
             "type": "otp-1",
             "width_mm": 700
           },
           {
             "head_mm": 2100,
-            "host": "wal-33",
-            "id": "opn-21",
+            "host": "wal-22",
+            "id": "opn-17",
             "kind": "window",
+            "offset_mm": 900,
+            "sill_mm": 900,
+            "type": "otp-5",
+            "width_mm": 900
+          },
+          {
+            "head_mm": 2100,
+            "host": "wal-24",
+            "id": "opn-18",
+            "kind": "window",
+            "offset_mm": 350,
+            "sill_mm": 1500,
+            "type": "otp-6",
+            "width_mm": 1100
+          },
+          {
+            "head_mm": 2100,
+            "host": "wal-26",
+            "id": "opn-19",
+            "kind": "window",
+            "offset_mm": 1750,
+            "sill_mm": 900,
+            "type": "otp-5",
+            "width_mm": 900
+          },
+          {
+            "head_mm": 2100,
+            "host": "wal-27",
+            "id": "opn-20",
+            "kind": "window",
+            "offset_mm": 4300,
+            "sill_mm": 900,
+            "type": "otp-5",
+            "width_mm": 900
+          },
+          {
+            "head_mm": 2100,
+            "host": "wal-28",
+            "id": "opn-21",
+            "kind": "door",
             "offset_mm": 950,
+            "sill_mm": 0,
+            "swing": {
+              "hinge": "a",
+              "side": "right"
+            },
+            "type": "otp-2",
+            "width_mm": 900
+          },
+          {
+            "head_mm": 2100,
+            "host": "wal-33",
+            "id": "opn-22",
+            "kind": "window",
+            "offset_mm": 1750,
             "sill_mm": 900,
             "type": "otp-5",
             "width_mm": 900
@@ -1757,22 +1826,22 @@
           {
             "head_mm": 2100,
             "host": "wal-34",
-            "id": "opn-22",
+            "id": "opn-23",
             "kind": "window",
-            "offset_mm": 850,
-            "sill_mm": 1500,
-            "type": "otp-10",
-            "width_mm": 1400
+            "offset_mm": 950,
+            "sill_mm": 900,
+            "type": "otp-4",
+            "width_mm": 900
           },
           {
             "head_mm": 2100,
             "host": "wal-35",
-            "id": "opn-23",
+            "id": "opn-24",
             "kind": "window",
-            "offset_mm": 1500,
-            "sill_mm": 900,
+            "offset_mm": 1400,
+            "sill_mm": 1500,
             "type": "otp-6",
-            "width_mm": 1000
+            "width_mm": 1100
           }
         ],
         "roofs": [
@@ -1784,24 +1853,24 @@
               {
                 "points": [
                   [
-                    12100,
-                    14300,
+                    10900,
+                    14900,
                     6209
                   ],
                   [
                     23800,
-                    14300,
+                    14900,
                     6209
                   ],
                   [
                     23800,
-                    25700,
-                    8632
+                    25100,
+                    8377
                   ],
                   [
-                    12100,
-                    25700,
-                    8632
+                    10900,
+                    25100,
+                    8377
                   ]
                 ]
               }
@@ -1814,97 +1883,97 @@
           {
             "contour": [
               [
-                15800,
-                15200
+                11800,
+                15800
               ],
               [
-                22900,
-                15200
+                19000,
+                15800
               ],
               [
-                22900,
-                19400
+                19000,
+                20600
               ],
               [
-                15800,
-                19400
+                11800,
+                20600
               ]
             ],
             "id": "spc-1",
             "kind": "living",
             "level": "lvl-1",
             "name": "Гостиная",
-            "net_area_m2": 28.3,
+            "net_area_m2": 32.885,
             "open_sides": []
           },
           {
             "contour": [
               [
-                18900,
-                19400
+                16900,
+                20600
               ],
               [
                 22900,
-                19400
+                20600
               ],
               [
                 22900,
-                24800
+                24200
               ],
               [
-                18900,
-                24800
+                16900,
+                24200
               ]
             ],
             "id": "spc-2",
             "kind": "kitchen",
             "level": "lvl-1",
             "name": "Кухня",
-            "net_area_m2": 20.2125,
+            "net_area_m2": 20.1825,
             "open_sides": []
           },
           {
             "contour": [
               [
-                13000,
-                15200
+                11800,
+                20600
               ],
               [
-                15800,
-                15200
+                16900,
+                20600
               ],
               [
-                15800,
-                24800
+                16900,
+                24200
               ],
               [
-                13000,
-                24800
+                11800,
+                24200
               ]
             ],
             "id": "spc-3",
             "kind": "office",
             "level": "lvl-1",
             "name": "Кабинет",
-            "net_area_m2": 24.91,
+            "net_area_m2": 17.0775,
             "open_sides": []
           },
           {
             "contour": [
               [
-                18900,
-                15200
+                11800,
+                15800
               ],
               [
-                22900,
-                15200
+                16200,
+                15800
               ],
               [
-                22900,
+                16200,
                 20000
               ],
               [
-                18900,
+                11800,
                 20000
               ]
             ],
@@ -1912,225 +1981,223 @@
             "kind": "bedroom",
             "level": "lvl-2",
             "name": "Спальня 1",
-            "net_area_m2": 17.9025,
+            "net_area_m2": 17.2125,
             "open_sides": []
           },
           {
             "contour": [
               [
-                13000,
-                18200
+                11800,
+                20000
               ],
               [
-                15800,
-                18200
+                16200,
+                20000
               ],
               [
-                15800,
-                24800
+                16200,
+                24200
               ],
               [
-                13000,
-                24800
+                11800,
+                24200
               ]
             ],
             "id": "spc-5",
             "kind": "bedroom",
             "level": "lvl-2",
             "name": "Спальня 2",
-            "net_area_m2": 17.0925,
+            "net_area_m2": 17.2125,
             "open_sides": []
           },
           {
             "contour": [
               [
-                18900,
-                20000
+                16200,
+                15800
               ],
               [
                 22900,
-                20000
+                15800
               ],
               [
                 22900,
-                24800
+                18500
               ],
               [
-                18900,
-                24800
+                16200,
+                18500
               ]
             ],
             "id": "spc-6",
             "kind": "bedroom",
             "level": "lvl-2",
             "name": "Спальня 3",
-            "net_area_m2": 17.9025,
+            "net_area_m2": 16.7025,
             "open_sides": []
           },
           {
             "contour": [
               [
-                15800,
-                22000
+                19000,
+                20600
               ],
               [
-                18900,
-                22000
+                22900,
+                20600
               ],
               [
-                18900,
-                24800
+                22900,
+                22400
               ],
               [
-                15800,
-                24800
+                19000,
+                22400
               ]
             ],
             "id": "spc-7",
             "kind": "bathroom",
             "level": "lvl-2",
             "name": "Санузел 1",
-            "net_area_m2": 7.95,
+            "net_area_m2": 6.375,
             "open_sides": []
           },
           {
             "contour": [
               [
-                13000,
-                15200
+                19000,
+                22400
               ],
               [
-                15800,
-                15200
+                22900,
+                22400
               ],
               [
-                15800,
-                18200
+                22900,
+                24200
               ],
               [
-                13000,
-                18200
+                19000,
+                24200
               ]
             ],
             "id": "spc-8",
             "kind": "bathroom",
             "level": "lvl-2",
             "name": "Санузел 2",
-            "net_area_m2": 7.5525,
+            "net_area_m2": 6.1875,
             "open_sides": []
           },
           {
             "contour": [
               [
-                15800,
-                19400
+                19000,
+                18500
               ],
               [
-                18900,
-                19400
+                22900,
+                18500
               ],
               [
-                18900,
-                22000
+                22900,
+                20600
               ],
               [
-                15800,
-                22000
+                19000,
+                20600
               ]
             ],
             "id": "spc-9",
             "kind": "stair",
             "level": "lvl-1",
             "name": "Лестница",
-            "net_area_m2": 7.8,
+            "net_area_m2": 7.79,
             "open_sides": [
               0,
-              2
+              3
             ]
           },
           {
             "contour": [
               [
-                15800,
-                19400
+                19000,
+                18500
               ],
               [
-                18900,
-                19400
+                22900,
+                18500
               ],
               [
-                18900,
-                22000
+                22900,
+                20600
               ],
               [
-                15800,
-                22000
+                19000,
+                20600
               ]
             ],
             "id": "spc-10",
             "kind": "stair",
             "level": "lvl-2",
             "name": "Лестница",
-            "net_area_m2": 7.65,
+            "net_area_m2": 7.6,
             "open_sides": [
-              0
+              3
             ]
           },
           {
             "contour": [
               [
-                15800,
-                22000
+                19000,
+                15800
               ],
               [
-                18900,
-                22000
+                22900,
+                15800
               ],
               [
-                18900,
-                24800
+                22900,
+                18500
               ],
               [
-                15800,
-                24800
+                19000,
+                18500
               ]
             ],
             "id": "spc-11",
             "kind": "hall",
             "level": "lvl-1",
             "name": "Холл",
-            "net_area_m2": 8.1,
+            "net_area_m2": 9.75,
             "open_sides": [
-              0
+              2
             ]
           },
           {
             "contour": [
               [
-                15800,
-                15200
+                16200,
+                18500
               ],
               [
-                18900,
-                15200
+                19000,
+                18500
               ],
               [
-                18900,
-                19400
+                19000,
+                24200
               ],
               [
-                15800,
-                19400
+                16200,
+                24200
               ]
             ],
             "id": "spc-12",
             "kind": "hall",
             "level": "lvl-2",
             "name": "Холл",
-            "net_area_m2": 12.3,
-            "open_sides": [
-              2
-            ]
+            "net_area_m2": 15.0875,
+            "open_sides": []
           }
         ],
         "stairs": [
@@ -2141,12 +2208,12 @@
             "kind": "u_shape",
             "rect": {
               "max": [
-                18850,
-                21300
+                22800,
+                20450
               ],
               "min": [
-                15950,
-                19400
+                19900,
+                18550
               ]
             },
             "risers": 17,
@@ -2159,12 +2226,12 @@
         "walls": [
           {
             "a": [
-              13000,
-              24800
+              11800,
+              20600
             ],
             "b": [
-              13000,
-              15200
+              11800,
+              15800
             ],
             "external": true,
             "height_mm": 3200,
@@ -2175,28 +2242,28 @@
           },
           {
             "a": [
-              15800,
-              15200
+              11800,
+              24200
             ],
             "b": [
-              15800,
-              19400
+              11800,
+              20600
             ],
-            "external": false,
+            "external": true,
             "height_mm": 3200,
             "id": "wal-2",
             "level": "lvl-1",
             "load_bearing": false,
-            "type": "wtp-2"
+            "type": "wtp-1"
           },
           {
             "a": [
-              15800,
-              19400
+              16900,
+              20600
             ],
             "b": [
-              15800,
-              22000
+              16900,
+              24200
             ],
             "external": false,
             "height_mm": 3200,
@@ -2207,12 +2274,12 @@
           },
           {
             "a": [
-              15800,
-              22000
+              19000,
+              15800
             ],
             "b": [
-              15800,
-              24800
+              19000,
+              18500
             ],
             "external": false,
             "height_mm": 3200,
@@ -2223,44 +2290,44 @@
           },
           {
             "a": [
-              18900,
-              19400
+              22900,
+              15800
             ],
             "b": [
-              18900,
-              22000
+              22900,
+              18500
             ],
-            "external": false,
+            "external": true,
             "height_mm": 3200,
             "id": "wal-5",
             "level": "lvl-1",
             "load_bearing": false,
-            "type": "wtp-2"
+            "type": "wtp-1"
           },
           {
             "a": [
-              18900,
-              22000
+              22900,
+              18500
             ],
             "b": [
-              18900,
-              24800
+              22900,
+              20600
             ],
-            "external": false,
+            "external": true,
             "height_mm": 3200,
             "id": "wal-6",
             "level": "lvl-1",
             "load_bearing": false,
-            "type": "wtp-2"
+            "type": "wtp-1"
           },
           {
             "a": [
               22900,
-              15200
+              20600
             ],
             "b": [
               22900,
-              19400
+              24200
             ],
             "external": true,
             "height_mm": 3200,
@@ -2271,12 +2338,12 @@
           },
           {
             "a": [
-              22900,
-              19400
+              11800,
+              15800
             ],
             "b": [
-              22900,
-              24800
+              19000,
+              15800
             ],
             "external": true,
             "height_mm": 3200,
@@ -2287,12 +2354,12 @@
           },
           {
             "a": [
-              13000,
-              15200
+              19000,
+              15800
             ],
             "b": [
-              15800,
-              15200
+              22900,
+              15800
             ],
             "external": true,
             "height_mm": 3200,
@@ -2303,28 +2370,28 @@
           },
           {
             "a": [
-              15800,
-              15200
+              11800,
+              20600
             ],
             "b": [
-              22900,
-              15200
+              16900,
+              20600
             ],
-            "external": true,
+            "external": false,
             "height_mm": 3200,
             "id": "wal-10",
             "level": "lvl-1",
             "load_bearing": false,
-            "type": "wtp-1"
+            "type": "wtp-2"
           },
           {
             "a": [
-              18900,
-              19400
+              16900,
+              20600
             ],
             "b": [
-              22900,
-              19400
+              19000,
+              20600
             ],
             "external": false,
             "height_mm": 3200,
@@ -2335,28 +2402,28 @@
           },
           {
             "a": [
-              15800,
-              24800
+              19000,
+              20600
             ],
             "b": [
-              13000,
-              24800
+              22900,
+              20600
             ],
-            "external": true,
+            "external": false,
             "height_mm": 3200,
             "id": "wal-12",
             "level": "lvl-1",
             "load_bearing": false,
-            "type": "wtp-1"
+            "type": "wtp-2"
           },
           {
             "a": [
-              18900,
-              24800
+              16900,
+              24200
             ],
             "b": [
-              15800,
-              24800
+              11800,
+              24200
             ],
             "external": true,
             "height_mm": 3200,
@@ -2368,11 +2435,11 @@
           {
             "a": [
               22900,
-              24800
+              24200
             ],
             "b": [
-              18900,
-              24800
+              16900,
+              24200
             ],
             "external": true,
             "height_mm": 3200,
@@ -2383,16 +2450,16 @@
           },
           {
             "a": [
-              13000,
-              18200
+              11800,
+              20000
             ],
             "b": [
-              13000,
-              15200
+              11800,
+              15800
             ],
             "external": true,
             "height_b_mm": 3200,
-            "height_mm": 3838,
+            "height_mm": 4093,
             "id": "wal-15",
             "level": "lvl-2",
             "load_bearing": false,
@@ -2400,16 +2467,16 @@
           },
           {
             "a": [
-              13000,
-              24800
+              11800,
+              24200
             ],
             "b": [
-              13000,
-              18200
+              11800,
+              20000
             ],
             "external": true,
-            "height_b_mm": 3838,
-            "height_mm": 5241,
+            "height_b_mm": 4093,
+            "height_mm": 4985,
             "id": "wal-16",
             "level": "lvl-2",
             "load_bearing": false,
@@ -2417,12 +2484,12 @@
           },
           {
             "a": [
-              15800,
-              15200
+              16200,
+              15800
             ],
             "b": [
-              15800,
-              18200
+              16200,
+              18500
             ],
             "external": false,
             "height_mm": 3200,
@@ -2433,12 +2500,12 @@
           },
           {
             "a": [
-              15800,
-              18200
+              16200,
+              18500
             ],
             "b": [
-              15800,
-              19400
+              16200,
+              20000
             ],
             "external": false,
             "height_mm": 3200,
@@ -2449,12 +2516,12 @@
           },
           {
             "a": [
-              15800,
-              19400
+              16200,
+              20000
             ],
             "b": [
-              15800,
-              22000
+              16200,
+              24200
             ],
             "external": false,
             "height_mm": 3200,
@@ -2465,12 +2532,12 @@
           },
           {
             "a": [
-              15800,
-              22000
+              19000,
+              20600
             ],
             "b": [
-              15800,
-              24800
+              19000,
+              22400
             ],
             "external": false,
             "height_mm": 3200,
@@ -2481,12 +2548,12 @@
           },
           {
             "a": [
-              18900,
-              15200
+              19000,
+              22400
             ],
             "b": [
-              18900,
-              19400
+              19000,
+              24200
             ],
             "external": false,
             "height_mm": 3200,
@@ -2497,64 +2564,67 @@
           },
           {
             "a": [
-              18900,
-              19400
+              22900,
+              15800
             ],
             "b": [
-              18900,
-              20000
+              22900,
+              18500
             ],
-            "external": false,
+            "external": true,
+            "height_b_mm": 3774,
             "height_mm": 3200,
             "id": "wal-22",
             "level": "lvl-2",
             "load_bearing": false,
-            "type": "wtp-2"
-          },
-          {
-            "a": [
-              18900,
-              20000
-            ],
-            "b": [
-              18900,
-              22000
-            ],
-            "external": false,
-            "height_mm": 3200,
-            "id": "wal-23",
-            "level": "lvl-2",
-            "load_bearing": false,
-            "type": "wtp-2"
-          },
-          {
-            "a": [
-              18900,
-              22000
-            ],
-            "b": [
-              18900,
-              24800
-            ],
-            "external": false,
-            "height_mm": 3200,
-            "id": "wal-24",
-            "level": "lvl-2",
-            "load_bearing": false,
-            "type": "wtp-2"
+            "type": "wtp-1"
           },
           {
             "a": [
               22900,
-              15200
+              18500
             ],
             "b": [
               22900,
-              20000
+              20600
             ],
             "external": true,
             "height_b_mm": 4220,
-            "height_mm": 3200,
+            "height_mm": 3774,
+            "id": "wal-23",
+            "level": "lvl-2",
+            "load_bearing": false,
+            "type": "wtp-1"
+          },
+          {
+            "a": [
+              22900,
+              20600
+            ],
+            "b": [
+              22900,
+              22400
+            ],
+            "external": true,
+            "height_b_mm": 4603,
+            "height_mm": 4220,
+            "id": "wal-24",
+            "level": "lvl-2",
+            "load_bearing": false,
+            "type": "wtp-1"
+          },
+          {
+            "a": [
+              22900,
+              22400
+            ],
+            "b": [
+              22900,
+              24200
+            ],
+            "external": true,
+            "height_b_mm": 4985,
+            "height_mm": 4603,
             "id": "wal-25",
             "level": "lvl-2",
             "load_bearing": false,
@@ -2562,16 +2632,15 @@
           },
           {
             "a": [
-              22900,
-              20000
+              11800,
+              15800
             ],
             "b": [
-              22900,
-              24800
+              16200,
+              15800
             ],
             "external": true,
-            "height_b_mm": 5241,
-            "height_mm": 4220,
+            "height_mm": 3200,
             "id": "wal-26",
             "level": "lvl-2",
             "load_bearing": false,
@@ -2579,12 +2648,12 @@
           },
           {
             "a": [
-              13000,
-              15200
+              16200,
+              15800
             ],
             "b": [
-              15800,
-              15200
+              22900,
+              15800
             ],
             "external": true,
             "height_mm": 3200,
@@ -2595,44 +2664,44 @@
           },
           {
             "a": [
-              15800,
-              15200
+              16200,
+              18500
             ],
             "b": [
-              18900,
-              15200
+              19000,
+              18500
             ],
-            "external": true,
+            "external": false,
             "height_mm": 3200,
             "id": "wal-28",
             "level": "lvl-2",
             "load_bearing": false,
-            "type": "wtp-1"
+            "type": "wtp-2"
           },
           {
             "a": [
-              18900,
-              15200
+              19000,
+              18500
             ],
             "b": [
               22900,
-              15200
+              18500
             ],
-            "external": true,
+            "external": false,
             "height_mm": 3200,
             "id": "wal-29",
             "level": "lvl-2",
             "load_bearing": false,
-            "type": "wtp-1"
+            "type": "wtp-2"
           },
           {
             "a": [
-              13000,
-              18200
+              11800,
+              20000
             ],
             "b": [
-              15800,
-              18200
+              16200,
+              20000
             ],
             "external": false,
             "height_mm": 3200,
@@ -2643,12 +2712,12 @@
           },
           {
             "a": [
-              18900,
-              20000
+              19000,
+              20600
             ],
             "b": [
               22900,
-              20000
+              20600
             ],
             "external": false,
             "height_mm": 3200,
@@ -2659,12 +2728,12 @@
           },
           {
             "a": [
-              15800,
-              22000
+              19000,
+              22400
             ],
             "b": [
-              18900,
-              22000
+              22900,
+              22400
             ],
             "external": false,
             "height_mm": 3200,
@@ -2675,15 +2744,15 @@
           },
           {
             "a": [
-              15800,
-              24800
+              16200,
+              24200
             ],
             "b": [
-              13000,
-              24800
+              11800,
+              24200
             ],
             "external": true,
-            "height_mm": 5241,
+            "height_mm": 4985,
             "id": "wal-33",
             "level": "lvl-2",
             "load_bearing": false,
@@ -2691,15 +2760,15 @@
           },
           {
             "a": [
-              18900,
-              24800
+              19000,
+              24200
             ],
             "b": [
-              15800,
-              24800
+              16200,
+              24200
             ],
             "external": true,
-            "height_mm": 5241,
+            "height_mm": 4985,
             "id": "wal-34",
             "level": "lvl-2",
             "load_bearing": false,
@@ -2708,14 +2777,14 @@
           {
             "a": [
               22900,
-              24800
+              24200
             ],
             "b": [
-              18900,
-              24800
+              19000,
+              24200
             ],
             "external": true,
-            "height_mm": 5241,
+            "height_mm": 4985,
             "id": "wal-35",
             "level": "lvl-2",
             "load_bearing": false,
@@ -2723,97 +2792,105 @@
           }
         ]
       },
-      "explain": "Пятно 9,9 × 9,6 м, этажей 2, площадь этажа 95 м²; дверей 8, окон 15, кровля односкатная 12°; колонн 9; оценка 86,1 %. Лучше всего: соседство по брифу; слабее всего: мокрые зоны вместе.",
+      "explain": "Пятно 11,1 × 8,4 м, этажей 2, площадь этажа 93,2 м²; дверей 8, окон 16, кровля односкатная 12°; колонн 12; оценка 85,6 %. Лучше всего: соседство по брифу; слабее всего: пропорции помещений.",
       "footprint": [
-        13000,
-        15200,
+        11800,
+        15800,
         22900,
-        24800
+        24200
       ],
       "frame": {
-        "columns": 9,
+        "columns": 12,
         "in_rooms": 0,
         "over_soft": 0
       },
       "grid": [
         {
           "dir": "x",
-          "from_mm": 15200,
+          "from_mm": 15800,
           "id": "grd-1",
           "label": "1",
-          "pos_mm": 13000,
-          "to_mm": 24800
+          "pos_mm": 11800,
+          "to_mm": 24200
         },
         {
           "dir": "x",
-          "from_mm": 15200,
+          "from_mm": 15800,
           "id": "grd-2",
           "label": "2",
-          "pos_mm": 15800,
-          "to_mm": 24800
+          "pos_mm": 16200,
+          "to_mm": 24200
         },
         {
           "dir": "x",
-          "from_mm": 15200,
+          "from_mm": 15800,
           "id": "grd-3",
           "label": "3",
-          "pos_mm": 18900,
-          "to_mm": 24800
+          "pos_mm": 16900,
+          "to_mm": 24200
         },
         {
           "dir": "x",
-          "from_mm": 15200,
+          "from_mm": 15800,
           "id": "grd-4",
           "label": "4",
-          "pos_mm": 22900,
-          "to_mm": 24800
+          "pos_mm": 19000,
+          "to_mm": 24200
         },
         {
-          "dir": "y",
-          "from_mm": 13000,
+          "dir": "x",
+          "from_mm": 15800,
           "id": "grd-5",
-          "label": "А",
-          "pos_mm": 15200,
-          "to_mm": 22900
+          "label": "5",
+          "pos_mm": 22900,
+          "to_mm": 24200
         },
         {
           "dir": "y",
-          "from_mm": 13000,
+          "from_mm": 11800,
           "id": "grd-6",
-          "label": "Б",
-          "pos_mm": 18200,
+          "label": "А",
+          "pos_mm": 15800,
           "to_mm": 22900
         },
         {
           "dir": "y",
-          "from_mm": 13000,
+          "from_mm": 11800,
           "id": "grd-7",
-          "label": "В",
-          "pos_mm": 19400,
+          "label": "Б",
+          "pos_mm": 18500,
           "to_mm": 22900
         },
         {
           "dir": "y",
-          "from_mm": 13000,
+          "from_mm": 11800,
           "id": "grd-8",
-          "label": "Г",
+          "label": "В",
           "pos_mm": 20000,
           "to_mm": 22900
         },
         {
           "dir": "y",
-          "from_mm": 13000,
+          "from_mm": 11800,
           "id": "grd-9",
-          "label": "Д",
-          "pos_mm": 22000,
+          "label": "Г",
+          "pos_mm": 20600,
           "to_mm": 22900
         },
         {
           "dir": "y",
-          "from_mm": 13000,
+          "from_mm": 11800,
           "id": "grd-10",
+          "label": "Д",
+          "pos_mm": 22400,
+          "to_mm": 22900
+        },
+        {
+          "dir": "y",
+          "from_mm": 11800,
+          "id": "grd-11",
           "label": "Е",
-          "pos_mm": 24800,
+          "pos_mm": 24200,
           "to_mm": 22900
         }
       ],
@@ -2823,18 +2900,18 @@
           "code": "room-area-off-target",
           "hint": "Подправьте размеры помещения, если это важно.",
           "ids": [
-            "spc-2"
+            "spc-7"
           ],
-          "message": "Площадь помещения spc-2 не в пропорции с программой: 20,2 м² при справедливой доле 23,7 м² (расхождение 14,7 %).",
+          "message": "Площадь помещения spc-7 не в пропорции с программой: 6,4 м² при справедливой доле 7,3 м² (расхождение 13,3 %).",
           "severity": "warning"
         },
         {
           "code": "room-area-off-target",
           "hint": "Подправьте размеры помещения, если это важно.",
           "ids": [
-            "spc-3"
+            "spc-8"
           ],
-          "message": "Площадь помещения spc-3 не в пропорции с программой: 24,9 м² при справедливой доле 19,7 м² (расхождение 26,2 %).",
+          "message": "Площадь помещения spc-8 не в пропорции с программой: 6,2 м² при справедливой доле 7,3 м² (расхождение 15,8 %).",
           "severity": "warning"
         }
       ],
@@ -2898,15 +2975,15 @@
           },
           {
             "custom": true,
-            "depth_mm": 100,
+            "depth_mm": 75,
             "height_mm": 1200,
             "id": "otp-4",
             "kind": "window",
             "material": "aluminium",
-            "name": "Окно 600 × 1200 под заказ",
-            "operation": "sliding",
+            "name": "Окно 900 × 1200 под заказ",
+            "operation": "hinged",
             "sill_mm": 900,
-            "width_mm": 600
+            "width_mm": 900
           },
           {
             "custom": true,
@@ -2922,15 +2999,15 @@
           },
           {
             "custom": true,
-            "depth_mm": 100,
-            "height_mm": 1200,
+            "depth_mm": 75,
+            "height_mm": 600,
             "id": "otp-6",
             "kind": "window",
             "material": "aluminium",
-            "name": "Окно 1000 × 1200 под заказ",
-            "operation": "sliding",
-            "sill_mm": 900,
-            "width_mm": 1000
+            "name": "Окно 1100 × 600 под заказ",
+            "operation": "hinged",
+            "sill_mm": 1500,
+            "width_mm": 1100
           },
           {
             "custom": true,
@@ -2946,51 +3023,15 @@
           },
           {
             "custom": true,
-            "depth_mm": 75,
-            "height_mm": 600,
+            "depth_mm": 100,
+            "height_mm": 1200,
             "id": "otp-8",
             "kind": "window",
             "material": "aluminium",
-            "name": "Окно 1300 × 600 под заказ",
-            "operation": "hinged",
-            "sill_mm": 1500,
-            "width_mm": 1300
-          },
-          {
-            "custom": true,
-            "depth_mm": 100,
-            "height_mm": 1200,
-            "id": "otp-9",
-            "kind": "window",
-            "material": "aluminium",
-            "name": "Окно 1300 × 1200 под заказ",
+            "name": "Окно 1800 × 1200 под заказ",
             "operation": "sliding",
             "sill_mm": 900,
-            "width_mm": 1300
-          },
-          {
-            "custom": true,
-            "depth_mm": 75,
-            "height_mm": 600,
-            "id": "otp-10",
-            "kind": "window",
-            "material": "aluminium",
-            "name": "Окно 1400 × 600 под заказ",
-            "operation": "hinged",
-            "sill_mm": 1500,
-            "width_mm": 1400
-          },
-          {
-            "custom": true,
-            "depth_mm": 100,
-            "height_mm": 1200,
-            "id": "otp-11",
-            "kind": "window",
-            "material": "aluminium",
-            "name": "Окно 1500 × 1200 под заказ",
-            "operation": "sliding",
-            "sill_mm": 900,
-            "width_mm": 1500
+            "width_mm": 1800
           }
         ],
         "wall_types": [
@@ -3010,20 +3051,20 @@
           }
         ]
       },
-      "score": 0.8613,
+      "score": 0.8558,
       "scores": {
-        "access": 0.6667,
+        "access": 0.7778,
         "adjacency": 1,
-        "area_fit": 0.8175,
-        "aspect": 0.8,
-        "circulation": 0.9199,
-        "compactness": 0.9461,
-        "cost_proxy": 0.9859,
+        "area_fit": 0.8838,
+        "aspect": 0.6,
+        "circulation": 0.7722,
+        "compactness": 0.9193,
+        "cost_proxy": 0.95,
         "cross_vent": 1,
-        "orientation": 0.8333,
+        "orientation": 0.6667,
         "structure": 1,
-        "wet_grouping": 0.5,
-        "zoning": 1
+        "wet_grouping": 1,
+        "zoning": 0.8333
       },
       "wishes": [
         {
@@ -3077,48 +3118,34 @@
     },
     {
       "arch": {
-        "derived_from": "7c212ac9a39d23b7bbb76adec1a31ac24e3844ac60dc4adc33d630f533f77a48",
+        "derived_from": "bb05f11a6719fbb8a42744d2bc904b6fc64c14c4058a6a0889a4cf61b0e1f615",
         "openings": [
           {
             "head_mm": 2100,
-            "host": "wal-2",
+            "host": "wal-1",
             "id": "opn-1",
-            "kind": "door",
-            "offset_mm": 950,
-            "sill_mm": 0,
-            "swing": {
-              "hinge": "a",
-              "side": "left"
-            },
-            "type": "otp-2",
-            "width_mm": 900
-          },
-          {
-            "head_mm": 2100,
-            "host": "wal-7",
-            "id": "opn-2",
             "kind": "window",
-            "offset_mm": 1850,
+            "offset_mm": 2350,
             "sill_mm": 900,
             "type": "otp-7",
-            "width_mm": 1100
+            "width_mm": 1000
           },
           {
             "head_mm": 2100,
-            "host": "wal-8",
-            "id": "opn-3",
+            "host": "wal-5",
+            "id": "opn-2",
             "kind": "window",
             "offset_mm": 250,
             "sill_mm": 900,
-            "type": "otp-7",
-            "width_mm": 1100
+            "type": "otp-9",
+            "width_mm": 1800
           },
           {
             "head_mm": 2100,
-            "host": "wal-8",
-            "id": "opn-4",
+            "host": "wal-5",
+            "id": "opn-3",
             "kind": "door",
-            "offset_mm": 1600,
+            "offset_mm": 2350,
             "sill_mm": 0,
             "swing": {
               "hinge": "a",
@@ -3129,30 +3156,50 @@
           },
           {
             "head_mm": 2100,
-            "host": "wal-9",
-            "id": "opn-5",
-            "kind": "window",
-            "offset_mm": 750,
-            "sill_mm": 900,
-            "type": "otp-9",
-            "width_mm": 1300
-          },
-          {
-            "head_mm": 2100,
-            "host": "wal-11",
-            "id": "opn-6",
+            "host": "wal-6",
+            "id": "opn-4",
             "kind": "window",
             "offset_mm": 1450,
             "sill_mm": 900,
             "type": "otp-7",
-            "width_mm": 1100
+            "width_mm": 1000
           },
           {
             "head_mm": 2100,
-            "host": "wal-12",
+            "host": "wal-7",
+            "id": "opn-5",
+            "kind": "window",
+            "offset_mm": 1150,
+            "sill_mm": 900,
+            "type": "otp-7",
+            "width_mm": 1000
+          },
+          {
+            "head_mm": 2100,
+            "host": "wal-8",
+            "id": "opn-6",
+            "kind": "window",
+            "offset_mm": 1900,
+            "sill_mm": 900,
+            "type": "otp-4",
+            "width_mm": 600
+          },
+          {
+            "head_mm": 2100,
+            "host": "wal-8",
             "id": "opn-7",
+            "kind": "window",
+            "offset_mm": 3050,
+            "sill_mm": 900,
+            "type": "otp-10",
+            "width_mm": 1900
+          },
+          {
+            "head_mm": 2100,
+            "host": "wal-9",
+            "id": "opn-8",
             "kind": "door",
-            "offset_mm": 1550,
+            "offset_mm": 400,
             "sill_mm": 0,
             "swing": {
               "hinge": "a",
@@ -3163,53 +3210,57 @@
           },
           {
             "head_mm": 2100,
-            "host": "wal-13",
-            "id": "opn-8",
-            "kind": "window",
-            "offset_mm": 750,
-            "sill_mm": 900,
-            "type": "otp-9",
-            "width_mm": 1300
-          },
-          {
-            "head_mm": 2100,
-            "host": "wal-14",
+            "host": "wal-11",
             "id": "opn-9",
-            "kind": "window",
-            "offset_mm": 5250,
-            "sill_mm": 900,
-            "type": "otp-4",
-            "width_mm": 600
+            "kind": "door",
+            "offset_mm": 2150,
+            "sill_mm": 0,
+            "swing": {
+              "hinge": "a",
+              "side": "left"
+            },
+            "type": "otp-2",
+            "width_mm": 900
           },
           {
             "head_mm": 2100,
-            "host": "wal-14",
+            "host": "wal-12",
             "id": "opn-10",
             "kind": "window",
-            "offset_mm": 1250,
-            "sill_mm": 900,
-            "type": "otp-11",
-            "width_mm": 1500
-          },
-          {
-            "head_mm": 2100,
-            "host": "wal-15",
-            "id": "opn-11",
-            "kind": "window",
-            "offset_mm": 3750,
+            "offset_mm": 400,
             "sill_mm": 900,
             "type": "otp-5",
             "width_mm": 900
           },
           {
             "head_mm": 2100,
-            "host": "wal-19",
+            "host": "wal-14",
+            "id": "opn-11",
+            "kind": "window",
+            "offset_mm": 2100,
+            "sill_mm": 900,
+            "type": "otp-7",
+            "width_mm": 1000
+          },
+          {
+            "head_mm": 2100,
+            "host": "wal-15",
             "id": "opn-12",
+            "kind": "window",
+            "offset_mm": 2350,
+            "sill_mm": 900,
+            "type": "otp-7",
+            "width_mm": 1000
+          },
+          {
+            "head_mm": 2100,
+            "host": "wal-17",
+            "id": "opn-13",
             "kind": "door",
-            "offset_mm": 250,
+            "offset_mm": 1600,
             "sill_mm": 0,
             "swing": {
-              "hinge": "b",
+              "hinge": "a",
               "side": "left"
             },
             "type": "otp-1",
@@ -3218,126 +3269,136 @@
           {
             "head_mm": 2100,
             "host": "wal-20",
-            "id": "opn-13",
+            "id": "opn-14",
             "kind": "door",
-            "offset_mm": 1150,
+            "offset_mm": 1600,
             "sill_mm": 0,
             "swing": {
               "hinge": "a",
-              "side": "left"
+              "side": "right"
             },
             "type": "otp-1",
             "width_mm": 700
           },
           {
             "head_mm": 2100,
-            "host": "wal-22",
-            "id": "opn-14",
-            "kind": "door",
-            "offset_mm": 550,
-            "sill_mm": 0,
-            "swing": {
-              "hinge": "b",
-              "side": "right"
-            },
-            "type": "otp-2",
-            "width_mm": 900
-          },
-          {
-            "head_mm": 2100,
-            "host": "wal-24",
+            "host": "wal-21",
             "id": "opn-15",
-            "kind": "door",
-            "offset_mm": 1650,
-            "sill_mm": 0,
-            "swing": {
-              "hinge": "b",
-              "side": "right"
-            },
-            "type": "otp-2",
-            "width_mm": 900
-          },
-          {
-            "head_mm": 2100,
-            "host": "wal-25",
-            "id": "opn-16",
             "kind": "window",
-            "offset_mm": 1900,
+            "offset_mm": 2350,
             "sill_mm": 900,
-            "type": "otp-6",
+            "type": "otp-7",
             "width_mm": 1000
           },
           {
             "head_mm": 2100,
-            "host": "wal-26",
+            "host": "wal-23",
+            "id": "opn-16",
+            "kind": "window",
+            "offset_mm": 1150,
+            "sill_mm": 900,
+            "type": "otp-7",
+            "width_mm": 1000
+          },
+          {
+            "head_mm": 2100,
+            "host": "wal-24",
             "id": "opn-17",
             "kind": "window",
-            "offset_mm": 1900,
+            "offset_mm": 400,
             "sill_mm": 900,
-            "type": "otp-6",
+            "type": "otp-4",
+            "width_mm": 600
+          },
+          {
+            "head_mm": 2100,
+            "host": "wal-24",
+            "id": "opn-18",
+            "kind": "window",
+            "offset_mm": 1650,
+            "sill_mm": 900,
+            "type": "otp-8",
+            "width_mm": 1400
+          },
+          {
+            "head_mm": 2100,
+            "host": "wal-25",
+            "id": "opn-19",
+            "kind": "window",
+            "offset_mm": 1150,
+            "sill_mm": 900,
+            "type": "otp-7",
             "width_mm": 1000
           },
           {
             "head_mm": 2100,
             "host": "wal-27",
-            "id": "opn-18",
+            "id": "opn-20",
+            "kind": "door",
+            "offset_mm": 350,
+            "sill_mm": 0,
+            "swing": {
+              "hinge": "b",
+              "side": "right"
+            },
+            "type": "otp-2",
+            "width_mm": 900
+          },
+          {
+            "head_mm": 2100,
+            "host": "wal-29",
+            "id": "opn-21",
+            "kind": "door",
+            "offset_mm": 500,
+            "sill_mm": 0,
+            "swing": {
+              "hinge": "b",
+              "side": "right"
+            },
+            "type": "otp-2",
+            "width_mm": 900
+          },
+          {
+            "head_mm": 2100,
+            "host": "wal-30",
+            "id": "opn-22",
+            "kind": "door",
+            "offset_mm": 350,
+            "sill_mm": 0,
+            "swing": {
+              "hinge": "a",
+              "side": "right"
+            },
+            "type": "otp-2",
+            "width_mm": 900
+          },
+          {
+            "head_mm": 2100,
+            "host": "wal-32",
+            "id": "opn-23",
             "kind": "window",
-            "offset_mm": 950,
+            "offset_mm": 350,
+            "sill_mm": 1500,
+            "type": "otp-6",
+            "width_mm": 1000
+          },
+          {
+            "head_mm": 2100,
+            "host": "wal-34",
+            "id": "opn-24",
+            "kind": "window",
+            "offset_mm": 1300,
             "sill_mm": 900,
             "type": "otp-5",
             "width_mm": 900
           },
           {
             "head_mm": 2100,
-            "host": "wal-28",
-            "id": "opn-19",
-            "kind": "window",
-            "offset_mm": 850,
-            "sill_mm": 1500,
-            "type": "otp-10",
-            "width_mm": 1400
-          },
-          {
-            "head_mm": 2100,
-            "host": "wal-29",
-            "id": "opn-20",
-            "kind": "window",
-            "offset_mm": 1500,
-            "sill_mm": 900,
-            "type": "otp-6",
-            "width_mm": 1000
-          },
-          {
-            "head_mm": 2100,
-            "host": "wal-30",
-            "id": "opn-21",
-            "kind": "door",
-            "offset_mm": 1200,
-            "sill_mm": 0,
-            "swing": {
-              "hinge": "a",
-              "side": "right"
-            },
-            "type": "otp-1",
-            "width_mm": 700
-          },
-          {
-            "head_mm": 2100,
-            "host": "wal-33",
-            "id": "opn-22",
-            "kind": "window",
-            "offset_mm": 750,
-            "sill_mm": 1500,
-            "type": "otp-8",
-            "width_mm": 1300
-          },
-          {
-            "head_mm": 2100,
             "host": "wal-35",
-            "id": "opn-23",
+            "id": "opn-25",
             "kind": "window",
-            "offset_mm": 1500,
-            "sill_mm": 900,
+            "offset_mm": 350,
+            "sill_mm": 1500,
             "type": "otp-6",
             "width_mm": 1000
           }
@@ -3381,53 +3442,53 @@
           {
             "contour": [
               [
-                15800,
-                20600
+                16300,
+                15200
               ],
               [
                 22900,
-                20600
+                15200
               ],
               [
                 22900,
-                24800
+                20900
               ],
               [
-                15800,
-                24800
+                16300,
+                20900
               ]
             ],
             "id": "spc-1",
             "kind": "living",
             "level": "lvl-1",
             "name": "Гостиная",
-            "net_area_m2": 28.3,
+            "net_area_m2": 35.865,
             "open_sides": []
           },
           {
             "contour": [
               [
-                18900,
-                15200
+                17700,
+                20900
               ],
               [
                 22900,
-                15200
+                20900
               ],
               [
                 22900,
-                20600
+                24800
               ],
               [
-                18900,
-                20600
+                17700,
+                24800
               ]
             ],
             "id": "spc-2",
             "kind": "kitchen",
             "level": "lvl-1",
             "name": "Кухня",
-            "net_area_m2": 20.2125,
+            "net_area_m2": 18.9375,
             "open_sides": []
           },
           {
@@ -3437,145 +3498,145 @@
                 15200
               ],
               [
-                15800,
+                16300,
                 15200
               ],
               [
-                15800,
-                24800
+                16300,
+                20900
               ],
               [
                 13000,
-                24800
+                20900
               ]
             ],
             "id": "spc-3",
             "kind": "office",
             "level": "lvl-1",
             "name": "Кабинет",
-            "net_area_m2": 24.91,
+            "net_area_m2": 17.4825,
             "open_sides": []
           },
           {
             "contour": [
               [
-                18900,
+                13000,
                 15200
               ],
               [
-                22900,
+                16300,
                 15200
               ],
               [
-                22900,
-                20000
+                16300,
+                20900
               ],
               [
-                18900,
-                20000
+                13000,
+                20900
               ]
             ],
             "id": "spc-4",
             "kind": "bedroom",
             "level": "lvl-2",
             "name": "Спальня 1",
-            "net_area_m2": 17.9025,
+            "net_area_m2": 17.4825,
             "open_sides": []
           },
           {
             "contour": [
               [
-                13000,
+                19600,
                 15200
               ],
               [
-                15800,
+                22900,
                 15200
               ],
               [
-                15800,
-                21800
+                22900,
+                20900
               ],
               [
-                13000,
-                21800
+                19600,
+                20900
               ]
             ],
             "id": "spc-5",
             "kind": "bedroom",
             "level": "lvl-2",
             "name": "Спальня 2",
-            "net_area_m2": 17.0925,
+            "net_area_m2": 17.4825,
             "open_sides": []
           },
           {
             "contour": [
               [
-                18900,
-                20000
+                16300,
+                15200
               ],
               [
-                22900,
-                20000
+                19600,
+                15200
               ],
               [
-                22900,
-                24800
+                19600,
+                20900
               ],
               [
-                18900,
-                24800
+                16300,
+                20900
               ]
             ],
             "id": "spc-6",
             "kind": "bedroom",
             "level": "lvl-2",
             "name": "Спальня 3",
-            "net_area_m2": 17.9025,
+            "net_area_m2": 17.76,
             "open_sides": []
           },
           {
             "contour": [
               [
-                15800,
-                15200
+                13000,
+                20900
               ],
               [
-                18900,
-                15200
+                14700,
+                20900
               ],
               [
-                18900,
-                18000
+                14700,
+                24800
               ],
               [
-                15800,
-                18000
+                13000,
+                24800
               ]
             ],
             "id": "spc-7",
             "kind": "bathroom",
             "level": "lvl-2",
             "name": "Санузел 1",
-            "net_area_m2": 7.95,
+            "net_area_m2": 5.8125,
             "open_sides": []
           },
           {
             "contour": [
               [
-                13000,
-                21800
+                21200,
+                20900
               ],
               [
-                15800,
-                21800
+                22900,
+                20900
               ],
               [
-                15800,
+                22900,
                 24800
               ],
               [
-                13000,
+                21200,
                 24800
               ]
             ],
@@ -3583,110 +3644,109 @@
             "kind": "bathroom",
             "level": "lvl-2",
             "name": "Санузел 2",
-            "net_area_m2": 7.5525,
+            "net_area_m2": 5.8125,
             "open_sides": []
           },
           {
             "contour": [
               [
-                15800,
-                18000
+                14700,
+                20900
               ],
               [
-                18900,
-                18000
+                17700,
+                20900
               ],
               [
-                18900,
-                20600
+                17700,
+                24800
               ],
               [
-                15800,
-                20600
+                14700,
+                24800
               ]
             ],
             "id": "spc-9",
             "kind": "stair",
             "level": "lvl-1",
             "name": "Лестница",
-            "net_area_m2": 7.8,
+            "net_area_m2": 11.13,
             "open_sides": [
-              0,
-              2
+              3
             ]
           },
           {
             "contour": [
               [
-                15800,
-                18000
+                14700,
+                20900
               ],
               [
-                18900,
-                18000
+                17700,
+                20900
               ],
               [
-                18900,
-                20600
+                17700,
+                24800
               ],
               [
-                15800,
-                20600
+                14700,
+                24800
               ]
             ],
             "id": "spc-10",
             "kind": "stair",
             "level": "lvl-2",
             "name": "Лестница",
-            "net_area_m2": 7.65,
+            "net_area_m2": 11.0625,
             "open_sides": [
-              2
+              1
             ]
           },
           {
             "contour": [
               [
-                15800,
-                15200
+                13000,
+                20900
               ],
               [
-                18900,
-                15200
+                14700,
+                20900
               ],
               [
-                18900,
-                18000
+                14700,
+                24800
               ],
               [
-                15800,
-                18000
+                13000,
+                24800
               ]
             ],
             "id": "spc-11",
             "kind": "hall",
             "level": "lvl-1",
             "name": "Холл",
-            "net_area_m2": 8.1,
+            "net_area_m2": 6,
             "open_sides": [
-              2
+              1
             ]
           },
           {
             "contour": [
               [
-                15800,
-                20600
+                17700,
+                20900
               ],
               [
-                18900,
-                20600
+                21200,
+                20900
               ],
               [
-                18900,
+                21200,
                 24800
               ],
               [
-                15800,
+                17700,
                 24800
               ]
             ],
@@ -3694,9 +3754,9 @@
             "kind": "hall",
             "level": "lvl-2",
             "name": "Холл",
-            "net_area_m2": 12.3,
+            "net_area_m2": 12.9375,
             "open_sides": [
-              0
+              3
             ]
           }
         ],
@@ -3708,16 +3768,16 @@
             "kind": "u_shape",
             "rect": {
               "max": [
-                18850,
-                19950
+                17650,
+                24700
               ],
               "min": [
-                15950,
-                18050
+                15750,
+                21800
               ]
             },
             "risers": 17,
-            "start": "x_min",
+            "start": "y_min",
             "to": "lvl-2",
             "tread_mm": 250,
             "width_mm": 900
@@ -3727,7 +3787,7 @@
           {
             "a": [
               13000,
-              24800
+              20900
             ],
             "b": [
               13000,
@@ -3742,28 +3802,28 @@
           },
           {
             "a": [
-              15800,
-              15200
+              13000,
+              24800
             ],
             "b": [
-              15800,
-              18000
+              13000,
+              20900
             ],
-            "external": false,
+            "external": true,
             "height_mm": 3200,
             "id": "wal-2",
             "level": "lvl-1",
             "load_bearing": false,
-            "type": "wtp-2"
+            "type": "wtp-1"
           },
           {
             "a": [
-              15800,
-              18000
+              16300,
+              15200
             ],
             "b": [
-              15800,
-              20600
+              16300,
+              20900
             ],
             "external": false,
             "height_mm": 3200,
@@ -3774,11 +3834,11 @@
           },
           {
             "a": [
-              15800,
-              20600
+              17700,
+              20900
             ],
             "b": [
-              15800,
+              17700,
               24800
             ],
             "external": false,
@@ -3790,44 +3850,44 @@
           },
           {
             "a": [
-              18900,
+              22900,
               15200
             ],
             "b": [
-              18900,
-              18000
+              22900,
+              20900
             ],
-            "external": false,
+            "external": true,
             "height_mm": 3200,
             "id": "wal-5",
             "level": "lvl-1",
             "load_bearing": false,
-            "type": "wtp-2"
+            "type": "wtp-1"
           },
           {
             "a": [
-              18900,
-              18000
+              22900,
+              20900
             ],
             "b": [
-              18900,
-              20600
+              22900,
+              24800
             ],
-            "external": false,
+            "external": true,
             "height_mm": 3200,
             "id": "wal-6",
             "level": "lvl-1",
             "load_bearing": false,
-            "type": "wtp-2"
+            "type": "wtp-1"
           },
           {
             "a": [
-              22900,
+              13000,
               15200
             ],
             "b": [
-              22900,
-              20600
+              16300,
+              15200
             ],
             "external": true,
             "height_mm": 3200,
@@ -3838,12 +3898,12 @@
           },
           {
             "a": [
-              22900,
-              20600
+              16300,
+              15200
             ],
             "b": [
               22900,
-              24800
+              15200
             ],
             "external": true,
             "height_mm": 3200,
@@ -3855,74 +3915,74 @@
           {
             "a": [
               13000,
-              15200
+              20900
             ],
             "b": [
-              15800,
-              15200
-            ],
-            "external": true,
-            "height_mm": 3200,
-            "id": "wal-9",
-            "level": "lvl-1",
-            "load_bearing": false,
-            "type": "wtp-1"
-          },
-          {
-            "a": [
-              15800,
-              15200
-            ],
-            "b": [
-              18900,
-              15200
-            ],
-            "external": true,
-            "height_mm": 3200,
-            "id": "wal-10",
-            "level": "lvl-1",
-            "load_bearing": false,
-            "type": "wtp-1"
-          },
-          {
-            "a": [
-              18900,
-              15200
-            ],
-            "b": [
-              22900,
-              15200
-            ],
-            "external": true,
-            "height_mm": 3200,
-            "id": "wal-11",
-            "level": "lvl-1",
-            "load_bearing": false,
-            "type": "wtp-1"
-          },
-          {
-            "a": [
-              18900,
-              20600
-            ],
-            "b": [
-              22900,
-              20600
+              14700,
+              20900
             ],
             "external": false,
             "height_mm": 3200,
-            "id": "wal-12",
+            "id": "wal-9",
             "level": "lvl-1",
             "load_bearing": false,
             "type": "wtp-2"
           },
           {
             "a": [
-              15800,
+              14700,
+              20900
+            ],
+            "b": [
+              16300,
+              20900
+            ],
+            "external": false,
+            "height_mm": 3200,
+            "id": "wal-10",
+            "level": "lvl-1",
+            "load_bearing": false,
+            "type": "wtp-2"
+          },
+          {
+            "a": [
+              17700,
+              20900
+            ],
+            "b": [
+              22900,
+              20900
+            ],
+            "external": false,
+            "height_mm": 3200,
+            "id": "wal-11",
+            "level": "lvl-1",
+            "load_bearing": false,
+            "type": "wtp-2"
+          },
+          {
+            "a": [
+              14700,
               24800
             ],
             "b": [
               13000,
+              24800
+            ],
+            "external": true,
+            "height_mm": 3200,
+            "id": "wal-12",
+            "level": "lvl-1",
+            "load_bearing": false,
+            "type": "wtp-1"
+          },
+          {
+            "a": [
+              17700,
+              24800
+            ],
+            "b": [
+              14700,
               24800
             ],
             "external": true,
@@ -3938,7 +3998,7 @@
               24800
             ],
             "b": [
-              15800,
+              17700,
               24800
             ],
             "external": true,
@@ -3951,7 +4011,7 @@
           {
             "a": [
               13000,
-              21800
+              20900
             ],
             "b": [
               13000,
@@ -3959,7 +4019,7 @@
             ],
             "external": true,
             "height_b_mm": 3200,
-            "height_mm": 4603,
+            "height_mm": 4412,
             "id": "wal-15",
             "level": "lvl-2",
             "load_bearing": false,
@@ -3972,10 +4032,10 @@
             ],
             "b": [
               13000,
-              21800
+              20900
             ],
             "external": true,
-            "height_b_mm": 4603,
+            "height_b_mm": 4412,
             "height_mm": 5241,
             "id": "wal-16",
             "level": "lvl-2",
@@ -3984,12 +4044,12 @@
           },
           {
             "a": [
-              15800,
-              15200
+              14700,
+              20900
             ],
             "b": [
-              15800,
-              18000
+              14700,
+              24800
             ],
             "external": false,
             "height_mm": 3200,
@@ -4000,12 +4060,12 @@
           },
           {
             "a": [
-              15800,
-              18000
+              16300,
+              15200
             ],
             "b": [
-              15800,
-              20600
+              16300,
+              20900
             ],
             "external": false,
             "height_mm": 3200,
@@ -4016,12 +4076,12 @@
           },
           {
             "a": [
-              15800,
-              20600
+              19600,
+              15200
             ],
             "b": [
-              15800,
-              21800
+              19600,
+              20900
             ],
             "external": false,
             "height_mm": 3200,
@@ -4032,11 +4092,11 @@
           },
           {
             "a": [
-              15800,
-              21800
+              21200,
+              20900
             ],
             "b": [
-              15800,
+              21200,
               24800
             ],
             "external": false,
@@ -4048,81 +4108,17 @@
           },
           {
             "a": [
-              18900,
-              15200
-            ],
-            "b": [
-              18900,
-              18000
-            ],
-            "external": false,
-            "height_mm": 3200,
-            "id": "wal-21",
-            "level": "lvl-2",
-            "load_bearing": false,
-            "type": "wtp-2"
-          },
-          {
-            "a": [
-              18900,
-              18000
-            ],
-            "b": [
-              18900,
-              20000
-            ],
-            "external": false,
-            "height_mm": 3200,
-            "id": "wal-22",
-            "level": "lvl-2",
-            "load_bearing": false,
-            "type": "wtp-2"
-          },
-          {
-            "a": [
-              18900,
-              20000
-            ],
-            "b": [
-              18900,
-              20600
-            ],
-            "external": false,
-            "height_mm": 3200,
-            "id": "wal-23",
-            "level": "lvl-2",
-            "load_bearing": false,
-            "type": "wtp-2"
-          },
-          {
-            "a": [
-              18900,
-              20600
-            ],
-            "b": [
-              18900,
-              24800
-            ],
-            "external": false,
-            "height_mm": 3200,
-            "id": "wal-24",
-            "level": "lvl-2",
-            "load_bearing": false,
-            "type": "wtp-2"
-          },
-          {
-            "a": [
               22900,
               15200
             ],
             "b": [
               22900,
-              20000
+              20900
             ],
             "external": true,
-            "height_b_mm": 4220,
+            "height_b_mm": 4412,
             "height_mm": 3200,
-            "id": "wal-25",
+            "id": "wal-21",
             "level": "lvl-2",
             "load_bearing": false,
             "type": "wtp-1"
@@ -4130,7 +4126,7 @@
           {
             "a": [
               22900,
-              20000
+              20900
             ],
             "b": [
               22900,
@@ -4138,8 +4134,8 @@
             ],
             "external": true,
             "height_b_mm": 5241,
-            "height_mm": 4220,
-            "id": "wal-26",
+            "height_mm": 4412,
+            "id": "wal-22",
             "level": "lvl-2",
             "load_bearing": false,
             "type": "wtp-1"
@@ -4150,35 +4146,35 @@
               15200
             ],
             "b": [
-              15800,
+              16300,
               15200
             ],
             "external": true,
             "height_mm": 3200,
-            "id": "wal-27",
+            "id": "wal-23",
             "level": "lvl-2",
             "load_bearing": false,
             "type": "wtp-1"
           },
           {
             "a": [
-              15800,
+              16300,
               15200
             ],
             "b": [
-              18900,
+              19600,
               15200
             ],
             "external": true,
             "height_mm": 3200,
-            "id": "wal-28",
+            "id": "wal-24",
             "level": "lvl-2",
             "load_bearing": false,
             "type": "wtp-1"
           },
           {
             "a": [
-              18900,
+              19600,
               15200
             ],
             "b": [
@@ -4187,19 +4183,83 @@
             ],
             "external": true,
             "height_mm": 3200,
-            "id": "wal-29",
+            "id": "wal-25",
             "level": "lvl-2",
             "load_bearing": false,
             "type": "wtp-1"
           },
           {
             "a": [
-              15800,
-              18000
+              13000,
+              20900
             ],
             "b": [
-              18900,
-              18000
+              14700,
+              20900
+            ],
+            "external": false,
+            "height_mm": 3200,
+            "id": "wal-26",
+            "level": "lvl-2",
+            "load_bearing": false,
+            "type": "wtp-2"
+          },
+          {
+            "a": [
+              14700,
+              20900
+            ],
+            "b": [
+              16300,
+              20900
+            ],
+            "external": false,
+            "height_mm": 3200,
+            "id": "wal-27",
+            "level": "lvl-2",
+            "load_bearing": false,
+            "type": "wtp-2"
+          },
+          {
+            "a": [
+              16300,
+              20900
+            ],
+            "b": [
+              17700,
+              20900
+            ],
+            "external": false,
+            "height_mm": 3200,
+            "id": "wal-28",
+            "level": "lvl-2",
+            "load_bearing": false,
+            "type": "wtp-2"
+          },
+          {
+            "a": [
+              17700,
+              20900
+            ],
+            "b": [
+              19600,
+              20900
+            ],
+            "external": false,
+            "height_mm": 3200,
+            "id": "wal-29",
+            "level": "lvl-2",
+            "load_bearing": false,
+            "type": "wtp-2"
+          },
+          {
+            "a": [
+              19600,
+              20900
+            ],
+            "b": [
+              21200,
+              20900
             ],
             "external": false,
             "height_mm": 3200,
@@ -4210,12 +4270,12 @@
           },
           {
             "a": [
-              18900,
-              20000
+              21200,
+              20900
             ],
             "b": [
               22900,
-              20000
+              20900
             ],
             "external": false,
             "height_mm": 3200,
@@ -4226,27 +4286,27 @@
           },
           {
             "a": [
-              13000,
-              21800
-            ],
-            "b": [
-              15800,
-              21800
-            ],
-            "external": false,
-            "height_mm": 3200,
-            "id": "wal-32",
-            "level": "lvl-2",
-            "load_bearing": false,
-            "type": "wtp-2"
-          },
-          {
-            "a": [
-              15800,
+              14700,
               24800
             ],
             "b": [
               13000,
+              24800
+            ],
+            "external": true,
+            "height_mm": 5241,
+            "id": "wal-32",
+            "level": "lvl-2",
+            "load_bearing": false,
+            "type": "wtp-1"
+          },
+          {
+            "a": [
+              17700,
+              24800
+            ],
+            "b": [
+              14700,
               24800
             ],
             "external": true,
@@ -4258,11 +4318,11 @@
           },
           {
             "a": [
-              18900,
+              21200,
               24800
             ],
             "b": [
-              15800,
+              17700,
               24800
             ],
             "external": true,
@@ -4278,7 +4338,7 @@
               24800
             ],
             "b": [
-              18900,
+              21200,
               24800
             ],
             "external": true,
@@ -4290,7 +4350,7 @@
           }
         ]
       },
-      "explain": "Пятно 9,9 × 9,6 м, этажей 2, площадь этажа 95 м²; дверей 8, окон 15, кровля односкатная 12°; колонн 9; оценка 86,1 %. Лучше всего: соседство по брифу; слабее всего: мокрые зоны вместе.",
+      "explain": "Пятно 9,9 × 9,6 м, этажей 2, площадь этажа 95 м²; дверей 8, окон 17, кровля односкатная 12°; колонн 9; оценка 85,5 %. Лучше всего: соседство по брифу; слабее всего: пропорции помещений.",
       "footprint": [
         13000,
         15200,
@@ -4316,7 +4376,7 @@
           "from_mm": 15200,
           "id": "grd-2",
           "label": "2",
-          "pos_mm": 15800,
+          "pos_mm": 14700,
           "to_mm": 24800
         },
         {
@@ -4324,7 +4384,7 @@
           "from_mm": 15200,
           "id": "grd-3",
           "label": "3",
-          "pos_mm": 18900,
+          "pos_mm": 16300,
           "to_mm": 24800
         },
         {
@@ -4332,13 +4392,37 @@
           "from_mm": 15200,
           "id": "grd-4",
           "label": "4",
+          "pos_mm": 17700,
+          "to_mm": 24800
+        },
+        {
+          "dir": "x",
+          "from_mm": 15200,
+          "id": "grd-5",
+          "label": "5",
+          "pos_mm": 19600,
+          "to_mm": 24800
+        },
+        {
+          "dir": "x",
+          "from_mm": 15200,
+          "id": "grd-6",
+          "label": "6",
+          "pos_mm": 21200,
+          "to_mm": 24800
+        },
+        {
+          "dir": "x",
+          "from_mm": 15200,
+          "id": "grd-7",
+          "label": "7",
           "pos_mm": 22900,
           "to_mm": 24800
         },
         {
           "dir": "y",
           "from_mm": 13000,
-          "id": "grd-5",
+          "id": "grd-8",
           "label": "А",
           "pos_mm": 15200,
           "to_mm": 22900
@@ -4346,40 +4430,16 @@
         {
           "dir": "y",
           "from_mm": 13000,
-          "id": "grd-6",
-          "label": "Б",
-          "pos_mm": 18000,
-          "to_mm": 22900
-        },
-        {
-          "dir": "y",
-          "from_mm": 13000,
-          "id": "grd-7",
-          "label": "В",
-          "pos_mm": 20000,
-          "to_mm": 22900
-        },
-        {
-          "dir": "y",
-          "from_mm": 13000,
-          "id": "grd-8",
-          "label": "Г",
-          "pos_mm": 20600,
-          "to_mm": 22900
-        },
-        {
-          "dir": "y",
-          "from_mm": 13000,
           "id": "grd-9",
-          "label": "Д",
-          "pos_mm": 21800,
+          "label": "Б",
+          "pos_mm": 20900,
           "to_mm": 22900
         },
         {
           "dir": "y",
           "from_mm": 13000,
           "id": "grd-10",
-          "label": "Е",
+          "label": "В",
           "pos_mm": 24800,
           "to_mm": 22900
         }
@@ -4390,18 +4450,36 @@
           "code": "room-area-off-target",
           "hint": "Подправьте размеры помещения, если это важно.",
           "ids": [
-            "spc-2"
+            "spc-1"
           ],
-          "message": "Площадь помещения spc-2 не в пропорции с программой: 20,2 м² при справедливой доле 23,7 м² (расхождение 14,7 %).",
+          "message": "Площадь помещения spc-1 не в пропорции с программой: 35,9 м² при справедливой доле 30 м² (расхождение 19,6 %).",
           "severity": "warning"
         },
         {
           "code": "room-area-off-target",
           "hint": "Подправьте размеры помещения, если это важно.",
           "ids": [
-            "spc-3"
+            "spc-2"
           ],
-          "message": "Площадь помещения spc-3 не в пропорции с программой: 24,9 м² при справедливой доле 19,7 м² (расхождение 26,2 %).",
+          "message": "Площадь помещения spc-2 не в пропорции с программой: 18,9 м² при справедливой доле 23,1 м² (расхождение 17,9 %).",
+          "severity": "warning"
+        },
+        {
+          "code": "room-area-off-target",
+          "hint": "Подправьте размеры помещения, если это важно.",
+          "ids": [
+            "spc-7"
+          ],
+          "message": "Площадь помещения spc-7 не в пропорции с программой: 5,8 м² при справедливой доле 7,4 м² (расхождение 21,7 %).",
+          "severity": "warning"
+        },
+        {
+          "code": "room-area-off-target",
+          "hint": "Подправьте размеры помещения, если это важно.",
+          "ids": [
+            "spc-8"
+          ],
+          "message": "Площадь помещения spc-8 не в пропорции с программой: 5,8 м² при справедливой доле 7,4 м² (расхождение 21,7 %).",
           "severity": "warning"
         }
       ],
@@ -4477,21 +4555,33 @@
           },
           {
             "custom": true,
-            "depth_mm": 100,
+            "depth_mm": 75,
             "height_mm": 1200,
             "id": "otp-5",
             "kind": "window",
             "material": "aluminium",
             "name": "Окно 900 × 1200 под заказ",
-            "operation": "sliding",
+            "operation": "hinged",
             "sill_mm": 900,
             "width_mm": 900
           },
           {
             "custom": true,
+            "depth_mm": 75,
+            "height_mm": 600,
+            "id": "otp-6",
+            "kind": "window",
+            "material": "aluminium",
+            "name": "Окно 1000 × 600 под заказ",
+            "operation": "hinged",
+            "sill_mm": 1500,
+            "width_mm": 1000
+          },
+          {
+            "custom": true,
             "depth_mm": 100,
             "height_mm": 1200,
-            "id": "otp-6",
+            "id": "otp-7",
             "kind": "window",
             "material": "aluminium",
             "name": "Окно 1000 × 1200 под заказ",
@@ -4503,25 +4593,13 @@
             "custom": true,
             "depth_mm": 100,
             "height_mm": 1200,
-            "id": "otp-7",
-            "kind": "window",
-            "material": "aluminium",
-            "name": "Окно 1100 × 1200 под заказ",
-            "operation": "sliding",
-            "sill_mm": 900,
-            "width_mm": 1100
-          },
-          {
-            "custom": true,
-            "depth_mm": 75,
-            "height_mm": 600,
             "id": "otp-8",
             "kind": "window",
             "material": "aluminium",
-            "name": "Окно 1300 × 600 под заказ",
-            "operation": "hinged",
-            "sill_mm": 1500,
-            "width_mm": 1300
+            "name": "Окно 1400 × 1200 под заказ",
+            "operation": "sliding",
+            "sill_mm": 900,
+            "width_mm": 1400
           },
           {
             "custom": true,
@@ -4530,34 +4608,22 @@
             "id": "otp-9",
             "kind": "window",
             "material": "aluminium",
-            "name": "Окно 1300 × 1200 под заказ",
+            "name": "Окно 1800 × 1200 под заказ",
             "operation": "sliding",
             "sill_mm": 900,
-            "width_mm": 1300
-          },
-          {
-            "custom": true,
-            "depth_mm": 75,
-            "height_mm": 600,
-            "id": "otp-10",
-            "kind": "window",
-            "material": "aluminium",
-            "name": "Окно 1400 × 600 под заказ",
-            "operation": "hinged",
-            "sill_mm": 1500,
-            "width_mm": 1400
+            "width_mm": 1800
           },
           {
             "custom": true,
             "depth_mm": 100,
             "height_mm": 1200,
-            "id": "otp-11",
+            "id": "otp-10",
             "kind": "window",
             "material": "aluminium",
-            "name": "Окно 1500 × 1200 под заказ",
+            "name": "Окно 1900 × 1200 под заказ",
             "operation": "sliding",
             "sill_mm": 900,
-            "width_mm": 1500
+            "width_mm": 1900
           }
         ],
         "wall_types": [
@@ -4577,20 +4643,20 @@
           }
         ]
       },
-      "score": 0.8613,
+      "score": 0.8553,
       "scores": {
-        "access": 0.6667,
+        "access": 0.8889,
         "adjacency": 1,
-        "area_fit": 0.8175,
-        "aspect": 0.8,
-        "circulation": 0.9199,
-        "compactness": 0.9461,
-        "cost_proxy": 0.9859,
-        "cross_vent": 1,
+        "area_fit": 0.7933,
+        "aspect": 0.7,
+        "circulation": 0.8899,
+        "compactness": 0.9267,
+        "cost_proxy": 0.9787,
+        "cross_vent": 0.8,
         "orientation": 0.8333,
         "structure": 1,
-        "wet_grouping": 0.5,
-        "zoning": 1
+        "wet_grouping": 0.75,
+        "zoning": 0.75
       },
       "wishes": [
         {
@@ -4643,10 +4709,10 @@
       ]
     }
   ],
-  "inputs_hash": "7c212ac9a39d23b7bbb76adec1a31ac24e3844ac60dc4adc33d630f533f77a48",
+  "inputs_hash": "bb05f11a6719fbb8a42744d2bc904b6fc64c14c4058a6a0889a4cf61b0e1f615",
   "seed": 1,
   "site_hash": "0765b3045d4196e7be823247c5fe031ef2e2e20c0a7a1561cc1f71d00fb0aa16",
-  "tried": 29,
+  "tried": 65,
   "variants": 3,
   "zoned_by": "rules"
 }

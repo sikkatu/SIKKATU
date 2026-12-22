@@ -18,7 +18,7 @@
 //! that the tree left without one, where the way may go through it. The
 //! entrance is a door in an outside wall of a room one passes through, on the side of
 //! the entrance when it can be; a living or dining room by a terrace opens to it with a
-//! glazed sliding door.
+//! glazed sliding door, else the kitchen, a hall or a bedroom beside it has a door there.
 //!
 //! Windows go into the outside walls of the rooms that need daylight, centred on the
 //! stretches between the columns, the best side first (not west, where the sun of the
@@ -34,6 +34,10 @@
 //! storeys high has a second tier in the outside walls of the storey above along the
 //! opening over it: a window over each of its own where the wall above has room, then
 //! more while it lacks daylight (PR 3.15).
+//!
+//! A door stands where a person can stand before it on each side one walks through: not
+//! onto the side of a flight, nor into a pocket beside a stair (`sikkatu_verify::walk`,
+//! PR 3.16); so does the choice of the walls a door may go into.
 //!
 //! Every opening keeps `node_clear_mm` from the columns, the ends of its wall and the
 //! other openings, and its head stays under the storey less `head_margin_mm`.
@@ -56,8 +60,9 @@ use sikkatu_verify::layout::{
     holds_rect, open_between, open_to_outside, room_at, room_sides, wall_line, WallLine,
 };
 use sikkatu_verify::plan::{
-    ensuite_pairs, fill, levels_in_order, may_enter, needs_daylight, plan_texts,
+    ensuite_pairs, fill, levels_in_order, may_enter, needs_daylight, plan_texts, wall_thickness,
 };
+use sikkatu_verify::walk::{level_floor, plan_of, rects_of, Floor, StairPlan};
 
 /// The openings and the types they take.
 #[derive(Clone, Debug, Default)]
@@ -160,9 +165,12 @@ fn door_cost(a: RoomKind, b: RoomKind) -> f64 {
     let pair = |x: fn(RoomKind) -> bool, y: fn(RoomKind) -> bool| (x(a) && y(b)) || (x(b) && y(a));
     if open(a) || open(b) {
         let other = if open(a) { b } else { a };
+        // A bedroom, a study, a bathroom from outdoors only when nothing else leads there
+        // (PR 3.16).
         return match other {
             RoomKind::Living | RoomKind::Dining | RoomKind::Hall | RoomKind::Corridor => 2.0,
             RoomKind::Kitchen | RoomKind::Utility => 2.5,
+            k if private(k) || wet(k) => 50.0,
             _ => 5.0,
         };
     }
@@ -203,6 +211,29 @@ fn door_cost(a: RoomKind, b: RoomKind) -> f64 {
         return 5.0;
     }
     4.0
+}
+
+/// The part of the floor `f` the room `s` lies on most: where it has the most places.
+fn main_part(f: &Floor, s: &Space) -> Option<usize> {
+    let rects = rects_of(&s.contour)?;
+    let mut size: BTreeMap<usize, i64> = BTreeMap::new();
+    for r in &rects {
+        // Along the middle lines of the rectangle, both ways.
+        for (along_x, t, lo, hi) in [
+            (true, (r.y0 + r.y1) / 2, r.x0, r.x1),
+            (false, (r.x0 + r.x1) / 2, r.y0, r.y1),
+        ] {
+            for (a, b, c) in f.stretches(along_x, t) {
+                let len = b.min(hi) - a.max(lo);
+                if len >= 0 {
+                    *size.entry(c).or_default() += len + 1;
+                }
+            }
+        }
+    }
+    size.into_iter()
+        .max_by_key(|&(c, n)| (n, std::cmp::Reverse(c)))
+        .map(|(c, _)| c)
 }
 
 /// The width of a door between rooms of kinds `a` and `b`: the narrower door of the
@@ -278,19 +309,15 @@ fn op_of_code(c: u8) -> Operation {
 }
 
 /// The doors and windows of the plan of `p`, numbered from the counters of its model;
-/// `russian` names the types in Russian.
-pub fn place(p: &Project, russian: bool) -> Placed {
-    place_with(p, russian, None).0
+/// the types are named in the current language.
+pub fn place(p: &Project) -> Placed {
+    place_with(p, None).0
 }
 
 /// The doors and windows of the plan of `p` with the openings of a sketch `given`: those
 /// first, then what the rules add; with the openings, the handle of the object of the
 /// sketch each comes from (none for one the rules added).
-pub fn place_with(
-    p: &Project,
-    russian: bool,
-    given: Option<&[Given]>,
-) -> (Placed, Vec<Option<String>>) {
+pub fn place_with(p: &Project, given: Option<&[Given]>) -> (Placed, Vec<Option<String>>) {
     let sketch = given.is_some();
     let o_rules = opening_rules();
     let clear = o_rules.node_clear_mm;
@@ -402,6 +429,92 @@ pub fn place_with(
         });
         taken[g.wall].push((g.lo, g.hi));
     }
+    // Where a person stands before a door, on each side one walks through (PR 3.16): the
+    // floor of each storey less its walls and stairs, and of its parts those that hang
+    // together with a room one walks through or with the end of a stair, not a pocket
+    // beside a flight.
+    let person = o_rules.passage_min_mm / 2 * 2;
+    let heights: BTreeMap<&str, i64> = order
+        .iter()
+        .map(|l| (l.id.as_str(), l.elevation_mm.0))
+        .collect();
+    let rise = |s: &sikkatu_model::Stair| -> i64 {
+        let at = |id: &str| heights.get(id).copied().unwrap_or(0);
+        at(s.to.as_str()) - at(s.from.as_str())
+    };
+    let floors: Vec<(Floor, BTreeSet<usize>)> = order
+        .iter()
+        .enumerate()
+        .map(|(lv, l)| {
+            let on: Vec<(&sikkatu_model::Stair, StairPlan)> = p
+                .arch
+                .stairs
+                .iter()
+                .filter(|s| s.from == l.id || s.to == l.id)
+                .map(|s| (s, plan_of(s, rise(s), person)))
+                .collect();
+            let bodies: Vec<sikkatu_geom::ortho::Rect> = on.iter().map(|(_, q)| q.body).collect();
+            let f = level_floor(p, &l.id, &bodies);
+            let mut good: BTreeSet<usize> = BTreeSet::new();
+            for (s, q) in &on {
+                let at = if s.from == l.id { &q.start } else { &q.arrive };
+                good.extend(f.meets(at));
+            }
+            for &i in &rooms_on[lv] {
+                if spaces[i].kind != RoomKind::Stair {
+                    good.extend(main_part(&f, spaces[i]));
+                }
+            }
+            (f, good)
+        })
+        .collect();
+    // The places on the line of wall `k` where the middle of a door `width` wide may be so
+    // that a person stands before it on each side one walks through.
+    let before_door = |k: usize, l: &WallLine, lv: usize, width: i64| -> Vec<(i64, i64)> {
+        let half = wall_thickness(p, walls[k]) / 2;
+        let play = (width - person).abs() / 2;
+        let (f, good) = &floors[lv];
+        let mut out = vec![(l.lo, l.hi)];
+        for (room, high) in [(sides[k].0, false), (sides[k].1, true)] {
+            let Some(i) = room else { continue };
+            if !plan_rules().is_transit(spaces[i].kind) {
+                continue;
+            }
+            let d = half + person / 2;
+            let t = if high { l.pos + d } else { l.pos - d };
+            let may: Vec<(i64, i64)> = f
+                .stretches(l.along_x, t)
+                .into_iter()
+                .filter(|(_, _, c)| good.contains(c))
+                .map(|(a, b, _)| (a - play, b + play))
+                .collect();
+            out = out
+                .iter()
+                .flat_map(|&(a, b)| {
+                    may.iter()
+                        .map(move |&(x, y)| (a.max(x), b.min(y)))
+                        .filter(|(x, y)| x <= y)
+                })
+                .collect();
+        }
+        out
+    };
+    // The free stretches of wall `k` for a door `width` wide: clear of its ends, the
+    // columns and the other openings, a person before the door.
+    let door_stretches =
+        |k: usize, l: &WallLine, lv: usize, taken: &[(i64, i64)], width: i64| -> Vec<(i64, i64)> {
+            let half = width / 2;
+            let mid = before_door(k, l, lv, width);
+            free_stretches(l, &cols_on(l), taken, clear)
+                .into_iter()
+                .flat_map(|(a, b)| {
+                    mid.iter()
+                        .map(move |&(x, y)| (a.max(x - half), b.min(y + half)))
+                        .collect::<Vec<_>>()
+                })
+                .filter(|(a, b)| b - a >= width)
+                .collect()
+        };
     // A door of `want` (else `fallback`) width centred in the longest free stretch of wall
     // `k`; false when none holds it.
     let door_in = |k: usize,
@@ -416,12 +529,9 @@ pub fn place_with(
         let Some(lv) = sides[k].2 else {
             return false;
         };
-        let free = free_stretches(&l, &cols_on(&l), &taken[k], clear);
         for (spec, width) in types {
-            let best = free
-                .iter()
-                .filter(|(a, b)| b - a >= *width)
-                .max_by_key(|(a, b)| (b - a, -a));
+            let free = door_stretches(k, &l, lv, &taken[k], *width);
+            let best = free.iter().max_by_key(|(a, b)| (b - a, -a));
             if let Some(&(a, b)) = best {
                 let lo = a + (b - a - width) / 2;
                 let lo = floor_to(lo, 50).max(a);
@@ -618,12 +728,11 @@ pub fn place_with(
             door_cost(ka, kb)
         };
         // A door needs a free stretch as wide as the narrowest door the pair can take.
-        let Some(l) = lines[k] else { continue };
+        let (Some(l), Some(lv)) = (lines[k], sides[k].2) else {
+            continue;
+        };
         let need = door_types(ka, kb).iter().map(|t| t.1).min().unwrap_or(700);
-        if !free_stretches(&l, &cols_on(&l), &taken[k], clear)
-            .iter()
-            .any(|(x, y)| y - x >= need)
-        {
+        if door_stretches(k, &l, lv, &taken[k], need).is_empty() {
             continue;
         }
         edges.push((cost, a, b, Some(k)));
@@ -705,6 +814,45 @@ pub fn place_with(
             }
         }
     }
+    // A terrace no living or dining room opens to has a door from the room beside it one
+    // would come from: the kitchen, a hall, a bedroom (PR 3.16).
+    for (t, _) in (spaces.iter().enumerate())
+        .filter(|(_, x)| !sketch && x.kind == RoomKind::Terrace)
+        .collect::<Vec<_>>()
+    {
+        let shut = |j: usize| !plan_rules().is_open(spaces[j].kind);
+        if doors_between
+            .iter()
+            .any(|&(a, b)| (a == t && shut(b)) || (b == t && shut(a)))
+        {
+            continue;
+        }
+        let rank = [
+            RoomKind::Kitchen,
+            RoomKind::Hall,
+            RoomKind::Corridor,
+            RoomKind::Bedroom,
+        ];
+        let mut beside: Vec<(usize, usize, usize)> = Vec::new();
+        for (k, s) in sides.iter().enumerate() {
+            let j = match (s.0, s.1) {
+                (Some(a), Some(b)) if a == t => b,
+                (Some(a), Some(b)) if b == t => a,
+                _ => continue,
+            };
+            if let Some(r) = rank.iter().position(|&x| x == spaces[j].kind) {
+                beside.push((r, j, k));
+            }
+        }
+        beside.sort_unstable();
+        for (_, j, k) in beside {
+            let tys = door_types(spaces[j].kind, RoomKind::Terrace);
+            if door_in(k, j, &mut taken, &mut holes, &tys) {
+                doors_between.insert((j.min(t), j.max(t)));
+                break;
+            }
+        }
+    }
     // ---------------------------------------------------------------- the windows
     let north = p.site.north_angle_deg.as_ref().map_or(0.0, |a| a.value.0);
     let ratio = o_rules.daylight_ratio;
@@ -739,10 +887,18 @@ pub fn place_with(
                         || g.value.sides.is_some()
                 })
         });
-        let wants =
-            !dark && (needs_daylight(p, s) || kind_data(kind).needs_daylight || glazed_wish);
+        // A large room of kind `other` (a gym, a playroom) has windows like a living room,
+        // though no norm asks for them (PR 3.16).
+        let large = kind == RoomKind::Other && s.net_area_m2.0 >= o_rules.other_lit_from_m2;
+        let wants = !dark
+            && (needs_daylight(p, s) || kind_data(kind).needs_daylight || glazed_wish || large);
         let small = !wants && !dark && (wet(kind) || kind == RoomKind::Utility);
-        if !wants && !small {
+        let hall = !wants
+            && !dark
+            && !sketch
+            && matches!(kind, RoomKind::Hall | RoomKind::Corridor)
+            && s.net_area_m2.0 >= o_rules.hall_lit_from_m2;
+        if !wants && !small && !hall {
             continue;
         }
         // The outside walls of the room, the side each faces.
@@ -811,6 +967,45 @@ pub fn place_with(
             let width = floor_to(want.max(least).min(b - a), step);
             (width >= least).then(|| (floor_to(a + (b - a - width) / 2, 50).max(a), width))
         };
+        if hall {
+            // One window, not behind a stair (PR 3.16).
+            let mut busy = taken.clone();
+            for &(k, _) in &outer {
+                let Some(l) = lines[k] else { continue };
+                let stairs = p.arch.stairs.iter();
+                for q in stairs.filter(|q| q.from == s.level || q.to == s.level) {
+                    let (lo, hi) = (q.rect.min, q.rect.max);
+                    let ((n0, n1), (a, b)) = if l.along_x {
+                        ((lo.1 .0, hi.1 .0), (lo.0 .0, hi.0 .0))
+                    } else {
+                        ((lo.0 .0, hi.0 .0), (lo.1 .0, hi.1 .0))
+                    };
+                    let near = (n0 - l.pos).abs().min((n1 - l.pos).abs());
+                    if near < o_rules.passage_min_mm {
+                        busy[k].push((a, b));
+                    }
+                }
+                busy[k].sort_unstable();
+            }
+            let best = stretches(&busy)
+                .into_iter()
+                .find(|x| x.4 - x.3 >= o_rules.hall_window_mm);
+            if let Some((_, _, k, a, b)) = best {
+                if let Some((lo, width)) = fit(a, b, o_rules.hall_window_mm) {
+                    let sill = o_rules.window_sill_mm;
+                    add(
+                        k,
+                        lo,
+                        width,
+                        sill,
+                        Operation::Hinged,
+                        &mut taken,
+                        &mut holes,
+                    );
+                }
+            }
+            continue;
+        }
         if small && sketch {
             // A wet room of a sketch keeps the windows it has (or none: an extract fan).
             continue;
@@ -1052,8 +1247,9 @@ pub fn place_with(
         }
         // A room two storeys high has a second tier of windows in the outside walls of
         // the storey above along the opening over it, the second light (PR 3.15): one
-        // over each window of the room where the wall above has room for it, then more
-        // while the room lacks daylight.
+        // over each window of the room where the wall above has room for it, one as wide as
+        // the widest of them where none stands so (PR 3.16), then more while the room lacks
+        // daylight.
         let high = program
             .get(s.id.as_str())
             .and_then(|r| r.double_height.as_ref())
@@ -1108,6 +1304,8 @@ pub fn place_with(
                 })
                 .map(|h| (h.wall, h.lo, h.hi))
                 .collect();
+            let widest = below.iter().map(|&(_, a, b)| b - a).max().unwrap_or(least);
+            let mut tier = 0usize;
             for (kb, lo, hi) in below {
                 let Some(lb) = lines[kb] else { continue };
                 for &(k, _) in &up_walls {
@@ -1118,6 +1316,7 @@ pub fn place_with(
                     let free = free_stretches(&l, &cols_on(&l), &taken[k], clear);
                     if free.iter().any(|&(a, b)| a <= lo && hi <= b) {
                         holes.push(upper(k, lo, hi - lo));
+                        tier += 1;
                         taken[k].push((lo, hi));
                         area += ((hi - lo) * up_h) as f64;
                     }
@@ -1134,13 +1333,15 @@ pub fn place_with(
             }
             free.sort_by_key(|&(r, k, a, b)| (r, std::cmp::Reverse(b - a), k, a));
             for (_, k, a, b) in free {
-                if area >= need {
+                if area >= need && tier > 0 {
                     break;
                 }
-                let want = up_to(((need - area) / up_h as f64).ceil() as i64);
+                let lacks = up_to(((need - area).max(0.0) / up_h as f64).ceil() as i64);
+                let want = if tier == 0 { lacks.max(widest) } else { lacks };
                 let Some((lo, width)) = fit(a, b, want) else {
                     continue;
                 };
+                tier += 1;
                 holes.push(upper(k, lo, width));
                 taken[k].push((lo, lo + width));
                 area += (width * up_h) as f64;
@@ -1162,7 +1363,7 @@ pub fn place_with(
         let (low, high, _) = sides[h.wall];
         h.swing = swing(&l, h.lo, h.hi, into, low, high, &spaces);
     }
-    finish(p, holes, &walls, &lines, russian)
+    finish(p, holes, &walls, &lines)
 }
 
 /// How a hinged door between the rooms `low` and `high` of the wall's line swings: into
@@ -1232,7 +1433,6 @@ fn finish(
     mut holes: Vec<Hole>,
     walls: &[&Wall],
     lines: &[Option<WallLine>],
-    russian: bool,
 ) -> (Placed, Vec<Option<String>>) {
     let o_rules = opening_rules();
     let next = |prefix: &str| p.meta.next_id.get(prefix).copied().unwrap_or(1).max(1);
@@ -1252,11 +1452,7 @@ fn finish(
                 let op = d.operation;
                 OpeningType {
                     id: id.clone(),
-                    name: if russian {
-                        d.name_ru.clone()
-                    } else {
-                        d.name_en.clone()
-                    },
+                    name: d.name(sikkatu_model::lang::current()).to_string(),
                     kind: d.kind,
                     width_mm: Mm(d.width_mm),
                     height_mm: Mm(d.height_mm),
@@ -1284,11 +1480,7 @@ fn finish(
                 let vars = [("w", width.to_string()), ("h", height.to_string())];
                 OpeningType {
                     id: id.clone(),
-                    name: if russian {
-                        fill(&t.custom_window, &vars)
-                    } else {
-                        format!("Window {width} x {height} made to order")
-                    },
+                    name: fill(&t.custom_window, &vars),
                     kind: k,
                     width_mm: Mm(*width),
                     height_mm: Mm(*height),

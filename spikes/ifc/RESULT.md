@@ -8,7 +8,7 @@ Libraries:
 
 - `openbim-ifc` 0.42.0, features `step`, `authoring`, `occurrence`;
 - `ifc-occurrence` 0.4.0;
-- with `--features cad-lib`: `cadbridge` of SikkatuCAD 1.3.1 (`https://github.com/sikkatu/SikkatuCAD`, commit `46a1350`, tag `v1.3.1`) without default features, so without JNI; entry `cadbridge::api_global::call` with `"path"`, then `close_all`, for `mesh_report` in process.
+- with `--features cad-lib`: `cadbridge` of SikkatuCAD 1.3.5 (`https://github.com/sikkatu/SikkatuCAD`, commit `99ed40f`, tag `v1.3.5`; the runs below up to 2026-12-10 were made with 1.3.1, commit `46a1350`, which held serde_json at a release with known vulnerabilities, RUSTSEC-2026-0649, 0650 and 0659; the five files have the same sha256 with both) without default features, so without JNI; entry `cadbridge::api_global::call` with `"path"`, then `close_all`, for `mesh_report` in process.
 
 ## What the probe writes
 

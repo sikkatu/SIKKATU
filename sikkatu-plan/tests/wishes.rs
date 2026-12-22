@@ -30,11 +30,14 @@
 //!
 //! Since the part b of PR 3.15: windows across one side of a room, the front, and windows
 //! on two sides of another.
+//!
+//! Since PR 3.16: the names a plan adds in each of the five languages, the door of a
+//! terrace, the windows of a gym.
 
 use serde_json::Value;
 use sikkatu_model::{
-    Brief, Code, Facade, Fact, Glazing, GridDir, Mm, OpeningKind, Project, RoomKind, Severity,
-    Side, Site, Source, Timestamp, Title, Uuid, Xy,
+    Brief, Code, Facade, Fact, Glazing, GridDir, Mm, OpeningKind, Project, Real, RoomKind,
+    Severity, Side, Site, Source, Timestamp, Title, Uuid, Xy,
 };
 use sikkatu_plan::build::void_cells;
 use sikkatu_plan::edit::move_wall;
@@ -158,7 +161,9 @@ fn a_second_light_is_cut_guarded_and_lit_from_above() {
     for c in &g.candidates {
         let q = applied(&p, c);
         assert_eq!(errors(&q), Vec::new(), "{}", c.id);
-        assert_eq!(undone(c), Vec::<String>::new(), "{}", c.id);
+        // The first variant does all the user asked; a further one may stand on a larger
+        // floor, which it says (PR 3.16).
+        assert!(undone(c).len() <= usize::from(c.id != "c1"), "{}", c.id);
         assert!(spans_hold(c), "{}", c.id);
         let order = levels_in_order(&q);
         let (low, up) = (order[0].id.clone(), order[1].id.clone());
@@ -271,7 +276,7 @@ fn a_second_light_is_cut_guarded_and_lit_from_above() {
         .collect();
     let mut moved = 0;
     for id in &walls {
-        for step in [-600, -300, 300, 600] {
+        for step in [-600, -300, -100, 100, 300, 600] {
             let mut e = q.clone();
             if move_wall(&mut e, id, step).is_err() {
                 continue;
@@ -465,6 +470,8 @@ fn the_storeys_are_as_high_as_the_brief_says() {
 /// does not check (a note, a feature) in a sentence of their own (PR 3.15).
 #[test]
 fn every_wish_has_its_outcome() {
+    // A feature is named as the summary names it, in the language of the brief (PR 3.16).
+    const POOL: &str = "a pool";
     let mut p = project("b09");
     p.brief.notes.push(Fact::new(
         "solar panels on the roof".to_string(),
@@ -476,6 +483,7 @@ fn every_wish_has_its_outcome() {
     p.brief
         .refused_rooms
         .push(Fact::new(RoomKind::Office, user("no study")));
+    let _lang = sikkatu_model::lang::Scope::enter(sikkatu_model::lang::of_project(&p));
     let g = generate(&p, &Options::default()).unwrap();
     let c = &g.candidates[0];
     let status = |what: &str| {
@@ -492,7 +500,7 @@ fn every_wish_has_its_outcome() {
     assert!(c
         .wishes
         .iter()
-        .any(|w| w.requirement == "feature" && w.detail.as_deref() == Some("pool")));
+        .any(|w| w.requirement == "feature" && w.detail.as_deref() == Some(POOL)));
     assert!(status("refused").iter().all(|&s| s == WishStatus::Met));
     let note = c
         .wishes
@@ -513,7 +521,7 @@ fn every_wish_has_its_outcome() {
         .is_some_and(|f| matches!(f.source, Source::User { .. }));
     assert_eq!(status("area").len(), usize::from(said_area));
     let sentence = sikkatu_verify::brief::unchecked_sentence(&c.wishes).unwrap();
-    assert!(sentence.contains("solar panels on the roof") && sentence.contains("pool"));
+    assert!(sentence.contains("solar panels on the roof") && sentence.contains(POOL));
     assert!(c.explain.ends_with(&sentence), "{}", c.explain);
 }
 
@@ -545,5 +553,107 @@ fn a_house_on_a_plot_shaped_like_an_l() {
         let r = sikkatu_geom::ortho::Rect::new(x0 - h, y0 - h, x1 + h, y1 + h);
         let out = sikkatu_geom::difference(&r.poly(), &region.shapes[0].outer).unwrap();
         assert_eq!(out.area(), 0, "{}", c.id);
+    }
+}
+
+/// What a plan adds of its own is in the language of the project (PR 3.16): the names of
+/// the storeys, the halls and the types of doors; the hall upstairs in Chinese is not an
+/// entrance hall.
+#[test]
+fn what_a_plan_adds_is_named_in_the_language_of_the_project() {
+    for l in sikkatu_model::Lang::ALL {
+        let mut p = project("b02");
+        p.brief.lang = Some(l);
+        let g = generate(&p, &Options::default()).unwrap();
+        // The texts of this thread are the Russian ones again after the call.
+        assert_eq!(sikkatu_model::lang::current(), sikkatu_model::Lang::Ru);
+        let c = &g.candidates[0];
+        let _lang = sikkatu_model::lang::Scope::enter(l);
+        let t = sikkatu_verify::plan::plan_texts();
+        let doors = &sikkatu_model::catalog::opening_rules().types;
+        for (i, lv) in c.levels.iter().enumerate() {
+            assert_eq!(lv.name, t.level_name.replace("{n}", &(i + 1).to_string()));
+            let hall = c
+                .arch
+                .spaces
+                .iter()
+                .find(|s| s.level == lv.id && s.kind == RoomKind::Hall)
+                .unwrap();
+            let want = if i == 0 {
+                &t.hall_name
+            } else {
+                &t.hall_up_name
+            };
+            assert_eq!(&hall.name, want, "{l}");
+        }
+        for ty in &c.lib.opening_types {
+            let known = doors.iter().any(|d| d.name(l) == ty.name) || ty.custom;
+            assert!(known, "{l}: {}", ty.name);
+        }
+    }
+}
+
+/// A terrace has a door from the house whatever room lies beside it, and a room of kind
+/// `other` as large as a gym has the windows of a living room, though no norm asks for
+/// either (PR 3.16).
+#[test]
+fn a_terrace_has_a_door_and_a_gym_has_windows() {
+    let p = project("b10");
+    let g = generate(&p, &Options::default()).unwrap();
+    for c in &g.candidates {
+        let q = applied(&p, c);
+        let terrace = q
+            .arch
+            .spaces
+            .iter()
+            .find(|s| s.kind == RoomKind::Terrace)
+            .unwrap();
+        let on: Vec<_> = room_sides(&terrace.contour);
+        let opens = q.arch.openings.iter().any(|o| {
+            let w = q.arch.walls.iter().find(|w| w.id == o.host).unwrap();
+            let l = wall_line(w).unwrap();
+            let (a, b) = l.span_of(o);
+            o.kind == OpeningKind::Door
+                && w.level == terrace.level
+                && on
+                    .iter()
+                    .any(|s| s.along_x == l.along_x && s.pos == l.pos && s.lo <= a && b <= s.hi)
+        });
+        assert!(opens, "{}", c.id);
+    }
+    let mut p = project("b01");
+    let kitchen = p
+        .brief
+        .program
+        .iter()
+        .position(|r| r.kind == RoomKind::Kitchen)
+        .unwrap();
+    let mut gym = p.brief.program[kitchen].clone();
+    gym.id = sikkatu_model::SpcId::new(90);
+    gym.kind = RoomKind::Other;
+    gym.name = "Gym".to_string();
+    gym.adjacent.clear();
+    (
+        gym.area_m2.value.min,
+        gym.area_m2.value.target,
+        gym.area_m2.value.max,
+    ) = (Real(12.0), Real(20.0), Real(30.0));
+    p.brief.program.push(gym);
+    p.brief.total_area_m2 = None;
+    let g = generate(&p, &Options::default()).unwrap();
+    for c in &g.candidates {
+        let q = applied(&p, c);
+        let gym = q.arch.spaces.iter().find(|s| s.name == "Gym").unwrap();
+        let outside = sikkatu_verify::layout::room_sides(&gym.contour)
+            .iter()
+            .any(|s| {
+                q.arch.walls.iter().any(|w| {
+                    w.external
+                        && wall_line(w).is_some_and(|l| {
+                            l.along_x == s.along_x && l.pos == s.pos && l.lo < s.hi && s.lo < l.hi
+                        })
+                })
+            });
+        assert!(!outside || daylight_mm2(&q, gym) > 0, "{}", c.id);
     }
 }

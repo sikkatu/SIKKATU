@@ -54,7 +54,7 @@ use sikkatu_verify::plan::{fill, levels_in_order, plan_issues, plan_texts};
 
 use crate::build::{build_rooms, merged_kinds, RoomIn};
 use crate::openings::{free_stretches, place_with, Given};
-use crate::stairs::{arrange, inner_box, stair_of};
+use crate::stairs::{arrange, arrangements, inner_box, stair_of};
 use crate::{roof, Candidate, FrameSummary, LibAdd};
 
 /// A room or a stair of the sketch: the handle of its object, its storey (as numbered in
@@ -320,6 +320,7 @@ pub fn from_sketch(
     s: &SketchIn,
     tolerance_mm: i64,
 ) -> Result<SketchPlan, SketchFailure> {
+    let _lang = sikkatu_model::lang::Scope::enter(crate::zoning::lang_of(p));
     let r = sketch_plan_rules();
     let t = sikkatu_model::catalog::sketch_plan_texts();
     let rules = plan_rules();
@@ -704,10 +705,9 @@ pub fn from_sketch(
         xs.max().unwrap_or(0),
         ys.max().unwrap_or(0),
     );
-    let russian = crate::zoning::russian(p.brief.program.iter().map(|r| r.name.clone()));
     let kinds: Vec<RoomKind> = ins.iter().map(|r| r.kind).collect();
     let merged = |a: usize, b: usize| merged_kinds(kinds[a], kinds[b]);
-    let built = build_rooms(p, n_levels, &ins, &fp, &merged, russian);
+    let built = build_rooms(p, n_levels, &ins, &fp, &merged);
     let mut q = built.project(p);
     let order: Vec<sikkatu_model::Level> = levels_in_order(&q).into_iter().cloned().collect();
     let mut changes: Vec<Change> = Vec::new();
@@ -773,6 +773,8 @@ pub fn from_sketch(
     };
     let str0 = q.meta.next_id.get("str").copied().unwrap_or(1).max(1);
     let mut placed_stairs = Vec::new();
+    // The other ways each stair may stand in its rectangle.
+    let mut stair_ways: Vec<Vec<crate::stairs::Arranged>> = Vec::new();
     for lv in 0..n_levels.saturating_sub(1) {
         let pair = [&order[lv], &order[lv + 1]];
         let drawn = stairs.iter().position(|m| level_of(m.storey) == Some(lv));
@@ -884,7 +886,8 @@ pub fn from_sketch(
             )));
         }
         let pair_refs: Vec<&sikkatu_model::Level> = pair.to_vec();
-        let mut got = arrange(&q, &rect, &pair_refs).map(|a| (a, rect));
+        let mut others = arrangements(&q, &rect, &pair_refs);
+        let mut got = (!others.is_empty()).then(|| (others.remove(0), rect));
         if got.is_none() {
             // Longer within the tolerance, on one end or both.
             'grow: for e in (1..=2 * tol / lat).map(|k| k * lat) {
@@ -944,6 +947,7 @@ pub fn from_sketch(
             }
         }
         placed_stairs.push(st);
+        stair_ways.push(others);
     }
     q.arch.stairs = placed_stairs;
     // ---------------------------------------------------------------- the openings
@@ -1191,7 +1195,30 @@ pub fn from_sketch(
             pending.push((o.handle.clone(), ch));
         }
     }
-    let (placed, handles) = place_with(&q, russian, Some(&given));
+    let (mut placed, mut handles) = place_with(&q, Some(&given));
+    // Where a person cannot walk to a room past a stair, the stair stands another way in
+    // the rectangle the user drew, if one lets every room be walked to (PR 3.16).
+    let walks = |q: &Project, placed: &crate::openings::Placed| -> bool {
+        let mut r = q.clone();
+        r.arch.openings = placed.openings.clone();
+        sikkatu_verify::walk::walked(&r).iter().all(|w| w.reached)
+    };
+    if !walks(&q, &placed) {
+        let first = q.arch.stairs.clone();
+        'ways: for (k, others) in stair_ways.iter().enumerate() {
+            for a in others {
+                let s = &first[k];
+                q.arch.stairs = first.clone();
+                q.arch.stairs[k] = stair_of(a, s.id.clone(), &s.from, &s.to);
+                let (p2, h2) = place_with(&q, Some(&given));
+                if walks(&q, &p2) {
+                    (placed, handles) = (p2, h2);
+                    break 'ways;
+                }
+            }
+            q.arch.stairs = first.clone();
+        }
+    }
     q.arch.openings = placed.openings.clone();
     q.lib.opening_types.extend(placed.types.iter().cloned());
     for (o, h) in placed.openings.iter().zip(&handles) {

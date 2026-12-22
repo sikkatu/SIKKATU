@@ -17,6 +17,7 @@ use sikkatu_model::{
 };
 use sikkatu_verify::layout::{uncovered, wall_line};
 use sikkatu_verify::plan::{levels_in_order, wall_thickness};
+use sikkatu_verify::walk::{level_floor, stair_plan, Place};
 
 fn bbox(s: &Space) -> Rect {
     let xs = s.contour.iter().map(|v| v.0 .0);
@@ -76,24 +77,100 @@ fn opposite(s: StairStart) -> StairStart {
     }
 }
 
-/// The rectangle of a stair `run` long and `across` wide in `b`, starting at `start`,
-/// the first flight on `hand`: pushed to the far end and to the side of the first flight.
-fn place_rect(b: &Rect, start: StairStart, hand: StairHand, run: i64, across: i64) -> Rect {
+/// A way a stair may stand in its room: its kind, the side of its first riser, the hand
+/// of its first flight, and whether it stands at the near end of the room (the side it
+/// starts from, the free floor beyond it) or at the far one (the free floor before it).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Way {
+    pub kind: StairKind,
+    pub start: StairStart,
+    pub hand: StairHand,
+    pub near: bool,
+}
+
+/// Every way, in a fixed order: a set of them is a mask, bit `k` for the way `k`.
+pub fn ways() -> Vec<Way> {
+    let mut out = Vec::with_capacity(32);
+    for kind in [StairKind::UShape, StairKind::Straight] {
+        for start in [
+            StairStart::XMin,
+            StairStart::XMax,
+            StairStart::YMin,
+            StairStart::YMax,
+        ] {
+            for near in [false, true] {
+                for hand in [StairHand::Right, StairHand::Left] {
+                    out.push(Way {
+                        kind,
+                        start,
+                        hand,
+                        near,
+                    });
+                }
+            }
+        }
+    }
+    out
+}
+
+/// The steps of the stairs of a storey `height` mm high.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Steps {
+    pub risers: i64,
+    pub tread_mm: i64,
+    pub width_mm: i64,
+    pub height_mm: i64,
+}
+
+impl Steps {
+    pub fn of(height_mm: i64) -> Steps {
+        let s = stair_shapes(height_mm);
+        Steps {
+            risers: s.risers,
+            tread_mm: s.tread_mm,
+            width_mm: plan_rules().stair.flight_width_mm,
+            height_mm,
+        }
+    }
+
+    /// How long a stair of `kind` is and how wide.
+    pub fn extent(&self, kind: StairKind) -> (i64, i64) {
+        stair_extent(
+            kind,
+            self.risers as u32,
+            self.tread_mm,
+            self.width_mm,
+            self.height_mm,
+        )
+    }
+}
+
+/// The rectangle of the stair that stands the way `w` in the box `b`; none when it does
+/// not fit.
+pub fn way_rect(b: &Rect, w: &Way, s: &Steps) -> Option<Rect> {
+    let (run, across) = s.extent(w.kind);
+    let along_x = matches!(w.start, StairStart::XMin | StairStart::XMax);
+    let (len, side) = if along_x {
+        (b.width(), b.height())
+    } else {
+        (b.height(), b.width())
+    };
+    (len >= run && side >= across).then(|| place_rect(b, w, run, across))
+}
+
+/// The rectangle of a stair `run` long and `across` wide in `b` that stands the way `w`:
+/// pushed to the end the way names and to the side of the first flight.
+fn place_rect(b: &Rect, w: &Way, run: i64, across: i64) -> Rect {
     // The direction up the first flight and the side it lies on.
-    let (along_x, forward) = match start {
+    let (along_x, forward) = match w.start {
         StairStart::XMin => (true, true),
         StairStart::XMax => (true, false),
         StairStart::YMin => (false, true),
         StairStart::YMax => (false, false),
     };
     // Right of +x is low y, of -x high y, of +y high x, of -y low x.
-    let right_low = match (along_x, forward) {
-        (true, true) => true,
-        (true, false) => false,
-        (false, true) => false,
-        (false, false) => true,
-    };
-    let to_low = match hand {
+    let right_low = along_x == forward;
+    let to_low = match w.hand {
         StairHand::Right => right_low,
         StairHand::Left => !right_low,
     };
@@ -102,7 +179,7 @@ fn place_rect(b: &Rect, start: StairStart, hand: StairHand, run: i64, across: i6
     } else {
         (b.y0, b.y1, b.x0, b.x1)
     };
-    let (r0, r1) = if forward {
+    let (r0, r1) = if forward != w.near {
         (a1 - run, a1)
     } else {
         (a0, a0 + run)
@@ -151,83 +228,96 @@ pub fn inner_box(p: &Project, r: &Rect, order: &[&sikkatu_model::Level]) -> (Rec
     (inner, open)
 }
 
-/// The best way a stair from the first of `order` to the next goes up in the rectangle
-/// `r` (by the axes of the walls around it, or inside a room), or `None` when no stair of
-/// either kind fits in it.
-pub fn arrange(p: &Project, r: &Rect, order: &[&sikkatu_model::Level]) -> Option<Arranged> {
+/// The ways a stair from the first of `order` to the next may go up in the rectangle `r`
+/// (by the axes of the walls around it, or inside a room), the best first: a way whose
+/// two ends have the floor a person needs on every storey (`sikkatu_verify::walk`, PR
+/// 3.16) before one whose ends stand at a wall; then the first riser toward the room it
+/// opens to below and the arrival toward the room it opens to above; then a U-shaped
+/// stair. Empty when no stair of either kind fits in it.
+pub fn arrangements(p: &Project, r: &Rect, order: &[&sikkatu_model::Level]) -> Vec<Arranged> {
     if order.len() < 2 {
-        return None;
+        return Vec::new();
     }
     let (inner, open) = inner_box(p, r, order);
-    let height = order[1].elevation_mm.0 - order[0].elevation_mm.0;
-    let shapes = stair_shapes(height);
-    let w = plan_rules().stair.flight_width_mm;
-    let (n, tread) = (shapes.risers, shapes.tread_mm);
-    let (bw, bd) = (inner.width(), inner.height());
-    // Every arrangement that fits, with its score; the best one.
-    let mut best: Option<(i64, StairKind, StairStart, StairHand, Rect)> = None;
-    let starts = [
-        StairStart::XMin,
-        StairStart::XMax,
-        StairStart::YMin,
-        StairStart::YMax,
-    ];
-    for kind in [StairKind::UShape, StairKind::Straight] {
-        let (run, across) = stair_extent(kind, n as u32, tread, w, height);
-        for start in starts {
-            let along_x = matches!(start, StairStart::XMin | StairStart::XMax);
-            let (len, side) = if along_x { (bw, bd) } else { (bd, bw) };
-            if len < run || side < across {
-                continue;
-            }
-            let arrive = match kind {
-                StairKind::UShape => start,
-                StairKind::Straight => opposite(start),
-            };
-            // The first riser toward the room it opens to below, the arrival toward the
-            // room it opens to above; a landing of the free part of the room otherwise.
-            let free = len - run;
-            let mut score = 0i64;
-            score += if open[0][index(start)] {
-                6
-            } else if free >= w {
-                2
-            } else {
-                0
-            };
-            let top = open.len() - 1;
-            score += if open[top][index(arrive)] {
-                4
-            } else if kind == StairKind::UShape && free >= w {
-                1
-            } else {
-                0
-            };
-            if kind == StairKind::UShape {
-                score += 1;
-            }
-            for hand in [StairHand::Right, StairHand::Left] {
-                let rect = place_rect(&inner, start, hand, run, across);
-                let better = match &best {
-                    None => true,
-                    Some(b) => score > b.0,
-                };
-                if better {
-                    best = Some((score, kind, start, hand, rect));
-                }
-            }
+    let steps = Steps::of(order[1].elevation_mm.0 - order[0].elevation_mm.0);
+    let w = steps.width_mm;
+    let side = opening_rules().passage_min_mm / 2 * 2;
+    let (bottom, top) = (0, order.len() - 1);
+    let mut all: Vec<(i64, usize, Arranged)> = Vec::new();
+    for (k, way) in ways().iter().enumerate() {
+        let Some(rect) = way_rect(&inner, way, &steps) else {
+            continue;
+        };
+        let Way {
+            kind, start, hand, ..
+        } = *way;
+        let along_x = matches!(start, StairStart::XMin | StairStart::XMax);
+        let len = if along_x {
+            inner.width()
+        } else {
+            inner.height()
+        };
+        let (run, across) = steps.extent(kind);
+        let free = len - run;
+        let arrive = match kind {
+            StairKind::UShape => start,
+            StairKind::Straight => opposite(start),
+        };
+        // Whether the free floor of the room lies before the first riser and at the
+        // arrival.
+        let at_start = !way.near;
+        let at_arrival = (kind == StairKind::UShape) != way.near;
+        let mut score = 0i64;
+        if open[bottom][index(start)] {
+            score += 6;
+        } else if free >= w && at_start {
+            score += 2;
+        }
+        if open[top][index(arrive)] {
+            score += 4;
+        } else if free >= w && at_arrival {
+            score += 1;
+        }
+        if kind == StairKind::UShape {
+            score += 1;
+        }
+        let plan = stair_plan(kind, &rect, start, hand, w, run, across, side);
+        let stands = |l: &sikkatu_model::Level, at: &Place| {
+            !level_floor(p, &l.id, &[plan.body]).meets(at).is_empty()
+        };
+        // Up from every storey but the highest, and arriving on every one but the lowest.
+        if order[..top].iter().all(|l| stands(l, &plan.start))
+            && order[1..].iter().all(|l| stands(l, &plan.arrive))
+        {
+            score += 100;
+        }
+        all.push((
+            score,
+            k,
+            Arranged {
+                kind,
+                start,
+                hand,
+                rect,
+                risers: steps.risers,
+                tread_mm: steps.tread_mm,
+                width_mm: w,
+            },
+        ));
+    }
+    all.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+    let mut out: Vec<Arranged> = Vec::new();
+    for (_, _, a) in all {
+        if !out.contains(&a) {
+            out.push(a);
         }
     }
-    let (_, kind, start, hand, rect) = best?;
-    Some(Arranged {
-        kind,
-        start,
-        hand,
-        rect,
-        risers: n,
-        tread_mm: tread,
-        width_mm: w,
-    })
+    out
+}
+
+/// The best of [`arrangements`], or `None` when no stair of either kind fits.
+pub fn arrange(p: &Project, r: &Rect, order: &[&sikkatu_model::Level]) -> Option<Arranged> {
+    arrangements(p, r, order).into_iter().next()
 }
 
 /// The stair of `a` from storey `from` to `to`, numbered `id`.
@@ -255,8 +345,9 @@ pub fn stair_of(
     }
 }
 
-/// The stairs of the plan of `p`, numbered from the counter of its model.
-pub fn place(p: &Project) -> Vec<Stair> {
+/// The stairs of the plan of `p`, numbered from the counter of its model, in every way
+/// they may stand, the best first.
+pub fn options(p: &Project) -> Vec<Vec<Stair>> {
     let order = levels_in_order(p);
     if order.len() < 2 {
         return Vec::new();
@@ -278,18 +369,20 @@ pub fn place(p: &Project) -> Vec<Stair> {
     if rooms.iter().any(|s| bbox(s) != r) {
         return Vec::new();
     }
-    let Some(a) = arrange(p, &r, &order) else {
-        return Vec::new();
-    };
     let str0 = p.meta.next_id.get("str").copied().unwrap_or(1).max(1);
-    (0..order.len() - 1)
-        .map(|k| {
-            stair_of(
-                &a,
-                StrId::new(str0 + k as u64),
-                &order[k].id,
-                &order[k + 1].id,
-            )
+    arrangements(p, &r, &order)
+        .iter()
+        .map(|a| {
+            (0..order.len() - 1)
+                .map(|k| {
+                    stair_of(
+                        a,
+                        StrId::new(str0 + k as u64),
+                        &order[k].id,
+                        &order[k + 1].id,
+                    )
+                })
+                .collect()
         })
         .collect()
 }
@@ -302,16 +395,35 @@ mod tests {
     fn the_rectangle_goes_to_the_far_end_and_the_hand() {
         let b = Rect::new(0, 0, 4000, 2100);
         // Up along +x from x min, first flight on the right: low y.
+        let way = |kind, start, hand, near| Way {
+            kind,
+            start,
+            hand,
+            near,
+        };
+        let u = way(StairKind::UShape, StairStart::XMin, StairHand::Right, false);
         assert_eq!(
-            place_rect(&b, StairStart::XMin, StairHand::Right, 3385, 2100),
+            place_rect(&b, &u, 3385, 2100),
             Rect::new(615, 0, 4000, 2100)
+        );
+        // At the near end: the free floor beyond it.
+        assert_eq!(
+            place_rect(&b, &Way { near: true, ..u }, 3385, 2100),
+            Rect::new(0, 0, 3385, 2100)
         );
         // A straight flight from y max going down -y, on the left: low x... right of -y
         // is low x, so the left is high x.
         let c = Rect::new(0, 0, 1500, 6000);
+        let s = way(
+            StairKind::Straight,
+            StairStart::YMax,
+            StairHand::Left,
+            false,
+        );
         assert_eq!(
-            place_rect(&c, StairStart::YMax, StairHand::Left, 5505, 1000),
+            place_rect(&c, &s, 5505, 1000),
             Rect::new(500, 0, 1500, 5505)
         );
+        assert_eq!(ways().len(), 32);
     }
 }

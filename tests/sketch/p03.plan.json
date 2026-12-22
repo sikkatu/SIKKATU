@@ -1139,14 +1139,14 @@
           "elevation_mm": 0,
           "height_mm": 3200,
           "id": "lvl-1",
-          "name": "Level 1"
+          "name": "Nivel 1"
         }
       ],
       "lib": {
         "materials": [
           {
             "density_kg_m3": 1200,
-            "grade": "Masonry",
+            "grade": "Mampostería",
             "id": "mat-1",
             "kind": "masonry",
             "norm_class": "masonry"
@@ -1159,7 +1159,7 @@
             "id": "otp-1",
             "kind": "door",
             "material": "pvc",
-            "name": "Door 700 x 2100",
+            "name": "Puerta 700 × 2100",
             "operation": "hinged",
             "sill_mm": 0,
             "width_mm": 700
@@ -1170,7 +1170,7 @@
             "id": "otp-2",
             "kind": "door",
             "material": "wood",
-            "name": "Door 900 x 2100",
+            "name": "Puerta 900 × 2100",
             "operation": "hinged",
             "sill_mm": 0,
             "width_mm": 900
@@ -1181,7 +1181,7 @@
             "id": "otp-3",
             "kind": "door",
             "material": "wood",
-            "name": "Entrance door 1000 x 2100",
+            "name": "Puerta de entrada 1000 × 2100",
             "operation": "hinged",
             "sill_mm": 0,
             "width_mm": 1000
@@ -1193,7 +1193,7 @@
             "id": "otp-4",
             "kind": "window",
             "material": "aluminium",
-            "name": "Window 600 x 1200 made to order",
+            "name": "Ventana 600 × 1200, sobre pedido",
             "operation": "sliding",
             "sill_mm": 900,
             "width_mm": 600
@@ -1205,7 +1205,7 @@
             "id": "otp-5",
             "kind": "window",
             "material": "aluminium",
-            "name": "Window 1200 x 1200 made to order",
+            "name": "Ventana 1200 × 1200, sobre pedido",
             "operation": "sliding",
             "sill_mm": 900,
             "width_mm": 1200
@@ -1217,7 +1217,7 @@
             "id": "otp-6",
             "kind": "window",
             "material": "aluminium",
-            "name": "Window 1500 x 1200 made to order",
+            "name": "Ventana 1500 × 1200, sobre pedido",
             "operation": "sliding",
             "sill_mm": 900,
             "width_mm": 1500
@@ -1229,7 +1229,7 @@
             "id": "otp-7",
             "kind": "window",
             "material": "aluminium",
-            "name": "Window 2100 x 1200 made to order",
+            "name": "Ventana 2100 × 1200, sobre pedido",
             "operation": "sliding",
             "sill_mm": 900,
             "width_mm": 2100
@@ -1240,14 +1240,14 @@
             "id": "wtp-1",
             "infill_gap": false,
             "material": "mat-1",
-            "name": "External wall 200",
+            "name": "Muro exterior 200",
             "thickness_mm": 200
           },
           {
             "id": "wtp-2",
             "infill_gap": false,
             "material": "mat-1",
-            "name": "Partition 100",
+            "name": "Muro divisorio 100",
             "thickness_mm": 100
           }
         ]

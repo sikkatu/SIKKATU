@@ -16,3 +16,6 @@ Source: the briefs b01-b06 of `tests/briefs/`; for the incomplete briefs b04-b06
   `cargo xtask plan-golden --update` on x86_64 and compared byte for byte by
   `cargo xtask plan-golden` in CI and on the tablet. A change of the generator or of its
   data changes them: the new files come in the same PR.
+- `edits-bNN.json` (b01, b02): one variant of the generator of PR 3.16, kept as it was: the
+  tests of the edits (`sikkatu-plan/tests/edits.rs`) name its walls, doors and rooms, which a
+  better search would move. Never written anew by `plan-golden`.

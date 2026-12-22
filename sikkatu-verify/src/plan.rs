@@ -39,7 +39,7 @@
 //! corridor, a living or dining room, a stair, a terrace, a carport): a bedroom, a
 //! bathroom, a kitchen is never on the way to another room, but for an ensuite bathroom
 //! from its bedroom and the rooms of `entered_from` of `data/plan_rules.json`
-//! (`room-unreachable`, with `reason` `no-way`, `no-entry` or `through-room` and the
+//! (`room-unreachable`, with `reason` `no-way`, `no-entry`, `blocked` or `through-room` and the
 //! rooms in `via`).
 //!
 //! - Openings: no nearer than `node_clear_mm` to an end of the wall or a column of the
@@ -213,6 +213,7 @@ pub struct PlanTexts {
     pub unreachable: String,
     pub unreachable_no_entry: String,
     pub unreachable_through: String,
+    pub unreachable_blocked: String,
     pub stair: String,
     pub stair_reasons: BTreeMap<String, String>,
     pub near_node: String,
@@ -220,6 +221,8 @@ pub struct PlanTexts {
     pub stale: String,
     pub custom_window: String,
     pub hall_name: String,
+    /// A hall above the lowest storey: the landing of the stair.
+    pub hall_up_name: String,
     pub stair_name: String,
     pub level_name: String,
     pub wall_external: String,
@@ -1026,6 +1029,9 @@ pub fn may_enter(p: &Project, ensuite: &BTreeMap<usize, usize>, from: usize, to:
 /// Every room is reached from the outside of the lowest storey, and through rooms one
 /// passes through only: a bedroom, a bathroom, a kitchen is never on the way to another
 /// room, but for an ensuite bathroom from its bedroom and the rooms of `entered_from`.
+/// A way that is there but that a person cannot walk (`walk`: a door onto the side of a
+/// flight, a stair that ends at a wall) counts for nothing (`blocked`), and a room
+/// entered only from outdoors is said (`room-from-outside`; PR 3.16).
 fn reach_issues(p: &Project, out: &mut Vec<Issue>) {
     let t = plan_texts();
     let n = p.arch.spaces.len();
@@ -1067,9 +1073,33 @@ fn reach_issues(p: &Project, out: &mut Vec<Issue>) {
         }
     }
     let entry = !adj[n].is_empty();
+    let walked = crate::walk::walked(p);
     let name = |i: usize| format!("\u{ab}{}\u{bb} ({})", spaces[i].name, spaces[i].id);
     for (i, s) in spaces.iter().enumerate() {
+        if fine[i] && !walked[i].reached {
+            let mm = opening_rules().passage_min_mm;
+            out.push(
+                Issue::new(
+                    Code::RoomUnreachable,
+                    vec![s.id.to_string()],
+                    &[(
+                        "detail",
+                        fill(&t.unreachable_blocked, &[("mm", mm.to_string())]),
+                    )],
+                )
+                .with_data("reason", json!("blocked"))
+                .with_data("need_mm", json!(mm)),
+            );
+            continue;
+        }
         if fine[i] {
+            if walked[i].from_outside {
+                out.push(Issue::new(
+                    Code::RoomFromOutside,
+                    vec![s.id.to_string()],
+                    &[],
+                ));
+            }
             continue;
         }
         if !seen[i] {
@@ -1658,6 +1688,7 @@ impl Check for PlanCheck {
             Code::ColumnInRoom,
             Code::RoomNoDaylight,
             Code::RoomUnreachable,
+            Code::RoomFromOutside,
             Code::StairGeometry,
             Code::OpeningNearNode,
             Code::WallMissing,

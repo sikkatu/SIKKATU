@@ -292,7 +292,22 @@ pub fn apply(p: &mut Project, f: &BriefFacts, op: u64, lang: Lang) -> Result<App
         .iter()
         .any(|s| crate::program::says_larger(&s.value));
     for s in &f.notes {
-        let text = s.value.trim();
+        // Words to the program ("can we continue in English?") are no wish for the
+        // house, unless they say something of it as well (PR 3.16).
+        let quote = s.source.quote.trim();
+        if sikkatu_model::lang::asks_for_a_language(quote)
+            && crate::fallback::parse_fallback(quote).count() == 0
+        {
+            continue;
+        }
+        // A note goes into the summary and the explanations of the plans: one a reader
+        // wrote in the letters of another language stays in the user's own words.
+        let speaks = b.lang.unwrap_or(lang);
+        let fits = |t: &str| sikkatu_model::lang::in_letters_of(speaks, t);
+        let text = match s.value.trim() {
+            t if !fits(t) && fits(quote) => quote,
+            t => t,
+        };
         if crate::program::says_larger(text) {
             continue;
         }
@@ -1740,6 +1755,44 @@ mod tests {
             .push(Said::new("a wine cellar".to_string(), "a wine cellar"));
         apply(&mut p, &f, 4, Lang::En).unwrap();
         assert_eq!(p.meta.schema_version.to_string(), SCHEMA_VERSION);
+    }
+
+    /// Words to the program about the language are no wish for the house; a wish that names
+    /// a language stays; a note written in other letters than the project speaks becomes
+    /// the user's own words (PR 3.16).
+    #[test]
+    fn a_request_to_the_program_is_no_note() {
+        let notes = |lang: Lang, value: &str, quote: &str| -> Vec<String> {
+            let mut p = project();
+            p.brief.lang = Some(lang);
+            let mut f = BriefFacts::default();
+            f.notes.push(Said::new(value.to_string(), quote));
+            apply(&mut p, &f, 2, lang).unwrap();
+            p.brief.notes.iter().map(|n| n.value.clone()).collect()
+        };
+        for (lang, quote) in [
+            (Lang::EsMx, "Can we continue in English, please?"),
+            (Lang::En, "\u{41f}\u{43e}\u{433}\u{43e}\u{432}\u{43e}\u{440}\u{438}\u{43c} \u{43f}\u{43e}-\u{440}\u{443}\u{441}\u{441}\u{43a}\u{438}"),
+            (Lang::En, "\u{8bf7}\u{7528}\u{4e2d}\u{6587}\u{56de}\u{7b54}"),
+            (Lang::En, "\u{e04}\u{e38}\u{e22}\u{e40}\u{e1b}\u{e47}\u{e19}\u{e20}\u{e32}\u{e29}\u{e32}\u{e44}\u{e17}\u{e22}\u{e44}\u{e14}\u{e49}\u{e44}\u{e2b}\u{e21}"),
+            (Lang::En, "\u{bf}Seguimos en espa\u{f1}ol, por favor? Contesta en espa\u{f1}ol"),
+        ] {
+            assert_eq!(notes(lang, "a note", quote), Vec::<String>::new(), "{quote}");
+        }
+        for quote in [
+            "a facade in English style",
+            "a kitchen where we speak English with the children",
+            "a big library",
+        ] {
+            assert_eq!(notes(Lang::En, quote, quote), [quote]);
+        }
+        // The reader wrote Russian into an English brief.
+        let russian = "\u{43f}\u{43e}\u{43b}\u{430}\u{43a}\u{440}\u{430}";
+        assert_eq!(
+            notes(Lang::En, russian, "on a half-acre lot"),
+            ["on a half-acre lot"]
+        );
+        assert_eq!(notes(Lang::Ru, russian, "half an acre"), [russian]);
     }
 
     /// The rooms of the owner's description of 18 December as the model read them with the
