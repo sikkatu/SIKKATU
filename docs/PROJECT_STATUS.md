@@ -1,6 +1,6 @@
 # SIKKATU — Project Status
 
-Overall estimated progress: 37.9%
+Overall estimated progress: 38.5%
 Current stage: Phase 3
 Development status: Active development
 
@@ -10,7 +10,7 @@ SIKKATU is an open-source engineering software project under active development.
 
 The initial repository infrastructure has been established, and the first technical prototypes have been implemented and tested.
 
-Estimated overall project completion: 37.9%.
+Estimated overall project completion: 38.5%.
 
 This is an indicative estimate of implementation progress against the planned project scope.
 
@@ -21,7 +21,7 @@ This is an indicative estimate of implementation progress against the planned pr
 | 0 | Platform Validation and Technical Prototypes | 100% |
 | 1 | Model and Journal | 100% |
 | 2 | Core Application Foundation | 100% |
-| 3 | Architectural Design | 94% |
+| 3 | Architectural Design | 97% |
 | 4 | Structural Analysis | 0% |
 | 5 | Reinforcement and Quantities | 0% |
 | 6 | Engineering Analysis and Documentation | 0% |
@@ -115,7 +115,7 @@ Phase 2 is complete.
 
 ## Phase 3 — Architectural Design
 
-Estimated completion: 94%
+Estimated completion: 97%
 
 Phase 3 contains seventeen work items: the language model client, the brief and the site, the sketch and the boreholes, the core of the plan generator, its openings, stairs, roof and editing, the agent with its dialogue and safeguards, the plan taken from the user's own sketch, and the site investigation report read from the user's PDF, first as a spike; and seven that fix what a review of the repository found in them: the integrity of a project, the language model with privacy and the agent, the brief, the sketch, the editing and checks of a plan, the plan generator, and the norms, IFC and repository with the closing of the phase; and the languages of the user.
 
@@ -136,7 +136,7 @@ Phase 3 contains seventeen work items: the language model client, the brief and 
 | 3.13 | Sketch | Completed |
 | 3.14 | Plan editing and plan checks | Completed |
 | 3.15 | Plan generator | Completed |
-| 3.16 | Norms, IFC and repository; closing the phase | Not started |
+| 3.16 | Norms, IFC and repository; closing the phase | In progress |
 | 3.17 | Languages of the user | Completed |
 
 ### Verified Results
@@ -157,6 +157,7 @@ Phase 3 contains seventeen work items: the language model client, the brief and 
 - Plan generator: the plan does what the brief asks. The house reaches the area the user names, its rooms growing within the limits of their kinds; a room two storeys high gets its opening upstairs with a guarded gallery and a second tier of windows; windows go on the facade named, down to the floor, across the sides of the room the user names and over the share of their length asked for; kitchens keep their daylight, and rooms the brief binds share a wall and a storey. When a plan cannot be made, more seeds are tried first, and the answer names the rooms by their names and says what to relax; a house of another area says why; a plot of any shape takes the house where it fits; the storeys are as high as the brief says. The plan goes stale only when what it is made from changes. Each variant lists every wish of the user's words as met, not met or not checked, with their words, and the variants offered differ in earnest. The brief gives a gym, a pool, a sauna and other usual rooms their usual areas, names the areas in its question on the rest of the house, and asks that question once: afterwards the rest goes to larger rooms, as an assumption the summary names. On the owner's MiMo-V2.6-Pro the sample briefs are read again with the new template, and a live dialogue went from the owner's description to a confirmed brief, its variants, the choice and edits. Checked on x86_64 in CI and on ARM64 on the tablet, with the same bytes.
 - Sketch: a room closed by a click on its first point or just beside it is closed, a side drawn as an arc is read along the arc, captions written in the escapes of an old code page or with their area on a second line give the right names, and objects of the sketch layers that the reading does not take are named. A drawing in the wrong units says which units would fit, with or without a plot; a drawing in UTM coordinates is read from the corner of its plot, and what is added to it goes where it is drawn. The agent can take away or replace what it drew, by the name of a room or the handle of an object; findings name the rooms by their captions, and SikkatuCAD and Sikkatu give the same codes. A door drawn where two walls meet goes into the wall along its line. Words that only name a room the architect added no longer reopen a confirmed brief, and such a room keeps its area. Checked on x86_64 in CI and on ARM64 on the tablet.
 - The languages of the user: a project speaks the language of the user's first words, Russian, English, Chinese, Thai or Spanish as spoken in Mexico, keeps it in the brief and changes it when the user asks; the summary, the questions, the assumptions, the messages, the descriptions of plans and the command line are in it, and the journal repeats each change in its own language. The texts of all five languages are data, one file per language, held by a test to the keys and placeholders of the Russian one, to the words the program reads back and to the script of each language; a sum of money is written with its thousands parted, and a list in Chinese with the Chinese enumeration comma. The model reads the storeys of each language (a Mexican primer piso is asked, not guessed), plots by their width and depth, square feet, rai, ngan, wa and mu, the side the house faces, short counts of rooms, pesos and yuan; without a model the brief is read in all five languages too. Eleven sample briefs in English, Chinese, Thai and Spanish were read by the owner's MiMo-V2.6-Pro, and every language reached the threshold of facts; that model also translated the Chinese and Thai texts back into Russian for a check. Checked on x86_64 in CI and on ARM64 on the tablet.
+- Norms, IFC and repository (in progress): every plan can now be walked through. A person 800 mm wide goes from the entrance to each room and up each stair, with free floor before a door and at both ends of a stair; this found that no two-storey plan so far, nor the sample houses drawn by hand, could be walked upstairs, and all of them are made anew. The search of the generator sees beforehand what cannot be cut and lets different ideas compete, so the sample briefs score higher and each gets three variants that truly differ, and the owner's house of 500 m² gets variants that do every wish of his description. A terrace has a door from the house, a gym and the halls have windows, a second light its gallery, and what a plan adds is named in the user's language. The norms in the data are those in force: SP 55 with its second change, SP 17 with its fifth, GOST 475-2026. The IFC file carries true north and the place of the house on the map, its walls fill their corners without covering each other, and its rooms have their net areas. The texts of the five languages are corrected by their translation back into Russian. CI may only read the repository, runs its actions by commit and checks every dependency for known vulnerabilities, also once a week. Checked on x86_64; the run on the tablet and the ratings of the variants by the owner are still to come.
 
 Phase 3 is not yet complete.
 
