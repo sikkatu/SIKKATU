@@ -85,6 +85,11 @@
     "hip": "四坡 {deg}°"
   },
   "roof_later": "生成器暂不能生成双坡和四坡屋顶：此处为单坡屋顶。",
+  "second_light": "“{name}”上方挑空：洞口 {w} × {d} 米，{form}，敞开 {open} 平方米，占该房间的 {pct} %。",
+  "second_light_forms": {
+    "box": "矩形",
+    "bent": "L 形"
+  },
   "criteria": {
     "area_fit": "房间面积",
     "aspect": "房间比例",

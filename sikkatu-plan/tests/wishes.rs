@@ -32,14 +32,17 @@
 //! on two sides of another.
 //!
 //! Since PR 3.16: the names a plan adds in each of the five languages, the door of a
-//! terrace, the windows of a gym.
+//! terrace, the windows of a gym. The second lights of the variants of b09 differ: an
+//! opening shaped like an L with a balcony in its corner among them, each two of another
+//! form, other proportions or another area; the explanation names the opening; one enters
+//! through the hall; a wall moved beside any of them keeps the opening walled and guarded.
 
 use serde_json::Value;
 use sikkatu_model::{
     Brief, Code, Facade, Fact, Glazing, GridDir, Mm, OpeningKind, Project, Real, RoomKind,
     Severity, Side, Site, Source, Timestamp, Title, Uuid, Xy,
 };
-use sikkatu_plan::build::void_cells;
+use sikkatu_plan::build::{void_cells, void_contours};
 use sikkatu_plan::edit::move_wall;
 use sikkatu_plan::{generate, Candidate, Options};
 use sikkatu_verify::brief::WishStatus;
@@ -252,9 +255,94 @@ fn a_second_light_is_cut_guarded_and_lit_from_above() {
     assert!(found
         .iter()
         .any(|(code, _)| *code == Code::WallHeightMismatch));
-    // A partition upstairs moved: the walls round the opening drawn anew, the guard as
-    // high, the roof over it. A move that leaves floor without a room over no room two
-    // storeys high is a gap the check finds (an edit with an error is rolled back).
+    for c in &g.candidates {
+        moves_keep_the_opening(&applied(&p, c), &c.id);
+    }
+
+    // The second lights of the variants are not one and the same (PR 3.16).
+    let contours: Vec<Vec<sikkatu_model::Xy>> = g
+        .candidates
+        .iter()
+        .map(|c| {
+            let q = applied(&p, c);
+            let up = levels_in_order(&q)[1].id.clone();
+            let mut at = void_contours(&q, &up);
+            assert_eq!(at.len(), 1, "{}", c.id);
+            at.remove(0)
+        })
+        .collect();
+    assert!(contours.len() > 1);
+    assert!(contours.iter().any(|c| c.len() == 4));
+    assert!(contours.iter().any(|c| c.len() == 6));
+    let ratio = |c: &[sikkatu_model::Xy]| {
+        let side = |v: Vec<i64>| (v.iter().max().unwrap() - v.iter().min().unwrap()) as f64;
+        let (w, d) = (
+            side(c.iter().map(|q| q.0 .0).collect()),
+            side(c.iter().map(|q| q.1 .0).collect()),
+        );
+        w.max(d) / w.min(d)
+    };
+    let far = |a: f64, b: f64| a.max(b) >= 1.25 * a.min(b);
+    for (i, a) in contours.iter().enumerate() {
+        for b in &contours[i + 1..] {
+            assert!(
+                a.len() != b.len()
+                    || far(ratio(a), ratio(b))
+                    || far(area_mm2(a) as f64, area_mm2(b) as f64),
+                "{a:?} {b:?}"
+            );
+        }
+    }
+    for (c, at) in g.candidates.iter().zip(&contours) {
+        let form = if at.len() == 4 {
+            "rectangular"
+        } else {
+            "L-shaped"
+        };
+        assert!(
+            c.explain.contains("Open to below over") && c.explain.contains(form),
+            "{}",
+            c.explain
+        );
+        // The entrance leads into the hall, not past it into the high room.
+        let q = applied(&p, c);
+        let ground = levels_in_order(&q)[0].id.clone();
+        let door = q
+            .arch
+            .openings
+            .iter()
+            .find(|o| {
+                o.kind == OpeningKind::Door
+                    && q.arch
+                        .walls
+                        .iter()
+                        .any(|w| w.id == o.host && w.external && w.level == ground)
+            })
+            .unwrap();
+        let wall = q.arch.walls.iter().find(|w| w.id == door.host).unwrap();
+        let hall = q
+            .arch
+            .spaces
+            .iter()
+            .find(|s| s.kind == RoomKind::Hall && s.level == ground)
+            .unwrap();
+        let line = wall_line(wall).unwrap();
+        assert!(
+            room_sides(&hall.contour)
+                .iter()
+                .any(|s| s.along_x == line.along_x && s.pos == line.pos),
+            "{}",
+            c.id
+        );
+    }
+}
+
+/// A partition upstairs moved: the walls round the opening drawn anew, the guard as high,
+/// the roof over it. A move that leaves floor without a room over no room two storeys high
+/// is a gap the check finds (an edit with an error is rolled back).
+fn moves_keep_the_opening(q: &Project, name: &str) {
+    let rules = sikkatu_model::program::plan_rules();
+    let up = levels_in_order(q)[1].id.clone();
     let whole = [
         Code::WallMissing,
         Code::WallHeightMismatch,
@@ -284,16 +372,16 @@ fn a_second_light_is_cut_guarded_and_lit_from_above() {
             let found = errors(&e);
             assert!(
                 !found.iter().any(|(code, _)| whole.contains(code)),
-                "{id} {step}: {found:?}"
+                "{name} {id} {step}: {found:?}"
             );
             assert!(!void_cells(&e, &up).is_empty());
             if found.is_empty() {
-                assert!(guards(&e) > 0, "{id} {step}");
+                assert!(guards(&e) > 0, "{name} {id} {step}");
                 moved += 1;
             }
         }
     }
-    assert!(moved > 0);
+    assert!(moved > 0, "{name}");
 }
 
 #[test]

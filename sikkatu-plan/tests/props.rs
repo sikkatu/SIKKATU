@@ -8,6 +8,8 @@
 //! - nothing panics;
 //! - every variant passes the check `plan` without an error (overlaps, gaps, setbacks, areas,
 //!   widths, the grid, one outline, the program, spans);
+//! - no room is a tunnel, a bathroom least of all (`tunnel` of `data/plan_rules.json`, PR
+//!   3.16);
 //! - on every storey the net areas of the rooms add up to the outline less the walls
 //!   inside it, within 1 mm² per room;
 //! - at least three briefs of four give a variant (a generator that gives up on
@@ -27,13 +29,14 @@ use proptest::test_runner::{Config, RngAlgorithm, TestRng, TestRunner};
 use sikkatu_geom::ortho::{or, Raster, Rect};
 use sikkatu_geom::Poly;
 use sikkatu_model::input::input_issues;
-use sikkatu_model::program::kind_data;
+use sikkatu_model::program::{kind_data, plan_rules};
 use sikkatu_model::units::{Deg, Mm, Real};
 use sikkatu_model::{
     AreaRange, Fact, ProgramLevel, ProgramRoom, Project, RoomKind, Severity, Side, Source, SpcId,
     Timestamp, Title, Uuid, Xy,
 };
 use sikkatu_plan::{generate, Candidate, Failure, Options};
+use sikkatu_verify::plan::net_dims;
 use sikkatu_verify::plan_issues;
 
 const KINDS: [RoomKind; 11] = [
@@ -310,6 +313,15 @@ fn random_briefs() {
                             .map(|i| i.message.clone())
                             .collect();
                         prop_assert!(errors.is_empty(), "{c:?}: {errors:?}");
+                        for s in &q.arch.spaces {
+                            let (w, d) = net_dims(&q, s).unwrap();
+                            let open = plan_rules().is_open(s.kind);
+                            prop_assert!(
+                                open || !plan_rules().tunnel.is(s.kind, w, d),
+                                "{c:?}: {} {w} x {d}",
+                                s.id
+                            );
+                        }
                         for (free, net, n) in balances(&q, cand) {
                             prop_assert!(
                                 (free - net).abs() <= n as i128,

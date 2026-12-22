@@ -66,10 +66,7 @@ pub fn refit(p: &Project, old: &Roof) -> Option<Built> {
     let order = levels_in_order(p);
     let top = order.last()?;
     // With the opening over a room two storeys high below it (PR 3.15).
-    let voids: Vec<Vec<sikkatu_model::Xy>> = crate::build::void_cells(p, &top.id)
-        .iter()
-        .map(crate::build::rect_contour)
-        .collect();
+    let voids: Vec<Vec<sikkatu_model::Xy>> = crate::build::void_contours(p, &top.id);
     let rooms: Vec<&[sikkatu_model::Xy]> = p
         .arch
         .spaces

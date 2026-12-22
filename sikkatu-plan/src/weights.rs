@@ -44,6 +44,12 @@ pub struct Search {
     /// A plan this much under the score of the best one comes after the same plans in
     /// other outlines (PR 3.16).
     pub distinct_drop: f64,
+    /// A variant whose house is off the area the brief names by more than this share comes
+    /// after those that are nearer (PR 3.16).
+    pub area_near: f64,
+    /// Where every variant has columns in its rooms, those with this many more than the
+    /// fewest leave (PR 3.16).
+    pub columns_slack: usize,
 }
 
 /// Penalties of a partial state of the cuts.

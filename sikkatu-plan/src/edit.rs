@@ -31,9 +31,7 @@ use sikkatu_model::{
 use sikkatu_verify::layout::{room_sides, signed_area2, wall_line, WallLine};
 use sikkatu_verify::plan::levels_in_order;
 
-use crate::build::{
-    edges_of, merged_kinds, rect_contour, segments_of, span_lines, void_cells, Between, Edge,
-};
+use crate::build::{edges_of, merged_kinds, segments_of, span_lines, void_contours, Between, Edge};
 
 /// Why an edit is not made; the operation answers `bad-args` with the reason.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -510,8 +508,8 @@ fn redraw(
         // The opening over a room two storeys high: the walls go round it as round a room
         // (PR 3.15); its parts after the rooms, no wall between them.
         let n = rooms.len();
-        for (k, r) in void_cells(p, level).iter().enumerate() {
-            edges.push((n + k, edges_of(&rect_contour(r))));
+        for (k, c) in void_contours(p, level).iter().enumerate() {
+            edges.push((n + k, edges_of(c)));
         }
         let open = |i: usize| i < n && rules.is_open(kinds[i]);
         let merged = |a: usize, b: usize| {

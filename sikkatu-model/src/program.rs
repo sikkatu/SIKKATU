@@ -150,6 +150,58 @@ pub struct StairRule {
     pub max_m2: f64,
 }
 
+/// Rooms too long for their width, which the generator does not make (PR 3.16): one drawn
+/// by the user in a sketch stays as drawn.
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TunnelRule {
+    /// The most widths a room may be long.
+    pub aspect: f64,
+    /// The same for a storeroom, a wardrobe or a laundry, used along one side.
+    pub store_aspect: f64,
+    /// A bathroom longer than `bath_mm` may be this many of its widths long.
+    pub bath_aspect: f64,
+    pub bath_mm: i64,
+}
+
+impl TunnelRule {
+    /// Whether a room of `kind`, `w` by `d` mm between its walls, is a tunnel. Halls,
+    /// corridors and stairs may be long.
+    pub fn is(&self, kind: RoomKind, w: i64, d: i64) -> bool {
+        let long = w.max(d);
+        let ratio = long as f64 / w.min(d).max(1) as f64;
+        match kind {
+            RoomKind::Hall | RoomKind::Corridor | RoomKind::Stair => false,
+            RoomKind::Storage | RoomKind::Utility => ratio > self.store_aspect,
+            RoomKind::Bathroom | RoomKind::Toilet => {
+                ratio > self.aspect || long > self.bath_mm && ratio > self.bath_aspect
+            }
+            _ => ratio > self.aspect,
+        }
+    }
+}
+
+/// The shapes of the opening over a room two storeys high (PR 3.16).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SecondLight {
+    /// The share of the room below the storey above is reckoned to leave open before the
+    /// search: the floors of a house of a given area grow by it.
+    pub expected_share: f64,
+    /// A gallery or a balcony leaves at least this share of the opening.
+    pub least_share: f64,
+    /// The width of a gallery between the lines of its walls.
+    pub gallery_mm: i64,
+    /// How much deeper than a gallery a deep one is at least.
+    pub deeper_mm: i64,
+    /// The sides of a balcony in a corner, as shares of those of the opening at most.
+    pub corner_share: f64,
+    /// The least side of a balcony in a corner.
+    pub balcony_mm: i64,
+    /// The least side of each part of the opening.
+    pub least_side_mm: i64,
+}
+
 /// The rules of a plan: `data/plan_rules.json` with the thicknesses of the walls the
 /// generator builds (`data/walls.json`) and the numbers of a stair (`data/stairs.json`).
 #[derive(Clone, Debug)]
@@ -164,7 +216,9 @@ pub struct PlanRules {
     /// The height of the wall that guards a gallery along the opening over a room two
     /// storeys high (PR 3.15; SP 55.13330.2016, clause 8.3: not below 0.9 m).
     pub gallery_guard_mm: i64,
+    pub second_light: SecondLight,
     pub room_aspect_ok: f64,
+    pub tunnel: TunnelRule,
     pub circulation_max_share: f64,
     pub hall: HallRule,
     pub stair: StairRule,
@@ -271,7 +325,9 @@ struct PlanRulesFile {
     off_target_share: f64,
     door_mm: i64,
     gallery_guard_mm: i64,
+    second_light: SecondLight,
     room_aspect_ok: f64,
+    tunnel: TunnelRule,
     circulation_max_share: f64,
     hall: HallRule,
     open_kinds: Vec<RoomKind>,
@@ -345,7 +401,9 @@ pub fn plan_rules() -> &'static PlanRules {
             off_target_share: f.off_target_share,
             door_mm: f.door_mm,
             gallery_guard_mm: f.gallery_guard_mm,
+            second_light: f.second_light,
             room_aspect_ok: f.room_aspect_ok,
+            tunnel: f.tunnel,
             circulation_max_share: f.circulation_max_share,
             hall: f.hall,
             stair: stair_rules().clone(),
@@ -483,6 +541,21 @@ pub fn fair_targets(rooms: &[(f64, f64, f64)], actual_m2: f64) -> Vec<f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A bathroom of 1.7 by 11 m is a tunnel, one of 1.7 by 4.8 m is not; a long hall and
+    /// a wardrobe along a wall may be.
+    #[test]
+    fn a_long_narrow_bathroom_is_a_tunnel() {
+        let t = plan_rules().tunnel;
+        assert!(t.is(RoomKind::Bathroom, 1700, 11_000));
+        assert!(t.is(RoomKind::Bathroom, 8000, 2100));
+        assert!(t.is(RoomKind::Bathroom, 2500, 7000));
+        assert!(!t.is(RoomKind::Bathroom, 1550, 4600));
+        assert!(!t.is(RoomKind::Bathroom, 5200, 2600));
+        assert!(t.is(RoomKind::Bedroom, 2600, 9800));
+        assert!(!t.is(RoomKind::Storage, 7300, 1600));
+        assert!(!t.is(RoomKind::Corridor, 1200, 9000));
+    }
 
     #[test]
     fn every_kind_has_its_data_and_the_rules_load() {

@@ -497,14 +497,18 @@ fn spread(pos: &[f64], gap: f64) -> Vec<f64> {
 /// thickness of the walls between its rooms.
 const OPEN_SIDE: i64 = 1000;
 
-/// The largest rectangle of storey `l` over rooms of the storeys below that no room of its
-/// own covers: the opening over a room two storeys high.
-fn open_above(v: &Variant, l: &Level) -> Option<[i64; 4]> {
+/// The rectangles of storey `l` over rooms of the storeys below that no room of its own
+/// covers, the largest first: the opening over a room two storeys high, of two parts where
+/// it is an L.
+fn open_above(v: &Variant, l: &Level) -> Vec<[i64; 4]> {
     let below = v
         .levels
         .iter()
         .filter(|x| x.elevation_mm < l.elevation_mm)
-        .max_by_key(|x| x.elevation_mm)?;
+        .max_by_key(|x| x.elevation_mm);
+    let Some(below) = below else {
+        return Vec::new();
+    };
     let rects = |id: &sikkatu_model::LvlId| -> Vec<&sikkatu_model::Space> {
         v.arch.spaces.iter().filter(|s| &s.level == id).collect()
     };
@@ -521,40 +525,100 @@ fn open_above(v: &Variant, l: &Level) -> Option<[i64; 4]> {
         c
     };
     let (xs, ys) = (lines(true), lines(false));
-    let holds = |s: &sikkatu_model::Space, x: i64, y: i64| -> bool {
-        // Doubled, so a middle is a whole number: a point beside no corner.
-        let c = &s.contour;
-        (0..c.len()).fold(false, |on, i| {
-            let (a, b) = (&c[i], &c[(i + 1) % c.len()]);
-            let (ay, by) = (2 * a.1 .0, 2 * b.1 .0);
-            on != ((ay > y) != (by > y) && 2 * a.0 .0 > x)
+    let (nx, ny) = (xs.len().saturating_sub(1), ys.len().saturating_sub(1));
+    let mut open: Vec<Vec<bool>> = (0..nx)
+        .map(|i| {
+            let on = |j: usize| {
+                let (x, y) = (xs[i] + xs[i + 1], ys[j] + ys[j + 1]);
+                let on = |v: &[&sikkatu_model::Space]| v.iter().any(|s| holds(&s.contour, x, y));
+                on(&under) && !on(&own)
+            };
+            (0..ny).map(on).collect()
         })
-    };
-    let open = |i: usize, j: usize| -> bool {
-        let (x, y) = (xs[i] + xs[i + 1], ys[j] + ys[j + 1]);
-        under.iter().any(|s| holds(s, x, y)) && !own.iter().any(|s| holds(s, x, y))
-    };
-    let mut best: Option<(i64, [i64; 4])> = None;
-    for i in 0..xs.len().saturating_sub(1) {
-        for j in 0..ys.len().saturating_sub(1) {
-            // The widest run of open cells of each height from this corner.
-            let mut wide = xs.len() - 1;
-            for jj in j..ys.len() - 1 {
-                let run = (i..wide).take_while(|&k| open(k, jj)).count();
+        .collect();
+    let mut out = Vec::new();
+    while let Some([i0, j0, i1, j1]) = largest(&xs, &ys, &open, OPEN_SIDE) {
+        for column in &mut open[i0..i1] {
+            column[j0..j1].fill(false);
+        }
+        out.push([xs[i0], ys[j0], xs[i1], ys[j1]]);
+    }
+    out
+}
+
+/// Whether the point (`x`, `y`), given doubled so that the middle of two whole numbers is
+/// one, lies in the contour `c`; it lies beside no corner of it.
+fn holds(c: &[sikkatu_model::Xy], x: i64, y: i64) -> bool {
+    (0..c.len()).fold(false, |on, i| {
+        let (a, b) = (&c[i], &c[(i + 1) % c.len()]);
+        let (ay, by) = (2 * a.1 .0, 2 * b.1 .0);
+        on != ((ay > y) != (by > y) && 2 * a.0 .0 > x)
+    })
+}
+
+/// The largest rectangle of the cells `on` between the lines `xs` and `ys` with sides of
+/// at least `side`: its first and its last lines.
+fn largest(xs: &[i64], ys: &[i64], on: &[Vec<bool>], side: i64) -> Option<[usize; 4]> {
+    let (nx, ny) = (xs.len().saturating_sub(1), ys.len().saturating_sub(1));
+    let mut best: Option<(i64, [usize; 4])> = None;
+    for i in 0..nx {
+        for j in 0..ny {
+            // The widest run of cells of each height from this corner.
+            let mut wide = nx;
+            for jj in j..ny {
+                let run = (i..wide).take_while(|&k| on[k][jj]).count();
                 wide = i + run;
                 if run == 0 {
                     break;
                 }
-                let r = [xs[i], ys[j], xs[wide], ys[jj + 1]];
-                let (w, d) = (r[2] - r[0], r[3] - r[1]);
-                if w.min(d) >= OPEN_SIDE && best.is_none_or(|(a, _)| w * d > a) {
-                    best = Some((w * d, r));
+                let (w, d) = (xs[wide] - xs[i], ys[jj + 1] - ys[j]);
+                if w.min(d) >= side && best.is_none_or(|(a, _)| w * d > a) {
+                    best = Some((w * d, [i, j, wide, jj + 1]));
                 }
             }
         }
     }
     best.map(|(_, r)| r)
 }
+
+/// Where the name of a room goes: the box around it, and in a room with more corners, whose
+/// middle may lie in another room, its largest rectangle (PR 3.16).
+fn name_box(c: &[sikkatu_model::Xy]) -> [i64; 4] {
+    let lines = |of: fn(&sikkatu_model::Xy) -> i64| -> Vec<i64> {
+        let mut v: Vec<i64> = c.iter().map(of).collect();
+        v.sort_unstable();
+        v.dedup();
+        v
+    };
+    let (xs, ys) = (lines(|q| q.0 .0), lines(|q| q.1 .0));
+    let ends = |v: &[i64]| {
+        (
+            v.first().copied().unwrap_or(0),
+            v.last().copied().unwrap_or(0),
+        )
+    };
+    let ((x0, x1), (y0, y1)) = (ends(&xs), ends(&ys));
+    let square = (0..c.len()).all(|i| {
+        let (a, b) = (&c[i], &c[(i + 1) % c.len()]);
+        a.0 == b.0 || a.1 == b.1
+    });
+    if c.len() > 4 && square {
+        let on: Vec<Vec<bool>> = (xs.windows(2))
+            .map(|x| {
+                (ys.windows(2))
+                    .map(|y| holds(c, x[0] + x[1], y[0] + y[1]))
+                    .collect()
+            })
+            .collect();
+        if let Some([i, j, k, l]) = largest(&xs, &ys, &on, 1) {
+            return [xs[i], ys[j], xs[k], ys[l]];
+        }
+    }
+    [x0, y0, x1, y1]
+}
+
+/// A wall lower than this is a guard one looks over, drawn as its two faces.
+const LOW_WALL: i64 = 1500;
 
 /// One storey of a variant, placed by `at`.
 fn storey(
@@ -602,16 +666,7 @@ fn storey(
             && (v.arch.stairs.iter()).any(|st| st.from == l.id || st.to == l.id)
     };
     for sp in (v.arch.spaces.iter()).filter(|x| x.level == l.id && !bare(x)) {
-        let xs = sp.contour.iter().map(|p| p.0 .0 as f64);
-        let ys = sp.contour.iter().map(|p| p.1 .0 as f64);
-        let (lx, hx) = (
-            xs.clone().fold(f64::MAX, f64::min),
-            xs.fold(f64::MIN, f64::max),
-        );
-        let (ly, hy) = (
-            ys.clone().fold(f64::MAX, f64::min),
-            ys.fold(f64::MIN, f64::max),
-        );
+        let [lx, ly, hx, hy] = name_box(&sp.contour).map(|v| v as f64);
         let area = fill(
             &word("area"),
             &[("area", sikkatu_model::input::num(sp.net_area_m2.0))],
@@ -628,12 +683,18 @@ fn storey(
             "ROOM",
         );
     }
-    // The opening over a room two storeys high has no room of its storey: its name and a
-    // cross in it (PR 3.16).
-    if let Some(r) = open_above(v, l) {
+    // The opening over a room two storeys high has no room of its storey: a cross in each
+    // of its parts and its name in the largest (PR 3.16).
+    let parts = open_above(v, l);
+    let meets =
+        |a: &[i64; 4], b: &[i64; 4]| a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3];
+    for (n, r) in parts.iter().enumerate() {
         let (x0, y0, x1, y1) = (r[0] as f64, r[1] as f64, r[2] as f64, r[3] as f64);
         s.line(at([x0, y0]), at([x1, y1]), "ROOM");
         s.line(at([x0, y1]), at([x1, y0]), "ROOM");
+        if parts[..n].iter().any(|q| meets(q, r)) {
+            continue;
+        }
         let (lines, height) = room_label(&word("open_above"), x1 - x0 - ROOM_LABEL_MARGIN);
         s.mtext(
             &lines.join("\\P"),
@@ -672,15 +733,18 @@ fn storey(
         }
         pieces.push((from, len + t / 2.0));
         for (u, w2) in pieces.into_iter().filter(|(u, w2)| w2 > u) {
-            s.solid(
-                &[
-                    p(u, -t / 2.0),
-                    p(w2, -t / 2.0),
-                    p(w2, t / 2.0),
-                    p(u, t / 2.0),
-                ],
-                "WALL",
-            );
+            let faces = [
+                p(u, -t / 2.0),
+                p(w2, -t / 2.0),
+                p(w2, t / 2.0),
+                p(u, t / 2.0),
+            ];
+            // The guard of a gallery is not a wall one cannot see past (PR 3.16).
+            if w.least_height().0 < LOW_WALL {
+                s.polyline(&faces, true, "WALL");
+            } else {
+                s.solid(&faces, "WALL");
+            }
         }
         for o in holes {
             let (o0, o1) = (o.offset_mm.0 as f64, (o.offset_mm.0 + o.width_mm.0) as f64);
@@ -966,7 +1030,7 @@ mod tests {
             .max_by_key(|l| l.elevation_mm)
             .unwrap()
             .clone();
-        assert_eq!(open_above(&v, &up), None);
+        assert!(open_above(&v, &up).is_empty());
         let at = v
             .arch
             .spaces
@@ -982,7 +1046,35 @@ mod tests {
             *xs.iter().max().unwrap(),
             *ys.iter().max().unwrap(),
         ];
-        assert_eq!(open_above(&v, &up), Some(want));
+        assert_eq!(open_above(&v, &up), [want]);
+        // A balcony in the corner of the opening leaves an L: its two parts, the larger
+        // first, no floor twice.
+        let [x0, y0, x1, y1] = want;
+        let (xm, ym) = ((x0 + x1) / 2, (y0 + y1) / 2);
+        let at = |x: i64, y: i64| sikkatu_model::Xy(sikkatu_model::Mm(x), sikkatu_model::Mm(y));
+        let mut balcony = room.clone();
+        balcony.contour = vec![at(x0, y0), at(xm, y0), at(xm, ym), at(x0, ym)];
+        v.arch.spaces.push(balcony);
+        let area = |r: &[i64; 4]| (r[2] - r[0]) * (r[3] - r[1]);
+        let parts = open_above(&v, &up);
+        assert_eq!(parts.len(), 2, "{parts:?}");
+        assert!(area(&parts[0]) >= area(&parts[1]));
+        assert_eq!(
+            parts.iter().map(area).sum::<i64>(),
+            area(&want) - (xm - x0) * (ym - y0)
+        );
+        // The name of a room of this shape goes into its largest part, not into the
+        // corner another room stands in; that of a plain one into its middle.
+        let bent = [
+            at(xm, y0),
+            at(x1, y0),
+            at(x1, y1),
+            at(x0, y1),
+            at(x0, ym),
+            at(xm, ym),
+        ];
+        assert_eq!(name_box(&bent), parts[0]);
+        assert_eq!(name_box(&room.contour), want);
         // Nothing is open over the lowest storey.
         let low = v
             .levels
@@ -990,7 +1082,7 @@ mod tests {
             .min_by_key(|l| l.elevation_mm)
             .unwrap()
             .clone();
-        assert_eq!(open_above(&v, &low), None);
+        assert!(open_above(&v, &low).is_empty());
     }
 
     /// The group codes and values of a DXF in text.

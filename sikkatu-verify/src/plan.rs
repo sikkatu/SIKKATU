@@ -232,6 +232,10 @@ pub struct PlanTexts {
     pub explain: String,
     pub roof_names: BTreeMap<String, String>,
     pub roof_later: String,
+    /// The opening over a room two storeys high (PR 3.16) and the words of its forms:
+    /// `box`, a rectangle, and `bent`, one with more corners.
+    pub second_light: String,
+    pub second_light_forms: BTreeMap<String, String>,
     pub criteria: BTreeMap<String, String>,
     /// The words of the sheet of the variants (`sikkatu_docs::sheet`, which reads them).
     pub sheet: BTreeMap<String, String>,

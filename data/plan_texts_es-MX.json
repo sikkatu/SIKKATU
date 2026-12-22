@@ -85,6 +85,11 @@
     "hip": "a cuatro aguas {deg}°"
   },
   "roof_later": "El generador todavía no hace techos a dos y a cuatro aguas: aquí va un techo a un agua.",
+  "second_light": "Doble altura sobre «{name}»: vano de {w} × {d} m, {form}, {open} m² abiertos, {pct} % del espacio.",
+  "second_light_forms": {
+    "box": "rectangular",
+    "bent": "en forma de L"
+  },
   "criteria": {
     "area_fit": "superficies de los cuartos",
     "aspect": "proporciones de los cuartos",

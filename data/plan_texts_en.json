@@ -85,6 +85,11 @@
     "hip": "hip {deg}°"
   },
   "roof_later": "The generator does not build gable and hip roofs yet: a shed roof stands here.",
+  "second_light": "Open to below over “{name}”: an opening of {w} × {d} m, {form}, {open} m² open, {pct} % of the room.",
+  "second_light_forms": {
+    "box": "rectangular",
+    "bent": "L-shaped"
+  },
   "criteria": {
     "area_fit": "areas of the rooms",
     "aspect": "proportions of the rooms",

@@ -36,8 +36,11 @@ pub struct Layout {
     /// Per storey, lowest first: (room, rectangle).
     pub levels: Vec<Vec<(usize, Rect)>>,
     /// The openings in the floors over rooms two storeys high: (opening of the program,
-    /// its storey, rectangle). Walls go round them, no room (PR 3.15).
-    pub voids: Vec<(usize, usize, Rect)>,
+    /// its storey, contour). Walls go round them, no room (PR 3.15).
+    pub voids: Vec<(usize, usize, Vec<Xy>)>,
+    /// The contours of the rooms that go on past their rectangles: a hall with a gallery
+    /// in the opening beside it (PR 3.16, [`mod@crate::light`]).
+    pub grown: BTreeMap<usize, Vec<Xy>>,
 }
 
 /// The blocks a variant brings.
@@ -198,6 +201,40 @@ pub fn void_cells(p: &Project, level: &LvlId) -> Vec<Rect> {
         }
     }
     whole
+}
+
+/// The openings of [`void_cells`] as contours: parts that touch make one, an L where a
+/// balcony stands in the corner (PR 3.16), so no wall ends where two parts of one opening
+/// meet.
+pub fn void_contours(p: &Project, level: &LvlId) -> Vec<Vec<Xy>> {
+    let mut groups: Vec<Vec<Rect>> = Vec::new();
+    let touch = |a: &Rect, b: &Rect| {
+        let (x, y) = (
+            a.x1.min(b.x1) - a.x0.max(b.x0),
+            a.y1.min(b.y1) - a.y0.max(b.y0),
+        );
+        (x == 0 && y > 0) || (y == 0 && x > 0)
+    };
+    for r in void_cells(p, level) {
+        let (mut on, rest): (Vec<_>, Vec<_>) = groups
+            .into_iter()
+            .partition(|g| g.iter().any(|q| touch(q, &r)));
+        let mut one: Vec<Rect> = on.drain(..).flatten().collect();
+        one.push(r);
+        groups = rest;
+        groups.push(one);
+    }
+    let mut out: Vec<Vec<Xy>> = Vec::new();
+    for g in groups {
+        let parts: Vec<Vec<Xy>> = g.iter().map(rect_contour).collect();
+        let refs: Vec<&[Xy]> = parts.iter().map(Vec::as_slice).collect();
+        match crate::sketch::outline_of(&refs) {
+            Some(c) => out.push(c),
+            // A ring round a room: its parts as they are.
+            None => out.extend(parts),
+        }
+    }
+    out
 }
 
 /// Between two neighbouring lines of `v` (sorted) farther apart than `hard`, lines at
@@ -426,13 +463,16 @@ pub fn build(p: &Project, prog: &Program, lay: &Layout) -> Built {
                 name: room.name.clone(),
                 open: room.open,
                 level: l,
-                contour: rect_contour(&r),
+                contour: match lay.grown.get(&i) {
+                    Some(c) => c.clone(),
+                    None => rect_contour(&r),
+                },
                 void: false,
             });
             index.push(i);
         }
     }
-    for &(i, l, r) in &lay.voids {
+    for &(i, l, ref contour) in &lay.voids {
         let room = &prog.rooms[i];
         rooms.push(RoomIn {
             id: room.id.clone(),
@@ -440,7 +480,7 @@ pub fn build(p: &Project, prog: &Program, lay: &Layout) -> Built {
             name: String::new(),
             open: false,
             level: l,
-            contour: rect_contour(&r),
+            contour: contour.clone(),
             void: true,
         });
         index.push(i);

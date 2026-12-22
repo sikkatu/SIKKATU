@@ -25,6 +25,7 @@
 pub mod build;
 pub mod edit;
 pub mod footprint;
+pub mod light;
 pub mod openings;
 pub mod rng;
 pub mod roof;
@@ -182,6 +183,15 @@ struct Raw {
     centres: Centres,
     /// An opening over a room two storeys high that no gallery meets.
     closed: bool,
+    /// The house has a second light and a hall, and one comes in past the hall, into the
+    /// high room: the cold of the entrance goes up into both storeys.
+    past_hall: bool,
+    /// The shape the openings over rooms two storeys high were cut to ([`light`]).
+    shape: light::Shape,
+    /// A house with a second light farther from the area the brief names than `area_near`.
+    off: bool,
+    /// What these openings look like, the largest first.
+    forms: Vec<light::Form>,
 }
 
 fn round4(x: f64) -> f64 {
@@ -207,6 +217,12 @@ pub fn generate(p: &Project, o: &Options) -> Result<Generated, Failure> {
     };
     let mut first: Option<Failure> = None;
     for &light in lights {
+        // With a second light each try goes through two seeds by itself (`LIT_TRIES`).
+        let more = if light && lights.len() > 1 {
+            more.min(1)
+        } else {
+            more
+        };
         for k in 0..=more {
             let seed = o.seed.wrapping_add(k);
             let at = Options { seed, ..o.clone() };
@@ -248,6 +264,21 @@ fn has_second_light(p: &Project) -> bool {
             .any(|r| r.double_height.as_ref().is_some_and(|d| d.value))
 }
 
+/// The searches for a house with a second light: how much the floor grows and which seed
+/// after the one asked for.
+const LIT_TRIES: [(f64, u64); 7] = [
+    (1.0, 0),
+    (1.0, 1),
+    (1.08, 0),
+    (1.08, 1),
+    (1.17, 0),
+    (1.3, 0),
+    (1.45, 0),
+];
+
+/// How many of them run after the first that gives a good plan.
+const LIT_LATER: usize = 2;
+
 fn generate_once(p: &Project, o: &Options, second_light: bool) -> Result<Generated, Failure> {
     let rules = plan_rules();
     let mut w = Weights::for_seed(o.seed);
@@ -286,7 +317,8 @@ fn generate_once(p: &Project, o: &Options, second_light: bool) -> Result<Generat
             for l in 0..prog.levels {
                 for v in prog.voids_on(l) {
                     if let Some(d) = prog.rooms[v].void_of {
-                        prog.rooms[v].target = prog.rooms[d].target;
+                        prog.rooms[v].target =
+                            rules.second_light.expected_share * prog.rooms[d].target;
                     }
                 }
                 let on = prog.cut_on_level(l);
@@ -376,19 +408,37 @@ fn generate_once(p: &Project, o: &Options, second_light: bool) -> Result<Generat
     let mut raws: Vec<Raw> = Vec::new();
     let mut used = 0u64;
     let mut any_outline = false;
-    for grow in [1.0, 1.08, 1.17, 1.3, 1.45] {
+    // A house with a second light has fewer layouts that hold, so the search goes on with
+    // other seeds before the floor grows more, until enough of them differ by their rooms
+    // (PR 3.16).
+    let lit = second_light && has_second_light(p);
+    let mut later = 0usize;
+    let tries: &[(f64, u64)] = if lit {
+        &LIT_TRIES
+    } else {
+        &[(1.0, 0), (1.08, 0), (1.17, 0), (1.3, 0), (1.45, 0)]
+    };
+    for &(grow, more) in tries {
         let a = Attempt {
             p,
             prog: &prog,
             w: &w,
             side,
             north,
-            seed: o.seed,
+            seed: o.seed.wrapping_add(more),
         };
         let (r, u, outlines) = a.run(floor_m2 * grow, min_side);
         used += u;
         any_outline |= outlines > 0;
         raws.extend(r);
+        if lit {
+            let n = different(&raws, &w, o.variants.max(1));
+            later += usize::from(n > 0);
+            if n >= o.variants.max(1) || later > LIT_LATER {
+                break;
+            }
+            continue;
+        }
         // Variants with different outlines differ for certain; one with a column in a room
         // leaves when there is one without.
         let outlines: BTreeSet<[i64; 4]> = raws
@@ -437,6 +487,16 @@ fn generate_once(p: &Project, o: &Options, second_light: bool) -> Result<Generat
     if ok.iter().any(|r| r.cand.frame.in_rooms == 0) {
         ok.retain(|r| r.cand.frame.in_rooms == 0);
     }
+    // A large house has some in its rooms anyway: not many more than the plans that leave
+    // the fewest wishes undone must have (PR 3.16).
+    let best = ok.iter().map(undone).min().unwrap_or(0);
+    let fewest = ok
+        .iter()
+        .filter(|r| undone(r) == best)
+        .map(|r| r.cand.frame.in_rooms)
+        .min()
+        .unwrap_or(0);
+    ok.retain(|r| r.cand.frame.in_rooms <= fewest + w.search.columns_slack);
     let mut all_scores: Vec<Scores> = ok.iter().map(|r| r.cand.scores.clone()).collect();
     relative_cost(&mut all_scores);
     for (r, s) in ok.iter_mut().zip(all_scores) {
@@ -445,86 +505,60 @@ fn generate_once(p: &Project, o: &Options, second_light: bool) -> Result<Generat
         r.cand.scores = s;
     }
     // The variants that leave the fewest wishes of the user undone first, a second light
-    // with a gallery before one without, then by the score (PR 3.16).
-    let undone = |r: &Raw| {
-        r.cand
-            .issues
-            .iter()
-            .filter(|i| i.code == Code::BriefUnmet)
-            .count()
-    };
+    // with a gallery before one without; of the houses with one those entered through their
+    // hall first, then those near the area the brief names; then by the score (PR 3.16).
     let by_worth = |a: &Raw, b: &Raw| {
         undone(a)
             .cmp(&undone(b))
             .then(a.closed.cmp(&b.closed))
+            .then(a.past_hall.cmp(&b.past_hall))
+            .then(a.off.cmp(&b.off))
             .then(b.cand.score.total_cmp(&a.cand.score))
             .then(a.key.cmp(&b.key))
+            .then(a.shape.cmp(&b.shape))
     };
     ok.sort_by(by_worth);
-    let far = i128::from(w.search.distinct_mm);
-    // Two variants differ when the rooms that moved farther than `distinct_mm` (or stand
-    // where no room of their kind stood) hold at least `distinct_share` of the floor: a
-    // variant that only swaps two small rooms is the same plan (PR 3.15).
-    // Of plans in different outlines the rooms are compared by their places in the
-    // outline: a plan stretched to another outline is the same plan, and so is a plan
-    // turned over left to right or front to back (PR 3.16).
-    let moved_share = |a: &Raw, b: &Raw| -> f64 {
-        let (fa, fb) = (a.cand.footprint, b.cand.footprint);
-        let at = |v: i64, k: usize, over: bool| -> i64 {
-            let (wa, wb) = (fa[k + 2] - fa[k], fb[k + 2] - fb[k]);
-            let d = i128::from(v - 2 * fa[k]) * i128::from(wb) / i128::from(wa.max(1));
-            if over {
-                2 * fb[k + 2] - d as i64
-            } else {
-                2 * fb[k] + d as i64
-            }
-        };
-        let total: i64 = a.centres.values().flatten().map(|c| c.2).sum();
-        let mut least = i64::MAX;
-        for (over_x, over_y) in [(false, false), (true, false), (false, true), (true, true)] {
-            let mut moved = 0i64;
-            for (key, pts) in &a.centres {
-                let other = b.centres.get(key);
-                let mut pts: Vec<(i64, i64, i64)> = pts
-                    .iter()
-                    .map(|p| (at(p.0, 0, over_x), at(p.1, 1, over_y), p.2))
-                    .collect();
-                pts.sort_unstable();
-                for (k, p) in pts.iter().enumerate() {
-                    let stays = other.and_then(|o| o.get(k)).is_some_and(|q| {
-                        let (dx, dy) = (i128::from(p.0 - q.0), i128::from(p.1 - q.1));
-                        // Centres are doubled: compare with twice the distance.
-                        dx * dx + dy * dy <= 4 * far * far
-                    });
-                    if !stays {
-                        moved += p.2;
-                    }
-                }
-            }
-            least = least.min(moved);
-        }
-        least as f64 / total.max(1) as f64
-    };
     // First the plans that differ by their rooms and are not much worse than the best (no
     // more wishes undone, a score near its score); then, while there are too few, the
-    // same plans in other outlines and worse ones (PR 3.16).
-    let least = ok.first().map_or((0, false), |r| (undone(r), r.closed));
+    // same plans in other outlines and worse ones. Of the first, those whose second light
+    // has another form than any chosen come first, then those where it has other
+    // proportions or another area; and where all of them have the same one, the last place
+    // is for a plan with another, even if its rooms stand as in a plan chosen (PR 3.16).
+    let least = ok
+        .first()
+        .map_or((0, false, false), |r| (undone(r), r.closed, r.past_hall));
     let floor_score = ok.first().map_or(0.0, |r| r.cand.score) - w.search.distinct_drop;
+    let most = o.variants.max(1);
+    let another = |a: &Raw, b: &Raw, only_form: bool| match (a.forms.first(), b.forms.first()) {
+        (Some(a), Some(b)) => a.differs(b, only_form),
+        _ => false,
+    };
     let mut chosen: Vec<Raw> = Vec::new();
-    for other in [true, false] {
+    for pass in Pass::ALL {
         let mut left: Vec<Raw> = Vec::new();
         for r in ok {
-            let moved = |c: &Raw| moved_share(&r, c) >= w.search.distinct_share;
-            let fits = if other {
-                (undone(&r), r.closed) <= least
-                    && r.cand.score >= floor_score
-                    && chosen.iter().all(moved)
-            } else {
-                chosen
-                    .iter()
-                    .all(|c| c.cand.footprint != r.cand.footprint || moved(c))
+            let moved =
+                |c: &Raw| moved_share(&r, c, w.search.distinct_mm) >= w.search.distinct_share;
+            let near = (undone(&r), r.closed, r.past_hall) <= least && r.cand.score >= floor_score;
+            let same_light = || {
+                !r.forms.is_empty()
+                    && !chosen.is_empty()
+                    && chosen.iter().all(|c| {
+                        !another(&r, c, false) && chosen.iter().all(|d| !another(c, d, false))
+                    })
             };
-            if chosen.len() < o.variants.max(1) && fits {
+            let fits = match pass {
+                Pass::OtherForm => near && chosen.iter().all(|c| moved(c) && another(&r, c, true)),
+                Pass::OtherSize => near && chosen.iter().all(|c| moved(c) && another(&r, c, false)),
+                Pass::Moved => {
+                    near && chosen.iter().all(moved) && (chosen.len() + 1 < most || !same_light())
+                }
+                Pass::OtherLight => near && chosen.iter().all(|c| another(&r, c, false)),
+                Pass::Rest => chosen.iter().all(|c| {
+                    c.cand.footprint != r.cand.footprint || moved(c) || another(&r, c, false)
+                }),
+            };
+            if chosen.len() < most && fits {
                 chosen.push(r);
             } else {
                 left.push(r);
@@ -539,7 +573,7 @@ fn generate_once(p: &Project, o: &Options, second_light: bool) -> Result<Generat
         .map(|(n, r)| {
             let mut c = r.cand;
             c.id = format!("c{}", n + 1);
-            c.explain = explain(&c, prog.levels, &w);
+            c.explain = explain(&c, &prog, &r.forms, &w);
             if let Some(note) = area_note(p, &c, short, over) {
                 c.explain.push(' ');
                 c.explain.push_str(&note);
@@ -554,6 +588,100 @@ fn generate_once(p: &Project, o: &Options, second_light: bool) -> Result<Generat
         states: used,
         seed: o.seed,
     })
+}
+
+/// The passes over the plans that hold, in the order they are chosen from: the rooms stand
+/// elsewhere and the second light has another form, or other proportions or area; the
+/// rooms stand elsewhere; only the second light is another; the rest.
+#[derive(Clone, Copy)]
+enum Pass {
+    OtherForm,
+    OtherSize,
+    Moved,
+    OtherLight,
+    Rest,
+}
+
+impl Pass {
+    const ALL: [Pass; 5] = [
+        Pass::OtherForm,
+        Pass::OtherSize,
+        Pass::Moved,
+        Pass::OtherLight,
+        Pass::Rest,
+    ];
+}
+
+/// The wishes of the user a variant leaves undone.
+fn undone(r: &Raw) -> usize {
+    r.cand
+        .issues
+        .iter()
+        .filter(|i| i.code == Code::BriefUnmet)
+        .count()
+}
+
+/// The share of the floor of `a` that rooms standing elsewhere in `b` hold: a room moved
+/// when no room of its kind stands within `far` of its place. Two variants differ from
+/// `distinct_share` on: a variant that only swaps two small rooms is the same plan (PR
+/// 3.15). Of plans in different outlines the rooms are compared by their places in the
+/// outline: a plan stretched to another outline is the same plan, and so is a plan turned
+/// over left to right or front to back (PR 3.16).
+fn moved_share(a: &Raw, b: &Raw, far: i64) -> f64 {
+    let far = i128::from(far);
+    let (fa, fb) = (a.cand.footprint, b.cand.footprint);
+    let at = |v: i64, k: usize, over: bool| -> i64 {
+        let (wa, wb) = (fa[k + 2] - fa[k], fb[k + 2] - fb[k]);
+        let d = i128::from(v - 2 * fa[k]) * i128::from(wb) / i128::from(wa.max(1));
+        if over {
+            2 * fb[k + 2] - d as i64
+        } else {
+            2 * fb[k] + d as i64
+        }
+    };
+    let total: i64 = a.centres.values().flatten().map(|c| c.2).sum();
+    let mut least = i64::MAX;
+    for (over_x, over_y) in [(false, false), (true, false), (false, true), (true, true)] {
+        let mut moved = 0i64;
+        for (key, pts) in &a.centres {
+            let other = b.centres.get(key);
+            let mut pts: Vec<(i64, i64, i64)> = pts
+                .iter()
+                .map(|p| (at(p.0, 0, over_x), at(p.1, 1, over_y), p.2))
+                .collect();
+            pts.sort_unstable();
+            for (k, p) in pts.iter().enumerate() {
+                let stays = other.and_then(|o| o.get(k)).is_some_and(|q| {
+                    let (dx, dy) = (i128::from(p.0 - q.0), i128::from(p.1 - q.1));
+                    // Centres are doubled: compare with twice the distance.
+                    dx * dx + dy * dy <= 4 * far * far
+                });
+                if !stays {
+                    moved += p.2;
+                }
+            }
+        }
+        least = least.min(moved);
+    }
+    least as f64 / total.max(1) as f64
+}
+
+/// How many plans with a second light that leave no wish undone, have a gallery and are
+/// entered through the hall differ from each other by their rooms, `most` at most.
+fn different(raws: &[Raw], w: &Weights, most: usize) -> usize {
+    let mut kept: Vec<&Raw> = Vec::new();
+    for r in raws {
+        let good = r.errors.is_empty() && undone(r) == 0 && !r.closed && !r.past_hall;
+        if kept.len() < most
+            && good
+            && kept
+                .iter()
+                .all(|k| moved_share(r, k, w.search.distinct_mm) >= w.search.distinct_share)
+        {
+            kept.push(r);
+        }
+    }
+    kept.len()
 }
 
 /// One pass of the search for a floor area: outlines, the cuts of every storey, the
@@ -755,7 +883,7 @@ impl Attempt<'_> {
                     for (l, lv) in levels.iter_mut().enumerate() {
                         for &(i, r) in lv.iter() {
                             if prog.rooms[i].void_of.is_some() {
-                                voids.push((i, l, r));
+                                voids.push((i, l, build::rect_contour(&r)));
                             }
                         }
                         lv.retain(|(i, _)| prog.rooms[*i].void_of.is_none());
@@ -765,11 +893,17 @@ impl Attempt<'_> {
                         fp: fp.r,
                         levels,
                         voids,
+                        grown: BTreeMap::new(),
                     };
-                    raws.push(Raw {
-                        closed,
-                        ..variant(p, prog, &lay, &c0, self.north, w)
-                    });
+                    // A second light in every shape that fits it (PR 3.16).
+                    for (shape, lay) in light::shapes(prog, &lay) {
+                        raws.push(Raw {
+                            closed,
+                            shape,
+                            forms: light::forms(prog, &lay),
+                            ..variant(p, prog, &lay, &c0, self.north, w)
+                        });
+                    }
                 }
             }
         }
@@ -925,6 +1059,13 @@ fn variant(
     for v in centres.values_mut() {
         v.sort_unstable();
     }
+    // How much of its storey an opening takes is reckoned before the search, so a house with
+    // one misses its area more than others.
+    let light = !lay.voids.is_empty();
+    let off = p.brief.total_area_m2.as_ref().is_some_and(|t| {
+        let have = sikkatu_verify::brief::house_area_m2(&q);
+        light && (have - t.value.0).abs() > w.search.area_near * t.value.0
+    });
     let wishes = sikkatu_verify::brief::wishes(&q);
     let cand = Candidate {
         id: String::new(),
@@ -957,6 +1098,10 @@ fn variant(
         key,
         centres,
         closed: false,
+        past_hall: light && !c0.hall_at_entry(&lay.levels[0]),
+        off,
+        shape: light::Shape::Whole,
+        forms: Vec::new(),
     }
 }
 
@@ -984,7 +1129,7 @@ fn area_note(p: &Project, c: &Candidate, short: bool, over: bool) -> Option<Stri
     ))
 }
 
-fn explain(c: &Candidate, levels: usize, w: &Weights) -> String {
+fn explain(c: &Candidate, prog: &Program, lights: &[light::Form], w: &Weights) -> String {
     let t = plan_texts();
     let [x0, y0, x1, y1] = c.footprint;
     let m = |mm: i64| sikkatu_model::input::num(mm as f64 / 1000.0);
@@ -1020,7 +1165,7 @@ fn explain(c: &Candidate, levels: usize, w: &Weights) -> String {
         &[
             ("w", m(x1 - x0)),
             ("d", m(y1 - y0)),
-            ("levels", levels.to_string()),
+            ("levels", prog.levels.to_string()),
             (
                 "floor",
                 sikkatu_model::input::num(((x1 - x0) * (y1 - y0)) as f64 / 1e6),
@@ -1034,6 +1179,24 @@ fn explain(c: &Candidate, levels: usize, w: &Weights) -> String {
             ("worst", worst),
         ],
     );
+    for f in lights {
+        let form = if f.corners == 4 { "box" } else { "bent" };
+        text.push(' ');
+        text.push_str(&fill(
+            &t.second_light,
+            &[
+                ("name", prog.rooms[f.over].name.clone()),
+                ("w", m(f.w)),
+                ("d", m(f.d)),
+                (
+                    "form",
+                    t.second_light_forms.get(form).cloned().unwrap_or_default(),
+                ),
+                ("open", sikkatu_model::input::num(f.area_m2.round())),
+                ("pct", sikkatu_model::input::num((f.share * 100.0).round())),
+            ],
+        ));
+    }
     if c.roof_later {
         text.push(' ');
         text.push_str(&t.roof_later);

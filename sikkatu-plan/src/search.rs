@@ -739,13 +739,16 @@ impl LevelCtx<'_> {
         if room.kind == RoomKind::Stair && !self.shapes.fits(w, d) {
             return None;
         }
+        if !room.open && self.rules.tunnel.is(room.kind, w, d) {
+            return None;
+        }
+        let ratio = w.max(d) as f64 / w.min(d) as f64;
         if room.daylight && !self.daylight_ok(r, area) {
             return None;
         }
         let p = &self.w.penalties;
         let fair = self.fair[i].max(room.min).min(room.max);
         let mut cost = (area - fair).abs() / fair;
-        let ratio = w.max(d) as f64 / w.min(d) as f64;
         if !matches!(room.kind, RoomKind::Corridor | RoomKind::Stair)
             && ratio > self.rules.room_aspect_ok
         {
