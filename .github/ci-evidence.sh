@@ -6,10 +6,11 @@
 #   git fetch origin ci-evidence && git show FETCH_HEAD:INDEX.md
 #
 # One folder per workflow and branch (pr-N for a pull request): SUMMARY.md with every job, its
-# result and its failed steps; logs/<job>.log with the end of the log of every finished job
-# (timestamps and colours removed); files/ with the files and folders given as arguments. Each
-# run replaces its folder, the history of the branch keeps the earlier runs, and INDEX.md lists
-# the latest run in every folder. The branch shares no history with main and is never merged.
+# result and its failed steps, and the warnings of the jobs that passed all the same;
+# logs/<job>.log with the end of the log of every finished job (timestamps and colours
+# removed); files/ with the files and folders given as arguments. Each run replaces its folder,
+# the history of the branch keeps the earlier runs, and INDEX.md lists the latest run in every
+# folder. The branch shares no history with main and is never merged.
 #
 # Runs as the last job of a workflow (needs: all other jobs, if: !cancelled()) with the
 # permissions contents: write and actions: read and GH_TOKEN set to the job's token. Pushes made
@@ -82,6 +83,7 @@ now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 # The log of a job is there once the job is finished; it can take a few seconds more.
 jq -r '.[] | select(.status == "completed" and .conclusion != "skipped") | "\(.id)\t\(.name)"' \
   <<<"$jobs" > "$tmp/jobs.tsv"
+: > "$tmp/warnings"
 while IFS=$'\t' read -r id name; do
   f="$out/logs/$(printf '%s' "$name" | slug).log"
   got=""
@@ -100,12 +102,26 @@ while IFS=$'\t' read -r id name; do
   fi
   sed -E 's/^\xEF\xBB\xBF//; s/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z ?//; s/\x1B\[[0-9;]*[A-Za-z]//g' \
     "$tmp/raw" > "$tmp/clean"
+  # What a step printed as ::warning:: stands in the log as ##[warning].
+  awk 'index($0, "##[warning]") == 1 { print substr($0, 12) }' "$tmp/clean" | sort -u |
+    while IFS= read -r line; do
+      printf -- '- %s: %s\n' "$name" "$line"
+    done >> "$tmp/warnings"
   total=$(wc -l < "$tmp/clean")
   {
     if [ "$total" -gt "$lines" ]; then echo "(job $name: the last $lines of $total lines)"; fi
     tail -n "$lines" "$tmp/clean"
   } > "$f"
 done < "$tmp/jobs.tsv"
+
+if [ -s "$tmp/warnings" ]; then
+  {
+    echo
+    echo "## Warnings"
+    echo
+    cat "$tmp/warnings"
+  } >> "$out/SUMMARY.md"
+fi
 
 if [ "$#" -gt 0 ]; then
   mkdir -p "$out/files"
