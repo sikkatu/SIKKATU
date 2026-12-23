@@ -9,7 +9,6 @@
 //! `timing_ms`, which the suite measures and no check does.
 
 use std::collections::BTreeMap;
-use std::path::Path;
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
@@ -20,12 +19,13 @@ use sikkatu_model::{
 };
 
 use crate::brief::BriefCheck;
-use crate::cad::{CadView, MeshCheck};
-use crate::check::{Check, CheckCtx, CheckReport, Scope};
+use crate::cad::MeshCheck;
+use crate::check::{Beside, Check, CheckCtx, CheckReport, Scope};
 use crate::export::ExportCheck;
 use crate::input::InputCheck;
 use crate::norms::NormDataCheck;
 use crate::plan::{PlanCheck, StalePlanCheck};
+use crate::results::ResultsCheck;
 use crate::rules::RulePack;
 use crate::schema::{SchemaCheck, SCHEMA};
 use crate::structure::{
@@ -154,6 +154,7 @@ impl Suite {
                 Box::new(ContinuityCheck),
                 Box::new(PilesCheck),
                 Box::new(StaleLoadsCheck),
+                Box::new(ResultsCheck),
                 Box::new(BriefCheck),
                 Box::new(ExportCheck),
                 Box::new(MeshCheck),
@@ -165,21 +166,19 @@ impl Suite {
         &self.checks
     }
 
-    /// Runs the checks of `scope` (all when `None`) without a release; `schema` runs
+    /// Runs the checks of `scope` (all when `None`) on the model alone; `schema` runs
     /// whatever the scope.
     pub fn run(&self, input: Input, rules: &RulePack, scope: Option<Scope>) -> SuiteRun {
-        self.run_with(input, rules, scope, None, None)
+        self.run_with(input, rules, scope, Beside::default())
     }
 
-    /// [`Suite::run`] with the release in `release` (`out/` of the project) and the core
-    /// of SikkatuCAD `cad`.
+    /// [`Suite::run`] with what stands beside the model.
     pub fn run_with(
         &self,
         input: Input,
         rules: &RulePack,
         scope: Option<Scope>,
-        release: Option<&Path>,
-        cad: Option<&dyn CadView>,
+        beside: Beside,
     ) -> SuiteRun {
         let start = Instant::now();
         let selected = self
@@ -209,9 +208,7 @@ impl Suite {
             }
             Input::Model(model) => {
                 model_hash = model.model_hash().ok();
-                let ctx = CheckCtx::new(model, rules)
-                    .with_release(release)
-                    .with_cad(cad);
+                let ctx = CheckCtx::new(model, rules, beside);
                 let mut blocked = false;
                 for c in selected {
                     if blocked {
@@ -374,22 +371,20 @@ pub fn rules_of(model: &Project) -> Result<&'static RulePack, Option<Vec<Issue>>
     }
 }
 
-/// `verify.all` on a model without a release: the rule pack of its norm package, the
-/// standard suite.
+/// `verify.all` on a model alone: the rule pack of its norm package, the standard suite.
 pub fn verify(model: &Project, scope: Option<Scope>) -> Result<VerifyReport, Option<Vec<Issue>>> {
-    verify_in(model, scope, None, None)
+    verify_in(model, scope, Beside::default())
 }
 
-/// `verify.all` on a model with its release in `release` (`out/` of the project) and the
-/// core of SikkatuCAD `cad`.
+/// `verify.all` on a model with what stands beside it: its release, its analysis and the core
+/// of SikkatuCAD.
 pub fn verify_in(
     model: &Project,
     scope: Option<Scope>,
-    release: Option<&Path>,
-    cad: Option<&dyn CadView>,
+    beside: Beside,
 ) -> Result<VerifyReport, Option<Vec<Issue>>> {
     let rules = rules_of(model)?;
-    let run = Suite::standard().run_with(Input::Model(model), rules, scope, release, cad);
+    let run = Suite::standard().run_with(Input::Model(model), rules, scope, beside);
     Ok(run.into_report(rules, Some(model.meta.norm_package.as_str())))
 }
 
@@ -428,14 +423,16 @@ mod tests {
     #[test]
     fn not_verified_follows_the_scope_and_the_skips() {
         let all = not_verified(None, Some("sp-ru"));
-        let mut parts = not_verified(Some(Scope::Plan), None);
-        parts.extend(not_verified(Some(Scope::Struct), None));
-        parts.extend(not_verified(Some(Scope::Design), None));
-        assert!(!all.is_empty());
-        assert_eq!(
-            all, parts,
-            "today the scopes plan, struct and design have lines"
-        );
+        let with_lines = [Scope::Plan, Scope::Struct, Scope::Results, Scope::Design];
+        let parts: Vec<String> = with_lines
+            .into_iter()
+            .flat_map(|s| {
+                let lines = not_verified(Some(s), None);
+                assert!(!lines.is_empty(), "{s:?}");
+                lines
+            })
+            .collect();
+        assert_eq!(all, parts, "only these scopes have lines today");
         let skip = |reason: &str| Skipped {
             check: "mesh".into(),
             reason: reason.into(),

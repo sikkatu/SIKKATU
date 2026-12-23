@@ -7,6 +7,7 @@ use std::path::Path;
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use sikkatu_model::results::Results;
 use sikkatu_model::{Code, Issue, Project, Sha256Hex};
 use sikkatu_norms::NormPackage;
 
@@ -59,43 +60,43 @@ impl Scope {
     }
 }
 
-/// What a check reads. Built with [`CheckCtx::new`]; the runs of the solver (PR 4.4) join
-/// it when they exist.
+/// What stands beside the model for the checks that read more than it. Each of the three may
+/// be absent: its checks are then skipped.
+#[derive(Clone, Copy, Default)]
+pub struct Beside<'a> {
+    /// The release to check (`out/` of the project), when the suite runs on a project
+    /// directory; the gates before an operation run without it.
+    pub release: Option<&'a Path>,
+    /// The analysis of the house (`solve.run`, PR 4.4).
+    pub results: Option<&'a Results>,
+    /// The core of SikkatuCAD, when `cadtool` or `cad-lib` is there (`inputs/local/
+    /// tools.json` decides).
+    pub cad: Option<&'a dyn CadView>,
+}
+
+/// What a check reads. Built with [`CheckCtx::new`].
 #[non_exhaustive]
 pub struct CheckCtx<'a> {
     pub model: &'a Project,
     pub rules: &'a RulePack,
     /// The norm package of the project; `None` for one Sikkatu does not know.
     pub norms: Option<&'static dyn NormPackage>,
-    /// The release to check (`out/` of the project), when the suite runs on a project
-    /// directory; the gates before an operation run without it.
+    /// The three of [`Beside`].
     pub release: Option<&'a Path>,
-    /// The core of SikkatuCAD, when `cadtool` or `cad-lib` is there (`inputs/local/
-    /// tools.json` decides).
+    pub results: Option<&'a Results>,
     pub cad: Option<&'a dyn CadView>,
 }
 
 impl<'a> CheckCtx<'a> {
-    pub fn new(model: &'a Project, rules: &'a RulePack) -> CheckCtx<'a> {
+    pub fn new(model: &'a Project, rules: &'a RulePack, beside: Beside<'a>) -> CheckCtx<'a> {
         CheckCtx {
             model,
             rules,
             norms: sikkatu_norms::package(model.meta.norm_package.as_str()),
-            release: None,
-            cad: None,
+            release: beside.release,
+            results: beside.results,
+            cad: beside.cad,
         }
-    }
-
-    /// The same context with the release in `dir`.
-    pub fn with_release(mut self, dir: Option<&'a Path>) -> CheckCtx<'a> {
-        self.release = dir;
-        self
-    }
-
-    /// The same context with the core of SikkatuCAD.
-    pub fn with_cad(mut self, cad: Option<&'a dyn CadView>) -> CheckCtx<'a> {
-        self.cad = cad;
-        self
     }
 }
 
@@ -119,7 +120,7 @@ pub trait Check: Send + Sync {
     fn scope(&self) -> Scope;
     /// Every code the check can give; each has its spoiled sample in `tests/fixtures/bad/`.
     fn codes(&self) -> Vec<Code>;
-    /// Why the check does not run on this context (`no-release`, `no-cad-view`, later
+    /// Why the check does not run on this context (`no-release`, `no-cad-view`,
     /// `no-results`), or `None` when it runs. A check that does not run is listed in
     /// `checks_skipped`.
     fn skip(&self, _ctx: &CheckCtx) -> Option<&'static str> {

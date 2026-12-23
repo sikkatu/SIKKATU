@@ -27,13 +27,14 @@ use crate::pile::{PileCapacity, PileSide, PileSpec};
 use crate::report::{self, PileShape};
 use crate::sp24::PileRules;
 use crate::{
-    AreaLoad, CaseSpec, Combination, CombinationKind, Concrete, Duration, LimitState, Nature,
-    NormPackage, PileLayout, Rebar, SnowRegions, Source,
+    Analysis, AreaLoad, CaseSpec, Combination, CombinationKind, Concrete, Duration, LimitState,
+    Nature, NormPackage, PileLayout, Rebar, SnowRegions, Source, Stiffness,
 };
 
 /// The id of the package.
 pub const ID: &str = "sp-ru";
 
+const ANALYSIS: &str = include_str!("../../data/norms/sp-ru/analysis.json");
 const DOCUMENTS: &str = include_str!("../../data/norms/sp-ru/documents.json");
 const MATERIALS: &str = include_str!("../../data/norms/sp-ru/materials.json");
 const LOADS: &str = include_str!("../../data/norms/sp-ru/loads.json");
@@ -175,6 +176,37 @@ struct SeismicFile {
     points_max: Number,
 }
 
+/// What is left of the stiffness of whole concrete.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Left {
+    upright: f64,
+    level: f64,
+    source: Cite,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AnalysisFile {
+    #[allow(dead_code)]
+    note: String,
+    forces: Left,
+    sags: Left,
+    torsion: Number,
+    shear: Number,
+    poisson: Number,
+    sag_limits: SagLimits,
+}
+
+/// The spans, m, and the part of a span that may show as a sag, one for each.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SagLimits {
+    span_m: Vec<f64>,
+    part: Vec<f64>,
+    source: Cite,
+}
+
 /// The scale of the package: the acceleration of the ground for 7 points, doubled for
 /// each point more, the plateau of its spectrum, and the points it works in.
 #[derive(Clone, Debug, PartialEq)]
@@ -189,6 +221,7 @@ pub struct SeismicScale {
 /// The texts of the files of the package.
 #[derive(Clone, Copy)]
 struct Files<'a> {
+    analysis: &'a str,
     documents: &'a str,
     materials: &'a str,
     loads: &'a str,
@@ -198,6 +231,7 @@ struct Files<'a> {
 }
 
 const FILES: Files<'static> = Files {
+    analysis: ANALYSIS,
     documents: DOCUMENTS,
     materials: MATERIALS,
     loads: LOADS,
@@ -224,6 +258,8 @@ pub struct SpRu {
     scale: SeismicScale,
     ground: GroundRules,
     piles: PileRules,
+    analysis: Analysis,
+    sag_limits: SagLimits,
 }
 
 /// The numeric fields of a row, all of which its table must cite.
@@ -251,11 +287,16 @@ impl SpRu {
         let ground: GroundRules = parse("ground.json", files.ground)?;
         let piles: PileRules = parse("piles.json", files.piles)?;
         piles.whole()?;
+        let a: AnalysisFile = parse("analysis.json", files.analysis)?;
         if d.package != ID {
             return Err(format!("documents.json: package {}", d.package));
         }
         let whole = |c: &Cite| cite::whole(&d.documents, c);
-        for (name, text) in [("ground.json", files.ground), ("piles.json", files.piles)] {
+        for (name, text) in [
+            ("analysis.json", files.analysis),
+            ("ground.json", files.ground),
+            ("piles.json", files.piles),
+        ] {
             every_number_cited(&d.documents, name, &parse(name, text)?)?;
         }
         let cited = |table: &str, sources: &BTreeMap<String, Cite>, fields: Vec<String>| {
@@ -354,9 +395,31 @@ impl SpRu {
             points_max: points(&s.points_max)?,
             source: whole(&s.a_7_mps2.source)?,
         };
+        let left = |l: &Left| -> Result<Stiffness, String> {
+            Ok(Stiffness {
+                upright: l.upright,
+                level: l.level,
+                torsion: a.torsion.v,
+                source: whole(&l.source)?,
+            })
+        };
+        let analysis = Analysis {
+            forces: left(&a.forces)?,
+            sags: left(&a.sags)?,
+            shear: a.shear.v,
+            poisson: a.poisson.v,
+            sag_source: whole(&a.sag_limits.source)?,
+        };
+        let limits = a.sag_limits;
+        let rises = |v: &[f64]| v.len() > 1 && v.windows(2).all(|w| w[0] < w[1]);
+        let paired = limits.span_m.len() == limits.part.len();
+        if !(rises(&limits.span_m) && rises(&limits.part) && paired) {
+            return Err("analysis.json: sag_limits do not rise in step".into());
+        }
         // The hash is of the data, whatever the order of keys and the spaces between them.
         let mut all = Map::new();
         for (name, text) in [
+            ("analysis", files.analysis),
             ("documents", files.documents),
             ("ground", files.ground),
             ("loads", files.loads),
@@ -384,6 +447,8 @@ impl SpRu {
             scale,
             ground,
             piles,
+            analysis,
+            sag_limits: limits,
         })
     }
 
@@ -554,6 +619,28 @@ impl NormPackage for SpRu {
         out
     }
 
+    fn analysis(&self) -> &Analysis {
+        &self.analysis
+    }
+
+    fn sag_limit_mm(&self, span_mm: f64) -> f64 {
+        let rows = &self.sag_limits;
+        let at = |i: usize| {
+            (
+                rows.span_m[i] * 1000.0,
+                rows.span_m[i] * 1000.0 / rows.part[i],
+            )
+        };
+        match rows.span_m.iter().position(|s| span_mm <= s * 1000.0) {
+            Some(0) => span_mm / rows.part[0],
+            Some(i) => {
+                let ((s0, sag0), (s1, sag1)) = (at(i - 1), at(i));
+                sag0 + (sag1 - sag0) * (span_mm - s0) / (s1 - s0)
+            }
+            None => span_mm / rows.part[rows.part.len() - 1],
+        }
+    }
+
     fn strata(&self, g: &Geology, bh: &BhId) -> Option<Vec<Stratum>> {
         let bh = g.boreholes.iter().find(|b| b.id == *bh)?;
         Some(self.ground.strata(g, bh))
@@ -635,6 +722,7 @@ mod tests {
     fn read_with(file: &str, from: &str, to: &str) -> Result<SpRu, String> {
         let mut f = FILES;
         let text = match file {
+            "analysis" => &mut f.analysis,
             "documents" => &mut f.documents,
             "materials" => &mut f.materials,
             "loads" => &mut f.loads,
@@ -654,6 +742,8 @@ mod tests {
     fn every_number_has_source() {
         let p = sp_ru();
         for (file, from, to) in [
+            ("analysis", "\"doc\": \"sp430\"", "\"doc\": \"sp431\""),
+            ("analysis", "[1, 3, 6,", "[1, 6, 6,"),
             ("documents", "\"sp63\"", "\"sp36\""),
             (
                 "materials",

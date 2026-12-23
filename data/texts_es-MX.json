@@ -342,6 +342,9 @@
         "no se mide la altura libre sobre un tramo: el hueco en la losa sobre la escalera es su rectángulo completo, y las trabes de la estructura quedan fuera de él",
         "la protección contra caídas desde ventanas arriba del primer nivel con el antepecho del vano por debajo de 900 mm (Ley Federal 384, art. 30, parte 5; SP 538.1325800.2024, inciso 5.5): los barandales, los seguros de las hojas y el vidrio de seguridad se eligen con el proveedor de ventanas"
       ],
+      "results": [
+        "el cálculo es lineal: la rigidez del concreto agrietado se toma con los factores de la norma y el acero todavía no está elegido, así que las flechas son una estimación"
+      ],
       "design": [
         "el vidrio y los marcos de ventanas y puertas sobre pedido (viento, vidrio de seguridad, deflexiones) los diseña el proveedor"
       ],
@@ -362,7 +365,6 @@
         "la torsión de los elementos",
         "las revisiones tridimensionales de nudos, dados de pilotes y la losa",
         "viento y sismo: las cargas todavía no tienen esos casos",
-        "personas y muebles en claros alternados (carga parcial desfavorable): por ahora solo en todos los pisos a la vez",
         "la nieve acumulada según los esquemas del anexo B de SP 20: junto al muro de una parte más alta de la casa la nieve se toma con margen",
         "objetos pesados que no están en el modelo: un tinaco, paneles solares, una alberca o una caja fuerte"
       ],
@@ -462,5 +464,12 @@
       "lib": "los materiales y los tipos de muro",
       "norms": "el paquete de normas"
     }
+  },
+  "results_check": {
+    "version": "el cálculo lo hizo la versión {run} y el programa tiene la versión {now}",
+    "balance": "{case}: sobre la casa hay {loads} kN y los pilotes responden con {piles} kN",
+    "over": "le llegan {kn} kN y puede cargar {allow} kN",
+    "pulled": "lo jalan hacia arriba con {kn} kN",
+    "sag": "la flecha es de {mm} mm en un claro de {span} m y el límite es de {limit} mm"
   }
 }

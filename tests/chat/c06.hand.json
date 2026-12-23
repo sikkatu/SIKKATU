@@ -201,6 +201,20 @@
     "show": []
   },
   {
+    "say": "Рассчитываю дом под этими нагрузками.",
+    "calls": [
+      {
+        "op": "solve.run",
+        "args": "{}"
+      }
+    ]
+  },
+  {
+    "say": "Рассчитал. Самая нагруженная свая несёт {{ref:results/summary/pile/t}} т из {{ref:results/summary/pile/allow_t}} т, которые она может нести. Сваи осядут на {{ref:results/summary/settles/least_mm}}–{{ref:results/summary/settles/most_mm}} мм. Плита перекрытия прогнётся самое большее на {{ref:results/summary/slab/mm}} мм при допустимых {{ref:results/summary/slab/limit_mm}} мм, балка — на {{ref:results/summary/beam/mm}} мм при допустимых {{ref:results/summary/beam/limit_mm}} мм. Сваи дом держат, прогибы в норме. Прочность самих балок, колонн и плит этим ещё не проверена: для неё нужно подобрать арматуру, а этого я пока не умею.",
+    "calls": [],
+    "show": []
+  },
+  {
     "say": "Выпускаю модель и файл нагрузок для SikkatuCAD.",
     "calls": [
       {

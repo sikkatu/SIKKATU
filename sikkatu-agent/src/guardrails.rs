@@ -25,6 +25,7 @@
 //! The patterns are a heuristic that a paraphrase gets round; the guard holds by the
 //! first layer and the gates.
 
+use std::cell::OnceCell;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 use std::sync::OnceLock;
@@ -202,11 +203,15 @@ pub fn annotate_known(
 
 /// The values the pointers of the dialogue name, read from a project as it is now:
 /// `{{ref:<id>/<pointer>}}` a field of an element, `{{ref:/<pointer>}}` a field of
-/// `project.json` from its root, `{{ref:runs/<run>/<file>#/<pointer>}}` a value of a file
-/// of a run.
+/// `project.json` from its root, `{{ref:results/<pointer>}}` a number of the analysis of the
+/// house, `{{ref:results/<id>/<pointer>}}` of one of its piles, columns, beams or slabs (PR
+/// 4.4), `{{ref:runs/<run>/<file>#/<pointer>}}` a value of a file of a run. An analysis of
+/// another house than the one that stands gives no numbers.
 pub struct Refs {
     root: PathBuf,
     model: Value,
+    /// `results.json` of the analysis, read when it is first asked for.
+    results: OnceCell<Value>,
 }
 
 impl Refs {
@@ -219,7 +224,32 @@ impl Refs {
         Refs {
             root: root.to_path_buf(),
             model,
+            results: OnceCell::new(),
         }
+    }
+
+    fn results(&self) -> &Value {
+        self.results.get_or_init(|| {
+            sikkatu_model::from_value(&self.model)
+                .ok()
+                .and_then(|p| sikkatu_ops::analysis_of(&self.root, &p))
+                .filter(|a| a.fresh)
+                .and_then(|a| serde_json::to_value(&a.results).ok())
+                .unwrap_or(Value::Null)
+        })
+    }
+
+    /// A value of the analysis: by the id of an element, or from the root of its file.
+    fn result(&self, pointer: &str) -> Option<&Value> {
+        let all = self.results();
+        let (first, rest) = pointer.split_once('/')?;
+        if sikkatu_model::split_id(first).is_none() {
+            return all.pointer(&format!("/{pointer}"));
+        }
+        let lists = ["piles", "columns", "beams", "slabs"].into_iter();
+        let mut rows = lists.filter_map(|k| all[k].as_array()).flatten();
+        rows.find(|e| e["id"] == first)?
+            .pointer(&format!("/{rest}"))
     }
 
     /// The numbers of the facts of the plot and the brief: their values, not where they
@@ -270,6 +300,8 @@ impl Refs {
     pub fn resolve(&self, key: &str) -> Option<String> {
         let v = if key.starts_with('/') {
             self.model.pointer(key)?.clone()
+        } else if let Some(rest) = key.strip_prefix("results/") {
+            self.result(rest)?.clone()
         } else if let Some(rest) = key.strip_prefix("runs/") {
             let (file, pointer) = rest.split_once('#')?;
             let rel = Path::new("runs").join(file);

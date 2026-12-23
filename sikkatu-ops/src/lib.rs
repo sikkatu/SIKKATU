@@ -22,6 +22,8 @@ pub mod plan;
 pub mod registry;
 pub mod release;
 pub mod replay;
+pub mod runs;
+pub mod solve;
 pub mod status;
 pub mod store;
 pub mod structure;
@@ -44,6 +46,7 @@ pub use lock::{lock_project, LockMode, LOCK_POLL, LOCK_WAIT};
 pub use registry::{
     Args, ArgsError, CheckFn, EffectRule, Kind, LlmUse, OpCtx, OpDef, PrepareFn, Registry,
 };
+pub use runs::{analysis_of, Analysed};
 /// The languages of the user and the language of the texts of a call (PR 3.17).
 pub use sikkatu_model::lang;
 pub use status::{fresh_plan_runs, stage_of, Stage};

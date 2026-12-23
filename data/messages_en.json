@@ -322,7 +322,7 @@
     },
     "solver-failed": {
       "message": "The solver ended with an error: {detail}.",
-      "hint": "See the log of the analysis in runs/."
+      "hint": "Build the frame and the loads again: struct.derive, then loads.build."
     },
     "solver-timeout": {
       "message": "The solver ran out of time: {detail}.",
@@ -710,6 +710,15 @@
     "loads-snow-unsaid": "the weight of snow on the ground where the house stands",
     "loads-on-nothing": "no beam and no slab lies under these parts of the house: {ids} (error.issues); call struct.derive",
     "loads-nothing-under": "no beam and no slab of the frame lies under them",
+    "solve-no-loads": "the loads have not been built yet: loads.build comes first",
+    "solve-no-piles": "there are no piles under the house yet: a report of the ground is needed (geology.read or geology.import), then struct.derive and loads.build again",
+    "solve-no-concrete": "the norm package has no concrete class for the material {id} (error.issues)",
+    "solve-lost": "the loads on {ids} found nothing under them in the analysis (error.issues): call struct.derive and loads.build again",
+    "solve-load-lost": "a load lies where nothing is under it",
+    "solve-loose": "nothing holds the part {id} of the frame (error.issues): call struct.derive again",
+    "solve-part-loose": "nothing holds a part of the frame",
+    "runs-no-plan": "there are no such variants of the plan; runs.list names the runs of the project",
+    "runs-no-analysis": "there is no such analysis: solve.run analyses the house, runs.list names the runs of the project",
     "geology-file-invalid": "the borehole file is not in the format sikkatu-geology/3 (or /2): {detail}",
     "pdf-invalid": "the file does not read as a PDF: {detail}",
     "pdf-too-long": "the report has {pages} pages, and no more than {max} are read; split it into parts",
@@ -800,6 +809,9 @@
     "answer.read": "Reads the user's answer to the sheet of the variants variants.dxf, given on the screen of SikkatuCAD (marks, a choice, remarks): a file in inputs/, usually inputs/variants.answer.json, or the answer itself in data. Does not change the model. In the reply: apply has the arguments of plan.apply for the variant chosen; stale says that the brief or the plot changed since; notes are the remarks with their storey, room (room, room_id) and point of the plan at_mm; words are the user's words line by line, for brief.parse when no variant is chosen.",
     "struct.derive": "Builds the frame of the house from the plan: columns, beams, slabs, a foundation on driven piles (their number and length by the site investigation report), their sections and materials. It chooses the kind of foundation itself and explains it in words (foundation.reason: show it to the user); foundation sets the kind only when the user asks for one (raft, pile_caps for separate caps, auto for the choice of the program again); country is the country of the site in two letters (th, ru): give it when the user has named the place; walls is what the walls are built of (aac for aerated concrete, hollow_block for hollow blocks, brick for solid brick): give it when the user has said it, the piles depend on their weight. Without boreholes the frame comes without a foundation (geology_missing). Called again, it renews the frame after an edit of the plan; elements that were there keep their numbers.",
     "loads.build": "Gathers the loads on the frame from the plan, the materials and the norms: the weight of the frame, floors, walls and stairs, the roof, people and furniture, work on the roof or snow. The answer gives the total of each case in tonnes, the mass of the house (house_t) and what it would be with other walls (house_t_if), the column the most comes to and the pile nearest to its limit (heaviest: pile_t of pile_allow_t), how many tonnes each column brings to the foundation, by its axes (columns, without safety factors), how many combinations there will be. walls.note and snow.note say what the user has not said yet: ask. Call it after struct.derive and again after every edit of the plan or the frame; name numbers by pointers ({{ref:/loads/house_t}}, {{ref:lc-1/total_t}}, {{ref:/loads/heaviest/column_t}}, {{ref:/loads/at_foot/col-1}}).",
+    "solve.run": "Analyses the house under the loads that were built: the forces in every beam, column and slab, what comes to each pile, the settlement and the sags; people and furniture stand where they do the most harm. The model is not changed, the result lies in runs/solve-<hash>/. The answer is summary: the pile nearest to its limit (pile: t of allow_t, used_pct), how far the piles settle (settles), the column that carries the most (column), the slab and the beam that sag the most for their spans (slab, beam: mm of limit_mm); issues says what is not in order. Call it after loads.build and again after every edit; give numbers by pointers ({{ref:results/summary/pile/t}}).",
+    "runs.list": "The runs of the project, the newest first: variants of the plan (plan) and analyses of the house (solve); fresh says whether a run was made for the house as it stands.",
+    "runs.get": "A part of the run run: of an analysis part is summary (the default), piles, columns, beams or slabs, of a plan candidates; ids leaves only the elements named; without run it is the latest analysis. One number of an element is the pointer {{ref:results/pil-3/kn}}.",
     "geology.read": "Reads the PDF of a site investigation report from inputs/ (file or blob) with the language model twice: the pages in another order and the request worded otherwise, a scan as a picture (class vision). Writes the draft of the transfer into inputs/geology.draft.json (format sikkatu-geology/3) and answers with it and the list of discrepancies: readings that differ, errors in the arithmetic and the text of the report, values taken by a rule. The model of the project does not change; geology.import takes the draft after the user's answers.",
     "geology.import": "Carries a borehole file (format sikkatu-geology/3 or /2: logs, laboratory, layers and engineering soil units, static sounding, pile tables and parameters, allowable pressure, the recommendations of the report) into the block geology; the place of the boreholes is x_mm and y_mm, UTM from the point of the plot, or around a borehole of place. Errors (geology-*) write nothing; an accepted draft inputs/geology.draft.json is deleted (its bytes stay as the blob of the journal line).",
     "verify.all": "All the checks or one area (scope): which passed, which were skipped and why, the findings, what was not checked; exit 1 if there is an error.",

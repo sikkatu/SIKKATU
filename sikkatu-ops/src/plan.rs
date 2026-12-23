@@ -53,7 +53,6 @@
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::io::Write;
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -146,67 +145,21 @@ pub fn overlay(s: &sikkatu_brief::sketch::Sketch) -> sikkatu_docs::sheet::Overla
     }
 }
 
-/// Writes `text` to `runs/<run>/candidates.json` through a temporary file, the number of
-/// the journal line that made the run to `runs/<run>/made.json` (PR 3.10: the name of a
-/// run is a hash, so the line says which run is newer), and its sheet to
-/// `runs/<run>/variants.dxf` (PR 3.12). The path of the sheet, from the project, when it
-/// was drawn: a sheet that cannot be drawn leaves the run as it is.
+/// Writes a run of the planner ([`crate::runs`]): `text` to `candidates.json` and its sheet
+/// to `variants.dxf` (PR 3.12). The path of the sheet, from the project, when it was drawn: a
+/// sheet that cannot be drawn leaves the run as it is.
 fn write_run(
     ctx: &OpCtx,
     run: &str,
     text: &str,
     sketch: Option<&sikkatu_docs::sheet::Overlay>,
 ) -> Result<Option<String>, CallError> {
-    let dir = ctx.root.join("runs").join(run);
-    fs::create_dir_all(&dir).map_err(internal)?;
-    let put = |name: &str, bytes: &[u8]| -> Result<(), CallError> {
-        let tmp = dir.join(format!("{name}.tmp"));
-        let mut f = fs::File::create(&tmp).map_err(internal)?;
-        f.write_all(bytes)
-            .and_then(|()| f.sync_all())
-            .map_err(internal)?;
-        fs::rename(&tmp, dir.join(name)).map_err(internal)
-    };
-    put("candidates.json", text.as_bytes())?;
-    put(MADE_FILE, json!({"seq": ctx.seq}).to_string().as_bytes())?;
     let file: Value = serde_json::from_str(text).map_err(internal)?;
-    match sikkatu_docs::sheet::dxf(&file, run, sketch) {
-        Ok(bytes) => {
-            put(SHEET_FILE, &bytes)?;
-            Ok(Some(format!("runs/{run}/{SHEET_FILE}")))
-        }
-        Err(_) => Ok(None),
-    }
-}
-
-/// The file of a run that names the journal line that made it.
-pub const MADE_FILE: &str = "made.json";
-
-/// The runs of `runs/`, oldest first: by the line that made them (a run of an earlier
-/// version, without `made.json`, counts as made before every other), then by name.
-pub fn runs_in_order(root: &std::path::Path) -> Result<Vec<String>, CallError> {
-    let dir = root.join("runs");
-    let entries = match fs::read_dir(&dir) {
-        Ok(e) => e,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(e) => return Err(internal(e)),
-    };
-    let mut runs: Vec<(u64, String)> = Vec::new();
-    for e in entries {
-        let e = e.map_err(internal)?;
-        if !e.path().is_dir() {
-            continue;
-        }
-        let name = e.file_name().to_string_lossy().to_string();
-        let seq = fs::read_to_string(e.path().join(MADE_FILE))
-            .ok()
-            .and_then(|t| serde_json::from_str::<Value>(&t).ok())
-            .and_then(|v| v["seq"].as_u64())
-            .unwrap_or(0);
-        runs.push((seq, name));
-    }
-    runs.sort();
-    Ok(runs.into_iter().map(|(_, n)| n).collect())
+    let sheet = sikkatu_docs::sheet::dxf(&file, run, sketch).ok();
+    let mut files = vec![("candidates.json", text.as_bytes())];
+    files.extend(sheet.iter().map(|b| (SHEET_FILE, b.as_slice())));
+    crate::runs::write_run(ctx, run, &files)?;
+    Ok(sheet.map(|_| format!("runs/{run}/{SHEET_FILE}")))
 }
 
 fn plan_generate(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallError> {

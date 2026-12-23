@@ -1,0 +1,278 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! The runs of a project: what `plan.generate`, `plan.from_sketch` and `solve.run` leave
+//! beside the model in `runs/<run>/`, and the operations that read them (PR 4.4).
+//!
+//! The name of a run is its kind and a hash of what it gave (`plan-...`, `solve-...`), so the
+//! same answer given twice is one run. `made.json` in it names the journal line that made it
+//! last: a hash does not say which of two runs is newer.
+//!
+//! * `runs.list`: every run, the newest first, with its kind and whether it was made for the
+//!   house as it stands (`fresh`).
+//! * `runs.get {run?, part?, ids?}`: a part of a run: of an analysis its `summary` (with the
+//!   balance of the loads), `piles`, `columns`, `beams` or `slabs`, of a plan its
+//!   `candidates`; `ids` leaves the named elements. Without `run` it is the analysis of the
+//!   house as it stands, or the newest there is.
+
+use std::fs;
+use std::io::Write;
+use std::path::Path;
+
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use sikkatu_model::results::{scheme_hash, Results, RESULTS, RUN_PREFIX};
+use sikkatu_model::Project;
+
+use crate::call::{CallCode, CallError};
+use crate::journal::Effect;
+use crate::ops::{op_failed, NoArgs};
+use crate::plan::PlanMadeFrom;
+use crate::registry::{parse_args, schema_of, typed, Args, EffectRule, Kind, LlmUse, OpCtx, OpDef};
+
+/// The directory of the runs in a project.
+pub const RUNS: &str = "runs";
+/// The file of a run that names the journal line that made it.
+pub const MADE_FILE: &str = "made.json";
+/// What the name of a run of the planner begins with.
+const PLAN_PREFIX: &str = "plan-";
+
+fn internal(e: impl std::fmt::Display) -> CallError {
+    CallError::new(CallCode::Internal, &[("reason", e.to_string())])
+}
+
+/// Writes the files of a run, each through a temporary one, and then `made.json`.
+pub fn write_run(ctx: &OpCtx, run: &str, files: &[(&str, &[u8])]) -> Result<(), CallError> {
+    let dir = ctx.root.join(RUNS).join(run);
+    fs::create_dir_all(&dir).map_err(internal)?;
+    let made = json!({"seq": ctx.seq}).to_string();
+    for (name, bytes) in files.iter().chain(&[(MADE_FILE, made.as_bytes())]) {
+        let tmp = dir.join(format!("{name}.tmp"));
+        let mut f = fs::File::create(&tmp).map_err(internal)?;
+        f.write_all(bytes)
+            .and_then(|()| f.sync_all())
+            .map_err(internal)?;
+        fs::rename(&tmp, dir.join(name)).map_err(internal)?;
+    }
+    Ok(())
+}
+
+/// The runs of `runs/`, oldest first: by the line that made them (a run of an earlier
+/// version, without `made.json`, counts as made before every other), then by name.
+pub fn runs_in_order(root: &Path) -> Result<Vec<String>, CallError> {
+    let entries = match fs::read_dir(root.join(RUNS)) {
+        Ok(e) => e,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(e) => return Err(internal(e)),
+    };
+    let mut runs: Vec<(u64, String)> = Vec::new();
+    for e in entries {
+        let e = e.map_err(internal)?;
+        if !e.path().is_dir() {
+            continue;
+        }
+        let name = e.file_name().to_string_lossy().to_string();
+        let seq = fs::read_to_string(e.path().join(MADE_FILE))
+            .ok()
+            .and_then(|t| serde_json::from_str::<Value>(&t).ok())
+            .and_then(|v| v["seq"].as_u64())
+            .unwrap_or(0);
+        runs.push((seq, name));
+    }
+    runs.sort();
+    Ok(runs.into_iter().map(|(_, n)| n).collect())
+}
+
+/// An analysis in `runs/`.
+pub struct Analysed {
+    pub run: String,
+    /// Whether it was made for the frame and the loads as they stand.
+    pub fresh: bool,
+    pub results: Results,
+}
+
+fn read_analysis(root: &Path, run: &str, model: &Project) -> Option<Analysed> {
+    let text = fs::read_to_string(root.join(RUNS).join(run).join(RESULTS)).ok()?;
+    let results: Results = serde_json::from_str(&text).ok()?;
+    let norms = sikkatu_norms::package(model.meta.norm_package.as_str())?;
+    let now = scheme_hash(model, norms.hash()).ok()?;
+    Some(Analysed {
+        run: run.to_string(),
+        fresh: now == results.scheme_hash,
+        results,
+    })
+}
+
+/// The analysis the project has: the newest one made for the house as it stands (an older
+/// model may have come back), else the newest of all.
+pub fn analysis_of(root: &Path, model: &Project) -> Option<Analysed> {
+    let mut newest = None;
+    for run in runs_in_order(root).ok()?.iter().rev() {
+        if !run.starts_with(RUN_PREFIX) {
+            continue;
+        }
+        let Some(a) = read_analysis(root, run, model) else {
+            continue;
+        };
+        if a.fresh {
+            return Some(a);
+        }
+        newest.get_or_insert(a);
+    }
+    newest
+}
+
+fn candidates(root: &Path, run: &str) -> Option<Value> {
+    let text = fs::read_to_string(root.join(RUNS).join(run).join("candidates.json")).ok()?;
+    serde_json::from_str(&text).ok()
+}
+
+/// `runs.list`.
+fn runs_list(model: &Project, _: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
+    let now = PlanMadeFrom::of(model)?;
+    let mut out = Vec::new();
+    for run in runs_in_order(ctx.root)?.into_iter().rev() {
+        let (kind, fresh) = if let Some(a) = read_analysis(ctx.root, &run, model) {
+            ("solve", a.fresh)
+        } else if let Some(file) = candidates(ctx.root, &run) {
+            ("plan", now.fits(&file))
+        } else {
+            continue;
+        };
+        out.push(json!({"run": run, "kind": kind, "fresh": fresh}));
+    }
+    Ok(json!({ "runs": out }))
+}
+
+/// What `runs.get` gives of a run.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum RunPart {
+    #[default]
+    Summary,
+    Piles,
+    Columns,
+    Beams,
+    Slabs,
+    Candidates,
+}
+
+/// `runs.get {run?, part?, ids?}`.
+#[derive(Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RunsGetArgs {
+    /// A run of `runs.list`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub run: Option<String>,
+    #[serde(default)]
+    pub part: RunPart,
+    /// The elements asked for (`pil-3`, `bem-12`), or the variants (`c1`); all when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ids: Option<Vec<String>>,
+}
+
+impl Args for RunsGetArgs {}
+
+/// The rows of a list whose id is asked for.
+fn rows(all: Value, ids: &Option<Vec<String>>) -> Vec<Value> {
+    let wanted = |v: &Value| match ids {
+        None => true,
+        Some(ids) => ids.iter().any(|id| v["id"] == id.as_str()),
+    };
+    let list = all.as_array().cloned().unwrap_or_default();
+    list.into_iter().filter(wanted).collect()
+}
+
+/// `runs.get`.
+fn runs_get(model: &Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
+    let a: RunsGetArgs = typed(args)?;
+    let op = "runs.get";
+    if a.part == RunPart::Candidates {
+        let runs = runs_in_order(ctx.root)?;
+        let newest = || {
+            runs.iter()
+                .rev()
+                .find(|r| r.starts_with(PLAN_PREFIX))
+                .cloned()
+        };
+        let run = a.run.clone().or_else(newest);
+        let found = run.and_then(|r| Some((candidates(ctx.root, &r)?, r)));
+        let Some((file, run)) = found else {
+            return Err(op_failed(op, "runs-no-plan", &[]));
+        };
+        let short = |c: &Value| {
+            json!({
+                "id": c["id"],
+                "score": c["score"],
+                "issues": c["issues"],
+                "explain": c["explain"],
+            })
+        };
+        let all = file["candidates"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(short);
+        return Ok(json!({
+            "run": run,
+            "fresh": PlanMadeFrom::of(model)?.fits(&file),
+            "candidates": rows(all.collect::<Vec<Value>>().into(), &a.ids),
+        }));
+    }
+    let found = match &a.run {
+        Some(run) => read_analysis(ctx.root, run, model),
+        None => analysis_of(ctx.root, model),
+    };
+    let Some(found) = found else {
+        return Err(op_failed(op, "runs-no-analysis", &[]));
+    };
+    let r = &found.results;
+    let list = |v: &dyn Fn() -> Result<Value, serde_json::Error>| -> Result<Value, CallError> {
+        Ok(rows(v().map_err(internal)?, &a.ids).into())
+    };
+    let (key, value) = match a.part {
+        RunPart::Piles => ("piles", list(&|| serde_json::to_value(&r.piles))?),
+        RunPart::Columns => ("columns", list(&|| serde_json::to_value(&r.columns))?),
+        RunPart::Beams => ("beams", list(&|| serde_json::to_value(&r.beams))?),
+        RunPart::Slabs => ("slabs", list(&|| serde_json::to_value(&r.slabs))?),
+        RunPart::Summary | RunPart::Candidates => (
+            "summary",
+            serde_json::to_value(&r.summary).map_err(internal)?,
+        ),
+    };
+    let mut out = json!({"run": found.run, "fresh": found.fresh});
+    out[key] = value;
+    if a.part == RunPart::Summary {
+        out["balance"] = serde_json::to_value(&r.balance).map_err(internal)?;
+        out["scheme"] = serde_json::to_value(&r.scheme).map_err(internal)?;
+    }
+    Ok(out)
+}
+
+/// The operations that read the runs.
+pub fn ops() -> Vec<OpDef> {
+    let read = |name, run, args, schema| OpDef {
+        name,
+        effect: EffectRule::Fixed(Effect::Read),
+        llm: LlmUse::None,
+        agent: true,
+        phase: 4,
+        kind: Kind::Read(run),
+        args,
+        schema,
+        prepare: None,
+    };
+    vec![
+        read(
+            "runs.list",
+            runs_list,
+            parse_args::<NoArgs>,
+            schema_of::<NoArgs>,
+        ),
+        read(
+            "runs.get",
+            runs_get,
+            parse_args::<RunsGetArgs>,
+            schema_of::<RunsGetArgs>,
+        ),
+    ]
+}

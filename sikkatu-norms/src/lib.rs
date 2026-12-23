@@ -165,6 +165,33 @@ pub struct Missing {
     pub what: String,
 }
 
+/// How much of the stiffness of whole concrete is left in a part of the frame before its
+/// reinforcement is known: shares of the initial modulus.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Stiffness {
+    /// In what stands: columns.
+    pub upright: f64,
+    /// In what lies: beams, slabs, the foundation.
+    pub level: f64,
+    /// Of the torsional stiffness of a beam, whatever its share in bending.
+    pub torsion: f64,
+    pub source: Source,
+}
+
+/// How the package has a frame analysed.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Analysis {
+    /// For the forces in its parts.
+    pub forces: Stiffness,
+    /// For how far floors and beams sag.
+    pub sags: Stiffness,
+    /// The shear modulus in shares of the initial modulus.
+    pub shear: f64,
+    pub poisson: f64,
+    /// Of the largest sag ([`NormPackage::sag_limit_mm`]).
+    pub sag_source: Source,
+}
+
 /// How piles stand.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 pub struct PileLayout {
@@ -202,6 +229,12 @@ pub trait NormPackage: Sync {
     fn snow_at_wall(&self, ground_kpa: f64, step_mm: i64) -> f64;
     /// The combinations of `cases`, numbered from `cmb-1`.
     fn combinations(&self, cases: &[CaseSpec]) -> Vec<Combination>;
+
+    /// What a frame is analysed with before its reinforcement is known (PR 4.4).
+    fn analysis(&self) -> &Analysis;
+    /// The largest sag of a beam or a floor in view over a span, mm, under what acts long; a
+    /// cantilever counts as a span twice its length.
+    fn sag_limit_mm(&self, span_mm: f64) -> f64;
 
     /// The strata of a borehole as the tables of the package take them.
     fn strata(&self, g: &Geology, bh: &BhId) -> Option<Vec<Stratum>>;

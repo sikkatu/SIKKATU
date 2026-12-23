@@ -253,3 +253,27 @@ fn what_is_missing_is_named() {
     assert_eq!(m.len(), 1, "{m:?}");
     assert_eq!((m[0].id.as_str(), m[0].what.as_str()), ("mat-1", "B27"));
 }
+
+/// SP 20, table D.1: 20 mm over 3 m, 30 mm over 6 m, between them in a straight line; and the
+/// shares of stiffness of SP 430.
+#[test]
+fn how_far_a_floor_may_sag() {
+    let p = package("sp-ru").unwrap();
+    for (span, limit) in [
+        (900.0, 7.5),
+        (3000.0, 20.0),
+        (4500.0, 25.0),
+        (6000.0, 30.0),
+        (9000.0, 39.0),
+        (30_000.0, 100.0),
+    ] {
+        let got = p.sag_limit_mm(span);
+        assert!((got - limit).abs() < 1e-9, "{span}: {got}");
+    }
+    let a = p.analysis();
+    assert_eq!((a.forces.upright, a.forces.level), (0.6, 0.3));
+    assert_eq!((a.sags.upright, a.sags.level), (0.6, 0.2));
+    assert_eq!(a.forces.torsion, 0.1);
+    assert!(a.forces.source.doc.contains("430.1325800"));
+    assert!(a.sag_source.doc.contains("20.13330"));
+}

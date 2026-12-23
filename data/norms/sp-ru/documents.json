@@ -27,6 +27,14 @@
       "doc": "СП 63.13330.2018 «СНиП 52-01-2003 Бетонные и железобетонные конструкции. Основные положения»",
       "edition": "утверждён приказом Минстроя России от 19.12.2018 № 832/пр, с изменениями № 1 (приказ от 22.11.2019 № 717/пр) и № 2 (приказ от 20.12.2021 № 965/пр)"
     },
+    "sp430": {
+      "doc": "СП 430.1325800.2018 «Монолитные конструктивные системы. Правила проектирования»",
+      "edition": "утверждён приказом Минстроя России от 25.12.2018 № 861/пр, с изменением от 15.12.2021"
+    },
+    "delft_torsion": {
+      "doc": "TU Delft. Concrete Structures Loaded in Torsion (chapter 11 of the course in reinforced concrete)",
+      "edition": "2018"
+    },
     "terzaghi": {
       "doc": "Terzaghi K., Peck R., Mesri G. Soil Mechanics in Engineering Practice",
       "edition": "3rd edition, 1996"

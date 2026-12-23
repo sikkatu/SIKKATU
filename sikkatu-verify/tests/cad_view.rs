@@ -12,7 +12,8 @@ use std::path::{Path, PathBuf};
 use serde_json::{json, Value};
 use sikkatu_model::{from_json_str, Project, Severity};
 use sikkatu_verify::{
-    mesh_findings, skipped_lines, verify_in, CadRecorded, CadTool, CadView, MESH, NO_CAD_VIEW,
+    mesh_findings, skipped_lines, verify_in, Beside, CadRecorded, CadTool, CadView, MESH,
+    NO_CAD_VIEW,
 };
 
 fn tests_dir() -> PathBuf {
@@ -32,6 +33,14 @@ fn stub(name: &str) -> CadTool {
     CadTool::new(tests_dir().join(format!("stub/{name}")))
 }
 
+fn beside<'a>(release: Option<&'a Path>, cad: Option<&'a dyn CadView>) -> Beside<'a> {
+    Beside {
+        release,
+        cad,
+        ..Beside::default()
+    }
+}
+
 /// A release of `model` in `dir`: its IFC file and the counts `export.all` writes.
 fn release(model: &Project, dir: &Path) {
     let bytes = sikkatu_ifc::export(model, &Default::default()).unwrap();
@@ -49,7 +58,7 @@ fn cad_view_a_failed_product_is_ifc_mesh_failed() {
     let failed = record("house-a-failed");
     let d = tempfile::tempdir().unwrap();
     release(&house, d.path());
-    let r = verify_in(&house, None, Some(d.path()), Some(&failed)).unwrap();
+    let r = verify_in(&house, None, beside(Some(d.path()), Some(&failed))).unwrap();
     assert!(r.checks_run.iter().any(|c| c == MESH), "{:?}", r.checks_run);
     assert_eq!(r.issues.len(), 1, "{:?}", r.issues);
     let i = &r.issues[0];
@@ -63,7 +72,7 @@ fn cad_view_a_failed_product_is_ifc_mesh_failed() {
     assert_eq!(data["failed"][0]["class"], "IfcWall");
     assert_eq!(r.stats["mesh_failed"], 1.0);
     // Without a view the release passes: the check is skipped and the answer says so.
-    let r = verify_in(&house, None, Some(d.path()), None).unwrap();
+    let r = verify_in(&house, None, beside(Some(d.path()), None)).unwrap();
     assert_eq!(r.score().errors, 0, "{:?}", r.issues);
     assert!(r
         .checks_skipped
@@ -79,11 +88,11 @@ fn cad_view_clean_records_give_nothing() {
         let house = model(name);
         let d = tempfile::tempdir().unwrap();
         release(&house, d.path());
-        let r = verify_in(&house, None, Some(d.path()), Some(&record(name))).unwrap();
+        let r = verify_in(&house, None, beside(Some(d.path()), Some(&record(name)))).unwrap();
         assert_eq!(r.issues, [], "{name}");
-        // The samples have no loads; every other check runs.
+        // The samples have no loads and no analysis; every other check runs.
         let skipped: Vec<&str> = r.checks_skipped.iter().map(|k| k.check.as_str()).collect();
-        assert_eq!(skipped, ["stale-loads"], "{name}");
+        assert_eq!(skipped, ["stale-loads", "results"], "{name}");
         assert_eq!(r.stats["mesh_products"], products, "{name}");
         assert_eq!(skipped_lines(&r.checks_skipped), Vec::<String>::new());
     }
@@ -93,7 +102,7 @@ fn cad_view_clean_records_give_nothing() {
 fn cad_view_needs_a_release() {
     let house = model("house-a");
     for cad in [None, Some(&record("house-a") as &dyn CadView)] {
-        let r = verify_in(&house, None, None, cad).unwrap();
+        let r = verify_in(&house, None, beside(None, cad)).unwrap();
         let mesh: Vec<_> = r
             .checks_skipped
             .iter()

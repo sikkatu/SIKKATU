@@ -132,15 +132,16 @@ fn schema_invalid_skips_every_other_check() {
 #[test]
 fn gates_block_operations_with_the_findings_that_stop_them() {
     let model = from_json_str(&house_a_text()).unwrap();
-    // Clean: nothing blocks plan.generate; the stale results block design.run and
-    // export.all though they are warnings; a warning of the plan blocks nothing.
+    // Clean: nothing blocks plan.generate; the stale results block design.run though they are
+    // a warning, and not export.all, which releases nothing made from them; a warning of the
+    // plan blocks nothing.
     let s = suite(probes());
     let run = s.run(Input::Model(&model), rules(), None);
     assert!(blocking("plan.generate", &run).is_empty());
     assert!(blocking("struct.derive", &run).is_empty());
     let codes = |v: Vec<Issue>| v.iter().map(|i| i.code.as_str()).collect::<Vec<_>>();
     assert_eq!(codes(blocking("design.run", &run)), ["stale-results"]);
-    assert_eq!(codes(blocking("export.all", &run)), ["stale-results"]);
+    assert!(blocking("export.all", &run).is_empty());
     assert!(
         blocking("ops.log", &run).is_empty(),
         "no gate, nothing blocks"

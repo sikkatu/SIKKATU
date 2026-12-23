@@ -1,0 +1,335 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! What the analysis of a house gives (PR 4.4), in the directory of its run,
+//! `runs/solve-<hash>/`:
+//!
+//! * `results.json`: what a person, the checks and the design read: the piles, the largest
+//!   forces in each part of the frame under the combinations of loads, how far floors and
+//!   beams sag;
+//! * `forces.json`: the forces in every section of every bar and slab by load cases, for the
+//!   design and for a program that draws them.
+//!
+//! The analysis is linear, so a combination of loads is the sum of the cases times its
+//! factors. People, and those who mend a roof, may be on some slabs and not on others: such
+//! a case has two rows, the most and the least any such choice gives.
+//!
+//! The numbers are the same to the last digit on every machine.
+
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+
+use crate::canonical::content_hash;
+use crate::ids::*;
+use crate::model::Project;
+use crate::units::Real;
+
+/// The names of the files in the directory of a run.
+pub const RESULTS: &str = "results.json";
+pub const FORCES: &str = "forces.json";
+/// What the name of a run of the analysis begins with.
+pub const RUN_PREFIX: &str = "solve-";
+/// The values of `format`.
+pub const RESULTS_FORMAT: &str = "sikkatu-results";
+pub const FORCES_FORMAT: &str = "sikkatu-forces";
+/// The version of both files.
+pub const VERSION: u32 = 1;
+/// The version of the analysis itself: raised when the program begins to give other numbers
+/// for the same house.
+pub const SOLVER: u32 = 1;
+
+/// `results.json`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Results {
+    /// Always `sikkatu-results`.
+    pub format: String,
+    pub version: u32,
+    /// The version of the analysis that made it.
+    pub solver: u32,
+    /// The hash of all the analysis reads of the project ([`scheme_hash`]).
+    pub scheme_hash: Sha256Hex,
+    /// Of the bytes of `forces.json`.
+    pub forces_sha256: Sha256Hex,
+    pub scheme: SchemeSize,
+    pub balance: Vec<Balance>,
+    pub summary: Summary,
+    pub piles: Vec<PileResult>,
+    pub columns: Vec<ColumnResult>,
+    pub beams: Vec<BeamResult>,
+    pub slabs: Vec<SlabResult>,
+}
+
+/// What the house became for the analysis.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct SchemeSize {
+    pub joints: u64,
+    pub bars: u64,
+    pub plates: u64,
+    pub unknowns: u64,
+}
+
+/// Of a load case: what lies on the house and what its piles give back, kN.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Balance {
+    pub case: LcId,
+    pub loads_kn: Real,
+    pub piles_kn: Real,
+}
+
+/// The few numbers to say first.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Summary {
+    /// The number of piles.
+    pub piles: u64,
+    /// The pile nearest to what it may carry; the most loaded one where nobody has reckoned
+    /// that.
+    pub pile: Option<PileSaid>,
+    /// Piles that carry more than they may, and those that are pulled up.
+    pub over: Vec<PilId>,
+    pub pulled: Vec<PilId>,
+    pub settles: Settles,
+    /// The column that brings the most down.
+    pub column: Option<ColumnSaid>,
+    /// The slab and the beam that sag the most for their spans.
+    pub slab: Option<SagSaid>,
+    pub beam: Option<SagSaid>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct PileSaid {
+    pub id: PilId,
+    /// Under all the loads without factors, tonnes.
+    pub t: Real,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allow_t: Option<Real>,
+    /// The first of the second, %.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub used_pct: Option<Real>,
+}
+
+/// How far the heads of the piles go down under all the loads without factors, mm.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Settles {
+    pub least_mm: Real,
+    pub most_mm: Real,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct ColumnSaid {
+    pub id: ColId,
+    /// At its foot under all the loads without factors, tonnes.
+    pub t: Real,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct SagSaid {
+    pub id: String,
+    #[serde(flatten)]
+    pub sag: Sag,
+}
+
+/// How far a part sags between its supports, or its free end below its support, under what
+/// acts long: an estimate for concrete with cracks, before its reinforcement is known.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Sag {
+    pub mm: Real,
+    /// Between the supports; twice the length of a cantilever.
+    pub span_mm: Real,
+    /// What the norms allow over that span where it shows.
+    pub limit_mm: Real,
+}
+
+/// A pile. All loads together without factors, but for `design_kn`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct PileResult {
+    pub id: PilId,
+    /// The most and the least it can carry down, kN; below zero it is pulled up.
+    pub kn: Real,
+    pub least_kn: Real,
+    /// What it may carry, of the project the analysis was made for.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allow_kn: Option<Real>,
+    /// The most under the combinations for strength.
+    pub design_kn: Real,
+    /// The most to the side.
+    pub side_kn: Real,
+    pub settles_mm: Real,
+}
+
+/// A column: the largest forces along it under the combinations for strength.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct ColumnResult {
+    pub id: ColId,
+    /// At its foot under all the loads without factors.
+    pub foot_kn: Real,
+    /// The most it is pressed with.
+    pub press_kn: Real,
+    /// Bent along X and along Y of the plan.
+    pub along_x_knm: Real,
+    pub along_y_knm: Real,
+    pub shear_kn: Real,
+}
+
+/// A beam of a floor or a roof, or a grade beam (`ftg-`): the largest forces along it under
+/// the combinations for strength.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct BeamResult {
+    pub id: String,
+    pub length_mm: Real,
+    /// The moment that stretches its bottom.
+    pub bottom_knm: Real,
+    /// The moments that stretch its top at its two ends, the one of `a` first.
+    pub top_knm: [Real; 2],
+    pub shear_kn: Real,
+    pub twist_knm: Real,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sag: Option<Sag>,
+}
+
+/// A slab or a raft (`ftg-`): the largest moments per metre of width under the combinations
+/// for strength. `x` is what bars along X take.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct SlabResult {
+    pub id: String,
+    /// Those that stretch its bottom and its top.
+    pub bottom_knm_m: Ways,
+    pub top_knm_m: Ways,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sag: Option<Sag>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Ways {
+    pub x: Real,
+    pub y: Real,
+}
+
+/// `forces.json`. Loads without factors; every list by cases has a row for each of `rows`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Forces {
+    /// Always `sikkatu-forces`.
+    pub format: String,
+    pub version: u32,
+    pub rows: Vec<Row>,
+    pub bars: Vec<BarForces>,
+    pub slabs: Vec<SlabForces>,
+    pub piles: Vec<PileForces>,
+}
+
+/// What a row of the forces is of.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct Row {
+    pub case: LcId,
+    /// Of a case that may lie on some slabs only; without it the row is all of the case.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub end: Option<End>,
+}
+
+/// The two ends of what a case can give. All of the case is the sum of the two.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum End {
+    Most,
+    Least,
+}
+
+/// The forces along a column, a beam or a grade beam, kN and kN·m, by rows and then by the
+/// places of `at_mm`. A force that jumps at a place has the place twice.
+///
+/// Of a beam `n` is tension, `vz` and `my` act in its upright plane (`my` above zero
+/// stretches its bottom), `vy` and `mz` in its level plane, `t` twists it. A column goes up:
+/// its y is X of the plan and its z is Y; `mz` bends it along X, `my` along Y.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct BarForces {
+    pub id: String,
+    /// From its start: the foot of a column, the end of a beam with the least x or y.
+    pub at_mm: Vec<Real>,
+    pub n: Vec<Vec<Real>>,
+    pub vy: Vec<Vec<Real>>,
+    pub vz: Vec<Vec<Real>>,
+    pub t: Vec<Vec<Real>>,
+    pub my: Vec<Vec<Real>>,
+    pub mz: Vec<Vec<Real>>,
+}
+
+/// The moments of a slab or a raft in the middles of its rectangles, kN·m per metre of
+/// width, by rows and then by `cells`; above zero they stretch its bottom.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct SlabForces {
+    pub id: String,
+    /// The lines that cut it, from the origin of the project.
+    pub x_mm: Vec<Real>,
+    pub y_mm: Vec<Real>,
+    /// Of each rectangle the numbers of the lines at its lower sides.
+    pub cells: Vec<[u32; 2]>,
+    /// What bars along X take, what bars along Y take, and the twisting moment.
+    pub x: Vec<Vec<Real>>,
+    pub y: Vec<Vec<Real>>,
+    pub xy: Vec<Vec<Real>>,
+}
+
+/// What a pile presses with, kN, by rows: along X, along Y and up.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct PileForces {
+    pub id: PilId,
+    pub x: Vec<Real>,
+    pub y: Vec<Real>,
+    pub up: Vec<Real>,
+}
+
+/// The hash of all the analysis reads of a project: the frame, the loads with their factors,
+/// the grid, the levels, the materials and sections, the wells of the stairs and the data of
+/// the norm package. Names, words and what the rest of the plan says leave it as it is.
+pub fn scheme_hash(p: &Project, norms: &Sha256Hex) -> Result<Sha256Hex, serde_json::Error> {
+    let cases: Vec<_> = p
+        .loads
+        .cases
+        .iter()
+        .map(|c| {
+            json!({
+                "id": c.id,
+                "nature": c.nature,
+                "gamma_f": c.gamma_f,
+                "long_share": c.long_share,
+                "loads": c.loads,
+            })
+        })
+        .collect();
+    let st = &p.structure;
+    let wells: Vec<_> = p
+        .arch
+        .stairs
+        .iter()
+        .filter(|s| st.slabs.iter().any(|q| q.holes.contains(&s.id)))
+        .map(|s| json!({"id": s.id, "rect": s.rect}))
+        .collect();
+    let grid: Vec<_> = p
+        .grid
+        .iter()
+        .map(|g| json!({"id": g.id, "dir": g.dir, "at": g.pos_mm}))
+        .collect();
+    let levels: Vec<_> = p
+        .levels
+        .iter()
+        .map(|l| json!({"id": l.id, "at": l.elevation_mm, "h": l.height_mm}))
+        .collect();
+    let materials: Vec<_> = p
+        .lib
+        .materials
+        .iter()
+        .map(|m| json!({"id": m.id, "class": m.norm_class}))
+        .collect();
+    content_hash(&json!({
+        "columns": st.columns,
+        "beams": st.beams,
+        "slabs": st.slabs,
+        "footings": st.footings,
+        "piles": st.piles,
+        "grid": grid,
+        "levels": levels,
+        "materials": materials,
+        "sections": p.lib.sections,
+        "wells": wells,
+        "cases": cases,
+        "norms": norms,
+    }))
+}

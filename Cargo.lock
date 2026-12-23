@@ -3149,9 +3149,12 @@ dependencies = [
 name = "sikkatu-solve"
 version = "0.0.0"
 dependencies = [
+ "serde",
+ "serde_json",
  "sikkatu-geom",
  "sikkatu-model",
  "sikkatu-norms",
+ "sikkatu-struct",
 ]
 
 [[package]]
@@ -3177,6 +3180,7 @@ dependencies = [
  "sikkatu-ifc",
  "sikkatu-model",
  "sikkatu-norms",
+ "sikkatu-struct",
  "tempfile",
 ]
 
@@ -3904,6 +3908,7 @@ dependencies = [
  "sikkatu-model",
  "sikkatu-norms",
  "sikkatu-ops",
+ "sikkatu-solve",
  "sikkatu-struct",
  "sikkatu-verify",
 ]

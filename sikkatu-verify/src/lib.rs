@@ -18,6 +18,7 @@ pub mod input;
 pub mod layout;
 pub mod norms;
 pub mod plan;
+pub mod results;
 pub mod rules;
 pub mod run;
 pub mod schema;
@@ -31,12 +32,13 @@ pub use cad::{
     cad_lib, mesh_findings, mesh_issue, CadRecorded, CadTool, CadView, MeshCheck, LIB_BUILT, MESH,
     MESH_REQUEST, NO_CAD_VIEW,
 };
-pub use check::{Check, CheckCtx, CheckReport, Scope};
+pub use check::{Beside, Check, CheckCtx, CheckReport, Scope};
 pub use export::{ExportCheck, EXPORT, NO_RELEASE};
 pub use gates::{blocking, gate, gate_findings, Gate, Needs, GATES};
 pub use input::{InputCheck, INPUT};
 pub use norms::{NormDataCheck, NORM_DATA};
 pub use plan::{plan_issues, PlanCheck, StalePlanCheck, PLAN, STALE_PLAN};
+pub use results::{ResultsCheck, NO_RESULTS, RESULTS};
 pub use rules::{Loaded, Rase, Rule, RulePack, Source};
 pub use schema::{SchemaCheck, SCHEMA};
 pub use structure::{

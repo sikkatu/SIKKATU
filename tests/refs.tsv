@@ -57,11 +57,9 @@ house-a-loads	tests/fixtures/house-a/expected/loads.json	ref	PR	4.3
 loads	tests/loads/house-{a,b}.loads.json	golden	PR	4.3
 site	tests/site/g0{1,2}.geojson tests/site/g0{1,2}.expected.json	ref	owner	4.8
 site-bad	tests/site/bad-{multi,hole}.geojson	broken	PR	4.8
-ref-01-10	tests/ref/ref-{01..10}/{hand.md,expected.json}	ref	partner	4.4
-ref-scheme	tests/ref/ref-{01..10}/{scheme.json,expected.sp}	golden	PR	4.4
-house-a-runs	tests/fixtures/house-a/runs/*/input/meta.json	golden	PR	4.4
-stub	tests/stub/suanpan-{hang,fail}	broken	PR	4.4
-ref-xc	tests/ref/ref-{01..10}/xc.json	recorded	PR	4.5
+solve	tests/solve/house-{a,b}.expected.json	ref	PR	4.4
+solve-results	tests/solve/house-{a,b}.results.json	golden	PR	4.4
+stub	tests/stub/suanpan-{hang,fail}	broken	PR	4.5
 trace	tests/trace/events.jsonl tests/trace/expected.txt	golden	PR	4.7
 section-sc	tests/section/sc{01..12}.json	ref	partner	5.1
 section-xc	tests/section/sc{01..12}.xc.json	recorded	PR	5.1

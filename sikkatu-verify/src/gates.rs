@@ -11,6 +11,7 @@
 
 use sikkatu_model::{sort_issues, Code, Issue, Project, Severity};
 
+use crate::check::Scope;
 use crate::schema::SCHEMA;
 use crate::structure::{STALE_LOADS, STALE_STRUCT};
 use crate::suite::SuiteRun;
@@ -19,7 +20,8 @@ use crate::suite::SuiteRun;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Needs {
     Checks(&'static [&'static str]),
-    /// Every check of the run.
+    /// Every check of the model. What the analysis found waits for the first file of a
+    /// release that is made from it.
     Everything,
 }
 
@@ -107,12 +109,7 @@ pub const GATES: &[Gate] = &[
         // may be looked at all the same, and the manifest counts the error.
         needs: Needs::Everything,
         but: &[Code::GeologyMissing],
-        codes: &[
-            Code::StalePlan,
-            Code::StaleResults,
-            Code::StaleMep,
-            Code::MepLoadsPreliminary,
-        ],
+        codes: &[Code::StalePlan, Code::StaleMep, Code::MepLoadsPreliminary],
         clean: &[],
     },
 ];
@@ -139,7 +136,7 @@ pub fn blocking(op: &str, run: &SuiteRun) -> Vec<Issue> {
     let mut out = Vec::new();
     for r in &run.reports {
         let needed = match g.needs {
-            Needs::Everything => true,
+            Needs::Everything => r.scope != Scope::Results,
             Needs::Checks(list) => r.check == SCHEMA || list.contains(&r.check),
         };
         for i in &r.issues {

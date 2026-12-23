@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! `content_hash_ignores_provenance`: a change of `origin`, `derived_from`, `built_from`
 //! or `locked` alone keeps the content hash of a block, a change of any other field
-//! changes it. `model_hash` is the hash of the whole record and sees every change.
+//! changes it. `model_hash` is the hash of the whole record and sees every change. The hash of
+//! the scheme the analysis reads sees only what the analysis reads (PR 4.4).
 
 use std::path::PathBuf;
 
@@ -125,5 +126,46 @@ fn content_hash_ignores_provenance() {
             perturb(v.pointer_mut(&ptr).unwrap());
             assert_ne!(hash(&v), h, "{name}{ptr} did not change the hash");
         }
+    }
+}
+
+/// An analysis stays one of the house while only names, words and the marks of who made what
+/// change, and goes stale with anything it reads: a section, a pile, a factor, the norms.
+#[test]
+fn the_scheme_of_a_house_has_a_hash_of_its_own() {
+    use sikkatu_model::results::scheme_hash;
+    let norms = sha256_hex(b"the norms");
+    let p = house_a();
+    let hash = |p: &Project| scheme_hash(p, &norms).unwrap();
+    let first = hash(&p);
+
+    let mut same = p.clone();
+    same.grid[0].label = "Q".into();
+    same.arch.spaces[0].name = "Another room".into();
+    same.levels[0].name = "Another storey".into();
+    same.arch.walls.clear();
+    same.structure.columns[0].origin = None;
+    same.structure.derived_from = None;
+    same.lib.materials[0].grade = "other words".into();
+    assert_eq!(hash(&same), first);
+
+    let changed = |change: &dyn Fn(&mut Project)| {
+        let mut p = p.clone();
+        change(&mut p);
+        hash(&p)
+    };
+    let others = [
+        changed(&|p| p.lib.sections[0].b_mm = Mm(p.lib.sections[0].b_mm.0 + 50)),
+        changed(&|p| p.lib.materials[0].norm_class = "B40".into()),
+        changed(&|p| p.structure.piles[0].x_mm = Mm(p.structure.piles[0].x_mm.0 + 10)),
+        changed(&|p| p.structure.piles[0].k_v_kn_per_mm.value = Real(9.0)),
+        changed(&|p| p.structure.slabs[0].thickness_mm = Mm(200)),
+        changed(&|p| p.grid[0].pos_mm = Mm(p.grid[0].pos_mm.0 + 100)),
+        changed(&|p| p.levels[0].height_mm = Mm(p.levels[0].height_mm.0 + 100)),
+        scheme_hash(&p, &sha256_hex(b"other norms")).unwrap(),
+    ];
+    let mut seen = std::collections::BTreeSet::from([first]);
+    for (i, h) in others.into_iter().enumerate() {
+        assert!(seen.insert(h), "change {i} does not show");
     }
 }

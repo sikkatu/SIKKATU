@@ -322,7 +322,7 @@
     },
     "solver-failed": {
       "message": "求解器出错结束：{detail}。",
-      "hint": "查看 runs/ 中的计算日志。"
+      "hint": "重新生成框架和荷载：先 struct.derive，再 loads.build。"
     },
     "solver-timeout": {
       "message": "求解器超时：{detail}。",
@@ -710,6 +710,15 @@
     "loads-snow-unsaid": "建房地点的地面雪重",
     "loads-on-nothing": "房屋的这些部分下面既没有梁也没有板：{ids}（error.issues）；请调用 struct.derive",
     "loads-nothing-under": "下面既没有框架梁也没有板",
+    "solve-no-loads": "荷载还没有汇总：请先调用 loads.build",
+    "solve-no-piles": "房屋下还没有桩：需要地质报告（geology.read 或 geology.import），然后重新调用 struct.derive 和 loads.build",
+    "solve-no-concrete": "规范包中没有材料 {id} 的混凝土等级（error.issues）",
+    "solve-lost": "{ids} 上的荷载在计算模型中没有落在任何构件上（error.issues）：请重新调用 struct.derive 和 loads.build",
+    "solve-load-lost": "荷载下面没有任何构件",
+    "solve-loose": "框架的 {id} 部分没有任何约束（error.issues）：请重新调用 struct.derive",
+    "solve-part-loose": "框架的一部分没有任何约束",
+    "runs-no-plan": "没有这样的平面方案；项目的运行记录见 runs.list",
+    "runs-no-analysis": "没有这样的计算：solve.run 计算房屋，项目的运行记录见 runs.list",
     "geology-file-invalid": "钻孔文件不是 sikkatu-geology/3（或 /2）格式：{detail}",
     "pdf-invalid": "该文件无法作为 PDF 读取：{detail}",
     "pdf-too-long": "报告有 {pages} 页，最多只读 {max} 页；请分成几部分",
@@ -800,6 +809,9 @@
     "answer.read": "读取用户在 SikkatuCAD 屏幕上对方案图纸 variants.dxf 的答复（评分、选择、意见）：inputs/ 中的文件，通常是 inputs/variants.answer.json，或直接放在 data 中的答复。不改变模型。返回内容：apply 是所选方案的 plan.apply 参数；stale 表示此后需求或地块已有变化；notes 是带有楼层、房间（room、room_id）和平面坐标 at_mm 的意见；words 是用户的原话，逐行列出，未选方案时用于 brief.parse。",
     "struct.derive": "根据平面方案生成房屋的框架：柱、梁、板、打入桩基础（桩的数量和长度依据勘察报告），以及它们的截面和材料。基础形式由程序选择并用文字说明（foundation.reason：请告诉用户）；只有用户要求时才用 foundation 指定形式（raft 为桩筏，pile_caps 为独立承台，auto 重新由程序选择）；country 是建房所在国家的两个字母代码（th、ru）：用户说明了建房地点时给出；walls 是墙体材料（aac 为加气混凝土，hollow_block 为空心砌块，brick 为实心砖）：用户说明后给出，桩取决于墙体重量。没有钻孔时只生成框架，不含基础（geology_missing）。修改平面后再次调用会更新框架；原有构件保留编号。",
     "loads.build": "根据平面、材料和规范汇总框架上的荷载：框架自重，楼面、墙体和楼梯，屋面，人和家具，屋面检修或积雪。返回每个荷载工况的总重（吨）、房屋重量（house_t）、换用其他墙体时的重量（house_t_if）、受力最大的柱和最接近允许值的桩（heaviest：pile_t 与 pile_allow_t），每根柱按轴线传到基础的重量（columns，吨，未乘分项系数），以及组合数量。walls.note 和 snow.note 说明用户还没有告诉的内容：请询问。在 struct.derive 之后调用，每次修改平面或框架后再调用一次；数字用指针给出（{{ref:/loads/house_t}}、{{ref:lc-1/total_t}}、{{ref:/loads/heaviest/column_t}}、{{ref:/loads/at_foot/col-1}}）。",
+    "solve.run": "按已汇总的荷载计算房屋：每根梁、柱和每块板的内力，每根桩承受的荷载，沉降和挠度；人和家具按最不利位置布置。模型不变，结果在 runs/solve-<哈希>/ 中。返回 summary：最接近极限的桩（pile：allow_t 中的 t，used_pct）、桩的沉降（settles）、受力最大的柱（column）、相对跨度挠度最大的板和梁（slab、beam：limit_mm 中的 mm）；issues 为不合要求之处。在 loads.build 之后调用，每次修改后重新调用；数字用指针给出（{{ref:results/summary/pile/t}}）。",
+    "runs.list": "项目的运行记录，新的在前：平面方案（plan）和房屋计算（solve）；fresh 表示该运行是否针对当前的房屋。",
+    "runs.get": "运行 run 的一部分：计算的 part 为 summary（默认）、piles、columns、beams 或 slabs，平面方案为 candidates；ids 只保留所列构件；不给 run 时为最近一次计算。单个构件的数字用指针 {{ref:results/pil-3/kn}}。",
     "geology.read": "用语言模型读取 inputs/ 中的岩土勘察报告 PDF（file 或 blob）两次：页面顺序不同、请求措辞不同，扫描页作为图像（vision 类）。把录入草稿写入 inputs/geology.draft.json（sikkatu-geology/3 格式），并返回草稿和差异清单：读取结果不同之处、报告中的计算和文字错误、按规则取的值。项目模型不变；在用户答复后由 geology.import 采用草稿。",
     "geology.import": "把钻孔文件（sikkatu-geology/3 或 /2 格式：钻孔柱状图、试验室数据、地层和工程地质单元、静力触探、桩的表格和参数、地基承载力、报告建议）录入 geology 模块；钻孔位置为 x_mm 和 y_mm、从地块点起算的 UTM，或围绕 place 中的钻孔。错误（geology-*）不写入任何内容；已采用的草稿 inputs/geology.draft.json 会被删除（其字节作为日志行的 blob 保留）。",
     "verify.all": "全部检查或某一范围（scope）：哪些通过、哪些跳过及原因、检查发现的问题、未检查的内容；有错误时 exit 1。",

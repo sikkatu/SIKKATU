@@ -18,7 +18,7 @@ use sikkatu_model::{
     from_json_str, split_id, validate, Code, Issue, LoadCase, LoadWhat, LvlId, Project, Severity,
     Title, PREFIXES,
 };
-use sikkatu_verify::{rules_of, CadView, Input, Scope, Suite, VerifyReport};
+use sikkatu_verify::{rules_of, Beside, Input, Scope, Suite, VerifyReport};
 
 use crate::call::{CallCode, CallError};
 use crate::journal::{Effect, Journal};
@@ -489,13 +489,22 @@ pub fn all() -> Vec<OpDef> {
             Kind::Read(model_list),
             ModelListArgs
         ),
-        op!("out.list", Fixed(Read), true, Kind::Read(out_list), NoArgs),
     ];
+    // In the order of the catalog (`tests/ops_catalog.tsv`).
+    all.extend(crate::runs::ops());
+    all.push(op!(
+        "out.list",
+        Fixed(Read),
+        true,
+        Kind::Read(out_list),
+        NoArgs
+    ));
     all.extend(crate::brief::ops());
     all.extend(crate::plan::ops());
     all.extend(crate::answer::ops());
     all.extend(crate::structure::ops());
     all.extend(crate::loads::ops());
+    all.extend(crate::solve::ops());
     all.extend([
         op!(
             "verify.all",
@@ -633,7 +642,7 @@ fn snapshots_purge(_: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, 
 /// run can no longer be applied; `plan.generate` makes them again.
 fn runs_purge(_: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
     let a: PurgeArgs = typed(args)?;
-    let runs = crate::plan::runs_in_order(ctx.root)?;
+    let runs = crate::runs::runs_in_order(ctx.root)?;
     let cut = runs.len().saturating_sub(a.keep as usize);
     let (removed, kept) = runs.split_at(cut);
     if ctx.touches_files() {
@@ -894,25 +903,29 @@ fn verify_all(
         None | Some(Scope::Export) => crate::tools::cad_view_for("verify.all", ctx.root)?,
         Some(_) => None,
     };
-    let report = checked("verify.all", model, scope, Some(&out), cad.as_deref(), ctx)?;
+    let analysis = crate::runs::analysis_of(ctx.root, model);
+    let beside = Beside {
+        release: Some(&out),
+        results: analysis.as_ref().map(|a| &a.results),
+        cad: cad.as_deref(),
+    };
+    let report = checked("verify.all", model, scope, beside, ctx)?;
     let issues = report.issues.clone();
     let value = serde_json::to_value(&report).map_err(internal)?;
     Ok((value, issues))
 }
 
-/// The answer of the suite on `model` for the operation `op`, with the release in
-/// `release` and the core of SikkatuCAD `cad`; the time of each check goes to the trace of
-/// the session (PR 4.7).
+/// The answer of the suite on `model` for the operation `op`, with what stands beside the
+/// model; the time of each check goes to the trace of the session (PR 4.7).
 fn checked(
     op: &str,
     model: &Project,
     scope: Option<Scope>,
-    release: Option<&Path>,
-    cad: Option<&dyn CadView>,
+    beside: Beside,
     ctx: &OpCtx,
 ) -> Result<VerifyReport, CallError> {
     let rules = rules_of(model).map_err(|e| rules_error(op, model, e))?;
-    let run = Suite::standard().run_with(Input::Model(model), rules, scope, release, cad);
+    let run = Suite::standard().run_with(Input::Model(model), rules, scope, beside);
     if let Some(t) = ctx.trace {
         t.checks(op, &run);
     }
@@ -986,8 +999,13 @@ fn export_all(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, C
     } else {
         None
     };
-    let cad = cad.as_deref();
-    let report = match checked("export.all", model, None, staged.as_deref(), cad, ctx) {
+    // Nothing of a release is made from the analysis yet, so it is not judged by it.
+    let beside = Beside {
+        release: staged.as_deref(),
+        cad: cad.as_deref(),
+        ..Beside::default()
+    };
+    let report = match checked("export.all", model, None, beside, ctx) {
         Ok(r) => r,
         Err(e) => {
             if staged.is_some() {

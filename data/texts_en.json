@@ -342,6 +342,9 @@
         "the headroom over a flight is not measured: the opening in the slab over the stair is its whole rectangle, and the beams of the frame stay out of it",
         "protection against falls from windows above the first storey with the bottom of the opening below 900 mm (Federal Law 384, art. 30, part 5; SP 538.1325800.2024, subsection 5.5): guards, sash locks and safety glass are chosen with the window supplier"
       ],
+      "results": [
+        "the analysis is linear: the stiffness of cracked concrete is taken by the shares of the norms and the reinforcement is not known yet, so the sags are an estimate"
+      ],
       "design": [
         "the glass and frames of made-to-order windows and doors (wind, safety glazing, deflections) are designed by the supplier"
       ],
@@ -362,7 +365,6 @@
         "torsion of members",
         "three-dimensional checks of joints, pile caps and the slab",
         "wind and earthquake: the loads have no such cases yet",
-        "people and furniture on every other span (unfavourable partial loading): so far on all floors at once",
         "snow drifts by the schemes of annex B of SP 20: at the wall of a higher part of the house the snow is taken with a margin",
         "heavy things that are not in the model: a water tank, solar panels, a pool or a safe"
       ],
@@ -462,5 +464,12 @@
       "lib": "the materials and the types of walls",
       "norms": "the norm package"
     }
+  },
+  "results_check": {
+    "version": "version {run} made the analysis, the program has version {now}",
+    "balance": "{case}: {loads} kN lie on the house and the piles answer with {piles} kN",
+    "over": "{kn} kN come to it and it may carry {allow} kN",
+    "pulled": "it is pulled up with {kn} kN",
+    "sag": "it sags {mm} mm over a span of {span} m, the limit is {limit} mm"
   }
 }

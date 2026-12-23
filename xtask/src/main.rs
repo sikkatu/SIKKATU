@@ -35,6 +35,7 @@ fn run(args: Vec<String>) -> i32 {
         Some("pile-check") => xtask::pile::run(&rest),
         Some("struct-golden") => xtask::structure::run(&rest),
         Some("loads-golden") => xtask::loads::run(&rest),
+        Some("solve-golden") => xtask::solve::run(&rest),
         Some("trace-golden") => xtask::trace::run(&rest),
         Some(other) => {
             eprintln!("xtask: unknown command {other:?}");
@@ -93,6 +94,7 @@ fn print_help() {
         "  struct-golden [--update] the frames of the samples against the ones of their plans"
     );
     println!("  loads-golden [--update]  the loads of the samples for a drawing program against tests/loads/");
+    println!("  solve-golden [--update]  the analysis of the samples against tests/solve/");
     println!(
         "  trace-golden [--update]  the summary of the trace of tests/trace/ against expected.txt"
     );

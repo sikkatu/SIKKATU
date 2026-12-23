@@ -12,12 +12,14 @@
 //! | `plan` | the brief is confirmed and there is no plan yet |
 //! | `edit` | a plan is in the model and no frame yet |
 //! | `structure` | the frame is in the model (phase 4) |
+//! | `analysis` | the house has been analysed as it stands (`solve.run`, PR 4.4) |
 //!
-//! `analysis`, `design` and `release` follow with phases 4 to 6.
+//! `design` and `release` follow with phases 5 and 6.
 //!
 //! `project.status`: the stage, the findings of the checks of the model (`error` and
 //! `warning`), the stale blocks (`stale-*`), what the brief lacks with at most three
-//! questions, the variants of a plan made for the brief as it stands, whether a draft of
+//! questions, the variants of a plan made for the brief as it stands, the analysis the
+//! project has and whether it is of the house as it stands (`analysis`), whether a draft of
 //! a report waits for the answers of the user (`geology_draft`, PR 3.9), and which
 //! operations the gates of the checks let through now. The model reads the same in
 //! `sikkatu chat`.
@@ -36,11 +38,12 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sikkatu_brief::{missing, summary_hash};
 use sikkatu_model::{from_json_str, Code, Issue, Project, Severity};
-use sikkatu_verify::{blocking, rules_of, Input, Suite, GATES};
+use sikkatu_verify::{blocking, rules_of, Beside, Input, Suite, GATES};
 
 use crate::call::{CallCode, CallError};
 use crate::ops::{op_failed, rules_error};
 use crate::registry::{typed, Args, Kind, OpCtx, Registry};
+use crate::runs::{analysis_of, Analysed};
 
 /// Where a project stands.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -86,7 +89,16 @@ impl Stage {
     }
 }
 
-/// The stage of `model`.
+/// The stage of the project in `root`: that of its model, and whether it has been analysed
+/// as it stands.
+fn stage_in(model: &Project, analysis: Option<&Analysed>) -> Stage {
+    match stage_of(model) {
+        Stage::Structure if analysis.is_some_and(|a| a.fresh) => Stage::Analysis,
+        s => s,
+    }
+}
+
+/// The stage of `model` alone.
 pub fn stage_of(model: &Project) -> Stage {
     let gaps = missing(model)
         .issues
@@ -127,7 +139,7 @@ fn internal(e: impl std::fmt::Display) -> CallError {
 pub fn fresh_plan_runs(model: &Project, root: &Path) -> Result<Vec<Value>, CallError> {
     let dir = root.join("runs");
     let now = crate::plan::PlanMadeFrom::of(model)?;
-    let names: Vec<String> = crate::plan::runs_in_order(root)?
+    let names: Vec<String> = crate::runs::runs_in_order(root)?
         .into_iter()
         .filter(|n| n.starts_with("plan-"))
         .collect();
@@ -164,7 +176,12 @@ pub fn fresh_plan_runs(model: &Project, root: &Path) -> Result<Vec<Value>, CallE
 /// `project.status`.
 pub fn project_status(model: &Project, _: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
     let rules = rules_of(model).map_err(|e| rules_error("project.status", model, e))?;
-    let run = Suite::standard().run(Input::Model(model), rules, None);
+    let analysis = analysis_of(ctx.root, model);
+    let beside = Beside {
+        results: analysis.as_ref().map(|a| &a.results),
+        ..Beside::default()
+    };
+    let run = Suite::standard().run_with(Input::Model(model), rules, None, beside);
     if let Some(t) = ctx.trace {
         t.checks("project.status", &run);
     }
@@ -202,7 +219,7 @@ pub fn project_status(model: &Project, _: &Value, ctx: &OpCtx) -> Result<Value, 
     let confirmed = model.brief.confirmed.as_ref().map(|c| &c.summary_hash);
     let now = summary_hash(model);
     Ok(json!({
-        "stage": stage_of(model).as_str(),
+        "stage": stage_in(model, analysis.as_ref()).as_str(),
         "brief": {
             // The language the project speaks (PR 3.17).
             "lang": crate::lang::of_project(model),
@@ -214,6 +231,7 @@ pub fn project_status(model: &Project, _: &Value, ctx: &OpCtx) -> Result<Value, 
         "issues": {"errors": n(Severity::Error), "warnings": n(Severity::Warning)},
         "stale": stale,
         "plan_runs": fresh_plan_runs(model, ctx.root)?,
+        "analysis": analysis.map(|a| json!({"run": a.run, "fresh": a.fresh})),
         // A draft of a report from geology.read waits for the answers of the user.
         "geology_draft": ctx.root.join(crate::inputs::DRAFT_FILE).is_file(),
         "gates": {"open": open, "closed": closed},
@@ -254,13 +272,14 @@ pub fn list_projects(dir: &Path) -> Result<Value, CallError> {
     names.sort();
     let mut projects = Vec::new();
     for name in names {
-        let text = fs::read_to_string(dir.join(&name).join("project.json")).unwrap_or_default();
+        let root = dir.join(&name);
+        let text = fs::read_to_string(root.join("project.json")).unwrap_or_default();
         projects.push(match from_json_str(&text) {
             Ok(p) => json!({
                 "name": name,
                 "title": p.meta.title,
                 "updated_at": p.meta.updated_at,
-                "stage": stage_of(&p).as_str(),
+                "stage": stage_in(&p, analysis_of(&root, &p).as_ref()).as_str(),
             }),
             Err(_) => json!({"name": name, "error": "project-json-invalid"}),
         });
