@@ -60,10 +60,12 @@ Units in every model: N, mm, MPa, t, s.
 | `models/ref-12.sp` | two-storey shear frame, floors tied by `mpc` | 5.246; 13.734 Hz; 6.155 / 1.453; 37.889 / 2.111 t (finding: suanPan crashes) |
 | `models/ref-12-truss.sp` | the same, floors tied by a stiff `T3D2` | the same |
 | `models/ref-12-single.sp` | the same with one 800 x 400 column, no link | the same |
+| `models/house.sp` | the frame of a whole house: `EB31OS`, S4, stiff B31 arms, 57 `Joint` piles (item 9) | `models/house.expected.tsv` |
 
 The probe writes the rest itself (`src/models.rs`): the 12 runs of the sign table, the 10
-cantilevers of the axes table and ref-05 turned into the YZ plane twice (item 3), and the
-Spring01/Spring02 attempts (item 4).
+cantilevers of the axes table and ref-05 turned into the YZ plane twice (item 3), the
+Spring01/Spring02 attempts (item 4), and the cantilevers, the grid and the two other forms of the
+house of item 9.
 
 Rules every model follows:
 
@@ -207,6 +209,41 @@ Tablet, build `bf64343`; the 4.3 release gives the same numbers wherever it has 
    is faster every time. Assembly goes by graph colours, so the order of the sums
    does not depend on the thread count. HDF5 files carry object times, so the comparison uses
    the plain text recorders.
+9. **A beam with true torsion: `EB31OS`** (added 2026-12-24). The rigid torsion of B31 matters
+   more than item 3 says. A beam that carries a slab or another beam on one side turns with it; a
+   B31 does not, so it holds the slab as if built in. In the house of `models/house.sp`, by the
+   formulas of suanPan's elements:
+
+   | | separate calculation | `EB31OS` | B31 |
+   | --- | --- | --- | --- |
+   | largest settlement, mm | 11.70 | 11.64 | 10.73 |
+   | most loaded pile, kN | 119.4 | 119.4 | 115.0 |
+   | largest moment of a beam, kN*m | 61.9 | 60.5 | 55.9 |
+   | slab `slb-6` over a support, along Y, kN*m per m, at one place | 7.94 | 8.50 | 4.05 |
+   | slab `slb-5` over a support, along X, at one place | 6.68 | 6.98 | 4.08 |
+
+   Reinforcement chosen by the last column would be too weak, so B31 stays only where torsion does
+   not matter: in the stiff arms of the pile caps.
+
+   `element EB31OS T i j E G A IZ IY J IW O` is a linear beam with a seventh freedom per node,
+   warping. What its source says, and what the probe tries:
+
+   - The orientation is `B3DOSL`. It takes its direction matrix from `B3DL`, so the symmetric rule
+     of item 3 holds for it as well. IZ goes with the deflection along local y, IY along local z.
+   - `Element BEAMS` gives nine numbers: N; Mz at the first and the second node; My at both; torsion
+     at both; warping at both. Those of the first node act on the element from its support side,
+     those of the second from beyond it. Loads between the nodes are not in them.
+   - With `IW = 0` and free warping the twist is T*L/(G*J). `fix ... E` leaves warping free. All
+     bars of a node share the seventh freedom, which makes the elements at a joint stiffer in
+     torsion, each by up to 1/8 per joint.
+   - Its first six freedoms are those of S4 and B31, so they can share nodes.
+
+   The numbers of the table and of `models/house.expected.tsv` come from the formulas of
+   `EB31OS.cpp`, `S4.cpp`, `B31.cpp` and `Joint.cpp`, written again apart from suanPan; for the beam
+   they give the numbers its author left in `Example/Element/EB31OS.supan` to all five digits. The
+   separate calculation has the same mesh, plates of another kind and bars of beam theory; its
+   settlements agree with OpenSees within 0.1%. Whether suanPan itself gives the same is what the
+   runs of `suanpan.yml` show (item 9 of the reports on `ci-evidence`).
 
 ## Runs
 

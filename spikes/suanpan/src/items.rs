@@ -327,11 +327,6 @@ pub fn item2(ctx: &mut Ctx) {
     ctx.report.table_from(from);
 }
 
-/// Physical torsion constant of a b x h rectangle (b <= h), mm^4.
-fn torsion_constant(b: f64, h: f64) -> f64 {
-    b.powi(3) * h * (1.0 / 3.0 - 0.21 * (b / h) * (1.0 - b.powi(4) / (12.0 * h.powi(4))))
-}
-
 /// Statics value of the load effect at the support section x = 0 for a tip load.
 fn statics_at_support(load: &TipLoad, sign: f64) -> f64 {
     let m = sign * load.magnitude;
@@ -435,7 +430,7 @@ pub fn item3(ctx: &mut Ctx) {
         }
         if load.label == "Mx" {
             let g = hand::E / (2.0 * 1.2);
-            let j = torsion_constant(300.0, 500.0);
+            let j = hand::torsion_constant(300.0, 500.0);
             let physical = load.magnitude * SIGN_L / (g * j);
             ctx.report.add(
                 Check::new(
@@ -1344,4 +1339,329 @@ fn which(cmd: &str) -> bool {
     std::env::var_os("PATH")
         .map(|p| std::env::split_paths(&p).any(|d| Path::new(&d).join(cmd).is_file()))
         .unwrap_or(false)
+}
+
+/// Relative error of a vector against the expected one.
+fn off(got: Option<&[f64]>, want: &[f64]) -> Option<f64> {
+    let got = got?;
+    let d: f64 = want.iter().zip(got).map(|(w, g)| (g - w).powi(2)).sum();
+    let n: f64 = want.iter().map(|w| w * w).sum();
+    Some((d / n).sqrt())
+}
+
+/// Item 9: EB31OS, the elastic beam with true torsion: alone, in a grid, in a whole house.
+pub fn item9(ctx: &mut Ctx) {
+    ctx.report
+        .line("## 9. A beam with true torsion: EB31OS alone, in a grid and in a whole house");
+    ctx.report.line("");
+    let q = RunOptions::quiet();
+
+    ctx.report.line(
+        "Cantilevers of section B: 10 kN and a torque of 1 kN*m at the tip. `BEAMS` of the first element: N; Mz at \
+         its two ends; My at both; torsion at both; the last two (warping) are not compared.",
+    );
+    ctx.report.line("");
+    let from = ctx.report.checks.len();
+    for c in models::AXIS_CASES.iter() {
+        if !models::b3dl_symmetric(c.dir.map(f64::from), c.v.map(f64::from)) {
+            continue;
+        }
+        let name = models::axis_name(c).replace("axes-", "os-");
+        let Some(r) = ctx.run(&models::os_axis_case(c), &name, &q) else {
+            continue;
+        };
+        let u = ctx.rec(&r, "R1-U5.txt");
+        let row = ctx.rec(&r, "R2-BEAMS1.txt");
+        let (want_u, want_r, want_row) = models::os_axis_expected(c);
+        for (what, got, want) in [
+            (
+                "tip displacement",
+                u.as_ref().and_then(|v| v.get(0..3)),
+                &want_u[..],
+            ),
+            (
+                "tip rotation with the twist",
+                u.as_ref().and_then(|v| v.get(3..6)),
+                &want_r[..],
+            ),
+            (
+                "`BEAMS` of element 1",
+                row.as_ref().and_then(|v| v.get(0..7)),
+                &want_row[..],
+            ),
+        ] {
+            let shown = |v: &[f64]| v.iter().map(|x| fmt_num(*x)).collect::<Vec<_>>().join(", ");
+            ctx.report.add(
+                Check::new(
+                    "9",
+                    &format!("EB31OS {}: {what}, relative error", c.label),
+                    off(got, want),
+                    0.0,
+                    1e-6,
+                )
+                .scale(1.0)
+                .note(&format!(
+                    "suanPan {}; theory {}",
+                    got.map(shown).unwrap_or_else(|| "none".into()),
+                    shown(want)
+                )),
+            );
+        }
+    }
+    ctx.report.line("");
+    ctx.report.table_from(from);
+
+    ctx.report.line(
+        "Grid: a cross beam on the middle of a main beam, 100 kN where they meet. The torsion of the main beam is what \
+         bends the end of the cross beam. All bars of a node share the warping freedom, so the two elements at the \
+         joint twist less easily: by 1/72 of the half of the main beam in 8 elements.",
+    );
+    ctx.report.line("");
+    let from = ctx.report.checks.len();
+    let n = 8;
+    let (w, turn) = hand::grid::joint(1.0);
+    let torsion = hand::grid::torsion(1.0);
+    if let Some(r) = ctx.run(&models::grid(n, true), "os-grid", &q) {
+        let u = ctx.rec(&r, &format!("R1-U{}.txt", n + 1));
+        let left = ctx.rec(&r, &format!("R2-BEAMS{n}.txt"));
+        let right = ctx.rec(&r, &format!("R2-BEAMS{}.txt", n + 1));
+        let cross = ctx.rec(&r, &format!("R2-BEAMS{}.txt", 2 * n + 1));
+        ctx.report.add(Check::new(
+            "9",
+            "grid, EB31OS: settlement of the joint, mm (-U3)",
+            get(&u, 2).map(|v| -v),
+            w,
+            0.005,
+        ));
+        ctx.report.add(Check::new(
+            "9",
+            "grid, EB31OS: turn of the joint, rad (UR1)",
+            get(&u, 3),
+            turn,
+            0.005,
+        ));
+        for (what, v) in [
+            ("left", get(&left, 6).map(f64::abs)),
+            ("right", get(&right, 5).map(f64::abs)),
+        ] {
+            ctx.report.add(Check::new(
+                "9",
+                &format!("grid, EB31OS: torsion in the {what} half of the main beam, N*mm"),
+                v,
+                torsion.abs(),
+                0.02,
+            ));
+        }
+        ctx.report.add(Check::new(
+            "9",
+            "grid, EB31OS: moment at the end of the cross beam, N*mm (twice the torsion)",
+            get(&cross, 3).map(f64::abs),
+            2.0 * torsion.abs(),
+            0.02,
+        ));
+    }
+    if let Some(r) = ctx.run(&models::grid(n, false), "b31-grid", &q) {
+        let u = ctx.rec(&r, &format!("R1-U{}.txt", n + 1));
+        let cross = ctx.rec(&r, &format!("R2-S{}.txt", 2 * n + 1));
+        ctx.report.add(
+            Check::new(
+                "9",
+                "grid, B31: turn of the joint, rad (UR1)",
+                get(&u, 3),
+                turn,
+                0.005,
+            )
+            .finding()
+            .note("the torsion of B31 is rigid"),
+        );
+        ctx.report.add(
+            Check::new(
+                "9",
+                "grid, B31: moment at the end of the cross beam, N*mm",
+                cross
+                    .as_deref()
+                    .and_then(|s| b31_point(s, 0))
+                    .map(|s| s[2].abs()),
+                2.0 * torsion.abs(),
+                0.02,
+            )
+            .finding(),
+        );
+    }
+    ctx.report.line("");
+    ctx.report.table_from(from);
+
+    house(ctx);
+}
+
+/// The numbers of a run of the house in the order of its answers.
+fn house_values(ctx: &mut Ctx, r: &Run, answers: &[models::Answer]) -> Vec<Option<f64>> {
+    let mut rows: std::collections::BTreeMap<String, Option<Vec<f64>>> =
+        std::collections::BTreeMap::new();
+    let mut out = Vec::new();
+    for a in answers {
+        let file = match a.kind.as_str() {
+            "U" => format!("R1-U{}.txt", a.tag),
+            "S" | "M" => format!("R2-S{}.txt", a.tag),
+            _ => format!("R3-BEAMS{}.txt", a.tag),
+        };
+        let row = rows
+            .entry(file.clone())
+            .or_insert_with(|| ctx.rec(r, &file));
+        out.push(match a.kind.as_str() {
+            "M" => row
+                .as_deref()
+                .and_then(|v| models::s4_moment(v, models::HOUSE_SLAB))
+                .map(|m| m[a.at]),
+            _ => get(row, a.at),
+        });
+    }
+    out
+}
+
+/// The whole house of models/house.sp: with EB31OS, with B31, and its frequencies.
+fn house(ctx: &mut Ctx) {
+    let q = RunOptions::quiet();
+    let answers = models::house_answers();
+    let of = |k: &str| match k {
+        "U" => "settlements of the slabs, mm",
+        "S" => "forces of the piles, N",
+        "BEAMS" => "end forces of the beams and columns, N and N*mm",
+        _ => "moments of the slabs, N*mm per mm",
+    };
+    ctx.report.line(
+        "A whole house (`models/house.sp`): 1134 nodes, 523 bars, 850 plates, 57 piles. The numbers of suanPan stand \
+         against the same formulas written again apart from it (the largest difference of a kind over its largest \
+         number) and against a separate calculation with other plates and bars.",
+    );
+    ctx.report.line("");
+    let from = ctx.report.checks.len();
+    let mut table = Vec::new();
+    for (model, name, b31) in [
+        (models::HOUSE.to_string(), "house", false),
+        (models::house_b31(), "house-b31", true),
+    ] {
+        let Some(r) = ctx.run(&model, name, &q) else {
+            continue;
+        };
+        let used: Vec<models::Answer> = answers
+            .iter()
+            .filter(|a| a.kind != "F" && !(b31 && a.kind == "BEAMS"))
+            .cloned()
+            .collect();
+        let got = house_values(ctx, &r, &used);
+        for kind in ["U", "S", "BEAMS", "M"] {
+            let rows: Vec<(&models::Answer, Option<f64>)> = used
+                .iter()
+                .zip(got.iter().copied())
+                .filter(|(a, _)| a.kind == kind)
+                .collect();
+            if rows.is_empty() {
+                continue;
+            }
+            // BEAMS holds forces and moments: each number is measured against its own kind
+            let force = |a: &models::Answer| a.kind == "BEAMS" && a.at == 0;
+            let want = |a: &models::Answer| if b31 { a.b31 } else { a.formulas };
+            let largest = |a: &models::Answer, pick: &dyn Fn(&models::Answer) -> f64| {
+                rows.iter()
+                    .filter(|(x, _)| force(x) == force(a))
+                    .map(|(x, _)| pick(x).abs())
+                    .fold(0.0, f64::max)
+            };
+            let worst = |pick: &dyn Fn(&models::Answer) -> f64| -> Option<f64> {
+                rows.iter().try_fold(0.0f64, |m, (a, g)| {
+                    g.map(|g| m.max((g - pick(a)).abs() / largest(a, pick)))
+                })
+            };
+            let c = Check::new(
+                "9",
+                &format!("{name}, {}: against the formulas", of(kind)),
+                worst(&want),
+                0.0,
+                1e-5,
+            )
+            .scale(1.0);
+            ctx.report.add(if b31 { c.finding() } else { c });
+            ctx.report.add(
+                Check::new(
+                    "9",
+                    &format!("{name}, {}: against the separate calculation", of(kind)),
+                    worst(&|a| a.separate),
+                    0.0,
+                    match kind {
+                        "U" | "S" => 0.01,
+                        "BEAMS" => 0.03,
+                        _ => 0.08,
+                    },
+                )
+                .scale(1.0)
+                .finding(),
+            );
+        }
+        if !b31 {
+            let load: f64 = models::HOUSE
+                .lines()
+                .filter(|l| l.starts_with("cload ") && l.contains(" U3 "))
+                .filter_map(|l| l.split_whitespace().nth(3)?.parse::<f64>().ok())
+                .sum();
+            let piles: Option<f64> = used
+                .iter()
+                .zip(&got)
+                .filter(|(a, _)| a.kind == "S")
+                .map(|(_, g)| *g)
+                .sum();
+            ctx.report.add(Check::new(
+                "9",
+                "house: the forces of all piles together, N (the loads)",
+                piles,
+                load,
+                1e-6,
+            ));
+            for (a, g) in used.iter().zip(&got) {
+                if a.kind != "S" {
+                    table.push(format!(
+                        "| {} | {} | {} | {} |",
+                        a.what,
+                        g.map(fmt_num).unwrap_or_else(|| "none".into()),
+                        fmt_num(a.formulas),
+                        fmt_num(a.separate)
+                    ));
+                }
+            }
+        }
+    }
+    let limited = RunOptions {
+        wrap: vec!["timeout".into(), "600".into()],
+        ..RunOptions::with_log()
+    };
+    if let Some(r) = ctx.run(&models::house_modal(), "house-modal", &limited) {
+        let log = parse_eigen_log(&r.stdout);
+        let file = r.work.join("Eigenvalue.h5");
+        let eig = h5::readers()
+            .first()
+            .and_then(|rd| h5::read_eigenvalues(rd.as_ref(), &file).ok());
+        let (freq, src) = frequencies(&None, &eig, &log.0);
+        for (i, a) in answers.iter().filter(|a| a.kind == "F").enumerate() {
+            ctx.report.add(
+                Check::new(
+                    "9",
+                    &format!("house, {}, from {src}, Hz", a.what),
+                    freq.get(i).copied(),
+                    a.formulas,
+                    1e-4,
+                )
+                .note(&format!("separate calculation {}", fmt_num(a.separate)))
+                .finding(),
+            );
+        }
+    }
+    ctx.report.line("");
+    ctx.report.table_from(from);
+    ctx.report
+        .line("| the house with EB31OS | suanPan | formulas | separate calculation |");
+    ctx.report.line("| --- | --- | --- | --- |");
+    for l in table {
+        ctx.report.line(&l);
+    }
+    ctx.report.line("");
 }

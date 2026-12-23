@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! `s-suanpan-probe --suanpan DIR --label NAME --work DIR [--items 2,3,4,5,6,8]`
+//! `s-suanpan-probe --suanpan DIR --label NAME --work DIR [--items 2,3,4,5,6,8,9]`
 //!
 //! Runs the spike items against one suanPan installation and prints a Markdown report.
 //! Exit code 1 when an acceptance check fails, 2 on usage errors.
@@ -11,7 +11,9 @@ use s_suanpan_probe::items::{self, Ctx};
 use s_suanpan_probe::{Report, Suanpan};
 
 fn usage() -> ExitCode {
-    eprintln!("usage: s-suanpan-probe --suanpan DIR --label NAME --work DIR [--items 2,3,4,5,6,8]");
+    eprintln!(
+        "usage: s-suanpan-probe --suanpan DIR --label NAME --work DIR [--items 2,3,4,5,6,8,9]"
+    );
     ExitCode::from(2)
 }
 
@@ -20,7 +22,7 @@ fn main() -> ExitCode {
     let mut dir = None;
     let mut label = None;
     let mut work = None;
-    let mut list = "2,3,4,5,6,8".to_string();
+    let mut list = "2,3,4,5,6,8,9".to_string();
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
@@ -66,6 +68,7 @@ fn main() -> ExitCode {
                 "5" => items::item5(&mut ctx),
                 "6" => items::item6(&mut ctx),
                 "8" => items::item8(&mut ctx),
+                "9" => items::item9(&mut ctx),
                 _ => {
                     eprintln!("s-suanpan-probe: unknown item {item}");
                     return ExitCode::from(2);

@@ -1,0 +1,164 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# The answers for house.sp in N, mm and Hz; a moment of a slab in N*mm per mm, plus: tension on top.
+# Columns:
+# 1 where the number comes from: U a row of Node U; S a row of Element S of a Joint; BEAMS a row
+#   of Element BEAMS of an EB31OS; M the moment of an S4 from its row of Element S; F a frequency
+# 2 the node, the element or the number of the frequency; 3 the place in the row, from 0
+# 4 by the formulas of EB31OS.cpp, S4.cpp, B31.cpp and Joint.cpp, written again apart from suanPan
+# 5 by a separate calculation: the same mesh, plates of another kind (ACM), bars of beam theory
+# 6 by the formulas of column 4 with B31, whose torsion is rigid, in place of EB31OS
+# 7 what it is
+U	95	2	-9.8341455	-9.8532402	-9.3121151	lowest point of slb-1
+U	149	2	-11.640192	-11.701445	-10.731205	lowest point of slb-2
+U	215	2	-9.2053813	-9.2221217	-9.024448	lowest point of slb-3
+U	314	2	-10.082207	-10.146361	-9.5879364	lowest point of slb-4
+U	424	2	-9.0229181	-9.0593745	-8.7234289	lowest point of slb-5
+U	154	2	-9.6256042	-9.629598	-9.295302	lowest point of slb-6
+U	557	2	-8.2155679	-8.2057794	-7.5529205	lowest point of slb-7
+U	575	2	-8.7238757	-8.7188826	-7.9925539	lowest point of slb-8
+U	491	2	-9.2336471	-9.2393945	-9.0201589	lowest point of slb-9
+U	429	2	-8.0665727	-8.0805214	-7.9460712	lowest point of slb-10
+U	753	2	-8.6991164	-8.7299078	-8.5247343	lowest point of slb-11
+U	817	2	-8.3343824	-8.3734881	-8.1935898	lowest point of slb-12
+U	887	2	-9.0677566	-9.1108284	-8.8130517	lowest point of slb-13
+S	4001	2	-81746.036	-81691.607	-87089.128	force of pil-1
+S	4002	2	-84221.931	-84170.03	-88795.394	force of pil-2
+S	4003	2	-92496.561	-92491.607	-93280.916	force of pil-3
+S	4004	2	-93364.48	-93362.257	-93517.277	force of pil-4
+S	4005	2	-94703.806	-94698.369	-94862.874	force of pil-5
+S	4006	2	-100537.1	-100535.83	-99553.418	force of pil-6
+S	4007	2	-100144.35	-100147.75	-98821.521	force of pil-7
+S	4008	2	-99213.216	-99227.499	-96630.124	force of pil-8
+S	4009	2	-99239.304	-99255.048	-96218.82	force of pil-9
+S	4010	2	-87910.543	-87869.406	-88228.44	force of pil-10
+S	4011	2	-89957.145	-89920.332	-89881.49	force of pil-11
+S	4012	2	-95121.478	-95084.922	-98680.329	force of pil-12
+S	4013	2	-95634.77	-95596.062	-98954.231	force of pil-13
+S	4014	2	-97359.881	-97336.495	-99357.259	force of pil-14
+S	4015	2	-117832.46	-117867.2	-114544.13	force of pil-15
+S	4016	2	-119091.81	-119138.89	-114940.96	force of pil-16
+S	4017	2	-119352.83	-119402	-114952.69	force of pil-17
+S	4018	2	-108968.8	-108994.61	-106932.41	force of pil-18
+S	4019	2	-109087.11	-109114.05	-107100.59	force of pil-19
+S	4020	2	-107693.59	-107713.79	-106383.63	force of pil-20
+S	4021	2	-103074.68	-103104.26	-102483.36	force of pil-21
+S	4022	2	-102699.73	-102728.68	-102597.27	force of pil-22
+S	4023	2	-102416.04	-102442.11	-102183.3	force of pil-23
+S	4024	2	-93146.889	-93140.52	-94360.818	force of pil-24
+S	4025	2	-92464.857	-92458.464	-94417.687	force of pil-25
+S	4026	2	-94013.826	-93998.016	-95612.868	force of pil-26
+S	4027	2	-102644.1	-102625.78	-102744.14	force of pil-27
+S	4028	2	-102840.15	-102829.76	-102280.38	force of pil-28
+S	4029	2	-106624.62	-106676.86	-104971.29	force of pil-29
+S	4030	2	-106801.06	-106855.68	-105238.58	force of pil-30
+S	4031	2	-105055.99	-105101.57	-104365.76	force of pil-31
+S	4032	2	-103451.47	-103446.94	-103447.9	force of pil-32
+S	4033	2	-102796.2	-102792.33	-102738.98	force of pil-33
+S	4034	2	-101218.34	-101225.55	-101241.7	force of pil-34
+S	4035	2	-88665.049	-88639.676	-90699.768	force of pil-35
+S	4036	2	-88332.582	-88306.949	-90085.211	force of pil-36
+S	4037	2	-103998.91	-104002.03	-102066.27	force of pil-37
+S	4038	2	-104206.12	-104207.71	-102133.66	force of pil-38
+S	4039	2	-100730.76	-100774.81	-100881.42	force of pil-39
+S	4040	2	-100438.79	-100479.65	-101145.58	force of pil-40
+S	4041	2	-100515.06	-100553.75	-101022.75	force of pil-41
+S	4042	2	-100258.89	-100249.06	-101469.85	force of pil-42
+S	4043	2	-100172.96	-100171.74	-100759.65	force of pil-43
+S	4044	2	-99538.138	-99546.007	-99104.463	force of pil-44
+S	4045	2	-87487.516	-87478.107	-88083.756	force of pil-45
+S	4046	2	-87749.632	-87743.532	-88122.914	force of pil-46
+S	4047	2	-103257.67	-103215.93	-101709.76	force of pil-47
+S	4048	2	-103442.81	-103405.97	-102380.26	force of pil-48
+S	4049	2	-102006.52	-101997.45	-102679.92	force of pil-49
+S	4050	2	-101942.28	-101936.43	-102947.53	force of pil-50
+S	4051	2	-101672.19	-101663.17	-102824.96	force of pil-51
+S	4052	2	-103288.91	-103267.61	-103722.13	force of pil-52
+S	4053	2	-102365.14	-102341.48	-102975.44	force of pil-53
+S	4054	2	-97368.123	-97350.611	-97655.483	force of pil-54
+S	4055	2	-96826.467	-96810.731	-97240.985	force of pil-55
+S	4056	2	-89554.433	-89554.436	-89519.559	force of pil-56
+S	4057	2	-87954.344	-87957.378	-88057.526	force of pil-57
+BEAMS	240	4	-60484584	-61934668	-55909498	moment of bem-28
+BEAMS	206	4	-59419683	-60603406	-53318732	moment of bem-24
+BEAMS	274	4	-58559250	-59715660	-47594589	moment of bem-32
+BEAMS	275	3	53583212	53388692	48945236	moment of bem-33
+BEAMS	119	3	51498303	52275667	45259794	moment of bem-15
+BEAMS	241	3	51258442	51323417	50795121	moment of bem-29
+BEAMS	207	3	51127326	50853680	44803333	moment of bem-25
+BEAMS	290	4	-44258745	-45199276	-50237619	moment of bem-34
+BEAMS	118	4	-42444826	-44106302	-40029272	moment of bem-14
+BEAMS	52	4	-42062228	-42865340	-39091728	moment of bem-6
+BEAMS	100	3	41178248	41747383	38134881	moment of bem-13
+BEAMS	173	3	39856661	39753013	53925755	moment of bem-21
+BEAMS	172	4	-39627183	-40469753	-42223316	moment of bem-20
+BEAMS	138	3	38720648	38893500	40839303	moment of bem-17
+BEAMS	489	3	-36345718	-36443452	-24572187	moment of ftg-31
+BEAMS	58	3	35955636	37466837	27855802	moment of bem-8
+BEAMS	9	6	-6766773.8	-6429408.9	1009672.2	torsion of bem-2
+BEAMS	42	6	6720021.7	6089534.9	26767096	torsion of bem-6
+BEAMS	264	6	6683319.1	6469898.6	56817033	torsion of bem-31
+BEAMS	212	6	6604790.1	5558832.3	-17602773	torsion of bem-25
+BEAMS	281	6	-6590523.6	-6422475.7	11498593	torsion of bem-34
+BEAMS	163	6	6246843.7	6097171.4	3660488	torsion of bem-20
+BEAMS	391	0	-339528.25	-339659.25	-327688.93	axial force of col-7
+BEAMS	396	0	-309001.27	-309074.21	-303668.39	axial force of col-8
+BEAMS	416	0	-301608.83	-301761.27	-297702.79	axial force of col-12
+BEAMS	401	0	-291442.21	-291526.81	-290515.69	axial force of col-9
+M	1072	0	5262.8273	5095.1757	3785.6838	over a support, slb-1 along X
+M	1035	0	-5336.2677	-5373.7803	-4375.7307	in the span, slb-1 along X
+M	1080	1	5366.3265	5217.4324	5136.1549	over a support, slb-1 along Y
+M	1045	1	-5999.382	-6028.3416	-5669.7324	in the span, slb-1 along Y
+M	1082	0	8788.1285	8752.8448	7802.6624	over a support, slb-2 along X
+M	1136	0	-8101.5132	-8112.9988	-6748.3653	in the span, slb-2 along X
+M	1190	1	6190.3381	5988.5317	5905.7412	over a support, slb-2 along Y
+M	1135	1	-8994.0662	-9014.2652	-7708.2162	in the span, slb-2 along Y
+M	1239	0	4889.4074	4846.3156	3130.5694	over a support, slb-3 along X
+M	1212	0	263.72396	337.41611	537.4404	in the span, slb-3 along X
+M	1240	1	5658.7335	5560.7844	4786.3336	over a support, slb-3 along Y
+M	1205	1	-3886.2602	-3869.3204	-4524.0329	in the span, slb-3 along Y
+M	1250	0	5130.2304	4967.2095	4027.3372	over a support, slb-4 along X
+M	1285	0	-6900.5995	-6929.1174	-5498.1307	in the span, slb-4 along X
+M	1250	1	6043.9909	5887.5765	4920.6225	over a support, slb-4 along Y
+M	1285	1	-6599.4583	-6638.7273	-6010.0484	in the span, slb-4 along Y
+M	1413	0	6981.5774	6675.304	4081.207	over a support, slb-5 along X
+M	1369	0	-5201.0806	-5175.3869	-4376.2728	in the span, slb-5 along X
+M	1342	1	7580.7427	7741.2518	6841.3359	over a support, slb-5 along Y
+M	1369	1	-4699.9203	-4587.3261	-4047.7198	in the span, slb-5 along Y
+M	1459	0	5910.8862	5882.247	5577.3531	over a support, slb-6 along X
+M	1433	0	-4299.8424	-4121.3948	-4378.3138	in the span, slb-6 along X
+M	1435	1	8500.8942	7937.0872	4048.6059	over a support, slb-6 along Y
+M	1464	1	-2102.9998	-1694.6806	-2173.7315	in the span, slb-6 along Y
+M	1489	0	4450.7454	4423.6156	3709.2453	over a support, slb-7 along X
+M	1488	0	1020.1005	1067.038	1157.7698	in the span, slb-7 along X
+M	1489	1	6840.0163	6840.0577	6163.7273	over a support, slb-7 along Y
+M	1470	1	-1463.5213	-1266.0858	-2056.7278	in the span, slb-7 along Y
+M	1495	0	5189.8073	5140.0374	4048.5097	over a support, slb-8 along X
+M	1521	0	-3580.6208	-3566.0187	-3114.0576	in the span, slb-8 along X
+M	1495	1	7552.9702	7572.2465	6044.9054	over a support, slb-8 along Y
+M	1548	1	-1196.3618	-1109.8246	-1175.2507	in the span, slb-8 along Y
+M	1553	0	7280.3815	7083.6295	6904.2727	over a support, slb-9 along X
+M	1582	0	-3562.9903	-3532.2202	-3476.5687	in the span, slb-9 along X
+M	1553	1	4287.4385	4180.1779	4790.2608	over a support, slb-9 along Y
+M	1595	1	-2316.2192	-2261.0743	-1958.3942	in the span, slb-9 along Y
+M	1651	0	5741.4759	5592.9714	5313.2615	over a support, slb-10 along X
+M	1625	0	-3256.9476	-3259.1968	-3352.2915	in the span, slb-10 along X
+M	1651	1	3380.5843	3315.6408	3163.2447	over a support, slb-10 along Y
+M	1619	1	-1586.9652	-1553.8801	-1345.3586	in the span, slb-10 along Y
+M	1657	0	8574.9559	8286.2124	7889.8442	over a support, slb-11 along X
+M	1691	0	-4698.6851	-4678.0099	-4244.9831	in the span, slb-11 along X
+M	1657	1	3901.0905	3801.4969	3621.6474	over a support, slb-11 along Y
+M	1691	1	-1899.3305	-1888.4571	-1806.8473	in the span, slb-11 along Y
+M	1767	0	5846.999	5709.217	5271.4449	over a support, slb-12 along X
+M	1742	0	-4289.3557	-4296.806	-3966.9004	in the span, slb-12 along X
+M	1767	1	3188.6879	3097.214	2846.0589	over a support, slb-12 along Y
+M	1742	1	-3733.9833	-3767.9727	-3161.9606	in the span, slb-12 along Y
+M	1774	0	8783.5504	8552.7966	7809.81	over a support, slb-13 along X
+M	1819	0	-5523.7077	-5524.2968	-4824.2739	in the span, slb-13 along X
+M	1774	1	3763.7673	3655.5001	3239.2447	over a support, slb-13 along Y
+M	1819	1	-4579.5951	-4607.4705	-3553.0012	in the span, slb-13 along Y
+F	1	0	1.4759266	1.4756557	1.5027433	frequency 1, the loads taken as masses
+F	2	0	1.4924256	1.4923694	1.5069276	frequency 2, the loads taken as masses
+F	3	0	1.6472281	1.6500269	1.8201192	frequency 3, the loads taken as masses
+F	4	0	3.7208218	3.7035548	3.869059	frequency 4, the loads taken as masses
+F	5	0	3.7721379	3.7625434	4.4623604	frequency 5, the loads taken as masses
+F	6	0	3.8566944	3.8388519	4.5025968	frequency 6, the loads taken as masses

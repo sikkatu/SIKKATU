@@ -252,6 +252,7 @@ fn committed_models_are_complete() {
         ("ref-12", models::REF12),
         ("ref-12-truss", models::REF12_TRUSS),
         ("ref-12-single", models::REF12_SINGLE),
+        ("house", models::HOUSE),
     ] {
         let lines: Vec<&str> = text.lines().filter(|l| !l.trim().is_empty()).collect();
         assert!(lines[0].starts_with("# SPDX-License-Identifier"), "{name}");
@@ -339,6 +340,7 @@ fn all_models() -> Vec<(&'static str, &'static str)> {
         ("ref-12", models::REF12),
         ("ref-12-truss", models::REF12_TRUSS),
         ("ref-12-single", models::REF12_SINGLE),
+        ("house", models::HOUSE),
     ]
 }
 
@@ -382,7 +384,8 @@ fn every_joint_node_has_labelled_dofs() {
 
 /// B3DL applies the matrix whose columns are the local axes to global vectors as it is;
 /// that is right only when the matrix is symmetric. Every B31 of the committed models keeps it
-/// symmetric (the axes table of the probe measures the other case).
+/// symmetric (the axes table of the probe measures the other case), and every EB31OS too: B3DOSL
+/// takes its matrix from B3DL.
 #[test]
 fn every_b31_has_a_symmetric_b3dl_matrix() {
     fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
@@ -412,11 +415,13 @@ fn every_b31_has_a_symmetric_b3dl_matrix() {
         }
         for l in text.lines() {
             let w: Vec<&str> = l.split_whitespace().collect();
-            if w.len() < 7 || w[0] != "element" || w[1] != "B31" {
-                continue;
-            }
+            let at = match (w.first().copied(), w.get(1).copied()) {
+                (Some("element"), Some("B31")) => 6,
+                (Some("element"), Some("EB31OS")) => 12,
+                _ => continue,
+            };
             let (a, b) = (nodes[w[3]], nodes[w[4]]);
-            let v = orient[w[6]];
+            let v = orient[w[at]];
             let x = unit([b[0] - a[0], b[1] - a[1], b[2] - a[2]]);
             let y = unit(cross(v, x));
             let z = unit(cross(x, y));
@@ -539,4 +544,174 @@ fn axes_work_folders_are_unique() {
     sorted.sort();
     sorted.dedup();
     assert_eq!(sorted.len(), names.len(), "{names:?}");
+}
+
+/// Recorder number, type and the tags of every recorder of a model.
+fn recorded(text: &str) -> std::collections::BTreeMap<(String, u32), String> {
+    let mut out = std::collections::BTreeMap::new();
+    for l in text.lines().filter(|l| l.starts_with("plainrecorder ")) {
+        let w: Vec<&str> = l.split_whitespace().collect();
+        for t in &w[4..] {
+            out.insert((w[3].to_string(), t.parse().unwrap()), w[1].to_string());
+        }
+    }
+    out
+}
+
+/// The answers of the house belong to its model: every number has its recorder, every pile is
+/// there, and together the piles carry the loads.
+#[test]
+fn house_answers_fit_the_house() {
+    let answers = models::house_answers();
+    let count = |k: &str| answers.iter().filter(|a| a.kind == k).count();
+    assert_eq!(
+        ["U", "S", "BEAMS", "M", "F"].map(count),
+        [13, 57, 26, 52, 6]
+    );
+    let rec = recorded(models::HOUSE);
+    for a in &answers {
+        let kind = if a.kind == "M" { "S" } else { a.kind.as_str() };
+        if kind == "F" {
+            continue;
+        }
+        let number = match kind {
+            "U" => "1",
+            "S" => "2",
+            _ => "3",
+        };
+        assert_eq!(
+            rec.get(&(kind.to_string(), a.tag)).map(String::as_str),
+            Some(number),
+            "{a:?}"
+        );
+    }
+    let load: f64 = models::HOUSE
+        .lines()
+        .filter(|l| l.starts_with("cload ") && l.contains(" U3 "))
+        .map(|l| l.split_whitespace().nth(3).unwrap().parse::<f64>().unwrap())
+        .sum();
+    for pick in [
+        |a: &models::Answer| a.formulas,
+        |a: &models::Answer| a.separate,
+        |a: &models::Answer| a.b31,
+    ] {
+        let piles: f64 = answers.iter().filter(|a| a.kind == "S").map(pick).sum();
+        assert!(close(piles, load, 1e-6), "{piles} against {load}");
+    }
+    let slab = format!(" {}", models::HOUSE_SLAB);
+    for l in models::HOUSE
+        .lines()
+        .filter(|l| l.starts_with("element S4 "))
+    {
+        assert!(l.ends_with(&slab), "{l}");
+    }
+}
+
+/// The house with B31 keeps every bar, its section and its axes; in the frequency step the loads
+/// become masses.
+#[test]
+fn house_variants() {
+    let count = |t: &str, what: &str| t.lines().filter(|l| l.starts_with(what)).count();
+    let b31 = models::house_b31();
+    assert_eq!(count(&b31, "element EB31OS "), 0);
+    assert_eq!(
+        count(&b31, "element B31 "),
+        count(models::HOUSE, "element B31 ") + count(models::HOUSE, "element EB31OS ")
+    );
+    assert!(!b31.contains("B3DOSL") && !b31.contains("BEAMS"));
+    // columns 300 x 300, beams of two heights and the grade beams
+    for l in b31
+        .lines()
+        .filter(|l| l.starts_with("section Rectangle3D 1"))
+    {
+        let w: Vec<&str> = l.split_whitespace().collect();
+        for side in &w[3..5] {
+            let mm: f64 = side.parse().unwrap();
+            assert!((200.0..=800.0).contains(&mm) && mm % 10.0 == 0.0, "{l}");
+        }
+    }
+    let modal = models::house_modal();
+    assert_eq!(count(&modal, "cload "), 0);
+    assert_eq!(count(&modal, "plainrecorder "), 0);
+    let masses: f64 = modal
+        .lines()
+        .filter(|l| l.starts_with("mass 1"))
+        .map(|l| l.split_whitespace().nth(3).unwrap().parse::<f64>().unwrap())
+        .sum();
+    let piles: f64 = models::house_answers()
+        .iter()
+        .filter(|a| a.kind == "S")
+        .map(|a| -a.formulas)
+        .sum();
+    assert!(close(masses * 9810.0, piles, 1e-6), "{masses} t");
+    assert!(modal.trim_end().ends_with("exit"));
+}
+
+/// The grid keeps its balance: the main beam and the cross beam carry P, and without torsion of the
+/// main beam the end of the cross beam turns freely.
+#[test]
+fn grid_answers() {
+    use hand::grid::{joint, torsion, A, B, P};
+    let ei = hand::E * hand::I_B;
+    let (w, turn) = joint(1.0);
+    let main = 24.0 * ei / A.powi(3) * w;
+    let cross = 12.0 * ei / B.powi(3) * w - 6.0 * ei / B.powi(2) * turn;
+    assert!(close(main + cross, P, 1e-12));
+    // the moment at the end of the cross beam is the torsion of both halves
+    let end = 6.0 * ei / B.powi(2) * w - 4.0 * ei / B * turn;
+    assert!(close(end, 2.0 * torsion(1.0), 1e-12));
+    let (_, free) = joint(0.0);
+    assert!(close(
+        4.0 * ei / B * free,
+        6.0 * ei / B.powi(2) * joint(0.0).0,
+        1e-12
+    ));
+    let t = models::grid(8, true);
+    assert_eq!(t.matches("element EB31OS ").count(), 24);
+    assert!(t.contains("fix 1 E 1 17 25\n") && t.contains("cload 1 0 -100000 U3 9\n"));
+    assert!(t.contains("plainrecorder 2 Element BEAMS 8 9 17\n"));
+    assert_eq!(models::grid(8, false).matches("element B31 ").count(), 24);
+}
+
+/// A plate bent evenly by m has the stresses 12*m*z/t^3: the moment comes back.
+#[test]
+fn moment_of_a_plate_from_its_stresses() {
+    let (t, m) = (140.0, [5000.0, -3000.0, 700.0]);
+    let z = 0.6f64.sqrt() * t / 2.0;
+    let mut row = Vec::new();
+    for _ in 0..4 {
+        for e in [-z, 0.0, z] {
+            for (k, v) in m.iter().enumerate() {
+                // an even stress of the plane does not count
+                row.push(12.0 * v * e / (t * t * t) + 0.3 * (k as f64 + 1.0));
+            }
+        }
+    }
+    let got = models::s4_moment(&row, t).unwrap();
+    for k in 0..3 {
+        assert!(close(got[k], m[k], 1e-12), "{got:?}");
+    }
+    assert!(models::s4_moment(&row[..35], t).is_none());
+}
+
+/// The first element of the item 9 cantilevers balances the tip loads at both its ends.
+#[test]
+fn cantilevers_with_a_torque() {
+    for c in models::AXIS_CASES.iter() {
+        if !models::b3dl_symmetric(c.dir.map(f64::from), c.v.map(f64::from)) {
+            continue;
+        }
+        let t = models::os_axis_case(c);
+        assert_eq!(t.matches("element EB31OS ").count(), 4, "{}", c.label);
+        assert!(t.contains("plainrecorder 2 Element BEAMS 1\n"));
+        let (_, _, row) = models::os_axis_expected(c);
+        for (near, far) in [(1, 2), (3, 4)] {
+            assert!(
+                (row[far] + 0.75 * row[near]).abs() < 1e-6 * models::OS_TORQUE,
+                "{}: {row:?}",
+                c.label
+            );
+        }
+        assert_eq!(row[5], -row[6]);
+    }
 }

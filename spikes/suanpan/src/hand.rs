@@ -183,3 +183,37 @@ pub mod ref12 {
         participation().map(|g| g * g)
     }
 }
+
+/// Torsion constant of a rectangle with the sides `b <= h`, mm^4.
+pub fn torsion_constant(b: f64, h: f64) -> f64 {
+    b.powi(3) * h * (1.0 / 3.0 - 0.21 * (b / h) * (1.0 - b.powi(4) / (12.0 * h.powi(4))))
+}
+
+/// Item 9, the grid: a main beam along X of 2*A, built in at both ends, and a cross beam along Y of
+/// length B from its middle to a built-in end, both of section B; P downwards where they meet. The
+/// cross beam turns the main one, so the answer needs the main beam's torsion.
+pub mod grid {
+    pub const A: f64 = 3000.0;
+    pub const B: f64 = 4000.0;
+    pub const P: f64 = 100_000.0;
+    /// Shear modulus with Poisson's ratio 0.2.
+    pub const G: f64 = super::E / 2.4;
+
+    /// The settlement of the joint, mm, and its turn about X, rad (UR1), when the main beam's
+    /// torsional stiffness is `share` of G*J.
+    pub fn joint(share: f64) -> (f64, f64) {
+        let ei = super::E * super::I_B;
+        let gj = G * super::torsion_constant(300.0, 500.0) * share;
+        let k11 = 24.0 * ei / A.powi(3) + 12.0 * ei / B.powi(3);
+        let k12 = 6.0 * ei / B.powi(2);
+        let k22 = 4.0 * ei / B + 2.0 * gj / A;
+        // k11*w + k12*s = P, k12*w + k22*s = 0; s is the slope of the settlement along Y
+        let w = P * k22 / (k11 * k22 - k12 * k12);
+        let s = -k12 * w / k22;
+        (w, -s)
+    }
+    /// Torsion in each half of the main beam, N*mm; twice as much bends the cross beam there.
+    pub fn torsion(share: f64) -> f64 {
+        G * super::torsion_constant(300.0, 500.0) * share / A * joint(share).1
+    }
+}

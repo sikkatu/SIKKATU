@@ -407,3 +407,293 @@ pub fn without_modal_recorders(model: &str) -> String {
         .map(|l| format!("{l}\n"))
         .collect()
 }
+
+// Item 9: EB31OS, the elastic beam with true torsion.
+
+/// A whole house (models/house.sp) and its answers.
+pub const HOUSE: &str = include_str!("../models/house.sp");
+pub const HOUSE_EXPECTED: &str = include_str!("../models/house.expected.tsv");
+
+/// Torque about the member at the tip of the EB31OS cantilevers, N*mm.
+pub const OS_TORQUE: f64 = 1_000_000.0;
+
+/// The properties of an EB31OS of section B: E, G, A, IZ (deflection along local y), IY (along
+/// local z), J and no warping constant. In the axes cases the 500 mm side lies along local z.
+fn os_section(iz: f64, iy: f64) -> String {
+    format!(
+        "{} {} {} {iz} {iy} {} 0",
+        AX_E,
+        crate::hand::grid::G,
+        AX_A,
+        crate::hand::torsion_constant(300.0, 500.0)
+    )
+}
+
+/// A cantilever of the axes table made of EB31OS: the same tip force and a torque about the member.
+pub fn os_axis_case(c: &AxisCase) -> String {
+    let dir = f3(c.dir);
+    let norm = dot(dir, dir).sqrt();
+    let mut t = format!(
+        "# item 9: EB31OS cantilever {}, and a torque of 1 kN*m about it\n\
+         orientation B3DOSL 1 {} {} {}\n",
+        c.label, c.v[0], c.v[1], c.v[2]
+    );
+    for i in 0..5 {
+        let s = 750.0 * f64::from(i) / norm;
+        t.push_str(&format!(
+            "node {} {} {} {}\n",
+            i + 1,
+            dir[0] * s,
+            dir[1] * s,
+            dir[2] * s
+        ));
+    }
+    let section = os_section(AX_I_Z, AX_I_Y);
+    for i in 0..4 {
+        t.push_str(&format!(
+            "element EB31OS {} {} {} {section} 1\n",
+            i + 1,
+            i + 1,
+            i + 2
+        ));
+    }
+    // E holds the six usual freedoms; the seventh, warping, stays free, so the twist is T*L/(G*J)
+    t.push_str("fix 1 E 1\n");
+    let mut load = 0;
+    for (k, dof) in ["U1", "U2", "U3"].iter().enumerate() {
+        if c.force[k] != 0 {
+            load += 1;
+            t.push_str(&format!(
+                "cload {load} 0 {} {dof} 5\n",
+                AX_P * f64::from(c.force[k])
+            ));
+        }
+    }
+    for (k, dof) in ["UR1", "UR2", "UR3"].iter().enumerate() {
+        if c.dir[k] != 0 {
+            load += 1;
+            t.push_str(&format!(
+                "cload {load} 0 {} {dof} 5\n",
+                OS_TORQUE * dir[k] / norm
+            ));
+        }
+    }
+    t.push_str("plainrecorder 1 Node U 5\nplainrecorder 2 Element BEAMS 1\n");
+    t.push_str(STATIC);
+    t.push_str("analyze ignore-warning\nsave recorder 1 2\nexit\n");
+    t
+}
+
+/// The answers of `os_axis_case`: the tip displacement, the tip rotation with the twist, and the
+/// row of `BEAMS` of the first element: N, Mz and My at both ends, torsion at both ends. The
+/// numbers of the first end act on the element from the support, those of the second from beyond.
+pub fn os_axis_expected(c: &AxisCase) -> ([f64; 3], [f64; 3], [f64; 7]) {
+    let (u, mut r) = axis_expected(c);
+    let [x, y, z] = local_axes(f3(c.dir), f3(c.v));
+    let twist =
+        OS_TORQUE * AX_L / (crate::hand::grid::G * crate::hand::torsion_constant(300.0, 500.0));
+    for k in 0..3 {
+        r[k] += twist * x[k];
+    }
+    let f = f3(c.force).map(|k| k * AX_P);
+    let (n, vy, vz) = (dot(f, x), dot(f, y), dot(f, z));
+    let far = AX_L - 750.0;
+    let row = [
+        n,
+        -vy * AX_L,
+        vy * far,
+        vz * AX_L,
+        -vz * far,
+        -OS_TORQUE,
+        OS_TORQUE,
+    ];
+    (u, r, row)
+}
+
+/// The grid of `hand::grid`: each half of the main beam and the cross beam in `n` elements,
+/// EB31OS or B31. Nodes 1..=2n+1 along the main beam, the middle one is n+1; then the cross beam.
+pub fn grid(n: u32, true_torsion: bool) -> String {
+    use crate::hand::grid::{A, B, P};
+    let mut t = String::from("# item 9: a cross beam on a main beam that twists\n");
+    if true_torsion {
+        t.push_str("orientation B3DOSL 1 0 0 1\norientation B3DOSL 2 0 0 -1\n");
+    } else {
+        t.push_str(
+            "material Elastic1D 1 30000\nsection Rectangle3D 1 500 300 1\n\
+             orientation B3DL 1 0 0 1\norientation B3DL 2 0 0 -1\n",
+        );
+    }
+    let (da, db) = (A / f64::from(n), B / f64::from(n));
+    for i in 0..=2 * n {
+        t.push_str(&format!("node {} {} 0 0\n", i + 1, da * f64::from(i) - A));
+    }
+    for i in 1..=n {
+        t.push_str(&format!(
+            "node {} 0 {} 0\n",
+            2 * n + 1 + i,
+            db * f64::from(i)
+        ));
+    }
+    let section = os_section(AX_I_Z, AX_I_Y);
+    let mut line = |e: u32, i: u32, j: u32, o: u32| {
+        t.push_str(&if true_torsion {
+            format!("element EB31OS {e} {i} {j} {section} {o}\n")
+        } else {
+            format!("element B31 {e} {i} {j} 1 {o}\n")
+        });
+    };
+    for i in 1..=2 * n {
+        line(i, i, i + 1, 1);
+    }
+    for i in 1..=n {
+        let from = if i == 1 { n + 1 } else { 2 * n + i };
+        line(2 * n + i, from, 2 * n + 1 + i, 2);
+    }
+    t.push_str(&format!("fix 1 E 1 {} {}\n", 2 * n + 1, 3 * n + 1));
+    t.push_str(&format!("cload 1 0 {} U3 {}\n", -P, n + 1));
+    t.push_str(&format!("plainrecorder 1 Node U {}\n", n + 1));
+    let (kind, list) = if true_torsion {
+        ("BEAMS", format!("{n} {} {}", n + 1, 2 * n + 1))
+    } else {
+        ("S", format!("{}", 2 * n + 1))
+    };
+    t.push_str(&format!("plainrecorder 2 Element {kind} {list}\n"));
+    t.push_str(STATIC);
+    t.push_str("analyze ignore-warning\nsave recorder 1 2\nexit\n");
+    t
+}
+
+/// One line of `house.expected.tsv`.
+#[derive(Clone, Debug)]
+pub struct Answer {
+    /// U, S, BEAMS, M or F: which recorder the number comes from.
+    pub kind: String,
+    /// The node, the element or the number of the frequency.
+    pub tag: u32,
+    /// The place in the recorder row.
+    pub at: usize,
+    /// By the formulas of suanPan's elements.
+    pub formulas: f64,
+    /// By a separate calculation.
+    pub separate: f64,
+    /// By the formulas with B31 in place of EB31OS.
+    pub b31: f64,
+    pub what: String,
+}
+
+pub fn house_answers() -> Vec<Answer> {
+    HOUSE_EXPECTED
+        .lines()
+        .filter(|l| !l.starts_with('#') && !l.trim().is_empty())
+        .map(|l| {
+            let w: Vec<&str> = l.split('\t').collect();
+            assert_eq!(w.len(), 7, "house.expected.tsv: {l}");
+            let num = |i: usize| w[i].parse::<f64>().unwrap_or_else(|e| panic!("{l}: {e}"));
+            Answer {
+                kind: w[0].to_string(),
+                tag: w[1].parse().unwrap_or_else(|e| panic!("{l}: {e}")),
+                at: w[2].parse().unwrap_or_else(|e| panic!("{l}: {e}")),
+                formulas: num(3),
+                separate: num(4),
+                b31: num(5),
+                what: w[6].to_string(),
+            }
+        })
+        .collect()
+}
+
+/// house.sp with a B31 of the same section in place of every EB31OS.
+pub fn house_b31() -> String {
+    let mut sections: Vec<(String, String)> = Vec::new();
+    let mut body = String::new();
+    for l in HOUSE.lines() {
+        let w: Vec<&str> = l.split_whitespace().collect();
+        if w.first() == Some(&"orientation") && w.get(1) == Some(&"B3DOSL") {
+            body.push_str(&l.replace("B3DOSL", "B3DL"));
+        } else if w.first() == Some(&"element") && w.get(1) == Some(&"EB31OS") {
+            let v: Vec<f64> = w[5..12].iter().map(|x| x.parse().unwrap()).collect();
+            // A = b*h; the side along local y is in IZ, the side along local z in IY
+            let (along_y, along_z) = (
+                (12.0 * v[3] / v[2]).sqrt().round(),
+                (12.0 * v[4] / v[2]).sqrt().round(),
+            );
+            let s = format!("{along_z} {along_y}");
+            let k = match sections.iter().position(|(have, _)| *have == s) {
+                Some(k) => k,
+                None => {
+                    let tag = 101 + sections.len();
+                    sections.push((s.clone(), format!("section Rectangle3D {tag} {s} 6\n")));
+                    sections.len() - 1
+                }
+            };
+            body.push_str(&format!(
+                "element B31 {} {} {} {} {}",
+                w[2],
+                w[3],
+                w[4],
+                101 + k,
+                w[12]
+            ));
+        } else if l.starts_with("plainrecorder 3 Element BEAMS") {
+            body.push_str(&l.replace("BEAMS", "S"));
+        } else {
+            body.push_str(l);
+        }
+        body.push('\n');
+    }
+    let head: String = sections.iter().map(|(_, l)| l.as_str()).collect();
+    format!("material Elastic1D 6 30000\n{head}{body}")
+}
+
+/// house.sp in a frequency step: the vertical loads of the nodes as masses, six frequencies.
+pub fn house_modal() -> String {
+    let mut t = String::new();
+    for l in HOUSE.lines() {
+        let w: Vec<&str> = l.split_whitespace().collect();
+        match w.first() {
+            Some(&"cload") => {
+                if w[4] == "U3" {
+                    let weight: f64 = -w[3].parse::<f64>().unwrap();
+                    let node: u32 = w[5].parse().unwrap();
+                    t.push_str(&format!(
+                        "mass {} {node} {} 1 2 3\n",
+                        10_000 + node,
+                        weight / 9810.0
+                    ));
+                }
+            }
+            Some(&"plainrecorder") => break,
+            _ => {
+                t.push_str(l);
+                t.push('\n');
+            }
+        }
+    }
+    t.push_str(
+        "hdf5recorder 1 Eigen\nstep frequency 1 6\nanalyze ignore-warning\npeek eigenvalue\n\
+         save recorder 1\nexit\n",
+    );
+    t
+}
+
+/// The bending moments (x, y, twist) of an S4 per unit of width, from its row of `Element S`:
+/// stresses at 2 x 2 points in its plane, at each of them in 3 Gauss points through `t`.
+pub fn s4_moment(row: &[f64], t: f64) -> Option<[f64; 3]> {
+    let row = row.get(0..36)?;
+    let z = (0.6f64).sqrt();
+    let mut m = [0.0; 3];
+    for p in 0..4 {
+        for (k, (xi, w)) in [(-z, 5.0 / 9.0), (0.0, 8.0 / 9.0), (z, 5.0 / 9.0)]
+            .into_iter()
+            .enumerate()
+        {
+            for c in 0..3 {
+                m[c] += row[9 * p + 3 * k + c] * w * xi * t * t / 4.0 / 4.0;
+            }
+        }
+    }
+    Some(m)
+}
+
+/// Thickness of every slab of the house, mm.
+pub const HOUSE_SLAB: f64 = 140.0;
