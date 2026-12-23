@@ -1,0 +1,176 @@
+{
+  "what": "a soft clay to 4 m (N 3, no laboratory), a dense sand under it: no tip in the clay, a leap where it enters the sand",
+  "geology": {
+    "boreholes": [
+      {
+        "id": "bh-1",
+        "x_mm": 0,
+        "y_mm": 0,
+        "ground_z_mm": 0,
+        "gwt_depth_mm": 1000,
+        "end_mm": 12500,
+        "samples": [
+          {
+            "from_mm": 1000,
+            "to_mm": 1450,
+            "method": "SS",
+            "uscs": "CL",
+            "n": 3,
+            "w_pct": null,
+            "ll_pct": null,
+            "pl_pct": null,
+            "gamma_kn_m3": null,
+            "uc_pocket_kpa": null,
+            "src": {"page": 1}
+          },
+          {
+            "from_mm": 2500,
+            "to_mm": 2950,
+            "method": "SS",
+            "uscs": "CL",
+            "n": 3,
+            "w_pct": null,
+            "ll_pct": null,
+            "pl_pct": null,
+            "gamma_kn_m3": null,
+            "uc_pocket_kpa": null,
+            "src": {"page": 1}
+          },
+          {
+            "from_mm": 4000,
+            "to_mm": 4450,
+            "method": "SS",
+            "uscs": "SP",
+            "n": 50,
+            "w_pct": 18.0,
+            "ll_pct": null,
+            "pl_pct": null,
+            "gamma_kn_m3": 20.0,
+            "uc_pocket_kpa": null,
+            "src": {"page": 1}
+          },
+          {
+            "from_mm": 5500,
+            "to_mm": 5950,
+            "method": "SS",
+            "uscs": "SP",
+            "n": 50,
+            "w_pct": 18.0,
+            "ll_pct": null,
+            "pl_pct": null,
+            "gamma_kn_m3": 20.0,
+            "uc_pocket_kpa": null,
+            "src": {"page": 1}
+          },
+          {
+            "from_mm": 7000,
+            "to_mm": 7450,
+            "method": "SS",
+            "uscs": "SP",
+            "n": 50,
+            "w_pct": 18.0,
+            "ll_pct": null,
+            "pl_pct": null,
+            "gamma_kn_m3": 20.0,
+            "uc_pocket_kpa": null,
+            "src": {"page": 1}
+          },
+          {
+            "from_mm": 8500,
+            "to_mm": 8950,
+            "method": "SS",
+            "uscs": "SP",
+            "n": 50,
+            "w_pct": 18.0,
+            "ll_pct": null,
+            "pl_pct": null,
+            "gamma_kn_m3": 20.0,
+            "uc_pocket_kpa": null,
+            "src": {"page": 1}
+          },
+          {
+            "from_mm": 10000,
+            "to_mm": 10450,
+            "method": "SS",
+            "uscs": "SP",
+            "n": 50,
+            "w_pct": 18.0,
+            "ll_pct": null,
+            "pl_pct": null,
+            "gamma_kn_m3": 20.0,
+            "uc_pocket_kpa": null,
+            "src": {"page": 1}
+          },
+          {
+            "from_mm": 11500,
+            "to_mm": 11950,
+            "method": "SS",
+            "uscs": "SP",
+            "n": 50,
+            "w_pct": 18.0,
+            "ll_pct": null,
+            "pl_pct": null,
+            "gamma_kn_m3": 20.0,
+            "uc_pocket_kpa": null,
+            "src": {"page": 1}
+          }
+        ]
+      }
+    ],
+    "piles": [
+      {
+        "borehole": "bh-1",
+        "install": "driven",
+        "friction_from_mm": 1000,
+        "fs_t_per_m": [
+          {"from_mm": 0, "to_mm": 1500, "v": 1.5},
+          {"from_mm": 1500, "to_mm": 3000, "v": 1.5},
+          {"from_mm": 3000, "to_mm": 4500, "v": 1.5},
+          {"from_mm": 4500, "to_mm": 6000, "v": 10.5},
+          {"from_mm": 6000, "to_mm": 7500, "v": 10.5},
+          {"from_mm": 7500, "to_mm": 9000, "v": 10.5},
+          {"from_mm": 9000, "to_mm": 10500, "v": 10.5},
+          {"from_mm": 10500, "to_mm": 12000, "v": 10.5}
+        ],
+        "qb_t_m2": [{"tip_mm": 3000, "v": 14}, {"tip_mm": 7000, "v": 900}, {"tip_mm": 9000, "v": 900}, {"tip_mm": 11000, "v": 900}],
+        "fs_options": [2.5, 3.0],
+        "concrete_t_m3": 2.4,
+        "src": {"page": 3}
+      },
+      {
+        "borehole": "bh-1",
+        "install": "bored",
+        "friction_from_mm": 1000,
+        "fs_t_per_m": [
+          {"from_mm": 0, "to_mm": 1500, "v": 1.2},
+          {"from_mm": 1500, "to_mm": 3000, "v": 1.2},
+          {"from_mm": 3000, "to_mm": 4500, "v": 1.2},
+          {"from_mm": 4500, "to_mm": 6000, "v": 5.25},
+          {"from_mm": 6000, "to_mm": 7500, "v": 5.25},
+          {"from_mm": 7500, "to_mm": 9000, "v": 5.25},
+          {"from_mm": 9000, "to_mm": 10500, "v": 5.25},
+          {"from_mm": 10500, "to_mm": 12000, "v": 5.25}
+        ],
+        "qb_t_m2": [{"tip_mm": 3000, "v": 7.0}, {"tip_mm": 7000, "v": 450.0}, {"tip_mm": 9000, "v": 450.0}, {"tip_mm": 11000, "v": 450.0}],
+        "fs_options": [2.5, 3.0],
+        "concrete_t_m3": 2.4,
+        "src": {"page": 3}
+      }
+    ],
+    "shallow": [],
+    "recommendations": []
+  },
+  "pile": {"side_mm": 300, "concrete": "B30", "rebar": ["A400", 452.4]},
+  "head_mm": 1000,
+  "ratio": 1.2,
+  "expected": [
+    {"length_mm": 2000, "install": "driven", "q_th_kN": 9.8, "q_sp24_kN": 0.0, "q_body_kN": 1403.2, "q_allow_kN": 0.0, "governs": "soil"},
+    {"length_mm": 2000, "install": "prebored", "q_th_kN": 9.1, "q_sp24_kN": 0.0, "q_body_kN": 1403.2, "q_allow_kN": 0.0, "governs": "soil"},
+    {"length_mm": 6000, "install": "driven", "q_th_kN": 342.2, "q_sp24_kN": 422.3, "q_body_kN": 1340.1, "q_allow_kN": 342.2, "governs": "report"},
+    {"length_mm": 6000, "install": "prebored", "q_th_kN": 318.9, "q_sp24_kN": 338.7, "q_body_kN": 1340.1, "q_allow_kN": 282.3, "governs": "soil"},
+    {"length_mm": 8000, "install": "driven", "q_th_kN": 395.7, "q_sp24_kN": 530.4, "q_body_kN": 1340.1, "q_allow_kN": 395.7, "governs": "report"},
+    {"length_mm": 8000, "install": "prebored", "q_th_kN": 344.9, "q_sp24_kN": 397.8, "q_body_kN": 1340.1, "q_allow_kN": 331.5, "governs": "soil"},
+    {"length_mm": 10000, "install": "driven", "q_th_kN": 449.2, "q_sp24_kN": 642.2, "q_body_kN": 1340.1, "q_allow_kN": 449.2, "governs": "report"},
+    {"length_mm": 10000, "install": "prebored", "q_th_kN": 371.0, "q_sp24_kN": 458.3, "q_body_kN": 1340.1, "q_allow_kN": 371.0, "governs": "report"}
+  ]
+}

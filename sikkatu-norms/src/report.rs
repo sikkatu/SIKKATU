@@ -14,6 +14,9 @@
 //! weight of the pile. A tip stands only at a depth the report gives: there is no
 //! interpolation. The numbers stay in the tons of the report up to the last step.
 //!
+//! Reports of China give for each layer the friction `qsik` and the bearing `qpk` in kPa
+//! instead ([`by_layers`]): `Ra = (u * sum(qsik * h) + qpk * A) / 2` (JGJ 94-2008, 5.2.2).
+//!
 //! A pile may be driven into a leader hole as wide as its side; whether it is, the
 //! contractor decides. The hole ends [`LEADER_ABOVE_TIP_MM`] above the tip. Along it the
 //! soil holds as it holds a bored pile, below it and under the tip as a driven one.
@@ -134,4 +137,59 @@ pub fn capacity(
         ultimate_t,
         allowable,
     })
+}
+
+/// The factor of safety of a pile by the values of layers (JGJ 94-2008, 5.2.2).
+pub const LAYERS_FACTOR: f64 = 2.0;
+
+/// The load a pile from `head_mm` to `tip_mm` may carry by the friction and the bearing
+/// the report gives for its layers, kN. A layer without friction adds none; `None` when
+/// the layer at the tip has no bearing. Along a leader hole the values of a bored pile
+/// hold; a report without them says nothing of it.
+pub fn by_layers(
+    g: &Geology,
+    bh: &BhId,
+    install: PileInstall,
+    shape: PileShape,
+    head_mm: i64,
+    tip_mm: i64,
+) -> Option<f64> {
+    let bh = g.boreholes.iter().find(|b| b.id == *bh)?;
+    let row = |layer: &str, install: PileInstall| {
+        g.pile_params
+            .iter()
+            .find(|p| p.layer == layer && p.install == install)
+    };
+    let bored = g
+        .pile_params
+        .iter()
+        .any(|p| p.install == PileInstall::Bored);
+    if install == PileInstall::Prebored && !bored {
+        return None;
+    }
+    let hole = match install {
+        PileInstall::Prebored => (tip_mm - LEADER_ABOVE_TIP_MM).max(head_mm),
+        _ => head_mm,
+    };
+    let under = match install {
+        PileInstall::Bored => PileInstall::Bored,
+        _ => PileInstall::Driven,
+    };
+    let at = bh
+        .layers
+        .iter()
+        .find(|l| l.top_mm.0 < tip_mm && tip_mm <= l.bottom_mm.0)?;
+    let qpk = row(&at.layer, under)?.qpk_kpa?.0;
+    let mut per_m = 0.0;
+    for l in &bh.layers {
+        for (from, to, how) in [(head_mm, hole, PileInstall::Bored), (hole, tip_mm, under)] {
+            let h = l.bottom_mm.0.min(to) - l.top_mm.0.max(from);
+            if h > 0 {
+                let q = row(&l.layer, how).and_then(|p| p.qsik_kpa);
+                per_m += q.map_or(0.0, |q| q.0) * h as f64 / 1000.0;
+            }
+        }
+    }
+    let (u, a) = shape.perimeter_and_area();
+    Some((u * per_m + qpk * a) / LAYERS_FACTOR)
 }

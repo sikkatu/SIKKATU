@@ -1,0 +1,170 @@
+{
+  "what": "the same sand with N 40, water at 2 m: the blows of a fine sand under water count for less, so it is not dense",
+  "geology": {
+    "boreholes": [
+      {
+        "id": "bh-1",
+        "x_mm": 0,
+        "y_mm": 0,
+        "ground_z_mm": 0,
+        "gwt_depth_mm": 2000,
+        "end_mm": 12500,
+        "samples": [
+          {
+            "from_mm": 1000,
+            "to_mm": 1450,
+            "method": "SS",
+            "uscs": "SP",
+            "n": 40,
+            "w_pct": 12.0,
+            "ll_pct": null,
+            "pl_pct": null,
+            "gamma_kn_m3": 18.5,
+            "uc_pocket_kpa": null,
+            "src": {"page": 1}
+          },
+          {
+            "from_mm": 2500,
+            "to_mm": 2950,
+            "method": "SS",
+            "uscs": "SP",
+            "n": 40,
+            "w_pct": 12.0,
+            "ll_pct": null,
+            "pl_pct": null,
+            "gamma_kn_m3": 18.5,
+            "uc_pocket_kpa": null,
+            "src": {"page": 1}
+          },
+          {
+            "from_mm": 4000,
+            "to_mm": 4450,
+            "method": "SS",
+            "uscs": "SP",
+            "n": 40,
+            "w_pct": 12.0,
+            "ll_pct": null,
+            "pl_pct": null,
+            "gamma_kn_m3": 18.5,
+            "uc_pocket_kpa": null,
+            "src": {"page": 1}
+          },
+          {
+            "from_mm": 5500,
+            "to_mm": 5950,
+            "method": "SS",
+            "uscs": "SP",
+            "n": 40,
+            "w_pct": 12.0,
+            "ll_pct": null,
+            "pl_pct": null,
+            "gamma_kn_m3": 18.5,
+            "uc_pocket_kpa": null,
+            "src": {"page": 1}
+          },
+          {
+            "from_mm": 7000,
+            "to_mm": 7450,
+            "method": "SS",
+            "uscs": "SP",
+            "n": 40,
+            "w_pct": 12.0,
+            "ll_pct": null,
+            "pl_pct": null,
+            "gamma_kn_m3": 18.5,
+            "uc_pocket_kpa": null,
+            "src": {"page": 1}
+          },
+          {
+            "from_mm": 8500,
+            "to_mm": 8950,
+            "method": "SS",
+            "uscs": "SP",
+            "n": 40,
+            "w_pct": 12.0,
+            "ll_pct": null,
+            "pl_pct": null,
+            "gamma_kn_m3": 18.5,
+            "uc_pocket_kpa": null,
+            "src": {"page": 1}
+          },
+          {
+            "from_mm": 10000,
+            "to_mm": 10450,
+            "method": "SS",
+            "uscs": "SP",
+            "n": 40,
+            "w_pct": 12.0,
+            "ll_pct": null,
+            "pl_pct": null,
+            "gamma_kn_m3": 18.5,
+            "uc_pocket_kpa": null,
+            "src": {"page": 1}
+          },
+          {
+            "from_mm": 11500,
+            "to_mm": 11950,
+            "method": "SS",
+            "uscs": "SP",
+            "n": 40,
+            "w_pct": 12.0,
+            "ll_pct": null,
+            "pl_pct": null,
+            "gamma_kn_m3": 18.5,
+            "uc_pocket_kpa": null,
+            "src": {"page": 1}
+          }
+        ]
+      }
+    ],
+    "piles": [
+      {
+        "borehole": "bh-1",
+        "install": "driven",
+        "friction_from_mm": 1000,
+        "fs_t_per_m": [
+          {"from_mm": 0, "to_mm": 1500, "v": 9.0},
+          {"from_mm": 1500, "to_mm": 3000, "v": 9.0},
+          {"from_mm": 3000, "to_mm": 4500, "v": 9.0},
+          {"from_mm": 4500, "to_mm": 6000, "v": 9.0},
+          {"from_mm": 6000, "to_mm": 7500, "v": 9.0},
+          {"from_mm": 7500, "to_mm": 9000, "v": 9.0},
+          {"from_mm": 9000, "to_mm": 10500, "v": 9.0},
+          {"from_mm": 10500, "to_mm": 12000, "v": 9.0}
+        ],
+        "qb_t_m2": [{"tip_mm": 9000, "v": 600}],
+        "fs_options": [2.5, 3.0],
+        "concrete_t_m3": 2.4,
+        "src": {"page": 3}
+      },
+      {
+        "borehole": "bh-1",
+        "install": "bored",
+        "friction_from_mm": 1000,
+        "fs_t_per_m": [
+          {"from_mm": 0, "to_mm": 1500, "v": 4.5},
+          {"from_mm": 1500, "to_mm": 3000, "v": 4.5},
+          {"from_mm": 3000, "to_mm": 4500, "v": 4.5},
+          {"from_mm": 4500, "to_mm": 6000, "v": 4.5},
+          {"from_mm": 6000, "to_mm": 7500, "v": 4.5},
+          {"from_mm": 7500, "to_mm": 9000, "v": 4.5},
+          {"from_mm": 9000, "to_mm": 10500, "v": 4.5},
+          {"from_mm": 10500, "to_mm": 12000, "v": 4.5}
+        ],
+        "qb_t_m2": [{"tip_mm": 9000, "v": 300.0}],
+        "fs_options": [2.5, 3.0],
+        "concrete_t_m3": 2.4,
+        "src": {"page": 3}
+      }
+    ],
+    "shallow": [],
+    "recommendations": []
+  },
+  "pile": {"side_mm": 300, "concrete": "B30", "rebar": ["A400", 452.4]},
+  "head_mm": 1000,
+  "ratio": 1.2,
+  "expected": [
+    {"length_mm": 8000, "install": "driven", "q_th_kN": 358.5, "q_sp24_kN": 412.4, "q_body_kN": 1387.5, "q_allow_kN": 343.6, "governs": "soil"},
+    {"length_mm": 8000, "install": "prebored", "q_th_kN": 276.1, "q_sp24_kN": 277.7, "q_body_kN": 1387.5, "q_allow_kN": 231.4, "governs": "soil"}
+  ]
+}

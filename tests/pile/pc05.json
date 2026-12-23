@@ -1,0 +1,140 @@
+{
+  "what": "a dense gravel, N 50: the pile itself is the weakest, prestressed, 250 mm",
+  "geology": {
+    "boreholes": [
+      {
+        "id": "bh-1",
+        "x_mm": 0,
+        "y_mm": 0,
+        "ground_z_mm": 0,
+        "gwt_depth_mm": 5000,
+        "end_mm": 9000,
+        "samples": [
+          {
+            "from_mm": 1000,
+            "to_mm": 1450,
+            "method": "SS",
+            "uscs": "GW",
+            "n": 50,
+            "w_pct": 9.0,
+            "ll_pct": null,
+            "pl_pct": null,
+            "gamma_kn_m3": 21.0,
+            "uc_pocket_kpa": null,
+            "src": {"page": 1}
+          },
+          {
+            "from_mm": 2500,
+            "to_mm": 2950,
+            "method": "SS",
+            "uscs": "GW",
+            "n": 50,
+            "w_pct": 9.0,
+            "ll_pct": null,
+            "pl_pct": null,
+            "gamma_kn_m3": 21.0,
+            "uc_pocket_kpa": null,
+            "src": {"page": 1}
+          },
+          {
+            "from_mm": 4000,
+            "to_mm": 4450,
+            "method": "SS",
+            "uscs": "GW",
+            "n": 50,
+            "w_pct": 9.0,
+            "ll_pct": null,
+            "pl_pct": null,
+            "gamma_kn_m3": 21.0,
+            "uc_pocket_kpa": null,
+            "src": {"page": 1}
+          },
+          {
+            "from_mm": 5500,
+            "to_mm": 5950,
+            "method": "SS",
+            "uscs": "GW",
+            "n": 50,
+            "w_pct": 9.0,
+            "ll_pct": null,
+            "pl_pct": null,
+            "gamma_kn_m3": 21.0,
+            "uc_pocket_kpa": null,
+            "src": {"page": 1}
+          },
+          {
+            "from_mm": 7000,
+            "to_mm": 7450,
+            "method": "SS",
+            "uscs": "GW",
+            "n": 50,
+            "w_pct": 9.0,
+            "ll_pct": null,
+            "pl_pct": null,
+            "gamma_kn_m3": 21.0,
+            "uc_pocket_kpa": null,
+            "src": {"page": 1}
+          },
+          {
+            "from_mm": 8500,
+            "to_mm": 8950,
+            "method": "SS",
+            "uscs": "GW",
+            "n": 50,
+            "w_pct": 9.0,
+            "ll_pct": null,
+            "pl_pct": null,
+            "gamma_kn_m3": 21.0,
+            "uc_pocket_kpa": null,
+            "src": {"page": 1}
+          }
+        ]
+      }
+    ],
+    "piles": [
+      {
+        "borehole": "bh-1",
+        "install": "driven",
+        "friction_from_mm": 1000,
+        "fs_t_per_m": [
+          {"from_mm": 0, "to_mm": 1500, "v": 15.0},
+          {"from_mm": 1500, "to_mm": 3000, "v": 15.0},
+          {"from_mm": 3000, "to_mm": 4500, "v": 15.0},
+          {"from_mm": 4500, "to_mm": 6000, "v": 15.0},
+          {"from_mm": 6000, "to_mm": 7500, "v": 15.0},
+          {"from_mm": 7500, "to_mm": 9000, "v": 15.0}
+        ],
+        "qb_t_m2": [{"tip_mm": 7000, "v": 1800}],
+        "fs_options": [2.5, 3.0],
+        "concrete_t_m3": 2.4,
+        "src": {"page": 3}
+      },
+      {
+        "borehole": "bh-1",
+        "install": "bored",
+        "friction_from_mm": 1000,
+        "fs_t_per_m": [
+          {"from_mm": 0, "to_mm": 1500, "v": 7.5},
+          {"from_mm": 1500, "to_mm": 3000, "v": 7.5},
+          {"from_mm": 3000, "to_mm": 4500, "v": 7.5},
+          {"from_mm": 4500, "to_mm": 6000, "v": 7.5},
+          {"from_mm": 6000, "to_mm": 7500, "v": 7.5},
+          {"from_mm": 7500, "to_mm": 9000, "v": 7.5}
+        ],
+        "qb_t_m2": [{"tip_mm": 7000, "v": 900.0}],
+        "fs_options": [2.5, 3.0],
+        "concrete_t_m3": 2.4,
+        "src": {"page": 3}
+      }
+    ],
+    "shallow": [],
+    "recommendations": []
+  },
+  "pile": {"side_mm": 250, "concrete": "B35", "prestress_mpa": 8.0},
+  "head_mm": 1000,
+  "ratio": 1.2,
+  "expected": [
+    {"length_mm": 6000, "install": "driven", "q_th_kN": 560.5, "q_sp24_kN": 965.7, "q_body_kN": 547.3, "q_allow_kN": 456.1, "governs": "body"},
+    {"length_mm": 6000, "install": "prebored", "q_th_kN": 478.7, "q_sp24_kN": 824.1, "q_body_kN": 547.3, "q_allow_kN": 456.1, "governs": "body"}
+  ]
+}

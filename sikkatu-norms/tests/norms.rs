@@ -7,6 +7,8 @@ use std::fs;
 
 use serde_json::Value;
 use sikkatu_model::{from_json_str, BhId, Geology, PileInstall, Project};
+use sikkatu_norms::ground::{Density, Ground, Row};
+use sikkatu_norms::pile::{allowed, Limit, PileSpec};
 use sikkatu_norms::report::{capacity, tips, PileShape};
 use sikkatu_norms::seismic::{national, points_of, SiteClass, G};
 use sikkatu_norms::sp_ru::sp_ru;
@@ -115,6 +117,99 @@ fn a_leader_hole_weakens_the_friction_along_it() {
         assert!(capacity(&g, &bh, install, shape, 4500).is_none());
     }
     assert!(capacity(&g, &BhId::new(9), PileInstall::Driven, shape, 4000).is_none());
+}
+
+/// The ground, the pile and the depth of its head of a case of `tests/pile/`.
+fn pile_case(name: &str) -> (Geology, PileSpec, i64) {
+    let v = json(&format!("pile/{name}.json"));
+    (
+        serde_json::from_value(v["geology"].clone()).unwrap(),
+        serde_json::from_value(v["pile"].clone()).unwrap(),
+        v["head_mm"].as_i64().unwrap(),
+    )
+}
+
+/// `pc01`, 6 m, by hand: K 6000 kN/m4 (e 0.57), the width 1.5 * 0.3 + 0.5 = 0.95 m,
+/// EI 32.5e6 * 0.3^4 / 12 = 21937.5 kN m2, alpha (6000 * 0.95 / 21937.5)^0.2 = 0.7638,
+/// built in at 2 / 0.7638 = 2.618 m, a millimetre at the head for
+/// 0.7638^3 * 21937.5 / 2.441 / 1000 = 4.005 kN.
+#[test]
+fn a_pile_stands_sideways() {
+    let near = |a: f64, b: f64| assert!((a - b).abs() < 1e-3 * b, "{a} against {b}");
+    let n = package("sp-ru").unwrap();
+    let bh = BhId::new(1);
+    let (g, pile, head) = pile_case("pc01");
+    let s = n.pile_side(&pile, &g, &bh, head, head + 6000).unwrap();
+    near(s.k_kn_m4, 6000.0);
+    near(s.width_m, 0.95);
+    near(s.alpha_per_m, 0.7638);
+    near(s.fixed_m, 2.618);
+    near(s.head_kn_per_mm, 4.005);
+    assert_eq!(s.free_m, 0.0);
+    // Peat to 6 m holds nothing: the pile stands free in it and gives way.
+    let (g, pile, head) = pile_case("pc06");
+    let w = n.pile_side(&pile, &g, &bh, head, 19000).unwrap();
+    assert!(w.free_m > 4.9 && w.fixed_m > 7.0, "{w:?}");
+    assert!(w.head_kn_per_mm < s.head_kn_per_mm / 10.0, "{w:?}");
+    assert!(n.pile_side(&pile, &g, &bh, head, 5000).is_none());
+    let l = n.pile_layout();
+    assert_eq!((l.spacing_sides, l.seismic_depth_m), (3.0, 4.0));
+}
+
+/// The same 40 blows make a fine sand dense where it is dry and not under water.
+#[test]
+fn water_takes_the_density_of_a_fine_sand() {
+    let n = package("sp-ru").unwrap();
+    let bh = BhId::new(1);
+    let (wet, pile, head) = pile_case("pc02");
+    let mut dry = wet.clone();
+    dry.boreholes[0].gwt_depth_mm = Some(sikkatu_model::Mm(12500));
+    let density = |g: &Geology| match &n.strata(g, &bh).unwrap()[5].ground {
+        Ground::Firm { rows, .. } => match rows[0] {
+            Row::Sand { density, .. } => density,
+            r => panic!("{r:?}"),
+        },
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(
+        (density(&wet), density(&dry)),
+        (Density::Medium, Density::Dense)
+    );
+    let tip = |g: &Geology| {
+        let c = n.pile_capacity(&pile, g, &bh, head, 9000).unwrap();
+        c[0].soil.as_ref().unwrap().tip_kpa.unwrap()
+    };
+    assert!((tip(&dry) / tip(&wet) - 1.75).abs() < 1e-9);
+}
+
+/// The least of the limits, the ones against the design load brought to the service load;
+/// a soil the report leaves out makes no load out of nothing.
+#[test]
+fn the_least_limit_counts() {
+    let n = package("sp-ru").unwrap();
+    let bh = BhId::new(1);
+    let (g, mut pile, head) = pile_case("pc01");
+    let both = |p: &PileSpec, g: &Geology| n.pile_capacity(p, g, &bh, head, 9000).unwrap();
+    let a = allowed(&both(&pile, &g), 1.2).unwrap();
+    assert_eq!((a.by, a.install), (Limit::Report, PileInstall::Prebored));
+    pile.maker_kn = Some(100.0);
+    let m = allowed(&both(&pile, &g), 1.2).unwrap();
+    assert_eq!((m.kn, m.by), (100.0, Limit::Maker));
+    // No tables: the soil by the code, and the design load is 1.2 of the service load.
+    pile.maker_kn = None;
+    let mut bare = g.clone();
+    bare.piles.clear();
+    let s = allowed(&both(&pile, &bare), 1.2).unwrap();
+    assert_eq!(s.by, Limit::Soil);
+    assert!((s.kn * 1.2 - 274.4).abs() < 0.1, "{}", s.kn);
+    // Neither tables nor a symbol of the soil: nothing is known.
+    for x in &mut bare.boreholes[0].samples {
+        x.uscs = None;
+    }
+    assert_eq!(allowed(&both(&pile, &bare), 1.2), None);
+    // A class the package does not have.
+    pile.concrete = "B27".into();
+    assert!(n.pile_capacity(&pile, &g, &bh, head, 9000).is_none());
 }
 
 /// What the analysis of house-a needs is all in the package; a class it does not know is

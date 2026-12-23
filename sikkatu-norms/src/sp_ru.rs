@@ -16,11 +16,18 @@ use std::sync::OnceLock;
 
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
-use sikkatu_model::{sha256_hex, to_canonical_line, CmbId, LcId, RoomKind, Sha256Hex};
+use sikkatu_model::{
+    sha256_hex, to_canonical_line, BhId, CmbId, Geology, LcId, PileInstall, RoomKind, Sha256Hex,
+};
 
+use crate::cite::{self, every_number_cited, Cite, Documents, Number};
+use crate::ground::{GroundRules, Row, Stratum};
+use crate::pile::{PileCapacity, PileSide, PileSpec};
+use crate::report::{self, PileShape};
+use crate::sp24::PileRules;
 use crate::{
     AreaLoad, CaseSpec, Combination, CombinationKind, Concrete, Duration, LimitState, Nature,
-    NormPackage, Rebar, Source,
+    NormPackage, PileLayout, Rebar, Source,
 };
 
 /// The id of the package.
@@ -30,6 +37,8 @@ const DOCUMENTS: &str = include_str!("../../data/norms/sp-ru/documents.json");
 const MATERIALS: &str = include_str!("../../data/norms/sp-ru/materials.json");
 const LOADS: &str = include_str!("../../data/norms/sp-ru/loads.json");
 const SEISMIC: &str = include_str!("../../data/norms/sp-ru/seismic.json");
+const GROUND: &str = include_str!("../../data/norms/sp-ru/ground.json");
+const PILES: &str = include_str!("../../data/norms/sp-ru/piles.json");
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -38,22 +47,7 @@ struct DocumentsFile {
     note: String,
     package: String,
     edition: String,
-    documents: BTreeMap<String, Document>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Document {
-    doc: String,
-    edition: String,
-}
-
-/// A source as the data write it: the key of a document and the clause.
-#[derive(Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Cite {
-    doc: String,
-    clause: String,
+    documents: Documents,
 }
 
 /// Rows of numbers with one source for each field.
@@ -85,14 +79,6 @@ struct Floor {
 #[serde(deny_unknown_fields)]
 struct Roof {
     q_kpa: f64,
-    source: Cite,
-}
-
-/// One number with its source.
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Number {
-    v: f64,
     source: Cite,
 }
 
@@ -162,19 +148,41 @@ pub struct SeismicScale {
     pub source: Source,
 }
 
+/// The texts of the files of the package.
+#[derive(Clone, Copy)]
+struct Files<'a> {
+    documents: &'a str,
+    materials: &'a str,
+    loads: &'a str,
+    seismic: &'a str,
+    ground: &'a str,
+    piles: &'a str,
+}
+
+const FILES: Files<'static> = Files {
+    documents: DOCUMENTS,
+    materials: MATERIALS,
+    loads: LOADS,
+    seismic: SEISMIC,
+    ground: GROUND,
+    piles: PILES,
+};
+
 /// The package `sp-ru`.
 pub struct SpRu {
     edition: String,
     hash: Sha256Hex,
     concrete: Table<Concrete>,
     rebar: Table<Rebar>,
-    documents: BTreeMap<String, Document>,
+    documents: Documents,
     floors: Vec<(Vec<RoomKind>, AreaLoad)>,
     roof: AreaLoad,
     cases: Vec<CaseSpec>,
     psi_short: Psi,
     psi_long: Psi,
     scale: SeismicScale,
+    ground: GroundRules,
+    piles: PileRules,
 }
 
 /// The numeric fields of a row, all of which its table must cite.
@@ -191,35 +199,24 @@ fn numbers<T: serde::Serialize>(row: &T) -> Vec<String> {
 
 impl SpRu {
     /// Reads the package from the texts of its files.
-    fn read(documents: &str, materials: &str, loads: &str, seismic: &str) -> Result<SpRu, String> {
+    fn read(files: &Files) -> Result<SpRu, String> {
         fn parse<T: serde::de::DeserializeOwned>(name: &str, text: &str) -> Result<T, String> {
             serde_json::from_str(text).map_err(|e| format!("{name}: {e}"))
         }
-        let d: DocumentsFile = parse("documents.json", documents)?;
-        let m: MaterialsFile = parse("materials.json", materials)?;
-        let l: LoadsFile = parse("loads.json", loads)?;
-        let s: SeismicFile = parse("seismic.json", seismic)?;
+        let d: DocumentsFile = parse("documents.json", files.documents)?;
+        let m: MaterialsFile = parse("materials.json", files.materials)?;
+        let l: LoadsFile = parse("loads.json", files.loads)?;
+        let s: SeismicFile = parse("seismic.json", files.seismic)?;
+        let ground: GroundRules = parse("ground.json", files.ground)?;
+        let piles: PileRules = parse("piles.json", files.piles)?;
+        piles.whole()?;
         if d.package != ID {
             return Err(format!("documents.json: package {}", d.package));
         }
-        let whole = |c: &Cite| -> Result<Source, String> {
-            let doc = d
-                .documents
-                .get(&c.doc)
-                .ok_or_else(|| format!("no document {}", c.doc))?;
-            let source = Source {
-                doc: doc.doc.trim().to_string(),
-                edition: doc.edition.trim().to_string(),
-                clause: c.clause.trim().to_string(),
-            };
-            if source.doc.is_empty() || source.edition.is_empty() || source.clause.is_empty() {
-                return Err(format!(
-                    "a source without its words: {} {}",
-                    c.doc, c.clause
-                ));
-            }
-            Ok(source)
-        };
+        let whole = |c: &Cite| cite::whole(&d.documents, c);
+        for (name, text) in [("ground.json", files.ground), ("piles.json", files.piles)] {
+            every_number_cited(&d.documents, name, &parse(name, text)?)?;
+        }
         let cited = |table: &str, sources: &BTreeMap<String, Cite>, fields: Vec<String>| {
             for f in &fields {
                 match sources.get(f) {
@@ -301,10 +298,12 @@ impl SpRu {
         // The hash is of the data, whatever the order of keys and the spaces between them.
         let mut all = Map::new();
         for (name, text) in [
-            ("documents", documents),
-            ("loads", loads),
-            ("materials", materials),
-            ("seismic", seismic),
+            ("documents", files.documents),
+            ("ground", files.ground),
+            ("loads", files.loads),
+            ("materials", files.materials),
+            ("piles", files.piles),
+            ("seismic", files.seismic),
         ] {
             all.insert(name.into(), parse(name, text)?);
         }
@@ -321,6 +320,8 @@ impl SpRu {
             psi_short: l.psi_short,
             psi_long: l.psi_long,
             scale,
+            ground,
+            piles,
         })
     }
 
@@ -331,12 +332,13 @@ impl SpRu {
             .sources
             .get(field)
             .or_else(|| self.rebar.sources.get(field))?;
-        let d = self.documents.get(&c.doc)?;
-        Some(Source {
-            doc: d.doc.clone(),
-            edition: d.edition.clone(),
-            clause: c.clause.clone(),
-        })
+        cite::whole(&self.documents, c).ok()
+    }
+
+    /// The columns of the tables of SP 24 a row of the ground takes: `IL` under the tip
+    /// (`None` for a sand or where no tip may stand) and along the shaft.
+    pub fn pile_columns(&self, r: &Row) -> (Option<f64>, f64) {
+        self.piles.columns(r)
     }
 
     /// The scale of seismicity.
@@ -348,10 +350,7 @@ impl SpRu {
 /// The package, read once.
 pub fn sp_ru() -> &'static SpRu {
     static P: OnceLock<SpRu> = OnceLock::new();
-    P.get_or_init(|| {
-        SpRu::read(DOCUMENTS, MATERIALS, LOADS, SEISMIC)
-            .unwrap_or_else(|e| panic!("data/norms/sp-ru: {e}"))
-    })
+    P.get_or_init(|| SpRu::read(&FILES).unwrap_or_else(|e| panic!("data/norms/sp-ru: {e}")))
 }
 
 /// Every order of the cases of `set` that differs in which leads and which comes second:
@@ -467,6 +466,79 @@ impl NormPackage for SpRu {
         }
         out
     }
+
+    fn strata(&self, g: &Geology, bh: &BhId) -> Option<Vec<Stratum>> {
+        let bh = g.boreholes.iter().find(|b| b.id == *bh)?;
+        Some(self.ground.strata(g, bh))
+    }
+
+    fn pile_capacity(
+        &self,
+        pile: &PileSpec,
+        g: &Geology,
+        bh: &BhId,
+        head_mm: i64,
+        tip_mm: i64,
+    ) -> Option<Vec<PileCapacity>> {
+        let ground = self.strata(g, bh)?;
+        let c = self.concrete(&pile.concrete)?;
+        let at = (head_mm, tip_mm);
+        // The strength of the body: a rod built in where the soil begins to hold it.
+        let b = &self.piles.body;
+        let area_mm2 = (pile.side_mm * pile.side_mm) as f64;
+        let bars = match &pile.rebar {
+            Some((class, mm2)) => self.rebar(class)?.rsc_long_mpa * mm2,
+            None => 0.0,
+        };
+        let squeezed = b.gamma_b1 * c.rb_mpa - pile.prestress_mpa.unwrap_or(0.0);
+        let body_kn = self
+            .piles
+            .side(&ground, pile.side_mm, at, c.eb_mpa)
+            .and_then(|s| self.piles.buckling(s.fixed_m, pile.side_mm))
+            .map_or(0.0, |phi| phi * (squeezed * area_mm2 + bars) / 1000.0)
+            .max(0.0);
+        let shape = PileShape::Square {
+            side_mm: pile.side_mm,
+        };
+        let one = |install: PileInstall| PileCapacity {
+            install,
+            report_kn: report::capacity(g, bh, install, shape, tip_mm)
+                .and_then(|r| r.allowable.into_iter().max_by(|a, b| a.0.total_cmp(&b.0)))
+                .map(|(_, kn)| kn)
+                .or_else(|| report::by_layers(g, bh, install, shape, head_mm, tip_mm)),
+            soil: self.piles.soil(
+                &ground,
+                pile.side_mm,
+                at,
+                install == PileInstall::Prebored,
+                self.cases[0].gamma_f,
+            ),
+            body_kn,
+            maker_kn: pile.maker_kn,
+        };
+        Some(vec![one(PileInstall::Driven), one(PileInstall::Prebored)])
+    }
+
+    fn pile_side(
+        &self,
+        pile: &PileSpec,
+        g: &Geology,
+        bh: &BhId,
+        head_mm: i64,
+        tip_mm: i64,
+    ) -> Option<PileSide> {
+        let ground = self.strata(g, bh)?;
+        let eb = self.concrete(&pile.concrete)?.eb_mpa;
+        self.piles
+            .side(&ground, pile.side_mm, (head_mm, tip_mm), eb)
+    }
+
+    fn pile_layout(&self) -> PileLayout {
+        PileLayout {
+            spacing_sides: self.piles.spacing_sides.v,
+            seismic_depth_m: self.piles.into.seismic_m,
+        }
+    }
 }
 
 #[cfg(test)]
@@ -474,20 +546,19 @@ mod tests {
     use super::*;
 
     fn read_with(file: &str, from: &str, to: &str) -> Result<SpRu, String> {
-        let one = |name: &str, text: &str| {
-            if name == file {
-                assert!(text.contains(from), "{name}: no {from}");
-                text.replacen(from, to, 1)
-            } else {
-                text.to_string()
-            }
+        let mut f = FILES;
+        let text = match file {
+            "documents" => &mut f.documents,
+            "materials" => &mut f.materials,
+            "loads" => &mut f.loads,
+            "seismic" => &mut f.seismic,
+            "ground" => &mut f.ground,
+            _ => &mut f.piles,
         };
-        SpRu::read(
-            &one("documents", DOCUMENTS),
-            &one("materials", MATERIALS),
-            &one("loads", LOADS),
-            &one("seismic", SEISMIC),
-        )
+        assert!(text.contains(from), "{file}: no {from}");
+        let changed = text.replacen(from, to, 1);
+        *text = &changed;
+        SpRu::read(&f)
     }
 
     /// No number stands without its document, edition and clause: the package does not load
@@ -508,6 +579,18 @@ mod tests {
             ("loads", "\"doc\": \"sp20\"", "\"doc\": \"\""),
             ("loads", "\"dining\"", "\"stair\""),
             ("seismic", "\"clause\": \"5.5\"", "\"clause\": \" \""),
+            ("piles", "\"doc\": \"sp24\"", "\"doc\": \"sp25\""),
+            ("piles", "\"depth_m\": [3, 4,", "\"depth_m\": [4,"),
+            (
+                "piles",
+                "\"source\": {\"doc\": \"own\"",
+                "\"sours\": {\"doc\": \"own\"",
+            ),
+            (
+                "ground",
+                "\"near_mm\": {\"v\": 1500, ",
+                "\"near_mm\": {\"v\": 1500}, \"x\": {",
+            ),
         ] {
             assert!(read_with(file, from, to).is_err(), "{file}: {from} -> {to}");
         }

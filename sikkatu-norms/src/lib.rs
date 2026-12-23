@@ -6,17 +6,30 @@
 //! * [`package`]: a package by its id (`meta.norm_package`); v1 has `sp-ru` ([`sp_ru`]);
 //! * [`seismic`]: the seismicity of a site in the points of the package from the spectral
 //!   accelerations of a national standard (`data/hazards/<country>/`);
-//! * [`report`]: the capacity of a pile by the tables of the site investigation report.
+//! * [`ground`]: the ground of a report as the tables of the codes name it;
+//! * [`report`]: the capacity of a pile by the method of the site investigation report;
+//! * [`pile`]: what a driven pile may carry, the least of the report, the maker, the code
+//!   and its own strength;
+//! * [`country`]: the concrete, the steel and the piles sold in a country
+//!   (`data/countries/`).
 //!
 //! The thresholds the checks of a plan judge by are rules of their own
 //! (`data/rules/<package>.json`, `sikkatu-verify`).
 
+mod cite;
+pub mod country;
+pub mod ground;
+pub mod pile;
 pub mod report;
 pub mod seismic;
+mod sp24;
 pub mod sp_ru;
 
 use serde::{Deserialize, Serialize};
-use sikkatu_model::{CmbId, LcId, MaterialKind, Project, RoomKind, Sha256Hex};
+use sikkatu_model::{BhId, CmbId, Geology, LcId, MaterialKind, Project, RoomKind, Sha256Hex};
+
+use crate::ground::Stratum;
+use crate::pile::{PileCapacity, PileSide, PileSpec};
 
 /// Where a number comes from.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -135,6 +148,15 @@ pub struct Missing {
     pub what: String,
 }
 
+/// How piles stand.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+pub struct PileLayout {
+    /// The least distance between the axes of two piles, in sides of the pile.
+    pub spacing_sides: f64,
+    /// How deep a pile stands in the ground where the earth shakes, m.
+    pub seismic_depth_m: f64,
+}
+
 /// A package of norms.
 pub trait NormPackage: Sync {
     /// The id a project names (`sp-ru`).
@@ -154,6 +176,31 @@ pub trait NormPackage: Sync {
     fn load_cases(&self) -> &[CaseSpec];
     /// The combinations of `cases`, numbered from `cmb-1`.
     fn combinations(&self, cases: &[CaseSpec]) -> Vec<Combination>;
+
+    /// The strata of a borehole as the tables of the package take them.
+    fn strata(&self, g: &Geology, bh: &BhId) -> Option<Vec<Stratum>>;
+    /// What a pile from `head_mm` to `tip_mm` under the ground may carry at a borehole:
+    /// driven as it is and into a leader hole. `None` when the borehole or the class of
+    /// the pile is not known.
+    fn pile_capacity(
+        &self,
+        pile: &PileSpec,
+        g: &Geology,
+        bh: &BhId,
+        head_mm: i64,
+        tip_mm: i64,
+    ) -> Option<Vec<PileCapacity>>;
+    /// How the same pile stands against a sideways load; `None` also where all of it is in
+    /// soil that holds nothing.
+    fn pile_side(
+        &self,
+        pile: &PileSpec,
+        g: &Geology,
+        bh: &BhId,
+        head_mm: i64,
+        tip_mm: i64,
+    ) -> Option<PileSide>;
+    fn pile_layout(&self) -> PileLayout;
 
     /// What the analysis of `p` needs of the package and does not find: the class of every
     /// concrete and reinforcement of the library, the load of every kind of room.

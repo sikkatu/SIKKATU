@@ -1,0 +1,66 @@
+{
+  "what": "a report of layers with IL and e, no tables: a fill, a loam, a fine sand, a hard clay with a small void ratio",
+  "geology": {
+    "boreholes": [
+      {
+        "id": "bh-1",
+        "x_mm": 0,
+        "y_mm": 0,
+        "ground_z_mm": 0,
+        "gwt_depth_mm": 3500,
+        "end_mm": 14000,
+        "samples": [],
+        "layers": [
+          {"layer": "1", "top_mm": 0, "bottom_mm": 1200, "src": {"page": 2}},
+          {"layer": "2", "top_mm": 1200, "bottom_mm": 4000, "src": {"page": 2}},
+          {"layer": "3", "top_mm": 4000, "bottom_mm": 9000, "src": {"page": 2}},
+          {"layer": "4", "top_mm": 9000, "bottom_mm": 14000, "src": {"page": 2}}
+        ]
+      }
+    ],
+    "piles": [],
+    "shallow": [],
+    "recommendations": [],
+    "layers": [
+      {"id": "1", "name": "Насыпной грунт", "soil": "fill", "values": [], "src": {"page": 2}},
+      {
+        "id": "2",
+        "name": "Суглинок тугопластичный",
+        "soil": "loam",
+        "values": [
+          {"param": "il", "kind": "normative", "v": 0.45, "src": {"page": 2}},
+          {"param": "ip_pct", "kind": "normative", "v": 12.0, "src": {"page": 2}},
+          {"param": "e", "kind": "normative", "v": 0.75, "src": {"page": 2}}
+        ],
+        "src": {"page": 2}
+      },
+      {
+        "id": "3",
+        "name": "Песок мелкий, средней плотности, водонасыщенный",
+        "soil": "sand",
+        "values": [{"param": "e", "kind": "normative", "v": 0.65, "src": {"page": 2}}],
+        "src": {"page": 2}
+      },
+      {
+        "id": "4",
+        "name": "Глина твёрдая",
+        "soil": "clay",
+        "values": [
+          {"param": "il", "kind": "normative", "v": -0.1, "src": {"page": 2}},
+          {"param": "ip_pct", "kind": "normative", "v": 22.0, "src": {"page": 2}},
+          {"param": "e", "kind": "normative", "v": 0.55, "src": {"page": 2}}
+        ],
+        "src": {"page": 2}
+      }
+    ]
+  },
+  "pile": {"side_mm": 300, "concrete": "B20"},
+  "head_mm": 1500,
+  "ratio": 1.2,
+  "expected": [
+    {"length_mm": 5000, "install": "driven", "q_th_kN": null, "q_sp24_kN": 271.2, "q_body_kN": 842.7, "q_allow_kN": 226.0, "governs": "soil"},
+    {"length_mm": 5000, "install": "prebored", "q_th_kN": null, "q_sp24_kN": 205.0, "q_body_kN": 842.7, "q_allow_kN": 170.8, "governs": "soil"},
+    {"length_mm": 9000, "install": "driven", "q_th_kN": null, "q_sp24_kN": 982.2, "q_body_kN": 842.7, "q_allow_kN": 702.2, "governs": "body"},
+    {"length_mm": 9000, "install": "prebored", "q_th_kN": null, "q_sp24_kN": 821.3, "q_body_kN": 842.7, "q_allow_kN": 684.4, "governs": "soil"}
+  ]
+}

@@ -83,6 +83,6 @@ fn print_help() {
         "  geology-golden --live --config FILE --profile P --pdf PATH [--compare REF]\n                           a report of the owner read by a live model, compared with a transfer"
     );
     println!(
-        "  pile-check               the capacity of piles against tests/geology/th01/report-tables.json"
+        "  pile-check               the capacity of piles against a real report and tests/pile/"
     );
 }

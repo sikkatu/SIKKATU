@@ -1,0 +1,45 @@
+{
+  "note": "Таиланд: какие бетон, арматура и сваи продаются и каким классам пакета sp-ru они отвечают. Класс бетона — по прочности цилиндра fc' (28 дней): минус to_five_pct_mpa (у ACI не больше 9 % образцов слабее fc', у СП и EN 206 — 5 %), дальше пара «цилиндр/куб» EN 206 снизу и класс B не выше куба. Арматура — класс, чьё нормативное сопротивление не больше предела текучести марки. Сваи — квадратные; maker_t — меньшая из допускаемых нагрузок, которые называют изготовители, т; prestress_mpa — обжатие бетона проволокой: изготовители его не публикуют, взято с запасом. Файл проекта inputs/local/th-materials.json и th-piles.json его заменяет.",
+  "country": "th",
+  "documents": {
+    "tis396": {"doc": "มอก. 396-2549, предварительно напряжённые бетонные сваи", "edition": "2549 (2006)"},
+    "tis24": {"doc": "มอก. 24-2559, стержни периодического профиля для железобетона", "edition": "2559 (2016)"},
+    "spt": {"doc": "Каталог свай SPT Concrete, spt-concrete.com", "edition": "страница прочитана 23.12.2026"},
+    "aran": {"doc": "Каталог свай Aran Concrete, aranconcrete.co.th", "edition": "страница прочитана 23.12.2026"},
+    "en206": {"doc": "EN 206 Concrete. Specification, performance, production and conformity", "edition": "2013+A2:2021"},
+    "own": {"doc": "Допущение Sikkatu", "edition": "PR 4.1; нормами не задано, проверяет инженер"}
+  },
+  "to_five_pct_mpa": {"v": 1.1, "source": {"doc": "own", "clause": "0,30 стандартного отклонения при 3,5 МПа"}},
+  "concrete": {
+    "source": {"doc": "en206", "clause": "таблица 12, пары C16/20, C20/25, C25/30, C30/37, C35/45"},
+    "rows": [
+      {"grade": "fc' 180 ksc", "fc_ksc": 180, "class": "B20"},
+      {"grade": "fc' 210 ksc", "fc_ksc": 210, "class": "B20"},
+      {"grade": "fc' 240 ksc", "fc_ksc": 240, "class": "B25"},
+      {"grade": "fc' 280 ksc", "fc_ksc": 280, "class": "B30"},
+      {"grade": "fc' 320 ksc", "fc_ksc": 320, "class": "B35"},
+      {"grade": "fc' 350 ksc", "fc_ksc": 350, "class": "B35"},
+      {"grade": "fc' 400 ksc", "fc_ksc": 400, "class": "B45"}
+    ]
+  },
+  "rebar": {
+    "source": {"doc": "tis24", "clause": "6.3.1, таблица 7"},
+    "rows": [
+      {"grade": "SD40", "fy_mpa": 390, "fu_mpa": 560, "elongation_pct": 15, "class": "A400"},
+      {"grade": "SD50", "fy_mpa": 490, "fu_mpa": 620, "elongation_pct": 13, "class": "A400"}
+    ],
+    "diameters_mm": [6, 8, 10, 12, 16, 20, 22, 25, 28, 32, 36, 40]
+  },
+  "piles": {
+    "rows": [
+      {"id": "S-18", "side_mm": 180, "from_mm": 2000, "to_mm": 12000, "jointed_to_mm": 24000, "concrete": "fc' 350 ksc", "maker_t": 15, "source": {"doc": "spt", "clause": "свая S-18"}},
+      {"id": "S-22", "side_mm": 220, "from_mm": 2000, "to_mm": 14000, "jointed_to_mm": 24000, "concrete": "fc' 350 ksc", "maker_t": 25, "source": {"doc": "spt", "clause": "свая S-22"}},
+      {"id": "S-26", "side_mm": 260, "from_mm": 2000, "to_mm": 16000, "jointed_to_mm": 24000, "concrete": "fc' 350 ksc", "maker_t": 35, "source": {"doc": "spt", "clause": "свая S-26"}},
+      {"id": "S-30", "side_mm": 300, "from_mm": 3000, "to_mm": 16000, "jointed_to_mm": 24000, "concrete": "fc' 350 ksc", "maker_t": 45, "source": {"doc": "spt", "clause": "свая S-30"}},
+      {"id": "S-35", "side_mm": 350, "from_mm": 3000, "to_mm": 18000, "jointed_to_mm": 24000, "concrete": "fc' 350 ksc", "maker_t": 50, "source": {"doc": "spt", "clause": "свая S-35"}},
+      {"id": "S-40", "side_mm": 400, "from_mm": 3000, "to_mm": 18000, "jointed_to_mm": 24000, "concrete": "fc' 350 ksc", "maker_t": 60, "source": {"doc": "spt", "clause": "свая S-40"}}
+    ],
+    "step_mm": {"v": 1000, "source": {"doc": "aran", "clause": "длины 2–25 м"}},
+    "prestress_mpa": {"v": 8, "source": {"doc": "own", "clause": "обжатие бетона напряжённой сваи после потерь, верхняя граница обычных 2–8 МПа"}}
+  }
+}

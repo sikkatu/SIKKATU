@@ -1,0 +1,202 @@
+{
+  "what": "a stiff clay, N 8, IL 0.40 by the laboratory",
+  "geology": {
+    "boreholes": [
+      {
+        "id": "bh-1",
+        "x_mm": 0,
+        "y_mm": 0,
+        "ground_z_mm": 0,
+        "gwt_depth_mm": 3000,
+        "end_mm": 15000,
+        "samples": [
+          {
+            "from_mm": 1000,
+            "to_mm": 1450,
+            "method": "SS",
+            "uscs": "CL",
+            "n": 8,
+            "w_pct": 28.0,
+            "ll_pct": 40.0,
+            "pl_pct": 20.0,
+            "gamma_kn_m3": 19.0,
+            "uc_pocket_kpa": null,
+            "src": {"page": 1}
+          },
+          {
+            "from_mm": 2500,
+            "to_mm": 2950,
+            "method": "SS",
+            "uscs": "CL",
+            "n": 8,
+            "w_pct": 28.0,
+            "ll_pct": 40.0,
+            "pl_pct": 20.0,
+            "gamma_kn_m3": 19.0,
+            "uc_pocket_kpa": null,
+            "src": {"page": 1}
+          },
+          {
+            "from_mm": 4000,
+            "to_mm": 4450,
+            "method": "SS",
+            "uscs": "CL",
+            "n": 8,
+            "w_pct": 28.0,
+            "ll_pct": 40.0,
+            "pl_pct": 20.0,
+            "gamma_kn_m3": 19.0,
+            "uc_pocket_kpa": null,
+            "src": {"page": 1}
+          },
+          {
+            "from_mm": 5500,
+            "to_mm": 5950,
+            "method": "SS",
+            "uscs": "CL",
+            "n": 8,
+            "w_pct": 28.0,
+            "ll_pct": 40.0,
+            "pl_pct": 20.0,
+            "gamma_kn_m3": 19.0,
+            "uc_pocket_kpa": null,
+            "src": {"page": 1}
+          },
+          {
+            "from_mm": 7000,
+            "to_mm": 7450,
+            "method": "SS",
+            "uscs": "CL",
+            "n": 8,
+            "w_pct": 28.0,
+            "ll_pct": 40.0,
+            "pl_pct": 20.0,
+            "gamma_kn_m3": 19.0,
+            "uc_pocket_kpa": null,
+            "src": {"page": 1}
+          },
+          {
+            "from_mm": 8500,
+            "to_mm": 8950,
+            "method": "SS",
+            "uscs": "CL",
+            "n": 8,
+            "w_pct": 28.0,
+            "ll_pct": 40.0,
+            "pl_pct": 20.0,
+            "gamma_kn_m3": 19.0,
+            "uc_pocket_kpa": null,
+            "src": {"page": 1}
+          },
+          {
+            "from_mm": 10000,
+            "to_mm": 10450,
+            "method": "SS",
+            "uscs": "CL",
+            "n": 8,
+            "w_pct": 28.0,
+            "ll_pct": 40.0,
+            "pl_pct": 20.0,
+            "gamma_kn_m3": 19.0,
+            "uc_pocket_kpa": null,
+            "src": {"page": 1}
+          },
+          {
+            "from_mm": 11500,
+            "to_mm": 11950,
+            "method": "SS",
+            "uscs": "CL",
+            "n": 8,
+            "w_pct": 28.0,
+            "ll_pct": 40.0,
+            "pl_pct": 20.0,
+            "gamma_kn_m3": 19.0,
+            "uc_pocket_kpa": null,
+            "src": {"page": 1}
+          },
+          {
+            "from_mm": 13000,
+            "to_mm": 13450,
+            "method": "SS",
+            "uscs": "CL",
+            "n": 8,
+            "w_pct": 28.0,
+            "ll_pct": 40.0,
+            "pl_pct": 20.0,
+            "gamma_kn_m3": 19.0,
+            "uc_pocket_kpa": null,
+            "src": {"page": 1}
+          },
+          {
+            "from_mm": 14500,
+            "to_mm": 14950,
+            "method": "SS",
+            "uscs": "CL",
+            "n": 8,
+            "w_pct": 28.0,
+            "ll_pct": 40.0,
+            "pl_pct": 20.0,
+            "gamma_kn_m3": 19.0,
+            "uc_pocket_kpa": null,
+            "src": {"page": 1}
+          }
+        ]
+      }
+    ],
+    "piles": [
+      {
+        "borehole": "bh-1",
+        "install": "driven",
+        "friction_from_mm": 1000,
+        "fs_t_per_m": [
+          {"from_mm": 0, "to_mm": 1500, "v": 4.8},
+          {"from_mm": 1500, "to_mm": 3000, "v": 4.8},
+          {"from_mm": 3000, "to_mm": 4500, "v": 4.8},
+          {"from_mm": 4500, "to_mm": 6000, "v": 4.8},
+          {"from_mm": 6000, "to_mm": 7500, "v": 4.8},
+          {"from_mm": 7500, "to_mm": 9000, "v": 4.8},
+          {"from_mm": 9000, "to_mm": 10500, "v": 4.8},
+          {"from_mm": 10500, "to_mm": 12000, "v": 4.8},
+          {"from_mm": 12000, "to_mm": 13500, "v": 4.8},
+          {"from_mm": 13500, "to_mm": 15000, "v": 4.8}
+        ],
+        "qb_t_m2": [{"tip_mm": 9000, "v": 45}, {"tip_mm": 13000, "v": 45}],
+        "fs_options": [2.5, 3.0],
+        "concrete_t_m3": 2.4,
+        "src": {"page": 3}
+      },
+      {
+        "borehole": "bh-1",
+        "install": "bored",
+        "friction_from_mm": 1000,
+        "fs_t_per_m": [
+          {"from_mm": 0, "to_mm": 1500, "v": 3.15},
+          {"from_mm": 1500, "to_mm": 3000, "v": 3.15},
+          {"from_mm": 3000, "to_mm": 4500, "v": 3.15},
+          {"from_mm": 4500, "to_mm": 6000, "v": 3.15},
+          {"from_mm": 6000, "to_mm": 7500, "v": 3.15},
+          {"from_mm": 7500, "to_mm": 9000, "v": 3.15},
+          {"from_mm": 9000, "to_mm": 10500, "v": 3.15},
+          {"from_mm": 10500, "to_mm": 12000, "v": 3.15},
+          {"from_mm": 12000, "to_mm": 13500, "v": 3.15},
+          {"from_mm": 13500, "to_mm": 15000, "v": 3.15}
+        ],
+        "qb_t_m2": [{"tip_mm": 9000, "v": 22.5}, {"tip_mm": 13000, "v": 22.5}],
+        "fs_options": [2.5, 3.0],
+        "concrete_t_m3": 2.4,
+        "src": {"page": 3}
+      }
+    ],
+    "shallow": [],
+    "recommendations": []
+  },
+  "pile": {"side_mm": 300, "concrete": "B30", "rebar": ["A400", 452.4]},
+  "head_mm": 1000,
+  "ratio": 1.2,
+  "expected": [
+    {"length_mm": 8000, "install": "driven", "q_th_kN": 107.3, "q_sp24_kN": 321.0, "q_body_kN": 1383.2, "q_allow_kN": 107.3, "governs": "report"},
+    {"length_mm": 8000, "install": "prebored", "q_th_kN": 77.1, "q_sp24_kN": 225.6, "q_body_kN": 1383.2, "q_allow_kN": 77.1, "governs": "report"},
+    {"length_mm": 12000, "install": "driven", "q_th_kN": 154.7, "q_sp24_kN": 454.1, "q_body_kN": 1383.2, "q_allow_kN": 154.7, "governs": "report"},
+    {"length_mm": 12000, "install": "prebored", "q_th_kN": 107.2, "q_sp24_kN": 299.0, "q_body_kN": 1383.2, "q_allow_kN": 107.2, "governs": "report"}
+  ]
+}

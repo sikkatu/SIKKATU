@@ -3,7 +3,7 @@ name = "sikkatu-norms"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "NormPackage trait, package registry, sp-ru package (code and data under data/norms/sp-ru/), pile capacity by the site investigation report"
+description = "NormPackage trait, package registry, sp-ru package (code and data under data/norms/sp-ru/), pile capacity by the site investigation report and by SP 24, materials and piles sold in a country (data/countries/)"
 
 [dependencies]
 sikkatu-model.workspace = true

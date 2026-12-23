@@ -1,0 +1,66 @@
+{
+  "what": "a report with qsik and qpk by layers and no IL: the method of the report alone",
+  "geology": {
+    "boreholes": [
+      {
+        "id": "bh-1",
+        "x_mm": 0,
+        "y_mm": 0,
+        "ground_z_mm": 0,
+        "gwt_depth_mm": 3200,
+        "end_mm": 20000,
+        "samples": [],
+        "layers": [
+          {"layer": "①", "top_mm": 0, "bottom_mm": 1200, "src": {"page": 2}},
+          {"layer": "②", "top_mm": 1200, "bottom_mm": 4500, "src": {"page": 2}},
+          {"layer": "③", "top_mm": 4500, "bottom_mm": 8000, "src": {"page": 2}},
+          {"layer": "④", "top_mm": 8000, "bottom_mm": 14000, "src": {"page": 2}},
+          {"layer": "⑤", "top_mm": 14000, "bottom_mm": 20000, "src": {"page": 2}}
+        ]
+      }
+    ],
+    "piles": [],
+    "shallow": [],
+    "recommendations": [],
+    "layers": [
+      {"id": "①", "name": "素填土", "soil": "fill", "values": [], "src": {"page": 2}},
+      {
+        "id": "②",
+        "name": "粉质黏土",
+        "soil": "loam",
+        "values": [{"param": "fak_kpa", "kind": "value", "v": 160.0, "src": {"page": 2}}],
+        "src": {"page": 2}
+      },
+      {"id": "③", "name": "粉土", "soil": "silt", "values": [{"param": "fak_kpa", "kind": "value", "v": 140.0, "src": {"page": 2}}], "src": {"page": 2}},
+      {
+        "id": "④",
+        "name": "中砂，中密",
+        "soil": "sand",
+        "values": [{"param": "fak_kpa", "kind": "value", "v": 220.0, "src": {"page": 2}}],
+        "src": {"page": 2}
+      },
+      {
+        "id": "⑤",
+        "name": "强风化泥岩",
+        "soil": "rock",
+        "values": [{"param": "fak_kpa", "kind": "value", "v": 350.0, "src": {"page": 2}}],
+        "src": {"page": 2}
+      }
+    ],
+    "pile_params": [
+      {"layer": "②", "install": "driven", "qsik_kpa": 50.0, "src": {"page": 1}},
+      {"layer": "③", "install": "driven", "qsik_kpa": 45.0, "src": {"page": 1}},
+      {"layer": "④", "install": "driven", "qsik_kpa": 60.0, "qpk_kpa": 2400.0, "src": {"page": 1}},
+      {"layer": "⑤", "install": "driven", "qsik_kpa": 120.0, "qpk_kpa": 3500.0, "src": {"page": 1}}
+    ]
+  },
+  "pile": {"side_mm": 300, "concrete": "B30", "rebar": ["A400", 452.4]},
+  "head_mm": 1500,
+  "ratio": 1.2,
+  "expected": [
+    {"length_mm": 8000, "install": "driven", "q_th_kN": 346.5, "q_sp24_kN": 315.3, "q_body_kN": 1339.9, "q_allow_kN": 346.5, "governs": "report"},
+    {"length_mm": 8000, "install": "prebored", "q_th_kN": null, "q_sp24_kN": 274.7, "q_body_kN": 1339.9, "q_allow_kN": 228.9, "governs": "soil"},
+    {"length_mm": 14000, "install": "driven", "q_th_kN": 666.0, "q_sp24_kN": 697.5, "q_body_kN": 1339.9, "q_allow_kN": 666.0, "governs": "report"},
+    {"length_mm": 14000, "install": "prebored", "q_th_kN": null, "q_sp24_kN": 487.5, "q_body_kN": 1339.9, "q_allow_kN": 406.2, "governs": "soil"}
+  ]
+}
