@@ -59,7 +59,7 @@ pub struct Metno;
 #[cfg(feature = "metno")]
 impl Reader for Metno {
     fn name(&self) -> &'static str {
-        "hdf5-metno 0.15.3"
+        "hdf5-metno 0.15.5"
     }
 
     fn read(&self, file: &Path, path: &str) -> Result<Vec<f64>, String> {

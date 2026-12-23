@@ -188,8 +188,9 @@ Tablet, build `bf64343`; the 4.3 release gives the same numbers wherever it has 
    - `Eigenvalue.h5` (fixed name).
 
    `hdf5-pure` 0.48.0 reads them on the tablet (there is no libhdf5 there); in CI it reads
-   fixtures written by libhdf5 value for value like `hdf5-metno` 0.15.3. ref-11: 6.89161, 11.4860
-   and 137.832 Hz, identical to `Eigenvalue.h5`; effective mass shares 1.0. The log
+   fixtures written by libhdf5 value for value like `hdf5-metno` 0.15.3 (0.15.5 since
+   RUSTSEC-2026-0719, the same values). ref-11: 6.89161, 11.4860 and 137.832 Hz, identical to
+   `Eigenvalue.h5`; effective mass shares 1.0. The log
    (`peek eigenvalue`) prints Armadillo's default format, 5 significant digits (3.2e-6 relative
    difference), so the six-digit check is against `Eigenvalue.h5`. ref-12-truss and
    ref-12-single: 5.24604 and 13.7343 Hz, participation factors 6.15537 and 1.45309, effective
