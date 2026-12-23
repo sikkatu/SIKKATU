@@ -23,7 +23,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
       - name: No target/ in git
         run: test -z "$(git ls-files target)"
       - name: Rust toolchain (from rust-toolchain.toml)
@@ -73,7 +73,7 @@ jobs:
   arm64:
     runs-on: ubuntu-22.04-arm
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
       - name: rustup (the arm image may come without it)
         run: |
           uname -m
@@ -83,15 +83,15 @@ jobs:
           fi
       - name: Rust toolchain (from rust-toolchain.toml)
         run: rustup toolchain install
-      - name: the geometry, the checks, the brief, the generator, the frame and its loads, the sheets, IFC
+      - name: the geometry, the checks, the brief, the generator, the frame, its loads and analysis, the sheets, IFC
         run: |
           cargo test --locked -p sikkatu-geom -p sikkatu-verify -p sikkatu-brief \
-            -p sikkatu-plan -p sikkatu-struct -p sikkatu-docs -p sikkatu-ifc
+            -p sikkatu-plan -p sikkatu-struct -p sikkatu-solve -p sikkatu-docs -p sikkatu-ifc
       - name: the dialogues
         run: cargo test --locked -p sikkatu-agent --test chat
       - name: golden files
         run: |
-          for g in verify ifc brief plan chat sketch geology struct loads; do
+          for g in verify ifc brief plan chat sketch geology struct loads solve; do
             cargo xtask "$g-golden"
           done
 
@@ -102,7 +102,7 @@ jobs:
   spike-ifc:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
       - name: Rust toolchain (from rust-toolchain.toml)
         run: rustup toolchain install
       - name: S-IFC probe tests
@@ -119,7 +119,7 @@ jobs:
   spike-dxf:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
       - name: Rust toolchain (from rust-toolchain.toml)
         run: rustup toolchain install
       - name: S-DXF probe tests
@@ -136,7 +136,7 @@ jobs:
   spike-geopdf:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
       - name: Rust toolchain (from rust-toolchain.toml)
         run: rustup toolchain install
       - name: S-GEOPDF probe tests
@@ -148,7 +148,7 @@ jobs:
   spike-suanpan:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
       - name: Rust toolchain (from rust-toolchain.toml)
         run: rustup toolchain install
       - name: libhdf5
@@ -166,7 +166,7 @@ jobs:
   spike-operit:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
       - name: Rust toolchain (from rust-toolchain.toml)
         run: rustup toolchain install
       - name: S-OPERIT probe fmt and clippy
@@ -190,7 +190,7 @@ jobs:
         runner: [ubuntu-latest, ubuntu-22.04-arm]
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
       - name: rustup (the arm image may come without it)
         run: |
           uname -m
@@ -215,7 +215,7 @@ jobs:
   deny:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
       - name: cargo deny check licenses sources (all features, see deny.toml)
         uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
         with:
@@ -237,7 +237,7 @@ jobs:
           - spikes/suanpan
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
       # An advisory against a dependency of the program fails the run. One against a probe
       # under spikes/, which no user gets, is a warning: SUMMARY.md on ci-evidence names it.
       - name: cargo deny check advisories
@@ -263,7 +263,7 @@ jobs:
       contents: write
       actions: read
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
         with:
           sparse-checkout: .github
           persist-credentials: false
