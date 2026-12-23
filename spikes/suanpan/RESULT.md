@@ -237,13 +237,23 @@ Tablet, build `bf64343`; the 4.3 release gives the same numbers wherever it has 
      bars of a node share the seventh freedom, which makes the elements at a joint stiffer in
      torsion, each by up to 1/8 per joint.
    - Its first six freedoms are those of S4 and B31, so they can share nodes.
+   - `Element S` of S4 gives 48 numbers: 2 x 2 points in its plane, at each three points through
+     the thickness (at -0.7746, 0 and +0.7746 of half of it), at each s11, s22, s33 and s12; s33
+     is zero. A positive moment of the plate stretches its top.
 
    The numbers of the table and of `models/house.expected.tsv` come from the formulas of
    `EB31OS.cpp`, `S4.cpp`, `B31.cpp` and `Joint.cpp`, written again apart from suanPan; for the beam
    they give the numbers its author left in `Example/Element/EB31OS.supan` to all five digits. The
    separate calculation has the same mesh, plates of another kind and bars of beam theory; its
-   settlements agree with OpenSees within 0.1%. Whether suanPan itself gives the same is what the
-   runs of `suanpan.yml` show (item 9 of the reports on `ci-evidence`).
+   settlements agree with OpenSees within 0.1%.
+
+   suanPan itself gives the same (CI, x86_64 and aarch64, 2026-12-23): the cantilevers to 1e-12
+   of the theory; the grid as foreseen, the torsion 1.2% above it for the shared warping freedom;
+   of the whole house the settlements, the forces of the piles and the ends of all bars within 5e-8
+   of the formulas, the six frequencies to all digits shown. Against the separate calculation:
+   settlements 0.5%, piles 0.05%, bars 2.7%. The house takes 0.7 to 1 s, its frequencies 3 to
+   4.5 s. The first run read the moments of the slabs wrongly, three numbers a point instead of
+   four; the rows it kept are right.
 
 ## Runs
 
@@ -285,7 +295,12 @@ Tablet, build `bf64343`; the 4.3 release gives the same numbers wherever it has 
    as in the table; shear from the slope of the moments or from RF; torsion is not read from B31.
 8. **Uniform loads on members:** a member under `lineudl3d` is divided into at least 16 B31
    (deflection 0.31% low, nodal moments exact); other members into at least 4.
-9. **HDF5:** `hdf5-pure` 0.48.0, no C library. Frequencies come from `R{T}-Modal.h5`; the check
+9. **Beams and columns** (item 9, 2026-12-24; instead of the B31 of decisions 6, 7 and 8):
+   `EB31OS`, `IW = 0`, warping left free everywhere, its orientation from the symmetric rule. B31
+   stays for the stiff arms of the pile caps. The house is calculated by `sikkatu-solve` itself,
+   which needs no other program; suanPan is the second, independent calculation where it can run:
+   in CI and in Operit.
+10. **HDF5:** `hdf5-pure` 0.48.0, no C library. Frequencies come from `R{T}-Modal.h5`; the check
    against `Eigenvalue.h5` must give no difference, the log only its 5 digits.
 
 ## For suanPan upstream (not reported yet)

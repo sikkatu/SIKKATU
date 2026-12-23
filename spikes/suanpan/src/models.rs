@@ -677,9 +677,10 @@ pub fn house_modal() -> String {
 }
 
 /// The bending moments (x, y, twist) of an S4 per unit of width, from its row of `Element S`:
-/// stresses at 2 x 2 points in its plane, at each of them in 3 Gauss points through `t`.
+/// stresses at 2 x 2 points in its plane, at each of them in 3 Gauss points through `t`. A
+/// point gives four numbers, s11, s22, s33 and s12 (`Elastic2D::record`): the third is zero.
 pub fn s4_moment(row: &[f64], t: f64) -> Option<[f64; 3]> {
-    let row = row.get(0..36)?;
+    let row = row.get(0..48)?;
     let z = (0.6f64).sqrt();
     let mut m = [0.0; 3];
     for p in 0..4 {
@@ -687,8 +688,8 @@ pub fn s4_moment(row: &[f64], t: f64) -> Option<[f64; 3]> {
             .into_iter()
             .enumerate()
         {
-            for c in 0..3 {
-                m[c] += row[9 * p + 3 * k + c] * w * xi * t * t / 4.0 / 4.0;
+            for (m, c) in m.iter_mut().zip([0, 1, 3]) {
+                *m += row[12 * p + 4 * k + c] * w * xi * t * t / 4.0 / 4.0;
             }
         }
     }

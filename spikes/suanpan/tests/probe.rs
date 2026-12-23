@@ -681,17 +681,16 @@ fn moment_of_a_plate_from_its_stresses() {
     let mut row = Vec::new();
     for _ in 0..4 {
         for e in [-z, 0.0, z] {
-            for (k, v) in m.iter().enumerate() {
-                // an even stress of the plane does not count
-                row.push(12.0 * v * e / (t * t * t) + 0.3 * (k as f64 + 1.0));
-            }
+            // An even stress of the plane does not count, nor does s33, which is zero.
+            let s = |k: usize| 12.0 * m[k] * e / (t * t * t) + 0.3 * (k as f64 + 1.0);
+            row.extend([s(0), s(1), 0.0, s(2)]);
         }
     }
     let got = models::s4_moment(&row, t).unwrap();
     for k in 0..3 {
         assert!(close(got[k], m[k], 1e-12), "{got:?}");
     }
-    assert!(models::s4_moment(&row[..35], t).is_none());
+    assert!(models::s4_moment(&row[..47], t).is_none());
 }
 
 /// The first element of the item 9 cantilevers balances the tip loads at both its ends.
