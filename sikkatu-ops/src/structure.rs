@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! `struct.derive {foundation?, country?}` (PR 4.2): the frame of the plan with its
-//! foundation (`sikkatu-struct`), written into `struct` and `lib` in one change.
+//! `struct.derive {foundation?, country?, walls?}` (PR 4.2): the frame of the plan with
+//! its foundation (`sikkatu-struct`), written into `struct` and `lib` in one change.
 //!
 //! `foundation` is what the user asked for, `raft` or `pile_caps`; `auto` gives the
 //! choice back to the program. `country` is where the house stands, two letters, when the
-//! user has said it. Both stay in `design_settings`, so the next call keeps them. Where
+//! user has said it. `walls` is what they are built of (PR 4.3): the weight of the walls
+//! loads the foundation. All stay in `design_settings`, so the next call keeps them. Where
 //! the program can only guess the country by the language, or knows no piles of it, the
-//! answer says so (`country.note`).
+//! answer says so (`country.note`); so it does where nobody has said what the walls are
+//! built of or how much snow falls (`walls.note`, `snow.note`).
 //!
 //! The materials and the piles come from `data/countries/` or, before them, from
 //! `inputs/local/<country>-materials.json` and `-piles.json` of the project. Those files
@@ -25,10 +27,12 @@ use std::path::Path;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use sikkatu_model::{Code, FootingKind, FoundationKind, Issue, Node, Project, Sha256Hex};
-use sikkatu_struct::{derive, place_of, FoundBy, Refused};
+use sikkatu_model::{Code, FootingKind, FoundationKind, Issue, Masonry, Node, Project, Sha256Hex};
+use sikkatu_struct::{
+    build_walls, derive, masonry_of, place_of, snow_of, walls_unsaid, FoundBy, Refused, SnowHere,
+};
 
-use crate::call::{CallCode, CallError};
+use crate::call::{reason_text, CallCode, CallError};
 use crate::inputs::{get_blob, put_blob};
 use crate::journal::Effect;
 use crate::ops::op_failed;
@@ -47,7 +51,7 @@ pub enum FoundationWish {
     Auto,
 }
 
-/// `struct.derive {foundation?, country?}`.
+/// `struct.derive {foundation?, country?, walls?}`.
 #[derive(Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct StructDeriveArgs {
@@ -59,6 +63,11 @@ pub struct StructDeriveArgs {
     /// user has said it: its materials and piles are used.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub country: Option<String>,
+    /// What the walls are built of, when the user has said it: `aac` is blocks of aerated
+    /// concrete, the lightest; `hollow_block` hollow blocks; `brick` solid brick, the
+    /// heaviest. Left out, what was said before stays.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub walls: Option<Masonry>,
     /// The files of the project with local materials and piles, kept as blobs before the
     /// line is journaled.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -131,23 +140,15 @@ fn has_frame(model: &Project, _: &Value) -> bool {
 }
 
 /// The columns at `nodes` as the user finds them: by their id when there is one, else by
-/// the labels of their axes (`2/B`).
+/// the labels of their axes.
 fn columns_at(model: &Project, nodes: &[Node]) -> Vec<String> {
-    let label = |id: &sikkatu_model::GrdId| {
-        model
-            .grid
-            .iter()
-            .find(|g| &g.id == id)
-            .map_or(id.to_string(), |g| g.label.clone())
-    };
+    let columns = &model.structure.columns;
     nodes
         .iter()
-        .map(
-            |n| match model.structure.columns.iter().find(|c| &c.node == n) {
-                Some(c) => c.id.to_string(),
-                None => format!("{}/{}", label(&n.x), label(&n.y)),
-            },
-        )
+        .map(|n| match columns.iter().find(|c| &c.node == n) {
+            Some(c) => c.id.to_string(),
+            None => model.axes_at(n),
+        })
         .collect()
 }
 
@@ -170,7 +171,7 @@ fn refused(model: &Project, e: Refused) -> CallError {
             &[("detail", class)],
         )]),
         Refused::NoCapacity => {
-            let detail = crate::call::reason_text("struct-no-depth");
+            let detail = reason_text("struct-no-depth");
             op_failed(OP, "struct-no-pile", &[]).issues(vec![Issue::new(
                 Code::PileNoCapacity,
                 Vec::new(),
@@ -189,6 +190,30 @@ fn refused(model: &Project, e: Refused) -> CallError {
     }
 }
 
+/// What the walls are built of, for an answer: their masonry with its density, and a note
+/// where nobody has said it.
+pub(crate) fn walls_answer(model: &Project) -> Value {
+    let of: Vec<Value> = masonry_of(model)
+        .into_iter()
+        .map(|m| json!({"material": m.grade, "density_kg_m3": m.density_kg_m3}))
+        .collect();
+    let mut out = json!({ "of": of });
+    if walls_unsaid(model) {
+        out["note"] = json!(reason_text("struct-walls-unsaid"));
+    }
+    out
+}
+
+/// The snow the house is reckoned with, for an answer: a note where nobody has said how
+/// much falls.
+pub(crate) fn snow_answer(model: &Project) -> Value {
+    match snow_of(model) {
+        SnowHere::Said(s) => json!({"ground_kpa": s.ground_kpa, "region": s.region}),
+        SnowHere::None => json!({"ground_kpa": 0.0}),
+        SnowHere::Unknown => json!({"note": reason_text("struct-snow-unsaid")}),
+    }
+}
+
 /// `struct.derive`.
 fn struct_derive(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
     let a: StructDeriveArgs = typed(args)?;
@@ -204,6 +229,9 @@ fn struct_derive(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value
     }
     if a.country.is_some() {
         model.design_settings.country = a.country.clone();
+    }
+    if let Some(kind) = a.walls {
+        build_walls(model, kind);
     }
     let place = place_of(model);
     // The files of the project before the catalogue of the program.
@@ -265,13 +293,15 @@ fn struct_derive(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value
         "made": report.made,
         "gone": report.gone,
         "country": {"code": place.code, "by": place.by},
+        "walls": walls_answer(&next),
+        "snow": snow_answer(&next),
     });
     if !place.known && piles.is_none() {
         // Nobody knows what is sold there: the sizes are common ones.
-        answer["country"]["note"] = json!(crate::call::reason_text("struct-common-piles"));
+        answer["country"]["note"] = json!(reason_text("struct-common-piles"));
     } else if place.by == FoundBy::Language {
         let code = place.code.clone().unwrap_or_default().to_uppercase();
-        let note = crate::call::reason_text("struct-country-language").replace("{code}", &code);
+        let note = reason_text("struct-country-language").replace("{code}", &code);
         answer["country"]["note"] = json!(note);
     }
     if had_loads {
@@ -295,7 +325,7 @@ fn struct_derive(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value
     }
     if let Some(page) = report.shallow_page {
         // The program knows only piles: the user hears what the report says.
-        let note = crate::call::reason_text("struct-shallow-advised");
+        let note = reason_text("struct-shallow-advised");
         answer["foundation"]["note"] = json!(note.replace("{page}", &page.to_string()));
     }
     if !report.far.is_empty() {

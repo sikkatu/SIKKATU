@@ -202,6 +202,13 @@ fn a_project_from_its_brief_to_its_piles() {
     // The report advises spread foundations, and the answer says so.
     let note = a["foundation"]["note"].as_str().unwrap();
     assert!(note.contains("39"), "{note}");
+    // The loads of the house on that frame (PR 4.3) are of the journal too.
+    let a = ok("loads.build", json!({}), &p);
+    assert!(a["house_t"].as_f64().unwrap() > 80.0, "{a}");
+    assert!(
+        a["walls"]["note"].as_str().unwrap().contains("walls"),
+        "{a}"
+    );
     fs::remove_dir_all(p.join("inputs/local")).unwrap();
     fs::remove_file(p.join("inputs/geology.json")).unwrap();
     let last = Journal::new(&p).lines().unwrap().last().unwrap().clone();

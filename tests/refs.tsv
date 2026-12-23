@@ -53,9 +53,10 @@ seismic-th	tests/seismic/th/cases.json	ref	PR	4.1
 pile-sel	tests/pile/sel{01..07}.json	ref	PR	4.2
 fc	tests/foundation/fc*.json	ref	PR	4.2
 house-a-struct	tests/fixtures/house-a/expected/struct.json	ref	PR	4.2
-house-a-loads	tests/fixtures/house-a/expected/loads.md	ref	partner	4.3
-site	tests/site/g0{1,2}.geojson tests/site/g0{1,2}.expected.json	ref	owner	4.3
-site-bad	tests/site/bad-{multi,hole}.geojson	broken	PR	4.3
+house-a-loads	tests/fixtures/house-a/expected/loads.json	ref	PR	4.3
+loads	tests/loads/house-{a,b}.loads.json	golden	PR	4.3
+site	tests/site/g0{1,2}.geojson tests/site/g0{1,2}.expected.json	ref	owner	4.8
+site-bad	tests/site/bad-{multi,hole}.geojson	broken	PR	4.8
 ref-01-10	tests/ref/ref-{01..10}/{hand.md,expected.json}	ref	partner	4.4
 ref-scheme	tests/ref/ref-{01..10}/{scheme.json,expected.sp}	golden	PR	4.4
 house-a-runs	tests/fixtures/house-a/runs/*/input/meta.json	golden	PR	4.4

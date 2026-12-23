@@ -19,6 +19,7 @@ use std::collections::BTreeMap;
 
 use sikkatu_geom::ortho::{minus, or, Raster, Rect};
 use sikkatu_geom::Poly;
+use sikkatu_model::catalog::{default_masonry, masonry_name, wall_density};
 use sikkatu_model::program::plan_rules;
 use sikkatu_model::units::{Mm, Real, Xy};
 use sikkatu_model::{
@@ -529,12 +530,17 @@ pub fn build_rooms(
     let (ext_t, int_t) = (rules.wall_external_mm, rules.wall_internal_mm);
     let wtp0 = next(p, "wtp");
     let (ext_id, int_id) = (WtpId::new(wtp0), WtpId::new(wtp0 + 1));
+    // What the user has said the walls are built of (PR 4.3).
+    let said = p.design_settings.walls;
     let materials = vec![Material {
         id: mat.clone(),
         kind: MaterialKind::Masonry,
-        grade: t.masonry.clone(),
+        grade: match said {
+            Some(kind) => masonry_name(kind).to_string(),
+            None => t.masonry.clone(),
+        },
         norm_class: "masonry".into(),
-        density_kg_m3: Real(1200.0),
+        density_kg_m3: Real(wall_density(said.unwrap_or_else(default_masonry))),
         origin: None,
     }];
     let name = |tpl: &str, th: i64| fill(tpl, &[("t", th.to_string())]);

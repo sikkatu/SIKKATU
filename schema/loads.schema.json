@@ -1,0 +1,657 @@
+{
+  "$id": "https://github.com/sikkatu/SIKKATU/schema/loads.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Sikkatu model.loads.json, version 1",
+  "description": "The loads of a house for a program that draws them.",
+  "type": "object",
+  "properties": {
+    "cases": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/CaseOf"
+      }
+    },
+    "combinations": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/CombinationOf"
+      }
+    },
+    "direction": {
+      "description": "The way every load acts: straight down.",
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "format": "int8",
+        "maximum": 127,
+        "minimum": -128
+      },
+      "maxItems": 3,
+      "minItems": 3
+    },
+    "elements": {
+      "description": "What goes through each part of the frame, by its `GlobalId`.",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/ElementOf"
+      }
+    },
+    "format": {
+      "description": "Always `sikkatu-loads`.",
+      "type": "string"
+    },
+    "house_t": {
+      "description": "The mass of the house itself, without people, furniture and snow, tonnes.",
+      "$ref": "#/$defs/Real"
+    },
+    "language": {
+      "description": "The tag of the language of every text here (`ru`, `en`, `zh-CN`, `th`, `es-MX`).",
+      "type": "string"
+    },
+    "loads": {
+      "description": "What each part of the frame takes, as the analysis gets it.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/LoadOf"
+      }
+    },
+    "model": {
+      "$ref": "#/$defs/ModelFile"
+    },
+    "names": {
+      "description": "The words for each kind of load, for a legend.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "passes": {
+      "description": "The way down, from the roof to the ground, reckoned by the levers.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/PassOf"
+      }
+    },
+    "project": {
+      "$ref": "#/$defs/ProjectOf"
+    },
+    "surfaces": {
+      "description": "What lies on the parts that are not of the frame: roofs on rafters and stairs.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/SurfaceOf"
+      }
+    },
+    "units": {
+      "$ref": "#/$defs/Units"
+    },
+    "version": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "format",
+    "version",
+    "model",
+    "project",
+    "language",
+    "units",
+    "direction",
+    "house_t",
+    "names",
+    "cases",
+    "combinations",
+    "loads",
+    "surfaces",
+    "passes",
+    "elements"
+  ],
+  "$defs": {
+    "CaseOf": {
+      "description": "A load case.",
+      "type": "object",
+      "properties": {
+        "gamma_f": {
+          "description": "The factor that makes a design load of a characteristic one, and its source.",
+          "$ref": "#/$defs/Real"
+        },
+        "id": {
+          "$ref": "#/$defs/LcId"
+        },
+        "long_share": {
+          "description": "The part of the loads that acts long.",
+          "$ref": "#/$defs/Real"
+        },
+        "name": {
+          "type": "string"
+        },
+        "nature": {
+          "$ref": "#/$defs/LoadNature"
+        },
+        "source": {
+          "type": "string"
+        },
+        "total_kn": {
+          "$ref": "#/$defs/Real"
+        },
+        "total_t": {
+          "$ref": "#/$defs/Real"
+        },
+        "values": {
+          "description": "The numbers the loads are made with, each with its source.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LoadValue"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "nature",
+        "gamma_f",
+        "source",
+        "long_share",
+        "total_kn",
+        "total_t",
+        "values"
+      ]
+    },
+    "CmbId": {
+      "type": "string",
+      "pattern": "^cmb-[1-9][0-9]*$"
+    },
+    "CombinationOf": {
+      "description": "Cases that act together, each with its factor.",
+      "type": "object",
+      "properties": {
+        "duration": {
+          "description": "`full` for all of the loads, `long` for what acts long.",
+          "type": "string"
+        },
+        "factors": {
+          "description": "By the cases; 0 for one that is not in it.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Real"
+          }
+        },
+        "id": {
+          "$ref": "#/$defs/CmbId"
+        },
+        "state": {
+          "description": "`ULS` for strength, `SLS` for deflections and cracks.",
+          "type": "string"
+        },
+        "total_kn": {
+          "$ref": "#/$defs/Real"
+        }
+      },
+      "required": [
+        "id",
+        "state",
+        "duration",
+        "factors",
+        "total_kn"
+      ]
+    },
+    "ElementOf": {
+      "description": "A part of the frame and what goes through it.",
+      "type": "object",
+      "properties": {
+        "allow_kn": {
+          "description": "Of a pile, what it may carry: against the sum of `kn`, without factors.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Real"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "axes": {
+          "description": "Of a column, the labels of its axes: `2/B`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "Its id in the project.",
+          "type": "string"
+        },
+        "kn": {
+          "description": "By the cases, its own loads with it; of a column at its foot.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Real"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "kn"
+      ]
+    },
+    "LcId": {
+      "type": "string",
+      "pattern": "^lc-[1-9][0-9]*$"
+    },
+    "LoadNature": {
+      "description": "How long the loads of a case act.",
+      "oneOf": [
+        {
+          "description": "All the time: the weight.",
+          "type": "string",
+          "const": "permanent"
+        },
+        {
+          "description": "For a short time, with a part that acts long (`long_share`).",
+          "type": "string",
+          "const": "short"
+        }
+      ]
+    },
+    "LoadOf": {
+      "description": "One load on one part of the frame.",
+      "type": "object",
+      "properties": {
+        "case": {
+          "$ref": "#/$defs/LcId"
+        },
+        "from": {
+          "description": "The `GlobalId` of what it comes from: a room, a wall, a stair, a roof.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "holes": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Xyz"
+            }
+          }
+        },
+        "kind": {
+          "$ref": "#/$defs/LoadShape"
+        },
+        "kn": {
+          "description": "All of it.",
+          "$ref": "#/$defs/Real"
+        },
+        "kn_m": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/Real"
+          },
+          "maxItems": 2,
+          "minItems": 2
+        },
+        "kpa": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Real"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "on": {
+          "description": "The `GlobalId` of the part of the frame that takes it.",
+          "type": "string"
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Xyz"
+          }
+        },
+        "values": {
+          "description": "The numbers it is made with: their places in `values` of its case.",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "uint",
+            "minimum": 0
+          }
+        },
+        "what": {
+          "$ref": "#/$defs/LoadWhat"
+        }
+      },
+      "required": [
+        "case",
+        "kind",
+        "what",
+        "on",
+        "points",
+        "kn"
+      ]
+    },
+    "LoadPer": {
+      "description": "What a number of a load is counted by.",
+      "oneOf": [
+        {
+          "description": "A square metre of the plan.",
+          "type": "string",
+          "const": "plan"
+        },
+        {
+          "description": "A square metre of the slope of a roof.",
+          "type": "string",
+          "const": "slope"
+        },
+        {
+          "description": "A square metre of the face of a wall.",
+          "type": "string",
+          "const": "face"
+        },
+        {
+          "description": "A cubic metre.",
+          "type": "string",
+          "const": "volume"
+        }
+      ]
+    },
+    "LoadShape": {
+      "description": "The shape of a load.",
+      "oneOf": [
+        {
+          "description": "`kpa` over the contour `points` without `holes`, by the square metre of the plan.",
+          "type": "string",
+          "const": "area"
+        },
+        {
+          "description": "`kn_m` along the line from the first of `points` to the second, a straight line\nbetween its two ends.",
+          "type": "string",
+          "const": "line"
+        },
+        {
+          "description": "The same along the height of a column.",
+          "type": "string",
+          "const": "height"
+        },
+        {
+          "description": "`kn` at the one of `points`.",
+          "type": "string",
+          "const": "point"
+        }
+      ]
+    },
+    "LoadValue": {
+      "description": "One number the loads of a case are made with.",
+      "type": "object",
+      "properties": {
+        "of": {
+          "description": "What it is of: kinds of rooms, or an element by its id (a type of wall, a roof, a\nmaterial).",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "per": {
+          "$ref": "#/$defs/LoadPer"
+        },
+        "source": {
+          "description": "The document and its clause, or the file of the program.",
+          "type": "string"
+        },
+        "text": {
+          "description": "What it is made of, in the language of the project.",
+          "type": "string"
+        },
+        "value": {
+          "description": "kPa, or kN/m3 of a volume.",
+          "$ref": "#/$defs/Real"
+        },
+        "what": {
+          "$ref": "#/$defs/LoadWhat"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "what",
+        "of",
+        "value",
+        "per",
+        "text",
+        "source"
+      ]
+    },
+    "LoadWhat": {
+      "description": "What a load is.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "ceiling",
+            "snow"
+          ]
+        },
+        {
+          "description": "The concrete of the frame.",
+          "type": "string",
+          "const": "frame"
+        },
+        {
+          "description": "The covering of a floor with what it lies on.",
+          "type": "string",
+          "const": "floor"
+        },
+        {
+          "description": "A wall with its doors and windows.",
+          "type": "string",
+          "const": "wall"
+        },
+        {
+          "description": "The flights and landings of a stair.",
+          "type": "string",
+          "const": "stair"
+        },
+        {
+          "description": "The soil on a pile cap.",
+          "type": "string",
+          "const": "soil"
+        },
+        {
+          "description": "The covering of a roof, its insulation, rafters and ceiling.",
+          "type": "string",
+          "const": "roof"
+        },
+        {
+          "description": "People and furniture.",
+          "type": "string",
+          "const": "people"
+        },
+        {
+          "description": "Those who mend the roof.",
+          "type": "string",
+          "const": "repair"
+        }
+      ]
+    },
+    "Mm": {
+      "description": "Whole millimetres, at most 10,000,000 in magnitude.",
+      "type": "integer",
+      "maximum": 10000000,
+      "minimum": -10000000
+    },
+    "ModelFile": {
+      "description": "The file the `GlobalId`s and the points belong to.",
+      "type": "object",
+      "properties": {
+        "file": {
+          "description": "Beside this one.",
+          "type": "string"
+        },
+        "sha256": {
+          "description": "Of its bytes: another model has other loads.",
+          "$ref": "#/$defs/Sha256Hex"
+        }
+      },
+      "required": [
+        "file",
+        "sha256"
+      ]
+    },
+    "PassOf": {
+      "description": "What one part of the frame hands to the part it rests on.",
+      "type": "object",
+      "properties": {
+        "at": {
+          "description": "The middle of the place where it comes over.",
+          "$ref": "#/$defs/Xyz"
+        },
+        "from": {
+          "description": "`GlobalId`s.",
+          "type": "string"
+        },
+        "kn": {
+          "description": "By the cases; below zero where it lifts.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Real"
+          }
+        },
+        "to": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "from",
+        "to",
+        "at",
+        "kn"
+      ]
+    },
+    "ProjectOf": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "uuid": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "uuid",
+        "title"
+      ]
+    },
+    "Real": {
+      "description": "A finite number in the unit its field name gives.",
+      "type": "number"
+    },
+    "Sha256Hex": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "SurfaceOf": {
+      "description": "An even load on a roof or a stair.",
+      "type": "object",
+      "properties": {
+        "case": {
+          "$ref": "#/$defs/LcId"
+        },
+        "kn": {
+          "$ref": "#/$defs/Real"
+        },
+        "kpa": {
+          "description": "By the square metre of the plan.",
+          "$ref": "#/$defs/Real"
+        },
+        "on": {
+          "description": "The `GlobalId` of the roof or the stair.",
+          "type": "string"
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Xyz"
+          }
+        },
+        "values": {
+          "description": "As those of a load.",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "uint",
+            "minimum": 0
+          }
+        },
+        "what": {
+          "$ref": "#/$defs/LoadWhat"
+        }
+      },
+      "required": [
+        "case",
+        "what",
+        "on",
+        "points",
+        "kpa",
+        "kn"
+      ]
+    },
+    "Units": {
+      "description": "The units of the numbers.",
+      "type": "object",
+      "properties": {
+        "area": {
+          "description": "`kPa` (kN/m2): of `kpa`.",
+          "type": "string"
+        },
+        "force": {
+          "description": "`kN`: of `kn`.",
+          "type": "string"
+        },
+        "length": {
+          "description": "`mm`: of every point.",
+          "type": "string"
+        },
+        "line": {
+          "description": "`kN/m`: of `kn_m`.",
+          "type": "string"
+        },
+        "mass": {
+          "description": "`t`: of `house_t` and `total_t`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "length",
+        "force",
+        "line",
+        "area",
+        "mass"
+      ]
+    },
+    "Xyz": {
+      "description": "A point in space: `[x, y, z]` in millimetres; z is up from the level 0.000.",
+      "type": "array",
+      "maxItems": 3,
+      "minItems": 3,
+      "prefixItems": [
+        {
+          "$ref": "#/$defs/Mm"
+        },
+        {
+          "$ref": "#/$defs/Mm"
+        },
+        {
+          "$ref": "#/$defs/Mm"
+        }
+      ]
+    }
+  }
+}

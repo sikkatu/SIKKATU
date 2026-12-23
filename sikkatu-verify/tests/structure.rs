@@ -252,6 +252,7 @@ fn a_stale_frame_names_what_changed() {
         grid: hash(sikkatu_model::content_hash(&p.grid)),
         levels: hash(sikkatu_model::content_hash(&p.levels)),
         geology: hash(sikkatu_model::content_hash(&p.geology)),
+        site: Some(hash(sikkatu_model::site_loads_hash(&p))),
     });
     assert_eq!(found(&p), []);
     p.geology.boreholes[0].x_mm = Mm(1600);
@@ -261,6 +262,67 @@ fn a_stale_frame_names_what_changed() {
     let data = issues[0].data.as_ref().unwrap();
     assert_eq!(data["changed"], serde_json::json!(["geology"]));
     assert!(issues[0].message.contains("struct.derive"));
+}
+
+/// So do the loads: each block they were built from is named when it changes, and a project
+/// without loads leaves the check out.
+#[test]
+fn stale_plan_loads() {
+    let mut p = house_a();
+    let suite = |p: &Project| {
+        let r = verify(p, Some(Scope::Struct)).unwrap();
+        let ran = r.checks_run.iter().any(|c| c == "stale-loads");
+        (r.issues, ran)
+    };
+    assert_eq!(suite(&p), (vec![], false), "no loads yet");
+    let hash = |v: Result<sikkatu_model::Sha256Hex, serde_json::Error>| v.unwrap();
+    p.loads.built_from = Some(sikkatu_model::LoadsBuiltFrom {
+        structure: hash(sikkatu_model::content_hash(&p.structure)),
+        arch: hash(sikkatu_model::content_hash(&p.arch)),
+        lib: hash(sikkatu_model::content_hash(&p.lib)),
+        site: hash(sikkatu_model::site_loads_hash(&p)),
+        norms: sikkatu_norms::package("sp-ru").unwrap().hash().clone(),
+    });
+    let case = serde_json::json!({
+        "id": "lc-1", "name": "frame", "nature": "permanent", "gamma_f": 1.1,
+        "long_share": 1.0, "source": "", "values": [], "loads": [], "total_kn": 0.0, "total_t": 0.0,
+        "origin": {"op": 1, "rule": "loads.build"}
+    });
+    p.loads.cases = vec![serde_json::from_value(case).unwrap()];
+    p.meta.next_id.insert("lc".into(), 2);
+    assert_eq!(suite(&p), (vec![], true));
+    type Change = fn(&mut Project);
+    let changes: [(&str, Change); 5] = [
+        ("struct", |p| {
+            p.structure.beams[0].material = p.lib.materials[3].id.clone()
+        }),
+        ("arch", |p| {
+            p.arch.spaces[4].kind = sikkatu_model::RoomKind::Office
+        }),
+        ("lib", |p| p.lib.materials[2].density_kg_m3.0 = 1800.0),
+        ("site", |p| {
+            p.site.ground_z_mm.as_mut().unwrap().value = Mm(-450)
+        }),
+        ("norms", |p| {
+            p.loads.built_from.as_mut().unwrap().norms = sikkatu_model::sha256_hex(b"older")
+        }),
+    ];
+    for (block, change) in changes {
+        let mut q = p.clone();
+        change(&mut q);
+        let issues = suite(&q).0;
+        assert_eq!(issues.len(), 1, "{block}: {issues:?}");
+        assert_eq!(issues[0].code, Code::StalePlan, "{block}");
+        assert_eq!(issues[0].severity, sikkatu_model::Severity::Warning);
+        let data = issues[0].data.as_ref().unwrap();
+        assert_eq!(data["block"], "loads");
+        assert_eq!(data["changed"], serde_json::json!([block]));
+        assert!(
+            issues[0].message.contains("loads.build"),
+            "{}",
+            issues[0].message
+        );
+    }
 }
 
 /// A beam between two nodes no column stands at, on two beams across it, the way the edge

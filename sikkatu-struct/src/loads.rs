@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! The preliminary loads: what each column brings to the foundation before any analysis.
-//! The weights come from the sizes the frame starts with and from the walls of the plan,
-//! the rest from `data/struct_rules.json` and the imposed loads of the package. They only
-//! choose the sections of the columns and the piles; `loads.build` makes the loads the
-//! house is analysed under.
+//! The weights come from the sizes the frame starts with, from the walls of the plan and
+//! from `data/loads.json`, the imposed loads from the package and the snow from the site.
+//! They only choose the sections of the columns and the piles; `loads.build`
+//! (`crate::cases`) makes the loads the house is analysed under, from the same numbers.
 //!
 //! The load goes down the way the frame carries it. A cell of a slab gives its load to the
 //! beams it reaches along x and y, shared as two crossing strips of one deflection share
@@ -16,9 +16,13 @@
 use std::collections::BTreeMap;
 
 use sikkatu_geom::ortho::Mask;
-use sikkatu_norms::NormPackage;
+use sikkatu_model::RoomKind;
+use sikkatu_norms::weights::weights;
+use sikkatu_norms::{CaseSpec, NormPackage};
 
+use crate::cases::{on_roof, stair_kpa};
 use crate::map::{Map, Seg, G};
+use crate::place::snow_of;
 use crate::rules::struct_rules;
 use crate::scheme::{Pieces, Scheme};
 
@@ -45,13 +49,10 @@ impl Load {
         self.0.iter().sum()
     }
 
-    /// The design load by the factors of the package.
-    pub fn design(&self, norms: &dyn NormPackage) -> f64 {
-        self.0
-            .iter()
-            .zip(norms.load_cases())
-            .map(|(v, c)| v * c.gamma_f)
-            .sum()
+    /// The design load by the factors of the cases.
+    pub fn design(&self, cases: &[CaseSpec]) -> f64 {
+        let factors = cases.iter().map(|c| c.gamma_f);
+        self.0.iter().zip(factors).map(|(v, f)| v * f).sum()
     }
 }
 
@@ -273,6 +274,12 @@ fn walls(m: &Map, l: usize, bars: &mut [Bar], cells: &mut [Load]) {
     }
 }
 
+/// What lies on the concrete of a floor over cell `c` of storey `l`, kPa.
+fn floor(m: &Map, l: usize, c: usize) -> f64 {
+    let kind = m.rooms[l][c].map_or(RoomKind::Other, |i| m.p.arch.spaces[i].kind);
+    weights().floor(kind).kpa()
+}
+
 /// What a raft carries besides the columns: its own weight, the floor on it and the walls
 /// of the lowest storey, gone to the columns as if a beam ran along every span.
 fn raft(m: &Map, norms: &dyn NormPackage) -> BTreeMap<(i64, i64), Load> {
@@ -295,7 +302,7 @@ fn raft(m: &Map, norms: &dyn NormPackage) -> BTreeMap<(i64, i64), Load> {
     for (c, cell) in cells.iter_mut().enumerate().filter(|(c, _)| on[*c]) {
         let area = m.ras.cell(c).area() as f64;
         cell.add(&Load::of(0, own * area), 1.0);
-        cell.add(&Load::of(1, r.loads.floor_kpa * area * 1e-6), 1.0);
+        cell.add(&Load::of(1, floor(m, 0, c) * area * 1e-6), 1.0);
         cell.add(&Load::of(3, live(m, norms, 0, c) * area * 1e-6), 1.0);
     }
     // The strip beyond the outside walls.
@@ -345,7 +352,6 @@ pub(crate) struct Down {
 }
 
 pub(crate) fn down(m: &Map, s: &Scheme, norms: &dyn NormPackage) -> Down {
-    let r = struct_rules();
     let n = m.levels.len();
     let mut decks: BTreeMap<(i64, i64), Load> = BTreeMap::new();
     for deck in &s.decks {
@@ -373,20 +379,32 @@ pub(crate) fn down(m: &Map, s: &Scheme, norms: &dyn NormPackage) -> Down {
             f.map_or(0.0, |f| concrete() * f.thickness_mm as f64)
         };
         let (floor_slab, roof_slab) = (slab(false), slab(true));
-        let flat = roof_slab > 0.0;
-        let cover = if flat {
-            r.loads.flat_roof_kpa
-        } else {
-            r.loads.pitched_roof_kpa
-        };
+        let ceiling = weights().ceiling.kpa();
+        // A flat roof lies on its slab with a ceiling under it, a pitched one brings its own.
+        let kind = m.p.arch.roofs.first();
+        let laid = kind.map_or(0.0, |r| {
+            on_roof(r) + if roof_slab > 0.0 { ceiling } else { 0.0 }
+        });
+        let above = kind.map_or(0.0, |r| {
+            let ground = snow_of(m.p).ground_kpa().unwrap_or(0.0);
+            norms.snow_on_roof(ground, r.kind, r.slope_deg.0)
+        });
         let mut roof = Load::of(0, roof_slab);
-        roof.add(&Load::of(2, cover * 1e-6), 1.0);
-        roof.add(&Load::of(4, norms.roof_load().q_kpa * 1e-6), 1.0);
+        roof.add(&Load::of(2, laid * 1e-6), 1.0);
+        roof.add(&Load::of(4, norms.roof_load().q_kpa.max(above) * 1e-6), 1.0);
+        let stairs = &m.p.arch.stairs;
+        let climbers = norms.floor_load(RoomKind::Stair).map_or(0.0, |q| q.q_kpa);
         for (c, cell) in cells.iter_mut().enumerate() {
             let area = m.ras.cell(c).area() as f64;
-            if deck.floor[c] {
+            if let Some(i) = (0..stairs.len()).find(|&i| m.up_through(deck.k, i, c)) {
+                // The flights instead of the slab: all of them on this deck, so the columns
+                // of the storey are not the lighter for the half that stands below.
+                cell.add(&Load::of(1, stair_kpa(m.p, &stairs[i]) * area * 1e-6), 1.0);
+                cell.add(&Load::of(3, climbers * area * 1e-6), 1.0);
+            } else if deck.floor[c] {
                 cell.add(&Load::of(0, floor_slab * area), 1.0);
-                cell.add(&Load::of(1, r.loads.floor_kpa * area * 1e-6), 1.0);
+                let laid = floor(m, deck.k, c) + ceiling;
+                cell.add(&Load::of(1, laid * area * 1e-6), 1.0);
                 cell.add(&Load::of(3, live(m, norms, deck.k, c) * area * 1e-6), 1.0);
             } else if deck.roof[c] {
                 cell.add(&roof, area);
@@ -447,7 +465,6 @@ mod tests {
 
     /// The weights of everything over the foundation, added up on their own.
     fn all(m: &Map, s: &Scheme, norms: &dyn NormPackage) -> Load {
-        let r = struct_rules();
         let mut sum = Load::default();
         for b in &s.beams {
             let mm3 = b.b_mm * b.h_mm * b.seg.span();
@@ -458,30 +475,32 @@ mod tests {
         }
         let flat = m.p.arch.roofs.iter().all(|r| r.kind == RoofKind::Flat);
         let out = m.p.arch.roofs.iter().map(|r| r.overhang_mm.0).max();
+        let ceiling = weights().ceiling.kpa();
         for d in &s.decks {
             let thick = |roof: bool| {
                 let f = s.fields.iter().find(|f| f.deck == d.k && f.roof == roof);
                 f.map_or(0, |f| f.thickness_mm) as f64
             };
-            let area = |on: &Mask| -> f64 {
-                let cells = on.iter().enumerate().filter(|x| *x.1);
-                cells.map(|(c, _)| m.ras.cell(c).area() as f64).sum()
-            };
-            let a = area(&d.floor);
-            sum.add(&Load::of(0, concrete() * thick(false) * a), 1.0);
-            sum.add(&Load::of(1, r.loads.floor_kpa * a * 1e-6), 1.0);
-            if d.k < m.levels.len() {
-                for (c, on) in d.floor.iter().enumerate().filter(|x| *x.1) {
-                    debug_assert!(*on);
-                    let q = live(m, norms, d.k, c) * m.ras.cell(c).area() as f64 * 1e-6;
-                    sum.add(&Load::of(3, q), 1.0);
-                }
+            for (c, _) in d.floor.iter().enumerate().filter(|x| *x.1) {
+                let a = m.ras.cell(c).area() as f64;
+                let up = (0..m.p.arch.stairs.len()).find(|&i| m.up_through(d.k, i, c));
+                let (laid, people) = match up {
+                    Some(i) => (stair_kpa(m.p, &m.p.arch.stairs[i]), 3.0),
+                    None => {
+                        sum.add(&Load::of(0, concrete() * thick(false) * a), 1.0);
+                        (floor(m, d.k, c) + ceiling, live(m, norms, d.k, c))
+                    }
+                };
+                sum.add(&Load::of(1, laid * a * 1e-6), 1.0);
+                sum.add(&Load::of(3, people * a * 1e-6), 1.0);
             }
             // The roof and the strip beyond its outside walls, without the corners.
             let mut edge = 0i64;
             let (nx, _) = m.ras.dims();
+            let mut a = 0.0;
             for (c, _) in d.roof.iter().enumerate().filter(|x| *x.1) {
                 let q = m.ras.cell(c);
+                a += q.area() as f64;
                 for (n, side) in [
                     (c - 1, q.y1 - q.y0),
                     (c + 1, q.y1 - q.y0),
@@ -491,11 +510,9 @@ mod tests {
                     edge += if d.roof[n] { 0 } else { side };
                 }
             }
-            let a = area(&d.roof) + (edge * out.unwrap_or(0)) as f64;
-            let cover = match flat {
-                true => r.loads.flat_roof_kpa,
-                false => r.loads.pitched_roof_kpa,
-            };
+            let a = a + (edge * out.unwrap_or(0)) as f64;
+            let r = &m.p.arch.roofs[0];
+            let cover = on_roof(r) + if flat { ceiling } else { 0.0 };
             sum.add(&Load::of(0, concrete() * thick(true) * a), 1.0);
             sum.add(&Load::of(2, cover * a * 1e-6), 1.0);
             sum.add(&Load::of(4, norms.roof_load().q_kpa * a * 1e-6), 1.0);

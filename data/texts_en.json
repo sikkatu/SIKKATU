@@ -360,7 +360,11 @@
         "wind shape factors for an L-shaped plan: the circumscribed rectangle is taken",
         "wind uplift and suction on the roof: the roof structure is not designed",
         "torsion of members",
-        "three-dimensional checks of joints, pile caps and the slab"
+        "three-dimensional checks of joints, pile caps and the slab",
+        "wind and earthquake: the loads have no such cases yet",
+        "people and furniture on every other span (unfavourable partial loading): so far on all floors at once",
+        "snow drifts by the schemes of annex B of SP 20: at the wall of a higher part of the house the snow is taken with a margin",
+        "heavy things that are not in the model: a water tank, solar panels, a pool or a safe"
       ],
       "mep": [
         "the ducts of supply ventilation and air handling units",
@@ -392,6 +396,50 @@
     "less_raft": "A raft on piles: it takes {raft} m³ of concrete, separate pile caps with the ground floor {caps} m³.",
     "only_caps": "Separate pile caps under the columns with beams between them: the piles of the catalogue do not carry a raft here."
   },
+  "loads": {
+    "cases": {
+      "lc-1": "Frame and foundation",
+      "lc-2": "Floors, walls, stairs",
+      "lc-3": "Roof",
+      "lc-4": "People and furniture",
+      "lc-5": "Work on the roof"
+    },
+    "snow_case": "Snow on the roof",
+    "layers": {
+      "tile": "tiles",
+      "screed": "screed",
+      "falls": "screed laid to falls",
+      "waterproofing": "waterproofing",
+      "gypsum": "plasterboard",
+      "ceiling_frame": "ceiling frame",
+      "lamps": "lamps and wiring",
+      "opening": "windows and doors",
+      "membrane": "roofing membrane",
+      "insulation": "insulation",
+      "sheet": "metal sheet",
+      "rafters": "rafters and battens",
+      "concrete_tile": "concrete roof tiles",
+      "steps": "tiles on the steps with mortar",
+      "plaster": "plaster",
+      "railing": "railing"
+    },
+    "layer_mm": "{name} {mm} mm",
+    "concrete": "reinforced concrete {grade}, {density} kg/m³",
+    "wall": "{grade}, {mm} mm thick, {density} kg/m³ with its plaster",
+    "wall_bare": "{grade}, {mm} mm thick, {density} kg/m³",
+    "stair": "concrete flights and landings, {layers}",
+    "soil": "compacted fill over the pile caps",
+    "people": "people and furniture",
+    "repair": "people with tools on the roof",
+    "snow": "snow on the ground",
+    "snow_region": "snow on the ground, snow region {region}",
+    "snow_wall": "snow at the wall of a higher part of the house, with a margin",
+    "snow_uneven": "uneven snow on a roof of two slopes, with a margin",
+    "own_data": "data of the project",
+    "own_assumption": "an assumption of Sikkatu, for an engineer to check"
+  },
+  "load_names": {"frame": "Frame and foundation", "floor": "Floors", "ceiling": "Ceilings", "wall": "Walls, doors and windows", "stair": "Stairs", "soil": "Soil on the pile caps", "roof": "Roof", "people": "People and furniture", "repair": "Work on the roof", "snow": "Snow"},
+  "masonry": {"aac": "Aerated concrete blocks", "hollow_block": "Hollow blocks", "brick": "Solid brick"},
   "struct_check": {
     "column": "column {id}",
     "beam": "beam {id}",
@@ -403,11 +451,16 @@
     "on_piles": " on piles {ids}",
     "spacing": "{gap} mm between their axes, at least {min} mm needed",
     "stale": "the frame was made before a change of {blocks}; call struct.derive",
+    "stale_loads": "the loads were built before a change of {blocks}; call loads.build",
     "blocks": {
       "arch": "the architecture",
       "grid": "the grid",
       "levels": "the storeys",
-      "geology": "the boreholes"
+      "geology": "the boreholes",
+      "site": "the snow and the ground level of the site",
+      "struct": "the frame",
+      "lib": "the materials and the types of walls",
+      "norms": "the norm package"
     }
   }
 }

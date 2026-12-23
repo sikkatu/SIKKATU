@@ -4,7 +4,9 @@
 //! the model group (`validate`), the checks of the inputs (`input`), the change record
 //! of a journal line (`delta`), and the JSON Schema built from the types. The kinds of
 //! rooms and the rules of a plan (`program`) and the light frame of a plan (`frame`) are
-//! here too: the generator of plans and the check `plan` read the same numbers.
+//! here too: the generator of plans and the check `plan` read the same numbers. So is the
+//! body of a wall between the parts of the frame ([`extent`]): the IFC draws it and the
+//! loads weigh it.
 //!
 //! Lengths and coordinates are whole millimetres within 10 km of the project origin;
 //! every product of coordinates is computed by `sikkatu-geom` in `i128`.
@@ -12,12 +14,14 @@
 pub mod canonical;
 pub mod catalog;
 pub mod diff;
+pub mod extent;
 pub mod fact;
 pub mod frame;
 pub mod ids;
 pub mod input;
 pub mod issue;
 pub mod lang;
+pub mod loads_file;
 pub mod model;
 pub mod patch;
 pub mod program;
@@ -26,8 +30,8 @@ pub mod units;
 pub mod validate;
 
 pub use canonical::{
-    content_hash, from_json_str, from_value, plan_inputs_hash, sha256_hex, to_canonical,
-    to_canonical_line,
+    content_hash, from_json_str, from_value, plan_inputs_hash, sha256_hex, site_loads_hash,
+    to_canonical, to_canonical_line,
 };
 pub use diff::{apply_delta, delta, revert_delta, DeltaEntry};
 pub use fact::{Fact, Origin, Source};

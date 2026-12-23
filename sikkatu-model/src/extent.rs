@@ -26,8 +26,8 @@
 //! sloping top, the straight line between its two heights; the top of each piece is the
 //! lower of that line and of what lies over it, in whole millimetres.
 
+use crate::{FootingKind, Level, Node, Project, SecId, Space, Wall, Xy};
 use sikkatu_geom::{Location, Poly, Pt};
-use sikkatu_model::{FootingKind, Level, Node, Project, SecId, Space, Wall, Xy};
 
 /// One piece of the body of a wall: from `from_mm` to `to_mm` along the axis, counted
 /// from the end `a`; from `base_mm` above the floor of its storey up to `height_mm` at
@@ -67,12 +67,12 @@ struct Solid {
     top: i64,
 }
 
-fn level<'p>(p: &'p Project, id: &sikkatu_model::LvlId) -> Option<&'p Level> {
+fn level<'p>(p: &'p Project, id: &crate::LvlId) -> Option<&'p Level> {
     p.levels.iter().find(|l| &l.id == id)
 }
 
 fn node(p: &Project, n: &Node) -> Option<(i64, i64)> {
-    let pos = |id: &sikkatu_model::GrdId| p.grid.iter().find(|g| &g.id == id).map(|g| g.pos_mm.0);
+    let pos = |id: &crate::GrdId| p.grid.iter().find(|g| &g.id == id).map(|g| g.pos_mm.0);
     Some((pos(&n.x)?, pos(&n.y)?))
 }
 
@@ -214,7 +214,10 @@ struct Axis {
 
 impl Axis {
     fn of(w: &Wall) -> Axis {
-        let (a, b) = ((w.a.0 .0, w.a.1 .0), (w.b.0 .0, w.b.1 .0));
+        Axis::between((w.a.0 .0, w.a.1 .0), (w.b.0 .0, w.b.1 .0))
+    }
+
+    fn between(a: (i64, i64), b: (i64, i64)) -> Axis {
         let (dx, dy) = (b.0 - a.0, b.1 - a.1);
         Axis {
             a,
@@ -238,8 +241,13 @@ impl Axis {
     /// Where the line of the wall lies in a contour or on its edge, but for `holes`.
     fn inside(&self, contour: &[Xy], holes: &[Poly]) -> Vec<(f64, f64)> {
         let ring = Poly::new(contour.iter().map(|q| Pt::new(q.0 .0, q.1 .0)).collect());
+        self.within(&ring, holes)
+    }
+
+    /// The same for a contour as a polygon.
+    fn within(&self, ring: &Poly, holes: &[Poly]) -> Vec<(f64, f64)> {
         let mut cuts = vec![0.0, self.len];
-        for (p, q) in std::iter::once(&ring).chain(holes).flat_map(Poly::sides) {
+        for (p, q) in std::iter::once(ring).chain(holes).flat_map(Poly::sides) {
             let (p, q) = ((p.x, p.y), (q.x, q.y));
             let (u, v) = (cross(self.a, self.b, p), cross(self.a, self.b, q));
             if u == 0 {
@@ -267,6 +275,21 @@ impl Axis {
         }
         out
     }
+}
+
+/// Where the line from `a` to `b` lies over a slab: in its contour or on its edge, but not
+/// in its openings; on the edge of an opening the slab still holds it. Distances from `a`,
+/// mm (PR 4.3).
+pub fn line_inside(
+    a: (i64, i64),
+    b: (i64, i64),
+    contour: &Poly,
+    holes: &[Poly],
+) -> Vec<(f64, f64)> {
+    if a == b {
+        return Vec::new();
+    }
+    Axis::between(a, b).within(contour, holes)
 }
 
 /// The parts of the frame that cut the body of a wall between `s0` and `s1`.
@@ -524,7 +547,7 @@ fn ring(c: &Poly) -> Ring {
 
 /// The parts of a slab beside the openings of stairs in it: the outer contour of each and
 /// its holes. An opening at the edge of the slab takes a bite out of it (PR 4.2).
-pub fn slab_parts(contour: &[Xy], wells: &[sikkatu_model::Rect]) -> Vec<(Ring, Vec<Ring>)> {
+pub fn slab_parts(contour: &[Xy], wells: &[crate::Rect]) -> Vec<(Ring, Vec<Ring>)> {
     let slab = Poly::new(contour.iter().map(|v| Pt::new(v.0 .0, v.1 .0)).collect());
     let wells: Vec<Poly> = wells.iter().map(well).collect();
     match sikkatu_geom::without(&slab, &wells) {
@@ -537,7 +560,7 @@ pub fn slab_parts(contour: &[Xy], wells: &[sikkatu_model::Rect]) -> Vec<(Ring, V
     }
 }
 
-fn well(r: &sikkatu_model::Rect) -> Poly {
+fn well(r: &crate::Rect) -> Poly {
     let (a, b) = (r.min, r.max);
     sikkatu_geom::ortho::Rect::new(a.0 .0, a.1 .0, b.0 .0, b.1 .0).poly()
 }
@@ -588,11 +611,11 @@ pub fn free_floor(p: &Project, s: &Space) -> Vec<(Ring, Vec<Ring>)> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sikkatu_model::BeamKind;
+    use crate::BeamKind;
 
     fn house_a() -> Project {
         let text = include_str!("../../tests/fixtures/house-a/project.json");
-        sikkatu_model::from_json_str(text).expect("house-a parses")
+        crate::from_json_str(text).expect("house-a parses")
     }
 
     fn wall<'p>(p: &'p Project, id: &str) -> &'p Wall {
@@ -685,7 +708,7 @@ mod tests {
     fn a_wall_off_the_model_keeps_its_size() {
         let p = house_a();
         let mut w = wall(&p, "wal-1").clone();
-        w.level = sikkatu_model::LvlId::new(9);
+        w.level = crate::LvlId::new(9);
         assert_eq!(wall_pieces(&p, &w), [Piece::flat(0.0, 3000.0, 0, 3100)]);
     }
 
@@ -708,7 +731,7 @@ mod tests {
         let mut bare = p.clone();
         bare.structure.slabs.clear();
         beams_on_line_4000(&mut bare, None);
-        w.height_b_mm = Some(sikkatu_model::Mm(3700));
+        w.height_b_mm = Some(crate::Mm(3700));
         assert_eq!(
             wall_pieces(&bare, &w),
             [sloping(150.0, 2850.0, -100, (3130, 3670))]
@@ -723,8 +746,8 @@ mod tests {
         );
         // From 2500 to 3100 the line meets the underside at 1500: sloping up to it,
         // flat under the beam after it.
-        w.height_mm = sikkatu_model::Mm(2500);
-        w.height_b_mm = Some(sikkatu_model::Mm(3100));
+        w.height_mm = crate::Mm(2500);
+        w.height_b_mm = Some(crate::Mm(3100));
         assert_eq!(
             wall_pieces(&p, &w),
             [
@@ -733,8 +756,8 @@ mod tests {
             ]
         );
         // From 2950 to 3550 it comes out of the top of the beam at 750: a wedge.
-        w.height_mm = sikkatu_model::Mm(2950);
-        w.height_b_mm = Some(sikkatu_model::Mm(3550));
+        w.height_mm = crate::Mm(2950);
+        w.height_b_mm = Some(crate::Mm(3550));
         assert_eq!(
             wall_pieces(&p, &w)[1],
             sloping(750.0, 2850.0, 3100, (3100, 3520))
@@ -747,10 +770,10 @@ mod tests {
     fn a_raised_wall_goes_on_over_its_columns() {
         let mut p = house_a();
         for c in &mut p.structure.columns {
-            c.top_z_mm = sikkatu_model::Mm(3100);
+            c.top_z_mm = crate::Mm(3100);
         }
         let mut w = wall(&p, "wal-1").clone();
-        w.height_mm = sikkatu_model::Mm(3600);
+        w.height_mm = crate::Mm(3600);
         let v = wall_pieces(&p, &w);
         assert_eq!(v[1], Piece::flat(150.0, 2850.0, -100, 2800));
         // The corner at x = 3000 belongs to this wall now, the higher of the two.
@@ -763,11 +786,11 @@ mod tests {
     #[test]
     fn the_pieces_and_the_frame_fill_the_wall_once() {
         let text = include_str!("../../tests/fixtures/house-b/project.json");
-        let mut p = sikkatu_model::from_json_str(text).expect("house-b parses");
+        let mut p = crate::from_json_str(text).expect("house-b parses");
         let roof = |w: &Wall| w.level.as_str() == "lvl-2" && w.external;
         for (i, w) in p.arch.walls.iter_mut().filter(|w| roof(w)).enumerate() {
-            w.height_mm = sikkatu_model::Mm(3000 + 300 * (i as i64 % 5));
-            w.height_b_mm = Some(sikkatu_model::Mm(3000 + 370 * (i as i64 * 3 % 5)));
+            w.height_mm = crate::Mm(3000 + 300 * (i as i64 % 5));
+            w.height_b_mm = Some(crate::Mm(3000 + 370 * (i as i64 * 3 % 5)));
         }
         let mut seen = 0;
         for w in &p.arch.walls {
@@ -818,7 +841,7 @@ mod tests {
                 Xy::new(x0, y1),
             ]
         };
-        let hole = |x0: i64, y0: i64, x1: i64, y1: i64| sikkatu_model::Rect {
+        let hole = |x0: i64, y0: i64, x1: i64, y1: i64| crate::Rect {
             min: Xy::new(x0, y0),
             max: Xy::new(x1, y1),
         };
@@ -860,9 +883,9 @@ mod tests {
             .enumerate()
             .map(|(k, (_, r, external))| {
                 let mut w = if *external { &thick } else { &thin }.clone();
-                w.id = sikkatu_model::WalId::new(k as u64 + 1);
-                w.a = sikkatu_model::Xy::new(r[0], r[1]);
-                w.b = sikkatu_model::Xy::new(r[2], r[3]);
+                w.id = crate::WalId::new(k as u64 + 1);
+                w.a = crate::Xy::new(r[0], r[1]);
+                w.b = crate::Xy::new(r[2], r[3]);
                 w
             })
             .collect();
@@ -930,7 +953,7 @@ mod tests {
             ("guard", [0, 0, 2000, 0], false),
             ("wall", [0, 0, 0, 2000], false),
         ]);
-        g.arch.walls[0].height_mm = sikkatu_model::Mm(1000);
+        g.arch.walls[0].height_mm = crate::Mm(1000);
         assert_eq!(runs(&g), [(50.0, 2000.0), (-50.0, 2000.0)]);
     }
 
@@ -948,7 +971,7 @@ mod tests {
         let mut room = p.arch.spaces[0].clone();
         room.contour = [(0, 0), (5000, 0), (5000, 4000), (0, 4000)]
             .iter()
-            .map(|&(x, y)| sikkatu_model::Xy::new(x, y))
+            .map(|&(x, y)| crate::Xy::new(x, y))
             .collect();
         let area = |v: &[(Ring, Vec<Ring>)]| -> i128 {
             let of = |r: &Ring| Poly::new(r.iter().map(|&(x, y)| Pt::new(x, y)).collect()).area();

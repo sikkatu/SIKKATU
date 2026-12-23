@@ -1,0 +1,22 @@
+{
+  "what": "the loads of the sample house-a worked out apart from the program, kN",
+  "concrete_m3": 30.933,
+  "frame": 758.64,
+  "floor": 81.42,
+  "ceiling": 15.6,
+  "walls_with_doors": 248.21,
+  "stair": 38.76,
+  "soil": 18.09,
+  "roof": 66.11,
+  "people_on_floors": 95.42,
+  "people_on_stair": 15.25,
+  "repair": 63.5,
+  "stair_on_the_upper_floor": 6.48,
+  "kn_m": {
+    "roof_beam_at_4000": 1.785,
+    "roof_beam_at_7600": 2.55,
+    "floor_beam_inside": 0.883,
+    "floor_beam_at_the_edge": 1.177,
+    "grade_beam": 2.453
+  }
+}

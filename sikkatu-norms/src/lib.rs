@@ -11,7 +11,8 @@
 //! * [`pile`]: what a driven pile may carry, the least of the report, the maker, the code
 //!   and its own strength;
 //! * [`country`]: the concrete, the steel and the piles sold in a country
-//!   (`data/countries/`).
+//!   (`data/countries/`);
+//! * [`weights`]: what floors, roofs, stairs and doors weigh (`data/loads.json`, PR 4.3).
 //!
 //! The thresholds the checks of a plan judge by are rules of their own
 //! (`data/rules/<package>.json`, `sikkatu-verify`).
@@ -24,9 +25,12 @@ pub mod report;
 pub mod seismic;
 mod sp24;
 pub mod sp_ru;
+pub mod weights;
 
 use serde::{Deserialize, Serialize};
-use sikkatu_model::{BhId, CmbId, Geology, LcId, MaterialKind, Project, RoomKind, Sha256Hex};
+use sikkatu_model::{
+    BhId, CmbId, Geology, LcId, LoadCase, MaterialKind, Project, RoofKind, RoomKind, Sha256Hex,
+};
 
 use crate::ground::Stratum;
 use crate::pile::{PileCapacity, PileSide, PileSpec};
@@ -80,14 +84,7 @@ pub struct AreaLoad {
 }
 
 /// How long a load case acts.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Nature {
-    /// All the time: the weight.
-    Permanent,
-    /// For a short time, with a part that acts long (`long_share`).
-    Short,
-}
+pub use sikkatu_model::LoadNature as Nature;
 
 /// A load case the package knows: the factor of its loads and the part of it that acts
 /// long (1 for a permanent one).
@@ -97,6 +94,26 @@ pub struct CaseSpec {
     pub nature: Nature,
     pub gamma_f: f64,
     pub long_share: f64,
+    /// Of the factor; a case read from a project does not repeat it.
+    pub source: Option<Source>,
+}
+
+impl From<&LoadCase> for CaseSpec {
+    fn from(c: &LoadCase) -> CaseSpec {
+        CaseSpec {
+            id: c.id.clone(),
+            nature: c.nature,
+            gamma_f: c.gamma_f.0,
+            long_share: c.long_share.0,
+            source: None,
+        }
+    }
+}
+
+/// The snow regions of a package: the weight of snow on the ground of each, kPa.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct SnowRegions {
+    pub ground_kpa: Vec<f64>,
     pub source: Source,
 }
 
@@ -174,6 +191,15 @@ pub trait NormPackage: Sync {
     /// The vertical load cases of a house, `lc-1` to `lc-5`: the frame, the floors and
     /// walls, the roof, the imposed loads on floors and on the roof.
     fn load_cases(&self) -> &[CaseSpec];
+    /// `lc-5` where snow is the larger load on the roof: it has a factor of its own.
+    fn snow_case(&self) -> &CaseSpec;
+    fn snow_regions(&self) -> &SnowRegions;
+    /// The snow on a roof of this kind and slope where the ground bears `ground_kpa`, kPa of
+    /// the plan.
+    fn snow_on_roof(&self, ground_kpa: f64, kind: RoofKind, slope_deg: f64) -> f64;
+    /// The snow that gathers on a lower roof at the wall of a higher part of the house,
+    /// `step_mm` high, kPa of the plan.
+    fn snow_at_wall(&self, ground_kpa: f64, step_mm: i64) -> f64;
     /// The combinations of `cases`, numbered from `cmb-1`.
     fn combinations(&self, cases: &[CaseSpec]) -> Vec<Combination>;
 

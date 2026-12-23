@@ -40,8 +40,9 @@ pub use plan::{plan_issues, PlanCheck, StalePlanCheck, PLAN, STALE_PLAN};
 pub use rules::{Loaded, Rase, Rule, RulePack, Source};
 pub use schema::{SchemaCheck, SCHEMA};
 pub use structure::{
-    chain, ContinuityCheck, LateralCheck, LoadPathCheck, PilesCheck, StaleStructCheck, CONTINUITY,
-    LATERAL, LOAD_PATH, NO_FRAME, PILES, STALE_STRUCT,
+    chain, ContinuityCheck, LateralCheck, LoadPathCheck, PilesCheck, StaleLoadsCheck,
+    StaleStructCheck, CONTINUITY, LATERAL, LOAD_PATH, NO_FRAME, NO_LOADS, PILES, STALE_LOADS,
+    STALE_STRUCT,
 };
 pub use suite::{
     not_verified, rules_of, skipped_lines, verify, verify_in, verify_text, Input, Score, Skipped,

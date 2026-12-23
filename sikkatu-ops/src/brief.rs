@@ -566,12 +566,14 @@ fn brief_lang(model: &mut Project, args: &Value, _: &OpCtx) -> Result<Value, Cal
 
 fn site_set(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
     let a: SiteSet = typed(args)?;
-    a.check(model).map_err(|e| {
+    let norms = sikkatu_norms::package(model.meta.norm_package.as_str());
+    let regions = norms.map_or(&[][..], |n| &n.snow_regions().ground_kpa);
+    a.check(model, regions).map_err(|e| {
         let mut err = ArgsError::new(e.path, e.reason);
         err.detail = String::new();
         err.into_call_error("site.set")
     })?;
-    let changed = a.apply(model, ctx.seq);
+    let changed = a.apply(model, ctx.seq, regions);
     let assumptions = defaults_of(model);
     let m = missing(model);
     Ok(json!({

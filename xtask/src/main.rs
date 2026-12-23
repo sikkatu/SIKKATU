@@ -2,7 +2,8 @@
 //! `cargo xtask` — build and check commands for the Sikkatu workspace.
 //! `cargo xtask --help` lists the commands; each one is a module of the
 //! `xtask` library (`schema`, `tablet`, `refs`, `verify_golden`, `ifc_golden`,
-//! `cad_record`, `brief`, `plan`, `sketch`, `chat`, `geology`, `pile`, `structure`).
+//! `cad_record`, `brief`, `plan`, `sketch`, `chat`, `geology`, `pile`, `structure`,
+//! `loads`).
 
 fn main() {
     let code = run(std::env::args().skip(1).collect());
@@ -33,6 +34,7 @@ fn run(args: Vec<String>) -> i32 {
         Some("geology-golden") => xtask::geology::run(&rest),
         Some("pile-check") => xtask::pile::run(&rest),
         Some("struct-golden") => xtask::structure::run(&rest),
+        Some("loads-golden") => xtask::loads::run(&rest),
         Some(other) => {
             eprintln!("xtask: unknown command {other:?}");
             print_help();
@@ -44,7 +46,7 @@ fn run(args: Vec<String>) -> i32 {
 fn print_help() {
     println!("cargo xtask - Sikkatu helper commands");
     println!();
-    println!("  schema [--check]         build schema/project.schema.json from the model types");
+    println!("  schema [--check]         build the files of schema/ from the types of the model");
     println!("  tablet-report --pr N.M   run tablet commands of PR N.M and write the report");
     println!(
         "  refs-check [--pr N.M]    verify the reference sets in tests/refs.tsv against the files"
@@ -89,4 +91,5 @@ fn print_help() {
     println!(
         "  struct-golden [--update] the frames of the samples against the ones of their plans"
     );
+    println!("  loads-golden [--update]  the loads of the samples for a drawing program against tests/loads/");
 }

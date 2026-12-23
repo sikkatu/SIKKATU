@@ -107,15 +107,19 @@ fn bad_fixtures() {
             .iter()
             .any(|c| c.codes().contains(&code));
         let bare = r.checks_skipped.iter().any(|s| s.reason == NO_FRAME);
-        let want = match (after_schema, bare) {
-            (false, _) => &CHECKS[..1],
-            (_, false) => &CHECKS[..],
-            (_, true) => &CHECKS[..6],
+        let mut want = match (after_schema, bare) {
+            (false, _) => CHECKS[..1].to_vec(),
+            (_, false) => CHECKS.to_vec(),
+            (_, true) => CHECKS[..6].to_vec(),
         };
+        // The check of the loads runs where a sample has them.
+        if doc["loads"]["cases"][0].is_object() {
+            want.push("stale-loads");
+        }
         assert_eq!(r.checks_run, want, "{name}");
         seen += 1;
     }
-    assert!(seen >= 43, "{seen} spoiled samples");
+    assert!(seen >= 44, "{seen} spoiled samples");
 }
 
 /// A spoiled release: `tests/fixtures/bad/<code>/out/` holds the release of `house-a`
@@ -141,11 +145,9 @@ fn bad_release_fixtures() {
         let r = verify_in(&model, None, Some(&out), Some(&cad)).unwrap();
         let codes: BTreeSet<&str> = r.issues.iter().map(|i| i.code.as_str()).collect();
         assert_eq!(codes, BTreeSet::from([code.as_str()]), "{name}");
-        assert!(
-            r.checks_skipped.is_empty(),
-            "{name}: {:?}",
-            r.checks_skipped
-        );
+        // The sample has no loads: that check alone does not run.
+        let skipped: Vec<&str> = r.checks_skipped.iter().map(|k| k.check.as_str()).collect();
+        assert_eq!(skipped, ["stale-loads"], "{name}");
         seen += 1;
     }
     assert!(seen >= 1, "{seen} spoiled releases");
@@ -183,13 +185,18 @@ fn samples_verify_without_error_and_the_same_every_time() {
         let first = report(&text);
         assert_eq!(first.score().errors, 0, "{name}: {:?}", first.issues);
         assert_eq!(first.checks_run, CHECKS);
-        // Without a release the checks of the release do not run.
+        // Without loads and without a release their checks do not run.
         let skipped: Vec<(&str, &str)> = first
             .checks_skipped
             .iter()
             .map(|s| (s.check.as_str(), s.reason.as_str()))
             .collect();
-        assert_eq!(skipped, [("export", "no-release"), ("mesh", "no-release")]);
+        let want = [
+            ("stale-loads", "no-loads"),
+            ("export", "no-release"),
+            ("mesh", "no-release"),
+        ];
+        assert_eq!(skipped, want);
         assert!(first.model_hash.is_some());
         let again = report(&text);
         assert_eq!(first.steady_json(), again.steady_json(), "{name}");

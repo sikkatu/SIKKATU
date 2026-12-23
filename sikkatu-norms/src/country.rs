@@ -102,6 +102,15 @@ fn skip<'de, D: serde::Deserializer<'de>>(d: D) -> Result<(), D::Error> {
     serde::de::IgnoredAny::deserialize(d).map(|_| ())
 }
 
+/// Whether snow falls in the country at all (PR 4.3).
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SnowOf {
+    falls: bool,
+    #[allow(dead_code)]
+    source: Cite,
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct CountryFile {
@@ -109,6 +118,8 @@ struct CountryFile {
     note: String,
     country: String,
     bounds: Bounds,
+    #[serde(default)]
+    snow: Option<SnowOf>,
     documents: Documents,
     #[serde(default)]
     to_five_pct_mpa: Option<Number>,
@@ -186,6 +197,8 @@ struct LocalPiles {
 pub struct Country {
     pub code: String,
     bounds: Bounds,
+    /// No snow falls anywhere in it: a roof there bears none.
+    pub snow_free: bool,
     pub concrete: Vec<ConcreteGrade>,
     pub rebar: Vec<RebarGrade>,
     pub bars_mm: Vec<i64>,
@@ -354,6 +367,7 @@ impl Country {
         Ok(Country {
             code: f.country,
             bounds: f.bounds,
+            snow_free: f.snow.is_some_and(|s| !s.falls),
             concrete,
             rebar,
             bars_mm,
@@ -413,6 +427,7 @@ mod tests {
         assert!(th.holds(8.6, 98.4) && !ru.holds(8.6, 98.4));
         assert!(ru.holds(55.7, 37.6) && !th.holds(55.7, 37.6));
         assert!(!ru.holds(19.4, -99.1) && !th.holds(19.4, -99.1));
+        assert!(th.snow_free && !ru.snow_free);
     }
 
     /// The files of a project take the place of the lists they have, and only of those.

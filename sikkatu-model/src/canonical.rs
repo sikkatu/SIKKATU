@@ -244,6 +244,16 @@ pub fn plan_inputs_hash(p: &crate::Project) -> Result<Sha256Hex, serde_json::Err
     Ok(sha256_hex(to_canonical(&v)?.as_bytes()))
 }
 
+/// The hash of what the frame and its loads take from the site (PR 4.3): the values of its
+/// snow and of its ground level, not the words they were said with.
+pub fn site_loads_hash(p: &crate::Project) -> Result<Sha256Hex, serde_json::Error> {
+    let v = serde_json::json!({
+        "snow": p.site.snow.as_ref().map(|s| &s.value),
+        "ground_z_mm": p.site.ground_z_mm.as_ref().map(|z| z.value),
+    });
+    Ok(sha256_hex(to_canonical(&v)?.as_bytes()))
+}
+
 /// Reads `project.json`. A file that is not JSON, or does not fit the types, gives one
 /// finding: `coord-not-finite` when the cause is a number that is not finite (a number
 /// beyond the range of a real, `NaN`, `Infinity`, or such a word where a number

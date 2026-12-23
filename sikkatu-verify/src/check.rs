@@ -59,8 +59,8 @@ impl Scope {
     }
 }
 
-/// What a check reads. Built with [`CheckCtx::new`]; the runs of the current scheme
-/// (PR 4.3) join it when they exist.
+/// What a check reads. Built with [`CheckCtx::new`]; the runs of the solver (PR 4.4) join
+/// it when they exist.
 #[non_exhaustive]
 pub struct CheckCtx<'a> {
     pub model: &'a Project,

@@ -16,10 +16,10 @@ use serde::{Deserialize, Serialize};
 use sikkatu_geom::{Poly, Pt};
 use sikkatu_model::lang::{num, object, ByLang, TextFile};
 use sikkatu_model::{
-    content_hash, Beam, BeamKind, BemId, BhId, ColId, Column, Fact, Footing, FootingKind,
-    FoundationChoice, FoundationKind, FtgId, GrdId, GridDir, MatId, Material, MaterialKind, Mm,
-    Node, Origin, PilId, Pile, Project, Real, SchemaVersion, SecId, Section, SectionShape, Slab,
-    SlabKind, SlbId, Source, SpanType, StructDerivedFrom, Xy, SCHEMA_VERSION,
+    content_hash, site_loads_hash, Beam, BeamKind, BemId, BhId, ColId, Column, Fact, Footing,
+    FootingKind, FoundationChoice, FoundationKind, FtgId, GrdId, GridDir, MatId, Material,
+    MaterialKind, Mm, Node, Origin, PilId, Pile, Project, Real, SchemaVersion, SecId, Section,
+    SectionShape, Slab, SlabKind, SlbId, Source, SpanType, StructDerivedFrom, Xy, SCHEMA_VERSION,
 };
 use sikkatu_norms::country::{CatalogPile, Country};
 use sikkatu_norms::pile::Limit;
@@ -414,12 +414,13 @@ pub fn derive(p: &Project, country: &Country, op: u64) -> Result<(Project, Repor
     let base = floor_z - r.ground_floor.build_up_mm;
     // The loads, the sides of the columns by them, then the columns' own weight.
     let from = down(&m, &s, norms);
+    let cases = norms.load_cases();
     let sides: Vec<i64> = s
         .columns
         .iter()
         .map(|c| {
             let load = from.decks.get(&c.at).copied().unwrap_or_default();
-            side_of(&s, c.at, base, c.top_z, load.design(norms), concrete.rb_mpa)
+            side_of(&s, c.at, base, c.top_z, load.design(cases), concrete.rb_mpa)
         })
         .collect();
     for (c, side) in s.columns.iter_mut().zip(sides) {
@@ -470,7 +471,7 @@ pub fn derive(p: &Project, country: &Country, op: u64) -> Result<(Project, Repor
         for p in &posts {
             all.add(&p.on_cap, 1.0);
         }
-        let ratio = all.design(norms) / all.service().max(1e-9);
+        let ratio = all.design(cases) / all.service().max(1e-9);
         let on: Vec<bool> = (0..m.rooms[0].len()).map(|c| m.covers(0, c)).collect();
         let floor = pieces(&m, &on);
         let at_node = |i: &usize| nodes.at(posts[*i].at);
@@ -800,6 +801,7 @@ fn write(
                     column: x.post.map(|k| columns[k].id.clone()),
                     borehole: zone.bh.clone(),
                     install_design: zone.pile.allow.install,
+                    allow_kn: Some(Real(tenth(zone.pile.allow.kn))),
                     k_v_kn_per_mm: Fact::new(
                         Real(tenth(zone.pile.allow.kn / r.pile.settlement_mm).max(0.1)),
                         source.clone(),
@@ -900,6 +902,7 @@ fn write(
         grid: hash(content_hash(&p.grid)),
         levels: hash(content_hash(&p.levels)),
         geology: hash(content_hash(&p.geology)),
+        site: Some(hash(site_loads_hash(p))),
     });
     q.structure.foundation_choice = foundation_choice;
     q.structure.columns = columns;

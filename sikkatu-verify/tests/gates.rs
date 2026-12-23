@@ -165,11 +165,38 @@ fn gates_block_operations_with_the_findings_that_stop_them() {
         codes(blocking("export.all", &run)),
         ["plan-gap", "site-no-boundary"]
     );
-    // A frame without a report of the ground is not analysed, but its model goes out.
+    // A frame without a report of the ground is not analysed, but its loads are gathered
+    // and its model goes out.
     let s = suite(vec![probe("piles", Scope::Struct, &[Code::GeologyMissing])]);
     let run = s.run(Input::Model(&model), rules(), None);
-    assert_eq!(codes(blocking("loads.build", &run)), ["geology-missing"]);
+    assert_eq!(codes(blocking("solve.run", &run)), ["geology-missing"]);
+    assert!(blocking("loads.build", &run).is_empty());
     assert!(blocking("export.all", &run).is_empty());
+    // Loads need a frame that carries, and one of the plan as it stands; the analysis needs
+    // fresh loads too, though a stale block is only a warning.
+    let s = suite(vec![probe(
+        "load-path",
+        Scope::Struct,
+        &[Code::LoadPathBroken],
+    )]);
+    let run = s.run(Input::Model(&model), rules(), None);
+    assert_eq!(codes(blocking("loads.build", &run)), ["load-path-broken"]);
+    let s = suite(vec![probe(
+        "stale-struct",
+        Scope::Struct,
+        &[Code::StalePlan],
+    )]);
+    let run = s.run(Input::Model(&model), rules(), None);
+    assert_eq!(codes(blocking("loads.build", &run)), ["stale-plan"]);
+    assert!(blocking("struct.derive", &run).is_empty());
+    let s = suite(vec![probe(
+        "stale-loads",
+        Scope::Struct,
+        &[Code::StalePlan],
+    )]);
+    let run = s.run(Input::Model(&model), rules(), None);
+    assert_eq!(codes(blocking("solve.run", &run)), ["stale-plan"]);
+    assert!(blocking("loads.build", &run).is_empty());
     // Every row names its operation once, and every gate includes the schema.
     for g in GATES {
         assert_eq!(gate(g.op), Some(g));

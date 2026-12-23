@@ -166,14 +166,10 @@ pub struct ChoiceRules {
     pub not_words: Vec<String>,
 }
 
-/// What the preliminary loads count besides the weight of the frame and the walls and the
-/// imposed loads of the package, kPa.
+/// The preliminary loads: the weights are those of `data/loads.json`.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct LoadRules {
-    pub floor_kpa: f64,
-    pub flat_roof_kpa: f64,
-    pub pitched_roof_kpa: f64,
     /// The inner supports of beams over several spans take more than their share.
     pub margin: f64,
 }

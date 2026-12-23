@@ -11,7 +11,8 @@ use std::sync::OnceLock;
 
 use serde::Deserialize;
 
-use crate::model::{OpeningKind, OpeningMaterial, Operation, RoofKind, StairKind};
+use crate::lang::{object, ByLang, TextFile};
+use crate::model::{Masonry, OpeningKind, OpeningMaterial, Operation, RoofKind, StairKind};
 use crate::program::stair_rules;
 
 /// One type of wall of `data/walls.json`.
@@ -23,18 +24,16 @@ pub struct WallData {
     pub name_ru: String,
     pub name_en: String,
     pub thickness_mm: i64,
-    /// A key of `materials`.
-    pub material: String,
+    /// What it is taken to be built of until the user says.
+    pub material: Masonry,
     pub infill_gap: bool,
 }
 
-/// A material of `data/walls.json`.
+/// What a wall may be built of (`data/walls.json`).
 #[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct WallMaterial {
-    pub kind: crate::model::MaterialKind,
-    pub grade_ru: String,
-    pub grade_en: String,
-    pub norm_class: String,
+    /// Of the whole wall with its plaster: for its weight.
     pub density_kg_m3: f64,
 }
 
@@ -44,7 +43,7 @@ pub struct WallsFile {
     #[allow(dead_code)]
     note: String,
     pub types: Vec<WallData>,
-    pub materials: BTreeMap<String, WallMaterial>,
+    pub materials: BTreeMap<Masonry, WallMaterial>,
 }
 
 /// The types of walls, read once.
@@ -54,6 +53,22 @@ pub fn wall_data() -> &'static WallsFile {
         serde_json::from_str(include_str!("../../data/walls.json"))
             .expect("data/walls.json holds the types of walls")
     })
+}
+
+/// What the walls are taken to be built of until the user says.
+pub fn default_masonry() -> Masonry {
+    wall_data().types[0].material
+}
+
+/// The density of a wall of `kind` with its plaster, kg/m³ (PR 4.3).
+pub fn wall_density(kind: Masonry) -> f64 {
+    wall_data().materials[&kind].density_kg_m3
+}
+
+/// The word for `kind` in the current language: the grade of the material of the walls.
+pub fn masonry_name(kind: Masonry) -> &'static str {
+    static N: ByLang<BTreeMap<Masonry, String>> = ByLang::new();
+    &object(TextFile::Texts, "masonry", &N)[&kind]
 }
 
 /// One door or window of `data/openings.json`.
@@ -306,6 +321,10 @@ pub fn flights(kind: StairKind, risers: u32, height_mm: i64) -> Vec<u32> {
     (0..parts).map(|k| base + u32::from(k < extra)).collect()
 }
 
+/// How thick the concrete under the steps of a flight is, measured straight down, and a
+/// landing: the IFC draws it and the loads weigh it.
+pub const STAIR_WAIST_MM: i64 = 200;
+
 /// The length a stair takes along its run, and across it: a straight stair is its
 /// treads (one less than the risers of each flight) and a landing as long as the stair
 /// is wide between two flights; a U-shaped one is the treads of its longer flight and
@@ -347,7 +366,14 @@ mod tests {
         assert_eq!(o.window_head_mm - o.window_sill_mm, 1200);
         assert_eq!(o.by_key("entry").width_mm, 1000);
         let w = wall_data();
-        assert!(w.materials.contains_key(&w.types[0].material));
+        assert_eq!(w.types[0].material, w.types[1].material);
+        assert_eq!(wall_density(default_masonry()), 1200.0);
+        for kind in [Masonry::Aac, Masonry::HollowBlock, Masonry::Brick] {
+            assert!(wall_density(kind) > 0.0);
+            for l in crate::Lang::ALL {
+                crate::lang::with(l, || assert!(!masonry_name(kind).is_empty()));
+            }
+        }
         let r = roof_rules();
         assert_eq!(r.of(RoofKind::Shed).slope_deg, 12.0);
         assert_eq!(r.pitched_now, RoofKind::Shed);

@@ -2,23 +2,25 @@
 //! The gates before operations: an operation whose conditions are not met does not
 //! start; the call answers `checks-blocked` with the findings that stopped it.
 //!
-//! Each row names the checks that must be free of `error` and the codes that block
-//! whatever their severity (the stale codes are warnings that block). `schema` is part of
-//! every row: a model whose schema fails feeds no operation. A check of a row that is not
-//! in the suite yet blocks nothing. The rows of the engineering systems arrive with
-//! phase 8.
+//! Each row names the checks that must be free of `error`, the codes that block whatever
+//! their severity (the stale codes are warnings that block) and, for what is built on the
+//! frame or on its loads, the checks that must find nothing at all: loads laid on a frame
+//! of an older plan would lie beside its beams (PR 4.3). `schema` is part of every row: a
+//! model whose schema fails feeds no operation. A check of a row that is not in the suite
+//! yet blocks nothing. The rows of the engineering systems arrive with phase 8.
 
 use sikkatu_model::{sort_issues, Code, Issue, Project, Severity};
 
 use crate::schema::SCHEMA;
+use crate::structure::{STALE_LOADS, STALE_STRUCT};
 use crate::suite::SuiteRun;
 
 /// The checks a gate looks at.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Needs {
     Checks(&'static [&'static str]),
-    /// Every check of the run; an error of these codes blocks nothing.
-    EverythingBut(&'static [Code]),
+    /// Every check of the run.
+    Everything,
 }
 
 /// One row of the table.
@@ -26,8 +28,12 @@ pub enum Needs {
 pub struct Gate {
     pub op: &'static str,
     pub needs: Needs,
+    /// Errors that stop nothing here.
+    pub but: &'static [Code],
     /// Codes that block whatever their severity.
     pub codes: &'static [Code],
+    /// Checks whose warnings block too.
+    pub clean: &'static [&'static str],
 }
 
 const STRUCT_INPUT: &[&str] = &[
@@ -45,22 +51,32 @@ pub const GATES: &[Gate] = &[
     Gate {
         op: "plan.generate",
         needs: Needs::Checks(&["schema", "input"]),
+        but: &[],
         codes: &[],
+        clean: &[],
     },
     Gate {
         op: "plan.from_sketch",
         needs: Needs::Checks(&["schema", "input"]),
+        but: &[],
         codes: &[],
+        clean: &[],
     },
     Gate {
         op: "struct.derive",
         needs: Needs::Checks(&["schema", "input", "plan"]),
+        but: &[],
         codes: &[],
+        clean: &[],
     },
     Gate {
         op: "loads.build",
+        // Without a report of the ground either: whoever drills the boreholes asks first
+        // what the columns bring down (PR 4.3).
         needs: Needs::Checks(STRUCT_INPUT),
+        but: &[Code::GeologyMissing],
         codes: &[],
+        clean: &[STALE_STRUCT],
     },
     Gate {
         op: "solve.run",
@@ -74,24 +90,30 @@ pub const GATES: &[Gate] = &[
             "piles",
             "norm-data",
         ]),
+        but: &[],
         codes: &[],
+        clean: &[STALE_STRUCT, STALE_LOADS],
     },
     Gate {
         op: "design.run",
         needs: Needs::Checks(&["results"]),
+        but: &[],
         codes: &[Code::StaleResults],
+        clean: &[],
     },
     Gate {
         op: "export.all",
         // A frame without a report of the ground has no foundation yet (PR 4.2): its model
         // may be looked at all the same, and the manifest counts the error.
-        needs: Needs::EverythingBut(&[Code::GeologyMissing]),
+        needs: Needs::Everything,
+        but: &[Code::GeologyMissing],
         codes: &[
             Code::StalePlan,
             Code::StaleResults,
             Code::StaleMep,
             Code::MepLoadsPreliminary,
         ],
+        clean: &[],
     },
 ];
 
@@ -116,13 +138,14 @@ pub fn blocking(op: &str, run: &SuiteRun) -> Vec<Issue> {
     };
     let mut out = Vec::new();
     for r in &run.reports {
-        let (needed, but): (bool, &[Code]) = match g.needs {
-            Needs::EverythingBut(but) => (true, but),
-            Needs::Checks(list) => (r.check == SCHEMA || list.contains(&r.check), &[]),
+        let needed = match g.needs {
+            Needs::Everything => true,
+            Needs::Checks(list) => r.check == SCHEMA || list.contains(&r.check),
         };
         for i in &r.issues {
-            let error = i.severity == Severity::Error && !but.contains(&i.code);
-            let stops = (needed && error) || g.codes.contains(&i.code);
+            let error = i.severity == Severity::Error && !g.but.contains(&i.code);
+            let any = g.codes.contains(&i.code) || g.clean.contains(&r.check);
+            let stops = (needed && error) || any;
             if stops && !out.contains(i) {
                 out.push(i.clone());
             }

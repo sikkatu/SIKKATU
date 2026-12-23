@@ -10,7 +10,7 @@
 //! wanted.
 
 use serde::Serialize;
-use sikkatu_model::{Hemisphere, Lang, Project};
+use sikkatu_model::{Hemisphere, Lang, Project, Snow};
 use sikkatu_norms::country::{countries, country, Country};
 
 /// The catalogue where the country has none of its own.
@@ -94,6 +94,42 @@ pub fn place_of(p: &Project) -> Place {
             known: false,
             country: common(),
         },
+    }
+}
+
+/// What is known of the snow of a place (PR 4.3).
+#[derive(Clone, Debug, PartialEq)]
+pub enum SnowHere {
+    /// The user said it (`site.snow`).
+    Said(Snow),
+    /// None falls in the country.
+    None,
+    /// Nobody has said it, and the country does not either.
+    Unknown,
+}
+
+impl SnowHere {
+    /// The weight of snow on the ground, kPa.
+    pub fn ground_kpa(&self) -> Option<f64> {
+        match self {
+            SnowHere::Said(s) => Some(s.ground_kpa.0),
+            SnowHere::None => Some(0.0),
+            SnowHere::Unknown => None,
+        }
+    }
+}
+
+/// The snow a house of the project `p` has to bear: what the user has said, else that none
+/// falls in its country, by whatever the country is known ([`place_of`]); where it is only
+/// guessed by the language, the answer of `struct.derive` asks whether it is right.
+pub fn snow_of(p: &Project) -> SnowHere {
+    if let Some(s) = &p.site.snow {
+        return SnowHere::Said(s.value.clone());
+    }
+    let place = place_of(p);
+    match place.known && place.country.snow_free {
+        true => SnowHere::None,
+        false => SnowHere::Unknown,
     }
 }
 

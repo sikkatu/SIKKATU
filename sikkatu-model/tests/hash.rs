@@ -78,6 +78,7 @@ fn content_hash_ignores_provenance() {
         grid: sha256_hex(b"g"),
         levels: sha256_hex(b"l"),
         geology: sha256_hex(b"s"),
+        site: Some(sha256_hex(b"t")),
     });
     q.structure.piles[0].origin = Some(Origin::new(3, "struct.derive"));
     assert_eq!(content_hash(&q.structure).unwrap(), st0);
@@ -86,6 +87,7 @@ fn content_hash_ignores_provenance() {
         structure: sha256_hex(b"s"),
         arch: sha256_hex(b"a"),
         lib: sha256_hex(b"l"),
+        site: sha256_hex(b"t"),
         norms: sha256_hex(b"n"),
     });
     assert_eq!(content_hash(&q.loads).unwrap(), loads0);

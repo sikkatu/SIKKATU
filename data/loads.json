@@ -1,0 +1,111 @@
+{
+  "note": "Сколько весят части дома, которых нет в каркасе: полы, потолок, окна и двери, кровля, отделка лестницы, грунт на ростверках (PR 4.3). Операция loads.build кладёт эти веса в загружения lc-2 и lc-3, а struct.derive считает по ним предварительную нагрузку на сваи. Вес стен — материал типа стены (data/walls.json) на объём стены без проёмов, вес бетона — плотность материала каркаса. Слой — толщина на плотность (t_mm, kg_m3) или сразу вес квадратного метра (kg_m2); названия слоёв — в data/texts_*.json. Полы: стяжка и плитка — самое тяжёлое из обычных покрытий, паркет и ламинат легче. Сверка: таиландский расчёт кладёт на пол со стяжкой 120 кг/м², на подшивной потолок 25 кг/м², на кровлю из металлического листа 10 кг/м²; здесь 126, 25 и 10. Плоская кровля — уклон стяжкой по плите каркаса, её потолок считается отдельно, как под любой плитой. Скатная — вместе с потолком под стропилами; вес берётся на квадратный метр ската. Двускатная и вальмовая считаются под бетонную черепицу. Числа — практика, а не норма: владелец с партнёром их меняют.",
+  "documents": {
+    "swu": {
+      "doc": "Srinakharinwirot University, Bangkok: calculation of a building (T_6500.pdf)",
+      "edition": "read 2026-12-23"
+    },
+    "nscp": {
+      "doc": "National Structural Code of the Philippines, table 204-2 (table C3-1 of ASCE 7 in kPa)",
+      "edition": "2010"
+    },
+    "boise": {
+      "doc": "Boise Cascade, Tech Note GE-1, Weights of Building Materials",
+      "edition": "07/2016"
+    },
+    "academia": {
+      "doc": "Load tables of a course in Thailand (academia.edu, 33694563)",
+      "edition": "read 2026-12-23"
+    },
+    "own": {
+      "doc": "Sikkatu",
+      "edition": "PR 4.3; проверяет инженер"
+    }
+  },
+  "floors": [
+    {
+      "kinds": ["living", "dining", "kitchen", "bedroom", "hall", "corridor", "storage", "office", "stair", "utility", "carport", "other"],
+      "layers": [
+        {"key": "tile", "t_mm": 12, "kg_m3": 2200},
+        {"key": "screed", "t_mm": 50, "kg_m3": 2000}
+      ],
+      "source": {"doc": "swu", "clause": "Floor Finishing, Screed: 120 kg/m²"}
+    },
+    {
+      "kinds": ["bathroom", "toilet", "terrace"],
+      "layers": [
+        {"key": "tile", "t_mm": 12, "kg_m3": 2200},
+        {"key": "falls", "t_mm": 60, "kg_m3": 2000},
+        {"key": "waterproofing", "kg_m2": 4}
+      ],
+      "source": {"doc": "nscp", "clause": "tile 20 mm on 25 mm of mortar: 1.10 kPa; screed: 0.023 kPa per mm"}
+    }
+  ],
+  "ceiling": {
+    "layers": [
+      {"key": "gypsum", "t_mm": 12.5, "kg_m3": 800},
+      {"key": "ceiling_frame", "kg_m2": 10},
+      {"key": "lamps", "kg_m2": 5}
+    ],
+    "source": {"doc": "nscp", "clause": "gypsum board: 0.008 kPa per mm; suspended steel channel system: 0.10 kPa"}
+  },
+  "opening": {
+    "layers": [{"key": "opening", "kg_m2": 50}],
+    "source": {"doc": "own", "clause": "окно с двойным остеклением 30–35 кг/м², тройным 45–50, дверь до 40"}
+  },
+  "roofs": {
+    "flat": {
+      "layers": [
+        {"key": "membrane", "kg_m2": 10},
+        {"key": "falls", "t_mm": 80, "kg_m3": 2000},
+        {"key": "insulation", "t_mm": 150, "kg_m3": 35}
+      ],
+      "source": {"doc": "nscp", "clause": "screed: 0.023 kPa per mm; five-ply felt with gravel: 0.29 kPa"}
+    },
+    "shed": {
+      "layers": [
+        {"key": "sheet", "kg_m2": 10},
+        {"key": "rafters", "kg_m2": 30},
+        {"key": "insulation", "t_mm": 200, "kg_m3": 45},
+        {"key": "gypsum", "t_mm": 12.5, "kg_m3": 800},
+        {"key": "ceiling_frame", "kg_m2": 10},
+        {"key": "lamps", "kg_m2": 5}
+      ],
+      "source": {"doc": "academia", "clause": "roof frame: 10–30 kg/m²; metal sheet: 10 kg/m²"}
+    },
+    "gable": {
+      "layers": [
+        {"key": "concrete_tile", "kg_m2": 60},
+        {"key": "rafters", "kg_m2": 30},
+        {"key": "insulation", "t_mm": 200, "kg_m3": 45},
+        {"key": "gypsum", "t_mm": 12.5, "kg_m3": 800},
+        {"key": "ceiling_frame", "kg_m2": 10},
+        {"key": "lamps", "kg_m2": 5}
+      ],
+      "source": {"doc": "boise", "clause": "Concrete roof tile: 12 psf"}
+    },
+    "hip": {
+      "layers": [
+        {"key": "concrete_tile", "kg_m2": 60},
+        {"key": "rafters", "kg_m2": 30},
+        {"key": "insulation", "t_mm": 200, "kg_m3": 45},
+        {"key": "gypsum", "t_mm": 12.5, "kg_m3": 800},
+        {"key": "ceiling_frame", "kg_m2": 10},
+        {"key": "lamps", "kg_m2": 5}
+      ],
+      "source": {"doc": "boise", "clause": "Concrete roof tile: 12 psf"}
+    }
+  },
+  "stair": {
+    "layers": [
+      {"key": "steps", "kg_m2": 100},
+      {"key": "plaster", "t_mm": 15, "kg_m3": 1800},
+      {"key": "railing", "kg_m2": 23}
+    ],
+    "source": {"doc": "own", "clause": "плитка с раствором 30 мм на проступях и подступенках, штукатурка снизу, перила 25 кг на метр марша"}
+  },
+  "soil": {
+    "density_kg_m3": 1800,
+    "source": {"doc": "own", "clause": "обратная засыпка с уплотнением"}
+  }
+}

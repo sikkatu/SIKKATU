@@ -792,7 +792,12 @@ impl Scheme {
                 if roof && !flat {
                     continue;
                 }
-                for cells in pieces.pieces(on) {
+                let parts = pieces.pieces(on);
+                let edges = match roof {
+                    true => eaves(m, deck, &parts),
+                    false => vec![Vec::new(); parts.len()],
+                };
+                for (cells, edge) in parts.into_iter().zip(edges) {
                     // The stairs that come up here with a cell of the field under them.
                     let wells: Vec<usize> = (0..m.p.arch.stairs.len())
                         .filter(|&i| !roof && cells.iter().any(|&c| m.up_through(deck.k, i, c)))
@@ -805,11 +810,8 @@ impl Scheme {
                     let (t, two_way) = thickness_of(&pieces, on, &solid, &cells);
                     thickness = thickness.max(t);
                     let mut mask = m.ras.empty();
-                    for &c in &cells {
+                    for &c in cells.iter().chain(&edge) {
                         mask[c] = true;
-                    }
-                    if roof {
-                        eaves(m, deck, &mut mask, &cells);
                     }
                     // A ring round an opening has no one contour: its rows then.
                     let contours: Vec<Vec<Pt>> = match m.ras.outline(&mask) {
@@ -836,10 +838,11 @@ impl Scheme {
     }
 }
 
-/// The slab of a flat roof goes out over the outside walls to the edge of the roof: the
-/// cells of the overhang next to the field, corners included.
-fn eaves(m: &Map, deck: &Deck, mask: &mut Mask, cells: &[usize]) {
-    let (nx, _) = m.ras.dims();
+/// The slab of a flat roof goes out over the outside walls to the edge of the roof: for
+/// each field `parts` of the deck the cells of the overhang that are its own, corners
+/// included. A cell belongs to the field nearest to it, so that in an inner corner of the
+/// house the slabs meet and none lies over another (PR 4.3).
+fn eaves(m: &Map, deck: &Deck, parts: &[Vec<usize>]) -> Vec<Vec<usize>> {
     let edge: Vec<sikkatu_geom::Poly> =
         m.p.arch
             .roofs
@@ -849,45 +852,27 @@ fn eaves(m: &Map, deck: &Deck, mask: &mut Mask, cells: &[usize]) {
                 sikkatu_geom::Poly::new(p.points.iter().map(|v| Pt::new(v.0 .0, v.1 .0)).collect())
             })
             .collect();
-    let out = |c: usize| {
+    let mut own = vec![Vec::new(); parts.len()];
+    for c in 0..m.rooms[0].len() {
         let q = m.ras.cell(c);
         let mid = Pt::new((q.x0 + q.x1).div_euclid(2), (q.y0 + q.y1).div_euclid(2));
-        !deck.bears(c) && !deck.air[c] && edge.iter().any(|e| e.contains(mid))
-    };
-    // Straight out first, then round the corners the overhang on two sides leaves.
-    let mut grown: BTreeSet<usize> = BTreeSet::new();
-    for &c in cells {
-        for (di, dj) in [(-1i64, 0i64), (1, 0), (0, -1), (0, 1)] {
-            let mut at = c as i64;
-            loop {
-                at += di + dj * nx as i64;
-                let Some(n) = usize::try_from(at).ok().filter(|&n| n < mask.len()) else {
-                    break;
-                };
-                if !out(n) {
-                    break;
-                }
-                grown.insert(n);
-            }
+        if deck.bears(c) || deck.air[c] || !edge.iter().any(|e| e.contains(mid)) {
+            continue;
+        }
+        // How far a cell of a field is, and whether it lies beside or round the corner.
+        let far = |k: usize| {
+            let r = m.ras.cell(k);
+            let x = (r.x0 - q.x1).max(q.x0 - r.x1);
+            let y = (r.y0 - q.y1).max(q.y0 - r.y1);
+            (x.max(0).pow(2) + y.max(0).pow(2), x >= 0 && y >= 0)
+        };
+        let near = |cells: &Vec<usize>| cells.iter().map(|&k| far(k)).min();
+        let best = (0..parts.len()).min_by_key(|&i| (near(&parts[i]), i));
+        if let Some(i) = best {
+            own[i].push(c);
         }
     }
-    for &c in &grown {
-        mask[c] = true;
-    }
-    let more: Vec<usize> = (0..mask.len())
-        .filter(|&c| {
-            let on = |d: i64| {
-                usize::try_from(c as i64 + d)
-                    .ok()
-                    .is_some_and(|n| mask.get(n).copied().unwrap_or(false))
-            };
-            let (x, y) = (on(-1) || on(1), on(-(nx as i64)) || on(nx as i64));
-            !mask[c] && out(c) && x && y
-        })
-        .collect();
-    for c in more {
-        mask[c] = true;
-    }
+    own
 }
 
 /// The rectangles of the rows of a mask, equal ones over each other joined.

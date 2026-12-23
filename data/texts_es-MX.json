@@ -360,7 +360,11 @@
         "los coeficientes de forma de viento para una planta en L: se toma el rectángulo circunscrito",
         "la succión y el levantamiento del viento en el techo: la estructura del techo no se diseña",
         "la torsión de los elementos",
-        "las revisiones tridimensionales de nudos, dados de pilotes y la losa"
+        "las revisiones tridimensionales de nudos, dados de pilotes y la losa",
+        "viento y sismo: las cargas todavía no tienen esos casos",
+        "personas y muebles en claros alternados (carga parcial desfavorable): por ahora solo en todos los pisos a la vez",
+        "la nieve acumulada según los esquemas del anexo B de SP 20: junto al muro de una parte más alta de la casa la nieve se toma con margen",
+        "objetos pesados que no están en el modelo: un tinaco, paneles solares, una alberca o una caja fuerte"
       ],
       "mep": [
         "los ductos de la ventilación de suministro y las unidades manejadoras de aire",
@@ -392,6 +396,50 @@
     "less_raft": "Losa de cimentación sobre pilotes: lleva {raft} m³ de concreto; los dados separados con el piso de la planta baja, {caps} m³.",
     "only_caps": "Dados separados sobre pilotes bajo las columnas, con contratrabes entre ellos: los pilotes del catálogo no soportan aquí una losa de cimentación."
   },
+  "loads": {
+    "cases": {
+      "lc-1": "Estructura y cimentación",
+      "lc-2": "Pisos, muros, escaleras",
+      "lc-3": "Techo",
+      "lc-4": "Personas y muebles",
+      "lc-5": "Trabajos en el techo"
+    },
+    "snow_case": "Nieve en el techo",
+    "layers": {
+      "tile": "loseta",
+      "screed": "firme de mortero",
+      "falls": "mortero con pendiente",
+      "waterproofing": "impermeabilizante",
+      "gypsum": "tablaroca",
+      "ceiling_frame": "estructura del plafón",
+      "lamps": "lámparas y cableado",
+      "opening": "ventanas y puertas",
+      "membrane": "membrana de azotea",
+      "insulation": "aislante",
+      "sheet": "lámina metálica",
+      "rafters": "vigas y largueros del techo",
+      "concrete_tile": "teja de concreto",
+      "steps": "loseta en los escalones con mortero",
+      "plaster": "aplanado",
+      "railing": "barandal"
+    },
+    "layer_mm": "{name} {mm} mm",
+    "concrete": "concreto reforzado {grade}, {density} kg/m³",
+    "wall": "{grade}, {mm} mm de espesor, {density} kg/m³ con su aplanado",
+    "wall_bare": "{grade}, {mm} mm de espesor, {density} kg/m³",
+    "stair": "rampas y descansos de concreto, {layers}",
+    "soil": "relleno compactado sobre los dados",
+    "people": "personas y muebles",
+    "repair": "personas con herramienta en el techo",
+    "snow": "nieve en el suelo",
+    "snow_region": "nieve en el suelo, zona de nieve {region}",
+    "snow_wall": "nieve junto al muro de una parte más alta de la casa, con margen",
+    "snow_uneven": "nieve desigual en un techo a dos aguas, con margen",
+    "own_data": "datos del proyecto",
+    "own_assumption": "supuesto de Sikkatu, lo revisa un ingeniero"
+  },
+  "load_names": {"frame": "Estructura y cimentación", "floor": "Pisos", "ceiling": "Plafones", "wall": "Muros, puertas y ventanas", "stair": "Escaleras", "soil": "Tierra sobre los dados", "roof": "Techo", "people": "Personas y muebles", "repair": "Trabajos en el techo", "snow": "Nieve"},
+  "masonry": {"aac": "Block de concreto celular", "hollow_block": "Block hueco", "brick": "Tabique rojo macizo"},
   "struct_check": {
     "column": "columna {id}",
     "beam": "trabe {id}",
@@ -403,11 +451,16 @@
     "on_piles": " sobre los pilotes {ids}",
     "spacing": "{gap} mm entre ejes; se necesitan al menos {min} mm",
     "stale": "la estructura se hizo antes de cambiar {blocks}; llama a struct.derive",
+    "stale_loads": "las cargas se calcularon antes de cambiar {blocks}; llama a loads.build",
     "blocks": {
       "arch": "la arquitectura",
       "grid": "la retícula",
       "levels": "los niveles",
-      "geology": "los sondeos"
+      "geology": "los sondeos",
+      "site": "la nieve y el nivel del terreno",
+      "struct": "la estructura",
+      "lib": "los materiales y los tipos de muro",
+      "norms": "el paquete de normas"
     }
   }
 }

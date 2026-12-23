@@ -1,24 +1,33 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! The frame and the piles (`struct.derive`, PR 4.2), later the loads and their
-//! combinations (`loads.build`).
+//! The frame and the piles (`struct.derive`, PR 4.2), and the loads the house is analysed
+//! under (`loads.build`, PR 4.3).
 
+mod cases;
 mod derive;
+mod down;
 mod foundation;
+mod frame;
 mod loads;
 mod map;
 mod piles;
 mod place;
 mod rules;
 mod scheme;
+mod show;
+mod walls;
 
 use sikkatu_model::frame::{frame_rules, light_frame, Frame, FrameRules};
 use sikkatu_model::{Arch, GridAxis, Level};
 
+pub use cases::{build as build_loads, LoadsReport, NoLoads};
 pub use derive::{derive, Refused, Report, Under, ZoneOf};
+pub use down::{way_down, Pass, WayDown};
 pub use piles::{pick, Length, NoPile, Want};
-pub use place::{place_of, FoundBy, Place};
+pub use place::{place_of, snow_of, FoundBy, Place, SnowHere};
 pub use rules::{struct_rules, StructRules};
+pub use show::loads_file;
 pub use sikkatu_model::frame::Span;
+pub use walls::{build_walls, masonry_of, walls_unsaid};
 
 /// The numbers of the spans (`data/struct_rules.json`).
 pub fn rules() -> FrameRules {

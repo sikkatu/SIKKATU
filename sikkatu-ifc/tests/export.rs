@@ -243,7 +243,7 @@ fn walls_fill_each_corner_once_and_rooms_have_their_net_area() {
                 let body = |w: &sikkatu_model::Wall| -> Rect {
                     let t = p.lib.wall_types.iter().find(|t| t.id == w.wall_type);
                     let h = t.unwrap().thickness_mm.0 / 2;
-                    let v = sikkatu_ifc::wall_pieces(&p, w);
+                    let v = sikkatu_model::extent::wall_pieces(&p, w);
                     let (from, to) = (v[0].from_mm as i64, v[v.len() - 1].to_mm as i64);
                     let (a, b) = ((w.a.0 .0, w.a.1 .0), (w.b.0 .0, w.b.1 .0));
                     let s = (b.0 - a.0 + b.1 - a.1).signum();
@@ -278,7 +278,7 @@ fn walls_fill_each_corner_once_and_rooms_have_their_net_area() {
                 }
             }
             for s in &p.arch.spaces {
-                let area: i128 = sikkatu_ifc::extent::free_floor(&p, s)
+                let area: i128 = sikkatu_model::extent::free_floor(&p, s)
                     .iter()
                     .map(|(outer, holes)| {
                         let of = |r: &Vec<(i64, i64)>| {

@@ -13,8 +13,10 @@ use std::path::Path;
 use schemars::{json_schema, JsonSchema, Schema, SchemaGenerator};
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{json, Map, Value};
+use sikkatu_model::loads_file::{ModelFile, MODEL_LOADS};
 use sikkatu_model::{
-    from_json_str, split_id, validate, Code, Issue, LvlId, Project, Severity, Title, PREFIXES,
+    from_json_str, split_id, validate, Code, Issue, LoadCase, LoadWhat, LvlId, Project, Severity,
+    Title, PREFIXES,
 };
 use sikkatu_verify::Scope;
 
@@ -491,6 +493,7 @@ pub fn all() -> Vec<OpDef> {
     all.extend(crate::plan::ops());
     all.extend(crate::answer::ops());
     all.extend(crate::structure::ops());
+    all.extend(crate::loads::ops());
     all.extend([
         op!(
             "verify.all",
@@ -740,14 +743,34 @@ fn model_summary(model: &Project, _: &Value, _: &OpCtx) -> Result<Value, CallErr
     }))
 }
 
+/// The loads of a case in short: how many there are and what they add up to by what they
+/// are, kN. A house has hundreds of them.
+fn case_digest(c: &LoadCase) -> Value {
+    let mut kn: BTreeMap<LoadWhat, f64> = BTreeMap::new();
+    for l in &c.loads {
+        *kn.entry(l.what()).or_default() += l.kn();
+    }
+    let kn: BTreeMap<LoadWhat, f64> = kn
+        .into_iter()
+        .map(|(w, v)| (w, (v * 10.0).round() / 10.0))
+        .collect();
+    json!({"count": c.loads.len(), "kn": kn})
+}
+
 /// `model.get {id?, pointer?}`: an element by id (with its origin) or a part of
-/// `project.json` by JSON pointer.
+/// `project.json` by JSON pointer. A load case by its id has a digest in place of its loads
+/// (`case_digest`); the pointer `/loads/cases/0/loads` gives them all.
 fn model_get(model: &Project, args: &Value, _: &OpCtx) -> Result<Value, CallError> {
     let a: ModelGetArgs = typed(args)?;
     if let Some(id) = a.id {
         let found = elements(model)?.into_iter().find(|(i, _, _)| *i == id);
         return match found {
-            Some((_, pointer, value)) => Ok(json!({"pointer": pointer, "value": value})),
+            Some((id, pointer, mut value)) => {
+                if let Some(c) = model.loads.cases.iter().find(|c| c.id.as_str() == id) {
+                    value["loads"] = case_digest(c);
+                }
+                Ok(json!({"pointer": pointer, "value": value}))
+            }
             None => Err(bad_arg("model.get", "/id", "id-unknown", &[("id", id)])),
         };
     }
@@ -896,6 +919,9 @@ pub fn rules_error(op: &str, model: &Project, e: Option<Vec<Issue>>) -> CallErro
 /// core cannot build is `op-failed` with `ifc-mesh-failed`, `out.tmp/` is removed and
 /// `out/` stays as it was; otherwise `manifest.json` completes `out.tmp/`, which
 /// replaces `out/`. The answer is the manifest. The model is not changed.
+///
+/// With loads in the model (`loads.build`, PR 4.3) `model.loads.json` goes beside
+/// `model.ifc`: the loads and their way to the ground for a program that draws them.
 fn export_all(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
     let a: ExportArgs = typed(args)?;
     let options = sikkatu_ifc::IfcOptions {
@@ -913,11 +939,28 @@ fn export_all(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, C
     } else {
         crate::tools::cad_view_for("export.all", ctx.root)?
     };
-    let files = [crate::release::ReleaseFile {
-        path: sikkatu_verify::export::MODEL_IFC,
+    let ifc = sikkatu_verify::export::MODEL_IFC;
+    let of = ModelFile {
+        file: ifc.to_string(),
+        sha256: sikkatu_model::sha256_hex(&bytes),
+    };
+    let mut counts = json!({"ifc": want.to_json()});
+    let mut files = vec![crate::release::ReleaseFile {
+        path: ifc,
         phase: 2,
         bytes,
     }];
+    // The loads beside the model, for a program that draws them.
+    let uuid = model.meta.uuid.as_str();
+    let name = |id: &str| sikkatu_ifc::guid(uuid, &[id]);
+    if let Some(loads) = sikkatu_struct::loads_file(model, of, &name) {
+        counts["loads"] = json!({"loads": loads.loads.len(), "passes": loads.passes.len()});
+        files.push(crate::release::ReleaseFile {
+            path: MODEL_LOADS,
+            phase: 4,
+            bytes: loads.to_text().map_err(internal)?.into_bytes(),
+        });
+    }
     let staged = if ctx.touches_files() {
         Some(crate::release::stage(ctx.root, &files).map_err(internal)?)
     } else {
@@ -956,7 +999,7 @@ fn export_all(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, C
         rules_hash: report.rules_hash.as_str(),
         verify,
         files: &files,
-        counts: json!({"ifc": want.to_json()}),
+        counts,
         options: json!({"rebar": a.rebar}),
     });
     if staged.is_some() {

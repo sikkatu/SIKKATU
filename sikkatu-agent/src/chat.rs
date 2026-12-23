@@ -309,10 +309,25 @@ fn compact_issues(issues: &[sikkatu_model::Issue]) -> Value {
         .collect::<Vec<_>>())
 }
 
+/// What the model learns of a release: its files and what the checks found, not the hashes,
+/// the versions and the times of the manifest.
+fn release_digest(manifest: &Value) -> Value {
+    let files = manifest["files"].as_array().into_iter().flatten();
+    json!({
+        "files": files.map(|f| f["path"].clone()).collect::<Vec<_>>(),
+        "errors": manifest["verify"]["errors"],
+        "warnings": manifest["verify"]["warnings"],
+    })
+}
+
 /// What the model learns of a reply: never where the plot lies.
 fn result_value(r: &Reply) -> Value {
     if r.ok {
-        let mut result = without_location(r.result.as_ref().unwrap_or(&Value::Null));
+        let whole = r.result.as_ref().unwrap_or(&Value::Null);
+        let mut result = match r.op.as_str() {
+            "export.all" => release_digest(whole),
+            _ => without_location(whole),
+        };
         let text = result.to_string();
         if text.chars().count() > RESULT_MAX {
             result = Value::String(format!("{}\u{2026}", truncate(&text, RESULT_MAX)));
@@ -1305,6 +1320,29 @@ pub(crate) mod tests {
 
     fn uuid() -> Result<Uuid, String> {
         Uuid::parse("00000000-0000-4000-8000-000000000036").map_err(|e| e.to_string())
+    }
+
+    /// Two releases of one model differ by their ids and times: the model reads the same
+    /// of both, and what the checks found.
+    #[test]
+    fn a_release_says_its_files_and_findings() {
+        let release = |uuid: &str, at: &str| {
+            json!({
+                "project_uuid": uuid,
+                "created_at": at,
+                "model_hash": "00",
+                "files": [
+                    {"path": "model.ifc", "sha256": "11", "size": 7},
+                    {"path": "model.loads.json", "sha256": "22", "size": 9},
+                ],
+                "counts": {"loads": 3},
+                "verify": {"errors": 0, "warnings": 2, "report": "manifest"},
+            })
+        };
+        let one = release_digest(&release("a", "2026-03-01T00:00:00Z"));
+        let files = ["model.ifc", "model.loads.json"];
+        assert_eq!(one, json!({"files": files, "errors": 0, "warnings": 2}));
+        assert_eq!(one, release_digest(&release("b", "2026-12-23T00:00:00Z")));
     }
 
     /// A model that answers from a script, in order, in the `openai-compatible` format.

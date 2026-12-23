@@ -97,9 +97,6 @@ pub fn opening_material(m: OpeningMaterial) -> (&'static str, &'static str) {
     }
 }
 
-/// The depth of the waist under the steps of a flight and of a landing (proposed).
-pub const STAIR_WAIST_MM: i64 = 200;
-
 /// The `GlobalId` of `key` in the project `uuid`.
 pub fn guid(uuid: &str, key: &[&str]) -> String {
     let mut all = vec!["sikkatu", uuid];

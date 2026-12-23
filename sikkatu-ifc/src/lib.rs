@@ -7,7 +7,8 @@
 //! (a layer set for a wall, a profile set for a column, a beam or a pile). The table
 //! "element -> class" is [`ifc_map`]; the body of a wall stops at the columns and under
 //! the beam or slab above it, walls share the corners where they meet, a room is the
-//! space between the faces of its walls and carries its net area ([`extent`], PR 3.16).
+//! space between the faces of its walls and carries its net area
+//! (`sikkatu_model::extent`, PR 3.16).
 //! True north and, for a plot with a place on the map, the conversion to UTM go with the
 //! project. Bars arrive with phase 5, the other quantities with the schedules; the
 //! analysis model is not written.
@@ -17,11 +18,9 @@
 //! against the other.
 
 pub mod census;
-pub mod extent;
 pub mod ifc_map;
 mod writer;
 
 pub use census::{census_of, expected, mismatch_issue, read_census, Census};
-pub use extent::{wall_pieces, Piece};
 pub use ifc_map::{guid, planned, Planned};
 pub use writer::{build, export, schema, IfcError, IfcOptions, Rebar};

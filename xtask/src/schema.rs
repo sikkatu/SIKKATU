@@ -1,48 +1,36 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! `cargo xtask schema [--check]` - builds `schema/project.schema.json`
-//! from the project model types (`schemars` in `sikkatu-model`);
-//! `--check` compares the file in the repository with the generated one.
+//! `cargo xtask schema [--check]` - builds `schema/project.schema.json` and
+//! `schema/loads.schema.json` from the types of the model (`schemars` in `sikkatu-model`);
+//! `--check` compares the files in the repository with the generated ones.
 
 /// Entry point used both by the CLI and by the acceptance tests.
 pub fn run(args: &[String]) -> i32 {
     let check = args.iter().any(|a| a == "--check");
-    let root = crate::workspace_root();
-    let path = root.join("schema").join("project.schema.json");
-    let generated = generate();
-    if check {
-        match std::fs::read_to_string(&path) {
-            Ok(existing) if existing == generated => {
-                println!("schema: schema/project.schema.json matches");
-                0
+    let dir = crate::workspace_root().join("schema");
+    if !check {
+        let _ = std::fs::create_dir_all(&dir);
+    }
+    let mut code = 0;
+    for (name, text) in sikkatu_model::schema::files() {
+        let path = dir.join(name);
+        if check {
+            match std::fs::read_to_string(&path) {
+                Ok(there) if there == text => println!("schema: schema/{name} matches"),
+                Ok(_) => {
+                    eprintln!("schema: schema/{name} differs from generated");
+                    code = 1;
+                }
+                Err(_) => {
+                    eprintln!("schema: no file schema/{name}");
+                    code = 1;
+                }
             }
-            Ok(_) => {
-                eprintln!("schema: schema/project.schema.json differs from generated");
-                1
-            }
-            Err(_) => {
-                eprintln!("schema: no file schema/project.schema.json");
-                1
-            }
-        }
-    } else {
-        if let Some(parent) = path.parent() {
-            let _ = std::fs::create_dir_all(parent);
-        }
-        match std::fs::write(&path, &generated) {
-            Ok(()) => {
-                println!("schema: wrote schema/project.schema.json");
-                0
-            }
-            Err(e) => {
-                eprintln!("schema: cannot write file: {e}");
-                1
-            }
+        } else if let Err(e) = std::fs::write(&path, &text) {
+            eprintln!("schema: cannot write schema/{name}: {e}");
+            code = 1;
+        } else {
+            println!("schema: wrote schema/{name}");
         }
     }
-}
-
-/// Schema text — the canonical byte-for-byte form checked into the repo, built from
-/// the model types.
-pub fn generate() -> String {
-    sikkatu_model::schema::project_schema_text()
+    code
 }

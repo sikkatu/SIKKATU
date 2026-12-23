@@ -75,22 +75,17 @@ fn cad_view_a_failed_product_is_ifc_mesh_failed() {
 
 #[test]
 fn cad_view_clean_records_give_nothing() {
-    for (name, products) in [("house-a", 196.0), ("house-b", 226.0)] {
+    for (name, products) in [("house-a", 196.0), ("house-b", 229.0)] {
         let house = model(name);
         let d = tempfile::tempdir().unwrap();
         release(&house, d.path());
         let r = verify_in(&house, None, Some(d.path()), Some(&record(name))).unwrap();
         assert_eq!(r.issues, [], "{name}");
-        assert!(
-            r.checks_skipped.is_empty(),
-            "{name}: {:?}",
-            r.checks_skipped
-        );
+        // The samples have no loads; every other check runs.
+        let skipped: Vec<&str> = r.checks_skipped.iter().map(|k| k.check.as_str()).collect();
+        assert_eq!(skipped, ["stale-loads"], "{name}");
         assert_eq!(r.stats["mesh_products"], products, "{name}");
-        assert!(r
-            .not_verified
-            .iter()
-            .all(|l| !skipped_lines(&r.checks_skipped).contains(l)));
+        assert_eq!(skipped_lines(&r.checks_skipped), Vec::<String>::new());
     }
 }
 

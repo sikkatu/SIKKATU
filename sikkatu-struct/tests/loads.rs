@@ -1,0 +1,362 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! `loads.build` on the sample houses (PR 4.3): the loads of `house-a` against numbers
+//! worked out apart from the program, what each case is made of, snow, other walls, the
+//! way down to the piles, and why there may be no loads.
+
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+
+use serde_json::Value;
+use sikkatu_model::{
+    from_json_str, validate, ColId, Fact, Lang, Load, LoadPer, LoadWhat, Loads, Masonry, Mm,
+    Project, Real, RoofKind, RoomKind, Snow, Source, Xy,
+};
+use sikkatu_struct::{build_loads, build_walls, walls_unsaid, way_down, LoadsReport, NoLoads};
+
+fn fixture(rel: &str) -> String {
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../tests/fixtures");
+    std::fs::read_to_string(dir.join(rel)).unwrap()
+}
+
+fn house(name: &str) -> Project {
+    from_json_str(&fixture(&format!("{name}/project.json"))).unwrap()
+}
+
+fn loads(p: &Project) -> (Loads, LoadsReport) {
+    build_loads(p, 7).unwrap()
+}
+
+/// The sums by what the loads are, kN.
+fn by_what(l: &Loads, case: usize) -> BTreeMap<LoadWhat, f64> {
+    let mut out = BTreeMap::new();
+    for x in &l.cases[case].loads {
+        *out.entry(x.what()).or_default() += x.kn();
+    }
+    out
+}
+
+fn snow(kpa: f64) -> Option<Fact<Snow>> {
+    let source = Source::Assumption {
+        reason: "test".into(),
+    };
+    let value = Snow {
+        ground_kpa: Real(kpa),
+        region: None,
+    };
+    Some(Fact::new(value, source))
+}
+
+/// The loads of `house-a` within a thousandth of `expected/loads.json`, which a script
+/// apart from the program worked out: every part of the frame and every wall as a box,
+/// their union cut at the faces of the boxes.
+#[test]
+fn house_a_weighs_what_was_worked_out_by_hand() {
+    let want: Value = serde_json::from_str(&fixture("house-a/expected/loads.json")).unwrap();
+    let kn = |key: &str| want[key].as_f64().unwrap();
+    let p = house("house-a");
+    let (l, report) = loads(&p);
+    let near = |name: &str, got: f64, want: f64| {
+        assert!(
+            (got - want).abs() <= want * 0.001,
+            "{name}: {got} for {want}"
+        );
+    };
+    let sums: Vec<_> = (0..5).map(|i| by_what(&l, i)).collect();
+    near("frame", sums[0][&LoadWhat::Frame], kn("frame"));
+    assert!((report.concrete_m3 - kn("concrete_m3")).abs() <= 0.051);
+    near("floor", sums[1][&LoadWhat::Floor], kn("floor"));
+    near("ceiling", sums[1][&LoadWhat::Ceiling], kn("ceiling"));
+    near("walls", sums[1][&LoadWhat::Wall], kn("walls_with_doors"));
+    near("soil", sums[1][&LoadWhat::Soil], kn("soil"));
+    // Half of the lower flight stands on the ground: no grade beam lies near its foot.
+    let stair = sums[1][&LoadWhat::Stair] + report.ground_kn;
+    assert!((stair - kn("stair")).abs() < 0.06, "stair: {stair}");
+    near("roof", sums[2][&LoadWhat::Roof], kn("roof"));
+    let (on_floors, on_stair) = (kn("people_on_floors"), kn("people_on_stair"));
+    // But for those on the same half of a flight: 0.9 x 2.0 m under 3 kPa.
+    let people = on_floors + on_stair - 0.9 * 2.0 * 3.0 / 2.0;
+    near("people", sums[3][&LoadWhat::People], people);
+    near("repair", sums[4][&LoadWhat::Repair], kn("repair"));
+    let house: f64 = (0..3).flat_map(|i| sums[i].values()).sum();
+    near("house", l.house_t.unwrap().0, house / 9.81);
+
+    // Single loads: the roof on the beams across its slope, the concrete of beams.
+    let line = |what: LoadWhat, a: (i64, i64), b: (i64, i64), frame: &str| {
+        let ends = [Xy::new(a.0, a.1), Xy::new(b.0, b.1)];
+        let all = l.cases.iter().flat_map(|c| &c.loads);
+        let found = all.filter(|x| x.what() == what && x.on().starts_with(frame));
+        let of = |x: &Load| match x {
+            Load::Line { a, b, kn_m, .. } if [*a, *b] == ends => Some(kn_m[0].0),
+            _ => None,
+        };
+        let v: Vec<f64> = found.filter_map(of).collect();
+        assert!(!v.is_empty(), "{what:?} {ends:?}");
+        v[0]
+    };
+    let by_hand = |key: &str, got: f64| {
+        let want = want["kn_m"][key].as_f64().unwrap();
+        assert!((got - want).abs() < 0.0015, "{key}: {got} for {want}");
+    };
+    let roof = |y: i64| line(LoadWhat::Roof, (3000, y), (6000, y), "bem");
+    by_hand("roof_beam_at_4000", roof(4000));
+    by_hand("roof_beam_at_7600", roof(7600));
+    // From face to face of the columns.
+    let own = |y: i64, frame| line(LoadWhat::Frame, (3150, y), (5850, y), frame);
+    by_hand("floor_beam_inside", own(7600, "bem"));
+    by_hand("floor_beam_at_the_edge", own(4000, "bem"));
+    by_hand("grade_beam", own(4000, "ftg"));
+}
+
+/// What stands in the model: five cases with their totals, factors and the numbers they are
+/// made with, each with its source; the model holds.
+#[test]
+fn the_cases_say_what_they_are_made_of() {
+    for name in ["house-a", "house-b"] {
+        let mut p = house(name);
+        let (l, _) = loads(&p);
+        let ids: Vec<&str> = l.cases.iter().map(|c| c.id.as_str()).collect();
+        assert_eq!(ids, ["lc-1", "lc-2", "lc-3", "lc-4", "lc-5"], "{name}");
+        for c in &l.cases {
+            let sum: f64 = c.loads.iter().map(Load::kn).sum();
+            assert!((c.total_kn.0 - sum).abs() <= 0.051, "{name} {}", c.id);
+            assert!((c.total_t.0 - sum / 9.81).abs() <= 0.051, "{name} {}", c.id);
+            assert!(
+                !c.name.is_empty() && !c.values.is_empty(),
+                "{name} {}",
+                c.id
+            );
+            for v in &c.values {
+                assert!(!v.text.is_empty() && !v.source.is_empty(), "{name}: {v:?}");
+                assert!(!v.text.contains(['{', '}']), "{name}: {v:?}");
+                assert!(v.value.0 > 0.0, "{name}: {v:?}");
+            }
+            // Every kind of load of the case has a number.
+            for x in &c.loads {
+                assert!(c.values.iter().any(|v| v.what == x.what()), "{name}: {x:?}");
+            }
+        }
+        let house: f64 = l.cases[..3].iter().map(|c| c.total_t.0).sum();
+        assert!((l.house_t.unwrap().0 - house).abs() < 0.2, "{name}");
+        p.loads = l;
+        p.meta.next_id.insert("lc".into(), 6);
+        assert_eq!(validate(&p), [], "{name}");
+    }
+}
+
+/// The words of the cases are in the language of the project, their sources too: a Russian
+/// norm goes by its number in Latin letters elsewhere.
+#[test]
+fn the_words_of_the_loads_in_each_language() {
+    let mut p = house("house-a");
+    p.site.snow = snow(1.5);
+    let cyrillic = |s: &str| s.chars().any(|c| ('\u{400}'..='\u{4ff}').contains(&c));
+    for l in Lang::ALL {
+        let cases = sikkatu_model::lang::with(l, || loads(&p).0.cases);
+        let mut said: Vec<String> = Vec::new();
+        for c in cases {
+            said.extend([c.name, c.source.clone()]);
+            said.extend(c.values.into_iter().flat_map(|v| [v.text, v.source]));
+            assert!(c.source.contains("20.13330.2016, "), "{l:?}: {}", c.source);
+        }
+        for s in &said {
+            assert!(!s.is_empty(), "{l:?}");
+            assert!(l == Lang::Ru || !cyrillic(s), "{l:?}: {s}");
+        }
+        let people = if l == Lang::Ru {
+            "8.3"
+        } else {
+            "SP 20.13330.2016, 8.2.1"
+        };
+        assert!(said.iter().any(|s| s.contains(people)), "{l:?}: {said:?}");
+    }
+    // The blocks of the sample have a density of their own; those of the catalogue weigh
+    // with their plaster, and the words say so.
+    let plaster = |p: &Project| {
+        let of = sikkatu_model::lang::with(Lang::En, || loads(p).0.cases[1].values.clone());
+        of.iter().any(|v| v.text.ends_with("with its plaster"))
+    };
+    assert!(!plaster(&p));
+    build_walls(&mut p, Masonry::Aac);
+    assert!(plaster(&p));
+}
+
+/// People by the use of the room: 1.5 kPa in a bedroom, 3.0 on the stair.
+#[test]
+fn people_load_a_floor_by_its_use() {
+    let p = house("house-a");
+    let (l, _) = loads(&p);
+    let mut seen = 0;
+    for x in &l.cases[3].loads {
+        let Load::Area { from, kpa, .. } = x else {
+            continue;
+        };
+        let room = p
+            .arch
+            .spaces
+            .iter()
+            .find(|s| Some(s.id.as_str()) == from.as_deref());
+        assert!(matches!(
+            room.unwrap().kind,
+            RoomKind::Bedroom | RoomKind::Hall | RoomKind::Bathroom
+        ));
+        assert_eq!(kpa.0, 1.5);
+        seen += 1;
+    }
+    assert_eq!(seen, 6);
+    let stair = l.cases[3]
+        .values
+        .iter()
+        .find(|v| v.of == ["stair"])
+        .unwrap();
+    assert_eq!((stair.value.0, stair.per), (3.0, LoadPer::Plan));
+}
+
+/// Without a word about snow there are no loads where some may fall; where it lies, the
+/// larger design load rules the roof: 0.7 kPa of repair with 1.3 or the snow with 1.4.
+#[test]
+fn snow_rules_the_roof_where_it_is_the_larger() {
+    let mut p = house("house-a");
+    let sum = |l: &Loads| l.cases[4].loads.iter().map(Load::kn).sum::<f64>();
+    let (repair, report) = loads(&p);
+    assert_eq!(report.snow_kpa, None);
+    // Somewhere in Russia: the same house, and nobody has said how much snow falls.
+    p.site.utm_origin = None;
+    for b in &mut p.geology.boreholes {
+        (b.lat, b.lon) = (None, None);
+    }
+    p.design_settings.country = Some("ru".into());
+    assert_eq!(build_loads(&p, 1).unwrap_err(), NoLoads::Snow);
+    // The third region: 1.5 kPa on a roof of 5 degrees.
+    p.site.snow = snow(1.5);
+    let (l, report) = loads(&p);
+    let c = &l.cases[4];
+    assert_eq!(report.snow_kpa, Some(1.5));
+    assert_eq!((c.gamma_f.0, c.long_share.0), (1.4, 0.5));
+    assert_eq!(by_what(&l, 4).keys().collect::<Vec<_>>(), [&LoadWhat::Snow]);
+    assert!((sum(&l) / sum(&repair) - 1.5 / 0.7).abs() < 1e-3);
+    // 0.5 kPa asks less than those who mend the roof: 0.5 * 1.4 < 0.7 * 1.3.
+    p.site.snow = snow(0.5);
+    let (l, report) = loads(&p);
+    assert_eq!((l.cases[4].gamma_f.0, report.snow_kpa), (1.3, Some(0.5)));
+    assert_eq!(sum(&l), sum(&repair));
+    // None falls there: the user has said so.
+    p.site.snow = snow(0.0);
+    assert_eq!(sum(&loads(&p).0), sum(&repair));
+    // A gable roof bears a quarter more, for the side the wind leaves it on.
+    p.site.snow = snow(2.0);
+    p.arch.roofs[0].kind = RoofKind::Gable;
+    let (l, _) = loads(&p);
+    assert!((sum(&l) / sum(&repair) - 2.5 / 0.7).abs() < 1e-3);
+}
+
+/// Other walls: the house weighs what it would when they are built so.
+#[test]
+fn the_house_with_other_walls() {
+    let mut p = house("house-a");
+    assert!(!walls_unsaid(&p), "its blocks came with the plan");
+    let (was, _) = loads(&p);
+    let mut last = 0.0;
+    for kind in [Masonry::Aac, Masonry::HollowBlock, Masonry::Brick] {
+        build_walls(&mut p, kind);
+        let (l, _) = loads(&p);
+        let t = l.house_t.unwrap();
+        assert_eq!(was.house_t_if[&kind], t, "{kind:?}");
+        assert!(t.0 > last, "{kind:?}");
+        last = t.0;
+        assert_eq!(p.design_settings.walls, Some(kind));
+        assert!(!walls_unsaid(&p));
+    }
+    // The generator's own blocks until the user says.
+    build_walls(&mut p, Masonry::HollowBlock);
+    p.design_settings.walls = None;
+    assert!(walls_unsaid(&p));
+}
+
+/// What comes to each column stays near the preliminary loads its piles were chosen for,
+/// worked out apart from the program (`expected/struct.json`): not a tenth more.
+#[test]
+fn the_piles_were_chosen_for_these_loads() {
+    let want: Value = serde_json::from_str(&fixture("house-a/expected/struct.json")).unwrap();
+    let p = house("house-a");
+    let (l, _) = loads(&p);
+    let way = way_down(&p, &l);
+    let mut heaviest = 0.0f64;
+    for c in &p.structure.columns {
+        let node = format!("{}/{}", c.node.x, c.node.y);
+        let columns = want["columns"].as_array().unwrap();
+        let chosen = columns.iter().find(|x| x["node"] == node.as_str()).unwrap();
+        let chosen = chosen["load_kn"].as_f64().unwrap();
+        let got = way.kn(c.id.as_str());
+        assert!(
+            (0.85..1.1).contains(&(got / chosen)),
+            "{node}: {got} for {chosen}"
+        );
+        heaviest = heaviest.max(got);
+        assert!((l.at_foot[&c.id].0 - got / 9.81).abs() <= 0.051, "{node}");
+    }
+    let most = l.heaviest.unwrap();
+    assert!((most.column_t.0 - heaviest / 9.81).abs() <= 0.051);
+    let pile = p.structure.piles.iter().map(|q| way.kn(q.id.as_str()));
+    assert!((most.pile_t.unwrap().0 - pile.fold(0.0, f64::max) / 9.81).abs() <= 0.051);
+}
+
+/// A column in two parts: the lower one alone brings its load to the foundation, all of it.
+#[test]
+fn the_foundation_gets_the_lowest_columns() {
+    let mut p = house("house-a");
+    let was = loads(&p).0;
+    let mut upper = p.structure.columns[0].clone();
+    let lower = &mut p.structure.columns[0];
+    (lower.top_z_mm, upper.bottom_z_mm) = (Mm(3200), Mm(3200));
+    let foot = lower.id.clone();
+    upper.id = ColId::new(99);
+    p.structure.columns.push(upper);
+    let l = loads(&p).0;
+    assert_eq!(l.at_foot, was.at_foot);
+    assert_eq!(l.heaviest, was.heaviest);
+    let way = way_down(&p, &l);
+    assert!(way.kn("col-99") > 0.0 && way.kn("col-99") < way.kn(foot.as_str()));
+}
+
+/// Made anew from the plan, no pile of a sample gets more than it may carry at its borehole:
+/// the preliminary loads the piles were chosen by, with their margin, cover the ones the
+/// house is analysed under.
+#[test]
+fn every_pile_holds_what_comes_to_it() {
+    for name in ["house-a", "house-b"] {
+        let p = house(name);
+        let country = sikkatu_struct::place_of(&p).country;
+        let (q, made) = sikkatu_struct::derive(&p, country, 1).unwrap();
+        let way = way_down(&q, &loads(&q).0);
+        for x in &q.structure.piles {
+            let zone = made
+                .zones
+                .iter()
+                .find(|z| z.borehole == x.borehole)
+                .unwrap();
+            let got = way.kn(x.id.as_str());
+            assert!(
+                got > 0.0 && got <= zone.allow_kn,
+                "{name} {}: {got} {zone:?}",
+                x.id
+            );
+        }
+    }
+}
+
+/// No frame, and a frame that has lost what a wall and a room stand on.
+#[test]
+fn why_there_are_no_loads() {
+    let mut p = house("house-a");
+    // A slab and the beams round it.
+    let gone = p.structure.slabs[0].clone();
+    p.structure.slabs.remove(0);
+    let NoLoads::OnNothing(ids) = build_loads(&p, 1).unwrap_err() else {
+        panic!("something stands on nothing");
+    };
+    assert_eq!(ids, ["spc-5"]);
+    p.structure.slabs.insert(0, gone);
+    assert!(build_loads(&p, 1).is_ok());
+    p.structure.columns.clear();
+    assert_eq!(build_loads(&p, 1).unwrap_err(), NoLoads::NoFrame);
+}

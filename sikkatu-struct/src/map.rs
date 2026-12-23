@@ -12,7 +12,7 @@ use sikkatu_model::units::poly;
 use sikkatu_model::{GridDir, Level, Project, RoofKind};
 
 /// The acceleration that turns a mass into a weight, m/s².
-pub(crate) const G: f64 = 9.81;
+pub(crate) use sikkatu_norms::weights::G;
 
 /// A stretch of a line along x or y.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -86,7 +86,7 @@ pub(crate) struct WallRun {
     pub thickness_mm: i64,
     /// It stands up to the floor above, not a guard of a gallery.
     pub full: bool,
-    /// Its weight without its openings, spread along it, kN per mm.
+    /// Its weight with its doors and windows, spread along it, kN per mm.
     pub kn_per_mm: f64,
     /// Openings in it: from, to and the head above the floor.
     pub heads: Vec<(i64, i64, i64)>,
@@ -210,9 +210,12 @@ impl<'a> Map<'a> {
             let (ha, hb) = (w.height_mm.0, w.height_b_mm.unwrap_or(w.height_mm).0);
             // The heights at the two ends of the stretch, whichever way the wall is drawn.
             let mut face = (ha + hb) as f64 / 2.0 * seg.span() as f64;
+            let mut open = 0.0;
             let mut heads = Vec::new();
             for o in p.arch.openings.iter().filter(|o| o.host == w.id) {
-                face -= (o.width_mm.0 * (o.head_mm.0 - o.sill_mm.0)) as f64;
+                let hole = (o.width_mm.0 * (o.head_mm.0 - o.sill_mm.0)) as f64;
+                face -= hole;
+                open += hole;
                 let from = if a <= b {
                     seg.lo + o.offset_mm.0
                 } else {
@@ -220,7 +223,8 @@ impl<'a> Map<'a> {
                 };
                 heads.push((from, from + o.width_mm.0, o.head_mm.0));
             }
-            let kn = face.max(0.0) * thickness_mm as f64 * 1e-9 * density * G / 1000.0;
+            let kn = face.max(0.0) * thickness_mm as f64 * 1e-9 * density * G / 1000.0
+                + open * 1e-6 * sikkatu_norms::weights::weights().opening.kpa();
             walls[l].push(WallRun {
                 seg,
                 external: w.external,

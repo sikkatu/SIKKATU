@@ -3,13 +3,17 @@
 //! (`{width_mm, depth_mm}`, from the project origin along +X and +Y) or a contour;
 //! every value given takes the user's words of `quote` as its source. A changed
 //! boundary keeps the road edge and the setbacks only while they still fit its sides.
+//!
+//! `snow` (PR 4.3) is how much snow the house has to bear: the region of the map of the
+//! norms or the weight of snow on the ground, 0 where none falls. The weight of a region
+//! comes from the norm package of the project, which the caller hands over.
 
 use std::num::NonZeroU64;
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use sikkatu_model::units::poly;
-use sikkatu_model::{Deg, Fact, Mm, Project, Side, Source, Xy};
+use sikkatu_model::{Deg, Fact, Mm, Project, Real, Side, Snow, Source, Xy};
 
 /// A plot as a rectangle or a contour.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -27,6 +31,43 @@ pub enum Setbacks {
     PerSide(Vec<Mm>),
 }
 
+/// How much snow falls where the house stands: exactly one of the two.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SnowGiven {
+    /// The number of the snow region (SP 20, 1 to 8), when the user has named it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub region: Option<u8>,
+    /// The weight of snow on the ground, kPa; 0 where no snow falls.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kpa: Option<f64>,
+}
+
+/// More snow than lies on the ground anywhere people build, kPa.
+const SNOW_MAX_KPA: f64 = 20.0;
+
+impl SnowGiven {
+    /// The snow of the model; `regions` are the weights on the ground by region, kPa.
+    fn snow(&self, regions: &[f64]) -> Result<Snow, SiteError> {
+        match (self.region, self.kpa) {
+            (Some(n), None) => {
+                let at = usize::from(n).checked_sub(1).and_then(|i| regions.get(i));
+                let kpa = at.ok_or(err("/snow/region", "arg-range"))?;
+                Ok(Snow {
+                    ground_kpa: Real(*kpa),
+                    region: Some(n),
+                })
+            }
+            (None, Some(kpa)) if (0.0..=SNOW_MAX_KPA).contains(&kpa) => Ok(Snow {
+                ground_kpa: Real(kpa),
+                region: None,
+            }),
+            (None, Some(_)) => Err(err("/snow/kpa", "arg-range")),
+            _ => Err(err("/snow", "site-snow-one")),
+        }
+    }
+}
+
 /// The arguments of `site.set`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -42,6 +83,9 @@ pub struct SiteSet {
     pub road_edge: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub setbacks: Option<Setbacks>,
+    /// How much snow falls there, when the user has said it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub snow: Option<SnowGiven>,
     /// The user's words the values rest on.
     pub quote: String,
 }
@@ -73,8 +117,9 @@ impl SiteSet {
         })
     }
 
-    /// The checks the types cannot make, against the boundary the call leaves behind.
-    pub fn check(&self, p: &Project) -> Result<(), SiteError> {
+    /// The checks the types cannot make, against the boundary the call leaves behind and
+    /// the weights of snow by region of the norm package.
+    pub fn check(&self, p: &Project, regions: &[f64]) -> Result<(), SiteError> {
         let q = self.quote.trim();
         if q.is_empty() {
             return Err(err("/quote", "arg-missing"));
@@ -86,7 +131,8 @@ impl SiteSet {
             || self.entry_side.is_some()
             || self.north_angle_deg.is_some()
             || self.road_edge.is_some()
-            || self.setbacks.is_some();
+            || self.setbacks.is_some()
+            || self.snow.is_some();
         if !given {
             return Err(err("", "site-nothing-given"));
         }
@@ -125,11 +171,14 @@ impl SiteSet {
             }
             _ => {}
         }
+        if let Some(s) = &self.snow {
+            s.snow(regions)?;
+        }
         Ok(())
     }
 
     /// Writes the values into the model; journal line `op`.
-    pub fn apply(&self, p: &mut Project, op: u64) -> Vec<String> {
+    pub fn apply(&self, p: &mut Project, op: u64, regions: &[f64]) -> Vec<String> {
         let src = || Source::User {
             op: NonZeroU64::new(op).expect("journal lines start at 1"),
             quote: self.quote.trim().to_string(),
@@ -160,7 +209,50 @@ impl SiteSet {
             p.site.setbacks = Some(Fact::new(v, src()));
             changed.push("site.setbacks".to_string());
         }
+        if let Some(snow) = self.snow.as_ref().and_then(|s| s.snow(regions).ok()) {
+            p.site.snow = Some(Fact::new(snow, src()));
+            changed.push("site.snow".to_string());
+        }
         crate::apply::fit_site(p);
         changed
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn set(v: serde_json::Value) -> Result<Option<Snow>, SiteError> {
+        let mut p = Project::new(
+            sikkatu_model::Uuid::parse("00000000-0000-4000-8000-000000000001").unwrap(),
+            sikkatu_model::Title::parse("snow").unwrap(),
+            sikkatu_model::Timestamp::parse("2026-12-23T00:00:00Z").unwrap(),
+        );
+        let args: SiteSet = serde_json::from_value(json!({"snow": v, "quote": "said"})).unwrap();
+        let regions = [0.5, 1.0, 1.5];
+        args.check(&p, &regions)?;
+        assert_eq!(args.apply(&mut p, 1, &regions), ["site.snow"]);
+        Ok(p.site.snow.map(|s| s.value))
+    }
+
+    #[test]
+    fn snow_by_its_region_or_its_weight() {
+        let snow = |kpa, region| {
+            Ok(Some(Snow {
+                ground_kpa: Real(kpa),
+                region,
+            }))
+        };
+        assert_eq!(set(json!({"region": 3})), snow(1.5, Some(3)));
+        assert_eq!(set(json!({"kpa": 2.4})), snow(2.4, None));
+        assert_eq!(set(json!({"kpa": 0})), snow(0.0, None));
+        let refused = |v, path, reason| assert_eq!(set(v), Err(SiteError { path, reason }));
+        refused(json!({"region": 0}), "/snow/region", "arg-range");
+        refused(json!({"region": 4}), "/snow/region", "arg-range");
+        refused(json!({"kpa": -1}), "/snow/kpa", "arg-range");
+        refused(json!({"kpa": 150}), "/snow/kpa", "arg-range");
+        refused(json!({"region": 1, "kpa": 1.0}), "/snow", "site-snow-one");
+        refused(json!({}), "/snow", "site-snow-one");
     }
 }

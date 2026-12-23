@@ -17,10 +17,14 @@
 //!   closer than the norm package allows (`pile-spacing`), a borehole within the distance
 //!   of `data/struct_rules.json` (`geology-far`); a frame without any borehole has no
 //!   foundation (`geology-missing`).
-//! * `stale-struct`: the frame was made from the plan, the grid, the storeys and the
-//!   boreholes as they stand (`struct.derived_from`, code `stale-plan`).
+//! * `stale-struct`: the frame was made from the plan, the grid, the storeys, the boreholes
+//!   and the snow and ground level of the site as they stand (`struct.derived_from`, code
+//!   `stale-plan`).
+//! * `stale-loads` (PR 4.3): the loads were built from the frame, the plan, the library, the
+//!   site and the norm package as they stand (`loads.built_from`, code `stale-plan`).
 //!
-//! A project without a frame skips them ([`NO_FRAME`]).
+//! A project without a frame skips them ([`NO_FRAME`]), one without loads the last
+//! ([`NO_LOADS`]).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::OnceLock;
@@ -30,7 +34,8 @@ use serde_json::json;
 use sikkatu_geom::{Location, Poly, Pt};
 use sikkatu_model::lang::{list_sep, object, ByLang, TextFile};
 use sikkatu_model::{
-    content_hash, Beam, Code, Column, Footing, FootingKind, Issue, Node, Project, Slab, Space, Xy,
+    content_hash, site_loads_hash, Beam, Code, Column, Footing, FootingKind, Issue, Node, Project,
+    Sha256Hex, Slab, Space, Xy,
 };
 
 use crate::check::{Check, CheckCtx, CheckReport, Scope};
@@ -40,9 +45,12 @@ pub const LATERAL: &str = "lateral";
 pub const CONTINUITY: &str = "continuity";
 pub const PILES: &str = "piles";
 pub const STALE_STRUCT: &str = "stale-struct";
+pub const STALE_LOADS: &str = "stale-loads";
 
 /// Why the checks of the frame do not run: there is none.
 pub const NO_FRAME: &str = "no-frame";
+/// Why `stale-loads` does not run: no loads have been built.
+pub const NO_LOADS: &str = "no-loads";
 
 /// The widest strip of a slab that may hang from one beam.
 pub const HANGS_MM: i64 = 2000;
@@ -64,6 +72,7 @@ struct Texts {
     on_piles: String,
     spacing: String,
     stale: String,
+    stale_loads: String,
     blocks: BTreeMap<String, String>,
 }
 
@@ -683,20 +692,18 @@ fn pile_issues(ctx: &CheckCtx) -> Vec<Issue> {
     out
 }
 
-/// The blocks the frame was made from that have changed since.
-fn stale_issues(p: &Project) -> Vec<Issue> {
-    let Some(d) = &p.structure.derived_from else {
-        return Vec::new();
-    };
-    let now = [
-        ("arch", content_hash(&p.arch), &d.arch),
-        ("grid", content_hash(&p.grid), &d.grid),
-        ("levels", content_hash(&p.levels), &d.levels),
-        ("geology", content_hash(&p.geology), &d.geology),
-    ];
-    let changed: Vec<&str> = now
+/// A block, its hash now and the one written when something was made from it.
+type Made<'a> = (
+    &'static str,
+    Result<Sha256Hex, serde_json::Error>,
+    &'a Sha256Hex,
+);
+
+/// The finding `stale-plan` of `block` made from inputs of which some have changed since.
+fn changed(block: &str, words: &str, from: Vec<Made>) -> Vec<Issue> {
+    let changed: Vec<&str> = from
         .into_iter()
-        .filter(|(_, h, was)| h.as_ref().ok() != Some(was))
+        .filter(|(_, now, was)| now.as_ref().ok() != Some(was))
         .map(|(name, ..)| name)
         .collect();
     if changed.is_empty() {
@@ -707,16 +714,54 @@ fn stale_issues(p: &Project) -> Vec<Issue> {
         .iter()
         .map(|c| t.blocks.get(*c).map_or(*c, String::as_str))
         .collect();
-    let detail = t.stale.replace("{blocks}", &names.join(list_sep()));
+    let detail = words.replace("{blocks}", &names.join(list_sep()));
     vec![
         Issue::new(Code::StalePlan, Vec::new(), &[("detail", detail)])
-            .with_data("block", json!("struct"))
+            .with_data("block", json!(block))
             .with_data("changed", json!(changed)),
     ]
 }
 
+/// The blocks the frame was made from that have changed since.
+fn stale_issues(p: &Project) -> Vec<Issue> {
+    let Some(d) = &p.structure.derived_from else {
+        return Vec::new();
+    };
+    let mut from = vec![
+        ("arch", content_hash(&p.arch), &d.arch),
+        ("grid", content_hash(&p.grid), &d.grid),
+        ("levels", content_hash(&p.levels), &d.levels),
+        ("geology", content_hash(&p.geology), &d.geology),
+    ];
+    if let Some(site) = &d.site {
+        from.push(("site", site_loads_hash(p), site));
+    }
+    changed("struct", &texts().stale, from)
+}
+
+/// The blocks the loads were built from that have changed since.
+fn stale_loads(ctx: &CheckCtx) -> Vec<Issue> {
+    let p = ctx.model;
+    let Some(d) = &p.loads.built_from else {
+        return Vec::new();
+    };
+    let mut from = vec![
+        ("struct", content_hash(&p.structure), &d.structure),
+        ("arch", content_hash(&p.arch), &d.arch),
+        ("lib", content_hash(&p.lib), &d.lib),
+        ("site", site_loads_hash(p), &d.site),
+    ];
+    if let Some(n) = ctx.norms {
+        from.push(("norms", Ok(n.hash().clone()), &d.norms));
+    }
+    changed("loads", &texts().stale_loads, from)
+}
+
 macro_rules! frame_check {
     ($name:ident, $id:expr, $codes:expr, $run:expr) => {
+        frame_check!($name, $id, $codes, $run, |_| None);
+    };
+    ($name:ident, $id:expr, $codes:expr, $run:expr, $skip:expr) => {
         pub struct $name;
 
         impl Check for $name {
@@ -733,7 +778,10 @@ macro_rules! frame_check {
             }
 
             fn skip(&self, ctx: &CheckCtx) -> Option<&'static str> {
-                (!has_frame(ctx.model)).then_some(NO_FRAME)
+                let skip: fn(&Project) -> Option<&'static str> = $skip;
+                (!has_frame(ctx.model))
+                    .then_some(NO_FRAME)
+                    .or_else(|| skip(ctx.model))
             }
 
             fn run(&self, ctx: &CheckCtx) -> CheckReport {
@@ -754,6 +802,13 @@ macro_rules! frame_check {
 frame_check!(StaleStructCheck, STALE_STRUCT, [Code::StalePlan], |ctx| {
     (stale_issues(ctx.model), BTreeMap::new())
 });
+frame_check!(
+    StaleLoadsCheck,
+    STALE_LOADS,
+    [Code::StalePlan],
+    |ctx| (stale_loads(ctx), BTreeMap::new()),
+    |p| p.loads.cases.is_empty().then_some(NO_LOADS)
+);
 frame_check!(LoadPathCheck, LOAD_PATH, [Code::LoadPathBroken], |ctx| {
     let (issues, all) = load_path_issues(ctx.model);
     let stats = BTreeMap::from([("load_paths".to_string(), all as f64)]);

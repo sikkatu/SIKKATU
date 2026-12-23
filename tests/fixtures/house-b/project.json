@@ -2,7 +2,7 @@
   "meta": {
     "uuid": "00000000-0000-4000-8000-0000000000b1",
     "title": "house-b",
-    "schema_version": "1.8.0",
+    "schema_version": "1.9.0",
     "created_at": "2026-01-01T00:00:00Z",
     "updated_at": "2026-01-01T00:00:00Z",
     "engine_version": "0.0.0",
@@ -17,7 +17,7 @@
       "mat": 5,
       "opn": 33,
       "otp": 6,
-      "pil": 31,
+      "pil": 34,
       "rof": 3,
       "sec": 6,
       "slb": 8,
@@ -3050,7 +3050,8 @@
       "arch": "23b93dc2436e3c128b472f4e082975a81ef3692e826b6fc13d2cb06d82fd7136",
       "grid": "c9e86160d6d29b01122806894d787b2103c897182d41c78bc36d8e54c0466257",
       "levels": "bf152eb1bcf47f567a24997d93186208573a8356c3ad4639d0a42f9c29528e3e",
-      "geology": "a85c25d087f7d7b1748eca65842c950591e6840bca5917b2fba21ee52845cd3d"
+      "geology": "a85c25d087f7d7b1748eca65842c950591e6840bca5917b2fba21ee52845cd3d",
+      "site": "b2bb6599e2b1fc0e2923a3062525a5d92a548dde7cb3b053b5dfb07f4654f3d4"
     },
     "foundation_choice": {
       "kind": "raft",
@@ -4308,7 +4309,10 @@
           "pil-27",
           "pil-28",
           "pil-29",
-          "pil-30"
+          "pil-30",
+          "pil-31",
+          "pil-32",
+          "pil-33"
         ],
         "material": "mat-1",
         "origin": {
@@ -4330,8 +4334,9 @@
         "column": "col-1",
         "borehole": "bh-1",
         "install_design": "prebored",
+        "allow_kn": 162,
         "k_v_kn_per_mm": {
-          "value": 16.3,
+          "value": 16.2,
           "source": {
             "kind": "derived",
             "from": [
@@ -4367,8 +4372,9 @@
         "column": "col-1",
         "borehole": "bh-1",
         "install_design": "prebored",
+        "allow_kn": 162,
         "k_v_kn_per_mm": {
-          "value": 16.3,
+          "value": 16.2,
           "source": {
             "kind": "derived",
             "from": [
@@ -4404,8 +4410,9 @@
         "column": "col-2",
         "borehole": "bh-1",
         "install_design": "prebored",
+        "allow_kn": 162,
         "k_v_kn_per_mm": {
-          "value": 16.3,
+          "value": 16.2,
           "source": {
             "kind": "derived",
             "from": [
@@ -4441,8 +4448,9 @@
         "column": "col-2",
         "borehole": "bh-1",
         "install_design": "prebored",
+        "allow_kn": 162,
         "k_v_kn_per_mm": {
-          "value": 16.3,
+          "value": 16.2,
           "source": {
             "kind": "derived",
             "from": [
@@ -4478,8 +4486,9 @@
         "column": "col-3",
         "borehole": "bh-2",
         "install_design": "prebored",
+        "allow_kn": 162,
         "k_v_kn_per_mm": {
-          "value": 16.3,
+          "value": 16.2,
           "source": {
             "kind": "derived",
             "from": [
@@ -4515,8 +4524,9 @@
         "column": "col-3",
         "borehole": "bh-2",
         "install_design": "prebored",
+        "allow_kn": 162,
         "k_v_kn_per_mm": {
-          "value": 16.3,
+          "value": 16.2,
           "source": {
             "kind": "derived",
             "from": [
@@ -4552,8 +4562,9 @@
         "column": "col-4",
         "borehole": "bh-2",
         "install_design": "prebored",
+        "allow_kn": 162,
         "k_v_kn_per_mm": {
-          "value": 16.3,
+          "value": 16.2,
           "source": {
             "kind": "derived",
             "from": [
@@ -4589,8 +4600,9 @@
         "column": "col-4",
         "borehole": "bh-2",
         "install_design": "prebored",
+        "allow_kn": 162,
         "k_v_kn_per_mm": {
-          "value": 16.3,
+          "value": 16.2,
           "source": {
             "kind": "derived",
             "from": [
@@ -4626,8 +4638,9 @@
         "column": "col-5",
         "borehole": "bh-1",
         "install_design": "prebored",
+        "allow_kn": 162,
         "k_v_kn_per_mm": {
-          "value": 16.3,
+          "value": 16.2,
           "source": {
             "kind": "derived",
             "from": [
@@ -4663,8 +4676,9 @@
         "column": "col-5",
         "borehole": "bh-1",
         "install_design": "prebored",
+        "allow_kn": 162,
         "k_v_kn_per_mm": {
-          "value": 16.3,
+          "value": 16.2,
           "source": {
             "kind": "derived",
             "from": [
@@ -4700,8 +4714,9 @@
         "column": "col-5",
         "borehole": "bh-1",
         "install_design": "prebored",
+        "allow_kn": 162,
         "k_v_kn_per_mm": {
-          "value": 16.3,
+          "value": 16.2,
           "source": {
             "kind": "derived",
             "from": [
@@ -4737,8 +4752,9 @@
         "column": "col-6",
         "borehole": "bh-1",
         "install_design": "prebored",
+        "allow_kn": 162,
         "k_v_kn_per_mm": {
-          "value": 16.3,
+          "value": 16.2,
           "source": {
             "kind": "derived",
             "from": [
@@ -4774,8 +4790,9 @@
         "column": "col-6",
         "borehole": "bh-1",
         "install_design": "prebored",
+        "allow_kn": 162,
         "k_v_kn_per_mm": {
-          "value": 16.3,
+          "value": 16.2,
           "source": {
             "kind": "derived",
             "from": [
@@ -4811,8 +4828,9 @@
         "column": "col-6",
         "borehole": "bh-1",
         "install_design": "prebored",
+        "allow_kn": 162,
         "k_v_kn_per_mm": {
-          "value": 16.3,
+          "value": 16.2,
           "source": {
             "kind": "derived",
             "from": [
@@ -4848,8 +4866,9 @@
         "column": "col-6",
         "borehole": "bh-1",
         "install_design": "prebored",
+        "allow_kn": 162,
         "k_v_kn_per_mm": {
-          "value": 16.3,
+          "value": 16.2,
           "source": {
             "kind": "derived",
             "from": [
@@ -4885,8 +4904,9 @@
         "column": "col-7",
         "borehole": "bh-2",
         "install_design": "prebored",
+        "allow_kn": 162,
         "k_v_kn_per_mm": {
-          "value": 16.3,
+          "value": 16.2,
           "source": {
             "kind": "derived",
             "from": [
@@ -4922,8 +4942,9 @@
         "column": "col-7",
         "borehole": "bh-2",
         "install_design": "prebored",
+        "allow_kn": 162,
         "k_v_kn_per_mm": {
-          "value": 16.3,
+          "value": 16.2,
           "source": {
             "kind": "derived",
             "from": [
@@ -4959,8 +4980,9 @@
         "column": "col-7",
         "borehole": "bh-2",
         "install_design": "prebored",
+        "allow_kn": 162,
         "k_v_kn_per_mm": {
-          "value": 16.3,
+          "value": 16.2,
           "source": {
             "kind": "derived",
             "from": [
@@ -4996,8 +5018,9 @@
         "column": "col-8",
         "borehole": "bh-2",
         "install_design": "prebored",
+        "allow_kn": 162,
         "k_v_kn_per_mm": {
-          "value": 16.3,
+          "value": 16.2,
           "source": {
             "kind": "derived",
             "from": [
@@ -5033,8 +5056,9 @@
         "column": "col-8",
         "borehole": "bh-2",
         "install_design": "prebored",
+        "allow_kn": 162,
         "k_v_kn_per_mm": {
-          "value": 16.3,
+          "value": 16.2,
           "source": {
             "kind": "derived",
             "from": [
@@ -5061,17 +5085,18 @@
       {
         "id": "pil-21",
         "x_mm": 9675,
-        "y_mm": 11200,
+        "y_mm": 10897,
         "head_z_mm": -450,
-        "length_mm": 7350,
+        "length_mm": 5850,
         "section": "sec-5",
         "material": "mat-4",
         "cap": "ftg-1",
         "column": "col-9",
         "borehole": "bh-3",
-        "install_design": "prebored",
+        "install_design": "driven",
+        "allow_kn": 115.7,
         "k_v_kn_per_mm": {
-          "value": 16.3,
+          "value": 11.6,
           "source": {
             "kind": "derived",
             "from": [
@@ -5081,7 +5106,7 @@
           }
         },
         "k_h_kn_per_mm": {
-          "value": 4.1,
+          "value": 4,
           "source": {
             "kind": "derived",
             "from": [
@@ -5098,17 +5123,18 @@
       {
         "id": "pil-22",
         "x_mm": 10725,
-        "y_mm": 11200,
+        "y_mm": 10897,
         "head_z_mm": -450,
-        "length_mm": 7350,
+        "length_mm": 5850,
         "section": "sec-5",
         "material": "mat-4",
         "cap": "ftg-1",
         "column": "col-9",
         "borehole": "bh-3",
-        "install_design": "prebored",
+        "install_design": "driven",
+        "allow_kn": 115.7,
         "k_v_kn_per_mm": {
-          "value": 16.3,
+          "value": 11.6,
           "source": {
             "kind": "derived",
             "from": [
@@ -5118,7 +5144,7 @@
           }
         },
         "k_h_kn_per_mm": {
-          "value": 4.1,
+          "value": 4,
           "source": {
             "kind": "derived",
             "from": [
@@ -5134,18 +5160,19 @@
       },
       {
         "id": "pil-23",
-        "x_mm": 13800,
-        "y_mm": 11200,
+        "x_mm": 10200,
+        "y_mm": 11807,
         "head_z_mm": -450,
-        "length_mm": 7350,
+        "length_mm": 5850,
         "section": "sec-5",
         "material": "mat-4",
         "cap": "ftg-1",
-        "column": "col-10",
-        "borehole": "bh-2",
-        "install_design": "prebored",
+        "column": "col-9",
+        "borehole": "bh-3",
+        "install_design": "driven",
+        "allow_kn": 115.7,
         "k_v_kn_per_mm": {
-          "value": 16.3,
+          "value": 11.6,
           "source": {
             "kind": "derived",
             "from": [
@@ -5155,7 +5182,7 @@
           }
         },
         "k_h_kn_per_mm": {
-          "value": 4.1,
+          "value": 4,
           "source": {
             "kind": "derived",
             "from": [
@@ -5171,18 +5198,19 @@
       },
       {
         "id": "pil-24",
-        "x_mm": 3000,
-        "y_mm": 14275,
+        "x_mm": 13800,
+        "y_mm": 11200,
         "head_z_mm": -450,
         "length_mm": 7350,
         "section": "sec-5",
         "material": "mat-4",
         "cap": "ftg-1",
-        "column": "col-11",
-        "borehole": "bh-3",
+        "column": "col-10",
+        "borehole": "bh-2",
         "install_design": "prebored",
+        "allow_kn": 162,
         "k_v_kn_per_mm": {
-          "value": 16.3,
+          "value": 16.2,
           "source": {
             "kind": "derived",
             "from": [
@@ -5209,17 +5237,18 @@
       {
         "id": "pil-25",
         "x_mm": 3000,
-        "y_mm": 15325,
+        "y_mm": 14275,
         "head_z_mm": -450,
-        "length_mm": 7350,
+        "length_mm": 5850,
         "section": "sec-5",
         "material": "mat-4",
         "cap": "ftg-1",
         "column": "col-11",
         "borehole": "bh-3",
-        "install_design": "prebored",
+        "install_design": "driven",
+        "allow_kn": 115.7,
         "k_v_kn_per_mm": {
-          "value": 16.3,
+          "value": 11.6,
           "source": {
             "kind": "derived",
             "from": [
@@ -5229,7 +5258,7 @@
           }
         },
         "k_h_kn_per_mm": {
-          "value": 4.1,
+          "value": 4,
           "source": {
             "kind": "derived",
             "from": [
@@ -5245,18 +5274,19 @@
       },
       {
         "id": "pil-26",
-        "x_mm": 6075,
-        "y_mm": 15103,
+        "x_mm": 3000,
+        "y_mm": 15325,
         "head_z_mm": -450,
-        "length_mm": 7350,
+        "length_mm": 5850,
         "section": "sec-5",
         "material": "mat-4",
         "cap": "ftg-1",
-        "column": "col-12",
+        "column": "col-11",
         "borehole": "bh-3",
-        "install_design": "prebored",
+        "install_design": "driven",
+        "allow_kn": 115.7,
         "k_v_kn_per_mm": {
-          "value": 16.3,
+          "value": 11.6,
           "source": {
             "kind": "derived",
             "from": [
@@ -5266,7 +5296,7 @@
           }
         },
         "k_h_kn_per_mm": {
-          "value": 4.1,
+          "value": 4,
           "source": {
             "kind": "derived",
             "from": [
@@ -5282,18 +5312,19 @@
       },
       {
         "id": "pil-27",
-        "x_mm": 7125,
-        "y_mm": 15103,
+        "x_mm": 6075,
+        "y_mm": 15325,
         "head_z_mm": -450,
-        "length_mm": 7350,
+        "length_mm": 5850,
         "section": "sec-5",
         "material": "mat-4",
         "cap": "ftg-1",
         "column": "col-12",
         "borehole": "bh-3",
-        "install_design": "prebored",
+        "install_design": "driven",
+        "allow_kn": 115.7,
         "k_v_kn_per_mm": {
-          "value": 16.3,
+          "value": 11.6,
           "source": {
             "kind": "derived",
             "from": [
@@ -5303,7 +5334,7 @@
           }
         },
         "k_h_kn_per_mm": {
-          "value": 4.1,
+          "value": 4,
           "source": {
             "kind": "derived",
             "from": [
@@ -5319,18 +5350,19 @@
       },
       {
         "id": "pil-28",
-        "x_mm": 6600,
-        "y_mm": 14193,
+        "x_mm": 7125,
+        "y_mm": 15325,
         "head_z_mm": -450,
-        "length_mm": 7350,
+        "length_mm": 5850,
         "section": "sec-5",
         "material": "mat-4",
         "cap": "ftg-1",
         "column": "col-12",
         "borehole": "bh-3",
-        "install_design": "prebored",
+        "install_design": "driven",
+        "allow_kn": 115.7,
         "k_v_kn_per_mm": {
-          "value": 16.3,
+          "value": 11.6,
           "source": {
             "kind": "derived",
             "from": [
@@ -5340,7 +5372,7 @@
           }
         },
         "k_h_kn_per_mm": {
-          "value": 4.1,
+          "value": 4,
           "source": {
             "kind": "derived",
             "from": [
@@ -5356,18 +5388,19 @@
       },
       {
         "id": "pil-29",
-        "x_mm": 10200,
-        "y_mm": 14800,
+        "x_mm": 6075,
+        "y_mm": 14275,
         "head_z_mm": -450,
-        "length_mm": 7350,
+        "length_mm": 5850,
         "section": "sec-5",
         "material": "mat-4",
         "cap": "ftg-1",
-        "column": "col-13",
+        "column": "col-12",
         "borehole": "bh-3",
-        "install_design": "prebored",
+        "install_design": "driven",
+        "allow_kn": 115.7,
         "k_v_kn_per_mm": {
-          "value": 16.3,
+          "value": 11.6,
           "source": {
             "kind": "derived",
             "from": [
@@ -5377,7 +5410,7 @@
           }
         },
         "k_h_kn_per_mm": {
-          "value": 4.1,
+          "value": 4,
           "source": {
             "kind": "derived",
             "from": [
@@ -5393,6 +5426,120 @@
       },
       {
         "id": "pil-30",
+        "x_mm": 7125,
+        "y_mm": 14275,
+        "head_z_mm": -450,
+        "length_mm": 5850,
+        "section": "sec-5",
+        "material": "mat-4",
+        "cap": "ftg-1",
+        "column": "col-12",
+        "borehole": "bh-3",
+        "install_design": "driven",
+        "allow_kn": 115.7,
+        "k_v_kn_per_mm": {
+          "value": 11.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 4,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "origin": {
+          "op": 1,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "pil-31",
+        "x_mm": 9675,
+        "y_mm": 14800,
+        "head_z_mm": -450,
+        "length_mm": 5850,
+        "section": "sec-5",
+        "material": "mat-4",
+        "cap": "ftg-1",
+        "column": "col-13",
+        "borehole": "bh-3",
+        "install_design": "driven",
+        "allow_kn": 115.7,
+        "k_v_kn_per_mm": {
+          "value": 11.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 4,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "origin": {
+          "op": 1,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "pil-32",
+        "x_mm": 10725,
+        "y_mm": 14800,
+        "head_z_mm": -450,
+        "length_mm": 5850,
+        "section": "sec-5",
+        "material": "mat-4",
+        "cap": "ftg-1",
+        "column": "col-13",
+        "borehole": "bh-3",
+        "install_design": "driven",
+        "allow_kn": 115.7,
+        "k_v_kn_per_mm": {
+          "value": 11.6,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 4,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "origin": {
+          "op": 1,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "pil-33",
         "x_mm": 3000,
         "y_mm": 11537,
         "head_z_mm": -450,
@@ -5403,8 +5550,9 @@
         "column": null,
         "borehole": "bh-1",
         "install_design": "prebored",
+        "allow_kn": 162,
         "k_v_kn_per_mm": {
-          "value": 16.3,
+          "value": 16.2,
           "source": {
             "kind": "derived",
             "from": [

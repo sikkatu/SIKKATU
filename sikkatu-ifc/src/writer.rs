@@ -940,7 +940,7 @@ impl<'p> Writer<'p> {
         // The room between the faces of its walls; its contour in the model runs along
         // their axes.
         let mut solids = Vec::new();
-        for (outer, holes) in crate::extent::free_floor(self.p, s) {
+        for (outer, holes) in sikkatu_model::extent::free_floor(self.p, s) {
             let ring = |c: &[(i64, i64)]| -> Vec<[f64; 2]> {
                 c.iter().map(|&(x, y)| [mm(x), mm(y)]).collect()
             };
@@ -1014,7 +1014,7 @@ impl<'p> Writer<'p> {
         let place = self.place(Some(pl), [ax, ay, 0.0], Some(UP), Some([dx, dy, 0.0]));
         // The body stops at the columns and under the beam or slab above (`extent`);
         // a wall cut under part of its length is one vertical extrusion per part.
-        let pieces = crate::extent::wall_pieces(self.p, w);
+        let pieces = sikkatu_model::extent::wall_pieces(self.p, w);
         let (start, end) = pieces
             .iter()
             .map(|q| (q.from_mm, q.to_mm))
@@ -1290,7 +1290,7 @@ impl<'p> Writer<'p> {
             wells.push(stair.rect.clone());
         }
         let mut solids = Vec::new();
-        for (outer, holes) in crate::extent::slab_parts(&s.contour, &wells) {
+        for (outer, holes) in sikkatu_model::extent::slab_parts(&s.contour, &wells) {
             let ring = |c: &[(i64, i64)]| -> Vec<[f64; 2]> {
                 c.iter().map(|&(x, y)| [mm(x), mm(y)]).collect()
             };
@@ -1680,7 +1680,7 @@ impl<'p> Writer<'p> {
             ]
         };
         let on_right = s.hand_or_default() == StairHand::Right;
-        let waist = mm(map::STAIR_WAIST_MM);
+        let waist = mm(catalog::STAIR_WAIST_MM);
         let mut solids = Vec::new();
         let place = self.place(Some(pl), [0.0; 3], None, None);
         // A landing: `depth` up the run from `a`, `breadth` to the left from `b`, its top
@@ -1782,7 +1782,7 @@ impl<'p> Writer<'p> {
             outline.push([(k + 1.0) * tread, (k + 1.0) * rise]);
         }
         let last = f64::from(risers - 1);
-        let waist = mm(map::STAIR_WAIST_MM);
+        let waist = mm(catalog::STAIR_WAIST_MM);
         outline.push([last * tread, last * rise - waist]);
         outline.push([waist * tread / rise, 0.0]);
         // The profile lies in the plane of `run` and up: local X along `run`, local Z

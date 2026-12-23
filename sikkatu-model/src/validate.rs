@@ -462,6 +462,30 @@ fn check_refs(p: &Project, elems: &[Elem], out: &mut Vec<Issue>) {
         }
         r.need(id, "borehole", pl.borehole.as_str());
     }
+    // A load lies on an element of the frame. What it comes from may have gone since: the
+    // loads are stale then, not broken.
+    for c in &p.loads.cases {
+        for (i, l) in c.loads.iter().enumerate() {
+            r.need(c.id.as_str(), &format!("loads/{i}/on"), l.on());
+        }
+    }
+    let mut named: Vec<(String, &str)> = Vec::new();
+    if let Some(h) = &p.loads.heaviest {
+        named.push(("heaviest/column".into(), h.column.as_str()));
+        let pile = h.pile.as_ref();
+        named.extend(pile.map(|q| ("heaviest/pile".into(), q.as_str())));
+    }
+    let feet = p.loads.at_foot.keys();
+    named.extend(feet.map(|c| (format!("at_foot/{c}"), c.as_str())));
+    for (field, id) in named {
+        if !r.ids.contains(id) {
+            let to = [
+                ("where", format!("/loads/{field}")),
+                ("ref", id.to_string()),
+            ];
+            r.out.push(issue(Code::RefMissing, &[], &to));
+        }
+    }
     for (i, t) in p.geology.piles.iter().enumerate() {
         if !r.ids.contains(t.borehole.as_str()) {
             let at = format!("/geology/piles/{i}/borehole");
@@ -556,8 +580,38 @@ fn check_refs(p: &Project, elems: &[Elem], out: &mut Vec<Issue>) {
 
 // ------------------------------------------------------------------ ranges
 
+/// The loads: on parts of the frame alone, contours with an area, factors above zero.
+fn check_loads(p: &Project, out: &mut Vec<Issue>) {
+    if let Some(s) = &p.site.snow {
+        if s.value.ground_kpa.0 < 0.0 {
+            let at = "/site/snow/value/ground_kpa";
+            out.push(schema(&[], at, "snow weighs nothing or more"));
+        }
+    }
+    for (i, c) in p.loads.cases.iter().enumerate() {
+        let id = [c.id.as_str()];
+        if c.gamma_f.0 <= 0.0 || !(0.0..=1.0).contains(&c.long_share.0) {
+            let at = format!("/loads/cases/{i}");
+            out.push(schema(&id, &at, "gamma_f is above 0, long_share 0 to 1"));
+        }
+        for (j, l) in c.loads.iter().enumerate() {
+            let at = format!("/loads/cases/{i}/loads/{j}");
+            let frame = ["slb", "bem", "col", "ftg"];
+            if split_id(l.on()).is_some_and(|(prefix, _)| !frame.contains(&prefix)) {
+                out.push(schema(&id, &at, "a load lies on a part of the frame"));
+            }
+            if let Load::Area { contour, holes, .. } = l {
+                if std::iter::once(contour).chain(holes).any(|c| c.len() < 3) {
+                    out.push(schema(&id, &at, "a contour has three points or more"));
+                }
+            }
+        }
+    }
+}
+
 fn check_ranges(p: &Project, out: &mut Vec<Issue>) {
     check_brief_ranges(&p.brief, out);
+    check_loads(p, out);
     for (i, t) in p.lib.opening_types.iter().enumerate() {
         if t.kind == crate::model::OpeningKind::Door
             && t.operation == Some(crate::model::Operation::Fixed)
@@ -953,12 +1007,14 @@ fn check_sizes(p: &Project, out: &mut Vec<Issue>) {
     for x in &st.piles {
         let id = x.id.as_str();
         s.positive(id, "length_mm", x.length_mm.0.into());
-        for (field, k) in [
-            ("k_v_kn_per_mm", x.k_v_kn_per_mm.value),
-            ("k_h_kn_per_mm", x.k_h_kn_per_mm.value),
-        ] {
-            if k.0 <= 0.0 {
-                s.report(id, field, crate::canonical::canonical_f64(k.0));
+        let known = [
+            ("allow_kn", x.allow_kn),
+            ("k_v_kn_per_mm", Some(x.k_v_kn_per_mm.value)),
+            ("k_h_kn_per_mm", Some(x.k_h_kn_per_mm.value)),
+        ];
+        for (field, v) in known.into_iter().filter_map(|(f, v)| Some((f, v?))) {
+            if v.0 <= 0.0 {
+                s.report(id, field, crate::canonical::canonical_f64(v.0));
             }
         }
     }

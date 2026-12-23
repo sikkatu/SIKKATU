@@ -29,7 +29,7 @@ use crate::plan::{PlanCheck, StalePlanCheck};
 use crate::rules::RulePack;
 use crate::schema::{SchemaCheck, SCHEMA};
 use crate::structure::{
-    ContinuityCheck, LateralCheck, LoadPathCheck, PilesCheck, StaleStructCheck,
+    ContinuityCheck, LateralCheck, LoadPathCheck, PilesCheck, StaleLoadsCheck, StaleStructCheck,
 };
 
 /// Why a check did not run.
@@ -151,6 +151,7 @@ impl Suite {
                 Box::new(LateralCheck),
                 Box::new(ContinuityCheck),
                 Box::new(PilesCheck),
+                Box::new(StaleLoadsCheck),
                 Box::new(BriefCheck),
                 Box::new(ExportCheck),
                 Box::new(MeshCheck),

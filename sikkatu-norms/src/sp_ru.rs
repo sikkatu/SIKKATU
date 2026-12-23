@@ -17,7 +17,8 @@ use std::sync::OnceLock;
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
 use sikkatu_model::{
-    sha256_hex, to_canonical_line, BhId, CmbId, Geology, LcId, PileInstall, RoomKind, Sha256Hex,
+    sha256_hex, to_canonical_line, BhId, CmbId, Geology, LcId, PileInstall, RoofKind, RoomKind,
+    Sha256Hex,
 };
 
 use crate::cite::{self, every_number_cited, Cite, Documents, Number};
@@ -27,7 +28,7 @@ use crate::report::{self, PileShape};
 use crate::sp24::PileRules;
 use crate::{
     AreaLoad, CaseSpec, Combination, CombinationKind, Concrete, Duration, LimitState, Nature,
-    NormPackage, PileLayout, Rebar, Source,
+    NormPackage, PileLayout, Rebar, SnowRegions, Source,
 };
 
 /// The id of the package.
@@ -124,6 +125,43 @@ struct LoadsFile {
     cases: Vec<Case>,
     psi_short: Psi,
     psi_long: Psi,
+    snow: SnowFile,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SnowFile {
+    regions_kpa: Regions,
+    gamma_f: Number,
+    long_share: Number,
+    slope: SnowSlope,
+    uneven: Number,
+    step: SnowStep,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Regions {
+    v: Vec<f64>,
+    source: Cite,
+}
+
+/// All of the snow lies on a slope up to the first angle, none from the second.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SnowSlope {
+    full_to_deg: f64,
+    none_from_deg: f64,
+    source: Cite,
+}
+
+/// Snow at a wall: so many times that of the ground, no higher than the wall.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SnowStep {
+    times: f64,
+    density_kg_m3: f64,
+    source: Cite,
 }
 
 #[derive(Deserialize)]
@@ -180,6 +218,9 @@ pub struct SpRu {
     cases: Vec<CaseSpec>,
     psi_short: Psi,
     psi_long: Psi,
+    snow: SnowFile,
+    snow_case: CaseSpec,
+    regions: SnowRegions,
     scale: SeismicScale,
     ground: GroundRules,
     piles: PileRules,
@@ -278,9 +319,27 @@ impl SpRu {
                     Nature::Permanent => 1.0,
                     Nature::Short => l.long_share.v,
                 },
-                source: whole(&c.source)?,
+                source: Some(whole(&c.source)?),
             });
         }
+        let snow = l.snow;
+        for c in [&snow.long_share.source, &snow.uneven.source] {
+            whole(c)?;
+        }
+        for c in [&snow.slope.source, &snow.step.source] {
+            whole(c)?;
+        }
+        let snow_case = CaseSpec {
+            id: LcId::new(5),
+            nature: Nature::Short,
+            gamma_f: snow.gamma_f.v,
+            long_share: snow.long_share.v,
+            source: Some(whole(&snow.gamma_f.source)?),
+        };
+        let regions = SnowRegions {
+            ground_kpa: snow.regions_kpa.v.clone(),
+            source: whole(&snow.regions_kpa.source)?,
+        };
         let points = |n: &Number| -> Result<u8, String> {
             whole(&n.source)?;
             (0u8..=12)
@@ -319,6 +378,9 @@ impl SpRu {
             cases,
             psi_short: l.psi_short,
             psi_long: l.psi_long,
+            snow,
+            snow_case,
+            regions,
             scale,
             ground,
             piles,
@@ -416,6 +478,31 @@ impl NormPackage for SpRu {
 
     fn load_cases(&self) -> &[CaseSpec] {
         &self.cases
+    }
+
+    fn snow_case(&self) -> &CaseSpec {
+        &self.snow_case
+    }
+
+    fn snow_regions(&self) -> &SnowRegions {
+        &self.regions
+    }
+
+    fn snow_on_roof(&self, ground_kpa: f64, kind: RoofKind, slope_deg: f64) -> f64 {
+        let s = &self.snow.slope;
+        let lies = (s.none_from_deg - slope_deg) / (s.none_from_deg - s.full_to_deg);
+        let uneven = match kind {
+            RoofKind::Flat | RoofKind::Shed => 1.0,
+            RoofKind::Gable | RoofKind::Hip => self.snow.uneven.v,
+        };
+        ground_kpa * lies.clamp(0.0, 1.0) * uneven
+    }
+
+    fn snow_at_wall(&self, ground_kpa: f64, step_mm: i64) -> f64 {
+        let s = &self.snow.step;
+        let step_m = step_mm.max(0) as f64 / 1000.0;
+        let full = step_m * s.density_kg_m3 * crate::weights::G / 1000.0;
+        (s.times * ground_kpa).min(full).max(ground_kpa)
     }
 
     fn combinations(&self, cases: &[CaseSpec]) -> Vec<Combination> {

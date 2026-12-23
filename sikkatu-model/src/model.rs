@@ -4,9 +4,9 @@
 //! it is empty, except the few the format writes as `null` on purpose (the lab values of
 //! a geology sample, the column of a pile). Element arrays are kept sorted by `id`.
 //!
-//! Blocks that later work fills in start small: `hazards` is empty until the site
-//! hazards arrive, `loads` holds load cases without loads, `design_settings` only the
-//! foundation choice. Adding fields there is a minor version of the schema.
+//! Blocks that later work fills in start small: `hazards` is empty until the wind and the
+//! earthquakes of the site arrive, `design_settings` holds what the user has settled about
+//! the structure. Adding fields there is a minor version of the schema.
 
 use std::collections::BTreeMap;
 
@@ -18,7 +18,7 @@ use crate::ids::*;
 use crate::units::{Deg, Mm, Real, Xy, Xyz};
 
 /// The version of the schema this crate reads and writes.
-pub const SCHEMA_VERSION: &str = "1.8.0";
+pub const SCHEMA_VERSION: &str = "1.9.0";
 
 /// The norm package of a new project.
 pub const DEFAULT_NORM_PACKAGE: &str = "sp-ru";
@@ -102,6 +102,21 @@ pub struct Site {
     /// The ground level against 0.000.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ground_z_mm: Option<Fact<Mm>>,
+    /// The snow of the place (schema 1.9, PR 4.3); without it the country answers, and
+    /// where that cannot either the loads ask for it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub snow: Option<Fact<Snow>>,
+}
+
+/// The snow a house has to bear.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Snow {
+    /// The characteristic weight of snow on the ground, kPa; 0 where none falls.
+    pub ground_kpa: Real,
+    /// The snow region of the norm package the weight was taken from.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub region: Option<u8>,
 }
 
 /// The project origin in UTM.
@@ -1188,6 +1203,9 @@ pub struct StructDerivedFrom {
     pub grid: Sha256Hex,
     pub levels: Sha256Hex,
     pub geology: Sha256Hex,
+    /// The snow and the ground level of the site ([`crate::site_loads_hash`], schema 1.9).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub site: Option<Sha256Hex>,
 }
 
 /// The kind of foundation: a raft on piles or separate pile caps with grade beams.
@@ -1362,6 +1380,10 @@ pub struct Pile {
     pub column: Option<ColId>,
     pub borehole: BhId,
     pub install_design: PileInstall,
+    /// What it may carry, kN: the least of its limits with their margins, against the sum
+    /// of the loads without factors (schema 1.9). None where nobody has reckoned it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allow_kn: Option<Real>,
     pub k_v_kn_per_mm: Fact<Real>,
     pub k_h_kn_per_mm: Fact<Real>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1370,14 +1392,45 @@ pub struct Pile {
 
 // ---------------------------------------------------------------- loads, settings
 
-/// Load cases; the loads themselves arrive with the load builder.
+/// The loads the house is analysed under, by cases (`loads.build`, schema 1.9, PR 4.3):
+/// what lies on each part of the frame and how much, not forces at nodes - the solver
+/// makes those.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Loads {
     /// `content_hash` of the blocks and the norm package the loads were built from.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub built_from: Option<LoadsBuiltFrom>,
+    /// The mass of the house itself, without people, furniture and snow, tonnes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub house_t: Option<Real>,
+    /// The same were its walls built of each of these.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub house_t_if: BTreeMap<Masonry, Real>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub heaviest: Option<Heaviest>,
+    /// What each column brings to the foundation, all cases together, tonnes: the same
+    /// levers, no factors.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub at_foot: BTreeMap<ColId, Real>,
     pub cases: Vec<LoadCase>,
+}
+
+/// The column the most comes to and the pile nearest to what it may carry, all cases
+/// together, tonnes: reckoned by the levers from slab to beam to column, before any
+/// analysis.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Heaviest {
+    pub column: ColId,
+    pub column_t: Real,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pile: Option<PilId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pile_t: Option<Real>,
+    /// What that pile may carry (`allow_kn` of the pile).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pile_allow_t: Option<Real>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -1387,16 +1440,227 @@ pub struct LoadsBuiltFrom {
     pub structure: Sha256Hex,
     pub arch: Sha256Hex,
     pub lib: Sha256Hex,
+    /// The snow and the ground level of the site ([`crate::site_loads_hash`]).
+    pub site: Sha256Hex,
     pub norms: Sha256Hex,
 }
 
+/// Loads that act together. The forces of a case are found once; a combination adds the
+/// cases up with its factors.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct LoadCase {
     pub id: LcId,
+    /// In the language of the project.
     pub name: String,
+    pub nature: LoadNature,
+    /// The factor that makes a design load of a characteristic one.
+    pub gamma_f: Real,
+    /// The part of the loads that acts long; 1 for a permanent case.
+    pub long_share: Real,
+    /// Where the factor comes from: the document and its clause.
+    pub source: String,
+    /// What the loads are made with, each number with where it comes from.
+    pub values: Vec<LoadValue>,
+    pub loads: Vec<Load>,
+    /// All loads of the case, downwards.
+    pub total_kn: Real,
+    /// The same as a mass, tonnes.
+    pub total_t: Real,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub origin: Option<Origin>,
+}
+
+/// How long the loads of a case act.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum LoadNature {
+    /// All the time: the weight.
+    Permanent,
+    /// For a short time, with a part that acts long (`long_share`).
+    Short,
+}
+
+/// What a load is.
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum LoadWhat {
+    /// The concrete of the frame.
+    Frame,
+    /// The covering of a floor with what it lies on.
+    Floor,
+    Ceiling,
+    /// A wall with its doors and windows.
+    Wall,
+    /// The flights and landings of a stair.
+    Stair,
+    /// The soil on a pile cap.
+    Soil,
+    /// The covering of a roof, its insulation, rafters and ceiling.
+    Roof,
+    /// People and furniture.
+    People,
+    /// Those who mend the roof.
+    Repair,
+    Snow,
+}
+
+/// One number the loads of a case are made with.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct LoadValue {
+    pub what: LoadWhat,
+    /// What it is of: kinds of rooms, or an element by its id (a type of wall, a roof, a
+    /// material).
+    pub of: Vec<String>,
+    /// kPa, or kN/m3 of a volume.
+    pub value: Real,
+    pub per: LoadPer,
+    /// What it is made of, in the language of the project.
+    pub text: String,
+    /// The document and its clause, or the file of the program.
+    pub source: String,
+}
+
+/// What a number of a load is counted by.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum LoadPer {
+    /// A square metre of the plan.
+    Plan,
+    /// A square metre of the slope of a roof.
+    Slope,
+    /// A square metre of the face of a wall.
+    Face,
+    /// A cubic metre.
+    Volume,
+}
+
+/// One load, downwards, on one element of the frame: `on` is a slab, a beam, a column or a
+/// footing, `from` the element of the plan it comes from (a room, a wall, a stair, a roof).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Load {
+    /// On a part of a slab, a raft or a cap: kPa of the plan.
+    Area {
+        on: String,
+        what: LoadWhat,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        from: Option<String>,
+        kpa: Real,
+        contour: Vec<Xy>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        holes: Vec<Vec<Xy>>,
+    },
+    /// From `a` to `b` along a beam or across a slab: kN/m at the two ends, a straight
+    /// line between.
+    Line {
+        on: String,
+        what: LoadWhat,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        from: Option<String>,
+        a: Xy,
+        b: Xy,
+        kn_m: [Real; 2],
+    },
+    /// Up a column between two heights: kN/m.
+    Height {
+        on: String,
+        what: LoadWhat,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        from: Option<String>,
+        z_mm: [Mm; 2],
+        kn_m: Real,
+    },
+    /// At a point: kN.
+    Point {
+        on: String,
+        what: LoadWhat,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        from: Option<String>,
+        at: Xy,
+        kn: Real,
+    },
+}
+
+impl Load {
+    /// The element of the frame that takes it.
+    pub fn on(&self) -> &str {
+        match self {
+            Load::Area { on, .. }
+            | Load::Line { on, .. }
+            | Load::Height { on, .. }
+            | Load::Point { on, .. } => on,
+        }
+    }
+
+    pub fn what(&self) -> LoadWhat {
+        match self {
+            Load::Area { what, .. }
+            | Load::Line { what, .. }
+            | Load::Height { what, .. }
+            | Load::Point { what, .. } => *what,
+        }
+    }
+
+    /// The element of the plan it comes from.
+    pub fn from(&self) -> Option<&str> {
+        match self {
+            Load::Area { from, .. }
+            | Load::Line { from, .. }
+            | Load::Height { from, .. }
+            | Load::Point { from, .. } => from.as_deref(),
+        }
+    }
+
+    /// All of it, kN.
+    pub fn kn(&self) -> f64 {
+        match self {
+            Load::Area {
+                kpa,
+                contour,
+                holes,
+                ..
+            } => {
+                let area = |c: &Vec<Xy>| crate::units::poly(c).area();
+                let mm2 = area(contour) - holes.iter().map(area).sum::<i128>();
+                kpa.0 * mm2 as f64 * 1e-6
+            }
+            Load::Line { a, b, kn_m, .. } => {
+                let (dx, dy) = ((b.0 .0 - a.0 .0) as f64, (b.1 .0 - a.1 .0) as f64);
+                (kn_m[0].0 + kn_m[1].0) / 2.0 * (dx * dx + dy * dy).sqrt() / 1000.0
+            }
+            Load::Height { z_mm, kn_m, .. } => kn_m.0 * (z_mm[1].0 - z_mm[0].0) as f64 / 1000.0,
+            Load::Point { kn, .. } => kn.0,
+        }
+    }
+}
+
+/// What the walls of the house are built of: their weight is a third of the load on the
+/// foundation.
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum Masonry {
+    /// Blocks of aerated concrete.
+    Aac,
+    /// Hollow blocks of concrete or clay.
+    HollowBlock,
+    /// Solid brick.
+    Brick,
+}
+
+impl Masonry {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Masonry::Aac => "aac",
+            Masonry::HollowBlock => "hollow_block",
+            Masonry::Brick => "brick",
+        }
+    }
 }
 
 /// Settings of the design and manual choices of the engineer.
@@ -1410,11 +1674,23 @@ pub struct DesignSettings {
     /// letters of ISO 3166 (schema 1.8, PR 4.2).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub country: Option<String>,
+    /// What the walls are built of, when the user has said it (schema 1.9, PR 4.3).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub walls: Option<Masonry>,
 }
 
 // ---------------------------------------------------------------- construction
 
 impl Project {
+    /// A node of the grid by the labels of its axes: `2/B`.
+    pub fn axes_at(&self, n: &Node) -> String {
+        let label = |id: &GrdId| {
+            let axis = self.grid.iter().find(|g| &g.id == id);
+            axis.map_or(id.to_string(), |g| g.label.clone())
+        };
+        format!("{}/{}", label(&n.x), label(&n.y))
+    }
+
     /// A new project with empty blocks.
     pub fn new(uuid: Uuid, title: Title, now: Timestamp) -> Project {
         Project {

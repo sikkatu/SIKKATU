@@ -1,7 +1,7 @@
 {
   "$id": "https://github.com/sikkatu/SIKKATU/schema/project.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Sikkatu project.json, schema 1.8.0",
+  "title": "Sikkatu project.json, schema 1.9.0",
   "description": "The whole model, one `project.json`.",
   "type": "object",
   "properties": {
@@ -753,6 +753,17 @@
               "type": "null"
             }
           ]
+        },
+        "walls": {
+          "description": "What the walls are built of, when the user has said it (schema 1.9, PR 4.3).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Masonry"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "additionalProperties": false
@@ -971,6 +982,23 @@
         },
         "value": {
           "$ref": "#/$defs/Side"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "source"
+      ]
+    },
+    "Fact_of_Snow": {
+      "description": "A value with its source.",
+      "type": "object",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "value": {
+          "$ref": "#/$defs/Snow"
         }
       },
       "additionalProperties": false,
@@ -1519,6 +1547,54 @@
       "type": "object",
       "additionalProperties": false
     },
+    "Heaviest": {
+      "description": "The column the most comes to and the pile nearest to what it may carry, all cases\ntogether, tonnes: reckoned by the levers from slab to beam to column, before any\nanalysis.",
+      "type": "object",
+      "properties": {
+        "column": {
+          "$ref": "#/$defs/ColId"
+        },
+        "column_t": {
+          "$ref": "#/$defs/Real"
+        },
+        "pile": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PilId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pile_allow_t": {
+          "description": "What that pile may carry (`allow_kn` of the pile).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Real"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pile_t": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Real"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "column",
+        "column_t"
+      ]
+    },
     "Hemisphere": {
       "type": "string",
       "enum": [
@@ -1701,14 +1777,208 @@
         "opening_types"
       ]
     },
+    "Load": {
+      "description": "One load, downwards, on one element of the frame: `on` is a slab, a beam, a column or a\nfooting, `from` the element of the plan it comes from (a room, a wall, a stair, a roof).",
+      "oneOf": [
+        {
+          "description": "On a part of a slab, a raft or a cap: kPa of the plan.",
+          "type": "object",
+          "properties": {
+            "contour": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Xy"
+              }
+            },
+            "from": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "holes": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Xy"
+                }
+              }
+            },
+            "kind": {
+              "type": "string",
+              "const": "area"
+            },
+            "kpa": {
+              "$ref": "#/$defs/Real"
+            },
+            "on": {
+              "type": "string"
+            },
+            "what": {
+              "$ref": "#/$defs/LoadWhat"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "on",
+            "what",
+            "kpa",
+            "contour"
+          ]
+        },
+        {
+          "description": "From `a` to `b` along a beam or across a slab: kN/m at the two ends, a straight\nline between.",
+          "type": "object",
+          "properties": {
+            "a": {
+              "$ref": "#/$defs/Xy"
+            },
+            "b": {
+              "$ref": "#/$defs/Xy"
+            },
+            "from": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "kind": {
+              "type": "string",
+              "const": "line"
+            },
+            "kn_m": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Real"
+              },
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "on": {
+              "type": "string"
+            },
+            "what": {
+              "$ref": "#/$defs/LoadWhat"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "on",
+            "what",
+            "a",
+            "b",
+            "kn_m"
+          ]
+        },
+        {
+          "description": "Up a column between two heights: kN/m.",
+          "type": "object",
+          "properties": {
+            "from": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "kind": {
+              "type": "string",
+              "const": "height"
+            },
+            "kn_m": {
+              "$ref": "#/$defs/Real"
+            },
+            "on": {
+              "type": "string"
+            },
+            "what": {
+              "$ref": "#/$defs/LoadWhat"
+            },
+            "z_mm": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Mm"
+              },
+              "maxItems": 2,
+              "minItems": 2
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "on",
+            "what",
+            "z_mm",
+            "kn_m"
+          ]
+        },
+        {
+          "description": "At a point: kN.",
+          "type": "object",
+          "properties": {
+            "at": {
+              "$ref": "#/$defs/Xy"
+            },
+            "from": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "kind": {
+              "type": "string",
+              "const": "point"
+            },
+            "kn": {
+              "$ref": "#/$defs/Real"
+            },
+            "on": {
+              "type": "string"
+            },
+            "what": {
+              "$ref": "#/$defs/LoadWhat"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "on",
+            "what",
+            "at",
+            "kn"
+          ]
+        }
+      ]
+    },
     "LoadCase": {
+      "description": "Loads that act together. The forces of a case are found once; a combination adds the\ncases up with its factors.",
       "type": "object",
       "properties": {
+        "gamma_f": {
+          "description": "The factor that makes a design load of a characteristic one.",
+          "$ref": "#/$defs/Real"
+        },
         "id": {
           "$ref": "#/$defs/LcId"
         },
+        "loads": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Load"
+          }
+        },
+        "long_share": {
+          "description": "The part of the loads that acts long; 1 for a permanent case.",
+          "$ref": "#/$defs/Real"
+        },
         "name": {
+          "description": "In the language of the project.",
           "type": "string"
+        },
+        "nature": {
+          "$ref": "#/$defs/LoadNature"
         },
         "origin": {
           "anyOf": [
@@ -1719,18 +1989,187 @@
               "type": "null"
             }
           ]
+        },
+        "source": {
+          "description": "Where the factor comes from: the document and its clause.",
+          "type": "string"
+        },
+        "total_kn": {
+          "description": "All loads of the case, downwards.",
+          "$ref": "#/$defs/Real"
+        },
+        "total_t": {
+          "description": "The same as a mass, tonnes.",
+          "$ref": "#/$defs/Real"
+        },
+        "values": {
+          "description": "What the loads are made with, each number with where it comes from.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LoadValue"
+          }
         }
       },
       "additionalProperties": false,
       "required": [
         "id",
-        "name"
+        "name",
+        "nature",
+        "gamma_f",
+        "long_share",
+        "source",
+        "values",
+        "loads",
+        "total_kn",
+        "total_t"
+      ]
+    },
+    "LoadNature": {
+      "description": "How long the loads of a case act.",
+      "oneOf": [
+        {
+          "description": "All the time: the weight.",
+          "type": "string",
+          "const": "permanent"
+        },
+        {
+          "description": "For a short time, with a part that acts long (`long_share`).",
+          "type": "string",
+          "const": "short"
+        }
+      ]
+    },
+    "LoadPer": {
+      "description": "What a number of a load is counted by.",
+      "oneOf": [
+        {
+          "description": "A square metre of the plan.",
+          "type": "string",
+          "const": "plan"
+        },
+        {
+          "description": "A square metre of the slope of a roof.",
+          "type": "string",
+          "const": "slope"
+        },
+        {
+          "description": "A square metre of the face of a wall.",
+          "type": "string",
+          "const": "face"
+        },
+        {
+          "description": "A cubic metre.",
+          "type": "string",
+          "const": "volume"
+        }
+      ]
+    },
+    "LoadValue": {
+      "description": "One number the loads of a case are made with.",
+      "type": "object",
+      "properties": {
+        "of": {
+          "description": "What it is of: kinds of rooms, or an element by its id (a type of wall, a roof, a\nmaterial).",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "per": {
+          "$ref": "#/$defs/LoadPer"
+        },
+        "source": {
+          "description": "The document and its clause, or the file of the program.",
+          "type": "string"
+        },
+        "text": {
+          "description": "What it is made of, in the language of the project.",
+          "type": "string"
+        },
+        "value": {
+          "description": "kPa, or kN/m3 of a volume.",
+          "$ref": "#/$defs/Real"
+        },
+        "what": {
+          "$ref": "#/$defs/LoadWhat"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "what",
+        "of",
+        "value",
+        "per",
+        "text",
+        "source"
+      ]
+    },
+    "LoadWhat": {
+      "description": "What a load is.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "ceiling",
+            "snow"
+          ]
+        },
+        {
+          "description": "The concrete of the frame.",
+          "type": "string",
+          "const": "frame"
+        },
+        {
+          "description": "The covering of a floor with what it lies on.",
+          "type": "string",
+          "const": "floor"
+        },
+        {
+          "description": "A wall with its doors and windows.",
+          "type": "string",
+          "const": "wall"
+        },
+        {
+          "description": "The flights and landings of a stair.",
+          "type": "string",
+          "const": "stair"
+        },
+        {
+          "description": "The soil on a pile cap.",
+          "type": "string",
+          "const": "soil"
+        },
+        {
+          "description": "The covering of a roof, its insulation, rafters and ceiling.",
+          "type": "string",
+          "const": "roof"
+        },
+        {
+          "description": "People and furniture.",
+          "type": "string",
+          "const": "people"
+        },
+        {
+          "description": "Those who mend the roof.",
+          "type": "string",
+          "const": "repair"
+        }
       ]
     },
     "Loads": {
-      "description": "Load cases; the loads themselves arrive with the load builder.",
+      "description": "The loads the house is analysed under, by cases (`loads.build`, schema 1.9, PR 4.3):\nwhat lies on each part of the frame and how much, not forces at nodes - the solver\nmakes those.",
       "type": "object",
       "properties": {
+        "at_foot": {
+          "description": "What each column brings to the foundation, all cases together, tonnes: the same\nlevers, no factors.",
+          "type": "object",
+          "additionalProperties": false,
+          "patternProperties": {
+            "^col-[1-9][0-9]*$": {
+              "$ref": "#/$defs/Real"
+            }
+          }
+        },
         "built_from": {
           "description": "`content_hash` of the blocks and the norm package the loads were built from.",
           "anyOf": [
@@ -1746,6 +2185,34 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/LoadCase"
+          }
+        },
+        "heaviest": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Heaviest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "house_t": {
+          "description": "The mass of the house itself, without people, furniture and snow, tonnes.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Real"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "house_t_if": {
+          "description": "The same were its walls built of each of these.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/Real"
           }
         }
       },
@@ -1766,6 +2233,10 @@
         "norms": {
           "$ref": "#/$defs/Sha256Hex"
         },
+        "site": {
+          "description": "The snow and the ground level of the site ([`crate::site_loads_hash`]).",
+          "$ref": "#/$defs/Sha256Hex"
+        },
         "struct": {
           "$ref": "#/$defs/Sha256Hex"
         }
@@ -1775,12 +2246,33 @@
         "struct",
         "arch",
         "lib",
+        "site",
         "norms"
       ]
     },
     "LvlId": {
       "type": "string",
       "pattern": "^lvl-[1-9][0-9]*$"
+    },
+    "Masonry": {
+      "description": "What the walls of the house are built of: their weight is a third of the load on the\nfoundation.",
+      "oneOf": [
+        {
+          "description": "Blocks of aerated concrete.",
+          "type": "string",
+          "const": "aac"
+        },
+        {
+          "description": "Hollow blocks of concrete or clay.",
+          "type": "string",
+          "const": "hollow_block"
+        },
+        {
+          "description": "Solid brick.",
+          "type": "string",
+          "const": "brick"
+        }
+      ]
     },
     "MatId": {
       "type": "string",
@@ -2167,6 +2659,17 @@
       "description": "A driven pile: head point, length, section, its cap, its column (`null` for a pile\nunder a wall), the borehole it was designed by and the spring stiffnesses of its head.",
       "type": "object",
       "properties": {
+        "allow_kn": {
+          "description": "What it may carry, kN: the least of its limits with their margins, against the sum\nof the loads without factors (schema 1.9). None where nobody has reckoned it.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Real"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "borehole": {
           "$ref": "#/$defs/BhId"
         },
@@ -2902,6 +3405,17 @@
             }
           ]
         },
+        "snow": {
+          "description": "The snow of the place (schema 1.9, PR 4.3); without it the country answers, and\nwhere that cannot either the loads ask for it.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Fact_of_Snow"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "utm_origin": {
           "description": "The first vertex of the plot rounded to a whole UTM metre: the project origin.",
           "anyOf": [
@@ -2983,6 +3497,30 @@
     "SlbId": {
       "type": "string",
       "pattern": "^slb-[1-9][0-9]*$"
+    },
+    "Snow": {
+      "description": "The snow a house has to bear.",
+      "type": "object",
+      "properties": {
+        "ground_kpa": {
+          "description": "The characteristic weight of snow on the ground, kPa; 0 where none falls.",
+          "$ref": "#/$defs/Real"
+        },
+        "region": {
+          "description": "The snow region of the norm package the weight was taken from.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "ground_kpa"
+      ]
     },
     "SoilKind": {
       "description": "The kind of soil of a layer.",
@@ -3414,6 +3952,17 @@
         },
         "levels": {
           "$ref": "#/$defs/Sha256Hex"
+        },
+        "site": {
+          "description": "The snow and the ground level of the site ([`crate::site_loads_hash`], schema 1.9).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sha256Hex"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "additionalProperties": false,

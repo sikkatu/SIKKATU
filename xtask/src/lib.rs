@@ -8,6 +8,7 @@ pub mod chat;
 pub mod geology;
 pub mod ifc_golden;
 pub mod layering;
+pub mod loads;
 pub mod pile;
 pub mod plan;
 pub mod refs;

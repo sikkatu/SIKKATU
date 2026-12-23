@@ -60,6 +60,8 @@ cargo xtask plan-golden
 cargo xtask chat-golden
 cargo xtask sketch-golden
 cargo xtask geology-golden
+cargo xtask struct-golden
+cargo xtask loads-golden
 cargo xtask pile-check
 cargo xtask refs-check --pr N.M
 ```

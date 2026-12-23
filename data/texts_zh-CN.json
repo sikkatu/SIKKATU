@@ -360,7 +360,11 @@
         "L 形平面的风荷载体型系数：取外接矩形",
         "屋面的风吸力和上浮力：未设计屋顶结构",
         "构件的扭转",
-        "节点、承台和楼板的三维验算"
+        "节点、承台和楼板的三维验算",
+        "风和地震：荷载中目前还没有这些工况",
+        "人和家具隔跨布置的不利部分加载：目前只按所有楼面同时满布计算",
+        "按 SP 20 附录 B 各图式的积雪堆积：在较高部分墙边的积雪取值已偏安全",
+        "模型中没有的重物：水箱、太阳能板、泳池或保险柜"
       ],
       "mep": [
         "送风系统的风管和空气处理机组",
@@ -392,6 +396,50 @@
     "less_raft": "采用桩筏基础：需要 {raft} m³ 混凝土，独立桩承台连同一层地面则需要 {caps} m³。",
     "only_caps": "采用柱下独立桩承台，承台之间用基础梁连接：目录中的桩在这里承受不了筏板。"
   },
+  "loads": {
+    "cases": {
+      "lc-1": "框架和基础",
+      "lc-2": "楼面、墙体、楼梯",
+      "lc-3": "屋面",
+      "lc-4": "人和家具",
+      "lc-5": "屋面检修"
+    },
+    "snow_case": "屋面积雪",
+    "layers": {
+      "tile": "瓷砖",
+      "screed": "找平层",
+      "falls": "找坡层",
+      "waterproofing": "防水层",
+      "gypsum": "石膏板",
+      "ceiling_frame": "吊顶龙骨",
+      "lamps": "灯具和线路",
+      "opening": "门窗",
+      "membrane": "卷材防水",
+      "insulation": "保温层",
+      "sheet": "金属板",
+      "rafters": "椽子和挂瓦条",
+      "concrete_tile": "混凝土瓦",
+      "steps": "踏步瓷砖及砂浆",
+      "plaster": "抹灰",
+      "railing": "栏杆"
+    },
+    "layer_mm": "{name} {mm} 毫米",
+    "concrete": "钢筋混凝土 {grade}，{density} 千克/立方米",
+    "wall": "{grade}，厚 {mm} 毫米，含抹灰 {density} 千克/立方米",
+    "wall_bare": "{grade}，厚 {mm} 毫米，{density} 千克/立方米",
+    "stair": "混凝土梯段和平台，{layers}",
+    "soil": "承台上的夯实回填土",
+    "people": "人和家具",
+    "repair": "屋面上带工具的检修人员",
+    "snow": "地面积雪",
+    "snow_region": "地面积雪，雪压分区 {region}",
+    "snow_wall": "高低屋面墙边的积雪，偏安全取值",
+    "snow_uneven": "双坡屋面的不均匀积雪，偏安全取值",
+    "own_data": "项目数据",
+    "own_assumption": "Sikkatu 的假设，由工程师核对"
+  },
+  "load_names": {"frame": "框架和基础", "floor": "楼面", "ceiling": "吊顶", "wall": "墙体和门窗", "stair": "楼梯", "soil": "承台上的土", "roof": "屋面", "people": "人和家具", "repair": "屋面检修", "snow": "积雪"},
+  "masonry": {"aac": "加气混凝土砌块", "hollow_block": "空心砌块", "brick": "实心砖"},
   "struct_check": {
     "column": "柱 {id}",
     "beam": "梁 {id}",
@@ -403,11 +451,16 @@
     "on_piles": "，支承在桩 {ids} 上",
     "spacing": "轴线间距 {gap} mm，至少应为 {min} mm",
     "stale": "框架是在以下内容改动之前生成的：{blocks}；请调用 struct.derive",
+    "stale_loads": "荷载是在以下内容改动之前生成的：{blocks}；请调用 loads.build",
     "blocks": {
       "arch": "建筑部分",
       "grid": "轴网",
       "levels": "楼层",
-      "geology": "钻孔"
+      "geology": "钻孔",
+      "site": "场地的积雪和地面标高",
+      "struct": "框架",
+      "lib": "材料和墙体类型",
+      "norms": "规范包"
     }
   }
 }

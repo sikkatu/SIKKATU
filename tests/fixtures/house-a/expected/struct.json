@@ -2,18 +2,18 @@
   "what": "the frame and the piles of the plan of house-a with its report and its local files, worked out apart from the program",
   "foundation": {"kind": "pile_caps", "rule": 5, "caps_m3": 19.016},
   "columns": [
-    {"node": "grd-1/grd-5", "bottom_z_mm": -500, "top_z_mm": 6200, "section_mm": [300, 300], "load_kn": 75.5, "piles": 2, "borehole": "bh-1"},
-    {"node": "grd-2/grd-5", "bottom_z_mm": -500, "top_z_mm": 6200, "section_mm": [300, 300], "load_kn": 114.5, "piles": 2, "borehole": "bh-1"},
-    {"node": "grd-3/grd-5", "bottom_z_mm": -500, "top_z_mm": 6200, "section_mm": [300, 300], "load_kn": 114.5, "piles": 3, "borehole": "bh-2"},
-    {"node": "grd-4/grd-5", "bottom_z_mm": -500, "top_z_mm": 6200, "section_mm": [300, 300], "load_kn": 75.5, "piles": 2, "borehole": "bh-2"},
-    {"node": "grd-1/grd-6", "bottom_z_mm": -500, "top_z_mm": 6200, "section_mm": [300, 300], "load_kn": 110.5, "piles": 2, "borehole": "bh-1"},
-    {"node": "grd-2/grd-6", "bottom_z_mm": -500, "top_z_mm": 6200, "section_mm": [300, 300], "load_kn": 153.8, "piles": 3, "borehole": "bh-3"},
-    {"node": "grd-3/grd-6", "bottom_z_mm": -500, "top_z_mm": 6200, "section_mm": [300, 300], "load_kn": 156.1, "piles": 4, "borehole": "bh-2"},
-    {"node": "grd-4/grd-6", "bottom_z_mm": -500, "top_z_mm": 6200, "section_mm": [300, 300], "load_kn": 114.5, "piles": 3, "borehole": "bh-2"},
-    {"node": "grd-1/grd-7", "bottom_z_mm": -500, "top_z_mm": 6200, "section_mm": [300, 300], "load_kn": 76.3, "piles": 2, "borehole": "bh-3"},
-    {"node": "grd-2/grd-7", "bottom_z_mm": -500, "top_z_mm": 6200, "section_mm": [300, 300], "load_kn": 117.9, "piles": 2, "borehole": "bh-3"},
-    {"node": "grd-3/grd-7", "bottom_z_mm": -500, "top_z_mm": 6200, "section_mm": [300, 300], "load_kn": 118.3, "piles": 2, "borehole": "bh-3"},
-    {"node": "grd-4/grd-7", "bottom_z_mm": -500, "top_z_mm": 6200, "section_mm": [300, 300], "load_kn": 78.4, "piles": 2, "borehole": "bh-2"}
+    {"node": "grd-1/grd-5", "bottom_z_mm": -500, "top_z_mm": 6200, "section_mm": [300, 300], "load_kn": 76.5, "piles": 2, "borehole": "bh-1"},
+    {"node": "grd-2/grd-5", "bottom_z_mm": -500, "top_z_mm": 6200, "section_mm": [300, 300], "load_kn": 116.3, "piles": 2, "borehole": "bh-1"},
+    {"node": "grd-3/grd-5", "bottom_z_mm": -500, "top_z_mm": 6200, "section_mm": [300, 300], "load_kn": 116.3, "piles": 3, "borehole": "bh-2"},
+    {"node": "grd-4/grd-5", "bottom_z_mm": -500, "top_z_mm": 6200, "section_mm": [300, 300], "load_kn": 76.5, "piles": 2, "borehole": "bh-2"},
+    {"node": "grd-1/grd-6", "bottom_z_mm": -500, "top_z_mm": 6200, "section_mm": [300, 300], "load_kn": 111.3, "piles": 2, "borehole": "bh-1"},
+    {"node": "grd-2/grd-6", "bottom_z_mm": -500, "top_z_mm": 6200, "section_mm": [300, 300], "load_kn": 159.0, "piles": 3, "borehole": "bh-3"},
+    {"node": "grd-3/grd-6", "bottom_z_mm": -500, "top_z_mm": 6200, "section_mm": [300, 300], "load_kn": 162.3, "piles": 4, "borehole": "bh-2"},
+    {"node": "grd-4/grd-6", "bottom_z_mm": -500, "top_z_mm": 6200, "section_mm": [300, 300], "load_kn": 115.4, "piles": 3, "borehole": "bh-2"},
+    {"node": "grd-1/grd-7", "bottom_z_mm": -500, "top_z_mm": 6200, "section_mm": [300, 300], "load_kn": 77.0, "piles": 2, "borehole": "bh-3"},
+    {"node": "grd-2/grd-7", "bottom_z_mm": -500, "top_z_mm": 6200, "section_mm": [300, 300], "load_kn": 124.5, "piles": 2, "borehole": "bh-3"},
+    {"node": "grd-3/grd-7", "bottom_z_mm": -500, "top_z_mm": 6200, "section_mm": [300, 300], "load_kn": 125.5, "piles": 2, "borehole": "bh-3"},
+    {"node": "grd-4/grd-7", "bottom_z_mm": -500, "top_z_mm": 6200, "section_mm": [300, 300], "load_kn": 78.9, "piles": 2, "borehole": "bh-2"}
   ],
   "beams": [
     {"kind": "floor", "level": "lvl-2", "a": "grd-1/grd-5", "b": "grd-2/grd-5", "section_mm": [200, 300]},
@@ -84,9 +84,9 @@
     "side_mm": 220,
     "head_z_mm": -1050,
     "zones": {
-      "bh-1": {"length_mm": 6750, "allow_kn": 82.1, "by": "soil"},
+      "bh-1": {"length_mm": 6750, "allow_kn": 81.8, "by": "soil"},
       "bh-2": {"length_mm": 5250, "allow_kn": 57.3, "by": "report"},
-      "bh-3": {"length_mm": 6750, "allow_kn": 82.1, "by": "soil"}
+      "bh-3": {"length_mm": 6750, "allow_kn": 81.8, "by": "soil"}
     }
   }
 }

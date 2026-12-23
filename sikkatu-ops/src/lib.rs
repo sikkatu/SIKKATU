@@ -15,6 +15,7 @@ pub mod gates;
 pub mod inputs;
 pub mod journal;
 pub mod llm;
+pub mod loads;
 pub mod lock;
 pub mod ops;
 pub mod plan;

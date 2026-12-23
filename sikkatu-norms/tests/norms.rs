@@ -6,7 +6,7 @@
 use std::fs;
 
 use serde_json::Value;
-use sikkatu_model::{from_json_str, BhId, Geology, PileInstall, Project};
+use sikkatu_model::{from_json_str, BhId, Geology, PileInstall, Project, RoofKind};
 use sikkatu_norms::ground::{Density, Ground, Row};
 use sikkatu_norms::pile::{allowed, Limit, PileSpec};
 use sikkatu_norms::report::{capacity, tips, PileShape};
@@ -56,6 +56,34 @@ fn combinations_hand_case() {
     // Without a load on the roof: the weight, then the floors, long and full.
     let four = &p.load_cases()[..4];
     assert_eq!(p.combinations(four).len(), 6);
+}
+
+/// Snow by hand. Region III: 1.5 kPa on the ground; all of it lies on a shed roof of 12
+/// degrees, half of it at 45, none at 60; a gable roof bears a quarter more. At a wall 3 m
+/// high it may be 3 x 200 x 9.81 / 1000 = 5.886 kPa, less than four times 1.5; at one of
+/// 0.5 m no more than on the ground; at one of 4 m four times 1.5. Its factor is 1.4 and
+/// half of it acts long: 1.4 x 0.5 = 0.7, as the second long load 0.665.
+#[test]
+fn snow_hand_case() {
+    let p = package("sp-ru").unwrap();
+    let regions = &p.snow_regions().ground_kpa;
+    assert_eq!((regions.len(), regions[2], regions[7]), (8, 1.5, 4.0));
+    let on = |kind, deg| p.snow_on_roof(1.5, kind, deg);
+    assert_eq!(on(RoofKind::Shed, 12.0), 1.5);
+    assert_eq!(on(RoofKind::Shed, 45.0), 0.75);
+    assert_eq!(on(RoofKind::Shed, 60.0), 0.0);
+    assert_eq!(on(RoofKind::Gable, 25.0), 1.875);
+    assert!((p.snow_at_wall(1.5, 3000) - 5.886).abs() < 1e-9);
+    assert_eq!(p.snow_at_wall(1.5, 500), 1.5);
+    assert_eq!(p.snow_at_wall(1.5, 4000), 6.0);
+    let mut cases = p.load_cases().to_vec();
+    cases[4] = p.snow_case().clone();
+    let all = p.combinations(&cases);
+    let of = |i: usize| all[i].terms.iter().find(|t| t.0.as_str() == "lc-5");
+    // The weight alone; then the long loads: floors, snow, floors first, snow first.
+    let long: Vec<Option<f64>> = (0..5).map(|i| of(i).map(|t| t.1)).collect();
+    assert_eq!(long, [None, None, Some(0.7), Some(0.665), Some(0.7)]);
+    assert_eq!(all.len(), 18);
 }
 
 #[test]
