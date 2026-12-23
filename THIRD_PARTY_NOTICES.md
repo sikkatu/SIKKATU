@@ -42,3 +42,6 @@ with its feature `rendering`, which draws a scanned page with `tiny-skia` (BSD-3
 and finds the fonts of the system with `fontdb` (MIT). Every crate of its tree has a
 licence of the allow-list (some under one branch of a choice, such as MIT of
 "Unlicense OR MIT"); none of them is C code to build.
+
+Since PR 6.7 `sikkatu-api` reads HTTP requests with `httparse` 1.10 (MIT OR Apache-2.0),
+which `ureq` had brought before.

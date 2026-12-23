@@ -1,16 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! The `sikkatu` binary: short commands from the registry, `@FILE` and `@@`, who makes a
-//! call, the confirmation in the terminal, and the same reply through `dispatch` and
-//! through the command line.
+//! call, the confirmation in the terminal, and the same reply through `dispatch`, through
+//! the command line and through the server that `sikkatu serve` starts.
 //!
 //! Calls run with stdin from `/dev/null` and stdout into a pipe, so they are the agent's.
 //! A terminal is given by `script` (util-linux), which runs the command in a
 //! pseudo-terminal.
 
 use std::fs;
-use std::io::Write;
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::TcpStream;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
+use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 use sikkatu_cli::{flags_of, op_help, short_command};
@@ -364,6 +366,15 @@ fn confirmation_phrase_from_the_terminal() {
 
 // ------------------------------------------------------------------ the same reply
 
+/// A `Reply` as its bytes came, but for the time it took: `timing_ms`, its last field.
+fn timeless(reply: &str) -> String {
+    let reply = reply.trim_end();
+    match reply.split_once(",\"timing_ms\":") {
+        Some((before, _)) => format!("{before}}}"),
+        None => reply.to_string(),
+    }
+}
+
 #[test]
 fn same_reply_all_channels() {
     let d = tempfile::tempdir().unwrap();
@@ -376,23 +387,27 @@ fn same_reply_all_channels() {
         ("model.list", json!({"kind": "wal", "limit": 5}), None),
         ("ops.verify", json!({}), None),
         ("ops.log", json!({"limit": 500}), None),
+        ("ops.log", json!({}), None),
+        ("verify.all", json!({}), None),
+        ("sketch.remove", json!({"room": "none"}), None),
         ("project.delete", json!({}), Some("gone")),
         ("no.such", json!({}), None),
     ];
-    // Without a terminal both are the agent's on the command line.
+    let server = Serving::start(d.path(), "127.0.0.1:0");
+    // Without a terminal both are the agent's on the command line, as all are through the
+    // server.
     let env = Env::new(Actor::Agent, Channel::Cli);
     for (i, (op, args, reason)) in calls.iter().enumerate() {
-        let (a, b) = (
-            d.path().join(format!("a{i}")),
-            d.path().join(format!("b{i}")),
-        );
-        copy_dir(&template, &a);
-        copy_dir(&template, &b);
-        let mut c = Call::new(op);
-        c.args = args.clone();
-        c.project = Some(path(&a).to_string());
-        c.reason = reason.map(str::to_string);
-        let mut direct: Value = serde_json::from_str(&dispatch(&c, &env).to_json()).unwrap();
+        let [a, b, c] = ["a", "b", "c"].map(|n| d.path().join(format!("{n}{i}")));
+        for copy in [&a, &b, &c] {
+            copy_dir(&template, copy);
+        }
+        let mut call = Call::new(op);
+        call.args = args.clone();
+        call.project = Some(path(&a).to_string());
+        call.reason = reason.map(str::to_string);
+        let direct = dispatch(&call, &env);
+
         let args_text = args.to_string();
         let mut cli = vec![
             "call",
@@ -407,19 +422,187 @@ fn same_reply_all_channels() {
             cli.extend(["--reason", r]);
         }
         let (code, out) = run(&cli, &[], None);
-        let mut through_cli = reply(&out);
-        for r in [&mut direct, &mut through_cli] {
-            r.as_object_mut().unwrap().remove("timing_ms");
-        }
-        assert_eq!(through_cli, direct, "{op}");
-        let expected = if direct["ok"] == true {
-            0
-        } else {
-            CallCode::parse(direct["error"]["code"].as_str().unwrap())
-                .unwrap()
-                .exit_code()
+        assert_eq!(timeless(&out), timeless(&direct.to_json()), "{op}");
+        assert_eq!(code, direct.exit_code(), "{op}");
+
+        call.project = Some(format!("c{i}"));
+        let body = serde_json::to_string(&call).unwrap();
+        let (status, out) = server.post("/call", &body);
+        assert_eq!(timeless(&out), timeless(&direct.to_json()), "{op}");
+        assert_eq!(status, direct.http_status(), "{op}");
+        // The journals tell the same, but for the way the call came.
+        let kept = |p: &Path| {
+            let last = lines(p).pop().unwrap();
+            (last.op, last.args, last.actor, last.result, last.after)
         };
-        assert_eq!(code, expected, "{op}");
+        assert_eq!((kept(&a), kept(&a)), (kept(&b), kept(&c)), "{op}");
+    }
+}
+
+// ------------------------------------------------------------------ the server
+
+/// `sikkatu serve` with a token of its own, until it is dropped.
+struct Serving {
+    child: Child,
+    /// Where it said it answers.
+    at: String,
+    token: String,
+    /// The line it said it with, and where its log goes.
+    ready: String,
+    log: PathBuf,
+}
+
+impl Serving {
+    /// A server of the projects in `dir`, listening at `address`.
+    fn start(dir: &Path, address: &str) -> Serving {
+        let log = fs::File::create(dir.join("the.log")).unwrap();
+        Serving::with_log(dir, address, log.into())
+    }
+
+    fn with_log(dir: &Path, address: &str, log: Stdio) -> Serving {
+        let file = dir.join("the.token");
+        if !file.exists() {
+            assert_eq!(run(&["token", "new", path(&file)], &[], None).0, 0);
+        }
+        let mut child = Command::new(bin())
+            .args(["serve", "--http", address, "--token-file", path(&file)])
+            .args(["--projects-dir", path(dir)])
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(log)
+            .spawn()
+            .unwrap();
+        let mut ready = String::new();
+        BufReader::new(child.stdout.take().unwrap())
+            .read_line(&mut ready)
+            .unwrap();
+        let (_, rest) = ready.split_once("http://").unwrap();
+        Serving {
+            child,
+            at: rest.split(". ").next().unwrap().to_string(),
+            token: fs::read_to_string(&file).unwrap().trim().to_string(),
+            ready,
+            log: dir.join("the.log"),
+        }
+    }
+
+    /// The status and the body of the answer to a `POST` of `body`.
+    fn post(&self, to: &str, body: &str) -> (u16, String) {
+        let mut c = TcpStream::connect(&self.at).unwrap();
+        write!(
+            c,
+            "POST {to} HTTP/1.1\r\nHost: {}\r\nAuthorization: Bearer {}\r\nContent-Length: {}\r\n\r\n{body}",
+            self.at,
+            self.token,
+            body.len()
+        )
+        .unwrap();
+        let mut all = String::new();
+        c.read_to_string(&mut all).unwrap();
+        let (head, body) = all.split_once("\r\n\r\n").unwrap();
+        let status = head.split(' ').nth(1).unwrap().parse().unwrap();
+        (status, body.to_string())
+    }
+}
+
+impl Drop for Serving {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+#[test]
+fn serve_starts_only_where_it_may() {
+    let d = tempfile::tempdir().unwrap();
+    let token = d.path().join("token");
+    let refused = |more: &[&str]| {
+        let must = ["serve", "--token-file", path(&token), "--projects-dir"];
+        let args = [&must[..], &[path(d.path())], more].concat();
+        let (code, out) = run(&args, &[], None);
+        let v = reply(&out);
+        assert_eq!((code, &v["op"]), (2, &json!("serve")), "{out}");
+        assert_eq!(v["error"]["code"], "bad-request");
+        v["error"]["data"]["reason"].as_str().unwrap().to_string()
+    };
+    assert_eq!(refused(&[]), "token-missing");
+    let (code, out) = run(&["token", "new", path(&token)], &[], None);
+    assert_eq!(code, 0, "{out}");
+    // It tells where the token is and not what it is, and makes no second one there.
+    let secret = fs::read_to_string(&token).unwrap();
+    assert!(out.contains(path(&token)) && !out.contains(secret.trim()));
+    let (code, out) = run(&["token", "new", path(&token)], &[], None);
+    assert_eq!(code, 2, "{out}");
+    assert_eq!(reply(&out)["error"]["data"]["reason"], "token-exists");
+    assert_eq!(fs::read_to_string(&token).unwrap(), secret);
+
+    for address in ["0.0.0.0:0", "192.168.1.2:8790", "[::]:0", "localhost:0"] {
+        assert_eq!(refused(&["--http", address]), "serve-address", "{address}");
+    }
+    let nowhere = d.path().join("none");
+    assert_eq!(
+        refused(&["--projects-dir", path(&nowhere)]),
+        "serve-projects-dir"
+    );
+    assert_eq!(refused(&["--projects-dir", "/proc"]), "cannot-write");
+    assert_eq!(refused(&["--llm", "maybe"]), "llm-invalid");
+    let first = Serving::start(d.path(), "127.0.0.1:0");
+    assert_eq!(refused(&["--http", &first.at]), "serve-taken");
+    let open = std::os::unix::fs::PermissionsExt::from_mode(0o644);
+    fs::set_permissions(&token, open).unwrap();
+    assert_eq!(refused(&[]), "token-mode");
+}
+
+/// What the server prints: where it answers, then a line about every request, the token in
+/// none of them; and how its calls went is told by the trace of their session.
+#[test]
+fn serve_says_what_it_does_and_no_token() {
+    let d = tempfile::tempdir().unwrap();
+    project(&d.path().join("house"));
+    let s = Serving::start(d.path(), "127.0.0.1:0");
+    let dir = path(d.path());
+    let want = cli_text("serve_ready")
+        .replace("{url}", &format!("http://{}", s.at))
+        .replace("{dir}", dir);
+    assert_eq!(s.ready.trim_end(), want);
+    let call = json!({"op": "model.summary", "project": "house"}).to_string();
+    assert_eq!(s.post("/call", &call).0, 200);
+    let told = json!({"op": "model.summary", "project": "house", "reason": s.token});
+    assert_eq!(s.post("/call", &told.to_string()).0, 400);
+    assert_eq!(s.post(&format!("/{}", s.token), "").0, 400);
+    // The log is written beside the calls: its last line comes in a moment.
+    let end = Instant::now() + Duration::from_secs(60);
+    let log = loop {
+        let log = fs::read_to_string(&s.log).unwrap();
+        if log.lines().count() >= 3 || Instant::now() > end {
+            break log;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    };
+    assert_eq!(log.lines().count(), 3, "{log}");
+    assert!(
+        log.contains(" POST /call model.summary house 200 "),
+        "{log}"
+    );
+    assert!(!log.contains(&s.token), "{log}");
+
+    let house = d.path().join("house");
+    let summary = ["trace", "summary", "--session", "http", "--project"];
+    let (code, out) = run(&[&summary[..], &[path(&house)]].concat(), &[], None);
+    assert_eq!(code, 0, "{out}");
+    assert!(out.contains("  model.summary "), "{out}");
+    assert_eq!(lines(&house).last().unwrap().channel, Channel::Http);
+}
+
+/// A program that starts the server and never reads what it says stops no call.
+#[test]
+fn a_log_that_nobody_reads_holds_no_call() {
+    let d = tempfile::tempdir().unwrap();
+    let s = Serving::with_log(d.path(), "127.0.0.1:0", Stdio::piped());
+    let path = format!("/{}", "a".repeat(200));
+    // More lines than the pipe takes and the server keeps.
+    for _ in 0..1500 {
+        assert_eq!(s.post(&path, "").0, 404);
     }
 }
 

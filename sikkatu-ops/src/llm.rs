@@ -23,6 +23,7 @@
 
 use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use schemars::JsonSchema;
@@ -104,6 +105,8 @@ pub struct ModelCalls {
     unreachable: RefCell<Option<String>>,
     /// The trace that hears of the requests (PR 4.7).
     trace: Option<Arc<Tracer>>,
+    /// Set when the caller asks the call to stop (PR 6.7).
+    stop: Option<Arc<AtomicBool>>,
 }
 
 impl ModelCalls {
@@ -123,6 +126,7 @@ impl ModelCalls {
             offline: None,
             unreachable: RefCell::new(None),
             trace: None,
+            stop: None,
         }
     }
 
@@ -130,6 +134,19 @@ impl ModelCalls {
     pub fn traced(mut self, trace: Option<&Arc<Tracer>>) -> ModelCalls {
         self.trace = trace.cloned();
         self
+    }
+
+    /// The same calls that ask nothing more once `stop` is set (PR 6.7).
+    pub fn stopping(mut self, stop: Option<Arc<AtomicBool>>) -> ModelCalls {
+        self.stop = stop;
+        self
+    }
+
+    /// Whether the caller asked the call to stop.
+    pub fn stopped(&self) -> bool {
+        self.stop
+            .as_ref()
+            .is_some_and(|s| s.load(Ordering::Relaxed))
     }
 
     /// Why the profile could not be reached by these calls (`llm-unavailable`), if so.
@@ -221,6 +238,9 @@ impl ModelCalls {
         T: DeserializeOwned + JsonSchema,
     {
         self.ready()?;
+        if self.stopped() {
+            return Err(stopped(op));
+        }
         let mut slot = self.client.borrow_mut();
         if slot.is_none() {
             let clock = self.clock;
@@ -274,6 +294,11 @@ impl Drop for ModelCalls {
             keep_records(&self.root, &left);
         }
     }
+}
+
+/// The refusal of a call of `op` that its caller asked to stop (PR 6.7).
+pub(crate) fn stopped(op: &str) -> CallError {
+    op_failed(op, "stopped", &[])
 }
 
 /// The error of a call of `op` for a fault of the model.
@@ -351,10 +376,37 @@ pub fn call_error(op: &str, e: LlmError) -> CallError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sikkatu_llm::{Nearest, Problem};
+    use sikkatu_llm::{Nearest, Problem, TaskClass};
 
     fn code(e: &CallError) -> &'static str {
         e.code.as_str()
+    }
+
+    #[test]
+    fn a_call_asked_to_stop_asks_the_model_nothing_more() {
+        let stop = Arc::new(AtomicBool::new(false));
+        let calls = ModelCalls::off().stopping(Some(stop.clone()));
+        let ask = || {
+            let req = Request {
+                task: TaskClass::Extract,
+                prompt_id: "brief-parse".into(),
+                prompt_version: 1,
+                system: String::new(),
+                messages: Vec::new(),
+                schema: None,
+                temperature: 0.0,
+                max_tokens: 1,
+            };
+            calls.structured::<Value>("brief.parse", req, &|_| Vec::new())
+        };
+        assert_eq!(code(&ask().unwrap_err()), "llm-off");
+        stop.store(true, Ordering::Relaxed);
+        let e = ask().unwrap_err();
+        assert_eq!(
+            (code(&e), &e.data["reason"]),
+            ("op-failed", &json!("stopped"))
+        );
+        assert!(!ModelCalls::off().stopped());
     }
 
     #[test]

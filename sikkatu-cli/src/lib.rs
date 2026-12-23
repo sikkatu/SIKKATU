@@ -10,6 +10,8 @@
 //! sikkatu verify | export | fork DIR        (verify.all, export.all, project.fork)
 //! sikkatu chat [--project DIR] [--llm MODE] [--input FILE] [--session NAME]
 //! sikkatu trace summary [--project DIR] [--session NAME]
+//! sikkatu serve [--http ADDRESS] --token-file FILE --projects-dir DIR [--llm MODE]
+//! sikkatu token new FILE
 //! ```
 //!
 //! * `chat` is the dialogue of `sikkatu-agent` (PR 3.6): the replies of the user from the
@@ -19,6 +21,10 @@
 //! * `trace summary` adds up the trace of a session (PR 4.7): what was done, how long it took
 //!   and the tokens spent. The calls of the command line go to the session `cli`, those of
 //!   a dialogue to its own. It is no operation: it reads one file and writes no line.
+//!
+//! * `serve` is the HTTP server of `sikkatu-api` (PR 6.7): it says where it answers on stdout
+//!   and writes a line about every request to stderr, until it is stopped. `token new` makes
+//!   the file with its token, which nothing here prints.
 //!
 //! * A short command `GROUP ACTION` is the operation `GROUP.ACTION` (a dash in the action
 //!   is an underscore). Its flags come from the JSON Schema of the arguments: every
@@ -44,6 +50,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Map, Value};
 use sikkatu_agent::chat::{model_code, model_for, replies, Chat, ChatError, ChatSetup};
+use sikkatu_api::{new_token, Server, Settings, Token, ADDRESS};
 use sikkatu_ops::{
     dispatch, op_description, random_uuid, utc_now, Actor, Call, CallCode, CallError, Effect, Env,
     LlmMode, OpDef, Registry, Reply, Terminal,
@@ -313,6 +320,17 @@ pub struct TraceRequest {
     pub session: String,
 }
 
+/// A server to start (PR 6.7).
+#[derive(Clone, Debug, PartialEq)]
+pub struct ServeRequest {
+    /// `--http`: where it listens.
+    pub address: String,
+    pub token_file: String,
+    pub projects: String,
+    /// `--llm`, as given.
+    pub llm: Option<String>,
+}
+
 /// What the command line asks for.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Command {
@@ -320,6 +338,9 @@ pub enum Command {
     Run(Request),
     Chat(ChatRequest),
     Trace(TraceRequest),
+    Serve(ServeRequest),
+    /// The file of a new token.
+    NewToken(String),
 }
 
 /// What parsing reads besides the arguments.
@@ -394,6 +415,12 @@ pub fn parse(
     }
     if first == "trace" {
         return parse_trace(&args[1..], ctx);
+    }
+    if first == "serve" {
+        return parse_serve(&args[1..]);
+    }
+    if first == "token" {
+        return parse_token(&args[1..]);
     }
     // The operation, the rest of the arguments, whether field flags are taken, and the
     // arguments a shortcut gives itself.
@@ -628,6 +655,62 @@ fn parse_chat(rest: &[String], ctx: &mut Context) -> Result<Command, ParseError>
         input,
         session,
     }))
+}
+
+/// The flags of `sikkatu serve` (PR 6.7).
+fn parse_serve(rest: &[String]) -> Result<Command, ParseError> {
+    let mut address = ADDRESS.to_string();
+    let (mut token_file, mut projects, mut llm) = (None, None, None);
+    let mut i = 0;
+    while i < rest.len() {
+        let flag = rest[i].as_str();
+        let value = |i: usize| {
+            rest.get(i + 1)
+                .cloned()
+                .ok_or_else(|| usage("serve", "cli-flag-value", &[("flag", flag.into())]))
+        };
+        match flag {
+            "-h" | "--help" => return Ok(Command::Help(format!("{}\n", text("serve_help", &[])))),
+            "--http" => address = value(i)?,
+            "--token-file" => token_file = Some(value(i)?),
+            "--projects-dir" => projects = Some(value(i)?),
+            "--llm" => llm = Some(value(i)?),
+            _ => return Err(usage("serve", "cli-flag-unknown", &[("flag", flag.into())])),
+        }
+        i += 2;
+    }
+    let need = |given: Option<String>, flag: &str| {
+        given.ok_or_else(|| usage("serve", "cli-flag-missing", &[("flag", flag.into())]))
+    };
+    Ok(Command::Serve(ServeRequest {
+        address,
+        token_file: need(token_file, "--token-file")?,
+        projects: need(projects, "--projects-dir")?,
+        llm,
+    }))
+}
+
+/// `sikkatu token new FILE` (PR 6.7).
+fn parse_token(rest: &[String]) -> Result<Command, ParseError> {
+    let words: Vec<&str> = rest.iter().map(String::as_str).collect();
+    let unknown = |command: String| {
+        let command = [("command", command)];
+        Err(usage("token", "cli-command-unknown", &command))
+    };
+    match words.as_slice() {
+        ["-h" | "--help"] | ["new", "-h" | "--help"] => {
+            Ok(Command::Help(format!("{}\n", text("token_help", &[]))))
+        }
+        ["new", flag, ..] if flag.starts_with('-') => Err(usage(
+            "token",
+            "cli-flag-unknown",
+            &[("flag", (*flag).into())],
+        )),
+        ["new", file] => Ok(Command::NewToken((*file).to_string())),
+        ["new", ..] => Err(usage("token", "cli-token-file", &[])),
+        [] => unknown("token".to_string()),
+        [other, ..] => unknown(format!("token {other}")),
+    }
 }
 
 // ---------------------------------------------------------------- output
@@ -1651,6 +1734,39 @@ pub fn run_chat(c: &ChatRequest) -> i32 {
     0
 }
 
+// ---------------------------------------------------------------- the server
+
+/// How many lines of the log may wait to be written.
+const LOG_LINES: usize = 1000;
+
+/// The server `s` asks for, listening already (PR 6.7).
+fn listen(s: &ServeRequest) -> Result<Server, CallError> {
+    let mut settings = Settings::new(&s.projects, Token::read(Path::new(&s.token_file))?);
+    if let Some(mode) = &s.llm {
+        let mode = LlmMode::parse(mode)
+            .ok_or_else(|| CallError::with_reason(CallCode::BadRequest, "llm-invalid", &[]))?;
+        settings.llm = Some(mode);
+    }
+    // The log is written apart: one that nobody reads (a pipe left by the program that
+    // started the server) fills up and loses lines, and holds no call.
+    let (lines, written) = mpsc::sync_channel::<String>(LOG_LINES);
+    thread::spawn(move || {
+        for line in written {
+            let _ = writeln!(io::stderr(), "{line}");
+        }
+    });
+    settings.log = Box::new(move |line| {
+        let _ = lines.try_send(line.to_string());
+    });
+    Server::bind(&s.address, settings)
+}
+
+fn say(line: &str) {
+    let mut stdout = io::stdout().lock();
+    let _ = writeln!(stdout, "{line}");
+    let _ = stdout.flush();
+}
+
 // ---------------------------------------------------------------- the program
 
 /// Runs the program with `args` (without its name); returns the exit code.
@@ -1670,6 +1786,22 @@ pub fn main_with(args: &[String]) -> i32 {
         }
         Ok(Command::Chat(c)) => return run_chat(&c),
         Ok(Command::Trace(t)) => return run_trace(&t),
+        Ok(Command::Serve(s)) => match listen(&s) {
+            Ok(server) => {
+                let ready = [("url", server.url()), ("dir", s.projects)];
+                let ready = ready.each_ref().map(|(k, v)| (*k, v.as_str()));
+                say(&text("serve_ready", &ready));
+                server.run()
+            }
+            Err(e) => Reply::failure("serve", e),
+        },
+        Ok(Command::NewToken(file)) => match new_token(Path::new(&file)) {
+            Ok(()) => {
+                say(&text("token_done", &[("file", &file)]));
+                return 0;
+            }
+            Err(e) => Reply::failure("token", e),
+        },
         Ok(Command::Run(r)) => {
             project.clone_from(&r.call.project);
             let mut env = Env::cli(r.as_agent);
@@ -1783,6 +1915,51 @@ mod tests {
                 ("trace", &serde_json::json!(reason)),
                 "{args:?}"
             );
+        }
+    }
+
+    #[test]
+    fn serve_and_token_take_their_own_flags() {
+        let of = |address: &str, llm: Option<&str>| {
+            Command::Serve(ServeRequest {
+                address: address.into(),
+                token_file: "t".into(),
+                projects: "p".into(),
+                llm: llm.map(str::to_string),
+            })
+        };
+        let must = ["serve", "--token-file", "t", "--projects-dir", "p"];
+        assert_eq!(parse_args(&must).unwrap(), of("127.0.0.1:8790", None));
+        let more = [&must[..], &["--http", "[::1]:1", "--llm", "off"]].concat();
+        assert_eq!(parse_args(&more).unwrap(), of("[::1]:1", Some("off")));
+        assert_eq!(
+            parse_args(&["token", "new", "t"]).unwrap(),
+            Command::NewToken("t".into())
+        );
+        for (args, key) in [
+            (vec!["serve", "--help"], "serve_help"),
+            (vec!["token", "-h"], "token_help"),
+            (vec!["token", "new", "--help"], "token_help"),
+        ] {
+            let help = Command::Help(format!("{}\n", text(key, &[])));
+            assert_eq!(parse_args(&args).unwrap(), help, "{args:?}");
+        }
+        for (args, reason) in [
+            (vec!["serve"], "cli-flag-missing"),
+            (vec!["serve", "--token-file", "t"], "cli-flag-missing"),
+            (vec!["serve", "--projects-dir", "p"], "cli-flag-missing"),
+            (vec!["serve", "--http"], "cli-flag-value"),
+            (vec!["serve", "--project", "p"], "cli-flag-unknown"),
+            (vec!["token"], "cli-command-unknown"),
+            (vec!["token", "show"], "cli-command-unknown"),
+            (vec!["token", "new"], "cli-token-file"),
+            (vec!["token", "new", "a", "b"], "cli-token-file"),
+            (vec!["token", "new", "--force"], "cli-flag-unknown"),
+        ] {
+            let (op, e) = parse_args(&args).unwrap_err();
+            assert_eq!((op.as_str(), e.code), (args[0], CallCode::BadRequest));
+            assert_eq!(e.data["reason"], reason, "{args:?}");
+            assert!(!e.message.contains('{'), "{}", e.message);
         }
     }
 

@@ -128,6 +128,25 @@ pub fn lock_new_project(dir: &Path) -> Result<Held, CallError> {
     lock_dir(dir, LockMode::Exclusive)
 }
 
+/// Whether projects may live in `dir`: a file can be made there and locked (PR 6.7). A server
+/// asks before it takes calls, so that a directory of projects on the shared storage of
+/// Android is refused at once and not with the first call.
+pub fn locks_work(dir: &Path) -> Result<(), CallError> {
+    let path = dir.join(format!(".lock-{}", std::process::id()));
+    let failed = |e: io::Error| {
+        let params = [
+            ("path", dir.display().to_string()),
+            ("detail", e.to_string()),
+        ];
+        CallError::with_reason(CallCode::BadRequest, "cannot-write", &params)
+    };
+    let held = File::create(&path)
+        .map_err(failed)
+        .and_then(|f| lock_file(f, LockMode::Exclusive, Duration::ZERO));
+    let _ = std::fs::remove_file(&path);
+    held.map(|_| ())
+}
+
 fn lock_dir(dir: &Path, mode: LockMode) -> Result<Held, CallError> {
     let file = OpenOptions::new()
         .read(true)
@@ -172,9 +191,16 @@ mod tests {
         let d = project_dir();
         FAKE_LOCK_ERROR.with(|c| c.set(Some(io::ErrorKind::Unsupported)));
         let e = lock_project(d.path(), LockMode::Shared).unwrap_err();
+        let all = locks_work(d.path()).unwrap_err();
         FAKE_LOCK_ERROR.with(|c| c.set(None));
+        assert_eq!(all, e);
         assert_eq!(e.code, CallCode::BadRequest);
         assert_eq!(e.data["reason"], "lock-unsupported");
+        locks_work(d.path()).unwrap();
+        let e = locks_work(&d.path().join("none")).unwrap_err();
+        assert_eq!(e.data["reason"], "cannot-write");
+        let left = std::fs::read_dir(d.path()).unwrap();
+        assert_eq!(left.count(), 2, "project.json and .lock, nothing more");
         assert!(unsupported(&io::Error::from_raw_os_error(38)));
     }
 

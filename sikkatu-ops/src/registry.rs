@@ -129,6 +129,12 @@ impl OpCtx<'_> {
     pub fn touches_files(&self) -> bool {
         !self.dry_run && !self.replay
     }
+
+    /// Whether the caller asked the operation to stop (PR 6.7): one that works long by
+    /// itself looks here between its steps.
+    pub fn stopped(&self) -> bool {
+        self.llm.stopped()
+    }
 }
 
 /// Rewrites checked arguments with the project directory at hand (`OpDef::prepare`).

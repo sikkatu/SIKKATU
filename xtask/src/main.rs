@@ -3,7 +3,7 @@
 //! `cargo xtask --help` lists the commands; each one is a module of the
 //! `xtask` library (`schema`, `tablet`, `refs`, `verify_golden`, `ifc_golden`,
 //! `cad_record`, `brief`, `plan`, `sketch`, `chat`, `geology`, `pile`, `structure`,
-//! `loads`, `trace`).
+//! `loads`, `trace`, `smoke`).
 
 fn main() {
     let code = run(std::env::args().skip(1).collect());
@@ -37,6 +37,7 @@ fn run(args: Vec<String>) -> i32 {
         Some("loads-golden") => xtask::loads::run(&rest),
         Some("solve-golden") => xtask::solve::run(&rest),
         Some("trace-golden") => xtask::trace::run(&rest),
+        Some("http-smoke") => xtask::smoke::run(&rest),
         Some(other) => {
             eprintln!("xtask: unknown command {other:?}");
             print_help();
@@ -97,5 +98,8 @@ fn print_help() {
     println!("  solve-golden [--update]  the analysis of the samples against tests/solve/");
     println!(
         "  trace-golden [--update]  the summary of the trace of tests/trace/ against expected.txt"
+    );
+    println!(
+        "  http-smoke --url URL --token-file FILE [--call JSON]\n                           a running sikkatu serve asked by another HTTP client"
     );
 }

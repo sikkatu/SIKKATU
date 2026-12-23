@@ -10,6 +10,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::time::Duration;
 
 use serde_json::{json, Value};
 use sikkatu_model::{
@@ -535,7 +538,7 @@ mod gates {
 
 /// The table of call codes: HTTP status, CLI exit code and the phase from which a code
 /// is given out (the phase of the operation or check that gives it).
-const CODES: [(&str, u16, i32, u32); 23] = [
+const CODES: [(&str, u16, i32, u32); 24] = [
     ("bad-request", 400, 2, 2),
     ("unauthorized", 401, 2, 6),
     ("body-too-large", 413, 2, 6),
@@ -551,6 +554,7 @@ const CODES: [(&str, u16, i32, u32); 23] = [
     ("checks-blocked", 409, 4, 2),
     ("element-locked", 409, 4, 7),
     ("summary-stale", 409, 4, 3),
+    ("model-changed", 409, 4, 2),
     ("llm-off", 409, 5, 3),
     ("llm-replay-miss", 409, 5, 3),
     ("llm-budget-exhausted", 429, 5, 4),
@@ -644,6 +648,9 @@ fn every_call_code_has_mapping() {
         ),
         "op-failed",
     );
+    let mut c = with_reason(call("project.restore", json!({"seq": 1}), &p), "back");
+    c.model_hash = Some(sikkatu_ops::zero_hash());
+    see(dispatch(&c, &user()), "model-changed");
 
     // A snapshot whose model has an error the project has not: the restore rolls back.
     let mut broken = serde_json::to_value(house_a()).unwrap();
@@ -849,6 +856,118 @@ fn every_call_code_has_mapping() {
             assert!(seen.contains(name), "no call here gives {name}");
         }
     }
+}
+
+// ------------------------------------------------------------------ the model the caller has in mind, a stop
+
+#[test]
+fn a_change_goes_to_the_model_the_caller_has_in_mind() {
+    let d = tempfile::tempdir().unwrap();
+    let dir = d.path().join("p");
+    new_empty(&dir);
+    let reg = probe_registry();
+    let level = |seen: Option<&sikkatu_model::Sha256Hex>| {
+        let mut c = with_reason(call("probe.level", json!({}), &dir), "one more");
+        c.model_hash = seen.cloned();
+        c
+    };
+    let r = dispatch(&call("model.summary", json!({}), &dir), &agent());
+    let first = r.model_hash.unwrap();
+    let r = dispatch_with(&reg, &level(Some(&first)), &user());
+    assert!(r.ok, "{}", r.to_json());
+    let second = r.model_hash.unwrap();
+    assert_ne!(first, second);
+
+    // The answer was lost and the call is sent again: it does not go through twice. The
+    // refusal has its line, and says which model there is now.
+    let before = fs::read(dir.join("project.json")).unwrap();
+    let r = dispatch_with(&reg, &level(Some(&first)), &user());
+    assert_eq!((code(&r), r.exit_code()), ("model-changed", 4));
+    let last = lines(&dir).pop().unwrap();
+    assert_eq!(
+        (r.seq, last.result.as_str()),
+        (Some(last.seq), "model-changed")
+    );
+    assert_eq!(r.error.unwrap().data["model_hash"], second.as_str());
+    assert_eq!(fs::read(dir.join("project.json")).unwrap(), before);
+    // A dry run says the same and leaves no line.
+    let mut dry = level(Some(&first));
+    dry.dry_run = true;
+    let r = dispatch_with(&reg, &dry, &user());
+    assert_eq!((code(&r), r.seq), ("model-changed", None));
+    // A read answers with the model there is, and a call that names no model goes through.
+    let mut read = call("model.summary", json!({}), &dir);
+    read.model_hash = Some(first);
+    let r = dispatch(&read, &agent());
+    assert!(r.ok, "{}", r.to_json());
+    assert_eq!(r.model_hash, Some(second));
+    assert!(dispatch_with(&reg, &level(None), &user()).ok);
+}
+
+/// Draws a level and then works until it is asked to stop; that it has begun is said by the
+/// file `args.at`.
+fn long_work(m: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, sikkatu_ops::CallError> {
+    let made = add_level(m, args, ctx)?;
+    fs::write(args["at"].as_str().unwrap(), "").unwrap();
+    for _ in 0..3000 {
+        if ctx.stopped() {
+            return Err(sikkatu_ops::CallError::with_reason(
+                CallCode::OpFailed,
+                "stopped",
+                &[("op", "probe.long".to_string())],
+            ));
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    Ok(made)
+}
+
+#[test]
+fn a_call_asked_to_stop_leaves_the_model_as_it_was() {
+    let d = tempfile::tempdir().unwrap();
+    let dir = d.path().join("p");
+    new_empty(&dir);
+    let model = fs::read(dir.join("project.json")).unwrap();
+    let stop = Arc::new(AtomicBool::new(false));
+    let mut e = agent();
+    e.stop = Some(stop.clone());
+    assert!(dispatch(&call("model.summary", json!({}), &dir), &e).ok);
+
+    // In the middle of its work.
+    let reg = Registry::standard_with(vec![OpDef {
+        name: "probe.long",
+        effect: EffectRule::Fixed(Effect::Additive),
+        llm: LlmUse::None,
+        agent: true,
+        phase: 3,
+        kind: Kind::Write(long_work),
+        args: any_args,
+        schema: any_schema,
+        prepare: None,
+    }]);
+    let at = d.path().join("began");
+    let long = call("probe.long", json!({"at": at}), &dir);
+    let r = std::thread::scope(|s| {
+        s.spawn(|| {
+            while !at.exists() {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            stop.store(true, Ordering::Relaxed);
+        });
+        dispatch_with(&reg, &long, &e)
+    });
+    assert_eq!((code(&r), reason(&r)), ("op-failed", json!("stopped")));
+    assert_eq!(fs::read(dir.join("project.json")).unwrap(), model);
+
+    // Before it begins: the same words, and the work does not start.
+    fs::remove_file(&at).unwrap();
+    for c in [&long, &call("model.summary", json!({}), &dir)] {
+        let r = dispatch_with(&reg, c, &e);
+        assert_eq!((code(&r), reason(&r)), ("op-failed", json!("stopped")));
+        assert_eq!(r.seq, Some(lines(&dir).last().unwrap().seq));
+    }
+    assert!(!at.exists());
+    assert_eq!(fs::read(dir.join("project.json")).unwrap(), model);
 }
 
 // ------------------------------------------------------------------ dry runs, arguments

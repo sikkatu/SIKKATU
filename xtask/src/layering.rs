@@ -69,6 +69,8 @@ pub fn external_allowed(pkg: &str) -> Option<&'static [&'static str]> {
     match pkg {
         "openbim-ifc" => Some(&["sikkatu-ifc"]),
         "ureq" => Some(&["sikkatu-llm"]),
+        // The server reads its requests with it (PR 6.7).
+        "httparse" => Some(&["sikkatu-api"]),
         "acadrust" => Some(&["sikkatu-brief", "sikkatu-docs", "sikkatu-verify"]),
         "cadbridge" => Some(&["sikkatu-verify"]),
         // The reader of reports in PDF (PR 3.9).
@@ -290,6 +292,9 @@ mod tests {
         let ureq = manifest("[dependencies]\nureq = \"2\"\n");
         assert!(manifest_problems("sikkatu-llm", &ureq).is_empty());
         assert_eq!(manifest_problems("sikkatu-geom", &ureq).len(), 1);
+        let http = manifest("[dependencies]\nhttparse = \"1.10\"\n");
+        assert!(manifest_problems("sikkatu-api", &http).is_empty());
+        assert_eq!(manifest_problems("sikkatu-cli", &http).len(), 1);
         let ifc = manifest("[dependencies]\nopenbim-ifc = \"0.42.0\"\n");
         assert!(manifest_problems("sikkatu-ifc", &ifc).is_empty());
         assert_eq!(manifest_problems("sikkatu-docs", &ifc).len(), 1);

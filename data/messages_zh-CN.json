@@ -557,7 +557,7 @@
       "message": "没有令牌或令牌错误。"
     },
     "body-too-large": {
-      "message": "请求体超过允许的大小（{limit}）。"
+      "message": "请求体超过允许的大小（{limit} MiB）。"
     },
     "unknown-op": {
       "message": "目录中没有操作 {op}。"
@@ -594,6 +594,9 @@
     },
     "summary-stale": {
       "message": "需求摘要在展示后已改变：请展示新的摘要（brief.summary）并请对方确认。"
+    },
+    "model-changed": {
+      "message": "调用方上次读取之后，模型已经改变：请重新读取（project.status、model.summary），再决定是否仍需要这次调用。"
     },
     "llm-off": {
       "message": "语言模型已关闭（--llm off），而操作 {op} 需要它。"
@@ -682,7 +685,7 @@
     "file-path": "文件以项目 inputs/ 中的路径给出：不含“..”或绝对路径，不在 inputs/local 或 inputs/blobs 中",
     "file-missing": "项目中没有文件 {file}",
     "file-too-big": "文件 {file} 大于 {max} 字节",
-    "blob-missing": "inputs/blobs 中没有文件 {blob}，或其内容与名称不符",
+    "blob-missing": "inputs/blobs 中没有文件 {blob}，或其内容与名称不符；发送给服务器的文件（POST /blobs）保留一天",
     "sketch-file-invalid": "该文件无法作为 DXF 草图读取：{detail}",
     "sketch-invalid": "草图有错误（error.issues）；没有写入任何内容",
     "sketch-none": "尚未读取任何草图：请先 sketch.read 或 sketch.add",
@@ -730,7 +733,7 @@
     "dry-run-live": "操作实时调用模型时无法试运行",
     "dry-run-repair": "项目自中断后尚未打开过：第一次普通调用会修复它，而试运行不写入任何内容",
     "project-required": "没有给出项目目录",
-    "project-name-invalid": "项目名称是单个目录名，不含“..”、“/”或绝对路径",
+    "project-name-invalid": "项目名称是单个目录名：不含“/”和“\\”，不以点开头，前后没有空格",
     "arg-missing": "字段 {path} 是必填的",
     "arg-unknown": "该操作没有字段 {path}",
     "arg-type": "字段 {path} 的类型错误",
@@ -770,7 +773,41 @@
     "cli-args-json": "--args 无法解析为 JSON",
     "cli-stdin": "无法读取 stdin",
     "cli-fork-dir": "fork 后面需要新副本的目录",
-    "cli-chat-project": "对话需要项目：--project 目录"
+    "cli-chat-project": "对话需要项目：--project 目录",
+    "stopped": "调用方要求停止；模型保持原样",
+    "http-not": "这不是 HTTP/1.1 请求",
+    "http-head-long": "请求头过多或超过 {n} KiB",
+    "http-slow": "请求未能在 {n} 秒内完整到达",
+    "http-cut": "连接在请求中途关闭",
+    "http-chunked": "请求体须带 Content-Length 头；不接受 Transfer-Encoding",
+    "http-length": "带请求体的请求只有一个 Content-Length 头，且为整数",
+    "http-twice": "请求头 {name} 出现了两次",
+    "http-origin": "请求来自浏览器页面（Origin 头），而服务器只回应程序",
+    "http-host": "Host 头不是本服务器的地址",
+    "http-path": "服务器没有路径 {path}",
+    "http-method": "路径 {path} 只接受 {allow}",
+    "http-query": "路径 {path} 的问号之后不接受 {given}",
+    "http-token-place": "服务器的令牌出现在路径或请求体中；它只能放在 Authorization 头中",
+    "request-key-invalid": "Idempotency-Key 是 1 到 {n} 个可打印的 ASCII 字符",
+    "request-key-reused": "这个 Idempotency-Key 已随另一个请求使用过：新的调用需要新的键",
+    "job-unknown": "没有任务 {job}：回答保留一小时，且仅在服务器运行期间；已完成的内容见日志（ops.log）",
+    "jobs-full": "已有 {n} 个调用在等待或执行：请等其中一些结束（GET /jobs）",
+    "blob-empty": "文件是空的",
+    "blob-form": "表单（multipart/form-data）中必须恰好有一个文件",
+    "served-path": "文件路径中不能有“..”、空名称或反斜杠",
+    "file-not-served": "只提供 out/ 中的发布文件和 inputs/sketch.readback.dxf",
+    "skill-unknown": "没有技能 {name}；列表见 GET /skills",
+    "serve-address": "地址为 127.0.0.1:端口 或 [::1]:端口，因为服务器只回应本设备；给出的是：{address}",
+    "serve-taken": "端口 {port} 已被占用：服务器可能已在运行，否则请选择其他端口",
+    "serve-bind": "服务器无法监听地址 {address}（{detail}）",
+    "serve-projects-dir": "没有项目目录 {dir}：请先创建",
+    "cli-flag-missing": "此命令需要选项 {flag}",
+    "cli-token-file": "token new 之后需要文件名",
+    "token-missing": "无法读取令牌文件 {file}；请创建：sikkatu token new {file}",
+    "token-mode": "令牌文件 {file} 可被你以外的人读取（权限 {mode}）：请放在 Linux 主目录中，并执行 chmod 600 {file}",
+    "token-short": "{file} 中的令牌必须是一行，至少 {n} 个字符，不含空格",
+    "token-exists": "文件 {file} 已存在；如需新令牌，请先自行删除它",
+    "cannot-write": "无法写入 {path}（{detail}）"
   },
   "ops": {
     "ops.catalog": "操作列表：名称、说明、效果、模型使用、智能体访问权限、阶段和参数的数据模式。",
@@ -818,7 +855,7 @@
     "export.all": "输出成果到 out/：目前为模型的 IFC（only=ifc）；生成荷载后还有 model.loads.json：荷载及其传到桩的路径，供 SikkatuCAD 绘制。模型有错误时不启动；文件会读回并与模型比对，SikkatuCAD 内核（cadtool 或 cad-lib，inputs/local/tools.json）生成每个元素；回答为 manifest.json。"
   },
   "cli": {
-    "usage": "调用方法：\n  sikkatu call 操作 [--project 目录] [--args JSON|@文件|-] [--reason 文本] [--llm live|off|replay:文件] [--dry-run] [--json] [--as-agent]\n  sikkatu 组 动作 [--字段名 值 ...] [同样的选项]\n  sikkatu 组 动作 --help\n  sikkatu chat [--project 目录] [--llm live|replay:文件] [--input 文件] [--session 名称]\n  sikkatu trace summary [--project 目录] [--session 名称]\n\n以“@”开头的值从文件读取；“@@”表示字面的“@”。项目：--project；否则为含有 project.json 的当前目录；否则为变量 SIKKATU_PROJECT。如果 stdout 不是终端或给出了 --json，回答以一行 JSON 输出。\n\n操作：",
+    "usage": "调用方法：\n  sikkatu call 操作 [--project 目录] [--args JSON|@文件|-] [--reason 文本] [--llm live|off|replay:文件] [--dry-run] [--json] [--as-agent]\n  sikkatu 组 动作 [--字段名 值 ...] [同样的选项]\n  sikkatu 组 动作 --help\n  sikkatu chat [--project 目录] [--llm live|replay:文件] [--input 文件] [--session 名称]\n  sikkatu trace summary [--project 目录] [--session 名称]\n  sikkatu serve [--http 127.0.0.1:端口] --token-file 文件 --projects-dir 目录 [--llm live|off|replay:文件]\n  sikkatu token new 文件\n\n以“@”开头的值从文件读取；“@@”表示字面的“@”。项目：--project；否则为含有 project.json 的当前目录；否则为变量 SIKKATU_PROJECT。如果 stdout 不是终端或给出了 --json，回答以一行 JSON 输出。\n\n操作：",
     "command_line": "  sikkatu {command} — {description}",
     "op_header": "sikkatu {command}（操作 {op}）— {description}",
     "op_effect": "效果：{effect}；对智能体开放：{agent}。",
@@ -938,7 +975,11 @@
     "geology_read_head": "差异 {n} 处——在 geology import 之前与客户逐一核对：",
     "geology_read_line": "  {text}",
     "chat_help": "sikkatu chat — 与 Sikkatu 就项目对话：你说出心目中的房子，智能体提出需求问题，展示摘要和平面方案并调用操作；每个操作都经过与命令相同的关口和相同的日志。\n  --project 目录 — 项目（目录不存在时创建）；否则为含有 project.json 的当前目录或 SIKKATU_PROJECT\n  --llm live|replay:文件 — 语言模型；如有 inputs/local/llm.json，默认为 live\n  --input 文件 — 从文件读取回答（用一行 --- 分隔）；从文件无法确认任何内容\n  --session 名称 — sessions/ 中对话的名称（默认 main）",
-    "trace_help": "sikkatu trace summary — 程序在一次会话中做了什么、时间用在哪里：操作和检查、关口拦下了什么、语言模型按工作种类使用的令牌，以及未完成的内容；最后是项目累计使用的令牌数。读取项目的 trace/名称.jsonl；文件夹 trace/ 可以删除：之后会话重新开始记录，项目累计的令牌数不变。\n  --project 目录 — 项目；否则为含有 project.json 的当前目录或 SIKKATU_PROJECT\n  --session 名称 — 对话的名称（默认 main），或 cli 表示命令行的调用"
+    "trace_help": "sikkatu trace summary — 程序在一次会话中做了什么、时间用在哪里：操作和检查、关口拦下了什么、语言模型按工作种类使用的令牌，以及未完成的内容；最后是项目累计使用的令牌数。读取项目的 trace/名称.jsonl；文件夹 trace/ 可以删除：之后会话重新开始记录，项目累计的令牌数不变。\n  --project 目录 — 项目；否则为含有 project.json 的当前目录或 SIKKATU_PROJECT\n  --session 名称 — 对话的名称（默认 main），或 cli 表示命令行的调用、http 表示通过服务器的调用",
+    "serve_help": "sikkatu serve — 供本设备上的程序（Operit 的智能体、脚本）使用的服务器：操作、关口和日志与命令相同；调用方始终是智能体。只回应本设备，且必须带令牌。\n  --http 127.0.0.1:端口 — 地址（默认 127.0.0.1:8790）\n  --token-file 文件 — 令牌文件；用 sikkatu token new 文件 创建\n  --projects-dir 目录 — 项目目录；调用中用其中的目录名指明项目\n  --llm live|off|replay:文件 — 所有调用使用的语言模型；否则由项目的 inputs/local/llm.json 决定\n路径：GET /health、/ops、/projects、/jobs、/skills、/files/项目/out/...；POST /call、/blobs。调用方法：GET /skills/call-protocol。",
+    "token_help": "sikkatu token new 文件 — 为 sikkatu serve 创建带随机令牌的文件；只有文件的所有者能读取。已存在的文件保持不变。",
+    "serve_ready": "Sikkatu 的地址是 {url}。项目目录：{dir}。按 Ctrl+C 停止。",
+    "token_done": "令牌已写入 {file}，只有你能读取。调用 Sikkatu 的程序从那里取用。"
   },
   "stages": {
     "input": "输入需求",

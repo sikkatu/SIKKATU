@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{json, Value};
 use sikkatu_model::{from_json_str, sha256_hex, Project, Source, Timestamp, Uuid};
-use sikkatu_ops::{dispatch, Actor, Call, Channel, Env, Journal, Reply};
+use sikkatu_ops::{dispatch, staging, Actor, Call, Channel, Env, Journal, Reply};
 
 fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("..")
@@ -106,6 +106,61 @@ fn a_sketch_is_read_from_a_blob_the_line_names() {
     let back = fs::read(p.join("inputs/sketch.readback.dxf")).unwrap();
     let s = sikkatu_brief::sketch::read(&back).unwrap();
     assert_eq!(s.rooms.len(), 7);
+}
+
+/// A file sent to the server (PR 6.7) waits beside the projects and comes into the one whose
+/// call names it, before the line is written.
+#[test]
+fn a_file_sent_ahead_comes_into_the_project_that_names_it() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("p");
+    new_project(&p);
+    let bytes = fs::read(repo().join("tests/sketch/s01.dxf")).unwrap();
+    let sha = staging::put(d.path(), &bytes).unwrap();
+    let own = p.join("inputs/blobs").join(sha.as_str());
+    // The name the file had is only a name.
+    let args = json!({"file": "inputs/plan.dxf", "blob": sha});
+
+    // A dry run reads it where it waits.
+    let mut dry = call("sketch.read", args.clone(), &p);
+    dry.dry_run = true;
+    let r = dispatch(&dry, &agent());
+    assert!(r.ok, "{}", r.to_json());
+    assert!(!own.exists());
+
+    let r = run("sketch.read", args.clone(), &p);
+    assert!(r.ok, "{}", r.to_json());
+    assert_eq!(fs::read(&own).unwrap(), bytes);
+    let line = Journal::new(&p).lines().unwrap().pop().unwrap();
+    assert_eq!(
+        (&line.args["blob"], &line.args["file"]),
+        (&args["blob"], &args["file"])
+    );
+    assert!(matches!(&model(&p).site.boundary.as_ref().unwrap().source,
+        Source::Sketch { file, .. } if file == "inputs/plan.dxf"));
+    // From here on the project needs nothing beside it.
+    fs::remove_dir_all(d.path().join(staging::STAGING)).unwrap();
+    assert!(run("sketch.read", args.clone(), &p).ok);
+
+    let q = d.path().join("q");
+    new_project(&q);
+    let r = run("sketch.read", args, &q);
+    assert_eq!(reason(&r), "blob-missing", "{}", r.to_json());
+    // Every operation that takes a file takes one sent ahead, and none takes one longer
+    // than its own limit.
+    let long = staging::put(d.path(), &vec![b' '; 20 * 1024 * 1024 + 1]).unwrap();
+    for op in ["sketch.read", "geology.import"] {
+        let r = run(op, json!({"blob": long}), &q);
+        assert_eq!(reason(&r), "file-too-big", "{}", r.to_json());
+    }
+    let pdf = staging::put(d.path(), b"%PDF-1.4").unwrap();
+    let r = run("geology.read", json!({"blob": pdf}), &q);
+    assert_eq!(r.error.as_ref().unwrap().code.as_str(), "llm-off");
+    let kept: Vec<_> = fs::read_dir(q.join("inputs/blobs"))
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().to_string())
+        .collect();
+    assert_eq!(kept, [pdf.as_str()]);
 }
 
 #[test]

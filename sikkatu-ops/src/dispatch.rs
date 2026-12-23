@@ -16,7 +16,8 @@
 //! 3. the arguments are checked against the type of the operation (`bad-args` with the
 //!    pointer of the field) and written back in full form, defaults filled in;
 //! 4. the effect is worked out from the model; a destructive or irreversible call needs a
-//!    `reason` (`bad-args`, `/reason`);
+//!    `reason` (`bad-args`, `/reason`); a change made for another model than there is now is
+//!    refused (`model-changed`, PR 6.7), and a call asked to stop does not begin;
 //! 5. the effect gates (`gate-blocked`; a confirmation is asked of the terminal), then
 //!    the gates of the checks for an operation in their table (`checks-blocked`);
 //! 6. the work: a read journals its line, a change runs as a transaction (`op-failed`,
@@ -54,7 +55,8 @@ use std::cell::RefCell;
 use std::fs::{self, File};
 use std::io::Read;
 use std::panic::{catch_unwind, AssertUnwindSafe};
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -65,13 +67,16 @@ use sikkatu_verify::{blocking, rules_of, Input, Suite};
 use crate::call::{Call, CallCode, CallError, LlmMode, Reply, ReplyStats};
 use crate::gates::{Decision, Policy};
 use crate::journal::{Actor, Channel, Effect, Line};
-use crate::llm::{resolve_mode, ModelCalls};
+use crate::llm::{resolve_mode, stopped, ModelCalls};
 use crate::lock::LockMode;
 use crate::ops::{new_project, project_entries};
 use crate::registry::{Kind, LlmUse, OpCtx, OpDef, Registry};
 use crate::store::{is_broken, Done, Invocation, Opened, Replay, Store, Work};
 use crate::trace::{ms, Event, GateKind, Tracer, Verdict, CLI_SESSION};
 use crate::util::{failpoint, utc_now};
+
+/// The longest name of a directory, in bytes.
+const NAME_MAX: usize = 255;
 
 /// The longest `reason`, in characters.
 pub const REASON_MAX: usize = 300;
@@ -98,6 +103,11 @@ pub struct Env<'a> {
     /// The session whose trace takes the events of the calls (`trace/<session>.jsonl`,
     /// PR 4.7); no trace without one.
     pub trace: Option<String>,
+    /// Set while a call runs, it asks the call to stop (PR 6.7). A call that has not begun
+    /// its work does not begin, an operation that asks the model asks nothing more, and one
+    /// that works long by itself looks at [`OpCtx::stopped`]: it is refused then with the
+    /// reason `stopped`, the model as it was. What is done by then is done.
+    pub stop: Option<Arc<AtomicBool>>,
     /// The time of a call.
     pub clock: fn() -> Timestamp,
     /// The `meta.uuid` of a new project.
@@ -115,6 +125,7 @@ impl<'a> Env<'a> {
             terminal: None,
             llm: None,
             trace: None,
+            stop: None,
             clock: utc_now,
             uuid: random_uuid,
         }
@@ -325,7 +336,7 @@ fn gate_blocked(op: &OpDef, effect: Effect, reason: &str) -> CallError {
 }
 
 /// The project directory of a call: a path for the CLI; one plain name inside the
-/// directory of projects for HTTP and MCP.
+/// directory of projects for HTTP and MCP ([`project_dir`]).
 fn project_root(call: &Call, env: &Env) -> Result<PathBuf, CallError> {
     let given = call
         .project
@@ -334,13 +345,24 @@ fn project_root(call: &Call, env: &Env) -> Result<PathBuf, CallError> {
         .ok_or_else(|| bad_request("project-required"))?;
     match &env.projects_dir {
         None => Ok(PathBuf::from(given)),
-        Some(dir) => {
-            let mut parts = Path::new(given).components();
-            match (parts.next(), parts.next()) {
-                (Some(Component::Normal(name)), None) => Ok(dir.join(name)),
-                _ => Err(bad_request("project-name-invalid")),
-            }
-        }
+        Some(dir) => project_dir(dir, given),
+    }
+}
+
+/// The directory of the project `name` inside `projects` for a caller who may give no path
+/// (HTTP and MCP): one name, with no separator of any system and no dot before it, where
+/// the server keeps its own ([`crate::staging`]).
+pub fn project_dir(projects: &Path, name: &str) -> Result<PathBuf, CallError> {
+    let plain = !name.is_empty()
+        && name.len() <= NAME_MAX
+        && !name.starts_with('.')
+        && !name.contains(['/', '\\'])
+        && !name.contains(char::is_control)
+        && name.trim() == name;
+    if plain {
+        Ok(projects.join(name))
+    } else {
+        Err(bad_request("project-name-invalid"))
     }
 }
 
@@ -364,6 +386,21 @@ fn check_reason(op: &OpDef, call: &Call, effect: Effect) -> Result<(), CallError
         return Err(err("reason-required"));
     }
     Ok(())
+}
+
+/// `model-changed` when the caller has another model in mind than `model` (`model_hash` of
+/// the call, PR 6.7) and the call would change it.
+fn same_model(call: &Call, effect: Effect, model: &Project) -> Result<(), CallError> {
+    let Some(seen) = call.model_hash.as_ref().filter(|_| effect != Effect::Read) else {
+        return Ok(());
+    };
+    let now = model
+        .model_hash()
+        .map_err(|e| CallError::new(CallCode::Internal, &[("reason", e.to_string())]))?;
+    if *seen == now {
+        return Ok(());
+    }
+    Err(CallError::new(CallCode::ModelChanged, &[]).data("model_hash", Value::from(now.as_str())))
 }
 
 /// The effect gates for one call; `Ok` lets it through. What they stop or ask goes to
@@ -565,7 +602,9 @@ fn on_project(
     trace: Option<&Arc<Tracer>>,
 ) -> Result<Success, CallError> {
     let root = project_root(call, env)?;
-    let calls = model_calls(op, call, env, &root)?.traced(trace);
+    let calls = model_calls(op, call, env, &root)?
+        .traced(trace)
+        .stopping(env.stop.clone());
     let reading = op.effect.possible() == [Effect::Read];
     let mode = if reading || call.dry_run {
         LockMode::Shared
@@ -618,6 +657,12 @@ fn on_project(
     inv.effect = op.effect.of(&opened.model, &args);
     if let Err(e) = check_reason(op, call, inv.effect) {
         return Err(refuse(opened, &inv, e));
+    }
+    if let Err(e) = same_model(call, inv.effect, &opened.model) {
+        return Err(refuse(opened, &inv, e));
+    }
+    if calls.stopped() {
+        return Err(refuse(opened, &inv, stopped(op.name)));
     }
     let policy = match Policy::load(&root) {
         Ok(p) => p,
@@ -722,9 +767,9 @@ fn on_project(
 /// operation runs on a copy as a dry run with a live client that writes nothing; the
 /// answers it got go with `calls`, and when the profile could not be reached the call
 /// does not try again while it holds the project. Nothing is asked when the call would
-/// not run: its arguments, its reason, the effect gates without a confirmation and the
-/// gates of the checks must let it through. Whatever goes wrong here, the call goes on
-/// as before and says it itself.
+/// not run: its arguments, its reason, the model the caller has in mind, the effect gates
+/// without a confirmation and the gates of the checks must let it through. Whatever goes
+/// wrong here, the call goes on as before and says it itself.
 fn ask_ahead(
     op: &OpDef,
     call: &Call,
@@ -749,13 +794,16 @@ fn ask_ahead(
     };
     let effect = op.effect.of(&model, &args);
     let runs = check_reason(op, call, effect).is_ok()
+        && same_model(call, effect, &model).is_ok()
         && Policy::load(&store.root)
             .is_ok_and(|p| p.decide(env.actor, effect, op.agent).0 == Decision::Allow)
         && pass_checks(op, &model, None).is_ok();
     if !runs {
         return calls;
     }
-    let ahead = ModelCalls::asking_ahead(&store.root, env.clock).traced(trace);
+    let ahead = ModelCalls::asking_ahead(&store.root, env.clock)
+        .traced(trace)
+        .stopping(env.stop.clone());
     let ctx = OpCtx {
         root: &store.root,
         seq,
@@ -1009,16 +1057,22 @@ mod tests {
         let mut env = Env::new(Actor::Agent, Channel::Http);
         env.projects_dir = Some(PathBuf::from("/srv/projects"));
         let mut c = Call::new("model.summary");
-        for bad in ["../x", "/etc", "a/b", "..", "."] {
+        let long = "a".repeat(NAME_MAX + 1);
+        for bad in [
+            "../x", "/etc", "a/b", "a/", "..", ".", "a\\b", ".staging", " a", "a\n", "a\0b", &long,
+        ] {
             c.project = Some(bad.into());
             let e = project_root(&c, &env).unwrap_err();
             assert_eq!(e.data["reason"], "project-name-invalid", "{bad}");
         }
-        c.project = Some("house".into());
-        assert_eq!(
-            project_root(&c, &env).unwrap(),
-            PathBuf::from("/srv/projects/house")
-        );
+        // "A house", in Cyrillic.
+        for good in ["house", "\u{414}\u{43e}\u{43c} 2", "a..b"] {
+            c.project = Some(good.into());
+            assert_eq!(
+                project_root(&c, &env).unwrap(),
+                Path::new("/srv/projects").join(good)
+            );
+        }
         c.project = None;
         assert_eq!(
             project_root(&c, &env).unwrap_err().data["reason"],

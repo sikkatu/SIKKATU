@@ -55,7 +55,8 @@ pub struct AnswerReadArgs {
     /// The answer itself, when an agent took it from SikkatuCAD.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub data: Option<Map<String, Value>>,
-    /// The bytes of an answer read before (`inputs/blobs/`).
+    /// The bytes of an answer read before (`inputs/blobs/`), or sent to the server before
+    /// the call (`POST /blobs`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub blob: Option<Sha256Hex>,
 }
@@ -77,7 +78,9 @@ fn internal(e: impl std::fmt::Display) -> CallError {
 /// `file` or `data` becomes a blob named in the arguments.
 fn prepare(args: &Value, root: &std::path::Path) -> Result<Value, CallError> {
     let mut a: AnswerReadArgs = typed(args)?;
-    if a.blob.is_none() {
+    if let Some(sha) = &a.blob {
+        crate::staging::adopt(OP, root, sha, ANSWER_MAX)?;
+    } else {
         let bytes = match (&a.file, a.data.take()) {
             (_, Some(d)) => serde_json::to_vec_pretty(&d).map_err(internal)?,
             (Some(f), None) => read_input(OP, root, f, ANSWER_MAX)?,

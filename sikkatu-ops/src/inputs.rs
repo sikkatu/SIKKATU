@@ -9,10 +9,12 @@
 //!
 //! A file of the user is named by its path inside `inputs/` of the project (never
 //! `inputs/local/`, which holds keys, nor `inputs/blobs/`), by the hash of a blob
-//! already in `inputs/blobs/`, or (`geology.import`) given as `data`. Before the call is
+//! already in `inputs/blobs/` or sent to the server and waiting beside the project
+//! ([`crate::staging`], PR 6.7), or (`geology.import`) given as `data`. Before the call is
 //! journaled its bytes are kept in `inputs/blobs/<sha256>` and the arguments name that
 //! blob, so repeating the line reads the same bytes whatever happened to the file since
-//! (a dry run reads the file and keeps nothing).
+//! (a dry run reads the file and keeps nothing). A `file` given with a `blob` is only its
+//! name.
 //!
 //! A sketch or a borehole file with an error writes nothing: `op-failed` with
 //! `sketch-invalid` or `geology-invalid` and the findings in `error.issues`; warnings
@@ -40,6 +42,7 @@ use crate::ops::op_failed;
 use crate::registry::{
     parse_args, schema_of, typed, Args, ArgsError, EffectRule, Kind, LlmUse, OpCtx, OpDef,
 };
+use crate::staging::{adopt, waiting};
 
 /// The largest sketch, bytes.
 pub const DXF_MAX: u64 = 20 * 1024 * 1024;
@@ -86,7 +89,7 @@ pub fn input_path(file: &str) -> Result<PathBuf, ArgsError> {
     Ok(p.to_path_buf())
 }
 
-fn blob_path(root: &Path, sha: &Sha256Hex) -> PathBuf {
+pub(crate) fn blob_path(root: &Path, sha: &Sha256Hex) -> PathBuf {
     root.join("inputs").join("blobs").join(sha.as_str())
 }
 
@@ -118,6 +121,15 @@ pub fn get_blob(op: &str, root: &Path, sha: &Sha256Hex) -> Result<Vec<u8>, CallE
     Ok(bytes)
 }
 
+/// The refusal of a file longer than the operation takes.
+pub(crate) fn too_big(op: &str, file: &str, max: u64) -> CallError {
+    op_failed(
+        op,
+        "file-too-big",
+        &[("file", file.to_string()), ("max", max.to_string())],
+    )
+}
+
 /// The bytes of a file of the project, at most `max`.
 pub(crate) fn read_input(
     op: &str,
@@ -132,16 +144,13 @@ pub(crate) fn read_input(
         return Err(op_failed(op, "file-missing", &[("file", file.to_string())]));
     }
     if meta.len() > max {
-        return Err(op_failed(
-            op,
-            "file-too-big",
-            &[("file", file.to_string()), ("max", max.to_string())],
-        ));
+        return Err(too_big(op, file, max));
     }
     fs::read(&path).map_err(internal)
 }
 
-/// The bytes of a call: the blob when named, else the file.
+/// The bytes of a call, at most `max`: the blob when named, else the file. A dry run brings
+/// no blob into the project, so it reads the one that waits beside it.
 pub(crate) fn load(
     op: &str,
     ctx: &OpCtx,
@@ -150,7 +159,16 @@ pub(crate) fn load(
     max: u64,
 ) -> Result<Vec<u8>, CallError> {
     match (blob, file) {
-        (Some(sha), _) => get_blob(op, ctx.root, sha),
+        (Some(sha), _) => {
+            let bytes = match get_blob(op, ctx.root, sha) {
+                Err(e) if ctx.dry_run => waiting(ctx.root, sha).ok_or(e)?,
+                other => other?,
+            };
+            if bytes.len() as u64 > max {
+                return Err(too_big(op, &file_name(file, blob), max));
+            }
+            Ok(bytes)
+        }
         (None, Some(f)) => read_input(op, ctx.root, f, max),
         (None, None) => Err(ArgsError::new("/file", "arg-missing").into_call_error(op)),
     }
@@ -178,8 +196,9 @@ pub struct SketchReadArgs {
     /// The DXF file inside `inputs/` of the project (`inputs/sketch.dxf`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub file: Option<String>,
-    /// The DXF file as a blob of `inputs/blobs/`; Sikkatu names the blob of `file`
-    /// itself before the call is journaled.
+    /// The DXF file as a blob: of `inputs/blobs/`, or sent to the server before the call
+    /// (`POST /blobs`). Sikkatu names the blob of `file` itself before the call is
+    /// journaled.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub blob: Option<Sha256Hex>,
 }
@@ -293,7 +312,8 @@ pub struct GeologyImportArgs {
     /// The borehole file inside `inputs/` of the project (`inputs/geology.json`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub file: Option<String>,
-    /// The file as a blob of `inputs/blobs/`.
+    /// The file as a blob: of `inputs/blobs/`, or sent to the server before the call
+    /// (`POST /blobs`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub blob: Option<Sha256Hex>,
     /// The file itself, format `sikkatu-geology/3` (or `/2`); kept as a blob before the
@@ -336,8 +356,9 @@ pub struct GeologyReadArgs {
     /// The PDF of the report inside `inputs/` of the project (`inputs/geology/report.pdf`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub file: Option<String>,
-    /// The PDF as a blob of `inputs/blobs/`; Sikkatu names the blob of `file` itself
-    /// before the call is journaled.
+    /// The PDF as a blob: of `inputs/blobs/`, or sent to the server before the call
+    /// (`POST /blobs`). Sikkatu names the blob of `file` itself before the call is
+    /// journaled.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub blob: Option<Sha256Hex>,
 }
@@ -357,11 +378,13 @@ impl Args for GeologyReadArgs {
 /// `sketch.read`: the bytes of `file` become a blob named in the arguments.
 fn prepare_read(args: &Value, root: &Path) -> Result<Value, CallError> {
     let mut a: SketchReadArgs = typed(args)?;
-    if a.blob.is_none() {
-        if let Some(f) = &a.file {
+    match (&a.blob, &a.file) {
+        (Some(sha), _) => adopt("sketch.read", root, sha, DXF_MAX)?,
+        (None, Some(f)) => {
             let bytes = read_input("sketch.read", root, f, DXF_MAX)?;
             a.blob = Some(put_blob(root, &bytes)?);
         }
+        (None, None) => {}
     }
     serde_json::to_value(a).map_err(internal)
 }
@@ -401,11 +424,13 @@ fn prepare_replace(args: &Value, root: &Path) -> Result<Value, CallError> {
 /// `geology.read`: the bytes of the PDF become a blob named in the arguments.
 fn prepare_geology_read(args: &Value, root: &Path) -> Result<Value, CallError> {
     let mut a: GeologyReadArgs = typed(args)?;
-    if a.blob.is_none() {
-        if let Some(f) = &a.file {
+    match (&a.blob, &a.file) {
+        (Some(sha), _) => adopt("geology.read", root, sha, PDF_MAX)?,
+        (None, Some(f)) => {
             let bytes = read_input("geology.read", root, f, PDF_MAX)?;
             a.blob = Some(put_blob(root, &bytes)?);
         }
+        (None, None) => {}
     }
     serde_json::to_value(a).map_err(internal)
 }
@@ -413,7 +438,9 @@ fn prepare_geology_read(args: &Value, root: &Path) -> Result<Value, CallError> {
 /// `geology.import`: `file` or `data` becomes a blob named in the arguments.
 fn prepare_geology(args: &Value, root: &Path) -> Result<Value, CallError> {
     let mut a: GeologyImportArgs = typed(args)?;
-    if a.blob.is_none() {
+    if let Some(sha) = &a.blob {
+        adopt("geology.import", root, sha, GEOLOGY_MAX)?;
+    } else {
         let bytes = match (&a.file, a.data.take()) {
             (_, Some(d)) => serde_json::to_vec_pretty(&d).map_err(internal)?,
             (Some(f), None) => read_input("geology.import", root, f, GEOLOGY_MAX)?,

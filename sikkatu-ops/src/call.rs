@@ -72,6 +72,7 @@ call_codes! {
     ChecksBlocked => "checks-blocked", 409, 4;
     ElementLocked => "element-locked", 409, 4;
     SummaryStale => "summary-stale", 409, 4;
+    ModelChanged => "model-changed", 409, 4;
     LlmOff => "llm-off", 409, 5;
     LlmReplayMiss => "llm-replay-miss", 409, 5;
     LlmBudgetExhausted => "llm-budget-exhausted", 429, 5;
@@ -229,6 +230,13 @@ pub struct Call {
     /// Run on a copy: nothing is written, no line, no snapshot.
     #[serde(default, skip_serializing_if = "is_false")]
     pub dry_run: bool,
+    /// The model the caller has in mind (PR 6.7): the `model_hash` of the last reply it got.
+    /// A call that changes the project is refused with `model-changed` when the model is
+    /// another one by now: somebody else has changed it, or this very call has, and its
+    /// answer was lost. A read answers with the model as it is, whatever is said here. The
+    /// command line has no flag for it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model_hash: Option<Sha256Hex>,
 }
 
 impl Call {
@@ -241,6 +249,7 @@ impl Call {
             reason: None,
             llm: None,
             dry_run: false,
+            model_hash: None,
         }
     }
 
@@ -393,7 +402,7 @@ mod tests {
             assert!(c.exit_code() >= 2);
         }
         assert_eq!(m.calls.len(), CallCode::ALL.len());
-        assert_eq!(CallCode::ALL.len(), 23);
+        assert_eq!(CallCode::ALL.len(), 24);
         assert!(!m.reasons.is_empty());
     }
 
@@ -407,6 +416,7 @@ mod tests {
             r#"{"args":{}}"#,
             r#"{"op":"ops.log","actor":"user"}"#,
             r#"{"op":"ops.log","channel":"cli"}"#,
+            r#"{"op":"ops.log","model_hash":"abc"}"#,
         ] {
             let e = Call::parse(text).unwrap_err();
             assert_eq!(e.code, CallCode::BadRequest, "{text}");

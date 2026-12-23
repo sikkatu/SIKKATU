@@ -30,7 +30,8 @@ branches, pull requests or issues.
   allow-list of `deny.toml`; third-party code is recorded in `THIRD_PARTY_NOTICES.md`.
 - **Crates** (`layering`, `workspace_members_are_the_sixteen_crates_and_xtask`): sixteen
   `sikkatu-*` crates and `xtask`; which crate may depend on which is in
-  `xtask/src/layering.rs`. `sikkatu-llm` is the only crate that talks to the network.
+  `xtask/src/layering.rs`. `sikkatu-llm` is the only crate that sends anything to the
+  network; `sikkatu-api` listens on this device alone (`http_loopback_only`).
 - **Numbers that are the same on every machine**: `clippy.toml` forbids the platform
   floating-point functions (`sin`, `powi`, `hypot`, ...): use `libm` or integers. Files
   Sikkatu writes are canonical (fields in a fixed order, numbers in their shortest form).

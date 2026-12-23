@@ -2998,7 +2998,12 @@ dependencies = [
 name = "sikkatu-api"
 version = "0.0.0"
 dependencies = [
+ "httparse",
+ "serde",
+ "serde_json",
+ "sikkatu-model",
  "sikkatu-ops",
+ "tempfile",
 ]
 
 [[package]]
@@ -3022,6 +3027,7 @@ version = "0.0.0"
 dependencies = [
  "serde_json",
  "sikkatu-agent",
+ "sikkatu-api",
  "sikkatu-model",
  "sikkatu-ops",
  "tempfile",
@@ -3901,6 +3907,7 @@ dependencies = [
  "libc",
  "serde_json",
  "sikkatu-agent",
+ "sikkatu-api",
  "sikkatu-brief",
  "sikkatu-docs",
  "sikkatu-ifc",
@@ -3911,6 +3918,7 @@ dependencies = [
  "sikkatu-solve",
  "sikkatu-struct",
  "sikkatu-verify",
+ "ureq",
 ]
 
 [[package]]

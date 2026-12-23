@@ -6,16 +6,24 @@
 //! stages `input` and `summary`) and `plan-review` (`plan` and `edit`); PR 3.9
 //! `geology-from-report`, for the state `geology-draft` (a draft of `geology.read` waits
 //! in `inputs/geology.draft.json`, whatever the stage); PR 4.2 `structure`, for the stages
-//! `edit`, where the frame is the next step, and `structure`. The files are also what
-//! `GET /skills` and the prompts of MCP give out with phase 6.
+//! `edit`, where the frame is the next step, and `structure`.
+//!
+//! The files are also what an outside agent reads (`GET /skills` of the HTTP server, PR
+//! 6.7; the prompts of MCP), so they are here, where both the dialogue and the servers
+//! reach them. `call-protocol` (PR 6.7) is for such an agent alone ([`CLIENT`]): how to
+//! wait for a long operation, and what to do when an answer is lost.
 
 use std::sync::OnceLock;
 
 /// The skill files, compiled in: `(name, text)`.
-pub const SKILL_FILES: [(&str, &str); 4] = [
+pub const SKILL_FILES: [(&str, &str); 5] = [
     (
         "brief-dialog",
         include_str!("../../data/skills/brief-dialog.md"),
+    ),
+    (
+        "call-protocol",
+        include_str!("../../data/skills/call-protocol.md"),
     ),
     (
         "geology-from-report",
@@ -32,6 +40,10 @@ pub const SKILL_FILES: [(&str, &str); 4] = [
 /// draft of a report waiting for the answers of the user (`geology_draft` of
 /// `project.status`).
 pub const STATES: [&str; 1] = ["geology-draft"];
+
+/// What a skill is for that no stage of a project brings to the dialogue: a program that
+/// calls Sikkatu from outside (PR 6.7).
+pub const CLIENT: &str = "client";
 
 /// One skill.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -123,7 +135,7 @@ mod tests {
             assert_eq!(s.name, name);
             for w in &s.when {
                 assert!(
-                    sikkatu_ops::Stage::parse(w).is_some() || STATES.contains(&w.as_str()),
+                    crate::Stage::parse(w).is_some() || STATES.contains(&w.as_str()) || w == CLIENT,
                     "{name}: {w}"
                 );
             }
@@ -147,6 +159,9 @@ mod tests {
         );
         assert_eq!(with("structure"), ["geology-from-report", "structure"]);
         assert_eq!(names("structure"), ["structure"]);
+        // What an outside program has to know never goes to the dialogue.
+        assert_eq!(names(CLIENT), ["call-protocol"]);
+        assert!(crate::Stage::parse(CLIENT).is_none() && !STATES.contains(&CLIENT));
         assert!(parse_skill("---\nname: x\n---\nbody").is_err());
     }
 }

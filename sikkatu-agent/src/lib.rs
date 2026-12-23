@@ -21,7 +21,6 @@ pub mod guardrails;
 pub mod private;
 pub mod refine;
 pub mod session;
-pub mod skills;
 pub mod texts;
 pub mod trace;
 
@@ -29,3 +28,4 @@ pub use chat::{
     journal_lines, model_for, replies, run_dialogue, AgentStep, Chat, ChatError, ChatSetup, Show,
 };
 pub use refine::{refine, Outcome, Plant, Propose, Refiner, Stop};
+pub use sikkatu_ops::skills;

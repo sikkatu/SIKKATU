@@ -5,7 +5,9 @@
 //! answers with a [`Reply`]: the registry ([`registry`], operations in [`ops`]), the
 //! effect gates ([`gates`]), the project lock ([`lock`]), the journal ([`journal`]) and
 //! the transaction with crash recovery and snapshots ([`store`]) are only reached
-//! through it.
+//! through it. What the servers share with the dialogue is here too: the skills an agent
+//! reads ([`skills`]) and the files a client sends before the call that uses them
+//! ([`staging`]).
 
 pub mod answer;
 pub mod brief;
@@ -23,7 +25,9 @@ pub mod registry;
 pub mod release;
 pub mod replay;
 pub mod runs;
+pub mod skills;
 pub mod solve;
+pub mod staging;
 pub mod status;
 pub mod store;
 pub mod structure;
@@ -35,7 +39,7 @@ pub use call::{
     op_description, reason_text, Call, CallCode, CallError, LlmMode, Reply, ReplyStats,
 };
 pub use dispatch::{
-    cli_actor, dispatch, dispatch_with, random_uuid, Env, RegistryReplay, Terminal,
+    cli_actor, dispatch, dispatch_with, project_dir, random_uuid, Env, RegistryReplay, Terminal,
 };
 pub use gates::{Decision, Policy, GATES_FILE};
 pub use journal::{
@@ -49,6 +53,8 @@ pub use registry::{
 pub use runs::{analysis_of, Analysed};
 /// The languages of the user and the language of the texts of a call (PR 3.17).
 pub use sikkatu_model::lang;
+/// What the servers need of the model, which they do not depend on (PR 6.7).
+pub use sikkatu_model::{sha256_hex, Sha256Hex, SCHEMA_VERSION};
 pub use status::{fresh_plan_runs, stage_of, Stage};
 pub use store::{
     Ctx, Done, Invocation, Opened, Repairs, Replay, Store, Work, EXTERNAL_EDIT, SNAPSHOTS_KEPT,

@@ -557,7 +557,7 @@
       "message": "No hay token o el token es incorrecto."
     },
     "body-too-large": {
-      "message": "El cuerpo de la solicitud es mayor de lo permitido ({limit})."
+      "message": "El cuerpo de la solicitud es mayor de lo permitido ({limit} MiB)."
     },
     "unknown-op": {
       "message": "El catálogo no tiene la operación {op}."
@@ -594,6 +594,9 @@
     },
     "summary-stale": {
       "message": "El resumen del programa cambió después de mostrarse: muestra el nuevo (brief.summary) y pide que lo confirmen."
+    },
+    "model-changed": {
+      "message": "El modelo cambió desde que quien llama lo leyó: léelo de nuevo (project.status, model.summary) y decide si esta llamada todavía hace falta."
     },
     "llm-off": {
       "message": "El modelo de lenguaje está apagado (--llm off) y la operación {op} lo necesita."
@@ -682,7 +685,7 @@
     "file-path": "un archivo se da como ruta dentro de inputs/ del proyecto: sin «..» ni ruta absoluta, no en inputs/local ni inputs/blobs",
     "file-missing": "el proyecto no tiene el archivo {file}",
     "file-too-big": "el archivo {file} pesa más de {max} bytes",
-    "blob-missing": "inputs/blobs no tiene el archivo {blob} o su contenido no corresponde a su nombre",
+    "blob-missing": "inputs/blobs no tiene el archivo {blob} o su contenido no corresponde a su nombre; un archivo enviado al servidor (POST /blobs) se guarda un día",
     "sketch-file-invalid": "el archivo no se lee como croquis DXF: {detail}",
     "sketch-invalid": "el croquis tiene errores (error.issues); no se escribió nada",
     "sketch-none": "todavía no se ha leído ningún croquis: primero sketch.read o sketch.add",
@@ -730,7 +733,7 @@
     "dry-run-live": "no se puede hacer una prueba sin escribir cuando la operación llama al modelo en vivo",
     "dry-run-repair": "el proyecto no se ha abierto desde una interrupción: la primera llamada normal lo repara y una prueba sin escribir no escribe nada",
     "project-required": "no se indicó la carpeta del proyecto",
-    "project-name-invalid": "el nombre de un proyecto es un solo nombre de carpeta, sin «..», «/» ni ruta absoluta",
+    "project-name-invalid": "el nombre de un proyecto es un solo nombre de carpeta: sin «/» ni «\\», sin punto al inicio ni espacios alrededor",
     "arg-missing": "el campo {path} es obligatorio",
     "arg-unknown": "la operación no tiene el campo {path}",
     "arg-type": "el campo {path} tiene un tipo incorrecto",
@@ -770,7 +773,41 @@
     "cli-args-json": "--args no se lee como JSON",
     "cli-stdin": "no se puede leer stdin",
     "cli-fork-dir": "fork necesita después la carpeta de la nueva copia",
-    "cli-chat-project": "el diálogo necesita un proyecto: --project CARPETA"
+    "cli-chat-project": "el diálogo necesita un proyecto: --project CARPETA",
+    "stopped": "quien llamó pidió detenerla; el modelo quedó como estaba",
+    "http-not": "esto no es una solicitud HTTP/1.1",
+    "http-head-long": "la solicitud trae demasiados encabezados o pasan de {n} KiB",
+    "http-slow": "la solicitud no llegó completa en {n} s",
+    "http-cut": "la conexión se cerró a mitad de la solicitud",
+    "http-chunked": "el cuerpo se envía con el encabezado Content-Length; no se acepta Transfer-Encoding",
+    "http-length": "una solicitud con cuerpo lleva un solo encabezado Content-Length, un número entero",
+    "http-twice": "el encabezado {name} aparece dos veces",
+    "http-origin": "la solicitud viene de una página del navegador (encabezado Origin) y el servidor solo responde a programas",
+    "http-host": "el encabezado Host no es la dirección de este servidor",
+    "http-path": "el servidor no tiene la ruta {path}",
+    "http-method": "la ruta {path} solo acepta {allow}",
+    "http-query": "la ruta {path} no acepta {given} después del signo de interrogación",
+    "http-token-place": "el token del servidor está en la ruta o en el cuerpo; su único lugar es el encabezado Authorization",
+    "request-key-invalid": "Idempotency-Key son de 1 a {n} caracteres ASCII imprimibles",
+    "request-key-reused": "este Idempotency-Key ya llegó con otra solicitud: una llamada nueva necesita una clave nueva",
+    "job-unknown": "no existe la tarea {job}: la respuesta se guarda una hora y mientras el servidor funciona; lo que se hizo está en la bitácora (ops.log)",
+    "jobs-full": "ya hay {n} llamadas en espera o en curso: espera a que terminen algunas (GET /jobs)",
+    "blob-empty": "el archivo está vacío",
+    "blob-form": "un formulario (multipart/form-data) debe traer exactamente un archivo",
+    "served-path": "la ruta de un archivo va sin «..», sin nombres vacíos y sin diagonales invertidas",
+    "file-not-served": "solo se entregan los archivos de la emisión en out/ e inputs/sketch.readback.dxf",
+    "skill-unknown": "no existe la habilidad {name}; la lista está en GET /skills",
+    "serve-address": "la dirección es 127.0.0.1:PUERTO o [::1]:PUERTO, porque el servidor solo responde a este dispositivo; se dio: {address}",
+    "serve-taken": "el puerto {port} está ocupado: quizá el servidor ya está en marcha; si no, elige otro puerto",
+    "serve-bind": "el servidor no puede escuchar en {address} ({detail})",
+    "serve-projects-dir": "no existe la carpeta de proyectos {dir}: créala",
+    "cli-flag-missing": "el comando necesita la opción {flag}",
+    "cli-token-file": "después de token new va el nombre del archivo",
+    "token-missing": "no se puede leer el archivo del token {file}; créalo con: sikkatu token new {file}",
+    "token-mode": "el archivo del token {file} lo pueden leer otros además de ti (modo {mode}): guárdalo en la carpeta personal de Linux y ejecuta chmod 600 {file}",
+    "token-short": "el token en {file} debe ser una sola línea de al menos {n} caracteres, sin espacios",
+    "token-exists": "el archivo {file} ya existe; si quieres un token nuevo, bórralo tú primero",
+    "cannot-write": "no se puede escribir en {path} ({detail})"
   },
   "ops": {
     "ops.catalog": "La lista de operaciones: nombre, descripción, efecto, uso del modelo, acceso del agente, fase y el esquema de los argumentos.",
@@ -818,7 +855,7 @@
     "export.all": "La entrega en out/: por ahora el IFC del modelo (only=ifc) y, cuando ya están las cargas, model.loads.json: las cargas y su camino hasta los pilotes, para que SikkatuCAD las dibuje. No inicia mientras el modelo tenga errores; el archivo se lee de vuelta y se compara con el modelo, el núcleo de SikkatuCAD (cadtool o cad-lib, inputs/local/tools.json) construye cada elemento; la respuesta es manifest.json."
   },
   "cli": {
-    "usage": "Cómo llamar:\n  sikkatu call OPERACIÓN [--project CARPETA] [--args JSON|@ARCHIVO|-] [--reason TEXTO] [--llm live|off|replay:ARCHIVO] [--dry-run] [--json] [--as-agent]\n  sikkatu GRUPO ACCIÓN [--nombre-del-campo VALOR ...] [las mismas opciones]\n  sikkatu GRUPO ACCIÓN --help\n  sikkatu chat [--project CARPETA] [--llm live|replay:ARCHIVO] [--input ARCHIVO] [--session NOMBRE]\n  sikkatu trace summary [--project CARPETA] [--session NOMBRE]\n\nUn valor que empieza con «@» se lee de un archivo; «@@» es una «@» literal. El proyecto: --project; si no, la carpeta actual si contiene project.json; si no, la variable SIKKATU_PROJECT. Si stdout no es una terminal o se da --json, la respuesta se imprime como una sola línea de JSON.\n\nOperaciones:",
+    "usage": "Cómo llamar:\n  sikkatu call OPERACIÓN [--project CARPETA] [--args JSON|@ARCHIVO|-] [--reason TEXTO] [--llm live|off|replay:ARCHIVO] [--dry-run] [--json] [--as-agent]\n  sikkatu GRUPO ACCIÓN [--nombre-del-campo VALOR ...] [las mismas opciones]\n  sikkatu GRUPO ACCIÓN --help\n  sikkatu chat [--project CARPETA] [--llm live|replay:ARCHIVO] [--input ARCHIVO] [--session NOMBRE]\n  sikkatu trace summary [--project CARPETA] [--session NOMBRE]\n  sikkatu serve [--http 127.0.0.1:PUERTO] --token-file ARCHIVO --projects-dir CARPETA [--llm live|off|replay:ARCHIVO]\n  sikkatu token new ARCHIVO\n\nUn valor que empieza con «@» se lee de un archivo; «@@» es una «@» literal. El proyecto: --project; si no, la carpeta actual si contiene project.json; si no, la variable SIKKATU_PROJECT. Si stdout no es una terminal o se da --json, la respuesta se imprime como una sola línea de JSON.\n\nOperaciones:",
     "command_line": "  sikkatu {command} — {description}",
     "op_header": "sikkatu {command} (operación {op}) — {description}",
     "op_effect": "Efecto: {effect}; abierta al agente: {agent}.",
@@ -938,7 +975,11 @@
     "geology_read_head": "Discrepancias: {n}; revísalas con el cliente antes de geology import:",
     "geology_read_line": "  {text}",
     "chat_help": "sikkatu chat — un diálogo con Sikkatu sobre el proyecto: tú dices cómo ves la casa, el agente hace las preguntas del programa, muestra el resumen y las variantes del plano y llama a las operaciones; cada operación pasa por los mismos filtros y la misma bitácora que los comandos.\n  --project CARPETA — el proyecto (se crea si la carpeta no existe); si no, la carpeta actual con project.json o SIKKATU_PROJECT\n  --llm live|replay:ARCHIVO — el modelo de lenguaje; live por omisión si existe inputs/local/llm.json\n  --input ARCHIVO — respuestas desde un archivo (separadas por una línea ---); desde un archivo no se puede confirmar nada\n  --session NOMBRE — el nombre del diálogo en sessions/ (main por omisión)",
-    "trace_help": "sikkatu trace summary — qué hizo el programa en una sesión y en qué se fue el tiempo: operaciones y revisiones, lo que detuvieron los filtros, los tokens del modelo de lenguaje por tipo de trabajo y lo que quedó sin terminar; al final, cuántos tokens ha gastado el proyecto en total. Lee trace/NOMBRE.jsonl del proyecto; la carpeta trace/ se puede borrar: las sesiones se registran otra vez desde cero y la suma de tokens del proyecto no cambia.\n  --project CARPETA — el proyecto; si no, la carpeta actual con project.json o SIKKATU_PROJECT\n  --session NOMBRE — el nombre de un diálogo (main por omisión) o cli para las llamadas de la línea de comandos"
+    "trace_help": "sikkatu trace summary — qué hizo el programa en una sesión y en qué se fue el tiempo: operaciones y revisiones, lo que detuvieron los filtros, los tokens del modelo de lenguaje por tipo de trabajo y lo que quedó sin terminar; al final, cuántos tokens ha gastado el proyecto en total. Lee trace/NOMBRE.jsonl del proyecto; la carpeta trace/ se puede borrar: las sesiones se registran otra vez desde cero y la suma de tokens del proyecto no cambia.\n  --project CARPETA — el proyecto; si no, la carpeta actual con project.json o SIKKATU_PROJECT\n  --session NOMBRE — el nombre de un diálogo (main por omisión) o cli para las llamadas de la línea de comandos y http para las que llegaron al servidor",
+    "serve_help": "sikkatu serve — un servidor para los programas de este mismo dispositivo (el agente de Operit, scripts): las mismas operaciones, filtros y bitácora que los comandos; quien llama es siempre un agente. Solo responde a este dispositivo y solo con el token.\n  --http 127.0.0.1:PUERTO — la dirección (127.0.0.1:8790 por omisión)\n  --token-file ARCHIVO — el archivo con el token; lo crea sikkatu token new ARCHIVO\n  --projects-dir CARPETA — la carpeta de proyectos; una llamada nombra el proyecto por su carpeta ahí\n  --llm live|off|replay:ARCHIVO — el modelo de lenguaje para todas las llamadas; si no, lo elige inputs/local/llm.json del proyecto\nRutas: GET /health, /ops, /projects, /jobs, /skills, /files/PROYECTO/out/...; POST /call, /blobs. Cómo llamar: GET /skills/call-protocol.",
+    "token_help": "sikkatu token new ARCHIVO — crea un archivo con un token al azar para sikkatu serve; solo su dueño puede leerlo. Un archivo que ya existe se queda como está.",
+    "serve_ready": "Sikkatu responde en {url}. Proyectos: {dir}. Para detenerlo, Ctrl+C.",
+    "token_done": "El token quedó en {file}; solo tú puedes leerlo. Los programas que llaman a Sikkatu lo toman de ahí."
   },
   "stages": {
     "input": "captura del programa",
