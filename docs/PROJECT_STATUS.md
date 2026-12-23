@@ -191,6 +191,32 @@ Phase 4 contains eight work items: the norms as data behind one interface, the f
 
 Phase 4 is not yet complete.
 
+## Phase 6 — Engineering Analysis and Documentation
+
+Estimated completion: 0%
+
+Phase 6 contains eleven work items: the modes of vibration, wind and earthquake, deflections and cracks, the sheets of drawings, the calculation report, the ways other programs work with Sikkatu (a server over HTTP, the MCP protocol, Operit and SikkatuCAD), and the exchange with other analysis programs, for an engineer who wants to check the house in a familiar one. The server, MCP, Operit and SikkatuCAD do not depend on the calculation and go ahead of it.
+
+| PR | Work item | Status |
+| --- | --- | --- |
+| 6.1 | Solver: modes of vibration | Not started |
+| 6.2 | Wind and earthquake | Not started |
+| 6.3 | Deflections and cracks | Not started |
+| 6.4 | Drawings: the base, architectural sheets, setting out | Not started |
+| 6.5 | Drawings: frame and reinforcement | Not started |
+| 6.6 | Calculation report | Not started |
+| 6.7 | HTTP server | Completed |
+| 6.8 | MCP server | Not started |
+| 6.9 | Connection to Operit | Not started |
+| 6.10 | Exchange with SikkatuCAD | Not started |
+| 6.11 | Exchange with other analysis programs (optional) | Not started |
+
+### Verified Results
+
+- HTTP server: programs of the same device, the assistant in Operit first of all, can work with a project without the terminal. `sikkatu serve` answers this device alone, and only a program that has its token (`sikkatu token new` makes one and prints it nowhere); a page opened in a browser is refused. A call goes through the same entrance, gates and journal as a command, and its reply is the same byte for byte; the caller is always the agent, so what cannot be undone still waits for the person. A long operation keeps no program waiting: it runs by itself, the program asks how it stands or asks it to stop, and when the connection breaks nothing is lost. The changes are made one after another, so the server needs little memory however many calls come at once. A call sent again under the same number is not made twice, and one made with an old picture of the project in mind is refused when the model has changed since. A sketch or a report is sent ahead and gets into the project only with the operation that reads it; the files of a release are given out with their checksums. The server also gives out the rules an agent works by.
+
+Phase 6 is not yet complete.
+
 ## Current Development Stage
 
 Phase 4 — Structural Analysis
