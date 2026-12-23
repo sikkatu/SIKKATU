@@ -13,6 +13,7 @@ pub mod plan;
 pub mod refs;
 pub mod schema;
 pub mod sketch;
+pub mod structure;
 pub mod tablet;
 pub mod verify_golden;
 

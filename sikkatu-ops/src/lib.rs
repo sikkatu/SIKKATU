@@ -23,6 +23,7 @@ pub mod release;
 pub mod replay;
 pub mod status;
 pub mod store;
+pub mod structure;
 pub mod tools;
 pub mod util;
 

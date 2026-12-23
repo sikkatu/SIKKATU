@@ -1,6 +1,6 @@
 # Piles: the four limits and the rows of the tables
 
-Who: written with sikkatu in PR 4.1; no engineer has signed them yet
+Who: written with sikkatu in PR 4.1, `sel` in PR 4.2; no engineer has signed them yet
 Date: 2026-12-23
 Source: SP 24.13330.2021 with changes 1 and 2 (tables 7.2, 7.3, 7.4, the table of K of its second appendix, clauses 7.1.8, 7.1.11, 7.2.2, 7.2.5, 8.14), SP 63.13330.2018 (8.1.16, table 8.1), JGJ 94-2008 (5.2.2). The grounds are made up; the samples of `sp24rows.json` marked `th01` are those of the real report in `tests/geology/th01/`.
 
@@ -14,6 +14,9 @@ Source: SP 24.13330.2021 with changes 1 and 2 (tables 7.2, 7.3, 7.4, the table o
 - `sp24rows.json`: a sample and the rows of the tables it takes: the kind of the soil,
   `IL` and what it comes from, the columns of `IL` under the tip and along the shaft
   (`tip_il` is `null` where no tip may stand).
+- `sel01.json` to `sel07.json` (PR 4.2): the lengths of a catalogue and the longest pile
+  allowed, what a pile of each length carries, the load of a column, and the length and
+  the number of piles under it (`expected`), or the code of the refusal.
 
 ## How the values were worked out
 
@@ -34,3 +37,9 @@ driven, in full:
   `0.906 * (0.9 * 17 * 90 + 340 * 0.4524) = 1387 kN`;
 - by the report: `(24 * 1.2 + 400 * 0.09 - 2.4 * 0.09 * 7) / 3 = 21.10 t = 206.9 kN`;
 - against the service load the soil allows `326.7 / 1.2 = 272 kN`: the report is the least.
+
+`sel`: every pair of a length and a number from 1 to 4 whose piles carry the load, the one
+with the least length of all its piles, then with fewer piles, then with shorter ones.
+`sel05`: 480 kN; four piles of 5 m carry 520 and take 20 m, three of 8 m 600 and 24 m, two
+of 12 m 500 and 24 m: four of 5 m. No length carries anything: `pile-no-capacity`
+(`sel06`). Four of the strongest carry less than the load: `pile-cap-too-big` (`sel07`).

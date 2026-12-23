@@ -1,0 +1,7 @@
+{
+  "what": "three short piles: 18 m, against two of 10 m",
+  "catalog": {"lengths_mm": [6000, 8000, 10000], "max_length_mm": 10000},
+  "q_allow_kN": {"6000": 180, "8000": 230, "10000": 270},
+  "load_kN": 500,
+  "expected": {"length_mm": 6000, "n": 3}
+}

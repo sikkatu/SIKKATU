@@ -38,6 +38,9 @@ chat-c04-hand	tests/chat/c04.hand.json	ref	PR	3.17
 chat-c05	tests/chat/c05.in tests/chat/c05.answer{3,5}.json tests/chat/c05.expected.jsonl tests/chat/c05.transcript.txt	golden	PR	3.18
 chat-c05-replay	tests/chat/c05.replay.json	recorded	PR	3.18
 chat-c05-hand	tests/chat/c05.hand.json	ref	PR	3.18
+chat-c06	tests/chat/c06.in tests/chat/c06.inputs5.json tests/chat/c06.expected.jsonl tests/chat/c06.transcript.txt	golden	PR	4.2
+chat-c06-replay	tests/chat/c06.replay.json	recorded	PR	4.2
+chat-c06-hand	tests/chat/c06.hand.json	ref	PR	4.2
 norms-sp	tests/norms/{materials.in,materials.expected,combinations.expected}.json	ref	PR	4.1
 pile-pc	tests/pile/pc{01..08}.json	ref	PR	4.1
 th-geo-01	tests/geology/th01/{geology.json,report-tables.json}	ref	owner, partner	3.3
@@ -47,9 +50,9 @@ geo-pdf-replay	tests/geology/pdf/{en,ru,zh,th,cpt,scan}.replay.json	recorded	PR	
 geo-pdf-golden	tests/geology/pdf/{en,ru,zh,th,cpt,scan}.draft.json	golden	PR	3.9
 sp24-rows	tests/pile/sp24rows.json	ref	PR	4.1
 seismic-th	tests/seismic/th/cases.json	ref	PR	4.1
-pile-sel	tests/pile/sel{01..07}.json	ref	partner	4.2
-fc	tests/foundation/fc{01..06}.json	ref	partner	4.2
-house-a-struct	tests/fixtures/house-a/expected/struct.json	ref	partner	4.2
+pile-sel	tests/pile/sel{01..07}.json	ref	PR	4.2
+fc	tests/foundation/fc*.json	ref	PR	4.2
+house-a-struct	tests/fixtures/house-a/expected/struct.json	ref	PR	4.2
 house-a-loads	tests/fixtures/house-a/expected/loads.md	ref	partner	4.3
 site	tests/site/g0{1,2}.geojson tests/site/g0{1,2}.expected.json	ref	owner	4.3
 site-bad	tests/site/bad-{multi,hole}.geojson	broken	PR	4.3

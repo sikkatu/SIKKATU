@@ -11,6 +11,8 @@
 //! `cNN.answerK.json` (PR 3.18) is what the user answers in SikkatuCAD before their reply
 //! K on the sheet of the variants made last: it goes into `inputs/variants.answer.json`
 //! with the run and the hash of that sheet, which SikkatuCAD writes too.
+//! `cNN.inputsK.json` (PR 4.2) is what they put into `inputs/` before their reply K: the
+//! names there and the files of `tests/` they come from.
 //!
 //! * `chat-golden [cNN] [--update]`: compares, or with `--update` writes both files anew
 //!   (not in CI).
@@ -30,7 +32,7 @@ use sikkatu_ops::{dispatch, Actor, Call, Channel, Env, LlmMode};
 use crate::brief::{pretty, StandIn, TempDir};
 
 /// The dialogues.
-pub const DIALOGUES: [&str; 5] = ["c01", "c02", "c03", "c04", "c05"];
+pub const DIALOGUES: [&str; 6] = ["c01", "c02", "c03", "c04", "c05", "c06"];
 
 fn clock() -> Timestamp {
     Timestamp::parse("2026-03-01T00:00:00Z").expect("a time")
@@ -78,16 +80,30 @@ fn answer_sheet(project: &Path, from: &Path) -> Result<(), String> {
     fs::write(to.join("variants.answer.json"), pretty(&answer)).map_err(|e| e.to_string())
 }
 
+/// Copies the files `from` names into `inputs/` of the project.
+fn put_inputs(root: &Path, project: &Path, from: &Path) -> Result<(), String> {
+    let names: std::collections::BTreeMap<String, String> =
+        serde_json::from_str(&read(from)?).map_err(|e| format!("{}: {e}", from.display()))?;
+    let to = project.join("inputs");
+    fs::create_dir_all(&to).map_err(|e| e.to_string())?;
+    for (name, file) in names {
+        let file = root.join("tests").join(file);
+        fs::copy(&file, to.join(name)).map_err(|e| format!("{}: {e}", file.display()))?;
+    }
+    Ok(())
+}
+
 /// Runs the dialogue `name` in `dir` in `mode`, then repeats its journal.
 pub fn run_in(root: &Path, dir: &Path, name: &str, mode: &LlmMode) -> Result<Run, String> {
     let project = dir.join(name);
     let words = sikkatu_agent::replies(&read(&chat_dir(root).join(format!("{name}.in")))?);
-    // The replies up to an answer on the sheet of the variants, then those after it.
+    // The replies up to what the user puts into the project, then those after it.
     let mut parts = Vec::new();
     let mut from = 0;
     for k in 0..=words.len() {
-        let answer = chat_dir(root).join(format!("{name}.answer{}.json", k + 1));
-        if k < words.len() && !answer.is_file() {
+        let before = |what: &str| chat_dir(root).join(format!("{name}.{what}{}.json", k + 1));
+        let (answer, inputs) = (before("answer"), before("inputs"));
+        if k < words.len() && !answer.is_file() && !inputs.is_file() {
             continue;
         }
         if k > from {
@@ -97,8 +113,11 @@ pub fn run_in(root: &Path, dir: &Path, name: &str, mode: &LlmMode) -> Result<Run
             );
             from = k;
         }
-        if k < words.len() {
+        if k < words.len() && answer.is_file() {
             answer_sheet(&project, &answer)?;
+        }
+        if k < words.len() && inputs.is_file() {
+            put_inputs(root, &project, &inputs)?;
         }
     }
     let transcript = parts.join("\n");

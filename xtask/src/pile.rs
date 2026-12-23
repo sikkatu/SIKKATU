@@ -9,18 +9,20 @@
 //! `tests/pile/pc01.json` to `pc08.json`: a report, a pile and its lengths with the four
 //! limits worked out apart from the program, within 1 %, and which of them is the least.
 //! `tests/pile/sp24rows.json`: the rows and the columns of the tables of SP 24 a sample
-//! takes. The tests of this module run the same in CI.
+//! takes. `tests/pile/sel01.json` to `sel07.json` (PR 4.2): the length and the number of
+//! the piles under a column. The tests of this module run the same in CI.
 
 use std::path::Path;
 
 use serde_json::{json, Value};
-use sikkatu_model::{BhId, Borehole, Geology, PileInstall};
+use sikkatu_model::{BhId, Borehole, Code, Geology, PileInstall};
 use sikkatu_norms::ground::{Ground, Row};
 use sikkatu_norms::pile::{allowed, PileSpec};
 use sikkatu_norms::report::{capacity, PileShape};
 use sikkatu_norms::seismic::G;
 use sikkatu_norms::sp_ru::sp_ru;
 use sikkatu_norms::NormPackage;
+use sikkatu_struct::{pick, struct_rules, Length, NoPile, Want};
 
 /// The share a value may differ by from the report and from a value worked out by hand.
 pub const TOLERANCE: f64 = 0.005;
@@ -224,6 +226,45 @@ pub fn rows(root: &Path) -> Result<Outcome, String> {
     Ok(out)
 }
 
+/// Compares the length and the number of piles `struct.derive` picks for a load.
+pub fn selection(root: &Path) -> Result<Outcome, String> {
+    let mut out = Outcome::default();
+    for n in 1..=7 {
+        let name = format!("sel{n:02}");
+        let v = read(&root.join(format!("tests/pile/{name}.json")))?;
+        let most = v["catalog"]["max_length_mm"].as_i64().ok_or("no length")?;
+        let mut lengths = Vec::new();
+        for (l, q) in v["q_allow_kN"].as_object().ok_or("no q_allow_kN")? {
+            let length_mm: i64 = l.parse().map_err(|_| format!("{name}: length {l}"))?;
+            let allow_kn = q.as_f64().ok_or("no load")?;
+            if length_mm <= most {
+                lengths.push(Length {
+                    length_mm,
+                    allow_kn,
+                });
+            }
+        }
+        lengths.sort_by_key(|l| l.length_mm);
+        let want = Want {
+            kn: v["load_kN"].as_f64().ok_or("no load_kN")?,
+            cap_kn: Vec::new(),
+            least: 1,
+        };
+        let max = struct_rules().pile.count_max;
+        let got = match pick(&lengths, &[want], max) {
+            Ok((i, under)) => json!({"length_mm": lengths[i].length_mm, "n": under[0]}),
+            Err(NoPile::NoCapacity) => json!({"error": Code::PileNoCapacity}),
+            Err(NoPile::TooMany(_)) => json!({"error": Code::PileCapTooBig}),
+        };
+        out.values += 1;
+        if !same(&got, &v["expected"]) {
+            out.wrong
+                .push(format!("{name}: {got}, by hand {}", v["expected"]));
+        }
+    }
+    Ok(out)
+}
+
 fn same(a: &Value, b: &Value) -> bool {
     match (a, b) {
         (Value::Array(a), Value::Array(b)) => {
@@ -259,6 +300,11 @@ pub fn run(args: &[String]) -> i32 {
             "sp24rows",
             "samples take the rows of SP 24 they should",
             rows(&root),
+        ),
+        (
+            "sel01 to sel07",
+            "columns get the piles of the hand",
+            selection(&root),
         ),
     ] {
         match o {
@@ -305,5 +351,12 @@ mod tests {
         let o = super::rows(&crate::workspace_root()).unwrap();
         assert!(o.wrong.is_empty(), "{:#?}", o.wrong);
         assert_eq!(o.values, 22);
+    }
+
+    #[test]
+    fn pile_check_picks_the_piles_of_the_hand() {
+        let o = super::selection(&crate::workspace_root()).unwrap();
+        assert!(o.wrong.is_empty(), "{:#?}", o.wrong);
+        assert_eq!(o.values, 7);
     }
 }

@@ -1,0 +1,74 @@
+{
+  "what": "both take the same concrete: caps",
+  "floor_z_mm": 0,
+  "ground_z_mm": -300,
+  "column_side_mm": 300,
+  "columns": [
+    {"at": [0, 0], "cap_kN": 300.0, "raft_kN": 150.0},
+    {"at": [2400, 0], "cap_kN": 300.0, "raft_kN": 150.0},
+    {"at": [4800, 0], "cap_kN": 300.0, "raft_kN": 150.0},
+    {"at": [0, 3500], "cap_kN": 300.0, "raft_kN": 150.0},
+    {"at": [2400, 3500], "cap_kN": 300.0, "raft_kN": 150.0},
+    {"at": [4800, 3500], "cap_kN": 300.0, "raft_kN": 150.0},
+    {"at": [0, 7000], "cap_kN": 300.0, "raft_kN": 150.0},
+    {"at": [2400, 7000], "cap_kN": 300.0, "raft_kN": 150.0},
+    {"at": [4800, 7000], "cap_kN": 300.0, "raft_kN": 150.0}
+  ],
+  "pile": {"side_mm": 400, "concrete": "B35"},
+  "q_allow_kN": {"6000": 200.0, "8000": 240.0},
+  "geology": {
+    "boreholes": [
+      {
+        "id": "bh-1",
+        "x_mm": 0,
+        "y_mm": 0,
+        "ground_z_mm": -300,
+        "gwt_depth_mm": 3000,
+        "end_mm": 12000,
+        "samples": [],
+        "layers": [
+          {"layer": "loam", "top_mm": 0, "bottom_mm": 4000, "src": {"page": 1}},
+          {"layer": "clay", "top_mm": 4000, "bottom_mm": 12000, "src": {"page": 1}}
+        ]
+      }
+    ],
+    "piles": [],
+    "shallow": [],
+    "recommendations": [],
+    "layers": [
+      {
+        "id": "loam",
+        "name": "Loam, stiff",
+        "soil": "loam",
+        "values": [
+          {"param": "il", "kind": "normative", "v": 0.3, "src": {"page": 2}},
+          {"param": "ip_pct", "kind": "normative", "v": 12.0, "src": {"page": 2}},
+          {"param": "e", "kind": "normative", "v": 0.7, "src": {"page": 2}}
+        ],
+        "src": {"page": 2}
+      },
+      {
+        "id": "clay",
+        "name": "Clay, hard",
+        "soil": "clay",
+        "values": [
+          {"param": "il", "kind": "normative", "v": -0.1, "src": {"page": 2}},
+          {"param": "ip_pct", "kind": "normative", "v": 20.0, "src": {"page": 2}},
+          {"param": "e", "kind": "normative", "v": 0.6, "src": {"page": 2}}
+        ],
+        "src": {"page": 2}
+      }
+    ]
+  },
+  "expected": {
+    "kind": "pile_caps",
+    "rule": 5,
+    "length_mm": 6000,
+    "piles": 18,
+    "under_columns": [2, 2, 2, 2, 2, 2, 2, 2, 2],
+    "caps_m3": 18.012,
+    "caps_share_pct": 42.86,
+    "caps_gap_mm": 1000,
+    "raft_m3": 18.012
+  }
+}

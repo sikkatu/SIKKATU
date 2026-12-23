@@ -339,7 +339,7 @@
       "plan": [
         "los claros se juzgan por la estructura derivada de los muros del plano, no por la estructura del bloque struct",
         "la luz natural es solo la superficie de las ventanas (1/8 del piso de un cuarto habitable): no se revisan el asoleamiento ni la sombra de las casas vecinas, y la orientación de las ventanas solo donde el usuario la indicó (revisión del programa)",
-        "la altura libre sobre un tramo: el hueco en la losa sobre la escalera es su rectángulo completo, cortado por la estructura (PR 4.2)",
+        "no se mide la altura libre sobre un tramo: el hueco en la losa sobre la escalera es su rectángulo completo, y las trabes de la estructura quedan fuera de él",
         "la protección contra caídas desde ventanas arriba del primer nivel con el antepecho del vano por debajo de 900 mm (Ley Federal 384, art. 30, parte 5; SP 538.1325800.2024, inciso 5.5): los barandales, los seguros de las hojas y el vidrio de seguridad se eligen con el proveedor de ventanas"
       ],
       "design": [
@@ -352,6 +352,7 @@
         "la rigidez de los muros de relleno",
         "la interacción suelo–estructura en un sismo más allá de los resortes en las cabezas de los pilotes",
         "los tramos de escalera y los cabios del techo",
+        "los dinteles sobre ventanas y puertas: la estructura todavía no los pone",
         "un análisis no lineal del modelo completo",
         "el colapso progresivo",
         "las acciones por temperatura y contracción",
@@ -376,6 +377,37 @@
       "no-cad-view": [
         "la geometría del IFC no la revisó el núcleo de SikkatuCAD"
       ]
+    }
+  },
+  "struct": {
+    "asked_raft": "Losa de cimentación sobre pilotes: así lo pediste.",
+    "asked_caps": "Dados separados sobre pilotes bajo las columnas: así lo pediste.",
+    "both": "La losa de cimentación lleva {raft} m³ de concreto; los dados separados con el piso de la planta baja, {caps} m³.",
+    "asked_weak": "Dados separados sobre pilotes bajo las columnas: así lo pediste. Pero el sondeo {bh} tiene suelo blando de {top} a {bottom} m de profundidad: el piso de la planta baja apoyado en él se va a hundir y agrietar si no se cambia ese suelo por arena compactada. Es más segura una losa de cimentación.",
+    "weak": "Losa de cimentación sobre pilotes: el sondeo {bh} tiene suelo blando de {top} a {bottom} m de profundidad, y un piso apoyado en él se hundiría y se agrietaría; la losa descansa en los pilotes y es ella misma el piso.",
+    "crowded": "Losa de cimentación sobre pilotes: los dados separados ocuparían {share} % del área de la casa y casi se juntarían (entre dos de ellos quedan {gap} mm).",
+    "many": "Losa de cimentación sobre pilotes: con dados separados, una de las columnas necesitaría más de cuatro pilotes.",
+    "report": "Losa de cimentación sobre pilotes: la recomienda el estudio de mecánica de suelos (página {page}).",
+    "less_caps": "Dados separados sobre pilotes bajo las columnas, con contratrabes entre ellos: junto con el piso de la planta baja llevan {caps} m³ de concreto; una losa de cimentación, {raft} m³.",
+    "less_raft": "Losa de cimentación sobre pilotes: lleva {raft} m³ de concreto; los dados separados con el piso de la planta baja, {caps} m³.",
+    "only_caps": "Dados separados sobre pilotes bajo las columnas, con contratrabes entre ellos: los pilotes del catálogo no soportan aquí una losa de cimentación."
+  },
+  "struct_check": {
+    "column": "columna {id}",
+    "beam": "trabe {id}",
+    "slab": "losa {id}",
+    "on_column": " sobre la columna {id}",
+    "on_beam": " sobre la trabe {id}",
+    "on_cap": " sobre el dado {id}",
+    "on_raft": " sobre la losa de cimentación {id}",
+    "on_piles": " sobre los pilotes {ids}",
+    "spacing": "{gap} mm entre ejes; se necesitan al menos {min} mm",
+    "stale": "la estructura se hizo antes de cambiar {blocks}; llama a struct.derive",
+    "blocks": {
+      "arch": "la arquitectura",
+      "grid": "la retícula",
+      "levels": "los niveles",
+      "geology": "los sondeos"
     }
   }
 }

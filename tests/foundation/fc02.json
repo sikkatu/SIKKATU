@@ -1,0 +1,74 @@
+{
+  "what": "1 m of fill that nobody compacted: a raft",
+  "floor_z_mm": 0,
+  "ground_z_mm": -300,
+  "column_side_mm": 300,
+  "columns": [
+    {"at": [0, 0], "cap_kN": 260.0, "raft_kN": 330.0},
+    {"at": [4000, 0], "cap_kN": 260.0, "raft_kN": 330.0},
+    {"at": [8000, 0], "cap_kN": 260.0, "raft_kN": 330.0},
+    {"at": [0, 4500], "cap_kN": 260.0, "raft_kN": 330.0},
+    {"at": [4000, 4500], "cap_kN": 260.0, "raft_kN": 330.0},
+    {"at": [8000, 4500], "cap_kN": 260.0, "raft_kN": 330.0}
+  ],
+  "pile": {"side_mm": 260, "concrete": "B35"},
+  "q_allow_kN": {"6000": 150.0, "8000": 210.0},
+  "geology": {
+    "boreholes": [
+      {
+        "id": "bh-1",
+        "x_mm": 0,
+        "y_mm": 0,
+        "ground_z_mm": -300,
+        "gwt_depth_mm": 3000,
+        "end_mm": 12000,
+        "samples": [],
+        "layers": [
+          {"layer": "fill", "top_mm": 0, "bottom_mm": 1000, "src": {"page": 1}},
+          {"layer": "loam", "top_mm": 1000, "bottom_mm": 5000, "src": {"page": 1}},
+          {"layer": "clay", "top_mm": 5000, "bottom_mm": 12000, "src": {"page": 1}}
+        ]
+      }
+    ],
+    "piles": [],
+    "shallow": [],
+    "recommendations": [],
+    "layers": [
+      {"id": "fill", "name": "Fill, not compacted", "soil": "fill", "values": [], "src": {"page": 2}},
+      {
+        "id": "loam",
+        "name": "Loam, stiff",
+        "soil": "loam",
+        "values": [
+          {"param": "il", "kind": "normative", "v": 0.3, "src": {"page": 2}},
+          {"param": "ip_pct", "kind": "normative", "v": 12.0, "src": {"page": 2}},
+          {"param": "e", "kind": "normative", "v": 0.7, "src": {"page": 2}}
+        ],
+        "src": {"page": 2}
+      },
+      {
+        "id": "clay",
+        "name": "Clay, hard",
+        "soil": "clay",
+        "values": [
+          {"param": "il", "kind": "normative", "v": -0.1, "src": {"page": 2}},
+          {"param": "ip_pct", "kind": "normative", "v": 20.0, "src": {"page": 2}},
+          {"param": "e", "kind": "normative", "v": 0.6, "src": {"page": 2}}
+        ],
+        "src": {"page": 2}
+      }
+    ]
+  },
+  "expected": {
+    "kind": "raft",
+    "rule": 2,
+    "weak": {"borehole": "bh-1", "top_mm": 0, "bottom_mm": 1000},
+    "length_mm": 8000,
+    "piles": 12,
+    "under_columns": [2, 2, 2, 2, 2, 2],
+    "caps_m3": 9.89,
+    "caps_share_pct": 12.38,
+    "caps_gap_mm": 3050,
+    "raft_m3": 22.184
+  }
+}

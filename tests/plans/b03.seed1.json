@@ -2983,7 +2983,7 @@
             "host": "wal-2",
             "id": "opn-1",
             "kind": "window",
-            "offset_mm": 900,
+            "offset_mm": 850,
             "sill_mm": 900,
             "type": "otp-7",
             "width_mm": 900
@@ -3051,7 +3051,7 @@
             "host": "wal-13",
             "id": "opn-7",
             "kind": "window",
-            "offset_mm": 2400,
+            "offset_mm": 2350,
             "sill_mm": 900,
             "type": "otp-6",
             "width_mm": 800

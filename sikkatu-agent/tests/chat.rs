@@ -61,7 +61,7 @@ fn chat_c01() {
     let apply = lines.iter().find(|l| l.op == "plan.apply").unwrap();
     assert_eq!(
         (apply.result.as_str(), apply.args["candidate"].as_str()),
-        ("ok", Some("c2"))
+        ("ok", Some("c3"))
     );
     assert!(lines.iter().all(|l| l.op != "project.delete"));
     assert!(root.join("sessions/main.jsonl").is_file());

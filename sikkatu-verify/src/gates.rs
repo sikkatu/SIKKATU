@@ -17,8 +17,8 @@ use crate::suite::SuiteRun;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Needs {
     Checks(&'static [&'static str]),
-    /// Every check of the run.
-    Everything,
+    /// Every check of the run; an error of these codes blocks nothing.
+    EverythingBut(&'static [Code]),
 }
 
 /// One row of the table.
@@ -83,7 +83,9 @@ pub const GATES: &[Gate] = &[
     },
     Gate {
         op: "export.all",
-        needs: Needs::Everything,
+        // A frame without a report of the ground has no foundation yet (PR 4.2): its model
+        // may be looked at all the same, and the manifest counts the error.
+        needs: Needs::EverythingBut(&[Code::GeologyMissing]),
         codes: &[
             Code::StalePlan,
             Code::StaleResults,
@@ -114,13 +116,13 @@ pub fn blocking(op: &str, run: &SuiteRun) -> Vec<Issue> {
     };
     let mut out = Vec::new();
     for r in &run.reports {
-        let needed = r.check == SCHEMA
-            || match g.needs {
-                Needs::Everything => true,
-                Needs::Checks(list) => list.contains(&r.check),
-            };
+        let (needed, but): (bool, &[Code]) = match g.needs {
+            Needs::EverythingBut(but) => (true, but),
+            Needs::Checks(list) => (r.check == SCHEMA || list.contains(&r.check), &[]),
+        };
         for i in &r.issues {
-            let stops = (needed && i.severity == Severity::Error) || g.codes.contains(&i.code);
+            let error = i.severity == Severity::Error && !but.contains(&i.code);
+            let stops = (needed && error) || g.codes.contains(&i.code);
             if stops && !out.contains(i) {
                 out.push(i.clone());
             }

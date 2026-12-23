@@ -1,27 +1,27 @@
 {
   "bbox_m": {
     "max": [
-      14.4,
-      15.399999904632567,
+      14.699999809265137,
+      15.699999809265137,
       8.105566452789597
     ],
     "min": [
-      2.2943229330917094,
-      3.2943229330917094,
-      -7.95
+      2.0999999046325684,
+      3.0999999046325684,
+      -7.8
     ]
   },
   "failures_by_reason": {},
-  "ifc_sha256": "3ddea5a148f04d5c0ccbf1de9ed615243481690613ff5f63489dae7bd5e0f316",
-  "mesh_ms": 6,
+  "ifc_sha256": "5ce5465557234b2f525a07fdfba8aa7c7a22aae9d841c92e043b0f93fdcddcd3",
+  "mesh_ms": 5,
   "products": [],
   "recorded": true,
   "source": "cadtool call house-b.ifc '{\"op\":\"mesh_report\",\"detail\":\"problems\"}', SikkatuCAD 1.3.5 (99ed40f), x86_64",
   "totals": {
     "empty": 0,
     "failed": 0,
-    "ok": 243,
-    "products": 243,
-    "triangles": 3104
+    "ok": 226,
+    "products": 226,
+    "triangles": 3020
   }
 }

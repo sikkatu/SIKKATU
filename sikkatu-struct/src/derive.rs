@@ -1,0 +1,924 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! `struct.derive`: the frame and the foundation of a plan, written into the model.
+//!
+//! An element of the same kind at the same nodes keeps its id, and all of it, when nothing
+//! of it changed; a slab where it lies over the old one, a pile by its place in the group
+//! of its column. The others get numbers from the counters of the model.
+//! `struct.derived_from` holds the hashes of the plan, the grid, the storeys and the
+//! boreholes: the check `stale-plan` compares them.
+//!
+//! Without boreholes the frame is made and the foundation left out: nobody can know
+//! where a pile holds. The check `piles` then asks for the report.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use serde::{Deserialize, Serialize};
+use sikkatu_geom::{Poly, Pt};
+use sikkatu_model::lang::{num, object, ByLang, TextFile};
+use sikkatu_model::{
+    content_hash, Beam, BeamKind, BemId, BhId, ColId, Column, Fact, Footing, FootingKind,
+    FoundationChoice, FoundationKind, FtgId, GrdId, GridDir, MatId, Material, MaterialKind, Mm,
+    Node, Origin, PilId, Pile, Project, Real, SchemaVersion, SecId, Section, SectionShape, Slab,
+    SlabKind, SlbId, Source, SpanType, StructDerivedFrom, Xy, SCHEMA_VERSION,
+};
+use sikkatu_norms::country::{CatalogPile, Country};
+use sikkatu_norms::pile::Limit;
+use sikkatu_norms::NormPackage;
+
+use crate::foundation::{shallow_advised, Ask, Bearing, Foundation, NoFoundation, Post, Why};
+use crate::loads::{block, down, grade, Load};
+use crate::map::{Map, Seg};
+use crate::piles::{lengths, Driven};
+use crate::rules::{struct_rules, up};
+use crate::scheme::Scheme;
+
+/// Why there is no frame.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Refused {
+    /// The model has no rooms.
+    NoPlan,
+    /// A beam or a column of the frame stands at a point no two axes cross at.
+    OffGrid { x_mm: i64, y_mm: i64 },
+    /// The package has no such class of concrete.
+    NoClass(String),
+    /// No pile of the catalogue holds anything at the depths the report knows.
+    NoCapacity,
+    /// More than four piles are needed under the columns at these nodes.
+    TooManyPiles(Vec<Node>),
+    /// The caps of the columns at these nodes, asked for by the user, would run into each
+    /// other.
+    CapsMeet(Vec<Node>),
+    /// The piles of the columns at these nodes would stand too close under a raft.
+    PilesMeet(Vec<Node>),
+}
+
+/// What the piles of the columns nearest to a borehole are.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ZoneOf {
+    pub borehole: BhId,
+    pub length_mm: i64,
+    /// The service load one pile may carry, kN, and what limits it.
+    pub allow_kn: f64,
+    pub by: Limit,
+}
+
+/// What comes down a column and what it stands on.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Under {
+    pub column: ColId,
+    /// The preliminary service load at the top of the foundation, kN.
+    pub load_kn: f64,
+    pub piles: usize,
+}
+
+/// What was made.
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct Report {
+    pub under: Vec<Under>,
+    pub zones: Vec<ZoneOf>,
+    /// The pile of the catalogue.
+    pub pile: Option<String>,
+    /// Columns farther from every borehole than the rules allow.
+    pub far: Vec<ColId>,
+    /// The page where the report advises a foundation without piles.
+    pub shallow_page: Option<u32>,
+    pub kept: usize,
+    pub made: usize,
+    pub gone: usize,
+}
+
+/// The texts of the choice (`data/texts_<lang>.json`, object `struct`).
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Texts {
+    asked_raft: String,
+    asked_caps: String,
+    both: String,
+    asked_weak: String,
+    weak: String,
+    crowded: String,
+    many: String,
+    report: String,
+    less_caps: String,
+    less_raft: String,
+    only_caps: String,
+}
+
+fn texts() -> &'static Texts {
+    static T: ByLang<Texts> = ByLang::new();
+    object(TextFile::Texts, "struct", &T)
+}
+
+/// The report and the package of norms as what piles carry.
+struct Ground<'a> {
+    p: &'a Project,
+    norms: &'a dyn NormPackage,
+    /// The design load by the service load.
+    ratio: f64,
+}
+
+impl Bearing for Ground<'_> {
+    fn lengths(&self, bh: &BhId, pile: &CatalogPile, head_z: i64) -> Vec<Driven> {
+        lengths(self.norms, &self.p.geology, bh, pile, head_z, self.ratio)
+    }
+}
+
+/// Counters of new elements.
+struct Ids(BTreeMap<String, u64>);
+
+impl Ids {
+    fn take(&mut self, prefix: &str) -> u64 {
+        let n = self.0.entry(prefix.to_string()).or_insert(1);
+        let id = (*n).max(1);
+        *n = id + 1;
+        id
+    }
+}
+
+/// The nodes of the grid by their place.
+struct Nodes(
+    BTreeMap<i64, Vec<(GrdId, i64, i64)>>,
+    BTreeMap<i64, Vec<(GrdId, i64, i64)>>,
+);
+
+impl Nodes {
+    fn of(p: &Project) -> Nodes {
+        let mut n = Nodes(BTreeMap::new(), BTreeMap::new());
+        for g in &p.grid {
+            let to = match g.dir {
+                GridDir::X => &mut n.0,
+                GridDir::Y => &mut n.1,
+            };
+            to.entry(g.pos_mm.0)
+                .or_default()
+                .push((g.id.clone(), g.from_mm.0, g.to_mm.0));
+        }
+        n
+    }
+
+    fn at(&self, (x, y): (i64, i64)) -> Result<Node, Refused> {
+        let of = |m: &BTreeMap<i64, Vec<(GrdId, i64, i64)>>, pos: i64, t: i64| {
+            m.get(&pos)?
+                .iter()
+                .find(|(_, from, to)| *from <= t && t <= *to)
+                .map(|g| g.0.clone())
+        };
+        match (of(&self.0, x, y), of(&self.1, y, x)) {
+            (Some(x), Some(y)) => Ok(Node { x, y }),
+            _ => Err(Refused::OffGrid { x_mm: x, y_mm: y }),
+        }
+    }
+}
+
+/// The library of the model with what the frame adds.
+struct Lib<'a> {
+    p: &'a mut Project,
+    ids: &'a mut Ids,
+    origin: Origin,
+}
+
+impl Lib<'_> {
+    fn section(&mut self, b: i64, h: i64) -> SecId {
+        if let Some(s) = self
+            .p
+            .lib
+            .sections
+            .iter()
+            .find(|s| s.b_mm.0 == b && s.h_mm.0 == h)
+        {
+            return s.id.clone();
+        }
+        let id = SecId::new(self.ids.take("sec"));
+        self.p.lib.sections.push(Section {
+            id: id.clone(),
+            shape: SectionShape::Rect,
+            b_mm: Mm(b),
+            h_mm: Mm(h),
+            origin: Some(self.origin.clone()),
+        });
+        id
+    }
+
+    fn material(&mut self, kind: MaterialKind, grade: &str, class: &str, density: f64) -> MatId {
+        if let Some(m) = self.p.lib.materials.iter().find(|m| {
+            m.kind == kind
+                && m.grade == grade
+                && m.norm_class == class
+                && m.density_kg_m3.0 == density
+        }) {
+            return m.id.clone();
+        }
+        let id = MatId::new(self.ids.take("mat"));
+        self.p.lib.materials.push(Material {
+            id: id.clone(),
+            kind,
+            grade: grade.to_string(),
+            norm_class: class.to_string(),
+            density_kg_m3: Real(density),
+            origin: Some(self.origin.clone()),
+        });
+        id
+    }
+}
+
+/// The free height of a column in its sides decides its size where the load does not: the
+/// largest distance between two beams of one direction that hold it, twice the part above
+/// the last of them.
+fn side_of(s: &Scheme, at: (i64, i64), base: i64, top: i64, design_kn: f64, rb_mpa: f64) -> i64 {
+    let r = &struct_rules().column;
+    let free = [true, false].map(|along_x| {
+        let mut z: Vec<i64> = s
+            .beams
+            .iter()
+            .filter(|b| b.seg.along_x == along_x && b.seg.hit(at).is_some())
+            .map(|b| b.top_z)
+            .chain([base])
+            .collect();
+        z.sort_unstable();
+        z.dedup();
+        let last = *z.last().unwrap_or(&base);
+        z.windows(2)
+            .map(|w| w[1] - w[0])
+            .chain([2 * (top - last)])
+            .max()
+            .unwrap_or(0)
+    });
+    let slender = free[0].max(free[1]).div_euclid(r.free_height_sides);
+    let load = (design_kn * 1000.0 / (r.stress_share * rb_mpa)).sqrt();
+    up(slender.max(load.ceil() as i64), r.step_mm).max(r.side_min_mm)
+}
+
+fn tenth(v: f64) -> f64 {
+    (v * 10.0).round() / 10.0
+}
+
+fn fill(t: &str, with: &[(&str, String)]) -> String {
+    with.iter()
+        .fold(t.to_string(), |t, (k, v)| t.replace(&format!("{{{k}}}"), v))
+}
+
+/// The reason of the choice in plain words.
+fn reason(p: &Project, kind: FoundationKind, why: &Why) -> String {
+    let t = texts();
+    let weak = |t: &str, w: &crate::foundation::WeakGround| {
+        let name = p
+            .geology
+            .boreholes
+            .iter()
+            .find(|b| b.id == w.bh)
+            .and_then(|b| b.label.clone())
+            .unwrap_or_else(|| w.bh.to_string());
+        fill(
+            t,
+            &[
+                ("bh", name),
+                ("top", num(w.top_mm as f64 / 1000.0)),
+                ("bottom", num(w.bottom_mm as f64 / 1000.0)),
+            ],
+        )
+    };
+    match why {
+        Why::Asked { weak: ground, both } => {
+            let mut said = match ground {
+                _ if kind == FoundationKind::Raft => t.asked_raft.clone(),
+                None => t.asked_caps.clone(),
+                Some(w) => weak(&t.asked_weak, w),
+            };
+            if let Some((caps, raft)) = both {
+                let both = fill(&t.both, &[("caps", num(*caps)), ("raft", num(*raft))]);
+                said = format!("{said} {both}");
+            }
+            said
+        }
+        Why::Weak(w) => weak(&t.weak, w),
+        Why::Crowded { share, gap_mm } => fill(
+            &t.crowded,
+            &[
+                ("share", format!("{:.0}", share * 100.0)),
+                ("gap", gap_mm.map_or("0".into(), |g| g.max(0).to_string())),
+            ],
+        ),
+        Why::ManyPiles => t.many.clone(),
+        Why::Report { page } => fill(&t.report, &[("page", page.to_string())]),
+        Why::Concrete { raft_m3, .. } if !raft_m3.is_finite() => t.only_caps.clone(),
+        Why::Concrete { caps_m3, raft_m3 } => fill(
+            if kind == FoundationKind::Raft {
+                &t.less_raft
+            } else {
+                &t.less_caps
+            },
+            &[("caps", num(*caps_m3)), ("raft", num(*raft_m3))],
+        ),
+    }
+}
+
+/// An element as it is written, without who made it and when.
+fn same<T: Serialize>(a: &T, b: &T) -> bool {
+    let bare = |x: &T| {
+        let mut v = serde_json::to_value(x).unwrap_or_default();
+        if let Some(o) = v.as_object_mut() {
+            o.remove("origin");
+        }
+        v
+    };
+    bare(a) == bare(b)
+}
+
+/// The elements of one list: the ids of the old ones by what they are, and the counts.
+struct Keep<'a, T> {
+    old: Vec<(String, &'a T)>,
+    used: BTreeSet<usize>,
+}
+
+impl<'a, T: Serialize + Clone> Keep<'a, T> {
+    fn new(old: &'a [T], key: impl Fn(&T) -> String) -> Keep<'a, T> {
+        Keep {
+            old: old.iter().map(|x| (key(x), x)).collect(),
+            used: BTreeSet::new(),
+        }
+    }
+
+    /// The old element of this key that no new one took yet.
+    fn take(&mut self, key: &str) -> Option<&'a T> {
+        let i = (0..self.old.len()).find(|i| !self.used.contains(i) && self.old[*i].0 == key)?;
+        self.used.insert(i);
+        Some(self.old[i].1)
+    }
+
+    fn done(self, report: &mut Report, now: usize) {
+        report.kept += self.used.len();
+        report.made += now - self.used.len();
+        report.gone += self.old.len() - self.used.len();
+    }
+}
+
+/// Old element `old` when `new` says the same, else `new`.
+fn settle<T: Serialize + Clone>(old: Option<&T>, new: T) -> T {
+    match old {
+        Some(o) if same(o, &new) => o.clone(),
+        _ => new,
+    }
+}
+
+fn xy(p: &Poly) -> Vec<Xy> {
+    p.points().iter().map(|q| Xy::new(q.x, q.y)).collect()
+}
+
+/// Which old slab each new one is: of the same storey and kind, the one it lies over most,
+/// when that is more than half of the smaller of the two; the pairs that share most first.
+fn slabs_before(old: &[Slab], new: &[Slab]) -> Vec<Option<usize>> {
+    let ring = |s: &Slab| {
+        let ring = s.contour.iter().map(|v| Pt::new(v.0 .0, v.1 .0));
+        Poly::new(ring.collect())
+    };
+    let (was, now): (Vec<Poly>, Vec<Poly>) = (
+        old.iter().map(ring).collect(),
+        new.iter().map(ring).collect(),
+    );
+    let mut pairs: Vec<(i128, usize, usize)> = Vec::new();
+    for (i, a) in now.iter().enumerate() {
+        for (j, b) in was.iter().enumerate() {
+            if new[i].level != old[j].level || new[i].kind != old[j].kind {
+                continue;
+            }
+            let shared = sikkatu_geom::intersection(a, b).map_or(0, |r| r.area());
+            if 2 * shared > a.area().min(b.area()) {
+                pairs.push((-shared, i, j));
+            }
+        }
+    }
+    pairs.sort_unstable();
+    let mut out = vec![None; new.len()];
+    let mut taken = BTreeSet::new();
+    for (_, i, j) in pairs {
+        if out[i].is_none() && taken.insert(j) {
+            out[i] = Some(j);
+        }
+    }
+    out
+}
+
+/// The frame of the plan of `p` with its foundation, as journal line `op` writes it; the
+/// catalogue and the grades are those of `country`.
+pub fn derive(p: &Project, country: &Country, op: u64) -> Result<(Project, Report), Refused> {
+    let r = struct_rules();
+    let norms = sikkatu_norms::package(p.meta.norm_package.as_str())
+        .ok_or_else(|| Refused::NoClass(r.concrete.class.clone()))?;
+    let concrete = norms
+        .concrete(&r.concrete.class)
+        .ok_or_else(|| Refused::NoClass(r.concrete.class.clone()))?;
+    let m = Map::new(p).ok_or(Refused::NoPlan)?;
+    let mut s = Scheme::new(&m);
+    let nodes = Nodes::of(p);
+    let floor_z = m.levels[0].elevation_mm.0;
+    let base = floor_z - r.ground_floor.build_up_mm;
+    // The loads, the sides of the columns by them, then the columns' own weight.
+    let from = down(&m, &s, norms);
+    let sides: Vec<i64> = s
+        .columns
+        .iter()
+        .map(|c| {
+            let load = from.decks.get(&c.at).copied().unwrap_or_default();
+            side_of(&s, c.at, base, c.top_z, load.design(norms), concrete.rb_mpa)
+        })
+        .collect();
+    for (c, side) in s.columns.iter_mut().zip(sides) {
+        c.side_mm = side;
+    }
+    s.columns.sort_by_key(|c| (c.at.1, c.at.0));
+    let spans: Vec<(Seg, bool)> = m
+        .frame
+        .spans
+        .iter()
+        .map(|x| {
+            let seg = Seg::between(x.a, x.b);
+            let wall = m.walls_on(0, &seg).any(|w| w.external);
+            (seg, wall)
+        })
+        .collect();
+    let mut found: Option<(Foundation, Why)> = None;
+    let mut posts: Vec<Post> = Vec::new();
+    if !p.geology.boreholes.is_empty() {
+        let g = &r.grade_beam;
+        // Grade beams of the least width for their weight; the walls on them count more.
+        let rough: Vec<(Seg, i64, i64)> = spans
+            .iter()
+            .map(|(x, _)| {
+                let h = up(x.span() / g.span_share, g.step_mm).max(g.h_min_mm);
+                (*x, g.b_min_mm, h)
+            })
+            .collect();
+        let low = grade(&m, &rough);
+        for c in &s.columns {
+            let own = block(
+                i128::from(c.side_mm) * i128::from(c.side_mm),
+                c.top_z - base,
+            );
+            let mut on_cap = from.decks.get(&c.at).copied().unwrap_or_default();
+            on_cap.add(&own, 1.0);
+            let mut on_raft = on_cap;
+            on_cap.add(&low.get(&c.at).copied().unwrap_or_default(), 1.0);
+            on_raft.add(&from.raft.get(&c.at).copied().unwrap_or_default(), 1.0);
+            posts.push(Post {
+                at: c.at,
+                side_mm: c.side_mm,
+                on_cap,
+                on_raft,
+            });
+        }
+        let mut all = Load::default();
+        for p in &posts {
+            all.add(&p.on_cap, 1.0);
+        }
+        let ratio = all.design(norms) / all.service().max(1e-9);
+        let on: Vec<bool> = (0..m.rooms[0].len()).map(|c| m.covers(0, c)).collect();
+        let floor = pieces(&m, &on);
+        let at_node = |i: &usize| nodes.at(posts[*i].at);
+        let ask = Ask {
+            posts: &posts,
+            spans: &spans,
+            floor: &floor,
+            floor_z,
+            ground_z: p
+                .site
+                .ground_z_mm
+                .as_ref()
+                .map_or(floor_z + r.ground_floor.ground_z_mm, |z| z.value.0),
+            geology: &p.geology,
+            norms,
+            catalogue: &country.piles,
+            bearing: &Ground { p, norms, ratio },
+            wish: p.design_settings.foundation,
+        };
+        found = Some(match ask.choose() {
+            Ok(x) => x,
+            Err(NoFoundation::NoCapacity) => return Err(Refused::NoCapacity),
+            Err(NoFoundation::TooMany(at)) => {
+                return Err(Refused::TooManyPiles(
+                    at.iter().map(at_node).collect::<Result<_, _>>()?,
+                ))
+            }
+            Err(NoFoundation::CapsMeet(i, j)) => {
+                return Err(Refused::CapsMeet(vec![at_node(&i)?, at_node(&j)?]))
+            }
+            Err(NoFoundation::PilesMeet(i, j)) => {
+                let mut at = vec![at_node(&i)?, at_node(&j)?];
+                at.dedup();
+                return Err(Refused::PilesMeet(at));
+            }
+        });
+    }
+    write(p, &m, &s, &nodes, country, found.as_ref(), &posts, base, op)
+}
+
+/// The outlines of the pieces of a set of cells, their holes filled.
+fn pieces(m: &Map, on: &[bool]) -> Vec<Poly> {
+    let mut left = on.to_vec();
+    let mut out = Vec::new();
+    while let Some(c) = left.iter().position(|&x| x) {
+        let piece = m.ras.piece_of(&left, c);
+        for (l, p) in left.iter_mut().zip(&piece) {
+            *l &= !p;
+        }
+        out.extend(m.ras.outline(&m.ras.filled(&piece)));
+    }
+    out
+}
+
+/// The model with the frame in it.
+#[allow(clippy::too_many_arguments)]
+fn write(
+    p: &Project,
+    m: &Map,
+    s: &Scheme,
+    nodes: &Nodes,
+    country: &Country,
+    found: Option<&(Foundation, Why)>,
+    posts: &[Post],
+    base: i64,
+    op: u64,
+) -> Result<(Project, Report), Refused> {
+    let r = struct_rules();
+    let origin = Origin::new(op, "struct.derive");
+    let by = || Some(origin.clone());
+    let mut q = p.clone();
+    let mut ids = Ids(q.meta.next_id.clone());
+    let mut report = Report::default();
+    let old = p.structure.clone();
+    // The library: what the old frame alone used goes.
+    let held: BTreeSet<&MatId> = p.lib.wall_types.iter().map(|t| &t.material).collect();
+    let ours = |o: &Option<Origin>| o.as_ref().is_some_and(|o| o.rule == "struct.derive");
+    q.lib
+        .materials
+        .retain(|x| held.contains(&x.id) || !ours(&x.origin));
+    q.lib.sections.retain(|x| !ours(&x.origin));
+    // Those of them the new frame uses again come back with their ids.
+    let (mut gone_mat, mut gone_sec) = (p.lib.materials.clone(), p.lib.sections.clone());
+    gone_mat.retain(|x| !q.lib.materials.contains(x));
+    gone_sec.retain(|x| !q.lib.sections.contains(x));
+    q.lib.materials.append(&mut gone_mat);
+    q.lib.sections.append(&mut gone_sec);
+    let mut lib = Lib {
+        p: &mut q,
+        ids: &mut ids,
+        origin: origin.clone(),
+    };
+    let grade_of = |class: &str| {
+        country
+            .concrete
+            .iter()
+            .find(|c| c.class == class)
+            .map_or(class.to_string(), |c| c.grade.clone())
+    };
+    let class = &r.concrete.class;
+    let mat = lib.material(
+        MaterialKind::Concrete,
+        &grade_of(class),
+        class,
+        r.concrete.density_kg_m3,
+    );
+    // The first bars of the country, those its builders know best.
+    let (bars, bars_class) = match country.rebar.first() {
+        Some(b) => (&b.grade, &b.class),
+        None => (&r.concrete.rebar_class, &r.concrete.rebar_class),
+    };
+    let rebar = lib.material(
+        MaterialKind::Rebar,
+        bars,
+        bars_class,
+        r.concrete.rebar_density_kg_m3,
+    );
+    let mut used: (BTreeSet<SecId>, BTreeSet<MatId>) =
+        (BTreeSet::new(), BTreeSet::from([mat.clone(), rebar]));
+    let name = |n: &Node| format!("{}/{}", n.x, n.y);
+    let bottom = found.map_or(base, |f| f.0.top_z);
+
+    let mut keep = Keep::new(&old.columns, |c| name(&c.node));
+    let mut columns: Vec<Column> = Vec::new();
+    for c in &s.columns {
+        let node = nodes.at(c.at)?;
+        let was = keep.take(&name(&node));
+        let section = lib.section(c.side_mm, c.side_mm);
+        used.0.insert(section.clone());
+        let new = Column {
+            id: was.map_or_else(|| ColId::new(lib.ids.take("col")), |w| w.id.clone()),
+            node,
+            bottom_z_mm: Mm(bottom),
+            top_z_mm: Mm(c.top_z),
+            section,
+            material: mat.clone(),
+            rotation_deg: 0,
+            origin: by(),
+        };
+        columns.push(settle(was, new));
+    }
+    keep.done(&mut report, columns.len());
+
+    let key = |b: &Beam| {
+        format!(
+            "{:?} {} {} {} {}",
+            b.kind,
+            b.level,
+            name(&b.a),
+            name(&b.b),
+            b.top_z_mm.is_some()
+        )
+    };
+    let mut keep = Keep::new(&old.beams, key);
+    let mut beams: Vec<Beam> = Vec::new();
+    for b in &s.beams {
+        let [a, z] = b.seg.ends();
+        let section = lib.section(b.b_mm, b.h_mm);
+        used.0.insert(section.clone());
+        let mut new = Beam {
+            id: BemId::new(1),
+            a: nodes.at(a)?,
+            b: nodes.at(z)?,
+            level: m.levels[b.storey].id.clone(),
+            kind: if b.roof {
+                BeamKind::Roof
+            } else {
+                BeamKind::Floor
+            },
+            top_z_mm: b.raised.then_some(Mm(b.top_z)),
+            section,
+            material: mat.clone(),
+            origin: by(),
+        };
+        let was = keep.take(&key(&new));
+        new.id = was.map_or_else(|| BemId::new(lib.ids.take("bem")), |w| w.id.clone());
+        beams.push(settle(was, new));
+    }
+    keep.done(&mut report, beams.len());
+
+    let mut slabs: Vec<Slab> = Vec::new();
+    for f in &s.fields {
+        let level = if f.roof { f.deck - 1 } else { f.deck };
+        slabs.push(Slab {
+            id: SlbId::new(1),
+            level: m.levels[level].id.clone(),
+            kind: if f.roof {
+                SlabKind::Roof
+            } else {
+                SlabKind::Floor
+            },
+            contour: f.contour.iter().map(|q| Xy::new(q.x, q.y)).collect(),
+            thickness_mm: Mm(f.thickness_mm),
+            span_type: if f.two_way {
+                SpanType::TwoWay
+            } else {
+                SpanType::OneWay
+            },
+            holes: f
+                .wells
+                .iter()
+                .map(|&i| p.arch.stairs[i].id.clone())
+                .collect(),
+            material: mat.clone(),
+            origin: by(),
+        });
+    }
+    let mut keep = Keep::new(&old.slabs, |x| x.id.to_string());
+    let before = slabs_before(&old.slabs, &slabs);
+    for (new, was) in slabs.iter_mut().zip(before) {
+        let was = was.and_then(|i| keep.take(old.slabs[i].id.as_str()));
+        new.id = was.map_or_else(|| SlbId::new(lib.ids.take("slb")), |w| w.id.clone());
+        *new = settle(was, new.clone());
+    }
+    keep.done(&mut report, slabs.len());
+
+    // The foundation. A cap is known by its column, a pile by its column and its place in
+    // the group, one between columns by where it stands.
+    let cap_of: BTreeMap<&FtgId, String> = old
+        .piles
+        .iter()
+        .filter_map(|x| {
+            let c = old
+                .columns
+                .iter()
+                .find(|c| Some(&c.id) == x.column.as_ref())?;
+            Some((&x.cap, name(&c.node)))
+        })
+        .collect();
+    let key = |f: &Footing| match (f.kind, &f.a, &f.b) {
+        (FootingKind::GradeBeam, Some(a), Some(b)) => format!("beam {} {}", name(a), name(b)),
+        (FootingKind::Raft, ..) => "raft".to_string(),
+        _ => format!("cap {}", cap_of.get(&f.id).cloned().unwrap_or_default()),
+    };
+    let mut keep = Keep::new(&old.footings, key);
+    let groups: BTreeMap<&PilId, String> = {
+        let mut count: BTreeMap<&ColId, usize> = BTreeMap::new();
+        let of = |x: &'_ Pile| {
+            let column = x.column.as_ref()?;
+            old.columns.iter().find(|c| c.id == *column)
+        };
+        let mut out = BTreeMap::new();
+        for x in &old.piles {
+            if let Some(c) = of(x) {
+                let n = count.entry(&c.id).or_default();
+                out.insert(&x.id, format!("{} {n}", name(&c.node)));
+                *n += 1;
+            }
+        }
+        out
+    };
+    let alone = |x: i64, y: i64| format!("at {x} {y}");
+    let mut keep_piles = Keep::new(&old.piles, |x| {
+        let group = groups.get(&x.id).cloned();
+        group.unwrap_or_else(|| alone(x.x_mm.0, x.y_mm.0))
+    });
+    let mut footings: Vec<Footing> = Vec::new();
+    let mut piles: Vec<Pile> = Vec::new();
+    if let Some((f, _)) = found {
+        let class = &f.pile.spec.concrete;
+        let grade = f.pile.grade.clone().unwrap_or_else(|| grade_of(class));
+        let pile_mat = lib.material(
+            MaterialKind::Concrete,
+            &grade,
+            class,
+            r.concrete.density_kg_m3,
+        );
+        used.1.insert(pile_mat.clone());
+        let side = f.pile.spec.side_mm;
+        let pile_sec = lib.section(side, side);
+        used.0.insert(pile_sec.clone());
+        for (i, plate) in f.plates.iter().enumerate() {
+            let raft = f.kind == FoundationKind::Raft;
+            let id = match raft {
+                true => "raft".to_string(),
+                false => format!("cap {}", name(&columns[i].node)),
+            };
+            let was = keep.take(&id);
+            let cap = was.map_or_else(|| FtgId::new(lib.ids.take("ftg")), |w| w.id.clone());
+            let mut of = Vec::new();
+            let mut count: BTreeMap<usize, usize> = BTreeMap::new();
+            for x in &f.piles {
+                let here = match raft {
+                    true => plate.contains(Pt::new(x.at.0, x.at.1)),
+                    false => x.post == Some(i),
+                };
+                if !here {
+                    continue;
+                }
+                let zone = &f.zones[x.zone];
+                let key = match x.post {
+                    Some(k) => {
+                        let n = count.entry(k).or_default();
+                        *n += 1;
+                        format!("{} {}", name(&columns[k].node), *n - 1)
+                    }
+                    None => alone(x.at.0, x.at.1),
+                };
+                let was = keep_piles.take(&key);
+                let id = was.map_or_else(|| PilId::new(lib.ids.take("pil")), |w| w.id.clone());
+                let source = Source::Derived {
+                    from: vec!["/geology".into(), "/lib/sections".into()],
+                };
+                let ground = p.geology.boreholes.iter().find(|b| b.id == zone.bh);
+                let head = ground.map_or(0, |b| b.ground_z_mm.0) - f.head_z;
+                let norms = sikkatu_norms::package(p.meta.norm_package.as_str());
+                let sideways = norms
+                    .and_then(|n| {
+                        n.pile_side(
+                            &f.pile.spec,
+                            &p.geology,
+                            &zone.bh,
+                            head.max(0),
+                            zone.pile.tip_mm,
+                        )
+                    })
+                    .map_or(0.0, |x| x.head_kn_per_mm);
+                let new = Pile {
+                    id: id.clone(),
+                    x_mm: Mm(x.at.0),
+                    y_mm: Mm(x.at.1),
+                    head_z_mm: Mm(f.head_z),
+                    length_mm: Mm(zone.pile.length_mm),
+                    section: pile_sec.clone(),
+                    material: pile_mat.clone(),
+                    cap: cap.clone(),
+                    column: x.post.map(|k| columns[k].id.clone()),
+                    borehole: zone.bh.clone(),
+                    install_design: zone.pile.allow.install,
+                    k_v_kn_per_mm: Fact::new(
+                        Real(tenth(zone.pile.allow.kn / r.pile.settlement_mm).max(0.1)),
+                        source.clone(),
+                    ),
+                    k_h_kn_per_mm: Fact::new(Real(tenth(sideways).max(0.1)), source),
+                    origin: by(),
+                };
+                of.push(id);
+                piles.push(settle(was, new));
+            }
+            let new = Footing {
+                id: cap,
+                kind: if raft {
+                    FootingKind::Raft
+                } else {
+                    FootingKind::PileCap
+                },
+                contour: Some(xy(plate)),
+                a: None,
+                b: None,
+                top_z_mm: Mm(f.top_z),
+                thickness_mm: Some(Mm(f.thickness_mm)),
+                section: None,
+                piles: of,
+                material: mat.clone(),
+                origin: by(),
+            };
+            footings.push(settle(was, new));
+        }
+        for g in &f.grade {
+            let [a, b] = g.seg.ends();
+            let section = lib.section(g.b_mm, g.h_mm);
+            used.0.insert(section.clone());
+            let mut new = Footing {
+                id: FtgId::new(1),
+                kind: FootingKind::GradeBeam,
+                contour: None,
+                a: Some(nodes.at(a)?),
+                b: Some(nodes.at(b)?),
+                top_z_mm: Mm(f.grade_z),
+                thickness_mm: None,
+                section: Some(section),
+                piles: Vec::new(),
+                material: mat.clone(),
+                origin: by(),
+            };
+            let was = keep.take(&key(&new));
+            new.id = was.map_or_else(|| FtgId::new(lib.ids.take("ftg")), |w| w.id.clone());
+            footings.push(settle(was, new));
+        }
+        report.shallow_page = shallow_advised(&p.geology);
+        report.pile = Some(f.pile.id.clone());
+        report.zones = f
+            .zones
+            .iter()
+            .map(|z| ZoneOf {
+                borehole: z.bh.clone(),
+                length_mm: z.pile.length_mm,
+                allow_kn: tenth(z.pile.allow.kn),
+                by: z.pile.allow.by,
+            })
+            .collect();
+        for (i, (post, c)) in posts.iter().zip(&columns).enumerate() {
+            let load = match f.kind {
+                FoundationKind::Raft => post.on_raft,
+                FoundationKind::PileCaps => post.on_cap,
+            };
+            report.under.push(Under {
+                column: c.id.clone(),
+                load_kn: tenth(load.service()),
+                piles: f.piles.iter().filter(|x| x.post == Some(i)).count(),
+            });
+        }
+        // Columns farther from every borehole than the rules allow.
+        let far = i128::from(r.pile.borehole_far_mm).pow(2);
+        for (post, c) in posts.iter().zip(&columns) {
+            let near = p.geology.boreholes.iter().any(|b| {
+                let dx = i128::from(b.x_mm.0 - post.at.0);
+                let dy = i128::from(b.y_mm.0 - post.at.1);
+                dx * dx + dy * dy <= far
+            });
+            if !near {
+                report.far.push(c.id.clone());
+            }
+        }
+    }
+    keep.done(&mut report, footings.len());
+    keep_piles.done(&mut report, piles.len());
+
+    let hash = |v: Result<sikkatu_model::Sha256Hex, serde_json::Error>| v.expect("plain JSON");
+    let foundation_choice = found.map(|(f, why)| FoundationChoice {
+        kind: f.kind,
+        rule: why.rule(),
+        reason: reason(p, f.kind, why),
+    });
+    q.structure.derived_from = Some(StructDerivedFrom {
+        arch: hash(content_hash(&p.arch)),
+        grid: hash(content_hash(&p.grid)),
+        levels: hash(content_hash(&p.levels)),
+        geology: hash(content_hash(&p.geology)),
+    });
+    q.structure.foundation_choice = foundation_choice;
+    q.structure.columns = columns;
+    q.structure.beams = beams;
+    q.structure.slabs = slabs;
+    q.structure.footings = footings;
+    q.structure.piles = piles;
+    // What nothing uses any more goes; what the user or another tool wrote stays.
+    q.lib
+        .sections
+        .retain(|x| used.0.contains(&x.id) || !ours(&x.origin));
+    q.lib
+        .materials
+        .retain(|x| used.1.contains(&x.id) || held.contains(&x.id) || !ours(&x.origin));
+    q.meta.next_id = ids.0;
+    let now = SchemaVersion::parse(SCHEMA_VERSION).expect("valid version");
+    if q.meta.schema_version.numbers() < now.numbers() {
+        q.meta.schema_version = now;
+    }
+    q.normalize();
+    Ok((q, report))
+}

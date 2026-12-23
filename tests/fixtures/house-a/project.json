@@ -2,7 +2,7 @@
   "meta": {
     "uuid": "00000000-0000-4000-8000-0000000000a1",
     "title": "house-a",
-    "schema_version": "1.0.0",
+    "schema_version": "1.8.0",
     "created_at": "2026-01-01T00:00:00Z",
     "updated_at": "2026-01-01T00:00:00Z",
     "engine_version": "0.0.0",
@@ -14,10 +14,10 @@
       "ftg": 30,
       "grd": 8,
       "lvl": 3,
-      "mat": 4,
+      "mat": 5,
       "opn": 23,
       "otp": 5,
-      "pil": 23,
+      "pil": 30,
       "rof": 2,
       "sec": 5,
       "slb": 7,
@@ -747,6 +747,17 @@
           "op": 1,
           "rule": "external"
         }
+      },
+      {
+        "id": "mat-4",
+        "kind": "concrete",
+        "grade": "fc' 350 ksc",
+        "norm_class": "B35",
+        "density_kg_m3": 2500,
+        "origin": {
+          "op": 1,
+          "rule": "struct.derive"
+        }
       }
     ],
     "sections": [
@@ -757,37 +768,37 @@
         "h_mm": 300,
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
         "id": "sec-2",
         "shape": "rect",
         "b_mm": 200,
-        "h_mm": 400,
+        "h_mm": 300,
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
         "id": "sec-3",
         "shape": "rect",
-        "b_mm": 200,
-        "h_mm": 400,
+        "b_mm": 220,
+        "h_mm": 220,
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
         "id": "sec-4",
         "shape": "rect",
-        "b_mm": 300,
-        "h_mm": 300,
+        "b_mm": 250,
+        "h_mm": 400,
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       }
     ],
@@ -2140,7 +2151,7 @@
     "foundation_choice": {
       "kind": "pile_caps",
       "rule": 5,
-      "reason": "Отдельные ростверки дают меньше бетона, чем фундаментная плита (образец, значение задано вручную)."
+      "reason": "Отдельные ростверки под колоннами и балки между ними: с полом первого этажа на них нужно 19 м³ бетона, а на фундаментную плиту — 36,3 м³."
     },
     "columns": [
       {
@@ -2149,14 +2160,14 @@
           "x": "grd-1",
           "y": "grd-5"
         },
-        "bottom_z_mm": -300,
+        "bottom_z_mm": -500,
         "top_z_mm": 6200,
         "section": "sec-1",
         "material": "mat-1",
         "rotation_deg": 0,
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -2165,14 +2176,14 @@
           "x": "grd-2",
           "y": "grd-5"
         },
-        "bottom_z_mm": -300,
+        "bottom_z_mm": -500,
         "top_z_mm": 6200,
         "section": "sec-1",
         "material": "mat-1",
         "rotation_deg": 0,
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -2181,14 +2192,14 @@
           "x": "grd-3",
           "y": "grd-5"
         },
-        "bottom_z_mm": -300,
+        "bottom_z_mm": -500,
         "top_z_mm": 6200,
         "section": "sec-1",
         "material": "mat-1",
         "rotation_deg": 0,
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -2197,14 +2208,14 @@
           "x": "grd-4",
           "y": "grd-5"
         },
-        "bottom_z_mm": -300,
+        "bottom_z_mm": -500,
         "top_z_mm": 6200,
         "section": "sec-1",
         "material": "mat-1",
         "rotation_deg": 0,
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -2213,14 +2224,14 @@
           "x": "grd-1",
           "y": "grd-6"
         },
-        "bottom_z_mm": -300,
+        "bottom_z_mm": -500,
         "top_z_mm": 6200,
         "section": "sec-1",
         "material": "mat-1",
         "rotation_deg": 0,
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -2229,14 +2240,14 @@
           "x": "grd-2",
           "y": "grd-6"
         },
-        "bottom_z_mm": -300,
+        "bottom_z_mm": -500,
         "top_z_mm": 6200,
         "section": "sec-1",
         "material": "mat-1",
         "rotation_deg": 0,
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -2245,14 +2256,14 @@
           "x": "grd-3",
           "y": "grd-6"
         },
-        "bottom_z_mm": -300,
+        "bottom_z_mm": -500,
         "top_z_mm": 6200,
         "section": "sec-1",
         "material": "mat-1",
         "rotation_deg": 0,
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -2261,14 +2272,14 @@
           "x": "grd-4",
           "y": "grd-6"
         },
-        "bottom_z_mm": -300,
+        "bottom_z_mm": -500,
         "top_z_mm": 6200,
         "section": "sec-1",
         "material": "mat-1",
         "rotation_deg": 0,
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -2277,14 +2288,14 @@
           "x": "grd-1",
           "y": "grd-7"
         },
-        "bottom_z_mm": -300,
+        "bottom_z_mm": -500,
         "top_z_mm": 6200,
         "section": "sec-1",
         "material": "mat-1",
         "rotation_deg": 0,
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -2293,14 +2304,14 @@
           "x": "grd-2",
           "y": "grd-7"
         },
-        "bottom_z_mm": -300,
+        "bottom_z_mm": -500,
         "top_z_mm": 6200,
         "section": "sec-1",
         "material": "mat-1",
         "rotation_deg": 0,
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -2309,14 +2320,14 @@
           "x": "grd-3",
           "y": "grd-7"
         },
-        "bottom_z_mm": -300,
+        "bottom_z_mm": -500,
         "top_z_mm": 6200,
         "section": "sec-1",
         "material": "mat-1",
         "rotation_deg": 0,
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -2325,14 +2336,14 @@
           "x": "grd-4",
           "y": "grd-7"
         },
-        "bottom_z_mm": -300,
+        "bottom_z_mm": -500,
         "top_z_mm": 6200,
         "section": "sec-1",
         "material": "mat-1",
         "rotation_deg": 0,
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       }
     ],
@@ -2353,7 +2364,7 @@
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -2372,7 +2383,7 @@
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -2391,7 +2402,7 @@
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -2410,7 +2421,7 @@
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -2429,7 +2440,7 @@
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -2448,7 +2459,7 @@
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -2467,7 +2478,7 @@
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -2486,7 +2497,7 @@
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -2505,7 +2516,7 @@
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -2524,7 +2535,7 @@
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -2543,7 +2554,7 @@
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -2562,7 +2573,7 @@
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -2581,7 +2592,7 @@
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -2600,7 +2611,7 @@
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -2619,7 +2630,7 @@
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -2638,7 +2649,7 @@
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -2657,7 +2668,7 @@
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -2676,7 +2687,7 @@
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -2695,7 +2706,7 @@
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -2714,7 +2725,7 @@
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -2733,7 +2744,7 @@
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -2752,7 +2763,7 @@
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -2771,7 +2782,7 @@
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -2790,7 +2801,7 @@
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -2809,7 +2820,7 @@
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -2828,7 +2839,7 @@
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -2847,7 +2858,7 @@
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -2866,7 +2877,7 @@
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -2885,7 +2896,7 @@
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -2904,7 +2915,7 @@
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -2923,7 +2934,7 @@
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -2942,7 +2953,7 @@
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -2961,7 +2972,7 @@
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -2980,7 +2991,7 @@
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       }
     ],
@@ -3006,13 +3017,13 @@
             7600
           ]
         ],
-        "thickness_mm": 130,
+        "thickness_mm": 120,
         "span_type": "two_way",
         "holes": [],
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -3036,13 +3047,13 @@
             7600
           ]
         ],
-        "thickness_mm": 130,
+        "thickness_mm": 120,
         "span_type": "two_way",
         "holes": [],
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -3066,13 +3077,13 @@
             7600
           ]
         ],
-        "thickness_mm": 130,
+        "thickness_mm": 120,
         "span_type": "two_way",
         "holes": [],
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -3096,13 +3107,13 @@
             11200
           ]
         ],
-        "thickness_mm": 130,
+        "thickness_mm": 120,
         "span_type": "two_way",
         "holes": [],
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -3126,7 +3137,7 @@
             11200
           ]
         ],
-        "thickness_mm": 130,
+        "thickness_mm": 120,
         "span_type": "two_way",
         "holes": [
           "str-1"
@@ -3134,7 +3145,7 @@
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -3158,13 +3169,13 @@
             11200
           ]
         ],
-        "thickness_mm": 130,
+        "thickness_mm": 120,
         "span_type": "two_way",
         "holes": [],
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       }
     ],
@@ -3174,31 +3185,32 @@
         "kind": "pile_cap",
         "contour": [
           [
-            2650,
-            3650
+            2775,
+            3425
           ],
           [
-            3350,
-            3650
+            3225,
+            3425
           ],
           [
-            3350,
-            4350
+            3225,
+            4575
           ],
           [
-            2650,
-            4350
+            2775,
+            4575
           ]
         ],
-        "top_z_mm": -300,
+        "top_z_mm": -500,
         "thickness_mm": 600,
         "piles": [
-          "pil-1"
+          "pil-1",
+          "pil-2"
         ],
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -3206,32 +3218,32 @@
         "kind": "pile_cap",
         "contour": [
           [
-            5200,
-            3650
+            5425,
+            3775
           ],
           [
-            6800,
-            3650
+            6575,
+            3775
           ],
           [
-            6800,
-            4350
+            6575,
+            4225
           ],
           [
-            5200,
-            4350
+            5425,
+            4225
           ]
         ],
-        "top_z_mm": -300,
+        "top_z_mm": -500,
         "thickness_mm": 600,
         "piles": [
-          "pil-2",
-          "pil-3"
+          "pil-3",
+          "pil-4"
         ],
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -3239,32 +3251,33 @@
         "kind": "pile_cap",
         "contour": [
           [
-            8800,
-            3650
+            9025,
+            3572
           ],
           [
-            10400,
-            3650
+            10175,
+            3572
           ],
           [
-            10400,
-            4350
+            10175,
+            4632
           ],
           [
-            8800,
-            4350
+            9025,
+            4632
           ]
         ],
-        "top_z_mm": -300,
+        "top_z_mm": -500,
         "thickness_mm": 600,
         "piles": [
-          "pil-4",
-          "pil-5"
+          "pil-5",
+          "pil-6",
+          "pil-7"
         ],
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -3272,31 +3285,32 @@
         "kind": "pile_cap",
         "contour": [
           [
-            12250,
-            3650
+            12375,
+            3425
           ],
           [
-            12950,
-            3650
+            12825,
+            3425
           ],
           [
-            12950,
-            4350
+            12825,
+            4575
           ],
           [
-            12250,
-            4350
+            12375,
+            4575
           ]
         ],
-        "top_z_mm": -300,
+        "top_z_mm": -500,
         "thickness_mm": 600,
         "piles": [
-          "pil-6"
+          "pil-8",
+          "pil-9"
         ],
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -3304,32 +3318,32 @@
         "kind": "pile_cap",
         "contour": [
           [
-            2200,
-            7250
+            2775,
+            7025
           ],
           [
-            3800,
-            7250
+            3225,
+            7025
           ],
           [
-            3800,
-            7950
+            3225,
+            8175
           ],
           [
-            2200,
-            7950
+            2775,
+            8175
           ]
         ],
-        "top_z_mm": -300,
+        "top_z_mm": -500,
         "thickness_mm": 600,
         "piles": [
-          "pil-7",
-          "pil-8"
+          "pil-10",
+          "pil-11"
         ],
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -3337,57 +3351,23 @@
         "kind": "pile_cap",
         "contour": [
           [
-            5200,
-            6990
+            5425,
+            7172
           ],
           [
-            6800,
-            6990
+            6575,
+            7172
           ],
           [
-            6800,
-            8470
+            6575,
+            8232
           ],
           [
-            5200,
-            8470
+            5425,
+            8232
           ]
         ],
-        "top_z_mm": -300,
-        "thickness_mm": 600,
-        "piles": [
-          "pil-9",
-          "pil-10",
-          "pil-11"
-        ],
-        "material": "mat-1",
-        "origin": {
-          "op": 1,
-          "rule": "external"
-        }
-      },
-      {
-        "id": "ftg-7",
-        "kind": "pile_cap",
-        "contour": [
-          [
-            8800,
-            6990
-          ],
-          [
-            10400,
-            6990
-          ],
-          [
-            10400,
-            8470
-          ],
-          [
-            8800,
-            8470
-          ]
-        ],
-        "top_z_mm": -300,
+        "top_z_mm": -500,
         "thickness_mm": 600,
         "piles": [
           "pil-12",
@@ -3397,7 +3377,42 @@
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "ftg-7",
+        "kind": "pile_cap",
+        "contour": [
+          [
+            9025,
+            7025
+          ],
+          [
+            10175,
+            7025
+          ],
+          [
+            10175,
+            8175
+          ],
+          [
+            9025,
+            8175
+          ]
+        ],
+        "top_z_mm": -500,
+        "thickness_mm": 600,
+        "piles": [
+          "pil-15",
+          "pil-16",
+          "pil-17",
+          "pil-18"
+        ],
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "struct.derive"
         }
       },
       {
@@ -3405,32 +3420,33 @@
         "kind": "pile_cap",
         "contour": [
           [
-            11800,
-            7250
+            11968,
+            7025
           ],
           [
-            13400,
-            7250
+            13028,
+            7025
           ],
           [
-            13400,
-            7950
+            13028,
+            8175
           ],
           [
-            11800,
-            7950
+            11968,
+            8175
           ]
         ],
-        "top_z_mm": -300,
+        "top_z_mm": -500,
         "thickness_mm": 600,
         "piles": [
-          "pil-15",
-          "pil-16"
+          "pil-19",
+          "pil-20",
+          "pil-21"
         ],
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -3438,31 +3454,32 @@
         "kind": "pile_cap",
         "contour": [
           [
-            2650,
-            10850
+            2775,
+            10625
           ],
           [
-            3350,
-            10850
+            3225,
+            10625
           ],
           [
-            3350,
-            11550
+            3225,
+            11775
           ],
           [
-            2650,
-            11550
+            2775,
+            11775
           ]
         ],
-        "top_z_mm": -300,
+        "top_z_mm": -500,
         "thickness_mm": 600,
         "piles": [
-          "pil-17"
+          "pil-22",
+          "pil-23"
         ],
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -3470,32 +3487,32 @@
         "kind": "pile_cap",
         "contour": [
           [
-            5200,
-            10850
+            5425,
+            10975
           ],
           [
-            6800,
-            10850
+            6575,
+            10975
           ],
           [
-            6800,
-            11550
+            6575,
+            11425
           ],
           [
-            5200,
-            11550
+            5425,
+            11425
           ]
         ],
-        "top_z_mm": -300,
+        "top_z_mm": -500,
         "thickness_mm": 600,
         "piles": [
-          "pil-18",
-          "pil-19"
+          "pil-24",
+          "pil-25"
         ],
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -3503,32 +3520,32 @@
         "kind": "pile_cap",
         "contour": [
           [
-            8800,
-            10850
+            9025,
+            10975
           ],
           [
-            10400,
-            10850
+            10175,
+            10975
           ],
           [
-            10400,
-            11550
+            10175,
+            11425
           ],
           [
-            8800,
-            11550
+            9025,
+            11425
           ]
         ],
-        "top_z_mm": -300,
+        "top_z_mm": -500,
         "thickness_mm": 600,
         "piles": [
-          "pil-20",
-          "pil-21"
+          "pil-26",
+          "pil-27"
         ],
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -3536,31 +3553,32 @@
         "kind": "pile_cap",
         "contour": [
           [
-            12250,
-            10850
+            12375,
+            10625
           ],
           [
-            12950,
-            10850
+            12825,
+            10625
           ],
           [
-            12950,
-            11550
+            12825,
+            11775
           ],
           [
-            12250,
-            11550
+            12375,
+            11775
           ]
         ],
-        "top_z_mm": -300,
+        "top_z_mm": -500,
         "thickness_mm": 600,
         "piles": [
-          "pil-22"
+          "pil-28",
+          "pil-29"
         ],
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -3571,96 +3589,96 @@
           "y": "grd-5"
         },
         "b": {
-          "x": "grd-2",
-          "y": "grd-5"
+          "x": "grd-1",
+          "y": "grd-6"
         },
-        "top_z_mm": -300,
-        "section": "sec-3",
+        "top_z_mm": -100,
+        "section": "sec-4",
         "piles": [],
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
         "id": "ftg-14",
         "kind": "grade_beam",
         "a": {
-          "x": "grd-2",
-          "y": "grd-5"
+          "x": "grd-1",
+          "y": "grd-6"
         },
         "b": {
-          "x": "grd-3",
-          "y": "grd-5"
+          "x": "grd-1",
+          "y": "grd-7"
         },
-        "top_z_mm": -300,
-        "section": "sec-3",
+        "top_z_mm": -100,
+        "section": "sec-4",
         "piles": [],
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
         "id": "ftg-15",
         "kind": "grade_beam",
         "a": {
-          "x": "grd-3",
+          "x": "grd-2",
           "y": "grd-5"
         },
         "b": {
-          "x": "grd-4",
-          "y": "grd-5"
+          "x": "grd-2",
+          "y": "grd-6"
         },
-        "top_z_mm": -300,
-        "section": "sec-3",
+        "top_z_mm": -100,
+        "section": "sec-4",
         "piles": [],
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
         "id": "ftg-16",
         "kind": "grade_beam",
         "a": {
-          "x": "grd-1",
+          "x": "grd-2",
           "y": "grd-6"
         },
         "b": {
           "x": "grd-2",
-          "y": "grd-6"
+          "y": "grd-7"
         },
-        "top_z_mm": -300,
-        "section": "sec-3",
+        "top_z_mm": -100,
+        "section": "sec-4",
         "piles": [],
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
         "id": "ftg-17",
         "kind": "grade_beam",
         "a": {
-          "x": "grd-2",
-          "y": "grd-6"
+          "x": "grd-3",
+          "y": "grd-5"
         },
         "b": {
           "x": "grd-3",
           "y": "grd-6"
         },
-        "top_z_mm": -300,
-        "section": "sec-3",
+        "top_z_mm": -100,
+        "section": "sec-4",
         "piles": [],
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -3671,136 +3689,136 @@
           "y": "grd-6"
         },
         "b": {
-          "x": "grd-4",
-          "y": "grd-6"
+          "x": "grd-3",
+          "y": "grd-7"
         },
-        "top_z_mm": -300,
-        "section": "sec-3",
+        "top_z_mm": -100,
+        "section": "sec-4",
         "piles": [],
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
         "id": "ftg-19",
         "kind": "grade_beam",
         "a": {
-          "x": "grd-1",
-          "y": "grd-7"
+          "x": "grd-4",
+          "y": "grd-5"
         },
         "b": {
-          "x": "grd-2",
-          "y": "grd-7"
+          "x": "grd-4",
+          "y": "grd-6"
         },
-        "top_z_mm": -300,
-        "section": "sec-3",
+        "top_z_mm": -100,
+        "section": "sec-4",
         "piles": [],
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
         "id": "ftg-20",
         "kind": "grade_beam",
         "a": {
-          "x": "grd-2",
-          "y": "grd-7"
+          "x": "grd-4",
+          "y": "grd-6"
         },
         "b": {
-          "x": "grd-3",
+          "x": "grd-4",
           "y": "grd-7"
         },
-        "top_z_mm": -300,
-        "section": "sec-3",
+        "top_z_mm": -100,
+        "section": "sec-4",
         "piles": [],
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
         "id": "ftg-21",
         "kind": "grade_beam",
         "a": {
-          "x": "grd-3",
-          "y": "grd-7"
+          "x": "grd-1",
+          "y": "grd-5"
         },
         "b": {
-          "x": "grd-4",
-          "y": "grd-7"
+          "x": "grd-2",
+          "y": "grd-5"
         },
-        "top_z_mm": -300,
-        "section": "sec-3",
+        "top_z_mm": -100,
+        "section": "sec-4",
         "piles": [],
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
         "id": "ftg-22",
         "kind": "grade_beam",
         "a": {
-          "x": "grd-1",
+          "x": "grd-2",
           "y": "grd-5"
         },
         "b": {
-          "x": "grd-1",
-          "y": "grd-6"
+          "x": "grd-3",
+          "y": "grd-5"
         },
-        "top_z_mm": -300,
-        "section": "sec-3",
+        "top_z_mm": -100,
+        "section": "sec-4",
         "piles": [],
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
         "id": "ftg-23",
         "kind": "grade_beam",
         "a": {
-          "x": "grd-1",
-          "y": "grd-6"
+          "x": "grd-3",
+          "y": "grd-5"
         },
         "b": {
-          "x": "grd-1",
-          "y": "grd-7"
+          "x": "grd-4",
+          "y": "grd-5"
         },
-        "top_z_mm": -300,
-        "section": "sec-3",
+        "top_z_mm": -100,
+        "section": "sec-4",
         "piles": [],
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
         "id": "ftg-24",
         "kind": "grade_beam",
         "a": {
-          "x": "grd-2",
-          "y": "grd-5"
+          "x": "grd-1",
+          "y": "grd-6"
         },
         "b": {
           "x": "grd-2",
           "y": "grd-6"
         },
-        "top_z_mm": -300,
-        "section": "sec-3",
+        "top_z_mm": -100,
+        "section": "sec-4",
         "piles": [],
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -3811,16 +3829,16 @@
           "y": "grd-6"
         },
         "b": {
-          "x": "grd-2",
-          "y": "grd-7"
+          "x": "grd-3",
+          "y": "grd-6"
         },
-        "top_z_mm": -300,
-        "section": "sec-3",
+        "top_z_mm": -100,
+        "section": "sec-4",
         "piles": [],
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
@@ -3828,79 +3846,79 @@
         "kind": "grade_beam",
         "a": {
           "x": "grd-3",
-          "y": "grd-5"
-        },
-        "b": {
-          "x": "grd-3",
           "y": "grd-6"
         },
-        "top_z_mm": -300,
-        "section": "sec-3",
+        "b": {
+          "x": "grd-4",
+          "y": "grd-6"
+        },
+        "top_z_mm": -100,
+        "section": "sec-4",
         "piles": [],
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
         "id": "ftg-27",
         "kind": "grade_beam",
         "a": {
-          "x": "grd-3",
-          "y": "grd-6"
-        },
-        "b": {
-          "x": "grd-3",
+          "x": "grd-1",
           "y": "grd-7"
         },
-        "top_z_mm": -300,
-        "section": "sec-3",
+        "b": {
+          "x": "grd-2",
+          "y": "grd-7"
+        },
+        "top_z_mm": -100,
+        "section": "sec-4",
         "piles": [],
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
         "id": "ftg-28",
         "kind": "grade_beam",
         "a": {
-          "x": "grd-4",
-          "y": "grd-5"
+          "x": "grd-2",
+          "y": "grd-7"
         },
         "b": {
-          "x": "grd-4",
-          "y": "grd-6"
+          "x": "grd-3",
+          "y": "grd-7"
         },
-        "top_z_mm": -300,
-        "section": "sec-3",
+        "top_z_mm": -100,
+        "section": "sec-4",
         "piles": [],
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
         "id": "ftg-29",
         "kind": "grade_beam",
         "a": {
-          "x": "grd-4",
-          "y": "grd-6"
+          "x": "grd-3",
+          "y": "grd-7"
         },
         "b": {
           "x": "grd-4",
           "y": "grd-7"
         },
-        "top_z_mm": -300,
-        "section": "sec-3",
+        "top_z_mm": -100,
+        "section": "sec-4",
         "piles": [],
         "material": "mat-1",
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       }
     ],
@@ -3908,683 +3926,1074 @@
       {
         "id": "pil-1",
         "x_mm": 3000,
-        "y_mm": 4000,
-        "head_z_mm": -850,
-        "length_mm": 6000,
-        "section": "sec-4",
-        "material": "mat-1",
+        "y_mm": 3650,
+        "head_z_mm": -1050,
+        "length_mm": 6750,
+        "section": "sec-3",
+        "material": "mat-4",
         "cap": "ftg-1",
         "column": "col-1",
         "borehole": "bh-1",
-        "install_design": "driven",
+        "install_design": "prebored",
         "k_v_kn_per_mm": {
-          "value": 30,
+          "value": 8.2,
           "source": {
-            "kind": "assumption",
-            "reason": "образец: значение задано вручную"
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
           }
         },
         "k_h_kn_per_mm": {
-          "value": 3,
+          "value": 2,
           "source": {
-            "kind": "assumption",
-            "reason": "образец: значение задано вручную"
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
           }
         },
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
         "id": "pil-2",
-        "x_mm": 5550,
-        "y_mm": 4000,
-        "head_z_mm": -850,
-        "length_mm": 6000,
-        "section": "sec-4",
-        "material": "mat-1",
-        "cap": "ftg-2",
-        "column": "col-2",
+        "x_mm": 3000,
+        "y_mm": 4350,
+        "head_z_mm": -1050,
+        "length_mm": 6750,
+        "section": "sec-3",
+        "material": "mat-4",
+        "cap": "ftg-1",
+        "column": "col-1",
         "borehole": "bh-1",
-        "install_design": "driven",
+        "install_design": "prebored",
         "k_v_kn_per_mm": {
-          "value": 30,
+          "value": 8.2,
           "source": {
-            "kind": "assumption",
-            "reason": "образец: значение задано вручную"
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
           }
         },
         "k_h_kn_per_mm": {
-          "value": 3,
+          "value": 2,
           "source": {
-            "kind": "assumption",
-            "reason": "образец: значение задано вручную"
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
           }
         },
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
         "id": "pil-3",
-        "x_mm": 6450,
+        "x_mm": 5650,
         "y_mm": 4000,
-        "head_z_mm": -850,
-        "length_mm": 6000,
-        "section": "sec-4",
-        "material": "mat-1",
+        "head_z_mm": -1050,
+        "length_mm": 6750,
+        "section": "sec-3",
+        "material": "mat-4",
         "cap": "ftg-2",
         "column": "col-2",
         "borehole": "bh-1",
-        "install_design": "driven",
+        "install_design": "prebored",
         "k_v_kn_per_mm": {
-          "value": 30,
+          "value": 8.2,
           "source": {
-            "kind": "assumption",
-            "reason": "образец: значение задано вручную"
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
           }
         },
         "k_h_kn_per_mm": {
-          "value": 3,
+          "value": 2,
           "source": {
-            "kind": "assumption",
-            "reason": "образец: значение задано вручную"
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
           }
         },
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
         "id": "pil-4",
-        "x_mm": 9150,
+        "x_mm": 6350,
         "y_mm": 4000,
-        "head_z_mm": -850,
-        "length_mm": 6000,
-        "section": "sec-4",
-        "material": "mat-1",
-        "cap": "ftg-3",
-        "column": "col-3",
-        "borehole": "bh-2",
-        "install_design": "driven",
+        "head_z_mm": -1050,
+        "length_mm": 6750,
+        "section": "sec-3",
+        "material": "mat-4",
+        "cap": "ftg-2",
+        "column": "col-2",
+        "borehole": "bh-1",
+        "install_design": "prebored",
         "k_v_kn_per_mm": {
-          "value": 30,
+          "value": 8.2,
           "source": {
-            "kind": "assumption",
-            "reason": "образец: значение задано вручную"
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
           }
         },
         "k_h_kn_per_mm": {
-          "value": 3,
+          "value": 2,
           "source": {
-            "kind": "assumption",
-            "reason": "образец: значение задано вручную"
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
           }
         },
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
         "id": "pil-5",
-        "x_mm": 10050,
-        "y_mm": 4000,
-        "head_z_mm": -850,
-        "length_mm": 6000,
-        "section": "sec-4",
-        "material": "mat-1",
+        "x_mm": 9250,
+        "y_mm": 3797,
+        "head_z_mm": -1050,
+        "length_mm": 5250,
+        "section": "sec-3",
+        "material": "mat-4",
         "cap": "ftg-3",
         "column": "col-3",
         "borehole": "bh-2",
         "install_design": "driven",
         "k_v_kn_per_mm": {
-          "value": 30,
+          "value": 5.7,
           "source": {
-            "kind": "assumption",
-            "reason": "образец: значение задано вручную"
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
           }
         },
         "k_h_kn_per_mm": {
-          "value": 3,
+          "value": 2,
           "source": {
-            "kind": "assumption",
-            "reason": "образец: значение задано вручную"
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
           }
         },
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
         "id": "pil-6",
+        "x_mm": 9950,
+        "y_mm": 3797,
+        "head_z_mm": -1050,
+        "length_mm": 5250,
+        "section": "sec-3",
+        "material": "mat-4",
+        "cap": "ftg-3",
+        "column": "col-3",
+        "borehole": "bh-2",
+        "install_design": "driven",
+        "k_v_kn_per_mm": {
+          "value": 5.7,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 2,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "origin": {
+          "op": 1,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "pil-7",
+        "x_mm": 9600,
+        "y_mm": 4407,
+        "head_z_mm": -1050,
+        "length_mm": 5250,
+        "section": "sec-3",
+        "material": "mat-4",
+        "cap": "ftg-3",
+        "column": "col-3",
+        "borehole": "bh-2",
+        "install_design": "driven",
+        "k_v_kn_per_mm": {
+          "value": 5.7,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 2,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "origin": {
+          "op": 1,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "pil-8",
         "x_mm": 12600,
-        "y_mm": 4000,
-        "head_z_mm": -850,
-        "length_mm": 6000,
-        "section": "sec-4",
-        "material": "mat-1",
+        "y_mm": 3650,
+        "head_z_mm": -1050,
+        "length_mm": 5250,
+        "section": "sec-3",
+        "material": "mat-4",
         "cap": "ftg-4",
         "column": "col-4",
         "borehole": "bh-2",
         "install_design": "driven",
         "k_v_kn_per_mm": {
-          "value": 30,
+          "value": 5.7,
           "source": {
-            "kind": "assumption",
-            "reason": "образец: значение задано вручную"
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
           }
         },
         "k_h_kn_per_mm": {
-          "value": 3,
+          "value": 2,
           "source": {
-            "kind": "assumption",
-            "reason": "образец: значение задано вручную"
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
           }
         },
         "origin": {
           "op": 1,
-          "rule": "external"
-        }
-      },
-      {
-        "id": "pil-7",
-        "x_mm": 2550,
-        "y_mm": 7600,
-        "head_z_mm": -850,
-        "length_mm": 6000,
-        "section": "sec-4",
-        "material": "mat-1",
-        "cap": "ftg-5",
-        "column": "col-5",
-        "borehole": "bh-1",
-        "install_design": "driven",
-        "k_v_kn_per_mm": {
-          "value": 30,
-          "source": {
-            "kind": "assumption",
-            "reason": "образец: значение задано вручную"
-          }
-        },
-        "k_h_kn_per_mm": {
-          "value": 3,
-          "source": {
-            "kind": "assumption",
-            "reason": "образец: значение задано вручную"
-          }
-        },
-        "origin": {
-          "op": 1,
-          "rule": "external"
-        }
-      },
-      {
-        "id": "pil-8",
-        "x_mm": 3450,
-        "y_mm": 7600,
-        "head_z_mm": -850,
-        "length_mm": 6000,
-        "section": "sec-4",
-        "material": "mat-1",
-        "cap": "ftg-5",
-        "column": "col-5",
-        "borehole": "bh-1",
-        "install_design": "driven",
-        "k_v_kn_per_mm": {
-          "value": 30,
-          "source": {
-            "kind": "assumption",
-            "reason": "образец: значение задано вручную"
-          }
-        },
-        "k_h_kn_per_mm": {
-          "value": 3,
-          "source": {
-            "kind": "assumption",
-            "reason": "образец: значение задано вручную"
-          }
-        },
-        "origin": {
-          "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
         "id": "pil-9",
-        "x_mm": 5550,
-        "y_mm": 7340,
-        "head_z_mm": -850,
-        "length_mm": 6000,
-        "section": "sec-4",
-        "material": "mat-1",
-        "cap": "ftg-6",
-        "column": "col-6",
-        "borehole": "bh-3",
+        "x_mm": 12600,
+        "y_mm": 4350,
+        "head_z_mm": -1050,
+        "length_mm": 5250,
+        "section": "sec-3",
+        "material": "mat-4",
+        "cap": "ftg-4",
+        "column": "col-4",
+        "borehole": "bh-2",
         "install_design": "driven",
         "k_v_kn_per_mm": {
-          "value": 30,
+          "value": 5.7,
           "source": {
-            "kind": "assumption",
-            "reason": "образец: значение задано вручную"
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
           }
         },
         "k_h_kn_per_mm": {
-          "value": 3,
+          "value": 2,
           "source": {
-            "kind": "assumption",
-            "reason": "образец: значение задано вручную"
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
           }
         },
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
         "id": "pil-10",
-        "x_mm": 6450,
-        "y_mm": 7340,
-        "head_z_mm": -850,
-        "length_mm": 6000,
-        "section": "sec-4",
-        "material": "mat-1",
-        "cap": "ftg-6",
-        "column": "col-6",
-        "borehole": "bh-3",
-        "install_design": "driven",
+        "x_mm": 3000,
+        "y_mm": 7250,
+        "head_z_mm": -1050,
+        "length_mm": 6750,
+        "section": "sec-3",
+        "material": "mat-4",
+        "cap": "ftg-5",
+        "column": "col-5",
+        "borehole": "bh-1",
+        "install_design": "prebored",
         "k_v_kn_per_mm": {
-          "value": 30,
+          "value": 8.2,
           "source": {
-            "kind": "assumption",
-            "reason": "образец: значение задано вручную"
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
           }
         },
         "k_h_kn_per_mm": {
-          "value": 3,
+          "value": 2,
           "source": {
-            "kind": "assumption",
-            "reason": "образец: значение задано вручную"
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
           }
         },
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
         "id": "pil-11",
-        "x_mm": 6000,
-        "y_mm": 8120,
-        "head_z_mm": -850,
-        "length_mm": 6000,
-        "section": "sec-4",
-        "material": "mat-1",
-        "cap": "ftg-6",
-        "column": "col-6",
-        "borehole": "bh-3",
-        "install_design": "driven",
+        "x_mm": 3000,
+        "y_mm": 7950,
+        "head_z_mm": -1050,
+        "length_mm": 6750,
+        "section": "sec-3",
+        "material": "mat-4",
+        "cap": "ftg-5",
+        "column": "col-5",
+        "borehole": "bh-1",
+        "install_design": "prebored",
         "k_v_kn_per_mm": {
-          "value": 30,
+          "value": 8.2,
           "source": {
-            "kind": "assumption",
-            "reason": "образец: значение задано вручную"
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
           }
         },
         "k_h_kn_per_mm": {
-          "value": 3,
+          "value": 2,
           "source": {
-            "kind": "assumption",
-            "reason": "образец: значение задано вручную"
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
           }
         },
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
         "id": "pil-12",
-        "x_mm": 9150,
-        "y_mm": 7340,
-        "head_z_mm": -850,
-        "length_mm": 6000,
-        "section": "sec-4",
-        "material": "mat-1",
-        "cap": "ftg-7",
-        "column": "col-7",
-        "borehole": "bh-2",
-        "install_design": "driven",
+        "x_mm": 5650,
+        "y_mm": 7397,
+        "head_z_mm": -1050,
+        "length_mm": 6750,
+        "section": "sec-3",
+        "material": "mat-4",
+        "cap": "ftg-6",
+        "column": "col-6",
+        "borehole": "bh-3",
+        "install_design": "prebored",
         "k_v_kn_per_mm": {
-          "value": 30,
+          "value": 8.2,
           "source": {
-            "kind": "assumption",
-            "reason": "образец: значение задано вручную"
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
           }
         },
         "k_h_kn_per_mm": {
-          "value": 3,
+          "value": 2,
           "source": {
-            "kind": "assumption",
-            "reason": "образец: значение задано вручную"
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
           }
         },
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
         "id": "pil-13",
-        "x_mm": 10050,
-        "y_mm": 7340,
-        "head_z_mm": -850,
-        "length_mm": 6000,
-        "section": "sec-4",
-        "material": "mat-1",
-        "cap": "ftg-7",
-        "column": "col-7",
-        "borehole": "bh-2",
-        "install_design": "driven",
+        "x_mm": 6350,
+        "y_mm": 7397,
+        "head_z_mm": -1050,
+        "length_mm": 6750,
+        "section": "sec-3",
+        "material": "mat-4",
+        "cap": "ftg-6",
+        "column": "col-6",
+        "borehole": "bh-3",
+        "install_design": "prebored",
         "k_v_kn_per_mm": {
-          "value": 30,
+          "value": 8.2,
           "source": {
-            "kind": "assumption",
-            "reason": "образец: значение задано вручную"
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
           }
         },
         "k_h_kn_per_mm": {
-          "value": 3,
+          "value": 2,
           "source": {
-            "kind": "assumption",
-            "reason": "образец: значение задано вручную"
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
           }
         },
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
         "id": "pil-14",
-        "x_mm": 9600,
-        "y_mm": 8120,
-        "head_z_mm": -850,
-        "length_mm": 6000,
-        "section": "sec-4",
-        "material": "mat-1",
+        "x_mm": 6000,
+        "y_mm": 8007,
+        "head_z_mm": -1050,
+        "length_mm": 6750,
+        "section": "sec-3",
+        "material": "mat-4",
+        "cap": "ftg-6",
+        "column": "col-6",
+        "borehole": "bh-3",
+        "install_design": "prebored",
+        "k_v_kn_per_mm": {
+          "value": 8.2,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 2,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "origin": {
+          "op": 1,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "pil-15",
+        "x_mm": 9250,
+        "y_mm": 7250,
+        "head_z_mm": -1050,
+        "length_mm": 5250,
+        "section": "sec-3",
+        "material": "mat-4",
         "cap": "ftg-7",
         "column": "col-7",
         "borehole": "bh-2",
         "install_design": "driven",
         "k_v_kn_per_mm": {
-          "value": 30,
+          "value": 5.7,
           "source": {
-            "kind": "assumption",
-            "reason": "образец: значение задано вручную"
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
           }
         },
         "k_h_kn_per_mm": {
-          "value": 3,
+          "value": 2,
           "source": {
-            "kind": "assumption",
-            "reason": "образец: значение задано вручную"
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
           }
         },
         "origin": {
           "op": 1,
-          "rule": "external"
-        }
-      },
-      {
-        "id": "pil-15",
-        "x_mm": 12150,
-        "y_mm": 7600,
-        "head_z_mm": -850,
-        "length_mm": 6000,
-        "section": "sec-4",
-        "material": "mat-1",
-        "cap": "ftg-8",
-        "column": "col-8",
-        "borehole": "bh-2",
-        "install_design": "driven",
-        "k_v_kn_per_mm": {
-          "value": 30,
-          "source": {
-            "kind": "assumption",
-            "reason": "образец: значение задано вручную"
-          }
-        },
-        "k_h_kn_per_mm": {
-          "value": 3,
-          "source": {
-            "kind": "assumption",
-            "reason": "образец: значение задано вручную"
-          }
-        },
-        "origin": {
-          "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
         "id": "pil-16",
-        "x_mm": 13050,
-        "y_mm": 7600,
-        "head_z_mm": -850,
-        "length_mm": 6000,
-        "section": "sec-4",
-        "material": "mat-1",
+        "x_mm": 9950,
+        "y_mm": 7250,
+        "head_z_mm": -1050,
+        "length_mm": 5250,
+        "section": "sec-3",
+        "material": "mat-4",
+        "cap": "ftg-7",
+        "column": "col-7",
+        "borehole": "bh-2",
+        "install_design": "driven",
+        "k_v_kn_per_mm": {
+          "value": 5.7,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 2,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "origin": {
+          "op": 1,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "pil-17",
+        "x_mm": 9250,
+        "y_mm": 7950,
+        "head_z_mm": -1050,
+        "length_mm": 5250,
+        "section": "sec-3",
+        "material": "mat-4",
+        "cap": "ftg-7",
+        "column": "col-7",
+        "borehole": "bh-2",
+        "install_design": "driven",
+        "k_v_kn_per_mm": {
+          "value": 5.7,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 2,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "origin": {
+          "op": 1,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "pil-18",
+        "x_mm": 9950,
+        "y_mm": 7950,
+        "head_z_mm": -1050,
+        "length_mm": 5250,
+        "section": "sec-3",
+        "material": "mat-4",
+        "cap": "ftg-7",
+        "column": "col-7",
+        "borehole": "bh-2",
+        "install_design": "driven",
+        "k_v_kn_per_mm": {
+          "value": 5.7,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 2,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "origin": {
+          "op": 1,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "pil-19",
+        "x_mm": 12803,
+        "y_mm": 7250,
+        "head_z_mm": -1050,
+        "length_mm": 5250,
+        "section": "sec-3",
+        "material": "mat-4",
         "cap": "ftg-8",
         "column": "col-8",
         "borehole": "bh-2",
         "install_design": "driven",
         "k_v_kn_per_mm": {
-          "value": 30,
+          "value": 5.7,
           "source": {
-            "kind": "assumption",
-            "reason": "образец: значение задано вручную"
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
           }
         },
         "k_h_kn_per_mm": {
-          "value": 3,
+          "value": 2,
           "source": {
-            "kind": "assumption",
-            "reason": "образец: значение задано вручную"
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
           }
         },
         "origin": {
           "op": 1,
-          "rule": "external"
-        }
-      },
-      {
-        "id": "pil-17",
-        "x_mm": 3000,
-        "y_mm": 11200,
-        "head_z_mm": -850,
-        "length_mm": 6000,
-        "section": "sec-4",
-        "material": "mat-1",
-        "cap": "ftg-9",
-        "column": "col-9",
-        "borehole": "bh-3",
-        "install_design": "driven",
-        "k_v_kn_per_mm": {
-          "value": 30,
-          "source": {
-            "kind": "assumption",
-            "reason": "образец: значение задано вручную"
-          }
-        },
-        "k_h_kn_per_mm": {
-          "value": 3,
-          "source": {
-            "kind": "assumption",
-            "reason": "образец: значение задано вручную"
-          }
-        },
-        "origin": {
-          "op": 1,
-          "rule": "external"
-        }
-      },
-      {
-        "id": "pil-18",
-        "x_mm": 5550,
-        "y_mm": 11200,
-        "head_z_mm": -850,
-        "length_mm": 6000,
-        "section": "sec-4",
-        "material": "mat-1",
-        "cap": "ftg-10",
-        "column": "col-10",
-        "borehole": "bh-3",
-        "install_design": "driven",
-        "k_v_kn_per_mm": {
-          "value": 30,
-          "source": {
-            "kind": "assumption",
-            "reason": "образец: значение задано вручную"
-          }
-        },
-        "k_h_kn_per_mm": {
-          "value": 3,
-          "source": {
-            "kind": "assumption",
-            "reason": "образец: значение задано вручную"
-          }
-        },
-        "origin": {
-          "op": 1,
-          "rule": "external"
-        }
-      },
-      {
-        "id": "pil-19",
-        "x_mm": 6450,
-        "y_mm": 11200,
-        "head_z_mm": -850,
-        "length_mm": 6000,
-        "section": "sec-4",
-        "material": "mat-1",
-        "cap": "ftg-10",
-        "column": "col-10",
-        "borehole": "bh-3",
-        "install_design": "driven",
-        "k_v_kn_per_mm": {
-          "value": 30,
-          "source": {
-            "kind": "assumption",
-            "reason": "образец: значение задано вручную"
-          }
-        },
-        "k_h_kn_per_mm": {
-          "value": 3,
-          "source": {
-            "kind": "assumption",
-            "reason": "образец: значение задано вручную"
-          }
-        },
-        "origin": {
-          "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
         "id": "pil-20",
-        "x_mm": 9150,
-        "y_mm": 11200,
-        "head_z_mm": -850,
-        "length_mm": 6000,
-        "section": "sec-4",
-        "material": "mat-1",
-        "cap": "ftg-11",
-        "column": "col-11",
-        "borehole": "bh-3",
+        "x_mm": 12803,
+        "y_mm": 7950,
+        "head_z_mm": -1050,
+        "length_mm": 5250,
+        "section": "sec-3",
+        "material": "mat-4",
+        "cap": "ftg-8",
+        "column": "col-8",
+        "borehole": "bh-2",
         "install_design": "driven",
         "k_v_kn_per_mm": {
-          "value": 30,
+          "value": 5.7,
           "source": {
-            "kind": "assumption",
-            "reason": "образец: значение задано вручную"
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
           }
         },
         "k_h_kn_per_mm": {
-          "value": 3,
+          "value": 2,
           "source": {
-            "kind": "assumption",
-            "reason": "образец: значение задано вручную"
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
           }
         },
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
         "id": "pil-21",
-        "x_mm": 10050,
-        "y_mm": 11200,
-        "head_z_mm": -850,
-        "length_mm": 6000,
-        "section": "sec-4",
-        "material": "mat-1",
-        "cap": "ftg-11",
-        "column": "col-11",
-        "borehole": "bh-3",
+        "x_mm": 12193,
+        "y_mm": 7600,
+        "head_z_mm": -1050,
+        "length_mm": 5250,
+        "section": "sec-3",
+        "material": "mat-4",
+        "cap": "ftg-8",
+        "column": "col-8",
+        "borehole": "bh-2",
         "install_design": "driven",
         "k_v_kn_per_mm": {
-          "value": 30,
+          "value": 5.7,
           "source": {
-            "kind": "assumption",
-            "reason": "образец: значение задано вручную"
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
           }
         },
         "k_h_kn_per_mm": {
-          "value": 3,
+          "value": 2,
           "source": {
-            "kind": "assumption",
-            "reason": "образец: значение задано вручную"
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
           }
         },
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
         }
       },
       {
         "id": "pil-22",
-        "x_mm": 12600,
+        "x_mm": 3000,
+        "y_mm": 10850,
+        "head_z_mm": -1050,
+        "length_mm": 6750,
+        "section": "sec-3",
+        "material": "mat-4",
+        "cap": "ftg-9",
+        "column": "col-9",
+        "borehole": "bh-3",
+        "install_design": "prebored",
+        "k_v_kn_per_mm": {
+          "value": 8.2,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 2,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "origin": {
+          "op": 1,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "pil-23",
+        "x_mm": 3000,
+        "y_mm": 11550,
+        "head_z_mm": -1050,
+        "length_mm": 6750,
+        "section": "sec-3",
+        "material": "mat-4",
+        "cap": "ftg-9",
+        "column": "col-9",
+        "borehole": "bh-3",
+        "install_design": "prebored",
+        "k_v_kn_per_mm": {
+          "value": 8.2,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 2,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "origin": {
+          "op": 1,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "pil-24",
+        "x_mm": 5650,
         "y_mm": 11200,
-        "head_z_mm": -850,
-        "length_mm": 6000,
-        "section": "sec-4",
-        "material": "mat-1",
+        "head_z_mm": -1050,
+        "length_mm": 6750,
+        "section": "sec-3",
+        "material": "mat-4",
+        "cap": "ftg-10",
+        "column": "col-10",
+        "borehole": "bh-3",
+        "install_design": "prebored",
+        "k_v_kn_per_mm": {
+          "value": 8.2,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 2,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "origin": {
+          "op": 1,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "pil-25",
+        "x_mm": 6350,
+        "y_mm": 11200,
+        "head_z_mm": -1050,
+        "length_mm": 6750,
+        "section": "sec-3",
+        "material": "mat-4",
+        "cap": "ftg-10",
+        "column": "col-10",
+        "borehole": "bh-3",
+        "install_design": "prebored",
+        "k_v_kn_per_mm": {
+          "value": 8.2,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 2,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "origin": {
+          "op": 1,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "pil-26",
+        "x_mm": 9250,
+        "y_mm": 11200,
+        "head_z_mm": -1050,
+        "length_mm": 6750,
+        "section": "sec-3",
+        "material": "mat-4",
+        "cap": "ftg-11",
+        "column": "col-11",
+        "borehole": "bh-3",
+        "install_design": "prebored",
+        "k_v_kn_per_mm": {
+          "value": 8.2,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 2,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "origin": {
+          "op": 1,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "pil-27",
+        "x_mm": 9950,
+        "y_mm": 11200,
+        "head_z_mm": -1050,
+        "length_mm": 6750,
+        "section": "sec-3",
+        "material": "mat-4",
+        "cap": "ftg-11",
+        "column": "col-11",
+        "borehole": "bh-3",
+        "install_design": "prebored",
+        "k_v_kn_per_mm": {
+          "value": 8.2,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 2,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "origin": {
+          "op": 1,
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "pil-28",
+        "x_mm": 12600,
+        "y_mm": 10850,
+        "head_z_mm": -1050,
+        "length_mm": 5250,
+        "section": "sec-3",
+        "material": "mat-4",
         "cap": "ftg-12",
         "column": "col-12",
         "borehole": "bh-2",
         "install_design": "driven",
         "k_v_kn_per_mm": {
-          "value": 30,
+          "value": 5.7,
           "source": {
-            "kind": "assumption",
-            "reason": "образец: значение задано вручную"
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
           }
         },
         "k_h_kn_per_mm": {
-          "value": 3,
+          "value": 2,
           "source": {
-            "kind": "assumption",
-            "reason": "образец: значение задано вручную"
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
           }
         },
         "origin": {
           "op": 1,
-          "rule": "external"
+          "rule": "struct.derive"
+        }
+      },
+      {
+        "id": "pil-29",
+        "x_mm": 12600,
+        "y_mm": 11550,
+        "head_z_mm": -1050,
+        "length_mm": 5250,
+        "section": "sec-3",
+        "material": "mat-4",
+        "cap": "ftg-12",
+        "column": "col-12",
+        "borehole": "bh-2",
+        "install_design": "driven",
+        "k_v_kn_per_mm": {
+          "value": 5.7,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "k_h_kn_per_mm": {
+          "value": 2,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/geology",
+              "/lib/sections"
+            ]
+          }
+        },
+        "origin": {
+          "op": 1,
+          "rule": "struct.derive"
         }
       }
     ]

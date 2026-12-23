@@ -3158,6 +3158,8 @@ dependencies = [
 name = "sikkatu-struct"
 version = "0.0.0"
 dependencies = [
+ "serde",
+ "serde_json",
  "sikkatu-geom",
  "sikkatu-model",
  "sikkatu-norms",
@@ -3902,6 +3904,7 @@ dependencies = [
  "sikkatu-model",
  "sikkatu-norms",
  "sikkatu-ops",
+ "sikkatu-struct",
  "sikkatu-verify",
 ]
 

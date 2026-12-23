@@ -15,13 +15,10 @@ use std::path::PathBuf;
 use serde_json::Value;
 use sikkatu_model::patch::apply_patch;
 use sikkatu_model::{from_json_str, Code};
-use sikkatu_verify::{
-    verify_in, verify_text, BriefCheck, CadRecorded, Check, InputCheck, NormDataCheck, PlanCheck,
-    StalePlanCheck, Suite, VerifyReport,
-};
+use sikkatu_verify::{verify_in, verify_text, CadRecorded, Suite, VerifyReport, NO_FRAME};
 
 /// Codes given by operations, not by checks; they have tests of their operations.
-const RUNTIME: [&str; 28] = [
+const RUNTIME: [&str; 27] = [
     "brief-conflict",
     "sketch-units-suspect",
     "sketch-open-contour",
@@ -31,7 +28,6 @@ const RUNTIME: [&str; 28] = [
     "sketch-label-unknown",
     "sketch-label-missing",
     "sketch-label-many",
-    "geology-missing",
     "llm-invalid-output",
     "plan-no-candidate",
     "sketch-shift-over",
@@ -65,6 +61,21 @@ fn report(text: &str) -> VerifyReport {
     verify_text(text, None).unwrap_or_else(|e| panic!("the rules do not load: {e:?}"))
 }
 
+/// The checks of a project with a frame and without a release, in their order.
+const CHECKS: [&str; 11] = [
+    "schema",
+    "input",
+    "plan",
+    "stale-plan",
+    "brief",
+    "norm-data",
+    "stale-struct",
+    "load-path",
+    "lateral",
+    "continuity",
+    "piles",
+];
+
 /// The longest code a name of `tests/fixtures/bad/` starts with.
 fn code_of(name: &str) -> Option<Code> {
     Code::ALL
@@ -90,30 +101,21 @@ fn bad_fixtures() {
         let r = report(&serde_json::to_string(&doc).unwrap());
         let codes: BTreeSet<&str> = r.issues.iter().map(|i| i.code.as_str()).collect();
         assert_eq!(codes, BTreeSet::from([code.as_str()]), "{name}");
-        // An error of the schema stops every other check; a finding of the inputs or of
-        // the plan comes from the checks after it (no release, so no check of the
-        // release).
-        let by_schema = !InputCheck.codes().contains(&code)
-            && !PlanCheck.codes().contains(&code)
-            && !StalePlanCheck.codes().contains(&code)
-            && !BriefCheck.codes().contains(&code)
-            && !NormDataCheck.codes().contains(&code);
-        let want: &[&str] = if by_schema {
-            &["schema"]
-        } else {
-            &[
-                "schema",
-                "input",
-                "plan",
-                "stale-plan",
-                "brief",
-                "norm-data",
-            ]
+        // An error of the schema stops every other check; a finding of another check
+        // stops none. A sample without a frame has nothing for the checks of the frame.
+        let after_schema = Suite::standard().checks()[1..]
+            .iter()
+            .any(|c| c.codes().contains(&code));
+        let bare = r.checks_skipped.iter().any(|s| s.reason == NO_FRAME);
+        let want = match (after_schema, bare) {
+            (false, _) => &CHECKS[..1],
+            (_, false) => &CHECKS[..],
+            (_, true) => &CHECKS[..6],
         };
         assert_eq!(r.checks_run, want, "{name}");
         seen += 1;
     }
-    assert!(seen >= 35, "{seen} spoiled samples");
+    assert!(seen >= 43, "{seen} spoiled samples");
 }
 
 /// A spoiled release: `tests/fixtures/bad/<code>/out/` holds the release of `house-a`
@@ -180,17 +182,7 @@ fn samples_verify_without_error_and_the_same_every_time() {
         let text = read(&format!("fixtures/{name}/project.json"));
         let first = report(&text);
         assert_eq!(first.score().errors, 0, "{name}: {:?}", first.issues);
-        assert_eq!(
-            first.checks_run,
-            [
-                "schema",
-                "input",
-                "plan",
-                "stale-plan",
-                "brief",
-                "norm-data"
-            ]
-        );
+        assert_eq!(first.checks_run, CHECKS);
         // Without a release the checks of the release do not run.
         let skipped: Vec<(&str, &str)> = first
             .checks_skipped

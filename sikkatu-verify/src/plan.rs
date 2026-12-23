@@ -67,8 +67,8 @@ use sikkatu_model::input::num;
 use sikkatu_model::program::{fair_targets, kind_data, plan_rules, room_min_width_mm};
 use sikkatu_model::units::poly;
 use sikkatu_model::{
-    content_hash, AdjacencyRule, BeamKind, Code, GridDir, Issue, Level, LvlId, OpeningKind,
-    Operation, ProgramLevel, Project, Space, StairStart, Wall,
+    content_hash, AdjacencyRule, Code, GridDir, Issue, Level, LvlId, OpeningKind, Operation,
+    ProgramLevel, Project, Space, StairStart, Wall,
 };
 
 use crate::check::{Check, CheckCtx, CheckReport, Scope};
@@ -1302,10 +1302,8 @@ fn beam_under(p: &Project, w: &Wall, top: i64, a: i64, b: i64) -> Option<i64> {
         .iter()
         .filter_map(|bm| {
             let bl = p.levels.iter().find(|x| x.id == bm.level)?;
-            let btop = match bm.kind {
-                BeamKind::Floor => bl.elevation_mm.0,
-                _ => bl.elevation_mm.0 + bl.height_mm.0,
-            };
+            // A beam higher up, under a pitched roof, is not over the wall.
+            let btop = bm.top(bl).0;
             if btop != top {
                 return None;
             }

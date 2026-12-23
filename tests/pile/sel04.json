@@ -1,0 +1,7 @@
+{
+  "what": "four piles, as many as a cap has; the catalogue goes to 16 m, the longest pile allowed is 12 m",
+  "catalog": {"lengths_mm": [6000, 8000, 12000, 16000], "max_length_mm": 12000},
+  "q_allow_kN": {"6000": 180, "8000": 220, "12000": 300, "16000": 800},
+  "load_kN": 700,
+  "expected": {"length_mm": 6000, "n": 4}
+}

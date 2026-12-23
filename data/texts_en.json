@@ -339,7 +339,7 @@
       "plan": [
         "spans are judged by the frame derived from the walls of the plan, not by the block struct",
         "daylight is the area of the windows only (1/8 of the floor of a habitable room): sunlight and the shade of neighbouring houses are not checked, the cardinal side of the windows only where the user named it (check brief)",
-        "the headroom over a flight: the opening in the slab over the stair is its whole rectangle, cut by the frame (PR 4.2)",
+        "the headroom over a flight is not measured: the opening in the slab over the stair is its whole rectangle, and the beams of the frame stay out of it",
         "protection against falls from windows above the first storey with the bottom of the opening below 900 mm (Federal Law 384, art. 30, part 5; SP 538.1325800.2024, subsection 5.5): guards, sash locks and safety glass are chosen with the window supplier"
       ],
       "design": [
@@ -352,6 +352,7 @@
         "the stiffness of the wall infill",
         "soil–structure interaction in an earthquake beyond the springs at the pile heads",
         "stair flights and rafters",
+        "lintels over windows and doors: the frame does not place them yet",
         "a nonlinear analysis of the whole model",
         "progressive collapse",
         "temperature and shrinkage actions",
@@ -376,6 +377,37 @@
       "no-cad-view": [
         "the geometry of the IFC was not checked by the core of SikkatuCAD"
       ]
+    }
+  },
+  "struct": {
+    "asked_raft": "A raft on piles: you asked for it.",
+    "asked_caps": "Separate pile caps under the columns: you asked for them.",
+    "both": "A raft takes {raft} m³ of concrete, separate pile caps with the ground floor {caps} m³.",
+    "asked_weak": "Separate pile caps under the columns: you asked for them. But borehole {bh} has weak ground from {top} to {bottom} m deep: a ground floor laid on it will settle and crack unless that soil is replaced with compacted sand. A raft would be safer.",
+    "weak": "A raft on piles: borehole {bh} has weak ground from {top} to {bottom} m deep, and a floor laid on it would settle and crack; the raft stands on the piles and is the floor itself.",
+    "crowded": "A raft on piles: separate pile caps would take {share} % of the area of the house and nearly run together ({gap} mm between two of them).",
+    "many": "A raft on piles: with separate pile caps one of the columns would need more than four piles.",
+    "report": "A raft on piles: the site investigation report recommends it (page {page}).",
+    "less_caps": "Separate pile caps under the columns with beams between them: with the ground floor they take {caps} m³ of concrete, a raft {raft} m³.",
+    "less_raft": "A raft on piles: it takes {raft} m³ of concrete, separate pile caps with the ground floor {caps} m³.",
+    "only_caps": "Separate pile caps under the columns with beams between them: the piles of the catalogue do not carry a raft here."
+  },
+  "struct_check": {
+    "column": "column {id}",
+    "beam": "beam {id}",
+    "slab": "slab {id}",
+    "on_column": " on column {id}",
+    "on_beam": " on beam {id}",
+    "on_cap": " on pile cap {id}",
+    "on_raft": " on raft {id}",
+    "on_piles": " on piles {ids}",
+    "spacing": "{gap} mm between their axes, at least {min} mm needed",
+    "stale": "the frame was made before a change of {blocks}; call struct.derive",
+    "blocks": {
+      "arch": "the architecture",
+      "grid": "the grid",
+      "levels": "the storeys",
+      "geology": "the boreholes"
     }
   }
 }

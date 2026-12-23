@@ -1,0 +1,325 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! The plan as the frame sees it: the storeys cut into the cells between the lines of
+//! their rooms, axes and stairs, what lies over each cell (a room, the air of a room two
+//! storeys high below, nothing), and the walls along the lines.
+
+use std::collections::BTreeSet;
+
+use sikkatu_geom::ortho::{Mask, Raster, Rect};
+use sikkatu_geom::{Poly, Pt};
+use sikkatu_model::frame::{frame_rules, light_frame, Frame};
+use sikkatu_model::units::poly;
+use sikkatu_model::{GridDir, Level, Project, RoofKind};
+
+/// The acceleration that turns a mass into a weight, m/s².
+pub(crate) const G: f64 = 9.81;
+
+/// A stretch of a line along x or y.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Seg {
+    pub along_x: bool,
+    pub pos: i64,
+    pub lo: i64,
+    pub hi: i64,
+}
+
+impl Seg {
+    pub fn between(a: (i64, i64), b: (i64, i64)) -> Seg {
+        if a.1 == b.1 {
+            Seg {
+                along_x: true,
+                pos: a.1,
+                lo: a.0.min(b.0),
+                hi: a.0.max(b.0),
+            }
+        } else {
+            Seg {
+                along_x: false,
+                pos: a.0,
+                lo: a.1.min(b.1),
+                hi: a.1.max(b.1),
+            }
+        }
+    }
+
+    pub fn span(&self) -> i64 {
+        self.hi - self.lo
+    }
+
+    /// The point of the line at `t` along it.
+    pub fn at(&self, t: i64) -> (i64, i64) {
+        if self.along_x {
+            (t, self.pos)
+        } else {
+            (self.pos, t)
+        }
+    }
+
+    pub fn ends(&self) -> [(i64, i64); 2] {
+        [self.at(self.lo), self.at(self.hi)]
+    }
+
+    /// Where `q` lies along the line, when it lies on the stretch, its ends included.
+    pub fn hit(&self, q: (i64, i64)) -> Option<i64> {
+        let (t, pos) = if self.along_x { q } else { (q.1, q.0) };
+        (pos == self.pos && self.lo <= t && t <= self.hi).then_some(t)
+    }
+
+    /// Whether the stretch goes on through `q`: a beam lies on another where that one
+    /// passes, not where both of them end.
+    pub fn passes(&self, q: (i64, i64)) -> bool {
+        self.hit(q).is_some_and(|t| self.lo < t && t < self.hi)
+    }
+
+    /// The part of the stretch `other` covers.
+    pub fn shared(&self, other: &Seg) -> Option<(i64, i64)> {
+        let (lo, hi) = (self.lo.max(other.lo), self.hi.min(other.hi));
+        (self.along_x == other.along_x && self.pos == other.pos && lo < hi).then_some((lo, hi))
+    }
+}
+
+/// A wall along a line of the plan.
+#[derive(Clone, Debug)]
+pub(crate) struct WallRun {
+    pub seg: Seg,
+    pub external: bool,
+    pub thickness_mm: i64,
+    /// It stands up to the floor above, not a guard of a gallery.
+    pub full: bool,
+    /// Its weight without its openings, spread along it, kN per mm.
+    pub kn_per_mm: f64,
+    /// Openings in it: from, to and the head above the floor.
+    pub heads: Vec<(i64, i64, i64)>,
+}
+
+/// One step of a line between two neighbouring lines across it, and the cells on its
+/// lower and its upper side.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Step {
+    pub lo: i64,
+    pub hi: i64,
+    pub low: usize,
+    pub high: usize,
+}
+
+pub(crate) struct Map<'a> {
+    pub p: &'a Project,
+    /// From the lowest up.
+    pub levels: Vec<&'a Level>,
+    pub ras: Raster,
+    /// The room over each cell of each storey, by its index in the model.
+    pub rooms: Vec<Vec<Option<usize>>>,
+    /// The air of a room two storeys high, by the storey its floor would be of.
+    pub air: Vec<Mask>,
+    pub walls: Vec<Vec<WallRun>>,
+    /// The openings of the stairs that come up to each storey.
+    pub wells: Vec<Vec<Rect>>,
+    pub frame: Frame,
+    pub nodes: BTreeSet<(i64, i64)>,
+}
+
+impl<'a> Map<'a> {
+    /// `None` for a project without rooms.
+    pub fn new(p: &'a Project) -> Option<Map<'a>> {
+        let mut levels: Vec<&Level> = p.levels.iter().collect();
+        levels.sort_by(|a, b| {
+            (a.elevation_mm.0, a.id.as_str()).cmp(&(b.elevation_mm.0, b.id.as_str()))
+        });
+        let at = |id: &str| levels.iter().position(|l| l.id.as_str() == id);
+        let polys: Vec<Poly> = p.arch.spaces.iter().map(|s| poly(&s.contour)).collect();
+        if polys.is_empty() || levels.is_empty() {
+            return None;
+        }
+        // Every axis and every edge of a stair cuts the plan too; the axes only where they
+        // pass the house.
+        let mut cuts: Vec<Pt> = Vec::new();
+        let first = polys[0].points()[0];
+        for g in &p.grid {
+            cuts.push(match g.dir {
+                GridDir::X => Pt::new(g.pos_mm.0, first.y),
+                GridDir::Y => Pt::new(first.x, g.pos_mm.0),
+            });
+        }
+        let well = |s: &sikkatu_model::Stair| {
+            let (a, b) = (s.rect.min, s.rect.max);
+            Rect::new(a.0 .0, a.1 .0, b.0 .0, b.1 .0)
+        };
+        for s in &p.arch.stairs {
+            let r = well(s);
+            cuts.push(Pt::new(r.x0, r.y0));
+            cuts.push(Pt::new(r.x1, r.y1));
+        }
+        // The edges of a flat roof: its slab goes out to them.
+        for r in p.arch.roofs.iter().filter(|r| r.kind == RoofKind::Flat) {
+            for q in r.planes.iter().flat_map(|q| &q.points) {
+                cuts.push(Pt::new(q.0 .0, q.1 .0));
+            }
+        }
+        let refs: Vec<&Poly> = polys.iter().collect();
+        let ras = Raster::new(&refs, &cuts);
+        let n = levels.len();
+        let mut rooms = vec![vec![None; ras.empty().len()]; n];
+        for (i, s) in p.arch.spaces.iter().enumerate() {
+            let Some(l) = at(s.level.as_str()) else {
+                continue;
+            };
+            for (cell, on) in ras.mask(&polys[i]).iter().enumerate() {
+                if *on && rooms[l][cell].is_none() {
+                    rooms[l][cell] = Some(i);
+                }
+            }
+        }
+        // The storey above a room two storeys high has no room over part of it.
+        let high: Vec<bool> = p
+            .arch
+            .spaces
+            .iter()
+            .map(|s| {
+                p.brief
+                    .program
+                    .iter()
+                    .any(|r| r.id == s.id && r.double_height.as_ref().is_some_and(|d| d.value))
+            })
+            .collect();
+        let air = (0..n)
+            .map(|l| {
+                (0..rooms[l].len())
+                    .map(|c| {
+                        l > 0
+                            && rooms[l][c].is_none()
+                            && rooms[l - 1][c].is_some_and(|i: usize| high[i])
+                    })
+                    .collect()
+            })
+            .collect();
+        let mut walls: Vec<Vec<WallRun>> = vec![Vec::new(); n];
+        for w in &p.arch.walls {
+            let Some(l) = at(w.level.as_str()) else {
+                continue;
+            };
+            let (a, b) = ((w.a.0 .0, w.a.1 .0), (w.b.0 .0, w.b.1 .0));
+            if (a.0 == b.0) == (a.1 == b.1) {
+                continue;
+            }
+            let seg = Seg::between(a, b);
+            let kind = p.lib.wall_types.iter().find(|t| t.id == w.wall_type);
+            let thickness_mm = kind.map_or(0, |t| t.thickness_mm.0);
+            let density = kind
+                .and_then(|t| p.lib.materials.iter().find(|m| m.id == t.material))
+                .map_or(0.0, |m| m.density_kg_m3.0);
+            let (ha, hb) = (w.height_mm.0, w.height_b_mm.unwrap_or(w.height_mm).0);
+            // The heights at the two ends of the stretch, whichever way the wall is drawn.
+            let mut face = (ha + hb) as f64 / 2.0 * seg.span() as f64;
+            let mut heads = Vec::new();
+            for o in p.arch.openings.iter().filter(|o| o.host == w.id) {
+                face -= (o.width_mm.0 * (o.head_mm.0 - o.sill_mm.0)) as f64;
+                let from = if a <= b {
+                    seg.lo + o.offset_mm.0
+                } else {
+                    seg.hi - o.offset_mm.0 - o.width_mm.0
+                };
+                heads.push((from, from + o.width_mm.0, o.head_mm.0));
+            }
+            let kn = face.max(0.0) * thickness_mm as f64 * 1e-9 * density * G / 1000.0;
+            walls[l].push(WallRun {
+                seg,
+                external: w.external,
+                thickness_mm,
+                full: ha.min(hb) >= levels[l].height_mm.0,
+                kn_per_mm: kn / seg.span() as f64,
+                heads,
+            });
+        }
+        let wells = (0..n)
+            .map(|l| {
+                p.arch
+                    .stairs
+                    .iter()
+                    .filter(|s| at(s.to.as_str()) == Some(l))
+                    .map(well)
+                    .collect()
+            })
+            .collect();
+        let frame = light_frame(&p.levels, &p.grid, &p.arch, &frame_rules());
+        let nodes = frame.columns.iter().copied().collect();
+        Some(Map {
+            p,
+            levels,
+            ras,
+            rooms,
+            air,
+            walls,
+            wells,
+            frame,
+            nodes,
+        })
+    }
+
+    /// The top of storey `l`.
+    pub fn top(&self, l: usize) -> i64 {
+        self.levels[l].elevation_mm.0 + self.levels[l].height_mm.0
+    }
+
+    /// Whether storey `l` lies over cell `c`: a room of it or the air of one below.
+    pub fn covers(&self, l: usize, c: usize) -> bool {
+        self.rooms[l][c].is_some() || self.air[l][c]
+    }
+
+    /// Whether stair `i` comes up to storey `l` through cell `c`.
+    pub fn up_through(&self, l: usize, i: usize, c: usize) -> bool {
+        let s = &self.p.arch.stairs[i];
+        let (a, b) = (s.rect.min, s.rect.max);
+        self.levels.get(l).is_some_and(|x| x.id == s.to)
+            && Rect::new(a.0 .0, a.1 .0, b.0 .0, b.1 .0).contains_rect(&self.ras.cell(c))
+    }
+
+    /// The steps of a stretch between the lines across it.
+    pub fn steps(&self, s: &Seg) -> Vec<Step> {
+        let (nx, _) = self.ras.dims();
+        let (along, across) = if s.along_x {
+            (self.ras.xs(), self.ras.ys())
+        } else {
+            (self.ras.ys(), self.ras.xs())
+        };
+        let Ok(q) = across.binary_search(&s.pos) else {
+            return Vec::new();
+        };
+        let cell = |t: usize, q: usize| if s.along_x { q * nx + t } else { t * nx + q };
+        let a = along.partition_point(|&v| v < s.lo);
+        let b = along.partition_point(|&v| v < s.hi);
+        if q == 0 || q + 1 >= across.len() {
+            return Vec::new();
+        }
+        (a..b)
+            .map(|t| Step {
+                lo: along[t],
+                hi: along[t + 1],
+                low: cell(t, q - 1),
+                high: cell(t, q),
+            })
+            .collect()
+    }
+
+    /// The step of the line of `s` next to `t` on its upper or lower side.
+    pub fn next_step(&self, s: &Seg, t: i64, up: bool) -> Option<Step> {
+        let along = if s.along_x {
+            self.ras.xs()
+        } else {
+            self.ras.ys()
+        };
+        let i = along.binary_search(&t).ok()?;
+        let (lo, hi) = if up {
+            (t, *along.get(i + 1)?)
+        } else {
+            (along[i.checked_sub(1)?], t)
+        };
+        self.steps(&Seg { lo, hi, ..*s }).first().copied()
+    }
+
+    /// The walls of storey `l` along any part of `s`.
+    pub fn walls_on<'b>(&'b self, l: usize, s: &'b Seg) -> impl Iterator<Item = &'b WallRun> + 'b {
+        self.walls[l]
+            .iter()
+            .filter(move |w| w.seg.shared(s).is_some())
+    }
+}

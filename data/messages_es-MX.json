@@ -309,7 +309,7 @@
       "hint": "Separa los elementos."
     },
     "pile-no-capacity": {
-      "message": "Ninguna longitud de pilote del catálogo soporta la carga de la columna {ids}: {detail}.",
+      "message": "Ningún pilote del catálogo sostiene las columnas de la casa: {detail}.",
       "hint": "Toma pilotes de otra sección o revisa los datos del estudio de suelos."
     },
     "pile-cap-too-big": {
@@ -691,6 +691,17 @@
     "sketch-shift-over": "el plano a partir del croquis no cabe en la tolerancia, o un lado de un cuarto no va a lo largo de un eje (error.issues: qué estorba y cómo resolverlo)",
     "stair-geometry": "la escalera del croquis no cabe (error.issues: cuánto necesita y cómo resolverlo)",
     "plan-sketch-errors": "el plano a partir del croquis no pasó los requisitos estrictos (error.issues); corrige el croquis y vuelve a leerlo (data.changes: qué se corrigió)",
+    "struct-no-plan": "el proyecto todavía no tiene plano: primero va plan.apply",
+    "struct-off-grid": "una parte de la estructura cae en el punto {x}, {y} mm, donde no se cruzan ejes de la retícula",
+    "struct-no-class": "el paquete de normas no tiene la clase de concreto de la estructura (error.issues)",
+    "struct-no-pile": "el catálogo no tiene pilotes que sostengan la casa (error.issues)",
+    "struct-no-depth": "a las profundidades que conoce el estudio de suelos no hay en qué apoyarlo",
+    "struct-caps-meet": "los dados de las columnas {ids} se encimarían: usa una losa de cimentación (foundation: raft) o deja que el programa elija (foundation: auto)",
+    "struct-piles-meet": "los pilotes de las columnas {ids} quedarían más cerca de lo que permiten las normas: separa esas columnas (su lugar lo marcan los muros de al lado) o pon pilotes más delgados en inputs/local/<código del país>-piles.json",
+    "struct-local-file": "no se puede leer un archivo de materiales o pilotes locales: {file} (error.data.detail)",
+    "struct-country-language": "No se dijo en qué país está el terreno: por el idioma del proyecto se tomaron el concreto, el acero y los pilotes de {code}. Si la casa se construye en otro país, dilo (country).",
+    "struct-shallow-advised": "El estudio de mecánica de suelos recomienda una cimentación sin pilotes (página {page}). Por ahora el programa solo diseña pilotes: pregunta a un ingeniero si aquí conviene más una cimentación superficial.",
+    "struct-common-piles": "El programa no sabe qué pilotes se venden en este país: se tomaron pilotes cuadrados de medidas comunes. Di en qué país está el terreno (country) o pon el catálogo de un fabricante local en inputs/local/<código del país>-piles.json.",
     "geology-file-invalid": "el archivo de sondeos no está en el formato sikkatu-geology/3 (o /2): {detail}",
     "pdf-invalid": "el archivo no se lee como PDF: {detail}",
     "pdf-too-long": "el estudio tiene {pages} páginas y no se leen más de {max}; divídelo en partes",
@@ -779,6 +790,7 @@
     "arch.swap_rooms": "Intercambia los cuartos a y b (no la escalera, una terraza ni una cochera): cada uno toma el contorno del otro, los muros de sus niveles se vuelven a trazar según los cuartos, las puertas y ventanas se vuelven a colocar con las reglas del generador; un error de las revisiones lo revierte.",
     "arch.edit_batch": "Hace hasta 12 ediciones arch.move_wall, arch.resize_room, arch.swap_rooms en orden como un solo cambio: edits es una lista de {op, args}; la revisión va después de la última, un error de las revisiones las revierte todas.",
     "answer.read": "Lee la respuesta del usuario a la lámina de variantes variants.dxf, dada en la pantalla de SikkatuCAD (calificaciones, elección, observaciones): un archivo en inputs/, por lo general inputs/variants.answer.json, o la respuesta misma en data. No cambia el modelo. En la respuesta: apply trae los argumentos de plan.apply para la variante elegida; stale indica que el programa o el terreno cambiaron desde entonces; notes son las observaciones con su nivel, su espacio (room, room_id) y el punto del plano at_mm; words son las palabras del usuario línea por línea, para brief.parse si no se eligió ninguna variante.",
+    "struct.derive": "Arma la estructura de la casa a partir del plano: columnas, trabes, losas y una cimentación sobre pilotes hincados (su número y largo, según el estudio de suelos), con sus secciones y materiales. El tipo de cimentación lo elige el programa y lo explica con palabras (foundation.reason: díselo al usuario); foundation fija el tipo solo cuando el usuario lo pide (raft: losa; pile_caps: dados separados; auto: que vuelva a elegir el programa); country es el país del terreno en dos letras (th, ru): dalo cuando el usuario haya dicho dónde se construye. Sin sondeos, la estructura sale sin cimentación (geology_missing). Si se llama otra vez, actualiza la estructura después de editar el plano; los elementos que ya estaban conservan su número.",
     "geology.read": "Lee el PDF de un estudio de mecánica de suelos de inputs/ (file o blob) con el modelo de lenguaje dos veces: las páginas en otro orden y la solicitud redactada de otra forma, un escaneo como imagen (clase vision). Escribe el borrador de la captura en inputs/geology.draft.json (formato sikkatu-geology/3) y responde con él y la lista de discrepancias: lecturas que difieren, errores en la aritmética y el texto del estudio, valores tomados por una regla. El modelo del proyecto no cambia; geology.import toma el borrador después de las respuestas del usuario.",
     "geology.import": "Pasa un archivo de sondeos (formato sikkatu-geology/3 o /2: registros, laboratorio, estratos y unidades geotécnicas, sondeo de penetración estática, tablas y parámetros de pilotes, presión admisible, las recomendaciones del estudio) al bloque geology; la ubicación de los sondeos es x_mm y y_mm, UTM desde el punto del terreno, o alrededor de un sondeo de place. Los errores (geology-*) no escriben nada; un borrador aceptado inputs/geology.draft.json se borra (sus bytes quedan como blob de la línea de la bitácora).",
     "verify.all": "Todas las revisiones o un área (scope): cuáles pasaron, cuáles se omitieron y por qué, los hallazgos, lo que no se revisó; exit 1 si hay un error.",

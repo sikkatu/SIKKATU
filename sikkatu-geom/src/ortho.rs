@@ -130,6 +130,16 @@ impl Raster {
         Raster { xs, ys }
     }
 
+    /// The lines across X the cells lie between, the margin included.
+    pub fn xs(&self) -> &[i64] {
+        &self.xs
+    }
+
+    /// The lines across Y the cells lie between, the margin included.
+    pub fn ys(&self) -> &[i64] {
+        &self.ys
+    }
+
     /// Columns and rows of cells.
     pub fn dims(&self) -> (usize, usize) {
         (
@@ -256,6 +266,62 @@ impl Raster {
         m.iter().zip(&h).map(|(&a, &b)| a || b).collect()
     }
 
+    /// The contour of `m`, counterclockwise from its lowest left corner, no corner on a
+    /// straight side; `None` when it is empty, not one piece, has a hole or touches itself
+    /// at a corner.
+    pub fn outline(&self, m: &Mask) -> Option<Poly> {
+        let (nx, ny) = self.dims();
+        let on = |i: usize, j: usize| i < nx && j < ny && m[j * nx + i];
+        // The sides of the cells with the set on their left, by the corner they leave.
+        let mut from: std::collections::BTreeMap<(usize, usize), (usize, usize)> =
+            std::collections::BTreeMap::new();
+        for j in 0..ny {
+            for i in 0..nx {
+                if !on(i, j) {
+                    continue;
+                }
+                let (n, below) = ((i, j), j > 0 && on(i, j - 1));
+                let left = i > 0 && on(i - 1, j);
+                for (free, a, b) in [
+                    (!below, n, (i + 1, j)),
+                    (!on(i + 1, j), (i + 1, j), (i + 1, j + 1)),
+                    (!on(i, j + 1), (i + 1, j + 1), (i, j + 1)),
+                    (!left, (i, j + 1), n),
+                ] {
+                    if free && from.insert(a, b).is_some() {
+                        return None;
+                    }
+                }
+            }
+        }
+        let start = *from.keys().min_by_key(|(i, j)| (*j, *i))?;
+        let (mut ring, mut at) = (Vec::new(), start);
+        loop {
+            ring.push(at);
+            at = from.remove(&at)?;
+            if at == start {
+                break;
+            }
+        }
+        if !from.is_empty() {
+            return None;
+        }
+        let n = ring.len();
+        let pts = (0..n)
+            .filter(|&k| {
+                let (a, b, c) = (ring[(k + n - 1) % n], ring[k], ring[(k + 1) % n]);
+                !(a.0 == b.0 && b.0 == c.0 || a.1 == b.1 && b.1 == c.1)
+            })
+            .map(|k| Pt::new(self.xs[ring[k].0], self.ys[ring[k].1]))
+            .collect();
+        Some(Poly::new(pts))
+    }
+
+    /// The cells of one piece of `m` with cell `k`.
+    pub fn piece_of(&self, m: &Mask, k: usize) -> Mask {
+        self.flood(m, &[k])
+    }
+
     /// The number of pieces of `m` (cells joined by a side).
     pub fn pieces(&self, m: &Mask) -> usize {
         let mut left = m.clone();
@@ -330,6 +396,51 @@ mod tests {
         let m = or(&ras.mask(&apart[0]), &ras.mask(&apart[1]));
         assert_eq!(ras.pieces(&m), 2);
         assert_eq!(ras.area(&ras.holes(&m)), 0);
+    }
+
+    #[test]
+    fn the_outline_of_cells() {
+        let parts = [
+            r(0, 0, 2000, 1000),
+            r(0, 1000, 1000, 3000),
+            r(2000, 0, 3000, 1000),
+        ];
+        let refs: Vec<&Poly> = parts.iter().collect();
+        let ras = Raster::new(&refs, &[Pt::new(500, 500)]);
+        let mut all = ras.empty();
+        for p in &parts {
+            all = or(&all, &ras.mask(p));
+        }
+        let l = ras.outline(&all).unwrap();
+        let pt = |x, y| Pt::new(x, y);
+        assert_eq!(
+            l.points(),
+            [
+                pt(0, 0),
+                pt(3000, 0),
+                pt(3000, 1000),
+                pt(1000, 1000),
+                pt(1000, 3000),
+                pt(0, 3000)
+            ]
+        );
+        assert_eq!(l.area(), ras.area(&all));
+        // Two pieces, a hole, two cells that meet at a corner: no one contour.
+        let two = or(
+            &ras.mask(&r(0, 0, 500, 500)),
+            &ras.mask(&r(1000, 0, 2000, 1000)),
+        );
+        assert!(ras.outline(&two).is_none() && ras.outline(&ras.empty()).is_none());
+        let corner = or(
+            &ras.mask(&r(0, 0, 500, 500)),
+            &ras.mask(&r(500, 500, 1000, 1000)),
+        );
+        assert!(ras.outline(&corner).is_none());
+        let ring = minus(
+            &ras.mask(&r(0, 0, 3000, 3000)),
+            &ras.mask(&r(1000, 500, 2000, 1000)),
+        );
+        assert!(ras.outline(&ring).is_none());
     }
 
     #[test]

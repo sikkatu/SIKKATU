@@ -18,7 +18,7 @@ use crate::ids::*;
 use crate::units::{Deg, Mm, Real, Xy, Xyz};
 
 /// The version of the schema this crate reads and writes.
-pub const SCHEMA_VERSION: &str = "1.7.0";
+pub const SCHEMA_VERSION: &str = "1.8.0";
 
 /// The norm package of a new project.
 pub const DEFAULT_NORM_PACKAGE: &str = "sp-ru";
@@ -1223,7 +1223,8 @@ pub struct Column {
 }
 
 /// A beam between two grid nodes: a floor beam at the floor of `level`, a roof beam at
-/// the top of `level`.
+/// the top of `level` or, under a pitched roof, higher (`top_z_mm`). An end without a
+/// column lies on another beam.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Beam {
@@ -1232,10 +1233,24 @@ pub struct Beam {
     pub b: Node,
     pub level: LvlId,
     pub kind: BeamKind,
+    /// The top of a roof beam on columns that rise above the storey (schema 1.8, PR 4.2).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub top_z_mm: Option<Mm>,
     pub section: SecId,
     pub material: MatId,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub origin: Option<Origin>,
+}
+
+impl Beam {
+    /// The top of the beam, a beam of the storey `level`.
+    pub fn top(&self, level: &Level) -> Mm {
+        match (self.kind, self.top_z_mm) {
+            (BeamKind::Floor, _) => level.elevation_mm,
+            (_, Some(top)) => top,
+            (_, None) => Mm(level.elevation_mm.0 + level.height_mm.0),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -1246,12 +1261,32 @@ pub enum BeamKind {
     Lintel,
 }
 
-/// A floor slab of `level`, its top at the floor level; holes for stairs.
+/// What a slab is of its storey (schema 1.8, PR 4.2).
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema, PartialOrd, Ord,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum SlabKind {
+    #[default]
+    Floor,
+    Roof,
+}
+
+impl SlabKind {
+    fn is_floor(&self) -> bool {
+        *self == SlabKind::Floor
+    }
+}
+
+/// A slab of `level`: a floor, its top at the floor level, or the slab of a flat roof,
+/// its top at the top of the storey; holes for stairs.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Slab {
     pub id: SlbId,
     pub level: LvlId,
+    #[serde(default, skip_serializing_if = "SlabKind::is_floor")]
+    pub kind: SlabKind,
     pub contour: Vec<Xy>,
     pub thickness_mm: Mm,
     pub span_type: SpanType,
@@ -1259,6 +1294,16 @@ pub struct Slab {
     pub material: MatId,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub origin: Option<Origin>,
+}
+
+impl Slab {
+    /// The top of the slab, a slab of the storey `level`.
+    pub fn top(&self, level: &Level) -> Mm {
+        match self.kind {
+            SlabKind::Floor => level.elevation_mm,
+            SlabKind::Roof => Mm(level.elevation_mm.0 + level.height_mm.0),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -1361,6 +1406,10 @@ pub struct DesignSettings {
     /// The foundation the user asked for; it overrides the automatic choice.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub foundation: Option<FoundationKind>,
+    /// The country whose materials and piles the house is built of, two lower case
+    /// letters of ISO 3166 (schema 1.8, PR 4.2).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub country: Option<String>,
 }
 
 // ---------------------------------------------------------------- construction

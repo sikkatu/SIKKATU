@@ -12,7 +12,7 @@
 
 use sikkatu_model::{
     BeamKind, FootingKind, Level, OpeningKind, OpeningMaterial, Operation, Project, RoofKind,
-    RoomKind, StairKind, Wall,
+    RoomKind, SlabKind, StairKind, Wall,
 };
 
 pub const IFCSITE: &str = "IFCSITE";
@@ -202,12 +202,13 @@ pub fn wall_type(w: &Wall) -> &'static str {
     }
 }
 
-/// `BASESLAB` for a slab of the lowest level, `FLOOR` above it.
-pub fn slab_type(level: &Level, lowest: &Level) -> &'static str {
-    if level.id == lowest.id {
-        "BASESLAB"
-    } else {
-        "FLOOR"
+/// `ROOF` for the slab of a flat roof, `BASESLAB` for a floor of the lowest level,
+/// `FLOOR` above it.
+pub fn slab_type(kind: SlabKind, level: &Level, lowest: &Level) -> &'static str {
+    match kind {
+        SlabKind::Roof => "ROOF",
+        SlabKind::Floor if level.id == lowest.id => "BASESLAB",
+        SlabKind::Floor => "FLOOR",
     }
 }
 

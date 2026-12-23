@@ -1,0 +1,7 @@
+{
+  "what": "four short piles beat two long ones: 20 m against 24 m",
+  "catalog": {"lengths_mm": [5000, 8000, 12000], "max_length_mm": 12000},
+  "q_allow_kN": {"5000": 130, "8000": 200, "12000": 250},
+  "load_kN": 480,
+  "expected": {"length_mm": 5000, "n": 4}
+}

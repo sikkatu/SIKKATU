@@ -5,13 +5,14 @@
 //! request holds follows from the data and repeats. PR 3.6 brings `brief-dialog` (the
 //! stages `input` and `summary`) and `plan-review` (`plan` and `edit`); PR 3.9
 //! `geology-from-report`, for the state `geology-draft` (a draft of `geology.read` waits
-//! in `inputs/geology.draft.json`, whatever the stage). The files are also what
+//! in `inputs/geology.draft.json`, whatever the stage); PR 4.2 `structure`, for the stages
+//! `edit`, where the frame is the next step, and `structure`. The files are also what
 //! `GET /skills` and the prompts of MCP give out with phase 6.
 
 use std::sync::OnceLock;
 
 /// The skill files, compiled in: `(name, text)`.
-pub const SKILL_FILES: [(&str, &str); 3] = [
+pub const SKILL_FILES: [(&str, &str); 4] = [
     (
         "brief-dialog",
         include_str!("../../data/skills/brief-dialog.md"),
@@ -24,6 +25,7 @@ pub const SKILL_FILES: [(&str, &str); 3] = [
         "plan-review",
         include_str!("../../data/skills/plan-review.md"),
     ),
+    ("structure", include_str!("../../data/skills/structure.md")),
 ];
 
 /// The states of a project a skill may be for besides the stages: `geology-draft`, a
@@ -130,7 +132,8 @@ mod tests {
         let names =
             |st: &str| -> Vec<String> { for_stage(st).iter().map(|s| s.name.clone()).collect() };
         assert_eq!(names("input"), ["brief-dialog"]);
-        assert_eq!(names("edit"), ["plan-review"]);
+        assert_eq!(names("plan"), ["plan-review"]);
+        assert_eq!(names("edit"), ["plan-review", "structure"]);
         // A draft of a report brings its skill to any stage.
         let with = |st: &str| -> Vec<String> {
             for_state(st, &["geology-draft"])
@@ -138,9 +141,12 @@ mod tests {
                 .map(|s| s.name.clone())
                 .collect()
         };
-        assert_eq!(with("edit"), ["geology-from-report", "plan-review"]);
-        assert_eq!(with("structure"), ["geology-from-report"]);
-        assert!(names("structure").is_empty());
+        assert_eq!(
+            with("edit"),
+            ["geology-from-report", "plan-review", "structure"]
+        );
+        assert_eq!(with("structure"), ["geology-from-report", "structure"]);
+        assert_eq!(names("structure"), ["structure"]);
         assert!(parse_skill("---\nname: x\n---\nbody").is_err());
     }
 }

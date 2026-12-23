@@ -165,6 +165,11 @@ fn gates_block_operations_with_the_findings_that_stop_them() {
         codes(blocking("export.all", &run)),
         ["plan-gap", "site-no-boundary"]
     );
+    // A frame without a report of the ground is not analysed, but its model goes out.
+    let s = suite(vec![probe("piles", Scope::Struct, &[Code::GeologyMissing])]);
+    let run = s.run(Input::Model(&model), rules(), None);
+    assert_eq!(codes(blocking("loads.build", &run)), ["geology-missing"]);
+    assert!(blocking("export.all", &run).is_empty());
     // Every row names its operation once, and every gate includes the schema.
     for g in GATES {
         assert_eq!(gate(g.op), Some(g));

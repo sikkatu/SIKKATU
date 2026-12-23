@@ -1015,10 +1015,11 @@ impl<'p> Writer<'p> {
         // The body stops at the columns and under the beam or slab above (`extent`);
         // a wall cut under part of its length is one vertical extrusion per part.
         let pieces = crate::extent::wall_pieces(self.p, w);
-        let (start, end) = match (pieces.first(), pieces.last()) {
-            (Some(f), Some(l)) => (f.from_mm, l.to_mm),
-            _ => (0.0, len),
-        };
+        let (start, end) = pieces
+            .iter()
+            .map(|q| (q.from_mm, q.to_mm))
+            .reduce(|a, b| (a.0.min(b.0), a.1.max(b.1)))
+            .unwrap_or((0.0, len));
         let axis_line = self.polyline2(&[[start, 0.0], [end, 0.0]], false);
         let axis = self.rep(self.axis_ctx, "Axis", "Curve2D", &[axis_line]);
         let mut solids = Vec::new();
@@ -1026,16 +1027,24 @@ impl<'p> Writer<'p> {
             let run = piece.to_mm - piece.from_mm;
             if piece.height_mm == piece.height_to_mm {
                 let profile = self.rect(piece.from_mm + run / 2.0, 0.0, run, thickness, None);
-                solids.push(self.extrude(profile, mm(piece.height_mm), None));
+                let base = mm(piece.base_mm);
+                let pos = (piece.base_mm != 0).then(|| self.axis([0.0, 0.0, base], None, None));
+                solids.push(self.extrude(profile, mm(piece.height_mm) - base, pos));
             } else {
                 // A sloping top: the side of the piece in the vertical plane of the axis,
                 // swept across the thickness (local X along the axis, local Y up).
-                let side = [
-                    [piece.from_mm, 0.0],
-                    [piece.to_mm, 0.0],
+                let base = mm(piece.base_mm);
+                let mut side = vec![
+                    [piece.from_mm, base],
+                    [piece.to_mm, base],
                     [piece.to_mm, mm(piece.height_to_mm)],
                     [piece.from_mm, mm(piece.height_mm)],
                 ];
+                // A side with no height at one end is a triangle.
+                side.dedup();
+                if side.first() == side.last() {
+                    side.pop();
+                }
                 let pos = self.axis([0.0, thickness / 2.0, 0.0], Some([0.0, -1.0, 0.0]), Some(X));
                 let profile = self.outline(&side, &[]);
                 solids.push(self.extrude(profile, thickness, Some(pos)));
@@ -1268,9 +1277,9 @@ impl<'p> Writer<'p> {
             return;
         };
         let thickness = mm(s.thickness_mm.0);
-        let place = self.place(Some(pl), [0.0, 0.0, -thickness], None, None);
-        let outer: Vec<[f64; 2]> = s.contour.iter().map(xy).collect();
-        let mut holes = Vec::new();
+        let bottom = mm(s.top(level).0 - level.elevation_mm.0) - thickness;
+        let place = self.place(Some(pl), [0.0, 0.0, bottom], None, None);
+        let mut wells = Vec::new();
         for h in &s.holes {
             let stair = self.p.arch.stairs.iter().find(|x| &x.id == h);
             let Some(stair) = self.need(stair, || {
@@ -1278,17 +1287,22 @@ impl<'p> Writer<'p> {
             }) else {
                 return;
             };
-            let [x0, y0] = xy(&stair.rect.min);
-            let [x1, y1] = xy(&stair.rect.max);
-            holes.push(vec![[x0, y0], [x1, y0], [x1, y1], [x0, y1]]);
+            wells.push(stair.rect.clone());
         }
-        let profile = self.outline(&outer, &holes);
-        let solid = self.extrude(profile, thickness, None);
-        let body = self.body(&[solid]);
+        let mut solids = Vec::new();
+        for (outer, holes) in crate::extent::slab_parts(&s.contour, &wells) {
+            let ring = |c: &[(i64, i64)]| -> Vec<[f64; 2]> {
+                c.iter().map(|&(x, y)| [mm(x), mm(y)]).collect()
+            };
+            let holes: Vec<Vec<[f64; 2]>> = holes.iter().map(|h| ring(h)).collect();
+            let profile = self.outline(&ring(&outer), &holes);
+            solids.push(self.extrude(profile, thickness, None));
+        }
+        let body = self.body(&solids);
         let e = self.occ(
             table::IFCSLAB,
             &self.gid(&[s.id.as_str()]),
-            map::slab_type(level, lowest),
+            map::slab_type(s.kind, level, lowest),
             s.id.as_str(),
             place,
             Some(body),
@@ -1396,12 +1410,7 @@ impl<'p> Writer<'p> {
             self.fail(format!("{}: no level", b.id.as_str()));
             return;
         };
-        let top = match b.kind {
-            sikkatu_model::BeamKind::Floor => level.elevation_mm.0,
-            sikkatu_model::BeamKind::Roof | sikkatu_model::BeamKind::Lintel => {
-                level.elevation_mm.0 + level.height_mm.0
-            }
-        };
+        let top = b.top(level).0;
         let Some((place, body)) = self.member(&b.a, &b.b, top, &b.section, b.level.as_str()) else {
             return;
         };

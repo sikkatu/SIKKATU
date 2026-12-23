@@ -92,7 +92,13 @@ fn bad_fixtures() {
         let code_name = name
             .strip_suffix(".patch.json")
             .unwrap_or_else(|| panic!("{name}: not <code>.patch.json"));
-        let code = Code::parse(code_name).unwrap_or_else(|| panic!("{name}: unknown code"));
+        // The longest code the name starts with: a code may have a second sample.
+        let code = Code::ALL
+            .iter()
+            .copied()
+            .filter(|c| code_name.starts_with(c.as_str()))
+            .max_by_key(|c| c.as_str().len())
+            .unwrap_or_else(|| panic!("{name}: unknown code"));
         let patch: Value = serde_json::from_str(&std::fs::read_to_string(&f).unwrap()).unwrap();
         let mut doc = base.clone();
         patch::apply_patch(&mut doc, &patch).unwrap_or_else(|e| panic!("{name}: {e}"));
@@ -100,11 +106,17 @@ fn bad_fixtures() {
         let mut issues = validate_text(&text);
         // A sample of the plan is a valid model whose plan is wrong: the check `plan` of
         // sikkatu-verify finds it (its test of the samples); the model has nothing. So it is
-        // with one the analysis cannot take (`norm-data`, PR 4.1).
+        // with one the analysis cannot take (`norm-data`, PR 4.1) and with a frame that does
+        // not hold or has no report to stand on (PR 4.2).
         if matches!(
             code.group(),
-            Group::Plan | Group::Warnings | Group::Staleness | Group::Analysis
-        ) {
+            Group::Plan
+                | Group::Warnings
+                | Group::Staleness
+                | Group::Analysis
+                | Group::FrameAndPiles
+        ) || code == Code::GeologyMissing
+        {
             assert!(issues.is_empty(), "{name}: {issues:#?}");
             seen.insert(code);
             continue;
@@ -252,12 +264,12 @@ fn common_shape(p: &Project) -> usize {
         let span = (bx - ax).abs().max((by - ay).abs());
         assert!(span <= 6000, "{} spans {span}", b.id);
     }
-    // Every column stands on a node and every pile is 300 x 300.
+    // Every column stands on a node and every pile is square.
     let secs: BTreeMap<&str, &Section> =
         p.lib.sections.iter().map(|s| (s.id.as_str(), s)).collect();
     for pl in &p.structure.piles {
         let s = secs[pl.section.as_str()];
-        assert_eq!((s.b_mm, s.h_mm), (Mm(300), Mm(300)), "{}", pl.id);
+        assert_eq!(s.b_mm, s.h_mm, "{}", pl.id);
     }
     // Boreholes with SPT by depth and a water level.
     assert_eq!(p.geology.boreholes.len(), 3);

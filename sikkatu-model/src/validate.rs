@@ -733,6 +733,28 @@ fn check_ranges(p: &Project, out: &mut Vec<Issue>) {
             ));
         }
     }
+    for (i, b) in p.structure.beams.iter().enumerate() {
+        let Some(top) = b.top_z_mm else { continue };
+        let storey = p.levels.iter().find(|l| l.id == b.level);
+        let above = storey.is_none_or(|l| top.0 > l.elevation_mm.0.saturating_add(l.height_mm.0));
+        if b.kind != BeamKind::Roof || !above {
+            let at = format!("/struct/beams/{i}/top_z_mm");
+            out.push(schema(
+                &[b.id.as_str()],
+                &at,
+                "only a roof beam above the top of its storey has top_z_mm",
+            ));
+        }
+    }
+    if let Some(c) = &p.design_settings.country {
+        if c.len() != 2 || !c.bytes().all(|b| b.is_ascii_lowercase()) {
+            out.push(schema(
+                &[],
+                "/design_settings/country",
+                "a country is two lower case letters",
+            ));
+        }
+    }
     if let Some(fc) = &p.structure.foundation_choice {
         if !(1..=5).contains(&fc.rule) {
             out.push(schema(

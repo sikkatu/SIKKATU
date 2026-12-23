@@ -28,6 +28,9 @@ use crate::norms::NormDataCheck;
 use crate::plan::{PlanCheck, StalePlanCheck};
 use crate::rules::RulePack;
 use crate::schema::{SchemaCheck, SCHEMA};
+use crate::structure::{
+    ContinuityCheck, LateralCheck, LoadPathCheck, PilesCheck, StaleStructCheck,
+};
 
 /// Why a check did not run.
 pub const BLOCKED_BY_SCHEMA: &str = "blocked-by-schema";
@@ -143,6 +146,11 @@ impl Suite {
                 Box::new(PlanCheck),
                 Box::new(StalePlanCheck),
                 Box::new(NormDataCheck),
+                Box::new(StaleStructCheck),
+                Box::new(LoadPathCheck),
+                Box::new(LateralCheck),
+                Box::new(ContinuityCheck),
+                Box::new(PilesCheck),
                 Box::new(BriefCheck),
                 Box::new(ExportCheck),
                 Box::new(MeshCheck),

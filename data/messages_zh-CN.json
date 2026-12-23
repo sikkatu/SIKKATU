@@ -309,7 +309,7 @@
       "hint": "把构件分开。"
     },
     "pile-no-capacity": {
-      "message": "目录中没有任何桩长能承受柱 {ids} 的荷载：{detail}。",
+      "message": "目录中没有任何桩能支承房屋的柱：{detail}。",
       "hint": "换用其他截面的桩，或核查岩土勘察数据。"
     },
     "pile-cap-too-big": {
@@ -691,6 +691,17 @@
     "sketch-shift-over": "由草图生成的平面超出容差，或房间的某条边不沿轴线（error.issues：障碍是什么以及解决办法）",
     "stair-geometry": "草图中的楼梯放不下（error.issues：需要多少空间以及解决办法）",
     "plan-sketch-errors": "由草图生成的平面未通过硬性要求（error.issues）；修改草图后重新读取（data.changes：修正了什么）",
+    "struct-no-plan": "项目还没有平面方案：请先调用 plan.apply",
+    "struct-off-grid": "框架的一部分落在点 {x}, {y} mm，那里没有轴线相交",
+    "struct-no-class": "规范包中没有框架所用的混凝土等级（error.issues）",
+    "struct-no-pile": "目录中没有能支承这座房屋的桩（error.issues）",
+    "struct-no-depth": "在勘察报告已知的深度内没有可以作为持力层的土",
+    "struct-caps-meet": "柱 {ids} 的承台会互相重叠：请采用桩筏基础（foundation: raft），或让程序选择（foundation: auto）",
+    "struct-piles-meet": "柱 {ids} 下的桩之间的距离会小于规范的要求：请把这些柱拉开（它们的位置由旁边的墙决定），或把截面更小的桩放入 inputs/local/<国家代码>-piles.json",
+    "struct-local-file": "本地材料或桩的文件无法读取：{file}（error.data.detail）",
+    "struct-country-language": "没有说明建房所在的国家：根据项目语言采用了 {code} 的混凝土、钢筋和桩。如果房屋建在别的国家，请说明（country）。",
+    "struct-shallow-advised": "勘察报告建议采用不用桩的基础（第 {page} 页）。程序目前只能设计桩基础：请咨询工程师，这里采用浅基础是否更简单。",
+    "struct-common-piles": "程序不知道这个国家出售哪些桩：采用了常见尺寸的方桩。请说明建房所在的国家（country），或把当地厂家的目录放入 inputs/local/<国家代码>-piles.json。",
     "geology-file-invalid": "钻孔文件不是 sikkatu-geology/3（或 /2）格式：{detail}",
     "pdf-invalid": "该文件无法作为 PDF 读取：{detail}",
     "pdf-too-long": "报告有 {pages} 页，最多只读 {max} 页；请分成几部分",
@@ -779,6 +790,7 @@
     "arch.swap_rooms": "交换房间 a 和 b（不包括楼梯、露台和车棚）：各自取对方的轮廓，所在楼层的墙按房间重新绘制，门窗按生成器的规则重新布置；检查出错则回滚。",
     "arch.edit_batch": "把最多 12 个 arch.move_wall、arch.resize_room、arch.swap_rooms 修改按顺序作为一次修改执行：edits 是 {op, args} 的列表；检查在最后一个之后进行，检查出错则全部回滚。",
     "answer.read": "读取用户在 SikkatuCAD 屏幕上对方案图纸 variants.dxf 的答复（评分、选择、意见）：inputs/ 中的文件，通常是 inputs/variants.answer.json，或直接放在 data 中的答复。不改变模型。返回内容：apply 是所选方案的 plan.apply 参数；stale 表示此后需求或地块已有变化；notes 是带有楼层、房间（room、room_id）和平面坐标 at_mm 的意见；words 是用户的原话，逐行列出，未选方案时用于 brief.parse。",
+    "struct.derive": "根据平面方案生成房屋的框架：柱、梁、板、打入桩基础（桩的数量和长度依据勘察报告），以及它们的截面和材料。基础形式由程序选择并用文字说明（foundation.reason：请告诉用户）；只有用户要求时才用 foundation 指定形式（raft 为桩筏，pile_caps 为独立承台，auto 重新由程序选择）；country 是建房所在国家的两个字母代码（th、ru）：用户说明了建房地点时给出。没有钻孔时只生成框架，不含基础（geology_missing）。修改平面后再次调用会更新框架；原有构件保留编号。",
     "geology.read": "用语言模型读取 inputs/ 中的岩土勘察报告 PDF（file 或 blob）两次：页面顺序不同、请求措辞不同，扫描页作为图像（vision 类）。把录入草稿写入 inputs/geology.draft.json（sikkatu-geology/3 格式），并返回草稿和差异清单：读取结果不同之处、报告中的计算和文字错误、按规则取的值。项目模型不变；在用户答复后由 geology.import 采用草稿。",
     "geology.import": "把钻孔文件（sikkatu-geology/3 或 /2 格式：钻孔柱状图、试验室数据、地层和工程地质单元、静力触探、桩的表格和参数、地基承载力、报告建议）录入 geology 模块；钻孔位置为 x_mm 和 y_mm、从地块点起算的 UTM，或围绕 place 中的钻孔。错误（geology-*）不写入任何内容；已采用的草稿 inputs/geology.draft.json 会被删除（其字节作为日志行的 blob 保留）。",
     "verify.all": "全部检查或某一范围（scope）：哪些通过、哪些跳过及原因、检查发现的问题、未检查的内容；有错误时 exit 1。",

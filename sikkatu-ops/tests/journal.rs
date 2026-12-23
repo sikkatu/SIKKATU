@@ -459,7 +459,7 @@ fn oplog_delta() {
             ["/lib/materials/2/density_kg_m3", 650],
             ["/site/ground_z_mm/value", -250],
         ],
-        "add": [["/lib/materials", material("mat-4", 1800)]],
+        "add": [["/lib/materials", material("mat-9", 1800)]],
     });
     let done = run(&s, &call("probe.edit", args, Effect::Additive, ts(5))).unwrap();
     assert_eq!(
@@ -495,7 +495,7 @@ fn oplog_delta() {
         [
             ("mat-1", "/density_kg_m3", false, false),
             ("mat-3", "/density_kg_m3", false, false),
-            ("mat-4", "", true, false),
+            ("mat-9", "", true, false),
             ("", "/site/ground_z_mm/value", false, false),
         ]
     );
@@ -507,7 +507,7 @@ fn oplog_delta() {
         ts(5),
         "meta moved, but is not in the delta"
     );
-    assert_eq!(model.meta.next_id["mat"], 5);
+    assert_eq!(model.meta.next_id["mat"], 10);
     assert_eq!(all[1].after, model.model_hash().unwrap());
     assert_eq!(all[1].before, all[0].after);
     assert_eq!(all[1].stats.elements, all[0].stats.elements + 1);

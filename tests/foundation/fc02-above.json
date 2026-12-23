@@ -1,0 +1,50 @@
+{
+  "what": "soft clay from 0.9 m under the ground, inside the 1.5 m under the bedding: a raft",
+  "floor_z_mm": 0,
+  "ground_z_mm": -300,
+  "column_side_mm": 300,
+  "columns": [
+    {"at": [0, 0], "cap_kN": 260.0, "raft_kN": 330.0},
+    {"at": [4000, 0], "cap_kN": 260.0, "raft_kN": 330.0},
+    {"at": [8000, 0], "cap_kN": 260.0, "raft_kN": 330.0},
+    {"at": [0, 4500], "cap_kN": 260.0, "raft_kN": 330.0},
+    {"at": [4000, 4500], "cap_kN": 260.0, "raft_kN": 330.0},
+    {"at": [8000, 4500], "cap_kN": 260.0, "raft_kN": 330.0}
+  ],
+  "pile": {"side_mm": 260, "concrete": "B35"},
+  "q_allow_kN": {"6000": 150.0, "8000": 210.0},
+  "geology": {
+    "boreholes": [
+      {
+        "id": "bh-1",
+        "x_mm": 0,
+        "y_mm": 0,
+        "ground_z_mm": -300,
+        "gwt_depth_mm": 3000,
+        "end_mm": 12000,
+        "samples": [
+          {"from_mm": 0, "to_mm": 450, "method": "ss", "uscs": "CL", "n": 14, "w_pct": null, "ll_pct": null, "pl_pct": null, "gamma_kn_m3": null, "uc_pocket_kpa": null, "src": {"page": 1}},
+          {"from_mm": 1350, "to_mm": 1800, "method": "ss", "uscs": "CH", "n": 2, "w_pct": null, "ll_pct": null, "pl_pct": null, "gamma_kn_m3": null, "uc_pocket_kpa": null, "src": {"page": 1}},
+          {"from_mm": 3150, "to_mm": 3600, "method": "ss", "uscs": "CH", "n": 3, "w_pct": null, "ll_pct": null, "pl_pct": null, "gamma_kn_m3": null, "uc_pocket_kpa": null, "src": {"page": 1}},
+          {"from_mm": 5000, "to_mm": 5450, "method": "ss", "uscs": "CL", "n": 25, "w_pct": null, "ll_pct": null, "pl_pct": null, "gamma_kn_m3": null, "uc_pocket_kpa": null, "src": {"page": 1}},
+          {"from_mm": 9000, "to_mm": 9450, "method": "ss", "uscs": "CL", "n": 35, "w_pct": null, "ll_pct": null, "pl_pct": null, "gamma_kn_m3": null, "uc_pocket_kpa": null, "src": {"page": 1}}
+        ]
+      }
+    ],
+    "piles": [],
+    "shallow": [],
+    "recommendations": []
+  },
+  "expected": {
+    "kind": "raft",
+    "rule": 2,
+    "weak": {"borehole": "bh-1", "top_mm": 900, "bottom_mm": 2475},
+    "length_mm": 8000,
+    "piles": 12,
+    "under_columns": [2, 2, 2, 2, 2, 2],
+    "caps_m3": 9.89,
+    "caps_share_pct": 12.38,
+    "caps_gap_mm": 3050,
+    "raft_m3": 22.184
+  }
+}

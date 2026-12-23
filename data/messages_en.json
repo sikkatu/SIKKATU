@@ -309,7 +309,7 @@
       "hint": "Separate the elements."
     },
     "pile-no-capacity": {
-      "message": "No pile length of the catalogue carries the load of column {ids}: {detail}.",
+      "message": "No pile of the catalogue carries the columns of the house: {detail}.",
       "hint": "Take piles of another section or check the site investigation data."
     },
     "pile-cap-too-big": {
@@ -691,6 +691,17 @@
     "sketch-shift-over": "the plan from the sketch does not fit the tolerance, or a side of a room does not run along an axis (error.issues: what stands in the way and the ways out)",
     "stair-geometry": "the stair of the sketch does not fit (error.issues: how much it needs and the ways out)",
     "plan-sketch-errors": "the plan from the sketch failed the hard requirements (error.issues); correct the sketch and read it again (data.changes: what was corrected)",
+    "struct-no-plan": "the project has no plan yet: plan.apply comes first",
+    "struct-off-grid": "a part of the frame falls on the point {x}, {y} mm, where no two axes of the grid cross",
+    "struct-no-class": "the norm package has no class of concrete for the frame (error.issues)",
+    "struct-no-pile": "the catalogue has no piles that hold the house (error.issues)",
+    "struct-no-depth": "at the depths the site investigation report knows there is nothing for it to stand on",
+    "struct-caps-meet": "the pile caps of columns {ids} would run into each other: take a raft (foundation: raft) or let the program choose (foundation: auto)",
+    "struct-piles-meet": "the piles under columns {ids} would stand closer than the norms allow: move these columns apart (the walls beside them hold them) or put thinner piles into inputs/local/<country code>-piles.json",
+    "struct-local-file": "a file of local materials or piles does not read: {file} (error.data.detail)",
+    "struct-country-language": "The country of the site is not named: the concrete, the steel and the piles of {code} are taken by the language of the project. If the house is built elsewhere, name that country (country).",
+    "struct-shallow-advised": "The site investigation report advises a foundation without piles (page {page}). The program designs only piles so far: ask an engineer whether a shallow foundation would be simpler here.",
+    "struct-common-piles": "The program does not know what piles are sold in this country: square piles of common sizes are taken. Name the country of the site (country) or put the catalogue of a local maker into inputs/local/<country code>-piles.json.",
     "geology-file-invalid": "the borehole file is not in the format sikkatu-geology/3 (or /2): {detail}",
     "pdf-invalid": "the file does not read as a PDF: {detail}",
     "pdf-too-long": "the report has {pages} pages, and no more than {max} are read; split it into parts",
@@ -779,6 +790,7 @@
     "arch.swap_rooms": "Swaps rooms a and b (not the stair, a terrace or a carport): each takes the contour of the other, the walls of their storeys are drawn again by the rooms, the doors and windows are placed again by the rules of the generator; an error of the checks rolls it back.",
     "arch.edit_batch": "Makes up to 12 edits arch.move_wall, arch.resize_room, arch.swap_rooms in order as one change: edits is a list of {op, args}; the check comes after the last, an error of the checks rolls them all back.",
     "answer.read": "Reads the user's answer to the sheet of the variants variants.dxf, given on the screen of SikkatuCAD (marks, a choice, remarks): a file in inputs/, usually inputs/variants.answer.json, or the answer itself in data. Does not change the model. In the reply: apply has the arguments of plan.apply for the variant chosen; stale says that the brief or the plot changed since; notes are the remarks with their storey, room (room, room_id) and point of the plan at_mm; words are the user's words line by line, for brief.parse when no variant is chosen.",
+    "struct.derive": "Builds the frame of the house from the plan: columns, beams, slabs, a foundation on driven piles (their number and length by the site investigation report), their sections and materials. It chooses the kind of foundation itself and explains it in words (foundation.reason: show it to the user); foundation sets the kind only when the user asks for one (raft, pile_caps for separate caps, auto for the choice of the program again); country is the country of the site in two letters (th, ru): give it when the user has named the place. Without boreholes the frame comes without a foundation (geology_missing). Called again, it renews the frame after an edit of the plan; elements that were there keep their numbers.",
     "geology.read": "Reads the PDF of a site investigation report from inputs/ (file or blob) with the language model twice: the pages in another order and the request worded otherwise, a scan as a picture (class vision). Writes the draft of the transfer into inputs/geology.draft.json (format sikkatu-geology/3) and answers with it and the list of discrepancies: readings that differ, errors in the arithmetic and the text of the report, values taken by a rule. The model of the project does not change; geology.import takes the draft after the user's answers.",
     "geology.import": "Carries a borehole file (format sikkatu-geology/3 or /2: logs, laboratory, layers and engineering soil units, static sounding, pile tables and parameters, allowable pressure, the recommendations of the report) into the block geology; the place of the boreholes is x_mm and y_mm, UTM from the point of the plot, or around a borehole of place. Errors (geology-*) write nothing; an accepted draft inputs/geology.draft.json is deleted (its bytes stay as the blob of the journal line).",
     "verify.all": "All the checks or one area (scope): which passed, which were skipped and why, the findings, what was not checked; exit 1 if there is an error.",

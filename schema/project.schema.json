@@ -1,7 +1,7 @@
 {
   "$id": "https://github.com/sikkatu/SIKKATU/schema/project.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Sikkatu project.json, schema 1.7.0",
+  "title": "Sikkatu project.json, schema 1.8.0",
   "description": "The whole model, one `project.json`.",
   "type": "object",
   "properties": {
@@ -202,7 +202,7 @@
       ]
     },
     "Beam": {
-      "description": "A beam between two grid nodes: a floor beam at the floor of `level`, a roof beam at\nthe top of `level`.",
+      "description": "A beam between two grid nodes: a floor beam at the floor of `level`, a roof beam at\nthe top of `level` or, under a pitched roof, higher (`top_z_mm`). An end without a\ncolumn lies on another beam.",
       "type": "object",
       "properties": {
         "a": {
@@ -235,6 +235,17 @@
         },
         "section": {
           "$ref": "#/$defs/SecId"
+        },
+        "top_z_mm": {
+          "description": "The top of a roof beam on columns that rise above the storey (schema 1.8, PR 4.2).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Mm"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "additionalProperties": false,
@@ -725,6 +736,13 @@
       "description": "Settings of the design and manual choices of the engineer.",
       "type": "object",
       "properties": {
+        "country": {
+          "description": "The country whose materials and piles the house is built of, two lower case\nletters of ISO 3166 (schema 1.8, PR 4.2).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "foundation": {
           "description": "The foundation the user asked for; it overrides the automatic choice.",
           "anyOf": [
@@ -2899,7 +2917,7 @@
       "additionalProperties": false
     },
     "Slab": {
-      "description": "A floor slab of `level`, its top at the floor level; holes for stairs.",
+      "description": "A slab of `level`: a floor, its top at the floor level, or the slab of a flat roof,\nits top at the top of the storey; holes for stairs.",
       "type": "object",
       "properties": {
         "contour": {
@@ -2916,6 +2934,9 @@
         },
         "id": {
           "$ref": "#/$defs/SlbId"
+        },
+        "kind": {
+          "$ref": "#/$defs/SlabKind"
         },
         "level": {
           "$ref": "#/$defs/LvlId"
@@ -2949,6 +2970,14 @@
         "span_type",
         "holes",
         "material"
+      ]
+    },
+    "SlabKind": {
+      "description": "What a slab is of its storey (schema 1.8, PR 4.2).",
+      "type": "string",
+      "enum": [
+        "floor",
+        "roof"
       ]
     },
     "SlbId": {

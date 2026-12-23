@@ -21,6 +21,7 @@ pub mod plan;
 pub mod rules;
 pub mod run;
 pub mod schema;
+pub mod structure;
 pub mod suite;
 pub mod walk;
 pub mod whole;
@@ -38,6 +39,10 @@ pub use norms::{NormDataCheck, NORM_DATA};
 pub use plan::{plan_issues, PlanCheck, StalePlanCheck, PLAN, STALE_PLAN};
 pub use rules::{Loaded, Rase, Rule, RulePack, Source};
 pub use schema::{SchemaCheck, SCHEMA};
+pub use structure::{
+    chain, ContinuityCheck, LateralCheck, LoadPathCheck, PilesCheck, StaleStructCheck, CONTINUITY,
+    LATERAL, LOAD_PATH, NO_FRAME, PILES, STALE_STRUCT,
+};
 pub use suite::{
     not_verified, rules_of, skipped_lines, verify, verify_in, verify_text, Input, Score, Skipped,
     Suite, SuiteRun, VerifyReport, BLOCKED_BY_SCHEMA,

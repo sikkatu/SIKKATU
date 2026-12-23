@@ -1,0 +1,6 @@
+[
+  {"op": "replace", "path": "/geology", "value": {"report": null, "boreholes": [], "piles": [], "shallow": [], "recommendations": []}},
+  {"op": "remove", "path": "/struct/foundation_choice"},
+  {"op": "replace", "path": "/struct/footings", "value": []},
+  {"op": "replace", "path": "/struct/piles", "value": []}
+]

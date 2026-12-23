@@ -1,0 +1,8 @@
+[
+  {"op": "remove", "path": "/struct/beams/25"},
+  {"op": "remove", "path": "/struct/beams/24"},
+  {"op": "remove", "path": "/struct/beams/23"},
+  {"op": "remove", "path": "/struct/beams/22"},
+  {"op": "remove", "path": "/struct/beams/21"},
+  {"op": "remove", "path": "/struct/beams/20"}
+]

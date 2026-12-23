@@ -1,0 +1,48 @@
+{
+  "what": "the same soft clay from 1.6 m, under that zone: caps",
+  "floor_z_mm": 0,
+  "ground_z_mm": -300,
+  "column_side_mm": 300,
+  "columns": [
+    {"at": [0, 0], "cap_kN": 260.0, "raft_kN": 330.0},
+    {"at": [4000, 0], "cap_kN": 260.0, "raft_kN": 330.0},
+    {"at": [8000, 0], "cap_kN": 260.0, "raft_kN": 330.0},
+    {"at": [0, 4500], "cap_kN": 260.0, "raft_kN": 330.0},
+    {"at": [4000, 4500], "cap_kN": 260.0, "raft_kN": 330.0},
+    {"at": [8000, 4500], "cap_kN": 260.0, "raft_kN": 330.0}
+  ],
+  "pile": {"side_mm": 260, "concrete": "B35"},
+  "q_allow_kN": {"6000": 150.0, "8000": 210.0},
+  "geology": {
+    "boreholes": [
+      {
+        "id": "bh-1",
+        "x_mm": 0,
+        "y_mm": 0,
+        "ground_z_mm": -300,
+        "gwt_depth_mm": 3000,
+        "end_mm": 12000,
+        "samples": [
+          {"from_mm": 0, "to_mm": 450, "method": "ss", "uscs": "CL", "n": 14, "w_pct": null, "ll_pct": null, "pl_pct": null, "gamma_kn_m3": null, "uc_pocket_kpa": null, "src": {"page": 1}},
+          {"from_mm": 2750, "to_mm": 3200, "method": "ss", "uscs": "CH", "n": 2, "w_pct": null, "ll_pct": null, "pl_pct": null, "gamma_kn_m3": null, "uc_pocket_kpa": null, "src": {"page": 1}},
+          {"from_mm": 5000, "to_mm": 5450, "method": "ss", "uscs": "CL", "n": 25, "w_pct": null, "ll_pct": null, "pl_pct": null, "gamma_kn_m3": null, "uc_pocket_kpa": null, "src": {"page": 1}},
+          {"from_mm": 9000, "to_mm": 9450, "method": "ss", "uscs": "CL", "n": 35, "w_pct": null, "ll_pct": null, "pl_pct": null, "gamma_kn_m3": null, "uc_pocket_kpa": null, "src": {"page": 1}}
+        ]
+      }
+    ],
+    "piles": [],
+    "shallow": [],
+    "recommendations": []
+  },
+  "expected": {
+    "kind": "pile_caps",
+    "rule": 5,
+    "length_mm": 6000,
+    "piles": 12,
+    "under_columns": [2, 2, 2, 2, 2, 2],
+    "caps_m3": 9.89,
+    "caps_share_pct": 12.38,
+    "caps_gap_mm": 3050,
+    "raft_m3": 22.184
+  }
+}

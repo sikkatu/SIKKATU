@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Where the body of a wall is. A wall of the model is an infill of the frame: its axis
-//! runs from grid node to grid node and its height is that of the storey, so taken
-//! literally it would run through the columns at its ends and through the beam and the
-//! slab above it. The body is what is left: from the face of the column at one end to
-//! the face of the column at the other, and from the floor up to the underside of the
-//! beam (or, where no beam runs along it, of the slab) above. The model keeps its
-//! parameters; only the solid is cut.
+//! runs along the lines of the grid and its height is that of the storey, so taken
+//! literally it would run through the columns on its line and through the beam and the
+//! slab above it. The body is what is left between them: from column to column, from what
+//! it stands on up to the underside of the beam (or, where no beam runs along it, of the
+//! slab) above. A wall raised under a pitched roof has a part under the beams at the top
+//! of its storey and a part over them. The model keeps its parameters; only the solid is
+//! cut.
 //!
 //! Where walls meet without a column, their axes meet in a point and their bodies would
 //! cover each other inside the corner and leave a notch outside it (PR 3.16). One line
@@ -14,49 +15,56 @@
 //! one, the one that goes on behind the corner, the one along X. The bodies then fill
 //! the corner once: the volume of the walls is the volume of the house.
 //!
-//! A beam counts when it runs along the axis of the wall (both its nodes on the line of
-//! the wall) and the top of the wall lies within its depth; a slab counts when its
-//! contour holds both ends and the middle of the wall (on its edge is enough) and the
-//! top of the wall lies within its thickness. Where several of them are over one part
-//! of the wall, the lowest underside wins. Decisions are taken on whole millimetres;
-//! only the trim at a column of a wall off the axes of the grid is a fraction.
+//! What cuts a wall, each between its own underside and top (PR 4.2): a column on its
+//! line; a beam along its line; a beam across it; a slab where its contour holds the line
+//! (on its edge is enough), but for the openings of stairs. A wall of the lowest storey
+//! goes down to the grade beam along it or to the raft under it. Decisions are taken on
+//! whole millimetres; only the cut at a column of a wall off the axes of the grid is a
+//! fraction.
 //!
 //! A wall with a height of its own at the end `b` (a wall raised under a shed roof) has a
-//! sloping top, the straight line between its two heights; something over it counts
-//! where its underside is under the higher end and its top over the lower one, and the
-//! top of each piece is the lower of that underside and the line, in whole millimetres.
+//! sloping top, the straight line between its two heights; the top of each piece is the
+//! lower of that line and of what lies over it, in whole millimetres.
 
 use sikkatu_geom::{Location, Poly, Pt};
-use sikkatu_model::{BeamKind, Level, Node, Project, SecId, Space, Wall};
+use sikkatu_model::{FootingKind, Level, Node, Project, SecId, Space, Wall, Xy};
 
 /// One piece of the body of a wall: from `from_mm` to `to_mm` along the axis, counted
-/// from the end `a`, `height_mm` up from the floor of its storey at `from_mm` and
-/// `height_to_mm` at `to_mm` (the same but under a sloping top).
+/// from the end `a`; from `base_mm` above the floor of its storey up to `height_mm` at
+/// `from_mm` and `height_to_mm` at `to_mm` (the same but under a sloping top). Under a
+/// sloping top one end may have no height at all.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Piece {
     pub from_mm: f64,
     pub to_mm: f64,
+    pub base_mm: i64,
     pub height_mm: i64,
     pub height_to_mm: i64,
 }
 
 impl Piece {
-    fn flat(from_mm: f64, to_mm: f64, height_mm: i64) -> Piece {
+    fn flat(from_mm: f64, to_mm: f64, base_mm: i64, height_mm: i64) -> Piece {
         Piece {
             from_mm,
             to_mm,
+            base_mm,
             height_mm,
             height_to_mm: height_mm,
         }
     }
+
+    fn is_flat(&self) -> bool {
+        self.height_mm == self.height_to_mm
+    }
 }
 
-/// Something over part of the wall: from `from` to `to` along the axis, its underside
-/// at `bottom` (absolute millimetres).
-struct Cover {
+/// A part of the frame in the plane of the axis of the wall: from `from` to `to` along
+/// it, from `bottom` to `top` above the floor of its storey.
+struct Solid {
     from: f64,
     to: f64,
     bottom: i64,
+    top: i64,
 }
 
 fn level<'p>(p: &'p Project, id: &sikkatu_model::LvlId) -> Option<&'p Level> {
@@ -195,18 +203,202 @@ fn joint(p: &Project, w: &Wall, at: (i64, i64), from: (i64, i64)) -> f64 {
     }
 }
 
-/// The pieces of the body of `w`, in order along its axis. A wall the model does not
-/// resolve (no level) and a wall of zero length give one piece of its full size, so the
-/// writer reports the fault where it always did.
+/// The axis of a wall: its end `a`, its direction and its length.
+struct Axis {
+    a: (i64, i64),
+    b: (i64, i64),
+    dx: i64,
+    dy: i64,
+    len: f64,
+}
+
+impl Axis {
+    fn of(w: &Wall) -> Axis {
+        let (a, b) = ((w.a.0 .0, w.a.1 .0), (w.b.0 .0, w.b.1 .0));
+        let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+        Axis {
+            a,
+            b,
+            dx,
+            dy,
+            len: ((dx * dx + dy * dy) as f64).sqrt(),
+        }
+    }
+
+    /// How far along the axis `q` lies, from the end `a`.
+    fn at(&self, q: (i64, i64)) -> f64 {
+        ((q.0 - self.a.0) * self.dx + (q.1 - self.a.1) * self.dy) as f64 / self.len
+    }
+
+    /// `q` lies on the line of the wall.
+    fn on(&self, q: (i64, i64)) -> bool {
+        cross(self.a, self.b, q) == 0
+    }
+
+    /// Where the line of the wall lies in a contour or on its edge, but for `holes`.
+    fn inside(&self, contour: &[Xy], holes: &[Poly]) -> Vec<(f64, f64)> {
+        let ring = Poly::new(contour.iter().map(|q| Pt::new(q.0 .0, q.1 .0)).collect());
+        let mut cuts = vec![0.0, self.len];
+        for (p, q) in std::iter::once(&ring).chain(holes).flat_map(Poly::sides) {
+            let (p, q) = ((p.x, p.y), (q.x, q.y));
+            let (u, v) = (cross(self.a, self.b, p), cross(self.a, self.b, q));
+            if u == 0 {
+                cuts.push(self.at(p));
+            } else if (u < 0) != (v < 0) && v != 0 {
+                let t = u as f64 / (u - v) as f64;
+                cuts.push(self.at(p) + (self.at(q) - self.at(p)) * t);
+            }
+        }
+        cuts.retain(|t| (0.0..=self.len).contains(t));
+        cuts.sort_by(f64::total_cmp);
+        cuts.dedup();
+        let mut out: Vec<(f64, f64)> = Vec::new();
+        for c in cuts.windows(2) {
+            let t = (c[0] + c[1]) / 2.0 / self.len;
+            let whole = |a: i64, d: i64| (a as f64 + d as f64 * t).round() as i64;
+            let mid = Pt::new(whole(self.a.0, self.dx), whole(self.a.1, self.dy));
+            if ring.locate(mid) == Location::Outside || holes.iter().any(|h| h.contains(mid)) {
+                continue;
+            }
+            match out.last_mut() {
+                Some(last) if last.1 == c[0] => last.1 = c[1],
+                _ => out.push((c[0], c[1])),
+            }
+        }
+        out
+    }
+}
+
+/// The parts of the frame that cut the body of a wall between `s0` and `s1`.
+fn solids(p: &Project, x: &Axis, z0: i64, s0: f64, s1: f64) -> Vec<Solid> {
+    let mut out: Vec<Solid> = Vec::new();
+    // What reaches the end of the wall reaches what fills the corner there too.
+    let end = |t: f64| {
+        if t <= 0.0 {
+            t.min(s0)
+        } else if t >= x.len {
+            t.max(s1)
+        } else {
+            t
+        }
+    };
+    let mut push = |from: f64, to: f64, bottom: i64, top: i64| {
+        out.push(Solid {
+            from,
+            to,
+            bottom: bottom - z0,
+            top: top - z0,
+        });
+    };
+    for c in &p.structure.columns {
+        let (Some(q), Some((sb, sh))) = (node(p, &c.node), section(p, &c.section)) else {
+            continue;
+        };
+        let t = x.at(q);
+        if !x.on(q) || t < 0.0 || t > x.len {
+            continue;
+        }
+        let (sx, sy) = if c.rotation_deg % 180 == 0 {
+            (sb, sh)
+        } else {
+            (sh, sb)
+        };
+        let half = (sx * x.dx.abs() + sy * x.dy.abs()) as f64 / (2.0 * x.len);
+        // Nothing of the wall stands behind the column at its end.
+        let from = if t == 0.0 { s0.min(-half) } else { t - half };
+        let to = if t == x.len {
+            s1.max(x.len + half)
+        } else {
+            t + half
+        };
+        push(from, to, c.bottom_z_mm.0, c.top_z_mm.0);
+    }
+    for bm in &p.structure.beams {
+        let (Some(bl), Some(na), Some(nb), Some((width, depth))) = (
+            level(p, &bm.level),
+            node(p, &bm.a),
+            node(p, &bm.b),
+            section(p, &bm.section),
+        ) else {
+            continue;
+        };
+        let top = bm.top(bl).0;
+        if x.on(na) && x.on(nb) {
+            let (u, v) = (x.at(na), x.at(nb));
+            push(end(u.min(v)), end(u.max(v)), top - depth, top);
+        } else if (na.0 == nb.0 && x.dy == 0) || (na.1 == nb.1 && x.dx == 0) {
+            // Across the wall.
+            let (lo, hi, line) = if x.dy == 0 {
+                (na.1.min(nb.1), na.1.max(nb.1), x.a.1)
+            } else {
+                (na.0.min(nb.0), na.0.max(nb.0), x.a.0)
+            };
+            let (t, half) = (x.at(na), width as f64 / 2.0);
+            if lo <= line && line <= hi && t >= 0.0 && t <= x.len {
+                push(t - half, t + half, top - depth, top);
+            }
+        }
+    }
+    for s in &p.structure.slabs {
+        let Some(sl) = level(p, &s.level) else {
+            continue;
+        };
+        let holes: Vec<Poly> = s
+            .holes
+            .iter()
+            .filter_map(|h| p.arch.stairs.iter().find(|r| &r.id == h))
+            .map(|r| well(&r.rect))
+            .collect();
+        let top = s.top(sl).0;
+        for (u, v) in x.inside(&s.contour, &holes) {
+            push(end(u), end(v), top - s.thickness_mm.0, top);
+        }
+    }
+    out
+}
+
+/// What a wall of the lowest storey stands on, no more than this under its floor.
+const DOWN_MM: i64 = 500;
+
+/// The tops of the grade beams along a wall and of the rafts under it, with where along
+/// it, above the floor `z0`.
+fn feet(p: &Project, x: &Axis, z0: i64) -> Vec<(f64, f64, i64)> {
+    let mut out = Vec::new();
+    for f in &p.structure.footings {
+        let top = f.top_z_mm.0 - z0;
+        if !(-DOWN_MM..0).contains(&top) {
+            continue;
+        }
+        match (f.kind, &f.a, &f.b, &f.contour) {
+            (FootingKind::GradeBeam, Some(a), Some(b), _) => {
+                if let (Some(a), Some(b)) = (node(p, a), node(p, b)) {
+                    if x.on(a) && x.on(b) {
+                        let (u, v) = (x.at(a), x.at(b));
+                        out.push((u.min(v), u.max(v), top));
+                    }
+                }
+            }
+            (FootingKind::Raft, _, _, Some(c)) => {
+                out.extend(x.inside(c, &[]).into_iter().map(|(u, v)| (u, v, top)));
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+/// The pieces of the body of `w`, in order along its axis, one over another from the
+/// lowest. A wall the model does not resolve (no level), a wall of zero length and one
+/// with nothing left of it give one piece of its full size, so the writer reports the
+/// fault where it always did.
 pub fn wall_pieces(p: &Project, w: &Wall) -> Vec<Piece> {
-    let a = (w.a.0 .0, w.a.1 .0);
-    let b = (w.b.0 .0, w.b.1 .0);
-    let (dx, dy) = (b.0 - a.0, b.1 - a.1);
-    let len = ((dx * dx + dy * dy) as f64).sqrt();
+    let x = Axis::of(w);
+    let len = x.len;
     let (ha, hb) = (w.height_mm.0, w.height_b().0);
     let whole = vec![Piece {
         from_mm: 0.0,
         to_mm: len,
+        base_mm: 0,
         height_mm: ha,
         height_to_mm: hb,
     }];
@@ -217,193 +409,138 @@ pub fn wall_pieces(p: &Project, w: &Wall) -> Vec<Piece> {
         return whole;
     }
     let z0 = lvl.elevation_mm.0;
-    // The top of the wall: its highest and its lowest point.
-    let z1 = z0 + ha.max(hb);
-    let z1_low = z0 + ha.min(hb);
+    // The walls that meet at an end share its corner.
+    let (s0, s1) = (-joint(p, w, x.a, x.b), len + joint(p, w, x.b, x.a));
+    let high = ha.max(hb);
+    let mut cut: Vec<Solid> = solids(p, &x, z0, s0, s1);
+    cut.retain(|c| c.top > 0 && c.bottom < high && c.to > c.from);
+    cut.sort_by_key(|c| (c.bottom, c.top));
+    let feet = feet(p, &x, z0);
 
-    // The faces of the columns at the two ends; without a column the walls that meet
-    // there share the corner.
-    let trim = |end: (i64, i64), other: (i64, i64)| -> f64 {
-        let mut half: f64 = 0.0;
-        for c in &p.structure.columns {
-            if node(p, &c.node) != Some(end) || c.bottom_z_mm.0 >= z1 || c.top_z_mm.0 <= z0 {
-                continue;
+    // Cut the axis where a part of the frame starts or ends.
+    let ends = |t: f64| t > s0 && t < s1;
+    let mut at: Vec<f64> = vec![s0, s1];
+    at.extend(cut.iter().flat_map(|c| [c.from, c.to]).filter(|t| ends(*t)));
+    at.extend(feet.iter().flat_map(|f| [f.0, f.1]).filter(|t| ends(*t)));
+    at.sort_by(f64::total_cmp);
+    at.dedup();
+    let line = |t: f64| ha as f64 + (hb - ha) as f64 * t / len;
+    let mut pieces: Vec<Piece> = Vec::new();
+    for pair in at.windows(2) {
+        let (u, v) = (pair[0], pair[1]);
+        let mid = (u + v) / 2.0;
+        // The gaps between the parts of the frame, from the lowest.
+        let mut from = feet
+            .iter()
+            .filter(|f| f.0 <= mid && mid <= f.1)
+            .map(|f| f.2)
+            .max()
+            .unwrap_or(0);
+        let mut free: Vec<(i64, Option<i64>)> = Vec::new();
+        for c in cut.iter().filter(|c| c.from <= u && v <= c.to) {
+            if c.bottom > from {
+                free.push((from, Some(c.bottom)));
             }
-            let Some((sb, sh)) = section(p, &c.section) else {
-                continue;
-            };
-            let (sx, sy) = if c.rotation_deg % 180 == 0 {
-                (sb, sh)
-            } else {
-                (sh, sb)
-            };
-            let along = (sx * dx.abs() + sy * dy.abs()) as f64 / (2.0 * len);
-            half = half.max(along);
+            from = from.max(c.top);
         }
-        let past = joint(p, w, end, other);
-        if half > 0.0 {
-            half.max(-past)
-        } else {
-            -past
+        free.push((from, None));
+        for (base, top) in free {
+            for (u, v, top) in under(&line, u, v, base, top) {
+                let whole_mm = |t: f64| (line(t) + 0.5).floor() as i64;
+                let piece = match top {
+                    Some(h) => Piece::flat(u, v, base, h),
+                    None if ha == hb => Piece::flat(u, v, base, ha),
+                    None => Piece {
+                        from_mm: u,
+                        to_mm: v,
+                        base_mm: base,
+                        height_mm: whole_mm(u).max(base),
+                        height_to_mm: whole_mm(v).max(base),
+                    },
+                };
+                if piece.height_mm.max(piece.height_to_mm) <= base {
+                    continue;
+                }
+                // It goes on from the piece before it, or begins.
+                let before = pieces.iter_mut().find(|q| {
+                    q.to_mm == piece.from_mm
+                        && q.base_mm == piece.base_mm
+                        && q.is_flat() == piece.is_flat()
+                        && q.height_to_mm == piece.height_mm
+                });
+                match before {
+                    Some(q) => {
+                        q.to_mm = piece.to_mm;
+                        q.height_to_mm = piece.height_to_mm;
+                    }
+                    None => pieces.push(piece),
+                }
+            }
         }
-    };
-    let (s0, s1) = (trim(a, b), len - trim(b, a));
-    if s1 <= s0 {
+    }
+    if pieces.is_empty() {
         return whole;
     }
-
-    // What is over the wall: beams along its axis, slabs over all of it.
-    let at = |q: (i64, i64)| ((q.0 - a.0) * dx + (q.1 - a.1) * dy) as f64 / len;
-    let mut covers: Vec<Cover> = Vec::new();
-    for bm in &p.structure.beams {
-        let (Some(bl), Some(na), Some(nb), Some((_, depth))) = (
-            level(p, &bm.level),
-            node(p, &bm.a),
-            node(p, &bm.b),
-            section(p, &bm.section),
-        ) else {
-            continue;
-        };
-        let top = match bm.kind {
-            BeamKind::Floor => bl.elevation_mm.0,
-            BeamKind::Roof | BeamKind::Lintel => bl.elevation_mm.0 + bl.height_mm.0,
-        };
-        let bottom = top - depth;
-        if !(bottom > z0 && bottom < z1 && top >= z1_low) {
-            continue;
-        }
-        if cross(a, b, na) != 0 || cross(a, b, nb) != 0 {
-            continue;
-        }
-        // A beam that reaches the end of the wall covers what fills the corner too.
-        let end = |x: f64| {
-            if x <= 0.0 {
-                x.min(s0)
-            } else if x >= len {
-                x.max(s1)
-            } else {
-                x
-            }
-        };
-        let (u, v) = (end(at(na)), end(at(nb)));
-        let (from, to) = (u.min(v).max(s0), u.max(v).min(s1));
-        if to > from {
-            covers.push(Cover { from, to, bottom });
-        }
-    }
-    let mid = ((a.0 + b.0) / 2, (a.1 + b.1) / 2);
-    for s in &p.structure.slabs {
-        let Some(sl) = level(p, &s.level) else {
-            continue;
-        };
-        let top = sl.elevation_mm.0;
-        let bottom = top - s.thickness_mm.0;
-        if !(bottom > z0 && bottom < z1 && top >= z1_low) {
-            continue;
-        }
-        let contour = Poly::new(s.contour.iter().map(|q| Pt::new(q.0 .0, q.1 .0)).collect());
-        let over = [a, b, mid]
-            .iter()
-            .all(|&(x, y)| contour.locate(Pt::new(x, y)) != Location::Outside);
-        if over {
-            covers.push(Cover {
-                from: s0,
-                to: s1,
-                bottom,
-            });
-        }
-    }
-
-    // Cut the axis where a cover starts or ends; each part takes the lowest underside.
-    let mut cuts: Vec<f64> = vec![s0, s1];
-    for c in &covers {
-        cuts.push(c.from);
-        cuts.push(c.to);
-    }
-    cuts.sort_by(f64::total_cmp);
-    cuts.dedup();
-    let under = |u: f64, v: f64| -> Option<i64> {
-        covers
-            .iter()
-            .filter(|c| c.from <= u && c.to >= v)
-            .map(|c| c.bottom - z0)
-            .min()
-    };
-    let mut pieces: Vec<Piece> = Vec::new();
-    if ha == hb {
-        for pair in cuts.windows(2) {
-            let (u, v) = (pair[0], pair[1]);
-            let height_mm = under(u, v).map_or(ha, |h| h.min(ha));
-            match pieces.last_mut() {
-                Some(last) if last.height_mm == height_mm => last.to_mm = v,
-                _ => pieces.push(Piece::flat(u, v, height_mm)),
-            }
-        }
-        return pieces;
-    }
-    // A sloping top: the line between the two heights, under the covers.
-    let line = |x: f64| ha as f64 + (hb - ha) as f64 * x / len;
-    let whole_mm = |x: f64| (x + 0.5).floor() as i64;
-    for pair in cuts.windows(2) {
-        let (u, v) = (pair[0], pair[1]);
-        let mut parts: Vec<(f64, f64, Option<i64>)> = Vec::new();
-        match under(u, v) {
-            None => parts.push((u, v, None)),
-            Some(h) => {
-                let (lu, lv) = (line(u), line(v));
-                let hf = h as f64;
-                if (hf - lu) * (hf - lv) < 0.0 {
-                    // The underside crosses the line inside the part.
-                    let x = u + (v - u) * (hf - lu) / (lv - lu);
-                    let (first, second) = if lu < hf {
-                        (None, Some(h))
-                    } else {
-                        (Some(h), None)
-                    };
-                    parts.push((u, x, first));
-                    parts.push((x, v, second));
-                } else if hf <= lu.min(lv) {
-                    parts.push((u, v, Some(h)));
-                } else {
-                    parts.push((u, v, None));
-                }
-            }
-        }
-        for (u, v, flat) in parts {
-            let piece = match flat {
-                Some(h) => Piece::flat(u, v, h),
-                None => Piece {
-                    from_mm: u,
-                    to_mm: v,
-                    height_mm: whole_mm(line(u)),
-                    height_to_mm: whole_mm(line(v)),
-                },
-            };
-            match pieces.last_mut() {
-                Some(last)
-                    if last.height_mm == last.height_to_mm
-                        && piece.height_mm == piece.height_to_mm
-                        && last.height_mm == piece.height_mm =>
-                {
-                    last.to_mm = v
-                }
-                Some(last)
-                    if last.height_mm != last.height_to_mm
-                        && piece.height_mm != piece.height_to_mm
-                        && last.height_to_mm == piece.height_mm =>
-                {
-                    last.to_mm = v;
-                    last.height_to_mm = piece.height_to_mm;
-                }
-                _ => pieces.push(piece),
-            }
-        }
-    }
+    pieces.sort_by(|a, b| (a.from_mm.total_cmp(&b.from_mm)).then(a.base_mm.cmp(&b.base_mm)));
     pieces
+}
+
+/// The part of the gap from `base` up to `top` between `u` and `v` that lies under the
+/// top of the wall, `line`: where the line cuts one of the two the part is cut there.
+/// Each comes with its flat top, `None` where the line is the top.
+fn under(
+    line: &dyn Fn(f64) -> f64,
+    u: f64,
+    v: f64,
+    base: i64,
+    top: Option<i64>,
+) -> Vec<(f64, f64, Option<i64>)> {
+    let (lu, lv) = (line(u), line(v));
+    let mut at = vec![u, v];
+    for h in [Some(base), top].into_iter().flatten().map(|h| h as f64) {
+        if (h - lu) * (h - lv) < 0.0 {
+            at.push(u + (v - u) * (h - lu) / (lv - lu));
+        }
+    }
+    at.sort_by(f64::total_cmp);
+    at.dedup();
+    at.windows(2)
+        .filter_map(|q| {
+            let mid = line((q[0] + q[1]) / 2.0);
+            if mid <= base as f64 {
+                return None;
+            }
+            Some((q[0], q[1], top.filter(|&h| h as f64 <= mid)))
+        })
+        .collect()
 }
 
 /// A ring of points in whole millimetres.
 pub type Ring = Vec<(i64, i64)>;
+
+fn ring(c: &Poly) -> Ring {
+    c.points().iter().map(|q| (q.x, q.y)).collect()
+}
+
+/// The parts of a slab beside the openings of stairs in it: the outer contour of each and
+/// its holes. An opening at the edge of the slab takes a bite out of it (PR 4.2).
+pub fn slab_parts(contour: &[Xy], wells: &[sikkatu_model::Rect]) -> Vec<(Ring, Vec<Ring>)> {
+    let slab = Poly::new(contour.iter().map(|v| Pt::new(v.0 .0, v.1 .0)).collect());
+    let wells: Vec<Poly> = wells.iter().map(well).collect();
+    match sikkatu_geom::without(&slab, &wells) {
+        Ok(r) if !wells.is_empty() && !r.is_empty() => r
+            .shapes
+            .iter()
+            .map(|s| (ring(&s.outer), s.holes.iter().map(ring).collect()))
+            .collect(),
+        _ => vec![(ring(&slab), Vec::new())],
+    }
+}
+
+fn well(r: &sikkatu_model::Rect) -> Poly {
+    let (a, b) = (r.min, r.max);
+    sikkatu_geom::ortho::Rect::new(a.0 .0, a.1 .0, b.0 .0, b.1 .0).poly()
+}
 
 /// The floor of a room free of walls, in parts: the outer contour of each and its holes
 /// (a pier in the middle of the room). The contour of the room runs along the axes of its
@@ -438,12 +575,11 @@ pub fn free_floor(p: &Project, s: &Space) -> Vec<(Ring, Vec<Ring>)> {
             at(t0, half),
         ]));
     }
-    let ring = |c: &Poly| -> Ring { c.points().iter().map(|q| (q.x, q.y)).collect() };
     match sikkatu_geom::without(&room, &bodies) {
         Ok(r) if !r.is_empty() => r
             .shapes
             .iter()
-            .map(|s| (ring(&s.outer), s.holes.iter().map(&ring).collect()))
+            .map(|s| (ring(&s.outer), s.holes.iter().map(ring).collect()))
             .collect(),
         _ => vec![(ring(&room), Vec::new())],
     }
@@ -452,6 +588,7 @@ pub fn free_floor(p: &Project, s: &Space) -> Vec<(Ring, Vec<Ring>)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use sikkatu_model::BeamKind;
 
     fn house_a() -> Project {
         let text = include_str!("../../tests/fixtures/house-a/project.json");
@@ -465,15 +602,18 @@ mod tests {
     #[test]
     fn walls_stop_at_the_columns_and_under_the_beams() {
         let p = house_a();
-        // wal-1: 3000 mm on the axis between two 300 x 300 columns, under a floor
-        // beam 200 x 400 at the top of the first storey (3100).
+        // wal-1: 3000 mm on the axis between two columns 300 x 300, from the grade beam
+        // 100 mm under the floor to a floor beam 200 x 300 at the top of the storey (3100).
         let w = wall(&p, "wal-1");
-        assert_eq!(wall_pieces(&p, w), [Piece::flat(150.0, 2850.0, 2700)]);
-        // Every wall of house-a is under a beam and between two columns.
+        assert_eq!(wall_pieces(&p, w), [Piece::flat(150.0, 2850.0, -100, 2800)]);
+        // Every wall of house-a is under a beam and between two columns; those upstairs
+        // stand on the floor.
         for w in &p.arch.walls {
             let pieces = wall_pieces(&p, w);
             assert_eq!(pieces.len(), 1, "{}", w.id.as_str());
-            assert_eq!(pieces[0].height_mm, 2700, "{}", w.id.as_str());
+            assert_eq!(pieces[0].height_mm, 2800, "{}", w.id.as_str());
+            let base = if w.level.as_str() == "lvl-1" { -100 } else { 0 };
+            assert_eq!(pieces[0].base_mm, base, "{}", w.id.as_str());
         }
     }
 
@@ -488,28 +628,55 @@ mod tests {
     }
 
     #[test]
-    fn without_a_beam_the_slab_cuts_and_a_short_beam_cuts_its_part() {
+    fn without_a_beam_the_slab_cuts_and_a_column_parts_the_wall() {
         let mut p = house_a();
         let w = wall(&p, "wal-1").clone();
-        // Without the beam over wal-1 the slab slb-1 (lvl-2, 130 mm) still holds it.
+        // Without the beam over wal-1 the slab slb-1 (lvl-2, 120 mm) still holds it.
         beams_on_line_4000(&mut p, None);
-        assert_eq!(wall_pieces(&p, &w), [Piece::flat(150.0, 2850.0, 2970)]);
+        assert_eq!(
+            wall_pieces(&p, &w),
+            [Piece::flat(150.0, 2850.0, -100, 2980)]
+        );
         // Without the slabs too, the wall keeps the height of the storey.
         p.structure.slabs.clear();
         assert_eq!(wall_pieces(&p, &w)[0].height_mm, 3100);
 
-        // A wall longer than its beam is cut only under the beam; without a column at
-        // its far end it runs to its node.
+        // A wall longer than its beam is cut only under the beam, and the column in the
+        // middle of it parts it; without a column at its far end it runs to its node.
         let mut q = house_a();
         q.structure.slabs.clear();
         beams_on_line_4000(&mut q, Some((3000, 6000)));
         let mut long = w.clone();
-        long.b = sikkatu_model::Xy::new(7000, 4000);
+        long.b = Xy::new(7000, 4000);
         assert_eq!(
             wall_pieces(&q, &long),
             [
-                Piece::flat(150.0, 3000.0, 2700),
-                Piece::flat(3000.0, 4000.0, 3100)
+                Piece::flat(150.0, 2850.0, -100, 2800),
+                Piece::flat(3150.0, 4000.0, -100, 3100)
+            ]
+        );
+    }
+
+    /// A partition off the lines of the frame goes up to the slab, stops under the beam
+    /// it crosses and keeps its height where the stair goes up through the slab.
+    #[test]
+    fn a_partition_goes_up_to_the_slab_and_under_a_beam_across() {
+        let p = house_a();
+        // Along x at y = 9000 through the beams at x = 6000 and 9600 (200 wide), the slab
+        // between them open over the stair from 6850 to 8750.
+        let mut w = wall(&p, "wal-1").clone();
+        (w.a, w.b) = (Xy::new(5000, 9000), Xy::new(10000, 9000));
+        w.external = false;
+        assert_eq!(
+            wall_pieces(&p, &w),
+            [
+                Piece::flat(0.0, 900.0, 0, 2980),
+                Piece::flat(900.0, 1100.0, 0, 2800),
+                Piece::flat(1100.0, 1850.0, 0, 2980),
+                Piece::flat(1850.0, 3750.0, 0, 3100),
+                Piece::flat(3750.0, 4500.0, 0, 2980),
+                Piece::flat(4500.0, 4700.0, 0, 2800),
+                Piece::flat(4700.0, 5000.0, 0, 2980),
             ]
         );
     }
@@ -519,11 +686,21 @@ mod tests {
         let p = house_a();
         let mut w = wall(&p, "wal-1").clone();
         w.level = sikkatu_model::LvlId::new(9);
-        assert_eq!(wall_pieces(&p, &w), [Piece::flat(0.0, 3000.0, 3100)]);
+        assert_eq!(wall_pieces(&p, &w), [Piece::flat(0.0, 3000.0, 0, 3100)]);
+    }
+
+    fn sloping(from_mm: f64, to_mm: f64, base_mm: i64, h: (i64, i64)) -> Piece {
+        Piece {
+            from_mm,
+            to_mm,
+            base_mm,
+            height_mm: h.0,
+            height_to_mm: h.1,
+        }
     }
 
     #[test]
-    fn a_wall_under_a_shed_roof_slopes_and_stops_under_a_beam() {
+    fn a_wall_under_a_shed_roof_slopes_and_goes_on_over_a_beam() {
         let p = house_a();
         let mut w = wall(&p, "wal-1").clone();
         // Without anything over it: 3100 at a, 3700 at b over 3000, the line rises
@@ -534,30 +711,138 @@ mod tests {
         w.height_b_mm = Some(sikkatu_model::Mm(3700));
         assert_eq!(
             wall_pieces(&bare, &w),
-            [Piece {
-                from_mm: 150.0,
-                to_mm: 2850.0,
-                height_mm: 3130,
-                height_to_mm: 3670
-            }]
+            [sloping(150.0, 2850.0, -100, (3130, 3670))]
         );
-        // Under the floor beam (underside 2700) the whole top is the beam.
-        assert_eq!(wall_pieces(&p, &w), [Piece::flat(150.0, 2850.0, 2700)]);
-        // From 2500 to 3100 the line meets the underside at 1000: sloping up to it,
+        // The floor beam (2800 to 3100) parts it: under the beam, and over it.
+        assert_eq!(
+            wall_pieces(&p, &w),
+            [
+                Piece::flat(150.0, 2850.0, -100, 2800),
+                sloping(150.0, 2850.0, 3100, (3130, 3670))
+            ]
+        );
+        // From 2500 to 3100 the line meets the underside at 1500: sloping up to it,
         // flat under the beam after it.
         w.height_mm = sikkatu_model::Mm(2500);
         w.height_b_mm = Some(sikkatu_model::Mm(3100));
         assert_eq!(
             wall_pieces(&p, &w),
             [
-                Piece {
-                    from_mm: 150.0,
-                    to_mm: 1000.0,
-                    height_mm: 2530,
-                    height_to_mm: 2700
-                },
-                Piece::flat(1000.0, 2850.0, 2700)
+                sloping(150.0, 1500.0, -100, (2530, 2800)),
+                Piece::flat(1500.0, 2850.0, -100, 2800)
             ]
+        );
+        // From 2950 to 3550 it comes out of the top of the beam at 750: a wedge.
+        w.height_mm = sikkatu_model::Mm(2950);
+        w.height_b_mm = Some(sikkatu_model::Mm(3550));
+        assert_eq!(
+            wall_pieces(&p, &w)[1],
+            sloping(750.0, 2850.0, 3100, (3100, 3520))
+        );
+    }
+
+    /// Over the columns that stop at the top of the storey a raised wall fills its corner
+    /// again.
+    #[test]
+    fn a_raised_wall_goes_on_over_its_columns() {
+        let mut p = house_a();
+        for c in &mut p.structure.columns {
+            c.top_z_mm = sikkatu_model::Mm(3100);
+        }
+        let mut w = wall(&p, "wal-1").clone();
+        w.height_mm = sikkatu_model::Mm(3600);
+        let v = wall_pieces(&p, &w);
+        assert_eq!(v[1], Piece::flat(150.0, 2850.0, -100, 2800));
+        // The corner at x = 3000 belongs to this wall now, the higher of the two.
+        assert_eq!(v[0], Piece::flat(-100.0, 3000.0, 3100, 3600));
+        assert_eq!(v.len(), 2);
+    }
+
+    /// Whatever the frame: a point of the face of a wall is in one of its pieces or in a
+    /// part of the frame, never in both, and never in two pieces.
+    #[test]
+    fn the_pieces_and_the_frame_fill_the_wall_once() {
+        let text = include_str!("../../tests/fixtures/house-b/project.json");
+        let mut p = sikkatu_model::from_json_str(text).expect("house-b parses");
+        let roof = |w: &Wall| w.level.as_str() == "lvl-2" && w.external;
+        for (i, w) in p.arch.walls.iter_mut().filter(|w| roof(w)).enumerate() {
+            w.height_mm = sikkatu_model::Mm(3000 + 300 * (i as i64 % 5));
+            w.height_b_mm = Some(sikkatu_model::Mm(3000 + 370 * (i as i64 * 3 % 5)));
+        }
+        let mut seen = 0;
+        for w in &p.arch.walls {
+            let x = Axis::of(w);
+            let z0 = level(&p, &w.level).unwrap().elevation_mm.0;
+            let (ha, hb) = (w.height_mm.0 as f64, w.height_b().0 as f64);
+            let (s0, s1) = (-joint(&p, w, x.a, x.b), x.len + joint(&p, w, x.b, x.a));
+            let cut = solids(&p, &x, z0, s0, s1);
+            let pieces = wall_pieces(&p, w);
+            let steps = ((s1 - s0) / 97.0) as i64;
+            for i in 0..steps {
+                let t = s0 + 48.7 + 97.0 * i as f64;
+                for z in (7..5000).step_by(61).map(f64::from) {
+                    let part = |f: f64| f.clamp(0.0, 1.0);
+                    let line = ha + (hb - ha) * part(t / x.len);
+                    let frame = cut.iter().any(|c| {
+                        c.from < t && t < c.to && (c.bottom as f64) < z && z < c.top as f64
+                    });
+                    let inside = pieces
+                        .iter()
+                        .filter(|q| {
+                            let u = part((t - q.from_mm) / (q.to_mm - q.from_mm));
+                            let top =
+                                q.height_mm as f64 + (q.height_to_mm - q.height_mm) as f64 * u;
+                            q.from_mm < t && t < q.to_mm && q.base_mm as f64 <= z && z < top
+                        })
+                        .count();
+                    // Rounding to whole millimetres at the sloping top.
+                    if (z - line).abs() > 2.0 {
+                        let want = usize::from(z < line && !frame);
+                        assert_eq!(inside, want, "{} at {t}, {z}", w.id);
+                        seen += want;
+                    }
+                }
+            }
+        }
+        assert!(seen > 10_000, "{seen}");
+    }
+
+    /// A slab with an opening at its edge is what is left of it; one inside is a hole.
+    #[test]
+    fn a_slab_without_its_openings() {
+        let ring = |x0: i64, y0: i64, x1: i64, y1: i64| {
+            vec![
+                Xy::new(x0, y0),
+                Xy::new(x1, y0),
+                Xy::new(x1, y1),
+                Xy::new(x0, y1),
+            ]
+        };
+        let hole = |x0: i64, y0: i64, x1: i64, y1: i64| sikkatu_model::Rect {
+            min: Xy::new(x0, y0),
+            max: Xy::new(x1, y1),
+        };
+        let area = |v: &[(Ring, Vec<Ring>)]| -> i128 {
+            let of = |r: &Ring| Poly::new(r.iter().map(|&(x, y)| Pt::new(x, y)).collect()).area();
+            v.iter()
+                .map(|(o, h)| of(o) - h.iter().map(of).sum::<i128>())
+                .sum()
+        };
+        let slab = ring(0, 0, 4000, 5000);
+        let inner = slab_parts(&slab, &[hole(1000, 1000, 2000, 3000)]);
+        assert_eq!((inner.len(), inner[0].1.len()), (1, 1));
+        assert_eq!(area(&inner), 20_000_000 - 2_000_000);
+        // At the edge and beyond it: a bite, no hole.
+        let edge = slab_parts(&slab, &[hole(-500, 1000, 1000, 3000)]);
+        assert_eq!((edge.len(), edge[0].1.len()), (1, 0));
+        assert_eq!(area(&edge), 20_000_000 - 2_000_000);
+        // Across the whole slab: two parts.
+        let across = slab_parts(&slab, &[hole(0, 1000, 4000, 3000)]);
+        assert_eq!(across.len(), 2);
+        assert_eq!(area(&across), 12_000_000);
+        assert_eq!(
+            slab_parts(&slab, &[]),
+            [(vec![(0, 0), (4000, 0), (4000, 5000), (0, 5000)], Vec::new())]
         );
     }
 

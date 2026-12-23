@@ -137,6 +137,11 @@ fn export_writes_the_release() {
             "stale-plan",
             "brief",
             "norm-data",
+            "stale-struct",
+            "load-path",
+            "lateral",
+            "continuity",
+            "piles",
             "export"
         ])
     );
@@ -361,11 +366,16 @@ fn export_mesh_checks_the_release_through_cadtool() {
             "stale-plan",
             "brief",
             "norm-data",
+            "stale-struct",
+            "load-path",
+            "lateral",
+            "continuity",
+            "piles",
             "export",
             "mesh"
         ])
     );
-    assert_eq!(v["stats"]["mesh_products"], 189.0);
+    assert_eq!(v["stats"]["mesh_products"], 196.0);
     assert!(!dir.join("out.tmp").exists());
 }
 

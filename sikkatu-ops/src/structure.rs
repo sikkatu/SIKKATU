@@ -1,0 +1,325 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! `struct.derive {foundation?, country?}` (PR 4.2): the frame of the plan with its
+//! foundation (`sikkatu-struct`), written into `struct` and `lib` in one change.
+//!
+//! `foundation` is what the user asked for, `raft` or `pile_caps`; `auto` gives the
+//! choice back to the program. `country` is where the house stands, two letters, when the
+//! user has said it. Both stay in `design_settings`, so the next call keeps them. Where
+//! the program can only guess the country by the language, or knows no piles of it, the
+//! answer says so (`country.note`).
+//!
+//! The materials and the piles come from `data/countries/` or, before them, from
+//! `inputs/local/<country>-materials.json` and `-piles.json` of the project. Those files
+//! become blobs before the line is journaled, so the line repeats the same frame.
+//!
+//! An element of the same kind at the same place keeps its id. Loads built on the frame
+//! before go: they name its elements. Additive on a project without a frame, destructive
+//! otherwise. Without boreholes the frame comes without a foundation, and the answer says
+//! `geology_missing`. No pile that holds is `op-failed` with `pile-no-capacity`, a column
+//! that needs more than four with `pile-cap-too-big`.
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::Path;
+
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use sikkatu_model::{Code, FootingKind, FoundationKind, Issue, Node, Project, Sha256Hex};
+use sikkatu_struct::{derive, place_of, FoundBy, Refused};
+
+use crate::call::{CallCode, CallError};
+use crate::inputs::{get_blob, put_blob};
+use crate::journal::Effect;
+use crate::ops::op_failed;
+use crate::registry::{
+    parse_args, schema_of, typed, Args, ArgsError, EffectRule, Kind, LlmUse, OpCtx, OpDef,
+};
+
+const OP: &str = "struct.derive";
+
+/// The foundation the user asked for; `auto`: the program chooses again.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum FoundationWish {
+    Raft,
+    PileCaps,
+    Auto,
+}
+
+/// `struct.derive {foundation?, country?}`.
+#[derive(Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct StructDeriveArgs {
+    /// The foundation the user asked for: `raft` or `pile_caps`; `auto` lets the program
+    /// choose again. Left out, what was asked before stays.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub foundation: Option<FoundationWish>,
+    /// Where the house stands, two lower case letters of ISO 3166 (`th`, `ru`), when the
+    /// user has said it: its materials and piles are used.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub country: Option<String>,
+    /// The files of the project with local materials and piles, kept as blobs before the
+    /// line is journaled.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub local: Option<BTreeMap<String, Sha256Hex>>,
+}
+
+fn is_country(c: &str) -> bool {
+    c.len() == 2 && c.bytes().all(|b| b.is_ascii_lowercase())
+}
+
+/// `th-piles`, `th-materials`: the name of a local file without its ending.
+fn is_local(name: &str) -> bool {
+    name.split_once('-')
+        .is_some_and(|(c, what)| is_country(c) && ["materials", "piles"].contains(&what))
+}
+
+impl Args for StructDeriveArgs {
+    fn check(&self) -> Result<(), ArgsError> {
+        if self.country.as_deref().is_some_and(|c| !is_country(c)) {
+            return Err(ArgsError::new("/country", "arg-invalid"));
+        }
+        let names = self.local.iter().flatten().map(|(n, _)| n);
+        if names.into_iter().any(|n| !is_local(n)) {
+            return Err(ArgsError::new("/local", "arg-invalid"));
+        }
+        Ok(())
+    }
+}
+
+/// The local files of materials and piles of the project, by their names.
+fn local_files(root: &Path) -> Vec<(String, Vec<u8>)> {
+    let mut found: Vec<(String, Vec<u8>)> = fs::read_dir(root.join("inputs/local"))
+        .into_iter()
+        .flatten()
+        .filter_map(Result::ok)
+        .filter_map(|e| {
+            let name = e.file_name().to_string_lossy().to_string();
+            let stem = name.strip_suffix(".json").filter(|s| is_local(s))?;
+            Some((stem.to_string(), fs::read(e.path()).ok()?))
+        })
+        .collect();
+    found.sort();
+    found
+}
+
+fn prepare(args: &Value, root: &Path) -> Result<Value, CallError> {
+    let mut a: StructDeriveArgs = typed(args)?;
+    if a.local.is_none() {
+        let mut blobs = BTreeMap::new();
+        for (name, bytes) in local_files(root) {
+            blobs.insert(name, put_blob(root, &bytes)?);
+        }
+        a.local = Some(blobs).filter(|b| !b.is_empty());
+    }
+    serde_json::to_value(a).map_err(internal)
+}
+
+fn internal(e: impl std::fmt::Display) -> CallError {
+    CallError::new(CallCode::Internal, &[("reason", e.to_string())])
+}
+
+/// There is a frame already: deriving replaces it.
+fn has_frame(model: &Project, _: &Value) -> bool {
+    let s = &model.structure;
+    !(s.columns.is_empty()
+        && s.beams.is_empty()
+        && s.slabs.is_empty()
+        && s.footings.is_empty()
+        && s.piles.is_empty())
+}
+
+/// The columns at `nodes` as the user finds them: by their id when there is one, else by
+/// the labels of their axes (`2/B`).
+fn columns_at(model: &Project, nodes: &[Node]) -> Vec<String> {
+    let label = |id: &sikkatu_model::GrdId| {
+        model
+            .grid
+            .iter()
+            .find(|g| &g.id == id)
+            .map_or(id.to_string(), |g| g.label.clone())
+    };
+    nodes
+        .iter()
+        .map(
+            |n| match model.structure.columns.iter().find(|c| &c.node == n) {
+                Some(c) => c.id.to_string(),
+                None => format!("{}/{}", label(&n.x), label(&n.y)),
+            },
+        )
+        .collect()
+}
+
+/// A refusal of the frame as the answer of the operation.
+fn refused(model: &Project, e: Refused) -> CallError {
+    let ids = |nodes: &[Node]| {
+        let at = columns_at(model, nodes).join(sikkatu_model::lang::list_sep());
+        [("ids", at)]
+    };
+    match e {
+        Refused::NoPlan => op_failed(OP, "struct-no-plan", &[]),
+        Refused::OffGrid { x_mm, y_mm } => op_failed(
+            OP,
+            "struct-off-grid",
+            &[("x", x_mm.to_string()), ("y", y_mm.to_string())],
+        ),
+        Refused::NoClass(class) => op_failed(OP, "struct-no-class", &[]).issues(vec![Issue::new(
+            Code::NormDataMissing,
+            Vec::new(),
+            &[("detail", class)],
+        )]),
+        Refused::NoCapacity => {
+            let detail = crate::call::reason_text("struct-no-depth");
+            op_failed(OP, "struct-no-pile", &[]).issues(vec![Issue::new(
+                Code::PileNoCapacity,
+                Vec::new(),
+                &[("detail", detail)],
+            )])
+        }
+        Refused::TooManyPiles(nodes) => {
+            op_failed(OP, "struct-no-pile", &[]).issues(vec![Issue::new(
+                Code::PileCapTooBig,
+                columns_at(model, &nodes),
+                &[],
+            )])
+        }
+        Refused::CapsMeet(nodes) => op_failed(OP, "struct-caps-meet", &ids(&nodes)),
+        Refused::PilesMeet(nodes) => op_failed(OP, "struct-piles-meet", &ids(&nodes)),
+    }
+}
+
+/// `struct.derive`.
+fn struct_derive(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
+    let a: StructDeriveArgs = typed(args)?;
+    match a.foundation {
+        Some(FoundationWish::Raft) => {
+            model.design_settings.foundation = Some(FoundationKind::Raft);
+        }
+        Some(FoundationWish::PileCaps) => {
+            model.design_settings.foundation = Some(FoundationKind::PileCaps);
+        }
+        Some(FoundationWish::Auto) => model.design_settings.foundation = None,
+        None => {}
+    }
+    if a.country.is_some() {
+        model.design_settings.country = a.country.clone();
+    }
+    let place = place_of(model);
+    // The files of the project before the catalogue of the program.
+    let blobs: BTreeMap<String, Vec<u8>> = match &a.local {
+        Some(names) => names
+            .iter()
+            .map(|(n, sha)| Ok((n.clone(), get_blob(OP, ctx.root, sha)?)))
+            .collect::<Result<_, CallError>>()?,
+        // A dry run keeps no blob: it reads the files themselves.
+        None if ctx.dry_run => local_files(ctx.root).into_iter().collect(),
+        None => BTreeMap::new(),
+    };
+    let text = |what: &str| -> Option<(String, String)> {
+        let name = format!("{}-{what}", place.code.as_ref()?);
+        let bytes = blobs.get(&name)?;
+        Some((name, String::from_utf8_lossy(bytes).to_string()))
+    };
+    let (materials, piles) = (text("materials"), text("piles"));
+    let country = place
+        .country
+        .with_local(
+            materials.as_ref().map(|t| t.1.as_str()),
+            piles.as_ref().map(|t| t.1.as_str()),
+        )
+        .map_err(|e| {
+            let files: Vec<String> = [&materials, &piles]
+                .into_iter()
+                .flatten()
+                .map(|t| format!("inputs/local/{}.json", t.0))
+                .collect();
+            op_failed(
+                OP,
+                "struct-local-file",
+                &[("file", files.join(sikkatu_model::lang::list_sep()))],
+            )
+            .data("detail", json!(e))
+        })?;
+    let had_loads = !model.loads.cases.is_empty();
+    let (mut next, report) = derive(model, &country, ctx.seq).map_err(|e| refused(model, e))?;
+    // Loads name the elements of the frame they were built on.
+    next.loads = Default::default();
+    let count = |k: FootingKind| {
+        next.structure
+            .footings
+            .iter()
+            .filter(|f| f.kind == k)
+            .count()
+    };
+    let heaviest = report
+        .under
+        .iter()
+        .max_by(|a, b| a.load_kn.total_cmp(&b.load_kn));
+    let choice = next.structure.foundation_choice.as_ref();
+    let mut answer = json!({
+        "columns": next.structure.columns.len(),
+        "beams": next.structure.beams.len(),
+        "slabs": next.structure.slabs.len(),
+        "kept": report.kept,
+        "made": report.made,
+        "gone": report.gone,
+        "country": {"code": place.code, "by": place.by},
+    });
+    if !place.known && piles.is_none() {
+        // Nobody knows what is sold there: the sizes are common ones.
+        answer["country"]["note"] = json!(crate::call::reason_text("struct-common-piles"));
+    } else if place.by == FoundBy::Language {
+        let code = place.code.clone().unwrap_or_default().to_uppercase();
+        let note = crate::call::reason_text("struct-country-language").replace("{code}", &code);
+        answer["country"]["note"] = json!(note);
+    }
+    if had_loads {
+        answer["loads_removed"] = json!(true);
+    }
+    match choice {
+        Some(c) => {
+            answer["foundation"] = json!({
+                "kind": c.kind,
+                "rule": c.rule,
+                "reason": c.reason,
+                "caps": count(FootingKind::PileCap),
+                "grade_beams": count(FootingKind::GradeBeam),
+                "piles": next.structure.piles.len(),
+                "pile": report.pile,
+                "zones": report.zones,
+                "heaviest": heaviest,
+            });
+        }
+        None => answer["geology_missing"] = json!(true),
+    }
+    if let Some(page) = report.shallow_page {
+        // The program knows only piles: the user hears what the report says.
+        let note = crate::call::reason_text("struct-shallow-advised");
+        answer["foundation"]["note"] = json!(note.replace("{page}", &page.to_string()));
+    }
+    if !report.far.is_empty() {
+        answer["borehole_far"] = json!(report.far);
+    }
+    *model = next;
+    Ok(answer)
+}
+
+/// The operations of the structure.
+pub fn ops() -> Vec<OpDef> {
+    vec![OpDef {
+        name: OP,
+        effect: EffectRule::ByState {
+            low: Effect::Additive,
+            high: Effect::Destructive,
+            raised: has_frame,
+        },
+        llm: LlmUse::None,
+        agent: true,
+        phase: 4,
+        kind: Kind::Write(struct_derive),
+        args: parse_args::<StructDeriveArgs>,
+        schema: schema_of::<StructDeriveArgs>,
+        prepare: Some(prepare),
+    }]
+}

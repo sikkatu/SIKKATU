@@ -1,0 +1,7 @@
+{
+  "what": "soft ground at every depth the report knows: no pile holds anything",
+  "catalog": {"lengths_mm": [6000, 9000, 12000], "max_length_mm": 12000},
+  "q_allow_kN": {"6000": 0, "9000": 0, "12000": 0},
+  "load_kN": 150,
+  "expected": {"error": "pile-no-capacity"}
+}

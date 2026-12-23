@@ -818,7 +818,7 @@ fn every_call_code_has_mapping() {
         let giver = GIVERS.iter().find(|g| g.0 == name).map(|g| g.1);
         let required = match giver {
             Some(op) => reg.get(op).is_some(),
-            _ => phase <= reg.ops().iter().map(|o| o.phase).max().unwrap(),
+            _ => phase <= PHASE,
         };
         if required {
             assert!(seen.contains(name), "no call here gives {name}");

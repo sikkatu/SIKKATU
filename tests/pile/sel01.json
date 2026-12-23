@@ -1,0 +1,7 @@
+{
+  "what": "one pile of the middle length: 8 m, against two of 6 m",
+  "catalog": {"lengths_mm": [6000, 8000, 10000], "max_length_mm": 10000},
+  "q_allow_kN": {"6000": 180, "8000": 260, "10000": 340},
+  "load_kN": 240,
+  "expected": {"length_mm": 8000, "n": 1}
+}

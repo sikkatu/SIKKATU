@@ -1,0 +1,5 @@
+[
+  {"op": "replace", "path": "/geology/boreholes/0/x_mm", "value": 61500},
+  {"op": "replace", "path": "/geology/boreholes/1/x_mm", "value": 74000},
+  {"op": "replace", "path": "/geology/boreholes/2/x_mm", "value": 67800}
+]

@@ -1,0 +1,3 @@
+[
+  {"op": "replace", "path": "/struct/columns/0/bottom_z_mm", "value": -300}
+]
