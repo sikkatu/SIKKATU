@@ -4,8 +4,8 @@ Hosted Compute Agent
 Version: 20261207.648
 Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
 Build Date: 2026-12-07T12:11:09Z
-Worker ID: {f8aa343f-f885-4697-80fd-3387e8a53fb6}
-Region: southcentralus
+Worker ID: {d7e57830-6948-4210-93a4-35793204a3e4}
+Region: eastus2
 Cloud: Azure
 ##[endgroup]
 ##[group]Operating System
@@ -28,10 +28,10 @@ Cache mode: write
 Prepare workflow directory
 Prepare all required actions
 Getting action download info
-Download action repository 'actions/checkout@11d5960a326750d5838078e36cf38b85af677262' (SHA:11d5960a326750d5838078e36cf38b85af677262)
-Download action repository 'actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093' (SHA:d3f86a106a0bac45b974a628896c90dbdf5c8093)
+Download action repository 'actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd' (SHA:93cb6efe18208431cddfb8368fd83d5badbf9bfd)
+Download action repository 'actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131' (SHA:37930b1c2abaa49bbe596cd826c3c89aef350131)
 Complete job name: release
-##[group]Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+##[group]Run actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
 with:
   sparse-checkout: third_party
   repository: sikkatu/SIKKATU
@@ -47,7 +47,6 @@ with:
   lfs: false
   submodules: false
   set-safe-directory: true
-  allow-unsafe-pr-checkout: false
 env:
   CARGO_TERM_COLOR: always
   GH_TOKEN: ***
@@ -58,7 +57,7 @@ Working directory is '/home/runner/work/SIKKATU/SIKKATU'
 [command]/usr/bin/git version
 git version 2.56.1
 ##[endgroup]
-Temporarily overriding HOME='/home/runner/work/_temp/131d1aa7-74be-4889-aa60-04bf0eff5885' before making global git config changes
+Temporarily overriding HOME='/home/runner/work/_temp/058b0e9a-a850-46a9-8c13-0c396ed82684' before making global git config changes
 Adding repository directory to the temporary git global config as a safe directory
 [command]/usr/bin/git config --global --add safe.directory /home/runner/work/SIKKATU/SIKKATU
 Deleting the contents of '/home/runner/work/SIKKATU/SIKKATU'
@@ -93,9 +92,9 @@ Initialized empty Git repository in /home/runner/work/SIKKATU/SIKKATU/.git/
 [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
 ##[endgroup]
 ##[group]Fetching the repository
-[command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --filter=blob:none --depth=1 origin +e0d383c2fa7f36617725d993d8dbaeb2dbd2e37b:refs/remotes/origin/main
+[command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --filter=blob:none --depth=1 origin +c3e363197094e7c4a15a0644dfee2d297d6cd873:refs/remotes/origin/main
 From https://github.com/sikkatu/SIKKATU
- * [new ref]         e0d383c2fa7f36617725d993d8dbaeb2dbd2e37b -> origin/main
+ * [new ref]         c3e363197094e7c4a15a0644dfee2d297d6cd873 -> origin/main
 ##[endgroup]
 ##[group]Determining the checkout info
 ##[endgroup]
@@ -108,7 +107,7 @@ Switched to a new branch 'main'
 branch 'main' set up to track 'origin/main'.
 ##[endgroup]
 [command]/usr/bin/git log -1 --format=%H
-e0d383c2fa7f36617725d993d8dbaeb2dbd2e37b
+c3e363197094e7c4a15a0644dfee2d297d6cd873
 ##[group]Run rev=$(tr -d '[:space:]' < third_party/suanpan.rev)
 rev=$(tr -d '[:space:]' < third_party/suanpan.rev)
 short=${rev:0:7}
@@ -131,7 +130,7 @@ env:
 Post job cleanup.
 [command]/usr/bin/git version
 git version 2.56.1
-Temporarily overriding HOME='/home/runner/work/_temp/13c3bd39-04df-452f-bb70-aa4f50737129' before making global git config changes
+Temporarily overriding HOME='/home/runner/work/_temp/1e47d31d-4bb1-4211-a4ad-d0773e7e6b00' before making global git config changes
 Adding repository directory to the temporary git global config as a safe directory
 [command]/usr/bin/git config --global --add safe.directory /home/runner/work/SIKKATU/SIKKATU
 [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
@@ -143,4 +142,3 @@ http.https://github.com/.extraheader
 [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
 [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
 Cleaning up orphan processes
-##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@11d5960a326750d5838078e36cf38b85af677262. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

@@ -4,8 +4,8 @@ Hosted Compute Agent
 Version: 20261207.648
 Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
 Build Date: 2026-12-07T12:11:09Z
-Worker ID: {a1be37e5-eb01-462e-bd34-44742885b25d}
-Region: northcentralus
+Worker ID: {1bdb1fa4-8db2-4752-b06c-9ef8ec97ba7c}
+Region: eastus2
 Cloud: Azure
 ##[endgroup]
 ##[group]Operating System
@@ -28,10 +28,10 @@ Cache mode: write
 Prepare workflow directory
 Prepare all required actions
 Getting action download info
-Download action repository 'actions/checkout@11d5960a326750d5838078e36cf38b85af677262' (SHA:11d5960a326750d5838078e36cf38b85af677262)
-Download action repository 'actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02' (SHA:ea165f8d65b6e75b540449e92b4886f43607fa02)
+Download action repository 'actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd' (SHA:93cb6efe18208431cddfb8368fd83d5badbf9bfd)
+Download action repository 'actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f' (SHA:b7c566a772e6b6bfb58ed0dc250532a479d7789f)
 Complete job name: build (ubuntu-24.04-arm, arm64)
-##[group]Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+##[group]Run actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
 with:
   repository: sikkatu/SIKKATU
   token: ***
@@ -46,7 +46,6 @@ with:
   lfs: false
   submodules: false
   set-safe-directory: true
-  allow-unsafe-pr-checkout: false
 env:
   CARGO_TERM_COLOR: always
 ##[endgroup]
@@ -56,7 +55,7 @@ Working directory is '/home/runner/work/SIKKATU/SIKKATU'
 [command]/usr/bin/git version
 git version 2.56.1
 ##[endgroup]
-Temporarily overriding HOME='/home/runner/work/_temp/7c64d4fc-3ef9-4b04-b76c-21150b7df7ec' before making global git config changes
+Temporarily overriding HOME='/home/runner/work/_temp/efec9f74-5667-4f37-a23b-cb222c7ff80d' before making global git config changes
 Adding repository directory to the temporary git global config as a safe directory
 [command]/usr/bin/git config --global --add safe.directory /home/runner/work/SIKKATU/SIKKATU
 Deleting the contents of '/home/runner/work/SIKKATU/SIKKATU'
@@ -91,9 +90,9 @@ Initialized empty Git repository in /home/runner/work/SIKKATU/SIKKATU/.git/
 [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
 ##[endgroup]
 ##[group]Fetching the repository
-[command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +e0d383c2fa7f36617725d993d8dbaeb2dbd2e37b:refs/remotes/origin/main
+[command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +c3e363197094e7c4a15a0644dfee2d297d6cd873:refs/remotes/origin/main
 From https://github.com/sikkatu/SIKKATU
- * [new ref]         e0d383c2fa7f36617725d993d8dbaeb2dbd2e37b -> origin/main
+ * [new ref]         c3e363197094e7c4a15a0644dfee2d297d6cd873 -> origin/main
 ##[endgroup]
 ##[group]Determining the checkout info
 ##[endgroup]
@@ -105,7 +104,7 @@ Switched to a new branch 'main'
 branch 'main' set up to track 'origin/main'.
 ##[endgroup]
 [command]/usr/bin/git log -1 --format=%H
-e0d383c2fa7f36617725d993d8dbaeb2dbd2e37b
+c3e363197094e7c4a15a0644dfee2d297d6cd873
 ##[group]Run rev=$(tr -d '[:space:]' < third_party/suanpan.rev)
 rev=$(tr -d '[:space:]' < third_party/suanpan.rev)
 test "${#rev}" = 40
@@ -213,15 +212,15 @@ suanPan is an open source FEM framework.
 - ldd of the bare binary: 1 not found
 
 ```
-	linux-vdso.so.1 (0x0000ff866598b000)
+	linux-vdso.so.1 (0x0000ffd20a69a000)
 	libtbb.so.12 => not found
-	libgomp.so.1 => /lib/aarch64-linux-gnu/libgomp.so.1 (0x0000ff8662df0000)
-	libgfortran.so.5 => /lib/aarch64-linux-gnu/libgfortran.so.5 (0x0000ff8662c40000)
-	libstdc++.so.6 => /lib/aarch64-linux-gnu/libstdc++.so.6 (0x0000ff86629b0000)
-	libm.so.6 => /lib/aarch64-linux-gnu/libm.so.6 (0x0000ff8662900000)
-	libgcc_s.so.1 => /lib/aarch64-linux-gnu/libgcc_s.so.1 (0x0000ff86628c0000)
-	libc.so.6 => /lib/aarch64-linux-gnu/libc.so.6 (0x0000ff8662700000)
-	/lib/ld-linux-aarch64.so.1 (0x0000ff8665940000)
+	libgomp.so.1 => /lib/aarch64-linux-gnu/libgomp.so.1 (0x0000ffd207b00000)
+	libgfortran.so.5 => /lib/aarch64-linux-gnu/libgfortran.so.5 (0x0000ffd207950000)
+	libstdc++.so.6 => /lib/aarch64-linux-gnu/libstdc++.so.6 (0x0000ffd2076c0000)
+	libm.so.6 => /lib/aarch64-linux-gnu/libm.so.6 (0x0000ffd207610000)
+	libgcc_s.so.1 => /lib/aarch64-linux-gnu/libgcc_s.so.1 (0x0000ffd2075d0000)
+	libc.so.6 => /lib/aarch64-linux-gnu/libc.so.6 (0x0000ffd207410000)
+	/lib/ld-linux-aarch64.so.1 (0x0000ffd20a650000)
 ```
 
 ### 01880e6: `/home/runner/work/_temp/suanPan-01880e6-linux-arm64`
@@ -258,15 +257,15 @@ suanPan is an open source FEM framework.
 - ldd of the bare binary: 0 not found
 
 ```
-	linux-vdso.so.1 (0x0000ff774ed8f000)
-	libtbb.so.12 => /home/runner/work/_temp/suanPan-01880e6-linux-arm64/libtbb.so.12 (0x0000ff774c160000)
-	libgomp.so.1 => /home/runner/work/_temp/suanPan-01880e6-linux-arm64/libgomp.so.1 (0x0000ff774c0d0000)
-	libgfortran.so.5 => /home/runner/work/_temp/suanPan-01880e6-linux-arm64/libgfortran.so.5 (0x0000ff774bf10000)
-	libstdc++.so.6 => /home/runner/work/_temp/suanPan-01880e6-linux-arm64/libstdc++.so.6 (0x0000ff774bc20000)
-	libm.so.6 => /lib/aarch64-linux-gnu/libm.so.6 (0x0000ff774bb70000)
-	libgcc_s.so.1 => /home/runner/work/_temp/suanPan-01880e6-linux-arm64/libgcc_s.so.1 (0x0000ff774bb20000)
-	libc.so.6 => /lib/aarch64-linux-gnu/libc.so.6 (0x0000ff774b960000)
-	/lib/ld-linux-aarch64.so.1 (0x0000ff774ed40000)
+	linux-vdso.so.1 (0x0000ff8df845c000)
+	libtbb.so.12 => /home/runner/work/_temp/suanPan-01880e6-linux-arm64/libtbb.so.12 (0x0000ff8df5830000)
+	libgomp.so.1 => /home/runner/work/_temp/suanPan-01880e6-linux-arm64/libgomp.so.1 (0x0000ff8df57a0000)
+	libgfortran.so.5 => /home/runner/work/_temp/suanPan-01880e6-linux-arm64/libgfortran.so.5 (0x0000ff8df55e0000)
+	libstdc++.so.6 => /home/runner/work/_temp/suanPan-01880e6-linux-arm64/libstdc++.so.6 (0x0000ff8df52f0000)
+	libm.so.6 => /lib/aarch64-linux-gnu/libm.so.6 (0x0000ff8df5240000)
+	libgcc_s.so.1 => /home/runner/work/_temp/suanPan-01880e6-linux-arm64/libgcc_s.so.1 (0x0000ff8df51f0000)
+	libc.so.6 => /lib/aarch64-linux-gnu/libc.so.6 (0x0000ff8df5030000)
+	/lib/ld-linux-aarch64.so.1 (0x0000ff8df8410000)
 ```
 
 == probe
@@ -275,42 +274,42 @@ Probe built without `--features metno` (no libhdf5 here): HDF5 read by hdf5-pure
     Updating crates.io index
  Downloading crates ...
   Downloaded byteorder v1.5.1
-  Downloaded cfg-if v1.0.5
   Downloaded adler2 v2.0.1
-  Downloaded flate2 v1.1.11
-  Downloaded simd-adler32 v0.3.10
   Downloaded crc32fast v1.5.6
   Downloaded miniz_oxide v0.9.1
+  Downloaded simd-adler32 v0.3.10
+  Downloaded cfg-if v1.0.5
+  Downloaded hdf5-pure-format v0.48.0
+  Downloaded flate2 v1.1.11
+  Downloaded hdf5-pure-filter v0.48.0
   Downloaded hdf5-pure-core v0.48.0
   Downloaded hdf5-pure-space v0.48.0
-  Downloaded hdf5-pure-filter v0.48.0
-  Downloaded hdf5-pure-format v0.48.0
   Downloaded hdf5-pure v0.48.0
    Compiling crc32fast v1.5.6
-   Compiling simd-adler32 v0.3.10
-   Compiling adler2 v2.0.1
    Compiling cfg-if v1.0.5
    Compiling hdf5-pure-core v0.48.0
-   Compiling byteorder v1.5.1
+   Compiling simd-adler32 v0.3.10
+   Compiling adler2 v2.0.1
    Compiling miniz_oxide v0.9.1
-   Compiling hdf5-pure-format v0.48.0
+   Compiling byteorder v1.5.1
    Compiling flate2 v1.1.11
+   Compiling hdf5-pure-format v0.48.0
    Compiling hdf5-pure-filter v0.48.0
    Compiling hdf5-pure-space v0.48.0
    Compiling hdf5-pure v0.48.0
    Compiling s-suanpan-probe v0.1.0 (/home/runner/work/SIKKATU/SIKKATU/spikes/suanpan)
-    Finished `release` profile [optimized] target(s) in 32.78s
+    Finished `release` profile [optimized] target(s) in 32.62s
 # suanPan `4.3`: `/home/runner/.cache/sikkatu/suanpan/4.3-aarch64/suanPan.sh`
 
 ## 2. ref-01 and ref-02 against hand formulas (plus ref-05)
 
-- `ref-01`: exit 0, 0.33 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
-- `ref-01-log`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
-- `ref-01-np`: exit 0, 0.33 s
+- `ref-01`: exit 0, 0.31 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
+- `ref-01-log`: exit 0, 0.31 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
+- `ref-01-np`: exit 0, 0.32 s
 - `ref-02-log`: exit 0, 0.32 s
-- `ref-02-np`: exit 0, 0.32 s
+- `ref-02-np`: exit 0, 0.33 s
 - `ref-02`: exit 0, 0.33 s
-- `ref-02-n4`: exit 0, 0.33 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
+- `ref-02-n4`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
 - `ref-02-cons`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
 - `ref-05`: exit 0, 0.32 s
 
@@ -355,15 +354,15 @@ Each load at the tip node, + and -. `S` at x = 0 (first point of element 1) divi
 
 - `sign-+Fx`: exit 0, 0.33 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
 - `sign--Fx`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
-- `sign-+Fy`: exit 0, 0.34 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
+- `sign-+Fy`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
 - `sign--Fy`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
-- `sign-+Fz`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
-- `sign--Fz`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
-- `sign-+Mx`: exit 0, 0.33 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
-- `sign--Mx`: exit 0, 0.31 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
-- `sign-+My`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
-- `sign--My`: exit 0, 0.34 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
-- `sign-+Mz`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
+- `sign-+Fz`: exit 0, 0.31 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
+- `sign--Fz`: exit 0, 0.34 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
+- `sign-+Mx`: exit 0, 0.31 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
+- `sign--Mx`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
+- `sign-+My`: exit 0, 0.31 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
+- `sign--My`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
+- `sign-+Mz`: exit 0, 0.31 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
 - `sign--Mz`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
 
 | load at the tip | S at x = 0: S[0], S[1], S[2] | RF of node 1 (U1..UR3) | U of node 5 (U1..UR3) |
@@ -398,18 +397,18 @@ Each load at the tip node, + and -. `S` at x = 0 (first point of element 1) divi
 Axes: cantilevers of section B, 10 kN at the tip, against beam theory in the member's own local axes; relative error of the tip displacement and of the tip rotation (vectors). Symmetric: the B3DL direction matrix is symmetric for that member and vector.
 
 - `axes-pXv001sFz`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
-- `axes-pXv010nFz`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
-- `axes-pYv00m1sFz`: exit 0, 0.33 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
+- `axes-pXv010nFz`: exit 0, 0.31 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
+- `axes-pYv00m1sFz`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
 - `axes-pYv001nFz`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
 - `axes-pZv100sFx`: exit 0, 0.33 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
-- `axes-pZv100sFz`: exit 0, 0.34 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
-- `axes-pZv010nFy`: exit 0, 0.34 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
+- `axes-pZv100sFz`: exit 0, 0.33 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
+- `axes-pZv010nFy`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
 - `axes-pZv010nFz`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
-- `axes-122v21m2sFz`: exit 0, 0.33 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
+- `axes-122v21m2sFz`: exit 0, 0.31 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
 - `axes-122v001nFz`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
-- `ref-05-xz`: exit 0, 0.33 s
-- `frame-yz-sym`: exit 0, 0.32 s
-- `frame-yz-nonsym`: exit 0, 0.32 s
+- `ref-05-xz`: exit 0, 0.32 s
+- `frame-yz-sym`: exit 0, 0.33 s
+- `frame-yz-nonsym`: exit 0, 0.34 s
 
 | check | suanPan | hand | deviation | allowed | result |
 | --- | --- | --- | --- | --- | --- |
@@ -449,7 +448,7 @@ Axes: cantilevers of section B, 10 kN at the tip, against beam theory in the mem
 ## 4. Springs: Joint, Spring01, Spring02
 
 - `springs-joint`: exit 0, 0.32 s
-- `ref-06`: exit 0, 0.33 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
+- `ref-06`: exit 0, 0.31 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
 
 | check | suanPan | hand | deviation | allowed | result |
 | --- | --- | --- | --- | --- | --- |
@@ -469,12 +468,12 @@ Axes: cantilevers of section B, 10 kN at the tip, against beam theory in the mem
 
 Spring01 and Spring02 along X between node 1 (fixed) and node 2, k = 1000, 1000 N on node 2:
 
-- `spring01-x`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
+- `spring01-x`: exit 0, 0.31 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
 - `spring01-y`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead. / [ERROR] BandMat.hpp:153 ~> Error code 1 received, the matrix is probably singular. / [ERROR] Newton.cpp:101 ~> Error code 1 received.`
-- `spring01-z`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
-- `spring02-x`: exit 0, 0.33 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
+- `spring01-z`: exit 0, 0.33 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
+- `spring02-x`: exit 0, 0.31 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
 - `spring02-y`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead. / [ERROR] BandMat.hpp:153 ~> Error code 1 received, the matrix is probably singular. / [ERROR] Newton.cpp:101 ~> Error code 1 received.`
-- `spring02-z`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
+- `spring02-z`: exit 0, 0.31 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
 
 | element | load along | exit | U of node 2 | log |
 | --- | --- | --- | --- | --- |
@@ -487,9 +486,9 @@ Spring01 and Spring02 along X between node 1 (fixed) and node 2, k = 1000, 1000 
 
 ## 5. Rigid link of a separate pile cap (ref-09: mpc; ref-09-stiff: stiff B31) and a B31 column on an S4 raft
 
-- `ref-09`: exit 0, 0.34 s
-- `ref-09-stiff`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
-- `raft-column`: exit 0, 0.33 s
+- `ref-09`: exit 0, 0.32 s
+- `ref-09-stiff`: exit 0, 0.33 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
+- `raft-column`: exit 0, 0.32 s
 
 Spring forces (|Fz|, N), Joint 401/404 at x = -1500, 402/403 at x = +1500: 401: 108333; 402: 141667; 403: 141667; 404: 108333
 
@@ -506,10 +505,10 @@ Spring forces (|Fz|, N), Joint 401/404 at x = -1500, 402/403 at x = +1500: 401: 
 | ref-09 horizontal force of pile 13, N | 19999.9 | 20000.0 | -0.000% | 0.500% | pass |
 | ref-09 axial force of pile 14 (y = -750), N | 133333 | 133333 | -0.001% | 0.500% | pass |
 | ref-09 horizontal force of pile 14, N | 19999.9 | 20000.0 | -0.000% | 0.500% | pass |
-| ref-09 pile 11: \|u - (u_node + theta x r)\|, mm | 5.63447e-9 | 0 | +0.000% | 0.000% | pass |
-| ref-09 pile 12: \|u - (u_node + theta x r)\|, mm | 1.80996e-9 | 0 | +0.000% | 0.000% | pass |
-| ref-09 pile 13: \|u - (u_node + theta x r)\|, mm | 3.66753e-9 | 0 | +0.000% | 0.000% | pass |
-| ref-09 pile 14: \|u - (u_node + theta x r)\|, mm | 3.00657e-9 | 0 | +0.000% | 0.000% | pass |
+| ref-09 pile 11: \|u - (u_node + theta x r)\|, mm | 4.15761e-9 | 0 | +0.000% | 0.000% | pass |
+| ref-09 pile 12: \|u - (u_node + theta x r)\|, mm | 4.44219e-9 | 0 | +0.000% | 0.000% | pass |
+| ref-09 pile 13: \|u - (u_node + theta x r)\|, mm | 2.56604e-9 | 0 | +0.000% | 0.000% | pass |
+| ref-09 pile 14: \|u - (u_node + theta x r)\|, mm | 1.62068e-9 | 0 | +0.000% | 0.000% | pass |
 | ref-09-stiff settlement of the node, mm (-U3) | 2.00012 | 2.00000 | +0.006% | 0.500% | pass |
 | ref-09-stiff \|rotation\| of the node, rad (UR1) | 8.88944e-4 | 8.88889e-4 | +0.006% | 0.500% | pass |
 | ref-09-stiff node displacement along X, mm (U1) | 1.00001 | 1.00000 | +0.001% | 0.500% | pass |
@@ -534,20 +533,20 @@ Spring forces (|Fz|, N), Joint 401/404 at x = -1500, 402/403 at x = +1500: 401: 
 Readers: hdf5-pure 0.48.0.
 
 - 4.3: the `Modal` and `ModalForce` recorder lines are left out of the models
-- `ref-11`: exit 0, 0.32 s
+- `ref-11`: exit 0, 0.31 s
   - `ref-11`: no `R1-Modal.h5`
   - `ref-11`: no `R2-ModalForce.h5`
-- `ref-12`: exit 139, 4.98 s
+- `ref-12`: exit 139, 4.23 s
   - `ref-12`: no `R1-Modal.h5`
   - `ref-12`: no `R2-ModalForce.h5`
   - `ref-12`: no `Eigenvalue.h5`
-- `ref-12-truss`: exit 0, 0.41 s
+- `ref-12-truss`: exit 0, 0.40 s
   - `ref-12-truss`: no `R1-Modal.h5`
   - `ref-12-truss`: no `R2-ModalForce.h5`
 - `ref-12-single`: exit 0, 0.32 s
   - `ref-12-single`: no `R1-Modal.h5`
   - `ref-12-single`: no `R2-ModalForce.h5`
-- `ref-09-stiff-modal`: exit 0, 0.36 s
+- `ref-09-stiff-modal`: exit 0, 0.33 s
   - `ref-09-stiff-modal`: no `R1-Modal.h5`
   - `ref-09-stiff-modal`: no `R2-ModalForce.h5`
 
@@ -568,15 +567,15 @@ Readers: hdf5-pure 0.48.0.
 
 ## 8. Repeatability: the same model twice, recorder files compared byte by byte
 
-- `repeat-ref-02-m0-a`: exit 0, 0.33 s
-- `repeat-ref-02-m0-b`: exit 0, 0.33 s
+- `repeat-ref-02-m0-a`: exit 0, 0.32 s
+- `repeat-ref-02-m0-b`: exit 0, 0.32 s
 - `repeat-ref-02-m1-a`: exit 0, 0.47 s
-- `repeat-ref-02-m1-b`: exit 0, 0.48 s
+- `repeat-ref-02-m1-b`: exit 0, 0.47 s
 - `repeat-ref-02-m2-a`: exit 0, 0.47 s
-- `repeat-ref-02-m2-b`: exit 0, 0.47 s
-- `repeat-ref-02-m3-a`: exit 0, 0.49 s
-- `repeat-ref-02-m3-b`: exit 0, 0.48 s
-- `repeat-ref-05-m0-a`: exit 0, 0.33 s
+- `repeat-ref-02-m2-b`: exit 0, 0.49 s
+- `repeat-ref-02-m3-a`: exit 0, 0.48 s
+- `repeat-ref-02-m3-b`: exit 0, 0.47 s
+- `repeat-ref-05-m0-a`: exit 0, 0.32 s
 - `repeat-ref-05-m0-b`: exit 0, 0.32 s
 - `repeat-ref-05-m1-a`: exit 0, 0.47 s
 - `repeat-ref-05-m1-b`: exit 0, 0.47 s
@@ -585,28 +584,28 @@ Readers: hdf5-pure 0.48.0.
 - `repeat-ref-05-m3-a`: exit 0, 0.47 s
 - `repeat-ref-05-m3-b`: exit 0, 0.47 s
 - `repeat-raft-column-m0-a`: exit 0, 0.33 s
-- `repeat-raft-column-m0-b`: exit 0, 0.33 s
-- `repeat-raft-column-m1-a`: exit 0, 0.48 s
-- `repeat-raft-column-m1-b`: exit 0, 0.48 s
-- `repeat-raft-column-m2-a`: exit 0, 0.48 s
+- `repeat-raft-column-m0-b`: exit 0, 0.32 s
+- `repeat-raft-column-m1-a`: exit 0, 0.47 s
+- `repeat-raft-column-m1-b`: exit 0, 0.47 s
+- `repeat-raft-column-m2-a`: exit 0, 0.47 s
 - `repeat-raft-column-m2-b`: exit 0, 0.48 s
 - `repeat-raft-column-m3-a`: exit 0, 0.48 s
 - `repeat-raft-column-m3-b`: exit 0, 0.48 s
 
 | model | mode | two runs identical | first differing file | time 1, s | time 2, s | same as default |
 | --- | --- | --- | --- | --- | --- | --- |
-| ref-02 | default | yes | - | 0.327 | 0.328 | - |
-| ref-02 | OMP/OPENBLAS/MKL_NUM_THREADS=1 | yes | - | 0.473 | 0.475 | yes |
-| ref-02 | same + set num_threads 1 | yes | - | 0.473 | 0.472 | yes |
-| ref-02 | same + taskset -c 0 | yes | - | 0.493 | 0.477 | yes |
-| ref-05 | default | yes | - | 0.329 | 0.321 | - |
-| ref-05 | OMP/OPENBLAS/MKL_NUM_THREADS=1 | yes | - | 0.472 | 0.474 | yes |
-| ref-05 | same + set num_threads 1 | yes | - | 0.473 | 0.472 | yes |
-| ref-05 | same + taskset -c 0 | yes | - | 0.474 | 0.474 | yes |
-| raft-column | default | yes | - | 0.328 | 0.327 | - |
-| raft-column | OMP/OPENBLAS/MKL_NUM_THREADS=1 | yes | - | 0.478 | 0.478 | yes |
-| raft-column | same + set num_threads 1 | yes | - | 0.477 | 0.478 | yes |
-| raft-column | same + taskset -c 0 | yes | - | 0.482 | 0.483 | yes |
+| ref-02 | default | yes | - | 0.319 | 0.320 | - |
+| ref-02 | OMP/OPENBLAS/MKL_NUM_THREADS=1 | yes | - | 0.471 | 0.469 | yes |
+| ref-02 | same + set num_threads 1 | yes | - | 0.471 | 0.488 | yes |
+| ref-02 | same + taskset -c 0 | yes | - | 0.481 | 0.469 | yes |
+| ref-05 | default | yes | - | 0.322 | 0.320 | - |
+| ref-05 | OMP/OPENBLAS/MKL_NUM_THREADS=1 | yes | - | 0.470 | 0.471 | yes |
+| ref-05 | same + set num_threads 1 | yes | - | 0.471 | 0.469 | yes |
+| ref-05 | same + taskset -c 0 | yes | - | 0.467 | 0.469 | yes |
+| raft-column | default | yes | - | 0.328 | 0.320 | - |
+| raft-column | OMP/OPENBLAS/MKL_NUM_THREADS=1 | yes | - | 0.473 | 0.475 | yes |
+| raft-column | same + set num_threads 1 | yes | - | 0.474 | 0.477 | yes |
+| raft-column | same + taskset -c 0 | yes | - | 0.481 | 0.476 | yes |
 
 | check | suanPan | hand | deviation | allowed | result |
 | --- | --- | --- | --- | --- | --- |
@@ -618,10 +617,10 @@ Readers: hdf5-pure 0.48.0.
 Cantilevers of section B: 10 kN and a torque of 1 kN*m at the tip. `BEAMS` of the first element: N; Mz at its two ends; My at both; torsion at both; the last two (warping) are not compared.
 
 - `os-pXv001sFz`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
-- `os-pYv00m1sFz`: exit 0, 0.33 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
+- `os-pYv00m1sFz`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
 - `os-pZv100sFx`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
 - `os-pZv100sFz`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
-- `os-122v21m2sFz`: exit 0, 0.32 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
+- `os-122v21m2sFz`: exit 0, 0.35 s; log: `[WARNING] BandMat.hpp:62 ~> The storage requirement for the banded matrix is larger than that of a full matrix, consider using a full/sparse matrix instead.`
 
 | check | suanPan | hand | deviation | allowed | result |
 | --- | --- | --- | --- | --- | --- |
@@ -644,7 +643,7 @@ Cantilevers of section B: 10 kN and a torque of 1 kN*m at the tip. `BEAMS` of th
 Grid: a cross beam on the middle of a main beam, 100 kN where they meet. The torsion of the main beam is what bends the end of the cross beam. All bars of a node share the warping freedom, so the two elements at the joint twist less easily: by 1/72 of the half of the main beam in 8 elements.
 
 - `os-grid`: exit 0, 0.32 s
-- `b31-grid`: exit 0, 0.32 s
+- `b31-grid`: exit 0, 0.33 s
 
 | check | suanPan | hand | deviation | allowed | result |
 | --- | --- | --- | --- | --- | --- |
@@ -658,9 +657,9 @@ Grid: a cross beam on the middle of a main beam, 100 kN where they meet. The tor
 
 A whole house (`models/house.sp`): 1134 nodes, 523 bars, 850 plates, 57 piles. The numbers of suanPan stand against the same formulas written again apart from it (the largest difference of a kind over its largest number) and against a separate calculation with other plates and bars.
 
-- `house`: exit 0, 1.04 s
-- `house-b31`: exit 0, 1.03 s
-- `house-modal`: exit 0, 3.40 s
+- `house`: exit 0, 1.03 s
+- `house-b31`: exit 0, 1.02 s
+- `house-modal`: exit 0, 3.34 s
 
 | check | suanPan | hand | deviation | allowed | result |
 | --- | --- | --- | --- | --- | --- |
@@ -670,15 +669,15 @@ A whole house (`models/house.sp`): 1134 nodes, 523 bars, 850 plates, 57 piles. T
 | house, forces of the piles, N: against the separate calculation | 4.57442e-4 | 0 | +0.046% | 1.000% | pass |
 | house, end forces of the beams and columns, N and N*mm: against the formulas | 1.05893e-8 | 0 | +0.000% | 0.001% | pass |
 | house, end forces of the beams and columns, N and N*mm: against the separate calculation | 0.0268263 | 0 | +2.683% | 3.000% | pass |
-| house, moments of the slabs, N*mm per mm: against the formulas | 0.999792 | 0 | +99.979% | 0.001% | **FAIL** |
-| house, moments of the slabs, N*mm per mm: against the separate calculation | 0.999792 | 0 | +99.979% | 8.000% | differs (finding) |
+| house, moments of the slabs, N*mm per mm: against the formulas | 7.20728e-9 | 0 | +0.000% | 0.001% | pass |
+| house, moments of the slabs, N*mm per mm: against the separate calculation | 0.0625461 | 0 | +6.255% | 8.000% | pass |
 | house: the forces of all piles together, N (the loads) | -5664698 | -5664698 | -0.000% | 0.000% | pass |
 | house-b31, settlements of the slabs, mm: against the formulas | 4.39858e-9 | 0 | +0.000% | 0.001% | pass |
 | house-b31, settlements of the slabs, mm: against the separate calculation | 0.0829163 | 0 | +8.292% | 1.000% | differs (finding) |
 | house-b31, forces of the piles, N: against the formulas | 4.01769e-8 | 0 | +0.000% | 0.001% | pass |
 | house-b31, forces of the piles, N: against the separate calculation | 0.0452046 | 0 | +4.520% | 1.000% | differs (finding) |
-| house-b31, moments of the slabs, N*mm per mm: against the formulas | 1.00444 | 0 | +100.444% | 0.001% | differs (finding) |
-| house-b31, moments of the slabs, N*mm per mm: against the separate calculation | 1.00001 | 0 | +100.001% | 8.000% | differs (finding) |
+| house-b31, moments of the slabs, N*mm per mm: against the formulas | 4.88411e-8 | 0 | +0.000% | 0.001% | pass |
+| house-b31, moments of the slabs, N*mm per mm: against the separate calculation | 0.431370 | 0 | +43.137% | 8.000% | differs (finding) |
 | house, frequency 1, the loads taken as masses, from Eigenvalue.h5, Hz (separate calculation 1.47566) | 1.47593 | 1.47593 | +0.000% | 0.010% | pass |
 | house, frequency 2, the loads taken as masses, from Eigenvalue.h5, Hz (separate calculation 1.49237) | 1.49243 | 1.49243 | +0.000% | 0.010% | pass |
 | house, frequency 3, the loads taken as masses, from Eigenvalue.h5, Hz (separate calculation 1.65003) | 1.64723 | 1.64723 | -0.000% | 0.010% | pass |
@@ -727,64 +726,62 @@ A whole house (`models/house.sp`): 1134 nodes, 523 bars, 850 plates, 57 piles. T
 | axial force of col-8 | -309001 | -309001 | -309074 |
 | axial force of col-12 | -301609 | -301609 | -301761 |
 | axial force of col-9 | -291442 | -291442 | -291527 |
-| over a support, slb-1 along X | 11.9748 | 5262.83 | 5095.18 |
-| in the span, slb-1 along X | -7.74229 | -5336.27 | -5373.78 |
-| over a support, slb-1 along Y | 4.28199 | 5366.33 | 5217.43 |
-| in the span, slb-1 along Y | 16.6012 | -5999.38 | -6028.34 |
-| over a support, slb-2 along X | 11.4679 | 8788.13 | 8752.84 |
-| in the span, slb-2 along X | 2.77743 | -8101.51 | -8113.00 |
-| over a support, slb-2 along Y | 28.0018 | 6190.34 | 5988.53 |
-| in the span, slb-2 along Y | -1.87104 | -8994.07 | -9014.27 |
-| over a support, slb-3 along X | -9.91538 | 4889.41 | 4846.32 |
-| in the span, slb-3 along X | 2.60214 | 263.724 | 337.416 |
-| over a support, slb-3 along Y | -17.9678 | 5658.73 | 5560.78 |
-| in the span, slb-3 along Y | -30.2157 | -3886.26 | -3869.32 |
-| over a support, slb-4 along X | -6.55890 | 5130.23 | 4967.21 |
-| in the span, slb-4 along X | -7.34164 | -6900.60 | -6929.12 |
-| over a support, slb-4 along Y | -27.6561 | 6043.99 | 5887.58 |
-| in the span, slb-4 along Y | 5.54355 | -6599.46 | -6638.73 |
-| over a support, slb-5 along X | 112.741 | 6981.58 | 6675.30 |
-| in the span, slb-5 along X | 9.06925 | -5201.08 | -5175.39 |
-| over a support, slb-5 along Y | 20.3003 | 7580.74 | 7741.25 |
-| in the span, slb-5 along Y | -19.9875 | -4699.92 | -4587.33 |
-| over a support, slb-6 along X | -78.1778 | 5910.89 | 5882.25 |
-| in the span, slb-6 along X | 459.312 | -4299.84 | -4121.39 |
-| over a support, slb-6 along Y | -34.4955 | 8500.89 | 7937.09 |
-| in the span, slb-6 along Y | 63.8443 | -2103.00 | -1694.68 |
-| over a support, slb-7 along X | 20.9630 | 4450.75 | 4423.62 |
-| in the span, slb-7 along X | -14.9471 | 1020.10 | 1067.04 |
-| over a support, slb-7 along Y | 28.6895 | 6840.02 | 6840.06 |
-| in the span, slb-7 along Y | -129.351 | -1463.52 | -1266.09 |
-| over a support, slb-8 along X | 122.122 | 5189.81 | 5140.04 |
-| in the span, slb-8 along X | 8.25851 | -3580.62 | -3566.02 |
-| over a support, slb-8 along Y | -113.046 | 7552.97 | 7572.25 |
-| in the span, slb-8 along Y | 100.788 | -1196.36 | -1109.82 |
-| over a support, slb-9 along X | -34.7485 | 7280.38 | 7083.63 |
-| in the span, slb-9 along X | -9.20237 | -3562.99 | -3532.22 |
-| over a support, slb-9 along Y | -9.85166 | 4287.44 | 4180.18 |
-| in the span, slb-9 along Y | 15.1561 | -2316.22 | -2261.07 |
-| over a support, slb-10 along X | -24.8672 | 5741.48 | 5592.97 |
-| in the span, slb-10 along X | 6.66169 | -3256.95 | -3259.20 |
-| over a support, slb-10 along Y | 16.8975 | 3380.58 | 3315.64 |
-| in the span, slb-10 along Y | 1.13503 | -1586.97 | -1553.88 |
-| over a support, slb-11 along X | -43.6305 | 8574.96 | 8286.21 |
-| in the span, slb-11 along X | -2.02474 | -4698.69 | -4678.01 |
-| over a support, slb-11 along Y | -9.72223 | 3901.09 | 3801.50 |
-| in the span, slb-11 along Y | 0.530398 | -1899.33 | -1888.46 |
-| over a support, slb-12 along X | 20.8159 | 5847.00 | 5709.22 |
-| in the span, slb-12 along X | 2.25866 | -4289.36 | -4296.81 |
-| over a support, slb-12 along Y | 15.2870 | 3188.69 | 3097.21 |
-| in the span, slb-12 along Y | -3.38114 | -3733.98 | -3767.97 |
-| over a support, slb-13 along X | -44.0293 | 8783.55 | 8552.80 |
-| in the span, slb-13 along X | 7.92638 | -5523.71 | -5524.30 |
-| over a support, slb-13 along Y | -12.5579 | 3763.77 | 3655.50 |
-| in the span, slb-13 along Y | -8.59676 | -4579.60 | -4607.47 |
+| over a support, slb-1 along X | 5262.83 | 5262.83 | 5095.18 |
+| in the span, slb-1 along X | -5336.27 | -5336.27 | -5373.78 |
+| over a support, slb-1 along Y | 5366.33 | 5366.33 | 5217.43 |
+| in the span, slb-1 along Y | -5999.38 | -5999.38 | -6028.34 |
+| over a support, slb-2 along X | 8788.13 | 8788.13 | 8752.84 |
+| in the span, slb-2 along X | -8101.51 | -8101.51 | -8113.00 |
+| over a support, slb-2 along Y | 6190.34 | 6190.34 | 5988.53 |
+| in the span, slb-2 along Y | -8994.07 | -8994.07 | -9014.27 |
+| over a support, slb-3 along X | 4889.41 | 4889.41 | 4846.32 |
+| in the span, slb-3 along X | 263.724 | 263.724 | 337.416 |
+| over a support, slb-3 along Y | 5658.73 | 5658.73 | 5560.78 |
+| in the span, slb-3 along Y | -3886.26 | -3886.26 | -3869.32 |
+| over a support, slb-4 along X | 5130.23 | 5130.23 | 4967.21 |
+| in the span, slb-4 along X | -6900.60 | -6900.60 | -6929.12 |
+| over a support, slb-4 along Y | 6043.99 | 6043.99 | 5887.58 |
+| in the span, slb-4 along Y | -6599.46 | -6599.46 | -6638.73 |
+| over a support, slb-5 along X | 6981.58 | 6981.58 | 6675.30 |
+| in the span, slb-5 along X | -5201.08 | -5201.08 | -5175.39 |
+| over a support, slb-5 along Y | 7580.74 | 7580.74 | 7741.25 |
+| in the span, slb-5 along Y | -4699.92 | -4699.92 | -4587.33 |
+| over a support, slb-6 along X | 5910.89 | 5910.89 | 5882.25 |
+| in the span, slb-6 along X | -4299.84 | -4299.84 | -4121.39 |
+| over a support, slb-6 along Y | 8500.89 | 8500.89 | 7937.09 |
+| in the span, slb-6 along Y | -2103.00 | -2103.00 | -1694.68 |
+| over a support, slb-7 along X | 4450.75 | 4450.75 | 4423.62 |
+| in the span, slb-7 along X | 1020.10 | 1020.10 | 1067.04 |
+| over a support, slb-7 along Y | 6840.02 | 6840.02 | 6840.06 |
+| in the span, slb-7 along Y | -1463.52 | -1463.52 | -1266.09 |
+| over a support, slb-8 along X | 5189.81 | 5189.81 | 5140.04 |
+| in the span, slb-8 along X | -3580.62 | -3580.62 | -3566.02 |
+| over a support, slb-8 along Y | 7552.97 | 7552.97 | 7572.25 |
+| in the span, slb-8 along Y | -1196.36 | -1196.36 | -1109.82 |
+| over a support, slb-9 along X | 7280.38 | 7280.38 | 7083.63 |
+| in the span, slb-9 along X | -3562.99 | -3562.99 | -3532.22 |
+| over a support, slb-9 along Y | 4287.44 | 4287.44 | 4180.18 |
+| in the span, slb-9 along Y | -2316.22 | -2316.22 | -2261.07 |
+| over a support, slb-10 along X | 5741.48 | 5741.48 | 5592.97 |
+| in the span, slb-10 along X | -3256.95 | -3256.95 | -3259.20 |
+| over a support, slb-10 along Y | 3380.58 | 3380.58 | 3315.64 |
+| in the span, slb-10 along Y | -1586.97 | -1586.97 | -1553.88 |
+| over a support, slb-11 along X | 8574.96 | 8574.96 | 8286.21 |
+| in the span, slb-11 along X | -4698.69 | -4698.69 | -4678.01 |
+| over a support, slb-11 along Y | 3901.09 | 3901.09 | 3801.50 |
+| in the span, slb-11 along Y | -1899.33 | -1899.33 | -1888.46 |
+| over a support, slb-12 along X | 5847.00 | 5847.00 | 5709.22 |
+| in the span, slb-12 along X | -4289.36 | -4289.36 | -4296.81 |
+| over a support, slb-12 along Y | 3188.69 | 3188.69 | 3097.21 |
+| in the span, slb-12 along Y | -3733.98 | -3733.98 | -3767.97 |
+| over a support, slb-13 along X | 8783.55 | 8783.55 | 8552.80 |
+| in the span, slb-13 along X | -5523.71 | -5523.71 | -5524.30 |
+| over a support, slb-13 along Y | 3763.77 | 3763.77 | 3655.50 |
+| in the span, slb-13 along Y | -4579.60 | -4579.60 | -4607.47 |
 
 ## Acceptance checks
 
-1 acceptance checks fail:
-
-- item 9: house, moments of the slabs, N*mm per mm: against the formulas
+All 135 acceptance checks pass.
 
 # suanPan `01880e6`: `/home/runner/work/_temp/suanPan-01880e6-linux-arm64/suanPan`
 
@@ -992,10 +989,10 @@ Spring forces (|Fz|, N), Joint 401/404 at x = -1500, 402/403 at x = +1500: 401: 
 | ref-09 horizontal force of pile 13, N | 19999.9 | 20000.0 | -0.000% | 0.500% | pass |
 | ref-09 axial force of pile 14 (y = -750), N | 133333 | 133333 | -0.001% | 0.500% | pass |
 | ref-09 horizontal force of pile 14, N | 19999.9 | 20000.0 | -0.000% | 0.500% | pass |
-| ref-09 pile 11: \|u - (u_node + theta x r)\|, mm | 1.01327e-9 | 0 | +0.000% | 0.000% | pass |
-| ref-09 pile 12: \|u - (u_node + theta x r)\|, mm | 1.39023e-9 | 0 | +0.000% | 0.000% | pass |
-| ref-09 pile 13: \|u - (u_node + theta x r)\|, mm | 1.79922e-9 | 0 | +0.000% | 0.000% | pass |
-| ref-09 pile 14: \|u - (u_node + theta x r)\|, mm | 1.25380e-9 | 0 | +0.000% | 0.000% | pass |
+| ref-09 pile 11: \|u - (u_node + theta x r)\|, mm | 2.69083e-9 | 0 | +0.000% | 0.000% | pass |
+| ref-09 pile 12: \|u - (u_node + theta x r)\|, mm | 2.17503e-9 | 0 | +0.000% | 0.000% | pass |
+| ref-09 pile 13: \|u - (u_node + theta x r)\|, mm | 3.47676e-9 | 0 | +0.000% | 0.000% | pass |
+| ref-09 pile 14: \|u - (u_node + theta x r)\|, mm | 2.08314e-9 | 0 | +0.000% | 0.000% | pass |
 | ref-09-stiff settlement of the node, mm (-U3) | 2.00012 | 2.00000 | +0.006% | 0.500% | pass |
 | ref-09-stiff \|rotation\| of the node, rad (UR1) | 8.88944e-4 | 8.88889e-4 | +0.006% | 0.500% | pass |
 | ref-09-stiff node displacement along X, mm (U1) | 1.00001 | 1.00000 | +0.001% | 0.500% | pass |
@@ -1023,7 +1020,7 @@ Readers: hdf5-pure 0.48.0.
   - ref-11 mode 1: 4 element datasets in `Mode 1/Elements`, sizes [12, 12, 12, 12]; 5 node datasets
   - ref-11 mode 2: 4 element datasets in `Mode 2/Elements`, sizes [12, 12, 12, 12]; 5 node datasets
   - ref-11 mode 3: 4 element datasets in `Mode 3/Elements`, sizes [12, 12, 12, 12]; 5 node datasets
-- `ref-12`: exit signal, 1.05 s
+- `ref-12`: exit signal, 0.95 s
   - `ref-12`: no `R1-Modal.h5`
   - `ref-12`: no `R2-ModalForce.h5`
   - `ref-12`: no `Eigenvalue.h5`
@@ -1077,8 +1074,8 @@ Readers: hdf5-pure 0.48.0.
 - `repeat-ref-02-m1-b`: exit 0, 0.01 s
 - `repeat-ref-02-m2-a`: exit 0, 0.01 s
 - `repeat-ref-02-m2-b`: exit 0, 0.01 s
-- `repeat-ref-02-m3-a`: exit 0, 0.02 s
-- `repeat-ref-02-m3-b`: exit 0, 0.02 s
+- `repeat-ref-02-m3-a`: exit 0, 0.01 s
+- `repeat-ref-02-m3-b`: exit 0, 0.01 s
 - `repeat-ref-05-m0-a`: exit 0, 0.01 s
 - `repeat-ref-05-m0-b`: exit 0, 0.01 s
 - `repeat-ref-05-m1-a`: exit 0, 0.01 s
@@ -1090,26 +1087,26 @@ Readers: hdf5-pure 0.48.0.
 - `repeat-raft-column-m0-a`: exit 0, 0.02 s
 - `repeat-raft-column-m0-b`: exit 0, 0.02 s
 - `repeat-raft-column-m1-a`: exit 0, 0.01 s
-- `repeat-raft-column-m1-b`: exit 0, 0.02 s
+- `repeat-raft-column-m1-b`: exit 0, 0.01 s
 - `repeat-raft-column-m2-a`: exit 0, 0.01 s
-- `repeat-raft-column-m2-b`: exit 0, 0.02 s
+- `repeat-raft-column-m2-b`: exit 0, 0.01 s
 - `repeat-raft-column-m3-a`: exit 0, 0.02 s
 - `repeat-raft-column-m3-b`: exit 0, 0.02 s
 
 | model | mode | two runs identical | first differing file | time 1, s | time 2, s | same as default |
 | --- | --- | --- | --- | --- | --- | --- |
 | ref-02 | default | yes | - | 0.013 | 0.013 | - |
-| ref-02 | OMP/OPENBLAS/MKL_NUM_THREADS=1 | yes | - | 0.013 | 0.014 | yes |
-| ref-02 | same + set num_threads 1 | yes | - | 0.013 | 0.014 | yes |
-| ref-02 | same + taskset -c 0 | yes | - | 0.017 | 0.016 | yes |
-| ref-05 | default | yes | - | 0.012 | 0.011 | - |
-| ref-05 | OMP/OPENBLAS/MKL_NUM_THREADS=1 | yes | - | 0.012 | 0.011 | yes |
-| ref-05 | same + set num_threads 1 | yes | - | 0.011 | 0.012 | yes |
-| ref-05 | same + taskset -c 0 | yes | - | 0.014 | 0.014 | yes |
-| raft-column | default | yes | - | 0.017 | 0.017 | - |
-| raft-column | OMP/OPENBLAS/MKL_NUM_THREADS=1 | yes | - | 0.015 | 0.015 | yes |
-| raft-column | same + set num_threads 1 | yes | - | 0.015 | 0.015 | yes |
-| raft-column | same + taskset -c 0 | yes | - | 0.020 | 0.020 | yes |
+| ref-02 | OMP/OPENBLAS/MKL_NUM_THREADS=1 | yes | - | 0.013 | 0.013 | yes |
+| ref-02 | same + set num_threads 1 | yes | - | 0.013 | 0.013 | yes |
+| ref-02 | same + taskset -c 0 | yes | - | 0.015 | 0.015 | yes |
+| ref-05 | default | yes | - | 0.011 | 0.011 | - |
+| ref-05 | OMP/OPENBLAS/MKL_NUM_THREADS=1 | yes | - | 0.010 | 0.011 | yes |
+| ref-05 | same + set num_threads 1 | yes | - | 0.011 | 0.011 | yes |
+| ref-05 | same + taskset -c 0 | yes | - | 0.013 | 0.013 | yes |
+| raft-column | default | yes | - | 0.018 | 0.015 | - |
+| raft-column | OMP/OPENBLAS/MKL_NUM_THREADS=1 | yes | - | 0.014 | 0.014 | yes |
+| raft-column | same + set num_threads 1 | yes | - | 0.014 | 0.014 | yes |
+| raft-column | same + taskset -c 0 | yes | - | 0.019 | 0.018 | yes |
 
 | check | suanPan | hand | deviation | allowed | result |
 | --- | --- | --- | --- | --- | --- |
@@ -1161,9 +1158,9 @@ Grid: a cross beam on the middle of a main beam, 100 kN where they meet. The tor
 
 A whole house (`models/house.sp`): 1134 nodes, 523 bars, 850 plates, 57 piles. The numbers of suanPan stand against the same formulas written again apart from it (the largest difference of a kind over its largest number) and against a separate calculation with other plates and bars.
 
-- `house`: exit 0, 0.84 s
-- `house-b31`: exit 0, 0.92 s
-- `house-modal`: exit 0, 4.05 s
+- `house`: exit 0, 0.82 s
+- `house-b31`: exit 0, 0.91 s
+- `house-modal`: exit 0, 3.97 s
 
 | check | suanPan | hand | deviation | allowed | result |
 | --- | --- | --- | --- | --- | --- |
@@ -1173,15 +1170,15 @@ A whole house (`models/house.sp`): 1134 nodes, 523 bars, 850 plates, 57 piles. T
 | house, forces of the piles, N: against the separate calculation | 4.57443e-4 | 0 | +0.046% | 1.000% | pass |
 | house, end forces of the beams and columns, N and N*mm: against the formulas | 1.01275e-8 | 0 | +0.000% | 0.001% | pass |
 | house, end forces of the beams and columns, N and N*mm: against the separate calculation | 0.0268263 | 0 | +2.683% | 3.000% | pass |
-| house, moments of the slabs, N*mm per mm: against the formulas | 0.999792 | 0 | +99.979% | 0.001% | **FAIL** |
-| house, moments of the slabs, N*mm per mm: against the separate calculation | 0.999792 | 0 | +99.979% | 8.000% | differs (finding) |
+| house, moments of the slabs, N*mm per mm: against the formulas | 7.52020e-9 | 0 | +0.000% | 0.001% | pass |
+| house, moments of the slabs, N*mm per mm: against the separate calculation | 0.0625461 | 0 | +6.255% | 8.000% | pass |
 | house: the forces of all piles together, N (the loads) | -5664698 | -5664698 | +0.000% | 0.000% | pass |
 | house-b31, settlements of the slabs, mm: against the formulas | 4.35166e-9 | 0 | +0.000% | 0.001% | pass |
 | house-b31, settlements of the slabs, mm: against the separate calculation | 0.0829163 | 0 | +8.292% | 1.000% | differs (finding) |
 | house-b31, forces of the piles, N: against the formulas | 3.96538e-8 | 0 | +0.000% | 0.001% | pass |
 | house-b31, forces of the piles, N: against the separate calculation | 0.0452046 | 0 | +4.520% | 1.000% | differs (finding) |
-| house-b31, moments of the slabs, N*mm per mm: against the formulas | 1.00444 | 0 | +100.444% | 0.001% | differs (finding) |
-| house-b31, moments of the slabs, N*mm per mm: against the separate calculation | 1.00001 | 0 | +100.001% | 8.000% | differs (finding) |
+| house-b31, moments of the slabs, N*mm per mm: against the formulas | 9.45112e-9 | 0 | +0.000% | 0.001% | pass |
+| house-b31, moments of the slabs, N*mm per mm: against the separate calculation | 0.431370 | 0 | +43.137% | 8.000% | differs (finding) |
 | house, frequency 1, the loads taken as masses, from Eigenvalue.h5, Hz (separate calculation 1.47566) | 1.47593 | 1.47593 | +0.000% | 0.010% | pass |
 | house, frequency 2, the loads taken as masses, from Eigenvalue.h5, Hz (separate calculation 1.49237) | 1.49243 | 1.49243 | -0.000% | 0.010% | pass |
 | house, frequency 3, the loads taken as masses, from Eigenvalue.h5, Hz (separate calculation 1.65003) | 1.64723 | 1.64723 | +0.000% | 0.010% | pass |
@@ -1230,66 +1227,63 @@ A whole house (`models/house.sp`): 1134 nodes, 523 bars, 850 plates, 57 piles. T
 | axial force of col-8 | -309001 | -309001 | -309074 |
 | axial force of col-12 | -301609 | -301609 | -301761 |
 | axial force of col-9 | -291442 | -291442 | -291527 |
-| over a support, slb-1 along X | 11.9748 | 5262.83 | 5095.18 |
-| in the span, slb-1 along X | -7.74229 | -5336.27 | -5373.78 |
-| over a support, slb-1 along Y | 4.28199 | 5366.33 | 5217.43 |
-| in the span, slb-1 along Y | 16.6012 | -5999.38 | -6028.34 |
-| over a support, slb-2 along X | 11.4679 | 8788.13 | 8752.84 |
-| in the span, slb-2 along X | 2.77743 | -8101.51 | -8113.00 |
-| over a support, slb-2 along Y | 28.0018 | 6190.34 | 5988.53 |
-| in the span, slb-2 along Y | -1.87104 | -8994.07 | -9014.27 |
-| over a support, slb-3 along X | -9.91538 | 4889.41 | 4846.32 |
-| in the span, slb-3 along X | 2.60214 | 263.724 | 337.416 |
-| over a support, slb-3 along Y | -17.9678 | 5658.73 | 5560.78 |
-| in the span, slb-3 along Y | -30.2157 | -3886.26 | -3869.32 |
-| over a support, slb-4 along X | -6.55890 | 5130.23 | 4967.21 |
-| in the span, slb-4 along X | -7.34164 | -6900.60 | -6929.12 |
-| over a support, slb-4 along Y | -27.6561 | 6043.99 | 5887.58 |
-| in the span, slb-4 along Y | 5.54355 | -6599.46 | -6638.73 |
-| over a support, slb-5 along X | 112.741 | 6981.58 | 6675.30 |
-| in the span, slb-5 along X | 9.06925 | -5201.08 | -5175.39 |
-| over a support, slb-5 along Y | 20.3003 | 7580.74 | 7741.25 |
-| in the span, slb-5 along Y | -19.9875 | -4699.92 | -4587.33 |
-| over a support, slb-6 along X | -78.1778 | 5910.89 | 5882.25 |
-| in the span, slb-6 along X | 459.312 | -4299.84 | -4121.39 |
-| over a support, slb-6 along Y | -34.4955 | 8500.89 | 7937.09 |
-| in the span, slb-6 along Y | 63.8443 | -2103.00 | -1694.68 |
-| over a support, slb-7 along X | 20.9630 | 4450.75 | 4423.62 |
-| in the span, slb-7 along X | -14.9471 | 1020.10 | 1067.04 |
-| over a support, slb-7 along Y | 28.6895 | 6840.02 | 6840.06 |
-| in the span, slb-7 along Y | -129.351 | -1463.52 | -1266.09 |
-| over a support, slb-8 along X | 122.122 | 5189.81 | 5140.04 |
-| in the span, slb-8 along X | 8.25851 | -3580.62 | -3566.02 |
-| over a support, slb-8 along Y | -113.046 | 7552.97 | 7572.25 |
-| in the span, slb-8 along Y | 100.788 | -1196.36 | -1109.82 |
-| over a support, slb-9 along X | -34.7485 | 7280.38 | 7083.63 |
-| in the span, slb-9 along X | -9.20237 | -3562.99 | -3532.22 |
-| over a support, slb-9 along Y | -9.85166 | 4287.44 | 4180.18 |
-| in the span, slb-9 along Y | 15.1561 | -2316.22 | -2261.07 |
-| over a support, slb-10 along X | -24.8672 | 5741.48 | 5592.97 |
-| in the span, slb-10 along X | 6.66169 | -3256.95 | -3259.20 |
-| over a support, slb-10 along Y | 16.8975 | 3380.58 | 3315.64 |
-| in the span, slb-10 along Y | 1.13503 | -1586.97 | -1553.88 |
-| over a support, slb-11 along X | -43.6305 | 8574.96 | 8286.21 |
-| in the span, slb-11 along X | -2.02474 | -4698.69 | -4678.01 |
-| over a support, slb-11 along Y | -9.72223 | 3901.09 | 3801.50 |
-| in the span, slb-11 along Y | 0.530398 | -1899.33 | -1888.46 |
-| over a support, slb-12 along X | 20.8159 | 5847.00 | 5709.22 |
-| in the span, slb-12 along X | 2.25866 | -4289.36 | -4296.81 |
-| over a support, slb-12 along Y | 15.2870 | 3188.69 | 3097.21 |
-| in the span, slb-12 along Y | -3.38114 | -3733.98 | -3767.97 |
-| over a support, slb-13 along X | -44.0293 | 8783.55 | 8552.80 |
-| in the span, slb-13 along X | 7.92638 | -5523.71 | -5524.30 |
-| over a support, slb-13 along Y | -12.5579 | 3763.77 | 3655.50 |
-| in the span, slb-13 along Y | -8.59676 | -4579.60 | -4607.47 |
+| over a support, slb-1 along X | 5262.83 | 5262.83 | 5095.18 |
+| in the span, slb-1 along X | -5336.27 | -5336.27 | -5373.78 |
+| over a support, slb-1 along Y | 5366.33 | 5366.33 | 5217.43 |
+| in the span, slb-1 along Y | -5999.38 | -5999.38 | -6028.34 |
+| over a support, slb-2 along X | 8788.13 | 8788.13 | 8752.84 |
+| in the span, slb-2 along X | -8101.51 | -8101.51 | -8113.00 |
+| over a support, slb-2 along Y | 6190.34 | 6190.34 | 5988.53 |
+| in the span, slb-2 along Y | -8994.07 | -8994.07 | -9014.27 |
+| over a support, slb-3 along X | 4889.41 | 4889.41 | 4846.32 |
+| in the span, slb-3 along X | 263.724 | 263.724 | 337.416 |
+| over a support, slb-3 along Y | 5658.73 | 5658.73 | 5560.78 |
+| in the span, slb-3 along Y | -3886.26 | -3886.26 | -3869.32 |
+| over a support, slb-4 along X | 5130.23 | 5130.23 | 4967.21 |
+| in the span, slb-4 along X | -6900.60 | -6900.60 | -6929.12 |
+| over a support, slb-4 along Y | 6043.99 | 6043.99 | 5887.58 |
+| in the span, slb-4 along Y | -6599.46 | -6599.46 | -6638.73 |
+| over a support, slb-5 along X | 6981.58 | 6981.58 | 6675.30 |
+| in the span, slb-5 along X | -5201.08 | -5201.08 | -5175.39 |
+| over a support, slb-5 along Y | 7580.74 | 7580.74 | 7741.25 |
+| in the span, slb-5 along Y | -4699.92 | -4699.92 | -4587.33 |
+| over a support, slb-6 along X | 5910.89 | 5910.89 | 5882.25 |
+| in the span, slb-6 along X | -4299.84 | -4299.84 | -4121.39 |
+| over a support, slb-6 along Y | 8500.89 | 8500.89 | 7937.09 |
+| in the span, slb-6 along Y | -2103.00 | -2103.00 | -1694.68 |
+| over a support, slb-7 along X | 4450.75 | 4450.75 | 4423.62 |
+| in the span, slb-7 along X | 1020.10 | 1020.10 | 1067.04 |
+| over a support, slb-7 along Y | 6840.02 | 6840.02 | 6840.06 |
+| in the span, slb-7 along Y | -1463.52 | -1463.52 | -1266.09 |
+| over a support, slb-8 along X | 5189.81 | 5189.81 | 5140.04 |
+| in the span, slb-8 along X | -3580.62 | -3580.62 | -3566.02 |
+| over a support, slb-8 along Y | 7552.97 | 7552.97 | 7572.25 |
+| in the span, slb-8 along Y | -1196.36 | -1196.36 | -1109.82 |
+| over a support, slb-9 along X | 7280.38 | 7280.38 | 7083.63 |
+| in the span, slb-9 along X | -3562.99 | -3562.99 | -3532.22 |
+| over a support, slb-9 along Y | 4287.44 | 4287.44 | 4180.18 |
+| in the span, slb-9 along Y | -2316.22 | -2316.22 | -2261.07 |
+| over a support, slb-10 along X | 5741.48 | 5741.48 | 5592.97 |
+| in the span, slb-10 along X | -3256.95 | -3256.95 | -3259.20 |
+| over a support, slb-10 along Y | 3380.58 | 3380.58 | 3315.64 |
+| in the span, slb-10 along Y | -1586.97 | -1586.97 | -1553.88 |
+| over a support, slb-11 along X | 8574.96 | 8574.96 | 8286.21 |
+| in the span, slb-11 along X | -4698.69 | -4698.69 | -4678.01 |
+| over a support, slb-11 along Y | 3901.09 | 3901.09 | 3801.50 |
+| in the span, slb-11 along Y | -1899.33 | -1899.33 | -1888.46 |
+| over a support, slb-12 along X | 5847.00 | 5847.00 | 5709.22 |
+| in the span, slb-12 along X | -4289.36 | -4289.36 | -4296.81 |
+| over a support, slb-12 along Y | 3188.69 | 3188.69 | 3097.21 |
+| in the span, slb-12 along Y | -3733.98 | -3733.98 | -3767.97 |
+| over a support, slb-13 along X | 8783.55 | 8783.55 | 8552.80 |
+| in the span, slb-13 along X | -5523.71 | -5523.71 | -5524.30 |
+| over a support, slb-13 along Y | 3763.77 | 3763.77 | 3655.50 |
+| in the span, slb-13 along Y | -4579.60 | -4579.60 | -4607.47 |
 
 ## Acceptance checks
 
-1 acceptance checks fail:
+All 149 acceptance checks pass.
 
-- item 9: house, moments of the slabs, N*mm per mm: against the formulas
-
-##[error]Process completed with exit code 1.
 ##[group]Run mkdir -p "report-arm64"
 mkdir -p "report-arm64"
 case "$(uname -m)" in
@@ -1306,7 +1300,7 @@ env:
   SUANPAN_TAG: suanpan-01880e6
   SUANPAN_NAME: suanPan-01880e6-linux-arm64
 ##[endgroup]
-##[group]Run actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+##[group]Run actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
 with:
   name: suanpan-report-arm64
   path: report-arm64/
@@ -1320,24 +1314,21 @@ env:
   SUANPAN_TAG: suanpan-01880e6
   SUANPAN_NAME: suanPan-01880e6-linux-arm64
 ##[endgroup]
-(node:5012) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
-(Use `node --trace-deprecation ...` to show where the warning was created)
 With the provided path, there will be 4 files uploaded
 Artifact name is valid!
 Root directory input is valid!
 Beginning upload of artifact content to blob storage
-(node:5012) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
-Uploaded bytes 18273
+Uploaded bytes 17729
 Finished uploading artifact content to blob storage!
-SHA256 digest of uploaded artifact zip is 8853f251fff6bc6a37d16e7749450dd41b72fb632af33dde533e5d78fdc9275d
+SHA256 digest of uploaded artifact zip is e5fba37d79ec7c047b392d8affafddb7b216043e289ee922a56887313241f7ed
 Finalizing artifact upload
-Artifact suanpan-report-arm64.zip successfully finalized. Artifact ID 17697984463
-Artifact suanpan-report-arm64 has been successfully uploaded! Final size is 18273 bytes. Artifact ID is 17697984463
-Artifact download URL: https://github.com/sikkatu/SIKKATU/actions/runs/51417460205/artifacts/17697984463
+Artifact suanpan-report-arm64.zip successfully finalized. Artifact ID 17715956900
+Artifact suanpan-report-arm64 has been successfully uploaded! Final size is 17729 bytes. Artifact ID is 17715956900
+Artifact download URL: https://github.com/sikkatu/SIKKATU/actions/runs/51458182851/artifacts/17715956900
 Post job cleanup.
 [command]/usr/bin/git version
 git version 2.56.1
-Temporarily overriding HOME='/home/runner/work/_temp/ad20d0c1-fca4-483b-a664-2712c76e6efb' before making global git config changes
+Temporarily overriding HOME='/home/runner/work/_temp/d83856c4-47be-4f41-a18e-50b53fdccfef' before making global git config changes
 Adding repository directory to the temporary git global config as a safe directory
 [command]/usr/bin/git config --global --add safe.directory /home/runner/work/SIKKATU/SIKKATU
 [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
@@ -1349,4 +1340,3 @@ http.https://github.com/.extraheader
 [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
 [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
 Cleaning up orphan processes
-##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@11d5960a326750d5838078e36cf38b85af677262, actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

@@ -1,22 +1,16 @@
 # suanpan on main: success
 
-- commit: `e0d383c2fa7f36617725d993d8dbaeb2dbd2e37b` S-SUANPAN: the beam with true torsion, alone and in a whole house
-- run: https://github.com/sikkatu/SIKKATU/actions/runs/51417460205 (attempt 1, event push)
-- written: 2026-12-23T19:22:30Z
+- commit: `c3e363197094e7c4a15a0644dfee2d297d6cd873` CI: the analysis on ARM64; actions on Node 24
+- run: https://github.com/sikkatu/SIKKATU/actions/runs/51458182851 (attempt 1, event push)
+- written: 2026-12-23T22:57:56Z
 
 | Job | Result | Minutes | Failed steps |
 | --- | --- | --- | --- |
-| build (ubuntu-24.04, amd64) | success | 1.7 |  |
-| build (ubuntu-24.04-arm, arm64) | success | 1.6 |  |
+| build (ubuntu-24.04, amd64) | success | 1.6 |  |
+| build (ubuntu-24.04-arm, arm64) | success | 1.5 |  |
 | release | success | 0.1 |  |
 
 Logs: `logs/<job>.log`, the last 3000 lines of each finished job.
-
-## Warnings
-
-- build (ubuntu-24.04, amd64): Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@11d5960a326750d5838078e36cf38b85af677262, actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
-- build (ubuntu-24.04-arm, arm64): Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@11d5960a326750d5838078e36cf38b85af677262, actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
-- release: Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@11d5960a326750d5838078e36cf38b85af677262. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
 
 ## Files
 
