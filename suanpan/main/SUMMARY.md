@@ -1,13 +1,13 @@
 # suanpan on main: success
 
-- commit: `67969867994c28966a22e606aaa7b7325d404873` CI: an advisory against a probe is a warning; the frame and the loads…
-- run: https://github.com/sikkatu/SIKKATU/actions/runs/51407784969 (attempt 1, event push)
-- written: 2026-12-23T18:34:27Z
+- commit: `e0d383c2fa7f36617725d993d8dbaeb2dbd2e37b` S-SUANPAN: the beam with true torsion, alone and in a whole house
+- run: https://github.com/sikkatu/SIKKATU/actions/runs/51417460205 (attempt 1, event push)
+- written: 2026-12-23T19:22:30Z
 
 | Job | Result | Minutes | Failed steps |
 | --- | --- | --- | --- |
-| build (ubuntu-24.04, amd64) | success | 1.6 |  |
-| build (ubuntu-24.04-arm, arm64) | success | 1.4 |  |
+| build (ubuntu-24.04, amd64) | success | 1.7 |  |
+| build (ubuntu-24.04-arm, arm64) | success | 1.6 |  |
 | release | success | 0.1 |  |
 
 Logs: `logs/<job>.log`, the last 3000 lines of each finished job.
