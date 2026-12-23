@@ -1,6 +1,6 @@
 # SIKKATU — Project Status
 
-Overall estimated progress: 39.6%
+Overall estimated progress: 40.2%
 Current stage: Phase 4
 Development status: Active development
 
@@ -10,7 +10,7 @@ SIKKATU is an open-source engineering software project under active development.
 
 The initial repository infrastructure has been established, and the first technical prototypes have been implemented and tested.
 
-Estimated overall project completion: 39.6%.
+Estimated overall project completion: 40.2%.
 
 This is an indicative estimate of implementation progress against the planned project scope.
 
@@ -22,7 +22,7 @@ This is an indicative estimate of implementation progress against the planned pr
 | 1 | Model and Journal | 100% |
 | 2 | Core Application Foundation | 100% |
 | 3 | Architectural Design | 100% |
-| 4 | Structural Analysis | 7% |
+| 4 | Structural Analysis | 14% |
 | 5 | Reinforcement and Quantities | 0% |
 | 6 | Engineering Analysis and Documentation | 0% |
 | 7 | Editing, Evaluation and v1 Acceptance | 0% |
@@ -165,13 +165,13 @@ Phase 3 is complete.
 
 ## Phase 4 — Structural Analysis
 
-Estimated completion: 7%
+Estimated completion: 14%
 
 Phase 4 contains seven work items: the norms as data behind one interface, the frame and the piles, the loads and the saved runs, the solver, a comparison with a second program, the first whole chain with its measurements, and the choice and budget of language models.
 
 | PR | Work item | Status |
 | --- | --- | --- |
-| 4.1 | Norm package: materials, loads, combinations, piles | In progress |
+| 4.1 | Norm package: materials, loads, combinations, piles | Completed |
 | 4.2 | Frame and piles | Not started |
 | 4.3 | Loads, runs and the plot from GeoJSON | Not started |
 | 4.4 | Solver: input, run and results | Not started |
@@ -181,7 +181,8 @@ Phase 4 contains seven work items: the norms as data behind one interface, the f
 
 ### Verified Results
 
-- Norms as data (part of 4.1): the strengths and moduli of concrete and reinforcement, the imposed loads by the kind of room, the load factors and the combinations of vertical loads stand in data files, each number with its document, edition and clause, taken from the codes in force in December 2026; a number without a source is not accepted. The seismic accelerations of the Thai standard turn into the points the Russian code works in. The capacity of piles by the site investigation report repeats 546 values of a real report within 0.5 %, and a pile driven into a leader hole is counted too. A new check names every material the norms do not know, and the analysis will not start without it; a release names the norms it was judged by.
+- Norms as data: the strengths and moduli of concrete and reinforcement, the imposed loads by the kind of room, the load factors and the combinations of vertical loads stand in data files, each number with its document, edition and clause, taken from the codes in force in December 2026; a number without a source is not accepted. The seismic accelerations of the Thai standard turn into the points the Russian code works in. The capacity of piles by the site investigation report repeats 546 values of a real report within 0.5 %, and a pile driven into a leader hole is counted too. A new check names every material the norms do not know, and the analysis will not start without it; a release names the norms it was judged by.
+- Piles by the code: what a driven pile may carry is the least of four limits: the method of the site investigation report, the load its maker allows, the soil by the tables of the Russian code with its change of August 2026, and the pile itself as a concrete member. The first two already hold their factor of safety and are set against the service load, the other two against the design load. The soil is read from the samples of a report or from its layers, in reports of Thailand, Russia and China: the laboratory goes before the blows, water takes density from a fine sand, fill, peat and flowing clay hold nothing, and a thin hard crust over a soft clay is not taken for a support; where the report does not say what the soil is, there is no load instead of a guess. Eight piles were worked out by a separate calculation, 144 values within 1 %, and 22 samples take the rows of the tables they should; no engineer has signed them yet, and the numbers the codes do not give are marked in the data as assumptions of Sikkatu. The concretes, steels and piles sold in Thailand and Russia are data with their sources, and a grade is never counted stronger than it is.
 
 Phase 4 is not yet complete.
 
