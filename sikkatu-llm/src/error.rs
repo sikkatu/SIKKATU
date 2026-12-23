@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! What can go wrong when an operation asks the model. The operations turn these into the
-//! codes of a call: `llm-off`, `llm-replay-miss`, `llm-unavailable` and `op-failed` with
-//! the reason `llm-invalid-output` (an answer that stays wrong after the repair),
-//! `llm-truncated` (cut off at its token limit) or `llm-refused` (the model declined).
+//! codes of a call: `llm-off`, `llm-replay-miss`, `llm-budget-exhausted`, `llm-unavailable`
+//! and `op-failed` with the reason `llm-invalid-output` (an answer that stays wrong after
+//! the repair), `llm-truncated` (cut off at its token limit) or `llm-refused` (the model
+//! declined).
 
 use serde::Serialize;
 
@@ -45,6 +46,9 @@ pub enum LlmError {
     /// No profile, no key, a refused address, no network, no answer or an answer the
     /// client cannot read. The reason never holds the key.
     Unavailable { reason: String },
+    /// The project has spent the tokens its `budget` allows (PR 4.7): nothing went to the
+    /// network.
+    BudgetExhausted { spent: u64, limit: u64 },
     /// The profile was asked and gave no answer: a status other than 200 after the
     /// attempts it allows, no answer in time, a broken connection (PR 3.12). The settings
     /// were right; the words may be read another way.
@@ -69,6 +73,10 @@ impl std::fmt::Display for LlmError {
             LlmError::Unavailable { reason } | LlmError::NoAnswer { reason } => {
                 write!(f, "the language model is unavailable: {reason}")
             }
+            LlmError::BudgetExhausted { spent, limit } => write!(
+                f,
+                "the project has spent {spent} tokens of the {limit} its budget allows"
+            ),
             LlmError::InvalidOutput { problems, attempts } => write!(
                 f,
                 "the answer failed its checks after {attempts} attempts: {}",

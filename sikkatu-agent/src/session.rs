@@ -9,11 +9,12 @@
 //! the dialogue opens again: the calls of the journal it made (PR 3.11).
 
 use std::fs;
-use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use sikkatu_llm::Message;
+use sikkatu_ops::trace::valid_session;
+use sikkatu_ops::util::append_line;
 
 /// Where the dialogues of a project are.
 pub const SESSIONS: &str = "sessions";
@@ -83,25 +84,17 @@ pub struct Session {
     entries: Vec<Entry>,
 }
 
-/// Whether `name` may name a session: letters, digits, `-` and `_`, up to 64.
-pub fn valid_name(name: &str) -> bool {
-    !name.is_empty()
-        && name.len() <= 64
-        && name
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
-}
-
 impl Session {
     /// The session `name` of the project `root`: its replies so far (a line that does not
-    /// read, as a crash in the middle of a write leaves, is skipped).
+    /// read, as a crash in the middle of a write leaves, is skipped, also when it was cut
+    /// in the middle of a letter, PR 4.7).
     pub fn open(root: &Path, name: &str) -> Result<Session, String> {
-        if !valid_name(name) {
+        if !valid_session(name) {
             return Err(format!("session name {name:?}"));
         }
         let path = root.join(SESSIONS).join(format!("{name}.jsonl"));
-        let entries = match fs::read_to_string(&path) {
-            Ok(t) => t
+        let entries = match fs::read(&path) {
+            Ok(bytes) => String::from_utf8_lossy(&bytes)
                 .lines()
                 .filter_map(|l| serde_json::from_str::<Entry>(l).ok())
                 .collect(),
@@ -120,19 +113,14 @@ impl Session {
         self.entries.len() as u64 + 1
     }
 
-    /// Appends a reply.
+    /// Appends a reply, on a line of its own also after a line cut by a crash (PR 4.7).
     pub fn append(&mut self, e: Entry) -> Result<(), String> {
         let line = serde_json::to_string(&e).map_err(|e| e.to_string())?;
         if let Some(dir) = self.path.parent() {
             fs::create_dir_all(dir).map_err(|e| e.to_string())?;
         }
-        let mut f = fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(&self.path)
-            .map_err(|e| format!("{}: {e}", self.path.display()))?;
-        f.write_all(format!("{line}\n").as_bytes())
-            .and_then(|()| f.sync_data())
+        append_line(&self.path, &line)
+            .and_then(|f| f.sync_data())
             .map_err(|e| format!("{}: {e}", self.path.display()))?;
         self.entries.push(e);
         Ok(())
@@ -293,5 +281,32 @@ mod tests {
         let h = s.history(20, &|shown| format!("<{}>", shown.join(",")));
         assert_eq!(h[3].content, "answer 2\n<brief_summary>\n[brief.parse]");
         assert!(Session::open(d.path(), "../x").is_err());
+    }
+
+    /// A crash can cut the last reply in the middle of a letter of two bytes (PR 4.7): the
+    /// dialogue still opens, and the next reply is a line of its own.
+    #[test]
+    fn a_reply_after_a_cut_one_is_kept() {
+        let d = tempfile::tempdir().unwrap();
+        let user = |n: u64, text: &str| Entry::User {
+            n,
+            ts: "t".into(),
+            text: text.into(),
+        };
+        let mut s = Session::open(d.path(), "main").unwrap();
+        // "A house", in Cyrillic.
+        let words = "\u{414}\u{43e}\u{43c}";
+        s.append(user(1, words)).unwrap();
+        let path = d.path().join("sessions/main.jsonl");
+        let whole = fs::read(&path).unwrap();
+        let at = whole.windows(2).position(|w| w == [0xd0, 0x94]).unwrap();
+        let mut cut = whole.clone();
+        cut.extend_from_slice(&whole[..=at]);
+        fs::write(&path, cut).unwrap();
+        let mut s = Session::open(d.path(), "main").unwrap();
+        assert_eq!(s.entries(), [user(1, words)]);
+        s.append(user(2, words)).unwrap();
+        let s = Session::open(d.path(), "main").unwrap();
+        assert_eq!(s.entries(), [user(1, words), user(2, words)]);
     }
 }

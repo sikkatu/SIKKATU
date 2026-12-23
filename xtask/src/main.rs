@@ -3,7 +3,7 @@
 //! `cargo xtask --help` lists the commands; each one is a module of the
 //! `xtask` library (`schema`, `tablet`, `refs`, `verify_golden`, `ifc_golden`,
 //! `cad_record`, `brief`, `plan`, `sketch`, `chat`, `geology`, `pile`, `structure`,
-//! `loads`).
+//! `loads`, `trace`).
 
 fn main() {
     let code = run(std::env::args().skip(1).collect());
@@ -35,6 +35,7 @@ fn run(args: Vec<String>) -> i32 {
         Some("pile-check") => xtask::pile::run(&rest),
         Some("struct-golden") => xtask::structure::run(&rest),
         Some("loads-golden") => xtask::loads::run(&rest),
+        Some("trace-golden") => xtask::trace::run(&rest),
         Some(other) => {
             eprintln!("xtask: unknown command {other:?}");
             print_help();
@@ -92,4 +93,7 @@ fn print_help() {
         "  struct-golden [--update] the frames of the samples against the ones of their plans"
     );
     println!("  loads-golden [--update]  the loads of the samples for a drawing program against tests/loads/");
+    println!(
+        "  trace-golden [--update]  the summary of the trace of tests/trace/ against expected.txt"
+    );
 }

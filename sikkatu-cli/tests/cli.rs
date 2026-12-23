@@ -833,3 +833,119 @@ fn chat_with_input_gives_the_transcript() {
     assert!(out.contains("llm.json"), "{out}");
     assert!(!out.contains("--llm live"), "{out}");
 }
+
+/// PR 4.7: the calls of the command line go to the trace `cli`, those of a dialogue to the
+/// trace of its session; `sikkatu trace summary` adds one up in the language of the project
+/// and writes no line itself. Without the trace asked for it names those there are.
+#[test]
+fn trace_summary_of_a_session() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("c04");
+    let chat = repo().join("tests/chat");
+    let replay = format!("replay:{}", chat.join("c04.replay.json").display());
+    let input = chat.join("c04.in");
+    let args = [
+        "chat",
+        "--project",
+        path(&p),
+        "--llm",
+        &replay,
+        "--input",
+        path(&input),
+    ];
+    let (code, out) = run(&args, &[], None);
+    assert_eq!(code, 0, "{out}");
+    let (code, out) = run(&["trace", "summary", "--project", path(&p)], &[], None);
+    assert_eq!(code, 0, "{out}");
+    // The project speaks English.
+    assert!(out.starts_with("Session main: from "), "{out}");
+    for word in ["  brief.parse ", "  brief.confirm ", "Checks (runs: "] {
+        assert!(out.contains(word), "{word}: {out}");
+    }
+
+    let cli = [
+        "trace",
+        "summary",
+        "--project",
+        path(&p),
+        "--session",
+        "cli",
+    ];
+    let (code, out) = run(&cli, &[], None);
+    assert_eq!(code, 2, "{out}");
+    assert_eq!(out.lines().count(), 2, "{out}");
+    assert!(out.lines().last().unwrap().contains("main"), "{out}");
+    let n = lines(&p).len();
+    for _ in 0..2 {
+        assert_eq!(
+            run(&["model", "summary", "--project", path(&p)], &[], None).0,
+            0
+        );
+    }
+    let (code, out) = run(&cli, &[], None);
+    assert_eq!(code, 0, "{out}");
+    assert!(out.contains("Operations (2)"), "{out}");
+    assert!(out.contains("  model.summary \u{d7}2 "), "{out}");
+    assert_eq!(lines(&p).len(), n + 2, "the summary is no line");
+
+    let none = d.path().join("none");
+    let (code, out) = run(&["trace", "summary", "--project", path(&none)], &[], None);
+    assert_eq!(code, 3, "{out}");
+    assert!(!none.exists());
+}
+
+/// PR 4.7: a dialogue whose project has spent its token limit prints the turn with what the
+/// user can do and ends with the exit code of the model's faults; nothing goes out.
+#[test]
+fn chat_at_the_token_limit_says_what_to_do() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("p");
+    let (code, out) = run(
+        &["project", "new", "--project", path(&p), "--title", "t"],
+        &[],
+        None,
+    );
+    assert_eq!(code, 0, "{out}");
+    let local = p.join("inputs/local");
+    fs::create_dir_all(&local).unwrap();
+    fs::write(
+        local.join("llm.json"),
+        json!({"profiles": {"api": {"format": "openai-compatible",
+               "url": "http://127.0.0.1:9/v1", "model": "m"}},
+               "budget": {"tokens_per_project": 100}})
+        .to_string(),
+    )
+    .unwrap();
+    let paid = json!({"key": "k", "task": "chat", "prompt_id": "chat", "prompt_version": 1,
+        "profile": "api", "model": "m",
+        "request": {"system": "", "messages": [], "schema_hash": null, "temperature": 0.0,
+                    "max_tokens": 1},
+        "response": {"text": "{}", "json": null},
+        "usage": {"input_tokens": 12000, "output_tokens": 345}, "attempt": 1, "ts": "t"});
+    fs::write(p.join("llm.jsonl"), format!("{paid}\n")).unwrap();
+    let input = d.path().join("in.txt");
+    fs::write(&input, "A house of two storeys.\n---\nThree bedrooms.\n").unwrap();
+    let (code, out) = run(
+        &["chat", "--project", path(&p), "--input", path(&input)],
+        &[],
+        None,
+    );
+    assert_eq!(code, 5, "{out}");
+    let said: Vec<&str> = out.lines().collect();
+    assert_eq!(said.len(), 3, "it stops at the first reply: {out}");
+    assert!(
+        said[1].contains("12,345") && said[1].contains("budget.tokens_per_project"),
+        "{out}"
+    );
+    assert_eq!(
+        fs::read_to_string(p.join("llm.jsonl"))
+            .unwrap()
+            .lines()
+            .count(),
+        1
+    );
+    // The summary of the trace says why the model did not answer, and the limit.
+    let (code, out) = run(&["trace", "summary", "--project", path(&p)], &[], None);
+    assert_eq!(code, 0, "{out}");
+    assert!(out.contains("llm-budget-exhausted"), "{out}");
+}

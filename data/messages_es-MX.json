@@ -602,7 +602,7 @@
       "message": "El registro de respuestas del modelo no tiene respuesta a esta solicitud."
     },
     "llm-budget-exhausted": {
-      "message": "Se agotó el límite de llamadas al modelo de lenguaje."
+      "message": "Se agotó el límite de tokens del modelo de lenguaje: el proyecto gastó {spent} de {limit}. Para continuar, sube budget.tokens_per_project en el archivo inputs/local/llm.json del proyecto."
     },
     "llm-unavailable": {
       "message": "El modelo de lenguaje no está disponible: {reason}."
@@ -806,7 +806,7 @@
     "export.all": "La entrega en out/: por ahora el IFC del modelo (only=ifc) y, cuando ya están las cargas, model.loads.json: las cargas y su camino hasta los pilotes, para que SikkatuCAD las dibuje. No inicia mientras el modelo tenga errores; el archivo se lee de vuelta y se compara con el modelo, el núcleo de SikkatuCAD (cadtool o cad-lib, inputs/local/tools.json) construye cada elemento; la respuesta es manifest.json."
   },
   "cli": {
-    "usage": "Cómo llamar:\n  sikkatu call OPERACIÓN [--project CARPETA] [--args JSON|@ARCHIVO|-] [--reason TEXTO] [--llm live|off|replay:ARCHIVO] [--dry-run] [--json] [--as-agent]\n  sikkatu GRUPO ACCIÓN [--nombre-del-campo VALOR ...] [las mismas opciones]\n  sikkatu GRUPO ACCIÓN --help\n  sikkatu chat [--project CARPETA] [--llm live|replay:ARCHIVO] [--input ARCHIVO] [--session NOMBRE]\n\nUn valor que empieza con «@» se lee de un archivo; «@@» es una «@» literal. El proyecto: --project; si no, la carpeta actual si contiene project.json; si no, la variable SIKKATU_PROJECT. Si stdout no es una terminal o se da --json, la respuesta se imprime como una sola línea de JSON.\n\nOperaciones:",
+    "usage": "Cómo llamar:\n  sikkatu call OPERACIÓN [--project CARPETA] [--args JSON|@ARCHIVO|-] [--reason TEXTO] [--llm live|off|replay:ARCHIVO] [--dry-run] [--json] [--as-agent]\n  sikkatu GRUPO ACCIÓN [--nombre-del-campo VALOR ...] [las mismas opciones]\n  sikkatu GRUPO ACCIÓN --help\n  sikkatu chat [--project CARPETA] [--llm live|replay:ARCHIVO] [--input ARCHIVO] [--session NOMBRE]\n  sikkatu trace summary [--project CARPETA] [--session NOMBRE]\n\nUn valor que empieza con «@» se lee de un archivo; «@@» es una «@» literal. El proyecto: --project; si no, la carpeta actual si contiene project.json; si no, la variable SIKKATU_PROJECT. Si stdout no es una terminal o se da --json, la respuesta se imprime como una sola línea de JSON.\n\nOperaciones:",
     "command_line": "  sikkatu {command} — {description}",
     "op_header": "sikkatu {command} (operación {op}) — {description}",
     "op_effect": "Efecto: {effect}; abierta al agente: {agent}.",
@@ -925,7 +925,8 @@
     "geology_read_none": "Sin discrepancias: el borrador se puede aceptar (geology import --file {draft_file}).",
     "geology_read_head": "Discrepancias: {n}; revísalas con el cliente antes de geology import:",
     "geology_read_line": "  {text}",
-    "chat_help": "sikkatu chat — un diálogo con Sikkatu sobre el proyecto: tú dices cómo ves la casa, el agente hace las preguntas del programa, muestra el resumen y las variantes del plano y llama a las operaciones; cada operación pasa por los mismos filtros y la misma bitácora que los comandos.\n  --project CARPETA — el proyecto (se crea si la carpeta no existe); si no, la carpeta actual con project.json o SIKKATU_PROJECT\n  --llm live|replay:ARCHIVO — el modelo de lenguaje; live por omisión si existe inputs/local/llm.json\n  --input ARCHIVO — respuestas desde un archivo (separadas por una línea ---); desde un archivo no se puede confirmar nada\n  --session NOMBRE — el nombre del diálogo en sessions/ (main por omisión)"
+    "chat_help": "sikkatu chat — un diálogo con Sikkatu sobre el proyecto: tú dices cómo ves la casa, el agente hace las preguntas del programa, muestra el resumen y las variantes del plano y llama a las operaciones; cada operación pasa por los mismos filtros y la misma bitácora que los comandos.\n  --project CARPETA — el proyecto (se crea si la carpeta no existe); si no, la carpeta actual con project.json o SIKKATU_PROJECT\n  --llm live|replay:ARCHIVO — el modelo de lenguaje; live por omisión si existe inputs/local/llm.json\n  --input ARCHIVO — respuestas desde un archivo (separadas por una línea ---); desde un archivo no se puede confirmar nada\n  --session NOMBRE — el nombre del diálogo en sessions/ (main por omisión)",
+    "trace_help": "sikkatu trace summary — qué hizo el programa en una sesión y en qué se fue el tiempo: operaciones y revisiones, lo que detuvieron los filtros, los tokens del modelo de lenguaje por tipo de trabajo y lo que quedó sin terminar; al final, cuántos tokens ha gastado el proyecto en total. Lee trace/NOMBRE.jsonl del proyecto; la carpeta trace/ se puede borrar: las sesiones se registran otra vez desde cero y la suma de tokens del proyecto no cambia.\n  --project CARPETA — el proyecto; si no, la carpeta actual con project.json o SIKKATU_PROJECT\n  --session NOMBRE — el nombre de un diálogo (main por omisión) o cli para las llamadas de la línea de comandos"
   },
   "stages": {
     "input": "captura del programa",
@@ -980,7 +981,8 @@
     "summary_shown": "se mostró el resumen del programa",
     "shown": "[mostrado: {list}]",
     "prompt": "> ",
-    "unverified": "[sin verificar] "
+    "unverified": "[sin verificar] ",
+    "budget_again": "Sube el límite y repite lo último que dijiste; no hace falta cerrar el diálogo."
   },
   "geology_read": {
     "layer": "estrato {id}",
@@ -1008,5 +1010,52 @@
     "assumed-end": "Pág. {page}, {what}: no está impresa la profundidad del sondeo; se toma la de la muestra o el estrato más profundo: {a} m.",
     "assumed-concrete": "Pág. {page}, {what}: no está impreso el peso volumétrico del concreto del pilote; se toma 2.4 t/m³.",
     "assumed-friction-from": "Pág. {page}, {what}: no está impresa la profundidad desde la que se cuenta la fricción; se toma la del estrato de fricción superior: {a} m."
+  },
+  "trace": {
+    "head": "Sesión {session}: del {from} al {to} (UTC).",
+    "none": "El proyecto no tiene registro de la sesión {session}.",
+    "there_are": "Hay registros de las sesiones: {list}. Se elige con --session NOMBRE.",
+    "empty": "El registro de la sesión {session} no tiene eventos.",
+    "section": "{title} — {parts}:",
+    "sep": ", ",
+    "ops": "Operaciones ({n})",
+    "of_model": "de ellos el modelo de lenguaje {time}",
+    "longest": "la más larga {time}",
+    "refused": "rechazos: {n}",
+    "refused_codes": "rechazos: {n} ({codes})",
+    "gates": "Filtros:",
+    "gate_checks": "la detuvieron los hallazgos de las revisiones: {codes}",
+    "gate_confirmed": "el usuario la confirmó en la terminal",
+    "checks": "Revisiones (veces: {n})",
+    "others": "las demás ({n})",
+    "model": "Modelo de lenguaje (solicitudes: {n})",
+    "model_recorded": "Modelo de lenguaje: respuestas del registro: {n}, sin solicitudes.",
+    "recorded": "respuestas del registro, sin solicitud: {n}",
+    "tokens": "tokens: {total}",
+    "tokens_in_out": "tokens: {total} (en solicitudes {input}, en respuestas {output})",
+    "profiles": "perfil {list}",
+    "failed": "sin respuesta: {n} ({reasons})",
+    "task_extract": "lectura de palabras y documentos",
+    "task_vision": "lectura de páginas en imagen",
+    "task_zone": "reparto de los cuartos por nivel y lado",
+    "task_choose": "elección de una variante",
+    "task_write": "texto redactado",
+    "task_chat": "respuestas del diálogo",
+    "result_length": "la respuesta se cortó en el límite de tokens",
+    "result_refusal": "el modelo se negó a responder",
+    "result_no-answer": "el servidor del modelo no respondió",
+    "result_unavailable": "la configuración o la respuesta del servidor no sirvió",
+    "result_budget": "se agotó el límite de tokens del proyecto",
+    "result_off": "el modelo está apagado",
+    "result_replay-miss": "no está en el registro de respuestas",
+    "open": "Sin terminar: el programa sigue trabajando o lo detuvieron:",
+    "open_op": "{op}: empezó {at}",
+    "open_ask": "solicitud al modelo de lenguaje — {task}, perfil {profile}: enviada {at}",
+    "spent": "Tokens que ha gastado el proyecto en total: {spent}.",
+    "spent_of": "Tokens que ha gastado el proyecto en total: {spent} de {limit}.",
+    "time_ms": "{n} ms",
+    "time_s": "{n} s",
+    "time_min": "{min} min {s} s",
+    "time_h": "{h} h {min} min"
   }
 }

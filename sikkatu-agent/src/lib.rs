@@ -14,6 +14,7 @@
 //!   or marked as not verified.
 //! * [`refine`]: the loop with its stops and the best state.
 //! * [`private`]: where the plot lies never goes to the model (PR 3.11).
+//! * [`trace`]: the summary of the trace of a session, `sikkatu trace summary` (PR 4.7).
 
 pub mod chat;
 pub mod guardrails;
@@ -22,6 +23,7 @@ pub mod refine;
 pub mod session;
 pub mod skills;
 pub mod texts;
+pub mod trace;
 
 pub use chat::{
     journal_lines, model_for, replies, run_dialogue, AgentStep, Chat, ChatError, ChatSetup, Show,

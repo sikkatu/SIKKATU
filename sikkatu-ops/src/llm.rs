@@ -13,21 +13,31 @@
 //!
 //! The answers of a call are kept with its journal line, and a repeat of the line takes
 //! those (PR 3.11). A live call asks the model ahead, before it takes its project
-//! ([`ModelCalls::ahead`], `dispatch`): the project is not locked while the model thinks.
+//! ([`ModelCalls::asking_ahead`], `dispatch`): the project is not locked while the model
+//! thinks.
+//!
+//! Once the project has spent the tokens of `budget.tokens_per_project` (PR 4.7) a request
+//! that no record answers is `llm-budget-exhausted`, and nothing goes to the network. The
+//! user set that limit, so nothing answers in place of the model: the call is refused until
+//! they raise it.
 
 use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use schemars::JsonSchema;
 use serde::de::DeserializeOwned;
 use serde_json::{json, Value};
 use sikkatu_llm::{
-    Config, LlmClient, LlmError, Mode, Problem, Record, Request, Structured, LLM_JSONL,
+    keep_records, Config, Held, LlmClient, LlmError, Mode, Problem, Record, Request, Structured,
+    Watch, LLM_JSONL,
 };
+use sikkatu_model::lang::money;
 use sikkatu_model::{Code, Issue, Timestamp};
 
 use crate::call::{CallCode, CallError, LlmMode};
 use crate::ops::op_failed;
+use crate::trace::Tracer;
 
 /// At most this many faults of an answer go into the `detail` of the finding.
 const DETAIL_PROBLEMS: usize = 5;
@@ -82,12 +92,18 @@ pub struct ModelCalls {
     keep: bool,
     /// The journal line the answers are asked for.
     line: Cell<Option<u64>>,
+    /// Whether these are the calls of [`ModelCalls::asking_ahead`].
+    ahead: bool,
     /// Answers asked ahead, before the call took its project (PR 3.11).
     prefetched: RefCell<Vec<Record>>,
+    /// What holds them on the disk until the call is over (PR 4.7).
+    held: Option<Held>,
     /// Why the call sends no request now: asking ahead found the profile unreachable.
     offline: Option<String>,
     /// Why the profile could not be reached by these calls, if it could not.
     unreachable: RefCell<Option<String>>,
+    /// The trace that hears of the requests (PR 4.7).
+    trace: Option<Arc<Tracer>>,
 }
 
 impl ModelCalls {
@@ -101,10 +117,19 @@ impl ModelCalls {
             handed: RefCell::new(0),
             keep: true,
             line: Cell::new(None),
+            ahead: false,
             prefetched: RefCell::new(Vec::new()),
+            held: None,
             offline: None,
             unreachable: RefCell::new(None),
+            trace: None,
         }
+    }
+
+    /// The same calls that tell `trace` of their requests (PR 4.7).
+    pub fn traced(mut self, trace: Option<&Arc<Tracer>>) -> ModelCalls {
+        self.trace = trace.cloned();
+        self
     }
 
     /// Why the profile could not be reached by these calls (`llm-unavailable`), if so.
@@ -112,12 +137,23 @@ impl ModelCalls {
         self.unreachable.borrow().clone()
     }
 
-    /// The same calls with the answers asked ahead (`prefetched`); with `offline` the
-    /// profile could not be reached then, and a request they do not answer gets that
-    /// reason at once instead of a second wait while the project is held.
-    pub fn ahead(mut self, prefetched: Vec<Record>, offline: Option<String>) -> ModelCalls {
-        self.prefetched = RefCell::new(prefetched);
-        self.offline = offline;
+    /// Calls that ask a live model ahead of an operation on `root`: their answers go into
+    /// no `llm.jsonl` and are held on the disk until the operation is over.
+    pub fn asking_ahead(root: &Path, clock: fn() -> Timestamp) -> ModelCalls {
+        let mut c = ModelCalls::new(LlmMode::Live, root, clock).keeping(false);
+        c.ahead = true;
+        c
+    }
+
+    /// The same calls with the answers `asked` ahead; when the profile could not be reached
+    /// then, a request they do not answer gets that reason at once instead of a second
+    /// wait while the project is held.
+    pub fn after(mut self, asked: &ModelCalls) -> ModelCalls {
+        self.offline = asked.unreachable();
+        if let Some(c) = asked.client.borrow_mut().as_mut() {
+            self.prefetched = RefCell::new(c.fresh().to_vec());
+            self.held = c.take_held();
+        }
         self
     }
 
@@ -127,15 +163,6 @@ impl ModelCalls {
         if let Some(c) = self.client.borrow_mut().as_mut() {
             c.at_line(seq);
         }
-    }
-
-    /// The answers the profile gave these calls (asking ahead hands them on).
-    pub fn fresh(&self) -> Vec<Record> {
-        self.client
-            .borrow()
-            .as_ref()
-            .map(|c| c.fresh().to_vec())
-            .unwrap_or_default()
     }
 
     /// Calls in `mode` that the model will not answer: every request gets `why`.
@@ -199,7 +226,11 @@ impl ModelCalls {
             let clock = self.clock;
             let mut c = client(&self.mode, &self.root, move || clock().as_str().to_string())?
                 .keeping(self.keep)
-                .with_prefetched(self.prefetched.take());
+                .with_prefetched(self.prefetched.take())
+                .watched(self.trace.clone().map(|t| t as Arc<dyn Watch>));
+            if self.ahead {
+                c = c.asking_ahead();
+            }
             if let Some(why) = &self.offline {
                 c = c.offline(why.clone());
             }
@@ -230,6 +261,21 @@ impl ModelCalls {
     }
 }
 
+/// The answers asked ahead that the call did not take are kept (PR 4.7, [`keep_records`]),
+/// however it ended: the project had changed meanwhile, the call was refused or it broke
+/// off.
+impl Drop for ModelCalls {
+    fn drop(&mut self) {
+        let left = match self.client.get_mut() {
+            Some(c) => c.take_unserved(),
+            None => std::mem::take(self.prefetched.get_mut()),
+        };
+        if self.keep {
+            keep_records(&self.root, &left);
+        }
+    }
+}
+
 /// The error of a call of `op` for a fault of the model.
 pub fn call_error(op: &str, e: LlmError) -> CallError {
     match e {
@@ -247,6 +293,15 @@ pub fn call_error(op: &str, e: LlmError) -> CallError {
                 .data("no_answer", Value::Bool(true))
                 .data("reason", Value::from(reason))
         }
+        LlmError::BudgetExhausted { spent, limit } => CallError::new(
+            CallCode::LlmBudgetExhausted,
+            &[
+                ("spent", money(spent as f64)),
+                ("limit", money(limit as f64)),
+            ],
+        )
+        .data("spent", Value::from(spent))
+        .data("limit", Value::from(limit)),
         LlmError::InvalidOutput { problems, attempts } => {
             let shown: Vec<String> = problems
                 .iter()
@@ -343,6 +398,25 @@ mod tests {
             bad.issues[0].message.contains("/facts/4 wrong; +2"),
             "{}",
             bad.issues[0].message
+        );
+        // The limit of the project (PR 4.7) says what was spent and what the limit is.
+        let spent = call_error(
+            "brief.parse",
+            LlmError::BudgetExhausted {
+                spent: 3_000_120,
+                limit: 3_000_000,
+            },
+        );
+        assert_eq!(code(&spent), "llm-budget-exhausted");
+        assert_eq!(
+            (&spent.data["spent"], &spent.data["limit"]),
+            (&json!(3_000_120), &json!(3_000_000))
+        );
+        assert!(
+            spent.message.contains("3\u{202f}000\u{202f}120")
+                && spent.message.contains("3\u{202f}000\u{202f}000"),
+            "{}",
+            spent.message
         );
         // An answer cut off or declined has its own reason, not llm-invalid-output.
         let cut = call_error(

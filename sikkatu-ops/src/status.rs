@@ -165,6 +165,9 @@ pub fn fresh_plan_runs(model: &Project, root: &Path) -> Result<Vec<Value>, CallE
 pub fn project_status(model: &Project, _: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
     let rules = rules_of(model).map_err(|e| rules_error("project.status", model, e))?;
     let run = Suite::standard().run(Input::Model(model), rules, None);
+    if let Some(t) = ctx.trace {
+        t.checks("project.status", &run);
+    }
     let issues = run.issues();
     let n = |s: Severity| issues.iter().filter(|i| i.severity == s).count();
     let mut stale: Vec<&str> = issues

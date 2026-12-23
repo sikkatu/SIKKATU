@@ -7,6 +7,7 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 
 use crate::error::Nearest;
+use crate::route::TaskClass;
 
 /// Who speaks in a message.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -72,15 +73,11 @@ impl Message {
     }
 }
 
-/// The class of a task that reads pictures: its requests go to the profile that reads
-/// them ([`crate::Config::vision`]).
-pub const VISION: &str = "vision";
-
 /// What an operation asks of the model.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Request {
-    /// The class of the task (`extract`, `vision`, `zone`, `choose`, `write`, `chat`).
-    pub task: String,
+    /// The class of the task: what the table `route` sends to its profile (PR 4.7).
+    pub task: TaskClass,
     /// The template the request is built from (`data/prompts/<id>.md`) and its version.
     pub prompt_id: String,
     pub prompt_version: u32,
@@ -120,11 +117,22 @@ pub struct Usage {
     pub output_tokens: u64,
 }
 
+impl Usage {
+    /// Tokens in and out together: what the limit of a project counts.
+    pub fn total(self) -> u64 {
+        self.input_tokens.saturating_add(self.output_tokens)
+    }
+}
+
+/// How many bytes of words count as one token where the profile counted none.
+const BYTES_PER_TOKEN: usize = 4;
+
 /// One line of `llm.jsonl` (and of a replay file of the tests).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Record {
     pub key: String,
+    /// The class of the task by its name ([`TaskClass::as_str`]).
     pub task: String,
     pub prompt_id: String,
     pub prompt_version: u32,
@@ -144,6 +152,39 @@ pub struct Record {
     /// its answers by it. Absent outside an operation (a reply of the dialogue).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seq: Option<u64>,
+    /// The answer came into the project from a replay file (PR 4.7): the project did not
+    /// pay for it, so it is not in what the project has spent.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub replayed: bool,
+}
+
+impl Record {
+    /// Whether this is the same answer as `other`, written in another place or with another
+    /// line.
+    pub(crate) fn same_answer(&self, other: &Record) -> bool {
+        (&self.key, &self.ts, &self.response) == (&other.key, &other.ts, &other.response)
+    }
+
+    /// What the answer cost: the tokens the profile counted. A profile that counted none
+    /// (a server that leaves `usage` out) is taken at a token for every four bytes of the
+    /// words sent and written, so that a limit on the tokens of a project holds with it too
+    /// (PR 4.7): an estimate, without its thinking and its pictures.
+    pub fn tokens(&self) -> Usage {
+        if self.usage.total() > 0 {
+            return self.usage;
+        }
+        let sent: usize = self
+            .request
+            .messages
+            .iter()
+            .map(|m| m.content.len())
+            .sum::<usize>()
+            + self.request.system.len();
+        Usage {
+            input_tokens: sent.div_ceil(BYTES_PER_TOKEN) as u64,
+            output_tokens: self.response.text.len().div_ceil(BYTES_PER_TOKEN) as u64,
+        }
+    }
 }
 
 /// The answer ran into the token limit of its request (`stop_reason` `max_tokens` or
@@ -271,7 +312,10 @@ pub(crate) fn nearest(req: &Request, records: &[Record]) -> Option<Nearest> {
     if !same_prompt.is_empty() {
         return pick(same_prompt);
     }
-    let same_task: Vec<&Record> = records.iter().filter(|r| r.task == req.task).collect();
+    let same_task: Vec<&Record> = records
+        .iter()
+        .filter(|r| r.task == req.task.as_str())
+        .collect();
     if !same_task.is_empty() {
         return pick(same_task);
     }
@@ -310,7 +354,7 @@ mod tests {
 
     fn req() -> Request {
         Request {
-            task: "extract".into(),
+            task: TaskClass::Extract,
             prompt_id: "brief-parse".into(),
             prompt_version: 1,
             system: "system".into(),
@@ -349,7 +393,7 @@ mod tests {
             bytes: bytes.to_vec(),
         };
         let mut a = req();
-        a.task = VISION.into();
+        a.task = TaskClass::Vision;
         a.messages = vec![Message::user_with("page 1", vec![picture(b"one")])];
         let mut b = a.clone();
         b.messages[0].images[0].bytes = b"two".to_vec();
@@ -388,10 +432,13 @@ mod tests {
             ts: "2026-01-01T00:00:00Z".into(),
             stop: None,
             seq: None,
+            replayed: false,
         };
         let line = serde_json::to_string(&r).unwrap();
         // A record that finished and has no line of the journal is written as before.
-        assert!(!line.contains("stop") && !line.contains("seq"), "{line}");
+        for later in ["stop", "seq", "replayed"] {
+            assert!(!line.contains(later), "{line}");
+        }
         assert_eq!(
             read_records(&format!("{line}\n\n{line}\n")).unwrap().len(),
             2

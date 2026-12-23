@@ -602,7 +602,7 @@
       "message": "模型回答记录中没有对此请求的回答。"
     },
     "llm-budget-exhausted": {
-      "message": "语言模型的调用额度已用完。"
+      "message": "语言模型的令牌额度已用完：项目已用 {spent}，上限为 {limit}。要继续，请在项目的文件 inputs/local/llm.json 中调高 budget.tokens_per_project。"
     },
     "llm-unavailable": {
       "message": "语言模型不可用：{reason}。"
@@ -806,7 +806,7 @@
     "export.all": "输出成果到 out/：目前为模型的 IFC（only=ifc）；生成荷载后还有 model.loads.json：荷载及其传到桩的路径，供 SikkatuCAD 绘制。模型有错误时不启动；文件会读回并与模型比对，SikkatuCAD 内核（cadtool 或 cad-lib，inputs/local/tools.json）生成每个元素；回答为 manifest.json。"
   },
   "cli": {
-    "usage": "调用方法：\n  sikkatu call 操作 [--project 目录] [--args JSON|@文件|-] [--reason 文本] [--llm live|off|replay:文件] [--dry-run] [--json] [--as-agent]\n  sikkatu 组 动作 [--字段名 值 ...] [同样的选项]\n  sikkatu 组 动作 --help\n  sikkatu chat [--project 目录] [--llm live|replay:文件] [--input 文件] [--session 名称]\n\n以“@”开头的值从文件读取；“@@”表示字面的“@”。项目：--project；否则为含有 project.json 的当前目录；否则为变量 SIKKATU_PROJECT。如果 stdout 不是终端或给出了 --json，回答以一行 JSON 输出。\n\n操作：",
+    "usage": "调用方法：\n  sikkatu call 操作 [--project 目录] [--args JSON|@文件|-] [--reason 文本] [--llm live|off|replay:文件] [--dry-run] [--json] [--as-agent]\n  sikkatu 组 动作 [--字段名 值 ...] [同样的选项]\n  sikkatu 组 动作 --help\n  sikkatu chat [--project 目录] [--llm live|replay:文件] [--input 文件] [--session 名称]\n  sikkatu trace summary [--project 目录] [--session 名称]\n\n以“@”开头的值从文件读取；“@@”表示字面的“@”。项目：--project；否则为含有 project.json 的当前目录；否则为变量 SIKKATU_PROJECT。如果 stdout 不是终端或给出了 --json，回答以一行 JSON 输出。\n\n操作：",
     "command_line": "  sikkatu {command} — {description}",
     "op_header": "sikkatu {command}（操作 {op}）— {description}",
     "op_effect": "效果：{effect}；对智能体开放：{agent}。",
@@ -925,7 +925,8 @@
     "geology_read_none": "没有差异：草稿可以采用（geology import --file {draft_file}）。",
     "geology_read_head": "差异 {n} 处——在 geology import 之前与客户逐一核对：",
     "geology_read_line": "  {text}",
-    "chat_help": "sikkatu chat — 与 Sikkatu 就项目对话：你说出心目中的房子，智能体提出需求问题，展示摘要和平面方案并调用操作；每个操作都经过与命令相同的关口和相同的日志。\n  --project 目录 — 项目（目录不存在时创建）；否则为含有 project.json 的当前目录或 SIKKATU_PROJECT\n  --llm live|replay:文件 — 语言模型；如有 inputs/local/llm.json，默认为 live\n  --input 文件 — 从文件读取回答（用一行 --- 分隔）；从文件无法确认任何内容\n  --session 名称 — sessions/ 中对话的名称（默认 main）"
+    "chat_help": "sikkatu chat — 与 Sikkatu 就项目对话：你说出心目中的房子，智能体提出需求问题，展示摘要和平面方案并调用操作；每个操作都经过与命令相同的关口和相同的日志。\n  --project 目录 — 项目（目录不存在时创建）；否则为含有 project.json 的当前目录或 SIKKATU_PROJECT\n  --llm live|replay:文件 — 语言模型；如有 inputs/local/llm.json，默认为 live\n  --input 文件 — 从文件读取回答（用一行 --- 分隔）；从文件无法确认任何内容\n  --session 名称 — sessions/ 中对话的名称（默认 main）",
+    "trace_help": "sikkatu trace summary — 程序在一次会话中做了什么、时间用在哪里：操作和检查、关口拦下了什么、语言模型按工作种类使用的令牌，以及未完成的内容；最后是项目累计使用的令牌数。读取项目的 trace/名称.jsonl；文件夹 trace/ 可以删除：之后会话重新开始记录，项目累计的令牌数不变。\n  --project 目录 — 项目；否则为含有 project.json 的当前目录或 SIKKATU_PROJECT\n  --session 名称 — 对话的名称（默认 main），或 cli 表示命令行的调用"
   },
   "stages": {
     "input": "输入需求",
@@ -980,7 +981,8 @@
     "summary_shown": "已展示需求摘要",
     "shown": "[已展示：{list}]",
     "prompt": "> ",
-    "unverified": "[未核实] "
+    "unverified": "[未核实] ",
+    "budget_again": "请调高额度，然后重复你的上一句话；对话无需关闭。"
   },
   "geology_read": {
     "layer": "地层 {id}",
@@ -1008,5 +1010,52 @@
     "assumed-end": "第 {page} 页，{what}：没有印出钻孔深度；按最深的土样或地层取 {a} 米。",
     "assumed-concrete": "第 {page} 页，{what}：没有印出桩混凝土的重度；取 2.4 吨/立方米。",
     "assumed-friction-from": "第 {page} 页，{what}：没有印出侧摩阻力起算深度；按最上面的摩阻力地层取 {a} 米。"
+  },
+  "trace": {
+    "head": "会话 {session}：从 {from} 到 {to}（UTC）。",
+    "none": "项目中没有会话 {session} 的跟踪记录。",
+    "there_are": "有这些会话的跟踪记录：{list}。用 --session 名称 选择。",
+    "empty": "会话 {session} 的跟踪记录中没有事件。",
+    "section": "{title} — {parts}：",
+    "sep": "，",
+    "ops": "操作（{n} 次）",
+    "of_model": "其中语言模型 {time}",
+    "longest": "最长一次 {time}",
+    "refused": "被拒 {n} 次",
+    "refused_codes": "被拒 {n} 次（{codes}）",
+    "gates": "关口：",
+    "gate_checks": "因检查问题未放行：{codes}",
+    "gate_confirmed": "用户已在终端中确认",
+    "checks": "检查（运行 {n} 次）",
+    "others": "其余（{n} 项）",
+    "model": "语言模型（请求 {n} 次）",
+    "model_recorded": "语言模型：{n} 个回答来自记录，没有发出请求。",
+    "recorded": "来自记录的回答，未发出请求：{n}",
+    "tokens": "令牌 {total} 个",
+    "tokens_in_out": "令牌 {total} 个（请求中 {input}，回答中 {output}）",
+    "profiles": "配置档 {list}",
+    "failed": "未得到回答 {n} 次（{reasons}）",
+    "task_extract": "读取话语和文件",
+    "task_vision": "从图片读取页面",
+    "task_zone": "按楼层和朝向安排房间",
+    "task_choose": "选择方案",
+    "task_write": "撰写文字",
+    "task_chat": "对话的回答",
+    "result_length": "回答在令牌上限处中断",
+    "result_refusal": "模型拒绝回答",
+    "result_no-answer": "模型服务器没有回答",
+    "result_unavailable": "设置或服务器的回答不合适",
+    "result_budget": "项目的令牌额度已用完",
+    "result_off": "模型已关闭",
+    "result_replay-miss": "回答记录中没有",
+    "open": "未完成——程序仍在运行或已被停止：",
+    "open_op": "{op}：开始于 {at}",
+    "open_ask": "向语言模型的请求 — {task}，配置档 {profile}：发送于 {at}",
+    "spent": "项目累计使用的令牌：{spent}。",
+    "spent_of": "项目累计使用的令牌：{spent}，上限 {limit}。",
+    "time_ms": "{n} 毫秒",
+    "time_s": "{n} 秒",
+    "time_min": "{min} 分 {s} 秒",
+    "time_h": "{h} 小时 {min} 分"
   }
 }

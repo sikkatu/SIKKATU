@@ -9,11 +9,16 @@
 //! sikkatu GROUP ACTION [--field-name VALUE ...] [the same flags]
 //! sikkatu verify | export | fork DIR        (verify.all, export.all, project.fork)
 //! sikkatu chat [--project DIR] [--llm MODE] [--input FILE] [--session NAME]
+//! sikkatu trace summary [--project DIR] [--session NAME]
 //! ```
 //!
 //! * `chat` is the dialogue of `sikkatu-agent` (PR 3.6): the replies of the user from the
 //!   terminal, or from a file with `--input` (separated by a line `---`); a call the
 //!   gates hold for confirmation asks the terminal, and with `--input` nothing confirms.
+//!
+//! * `trace summary` adds up the trace of a session (PR 4.7): what was done, how long it took
+//!   and the tokens spent. The calls of the command line go to the session `cli`, those of
+//!   a dialogue to its own. It is no operation: it reads one file and writes no line.
 //!
 //! * A short command `GROUP ACTION` is the operation `GROUP.ACTION` (a dash in the action
 //!   is an underscore). Its flags come from the JSON Schema of the arguments: every
@@ -301,12 +306,20 @@ pub struct ChatRequest {
     pub session: String,
 }
 
+/// The summary of a trace to print (PR 4.7).
+#[derive(Clone, Debug, PartialEq)]
+pub struct TraceRequest {
+    pub project: String,
+    pub session: String,
+}
+
 /// What the command line asks for.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Command {
     Help(String),
     Run(Request),
     Chat(ChatRequest),
+    Trace(TraceRequest),
 }
 
 /// What parsing reads besides the arguments.
@@ -378,6 +391,9 @@ pub fn parse(
     let first = first.unwrap_or_default();
     if first == "chat" {
         return parse_chat(&args[1..], ctx);
+    }
+    if first == "trace" {
+        return parse_trace(&args[1..], ctx);
     }
     // The operation, the rest of the arguments, whether field flags are taken, and the
     // arguments a shortcut gives itself.
@@ -529,10 +545,64 @@ pub fn parse(
     }))
 }
 
+/// The session of a dialogue that names none.
+const MAIN_SESSION: &str = "main";
+
+/// The project of a command that is no operation: the one `given`, else the current
+/// directory when it holds `project.json`, else `SIKKATU_PROJECT`.
+fn project_of(given: Option<String>, ctx: &Context) -> Option<String> {
+    given
+        .or_else(|| {
+            ctx.cwd
+                .join("project.json")
+                .is_file()
+                .then(|| ctx.cwd.display().to_string())
+        })
+        .or_else(|| ctx.env_project.clone().filter(|p| !p.is_empty()))
+}
+
+/// `sikkatu trace summary` and its flags (PR 4.7).
+fn parse_trace(rest: &[String], ctx: &mut Context) -> Result<Command, ParseError> {
+    let help = || Ok(Command::Help(format!("{}\n", text("trace_help", &[]))));
+    match rest.first().map(String::as_str) {
+        Some("summary") => {}
+        Some("-h" | "--help") => return help(),
+        action => {
+            let command = action.map_or("trace".to_string(), |a| format!("trace {a}"));
+            return Err(usage(
+                "trace",
+                "cli-command-unknown",
+                &[("command", command)],
+            ));
+        }
+    }
+    let mut project = None;
+    let mut session = MAIN_SESSION.to_string();
+    let mut i = 1;
+    while i < rest.len() {
+        let flag = rest[i].as_str();
+        let value = |i: usize| {
+            rest.get(i + 1)
+                .cloned()
+                .ok_or_else(|| usage("trace", "cli-flag-value", &[("flag", flag.into())]))
+        };
+        match flag {
+            "-h" | "--help" => return help(),
+            "--project" => project = Some(value(i)?),
+            "--session" => session = value(i)?,
+            _ => return Err(usage("trace", "cli-flag-unknown", &[("flag", flag.into())])),
+        }
+        i += 2;
+    }
+    let project =
+        project_of(project, ctx).ok_or_else(|| usage("trace", "project-required", &[]))?;
+    Ok(Command::Trace(TraceRequest { project, session }))
+}
+
 /// The flags of `sikkatu chat`.
 fn parse_chat(rest: &[String], ctx: &mut Context) -> Result<Command, ParseError> {
     let (mut project, mut llm, mut input) = (None, None, None);
-    let mut session = "main".to_string();
+    let mut session = MAIN_SESSION.to_string();
     let mut i = 0;
     while i < rest.len() {
         let flag = rest[i].as_str();
@@ -551,15 +621,7 @@ fn parse_chat(rest: &[String], ctx: &mut Context) -> Result<Command, ParseError>
         }
         i += 2;
     }
-    let project = project
-        .or_else(|| {
-            ctx.cwd
-                .join("project.json")
-                .is_file()
-                .then(|| ctx.cwd.display().to_string())
-        })
-        .or_else(|| ctx.env_project.clone().filter(|p| !p.is_empty()))
-        .ok_or_else(|| usage("chat", "cli-chat-project", &[]))?;
+    let project = project_of(project, ctx).ok_or_else(|| usage("chat", "cli-chat-project", &[]))?;
     Ok(Command::Chat(ChatRequest {
         project,
         llm,
@@ -1395,13 +1457,12 @@ fn chat_text(key: &str, params: &[(&str, &str)]) -> String {
 fn chat_exit(e: &ChatError) -> i32 {
     match e {
         ChatError::Model(m) => model_code(m).exit_code(),
+        ChatError::Budget(_) => CallCode::LlmBudgetExhausted.exit_code(),
         ChatError::Call(_) => CallCode::OpFailed.exit_code(),
         ChatError::Session(_) => CallCode::Internal.exit_code(),
     }
 }
 
-/// Runs a dialogue: the replies of `--input`, or lines of the terminal until an empty
-/// one. The transcript of `--input` is what `sikkatu_agent::run_dialogue` gives.
 /// The language of the project at `dir` (PR 3.17); Russian without one that reads.
 fn project_lang(dir: Option<&str>) -> sikkatu_ops::lang::Lang {
     dir.and_then(|d| std::fs::read_to_string(Path::new(d).join("project.json")).ok())
@@ -1432,6 +1493,28 @@ fn project_text_lang(text: &str) -> Option<sikkatu_ops::lang::Lang> {
     })
 }
 
+/// Prints the summary of the trace of a session (PR 4.7); without such a trace says which
+/// sessions have one.
+pub fn run_trace(t: &TraceRequest) -> i32 {
+    let root = PathBuf::from(&t.project);
+    let _lang = sikkatu_ops::lang::Scope::enter(project_lang(Some(&t.project)));
+    let (out, code) = if sikkatu_ops::lock::is_project(&root) {
+        match sikkatu_agent::trace::of_project(&root, &t.session) {
+            Ok(summary) => (summary, 0),
+            Err(why) => (format!("{why}\n"), CallCode::BadRequest.exit_code()),
+        }
+    } else {
+        let e = CallError::new(CallCode::ProjectNotFound, &[("project", t.project.clone())]);
+        (format!("{}\n", e.message), e.code.exit_code())
+    };
+    let mut stdout = io::stdout().lock();
+    let _ = stdout.write_all(out.as_bytes());
+    let _ = stdout.flush();
+    code
+}
+
+/// Runs a dialogue: the replies of `--input`, or lines of the terminal until an empty
+/// one. The transcript of `--input` is what `sikkatu_agent::run_dialogue` gives.
 pub fn run_chat(c: &ChatRequest) -> i32 {
     let root = PathBuf::from(&c.project);
     let _lang = sikkatu_ops::lang::Scope::enter(project_lang(Some(&c.project)));
@@ -1586,6 +1669,7 @@ pub fn main_with(args: &[String]) -> i32 {
             return 0;
         }
         Ok(Command::Chat(c)) => return run_chat(&c),
+        Ok(Command::Trace(t)) => return run_trace(&t),
         Ok(Command::Run(r)) => {
             project.clone_from(&r.call.project);
             let mut env = Env::cli(r.as_agent);
@@ -1660,6 +1744,46 @@ mod tests {
             parse_args(&["chat", "--help"]).unwrap(),
             Command::Help(_)
         ));
+    }
+
+    #[test]
+    fn trace_summary_takes_its_own_flags() {
+        let of = |project: &str, session: &str| {
+            Command::Trace(TraceRequest {
+                project: project.into(),
+                session: session.into(),
+            })
+        };
+        assert_eq!(
+            parse_args(&["trace", "summary"]).unwrap(),
+            of("/env/project", "main")
+        );
+        assert_eq!(
+            parse_args(&["trace", "summary", "--session", "cli", "--project", "p"]).unwrap(),
+            of("p", "cli")
+        );
+        for args in [
+            vec!["trace", "--help"],
+            vec!["trace", "summary", "--session", "cli", "-h"],
+        ] {
+            assert_eq!(
+                parse_args(&args).unwrap(),
+                Command::Help(format!("{}\n", text("trace_help", &[])))
+            );
+        }
+        for (args, reason) in [
+            (vec!["trace"], "cli-command-unknown"),
+            (vec!["trace", "show"], "cli-command-unknown"),
+            (vec!["trace", "summary", "--session"], "cli-flag-value"),
+            (vec!["trace", "summary", "--llm", "off"], "cli-flag-unknown"),
+        ] {
+            let (op, e) = parse_args(&args).unwrap_err();
+            assert_eq!(
+                (op.as_str(), &e.data["reason"]),
+                ("trace", &serde_json::json!(reason)),
+                "{args:?}"
+            );
+        }
     }
 
     #[test]

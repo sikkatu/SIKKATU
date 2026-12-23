@@ -5,7 +5,9 @@
 //! machine: its keys on the journal line, its answer in `llm.jsonl`, the line repeated
 //! from that answer after a crash, and no coordinate of the plot in anything sent
 //! (`egress_whitelist`). From PR 3.11: the project is free while the model answers, and a
-//! wrong answer is asked again while each line repeats with its own answers.
+//! wrong answer is asked again while each line repeats with its own answers. From PR 4.7:
+//! the token limit of the project, the answers a call did not take, and what the trace says
+//! of a request while it runs.
 
 use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -15,6 +17,7 @@ use std::sync::{Arc, Mutex};
 
 use serde_json::{json, Value};
 use sikkatu_model::{from_json_str, Lang, Project, Timestamp, Uuid};
+use sikkatu_ops::trace::{Event, Origin};
 use sikkatu_ops::{dispatch, Actor, Call, Channel, Env, Journal, Reply};
 
 fn clock() -> Timestamp {
@@ -600,12 +603,27 @@ fn project_free(dir: &Path) -> bool {
 }
 
 fn stand_in_full(answers: Vec<(u16, String)>, project: Option<PathBuf>) -> StandIn {
+    let free = Arc::new(Mutex::new(Vec::new()));
+    let seen = Arc::clone(&free);
+    let mut s = stand_in_during(answers, move |_| {
+        if let Some(p) = &project {
+            seen.lock().unwrap().push(project_free(p));
+        }
+    });
+    s.free = free;
+    s
+}
+
+/// The stand-in that does `during` with the number of each request (from 0) before it
+/// answers it.
+fn stand_in_during(
+    answers: Vec<(u16, String)>,
+    during: impl Fn(usize) + Send + 'static,
+) -> StandIn {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();
     let bodies = Arc::new(Mutex::new(Vec::new()));
-    let free = Arc::new(Mutex::new(Vec::new()));
     let kept = Arc::clone(&bodies);
-    let seen = Arc::clone(&free);
     std::thread::spawn(move || {
         for (n, stream) in listener.incoming().enumerate() {
             let mut s = stream.unwrap();
@@ -625,9 +643,7 @@ fn stand_in_full(answers: Vec<(u16, String)>, project: Option<PathBuf>) -> Stand
             let mut body = vec![0; length];
             reader.read_exact(&mut body).unwrap();
             kept.lock().unwrap().push(String::from_utf8(body).unwrap());
-            if let Some(p) = &project {
-                seen.lock().unwrap().push(project_free(p));
-            }
+            during(n);
             let (status, content) = answers
                 .get(n)
                 .or(answers.last())
@@ -648,7 +664,11 @@ fn stand_in_full(answers: Vec<(u16, String)>, project: Option<PathBuf>) -> Stand
             s.write_all(reply.as_bytes()).unwrap();
         }
     });
-    StandIn { port, bodies, free }
+    StandIn {
+        port,
+        bodies,
+        free: Arc::default(),
+    }
 }
 
 /// `inputs/local/llm.json` of `p` with one profile at the stand-in `s`.
@@ -718,6 +738,268 @@ fn the_project_is_free_while_the_model_answers() {
         1,
         "{message}"
     );
+}
+
+/// The records of `llm.jsonl` of `p`.
+fn records(p: &Path) -> Vec<Value> {
+    fs::read_to_string(p.join("llm.jsonl"))
+        .unwrap()
+        .lines()
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect()
+}
+
+/// Once the project has spent its token limit (PR 4.7) the model is asked nothing more: a
+/// reading that needs it is refused, the words are not read in its place (the limit is the
+/// user's), and the refusal has its line. Everything else goes on, and so does the reading
+/// as soon as the file has a higher limit.
+#[test]
+fn a_spent_limit_stops_the_model_and_nothing_else() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("p");
+    new_project(&p);
+    let s = stand_in(vec![levels("two storeys"), levels("two floors")]);
+    // An answer of the stand-in costs 15 tokens.
+    let limit = |tokens: u64| {
+        live_profile(&p, &s, json!({}));
+        let file = p.join("inputs/local/llm.json");
+        let mut v: Value = serde_json::from_str(&fs::read_to_string(&file).unwrap()).unwrap();
+        v["budget"] = json!({"tokens_per_project": tokens});
+        fs::write(&file, v.to_string()).unwrap();
+    };
+    let parse = |text: &str| dispatch(&call("brief.parse", json!({"text": text}), &p), &user());
+    limit(15);
+    let r = parse("two storeys");
+    assert!(r.ok, "{}", r.to_json());
+    let before = fs::read(p.join("project.json")).unwrap();
+    let r = parse("two floors");
+    assert_eq!(code(&r), "llm-budget-exhausted", "{}", r.to_json());
+    let e = r.error.as_ref().unwrap();
+    assert_eq!(
+        (&e.data["spent"], &e.data["limit"]),
+        (&json!(15), &json!(15))
+    );
+    assert!(e.message.contains("budget.tokens_per_project"), "{e}");
+    assert_eq!(s.bodies.lock().unwrap().len(), 1, "nobody was asked");
+    assert_eq!(fs::read(p.join("project.json")).unwrap(), before);
+    let line = Journal::new(&p).lines().unwrap().pop().unwrap();
+    assert_eq!(
+        (r.seq, line.result.as_str(), line.llm.len()),
+        (Some(line.seq), "llm-budget-exhausted", 0)
+    );
+    // Without the model the project goes on.
+    assert!(dispatch(&call("model.summary", json!({}), &p), &user()).ok);
+    let r = dispatch(
+        &off("brief.parse", json!({"text": "two floors"}), &p),
+        &user(),
+    );
+    assert!(r.ok, "{}", r.to_json());
+    limit(100);
+    let r = parse("two floors");
+    assert!(r.ok, "{}", r.to_json());
+    assert_eq!(s.bodies.lock().unwrap().len(), 2);
+}
+
+/// An answer asked ahead that the call does not take was paid for (PR 4.7): it stays in
+/// `llm.jsonl` without a line. Here the project changes while the model answers, so the
+/// call asks again, with the brief as it is then.
+#[test]
+fn an_answer_the_call_did_not_take_stays_on_record() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("p");
+    new_project(&p);
+    let other = p.clone();
+    let s = stand_in_during(vec![(200, levels("two storeys"))], move |n| {
+        if n == 0 {
+            let r = dispatch(
+                &off("brief.parse", json!({"text": "Three bedrooms."}), &other),
+                &user(),
+            );
+            assert!(r.ok, "{}", r.to_json());
+        }
+    });
+    live_profile(&p, &s, json!({}));
+    let r = dispatch(
+        &call("brief.parse", json!({"text": "two storeys"}), &p),
+        &user(),
+    );
+    assert!(r.ok, "{}", r.to_json());
+    assert_eq!(s.bodies.lock().unwrap().len(), 2);
+    let all = records(&p);
+    let seqs: Vec<&Value> = all.iter().map(|r| &r["seq"]).collect();
+    assert_eq!(seqs, [&json!(r.seq), &Value::Null], "{all:?}");
+    assert_ne!(all[0]["key"], all[1]["key"]);
+    // The journal still repeats: the line has its own answer.
+    let r = dispatch(&call("ops.replay", json!({}), &p), &user());
+    assert!(r.ok, "{}", r.to_json());
+}
+
+/// The answers asked ahead are on the disk while their operation still asks (PR 4.7), so a
+/// program killed then loses none; once the line has them the file is empty. A project that
+/// holds it, or a cut line set aside, is still deleted.
+#[test]
+fn answers_asked_ahead_are_held_on_the_disk() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("p");
+    new_project(&p);
+    let held = Arc::new(Mutex::new(Vec::new()));
+    let (seen, root) = (Arc::clone(&held), p.clone());
+    let answers = vec![(200, levels("four storeys")), (200, levels("two storeys"))];
+    let s = stand_in_during(answers, move |_| {
+        let file = fs::read_to_string(root.join(".llm-ahead.jsonl")).unwrap();
+        let there = (file.lines().count(), root.join("llm.jsonl").exists());
+        seen.lock().unwrap().push(there);
+    });
+    live_profile(&p, &s, json!({}));
+    let c = call("brief.parse", json!({"text": "two storeys"}), &p);
+    let r = dispatch(&c, &user());
+    assert!(r.ok, "{}", r.to_json());
+    // A wrong answer, then the one after its repair.
+    assert_eq!(*held.lock().unwrap(), [(0, false), (1, false)]);
+    assert_eq!(fs::read(p.join(".llm-ahead.jsonl")).unwrap(), b"");
+    let seqs: Vec<Value> = records(&p).iter().map(|r| r["seq"].clone()).collect();
+    assert_eq!(seqs, [json!(r.seq), json!(r.seq)]);
+    fs::write(p.join("llm.jsonl.torn"), "{\n").unwrap();
+    let (_, foreign) = sikkatu_ops::ops::project_entries(&p).unwrap();
+    assert_eq!(foreign, [""; 0]);
+}
+
+/// The trace says that a request left before its answer is there, so a program that hangs on
+/// the model shows it (PR 4.7); then the answer with its tokens, once, though the operation
+/// takes it after it was asked ahead; and how much of the call was the wait for it. No words
+/// are in it. The same request served from the record costs nothing.
+#[test]
+fn the_trace_tells_of_a_request_while_it_runs() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("p");
+    new_project(&p);
+    let during = Arc::new(Mutex::new(Vec::new()));
+    let (seen, root) = (Arc::clone(&during), p.clone());
+    let s = stand_in_during(vec![(200, levels("two storeys"))], move |_| {
+        *seen.lock().unwrap() = events(&root);
+        std::thread::sleep(std::time::Duration::from_millis(30));
+    });
+    live_profile(&p, &s, json!({}));
+    let mut env = user();
+    env.trace = Some("t".into());
+    let c = call("brief.parse", json!({"text": "two storeys"}), &p);
+    let r = dispatch(&c, &env);
+    assert!(r.ok, "{}", r.to_json());
+    let key = Journal::new(&p).lines().unwrap().pop().unwrap().llm[0].clone();
+    match during.lock().unwrap().as_slice() {
+        [Event::Start { op, .. }, Event::Ask {
+            key: k,
+            task,
+            profile,
+            model,
+        }] => assert_eq!(
+            [op, k, task, profile, model],
+            ["brief.parse", &key, "extract", "api", "stand-in"]
+        ),
+        other => panic!("{other:?}"),
+    }
+    let after = events(&p);
+    assert_eq!(after.len(), 4, "{after:?}");
+    match &after[2] {
+        Event::Llm {
+            key: k,
+            from,
+            input_tokens,
+            output_tokens,
+            result,
+            ms,
+            ..
+        } => {
+            assert_eq!((k, *from, result.as_str()), (&key, Origin::Profile, "ok"));
+            assert_eq!((*input_tokens, *output_tokens), (10, 5));
+            assert!(*ms >= 30.0, "{ms}");
+        }
+        other => panic!("{other:?}"),
+    }
+    match &after[3] {
+        Event::Op {
+            seq,
+            result,
+            ms,
+            llm_ms,
+            ..
+        } => {
+            assert_eq!((*seq, result.as_str()), (r.seq, "ok"));
+            assert!(*llm_ms >= 30.0 && ms >= llm_ms, "{ms} {llm_ms}");
+        }
+        other => panic!("{other:?}"),
+    }
+    let file = fs::read_to_string(p.join("trace/t.jsonl")).unwrap();
+    assert!(!file.contains("storeys"), "{file}");
+    // The same project and the same words again: served from the record.
+    fs::remove_dir_all(p.join("trace")).unwrap();
+    let r = dispatch(
+        &{
+            let mut c = c.clone();
+            c.llm = Some(format!("replay:{}", p.join("llm.jsonl").display()));
+            c
+        },
+        &env,
+    );
+    // The brief has changed since, so its request is another one: the trace names the miss.
+    assert_eq!(code(&r), "llm-replay-miss");
+    match events(&p).as_slice() {
+        [Event::Start { .. }, Event::Llm { from, result, .. }, Event::Op { llm_ms, .. }] => {
+            assert_eq!((*from, result.as_str()), (Origin::Nobody, "replay-miss"));
+            assert!(*llm_ms < 30.0);
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
+/// The key of the profile is in no file of the project (PR 4.7: the trace and the answers
+/// held on the disk among them), also when the profile refuses it and says it back.
+#[test]
+fn the_key_is_in_no_file_of_the_project() {
+    use std::os::unix::fs::PermissionsExt;
+    const KEY: &str = "sk-test-0a1b2c3d4e5f60718293a4b5c6d7e8f9";
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("p");
+    new_project(&p);
+    let key_file = d.path().join("key");
+    fs::write(&key_file, KEY).unwrap();
+    fs::set_permissions(&key_file, fs::Permissions::from_mode(0o600)).unwrap();
+    let refusal = json!({"error": format!("invalid key {KEY}")}).to_string();
+    let s = stand_in_full(vec![(200, levels("two storeys")), (401, refusal)], None);
+    live_profile(&p, &s, json!({"key_file": key_file, "retries": 0}));
+    let mut env = user();
+    env.trace = Some("t".into());
+    for text in ["two storeys", "three storeys"] {
+        let r = dispatch(&call("brief.parse", json!({"text": text}), &p), &env);
+        assert!(r.ok && !r.to_json().contains(KEY), "{}", r.to_json());
+    }
+    assert!(events(&p)
+        .iter()
+        .any(|e| matches!(e, Event::Llm { result, .. } if result == "no-answer")));
+    let (mut dirs, mut files) = (vec![p.clone()], 0);
+    while let Some(dir) = dirs.pop() {
+        for e in fs::read_dir(dir).unwrap() {
+            let path = e.unwrap().path();
+            if path.is_dir() {
+                dirs.push(path);
+                continue;
+            }
+            files += 1;
+            let text = String::from_utf8_lossy(&fs::read(&path).unwrap()).into_owned();
+            assert!(!text.contains(KEY), "{}", path.display());
+        }
+    }
+    assert!(files > 6, "{files}");
+}
+
+/// The events of the trace `t` of `p`.
+fn events(p: &Path) -> Vec<Event> {
+    sikkatu_ops::trace::read(p, "t")
+        .unwrap()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|t| t.event)
+        .collect()
 }
 
 /// A wrong answer stays in `llm.jsonl` but is not served again (PR 3.11): the same words

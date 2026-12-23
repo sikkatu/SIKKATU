@@ -118,6 +118,7 @@ fn repeat(
         dry_run: false,
         replay: true,
         llm: &calls,
+        trace: None,
     };
     // The texts of the line in the language the project had before it (PR 3.17).
     let l = crate::lang::of_project(model);

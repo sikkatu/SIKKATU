@@ -33,7 +33,13 @@
 //! model of the project is read under the shared lock and let go, the operation runs as a
 //! dry run on a copy, and the answers it got go with the call, which then takes the
 //! project and is served those answers. So no client waits for the project while the
-//! model thinks; only what changed meanwhile is asked again, under the lock.
+//! model thinks; only what changed meanwhile is asked again, under the lock. The answers
+//! are paid for, so none is lost (PR 4.7): they are held on the disk until the call is over
+//! ([`sikkatu_llm::Held`]), and one the call did not take stays on record without a line.
+//!
+//! The call leaves its events in the trace of its session (PR 4.7, [`crate::trace`]) when
+//! the environment names one: its beginning and its end, the requests to the model, the
+//! times of the checks and what a gate stopped.
 //!
 //! A broken project (its `project.json` does not read as a model, is gone, or the
 //! journal cannot be brought back to it) still answers the operations of
@@ -49,10 +55,12 @@ use std::fs::{self, File};
 use std::io::Read;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Component, Path, PathBuf};
+use std::sync::Arc;
 use std::time::Instant;
 
 use serde_json::{json, Value};
 use sikkatu_model::{validate, Issue, Project, Sha256Hex, Timestamp, Uuid};
+use sikkatu_verify::{blocking, rules_of, Input, Suite};
 
 use crate::call::{Call, CallCode, CallError, LlmMode, Reply, ReplyStats};
 use crate::gates::{Decision, Policy};
@@ -62,6 +70,7 @@ use crate::lock::LockMode;
 use crate::ops::{new_project, project_entries};
 use crate::registry::{Kind, LlmUse, OpCtx, OpDef, Registry};
 use crate::store::{is_broken, Done, Invocation, Opened, Replay, Store, Work};
+use crate::trace::{ms, Event, GateKind, Tracer, Verdict, CLI_SESSION};
 use crate::util::{failpoint, utc_now};
 
 /// The longest `reason`, in characters.
@@ -86,6 +95,9 @@ pub struct Env<'a> {
     pub terminal: Option<&'a dyn Terminal>,
     /// The model mode given at launch (`--llm`).
     pub llm: Option<LlmMode>,
+    /// The session whose trace takes the events of the calls (`trace/<session>.jsonl`,
+    /// PR 4.7); no trace without one.
+    pub trace: Option<String>,
     /// The time of a call.
     pub clock: fn() -> Timestamp,
     /// The `meta.uuid` of a new project.
@@ -102,6 +114,7 @@ impl<'a> Env<'a> {
             projects_dir: None,
             terminal: None,
             llm: None,
+            trace: None,
             clock: utc_now,
             uuid: random_uuid,
         }
@@ -127,7 +140,8 @@ pub fn cli_actor(
 
 impl Env<'_> {
     /// The environment of the command line: the actor from the terminals of this process,
-    /// `--as-agent` and `SIKKATU_AS_AGENT`.
+    /// `--as-agent` and `SIKKATU_AS_AGENT`; its calls are traced as the session
+    /// [`CLI_SESSION`].
     pub fn cli(as_agent_flag: bool) -> Env<'static> {
         use std::io::IsTerminal;
         let var = std::env::var("SIKKATU_AS_AGENT").ok();
@@ -137,7 +151,9 @@ impl Env<'_> {
             as_agent_flag,
             var.as_deref(),
         );
-        Env::new(actor, Channel::Cli)
+        let mut env = Env::new(actor, Channel::Cli);
+        env.trace = Some(CLI_SESSION.to_string());
+        env
     }
 }
 
@@ -186,6 +202,7 @@ impl Replay for RegistryReplay<'_> {
             dry_run: false,
             replay: true,
             llm: &calls,
+            trace: None,
         };
         f(model, &line.args, &ctx)
             .map(|_| ())
@@ -225,14 +242,23 @@ pub fn dispatch(call: &Call, env: &Env) -> Reply {
 /// Runs a call through `registry` (tests add probe operations to the standard ones).
 pub fn dispatch_with(registry: &Registry, call: &Call, env: &Env) -> Reply {
     let start = Instant::now();
-    let outcome = catch_unwind(AssertUnwindSafe(|| run(registry, call, env)));
+    let trace = tracer(registry, call, env);
+    if let Some(t) = &trace {
+        t.note(Event::Start {
+            op: call.op.clone(),
+            actor: env.actor,
+        });
+    }
+    let outcome = catch_unwind(AssertUnwindSafe(|| {
+        run(registry, call, env, trace.as_ref())
+    }));
     let outcome = outcome.unwrap_or_else(|_| {
         Err(CallError::new(
             CallCode::Internal,
             &[("reason", "panic".to_string())],
         ))
     });
-    match outcome {
+    let reply = match outcome {
         Ok(s) => Reply {
             ok: true,
             op: call.op.clone(),
@@ -251,7 +277,34 @@ pub fn dispatch_with(registry: &Registry, call: &Call, env: &Env) -> Reply {
             r.dry_run = call.dry_run.then_some(true);
             r
         }
+    };
+    if let Some(t) = &trace {
+        t.note(Event::Op {
+            op: call.op.clone(),
+            seq: reply.seq,
+            actor: env.actor,
+            result: reply
+                .error
+                .as_ref()
+                .map_or("ok", |e| e.code.as_str())
+                .to_string(),
+            ms: ms(start.elapsed()),
+            llm_ms: ms(t.waited()),
+        });
     }
+    reply
+}
+
+/// The trace that takes the events of `call` (PR 4.7): none when the environment names no
+/// session, on a dry run (it writes no file) and for a call without a project.
+fn tracer(registry: &Registry, call: &Call, env: &Env) -> Option<Arc<Tracer>> {
+    let session = env.trace.as_deref()?;
+    let op = registry.get(&call.op)?;
+    if call.dry_run || matches!(op.kind, Kind::Catalog | Kind::List) {
+        return None;
+    }
+    let root = project_root(call, env).ok()?;
+    Tracer::new(&root, session, env.clock).map(Arc::new)
 }
 
 fn bad_request(reason: &str) -> CallError {
@@ -313,7 +366,8 @@ fn check_reason(op: &OpDef, call: &Call, effect: Effect) -> Result<(), CallError
     Ok(())
 }
 
-/// The effect gates for one call; `Ok` lets it through.
+/// The effect gates for one call; `Ok` lets it through. What they stop or ask goes to
+/// `trace`.
 fn pass_gates(
     op: &OpDef,
     effect: Effect,
@@ -321,22 +375,46 @@ fn pass_gates(
     env: &Env,
     root: &Path,
     dry_run: bool,
+    trace: Option<&Arc<Tracer>>,
 ) -> Result<(), CallError> {
+    let note = |verdict: Verdict, reason: &str| {
+        if let Some(t) = trace {
+            t.note(Event::Gate {
+                op: op.name.to_string(),
+                gate: GateKind::Effect,
+                verdict,
+                reason: reason.to_string(),
+                codes: Vec::new(),
+            });
+        }
+    };
+    let stop = |verdict: Verdict, reason: &str| {
+        note(verdict, reason);
+        Err(gate_blocked(op, effect, reason))
+    };
     match policy.decide(env.actor, effect, op.agent) {
         (Decision::Allow, _) => Ok(()),
-        (Decision::Block, reason) => Err(gate_blocked(op, effect, reason)),
+        (Decision::Block, reason) => stop(Verdict::Blocked, reason),
         (Decision::Confirm, _) => match env.terminal {
-            None => Err(gate_blocked(op, effect, "confirm-no-terminal")),
+            None => stop(Verdict::Blocked, "confirm-no-terminal"),
             // A dry run changes nothing, so it does not ask; it goes as far as a real
             // call would with a terminal.
             Some(_) if dry_run => Ok(()),
-            Some(t) if t.confirm(op.name, effect, root) => Ok(()),
-            Some(_) => Err(gate_blocked(op, effect, "confirm-declined")),
+            Some(t) if t.confirm(op.name, effect, root) => {
+                note(Verdict::Confirmed, "");
+                Ok(())
+            }
+            Some(_) => stop(Verdict::Declined, "confirm-declined"),
         },
     }
 }
 
-fn run(registry: &Registry, call: &Call, env: &Env) -> Result<Success, CallError> {
+fn run(
+    registry: &Registry,
+    call: &Call,
+    env: &Env,
+    trace: Option<&Arc<Tracer>>,
+) -> Result<Success, CallError> {
     let op = registry
         .get(&call.op)
         .ok_or_else(|| CallError::new(CallCode::UnknownOp, &[("op", call.op.clone())]))?;
@@ -376,24 +454,40 @@ fn run(registry: &Registry, call: &Call, env: &Env) -> Result<Success, CallError
                 model_hash: None,
             })
         }
-        Kind::Create => create(op, call, env, ts),
+        Kind::Create => create(op, call, env, ts, trace),
         Kind::Read(_) | Kind::Check(_) | Kind::Write(_) | Kind::Delete => {
-            on_project(registry, op, call, env, ts)
+            on_project(registry, op, call, env, ts, trace)
         }
     }
 }
 
 /// The gates of the checks: an operation with a row in the gate table does not start
 /// while the model has a finding of that row (`checks-blocked`, the findings in
-/// `error.issues`).
-fn pass_checks(op: &OpDef, model: &Project) -> Result<(), CallError> {
+/// `error.issues`). The times of the checks and what stopped the call go to `trace`.
+fn pass_checks(op: &OpDef, model: &Project, trace: Option<&Arc<Tracer>>) -> Result<(), CallError> {
     if sikkatu_verify::gate(op.name).is_none() {
         return Ok(());
     }
-    let issues = sikkatu_verify::gate_findings(op.name, model)
-        .map_err(|e| crate::ops::rules_error(op.name, model, e))?;
+    let rules = rules_of(model).map_err(|e| crate::ops::rules_error(op.name, model, e))?;
+    let run = Suite::standard().run(Input::Model(model), rules, None);
+    let issues = blocking(op.name, &run);
+    if let Some(t) = trace {
+        t.checks(op.name, &run);
+    }
     if issues.is_empty() {
         return Ok(());
+    }
+    if let Some(t) = trace {
+        let mut codes: Vec<String> = issues.iter().map(|i| i.code.to_string()).collect();
+        codes.sort_unstable();
+        codes.dedup();
+        t.note(Event::Gate {
+            op: op.name.to_string(),
+            gate: GateKind::Checks,
+            verdict: Verdict::Blocked,
+            reason: "checks-gate".to_string(),
+            codes,
+        });
     }
     Err(CallError::with_reason(
         CallCode::ChecksBlocked,
@@ -405,7 +499,13 @@ fn pass_checks(op: &OpDef, model: &Project) -> Result<(), CallError> {
 
 /// `project.new`: the directory gets `project.json`, an empty journal and `inputs/`.
 /// Creating is not journaled; the journal starts empty.
-fn create(op: &OpDef, call: &Call, env: &Env, ts: Timestamp) -> Result<Success, CallError> {
+fn create(
+    op: &OpDef,
+    call: &Call,
+    env: &Env,
+    ts: Timestamp,
+    trace: Option<&Arc<Tracer>>,
+) -> Result<Success, CallError> {
     let root = project_root(call, env)?;
     let args = (op.args)(&call.args).map_err(|e| e.into_call_error(op.name))?;
     check_reason(op, call, Effect::Additive)?;
@@ -416,6 +516,7 @@ fn create(op: &OpDef, call: &Call, env: &Env, ts: Timestamp) -> Result<Success, 
         env,
         &root,
         call.dry_run,
+        trace,
     )?;
     if crate::lock::is_project(&root) {
         return Err(CallError::with_reason(
@@ -449,21 +550,22 @@ fn create(op: &OpDef, call: &Call, env: &Env, ts: Timestamp) -> Result<Success, 
     })
 }
 
-/// An operation on an existing project.
 /// Runs `f` with the texts in the language of the project `m` (PR 3.17).
 fn in_lang_of<R>(m: &Project, f: impl FnOnce() -> R) -> R {
     crate::lang::with(crate::lang::of_project(m), f)
 }
 
+/// An operation on an existing project.
 fn on_project(
     registry: &Registry,
     op: &OpDef,
     call: &Call,
     env: &Env,
     ts: Timestamp,
+    trace: Option<&Arc<Tracer>>,
 ) -> Result<Success, CallError> {
     let root = project_root(call, env)?;
-    let calls = model_calls(op, call, env, &root)?;
+    let calls = model_calls(op, call, env, &root)?.traced(trace);
     let reading = op.effect.possible() == [Effect::Read];
     let mode = if reading || call.dry_run {
         LockMode::Shared
@@ -476,14 +578,14 @@ fn on_project(
     };
     let store = Store::new(&root, &replay);
     let calls = if mode == LockMode::Exclusive && *calls.mode() == LlmMode::Live {
-        ask_ahead(op, call, env, &store, calls, &ts)
+        ask_ahead(op, call, env, &store, calls, &ts, trace)
     } else {
         calls
     };
     let opened = match store.open(mode, &ts, !call.dry_run) {
         Ok(o) => o,
         Err(e) if is_broken(&e) && WITHOUT_MODEL.contains(&op.name) => {
-            return without_model(op, call, env, &store, e, ts);
+            return without_model(op, call, env, &store, e, ts, trace);
         }
         Err(e) => return Err(e),
     };
@@ -525,10 +627,10 @@ fn on_project(
             return Err(refuse(opened, &inv, e));
         }
     };
-    if let Err(e) = pass_gates(op, inv.effect, &policy, env, &root, call.dry_run) {
+    if let Err(e) = pass_gates(op, inv.effect, &policy, env, &root, call.dry_run, trace) {
         return Err(refuse(opened, &inv, e));
     }
-    if let Err(e) = pass_checks(op, &opened.model) {
+    if let Err(e) = pass_checks(op, &opened.model, trace) {
         return Err(refuse(opened, &inv, e));
     }
     // A file the arguments name becomes a blob, and the line names the blob.
@@ -548,6 +650,7 @@ fn on_project(
         dry_run: call.dry_run,
         replay: false,
         llm: &calls,
+        trace: trace.map(Arc::as_ref),
     };
     let effect = inv.effect;
     match op.kind {
@@ -629,6 +732,7 @@ fn ask_ahead(
     store: &Store,
     calls: ModelCalls,
     ts: &Timestamp,
+    trace: Option<&Arc<Tracer>>,
 ) -> ModelCalls {
     if calls.ready().is_err() {
         return calls;
@@ -647,11 +751,11 @@ fn ask_ahead(
     let runs = check_reason(op, call, effect).is_ok()
         && Policy::load(&store.root)
             .is_ok_and(|p| p.decide(env.actor, effect, op.agent).0 == Decision::Allow)
-        && pass_checks(op, &model).is_ok();
+        && pass_checks(op, &model, None).is_ok();
     if !runs {
         return calls;
     }
-    let ahead = ModelCalls::new(LlmMode::Live, &store.root, env.clock).keeping(false);
+    let ahead = ModelCalls::asking_ahead(&store.root, env.clock).traced(trace);
     let ctx = OpCtx {
         root: &store.root,
         seq,
@@ -659,9 +763,11 @@ fn ask_ahead(
         dry_run: true,
         replay: false,
         llm: &ahead,
+        // Of this rehearsal only the requests to the model are noted.
+        trace: None,
     };
     let _ = f(&mut model, &args, &ctx);
-    calls.ahead(ahead.fresh(), ahead.unreachable())
+    calls.after(&ahead)
 }
 
 /// The operations a broken project still answers.
@@ -683,6 +789,7 @@ fn without_model(
     store: &Store,
     broken: CallError,
     ts: Timestamp,
+    trace: Option<&Arc<Tracer>>,
 ) -> Result<Success, CallError> {
     let root = store.root.clone();
     let args = (op.args)(&call.args).map_err(|e| e.into_call_error(op.name))?;
@@ -691,7 +798,7 @@ fn without_model(
     let policy = Policy::load(&root).map_err(|d| {
         gate_blocked(op, effect, "gates-json-invalid").data("detail", Value::from(d))
     })?;
-    pass_gates(op, effect, &policy, env, &root, call.dry_run)?;
+    pass_gates(op, effect, &policy, env, &root, call.dry_run, trace)?;
     let mode = if effect == Effect::Read || call.dry_run {
         LockMode::Shared
     } else {
@@ -774,6 +881,7 @@ fn without_model(
                 dry_run: true,
                 replay: false,
                 llm: &calls,
+                trace: trace.map(Arc::as_ref),
             };
             Ok(unread(f(&stand_in, &args, &ctx)?))
         }

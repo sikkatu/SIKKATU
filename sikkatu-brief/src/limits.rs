@@ -459,7 +459,7 @@ mod tests {
     /// misses the record of its repair when it does not pass).
     fn breaks_schema(schema: &Value, v: &Value) -> bool {
         let mut req = sikkatu_llm::Request {
-            task: "extract".into(),
+            task: sikkatu_llm::TaskClass::Extract,
             prompt_id: "brief-parse".into(),
             prompt_version: 1,
             system: String::new(),

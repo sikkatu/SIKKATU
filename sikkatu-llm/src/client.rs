@@ -5,11 +5,13 @@ use std::collections::BTreeMap;
 use std::fs::{File, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use serde::de::DeserializeOwned;
 use serde_json::{json, Map, Value};
 
+use crate::ahead::{take_in, Held};
 use crate::config::{check_address, Config, Format, Profile};
 use crate::error::{LlmError, Problem};
 use crate::prompt::{Prompt, REPAIR};
@@ -17,8 +19,11 @@ use crate::record::{
     nearest, read_records, Message, Record, RecordResponse, Request, Role, Usage, STOP_LENGTH,
     STOP_REFUSAL,
 };
+use crate::route::Routed;
+use crate::spend::paid;
 use crate::structured::{parse_tolerant, schema_of, schema_problems, Structured};
 use crate::transport::{Reply, Transport, UreqTransport};
+use crate::watch::{outcome, Asked, Asking, Source, Watch};
 
 /// The file of the project every live answer is written to.
 pub const LLM_JSONL: &str = "llm.jsonl";
@@ -75,8 +80,8 @@ pub struct LlmClient {
     config: Option<Config>,
     /// The records of the replay file, or the project's own (the cache of `live`).
     records: Vec<Record>,
-    /// How many times a key (and, in `live`, a model) was answered by this client: the
-    /// n-th call takes the n-th record.
+    /// How many times a key (and, in `live`, a profile with its model) was answered by this
+    /// client: the n-th call takes the n-th record.
     served: BTreeMap<String, usize>,
     /// The keys of the requests answered, in order (the journal line records them).
     keys: Vec<String>,
@@ -97,6 +102,12 @@ pub struct LlmClient {
     fresh: Vec<Record>,
     /// Why no request goes to the profile: a request no record answers gets it.
     offline: Option<String>,
+    /// Who hears of the requests (PR 4.7).
+    watch: Option<Arc<dyn Watch>>,
+    /// The client asks ahead of an operation (PR 4.7), and what holds its answers on the
+    /// disk.
+    ahead: bool,
+    held: Option<Held>,
 }
 
 impl std::fmt::Debug for LlmClient {
@@ -134,15 +145,22 @@ pub(crate) fn utc_now() -> String {
     )
 }
 
-fn read_text(path: &Path) -> Result<Option<String>, LlmError> {
-    match std::fs::read_to_string(path) {
+/// The text of a file of records. A crash can cut its last line in the middle of a letter
+/// of more than one byte (PR 4.7): the lines before it still read, as with any cut line.
+pub(crate) fn read_text(path: &Path) -> Result<Option<String>, LlmError> {
+    let fail =
+        |kind: io::ErrorKind| Err(LlmError::unavailable(format!("{}: {kind}", path.display())));
+    let bytes = match std::fs::read(path) {
+        Ok(b) => b,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return fail(e.kind()),
+    };
+    match String::from_utf8(bytes) {
         Ok(t) => Ok(Some(t)),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(e) => Err(LlmError::unavailable(format!(
-            "{}: {}",
-            path.display(),
-            e.kind()
-        ))),
+        Err(e) if e.as_bytes()[e.utf8_error().valid_up_to()..].contains(&b'\n') => {
+            fail(io::ErrorKind::InvalidData)
+        }
+        Err(e) => Ok(Some(String::from_utf8_lossy(e.as_bytes()).into_owned())),
     }
 }
 
@@ -421,12 +439,9 @@ fn message_json(format: Format, m: &Message) -> Value {
     json!({"role": role(m.role), "content": parts})
 }
 
-/// The URL, headers and body of `req` for `profile`.
-fn wire(
-    profile: &Profile,
-    key: Option<&str>,
-    req: &Request,
-) -> (String, Vec<(String, String)>, String) {
+/// The URL, headers and body of `req` for the profile `to` sends it to.
+fn wire(to: &Routed, key: Option<&str>, req: &Request) -> (String, Vec<(String, String)>, String) {
+    let profile = to.profile;
     let base = profile.url.trim_end_matches('/');
     let mut headers = vec![("content-type".to_string(), "application/json".to_string())];
     let messages: Vec<Value> = req
@@ -438,10 +453,10 @@ fn wire(
     body.insert("model".into(), json!(profile.model));
     body.insert(
         profile.tokens_field().as_str().into(),
-        json!(profile.tokens(req.max_tokens)),
+        json!(to.tokens(req.max_tokens)),
     );
-    if profile.sends_temperature() {
-        body.insert("temperature".into(), json!(req.temperature));
+    if let Some(t) = to.temperature(req.temperature) {
+        body.insert("temperature".into(), json!(t));
     }
     let forced = req
         .schema
@@ -497,6 +512,11 @@ fn wire(
 /// are [`STOP_LENGTH`], `refusal` is [`STOP_REFUSAL`]); `finish_reason` and `refusal` of
 /// `openai-compatible` (`length`; `content_filter` or a refusal). An answer without them
 /// finished.
+///
+/// The usage is everything the answer cost (PR 4.7): `anthropic` counts what it wrote to
+/// its cache of prompts and read from it beside `input_tokens`; some servers of
+/// `openai-compatible` leave the thinking out of `completion_tokens` and have it only in
+/// `total_tokens`.
 fn read_answer(format: Format, body: &str) -> Result<(String, Usage, Option<String>), String> {
     let v: Value = serde_json::from_str(body)
         .map_err(|_| "the answer of the profile is not JSON".to_string())?;
@@ -509,9 +529,12 @@ fn read_answer(format: Format, body: &str) -> Result<(String, Usage, Option<Stri
                 .filter(|b| b["type"] == "text")
                 .filter_map(|b| b["text"].as_str())
                 .collect();
+            let u = &v["usage"];
             let usage = Usage {
-                input_tokens: n(&v["usage"]["input_tokens"]),
-                output_tokens: n(&v["usage"]["output_tokens"]),
+                input_tokens: n(&u["input_tokens"])
+                    .saturating_add(n(&u["cache_creation_input_tokens"]))
+                    .saturating_add(n(&u["cache_read_input_tokens"])),
+                output_tokens: n(&u["output_tokens"]),
             };
             let stop = match v["stop_reason"].as_str() {
                 Some("max_tokens" | "model_context_window_exceeded") => Some(STOP_LENGTH),
@@ -537,9 +560,12 @@ fn read_answer(format: Format, body: &str) -> Result<(String, Usage, Option<Stri
                 (None, None) => return Err("the answer has no choices[0].message.content".into()),
             }
             .to_string();
+            let u = &v["usage"];
+            let input_tokens = n(&u["prompt_tokens"]);
             let usage = Usage {
-                input_tokens: n(&v["usage"]["prompt_tokens"]),
-                output_tokens: n(&v["usage"]["completion_tokens"]),
+                input_tokens,
+                output_tokens: n(&u["completion_tokens"])
+                    .max(n(&u["total_tokens"]).saturating_sub(input_tokens)),
             };
             Ok((text, usage, stop.map(str::to_string)))
         }
@@ -644,9 +670,36 @@ fn mend_tail(f: &mut File, dir: &Path) -> io::Result<()> {
     f.sync_all()
 }
 
+/// Writes answers asked ahead of an operation that did not take them into `llm.jsonl` of the
+/// project `root` (PR 4.7), without a journal line: they were paid for, so the limit of the
+/// project counts them, and the same request asked again is served from there. Whether all
+/// of them are there now: nothing else fails with an answer that cannot be written.
+pub fn keep_records(root: &Path, records: &[Record]) -> bool {
+    records.iter().all(|r| append_record(root, r).is_ok())
+}
+
+/// Appends `record` as a line of `llm.jsonl` of the project `root`, under the lock of the
+/// file (several clients of a project may write at once); a torn last line is mended first.
+fn append_record(root: &Path, record: &Record) -> Result<(), LlmError> {
+    let line = serde_json::to_string(record).expect("a record serialises");
+    let fail = |e: io::Error| LlmError::unavailable(format!("{LLM_JSONL}: {}", e.kind()));
+    let mut f = OpenOptions::new()
+        .read(true)
+        .append(true)
+        .create(true)
+        .open(root.join(LLM_JSONL))
+        .map_err(fail)?;
+    f.lock().map_err(fail)?;
+    mend_tail(&mut f, root).map_err(fail)?;
+    f.write_all(format!("{line}\n").as_bytes())
+        .and_then(|()| f.sync_data())
+        .map_err(fail)
+}
+
 impl LlmClient {
     /// A client in `mode` for the project `root`: `live` reads `inputs/local/llm.json` (and
-    /// the project's `llm.jsonl` as its cache), `replay:FILE` reads the file.
+    /// the project's `llm.jsonl` as its cache, with what a killed program left beside it,
+    /// [`crate::LLM_AHEAD`]), `replay:FILE` reads the file.
     pub fn new(mode: Mode, root: &Path) -> Result<LlmClient, LlmError> {
         let (config, records) = match &mode {
             Mode::Off => (None, Vec::new()),
@@ -663,6 +716,7 @@ impl LlmClient {
                 let config = Config::load(root)?.ok_or_else(|| {
                     LlmError::unavailable(format!("{} is not there", crate::config::LLM_FILE))
                 })?;
+                take_in(root);
                 let own = match read_text(&root.join(LLM_JSONL))? {
                     Some(t) => read_records(&t).map_err(LlmError::unavailable)?,
                     None => Vec::new(),
@@ -685,7 +739,16 @@ impl LlmClient {
             prefetched: Vec::new(),
             fresh: Vec::new(),
             offline: None,
+            watch: None,
+            ahead: false,
+            held: None,
         })
+    }
+
+    /// The same client that tells `watch` of its requests while they run (PR 4.7).
+    pub fn watched(mut self, watch: Option<Arc<dyn Watch>>) -> LlmClient {
+        self.watch = watch;
+        self
     }
 
     /// The same client that writes nothing into the project (a dry run): neither the
@@ -694,6 +757,22 @@ impl LlmClient {
     pub fn keeping(mut self, keep: bool) -> LlmClient {
         self.keep = keep;
         self
+    }
+
+    /// The same client asking ahead of an operation (PR 4.7): it writes no answer into
+    /// `llm.jsonl`, and holds each on the disk until the operation is over
+    /// ([`LlmClient::take_held`]). Who listens hears only of what it asks the profile: the
+    /// operation asks for the rest itself.
+    pub fn asking_ahead(mut self) -> LlmClient {
+        self.ahead = true;
+        self.held = Held::start(&self.project);
+        self.keeping(false)
+    }
+
+    /// What holds the answers of [`LlmClient::asking_ahead`]: dropped when the operation is
+    /// over.
+    pub fn take_held(&mut self) -> Option<Held> {
+        self.held.take()
     }
 
     /// The same client with another transport (the tests' stand-in).
@@ -722,7 +801,7 @@ impl LlmClient {
     }
 
     /// Answers asked ahead, before the operation took its project: a request with one of
-    /// their keys (and of the same model) takes it first, and only then is it written.
+    /// their keys (and of the same profile) takes it first, and only then is it written.
     pub fn with_prefetched(mut self, records: Vec<Record>) -> LlmClient {
         self.prefetched = records;
         self
@@ -741,6 +820,12 @@ impl LlmClient {
         &self.fresh
     }
 
+    /// The answers asked ahead that no request of the operation took, to be kept with
+    /// [`keep_records`].
+    pub fn take_unserved(&mut self) -> Vec<Record> {
+        std::mem::take(&mut self.prefetched)
+    }
+
     pub fn mode(&self) -> &Mode {
         &self.mode
     }
@@ -750,17 +835,14 @@ impl LlmClient {
         &self.keys
     }
 
-    fn slot(key: &str, model: Option<&str>) -> String {
-        format!("{key}/{}", model.unwrap_or(""))
-    }
-
-    /// The next record of `key` (and of `model`, when given) that `take` accepts, in call
-    /// order: the n-th call gets the n-th record. `repeat` serves the last one again when
-    /// they run out. In a replay the records of the line of this client come first.
+    /// The next record of `key` that `take` accepts, in call order: the n-th call of the
+    /// `reader` (a profile with its model; none in a replay) gets the n-th record. `repeat`
+    /// serves the last one again when they run out. In a replay the records of the line of
+    /// this client come first.
     fn serve(
         &mut self,
         key: &str,
-        model: Option<&str>,
+        reader: &str,
         repeat: bool,
         take: &dyn Fn(&Record) -> bool,
     ) -> Option<Record> {
@@ -775,13 +857,13 @@ impl LlmClient {
         let hits: Vec<&Record> = self
             .records
             .iter()
-            .filter(|r| r.key == key && model.is_none_or(|m| r.model == m))
+            .filter(|r| r.key == key)
             .filter(|r| line.is_none_or(|l| r.seq == Some(l)))
             .filter(|r| take(r))
             .collect();
         let n = self
             .served
-            .get(&LlmClient::slot(key, model))
+            .get(&format!("{key}/{reader}"))
             .copied()
             .unwrap_or(0);
         match hits.get(n) {
@@ -791,9 +873,9 @@ impl LlmClient {
         }
     }
 
-    /// Notes one more answer of `key` (and `model`).
-    fn count(&mut self, key: &str, model: Option<&str>) {
-        *self.served.entry(LlmClient::slot(key, model)).or_insert(0) += 1;
+    /// Notes one more answer of `key` to the `reader`.
+    fn count(&mut self, key: &str, reader: &str) {
+        *self.served.entry(format!("{key}/{reader}")).or_insert(0) += 1;
     }
 
     /// One answer to `req` as a record: from the replay file, the cache or the profile.
@@ -806,41 +888,105 @@ impl LlmClient {
         structured: bool,
         take: &dyn Fn(&Record) -> bool,
     ) -> Result<Record, LlmError> {
-        let record = self.answer_once(req, attempt, structured, take)?;
+        let started = Instant::now();
+        let mut from = Source::Nobody;
+        let out = self.answer_once(req, attempt, structured, take, &mut from);
+        self.tell(req, from, &out, started.elapsed());
+        let record = out?;
         self.keys.push(record.key.clone());
         Ok(record)
     }
 
+    /// Tells the listener how the request `req` ended.
+    fn tell(&self, req: &Request, from: Source, out: &Result<Record, LlmError>, took: Duration) {
+        let Some(w) = &self.watch else { return };
+        if self.ahead && from != Source::Profile {
+            return;
+        }
+        let to = || {
+            let to = self.config.as_ref()?.for_task(req.task).ok()?;
+            Some((to.name.to_string(), to.profile.model.clone()))
+        };
+        let (profile, model) = match out {
+            Ok(r) => (r.profile.clone(), r.model.clone()),
+            Err(_) => to().unwrap_or_default(),
+        };
+        let paid = out.as_ref().ok().filter(|_| from == Source::Profile);
+        w.asked(&Asked {
+            key: req.key(),
+            task: req.task,
+            profile,
+            model,
+            from,
+            tokens: paid.map(Record::tokens).unwrap_or_default(),
+            took,
+            result: outcome(out),
+        });
+    }
+
+    /// The tokens the project has spent, with the answers of this client that are not on
+    /// the disk.
+    fn spent(&self) -> u64 {
+        let paid = paid(&self.project);
+        let mine = self.prefetched.iter().chain(&self.fresh);
+        paid.iter()
+            .chain(mine.filter(|r| !paid.iter().any(|p| p.same_answer(r))))
+            .fold(0, |sum, r| sum.saturating_add(r.tokens().total()))
+    }
+
+    /// `from` says where the answer came from.
     fn answer_once(
         &mut self,
         req: &Request,
         attempt: u8,
         structured: bool,
         take: &dyn Fn(&Record) -> bool,
+        from: &mut Source,
     ) -> Result<Record, LlmError> {
         let key = req.key();
         match self.mode.clone() {
             Mode::Off => Err(LlmError::Off),
             Mode::Replay(file) => {
-                let record = self.serve(&key, None, true, &|_| true).ok_or_else(|| {
-                    LlmError::ReplayMiss {
+                // A line without answers of its own was served from the record, and that
+                // serves only an answer that finished and passes its checks (PR 4.7).
+                let own = |l| {
+                    self.records
+                        .iter()
+                        .any(|r| r.key == key && r.seq == Some(l))
+                };
+                let usable = |r: &Record| r.stop.is_none() && take(r);
+                let served = if self.line.is_none_or(own) {
+                    None
+                } else {
+                    self.serve(&key, "", true, &usable)
+                };
+                let record = served
+                    .or_else(|| self.serve(&key, "", true, &|_| true))
+                    .ok_or_else(|| LlmError::ReplayMiss {
                         nearest: nearest(req, &self.records),
                         key: key.clone(),
-                    }
-                })?;
-                self.count(&key, None);
+                    })?;
+                *from = Source::Record;
+                self.count(&key, "");
                 // A project made from recorded answers keeps them, so that its journal
                 // repeats from the project alone (after a crash, `ops.replay`).
                 if self.keeps(&file) {
                     let mut kept = record.clone();
                     kept.seq = self.line;
-                    self.write_line(&kept)?;
+                    kept.replayed = true;
+                    append_record(&self.project, &kept)?;
                 }
                 Ok(record)
             }
             Mode::Live => {
-                let config = self.config.clone().expect("live has a config");
-                let (name, profile) = config.for_task(&req.task)?;
+                // The file as it is now (PR 4.7): a limit raised or a row changed while a
+                // dialogue is open holds from this request on.
+                let config = Config::load(&self.project)?.ok_or_else(|| {
+                    LlmError::unavailable(format!("{} is not there", crate::config::LLM_FILE))
+                })?;
+                self.config = Some(config.clone());
+                let to = config.for_task(req.task)?;
+                let (name, profile) = (to.name, to.profile);
                 if let Some(i) = req
                     .messages
                     .iter()
@@ -853,14 +999,15 @@ impl LlmClient {
                     )));
                 }
                 let model = profile.model.clone();
+                // The same model asked another way is another reader (PR 4.7): two profiles
+                // of one model, with its thinking and without, do not answer for each other.
+                let reader = format!("{name}/{model}");
+                let same = |r: &Record| r.model == model && r.profile == name;
                 // An answer asked ahead, outside the lock of the project.
-                if let Some(i) = self
-                    .prefetched
-                    .iter()
-                    .position(|r| r.key == key && r.model == model)
-                {
+                if let Some(i) = self.prefetched.iter().position(|r| r.key == key && same(r)) {
+                    *from = Source::Ahead;
                     let record = self.prefetched.remove(i);
-                    self.count(&key, Some(&model));
+                    self.count(&key, &reader);
                     return self.append(record);
                 }
                 // The cache: a request at temperature 0 wants one reading of the same
@@ -868,10 +1015,19 @@ impl LlmClient {
                 // serves again (PR 3.11: a wrong answer is asked again), whether the
                 // temperature went with it or the server sampled as the model asks.
                 if req.temperature == 0.0 {
-                    let usable = |r: &Record| r.stop.is_none() && take(r);
-                    if let Some(hit) = self.serve(&key, Some(&model), false, &usable) {
-                        self.count(&key, Some(&model));
+                    let usable = |r: &Record| same(r) && r.stop.is_none() && take(r);
+                    if let Some(hit) = self.serve(&key, &reader, false, &usable) {
+                        *from = Source::Record;
+                        self.count(&key, &reader);
                         return Ok(hit);
+                    }
+                }
+                // The limit of the project (PR 4.7): what is on record is served above, but
+                // nothing more goes to the network, and the key is not even read.
+                if let Some(limit) = config.budget.tokens_per_project {
+                    let spent = self.spent();
+                    if spent >= limit {
+                        return Err(LlmError::BudgetExhausted { spent, limit });
                     }
                 }
                 let secret = profile.key(&self.project)?;
@@ -879,15 +1035,25 @@ impl LlmClient {
                 // The settings are right; the exchange asked ahead got no answer, and it is
                 // not asked again under the lock.
                 if let Some(why) = &self.offline {
+                    *from = Source::Ahead;
                     return Err(LlmError::no_answer(why.clone()));
                 }
-                let (url, headers, body) = wire(profile, secret.as_deref(), req);
+                *from = Source::Profile;
+                let (url, headers, body) = wire(&to, secret.as_deref(), req);
+                if let Some(w) = &self.watch {
+                    w.asking(&Asking {
+                        key: key.clone(),
+                        task: req.task,
+                        profile: name.to_string(),
+                        model: model.clone(),
+                    });
+                }
                 let reply = self.exchange(profile, &url, &headers, &body, secret.as_deref())?;
                 let (text, usage, stop) = read_answer(profile.format, &reply.body)
                     .map_err(|e| LlmError::unavailable(scrub(&e, secret.as_deref())))?;
                 let record = Record {
                     key: key.clone(),
-                    task: req.task.clone(),
+                    task: req.task.to_string(),
                     prompt_id: req.prompt_id.clone(),
                     prompt_version: req.prompt_version,
                     profile: name.to_string(),
@@ -902,8 +1068,9 @@ impl LlmClient {
                     ts: (self.clock)(),
                     stop,
                     seq: None,
+                    replayed: false,
                 };
-                self.count(&key, Some(&model));
+                self.count(&key, &reader);
                 let record = self.append(record)?;
                 self.fresh.push(record.clone());
                 Ok(record)
@@ -1013,42 +1180,26 @@ impl LlmClient {
         }
     }
 
-    /// Appends `record` as a line of the project's `llm.jsonl`, under the lock of the file
-    /// (several clients of a project may write at once); a torn last line is mended first.
-    fn write_line(&self, record: &Record) -> Result<(), LlmError> {
-        let line = serde_json::to_string(record).expect("a record serialises");
-        let fail = |e: io::Error| LlmError::unavailable(format!("{LLM_JSONL}: {}", e.kind()));
-        let mut f = OpenOptions::new()
-            .read(true)
-            .append(true)
-            .create(true)
-            .open(self.project.join(LLM_JSONL))
-            .map_err(fail)?;
-        f.lock().map_err(fail)?;
-        mend_tail(&mut f, &self.project).map_err(fail)?;
-        f.write_all(format!("{line}\n").as_bytes())
-            .and_then(|()| f.sync_data())
-            .map_err(fail)
-    }
-
     /// Adds `record` to `llm.jsonl` of the project (and to the cache of this client),
     /// with the journal line it is asked for.
     fn append(&mut self, mut record: Record) -> Result<Record, LlmError> {
         record.seq = self.line;
         if self.keep {
-            self.write_line(&record)?;
+            append_record(&self.project, &record)?;
+        } else if let Some(held) = &mut self.held {
+            held.add(&record);
         }
         self.records.push(record.clone());
         Ok(record)
     }
 
-    /// The token limit of an answer to `req`: that of the profile of its task when it names
-    /// one (PR 3.12), else that of the request.
+    /// The token limit of an answer to `req`: that of its class (PR 4.7) or of its profile
+    /// (PR 3.12) when one is named, else that of the request.
     fn limit(&self, req: &Request) -> u32 {
         self.config
             .as_ref()
-            .and_then(|c| c.for_task(&req.task).ok())
-            .map_or(req.max_tokens, |(_, p)| p.tokens(req.max_tokens))
+            .and_then(|c| c.for_task(req.task).ok())
+            .map_or(req.max_tokens, |to| to.tokens(req.max_tokens))
     }
 
     /// A plain answer (a reply in the dialogue, a draft of the report). An answer that

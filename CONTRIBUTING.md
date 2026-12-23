@@ -62,6 +62,7 @@ cargo xtask sketch-golden
 cargo xtask geology-golden
 cargo xtask struct-golden
 cargo xtask loads-golden
+cargo xtask trace-golden
 cargo xtask pile-check
 cargo xtask refs-check --pr N.M
 ```

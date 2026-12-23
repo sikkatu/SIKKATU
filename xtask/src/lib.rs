@@ -16,6 +16,7 @@ pub mod schema;
 pub mod sketch;
 pub mod structure;
 pub mod tablet;
+pub mod trace;
 pub mod verify_golden;
 
 use std::path::{Path, PathBuf};

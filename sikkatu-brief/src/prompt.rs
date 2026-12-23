@@ -20,7 +20,7 @@
 use serde_json::Value;
 use sikkatu_llm::{
     quote_problems, sanitize_external_text, type_in_words, Flag, LlmError, Message, Problem,
-    Prompt, Request,
+    Prompt, Request, TaskClass,
 };
 use sikkatu_model::{Project, RoomKind};
 
@@ -30,7 +30,7 @@ use crate::summary::{feature_list, kind_name, state_lines};
 pub const BRIEF_PARSE: &str = include_str!("../../data/prompts/brief-parse.md");
 
 /// The class of the task in the records (`extract`).
-pub const TASK: &str = "extract";
+pub const TASK: TaskClass = TaskClass::Extract;
 
 /// The largest answer, in tokens: the model thinks before it answers, and its thinking
 /// counts against the limit (PR 3.11).
@@ -102,7 +102,7 @@ pub fn parse_request(
         .split_once("\n--- user ---\n")
         .ok_or_else(|| LlmError::unavailable("prompt template: no '--- user ---' line"))?;
     let req = Request {
-        task: TASK.to_string(),
+        task: TASK,
         prompt_id: prompt.id,
         prompt_version: prompt.version,
         system: system.trim_end().to_string(),

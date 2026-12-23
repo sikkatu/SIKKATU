@@ -3,7 +3,8 @@
 //! structured answers and their repair, quotes, replay, the cache of `live`, the key and
 //! the addresses; from PR 3.11 the request of each profile, the repeats after 429, 5xx
 //! and a broken connection, answers cut off or declined, wrong answers left out of the
-//! cache, a torn `llm.jsonl` and answers asked ahead.
+//! cache, a torn `llm.jsonl` and answers asked ahead; from PR 4.7 a profile for each class
+//! of tasks, the limit of tokens of a project and what a client tells of its requests.
 
 mod common;
 
@@ -19,8 +20,9 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use sikkatu_llm::{
-    quote_problems, schema_of, Config, LlmClient, LlmError, Message, Mode, Problem, Record,
-    Request, LLM_JSONL, LLM_TORN,
+    keep_records, quote_problems, schema_of, spent, spent_total, Asked, Asking, Config, LlmClient,
+    LlmError, Message, Mode, Problem, Record, Request, Source as From, Spent, TaskClass, Watch,
+    LLM_AHEAD, LLM_JSONL, LLM_TORN,
 };
 
 #[derive(Debug, PartialEq, Deserialize, JsonSchema)]
@@ -49,7 +51,7 @@ const WORDS: &str = "We need a two-storey house, entry from the south.";
 
 fn request(version: u32, words: &str) -> Request {
     Request {
-        task: "extract".into(),
+        task: TaskClass::Extract,
         prompt_id: "brief-parse".into(),
         prompt_version: version,
         system: format!("Read the words of the user (template {version})."),
@@ -976,4 +978,520 @@ fn the_schema_of_the_request_is_kept() {
         req.schema_hash(),
         "the hash is of the schema given"
     );
+}
+
+// ------------------------------------------------------------------ PR 4.7
+
+/// Writes `llm.json` of the project `root`.
+fn settings(root: &Path, llm: &Value) {
+    write_mode(&root.join("inputs/local/llm.json"), &llm.to_string(), 0o600);
+}
+
+/// A plain request of the class `task` with the words `words`.
+fn of_class(task: TaskClass, words: &str) -> Request {
+    let mut r = request(1, words);
+    r.task = task;
+    r
+}
+
+/// Each class of tasks goes to the profile of its row in `route`, with the temperature and
+/// the token limit of the row; a class without one goes to `profile`. Two profiles of one
+/// model do not answer for each other from the record, a replay needs no table, and the
+/// file is read again at every request.
+#[test]
+fn router_picks_profile() {
+    let d = tempfile::tempdir().unwrap();
+    let think = Server::start(vec![openai(&good())]);
+    let fast = Server::start(vec![openai(&good())]);
+    let eyes = Server::start(vec![openai(&good())]);
+    let root = d.path().join("p");
+    let profile = |s: &Server, more: Value| {
+        let mut p = json!({"format": "openai-compatible", "url": format!("{}/v1", s.url()),
+                           "model": "m"});
+        for (k, v) in more.as_object().unwrap() {
+            p[k] = v.clone();
+        }
+        p
+    };
+    let mut file = json!({
+        "profile": "think",
+        "profiles": {
+            "think": profile(&think, json!({"max_tokens": 32000,
+                                            "extra_body": {"temperature": 1.0, "top_p": 0.95}})),
+            "fast": profile(&fast, json!({})),
+            "eyes": profile(&eyes, json!({"images": true})),
+        },
+        "route": {
+            "chat": {"profile": "fast", "temperature": 0.3, "max_tokens": 4096},
+            "write": {"temperature": 0.7},
+            "vision": "eyes",
+        },
+    });
+    settings(&root, &file);
+    let mut c = LlmClient::new(Mode::Live, &root).unwrap();
+    // The class, the server that must get it, its temperature and its token limit.
+    let mut sent = [0usize; 3];
+    for (n, (class, to, temperature, tokens)) in [
+        (TaskClass::Extract, 0, 1.0, 32000),
+        (TaskClass::Vision, 2, -1.0, 2000),
+        (TaskClass::Zone, 0, 1.0, 32000),
+        (TaskClass::Choose, 0, 1.0, 32000),
+        (TaskClass::Write, 0, 0.7, 32000),
+        (TaskClass::Chat, 1, 0.3, 4096),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let r = c.complete(&of_class(class, &format!("words {n}"))).unwrap();
+        let server = [&think, &fast, &eyes][to];
+        let body = body_of(server, sent[to]);
+        sent[to] += 1;
+        assert_eq!(body["max_tokens"], tokens, "{class}: {body}");
+        // -1 stands for none: the profile sends no temperature and the row names none.
+        assert_eq!(
+            body.get("temperature")
+                .and_then(Value::as_f64)
+                .unwrap_or(-1.0),
+            temperature,
+            "{class}: {body}"
+        );
+        assert_eq!(r.profile, ["think", "fast", "eyes"][to], "{class}");
+        assert_eq!(r.task, class.as_str());
+        // The record keeps the request as its template made it.
+        assert_eq!((r.request.temperature, r.request.max_tokens), (0.0, 2000));
+    }
+    assert_eq!([think.count(), fast.count(), eyes.count()], [4, 1, 1]);
+
+    // The words of a class read by one profile are not served to another of its model.
+    file["route"]["chat"] = json!("think");
+    settings(&root, &file);
+    let words = of_class(TaskClass::Chat, "words 5");
+    let r = c.complete(&words).unwrap();
+    assert_eq!((r.profile.as_str(), think.count()), ("think", 5));
+    // Now both are on record, and each profile finds its own.
+    for name in ["fast", "think"] {
+        file["route"]["chat"] = json!(name);
+        settings(&root, &file);
+        let r = LlmClient::new(Mode::Live, &root)
+            .unwrap()
+            .complete(&words)
+            .unwrap();
+        assert_eq!(r.profile, name);
+    }
+    assert_eq!([think.count(), fast.count(), eyes.count()], [5, 1, 1]);
+    // A replay reads no settings.
+    std::fs::remove_file(root.join("inputs/local/llm.json")).unwrap();
+    LlmClient::new(Mode::Replay(root.join(LLM_JSONL)), &root)
+        .unwrap()
+        .complete(&words)
+        .unwrap();
+}
+
+/// Once the project has spent the tokens of `budget.tokens_per_project`, no request goes to
+/// the network, while what is on record still answers; the sum is that of `llm.jsonl`, so
+/// another client and another program see it at once; a limit raised in the file holds from
+/// the next request, without opening the client anew.
+#[test]
+fn budget_refuses() {
+    let d = tempfile::tempdir().unwrap();
+    // An answer of the stand-in costs 150 tokens.
+    let server = Server::start(vec![anthropic(&good())]);
+    let root = live(d.path(), &server, "model-a");
+    let file = std::fs::read_to_string(root.join("inputs/local/llm.json")).unwrap();
+    let mut file: Value = serde_json::from_str(&file).unwrap();
+    let limit = |file: &mut Value, n: u64| {
+        file["budget"] = json!({"tokens_per_project": n});
+        settings(&root, file);
+    };
+    let words = |n: u32| request(1, &format!("words {n}"));
+    limit(&mut file, 300);
+    let mut c = LlmClient::new(Mode::Live, &root).unwrap();
+    c.complete(&words(1)).unwrap();
+    c.complete(&words(2)).unwrap();
+    assert_eq!((server.count(), spent_total(&root)), (2, 300));
+    // The limit is spent: this client asks nobody, and neither does a new one.
+    let refused = Err(LlmError::BudgetExhausted {
+        spent: 300,
+        limit: 300,
+    });
+    assert_eq!(c.complete(&words(3)), refused);
+    let mut other = LlmClient::new(Mode::Live, &root).unwrap();
+    assert_eq!(other.complete(&words(3)), refused);
+    assert_eq!(
+        other
+            .structured::<Answer>(words(4), &quotes)
+            .map(|s| s.attempt),
+        Err(LlmError::BudgetExhausted {
+            spent: 300,
+            limit: 300
+        })
+    );
+    assert_eq!(server.count(), 2);
+    // What is on record costs nothing and still answers.
+    other.complete(&words(1)).unwrap();
+    assert_eq!(server.count(), 2);
+    // The key is not read either: no settings but the limit stand in the way.
+    std::fs::remove_file(d.path().join("secrets/key")).unwrap();
+    assert_eq!(other.complete(&words(3)), refused);
+    write_mode(&d.path().join("secrets/key"), "test-key-0000", 0o600);
+    // A higher limit: the client that is open goes on, and the request that crosses the
+    // limit is answered.
+    limit(&mut file, 301);
+    c.complete(&words(3)).unwrap();
+    assert_eq!((server.count(), spent_total(&root)), (3, 450));
+    assert!(matches!(
+        c.complete(&words(4)),
+        Err(LlmError::BudgetExhausted {
+            spent: 450,
+            limit: 301
+        })
+    ));
+    // No limit at all.
+    file.as_object_mut().unwrap().remove("budget");
+    settings(&root, &file);
+    c.complete(&words(4)).unwrap();
+    assert_eq!(server.count(), 4);
+    let by_class = spent(&root);
+    assert_eq!(by_class.len(), 1);
+    assert_eq!(
+        by_class["extract"],
+        Spent {
+            requests: 4,
+            input_tokens: 480,
+            output_tokens: 120
+        }
+    );
+}
+
+/// What an answer costs is all of it: the tokens `anthropic` wrote to its cache of prompts
+/// and read from it, the thinking a server counts only in `total_tokens`; a server that
+/// counts nothing is taken at a token for every four bytes, so a limit holds with it too.
+#[test]
+fn every_token_counts() {
+    let d = tempfile::tempdir().unwrap();
+    let cached = common::ok(json!({
+        "content": [{"type": "text", "text": "{}"}],
+        "usage": {"input_tokens": 20, "cache_creation_input_tokens": 300,
+                  "cache_read_input_tokens": 4000, "output_tokens": 50}
+    }));
+    let choices = json!([{"message": {"role": "assistant", "content": "12345678"}}]);
+    let thinking = common::ok(json!({
+        "choices": choices,
+        "usage": {"prompt_tokens": 15, "completion_tokens": 18, "total_tokens": 175}
+    }));
+    let plain = common::ok(json!({
+        "choices": choices,
+        "usage": {"prompt_tokens": 15, "completion_tokens": 18, "total_tokens": 33}
+    }));
+    let silent = common::ok(json!({"choices": choices}));
+    let tokens = |dir: &str, format: &str, reply: Reply| {
+        let server = Server::start(vec![reply]);
+        let root = with_profile(&d.path().join(dir), format, &server.url(), json!({}));
+        let mut c = LlmClient::new(Mode::Live, &root).unwrap();
+        let r = c.complete(&request(1, WORDS)).unwrap();
+        assert_eq!(spent_total(&root), r.tokens().total());
+        (r.tokens().input_tokens, r.tokens().output_tokens)
+    };
+    assert_eq!(tokens("a", "anthropic", cached), (4320, 50));
+    assert_eq!(tokens("b", "openai-compatible", thinking), (15, 160));
+    assert_eq!(tokens("c", "openai-compatible", plain), (15, 18));
+    let sent = (WORDS.len() + request(1, WORDS).system.len()).div_ceil(4) as u64;
+    assert_eq!(tokens("e", "openai-compatible", silent), (sent, 2));
+}
+
+/// An answer that came into the project from a replay file is on record for its journal to
+/// repeat, but the project did not pay for it: it is not in the sum.
+#[test]
+fn a_replayed_answer_costs_nothing() {
+    let d = tempfile::tempdir().unwrap();
+    let server = Server::start(vec![anthropic(&good())]);
+    let paid = live(d.path(), &server, "model-a");
+    LlmClient::new(Mode::Live, &paid)
+        .unwrap()
+        .complete(&request(1, WORDS))
+        .unwrap();
+    let other = d.path().join("other");
+    std::fs::create_dir(&other).unwrap();
+    std::fs::write(other.join("project.json"), "{}").unwrap();
+    let mode = Mode::Replay(paid.join(LLM_JSONL));
+    let r = LlmClient::new(mode, &other)
+        .unwrap()
+        .complete(&request(1, WORDS))
+        .unwrap();
+    assert_eq!((r.replayed, r.tokens().total()), (false, 150));
+    let kept = records(&other);
+    assert_eq!((kept.len(), kept[0].replayed), (1, true));
+    assert_eq!((spent_total(&paid), spent_total(&other)), (150, 0));
+    assert!(spent(&other).is_empty());
+}
+
+/// Keeps what a client tells.
+#[derive(Default)]
+struct Heard(Mutex<Vec<String>>);
+
+impl Watch for Heard {
+    fn asking(&self, a: &Asking) {
+        self.0
+            .lock()
+            .unwrap()
+            .push(format!("ask {} {} {}", a.task, a.profile, a.model));
+    }
+    fn asked(&self, a: &Asked) {
+        let from = match a.from {
+            From::Profile => "profile",
+            From::Record => "record",
+            From::Ahead => "ahead",
+            From::Nobody => "nobody",
+        };
+        self.0.lock().unwrap().push(format!(
+            "{from} {} {} {} {}",
+            a.profile,
+            a.result,
+            a.tokens.input_tokens,
+            a.key.len()
+        ));
+    }
+}
+
+/// Who listens hears a request go out before its answer comes, where each answer came from
+/// and how a request ended, and tokens only for what the profile answered.
+#[test]
+fn a_client_tells_of_its_requests() {
+    let d = tempfile::tempdir().unwrap();
+    let server = Server::start(vec![
+        anthropic(&good()),
+        anthropic_stopped("{", "max_tokens"),
+        status(400, &[]),
+    ]);
+    let root = live(d.path(), &server, "model-a");
+    let heard = Arc::new(Heard::default());
+    let mut c = LlmClient::new(Mode::Live, &root)
+        .unwrap()
+        .watched(Some(heard.clone()));
+    c.complete(&request(1, WORDS)).unwrap();
+    // Said again to a new client: from the record.
+    let mut again = LlmClient::new(Mode::Live, &root)
+        .unwrap()
+        .watched(Some(heard.clone()));
+    again.complete(&request(1, WORDS)).unwrap();
+    assert!(c.complete(&request(1, "other words")).is_err());
+    assert!(c.complete(&request(1, "words of a third kind")).is_err());
+    let mut off = LlmClient::new(Mode::Off, &root)
+        .unwrap()
+        .watched(Some(heard.clone()));
+    assert!(off.complete(&request(1, WORDS)).is_err());
+    assert_eq!(
+        *heard.0.lock().unwrap(),
+        [
+            "ask extract api model-a",
+            "profile api ok 120 64",
+            "record api ok 0 64",
+            "ask extract api model-a",
+            "profile api length 120 64",
+            "ask extract api model-a",
+            "profile api no-answer 0 64",
+            "nobody  off 0 64",
+        ]
+    );
+    // Asking ahead of an operation tells only what the profile was asked; the operation
+    // tells of the rest, and what was asked ahead is marked so.
+    heard.0.lock().unwrap().clear();
+    let client = || {
+        LlmClient::new(Mode::Live, &root)
+            .unwrap()
+            .watched(Some(heard.clone()))
+    };
+    let mut ahead = client().asking_ahead();
+    ahead.complete(&request(1, WORDS)).unwrap();
+    assert!(ahead
+        .complete(&request(1, "words of a fourth kind"))
+        .is_err());
+    let mut taken = client()
+        .with_prefetched(ahead.fresh().to_vec())
+        .offline("unreachable");
+    taken.complete(&request(1, WORDS)).unwrap();
+    assert!(taken
+        .complete(&request(1, "words of a fourth kind"))
+        .is_err());
+    assert_eq!(
+        *heard.0.lock().unwrap(),
+        [
+            "ask extract api model-a",
+            "profile api no-answer 0 64",
+            "record api ok 0 64",
+            "ahead api no-answer 0 64",
+        ]
+    );
+}
+
+/// Answers asked ahead that the operation did not take are kept without a line (they were
+/// paid for): the limit counts them, and the same words asked again are served from there.
+#[test]
+fn an_answer_paid_for_is_kept() {
+    let d = tempfile::tempdir().unwrap();
+    let server = Server::start(vec![anthropic(&good())]);
+    let root = live(d.path(), &server, "model-a");
+    let mut ahead = LlmClient::new(Mode::Live, &root).unwrap().keeping(false);
+    ahead.complete(&request(1, WORDS)).unwrap();
+    assert_eq!(spent_total(&root), 0);
+    let mut c = LlmClient::new(Mode::Live, &root)
+        .unwrap()
+        .with_prefetched(ahead.fresh().to_vec());
+    c.at_line(7);
+    // The operation asked something else (the project had changed meanwhile).
+    c.complete(&request(1, "other words")).unwrap();
+    keep_records(&root, &c.take_unserved());
+    keep_records(&root, &c.take_unserved());
+    let seqs: Vec<Option<u64>> = records(&root).into_iter().map(|r| r.seq).collect();
+    assert_eq!(seqs, [Some(7), None]);
+    assert_eq!((server.count(), spent_total(&root)), (2, 300));
+    LlmClient::new(Mode::Live, &root)
+        .unwrap()
+        .complete(&request(1, WORDS))
+        .unwrap();
+    assert_eq!(server.count(), 2);
+}
+
+/// A program can be killed while it asks ahead of an operation: a report of the ground takes
+/// an hour of answers. Each is on the disk as soon as it is there, so the next live client
+/// takes them in, once, and asks nobody for them again; while the first program still
+/// runs, they are its own.
+#[test]
+fn answers_asked_ahead_survive_a_kill() {
+    let d = tempfile::tempdir().unwrap();
+    let server = Server::start(vec![anthropic(&good())]);
+    let root = live(d.path(), &server, "model-a");
+    let held = root.join(LLM_AHEAD);
+    let open = || LlmClient::new(Mode::Live, &root).unwrap();
+    let mut ahead = open().asking_ahead();
+    ahead.complete(&request(1, "page 1")).unwrap();
+    ahead.complete(&request(1, "page 2")).unwrap();
+    assert!(!root.join(LLM_JSONL).exists());
+    let bytes = std::fs::read(&held).unwrap();
+    assert_eq!(bytes.iter().filter(|b| **b == b'\n').count(), 2);
+    assert_eq!(spent_total(&root), 300, "they are paid for");
+    // Another program that starts meanwhile leaves them alone, and holds none of its own.
+    let mut other = open().asking_ahead();
+    assert!(!root.join(LLM_JSONL).exists() && other.take_held().is_none());
+    assert_eq!(std::fs::read(&held).unwrap(), bytes);
+    // The operation is over and took none of them: they are kept without a line.
+    drop(ahead.take_held());
+    assert_eq!((records(&root).len(), spent_total(&root)), (2, 300));
+    assert_eq!(std::fs::read(&held).unwrap(), b"");
+    // The same file as a killed program leaves it, its last line cut. While `llm.jsonl`
+    // cannot be written (here a directory has its name) it stays as it is.
+    let mut left = bytes.clone();
+    left.extend_from_slice(&bytes[..40]);
+    std::fs::write(&held, &left).unwrap();
+    let own = root.join(LLM_JSONL);
+    std::fs::remove_file(&own).unwrap();
+    std::fs::create_dir(&own).unwrap();
+    assert!(LlmClient::new(Mode::Live, &root).is_err());
+    assert_eq!(std::fs::read(&held).unwrap(), left);
+    std::fs::remove_dir(&own).unwrap();
+    let mut c = open();
+    for page in ["page 1", "page 2"] {
+        c.complete(&request(1, page)).unwrap();
+    }
+    assert_eq!(server.count(), 2, "nobody was asked again");
+    assert_eq!((records(&root).len(), spent_total(&root)), (2, 300));
+    assert_eq!(std::fs::read(&held).unwrap(), b"");
+    // Killed after its operation had taken them: they are not taken in twice.
+    std::fs::write(&held, &bytes).unwrap();
+    open();
+    assert_eq!(records(&root).len(), 2);
+    assert_eq!(std::fs::read(&held).unwrap(), b"");
+}
+
+/// A journal line that has no answer of its own was served from the record, which serves only
+/// what passes its checks: its repeat takes that answer too, not a wrong one before it. A
+/// line with an answer of its own repeats with it, wrong as it may be.
+#[test]
+fn a_line_served_from_the_record_repeats_from_it() {
+    let d = tempfile::tempdir().unwrap();
+    let server = Server::start(vec![
+        anthropic(&out_of_bounds()),
+        anthropic(&out_of_bounds()),
+        anthropic(&good()),
+    ]);
+    let root = live(d.path(), &server, "model-a");
+    let ask = |mode: Mode, line: u64| {
+        let mut c = LlmClient::new(mode, &root).unwrap();
+        c.at_line(line);
+        c.structured::<Answer>(request(1, WORDS), &quotes)
+            .map(|s| s.json.to_string())
+    };
+    assert!(matches!(
+        ask(Mode::Live, 1),
+        Err(LlmError::InvalidOutput { .. })
+    ));
+    assert_eq!(ask(Mode::Live, 2).unwrap(), good());
+    assert_eq!(ask(Mode::Live, 3).unwrap(), good());
+    assert_eq!(server.count(), 3, "line 3 was served from the record");
+    let replay = |line| ask(Mode::Replay(root.join(LLM_JSONL)), line);
+    assert!(matches!(replay(1), Err(LlmError::InvalidOutput { .. })));
+    assert_eq!(replay(2).unwrap(), good());
+    assert_eq!(replay(3).unwrap(), good());
+}
+
+/// Answers asked ahead count against the limit before they are written.
+#[test]
+fn answers_asked_ahead_count_against_the_limit() {
+    let d = tempfile::tempdir().unwrap();
+    let server = Server::start(vec![anthropic(&good())]);
+    let root = live(d.path(), &server, "model-a");
+    let file = std::fs::read_to_string(root.join("inputs/local/llm.json")).unwrap();
+    let mut file: Value = serde_json::from_str(&file).unwrap();
+    file["budget"] = json!({"tokens_per_project": 200});
+    settings(&root, &file);
+    let mut ahead = LlmClient::new(Mode::Live, &root).unwrap().keeping(false);
+    ahead.complete(&request(1, "words 1")).unwrap();
+    ahead.complete(&request(1, "words 2")).unwrap();
+    let refused = LlmError::BudgetExhausted {
+        spent: 300,
+        limit: 200,
+    };
+    assert_eq!(ahead.complete(&request(1, "words 3")), Err(refused.clone()));
+    // The call that takes them is refused at the same place.
+    let mut c = LlmClient::new(Mode::Live, &root)
+        .unwrap()
+        .with_prefetched(ahead.fresh().to_vec());
+    c.complete(&request(1, "words 1")).unwrap();
+    c.complete(&request(1, "words 2")).unwrap();
+    assert_eq!(c.complete(&request(1, "words 3")), Err(refused));
+    assert_eq!((server.count(), records(&root).len()), (2, 2));
+}
+
+/// A crash can cut the last line in the middle of a letter of two bytes: the client still
+/// opens, counts the whole lines, and the next append sets the torn bytes aside.
+#[test]
+fn a_line_torn_inside_a_letter_is_mended() {
+    let d = tempfile::tempdir().unwrap();
+    let server = Server::start(vec![anthropic(&good())]);
+    let root = live(d.path(), &server, "model-a");
+    // "A house", in Cyrillic.
+    let words = "\u{414}\u{43e}\u{43c}";
+    let mut c = LlmClient::new(Mode::Live, &root).unwrap();
+    c.complete(&request(1, words)).unwrap();
+    let file = root.join(LLM_JSONL);
+    let whole = std::fs::read(&file).unwrap();
+    let at = whole.windows(2).position(|w| w == [0xd0, 0x94]).unwrap();
+    let mut torn = whole.clone();
+    torn.extend_from_slice(&whole[..=at]);
+    std::fs::write(&file, &torn).unwrap();
+    assert_eq!(spent_total(&root), 150);
+    let mut c = LlmClient::new(Mode::Live, &root).unwrap();
+    c.complete(&request(1, words)).unwrap();
+    assert_eq!(server.count(), 1, "the whole line is still served");
+    c.complete(&request(1, WORDS)).unwrap();
+    assert_eq!(records(&root).len(), 2);
+    let aside = std::fs::read(root.join(LLM_TORN)).unwrap();
+    assert_eq!(aside[..aside.len() - 1], whole[..=at]);
+    // The same damage before the last line is no cut: it is said, not passed over.
+    let mut damaged = whole[..=at].to_vec();
+    damaged.push(b'\n');
+    damaged.extend_from_slice(&whole);
+    std::fs::write(&file, damaged).unwrap();
+    let e = LlmClient::new(Mode::Live, &root).unwrap_err();
+    assert!(e.to_string().contains(LLM_JSONL), "{e}");
 }

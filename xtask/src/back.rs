@@ -13,11 +13,11 @@
 use std::fs;
 use std::path::Path;
 
-use serde_json::{json, Value};
-use sikkatu_llm::{LlmClient, Message, Mode, Prompt, Request};
+use serde_json::Value;
+use sikkatu_llm::{LlmClient, Message, Mode, Prompt, Request, TaskClass};
 use sikkatu_model::lang::{Lang, TextFile};
 
-use crate::brief::TempDir;
+use crate::brief::{measured, TempDir};
 
 /// Texts per request.
 pub const BATCH: usize = 40;
@@ -104,7 +104,7 @@ pub fn request(lang: Lang, batch: &[(String, String)]) -> Result<Request, String
         .split_once("\n--- user ---\n")
         .ok_or("the template has no '--- user ---' line")?;
     Ok(Request {
-        task: "write".to_string(),
+        task: TaskClass::Write,
         prompt_id: prompt.id,
         prompt_version: prompt.version,
         system: system.trim_end().to_string(),
@@ -133,11 +133,7 @@ pub fn answer_lines(text: &str, n: usize) -> Vec<String> {
 }
 
 fn translate_back(config: &str, profile: &str, lang: Lang, out: &Path) -> Result<usize, String> {
-    let mut cfg: Value =
-        serde_json::from_str(&fs::read_to_string(config).map_err(|e| format!("{config}: {e}"))?)
-            .map_err(|e| format!("{config}: {e}"))?;
-    cfg["profile"] = json!(profile);
-    cfg["mode"] = json!("live");
+    let cfg = measured(config, profile)?;
     let dir = TempDir::new("back")?;
     let local = dir.path().join("inputs/local");
     fs::create_dir_all(&local).map_err(|e| e.to_string())?;
@@ -212,7 +208,11 @@ mod tests {
             ]
         );
         let mut all = Vec::new();
-        texts(&json!({"note": "x", "a": ["b", {"c": "d"}]}), "", &mut all);
+        texts(
+            &serde_json::json!({"note": "x", "a": ["b", {"c": "d"}]}),
+            "",
+            &mut all,
+        );
         assert_eq!(
             all,
             [

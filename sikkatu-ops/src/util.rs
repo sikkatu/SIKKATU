@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! Small helpers: the UTC clock of a call, crash points for tests, and durable file
-//! writes (temporary file, `sync_all`, rename, `sync_all` of the directory).
+//! Small helpers: the UTC clock of a call, crash points for tests, durable file writes
+//! (temporary file, `sync_all`, rename, `sync_all` of the directory) and lines added to a
+//! file of JSON lines.
 
 use std::fs::{self, File, OpenOptions};
-use std::io::{self, Write};
+use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -77,6 +78,30 @@ pub fn write_durable(path: &Path, bytes: &[u8]) -> io::Result<()> {
     sync_dir(dir)
 }
 
+/// Appends `line` to a file of JSON lines, made when it is not there. A crash can cut the
+/// last line in the middle: the new one then begins on a line of its own, so that only the
+/// cut one is lost.
+pub fn append_line(path: &Path, line: &str) -> io::Result<File> {
+    let mut f = OpenOptions::new()
+        .create(true)
+        .read(true)
+        .append(true)
+        .open(path)?;
+    let mut text = String::with_capacity(line.len() + 2);
+    if f.seek(SeekFrom::End(0))? > 0 {
+        f.seek(SeekFrom::End(-1))?;
+        let mut last = [0u8];
+        f.read_exact(&mut last)?;
+        if last != *b"\n" {
+            text.push('\n');
+        }
+    }
+    text.push_str(line);
+    text.push('\n');
+    f.write_all(text.as_bytes())?;
+    Ok(f)
+}
+
 /// `sync_all` of a directory, so a rename in it reaches the disk.
 pub fn sync_dir(dir: &Path) -> io::Result<()> {
     File::open(dir)?.sync_all()
@@ -103,6 +128,18 @@ mod tests {
         );
         let now = utc_now();
         assert!(now.as_str() > "2026-01-01T00:00:00Z");
+    }
+
+    #[test]
+    fn a_line_goes_after_a_cut_one() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("a.jsonl");
+        append_line(&p, "one").unwrap();
+        append_line(&p, "two").unwrap();
+        assert_eq!(fs::read(&p).unwrap(), b"one\ntwo\n");
+        fs::write(&p, b"one\ntw").unwrap();
+        append_line(&p, "three").unwrap();
+        assert_eq!(fs::read(&p).unwrap(), b"one\ntw\nthree\n");
     }
 
     #[test]

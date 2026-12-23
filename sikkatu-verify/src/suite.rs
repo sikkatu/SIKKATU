@@ -11,7 +11,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::OnceLock;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -79,6 +79,8 @@ pub struct SuiteRun {
     /// The scope asked for; `None` for all.
     pub scope: Option<Scope>,
     pub timing_ms: u64,
+    /// The time of each check that ran, in their order (PR 4.7: the trace of a session).
+    pub times: Vec<(&'static str, Duration)>,
 }
 
 /// The answer of `verify.all`.
@@ -186,6 +188,7 @@ impl Suite {
             .filter(|c| c.id() == SCHEMA || scope.is_none_or(|s| c.scope() == s));
         let mut reports = Vec::new();
         let mut skipped = Vec::new();
+        let mut times = Vec::new();
         let model_hash;
         match input {
             Input::Unreadable(issue) => {
@@ -225,7 +228,9 @@ impl Suite {
                         });
                         continue;
                     }
+                    let began = Instant::now();
                     let mut report = c.run(&ctx);
+                    times.push((c.id(), began.elapsed()));
                     sort_issues(&mut report.issues);
                     if c.id() == SCHEMA {
                         blocked = report.issues.iter().any(|i| i.severity == Severity::Error);
@@ -240,6 +245,7 @@ impl Suite {
             skipped,
             scope,
             timing_ms: start.elapsed().as_millis() as u64,
+            times,
         }
     }
 }

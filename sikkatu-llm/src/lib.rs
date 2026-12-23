@@ -25,9 +25,9 @@
 //!   the numbers with units of an answer are found for the mark of what is not verified.
 //!
 //! * Pictures ([`Image`], PR 3.9): a message may carry pictures (a scanned page of a
-//!   report); a request of the class [`VISION`] goes to the profile that reads them
-//!   (`vision` of `llm.json`, else the active profile when it says `images: true`). A
-//!   picture is keyed and recorded by what it is, never by its bytes.
+//!   report); a request of the class [`TaskClass::Vision`] goes to the profile that reads
+//!   them (`vision` of `llm.json`, else the profile of the file when it says `images: true`).
+//!   A picture is keyed and recorded by what it is, never by its bytes.
 //! * Live models of today (PR 3.11): the temperature goes only where the profile takes it,
 //!   the token limit in the field the profile names; a forced schema goes only when it is
 //!   within what the API compiles ([`forced_schema`]); why the model stopped is read, and an
@@ -39,22 +39,37 @@
 //!   kept with its number, so its repeat takes those answers. A server that forces a schema
 //!   does not show it to the model, so a template names the fields of its answer itself
 //!   ([`fields_in_words`]); the thinking a server leaves in the text is not read.
+//! * A model for each kind of work (PR 4.7): every request names its class
+//!   ([`TaskClass`]), and the table [`route`] of `llm.json` gives the class its profile, its
+//!   temperature and its token limit. `budget.tokens_per_project` is what the project may
+//!   spend, counted from its `llm.jsonl` ([`spent`]): once it is spent the client asks
+//!   nobody ([`LlmError::BudgetExhausted`]), while what is on record still answers. Answers
+//!   asked ahead of an operation are held on the disk until it is over ([`Held`]), so a
+//!   program killed meanwhile loses none. Who listens ([`Watch`]) hears where each request
+//!   went, how long it took and what it cost.
 //!
-//! This is the only crate that talks to the network. The choice of a profile per class
-//! of task and the token budget come with PR 4.7.
+//! This is the only crate that talks to the network.
 
+mod ahead;
 mod client;
 mod config;
 mod error;
 pub mod guard;
 mod prompt;
 mod record;
+pub mod route;
+pub mod spend;
 mod structured;
 mod transport;
+pub mod watch;
 
-pub use client::{forced_schema, LlmClient, Mode, LLM_JSONL, LLM_TORN, OPTIONAL_MAX, UNIONS_MAX};
+pub use ahead::{Held, LLM_AHEAD};
+pub use client::{
+    forced_schema, keep_records, LlmClient, Mode, LLM_JSONL, LLM_TORN, OPTIONAL_MAX, UNIONS_MAX,
+};
 pub use config::{
-    check_address, Config, Format, Profile, TokensField, LLM_FILE, RETRIES, RETRIES_MAX, TIMEOUT_S,
+    check_address, Budget, Config, Format, Profile, TokensField, LLM_FILE, RETRIES, RETRIES_MAX,
+    TIMEOUT_S,
 };
 pub use error::{LlmError, Nearest, Problem};
 pub use guard::{
@@ -64,10 +79,13 @@ pub use guard::{
 pub use prompt::Prompt;
 pub use record::{
     canonical, sha256_hex, Image, Message, Record, RecordRequest, RecordResponse, Request, Role,
-    Usage, STOP_LENGTH, STOP_REFUSAL, VISION,
+    Usage, STOP_LENGTH, STOP_REFUSAL,
 };
+pub use route::{Route, Routed, TaskClass};
+pub use spend::{spent, spent_total, Spent};
 pub use structured::{
     fields_in_words, find_quote, parse_tolerant, quote_in, quote_problems, schema_of,
     type_in_words, QuoteMatch, Structured,
 };
 pub use transport::{Failure, Reply, Transport, UreqTransport};
+pub use watch::{Asked, Asking, Source, Watch, OUTCOMES};

@@ -10,18 +10,27 @@
 //!              "model": "<model>", "key_env": "ANTHROPIC_API_KEY", "constrained": true },
 //!     "local": { "format": "openai-compatible", "url": "http://127.0.0.1:8080/v1",
 //!                "model": "<model>" }
-//!   }
+//!   },
+//!   "route": { "chat": "local" },
+//!   "budget": { "tokens_per_project": 3000000 }
 //! }
 //! ```
 //!
 //! `mode` (`live` or `off`, `live` by default) is what the file says when neither the call
-//! nor the launch names a mode; `profile` is the profile every task uses until the route of
-//! PR 4.7 (`api` by default), but for the class `vision` (pictures, PR 3.9): its requests go
-//! to the profile `vision` names, else to `profile`, and that profile must say
-//! `"images": true`. `route` and `budget` belong to PR 4.7 and are only kept. The
-//! key is read from the variable `key_env` or from the file `key_file`, which must lie
-//! outside the project and be readable by its owner only; a profile on this machine may
-//! have no key.
+//! nor the launch names a mode; `profile` is the profile of every task (`api` by default)
+//! that `route` gives no other (PR 4.7, [`crate::route`]). The class `vision` (pictures,
+//! PR 3.9) goes to the profile of its row, else to the one `vision` names, else to
+//! `profile`, and that profile must say `"images": true`. The key is read from the variable
+//! `key_env` or from the file `key_file`, which must lie outside the project and be readable
+//! by its owner only; a profile on this machine may have no key.
+//!
+//! `budget.tokens_per_project` is what the project may spend, tokens in and out together,
+//! counted from the answers it keeps (PR 4.7, [`crate::spend`]): once it is spent, no
+//! request goes to the network. The request that crosses the limit is answered: what an
+//! answer costs is known when it is there. Without `tokens_per_project` there is no limit.
+//!
+//! The file is read again at every request (PR 4.7), so a limit raised or a row changed
+//! while a dialogue is open holds from the next request on.
 //!
 //! What goes with a request depends on the model, not only on the format (PR 3.11):
 //! `send_temperature` (no by default: the newer models of the Messages API and the
@@ -48,6 +57,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use crate::error::LlmError;
+use crate::route::{RouteTable, Routed, TaskClass, TEMPERATURE_MAX};
 
 /// Where the user describes the model.
 pub const LLM_FILE: &str = "inputs/local/llm.json";
@@ -176,6 +186,16 @@ fn default_profile() -> String {
     "api".to_string()
 }
 
+/// What a project may spend on the model (PR 4.7).
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Budget {
+    /// Tokens in and out together, over the whole life of the project; no limit when not
+    /// named.
+    #[serde(default)]
+    pub tokens_per_project: Option<u64>,
+}
+
 /// What `llm.json` says.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -185,15 +205,16 @@ pub struct Config {
     #[serde(default = "default_profile")]
     pub profile: String,
     pub profiles: BTreeMap<String, Profile>,
-    /// The profile of the class `vision` (PR 3.9); `profile` when not given.
+    /// The profile of the class `vision` (PR 3.9); `profile` when not given. The short form
+    /// of a row of `route`.
     #[serde(default)]
     pub vision: Option<String>,
-    /// PR 4.7.
+    /// The profile, the temperature and the token limit of each class of tasks (PR 4.7).
     #[serde(default)]
-    pub route: Option<Value>,
-    /// PR 4.7.
+    pub route: RouteTable,
+    /// What the project may spend (PR 4.7).
     #[serde(default)]
-    pub budget: Option<Value>,
+    pub budget: Budget,
 }
 
 impl Config {
@@ -222,7 +243,49 @@ impl Config {
                 LlmError::unavailable(format!("{LLM_FILE}: profile {name}: {why}"))
             })?;
         }
+        c.check_route()
+            .map_err(|why| LlmError::unavailable(format!("{LLM_FILE}: {why}")))?;
+        if c.budget.tokens_per_project == Some(0) {
+            return Err(LlmError::unavailable(format!(
+                "{LLM_FILE}: budget: tokens_per_project is above 0; leave it out for no limit"
+            )));
+        }
         Ok(c)
+    }
+
+    /// What the rows of `route` say together with the profiles they name; the reason when
+    /// they disagree.
+    fn check_route(&self) -> Result<(), String> {
+        for (class, row) in &self.route {
+            let at = |why: String| format!("route: {class}: {why}");
+            let task = TaskClass::parse(class).ok_or_else(|| {
+                let known: Vec<&str> = TaskClass::ALL.iter().map(|c| c.as_str()).collect();
+                at(format!(
+                    "no such class of tasks (there are {})",
+                    known.join(", ")
+                ))
+            })?;
+            if let Some(name) = &row.profile {
+                if !self.profiles.contains_key(name) {
+                    return Err(at(format!("no profile {name}")));
+                }
+                if task == TaskClass::Vision && self.vision.as_ref().is_some_and(|v| v != name) {
+                    return Err(at("vision names another profile".to_string()));
+                }
+            }
+            if let Some(t) = row.temperature {
+                if !(0.0..=TEMPERATURE_MAX).contains(&t) {
+                    return Err(at(format!("temperature is 0 to {TEMPERATURE_MAX}")));
+                }
+                if let Some(p) = self.profiles.get(self.profile_of(task)) {
+                    p.takes_temperature().map_err(at)?;
+                }
+            }
+            if let Some(m) = row.max_tokens {
+                check_max_tokens(m).map_err(at)?;
+            }
+        }
+        Ok(())
     }
 
     /// The settings of the project `root`, `None` when it has no `llm.json`.
@@ -234,31 +297,45 @@ impl Config {
         }
     }
 
-    /// The profile every task uses, with its name.
-    pub fn active(&self) -> Result<(&str, &Profile), LlmError> {
-        self.named(&self.profile)
+    /// The name of the profile of the class `task`: that of its row, for `vision` else the
+    /// one `vision` names, else the one of the file.
+    fn profile_of(&self, task: TaskClass) -> &str {
+        let row = self.route.get(task.as_str());
+        let short = self.vision.as_ref().filter(|_| task == TaskClass::Vision);
+        row.and_then(|r| r.profile.as_ref())
+            .or(short)
+            .unwrap_or(&self.profile)
     }
 
-    fn named(&self, name: &str) -> Result<(&str, &Profile), LlmError> {
-        self.profiles
+    /// Where a request of the class `task` goes and what it goes with (PR 4.7); the
+    /// profile of `vision` must read pictures.
+    pub fn for_task(&self, task: TaskClass) -> Result<Routed<'_>, LlmError> {
+        let name = self.profile_of(task);
+        let (name, profile) = self
+            .profiles
             .get_key_value(name)
-            .map(|(k, v)| (k.as_str(), v))
-            .ok_or_else(|| LlmError::unavailable(format!("{LLM_FILE}: no profile {name}")))
-    }
-
-    /// The profile of a task of class `task`, with its name: for `vision` the profile
-    /// `vision` names (else the active one), which must read pictures.
-    pub fn for_task(&self, task: &str) -> Result<(&str, &Profile), LlmError> {
-        if task != crate::record::VISION {
-            return self.active();
-        }
-        let (name, p) = self.named(self.vision.as_deref().unwrap_or(&self.profile))?;
-        if !p.images {
+            .ok_or_else(|| LlmError::unavailable(format!("{LLM_FILE}: no profile {name}")))?;
+        if task == TaskClass::Vision && !profile.images {
             return Err(LlmError::unavailable(format!(
-                "{LLM_FILE}: the profile {name} reads no pictures; a scanned page needs a profile with \"images\": true, named in \"vision\""
+                "{LLM_FILE}: the profile {name} reads no pictures; a scanned page needs a profile with \"images\": true, named in \"vision\" or in the row vision of \"route\""
             )));
         }
-        Ok((name, p))
+        Ok(Routed {
+            name,
+            profile,
+            row: self.route.get(task.as_str()),
+        })
+    }
+}
+
+/// Whether `m` is a token limit the file may name.
+fn check_max_tokens(m: u32) -> Result<(), String> {
+    if (MAX_TOKENS_MIN..=MAX_TOKENS_MAX).contains(&m) {
+        Ok(())
+    } else {
+        Err(format!(
+            "max_tokens is {MAX_TOKENS_MIN} to {MAX_TOKENS_MAX}"
+        ))
     }
 }
 
@@ -375,13 +452,8 @@ impl Profile {
         if self.timeout_s == Some(0) {
             return Err("timeout_s is above 0".to_string());
         }
-        if self
-            .max_tokens
-            .is_some_and(|m| !(MAX_TOKENS_MIN..=MAX_TOKENS_MAX).contains(&m))
-        {
-            return Err(format!(
-                "max_tokens is {MAX_TOKENS_MIN} to {MAX_TOKENS_MAX}"
-            ));
+        if let Some(m) = self.max_tokens {
+            check_max_tokens(m)?;
         }
         if let Some(extra) = &self.extra_body {
             if let Some(k) = EXTRA_REFUSED.iter().find(|k| extra.contains_key(**k)) {
@@ -399,6 +471,20 @@ impl Profile {
     fn version_takes_temperature(&self) -> bool {
         // Dates compare as text.
         self.anthropic_version().as_str() < "2026-10-21"
+    }
+
+    /// Whether a temperature named for its requests may go to the profile; else why not.
+    fn takes_temperature(&self) -> Result<(), String> {
+        if self.format == Format::Messages && !self.version_takes_temperature() {
+            return Err(format!(
+                "temperature: API version {} takes none",
+                self.anthropic_version()
+            ));
+        }
+        if self.send_temperature == Some(false) {
+            return Err("temperature: its profile says send_temperature false".to_string());
+        }
+        Ok(())
     }
 
     /// Whether `temperature` goes with a request of this profile.
@@ -509,7 +595,7 @@ mod tests {
             r#"{"top_p": 0.95, "chat_template_kwargs": {"enable_thinking": false}}"#,
         ))
         .unwrap();
-        let p = c.active().unwrap().1;
+        let p = c.for_task(TaskClass::Extract).unwrap().profile;
         assert_eq!(p.extra_body.as_ref().unwrap()["top_p"], 0.95);
         // No temperature by default, for either format.
         assert!(!p.sends_temperature());
@@ -536,7 +622,7 @@ mod tests {
         let err = Config::from_json(&file("")).unwrap_err().to_string();
         assert!(err.contains("plain http only to this machine"), "{err}");
         let c = Config::from_json(&file(r#", "private_http": true"#)).unwrap();
-        assert!(c.active().unwrap().1.private_http);
+        assert!(c.for_task(TaskClass::Chat).unwrap().profile.private_http);
         let err = Config::from_json(
             r#"{"profiles": {"api": {"format": "openai-compatible", "url": "http://gpu.lan/v1",
                 "model": "m", "private_http": true}}}"#,
@@ -554,7 +640,8 @@ mod tests {
                 "route": {"extract": "api"}}"#,
         )
         .unwrap();
-        let (name, p) = c.active().unwrap();
+        let to = c.for_task(TaskClass::Extract).unwrap();
+        let (name, p) = (to.name, to.profile);
         assert_eq!(name, "api");
         assert_eq!(p.format, Format::Messages);
         assert_eq!((p.timeout_s(), p.retries()), (TIMEOUT_S, RETRIES));
@@ -602,7 +689,7 @@ mod tests {
         }
         assert!(Config::from_json(r#"{"profiles": {}}"#)
             .unwrap()
-            .active()
+            .for_task(TaskClass::Extract)
             .is_err());
     }
 
@@ -614,17 +701,106 @@ mod tests {
                 "local": {"format": "openai-compatible", "url": "http://127.0.0.1:8080/v1", "model": "small"}}}"#,
         )
         .unwrap();
-        assert_eq!(c.for_task("extract").unwrap().0, "local");
-        assert_eq!(c.for_task(crate::VISION).unwrap().0, "api");
+        assert_eq!(c.for_task(TaskClass::Extract).unwrap().name, "local");
+        assert_eq!(c.for_task(TaskClass::Vision).unwrap().name, "api");
         // Without vision the active profile serves, if it reads pictures.
         let c = Config::from_json(
             r#"{"profile": "local", "profiles": {
                 "local": {"format": "openai-compatible", "url": "http://127.0.0.1:8080/v1", "model": "small"}}}"#,
         )
         .unwrap();
-        match c.for_task(crate::VISION) {
+        match c.for_task(TaskClass::Vision) {
             Err(LlmError::Unavailable { reason }) => assert!(reason.contains("images"), "{reason}"),
             other => panic!("{other:?}"),
         }
+    }
+
+    /// The table `route` (PR 4.7): a row is a profile or what the requests of its class go
+    /// with; what it does not say, the profile says, and then the template.
+    #[test]
+    fn a_class_goes_where_its_row_says() {
+        let file = |rest: &str| {
+            format!(
+                r#"{{"profile": "think", "profiles": {{
+                    "think": {{"format": "openai-compatible", "url": "http://127.0.0.1:1/v1",
+                              "model": "m", "max_tokens": 32000}},
+                    "fast": {{"format": "openai-compatible", "url": "http://127.0.0.1:1/v1",
+                             "model": "m", "images": true, "send_temperature": true}},
+                    "new": {{"format": "anthropic", "url": "https://a", "model": "m",
+                            "anthropic_version": "2026-10-21"}},
+                    "fixed": {{"format": "openai-compatible", "url": "https://a", "model": "m",
+                              "send_temperature": false}}}}{rest}}}"#
+            )
+        };
+        let c = Config::from_json(&file(
+            r#", "route": {"chat": "fast", "extract": {"temperature": 0.6, "max_tokens": 8000},
+                "vision": {"profile": "fast", "max_tokens": 4000}, "write": {}}"#,
+        ))
+        .unwrap();
+        // The profile, the temperature and the limit of each class, for a template that asks
+        // for the temperature 0 and 16000 tokens.
+        for (class, name, temperature, tokens) in [
+            (TaskClass::Extract, "think", Some(0.6), 8000),
+            (TaskClass::Vision, "fast", Some(0.0), 4000),
+            (TaskClass::Zone, "think", None, 32000),
+            (TaskClass::Choose, "think", None, 32000),
+            (TaskClass::Write, "think", None, 32000),
+            (TaskClass::Chat, "fast", Some(0.0), 16000),
+        ] {
+            let to = c.for_task(class).unwrap();
+            assert_eq!(
+                (to.name, to.temperature(0.0), to.tokens(16000)),
+                (name, temperature, tokens),
+                "{class}"
+            );
+            assert_eq!(TaskClass::parse(class.as_str()), Some(class));
+        }
+        // `vision` is the short form of its row; the two may not name two profiles.
+        let c = Config::from_json(&file(
+            r#", "vision": "fast", "route": {"vision": {"max_tokens": 4000}}"#,
+        ))
+        .unwrap();
+        let to = c.for_task(TaskClass::Vision).unwrap();
+        assert_eq!((to.name, to.tokens(16000)), ("fast", 4000));
+        for (rest, why) in [
+            (
+                r#", "route": {"extrakt": "fast"}"#,
+                "extrakt: no such class",
+            ),
+            (r#", "route": {"chat": "slow"}"#, "chat: no profile slow"),
+            (
+                r#", "route": {"chat": {"temperature": 2.5}}"#,
+                "temperature is 0 to 2",
+            ),
+            (
+                r#", "route": {"chat": {"max_tokens": 10}}"#,
+                "max_tokens is 1024",
+            ),
+            (
+                r#", "route": {"chat": {"profile": "new", "temperature": 1}}"#,
+                "2026-10-21 takes none",
+            ),
+            (
+                r#", "route": {"chat": {"profile": "fixed", "temperature": 1}}"#,
+                "send_temperature false",
+            ),
+            (
+                r#", "vision": "think", "route": {"vision": "fast"}"#,
+                "vision names another",
+            ),
+            (r#", "route": {"chat": {"model": "m"}}"#, "is not valid"),
+            (r#", "budget": {"tokens_per_project": 0}"#, "above 0"),
+            (r#", "budget": {"tokens": 5}"#, "is not valid"),
+            (r#", "budget": {"tokens_per_project": -5}"#, "is not valid"),
+        ] {
+            let err = Config::from_json(&file(rest)).unwrap_err().to_string();
+            assert!(err.contains(why), "{rest}: {err}");
+        }
+        let c = Config::from_json(&file(r#", "budget": {"tokens_per_project": 3000000}"#)).unwrap();
+        assert_eq!(c.budget.tokens_per_project, Some(3_000_000));
+        assert_eq!(
+            Config::from_json(&file("")).unwrap().budget,
+            Budget::default()
+        );
     }
 }

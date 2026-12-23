@@ -31,7 +31,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value as Json;
 use sikkatu_llm::guard::{sanitize_external_text, without_brackets};
-use sikkatu_llm::{Image, LlmError, Message, Problem, Prompt, Request, VISION};
+use sikkatu_llm::{Image, LlmError, Message, Problem, Prompt, Request, TaskClass};
 use sikkatu_model::input::{sample_inside, sample_out_of_limits, SAMPLE_LIMITS};
 use sikkatu_model::{
     BhId, BhLayer, Cpt, CptPoint, GeoLayer, GeoReport, LayerParam, LayerValue, Mm, PageRef,
@@ -49,8 +49,8 @@ use crate::pdf::{found, found_across, norm, Page, SCAN_DPI};
 pub const PROMPT_A: &str = include_str!("../../data/prompts/geology-read-a.md");
 /// The template of the second reading, worded otherwise.
 pub const PROMPT_B: &str = include_str!("../../data/prompts/geology-read-b.md");
-/// The class of a request of pages with text.
-pub const TASK: &str = "extract";
+/// The class of a request of pages with text; a scanned page is of the class `vision`.
+pub const TASK: TaskClass = TaskClass::Extract;
 /// The largest answer, in tokens.
 pub const MAX_TOKENS: u32 = 16_000;
 /// Pages of text in one request, and characters at most.
@@ -568,7 +568,7 @@ pub fn request(
         .ok_or_else(|| LlmError::unavailable("prompt template: no '--- user ---' line"))?;
     let images: Vec<Image> = image.into_iter().collect();
     Ok(Request {
-        task: if part.scan { VISION } else { TASK }.to_string(),
+        task: if part.scan { TaskClass::Vision } else { TASK },
         prompt_id: prompt.id,
         prompt_version: prompt.version,
         system: system.trim_end().to_string(),
@@ -2921,10 +2921,7 @@ mod tests {
             scan: false,
         };
         let r = request(Which::A, &text, &shown, None).unwrap();
-        assert_eq!(
-            (r.task.as_str(), r.prompt_id.as_str()),
-            (TASK, "geology-read-a")
-        );
+        assert_eq!((r.task, r.prompt_id.as_str()), (TASK, "geology-read-a"));
         let m = &r.messages[0].content;
         assert!(m.contains("<data source=\"report\" id=\"p1\">"), "{m}");
         assert!(
@@ -2944,8 +2941,8 @@ mod tests {
         };
         let r = request(Which::B, &scan, &shown, Some(image)).unwrap();
         assert_eq!(
-            (r.task.as_str(), r.prompt_id.as_str()),
-            (VISION, "geology-read-b")
+            (r.task, r.prompt_id.as_str()),
+            (TaskClass::Vision, "geology-read-b")
         );
         assert_eq!(r.messages[0].images[0].id, "pdf:ab:page:2:dpi:150");
         assert!(r.messages[0].content.contains("picture=\"1\""));

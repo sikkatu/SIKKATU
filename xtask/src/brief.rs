@@ -20,10 +20,11 @@
 //!   names it) `N` times (3 by default) and measures: the share of replies whose answer
 //!   was taken (after the repair), the share of facts equal to `bNN.brief.json`, the
 //!   share of blocking gaps equal to it, for each brief, each language of the briefs
-//!   (PR 3.17) and in all. Without `--compare` it writes `tests/eval/<NAME>.json`; with
-//!   it, it fails below the thresholds (in all and in each language) or more than 0.05
-//!   below the earlier run on the briefs both runs read. `--record` also writes
-//!   `bNN.replay.json` from the first run.
+//!   (PR 3.17) and in all, and the tokens spent by each class of tasks (PR 4.7). Without
+//!   `--compare` it writes `tests/eval/<NAME>.json`; with it, it fails below the
+//!   thresholds (in all and in each language) or more than 0.05 below the earlier run on
+//!   the briefs both runs read. `--record` also writes `bNN.replay.json` from the first
+//!   run.
 
 use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -33,6 +34,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use serde_json::{json, Map, Value};
+use sikkatu_llm::{Spent, TaskClass};
 use sikkatu_model::{Timestamp, Uuid};
 use sikkatu_ops::{dispatch, Actor, Call, Channel, Env, Reply};
 
@@ -579,6 +581,38 @@ pub fn eval(args: &[String]) -> i32 {
     }
 }
 
+/// The settings of `config` (an `llm.json`) with `profile` for every task, live: what is
+/// measured is that profile. The rows of `route` and the limit of `budget` are those of a
+/// project and are left out (PR 4.7); a page without text needs a profile that reads
+/// pictures, so the row of `vision` stays.
+pub(crate) fn measured(config: &str, profile: &str) -> Result<Value, String> {
+    let mut cfg: Value =
+        serde_json::from_str(&read(Path::new(config))?).map_err(|e| format!("{config}: {e}"))?;
+    let all = cfg
+        .as_object_mut()
+        .ok_or_else(|| format!("{config}: not an object"))?;
+    all.insert("profile".to_string(), json!(profile));
+    all.insert("mode".to_string(), json!("live"));
+    all.remove("budget");
+    if let Some(rows) = all.get_mut("route").and_then(Value::as_object_mut) {
+        rows.retain(|class, _| class == TaskClass::Vision.as_str());
+    }
+    Ok(cfg)
+}
+
+/// The tokens spent, a line for each class of tasks.
+fn token_lines(spent: &std::collections::BTreeMap<String, Spent>) -> Vec<String> {
+    spent
+        .iter()
+        .map(|(class, s)| {
+            format!(
+                "llm-eval: tokens of {class}: {} in, {} out in {} requests",
+                s.input_tokens, s.output_tokens, s.requests
+            )
+        })
+        .collect()
+}
+
 fn evaluate(
     config: &str,
     profile: &str,
@@ -587,15 +621,13 @@ fn evaluate(
     record: bool,
 ) -> Result<bool, String> {
     let root = crate::workspace_root();
-    let mut cfg: Value =
-        serde_json::from_str(&read(Path::new(config))?).map_err(|e| format!("{config}: {e}"))?;
+    let cfg = measured(config, profile)?;
     let model = cfg["profiles"][profile]["model"]
         .as_str()
         .ok_or_else(|| format!("{config} has no profile {profile} with a model"))?
         .to_string();
-    cfg["profile"] = json!(profile);
-    cfg["mode"] = json!("live");
     let mut per = Map::new();
+    let mut tokens: std::collections::BTreeMap<String, Spent> = Default::default();
     let (mut acc, mut facts, mut gaps) = (0.0, 0.0, 0.0);
     // Per language: the sums of accepted, facts and gaps, and the number of briefs.
     let mut langs: std::collections::BTreeMap<String, [f64; 4]> = Default::default();
@@ -610,6 +642,9 @@ fn evaluate(
             let dir = TempDir::new(name)?;
             fs::write(dir.path().join("llm.json"), pretty(&cfg)).map_err(|e| e.to_string())?;
             let got = read_brief(dir.path(), name, &text, "live")?;
+            for (class, s) in sikkatu_llm::spent(&dir.path().join(name)) {
+                tokens.entry(class).or_default().join(s);
+            }
             // A reply the model did not read is not the model's reading: an answer that
             // stayed wrong after the repair, was cut off or declined, or no answer at all,
             // is read by the fallback and says why in `model_failed` (PR 3.12, PR 3.14);
@@ -666,9 +701,12 @@ fn evaluate(
         }
         by_lang.insert(lang.clone(), row);
     }
-    let report = json!({"profile": profile, "model": model, "runs": runs,
-                        "briefs": per, "languages": by_lang, "totals": totals});
+    let report = json!({"profile": profile, "model": model, "runs": runs, "briefs": per,
+                        "languages": by_lang, "totals": totals, "tokens": tokens});
     println!("llm-eval: totals {totals}");
+    for line in token_lines(&tokens) {
+        println!("{line}");
+    }
     match compare {
         Some(file) => {
             let before: Value = serde_json::from_str(&read(Path::new(file))?)
@@ -711,4 +749,56 @@ fn evaluate(
         );
     }
     Ok(ok)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `--profile` measures that profile (PR 4.7): neither the rows of `route` nor the limit
+    /// of the project the settings come from change it; pages without text keep theirs.
+    #[test]
+    fn the_profile_named_is_the_one_measured() {
+        let d = TempDir::new("measured").unwrap();
+        let file = d.path().join("llm.json");
+        let profile = |url: &str| json!({"format": "openai-compatible", "url": url, "model": "m"});
+        let all = json!({
+            "mode": "off", "profile": "a",
+            "profiles": {"a": profile("https://a"), "b": profile("https://b"),
+                         "c": profile("https://c")},
+            "route": {"extract": "a", "chat": {"profile": "a", "temperature": 0.2}, "vision": "c"},
+            "budget": {"tokens_per_project": 1},
+        });
+        fs::write(&file, all.to_string()).unwrap();
+        let cfg = measured(&file.display().to_string(), "b").unwrap();
+        assert_eq!(
+            (&cfg["mode"], &cfg["profile"], &cfg["route"]),
+            (&json!("live"), &json!("b"), &json!({"vision": "c"}))
+        );
+        assert!(cfg.get("budget").is_none());
+        let read = sikkatu_llm::Config::from_json(&cfg.to_string()).unwrap();
+        assert_eq!(read.for_task(TaskClass::Extract).unwrap().name, "b");
+        fs::write(&file, "[]").unwrap();
+        assert!(measured(&file.display().to_string(), "b").is_err());
+    }
+
+    #[test]
+    fn the_tokens_are_told_by_class() {
+        let spent = |requests, input_tokens, output_tokens| Spent {
+            requests,
+            input_tokens,
+            output_tokens,
+        };
+        let all = [
+            ("vision".to_string(), spent(1, 7, 8)),
+            ("extract".to_string(), spent(22, 1200, 340)),
+        ];
+        assert_eq!(
+            token_lines(&all.into()),
+            [
+                "llm-eval: tokens of extract: 1200 in, 340 out in 22 requests",
+                "llm-eval: tokens of vision: 7 in, 8 out in 1 requests"
+            ]
+        );
+    }
 }

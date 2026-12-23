@@ -3,7 +3,7 @@ name = "xtask"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "cargo xtask helper commands: schema, tablet-report, refs-check, verify-golden, ifc-golden, cad-record, brief-golden, llm-eval, plan-golden, plan-sheet, sketch-golden, chat-golden, geology-golden, pile-check, struct-golden, loads-golden"
+description = "cargo xtask helper commands: schema, tablet-report, refs-check, verify-golden, ifc-golden, cad-record, brief-golden, llm-eval, plan-golden, plan-sheet, sketch-golden, chat-golden, geology-golden, pile-check, struct-golden, loads-golden, trace-golden"
 
 [dependencies]
 libc = "0.2"

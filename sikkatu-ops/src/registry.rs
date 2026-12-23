@@ -119,6 +119,9 @@ pub struct OpCtx<'a> {
     pub replay: bool,
     /// The language model of the call (`off` for an operation that does not call it).
     pub llm: &'a crate::llm::ModelCalls,
+    /// The trace of the session of the call (PR 4.7): an operation that runs the checks
+    /// notes their times there.
+    pub trace: Option<&'a crate::trace::Tracer>,
 }
 
 impl OpCtx<'_> {

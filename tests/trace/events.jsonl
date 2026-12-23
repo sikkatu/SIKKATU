@@ -1,0 +1,11 @@
+{"ts":"2026-03-01T10:00:00Z","event":"start","op":"brief.parse","actor":"user"}
+{"ts":"2026-03-01T10:00:00Z","event":"ask","key":"775ae3677dc19367e67a4e0ab1efe563460c077f56b50b2e065550b9b9d11eb6","task":"extract","profile":"think","model":"model-a"}
+{"ts":"2026-03-01T10:00:35Z","event":"llm","key":"775ae3677dc19367e67a4e0ab1efe563460c077f56b50b2e065550b9b9d11eb6","task":"extract","profile":"think","model":"model-a","from":"profile","input_tokens":3120,"output_tokens":4210,"result":"ok","ms":35120.4}
+{"ts":"2026-03-01T10:00:35Z","event":"op","op":"brief.parse","seq":12,"actor":"user","result":"ok","ms":35146.9,"llm_ms":35120.4}
+{"ts":"2026-03-01T10:00:41Z","event":"start","op":"export.all","actor":"agent"}
+{"ts":"2026-03-01T10:00:42Z","event":"check","op":"export.all","checks":{"brief":12.7,"continuity":41.0,"input":0.3,"lateral":33.8,"load-path":96.3,"norm-data":0.2,"piles":18.4,"plan":212.6,"schema":1.2,"stale-loads":0.1,"stale-plan":45.1,"stale-struct":0.1}}
+{"ts":"2026-03-01T10:00:42Z","event":"gate","op":"export.all","gate":"checks","verdict":"blocked","reason":"checks-gate","codes":["stale-plan"]}
+{"ts":"2026-03-01T10:00:42Z","event":"op","op":"export.all","seq":13,"actor":"agent","result":"checks-blocked","ms":612.5}
+{"ts":"2026-03-01T10:00:42Z","event":"ask","key":"c6ee3d34521121b2e4b225d60b6388fe4900498d8bd9af8455cf870cf84b9c38","task":"chat","profile":"fast","model":"model-b"}
+{"ts":"2026-03-01T10:00:50Z","event":"llm","key":"c6ee3d34521121b2e4b225d60b6388fe4900498d8bd9af8455cf870cf84b9c38","task":"chat","profile":"fast","model":"model-b","from":"profile","input_tokens":5240,"output_tokens":310,"result":"ok","ms":8211.7}
+{"ts":"2026-03-01T10:00:51Z","event":"start","op":"plan.generate","actor":"agent"}

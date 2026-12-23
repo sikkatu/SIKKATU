@@ -31,7 +31,7 @@ use std::path::{Path, PathBuf};
 use serde_json::{json, Value};
 use sikkatu_ops::{dispatch, Reply};
 
-use crate::brief::{call, env, pretty, records_of, StandIn, TempDir};
+use crate::brief::{call, env, measured, pretty, records_of, StandIn, TempDir};
 
 /// The test reports.
 pub const REPORTS: [&str; 6] = ["en", "ru", "zh", "th", "cpt", "scan"];
@@ -379,10 +379,7 @@ fn live(args: &[String]) -> i32 {
         return 2;
     };
     let run = || -> Result<i32, String> {
-        let mut cfg: Value = serde_json::from_str(&read(Path::new(config))?)
-            .map_err(|e| format!("{config}: {e}"))?;
-        cfg["profile"] = json!(profile);
-        cfg["mode"] = json!("live");
+        let cfg = measured(config, profile)?;
         let root = crate::workspace_root();
         let out = root.join("target/geology-live");
         fs::create_dir_all(&out).map_err(|e| e.to_string())?;

@@ -38,17 +38,28 @@
 //! A turn cut off after the user's words (the process ended in the middle) is closed when
 //! the dialogue opens again (PR 3.11): the calls of the journal it made become a reply of
 //! the session, so the model knows what was done, and the user is told.
+//!
+//! Once the token limit of the project is spent (PR 4.7) the turn makes no more steps: the
+//! plan is left in its best state, what was done is shown, and then what the user can do
+//! ([`ChatError::Budget`]). The limit is theirs, so nothing goes on in place of the model.
+//! They raise it and say the words again; the dialogue may stay open.
+//!
+//! The events of the dialogue go to the trace of its session (PR 4.7,
+//! [`sikkatu_ops::trace`]).
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
-use sikkatu_llm::{fields_in_words, LlmClient, LlmError, Message, Problem, Prompt, Request};
+use sikkatu_llm::{
+    fields_in_words, LlmClient, LlmError, Message, Problem, Prompt, Request, TaskClass, Watch,
+};
 use sikkatu_model::{Timestamp, Uuid};
 use sikkatu_ops::{
     dispatch, op_description, Actor, Call, CallCode, Channel, Env, LlmMode, Registry, Reply,
-    Terminal,
+    Terminal, Tracer,
 };
 
 use crate::guardrails::{annotate_known, numbers_of, sanitize_json, without_brackets, Flag, Refs};
@@ -71,7 +82,7 @@ pub const RESULT_MAX: usize = 6000;
 /// The longest reply of the user, in bytes (as `brief.parse` takes it).
 pub const WORDS_MAX: usize = 4096;
 /// The class of the task in the records.
-pub const TASK: &str = "chat";
+pub const TASK: TaskClass = TaskClass::Chat;
 /// The largest answer, in tokens: the model thinks before it answers, and its thinking
 /// counts against the limit (PR 3.11).
 pub const MAX_TOKENS: u32 = 16_000;
@@ -105,19 +116,30 @@ const CALL_MARK: &str = "\u{2192} ";
 /// What the dialogue told the user in its last reply (PR 3.11): its words, the summary and
 /// the questions it showed, without the lines of its calls; empty before the first reply.
 /// `brief.parse` reads the next words with it, so "three" after "How many bedrooms?" is
-/// three bedrooms.
+/// three bedrooms. The reply of a turn that came to nothing (the model did not answer, the
+/// token limit was spent, the turn was cut off) is passed over (PR 4.7): the user says the
+/// words again, and they answer the question before it.
 pub fn last_told(session: &Session) -> String {
     session
         .entries()
         .iter()
         .rev()
         .find_map(|e| match e {
-            Entry::Agent { text, .. } => Some(
-                text.lines()
-                    .filter(|l| !l.starts_with(CALL_MARK))
-                    .collect::<Vec<_>>()
-                    .join("\n"),
-            ),
+            Entry::Agent {
+                say,
+                shown,
+                calls,
+                text,
+                ..
+            } => {
+                let nothing = say.is_empty() && shown.is_empty() && calls.iter().all(|c| !c.ok);
+                (!nothing).then(|| {
+                    text.lines()
+                        .filter(|l| !l.starts_with(CALL_MARK))
+                        .collect::<Vec<_>>()
+                        .join("\n")
+                })
+            }
             Entry::User { .. } => None,
         })
         .unwrap_or_default()
@@ -230,6 +252,20 @@ fn goes_on(e: &LlmError) -> bool {
     )
 }
 
+/// How the steps of a turn ended.
+enum Ended {
+    Whole,
+    /// The token limit of the project is spent: what to do about it is among the lines.
+    BudgetSpent,
+}
+
+/// Whether the call was refused because the token limit of the project is spent.
+fn budget_spent(r: &Reply) -> bool {
+    r.error
+        .as_ref()
+        .is_some_and(|e| e.code == CallCode::LlmBudgetExhausted)
+}
+
 /// Why a dialogue cannot go on.
 #[derive(Debug)]
 pub enum ChatError {
@@ -237,6 +273,10 @@ pub enum ChatError {
     Call(String),
     /// The model did not answer; the turn is written to the session with what was done.
     Model(LlmError),
+    /// The token limit of the project is spent (PR 4.7): the lines of the turn, with what
+    /// the user can do about it at their end. The turn is written to the session, and the
+    /// next one goes on as soon as the limit is raised.
+    Budget(Vec<String>),
     /// The session file.
     Session(String),
 }
@@ -248,6 +288,7 @@ impl std::fmt::Display for ChatError {
             ChatError::Model(e) => {
                 f.write_str(&text("model_failed", &[("message", &e.to_string())]))
             }
+            ChatError::Budget(lines) => f.write_str(&lines.join("\n")),
         }
     }
 }
@@ -406,6 +447,7 @@ impl<'a> Chat<'a> {
             let mut env = Env::new(Actor::User, Channel::Chat);
             env.clock = setup.clock;
             env.uuid = setup.uuid;
+            env.trace = Some(setup.session.clone());
             let r = dispatch(&c, &env);
             if !r.ok {
                 return Err(ChatError::Call(
@@ -414,6 +456,8 @@ impl<'a> Chat<'a> {
             }
         }
         let session = Session::open(&setup.root, &setup.session).map_err(ChatError::Session)?;
+        let trace = Tracer::new(&setup.root, &setup.session, setup.clock);
+        let client = client.watched(trace.map(|t| Arc::new(t) as Arc<dyn Watch>));
         let mut chat = Chat {
             setup,
             client,
@@ -506,6 +550,7 @@ impl<'a> Chat<'a> {
         e.llm = self.setup.llm.clone();
         e.clock = self.setup.clock;
         e.uuid = self.setup.uuid;
+        e.trace = Some(self.setup.session.clone());
         e.terminal = match actor {
             Actor::Agent => self.setup.terminal,
             Actor::User | Actor::External => None,
@@ -852,7 +897,10 @@ impl<'a> Chat<'a> {
                 recovered: false,
             })
             .map_err(ChatError::Session)?;
-        outcome.map(|()| out)
+        match outcome? {
+            Ended::Whole => Ok(out),
+            Ended::BudgetSpent => Err(ChatError::Budget(out)),
+        }
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -869,7 +917,7 @@ impl<'a> Chat<'a> {
         shown: &mut Vec<String>,
         summary_hash: &mut Option<String>,
         run_shown: &mut Option<String>,
-    ) -> Result<(), ChatError> {
+    ) -> Result<Ended, ChatError> {
         // 1. The words of the brief go to brief.parse as they are: while the brief is
         // made, and after its confirmation when they change what its summary says.
         let status = self.read_result("project.status")?;
@@ -902,6 +950,10 @@ impl<'a> Chat<'a> {
             );
             out.push(call_line(&r));
             notes.push(note(&r));
+            if budget_spent(&r) {
+                out.push(text("budget_again", &[]));
+                return Ok(Ended::BudgetSpent);
+            }
             if let Some(found) = r.result.as_ref().and_then(|v| v.get("flagged")) {
                 if let Ok(found) = serde_json::from_value::<Vec<Flag>>(found.clone()) {
                     flags.extend(found.into_iter().map(|f| ("brief.parse".to_string(), f)));
@@ -955,9 +1007,13 @@ impl<'a> Chat<'a> {
         let mut stale = false;
         let mut reshown = false;
         let mut done = false;
+        // The token limit of the project is spent (PR 4.7), and the line that says so when
+        // it was a request of the dialogue itself: a refused call has its own.
+        let mut spent = false;
+        let mut spent_line: Option<String> = None;
         for _ in 0..STEPS_MAX {
             let req = Request {
-                task: TASK.to_string(),
+                task: TASK,
                 prompt_id: self.prompt.id.clone(),
                 prompt_version: self.prompt.version,
                 system: system.clone(),
@@ -975,20 +1031,20 @@ impl<'a> Chat<'a> {
                 Err(e) if goes_on(&e) => {
                     out.push(text("model_failed", &[("message", &e.to_string())]));
                     if words_read && shown.is_empty() {
-                        for item in [Show::BriefSummary, Show::BriefQuestions] {
-                            let mut hash = None;
-                            let mut run = None;
-                            out.extend(self.show(item, None, &mut seen, &mut hash, &mut run)?);
-                            if let Some(h) = hash {
-                                *summary_hash = Some(h);
-                            }
-                            shown.push(item.as_str().to_string());
-                        }
+                        self.show_brief(&mut seen, out, shown, summary_hash)?;
                         out.push(text("model_failed_read", &[]));
                     } else {
                         out.push(text("model_failed_again", &[]));
                     }
-                    return Ok(());
+                    return Ok(Ended::Whole);
+                }
+                Err(e @ LlmError::BudgetExhausted { .. }) => {
+                    if words_read && shown.is_empty() {
+                        self.show_brief(&mut seen, out, shown, summary_hash)?;
+                    }
+                    spent = true;
+                    spent_line = Some(sikkatu_ops::llm::call_error("", e).message);
+                    break;
                 }
                 Err(e) => return Err(ChatError::Model(e)),
             };
@@ -1077,6 +1133,7 @@ impl<'a> Chat<'a> {
                     }
                 }
                 if !r.ok {
+                    spent = budget_spent(&r);
                     break;
                 }
             }
@@ -1135,6 +1192,9 @@ impl<'a> Chat<'a> {
                 }
                 shown.push(item.as_str().to_string());
             }
+            if spent {
+                break;
+            }
             if answer.calls.is_empty() {
                 done = true;
                 break;
@@ -1142,7 +1202,7 @@ impl<'a> Chat<'a> {
             messages.push(Message::assistant(step.json.to_string()));
             messages.push(Message::user(self.results(&results, flags)));
         }
-        if !done {
+        if !done && !spent {
             out.push(text("steps_limit", &[("n", &STEPS_MAX.to_string())]));
         }
 
@@ -1200,6 +1260,32 @@ impl<'a> Chat<'a> {
                     out.push(text("refine_restored", &[("seq", &seq.to_string())]));
                 }
             }
+        }
+        if spent {
+            out.extend(spent_line);
+            out.push(text("budget_again", &[]));
+            return Ok(Ended::BudgetSpent);
+        }
+        Ok(Ended::Whole)
+    }
+
+    /// The summary and the questions of the brief the words of the turn have just made, for
+    /// a turn whose model gave no reply (PR 3.14).
+    fn show_brief(
+        &self,
+        seen: &mut Seen,
+        out: &mut Vec<String>,
+        shown: &mut Vec<String>,
+        summary_hash: &mut Option<String>,
+    ) -> Result<(), ChatError> {
+        for item in [Show::BriefSummary, Show::BriefQuestions] {
+            let mut hash = None;
+            let mut run = None;
+            out.extend(self.show(item, None, seen, &mut hash, &mut run)?);
+            if let Some(h) = hash {
+                *summary_hash = Some(h);
+            }
+            shown.push(item.as_str().to_string());
         }
         Ok(())
     }
@@ -1296,6 +1382,7 @@ pub fn model_code(e: &LlmError) -> CallCode {
         LlmError::Off => CallCode::LlmOff,
         LlmError::ReplayMiss { .. } => CallCode::LlmReplayMiss,
         LlmError::Unavailable { .. } | LlmError::NoAnswer { .. } => CallCode::LlmUnavailable,
+        LlmError::BudgetExhausted { .. } => CallCode::LlmBudgetExhausted,
         LlmError::InvalidOutput { .. } | LlmError::Truncated { .. } | LlmError::Refused { .. } => {
             CallCode::OpFailed
         }
@@ -1471,6 +1558,118 @@ pub(crate) mod tests {
         assert!(
             next.contains(&en(|| text("agent", &[("text", "Noted.")]))),
             "{next:?}"
+        );
+    }
+
+    /// The token limit of the project in `llm.json`, or none (PR 4.7).
+    fn limit(root: &Path, tokens: Option<u64>) {
+        let file = root.join(sikkatu_llm::LLM_FILE);
+        let mut v: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        match tokens {
+            Some(n) => v["budget"] = json!({"tokens_per_project": n}),
+            None => drop(v.as_object_mut().unwrap().remove("budget")),
+        }
+        std::fs::write(&file, v.to_string()).unwrap();
+    }
+
+    /// PR 4.7: once the token limit of the project is spent the model is asked nothing
+    /// more. The turn shows what it did and what the user can do, its error carries the
+    /// lines, and the same dialogue goes on as soon as the file has a higher limit.
+    #[test]
+    fn the_dialogue_stops_at_the_token_limit_and_goes_on_after_it() {
+        let d = tempfile::tempdir().unwrap();
+        let root = d.path().join("c08");
+        let (mut chat, script) = scripted_chat(
+            &root,
+            vec![
+                step(json!({"say": "Two storeys. How many bedrooms?"})),
+                step(json!({"say": "Three bedrooms, then."})),
+            ],
+        );
+        chat.turn("Two storeys.").unwrap();
+        // One answer is on record: it cost more than one token.
+        limit(&root, Some(1));
+        let lines = match chat.turn("Three bedrooms.") {
+            Err(ChatError::Budget(lines)) => lines,
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(script.lock().unwrap().len(), 1, "nobody was asked");
+        let spent = sikkatu_llm::spent_total(&root);
+        assert!(spent > 1);
+        // The words are in the brief: its line and its summary are shown, then the limit.
+        assert!(lines[0].starts_with("\u{2192} brief.parse"), "{lines:?}");
+        assert!(chat.session().shown_summary().is_some());
+        let n = lines.len();
+        let limit_line = en(|| {
+            sikkatu_ops::llm::call_error("", LlmError::BudgetExhausted { spent, limit: 1 }).message
+        });
+        assert_eq!(
+            lines[n - 2..],
+            [limit_line, en(|| text("budget_again", &[]))]
+        );
+        assert_eq!(
+            ChatError::Budget(lines.clone()).to_string(),
+            lines.join("\n")
+        );
+        // The turn is whole in the session: nothing to close when the dialogue opens again.
+        assert_eq!(chat.session().entries().len(), 4);
+        assert_eq!(chat.session().cut_off(), None);
+        limit(&root, Some(1_000_000));
+        let lines = chat.turn("Three bedrooms.").unwrap();
+        assert!(
+            lines.contains(&en(|| text("agent", &[("text", "Three bedrooms, then.")]))),
+            "{lines:?}"
+        );
+    }
+
+    /// PR 4.7: when `brief.parse` itself is refused for the limit, the words are not read in
+    /// its place and are said again after it; they answer the question before the refusal,
+    /// not its text.
+    #[test]
+    fn words_refused_for_the_limit_answer_their_question_again() {
+        let d = tempfile::tempdir().unwrap();
+        let root = d.path().join("c09");
+        let (mut chat, script) = scripted_chat(
+            &root,
+            vec![
+                step(json!({"say": "Two storeys. How many bedrooms?"})),
+                step(json!({"say": "Noted."})),
+            ],
+        );
+        chat.turn("Two storeys.").unwrap();
+        // From here the operations ask the model too: nothing listens at its address.
+        chat.setup.llm = Some(LlmMode::Live);
+        limit(&root, Some(1));
+        let before = std::fs::read(root.join("project.json")).unwrap();
+        let lines = match chat.turn("Three.") {
+            Err(ChatError::Budget(lines)) => lines,
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(lines.len(), 2, "said once: {lines:?}");
+        assert!(lines[0].starts_with("\u{2192} brief.parse: "), "{lines:?}");
+        assert_eq!(script.lock().unwrap().len(), 1);
+        assert_eq!(std::fs::read(root.join("project.json")).unwrap(), before);
+        assert_eq!(
+            last_told(chat.session()),
+            "Sikkatu: Two storeys. How many bedrooms?"
+        );
+        limit(&root, None);
+        chat.setup.llm = Some(LlmMode::Off);
+        chat.turn("Three.").unwrap();
+        let lines = sikkatu_ops::Journal::new(&root).lines().unwrap();
+        let parses: Vec<_> = lines
+            .iter()
+            .filter(|l| l.op == "brief.parse")
+            .map(|l| (l.result.as_str(), l.args["asked"].as_str()))
+            .collect();
+        let question = Some("Sikkatu: Two storeys. How many bedrooms?");
+        assert_eq!(
+            parses,
+            [
+                ("ok", None),
+                ("llm-budget-exhausted", question),
+                ("ok", question)
+            ]
         );
     }
 
@@ -1657,13 +1856,16 @@ pub(crate) mod tests {
         // newest nor the last by name.
         let seeds = if names[0] < names[1] { [1, 2] } else { [2, 1] };
         let root = d.path().join("c04");
-        let (mut chat, _) = scripted_chat(
+        let (mut chat, script) = scripted_chat(
             &root,
             vec![
                 step(json!({"say": "", "show": ["plan_variants"]})),
                 step(json!({"say": "", "calls": [{"op": "plan.apply",
                     "args": "{\"candidate\": \"c1\"}"}]})),
                 step(json!({"say": "Done."})),
+                step(json!({"say": "", "calls": [{"op": "plan.apply",
+                    "args": "{\"candidate\": \"c1\"}"}]})),
+                step(json!({"say": "Never asked."})),
             ],
         );
         let made = runs(&root, &seeds[..1]);
@@ -1678,6 +1880,22 @@ pub(crate) mod tests {
         let lines = sikkatu_ops::Journal::new(&root).lines().unwrap();
         let apply = lines.iter().rev().find(|l| l.op == "plan.apply").unwrap();
         assert_eq!(apply.args["run"], json!(made[0]), "{:?}", apply.result);
+        // PR 4.7: the first step of the next turn changes the plan and spends the token
+        // limit of the project. The check of the plan is closed as in a whole turn, and only
+        // then the user reads what to do about the limit.
+        limit(&root, Some(sikkatu_llm::spent_total(&root) + 1));
+        let out = match chat.turn("\u{0415}\u{0449}\u{0451} \u{0440}\u{0430}\u{0437}.") {
+            Err(ChatError::Budget(lines)) => lines,
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(script.lock().unwrap().len(), 1, "one step was made");
+        let n = out.len();
+        assert!(out[0].starts_with("\u{2192} plan.apply"), "{out:?}");
+        let closed = text("refine_converged", &[("warnings", "")]);
+        let closed = closed.split(',').next().unwrap();
+        assert!(out[n - 3].starts_with(closed), "{out:?}");
+        assert!(out[n - 2].contains("budget.tokens_per_project"), "{out:?}");
+        assert_eq!(out[n - 1], text("budget_again", &[]));
     }
 
     /// A turn cut off after the user's words is closed when the dialogue opens again:

@@ -602,7 +602,7 @@
       "message": "The record of the model's answers has no answer to this request."
     },
     "llm-budget-exhausted": {
-      "message": "The budget of calls to the language model is used up."
+      "message": "The limit of tokens for the language model is used up: the project has spent {spent} of {limit}. To go on, raise budget.tokens_per_project in the file inputs/local/llm.json of the project."
     },
     "llm-unavailable": {
       "message": "The language model is unavailable: {reason}."
@@ -806,7 +806,7 @@
     "export.all": "The release into out/: the IFC of the model for now (only=ifc) and, once the loads are built, model.loads.json: the loads and their way down to the piles, for SikkatuCAD to draw. Does not start while the model has errors; the file is read back and checked against the model, the core of SikkatuCAD (cadtool or cad-lib, inputs/local/tools.json) builds every element; the answer is manifest.json."
   },
   "cli": {
-    "usage": "How to call:\n  sikkatu call OPERATION [--project DIR] [--args JSON|@FILE|-] [--reason TEXT] [--llm live|off|replay:FILE] [--dry-run] [--json] [--as-agent]\n  sikkatu GROUP ACTION [--field-name VALUE ...] [the same flags]\n  sikkatu GROUP ACTION --help\n  sikkatu chat [--project DIR] [--llm live|replay:FILE] [--input FILE] [--session NAME]\n\nA value that starts with “@” is read from a file; “@@” is a literal “@”. The project: --project, else the current directory if it holds project.json, else the variable SIKKATU_PROJECT. If stdout is not a terminal or --json is given, the answer is printed as one line of JSON.\n\nOperations:",
+    "usage": "How to call:\n  sikkatu call OPERATION [--project DIR] [--args JSON|@FILE|-] [--reason TEXT] [--llm live|off|replay:FILE] [--dry-run] [--json] [--as-agent]\n  sikkatu GROUP ACTION [--field-name VALUE ...] [the same flags]\n  sikkatu GROUP ACTION --help\n  sikkatu chat [--project DIR] [--llm live|replay:FILE] [--input FILE] [--session NAME]\n  sikkatu trace summary [--project DIR] [--session NAME]\n\nA value that starts with “@” is read from a file; “@@” is a literal “@”. The project: --project, else the current directory if it holds project.json, else the variable SIKKATU_PROJECT. If stdout is not a terminal or --json is given, the answer is printed as one line of JSON.\n\nOperations:",
     "command_line": "  sikkatu {command} — {description}",
     "op_header": "sikkatu {command} (operation {op}) — {description}",
     "op_effect": "Effect: {effect}; open to the agent: {agent}.",
@@ -925,7 +925,8 @@
     "geology_read_none": "No discrepancies: the draft can be accepted (geology import --file {draft_file}).",
     "geology_read_head": "Discrepancies: {n} — go through them with the client before geology import:",
     "geology_read_line": "  {text}",
-    "chat_help": "sikkatu chat — a dialogue with Sikkatu about the project: you say how you see the house, the agent asks the questions of the brief, shows the summary and the variants of the plan and calls the operations; every operation goes through the same gates and the same journal as the commands.\n  --project DIR — the project (created if the directory is not there); else the current directory with project.json or SIKKATU_PROJECT\n  --llm live|replay:FILE — the language model; live by default if inputs/local/llm.json is there\n  --input FILE — replies from a file (separated by a line ---); nothing can be confirmed from a file\n  --session NAME — the name of the dialogue in sessions/ (main by default)"
+    "chat_help": "sikkatu chat — a dialogue with Sikkatu about the project: you say how you see the house, the agent asks the questions of the brief, shows the summary and the variants of the plan and calls the operations; every operation goes through the same gates and the same journal as the commands.\n  --project DIR — the project (created if the directory is not there); else the current directory with project.json or SIKKATU_PROJECT\n  --llm live|replay:FILE — the language model; live by default if inputs/local/llm.json is there\n  --input FILE — replies from a file (separated by a line ---); nothing can be confirmed from a file\n  --session NAME — the name of the dialogue in sessions/ (main by default)",
+    "trace_help": "sikkatu trace summary — what the program did in a session and where the time went: operations and checks, what the gates stopped, the tokens of the language model by kind of work and what was left unfinished; at the end, how many tokens the project has spent in all. It reads trace/NAME.jsonl of the project; the folder trace/ may be deleted: the sessions are then recorded anew, and the sum of the tokens of the project stays.\n  --project DIR — the project; else the current directory with project.json or SIKKATU_PROJECT\n  --session NAME — the name of a dialogue (main by default) or cli for the calls of the command line"
   },
   "stages": {
     "input": "input of the brief",
@@ -980,7 +981,8 @@
     "summary_shown": "the summary of the brief was shown",
     "shown": "[shown: {list}]",
     "prompt": "> ",
-    "unverified": "[not verified] "
+    "unverified": "[not verified] ",
+    "budget_again": "Raise the limit and say your last words again; there is no need to close the dialogue."
   },
   "geology_read": {
     "layer": "layer {id}",
@@ -1008,5 +1010,52 @@
     "assumed-end": "P. {page}, {what}: the depth of the borehole is not printed; it is taken by the deepest sample or layer — {a} m.",
     "assumed-concrete": "P. {page}, {what}: the unit weight of the concrete of the pile is not printed; 2.4 t/m³ is taken.",
     "assumed-friction-from": "P. {page}, {what}: the depth friction is counted from is not printed; it is taken by the top layer of friction — {a} m."
+  },
+  "trace": {
+    "head": "Session {session}: from {from} to {to} (UTC).",
+    "none": "The project has no trace of the session {session}.",
+    "there_are": "There are traces of the sessions: {list}. --session NAME chooses one.",
+    "empty": "The trace of the session {session} has no events.",
+    "section": "{title} — {parts}:",
+    "sep": ", ",
+    "ops": "Operations ({n})",
+    "of_model": "of it the language model {time}",
+    "longest": "the longest {time}",
+    "refused": "refused: {n}",
+    "refused_codes": "refused: {n} ({codes})",
+    "gates": "Gates:",
+    "gate_checks": "stopped by findings of the checks: {codes}",
+    "gate_confirmed": "the user confirmed it in the terminal",
+    "checks": "Checks (runs: {n})",
+    "others": "the others ({n})",
+    "model": "Language model (requests: {n})",
+    "model_recorded": "Language model: answers from the record: {n}, no requests.",
+    "recorded": "answers from the record, without a request: {n}",
+    "tokens": "tokens: {total}",
+    "tokens_in_out": "tokens: {total} (in requests {input}, in answers {output})",
+    "profiles": "profile {list}",
+    "failed": "unanswered: {n} ({reasons})",
+    "task_extract": "reading words and documents",
+    "task_vision": "reading pages from pictures",
+    "task_zone": "placing rooms by storey and side",
+    "task_choose": "choosing a variant",
+    "task_write": "connected text",
+    "task_chat": "replies of the dialogue",
+    "result_length": "the answer broke off at the token limit",
+    "result_refusal": "the model refused to answer",
+    "result_no-answer": "the server of the model did not answer",
+    "result_unavailable": "the settings or the answer of the server did not fit",
+    "result_budget": "the token limit of the project is used up",
+    "result_off": "the model is off",
+    "result_replay-miss": "not in the record of answers",
+    "open": "Not finished — the program is still working or was stopped:",
+    "open_op": "{op}: started {at}",
+    "open_ask": "request to the language model — {task}, profile {profile}: sent {at}",
+    "spent": "Tokens the project has spent in all: {spent}.",
+    "spent_of": "Tokens the project has spent in all: {spent} of {limit}.",
+    "time_ms": "{n} ms",
+    "time_s": "{n} s",
+    "time_min": "{min} min {s} s",
+    "time_h": "{h} h {min} min"
   }
 }

@@ -563,11 +563,12 @@ const CODES: [(&str, u16, i32, u32); 23] = [
 
 /// A code one operation gives is required once that operation is in the registry; every
 /// other code of a closed phase is required.
-const GIVERS: [(&str, &str); 5] = [
+const GIVERS: [(&str, &str); 6] = [
     ("ops-replay-mismatch", "ops.replay"),
     ("summary-stale", "brief.confirm"),
     ("llm-off", "vendor.ingest"),
     ("llm-replay-miss", "brief.parse"),
+    ("llm-budget-exhausted", "brief.parse"),
     ("llm-unavailable", "brief.parse"),
 ];
 
@@ -762,6 +763,30 @@ fn every_call_code_has_mapping() {
     see(dispatch(&c, &user()), "llm-replay-miss");
     c.llm = Some("live".into());
     see(dispatch(&c, &user()), "llm-unavailable");
+    // The token limit of the project spent by an answer on record: the profile is not
+    // asked (nothing listens there).
+    let profile = json!({"format": "openai-compatible", "url": "http://127.0.0.1:9/v1",
+                         "model": "m"});
+    fs::create_dir_all(b.join("inputs/local")).unwrap();
+    fs::write(
+        b.join("inputs/local/llm.json"),
+        json!({"profiles": {"api": profile}, "budget": {"tokens_per_project": 100}}).to_string(),
+    )
+    .unwrap();
+    let paid = json!({"key": "k", "task": "extract", "prompt_id": "brief-parse",
+        "prompt_version": 1, "profile": "api", "model": "m",
+        "request": {"system": "", "messages": [], "schema_hash": null, "temperature": 0.0,
+                    "max_tokens": 1},
+        "response": {"text": "{}", "json": null},
+        "usage": {"input_tokens": 90, "output_tokens": 30}, "attempt": 1, "ts": "t"});
+    fs::write(b.join("llm.jsonl"), format!("{paid}\n")).unwrap();
+    let r = dispatch(&c, &user());
+    let e = r.error.as_ref().unwrap();
+    assert_eq!(
+        (&e.data["spent"], &e.data["limit"]),
+        (&json!(120), &json!(100))
+    );
+    see(r, "llm-budget-exhausted");
 
     // A restore whose snapshot was changed after it: the replay of the journal goes
     // through while the file is as it was, and differs at that line after.

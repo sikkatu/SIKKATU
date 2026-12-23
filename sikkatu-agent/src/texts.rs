@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! The words the dialogue shows: `data/messages_<lang>.json`, objects `chat` and `stages`,
-//! in the language of the project (PR 3.17). No user-facing text lives in the code.
+//! and those of the summary of a trace (object `trace`, PR 4.7), in the language of the
+//! project (PR 3.17). No user-facing text lives in the code.
 
 use serde_json::{Map, Value};
 
@@ -22,6 +23,15 @@ fn fill(template: &str, params: &[(&str, &str)]) -> String {
 /// when there is no such text.
 pub fn text(key: &str, params: &[(&str, &str)]) -> String {
     let t = object("chat")
+        .get(key)
+        .and_then(Value::as_str)
+        .unwrap_or(key);
+    fill(t, params)
+}
+
+/// The text `key` of the summary of a trace, as [`text`] of the dialogue.
+pub fn trace_text(key: &str, params: &[(&str, &str)]) -> String {
+    let t = object("trace")
         .get(key)
         .and_then(Value::as_str)
         .unwrap_or(key);
@@ -88,11 +98,48 @@ mod tests {
             "model_failed",
             "model_failed_read",
             "model_failed_again",
+            "budget_again",
             "needs_model",
             "words_too_long",
             "shown",
         ] {
             assert!(object("chat").contains_key(key), "{key}");
+        }
+        for key in [
+            "head",
+            "none",
+            "there_are",
+            "empty",
+            "section",
+            "sep",
+            "ops",
+            "of_model",
+            "longest",
+            "refused",
+            "refused_codes",
+            "gates",
+            "gate_checks",
+            "gate_confirmed",
+            "checks",
+            "others",
+            "model",
+            "model_recorded",
+            "recorded",
+            "tokens",
+            "tokens_in_out",
+            "profiles",
+            "failed",
+            "open",
+            "open_op",
+            "open_ask",
+            "spent",
+            "spent_of",
+            "time_ms",
+            "time_s",
+            "time_min",
+            "time_h",
+        ] {
+            assert!(object("trace").contains_key(key), "{key}");
         }
         for s in [
             "input",

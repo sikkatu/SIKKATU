@@ -18,7 +18,7 @@ use sikkatu_model::{
     from_json_str, split_id, validate, Code, Issue, LoadCase, LoadWhat, LvlId, Project, Severity,
     Title, PREFIXES,
 };
-use sikkatu_verify::Scope;
+use sikkatu_verify::{rules_of, CadView, Input, Scope, Suite, VerifyReport};
 
 use crate::call::{CallCode, CallError};
 use crate::journal::{Effect, Journal};
@@ -29,7 +29,7 @@ use crate::registry::{
 /// What a project directory may hold (the layout of a project, plus the lock and the
 /// temporary file of a durable write); `project.delete` removes a directory only when it
 /// holds nothing else.
-pub const PROJECT_ENTRIES: [&str; 18] = [
+pub const PROJECT_ENTRIES: [&str; 20] = [
     ".lock",
     ".commit",
     ".commit.tmp",
@@ -39,6 +39,8 @@ pub const PROJECT_ENTRIES: [&str; 18] = [
     "ops.jsonl",
     "ops.jsonl.torn",
     "llm.jsonl",
+    "llm.jsonl.torn",
+    ".llm-ahead.jsonl",
     "snapshots",
     "sessions",
     "trace",
@@ -892,11 +894,29 @@ fn verify_all(
         None | Some(Scope::Export) => crate::tools::cad_view_for("verify.all", ctx.root)?,
         Some(_) => None,
     };
-    let report = sikkatu_verify::verify_in(model, scope, Some(&out), cad.as_deref())
-        .map_err(|e| rules_error("verify.all", model, e))?;
+    let report = checked("verify.all", model, scope, Some(&out), cad.as_deref(), ctx)?;
     let issues = report.issues.clone();
     let value = serde_json::to_value(&report).map_err(internal)?;
     Ok((value, issues))
+}
+
+/// The answer of the suite on `model` for the operation `op`, with the release in
+/// `release` and the core of SikkatuCAD `cad`; the time of each check goes to the trace of
+/// the session (PR 4.7).
+fn checked(
+    op: &str,
+    model: &Project,
+    scope: Option<Scope>,
+    release: Option<&Path>,
+    cad: Option<&dyn CadView>,
+    ctx: &OpCtx,
+) -> Result<VerifyReport, CallError> {
+    let rules = rules_of(model).map_err(|e| rules_error(op, model, e))?;
+    let run = Suite::standard().run_with(Input::Model(model), rules, scope, release, cad);
+    if let Some(t) = ctx.trace {
+        t.checks(op, &run);
+    }
+    Ok(run.into_report(rules, Some(model.meta.norm_package.as_str())))
 }
 
 /// `op-failed` for a norm package without a rule pack (`norm-package-unknown`) or with
@@ -966,13 +986,14 @@ fn export_all(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, C
     } else {
         None
     };
-    let report = match sikkatu_verify::verify_in(model, None, staged.as_deref(), cad.as_deref()) {
+    let cad = cad.as_deref();
+    let report = match checked("export.all", model, None, staged.as_deref(), cad, ctx) {
         Ok(r) => r,
         Err(e) => {
             if staged.is_some() {
                 crate::release::discard(ctx.root).map_err(internal)?;
             }
-            return Err(rules_error("export.all", model, e));
+            return Err(e);
         }
     };
     let mesh: Vec<Issue> = report
