@@ -67,6 +67,10 @@ jobs:
         run: cargo xtask sketch-golden
       - name: cargo xtask geology-golden (PR 3.9)
         run: cargo xtask geology-golden
+      - name: cargo xtask section-check (PR 5.1) and design-golden (PR 5.2)
+        run: |
+          cargo xtask section-check
+          cargo xtask design-golden
       - name: cargo xtask refs-check --pr 3.17 (the sets of phase 3, as tests/acceptance.tsv writes it)
         run: cargo xtask refs-check --pr 3.17
 
@@ -86,20 +90,23 @@ jobs:
           fi
       - name: Rust toolchain (from rust-toolchain.toml)
         run: rustup toolchain install
-      - name: the geometry, the checks, the brief, the generator, the frame, its loads and analysis, the sheets, IFC
+      - name: the geometry, the checks, the brief, the generator, the frame, its loads, analysis and bars, the sheets, IFC
         run: |
           cargo test --locked -p sikkatu-geom -p sikkatu-verify -p sikkatu-brief \
-            -p sikkatu-plan -p sikkatu-struct -p sikkatu-solve -p sikkatu-docs -p sikkatu-ifc
+            -p sikkatu-plan -p sikkatu-struct -p sikkatu-solve -p sikkatu-design -p sikkatu-docs \
+            -p sikkatu-ifc
       - name: the dialogues
         run: cargo test --locked -p sikkatu-agent --test chat
       - name: golden files
         run: |
-          for g in verify ifc brief plan chat sketch geology struct loads solve; do
+          for g in verify ifc brief plan chat sketch geology struct loads solve design; do
             cargo xtask "$g-golden"
           done
+          cargo xtask section-check
 
-  # Houses taken the whole way, from the words of the client to what their piles carry, with the
-  # checks an engineer makes before he believes an analysis (PR 4.6). The numbers of each house
+  # Houses taken the whole way, from the words of the client to what their piles carry and to the
+  # bars of their columns and beams (PR 5.2), with the checks an engineer makes before he believes
+  # an analysis (PR 4.6). The numbers of each house
   # must be those of tests/solve/houses.tsv on both machines; the seconds and the memory of
   # every step go to ci-evidence (chain.md).
   chain:
@@ -124,7 +131,7 @@ jobs:
           fi
       - name: Rust toolchain (from rust-toolchain.toml)
         run: rustup toolchain install
-      - name: twelve houses, cargo xtask chain
+      - name: fourteen houses, cargo xtask chain
         run: cargo run --release --locked -p xtask -- chain --report report
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         if: ${{ !cancelled() }}
