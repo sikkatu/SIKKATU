@@ -95,6 +95,40 @@ jobs:
             cargo xtask "$g-golden"
           done
 
+  # Houses taken the whole way, from the words of the client to what their piles carry, with the
+  # checks an engineer makes before he believes an analysis (PR 4.6). The numbers of each house
+  # must be those of tests/solve/houses.tsv on both machines; the seconds and the memory of
+  # every step go to ci-evidence (chain.md).
+  chain:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            arch: amd64
+          - os: ubuntu-22.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+      - name: rustup (the arm image may come without it)
+        run: |
+          uname -m
+          if ! command -v rustup >/dev/null; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain none
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          fi
+      - name: Rust toolchain (from rust-toolchain.toml)
+        run: rustup toolchain install
+      - name: twelve houses, cargo xtask chain
+        run: cargo run --release --locked -p xtask -- chain --report report
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: ${{ !cancelled() }}
+        with:
+          name: chain-report-${{ matrix.arch }}
+          path: report/
+
   # S-IFC (PR 0.4): the probe built and tested on x86_64 with the rustc of
   # rust-toolchain.toml (openbim-ifc needs 1.99 or newer); sha256 of the five
   # files for the byte-for-byte comparison with the tablet. Without cadbridge:
@@ -256,7 +290,7 @@ jobs:
   # Results of this run on the branch ci-evidence, readable with git without a GitHub login.
   # Pull requests from forks have no write token and are left out.
   evidence:
-    needs: [test, arm64, spike-ifc, spike-dxf, spike-geopdf, spike-suanpan, spike-operit, cad-lib, deny, advisories]
+    needs: [test, arm64, chain, spike-ifc, spike-dxf, spike-geopdf, spike-suanpan, spike-operit, cad-lib, deny, advisories]
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     permissions:
@@ -267,7 +301,12 @@ jobs:
         with:
           sparse-checkout: .github
           persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        continue-on-error: true
+        with:
+          pattern: chain-report-*
+          path: reports
       - name: Results on the branch ci-evidence
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash .github/ci-evidence.sh
+        run: bash .github/ci-evidence.sh reports/*
