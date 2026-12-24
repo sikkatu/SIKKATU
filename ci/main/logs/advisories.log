@@ -1,0 +1,180 @@
+Current runner version: '2.338.2'
+##[group]Runner Image Provisioner
+Hosted Compute Agent
+Version: 20261207.648
+Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
+Build Date: 2026-12-07T12:11:09Z
+Worker ID: {8b512440-0f3f-46e8-be50-e0e318be119f}
+Region: eastus
+Cloud: Azure
+##[endgroup]
+##[group]Operating System
+Ubuntu
+26.04.1
+LTS
+##[endgroup]
+##[group]Runner Image
+Image: ubuntu-26.04
+Version: 20261214.36.1
+Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261214.36/images/ubuntu/Ubuntu2604-Readme.md
+Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261214.36
+##[endgroup]
+##[group]GITHUB_TOKEN Permissions
+Contents: read
+Metadata: read
+##[endgroup]
+Secret source: Actions
+Cache mode: write
+Prepare workflow directory
+Prepare all required actions
+Getting action download info
+Download action repository 'actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd' (SHA:93cb6efe18208431cddfb8368fd83d5badbf9bfd)
+Complete job name: advisories
+##[group]Run actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+with:
+  repository: sikkatu/SIKKATU
+  token: ***
+  ssh-strict: true
+  ssh-user: git
+  persist-credentials: true
+  clean: true
+  sparse-checkout-cone-mode: true
+  fetch-depth: 1
+  fetch-tags: false
+  show-progress: true
+  lfs: false
+  submodules: false
+  set-safe-directory: true
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_NET_RETRY: 10
+  RUSTUP_MAX_RETRIES: 10
+##[endgroup]
+Syncing repository: sikkatu/SIKKATU
+##[group]Getting Git version info
+Working directory is '/home/runner/work/SIKKATU/SIKKATU'
+[command]/usr/bin/git version
+git version 2.56.1
+##[endgroup]
+Temporarily overriding HOME='/home/runner/work/_temp/f4e1b6ba-976f-4278-b969-5a4e01d787b8' before making global git config changes
+Adding repository directory to the temporary git global config as a safe directory
+[command]/usr/bin/git config --global --add safe.directory /home/runner/work/SIKKATU/SIKKATU
+Deleting the contents of '/home/runner/work/SIKKATU/SIKKATU'
+##[group]Initializing the repository
+[command]/usr/bin/git init /home/runner/work/SIKKATU/SIKKATU
+hint: Using 'master' as the name for the initial branch. This default branch name
+hint: will change to "main" in Git 3.0. To configure the initial branch name
+hint: to use in all of your new repositories, which will suppress this warning,
+hint: call:
+hint:
+hint: 	git config --global init.defaultBranch <name>
+hint:
+hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+hint: 'development'. The just-created branch can be renamed via this command:
+hint:
+hint: 	git branch -m <name>
+hint:
+hint: Disable this message with "git config set advice.defaultBranchName false"
+Initialized empty Git repository in /home/runner/work/SIKKATU/SIKKATU/.git/
+[command]/usr/bin/git remote add origin https://github.com/sikkatu/SIKKATU
+##[endgroup]
+##[group]Disabling automatic garbage collection
+[command]/usr/bin/git config --local gc.auto 0
+##[endgroup]
+##[group]Setting up auth
+[command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+[command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+[command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+[command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+[command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+##[endgroup]
+##[group]Fetching the repository
+[command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +925fd2ddfa45f336e81bdd97b403eae2418ae9c9:refs/remotes/origin/main
+From https://github.com/sikkatu/SIKKATU
+ * [new ref]         925fd2ddfa45f336e81bdd97b403eae2418ae9c9 -> origin/main
+##[endgroup]
+##[group]Determining the checkout info
+##[endgroup]
+[command]/usr/bin/git sparse-checkout disable
+[command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+##[group]Checking out the ref
+[command]/usr/bin/git checkout --progress --force -B main refs/remotes/origin/main
+Switched to a new branch 'main'
+branch 'main' set up to track 'origin/main'.
+##[endgroup]
+[command]/usr/bin/git log -1 --format=%H
+925fd2ddfa45f336e81bdd97b403eae2418ae9c9
+##[group]Run rustup toolchain install
+rustup toolchain install
+shell: /usr/bin/bash -e {0}
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_NET_RETRY: 10
+  RUSTUP_MAX_RETRIES: 10
+##[endgroup]
+info: syncing channel updates for 1.99.0-x86_64-unknown-linux-gnu
+info: latest update on 2026-10-01 for version 1.99.0 (b940084d7 2026-09-28)
+info: downloading 5 components
+info: the active toolchain `1.99.0-x86_64-unknown-linux-gnu` has been installed
+info: it's active because: overridden by '/home/runner/work/SIKKATU/SIKKATU/rust-toolchain.toml'
+##[group]Run bash .github/cargo-deny.sh
+bash .github/cargo-deny.sh
+shell: /usr/bin/bash -e {0}
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_NET_RETRY: 10
+  RUSTUP_MAX_RETRIES: 10
+##[endgroup]
+/home/runner/work/_temp/cargo-deny-0.22.2-x86_64-unknown-linux-musl.tar.gz: OK
+cargo-deny 0.22.2
+##[group]Run cargo deny --all-features check advisories
+cargo deny --all-features check advisories
+shell: /usr/bin/bash -e {0}
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_NET_RETRY: 10
+  RUSTUP_MAX_RETRIES: 10
+##[endgroup]
+advisories ok
+##[group]Run for lock in spikes/*/Cargo.lock; do
+for lock in spikes/*/Cargo.lock; do
+  dir=${lock%/Cargo.lock}
+  echo "== $dir"
+  cargo deny --manifest-path "$dir/Cargo.toml" --all-features check advisories ||
+    echo "::warning title=cargo deny::$dir has a dependency with an advisory, see the log of this job"
+done
+shell: /usr/bin/bash -e {0}
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_NET_RETRY: 10
+  RUSTUP_MAX_RETRIES: 10
+##[endgroup]
+== spikes/dxf
+advisories ok
+== spikes/geom
+advisories ok
+== spikes/geopdf
+advisories ok
+== spikes/ifc
+advisories ok
+== spikes/operit-probe
+advisories ok
+== spikes/suanpan
+advisories ok
+Post job cleanup.
+[command]/usr/bin/git version
+git version 2.56.1
+Temporarily overriding HOME='/home/runner/work/_temp/d0dc207c-ee0e-4c69-a6fa-f836817e4390' before making global git config changes
+Adding repository directory to the temporary git global config as a safe directory
+[command]/usr/bin/git config --global --add safe.directory /home/runner/work/SIKKATU/SIKKATU
+[command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+[command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+http.https://github.com/.extraheader
+[command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+[command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+[command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+Cleaning up orphan processes

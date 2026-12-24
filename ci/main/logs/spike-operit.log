@@ -4,8 +4,8 @@ Hosted Compute Agent
 Version: 20261207.648
 Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
 Build Date: 2026-12-07T12:11:09Z
-Worker ID: {1e8941aa-6d54-42f9-a029-f79267728a81}
-Region: eastus
+Worker ID: {4b9329d6-e073-47e2-8f4c-c5765f8f2cbd}
+Region: centralus
 Cloud: Azure
 ##[endgroup]
 ##[group]Operating System
@@ -47,6 +47,8 @@ with:
   set-safe-directory: true
 env:
   CARGO_TERM_COLOR: always
+  CARGO_NET_RETRY: 10
+  RUSTUP_MAX_RETRIES: 10
 ##[endgroup]
 Syncing repository: sikkatu/SIKKATU
 ##[group]Getting Git version info
@@ -54,7 +56,7 @@ Working directory is '/home/runner/work/SIKKATU/SIKKATU'
 [command]/usr/bin/git version
 git version 2.56.1
 ##[endgroup]
-Temporarily overriding HOME='/home/runner/work/_temp/409458ec-b7a8-4d06-9d99-51958f38d13d' before making global git config changes
+Temporarily overriding HOME='/home/runner/work/_temp/6be3c085-c608-45ca-b4e6-eca285a3d7f5' before making global git config changes
 Adding repository directory to the temporary git global config as a safe directory
 [command]/usr/bin/git config --global --add safe.directory /home/runner/work/SIKKATU/SIKKATU
 Deleting the contents of '/home/runner/work/SIKKATU/SIKKATU'
@@ -89,9 +91,9 @@ Initialized empty Git repository in /home/runner/work/SIKKATU/SIKKATU/.git/
 [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
 ##[endgroup]
 ##[group]Fetching the repository
-[command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +1c5d36fc0ba332558115bff85e36daa3eee61a4c:refs/remotes/origin/main
+[command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +925fd2ddfa45f336e81bdd97b403eae2418ae9c9:refs/remotes/origin/main
 From https://github.com/sikkatu/SIKKATU
- * [new ref]         1c5d36fc0ba332558115bff85e36daa3eee61a4c -> origin/main
+ * [new ref]         925fd2ddfa45f336e81bdd97b403eae2418ae9c9 -> origin/main
 ##[endgroup]
 ##[group]Determining the checkout info
 ##[endgroup]
@@ -103,12 +105,14 @@ Switched to a new branch 'main'
 branch 'main' set up to track 'origin/main'.
 ##[endgroup]
 [command]/usr/bin/git log -1 --format=%H
-1c5d36fc0ba332558115bff85e36daa3eee61a4c
+925fd2ddfa45f336e81bdd97b403eae2418ae9c9
 ##[group]Run rustup toolchain install
 rustup toolchain install
 shell: /usr/bin/bash -e {0}
 env:
   CARGO_TERM_COLOR: always
+  CARGO_NET_RETRY: 10
+  RUSTUP_MAX_RETRIES: 10
 ##[endgroup]
 info: syncing channel updates for 1.99.0-x86_64-unknown-linux-gnu
 info: latest update on 2026-10-01 for version 1.99.0 (b940084d7 2026-09-28)
@@ -121,15 +125,17 @@ cargo clippy --release --all-targets --locked -- -D warnings
 shell: /usr/bin/bash -e {0}
 env:
   CARGO_TERM_COLOR: always
+  CARGO_NET_RETRY: 10
+  RUSTUP_MAX_RETRIES: 10
 ##[endgroup]
     Updating crates.io index
  Downloading crates ...
   Downloaded itoa v1.0.19
-  Downloaded serde_json v1.0.157
-  Downloaded zmij v1.0.23
   Downloaded httparse v1.10.1
   Downloaded serde_core v1.0.230
+  Downloaded zmij v1.0.23
   Downloaded memchr v2.8.4
+  Downloaded serde_json v1.0.157
    Compiling serde_core v1.0.230
    Compiling zmij v1.0.23
    Compiling httparse v1.10.1
@@ -137,21 +143,23 @@ env:
     Checking memchr v2.8.4
     Checking itoa v1.0.19
     Checking s-operit-probe v0.1.0 (/home/runner/work/SIKKATU/SIKKATU/spikes/operit-probe)
-    Finished `release` profile [optimized] target(s) in 2.16s
+    Finished `release` profile [optimized] target(s) in 1.92s
 ##[group]Run cargo test --release --locked
 cargo test --release --locked
 shell: /usr/bin/bash -e {0}
 env:
   CARGO_TERM_COLOR: always
+  CARGO_NET_RETRY: 10
+  RUSTUP_MAX_RETRIES: 10
 ##[endgroup]
-   Compiling serde_core v1.0.230
    Compiling zmij v1.0.23
+   Compiling serde_core v1.0.230
    Compiling memchr v2.8.4
    Compiling itoa v1.0.19
    Compiling httparse v1.10.1
    Compiling serde_json v1.0.157
    Compiling s-operit-probe v0.1.0 (/home/runner/work/SIKKATU/SIKKATU/spikes/operit-probe)
-    Finished `release` profile [optimized] target(s) in 6.78s
+    Finished `release` profile [optimized] target(s) in 5.62s
      Running unittests src/lib.rs (target/release/deps/s_operit_probe-522a505554e99410)
 
 running 16 tests
@@ -162,8 +170,8 @@ test ops::tests::codes_statuses_exits ... ok
 test journal::tests::chain_and_seq ... ok
 test report::tests::no_cyrillic_in_the_report ... ok
 test report::tests::empty_log_says_not_checked ... ok
-test report::tests::verdicts_from_entries ... ok
 test report::tests::route_b_needs_the_package_cyrillic_and_a_long_job ... ok
+test report::tests::verdicts_from_entries ... ok
 test texts::tests::keys_and_placeholders ... ok
 test texts::tests::missing_key_panics - should panic ... ok
 test util::tests::secrets_compare ... ok
@@ -203,7 +211,7 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 Post job cleanup.
 [command]/usr/bin/git version
 git version 2.56.1
-Temporarily overriding HOME='/home/runner/work/_temp/50149c28-c032-4dcc-a320-4920f413a735' before making global git config changes
+Temporarily overriding HOME='/home/runner/work/_temp/25faac3c-2e56-4e3e-8be9-fe47dfb43f25' before making global git config changes
 Adding repository directory to the temporary git global config as a safe directory
 [command]/usr/bin/git config --global --add safe.directory /home/runner/work/SIKKATU/SIKKATU
 [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
