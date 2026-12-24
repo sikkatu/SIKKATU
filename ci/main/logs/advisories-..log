@@ -4,8 +4,8 @@ Hosted Compute Agent
 Version: 20261207.648
 Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
 Build Date: 2026-12-07T12:11:09Z
-Worker ID: {8d5719aa-234b-4b4e-b2b9-6e57db17d94d}
-Region: eastus
+Worker ID: {19dbb374-80e8-419f-8169-ddd55937d86d}
+Region: westcentralus
 Cloud: Azure
 ##[endgroup]
 ##[group]Operating System
@@ -32,18 +32,21 @@ Download action repository 'actions/checkout@93cb6efe18208431cddfb8368fd83d5badb
 Download action repository 'EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa' (SHA:bb119f768ea239e765aeaef5769558d4f21213aa)
 Complete job name: advisories (.)
 ##[group]Build container for action use: '/home/runner/work/_actions/EmbarkStudios/cargo-deny-action/bb119f768ea239e765aeaef5769558d4f21213aa/Dockerfile'.
-##[command]/usr/bin/docker build -t 9d8750:7f423978b6744142868d1713dbceba53 -f "/home/runner/work/_actions/EmbarkStudios/cargo-deny-action/bb119f768ea239e765aeaef5769558d4f21213aa/Dockerfile" "/home/runner/work/_actions/EmbarkStudios/cargo-deny-action/bb119f768ea239e765aeaef5769558d4f21213aa"
+##[command]/usr/bin/docker build -t fb0fa5:d83c58751852429983760d55a02c7e9d -f "/home/runner/work/_actions/EmbarkStudios/cargo-deny-action/bb119f768ea239e765aeaef5769558d4f21213aa/Dockerfile" "/home/runner/work/_actions/EmbarkStudios/cargo-deny-action/bb119f768ea239e765aeaef5769558d4f21213aa"
 #0 building with "default" instance using docker driver
 
 #1 [internal] load build definition from Dockerfile
-#1 transferring dockerfile: 508B done
-#1 DONE 0.0s
+#1 transferring dockerfile: 508B 0.0s done
+#1 DONE 0.1s
 
-#2 [auth] library/rust:pull token for registry-1.docker.io
-#2 DONE 0.0s
+#2 [internal] load metadata for docker.io/library/rust:1.85.0-alpine3.20@sha256:f0cef6c65992995b1c7816cb667de95799852e3fbed9d06f95855cbc512a0fd0
+#2 ...
 
-#3 [internal] load metadata for docker.io/library/rust:1.85.0-alpine3.20@sha256:f0cef6c65992995b1c7816cb667de95799852e3fbed9d06f95855cbc512a0fd0
-#3 DONE 0.4s
+#3 [auth] library/rust:pull token for registry-1.docker.io
+#3 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/rust:1.85.0-alpine3.20@sha256:f0cef6c65992995b1c7816cb667de95799852e3fbed9d06f95855cbc512a0fd0
+#2 DONE 1.2s
 
 #4 [internal] load .dockerignore
 #4 transferring context: 2B done
@@ -55,85 +58,88 @@ Complete job name: advisories (.)
 
 #6 [1/3] FROM docker.io/library/rust:1.85.0-alpine3.20@sha256:f0cef6c65992995b1c7816cb667de95799852e3fbed9d06f95855cbc512a0fd0
 #6 resolve docker.io/library/rust:1.85.0-alpine3.20@sha256:f0cef6c65992995b1c7816cb667de95799852e3fbed9d06f95855cbc512a0fd0 0.0s done
-#6 sha256:0a9a5dfd008f05ebc27e4790db0709a29e527690c21bcbcd01481eaeb6bb49dc 3.63MB / 3.63MB 0.1s done
+#6 sha256:8fda7dd06f6e434e3727cd86155430a51568846533e3824548334e20f1078e28 0B / 239.16MB 0.2s
+#6 sha256:8fda7dd06f6e434e3727cd86155430a51568846533e3824548334e20f1078e28 28.31MB / 239.16MB 0.3s
+#6 sha256:d0430b4a2b30329b0c06034d1df61c2f3533c436834a54b76def8756d804d888 0B / 55.32MB 0.2s
+#6 sha256:0a9a5dfd008f05ebc27e4790db0709a29e527690c21bcbcd01481eaeb6bb49dc 0B / 3.63MB 0.2s
+#6 sha256:8fda7dd06f6e434e3727cd86155430a51568846533e3824548334e20f1078e28 59.77MB / 239.16MB 0.5s
+#6 sha256:d0430b4a2b30329b0c06034d1df61c2f3533c436834a54b76def8756d804d888 6.29MB / 55.32MB 0.3s
+#6 sha256:0a9a5dfd008f05ebc27e4790db0709a29e527690c21bcbcd01481eaeb6bb49dc 3.63MB / 3.63MB 0.4s done
+#6 extracting sha256:0a9a5dfd008f05ebc27e4790db0709a29e527690c21bcbcd01481eaeb6bb49dc
+#6 sha256:8fda7dd06f6e434e3727cd86155430a51568846533e3824548334e20f1078e28 99.61MB / 239.16MB 0.6s
+#6 sha256:d0430b4a2b30329b0c06034d1df61c2f3533c436834a54b76def8756d804d888 38.80MB / 55.32MB 0.5s
 #6 extracting sha256:0a9a5dfd008f05ebc27e4790db0709a29e527690c21bcbcd01481eaeb6bb49dc 0.1s done
-#6 sha256:8fda7dd06f6e434e3727cd86155430a51568846533e3824548334e20f1078e28 20.97MB / 239.16MB 0.2s
-#6 sha256:d0430b4a2b30329b0c06034d1df61c2f3533c436834a54b76def8756d804d888 22.02MB / 55.32MB 0.2s
-#6 sha256:8fda7dd06f6e434e3727cd86155430a51568846533e3824548334e20f1078e28 96.47MB / 239.16MB 0.5s
-#6 sha256:d0430b4a2b30329b0c06034d1df61c2f3533c436834a54b76def8756d804d888 55.32MB / 55.32MB 0.3s done
+#6 sha256:8fda7dd06f6e434e3727cd86155430a51568846533e3824548334e20f1078e28 144.70MB / 239.16MB 0.8s
+#6 sha256:d0430b4a2b30329b0c06034d1df61c2f3533c436834a54b76def8756d804d888 55.32MB / 55.32MB 0.6s
+#6 sha256:d0430b4a2b30329b0c06034d1df61c2f3533c436834a54b76def8756d804d888 55.32MB / 55.32MB 0.8s done
 #6 extracting sha256:d0430b4a2b30329b0c06034d1df61c2f3533c436834a54b76def8756d804d888
-#6 sha256:8fda7dd06f6e434e3727cd86155430a51568846533e3824548334e20f1078e28 135.27MB / 239.16MB 0.6s
-#6 sha256:8fda7dd06f6e434e3727cd86155430a51568846533e3824548334e20f1078e28 179.31MB / 239.16MB 0.8s
-#6 sha256:8fda7dd06f6e434e3727cd86155430a51568846533e3824548334e20f1078e28 223.35MB / 239.16MB 0.9s
-#6 sha256:8fda7dd06f6e434e3727cd86155430a51568846533e3824548334e20f1078e28 239.16MB / 239.16MB 1.1s
-#6 sha256:8fda7dd06f6e434e3727cd86155430a51568846533e3824548334e20f1078e28 239.16MB / 239.16MB 1.2s done
-#6 extracting sha256:d0430b4a2b30329b0c06034d1df61c2f3533c436834a54b76def8756d804d888 1.0s done
-#6 DONE 1.4s
-
-#6 [1/3] FROM docker.io/library/rust:1.85.0-alpine3.20@sha256:f0cef6c65992995b1c7816cb667de95799852e3fbed9d06f95855cbc512a0fd0
+#6 sha256:8fda7dd06f6e434e3727cd86155430a51568846533e3824548334e20f1078e28 187.70MB / 239.16MB 0.9s
+#6 sha256:8fda7dd06f6e434e3727cd86155430a51568846533e3824548334e20f1078e28 228.59MB / 239.16MB 1.1s
+#6 sha256:8fda7dd06f6e434e3727cd86155430a51568846533e3824548334e20f1078e28 239.16MB / 239.16MB 2.4s done
+#6 extracting sha256:d0430b4a2b30329b0c06034d1df61c2f3533c436834a54b76def8756d804d888 1.6s done
 #6 extracting sha256:8fda7dd06f6e434e3727cd86155430a51568846533e3824548334e20f1078e28
-#6 extracting sha256:8fda7dd06f6e434e3727cd86155430a51568846533e3824548334e20f1078e28 2.7s done
-#6 DONE 4.1s
+#6 extracting sha256:8fda7dd06f6e434e3727cd86155430a51568846533e3824548334e20f1078e28 3.3s done
+#6 DONE 5.7s
 
 #7 [2/3] RUN set -eux;     apk update;     apk add bash curl git tar openssh;     curl --silent -L https://github.com/EmbarkStudios/cargo-deny/releases/download/0.22.2/cargo-deny-0.22.2-x86_64-unknown-linux-musl.tar.gz | tar -xzv -C /usr/bin --strip-components=1;
-#7 0.159 + apk update
-#7 0.165 fetch https://dl-cdn.alpinelinux.org/alpine/v3.20/main/x86_64/APKINDEX.tar.gz
-#7 0.257 fetch https://dl-cdn.alpinelinux.org/alpine/v3.20/community/x86_64/APKINDEX.tar.gz
-#7 0.541 v3.20.10-127-g63f2a2a01af [https://dl-cdn.alpinelinux.org/alpine/v3.20/main]
-#7 0.541 v3.20.10-120-gef6cf7f0ba5 [https://dl-cdn.alpinelinux.org/alpine/v3.20/community]
-#7 0.541 OK: 24183 distinct packages available
-#7 0.596 + apk add bash curl git tar openssh
-#7 0.882 (1/26) Installing ncurses-terminfo-base (6.4_p20240420-r2)
-#7 0.916 (2/26) Installing libncursesw (6.4_p20240420-r2)
-#7 0.926 (3/26) Installing readline (8.2.10-r0)
-#7 0.932 (4/26) Installing bash (5.2.26-r0)
-#7 0.946 Executing bash-5.2.26-r0.post-install
-#7 0.950 (5/26) Installing brotli-libs (1.1.0-r2)
-#7 0.959 (6/26) Installing c-ares (1.33.1-r0)
-#7 0.964 (7/26) Installing libunistring (1.2-r0)
-#7 0.978 (8/26) Installing libidn2 (2.3.7-r0)
-#7 0.982 (9/26) Installing nghttp2-libs (1.62.1-r0)
-#7 0.986 (10/26) Installing libpsl (0.21.5-r1)
-#7 0.989 (11/26) Installing libcurl (8.14.1-r2)
-#7 0.997 (12/26) Installing curl (8.14.1-r2)
-#7 1.003 (13/26) Installing libexpat (2.8.1-r0)
-#7 1.008 (14/26) Installing pcre2 (10.43-r0)
-#7 1.020 (15/26) Installing git (2.45.4-r0)
-#7 1.077 (16/26) Installing git-init-template (2.45.4-r0)
-#7 1.083 (17/26) Installing openssh-keygen (9.7_p1-r6)
-#7 1.095 (18/26) Installing libedit (20240517.3.1-r0)
-#7 1.101 (19/26) Installing openssh-client-common (9.7_p1-r6)
-#7 1.124 (20/26) Installing openssh-client-default (9.7_p1-r6)
-#7 1.139 (21/26) Installing openssh-sftp-server (9.7_p1-r6)
-#7 1.143 (22/26) Installing openssh-server-common (9.7_p1-r6)
-#7 1.148 (23/26) Installing openssh-server (9.7_p1-r6)
-#7 1.159 (24/26) Installing openssh (9.7_p1-r6)
-#7 1.165 (25/26) Installing libacl (2.3.2-r0)
-#7 1.168 (26/26) Installing tar (1.35-r2)
-#7 1.177 Executing busybox-1.36.1-r29.trigger
-#7 1.184 OK: 167 MiB in 53 packages
-#7 1.265 + curl --silent -L https://github.com/EmbarkStudios/cargo-deny/releases/download/0.22.2/cargo-deny-0.22.2-x86_64-unknown-linux-musl.tar.gz
-#7 1.265 + tar -xzv -C /usr/bin '--strip-components=1'
-#7 1.330 cargo-deny-0.22.2-x86_64-unknown-linux-musl/LICENSE-MIT
-#7 1.330 cargo-deny-0.22.2-x86_64-unknown-linux-musl/cargo-deny
-#7 1.432 cargo-deny-0.22.2-x86_64-unknown-linux-musl/README.md
-#7 1.433 cargo-deny-0.22.2-x86_64-unknown-linux-musl/LICENSE-APACHE
-#7 DONE 3.1s
+#7 0.139 + apk update
+#7 0.144 fetch https://dl-cdn.alpinelinux.org/alpine/v3.20/main/x86_64/APKINDEX.tar.gz
+#7 0.383 fetch https://dl-cdn.alpinelinux.org/alpine/v3.20/community/x86_64/APKINDEX.tar.gz
+#7 0.666 v3.20.10-127-g63f2a2a01af [https://dl-cdn.alpinelinux.org/alpine/v3.20/main]
+#7 0.666 v3.20.10-120-gef6cf7f0ba5 [https://dl-cdn.alpinelinux.org/alpine/v3.20/community]
+#7 0.666 OK: 24183 distinct packages available
+#7 0.717 + apk add bash curl git tar openssh
+#7 0.972 (1/26) Installing ncurses-terminfo-base (6.4_p20240420-r2)
+#7 1.120 (2/26) Installing libncursesw (6.4_p20240420-r2)
+#7 1.176 (3/26) Installing readline (8.2.10-r0)
+#7 1.200 (4/26) Installing bash (5.2.26-r0)
+#7 1.244 Executing bash-5.2.26-r0.post-install
+#7 1.246 (5/26) Installing brotli-libs (1.1.0-r2)
+#7 1.272 (6/26) Installing c-ares (1.33.1-r0)
+#7 1.292 (7/26) Installing libunistring (1.2-r0)
+#7 1.321 (8/26) Installing libidn2 (2.3.7-r0)
+#7 1.340 (9/26) Installing nghttp2-libs (1.62.1-r0)
+#7 1.359 (10/26) Installing libpsl (0.21.5-r1)
+#7 1.378 (11/26) Installing libcurl (8.14.1-r2)
+#7 1.402 (12/26) Installing curl (8.14.1-r2)
+#7 1.422 (13/26) Installing libexpat (2.8.1-r0)
+#7 1.442 (14/26) Installing pcre2 (10.43-r0)
+#7 1.472 (15/26) Installing git (2.45.4-r0)
+#7 1.550 (16/26) Installing git-init-template (2.45.4-r0)
+#7 1.568 (17/26) Installing openssh-keygen (9.7_p1-r6)
+#7 1.590 (18/26) Installing libedit (20240517.3.1-r0)
+#7 1.610 (19/26) Installing openssh-client-common (9.7_p1-r6)
+#7 1.644 (20/26) Installing openssh-client-default (9.7_p1-r6)
+#7 1.669 (21/26) Installing openssh-sftp-server (9.7_p1-r6)
+#7 1.688 (22/26) Installing openssh-server-common (9.7_p1-r6)
+#7 1.706 (23/26) Installing openssh-server (9.7_p1-r6)
+#7 1.730 (24/26) Installing openssh (9.7_p1-r6)
+#7 1.751 (25/26) Installing libacl (2.3.2-r0)
+#7 1.769 (26/26) Installing tar (1.35-r2)
+#7 1.791 Executing busybox-1.36.1-r29.trigger
+#7 1.795 OK: 167 MiB in 53 packages
+#7 1.853 + curl --silent -L https://github.com/EmbarkStudios/cargo-deny/releases/download/0.22.2/cargo-deny-0.22.2-x86_64-unknown-linux-musl.tar.gz
+#7 1.853 + tar -xzv -C /usr/bin '--strip-components=1'
+#7 2.074 cargo-deny-0.22.2-x86_64-unknown-linux-musl/LICENSE-MIT
+#7 2.074 cargo-deny-0.22.2-x86_64-unknown-linux-musl/cargo-deny
+#7 2.223 cargo-deny-0.22.2-x86_64-unknown-linux-musl/README.md
+#7 2.223 cargo-deny-0.22.2-x86_64-unknown-linux-musl/LICENSE-APACHE
+#7 DONE 9.6s
 
 #8 [3/3] COPY entrypoint.sh /entrypoint.sh
 #8 DONE 0.0s
 
 #9 exporting to image
 #9 exporting layers
-#9 exporting layers 1.2s done
-#9 exporting manifest sha256:3476d9489b0002612236d1db626cdad80832937a34d88b8d926f8d3ad2ef5a5e done
-#9 exporting config sha256:f5bb1ad86798e7744e77e3db8e5953e645aa0f7ac705247933eb2b9b5de6739a done
-#9 exporting attestation manifest sha256:da3ebbd3e4bf2801925a23b30aaeb13bf9c440ec534848ee1a3d15135438fa47 done
-#9 exporting manifest list sha256:2ecb36b89e5b0007d103b04f9afe598405800a9a9e84f0b3ac8e78a6dcc8b5c9 done
-#9 naming to docker.io/library/9d8750:7f423978b6744142868d1713dbceba53 done
-#9 unpacking to docker.io/library/9d8750:7f423978b6744142868d1713dbceba53
-#9 unpacking to docker.io/library/9d8750:7f423978b6744142868d1713dbceba53 0.2s done
-#9 DONE 1.4s
+#9 exporting layers 1.3s done
+#9 exporting manifest sha256:14c91896ace5600845c12790ce1ce17f5110960e39aad58dce50b8f436a5c8b2 done
+#9 exporting config sha256:cee0520e0e4d77fc567a531b4936855f0c611f1126aaf281cd00f17a609755a8 done
+#9 exporting attestation manifest sha256:8cd601c76653ba6e2d223537c7ef4af1f89e8b96081d472f3bdf0a181f1fdc6d done
+#9 exporting manifest list sha256:0f09a0cb5146db267dd662aaa1001c32f2f8f0fa9a93812a4f34647b0ef681e3 done
+#9 naming to docker.io/library/fb0fa5:d83c58751852429983760d55a02c7e9d done
+#9 unpacking to docker.io/library/fb0fa5:d83c58751852429983760d55a02c7e9d
+#9 unpacking to docker.io/library/fb0fa5:d83c58751852429983760d55a02c7e9d 0.2s done
+#9 DONE 1.5s
 ##[endgroup]
 ##[group]Run actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
 with:
@@ -159,7 +165,7 @@ Working directory is '/home/runner/work/SIKKATU/SIKKATU'
 [command]/usr/bin/git version
 git version 2.56.1
 ##[endgroup]
-Temporarily overriding HOME='/home/runner/work/_temp/e8d6f9d1-c0d8-493c-80c2-b499d6c2adf8' before making global git config changes
+Temporarily overriding HOME='/home/runner/work/_temp/daea54cc-a93e-4a0f-b2af-fd5401c2e32f' before making global git config changes
 Adding repository directory to the temporary git global config as a safe directory
 [command]/usr/bin/git config --global --add safe.directory /home/runner/work/SIKKATU/SIKKATU
 Deleting the contents of '/home/runner/work/SIKKATU/SIKKATU'
@@ -194,9 +200,9 @@ Initialized empty Git repository in /home/runner/work/SIKKATU/SIKKATU/.git/
 [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
 ##[endgroup]
 ##[group]Fetching the repository
-[command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +f8e50a9f91ebfacac52083cb4321a0b9bda61ef5:refs/remotes/origin/main
+[command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +e71e9c9fb7143f3e2adfd7fb9223dde7b61dc2ca:refs/remotes/origin/main
 From https://github.com/sikkatu/SIKKATU
- * [new ref]         f8e50a9f91ebfacac52083cb4321a0b9bda61ef5 -> origin/main
+ * [new ref]         e71e9c9fb7143f3e2adfd7fb9223dde7b61dc2ca -> origin/main
 ##[endgroup]
 ##[group]Determining the checkout info
 ##[endgroup]
@@ -208,7 +214,7 @@ Switched to a new branch 'main'
 branch 'main' set up to track 'origin/main'.
 ##[endgroup]
 [command]/usr/bin/git log -1 --format=%H
-f8e50a9f91ebfacac52083cb4321a0b9bda61ef5
+e71e9c9fb7143f3e2adfd7fb9223dde7b61dc2ca
 ##[group]Run EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa
 with:
   command: check advisories
@@ -219,17 +225,17 @@ with:
 env:
   CARGO_TERM_COLOR: always
 ##[endgroup]
-##[command]/usr/bin/docker run --name d87507f423978b6744142868d1713dbceba53_a4b93b --label 9d8750 --workdir /github/workspace --rm -e "CARGO_TERM_COLOR" -e "INPUT_COMMAND" -e "INPUT_MANIFEST-PATH" -e "INPUT_ARGUMENTS" -e "INPUT_COMMAND-ARGUMENTS" -e "INPUT_LOG-LEVEL" -e "INPUT_RUST-VERSION" -e "INPUT_CREDENTIALS" -e "INPUT_SSH-KEY" -e "INPUT_SSH-KNOWN-HOSTS" -e "INPUT_USE-GIT-CLI" -e "HOME" -e "GITHUB_JOB" -e "GITHUB_REF" -e "GITHUB_SHA" -e "GITHUB_REPOSITORY" -e "GITHUB_REPOSITORY_OWNER" -e "GITHUB_REPOSITORY_OWNER_ID" -e "GITHUB_RUN_ID" -e "GITHUB_RUN_NUMBER" -e "GITHUB_RETENTION_DAYS" -e "GITHUB_RUN_ATTEMPT" -e "GITHUB_ACTOR_ID" -e "GITHUB_ACTOR" -e "GITHUB_WORKFLOW" -e "GITHUB_HEAD_REF" -e "GITHUB_BASE_REF" -e "GITHUB_EVENT_NAME" -e "GITHUB_SERVER_URL" -e "GITHUB_API_URL" -e "GITHUB_GRAPHQL_URL" -e "GITHUB_REF_NAME" -e "GITHUB_REF_PROTECTED" -e "GITHUB_REF_TYPE" -e "GITHUB_WORKFLOW_REF" -e "GITHUB_WORKFLOW_SHA" -e "GITHUB_REPOSITORY_ID" -e "GITHUB_TRIGGERING_ACTOR" -e "GITHUB_WORKSPACE" -e "GITHUB_ACTION" -e "GITHUB_EVENT_PATH" -e "GITHUB_ACTION_REPOSITORY" -e "GITHUB_ACTION_REF" -e "GITHUB_PATH" -e "GITHUB_ENV" -e "GITHUB_STEP_SUMMARY" -e "GITHUB_STATE" -e "GITHUB_OUTPUT" -e "GITHUB_ARTIFACTS" -e "GITHUB_ARTIFACTS_LIST" -e "RUNNER_OS" -e "RUNNER_ARCH" -e "RUNNER_NAME" -e "RUNNER_ENVIRONMENT" -e "RUNNER_TOOL_CACHE" -e "RUNNER_TEMP" -e "RUNNER_WORKSPACE" -e "ACTIONS_RUNTIME_URL" -e "ACTIONS_RUNTIME_TOKEN" -e "ACTIONS_CACHE_URL" -e "ACTIONS_RESULTS_URL" -e "ACTIONS_CACHE_MODE" -e "ACTIONS_ORCHESTRATION_ID" -e GITHUB_ACTIONS=true -e CI=true -v "/var/run/docker.sock":"/var/run/docker.sock" -v "/home/runner/work/_temp":"/github/runner_temp" -v "/home/runner/work/_temp/_github_home":"/github/home" -v "/home/runner/work/_temp/_github_workflow":"/github/workflow" -v "/home/runner/work/_temp/_runner_file_commands":"/github/file_commands" -v "/home/runner/work/SIKKATU/SIKKATU":"/github/workspace" 9d8750:7f423978b6744142868d1713dbceba53  "" "" "" "" "--log-level" "warn" "--manifest-path" "././Cargo.toml" "--all-features" "check advisories" ""
+##[command]/usr/bin/docker run --name fb0fa5d83c58751852429983760d55a02c7e9d_952438 --label fb0fa5 --workdir /github/workspace --rm -e "CARGO_TERM_COLOR" -e "INPUT_COMMAND" -e "INPUT_MANIFEST-PATH" -e "INPUT_ARGUMENTS" -e "INPUT_COMMAND-ARGUMENTS" -e "INPUT_LOG-LEVEL" -e "INPUT_RUST-VERSION" -e "INPUT_CREDENTIALS" -e "INPUT_SSH-KEY" -e "INPUT_SSH-KNOWN-HOSTS" -e "INPUT_USE-GIT-CLI" -e "HOME" -e "GITHUB_JOB" -e "GITHUB_REF" -e "GITHUB_SHA" -e "GITHUB_REPOSITORY" -e "GITHUB_REPOSITORY_OWNER" -e "GITHUB_REPOSITORY_OWNER_ID" -e "GITHUB_RUN_ID" -e "GITHUB_RUN_NUMBER" -e "GITHUB_RETENTION_DAYS" -e "GITHUB_RUN_ATTEMPT" -e "GITHUB_ACTOR_ID" -e "GITHUB_ACTOR" -e "GITHUB_WORKFLOW" -e "GITHUB_HEAD_REF" -e "GITHUB_BASE_REF" -e "GITHUB_EVENT_NAME" -e "GITHUB_SERVER_URL" -e "GITHUB_API_URL" -e "GITHUB_GRAPHQL_URL" -e "GITHUB_REF_NAME" -e "GITHUB_REF_PROTECTED" -e "GITHUB_REF_TYPE" -e "GITHUB_WORKFLOW_REF" -e "GITHUB_WORKFLOW_SHA" -e "GITHUB_REPOSITORY_ID" -e "GITHUB_TRIGGERING_ACTOR" -e "GITHUB_WORKSPACE" -e "GITHUB_ACTION" -e "GITHUB_EVENT_PATH" -e "GITHUB_ACTION_REPOSITORY" -e "GITHUB_ACTION_REF" -e "GITHUB_PATH" -e "GITHUB_ENV" -e "GITHUB_STEP_SUMMARY" -e "GITHUB_STATE" -e "GITHUB_OUTPUT" -e "GITHUB_ARTIFACTS" -e "GITHUB_ARTIFACTS_LIST" -e "RUNNER_OS" -e "RUNNER_ARCH" -e "RUNNER_NAME" -e "RUNNER_ENVIRONMENT" -e "RUNNER_TOOL_CACHE" -e "RUNNER_TEMP" -e "RUNNER_WORKSPACE" -e "ACTIONS_RUNTIME_URL" -e "ACTIONS_RUNTIME_TOKEN" -e "ACTIONS_CACHE_URL" -e "ACTIONS_RESULTS_URL" -e "ACTIONS_CACHE_MODE" -e "ACTIONS_ORCHESTRATION_ID" -e GITHUB_ACTIONS=true -e CI=true -v "/var/run/docker.sock":"/var/run/docker.sock" -v "/home/runner/work/_temp":"/github/runner_temp" -v "/home/runner/work/_temp/_github_home":"/github/home" -v "/home/runner/work/_temp/_github_workflow":"/github/workflow" -v "/home/runner/work/_temp/_runner_file_commands":"/github/file_commands" -v "/home/runner/work/SIKKATU/SIKKATU":"/github/workspace" fb0fa5:d83c58751852429983760d55a02c7e9d  "" "" "" "" "--log-level" "warn" "--manifest-path" "././Cargo.toml" "--all-features" "check advisories" ""
 Default host: x86_64-unknown-linux-musl
 rustup home:  /usr/local/rustup
 
 installed toolchains
+error: override toolchain '1.99.0-x86_64-unknown-linux-musl' is not installed: the toolchain file at '/github/workspace/rust-toolchain.toml' specifies an uninstalled toolchain
 --------------------
 1.85.0-x86_64-unknown-linux-musl (default)
 
 active toolchain
 ----------------
-error: override toolchain '1.99.0-x86_64-unknown-linux-musl' is not installed: the toolchain file at '/github/workspace/rust-toolchain.toml' specifies an uninstalled toolchain
 info: syncing channel updates for '1.99.0-x86_64-unknown-linux-musl'
 info: latest update on 2026-10-01, rust version 1.99.0 (b940084d7 2026-09-28)
 info: downloading component 'cargo'
@@ -248,7 +254,7 @@ advisories ok
 Post job cleanup.
 [command]/usr/bin/git version
 git version 2.56.1
-Temporarily overriding HOME='/home/runner/work/_temp/10033a50-78f4-44e7-a184-d2e92f446c44' before making global git config changes
+Temporarily overriding HOME='/home/runner/work/_temp/82083063-5ab4-4dd8-8f04-5396078c5d4e' before making global git config changes
 Adding repository directory to the temporary git global config as a safe directory
 [command]/usr/bin/git config --global --add safe.directory /home/runner/work/SIKKATU/SIKKATU
 [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
