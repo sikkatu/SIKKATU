@@ -1,6 +1,6 @@
 # SIKKATU — Project Status
 
-Overall estimated progress: 44.3%
+Overall estimated progress: 45.3%
 Current stage: Phase 4
 Development status: Active development
 
@@ -10,7 +10,7 @@ SIKKATU is an open-source engineering software project under active development.
 
 The initial repository infrastructure has been established, and the first technical prototypes have been implemented and tested.
 
-Estimated overall project completion: 44.3%.
+Estimated overall project completion: 45.3%.
 
 This is an indicative estimate of implementation progress against the planned project scope.
 
@@ -22,7 +22,7 @@ This is an indicative estimate of implementation progress against the planned pr
 | 1 | Model and Journal | 100% |
 | 2 | Core Application Foundation | 100% |
 | 3 | Architectural Design | 100% |
-| 4 | Structural Analysis | 63% |
+| 4 | Structural Analysis | 75% |
 | 5 | Reinforcement and Quantities | 0% |
 | 6 | Engineering Analysis and Documentation | 0% |
 | 7 | Editing, Evaluation and v1 Acceptance | 0% |
@@ -165,7 +165,7 @@ Phase 3 is complete.
 
 ## Phase 4 — Structural Analysis
 
-Estimated completion: 63%
+Estimated completion: 75%
 
 Phase 4 contains eight work items: the norms as data behind one interface, the frame and the piles, the loads, the analysis with its saved runs, a second calculation by an independent program, the first whole chain with its measurements, the choice and budget of language models, and the plot from a GeoJSON file with the loads the user adds (a water tank, solar panels). The exchange with other analysis programs has moved to phase 6, beside the report for the engineer.
 
@@ -175,7 +175,7 @@ Phase 4 contains eight work items: the norms as data behind one interface, the f
 | 4.2 | Frame and piles | Completed |
 | 4.3 | Loads and their way to the ground | Completed |
 | 4.4 | The analysis of the house: solver, runs and results | Completed |
-| 4.5 | A second calculation by an independent program | Not started |
+| 4.5 | A second calculation by an independent program | Completed |
 | 4.6 | First chain and measurements | Not started |
 | 4.7 | Choice of models, budget and tracing | Completed |
 | 4.8 | The plot from GeoJSON and loads the user adds | Not started |
@@ -187,6 +187,7 @@ Phase 4 contains eight work items: the norms as data behind one interface, the f
 - The frame from the plan: one operation puts the columns, the beams, the slabs and a foundation on driven piles into the model. Columns stand only where the beams need them, no beam cuts a flight of stairs, the edge of a room two storeys high and the opening of a stair get beams of their own, and under a pitched roof the columns go up to it. The foundation is a raft or separate pile caps, chosen by five rules: the wish of the user, weak ground under the floor, pile caps that would run together, the advice of the site investigation report, the least concrete; the reason is said in plain words, with the concrete of both kinds. All piles of a house have one section, and those by one borehole one length. Five new checks follow every load down to a pile and judge a frame drawn by hand the same way. The 41 houses made from the briefs and the sketches and both samples pass them, and the loads of the columns of the samples add up to the weights of the house. Seven pile groups, 17 choices of a foundation and the frame of a sample agree with a separate calculation; no engineer has signed it yet. Without a report of the ground the frame comes without a foundation, and the dialogue asks for the report. The sizes are preliminary: the analysis comes next.
 - Loads and their way to the ground: one operation gathers every load of the house from the plan, the materials and the norms into five cases: the frame with its foundation; the floors, walls and stairs; the roof; people with their furniture; and work on the roof or snow, whichever asks more. Everything is weighed once, by the body the IFC file draws, and every number of a case says what it is made of and where it comes from. The user names what the walls are built of and how much snow falls; where nobody has said it, the answer asks, and the program tells what the same house would weigh with other walls. Then every ton is followed from slab to beam to column down to its pile, by the levers, as an engineer does by hand to check an analysis; the answer says what each column brings to the foundation, which those who drill the boreholes and drive the piles ask for. A release now has, beside the model, a file of loads for SikkatuCAD to draw: areas, lines and points in the coordinates of the model, named by its elements, each load with the numbers it is made of, with the combinations, what goes through each part and what each pile may carry. The loads of a sample agree with a separate calculation within 0.1 %; in the 43 houses made from the briefs, the sketches and the samples all of the weight comes to the piles, and no pile gets more than nine tenths of what it may carry. No engineer has signed it yet. Loads built before a change of the frame, the walls, the site or the norms are marked stale, and the analysis will not start on them.
 - The analysis of the house: one operation turns the frame, the foundation and the piles into a calculation scheme and solves it under all of the loads. It gives the forces in every beam, column and slab, what comes to each pile, how far the piles settle, how far floors and beams sag and how far they may. The solver is Sikkatu's own, written for houses: it needs no other program, takes a second or two for a house and gives the same numbers to the last digit on every machine. Until the reinforcement is known, cracked concrete is as soft as the Russian code for monolithic buildings says, and a cracked beam keeps a tenth of its stiffness in torsion; people and furniture stand where they do the most harm. Eleven problems with answers known by hand agree with the theory; the numbers of both sample houses, one on pile caps and one on a raft, agree with a separate calculation within 1 %, the twist of their beams within 5 %. In the 43 houses made from the briefs, the sketches and the samples all of the weight comes to the piles, no pile carries more than nine tenths of what it may, and no floor or beam sags half as far as it may. A new check says when an analysis is out of date, when the piles do not give back the loads, when a pile carries too much or is pulled up, and when a floor sags too far. The dialogue offers the analysis and gives its numbers in plain words. The strength of the beams, columns and slabs themselves is not checked yet: it comes with the reinforcement in phase 5. No engineer has signed the analysis yet.
+- A second calculation by an independent program: where suanPan, an open program for the analysis of structures, is at hand (it runs on Linux, so in Operit too, and one script installs it), every house is calculated twice, by Sikkatu and by suanPan, and Sikkatu says whether the two agree. suanPan gets the house as a model of its own, with other kinds of beams and plates and with the loads brought to the joints in another way, so a mistake in either program would show. What every pile carries, how far each part goes down, the forces in every beam and column at their ends and where they bend the most, and the largest moments of every slab are held against each other; a difference larger than two such programs may have is an error said in plain words. The second calculation only watches: the numbers of a house come from the first one and are the same on a machine without suanPan, and when suanPan is not there, hangs or stops on an error, the first calculation stands and the user hears why there is no second. By the formulas of its elements, written again apart from both programs, the two are at most 0.1 % apart for the piles of 43 houses, 0.3 % for how far things go down, 1.1 % for the bending of beams and columns and 8 % for that of slabs. CI installs suanPan as a user does and calculates twelve houses with both programs on x86_64 and on ARM64; it is red when they do not agree. The file of loads for SikkatuCAD now names every combination in words of the user's language and says by the axes and the storey where each load and each part of the frame is.
 - Models, budget and tracing: each kind of work of the language model (reading the user's words and documents, reading pages from pictures, the replies of the dialogue, connected text) can have a model of its own, with its temperature and its token limit, in one file the program reads again at every request. The user can say how many tokens a project may spend. Everything the model charges for is counted, its cache and its thinking included, from the answers the project keeps, so the sum is right after a crash and with several programs at work. Once the limit is spent nothing more goes to the network: answers on record still serve, work without the model goes on, and the dialogue leaves the plan in its best state, says what was spent, and goes on from the same words as soon as the limit is raised. No answer that was paid for is lost: a reading of a long report that was killed halfway goes on from where it stopped. A trace keeps what the program did in a session and how long it took: operations, checks, requests to the model, what the gates stopped; no words of the user are in it, and it may be deleted at any time. `sikkatu trace summary` adds it up in the language of the project: where the time and the tokens went, and what was begun and never finished, so a program that hangs shows what it hangs on.
 
 Phase 4 is not yet complete.
