@@ -208,7 +208,7 @@ Phase 6 contains eleven work items: the modes of vibration, wind and earthquake,
 | 6.5 | Drawings: frame and reinforcement | Not started |
 | 6.6 | Calculation report | Not started |
 | 6.7 | HTTP server | Completed |
-| 6.8 | MCP server | Not started |
+| 6.8 | MCP server | Completed |
 | 6.9 | Connection to Operit | Not started |
 | 6.10 | Exchange with SikkatuCAD | Not started |
 | 6.11 | Exchange with other analysis programs (optional) | Not started |
@@ -216,6 +216,7 @@ Phase 6 contains eleven work items: the modes of vibration, wind and earthquake,
 ### Verified Results
 
 - HTTP server: programs of the same device, the assistant in Operit first of all, can work with a project without the terminal. `sikkatu serve` answers this device alone, and only a program that has its token (`sikkatu token new` makes one and prints it nowhere); a page opened in a browser is refused. A call goes through the same entrance, gates and journal as a command, and its reply is the same byte for byte; the caller is always the agent, so what cannot be undone still waits for the person. A long operation keeps no program waiting: it runs by itself, the program asks how it stands or asks it to stop, and when the connection breaks nothing is lost. The changes are made one after another, so the server needs little memory however many calls come at once. A call sent again under the same number is not made twice, and one made with an old picture of the project in mind is refused when the model has changed since. A sketch or a report is sent ahead and gets into the project only with the operation that reads it; the files of a release are given out with their checksums. The server also gives out the rules an agent works by.
+- MCP server: any program with a language model that can connect servers of the Model Context Protocol, an assistant in a chat or an editor of code, can design a house with Sikkatu. It finds the operations as its tools, the state of a project as something to read, and the rules of work as prompts and skills. The program starts `sikkatu mcp` by itself or asks the server that is running already. Programs with the revision of the protocol of 2026-07-28 and with those before it are answered the same; the server was checked with the official test suite of the protocol and with its official clients in three languages of programming, the one inside Operit among them. A tool goes through the same entrance, gates and journal as a command, and its reply is the same byte for byte; whether it changes a project, and what has to be right for that, it says beforehand. A tool answers within 45 seconds, since many programs wait no longer than a minute: what takes more time goes on as a job, and the program asks how it ended. The job is not lost even when the program stops the server and starts another one.
 
 Phase 6 is not yet complete.
 
