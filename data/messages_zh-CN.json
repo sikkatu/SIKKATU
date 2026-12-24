@@ -276,6 +276,10 @@
       "message": "第二次计算没有完成：{detail}。",
       "hint": "第一次计算仍然有效。再运行一次 solve.run；仍不行就重新安装 suanPan（tools/suanpan-fetch.sh）。"
     },
+    "hand-count-differs": {
+      "message": "计算结果与按面积的简单估算相差很大：{detail}。",
+      "hint": "当框架的某一部分比相邻部分刚得多时会这样。施工前请工程师查看这个位置。"
+    },
     "load-path-broken": {
       "message": "构件 {ids} 没有一直传到桩的支承链。",
       "hint": "在构件下方增加支承。"
@@ -856,7 +860,7 @@
     "geology.read": "用语言模型读取 inputs/ 中的岩土勘察报告 PDF（file 或 blob）两次：页面顺序不同、请求措辞不同，扫描页作为图像（vision 类）。把录入草稿写入 inputs/geology.draft.json（sikkatu-geology/3 格式），并返回草稿和差异清单：读取结果不同之处、报告中的计算和文字错误、按规则取的值。项目模型不变；在用户答复后由 geology.import 采用草稿。",
     "geology.import": "把钻孔文件（sikkatu-geology/3 或 /2 格式：钻孔柱状图、试验室数据、地层和工程地质单元、静力触探、桩的表格和参数、地基承载力、报告建议）录入 geology 模块；钻孔位置为 x_mm 和 y_mm、从地块点起算的 UTM，或围绕 place 中的钻孔。错误（geology-*）不写入任何内容；已采用的草稿 inputs/geology.draft.json 会被删除（其字节作为日志行的 blob 保留）。",
     "verify.all": "全部检查或某一范围（scope）：哪些通过、哪些跳过及原因、检查发现的问题、未检查的内容；有错误时 exit 1。",
-    "export.all": "输出成果到 out/：目前为模型的 IFC（only=ifc）；生成荷载后还有 model.loads.json：荷载及其传到桩的路径，供 SikkatuCAD 绘制。模型有错误时不启动；文件会读回并与模型比对，SikkatuCAD 内核（cadtool 或 cad-lib，inputs/local/tools.json）生成每个元素；回答为 manifest.json。"
+    "export.all": "输出成果到 out/：模型的 IFC（only=ifc）；生成荷载后有 model.loads.json：荷载及其传到桩的路径；房屋计算后有 model.results.json：挠度、内力和桩的荷载。由 SikkatuCAD 绘制。回答中的 left_out 说明哪个文件没有输出及原因：计算过期时先运行 solve.run。模型有错误时不启动；文件会读回并与模型比对，SikkatuCAD 内核（cadtool 或 cad-lib，inputs/local/tools.json）生成每个元素；回答为 manifest.json。"
   },
   "cli": {
     "usage": "调用方法：\n  sikkatu call 操作 [--project 目录] [--args JSON|@文件|-] [--reason 文本] [--llm live|off|replay:文件] [--dry-run] [--json] [--as-agent]\n  sikkatu 组 动作 [--字段名 值 ...] [同样的选项]\n  sikkatu 组 动作 --help\n  sikkatu chat [--project 目录] [--llm live|replay:文件] [--input 文件] [--session 名称]\n  sikkatu trace summary [--project 目录] [--session 名称]\n  sikkatu serve [--http 127.0.0.1:端口] --token-file 文件 --projects-dir 目录 [--llm live|off|replay:文件]\n  sikkatu token new 文件\n\n以“@”开头的值从文件读取；“@@”表示字面的“@”。项目：--project；否则为含有 project.json 的当前目录；否则为变量 SIKKATU_PROJECT。如果 stdout 不是终端或给出了 --json，回答以一行 JSON 输出。\n\n操作：",

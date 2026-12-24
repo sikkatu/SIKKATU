@@ -14,6 +14,7 @@ use schemars::{json_schema, JsonSchema, Schema, SchemaGenerator};
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{json, Map, Value};
 use sikkatu_model::loads_file::{ModelFile, MODEL_LOADS};
+use sikkatu_model::results_file::MODEL_RESULTS;
 use sikkatu_model::{
     from_json_str, split_id, validate, Code, Issue, LoadCase, LoadWhat, LvlId, Project, Severity,
     Title, PREFIXES,
@@ -955,7 +956,10 @@ pub fn rules_error(op: &str, model: &Project, e: Option<Vec<Issue>>) -> CallErro
 /// replaces `out/`. The answer is the manifest. The model is not changed.
 ///
 /// With loads in the model (`loads.build`, PR 4.3) `model.loads.json` goes beside
-/// `model.ifc`: the loads and their way to the ground for a program that draws them.
+/// `model.ifc`: the loads and their way to the ground for a program that draws them. With an
+/// analysis of the house as it stands (`solve.run`) so does `model.results.json` (PR 4.6):
+/// how it bends and sags and what its piles carry. An analysis of an older house, and one
+/// that cannot be believed, gives no file: `left_out` says why.
 fn export_all(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
     let a: ExportArgs = typed(args)?;
     let options = sikkatu_ifc::IfcOptions {
@@ -987,7 +991,7 @@ fn export_all(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, C
     // The loads beside the model, for a program that draws them.
     let uuid = model.meta.uuid.as_str();
     let name = |id: &str| sikkatu_ifc::guid(uuid, &[id]);
-    if let Some(loads) = sikkatu_struct::loads_file(model, of, &name) {
+    if let Some(loads) = sikkatu_struct::loads_file(model, of.clone(), &name) {
         counts["loads"] = json!({"loads": loads.loads.len(), "passes": loads.passes.len()});
         files.push(crate::release::ReleaseFile {
             path: MODEL_LOADS,
@@ -995,16 +999,45 @@ fn export_all(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, C
             bytes: loads.to_text().map_err(internal)?.into_bytes(),
         });
     }
+    let mut left_out = Vec::new();
+    let mut solver = Value::Null;
+    let mut run_id = Value::Null;
+    let mut analysis = None;
+    match crate::solve::released(model, ctx.root, of, &name)? {
+        crate::solve::Released::None => {}
+        crate::solve::Released::LeftOut(issue) => left_out.push(json!({
+            "path": MODEL_RESULTS,
+            "code": issue.code,
+            "message": issue.message,
+        })),
+        crate::solve::Released::File(r) => {
+            counts["results"] = json!({
+                "bars": r.file.bars.len(),
+                "slabs": r.file.slabs.len(),
+                "piles": r.file.piles.len(),
+            });
+            files.push(crate::release::ReleaseFile {
+                path: MODEL_RESULTS,
+                phase: 4,
+                bytes: r.file.to_text().map_err(internal)?.into_bytes(),
+            });
+            run_id = r.file.run.into();
+            solver = r.solver;
+            analysis = Some(r.analysis);
+        }
+    }
     let staged = if ctx.touches_files() {
         Some(crate::release::stage(ctx.root, &files).map_err(internal)?)
     } else {
         None
     };
-    // Nothing of a release is made from the analysis yet, so it is not judged by it.
+    // What the analysis finds wrong is counted in the manifest and shown in its file; it does
+    // not keep the model back.
     let beside = Beside {
         release: staged.as_deref(),
         cad: cad.as_deref(),
-        ..Beside::default()
+        results: analysis.as_ref().map(|a| &a.results),
+        second: analysis.as_ref().and_then(|a| a.second.as_ref()),
     };
     let report = match checked("export.all", model, None, beside, ctx) {
         Ok(r) => r,
@@ -1041,6 +1074,9 @@ fn export_all(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, C
         files: &files,
         counts,
         options: json!({"rebar": a.rebar}),
+        run_id,
+        solver,
+        left_out,
     });
     if staged.is_some() {
         crate::release::swap_in(ctx.root, &manifest).map_err(internal)?;

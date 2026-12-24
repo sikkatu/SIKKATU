@@ -1,7 +1,7 @@
 # The analysis of the samples
 
-Who: written with sikkatu in PR 4.4; no engineer has signed the numbers yet
-Date: 2026-12-23, the answers of suanPan 2026-12-24
+Who: written with sikkatu in PR 4.4 and PR 4.6; no engineer has signed the numbers yet
+Date: 2026-12-24
 Source: the houses `tests/fixtures/house-a` and `tests/fixtures/house-b` with the loads `loads.build` gives them; the stiffness, the combinations and the limits of sags of the norm package `sp-ru` (`data/norms/sp-ru/analysis.json`, `loads.json`).
 
 ## Files
@@ -13,14 +13,22 @@ Source: the houses `tests/fixtures/house-a` and `tests/fixtures/house-b` with th
 - `<sample>.expected.json`: the same numbers from a separate calculation. The test
   `the_samples_agree_with_a_separate_calculation` of `sikkatu-solve` holds the first to the
   second: within 1 % of the largest number of a kind, the twist of beams within 5 %.
-
+- `house-a.model.results.json`: the file a program draws the results from (`export.all`, PR
+  4.6), an example for whoever writes such a program; its schema is
+  `schema/model-results.schema.json`. Written and compared by `solve-golden` as well.
+- `houses.tsv`: twelve houses taken the whole way, from the words of the client to what their
+  piles carry, by `cargo xtask chain` (PR 4.6): the run, the first of the SHA-256 of the file
+  for a drawing program, the weight, the piles, the settlement and the sags beside their limits,
+  what the columns and the groups of piles carry for one ton counted by the lever, and how far
+  the numbers go on a mesh twice as fine. The same on every machine; `--update` writes it.
 - `house-a.suanpan.txt`: what suanPan answers about `house-a` (PR 4.5), the name of each of its
   files and its row; the tests read it where suanPan is not at hand
-  (`tests/stub/suanpan-answers`). `cargo xtask second-check --record` writes it. This one was not
-  written by suanPan yet but by a program with the formulas of its elements (`EB31OS`, `SGCMS`,
-  `B31`, `Joint`), in Python, apart from both. In CI suanPan itself calculates `house-a` and
-  eleven more houses beside sikkatu (`.github/workflows/suanpan.yml`, job `second`; its reports are
-  on the branch `ci-evidence`).
+  (`tests/stub/suanpan-answers`). It is from the build of `third_party/suanpan.rev` on x86_64 in
+  the run 51524025862 of `.github/workflows/suanpan.yml` (branch `ci-evidence`,
+  `suanpan/main/files/suanpan-report-second-amd64/house-a.answers.txt`); the build for ARM64
+  answers the same to 6e-6 of each number. `cargo xtask second-check --record` writes the file
+  anew. In every run of that workflow suanPan calculates `house-a` and eleven more houses beside
+  sikkatu.
 
 `house-a` stands on separate pile caps with grade beams, `house-b` on a raft.
 
@@ -35,6 +43,10 @@ SuperLU. The plate is the rectangle of twelve powers, the bar that of Euler and 
 sikkatu, so the two may differ only by an error in one of them. They differ in how a corner of a
 slab is kept from spinning about the vertical: a small stiffness nobody but the twist of the
 beams feels.
+
+The largest forces of a part are read between the faces of what holds it, and those of a slab
+beside the beams, columns and piles, not over them (PR 4.6); the separate program finds the
+faces and reads the forces there by code of its own as well.
 
 Whether these bars and plates are right for such a house was asked of others: a scheme of a
 two-storey house of 6800 unknowns gave the same settlements in OpenSees (shells of another kind)

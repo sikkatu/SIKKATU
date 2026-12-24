@@ -1,9 +1,9 @@
 {
   "format": "sikkatu-results",
   "version": 1,
-  "solver": 1,
+  "solver": 2,
   "scheme_hash": "1e7a6e4f0f3b86d9cdf30b58b00f3667fb60117ba6e31cbb61e9d44eea8a354d",
-  "forces_sha256": "8996726bc48aee0ee4c8e7a58ee42cc8282bbcc583d365bb8b78a09baeb97f25",
+  "forces_sha256": "ea84d6308c6b1c7c7bc46ebd0cb67d51ed3321e6833a412ec925f22660798aab",
   "scheme": {
     "joints": 1216,
     "bars": 619,
@@ -14,27 +14,32 @@
     {
       "case": "lc-1",
       "loads_kn": 758.61,
-      "piles_kn": 758.61
+      "piles_kn": 758.61,
+      "apart_mm": 0
     },
     {
       "case": "lc-2",
       "loads_kn": 394.6,
-      "piles_kn": 394.6
+      "piles_kn": 394.6,
+      "apart_mm": 0
     },
     {
       "case": "lc-3",
       "loads_kn": 66.1,
-      "piles_kn": 66.1
+      "piles_kn": 66.1,
+      "apart_mm": 0
     },
     {
       "case": "lc-4",
       "loads_kn": 107.97,
-      "piles_kn": 107.97
+      "piles_kn": 107.97,
+      "apart_mm": 0
     },
     {
       "case": "lc-5",
       "loads_kn": 63.5,
-      "piles_kn": 63.5
+      "piles_kn": 63.5,
+      "apart_mm": 0
     }
   ],
   "summary": {
@@ -59,13 +64,21 @@
       "id": "slb-2",
       "mm": 1.7,
       "span_mm": 3600,
-      "limit_mm": 22
+      "limit_mm": 22,
+      "at": [
+        7664,
+        5200
+      ]
     },
     "beam": {
       "id": "bem-14",
       "mm": 2,
       "span_mm": 3600,
-      "limit_mm": 22
+      "limit_mm": 22,
+      "at": [
+        9600,
+        5800
+      ]
     }
   },
   "piles": [
@@ -336,32 +349,32 @@
       "id": "col-1",
       "foot_kn": 77.33,
       "press_kn": 91.78,
-      "along_x_knm": 6.78,
-      "along_y_knm": 7.93,
+      "along_x_knm": 6.03,
+      "along_y_knm": 6.65,
       "shear_kn": 4.56
     },
     {
       "id": "col-2",
       "foot_kn": 102.16,
       "press_kn": 121.36,
-      "along_x_knm": 4.12,
-      "along_y_knm": 10.25,
+      "along_x_knm": 3.68,
+      "along_y_knm": 9.71,
       "shear_kn": 4.54
     },
     {
       "id": "col-3",
       "foot_kn": 104.43,
       "press_kn": 124.32,
-      "along_x_knm": 3.95,
-      "along_y_knm": 10.51,
+      "along_x_knm": 3.73,
+      "along_y_knm": 9.56,
       "shear_kn": 4.9
     },
     {
       "id": "col-4",
       "foot_kn": 72.48,
       "press_kn": 85.96,
-      "along_x_knm": 5.74,
-      "along_y_knm": 6.81,
+      "along_x_knm": 5.61,
+      "along_y_knm": 5.8,
       "shear_kn": 3.65
     },
     {
@@ -369,7 +382,7 @@
       "foot_kn": 95.53,
       "press_kn": 113.61,
       "along_x_knm": 8.36,
-      "along_y_knm": 1.83,
+      "along_y_knm": 1.54,
       "shear_kn": 4.62
     },
     {
@@ -385,7 +398,7 @@
       "foot_kn": 149.14,
       "press_kn": 177.52,
       "along_x_knm": 3.59,
-      "along_y_knm": 3.65,
+      "along_y_knm": 3.3,
       "shear_kn": 2.21
     },
     {
@@ -393,31 +406,31 @@
       "foot_kn": 107.56,
       "press_kn": 128.36,
       "along_x_knm": 8.7,
-      "along_y_knm": 1.61,
+      "along_y_knm": 1.39,
       "shear_kn": 4.91
     },
     {
       "id": "col-9",
       "foot_kn": 79.11,
       "press_kn": 94.3,
-      "along_x_knm": 7.15,
-      "along_y_knm": 8.54,
+      "along_x_knm": 6.98,
+      "along_y_knm": 7.31,
       "shear_kn": 4.95
     },
     {
       "id": "col-10",
       "foot_kn": 110.71,
       "press_kn": 133.35,
-      "along_x_knm": 10.68,
-      "along_y_knm": 8.29,
+      "along_x_knm": 9.76,
+      "along_y_knm": 7.82,
       "shear_kn": 4.59
     },
     {
       "id": "col-11",
       "foot_kn": 117.43,
       "press_kn": 141.4,
-      "along_x_knm": 10.75,
-      "along_y_knm": 8.47,
+      "along_x_knm": 9.86,
+      "along_y_knm": 7.95,
       "shear_kn": 4.47
     },
     {
@@ -425,7 +438,7 @@
       "foot_kn": 74.38,
       "press_kn": 88.83,
       "along_x_knm": 7,
-      "along_y_knm": 7.58,
+      "along_y_knm": 6.36,
       "shear_kn": 4.22
     }
   ],
@@ -435,8 +448,8 @@
       "length_mm": 3600,
       "bottom_knm": 4.91,
       "top_knm": [
-        9.16,
-        4.3
+        7.22,
+        2.76
       ],
       "shear_kn": 12.94,
       "twist_knm": 0.16
@@ -446,8 +459,8 @@
       "length_mm": 3600,
       "bottom_knm": 4.95,
       "top_knm": [
-        3.61,
-        9.98
+        2.14,
+        7.98
       ],
       "shear_kn": 13.35,
       "twist_knm": 0.16
@@ -457,8 +470,8 @@
       "length_mm": 3600,
       "bottom_knm": 2.6,
       "top_knm": [
-        5.15,
-        7.37
+        3.97,
+        6.01
       ],
       "shear_kn": 9.08,
       "twist_knm": 0.07
@@ -468,8 +481,8 @@
       "length_mm": 3600,
       "bottom_knm": 3.34,
       "top_knm": [
-        6.76,
-        5.05
+        5.38,
+        3.81
       ],
       "shear_kn": 9.17,
       "twist_knm": 0.32
@@ -479,8 +492,8 @@
       "length_mm": 3600,
       "bottom_knm": 3.05,
       "top_knm": [
-        4.44,
-        7.04
+        3.28,
+        5.66
       ],
       "shear_kn": 9.17,
       "twist_knm": 0.05
@@ -490,8 +503,8 @@
       "length_mm": 3600,
       "bottom_knm": 3.07,
       "top_knm": [
-        6.98,
-        5.18
+        5.63,
+        3.95
       ],
       "shear_kn": 9.01,
       "twist_knm": 0.31
@@ -501,8 +514,8 @@
       "length_mm": 3600,
       "bottom_knm": 4.22,
       "top_knm": [
-        6.43,
-        7.48
+        4.76,
+        5.73
       ],
       "shear_kn": 11.73,
       "twist_knm": 0.05
@@ -512,8 +525,8 @@
       "length_mm": 3600,
       "bottom_knm": 4.56,
       "top_knm": [
-        7.42,
-        7.19
+        5.62,
+        5.42
       ],
       "shear_kn": 11.97,
       "twist_knm": 0.02
@@ -523,8 +536,8 @@
       "length_mm": 3000,
       "bottom_knm": 3.57,
       "top_knm": [
-        7.86,
-        2.56
+        6.13,
+        1.39
       ],
       "shear_kn": 11.5,
       "twist_knm": 0.18
@@ -534,8 +547,8 @@
       "length_mm": 3600,
       "bottom_knm": 4.41,
       "top_knm": [
-        6.59,
-        7.03
+        4.9,
+        5.3
       ],
       "shear_kn": 11.58,
       "twist_knm": 0.06
@@ -545,8 +558,8 @@
       "length_mm": 3000,
       "bottom_knm": 3.07,
       "top_knm": [
-        3.99,
-        6.37
+        2.69,
+        4.81
       ],
       "shear_kn": 10.4,
       "twist_knm": 0.08
@@ -556,8 +569,8 @@
       "length_mm": 3000,
       "bottom_knm": 1.34,
       "top_knm": [
-        3.46,
-        2.97
+        2.77,
+        2.36
       ],
       "shear_kn": 4.64,
       "twist_knm": 0.07
@@ -567,8 +580,8 @@
       "length_mm": 3600,
       "bottom_knm": 1.87,
       "top_knm": [
-        3.59,
-        3.86
+        2.85,
+        3.1
       ],
       "shear_kn": 5.1,
       "twist_knm": 0.04
@@ -578,8 +591,8 @@
       "length_mm": 3000,
       "bottom_knm": 2.77,
       "top_knm": [
-        3.45,
-        5.12
+        2.44,
+        3.91
       ],
       "shear_kn": 8.05,
       "twist_knm": 0.03
@@ -589,8 +602,8 @@
       "length_mm": 3000,
       "bottom_knm": 1.79,
       "top_knm": [
-        8.2,
-        7.27
+        6.63,
+        5.8
       ],
       "shear_kn": 10.69,
       "twist_knm": 0.18
@@ -600,8 +613,8 @@
       "length_mm": 3600,
       "bottom_knm": 20.53,
       "top_knm": [
-        20.94,
-        23.31
+        15.79,
+        17.96
       ],
       "shear_kn": 35.71,
       "twist_knm": 0.03
@@ -611,8 +624,8 @@
       "length_mm": 3000,
       "bottom_knm": 1.29,
       "top_knm": [
-        10.5,
-        5.75
+        8.77,
+        4.48
       ],
       "shear_kn": 11.56,
       "twist_knm": 0.12
@@ -622,15 +635,19 @@
       "length_mm": 3000,
       "bottom_knm": 4.2,
       "top_knm": [
-        9.85,
-        5.37
+        7.3,
+        3.87
       ],
       "shear_kn": 17,
       "twist_knm": 1.48,
       "sag": {
         "mm": 0.6,
         "span_mm": 3000,
-        "limit_mm": 20
+        "limit_mm": 20,
+        "at": [
+          4500,
+          4000
+        ]
       }
     },
     {
@@ -638,15 +655,19 @@
       "length_mm": 3600,
       "bottom_knm": 5.89,
       "top_knm": [
-        10.28,
-        10.58
+        7.98,
+        8.25
       ],
-      "shear_kn": 15.6,
-      "twist_knm": 1.21,
+      "shear_kn": 15.55,
+      "twist_knm": 1.19,
       "sag": {
         "mm": 1.3,
         "span_mm": 3600,
-        "limit_mm": 22
+        "limit_mm": 22,
+        "at": [
+          7664,
+          4000
+        ]
       }
     },
     {
@@ -654,15 +675,19 @@
       "length_mm": 3000,
       "bottom_knm": 4.19,
       "top_knm": [
-        5.92,
-        9.11
+        4.35,
+        6.65
       ],
       "shear_kn": 16.4,
       "twist_knm": 1.35,
       "sag": {
         "mm": 0.6,
         "span_mm": 3000,
-        "limit_mm": 20
+        "limit_mm": 20,
+        "at": [
+          11100,
+          4000
+        ]
       }
     },
     {
@@ -670,31 +695,39 @@
       "length_mm": 3000,
       "bottom_knm": 6.87,
       "top_knm": [
-        12.16,
-        13.2
+        7.92,
+        9.54
       ],
       "shear_kn": 28.3,
       "twist_knm": 0.23,
       "sag": {
         "mm": 1,
         "span_mm": 3000,
-        "limit_mm": 20
+        "limit_mm": 20,
+        "at": [
+          4500,
+          7600
+        ]
       }
     },
     {
       "id": "bem-5",
       "length_mm": 3600,
-      "bottom_knm": 8.19,
+      "bottom_knm": 8.18,
       "top_knm": [
-        15.75,
-        14.7
+        11.67,
+        11.05
       ],
-      "shear_kn": 27.34,
+      "shear_kn": 27.15,
       "twist_knm": 0.48,
       "sag": {
         "mm": 1.6,
         "span_mm": 3600,
-        "limit_mm": 22
+        "limit_mm": 22,
+        "at": [
+          7664,
+          7600
+        ]
       }
     },
     {
@@ -702,15 +735,19 @@
       "length_mm": 3000,
       "bottom_knm": 7.11,
       "top_knm": [
-        12.47,
-        13.91
+        8.85,
+        9.25
       ],
       "shear_kn": 31.06,
       "twist_knm": 0.27,
       "sag": {
         "mm": 1.1,
         "span_mm": 3000,
-        "limit_mm": 20
+        "limit_mm": 20,
+        "at": [
+          11100,
+          7600
+        ]
       }
     },
     {
@@ -718,15 +755,19 @@
       "length_mm": 3000,
       "bottom_knm": 4.73,
       "top_knm": [
-        11.8,
-        3.85
+        8.93,
+        2.42
       ],
       "shear_kn": 19.15,
       "twist_knm": 1.54,
       "sag": {
         "mm": 0.7,
         "span_mm": 3000,
-        "limit_mm": 20
+        "limit_mm": 20,
+        "at": [
+          4500,
+          11200
+        ]
       }
     },
     {
@@ -734,15 +775,19 @@
       "length_mm": 3600,
       "bottom_knm": 3.28,
       "top_knm": [
-        6.54,
-        7.71
+        5.03,
+        6.12
       ],
-      "shear_kn": 10.61,
-      "twist_knm": 0.67,
+      "shear_kn": 10.57,
+      "twist_knm": 0.66,
       "sag": {
         "mm": 0.7,
         "span_mm": 3600,
-        "limit_mm": 22
+        "limit_mm": 22,
+        "at": [
+          7664,
+          11200
+        ]
       }
     },
     {
@@ -750,15 +795,19 @@
       "length_mm": 3000,
       "bottom_knm": 5.05,
       "top_knm": [
-        5.52,
-        11.03
+        3.82,
+        8.17
       ],
       "shear_kn": 19.04,
       "twist_knm": 1.44,
       "sag": {
         "mm": 0.8,
         "span_mm": 3000,
-        "limit_mm": 20
+        "limit_mm": 20,
+        "at": [
+          11100,
+          11200
+        ]
       }
     },
     {
@@ -766,15 +815,19 @@
       "length_mm": 3600,
       "bottom_knm": 6.06,
       "top_knm": [
-        12.26,
-        9.22
+        9.23,
+        7.05
       ],
       "shear_kn": 20.21,
       "twist_knm": 1.39,
       "sag": {
         "mm": 1.4,
         "span_mm": 3600,
-        "limit_mm": 22
+        "limit_mm": 22,
+        "at": [
+          3000,
+          5800
+        ]
       }
     },
     {
@@ -782,15 +835,19 @@
       "length_mm": 3600,
       "bottom_knm": 6.09,
       "top_knm": [
-        8.77,
-        12.88
+        6.67,
+        9.64
       ],
-      "shear_kn": 22.26,
-      "twist_knm": 1.85,
+      "shear_kn": 20.25,
+      "twist_knm": 1.41,
       "sag": {
         "mm": 1.4,
         "span_mm": 3600,
-        "limit_mm": 22
+        "limit_mm": 22,
+        "at": [
+          3000,
+          9360
+        ]
       }
     },
     {
@@ -798,15 +855,19 @@
       "length_mm": 3600,
       "bottom_knm": 9.11,
       "top_knm": [
-        16.28,
-        17.5
+        11.13,
+        13.23
       ],
       "shear_kn": 34.42,
       "twist_knm": 0.44,
       "sag": {
         "mm": 2,
         "span_mm": 3600,
-        "limit_mm": 22
+        "limit_mm": 22,
+        "at": [
+          6000,
+          5800
+        ]
       }
     },
     {
@@ -814,15 +875,19 @@
       "length_mm": 3600,
       "bottom_knm": 7.42,
       "top_knm": [
-        15.79,
-        13.43
+        12,
+        8.85
       ],
-      "shear_kn": 33.49,
-      "twist_knm": 0.28,
+      "shear_kn": 26.14,
+      "twist_knm": 0.27,
       "sag": {
         "mm": 1.6,
         "span_mm": 3600,
-        "limit_mm": 22
+        "limit_mm": 22,
+        "at": [
+          6000,
+          9360
+        ]
       }
     },
     {
@@ -830,15 +895,19 @@
       "length_mm": 3600,
       "bottom_knm": 9.1,
       "top_knm": [
-        16.39,
-        17.5
+        11.21,
+        13.23
       ],
       "shear_kn": 34.63,
       "twist_knm": 0.45,
       "sag": {
         "mm": 2,
         "span_mm": 3600,
-        "limit_mm": 22
+        "limit_mm": 22,
+        "at": [
+          9600,
+          5800
+        ]
       }
     },
     {
@@ -846,15 +915,19 @@
       "length_mm": 3600,
       "bottom_knm": 7.43,
       "top_knm": [
-        15.16,
-        13.69
+        11.6,
+        8.99
       ],
-      "shear_kn": 34.35,
-      "twist_knm": 0.36,
+      "shear_kn": 26.82,
+      "twist_knm": 0.35,
       "sag": {
         "mm": 1.6,
         "span_mm": 3600,
-        "limit_mm": 22
+        "limit_mm": 22,
+        "at": [
+          9600,
+          9360
+        ]
       }
     },
     {
@@ -862,15 +935,19 @@
       "length_mm": 3600,
       "bottom_knm": 5.98,
       "top_knm": [
-        10.6,
-        10.45
+        7.79,
+        8.23
       ],
       "shear_kn": 18.88,
       "twist_knm": 1.29,
       "sag": {
         "mm": 1.3,
         "span_mm": 3600,
-        "limit_mm": 22
+        "limit_mm": 22,
+        "at": [
+          12600,
+          5800
+        ]
       }
     },
     {
@@ -878,15 +955,19 @@
       "length_mm": 3600,
       "bottom_knm": 6.45,
       "top_knm": [
-        10.82,
-        11.62
+        8.48,
+        8.47
       ],
-      "shear_kn": 21.66,
-      "twist_knm": 1.74,
+      "shear_kn": 19.79,
+      "twist_knm": 1.34,
       "sag": {
         "mm": 1.4,
         "span_mm": 3600,
-        "limit_mm": 22
+        "limit_mm": 22,
+        "at": [
+          12600,
+          9360
+        ]
       }
     },
     {
@@ -894,15 +975,19 @@
       "length_mm": 3000,
       "bottom_knm": 2.57,
       "top_knm": [
-        6.07,
-        3.56
+        4.61,
+        2.35
       ],
-      "shear_kn": 10.11,
+      "shear_kn": 9.43,
       "twist_knm": 0.04,
       "sag": {
         "mm": 0.3,
         "span_mm": 3000,
-        "limit_mm": 20
+        "limit_mm": 20,
+        "at": [
+          4800,
+          4000
+        ]
       }
     },
     {
@@ -910,15 +995,19 @@
       "length_mm": 3600,
       "bottom_knm": 3.68,
       "top_knm": [
-        6.42,
-        6.8
+        4.84,
+        5.18
       ],
-      "shear_kn": 11.13,
+      "shear_kn": 10.45,
       "twist_knm": 0.02,
       "sag": {
         "mm": 0.7,
         "span_mm": 3600,
-        "limit_mm": 22
+        "limit_mm": 22,
+        "at": [
+          7800,
+          4000
+        ]
       }
     },
     {
@@ -926,15 +1015,19 @@
       "length_mm": 3000,
       "bottom_knm": 2.52,
       "top_knm": [
-        3.95,
-        5.62
+        2.71,
+        4.21
       ],
-      "shear_kn": 9.79,
+      "shear_kn": 9.11,
       "twist_knm": 0.03,
       "sag": {
         "mm": 0.3,
         "span_mm": 3000,
-        "limit_mm": 20
+        "limit_mm": 20,
+        "at": [
+          11100,
+          4000
+        ]
       }
     },
     {
@@ -942,15 +1035,19 @@
       "length_mm": 3000,
       "bottom_knm": 3.25,
       "top_knm": [
-        6.01,
-        7.03
+        4.29,
+        5.22
       ],
-      "shear_kn": 12.59,
+      "shear_kn": 11.61,
       "twist_knm": 0.02,
       "sag": {
         "mm": 0.4,
         "span_mm": 3000,
-        "limit_mm": 20
+        "limit_mm": 20,
+        "at": [
+          4500,
+          7600
+        ]
       }
     },
     {
@@ -958,15 +1055,19 @@
       "length_mm": 3600,
       "bottom_knm": 4.76,
       "top_knm": [
-        8.91,
-        8.83
+        6.79,
+        6.72
       ],
-      "shear_kn": 14.63,
+      "shear_kn": 13.65,
       "twist_knm": 0,
       "sag": {
         "mm": 0.9,
         "span_mm": 3600,
-        "limit_mm": 22
+        "limit_mm": 22,
+        "at": [
+          7800,
+          7600
+        ]
       }
     },
     {
@@ -974,15 +1075,19 @@
       "length_mm": 3000,
       "bottom_knm": 3.23,
       "top_knm": [
-        6.45,
-        6.6
+        4.7,
+        4.82
       ],
-      "shear_kn": 12.34,
+      "shear_kn": 11.36,
       "twist_knm": 0.02,
       "sag": {
         "mm": 0.4,
         "span_mm": 3000,
-        "limit_mm": 20
+        "limit_mm": 20,
+        "at": [
+          11100,
+          7600
+        ]
       }
     },
     {
@@ -990,15 +1095,19 @@
       "length_mm": 3000,
       "bottom_knm": 2.61,
       "top_knm": [
-        6.95,
-        3.07
+        5.41,
+        1.91
       ],
-      "shear_kn": 10.62,
+      "shear_kn": 9.94,
       "twist_knm": 0.05,
       "sag": {
         "mm": 0.3,
         "span_mm": 3000,
-        "limit_mm": 20
+        "limit_mm": 20,
+        "at": [
+          4800,
+          11200
+        ]
       }
     },
     {
@@ -1006,15 +1115,19 @@
       "length_mm": 3600,
       "bottom_knm": 3.95,
       "top_knm": [
-        5.87,
-        6.95
+        4.31,
+        5.3
       ],
-      "shear_kn": 11.33,
+      "shear_kn": 10.64,
       "twist_knm": 0.02,
       "sag": {
         "mm": 0.8,
         "span_mm": 3600,
-        "limit_mm": 22
+        "limit_mm": 22,
+        "at": [
+          7800,
+          11200
+        ]
       }
     },
     {
@@ -1022,15 +1135,19 @@
       "length_mm": 3000,
       "bottom_knm": 2.34,
       "top_knm": [
-        3.99,
-        6.14
+        2.76,
+        4.69
       ],
-      "shear_kn": 10,
+      "shear_kn": 9.32,
       "twist_knm": 0.03,
       "sag": {
         "mm": 0.3,
         "span_mm": 3000,
-        "limit_mm": 20
+        "limit_mm": 20,
+        "at": [
+          11100,
+          11200
+        ]
       }
     },
     {
@@ -1038,15 +1155,19 @@
       "length_mm": 3600,
       "bottom_knm": 1.39,
       "top_knm": [
-        3.84,
-        0.13
+        3.26,
+        0
       ],
       "shear_kn": 3.88,
       "twist_knm": 0.03,
       "sag": {
         "mm": 0.3,
         "span_mm": 3600,
-        "limit_mm": 22
+        "limit_mm": 22,
+        "at": [
+          3000,
+          6100
+        ]
       }
     },
     {
@@ -1055,14 +1176,18 @@
       "bottom_knm": 1.47,
       "top_knm": [
         0,
-        4.07
+        3.47
       ],
       "shear_kn": 4,
       "twist_knm": 0.04,
       "sag": {
         "mm": 0.3,
         "span_mm": 3600,
-        "limit_mm": 22
+        "limit_mm": 22,
+        "at": [
+          3000,
+          9100
+        ]
       }
     },
     {
@@ -1070,15 +1195,19 @@
       "length_mm": 3600,
       "bottom_knm": 0.84,
       "top_knm": [
-        2.8,
-        1.87
+        2.33,
+        1.48
       ],
       "shear_kn": 3.14,
       "twist_knm": 0.02,
       "sag": {
         "mm": 0.2,
         "span_mm": 3600,
-        "limit_mm": 22
+        "limit_mm": 22,
+        "at": [
+          6000,
+          5800
+        ]
       }
     },
     {
@@ -1086,15 +1215,19 @@
       "length_mm": 3600,
       "bottom_knm": 0.97,
       "top_knm": [
-        1.86,
-        2.68
+        1.45,
+        2.2
       ],
       "shear_kn": 3.16,
       "twist_knm": 0.04,
       "sag": {
         "mm": 0.2,
         "span_mm": 3600,
-        "limit_mm": 22
+        "limit_mm": 22,
+        "at": [
+          6000,
+          9400
+        ]
       }
     },
     {
@@ -1102,15 +1235,19 @@
       "length_mm": 3600,
       "bottom_knm": 0.84,
       "top_knm": [
-        2.76,
-        1.87
+        2.3,
+        1.47
       ],
       "shear_kn": 3.12,
       "twist_knm": 0.01,
       "sag": {
         "mm": 0.2,
         "span_mm": 3600,
-        "limit_mm": 22
+        "limit_mm": 22,
+        "at": [
+          9600,
+          5800
+        ]
       }
     },
     {
@@ -1118,15 +1255,19 @@
       "length_mm": 3600,
       "bottom_knm": 0.98,
       "top_knm": [
-        1.76,
-        2.77
+        1.36,
+        2.28
       ],
       "shear_kn": 3.21,
       "twist_knm": 0.02,
       "sag": {
         "mm": 0.2,
         "span_mm": 3600,
-        "limit_mm": 22
+        "limit_mm": 22,
+        "at": [
+          9600,
+          9400
+        ]
       }
     },
     {
@@ -1134,15 +1275,19 @@
       "length_mm": 3600,
       "bottom_knm": 1,
       "top_knm": [
-        2.68,
-        1.21
+        2.2,
+        0.86
       ],
       "shear_kn": 3.19,
       "twist_knm": 0.01,
       "sag": {
         "mm": 0.2,
         "span_mm": 3600,
-        "limit_mm": 22
+        "limit_mm": 22,
+        "at": [
+          12600,
+          6100
+        ]
       }
     },
     {
@@ -1150,15 +1295,19 @@
       "length_mm": 3600,
       "bottom_knm": 0.98,
       "top_knm": [
-        1.16,
-        2.78
+        0.81,
+        2.29
       ],
       "shear_kn": 3.23,
       "twist_knm": 0.01,
       "sag": {
         "mm": 0.2,
         "span_mm": 3600,
-        "limit_mm": 22
+        "limit_mm": 22,
+        "at": [
+          12600,
+          9100
+        ]
       }
     }
   ],
@@ -1170,13 +1319,17 @@
         "y": 2.94
       },
       "top_knm_m": {
-        "x": 4.02,
-        "y": 4.86
+        "x": 4.44,
+        "y": 5.26
       },
       "sag": {
         "mm": 1.1,
         "span_mm": 3000,
-        "limit_mm": 20
+        "limit_mm": 20,
+        "at": [
+          4500,
+          5200
+        ]
       }
     },
     {
@@ -1186,13 +1339,17 @@
         "y": 3.32
       },
       "top_knm_m": {
-        "x": 4.63,
-        "y": 5.03
+        "x": 4.97,
+        "y": 5.13
       },
       "sag": {
         "mm": 1.7,
         "span_mm": 3600,
-        "limit_mm": 22
+        "limit_mm": 22,
+        "at": [
+          7664,
+          5200
+        ]
       }
     },
     {
@@ -1202,13 +1359,17 @@
         "y": 2.93
       },
       "top_knm_m": {
-        "x": 3.82,
-        "y": 4.83
+        "x": 4.24,
+        "y": 5.22
       },
       "sag": {
         "mm": 1.1,
         "span_mm": 3000,
-        "limit_mm": 20
+        "limit_mm": 20,
+        "at": [
+          11100,
+          5200
+        ]
       }
     },
     {
@@ -1218,13 +1379,17 @@
         "y": 2.95
       },
       "top_knm_m": {
-        "x": 3.89,
-        "y": 4.58
+        "x": 4.27,
+        "y": 4.97
       },
       "sag": {
         "mm": 1.3,
         "span_mm": 3000,
-        "limit_mm": 20
+        "limit_mm": 20,
+        "at": [
+          4500,
+          9940
+        ]
       }
     },
     {
@@ -1234,13 +1399,17 @@
         "y": 2.05
       },
       "top_knm_m": {
-        "x": 4.5,
-        "y": 4.71
+        "x": 4.81,
+        "y": 4.78
       },
       "sag": {
         "mm": 1.5,
         "span_mm": 3600,
-        "limit_mm": 22
+        "limit_mm": 22,
+        "at": [
+          6283,
+          9360
+        ]
       }
     },
     {
@@ -1250,13 +1419,17 @@
         "y": 3.09
       },
       "top_knm_m": {
-        "x": 3.56,
-        "y": 4.45
+        "x": 3.92,
+        "y": 4.83
       },
       "sag": {
         "mm": 1.4,
         "span_mm": 3000,
-        "limit_mm": 20
+        "limit_mm": 20,
+        "at": [
+          11100,
+          9940
+        ]
       }
     }
   ]

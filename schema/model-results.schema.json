@@ -1,0 +1,879 @@
+{
+  "$id": "https://github.com/sikkatu/SIKKATU/schema/model-results.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Sikkatu model.results.json, version 1",
+  "description": "The results of the analysis of a house for a program that draws them.",
+  "type": "object",
+  "properties": {
+    "bars": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/BarResult"
+      }
+    },
+    "cases": {
+      "description": "The cases and the combinations of the file of the loads, in the same order.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/CaseOf"
+      }
+    },
+    "combinations": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/CombinationOf"
+      }
+    },
+    "elements": {
+      "description": "Every part of the frame, by its `GlobalId`.",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/ElementResult"
+      }
+    },
+    "format": {
+      "description": "Always `sikkatu-model-results`.",
+      "type": "string"
+    },
+    "language": {
+      "description": "The tag of the language of every text here (`ru`, `en`, `zh-CN`, `th`, `es-MX`).",
+      "type": "string"
+    },
+    "model": {
+      "$ref": "#/$defs/ModelFile"
+    },
+    "names": {
+      "description": "The words for each `what` below.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "notes": {
+      "description": "What these numbers do not say. To be shown with them, as they are.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "piles": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/PileBack"
+      }
+    },
+    "project": {
+      "$ref": "#/$defs/ProjectOf"
+    },
+    "run": {
+      "description": "The analysis these numbers are of: the directory `runs/<run>/` of the project.",
+      "type": "string"
+    },
+    "slabs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/SlabField"
+      }
+    },
+    "summary": {
+      "description": "What they say, the most important first.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Said"
+      }
+    },
+    "units": {
+      "$ref": "#/$defs/Units"
+    },
+    "version": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "format",
+    "version",
+    "model",
+    "project",
+    "run",
+    "language",
+    "units",
+    "names",
+    "notes",
+    "cases",
+    "combinations",
+    "elements",
+    "bars",
+    "slabs",
+    "piles"
+  ],
+  "$defs": {
+    "BarResult": {
+      "description": "A column, a beam or a grade beam: the forces along it and how far it moves.",
+      "type": "object",
+      "properties": {
+        "at_mm": {
+          "description": "Places along it from the beginning; a place where a force jumps stands twice.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Real"
+          }
+        },
+        "forces": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ForceOf"
+          }
+        },
+        "free_mm": {
+          "description": "Its parts between the faces of what holds it, from place to place: what is inside a\ncolumn is not bent like a beam, and the numbers there say nothing.",
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Real"
+            },
+            "maxItems": 2,
+            "minItems": 2
+          }
+        },
+        "on": {
+          "description": "Its `GlobalId`.",
+          "type": "string"
+        },
+        "points": {
+          "description": "Its axis: the beginning and the end.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Xyz"
+          },
+          "maxItems": 2,
+          "minItems": 2
+        },
+        "shift_mm": {
+          "description": "How far each place moves, mm along X, along Y and up, by the cases and then by the\nplaces.",
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Real"
+              },
+              "maxItems": 3,
+              "minItems": 3
+            }
+          }
+        }
+      },
+      "required": [
+        "on",
+        "points",
+        "at_mm",
+        "forces",
+        "shift_mm"
+      ]
+    },
+    "CaseOf": {
+      "description": "A load case.",
+      "type": "object",
+      "properties": {
+        "gamma_f": {
+          "description": "The factor that makes a design load of a characteristic one, and its source.",
+          "$ref": "#/$defs/Real"
+        },
+        "id": {
+          "$ref": "#/$defs/LcId"
+        },
+        "long_share": {
+          "description": "The part of the loads that acts long.",
+          "$ref": "#/$defs/Real"
+        },
+        "name": {
+          "type": "string"
+        },
+        "nature": {
+          "$ref": "#/$defs/LoadNature"
+        },
+        "source": {
+          "type": "string"
+        },
+        "total_kn": {
+          "$ref": "#/$defs/Real"
+        },
+        "total_t": {
+          "$ref": "#/$defs/Real"
+        },
+        "values": {
+          "description": "The numbers the loads are made with, each with its source.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LoadValue"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "nature",
+        "gamma_f",
+        "source",
+        "long_share",
+        "total_kn",
+        "total_t",
+        "values"
+      ]
+    },
+    "CheckOf": {
+      "description": "A number and its limit. Above the limit is bad, whatever it is of.",
+      "type": "object",
+      "properties": {
+        "at": {
+          "description": "The place it is of.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Xyz"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "limit": {
+          "$ref": "#/$defs/Real"
+        },
+        "span_mm": {
+          "description": "Of a sag: between the supports, or twice the length of a free end.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Real"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "unit": {
+          "description": "Of the two numbers: `kN`, `mm`.",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/Real"
+        },
+        "what": {
+          "description": "`pile`: what a pile carries; `sag`: how far a beam or a slab goes down between its\nsupports. More will come: a reader needs only `names`, the two numbers and the unit.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "what",
+        "value",
+        "limit",
+        "unit"
+      ]
+    },
+    "CmbId": {
+      "type": "string",
+      "pattern": "^cmb-[1-9][0-9]*$"
+    },
+    "CombinationOf": {
+      "description": "Cases that act together, each with its factor.",
+      "type": "object",
+      "properties": {
+        "duration": {
+          "description": "`full` for all of the loads, `long` for what acts long.",
+          "type": "string"
+        },
+        "factors": {
+          "description": "By the cases; 0 for one that is not in it.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Real"
+          }
+        },
+        "id": {
+          "$ref": "#/$defs/CmbId"
+        },
+        "name": {
+          "description": "What it is for and what acts in it, in words (PR 4.5).",
+          "type": "string",
+          "default": ""
+        },
+        "state": {
+          "description": "`ULS` for strength, `SLS` for deflections and cracks.",
+          "type": "string"
+        },
+        "total_kn": {
+          "$ref": "#/$defs/Real"
+        }
+      },
+      "required": [
+        "id",
+        "state",
+        "duration",
+        "factors",
+        "total_kn"
+      ]
+    },
+    "ElementResult": {
+      "description": "A part of the frame.",
+      "type": "object",
+      "properties": {
+        "axes": {
+          "description": "Where it is, as in the file of the loads.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "checks": {
+          "description": "What has been compared with a limit; empty for a part nothing has been checked of.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CheckOf"
+          }
+        },
+        "id": {
+          "description": "Its id in the project.",
+          "type": "string"
+        },
+        "storey": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "storey",
+        "checks"
+      ]
+    },
+    "ForceKind": {
+      "description": "The forces of a bar.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "shear",
+            "twist"
+          ]
+        },
+        {
+          "description": "Bends it.",
+          "type": "string",
+          "const": "moment"
+        },
+        {
+          "description": "Above zero pulls it, below zero presses it.",
+          "type": "string",
+          "const": "axial"
+        }
+      ]
+    },
+    "ForceOf": {
+      "description": "One force of a bar in one plane. A force below 1 kN or 1 kN·m all along is left out.",
+      "type": "object",
+      "properties": {
+        "cases": {
+          "description": "By the cases and then by the places.",
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Real"
+            }
+          }
+        },
+        "least": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Real"
+          }
+        },
+        "most": {
+          "description": "By the places.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Real"
+          }
+        },
+        "peaks": {
+          "description": "The largest of `most` above zero and of `least` below zero in `free_mm`.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Peak"
+          }
+        },
+        "side": {
+          "description": "Where to draw a value above zero, from the axis: of a moment to the side it\nstretches.",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "int8",
+            "maximum": 127,
+            "minimum": -128
+          },
+          "maxItems": 3,
+          "minItems": 3
+        },
+        "what": {
+          "$ref": "#/$defs/ForceKind"
+        }
+      },
+      "required": [
+        "what",
+        "side",
+        "cases",
+        "most",
+        "least"
+      ]
+    },
+    "LcId": {
+      "type": "string",
+      "pattern": "^lc-[1-9][0-9]*$"
+    },
+    "LoadNature": {
+      "description": "How long the loads of a case act.",
+      "oneOf": [
+        {
+          "description": "All the time: the weight.",
+          "type": "string",
+          "const": "permanent"
+        },
+        {
+          "description": "For a short time, with a part that acts long (`long_share`).",
+          "type": "string",
+          "const": "short"
+        }
+      ]
+    },
+    "LoadPer": {
+      "description": "What a number of a load is counted by.",
+      "oneOf": [
+        {
+          "description": "A square metre of the plan.",
+          "type": "string",
+          "const": "plan"
+        },
+        {
+          "description": "A square metre of the slope of a roof.",
+          "type": "string",
+          "const": "slope"
+        },
+        {
+          "description": "A square metre of the face of a wall.",
+          "type": "string",
+          "const": "face"
+        },
+        {
+          "description": "A cubic metre.",
+          "type": "string",
+          "const": "volume"
+        }
+      ]
+    },
+    "LoadValue": {
+      "description": "One number the loads of a case are made with.",
+      "type": "object",
+      "properties": {
+        "of": {
+          "description": "What it is of: kinds of rooms, or an element by its id (a type of wall, a roof, a\nmaterial).",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "per": {
+          "$ref": "#/$defs/LoadPer"
+        },
+        "source": {
+          "description": "The document and its clause, or the file of the program.",
+          "type": "string"
+        },
+        "text": {
+          "description": "What it is made of, in the language of the project.",
+          "type": "string"
+        },
+        "value": {
+          "description": "kPa, or kN/m3 of a volume.",
+          "$ref": "#/$defs/Real"
+        },
+        "what": {
+          "$ref": "#/$defs/LoadWhat"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "what",
+        "of",
+        "value",
+        "per",
+        "text",
+        "source"
+      ]
+    },
+    "LoadWhat": {
+      "description": "What a load is.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "ceiling",
+            "snow"
+          ]
+        },
+        {
+          "description": "The concrete of the frame.",
+          "type": "string",
+          "const": "frame"
+        },
+        {
+          "description": "The covering of a floor with what it lies on.",
+          "type": "string",
+          "const": "floor"
+        },
+        {
+          "description": "A wall with its doors and windows.",
+          "type": "string",
+          "const": "wall"
+        },
+        {
+          "description": "The flights and landings of a stair.",
+          "type": "string",
+          "const": "stair"
+        },
+        {
+          "description": "The soil on a pile cap.",
+          "type": "string",
+          "const": "soil"
+        },
+        {
+          "description": "The covering of a roof, its insulation, rafters and ceiling.",
+          "type": "string",
+          "const": "roof"
+        },
+        {
+          "description": "People and furniture.",
+          "type": "string",
+          "const": "people"
+        },
+        {
+          "description": "Those who mend the roof.",
+          "type": "string",
+          "const": "repair"
+        }
+      ]
+    },
+    "Mm": {
+      "description": "Whole millimetres, at most 10,000,000 in magnitude.",
+      "type": "integer",
+      "maximum": 10000000,
+      "minimum": -10000000
+    },
+    "ModelFile": {
+      "description": "The file the `GlobalId`s and the points belong to.",
+      "type": "object",
+      "properties": {
+        "file": {
+          "description": "Beside this one.",
+          "type": "string"
+        },
+        "sha256": {
+          "description": "Of its bytes: another model has other loads.",
+          "$ref": "#/$defs/Sha256Hex"
+        }
+      },
+      "required": [
+        "file",
+        "sha256"
+      ]
+    },
+    "MomentOf": {
+      "type": "object",
+      "properties": {
+        "cases": {
+          "description": "By the cases and then by the cells.",
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Real"
+            }
+          }
+        },
+        "least": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Real"
+          }
+        },
+        "most": {
+          "description": "By the cells.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Real"
+          }
+        },
+        "peaks": {
+          "description": "The largest above and below zero, in the middles of the cells that are not `over` and at\nthe faces of what the slab meets.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Peak"
+          }
+        },
+        "what": {
+          "$ref": "#/$defs/SlabMoment"
+        }
+      },
+      "required": [
+        "what",
+        "cases",
+        "most",
+        "least"
+      ]
+    },
+    "Peak": {
+      "description": "The largest number of a part and where it is.",
+      "type": "object",
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/Xyz"
+        },
+        "combination": {
+          "description": "The combination that makes it so large, by its place in `combinations`.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "value": {
+          "description": "Its sign is that of `most` and `least`.",
+          "$ref": "#/$defs/Real"
+        }
+      },
+      "required": [
+        "value",
+        "at",
+        "combination"
+      ]
+    },
+    "PileBack": {
+      "description": "What a pile gives back.",
+      "type": "object",
+      "properties": {
+        "at": {
+          "description": "Its head.",
+          "$ref": "#/$defs/Xyz"
+        },
+        "down_mm": {
+          "description": "How far its head goes down, by the cases.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Real"
+          }
+        },
+        "kn": {
+          "description": "The force on the house along X, along Y and up, by the cases; below zero up it holds\nthe house down.",
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Real"
+            },
+            "maxItems": 3,
+            "minItems": 3
+          }
+        },
+        "on": {
+          "description": "Its `GlobalId`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "on",
+        "at",
+        "kn",
+        "down_mm"
+      ]
+    },
+    "ProjectOf": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "uuid": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "uuid",
+        "title"
+      ]
+    },
+    "Real": {
+      "description": "A finite number in the unit its field name gives.",
+      "type": "number"
+    },
+    "Said": {
+      "description": "A sentence of the summary, in the language of the file.",
+      "type": "object",
+      "properties": {
+        "bad": {
+          "description": "Something is wrong there.",
+          "type": "boolean"
+        },
+        "on": {
+          "description": "The `GlobalId` of the part it is of: the one to show to whoever touches the sentence.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "text"
+      ]
+    },
+    "Sha256Hex": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "SlabField": {
+      "description": "A slab or a raft: the moments in the middles of its cells and how far it moves.",
+      "type": "object",
+      "properties": {
+        "cells": {
+          "description": "The corners of each cell by their places in `points`, counterclockwise from above.",
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            },
+            "maxItems": 4,
+            "minItems": 4
+          }
+        },
+        "moments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MomentOf"
+          }
+        },
+        "on": {
+          "description": "Its `GlobalId`.",
+          "type": "string"
+        },
+        "over": {
+          "description": "The cells over beams, columns and piles, by their places in `cells`: their moments say\nnothing. To be left out of the scale of colours.",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0
+          }
+        },
+        "points": {
+          "description": "The corners of the cells, at its top.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Xyz"
+          }
+        },
+        "shift_mm": {
+          "description": "How far each of `points` moves, as of a bar.",
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Real"
+              },
+              "maxItems": 3,
+              "minItems": 3
+            }
+          }
+        }
+      },
+      "required": [
+        "on",
+        "points",
+        "cells",
+        "moments",
+        "shift_mm"
+      ]
+    },
+    "SlabMoment": {
+      "description": "The moments of a slab.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "moment_y"
+          ]
+        },
+        {
+          "description": "What bars along X take, what bars along Y take; above zero stretches the bottom.",
+          "type": "string",
+          "const": "moment_x"
+        },
+        {
+          "description": "What twists it.",
+          "type": "string",
+          "const": "moment_xy"
+        }
+      ]
+    },
+    "Units": {
+      "description": "The units of the numbers.",
+      "type": "object",
+      "properties": {
+        "force": {
+          "description": "`kN`: of `shear`, `axial` and piles.",
+          "type": "string"
+        },
+        "length": {
+          "description": "`mm`: of points, places, movements and sags.",
+          "type": "string"
+        },
+        "moment": {
+          "description": "`kN·m`: of `moment` and `twist` of bars.",
+          "type": "string"
+        },
+        "slab_moment": {
+          "description": "`kN·m/m`: of the moments of slabs, by the metre of width.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "length",
+        "force",
+        "moment",
+        "slab_moment"
+      ]
+    },
+    "Xyz": {
+      "description": "A point in space: `[x, y, z]` in millimetres; z is up from the level 0.000.",
+      "type": "array",
+      "maxItems": 3,
+      "minItems": 3,
+      "prefixItems": [
+        {
+          "$ref": "#/$defs/Mm"
+        },
+        {
+          "$ref": "#/$defs/Mm"
+        },
+        {
+          "$ref": "#/$defs/Mm"
+        }
+      ]
+    }
+  }
+}

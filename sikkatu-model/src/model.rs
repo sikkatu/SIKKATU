@@ -1636,6 +1636,48 @@ impl Load {
             Load::Point { kn, .. } => kn.0,
         }
     }
+
+    /// Where the middle of it is on the plan, mm. `None` for one along a column: it is on the
+    /// axis of its column.
+    pub fn middle(&self) -> Option<[f64; 2]> {
+        match self {
+            Load::Area { contour, holes, .. } => {
+                // Triangles from the first point, those of the holes taken away.
+                let mut sum = [0.0; 3];
+                let rings = std::iter::once((contour, 1.0)).chain(holes.iter().map(|h| (h, -1.0)));
+                for (ring, sign) in rings {
+                    let at = |i: usize| {
+                        let q: &Xy = &ring[i % ring.len()];
+                        [q.0 .0 as f64, q.1 .0 as f64]
+                    };
+                    let mut own = [0.0; 3];
+                    for i in 0..ring.len() {
+                        let (a, b) = (at(i), at(i + 1));
+                        let twice = a[0] * b[1] - b[0] * a[1];
+                        own[0] += twice / 2.0;
+                        own[1] += twice * (a[0] + b[0]) / 6.0;
+                        own[2] += twice * (a[1] + b[1]) / 6.0;
+                    }
+                    // Either way round.
+                    let sign = if own[0] < 0.0 { -sign } else { sign };
+                    sum.iter_mut().zip(own).for_each(|(s, v)| *s += sign * v);
+                }
+                (sum[0] != 0.0).then(|| [sum[1] / sum[0], sum[2] / sum[0]])
+            }
+            Load::Line { a, b, kn_m, .. } => {
+                let (q0, q1) = (kn_m[0].0, kn_m[1].0);
+                let far = if q0 + q1 == 0.0 {
+                    0.5
+                } else {
+                    (q0 + 2.0 * q1) / (3.0 * (q0 + q1))
+                };
+                let along = |a: Mm, b: Mm| a.0 as f64 + (b.0 - a.0) as f64 * far;
+                Some([along(a.0, b.0), along(a.1, b.1)])
+            }
+            Load::Point { at, .. } => Some([at.0 .0 as f64, at.1 .0 as f64]),
+            Load::Height { .. } => None,
+        }
+    }
 }
 
 /// What the walls of the house are built of: their weight is a third of the load on the

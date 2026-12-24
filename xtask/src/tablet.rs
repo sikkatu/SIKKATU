@@ -91,24 +91,29 @@ fn parse_pr_arg(args: &[String]) -> Option<String> {
 /// Exit code written to the report when the command could not be started.
 const SPAWN_FAILED: i32 = 127;
 
-/// Runs `cmd` through `sh -c` in `root`: exit code, wall seconds, peak memory
-/// of this child alone (KiB of `ru_maxrss` converted to MiB), collected with
-/// `wait4` per child so one command cannot inherit another's peak.
+/// Runs `cmd` through `sh -c` in `root`, as [`measured`] does.
+fn run_command(root: &std::path::Path, cmd: &str) -> (i32, f64, f64) {
+    let mut sh = std::process::Command::new("sh");
+    sh.arg("-c")
+        .arg(cmd)
+        .current_dir(root)
+        .stdin(std::process::Stdio::null());
+    measured(sh, cmd)
+}
+
+/// Runs a command to its end: exit code, wall seconds, peak memory of this
+/// child alone (KiB of `ru_maxrss` converted to MiB), collected with `wait4`
+/// per child so one command cannot inherit another's peak. A child begins with
+/// what its parent holds: the parent of a measured one should hold little.
 ///
 /// A command that cannot be started or reaped is a failure (exit code 127 or
 /// -1 in the report), never a silent success.
-fn run_command(root: &std::path::Path, cmd: &str) -> (i32, f64, f64) {
+pub fn measured(mut command: std::process::Command, cmd: &str) -> (i32, f64, f64) {
     let start = std::time::Instant::now();
-    let mut child = match std::process::Command::new("sh")
-        .arg("-c")
-        .arg(cmd)
-        .current_dir(root)
-        .stdin(std::process::Stdio::null())
-        .spawn()
-    {
+    let mut child = match command.spawn() {
         Ok(c) => c,
         Err(e) => {
-            eprintln!("tablet-report: cannot start `{cmd}`: {e}");
+            eprintln!("cannot start `{cmd}`: {e}");
             return (SPAWN_FAILED, start.elapsed().as_secs_f64(), 0.0);
         }
     };
@@ -135,7 +140,7 @@ fn run_command(root: &std::path::Path, cmd: &str) -> (i32, f64, f64) {
     };
     if rc != pid {
         eprintln!(
-            "tablet-report: wait4 failed for `{cmd}`: {}",
+            "wait4 failed for `{cmd}`: {}",
             std::io::Error::last_os_error()
         );
         return (-1, start.elapsed().as_secs_f64(), 0.0);

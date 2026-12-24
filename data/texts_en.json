@@ -442,6 +442,27 @@
   },
   "load_names": {"frame": "Frame and foundation", "floor": "Floors", "ceiling": "Ceilings", "wall": "Walls, doors and windows", "stair": "Stairs", "soil": "Soil on the pile caps", "roof": "Roof", "people": "People and furniture", "repair": "Work on the roof", "snow": "Snow"},
   "combination_names": {"strength": "Strength: {what}", "strength_long": "Strength, long loads: {what}", "sag": "Sag: {what}", "sag_long": "Sag, long loads: {what}", "house": "the weight of the house", "part": "{case} ({pct} %)"},
+  "results_file": {
+    "names": {"pile": "Load on the pile", "sag": "Sag", "moment": "Bending moment", "shear": "Shear force", "axial": "Axial force", "twist": "Torsion", "moment_x": "Bending moment along X", "moment_y": "Bending moment along Y", "moment_xy": "Twisting moment of the slab"},
+    "notes": [
+      "The strength of beams, columns, slabs and the foundation is not checked here: their reinforcement has not been chosen yet.",
+      "Sags are an estimate: the concrete is taken with cracks, its reinforcement is not known yet.",
+      "The settlement of the piles is an estimate from what they can carry. A test of a pile tells it better.",
+      "There is no wind and no earthquake among the loads yet.",
+      "A program made this analysis; no engineer has checked it."
+    ],
+    "summary": {
+      "pile": "The most loaded pile ({axes}) carries {t} t of the {allow} t it can carry.",
+      "pile_alone": "The most loaded pile ({axes}) carries {t} t.",
+      "settles": "The piles will settle by {least}–{most} mm.",
+      "settles_even": "The piles will settle by {most} mm.",
+      "column": "Column {axes} brings the most down to the foundation: {t} t.",
+      "slab": "Slab {axes} will sag the most: by {mm} mm, and {limit} mm is allowed.",
+      "beam": "Of the beams, {axes} will sag the most: by {mm} mm, and {limit} mm is allowed.",
+      "weight": "All that lies on the house, {t} t, reaches the piles.",
+      "second": "Two different programs, Sikkatu and {program}, have calculated the house, and their numbers agree."
+    }
+  },
   "masonry": {"aac": "Aerated concrete blocks", "hollow_block": "Hollow blocks", "brick": "Solid brick"},
   "struct_check": {
     "column": "column {id}",
@@ -469,6 +490,8 @@
   "results_check": {
     "version": "version {run} made the analysis, the program has version {now}",
     "balance": "{case}: {loads} kN lie on the house and the piles answer with {piles} kN",
+    "middle": "{case}: the middle of the loads and the middle of what the piles give back are {mm} mm apart",
+    "by_hand": "column {id}: {t} t by the analysis, {hand} t by the areas it holds",
     "over": "{kn} kN come to it and it may carry {allow} kN",
     "pulled": "it is pulled up with {kn} kN",
     "sag": "it sags {mm} mm over a span of {span} m, the limit is {limit} mm",

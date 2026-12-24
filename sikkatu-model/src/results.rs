@@ -26,7 +26,7 @@ use serde_json::json;
 use crate::canonical::content_hash;
 use crate::ids::*;
 use crate::model::Project;
-use crate::units::Real;
+use crate::units::{Real, Xy};
 
 /// The names of the files in the directory of a run.
 pub const RESULTS: &str = "results.json";
@@ -41,8 +41,9 @@ pub const SECOND_FORMAT: &str = "sikkatu-second";
 /// The version of the files.
 pub const VERSION: u32 = 1;
 /// The version of the analysis itself: raised when the program begins to give other numbers
-/// for the same house.
-pub const SOLVER: u32 = 1;
+/// for the same house. 2: the largest forces of a part are those between the faces of what
+/// holds it (PR 4.6).
+pub const SOLVER: u32 = 2;
 
 /// `results.json`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -74,12 +75,17 @@ pub struct SchemeSize {
     pub unknowns: u64,
 }
 
-/// Of a load case: what lies on the house and what its piles give back, kN.
+/// Of a load case: what lies on the house and what its piles give back, kN, and how far the
+/// middles of the two are from each other on the plan: a load of the right size in a wrong place
+/// shows in the second (PR 4.6).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Balance {
     pub case: LcId,
     pub loads_kn: Real,
     pub piles_kn: Real,
+    /// Not in an analysis of version 1.
+    #[serde(default)]
+    pub apart_mm: Real,
 }
 
 /// The few numbers to say first.
@@ -143,6 +149,9 @@ pub struct Sag {
     pub span_mm: Real,
     /// What the norms allow over that span where it shows.
     pub limit_mm: Real,
+    /// Where on the plan. Not in an analysis of version 1.
+    #[serde(default)]
+    pub at: Xy,
 }
 
 /// A pile. All loads together without factors, but for `design_kn`.
@@ -162,7 +171,8 @@ pub struct PileResult {
     pub settles_mm: Real,
 }
 
-/// A column: the largest forces along it under the combinations for strength.
+/// A column: the largest forces along it under the combinations for strength, those that bend
+/// it between the faces of the beams.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct ColumnResult {
     pub id: ColId,
@@ -177,7 +187,7 @@ pub struct ColumnResult {
 }
 
 /// A beam of a floor or a roof, or a grade beam (`ftg-`): the largest forces along it under
-/// the combinations for strength.
+/// the combinations for strength, between the faces of the columns or the beams that hold it.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct BeamResult {
     pub id: String,
@@ -193,7 +203,8 @@ pub struct BeamResult {
 }
 
 /// A slab or a raft (`ftg-`): the largest moments per metre of width under the combinations
-/// for strength. `x` is what bars along X take.
+/// for strength, in the middles of its rectangles and at the faces of the beams, columns and
+/// piles it meets, not over them. `x` is what bars along X take.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct SlabResult {
     pub id: String,
@@ -211,6 +222,9 @@ pub struct Ways {
 }
 
 /// `forces.json`. Loads without factors; every list by cases has a row for each of `rows`.
+///
+/// How far the joints move (`moved`, PR 4.6) is of the scheme for sags, its concrete with
+/// cracks; the forces are of the scheme for forces.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Forces {
     /// Always `sikkatu-forces`.
@@ -242,13 +256,17 @@ pub enum End {
 /// The forces along a column, a beam or a grade beam, kN and kN·m, by rows and then by the
 /// places of `at_mm`. A force that jumps at a place has the place twice.
 ///
+/// Between the places of `meets_mm` the jumps are those of the mesh: a slab hands its load
+/// over joint by joint, and the middle of the two numbers is the force there.
+///
 /// Of a beam `n` is tension, `vz` and `my` act in its upright plane (`my` above zero
 /// stretches its bottom), `vy` and `mz` in its level plane, `t` twists it. A column goes up:
 /// its y is X of the plan and its z is Y; `mz` bends it along X, `my` along Y.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct BarForces {
     pub id: String,
-    /// From its start: the foot of a column, the end of a beam with the least x or y.
+    /// From its start: the foot of a column, the end of a beam with the least x or y. Its
+    /// joints and the ends of `free_mm`.
     pub at_mm: Vec<Real>,
     pub n: Vec<Vec<Real>>,
     pub vy: Vec<Vec<Real>>,
@@ -256,6 +274,77 @@ pub struct BarForces {
     pub t: Vec<Vec<Real>>,
     pub my: Vec<Vec<Real>>,
     pub mz: Vec<Vec<Real>>,
+    /// The places where other bars meet it or a pile stands under it.
+    pub meets_mm: Vec<Real>,
+    /// Its parts between the faces of what holds it: of a beam all but what is inside a column
+    /// or the beam that carries it, of a column all but what is inside the beams. There its
+    /// reinforcement is chosen, and there the numbers do not depend on how fine the slabs are
+    /// cut (PR 4.6).
+    pub free_mm: Vec<[Real; 2]>,
+    /// Its joints, and how far each moves, mm along X, along Y and up, by rows and then by
+    /// joints.
+    pub joints_mm: Vec<Real>,
+    pub moved: Vec<Vec<[Real; 3]>>,
+}
+
+/// The places of a run whose forces count between `free`, its parts between the faces of what
+/// holds it: each by two of `at` whose mean is the force there. A step of the mesh has two
+/// numbers and is one place; where something meets the run (`jumps`) each side is a place of
+/// its own, but not the side that is inside of what it meets.
+pub fn between_faces(at: &[f64], jumps: &[bool], free: &[[f64; 2]]) -> Vec<(usize, usize)> {
+    let some = |of: &dyn Fn(f64, f64) -> bool| free.iter().any(|[a, b]| of(*a, *b));
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < at.len() {
+        let x = at[i];
+        let twice = at.get(i + 1) == Some(&x);
+        if twice && jumps[i] {
+            if some(&|a, b| a < x && x <= b) {
+                out.push((i, i));
+            }
+            if some(&|a, b| a <= x && x < b) {
+                out.push((i + 1, i + 1));
+            }
+        } else if some(&|a, b| a <= x && x <= b) {
+            out.push((i, i + usize::from(twice)));
+        }
+        i += 1 + usize::from(twice);
+    }
+    out
+}
+
+impl BarForces {
+    /// The places to read its forces at, all along it or only between the faces of what holds
+    /// it, as of [`between_faces`].
+    pub fn places(&self, all: bool) -> Vec<(usize, usize)> {
+        let at: Vec<f64> = self.at_mm.iter().map(|v| v.0).collect();
+        let jumps: Vec<bool> = self
+            .at_mm
+            .iter()
+            .map(|v| self.meets_mm.contains(v))
+            .collect();
+        let free: Vec<[f64; 2]> = match all {
+            true => vec![[f64::NEG_INFINITY, f64::INFINITY]],
+            false => self.free_mm.iter().map(|f| [f[0].0, f[1].0]).collect(),
+        };
+        between_faces(&at, &jumps, &free)
+    }
+
+    /// How far a place has moved, by rows: on the line between the joints next to it.
+    pub fn moved_at(&self, at: Real) -> Vec<[f64; 3]> {
+        let joints = &self.joints_mm;
+        let after = joints.iter().position(|j| j.0 >= at.0);
+        let b = after.unwrap_or(joints.len().saturating_sub(1));
+        let a = b.saturating_sub(usize::from(joints[b] != at));
+        let far = match a == b {
+            true => 0.0,
+            false => (at.0 - joints[a].0) / (joints[b].0 - joints[a].0),
+        };
+        let between = |row: &Vec<[Real; 3]>| {
+            [0, 1, 2].map(|k| row[a][k].0 + (row[b][k].0 - row[a][k].0) * far)
+        };
+        self.moved.iter().map(between).collect()
+    }
 }
 
 /// The moments of a slab or a raft in the middles of its rectangles, kN·m per metre of
@@ -269,6 +358,26 @@ pub struct SlabForces {
     /// Of each rectangle the numbers of the lines at its lower sides.
     pub cells: Vec<[u32; 2]>,
     /// What bars along X take, what bars along Y take, and the twisting moment.
+    pub x: Vec<Vec<Real>>,
+    pub y: Vec<Vec<Real>>,
+    pub xy: Vec<Vec<Real>>,
+    /// The corners of the rectangles by the numbers of the lines, and how far each moves, as
+    /// the joints of a bar.
+    pub corners: Vec<[u32; 2]>,
+    pub moved: Vec<Vec<[Real; 3]>>,
+    /// The rectangles whose middle is over a beam, a column or a pile, by their places in
+    /// `cells`: near a point that holds the slab its moments grow without an end, the finer it
+    /// is cut the larger, and mean nothing (PR 4.6).
+    pub over: Vec<u32>,
+    pub faces: SlabFaces,
+}
+
+/// The moments of a slab at the faces of the beams, columns and piles it meets, as in its
+/// rectangles.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct SlabFaces {
+    /// Where on the plan, mm.
+    pub at: Vec<[Real; 2]>,
     pub x: Vec<Vec<Real>>,
     pub y: Vec<Vec<Real>>,
     pub xy: Vec<Vec<Real>>,
@@ -433,4 +542,66 @@ pub fn scheme_hash(p: &Project, norms: &Sha256Hex) -> Result<Sha256Hex, serde_js
         "cases": cases,
         "norms": norms,
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A beam from a column to a column, with another beam on it at 3000: a step of the mesh at
+    /// 1500, faces at 150 and 5850.
+    fn beam() -> BarForces {
+        let real = |v: &[f64]| v.iter().map(|v| Real(*v)).collect::<Vec<Real>>();
+        let none = vec![vec![Real(0.0); 9]];
+        BarForces {
+            id: "bem-1".into(),
+            at_mm: real(&[
+                0.0, 150.0, 1500.0, 1500.0, 3000.0, 3000.0, 4500.0, 5850.0, 6000.0,
+            ]),
+            n: none.clone(),
+            vy: none.clone(),
+            vz: none.clone(),
+            t: none.clone(),
+            my: none.clone(),
+            mz: none,
+            meets_mm: real(&[0.0, 3000.0, 6000.0]),
+            free_mm: vec![[Real(150.0), Real(5850.0)]],
+            joints_mm: real(&[0.0, 1500.0, 3000.0, 4500.0, 6000.0]),
+            moved: vec![[0.0, 1.0, 3.0, 2.0, 0.0]
+                .map(|v| [Real(0.0), Real(0.0), Real(-v)])
+                .to_vec()],
+        }
+    }
+
+    #[test]
+    fn a_step_of_the_mesh_is_one_place_and_a_jump_is_two() {
+        let b = beam();
+        let all = [
+            (0, 0),
+            (1, 1),
+            (2, 3),
+            (4, 4),
+            (5, 5),
+            (6, 6),
+            (7, 7),
+            (8, 8),
+        ];
+        assert_eq!(b.places(true), all);
+        assert_eq!(b.places(false), all[1..7]);
+        // Where a beam rests inside the face of another, only its free side counts.
+        let at = [0.0, 1000.0, 1000.0, 2000.0];
+        let free = [[1000.0, 2000.0]];
+        let jumps = [true; 4];
+        assert_eq!(between_faces(&at, &jumps, &free), [(2, 2), (3, 3)]);
+    }
+
+    #[test]
+    fn a_face_moves_as_the_joints_beside_it() {
+        let b = beam();
+        let up = |at: f64| b.moved_at(Real(at))[0][2];
+        assert_eq!(up(0.0), 0.0);
+        assert_eq!(up(3000.0), -3.0);
+        assert!((up(150.0) + 0.1).abs() < 1e-12);
+        assert!((up(5850.0) + 0.2).abs() < 1e-12);
+    }
 }

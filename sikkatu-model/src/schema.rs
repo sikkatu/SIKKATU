@@ -1,16 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! `schema/project.schema.json` and `schema/loads.schema.json` (PR 4.3), built from the
+//! `schema/project.schema.json`, `schema/loads.schema.json` (PR 4.3) and
+//! `schema/model-results.schema.json` (PR 4.6), built from the
 //! types. `cargo xtask schema` writes them and `cargo xtask schema --check` fails when a file
 //! in the repository differs.
 
 use crate::loads_file::{LoadsFile, VERSION};
 use crate::model::{Project, SCHEMA_VERSION};
+use crate::results_file::{self, ResultsFile};
 
 /// The files of `schema/` and their texts.
-pub fn files() -> [(&'static str, String); 2] {
+pub fn files() -> [(&'static str, String); 3] {
     [
         ("project.schema.json", project_schema_text()),
         ("loads.schema.json", loads_schema_text()),
+        ("model-results.schema.json", results_schema_text()),
     ]
 }
 
@@ -18,6 +21,13 @@ pub fn files() -> [(&'static str, String); 2] {
 pub fn project_schema_text() -> String {
     let title = format!("Sikkatu project.json, schema {SCHEMA_VERSION}");
     text(schemars::schema_for!(Project), "project", title)
+}
+
+/// The JSON Schema of `model.results.json`.
+pub fn results_schema_text() -> String {
+    let version = results_file::VERSION;
+    let title = format!("Sikkatu model.results.json, version {version}");
+    text(schemars::schema_for!(ResultsFile), "model-results", title)
 }
 
 /// The JSON Schema of `model.loads.json`.

@@ -12,13 +12,15 @@
 //!   and its own strength;
 //! * [`country`]: the concrete, the steel and the piles sold in a country
 //!   (`data/countries/`);
-//! * [`weights`]: what floors, roofs, stairs and doors weigh (`data/loads.json`, PR 4.3).
+//! * [`weights`]: what floors, roofs, stairs and doors weigh (`data/loads.json`, PR 4.3);
+//! * [`ends`]: how large and how small a number can be under the combinations of loads.
 //!
 //! The thresholds the checks of a plan judge by are rules of their own
 //! (`data/rules/<package>.json`, `sikkatu-verify`).
 
 mod cite;
 pub mod country;
+pub mod ends;
 pub mod ground;
 pub mod pile;
 pub mod report;

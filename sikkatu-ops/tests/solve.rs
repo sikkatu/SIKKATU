@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{json, Value};
 use sikkatu_model::results::{Forces, Results, Second, Why};
+use sikkatu_model::results_file::ResultsFile;
 use sikkatu_model::{from_json_str, sha256_hex, Project, Timestamp, Uuid};
 use sikkatu_ops::{dispatch, Actor, Call, Channel, Env, Reply, Store};
 
@@ -56,6 +57,20 @@ fn project(name: &str, change: impl Fn(&mut Project)) -> tempfile::TempDir {
 fn codes(issues: &Value) -> Vec<&str> {
     let all = issues.as_array().into_iter().flatten();
     all.filter_map(|i| i["code"].as_str()).collect()
+}
+
+/// The files of a release.
+fn released(manifest: &Value) -> Vec<&str> {
+    let files = manifest["files"].as_array().unwrap().iter();
+    files.map(|f| f["path"].as_str().unwrap()).collect()
+}
+
+/// The results file of the release of a project.
+fn drawn(root: &Path) -> ResultsFile {
+    let text = fs::read_to_string(root.join("out/model.results.json")).unwrap();
+    let f: ResultsFile = serde_json::from_str(&text).unwrap();
+    assert_eq!(f.to_text().unwrap(), text);
+    f
 }
 
 #[test]
@@ -176,9 +191,15 @@ fn an_analysis_goes_stale_with_the_house() {
     assert_eq!(s["analysis"]["fresh"], false);
     let v = ok("verify.all", json!({"scope": "results"}), root);
     assert_eq!(codes(&v["issues"]), ["stale-results"]);
-    // Nothing of a release is made from the analysis: it goes out all the same.
+    // A release goes out all the same, without the numbers of the older house.
     let open = s["gates"]["open"].as_array().unwrap();
     assert!(open.contains(&json!("export.all")) && open.contains(&json!("solve.run")));
+    let m = ok("export.all", json!({}), root);
+    assert_eq!(released(&m), ["model.ifc", "model.loads.json"]);
+    assert_eq!(m["left_out"][0]["path"], "model.results.json");
+    assert_eq!(m["left_out"][0]["code"], "stale-results");
+    assert!(!m["left_out"][0]["message"].as_str().unwrap().is_empty());
+    assert_eq!((&m["run_id"], &m["solver"]), (&Value::Null, &Value::Null));
 
     let second = ok("solve.run", json!({}), root)["run"].clone();
     assert_ne!(first, second);
@@ -202,6 +223,89 @@ fn an_analysis_goes_stale_with_the_house() {
     assert_eq!(s["analysis"], standing, "{lines}");
 }
 
+/// `model.results.json` beside `model.ifc` (PR 4.6): it reads back, belongs to the bytes of
+/// that model and to the run, and every `GlobalId` in it is a product of the model.
+#[test]
+fn the_results_for_a_program_that_draws() {
+    for name in ["house-a", "house-b"] {
+        let dir = project(name, |_| {});
+        let root = dir.path();
+        ok("loads.build", json!({}), root);
+        let before = ok("export.all", json!({}), root);
+        assert_eq!(released(&before), ["model.ifc", "model.loads.json"]);
+        assert_eq!(
+            before["left_out"],
+            json!([]),
+            "{name}: nothing to leave out"
+        );
+        let run = ok("solve.run", json!({}), root)["run"].clone();
+        let dry = call("export.all", json!({}), root, true).result.unwrap();
+        let m = ok("export.all", json!({}), root);
+        assert_eq!((&dry["files"], &dry["run_id"]), (&m["files"], &run));
+        let files = ["model.ifc", "model.loads.json", "model.results.json"];
+        assert_eq!(released(&m), files, "{name}");
+        assert_eq!((&m["run_id"], &m["left_out"]), (&run, &json!([])));
+        let solver = json!({
+            "name": "sikkatu-solve",
+            "version": sikkatu_model::results::SOLVER,
+            "second": null,
+        });
+        assert_eq!(m["solver"], solver);
+        // The checks of the release have looked at the analysis.
+        let looked = m["verify"]["checks_run"].as_array().unwrap();
+        assert!(looked.contains(&json!("results")), "{name}: {looked:?}");
+
+        let f = drawn(root);
+        assert_eq!(f.format, "sikkatu-model-results");
+        assert_eq!((f.version, run.as_str()), (1, Some(f.run.as_str())));
+        let ifc = fs::read(root.join("out/model.ifc")).unwrap();
+        assert_eq!(f.model.sha256, sha256_hex(&ifc), "{name}");
+        let count = json!({"bars": f.bars.len(), "slabs": f.slabs.len(), "piles": f.piles.len()});
+        assert_eq!(m["counts"]["results"], count, "{name}");
+        let census = sikkatu_ifc::read_census(&ifc).unwrap();
+        let mut named: Vec<&String> = f.elements.keys().collect();
+        named.extend(f.bars.iter().map(|b| &b.on));
+        named.extend(f.slabs.iter().map(|s| &s.on));
+        named.extend(f.piles.iter().map(|q| &q.on));
+        named.extend(f.summary.iter().filter_map(|s| s.on.as_ref()));
+        for g in named {
+            assert!(census.guids.contains(g), "{name}: {g} is not in model.ifc");
+        }
+        assert!(f.summary.len() >= 6 && f.summary.iter().all(|s| !s.bad));
+    }
+}
+
+/// What cannot be believed is not drawn: files of a run that do not belong together, and an
+/// analysis another program does not agree with.
+#[test]
+fn an_analysis_that_cannot_be_believed_stays_out() {
+    let dir = with_suanpan("suanpan-answers");
+    let root = dir.path();
+    let run = ok("solve.run", json!({}), root)["run"].clone();
+    let m = ok("export.all", json!({}), root);
+    assert_eq!(m["solver"]["second"], "suanPan 4.4.0");
+    let says = |f: &ResultsFile| f.summary.iter().any(|s| s.text.contains("suanPan 4.4.0"));
+    assert!(says(&drawn(root)));
+
+    let forces = root
+        .join("runs")
+        .join(run.as_str().unwrap())
+        .join("forces.json");
+    let good = fs::read_to_string(&forces).unwrap();
+    fs::write(&forces, format!("{good} ")).unwrap();
+    let m = ok("export.all", json!({}), root);
+    assert_eq!(m["left_out"][0]["code"], "stale-results");
+    assert!(!root.join("out/model.results.json").exists());
+    fs::write(&forces, good).unwrap();
+    assert_eq!(released(&ok("export.all", json!({}), root)).len(), 3);
+
+    name_suanpan(root, "suanpan-wrong");
+    ok("solve.run", json!({}), root);
+    let m = ok("export.all", json!({}), root);
+    assert_eq!(m["left_out"][0]["code"], "solvers-differ");
+    assert_eq!(released(&m).len(), 2);
+}
+
 /// A pile that may carry less than comes to it.
 #[test]
 fn what_is_wrong_is_said() {
@@ -221,6 +325,18 @@ fn what_is_wrong_is_said() {
     assert_eq!(a["issues"][0]["data"]["allow_kn"], 60.0);
     assert_eq!(a["summary"]["over"], json!(["pil-26"]));
     assert_eq!(a["summary"]["pile"]["id"], "pil-26");
+
+    // The house may be looked at all the same: the file says it first, and where.
+    ok("export.all", json!({}), root);
+    let f = drawn(root);
+    let first = &f.summary[0];
+    assert_eq!(first.text, a["issues"][0]["message"].as_str().unwrap());
+    let pile = &f.elements[first.on.as_ref().unwrap()];
+    assert!(first.bad && pile.id == "pil-26", "{first:?}");
+    let check = &pile.checks[0];
+    assert!(check.value.0 > check.limit.0, "{check:?}");
+    assert!(f.summary[1..].iter().all(|s| !s.bad));
+    assert_eq!(ok("export.all", json!({}), root)["verify"]["errors"], 1);
 }
 
 /// A house with its loads that asks the stand-in `suanpan` for a second calculation.

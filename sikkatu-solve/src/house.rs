@@ -26,6 +26,8 @@ use crate::scheme::{Bar, Plate, Put, Scheme, Spring, V3};
 
 /// The largest side of a rectangle of a slab, mm.
 pub const STEP_MM: f64 = 300.0;
+/// How far a load may lie beyond the edge of a slab and still be on it, mm.
+const BEYOND_MM: f64 = 300.0;
 /// How far the end of a column and what it meets may differ in height, mm.
 const FOOT_MM: i64 = 60;
 
@@ -58,6 +60,9 @@ pub struct Run {
     pub first: usize,
     /// Where it starts along its line, mm of the plan or of height.
     pub start: f64,
+    /// The sides of its section, mm: of a beam its width and its depth, of a column along X and
+    /// along Y.
+    pub size: [f64; 2],
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -103,8 +108,9 @@ pub struct House {
     pub parts: Vec<Part>,
     pub runs: Vec<Run>,
     pub fields: Vec<Field>,
-    /// The pile of each spring.
+    /// The pile of each spring, and its sides along X and along Y, mm.
     pub piles: Vec<PilId>,
+    pub pile_sizes: Vec<[f64; 2]>,
 }
 
 /// Along x or along y between two places.
@@ -193,13 +199,14 @@ impl Net {
     }
 }
 
-/// The places between `marks`, no two farther apart than `step`.
-fn steps(marks: &BTreeSet<i64>, step: f64) -> Vec<f64> {
+/// The places between `marks`, no two farther apart than [`STEP_MM`], and each such step cut
+/// into `cut` more.
+fn steps(marks: &BTreeSet<i64>, cut: usize) -> Vec<f64> {
     let marks: Vec<i64> = marks.iter().copied().collect();
     let mut out: Vec<f64> = Vec::new();
     for w in marks.windows(2) {
         let (a, d) = (w[0] as f64, (w[1] - w[0]) as f64);
-        let n = (d / step).ceil().max(1.0) as usize;
+        let n = (d / STEP_MM).ceil().max(1.0) as usize * cut;
         out.extend((0..n).map(|k| a + d * k as f64 / n as f64));
     }
     out.extend(marks.last().map(|m| *m as f64));
@@ -232,7 +239,14 @@ enum Under {
 }
 
 impl House {
-    pub fn new(p: &Project, norms: &dyn NormPackage, soft: &Stiffness) -> Result<House, Unfit> {
+    /// The scheme of `p`. Each rectangle its slabs are cut into is cut once more, into `cut`
+    /// along X by `cut` along Y: 1 leaves it whole.
+    pub fn new(
+        p: &Project,
+        norms: &dyn NormPackage,
+        soft: &Stiffness,
+        cut: usize,
+    ) -> Result<House, Unfit> {
         let st = &p.structure;
         if st.columns.is_empty() {
             return Err(Unfit::NoFrame);
@@ -253,6 +267,7 @@ impl House {
             under: BTreeMap::new(),
             shear: norms.analysis().shear,
             torsion: soft.torsion / soft.level,
+            cut: cut.max(1),
         };
         for (z, deck) in &decks {
             b.deck(*z, deck, &posts, norms.analysis().poisson);
@@ -261,13 +276,14 @@ impl House {
         for post in &posts {
             b.post(post, &heights);
         }
-        let piles = b.piles(p, &posts);
+        let (piles, pile_sizes) = b.piles(p, &posts).into_iter().unzip();
         let mut house = House {
             scheme: b.scheme,
             parts: Vec::new(),
             runs: b.runs,
             fields: b.fields,
             piles,
+            pile_sizes,
         };
         house.scheme.joints = b.net.joints;
         if let Some(id) = house.hangs() {
@@ -529,7 +545,7 @@ impl Field {
     }
 
     /// The plate under a point, or the nearest one with the point moved to its edge when that
-    /// is no farther than [`STEP_MM`].
+    /// is no farther than [`BEYOND_MM`].
     fn under(&self, (x, y): (f64, f64)) -> Option<((usize, usize), (f64, f64))> {
         for i in Field::gaps(&self.xs, x) {
             for j in Field::gaps(&self.ys, y) {
@@ -549,7 +565,7 @@ impl Field {
                 best = (d, (i, j), to);
             }
         }
-        (best.0 <= STEP_MM * STEP_MM).then_some((best.1, best.2))
+        (best.0 <= BEYOND_MM * BEYOND_MM).then_some((best.1, best.2))
     }
 
     fn put(&self, (i, j): (usize, usize), (x, y): (f64, f64), f: V3) -> Put {
@@ -798,6 +814,7 @@ struct Builder {
     shear: f64,
     /// The share of the torsional stiffness of a beam beside that of its modulus.
     torsion: f64,
+    cut: usize,
 }
 
 impl Builder {
@@ -825,7 +842,7 @@ impl Builder {
             along.extend([l.lo, l.hi]);
             across.insert(l.pos);
         }
-        let (lines_x, lines_y) = (steps(&xs, STEP_MM), steps(&ys, STEP_MM));
+        let (lines_x, lines_y) = (steps(&xs, self.cut), steps(&ys, self.cut));
         let zf = z as f64;
         for s in &deck.slabs {
             let mut plates = BTreeMap::new();
@@ -872,7 +889,7 @@ impl Builder {
                 }));
                 let on = columns.iter().filter(|q| l.holds(**q));
                 marks.extend(on.map(|q| if l.along_x { q.0 } else { q.1 }));
-                steps(&marks, STEP_MM)
+                steps(&marks, self.cut)
             } else {
                 let lines = if l.along_x { &lines_x } else { &lines_y };
                 let (lo, hi) = (l.lo as f64, l.hi as f64);
@@ -920,6 +937,7 @@ impl Builder {
             at: places.iter().map(|t| t - places[0]).collect(),
             first,
             start: places[0],
+            size: [size.0, size.1],
         });
     }
 
@@ -942,8 +960,13 @@ impl Builder {
         self.run(&c.id, RunKind::Column, &points, &places, c.size, c.e, 1.0);
     }
 
-    /// The springs of the piles, and the caps for the loads on them. The pile of each spring.
-    fn piles(&mut self, p: &Project, posts: &[Post]) -> Vec<PilId> {
+    /// The springs of the piles, and the caps for the loads on them. The pile of each spring
+    /// and its sides.
+    fn piles(&mut self, p: &Project, posts: &[Post]) -> Vec<(PilId, [f64; 2])> {
+        let sides = |id: &SecId| {
+            let s = p.lib.sections.iter().find(|s| &s.id == id);
+            s.map_or([0.0; 2], |s| [s.b_mm.0 as f64, s.h_mm.0 as f64])
+        };
         let mut names = Vec::new();
         for f in &p.structure.footings {
             if f.kind == FootingKind::GradeBeam {
@@ -983,7 +1006,7 @@ impl Builder {
                     arm: [0, 1, 2].map(|k| head[k] - at[k]),
                     k: [side, side, up].map(|k| k * 1000.0),
                 });
-                names.push(q.id.clone());
+                names.push((q.id.clone(), sides(&q.section)));
             }
         }
         names

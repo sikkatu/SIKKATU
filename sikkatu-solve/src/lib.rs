@@ -7,6 +7,7 @@
 //!   solved front by front ([`factor`]) in an order found from the places of the joints
 //!   ([`order`]);
 //! * [`house`]: the scheme of a project;
+//! * [`faces`]: where its parts hold each other, and so where their forces are read (PR 4.6);
 //! * [`analysis`]: its forces under the combinations of loads, and its sags;
 //! * [`deck`]: a scheme as a model of another program, and its answers beside ours (PR 4.5);
 //! * [`second`]: which places of a house that program is asked about.
@@ -14,6 +15,7 @@
 pub mod analysis;
 pub mod bar;
 pub mod deck;
+pub mod faces;
 pub mod factor;
 pub mod house;
 pub mod order;
@@ -22,6 +24,6 @@ pub mod scheme;
 mod second;
 pub mod statics;
 
-pub use analysis::{analyse, analyse_twice, Analysis};
+pub use analysis::{analyse, analyse_cut, analyse_twice, Analysis};
 pub use deck::Deck;
 pub use house::Unfit;

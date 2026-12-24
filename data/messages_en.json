@@ -276,6 +276,10 @@
       "message": "The second calculation of the house did not work out: {detail}.",
       "hint": "The first calculation stands. Run solve.run once more; if that does not help, install suanPan again (tools/suanpan-fetch.sh)."
     },
+    "hand-count-differs": {
+      "message": "The analysis and a simple count by areas are far apart: {detail}.",
+      "hint": "This happens where one part of the frame is much stiffer than the next. Let an engineer look at this place before the house is built."
+    },
     "load-path-broken": {
       "message": "Element {ids} has no chain of supports down to a pile.",
       "hint": "Add a support under the element."
@@ -856,7 +860,7 @@
     "geology.read": "Reads the PDF of a site investigation report from inputs/ (file or blob) with the language model twice: the pages in another order and the request worded otherwise, a scan as a picture (class vision). Writes the draft of the transfer into inputs/geology.draft.json (format sikkatu-geology/3) and answers with it and the list of discrepancies: readings that differ, errors in the arithmetic and the text of the report, values taken by a rule. The model of the project does not change; geology.import takes the draft after the user's answers.",
     "geology.import": "Carries a borehole file (format sikkatu-geology/3 or /2: logs, laboratory, layers and engineering soil units, static sounding, pile tables and parameters, allowable pressure, the recommendations of the report) into the block geology; the place of the boreholes is x_mm and y_mm, UTM from the point of the plot, or around a borehole of place. Errors (geology-*) write nothing; an accepted draft inputs/geology.draft.json is deleted (its bytes stay as the blob of the journal line).",
     "verify.all": "All the checks or one area (scope): which passed, which were skipped and why, the findings, what was not checked; exit 1 if there is an error.",
-    "export.all": "The release into out/: the IFC of the model for now (only=ifc) and, once the loads are built, model.loads.json: the loads and their way down to the piles, for SikkatuCAD to draw. Does not start while the model has errors; the file is read back and checked against the model, the core of SikkatuCAD (cadtool or cad-lib, inputs/local/tools.json) builds every element; the answer is manifest.json."
+    "export.all": "The release into out/: the IFC of the model (only=ifc); once the loads are built, model.loads.json: the loads and their way down to the piles; once the house is analysed, model.results.json: the sags, the forces and what the piles carry. SikkatuCAD draws them. left_out in the answer says which file did not come out and why: an analysis out of date needs solve.run first. Does not start while the model has errors; the file is read back and checked against the model, the core of SikkatuCAD (cadtool or cad-lib, inputs/local/tools.json) builds every element; the answer is manifest.json."
   },
   "cli": {
     "usage": "How to call:\n  sikkatu call OPERATION [--project DIR] [--args JSON|@FILE|-] [--reason TEXT] [--llm live|off|replay:FILE] [--dry-run] [--json] [--as-agent]\n  sikkatu GROUP ACTION [--field-name VALUE ...] [the same flags]\n  sikkatu GROUP ACTION --help\n  sikkatu chat [--project DIR] [--llm live|replay:FILE] [--input FILE] [--session NAME]\n  sikkatu trace summary [--project DIR] [--session NAME]\n  sikkatu serve [--http 127.0.0.1:PORT] --token-file FILE --projects-dir DIR [--llm live|off|replay:FILE]\n  sikkatu token new FILE\n\nA value that starts with “@” is read from a file; “@@” is a literal “@”. The project: --project, else the current directory if it holds project.json, else the variable SIKKATU_PROJECT. If stdout is not a terminal or --json is given, the answer is printed as one line of JSON.\n\nOperations:",

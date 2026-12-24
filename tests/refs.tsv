@@ -60,6 +60,8 @@ site-bad	tests/site/bad-{multi,hole}.geojson	broken	PR	4.8
 solve	tests/solve/house-{a,b}.expected.json	ref	PR	4.4
 solve-results	tests/solve/house-{a,b}.results.json	golden	PR	4.4
 solve-suanpan	tests/solve/house-a.suanpan.txt	recorded	PR	4.5
+solve-drawn	tests/solve/house-a.model.results.json	golden	PR	4.6
+solve-houses	tests/solve/houses.tsv	golden	PR	4.6
 stub	tests/stub/suanpan-{answers,wrong,error}	broken	PR	4.5
 trace	tests/trace/events.jsonl tests/trace/expected.txt	golden	PR	4.7
 section-sc	tests/section/sc{01..12}.json	ref	partner	5.1

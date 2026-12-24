@@ -150,7 +150,7 @@ fn loads_come_to_the_joints_whole() {
     for name in ["house-a", "house-b"] {
         let p = sample(name);
         let norms = sikkatu_norms::package(p.meta.norm_package.as_str()).unwrap();
-        let house = House::new(&p, norms, &norms.analysis().forces).unwrap();
+        let house = House::new(&p, norms, &norms.analysis().forces, 1).unwrap();
         let s = &house.scheme;
         let along = |bar: usize, at: f64| -> V3 {
             let [a, b] = s.bars[bar].joints.map(|j| s.joints[j]);

@@ -33,7 +33,7 @@ pub const HOUSES: [&str; 12] = [
 /// The house whose answers are kept, and where.
 const KEPT: (&str, &str) = ("house-a", "tests/solve/house-a.suanpan.txt");
 
-fn call(op: &str, args: Value, project: &Path, suanpan: Option<&Path>) -> Reply {
+pub fn call(op: &str, args: Value, project: &Path, suanpan: Option<&Path>) -> Reply {
     let mut c = sikkatu_ops::Call::new(op);
     c.args = args;
     c.project = Some(project.display().to_string());
@@ -53,12 +53,20 @@ fn must(op: &str, args: Value, project: &Path) -> Result<Value, String> {
 
 /// The project of a house under `dir`, with its loads.
 pub fn project(root: &Path, dir: &Path, name: &str) -> Result<PathBuf, String> {
+    let p = planned(root, dir, name)?;
+    if !name.starts_with("house") {
+        must("struct.derive", json!({"country": "th"}), &p)?;
+    }
+    must("loads.build", json!({}), &p)?;
+    Ok(p)
+}
+
+/// The project of a house under `dir` as it is before its frame: with its plan and its soil.
+/// The two samples have their frames as well.
+pub fn planned(root: &Path, dir: &Path, name: &str) -> Result<PathBuf, String> {
     let p = dir.join(name);
     if name.starts_with("house") {
-        let mut m = crate::solve::loaded(root, name)?;
-        m.loads = Default::default();
-        fs::create_dir_all(&p).map_err(|e| e.to_string())?;
-        Store::create(&p, &m).map_err(|e| format!("{e:?}"))?;
+        sample(&root.join("tests/fixtures").join(name), &p)?;
     } else {
         match name.as_bytes()[0] {
             b'b' => drop(crate::plan::plan_bytes(dir, name)?),
@@ -86,10 +94,19 @@ pub fn project(root: &Path, dir: &Path, name: &str) -> Result<PathBuf, String> {
         let place = json!({"borehole": "bh-1", "x_mm": 5000, "y_mm": 6000});
         let import = json!({"file": "inputs/geology.json", "place": place});
         must("geology.import", import, &p)?;
-        must("struct.derive", json!({"country": "th"}), &p)?;
     }
-    must("loads.build", json!({}), &p)?;
     Ok(p)
+}
+
+/// A new project at `p` with the model of the directory `from`, without its loads.
+pub fn sample(from: &Path, p: &Path) -> Result<(), String> {
+    let file = from.join("project.json");
+    let text = fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+    let mut m = sikkatu_model::from_json_str(&text).map_err(|i| i.message)?;
+    m.loads = Default::default();
+    fs::create_dir_all(p).map_err(|e| e.to_string())?;
+    Store::create(p, &m).map_err(|e| format!("{e:?}"))?;
+    Ok(())
 }
 
 /// A house calculated twice.

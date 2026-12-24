@@ -1,0 +1,269 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! What an engineer looks at before he believes the analysis of a house (PR 4.6), read from the
+//! files of a project that has gone the whole way (`cargo xtask chain`):
+//!
+//! * the piles give back what lies on the house, case by case, and where it lies;
+//! * what each column brings down and each group of piles carries, beside the same loads
+//!   counted by the lever, floor by floor, without any analysis (`sikkatu_struct::way_down`);
+//! * the same project taken the same way once more has the same files, byte for byte;
+//! * with every rectangle of its slabs cut into four the numbers stay where they are.
+//!
+//! How the house is calculated by another program is the business of `cargo xtask
+//! second-check`.
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+use sikkatu_model::results::{Balance, Forces, Results, SagSaid, SlabForces};
+use sikkatu_model::{from_json_str, sha256_hex, Project, Real};
+use sikkatu_norms::weights::G;
+use sikkatu_solve::{analyse_cut, Analysis};
+use sikkatu_struct::way_down;
+
+/// What was found of a house.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Look {
+    /// The analysis, and the first of the SHA-256 of the file a program draws it from.
+    pub run: String,
+    pub drawn: String,
+    /// All that lies on the house, tonnes.
+    pub weight_t: f64,
+    pub piles: usize,
+    pub unknowns: u64,
+    /// Of what it may carry the pile nearest to that does, %.
+    pub pile_pct: Option<f64>,
+    pub settles_mm: [f64; 2],
+    /// Of the slab and of the beam that sag the most: how far, and how far they may.
+    pub slab_mm: Option<[f64; 2]>,
+    pub beam_mm: Option<[f64; 2]>,
+    /// The largest difference between the loads of a case and the answer of the piles, % of
+    /// the loads, and between the middles of the two, mm.
+    pub balance_pct: f64,
+    pub apart_mm: f64,
+    /// By the analysis for one by the lever, the least and the largest: at the feet of the
+    /// columns, and in the groups of piles.
+    pub columns: Beside,
+    pub groups: Beside,
+    /// The files that are not the same when the house goes the same way once more.
+    pub unlike: Vec<String>,
+    pub finer: Finer,
+}
+
+/// Numbers of two calculations beside each other: the least and the largest of the first for one
+/// of the second, and of what.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Beside {
+    pub least: (String, f64),
+    pub most: (String, f64),
+}
+
+/// How far the largest numbers of a kind go when every rectangle of the slabs is cut into four,
+/// % of the largest of the kind in the house.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Finer {
+    /// What a pile carries.
+    pub piles: f64,
+    /// What bends columns and beams, and the shear of beams.
+    pub bends: f64,
+    pub shear: f64,
+    /// What bends slabs and rafts, at the same places.
+    pub slabs: f64,
+}
+
+impl Finer {
+    /// What a mesh that is good enough leaves, %.
+    pub const LIMITS: Finer = Finer {
+        piles: 1.0,
+        bends: 5.0,
+        shear: 8.0,
+        slabs: 8.0,
+    };
+
+    pub fn all(&self) -> [f64; 4] {
+        [self.piles, self.bends, self.shear, self.slabs]
+    }
+}
+
+/// Those that carry less than this share of the mean say nothing of the way of the loads.
+const LOADED: f64 = 0.3;
+
+impl Beside {
+    /// Of pairs of numbers by names, those far below the mean of the second left out.
+    fn of(rows: &[(String, f64, f64)]) -> Beside {
+        let mean = rows.iter().map(|r| r.2).sum::<f64>() / rows.len().max(1) as f64;
+        let mut share: Vec<(String, f64)> = rows
+            .iter()
+            .filter(|r| r.2 > LOADED * mean)
+            .map(|r| (r.0.clone(), r.1 / r.2))
+            .collect();
+        share.sort_by(|a, b| a.1.total_cmp(&b.1));
+        match (share.first(), share.last()) {
+            (Some(least), Some(most)) => Beside {
+                least: least.clone(),
+                most: most.clone(),
+            },
+            _ => Beside::default(),
+        }
+    }
+}
+
+fn read<T: serde::de::DeserializeOwned>(path: PathBuf) -> Result<T, String> {
+    let text = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// The one analysis in the project at `p`.
+fn run_of(p: &Path) -> Result<String, String> {
+    let runs = fs::read_dir(p.join("runs")).map_err(|e| format!("runs: {e}"))?;
+    let mut names = runs.flatten().map(|e| e.file_name().into_string());
+    let found = names.find_map(|n| n.ok().filter(|n| n.starts_with("solve-")));
+    found.ok_or("no analysis".to_string())
+}
+
+/// The files of the analysis and of the release under `p`, by their paths.
+fn made(p: &Path) -> Result<BTreeMap<String, Vec<u8>>, String> {
+    let mut out = BTreeMap::new();
+    for dir in [format!("runs/{}", run_of(p)?), "out".to_string()] {
+        for file in crate::walk_files(&p.join(&dir)) {
+            let path = format!("{dir}/{}", file.display());
+            let bytes = fs::read(p.join(&path)).map_err(|e| format!("{path}: {e}"))?;
+            out.insert(path, bytes);
+        }
+    }
+    Ok(out)
+}
+
+/// Looks at the project at `p` and at the same one that went the same way `again`.
+pub fn look(p: &Path, again: &Path) -> Result<Look, String> {
+    let run = run_of(p)?;
+    let text = fs::read_to_string(p.join("project.json")).map_err(|e| e.to_string())?;
+    let model: Project = from_json_str(&text).map_err(|i| i.message)?;
+    let dir = p.join("runs").join(&run);
+    let results: Results = read(dir.join("results.json"))?;
+    let forces: Forces = read(dir.join("forces.json"))?;
+    let (first, second) = (made(p)?, made(again)?);
+    let mut unlike: Vec<String> = first
+        .iter()
+        .filter(|(path, bytes)| second.get(*path) != Some(*bytes))
+        .map(|(path, _)| path.clone())
+        .collect();
+    unlike.extend(second.into_keys().filter(|k| !first.contains_key(k)));
+    let drawn = first.get("out/model.results.json");
+    let drawn = drawn.map(|b| sha256_hex(b).as_str()[..12].to_string());
+
+    let kn: f64 = results.balance.iter().map(|b| b.loads_kn.0).sum();
+    let off =
+        |b: &Balance| 100.0 * (b.piles_kn.0 - b.loads_kn.0).abs() / b.loads_kn.0.abs().max(1.0);
+    let most = |v: &mut dyn Iterator<Item = f64>| v.fold(0.0, f64::max);
+    let way = way_down(&model, &model.loads);
+    let columns: Vec<(String, f64, f64)> = results
+        .columns
+        .iter()
+        .map(|c| (c.id.to_string(), c.foot_kn.0, way.kn(c.id.as_str())))
+        .collect();
+    let mut groups: BTreeMap<String, (f64, f64)> = BTreeMap::new();
+    for q in &results.piles {
+        let pile = model.structure.piles.iter().find(|x| x.id == q.id);
+        // The piles of one column stand together; of a raft some stand alone.
+        let column = pile.and_then(|x| x.column.as_ref());
+        let name = column.map_or(q.id.to_string(), |c| c.to_string());
+        let to = groups.entry(name).or_default();
+        *to = (to.0 + q.kn.0, to.1 + way.kn(q.id.as_str()));
+    }
+    let groups: Vec<_> = groups.into_iter().map(|(k, v)| (k, v.0, v.1)).collect();
+    let norms = sikkatu_norms::package(model.meta.norm_package.as_str()).ok_or("no norms")?;
+    let cut = analyse_cut(&model, norms, 2).map_err(|e| format!("a finer mesh: {e:?}"))?;
+    let s = &results.summary;
+    let sag = |q: &Option<SagSaid>| q.as_ref().map(|q| [q.sag.mm.0, q.sag.limit_mm.0]);
+    Ok(Look {
+        drawn: drawn.unwrap_or_default(),
+        weight_t: (kn / G * 10.0).round() / 10.0,
+        piles: results.piles.len(),
+        unknowns: results.scheme.unknowns,
+        pile_pct: s.pile.as_ref().and_then(|q| q.used_pct).map(|v| v.0),
+        settles_mm: [s.settles.least_mm.0, s.settles.most_mm.0],
+        slab_mm: sag(&s.slab),
+        beam_mm: sag(&s.beam),
+        balance_pct: most(&mut results.balance.iter().map(off)),
+        apart_mm: most(&mut results.balance.iter().map(|b| b.apart_mm.0)),
+        columns: Beside::of(&columns),
+        groups: Beside::of(&groups),
+        unlike,
+        finer: finer(&results, &forces, &cut),
+        run,
+    })
+}
+
+/// Pairs of numbers of one kind.
+#[derive(Default)]
+struct Pairs(Vec<(f64, f64)>);
+
+impl Pairs {
+    fn put(&mut self, a: Real, b: Real) {
+        self.0.push((a.0, b.0));
+    }
+
+    /// The largest difference, % of the largest of the first.
+    fn pct(&self) -> f64 {
+        let most = self.0.iter().fold(0.0f64, |m, p| m.max(p.0.abs()));
+        let apart = self.0.iter().fold(0.0f64, |m, p| m.max((p.0 - p.1).abs()));
+        100.0 * apart / most.max(1e-9)
+    }
+}
+
+/// The first analysis beside the one on the finer mesh.
+fn finer(r: &Results, f: &Forces, cut: &Analysis) -> Finer {
+    let (q, g) = (&cut.results, &cut.forces);
+    let [mut piles, mut bends, mut shear] = [(); 3].map(|()| Pairs::default());
+    for (a, b) in r.piles.iter().zip(&q.piles) {
+        piles.put(a.kn, b.kn);
+    }
+    for (a, b) in r.columns.iter().zip(&q.columns) {
+        bends.put(a.along_x_knm, b.along_x_knm);
+        bends.put(a.along_y_knm, b.along_y_knm);
+    }
+    for (a, b) in r.beams.iter().zip(&q.beams) {
+        bends.put(a.bottom_knm, b.bottom_knm);
+        bends.put(a.top_knm[0], b.top_knm[0]);
+        bends.put(a.top_knm[1], b.top_knm[1]);
+        shear.put(a.shear_kn, b.shear_kn);
+    }
+    // Floors and rafts apart: a raft bends far more than a floor.
+    let slabs = |raft: bool| {
+        let of = |s: &&SlabForces| s.id.starts_with("ftg-") == raft;
+        let mut pairs = Pairs::default();
+        for (a, b) in f.slabs.iter().zip(&g.slabs).filter(|(a, _)| of(a)) {
+            in_four(a, b, &mut pairs);
+        }
+        pairs.pct()
+    };
+    Finer {
+        piles: piles.pct(),
+        bends: bends.pct(),
+        shear: shear.pct(),
+        slabs: slabs(false).max(slabs(true)),
+    }
+}
+
+/// The moments of a slab under all the loads in the middle of each rectangle, and the mean of
+/// those in the four it was cut into. What is over a beam, a column or a pile is left out.
+fn in_four(a: &SlabForces, b: &SlabForces, to: &mut Pairs) {
+    let at: BTreeMap<[u32; 2], usize> = b.cells.iter().copied().zip(0..).collect();
+    let sum = |rows: &[Vec<Real>], i: usize| rows.iter().map(|r| r[i].0).sum::<f64>();
+    for (n, [i, j]) in a.cells.iter().enumerate() {
+        if a.over.binary_search(&(n as u32)).is_ok() {
+            continue;
+        }
+        let four = [[0, 0], [1, 0], [0, 1], [1, 1]];
+        let four: Vec<usize> = four
+            .iter()
+            .filter_map(|[k, l]| at.get(&[2 * i + k, 2 * j + l]).copied())
+            .collect();
+        for (one, cut) in [(&a.x, &b.x), (&a.y, &b.y)] {
+            let mean = four.iter().map(|c| sum(cut, *c)).sum::<f64>() / four.len() as f64;
+            to.put(Real(sum(one, n)), Real(mean));
+        }
+    }
+}

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! `cargo xtask solve-golden [--update]` (PR 4.4): what the analysis gives for each sample,
-//! `results.json` of `solve.run`, against `tests/solve/<sample>.results.json`.
+//! `results.json` of `solve.run`, against `tests/solve/<sample>.results.json`; and for
+//! [`DRAWN`] the file a program draws it from, `model.results.json` of a release, against
+//! `tests/solve/<sample>.model.results.json` (PR 4.6).
 //!
 //! The samples keep no loads in their models, so they are built anew each time: a change of
 //! the loads, of the norms or of the analysis shows here number by number. The hash of
@@ -13,10 +15,15 @@
 
 use std::path::Path;
 
-use sikkatu_model::{to_canonical, Project};
+use sikkatu_model::loads_file::ModelFile;
+use sikkatu_model::{sha256_hex, to_canonical, Project};
+use sikkatu_solve::Analysis;
 
 /// The samples with a file in `tests/solve/`.
 pub const SAMPLES: [&str; 2] = ["house-a", "house-b"];
+/// The sample whose results are kept as a drawing program gets them as well: an example of the
+/// file for whoever writes such a program.
+pub const DRAWN: &str = "house-a";
 
 /// `tests/fixtures/<name>/project.json` with its loads.
 pub fn loaded(root: &Path, name: &str) -> Result<Project, String> {
@@ -30,22 +37,51 @@ pub fn loaded(root: &Path, name: &str) -> Result<Project, String> {
     Ok(p)
 }
 
-/// `results.json` of a sample.
-pub fn text(root: &Path, name: &str) -> Result<String, String> {
+/// The files of a sample in `tests/solve/` with their texts.
+pub fn texts(root: &Path, name: &str) -> Result<Vec<(String, String)>, String> {
     let p = loaded(root, name)?;
     let norms = sikkatu_norms::package(p.meta.norm_package.as_str())
         .ok_or(format!("{name}: no norm package"))?;
     let a = sikkatu_solve::analyse(&p, norms).map_err(|e| format!("{name}: {e:?}"))?;
-    to_canonical(&a.results).map_err(|e| format!("{name}: {e}"))
+    let text = to_canonical(&a.results).map_err(|e| format!("{name}: {e}"))?;
+    let mut out = Vec::new();
+    if name == DRAWN {
+        out.push((format!("{name}.model.results.json"), drawn(&p, &a, &text)?));
+    }
+    out.push((format!("{name}.results.json"), text));
+    Ok(out)
 }
 
-/// The samples whose results differ from those in `tests/solve/`.
+/// The analysis of `p` as `model.results.json` beside its `model.ifc`.
+fn drawn(p: &Project, a: &Analysis, results: &str) -> Result<String, String> {
+    let ifc = sikkatu_ifc::export(p, &sikkatu_ifc::IfcOptions::default());
+    let of = ModelFile {
+        file: sikkatu_verify::export::MODEL_IFC.to_string(),
+        sha256: sha256_hex(&ifc.map_err(|e| e.to_string())?),
+    };
+    let uuid = p.meta.uuid.as_str();
+    let guid = |id: &str| sikkatu_ifc::guid(uuid, &[id]);
+    let run = format!("solve-{}", &sha256_hex(results.as_bytes()).as_str()[..12]);
+    let run = sikkatu_struct::RunOf {
+        run: &run,
+        results: &a.results,
+        forces: &a.forces,
+        second: None,
+        issues: &[],
+    };
+    let file = sikkatu_struct::results_file(p, run, of, &guid).ok_or("no results")?;
+    file.to_text().map_err(|e| e.to_string())
+}
+
+/// The files in `tests/solve/` that differ from what the samples give.
 pub fn differing(root: &Path) -> Result<Vec<String>, String> {
     let mut out = Vec::new();
     for name in SAMPLES {
-        let file = root.join(format!("tests/solve/{name}.results.json"));
-        if std::fs::read_to_string(&file).ok() != Some(text(root, name)?) {
-            out.push(name.to_string());
+        for (file, text) in texts(root, name)? {
+            let kept = std::fs::read_to_string(root.join("tests/solve").join(&file));
+            if kept.ok() != Some(text) {
+                out.push(file);
+            }
         }
     }
     Ok(out)
@@ -67,17 +103,18 @@ pub fn run(args: &[String]) -> i32 {
             return 2;
         }
         for name in SAMPLES {
-            let file = root.join(format!("tests/solve/{name}.results.json"));
-            let written = text(&root, name).and_then(|text| {
-                std::fs::create_dir_all(root.join("tests/solve"))
-                    .and_then(|()| std::fs::write(&file, text))
-                    .map_err(|e| format!("{}: {e}", file.display()))
+            let written = texts(&root, name).and_then(|files| {
+                for (file, text) in files {
+                    std::fs::write(root.join("tests/solve").join(&file), text)
+                        .map_err(|e| format!("{file}: {e}"))?;
+                    println!("solve-golden: wrote tests/solve/{file}");
+                }
+                Ok(())
             });
             if let Err(e) = written {
                 eprintln!("solve-golden: {e}");
                 return 1;
             }
-            println!("solve-golden: wrote tests/solve/{name}.results.json");
         }
         return 0;
     }
@@ -87,10 +124,8 @@ pub fn run(args: &[String]) -> i32 {
             0
         }
         Ok(d) => {
-            for name in d {
-                eprintln!(
-                    "solve-golden: the analysis of {name} differs from tests/solve/{name}.results.json"
-                );
+            for file in d {
+                eprintln!("solve-golden: the analysis differs from tests/solve/{file}");
             }
             1
         }

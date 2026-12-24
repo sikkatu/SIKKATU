@@ -5,6 +5,7 @@
 mod cases;
 mod derive;
 mod down;
+mod drawn;
 mod foundation;
 mod frame;
 mod loads;
@@ -22,6 +23,7 @@ use sikkatu_model::{Arch, GridAxis, Level};
 pub use cases::{build as build_loads, LoadsReport, NoLoads};
 pub use derive::{derive, Refused, Report, Under, ZoneOf};
 pub use down::{way_down, Pass, WayDown};
+pub use drawn::{results_file, RunOf};
 pub use piles::{pick, Length, NoPile, Want};
 pub use place::{place_of, snow_of, FoundBy, Place, SnowHere};
 pub use rules::{struct_rules, StructRules};

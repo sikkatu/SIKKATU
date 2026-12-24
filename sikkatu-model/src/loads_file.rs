@@ -250,37 +250,41 @@ impl LoadsFile {
     /// The text of the file: canonical JSON with every item of a list on a line of its own,
     /// so that a person can read it and a change shows where it is.
     pub fn to_text(&self) -> Result<String, serde_json::Error> {
-        let v = serde_json::to_value(self)?;
-        let mut out = String::from("{\n");
-        let fields = v.as_object().into_iter().flatten();
-        let one = |v: &serde_json::Value| -> Result<String, serde_json::Error> {
-            Ok(crate::to_canonical_line(v)?.trim_end().to_string())
-        };
-        let mut first = true;
-        for (key, v) in fields {
-            if !std::mem::take(&mut first) {
-                out.push_str(",\n");
-            }
-            out.push_str(&format!("{}:", serde_json::to_string(key)?));
-            match v {
-                serde_json::Value::Array(items) if items.iter().any(|x| x.is_object()) => {
-                    let lines: Result<Vec<String>, _> = items.iter().map(one).collect();
-                    out.push_str(&format!("[\n{}\n]", lines?.join(",\n")));
-                }
-                serde_json::Value::Object(items) if items.values().any(|x| x.is_object()) => {
-                    let line = |(k, x): (&String, &serde_json::Value)| {
-                        Ok(format!("{}:{}", serde_json::to_string(k)?, one(x)?))
-                    };
-                    let lines: Result<Vec<String>, serde_json::Error> =
-                        items.iter().map(line).collect();
-                    out.push_str(&format!("{{\n{}\n}}", lines?.join(",\n")));
-                }
-                other => out.push_str(&one(other)?),
-            }
-        }
-        out.push_str("\n}\n");
-        Ok(out)
+        lines(&serde_json::to_value(self)?)
     }
+}
+
+/// Canonical JSON with every item of a list of objects on a line of its own.
+pub(crate) fn lines(v: &serde_json::Value) -> Result<String, serde_json::Error> {
+    let mut out = String::from("{\n");
+    let fields = v.as_object().into_iter().flatten();
+    let one = |v: &serde_json::Value| -> Result<String, serde_json::Error> {
+        Ok(crate::to_canonical_line(v)?.trim_end().to_string())
+    };
+    let mut first = true;
+    for (key, v) in fields {
+        if !std::mem::take(&mut first) {
+            out.push_str(",\n");
+        }
+        out.push_str(&format!("{}:", serde_json::to_string(key)?));
+        match v {
+            serde_json::Value::Array(items) if items.iter().any(|x| x.is_object()) => {
+                let lines: Result<Vec<String>, _> = items.iter().map(one).collect();
+                out.push_str(&format!("[\n{}\n]", lines?.join(",\n")));
+            }
+            serde_json::Value::Object(items) if items.values().any(|x| x.is_object()) => {
+                let line = |(k, x): (&String, &serde_json::Value)| {
+                    Ok(format!("{}:{}", serde_json::to_string(k)?, one(x)?))
+                };
+                let lines: Result<Vec<String>, serde_json::Error> =
+                    items.iter().map(line).collect();
+                out.push_str(&format!("{{\n{}\n}}", lines?.join(",\n")));
+            }
+            other => out.push_str(&one(other)?),
+        }
+    }
+    out.push_str("\n}\n");
+    Ok(out)
 }
 
 #[cfg(test)]

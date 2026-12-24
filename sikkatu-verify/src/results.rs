@@ -7,7 +7,12 @@
 //! * `solver-version-mismatch`: another version of the solver made it;
 //! * `equilibrium-error`: the piles do not give back what lies on the house: the loads of a
 //!   case, counted from the model, and the sum of what the piles press with differ by more
-//!   than [`BALANCE`];
+//!   than [`BALANCE`], or the middles of the two are more than [`MIDDLE_MM`] apart: a load of
+//!   the right size in a wrong place (PR 4.6);
+//! * `hand-count-differs`: a column brings down far more or far less than the loads counted by
+//!   the lever, floor by floor, without any analysis (`loads.at_foot` of `loads.build`, PR 4.6).
+//!   Another program checks how the scheme is solved; this checks the scheme: a beam that does
+//!   not meet its column shows here alone;
 //! * `pile-overload`, `pile-uplift`: a pile carries more than it may, or is pulled up;
 //! * `util-over` with `data.check` `deflection`: a floor or a beam sags more than the norms
 //!   allow. An estimate for cracked concrete: the reinforcement is not known yet;
@@ -24,6 +29,7 @@ use serde_json::{json, Value};
 use sikkatu_model::lang::{num, num2, object, ByLang, TextFile};
 use sikkatu_model::results::{scheme_hash, Results, Sag, Second, What, Why, SOLVER};
 use sikkatu_model::{Code, Issue};
+use sikkatu_norms::weights::G;
 
 use crate::check::{Check, CheckCtx, CheckReport, Scope};
 
@@ -32,6 +38,13 @@ pub const RESULTS: &str = "results";
 pub const NO_RESULTS: &str = "no-results";
 /// The share of the loads the piles may differ from them by.
 pub const BALANCE: f64 = 1e-3;
+/// How far apart their middles may be, mm.
+pub const MIDDLE_MM: f64 = 10.0;
+/// What a column may bring down by the analysis for what it brings by the lever: in 43 houses
+/// it was between 0.78 and 1.29 of that.
+pub const BY_HAND: [f64; 2] = [0.6, 1.5];
+/// The columns that count: those with this share of the mean of all, or more.
+const LOADED: f64 = 0.3;
 
 /// The texts of the check (`data/texts_<lang>.json`, object `results_check`).
 #[derive(Deserialize)]
@@ -39,12 +52,15 @@ pub const BALANCE: f64 = 1e-3;
 struct Texts {
     version: String,
     balance: String,
+    middle: String,
+    /// A column by the analysis and by hand: `{id}`, `{t}`, `{hand}`.
+    by_hand: String,
     over: String,
     pulled: String,
     sag: String,
     /// A place where two programs differ: `{what}`, `{ours}` and `{theirs}` of `{program}`.
     differ: String,
-    /// What stands between two such places.
+    /// What stands between two such places, or two such columns.
     between: String,
     /// What the numbers are of, with their units.
     pile: String,
@@ -152,6 +168,38 @@ fn of_second(s: &Second) -> Option<Issue> {
     })
 }
 
+/// The columns that the analysis and the count by the lever load quite differently.
+fn by_hand(ctx: &CheckCtx, r: &Results) -> Option<Issue> {
+    let t = texts();
+    let hand = &ctx.model.loads.at_foot;
+    let mean = hand.values().map(|t| t.0).sum::<f64>() / hand.len().max(1) as f64;
+    let mut columns = Vec::new();
+    for c in &r.columns {
+        let Some(hand) = hand.get(&c.id).filter(|t| t.0 >= LOADED * mean) else {
+            continue;
+        };
+        let tonnes = (c.foot_kn.0 / G * 10.0).round() / 10.0;
+        if !(BY_HAND[0]..=BY_HAND[1]).contains(&(tonnes / hand.0)) {
+            columns.push((c.id.to_string(), tonnes, hand.0));
+        }
+    }
+    let words = columns.iter().map(|(id, tonnes, hand)| {
+        let with = [
+            ("id", id.clone()),
+            ("t", num(*tonnes)),
+            ("hand", num(*hand)),
+        ];
+        fill(&t.by_hand, &with)
+    });
+    let detail = words.collect::<Vec<_>>().join(&t.between);
+    let data = columns
+        .iter()
+        .map(|(id, tonnes, hand)| json!({"id": id, "t": tonnes, "by_hand_t": hand}));
+    let data = json!({"columns": data.collect::<Vec<_>>()});
+    let ids: Vec<String> = columns.iter().map(|c| c.0.clone()).collect();
+    (!ids.is_empty()).then(|| found(Code::HandCountDiffers, ids, detail, data))
+}
+
 fn issues(ctx: &CheckCtx, r: &Results) -> Vec<Issue> {
     let t = texts();
     let mut out = Vec::new();
@@ -187,8 +235,19 @@ fn issues(ctx: &CheckCtx, r: &Results) -> Vec<Issue> {
                 fill(&t.balance, &with),
                 data,
             ));
+        } else if let Some(b) = of_case.filter(|b| b.apart_mm.0 > MIDDLE_MM) {
+            let with = [("case", c.name.clone()), ("mm", num(b.apart_mm.0))];
+            let data = json!({"case": c.id, "apart_mm": b.apart_mm});
+            let ids = vec![c.id.to_string()];
+            out.push(found(
+                Code::EquilibriumError,
+                ids,
+                fill(&t.middle, &with),
+                data,
+            ));
         }
     }
+    out.extend(by_hand(ctx, r));
     for q in &r.piles {
         let pile = ctx.model.structure.piles.iter().find(|p| p.id == q.id);
         if let Some(allow) = pile.and_then(|p| p.allow_kn).filter(|a| q.kn.0 > a.0) {
@@ -211,6 +270,7 @@ fn issues(ctx: &CheckCtx, r: &Results) -> Vec<Issue> {
             mm,
             span_mm,
             limit_mm,
+            ..
         }) = sag
         else {
             continue;
@@ -251,6 +311,7 @@ impl Check for ResultsCheck {
             Code::StaleResults,
             Code::SolverVersionMismatch,
             Code::EquilibriumError,
+            Code::HandCountDiffers,
             Code::PileOverload,
             Code::PileUplift,
             Code::UtilOver,

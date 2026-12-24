@@ -72,7 +72,10 @@ cargo xtask refs-check --pr N.M
 The other jobs: `cargo deny check licenses sources`; `cargo deny check advisories` for the
 workspace and for every spike (known vulnerabilities; one of the workspace fails the run,
 one of a spike is a warning in `SUMMARY.md`; run once a week without a push as well); each
-spike under `spikes/` with its own `cargo test --release --locked`; and `cad-lib`, the core of
+spike under `spikes/` with its own `cargo test --release --locked`; `chain`, twelve houses from
+the words of the client to the forces in their piles on x86_64 and arm64 (`cargo run --release
+--locked -p xtask -- chain`: after a change of a plan, a frame, loads or the analysis `--update`
+writes their numbers, `tests/solve/houses.tsv`, for the reviewer to read); and `cad-lib`, the core of
 SikkatuCAD on x86_64 and arm64 (`cargo clippy -p sikkatu-verify --features cad-lib --all-targets --locked -- -D
 warnings`, `cargo test -p sikkatu-verify --features cad-lib --locked cad_`).
 
@@ -94,7 +97,7 @@ the maintainer will do.
 
 `docs/PROJECT_STATUS.md`, `docs/PROJECT_STATUS.ru.md` and `docs/PROJECT_STATUS.zh-CN.md`
 change together, in the status commits only. A completed row counts 1 and a row in
-progress 0.25. There are 81 rows, by phase 6, 4, 6, 16, 7, 8, 10, 10 and 14. A phase shows a
+progress 0.25. There are 85 rows, by phase 6, 4, 6, 18, 8, 8, 11, 10 and 14. A phase shows a
 whole percent; the overall figure shows one decimal. Each figure is worked out again from
 the whole table, never by adding to the last figure.
 

@@ -153,6 +153,38 @@ fn the_samples_stand() {
     }
 }
 
+/// The piles of `house-a` carry what its loads weigh when they are worked out apart from the
+/// program (`tests/fixtures/house-a/expected/loads.json`), and where they lie: the frame, the
+/// roof, people and those who mend the roof. Of the floors a part is on the ground under the
+/// stair, and `sikkatu-struct` holds that case by its kinds.
+#[test]
+fn the_piles_answer_the_loads_worked_out_by_hand() {
+    let r = read("house-a.results.json");
+    let hand = read("../fixtures/house-a/expected/loads.json");
+    let kn = |key: &str| hand[key].as_f64().unwrap();
+    // But for the people on the half of a flight that stands on the ground.
+    let people = kn("people_on_floors") + kn("people_on_stair") - 0.9 * 2.0 * 3.0 / 2.0;
+    let cases = [
+        (0, kn("frame")),
+        (2, kn("roof")),
+        (3, people),
+        (4, kn("repair")),
+    ];
+    for (i, want) in cases {
+        let got = r["balance"][i]["piles_kn"].as_f64().unwrap();
+        assert!(
+            (got - want).abs() <= 1e-3 * want,
+            "case {i}: {got} for {want}"
+        );
+    }
+    for house in ["house-a", "house-b"] {
+        let r = read(&format!("{house}.results.json"));
+        for b in r["balance"].as_array().unwrap() {
+            assert_eq!(b["apart_mm"], 0, "{house}: {b}");
+        }
+    }
+}
+
 /// `house-a` with its loads, changed afterwards.
 fn house_a(change: impl Fn(&mut Project)) -> Project {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/fixtures/house-a");

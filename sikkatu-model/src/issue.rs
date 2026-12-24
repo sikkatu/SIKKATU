@@ -173,6 +173,7 @@ codes! {
     RelationMismatch => "relation-mismatch", Warnings, Warning;
     SolverVersionMismatch => "solver-version-mismatch", Warnings, Warning;
     SecondSolverFailed => "second-solver-failed", Warnings, Warning;
+    HandCountDiffers => "hand-count-differs", Warnings, Warning;
     LoadPathBroken => "load-path-broken", FrameAndPiles, Error;
     LateralSystemMissing => "lateral-system-missing", FrameAndPiles, Error;
     ColumnGap => "column-gap", FrameAndPiles, Error;
@@ -405,7 +406,7 @@ mod tests {
             );
             assert_eq!(Code::parse(s), Some(*c));
         }
-        assert_eq!(Code::ALL.len(), 138);
+        assert_eq!(Code::ALL.len(), 139);
         assert_eq!(
             Code::ALL
                 .iter()

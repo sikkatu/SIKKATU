@@ -442,6 +442,27 @@
   },
   "load_names": {"frame": "Estructura y cimentación", "floor": "Pisos", "ceiling": "Plafones", "wall": "Muros, puertas y ventanas", "stair": "Escaleras", "soil": "Tierra sobre los dados", "roof": "Techo", "people": "Personas y muebles", "repair": "Trabajos en el techo", "snow": "Nieve"},
   "combination_names": {"strength": "Resistencia: {what}", "strength_long": "Resistencia, cargas de larga duración: {what}", "sag": "Flecha: {what}", "sag_long": "Flecha, cargas de larga duración: {what}", "house": "peso de la casa", "part": "{case} ({pct} %)"},
+  "results_file": {
+    "names": {"pile": "Carga en el pilote", "sag": "Flecha", "moment": "Momento flexionante", "shear": "Fuerza cortante", "axial": "Fuerza axial", "twist": "Torsión", "moment_x": "Momento flexionante en X", "moment_y": "Momento flexionante en Y", "moment_xy": "Momento torsionante de la losa"},
+    "notes": [
+      "Aquí no se revisó la resistencia de vigas, columnas, losas ni cimentación: todavía no se elige el acero de refuerzo.",
+      "Las flechas son una estimación: se supone concreto agrietado y todavía no se conoce el acero.",
+      "El asentamiento de los pilotes es una estimación a partir de lo que pueden llevar. Una prueba de carga lo dice mejor.",
+      "Entre las cargas todavía no hay viento ni sismo.",
+      "El cálculo lo hizo un programa; ningún ingeniero lo ha revisado."
+    ],
+    "summary": {
+      "pile": "El pilote más cargado ({axes}) lleva {t} t de las {allow} t que puede llevar.",
+      "pile_alone": "El pilote más cargado ({axes}) lleva {t} t.",
+      "settles": "Los pilotes se asentarán {least}–{most} mm.",
+      "settles_even": "Los pilotes se asentarán {most} mm.",
+      "column": "La columna {axes} es la que más baja a la cimentación: {t} t.",
+      "slab": "La losa {axes} es la que más se flecha: {mm} mm, y se permiten {limit} mm.",
+      "beam": "De las vigas, la {axes} es la que más se flecha: {mm} mm, y se permiten {limit} mm.",
+      "weight": "Todo lo que carga la casa, {t} t, llega a los pilotes.",
+      "second": "Dos programas distintos, Sikkatu y {program}, calcularon la casa y sus números coinciden."
+    }
+  },
   "masonry": {"aac": "Block de concreto celular", "hollow_block": "Block hueco", "brick": "Tabique rojo macizo"},
   "struct_check": {
     "column": "columna {id}",
@@ -469,6 +490,8 @@
   "results_check": {
     "version": "el cálculo lo hizo la versión {run} y el programa tiene la versión {now}",
     "balance": "{case}: sobre la casa hay {loads} kN y los pilotes responden con {piles} kN",
+    "middle": "{case}: el centro de las cargas y el centro de lo que devuelven los pilotes están a {mm} mm uno del otro",
+    "by_hand": "la columna {id}: {t} t según el cálculo, {hand} t según las áreas que sostiene",
     "over": "le llegan {kn} kN y puede cargar {allow} kN",
     "pulled": "lo jalan hacia arriba con {kn} kN",
     "sag": "la flecha es de {mm} mm en un claro de {span} m y el límite es de {limit} mm",

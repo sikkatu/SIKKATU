@@ -276,6 +276,10 @@
       "message": "El segundo cálculo de la casa no salió: {detail}.",
       "hint": "El primer cálculo sigue siendo válido. Vuelve a ejecutar solve.run; si no sirve, instala suanPan de nuevo (tools/suanpan-fetch.sh)."
     },
+    "hand-count-differs": {
+      "message": "El cálculo y la cuenta sencilla por áreas quedan muy lejos: {detail}.",
+      "hint": "Pasa cuando una parte de la estructura es mucho más rígida que la vecina. Que un ingeniero vea este lugar antes de construir."
+    },
     "load-path-broken": {
       "message": "El elemento {ids} no tiene una cadena de apoyos hasta un pilote.",
       "hint": "Agrega un apoyo bajo el elemento."
@@ -856,7 +860,7 @@
     "geology.read": "Lee el PDF de un estudio de mecánica de suelos de inputs/ (file o blob) con el modelo de lenguaje dos veces: las páginas en otro orden y la solicitud redactada de otra forma, un escaneo como imagen (clase vision). Escribe el borrador de la captura en inputs/geology.draft.json (formato sikkatu-geology/3) y responde con él y la lista de discrepancias: lecturas que difieren, errores en la aritmética y el texto del estudio, valores tomados por una regla. El modelo del proyecto no cambia; geology.import toma el borrador después de las respuestas del usuario.",
     "geology.import": "Pasa un archivo de sondeos (formato sikkatu-geology/3 o /2: registros, laboratorio, estratos y unidades geotécnicas, sondeo de penetración estática, tablas y parámetros de pilotes, presión admisible, las recomendaciones del estudio) al bloque geology; la ubicación de los sondeos es x_mm y y_mm, UTM desde el punto del terreno, o alrededor de un sondeo de place. Los errores (geology-*) no escriben nada; un borrador aceptado inputs/geology.draft.json se borra (sus bytes quedan como blob de la línea de la bitácora).",
     "verify.all": "Todas las revisiones o un área (scope): cuáles pasaron, cuáles se omitieron y por qué, los hallazgos, lo que no se revisó; exit 1 si hay un error.",
-    "export.all": "La entrega en out/: por ahora el IFC del modelo (only=ifc) y, cuando ya están las cargas, model.loads.json: las cargas y su camino hasta los pilotes, para que SikkatuCAD las dibuje. No inicia mientras el modelo tenga errores; el archivo se lee de vuelta y se compara con el modelo, el núcleo de SikkatuCAD (cadtool o cad-lib, inputs/local/tools.json) construye cada elemento; la respuesta es manifest.json."
+    "export.all": "La entrega en out/: el IFC del modelo (only=ifc); cuando ya están las cargas, model.loads.json: las cargas y su camino hasta los pilotes; cuando la casa ya está calculada, model.results.json: las flechas, las fuerzas y lo que lleva cada pilote. SikkatuCAD los dibuja. left_out en la respuesta dice qué archivo no salió y por qué: si el cálculo está desactualizado, primero solve.run. No inicia mientras el modelo tenga errores; el archivo se lee de vuelta y se compara con el modelo, el núcleo de SikkatuCAD (cadtool o cad-lib, inputs/local/tools.json) construye cada elemento; la respuesta es manifest.json."
   },
   "cli": {
     "usage": "Cómo llamar:\n  sikkatu call OPERACIÓN [--project CARPETA] [--args JSON|@ARCHIVO|-] [--reason TEXTO] [--llm live|off|replay:ARCHIVO] [--dry-run] [--json] [--as-agent]\n  sikkatu GRUPO ACCIÓN [--nombre-del-campo VALOR ...] [las mismas opciones]\n  sikkatu GRUPO ACCIÓN --help\n  sikkatu chat [--project CARPETA] [--llm live|replay:ARCHIVO] [--input ARCHIVO] [--session NOMBRE]\n  sikkatu trace summary [--project CARPETA] [--session NOMBRE]\n  sikkatu serve [--http 127.0.0.1:PUERTO] --token-file ARCHIVO --projects-dir CARPETA [--llm live|off|replay:ARCHIVO]\n  sikkatu token new ARCHIVO\n\nUn valor que empieza con «@» se lee de un archivo; «@@» es una «@» literal. El proyecto: --project; si no, la carpeta actual si contiene project.json; si no, la variable SIKKATU_PROJECT. Si stdout no es una terminal o se da --json, la respuesta se imprime como una sola línea de JSON.\n\nOperaciones:",

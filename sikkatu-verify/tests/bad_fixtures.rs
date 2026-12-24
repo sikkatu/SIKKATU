@@ -167,6 +167,13 @@ fn bad_results_fixtures() {
         assert!(!words.contains(['{', '}']), "{words}");
         seen.insert(code);
     }
+    // The loads of a case and the answer of the piles are as large, but not in one place.
+    let mut aside = good.clone();
+    aside["balance"][1]["apart_mm"] = 55.0.into();
+    let found = judged(&aside, None).issues;
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].code, Code::EquilibriumError);
+    assert!(found[0].message.contains("55"), "{}", found[0].message);
     for code in [Code::SolversDiffer, Code::SecondSolverFailed] {
         let name = format!("fixtures/bad/{code}.second.json");
         let second: Second = serde_json::from_str(&read(&name)).unwrap();

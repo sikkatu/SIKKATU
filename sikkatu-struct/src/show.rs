@@ -33,6 +33,20 @@ fn names() -> &'static BTreeMap<LoadWhat, String> {
     &object::<Names>(TextFile::Texts, "load_names", &T).0
 }
 
+pub(crate) fn case_of(c: &LoadCase) -> CaseOf {
+    CaseOf {
+        id: c.id.clone(),
+        name: c.name.clone(),
+        nature: c.nature,
+        gamma_f: c.gamma_f,
+        source: c.source.clone(),
+        long_share: c.long_share,
+        total_kn: c.total_kn,
+        total_t: c.total_t,
+        values: c.values.clone(),
+    }
+}
+
 /// The words for a combination (object `combination_names`).
 #[derive(Deserialize)]
 struct Combined {
@@ -353,22 +367,7 @@ pub fn loads_file(
             .filter(|(w, _)| used(w))
             .map(|(w, s)| (*w, s.clone()))
             .collect(),
-        cases: p
-            .loads
-            .cases
-            .iter()
-            .map(|c| CaseOf {
-                id: c.id.clone(),
-                name: c.name.clone(),
-                nature: c.nature,
-                gamma_f: c.gamma_f,
-                source: c.source.clone(),
-                long_share: c.long_share,
-                total_kn: c.total_kn,
-                total_t: c.total_t,
-                values: c.values.clone(),
-            })
-            .collect(),
+        cases: p.loads.cases.iter().map(case_of).collect(),
         combinations,
         loads,
         surfaces: surfaces.collect(),

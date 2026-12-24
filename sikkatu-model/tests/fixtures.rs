@@ -409,3 +409,60 @@ fn places_by_the_axes() {
     p.grid.clear();
     assert_eq!(p.axes_over([0, 0], [1, 1]), None);
 }
+
+/// Where the middle of a load is, by hand: a floor with the opening of a stair, a wall that is
+/// heavier at one end, a post; one along a column is on the axis of its column.
+#[test]
+fn the_middle_of_a_load() {
+    let load = |v: serde_json::Value| -> sikkatu_model::Load { serde_json::from_value(v).unwrap() };
+    let near = |l: &sikkatu_model::Load, want: [f64; 2]| {
+        let got = l.middle().unwrap();
+        assert!((got[0] - want[0]).abs() < 1e-9, "{got:?} {want:?}");
+        assert!((got[1] - want[1]).abs() < 1e-9, "{got:?} {want:?}");
+    };
+    // 6 x 4 m less 2 x 1 m at its upper right corner, whichever way round they go.
+    let floor = |hole: serde_json::Value| {
+        load(serde_json::json!({
+            "kind": "area", "on": "slb-1", "what": "floor", "kpa": 1.0,
+            "contour": [[0, 0], [6000, 0], [6000, 4000], [0, 4000]], "holes": [hole],
+        }))
+    };
+    let want = [
+        (24.0 * 3000.0 - 2.0 * 5000.0) / 22.0,
+        (24.0 * 2000.0 - 2.0 * 3500.0) / 22.0,
+    ];
+    near(
+        &floor(serde_json::json!([
+            [4000, 3000],
+            [6000, 3000],
+            [6000, 4000],
+            [4000, 4000]
+        ])),
+        want,
+    );
+    near(
+        &floor(serde_json::json!([
+            [4000, 4000],
+            [6000, 4000],
+            [6000, 3000],
+            [4000, 3000]
+        ])),
+        want,
+    );
+    let line = |kn_m: [f64; 2]| {
+        load(serde_json::json!({
+            "kind": "line", "on": "bem-1", "what": "wall",
+            "a": [1000, 500], "b": [4000, 500], "kn_m": kn_m,
+        }))
+    };
+    near(&line([2.0, 2.0]), [2500.0, 500.0]);
+    near(&line([0.0, 3.0]), [3000.0, 500.0]);
+    let post = serde_json::json!({
+        "kind": "point", "on": "bem-1", "what": "roof", "at": [700, 800], "kn": 5.0,
+    });
+    near(&load(post), [700.0, 800.0]);
+    let own = serde_json::json!({
+        "kind": "height", "on": "col-1", "what": "frame", "z_mm": [0, 3000], "kn_m": 2.2,
+    });
+    assert_eq!(load(own).middle(), None);
+}

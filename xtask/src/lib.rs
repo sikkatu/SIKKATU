@@ -4,11 +4,13 @@
 pub mod back;
 pub mod brief;
 pub mod cad_record;
+pub mod chain;
 pub mod chat;
 pub mod geology;
 pub mod ifc_golden;
 pub mod layering;
 pub mod loads;
+pub mod look;
 pub mod pile;
 pub mod plan;
 pub mod refs;

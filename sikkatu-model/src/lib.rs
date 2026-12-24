@@ -26,6 +26,7 @@ pub mod model;
 pub mod patch;
 pub mod program;
 pub mod results;
+pub mod results_file;
 pub mod schema;
 pub mod units;
 pub mod validate;

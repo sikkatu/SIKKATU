@@ -442,6 +442,27 @@
   },
   "load_names": {"frame": "框架和基础", "floor": "楼面", "ceiling": "吊顶", "wall": "墙体和门窗", "stair": "楼梯", "soil": "承台上的土", "roof": "屋面", "people": "人和家具", "repair": "屋面检修", "snow": "积雪"},
   "combination_names": {"strength": "承载力：{what}", "strength_long": "承载力（长期荷载）：{what}", "sag": "挠度：{what}", "sag_long": "挠度（长期荷载）：{what}", "house": "房屋自重", "part": "{case}（{pct}%）"},
+  "results_file": {
+    "names": {"pile": "桩荷载", "sag": "挠度", "moment": "弯矩", "shear": "剪力", "axial": "轴力", "twist": "扭矩", "moment_x": "X 向弯矩", "moment_y": "Y 向弯矩", "moment_xy": "板的扭矩"},
+    "notes": [
+      "这里没有验算梁、柱、板和基础的强度：配筋还没有选定。",
+      "挠度是估算值：按开裂混凝土计算，配筋尚未确定。",
+      "桩的沉降是按其承载力估算的，试桩能给出更准确的数值。",
+      "荷载中暂时没有风和地震。",
+      "本计算由程序完成，未经工程师审核。"
+    ],
+    "summary": {
+      "pile": "受力最大的桩（{axes}）承担 {t} 吨，它最多能承担 {allow} 吨。",
+      "pile_alone": "受力最大的桩（{axes}）承担 {t} 吨。",
+      "settles": "桩将下沉 {least}–{most} 毫米。",
+      "settles_even": "桩将下沉 {most} 毫米。",
+      "column": "传到基础的力最大的是柱 {axes}：{t} 吨。",
+      "slab": "挠度最大的是板 {axes}：{mm} 毫米，允许 {limit} 毫米。",
+      "beam": "梁中挠度最大的是 {axes}：{mm} 毫米，允许 {limit} 毫米。",
+      "weight": "房屋承受的全部荷载 {t} 吨都传到了桩上。",
+      "second": "两个不同的程序（Sikkatu 和 {program}）分别计算了这座房子，结果一致。"
+    }
+  },
   "masonry": {"aac": "加气混凝土砌块", "hollow_block": "空心砌块", "brick": "实心砖"},
   "struct_check": {
     "column": "柱 {id}",
@@ -469,6 +490,8 @@
   "results_check": {
     "version": "计算由版本 {run} 完成，程序现为版本 {now}",
     "balance": "{case}：房屋承受 {loads} kN，而桩的反力为 {piles} kN",
+    "middle": "{case}：荷载的中心与桩反力的中心相差 {mm} 毫米",
+    "by_hand": "柱 {id}：按计算 {t} 吨，按承担面积 {hand} 吨",
     "over": "它承受 {kn} kN，允许 {allow} kN",
     "pulled": "它受到 {kn} kN 的上拔力",
     "sag": "跨度 {span} m，挠度 {mm} mm，允许 {limit} mm",

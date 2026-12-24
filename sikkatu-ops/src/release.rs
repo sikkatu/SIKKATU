@@ -127,11 +127,17 @@ pub struct ManifestParts<'a> {
     pub files: &'a [ReleaseFile],
     pub counts: Value,
     pub options: Value,
+    /// The analysis the files are made from, and the program that made it: `null` in a release
+    /// without them (PR 4.6).
+    pub run_id: Value,
+    pub solver: Value,
+    /// Files that are not in the release though the project has something to make them from,
+    /// each with the code and the words of the reason (PR 4.6).
+    pub left_out: Vec<Value>,
 }
 
-/// `manifest.json`. `run_id` and `solver` stay `null` until the analysis (PR 4.4) exists;
-/// `quantities` and `llm` arrive with the schedules and the report. The norm package is
-/// named with the edition and the hash of its data (PR 4.1).
+/// `manifest.json`. `quantities` and `llm` arrive with the schedules and the report. The norm
+/// package is named with the edition and the hash of its data (PR 4.1).
 pub fn manifest(m: ManifestParts) -> Value {
     let p = m.model;
     let norms = sikkatu_norms::package(p.meta.norm_package.as_str());
@@ -141,12 +147,12 @@ pub fn manifest(m: ManifestParts) -> Value {
         "generated_from": p.meta.updated_at.as_str(),
         "model_hash": p.model_hash().map(|h| h.as_str().to_string()).unwrap_or_default(),
         "rules_hash": m.rules_hash,
-        "run_id": Value::Null,
+        "run_id": m.run_id,
         "engine": {
             "version": env!("CARGO_PKG_VERSION"),
             "commit": option_env!("SIKKATU_COMMIT"),
         },
-        "solver": Value::Null,
+        "solver": m.solver,
         "norm_package": {
             "id": p.meta.norm_package,
             "edition": norms.map(|n| n.edition()),
@@ -154,6 +160,7 @@ pub fn manifest(m: ManifestParts) -> Value {
         },
         "options": m.options,
         "files": m.files.iter().map(file_entry).collect::<Vec<_>>(),
+        "left_out": m.left_out,
         "counts": m.counts,
         "verify": m.verify,
     })
