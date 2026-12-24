@@ -12,16 +12,16 @@
     ]
   },
   "failures_by_reason": {},
-  "ifc_sha256": "389ede009e0b75c273a967a28fd94fd72832d14aeee8f5947a2eb78afc4f67e1",
+  "ifc_sha256": "00318ce63c498e3204da775fa747c7ab8abcaf291db1c73f4c1ac781aa65f26a",
   "mesh_ms": 4,
   "products": [],
   "recorded": true,
   "source": "cadtool call house-b.ifc '{\"op\":\"mesh_report\",\"detail\":\"problems\"}', SikkatuCAD 1.3.5 (99ed40f), x86_64",
   "totals": {
-    "empty": 0,
+    "empty": 1,
     "failed": 0,
     "ok": 229,
-    "products": 229,
+    "products": 230,
     "triangles": 3056
   }
 }

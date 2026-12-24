@@ -188,6 +188,10 @@
       "message": "Room {ids} has too few windows: {detail}.",
       "hint": "Add or widen a window in an outside wall."
     },
+    "plan-no-sun": {
+      "message": "The rooms get less sun than the norm wants: {detail}.",
+      "hint": "Take another variant of the plan, turn the house, or move the windows of the rooms one lives in to a sunny side."
+    },
     "room-unreachable": {
       "message": "Room {ids} cannot be reached from the entrance: {detail}.",
       "hint": "Add a door or a passage from the hall, a corridor, the living room or the stair; keep the floor in front of doors and at the ends of a stair free."
@@ -246,7 +250,7 @@
     },
     "plan-no-candidate": {
       "message": "The generator found no variant of the plan: {detail}.",
-      "hint": "Relax the brief or enlarge the building footprint."
+      "hint": "The answer names the changes that help, each checked by building the house. When there are none, drop some of the rooms or take another plot."
     },
     "sketch-shift-over": {
       "message": "The plan from the sketch does not fit within {tolerance} mm: {detail}.",
@@ -666,7 +670,7 @@
     "brief-incomplete": "required fields of the brief are empty; it is too early to confirm it (error.issues)",
     "brief-reply-no": "the user's answer to the summary is not a yes (“{detail}”); the brief is not confirmed: ask what to correct and pass their words to brief.parse",
     "brief-not-confirmed": "the user has not confirmed the current summary of the brief yet: show brief.summary and call brief.confirm (data.summary_hash is the hash of the current summary)",
-    "plan-no-candidate": "no variant of the plan passed the hard requirements (error.issues, data.report: what stood in the way and what to relax)",
+    "plan-no-candidate": "no house came out of this brief: {what}",
     "zoning-room-unknown": "the zoning has a room {detail} the program of the brief does not have",
     "plan-run-missing": "there is no file of variants runs/{run}/candidates.json: run plan.generate first",
     "plan-run-stale": "the variants {run} were made for another brief or plot (data.brief_changed, data.site_changed): call plan.generate again",
@@ -895,7 +899,7 @@
     "site.set": "The plot in words or numbers: a rectangle or a contour, the side of the entry, the angle of the north, the side of the road, the setbacks, the snow (snow: the number of the snow region or the weight of snow on the ground, 0 where none falls); each value has its source, the quote. A file of a map goes to site.import, the table of a paper to site.corners.",
     "site.import": "The plot from a file of a map or a registry in inputs/ (GeoJSON, KML, KMZ): its contour, its place on the Earth and the north; the axes of the project turn along the sides of the plot, and the boreholes with coordinates go where they are. Several contours: name the right one in pick (its name or number). area_m2 is the area by the papers, if it was said: the contour is checked against it. only_place: true keeps the shape the papers, a sketch or words gave and takes only the place and the north from the map. In the answer plot has the area, the size and the sides (edge is the number for road_edge of site.set, faces is where it looks), notes is what to tell the user; there are no coordinates in it. The plot is drawn into inputs/plot.readback.dxf: rooms can be drawn on it in SikkatuCAD and the file read as a sketch.",
     "site.corners": "The plot by the table of its papers: corners are {n, e} in the order of the paper, n to the north (X in Russian and Chinese papers, Y in Mexican ones), e to the east; or sides are {bearing, length}, the bearing as the paper has it (S 25°8'56.8\" W). unit is m, ft or wah. zone (47N, 18S) only if the paper has UTM on WGS 84; local and old systems go without zone. area_m2 is the area in the paper, always give it when there is one: it lets the program find a misread digit. A place taken from a map before stays. The answer is that of site.import.",
-    "plan.generate": "Up to variants (1–5, 3 by default) variants of the plan for the confirmed brief and the plot, the same for one seed: the footprint of the house, the rooms on the storeys, walls on the grid axes, doors, windows, the stair and the roof. The storeys of the rooms are the agent's zoning (zoning) or the fallback rules. project.json does not change, the variants lie in runs/plan-<hash>/candidates.json. No variant without errors gives plan-no-candidate with a report of what to relax.",
+    "plan.generate": "Up to variants (1–5, 3 by default) variants of the plan for the confirmed brief and the plot, the same for one seed: the footprint of the house, the rooms on the storeys, walls on the grid axes, doors, windows, the stair and the roof. The storeys of the rooms are the agent's zoning (zoning) or the fallback rules. project.json does not change, the variants lie in runs/plan-<hash>/candidates.json. No variant without errors gives plan-no-candidate: its message and data.report.ways name the changes with which a house comes out (each checked by building it).",
     "plan.from_sketch": "The main way (decision 23): the plan the user drew, from the sketch the brief was read from (meta.sketch). Walls are brought into lines on a lattice of 100 mm, no side moves farther than tolerance_mm (200 by default); the doors and windows of the sketch go onto the walls, the rules add only what is missing (a door, the entry, a window for daylight); the stair goes into the rectangle drawn. project.json does not change: the candidate c1 with its list changes and its table areas lies in runs/plan-<hash>/candidates.json, plan.apply puts it in. Beyond the tolerance, sketch-shift-over with the ways out; a stair that does not fit, stair-geometry; errors of the plan, plan-sketch-errors.",
     "plan.apply": "Writes the variant candidate of the run run (plan.generate) into the storeys, the grid, the types and the architecture in one transaction; the hash of the brief goes into arch.derived_from. A run for another brief or plot gives plan-run-stale. The frame and loads of the old plan are removed: struct.derive builds them again.",
     "arch.move_wall": "Moves wall id across its axis by offset_mm (a multiple of 100 mm; towards larger x for a wall along y, towards larger y for a wall along x): the rooms follow, the walls of the storey are drawn again by the rooms, an outside wall moves on all storeys at once, the openings stay where they are; an error of the checks rolls it back.",

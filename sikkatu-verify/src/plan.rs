@@ -27,6 +27,8 @@
 //! - Daylight (`daylight-ratio`): a room that needs it (a habitable one, or as the
 //!   brief says) has windows in its outside walls of at least the ratio of its net floor
 //!   (`room-no-daylight`); a glazed sliding door counts as a window.
+//! - The sun (`insolation`, PR 3.19): in a house in Russia whose place and north are known,
+//!   as many rooms have it as long as the norm wants (`plan-no-sun`, [`crate::sun`]).
 //! - Stairs: the height of a riser and the least tread (`stair-riser-tread`), the risers
 //!   of each flight (`stair-flight-risers`), from the storeys the rule names the width and
 //!   the slope (`stair-internal-width-slope`), all in whole numbers; the flights and their
@@ -72,8 +74,11 @@ use sikkatu_model::{
 };
 
 use crate::check::{Check, CheckCtx, CheckReport, Scope};
-use crate::layout::{holds_rect, open_between, open_to_outside, room_at, room_sides, wall_line};
+use crate::layout::{
+    holds_rect, open_between, open_to_outside, room_at, room_sides, wall_line, RoomSide, WallLine,
+};
 use crate::rules::{Rule, RulePack};
+use crate::sun::{house_sun, HouseSun, RoomSun, SunNorm};
 
 /// The id of the check.
 pub const PLAN: &str = "plan";
@@ -108,7 +113,7 @@ pub struct InternalStairNorm {
 /// The thresholds the check holds a plan to, read from the rules of the norm package
 /// (`data/rules/<package>.json`), where each number stands with its document, edition
 /// and clause. A rule the pack does not have is not checked.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct PlanNorms {
     /// The windows of a room that needs daylight against its floor
     /// (`daylight-ratio`).
@@ -116,6 +121,8 @@ pub struct PlanNorms {
     pub step: Option<StepNorm>,
     pub flight: Option<FlightNorm>,
     pub internal: Option<InternalStairNorm>,
+    /// The sun in the rooms (`insolation`, PR 3.19).
+    pub sun: Option<SunNorm>,
 }
 
 fn param_f(r: &Rule, key: &str) -> Option<f64> {
@@ -155,6 +162,7 @@ impl PlanNorms {
                     levels_from: count(r, "levels_from")? as usize,
                 })
             }),
+            sun: SunNorm::of(rules),
         }
     }
 
@@ -172,6 +180,7 @@ impl PlanNorms {
                     step: None,
                     flight: None,
                     internal: None,
+                    sun: None,
                 },
                 PlanNorms::of,
             )
@@ -210,6 +219,16 @@ pub struct PlanTexts {
     pub off_target: String,
     pub column: String,
     pub daylight: String,
+    /// The sun in the rooms (PR 3.19): too little of it, and enough; one room and its time;
+    /// a time in hours and minutes, in whole hours, in minutes; the days of the norm by
+    /// month and day.
+    pub sun: String,
+    pub sun_fine: String,
+    pub sun_room: String,
+    pub sun_time: String,
+    pub sun_hours: String,
+    pub sun_minutes: String,
+    pub sun_days: BTreeMap<String, String>,
     pub unreachable: String,
     pub unreachable_no_entry: String,
     pub unreachable_through: String,
@@ -232,6 +251,8 @@ pub struct PlanTexts {
     pub explain: String,
     pub roof_names: BTreeMap<String, String>,
     pub roof_later: String,
+    /// A house longer for its width than the usual ones (PR 3.19).
+    pub long_house: String,
     /// The opening over a room two storeys high (PR 3.16) and the words of its forms:
     /// `box`, a rectangle, and `bent`, one with more corners.
     pub second_light: String,
@@ -253,6 +274,35 @@ pub struct PlanTexts {
     /// The house larger than the brief names: its rooms take no less.
     pub area_over: String,
     pub relax: BTreeMap<String, String>,
+    /// What to change after a refusal, each checked by building the house (PR 3.19).
+    pub ways: WaysTexts,
+}
+
+/// The words of the ways out of a refusal (`sikkatu_plan::ways`, PR 3.19).
+#[derive(Clone, Debug, Deserialize)]
+pub struct WaysTexts {
+    /// Why no plan holds, then what helps.
+    pub told: String,
+    pub checked: String,
+    pub checked_two: String,
+    pub none: String,
+    /// A change and the house it gives.
+    pub way: String,
+    /// Two changes at once.
+    pub both: String,
+    pub area: String,
+    pub area_unnamed: String,
+    pub storeys: String,
+    pub setbacks: String,
+    /// Of setbacks the program took by itself.
+    pub setbacks_assumed: String,
+    pub room: String,
+    pub neighbours: String,
+    pub storey: String,
+    pub any_storey: String,
+    pub footprint: String,
+    /// `N`, `E`, `S`, `W` and `all`.
+    pub sides: BTreeMap<String, String>,
 }
 
 /// The texts in the language of the call, read once per language (PR 3.17).
@@ -830,10 +880,14 @@ pub fn glazed(p: &Project, o: &sikkatu_model::Opening) -> bool {
     }
 }
 
-/// The area of the windows in the outside walls of `s`, mm²; of a room two storeys high
-/// also those of the storey above along the opening over it, where that storey has no
-/// room (the second light, PR 3.15).
-pub fn daylight_mm2(p: &Project, s: &Space) -> i128 {
+/// A window of a room with the wall it stands in, the line of that wall and the side of the
+/// room it is on.
+pub type WindowOf<'a> = (&'a sikkatu_model::Opening, &'a Wall, WallLine, RoomSide);
+
+/// The windows in the outside walls of `s`; of a room two storeys high also those of the
+/// storey above along the opening over it, where that storey has no room (the second light,
+/// PR 3.15).
+pub fn windows_of<'a>(p: &'a Project, s: &Space) -> Vec<WindowOf<'a>> {
     let above: Option<LvlId> = double_height(p)
         .into_iter()
         .find(|(_, d)| d.id == s.id)
@@ -852,7 +906,7 @@ pub fn daylight_mm2(p: &Project, s: &Space) -> i128 {
         .iter()
         .filter(|o| glazed(p, o))
         .filter_map(|o| {
-            let w = walls.get(o.host.as_str())?;
+            let w = *walls.get(o.host.as_str())?;
             let l = wall_line(w)?;
             let (a, b) = l.span_of(o);
             let sd = sides.iter().find(|sd| {
@@ -867,8 +921,16 @@ pub fn daylight_mm2(p: &Project, s: &Space) -> i128 {
                     return None;
                 }
             }
-            Some(i128::from(o.width_mm.0) * i128::from((o.head_mm.0 - o.sill_mm.0).max(0)))
+            Some((o, w, l, *sd))
         })
+        .collect()
+}
+
+/// The area of the windows of `s` ([`windows_of`]), mm².
+pub fn daylight_mm2(p: &Project, s: &Space) -> i128 {
+    windows_of(p, s)
+        .into_iter()
+        .map(|(o, ..)| i128::from(o.width_mm.0) * i128::from((o.head_mm.0 - o.sill_mm.0).max(0)))
         .sum()
 }
 
@@ -1078,7 +1140,7 @@ fn reach_issues(p: &Project, out: &mut Vec<Issue>) {
     }
     let entry = !adj[n].is_empty();
     let walked = crate::walk::walked(p);
-    let name = |i: usize| format!("\u{ab}{}\u{bb} ({})", spaces[i].name, spaces[i].id);
+    let name = |i: usize| format!("{} ({})", spaces[i].name, spaces[i].id);
     for (i, s) in spaces.iter().enumerate() {
         if fine[i] && !walked[i].reached {
             let mm = opening_rules().passage_min_mm;
@@ -1622,6 +1684,84 @@ fn program_issues(p: &Project, out: &mut Vec<Issue>) {
     }
 }
 
+/// The rooms with their sun as a list of words: Living room 5 h 10 min and so on.
+fn sun_list(sun: &HouseSun) -> String {
+    let t = plan_texts();
+    let of = |r: &RoomSun| {
+        fill(
+            &t.sun_room,
+            &[("name", r.name.clone()), ("time", sun_time(r.minutes))],
+        )
+    };
+    let all: Vec<String> = sun.rooms.iter().map(of).collect();
+    all.join(sikkatu_model::lang::list_sep())
+}
+
+/// Minutes as hours and minutes in words, to five minutes below: the way they are counted
+/// is good to ten.
+fn sun_time(minutes: i64) -> String {
+    let t = plan_texts();
+    let (h, m) = (minutes / 60, minutes % 60 / 5 * 5);
+    let tpl = match (h, m) {
+        (_, 0) => &t.sun_hours,
+        (0, _) => &t.sun_minutes,
+        _ => &t.sun_time,
+    };
+    fill(tpl, &[("h", h.to_string()), ("m", m.to_string())])
+}
+
+/// What the norm wants of the sun and what the house has, by the template `tpl`.
+fn sun_words(sun: &HouseSun, tpl: &str) -> String {
+    let t = plan_texts();
+    let key = format!("{}-{}", sun.zone.month, sun.zone.day);
+    fill(
+        tpl,
+        &[
+            ("day", t.sun_days.get(&key).cloned().unwrap_or(key)),
+            ("need", sun_time(sun.zone.minutes)),
+            ("rooms", sun.home.rooms.to_string()),
+            ("have", sun.with(sun.zone.minutes).to_string()),
+            ("list", sun_list(sun)),
+        ],
+    )
+}
+
+/// The sun in the rooms of the house of `p` as a sentence, where the norm speaks of it and
+/// the house has as much as it wants (PR 3.19).
+pub fn sun_sentence(p: &Project) -> Option<String> {
+    let norms = PlanNorms::of_project(p);
+    let sun = house_sun(p, norms.sun.as_ref()?)?;
+    sun.enough()
+        .then(|| sun_words(&sun, &plan_texts().sun_fine))
+}
+
+/// Fewer rooms with the sun than the norm wants (`insolation`, PR 3.19).
+fn sun_issues(sun: &HouseSun, out: &mut Vec<Issue>, stats: &mut BTreeMap<String, f64>) {
+    stats.insert("sunny_rooms".to_string(), sun.with(sun.zone.minutes) as f64);
+    if sun.enough() {
+        return;
+    }
+    let short = sun.rooms.iter().filter(|r| r.minutes < sun.zone.minutes);
+    out.push(
+        Issue::new(
+            Code::PlanNoSun,
+            short.map(|r| r.id.to_string()).collect(),
+            &[("detail", sun_words(sun, &plan_texts().sun))],
+        )
+        .with_data("rule", json!(crate::sun::RULE))
+        .with_data("need_minutes", json!(sun.zone.minutes))
+        .with_data("need_rooms", json!(sun.home.rooms))
+        .with_data(
+            "minutes",
+            json!(sun
+                .rooms
+                .iter()
+                .map(|r| (r.id.to_string(), r.minutes))
+                .collect::<BTreeMap<String, i64>>()),
+        ),
+    );
+}
+
 /// Whether the plan was made from the brief, so the program applies.
 pub fn program_applies(p: &Project) -> bool {
     p.arch.derived_from.is_some() && !p.brief.program.is_empty()
@@ -1650,6 +1790,9 @@ pub fn plan_issues_with(p: &Project, norms: &PlanNorms) -> (Vec<Issue>, BTreeMap
         program_issues(p, &mut out);
     }
     daylight_issues(p, norms, &mut out);
+    if let Some(sun) = norms.sun.as_ref().and_then(|n| house_sun(p, n)) {
+        sun_issues(&sun, &mut out, &mut stats);
+    }
     reach_issues(p, &mut out);
     stair_issues(p, norms, &mut out);
     opening_issues(p, &f, &mut out);
@@ -1689,6 +1832,7 @@ impl Check for PlanCheck {
             Code::RoomAreaOffTarget,
             Code::ColumnInRoom,
             Code::RoomNoDaylight,
+            Code::PlanNoSun,
             Code::RoomUnreachable,
             Code::RoomFromOutside,
             Code::StairGeometry,

@@ -3219,6 +3219,7 @@ name = "sikkatu-verify"
 version = "0.0.0"
 dependencies = [
  "cadbridge",
+ "libm",
  "schemars",
  "serde",
  "serde_json",

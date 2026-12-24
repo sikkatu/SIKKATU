@@ -118,7 +118,8 @@ const CALL_MARK: &str = "\u{2192} ";
 /// `brief.parse` reads the next words with it, so "three" after "How many bedrooms?" is
 /// three bedrooms. The reply of a turn that came to nothing (the model did not answer, the
 /// token limit was spent, the turn was cut off) is passed over (PR 4.7): the user says the
-/// words again, and they answer the question before it.
+/// words again, and they answer the question before it. The refusal of `plan.generate` stays
+/// in: it names the changes that give a house, and the next words choose one (PR 3.19).
 pub fn last_told(session: &Session) -> String {
     session
         .entries()
@@ -133,9 +134,10 @@ pub fn last_told(session: &Session) -> String {
                 ..
             } => {
                 let nothing = say.is_empty() && shown.is_empty() && calls.iter().all(|c| !c.ok);
+                let ways = |l: &str| no_plan(calls) && l.contains("plan.generate");
                 (!nothing).then(|| {
                     text.lines()
-                        .filter(|l| !l.starts_with(CALL_MARK))
+                        .filter(|l| !l.starts_with(CALL_MARK) || ways(l))
                         .collect::<Vec<_>>()
                         .join("\n")
                 })
@@ -143,6 +145,22 @@ pub fn last_told(session: &Session) -> String {
             Entry::User { .. } => None,
         })
         .unwrap_or_default()
+}
+
+/// Whether these calls ended in no house: `plan.generate` was refused.
+fn no_plan(calls: &[CallNote]) -> bool {
+    let last = calls.iter().rfind(|c| c.op == "plan.generate");
+    last.is_some_and(|c| !c.ok)
+}
+
+/// Whether the last reply left the user with no house: their next words choose what to
+/// change, however short they are (PR 3.19).
+fn asked_what_to_change(session: &Session) -> bool {
+    let last = session.entries().iter().rev().find_map(|e| match e {
+        Entry::Agent { calls, .. } => Some(no_plan(calls)),
+        Entry::User { .. } => None,
+    });
+    last.unwrap_or(false)
 }
 
 /// Operations that are not tools of the dialogue: the dialogue reads them itself.
@@ -922,12 +940,14 @@ impl<'a> Chat<'a> {
         run_shown: &mut Option<String>,
     ) -> Result<Ended, ChatError> {
         // 1. The words of the brief go to brief.parse as they are: while the brief is
-        // made, and after its confirmation when they change what its summary says.
+        // made, and after its confirmation when they change what its summary says or answer
+        // the question what to change for a house to stand (PR 3.19).
         let status = self.read_result("project.status")?;
+        let choosing = asked_what_to_change(&self.session);
         let words_read = match status["stage"].as_str() {
             Some("input" | "summary") => true,
             Some("broken") | None => false,
-            Some(_) => self.changes_brief(words),
+            Some(_) => choosing || self.changes_brief(words),
         };
         // The run whose variants the user saw, while it is still made for the brief.
         let fresh_runs: Vec<String> = status["plan_runs"]
@@ -2212,6 +2232,59 @@ pub(crate) mod tests {
             .find(|l| l.starts_with("- brief.parse "))
             .unwrap();
         assert!(parse.ends_with(" Args: {text: string}"), "{parse}");
+    }
+
+    /// No house came out of the brief: the next words choose what to change, so they are read
+    /// as the brief though they name nothing of it by themselves, with the changes the
+    /// refusal named before them (PR 3.19). Later words are read as before.
+    #[test]
+    fn the_answer_to_a_refusal_is_read_as_the_brief() {
+        let d = tempfile::tempdir().unwrap();
+        let root = d.path().join("c06");
+        let plan = json!({"say": "", "calls": [{"op": "plan.generate", "args": "{}"}]});
+        let (mut chat, _) = scripted_chat(
+            &root,
+            vec![
+                step(plan),
+                step(json!({"say": "Which one do you choose?"})),
+                step(json!({"say": "Noted."})),
+                step(json!({"say": "You are welcome."})),
+            ],
+        );
+        by_user(
+            &root,
+            "brief.parse",
+            json!({"text": "A one-storey house of 110 m2 with two bedrooms, a living room and \
+                            a kitchen on a plot of 9 by 24 metres, the road on the south side."}),
+        );
+        let s = by_user(&root, "brief.summary", json!({}));
+        let hash = s.result.unwrap()["summary_hash"].clone();
+        by_user(
+            &root,
+            "brief.confirm",
+            json!({"summary_hash": hash, "owner_reply": "yes"}),
+        );
+        let out = chat.turn("Now the plan.").unwrap();
+        let refusal = &out[0];
+        assert!(
+            refusal.contains("plan.generate") && refusal.contains("1) "),
+            "{out:?}"
+        );
+        let parses = || -> Vec<Value> {
+            let lines = sikkatu_ops::Journal::new(&root).lines().unwrap();
+            let parses = lines.into_iter().filter(|l| l.op == "brief.parse");
+            parses.map(|l| l.args["asked"].clone()).collect()
+        };
+        assert_eq!(parses().len(), 1);
+        chat.turn("The second one.").unwrap();
+        let read = parses();
+        assert_eq!(read.len(), 2);
+        assert_eq!(
+            read[1],
+            format!("{refusal}\nSikkatu: Which one do you choose?")
+        );
+        chat.turn("Thanks a lot.").unwrap();
+        assert_eq!(parses().len(), 2);
     }
 
     /// A summary that went stale after the user saw it (PR 3.11): the confirmation is

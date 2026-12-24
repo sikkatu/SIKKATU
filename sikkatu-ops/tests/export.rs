@@ -379,7 +379,7 @@ fn export_mesh_checks_the_release_through_cadtool() {
             "mesh"
         ])
     );
-    assert_eq!(v["stats"]["mesh_products"], 196.0);
+    assert_eq!(v["stats"]["mesh_products"], 197.0);
     assert!(!dir.join("out.tmp").exists());
 }
 

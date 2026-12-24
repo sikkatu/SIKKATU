@@ -275,6 +275,7 @@ fn random_briefs() {
         ),
         beam: Some(12),
         footprints: Some(3),
+        ways: false,
         ..Options::default()
     };
     runner

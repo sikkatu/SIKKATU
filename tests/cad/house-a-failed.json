@@ -14,7 +14,7 @@
   "failures_by_reason": {
     "profile outer ring folds back on itself at vertex N": 1
   },
-  "ifc_sha256": "2d45f5ae7a11f90c25134d58d0c298ad217661dab48b6c50ba7d5ebaa79c7d17",
+  "ifc_sha256": "6d281a9a0fca7d79b7972afc45298bcef8b4b26e5c190d364d478c4c54a90dc3",
   "mesh_ms": 4,
   "products": [
     {
@@ -29,10 +29,10 @@
   "recorded": false,
   "source": "tests/cad/house-a.json edited by hand: the wall wal-1 failed to mesh, as a folded profile does (the reason SikkatuCAD gave for an early stair of PR 2.5)",
   "totals": {
-    "empty": 0,
+    "empty": 1,
     "failed": 1,
     "ok": 195,
-    "products": 196,
+    "products": 197,
     "triangles": 2496
   }
 }

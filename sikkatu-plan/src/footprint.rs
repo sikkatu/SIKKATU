@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Step 2 of the candidates: the outline of the house, a rectangle in v1. Sizes go in
 //! steps of `footprint_step_mm` around the area the storeys need, with the sides in a
-//! ratio up to `footprint_aspect_max`, in both turns; each size is tried against the
-//! side of the entrance and in the middle of the plot inside its setbacks, its outside
-//! walls included; on a plot of any shape where neither fits, at the places on a metre's
-//! step nearest the entrance and nearest the middle of the land (PR 3.15). The plot keeps its free share and the wish of the brief about
-//! the footprint holds. The best few by a first guess (area, proportion, orientation,
-//! closeness to the entrance) go on to the cuts.
+//! ratio up to `footprint_aspect_max`, in both turns; where no house of such proportions
+//! holds, longer ones up to `footprint_aspect_narrow` ([`Shape::Long`], PR 3.19). Each size
+//! is tried against the side of the entrance and in the middle of the plot inside its
+//! setbacks, its outside walls included; on a plot of any shape where neither fits, at the
+//! places on a metre's step nearest the entrance and nearest the middle of the land (PR
+//! 3.15). The plot keeps its free share and the wish of the brief about the footprint
+//! holds. The best few by a first guess (area, proportion, orientation, closeness to the
+//! entrance) go on to the cuts.
 
 use sikkatu_geom::ortho::Rect;
 use sikkatu_geom::{difference, Region};
@@ -21,6 +23,26 @@ use crate::weights::Weights;
 pub struct Footprint {
     pub r: Rect,
     pub guess: f64,
+}
+
+/// How long an outline may be for its width.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Shape {
+    /// Up to `footprint_aspect_max` widths.
+    Usual,
+    /// Longer than that, up to `footprint_aspect_narrow` widths: the house of a narrow
+    /// plot, tried when no house of the usual proportions holds (PR 3.19).
+    Long,
+}
+
+impl Shape {
+    fn allows(self, ratio: f64, w: &Weights) -> bool {
+        let s = &w.search;
+        match self {
+            Shape::Usual => ratio <= s.footprint_aspect_max,
+            Shape::Long => ratio > s.footprint_aspect_max && ratio <= s.footprint_aspect_narrow,
+        }
+    }
 }
 
 /// The direction of the entrance: from the brief, else from the side of the road.
@@ -196,9 +218,16 @@ pub fn east_west(r: &Rect, north_deg: f64) -> f64 {
     c * c
 }
 
-/// Up to `count` outlines for a floor of `area_m2` by wall axes, best first; empty when
-/// nothing fits. `min_side` is the least side an outline may have.
-pub fn footprints(p: &Project, area_m2: f64, min_side: i64, w: &Weights) -> Vec<Footprint> {
+/// Up to `count` outlines of the proportions `shape` for a floor of `area_m2` by wall
+/// axes, best first; empty when nothing fits. `min_side` is the least side an outline may
+/// have.
+pub fn footprints(
+    p: &Project,
+    area_m2: f64,
+    min_side: i64,
+    w: &Weights,
+    shape: Shape,
+) -> Vec<Footprint> {
     let rules = plan_rules();
     let s = &w.search;
     let Some(region) = buildable(p) else {
@@ -241,7 +270,7 @@ pub fn footprints(p: &Project, area_m2: f64, min_side: i64, w: &Weights) -> Vec<
             }
             let a = (wd * d) as f64;
             let ratio = wd.max(d) as f64 / wd.min(d) as f64;
-            if (a - target).abs() <= band * target && ratio <= s.footprint_aspect_max {
+            if (a - target).abs() <= band * target && shape.allows(ratio, w) {
                 sizes.push((wd, d));
             }
         }

@@ -1,0 +1,27 @@
+{
+ "sun": [
+  {"lat": 55.7558, "day": "2026-04-22", "minutes_after_noon": -300, "azimuth_deg": 95.454, "elevation_deg": 18.469},
+  {"lat": 55.7558, "day": "2026-04-22", "minutes_after_noon": -120, "azimuth_deg": 139.901, "elevation_deg": 40.646},
+  {"lat": 55.7558, "day": "2026-04-22", "minutes_after_noon": 0, "azimuth_deg": 180.0, "elevation_deg": 46.504},
+  {"lat": 55.7558, "day": "2026-04-22", "minutes_after_noon": 60, "azimuth_deg": 200.952, "elevation_deg": 44.979},
+  {"lat": 55.7558, "day": "2026-04-22", "minutes_after_noon": 240, "azimuth_deg": 251.467, "elevation_deg": 26.816},
+  {"lat": 43.585, "day": "2026-02-22", "minutes_after_noon": -300, "azimuth_deg": 107.724, "elevation_deg": 3.571},
+  {"lat": 43.585, "day": "2026-02-22", "minutes_after_noon": -120, "azimuth_deg": 145.472, "elevation_deg": 29.727},
+  {"lat": 43.585, "day": "2026-02-22", "minutes_after_noon": 0, "azimuth_deg": 180.0, "elevation_deg": 36.287},
+  {"lat": 43.585, "day": "2026-02-22", "minutes_after_noon": 60, "azimuth_deg": 198.033, "elevation_deg": 34.593},
+  {"lat": 43.585, "day": "2026-02-22", "minutes_after_noon": 240, "azimuth_deg": 241.348, "elevation_deg": 13.652},
+  {"lat": 68.97, "day": "2026-04-22", "minutes_after_noon": -300, "azimuth_deg": 99.628, "elevation_deg": 16.73},
+  {"lat": 68.97, "day": "2026-04-22", "minutes_after_noon": -120, "azimuth_deg": 145.606, "elevation_deg": 30.101},
+  {"lat": 68.97, "day": "2026-04-22", "minutes_after_noon": 0, "azimuth_deg": 180.0, "elevation_deg": 33.294},
+  {"lat": 68.97, "day": "2026-04-22", "minutes_after_noon": 60, "azimuth_deg": 197.45, "elevation_deg": 32.492},
+  {"lat": 68.97, "day": "2026-04-22", "minutes_after_noon": 240, "azimuth_deg": 245.857, "elevation_deg": 21.987}
+ ],
+ "houses": [
+  {"house": "house-a", "lat": 55.7558, "lon": 37.6173, "north_deg": 0, "day": "2026-04-22", "minutes": {"spc-1": 668, "spc-5": 668, "spc-6": 336, "spc-8": 665}},
+  {"house": "house-a", "lat": 55.7558, "lon": 37.6173, "north_deg": -65, "day": "2026-04-22", "minutes": {"spc-1": 749, "spc-5": 749, "spc-6": 549, "spc-8": 398}},
+  {"house": "house-b", "lat": 55.7558, "lon": 37.6173, "north_deg": 30, "day": "2026-04-22", "minutes": {"spc-1": 546, "spc-7": 265, "spc-8": 516, "spc-9": 516, "spc-10": 749, "spc-15": 256}},
+  {"house": "house-b", "lat": 43.585, "lon": 39.72, "north_deg": 180, "day": "2026-02-22", "minutes": {"spc-1": 0, "spc-7": 521, "spc-8": 233, "spc-9": 0, "spc-10": 234, "spc-15": 521}},
+  {"house": "house-a", "lat": 59.94, "lon": 30.31, "north_deg": 110, "day": "2026-04-22", "minutes": {"spc-1": 275, "spc-5": 258, "spc-6": 387, "spc-8": 572}},
+  {"house": "house-b", "lat": 68.97, "lon": 33.08, "north_deg": -140, "day": "2026-04-22", "minutes": {"spc-1": 206, "spc-7": 815, "spc-8": 519, "spc-9": 198, "spc-10": 242, "spc-15": 815}}
+ ]
+}

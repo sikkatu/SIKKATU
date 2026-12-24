@@ -338,7 +338,7 @@
     "scopes": {
       "plan": [
         "los claros se juzgan por la estructura derivada de los muros del plano, no por la estructura del bloque struct",
-        "la luz natural es solo la superficie de las ventanas (1/8 del piso de un cuarto habitable): no se revisan el asoleamiento ni la sombra de las casas vecinas, y la orientación de las ventanas solo donde el usuario la indicó (revisión del programa)",
+        "la luz natural es solo la superficie de las ventanas (1/8 del piso de un cuarto habitable), y la orientación de las ventanas solo donde el usuario la indicó (revisión del programa); las horas de sol en los cuartos se cuentan solo para una casa en Rusia de la que se saben el lugar y el norte, sin la sombra de las casas vecinas ni de los árboles",
         "no se mide la altura libre sobre un tramo: el hueco en la losa sobre la escalera es su rectángulo completo, y las trabes de la estructura quedan fuera de él",
         "la protección contra caídas desde ventanas arriba del primer nivel con el antepecho del vano por debajo de 900 mm (Ley Federal 384, art. 30, parte 5; SP 538.1325800.2024, inciso 5.5): los barandales, los seguros de las hojas y el vidrio de seguridad se eligen con el proveedor de ventanas"
       ],

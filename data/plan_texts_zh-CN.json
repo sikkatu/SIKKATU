@@ -27,6 +27,13 @@
   "off_target": "{area} 平方米，对比合理份额 {fair} 平方米（相差 {pct}%）",
   "column": "({x}, {y})",
   "daylight": "窗户 {have} 平方米，至少需要 {need} 平方米（{floor} 平方米地面的 {ratio}）",
+  "sun": "{day}阳光须连续照入房间窗内不少于 {need}；需要这样的房间：{rooms} 间，现有：{have} 间（{list}）；未计入邻近房屋和树木的遮挡",
+  "sun_fine": "{day}连续日照：{list}。规范要求 {need}，需要这样的房间：{rooms} 间。未计入邻近房屋和树木的遮挡。",
+  "sun_room": "{name} {time}",
+  "sun_time": "{h} 小时 {m} 分钟",
+  "sun_hours": "{h} 小时",
+  "sun_minutes": "{m} 分钟",
+  "sun_days": {"4-22": "4 月 22 日", "2-22": "2 月 22 日"},
   "unreachable": "从入口没有门、通道或楼梯通向它",
   "unreachable_no_entry": "房屋没有入口：底层既没有通向室外的门，也没有开敞的一侧",
   "unreachable_through": "只能穿过{via}，而只允许穿过门厅、走廊、客厅、餐厅、楼梯、露台和车棚；卧室自带卫生间可从该卧室进入，储藏室可从厨房或卧室进入，洗衣房可从厨房进入",
@@ -84,6 +91,7 @@
     "gable": "双坡 {deg}°",
     "hip": "四坡 {deg}°"
   },
+  "long_house": "此处无法布置常规比例的房屋，因此这是一栋窄长的房屋：长度是宽度的 {ratio} 倍。",
   "roof_later": "生成器暂不能生成双坡和四坡屋顶：此处为单坡屋顶。",
   "second_light": "“{name}”上方挑空：洞口 {w} × {d} 米，{form}，敞开 {open} 平方米，占该房间的 {pct} %。",
   "second_light_forms": {
@@ -127,6 +135,31 @@
     "plan-gap": "请告知开发者：生成器产生了空隙",
     "plan-footprint-mismatch": "请告知开发者：生成器产生了不同的楼层轮廓",
     "wall-off-grid": "请告知开发者：生成器产生了偏离轴网的墙"
+  },
+  "ways": {
+    "told": "{why}。{advice}",
+    "checked": "已实际生成房屋验证，改动以下任何一处即可：{list}。",
+    "checked_two": "已实际生成房屋验证，只改一处不够，同时改动两处可行：{list}。",
+    "none": "已实际生成房屋验证，以下改动都无济于事：{list}。",
+    "way": "{text}（房屋 {w} × {d} 米）",
+    "both": "{a}，同时{b}",
+    "area": "房屋面积 {value} 平方米，而不是 {was} 平方米",
+    "area_unnamed": "房屋面积 {value} 平方米（需求中的房间约需 {was} 平方米）",
+    "storeys": "{value} 层，而不是 {was} 层",
+    "setbacks": "{sides}退让 {value} 米，而不是 {was} 米，前提是当地建筑规定允许",
+    "setbacks_assumed": "{sides}退让 {value} 米，而不是 {was} 米，前提是当地建筑规定允许：{was} 米是程序自己取的，您没有说过退让距离",
+    "room": "不要“{name}”这个房间",
+    "neighbours": "“{a}”和“{b}”不必相邻",
+    "storey": "“{name}”放在第 {value} 层",
+    "any_storey": "“{name}”放在任意一层",
+    "footprint": "取消您对占地的限制",
+    "sides": {
+      "N": "北侧",
+      "E": "东侧",
+      "S": "南侧",
+      "W": "西侧",
+      "all": "四周"
+    }
   },
   "sheet": {
     "title": "平面 {name} 的方案：种子 {seed}，方案数：{count}",

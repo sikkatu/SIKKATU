@@ -13,7 +13,8 @@
 //! `runs/plan-<hash>/candidates.json` (the hash is the first twelve hex digits of the
 //! SHA-256 of the file, so the same call gives the same run). No variant without an
 //! error is `op-failed` with `plan-no-candidate`, its finding and `data.report`: what
-//! stood in the way and what to relax. A zoning that names a room or a storey the brief
+//! stood in the way and in `ways` the changes that give a house, each checked by building
+//! it (`sikkatu_plan::ways`, PR 3.19); the message names both to the user. A zoning that names a room or a storey the brief
 //! does not have is `bad-args`.
 //!
 //! `plan.from_sketch {tolerance_mm?}` (PR 3.7, decision 23): the plan the user drew, from
@@ -230,9 +231,11 @@ fn plan_generate(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value
         }
         Err(Failure::NoCandidate(n)) => {
             let report = serde_json::to_value(&n).map_err(internal)?;
-            Err(op_failed(op, "plan-no-candidate", &[])
-                .issues(vec![n.issue.clone()])
-                .data("report", report))
+            Err(
+                op_failed(op, "plan-no-candidate", &[("what", n.told.clone())])
+                    .issues(vec![n.issue.clone()])
+                    .data("report", report),
+            )
         }
     }
 }

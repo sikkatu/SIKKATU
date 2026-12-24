@@ -188,6 +188,10 @@
       "message": "房间 {ids} 的窗户太少：{detail}。",
       "hint": "在外墙上增加或加宽窗户。"
     },
+    "plan-no-sun": {
+      "message": "房间日照少于规范要求：{detail}。",
+      "hint": "请选择其他方案、转动房屋，或把居住房间的窗户移到向阳一侧。"
+    },
     "room-unreachable": {
       "message": "从入口无法到达房间 {ids}：{detail}。",
       "hint": "从门厅、走廊、客厅或楼梯处增加门或通道；门前和楼梯两端的地面要留空。"
@@ -246,7 +250,7 @@
     },
     "plan-no-candidate": {
       "message": "生成器没有找到任何平面方案：{detail}。",
-      "hint": "放宽需求或扩大建筑占地。"
+      "hint": "回答中列出了可行的改动，每一项都已实际生成房屋验证。如果没有，请减少房间或更换地块。"
     },
     "sketch-shift-over": {
       "message": "由草图生成的平面无法控制在 {tolerance} 毫米以内：{detail}。",
@@ -666,7 +670,7 @@
     "brief-incomplete": "需求的必填项为空；现在确认还为时过早（error.issues）",
     "brief-reply-no": "用户对摘要的回答不是肯定（“{detail}”）；需求未确认：询问要改什么，并把用户的话交给 brief.parse",
     "brief-not-confirmed": "用户尚未确认当前的需求摘要：展示 brief.summary 并调用 brief.confirm（data.summary_hash 是当前摘要的哈希）",
-    "plan-no-candidate": "没有任何平面方案通过硬性要求（error.issues，data.report：障碍是什么、可以放宽什么）",
+    "plan-no-candidate": "按此需求无法得到房屋：{what}",
     "zoning-room-unknown": "分区中有需求的房间清单里没有的房间 {detail}",
     "plan-run-missing": "没有方案文件 runs/{run}/candidates.json：请先运行 plan.generate",
     "plan-run-stale": "方案 {run} 是为其他需求或地块生成的（data.brief_changed，data.site_changed）：请重新调用 plan.generate",
@@ -895,7 +899,7 @@
     "site.set": "用文字或数字给出地块：矩形或轮廓、入口方向、指北角度、道路一侧、退让、积雪（snow：雪压分区编号或地面雪重，不下雪填 0）；每个值都有来源，即引文。地图文件用 site.import，证件上的表格用 site.corners。",
     "site.import": "从 inputs/ 中的地图或登记文件（GeoJSON、KML、KMZ）读取地块：轮廓、在地球上的位置和北向；项目坐标轴沿地块的边摆正，有坐标的钻孔放到相应位置。轮廓有多个时，用 pick 指明（名称或编号）。area_m2 是证件上的面积（如果说过）：用来核对轮廓。only_place: true 表示地块形状保持证件、草图或文字给出的样子，只从地图取位置和北向。回答中 plot 是面积、尺寸和各边（edge 是 site.set 中 road_edge 的编号，faces 是朝向），notes 是要告诉用户的话；其中没有坐标。地块会画进 inputs/plot.readback.dxf：可以在 SikkatuCAD 中在上面画房间，再作为草图读取。",
     "site.corners": "按证件上的表格给出地块：corners 是按证件顺序排列的角点 {n, e}，n 向北（中国和俄罗斯证件上的 X，墨西哥证件上的 Y），e 向东；或者 sides 是各边 {bearing, length}，方向按证件写法（S 25°8'56.8\" W）。unit 为 m、ft 或 wah。zone（47N、18S）只在证件使用 WGS 84 的 UTM 时填写；CGCS2000 三度带、地方坐标系和旧坐标系不填 zone。area_m2 是证件上的面积，只要有就一定要给：程序靠它找出读错的数字。之前从地图取得的位置会保留。回答与 site.import 相同。",
-    "plan.generate": "为已确认的需求和地块生成最多 variants 个（1–5，默认 3）平面方案，同一随机种子结果相同：房屋占地、各层房间、轴网上的墙、门、窗、楼梯和屋顶。房间所在楼层取智能体的分区（zoning）或备用规则。project.json 不变，方案保存在 runs/plan-<hash>/candidates.json。若没有无错误的方案，则返回 plan-no-candidate 及可放宽之处的报告。",
+    "plan.generate": "为已确认的需求和地块生成最多 variants 个（1–5，默认 3）平面方案，同一随机种子结果相同：房屋占地、各层房间、轴网上的墙、门、窗、楼梯和屋顶。房间所在楼层取智能体的分区（zoning）或备用规则。project.json 不变，方案保存在 runs/plan-<hash>/candidates.json。若没有无错误的方案，则返回 plan-no-candidate：其 message 和 data.report.ways 列出能得到房屋的改动（每一项都已实际生成房屋验证）。",
     "plan.from_sketch": "主要方式（决定 23）：按用户在草图中画出的房间生成平面，草图就是读取需求时所用的那一份（meta.sketch）。墙对齐到 100 毫米网格，任何边的移动都不超过 tolerance_mm（默认 200）；草图中的门窗放到墙上，规则只补上缺少的（一扇门、入口、采光窗）；楼梯放进所画的矩形。project.json 不变：候选方案 c1 及其修改清单和面积表保存在 runs/plan-<hash>/candidates.json，由 plan.apply 写入。超出容差为 sketch-shift-over 并给出解决办法；楼梯放不下为 stair-geometry；平面错误为 plan-sketch-errors。",
     "plan.apply": "在一次事务中把运行 run（plan.generate）的方案 candidate 写入楼层、轴网、类型和建筑部分；需求的哈希写入 arch.derived_from。为其他需求或地块生成的运行返回 plan-run-stale。旧平面的框架和荷载会被移除：struct.derive 会重新生成。",
     "arch.move_wall": "把墙 id 垂直于其轴线移动 offset_mm（100 毫米的倍数；沿 y 方向的墙向 x 增大方向，沿 x 方向的墙向 y 增大方向）：房间随之变化，该层的墙按房间重新绘制，外墙在所有楼层同时移动，洞口保持原位；检查出错则回滚。",

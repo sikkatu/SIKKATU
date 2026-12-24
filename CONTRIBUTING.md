@@ -97,7 +97,7 @@ the maintainer will do.
 
 `docs/PROJECT_STATUS.md`, `docs/PROJECT_STATUS.ru.md` and `docs/PROJECT_STATUS.zh-CN.md`
 change together, in the status commits only. A completed row counts 1 and a row in
-progress 0.25. There are 85 rows, by phase 6, 4, 6, 18, 8, 8, 11, 10 and 14. A phase shows a
+progress 0.25. There are 86 rows, by phase 6, 4, 6, 19, 8, 8, 11, 10 and 14. A phase shows a
 whole percent; the overall figure shows one decimal. Each figure is worked out again from
 the whole table, never by adding to the last figure.
 

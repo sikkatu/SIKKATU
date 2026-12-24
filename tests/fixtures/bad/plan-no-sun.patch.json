@@ -1,0 +1,38 @@
+[
+  {
+    "op": "replace",
+    "path": "/site/utm_origin/value",
+    "value": {
+      "zone": 37,
+      "hemisphere": "N",
+      "east_mm": 416373598,
+      "north_mm": 6169842116
+    }
+  },
+  {
+    "op": "replace",
+    "path": "/arch/roofs/0/planes/0/points",
+    "value": [
+      [
+        -27600,
+        -26600,
+        3527
+      ],
+      [
+        43200,
+        -26600,
+        3527
+      ],
+      [
+        43200,
+        41800,
+        9503
+      ],
+      [
+        -27600,
+        41800,
+        9503
+      ]
+    ]
+  }
+]

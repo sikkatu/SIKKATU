@@ -14,6 +14,9 @@ pub struct Search {
     pub k: f64,
     pub footprint_step_mm: i64,
     pub footprint_aspect_max: f64,
+    /// How long for its width the house of a narrow plot may be, tried when no house of
+    /// the usual proportions holds (PR 3.19).
+    pub footprint_aspect_narrow: f64,
     pub footprint_area_band: f64,
     pub footprints: usize,
     pub beam: usize,
@@ -41,6 +44,9 @@ pub struct Search {
     /// Two variants with one outline differ when the rooms that moved hold at least this
     /// share of the floor (PR 3.15).
     pub distinct_share: f64,
+    /// Two outlines are of one size when their longer sides and their shorter ones differ by
+    /// no more than this share: the same rooms in them are the same house (PR 3.19).
+    pub alike_size: f64,
     /// A plan this much under the score of the best one comes after the same plans in
     /// other outlines (PR 3.16).
     pub distinct_drop: f64,
@@ -74,6 +80,8 @@ pub struct Penalties {
 pub struct Weights {
     pub weights: BTreeMap<String, f64>,
     pub search: Search,
+    /// The search for what to change after a refusal (PR 3.19).
+    pub ways: crate::ways::Limits,
     pub penalties: Penalties,
 }
 

@@ -34,10 +34,12 @@ fn texts() -> &'static Texts {
     object(TextFile::Texts, "earth", &T)
 }
 
-/// Colours of KML: opacity, blue, green, red.
+/// The name of a style, the colour of its lines and of its faces (KML: opacity, blue, green,
+/// red). A wall is many pieces side by side, and its lines have the colour of its faces and
+/// are not drawn: a facade is one face, not a pattern of joints (PR 3.19).
 const STYLES: [(&str, &str, &str); 5] = [
     ("plot", "ff00d7ff", "2600d7ff"),
-    ("wall", "ff9aa3a8", "ffe6eef2"),
+    ("wall", "ffe6eef2", "ffe6eef2"),
     ("window", "ff6e5a46", "ffd7af82"),
     ("door", "ff23374b", "ff32506e"),
     ("roof", "ff323c78", "ff4150a0"),
@@ -165,9 +167,14 @@ pub fn kml(p: &Project) -> Option<Vec<u8>> {
     k.look(p);
     for (name, line, fill) in STYLES {
         let wide = if name == "plot" { 3 } else { 1 };
+        let outline = if line == fill {
+            "<outline>0</outline>"
+        } else {
+            ""
+        };
         k.out.push_str(&format!(
             "<Style id=\"{name}\"><LineStyle><color>{line}</color><width>{wide}</width>\
-             </LineStyle><PolyStyle><color>{fill}</color></PolyStyle></Style>\n"
+             </LineStyle><PolyStyle><color>{fill}</color>{outline}</PolyStyle></Style>\n"
         ));
     }
     if let Some(b) = &p.site.boundary {

@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! The IFC of the samples: the same bytes twice, the products and `GlobalId`s of the
 //! model read back, the ids in `SKT_Element`, Russian names through the STEP encoding,
-//! and no error from the schema validation of `openbim-ifc`.
+//! and no error from the schema validation of `openbim-ifc` and from the rules IFC4 sets
+//! for geometry. The axes of the walls meet at their nodes, and the axes of the building
+//! are in the file (PR 3.19).
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -122,14 +124,20 @@ fn skt_element_carries_the_ids_and_names_stay_russian() {
     );
 }
 
-/// What the schema and its rules have against a file.
+/// What the schema and its rules, those of geometry too (PR 3.19), have against a file.
 fn faults(m: &ifc::Model) -> Vec<String> {
     use ifc::validate::Severity::{Error, EvaluationError};
     let report = ifc::validate::validate(m, sikkatu_ifc::schema());
-    let all = report.findings().iter();
-    all.filter(|f| matches!(f.severity, Error | EvaluationError))
-        .map(|f| format!("{}: {}", f.rule, f.message))
-        .collect()
+    let schema = report
+        .findings()
+        .iter()
+        .filter(|f| matches!(f.severity, Error | EvaluationError))
+        .map(|f| format!("{}: {}", f.rule, f.message));
+    let geometry = ifc::geometry::rules::validate_model(m);
+    let geometry = geometry
+        .iter()
+        .map(|v| format!("{} {}: {}", v.type_name, v.rule, v.detail));
+    schema.chain(geometry).collect()
 }
 
 #[test]
@@ -139,6 +147,138 @@ fn the_file_passes_the_schema_validation() {
         let errors = faults(&m);
         assert!(errors.is_empty(), "{name}:\n{}", errors.join("\n"));
     }
+}
+
+/// The rules of geometry do speak: a direction of no length is found by them and not by
+/// the schema alone (PR 3.19).
+#[test]
+fn a_broken_direction_is_found() {
+    let bytes = export(&sample("house-a"), &IfcOptions::default()).unwrap();
+    let text = String::from_utf8(bytes).unwrap();
+    let broken = text.replacen("IFCDIRECTION((1.,0.,0.))", "IFCDIRECTION((0.,0.,0.))", 1);
+    assert_ne!(text, broken);
+    let m = ifc::from_step_bytes(broken.as_bytes()).unwrap();
+    assert!(
+        faults(&m).iter().any(|f| f.starts_with("IFCDIRECTION")),
+        "{:?}",
+        faults(&m)
+    );
+}
+
+/// The points of a polyline of a file.
+fn polyline(m: &ifc::Model, id: ifc::EntityId) -> Vec<Vec<f64>> {
+    let e = m.get(id).unwrap();
+    assert_eq!(&*e.type_name, "IFCPOLYLINE");
+    let Some(Value::List(points)) = e.attribute(0) else {
+        panic!("{e:?}")
+    };
+    let coordinates = |p: &Value| match p {
+        Value::Ref(p) => match m.get(*p).unwrap().attribute(0) {
+            Some(Value::List(c)) => c
+                .iter()
+                .map(|x| match x {
+                    Value::Real(x) => *x,
+                    other => panic!("{other:?}"),
+                })
+                .collect(),
+            other => panic!("{other:?}"),
+        },
+        other => panic!("{other:?}"),
+    };
+    points.iter().map(coordinates).collect()
+}
+
+fn refs_of(v: Option<&Value>) -> Vec<ifc::EntityId> {
+    match v {
+        Some(Value::Ref(id)) => vec![*id],
+        Some(Value::List(l)) => l.iter().flat_map(|x| refs_of(Some(x))).collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// The axis of a wall in the file runs from node to node, though its body stops at the
+/// columns: the axes of neighbouring walls meet, and another program closes the rooms by
+/// them (PR 3.19).
+#[test]
+fn the_axes_of_the_walls_meet_at_their_nodes() {
+    for name in SAMPLES {
+        let p = sample(name);
+        let m = build(&p, &IfcOptions::default()).unwrap();
+        let mut seen = 0;
+        for (_, e) in m.iter().filter(|(_, e)| &*e.type_name == "IFCWALL") {
+            let id = e.text(2).unwrap();
+            let w = p.arch.walls.iter().find(|w| w.id.as_str() == id).unwrap();
+            let shape = m.get(refs_of(e.attribute(6))[0]).unwrap();
+            let axis = refs_of(shape.attribute(2))
+                .into_iter()
+                .map(|r| m.get(r).unwrap())
+                .find(|r| r.text(1) == Some("Axis"))
+                .unwrap();
+            let points = polyline(&m, refs_of(axis.attribute(3))[0]);
+            let (dx, dy) = (w.b.0 .0 - w.a.0 .0, w.b.1 .0 - w.a.1 .0);
+            let len = ((dx * dx + dy * dy) as f64).sqrt();
+            assert_eq!(points, vec![vec![0.0, 0.0], vec![len, 0.0]], "{name} {id}");
+            seen += 1;
+        }
+        assert_eq!(seen, p.arch.walls.len(), "{name}");
+    }
+}
+
+/// The axes of the building: one `IfcGrid` in the lowest storey, a line for each axis of
+/// the model with its mark, where the model has it (PR 3.19).
+#[test]
+fn the_axes_of_the_building_are_in_the_file() {
+    for name in SAMPLES {
+        let p = sample(name);
+        let m = build(&p, &IfcOptions::default()).unwrap();
+        let grids: Vec<_> = m
+            .iter()
+            .filter(|(_, e)| &*e.type_name == "IFCGRID")
+            .collect();
+        assert_eq!(grids.len(), 1, "{name}");
+        let (id, grid) = grids[0];
+        let mut found = BTreeSet::new();
+        for (dir, k) in [("y", 7), ("x", 8)] {
+            for a in refs_of(grid.attribute(k)) {
+                let a = m.get(a).unwrap();
+                let line = polyline(&m, refs_of(a.attribute(1))[0]);
+                found.insert(format!("{dir} {} {line:?}", a.text(0).unwrap()));
+            }
+        }
+        let want: BTreeSet<String> = p
+            .grid
+            .iter()
+            .map(|a| {
+                let (at, from, to) = (a.pos_mm.0 as f64, a.from_mm.0 as f64, a.to_mm.0 as f64);
+                match a.dir {
+                    sikkatu_model::GridDir::X => {
+                        format!("x {} {:?}", a.label, [[at, from], [at, to]])
+                    }
+                    sikkatu_model::GridDir::Y => {
+                        format!("y {} {:?}", a.label, [[from, at], [to, at]])
+                    }
+                }
+            })
+            .collect();
+        assert_eq!(found, want, "{name}");
+        // In the lowest storey, and on it.
+        let lowest = p.levels.iter().min_by_key(|l| l.elevation_mm.0).unwrap();
+        let storey = m
+            .iter()
+            .filter(|(_, e)| &*e.type_name == "IFCRELCONTAINEDINSPATIALSTRUCTURE")
+            .find(|(_, e)| refs_of(e.attribute(4)).contains(&id))
+            .map(|(_, e)| m.get(refs_of(e.attribute(5))[0]).unwrap())
+            .unwrap();
+        assert_eq!(storey.text(2), Some(lowest.name.as_str()), "{name}");
+    }
+    // A model without axes has no grid, and its census expects none.
+    let mut p = sample("house-a");
+    p.grid.clear();
+    p.structure = Default::default();
+    let bytes = export(&p, &IfcOptions::default()).unwrap();
+    let found = read_census(&bytes).unwrap();
+    assert_eq!(found.products.get("IFCGRID"), None);
+    assert_eq!(found, expected(&p));
 }
 
 #[test]

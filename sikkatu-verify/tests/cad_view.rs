@@ -65,7 +65,7 @@ fn cad_view_a_failed_product_is_ifc_mesh_failed() {
     assert_eq!(i.code.as_str(), "ifc-mesh-failed");
     assert_eq!(i.severity, Severity::Error);
     assert_eq!(i.ids, ["wal-1"]);
-    assert!(i.message.contains("failed 1/196"), "{}", i.message);
+    assert!(i.message.contains("failed 1/197"), "{}", i.message);
     let data = i.data.as_ref().unwrap();
     assert_eq!(data["view"], "recorded");
     assert_eq!(data["reason"], "mesh");
@@ -84,7 +84,7 @@ fn cad_view_a_failed_product_is_ifc_mesh_failed() {
 
 #[test]
 fn cad_view_clean_records_give_nothing() {
-    for (name, products) in [("house-a", 196.0), ("house-b", 229.0)] {
+    for (name, products) in [("house-a", 197.0), ("house-b", 230.0)] {
         let house = model(name);
         let d = tempfile::tempdir().unwrap();
         release(&house, d.path());
@@ -136,7 +136,7 @@ fn cad_view_through_cadtool() {
     let file = d.path().join("model.ifc");
     let (issues, report) = mesh_findings(&stub("cadtool-ok"), &file, Some(&house));
     assert_eq!(issues, []);
-    assert_eq!(report.unwrap()["totals"]["products"], 196);
+    assert_eq!(report.unwrap()["totals"]["products"], 197);
     let (issues, _) = mesh_findings(&stub("cadtool-failed"), &file, Some(&house));
     assert_eq!(issues[0].ids, ["wal-1"]);
     assert_eq!(issues[0].data.as_ref().unwrap()["view"], "tool");

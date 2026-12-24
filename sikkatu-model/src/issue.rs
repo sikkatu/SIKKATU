@@ -151,6 +151,7 @@ codes! {
     RoomAreaHigh => "room-area-high", Plan, Error;
     RoomWidthLow => "room-width-low", Plan, Error;
     RoomNoDaylight => "room-no-daylight", Plan, Error;
+    PlanNoSun => "plan-no-sun", Plan, Warning;
     RoomUnreachable => "room-unreachable", Plan, Error;
     RoomFromOutside => "room-from-outside", Plan, Warning;
     WallOffGrid => "wall-off-grid", Plan, Error;
@@ -406,7 +407,7 @@ mod tests {
             );
             assert_eq!(Code::parse(s), Some(*c));
         }
-        assert_eq!(Code::ALL.len(), 139);
+        assert_eq!(Code::ALL.len(), 140);
         assert_eq!(
             Code::ALL
                 .iter()

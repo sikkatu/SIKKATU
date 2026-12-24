@@ -44,6 +44,9 @@ chat-c06-hand	tests/chat/c06.hand.json	ref	PR	4.2
 chat-c07	tests/chat/c07.in tests/chat/c07.inputs1.json tests/chat/c07.expected.jsonl tests/chat/c07.transcript.txt	golden	PR	4.8
 chat-c07-replay	tests/chat/c07.replay.json	recorded	PR	4.8
 chat-c07-hand	tests/chat/c07.hand.json	ref	PR	4.8
+chat-c08	tests/chat/c08.in tests/chat/c08.expected.jsonl tests/chat/c08.transcript.txt	golden	PR	3.19
+chat-c08-replay	tests/chat/c08.replay.json	recorded	PR	3.19
+chat-c08-hand	tests/chat/c08.hand.json	ref	PR	3.19
 norms-sp	tests/norms/{materials.in,materials.expected,combinations.expected}.json	ref	PR	4.1
 pile-pc	tests/pile/pc{01..08}.json	ref	PR	4.1
 th-geo-01	tests/geology/th01/{geology.json,report-tables.json}	ref	owner, partner	3.3
@@ -60,6 +63,7 @@ house-a-loads	tests/fixtures/house-a/expected/loads.json	ref	PR	4.3
 loads	tests/loads/house-{a,b}.loads.json	golden	PR	4.3
 site	tests/site/g01.{geojson,kml} tests/site/g02.geojson tests/site/g03.kml tests/site/g04.kmz tests/site/g0{1,2,3,4}.expected.json	ref	PR	4.8
 site-bad	tests/site/bad-{multi,hole}.geojson	broken	PR	4.8
+sun	tests/sun/hours.json	ref	PR	3.19
 solve	tests/solve/house-{a,b}.expected.json	ref	PR	4.4
 solve-results	tests/solve/house-{a,b}.results.json	golden	PR	4.4
 solve-suanpan	tests/solve/house-a.suanpan.txt	recorded	PR	4.5

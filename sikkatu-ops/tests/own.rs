@@ -514,8 +514,8 @@ fn a_tank_on_the_flat_roof() {
 }
 
 /// The house where it will stand (`out/model.kml`): its plot read back is the plot of the
-/// project, the walls and the roof stand over it, and nothing goes below the ground. A house
-/// without a place on the map has no such file.
+/// project, the walls and the roof stand over it, and nothing goes below the ground; a facade
+/// shows no joints of its walls. A house without a place on the map has no such file.
 #[test]
 fn the_house_on_the_earth() {
     use sikkatu_brief::plot::{file, take_map, Take};
@@ -570,6 +570,13 @@ fn the_house_on_the_earth() {
     let up = points.map(|q| q.rsplit(',').next().unwrap().parse::<f64>().unwrap());
     let (lo, hi) = up.fold((f64::MAX, f64::MIN), |(lo, hi), v| (lo.min(v), hi.max(v)));
     assert!(lo == 0.0 && (6.5..8.5).contains(&hi), "{lo} {hi}");
+    // The walls are drawn without the lines of their joints (PR 3.19).
+    let wall = text.split("<Style id=\"wall\">").nth(1).unwrap();
+    assert!(wall
+        .split("</Style>")
+        .next()
+        .unwrap()
+        .contains("<outline>0</outline>"));
     let dir = project("house-a", |p| p.site.utm_origin = None);
     assert_eq!(
         paths(&ok("export.all", json!({}), dir.path())),

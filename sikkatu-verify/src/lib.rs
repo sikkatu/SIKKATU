@@ -24,6 +24,7 @@ pub mod run;
 pub mod schema;
 pub mod structure;
 pub mod suite;
+pub mod sun;
 pub mod walk;
 pub mod whole;
 

@@ -338,7 +338,7 @@
     "scopes": {
       "plan": [
         "spans are judged by the frame derived from the walls of the plan, not by the block struct",
-        "daylight is the area of the windows only (1/8 of the floor of a habitable room): sunlight and the shade of neighbouring houses are not checked, the cardinal side of the windows only where the user named it (check brief)",
+        "daylight is the area of the windows only (1/8 of the floor of a habitable room), the cardinal side of the windows only where the user named it (check brief); the hours of sun in the rooms are counted only for a house in Russia whose place and north are known, and without the shade of neighbouring houses and trees",
         "the headroom over a flight is not measured: the opening in the slab over the stair is its whole rectangle, and the beams of the frame stay out of it",
         "protection against falls from windows above the first storey with the bottom of the opening below 900 mm (Federal Law 384, art. 30, part 5; SP 538.1325800.2024, subsection 5.5): guards, sash locks and safety glass are chosen with the window supplier"
       ],

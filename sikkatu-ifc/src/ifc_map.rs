@@ -12,13 +12,14 @@
 
 use sikkatu_model::things::{places, Placed};
 use sikkatu_model::{
-    BeamKind, FootingKind, Level, OpeningKind, OpeningMaterial, Operation, Project, RoofKind,
-    RoomKind, SlabKind, StairKind, ThingKind, Wall,
+    BeamKind, FootingKind, GridAxis, GridDir, Level, OpeningKind, OpeningMaterial, Operation,
+    Project, RoofKind, RoomKind, SlabKind, StairKind, ThingKind, Wall,
 };
 
 pub const IFCSITE: &str = "IFCSITE";
 pub const IFCBUILDING: &str = "IFCBUILDING";
 pub const IFCBUILDINGSTOREY: &str = "IFCBUILDINGSTOREY";
+pub const IFCGRID: &str = "IFCGRID";
 pub const IFCSPACE: &str = "IFCSPACE";
 pub const IFCWALL: &str = "IFCWALL";
 pub const IFCOPENINGELEMENT: &str = "IFCOPENINGELEMENT";
@@ -186,7 +187,22 @@ pub fn planned(p: &Project) -> Vec<Planned> {
     for x in placed(p) {
         out.push(element(thing_class(x.thing.kind).0, x.thing.id.as_str()));
     }
+    let (across, along) = axes(p);
+    if !across.is_empty() && !along.is_empty() && !p.levels.is_empty() {
+        out.push(part(IFCGRID, &["grid"]));
+    }
     out
+}
+
+/// The axes of the building in the order they stand: the lines along Y (`x`), then the
+/// lines along X (`y`).
+pub fn axes(p: &Project) -> (Vec<&GridAxis>, Vec<&GridAxis>) {
+    let of = |dir: GridDir| {
+        let mut v: Vec<&GridAxis> = p.grid.iter().filter(|a| a.dir == dir).collect();
+        v.sort_by_key(|a| (a.pos_mm, a.id.number()));
+        v
+    };
+    (of(GridDir::X), of(GridDir::Y))
 }
 
 /// The heavy things of the user that stand somewhere in the plan (PR 4.8), in the order of

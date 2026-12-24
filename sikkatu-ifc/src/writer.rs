@@ -19,9 +19,9 @@ use ifc::schema::Schema;
 use ifc::{Codec, EntityBuilder, EntityId, Model, StepCodec, Transaction, Value};
 use sikkatu_model::things::Placed;
 use sikkatu_model::{
-    catalog, Column, Footing, FootingKind, GrdId, Hemisphere, Jamb, Level, LvlId, MatId, Node,
-    Opening, OpeningKind, OpeningType, Operation, Origin, Pile, Project, Roof, SecId, Slab, Space,
-    Stair, StairHand, StairKind, StairStart, SwingSide, Wall, WtpId, Xy,
+    catalog, Column, Footing, FootingKind, GrdId, GridDir, Hemisphere, Jamb, Level, LvlId, MatId,
+    Node, Opening, OpeningKind, OpeningType, Operation, Origin, Pile, Project, Roof, SecId, Slab,
+    Space, Stair, StairHand, StairKind, StairStart, SwingSide, Wall, WtpId, Xy,
 };
 
 use crate::ifc_map::{self as map, by_number, guid, CommonSet, Prop};
@@ -163,6 +163,7 @@ struct Writer<'p> {
     ident: EntityId,
     body_ctx: EntityId,
     axis_ctx: EntityId,
+    model_ctx: EntityId,
     storeys: BTreeMap<String, Storey>,
     lowest: Option<&'p Level>,
     materials: BTreeMap<String, EntityId>,
@@ -201,6 +202,7 @@ impl<'p> Writer<'p> {
             ident: EntityId(0),
             body_ctx: EntityId(0),
             axis_ctx: EntityId(0),
+            model_ctx: EntityId(0),
             storeys: BTreeMap::new(),
             lowest: p
                 .levels
@@ -767,6 +769,7 @@ impl<'p> Writer<'p> {
         }
         let model_ctx = self.ent("IfcGeometricRepresentationContext", ctx);
         self.map_conversion(model_ctx);
+        self.model_ctx = model_ctx;
         self.body_ctx = self.ent(
             "IfcGeometricRepresentationSubContext",
             vec![
@@ -880,6 +883,7 @@ impl<'p> Writer<'p> {
         for x in map::placed(p) {
             self.thing(&x);
         }
+        self.axes();
         self.relationships();
     }
 
@@ -1049,12 +1053,9 @@ impl<'p> Writer<'p> {
         // The body stops at the columns and under the beam or slab above (`extent`);
         // a wall cut under part of its length is one vertical extrusion per part.
         let pieces = sikkatu_model::extent::wall_pieces(self.p, w);
-        let (start, end) = pieces
-            .iter()
-            .map(|q| (q.from_mm, q.to_mm))
-            .reduce(|a, b| (a.0.min(b.0), a.1.max(b.1)))
-            .unwrap_or((0.0, len));
-        let axis_line = self.polyline2(&[[start, 0.0], [end, 0.0]], false);
+        // The axis runs from node to node: there the axes of the walls meet, and another
+        // program closes the rooms between them (PR 3.19).
+        let axis_line = self.polyline2(&[[0.0, 0.0], [len, 0.0]], false);
         let axis = self.rep(self.axis_ctx, "Axis", "Curve2D", &[axis_line]);
         let mut solids = Vec::new();
         for piece in &pieces {
@@ -1618,6 +1619,68 @@ impl<'p> Writer<'p> {
         let e = self.occurrence(kind, &self.gid(&[id]), predefined, draft);
         self.skt_element(id, None, e);
         self.contain(&storey, e);
+    }
+
+    /// The axes of the building (PR 3.19): those a drawing marks 1, 2, 3 run along Y, those
+    /// it marks with letters along X. They stand in the lowest storey, the container IFC4
+    /// gives a grid by default; a house without axes both ways has no `IfcGrid`.
+    fn axes(&mut self) {
+        let (across, along) = map::axes(self.p);
+        if across.is_empty() || along.is_empty() {
+            return;
+        }
+        let Some(level) = self.lowest else { return };
+        let Some((pl, _)) = self.storey(level.id.as_str()) else {
+            return;
+        };
+        let mut lines = Vec::new();
+        let mut rows = Vec::new();
+        for axes in [along, across] {
+            let mut row = Vec::new();
+            for a in axes {
+                let (at, from, to) = (mm(a.pos_mm.0), mm(a.from_mm.0), mm(a.to_mm.0));
+                let ends = match a.dir {
+                    GridDir::X => [[at, from], [at, to]],
+                    GridDir::Y => [[from, at], [to, at]],
+                };
+                let line = self.polyline2(&ends, false);
+                lines.push(line);
+                row.push(self.ent(
+                    "IfcGridAxis",
+                    vec![
+                        ("AxisTag", t(&a.label)),
+                        ("AxisCurve", r(line)),
+                        ("SameSense", Value::Bool(true)),
+                    ],
+                ));
+            }
+            rows.push(row);
+        }
+        let ctx = self.ent(
+            "IfcGeometricRepresentationSubContext",
+            vec![
+                ("ContextIdentifier", t("FootPrint")),
+                ("ContextType", t("Model")),
+                ("ParentContext", r(self.model_ctx)),
+                ("TargetView", en("MODEL_VIEW")),
+            ],
+        );
+        let set = self.ent("IfcGeometricCurveSet", vec![("Elements", refs(&lines))]);
+        let plan = self.rep(ctx, "FootPrint", "GeometricCurveSet", &[set]);
+        let shape = self.shape(&[plan]);
+        let place = self.place(Some(pl), [0.0; 3], None, None);
+        let e = self.ent(
+            "IfcGrid",
+            vec![
+                ("GlobalId", t(&self.gid(&["grid"]))),
+                ("ObjectPlacement", r(place)),
+                ("Representation", r(shape)),
+                ("UAxes", refs(&rows[0])),
+                ("VAxes", refs(&rows[1])),
+                ("PredefinedType", en("RECTANGULAR")),
+            ],
+        );
+        self.contain(level.id.as_str(), e);
     }
 
     /// The roof on the top level; each plane a slab `ROOF` inside it, its points the

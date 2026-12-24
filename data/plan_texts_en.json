@@ -27,6 +27,13 @@
   "off_target": "{area} m² against a fair share of {fair} m² (a difference of {pct} %)",
   "column": "({x}, {y})",
   "daylight": "{have} m² of windows, and at least {need} m² are needed ({ratio} of the floor of {floor} m²)",
+  "sun": "on {day} the sun must shine into the windows of a room for at least {need} without a break; rooms with so much sun needed: {rooms}, there are: {have} ({list}); the shade of neighbouring houses and trees is not counted",
+  "sun_fine": "Sun on {day}, without a break: {list}. The norm asks for {need}, rooms with so much sun needed: {rooms}. The shade of neighbouring houses and trees is not counted.",
+  "sun_room": "{name}: {time}",
+  "sun_time": "{h} h {m} min",
+  "sun_hours": "{h} h",
+  "sun_minutes": "{m} min",
+  "sun_days": {"4-22": "22 April", "2-22": "22 February"},
   "unreachable": "no door, passage or stair leads into it from the entrance",
   "unreachable_no_entry": "the house has no entrance: neither a door to the outside nor an open side on the bottom storey",
   "unreachable_through": "only through {via}, and only the hall, a corridor, the living room, the dining room, the stair, a terrace and a carport may be walked through; the bathroom of a bedroom from its bedroom, a storage room from the kitchen or a bedroom, a utility room from the kitchen",
@@ -84,6 +91,7 @@
     "gable": "gable {deg}°",
     "hip": "hip {deg}°"
   },
+  "long_house": "A house of the usual proportions does not work here, so this one is narrow and long: its length is {ratio} times its width.",
   "roof_later": "The generator does not build gable and hip roofs yet: a shed roof stands here.",
   "second_light": "Open to below over “{name}”: an opening of {w} × {d} m, {form}, {open} m² open, {pct} % of the room.",
   "second_light_forms": {
@@ -127,6 +135,31 @@
     "plan-gap": "tell the developers: the generator gave a void",
     "plan-footprint-mismatch": "tell the developers: the generator gave different outlines of the storeys",
     "wall-off-grid": "tell the developers: the generator gave a wall off the grid"
+  },
+  "ways": {
+    "told": "{why}. {advice}",
+    "checked": "Checked by building the house, one of these changes is enough: {list}.",
+    "checked_two": "Checked by building the house, one change is not enough, two at once help: {list}.",
+    "none": "Checked by building the house, none of these helps: {list}.",
+    "way": "{text} (a house of {w} × {d} m)",
+    "both": "{a} and {b}",
+    "area": "a house of {value} m² instead of {was} m²",
+    "area_unnamed": "a house of {value} m² (the rooms of the brief need about {was} m²)",
+    "storeys": "{value} storeys instead of {was}",
+    "setbacks": "a setback {sides} of {value} m instead of {was} m, if the building rules of your place allow it",
+    "setbacks_assumed": "a setback {sides} of {value} m instead of {was} m, if the building rules of your place allow it: the program took {was} m, you have named no setbacks",
+    "room": "without the room “{name}”",
+    "neighbours": "“{a}” and “{b}” need not be next to each other",
+    "storey": "“{name}” on storey {value}",
+    "any_storey": "“{name}” on any storey",
+    "footprint": "without your limit on the footprint",
+    "sides": {
+      "N": "on the north",
+      "E": "on the east",
+      "S": "on the south",
+      "W": "on the west",
+      "all": "on all sides"
+    }
   },
   "sheet": {
     "title": "Variants of plan {name}: seed {seed}, variants: {count}",

@@ -188,6 +188,10 @@
       "message": "El cuarto {ids} tiene muy pocas ventanas: {detail}.",
       "hint": "Agrega o ensancha una ventana en un muro exterior."
     },
+    "plan-no-sun": {
+      "message": "Los cuartos reciben menos sol del que pide la norma: {detail}.",
+      "hint": "Toma otra variante del plano, gira la casa o pasa las ventanas de los cuartos habitables a un lado soleado."
+    },
     "room-unreachable": {
       "message": "No se puede llegar al cuarto {ids} desde la entrada: {detail}.",
       "hint": "Agrega una puerta o un paso desde el vestíbulo, un pasillo, la sala o la escalera; deja libre el piso frente a las puertas y en los extremos de la escalera."
@@ -246,7 +250,7 @@
     },
     "plan-no-candidate": {
       "message": "El generador no encontró ninguna variante del plano: {detail}.",
-      "hint": "Flexibiliza el programa o amplía el desplante."
+      "hint": "La respuesta dice qué cambios ayudan, cada uno comprobado construyendo la casa. Si no hay ninguno, quita algunos cuartos o busca otro terreno."
     },
     "sketch-shift-over": {
       "message": "El plano a partir del croquis no cabe dentro de {tolerance} mm: {detail}.",
@@ -666,7 +670,7 @@
     "brief-incomplete": "hay campos obligatorios del programa vacíos; es pronto para confirmarlo (error.issues)",
     "brief-reply-no": "la respuesta del usuario al resumen no es un sí («{detail}»); el programa no está confirmado: pregunta qué corregir y pasa sus palabras a brief.parse",
     "brief-not-confirmed": "el usuario aún no confirma el resumen actual del programa: muestra brief.summary y llama a brief.confirm (data.summary_hash es el hash del resumen actual)",
-    "plan-no-candidate": "ninguna variante del plano pasó los requisitos estrictos (error.issues, data.report: qué estorbó y qué flexibilizar)",
+    "plan-no-candidate": "con este programa no salió ninguna casa: {what}",
     "zoning-room-unknown": "la zonificación tiene un cuarto {detail} que el programa no tiene",
     "plan-run-missing": "no existe el archivo de variantes runs/{run}/candidates.json: ejecuta primero plan.generate",
     "plan-run-stale": "las variantes {run} se hicieron para otro programa u otro terreno (data.brief_changed, data.site_changed): vuelve a llamar a plan.generate",
@@ -895,7 +899,7 @@
     "site.set": "El terreno con palabras o números: un rectángulo o un contorno, el lado de la entrada, el ángulo del norte, el lado de la calle, las restricciones, la nieve (snow: el número de la zona de nieve o el peso de la nieve en el suelo, 0 donde no nieva); cada valor tiene su fuente, la cita. Un archivo de mapa va a site.import y la tabla de un papel a site.corners.",
     "site.import": "El terreno desde un archivo de mapa o de registro en inputs/ (GeoJSON, KML, KMZ): su contorno, su lugar en la Tierra y el norte; los ejes del proyecto giran a lo largo de los lados del terreno y los sondeos con coordenadas van a su sitio. Si hay varios contornos, indique el correcto en pick (nombre o número). area_m2 es la superficie según los papeles, si se dijo: el contorno se revisa contra ella. only_place: true deja la forma que dieron los papeles, un croquis o las palabras y toma del mapa solo el lugar y el norte. En la respuesta, plot tiene la superficie, el tamaño y los lados (edge es el número para road_edge de site.set, faces es hacia dónde mira) y notes es lo que hay que decirle al usuario; no lleva coordenadas. El terreno se dibuja en inputs/plot.readback.dxf: en SikkatuCAD se pueden dibujar cuartos sobre él y leer el archivo como croquis.",
     "site.corners": "El terreno por la tabla de sus papeles: corners son los vértices {n, e} en el orden del papel, n hacia el norte (Y en el cuadro de construcción, X en papeles rusos y chinos), e hacia el este; o sides son los lados {bearing, length}, con el rumbo como está en el papel (S 25°8'56.8\" W). unit es m, ft o wah. zone (14N, 18S) solo si el papel usa UTM en WGS 84 o ITRF; los sistemas locales y antiguos van sin zone. area_m2 es la superficie del papel, désela siempre que la haya: con ella el programa encuentra una cifra mal leída. El lugar tomado antes del mapa se conserva. La respuesta es la de site.import.",
-    "plan.generate": "Hasta variants (1–5, 3 por omisión) variantes del plano para el programa confirmado y el terreno, las mismas para una misma semilla: el desplante de la casa, los cuartos en los niveles, muros sobre los ejes de la retícula, puertas, ventanas, la escalera y el techo. Los niveles de los cuartos son la zonificación del agente (zoning) o las reglas de respaldo. project.json no cambia, las variantes quedan en runs/plan-<hash>/candidates.json. Si ninguna variante queda sin errores, plan-no-candidate con un informe de qué flexibilizar.",
+    "plan.generate": "Hasta variants (1–5, 3 por omisión) variantes del plano para el programa confirmado y el terreno, las mismas para una misma semilla: el desplante de la casa, los cuartos en los niveles, muros sobre los ejes de la retícula, puertas, ventanas, la escalera y el techo. Los niveles de los cuartos son la zonificación del agente (zoning) o las reglas de respaldo. project.json no cambia, las variantes quedan en runs/plan-<hash>/candidates.json. Si ninguna variante queda sin errores, plan-no-candidate: su message y data.report.ways nombran los cambios con los que sí sale una casa (cada uno comprobado construyéndola).",
     "plan.from_sketch": "La vía principal (decisión 23): el plano que dibujó el usuario, a partir del croquis del que se leyó el programa (meta.sketch). Los muros se alinean en una retícula de 100 mm, ningún lado se mueve más de tolerance_mm (200 por omisión); las puertas y ventanas del croquis van a los muros, las reglas solo agregan lo que falta (una puerta, la entrada, una ventana para la luz natural); la escalera va en el rectángulo dibujado. project.json no cambia: el candidato c1 con su lista de cambios y su tabla de superficies queda en runs/plan-<hash>/candidates.json, plan.apply lo aplica. Fuera de la tolerancia, sketch-shift-over con las salidas; una escalera que no cabe, stair-geometry; errores del plano, plan-sketch-errors.",
     "plan.apply": "Escribe la variante candidate de la corrida run (plan.generate) en los niveles, la retícula, los tipos y la arquitectura en una sola transacción; el hash del programa va a arch.derived_from. Una corrida para otro programa u otro terreno da plan-run-stale. Se quitan la estructura y las cargas del plano anterior: struct.derive las vuelve a construir.",
     "arch.move_wall": "Mueve el muro id a través de su eje offset_mm (múltiplo de 100 mm; hacia x mayor para un muro a lo largo de y, hacia y mayor para un muro a lo largo de x): los cuartos lo siguen, los muros del nivel se vuelven a trazar según los cuartos, un muro exterior se mueve en todos los niveles a la vez, los vanos se quedan donde están; un error de las revisiones lo revierte.",

@@ -11,8 +11,8 @@
 //!   touch four bedrooms (no layout at all since PR 3.15).
 //! - A zoning of an agent moves a room; one that names a room the brief does not have
 //!   is refused.
-//! - Since PR 3.15: the variants of a brief differ (another outline, or rooms that hold
-//!   a fifth of the floor moved); two bedrooms of one size in b01 come out alike; rooms
+//! - Since PR 3.15: the variants of a brief differ (an outline of another size, or rooms
+//!   that hold a fifth of the floor moved, and since PR 3.19 however the house is turned); two bedrooms of one size in b01 come out alike; rooms
 //!   the brief binds share a storey, and bound rooms on two storeys are refused before
 //!   any search; a house its rooms cannot fill says why in its explanation.
 
@@ -57,49 +57,77 @@ fn applied(p: &Project, c: &Candidate) -> Project {
     q
 }
 
-/// The share of the floor of `a` in rooms that stand more than 1.5 m from the room of
-/// their storey and kind in `b` (in the order of their centres).
+/// The share of the floor of `a` in rooms that stand more than 1.5 m from a room of their
+/// storey and kind in `b`, whichever way `b` is turned over or round; the places are
+/// compared within the outlines, each room of `b` stands for one of `a`.
 fn moved_share(a: &Candidate, b: &Candidate) -> f64 {
     use std::collections::BTreeMap;
+    type Rooms = BTreeMap<(String, String), Vec<(f64, f64, f64)>>;
     let rooms = |c: &Candidate| {
-        type Rooms = BTreeMap<(String, String), Vec<(i64, i64, f64)>>;
+        let [x0, y0, x1, y1] = c.footprint.map(|v| v as f64);
         let mut m: Rooms = BTreeMap::new();
         for s in &c.arch.spaces {
-            let xs = s.contour.iter().map(|v| v.0 .0);
-            let ys = s.contour.iter().map(|v| v.1 .0);
-            let cx = xs.clone().min().unwrap() + xs.max().unwrap();
-            let cy = ys.clone().min().unwrap() + ys.max().unwrap();
+            let mid = |v: Vec<i64>| (v.iter().min().unwrap() + v.iter().max().unwrap()) as f64;
+            let x = mid(s.contour.iter().map(|v| v.0 .0).collect()) / 2.0;
+            let y = mid(s.contour.iter().map(|v| v.1 .0).collect()) / 2.0;
             m.entry((s.level.to_string(), format!("{:?}", s.kind)))
                 .or_default()
-                .push((cx, cy, s.net_area_m2.0));
-        }
-        for v in m.values_mut() {
-            v.sort_by_key(|x| (x.0, x.1));
+                .push(((x - x0) / (x1 - x0), (y - y0) / (y1 - y0), s.net_area_m2.0));
         }
         m
     };
     let (ra, rb) = (rooms(a), rooms(b));
+    let [x0, y0, x1, y1] = b.footprint.map(|v| v as f64);
     let total: f64 = ra.values().flatten().map(|r| r.2).sum();
-    let mut moved = 0.0;
-    for (key, pts) in &ra {
-        for (k, p) in pts.iter().enumerate() {
-            let stays = rb.get(key).and_then(|o| o.get(k)).is_some_and(|q| {
-                let (dx, dy) = ((p.0 - q.0) as f64, (p.1 - q.1) as f64);
-                // Doubled centres: twice 1500 mm.
-                dx * dx + dy * dy <= 3000.0 * 3000.0
-            });
-            if !stays {
-                moved += p.2;
+    let way = |k: usize| -> f64 {
+        let turn = |x: f64, y: f64| {
+            let (x, y) = if k & 4 > 0 { (y, x) } else { (x, y) };
+            (
+                if k & 1 > 0 { 1.0 - x } else { x },
+                if k & 2 > 0 { 1.0 - y } else { y },
+            )
+        };
+        let mut moved = 0.0;
+        for (key, pts) in &ra {
+            let mut free = rb.get(key).cloned().unwrap_or_default();
+            for p in pts {
+                let (x, y) = turn(p.0, p.1);
+                let far = |q: &(f64, f64, f64)| {
+                    let (dx, dy) = ((q.0 - x) * (x1 - x0), (q.1 - y) * (y1 - y0));
+                    dx * dx + dy * dy
+                };
+                let near = (0..free.len()).min_by(|&i, &j| far(&free[i]).total_cmp(&far(&free[j])));
+                match near {
+                    Some(i) if far(&free[i]) <= 1500.0 * 1500.0 => {
+                        free.swap_remove(i);
+                    }
+                    _ => moved += p.2,
+                }
             }
         }
-    }
-    moved / total
+        moved / total
+    };
+    (0..8).map(way).fold(1.0, f64::min)
+}
+
+/// Whether `a` and `b` are one house turned or moved over the plot: the sides nearly as long,
+/// the rooms in the same places (PR 3.19).
+fn same_house(a: &Candidate, b: &Candidate) -> bool {
+    let sides = |c: &Candidate| {
+        let [x0, y0, x1, y1] = c.footprint;
+        let (w, d) = ((x1 - x0) as f64, (y1 - y0) as f64);
+        (w.max(d), w.min(d))
+    };
+    let near = |x: f64, y: f64| (x - y).abs() <= 0.1 * x.max(y);
+    let ((la, sa), (lb, sb)) = (sides(a), sides(b));
+    near(la, lb) && near(sa, sb) && moved_share(a, b).min(moved_share(b, a)) < 0.199
 }
 
 fn no_candidate(p: &Project) -> sikkatu_plan::NoCandidate {
     // What cannot be cut cannot be cut by a short search either.
     let o = Options {
         budget: Some(200_000),
+        ways: false,
         ..Options::default()
     };
     match generate(p, &o) {
@@ -122,16 +150,11 @@ fn feasible_briefs_give_variants_the_check_passes() {
             g.candidates.len()
         );
         assert_eq!(g.zoned_by, "rules");
-        // Each two variants differ: their outlines, or rooms that hold a fifth of the
-        // floor stand elsewhere (PR 3.15).
+        // Each two variants differ: the sizes of their outlines, or rooms that hold a fifth
+        // of the floor stand elsewhere (PR 3.15), whichever way they are turned (PR 3.19).
         for (i, a) in g.candidates.iter().enumerate() {
             for b in &g.candidates[i + 1..] {
-                assert!(
-                    a.footprint != b.footprint || moved_share(a, b) >= 0.2,
-                    "{name}: {} and {}",
-                    a.id,
-                    b.id
-                );
+                assert!(!same_house(a, b), "{name}: {} and {}", a.id, b.id);
             }
         }
         for (n, c) in g.candidates.iter().enumerate() {
