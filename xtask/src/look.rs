@@ -5,6 +5,8 @@
 //! * the piles give back what lies on the house, case by case, and where it lies;
 //! * what each column brings down and each group of piles carries, beside the same loads
 //!   counted by the lever, floor by floor, without any analysis (`sikkatu_struct::way_down`);
+//! * what its columns and beams are reinforced with, how much of the strength is used and
+//!   what the worst mistake on the site leaves (PR 5.2);
 //! * the same project taken the same way once more has the same files, byte for byte;
 //! * with every rectangle of its slabs cut into four the numbers stay where they are.
 //!
@@ -16,11 +18,27 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
-use sikkatu_model::results::{Balance, Forces, Results, SagSaid, SlabForces};
+use sikkatu_model::design::{Design, DESIGN, DESIGN_PREFIX};
+use sikkatu_model::results::{Balance, Forces, Results, SagSaid, SlabForces, RUN_PREFIX};
 use sikkatu_model::{from_json_str, sha256_hex, Project, Real};
 use sikkatu_norms::weights::G;
 use sikkatu_solve::{analyse_cut, Analysis};
 use sikkatu_struct::way_down;
+
+/// What the columns and the beams of a house are reinforced with (PR 5.2).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Bars {
+    pub run: String,
+    pub kg: f64,
+    pub hours: f64,
+    pub diameters_mm: Vec<i64>,
+    /// How many kinds of columns there are.
+    pub kinds: usize,
+    /// How much of its strength the part most used uses.
+    pub used: f64,
+    /// How many times all the loads the weakest part still carries after the worst mistake.
+    pub forgives: f64,
+}
 
 /// What was found of a house.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -46,6 +64,7 @@ pub struct Look {
     /// columns, and in the groups of piles.
     pub columns: Beside,
     pub groups: Beside,
+    pub bars: Bars,
     /// The files that are not the same when the house goes the same way once more.
     pub unlike: Vec<String>,
     pub finer: Finer,
@@ -114,18 +133,20 @@ fn read<T: serde::de::DeserializeOwned>(path: PathBuf) -> Result<T, String> {
     serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))
 }
 
-/// The one analysis in the project at `p`.
-fn run_of(p: &Path) -> Result<String, String> {
+/// The one run of a kind in the project at `p`.
+fn run_of(p: &Path, kind: &str) -> Result<String, String> {
     let runs = fs::read_dir(p.join("runs")).map_err(|e| format!("runs: {e}"))?;
     let mut names = runs.flatten().map(|e| e.file_name().into_string());
-    let found = names.find_map(|n| n.ok().filter(|n| n.starts_with("solve-")));
-    found.ok_or("no analysis".to_string())
+    let found = names.find_map(|n| n.ok().filter(|n| n.starts_with(kind)));
+    found.ok_or(format!("no run {kind}"))
 }
 
-/// The files of the analysis and of the release under `p`, by their paths.
+/// The files of the analysis, of the bars and of the release under `p`, by their paths.
 fn made(p: &Path) -> Result<BTreeMap<String, Vec<u8>>, String> {
     let mut out = BTreeMap::new();
-    for dir in [format!("runs/{}", run_of(p)?), "out".to_string()] {
+    let runs = [RUN_PREFIX, DESIGN_PREFIX].map(|kind| run_of(p, kind));
+    let [solve, design] = runs.map(|r| r.map(|r| format!("runs/{r}")));
+    for dir in [solve?, design?, "out".to_string()] {
         for file in crate::walk_files(&p.join(&dir)) {
             let path = format!("{dir}/{}", file.display());
             let bytes = fs::read(p.join(&path)).map_err(|e| format!("{path}: {e}"))?;
@@ -137,12 +158,14 @@ fn made(p: &Path) -> Result<BTreeMap<String, Vec<u8>>, String> {
 
 /// Looks at the project at `p` and at the same one that went the same way `again`.
 pub fn look(p: &Path, again: &Path) -> Result<Look, String> {
-    let run = run_of(p)?;
+    let run = run_of(p, RUN_PREFIX)?;
     let text = fs::read_to_string(p.join("project.json")).map_err(|e| e.to_string())?;
     let model: Project = from_json_str(&text).map_err(|i| i.message)?;
     let dir = p.join("runs").join(&run);
     let results: Results = read(dir.join("results.json"))?;
     let forces: Forces = read(dir.join("forces.json"))?;
+    let of_bars = run_of(p, DESIGN_PREFIX)?;
+    let bars: Design = read(p.join("runs").join(&of_bars).join(DESIGN))?;
     let (first, second) = (made(p)?, made(again)?);
     let mut unlike: Vec<String> = first
         .iter()
@@ -190,6 +213,15 @@ pub fn look(p: &Path, again: &Path) -> Result<Look, String> {
         apart_mm: most(&mut results.balance.iter().map(|b| b.apart_mm.0)),
         columns: Beside::of(&columns),
         groups: Beside::of(&groups),
+        bars: Bars {
+            run: of_bars,
+            kg: bars.summary.kg.0,
+            hours: bars.summary.hours.0,
+            diameters_mm: bars.steel.diameters_mm,
+            kinds: bars.summary.columns.len(),
+            used: bars.summary.most_used.map_or(0.0, |m| m.used.0),
+            forgives: bars.summary.forgives.map_or(0.0, |w| w.carries.0),
+        },
         unlike,
         finer: finer(&results, &forces, &cut),
         run,

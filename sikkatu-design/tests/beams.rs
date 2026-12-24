@@ -1,0 +1,140 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! How the bars of a beam lie and how its stirrups stand, on beams small enough to be counted
+//! by hand (PR 5.2). Whole houses are in `xtask/tests/design_golden.rs`.
+
+use sikkatu_design::acts::{Act, Place, Run};
+use sikkatu_design::beam::{Asked, Face, Judge, Line, Row, Span, Support};
+use sikkatu_design::practice::{Shop, TieBar};
+use sikkatu_norms::package;
+
+const CLASS: &str = "A400";
+
+fn shop() -> Shop {
+    Shop::of(None, package("sp-ru").unwrap(), CLASS, CLASS).unwrap()
+}
+
+fn tie() -> TieBar {
+    TieBar {
+        grade: "SR24".into(),
+        class: "A240".into(),
+        d: 9.0,
+        ribbed: false,
+        rsw: 164.9,
+    }
+}
+
+/// A beam 3 m long between supports 300 mm wide, sheared by `kn` in all its places.
+fn run(kn: f64) -> Run {
+    let act = |lasts: bool| Act {
+        lasts,
+        v: [kn * 1e3; 2],
+        ..Act::default()
+    };
+    let place = |i: i32| Place {
+        at: 150.0 + 270.0 * f64::from(i),
+        strength: vec![act(false), act(true)],
+        long: vec![act(true)],
+        full: vec![act(false)],
+    };
+    Run {
+        id: "bem-1".into(),
+        places: (0..=10).map(place).collect(),
+        free: vec![[150.0, 2850.0]],
+        meets: Vec::new(),
+    }
+}
+
+fn line(run: &Run, b: f64, h: f64) -> Line<'_> {
+    let support = Support {
+        width: 300.0,
+        middle: false,
+    };
+    Line {
+        spans: vec![Span {
+            run,
+            b,
+            h,
+            length: 3000.0,
+            concrete: "B25",
+            hung: Vec::new(),
+        }],
+        supports: vec![support; 2],
+        under: 40.0,
+        over: 25.0,
+        beside: 25.0,
+        row: 50.0,
+    }
+}
+
+/// In a beam 300 mm wide the corner bars of 20 mm stand 212 mm apart: three more fit between
+/// them with 33 mm of concrete, a fourth would leave 22. What does not fit goes into a second
+/// row, never one bar alone there. Where a bar of the column stands in the middle there can be
+/// none, so the bars stand in pairs.
+#[test]
+fn rows_of_a_face() {
+    let (norms, shop, tie) = (package("sp-ru").unwrap(), shop(), tie());
+    let judge = Judge {
+        norms,
+        rebar: CLASS,
+        tie: &tie,
+        shop: &shop,
+    };
+    let run = run(10.0);
+    let line = line(&run, 300.0, 500.0);
+    let rows = |n: u32, middle: bool| {
+        let face = Face {
+            corner: 20,
+            more: Row { n, d: 20 },
+        };
+        judge.rows(&line, 300.0, face, true, middle)
+    };
+    assert_eq!(rows(0, false), Some([0, 0]));
+    assert_eq!(rows(3, false), Some([3, 0]));
+    assert_eq!(rows(4, false), None);
+    assert_eq!(rows(5, false), Some([3, 2]));
+    assert_eq!(rows(1, true), None);
+    assert_eq!(rows(2, true), Some([2, 0]));
+    assert_eq!(rows(4, true), Some([2, 2]));
+}
+
+/// Where a close step is needed all along a span it has one step, and a pair of steps with
+/// nothing between its zones is no choice: it would be counted as one kind more.
+#[test]
+fn one_step_where_the_zones_meet() {
+    let (norms, shop, tie) = (package("sp-ru").unwrap(), shop(), tie());
+    let judge = Judge {
+        norms,
+        rebar: CLASS,
+        tie: &tie,
+        shop: &shop,
+    };
+    let steps = [100, 200];
+    let of = |kn: f64| {
+        let run = run(kn);
+        let line = line(&run, 200.0, 400.0);
+        let ready = line.ready();
+        let ask = Asked {
+            a: 60.0,
+            hold: 240.0,
+            times: 1.0,
+        };
+        let used = judge.by_steps(&ready[0], &ask, &steps);
+        let pair = |d: usize, s: usize| {
+            let one = |k: usize| (steps[k], used[k].as_slice());
+            let found = judge.ties(&line, &ready[0], 1.0, one(d), one(s));
+            found.map(|(t, _)| (t.dense, t.step, t.zone))
+        };
+        [pair(0, 0), pair(0, 1), pair(1, 1)]
+    };
+    // The concrete alone carries 0.75 Rbt b h0 = 53.6 kN, 48.2 kN of what acts long: any step
+    // will do, and the closer one near the supports goes a quarter of the span.
+    let easy = [
+        Some((100, 100, 0.0)),
+        Some((100, 200, 700.0)),
+        Some((200, 200, 0.0)),
+    ];
+    assert_eq!(of(30.0), easy);
+    // More than that: at most half the depth, 170 mm, apart, and so all along the span.
+    assert_eq!(of(60.0), [Some((100, 100, 0.0)), None, None]);
+    assert_eq!(of(400.0), [None, None, None]);
+}

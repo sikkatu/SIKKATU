@@ -205,13 +205,17 @@ pub fn annotate_known(
 /// `{{ref:<id>/<pointer>}}` a field of an element, `{{ref:/<pointer>}}` a field of
 /// `project.json` from its root, `{{ref:results/<pointer>}}` a number of the analysis of the
 /// house, `{{ref:results/<id>/<pointer>}}` of one of its piles, columns, beams or slabs (PR
-/// 4.4), `{{ref:runs/<run>/<file>#/<pointer>}}` a value of a file of a run. An analysis of
-/// another house than the one that stands gives no numbers.
+/// 4.4), `{{ref:design/<pointer>}}` a number of the choice of its bars,
+/// `{{ref:design/<id>/<pointer>}}` of the bars of a column or a beam (PR 5.2),
+/// `{{ref:runs/<run>/<file>#/<pointer>}}` a value of a file of a run. An analysis or a design
+/// of another house than the one that stands gives no numbers.
 pub struct Refs {
     root: PathBuf,
     model: Value,
     /// `results.json` of the analysis, read when it is first asked for.
     results: OnceCell<Value>,
+    /// `design.json` of the design, too.
+    design: OnceCell<Value>,
 }
 
 impl Refs {
@@ -225,6 +229,7 @@ impl Refs {
             root: root.to_path_buf(),
             model,
             results: OnceCell::new(),
+            design: OnceCell::new(),
         }
     }
 
@@ -239,17 +244,45 @@ impl Refs {
         })
     }
 
-    /// A value of the analysis: by the id of an element, or from the root of its file.
-    fn result(&self, pointer: &str) -> Option<&Value> {
-        let all = self.results();
+    fn design(&self) -> &Value {
+        self.design.get_or_init(|| {
+            sikkatu_model::from_value(&self.model)
+                .ok()
+                .and_then(|p| sikkatu_ops::design_of(&self.root, &p))
+                .filter(|d| d.fresh)
+                .and_then(|d| serde_json::to_value(&d.design).ok())
+                .unwrap_or(Value::Null)
+        })
+    }
+
+    /// A value of a run: from the root of its file `all`, or by the id of an element, of
+    /// those `rows` has.
+    fn of_run<'a>(
+        all: &'a Value,
+        mut rows: impl Iterator<Item = &'a Value>,
+        pointer: &str,
+    ) -> Option<&'a Value> {
         let (first, rest) = pointer.split_once('/')?;
         if sikkatu_model::split_id(first).is_none() {
             return all.pointer(&format!("/{pointer}"));
         }
-        let lists = ["piles", "columns", "beams", "slabs"].into_iter();
-        let mut rows = lists.filter_map(|k| all[k].as_array()).flatten();
         rows.find(|e| e["id"] == first)?
             .pointer(&format!("/{rest}"))
+    }
+
+    fn result(&self, pointer: &str) -> Option<&Value> {
+        let all = self.results();
+        let lists = ["piles", "columns", "beams", "slabs"].into_iter();
+        let rows = lists.filter_map(|k| all[k].as_array()).flatten();
+        Refs::of_run(all, rows, pointer)
+    }
+
+    fn bars(&self, pointer: &str) -> Option<&Value> {
+        let all = self.design();
+        let columns = all["columns"].as_array().into_iter().flatten();
+        let lines = all["lines"].as_array().into_iter().flatten();
+        let spans = lines.filter_map(|l| l["spans"].as_array()).flatten();
+        Refs::of_run(all, columns.chain(spans), pointer)
     }
 
     /// The numbers of the facts of the plot and the brief: their values, not where they
@@ -306,6 +339,8 @@ impl Refs {
             self.model.pointer(key)?.clone()
         } else if let Some(rest) = key.strip_prefix("results/") {
             self.result(rest)?.clone()
+        } else if let Some(rest) = key.strip_prefix("design/") {
+            self.bars(rest)?.clone()
         } else if let Some(rest) = key.strip_prefix("runs/") {
             let (file, pointer) = rest.split_once('#')?;
             let rel = Path::new("runs").join(file);

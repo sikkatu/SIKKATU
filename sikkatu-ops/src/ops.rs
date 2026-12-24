@@ -508,6 +508,7 @@ pub fn all() -> Vec<OpDef> {
     all.extend(crate::things::ops());
     all.extend(crate::loads::ops());
     all.extend(crate::solve::ops());
+    all.extend(crate::design::ops());
     all.extend([
         op!(
             "verify.all",
@@ -907,10 +908,21 @@ fn verify_all(
         Some(_) => None,
     };
     let analysis = crate::runs::analysis_of(ctx.root, model);
+    let designed = crate::design::design_of(ctx.root, model);
+    // The forces are read only for bars that are judged by them.
+    let forces = match (&analysis, &designed) {
+        (Some(a), Some(d)) if d.fresh && matches!(scope, None | Some(Scope::Design)) => {
+            crate::design::forces_of(ctx.root, a)
+        }
+        _ => None,
+    };
     let beside = Beside {
         release: Some(&out),
         results: analysis.as_ref().map(|a| &a.results),
         second: analysis.as_ref().and_then(|a| a.second.as_ref()),
+        design: designed.as_ref().map(|d| &d.design),
+        design_rules: designed.as_ref().and_then(|d| d.rules.as_ref()),
+        forces: forces.as_ref(),
         cad: cad.as_deref(),
     };
     let report = checked("verify.all", model, scope, beside, ctx)?;
@@ -1056,6 +1068,7 @@ fn export_all(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, C
         cad: cad.as_deref(),
         results: analysis.map(|a| &a.results),
         second: analysis.and_then(|a| a.second.as_ref()),
+        ..Beside::default()
     };
     let report = match checked("export.all", model, None, beside, ctx) {
         Ok(r) => r,

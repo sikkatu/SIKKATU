@@ -50,4 +50,11 @@
 {"actor":"agent","after":"22bb1dcca1c302b5c21dff7779fd1631d90d94fb4efbf8e762e9b5235ad130a7","op":"project.status","result":"ok","seq":50}
 {"actor":"agent","after":"22bb1dcca1c302b5c21dff7779fd1631d90d94fb4efbf8e762e9b5235ad130a7","op":"brief.summary","result":"ok","seq":51}
 {"actor":"agent","after":"22bb1dcca1c302b5c21dff7779fd1631d90d94fb4efbf8e762e9b5235ad130a7","op":"model.summary","result":"ok","seq":52}
-{"actor":"agent","after":"22bb1dcca1c302b5c21dff7779fd1631d90d94fb4efbf8e762e9b5235ad130a7","op":"export.all","result":"ok","seq":53}
+{"actor":"agent","after":"22bb1dcca1c302b5c21dff7779fd1631d90d94fb4efbf8e762e9b5235ad130a7","op":"design.run","result":"ok","seq":53}
+{"actor":"agent","after":"22bb1dcca1c302b5c21dff7779fd1631d90d94fb4efbf8e762e9b5235ad130a7","op":"project.status","result":"ok","seq":54}
+{"actor":"agent","after":"22bb1dcca1c302b5c21dff7779fd1631d90d94fb4efbf8e762e9b5235ad130a7","op":"brief.summary","result":"ok","seq":55}
+{"actor":"agent","after":"22bb1dcca1c302b5c21dff7779fd1631d90d94fb4efbf8e762e9b5235ad130a7","op":"model.summary","result":"ok","seq":56}
+{"actor":"agent","after":"22bb1dcca1c302b5c21dff7779fd1631d90d94fb4efbf8e762e9b5235ad130a7","op":"project.status","result":"ok","seq":57}
+{"actor":"agent","after":"22bb1dcca1c302b5c21dff7779fd1631d90d94fb4efbf8e762e9b5235ad130a7","op":"brief.summary","result":"ok","seq":58}
+{"actor":"agent","after":"22bb1dcca1c302b5c21dff7779fd1631d90d94fb4efbf8e762e9b5235ad130a7","op":"model.summary","result":"ok","seq":59}
+{"actor":"agent","after":"22bb1dcca1c302b5c21dff7779fd1631d90d94fb4efbf8e762e9b5235ad130a7","op":"export.all","result":"ok","seq":60}

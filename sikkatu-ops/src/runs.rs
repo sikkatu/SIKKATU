@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! The runs of a project: what `plan.generate`, `plan.from_sketch` and `solve.run` leave
-//! beside the model in `runs/<run>/`, and the operations that read them (PR 4.4).
+//! The runs of a project: what `plan.generate`, `plan.from_sketch`, `solve.run` and
+//! `design.run` leave beside the model in `runs/<run>/`, and the operations that read them
+//! (PR 4.4).
 //!
 //! The name of a run is its kind and a hash of what it gave (`plan-...`, `solve-...`), so the
 //! same answer given twice is one run. `made.json` in it names the journal line that made it
@@ -10,9 +11,10 @@
 //!   house as it stands (`fresh`).
 //! * `runs.get {run?, part?, ids?}`: a part of a run: of an analysis its `summary` (with the
 //!   balance of the loads), `piles`, `columns`, `beams` or `slabs`, or `second`, how the second
-//!   calculation by another program compares with it (PR 4.5); of a plan its `candidates`;
-//!   `ids` leaves the named elements. Without `run` it is the analysis of the house as it
-//!   stands, or the newest there is.
+//!   calculation by another program compares with it (PR 4.5); of a plan its `candidates`; of
+//!   a `design` (PR 5.2) its steel and its summary, or the bars of the columns and the beams
+//!   of `ids`; `ids` leaves the named elements. Without `run` it is the analysis, or the
+//!   design, of the house as it stands, or the newest there is.
 
 use std::fs;
 use std::io::Write;
@@ -21,6 +23,7 @@ use std::path::Path;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use sikkatu_model::design::DESIGN_PREFIX;
 use sikkatu_model::results::{scheme_hash, Results, Second, RESULTS, RUN_PREFIX};
 use sikkatu_model::Project;
 
@@ -142,6 +145,8 @@ fn runs_list(model: &Project, _: &Value, ctx: &OpCtx) -> Result<Value, CallError
     for run in runs_in_order(ctx.root)?.into_iter().rev() {
         let (kind, fresh) = if let Some(a) = read_analysis(ctx.root, &run, model) {
             ("solve", a.fresh)
+        } else if let Some(d) = crate::design::design_in(ctx.root, &run, model) {
+            ("design", d.fresh)
         } else if let Some(file) = candidates(ctx.root, &run) {
             ("plan", now.fits(&file))
         } else {
@@ -163,6 +168,7 @@ pub enum RunPart {
     Beams,
     Slabs,
     Second,
+    Design,
     Candidates,
 }
 
@@ -190,6 +196,24 @@ fn rows(all: Value, ids: &Option<Vec<String>>) -> Vec<Value> {
     };
     let list = all.as_array().cloned().unwrap_or_default();
     list.into_iter().filter(wanted).collect()
+}
+
+/// The bars of a design: of the columns and the lines of beams asked for, or the steel and the
+/// summary alone.
+fn bars_of(d: &crate::design::Designed, ids: &Option<Vec<String>>) -> serde_json::Result<Value> {
+    let mut out = json!({"run": d.run, "fresh": d.fresh});
+    let Some(ids) = ids else {
+        out["steel"] = serde_json::to_value(&d.design.steel)?;
+        out["summary"] = serde_json::to_value(&d.design.summary)?;
+        return Ok(out);
+    };
+    let asked = |id: &str| ids.iter().any(|i| i == id);
+    let columns = d.design.columns.iter().filter(|c| asked(c.id.as_str()));
+    let lines = d.design.lines.iter();
+    let lines = lines.filter(|l| l.spans.iter().any(|s| asked(&s.id)));
+    out["columns"] = serde_json::to_value(columns.collect::<Vec<_>>())?;
+    out["lines"] = serde_json::to_value(lines.collect::<Vec<_>>())?;
+    Ok(out)
 }
 
 /// `runs.get`.
@@ -228,6 +252,15 @@ fn runs_get(model: &Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallErr
             "candidates": rows(all.collect::<Vec<Value>>().into(), &a.ids),
         }));
     }
+    let of_design = |r: &String| r.starts_with(DESIGN_PREFIX);
+    if a.part == RunPart::Design || a.run.as_ref().is_some_and(of_design) {
+        let found = match &a.run {
+            Some(run) => crate::design::design_in(ctx.root, run, model),
+            None => crate::design::design_of(ctx.root, model),
+        };
+        let found = found.ok_or_else(|| op_failed(op, "runs-no-design", &[]))?;
+        return bars_of(&found, &a.ids).map_err(internal);
+    }
     let found = match &a.run {
         Some(run) => read_analysis(ctx.root, run, model),
         None => analysis_of(ctx.root, model),
@@ -248,7 +281,7 @@ fn runs_get(model: &Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallErr
             "second",
             serde_json::to_value(&found.second).map_err(internal)?,
         ),
-        RunPart::Summary | RunPart::Candidates => (
+        RunPart::Summary | RunPart::Design | RunPart::Candidates => (
             "summary",
             serde_json::to_value(&r.summary).map_err(internal)?,
         ),

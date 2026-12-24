@@ -12,9 +12,11 @@
 pub mod brief;
 pub mod cad;
 pub mod check;
+pub mod design;
 pub mod export;
 pub mod gates;
 pub mod input;
+pub mod joints;
 pub mod layout;
 pub mod norms;
 pub mod plan;
@@ -34,6 +36,7 @@ pub use cad::{
     MESH_REQUEST, NO_CAD_VIEW,
 };
 pub use check::{Beside, Check, CheckCtx, CheckReport, Scope};
+pub use design::{DesignCheck, DESIGN, NO_DESIGN};
 pub use export::{ExportCheck, EXPORT, NO_RELEASE};
 pub use gates::{blocking, gate, gate_findings, Gate, Needs, GATES};
 pub use input::{InputCheck, INPUT};

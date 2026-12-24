@@ -32,6 +32,16 @@
     ],
     "diameters_mm": [6, 8, 10, 12, 16, 20, 22, 25, 28, 32, 36, 40]
   },
+  "shop": {
+    "main_mm": [12, 16, 20, 25, 28, 32],
+    "stirrups": [
+      {"grade": "SR24", "class": "A240", "share": 0.97, "ribbed": false, "diameters_mm": [9]},
+      {"grade": "SD40", "class": "A400", "share": 1, "ribbed": true, "diameters_mm": [10, 12]}
+    ],
+    "stock_mm": [10000, 12000],
+    "hour_kg": 3,
+    "source": {"doc": "own", "clause": "что лежит в магазинах: гладкая RB9 из SR24 (предел текучести 235 МПа, то есть 0,97 от A240), рифлёная DB из SD40, прутки 10 и 12 м; час арматурщика стоит около 3 кг стали"}
+  },
   "piles": {
     "rows": [
       {"id": "S-18", "side_mm": 180, "from_mm": 2000, "to_mm": 12000, "jointed_to_mm": 24000, "concrete": "fc' 350 ksc", "maker_t": 15, "source": {"doc": "spt", "clause": "свая S-18"}},

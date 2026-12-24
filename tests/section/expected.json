@@ -1,0 +1,93 @@
+{
+  "sc01": [
+    {"n_kn":0.0,"side_deg":90.0,"m_knm":112.5879,"zone_mm":76.769,"edge":3.5,"bar":17.472,"fails":"concrete"}
+  ],
+  "sc02": [
+    {"n_kn":0.0,"side_deg":90.0,"m_knm":306.9633,"zone_mm":249.899,"edge":3.5,"bar":2.9426,"fails":"concrete"}
+  ],
+  "sc03": [
+    {"n_kn":0.0,"side_deg":90.0,"m_knm":227.4878,"zone_mm":112.874,"edge":3.5,"bar":10.7637,"fails":"concrete"}
+  ],
+  "sc04": [
+    {"n_kn":0.0,"side_deg":90.0,"m_knm":240.7836,"zone_mm":49.999,"edge":3.0487,"bar":25.0,"fails":"steel"}
+  ],
+  "sc05": [
+    {"n_kn":0.0,"side_deg":90.0,"m_knm":499.3095,"zone_mm":112.455,"edge":3.5,"bar":10.8169,"fails":"concrete"}
+  ],
+  "sc06": [
+    {"n_kn":0.0,"side_deg":-90.0,"m_knm":168.7911,"zone_mm":119.952,"edge":3.5,"bar":9.9221,"fails":"concrete"}
+  ],
+  "sc07": [
+    {"n_kn":-1000.0,"side_deg":90.0,"m_knm":15.9719,"zone_mm":14.6,"edge":1.0568,"bar":25.0,"fails":"steel"},
+    {"n_kn":-600.0,"side_deg":90.0,"m_knm":82.8813,"zone_mm":35.461,"edge":2.7316,"bar":25.0,"fails":"steel"},
+    {"n_kn":-200.0,"side_deg":90.0,"m_knm":147.2866,"zone_mm":59.162,"edge":3.5,"bar":17.7973,"fails":"concrete"},
+    {"n_kn":0.0,"side_deg":90.0,"m_knm":177.9034,"zone_mm":78.726,"edge":3.5,"bar":12.5048,"fails":"concrete"},
+    {"n_kn":400.0,"side_deg":90.0,"m_knm":216.8274,"zone_mm":138.186,"edge":3.5,"bar":5.6182,"fails":"concrete"},
+    {"n_kn":800.0,"side_deg":90.0,"m_knm":232.5534,"zone_mm":188.613,"edge":3.5,"bar":3.1803,"fails":"concrete"},
+    {"n_kn":1200.0,"side_deg":90.0,"m_knm":227.0322,"zone_mm":238.619,"edge":3.5,"bar":1.7804,"fails":"concrete"},
+    {"n_kn":1600.0,"side_deg":90.0,"m_knm":201.1576,"zone_mm":281.132,"edge":3.5,"bar":0.9819,"fails":"concrete"},
+    {"n_kn":2000.0,"side_deg":90.0,"m_knm":170.3831,"zone_mm":330.778,"edge":3.5,"bar":0.3092,"fails":"concrete"},
+    {"n_kn":2400.0,"side_deg":90.0,"m_knm":130.8012,"zone_mm":387.125,"edge":3.5,"bar":0.0,"fails":"concrete"},
+    {"n_kn":2800.0,"side_deg":90.0,"m_knm":79.4461,"zone_mm":400.0,"edge":3.2717,"bar":0.0,"fails":"concrete"},
+    {"n_kn":3200.0,"side_deg":90.0,"m_knm":20.5166,"zone_mm":400.0,"edge":2.8072,"bar":0.0,"fails":"concrete"}
+  ],
+  "sc08": [
+    {"n_kn":-700.0,"side_deg":0.0,"m_knm":16.4113,"zone_mm":20.802,"edge":2.1741,"bar":25.0,"fails":"steel"},
+    {"n_kn":-400.0,"side_deg":0.0,"m_knm":51.3944,"zone_mm":35.508,"edge":3.5,"bar":22.1277,"fails":"concrete"},
+    {"n_kn":-100.0,"side_deg":0.0,"m_knm":84.758,"zone_mm":56.175,"edge":3.5,"bar":12.6994,"fails":"concrete"},
+    {"n_kn":0.0,"side_deg":0.0,"m_knm":95.2635,"zone_mm":65.734,"edge":3.5,"bar":10.3436,"fails":"concrete"},
+    {"n_kn":300.0,"side_deg":0.0,"m_knm":119.3301,"zone_mm":97.771,"edge":3.5,"bar":5.8075,"fails":"concrete"},
+    {"n_kn":600.0,"side_deg":0.0,"m_knm":128.6257,"zone_mm":124.789,"edge":3.5,"bar":3.7923,"fails":"concrete"},
+    {"n_kn":900.0,"side_deg":0.0,"m_knm":135.4599,"zone_mm":157.962,"edge":3.5,"bar":2.2609,"fails":"concrete"},
+    {"n_kn":1300.0,"side_deg":0.0,"m_knm":123.7888,"zone_mm":193.376,"edge":3.5,"bar":1.2059,"fails":"concrete"},
+    {"n_kn":1700.0,"side_deg":0.0,"m_knm":107.0556,"zone_mm":234.745,"edge":3.5,"bar":0.3765,"fails":"concrete"},
+    {"n_kn":2100.0,"side_deg":0.0,"m_knm":82.2958,"zone_mm":282.263,"edge":3.5,"bar":0.0,"fails":"concrete"},
+    {"n_kn":2400.0,"side_deg":0.0,"m_knm":56.0967,"zone_mm":300.0,"edge":3.3709,"bar":0.0,"fails":"concrete"},
+    {"n_kn":2700.0,"side_deg":0.0,"m_knm":26.36,"zone_mm":300.0,"edge":3.063,"bar":0.0,"fails":"concrete"}
+  ],
+  "sc09": [
+    {"n_kn":0.0,"side_deg":75.0,"m_knm":171.1841,"zone_mm":147.279,"edge":3.5,"bar":6.9371,"fails":"concrete"},
+    {"n_kn":0.0,"side_deg":60.0,"m_knm":167.3883,"zone_mm":192.026,"edge":3.5,"bar":5.4853,"fails":"concrete"},
+    {"n_kn":0.0,"side_deg":45.0,"m_knm":163.7513,"zone_mm":203.835,"edge":3.5,"bar":5.2419,"fails":"concrete"},
+    {"n_kn":800.0,"side_deg":75.0,"m_knm":216.1753,"zone_mm":253.544,"edge":3.5,"bar":2.8238,"fails":"concrete"},
+    {"n_kn":800.0,"side_deg":60.0,"m_knm":198.939,"zone_mm":281.274,"edge":3.5,"bar":2.6866,"fails":"concrete"},
+    {"n_kn":800.0,"side_deg":45.0,"m_knm":193.6002,"zone_mm":290.716,"edge":3.5,"bar":2.6294,"fails":"concrete"},
+    {"n_kn":1500.0,"side_deg":75.0,"m_knm":195.8738,"zone_mm":329.191,"edge":3.5,"bar":1.3691,"fails":"concrete"},
+    {"n_kn":1500.0,"side_deg":60.0,"m_knm":185.4943,"zone_mm":355.402,"edge":3.5,"bar":1.4066,"fails":"concrete"},
+    {"n_kn":1500.0,"side_deg":45.0,"m_knm":181.8825,"zone_mm":362.428,"edge":3.5,"bar":1.4166,"fails":"concrete"}
+  ],
+  "sc10": [
+    {"n_kn":0.0,"side_deg":80.0,"m_knm":173.7729,"zone_mm":144.335,"edge":3.5,"bar":9.3008,"fails":"concrete"},
+    {"n_kn":0.0,"side_deg":60.0,"m_knm":138.4088,"zone_mm":161.658,"edge":3.5,"bar":5.54,"fails":"concrete"},
+    {"n_kn":0.0,"side_deg":30.0,"m_knm":103.2665,"zone_mm":106.213,"edge":3.5,"bar":6.9833,"fails":"concrete"},
+    {"n_kn":0.0,"side_deg":10.0,"m_knm":96.3652,"zone_mm":80.733,"edge":3.5,"bar":8.614,"fails":"concrete"},
+    {"n_kn":600.0,"side_deg":80.0,"m_knm":239.5657,"zone_mm":270.243,"edge":3.5,"bar":3.2014,"fails":"concrete"},
+    {"n_kn":600.0,"side_deg":60.0,"m_knm":168.5672,"zone_mm":229.533,"edge":3.5,"bar":2.983,"fails":"concrete"},
+    {"n_kn":600.0,"side_deg":30.0,"m_knm":132.1072,"zone_mm":176.782,"edge":3.5,"bar":3.2104,"fails":"concrete"},
+    {"n_kn":600.0,"side_deg":10.0,"m_knm":127.972,"zone_mm":144.599,"edge":3.5,"bar":3.5324,"fails":"concrete"},
+    {"n_kn":1300.0,"side_deg":80.0,"m_knm":225.2241,"zone_mm":367.81,"edge":3.5,"bar":1.4459,"fails":"concrete"},
+    {"n_kn":1300.0,"side_deg":60.0,"m_knm":165.2485,"zone_mm":309.806,"edge":3.5,"bar":1.4221,"fails":"concrete"},
+    {"n_kn":1300.0,"side_deg":30.0,"m_knm":128.8333,"zone_mm":247.146,"edge":3.5,"bar":1.3742,"fails":"concrete"},
+    {"n_kn":1300.0,"side_deg":10.0,"m_knm":123.066,"zone_mm":210.975,"edge":3.5,"bar":1.291,"fails":"concrete"}
+  ],
+  "sc11": [
+    {"n_kn":0.0,"side_deg":0.0,"m_knm":252.265,"zone_mm":201.227,"edge":3.5,"bar":7.2044,"fails":"concrete"},
+    {"n_kn":0.0,"side_deg":90.0,"m_knm":252.265,"zone_mm":201.227,"edge":3.5,"bar":7.2044,"fails":"concrete"},
+    {"n_kn":0.0,"side_deg":45.0,"m_knm":204.1451,"zone_mm":156.741,"edge":3.5,"bar":9.4475,"fails":"concrete"},
+    {"n_kn":0.0,"side_deg":-135.0,"m_knm":238.4169,"zone_mm":241.355,"edge":3.5,"bar":4.9083,"fails":"concrete"},
+    {"n_kn":0.0,"side_deg":200.0,"m_knm":237.7646,"zone_mm":193.597,"edge":3.5,"bar":7.6293,"fails":"concrete"},
+    {"n_kn":800.0,"side_deg":0.0,"m_knm":275.1557,"zone_mm":277.832,"edge":3.5,"bar":4.2424,"fails":"concrete"},
+    {"n_kn":800.0,"side_deg":90.0,"m_knm":275.1557,"zone_mm":277.832,"edge":3.5,"bar":4.2424,"fails":"concrete"},
+    {"n_kn":800.0,"side_deg":45.0,"m_knm":224.8982,"zone_mm":229.264,"edge":3.5,"bar":5.3518,"fails":"concrete"},
+    {"n_kn":800.0,"side_deg":-135.0,"m_knm":349.6355,"zone_mm":327.894,"edge":3.5,"bar":2.6892,"fails":"concrete"},
+    {"n_kn":800.0,"side_deg":200.0,"m_knm":367.2786,"zone_mm":284.437,"edge":3.5,"bar":4.0945,"fails":"concrete"},
+    {"n_kn":2000.0,"side_deg":0.0,"m_knm":222.9488,"zone_mm":381.961,"edge":3.5,"bar":2.1207,"fails":"concrete"},
+    {"n_kn":2000.0,"side_deg":90.0,"m_knm":222.9488,"zone_mm":381.961,"edge":3.5,"bar":2.1207,"fails":"concrete"},
+    {"n_kn":2000.0,"side_deg":45.0,"m_knm":178.3742,"zone_mm":325.203,"edge":3.5,"bar":2.7404,"fails":"concrete"},
+    {"n_kn":2000.0,"side_deg":-135.0,"m_knm":430.5476,"zone_mm":438.85,"edge":3.5,"bar":1.1243,"fails":"concrete"},
+    {"n_kn":2000.0,"side_deg":200.0,"m_knm":460.7713,"zone_mm":407.702,"edge":3.5,"bar":1.797,"fails":"concrete"}
+  ],
+  "sc12": [
+    {"n_kn":0.0,"side_deg":90.0,"m_knm":39.6795,"zone_mm":21.591,"edge":3.5,"bar":24.0574,"fails":"concrete"}
+  ]
+}

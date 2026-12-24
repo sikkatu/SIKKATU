@@ -12,6 +12,8 @@
 //!   and its own strength;
 //! * [`country`]: the concrete, the steel and the piles sold in a country
 //!   (`data/countries/`);
+//! * [`sections`]: what the strength of a reinforced concrete section is reckoned from;
+//! * [`details`]: how bars are placed in it;
 //! * [`weights`]: what floors, roofs, stairs and doors weigh (`data/loads.json`, PR 4.3);
 //! * [`ends`]: how large and how small a number can be under the combinations of loads.
 //!
@@ -20,10 +22,12 @@
 
 mod cite;
 pub mod country;
+pub mod details;
 pub mod ends;
 pub mod ground;
 pub mod pile;
 pub mod report;
+pub mod sections;
 pub mod seismic;
 mod sp24;
 pub mod sp_ru;
@@ -212,6 +216,13 @@ pub trait NormPackage: Sync {
     fn edition(&self) -> &str;
     /// The SHA-256 of the data in canonical form: loads and results remember it.
     fn hash(&self) -> &Sha256Hex;
+    /// What the strength of a section is reckoned from (PR 5.1).
+    fn sections(&self) -> &sections::Sections;
+    /// How bars are placed in concrete (PR 5.2).
+    fn details(&self) -> &details::Details;
+    /// The SHA-256 of these two: a design remembers it beside [`NormPackage::hash`], which does
+    /// not cover them, as no load and no force depends on them.
+    fn design_hash(&self) -> &Sha256Hex;
     fn concrete(&self, class: &str) -> Option<&Concrete>;
     fn rebar(&self, class: &str) -> Option<&Rebar>;
     /// The imposed load on the floor of a room.

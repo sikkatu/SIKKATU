@@ -21,7 +21,10 @@ Source: the houses `tests/fixtures/house-a` and `tests/fixtures/house-b` with th
   since PR 5.7): the run, the first of the SHA-256 of the file
   for a drawing program, the weight, the piles, the settlement and the sags beside their limits,
   what the columns and the groups of piles carry for one ton counted by the lever, and how far
-  the numbers go on a mesh twice as fine. The same on every machine; `--update` writes it.
+  the numbers go on a mesh twice as fine; then the bars of its columns and beams (PR 5.2): the
+  steel, the hours to tie it, the diameters, the kinds of columns, how much of the strength the
+  part most used uses, and how many times all the loads the weakest part still carries after the
+  worst mistake on the site. The same on every machine; `--update` writes it.
 - `house-a.suanpan.txt`: what suanPan answers about `house-a` (PR 4.5), the name of each of its
   files and its row; the tests read it where suanPan is not at hand
   (`tests/stub/suanpan-answers`). It is from the build of `third_party/suanpan.rev` on x86_64 in

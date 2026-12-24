@@ -145,15 +145,18 @@ pub fn house(root: &Path) -> Result<Value, CallError> {
     let model = model_of(root)?;
     let _lang = crate::lang::Scope::enter(crate::lang::of_project(&model));
     let analysis = analysis_of(root, &model);
+    let design = crate::design::design_of(root, &model);
     let rules = rules_of(&model).map_err(|e| rules_error("project.status", &model, e))?;
     let beside = Beside {
         results: analysis.as_ref().map(|a| &a.results),
         second: analysis.as_ref().and_then(|a| a.second.as_ref()),
+        design: design.as_ref().map(|d| &d.design),
+        design_rules: design.as_ref().and_then(|d| d.rules.as_ref()),
         ..Beside::default()
     };
     let run = Suite::standard().run_with(Input::Model(&model), rules, None, beside);
     let issues = run.issues();
-    let stage = stage_in(&model, analysis.as_ref()).as_str();
+    let stage = stage_in(&model, analysis.as_ref(), design.as_ref()).as_str();
 
     let whole = |v: &[Space]| serde_json::to_value(v).map_err(internal);
     let spaces = whole(&model.arch.spaces)?;

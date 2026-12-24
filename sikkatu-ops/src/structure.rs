@@ -80,10 +80,13 @@ fn is_country(c: &str) -> bool {
     c.len() == 2 && c.bytes().all(|b| b.is_ascii_lowercase())
 }
 
-/// `th-piles`, `th-materials`: the name of a local file without its ending.
-fn is_local(name: &str) -> bool {
+/// The local files a frame is derived with.
+const LOCAL: [&str; 2] = ["materials", "piles"];
+
+/// `th-piles`, `th-materials`: the name of a local file without its ending, one of `kinds`.
+pub(crate) fn is_local(name: &str, kinds: &[&str]) -> bool {
     name.split_once('-')
-        .is_some_and(|(c, what)| is_country(c) && ["materials", "piles"].contains(&what))
+        .is_some_and(|(c, what)| is_country(c) && kinds.contains(&what))
 }
 
 impl Args for StructDeriveArgs {
@@ -92,22 +95,22 @@ impl Args for StructDeriveArgs {
             return Err(ArgsError::new("/country", "arg-invalid"));
         }
         let names = self.local.iter().flatten().map(|(n, _)| n);
-        if names.into_iter().any(|n| !is_local(n)) {
+        if names.into_iter().any(|n| !is_local(n, &LOCAL)) {
             return Err(ArgsError::new("/local", "arg-invalid"));
         }
         Ok(())
     }
 }
 
-/// The local files of materials and piles of the project, by their names.
-fn local_files(root: &Path) -> Vec<(String, Vec<u8>)> {
+/// The local files of the project of these kinds, by their names.
+pub(crate) fn local_files(root: &Path, kinds: &[&str]) -> Vec<(String, Vec<u8>)> {
     let mut found: Vec<(String, Vec<u8>)> = fs::read_dir(root.join("inputs/local"))
         .into_iter()
         .flatten()
         .filter_map(Result::ok)
         .filter_map(|e| {
             let name = e.file_name().to_string_lossy().to_string();
-            let stem = name.strip_suffix(".json").filter(|s| is_local(s))?;
+            let stem = name.strip_suffix(".json").filter(|s| is_local(s, kinds))?;
             Some((stem.to_string(), fs::read(e.path()).ok()?))
         })
         .collect();
@@ -119,7 +122,7 @@ fn prepare(args: &Value, root: &Path) -> Result<Value, CallError> {
     let mut a: StructDeriveArgs = typed(args)?;
     if a.local.is_none() {
         let mut blobs = BTreeMap::new();
-        for (name, bytes) in local_files(root) {
+        for (name, bytes) in local_files(root, &LOCAL) {
             blobs.insert(name, put_blob(root, &bytes)?);
         }
         a.local = Some(blobs).filter(|b| !b.is_empty());
@@ -244,7 +247,7 @@ fn struct_derive(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value
             .map(|(n, sha)| Ok((n.clone(), get_blob(OP, ctx.root, sha)?)))
             .collect::<Result<_, CallError>>()?,
         // A dry run keeps no blob: it reads the files themselves.
-        None if ctx.dry_run => local_files(ctx.root).into_iter().collect(),
+        None if ctx.dry_run => local_files(ctx.root, &LOCAL).into_iter().collect(),
         None => BTreeMap::new(),
     };
     let text = |what: &str| -> Option<(String, String)> {

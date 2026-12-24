@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! The suite on the samples: every spoiled sample of `tests/fixtures/bad/` (a JSON Patch
-//! to `house-a` or to its analysis, or a directory with a spoiled release in `out/`) gives
+//! to `house-a`, to its analysis or to its bars, or a directory with a spoiled release in
+//! `out/`) gives
 //! exactly its own code, every code a check of the suite can give has its sample, the clean
 //! samples give no error, and the answer is the same bytes run after run and machine
 //! after machine (`tests/verify/*.json`, without `timing_ms`).
@@ -13,11 +14,13 @@ use std::fs;
 use std::path::PathBuf;
 
 use serde_json::Value;
+use sikkatu_model::design::Design;
 use sikkatu_model::patch::apply_patch;
 use sikkatu_model::results::{Results, Second};
 use sikkatu_model::{from_json_str, Code};
 use sikkatu_verify::{
-    verify_in, verify_text, Beside, CadRecorded, Scope, Suite, VerifyReport, NO_FRAME, RESULTS,
+    verify_in, verify_text, Beside, CadRecorded, Scope, Suite, VerifyReport, DESIGN, NO_FRAME,
+    RESULTS,
 };
 
 /// Codes given by operations, not by checks; they have tests of their operations.
@@ -96,7 +99,7 @@ fn bad_fixtures() {
         let Some(stem) = name.strip_suffix(".patch.json") else {
             continue;
         };
-        if stem.ends_with(".results") {
+        if stem.ends_with(".results") || stem.ends_with(".design") {
             continue;
         }
         let code = code_of(stem).unwrap_or_else(|| panic!("{name}: no code"));
@@ -207,6 +210,56 @@ fn bad_results_fixtures() {
     assert_eq!(seen, check.codes().into_iter().collect());
 }
 
+/// Spoiled bars: `<code>.design.patch.json` is a JSON Patch to the bars of `house-a`
+/// (`tests/design/house-a.design.json`). The check `design` on the house with its loads finds
+/// nothing in the bars as they are and exactly the code in the spoiled ones, with the forces of
+/// the analysis and by itself; what is said of a column too slender comes from its height when
+/// there are forces, so that sample is judged without them.
+#[test]
+fn bad_design_fixtures() {
+    let mut model = from_json_str(&read("fixtures/house-a/project.json")).unwrap();
+    model.loads = sikkatu_struct::build_loads(&model, 1).unwrap().0;
+    let next = model.loads.cases.len() as u64 + 1;
+    model.meta.next_id.insert("lc".into(), next);
+    let norms = sikkatu_norms::package(model.meta.norm_package.as_str()).unwrap();
+    let forces = sikkatu_solve::analyse(&model, norms).unwrap().forces;
+    let judged = |design: &Value, forced: bool| -> VerifyReport {
+        let design: Design = serde_json::from_value(design.clone()).unwrap();
+        let beside = Beside {
+            design: Some(&design),
+            forces: forced.then_some(&forces),
+            ..Beside::default()
+        };
+        verify_in(&model, Some(Scope::Design), beside).unwrap()
+    };
+    let good: Value = serde_json::from_str(&read("design/house-a.design.json")).unwrap();
+    for forced in [true, false] {
+        let r = judged(&good, forced);
+        assert_eq!(r.issues, []);
+        assert_eq!(r.checks_run, ["schema", DESIGN]);
+    }
+    let mut seen = BTreeSet::new();
+    for e in fs::read_dir(tests_dir().join("fixtures/bad")).unwrap() {
+        let name = e.unwrap().file_name().to_string_lossy().to_string();
+        let Some(stem) = name.strip_suffix(".design.patch.json") else {
+            continue;
+        };
+        let code = Code::parse(stem).unwrap_or_else(|| panic!("{name}: no code"));
+        let patch: Value = serde_json::from_str(&read(&format!("fixtures/bad/{name}"))).unwrap();
+        let mut spoiled = good.clone();
+        apply_patch(&mut spoiled, &patch).unwrap_or_else(|e| panic!("{name}: {e}"));
+        let found = judged(&spoiled, code != Code::SlendernessOver).issues;
+        let codes: BTreeSet<Code> = found.iter().map(|i| i.code).collect();
+        assert_eq!(codes, BTreeSet::from([code]), "{name}");
+        let words = format!("{} {}", found[0].message, found[0].hint);
+        assert!(!words.contains(['{', '}']), "{words}");
+        seen.insert(code);
+    }
+    let checks = Suite::standard().checks();
+    let check = checks.iter().find(|c| c.id() == DESIGN).unwrap();
+    assert_eq!(seen, check.codes().into_iter().collect());
+}
+
 /// A spoiled release: `tests/fixtures/bad/<code>/out/` holds the release of `house-a`
 /// with one fault; the suite on `house-a` with that release gives exactly the code. The
 /// core of SikkatuCAD answers with its record of `house-a`, so every check runs.
@@ -235,9 +288,9 @@ fn bad_release_fixtures() {
         let r = verify_in(&model, None, beside).unwrap();
         let codes: BTreeSet<&str> = r.issues.iter().map(|i| i.code.as_str()).collect();
         assert_eq!(codes, BTreeSet::from([code.as_str()]), "{name}");
-        // The sample has no loads and no analysis: their checks alone do not run.
+        // The sample has no loads, no analysis and no bars: their checks alone do not run.
         let skipped: Vec<&str> = r.checks_skipped.iter().map(|k| k.check.as_str()).collect();
-        assert_eq!(skipped, ["stale-loads", "results"], "{name}");
+        assert_eq!(skipped, ["stale-loads", "results", "design"], "{name}");
         seen += 1;
     }
     assert!(seen >= 1, "{seen} spoiled releases");
@@ -284,6 +337,7 @@ fn samples_verify_without_error_and_the_same_every_time() {
         let want = [
             ("stale-loads", "no-loads"),
             ("results", "no-results"),
+            ("design", "no-design"),
             ("export", "no-release"),
             ("mesh", "no-release"),
         ];

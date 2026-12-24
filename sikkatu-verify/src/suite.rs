@@ -21,6 +21,7 @@ use sikkatu_model::{
 use crate::brief::BriefCheck;
 use crate::cad::MeshCheck;
 use crate::check::{Beside, Check, CheckCtx, CheckReport, Scope};
+use crate::design::DesignCheck;
 use crate::export::ExportCheck;
 use crate::input::InputCheck;
 use crate::norms::NormDataCheck;
@@ -157,6 +158,7 @@ impl Suite {
                 Box::new(PilesCheck),
                 Box::new(StaleLoadsCheck),
                 Box::new(ResultsCheck),
+                Box::new(DesignCheck),
                 Box::new(BriefCheck),
                 Box::new(ExportCheck),
                 Box::new(MeshCheck),

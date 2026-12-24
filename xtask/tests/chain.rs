@@ -56,8 +56,11 @@ fn houses_go_the_whole_way() {
     assert!(house.ends_with("| passes |"), "{house}");
     // Every step has its time and its memory; the sample has its frame already.
     let seconds = cells(&page, "Seconds", "house-a");
-    assert_eq!(seconds.len(), 7, "{seconds:?}");
+    assert_eq!(seconds.len(), 8, "{seconds:?}");
     assert_eq!(seconds[2], "-");
+    let bars = cells(&page, "Bars", "house-a");
+    let (used, forgives) = (bars[5].parse::<f64>(), bars[6].parse::<f64>());
+    assert!(used.unwrap() <= 1.0 && forgives.unwrap() >= 1.0, "{bars:?}");
     let peaks = cells(&page, "Peak of memory, MiB", "p02");
     assert!(
         peaks[1..].iter().all(|c| c.parse::<f64>().unwrap() > 1.0),
@@ -97,7 +100,7 @@ fn the_command_takes_its_words() {
     let nowhere = Path::new("/no/such/project").to_str().unwrap();
     for (bad, why) in [
         (&["b99"][..], "not one of house-a"),
-        (&["--until", "design.run"], "not one of struct.derive"),
+        (&["--until", "design.iterate"], "not one of struct.derive"),
         (&["--until"], "a value is missing"),
         (&["--project", nowhere], "no project.json there"),
         (&["house-a", "--update"], "every house the whole way"),

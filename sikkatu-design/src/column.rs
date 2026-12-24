@@ -1,0 +1,414 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! The bars of a column (PR 5.2).
+//!
+//! The same number of equal bars at every side: such a cage cannot be put in the wrong way
+//! round. Under each combination and at each place between the beams the section must hold the
+//! thrust with both moments, each no less than a thrust set aside by accident gives and larger
+//! by what the column bends under it. How much it bends depends on its bars, so every cage is
+//! judged with its own stiffness.
+
+use sikkatu_model::design::Mistake;
+use sikkatu_norms::details::Details;
+use sikkatu_norms::sections::Shear;
+use sikkatu_norms::{Duration, NormPackage};
+
+use crate::acts::{largest, Act, Place, Range, Run};
+use crate::beam::worse;
+use crate::crack::as_made;
+use crate::practice::{area, practice, Shop, TieBar};
+use crate::section::{materials, Forces, Section};
+use crate::shape::{Bar, Shape};
+use crate::shear::{Stirrups, Web};
+
+/// The bars of a column: so many at each side, those of the corners among them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Cage {
+    pub side: u32,
+    pub d: i64,
+}
+
+impl Cage {
+    pub fn count(&self) -> u32 {
+        4 * (self.side - 1)
+    }
+
+    /// The area of all the bars, mm².
+    pub fn steel(&self) -> f64 {
+        f64::from(self.count()) * area(self.d as f64)
+    }
+}
+
+/// A column to be reinforced.
+pub struct Post<'a> {
+    pub run: &'a Run,
+    /// Its sides along X and along Y.
+    pub sides: [f64; 2],
+    /// All of it, from its foot to its top.
+    pub length: f64,
+    /// The heights of its storeys between the middles of the beams, by [`Run::free`].
+    pub storeys: Vec<f64>,
+    /// The class of its concrete.
+    pub concrete: &'a str,
+}
+
+/// What the columns are judged with.
+pub struct Judge<'a> {
+    pub norms: &'a dyn NormPackage,
+    /// The class of the bars.
+    pub rebar: &'a str,
+    pub tie: &'a TieBar,
+    /// The concrete over the stirrups.
+    pub over: f64,
+}
+
+/// Where and by how much a part is used the most.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Worst {
+    pub used: f64,
+    /// From its start, mm.
+    pub at: f64,
+    pub combination: usize,
+    pub forces: Forces,
+}
+
+/// What a cage gives.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Held {
+    pub cage: Cage,
+    /// The step of the stirrups, and along a lap and next to the beams.
+    pub step: i64,
+    pub dense: i64,
+    pub strength: Worst,
+    pub shear: Worst,
+    /// The most a moment grew by, and the slenderness.
+    pub grown: f64,
+    pub slender: f64,
+}
+
+/// One of the two ways a column bends, for the moment that grows as it does.
+#[derive(Clone, Copy, Debug)]
+pub struct Way {
+    /// The section across the way it bends, and along it.
+    pub b: f64,
+    pub h: f64,
+    /// Of the bars about its middle, mm⁴, and how far the two outer rows are apart.
+    pub steel_i: f64,
+    pub arm: f64,
+}
+
+impl Way {
+    /// The moment `m` with the thrust `n`, larger by what a column `height` high bends under
+    /// it, and by how much it grew; none when the thrust alone bends it without an end. `e` are
+    /// the moduli of concrete and steel, `long` the thrust and the moment that act long.
+    pub fn grown(
+        &self,
+        d: &Details,
+        e: [f64; 2],
+        height: f64,
+        n: f64,
+        m: f64,
+        long: [f64; 2],
+    ) -> Option<(f64, f64)> {
+        if n <= 0.0 {
+            return Some((m, 1.0));
+        }
+        let aside = (height / d.aside.height)
+            .max(self.h / d.aside.depth)
+            .max(d.aside.mm);
+        let e0 = (m / n).max(aside);
+        // The moments about the bars least pressed, of all the loads and of what acts long.
+        let all = n * e0 + n * self.arm / 2.0;
+        let lasts = long[1] + long[0].max(0.0) * self.arm / 2.0;
+        let phi = (1.0 + lasts / all).min(d.sway.long_most);
+        let delta = (e0 / self.h).clamp(d.sway.least, d.sway.most);
+        let i = self.b * self.h * self.h * self.h / 12.0;
+        let stiff =
+            d.sway.kb / (phi * (d.sway.add + delta)) * e[0] * i + d.sway.ks * e[1] * self.steel_i;
+        let l0 = d.height.share * height;
+        let most = core::f64::consts::PI * core::f64::consts::PI * stiff / (l0 * l0);
+        (n < most).then(|| {
+            let eta = 1.0 / (1.0 - n / most);
+            (n * e0 * eta, eta)
+        })
+    }
+}
+
+/// The largest of `steps` no larger than `most`; the least of them when all are.
+pub fn step_under(steps: &[i64], most: f64) -> i64 {
+    let fits = steps.iter().filter(|s| **s as f64 <= most);
+    fits.max().or(steps.iter().min()).copied().unwrap_or(100)
+}
+
+impl Judge<'_> {
+    /// From the face of the concrete to the middle of a bar.
+    fn edge(&self, d: i64) -> f64 {
+        self.over + self.tie.d + d as f64 / 2.0
+    }
+
+    fn bars(&self, p: &Post, c: Cage) -> Vec<Bar> {
+        let e = self.edge(c.d);
+        let [x, y] = p.sides.map(|s| s / 2.0 - e);
+        let k = c.side - 1;
+        let mut out = Vec::new();
+        for i in 0..c.side {
+            for j in 0..c.side {
+                if i % k == 0 || j % k == 0 {
+                    let at = |v: f64, i: u32| -v + 2.0 * v * f64::from(i) / f64::from(k);
+                    out.push(Bar {
+                        x: at(x, i),
+                        y: at(y, j),
+                        area: area(c.d as f64),
+                    });
+                }
+            }
+        }
+        out
+    }
+
+    /// The cages of a diameter that fit into the column by the rules for their place and their
+    /// least and most, the lighter first.
+    pub fn cages(&self, p: &Post, d: i64) -> Vec<Cage> {
+        let r = self.norms.details();
+        let whole = p.sides[0] * p.sides[1];
+        let slender = self.slender(p);
+        let own = &practice().column;
+        let least = (r.least.all_round * r.least.at(slender)).max(own.least_pct);
+        let thin = (d as f64) < r.frame.column_mm;
+        (2..=6)
+            .map(|side| Cage { side, d })
+            .filter(|c| {
+                let between = p
+                    .sides
+                    .map(|s| (s - 2.0 * self.edge(d)) / f64::from(c.side - 1));
+                let near = between.iter().fold(f64::INFINITY, |a, v| a.min(*v));
+                let far = between.iter().fold(0.0f64, |a, v| a.max(*v));
+                let pct = 100.0 * c.steel() / whole;
+                !thin
+                    && near - d as f64 >= r.gap.upright.max(d as f64)
+                    && far <= r.far.across_mm
+                    && (least..=own.most_pct).contains(&pct)
+            })
+            .collect()
+    }
+
+    /// The slenderness `l0/i` of its highest storey about its thinner side.
+    pub fn slender(&self, p: &Post) -> f64 {
+        let r = self.norms.details();
+        let high = p.storeys.iter().fold(0.0f64, |a, h| a.max(*h));
+        let i = p.sides[0].min(p.sides[1]) / 12f64.sqrt();
+        r.height.share * high / i
+    }
+
+    /// The least the stirrups must stand to hold the bars, and along a lap.
+    fn steps(&self, p: &Post, c: Cage) -> [i64; 2] {
+        let r = self.norms.details();
+        let d = c.d as f64;
+        let face = f64::from(c.side) * area(d) / (p.sides[0] * p.sides[1]);
+        let most = match 100.0 * face > r.held.heavy_pct {
+            true => (r.held.heavy_bars * d).min(r.held.heavy_mm),
+            false => (r.held.bars * d).min(r.held.mm),
+        };
+        let steps = &practice().steps_mm;
+        let step = step_under(steps, most.min(p.sides[0]).min(p.sides[1]));
+        [step, step_under(steps, r.frame.lap_bars * d).min(step)]
+    }
+
+    /// How the column stands with a cage; none when it does not hold.
+    pub fn held(&self, p: &Post, c: Cage) -> Option<Held> {
+        self.stands(p, c)
+            .filter(|h| h.strength.used <= 1.0 && h.shear.used <= 1.0)
+    }
+
+    /// The same whether it holds or not; none for materials the package has not, and when the
+    /// column bends without an end.
+    pub fn stands(&self, p: &Post, c: Cage) -> Option<Held> {
+        let bars = self.bars(p, c);
+        let section = |lasts: Duration| {
+            let (c, s) = materials(self.norms, p.concrete, self.rebar, lasts, true)?;
+            let shape = Shape::rect(p.sides[0], p.sides[1], bars.clone())?;
+            Some(Section::new(shape, c, s))
+        };
+        let sections = [section(Duration::Full)?, section(Duration::Long)?];
+        let mut out = self.under(p, c, &sections, |place| &place.strength)?;
+        [out.step, out.dense] = self.steps(p, c);
+        for place in &p.run.places {
+            for a in &place.strength {
+                let used = self.sheared(p, c, a, out.step);
+                if used > out.shear.used {
+                    out.shear = Worst {
+                        used,
+                        at: place.at,
+                        combination: a.combination,
+                        forces: Forces {
+                            n: a.n[0],
+                            mx: largest(a.v),
+                            my: largest(a.v_side),
+                        },
+                    };
+                }
+            }
+        }
+        Some(out)
+    }
+
+    /// How the sections, one for all the loads and one for what acts long, take the forces of
+    /// the places.
+    fn under<'a>(
+        &self,
+        p: &Post<'a>,
+        c: Cage,
+        sections: &[Section; 2],
+        acts: impl Fn(&'a Place) -> &'a Vec<Act>,
+    ) -> Option<Held> {
+        let bars = self.bars(p, c);
+        let (concrete, steel) = (
+            self.norms.concrete(p.concrete)?,
+            self.norms.rebar(self.rebar)?,
+        );
+        let e = [concrete.eb_mpa, steel.es_mpa];
+        // `m` acts in the plane of Y, `side` in that of X.
+        let sum = |of: &dyn Fn(&Bar) -> f64| -> f64 { bars.iter().map(|b| b.area * of(b)).sum() };
+        let way = |b: f64, h: f64, steel_i: f64| Way {
+            b,
+            h,
+            steel_i,
+            arm: h - 2.0 * self.edge(c.d),
+        };
+        let ways = [
+            way(p.sides[0], p.sides[1], sum(&|b| b.y * b.y)),
+            way(p.sides[1], p.sides[0], sum(&|b| b.x * b.x)),
+        ];
+        let d = self.norms.details();
+        let mut out = Held {
+            cage: c,
+            step: 0,
+            dense: 0,
+            strength: Worst::default(),
+            shear: Worst::default(),
+            grown: 1.0,
+            slender: self.slender(p),
+        };
+        for place in &p.run.places {
+            let storey = p.run.free.iter().position(|f| place.at <= f[1]);
+            let height = p.storeys[storey.unwrap_or(p.storeys.len() - 1)];
+            for a in acts(place) {
+                for (n, n_long) in a.n.into_iter().zip(a.n_long) {
+                    let grown = |way: &Way, m: Range, long: Range| {
+                        way.grown(d, e, height, n, largest(m), [n_long, largest(long)])
+                    };
+                    let m = grown(&ways[0], a.m, a.m_long);
+                    let side = grown(&ways[1], a.side, a.side_long);
+                    let ((mx, k0), (my, k1)) = (m?, side?);
+                    out.grown = out.grown.max(k0).max(k1);
+                    let f = Forces { n, mx, my };
+                    let section = &sections[usize::from(a.lasts)];
+                    if let Some(used) = worse(section, &f, out.strength.used) {
+                        out.strength = Worst {
+                            used,
+                            at: place.at,
+                            combination: a.combination,
+                            forces: f,
+                        };
+                    }
+                }
+            }
+        }
+        Some(out)
+    }
+
+    /// What each mistake of those who build leaves of a column: how many times the loads of use
+    /// it still carries, by the strengths concrete and steel really have.
+    pub fn mistakes(&self, p: &Post, c: Cage) -> Vec<(Mistake, f64)> {
+        let bars = self.bars(p, c);
+        let carries = |bars: Vec<Bar>, left: f64| -> f64 {
+            let section = || {
+                let (mut c, s) = as_made(self.norms, p.concrete, self.rebar)?;
+                // What is cast upright is weaker at its top whatever it is reckoned for.
+                c.rb *= left * self.norms.sections().upright;
+                Some(Section::new(
+                    Shape::rect(p.sides[0], p.sides[1], bars.clone())?,
+                    c,
+                    s,
+                ))
+            };
+            let held = section().and_then(|s| self.under(p, c, &[s.clone(), s], |q| &q.full));
+            held.map_or(0.0, |h| 1.0 / h.strength.used.max(1e-9))
+        };
+        // The bar in the corner that is pressed the most, and the one that is pulled.
+        let without = |sign: f64| -> f64 {
+            let corner = |b: &Bar| sign * (b.x + b.y);
+            let most = bars.iter().map(corner).fold(f64::NEG_INFINITY, f64::max);
+            let left = bars.iter().filter(|b| corner(b) < most).copied().collect();
+            carries(left, 1.0)
+        };
+        vec![
+            (Mistake::Bar, without(1.0).min(without(-1.0))),
+            (
+                Mistake::Concrete,
+                carries(bars.clone(), practice().mistake.concrete),
+            ),
+        ]
+    }
+
+    /// The share of its strength the shear forces of the two planes take together.
+    fn sheared(&self, p: &Post, c: Cage, a: &Act, step: i64) -> f64 {
+        let Some(concrete) = self.norms.concrete(p.concrete) else {
+            return f64::INFINITY;
+        };
+        let s = self.norms.sections();
+        let long = if a.lasts { s.long } else { 1.0 };
+        let by: &Shear = &s.shear;
+        let ties = Stirrups {
+            area: 2.0 * area(self.tie.d),
+            step: step as f64,
+            rsw: self.tie.rsw,
+        };
+        let one = |q: f64, b: f64, h: f64| -> f64 {
+            let takes = a.n.map(|n| {
+                let web = Web {
+                    b,
+                    h0: h - self.edge(c.d),
+                    rb: concrete.rb_mpa * long * s.upright,
+                    rbt: concrete.rbt_mpa * long,
+                    along: n / (b * h),
+                };
+                web.takes(by, Some(&ties))
+            });
+            q / takes[0].min(takes[1]).max(1e-9)
+        };
+        one(largest(a.v), p.sides[0], p.sides[1]) + one(largest(a.v_side), p.sides[1], p.sides[0])
+    }
+
+    /// The metres of the bars and of the stirrups of a column.
+    pub fn metres(&self, p: &Post, h: &Held) -> [f64; 2] {
+        let r = self.norms.details();
+        let d = h.cage.d as f64;
+        let rbt = self.norms.concrete(p.concrete).map_or(1.0, |c| c.rbt_mpa);
+        let rs = self.norms.rebar(self.rebar).map_or(400.0, |s| s.rs_mpa);
+        let lap = r.lapped(d, r.whole_length(d, true, rs, rbt), true);
+        // Over the foundation, and then at every storey or every other one.
+        let storeys = p.storeys.iter().filter(|h| **h > 1000.0).count().max(1);
+        let high = p.storeys.iter().fold(0.0f64, |a, h| a.max(*h));
+        let every = if high >= r.frame.storey_mm && d <= r.frame.skip_mm {
+            1
+        } else {
+            2
+        };
+        let laps = 1 + (storeys - 1) / every;
+        let bars = f64::from(h.cage.count()) * (p.length + laps as f64 * lap);
+        let dense: f64 =
+            p.run.free.len() as f64 * 2.0 * p.sides[0].max(p.sides[1]) + laps as f64 * lap;
+        let dense = dense.min(p.length);
+        let count = dense / h.dense as f64 + (p.length - dense) / h.step as f64;
+        let ring = 2.0 * (p.sides[0] + p.sides[1]) - 8.0 * self.over + 2.0 * 10.0 * self.tie.d;
+        [bars / 1000.0, count.ceil() * ring / 1000.0]
+    }
+
+    /// What a column costs with its bars, in kilograms of steel.
+    pub fn price(&self, shop: &Shop, p: &Post, h: &Held) -> f64 {
+        let [bars, ties] = self.metres(p, h);
+        // More bars than those in the corners are harder to place, and beams have less room.
+        let more = f64::from(h.cage.count() - 4) * shop.kinds.bar;
+        shop.bars(h.cage.d as f64, bars) + shop.ties(self.tie.d, ties) + more
+    }
+}

@@ -1,0 +1,33 @@
+{
+  "strength": [
+    {"example": 3, "rect": [300, 800], "a_mm": 70, "a1_mm": 30, "as_mm2": 2945, "as1_mm2": 0, "rb": 14.5, "rs": 355, "rsc": 355, "n_kn": 0, "m_knm": 636.8, "by": "strength"},
+    {"example": 4, "rect": [300, 800], "a_mm": 50, "a1_mm": 30, "as_mm2": 4021, "as1_mm2": 942, "rb": 8.5, "rs": 355, "rsc": 355, "n_kn": 0, "m_knm": 780, "by": "holds"},
+    {"example": 6, "rect": [300, 700], "a_mm": 70, "a1_mm": 30, "as_mm2": 4826, "as1_mm2": 339, "rb": 11.5, "rs": 355, "rsc": 355, "n_kn": 0, "m_knm": 636.6, "by": "strength"},
+    {"example": 7, "tee": [200, 400, 1500, 50], "a_mm": 80, "a1_mm": 30, "as_mm2": 2463, "as1_mm2": 0, "rb": 14.5, "rs": 355, "rsc": 355, "n_kn": 0, "m_knm": 260, "by": "holds"},
+    {"example": 8, "tee": [200, 600, 400, 120], "a_mm": 65, "a1_mm": 30, "as_mm2": 1964, "as1_mm2": 0, "rb": 8.5, "rs": 355, "rsc": 355, "n_kn": 0, "m_knm": 270, "by": "holds"},
+    {"example": 9, "tee": [200, 600, 400, 100], "a_mm": 70, "a1_mm": 30, "as_mm2": 1964, "as1_mm2": 0, "rb": 14.5, "rs": 355, "rsc": 355, "n_kn": 0, "m_knm": 326, "by": "strength"},
+    {"example": 22, "rect": [400, 500], "a_mm": 40, "a1_mm": 40, "as_mm2": 1232, "as1_mm2": 1232, "rb": 14.5, "rs": 355, "rsc": 355, "n_kn": 700, "m_knm": 316.1, "by": "strength"},
+    {"example": 23, "rect": [400, 400], "a_mm": 50, "a1_mm": 50, "as_mm2": 1847, "as1_mm2": 1847, "rb": 14.5, "rs": 355, "rsc": 355, "n_kn": 1000, "m_knm": 295, "by": "holds"},
+    {"example": 24, "rect": [400, 500], "a_mm": 50, "a1_mm": 50, "as_mm2": 1847, "as1_mm2": 1847, "rb": 14.5, "rs": 355, "rsc": 355, "n_kn": 2200, "m_knm": 350, "by": "strength"},
+    {"example": 28, "ibeam": [200, 1500, 600, 215], "a_mm": 79, "a1_mm": 79, "as_mm2": 5630, "as1_mm2": 5630, "rb": 17, "rs": 355, "rsc": 355, "n_kn": 6000, "m_knm": 3654, "by": "strength"},
+    {"example": 35, "rect": [500, 200], "a_mm": 40, "a1_mm": 40, "as_mm2": 982, "as1_mm2": 982, "rb": 14.5, "rs": 355, "rsc": 355, "n_kn": -44, "m_knm": 43, "by": "holds"},
+    {"example": 36, "rect": [1000, 200], "a_mm": 35, "a1_mm": 35, "as_mm2": 3079, "as1_mm2": 1005, "rb": 8.5, "rs": 355, "rsc": 355, "n_kn": -160, "m_knm": 116, "by": "holds"}
+  ],
+  "grown": [
+    {"example": 22, "b": 400, "h": 500, "a_mm": 40, "as_mm2": 1232, "eb": 30000, "l0_mm": 7200, "n_kn": 700, "m_knm": 213, "nl_kn": 620, "ml_knm": 130, "eta": 1.156},
+    {"example": 23, "b": 400, "h": 400, "a_mm": 50, "as_mm2": 1920, "eb": 30000, "l0_mm": 5760, "n_kn": 1000, "m_knm": 270, "nl_kn": 800, "ml_knm": 150, "eta": 1.228},
+    {"example": 24, "b": 400, "h": 500, "a_mm": 50, "as_mm2": 1847, "eb": 30000, "l0_mm": 4200, "n_kn": 2200, "m_knm": 303, "nl_kn": 2100, "ml_knm": 230, "eta": 1.115},
+    {"example": 24, "b": 400, "h": 500, "a_mm": 50, "as_mm2": 1847, "eb": 30000, "l0_mm": 6000, "n_kn": 2200, "m_knm": 303, "nl_kn": 2100, "ml_knm": 230, "eta": 1.267}
+  ],
+  "shear": [
+    {"example": 12, "b": 85, "h0": 315, "rbt": 0.75, "rsw": 285, "asw_mm2": 50.3, "step_mm": 100, "c_mm": 280.7, "mb_knm": 9.488, "stirrups_kn": 30.17},
+    {"example": 13, "b": 200, "h0": 370, "rbt": 1.05, "rsw": 170, "asw_mm2": 101, "step_mm": 150, "c_mm": 740, "mb_knm": 43.12, "stirrups_kn": 63.55}
+  ],
+  "anchor": [
+    {"example": 20, "d": 25, "rs": 355, "rbt": 0.75, "anchor_mm": 1175},
+    {"example": 21, "d": 32, "rs": 355, "rbt": 1.05, "anchor_mm": 1088}
+  ],
+  "shift": [
+    {"example": 21, "q_kn": 539, "rsw": 285, "asw_mm2": 236, "step_mm": 150, "d": 32, "w_mm": 761}
+  ]
+}

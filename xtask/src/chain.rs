@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! `cargo xtask chain [NAME...] [--project DIR] [--until STEP] [--report DIR] [--update]`
 //! (PR 4.6): houses taken the whole way, from the words of the client to what their piles
-//! carry, with the checks an engineer makes before he believes an analysis
+//! carry and to the bars of their columns and beams (PR 5.2), with the checks an engineer makes before he believes an analysis
 //! ([`crate::look`]) and with the time and the memory of every step.
 //!
 //! The houses are those of `second-check` ([`HOUSES`]) and two more under a gable and a hip roof
@@ -28,14 +28,15 @@ use std::process::{Command, Stdio};
 use serde_json::{json, Value};
 
 use crate::brief::TempDir;
-use crate::look::{Beside, Finer, Look};
+use crate::look::{Bars, Beside, Finer, Look};
 use crate::second::HOUSES;
 
 /// The operations of the way in their order.
-pub const STEPS: [&str; 5] = [
+pub const STEPS: [&str; 6] = [
     "struct.derive",
     "loads.build",
     "solve.run",
+    "design.run",
     "export.all",
     "verify.all",
 ];
@@ -45,7 +46,7 @@ pub const MORE: [&str; 2] = ["b09", "b11"];
 const PLAN: &str = "plan";
 /// The numbers of the houses.
 pub const KEPT: &str = "tests/solve/houses.tsv";
-const HEAD: [&str; 12] = [
+const HEAD: [&str; 19] = [
     "house",
     "run",
     "drawn",
@@ -58,6 +59,13 @@ const HEAD: [&str; 12] = [
     "columns_by_hand",
     "groups_by_hand",
     "finer_pct",
+    "bars",
+    "steel_kg",
+    "tied_h",
+    "diameters_mm",
+    "column_kinds",
+    "used",
+    "forgives",
 ];
 
 /// The time and the memory a step took.
@@ -277,10 +285,16 @@ fn pair(v: &Option<[f64; 2]>) -> String {
     v.map_or("-".to_string(), |[a, b]| format!("{a}/{b}"))
 }
 
+fn diameters(b: &Bars, by: &str) -> String {
+    let all: Vec<String> = b.diameters_mm.iter().map(i64::to_string).collect();
+    all.join(by)
+}
+
 /// The numbers of a house that stay the same on every machine, by the columns of [`HEAD`].
 pub fn row(name: &str, l: &Look) -> String {
     let by_hand = |b: &Beside| format!("{:.2}..{:.2}", b.least.1, b.most.1);
     let finer = l.finer.all().map(|v| format!("{v:.1}")).join(" ");
+    let b = &l.bars;
     [
         name.to_string(),
         l.run.clone(),
@@ -294,6 +308,13 @@ pub fn row(name: &str, l: &Look) -> String {
         by_hand(&l.columns),
         by_hand(&l.groups),
         finer,
+        b.run.clone(),
+        b.kg.to_string(),
+        b.hours.to_string(),
+        diameters(b, " "),
+        b.kinds.to_string(),
+        b.used.to_string(),
+        b.forgives.to_string(),
     ]
     .join("\t")
 }
@@ -362,6 +383,28 @@ pub fn page(gone: &[Gone]) -> String {
             None => ["-"; 11].join(" | "),
         };
         out.push_str(&format!("| {} | {cells} | {it} |\n", g.name));
+    }
+    out.push_str(
+        "\n## Bars\n\nThe steel of the columns and the beams with its stirrups; how much of the \
+         strength the part most used uses; how many times all the loads the weakest part still \
+         carries after the worst mistake on the site.\n\n\
+         | house | steel, kg | hours to tie it | diameters, mm | kinds of columns | used | forgives |\n\
+         | --- | --- | --- | --- | --- | --- | --- |\n",
+    );
+    for g in gone {
+        let cells = g.look.as_ref().map_or(["-"; 6].join(" | "), |l| {
+            let b = &l.bars;
+            [
+                b.kg.to_string(),
+                b.hours.to_string(),
+                diameters(b, ", "),
+                b.kinds.to_string(),
+                b.used.to_string(),
+                b.forgives.to_string(),
+            ]
+            .join(" | ")
+        });
+        out.push_str(&format!("| {} | {cells} |\n", g.name));
     }
     let steps: Vec<&str> = std::iter::once(PLAN).chain(STEPS).collect();
     for (what, of, digits) in [
@@ -542,6 +585,15 @@ mod tests {
                 most: ("col-9".into(), 1.1),
             },
             groups: Beside::default(),
+            bars: Bars {
+                run: "design-1".into(),
+                kg: 1997.0,
+                hours: 53.0,
+                diameters_mm: vec![12, 16],
+                kinds: 3,
+                used: 0.97,
+                forgives: 1.22,
+            },
             unlike: Vec::new(),
             finer: Finer {
                 piles: 0.02,
@@ -581,7 +633,7 @@ mod tests {
         };
         let houses = [gone("house-a"), gone("mine")];
         let text = kept(&houses);
-        let row = "house-a\tsolve-1\tabc\t141.8\t29\t78\t5.1..7.8\t-\t2/22\t0.93..1.10\t0.00..0.00\t0.0 2.4 4.2 2.7";
+        let row = "house-a\tsolve-1\tabc\t141.8\t29\t78\t5.1..7.8\t-\t2/22\t0.93..1.10\t0.00..0.00\t0.0 2.4 4.2 2.7\tdesign-1\t1997\t53\t12 16\t3\t0.97\t1.22";
         assert_eq!(text.lines().nth(1), Some(row));
         assert_eq!(text.lines().next().unwrap().split('\t').count(), HEAD.len());
         assert_eq!(other_than(&text, &houses), Vec::<String>::new());

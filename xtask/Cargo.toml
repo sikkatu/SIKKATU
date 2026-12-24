@@ -13,6 +13,7 @@ sikkatu-brief.workspace = true
 sikkatu-agent.workspace = true
 sikkatu-ops.workspace = true
 sikkatu-norms.workspace = true
+sikkatu-design.workspace = true
 sikkatu-solve.workspace = true
 sikkatu-struct.workspace = true
 sikkatu-verify.workspace = true

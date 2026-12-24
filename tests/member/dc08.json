@@ -1,0 +1,30 @@
+{
+  "element": "found_beam",
+  "section": {
+    "b_mm": 300,
+    "h_mm": 400,
+    "a_mm": 40
+  },
+  "concrete": {
+    "rb_mpa": 14.5,
+    "rbt_mpa": 1.05,
+    "eb_mpa": 30000
+  },
+  "steel": {
+    "rs_mpa": 435,
+    "rsc_mpa": 400,
+    "es_mpa": 200000
+  },
+  "ties": {
+    "rsw_mpa": 170
+  },
+  "forces": {
+    "bottom_knm": 70,
+    "top_knm": 0,
+    "q_kn": 160
+  },
+  "expected": {
+    "as_bottom_mm2": 479.8,
+    "asw_per_m_mm2": 816.4
+  }
+}

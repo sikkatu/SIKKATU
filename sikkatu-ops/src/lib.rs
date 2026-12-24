@@ -12,6 +12,7 @@
 pub mod answer;
 pub mod brief;
 pub mod call;
+pub mod design;
 pub mod dispatch;
 pub mod earth;
 pub mod gates;
@@ -43,6 +44,7 @@ pub mod util;
 pub use call::{
     op_description, reason_text, Call, CallCode, CallError, LlmMode, Reply, ReplyStats,
 };
+pub use design::{design_of, Designed};
 pub use dispatch::{
     cli_actor, dispatch, dispatch_with, project_dir, random_uuid, Env, RegistryReplay, Terminal,
 };

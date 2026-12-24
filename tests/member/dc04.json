@@ -1,0 +1,32 @@
+{
+  "element": "column",
+  "section": {
+    "b_mm": 300,
+    "h_mm": 300,
+    "a_mm": 40
+  },
+  "concrete": {
+    "rb_mpa": 14.5,
+    "rbt_mpa": 1.05,
+    "eb_mpa": 30000
+  },
+  "steel": {
+    "rs_mpa": 435,
+    "rsc_mpa": 400,
+    "es_mpa": 200000
+  },
+  "l0_mm": 3600,
+  "forces": {
+    "n_kn": 450,
+    "mx_knm": 60,
+    "my_knm": 0,
+    "n_long_kn": 270.0,
+    "mx_long_knm": 36.0,
+    "my_long_knm": 0.0
+  },
+  "expected": {
+    "as_total_mm2": 621.6,
+    "eta_x": 1.1962,
+    "eta_y": 1.1227
+  }
+}

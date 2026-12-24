@@ -182,6 +182,10 @@ fn a_project_from_its_brief_to_its_piles() {
             "fixtures/house-a/inputs/local/th-piles.json",
             "local/th-piles.json",
         ),
+        (
+            "fixtures/house-a/inputs/local/th-rebar.json",
+            "local/th-rebar.json",
+        ),
     ] {
         fs::copy(tests.join(from), p.join("inputs").join(to)).unwrap();
     }
@@ -209,6 +213,14 @@ fn a_project_from_its_brief_to_its_piles() {
         a["walls"]["note"].as_str().unwrap().contains("walls"),
         "{a}"
     );
+    // So is the choice of its bars (PR 5.2), of those in the file of the project.
+    let stage = || ok("project.status", json!({}), &p)["stage"].clone();
+    assert_eq!(stage(), "structure");
+    ok("solve.run", json!({}), &p);
+    assert_eq!(stage(), "analysis");
+    let a = ok("design.run", json!({}), &p);
+    assert_eq!(a["steel"]["ties"]["d_mm"], 10, "{a}");
+    assert_eq!((stage(), &a["issues"]), (json!("design"), &json!([])));
     fs::remove_dir_all(p.join("inputs/local")).unwrap();
     fs::remove_file(p.join("inputs/geology.json")).unwrap();
     let last = Journal::new(&p).lines().unwrap().last().unwrap().clone();

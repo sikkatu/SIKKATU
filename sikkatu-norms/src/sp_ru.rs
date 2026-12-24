@@ -22,9 +22,11 @@ use sikkatu_model::{
 };
 
 use crate::cite::{self, every_number_cited, Cite, Documents, Number};
+use crate::details::Details;
 use crate::ground::{GroundRules, Row, Stratum};
 use crate::pile::{PileCapacity, PileSide, PileSpec};
 use crate::report::{self, PileShape};
+use crate::sections::{Sections, SectionsFile};
 use crate::sp24::PileRules;
 use crate::{
     Analysis, AreaLoad, CaseSpec, Combination, CombinationKind, Concrete, Duration, LimitState,
@@ -41,6 +43,8 @@ const LOADS: &str = include_str!("../../data/norms/sp-ru/loads.json");
 const SEISMIC: &str = include_str!("../../data/norms/sp-ru/seismic.json");
 const GROUND: &str = include_str!("../../data/norms/sp-ru/ground.json");
 const PILES: &str = include_str!("../../data/norms/sp-ru/piles.json");
+const SECTIONS: &str = include_str!("../../data/norms/sp-ru/sections.json");
+const DETAILS: &str = include_str!("../../data/norms/sp-ru/details.json");
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -228,6 +232,8 @@ struct Files<'a> {
     seismic: &'a str,
     ground: &'a str,
     piles: &'a str,
+    sections: &'a str,
+    details: &'a str,
 }
 
 const FILES: Files<'static> = Files {
@@ -238,6 +244,8 @@ const FILES: Files<'static> = Files {
     seismic: SEISMIC,
     ground: GROUND,
     piles: PILES,
+    sections: SECTIONS,
+    details: DETAILS,
 };
 
 /// The package `sp-ru`.
@@ -260,6 +268,9 @@ pub struct SpRu {
     piles: PileRules,
     analysis: Analysis,
     sag_limits: SagLimits,
+    sections: Sections,
+    details: Details,
+    design_hash: Sha256Hex,
 }
 
 /// The numeric fields of a row, all of which its table must cite.
@@ -296,6 +307,8 @@ impl SpRu {
             ("analysis.json", files.analysis),
             ("ground.json", files.ground),
             ("piles.json", files.piles),
+            ("sections.json", files.sections),
+            ("details.json", files.details),
         ] {
             every_number_cited(&d.documents, name, &parse(name, text)?)?;
         }
@@ -430,6 +443,15 @@ impl SpRu {
             all.insert(name.into(), parse(name, text)?);
         }
         let line = to_canonical_line(&json!(all)).map_err(|e| format!("{e:?}"))?;
+        // What a section is judged by, and how its bars are placed, change no load and no
+        // force: they have a hash of their own.
+        let details: Value = parse("details.json", files.details)?;
+        let sections: Value = parse("sections.json", files.sections)?;
+        let judged = to_canonical_line(&json!({"details": details, "sections": sections}))
+            .map_err(|e| format!("{e:?}"))?;
+        let details = Details::read(details, &d.documents)?;
+        let sections: SectionsFile = parse("sections.json", files.sections)?;
+        let sections = sections.read(&d.documents)?;
         Ok(SpRu {
             edition: d.edition,
             hash: sha256_hex(line.as_bytes()),
@@ -449,6 +471,9 @@ impl SpRu {
             piles,
             analysis,
             sag_limits: limits,
+            sections,
+            details,
+            design_hash: sha256_hex(judged.as_bytes()),
         })
     }
 
@@ -520,6 +545,18 @@ impl NormPackage for SpRu {
 
     fn hash(&self) -> &Sha256Hex {
         &self.hash
+    }
+
+    fn sections(&self) -> &Sections {
+        &self.sections
+    }
+
+    fn details(&self) -> &Details {
+        &self.details
+    }
+
+    fn design_hash(&self) -> &Sha256Hex {
+        &self.design_hash
     }
 
     fn concrete(&self, class: &str) -> Option<&Concrete> {

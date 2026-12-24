@@ -1,0 +1,10 @@
+[
+  {
+    "op": "replace",
+    "path": "/columns/0/bars",
+    "value": {
+      "n": 8,
+      "d_mm": 32
+    }
+  }
+]

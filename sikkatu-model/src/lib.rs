@@ -13,6 +13,7 @@
 
 pub mod canonical;
 pub mod catalog;
+pub mod design;
 pub mod diff;
 pub mod extent;
 pub mod fact;

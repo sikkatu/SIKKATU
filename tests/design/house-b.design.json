@@ -1,0 +1,2672 @@
+{
+  "format": "sikkatu-design",
+  "version": 1,
+  "chooser": 1,
+  "analysis": "solve-da33e186eeea",
+  "scheme_hash": "a28cae693c23c81a71f9b12ecf4e8d0304d32b14aba827ffa4782c345a2c19ce",
+  "rules_hash": "77111dd75e7771dd58d8e29dd2b07f43c230104e1b8f46873a753a564d2c48aa",
+  "steel": {
+    "grade": "SD40",
+    "class": "A400",
+    "diameters_mm": [
+      12,
+      16,
+      20
+    ],
+    "ties": {
+      "grade": "SR24",
+      "class": "A240",
+      "d_mm": 9,
+      "ribbed": false,
+      "mpa": 164.9
+    }
+  },
+  "summary": {
+    "kg": 1993,
+    "columns_kg": 866,
+    "beams_kg": 1127,
+    "hours": 53,
+    "by_diameter": [
+      {
+        "d_mm": 12,
+        "ties": false,
+        "m": 967,
+        "kg": 858
+      },
+      {
+        "d_mm": 16,
+        "ties": false,
+        "m": 90,
+        "kg": 141
+      },
+      {
+        "d_mm": 20,
+        "ties": false,
+        "m": 45,
+        "kg": 111
+      },
+      {
+        "d_mm": 9,
+        "ties": true,
+        "m": 1768,
+        "kg": 883
+      }
+    ],
+    "columns": [
+      {
+        "columns": 9,
+        "n": 4,
+        "d_mm": 12
+      },
+      {
+        "columns": 3,
+        "n": 4,
+        "d_mm": 16
+      },
+      {
+        "columns": 1,
+        "n": 4,
+        "d_mm": 20
+      }
+    ],
+    "steps": [
+      {
+        "spans": 9,
+        "near_mm": 100,
+        "between_mm": 150
+      },
+      {
+        "spans": 14,
+        "near_mm": 150,
+        "between_mm": 150
+      },
+      {
+        "spans": 17,
+        "near_mm": 200,
+        "between_mm": 200
+      }
+    ],
+    "most_used": {
+      "id": "bem-12",
+      "of": "strength",
+      "used": 0.981
+    },
+    "forgives": {
+      "id": "bem-12",
+      "mistake": "bottom",
+      "carries": 1.22
+    },
+    "watch": []
+  },
+  "columns": [
+    {
+      "id": "col-1",
+      "bars": {
+        "n": 4,
+        "d_mm": 12
+      },
+      "step_mm": 150,
+      "dense_mm": 100,
+      "cover_mm": 25,
+      "used": 0.639,
+      "shear": 0.149,
+      "acting": {
+        "at_mm": 0,
+        "combination": "cmb-8",
+        "kn": 77.4,
+        "x_knm": 14.9,
+        "y_knm": 17
+      },
+      "grown": 1.05,
+      "slender": 45,
+      "pct": 0.5,
+      "kg": 54,
+      "left": {
+        "bar": 1.41,
+        "concrete": 1.85
+      }
+    },
+    {
+      "id": "col-2",
+      "bars": {
+        "n": 4,
+        "d_mm": 16
+      },
+      "step_mm": 200,
+      "dense_mm": 150,
+      "cover_mm": 25,
+      "used": 0.531,
+      "shear": 0.142,
+      "acting": {
+        "at_mm": 3200,
+        "combination": "cmb-8",
+        "kn": 31.8,
+        "x_knm": 2.4,
+        "y_knm": 20.7
+      },
+      "grown": 1.05,
+      "slender": 45,
+      "pct": 0.89,
+      "kg": 67.5,
+      "left": {
+        "bar": 1.41,
+        "concrete": 2.56
+      }
+    },
+    {
+      "id": "col-3",
+      "bars": {
+        "n": 4,
+        "d_mm": 16
+      },
+      "step_mm": 200,
+      "dense_mm": 150,
+      "cover_mm": 25,
+      "used": 0.541,
+      "shear": 0.144,
+      "acting": {
+        "at_mm": 3200,
+        "combination": "cmb-8",
+        "kn": 33.6,
+        "x_knm": 1.6,
+        "y_knm": 21.3
+      },
+      "grown": 1.06,
+      "slender": 45,
+      "pct": 0.89,
+      "kg": 67.5,
+      "left": {
+        "bar": 1.38,
+        "concrete": 2.5
+      }
+    },
+    {
+      "id": "col-4",
+      "bars": {
+        "n": 4,
+        "d_mm": 12
+      },
+      "step_mm": 150,
+      "dense_mm": 100,
+      "cover_mm": 25,
+      "used": 0.619,
+      "shear": 0.151,
+      "acting": {
+        "at_mm": 0,
+        "combination": "cmb-8",
+        "kn": 83.5,
+        "x_knm": 13.5,
+        "y_knm": 18
+      },
+      "grown": 1.05,
+      "slender": 45,
+      "pct": 0.5,
+      "kg": 54,
+      "left": {
+        "bar": 1.35,
+        "concrete": 1.9
+      }
+    },
+    {
+      "id": "col-5",
+      "bars": {
+        "n": 4,
+        "d_mm": 12
+      },
+      "step_mm": 150,
+      "dense_mm": 100,
+      "cover_mm": 25,
+      "used": 0.599,
+      "shear": 0.156,
+      "acting": {
+        "at_mm": 3200,
+        "combination": "cmb-8",
+        "kn": 59.5,
+        "x_knm": 15.6,
+        "y_knm": 13
+      },
+      "grown": 1.09,
+      "slender": 43,
+      "pct": 0.5,
+      "kg": 67.5,
+      "left": {
+        "bar": 1.42,
+        "concrete": 2.06
+      }
+    },
+    {
+      "id": "col-6",
+      "bars": {
+        "n": 4,
+        "d_mm": 12
+      },
+      "step_mm": 150,
+      "dense_mm": 100,
+      "cover_mm": 25,
+      "used": 0.445,
+      "shear": 0.089,
+      "acting": {
+        "at_mm": 3200,
+        "combination": "cmb-8",
+        "kn": 71.1,
+        "x_knm": 3.5,
+        "y_knm": 16.3
+      },
+      "grown": 1.1,
+      "slender": 43,
+      "pct": 0.5,
+      "kg": 67.5,
+      "left": {
+        "bar": 1.95,
+        "concrete": 3.07
+      }
+    },
+    {
+      "id": "col-7",
+      "bars": {
+        "n": 4,
+        "d_mm": 12
+      },
+      "step_mm": 150,
+      "dense_mm": 100,
+      "cover_mm": 25,
+      "used": 0.357,
+      "shear": 0.084,
+      "acting": {
+        "at_mm": 3200,
+        "combination": "cmb-6",
+        "kn": 52.2,
+        "x_knm": 2.5,
+        "y_knm": 12.6
+      },
+      "grown": 1.08,
+      "slender": 43,
+      "pct": 0.5,
+      "kg": 67.5,
+      "left": {
+        "bar": 2.28,
+        "concrete": 3.69
+      }
+    },
+    {
+      "id": "col-8",
+      "bars": {
+        "n": 4,
+        "d_mm": 12
+      },
+      "step_mm": 150,
+      "dense_mm": 100,
+      "cover_mm": 25,
+      "used": 0.475,
+      "shear": 0.12,
+      "acting": {
+        "at_mm": 3200,
+        "combination": "cmb-8",
+        "kn": 33.2,
+        "x_knm": 11.8,
+        "y_knm": 8.7
+      },
+      "grown": 1.05,
+      "slender": 43,
+      "pct": 0.5,
+      "kg": 67.5,
+      "left": {
+        "bar": 1.71,
+        "concrete": 2.73
+      }
+    },
+    {
+      "id": "col-9",
+      "bars": {
+        "n": 4,
+        "d_mm": 12
+      },
+      "step_mm": 150,
+      "dense_mm": 100,
+      "cover_mm": 25,
+      "used": 0.207,
+      "shear": 0.066,
+      "acting": {
+        "at_mm": 2900,
+        "combination": "cmb-8",
+        "kn": 87.9,
+        "x_knm": 10.4,
+        "y_knm": 2.6
+      },
+      "grown": 1.04,
+      "slender": 45,
+      "pct": 0.5,
+      "kg": 54,
+      "left": {
+        "bar": 5.89,
+        "concrete": 5.49
+      }
+    },
+    {
+      "id": "col-10",
+      "bars": {
+        "n": 4,
+        "d_mm": 12
+      },
+      "step_mm": 150,
+      "dense_mm": 100,
+      "cover_mm": 25,
+      "used": 0.234,
+      "shear": 0.069,
+      "acting": {
+        "at_mm": 0,
+        "combination": "cmb-8",
+        "kn": 55.3,
+        "x_knm": 8.3,
+        "y_knm": 5.1
+      },
+      "grown": 1.03,
+      "slender": 45,
+      "pct": 0.5,
+      "kg": 54,
+      "left": {
+        "bar": 3.59,
+        "concrete": 5.13
+      }
+    },
+    {
+      "id": "col-11",
+      "bars": {
+        "n": 4,
+        "d_mm": 16
+      },
+      "step_mm": 200,
+      "dense_mm": 150,
+      "cover_mm": 25,
+      "used": 0.586,
+      "shear": 0.162,
+      "acting": {
+        "at_mm": 3200,
+        "combination": "cmb-8",
+        "kn": 30.7,
+        "x_knm": 7.1,
+        "y_knm": 22.1
+      },
+      "grown": 1.04,
+      "slender": 45,
+      "pct": 0.89,
+      "kg": 67.5,
+      "left": {
+        "bar": 1.27,
+        "concrete": 2.31
+      }
+    },
+    {
+      "id": "col-12",
+      "bars": {
+        "n": 4,
+        "d_mm": 20
+      },
+      "step_mm": 300,
+      "dense_mm": 200,
+      "cover_mm": 25,
+      "used": 0.584,
+      "shear": 0.304,
+      "acting": {
+        "at_mm": 3200,
+        "combination": "cmb-8",
+        "kn": 41.6,
+        "x_knm": 3.3,
+        "y_knm": 32.8
+      },
+      "grown": 1.06,
+      "slender": 43,
+      "pct": 1.4,
+      "kg": 123.5,
+      "left": {
+        "bar": 1.26,
+        "concrete": 2.34
+      }
+    },
+    {
+      "id": "col-13",
+      "bars": {
+        "n": 4,
+        "d_mm": 12
+      },
+      "step_mm": 150,
+      "dense_mm": 100,
+      "cover_mm": 25,
+      "used": 0.313,
+      "shear": 0.072,
+      "acting": {
+        "at_mm": 0,
+        "combination": "cmb-8",
+        "kn": 53.7,
+        "x_knm": 6.7,
+        "y_knm": 10
+      },
+      "grown": 1.03,
+      "slender": 45,
+      "pct": 0.5,
+      "kg": 54,
+      "left": {
+        "bar": 2.87,
+        "concrete": 3.72
+      }
+    }
+  ],
+  "lines": [
+    {
+      "along_x": false,
+      "length_mm": 11100,
+      "top_d_mm": 12,
+      "bottom_d_mm": 12,
+      "over_mm": 50,
+      "under_mm": 25,
+      "beside_mm": 25,
+      "row_mm": 55,
+      "spans": [
+        {
+          "id": "bem-11",
+          "more": null,
+          "bottom": {
+            "used": 0.454,
+            "crack": 0,
+            "knm": 16.2,
+            "at_mm": 2400,
+            "combination": "cmb-8"
+          },
+          "top": [
+            {
+              "used": 0.583,
+              "crack": 0,
+              "knm": 19.3,
+              "at_mm": 150,
+              "combination": "cmb-8"
+            },
+            {
+              "used": 0.583,
+              "crack": 0.219,
+              "knm": 28,
+              "at_mm": 4650,
+              "combination": "cmb-6"
+            }
+          ],
+          "ties": {
+            "n": 24,
+            "near_mm": 200,
+            "zone_mm": 0,
+            "between_mm": 200,
+            "used": 0.248
+          },
+          "hung": [],
+          "bends_at": 1.87,
+          "left": {
+            "bottom": 2.08,
+            "top": 2.37,
+            "trodden": 2.54,
+            "ties": 3.58,
+            "concrete": 2.58
+          }
+        },
+        {
+          "id": "bem-12",
+          "more": null,
+          "bottom": {
+            "used": 0.888,
+            "crack": 0.44,
+            "knm": 31.3,
+            "at_mm": 3100,
+            "combination": "cmb-6"
+          },
+          "top": [
+            {
+              "used": 0.902,
+              "crack": 0.62,
+              "knm": 42.8,
+              "at_mm": 150,
+              "combination": "cmb-6"
+            },
+            {
+              "used": 0.981,
+              "crack": 0.465,
+              "knm": 31.3,
+              "at_mm": 5850,
+              "combination": "cmb-8"
+            }
+          ],
+          "ties": {
+            "n": 30,
+            "near_mm": 200,
+            "zone_mm": 0,
+            "between_mm": 200,
+            "used": 0.344
+          },
+          "hung": [],
+          "bends_at": 1.09,
+          "left": {
+            "bottom": 1.22,
+            "top": 1.38,
+            "trodden": 1.48,
+            "ties": 2.6,
+            "concrete": 1.5
+          }
+        }
+      ],
+      "supports": [
+        {
+          "more": null,
+          "reach_mm": 0
+        },
+        {
+          "more": {
+            "n": 1,
+            "d_mm": 12,
+            "second": 0
+          },
+          "reach_mm": 800
+        },
+        {
+          "more": null,
+          "reach_mm": 0
+        }
+      ],
+      "kg": 78.4
+    },
+    {
+      "along_x": false,
+      "length_mm": 11100,
+      "top_d_mm": 12,
+      "bottom_d_mm": 12,
+      "over_mm": 50,
+      "under_mm": 25,
+      "beside_mm": 25,
+      "row_mm": 55,
+      "spans": [
+        {
+          "id": "bem-13",
+          "more": null,
+          "bottom": {
+            "used": 0.828,
+            "crack": 0.337,
+            "knm": 29.5,
+            "at_mm": 2100,
+            "combination": "cmb-8"
+          },
+          "top": [
+            {
+              "used": 0.904,
+              "crack": 0.358,
+              "knm": 29.4,
+              "at_mm": 150,
+              "combination": "cmb-8"
+            },
+            {
+              "used": 0.686,
+              "crack": 0.497,
+              "knm": 51.2,
+              "at_mm": 4650,
+              "combination": "cmb-6"
+            }
+          ],
+          "ties": {
+            "n": 24,
+            "near_mm": 200,
+            "zone_mm": 0,
+            "between_mm": 200,
+            "used": 0.486
+          },
+          "hung": [],
+          "bends_at": 1.25,
+          "left": {
+            "bottom": 1.44,
+            "top": 1.34,
+            "trodden": 1.68,
+            "ties": 1.83,
+            "concrete": 1.72
+          }
+        },
+        {
+          "id": "bem-14",
+          "more": {
+            "n": 1,
+            "d_mm": 12,
+            "second": 0
+          },
+          "bottom": {
+            "used": 0.862,
+            "crack": 0.559,
+            "knm": 44.3,
+            "at_mm": 3100,
+            "combination": "cmb-6"
+          },
+          "top": [
+            {
+              "used": 0.884,
+              "crack": 0.731,
+              "knm": 65.5,
+              "at_mm": 150,
+              "combination": "cmb-6"
+            },
+            {
+              "used": 0.816,
+              "crack": 0.563,
+              "knm": 48.5,
+              "at_mm": 5850,
+              "combination": "cmb-8"
+            }
+          ],
+          "ties": {
+            "n": 30,
+            "near_mm": 200,
+            "zone_mm": 0,
+            "between_mm": 200,
+            "used": 0.605
+          },
+          "hung": [
+            {
+              "id": "bem-7",
+              "at_mm": 2400,
+              "kn": 4.2,
+              "n": 2
+            }
+          ],
+          "bends_at": 1.16,
+          "left": {
+            "bottom": 1.41,
+            "top": 1.33,
+            "trodden": 1.55,
+            "ties": 1.46,
+            "concrete": 1.58
+          }
+        }
+      ],
+      "supports": [
+        {
+          "more": null,
+          "reach_mm": 0
+        },
+        {
+          "more": {
+            "n": 1,
+            "d_mm": 20,
+            "second": 0
+          },
+          "reach_mm": 1300
+        },
+        {
+          "more": {
+            "n": 1,
+            "d_mm": 16,
+            "second": 0
+          },
+          "reach_mm": 800
+        }
+      ],
+      "kg": 93
+    },
+    {
+      "along_x": false,
+      "length_mm": 11100,
+      "top_d_mm": 12,
+      "bottom_d_mm": 12,
+      "over_mm": 50,
+      "under_mm": 25,
+      "beside_mm": 25,
+      "row_mm": 55,
+      "spans": [
+        {
+          "id": "bem-15",
+          "more": null,
+          "bottom": {
+            "used": 0.84,
+            "crack": 0.49,
+            "knm": 23.6,
+            "at_mm": 2400,
+            "combination": "cmb-8"
+          },
+          "top": [
+            {
+              "used": 0.81,
+              "crack": 0.551,
+              "knm": 29.6,
+              "at_mm": 150,
+              "combination": "cmb-8"
+            },
+            {
+              "used": 0.876,
+              "crack": 0.631,
+              "knm": 31.9,
+              "at_mm": 4650,
+              "combination": "cmb-6"
+            }
+          ],
+          "ties": {
+            "n": 31,
+            "near_mm": 150,
+            "zone_mm": 0,
+            "between_mm": 150,
+            "used": 0.565
+          },
+          "hung": [],
+          "bends_at": 1.16,
+          "left": {
+            "bottom": 1.35,
+            "top": 1.49,
+            "trodden": 1.55,
+            "ties": 2.05,
+            "concrete": 1.58
+          }
+        },
+        {
+          "id": "bem-16",
+          "more": null,
+          "bottom": {
+            "used": 0.118,
+            "crack": 0,
+            "knm": 3.4,
+            "at_mm": 1500,
+            "combination": "cmb-8"
+          },
+          "top": [
+            {
+              "used": 0.37,
+              "crack": 0,
+              "knm": 13.4,
+              "at_mm": 150,
+              "combination": "cmb-6"
+            },
+            {
+              "used": 0.171,
+              "crack": 0,
+              "knm": 4.4,
+              "at_mm": 2250,
+              "combination": "cmb-8"
+            }
+          ],
+          "ties": {
+            "n": 12,
+            "near_mm": 200,
+            "zone_mm": 0,
+            "between_mm": 200,
+            "used": 0.202
+          },
+          "hung": [],
+          "bends_at": 4.67,
+          "left": {
+            "bottom": 5.38,
+            "top": 6.02,
+            "trodden": 6.37,
+            "ties": 4.41,
+            "concrete": 6.45
+          }
+        },
+        {
+          "id": "bem-17",
+          "more": null,
+          "bottom": {
+            "used": 0.142,
+            "crack": 0,
+            "knm": 4.1,
+            "at_mm": 1540,
+            "combination": "cmb-6"
+          },
+          "top": [
+            {
+              "used": 0.133,
+              "crack": 0,
+              "knm": 3.5,
+              "at_mm": 150,
+              "combination": "cmb-6"
+            },
+            {
+              "used": 0.321,
+              "crack": 0,
+              "knm": 8.1,
+              "at_mm": 3450,
+              "combination": "cmb-8"
+            }
+          ],
+          "ties": {
+            "n": 18,
+            "near_mm": 200,
+            "zone_mm": 0,
+            "between_mm": 200,
+            "used": 0.12
+          },
+          "hung": [],
+          "bends_at": 5.19,
+          "left": {
+            "bottom": 5.9,
+            "top": 6.75,
+            "trodden": 7.26,
+            "ties": 7.57,
+            "concrete": 7.3
+          }
+        }
+      ],
+      "supports": [
+        {
+          "more": {
+            "n": 1,
+            "d_mm": 12,
+            "second": 0
+          },
+          "reach_mm": 500
+        },
+        {
+          "more": {
+            "n": 1,
+            "d_mm": 12,
+            "second": 0
+          },
+          "reach_mm": 500
+        },
+        {
+          "more": null,
+          "reach_mm": 0
+        },
+        {
+          "more": null,
+          "reach_mm": 0
+        }
+      ],
+      "kg": 77.1
+    },
+    {
+      "along_x": false,
+      "length_mm": 7500,
+      "top_d_mm": 12,
+      "bottom_d_mm": 12,
+      "over_mm": 50,
+      "under_mm": 25,
+      "beside_mm": 25,
+      "row_mm": 55,
+      "spans": [
+        {
+          "id": "bem-18",
+          "more": null,
+          "bottom": {
+            "used": 0.583,
+            "crack": 0.187,
+            "knm": 16.4,
+            "at_mm": 2400,
+            "combination": "cmb-6"
+          },
+          "top": [
+            {
+              "used": 0.856,
+              "crack": 0.468,
+              "knm": 21.6,
+              "at_mm": 150,
+              "combination": "cmb-8"
+            },
+            {
+              "used": 0.761,
+              "crack": 0.321,
+              "knm": 19,
+              "at_mm": 4650,
+              "combination": "cmb-6"
+            }
+          ],
+          "ties": {
+            "n": 24,
+            "near_mm": 200,
+            "zone_mm": 0,
+            "between_mm": 200,
+            "used": 0.346
+          },
+          "hung": [],
+          "bends_at": 1.4,
+          "left": {
+            "bottom": 1.56,
+            "top": 1.79,
+            "trodden": 1.92,
+            "ties": 2.57,
+            "concrete": 1.94
+          }
+        },
+        {
+          "id": "bem-19",
+          "more": null,
+          "bottom": {
+            "used": 0.066,
+            "crack": 0,
+            "knm": 1.8,
+            "at_mm": 1200,
+            "combination": "cmb-6"
+          },
+          "top": [
+            {
+              "used": 0.193,
+              "crack": 0,
+              "knm": 4.7,
+              "at_mm": 150,
+              "combination": "cmb-6"
+            },
+            {
+              "used": 0.22,
+              "crack": 0,
+              "knm": 5.3,
+              "at_mm": 2250,
+              "combination": "cmb-8"
+            }
+          ],
+          "ties": {
+            "n": 12,
+            "near_mm": 200,
+            "zone_mm": 0,
+            "between_mm": 200,
+            "used": 0.126
+          },
+          "hung": [],
+          "bends_at": 7.54,
+          "left": {
+            "bottom": 8.55,
+            "top": 9.78,
+            "trodden": 10,
+            "ties": 7.06,
+            "concrete": 10
+          }
+        }
+      ],
+      "supports": [
+        {
+          "more": null,
+          "reach_mm": 0
+        },
+        {
+          "more": null,
+          "reach_mm": 0
+        },
+        {
+          "more": null,
+          "reach_mm": 0
+        }
+      ],
+      "kg": 48
+    },
+    {
+      "along_x": true,
+      "length_mm": 11100,
+      "top_d_mm": 12,
+      "bottom_d_mm": 12,
+      "over_mm": 25,
+      "under_mm": 50,
+      "beside_mm": 25,
+      "row_mm": 55,
+      "spans": [
+        {
+          "id": "bem-1",
+          "more": null,
+          "bottom": {
+            "used": 0.363,
+            "crack": 0,
+            "knm": 6.2,
+            "at_mm": 1800,
+            "combination": "cmb-6"
+          },
+          "top": [
+            {
+              "used": 0.571,
+              "crack": 0.297,
+              "knm": 11.6,
+              "at_mm": 150,
+              "combination": "cmb-8"
+            },
+            {
+              "used": 0.27,
+              "crack": 0,
+              "knm": 5.4,
+              "at_mm": 3450,
+              "combination": "cmb-6"
+            }
+          ],
+          "ties": {
+            "n": 29,
+            "near_mm": 100,
+            "zone_mm": 900,
+            "between_mm": 150,
+            "used": 0.226
+          },
+          "hung": [],
+          "bends_at": 2.45,
+          "left": {
+            "bottom": 2.86,
+            "top": 3.21,
+            "trodden": 3.37,
+            "ties": 4.96,
+            "concrete": 3.4
+          }
+        },
+        {
+          "id": "bem-2",
+          "more": null,
+          "bottom": {
+            "used": 0.313,
+            "crack": 0,
+            "knm": 5.3,
+            "at_mm": 1700,
+            "combination": "cmb-8"
+          },
+          "top": [
+            {
+              "used": 0.369,
+              "crack": 0,
+              "knm": 7.5,
+              "at_mm": 150,
+              "combination": "cmb-8"
+            },
+            {
+              "used": 0.353,
+              "crack": 0,
+              "knm": 7.1,
+              "at_mm": 3450,
+              "combination": "cmb-6"
+            }
+          ],
+          "ties": {
+            "n": 23,
+            "near_mm": 150,
+            "zone_mm": 0,
+            "between_mm": 150,
+            "used": 0.152
+          },
+          "hung": [],
+          "bends_at": 2.85,
+          "left": {
+            "bottom": 3.34,
+            "top": 3.75,
+            "trodden": 3.93,
+            "ties": 7.85,
+            "concrete": 3.96
+          }
+        },
+        {
+          "id": "bem-3",
+          "more": null,
+          "bottom": {
+            "used": 0.382,
+            "crack": 0,
+            "knm": 6.5,
+            "at_mm": 1800,
+            "combination": "cmb-6"
+          },
+          "top": [
+            {
+              "used": 0.296,
+              "crack": 0,
+              "knm": 5.9,
+              "at_mm": 150,
+              "combination": "cmb-6"
+            },
+            {
+              "used": 0.585,
+              "crack": 0.318,
+              "knm": 11.8,
+              "at_mm": 3450,
+              "combination": "cmb-8"
+            }
+          ],
+          "ties": {
+            "n": 29,
+            "near_mm": 100,
+            "zone_mm": 900,
+            "between_mm": 150,
+            "used": 0.232
+          },
+          "hung": [],
+          "bends_at": 2.34,
+          "left": {
+            "bottom": 2.74,
+            "top": 3.07,
+            "trodden": 3.22,
+            "ties": 4.83,
+            "concrete": 3.25
+          }
+        }
+      ],
+      "supports": [
+        {
+          "more": null,
+          "reach_mm": 0
+        },
+        {
+          "more": null,
+          "reach_mm": 0
+        },
+        {
+          "more": null,
+          "reach_mm": 0
+        },
+        {
+          "more": null,
+          "reach_mm": 0
+        }
+      ],
+      "kg": 77.8
+    },
+    {
+      "along_x": true,
+      "length_mm": 11100,
+      "top_d_mm": 12,
+      "bottom_d_mm": 12,
+      "over_mm": 25,
+      "under_mm": 50,
+      "beside_mm": 25,
+      "row_mm": 55,
+      "spans": [
+        {
+          "id": "bem-4",
+          "more": null,
+          "bottom": {
+            "used": 0.6,
+            "crack": 0.229,
+            "knm": 10.3,
+            "at_mm": 1800,
+            "combination": "cmb-6"
+          },
+          "top": [
+            {
+              "used": 0.835,
+              "crack": 0.627,
+              "knm": 17,
+              "at_mm": 150,
+              "combination": "cmb-8"
+            },
+            {
+              "used": 0.575,
+              "crack": 0.27,
+              "knm": 11.6,
+              "at_mm": 3450,
+              "combination": "cmb-6"
+            }
+          ],
+          "ties": {
+            "n": 29,
+            "near_mm": 100,
+            "zone_mm": 900,
+            "between_mm": 150,
+            "used": 0.491
+          },
+          "hung": [],
+          "bends_at": 1.46,
+          "left": {
+            "bottom": 1.69,
+            "top": 1.9,
+            "trodden": 1.99,
+            "ties": 2.26,
+            "concrete": 2.01
+          }
+        },
+        {
+          "id": "bem-5",
+          "more": null,
+          "bottom": {
+            "used": 0.421,
+            "crack": 0,
+            "knm": 7.2,
+            "at_mm": 1700,
+            "combination": "cmb-8"
+          },
+          "top": [
+            {
+              "used": 0.549,
+              "crack": 0.249,
+              "knm": 11.1,
+              "at_mm": 150,
+              "combination": "cmb-6"
+            },
+            {
+              "used": 0.551,
+              "crack": 0.253,
+              "knm": 11.1,
+              "at_mm": 3450,
+              "combination": "cmb-8"
+            }
+          ],
+          "ties": {
+            "n": 29,
+            "near_mm": 100,
+            "zone_mm": 900,
+            "between_mm": 150,
+            "used": 0.245
+          },
+          "hung": [],
+          "bends_at": 1.96,
+          "left": {
+            "bottom": 2.27,
+            "top": 2.55,
+            "trodden": 2.68,
+            "ties": 4.59,
+            "concrete": 2.7
+          }
+        },
+        {
+          "id": "bem-6",
+          "more": null,
+          "bottom": {
+            "used": 0.497,
+            "crack": 0.103,
+            "knm": 8.5,
+            "at_mm": 1800,
+            "combination": "cmb-6"
+          },
+          "top": [
+            {
+              "used": 0.566,
+              "crack": 0.272,
+              "knm": 11.4,
+              "at_mm": 150,
+              "combination": "cmb-6"
+            },
+            {
+              "used": 0.625,
+              "crack": 0.341,
+              "knm": 12.7,
+              "at_mm": 3450,
+              "combination": "cmb-8"
+            }
+          ],
+          "ties": {
+            "n": 29,
+            "near_mm": 100,
+            "zone_mm": 900,
+            "between_mm": 150,
+            "used": 0.387
+          },
+          "hung": [],
+          "bends_at": 1.75,
+          "left": {
+            "bottom": 2.03,
+            "top": 2.28,
+            "trodden": 2.39,
+            "ties": 2.88,
+            "concrete": 2.41
+          }
+        }
+      ],
+      "supports": [
+        {
+          "more": null,
+          "reach_mm": 0
+        },
+        {
+          "more": null,
+          "reach_mm": 0
+        },
+        {
+          "more": null,
+          "reach_mm": 0
+        },
+        {
+          "more": null,
+          "reach_mm": 0
+        }
+      ],
+      "kg": 80.6
+    },
+    {
+      "along_x": true,
+      "length_mm": 7450,
+      "top_d_mm": 12,
+      "bottom_d_mm": 12,
+      "over_mm": 25,
+      "under_mm": 50,
+      "beside_mm": 25,
+      "row_mm": 55,
+      "spans": [
+        {
+          "id": "bem-7",
+          "more": null,
+          "bottom": {
+            "used": 0.465,
+            "crack": 0.071,
+            "knm": 8.1,
+            "at_mm": 1700,
+            "combination": "cmb-8"
+          },
+          "top": [
+            {
+              "used": 0.128,
+              "crack": 0,
+              "knm": 2.4,
+              "at_mm": 100,
+              "combination": "cmb-6"
+            },
+            {
+              "used": 0.774,
+              "crack": 0.513,
+              "knm": 15.8,
+              "at_mm": 3450,
+              "combination": "cmb-6"
+            }
+          ],
+          "ties": {
+            "n": 30,
+            "near_mm": 100,
+            "zone_mm": 900,
+            "between_mm": 150,
+            "used": 0.245
+          },
+          "hung": [],
+          "bends_at": 2.09,
+          "left": {
+            "bottom": 2.39,
+            "top": 2.69,
+            "trodden": 2.84,
+            "ties": 4.61,
+            "concrete": 2.85
+          }
+        },
+        {
+          "id": "bem-8",
+          "more": null,
+          "bottom": {
+            "used": 0.294,
+            "crack": 0,
+            "knm": 5,
+            "at_mm": 1800,
+            "combination": "cmb-6"
+          },
+          "top": [
+            {
+              "used": 0.454,
+              "crack": 0.136,
+              "knm": 9.1,
+              "at_mm": 150,
+              "combination": "cmb-8"
+            },
+            {
+              "used": 0.377,
+              "crack": 0,
+              "knm": 7.7,
+              "at_mm": 3450,
+              "combination": "cmb-8"
+            }
+          ],
+          "ties": {
+            "n": 23,
+            "near_mm": 150,
+            "zone_mm": 0,
+            "between_mm": 150,
+            "used": 0.216
+          },
+          "hung": [],
+          "bends_at": 2.67,
+          "left": {
+            "bottom": 3.15,
+            "top": 3.54,
+            "trodden": 3.71,
+            "ties": 5.49,
+            "concrete": 3.74
+          }
+        }
+      ],
+      "supports": [
+        {
+          "more": null,
+          "reach_mm": 0
+        },
+        {
+          "more": null,
+          "reach_mm": 0
+        },
+        {
+          "more": null,
+          "reach_mm": 0
+        }
+      ],
+      "kg": 51.8
+    },
+    {
+      "along_x": true,
+      "length_mm": 7500,
+      "top_d_mm": 12,
+      "bottom_d_mm": 12,
+      "over_mm": 25,
+      "under_mm": 50,
+      "beside_mm": 25,
+      "row_mm": 55,
+      "spans": [
+        {
+          "id": "bem-9",
+          "more": null,
+          "bottom": {
+            "used": 0.396,
+            "crack": 0,
+            "knm": 6.9,
+            "at_mm": 1800,
+            "combination": "cmb-6"
+          },
+          "top": [
+            {
+              "used": 0.478,
+              "crack": 0.17,
+              "knm": 9.8,
+              "at_mm": 150,
+              "combination": "cmb-6"
+            },
+            {
+              "used": 0.366,
+              "crack": 0,
+              "knm": 7.4,
+              "at_mm": 3450,
+              "combination": "cmb-6"
+            }
+          ],
+          "ties": {
+            "n": 29,
+            "near_mm": 100,
+            "zone_mm": 900,
+            "between_mm": 150,
+            "used": 0.212
+          },
+          "hung": [],
+          "bends_at": 2.33,
+          "left": {
+            "bottom": 2.71,
+            "top": 3.05,
+            "trodden": 3.2,
+            "ties": 5.31,
+            "concrete": 3.22
+          }
+        },
+        {
+          "id": "bem-10",
+          "more": null,
+          "bottom": {
+            "used": 0.222,
+            "crack": 0,
+            "knm": 3.9,
+            "at_mm": 1700,
+            "combination": "cmb-6"
+          },
+          "top": [
+            {
+              "used": 0.271,
+              "crack": 0,
+              "knm": 5.5,
+              "at_mm": 150,
+              "combination": "cmb-6"
+            },
+            {
+              "used": 0.252,
+              "crack": 0,
+              "knm": 5.1,
+              "at_mm": 3450,
+              "combination": "cmb-8"
+            }
+          ],
+          "ties": {
+            "n": 23,
+            "near_mm": 150,
+            "zone_mm": 0,
+            "between_mm": 150,
+            "used": 0.115
+          },
+          "hung": [],
+          "bends_at": 3.91,
+          "left": {
+            "bottom": 4.64,
+            "top": 5.21,
+            "trodden": 5.46,
+            "ties": 10,
+            "concrete": 5.51
+          }
+        }
+      ],
+      "supports": [
+        {
+          "more": null,
+          "reach_mm": 0
+        },
+        {
+          "more": null,
+          "reach_mm": 0
+        },
+        {
+          "more": null,
+          "reach_mm": 0
+        }
+      ],
+      "kg": 51.5
+    },
+    {
+      "along_x": false,
+      "length_mm": 11100,
+      "top_d_mm": 12,
+      "bottom_d_mm": 12,
+      "over_mm": 50,
+      "under_mm": 25,
+      "beside_mm": 25,
+      "row_mm": 55,
+      "spans": [
+        {
+          "id": "bem-29",
+          "more": null,
+          "bottom": {
+            "used": 0.052,
+            "crack": 0,
+            "knm": 2.8,
+            "at_mm": 2700,
+            "combination": "cmb-6"
+          },
+          "top": [
+            {
+              "used": 0.178,
+              "crack": 0,
+              "knm": 6.8,
+              "at_mm": 150,
+              "combination": "cmb-8"
+            },
+            {
+              "used": 0.093,
+              "crack": 0,
+              "knm": 4,
+              "at_mm": 4650,
+              "combination": "cmb-9"
+            }
+          ],
+          "ties": {
+            "n": 24,
+            "near_mm": 200,
+            "zone_mm": 0,
+            "between_mm": 200,
+            "used": 0.052
+          },
+          "hung": [],
+          "bends_at": 8.12,
+          "left": {
+            "bottom": 8.29,
+            "top": 9.57,
+            "trodden": 10,
+            "ties": 10,
+            "concrete": 10
+          }
+        },
+        {
+          "id": "bem-30",
+          "more": null,
+          "bottom": {
+            "used": 0.314,
+            "crack": 0,
+            "knm": 13.1,
+            "at_mm": 3600,
+            "combination": "cmb-9"
+          },
+          "top": [
+            {
+              "used": 0.318,
+              "crack": 0,
+              "knm": 12.4,
+              "at_mm": 150,
+              "combination": "cmb-9"
+            },
+            {
+              "used": 0.342,
+              "crack": 0,
+              "knm": 13.2,
+              "at_mm": 5850,
+              "combination": "cmb-9"
+            }
+          ],
+          "ties": {
+            "n": 30,
+            "near_mm": 200,
+            "zone_mm": 0,
+            "between_mm": 200,
+            "used": 0.16
+          },
+          "hung": [],
+          "bends_at": 2.57,
+          "left": {
+            "bottom": 2.8,
+            "top": 3.23,
+            "trodden": 3.53,
+            "ties": 5.66,
+            "concrete": 3.56
+          }
+        }
+      ],
+      "supports": [
+        {
+          "more": null,
+          "reach_mm": 0
+        },
+        {
+          "more": null,
+          "reach_mm": 0
+        },
+        {
+          "more": null,
+          "reach_mm": 0
+        }
+      ],
+      "kg": 76.7
+    },
+    {
+      "along_x": false,
+      "length_mm": 11100,
+      "top_d_mm": 12,
+      "bottom_d_mm": 12,
+      "over_mm": 50,
+      "under_mm": 25,
+      "beside_mm": 25,
+      "row_mm": 55,
+      "spans": [
+        {
+          "id": "bem-31",
+          "more": null,
+          "bottom": {
+            "used": 0.041,
+            "crack": 0,
+            "knm": 2.9,
+            "at_mm": 3000,
+            "combination": "cmb-6"
+          },
+          "top": [
+            {
+              "used": 0.241,
+              "crack": 0,
+              "knm": 9.5,
+              "at_mm": 150,
+              "combination": "cmb-8"
+            },
+            {
+              "used": 0.066,
+              "crack": 0,
+              "knm": 3.7,
+              "at_mm": 4650,
+              "combination": "cmb-9"
+            }
+          ],
+          "ties": {
+            "n": 24,
+            "near_mm": 200,
+            "zone_mm": 0,
+            "between_mm": 200,
+            "used": 0.058
+          },
+          "hung": [],
+          "bends_at": 7.01,
+          "left": {
+            "bottom": 7.3,
+            "top": 8.43,
+            "trodden": 9.2,
+            "ties": 10,
+            "concrete": 9.28
+          }
+        },
+        {
+          "id": "bem-32",
+          "more": null,
+          "bottom": {
+            "used": 0.385,
+            "crack": 0,
+            "knm": 16.3,
+            "at_mm": 3600,
+            "combination": "cmb-9"
+          },
+          "top": [
+            {
+              "used": 0.312,
+              "crack": 0,
+              "knm": 13,
+              "at_mm": 150,
+              "combination": "cmb-9"
+            },
+            {
+              "used": 0.495,
+              "crack": 0,
+              "knm": 18.9,
+              "at_mm": 5850,
+              "combination": "cmb-9"
+            }
+          ],
+          "ties": {
+            "n": 30,
+            "near_mm": 200,
+            "zone_mm": 0,
+            "between_mm": 200,
+            "used": 0.21
+          },
+          "hung": [],
+          "bends_at": 2.07,
+          "left": {
+            "bottom": 2.28,
+            "top": 2.64,
+            "trodden": 2.88,
+            "ties": 4.34,
+            "concrete": 2.91
+          }
+        }
+      ],
+      "supports": [
+        {
+          "more": null,
+          "reach_mm": 0
+        },
+        {
+          "more": null,
+          "reach_mm": 0
+        },
+        {
+          "more": null,
+          "reach_mm": 0
+        }
+      ],
+      "kg": 76.7
+    },
+    {
+      "along_x": false,
+      "length_mm": 11100,
+      "top_d_mm": 12,
+      "bottom_d_mm": 12,
+      "over_mm": 50,
+      "under_mm": 25,
+      "beside_mm": 25,
+      "row_mm": 55,
+      "spans": [
+        {
+          "id": "bem-33",
+          "more": null,
+          "bottom": {
+            "used": 0.049,
+            "crack": 0,
+            "knm": 2.4,
+            "at_mm": 3000,
+            "combination": "cmb-8"
+          },
+          "top": [
+            {
+              "used": 0.239,
+              "crack": 0,
+              "knm": 7.1,
+              "at_mm": 150,
+              "combination": "cmb-8"
+            },
+            {
+              "used": 0.025,
+              "crack": 0,
+              "knm": 1.4,
+              "at_mm": 4650,
+              "combination": "cmb-6"
+            }
+          ],
+          "ties": {
+            "n": 24,
+            "near_mm": 200,
+            "zone_mm": 0,
+            "between_mm": 200,
+            "used": 0.06
+          },
+          "hung": [],
+          "bends_at": 7.72,
+          "left": {
+            "bottom": 8.1,
+            "top": 9.27,
+            "trodden": 9.97,
+            "ties": 10,
+            "concrete": 10
+          }
+        },
+        {
+          "id": "bem-34",
+          "more": null,
+          "bottom": {
+            "used": 0.144,
+            "crack": 0,
+            "knm": 4.1,
+            "at_mm": 150,
+            "combination": "cmb-8"
+          },
+          "top": [
+            null,
+            {
+              "used": 0.209,
+              "crack": 0,
+              "knm": 5.5,
+              "at_mm": 2250,
+              "combination": "cmb-9"
+            }
+          ],
+          "ties": {
+            "n": 12,
+            "near_mm": 200,
+            "zone_mm": 0,
+            "between_mm": 200,
+            "used": 0.065
+          },
+          "hung": [],
+          "bends_at": 7.48,
+          "left": {
+            "bottom": 8.7,
+            "top": 9.95,
+            "trodden": 10,
+            "ties": 10,
+            "concrete": 10
+          }
+        },
+        {
+          "id": "bem-35",
+          "more": null,
+          "bottom": {
+            "used": 0.206,
+            "crack": 0,
+            "knm": 6.2,
+            "at_mm": 1800,
+            "combination": "cmb-9"
+          },
+          "top": [
+            {
+              "used": 0.215,
+              "crack": 0,
+              "knm": 5.8,
+              "at_mm": 150,
+              "combination": "cmb-9"
+            },
+            {
+              "used": 0.212,
+              "crack": 0,
+              "knm": 5.7,
+              "at_mm": 3450,
+              "combination": "cmb-9"
+            }
+          ],
+          "ties": {
+            "n": 18,
+            "near_mm": 200,
+            "zone_mm": 0,
+            "between_mm": 200,
+            "used": 0.137
+          },
+          "hung": [],
+          "bends_at": 4.3,
+          "left": {
+            "bottom": 4.95,
+            "top": 5.67,
+            "trodden": 6.09,
+            "ties": 6.69,
+            "concrete": 6.13
+          }
+        }
+      ],
+      "supports": [
+        {
+          "more": null,
+          "reach_mm": 0
+        },
+        {
+          "more": null,
+          "reach_mm": 0
+        },
+        {
+          "more": null,
+          "reach_mm": 0
+        },
+        {
+          "more": null,
+          "reach_mm": 0
+        }
+      ],
+      "kg": 71
+    },
+    {
+      "along_x": false,
+      "length_mm": 7500,
+      "top_d_mm": 12,
+      "bottom_d_mm": 12,
+      "over_mm": 50,
+      "under_mm": 25,
+      "beside_mm": 25,
+      "row_mm": 55,
+      "spans": [
+        {
+          "id": "bem-36",
+          "more": null,
+          "bottom": {
+            "used": 0.074,
+            "crack": 0,
+            "knm": 2.8,
+            "at_mm": 3000,
+            "combination": "cmb-8"
+          },
+          "top": [
+            {
+              "used": 0.218,
+              "crack": 0,
+              "knm": 6.3,
+              "at_mm": 150,
+              "combination": "cmb-8"
+            },
+            {
+              "used": 0.018,
+              "crack": 0,
+              "knm": 0.8,
+              "at_mm": 4650,
+              "combination": "cmb-6"
+            }
+          ],
+          "ties": {
+            "n": 24,
+            "near_mm": 200,
+            "zone_mm": 0,
+            "between_mm": 200,
+            "used": 0.06
+          },
+          "hung": [],
+          "bends_at": 8.07,
+          "left": {
+            "bottom": 8.41,
+            "top": 9.63,
+            "trodden": 10,
+            "ties": 10,
+            "concrete": 10
+          }
+        },
+        {
+          "id": "bem-37",
+          "more": null,
+          "bottom": {
+            "used": 0.139,
+            "crack": 0,
+            "knm": 3.9,
+            "at_mm": 150,
+            "combination": "cmb-8"
+          },
+          "top": [
+            null,
+            {
+              "used": 0.142,
+              "crack": 0,
+              "knm": 3.8,
+              "at_mm": 2250,
+              "combination": "cmb-8"
+            }
+          ],
+          "ties": {
+            "n": 12,
+            "near_mm": 200,
+            "zone_mm": 0,
+            "between_mm": 200,
+            "used": 0.057
+          },
+          "hung": [],
+          "bends_at": 8.85,
+          "left": {
+            "bottom": 10,
+            "top": 10,
+            "trodden": 10,
+            "ties": 10,
+            "concrete": 10
+          }
+        }
+      ],
+      "supports": [
+        {
+          "more": null,
+          "reach_mm": 0
+        },
+        {
+          "more": null,
+          "reach_mm": 0
+        },
+        {
+          "more": null,
+          "reach_mm": 0
+        }
+      ],
+      "kg": 48
+    },
+    {
+      "along_x": true,
+      "length_mm": 11100,
+      "top_d_mm": 12,
+      "bottom_d_mm": 12,
+      "over_mm": 25,
+      "under_mm": 50,
+      "beside_mm": 25,
+      "row_mm": 55,
+      "spans": [
+        {
+          "id": "bem-20",
+          "more": null,
+          "bottom": {
+            "used": 0.226,
+            "crack": 0,
+            "knm": 4.4,
+            "at_mm": 2100,
+            "combination": "cmb-9"
+          },
+          "top": [
+            {
+              "used": 0.357,
+              "crack": 0,
+              "knm": 7.6,
+              "at_mm": 150,
+              "combination": "cmb-9"
+            },
+            {
+              "used": 0.186,
+              "crack": 0,
+              "knm": 4.1,
+              "at_mm": 3450,
+              "combination": "cmb-9"
+            }
+          ],
+          "ties": {
+            "n": 23,
+            "near_mm": 150,
+            "zone_mm": 0,
+            "between_mm": 150,
+            "used": 0.154
+          },
+          "hung": [],
+          "bends_at": 3.52,
+          "left": {
+            "bottom": 4.23,
+            "top": 4.75,
+            "trodden": 4.98,
+            "ties": 7.81,
+            "concrete": 5.02
+          }
+        },
+        {
+          "id": "bem-21",
+          "more": null,
+          "bottom": {
+            "used": 0.204,
+            "crack": 0,
+            "knm": 4.1,
+            "at_mm": 1800,
+            "combination": "cmb-9"
+          },
+          "top": [
+            {
+              "used": 0.266,
+              "crack": 0,
+              "knm": 5.8,
+              "at_mm": 150,
+              "combination": "cmb-9"
+            },
+            {
+              "used": 0.285,
+              "crack": 0,
+              "knm": 6.2,
+              "at_mm": 3450,
+              "combination": "cmb-9"
+            }
+          ],
+          "ties": {
+            "n": 23,
+            "near_mm": 150,
+            "zone_mm": 0,
+            "between_mm": 150,
+            "used": 0.142
+          },
+          "hung": [],
+          "bends_at": 3.56,
+          "left": {
+            "bottom": 4.28,
+            "top": 4.81,
+            "trodden": 5.04,
+            "ties": 8.53,
+            "concrete": 5.09
+          }
+        },
+        {
+          "id": "bem-22",
+          "more": null,
+          "bottom": {
+            "used": 0.316,
+            "crack": 0,
+            "knm": 6,
+            "at_mm": 1800,
+            "combination": "cmb-9"
+          },
+          "top": [
+            {
+              "used": 0.278,
+              "crack": 0,
+              "knm": 6.1,
+              "at_mm": 150,
+              "combination": "cmb-9"
+            },
+            {
+              "used": 0.427,
+              "crack": 0.091,
+              "knm": 9.1,
+              "at_mm": 3450,
+              "combination": "cmb-9"
+            }
+          ],
+          "ties": {
+            "n": 23,
+            "near_mm": 150,
+            "zone_mm": 0,
+            "between_mm": 150,
+            "used": 0.2
+          },
+          "hung": [],
+          "bends_at": 2.65,
+          "left": {
+            "bottom": 3.23,
+            "top": 3.62,
+            "trodden": 3.8,
+            "ties": 6.07,
+            "concrete": 3.83
+          }
+        }
+      ],
+      "supports": [
+        {
+          "more": null,
+          "reach_mm": 0
+        },
+        {
+          "more": null,
+          "reach_mm": 0
+        },
+        {
+          "more": null,
+          "reach_mm": 0
+        },
+        {
+          "more": null,
+          "reach_mm": 0
+        }
+      ],
+      "kg": 72.2
+    },
+    {
+      "along_x": true,
+      "length_mm": 11100,
+      "top_d_mm": 12,
+      "bottom_d_mm": 12,
+      "over_mm": 25,
+      "under_mm": 50,
+      "beside_mm": 25,
+      "row_mm": 55,
+      "spans": [
+        {
+          "id": "bem-23",
+          "more": null,
+          "bottom": {
+            "used": 0.182,
+            "crack": 0,
+            "knm": 2.3,
+            "at_mm": 3300,
+            "combination": "cmb-8"
+          },
+          "top": [
+            {
+              "used": 0.296,
+              "crack": 0,
+              "knm": 5.2,
+              "at_mm": 150,
+              "combination": "cmb-8"
+            },
+            null
+          ],
+          "ties": {
+            "n": 23,
+            "near_mm": 150,
+            "zone_mm": 0,
+            "between_mm": 150,
+            "used": 0.06
+          },
+          "hung": [],
+          "bends_at": 7.38,
+          "left": {
+            "bottom": 8.5,
+            "top": 9.55,
+            "trodden": 10,
+            "ties": 10,
+            "concrete": 10
+          }
+        },
+        {
+          "id": "bem-24",
+          "more": null,
+          "bottom": {
+            "used": 0.128,
+            "crack": 0,
+            "knm": 1.2,
+            "at_mm": 1500,
+            "combination": "cmb-8"
+          },
+          "top": [
+            {
+              "used": 0.084,
+              "crack": 0,
+              "knm": 0.8,
+              "at_mm": 150,
+              "combination": "cmb-6"
+            },
+            {
+              "used": 0.154,
+              "crack": 0,
+              "knm": 2.3,
+              "at_mm": 3450,
+              "combination": "cmb-8"
+            }
+          ],
+          "ties": {
+            "n": 23,
+            "near_mm": 150,
+            "zone_mm": 0,
+            "between_mm": 150,
+            "used": 0.041
+          },
+          "hung": [],
+          "bends_at": 10,
+          "left": {
+            "bottom": 10,
+            "top": 10,
+            "trodden": 10,
+            "ties": 10,
+            "concrete": 10
+          }
+        },
+        {
+          "id": "bem-25",
+          "more": null,
+          "bottom": {
+            "used": 0.101,
+            "crack": 0,
+            "knm": 1.4,
+            "at_mm": 900,
+            "combination": "cmb-8"
+          },
+          "top": [
+            {
+              "used": 0.038,
+              "crack": 0,
+              "knm": 0.1,
+              "at_mm": 150,
+              "combination": "cmb-6"
+            },
+            {
+              "used": 0.19,
+              "crack": 0,
+              "knm": 3.5,
+              "at_mm": 3450,
+              "combination": "cmb-8"
+            }
+          ],
+          "ties": {
+            "n": 23,
+            "near_mm": 150,
+            "zone_mm": 0,
+            "between_mm": 150,
+            "used": 0.048
+          },
+          "hung": [],
+          "bends_at": 10,
+          "left": {
+            "bottom": 10,
+            "top": 10,
+            "trodden": 10,
+            "ties": 10,
+            "concrete": 10
+          }
+        }
+      ],
+      "supports": [
+        {
+          "more": null,
+          "reach_mm": 0
+        },
+        {
+          "more": null,
+          "reach_mm": 0
+        },
+        {
+          "more": null,
+          "reach_mm": 0
+        },
+        {
+          "more": null,
+          "reach_mm": 0
+        }
+      ],
+      "kg": 72.2
+    },
+    {
+      "along_x": true,
+      "length_mm": 3900,
+      "top_d_mm": 12,
+      "bottom_d_mm": 12,
+      "over_mm": 25,
+      "under_mm": 50,
+      "beside_mm": 25,
+      "row_mm": 55,
+      "spans": [
+        {
+          "id": "bem-26",
+          "more": null,
+          "bottom": {
+            "used": 0.256,
+            "crack": 0,
+            "knm": 4.6,
+            "at_mm": 1800,
+            "combination": "cmb-9"
+          },
+          "top": [
+            {
+              "used": 0.189,
+              "crack": 0,
+              "knm": 4,
+              "at_mm": 150,
+              "combination": "cmb-9"
+            },
+            {
+              "used": 0.257,
+              "crack": 0,
+              "knm": 5.4,
+              "at_mm": 3450,
+              "combination": "cmb-9"
+            }
+          ],
+          "ties": {
+            "n": 23,
+            "near_mm": 150,
+            "zone_mm": 0,
+            "between_mm": 150,
+            "used": 0.134
+          },
+          "hung": [],
+          "bends_at": 3.87,
+          "left": {
+            "bottom": 4.65,
+            "top": 5.22,
+            "trodden": 5.47,
+            "ties": 9,
+            "concrete": 5.52
+          }
+        }
+      ],
+      "supports": [
+        {
+          "more": null,
+          "reach_mm": 0
+        },
+        {
+          "more": null,
+          "reach_mm": 0
+        }
+      ],
+      "kg": 25.3
+    },
+    {
+      "along_x": true,
+      "length_mm": 7500,
+      "top_d_mm": 12,
+      "bottom_d_mm": 12,
+      "over_mm": 25,
+      "under_mm": 50,
+      "beside_mm": 25,
+      "row_mm": 55,
+      "spans": [
+        {
+          "id": "bem-27",
+          "more": null,
+          "bottom": {
+            "used": 0.044,
+            "crack": 0,
+            "knm": 1,
+            "at_mm": 2400,
+            "combination": "cmb-8"
+          },
+          "top": [
+            {
+              "used": 0.128,
+              "crack": 0,
+              "knm": 2.8,
+              "at_mm": 150,
+              "combination": "cmb-8"
+            },
+            {
+              "used": 0.024,
+              "crack": 0,
+              "knm": 0.6,
+              "at_mm": 3450,
+              "combination": "cmb-6"
+            }
+          ],
+          "ties": {
+            "n": 23,
+            "near_mm": 150,
+            "zone_mm": 0,
+            "between_mm": 150,
+            "used": 0.041
+          },
+          "hung": [],
+          "bends_at": 10,
+          "left": {
+            "bottom": 10,
+            "top": 10,
+            "trodden": 10,
+            "ties": 10,
+            "concrete": 10
+          }
+        },
+        {
+          "id": "bem-28",
+          "more": null,
+          "bottom": {
+            "used": 0.059,
+            "crack": 0,
+            "knm": 1.2,
+            "at_mm": 1500,
+            "combination": "cmb-6"
+          },
+          "top": [
+            {
+              "used": 0.022,
+              "crack": 0,
+              "knm": 0.5,
+              "at_mm": 150,
+              "combination": "cmb-6"
+            },
+            {
+              "used": 0.104,
+              "crack": 0,
+              "knm": 2.2,
+              "at_mm": 3450,
+              "combination": "cmb-8"
+            }
+          ],
+          "ties": {
+            "n": 23,
+            "near_mm": 150,
+            "zone_mm": 0,
+            "between_mm": 150,
+            "used": 0.04
+          },
+          "hung": [],
+          "bends_at": 10,
+          "left": {
+            "bottom": 10,
+            "top": 10,
+            "trodden": 10,
+            "ties": 10,
+            "concrete": 10
+          }
+        }
+      ],
+      "supports": [
+        {
+          "more": null,
+          "reach_mm": 0
+        },
+        {
+          "more": null,
+          "reach_mm": 0
+        },
+        {
+          "more": null,
+          "reach_mm": 0
+        }
+      ],
+      "kg": 48.7
+    },
+    {
+      "along_x": true,
+      "length_mm": 11100,
+      "top_d_mm": 12,
+      "bottom_d_mm": 12,
+      "over_mm": 25,
+      "under_mm": 50,
+      "beside_mm": 25,
+      "row_mm": 55,
+      "spans": [
+        {
+          "id": "bem-38",
+          "more": null,
+          "bottom": {
+            "used": 0.548,
+            "crack": 0.138,
+            "knm": 10.8,
+            "at_mm": 1800,
+            "combination": "cmb-9"
+          },
+          "top": [
+            {
+              "used": 0.689,
+              "crack": 0.365,
+              "knm": 15,
+              "at_mm": 150,
+              "combination": "cmb-9"
+            },
+            {
+              "used": 0.648,
+              "crack": 0.294,
+              "knm": 14.2,
+              "at_mm": 3450,
+              "combination": "cmb-9"
+            }
+          ],
+          "ties": {
+            "n": 29,
+            "near_mm": 100,
+            "zone_mm": 900,
+            "between_mm": 150,
+            "used": 0.293
+          },
+          "hung": [],
+          "bends_at": 1.42,
+          "left": {
+            "bottom": 1.75,
+            "top": 1.96,
+            "trodden": 2.06,
+            "ties": 4.01,
+            "concrete": 2.07
+          }
+        },
+        {
+          "id": "bem-39",
+          "more": null,
+          "bottom": {
+            "used": 0.517,
+            "crack": 0.117,
+            "knm": 10.4,
+            "at_mm": 1800,
+            "combination": "cmb-9"
+          },
+          "top": [
+            {
+              "used": 0.664,
+              "crack": 0.321,
+              "knm": 14.7,
+              "at_mm": 150,
+              "combination": "cmb-9"
+            },
+            {
+              "used": 0.678,
+              "crack": 0.345,
+              "knm": 15,
+              "at_mm": 3450,
+              "combination": "cmb-9"
+            }
+          ],
+          "ties": {
+            "n": 29,
+            "near_mm": 100,
+            "zone_mm": 900,
+            "between_mm": 150,
+            "used": 0.289
+          },
+          "hung": [],
+          "bends_at": 1.43,
+          "left": {
+            "bottom": 1.76,
+            "top": 1.97,
+            "trodden": 2.07,
+            "ties": 4.06,
+            "concrete": 2.09
+          }
+        },
+        {
+          "id": "bem-40",
+          "more": null,
+          "bottom": {
+            "used": 0.313,
+            "crack": 0,
+            "knm": 6.1,
+            "at_mm": 1800,
+            "combination": "cmb-9"
+          },
+          "top": [
+            {
+              "used": 0.439,
+              "crack": 0.088,
+              "knm": 9.5,
+              "at_mm": 150,
+              "combination": "cmb-9"
+            },
+            {
+              "used": 0.387,
+              "crack": 0,
+              "knm": 8.4,
+              "at_mm": 3450,
+              "combination": "cmb-9"
+            }
+          ],
+          "ties": {
+            "n": 23,
+            "near_mm": 150,
+            "zone_mm": 0,
+            "between_mm": 150,
+            "used": 0.216
+          },
+          "hung": [],
+          "bends_at": 2.38,
+          "left": {
+            "bottom": 2.9,
+            "top": 3.26,
+            "trodden": 3.42,
+            "ties": 5.7,
+            "concrete": 3.45
+          }
+        }
+      ],
+      "supports": [
+        {
+          "more": null,
+          "reach_mm": 0
+        },
+        {
+          "more": null,
+          "reach_mm": 0
+        },
+        {
+          "more": null,
+          "reach_mm": 0
+        },
+        {
+          "more": null,
+          "reach_mm": 0
+        }
+      ],
+      "kg": 77.8
+    }
+  ]
+}

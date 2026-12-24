@@ -344,10 +344,13 @@
         "protection against falls from windows above the first storey with the bottom of the opening below 900 mm (Federal Law 384, art. 30, part 5; SP 538.1325800.2024, subsection 5.5): guards, sash locks and safety glass are chosen with the window supplier"
       ],
       "results": [
-        "the analysis is linear: the stiffness of cracked concrete is taken by the shares of the norms and the reinforcement is not known yet, so the sags are an estimate"
+        "the analysis is linear: the stiffness of cracked concrete is taken by the shares of the norms and not by the bars that were chosen, so the sags are an estimate"
       ],
       "design": [
-        "the glass and frames of made-to-order windows and doors (wind, safety glazing, deflections) are designed by the supplier"
+        "the glass and frames of made-to-order windows and doors (wind, safety glazing, deflections) are designed by the supplier",
+        "the bars of slabs, pile caps, the raft, piles and flights of stairs: they are not chosen yet",
+        "the joints of beams and columns: bars are checked to pass each other; their length in the supports, their laps and hooks are not checked yet",
+        "two mistakes on the site at once in one column or beam"
       ],
       "struct": [
         "the group effect and the settlement of a pile group",
@@ -384,6 +387,9 @@
     "skipped": {
       "no-cad-view": [
         "the geometry of the IFC was not checked by the core of SikkatuCAD"
+      ],
+      "no-design": [
+        "the strength of the columns and the beams: no bars have been chosen for them yet"
       ]
     }
   },
@@ -515,5 +521,19 @@
     "no_output": "suanPan printed without end",
     "no_error": "suanPan stopped with an error: {detail}",
     "no_answer": "suanPan did not write the answer {detail}"
+  },
+  "design_check": {
+    "strength": "bending and compression take {pct} % of its strength",
+    "shear": "the shear force takes {pct} % of its strength",
+    "crack": "cracks open to {pct} % of what is allowed",
+    "most": "{pct} % of the concrete is steel",
+    "slender": "{has}, and {needs} is allowed",
+    "least": "{has} % of the section is steel, and at least {needs} % is needed",
+    "thin": "a bar {has} mm thick, and none thinner than {needs} mm is allowed",
+    "gap": "{has} mm between the bars, and at least {needs} mm is needed",
+    "far": "{has} mm between the bars, and at most {needs} mm is allowed",
+    "step": "a stirrup every {has} mm, and one every {needs} mm is needed",
+    "reach": "the top bars go {has} mm past the support, and {needs} mm is needed",
+    "joint": "its bars run into those of {other}: they must be moved {needs} mm apart"
   }
 }

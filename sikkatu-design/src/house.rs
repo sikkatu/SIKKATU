@@ -1,0 +1,788 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! The bars of a whole house (PR 5.2).
+//!
+//! A program that chooses the bars of one beam after another gives each the least steel and the
+//! house a dozen diameters. Here all of them are chosen at once: every set of a few diameters
+//! the shops have is tried, with every bar for stirrups, and the house that is the cheapest to
+//! buy and to tie is taken.
+//!
+//! Where beams of two directions meet over a column their bars must pass each other. So the
+//! cages of the beams along X stand higher than the others by the thickest bar of the house,
+//! the bars in the corners of a beam pass inside those of the columns, and each beam is
+//! reckoned with its bars where they really are.
+
+use std::collections::BTreeMap;
+
+use sikkatu_model::{ColId, FootingKind, GrdId, MaterialKind, Node, Project};
+use sikkatu_norms::NormPackage;
+
+use crate::acts::{largest, Acts, Run};
+use crate::beam::{
+    Asked, Extra, Face, Hung, Judge as Beams, Line, Options, Ready, Span, Support, Tied, Ties,
+};
+use crate::column::{Cage, Held, Judge as Columns, Post};
+use crate::kinds::fewest;
+use crate::practice::{practice, Shop, TieBar};
+
+/// Why the bars of a house are not chosen.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Refused {
+    /// The house has no columns and no beams.
+    NoFrame,
+    /// The forces are not of the loads of the project.
+    Stale,
+    /// The project names no steel, or a class the package does not have.
+    NoSteel,
+    /// A concrete the package does not have, of this material.
+    NoConcrete(String),
+    /// No bars the shops have are enough for these parts: their sections are too small.
+    TooWeak(Vec<String>),
+}
+
+/// A beam of the model or a grade beam, with what is needed of it.
+struct Beam<'a> {
+    id: &'a str,
+    along_x: bool,
+    /// Its line: the place across it and the height of its top.
+    across: i64,
+    top: i64,
+    grade: bool,
+    /// From end to end along the line.
+    ends: [i64; 2],
+    nodes: [&'a Node; 2],
+    b: f64,
+    h: f64,
+    concrete: &'a str,
+    run: &'a Run,
+}
+
+/// The house as it is reinforced.
+pub struct House<'a> {
+    pub norms: &'a dyn NormPackage,
+    pub shop: &'a Shop,
+    pub rebar: String,
+    beams: Vec<Beam<'a>>,
+    posts: Vec<(&'a ColId, Post<'a>)>,
+    /// The beams of each line, from its start.
+    lines: Vec<Vec<usize>>,
+    /// The columns by their nodes.
+    at: BTreeMap<(&'a GrdId, &'a GrdId), usize>,
+}
+
+/// The bars of the house.
+pub struct Chosen {
+    pub set: Vec<i64>,
+    pub tie: TieBar,
+    pub columns: Vec<Held>,
+    pub lines: Vec<Tied>,
+    /// What it costs, in kilograms of steel.
+    pub price: f64,
+}
+
+/// The steps spacers come in, mm.
+const SPACER: f64 = 5.0;
+
+/// How much room the thickest bar takes with its ribs, in steps the spacers come in, mm.
+fn passes(d: i64) -> f64 {
+    (d as f64 * practice().spacer_mm.ribs / SPACER).ceil() * SPACER
+}
+
+impl<'a> House<'a> {
+    pub fn new(
+        p: &'a Project,
+        acts: &'a Acts,
+        norms: &'a dyn NormPackage,
+        shop: &'a Shop,
+    ) -> Result<House<'a>, Refused> {
+        let steel = p
+            .lib
+            .materials
+            .iter()
+            .find(|m| m.kind == MaterialKind::Rebar);
+        let rebar = steel
+            .map(|m| m.norm_class.clone())
+            .ok_or(Refused::NoSteel)?;
+        norms.rebar(&rebar).ok_or(Refused::NoSteel)?;
+        let concrete = |id: &sikkatu_model::MatId| -> Result<&'a str, Refused> {
+            let m = p.lib.materials.iter().find(|m| &m.id == id);
+            let class = m
+                .map(|m| m.norm_class.as_str())
+                .filter(|c| norms.concrete(c).is_some());
+            class.ok_or_else(|| Refused::NoConcrete(id.to_string()))
+        };
+        let size = |id: &sikkatu_model::SecId| -> Option<(f64, f64)> {
+            let s = p.lib.sections.iter().find(|s| &s.id == id)?;
+            Some((s.b_mm.0 as f64, s.h_mm.0 as f64))
+        };
+        let axis = |id: &GrdId| p.grid.iter().find(|g| &g.id == id).map(|g| g.pos_mm.0);
+        let s = &p.structure;
+        let mut posts = Vec::new();
+        let mut at = BTreeMap::new();
+        for c in &s.columns {
+            let (Some(run), Some((b, h))) = (acts.of(c.id.as_str()), size(&c.section)) else {
+                return Err(Refused::Stale);
+            };
+            let sides = if c.rotation_deg == 90 { [h, b] } else { [b, h] };
+            let length = (c.top_z_mm.0 - c.bottom_z_mm.0) as f64;
+            // From the middle of the beam below to the middle of the one above.
+            let free = &run.free;
+            let storeys = (0..free.len()).map(|i| {
+                let low = if i > 0 {
+                    (free[i - 1][1] + free[i][0]) / 2.0
+                } else {
+                    0.0
+                };
+                let high = match free.get(i + 1) {
+                    Some(next) => (free[i][1] + next[0]) / 2.0,
+                    None => length,
+                };
+                high - low
+            });
+            at.insert((&c.node.x, &c.node.y), posts.len());
+            posts.push((
+                &c.id,
+                Post {
+                    storeys: storeys.collect(),
+                    run,
+                    sides,
+                    length,
+                    concrete: concrete(&c.material)?,
+                },
+            ));
+        }
+        let mut beams = Vec::new();
+        let mut add = |id: &'a str,
+                       (a, b): (&'a Node, &'a Node),
+                       top: i64,
+                       section: &sikkatu_model::SecId,
+                       material: &sikkatu_model::MatId,
+                       grade: bool|
+         -> Result<(), Refused> {
+            let along_x = a.y == b.y;
+            let place = |n: &Node| axis(if along_x { &n.x } else { &n.y });
+            let across = axis(if along_x { &a.y } else { &a.x });
+            let found = (acts.of(id), size(section), place(a), place(b), across);
+            let (Some(run), Some((w, h)), Some(u), Some(v), Some(across)) = found else {
+                return Err(Refused::Stale);
+            };
+            let (ends, nodes) = if u <= v {
+                ([u, v], [a, b])
+            } else {
+                ([v, u], [b, a])
+            };
+            beams.push(Beam {
+                id,
+                along_x,
+                across,
+                top,
+                grade,
+                ends,
+                nodes,
+                b: w,
+                h,
+                concrete: concrete(material)?,
+                run,
+            });
+            Ok(())
+        };
+        for b in &s.beams {
+            let level = p
+                .levels
+                .iter()
+                .find(|l| l.id == b.level)
+                .ok_or(Refused::Stale)?;
+            add(
+                b.id.as_str(),
+                (&b.a, &b.b),
+                b.top(level).0,
+                &b.section,
+                &b.material,
+                false,
+            )?;
+        }
+        for f in s
+            .footings
+            .iter()
+            .filter(|f| f.kind == FootingKind::GradeBeam)
+        {
+            let (Some(a), Some(b), Some(section)) = (&f.a, &f.b, &f.section) else {
+                return Err(Refused::Stale);
+            };
+            add(
+                f.id.as_str(),
+                (a, b),
+                f.top_z_mm.0,
+                section,
+                &f.material,
+                true,
+            )?;
+        }
+        if posts.is_empty() && beams.is_empty() {
+            return Err(Refused::NoFrame);
+        }
+        let mut out = House {
+            norms,
+            shop,
+            rebar,
+            beams,
+            posts,
+            lines: Vec::new(),
+            at,
+        };
+        out.lines = out.in_lines();
+        Ok(out)
+    }
+
+    /// The beams that go on in one line at one height, as wide as each other.
+    fn in_lines(&self) -> Vec<Vec<usize>> {
+        let mut order: Vec<usize> = (0..self.beams.len()).collect();
+        let key = |i: &usize| {
+            let b = &self.beams[*i];
+            (b.grade, b.top, b.along_x, b.across, b.ends[0])
+        };
+        order.sort_by_key(key);
+        let mut out: Vec<Vec<usize>> = Vec::new();
+        for i in order {
+            let b = &self.beams[i];
+            let goes_on = out.last().is_some_and(|l| {
+                let had = &self.beams[l[l.len() - 1]];
+                (had.grade, had.top, had.along_x, had.across, had.ends[1])
+                    == (b.grade, b.top, b.along_x, b.across, b.ends[0])
+                    && had.b == b.b
+            });
+            match out.last_mut().filter(|_| goes_on) {
+                Some(l) => l.push(i),
+                None => out.push(vec![i]),
+            }
+        }
+        out
+    }
+
+    fn column_at(&self, n: &Node) -> Option<usize> {
+        self.at.get(&(&n.x, &n.y)).copied()
+    }
+
+    /// The beams that end on the beam `i` between its ends, with what they bring.
+    fn hung(&self, i: usize) -> Vec<Hung> {
+        let on = &self.beams[i];
+        let mut out = Vec::new();
+        for b in &self.beams {
+            if b.grade != on.grade || b.along_x == on.along_x || b.top != on.top {
+                continue;
+            }
+            for (k, n) in b.nodes.iter().enumerate() {
+                let here =
+                    b.ends[k] == on.across && (on.ends[0] + 1..on.ends[1]).contains(&b.across);
+                if !here || self.column_at(n).is_some() {
+                    continue;
+                }
+                let place = if k == 0 {
+                    b.run.places.first()
+                } else {
+                    b.run.places.last()
+                };
+                let force = place.map_or(0.0, |p| {
+                    p.strength.iter().map(|a| largest(a.v)).fold(0.0, f64::max)
+                });
+                out.push(Hung {
+                    id: b.id.to_string(),
+                    at: (b.across - on.ends[0]) as f64,
+                    width: b.b,
+                    force,
+                });
+            }
+        }
+        out
+    }
+
+    /// The lines with their bars where they are: those along X over those along Y, `passes`
+    /// apart. Which of the two lies over the other makes no odds for what a house costs (0.1 %
+    /// in the houses it was tried on), and one rule for all houses is easier to keep.
+    /// `middle` says of which columns a bar may stand in the middle of a side.
+    fn placed(&self, passes: f64, middle: &[bool]) -> Vec<Line<'a>> {
+        let spacer = &practice().spacer_mm;
+        // Bars of the other direction pass between two rows of a face, and concrete does.
+        let gap = &self.norms.details().gap;
+        let thick = passes / spacer.ribs;
+        let row = (thick + thick.max(gap.bottom).max(gap.top)).max(2.0 * passes);
+        let row = (row / SPACER).ceil() * SPACER;
+        let line = |l: &Vec<usize>| {
+            let first = &self.beams[l[0]];
+            let near = if first.grade {
+                spacer.ground
+            } else {
+                spacer.frame
+            };
+            let far = near + passes;
+            let (under, over) = if first.along_x {
+                (far, near)
+            } else {
+                (near, far)
+            };
+            let mut supports = Vec::new();
+            for (j, i) in l.iter().enumerate() {
+                let b = &self.beams[*i];
+                let length = (b.ends[1] - b.ends[0]) as f64;
+                let free = &b.run.free;
+                let from = free.first().map_or(0.0, |f| f[0]);
+                let to = free.last().map_or(0.0, |f| length - f[1]);
+                let support = |k: usize, half: f64| Support {
+                    width: 2.0 * half,
+                    middle: self.column_at(b.nodes[k]).is_some_and(|c| middle[c]),
+                };
+                if j == 0 {
+                    supports.push(support(0, from));
+                }
+                supports.push(support(1, to));
+            }
+            // The corner bars pass inside those of the columns, wherever the faces are.
+            let beside = l.iter().flat_map(|i| {
+                let b = &self.beams[*i];
+                let columns = b.nodes.iter().filter_map(|n| self.column_at(n));
+                columns.map(|c| {
+                    let across = self.posts[c].1.sides[usize::from(b.along_x)];
+                    spacer.frame + passes + spacer.between - (across - b.b) / 2.0
+                })
+            });
+            Line {
+                beside: beside.fold(near, f64::max),
+                spans: l
+                    .iter()
+                    .map(|i| {
+                        let b = &self.beams[*i];
+                        Span {
+                            run: b.run,
+                            b: b.b,
+                            h: b.h,
+                            length: (b.ends[1] - b.ends[0]) as f64,
+                            concrete: b.concrete,
+                            hung: self.hung(*i),
+                        }
+                    })
+                    .collect(),
+                supports,
+                under,
+                over,
+                row,
+            }
+        };
+        self.lines.iter().map(line).collect()
+    }
+
+    /// The columns and the beams whose bars were chosen, by the ids of the model.
+    pub fn column_ids(&self) -> Vec<&'a ColId> {
+        self.posts.iter().map(|p| p.0).collect()
+    }
+
+    /// Whether a beam lies along X.
+    pub fn along_x(&self, id: &str) -> bool {
+        self.beams.iter().any(|b| b.id == id && b.along_x)
+    }
+
+    pub fn posts(&self) -> impl Iterator<Item = &Post<'a>> {
+        self.posts.iter().map(|p| &p.1)
+    }
+
+    pub fn line_ids(&self) -> Vec<Vec<&'a str>> {
+        let ids = |l: &Vec<usize>| l.iter().map(|i| self.beams[*i].id).collect();
+        self.lines.iter().map(ids).collect()
+    }
+
+    /// The lines as [`Chosen`] has them.
+    pub fn lines(&self, c: &Chosen) -> Vec<Line<'a>> {
+        let thick = c.set[c.set.len() - 1];
+        let middle: Vec<bool> = c.columns.iter().map(|h| h.cage.side % 2 == 1).collect();
+        self.placed(passes(thick), &middle)
+    }
+
+    pub fn beams<'b>(&'b self, tie: &'b TieBar) -> Beams<'b> {
+        Beams {
+            norms: self.norms,
+            rebar: &self.rebar,
+            tie,
+            shop: self.shop,
+        }
+    }
+
+    pub fn columns<'b>(&'b self, tie: &'b TieBar) -> Columns<'b> {
+        Columns {
+            norms: self.norms,
+            rebar: &self.rebar,
+            tie,
+            over: practice().spacer_mm.frame,
+        }
+    }
+
+    /// The cages that hold each of the columns, with their prices: those that still carry the
+    /// loads of use with any one mistake of a site, where there are such. Where four bars in the
+    /// corners are enough no others are looked at: the middle of the side of a column is the
+    /// way of the bars of the beams.
+    fn cages(&self, tie: &TieBar) -> Vec<BTreeMap<Cage, (Held, f64)>> {
+        let judge = self.columns(tie);
+        let of = |p: &Post| {
+            let mut out = BTreeMap::new();
+            for d in &self.shop.main {
+                for c in judge.cages(p, *d) {
+                    if let Some(h) = judge.held(p, c) {
+                        let price = judge.price(self.shop, p, &h);
+                        out.insert(c, (h, price));
+                    }
+                }
+            }
+            let forgives = |c: &Cage| judge.mistakes(p, *c).iter().all(|m| m.1 >= 1.0);
+            let good: Vec<Cage> = out.keys().filter(|c| forgives(c)).copied().collect();
+            if !good.is_empty() {
+                out.retain(|c, _| good.contains(c));
+            }
+            if out.keys().any(|c: &Cage| c.side == 2) {
+                out.retain(|c, _| c.side == 2);
+            }
+            out
+        };
+        self.posts.iter().map(|(_, p)| of(p)).collect()
+    }
+
+    /// The cages of the columns of the diameters of `set`: few kinds, for each size of column.
+    fn caged(
+        &self,
+        all: &[BTreeMap<Cage, (Held, f64)>],
+        set: &[i64],
+    ) -> Result<(Vec<Held>, f64), Vec<String>> {
+        let mut out: Vec<Option<Held>> = vec![None; all.len()];
+        let (mut price, mut weak) = (0.0, Vec::new());
+        let mut sizes: Vec<[f64; 2]> = self.posts.iter().map(|p| p.1.sides).collect();
+        sizes.sort_by(|a, b| a.partial_cmp(b).unwrap_or(core::cmp::Ordering::Equal));
+        sizes.dedup();
+        let each = self.shop.kinds.column;
+        for size in sizes {
+            let here: Vec<usize> = (0..all.len())
+                .filter(|i| self.posts[*i].1.sides == size)
+                .collect();
+            let mut kinds: Vec<Cage> = here
+                .iter()
+                .flat_map(|i| all[*i].keys())
+                .filter(|c| set.contains(&c.d))
+                .copied()
+                .collect();
+            kinds.sort_unstable();
+            kinds.dedup();
+            let costs: Vec<Vec<Option<f64>>> = here
+                .iter()
+                .map(|i| kinds.iter().map(|k| all[*i].get(k).map(|h| h.1)).collect())
+                .collect();
+            let Some(to) = fewest(&costs, each) else {
+                let none = |i: &&usize| kinds.iter().all(|k| !all[**i].contains_key(k));
+                weak.extend(
+                    here.iter()
+                        .filter(none)
+                        .map(|i| self.posts[*i].0.to_string()),
+                );
+                continue;
+            };
+            for (i, k) in here.iter().zip(&to) {
+                let (held, cost) = &all[*i][&kinds[*k]];
+                out[*i] = Some(held.clone());
+                price += cost;
+            }
+            let mut used = to;
+            used.sort_unstable();
+            used.dedup();
+            price += each * used.len() as f64;
+        }
+        match weak.is_empty() {
+            true => Ok((out.into_iter().flatten().collect(), price)),
+            false => Err(weak),
+        }
+    }
+
+    /// The stirrups of all the spans: few pairs of steps for the whole house. `asked` says for a
+    /// span what they are for.
+    fn stepped(
+        &self,
+        judge: &Beams,
+        lines: &[Line],
+        ready: &[Vec<Ready>],
+        asked: impl Fn(usize, usize) -> Asked,
+    ) -> Result<(Vec<Vec<Ties>>, f64), Vec<String>> {
+        let steps = &practice().steps_mm;
+        let pairs: Vec<(usize, usize)> = (0..steps.len())
+            .flat_map(|d| (d..steps.len()).map(move |s| (d, s)))
+            .collect();
+        let mut costs = Vec::new();
+        let mut found = Vec::new();
+        for (l, spans) in ready.iter().enumerate() {
+            for (s, r) in spans.iter().enumerate() {
+                let ask = asked(l, s);
+                let used = judge.by_steps(r, &ask, steps);
+                let one = |k: usize| (steps[k], used[k].as_slice());
+                let of: Vec<Option<(Ties, f64)>> = pairs
+                    .iter()
+                    .map(|(d, w)| judge.ties(&lines[l], r, ask.times, one(*d), one(*w)))
+                    .collect();
+                costs.push(of.iter().map(|o| o.map(|t| t.1)).collect::<Vec<_>>());
+                found.push(of);
+            }
+        }
+        let each = self.shop.kinds.ties;
+        let Some(to) = fewest(&costs, each) else {
+            let ids = self.lines.iter().flatten().map(|i| self.beams[*i].id);
+            let none = costs
+                .iter()
+                .zip(ids)
+                .filter(|(c, _)| c.iter().all(Option::is_none));
+            return Err(none.map(|(_, id)| id.to_string()).collect());
+        };
+        let mut it = found.iter().zip(&to).filter_map(|(f, k)| f[*k]);
+        let (mut out, mut price) = (Vec::new(), 0.0);
+        for spans in ready {
+            let mut line = Vec::new();
+            for (t, cost) in it.by_ref().take(spans.len()) {
+                line.push(t);
+                price += cost;
+            }
+            out.push(line);
+        }
+        let mut used = to;
+        used.sort_unstable();
+        used.dedup();
+        Ok((out, price + each * used.len() as f64))
+    }
+
+    /// The cheapest house there is; the parts no bars are enough for, when there are any.
+    pub fn choose(&self) -> Result<Chosen, Refused> {
+        self.choose_of(&self.shop.sets())
+    }
+
+    /// The cheapest house of these sets of diameters.
+    pub fn choose_of(&self, sets: &[Vec<i64>]) -> Result<Chosen, Refused> {
+        let mut best: Option<Chosen> = None;
+        let mut weak: Vec<String> = Vec::new();
+        for tie in &self.shop.ties {
+            let cages = self.cages(tie);
+            let mut heights: Vec<f64> = self.shop.main.iter().map(|d| passes(*d)).collect();
+            heights.dedup();
+            let mut before = f64::INFINITY;
+            for height in &heights {
+                let sets: Vec<&Vec<i64>> = sets
+                    .iter()
+                    .filter(|s| passes(s[s.len() - 1]) == *height)
+                    .collect();
+                let mut least = f64::INFINITY;
+                match self.with(tie, *height, &cages, &sets) {
+                    Ok(c) => {
+                        least = c.price;
+                        if best.as_ref().is_none_or(|b| c.price < b.price) {
+                            best = Some(c);
+                        }
+                    }
+                    Err(w) if weak.is_empty() || w.len() < weak.len() => weak = w,
+                    Err(_) => {}
+                }
+                // Thicker bars than those that no longer pay do not pay either.
+                if least > before {
+                    break;
+                }
+                before = before.min(least);
+            }
+        }
+        best.ok_or(Refused::TooWeak(weak))
+    }
+
+    /// The cheapest house of the sets whose thickest bar needs the place `height`.
+    fn with(
+        &self,
+        tie: &TieBar,
+        height: f64,
+        cages: &[BTreeMap<Cage, (Held, f64)>],
+        sets: &[&Vec<i64>],
+    ) -> Result<Chosen, Vec<String>> {
+        let judge = self.beams(tie);
+        let middle: Vec<bool> = cages
+            .iter()
+            .map(|c| c.keys().any(|c| c.side % 2 == 1))
+            .collect();
+        let lines = self.placed(height, &middle);
+        let ready: Vec<Vec<Ready>> = lines.iter().map(Line::ready).collect();
+        let hold = practice().beam.tie_bars;
+        let thin: Vec<i64> = self
+            .shop
+            .main
+            .iter()
+            .copied()
+            .filter(|d| passes(*d) <= height)
+            .collect();
+        // The bars are not known yet: as far from the face as one row of the thickest is, and
+        // stirrups that hold the thinnest.
+        let (ties, _) = self.stepped(&judge, &lines, &ready, |l, _| Asked {
+            a: lines[l].under.max(lines[l].over) + tie.d + height / 2.0,
+            hold: hold * thin[0] as f64,
+            times: 1.0,
+        })?;
+        // Of every line its top and its bottom bars by the thickness of those in the corners.
+        let mut tops: Vec<Vec<Options>> = Vec::new();
+        let mut bottoms: Vec<Vec<Options>> = Vec::new();
+        for (l, line) in lines.iter().enumerate() {
+            let top = |c: &i64| judge.top(line, &ready[l], &ties[l], *c, &thin);
+            let bottom = |c: &i64| judge.bottom(line, &ready[l], *c, &thin);
+            tops.push(thin.iter().filter_map(top).collect());
+            bottoms.push(thin.iter().filter_map(bottom).collect());
+        }
+        let cheapest = |of: &[Options], set: &[i64]| -> Option<(i64, Vec<Extra>, f64)> {
+            let of = of.iter().filter(|o| set.contains(&o.corner));
+            of.filter_map(|o| o.of(set).map(|(e, price)| (o.corner, e, price)))
+                .min_by(|a, b| a.2.total_cmp(&b.2))
+        };
+        let mut found: Vec<Chosen> = Vec::new();
+        let mut weak: Vec<String> = Vec::new();
+        let mut failed = |ids: Vec<String>| {
+            if weak.is_empty() || ids.len() < weak.len() {
+                weak = ids;
+            }
+        };
+        for set in sets.iter().copied() {
+            let mut none = Vec::new();
+            let (columns, mut price) = self.caged(cages, set).unwrap_or_else(|ids| {
+                none.extend(ids);
+                (Vec::new(), 0.0)
+            });
+            let mut chosen = Vec::new();
+            for (l, ids) in self.lines.iter().enumerate() {
+                match (cheapest(&tops[l], set), cheapest(&bottoms[l], set)) {
+                    (Some(t), Some(b)) => {
+                        price += t.2 + b.2;
+                        chosen.push(Tied {
+                            top: t.0,
+                            over: t.1,
+                            bottom: b.0,
+                            under: b.1,
+                            ties: ties[l].clone(),
+                        });
+                    }
+                    _ => none.extend(ids.iter().map(|i| self.beams[*i].id.to_string())),
+                }
+            }
+            if none.is_empty() {
+                price += self.shop.kinds.diameter * set.len() as f64;
+                found.push(Chosen {
+                    set: set.clone(),
+                    tie: tie.clone(),
+                    columns,
+                    lines: chosen,
+                    price,
+                });
+            } else {
+                failed(none);
+            }
+        }
+        found.sort_by(|a, b| a.price.total_cmp(&b.price));
+        for c in found {
+            match self.settled(&judge, &lines, &ready, &c.set, c.lines.clone()) {
+                Ok((lines, more)) => {
+                    let price = c.price + more;
+                    return Ok(Chosen { lines, price, ..c });
+                }
+                Err(ids) => failed(ids),
+            }
+        }
+        Err(weak)
+    }
+
+    /// The lines with the stirrups for the bars that were chosen, every span judged once more
+    /// with all its bars where they are; where it does not hold, or a mistake on the site
+    /// would bring it down, its line is chosen again as if its moments were larger. With them
+    /// what they cost more than before; else the beams for which nothing helps.
+    fn settled(
+        &self,
+        judge: &Beams,
+        lines: &[Line],
+        ready: &[Vec<Ready>],
+        set: &[i64],
+        mut chosen: Vec<Tied>,
+    ) -> Result<(Vec<Tied>, f64), Vec<String>> {
+        let own = &practice().beam;
+        let sum = |t: &Tied| t.over.iter().chain(&t.under).map(|e| e.price).sum::<f64>();
+        let had: f64 = chosen.iter().map(sum).sum();
+        // By how much each line is asked for more, and each span for more stirrups.
+        let mut more = vec![1.0f64; lines.len()];
+        let mut closer: Vec<Vec<f64>> = ready.iter().map(|r| vec![1.0; r.len()]).collect();
+        // The last of those that hold, for a house that cannot forgive every mistake.
+        let mut holds: Option<(Vec<Tied>, f64)> = None;
+        let mut weak: Vec<String> = Vec::new();
+        for _ in 0..20 {
+            let ask = |l: usize, s: usize| {
+                let (t, r) = (&chosen[l], &ready[l][s]);
+                let over = [t.top_at(s), t.top_at(s + 1)];
+                let under = t.bottom_of(s);
+                let deep = |k: usize| judge.deep(&lines[l], &r.span, over[k], under);
+                let warns = judge.warns(&lines[l], r, over, under).clamp(1.0, own.warns);
+                Asked {
+                    a: deep(0).max(deep(1)),
+                    hold: own.tie_bars * t.top.min(t.bottom) as f64,
+                    times: warns * closer[l][s],
+                }
+            };
+            let (ties, ties_price) = match self.stepped(judge, lines, ready, ask) {
+                Ok(t) => t,
+                Err(ids) => {
+                    weak = ids;
+                    break;
+                }
+            };
+            let (mut all_hold, mut all_forgive, mut lost) = (true, true, false);
+            weak.clear();
+            for (l, line) in lines.iter().enumerate() {
+                let t = &mut chosen[l];
+                t.ties.clone_from(&ties[l]);
+                let large: Vec<Ready> = ready[l].iter().map(|r| r.times(more[l])).collect();
+                let set = [set, &[t.top.min(t.bottom)]].concat();
+                let top = judge
+                    .top(line, &large, &t.ties, t.top, &set)
+                    .and_then(|o| o.of(&set));
+                let bottom = judge
+                    .bottom(line, &large, t.bottom, &set)
+                    .and_then(|o| o.of(&set));
+                let (Some((over, _)), Some((under, _))) = (top, bottom) else {
+                    let ids = self.lines[l].iter().map(|i| self.beams[*i].id.to_string());
+                    weak.extend(ids);
+                    lost = true;
+                    continue;
+                };
+                (t.over, t.under) = (over, under);
+                for (i, r) in ready[l].iter().enumerate() {
+                    let [bars, forgives, ties] = judge.stands(line, r, i, t);
+                    if !(bars && forgives) {
+                        more[l] *= 1.05;
+                    }
+                    if !ties {
+                        closer[l][i] *= 1.1;
+                    }
+                    all_forgive &= forgives && ties;
+                    all_hold &= bars;
+                    if !bars {
+                        weak.push(self.beams[self.lines[l][i]].id.to_string());
+                    }
+                }
+            }
+            if lost {
+                break;
+            }
+            if all_hold {
+                let now: f64 = chosen.iter().map(sum).sum();
+                holds = Some((chosen.clone(), ties_price + now - had));
+                if all_forgive {
+                    break;
+                }
+            }
+        }
+        holds.ok_or(weak)
+    }
+}
+
+/// The bars of a face of a beam in words: `2∅12+1∅16`.
+pub fn said(f: Face) -> String {
+    let more = match f.more.n {
+        0 => String::new(),
+        n => format!("+{n}\u{2205}{}", f.more.d),
+    };
+    format!("2\u{2205}{}{more}", f.corner)
+}

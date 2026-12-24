@@ -18,11 +18,18 @@ pub struct Ends {
     /// Of each case the rows of its most and its least: the same row where it has one.
     pub of: Vec<[usize; 2]>,
     permanent: Vec<bool>,
-    /// The combinations for strength, and those of what acts long for sags.
+    /// The combinations for strength, and those of what acts long for sags and cracks.
     pub strength: Vec<Factors>,
     pub long: Vec<Factors>,
-    /// The places of both among all the combinations of the package, and their ids there.
-    strength_at: Vec<usize>,
+    /// Those of all the loads for cracks (PR 5.2).
+    pub full: Vec<Factors>,
+    /// Which of the combinations for strength have only what acts long.
+    pub strength_long: Vec<bool>,
+    /// Of each case the share that acts long.
+    pub shares: Vec<f64>,
+    /// The places of the first two among all the combinations of the package, and the ids
+    /// there.
+    pub strength_at: Vec<usize>,
     long_at: Vec<usize>,
     pub ids: Vec<CmbId>,
 }
@@ -42,11 +49,11 @@ impl Ends {
             .collect();
         let specs: Vec<CaseSpec> = cases.iter().map(CaseSpec::from).collect();
         let all = norms.combinations(&specs);
-        let factors = |state: LimitState, long: bool| -> (Vec<usize>, Vec<Factors>) {
+        let factors = |state: LimitState, only: Option<Duration>| -> (Vec<usize>, Vec<Factors>) {
             let wanted = all
                 .iter()
                 .enumerate()
-                .filter(|(_, c)| c.state == state && (!long || c.duration == Duration::Long));
+                .filter(|(_, c)| c.state == state && only.is_none_or(|d| c.duration == d));
             wanted
                 .map(|(i, c)| {
                     let of = |id| c.terms.iter().find(|t| &t.0 == id).map_or(0.0, |t| t.1);
@@ -54,8 +61,9 @@ impl Ends {
                 })
                 .unzip()
         };
-        let (strength_at, strength) = factors(LimitState::Uls, false);
-        let (long_at, long) = factors(LimitState::Sls, true);
+        let (strength_at, strength) = factors(LimitState::Uls, None);
+        let (long_at, long) = factors(LimitState::Sls, Some(Duration::Long));
+        let lasts = |i: &usize| all[*i].duration == Duration::Long;
         Some(Ends {
             of: of?,
             permanent: cases
@@ -64,6 +72,9 @@ impl Ends {
                 .collect(),
             strength,
             long,
+            full: factors(LimitState::Sls, Some(Duration::Full)).1,
+            strength_long: strength_at.iter().map(lasts).collect(),
+            shares: specs.iter().map(|c| c.long_share).collect(),
             strength_at,
             long_at,
             ids: all.into_iter().map(|c| c.id).collect(),

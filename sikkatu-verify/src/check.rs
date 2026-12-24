@@ -7,7 +7,8 @@ use std::path::Path;
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use sikkatu_model::results::{Results, Second};
+use sikkatu_model::design::Design;
+use sikkatu_model::results::{Forces, Results, Second};
 use sikkatu_model::{Code, Issue, Project, Sha256Hex};
 use sikkatu_norms::NormPackage;
 
@@ -60,8 +61,8 @@ impl Scope {
     }
 }
 
-/// What stands beside the model for the checks that read more than it. Each of the three may
-/// be absent: its checks are then skipped.
+/// What stands beside the model for the checks that read more than it. Each of them may be
+/// absent: its checks are then skipped.
 #[derive(Clone, Copy, Default)]
 pub struct Beside<'a> {
     /// The release to check (`out/` of the project), when the suite runs on a project
@@ -71,6 +72,13 @@ pub struct Beside<'a> {
     pub results: Option<&'a Results>,
     /// What another program found for the same house (PR 4.5).
     pub second: Option<&'a Second>,
+    /// The bars of the columns and beams (`design.run`, PR 5.2), and the hash of the numbers
+    /// they would be chosen by now.
+    pub design: Option<&'a Design>,
+    pub design_rules: Option<&'a Sha256Hex>,
+    /// The forces of the analysis the bars were chosen for; without them only what needs none
+    /// is judged.
+    pub forces: Option<&'a Forces>,
     /// The core of SikkatuCAD, when `cadtool` or `cad-lib` is there (`inputs/local/
     /// tools.json` decides).
     pub cad: Option<&'a dyn CadView>,
@@ -87,6 +95,9 @@ pub struct CheckCtx<'a> {
     pub release: Option<&'a Path>,
     pub results: Option<&'a Results>,
     pub second: Option<&'a Second>,
+    pub design: Option<&'a Design>,
+    pub design_rules: Option<&'a Sha256Hex>,
+    pub forces: Option<&'a Forces>,
     pub cad: Option<&'a dyn CadView>,
 }
 
@@ -99,6 +110,9 @@ impl<'a> CheckCtx<'a> {
             release: beside.release,
             results: beside.results,
             second: beside.second,
+            design: beside.design,
+            design_rules: beside.design_rules,
+            forces: beside.forces,
             cad: beside.cad,
         }
     }

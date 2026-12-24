@@ -64,6 +64,8 @@ cargo xtask geology-golden
 cargo xtask struct-golden
 cargo xtask loads-golden
 cargo xtask solve-golden
+cargo xtask section-check
+cargo xtask design-golden
 cargo xtask trace-golden
 cargo xtask pile-check
 cargo xtask refs-check --pr N.M
@@ -73,9 +75,10 @@ The other jobs: `cargo deny check licenses sources`; `cargo deny check advisorie
 workspace and for every spike (known vulnerabilities; one of the workspace fails the run,
 one of a spike is a warning in `SUMMARY.md`; run once a week without a push as well); each
 spike under `spikes/` with its own `cargo test --release --locked`; `chain`, fourteen houses from
-the words of the client to the forces in their piles on x86_64 and arm64 (`cargo run --release
---locked -p xtask -- chain`: after a change of a plan, a frame, loads or the analysis `--update`
-writes their numbers, `tests/solve/houses.tsv`, for the reviewer to read); and `cad-lib`, the core of
+the words of the client to the forces in their piles and the bars of their columns and beams on
+x86_64 and arm64 (`cargo run --release --locked -p xtask -- chain`: after a change of a plan, a
+frame, loads, the analysis or the choice of bars `--update` writes their numbers,
+`tests/solve/houses.tsv`, for the reviewer to read); and `cad-lib`, the core of
 SikkatuCAD on x86_64 and arm64 (`cargo clippy -p sikkatu-verify --features cad-lib --all-targets --locked -- -D
 warnings`, `cargo test -p sikkatu-verify --features cad-lib --locked cad_`).
 

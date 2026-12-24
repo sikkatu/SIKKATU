@@ -83,7 +83,8 @@ fn bad_fixtures() {
     // to an analysis and `<code>.second.json` what stands beside one; sikkatu-verify checks them.
     let of_a_run = |p: &PathBuf| {
         let name = p.to_string_lossy();
-        name.ends_with(".results.patch.json") || name.ends_with(".second.json")
+        let of_runs = [".results.patch.json", ".design.patch.json", ".second.json"];
+        of_runs.iter().any(|e| name.ends_with(e))
     };
     let mut files: Vec<PathBuf> = std::fs::read_dir(fixtures().join("bad"))
         .unwrap()

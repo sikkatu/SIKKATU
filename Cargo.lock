@@ -3077,6 +3077,10 @@ dependencies = [
 name = "sikkatu-design"
 version = "0.0.0"
 dependencies = [
+ "libm",
+ "proptest",
+ "serde",
+ "serde_json",
  "sikkatu-geom",
  "sikkatu-model",
  "sikkatu-norms",
@@ -3227,6 +3231,7 @@ dependencies = [
  "sikkatu-ifc",
  "sikkatu-model",
  "sikkatu-norms",
+ "sikkatu-solve",
  "sikkatu-struct",
  "tempfile",
 ]
@@ -3954,6 +3959,7 @@ dependencies = [
  "sikkatu-api",
  "sikkatu-brief",
  "sikkatu-cli",
+ "sikkatu-design",
  "sikkatu-docs",
  "sikkatu-ifc",
  "sikkatu-llm",

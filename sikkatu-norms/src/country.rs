@@ -5,9 +5,10 @@
 //! classes, so the data keep both.
 //!
 //! The files `inputs/local/<country>-materials.json` and `-piles.json` of a project go
-//! before these ([`Country::with_local`], PR 4.2): what the builder of the house can buy.
-//! They need no sources; a grade that stands for a class it does not reach is refused as
-//! in the data of the program.
+//! before these ([`Country::with_local`], PR 4.2): what the builder of the house can buy. So
+//! does `-rebar.json`, the bars he can buy ([`Country::with_bars`], PR 5.2). They need no
+//! sources; a grade that stands for a class it does not reach is refused as in the data of
+//! the program.
 
 use std::sync::OnceLock;
 
@@ -55,6 +56,84 @@ struct RebarTable {
     source: Cite,
     rows: Vec<RebarGrade>,
     diameters_mm: Vec<i64>,
+}
+
+/// Bars that stirrups are bent of. Steel that does not reach the class it is reckoned by has a
+/// `share` of its strength.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StirrupGrade {
+    pub grade: String,
+    pub class: String,
+    #[serde(default = "whole_share")]
+    pub share: f64,
+    #[serde(default = "yes")]
+    pub ribbed: bool,
+    pub diameters_mm: Vec<i64>,
+}
+
+fn whole_share() -> f64 {
+    1.0
+}
+
+fn yes() -> bool {
+    true
+}
+
+/// The bars a house is reinforced with there (PR 5.2).
+#[derive(Clone, Debug, PartialEq)]
+pub struct BarShop {
+    /// Of the bars that carry.
+    pub main_mm: Vec<i64>,
+    pub stirrups: Vec<StirrupGrade>,
+    /// How long a bar comes.
+    pub stock_mm: Vec<i64>,
+    /// The price of an hour of the one who ties them, in kilograms of steel; none where
+    /// nobody has said it.
+    pub hour_kg: Option<f64>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ShopFile {
+    #[allow(dead_code)]
+    #[serde(default)]
+    note: String,
+    main_mm: Vec<i64>,
+    stirrups: Vec<StirrupGrade>,
+    stock_mm: Vec<i64>,
+    #[serde(default)]
+    hour_kg: Option<f64>,
+    #[allow(dead_code)]
+    #[serde(default)]
+    source: Option<Cite>,
+}
+
+impl ShopFile {
+    fn read(self) -> Result<BarShop, String> {
+        let thick = |d: &i64| (5..=50).contains(d);
+        let sound = !self.main_mm.is_empty()
+            && self.main_mm.iter().all(thick)
+            && !self.stirrups.is_empty()
+            && self.stirrups.iter().all(|s| {
+                !s.diameters_mm.is_empty()
+                    && s.diameters_mm.iter().all(thick)
+                    && 0.0 < s.share
+                    && s.share <= 1.0
+            })
+            && !self.stock_mm.is_empty()
+            && self.stock_mm.iter().all(|l| (3_000..=18_000).contains(l))
+            && self.hour_kg.is_none_or(|h| (0.0..=200.0).contains(&h));
+        let (main_mm, stirrups) = (self.main_mm, self.stirrups);
+        let (stock_mm, hour_kg) = (self.stock_mm, self.hour_kg);
+        let shop = BarShop {
+            main_mm,
+            stirrups,
+            stock_mm,
+            hour_kg,
+        };
+        sound.then_some(shop).ok_or_else(|| "bars: sizes".into())
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -127,6 +206,8 @@ struct CountryFile {
     concrete: Option<ConcreteTable>,
     #[serde(default)]
     rebar: Option<RebarTable>,
+    #[serde(default)]
+    shop: Option<ShopFile>,
     piles: PileTable,
 }
 
@@ -202,6 +283,8 @@ pub struct Country {
     pub concrete: Vec<ConcreteGrade>,
     pub rebar: Vec<RebarGrade>,
     pub bars_mm: Vec<i64>,
+    /// None where nothing is known of it.
+    pub shop: Option<BarShop>,
     pub piles: Vec<CatalogPile>,
 }
 
@@ -268,6 +351,10 @@ impl Country {
                 c.rebar = f.rebar;
             }
             if !f.diameters_mm.is_empty() {
+                // What the builder can buy goes before what is sold in the country.
+                if let Some(shop) = &mut c.shop {
+                    shop.main_mm.clone_from(&f.diameters_mm);
+                }
                 c.bars_mm = f.diameters_mm;
             }
         }
@@ -323,6 +410,15 @@ impl Country {
         Ok(c)
     }
 
+    /// The country with the bars of the file `inputs/local/<country>-rebar.json` of a project
+    /// in place of those its shops have (PR 5.2).
+    pub fn with_bars(&self, text: &str) -> Result<Country, String> {
+        let f: ShopFile = serde_json::from_str(text).map_err(|e| e.to_string())?;
+        let mut c = self.clone();
+        c.shop = Some(f.read()?);
+        Ok(c)
+    }
+
     fn read(text: &str) -> Result<Country, String> {
         let v: Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
         let f: CountryFile = serde_json::from_str(text).map_err(|e| e.to_string())?;
@@ -371,6 +467,7 @@ impl Country {
             concrete,
             rebar,
             bars_mm,
+            shop: f.shop.map(ShopFile::read).transpose()?,
             piles,
         })
     }

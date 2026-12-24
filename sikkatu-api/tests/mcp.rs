@@ -357,6 +357,7 @@ fn offered() -> Vec<(OpDef, Value)> {
 fn mcp_tools_equal_registry() {
     // What Sikkatu sets itself, or a server does not take, is not asked for.
     let own = [
+        "design.run.local",
         "plan.apply.blob",
         "project.list.dir",
         "sketch.add.base",

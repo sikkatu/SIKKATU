@@ -1,0 +1,60 @@
+{
+  "what": "the same tee with two rows of bars, the neutral axis in the web",
+  "shape": {
+    "kind": "tee",
+    "b_mm": 300,
+    "h_mm": 500,
+    "bf_mm": 1000,
+    "hf_mm": 120
+  },
+  "bars": [
+    {
+      "d_mm": 25,
+      "x_mm": -100.0,
+      "y_mm": -210
+    },
+    {
+      "d_mm": 25,
+      "x_mm": 0.0,
+      "y_mm": -210
+    },
+    {
+      "d_mm": 25,
+      "x_mm": 100.0,
+      "y_mm": -210
+    },
+    {
+      "d_mm": 25,
+      "x_mm": -100.0,
+      "y_mm": -160
+    },
+    {
+      "d_mm": 25,
+      "x_mm": 0.0,
+      "y_mm": -160
+    },
+    {
+      "d_mm": 25,
+      "x_mm": 100.0,
+      "y_mm": -160
+    }
+  ],
+  "concrete": {
+    "rb_mpa": 14.5,
+    "eps_b0": 0.002,
+    "eps_b1_red": 0.0015,
+    "eps_b2": 0.0035
+  },
+  "steel": {
+    "rs_mpa": 435,
+    "rsc_mpa": 400,
+    "es_mpa": 200000,
+    "eps_ult": 0.025
+  },
+  "at": [
+    {
+      "n_kn": 0,
+      "side_deg": 90
+    }
+  ]
+}

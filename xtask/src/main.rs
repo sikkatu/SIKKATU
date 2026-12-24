@@ -36,7 +36,9 @@ fn run(args: Vec<String>) -> i32 {
         Some("struct-golden") => xtask::structure::run(&rest),
         Some("loads-golden") => xtask::loads::run(&rest),
         Some("solve-golden") => xtask::solve::run(&rest),
+        Some("design-golden") => xtask::design::run(&rest),
         Some("second-check") => xtask::second::run(&rest),
+        Some("section-check") => xtask::section::run(&rest),
         Some("chain") => xtask::chain::run(&rest),
         Some("trace-golden") => xtask::trace::run(&rest),
         Some("http-smoke") => xtask::smoke::run(&rest),
@@ -99,6 +101,8 @@ fn print_help() {
     );
     println!("  loads-golden [--update]  the loads of the samples for a drawing program against tests/loads/");
     println!("  solve-golden [--update]  the analysis of the samples against tests/solve/");
+    println!("  section-check [--update] the strength of sections against tests/section/ and another program");
+    println!("  design-golden [--update] the bars of the samples against tests/design/");
     println!(
         "  second-check [NAME...] [--suanpan PATH] [--report DIR] [--record]\n                           houses calculated by sikkatu and by suanPan, and how far apart the two are"
     );

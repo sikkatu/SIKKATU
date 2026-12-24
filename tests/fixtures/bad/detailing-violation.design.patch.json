@@ -1,0 +1,7 @@
+[
+  {
+    "op": "replace",
+    "path": "/columns/0/step_mm",
+    "value": 400
+  }
+]

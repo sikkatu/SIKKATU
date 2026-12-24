@@ -13,13 +13,15 @@
 //! | `edit` | a plan is in the model and no frame yet |
 //! | `structure` | the frame is in the model (phase 4) |
 //! | `analysis` | the house has been analysed as it stands (`solve.run`, PR 4.4) |
+//! | `design` | its columns and beams have their bars (`design.run`, PR 5.2) |
 //!
-//! `design` and `release` follow with phases 5 and 6.
+//! `release` follows with phase 6.
 //!
 //! `project.status`: the stage, the findings of the checks of the model (`error` and
 //! `warning`), the stale blocks (`stale-*`), what the brief lacks with at most three
 //! questions, the variants of a plan made for the brief as it stands, the analysis the
-//! project has and whether it is of the house as it stands (`analysis`), whether a draft of
+//! project has and whether it is of the house as it stands (`analysis`), so of the bars
+//! (`design`), whether a draft of
 //! a report waits for the answers of the user (`geology_draft`, PR 3.9), and which
 //! operations the gates of the checks let through now. The model reads the same in
 //! `sikkatu chat`.
@@ -41,6 +43,7 @@ use sikkatu_model::{from_json_str, Code, Issue, Project, Severity};
 use sikkatu_verify::{blocking, rules_of, Beside, Input, Suite, GATES};
 
 use crate::call::{CallCode, CallError};
+use crate::design::{design_of, Designed};
 use crate::ops::{op_failed, rules_error};
 use crate::registry::{typed, Args, Kind, OpCtx, Registry};
 use crate::runs::{analysis_of, Analysed};
@@ -89,11 +92,20 @@ impl Stage {
     }
 }
 
-/// The stage of the project in `root`: that of its model, and whether it has been analysed
-/// as it stands.
-pub(crate) fn stage_in(model: &Project, analysis: Option<&Analysed>) -> Stage {
+/// The stage of the project in `root`: that of its model, whether it has been analysed as it
+/// stands and whether its bars are chosen.
+pub(crate) fn stage_in(
+    model: &Project,
+    analysis: Option<&Analysed>,
+    design: Option<&Designed>,
+) -> Stage {
     match stage_of(model) {
-        Stage::Structure if analysis.is_some_and(|a| a.fresh) => Stage::Analysis,
+        Stage::Structure if analysis.is_some_and(|a| a.fresh) => {
+            match design.is_some_and(|d| d.fresh) {
+                true => Stage::Design,
+                false => Stage::Analysis,
+            }
+        }
         s => s,
     }
 }
@@ -177,9 +189,12 @@ pub fn fresh_plan_runs(model: &Project, root: &Path) -> Result<Vec<Value>, CallE
 pub fn project_status(model: &Project, _: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
     let rules = rules_of(model).map_err(|e| rules_error("project.status", model, e))?;
     let analysis = analysis_of(ctx.root, model);
+    let design = design_of(ctx.root, model);
     let beside = Beside {
         results: analysis.as_ref().map(|a| &a.results),
         second: analysis.as_ref().and_then(|a| a.second.as_ref()),
+        design: design.as_ref().map(|d| &d.design),
+        design_rules: design.as_ref().and_then(|d| d.rules.as_ref()),
         ..Beside::default()
     };
     let run = Suite::standard().run_with(Input::Model(model), rules, None, beside);
@@ -220,7 +235,7 @@ pub fn project_status(model: &Project, _: &Value, ctx: &OpCtx) -> Result<Value, 
     let confirmed = model.brief.confirmed.as_ref().map(|c| &c.summary_hash);
     let now = summary_hash(model);
     Ok(json!({
-        "stage": stage_in(model, analysis.as_ref()).as_str(),
+        "stage": stage_in(model, analysis.as_ref(), design.as_ref()).as_str(),
         "brief": {
             // The language the project speaks (PR 3.17).
             "lang": crate::lang::of_project(model),
@@ -237,6 +252,7 @@ pub fn project_status(model: &Project, _: &Value, ctx: &OpCtx) -> Result<Value, 
             "fresh": a.fresh,
             "second": a.second.as_ref().map(crate::second::word),
         })),
+        "design": design.map(|d| json!({"run": d.run, "fresh": d.fresh})),
         // A draft of a report from geology.read waits for the answers of the user.
         "geology_draft": ctx.root.join(crate::inputs::DRAFT_FILE).is_file(),
         "gates": {"open": open, "closed": closed},
@@ -284,7 +300,12 @@ pub fn list_projects(dir: &Path) -> Result<Value, CallError> {
                 "name": name,
                 "title": p.meta.title,
                 "updated_at": p.meta.updated_at,
-                "stage": stage_in(&p, analysis_of(&root, &p).as_ref()).as_str(),
+                "stage": stage_in(
+                    &p,
+                    analysis_of(&root, &p).as_ref(),
+                    design_of(&root, &p).as_ref(),
+                )
+                .as_str(),
             }),
             Err(_) => json!({"name": name, "error": "project-json-invalid"}),
         });

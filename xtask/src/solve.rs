@@ -34,6 +34,11 @@ pub fn loaded(root: &Path, name: &str) -> Result<Project, String> {
     p.loads = sikkatu_struct::build_loads(&p, 1)
         .map_err(|e| format!("{name}: {e:?}"))?
         .0;
+    // As `loads.build` counts them.
+    let last = p.loads.cases.iter().map(|c| c.id.number()).max();
+    p.meta
+        .next_id
+        .insert("lc".to_string(), last.unwrap_or(0) + 1);
     Ok(p)
 }
 

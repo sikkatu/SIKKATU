@@ -160,6 +160,10 @@
       "message": "The analysis is out of date: the structural model changed.",
       "hint": "Run solve.run."
     },
+    "stale-design": {
+      "message": "The bars were chosen for an earlier analysis.",
+      "hint": "Run design.run."
+    },
     "plan-room-overlap": {
       "message": "Rooms {ids} overlap: {detail}.",
       "hint": "Separate the rooms."
@@ -366,7 +370,7 @@
     },
     "detailing-violation": {
       "message": "The detailing of {ids} breaks the rules: {detail}.",
-      "hint": "Correct the cover, the spacing, the anchorage or the minimum reinforcement."
+      "hint": "Run design.run again; if the finding stays, show the place to an engineer."
     },
     "slenderness-over": {
       "message": "The slenderness of column {ids} is above its limit: {detail}.",
@@ -745,7 +749,7 @@
     "struct-no-depth": "at the depths the site investigation report knows there is nothing for it to stand on",
     "struct-caps-meet": "the pile caps of columns {ids} would run into each other: take a raft (foundation: raft) or let the program choose (foundation: auto)",
     "struct-piles-meet": "the piles under columns {ids} would stand closer than the norms allow: move these columns apart (the walls beside them hold them) or put thinner piles into inputs/local/<country code>-piles.json",
-    "struct-local-file": "a file of local materials or piles does not read: {file} (error.data.detail)",
+    "struct-local-file": "a file of local materials, bars or piles does not read: {file} (error.data.detail)",
     "struct-country-language": "The country of the site is not named: the concrete, the steel and the piles of {code} are taken by the language of the project. If the house is built elsewhere, name that country (country).",
     "struct-shallow-advised": "The site investigation report advises a foundation without piles (page {page}). The program designs only piles so far: ask an engineer whether a shallow foundation would be simpler here.",
     "struct-common-piles": "The program does not know what piles are sold in this country: square piles of common sizes are taken. Name the country of the site (country) or put the catalogue of a local maker into inputs/local/<country code>-piles.json.",
@@ -779,6 +783,10 @@
     "solve-part-loose": "nothing holds a part of the frame",
     "runs-no-plan": "there are no such variants of the plan; runs.list names the runs of the project",
     "runs-no-analysis": "there is no such analysis: solve.run analyses the house, runs.list names the runs of the project",
+    "runs-no-design": "no bars have been chosen yet: design.run chooses them",
+    "design-no-analysis": "there is no analysis of the house as it stands: solve.run comes first",
+    "design-no-steel": "the norm package does not have the reinforcing steel of the project: call struct.derive again",
+    "design-too-weak": "these parts of the house have no room for as many bars as they need: {ids}. A plan with the columns closer to each other helps, or lighter walls",
     "geology-file-invalid": "the borehole file is not in the format sikkatu-geology/3 (or /2): {detail}",
     "pdf-invalid": "the file does not read as a PDF: {detail}",
     "pdf-too-long": "the report has {pages} pages, and no more than {max} are read; split it into parts",
@@ -911,8 +919,9 @@
     "loads.extra": "Heavy things only the client knows of: a water tank, a hot tub, a pool in the house, an aquarium, an upright or a grand piano, a billiard table, a safe, a brick stove, solar panels, a green roof. add says what (kind), where (room: spc-N, or on_roof on a flat roof) and how much: litres of water or kg; what was not said is taken as things of that kind are (assumed: tell the client). remove has the ids of things that are there no longer; none: true means that the client was asked and has nothing of the kind. Write it down as soon as such a thing is spoken of, before the plan as well; when there is a frame already, struct.derive and loads.build have to follow. A pool in the garden does not load the house.",
     "loads.build": "Gathers the loads on the frame from the plan, the materials and the norms: the weight of the frame, floors, walls and stairs, the roof, people and furniture, work on the roof or snow. The answer gives the total of each case in tonnes, the mass of the house (house_t) and what it would be with other walls (house_t_if), the column the most comes to and the pile nearest to its limit (heaviest: pile_t of pile_allow_t), how many tonnes each column brings to the foundation, by its axes (columns, without safety factors), how many combinations there will be. walls.note, snow.note and things.note (heavy things, loads.extra) say what the user has not said yet: ask. Call it after struct.derive and again after every edit of the plan or the frame; name numbers by pointers ({{ref:/loads/house_t}}, {{ref:lc-1/total_t}}, {{ref:/loads/heaviest/column_t}}, {{ref:/loads/at_foot/col-1}}).",
     "solve.run": "Analyses the house under the loads that were built: the forces in every beam, column and slab, what comes to each pile, the settlement and the sags; people and furniture stand where they do the most harm. The model is not changed, the result lies in runs/solve-<hash>/. The answer is summary: the pile nearest to its limit (pile: t of allow_t, used_pct), how far the piles settle (settles), the column that carries the most (column), the slab and the beam that sag the most for their spans (slab, beam: mm of limit_mm); second is the same house calculated by a second program, where there is one (result: agrees, differs, or failed when it gave no answer); issues says what is not in order. Call it after loads.build and again after every edit; give numbers by pointers ({{ref:results/summary/pile/t}}).",
-    "runs.list": "The runs of the project, the newest first: variants of the plan (plan) and analyses of the house (solve); fresh says whether a run was made for the house as it stands.",
-    "runs.get": "A part of the run run: of an analysis part is summary (the default), piles, columns, beams, slabs or second (both calculations side by side), of a plan candidates; ids leaves only the elements named; without run it is the latest analysis. One number of an element is the pointer {{ref:results/pil-3/kn}}.",
+    "design.run": "Chooses the bars of the columns and the beams for the forces of the analysis, for the whole house at once: so that they hold all the loads, so that there is little steel and few different bars, and so that no single mistake on the site brings a part of the house down. The model is not changed, the result lies in runs/design-<hash>/. The answer is steel: the grade, the diameters (diameters_mm) and the stirrups (ties); summary: how much steel (kg, columns_kg, beams_kg) and how many hours one man ties it (hours), the kinds of columns (columns: how many, each with n bars of d_mm), the part whose strength is used the most (most_used: used is the share), the worst mistake (forgives: mistake and carries, how many times all the loads the part still carries after it; bar, bottom, top: a bar forgotten in a column, at the bottom or at the top of a beam; trodden: the top bars trodden down; ties: half of the stirrups; concrete: concrete weaker by 30 %) and watch, the parts where such a mistake cannot be borne; issues is what a separate check found. Slabs, pile caps, piles and stairs have no bars yet. Call it after solve.run and again after every edit; give numbers by pointers ({{ref:design/summary/kg}}, {{ref:design/col-1/bars/d_mm}}).",
+    "runs.list": "The runs of the project, the newest first: variants of the plan (plan), analyses of the house (solve) and choices of its bars (design); fresh says whether a run was made for the house as it stands.",
+    "runs.get": "A part of the run run: of an analysis part is summary (the default), piles, columns, beams, slabs or second (both calculations side by side), of a plan candidates, of a choice of bars design (with ids the bars of those columns and beams); ids leaves only the elements named; without run it is the latest analysis. One number of an element is the pointer {{ref:results/pil-3/kn}}.",
     "geology.read": "Reads the PDF of a site investigation report from inputs/ (file or blob) with the language model twice: the pages in another order and the request worded otherwise, a scan as a picture (class vision). Writes the draft of the transfer into inputs/geology.draft.json (format sikkatu-geology/3) and answers with it and the list of discrepancies: readings that differ, errors in the arithmetic and the text of the report, values taken by a rule. The model of the project does not change; geology.import takes the draft after the user's answers.",
     "geology.import": "Carries a borehole file (format sikkatu-geology/3 or /2: logs, laboratory, layers and engineering soil units, static sounding, pile tables and parameters, allowable pressure, the recommendations of the report) into the block geology; the place of the boreholes is x_mm and y_mm, UTM from the point of the plot, or around a borehole of place. Errors (geology-*) write nothing; an accepted draft inputs/geology.draft.json is deleted (its bytes stay as the blob of the journal line).",
     "verify.all": "All the checks or one area (scope): which passed, which were skipped and why, the findings, what was not checked; exit 1 if there is an error.",
@@ -1242,6 +1251,7 @@
       "loads.extra": "Heavy things in the house",
       "loads.build": "The loads",
       "solve.run": "The analysis of the house",
+      "design.run": "The bars of columns and beams",
       "export.all": "The files of the project"
     },
     "picture": {
