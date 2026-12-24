@@ -448,6 +448,18 @@ impl Jobs {
         format!("{{\"jobs\":[{}]}}", jobs.collect::<Vec<_>>().join(","))
     }
 
+    /// The operation of a call that is at work, if there is one.
+    pub fn one_at_work(&self) -> Option<&'static str> {
+        let t = self.table();
+        let mut at_work = t.jobs.values().filter(|j| j.end.is_none());
+        at_work.next().map(|j| j.asked.op)
+    }
+
+    /// What this run of the server is called: its jobs begin with it.
+    pub fn run(&self) -> &str {
+        &self.run
+    }
+
     /// Asks the call `n` to stop.
     pub fn stop(&self, n: u64) {
         if let Some(j) = self.table().jobs.get(&n) {

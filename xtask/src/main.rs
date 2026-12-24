@@ -3,7 +3,7 @@
 //! `cargo xtask --help` lists the commands; each one is a module of the
 //! `xtask` library (`schema`, `tablet`, `refs`, `verify_golden`, `ifc_golden`,
 //! `cad_record`, `brief`, `plan`, `sketch`, `chat`, `geology`, `pile`, `structure`,
-//! `loads`, `solve`, `second`, `chain`, `trace`, `smoke`).
+//! `loads`, `solve`, `second`, `chain`, `trace`, `smoke`, `operit`).
 
 fn main() {
     let code = run(std::env::args().skip(1).collect());
@@ -40,6 +40,7 @@ fn run(args: Vec<String>) -> i32 {
         Some("chain") => xtask::chain::run(&rest),
         Some("trace-golden") => xtask::trace::run(&rest),
         Some("http-smoke") => xtask::smoke::run(&rest),
+        Some("operit-pkg") => xtask::operit::run(&rest),
         Some(other) => {
             eprintln!("xtask: unknown command {other:?}");
             print_help();
@@ -109,5 +110,8 @@ fn print_help() {
     );
     println!(
         "  http-smoke --url URL --token-file FILE [--call JSON]\n                           a running sikkatu serve asked by another HTTP client"
+    );
+    println!(
+        "  operit-pkg [--out DIR] [--program FILE] [--version TEXT]\n                           the package of Operit from the operations: dist/operit/sikkatu.js and sikkatu.toolpkg"
     );
 }

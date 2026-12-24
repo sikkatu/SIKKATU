@@ -854,6 +854,9 @@
     "serve-taken": "port {port} is taken: the server may already be running, otherwise choose another port",
     "serve-bind": "the server cannot listen at {address} ({detail})",
     "serve-projects-dir": "there is no projects directory {dir}: create it",
+    "serve-busy": "the server is busy with the operation {op}: wait until it ends or stop it (DELETE /jobs/JOB), then stop the server",
+    "serve-none": "there is no server of Sikkatu with this token at {address}",
+    "serve-other": "a server with another directory of projects works at {address} already: {dir}",
     "cli-flag-missing": "the command needs the flag {flag}",
     "cli-flag-number": "the value of the flag {flag} is a whole number",
     "cli-token-file": "after token new comes the name of the file",
@@ -1035,9 +1038,11 @@
     "geology_read_line": "  {text}",
     "chat_help": "sikkatu chat — a dialogue with Sikkatu about the project: you say how you see the house, the agent asks the questions of the brief, shows the summary and the variants of the plan and calls the operations; every operation goes through the same gates and the same journal as the commands.\n  --project DIR — the project (created if the directory is not there); else the current directory with project.json or SIKKATU_PROJECT\n  --llm live|replay:FILE — the language model; live by default if inputs/local/llm.json is there\n  --input FILE — replies from a file (separated by a line ---); nothing can be confirmed from a file\n  --session NAME — the name of the dialogue in sessions/ (main by default)",
     "trace_help": "sikkatu trace summary — what the program did in a session and where the time went: operations and checks, what the gates stopped, the tokens of the language model by kind of work and what was left unfinished; at the end, how many tokens the project has spent in all. It reads trace/NAME.jsonl of the project; the folder trace/ may be deleted: the sessions are then recorded anew, and the sum of the tokens of the project stays.\n  --project DIR — the project; else the current directory with project.json or SIKKATU_PROJECT\n  --session NAME — the name of a dialogue (main by default) or cli for the calls of the command line and http for those that came to the server",
-    "serve_help": "sikkatu serve — a server for the programs of this device (the agent of Operit, scripts): the same operations, gates and journal as the commands have; the caller is always an agent. It answers this device only, and only with the token.\n  --http 127.0.0.1:PORT — the address (127.0.0.1:8790 by default)\n  --token-file FILE — the file with the token; sikkatu token new FILE makes it\n  --projects-dir DIR — the directory of projects; a call names a project by its directory there\n  --llm live|off|replay:FILE — the language model for every call; otherwise inputs/local/llm.json of the project chooses it\nPaths: GET /health, /ops, /projects, /jobs, /skills, /files/PROJECT/out/...; POST /call, /blobs, /mcp (the protocol MCP). How to call: GET /skills/call-protocol.",
+    "serve_help": "sikkatu serve — a server for the programs of this device (the agent of Operit, scripts): the same operations, gates and journal as the commands have; the caller is always an agent. It answers this device only, and only with the token.\n  --http 127.0.0.1:PORT — the address (127.0.0.1:8790 by default)\n  --token-file FILE — the file with the token; sikkatu token new FILE makes it\n  --projects-dir DIR — the directory of projects; a call names a project by its directory there\n  --llm live|off|replay:FILE — the language model for every call; otherwise inputs/local/llm.json of the project chooses it\n  --detach LOG — the server works by itself and writes its log into this file; the command waits until it answers. When a server answers there already, that is a success too\n  --stop — stops such a server (it takes --token-file and, when it was given, --http)\nPaths: GET /health, /ops, /tools, /projects, /jobs, /skills, /files/PROJECT/out/..., /view (the page with the house); POST /call, /tools/NAME, /blobs, /mcp (the protocol MCP), /stop. How to call: GET /skills/call-protocol.",
     "token_help": "sikkatu token new FILE — makes a file with a random token for sikkatu serve; only its owner can read it. A file that exists is left as it is.",
     "serve_ready": "Sikkatu answers at {url}. The protocol MCP: {url}/mcp. Projects: {dir}. To stop it, press Ctrl+C.",
+    "serve_apart": "Sikkatu works by itself and answers at {url}. Projects: {dir}. To stop it: {stop}",
+    "serve_stopped": "Sikkatu is stopped.",
     "mcp_help": "sikkatu mcp — a server of the protocol MCP: through it any program with a language model that can connect such servers works with the projects. The same operations, gates and journal as the commands have; the caller is always an agent. The program starts it by itself and talks to it through stdin and stdout; it writes a line about every request to stderr.\n  --projects-dir DIR — the directory of projects (the current one by default); a call names a project by its directory there\n  --llm live|off|replay:FILE — the language model for every call; otherwise inputs/local/llm.json of the project chooses it\n  --wait SECONDS — how long to wait for an operation; after that the name of a job comes instead of the answer (45 by default: many programs give up on a call after a minute)\nIn the settings of the program: {\"mcpServers\": {\"sikkatu\": {\"command\": \"sikkatu\", \"args\": [\"mcp\", \"--projects-dir\", \"/path/to/projects\"]}}}\nThe server of sikkatu serve answers the same at http://127.0.0.1:8790/mcp, with its token.",
     "mcp_terminal": "The MCP server waits for messages on stdin: the program that needs it starts it by itself (sikkatu mcp --help). To stop it, press Ctrl+D.",
     "token_done": "The token is written to {file}; only you can read it. Programs that call Sikkatu take it from there."
@@ -1199,5 +1204,253 @@
     "skill_first": "Read it first.",
     "skill_stages": "When: {when}.",
     "progress": "{op}: running for {secs} s"
+  },
+  "screen": {
+    "ops": {
+      "project.new": "A new project",
+      "project.restore": "Back to an earlier state",
+      "project.external_edit": "The file of the project changed outside Sikkatu",
+      "project.delete": "The project removed",
+      "runs.purge": "Old runs cleaned up",
+      "snapshots.purge": "Old snapshots cleaned up",
+      "brief.parse": "Your words into the brief",
+      "brief.confirm": "The brief confirmed",
+      "brief.lang": "The language of the project",
+      "sketch.read": "The sketch read",
+      "sketch.add": "The sketch added to",
+      "sketch.remove": "Taken off the sketch",
+      "sketch.replace": "Replaced on the sketch",
+      "sketch.render": "The sketch drawn back",
+      "site.import": "The plot from a map",
+      "site.corners": "The plot by its papers",
+      "site.set": "The plot",
+      "geology.read": "The soil report read",
+      "geology.import": "The soils of the plot",
+      "plan.generate": "Variants of the plan",
+      "plan.from_sketch": "The plan from the sketch",
+      "plan.apply": "The chosen plan put in",
+      "arch.move_wall": "A wall moved",
+      "arch.resize_room": "A room resized",
+      "arch.swap_rooms": "Two rooms swapped",
+      "arch.edit_batch": "Edits of the plan",
+      "answer.read": "Your answer on the sheet of variants",
+      "struct.derive": "The frame and the foundation",
+      "loads.extra": "Heavy things in the house",
+      "loads.build": "The loads",
+      "solve.run": "The analysis of the house",
+      "export.all": "The files of the project"
+    },
+    "picture": {
+      "length": "{n} m",
+      "road": "road",
+      "north": "N"
+    },
+    "page": {
+      "houses": "Houses",
+      "follow": "The house we talk about",
+      "new_house": "A new house",
+      "steps": {
+        "brief": "Brief",
+        "plan": "Plan",
+        "frame": "Frame",
+        "analysis": "Analysis",
+        "files": "Files"
+      },
+      "tabs": {
+        "brief": "Brief",
+        "rooms": "Rooms",
+        "findings": "Findings",
+        "analysis": "Analysis",
+        "changes": "Changes",
+        "files": "Files"
+      },
+      "plot": "Plot",
+      "length": "{n} m",
+      "side": "{n} m, facing {to}",
+      "faces": {
+        "N": "north",
+        "NE": "north-east",
+        "E": "east",
+        "SE": "south-east",
+        "S": "south",
+        "SW": "south-west",
+        "W": "west",
+        "NW": "north-west"
+      },
+      "road": "The road is on this side",
+      "is_road": "road",
+      "whole_plot": "The whole plot",
+      "foundation": "Foundation",
+      "no_plan": "The plan of the house will be here",
+      "start": {
+        "head": "How do you see the house?",
+        "text": "Write it in the chat in your own words. You can attach a file: the contour of your plot from Google Earth, a DXF sketch or the PDF of a soil report. For example:",
+        "examples": [
+          "A two-storey house of 150 m²: a kitchen with a living room, three bedrooms, two bathrooms, a study. The plot is 20 by 30 metres, the entry is from the south.",
+          "A single-storey house for my parents, 90 m²: a living room, a kitchen, two bedrooms, a terrace."
+        ]
+      },
+      "attach": "Attach a file",
+      "input": {
+        "head": "Still to be settled",
+        "button": "Answer"
+      },
+      "summary": {
+        "head": "Is the brief right?",
+        "button": "It is right",
+        "correct": "Correct it",
+        "ask": "What is to be corrected?"
+      },
+      "plan": {
+        "head": "The brief is ready. Next is the plan",
+        "button": "Suggest plans"
+      },
+      "variants": {
+        "head": "Which plan do you like?",
+        "button": "Take this one",
+        "name": "Variant {n}",
+        "tab": "Variants",
+        "more": "Other variants"
+      },
+      "edit": {
+        "head": "The plan is ready. Next is the frame",
+        "text": "Touch a room to change it.",
+        "button": "Build the frame"
+      },
+      "structure": {
+        "head": "The frame is ready. Next is the analysis",
+        "button": "Analyse the house"
+      },
+      "analysis": {
+        "head": "The house is analysed. Next are the files",
+        "button": "Make the files"
+      },
+      "release": {
+        "head": "The files are ready",
+        "button": "Save them all",
+        "old": "The files are older than the last changes of the house",
+        "again": "Make them again"
+      },
+      "errors": {
+        "head": "There are errors: {n}",
+        "button": "Correct them"
+      },
+      "say": {
+        "new_house": "Let us begin a new house.",
+        "confirm": "The brief is right, I confirm it.",
+        "correct": "Correct the brief: {text}",
+        "plan": "Suggest plans.",
+        "more": "Show me other variants of the plan.",
+        "take": "I take variant {id} (run {run}). Put it into the project.",
+        "edit": "The plan suits me. Build the frame.",
+        "structure": "Gather the loads and analyse the house.",
+        "analysis": "Make the files of the project.",
+        "errors": "Correct the errors of the checks and tell me what changed.",
+        "finding": "Look into the finding {code}: {text}",
+        "road": "The road runs along this side of the plot: {side} (edge {edge}).",
+        "room": "{level}, “{name}” ({id}): {text}",
+        "back": "Bring the house back to what it was before change {seq} ({what}).",
+        "file": "I attach the file {name} (blob {blob}). Read it."
+      },
+      "room": {
+        "size": "{w} × {d} m",
+        "ask": "What is to change here?",
+        "words": [
+          "make it bigger",
+          "make it smaller",
+          "swap it with "
+        ],
+        "button": "Say it in the chat"
+      },
+      "area": "{n} m²",
+      "mass": "The house weighs {n} t",
+      "thing": "{name}: {n} kg",
+      "thing_over": "{name}: {n} kg per m² of the roof",
+      "piles": "The piles by their load",
+      "pile": "Pile {id} carries {n} t of {most} t",
+      "no_analysis": "The house is not analysed yet",
+      "no_findings": "There are no findings",
+      "no_changes": "There are no changes yet",
+      "no_files": "There are no files yet",
+      "severity": {
+        "error": "error",
+        "warning": "warning"
+      },
+      "actor": {
+        "user": "you",
+        "agent": "the agent",
+        "external": "another program"
+      },
+      "back": "Bring back what was",
+      "discuss": "Look into it",
+      "show": "Show it on the plan",
+      "open": "Open",
+      "share": "Share",
+      "save": "Save",
+      "kinds": {
+        "kml": "The house on its plot for Google Earth",
+        "ifc": "The model of the house for BIM programs",
+        "loads": "The loads on the frame",
+        "results": "The results of the analysis",
+        "dxf": "Drawings",
+        "csv": "A table",
+        "pdf": "A document to read and print",
+        "other": "A file of the project"
+      },
+      "running": "{what}: {time} so far",
+      "stop": "Stop",
+      "stopping": "Stopping…",
+      "sent": "Sent to the chat",
+      "copied": "Copied: paste it into the chat",
+      "sending": "Sending the file…",
+      "failed": "It did not work: {why}",
+      "starting": "Starting Sikkatu…",
+      "offline": "Sikkatu does not answer",
+      "again": "Connect again",
+      "no_key": "This page is opened by the package Sikkatu in Operit: its address has no key",
+      "whole": "The whole plan",
+      "bigger": "Zoom in",
+      "smaller": "Zoom out",
+      "theme": "Lighter or darker",
+      "whole_house": "The whole house",
+      "close": "Close"
+    }
+  },
+  "operit": {
+    "name": "Sikkatu — house design",
+    "description": "Designs a house from the first words to the files: the plot, the brief, plans to choose from, the frame and the foundation, the loads, the analysis, the IFC model and DXF drawings. Use it when the talk is of a house, a plot, a plan, a sketch, boreholes or a project of Sikkatu.",
+    "env": {
+      "SIKKATU_URL": "The address of the server of Sikkatu on this device",
+      "SIKKATU_TOKEN": "The token of the server. Empty: the package reads the file token in the folder of Sikkatu itself",
+      "SIKKATU_HOME": "The folder of Sikkatu in the Linux of Operit: the program, the token and the projects",
+      "SIKKATU_BIN": "The file of the program sikkatu, when it is to be another one",
+      "SIKKATU_LLM": "The language model of the server: live, off, or empty for what the project is set to"
+    },
+    "advice": "How to work with Sikkatu.\n1. project is the name of a project from sikkatu:project_list, a new house is sikkatu:project_new; reason is why, in the words of the user, up to 300 characters; dry_run: true only shows what would come out. Begin with sikkatu:project_status: it has the stage, the questions for the user and the operations that are open now.\n2. The rules are in the skills: first sikkatu:skill with name = call-protocol, then the skill of the stage. There and in the descriptions an operation is named with a dot: struct.derive is sikkatu:struct_derive.\n3. Pass what the user says of the house to sikkatu:brief_parse word for word (text) together with your reading of it (facts): it is you who reads.\n4. Take numbers and conclusions only from the answers; compute and promise nothing yourself. ok: false is a refusal: what is in the way and what to do is in error.\n5. The package waits for a long operation itself. When job comes instead of the answer, ask sikkatu:job, and do not call the same operation a second time.\n6. Send a file of the user (a DXF sketch, a plot from a map in KML, the PDF of a soil report) with sikkatu:upload and give the blob you get to the operation. sikkatu:save hands out the finished files.",
+    "advice_show": "7. To show the house in the conversation, put a line of its own into your answer: <sikkatu project=\"NAME\"></sikkatu> — the plan with its rooms appears there. Put it when the house has changed or a plan is to be chosen, and do not retell the plan in words.\n8. The screen of Sikkatu may be open beside the conversation: what the user presses there comes as his message. “Storey 1, “Kitchen” (spc-4): make it bigger” is a request about the room spc-4.",
+    "job": "How the operation ended that answered with a job. It waits for the end itself; done: the answer of the operation is in reply.",
+    "upload": "Sends a file of the user (a DXF sketch, a plot from a map in KML, KMZ or GeoJSON, the PDF of a soil report, a JSON of boreholes) to Sikkatu. The answer has a blob: give it to the operation together with the name of the file, sikkatu:sketch_read, sikkatu:site_import or sikkatu:geology_read for one. The file waits for a day.",
+    "upload_path": "the path of the file on the device, /sdcard/Download/plan.dxf for one",
+    "save": "Puts the finished files of a project (the IFC model, the drawings, the analysis) into the folder Download/Sikkatu of the device and says where. sikkatu:export_all makes the files.",
+    "save_path": "one file of sikkatu:out_list, model.ifc for one; without it, all of them",
+    "say": {
+      "show": "To show it to the user, put a line of its own into your answer: {tag}",
+      "running": "The operation is still at work. Ask sikkatu:job with job = {job}; do not call the same operation a second time.",
+      "lost": "The answer to the call did not arrive, and the server has been started anew since: whether it was done is not known. Read sikkatu:ops_log of the project: when the line of this call is not there, call again.",
+      "address": "SIKKATU_URL has to be an address of this device: http://127.0.0.1:PORT. Now it is {url}",
+      "no_linux": "The Linux of Operit did not answer: {why}. Open the terminal in Operit, wait until it is installed, and try again",
+      "no_program": "There is no program sikkatu in the Linux of Operit: import the package sikkatu.toolpkg, which has the program inside, or put it at {path}",
+      "no_start": "Sikkatu did not start: {why}",
+      "no_token": "The server at {url} did not accept the token: check SIKKATU_TOKEN and SIKKATU_HOME",
+      "no_answer": "Sikkatu did not answer: {why}",
+      "no_file": "There is no file {path} on the device",
+      "no_files": "The project {project} has no finished files yet: sikkatu:export_all makes them",
+      "saved": "Saved: {path}",
+      "starting": "Starting Sikkatu…",
+      "installing": "Installing the program Sikkatu, once only…",
+      "again": "Try again",
+      "open": "Show the house",
+      "not_sent": "The message did not go into the chat: {why}"
+    }
   }
 }

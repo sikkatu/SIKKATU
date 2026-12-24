@@ -3,7 +3,7 @@ name = "xtask"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "cargo xtask helper commands: schema, tablet-report, refs-check, verify-golden, ifc-golden, cad-record, brief-golden, llm-eval, plan-golden, plan-sheet, sketch-golden, chat-golden, geology-golden, pile-check, struct-golden, loads-golden, solve-golden, second-check, chain, trace-golden, http-smoke"
+description = "cargo xtask helper commands: schema, tablet-report, refs-check, verify-golden, ifc-golden, cad-record, brief-golden, llm-eval, plan-golden, plan-sheet, sketch-golden, chat-golden, geology-golden, pile-check, struct-golden, loads-golden, solve-golden, second-check, chain, trace-golden, http-smoke, operit-pkg"
 
 [dependencies]
 libc = "0.2"
@@ -18,12 +18,23 @@ sikkatu-struct.workspace = true
 sikkatu-verify.workspace = true
 sikkatu-ifc.workspace = true
 sikkatu-docs.workspace = true
+sikkatu-api.workspace = true
+flate2 = "1.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 ureq = { version = "3.6", default-features = false }
+zip = { version = "9.9", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
-sikkatu-api.workspace = true
+sikkatu-cli.workspace = true
+rquickjs = { version = "0.15", default-features = false, features = ["std"] }
+tempfile = "3"
+
+# The package of Operit at work. The test is also the program that the package starts, so it
+# has a `main` of its own.
+[[test]]
+name = "operit_run"
+harness = false
 
 # Own lint tables instead of `[lints] workspace = true`: a crate with its own
 # table inherits nothing from `[workspace.lints]`, so every workspace rule is

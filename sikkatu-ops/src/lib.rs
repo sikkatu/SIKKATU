@@ -6,8 +6,8 @@
 //! effect gates ([`gates`]), the project lock ([`lock`]), the journal ([`journal`]) and
 //! the transaction with crash recovery and snapshots ([`store`]) are only reached
 //! through it. What the servers share with the dialogue is here too: the skills an agent
-//! reads ([`skills`]) and the files a client sends before the call that uses them
-//! ([`staging`]).
+//! reads ([`skills`]), the files a client sends before the call that uses them
+//! ([`staging`]), and what a screen beside the conversation shows of a project ([`screen`]).
 
 pub mod answer;
 pub mod brief;
@@ -27,6 +27,7 @@ pub mod registry;
 pub mod release;
 pub mod replay;
 pub mod runs;
+pub mod screen;
 pub mod second;
 pub mod skills;
 pub mod solve;

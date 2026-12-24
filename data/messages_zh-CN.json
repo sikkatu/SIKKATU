@@ -854,6 +854,9 @@
     "serve-taken": "端口 {port} 已被占用：服务器可能已在运行，否则请选择其他端口",
     "serve-bind": "服务器无法监听地址 {address}（{detail}）",
     "serve-projects-dir": "没有项目目录 {dir}：请先创建",
+    "serve-busy": "服务器正在执行操作 {op}：请等它结束，或先停止它（DELETE /jobs/JOB），再停止服务器",
+    "serve-none": "地址 {address} 上没有使用此令牌的 Sikkatu 服务器",
+    "serve-other": "地址 {address} 上已有服务器在运行，但项目目录不同：{dir}",
     "cli-flag-missing": "此命令需要选项 {flag}",
     "cli-flag-number": "选项 {flag} 的值必须是整数",
     "cli-token-file": "token new 之后需要文件名",
@@ -1035,9 +1038,11 @@
     "geology_read_line": "  {text}",
     "chat_help": "sikkatu chat — 与 Sikkatu 就项目对话：你说出心目中的房子，智能体提出需求问题，展示摘要和平面方案并调用操作；每个操作都经过与命令相同的关口和相同的日志。\n  --project 目录 — 项目（目录不存在时创建）；否则为含有 project.json 的当前目录或 SIKKATU_PROJECT\n  --llm live|replay:文件 — 语言模型；如有 inputs/local/llm.json，默认为 live\n  --input 文件 — 从文件读取回答（用一行 --- 分隔）；从文件无法确认任何内容\n  --session 名称 — sessions/ 中对话的名称（默认 main）",
     "trace_help": "sikkatu trace summary — 程序在一次会话中做了什么、时间用在哪里：操作和检查、关口拦下了什么、语言模型按工作种类使用的令牌，以及未完成的内容；最后是项目累计使用的令牌数。读取项目的 trace/名称.jsonl；文件夹 trace/ 可以删除：之后会话重新开始记录，项目累计的令牌数不变。\n  --project 目录 — 项目；否则为含有 project.json 的当前目录或 SIKKATU_PROJECT\n  --session 名称 — 对话的名称（默认 main），或 cli 表示命令行的调用、http 表示通过服务器的调用",
-    "serve_help": "sikkatu serve — 供本设备上的程序（Operit 的智能体、脚本）使用的服务器：操作、关口和日志与命令相同；调用方始终是智能体。只回应本设备，且必须带令牌。\n  --http 127.0.0.1:端口 — 地址（默认 127.0.0.1:8790）\n  --token-file 文件 — 令牌文件；用 sikkatu token new 文件 创建\n  --projects-dir 目录 — 项目目录；调用中用其中的目录名指明项目\n  --llm live|off|replay:文件 — 所有调用使用的语言模型；否则由项目的 inputs/local/llm.json 决定\n路径：GET /health、/ops、/projects、/jobs、/skills、/files/项目/out/...；POST /call、/blobs、/mcp（MCP 协议）。调用方法：GET /skills/call-protocol。",
+    "serve_help": "sikkatu serve — 供本设备上的程序（Operit 的智能体、脚本）使用的服务器：操作、关口和日志与命令相同；调用方始终是智能体。只回应本设备，且必须带令牌。\n  --http 127.0.0.1:端口 — 地址（默认 127.0.0.1:8790）\n  --token-file 文件 — 令牌文件；用 sikkatu token new 文件 创建\n  --projects-dir 目录 — 项目目录；调用中用其中的目录名指明项目\n  --llm live|off|replay:文件 — 所有调用使用的语言模型；否则由项目的 inputs/local/llm.json 决定\n  --detach 日志 — 服务器独立运行，日志写入该文件；命令会等到它开始响应。如果那里已有服务器在响应，也算成功\n  --stop — 停止这样的服务器（需要 --token-file，以及当时指定过的 --http）\n路径：GET /health、/ops、/tools、/projects、/jobs、/skills、/files/项目/out/...、/view（显示房屋的页面）；POST /call、/tools/名称、/blobs、/mcp（MCP 协议）、/stop。调用方法：GET /skills/call-protocol。",
     "token_help": "sikkatu token new 文件 — 为 sikkatu serve 创建带随机令牌的文件；只有文件的所有者能读取。已存在的文件保持不变。",
     "serve_ready": "Sikkatu 的地址是 {url}。MCP 协议：{url}/mcp。项目目录：{dir}。按 Ctrl+C 停止。",
+    "serve_apart": "Sikkatu 独立运行，地址是 {url}。项目目录：{dir}。停止：{stop}",
+    "serve_stopped": "Sikkatu 已停止。",
     "mcp_help": "sikkatu mcp — MCP 协议的服务器：任何能连接此类服务器的语言模型程序都可以通过它处理项目。操作、关口和日志与命令相同；调用方始终是智能体。程序自己启动它，并通过 stdin 和 stdout 与它交谈；每个请求它都在 stderr 写一行。\n  --projects-dir 目录 — 项目目录（默认为当前目录）；调用中用其中的目录名指明项目\n  --llm live|off|replay:文件 — 所有调用使用的语言模型；否则由项目的 inputs/local/llm.json 决定\n  --wait 秒数 — 等待一个操作的时间；超过后返回任务名称而不是回答（默认 45：许多程序在一分钟后放弃调用）\n程序的设置：{\"mcpServers\": {\"sikkatu\": {\"command\": \"sikkatu\", \"args\": [\"mcp\", \"--projects-dir\", \"/项目/目录\"]}}}\nsikkatu serve 的服务器在 http://127.0.0.1:8790/mcp 以同样方式回应，需要它的令牌。",
     "mcp_terminal": "MCP 服务器在 stdin 上等待消息：需要它的程序会自己启动它（sikkatu mcp --help）。按 Ctrl+D 停止。",
     "token_done": "令牌已写入 {file}，只有你能读取。调用 Sikkatu 的程序从那里取用。"
@@ -1199,5 +1204,253 @@
     "skill_first": "请先阅读。",
     "skill_stages": "适用：{when}。",
     "progress": "{op}：已运行 {secs} 秒"
+  },
+  "screen": {
+    "ops": {
+      "project.new": "新建项目",
+      "project.restore": "恢复到之前的状态",
+      "project.external_edit": "项目文件在 Sikkatu 之外被修改",
+      "project.delete": "删除项目",
+      "runs.purge": "清理旧的运行结果",
+      "snapshots.purge": "清理旧快照",
+      "brief.parse": "把您的话记入需求",
+      "brief.confirm": "需求已确认",
+      "brief.lang": "项目语言",
+      "sketch.read": "读取草图",
+      "sketch.add": "补充草图",
+      "sketch.remove": "从草图中移除",
+      "sketch.replace": "替换草图内容",
+      "sketch.render": "回绘草图以供核对",
+      "site.import": "从地图导入地块",
+      "site.corners": "按证件确定地块",
+      "site.set": "地块",
+      "geology.read": "读取勘察报告",
+      "geology.import": "地块的土层",
+      "plan.generate": "平面方案",
+      "plan.from_sketch": "按草图生成平面",
+      "plan.apply": "采用所选平面",
+      "arch.move_wall": "移动墙体",
+      "arch.resize_room": "调整房间大小",
+      "arch.swap_rooms": "交换两个房间",
+      "arch.edit_batch": "修改平面",
+      "answer.read": "您在方案图纸上的答复",
+      "struct.derive": "框架和基础",
+      "loads.extra": "屋内重物",
+      "loads.build": "荷载",
+      "solve.run": "房屋计算",
+      "export.all": "项目成果文件"
+    },
+    "picture": {
+      "length": "{n} m",
+      "road": "道路",
+      "north": "北"
+    },
+    "page": {
+      "houses": "房子",
+      "follow": "正在谈论的房子",
+      "new_house": "新房子",
+      "steps": {
+        "brief": "需求",
+        "plan": "平面",
+        "frame": "结构",
+        "analysis": "计算",
+        "files": "成果"
+      },
+      "tabs": {
+        "brief": "需求",
+        "rooms": "房间",
+        "findings": "检查结果",
+        "analysis": "计算",
+        "changes": "更改",
+        "files": "文件"
+      },
+      "plot": "地块",
+      "length": "{n} m",
+      "side": "{n} m，朝{to}",
+      "faces": {
+        "N": "北",
+        "NE": "东北",
+        "E": "东",
+        "SE": "东南",
+        "S": "南",
+        "SW": "西南",
+        "W": "西",
+        "NW": "西北"
+      },
+      "road": "道路在这一侧",
+      "is_road": "道路",
+      "whole_plot": "整个地块",
+      "foundation": "基础",
+      "no_plan": "房屋平面将显示在这里",
+      "start": {
+        "head": "您想要怎样的房子？",
+        "text": "用自己的话写在对话里。也可以附上文件：Google Earth 导出的地块轮廓、DXF 草图或勘察报告 PDF。例如：",
+        "examples": [
+          "两层楼，150 平方米：开放式厨房客厅、三间卧室、两个卫生间、一间书房。地块 20 乘 30 米，入口朝南。",
+          "给父母的平房，90 平方米：客厅、厨房、两间卧室、一个露台。"
+        ]
+      },
+      "attach": "附上文件",
+      "input": {
+        "head": "还需确认",
+        "button": "回答"
+      },
+      "summary": {
+        "head": "需求是否正确？",
+        "button": "正确",
+        "correct": "修改",
+        "ask": "需要修改什么？"
+      },
+      "plan": {
+        "head": "需求已就绪，下一步是平面",
+        "button": "给出平面方案"
+      },
+      "variants": {
+        "head": "您喜欢哪个平面？",
+        "button": "选这个",
+        "name": "方案 {n}",
+        "tab": "方案",
+        "more": "其他方案"
+      },
+      "edit": {
+        "head": "平面已就绪，下一步是结构",
+        "text": "点一下房间即可修改。",
+        "button": "生成结构"
+      },
+      "structure": {
+        "head": "结构已就绪，下一步是计算",
+        "button": "计算房屋"
+      },
+      "analysis": {
+        "head": "房屋已计算，下一步是成果文件",
+        "button": "生成文件"
+      },
+      "release": {
+        "head": "文件已就绪",
+        "button": "全部保存",
+        "old": "文件早于房屋的最近更改",
+        "again": "重新生成"
+      },
+      "errors": {
+        "head": "存在错误：{n}",
+        "button": "修正"
+      },
+      "say": {
+        "new_house": "我们开始设计一座新房子。",
+        "confirm": "需求正确，我确认。",
+        "correct": "请修改需求：{text}",
+        "plan": "请给出平面方案。",
+        "more": "请给出其他平面方案。",
+        "take": "我选方案 {id}（运行 {run}），请放入项目。",
+        "edit": "平面可以，请生成结构。",
+        "structure": "请汇总荷载并计算房屋。",
+        "analysis": "请生成项目文件。",
+        "errors": "请修正检查中的错误，并告诉我改了什么。",
+        "finding": "请处理检查结果 {code}：{text}",
+        "road": "道路沿地块的这条边：{side}（edge {edge}）。",
+        "room": "{level}，“{name}”（{id}）：{text}",
+        "back": "请把房屋恢复到更改 {seq}（{what}）之前。",
+        "file": "附上文件 {name}（blob {blob}），请读取。"
+      },
+      "room": {
+        "size": "{w} × {d} 米",
+        "ask": "这里要改什么？",
+        "words": [
+          "加大",
+          "缩小",
+          "与此房间互换："
+        ],
+        "button": "发到对话"
+      },
+      "area": "{n} 平方米",
+      "mass": "房屋重 {n} 吨",
+      "thing": "{name}：{n} 公斤",
+      "thing_over": "{name}：每平方米屋面 {n} 公斤",
+      "piles": "桩的受力程度",
+      "pile": "桩 {id} 承受 {n} 吨，允许 {most} 吨",
+      "no_analysis": "房屋尚未计算",
+      "no_findings": "没有问题",
+      "no_changes": "尚无更改",
+      "no_files": "尚无文件",
+      "severity": {
+        "error": "错误",
+        "warning": "警告"
+      },
+      "actor": {
+        "user": "您",
+        "agent": "智能体",
+        "external": "其他程序"
+      },
+      "back": "恢复之前的样子",
+      "discuss": "处理",
+      "show": "在平面上显示",
+      "open": "打开",
+      "share": "分享",
+      "save": "保存",
+      "kinds": {
+        "kml": "用于 Google Earth 的地块与房屋",
+        "ifc": "供 BIM 软件使用的房屋模型",
+        "loads": "结构上的荷载",
+        "results": "计算结果",
+        "dxf": "图纸",
+        "csv": "表格",
+        "pdf": "供阅读和打印的文档",
+        "other": "项目文件"
+      },
+      "running": "{what}：已进行 {time}",
+      "stop": "停止",
+      "stopping": "正在停止…",
+      "sent": "已发到对话",
+      "copied": "已复制，请粘贴到对话",
+      "sending": "正在发送文件…",
+      "failed": "未成功：{why}",
+      "starting": "正在启动 Sikkatu…",
+      "offline": "Sikkatu 没有响应",
+      "again": "重新连接",
+      "no_key": "此页面由 Operit 中的 Sikkatu 包打开：地址中没有密钥",
+      "whole": "全图",
+      "bigger": "放大",
+      "smaller": "缩小",
+      "theme": "切换明暗",
+      "whole_house": "整栋房子",
+      "close": "关闭"
+    }
+  },
+  "operit": {
+    "name": "Sikkatu — 房屋设计",
+    "description": "从第一句话到成果文件设计房屋：地块、需求、可供选择的平面、结构和基础、荷载、计算、IFC 模型和 DXF 图纸。当谈到房屋、地块、平面、草图、钻孔或 Sikkatu 项目时使用。",
+    "env": {
+      "SIKKATU_URL": "本设备上 Sikkatu 服务器的地址",
+      "SIKKATU_TOKEN": "服务器令牌。留空时，包会自行读取 Sikkatu 文件夹中的 token 文件",
+      "SIKKATU_HOME": "Operit 的 Linux 中 Sikkatu 的文件夹：程序、令牌和项目",
+      "SIKKATU_BIN": "如需使用其他版本，填写 sikkatu 程序文件",
+      "SIKKATU_LLM": "服务器的语言模型：live、off，留空则按项目设置"
+    },
+    "advice": "如何使用 Sikkatu。\n1. project 是 sikkatu:project_list 中的项目名，新房子用 sikkatu:project_new；reason 是原因，用用户的话，最多 300 字符；dry_run: true 只显示结果，不写入。先调用 sikkatu:project_status：返回阶段（stage）、要问用户的问题以及当前开放的操作。\n2. 工作规则在技能中：先用 sikkatu:skill，name = call-protocol，再读取当前阶段的技能。技能和描述中的操作名带点：struct.derive 就是 sikkatu:struct_derive。\n3. 用户关于房屋的话要逐字交给 sikkatu:brief_parse（text），并附上你的解析（facts）：解析由你完成。\n4. 数字和结论只取自返回内容，不要自己计算或承诺。ok: false 表示拒绝：原因和办法在 error 中。\n5. 长时间操作由包自行等待。如果返回的是 job 而不是结果，请调用 sikkatu:job，不要重复调用同一操作。\n6. 用户的文件（DXF 草图、KML 地块、勘察报告 PDF）用 sikkatu:upload 发送，并把得到的 blob 交给操作。成品文件由 sikkatu:save 提供。",
+    "advice_show": "7. 要在对话中展示房屋，请在回答中单独写一行 <sikkatu project=\"名称\"></sikkatu>，该处会出现带房间的平面。房屋有变化或需要选择平面时加上它，不要用文字复述平面。\n8. 对话旁可能打开着 Sikkatu 屏幕：用户在上面点的内容会作为他的消息发来。“第 1 层，“厨房”（spc-4）：加大”就是对房间 spc-4 的请求。",
+    "job": "返回 job 的操作结果如何。会自行等待结束；done 时操作的结果在 reply 中。",
+    "upload": "把用户的文件（DXF 草图、KML、KMZ 或 GeoJSON 格式的地块、勘察报告 PDF、钻孔 JSON）发送到 Sikkatu。返回 blob：连同文件名一起交给操作，例如 sikkatu:sketch_read、sikkatu:site_import 或 sikkatu:geology_read。文件保留一天。",
+    "upload_path": "设备上的文件路径，例如 /sdcard/Download/plan.dxf",
+    "save": "把项目的成品文件（IFC 模型、图纸、计算）放到设备的 Download/Sikkatu 文件夹，并说明位置。文件由 sikkatu:export_all 生成。",
+    "save_path": "sikkatu:out_list 中的一个文件，例如 model.ifc；不填则为全部",
+    "say": {
+      "show": "要展示给用户，请在回答中单独写一行：{tag}",
+      "running": "操作仍在进行。请用 job = {job} 调用 sikkatu:job；不要重复调用同一操作。",
+      "lost": "调用的回答没有收到，而且服务器已重新启动：是否完成不得而知。请读取项目的 sikkatu:ops_log：如果没有这次调用的记录，请重新调用。",
+      "address": "SIKKATU_URL 必须是本设备的地址：http://127.0.0.1:端口。现在是 {url}",
+      "no_linux": "Operit 的 Linux 没有响应：{why}。请在 Operit 中打开终端，等它安装完成后重试",
+      "no_program": "Operit 的 Linux 中没有 sikkatu 程序：请导入内含该程序的 sikkatu.toolpkg 包，或把程序放到 {path}",
+      "no_start": "Sikkatu 未能启动：{why}",
+      "no_token": "{url} 的服务器不接受该令牌：请检查 SIKKATU_TOKEN 和 SIKKATU_HOME",
+      "no_answer": "Sikkatu 没有回答：{why}",
+      "no_file": "设备上没有文件 {path}",
+      "no_files": "项目 {project} 还没有成品文件：由 sikkatu:export_all 生成",
+      "saved": "已保存：{path}",
+      "starting": "正在启动 Sikkatu…",
+      "installing": "正在安装 Sikkatu 程序，仅需一次…",
+      "again": "重试",
+      "open": "显示房屋",
+      "not_sent": "消息未能发到对话：{why}"
+    }
   }
 }

@@ -10,18 +10,27 @@
 //! write the arguments. So the schema of a tool is as plain as it can be made
 //! ([`input_schema`]), and what a client sends is read as that schema means it ([`Tool::call`]).
 //! What is right and what is not still says `dispatch`.
+//!
+//! The HTTP server offers the same tools to agents that are no clients of MCP (`GET /tools`,
+//! `POST /tools/NAME`, PR 6.9).
 
 use std::collections::BTreeMap;
 
 use serde_json::{json, Map, Value};
+use sikkatu_ops::inputs::input_path;
+use sikkatu_ops::lang::{self, Lang};
 use sikkatu_ops::{
-    gate, op_description, Call, CallError, Effect, EffectRule, Kind, LlmUse, Needs, OpDef, Registry,
+    gate, op_description, sha256_hex, Call, CallError, Effect, EffectRule, Kind, LlmUse, Needs,
+    OpDef, Registry,
 };
 
 use super::{fill, skills, texts};
 
 /// The tool that says what became of a job.
 pub const JOB_GET: &str = "job_get";
+
+/// The longest path in `inputs/` an operation takes, bytes.
+const PATH_MAX: usize = 200;
 
 /// What a tool takes besides the arguments of its operation, as [`Call`] names it.
 const ENVELOPE: [&str; 3] = ["project", "reason", "dry_run"];
@@ -46,7 +55,7 @@ pub struct Tool {
 
 /// The tools as `tools/list` gives them, and those that are operations by their names. `secs`
 /// is how long a tool is waited for.
-pub fn offered(registry: &'static Registry, secs: u64) -> (String, BTreeMap<String, Tool>) {
+pub(super) fn offered(registry: &'static Registry, secs: u64) -> (String, BTreeMap<String, Tool>) {
     let t = texts();
     let job = json!({
         "name": JOB_GET,
@@ -63,11 +72,21 @@ pub fn offered(registry: &'static Registry, secs: u64) -> (String, BTreeMap<Stri
     for tool in &mut tools {
         tool["annotations"] = hints(&EffectRule::Fixed(Effect::Read), LlmUse::None);
     }
+    let (told, ops) = operations(registry);
+    tools.extend(told);
+    (Value::from(tools).to_string(), ops)
+}
+
+/// The operations open to the agent as tools, in the order of the registry: what a program is
+/// told of each (its `name`, its `description`, its `inputSchema` and what a client may tell
+/// its user of it), and the tools by their names.
+pub fn operations(registry: &'static Registry) -> (Vec<Value>, BTreeMap<String, Tool>) {
+    let mut told = Vec::new();
     let mut ops = BTreeMap::new();
     for op in registry.ops().iter().filter(|o| o.agent) {
         let name = op.name.replace('.', "_");
         let schema = input_schema(op);
-        tools.push(json!({
+        told.push(json!({
             "name": name,
             "description": description(op),
             "inputSchema": schema,
@@ -76,7 +95,25 @@ pub fn offered(registry: &'static Registry, secs: u64) -> (String, BTreeMap<Stri
         let op = op.name;
         ops.insert(name, Tool { op, schema });
     }
-    (Value::from(tools).to_string(), ops)
+    (told, ops)
+}
+
+/// The tool that gives out the skills, as [`operations`] tells of the others.
+pub fn skill() -> Value {
+    skills::tool()
+}
+
+/// A short mark of the tools of `registry`, their names and arguments: two programs with the
+/// same mark mean the same calls.
+pub fn mark(registry: &'static Registry) -> String {
+    // The words are not part of it: they may be in another language.
+    let (_, tools) = lang::with(Lang::En, || operations(registry));
+    let of: Vec<Value> = tools
+        .iter()
+        .map(|(name, t)| json!([name, t.schema]))
+        .collect();
+    let mark = sha256_hex(Value::from(of).to_string().as_bytes());
+    mark.as_str()[..12].to_string()
 }
 
 /// What a client may tell its user of an operation before it calls it. Of an effect that
@@ -122,9 +159,19 @@ fn without_references(text: &str) -> String {
     let mut out = text.to_string();
     while let Some(at) = out.find("{{ref:") {
         let (before, after) = out.split_at(at);
-        let from = before.rfind(". ").max(before.rfind("; ")).unwrap_or(0);
-        let to = after.find(". ").or(after.rfind('.')).unwrap_or(after.len());
-        out.replace_range(from..at + to, "");
+        // Thai has no mark between two clauses, only a space.
+        let thai = text.contains(|c| ('\u{e00}'..='\u{e7f}').contains(&c));
+        let (from, to) = if thai {
+            (before.trim_end_matches([' ', '(']).rfind(' '), None)
+        } else {
+            let marks = [". ", "; ", "\u{3002}", "\u{ff1b}"];
+            let ends = [". ", "\u{3002}"];
+            let end = ends.iter().filter_map(|m| after.find(m)).min();
+            let from = marks.iter().filter_map(|m| before.rfind(m)).max();
+            (from, end.or(after.rfind('.')))
+        };
+        let to = at + to.unwrap_or(after.len());
+        out.replace_range(from.unwrap_or(0)..to, "");
     }
     out
 }
@@ -307,6 +354,7 @@ impl Tool {
         let mut call = json!({ "op": self.op });
         if let Value::Object(args) = &mut args {
             args.retain(|_, v| !v.is_null());
+            name_the_file(args);
             for name in ENVELOPE {
                 if let Some(given) = args.remove(name) {
                     call[name] = given;
@@ -358,6 +406,28 @@ fn put_right(given: &mut Value, schema: &Value, defs: &Map<String, Value>) {
     }
 }
 
+/// Beside the `blob` of a file that was sent, `file` says only what it is called, and a model
+/// writes what the user calls it or where it was on his device: that becomes a name in
+/// `inputs/`.
+fn name_the_file(args: &mut Map<String, Value>) {
+    if !args.get("blob").is_some_and(Value::is_string) {
+        return;
+    }
+    let Some(Value::String(file)) = args.get_mut("file") else {
+        return;
+    };
+    if input_path(file).is_ok() {
+        return;
+    }
+    let name = file.rsplit(['/', '\\']).next().unwrap_or("");
+    let kind = name.rfind('.').filter(|at| name.len() - at <= 10);
+    let (stem, kind) = name.split_at(kind.unwrap_or(name.len()));
+    let mut stem = stem.to_string();
+    // A report has a long name, and a path has its limit.
+    while "inputs/".len() + stem.len() + kind.len() > PATH_MAX && stem.pop().is_some() {}
+    *file = format!("inputs/{stem}{kind}");
+}
+
 /// Whether there may be a text at `schema`; it may where nothing is said.
 fn takes_text(schema: &Value, defs: &Map<String, Value>) -> bool {
     let schema = referred(schema, defs).unwrap_or(schema);
@@ -365,5 +435,59 @@ fn takes_text(schema: &Value, defs: &Map<String, Value>) -> bool {
         (Value::String(kind), _) => kind == "string",
         (_, Some(all)) => all.iter().any(|v| takes_text(v, defs)),
         _ => true,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What a user calls his file is no refusal when its bytes are there; without them the path
+    /// has to lead to the file.
+    #[test]
+    fn a_sent_file_may_have_any_name() {
+        let (_, tools) = operations(Registry::standard());
+        let blob = "0".repeat(64);
+        let file = |given: &str, blob: Option<&str>| {
+            let args = json!({"project": "house", "file": given, "blob": blob});
+            let call = tools["site_import"].call(args.as_object().unwrap().clone());
+            call.unwrap().args["file"].as_str().unwrap().to_string()
+        };
+        for (given, is) in [
+            ("inputs/maps/plot.kml", "inputs/maps/plot.kml"),
+            ("plot.kml", "inputs/plot.kml"),
+            ("/sdcard/Download/plot 2.kml", "inputs/plot 2.kml"),
+            ("C:\\maps\\plot.kml", "inputs/plot.kml"),
+            ("inputs/local/llm.json", "inputs/llm.json"),
+        ] {
+            assert_eq!(file(given, Some(&blob)), is);
+            assert_eq!(file(given, None), given);
+        }
+        let long = file(&format!("{}.pdf", "\u{439}".repeat(300)), Some(&blob));
+        assert!(input_path(&long).is_ok(), "{long}");
+        assert!(long.ends_with("\u{439}.pdf") && long.len() > 190, "{long}");
+    }
+
+    /// A clause about pointers goes, and every other word of an operation stays, whatever the
+    /// marks of the language.
+    #[test]
+    fn a_clause_about_pointers_is_left_out() {
+        let mut cut = 0;
+        for l in Lang::ALL {
+            for op in Registry::standard().ops() {
+                let all = lang::with(l, || op_description(op.name)).unwrap_or("");
+                let left = without_references(all);
+                let Some(at) = all.find("{{ref:") else {
+                    assert_eq!(left, all);
+                    continue;
+                };
+                cut += 1;
+                let left = left.trim_end_matches(['.', '\u{3002}']);
+                assert!(all.starts_with(left), "{l:?} {}: {left}", op.name);
+                let gone = all[left.len()..at].chars().count();
+                assert!((5..60).contains(&gone), "{l:?} {}: {left}", op.name);
+            }
+        }
+        assert!(cut >= Lang::ALL.len(), "{cut}");
     }
 }

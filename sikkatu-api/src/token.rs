@@ -60,13 +60,14 @@ impl Token {
         }
     }
 
-    /// Whether `given` is the token. How long this takes says nothing of how much of it was
-    /// right: the hashes of the two are compared, and to the end.
+    /// What a program of this device sends with its requests.
+    pub(crate) fn text(&self) -> &str {
+        &self.0
+    }
+
+    /// Whether `given` is the token.
     pub fn is(&self, given: &str) -> bool {
-        let ours = sha256_hex(self.0.as_bytes());
-        let theirs = sha256_hex(given.as_bytes());
-        let pairs = ours.as_str().bytes().zip(theirs.as_str().bytes());
-        pairs.fold(0, |differ, (a, b)| differ | (a ^ b)) == 0
+        same(&self.0, given)
     }
 
     /// Whether the token stands somewhere in `bytes`. This too takes the same time whatever
@@ -78,6 +79,14 @@ impl Token {
             .windows(ours.len())
             .fold(false, |found, w| found | same(w))
     }
+}
+
+/// Whether `given` is the secret `ours`. How long this takes says nothing of how much of it was
+/// right: the hashes of the two are compared, and to the end.
+pub(crate) fn same(ours: &str, given: &str) -> bool {
+    let (ours, given) = (sha256_hex(ours.as_bytes()), sha256_hex(given.as_bytes()));
+    let pairs = ours.as_str().bytes().zip(given.as_str().bytes());
+    pairs.fold(0, |differ, (a, b)| differ | (a ^ b)) == 0
 }
 
 /// Makes `file` with a new token: 32 random bytes as hex digits. A file that exists is left

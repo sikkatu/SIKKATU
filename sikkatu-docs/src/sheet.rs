@@ -8,6 +8,9 @@
 //! opens the variants in SikkatuCAD; the plan of a sketch has the sketch over each storey
 //! in red dashes and the list of its changes under the column. The words are those of
 //! `data/plan_texts_ru.json`, object `sheet`.
+//!
+//! What a storey looks like is said once, by [`storey`], to whatever holds the [`Pen`]: this
+//! sheet, or the picture of a storey for a screen ([`crate::picture`], PR 6.9).
 
 use std::collections::BTreeMap;
 use std::f64::consts::{FRAC_PI_2, PI};
@@ -24,7 +27,7 @@ use sikkatu_model::frame::{frame_rules, light_frame};
 use sikkatu_model::{catalog, Arch, GridAxis, Jamb, Level, StairHand, StairKind, StairStart};
 
 /// The words of the sheet.
-fn words() -> &'static BTreeMap<String, String> {
+pub(crate) fn words() -> &'static BTreeMap<String, String> {
     static W: sikkatu_model::lang::ByLang<BTreeMap<String, String>> =
         sikkatu_model::lang::ByLang::new();
     sikkatu_model::lang::object(sikkatu_model::lang::TextFile::Plan, "sheet", &W)
@@ -69,6 +72,27 @@ const LAYERS: [(&str, Color, &str); 10] = [
     ("ROOM", Color::WHITE, ""),
     ("TITLE", Color::WHITE, ""),
 ];
+
+/// What a storey is drawn with: the points in the millimetres of the drawing, the layers those
+/// of [`LAYERS`] (PR 6.9).
+pub(crate) trait Pen {
+    fn line(&mut self, a: [f64; 2], b: [f64; 2], layer: &str);
+    fn polyline(&mut self, pts: &[[f64; 2]], closed: bool, layer: &str);
+    /// A figure filled all over.
+    fn solid(&mut self, pts: &[[f64; 2]], layer: &str);
+    /// A circle in a full line, whatever the lines of its layer.
+    fn circle(&mut self, at: [f64; 2], r: f64, layer: &str);
+    /// A counterclockwise arc from the direction `from` to `to` (unit vectors along the axes).
+    fn arc(&mut self, c: [f64; 2], r: f64, from: [f64; 2], to: [f64; 2], layer: &str);
+    /// Lines of text one under another, the middle of them at `at`.
+    fn label(&mut self, lines: &[String], at: [f64; 2], height: f64, layer: &str);
+    /// The height of the letters of a room's name, mm: the usual one and the least.
+    fn letters(&self) -> [f64; 2] {
+        [ROOM_LABEL_HEIGHT, ROOM_LABEL_MIN]
+    }
+    /// What is drawn from here on belongs to the element `id`, or to none.
+    fn element(&mut self, _id: Option<&str>) {}
+}
 
 struct Sheet {
     doc: CadDocument,
@@ -121,6 +145,14 @@ impl Sheet {
         let _ = self.doc.add_entity(e);
     }
 
+    fn text(&mut self, value: &str, at: [f64; 2], height: f64, layer: &str) {
+        let mut t = Text::with_value(value, Vector3::new(at[0], at[1], 0.0)).with_height(height);
+        t.style = TEXT_STYLE.to_string();
+        self.add(EntityType::Text(t), layer);
+    }
+}
+
+impl Pen for Sheet {
     fn line(&mut self, a: [f64; 2], b: [f64; 2], layer: &str) {
         self.add(
             EntityType::Line(Line::from_coords(a[0], a[1], 0.0, b[0], b[1], 0.0)),
@@ -149,34 +181,6 @@ impl Sheet {
         self.polyline(pts, true, layer);
     }
 
-    fn text(&mut self, value: &str, at: [f64; 2], height: f64, layer: &str) {
-        let mut t = Text::with_value(value, Vector3::new(at[0], at[1], 0.0)).with_height(height);
-        t.style = TEXT_STYLE.to_string();
-        self.add(EntityType::Text(t), layer);
-    }
-
-    /// Text in lines (`\P`), its middle at `at`, or its top left corner there with a
-    /// width to wrap to. Without a width the text does not wrap (a width of 0; the
-    /// default of 10 would break a label at its spaces).
-    fn mtext(&mut self, value: &str, at: [f64; 2], height: f64, wrap: Option<f64>, layer: &str) {
-        let mut m = MText::with_value(value, Vector3::new(at[0], at[1], 0.0));
-        m.height = height;
-        m.style = TEXT_STYLE.to_string();
-        match wrap {
-            Some(w) => {
-                m.rectangle_width = w;
-                m.attachment_point = acadrust::entities::AttachmentPoint::TopLeft;
-            }
-            None => {
-                m.rectangle_width = 0.0;
-                m.attachment_point = acadrust::entities::AttachmentPoint::MiddleCenter;
-            }
-        }
-        self.add(EntityType::MText(Box::new(m)), layer);
-    }
-
-    /// A circle in a full line, whatever the line type of its layer (the mark of an
-    /// axis on the layer of the dash-dotted axes).
     fn circle(&mut self, at: [f64; 2], r: f64, layer: &str) {
         let mut e = EntityType::Circle(Circle::from_center_radius(
             Vector3::new(at[0], at[1], 0.0),
@@ -186,8 +190,6 @@ impl Sheet {
         self.add(e, layer);
     }
 
-    /// A counterclockwise arc from the direction `from` to `to` (unit vectors along
-    /// the axes).
     fn arc(&mut self, c: [f64; 2], r: f64, from: [f64; 2], to: [f64; 2], layer: &str) {
         let angle = |d: [f64; 2]| -> f64 {
             match (d[0] > 0.5, d[0] < -0.5, d[1] > 0.5) {
@@ -206,6 +208,17 @@ impl Sheet {
             )),
             layer,
         );
+    }
+
+    /// The lines do not wrap by themselves (a width of 0; the default of 10 would break a
+    /// label at its spaces).
+    fn label(&mut self, lines: &[String], at: [f64; 2], height: f64, layer: &str) {
+        let mut m = MText::with_value(lines.join("\\P"), Vector3::new(at[0], at[1], 0.0));
+        m.height = height;
+        m.style = TEXT_STYLE.to_string();
+        m.rectangle_width = 0.0;
+        m.attachment_point = acadrust::entities::AttachmentPoint::MiddleCenter;
+        self.add(EntityType::MText(Box::new(m)), layer);
     }
 }
 
@@ -242,16 +255,16 @@ const ROOM_LABEL_HEIGHT: f64 = 220.0;
 const ROOM_LABEL_MIN: f64 = 140.0;
 
 /// The name of a room in lines no wider than `width` (letters about 0.65 of their height
-/// wide), and the height of its letters: 220 mm, less when its longest word does not fit,
-/// but not under 140 mm.
-fn room_label(name: &str, width: f64) -> (Vec<String>, f64) {
+/// wide), and the height of its letters: `most`, less when its longest word does not fit,
+/// but not under `least`.
+fn room_label(name: &str, width: f64, [most, least]: [f64; 2]) -> (Vec<String>, f64) {
     let longest = name
         .split_whitespace()
         .map(|w| w.chars().count())
         .max()
         .unwrap_or(0)
         .max(1) as f64;
-    let height = (width / (0.65 * longest)).clamp(ROOM_LABEL_MIN, ROOM_LABEL_HEIGHT);
+    let height = (width / (0.65 * longest)).clamp(least, most);
     let max = ((width / (0.65 * height)) as usize).max(1);
     (lines_of(name, max), height)
 }
@@ -261,11 +274,11 @@ fn num(v: &Value) -> f64 {
 }
 
 /// One variant: its storeys from the lowest up, each drawn below the one before.
-struct Variant<'a> {
+pub(crate) struct Variant<'a> {
     c: &'a Value,
-    levels: Vec<Level>,
-    grid: Vec<GridAxis>,
-    arch: Arch,
+    pub levels: Vec<Level>,
+    pub grid: Vec<GridAxis>,
+    pub arch: Arch,
     /// Thickness of each wall type.
     thick: BTreeMap<String, f64>,
     /// Kind, operation and size of each opening type.
@@ -273,7 +286,7 @@ struct Variant<'a> {
 }
 
 impl<'a> Variant<'a> {
-    fn new(c: &'a Value) -> Result<Variant<'a>, String> {
+    pub fn new(c: &'a Value) -> Result<Variant<'a>, String> {
         let de = |k: &str| c[k].clone();
         let mut levels: Vec<Level> =
             serde_json::from_value(de("levels")).map_err(|e| format!("levels: {e}"))?;
@@ -306,6 +319,11 @@ impl<'a> Variant<'a> {
             thick,
             types,
         })
+    }
+
+    /// How thick a wall of the type `id` is, mm.
+    pub fn thickness(&self, id: &str) -> Option<f64> {
+        self.thick.get(id).copied()
     }
 }
 
@@ -551,7 +569,7 @@ pub fn draw_over(
 }
 
 /// The rooms, doors, windows and stairs of one storey of the sketch as drawn.
-fn over(s: &mut Sheet, o: &OverlayStorey, at: &dyn Fn([f64; 2]) -> [f64; 2]) {
+fn over(s: &mut Sheet, o: &OverlayStorey, at: At) {
     for c in &o.contours {
         let pts: Vec<[f64; 2]> = c.iter().map(|p| at(*p)).collect();
         s.polyline(&pts, true, "SKETCH");
@@ -715,22 +733,14 @@ fn name_box(c: &[sikkatu_model::Xy]) -> [i64; 4] {
 /// A wall lower than this is a guard one looks over, drawn as its two faces.
 const LOW_WALL: i64 = 1500;
 
-/// One storey of a variant, placed by `at`.
-fn storey(
-    s: &mut Sheet,
-    v: &Variant,
-    l: &Level,
-    at: &dyn Fn([f64; 2]) -> [f64; 2],
-    columns: &[(i64, i64)],
-    top: bool,
-    word: &dyn Fn(&str) -> String,
-) {
-    let f = &v.c["footprint"];
-    let (x0, y0, x1, y1) = (num(&f[0]), num(&f[1]), num(&f[2]), num(&f[3]));
-    // Axes with their marks: marks that would cover each other move apart, the line of
-    // the axis bent to its mark (PR 3.16).
+/// Where a point of the plan is drawn.
+type At<'a> = &'a dyn Fn([f64; 2]) -> [f64; 2];
+
+/// The axes of `grid` over a house in the box `[x0, y0, x1, y1]`, with their marks: marks that
+/// would cover each other move apart, the line of the axis bent to its mark (PR 3.16).
+pub(crate) fn axes(s: &mut dyn Pen, grid: &[GridAxis], [x0, y0, x1, y1]: [f64; 4], at: At) {
     for dir in [sikkatu_model::GridDir::X, sikkatu_model::GridDir::Y] {
-        let mut axes: Vec<&GridAxis> = v.grid.iter().filter(|g| g.dir == dir).collect();
+        let mut axes: Vec<&GridAxis> = grid.iter().filter(|g| g.dir == dir).collect();
         axes.sort_by_key(|g| g.pos_mm.0);
         let pos: Vec<f64> = axes.iter().map(|g| g.pos_mm.0 as f64).collect();
         for ((g, pos), m) in axes.iter().zip(&pos).zip(spread(&pos, 2.1 * AXIS_MARK)) {
@@ -751,9 +761,30 @@ fn storey(
             s.line(at(pt(AXIS_MARK, m)), at(bend), "AXIS");
             s.line(at(bend), at(far), "AXIS");
             s.circle(at(pt(0.0, m)), AXIS_MARK, "AXIS");
-            s.mtext(&g.label, at(pt(0.0, m)), 300.0, None, "AXIS");
+            s.label(
+                std::slice::from_ref(&g.label),
+                at(pt(0.0, m)),
+                300.0,
+                "AXIS",
+            );
         }
     }
+}
+
+/// One storey of a variant, placed by `at`.
+pub(crate) fn storey(
+    s: &mut dyn Pen,
+    v: &Variant,
+    l: &Level,
+    at: At,
+    columns: &[(i64, i64)],
+    top: bool,
+    word: &dyn Fn(&str) -> String,
+) {
+    let f = &v.c["footprint"];
+    let around = [num(&f[0]), num(&f[1]), num(&f[2]), num(&f[3])];
+    let [x0, y0, x1, y1] = around;
+    axes(s, &v.grid, around, at);
     // Rooms: name and area.
     // The room of a stair needs no name over its treads.
     let bare = |x: &sikkatu_model::Space| {
@@ -769,15 +800,17 @@ fn storey(
         // The name in lines that fit the room between its walls (a long name such as
         // that of a hall of the second storey would cross them), smaller letters when
         // one word alone is wider.
-        let (lines, height) = room_label(&sp.name, hx - lx - ROOM_LABEL_MARGIN);
-        s.mtext(
-            &format!("{}\\P{area}", lines.join("\\P")),
+        let (mut lines, height) = room_label(&sp.name, hx - lx - ROOM_LABEL_MARGIN, s.letters());
+        lines.push(area);
+        s.element(Some(sp.id.as_str()));
+        s.label(
+            &lines,
             at([(lx + hx) / 2.0, (ly + hy) / 2.0]),
             height,
-            None,
             "ROOM",
         );
     }
+    s.element(None);
     // The opening over a room two storeys high has no room of its storey: a cross in each
     // of its parts and its name in the largest (PR 3.16).
     let parts = open_above(v, l);
@@ -790,12 +823,12 @@ fn storey(
         if parts[..n].iter().any(|q| meets(q, r)) {
             continue;
         }
-        let (lines, height) = room_label(&word("open_above"), x1 - x0 - ROOM_LABEL_MARGIN);
-        s.mtext(
-            &lines.join("\\P"),
+        let width = x1 - x0 - ROOM_LABEL_MARGIN;
+        let (lines, height) = room_label(&word("open_above"), width, s.letters());
+        s.label(
+            &lines,
             at([(x0 + x1) / 2.0, y0 + (y1 - y0) / 4.0]),
             height,
-            None,
             "ROOM",
         );
     }
@@ -827,6 +860,7 @@ fn storey(
             from = (o.offset_mm.0 + o.width_mm.0) as f64;
         }
         pieces.push((from, len + t / 2.0));
+        s.element(Some(w.id.as_str()));
         for (u, w2) in pieces.into_iter().filter(|(u, w2)| w2 > u) {
             let faces = [
                 p(u, -t / 2.0),
@@ -850,6 +884,7 @@ fn storey(
             } else {
                 "WINDOW"
             };
+            s.element(Some(o.id.as_str()));
             s.line(p(o0, -t / 2.0), p(o0, t / 2.0), layer);
             s.line(p(o1, -t / 2.0), p(o1, t / 2.0), layer);
             match (o.kind, op) {
@@ -892,6 +927,7 @@ fn storey(
             }
         }
     }
+    s.element(None);
     // Columns of the light frame on this storey's outline.
     for &(cx, cy) in columns {
         let (cx, cy) = (cx as f64, cy as f64);
@@ -925,8 +961,10 @@ fn storey(
         .iter()
         .filter(|x| x.from == l.id || x.to == l.id)
     {
+        s.element(Some(st.id.as_str()));
         stair(s, st, height(&st.from, &st.to), at);
     }
+    s.element(None);
     // The roof over the top storey.
     if top {
         for r in &v.arch.roofs {
@@ -944,7 +982,7 @@ fn storey(
 
 /// A stair in plan: its rectangle, the risers of its flights, its landings and the
 /// line up the flights with an arrow at the top.
-fn stair(s: &mut Sheet, st: &sikkatu_model::Stair, height: i64, at: &dyn Fn([f64; 2]) -> [f64; 2]) {
+fn stair(s: &mut dyn Pen, st: &sikkatu_model::Stair, height: i64, at: At) {
     let (x0, y0) = (st.rect.min.0 .0 as f64, st.rect.min.1 .0 as f64);
     let (x1, y1) = (st.rect.max.0 .0 as f64, st.rect.max.1 .0 as f64);
     s.polyline(
@@ -1079,18 +1117,19 @@ mod tests {
     /// wider than the room makes the letters smaller, down to 140 mm.
     #[test]
     fn room_names_fit_their_rooms() {
+        const SIZES: [f64; 2] = [ROOM_LABEL_HEIGHT, ROOM_LABEL_MIN];
         // "Hall of the second storey" in Russian, in a room 2.2 m wide inside.
         let hall = "\u{425}\u{43e}\u{43b}\u{43b} \u{432}\u{442}\u{43e}\u{440}\u{43e}\u{433}\u{43e} \u{44d}\u{442}\u{430}\u{436}\u{430}";
-        let (lines, h) = room_label(hall, 2200.0 - ROOM_LABEL_MARGIN);
+        let (lines, h) = room_label(hall, 2200.0 - ROOM_LABEL_MARGIN, SIZES);
         assert_eq!(h, ROOM_LABEL_HEIGHT);
         assert_eq!(lines.len(), 2, "{lines:?}");
         for l in &lines {
             assert!(l.chars().count() as f64 * 0.65 * h <= 1800.0, "{l}");
         }
         // A short name stays on one line.
-        assert_eq!(room_label("Kitchen", 3000.0).0, ["Kitchen"]);
+        assert_eq!(room_label("Kitchen", 3000.0, SIZES).0, ["Kitchen"]);
         // One long word in a narrow room: smaller letters, never under the least.
-        let (lines, h) = room_label("Storeroom", 1000.0);
+        let (lines, h) = room_label("Storeroom", 1000.0, SIZES);
         assert_eq!(lines, ["Storeroom"]);
         assert!((ROOM_LABEL_MIN..ROOM_LABEL_HEIGHT).contains(&h), "{h}");
     }

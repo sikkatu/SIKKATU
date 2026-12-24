@@ -1,0 +1,1376 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The page of `sikkatu serve` (PR 6.9): the house beside the conversation. It reads what
+// `sikkatu-api/src/view.rs` gives and changes nothing itself. What is to be done it says into
+// the conversation, in the words of the user, through the program that shows it:
+//
+//   SikkatuHost.say(text)                      puts the text into the conversation
+//   SikkatuHost.open | share(project, path)    shows a file of out/, or hands it on
+//   SikkatuHost.save(project, path)            keeps it where the user finds it; '' is all.
+//                                              These three give {told}, words for the user
+//   SikkatuHost.renew()                        starts the server when it is gone: {key}, or
+//                                              none while it is still starting
+//   SikkatuHost.close()                        puts the page away
+//   SikkatuHost.show()                         opens the page a card stands for
+//
+// Each gives its answer once it is done, or throws what is in the way; the last two are there
+// where they make sense. In a browser by itself the page gives the words to be copied.
+'use strict';
+
+// ---------------------------------------------------------------- what the page was given
+
+// After the `#`, which goes to no server: the key `k`; the house `p`, else it is the one the
+// conversation is about; the language `l` of the tablet; `c=1` for a card in the conversation.
+let given = new URLSearchParams(location.hash.slice(1));
+let key = given.get('k') || '';
+const inChat = given.get('c') === '1';
+/** The program around the page: it may put another object in this place at any time. */
+const host = () => window.SikkatuHost;
+const FOUNDATION = 'foundation';
+const PLOT = 'plot';
+
+let words = null;
+/** What is shown: the house as the server tells of it. */
+let house = null;
+/** Its name when the user chose it himself. */
+let pinned = given.get('p');
+let level = '';
+/** The variant of the plan that is looked at, instead of the house itself. */
+let variant = null;
+let tab = 'brief';
+/** The room that was touched, or the side of the plot, which has its number in `edge`. */
+let room = null;
+/** What was said last waits for the house to change. */
+let said = 0;
+
+const byId = (id) => document.getElementById(id);
+
+/** An element with its attributes; `text`, and `on…` for what it does. */
+function el(tag, with_ = {}, ...inside) {
+  const e = document.createElement(tag);
+  for (const [name, value] of Object.entries(with_)) {
+    if (name === 'text') e.textContent = value;
+    else if (name.startsWith('on')) e.addEventListener(name.slice(2), value);
+    else if (value === true) e.setAttribute(name, '');
+    else if (value !== false && value != null) e.setAttribute(name, value);
+  }
+  e.append(...inside.flat().filter((k) => k != null && k !== false));
+  return e;
+}
+
+const ICONS = {
+  down: 'M6 9l6 6 6-6',
+  close: 'M6 6l12 12M18 6L6 18',
+  clip: 'M20 11l-8.5 8.5a5 5 0 0 1-7-7L13 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L14 7',
+  dark: 'M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z',
+  whole: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
+  bigger: 'M12 5v14M5 12h14',
+  smaller: 'M5 12h14',
+};
+
+function icon(name) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(NS, 'path');
+  path.setAttribute('d', ICONS[name]);
+  svg.append(path);
+  return svg;
+}
+
+const iconButton = (name, label, onclick) =>
+  el('button', { class: 'icon', title: label, 'aria-label': label, onclick }, icon(name));
+
+/** `text` with the values put where it names them. */
+const fill = (text, values = {}) =>
+  text.replace(/\{(\w+)\}/g, (hole, name) => (name in values ? values[name] : hole));
+
+const number = (n, digits = 1) =>
+  Number(n).toLocaleString(words.lang, { maximumFractionDigits: digits });
+
+function bytes(n) {
+  const [value, unit] = n < 1e6 ? [n / 1e3, 'kilobyte'] : [n / 1e6, 'megabyte'];
+  return Math.max(value, 0.1).toLocaleString(words.lang, {
+    style: 'unit',
+    unit,
+    maximumFractionDigits: 1,
+  });
+}
+
+// ---------------------------------------------------------------- the server
+
+class NoKey extends Error {}
+
+async function ask(path, more = {}) {
+  const headers = { Authorization: `Bearer ${key}`, ...more.headers };
+  const answer = await fetch(path, { cache: 'no-store', ...more, headers });
+  if (answer.status === 401) throw new NoKey();
+  if (!answer.ok) {
+    const reply = await answer.json().catch(() => null);
+    throw new Error(reply?.error?.message || `HTTP ${answer.status}`);
+  }
+  return answer;
+}
+
+const at = (...names) => `/${names.map(encodeURIComponent).join('/')}`;
+
+async function readWords(lang) {
+  if (words?.lang === lang) return;
+  const query = new URLSearchParams({ lang });
+  words = await (await fetch(`/view/texts?${query}`)).json();
+  document.documentElement.lang = words.lang;
+}
+
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+
+/** Whether the page is looked at; a promise that it is again. */
+const seen = () =>
+  new Promise((done) => {
+    const look = () => {
+      if (document.hidden) return;
+      document.removeEventListener('visibilitychange', look);
+      done();
+    };
+    document.addEventListener('visibilitychange', look);
+    look();
+  });
+
+/** Stops the waiting for news, to ask anew. */
+let waiting = new AbortController();
+/** What the server is to be asked for next: the house as this tag names it is here. */
+let tag = '';
+
+function askAnew() {
+  tag = '';
+  waiting.abort();
+}
+
+/** Shows the house, and again whenever something in it changes. */
+async function follow() {
+  let failed = 0;
+  let renewed = false;
+  for (;;) {
+    await seen();
+    waiting = new AbortController();
+    try {
+      const path = pinned ? at('view', 'house', pinned) : '/view/house';
+      // There may be several cards, and a browser holds few connections to one server: a card
+      // does not wait for news, it asks now and then.
+      const query = new URLSearchParams(tag ? { since: tag, wait: inChat ? 0 : 25 } : {});
+      const answer = await ask(`${path}?${query}`, { signal: waiting.signal });
+      const now = await answer.json();
+      if (failed) news();
+      [failed, renewed] = [0, false];
+      if (!now.same && !waiting.signal.aborted) {
+        tag = now.tag;
+        await show(now.house);
+      }
+      if (inChat) await sleep(4000);
+    } catch (e) {
+      if (waiting.signal.aborted) continue;
+      failed += 1;
+      tag = '';
+      const noKey = e instanceof NoKey;
+      // A server that was started anew has another key, and one that is gone is started: once
+      // by itself, afterwards when the user says so.
+      if (host() && !renewed && (noKey || failed > 1)) {
+        renewed = true;
+        await renew();
+      } else {
+        if (noKey || failed > 1) offline(noKey);
+        await sleep(noKey ? 3000 : 1500);
+      }
+    }
+  }
+}
+
+/** Whether the host is looking for the server, and what it said was in the way. */
+let renewing = false;
+let trouble = '';
+
+/** Gets the key of the server from the host, which starts it when it is gone. */
+async function renew() {
+  if (renewing) return;
+  renewing = true;
+  trouble = '';
+  news(words.starting);
+  try {
+    let now = '';
+    while (!now) {
+      now = (await byHost('renew')).key;
+      if (!now) await sleep(1000);
+    }
+    key = now;
+  } catch (e) {
+    trouble = e.message;
+  }
+  renewing = false;
+  if (trouble) offline();
+  else askAnew();
+}
+
+function offline(noKey) {
+  if (renewing) return;
+  if (noKey && !host()) return news(words.no_key);
+  const again = () => (host() ? renew() : askAnew());
+  const button = el('button', { class: 'also', text: words.again, onclick: again });
+  news(trouble || words.offline, button);
+}
+
+// ---------------------------------------------------------------- what the host does
+
+/** Has the host do `what`. The page stands still meanwhile, so what it shows is drawn first. */
+async function byHost(what, ...more) {
+  const drawnOnce = new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
+  await Promise.race([drawnOnce, sleep(200)]);
+  return (await host()[what](...more)) || {};
+}
+
+/** Tells the user that something did not work. */
+const failure = (e) => toast(fill(words.failed, { why: e.message }), true);
+
+/** What was said waits for the house to change: `since` when, or no more. */
+function waits(since) {
+  said = since;
+  if (!house) return;
+  lists();
+  next();
+}
+
+/** Puts `text` into the conversation; whether it went. */
+async function say(text) {
+  if (host()) {
+    waits(Date.now());
+    try {
+      await byHost('say', text);
+    } catch (e) {
+      waits(0);
+      failure(e);
+      return false;
+    }
+    toast(words.sent);
+    // It may change nothing at all: then the buttons are there again.
+    setTimeout(() => Date.now() - said >= 20000 && waits(0), 20500);
+    // Where the page covers the conversation, the answer is what is waited for.
+    if (host().close && innerWidth > screen.width - 40) byHost('close').catch(failure);
+    return true;
+  }
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const area = document.body.appendChild(el('textarea'));
+    area.value = text;
+    area.select();
+    document.execCommand('copy');
+    area.remove();
+  }
+  toast(words.copied);
+  return true;
+}
+
+const sayWord = (name, values) => say(fill(words.say[name], values));
+
+/** Does `what` with a file of the project: `open`, `share` or `save`. */
+async function withFile(what, path) {
+  if (host()) {
+    try {
+      const { told } = await byHost(what, house.name, path);
+      if (told) toast(told);
+    } catch (e) {
+      failure(e);
+    }
+    return;
+  }
+  const files = path ? [path] : house.files.of.map((f) => f.path);
+  for (const p of files) {
+    try {
+      const answer = await ask(at('files', house.name, 'out', ...p.split('/')));
+      const url = URL.createObjectURL(await answer.blob());
+      el('a', { href: url, download: p.split('/').pop() }).click();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (e) {
+      failure(e);
+    }
+  }
+}
+
+/** Sends a file of the user to the server and says into the conversation that it is there. */
+function attach() {
+  // No kinds are named: a view inside an application may look for one kind by all their names.
+  const input = el('input', { type: 'file' });
+  input.addEventListener('change', async () => {
+    const file = input.files[0];
+    if (!file) return;
+    toast(words.sending);
+    try {
+      const answer = await ask('/blobs', { method: 'POST', body: file });
+      const { blob } = await answer.json();
+      await sayWord('file', { name: file.name, blob });
+    } catch (e) {
+      failure(e);
+    }
+  });
+  input.click();
+}
+
+window.addEventListener('hashchange', () => {
+  given = new URLSearchParams(location.hash.slice(1));
+  key = given.get('k') || key;
+  askAnew();
+});
+
+// ---------------------------------------------------------------- the page
+
+let toastEnds = 0;
+
+function toast(text, bad = false) {
+  byId('toast')?.remove();
+  const it = el('div', { id: 'toast', class: bad && 'bad', role: 'status', text });
+  document.body.append(it);
+  clearTimeout(toastEnds);
+  toastEnds = setTimeout(() => it.remove(), bad ? 8000 : 3500);
+}
+
+/** A line over the picture that something is wrong; none takes it away. */
+function news(text, ...more) {
+  const place = byId('news') || document.body.insertBefore(el('div'), document.body.firstChild);
+  place.id = 'news';
+  if (text) {
+    place.replaceChildren(el('div', { class: 'news bad' }, el('span', { text }), ...more));
+  } else {
+    place.replaceChildren(...(house?.jobs || []).map(atWork));
+  }
+}
+
+/** A call that is being made. */
+function atWork(job) {
+  const time = () => {
+    const s = Math.max(0, Math.round((Date.now() - Date.parse(job.since)) / 1000));
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  };
+  const text = el('span');
+  const tell = () => (text.textContent = fill(words.running, { what: job.what, time: time() }));
+  tell();
+  const ticks = setInterval(() => (text.isConnected ? tell() : clearInterval(ticks)), 1000);
+  const stop = el('button', {
+    class: 'also',
+    text: job.stopping ? words.stopping : words.stop,
+    disabled: job.stopping,
+    onclick: () => ask(at('jobs', job.job), { method: 'DELETE' }).catch(() => {}),
+  });
+  return el('div', { class: 'news' }, text, stop);
+}
+
+const THEME = 'sikkatu-theme';
+
+function theme(change = false) {
+  const root = document.documentElement;
+  const dark = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  let now = dark;
+  try {
+    now = localStorage.getItem(THEME) || dark;
+    if (change) {
+      now = now === 'dark' ? 'light' : 'dark';
+      localStorage.setItem(THEME, now);
+    }
+  } catch {
+    if (change) now = root.dataset.theme === 'dark' ? 'light' : 'dark';
+  }
+  root.dataset.theme = now;
+}
+
+/** Shows `now`, the house as it is. */
+async function show(now) {
+  const before = house;
+  house = now;
+  if (!house) return start();
+  await readWords(house.lang);
+  said = 0;
+  const other = before?.name !== house.name;
+  if (other || !byId('picture')) {
+    document.body.className = inChat ? 'card' : '';
+    document.body.replaceChildren(
+      el('header', { id: 'top' }),
+      el('ol', { id: 'steps' }),
+      el('div', { id: 'news' }),
+      el('section', { id: 'next' }),
+      el('main', { id: 'picture' }),
+      el('section', { id: 'lists' }),
+    );
+    [level, variant, room] = ['', null, null];
+    pictures.clear();
+  }
+  const run = house.variants?.run;
+  const choosing = house.stage === 'plan' && house.variants?.of.length;
+  if (choosing && (!variant || variant.run !== run)) variant = { run, id: house.variants.of[0].id };
+  if (variant && (variant.run !== run || (before?.stage === 'plan' && !choosing))) variant = null;
+  const more = choosing && before?.variants?.run !== run;
+  if (other || more || before.stage !== house.stage) tab = more ? 'rooms' : TAB_OF[house.stage];
+  // The first plan is what is looked at then, no more the plot alone.
+  if (!other && !before.storeys.length && house.storeys.length) level = house.storeys[0].id;
+  document.title = house.title || house.name;
+  heading();
+  steps();
+  news();
+  next();
+  lists();
+  await picture(true);
+  roomAgain();
+  lists();
+  await readPictures();
+  lists();
+}
+
+// The list that says most at a stage.
+const TAB_OF = {
+  input: 'brief',
+  summary: 'brief',
+  plan: 'brief',
+  edit: 'rooms',
+  structure: 'findings',
+  analysis: 'analysis',
+  design: 'analysis',
+  release: 'files',
+};
+
+function heading() {
+  const name = el(
+    'button',
+    { class: 'title', 'aria-haspopup': 'true', onclick: houses },
+    el('b', { text: house.title || house.name }),
+    icon('down'),
+  );
+  const { show: whole } = host() || {};
+  const buttons = inChat
+    ? [whole && iconButton('whole', words.open, () => byHost('show').catch(failure))]
+    : [
+        iconButton('clip', words.attach, attach),
+        iconButton('dark', words.theme, () => theme(true)),
+        away(),
+      ];
+  byId('top').replaceChildren(
+    inChat ? el('div', { class: 'title' }, el('b', { text: house.title || house.name })) : name,
+    ...buttons.filter(Boolean),
+  );
+}
+
+/** The button that puts the page away, where that can be done. */
+const away = () =>
+  host()?.close && iconButton('close', words.close, () => byHost('close').catch(failure));
+
+/** The houses to choose from. */
+async function houses() {
+  const close = () => byId('menu')?.remove();
+  const choose = (name) => () => {
+    close();
+    pinned = name;
+    askAnew();
+  };
+  let all = [];
+  try {
+    all = (await (await ask('/view/houses')).json()).result.projects;
+  } catch (e) {
+    return failure(e);
+  }
+  const one = (text, name, small) => {
+    const chosen = name === undefined ? false : pinned === name || (!pinned && !name);
+    const does = name === undefined ? () => (close(), sayWord('new_house')) : choose(name);
+    const with_ = { role: 'menuitemradio', 'aria-checked': String(chosen), onclick: does };
+    return el('button', with_, el('b', { text }), small && el('small', { text: small }));
+  };
+  const box = el(
+    'div',
+    { role: 'menu', 'aria-label': words.houses },
+    one(words.follow, null),
+    ...all
+      .sort((a, b) => (a.updated_at < b.updated_at ? 1 : -1))
+      .map((p) => one(p.title || p.name, p.name, `${p.name} · ${when(p.updated_at)}`)),
+    one(words.new_house),
+  );
+  const menu = el('div', { id: 'menu', onclick: (e) => e.target === menu && close() }, box);
+  document.body.append(menu);
+  box.querySelector('button').focus();
+}
+
+const when = (ts) =>
+  ts
+    ? new Date(ts).toLocaleString(words.lang, {
+        day: 'numeric',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : '';
+
+/** How far the house has come. */
+function steps() {
+  const done = {
+    brief: house.brief.confirmed,
+    plan: house.storeys.length > 0,
+    frame: house.frame,
+    analysis: Boolean(house.analysis?.fresh),
+    files: Boolean(house.files?.fresh),
+  };
+  const now = {
+    input: 'brief',
+    summary: 'brief',
+    plan: 'plan',
+    edit: 'plan',
+    structure: 'frame',
+    analysis: 'analysis',
+    design: 'analysis',
+    release: 'files',
+  }[house.stage];
+  const step = (name) => {
+    const is = [done[name] && 'done', now === name && 'now'].filter(Boolean).join(' ');
+    const current = now === name && 'step';
+    return el('li', { class: is, 'aria-current': current, text: words.steps[name] });
+  };
+  byId('steps').replaceChildren(...Object.keys(done).map(step));
+}
+
+// ---------------------------------------------------------------- what is to be done now
+
+/** What the last look of the part `next` was made of: while somebody writes in it, the same
+    is not made again. */
+let nextOf = '';
+/** What was answered to the questions so far, by the field. */
+let answers = {};
+let correcting = false;
+
+function next() {
+  const place = byId('next');
+  const { stage, brief, findings, files, variants } = house;
+  const busy = house.jobs.length > 0 || said > 0;
+  const of = JSON.stringify([
+    [stage, brief.questions, brief.text, findings.errors, files?.fresh, Boolean(files)],
+    [busy, correcting, variant, answers, words.lang, room?.id],
+  ]);
+  if (of === nextOf && place.firstChild) return;
+  nextOf = of;
+  const go = (text, onclick) => el('button', { class: 'go', text, onclick, disabled: busy });
+  const also = (text, onclick) => el('button', { class: 'also', text, onclick, disabled: busy });
+  const card = (head, ...more) => [el('h2', { text: head }), ...more];
+  const row = (...buttons) => el('div', { class: 'row' }, ...buttons);
+  const shown = () => {
+    if (variant) {
+      const { head, button, more } = words.variants;
+      return card(
+        head,
+        chooser(),
+        row(
+          go(button, () => sayWord('take', variant)),
+          also(more, () => sayWord('more')),
+        ),
+      );
+    }
+    if (stage === 'input' && brief.questions.length) return card(words.input.head, ...questions(go));
+    if (stage === 'input') return card(words.start.head, writer(words.input.button, say));
+    if (stage === 'summary') {
+      const { head, button, correct, ask: what } = words.summary;
+      const say_ = (text) => ((correcting = false), sayWord('correct', { text }));
+      if (correcting) return card(what, writer(words.room.button, say_));
+      const open = () => ((correcting = true), next(), place.querySelector('textarea').focus());
+      return card(head, row(go(button, () => sayWord('confirm')), also(correct, open)));
+    }
+    if (findings.errors && stage !== 'plan') {
+      const { head, button } = words.errors;
+      const n = findings.errors;
+      // Without boreholes there is no foundation, and only the user can have their report.
+      const report = findings.of.some((f) => f.code === 'geology-missing');
+      return card(
+        fill(head, { n }),
+        el('p', { text: findings.of[0].text }),
+        report
+          ? row(go(words.attach, attach), also(button, () => sayWord('errors')))
+          : row(go(button, () => sayWord('errors'))),
+      );
+    }
+    const finished = stage === 'analysis' || stage === 'design' || stage === 'release';
+    if (finished && files) {
+      const { head, button, old, again } = words.release;
+      return files.fresh
+        ? card(head, row(go(button, () => withFile('save', ''))))
+        : card(old, row(go(again, () => sayWord('analysis'))));
+    }
+    const { head, button, text } = words[finished ? 'analysis' : stage];
+    const name = finished ? 'analysis' : stage;
+    return card(head, text && el('p', { text }), row(go(button, () => sayWord(name))));
+  };
+  place.replaceChildren(...shown().filter(Boolean));
+}
+
+/** The questions of the brief with the answers to choose from. */
+function questions(go) {
+  const asked = house.brief.questions;
+  const chosen = () => asked.filter((q) => answers[q.field] !== undefined);
+  const chip = (q) => (o, i) => {
+    const pick = () => {
+      answers = { ...answers, [q.field]: answers[q.field] === i ? undefined : i };
+      next();
+    };
+    const pressed = String(answers[q.field] === i);
+    return el('button', { class: 'chip', text: o.label, 'aria-pressed': pressed, onclick: pick });
+  };
+  const send = () => {
+    const lines = chosen().map((q) => `${q.text} — ${q.options[answers[q.field]].label}`);
+    answers = {};
+    say(lines.join('\n'));
+  };
+  const button = go(words.input.button, send);
+  button.disabled ||= chosen().length === 0;
+  const one = (q) =>
+    el(
+      'div',
+      { class: 'ask' },
+      el('div', { text: q.text }),
+      el('div', { class: 'row' }, q.options.map(chip(q))),
+    );
+  return [...asked.map(one), el('div', { class: 'row' }, button)];
+}
+
+/** A place to write in, with a button that sends it. */
+function writer(label, send, { text = '', chips = [] } = {}) {
+  const area = el('textarea', { rows: 1, 'aria-label': label });
+  area.value = text;
+  const button = el('button', { class: 'go', text: label });
+  const look = () => (button.disabled = !area.value.trim());
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    if (await send(area.value.trim())) area.value = '';
+    look();
+  });
+  area.addEventListener('input', look);
+  area.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+      e.preventDefault();
+      if (!button.disabled) button.click();
+    }
+  });
+  look();
+  const put = (words_) => {
+    area.value = words_;
+    look();
+    area.focus();
+    area.setSelectionRange(words_.length, words_.length);
+  };
+  const chip = (words_) =>
+    el('button', { class: 'chip', text: words_.trim(), onclick: () => put(words_) });
+  const box = el(
+    'div',
+    {},
+    chips.length > 0 && el('div', { class: 'row' }, chips.map(chip)),
+    area,
+    el('div', { class: 'row' }, button),
+  );
+  return Object.assign(box, { put, area });
+}
+
+/** The variants by their numbers. */
+function chooser() {
+  const one = (v, i) =>
+    el(
+      'button',
+      {
+        class: 'chip',
+        'aria-pressed': String(v.id === variant.id),
+        onclick: () => {
+          variant = { run: variant.run, id: v.id };
+          room = null;
+          next();
+          lists();
+          picture();
+        },
+      },
+      fill(words.variants.name, { n: i + 1 }),
+      el('small', { text: fill(words.area, { n: number(v.area_m2) }) }),
+    );
+  return el('div', { class: 'row chooser' }, house.variants.of.map(one));
+}
+
+// ---------------------------------------------------------------- the picture
+
+/** The pictures of what is shown, by their paths. Those of a run never change. */
+const pictures = new Map();
+
+const storeysNow = () =>
+  variant ? house.variants.of.find((v) => v.id === variant.id).storeys : house.storeys;
+
+/** The names in the path of a picture. */
+function pathOf(l, v = variant) {
+  if (v) return at('view', 'picture', house.name, v.run, v.id, l);
+  if (l === FOUNDATION || l === PLOT) return at('view', 'picture', house.name, l);
+  return at('view', 'picture', house.name, 'storey', l);
+}
+
+async function read(path, anew) {
+  if (anew || !pictures.has(path)) {
+    const svg = await (await ask(path)).text();
+    pictures.set(path, svg);
+  }
+  return pictures.get(path);
+}
+
+/** Reads what a touch may ask for next, so that it is there at once. */
+async function readPictures() {
+  const of = tag;
+  const paths = house.storeys.map((s) => pathOf(s.id, null));
+  if (house.foundation) paths.push(pathOf(FOUNDATION, null));
+  if (house.plot) paths.push(pathOf(PLOT, null));
+  for (const v of house.stage === 'plan' ? house.variants?.of || [] : []) {
+    paths.push(...v.storeys.map((s) => pathOf(s.id, { run: house.variants.run, id: v.id })));
+  }
+  for (const path of paths) {
+    if (of !== tag) return;
+    const ofRun = path.includes('/plan-');
+    await read(path, !ofRun && path !== pathOf(level)).catch(() => {});
+  }
+}
+
+/** Which picture has the element `id`; none when it is in none of those read. */
+function pictureWith(id) {
+  const levels = [level, ...storeysNow().map((s) => s.id)];
+  if (!variant && house.foundation) levels.push(FOUNDATION);
+  return levels.find((l) => pictures.get(pathOf(l))?.includes(`data-id="${id}"`));
+}
+
+let drawn = '';
+
+/** Draws the storey that is chosen; `anew` when the house has changed. */
+async function picture(anew = false, on = []) {
+  const place = byId('picture');
+  const levels = storeysNow().map((s) => [s.id, s.name]);
+  if (!variant && house.foundation) levels.push([FOUNDATION, words.foundation]);
+  if (!variant && house.plot) levels.push([PLOT, words.plot]);
+  if (!levels.some(([id]) => id === level)) level = levels[0]?.[0] || '';
+  const tabs = levels.map(([id, name]) =>
+    el('button', {
+      role: 'tab',
+      'aria-selected': String(id === level),
+      text: name,
+      onclick: () => {
+        level = id;
+        if (room && (tab === 'rooms' || room.edge !== undefined)) room = null;
+        lists();
+        picture();
+      },
+    }),
+  );
+  if (house.variants?.of.length && house.stage !== 'plan' && !inChat) {
+    const turn = () => {
+      variant = variant ? null : { run: house.variants.run, id: house.variants.of[0].id };
+      room = null;
+      next();
+      lists();
+      picture();
+    };
+    const pressed = String(Boolean(variant));
+    const with_ = { class: 'right', 'aria-pressed': pressed, text: words.variants.tab };
+    tabs.push(el('button', { ...with_, onclick: turn }));
+  }
+  let sheet = byId('sheet');
+  if (!sheet) {
+    sheet = el('div', { id: 'sheet' });
+    const legend = el('div', { class: 'legend', title: words.piles, hidden: true });
+    place.replaceChildren(el('div', { class: 'tabs', role: 'tablist' }), legend, sheet);
+    moves(sheet);
+  }
+  place.firstChild.replaceChildren(...tabs);
+  place.firstChild.hidden = !tabs.length;
+  document.body.classList.toggle('bare', !level);
+  if (!level) {
+    drawn = '';
+    return;
+  }
+  const path = pathOf(level);
+  let text;
+  try {
+    text = await read(path, anew && !variant);
+  } catch (e) {
+    sheet.replaceChildren(el('div', { class: 'none', text: e.message }));
+    return;
+  }
+  // Another storey may have been chosen while this one came.
+  if (path !== pathOf(level)) return;
+  const old = sheet.querySelector('svg');
+  if (drawn !== path + text || !old) {
+    const svg = document.importNode(
+      new DOMParser().parseFromString(text, 'image/svg+xml').documentElement,
+      true,
+    );
+    sheet.replaceChildren(svg, zoom());
+    const sameSheet = drawn.startsWith(path) && old?.dataset.whole === svg.getAttribute('viewBox');
+    svg.dataset.whole = svg.getAttribute('viewBox');
+    colours(svg);
+    view.of(svg, sameSheet);
+    drawn = path + text;
+  }
+  mark(on.length ? on : room ? [room.id] : [], on.length > 0);
+}
+
+/** Colours the piles by how much of what they may carry comes to them. */
+function colours(svg) {
+  const all = level === FOUNDATION ? house.analysis?.piles || [] : [];
+  const piles = all.filter((q) => q.allow_kn > 0);
+  const step = (q) => [0.5, 0.8, 1].filter((s) => q.kn > s * q.allow_kn).length + 1;
+  for (const q of piles) {
+    svg.querySelector(`.pile [data-id="${q.id}"]`)?.classList.add(`u${step(q)}`);
+  }
+  const most = Math.max(3, ...piles.map(step));
+  const texts = ['< 50%', '50–80%', '80–100%', '> 100%'].slice(0, most);
+  const legend = byId('picture').querySelector('.legend');
+  legend.hidden = !piles.length;
+  legend.replaceChildren(...texts.map((text, i) => el('span', { class: `u${i + 1}`, text })));
+}
+
+/** Marks the elements `ids` in the picture, and goes to them when asked. */
+function mark(ids, go) {
+  const svg = byId('sheet').querySelector('svg');
+  if (!svg) return;
+  svg.querySelectorAll('.on').forEach((e) => e.classList.remove('on'));
+  const found = ids.flatMap((id) => [...svg.querySelectorAll(`path[data-id="${id}"]`)]);
+  found.forEach((e) => e.classList.add('on'));
+  if (go && found.length) view.to(found);
+}
+
+/** The buttons over the picture: fingers need only the last, and once it is not whole. */
+function zoom() {
+  return el(
+    'div',
+    { class: 'zoom' },
+    iconButton('bigger', words.bigger, () => view.zoom(1 / 1.5)),
+    iconButton('smaller', words.smaller, () => view.zoom(1.5)),
+    iconButton('whole', words.whole, () => view.whole()),
+  );
+}
+
+/** What part of the picture is seen: its `viewBox`, in millimetres of the plan. */
+const view = {
+  svg: null,
+  /** The whole picture, and the part of it. */
+  all: null,
+  box: null,
+  /** `most()` when the place for the picture was of another size. */
+  wasMost: 0,
+
+  of(svg, same) {
+    this.svg = svg;
+    const [x, y, w, h] = svg.getAttribute('viewBox').split(' ').map(Number);
+    this.all = { x, y, w, h };
+    if (!same || !this.box) this.whole();
+    else this.put(this.box);
+    this.wasMost = this.most();
+  },
+  size() {
+    const { width, height } = this.svg.parentNode.getBoundingClientRect();
+    return [Math.max(width, 1), Math.max(height, 1)];
+  },
+  /** How many millimetres are in a dot when all is seen. */
+  most() {
+    const [w, h] = this.size();
+    return Math.max(this.all.w / w, this.all.h / h);
+  },
+  whole() {
+    const { x, y, w, h } = this.all;
+    this.put({ x: x + w / 2, y: y + h / 2, mm: this.most() });
+  },
+  /** Shows what is around the point `x`, `y`, a dot being `mm`. */
+  put({ x, y, mm }) {
+    const most = this.most();
+    mm = Math.min(Math.max(mm, most / 14), most);
+    const [w, h] = this.size().map((n) => n * mm);
+    const within = (at_, size, from, whole) => {
+      const half = Math.min(size, whole) / 2;
+      return Math.min(Math.max(at_, from + half), from + whole - half);
+    };
+    x = within(x, w, this.all.x, this.all.w);
+    y = within(y, h, this.all.y, this.all.h);
+    this.box = { x, y, mm };
+    this.svg.setAttribute('viewBox', [x - w / 2, y - h / 2, w, h].map(Math.round).join(' '));
+    this.svg.parentNode.classList.toggle('part', mm < most * 0.99);
+  },
+  /** Makes a dot `by` times as many millimetres, the point under `at_` staying there. */
+  zoom(by, at_) {
+    const [w, h] = this.size();
+    const [px, py] = at_ || [w / 2, h / 2];
+    const { x, y, mm } = this.box;
+    const now = Math.min(Math.max(mm * by, this.most() / 14), this.most());
+    const move = (p, size) => (p - size / 2) * (mm - now);
+    this.put({ x: x + move(px, w), y: y + move(py, h), mm: now });
+  },
+  move(dx, dy) {
+    const { x, y, mm } = this.box;
+    this.put({ x: x - dx * mm, y: y - dy * mm, mm });
+  },
+  /** Goes to the elements `found`. */
+  to(found) {
+    const boxes = found.map((e) => e.getBBox());
+    const least = (of) => Math.min(...boxes.map(of));
+    const most = (of) => Math.max(...boxes.map(of));
+    const [x0, y0] = [least((b) => b.x), least((b) => b.y)];
+    const [x1, y1] = [most((b) => b.x + b.width), most((b) => b.y + b.height)];
+    const [w, h] = this.size();
+    const mm = Math.max((x1 - x0 + 4000) / w, (y1 - y0 + 4000) / h);
+    this.put({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, mm });
+  },
+};
+
+/** Lets fingers and a mouse move the picture, and touch a room. */
+function moves(sheet) {
+  const fingers = new Map();
+  let from = null;
+  let last = 0;
+  const place = (e) => {
+    const { left, top: top_ } = sheet.getBoundingClientRect();
+    return [e.clientX - left, e.clientY - top_];
+  };
+  const middle = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  const apart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const drawnNow = () => sheet.querySelector('svg') && view.svg?.isConnected;
+  sheet.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('button') || !drawnNow()) return;
+    fingers.set(e.pointerId, place(e));
+    sheet.setPointerCapture(e.pointerId);
+    from = fingers.size === 1 ? { at: place(e), on: e.target, moved: false } : null;
+  });
+  sheet.addEventListener('pointermove', (e) => {
+    const was = fingers.get(e.pointerId);
+    if (!was || !drawnNow()) return;
+    const now = place(e);
+    if (fingers.size === 1) {
+      if (from && !from.moved && apart(from.at, now) < 8) return;
+      if (from) from.moved = true;
+      view.move(now[0] - was[0], now[1] - was[1]);
+    } else {
+      const [, other] = [...fingers].find(([id]) => id !== e.pointerId);
+      const [a, b] = [middle(was, other), middle(now, other)];
+      view.move(b[0] - a[0], b[1] - a[1]);
+      view.zoom(apart(was, other) / Math.max(apart(now, other), 1), b);
+    }
+    fingers.set(e.pointerId, now);
+  });
+  const up = (e) => {
+    if (!fingers.delete(e.pointerId)) return;
+    if (e.type !== 'pointerup' || !from || from.moved) return;
+    // Two touches of one place make it bigger, or show the whole again.
+    const twice = e.timeStamp - last < 300;
+    last = twice ? 0 : e.timeStamp;
+    if (twice) {
+      const whole = view.box.mm < view.most() * 0.99;
+      return whole ? view.whole() : view.zoom(1 / 2.5, from.at);
+    }
+    const thin = level === FOUNDATION || level === PLOT;
+    touch(thin ? thinAt(from.at) : from.on.closest?.('[data-id]'));
+  };
+  sheet.addEventListener('pointerup', up);
+  sheet.addEventListener('pointercancel', up);
+  sheet.addEventListener(
+    'wheel',
+    (e) => {
+      if (!drawnNow()) return;
+      e.preventDefault();
+      view.zoom(Math.exp(e.deltaY / 400), place(e));
+    },
+    { passive: false },
+  );
+  new ResizeObserver(() => {
+    if (!drawnNow()) return;
+    const whole = view.box.mm >= view.wasMost * 0.99;
+    if (whole) view.whole();
+    else view.put(view.box);
+    view.wasMost = view.most();
+  }).observe(sheet);
+}
+
+/** The pile or the side of the plot a finger means at the point `at_`: it may miss them. */
+function thinAt(at_) {
+  const [w, h] = view.size();
+  const { x, y, mm } = view.box;
+  const [px, py] = [x + (at_[0] - w / 2) * mm, y + (at_[1] - h / 2) * mm];
+  // From the point to the nearest place of the line from `a` to `b`.
+  const far = (a, b) => {
+    const [dx, dy] = [b.x - a.x, b.y - a.y];
+    const along = ((px - a.x) * dx + (py - a.y) * dy) / (dx * dx + dy * dy || 1);
+    const t = Math.min(1, Math.max(0, along));
+    return Math.hypot(a.x + t * dx - px, a.y + t * dy - py);
+  };
+  let nearest = null;
+  let least = 28 * mm;
+  const look = (e, a, b) => {
+    const now = far(a, b);
+    if (now < least) [nearest, least] = [e, now];
+  };
+  for (const e of view.svg.querySelectorAll('.pile [data-id]')) {
+    const b = e.getBBox();
+    const middle = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+    look(e, middle, middle);
+  }
+  for (const e of view.svg.querySelectorAll('.sides [data-id]')) {
+    look(e, e.getPointAtLength(0), e.getPointAtLength(e.getTotalLength()));
+  }
+  return nearest;
+}
+
+/** An element of the picture under a finger. */
+function touch(e) {
+  if (!e) return;
+  const { id, name, area, w, d } = e.dataset;
+  if (level === FOUNDATION) {
+    const q = house.analysis?.piles.find((x) => x.id === id);
+    if (!q || !(q.allow_kn > 0)) return;
+    const tonnes = (kn) => number(kn / 9.80665);
+    toast(fill(words.pile, { id, n: tonnes(q.kn), most: tonnes(q.allow_kn) }));
+    return mark([id]);
+  }
+  const thing = house.things.find((t) => t.id === id);
+  if (thing) {
+    toast(heavy(thing));
+    return mark([id]);
+  }
+  if (inChat) return;
+  if (level === PLOT) return chosen({ id, edge: Number(id.split('-')[1]), level });
+  // A wall or a door is too thin for a finger: the room beside it is meant.
+  if (name === undefined) return;
+  const swap = words.room.words[2];
+  const writing = byId('lists').querySelector('.room textarea');
+  if (room && writing && writing.value.endsWith(swap) && room.id !== id) {
+    writing.closest('.room').writer.put(`${writing.value}«${name}» (${id})`);
+    return;
+  }
+  chosen({ id, name, area, w, d, level });
+}
+
+/** What was touched is what the lists are about now. */
+function chosen(what) {
+  room = what;
+  lists();
+  next();
+  mark([what.id]);
+}
+
+/** What a heavy thing of the user is and what it weighs. */
+function heavy({ name, kg, kg_m2: over }) {
+  const n = number(kg ?? over ?? 0, 0);
+  return fill(kg === undefined ? words.thing_over : words.thing, { name, n });
+}
+
+/** A side of the plot in words: how long it is and where it looks. */
+function sideText({ length_m: long, faces }) {
+  const n = number(long, 2);
+  return faces ? fill(words.side, { n, to: words.faces[faces] }) : fill(words.length, { n });
+}
+
+// ---------------------------------------------------------------- the lists
+
+let listOf = '';
+
+function lists() {
+  const place = byId('lists');
+  if (room) return ofRoom(place);
+  const { errors, warnings } = house.findings;
+  const counted = { findings: errors + warnings, files: house.files?.of.length };
+  const buttons = Object.keys(LISTS).map((name) =>
+    el(
+      'button',
+      {
+        role: 'tab',
+        'aria-selected': String(name === tab),
+        onclick: () => ((tab = name), lists()),
+      },
+      name === 'rooms' && level === PLOT && !variant ? words.plot : words.tabs[name],
+      counted[name] > 0 &&
+        el('i', { class: name === 'findings' && errors > 0 && 'bad', text: counted[name] }),
+    ),
+  );
+  const read_ = [pictures.size, pictures.get(pathOf(level))?.length];
+  const of = JSON.stringify([tab, house, level, variant, words.lang, said > 0, read_]);
+  if (of === listOf && place.querySelector('.list')) return;
+  const same = listOf && JSON.parse(listOf)[0] === tab;
+  const down = (same && place.querySelector('.list')?.scrollTop) || 0;
+  listOf = of;
+  const list = el('div', { class: 'list', role: 'tabpanel' }, LISTS[tab]());
+  const row = el('div', { class: 'tabs', role: 'tablist' }, buttons);
+  const across = place.querySelector('.tabs')?.scrollLeft || 0;
+  place.replaceChildren(row, list);
+  row.scrollLeft = across;
+  list.scrollTop = down;
+  row.querySelector('[aria-selected="true"]').scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+
+const none = (text) => [el('div', { class: 'none', text })];
+
+/** Whoever touches it sees `ids` on the picture. */
+function showing(ids) {
+  const id = (ids || []).find(pictureWith);
+  if (!id) return null;
+  const go = () => {
+    level = pictureWith(id);
+    room = null;
+    picture(false, ids);
+  };
+  return el('button', { class: 'also', text: words.show, onclick: go });
+}
+
+const LISTS = {
+  brief: () => [el('div', { class: 'text', text: house.brief.text })],
+
+  rooms() {
+    if (level === PLOT && !variant) return sides();
+    const storey = storeysNow().find((s) => s.id === level) || storeysNow()[0];
+    if (!storey) return none(words.no_plan);
+    const text = pictures.get(pathOf(storey.id)) || '';
+    const doc = new DOMParser().parseFromString(text, 'image/svg+xml');
+    const rooms = [...doc.querySelectorAll('.rooms path')];
+    const one = (e) => {
+      const go = async () => {
+        if (level !== storey.id) {
+          level = storey.id;
+          await picture();
+        }
+        touch(e);
+      };
+      return el(
+        'button',
+        { class: 'two', onclick: go },
+        el('span', { text: e.dataset.name }),
+        el('span', { text: fill(words.area, { n: number(e.dataset.area) }) }),
+      );
+    };
+    const chosen = variant && house.variants.of.find((v) => v.id === variant.id);
+    const all = variant ? null : house.area_m2;
+    const sum = el(
+      'div',
+      { class: 'two' },
+      el('b', { text: storey.name }),
+      el('span', { text: fill(words.area, { n: number(storey.area_m2) }) }),
+    );
+    const why = chosen && el('div', { text: chosen.explain });
+    return [why, sum, ...rooms.map(one), all && total(all)];
+  },
+
+  findings() {
+    const { of } = house.findings;
+    if (!of.length) return none(words.no_findings);
+    return of.map((f) =>
+      el(
+        'div',
+        { class: f.severity },
+        el('b', { text: words.severity[f.severity] }),
+        ' ',
+        f.text,
+        f.hint && el('small', { text: f.hint }),
+        el(
+          'div',
+          { class: 'row' },
+          el('button', {
+            class: 'also',
+            text: words.discuss,
+            disabled: said > 0,
+            onclick: () => sayWord('finding', { code: f.code, text: f.text }),
+          }),
+          showing(f.ids),
+        ),
+      ),
+    );
+  },
+
+  analysis() {
+    const { analysis, loads: { house_t: mass } } = house;
+    const lines = [];
+    if (mass) lines.push(el('div', { text: fill(words.mass, { n: number(mass) }) }));
+    for (const t of house.things) {
+      const more = t.id && showing([t.id]);
+      const where = t.room?.name && el('small', { text: t.room.name });
+      lines.push(el('div', { text: heavy(t) }, where, more && el('div', { class: 'row' }, more)));
+    }
+    for (const s of analysis?.said || []) {
+      const shows = s.on && showing([s.on]);
+      const more = shows && el('div', { class: 'row' }, shows);
+      lines.push(el('div', { class: s.bad && 'error' }, s.bad ? el('b', { text: s.text }) : s.text, more));
+    }
+    if (!analysis) lines.push(...none(words.no_analysis));
+    return lines;
+  },
+
+  changes() {
+    if (!house.changes.length) return none(words.no_changes);
+    return house.changes.map((c) =>
+      el(
+        'div',
+        {},
+        el('div', { class: 'two' }, el('span', { text: c.what }), el('span', { text: when(c.ts) })),
+        el('small', { text: [words.actor[c.actor] || c.actor, c.why].filter(Boolean).join(': ') }),
+        c.back &&
+          el(
+            'div',
+            { class: 'row' },
+            el('button', {
+              class: 'also',
+              text: words.back,
+              disabled: said > 0,
+              onclick: () => sayWord('back', c),
+            }),
+          ),
+      ),
+    );
+  },
+
+  files() {
+    if (!house.files?.of.length) return none(words.no_files);
+    const kind = (path) => {
+      if (path.endsWith('.loads.json')) return 'loads';
+      if (path.endsWith('.results.json')) return 'results';
+      const end = path.split('.').pop();
+      return end in words.kinds ? end : 'other';
+    };
+    const button = (what, path) =>
+      el('button', { class: 'also', text: words[what], onclick: () => withFile(what, path) });
+    const one = ({ path, bytes: size }) =>
+      el(
+        'div',
+        {},
+        el('div', { class: 'two' }, el('span', { text: words.kinds[kind(path)] }), el('span', { text: bytes(size) })),
+        el('small', { text: path }),
+        el(
+          'div',
+          { class: 'row' },
+          host() && button('open', path),
+          host() && button('share', path),
+          button('save', path),
+        ),
+      );
+    const old = !house.files.fresh && el('div', { class: 'warning' }, el('b', { text: words.release.old }));
+    return [old, ...house.files.of.map(one)];
+  },
+};
+
+/** The sides of the plot, one after another as its papers have them. */
+function sides() {
+  const { plot } = house;
+  const one = (side) => {
+    const go = () => chosen({ id: `edge-${side.edge}`, edge: side.edge, level: PLOT });
+    const road = plot.road === side.edge ? words.is_road : '';
+    const [is, more] = [sideText(side), road].map((text) => el('span', { text }));
+    return el('button', { class: 'two', onclick: go }, is, more);
+  };
+  const area = `${fill(words.area, { n: number(plot.area_m2) })} \u00b7 ${plot.area}`;
+  const sum = el('div', { class: 'two' }, el('b', { text: words.whole_plot }), el('b', { text: area }));
+  return [...plot.sides.map(one), sum];
+}
+
+function total(area) {
+  const text = fill(words.area, { n: number(area) });
+  return el('div', { class: 'two' }, el('b', { text: words.whole_house }), el('b', { text }));
+}
+
+/** The room that was touched, as it is in the house now; none when it is there no more. */
+function roomAgain() {
+  if (!room || variant) return;
+  if (room.edge !== undefined) {
+    // Its number may be of another side now.
+    room = null;
+    byId('lists').replaceChildren();
+    return next();
+  }
+  const svg = room.level === level && byId('sheet').querySelector('svg');
+  const now = svg && svg.querySelector(`.rooms [data-id="${room.id}"]`);
+  const { name, area, w, d } = now ? now.dataset : {};
+  const same = name === room.name && area === room.area && w === room.w && d === room.d;
+  if (same || (now && byId('lists').querySelector('.room textarea')?.value)) return;
+  room = now ? { ...room, name, area, w, d } : null;
+  byId('lists').replaceChildren();
+  next();
+}
+
+/** The room that was touched: what it is, and a place to say what is to change in it. Of a side
+    of the plot, whether the road is there. */
+function ofRoom(place) {
+  if (place.querySelector('.room')?.dataset.id === room.id) return;
+  listOf = '';
+  const storey = storeysNow().find((s) => s.id === room.level);
+  const side = house.plot?.sides.find((s) => s.edge === room.edge);
+  const isRoad = side && house.plot.road === side.edge;
+  const metres = (mm) => number(mm / 1000, 2);
+  const size = side
+    ? [sideText(side), isRoad && words.is_road]
+    : [
+        fill(words.area, { n: number(room.area) }),
+        room.w && fill(words.room.size, { w: metres(room.w), d: metres(room.d) }),
+        storey?.name,
+      ];
+  const close = () => {
+    room = null;
+    lists();
+    next();
+    mark([]);
+  };
+  const send = (text) => {
+    const { name, id } = room;
+    close();
+    return sayWord('room', { level: storey?.name || '', name, id, text });
+  };
+  const box = el(
+    'div',
+    { class: 'room', 'data-id': room.id },
+    el(
+      'header',
+      {},
+      el(
+        'div',
+        {},
+        el('b', { text: side ? words.plot : room.name }),
+        el('small', { text: size.filter(Boolean).join(' · ') }),
+      ),
+      iconButton('close', words.close, close),
+    ),
+  );
+  if (side && !isRoad) {
+    const here = () => {
+      close();
+      sayWord('road', { side: sideText(side), edge: side.edge });
+    };
+    const button = el('button', { class: 'go', text: words.road, onclick: here });
+    box.append(el('div', { class: 'row' }, button));
+  }
+  // A variant is only looked at: it is changed once it is the plan.
+  if (!variant && !side) {
+    box.writer = writer(words.room.button, send, { chips: words.room.words });
+    box.writer.area.placeholder = words.room.ask;
+    box.append(box.writer);
+  }
+  place.replaceChildren(box);
+}
+
+// ---------------------------------------------------------------- a page with no house yet
+
+function start() {
+  if (document.body.className === 'start') return;
+  document.body.className = 'start';
+  const { head, text, examples } = words.start;
+  const write = writer(words.room.button, say);
+  const example = (t) =>
+    el('button', { class: 'example', text: t, onclick: () => write.put(t) });
+  const file = el('button', { class: 'also', text: words.attach, onclick: attach });
+  write.lastChild.append(file);
+  document.body.replaceChildren(
+    el('div', { id: 'news' }),
+    el(
+      'div',
+      { id: 'start' },
+      away(),
+      el('h1', { text: head }),
+      el('p', { text }),
+      examples.map(example),
+      write,
+    ),
+  );
+}
+
+theme();
+readWords(given.get('l') || navigator.language || 'en').then(
+  () => {
+    if (key || host()) return follow();
+    news(words.no_key);
+  },
+  () => location.reload(),
+);

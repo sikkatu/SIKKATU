@@ -630,6 +630,131 @@ fn a_log_that_nobody_reads_holds_no_call() {
     }
 }
 
+/// A server that works by itself (PR 6.9), stopped when this is dropped.
+struct Apart {
+    at: String,
+    token: PathBuf,
+}
+
+impl Apart {
+    fn stop(&self) -> (i32, String) {
+        let to = ["--http", &self.at, "--token-file", path(&self.token)];
+        run(&[&["serve", "--stop"], &to[..]].concat(), &[], None)
+    }
+}
+
+impl Drop for Apart {
+    fn drop(&mut self) {
+        let _ = self.stop();
+    }
+}
+
+/// `serve --detach` comes back once the server answers, and the server outlives whoever
+/// started it. Asked for again it is a success as well, and no second server; `--stop` ends
+/// it.
+#[test]
+fn a_server_works_by_itself() {
+    use std::os::unix::process::CommandExt;
+    let d = tempfile::tempdir().unwrap();
+    project(&d.path().join("house"));
+    let token = d.path().join("token");
+    assert_eq!(run(&["token", "new", path(&token)], &[], None).0, 0);
+    let log = d.path().join("the.log");
+    fs::write(&log, vec![b'x'; 1024 * 1024 + 1]).unwrap();
+    let args = |address: &str, dir: &Path| -> Vec<String> {
+        ["serve", "--http", address, "--token-file", path(&token)]
+            .into_iter()
+            .chain(["--projects-dir", path(dir), "--detach", path(&log)])
+            .map(str::to_string)
+            .collect()
+    };
+    // Started as Operit starts it: by a shell whose whole group is stopped after a while.
+    let mut shell = Command::new("sh")
+        .args(["-c", "\"$@\"; echo; sleep 600", "sh", bin()])
+        .args(args("127.0.0.1:0", d.path()))
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .process_group(0)
+        .spawn()
+        .unwrap();
+    let mut said = String::new();
+    BufReader::new(shell.stdout.take().unwrap())
+        .read_line(&mut said)
+        .unwrap();
+    let (_, rest) = said.split_once("http://").unwrap();
+    let server = Apart {
+        at: rest.split(". ").next().unwrap().to_string(),
+        token: token.clone(),
+    };
+    let group = format!("-{}", shell.id());
+    let kill = Command::new("kill").args(["-9", "--", &group]).status();
+    assert!(kill.unwrap().success());
+    shell.wait().unwrap();
+
+    let stop = format!(
+        "sikkatu serve --stop --http {} --token-file {}",
+        server.at,
+        path(&token)
+    );
+    let want = cli_text("serve_apart")
+        .replace("{url}", &format!("http://{}", server.at))
+        .replace("{dir}", path(d.path()))
+        .replace("{stop}", &stop);
+    assert_eq!(said.trim_end(), want);
+    let run_of = || {
+        let (_, health) = get(&server.at, "/health");
+        serde_json::from_str::<Value>(&health).unwrap()["run"].clone()
+    };
+    let one = run_of();
+    // The log that had grown too long was put aside, and goes on with this server's.
+    assert!(d.path().join("the.log.old").is_file());
+    let again: Vec<String> = args(&server.at, d.path());
+    let again: Vec<&str> = again.iter().map(String::as_str).collect();
+    let (code, out) = run(&again, &[], None);
+    assert_eq!((code, out.trim_end()), (0, want.as_str()));
+    assert_eq!(run_of(), one);
+    // The log is written beside the answers: its last line comes in a moment.
+    let end = Instant::now() + Duration::from_secs(60);
+    let found = " GET /projects project.list - 200 ";
+    while !fs::read_to_string(&log).unwrap().contains(found) {
+        assert!(Instant::now() < end, "the log has no line of the request");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    // The server of other projects is not taken for this one.
+    let other = tempfile::tempdir().unwrap();
+    let another = args(&server.at, other.path());
+    let another: Vec<&str> = another.iter().map(String::as_str).collect();
+    let (code, out) = run(&another, &[], None);
+    assert_eq!(code, 2);
+    assert_eq!(reply(&out)["error"]["data"]["reason"], "serve-other");
+    // What is in its way is told as without the flag.
+    let none = args("127.0.0.1:0", &d.path().join("none"));
+    let none: Vec<&str> = none.iter().map(String::as_str).collect();
+    let (code, out) = run(&none, &[], None);
+    assert_eq!(code, 2);
+    assert_eq!(reply(&out)["error"]["data"]["reason"], "serve-projects-dir");
+
+    let (code, out) = server.stop();
+    assert_eq!(
+        (code, out.trim_end()),
+        (0, cli_text("serve_stopped").as_str())
+    );
+    let (code, out) = server.stop();
+    assert_eq!(code, 2);
+    assert_eq!(reply(&out)["error"]["data"]["reason"], "serve-none");
+}
+
+/// The status and the body of the answer to a `GET` without a token.
+fn get(at: &str, what: &str) -> (u16, String) {
+    let mut c = TcpStream::connect(at).unwrap();
+    write!(c, "GET {what} HTTP/1.1\r\nHost: {at}\r\n\r\n").unwrap();
+    let mut all = String::new();
+    c.read_to_string(&mut all).unwrap();
+    let (head, body) = all.split_once("\r\n\r\n").unwrap();
+    let status = head.split(' ').nth(1).unwrap().parse().unwrap();
+    (status, body.to_string())
+}
+
 // ------------------------------------------------------------------ the server of MCP
 
 /// `sikkatu mcp` with the client that started it; the client kills it when it is dropped.

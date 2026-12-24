@@ -49,6 +49,7 @@
 
 use std::fs::{File, OpenOptions};
 use std::io::{self, BufRead, BufReader, IsTerminal, Read, Write};
+use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process;
 use std::sync::mpsc;
@@ -57,7 +58,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Map, Value};
 use sikkatu_agent::chat::{model_code, model_for, replies, Chat, ChatError, ChatSetup};
-use sikkatu_api::{new_token, stdio, Server, Settings, Token, ADDRESS};
+use sikkatu_api::{client, new_token, stdio, Server, Settings, Token, ADDRESS};
 use sikkatu_ops::{
     dispatch, op_description, random_uuid, utc_now, Actor, Call, CallCode, CallError, Effect, Env,
     LlmMode, OpDef, Registry, Reply, Terminal,
@@ -336,6 +337,8 @@ pub struct ServeRequest {
     pub projects: String,
     /// `--llm`, as given.
     pub llm: Option<String>,
+    /// `--detach`: it works in a process of its own, and its log is this file (PR 6.9).
+    pub apart: Option<String>,
 }
 
 /// A server of MCP to start (PR 6.8).
@@ -358,6 +361,8 @@ pub enum Command {
     Chat(ChatRequest),
     Trace(TraceRequest),
     Serve(ServeRequest),
+    /// `serve --stop`: the address of a server and the file of its token (PR 6.9).
+    Stop(String, String),
     Mcp(McpRequest),
     /// The file of a new token.
     NewToken(String),
@@ -683,33 +688,39 @@ fn parse_chat(rest: &[String], ctx: &mut Context) -> Result<Command, ParseError>
 /// The flags of `sikkatu serve` (PR 6.7).
 fn parse_serve(rest: &[String]) -> Result<Command, ParseError> {
     let mut address = ADDRESS.to_string();
-    let (mut token_file, mut projects, mut llm) = (None, None, None);
-    let mut i = 0;
-    while i < rest.len() {
-        let flag = rest[i].as_str();
-        let value = |i: usize| {
-            rest.get(i + 1)
-                .cloned()
-                .ok_or_else(|| usage("serve", "cli-flag-value", &[("flag", flag.into())]))
+    let (mut token_file, mut projects, mut llm, mut apart) = (None, None, None, None);
+    let mut stop = false;
+    let mut rest = rest.iter();
+    while let Some(flag) = rest.next() {
+        let of = [("flag", flag.clone())];
+        let mut value = || {
+            let given = rest.next().cloned();
+            given.ok_or_else(|| usage("serve", "cli-flag-value", &of))
         };
-        match flag {
+        match flag.as_str() {
             "-h" | "--help" => return Ok(Command::Help(format!("{}\n", text("serve_help", &[])))),
-            "--http" => address = value(i)?,
-            "--token-file" => token_file = Some(value(i)?),
-            "--projects-dir" => projects = Some(value(i)?),
-            "--llm" => llm = Some(value(i)?),
-            _ => return Err(usage("serve", "cli-flag-unknown", &[("flag", flag.into())])),
+            "--http" => address = value()?,
+            "--token-file" => token_file = Some(value()?),
+            "--projects-dir" => projects = Some(value()?),
+            "--llm" => llm = Some(value()?),
+            "--detach" => apart = Some(value()?),
+            "--stop" => stop = true,
+            _ => return Err(usage("serve", "cli-flag-unknown", &of)),
         }
-        i += 2;
     }
     let need = |given: Option<String>, flag: &str| {
         given.ok_or_else(|| usage("serve", "cli-flag-missing", &[("flag", flag.into())]))
     };
+    let token_file = need(token_file, "--token-file")?;
+    if stop {
+        return Ok(Command::Stop(address, token_file));
+    }
     Ok(Command::Serve(ServeRequest {
         address,
-        token_file: need(token_file, "--token-file")?,
+        token_file,
         projects: need(projects, "--projects-dir")?,
         llm,
+        apart,
     }))
 }
 
@@ -1839,8 +1850,120 @@ fn settings(
 /// The server `s` asks for, listening already (PR 6.7).
 fn listen(s: &ServeRequest) -> Result<Server, CallError> {
     let token = Token::read(Path::new(&s.token_file))?;
-    let (settings, _) = settings(&s.projects, s.llm.as_deref())?;
+    let (mut settings, _) = settings(&s.projects, s.llm.as_deref())?;
+    settings.leave = Box::new(|| process::exit(0));
     Server::bind(&s.address, token, settings)
+}
+
+/// The largest log a server that works by itself goes on with, bytes: a larger one is put
+/// aside as `FILE.old`.
+const LOG_MAX: u64 = 1024 * 1024;
+
+/// Starts the server `s` asks for in a process of its own, with the log `log`, and waits until
+/// it answers (PR 6.9). One that answers there already is as good: whoever needs a server
+/// need not know whether there is one. Gives back where it answers.
+///
+/// The process is of another group than this one, so it outlives the shell that this one was
+/// started from.
+fn serve_apart(s: &ServeRequest, log: &str) -> Result<String, CallError> {
+    let token = Token::read(Path::new(&s.token_file))?;
+    if let Some(url) = answers_already(s, &token)? {
+        return Ok(url);
+    }
+    let failed = |path: &str, e: &io::Error| {
+        let params = [("path", path.to_string()), ("detail", e.to_string())];
+        CallError::with_reason(CallCode::BadRequest, "cannot-write", &params)
+    };
+    if std::fs::metadata(log).is_ok_and(|m| m.len() > LOG_MAX) {
+        let _ = std::fs::rename(log, format!("{log}.old"));
+    }
+    let to = OpenOptions::new().create(true).append(true).open(log);
+    let to = to.map_err(|e| failed(log, &e))?;
+    let mut server = std::env::current_exe()
+        .map(process::Command::new)
+        .map_err(|e| failed("sikkatu", &e))?;
+    server
+        .args(["serve", "--http", &s.address])
+        .args(["--token-file", &s.token_file])
+        .args(["--projects-dir", &s.projects])
+        .args(s.llm.iter().flat_map(|mode| ["--llm", mode]))
+        .stdin(process::Stdio::null())
+        .stdout(process::Stdio::piped())
+        .stderr(to)
+        .process_group(0);
+    let mut server = server.spawn().map_err(|e| failed("sikkatu", &e))?;
+    let mut ready = String::new();
+    let said = server.stdout.take().expect("a pipe");
+    let _ = BufReader::new(said).read_line(&mut ready);
+    if let Some(at) = ready.find("http://") {
+        let of = |c: char| c.is_ascii_hexdigit() || ":/[].thp".contains(c);
+        let url: String = ready[at..].chars().take_while(|c| of(*c)).collect();
+        return Ok(url.trim_end_matches('.').to_string());
+    }
+    // It ended instead. Another may have been started meanwhile; else what was in its way is
+    // in ours too.
+    let _ = server.wait();
+    if let Some(url) = answers_already(s, &token)? {
+        return Ok(url);
+    }
+    listen(s)?;
+    Err(CallError::new(
+        CallCode::Internal,
+        &[("reason", "the server ended at once".to_string())],
+    ))
+}
+
+/// Where the server of `s` answers, if there is one already.
+fn answers_already(s: &ServeRequest, token: &Token) -> Result<Option<String>, CallError> {
+    let Ok((200, reply)) = client::ask(&s.address, token, "GET", "/projects") else {
+        return Ok(None);
+    };
+    let theirs = reply["result"]["dir"].as_str().unwrap_or("");
+    let whole = |dir: &str| std::fs::canonicalize(dir).ok();
+    if whole(theirs) == whole(&s.projects) {
+        return Ok(Some(format!("http://{}", s.address)));
+    }
+    let params = [("address", s.address.clone()), ("dir", theirs.to_string())];
+    Err(CallError::with_reason(
+        CallCode::BadRequest,
+        "serve-other",
+        &params,
+    ))
+}
+
+/// Ends the server at `address` whose token is in `file` (PR 6.9), and waits until it is gone:
+/// the next one may be started at once.
+fn stop_server(address: &str, file: &str) -> Result<(), CallError> {
+    let token = Token::read(Path::new(file))?;
+    match client::ask(address, &token, "POST", "/stop") {
+        Ok((200, _)) => {
+            for _ in 0..100 {
+                if client::ask(address, &token, "GET", "/health").is_err() {
+                    break;
+                }
+                thread::sleep(Duration::from_millis(20));
+            }
+            Ok(())
+        }
+        // It is at work.
+        Ok((409, reply)) => {
+            let op = reply["error"]["data"]["op"].as_str().unwrap_or("");
+            let op = [("op", op.to_string())];
+            Err(CallError::with_reason(
+                CallCode::BadRequest,
+                "serve-busy",
+                &op,
+            ))
+        }
+        _ => {
+            let address = [("address", address.to_string())];
+            Err(CallError::with_reason(
+                CallCode::BadRequest,
+                "serve-none",
+                &address,
+            ))
+        }
+    }
 }
 
 /// Serves the client that started this program as `sikkatu ARGS` (PR 6.8); gives back the
@@ -1903,6 +2026,30 @@ pub fn main_with(args: &[String]) -> i32 {
         }
         Ok(Command::Chat(c)) => return run_chat(&c),
         Ok(Command::Trace(t)) => return run_trace(&t),
+        Ok(Command::Serve(s)) if s.apart.is_some() => {
+            let log = s.apart.as_deref().unwrap_or_default();
+            match serve_apart(&s, log) {
+                Ok(url) => {
+                    let stop = format!(
+                        "sikkatu serve --stop --http {} --token-file {}",
+                        url.trim_start_matches("http://"),
+                        s.token_file
+                    );
+                    let with = [("url", url), ("dir", s.projects), ("stop", stop)];
+                    let with = with.each_ref().map(|(k, v)| (*k, v.as_str()));
+                    say(&text("serve_apart", &with));
+                    return 0;
+                }
+                Err(e) => Reply::failure("serve", e),
+            }
+        }
+        Ok(Command::Stop(address, file)) => match stop_server(&address, &file) {
+            Ok(()) => {
+                say(&text("serve_stopped", &[]));
+                return 0;
+            }
+            Err(e) => Reply::failure("serve", e),
+        },
         Ok(Command::Serve(s)) => match listen(&s) {
             Ok(server) => {
                 let ready = [("url", server.url()), ("dir", s.projects)];
@@ -2045,12 +2192,22 @@ mod tests {
                 token_file: "t".into(),
                 projects: "p".into(),
                 llm: llm.map(str::to_string),
+                apart: None,
             })
         };
         let must = ["serve", "--token-file", "t", "--projects-dir", "p"];
         assert_eq!(parse_args(&must).unwrap(), of("127.0.0.1:8790", None));
         let more = [&must[..], &["--http", "[::1]:1", "--llm", "off"]].concat();
         assert_eq!(parse_args(&more).unwrap(), of("[::1]:1", Some("off")));
+        let apart = parse_args(&[&must[..], &["--detach", "l"]].concat());
+        let Command::Serve(apart) = apart.unwrap() else {
+            panic!("a server")
+        };
+        assert_eq!(apart.apart.as_deref(), Some("l"));
+        assert_eq!(
+            parse_args(&["serve", "--stop", "--token-file", "t"]).unwrap(),
+            Command::Stop("127.0.0.1:8790".into(), "t".into())
+        );
         assert_eq!(
             parse_args(&["token", "new", "t"]).unwrap(),
             Command::NewToken("t".into())
@@ -2068,6 +2225,8 @@ mod tests {
             (vec!["serve", "--token-file", "t"], "cli-flag-missing"),
             (vec!["serve", "--projects-dir", "p"], "cli-flag-missing"),
             (vec!["serve", "--http"], "cli-flag-value"),
+            (vec!["serve", "--detach"], "cli-flag-value"),
+            (vec!["serve", "--stop"], "cli-flag-missing"),
             (vec!["serve", "--project", "p"], "cli-flag-unknown"),
             (vec!["token"], "cli-command-unknown"),
             (vec!["token", "show"], "cli-command-unknown"),

@@ -45,3 +45,9 @@ licence of the allow-list (some under one branch of a choice, such as MIT of
 
 Since PR 6.7 `sikkatu-api` reads HTTP requests with `httparse` 1.10 (MIT OR Apache-2.0),
 which `ureq` had brought before.
+
+Since PR 6.9 `cargo xtask operit-pkg` writes the package of Operit with `flate2` (MIT OR
+Apache-2.0) and `zip` (MIT), which the readers of sketches and of reports had brought before.
+When the program goes into the package, `THIRD_PARTY_LICENSES.txt` goes with it: the licences
+of every crate it is built from. The tests of `xtask` run the scripts of the package in QuickJS
+through `rquickjs` 0.15 (MIT, and so is QuickJS), C code that is built for the tests alone.

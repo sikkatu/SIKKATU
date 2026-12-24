@@ -4,10 +4,12 @@
 //!
 //! | Method and path | What it does |
 //! | --- | --- |
-//! | `GET /health` | the version of the program and of the model; the only one without a token |
+//! | `GET /health` | the version of the program and of the model; needs no token |
 //! | `GET /ops` | the reply of `ops.catalog` |
 //! | `GET /projects` | the reply of `project.list` |
 //! | `POST /call` | makes the call of the body ([`Call`]); its reply, with the status of its code |
+//! | `GET /tools` | the operations as tools for an agent ([`tools`], PR 6.9) |
+//! | `POST /tools/NAME` | the same call by the name of a tool, its arguments in one object |
 //! | `GET /jobs` | the calls at work and those done lately |
 //! | `GET /jobs/JOB` | how the call goes: `running`, or `done` with its reply |
 //! | `DELETE /jobs/JOB` | asks the call to stop |
@@ -15,12 +17,14 @@
 //! | `GET /files/PROJECT/PATH` | a file of `out/`, `inputs/sketch.readback.dxf` or `inputs/plot.readback.dxf` |
 //! | `GET /skills`, `GET /skills/NAME` | the rules an agent works by |
 //! | `POST /mcp` | the same operations by the Model Context Protocol ([`crate::mcp`], PR 6.8) |
+//! | `GET /view` and under it | the page that shows the house ([`view`], PR 6.9) |
+//! | `POST /stop` | ends the server, unless a call is at work (PR 6.9) |
 //!
 //! Who may call. The server listens at `127.0.0.1` or `::1` and nowhere else. A request has
 //! the token of the server ([`crate::token`]). A page of a browser may reach this device too,
 //! so a request with the `Origin` of another place, or for another `Host`, is refused before
 //! anything else, and no answer lets a page read it (there are no headers of CORS). Whoever
-//! calls is the agent.
+//! calls is the agent. The page of the server itself has a key that only shows.
 //!
 //! Long calls. A call runs by itself ([`crate::jobs`]; the changes one after another, the
 //! reads beside them), and the connection only waits for it: `?wait=SECONDS` (at most
@@ -37,6 +41,7 @@
 //! The statuses 408 and 503 are never sent: some clients (OkHttp, which Operit calls through)
 //! then send the same call once more by themselves.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::ErrorKind;
 use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr, TcpListener, TcpStream};
@@ -45,7 +50,7 @@ use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
-use serde_json::json;
+use serde_json::{json, Map, Value};
 use sikkatu_ops::util::failpoint;
 use sikkatu_ops::{
     dispatch_with, lock, project_dir, sha256_hex, skills, staging, utc_now, Call, CallCode,
@@ -54,10 +59,11 @@ use sikkatu_ops::{
 
 use crate::calls::{Calls, Settings};
 use crate::jobs::Waited;
+use crate::mcp::tools::{self, Tool};
 use crate::mcp::{Client, Headers, Mcp};
-use crate::multipart;
 use crate::token::Token;
 use crate::wire::{unescape, word, Answer, Conn, Head};
+use crate::{multipart, view};
 
 /// Where the server listens when it is not told.
 pub const ADDRESS: &str = "127.0.0.1:8790";
@@ -114,8 +120,13 @@ impl Drop for Slot {
 struct Shared {
     port: u16,
     token: Token,
+    /// The key of the page.
+    key: view::Key,
     calls: Arc<Calls>,
     mcp: Mcp,
+    tools: BTreeMap<String, Tool>,
+    /// What is said of the server to anybody: [`health`].
+    health: String,
     slots: Slots,
     /// Held while a file comes in: one at a time is in memory.
     file: Mutex<()>,
@@ -155,13 +166,19 @@ impl Server {
             free: Mutex::new(calls.settings.limits.connections),
             changed: Condvar::new(),
         };
+        let key = view::Key::new()
+            .map_err(|e| CallError::new(CallCode::Internal, &[("reason", e.to_string())]))?;
+        let (_, tools) = tools::operations(calls.settings.registry);
         Ok(Server {
             listener,
             address,
             shared: Arc::new(Shared {
                 port: address.port(),
                 token,
+                key,
+                health: health(&calls),
                 mcp: Mcp::new(Arc::clone(&calls)),
+                tools,
                 calls,
                 slots,
                 file: Mutex::new(()),
@@ -205,6 +222,8 @@ struct Note {
     project: String,
     /// Nobody is to be answered.
     silent: bool,
+    /// With this answer the server ends.
+    last: bool,
 }
 
 fn serve(s: &Arc<Shared>, stream: TcpStream) {
@@ -222,20 +241,26 @@ fn serve(s: &Arc<Shared>, stream: TcpStream) {
         && conn
             .send(&answer, body, longer(within, answer.len()))
             .is_ok();
-    (s.calls.settings.log)(&format!(
-        "{} {} {} {} {} {} {} ms",
-        utc_now().as_str(),
-        word(&note.method),
-        word(&note.path),
-        word(&note.op),
-        word(&note.project),
-        if sent {
-            answer.status.to_string()
-        } else {
-            "-".into()
-        },
-        began.elapsed().as_millis(),
-    ));
+    // A page looks all the time: only what went wrong with it is told.
+    if !(sent && answer.status == 200 && note.path.starts_with("/view")) {
+        (s.calls.settings.log)(&format!(
+            "{} {} {} {} {} {} {} ms",
+            utc_now().as_str(),
+            word(&note.method),
+            word(&note.path),
+            word(&note.op),
+            word(&note.project),
+            if sent {
+                answer.status.to_string()
+            } else {
+                "-".into()
+            },
+            began.elapsed().as_millis(),
+        ));
+    }
+    if note.last {
+        (s.calls.settings.leave)();
+    }
 }
 
 /// The time `within` for something of `bytes` bytes: a second more for every MiB.
@@ -252,7 +277,7 @@ fn route(s: &Arc<Shared>, conn: &mut Conn, head: &Head, note: &mut Note) -> Resu
     }
     let (path, query) = head.target.split_once('?').unwrap_or((&head.target, ""));
     note.path = path.to_string();
-    let query = Query::parse(path, query)?;
+    let mut query = Query::parse(path, query)?;
     let names = names_of(path)?;
     let names: Vec<&str> = names.iter().map(String::as_str).collect();
     // What a method does not change, `HEAD` asks of it without the body.
@@ -270,9 +295,22 @@ fn route(s: &Arc<Shared>, conn: &mut Conn, head: &Head, note: &mut Note) -> Resu
     if names == ["health"] {
         only("GET")?;
         query.end()?;
-        return Ok(health());
+        return Ok(Answer::json(200, s.health.as_str()));
     }
-    has_the_token(head, &s.token)?;
+    if let ["view", ..] = names.as_slice() {
+        only("GET")?;
+        let tag = if names.last() == Some(&"texts") {
+            query.take("lang")
+        } else {
+            None
+        };
+        if let Some(open) = view::open_to_all(&names, tag.as_deref()) {
+            query.end()?;
+            return Ok(open);
+        }
+    }
+    let opens = |given: &str| s.token.is(given) || (view::opens(method, &names) && s.key.is(given));
+    has_the_right(head, opens)?;
     // A body in chunks is refused on every path: nobody is to take it for an empty one.
     head.length()?;
     match names.as_slice() {
@@ -288,7 +326,53 @@ fn route(s: &Arc<Shared>, conn: &mut Conn, head: &Head, note: &mut Note) -> Resu
         }
         ["call"] => {
             only("POST")?;
-            call(s, conn, head, query, note)
+            call(s, conn, head, None, query, note)
+        }
+        ["tools"] => {
+            only("GET")?;
+            query.end()?;
+            let (all, _) = tools::operations(s.calls.settings.registry);
+            Ok(Answer::json(200, json!({ "tools": all }).to_string()))
+        }
+        ["tools", name] => {
+            only("POST")?;
+            let tool = s.tools.get(*name).ok_or_else(|| {
+                let e = CallError::new(CallCode::UnknownOp, &[("op", (*name).to_string())]);
+                Answer::error(404, e)
+            })?;
+            call(s, conn, head, Some(tool), query, note)
+        }
+        ["view", "key"] => {
+            query.end()?;
+            Ok(s.key.told())
+        }
+        ["view", "houses"] => {
+            query.end()?;
+            Ok(ask(s, "project.list", note))
+        }
+        ["view", "house", project @ ..] if project.len() < 2 => {
+            let (since, wait) = (query.take("since"), query.wait()?);
+            query.end()?;
+            let project = project.first().copied();
+            note.project = project.unwrap_or("").to_string();
+            let until = Instant::now() + wait.unwrap_or_default();
+            let left = || conn.is_left();
+            view::house(&s.calls, project, since.as_deref(), until, left)
+        }
+        ["view", "picture", project, rest @ ..] => {
+            query.end()?;
+            note.project = (*project).to_string();
+            view::picture(&s.calls, project, rest)?.ok_or_else(|| no_path(path))
+        }
+        ["stop"] => {
+            only("POST")?;
+            query.end()?;
+            if let Some(op) = s.calls.jobs.one_at_work() {
+                let params = [("op", op.to_string())];
+                return Err(Answer::refuse(409, "serve-busy", &params));
+            }
+            note.last = true;
+            Ok(Answer::json(200, json!({"ok": true}).to_string()))
         }
         ["mcp"] => {
             if method == "GET" {
@@ -367,12 +451,13 @@ fn from_a_program(head: &Head, port: u16) -> Result<(), Answer> {
     }
 }
 
-fn has_the_token(head: &Head, token: &Token) -> Result<(), Answer> {
+/// Refuses a request whose token does not open what it asks for, as `opens` says.
+fn has_the_right(head: &Head, opens: impl Fn(&str) -> bool) -> Result<(), Answer> {
     let given = head.one("authorization")?.and_then(|v| {
         let (scheme, given) = v.split_once(' ')?;
         scheme.eq_ignore_ascii_case("bearer").then(|| given.trim())
     });
-    if given.is_some_and(|g| token.is(g)) {
+    if given.is_some_and(opens) {
         return Ok(());
     }
     let e = CallError::new(CallCode::Unauthorized, &[]);
@@ -460,10 +545,17 @@ impl Query<'_> {
 
 // ---------------------------------------------------------------- calls
 
-fn health() -> Answer {
-    let version = env!("CARGO_PKG_VERSION");
-    let v = json!({"ok": true, "version": version, "schema_version": SCHEMA_VERSION});
-    Answer::json(200, v.to_string())
+/// What the server is. `tools` is of the operations it offers: a program made for others, a
+/// package of Operit for one, finds out before it calls. `run` is another one after a start.
+fn health(calls: &Calls) -> String {
+    json!({
+        "ok": true,
+        "version": env!("CARGO_PKG_VERSION"),
+        "schema_version": SCHEMA_VERSION,
+        "tools": tools::mark(calls.settings.registry),
+        "run": calls.jobs.run(),
+    })
+    .to_string()
 }
 
 /// The reply of a short read without arguments.
@@ -505,11 +597,12 @@ fn key_of(head: &Head) -> Result<Option<String>, Answer> {
     }
 }
 
-/// `POST /call`.
+/// `POST /call`, and `POST /tools/NAME` for the call of `tool`.
 fn call(
     s: &Arc<Shared>,
     conn: &mut Conn,
     head: &Head,
+    tool: Option<&Tool>,
     mut query: Query,
     note: &mut Note,
 ) -> Result<Answer, Answer> {
@@ -520,11 +613,20 @@ fn call(
     query.end()?;
     let key = key_of(head)?;
     let body = call_of(s, conn, head)?;
-    let text = std::str::from_utf8(&body).map_err(|_| Answer::refuse(400, "call-not-json", &[]))?;
-    let call = Call::parse(text)?;
+    let not_json = || Answer::refuse(400, "call-not-json", &[]);
+    let call = match tool {
+        None => Call::parse(std::str::from_utf8(&body).map_err(|_| not_json())?)?,
+        Some(tool) => {
+            let args: Map<String, Value> = serde_json::from_slice(&body).map_err(|_| not_json())?;
+            tool.call(args)?
+        }
+    };
     let about = s.calls.about(&call);
     (note.op, note.project) = (about.op, about.project);
-    let key = key.map(|k| (k, sha256_hex(&body)));
+    // The same key is for the same request: the same body for the same tool.
+    let mut request = tool.map_or("", |t| t.op).as_bytes().to_vec();
+    request.extend_from_slice(&body);
+    let key = key.map(|k| (k, sha256_hex(&request)));
     let begun = s.calls.begin(call, Channel::Http, key).map_err(|e| {
         let (status, e) = e.into_error();
         Answer::error(status, e)

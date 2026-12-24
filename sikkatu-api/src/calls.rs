@@ -58,12 +58,15 @@ pub struct Settings {
     pub llm: Option<LlmMode>,
     pub limits: Limits,
     pub registry: &'static Registry,
-    /// Takes a line about every request.
+    /// Takes a line about every request, but for those of the page that shows a house
+    /// ([`crate::http`], `/view`) that went well.
     pub log: Box<dyn Fn(&str) + Send + Sync>,
+    /// Ends the program, when a client of the HTTP server asks for that (`POST /stop`).
+    pub leave: Box<dyn Fn() + Send + Sync>,
 }
 
 impl Settings {
-    /// The settings with everything else as usual, and no log.
+    /// The settings with everything else as usual, no log, and a server nobody can end.
     pub fn new(projects: impl Into<PathBuf>) -> Settings {
         Settings {
             projects: projects.into(),
@@ -71,6 +74,7 @@ impl Settings {
             limits: Limits::default(),
             registry: Registry::standard(),
             log: Box::new(|_| {}),
+            leave: Box::new(|| {}),
         }
     }
 }

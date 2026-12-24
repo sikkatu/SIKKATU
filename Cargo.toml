@@ -42,6 +42,7 @@ sikkatu-docs = { path = "sikkatu-docs" }
 sikkatu-ops = { path = "sikkatu-ops" }
 sikkatu-agent = { path = "sikkatu-agent" }
 sikkatu-api = { path = "sikkatu-api" }
+sikkatu-cli = { path = "sikkatu-cli" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

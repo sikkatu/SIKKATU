@@ -91,7 +91,7 @@ impl Stage {
 
 /// The stage of the project in `root`: that of its model, and whether it has been analysed
 /// as it stands.
-fn stage_in(model: &Project, analysis: Option<&Analysed>) -> Stage {
+pub(crate) fn stage_in(model: &Project, analysis: Option<&Analysed>) -> Stage {
     match stage_of(model) {
         Stage::Structure if analysis.is_some_and(|a| a.fresh) => Stage::Analysis,
         s => s,

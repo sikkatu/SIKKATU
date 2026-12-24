@@ -25,7 +25,7 @@
 //! one meanwhile.
 
 mod skills;
-mod tools;
+pub mod tools;
 
 use std::collections::BTreeMap;
 use std::fs;

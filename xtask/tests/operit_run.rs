@@ -1,0 +1,668 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! The package of Operit at work (PR 6.9): its scripts run in QuickJS, the engine of Operit,
+//! with stand-ins for what Operit gives them (`operit/stand_in.js`), against the program. The
+//! package has the program with it, puts it in its place and starts it, as on a tablet.
+//!
+//! That program is this test: with the variable [`AS_PROGRAM`] it is `sikkatu`. So the test
+//! has a `main` of its own.
+
+use std::cell::RefCell;
+use std::collections::BTreeMap;
+use std::io::{Cursor, Read};
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::rc::Rc;
+use std::time::Duration;
+
+use rquickjs::{CatchResultExt, Context, Function, Promise, Runtime};
+use serde_json::{json, Value};
+use sikkatu_model::sha256_hex;
+use xtask::operit::{archive, script};
+
+const AS_PROGRAM: &str = "SIKKATU_TEST_AS_PROGRAM";
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if std::env::var_os(AS_PROGRAM).is_some() {
+        std::process::exit(sikkatu_cli::main_with(&args));
+    }
+    let tests: [(&str, fn()); 6] = [
+        (
+            "the_package_brings_the_program",
+            the_package_brings_the_program,
+        ),
+        (
+            "a_house_is_made_with_the_tools",
+            a_house_is_made_with_the_tools,
+        ),
+        ("a_lost_answer_is_found_again", a_lost_answer_is_found_again),
+        ("another_program_gives_way", another_program_gives_way),
+        ("the_screens_show_and_speak", the_screens_show_and_speak),
+        (
+            "the_file_alone_says_what_it_needs",
+            the_file_alone_says_what_it_needs,
+        ),
+    ];
+    let wanted = args.first().filter(|a| !a.starts_with('-'));
+    for (name, test) in tests {
+        if wanted.is_none_or(|w| name.contains(w.as_str())) {
+            test();
+            println!("test {name} ... ok");
+        }
+    }
+}
+
+// ---------------------------------------------------------------- the tablet
+
+/// The answer to a request that is to be lost on its way.
+#[derive(PartialEq)]
+enum Lost {
+    /// The answer comes.
+    No,
+    /// The request was heard, its answer does not come.
+    Answer,
+    /// The server is gone as well.
+    Server,
+}
+
+/// A tablet: the files of the package, those of the user and the Linux of Operit.
+struct Tablet {
+    dir: tempfile::TempDir,
+    port: u16,
+    env: BTreeMap<String, String>,
+    files: BTreeMap<String, Vec<u8>>,
+    /// What the scripts asked for, in turn.
+    asked: Vec<(String, Value)>,
+    lost: Lost,
+}
+
+/// The program of the package: this test.
+fn program() -> Vec<u8> {
+    let this = std::env::current_exe().unwrap();
+    format!(
+        "#!/bin/sh\n{AS_PROGRAM}=1 exec '{}' \"$@\"\n",
+        this.display()
+    )
+    .into_bytes()
+}
+
+/// The files of the package, taken out of its archive.
+fn unpacked() -> BTreeMap<String, Vec<u8>> {
+    let packed = archive(Some(&program()), &[], "1.0.0").unwrap();
+    let mut zip = zip::ZipArchive::new(Cursor::new(packed)).unwrap();
+    let mut files = BTreeMap::new();
+    for i in 0..zip.len() {
+        let mut file = zip.by_index(i).unwrap();
+        let mut bytes = Vec::new();
+        file.read_to_end(&mut bytes).unwrap();
+        files.insert(file.name().unwrap().to_string(), bytes);
+    }
+    files
+}
+
+impl Tablet {
+    fn new(files: BTreeMap<String, Vec<u8>>) -> Rc<RefCell<Tablet>> {
+        let dir = tempfile::tempdir().unwrap();
+        let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = port.local_addr().unwrap().port();
+        std::fs::create_dir(dir.path().join("home")).unwrap();
+        std::fs::create_dir_all(dir.path().join("sdcard/Download")).unwrap();
+        let home = dir.path().join("home/.sikkatu").display().to_string();
+        let env = BTreeMap::from([
+            (
+                "SIKKATU_URL".to_string(),
+                format!("http://127.0.0.1:{port}"),
+            ),
+            ("SIKKATU_HOME".to_string(), home),
+            ("SIKKATU_LLM".to_string(), "off".to_string()),
+        ]);
+        Rc::new(RefCell::new(Tablet {
+            dir,
+            port,
+            env,
+            files,
+            asked: Vec::new(),
+            lost: Lost::No,
+        }))
+    }
+
+    /// A path of the folder of Sikkatu.
+    fn home(&self, path: &str) -> PathBuf {
+        self.dir.path().join("home/.sikkatu").join(path)
+    }
+
+    /// The file of the user at `path` on the tablet.
+    fn file(&self, path: &str) -> PathBuf {
+        let path = path.strip_prefix("/sdcard/").expect("a file of the user");
+        self.dir.path().join("sdcard").join(path)
+    }
+
+    /// How often the scripts asked for `name`.
+    fn times(&self, name: &str) -> usize {
+        self.asked.iter().filter(|(n, _)| n == name).count()
+    }
+
+    /// The lines of the journal of `project` that are of the operation `op`.
+    fn lines(&self, project: &str, op: &str) -> usize {
+        let path = self.home("projects").join(project).join("ops.jsonl");
+        let text = std::fs::read_to_string(path).unwrap();
+        let all = text
+            .lines()
+            .map(|l| serde_json::from_str::<Value>(l).unwrap());
+        all.filter(|l| l["op"] == op).count()
+    }
+
+    fn stop(&self) {
+        let file = self.home("token");
+        let mut stop = Command::new(std::env::current_exe().unwrap());
+        stop.env(AS_PROGRAM, "1")
+            .args(["serve", "--stop", "--http"]);
+        stop.arg(format!("127.0.0.1:{}", self.port));
+        stop.arg("--token-file").arg(file);
+        stop.stdout(Stdio::null()).stderr(Stdio::null());
+        stop.status().unwrap();
+    }
+
+    fn answer(&mut self, name: &str, given: &Value) -> Result<Value, String> {
+        self.asked.push((name.to_string(), given.clone()));
+        let first = &given[0];
+        let text = |v: &Value| v.as_str().unwrap_or("").to_string();
+        match name {
+            "env" => Ok(json!(self.env.get(&text(first)))),
+            "language" => Ok(json!("ru-RU")),
+            "file" => match self.files.get(&text(first)) {
+                Some(bytes) => Ok(json!(String::from_utf8_lossy(bytes))),
+                None => Err(format!("no file {first}")),
+            },
+            "http" => self.http(first),
+            "shell" => self.shell(&text(first)),
+            "resource" => {
+                assert_eq!(first, "program");
+                let path = self.dir.path().join(text(&given[1]));
+                std::fs::write(&path, &self.files["program.gz"]).unwrap();
+                Ok(json!(path))
+            }
+            "exists" => {
+                let path = self.file(&text(first));
+                Ok(json!({"exists": path.exists(), "isDirectory": path.is_dir()}))
+            }
+            "download" => {
+                let to = self.file(&text(&first["destination"]));
+                std::fs::create_dir_all(to.parent().unwrap()).unwrap();
+                let (status, body) = request("GET", first, None)?;
+                assert_eq!(status, 200);
+                std::fs::write(to, body).unwrap();
+                Ok(json!({"successful": true}))
+            }
+            "upload" => {
+                let given = &first["files"][0];
+                let sent = self.file(&text(&given["file_path"]));
+                let (field, name) = (text(&given["field_name"]), text(&given["file_name"]));
+                let head = format!("form-data; name=\"{field}\"; filename=\"{name}\"");
+                let head = format!("--b\r\nContent-Disposition: {head}\r\n\r\n");
+                let mut body = head.into_bytes();
+                body.extend(std::fs::read(sent).unwrap());
+                body.extend(b"\r\n--b--\r\n");
+                let (status, body) = request("POST", first, Some(("b", &body)))?;
+                Ok(json!({"statusCode": status, "content": String::from_utf8_lossy(&body)}))
+            }
+            // What only the hands of the user would show.
+            _ => Ok(json!({})),
+        }
+    }
+
+    fn http(&mut self, asked: &Value) -> Result<Value, String> {
+        // It is not waited here as long as on a tablet: what takes longer is a job.
+        let mut asked = asked.clone();
+        let url = asked["url"].as_str().unwrap();
+        asked["url"] = url.replace("wait=50", "wait=1").into();
+        let method = asked["method"].as_str().unwrap().to_string();
+        let body = asked["body"].as_str().map(|b| b.as_bytes().to_vec());
+        // The client of Operit makes no such request without a body.
+        assert_eq!(
+            method == "POST",
+            body.as_ref().is_some_and(|b| !b.is_empty())
+        );
+        let (status, body) = request(&method, &asked, body.as_deref().map(|b| ("", b)))?;
+        match std::mem::replace(&mut self.lost, Lost::No) {
+            Lost::No => {
+                let content = String::from_utf8(body).unwrap();
+                return Ok(json!({"statusCode": status, "content": content}));
+            }
+            Lost::Answer => {}
+            Lost::Server => self.stop(),
+        }
+        Err("Error executing HTTP request: timeout".to_string())
+    }
+
+    fn shell(&self, script: &str) -> Result<Value, String> {
+        let file = self.dir.path().join("script");
+        std::fs::write(&file, script).unwrap();
+        let mut bash = Command::new("/bin/bash");
+        bash.args(["--noprofile", "--norc"]).arg(file).env_clear();
+        bash.env("HOME", self.dir.path().join("home"));
+        bash.env("PATH", "/usr/bin:/bin");
+        let done = bash.stdin(Stdio::null()).output().unwrap();
+        let output = [done.stdout, done.stderr].concat();
+        Ok(json!({
+            "output": String::from_utf8_lossy(&output),
+            "exitCode": done.status.code(),
+            "timedOut": false,
+        }))
+    }
+}
+
+impl Drop for Tablet {
+    fn drop(&mut self) {
+        self.stop();
+    }
+}
+
+/// One request over the network; `body` with the boundary of its parts, if it has any.
+fn request(
+    method: &str,
+    asked: &Value,
+    body: Option<(&str, &[u8])>,
+) -> Result<(u16, Vec<u8>), String> {
+    let agent = ureq::Agent::config_builder()
+        .http_status_as_error(false)
+        .proxy(None)
+        .timeout_global(Some(Duration::from_secs(100)))
+        .build()
+        .new_agent();
+    let mut request = ureq::http::Request::builder()
+        .method(method)
+        .uri(asked["url"].as_str().unwrap());
+    for (name, value) in asked["headers"].as_object().into_iter().flatten() {
+        request = request.header(name, value.as_str().unwrap());
+    }
+    if let Some((parts, _)) = body.filter(|(parts, _)| !parts.is_empty()) {
+        let kind = format!("multipart/form-data; boundary={parts}");
+        request = request.header("Content-Type", kind);
+    }
+    let done = match body {
+        Some((_, bytes)) => agent.run(request.body(bytes).unwrap()),
+        None => agent.run(request.body(()).unwrap()),
+    };
+    let mut answer = done.map_err(|e| match e {
+        ureq::Error::ConnectionFailed | ureq::Error::Io(_) => {
+            "Error executing HTTP request: Failed to connect to /127.0.0.1".to_string()
+        }
+        e => format!("Error executing HTTP request: {e}"),
+    })?;
+    let body = answer.body_mut().with_config().limit(1 << 30).read_to_vec();
+    Ok((answer.status().as_u16(), body.unwrap()))
+}
+
+// ---------------------------------------------------------------- its engine
+
+/// An engine of Operit: what a script keeps in memory lasts as long.
+struct Engine(Context);
+
+impl Engine {
+    fn new(tablet: &Rc<RefCell<Tablet>>) -> Engine {
+        let runtime = Runtime::new().unwrap();
+        let context = Context::full(&runtime).unwrap();
+        let tablet = Rc::clone(tablet);
+        let native = move |name: String, given: String| {
+            let given = serde_json::from_str(&given).unwrap();
+            match tablet.borrow_mut().answer(&name, &given) {
+                Ok(is) => json!({"is": is}).to_string(),
+                Err(e) => json!({"error": e}).to_string(),
+            }
+        };
+        context.with(|js| {
+            let native = Function::new(js.clone(), native).unwrap();
+            js.globals().set("native", native).unwrap();
+            let done = js.eval::<(), _>(include_str!("operit/stand_in.js"));
+            done.catch(&js).unwrap();
+        });
+        Engine(context)
+    }
+
+    /// What `script`, the inside of an `async` function, gives back.
+    fn run(&self, script: &str) -> Value {
+        let script = format!("(async () => {{\n{script}\n}})().then((v) => JSON.stringify(v))");
+        let text = self.0.with(|js| {
+            let promise: Promise = js.eval(script).catch(&js).unwrap();
+            let text = promise.finish::<Option<String>>().catch(&js);
+            let text = text.unwrap_or_else(|e| panic!("{e}"));
+            // What was not waited for goes on, as it does there.
+            js.drain_jobs().unwrap();
+            text
+        });
+        text.map_or(Value::Null, |t| serde_json::from_str(&t).unwrap())
+    }
+
+    /// The tool `name` called the way Operit does it.
+    fn tool(&self, name: &str, given: Value) -> Value {
+        self.run(&format!("return load('sikkatu.js').{name}({given});"))
+    }
+
+    /// The answer to a call that is refused: what the model reads of it.
+    fn refused(&self, name: &str, given: Value) -> String {
+        let v = self.tool(name, given);
+        assert_eq!(v["success"], false, "{v}");
+        v["message"].as_str().unwrap().to_string()
+    }
+
+    fn done(&self, name: &str, given: Value) -> Value {
+        let v = self.tool(name, given);
+        assert_eq!(v["ok"], true, "{name}: {v}");
+        v
+    }
+}
+
+/// The words `name` of the package in Russian.
+fn say(name: &str) -> &'static str {
+    let words = sikkatu_model::lang::with(sikkatu_model::lang::Lang::Ru, || {
+        sikkatu_model::lang::TextFile::Messages.value()["operit"]["say"][name].as_str()
+    });
+    words.unwrap()
+}
+
+/// A file of the recorded briefs.
+fn brief(name: &str) -> String {
+    let path = xtask::workspace_root().join("tests/briefs").join(name);
+    std::fs::read_to_string(path).unwrap()
+}
+
+// ---------------------------------------------------------------- the tests
+
+/// A tablet that has nothing gets the program, a token and a server; the next call finds them.
+fn the_package_brings_the_program() {
+    let tablet = Tablet::new(unpacked());
+    let engine = Engine::new(&tablet);
+    let v = engine.done("project_list", json!({}));
+    assert_eq!(v["result"]["projects"], json!([]));
+    {
+        let t = tablet.borrow();
+        assert_eq!(std::fs::read(t.home("bin/sikkatu")).unwrap(), program());
+        let sum = std::fs::read_to_string(t.home("bin/sikkatu.sha256")).unwrap();
+        assert_eq!(sum.trim(), sha256_hex(&program()).as_str());
+        let left = std::fs::read_dir(t.home("bin")).unwrap().count();
+        assert_eq!(left, 2, "nothing of the way there is left");
+        // Looked for, put there, started.
+        assert_eq!((t.times("shell"), t.times("resource")), (3, 1));
+    }
+    engine.done("project_new", json!({"project": "house", "title": "t"}));
+    assert_eq!(tablet.borrow().times("shell"), 3);
+    // Another engine of Operit finds the server; the token it reads from its file.
+    let other = Engine::new(&tablet);
+    let v = other.done("project_list", json!({}));
+    assert_eq!(v["result"]["projects"][0]["name"], "house");
+    assert_eq!(tablet.borrow().times("resource"), 1);
+    // Operit has ended, and the server with it.
+    tablet.borrow().stop();
+    engine.done("project_status", json!({"project": "house"}));
+    assert_eq!(tablet.borrow().times("resource"), 1);
+}
+
+/// From the words of the user to files he finds: what Operit adds to a call goes nowhere, a
+/// long operation is waited for, a refusal is one for Operit too, and says all of itself.
+fn a_house_is_made_with_the_tools() {
+    let tablet = Tablet::new(unpacked());
+    let engine = Engine::new(&tablet);
+    let house = |mut more: Value| {
+        more["project"] = "dom".into();
+        more["__operit_package_lang"] = "ru".into();
+        more
+    };
+    let v = engine.done("project_new", house(json!({"title": "t", "dry_run": null})));
+    assert!(v.get("note").is_none());
+    let e = engine.refused("project_status", json!({"project": "none"}));
+    let e: Value = serde_json::from_str(&e).unwrap();
+    assert_eq!(e["error"]["code"], "project-not-found");
+
+    let read: Value = serde_json::from_str(&brief("b02.hand.json")).unwrap();
+    let facts = read[0].to_string();
+    let words = json!({"text": brief("b02.txt"), "facts": facts, "reason": "the brief"});
+    engine.done("brief_parse", house(words));
+    let v = engine.done("brief_summary", house(json!({})));
+    let hash = v["result"]["summary_hash"].clone();
+    let confirmed = json!({"summary_hash": hash, "owner_reply": "yes"});
+    engine.done("brief_confirm", house(confirmed));
+
+    // Numbers and lists come as texts, and `null` for what is left out.
+    let wish = json!({"variants": "1", "seed": "null"});
+    let v = engine.done("plan_generate", house(wish));
+    let tag = r#"<sikkatu project="dom"></sikkatu>"#;
+    assert!(v["note"].as_str().unwrap().contains(tag), "{v}");
+    let (run, id) = (&v["result"]["run"], &v["result"]["candidates"][0]["id"]);
+    let t = tablet.borrow();
+    let jobs = t.asked.iter().filter(|(n, v)| n == "http" && is_job(&v[0]));
+    assert!(jobs.count() > 0, "it was a job for the server");
+    drop(t);
+    engine.done("plan_apply", house(json!({"run": run, "candidate": id})));
+
+    let e = engine.refused("save", house(json!({})));
+    assert!(e.contains("export_all") && e.contains("dom"), "{e}");
+    engine.done("export_all", house(json!({})));
+    let v = engine.done("save", house(json!({})));
+    let saved = "/sdcard/Download/Sikkatu/dom/model.ifc";
+    assert_eq!(v["saved"], json!([saved]));
+    let ifc = std::fs::read(tablet.borrow().file(saved)).unwrap();
+    assert!(ifc.starts_with(b"ISO-10303-21;"));
+
+    // A file of the user, by the name he gave it.
+    let map = xtask::workspace_root().join("tests/site/g01.kml");
+    let at = "/sdcard/Download/my plot.kml";
+    std::fs::copy(&map, tablet.borrow().file(at)).unwrap();
+    let v = engine.tool("upload", json!({"path": at}));
+    let sum = sha256_hex(&std::fs::read(map).unwrap());
+    assert_eq!(v["blob"], sum.as_str(), "{v}");
+    engine.done("project_new", json!({"project": "plot", "title": "t"}));
+    let given = json!({"project": "plot", "file": v["name"], "blob": v["blob"]});
+    let v = engine.done("site_import", given);
+    assert_eq!(v["result"]["file"], "inputs/my plot.kml");
+    let e = engine.refused("upload", json!({"path": "/sdcard/none.dxf"}));
+    assert_eq!(e, say("no_file").replace("{path}", "/sdcard/none.dxf"));
+    let e = engine.refused("save", house(json!({"path": "../project.json"})));
+    assert_eq!(e, say("no_file").replace("{path}", "../project.json"));
+
+    let v = engine.done("skill", json!({"name": "call-protocol"}));
+    assert!(v["skill"].as_str().unwrap().contains("project.status"));
+    for (tool, given) in [
+        ("skill", json!({"name": "x"})),
+        ("job", json!({"job": "x"})),
+    ] {
+        let e: Value = serde_json::from_str(&engine.refused(tool, given)).unwrap();
+        assert_eq!(e["ok"], false);
+    }
+    assert!(!tablet.borrow().env.contains_key("SIKKATU_TOKEN"));
+}
+
+fn is_job(asked: &Value) -> bool {
+    asked["url"].as_str().unwrap().contains("/jobs/")
+}
+
+/// An answer that does not come is asked for again by its key, and the operation is made once.
+/// When the server was started anew meanwhile, nobody knows, and the model is told where to
+/// look.
+fn a_lost_answer_is_found_again() {
+    let tablet = Tablet::new(unpacked());
+    let engine = Engine::new(&tablet);
+    let house = json!({"project": "dom", "title": "t"});
+    engine.done("project_new", house);
+    let words = |text: &str| json!({"project": "dom", "text": text, "facts": "{}"});
+    engine.done("project_status", json!({"project": "dom"}));
+
+    tablet.borrow_mut().lost = Lost::Answer;
+    engine.tool("brief_parse", words("one"));
+    assert_eq!(tablet.borrow().lines("dom", "brief.parse"), 1);
+
+    tablet.borrow_mut().lost = Lost::Server;
+    let e = engine.refused("brief_parse", words("two"));
+    assert_eq!(e, say("lost"));
+    assert_eq!(tablet.borrow().lines("dom", "brief.parse"), 2);
+    // What only reads is asked again whatever happened.
+    tablet.borrow_mut().lost = Lost::Server;
+    engine.done("project_status", json!({"project": "dom"}));
+}
+
+/// A package with a newer program ends the server of the old one and starts its own.
+fn another_program_gives_way() {
+    let files = unpacked();
+    let tablet = Tablet::new(files.clone());
+    let run = |engine: &Engine| {
+        engine.done("project_list", json!({}));
+        let t = tablet.borrow();
+        let url = format!("{}/health", t.env["SIKKATU_URL"]);
+        let (_, body) = request("GET", &json!({"url": url}), None).unwrap();
+        serde_json::from_slice::<Value>(&body).unwrap()["run"].clone()
+    };
+    let one = run(&Engine::new(&tablet));
+    assert_eq!(run(&Engine::new(&tablet)), one);
+    let kit = String::from_utf8(files["kit.js"].clone()).unwrap();
+    let mark = sikkatu_api::tools::mark(sikkatu_ops::Registry::standard());
+    let newer = kit.replacen(mark.as_str(), "000000000000", 1);
+    assert_ne!(kit, newer);
+    tablet
+        .borrow_mut()
+        .files
+        .insert("kit.js".into(), newer.into());
+    assert_ne!(run(&Engine::new(&tablet)), one);
+}
+
+/// The screen starts the server and shows its page beside the conversation; what the page asks
+/// for is done. A house in an answer is the same page, of the house in the tag.
+fn the_screens_show_and_speak() {
+    let tablet = Tablet::new(unpacked());
+    let engine = Engine::new(&tablet);
+    let v = engine.run(
+        "const s = globalThis.house = screen('house.ui.js');
+         const before = s.find('Text').text;
+         await s.find('Column').onLoad();
+         return {
+           before,
+           chat: Boolean(s.find('AiChat')),
+           open: s.find('AdaptiveSidePanel').open,
+           url: s.find('WebView').url,
+           ways: s.ways(),
+         };",
+    );
+    assert_eq!(v["before"], say("starting"));
+    assert_eq!((&v["chat"], &v["open"]), (&json!(true), &json!(true)));
+    let url = v["url"].as_str().unwrap().to_string();
+    let base = tablet.borrow().env["SIKKATU_URL"].clone();
+    let (page, given) = url.split_once('#').unwrap();
+    assert_eq!(page, format!("{base}/view"));
+    let key = given
+        .strip_prefix("k=")
+        .unwrap()
+        .strip_suffix("&l=ru")
+        .unwrap();
+    let ways = json!(["close", "open", "renew", "save", "say", "share"]);
+    assert_eq!(v["ways"], ways);
+    let headers = json!({"Authorization": format!("Bearer {key}")});
+    let asked = json!({"url": format!("{base}/view/house"), "headers": headers});
+    assert_eq!(request("GET", &asked, None).unwrap().0, 200);
+
+    engine.run("return house.page('say', 'Dalshe');");
+    let said = tablet
+        .borrow()
+        .asked
+        .iter()
+        .rfind(|(n, _)| n == "chat")
+        .cloned();
+    let (_, said) = said.unwrap();
+    assert_eq!(
+        (&said[0], &said[4]["runtime"]),
+        (&json!("Dalshe"), &json!("main"))
+    );
+    let v = engine.run("return house.page('renew');");
+    assert_eq!(v, json!({"key": key}));
+    // The server was started again: the page gets its new key.
+    tablet.borrow().stop();
+    let v = engine.run("return house.page('renew');");
+    let new = v["key"].as_str().unwrap();
+    assert!(new.len() == key.len() && new != key);
+    let e = engine.run("return house.page('save', 'dom', '').catch((e) => e.message);");
+    assert_eq!(e, say("no_files").replace("{project}", "dom"));
+    let v = engine.run("house.page('close'); return house.find('AdaptiveSidePanel').open;");
+    assert_eq!(v, false);
+    let v = engine
+        .run("await house.find('Button').onClick(); return house.find('AdaptiveSidePanel').open;");
+    assert_eq!(v, true);
+
+    // The page did not come: the screen says why, and a button tries again.
+    let v = engine.run(
+        "house.find('WebView').onReceivedError({errorCode: -6, description: 'refused', url: ''});
+         const said = house.find('Text').text;
+         await house.find('Button').onClick();
+         return [said, house.find('WebView').url];",
+    );
+    assert_eq!(v[0], say("no_answer").replace("{why}", "refused"));
+    assert!(v[1].as_str().unwrap().starts_with(page), "{v}");
+
+    // What Operit is told of when it takes the package up, and the tag in an answer.
+    engine.run("load('main.js').registerToolPkg();");
+    let registered = |name: &str| {
+        let t = tablet.borrow();
+        let one = t.asked.iter().find(|(n, _)| n == name).unwrap();
+        one.1[0].clone()
+    };
+    let route = registered("route")["route"].clone();
+    assert_eq!(registered("entry")["route"], route);
+    assert_eq!(registered("tag")["tag"], "sikkatu");
+    let hook = |text: &str| {
+        engine.run(&format!(
+            "return load('main.js').onHouse({{eventPayload: {{xmlContent: {}}}}});",
+            json!(text)
+        ))
+    };
+    assert_eq!(hook("<sikkatu project=\"d"), json!({"handled": false}));
+    let v = hook("<sikkatu project=\"d &amp; &quot;m&quot;\"></sikkatu>");
+    let state = v["composeDsl"]["state"].clone();
+    assert_eq!(state, json!({"project": "d & \"m\""}));
+    let v = engine.run(&format!(
+        "const s = globalThis.card = screen('card.ui.js', {state});
+         await s.find('Column').onLoad();
+         return [s.find('WebView').url, s.ways()];"
+    ));
+    let url = v[0].as_str().unwrap();
+    assert!(url.ends_with("&p=d%20%26%20%22m%22&c=1"), "{url}");
+    assert_eq!(
+        v[1],
+        json!(["open", "renew", "save", "say", "share", "show"])
+    );
+    engine.run("return card.page('show');");
+    assert_eq!(registered("navigate"), route);
+}
+
+/// The one file has no program with it: it says where it looked for it. The token goes to no
+/// other machine.
+fn the_file_alone_says_what_it_needs() {
+    let alone = script(false, "1.0.0").into_bytes();
+    let tablet = Tablet::new(BTreeMap::from([("sikkatu.js".to_string(), alone)]));
+    let e = Engine::new(&tablet).refused("project_list", json!({}));
+    let at = tablet.borrow().home("bin/sikkatu").display().to_string();
+    assert_eq!(e, say("no_program").replace("{path}", &at));
+
+    // Where it is said, it is taken from there.
+    let own = tablet.borrow().dir.path().join("own");
+    std::fs::write(&own, program()).unwrap();
+    make_runnable(&own);
+    let own = own.display().to_string();
+    tablet.borrow_mut().env.insert("SIKKATU_BIN".into(), own);
+    let engine = Engine::new(&tablet);
+    engine.done("project_new", json!({"project": "dom", "title": "t"}));
+    let asks = json!({"project": "dom", "variants": "3"});
+    let e: Value = serde_json::from_str(&engine.refused("plan_generate", asks)).unwrap();
+    assert_eq!(e["error"]["code"], "checks-blocked", "{e}");
+
+    let asked = tablet.borrow().times("http");
+    let far = "http://192.0.2.1:8790".to_string();
+    tablet
+        .borrow_mut()
+        .env
+        .insert("SIKKATU_URL".into(), far.clone());
+    let e = Engine::new(&tablet).refused("project_list", json!({}));
+    assert_eq!(e, say("address").replace("{url}", &far));
+    assert_eq!(tablet.borrow().times("http"), asked);
+}
+
+fn make_runnable(path: &Path) {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
+}
