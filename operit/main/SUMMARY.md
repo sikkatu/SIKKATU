@@ -1,13 +1,13 @@
 # operit on main: success
 
-- commit: `38a89d70d986d5b71d4ce72eee526030a5604cd8` CI: the strength of sections and the bars of the samples on both mach…
-- run: https://github.com/sikkatu/SIKKATU/actions/runs/51677712664 (attempt 1, event push)
-- written: 2026-12-24T22:33:56Z
+- commit: `29a493218e335b480b9b3727ee048e96b3278a3a` CI: the program for the tablet draws the house
+- run: https://github.com/sikkatu/SIKKATU/actions/runs/51685253695 (attempt 1, event push)
+- written: 2026-12-24T23:37:48Z
 
 | Job | Result | Minutes | Failed steps |
 | --- | --- | --- | --- |
-| package | success | 10.2 |  |
-| release | success | 0.2 |  |
+| package | success | 17.3 |  |
+| release | success | 0.4 |  |
 
 Logs: `logs/<job>.log`, the last 3000 lines of each finished job.
 
