@@ -1852,6 +1852,8 @@ fn listen(s: &ServeRequest) -> Result<Server, CallError> {
     let token = Token::read(Path::new(&s.token_file))?;
     let (mut settings, _) = settings(&s.projects, s.llm.as_deref())?;
     settings.leave = Box::new(|| process::exit(0));
+    // What the package of Operit calls the program it brought.
+    settings.package = std::env::var("SIKKATU_PACKAGE").ok();
     Server::bind(&s.address, token, settings)
 }
 

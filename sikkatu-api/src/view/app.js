@@ -13,7 +13,10 @@
 //   SikkatuHost.show()                         opens the page a card stands for
 //
 // Each gives its answer once it is done, or throws what is in the way; the last two are there
-// where they make sense. In a browser by itself the page gives the words to be copied.
+// where they make sense. A program that can give no such object but hears the console of the
+// page names that in its address (`h=console`): then `say`, `show` and `renew` are lines there,
+// `sikkatu:["say","..."]`, that nobody answers, and a new key comes with a new address. In a
+// browser by itself the page gives the words to be copied.
 'use strict';
 
 // ---------------------------------------------------------------- what the page was given
@@ -23,8 +26,22 @@
 let given = new URLSearchParams(location.hash.slice(1));
 let key = given.get('k') || '';
 const inChat = given.get('c') === '1';
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+
+/** The way over the console, for a program that hears no more than that. */
+const tell = (...what) => (console.log(`sikkatu:${JSON.stringify(what)}`), {});
+const byConsole = {
+  say: (text) => tell('say', text),
+  show: () => tell('show'),
+  async renew() {
+    const came = new Promise((done) => addEventListener('hashchange', done, { once: true }));
+    tell('renew');
+    await Promise.race([came, sleep(20000)]);
+    return { key };
+  },
+};
 /** The program around the page: it may put another object in this place at any time. */
-const host = () => window.SikkatuHost;
+const host = () => window.SikkatuHost || (given.get('h') === 'console' ? byConsole : undefined);
 const FOUNDATION = 'foundation';
 const PLOT = 'plot';
 
@@ -120,8 +137,6 @@ async function readWords(lang) {
   words = await (await fetch(`/view/texts?${query}`)).json();
   document.documentElement.lang = words.lang;
 }
-
-const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
 /** Whether the page is looked at; a promise that it is again. */
 const seen = () =>

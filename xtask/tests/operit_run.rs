@@ -76,6 +76,13 @@ struct Tablet {
     lost: Lost,
 }
 
+/// The files of a package made after [`unpacked`], with another program.
+fn newer() -> BTreeMap<String, Vec<u8>> {
+    let mut program = program();
+    program.extend(b"# a newer one\n");
+    files_of(&program)
+}
+
 /// The program of the package: this test.
 fn program() -> Vec<u8> {
     let this = std::env::current_exe().unwrap();
@@ -88,7 +95,11 @@ fn program() -> Vec<u8> {
 
 /// The files of the package, taken out of its archive.
 fn unpacked() -> BTreeMap<String, Vec<u8>> {
-    let packed = archive(Some(&program()), &[], "1.0.0").unwrap();
+    files_of(&program())
+}
+
+fn files_of(program: &[u8]) -> BTreeMap<String, Vec<u8>> {
+    let packed = archive(Some(program), &[], "1.0.0").unwrap();
     let mut zip = zip::ZipArchive::new(Cursor::new(packed)).unwrap();
     let mut files = BTreeMap::new();
     for i in 0..zip.len() {
@@ -502,8 +513,7 @@ fn a_lost_answer_is_found_again() {
 
 /// A package with a newer program ends the server of the old one and starts its own.
 fn another_program_gives_way() {
-    let files = unpacked();
-    let tablet = Tablet::new(files.clone());
+    let tablet = Tablet::new(unpacked());
     let run = |engine: &Engine| {
         engine.done("project_list", json!({}));
         let t = tablet.borrow();
@@ -513,15 +523,13 @@ fn another_program_gives_way() {
     };
     let one = run(&Engine::new(&tablet));
     assert_eq!(run(&Engine::new(&tablet)), one);
-    let kit = String::from_utf8(files["kit.js"].clone()).unwrap();
-    let mark = sikkatu_api::tools::mark(sikkatu_ops::Registry::standard());
-    let newer = kit.replacen(mark.as_str(), "000000000000", 1);
-    assert_ne!(kit, newer);
-    tablet
-        .borrow_mut()
-        .files
-        .insert("kit.js".into(), newer.into());
-    assert_ne!(run(&Engine::new(&tablet)), one);
+    // A newer package with the same tools: its program takes the place of the old one.
+    tablet.borrow_mut().files = newer();
+    let two = run(&Engine::new(&tablet));
+    assert_ne!(two, one);
+    assert_eq!(run(&Engine::new(&tablet)), two);
+    let bytes = std::fs::read(tablet.borrow().home("bin/sikkatu")).unwrap();
+    assert!(bytes.ends_with(b"# a newer one\n"));
 }
 
 /// The screen starts the server and shows its page beside the conversation; what the page asks
@@ -532,7 +540,7 @@ fn the_screens_show_and_speak() {
     let v = engine.run(
         "const s = globalThis.house = screen('house.ui.js');
          const before = s.find('Text').text;
-         await s.find('Column').onLoad();
+         await s.shown();
          return {
            before,
            chat: Boolean(s.find('AiChat')),
@@ -585,15 +593,28 @@ fn the_screens_show_and_speak() {
         .run("await house.find('Button').onClick(); return house.find('AdaptiveSidePanel').open;");
     assert_eq!(v, true);
 
-    // The page did not come: the screen says why, and a button tries again.
+    // The page did not come: the screen says why, and a button tries again. What only the page
+    // missed is its own matter.
     let v = engine.run(
-        "house.find('WebView').onReceivedError({errorCode: -6, description: 'refused', url: ''});
+        "const gone = {errorCode: -6, description: 'refused', url: ''};
+         house.find('WebView').onReceivedError({...gone, isMainFrame: false});
+         const still = Boolean(house.find('WebView'));
+         house.find('WebView').onReceivedError(gone);
          const said = house.find('Text').text;
          await house.find('Button').onClick();
-         return [said, house.find('WebView').url];",
+         return [still, said, house.find('WebView').url];",
     );
-    assert_eq!(v[0], say("no_answer").replace("{why}", "refused"));
-    assert!(v[1].as_str().unwrap().starts_with(page), "{v}");
+    assert_eq!(v[0], true);
+    assert_eq!(v[1], say("no_answer").replace("{why}", "refused"));
+    assert!(v[2].as_str().unwrap().starts_with(page), "{v}");
+
+    // The window was made anew: the screen begins from nothing, and nobody tells it to.
+    let v = Engine::new(&tablet).run(
+        "const s = screen('house.ui.js', {back: true});
+         await s.shown();
+         return s.find('WebView').url;",
+    );
+    assert!(v.as_str().unwrap().starts_with(page), "{v}");
 
     // What Operit is told of when it takes the package up, and the tag in an answer.
     engine.run("load('main.js').registerToolPkg();");
@@ -615,19 +636,38 @@ fn the_screens_show_and_speak() {
     let v = hook("<sikkatu project=\"d &amp; &quot;m&quot;\"></sikkatu>");
     let state = v["composeDsl"]["state"].clone();
     assert_eq!(state, json!({"project": "d & \"m\""}));
-    let v = engine.run(&format!(
-        "const s = globalThis.card = screen('card.ui.js', {state});
-         await s.find('Column').onLoad();
+    // The rest of the answer comes while the card still looks for the server.
+    tablet.borrow().stop();
+    let card = Engine::new(&tablet);
+    let v = card.run(&format!(
+        "const first = screen('card.ui.js', {{state: {state}, card: true}});
+         const began = first.shown();
+         const s = globalThis.card = first.written();
+         await Promise.all([began, s.shown()]);
          return [s.find('WebView').url, s.ways()];"
     ));
     let url = v[0].as_str().unwrap();
-    assert!(url.ends_with("&p=d%20%26%20%22m%22&c=1"), "{url}");
-    assert_eq!(
-        v[1],
-        json!(["open", "renew", "save", "say", "share", "show"])
-    );
-    engine.run("return card.page('show');");
+    assert!(url.ends_with("&p=d%20%26%20%22m%22&c=1&h=console"), "{url}");
+    // Its page has no other way than its console.
+    assert_eq!(v[1], json!([]));
+    let line = |what: Value| json!(format!("sikkatu:{what}"));
+    let (words, open) = (line(json!(["say", "Beru \"2\""])), line(json!(["show"])));
+    card.run(&format!(
+        "for (const line of ['sikkatu', {words}, {open}]) await card.console(line);"
+    ));
+    let t = tablet.borrow();
+    let said = t.asked.iter().rfind(|(n, _)| n == "chat").unwrap();
+    assert_eq!(said.1[0], "Beru \"2\"");
+    drop(t);
     assert_eq!(registered("navigate"), route);
+    // A server that was started again has another key, and the page gets it with its address.
+    tablet.borrow().stop();
+    let renew = line(json!(["renew"]));
+    let v = card.run(&format!(
+        "await card.console({renew}); return card.find('WebView').url;"
+    ));
+    let new = v.as_str().unwrap();
+    assert!(new.starts_with(page) && new != url, "{new}");
 }
 
 /// The one file has no program with it: it says where it looked for it. The token goes to no

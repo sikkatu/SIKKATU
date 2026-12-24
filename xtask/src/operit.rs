@@ -446,7 +446,6 @@ fn made(cards: bool, program: Option<&[u8]>) -> Value {
     }
     let said = Lang::ALL.map(|l| (l.tag().to_string(), words(l)["say"].clone()));
     json!({
-        "mark": tools::mark(Registry::standard()),
         "cards": cards,
         "program": program.map(|p| json!({"sha256": sha256_hex(p)})),
         "tools": about,

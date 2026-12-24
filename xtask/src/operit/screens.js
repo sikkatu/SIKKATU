@@ -19,9 +19,23 @@ const START = 15 * 1000;
 /** The key that is on its way. */
 let coming = null;
 
+/** The drawings that have begun to look for the server, by their `ctx`. */
+const begun = new WeakSet();
+
+/** Says `text` into the conversation. */
+function say(ctx, text) {
+  const sent = Tools.Chat.sendMessage(String(text), undefined, undefined, undefined, {
+    runtime: 'main',
+    timeout_ms: ANSWER,
+  });
+  // It resolves once the model has answered; the page has long been told it went.
+  Promise.resolve(sent).catch((e) => ctx.showToast(kit.say('not_sent', { why: kit.why(e) })));
+  return {};
+}
+
 /**
- * What the page may ask for (`SikkatuHost` in it). It waits for the answer, 20 s at most, so
- * nothing here waits for the model. `more` are the ways of one screen.
+ * What the page of a screen may ask for (`SikkatuHost` in it). It waits for the answer, 20 s at
+ * most, so nothing here waits for the model. `more` are the ways of one screen.
  */
 function host(ctx, more) {
   // Operit gives the arguments of a call as one list.
@@ -33,16 +47,7 @@ function host(ctx, more) {
     return { told: then ? '' : kept.map((p) => kit.say('saved', { path: p })).join('\n') };
   };
   return {
-    say(...given) {
-      const [text] = from(given);
-      const sent = Tools.Chat.sendMessage(String(text), undefined, undefined, undefined, {
-        runtime: 'main',
-        timeout_ms: ANSWER,
-      });
-      // It resolves once the model has answered; the page has long been told it went.
-      Promise.resolve(sent).catch((e) => ctx.showToast(kit.say('not_sent', { why: kit.why(e) })));
-      return {};
-    },
+    say: (...given) => say(ctx, from(given)[0]),
     open: file((path) => Tools.Files.open(path)),
     share: file((path) => Tools.Files.share(path)),
     save: file(null),
@@ -60,17 +65,31 @@ function host(ctx, more) {
   };
 }
 
-/** The page of the server; until it is there, what is going on, or what is in the way. */
-function page(ctx, { name, asks, more }) {
+/** Does, by `ways`, what the page of a card says to its console. */
+const heard = (ways) => async (event) => {
+  const said = /^sikkatu:(\[.*\])$/.exec(String(event.message));
+  const [what, ...given] = said ? JSON.parse(said[1]) : [];
+  if (Object.keys(ways).includes(what)) await ways[what](...given);
+};
+
+/**
+ * The page of the server; until it is there, what is going on, or what is in the way: `view`.
+ * Whoever draws it has `begin` called as soon as he is there (`onLoad`): Operit does that for the
+ * outermost element alone, and once. When it has made its window anew it does not do it again,
+ * though nothing is left of what was here; so what stands in place of the page calls `begin`
+ * too, as soon as it has a size.
+ *
+ * A screen gives the page its `host`. A card in an answer has none, whatever is given to its
+ * controller, but its console is heard: `ways` is what the page may ask for there.
+ */
+function page(ctx, { name, asks, more, ways }) {
   const { UI } = ctx;
   const colors = ctx.MaterialTheme.colorScheme;
   const [url, setUrl] = ctx.useState('url', '');
   const [doing, setDoing] = ctx.useState('doing', '');
   const [trouble, setTrouble] = ctx.useState('trouble', '');
-  const [begun, setBegun] = ctx.useState('begun', false);
 
-  const begin = async () => {
-    setBegun(true);
+  const look = async () => {
     setTrouble('');
     setDoing(kit.say('starting'));
     try {
@@ -80,19 +99,32 @@ function page(ctx, { name, asks, more }) {
       // What stands after `#` is sent nowhere.
       setUrl(`${kit.address()}/view#${query.join('&')}`);
     } catch (e) {
+      setUrl('');
       setTrouble(kit.why(e));
     }
     setDoing('');
   };
+  // An answer that is still being written is drawn anew with every piece of it, each time with
+  // another `ctx`. Each waits for the same start, and the last one shows the page.
+  const begin = async () => {
+    if (url || begun.has(ctx)) return;
+    begun.add(ctx);
+    await look();
+  };
+  const again = async () => {
+    kit.forget();
+    await look();
+  };
 
   if (url) {
     const controller = ctx.createWebViewController(name);
-    controller.addJavascriptInterface('SikkatuHost', host(ctx, more));
-    return UI.WebView({
+    if (more) controller.addJavascriptInterface('SikkatuHost', host(ctx, more));
+    const view = UI.WebView({
       key: name,
       fillMaxSize: true,
       url,
       controller,
+      ...(ways && { onConsoleMessage: heard({ ...ways, renew: again }) }),
       javaScriptEnabled: true,
       domStorageEnabled: true,
       allowFileAccess: false,
@@ -100,35 +132,38 @@ function page(ctx, { name, asks, more }) {
       allowUniversalAccessFromFileURLs: false,
       supportMultipleWindows: false,
       supportZoom: false,
-      // The server was gone before the page came: afterwards the page looks to it itself.
+      // The server was gone before the page came: afterwards the page looks to it itself. The
+      // types of Operit do not tell that this comes for whatever a page asks for.
       onReceivedError: (event) => {
+        if (event.isMainFrame === false) return;
         kit.forget();
         setUrl('');
         setTrouble(kit.say('no_answer', { why: String(event.description || event.errorCode) }));
       },
     });
+    return { view, begin };
   }
   const words = UI.Text({
     text: trouble || doing || kit.say('starting'),
     style: 'bodyMedium',
     color: trouble ? colors.error : colors.onSurfaceVariant,
   });
-  const below = trouble
-    ? UI.Button({ text: kit.say('again'), onClick: begin })
-    : UI.CircularProgressIndicator({});
-  return UI.Column(
+  // Nothing turns here that nobody has begun: then the user can.
+  const below = doing
+    ? UI.CircularProgressIndicator({})
+    : UI.Button({ text: trouble ? kit.say('again') : kit.say('open'), onClick: again });
+  const view = UI.Column(
     {
       fillMaxSize: true,
       padding: 24,
       spacing: 16,
       horizontalAlignment: 'center',
       verticalArrangement: 'center',
-      onLoad: async () => {
-        if (!begun) await begin();
-      },
+      modifier: ctx.Modifier.onSizeChanged(begin),
     },
     [words, below],
   );
+  return { view, begin };
 }
 
 /** The conversation, and the house beside it; on a narrow screen the house is over it. */
@@ -145,11 +180,13 @@ function beside(ctx) {
     { fillMaxSize: true, contentAlignment: 'centerEnd' },
     open ? [chat] : [chat, show],
   );
+  const house = page(ctx, { name: 'sikkatu_house', asks: {}, more: { close } });
   return UI.AdaptiveSidePanel(
     {
       fillMaxSize: true,
+      onLoad: house.begin,
       open,
-      side: page(ctx, { name: 'sikkatu_house', asks: {}, more: { close } }),
+      side: house.view,
       onOpenChanged: (now) => setOpen(now === true),
       defaultWidth: 480,
       minWidth: 320,
@@ -164,16 +201,12 @@ function beside(ctx) {
 function inside(ctx) {
   const { UI } = ctx;
   const [project] = ctx.useState('project', '');
-  const show = () => {
-    ctx.navigate(ROUTE);
-    return {};
-  };
   const house = page(ctx, {
     name: `sikkatu_card_${project}`,
-    asks: { p: project, c: 1 },
-    more: { show },
+    asks: { p: project, c: 1, h: 'console' },
+    ways: { say: (text) => say(ctx, text), show: () => ctx.navigate(ROUTE) },
   });
-  return UI.Box({ fillMaxWidth: true, height: 430 }, house);
+  return UI.Box({ fillMaxWidth: true, height: 430, onLoad: house.begin }, house.view);
 }
 
 module.exports = { beside, inside };

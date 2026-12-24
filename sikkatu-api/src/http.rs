@@ -546,13 +546,15 @@ impl Query<'_> {
 // ---------------------------------------------------------------- calls
 
 /// What the server is. `tools` is of the operations it offers: a program made for others, a
-/// package of Operit for one, finds out before it calls. `run` is another one after a start.
+/// package of Operit for one, finds out before it calls. `package` is what the package that
+/// started it calls the program, `run` is another one after a start.
 fn health(calls: &Calls) -> String {
     json!({
         "ok": true,
         "version": env!("CARGO_PKG_VERSION"),
         "schema_version": SCHEMA_VERSION,
         "tools": tools::mark(calls.settings.registry),
+        "package": calls.settings.package,
         "run": calls.jobs.run(),
     })
     .to_string()

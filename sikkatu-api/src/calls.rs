@@ -63,6 +63,9 @@ pub struct Settings {
     pub log: Box<dyn Fn(&str) + Send + Sync>,
     /// Ends the program, when a client of the HTTP server asks for that (`POST /stop`).
     pub leave: Box<dyn Fn() + Send + Sync>,
+    /// The mark of the package that started the server, which `GET /health` tells: a newer one
+    /// knows by it that this program is not the one it has.
+    pub package: Option<String>,
 }
 
 impl Settings {
@@ -75,6 +78,7 @@ impl Settings {
             registry: Registry::standard(),
             log: Box::new(|_| {}),
             leave: Box::new(|| {}),
+            package: None,
         }
     }
 }

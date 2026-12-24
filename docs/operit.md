@@ -124,9 +124,9 @@ the result where the link above leads.
 - Every call carries an `Idempotency-Key`. When an answer is lost, the package asks for it again
   by that key and the operation is not made twice. When the server was started anew meanwhile
   (`run` of `GET /health` tells), the key says nothing any more, and the model is told so.
-- The server is started when nobody answers. Its `/health` has a mark of the tools it offers;
-  when that is not the mark of the package, the package ends it, unless a call is at work, and
-  starts the program it brought.
+- The server is started when nobody answers. Its `/health` tells which package it was started
+  by; when that is another one, the package ends it, unless a call is at work, and starts the
+  program it brought.
 - The page is served by the server: `GET /view`, with a key after `#` that opens nothing but
   what is shown (`GET /view/key` gives it to who has the token). The page changes nothing
   itself. What it cannot do in a browser it asks of the program around it, the object

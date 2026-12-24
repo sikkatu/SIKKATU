@@ -56,31 +56,56 @@ globalThis.load = (name) => {
   return loaded.get(file).exports;
 };
 
-/** The screen of `file`: what it draws, and what the page in its web view may ask for. */
-globalThis.screen = (file, state = {}) => {
+/**
+ * The screen of `file` as Operit 1.12.2 keeps it, in what its types do not tell
+ * (`ToolPkgComposeDslScreen.kt`, `XmlRenderPluginRegistry.kt`, `ToolPkgComposeDslWebView.kt`):
+ *
+ * - `onLoad` is called of the outermost element alone, and once: not again when the window was
+ *   made anew (`back`), though the scripts begin from nothing then;
+ * - the page of a `card` has no object of its controller, whatever was added to it;
+ * - a card is drawn anew, with another `ctx`, for each piece of the answer that is written.
+ */
+globalThis.screen = (file, { state = {}, card = false, back = false } = {}) => {
   const kept = new Map(Object.entries(state));
   const page = {};
   const element = (kind) => (props, inside) => ({ kind, ...props, inside: [inside ?? []].flat() });
+  const modifier = (ways) => ({
+    ways,
+    onSizeChanged: (way) => modifier([...ways, way]),
+  });
   const ctx = {
     MaterialTheme: { colorScheme: { error: 'error', onSurfaceVariant: 'soft' } },
+    Modifier: modifier([]),
     UI: new Proxy({}, { get: (_, kind) => element(kind) }),
     useState(name, first) {
       if (!kept.has(name)) kept.set(name, first);
       return [kept.get(name), (now) => kept.set(name, now)];
     },
     createWebViewController: () => ({
-      addJavascriptInterface: (name, ways) => Object.assign(page, { [name]: ways }),
+      addJavascriptInterface: (name, ways) => Object.assign(page, !card && { [name]: ways }),
     }),
     navigate: later('navigate'),
     showToast: later('toast'),
   };
   const all = (e) => [e, ...[...e.inside, ...(e.side ? [e.side] : [])].flatMap(all)];
   const draw = () => all(load(file).default(ctx));
+  /** The first element of the kind as it is drawn now. */
+  const find = (kind) => draw().find((e) => e.kind === kind);
   return {
-    /** The first element of the kind as it is drawn now. */
-    find: (kind) => draw().find((e) => e.kind === kind),
+    find,
+    /** What Operit does once the screen is there; done when all that began then is. */
+    async shown() {
+      const drawn = draw();
+      const sized = drawn.flatMap((e) => e.modifier?.ways ?? []);
+      const loaded = !back && drawn[0].onLoad ? [drawn[0].onLoad] : [];
+      await Promise.all([...sized, ...loaded].map((way) => way()));
+    },
+    /** The same card when more of the answer is there. */
+    written: () => screen(file, { state: Object.fromEntries(kept), card, back }),
     // Operit gives a way of the page all its arguments as one list.
     page: (way, ...given) => page.SikkatuHost[way](given),
-    ways: () => Object.keys(page.SikkatuHost).sort(),
+    ways: () => Object.keys(page.SikkatuHost ?? {}).sort(),
+    /** The page has written `message` to its console. */
+    console: (message) => find('WebView').onConsoleMessage({ message, level: 'LOG' }),
   };
 };

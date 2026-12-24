@@ -7,7 +7,7 @@
 // in one folder of that Linux, `SIKKATU_HOME`: bin/sikkatu, token, projects/, serve.log.
 //
 // `cargo xtask operit-pkg` puts the object `MADE` before this file: what the package was made
-// for (the tools and their mark, the words in every language, the program inside).
+// for (the tools, the words in every language, the program inside).
 'use strict';
 
 /** Where the finished files go for the user to find them. */
@@ -150,6 +150,8 @@ async function start(tell, other) {
   const mode = setting('SIKKATU_LLM', '');
   const run = [
     names,
+    // The server tells it back (`/health`): by it `find` knows its own.
+    ...(packed && !own ? [`export SIKKATU_PACKAGE=${packed.sha256}`] : []),
     '[ -x "$B" ] || B=$(command -v sikkatu) || exit 3',
     '[ -s "$H/token" ] || "$B" token new "$H/token" || exit 9',
     ...(other ? ['"$B" serve --stop --http "$A" --token-file "$H/token" >/dev/null 2>&1'] : []),
@@ -177,8 +179,9 @@ async function health() {
 /** Has the server there, of the program this package was made for, and its token known. */
 async function find(tell) {
   let now = await health();
-  // One of another version gives way, when the package has the right one with it.
-  const other = Boolean(now && MADE.program && now.tools !== MADE.mark);
+  // One of another program gives way, when the package has its own with it.
+  const packed = !setting('SIKKATU_BIN', '') && MADE.program;
+  const other = Boolean(now && packed && now.package !== packed.sha256);
   const given = setting('SIKKATU_TOKEN', '');
   if (now && !other && (token || given)) {
     token = token || given;
