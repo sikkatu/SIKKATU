@@ -196,6 +196,29 @@ Phase 4 contains eight work items: the norms as data behind one interface, the f
 
 Phase 4 is complete.
 
+## Phase 5 — Reinforcement and Quantities
+
+Estimated completion: 0%
+
+Phase 5 contains eight work items: the strength of a section, the reinforcement of beams, columns and slabs, its detailing bar by bar, what rests on what, the quantities of the house, the bars in the IFC file, pitched roofs and L-shaped plans, and houses broken on purpose to test the checks. The roofs do not depend on the reinforcement and go ahead of it.
+
+| PR | Work item | Status |
+| --- | --- | --- |
+| 5.1 | Reinforced concrete sections | Not started |
+| 5.2 | Reinforcement of the elements | Not started |
+| 5.3 | Detailing, bars and the cycle of design | Not started |
+| 5.4 | Bearing and integrity | Not started |
+| 5.5 | Quantities and schedules | Not started |
+| 5.6 | Reinforcement in IFC | Not started |
+| 5.7 | Pitched roofs and L-shaped plans | In progress |
+| 5.8 | Broken houses and the replay of the journal | Not started |
+
+### Verified Results
+
+- Gable and hip roofs (part of 5.7): a house with a rectangular plan gets the gable or the hip roof its owner asks for, with the slope he names. The ridge runs along the house; over a square a hip becomes a pyramid, and a gable turns the way that leaves the longer eaves and one slope to the sun. The outside walls rise to the slopes, a gable up to its ridge, and no gap is left under the roof. The eaves are as long as they may be: half a metre short of the boundary of the plot, out of the setback where the rules measure it from the edge of the roof, above the windows; where they are shorter than usual the program says why, along with the height of the house, the area of the slopes and what may be laid on them. The rafters of a hip grow shorter to its corners and end on those along the hips, and these stand on the columns and the beams they cross, so all of the roof comes down in its place. Four roofs worked out by hand agree to the square millimetre, the loads of a pyramid and of a hip within 2 %; under 250 random briefs the roof covers the house once, with no gap over a wall and no wall through it. The slopes meet at the ridge and along the hips in the IFC file and in Google Earth. A house of two storeys under a gable and one under a hip now go the whole way to their piles in CI with the other twelve. A new check finds a roof that hangs over the land of a neighbour. Over a plan that is not a rectangle the roof is still flat: that is the next part. The rafters themselves are not designed yet, and no engineer has signed their loads.
+
+Phase 5 is not yet complete.
+
 ## Phase 6 — Engineering Analysis and Documentation
 
 Estimated completion: 27%
