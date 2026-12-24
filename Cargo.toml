@@ -45,6 +45,13 @@ sikkatu-api = { path = "sikkatu-api" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
+
+# No debug information: with it every test program is a gigabyte, and the tests of the
+# workspace need 70 GB of a disk of which GitHub promises 14. A panic names its line without
+# it; for a backtrace with lines set CARGO_PROFILE_DEV_DEBUG=line-tables-only.
+[profile.dev]
+debug = false
+
 # The generator of plans searches hundreds of thousands of states; its tests (a
 # thousand random briefs) and the operations that call it run in reasonable time only
 # optimized, also in a debug build. Optimization does not change a bit of the result.
