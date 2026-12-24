@@ -1,16 +1,16 @@
 # suanpan on main: success
 
-- commit: `925fd2ddfa45f336e81bdd97b403eae2418ae9c9` CI: cargo-deny from its own release, without Docker Hub
-- run: https://github.com/sikkatu/SIKKATU/actions/runs/51601302625 (attempt 1, event push)
-- written: 2026-12-24T14:18:30Z
+- commit: `be79d4a8a5f3becffb4d46a13e22b448ad430ae2` Project status: PR 5.7 in progress
+- run: https://github.com/sikkatu/SIKKATU/actions/runs/51669764825 (attempt 1, event push)
+- written: 2026-12-24T21:36:05Z
 
 | Job | Result | Minutes | Failed steps |
 | --- | --- | --- | --- |
-| build (ubuntu-24.04, amd64) | success | 1.8 |  |
 | build (ubuntu-24.04-arm, arm64) | success | 1.6 |  |
+| build (ubuntu-24.04, amd64) | success | 1.6 |  |
 | release | success | 0.1 |  |
-| second (ubuntu-24.04, amd64) | success | 8 |  |
 | second (ubuntu-24.04-arm, arm64) | success | 7.2 |  |
+| second (ubuntu-24.04, amd64) | success | 8.2 |  |
 
 Logs: `logs/<job>.log`, the last 3000 lines of each finished job.
 
