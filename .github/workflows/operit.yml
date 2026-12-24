@@ -1,0 +1,156 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Sikkatu for a tablet (PR 6.9): the package of Operit with the program inside, so that nothing
+# is built on the tablet. The program is built on ARM64 with glibc 2.35 and runs in any Linux on
+# ARM64 with that glibc or a newer one; the Linux of Operit has 2.39.
+#
+# The build of the newest commit of main is always at the same address,
+#   https://github.com/sikkatu/SIKKATU/releases/download/operit/sikkatu.toolpkg
+# in the prerelease `operit`, whose files each run replaces and whose tag it moves to its commit.
+# Beside it are the program by itself (sikkatu-linux-arm64.gz), the tools of the package alone
+# (sikkatu.js) and the sha256 of all three.
+# Before that the package is tried: its scripts against the program (xtask/tests/operit_run.rs),
+# then the program out of the archive, asked by another HTTP client (cargo xtask http-smoke).
+#
+# The last job puts the results on the branch ci-evidence (.github/ci-evidence.sh). No Python.
+name: operit
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/operit.yml'
+      - '.github/ci-evidence.sh'
+      - 'Cargo.*'
+      - 'rust-toolchain.toml'
+      - 'data/**'
+      - 'sikkatu-*/Cargo.toml'
+      - 'sikkatu-*/src/**'
+      - 'xtask/src/licences.rs'
+      - 'xtask/src/operit.rs'
+      - 'xtask/src/operit/**'
+      - 'xtask/tests/operit*/**'
+      - 'xtask/tests/operit*.rs'
+
+permissions:
+  contents: read
+
+# An older build never takes the place of a newer one.
+concurrency:
+  group: operit
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  # A server that does not answer at once is asked again: a run is red for the code alone.
+  CARGO_NET_RETRY: 10
+  RUSTUP_MAX_RETRIES: 10
+
+jobs:
+  package:
+    runs-on: ubuntu-22.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+      - name: rustup (the arm image may come without it)
+        run: |
+          uname -m
+          if ! command -v rustup >/dev/null; then
+            curl --proto '=https' --tlsv1.2 -sSf --retry 5 --retry-all-errors https://sh.rustup.rs | sh -s -- -y --default-toolchain none
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          fi
+      - name: Rust toolchain (from rust-toolchain.toml)
+        run: rustup toolchain install
+      - name: The program
+        run: |
+          cargo build --release --locked -p sikkatu-cli
+          strip target/release/sikkatu
+          ls -l target/release/sikkatu
+          echo "needs $(objdump -T target/release/sikkatu | grep -o 'GLIBC_[0-9.]*' | sort -Vu | tail -1)"
+      - name: The package
+        run: |
+          cargo run --release --locked -p xtask -- operit-pkg \
+            --program target/release/sikkatu --version "0.0.$GITHUB_RUN_NUMBER"
+          gzip -9nc target/release/sikkatu > dist/operit/sikkatu-linux-arm64.gz
+          cd dist/operit
+          sums=$(sha256sum -- *)
+          echo "$sums" | tee SHA256SUMS
+      - name: Its scripts against the program
+        run: cargo test --release --locked -p xtask --test operit_pkg --test operit_run
+      - name: The program out of the archive
+        run: |
+          mkdir try
+          cd try
+          unzip -p ../dist/operit/sikkatu.toolpkg program.gz | gzip -d > sikkatu
+          chmod 755 sikkatu
+          mkdir projects
+          ./sikkatu token new token
+          ./sikkatu serve --token-file token --projects-dir projects --llm off --detach serve.log
+          cargo run --release --locked -p xtask -- http-smoke --url http://127.0.0.1:8790 \
+            --token-file token --call '{"op": "project.new", "project": "house", "args": {"title": "house"}}'
+          ./sikkatu serve --stop --token-file token
+          cat serve.log
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: operit-build
+          path: dist/operit/
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: operit-report
+          path: dist/operit/SHA256SUMS
+
+  release:
+    needs: package
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: operit-build
+      - name: The prerelease operit
+        run: |
+          sha256sum -c SHA256SUMS
+          {
+            echo "Sikkatu for a tablet with [Operit](https://github.com/AAswordman/Operit): take \`sikkatu.toolpkg\`."
+            echo "How to install it: [docs/operit.md](https://github.com/$GH_REPO/blob/main/docs/operit.md)."
+            echo
+            echo "Version 0.0.$GITHUB_RUN_NUMBER, for Linux on ARM64, built from commit $GITHUB_SHA by"
+            echo "\`.github/workflows/operit.yml\`. A house it designs is a draft for a licensed engineer to check."
+          } > "$RUNNER_TEMP/notes.md"
+          if gh release view operit > /dev/null 2>&1; then
+            gh release edit operit --notes-file "$RUNNER_TEMP/notes.md"
+          else
+            gh release create operit --prerelease --title "Sikkatu for Operit" \
+              --notes-file "$RUNNER_TEMP/notes.md"
+          fi
+          gh release upload operit --clobber sikkatu.toolpkg sikkatu.js sikkatu-linux-arm64.gz SHA256SUMS
+          # The token of a run may not move a tag over a change of the workflows.
+          gh api -X PATCH "repos/$GH_REPO/git/refs/tags/operit" -f sha="$GITHUB_SHA" -F force=true > /dev/null ||
+            echo "::warning title=operit::the tag operit stays where it was; the notes name the commit"
+
+  evidence:
+    needs: [package, release]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          sparse-checkout: .github
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        continue-on-error: true
+        with:
+          pattern: operit-report
+          path: reports
+      - name: Results on the branch ci-evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/ci-evidence.sh reports/*
