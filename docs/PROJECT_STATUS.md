@@ -1,6 +1,6 @@
 # SIKKATU — Project Status
 
-Overall estimated progress: 51.8%
+Overall estimated progress: 53.5%
 Current stage: Phase 5
 Development status: Active development
 
@@ -10,7 +10,7 @@ SIKKATU is an open-source engineering software project under active development.
 
 The initial repository infrastructure has been established, and the first technical prototypes have been implemented and tested.
 
-Estimated overall project completion: 51.8%.
+Estimated overall project completion: 53.5%.
 
 This is an indicative estimate of implementation progress against the planned project scope.
 
@@ -24,7 +24,7 @@ This is an indicative estimate of implementation progress against the planned pr
 | 3 | Architectural Design | 100% |
 | 4 | Structural Analysis | 100% |
 | 5 | Reinforcement and Quantities | 0% |
-| 6 | Engineering Analysis and Documentation | 18% |
+| 6 | Engineering Analysis and Documentation | 27% |
 | 7 | Editing, Evaluation and v1 Acceptance | 0% |
 | 8 | Building Engineering Systems | 0% |
 
@@ -117,7 +117,7 @@ Phase 2 is complete.
 
 Estimated completion: 100%
 
-Phase 3 contains eighteen work items: the language model client, the brief and the site, the sketch and the boreholes, the core of the plan generator, its openings, stairs, roof and editing, the agent with its dialogue and safeguards, the plan taken from the user's own sketch, and the site investigation report read from the user's PDF, first as a spike; and seven that fix what a review of the repository found in them: the integrity of a project, the language model with privacy and the agent, the brief, the sketch, the editing and checks of a plan, the plan generator, and the norms, IFC and repository with the closing of the phase; the languages of the user; and the user's answer to the variants given in SikkatuCAD.
+Phase 3 contains nineteen work items: the language model client, the brief and the site, the sketch and the boreholes, the core of the plan generator, its openings, stairs, roof and editing, the agent with its dialogue and safeguards, the plan taken from the user's own sketch, and the site investigation report read from the user's PDF, first as a spike; and seven that fix what a review of the repository found in them: the integrity of a project, the language model with privacy and the agent, the brief, the sketch, the editing and checks of a plan, the plan generator, and the norms, IFC and repository with the closing of the phase; the languages of the user; the user's answer to the variants given in SikkatuCAD; and, after the phase was closed, narrow plots, refusals with a way out and the sun in the rooms.
 
 | PR | Work item | Status |
 | --- | --- | --- |
@@ -139,6 +139,7 @@ Phase 3 contains eighteen work items: the language model client, the brief and t
 | 3.16 | Norms, IFC and repository; closing the phase | Completed |
 | 3.17 | Languages of the user | Completed |
 | 3.18 | The answer to the variants from SikkatuCAD | Completed |
+| 3.19 | Narrow plots, refusals with a way out, the sun in the rooms, axes in IFC | Completed |
 
 ### Verified Results
 
@@ -160,6 +161,7 @@ Phase 3 contains eighteen work items: the language model client, the brief and t
 - The languages of the user: a project speaks the language of the user's first words, Russian, English, Chinese, Thai or Spanish as spoken in Mexico, keeps it in the brief and changes it when the user asks; the summary, the questions, the assumptions, the messages, the descriptions of plans and the command line are in it, and the journal repeats each change in its own language. The texts of all five languages are data, one file per language, held by a test to the keys and placeholders of the Russian one, to the words the program reads back and to the script of each language; a sum of money is written with its thousands parted, and a list in Chinese with the Chinese enumeration comma. The model reads the storeys of each language (a Mexican primer piso is asked, not guessed), plots by their width and depth, square feet, rai, ngan, wa and mu, the side the house faces, short counts of rooms, pesos and yuan; without a model the brief is read in all five languages too. Eleven sample briefs in English, Chinese, Thai and Spanish were read by the owner's MiMo-V2.6-Pro, and every language reached the threshold of facts; that model also translated the Chinese and Thai texts back into Russian for a check. Checked on x86_64 in CI and on ARM64 on the tablet.
 - Norms, IFC and repository: every plan can now be walked through. A person 800 mm wide goes from the entrance to each room and up each stair, with free floor before a door and at both ends of a stair; this found that no two-storey plan so far, nor the sample houses drawn by hand, could be walked upstairs, and all of them are made anew. The search of the generator sees beforehand what cannot be cut and lets different ideas compete, so the sample briefs score higher and each gets three variants that truly differ, and the owner's house of 500 m² gets variants that do every wish of his description. A terrace has a door from the house, a gym and the halls have windows, a second light its gallery and, in each variant, a form and a size of its own, from an opening over nearly the whole room to an L round a balcony; no bathroom or bedroom is a long tunnel; and what a plan adds is named in the user's language. The norms in the data are those in force: SP 55 with its second change, SP 17 with its fifth, GOST 475-2026. The IFC file carries true north and the place of the house on the map, its walls fill their corners without covering each other, and its rooms have their net areas. The texts of the five languages are corrected by their translation back into Russian. CI may only read the repository, runs its actions by commit and checks every dependency for known vulnerabilities, also once a week. Checked in CI on x86_64 and on ARM64, with the same bytes; the owner rated every variant of the five sample briefs 5 of 5.
 - The answer to the variants from SikkatuCAD: the user opens the sheet of the variants in SikkatuCAD, gives them marks, chooses one and writes remarks, also at places of the plan, and Sikkatu reads that answer. The variant chosen goes into the project; a remark comes with its variant, storey, room and point of the plan, so the agent knows what to edit; without a choice the user's own words go into the brief word for word and new variants are made. A mark is an opinion, not a choice: the program never chooses for the user. An answer to another project, of a version not known or to variants of an earlier brief is told apart and said so, the answer stays in the project with its journal line, and a test reads the sheet back the way SikkatuCAD knows it, in all five languages.
+- Narrow plots, refusals with a way out, the sun in the rooms, axes in IFC: a narrow plot is no longer a refusal by itself. When a house of usual proportions does not come out, Sikkatu looks for a long narrow one, up to four and a half times as long as it is wide, and the description of the variant says so. When no house comes out at all, it builds the house again with one thing changed, a setback it had assumed, the area, the number of storeys, a room the user can do without or the storey of a room, and names only the changes that gave a house, each with its number and the size of that house; where one change is not enough it tries two together, and where nothing helps it says what has been tried. The user answers in a few words, and the answer goes into the brief. These tries run on every core of the processor and give the same answer on any number of them. A house turned round, mirrored or moved along its plot is no longer offered as another variant. For a house in Russia whose place and north are known, the check of the plan counts how long the sun shines into every living room on the day the norm names, behind the walls and under the roof of the house itself, and the variants whose rooms have their sun come first; the times agree within 3 minutes with a program built on independent libraries. In the IFC file the axis of a wall runs from node to node, so that a program which finds the rooms by the axes finds all of them, the grid of axes with its letters and numbers is in the file, and a test holds the file to the geometry rules of IFC4 as well as to its schema.
 
 Phase 3 is complete.
 
@@ -196,7 +198,7 @@ Phase 4 is complete.
 
 ## Phase 6 — Engineering Analysis and Documentation
 
-Estimated completion: 18%
+Estimated completion: 27%
 
 Phase 6 contains eleven work items: the modes of vibration, wind and earthquake, deflections and cracks, the sheets of drawings, the calculation report, the ways other programs work with Sikkatu (a server over HTTP, the MCP protocol, Operit and SikkatuCAD), and the exchange with other analysis programs, for an engineer who wants to check the house in a familiar one. The server, MCP, Operit and SikkatuCAD do not depend on the calculation and go ahead of it.
 
