@@ -9,7 +9,8 @@
 # Beside it are the program by itself (sikkatu-linux-arm64.gz), the tools of the package alone
 # (sikkatu.js) and the sha256 of all three.
 # Before that the package is tried: its scripts against the program (xtask/tests/operit_run.rs),
-# then the program out of the archive, asked by another HTTP client (cargo xtask http-smoke).
+# then the program out of the archive, asked by another HTTP client (cargo xtask http-smoke), and
+# asked for a picture of a house: since PR 6.10 it carries the core of SikkatuCAD, which draws it.
 #
 # The last job puts the results on the branch ci-evidence (.github/ci-evidence.sh). No Python.
 name: operit
@@ -63,7 +64,7 @@ jobs:
         run: rustup toolchain install
       - name: The program
         run: |
-          cargo build --release --locked -p sikkatu-cli
+          cargo build --release --locked -p sikkatu-cli --features cad-lib
           strip target/release/sikkatu
           ls -l target/release/sikkatu
           echo "needs $(objdump -T target/release/sikkatu | grep -o 'GLIBC_[0-9.]*' | sort -Vu | tail -1)"
@@ -71,6 +72,8 @@ jobs:
         run: |
           cargo run --release --locked -p xtask -- operit-pkg \
             --program target/release/sikkatu --version "0.0.$GITHUB_RUN_NUMBER"
+          # The core has gone into the program, so its licences are in the package.
+          unzip -p dist/operit/sikkatu.toolpkg THIRD_PARTY_LICENSES.txt | grep '^cadbridge .*AGPL'
           gzip -9nc target/release/sikkatu > dist/operit/sikkatu-linux-arm64.gz
           cd dist/operit
           sums=$(sha256sum -- *)
@@ -88,6 +91,13 @@ jobs:
           ./sikkatu serve --token-file token --projects-dir projects --llm off --detach serve.log
           cargo run --release --locked -p xtask -- http-smoke --url http://127.0.0.1:8790 \
             --token-file token --call '{"op": "project.new", "project": "house", "args": {"title": "house"}}'
+          mkdir projects/house-a
+          cp ../tests/fixtures/house-a/project.json projects/house-a/
+          for picture in first second; do
+            curl -sSf -H "Authorization: Bearer $(cat token)" -o "$picture.png" -w "$picture picture: %{time_total} s\n" \
+              'http://127.0.0.1:8790/view/solid/house-a?size=900,640'
+            head -c 4 "$picture.png" | grep -a PNG
+          done
           ./sikkatu serve --stop --token-file token
           cat serve.log
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0

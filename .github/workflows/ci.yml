@@ -226,7 +226,8 @@ jobs:
   # JNI on x86_64 and aarch64 (the same runners SikkatuCAD builds cadtool on), and the core
   # of SikkatuCAD answers inside the process. Since PR 2.6 it meshes the IFC files of the
   # samples there, with the same counts as the records of cadtool in tests/cad/. Pinned to
-  # release 1.3.5 since PR 3.9, its main with acadrust 0.6.9 since PR 3.16.
+  # release 1.3.5 since PR 3.9, its main with acadrust 0.6.9 since PR 3.16, release 1.5.0 since
+  # PR 6.10, when it began to draw the house for the screen as well.
   cad-lib:
     strategy:
       fail-fast: false
@@ -255,6 +256,8 @@ jobs:
         run: cargo clippy -p sikkatu-verify --features cad-lib --all-targets --locked -- -D warnings
       - name: the core answers in the process (cad_lib) and checks releases (cad_view)
         run: cargo test -p sikkatu-verify --features cad-lib --locked cad_
+      - name: the core draws the house for the screen (solid) and for its page (cad)
+        run: cargo test -p sikkatu-ops -p sikkatu-api --features sikkatu-ops/cad-lib --locked --test solid --test cad
 
   deny:
     runs-on: ubuntu-latest
