@@ -1,7 +1,7 @@
 # SIKKATU — Project Status
 
-Overall estimated progress: 49.4%
-Current stage: Phase 4
+Overall estimated progress: 51.8%
+Current stage: Phase 5
 Development status: Active development
 
 ## Overall Progress
@@ -10,7 +10,7 @@ SIKKATU is an open-source engineering software project under active development.
 
 The initial repository infrastructure has been established, and the first technical prototypes have been implemented and tested.
 
-Estimated overall project completion: 49.4%.
+Estimated overall project completion: 51.8%.
 
 This is an indicative estimate of implementation progress against the planned project scope.
 
@@ -22,9 +22,9 @@ This is an indicative estimate of implementation progress against the planned pr
 | 1 | Model and Journal | 100% |
 | 2 | Core Application Foundation | 100% |
 | 3 | Architectural Design | 100% |
-| 4 | Structural Analysis | 88% |
+| 4 | Structural Analysis | 100% |
 | 5 | Reinforcement and Quantities | 0% |
-| 6 | Engineering Analysis and Documentation | 9% |
+| 6 | Engineering Analysis and Documentation | 18% |
 | 7 | Editing, Evaluation and v1 Acceptance | 0% |
 | 8 | Building Engineering Systems | 0% |
 
@@ -165,9 +165,9 @@ Phase 3 is complete.
 
 ## Phase 4 — Structural Analysis
 
-Estimated completion: 88%
+Estimated completion: 100%
 
-Phase 4 contains eight work items: the norms as data behind one interface, the frame and the piles, the loads, the analysis with its saved runs, a second calculation by an independent program, the first whole chain with its measurements, the choice and budget of language models, and the plot from a GeoJSON file with the loads the user adds (a water tank, solar panels). The exchange with other analysis programs has moved to phase 6, beside the report for the engineer.
+Phase 4 contains eight work items: the norms as data behind one interface, the frame and the piles, the loads, the analysis with its saved runs, a second calculation by an independent program, the first whole chain with its measurements, the choice and budget of language models, and the plot from a map or its papers with the heavy things of the user (a water tank, solar panels). The exchange with other analysis programs has moved to phase 6, beside the report for the engineer.
 
 | PR | Work item | Status |
 | --- | --- | --- |
@@ -178,7 +178,7 @@ Phase 4 contains eight work items: the norms as data behind one interface, the f
 | 4.5 | A second calculation by an independent program | Completed |
 | 4.6 | First chain and measurements | Completed |
 | 4.7 | Choice of models, budget and tracing | Completed |
-| 4.8 | The plot from GeoJSON and loads the user adds | Not started |
+| 4.8 | The plot from a map or its papers, and the heavy things of the user | Completed |
 
 ### Verified Results
 
@@ -190,12 +190,13 @@ Phase 4 contains eight work items: the norms as data behind one interface, the f
 - A second calculation by an independent program: where suanPan, an open program for the analysis of structures, is at hand (it runs on Linux, so in Operit too, and one script installs it), every house is calculated twice, by Sikkatu and by suanPan, and Sikkatu says whether the two agree. suanPan gets the house as a model of its own, with other kinds of beams and plates and with the loads brought to the joints in another way, so a mistake in either program would show. What every pile carries, how far each part goes down, the forces in every beam and column at their ends and where they bend the most, and the largest moments of every slab are held against each other; a difference larger than two such programs may have is an error said in plain words. The second calculation only watches: the numbers of a house come from the first one and are the same on a machine without suanPan, and when suanPan is not there, hangs or stops on an error, the first calculation stands and the user hears why there is no second. By the formulas of its elements, written again apart from both programs, the two are at most 0.1 % apart for the piles of 43 houses, 0.3 % for how far things go down, 1.1 % for the bending of beams and columns and 8 % for that of slabs. CI installs suanPan as a user does and calculates twelve houses with both programs on x86_64 and on ARM64; it is red when they do not agree. The file of loads for SikkatuCAD now names every combination in words of the user's language and says by the axes and the storey where each load and each part of the frame is.
 - The first whole chain: a house goes the whole way by itself, from the words of the client to what its piles carry, and the program makes the checks an engineer makes before he believes an analysis. The piles must give back what lies on the house, case by case and in the same place; what every column brings down is held against a count by hand, floor by floor, and where the two are far apart the user is told. The largest forces are now read at the faces of the columns, the beams and the piles, where the norms choose reinforcement, and not at their axes, where they grow without end the finer a slab is cut. A release has a third file beside the model, the results for SikkatuCAD to draw: what the analysis says, in sentences, each with the part of the house it is of; then how the house sags, the forces along every beam and column, the moments of the slabs, what every pile carries, and the largest numbers with their places and the loads they come from. An analysis of a house that has changed since, or one that cannot be believed, does not go out, and the release says why. CI takes twelve houses this way on x86_64 and on ARM64, each of them twice: the files must be the same to the last byte, and with every rectangle of the slabs cut into four the piles may change by 1 % at most, the bending of beams by 5 %, their shear and the slabs by 8 %; they change by 0.04 %, 2.4 %, 4.3 % and 6.3 %. A house takes up to three seconds, its plan included; the largest, 577 tonnes on 57 piles, takes half a minute, and all but one second of it goes to the plan. The calculation needs up to 210 MiB of memory. What suanPan itself answers about a sample is now kept among the reference files. No engineer has signed the analysis yet.
 - Models, budget and tracing: each kind of work of the language model (reading the user's words and documents, reading pages from pictures, the replies of the dialogue, connected text) can have a model of its own, with its temperature and its token limit, in one file the program reads again at every request. The user can say how many tokens a project may spend. Everything the model charges for is counted, its cache and its thinking included, from the answers the project keeps, so the sum is right after a crash and with several programs at work. Once the limit is spent nothing more goes to the network: answers on record still serve, work without the model goes on, and the dialogue leaves the plan in its best state, says what was spent, and goes on from the same words as soon as the limit is raised. No answer that was paid for is lost: a reading of a long report that was killed halfway goes on from where it stopped. A trace keeps what the program did in a session and how long it took: operations, checks, requests to the model, what the gates stopped; no words of the user are in it, and it may be deleted at any time. `sikkatu trace summary` adds it up in the language of the project: where the time and the tokens went, and what was begun and never finished, so a program that hangs shows what it hangs on.
+- The plot from a map or its papers, and the heavy things of the user: the user outlines the plot in Google Earth, on the tablet itself, or takes the file of a registry, and Sikkatu reads it (GeoJSON, KML, KMZ) in metres of its place on the Earth, in any country and on either side of the equator. A table of corners, or of sides with their bearings, copied off the papers of the plot is exact to centimetres: Sikkatu checks that the sides meet and that the area is the one the paper gives, and where they do not, it names the digit that would explain it. The shape of the paper and the place of the map go together, and the boreholes whose coordinates are known go where they are. The house lies along its plot and not askew. No coordinate goes to the language model. Four contours in parks of four countries agree within 6 cm with PROJ, a program map makers use. Before the frame the assistant asks what heavy will stand in the house: a water tank, a hot tub, an aquarium, a grand piano, a billiard table, a safe, a brick stove, panels or grass on the roof. A weight and a size the user does not know are taken from the data sheets of such things, and the answer says so; the load stands where the thing stands, goes down to the piles, which are chosen for it, and is seen in the model and in the file of loads. A tank on a pitched roof, or a thing its room has no space for, is refused with the reason, and a release says so as long as nobody has asked. When the plot is on the map, a release has the house for Google Earth as well, with its walls, windows and roof, standing on its own ground.
 
-Phase 4 is not yet complete.
+Phase 4 is complete.
 
 ## Phase 6 — Engineering Analysis and Documentation
 
-Estimated completion: 9%
+Estimated completion: 18%
 
 Phase 6 contains eleven work items: the modes of vibration, wind and earthquake, deflections and cracks, the sheets of drawings, the calculation report, the ways other programs work with Sikkatu (a server over HTTP, the MCP protocol, Operit and SikkatuCAD), and the exchange with other analysis programs, for an engineer who wants to check the house in a familiar one. The server, MCP, Operit and SikkatuCAD do not depend on the calculation and go ahead of it.
 
@@ -222,4 +223,4 @@ Phase 6 is not yet complete.
 
 ## Current Development Stage
 
-Phase 4 — Structural Analysis
+Phase 5 — Reinforcement and Quantities
