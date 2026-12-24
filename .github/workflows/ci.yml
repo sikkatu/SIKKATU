@@ -18,6 +18,9 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
+  # A server that does not answer at once is asked again: a run is red for the code alone.
+  CARGO_NET_RETRY: 10
+  RUSTUP_MAX_RETRIES: 10
 
 jobs:
   test:
@@ -78,7 +81,7 @@ jobs:
         run: |
           uname -m
           if ! command -v rustup >/dev/null; then
-            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain none
+            curl --proto '=https' --tlsv1.2 -sSf --retry 5 --retry-all-errors https://sh.rustup.rs | sh -s -- -y --default-toolchain none
             echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
           fi
       - name: Rust toolchain (from rust-toolchain.toml)
@@ -116,7 +119,7 @@ jobs:
         run: |
           uname -m
           if ! command -v rustup >/dev/null; then
-            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain none
+            curl --proto '=https' --tlsv1.2 -sSf --retry 5 --retry-all-errors https://sh.rustup.rs | sh -s -- -y --default-toolchain none
             echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
           fi
       - name: Rust toolchain (from rust-toolchain.toml)
@@ -229,7 +232,7 @@ jobs:
         run: |
           uname -m
           if ! command -v rustup >/dev/null; then
-            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain none
+            curl --proto '=https' --tlsv1.2 -sSf --retry 5 --retry-all-errors https://sh.rustup.rs | sh -s -- -y --default-toolchain none
             echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
           fi
       - name: Rust toolchain (from rust-toolchain.toml)
@@ -250,42 +253,37 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+      - name: Rust toolchain (from rust-toolchain.toml)
+        run: rustup toolchain install
+      - name: cargo-deny (its release on GitHub, by checksum)
+        run: bash .github/cargo-deny.sh
       - name: cargo deny check licenses sources (all features, see deny.toml)
-        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
-        with:
-          command: check licenses sources
+        run: cargo deny --all-features check licenses sources
 
   # Known vulnerabilities (RustSec) in the versions of every Cargo.lock: the workspace and the
   # probes. An advisory that cannot be fixed goes to `ignore` of deny.toml with its reason.
   advisories:
-    strategy:
-      fail-fast: false
-      matrix:
-        dir:
-          - .
-          - spikes/dxf
-          - spikes/geom
-          - spikes/geopdf
-          - spikes/ifc
-          - spikes/operit-probe
-          - spikes/suanpan
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
-      # An advisory against a dependency of the program fails the run. One against a probe
-      # under spikes/, which no user gets, is a warning: SUMMARY.md on ci-evidence names it.
+      - name: Rust toolchain (from rust-toolchain.toml)
+        run: rustup toolchain install
+      - name: cargo-deny (its release on GitHub, by checksum)
+        run: bash .github/cargo-deny.sh
+      # An advisory against a dependency of the program fails the run.
       - name: cargo deny check advisories
-        id: deny
-        continue-on-error: ${{ matrix.dir != '.' }}
-        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
-        with:
-          command: check advisories
-          manifest-path: ./${{ matrix.dir }}/Cargo.toml
-      - name: a warning for a probe with an advisory
-        if: ${{ steps.deny.outcome == 'failure' }}
-        env:
-          DIR: ${{ matrix.dir }}
-        run: echo "::warning title=cargo deny::$DIR has a dependency with an advisory, see the log of this job"
+        run: cargo deny --all-features check advisories
+      # One against a probe under spikes/, which no user gets, is a warning: SUMMARY.md on
+      # ci-evidence names it.
+      - name: cargo deny check advisories, the probes
+        if: ${{ !cancelled() }}
+        run: |
+          for lock in spikes/*/Cargo.lock; do
+            dir=${lock%/Cargo.lock}
+            echo "== $dir"
+            cargo deny --manifest-path "$dir/Cargo.toml" --all-features check advisories ||
+              echo "::warning title=cargo deny::$dir has a dependency with an advisory, see the log of this job"
+          done
 
   # Results of this run on the branch ci-evidence, readable with git without a GitHub login.
   # Pull requests from forks have no write token and are left out.

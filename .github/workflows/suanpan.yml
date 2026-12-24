@@ -39,6 +39,8 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
+  CARGO_NET_RETRY: 10
+  RUSTUP_MAX_RETRIES: 10
 
 jobs:
   build:
@@ -67,7 +69,7 @@ jobs:
         id: pub
         run: |
           url="https://github.com/$GITHUB_REPOSITORY/releases/download/$SUANPAN_TAG/$SUANPAN_NAME.tar.gz"
-          if ! curl -fsSL -o "$SUANPAN_NAME.tar.gz" "$url"; then
+          if ! curl -fsSL --retry 5 -o "$SUANPAN_NAME.tar.gz" "$url"; then
             rm -f "$SUANPAN_NAME.tar.gz"
             echo "not published yet: building"
             echo "published=false" >> "$GITHUB_OUTPUT"
