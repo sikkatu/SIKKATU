@@ -7,9 +7,14 @@
 # The build is made once. Its archives, their sha256 and the source of the build go to the
 # prerelease suanpan-<first 7 characters of the commit> of this repository and are never
 # replaced there; spikes/suanpan/pin.sh then writes their sha256 to third_party/suanpan.sha256,
-# and later runs download the archives (checked against that file) instead of building again, and spikes/suanpan/run.sh takes them from there on the tablet. The
-# probe runs on both runners against the 4.3 release and this build. The last job puts the
-# reports and the job logs on the branch ci-evidence (.github/ci-evidence.sh). No Python.
+# and later runs download the archives (checked against that file) instead of building again, and
+# spikes/suanpan/run.sh takes them from there on the tablet. The probe runs on both runners
+# against the 4.3 release and this build.
+#
+# The job `second` installs that build as a user does (tools/suanpan-fetch.sh) and calculates a
+# dozen houses twice on both runners, by sikkatu and by suanPan (cargo xtask second-check, PR
+# 4.5). It is red when the two do not agree. The last job puts the reports and the job logs on
+# the branch ci-evidence (.github/ci-evidence.sh). No Python.
 name: suanpan
 
 on:
@@ -22,6 +27,12 @@ on:
       - 'third_party/suanpan.*'
       - 'spikes/suanpan/**'
       - '!spikes/suanpan/out/**'
+      - 'tools/suanpan-fetch.sh'
+      - 'sikkatu-solve/**'
+      - 'sikkatu-struct/**'
+      - 'sikkatu-norms/**'
+      - 'sikkatu-ops/src/second.rs'
+      - 'xtask/src/second.rs'
 
 permissions:
   contents: read
@@ -201,8 +212,47 @@ jobs:
             gh release upload "$SUANPAN_TAG" -R "$GITHUB_REPOSITORY" "$f"
           done
 
-  evidence:
+  second:
     needs: [build, release]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            arch: amd64
+          - os: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+      - name: Whether the build of this commit is pinned yet
+        id: pin
+        run: |
+          rev=$(tr -d '[:space:]' < third_party/suanpan.rev)
+          if grep -q "  suanPan-${rev:0:7}-linux-${{ matrix.arch }}.tar.gz$" third_party/suanpan.sha256; then
+            echo "pinned=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::no sha256 of this build in third_party/suanpan.sha256 yet (spikes/suanpan/pin.sh): the houses wait for it"
+          fi
+      - name: suanPan as a user installs it
+        if: steps.pin.outputs.pinned == 'true'
+        run: bash tools/suanpan-fetch.sh
+      - name: Rust toolchain (from rust-toolchain.toml)
+        if: steps.pin.outputs.pinned == 'true'
+        run: rustup toolchain install
+      - name: Houses calculated twice
+        if: steps.pin.outputs.pinned == 'true'
+        run: cargo run --release --locked -p xtask -- second-check --report report
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: ${{ !cancelled() && steps.pin.outputs.pinned == 'true' }}
+        with:
+          name: suanpan-report-second-${{ matrix.arch }}
+          path: report/
+
+  evidence:
+    needs: [build, release, second]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     permissions:
