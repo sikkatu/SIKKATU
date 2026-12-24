@@ -5,7 +5,7 @@ The largest difference of each kind in % of the largest number of the kind in th
 | house | unknowns | piles | goes down | along bars | bending of bars | bending of slabs | suanPan 4.4.0, s | the two |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | house-a | 7296 | 0.05 (pil-1 of 29) | 0.17 (slb-6 of 69) | 0.05 (col-7 of 147) | 0.66 (bem-13 of 294) | 7.95 (slb-5 of 28) | 0.3 | agree |
-| house-b | 22854 | 0.04 (pil-1 of 33) | 0.06 (bem-18 of 61) | 0.11 (bem-19 of 118) | 1.06 (col-12 of 236) | 3.51 (ftg-1 of 56) | 1.3 | agree |
+| house-b | 22854 | 0.04 (pil-1 of 33) | 0.06 (bem-18 of 61) | 0.11 (bem-19 of 118) | 1.06 (col-12 of 236) | 3.51 (ftg-1 of 56) | 2.2 | agree |
 | b01 | 3936 | 0.02 (pil-13 of 16) | 0.04 (bem-26 of 69) | 0.03 (bem-28 of 157) | 0.38 (ftg-28 of 314) | - | 0.1 | agree |
 | b02 | 9576 | 0.06 (pil-12 of 21) | 0.14 (slb-3 of 53) | 0.06 (col-5 of 113) | 0.46 (bem-11 of 226) | 1.38 (slb-3 of 40) | 0.4 | agree |
 | b03 | 15006 | 0.07 (pil-10 of 22) | 0.25 (slb-5 of 55) | 0.07 (bem-16 of 97) | 0.57 (bem-11 of 194) | 1.05 (slb-1 of 66) | 0.6 | agree |

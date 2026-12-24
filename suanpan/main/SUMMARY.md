@@ -1,16 +1,16 @@
 # suanpan on main: success
 
-- commit: `e71e9c9fb7143f3e2adfd7fb9223dde7b61dc2ca` CI: houses calculated twice, by sikkatu and by suanPan
-- run: https://github.com/sikkatu/SIKKATU/actions/runs/51524025862 (attempt 1, event push)
-- written: 2026-12-24T06:22:46Z
+- commit: `16712851d165a88ca0123f75f370a741567fcb5e` CI: twelve houses from the words of the client to the forces in their…
+- run: https://github.com/sikkatu/SIKKATU/actions/runs/51561582734 (attempt 1, event push)
+- written: 2026-12-24T10:14:00Z
 
 | Job | Result | Minutes | Failed steps |
 | --- | --- | --- | --- |
-| build (ubuntu-24.04-arm, arm64) | success | 1.5 |  |
-| build (ubuntu-24.04, amd64) | success | 1.9 |  |
-| release | success | 0.2 |  |
-| second (ubuntu-24.04, amd64) | success | 10.3 |  |
-| second (ubuntu-24.04-arm, arm64) | success | 7.5 |  |
+| build (ubuntu-24.04-arm, arm64) | success | 1.2 |  |
+| build (ubuntu-24.04, amd64) | success | 1.6 |  |
+| release | success | 0.1 |  |
+| second (ubuntu-24.04, amd64) | success | 8.2 |  |
+| second (ubuntu-24.04-arm, arm64) | success | 7.1 |  |
 
 Logs: `logs/<job>.log`, the last 3000 lines of each finished job.
 
