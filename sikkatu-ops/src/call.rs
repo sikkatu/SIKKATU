@@ -260,6 +260,11 @@ impl Call {
             CallError::with_reason(CallCode::BadRequest, "call-not-json", &[])
                 .data("detail", Value::from(e.to_string()))
         })?;
+        Call::from_json(value)
+    }
+
+    /// The same from JSON that is read already.
+    pub fn from_json(value: Value) -> Result<Call, CallError> {
         serde_json::from_value(value).map_err(|e| {
             CallError::with_reason(CallCode::BadRequest, "call-invalid", &[])
                 .data("detail", Value::from(e.to_string()))

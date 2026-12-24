@@ -65,7 +65,8 @@ pub mod watch;
 
 pub use ahead::{Held, LLM_AHEAD};
 pub use client::{
-    forced_schema, keep_records, LlmClient, Mode, LLM_JSONL, LLM_TORN, OPTIONAL_MAX, UNIONS_MAX,
+    base64, forced_schema, keep_records, LlmClient, Mode, LLM_JSONL, LLM_TORN, OPTIONAL_MAX,
+    UNIONS_MAX,
 };
 pub use config::{
     check_address, Budget, Config, Format, Profile, TokensField, LLM_FILE, RETRIES, RETRIES_MAX,

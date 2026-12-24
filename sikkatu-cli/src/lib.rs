@@ -11,6 +11,7 @@
 //! sikkatu chat [--project DIR] [--llm MODE] [--input FILE] [--session NAME]
 //! sikkatu trace summary [--project DIR] [--session NAME]
 //! sikkatu serve [--http ADDRESS] --token-file FILE --projects-dir DIR [--llm MODE]
+//! sikkatu mcp [--projects-dir DIR] [--llm MODE] [--wait SECONDS]
 //! sikkatu token new FILE
 //! ```
 //!
@@ -25,6 +26,11 @@
 //! * `serve` is the HTTP server of `sikkatu-api` (PR 6.7): it says where it answers on stdout
 //!   and writes a line about every request to stderr, until it is stopped. `token new` makes
 //!   the file with its token, which nothing here prints.
+//!
+//! * `mcp` is the server of the Model Context Protocol (PR 6.8), which a client starts for
+//!   itself and speaks to through stdin and stdout; everything else it has to say, a refusal
+//!   to start too, goes to stderr. The server itself works in a process of its own
+//!   (`--worker`), so that a call at work is ended when the client stops the program.
 //!
 //! * A short command `GROUP ACTION` is the operation `GROUP.ACTION` (a dash in the action
 //!   is an underscore). Its flags come from the JSON Schema of the arguments: every
@@ -44,13 +50,14 @@
 use std::fs::{File, OpenOptions};
 use std::io::{self, BufRead, BufReader, IsTerminal, Read, Write};
 use std::path::{Path, PathBuf};
+use std::process;
 use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
 
 use serde_json::{Map, Value};
 use sikkatu_agent::chat::{model_code, model_for, replies, Chat, ChatError, ChatSetup};
-use sikkatu_api::{new_token, Server, Settings, Token, ADDRESS};
+use sikkatu_api::{new_token, stdio, Server, Settings, Token, ADDRESS};
 use sikkatu_ops::{
     dispatch, op_description, random_uuid, utc_now, Actor, Call, CallCode, CallError, Effect, Env,
     LlmMode, OpDef, Registry, Reply, Terminal,
@@ -331,6 +338,18 @@ pub struct ServeRequest {
     pub llm: Option<String>,
 }
 
+/// A server of MCP to start (PR 6.8).
+#[derive(Clone, Debug, PartialEq)]
+pub struct McpRequest {
+    pub projects: String,
+    /// `--llm`, as given.
+    pub llm: Option<String>,
+    /// `--wait`: how long a tool is waited for.
+    pub wait: Option<Duration>,
+    /// `--worker`: this process is the server, started by the one the client started.
+    pub worker: bool,
+}
+
 /// What the command line asks for.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Command {
@@ -339,6 +358,7 @@ pub enum Command {
     Chat(ChatRequest),
     Trace(TraceRequest),
     Serve(ServeRequest),
+    Mcp(McpRequest),
     /// The file of a new token.
     NewToken(String),
 }
@@ -418,6 +438,9 @@ pub fn parse(
     }
     if first == "serve" {
         return parse_serve(&args[1..]);
+    }
+    if first == "mcp" {
+        return parse_mcp(&args[1..]);
     }
     if first == "token" {
         return parse_token(&args[1..]);
@@ -688,6 +711,37 @@ fn parse_serve(rest: &[String]) -> Result<Command, ParseError> {
         projects: need(projects, "--projects-dir")?,
         llm,
     }))
+}
+
+/// The flags of `sikkatu mcp` (PR 6.8).
+fn parse_mcp(rest: &[String]) -> Result<Command, ParseError> {
+    let mut m = McpRequest {
+        projects: ".".to_string(),
+        llm: None,
+        wait: None,
+        worker: false,
+    };
+    let mut rest = rest.iter();
+    while let Some(flag) = rest.next() {
+        let of = [("flag", flag.clone())];
+        let mut value = || {
+            let given = rest.next().cloned();
+            given.ok_or_else(|| usage("mcp", "cli-flag-value", &of))
+        };
+        match flag.as_str() {
+            "-h" | "--help" => return Ok(Command::Help(format!("{}\n", text("mcp_help", &[])))),
+            "--projects-dir" => m.projects = value()?,
+            "--llm" => m.llm = Some(value()?),
+            "--wait" => {
+                let secs = value()?.parse::<u32>();
+                let secs = secs.map_err(|_| usage("mcp", "cli-flag-number", &of))?;
+                m.wait = Some(Duration::from_secs(secs.into()));
+            }
+            "--worker" => m.worker = true,
+            _ => return Err(usage("mcp", "cli-flag-unknown", &of)),
+        }
+    }
+    Ok(Command::Mcp(m))
 }
 
 /// `sikkatu token new FILE` (PR 6.7).
@@ -1735,15 +1789,20 @@ pub fn run_chat(c: &ChatRequest) -> i32 {
     0
 }
 
-// ---------------------------------------------------------------- the server
+// ---------------------------------------------------------------- the servers
 
 /// How many lines of the log may wait to be written.
 const LOG_LINES: usize = 1000;
 
-/// The server `s` asks for, listening already (PR 6.7).
-fn listen(s: &ServeRequest) -> Result<Server, CallError> {
-    let mut settings = Settings::new(&s.projects, Token::read(Path::new(&s.token_file))?);
-    if let Some(mode) = &s.llm {
+/// What a server of the projects in the directory `projects` is started with, `--llm` as
+/// given. Its log goes to stderr; what comes back beside is closed once that is written to the
+/// end.
+fn settings(
+    projects: &str,
+    llm: Option<&str>,
+) -> Result<(Settings, mpsc::Receiver<()>), CallError> {
+    let mut settings = Settings::new(projects);
+    if let Some(mode) = llm {
         let mode = LlmMode::parse(mode)
             .ok_or_else(|| CallError::with_reason(CallCode::BadRequest, "llm-invalid", &[]))?;
         settings.llm = Some(mode);
@@ -1751,15 +1810,59 @@ fn listen(s: &ServeRequest) -> Result<Server, CallError> {
     // The log is written apart: one that nobody reads (a pipe left by the program that
     // started the server) fills up and loses lines, and holds no call.
     let (lines, written) = mpsc::sync_channel::<String>(LOG_LINES);
+    let (writes, logged) = mpsc::channel();
     thread::spawn(move || {
         for line in written {
             let _ = writeln!(io::stderr(), "{line}");
         }
+        drop(writes);
     });
     settings.log = Box::new(move |line| {
         let _ = lines.try_send(line.to_string());
     });
-    Server::bind(&s.address, settings)
+    Ok((settings, logged))
+}
+
+/// The server `s` asks for, listening already (PR 6.7).
+fn listen(s: &ServeRequest) -> Result<Server, CallError> {
+    let token = Token::read(Path::new(&s.token_file))?;
+    let (settings, _) = settings(&s.projects, s.llm.as_deref())?;
+    Server::bind(&s.address, token, settings)
+}
+
+/// Serves the client that started this program as `sikkatu ARGS` (PR 6.8); gives back the
+/// exit code.
+fn run_mcp(m: &McpRequest, args: &[String]) -> i32 {
+    let typed = io::stdin().is_terminal();
+    // A person at a terminal has one process to stop, and is told what this is.
+    if typed {
+        let _ = writeln!(io::stderr(), "{}", text("mcp_terminal", &[]));
+    } else if !m.worker {
+        let apart = std::env::current_exe().and_then(|program| {
+            let mut server = process::Command::new(program);
+            stdio::apart(server.args(args).arg("--worker"))
+        });
+        if let Ok(code) = apart {
+            return code;
+        }
+        // Without a process for it the server works here.
+    }
+    let served = settings(&m.projects, m.llm.as_deref()).and_then(|(mut settings, logged)| {
+        if let Some(wait) = m.wait {
+            settings.limits.tool = wait;
+        }
+        let served = stdio::serve(settings, io::stdin().lock(), io::stdout());
+        // The log is written beside the answers, so its last lines may still be on their way.
+        let _ = logged.recv_timeout(stdio::LOG_ENDS);
+        served
+    });
+    served.map_or_else(|e| refuse_mcp(&e), |()| 0)
+}
+
+/// Says on stderr why there is no server of MCP: stdout is of the protocol alone.
+fn refuse_mcp(e: &CallError) -> i32 {
+    let _ = writeln!(io::stderr(), "{}", e.message);
+    e.code.exit_code()
 }
 
 fn say(line: &str) {
@@ -1796,6 +1899,7 @@ pub fn main_with(args: &[String]) -> i32 {
             }
             Err(e) => Reply::failure("serve", e),
         },
+        Ok(Command::Mcp(m)) => return run_mcp(&m, args),
         Ok(Command::NewToken(file)) => match new_token(Path::new(&file)) {
             Ok(()) => {
                 say(&text("token_done", &[("file", &file)]));
@@ -1819,6 +1923,7 @@ pub fn main_with(args: &[String]) -> i32 {
                 || dispatch(&r.call, &env),
             )
         }
+        Err((op, e)) if op == "mcp" => return refuse_mcp(&e),
         Err((op, e)) => Reply::failure(&op, e),
     };
     // The answer is written in the language of the project as the call left it (PR 3.17).
@@ -1959,6 +2064,39 @@ mod tests {
         ] {
             let (op, e) = parse_args(&args).unwrap_err();
             assert_eq!((op.as_str(), e.code), (args[0], CallCode::BadRequest));
+            assert_eq!(e.data["reason"], reason, "{args:?}");
+            assert!(!e.message.contains('{'), "{}", e.message);
+        }
+    }
+
+    #[test]
+    fn mcp_takes_its_own_flags() {
+        let of = |projects: &str, llm: Option<&str>, wait: Option<u64>, worker: bool| {
+            Command::Mcp(McpRequest {
+                projects: projects.into(),
+                llm: llm.map(str::to_string),
+                wait: wait.map(Duration::from_secs),
+                worker,
+            })
+        };
+        assert_eq!(parse_args(&["mcp"]).unwrap(), of(".", None, None, false));
+        let all = "mcp --projects-dir p --llm off --wait 0 --worker";
+        let all: Vec<&str> = all.split(' ').collect();
+        assert_eq!(
+            parse_args(&all).unwrap(),
+            of("p", Some("off"), Some(0), true)
+        );
+        let help = Command::Help(format!("{}\n", text("mcp_help", &[])));
+        assert_eq!(parse_args(&["mcp", "--help"]).unwrap(), help);
+        for (args, reason) in [
+            (vec!["mcp", "--wait"], "cli-flag-value"),
+            (vec!["mcp", "--wait", "soon"], "cli-flag-number"),
+            (vec!["mcp", "--wait", "-1"], "cli-flag-number"),
+            (vec!["mcp", "--token-file", "t"], "cli-flag-unknown"),
+            (vec!["mcp", "p"], "cli-flag-unknown"),
+        ] {
+            let (op, e) = parse_args(&args).unwrap_err();
+            assert_eq!((op.as_str(), e.code), ("mcp", CallCode::BadRequest));
             assert_eq!(e.data["reason"], reason, "{args:?}");
             assert!(!e.message.contains('{'), "{}", e.message);
         }

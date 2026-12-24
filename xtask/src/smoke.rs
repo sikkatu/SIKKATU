@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! `cargo xtask http-smoke --url URL --token-file FILE [--call JSON]` — a running
 //! `sikkatu serve` asked by an HTTP client that is not of this project (`ureq`), PR 6.7: it
-//! answers, it lets nobody in without the token, its texts come whole in their letters, and a
-//! call comes back as a job however long it takes. `--call` is that call, as `POST /call`
-//! takes it (`{"op": "plan.generate", "project": "house"}`); without it the job is the
-//! catalog of the operations.
+//! answers, it lets nobody in without the token, its texts come whole in their letters, what
+//! is open to the agent is offered by MCP as well (PR 6.8), and a call comes back as a job
+//! however long it takes. `--call` is that call, as `POST /call` takes it
+//! (`{"op": "plan.generate", "project": "house"}`); without it the job is the catalog of the
+//! operations.
 
 use std::path::Path;
 use std::time::Duration;
@@ -94,9 +95,19 @@ pub fn smoke(url: &str, token: &str, call: Option<&str>) -> Result<Vec<String>, 
     if s.get(path, true)?.1 != skill.ok_or("no such skill")?.body {
         return Err(format!("{path}: another text"));
     }
+    let list = r#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#;
+    let v = json_of("/mcp", s.post("/mcp", list), 200)?;
+    let tools = v["result"]["tools"].as_array().ok_or("/mcp: no tools")?;
+    for op in ops.iter().filter(|op| op["agent"] == true) {
+        let name = op["op"].as_str().unwrap_or("").replace('.', "_");
+        if !tools.iter().any(|t| t["name"] == name) {
+            return Err(format!("/mcp: there is no tool {name}"));
+        }
+    }
     done.push(format!(
-        "/ops: {} operations; the texts are whole",
-        ops.len()
+        "/ops: {} operations; the texts are whole; /mcp: {} tools",
+        ops.len(),
+        tools.len()
     ));
 
     let body = call.unwrap_or(r#"{"op":"ops.catalog"}"#);

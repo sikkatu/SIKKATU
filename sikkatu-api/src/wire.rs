@@ -9,6 +9,8 @@
 //! * An answer ends the connection. When the client may still be sending (its request was
 //!   refused before the body was read), what it sends is thrown away for a moment first:
 //!   closed at once, the connection would be reset, and the answer lost with it.
+//! * A client of MCP may be told of its call before the answer ([`Conn::event`], PR 6.8):
+//!   then all of it is a stream of events, and the answer is the last of them.
 
 use std::io::{self, ErrorKind, Read, Write};
 use std::net::{Shutdown, TcpStream};
@@ -29,6 +31,64 @@ const PIECE: usize = 64 * 1024;
 const LINGER: Duration = Duration::from_secs(2);
 
 const JSON: &str = "application/json; charset=utf-8";
+
+/// How an answer that comes in events begins; it ends with the connection.
+const EVENTS: &str = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n\
+    Cache-Control: no-store\r\nX-Accel-Buffering: no\r\nConnection: close\r\n\r\n";
+
+// ---------------------------------------------------------------- texts
+
+/// `text` with everything but letters, digits and `-._~` as `%XX`, as a part of an address.
+pub fn escape(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for b in text.bytes() {
+        if b.is_ascii_alphanumeric() || b"-._~".contains(&b) {
+            out.push(b as char);
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
+
+/// `text` with its `%XX` read; none when they do not make a text.
+pub fn unescape(text: &str) -> Option<String> {
+    let mut out = Vec::with_capacity(text.len());
+    let mut bytes = text.bytes();
+    while let Some(b) = bytes.next() {
+        if b != b'%' {
+            out.push(b);
+            continue;
+        }
+        let mut digit = || (bytes.next()? as char).to_digit(16);
+        out.push((digit()? * 16 + digit()?) as u8);
+    }
+    String::from_utf8(out).ok()
+}
+
+/// `text` as a log shows it: whatever a client wrote stays on one line and is not long.
+pub fn word(text: &str) -> String {
+    let shown = text.chars().take(200);
+    let shown: String = shown
+        .map(|c| if c.is_control() { '?' } else { c })
+        .collect();
+    if shown.is_empty() {
+        "-".to_string()
+    } else {
+        shown
+    }
+}
+
+/// The JSON of the object `object` with one more field: `json`, which keeps its own bytes.
+pub fn with_field(mut object: String, name: &str, json: &str) -> String {
+    object.pop();
+    let sep = if object.ends_with('{') { "" } else { "," };
+    format!("{object}{sep}\"{name}\":{json}}}")
+}
+
+fn event(data: &str) -> String {
+    format!("event: message\ndata: {data}\n\n")
+}
 
 // ---------------------------------------------------------------- the answer
 
@@ -83,11 +143,10 @@ impl Answer {
         let mut out = format!("HTTP/1.1 {} {}\r\n", self.status, phrase(self.status));
         // An answer without a body of its own says nothing of one.
         if self.status != 304 {
-            out.push_str(&format!(
-                "Content-Type: {}\r\nContent-Length: {}\r\n",
-                self.kind,
-                self.body.len()
-            ));
+            if !self.kind.is_empty() {
+                out.push_str(&format!("Content-Type: {}\r\n", self.kind));
+            }
+            out.push_str(&format!("Content-Length: {}\r\n", self.body.len()));
         }
         for (name, value) in &self.more {
             out.push_str(&format!("{name}: {value}\r\n"));
@@ -144,6 +203,15 @@ impl Head {
     /// Whether the request has the header `name` (in lower case).
     pub fn has(&self, name: &str) -> bool {
         self.headers.iter().any(|(n, _)| n == name)
+    }
+
+    /// Whether a header `name` (in lower case) has `word` in it.
+    pub fn mentions(&self, name: &str, word: &str) -> bool {
+        let values = self.headers.iter().filter(|(n, _)| n == name);
+        values.into_iter().any(|(_, v)| {
+            v.windows(word.len())
+                .any(|w| w.eq_ignore_ascii_case(word.as_bytes()))
+        })
     }
 
     /// The one value of the header `name` (in lower case); given twice, it is refused: two
@@ -230,6 +298,8 @@ pub struct Conn {
     rest: Vec<u8>,
     /// Whether the client may still be sending its request.
     sending: bool,
+    /// Whether the answer has begun to come in events.
+    events: bool,
 }
 
 impl Conn {
@@ -238,6 +308,7 @@ impl Conn {
             stream,
             rest: Vec::new(),
             sending: true,
+            events: false,
         }
     }
 
@@ -324,11 +395,28 @@ impl Conn {
         }
     }
 
+    /// Sends `data`, a line of JSON, ahead of the answer.
+    pub fn event(&mut self, data: &str, within: Duration) -> io::Result<()> {
+        let mut text = event(data);
+        if !self.events {
+            self.events = true;
+            text.insert_str(0, EVENTS);
+        }
+        self.stream.set_write_timeout(Some(within))?;
+        self.stream.write_all(text.as_bytes())
+    }
+
     /// Sends the answer (without its body to a request of `HEAD`), which has to go `within`
     /// this time, and ends the connection.
     pub fn send(mut self, answer: &Answer, body: bool, within: Duration) -> io::Result<()> {
         let until = Instant::now() + within;
-        for piece in answer.bytes(body).chunks(PIECE) {
+        let bytes = match (self.events, answer.body.is_empty()) {
+            (false, _) => answer.bytes(body),
+            (true, false) => event(&String::from_utf8_lossy(&answer.body)).into_bytes(),
+            // Nothing to say is no event.
+            (true, true) => Vec::new(),
+        };
+        for piece in bytes.chunks(PIECE) {
             let left = until.saturating_duration_since(Instant::now());
             self.stream
                 .set_write_timeout(Some(left.max(Duration::from_millis(1))))?;
@@ -448,7 +536,11 @@ mod tests {
         })
     }
 
+    /// For what does not come.
     const SOON: Duration = Duration::from_millis(300);
+
+    /// For what is sure to come, however busy the machine is.
+    const LONG: Duration = Duration::from_secs(30);
 
     #[test]
     fn a_request_comes_in_pieces_and_in_its_time() {
@@ -465,8 +557,8 @@ mod tests {
                 }
             },
             |mut c| {
-                let h = c.head(Duration::from_secs(5)).unwrap().unwrap();
-                c.body(&h, 6, Duration::from_secs(5)).unwrap()
+                let h = c.head(LONG).unwrap().unwrap();
+                c.body(&h, 6, LONG).unwrap()
             },
         );
         assert_eq!(got, b"abcdef");
@@ -501,9 +593,10 @@ mod tests {
                     if !sent.is_empty() {
                         c.stream.peek(&mut [0]).unwrap();
                     }
-                    match c.head(SOON) {
+                    let within = if stays { SOON } else { LONG };
+                    match c.head(within) {
                         Ok(None) => None,
-                        Ok(Some(h)) => c.body(&h, 3, SOON).err(),
+                        Ok(Some(h)) => c.body(&h, 3, within).err(),
                         Err(a) => Some(a),
                     }
                 },
@@ -530,8 +623,8 @@ mod tests {
                 told
             },
             |mut c| {
-                let h = c.head(SOON).unwrap().unwrap();
-                c.body(&h, 2, Duration::from_secs(5)).unwrap()
+                let h = c.head(LONG).unwrap().unwrap();
+                c.body(&h, 2, LONG).unwrap()
             },
         );
         assert_eq!(&told, b"HTTP/1.1 100 Continue\r\n\r\n");
@@ -550,9 +643,9 @@ mod tests {
                 text
             },
             |mut c| {
-                c.head(SOON).unwrap().unwrap();
+                c.head(LONG).unwrap().unwrap();
                 let no = Answer::refuse(405, "http-host", &[]).with("Allow", "GET");
-                c.send(&no, true, Duration::from_secs(5)).unwrap();
+                c.send(&no, true, LONG).unwrap();
             },
         );
         let (head, body) = got.split_once("\r\n\r\n").unwrap();

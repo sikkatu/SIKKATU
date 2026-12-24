@@ -14,11 +14,13 @@
 //! | `POST /blobs` | takes a file for a call that will name it: bare bytes, or a form with one file |
 //! | `GET /files/PROJECT/PATH` | a file of `out/`, or `inputs/sketch.readback.dxf` |
 //! | `GET /skills`, `GET /skills/NAME` | the rules an agent works by |
+//! | `POST /mcp` | the same operations by the Model Context Protocol ([`crate::mcp`], PR 6.8) |
 //!
 //! Who may call. The server listens at `127.0.0.1` or `::1` and nowhere else. A request has
 //! the token of the server ([`crate::token`]). A page of a browser may reach this device too,
-//! so a request with `Origin`, or for another `Host`, is refused before anything else, and no
-//! answer lets a page read it (there are no headers of CORS). Whoever calls is the agent.
+//! so a request with the `Origin` of another place, or for another `Host`, is refused before
+//! anything else, and no answer lets a page read it (there are no headers of CORS). Whoever
+//! calls is the agent.
 //!
 //! Long calls. A call runs by itself ([`crate::jobs`]; the changes one after another, the
 //! reads beside them), and the connection only waits for it: `?wait=SECONDS` (at most
@@ -28,9 +30,9 @@
 //! `Idempotency-Key`, or looks at `GET /jobs` and in the journal
 //! (`data/skills/call-protocol.md`).
 //!
-//! Limits ([`Limits`]). So many connections at a time, each with one request; the next one
-//! waits to be let in. A request that is not whole in its time is refused, and so is a body
-//! that is too long, before it is read.
+//! Limits ([`crate::Limits`]). So many connections at a time, each with one request; the next
+//! one waits to be let in. A request that is not whole in its time is refused, and so is a
+//! body that is too long, before it is read.
 //!
 //! The statuses 408 and 503 are never sent: some clients (OkHttp, which Operit calls through)
 //! then send the same call once more by themselves.
@@ -44,17 +46,18 @@ use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
 use serde_json::json;
-use sikkatu_ops::trace::HTTP_SESSION;
 use sikkatu_ops::util::failpoint;
 use sikkatu_ops::{
-    dispatch_with, lock, project_dir, sha256_hex, skills, staging, utc_now, Actor, Call, CallCode,
-    CallError, Channel, Effect, Env, LlmMode, LlmUse, Registry, SCHEMA_VERSION,
+    dispatch_with, lock, project_dir, sha256_hex, skills, staging, utc_now, Call, CallCode,
+    CallError, Channel, SCHEMA_VERSION,
 };
 
-use crate::jobs::{Asked, Jobs, Keep, Refused, Waited};
+use crate::calls::{Calls, Settings};
+use crate::jobs::Waited;
+use crate::mcp::{Client, Headers, Mcp};
 use crate::multipart;
 use crate::token::Token;
-use crate::wire::{Answer, Conn, Head};
+use crate::wire::{unescape, word, Answer, Conn, Head};
 
 /// Where the server listens when it is not told.
 pub const ADDRESS: &str = "127.0.0.1:8790";
@@ -65,66 +68,16 @@ pub const WAIT_MAX: Duration = Duration::from_secs(60);
 /// The longest body of a call, bytes.
 const CALL_MAX: u64 = 1024 * 1024;
 
+/// How long a client of MCP waits to hear that there is no stream of the server for it
+/// (`GET /mcp`). The client in Operit 1.12.2 breaks down over an answer that comes before it
+/// is ready for one, and Operit with it.
+const NO_STREAM_AFTER: Duration = Duration::from_secs(1);
+
 /// What a form may add to the file in it, bytes.
 const FORM_MAX: u64 = 64 * 1024;
 
 /// The longest key of a call, in characters.
 const KEY_MAX: usize = 255;
-
-/// The limits of the server; the tests make them smaller.
-#[derive(Clone, Debug)]
-pub struct Limits {
-    /// Connections at a time.
-    pub connections: usize,
-    /// How long a request may take to come, and an answer to go; a second more for every MiB
-    /// of a body.
-    pub request: Duration,
-    /// Calls at work at a time, those that wait for their turn among them.
-    pub calls: usize,
-    /// How long a reply is kept for a client that comes back for it.
-    pub kept_for: Duration,
-    /// How much of them is kept, bytes.
-    pub kept_bytes: usize,
-}
-
-impl Default for Limits {
-    fn default() -> Limits {
-        Limits {
-            connections: 8,
-            request: Duration::from_secs(10),
-            calls: 16,
-            kept_for: Duration::from_secs(60 * 60),
-            kept_bytes: 64 * 1024 * 1024,
-        }
-    }
-}
-
-/// What a server is started with.
-pub struct Settings {
-    /// The directory of projects: a call names a project by its directory there.
-    pub projects: PathBuf,
-    pub token: Token,
-    /// The model of every call; else the settings of the project choose it.
-    pub llm: Option<LlmMode>,
-    pub limits: Limits,
-    pub registry: &'static Registry,
-    /// Takes a line about every request.
-    pub log: Box<dyn Fn(&str) + Send + Sync>,
-}
-
-impl Settings {
-    /// The settings with everything else as usual, and no log.
-    pub fn new(projects: impl Into<PathBuf>, token: Token) -> Settings {
-        Settings {
-            projects: projects.into(),
-            token,
-            llm: None,
-            limits: Limits::default(),
-            registry: Registry::standard(),
-            log: Box::new(|_| {}),
-        }
-    }
-}
 
 /// How many connections are served now.
 struct Slots {
@@ -160,8 +113,9 @@ impl Drop for Slot {
 
 struct Shared {
     port: u16,
-    settings: Settings,
-    jobs: Arc<Jobs>,
+    token: Token,
+    calls: Arc<Calls>,
+    mcp: Mcp,
     slots: Slots,
     /// Held while a file comes in: one at a time is in memory.
     file: Mutex<()>,
@@ -181,20 +135,14 @@ fn refused(reason: &str, params: &[(&str, String)]) -> CallError {
 impl Server {
     /// Listens at `address`: `127.0.0.1:PORT` or `[::1]:PORT`, any other is refused. The
     /// directory of projects must be there and let files be locked.
-    pub fn bind(address: &str, settings: Settings) -> Result<Server, CallError> {
+    pub fn bind(address: &str, token: Token, settings: Settings) -> Result<Server, CallError> {
         let here = |a: &SocketAddr| a.ip() == Ipv4Addr::LOCALHOST || a.ip() == Ipv6Addr::LOCALHOST;
         let at = address
             .parse::<SocketAddr>()
             .ok()
             .filter(here)
             .ok_or_else(|| refused("serve-address", &[("address", address.to_string())]))?;
-        let projects = &settings.projects;
-        if !projects.is_dir() {
-            let dir = projects.display().to_string();
-            return Err(refused("serve-projects-dir", &[("dir", dir)]));
-        }
-        lock::locks_work(projects)?;
-        staging::sweep(projects, SystemTime::now());
+        let calls = Arc::new(Calls::open(settings)?);
         let listening = TcpListener::bind(at).and_then(|l| Ok((l.local_addr()?, l)));
         let (address, listener) = listening.map_err(|e| match e.kind() {
             ErrorKind::AddrInUse => refused("serve-taken", &[("port", at.port().to_string())]),
@@ -203,13 +151,8 @@ impl Server {
                 refused("serve-bind", &params)
             }
         })?;
-        let jobs = Jobs::new(Keep {
-            at_work: settings.limits.calls,
-            time: settings.limits.kept_for,
-            bytes: settings.limits.kept_bytes,
-        });
         let slots = Slots {
-            free: Mutex::new(settings.limits.connections),
+            free: Mutex::new(calls.settings.limits.connections),
             changed: Condvar::new(),
         };
         Ok(Server {
@@ -217,8 +160,9 @@ impl Server {
             address,
             shared: Arc::new(Shared {
                 port: address.port(),
-                settings,
-                jobs: Arc::new(jobs),
+                token,
+                mcp: Mcp::new(Arc::clone(&calls)),
+                calls,
                 slots,
                 file: Mutex::new(()),
             }),
@@ -265,7 +209,7 @@ struct Note {
 
 fn serve(s: &Arc<Shared>, stream: TcpStream) {
     let began = Instant::now();
-    let within = s.settings.limits.request;
+    let within = s.calls.settings.limits.request;
     let mut conn = Conn::new(stream);
     let mut note = Note::default();
     let answer = match conn.head(within) {
@@ -278,7 +222,7 @@ fn serve(s: &Arc<Shared>, stream: TcpStream) {
         && conn
             .send(&answer, body, longer(within, answer.len()))
             .is_ok();
-    (s.settings.log)(&format!(
+    (s.calls.settings.log)(&format!(
         "{} {} {} {} {} {} {} ms",
         utc_now().as_str(),
         word(&note.method),
@@ -294,19 +238,6 @@ fn serve(s: &Arc<Shared>, stream: TcpStream) {
     ));
 }
 
-/// `text` as the log shows it: whatever a client wrote stays on one line and is not long.
-fn word(text: &str) -> String {
-    let shown = text.chars().take(200);
-    let shown: String = shown
-        .map(|c| if c.is_control() { '?' } else { c })
-        .collect();
-    if shown.is_empty() {
-        "-".to_string()
-    } else {
-        shown
-    }
-}
-
 /// The time `within` for something of `bytes` bytes: a second more for every MiB.
 fn longer(within: Duration, bytes: u64) -> Duration {
     within + Duration::from_secs(bytes >> 20)
@@ -316,7 +247,7 @@ fn longer(within: Duration, bytes: u64) -> Duration {
 fn route(s: &Arc<Shared>, conn: &mut Conn, head: &Head, note: &mut Note) -> Result<Answer, Answer> {
     note.method.clone_from(&head.method);
     from_a_program(head, s.port)?;
-    if s.settings.token.is_in(head.target.as_bytes()) {
+    if s.token.is_in(head.target.as_bytes()) {
         return Err(Answer::refuse(400, "http-token-place", &[]));
     }
     let (path, query) = head.target.split_once('?').unwrap_or((&head.target, ""));
@@ -341,7 +272,7 @@ fn route(s: &Arc<Shared>, conn: &mut Conn, head: &Head, note: &mut Note) -> Resu
         query.end()?;
         return Ok(health());
     }
-    has_the_token(head, &s.settings.token)?;
+    has_the_token(head, &s.token)?;
     // A body in chunks is refused on every path: nobody is to take it for an empty one.
     head.length()?;
     match names.as_slice() {
@@ -359,10 +290,18 @@ fn route(s: &Arc<Shared>, conn: &mut Conn, head: &Head, note: &mut Note) -> Resu
             only("POST")?;
             call(s, conn, head, query, note)
         }
+        ["mcp"] => {
+            if method == "GET" {
+                thread::sleep(NO_STREAM_AFTER);
+            }
+            only("POST")?;
+            query.end()?;
+            mcp(s, conn, head, note)
+        }
         ["jobs"] => {
             only("GET")?;
             query.end()?;
-            Ok(Answer::json(200, s.jobs.list()))
+            Ok(Answer::json(200, s.calls.jobs.list()))
         }
         ["jobs", job] => {
             only("GET, DELETE")?;
@@ -404,24 +343,27 @@ fn no_path(path: &str) -> Answer {
     Answer::refuse(404, "http-path", &[("path", path.to_string())])
 }
 
-/// Refuses what a page of a browser sends: a page names itself in `Origin`; one that made its
-/// own name mean this device (DNS rebinding) comes with that name in `Host`.
+/// Refuses what a page of a browser sends: a page names in `Origin` where it came from, and
+/// none comes from here; one that made its own name mean this device (DNS rebinding) comes
+/// with that name in `Host`.
 fn from_a_program(head: &Head, port: u16) -> Result<(), Answer> {
-    if head.has("origin") {
-        return Err(Answer::refuse(403, "http-origin", &[]));
+    let here = |host: &str| {
+        let (name, given) = match host.rsplit_once(':') {
+            Some((name, port)) if !port.ends_with(']') => (name, port.parse().ok()),
+            _ => (host, Some(80)),
+        };
+        let ours = ["127.0.0.1", "localhost", "[::1]"];
+        given == Some(port) && ours.iter().any(|o| name.eq_ignore_ascii_case(o))
+    };
+    if let Some(origin) = head.one("origin")? {
+        if !origin.strip_prefix("http://").is_some_and(here) {
+            return Err(Answer::refuse(403, "http-origin", &[]));
+        }
     }
-    let Some(host) = head.one("host")? else {
-        return Err(Answer::refuse(400, "http-host", &[]));
-    };
-    let (name, given) = match host.rsplit_once(':') {
-        Some((name, port)) if !port.ends_with(']') => (name, port.parse().ok()),
-        _ => (host, Some(80)),
-    };
-    let ours = ["127.0.0.1", "localhost", "[::1]"];
-    if given == Some(port) && ours.iter().any(|o| name.eq_ignore_ascii_case(o)) {
-        Ok(())
-    } else {
-        Err(Answer::refuse(403, "http-host", &[]))
+    match head.one("host")? {
+        Some(host) if here(host) => Ok(()),
+        Some(_) => Err(Answer::refuse(403, "http-host", &[])),
+        None => Err(Answer::refuse(400, "http-host", &[])),
     }
 }
 
@@ -438,21 +380,6 @@ fn has_the_token(head: &Head, token: &Token) -> Result<(), Answer> {
 }
 
 // ---------------------------------------------------------------- the path and the query
-
-/// `text` with its `%XX` read; none when they do not make a text.
-fn unescape(text: &str) -> Option<String> {
-    let mut out = Vec::with_capacity(text.len());
-    let mut bytes = text.bytes();
-    while let Some(b) = bytes.next() {
-        if b != b'%' {
-            out.push(b);
-            continue;
-        }
-        let mut digit = || (bytes.next()? as char).to_digit(16);
-        out.push((digit()? * 16 + digit()?) as u8);
-    }
-    String::from_utf8(out).ok()
-}
 
 /// The names of a path, each read by itself: an escaped `/` does not part it.
 fn names_of(path: &str) -> Result<Vec<String>, Answer> {
@@ -539,20 +466,11 @@ fn health() -> Answer {
     Answer::json(200, v.to_string())
 }
 
-/// The environment of every call that came here: the agent, whatever the request says.
-fn env(s: &Shared) -> Env<'static> {
-    let mut env = Env::new(Actor::Agent, Channel::Http);
-    env.projects_dir = Some(s.settings.projects.clone());
-    env.llm.clone_from(&s.settings.llm);
-    env.trace = Some(HTTP_SESSION.to_string());
-    env.suanpan = sikkatu_ops::second::installed();
-    env
-}
-
 /// The reply of a short read without arguments.
 fn ask(s: &Shared, op: &str, note: &mut Note) -> Answer {
     note.op = op.to_string();
-    let reply = dispatch_with(s.settings.registry, &Call::new(op), &env(s));
+    let env = s.calls.env(Channel::Http);
+    let reply = dispatch_with(s.calls.settings.registry, &Call::new(op), &env);
     Answer::json(reply.http_status(), reply.to_json())
 }
 
@@ -564,7 +482,7 @@ fn body_of(s: &Shared, conn: &mut Conn, head: &Head, max: u64) -> Result<Vec<u8>
     if length > max {
         return Err(too_large(max));
     }
-    let within = longer(s.settings.limits.request, length);
+    let within = longer(s.calls.settings.limits.request, length);
     conn.body(head, length as usize, within)
 }
 
@@ -601,47 +519,34 @@ fn call(
     };
     query.end()?;
     let key = key_of(head)?;
-    let body = body_of(s, conn, head, CALL_MAX)?;
-    if s.settings.token.is_in(&body) {
-        return Err(Answer::refuse(400, "http-token-place", &[]));
-    }
+    let body = call_of(s, conn, head)?;
     let text = std::str::from_utf8(&body).map_err(|_| Answer::refuse(400, "call-not-json", &[]))?;
     let call = Call::parse(text)?;
-    let known = s.settings.registry.get(&call.op);
-    let named = call.project.clone().unwrap_or_default();
-    let named = Some(named).filter(|n| project_dir(&s.settings.projects, n).is_ok());
-    // What only reads can simply be asked again, unless the client means to come back.
-    let changes = known.is_some_and(|o| o.effect.possible() != [Effect::Read]);
-    let asked = Asked {
-        op: known.map_or("?", |o| o.name),
-        project: named,
-        again: changes || key.is_some(),
-        in_turn: changes && known.is_some_and(|o| o.llm == LlmUse::None),
-        key: key.map(|k| (k, sha256_hex(&body))),
-    };
-    note.op = asked.op.to_string();
-    note.project = asked.project.clone().unwrap_or_default();
-
-    let shared = Arc::clone(s);
-    let begun = s.jobs.start(asked, move |stop| {
-        let mut env = env(&shared);
-        env.stop = Some(stop);
-        dispatch_with(shared.settings.registry, &call, &env)
-    });
-    let (n, began) = begun.map_err(|e| match e {
-        Refused::KeyUsed => Answer::refuse(422, "request-key-reused", &[]),
-        Refused::Full(n) => Answer::refuse(429, "jobs-full", &[("n", n.to_string())]),
-        Refused::NoThread(why) => CallError::new(CallCode::Internal, &[("reason", why)]).into(),
+    let about = s.calls.about(&call);
+    (note.op, note.project) = (about.op, about.project);
+    let key = key.map(|k| (k, sha256_hex(&body)));
+    let begun = s.calls.begin(call, Channel::Http, key).map_err(|e| {
+        let (status, e) = e.into_error();
+        Answer::error(status, e)
     })?;
     let until = wait.map(|w| Instant::now() + w);
-    let waited = s.jobs.wait(n, until, || conn.is_left());
+    let waited = s.calls.jobs.wait(begun.n, until, || conn.is_left());
     let Waited::Reply(status, json) = waited else {
-        return state_of(s, n, &waited, 202, note);
+        return state_of(s, begun.n, &waited, 202, note);
     };
     // A test loses the reply of a change to the request that began it.
-    note.silent = changes && began && failpoint("drop-reply");
-    s.jobs.told(n);
+    note.silent = begun.changes && begun.now && failpoint("drop-reply");
+    s.calls.jobs.told(begun.n);
     Ok(Answer::json(status, json.as_bytes()))
+}
+
+/// The body of a request that makes a call.
+fn call_of(s: &Shared, conn: &mut Conn, head: &Head) -> Result<Vec<u8>, Answer> {
+    let body = body_of(s, conn, head, CALL_MAX)?;
+    if s.token.is_in(&body) {
+        return Err(Answer::refuse(400, "http-token-place", &[]));
+    }
+    Ok(body)
 }
 
 /// How the call `n` stands, for a client that has no reply to it from here.
@@ -653,9 +558,9 @@ fn state_of(
     note: &mut Note,
 ) -> Result<Answer, Answer> {
     note.silent = matches!(waited, Waited::Left);
-    let text = s.jobs.describe(n);
+    let text = s.calls.jobs.describe(n);
     text.map(|t| Answer::json(status, t))
-        .ok_or_else(|| no_job(&s.jobs.name(n)))
+        .ok_or_else(|| no_job(&s.calls.jobs.name(n)))
 }
 
 fn no_job(name: &str) -> Answer {
@@ -673,13 +578,58 @@ fn one_job(
 ) -> Result<Answer, Answer> {
     let wait = query.wait()?.unwrap_or(Duration::ZERO);
     query.end()?;
-    let n = s.jobs.number(name).ok_or_else(|| no_job(name))?;
+    let n = s.calls.jobs.number(name).ok_or_else(|| no_job(name))?;
     if stop {
-        s.jobs.stop(n);
+        s.calls.jobs.stop(n);
     }
     let until = Instant::now() + wait;
-    let waited = s.jobs.wait(n, Some(until), || conn.is_left());
+    let waited = s.calls.jobs.wait(n, Some(until), || conn.is_left());
     state_of(s, n, &waited, 200, note)
+}
+
+// ---------------------------------------------------------------- MCP
+
+/// A client of MCP that waits for the answer to its request.
+struct Waiting<'a> {
+    conn: &'a mut Conn,
+    /// Whether it takes an answer in events.
+    events: bool,
+    within: Duration,
+}
+
+impl Client for Waiting<'_> {
+    fn tell(&mut self, notice: &str) {
+        if self.events {
+            let _ = self.conn.event(notice, self.within);
+        }
+    }
+
+    fn is_left(&self) -> bool {
+        self.conn.is_left()
+    }
+}
+
+/// `POST /mcp`.
+fn mcp(s: &Shared, conn: &mut Conn, head: &Head, note: &mut Note) -> Result<Answer, Answer> {
+    let body = call_of(s, conn, head)?;
+    let headers = Headers {
+        version: head.one("mcp-protocol-version")?,
+        method: head.one("mcp-method")?,
+        name: head.one("mcp-name")?,
+    };
+    let message = s.mcp.read(&body, Some(&headers));
+    let mut client = Waiting {
+        conn,
+        events: head.mentions("accept", "text/event-stream"),
+        within: s.calls.settings.limits.request,
+    };
+    let answered = s.mcp.answer(&message, &mut client);
+    (note.op, note.project) = (answered.about.op, answered.about.project);
+    note.silent = answered.changes && failpoint("drop-reply");
+    Ok(match answered.text {
+        Some(text) => Answer::json(answered.status, text),
+        None => Answer::new(answered.status, "", ""),
+    })
 }
 
 // ---------------------------------------------------------------- files
@@ -706,7 +656,7 @@ fn blob(s: &Shared, conn: &mut Conn, head: &Head, mut query: Query) -> Result<An
     if bytes.len() as u64 > max {
         return Err(too_large(max));
     }
-    let projects = &s.settings.projects;
+    let projects = &s.calls.settings.projects;
     staging::sweep(projects, SystemTime::now());
     let sha = staging::put(projects, bytes)
         .map_err(|e| CallError::new(CallCode::Internal, &[("reason", e.to_string())]))?;
@@ -732,7 +682,7 @@ fn file(
     if names.iter().any(odd) {
         return Err(Answer::refuse(400, "served-path", &[]));
     }
-    let root = project_dir(&s.settings.projects, project)?;
+    let root = project_dir(&s.calls.settings.projects, project)?;
     if !matches!(names, ["out", _, ..]) && names != READBACK {
         return Err(Answer::refuse(403, "file-not-served", &[]));
     }

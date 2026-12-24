@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! The `sikkatu` binary: short commands from the registry, `@FILE` and `@@`, who makes a
 //! call, the confirmation in the terminal, and the same reply through `dispatch`, through
-//! the command line and through the server that `sikkatu serve` starts.
+//! the command line, through the server that `sikkatu serve` starts and by the protocol MCP
+//! from `sikkatu mcp`.
 //!
 //! Calls run with stdin from `/dev/null` and stdout into a pipe, so they are the agent's.
 //! A terminal is given by `script` (util-linux), which runs the command in a
@@ -11,7 +12,7 @@ use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, ChildStdout, Command, Stdio};
 use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
@@ -49,6 +50,12 @@ fn lines(dir: &Path) -> Vec<Line> {
 
 /// Runs the binary with a pipe for stdout; returns the exit code and stdout.
 fn run(args: &[&str], env: &[(&str, &str)], stdin: Option<&str>) -> (i32, String) {
+    let (code, out, _) = run_all(args, env, stdin);
+    (code, out)
+}
+
+/// The same, and stderr.
+fn run_all(args: &[&str], env: &[(&str, &str)], stdin: Option<&str>) -> (i32, String, String) {
     let mut c = Command::new(bin());
     c.args(args)
         .env_remove("SIKKATU_AS_AGENT")
@@ -71,6 +78,7 @@ fn run(args: &[&str], env: &[(&str, &str)], stdin: Option<&str>) -> (i32, String
     (
         o.status.code().unwrap_or(-1),
         String::from_utf8_lossy(&o.stdout).to_string(),
+        String::from_utf8_lossy(&o.stderr).to_string(),
     )
 }
 
@@ -394,12 +402,13 @@ fn same_reply_all_channels() {
         ("no.such", json!({}), None),
     ];
     let server = Serving::start(d.path(), "127.0.0.1:0");
+    let mut client = Speaking::start(d.path(), &[]);
     // Without a terminal both are the agent's on the command line, as all are through the
-    // server.
+    // servers.
     let env = Env::new(Actor::Agent, Channel::Cli);
     for (i, (op, args, reason)) in calls.iter().enumerate() {
-        let [a, b, c] = ["a", "b", "c"].map(|n| d.path().join(format!("{n}{i}")));
-        for copy in [&a, &b, &c] {
+        let [a, b, c, m] = ["a", "b", "c", "m"].map(|n| d.path().join(format!("{n}{i}")));
+        for copy in [&a, &b, &c, &m] {
             copy_dir(&template, copy);
         }
         let mut call = Call::new(op);
@@ -436,6 +445,21 @@ fn same_reply_all_channels() {
             (last.op, last.args, last.actor, last.result, last.after)
         };
         assert_eq!((kept(&a), kept(&a)), (kept(&b), kept(&c)), "{op}");
+
+        // By MCP only what is open to the agent is there at all.
+        let mut arguments = args.clone();
+        arguments["project"] = format!("m{i}").into();
+        let answer = client.call(&op.replace('.', "_"), arguments);
+        if !Registry::standard().get(op).is_some_and(|o| o.agent) {
+            assert_eq!(answer["error"]["data"]["code"], "unknown-op", "{op}");
+            continue;
+        }
+        let result = &answer["result"];
+        let text = result["content"][0]["text"].as_str().unwrap();
+        assert_eq!(timeless(text), timeless(&direct.to_json()), "{op}");
+        assert_eq!(result["isError"], !direct.ok, "{op}");
+        assert_eq!(result["structuredContent"], reply(text), "{op}");
+        assert_eq!(kept(&m), kept(&a), "{op}");
     }
 }
 
@@ -604,6 +628,186 @@ fn a_log_that_nobody_reads_holds_no_call() {
     for _ in 0..1500 {
         assert_eq!(s.post(&path, "").0, 404);
     }
+}
+
+// ------------------------------------------------------------------ the server of MCP
+
+/// `sikkatu mcp` with the client that started it; the client kills it when it is dropped.
+struct Speaking {
+    child: Child,
+    from: BufReader<ChildStdout>,
+}
+
+impl Speaking {
+    /// A server of the projects in `dir`, with the flags `more`.
+    fn start(dir: &Path, more: &[&str]) -> Speaking {
+        Speaking::with_log(dir, more, Stdio::null())
+    }
+
+    fn with_log(dir: &Path, more: &[&str], log: Stdio) -> Speaking {
+        let mut child = Command::new(bin())
+            .args(["mcp", "--projects-dir", path(dir)])
+            .args(more)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(log)
+            .spawn()
+            .unwrap();
+        let from = BufReader::new(child.stdout.take().unwrap());
+        Speaking { child, from }
+    }
+
+    fn say(&mut self, message: &Value) {
+        writeln!(self.child.stdin.as_mut().unwrap(), "{message}").unwrap();
+    }
+
+    /// The next answer.
+    fn next(&mut self) -> Value {
+        let mut line = String::new();
+        self.from.read_line(&mut line).unwrap();
+        reply(&line)
+    }
+
+    /// The answer to a call of the tool `name`.
+    fn call(&mut self, name: &str, arguments: Value) -> Value {
+        self.say(&tool(1, name, arguments));
+        self.next()
+    }
+}
+
+impl Drop for Speaking {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+fn tool(id: u64, name: &str, arguments: Value) -> Value {
+    json!({"jsonrpc": "2.0", "id": id, "method": "tools/call",
+        "params": {"name": name, "arguments": arguments}})
+}
+
+/// On stdout there are the messages of the protocol, each on a line, and nothing else.
+#[test]
+fn mcp_stdout_clean() {
+    let d = tempfile::tempdir().unwrap();
+    project(&d.path().join("house"));
+    let dir = path(d.path());
+    let house = json!({"project": "house"});
+    let said = [
+        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize",
+            "params": {"protocolVersion": "2025-11-25"}}),
+        json!({"jsonrpc": "2.0", "method": "notifications/initialized"}),
+        json!("a word"),
+        tool(2, "model_summary", house.clone()),
+        tool(3, "solve_run", house.clone()),
+        tool(4, "no_such", house),
+    ];
+    let said: Vec<String> = said.iter().map(Value::to_string).collect();
+    let start = ["mcp", "--projects-dir", dir];
+    // The client closes the input at once: what it has asked for is answered all the same.
+    let (code, out, log) = run_all(&start, &[], Some(&said.join("\n")));
+    assert_eq!(code, 0, "{log}");
+    let mut ids = Vec::new();
+    for line in out.lines() {
+        let v: Value = serde_json::from_str(line).unwrap();
+        assert_eq!(v["jsonrpc"], "2.0", "{line}");
+        assert!(v["result"].is_object() != v["error"].is_object(), "{line}");
+        ids.push(v["id"].as_u64().unwrap_or(0));
+    }
+    ids.sort_unstable();
+    assert_eq!(ids, [0, 1, 2, 3, 4]);
+    // The log has a line about each of them, and it is on stderr.
+    assert_eq!(log.lines().count(), said.len(), "{log}");
+    assert!(log.contains(" mcp model.summary house 200 "), "{log}");
+
+    // Why there is no server is told there as well.
+    let nowhere = path(d.path()).to_string() + "/none";
+    for (more, about) in [
+        (["--projects-dir", nowhere.as_str()], nowhere.as_str()),
+        (["--projects-dir", "/proc"], "/proc"),
+        (["--llm", "maybe"], "live"),
+        (["--wait", "soon"], "--wait"),
+        (["--http", "127.0.0.1:1"], "--http"),
+    ] {
+        let (code, out, log) = run_all(&[&start[..], &more].concat(), &[], Some(""));
+        assert_eq!(out, "", "{more:?}");
+        assert!(code == 2 && log.contains(about), "{more:?}: {code} {log}");
+    }
+    // A person who starts it in a terminal is told what waits there, and can end it.
+    let (code, out) = pty(&start, &[], Some("\u{4}"));
+    assert_eq!(code, 0, "{out}");
+    assert!(out.contains(&cli_text("mcp_terminal")), "{out}");
+}
+
+/// A client that never reads the log is answered all the same, and its server ends with it.
+#[test]
+fn mcp_log_that_nobody_reads_holds_nothing() {
+    let d = tempfile::tempdir().unwrap();
+    let mut client = Speaking::with_log(d.path(), &[], Stdio::piped());
+    // More lines than the pipes take and the server keeps.
+    let odd = json!({"jsonrpc": "2.0", "id": 1, "method": "a".repeat(200)});
+    for _ in 0..2500 {
+        client.say(&odd);
+        assert_eq!(client.next()["error"]["code"], -32601);
+    }
+    drop(client.child.stdin.take());
+    let end = Instant::now() + Duration::from_secs(60);
+    let code = loop {
+        if let Some(status) = client.child.try_wait().unwrap() {
+            break status.code();
+        }
+        assert!(Instant::now() < end, "it does not end");
+        std::thread::sleep(Duration::from_millis(10));
+    };
+    assert_eq!(code, Some(0));
+}
+
+/// A client kills the program it has started, and its next one starts another: the calls go
+/// on, and the next program knows how they ended.
+#[test]
+fn mcp_job_survives_restart() {
+    let d = tempfile::tempdir().unwrap();
+    let house = d.path().join("house");
+    project(&house);
+    // Changes are made one after another: the last of these has not begun when the program is
+    // killed.
+    let mut client = Speaking::start(d.path(), &["--wait", "0"]);
+    let build = tool(1, "loads_build", json!({"project": "house"}));
+    (0..4).for_each(|_| client.say(&build));
+    let told: Vec<Value> = (0..4)
+        .map(|_| client.next()["result"]["structuredContent"].take())
+        .collect();
+    drop(client);
+
+    let mut client = Speaking::start(d.path(), &[]);
+    let (mut seqs, mut later) = (Vec::new(), 0);
+    for mut said in told {
+        if said["job"].is_string() {
+            assert_eq!(said["state"], "running");
+            let mut answer = client.call("job_get", json!({"job": said["job"]}));
+            let mut done = answer["result"]["structuredContent"].take();
+            assert_eq!(
+                (&done["state"], &done["job"]),
+                (&json!("done"), &said["job"])
+            );
+            said = done["reply"].take();
+            later += 1;
+        }
+        assert_eq!(
+            (&said["ok"], &said["op"]),
+            (&json!(true), &json!("loads.build"))
+        );
+        seqs.push(said["seq"].as_u64().unwrap());
+    }
+    assert!(
+        later > 0,
+        "every call was over before the program was killed"
+    );
+    seqs.sort_unstable();
+    let made = lines(&house).into_iter().filter(|l| l.op == "loads.build");
+    let made: Vec<u64> = made.map(|l| l.seq).collect();
+    assert_eq!(made, seqs);
 }
 
 // ------------------------------------------------------------------ output and exit codes

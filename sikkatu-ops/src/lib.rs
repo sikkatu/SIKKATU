@@ -52,10 +52,12 @@ pub use registry::{
     Args, ArgsError, CheckFn, EffectRule, Kind, LlmUse, OpCtx, OpDef, PrepareFn, Registry,
 };
 pub use runs::{analysis_of, Analysed};
+/// What the servers need of the crates they do not depend on (PR 6.7, PR 6.8).
+pub use sikkatu_llm::base64;
 /// The languages of the user and the language of the texts of a call (PR 3.17).
 pub use sikkatu_model::lang;
-/// What the servers need of the model, which they do not depend on (PR 6.7).
 pub use sikkatu_model::{sha256_hex, Sha256Hex, SCHEMA_VERSION};
+pub use sikkatu_verify::{gate, Gate, Needs};
 pub use status::{fresh_plan_runs, stage_of, Stage};
 pub use store::{
     Ctx, Done, Invocation, Opened, Repairs, Replay, Store, Work, EXTERNAL_EDIT, SNAPSHOTS_KEPT,

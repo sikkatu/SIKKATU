@@ -42,6 +42,9 @@ pub const CLI_SESSION: &str = "cli";
 /// The session of the calls that came to the HTTP server (PR 6.7).
 pub const HTTP_SESSION: &str = "http";
 
+/// The session of the calls that came by MCP (PR 6.8).
+pub const MCP_SESSION: &str = "mcp";
+
 /// Whether `name` may name a session (its file in `sessions/` and in `trace/`): letters,
 /// digits, `-` and `_`, up to 64.
 pub fn valid_session(name: &str) -> bool {

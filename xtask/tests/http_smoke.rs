@@ -13,8 +13,8 @@ fn http_smoke_of_a_running_server() {
     let file = d.join("token");
     new_token(&file).unwrap();
     let word = std::fs::read_to_string(&file).unwrap();
-    let settings = Settings::new(&d, Token::read(&file).unwrap());
-    let server = Server::bind("127.0.0.1:0", settings).unwrap();
+    let token = Token::read(&file).unwrap();
+    let server = Server::bind("127.0.0.1:0", token, Settings::new(&d)).unwrap();
     let url = server.url();
     std::thread::spawn(move || server.run());
 

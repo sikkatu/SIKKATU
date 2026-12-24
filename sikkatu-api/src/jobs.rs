@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! The calls the server has taken (PR 6.7). Each runs in a thread of its own and does not
+//! The calls a server has taken (PR 6.7). Each runs in a thread of its own and does not
 //! depend on the connection it came by: a client may wait for the reply, come back for it
 //! later, or be cut off and ask what became of its call.
 //!
 //! * A reply is kept in the memory of the server for a time; then the journal alone knows
-//!   what was done. The name of a job is never given again, not even by the next server on
-//!   the same port: an old name finds nothing instead of the reply to somebody else.
+//!   what was done. The name of a job is never given again, not even by the next server: an
+//!   old name finds nothing instead of the reply to somebody else.
+//! * A job whose client may come back to another server is also written down
+//!   ([`Jobs::write_down`], PR 6.8).
 //! * A call may carry a key (`Idempotency-Key`): sent again with the same key it is not made
 //!   again, it finds the first one, at work or done. The key is let go when the call did not
 //!   get to its project (it was busy, there is no line in the journal): sent again, it is a
@@ -20,14 +22,19 @@
 //!   others: they may take minutes, and need little.
 
 use std::collections::{BTreeMap, VecDeque};
+use std::io;
 use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
-use sikkatu_ops::{CallCode, CallError, Reply, Sha256Hex};
+use sikkatu_ops::{random_uuid, utc_now, CallCode, CallError, Reply, Sha256Hex};
+
+use crate::shelf::{self, AtWork};
+use crate::wire::with_field;
 
 /// How often a waiting connection looks whether its client is still there.
 const LOOK: Duration = Duration::from_secs(1);
@@ -52,6 +59,8 @@ pub struct Asked {
 /// How a call ended.
 struct End {
     at: Instant,
+    /// The same by the clock.
+    ended_at: String,
     ok: bool,
     /// Its line of the journal.
     seq: Option<u64>,
@@ -73,8 +82,12 @@ impl End {
 struct Job {
     asked: Asked,
     began: Instant,
+    /// The same by the clock.
+    asked_at: String,
     stop: Arc<AtomicBool>,
     end: Option<End>,
+    /// Where its end is to be written for the next server.
+    written: Option<AtWork>,
 }
 
 /// What is said of a call.
@@ -85,6 +98,9 @@ struct Said<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     project: Option<&'a str>,
     state: &'static str,
+    asked_at: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    ended_at: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     stopping: Option<bool>,
     /// How long ago it was asked for; of one that is over, how long that took.
@@ -105,12 +121,23 @@ impl Job {
             op: self.asked.op,
             project: self.asked.project.as_deref(),
             state: if end.is_some() { "done" } else { "running" },
+            asked_at: &self.asked_at,
+            ended_at: end.map(|e| e.ended_at.as_str()),
             stopping: (end.is_none() && self.stop.load(Ordering::Relaxed)).then_some(true),
             elapsed_ms: ran.as_millis() as u64,
             ok: end.map(|e| e.ok),
             seq: end.and_then(|e| e.seq),
         };
         serde_json::to_string(&said).expect("names and numbers")
+    }
+
+    /// The same with its reply, once there is one.
+    fn told(&self, name: &str) -> String {
+        let said = self.said(name);
+        match self.end.as_ref().and_then(|e| e.reply.as_ref()) {
+            Some((_, json)) => with_field(said, "reply", json),
+            None => said,
+        }
     }
 }
 
@@ -123,6 +150,22 @@ pub enum Refused {
     Full(usize),
     /// The system gave no thread for it.
     NoThread(String),
+}
+
+impl Refused {
+    /// The status over HTTP and the error a client is told.
+    pub fn into_error(self) -> (u16, CallError) {
+        let no =
+            |reason, params: &[_]| CallError::with_reason(CallCode::BadRequest, reason, params);
+        match self {
+            Refused::KeyUsed => (422, no("request-key-reused", &[])),
+            Refused::Full(n) => (429, no("jobs-full", &[("n", n.to_string())])),
+            Refused::NoThread(why) => {
+                let code = CallCode::Internal;
+                (code.http_status(), CallError::new(code, &[("reason", why)]))
+            }
+        }
+    }
 }
 
 /// What came of waiting for a call.
@@ -201,11 +244,15 @@ fn in_thread(name: String, work: impl FnOnce() + Send + 'static) -> Result<(), R
 
 impl Jobs {
     pub fn new(keep: Keep) -> Jobs {
-        let began = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_or(0, |d| d.as_millis());
+        let run = random_uuid().map_or_else(
+            |_| {
+                let now = SystemTime::now().duration_since(UNIX_EPOCH);
+                format!("{:x}", now.map_or(0, |d| d.as_millis()))
+            },
+            |id| id.as_str()[..8].to_string(),
+        );
         Jobs {
-            run: format!("j-{began:x}-"),
+            run: format!("j-{run}-"),
             keep,
             table: Mutex::new(Table::default()),
             changed: Condvar::new(),
@@ -280,8 +327,10 @@ impl Jobs {
         let job = Job {
             asked,
             began: Instant::now(),
+            asked_at: utc_now().as_str().to_string(),
             stop,
             end: None,
+            written: None,
         };
         t.jobs.insert(n, job);
         Ok((n, true))
@@ -305,6 +354,7 @@ impl Jobs {
     fn end(&self, n: u64, reply: &Reply) {
         let end = End {
             at: Instant::now(),
+            ended_at: utc_now().as_str().to_string(),
             ok: reply.ok,
             seq: reply.seq,
             reply: Some((reply.http_status(), reply.to_json().into())),
@@ -315,15 +365,18 @@ impl Jobs {
                 job.asked.key = None;
             }
             job.end = Some(end);
+            if let Some(written) = job.written.take() {
+                let _ = written.end(&job.told(&self.name(n)));
+            }
         }
         t.sweep(&self.keep);
         drop(t);
         self.changed.notify_all();
     }
 
-    /// Waits for the call `n`: to its end, or until `until`; now and then asks `left`
+    /// Waits for the call `n`: to its end, or until `until`; every [`LOOK`] asks `left`
     /// whether the client that waits is gone.
-    pub fn wait(&self, n: u64, until: Option<Instant>, left: impl Fn() -> bool) -> Waited {
+    pub fn wait(&self, n: u64, until: Option<Instant>, mut left: impl FnMut() -> bool) -> Waited {
         let mut look = Instant::now() + LOOK;
         let mut t = self.table();
         loop {
@@ -361,16 +414,30 @@ impl Jobs {
     /// no such call.
     pub fn describe(&self, n: u64) -> Option<String> {
         let t = self.table();
-        let job = t.jobs.get(&n)?;
-        let mut text = job.said(&self.name(n));
-        if let Some((_, json)) = job.end.as_ref().and_then(|e| e.reply.as_ref()) {
-            // The reply keeps its own bytes.
-            text.pop();
-            text.push_str(",\"reply\":");
-            text.push_str(json);
-            text.push('}');
+        t.jobs.get(&n).map(|j| j.told(&self.name(n)))
+    }
+
+    /// Writes the call `n` down beside `projects`, where the next server finds it.
+    pub fn write_down(&self, n: u64, projects: &Path) -> io::Result<()> {
+        let mut t = self.table();
+        let Some(job) = t.jobs.get_mut(&n).filter(|j| j.written.is_none()) else {
+            return Ok(());
+        };
+        let name = self.name(n);
+        let written = shelf::begin(projects, &name, &job.said(&name))?;
+        if job.end.is_some() {
+            written.end(&job.told(&name))
+        } else {
+            job.written = Some(written);
+            Ok(())
         }
-        Some(text)
+    }
+
+    /// Waits until no call is at work.
+    pub fn all_done(&self) {
+        let at_work = |t: &mut Table| t.jobs.values().any(|j| j.end.is_none());
+        let t = self.changed.wait_while(self.table(), at_work);
+        drop(t);
     }
 
     /// Every call the server remembers, the oldest first, as JSON.

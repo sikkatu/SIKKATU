@@ -3,7 +3,7 @@ name = "sikkatu-api"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "the HTTP server for the programs of this device; MCP comes next to it"
+description = "the servers for the programs of this device: HTTP and the Model Context Protocol"
 
 [dependencies]
 sikkatu-ops.workspace = true
