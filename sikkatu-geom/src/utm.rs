@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! Latitude and longitude (WGS84) to UTM metres: the Krüger series of the transverse
-//! Mercator projection to the fourth order in `n` (Karney 2011, "Transverse Mercator
-//! with an accuracy of a few nanometers", equations 9, 35, 36), which is far below a
-//! millimetre inside a zone. Every transcendental function is `libm`'s, so the same
+//! Latitude and longitude (WGS84) to UTM metres and back: the Krüger series of the
+//! transverse Mercator projection to the fourth order in `n` (Karney 2011, "Transverse
+//! Mercator with an accuracy of a few nanometers", equations 9, 35, 36 and 11 to 21), which
+//! is far below a millimetre inside a zone. Every transcendental function is `libm`'s, so the same
 //! input gives the same bits on every machine.
 
 /// The semi-major axis of WGS84, metres.
@@ -98,6 +98,48 @@ pub fn forward_in(lat_deg: f64, lon_deg: f64, zone: u8, south: bool) -> Utm {
     }
 }
 
+/// The latitude and longitude, degrees, of a point given in metres of a zone.
+pub fn inverse(zone: u8, south: bool, east_m: f64, north_m: f64) -> (f64, f64) {
+    let n = F / (2.0 - F);
+    let n2 = n * n;
+    let n3 = n2 * n;
+    let n4 = n3 * n;
+    let big_a = A / (1.0 + n) * (1.0 + n2 / 4.0 + n4 / 64.0);
+    let beta = [
+        n / 2.0 - 2.0 * n2 / 3.0 + 37.0 * n3 / 96.0 - n4 / 360.0,
+        n2 / 48.0 + n3 / 15.0 - 437.0 * n4 / 1440.0,
+        17.0 * n3 / 480.0 - 37.0 * n4 / 840.0,
+        4397.0 * n4 / 161_280.0,
+    ];
+    let e2 = F * (2.0 - F);
+    let e = e2.sqrt();
+    let xi = (north_m - if south { N0_SOUTH } else { 0.0 }) / (K0 * big_a);
+    let eta = (east_m - E0) / (K0 * big_a);
+    let (mut xi_p, mut eta_p) = (xi, eta);
+    for (j, b) in beta.iter().enumerate() {
+        let k = 2.0 * (j as f64 + 1.0);
+        xi_p -= b * libm::sin(k * xi) * libm::cosh(k * eta);
+        eta_p -= b * libm::cos(k * xi) * libm::sinh(k * eta);
+    }
+    let (sh, c) = (libm::sinh(eta_p), libm::cos(xi_p));
+    let lam = libm::atan2(sh, c);
+    // The tangent of the conformal latitude, and by Newton's method that of the latitude.
+    let want = libm::sin(xi_p) / (sh * sh + c * c).sqrt();
+    let mut t = want;
+    for _ in 0..6 {
+        let sec = (1.0 + t * t).sqrt();
+        let sigma = libm::sinh(e * libm::atanh(e * t / sec));
+        let now = t * (1.0 + sigma * sigma).sqrt() - sigma * sec;
+        let step = (want - now) / (1.0 + now * now).sqrt() * (1.0 + (1.0 - e2) * t * t)
+            / ((1.0 - e2) * sec);
+        t += step;
+    }
+    (
+        libm::atan(t).to_degrees(),
+        central_meridian(zone) + lam.to_degrees(),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -172,5 +214,67 @@ mod tests {
         let approx = (98.05_f64 - 99.0) * libm::sin(8.6_f64.to_radians());
         assert!((u.convergence_deg - approx).abs() < 2e-4, "{u:?} {approx}");
         assert!(forward(8.6, 99.5).convergence_deg > 0.0);
+    }
+
+    /// Points of five zones by PROJ 9.8.1, another program: the metres, the convergence, and
+    /// the way back. The last is the CN Tower, whose metres are in every textbook.
+    #[test]
+    fn agrees_with_proj_there_and_back() {
+        let cases = [
+            (
+                13.7308,
+                100.5418,
+                47,
+                666_710.143_8,
+                1_518_486.954_4,
+                0.366_047_2,
+            ),
+            (
+                55.7312,
+                37.6032,
+                37,
+                412_284.139_2,
+                6_177_047.198_0,
+                -1.154_395_5,
+            ),
+            (
+                -33.8968,
+                151.2331,
+                56,
+                336_623.690_9,
+                6_247_881.361_7,
+                0.985_616_2,
+            ),
+            (
+                19.4206,
+                -99.1862,
+                14,
+                480_452.207_9,
+                2_147_377.538_4,
+                -0.061_911_7,
+            ),
+            (
+                43.64256,
+                -79.38714,
+                17,
+                630_084.235_3,
+                4_833_437.806_7,
+                1.113_282_7,
+            ),
+        ];
+        for (lat, lon, zone, e, n, convergence) in cases {
+            let u = forward(lat, lon);
+            assert_eq!((u.zone, u.south), (zone, lat < 0.0));
+            assert!(
+                (u.east_m - e).abs() < 1e-3 && (u.north_m - n).abs() < 1e-3,
+                "{u:?}"
+            );
+            assert!((u.convergence_deg - convergence).abs() < 1e-6, "{u:?}");
+            let (back_lat, back_lon) = inverse(u.zone, u.south, u.east_m, u.north_m);
+            let off = (back_lat - lat).abs().max((back_lon - lon).abs());
+            assert!(off < 1e-11, "{lat} {lon}: {off:e}");
+        }
+        let (lat, lon) = inverse(31, false, 500_000.0, 0.0);
+        assert_eq!((lat, lon), (0.0, 3.0));
     }
 }

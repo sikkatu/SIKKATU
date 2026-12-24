@@ -18,7 +18,7 @@ use crate::ids::*;
 use crate::units::{Deg, Mm, Real, Xy, Xyz};
 
 /// The version of the schema this crate reads and writes.
-pub const SCHEMA_VERSION: &str = "1.9.0";
+pub const SCHEMA_VERSION: &str = "1.10.0";
 
 /// The norm package of a new project.
 pub const DEFAULT_NORM_PACKAGE: &str = "sp-ru";
@@ -87,7 +87,8 @@ pub struct Site {
     /// The plot contour, millimetres from the project origin; the closing side is implied.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub boundary: Option<Fact<Vec<Xy>>>,
-    /// The first vertex of the plot rounded to a whole UTM metre: the project origin.
+    /// The project origin on the map: the lower left corner of the plot, or the whole metre
+    /// next to a corner in a project of before PR 4.8.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub utm_origin: Option<Fact<UtmOrigin>>,
     /// The side of the boundary along the road: side `i` runs from vertex `i` to `i + 1`.
@@ -120,13 +121,41 @@ pub struct Snow {
 }
 
 /// The project origin in UTM.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct UtmOrigin {
     pub zone: u8,
     pub hemisphere: Hemisphere,
     pub east_mm: i64,
     pub north_mm: i64,
+    /// Where the north of the grid lies from the project Y axis, counter-clockwise, degrees;
+    /// left out when the axes of the project run along the grid (schema 1.10, PR 4.8). True
+    /// north (`north_angle_deg`) lies from it by the convergence of the meridians.
+    #[serde(default, skip_serializing_if = "Deg::is_zero")]
+    pub grid_angle_deg: Deg,
+}
+
+impl UtmOrigin {
+    /// A point of the grid, metres east and north, in the project, millimetres.
+    pub fn in_project(&self, east_m: f64, north_m: f64) -> Xy {
+        let de = east_m * 1000.0 - self.east_mm as f64;
+        let dn = north_m * 1000.0 - self.north_mm as f64;
+        let (x, y) = sikkatu_geom::from_north(self.grid_angle_deg.0);
+        // The north of the grid is (x, y) in the project, its east (y, -x).
+        let at = |v: f64| v.round() as i64;
+        Xy::new(at(de * y + dn * x), at(dn * y - de * x))
+    }
+
+    /// A point of the project, millimetres, on the grid: metres east and north.
+    pub fn on_grid(&self, q: Xy) -> (f64, f64) {
+        let (px, py) = (q.0 .0 as f64, q.1 .0 as f64);
+        let (x, y) = sikkatu_geom::from_north(self.grid_angle_deg.0);
+        let (de, dn) = (px * y - py * x, px * x + py * y);
+        (
+            (self.east_mm as f64 + de) / 1000.0,
+            (self.north_mm as f64 + dn) / 1000.0,
+        )
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -1505,6 +1534,8 @@ pub enum LoadWhat {
     /// Those who mend the roof.
     Repair,
     Snow,
+    /// A heavy thing of the user (`design_settings.things`, schema 1.10).
+    Thing,
 }
 
 /// One number the loads of a case are made with.
@@ -1705,8 +1736,94 @@ impl Masonry {
     }
 }
 
+/// What a heavy thing is.
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum ThingKind {
+    /// A tank of water, for the house or its heating.
+    WaterTank,
+    HotTub,
+    /// A pool in the house or on its roof, with its bowl. One in the garden is not of the
+    /// house.
+    Pool,
+    Aquarium,
+    Piano,
+    GrandPiano,
+    BilliardTable,
+    Safe,
+    /// A stove or a fireplace of brick with its chimney.
+    Stove,
+    /// Solar panels over a whole roof.
+    SolarPanels,
+    /// Soil and plants over a whole flat roof.
+    GreenRoof,
+    /// Anything else, by its name.
+    Other,
+}
+
+impl ThingKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ThingKind::WaterTank => "water_tank",
+            ThingKind::HotTub => "hot_tub",
+            ThingKind::Pool => "pool",
+            ThingKind::Aquarium => "aquarium",
+            ThingKind::Piano => "piano",
+            ThingKind::GrandPiano => "grand_piano",
+            ThingKind::BilliardTable => "billiard_table",
+            ThingKind::Safe => "safe",
+            ThingKind::Stove => "stove",
+            ThingKind::SolarPanels => "solar_panels",
+            ThingKind::GreenRoof => "green_roof",
+            ThingKind::Other => "other",
+        }
+    }
+
+    /// It lies over a whole roof and has no place of its own.
+    pub fn over_roof(self) -> bool {
+        matches!(self, ThingKind::SolarPanels | ThingKind::GreenRoof)
+    }
+}
+
+/// A heavy thing the user brings into the house, which nobody but the user can know of
+/// (schema 1.10, PR 4.8). Its load goes with those that stand there for good.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Thing {
+    pub id: ThgId,
+    pub kind: ThingKind,
+    /// What the user calls it, where `kind` does not say it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// All of it as it stands there, a tank full of water; none of what lies over a whole
+    /// roof.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mass_kg: Option<Real>,
+    /// Of what lies over a whole roof, by the square metre of its slope, when the user has
+    /// said it; else as such things weigh on a roof of that kind.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kg_m2: Option<Real>,
+    /// Its two sides on the floor and its height.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size_mm: Option<[Mm; 3]>,
+    /// It stands on the roof and not in a room.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub on_roof: bool,
+    /// The room it stands in; of one on the roof the room under it. A room of the program of
+    /// the brief keeps its id in every plan, so a thing may have its room before the plan.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub room: Option<SpcId>,
+    /// Its middle, where the user has said it; else the middle of the room
+    /// ([`crate::things`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at: Option<Xy>,
+    pub source: Source,
+}
+
 /// Settings of the design and manual choices of the engineer.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct DesignSettings {
     /// The foundation the user asked for; it overrides the automatic choice.
@@ -1719,6 +1836,17 @@ pub struct DesignSettings {
     /// What the walls are built of, when the user has said it (schema 1.9, PR 4.3).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub walls: Option<Masonry>,
+    /// The heavy things of the user (schema 1.10, PR 4.8): an empty list when they have said
+    /// that there are none, left out while nobody has asked.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub things: Option<Vec<Thing>>,
+}
+
+impl DesignSettings {
+    /// The heavy things, if any.
+    pub fn things(&self) -> &[Thing] {
+        self.things.as_deref().unwrap_or_default()
+    }
 }
 
 // ---------------------------------------------------------------- construction
@@ -1857,6 +1985,7 @@ impl Project {
             + s.footings.len()
             + s.piles.len()
             + self.loads.cases.len()
+            + self.design_settings.things().len()
     }
 
     /// Sorts every element array and every list of ids by id: the canonical order.
@@ -1891,5 +2020,8 @@ impl Project {
         }
         st.piles.sort_by(|a, b| a.id.cmp(&b.id));
         self.loads.cases.sort_by(|a, b| a.id.cmp(&b.id));
+        if let Some(things) = &mut self.design_settings.things {
+            things.sort_by(|a, b| a.id.cmp(&b.id));
+        }
     }
 }

@@ -15,12 +15,13 @@ mod place;
 mod rules;
 mod scheme;
 mod show;
+mod things;
 mod walls;
 
 use sikkatu_model::frame::{frame_rules, light_frame, Frame, FrameRules};
 use sikkatu_model::{Arch, GridAxis, Level};
 
-pub use cases::{build as build_loads, LoadsReport, NoLoads};
+pub use cases::{build as build_loads, thing_name, thing_word, LoadsReport, NoLoads};
 pub use derive::{derive, Refused, Report, Under, ZoneOf};
 pub use down::{way_down, Pass, WayDown};
 pub use drawn::{results_file, RunOf};
@@ -29,6 +30,7 @@ pub use place::{place_of, snow_of, FoundBy, Place, SnowHere};
 pub use rules::{struct_rules, StructRules};
 pub use show::loads_file;
 pub use sikkatu_model::frame::Span;
+pub use things::{blank, homeless, sized};
 pub use walls::{build_walls, masonry_of, walls_unsaid};
 
 /// The numbers of the spans (`data/struct_rules.json`).

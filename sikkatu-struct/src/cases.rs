@@ -23,6 +23,9 @@
 //! * The floor of the lowest storey between separate caps lies on the ground, and so do the
 //!   walls and the stair on it that no grade beam carries: they are not in the cases, their
 //!   weight is in the report.
+//! * A heavy thing of the user (PR 4.8) presses on the slab under it, evenly over the place it
+//!   covers; people and furniture stay there too. What lies over a whole roof comes down
+//!   as the roof does. All of them are in `lc-2`: they stand there for good.
 
 use std::collections::BTreeMap;
 
@@ -30,12 +33,14 @@ use serde::{Deserialize, Serialize};
 use sikkatu_geom::{intersection, without, Poly, Pt};
 use sikkatu_model::catalog::{flights, STAIR_WAIST_MM};
 use sikkatu_model::extent::{line_inside, slab_parts, wall_pieces, Piece};
-use sikkatu_model::lang::{current, num, object, ByLang, TextFile};
+use sikkatu_model::lang::{current, num, num2, object, ByLang, TextFile};
+use sikkatu_model::things::{over_roofs, Nowhere};
 use sikkatu_model::units::poly;
 use sikkatu_model::{
     cmp_ids, content_hash, site_loads_hash, FootingKind, Heaviest, Lang, LcId, Load, LoadCase,
     LoadPer, LoadValue, LoadWhat, Loads, LoadsBuiltFrom, Masonry, MatId, Mm, Origin, Pile, Project,
-    Real, Roof, RoofKind, RoomKind, Stair, StairHand, StairKind, StairStart, Xy, Xyz,
+    Real, Roof, RoofKind, RoomKind, Stair, StairHand, StairKind, StairStart, Thing, ThingKind, Xy,
+    Xyz,
 };
 use sikkatu_norms::weights::{weights, Laid, G};
 use sikkatu_norms::{CaseSpec, NormPackage, Source};
@@ -47,6 +52,7 @@ use crate::frame::{
 use crate::map::Seg;
 use crate::place::{snow_of, SnowHere};
 use crate::rules::struct_rules;
+use crate::things::{homeless, over, standing};
 use crate::walls::{build_walls, plastered};
 
 /// Why there are no loads.
@@ -58,6 +64,8 @@ pub enum NoLoads {
     Snow,
     /// These walls, rooms, stairs and roofs have no part of the frame under them.
     OnNothing(Vec<String>),
+    /// These things of the user have no place in the plan.
+    NoPlace(Vec<(String, Nowhere)>),
 }
 
 /// What the loads add up to besides their cases.
@@ -93,6 +101,12 @@ struct Texts {
     snow_region: String,
     snow_wall: String,
     snow_uneven: String,
+    /// A thing of the user: `{name}`, `{kg}`, its sides `{w}` and `{d}` in metres; one over a
+    /// whole roof by the square metre of it.
+    thing: String,
+    thing_over: String,
+    /// The words of the user it was said with.
+    said: String,
     own_data: String,
     own_assumption: String,
 }
@@ -128,7 +142,7 @@ fn normal(points: &[sikkatu_model::Xyz]) -> [f64; 3] {
 
 /// The square metre of a slope by the square metre of its plan: the length of the normal
 /// of the plane by its height.
-fn slope_of(points: &[sikkatu_model::Xyz]) -> f64 {
+pub(crate) fn slope_of(points: &[sikkatu_model::Xyz]) -> f64 {
     let n = normal(points);
     if n[2] == 0.0 {
         return 1.0;
@@ -931,6 +945,38 @@ impl<'a> Builder<'a> {
         }
     }
 
+    /// The heavy things of the user where they stand.
+    fn things(&mut self) {
+        for x in standing(self.f.p, &self.f.levels) {
+            let t = tag(1, LoadWhat::Thing, Some(x.thing.id.as_str()));
+            let l = self.f.levels[x.level];
+            let top = l.elevation_mm.0 + l.height_mm.0;
+            let under = |s: &Plate| match (s.kind, x.thing.on_roof) {
+                (PlateKind::Floor, false) => s.level == x.level,
+                (PlateKind::Raft, false) => x.level == 0,
+                (PlateKind::Roof, true) => (s.top - top).abs() <= struct_rules().roof.post_mm,
+                _ => false,
+            };
+            let body = x.rect.poly();
+            let plates = self.f.plates.iter().filter(|s| under(s));
+            let parts: Vec<(String, Poly, Vec<Poly>)> = plates
+                .flat_map(|s| {
+                    clip(&body, s)
+                        .into_iter()
+                        .map(|(c, h)| (s.id.clone(), c, h))
+                })
+                .collect();
+            let area: i128 = parts.iter().map(|(_, c, h)| net(c, h)).sum();
+            if area <= 0 {
+                self.lost(x.kn, &t, x.level == 0 && !x.thing.on_roof);
+                continue;
+            }
+            for (id, c, holes) in parts {
+                self.area(&id, t.clone(), x.kn / area as f64 * 1e6, &c, &holes);
+            }
+        }
+    }
+
     /// The soil that lies on a cap up to the ground beside it or the bed of the floor over
     /// it, but for the column and the grade beams that stand there.
     fn soil(&mut self) {
@@ -1413,6 +1459,11 @@ impl Builder<'_> {
         for (i, r) in p.arch.roofs.iter().enumerate() {
             let from = Some(r.id.as_str());
             let laid = weights().roof(r.kind).kpa();
+            // The panels and the plants over it, by the metre of its slope: they come from the
+            // roof like its covering.
+            let more: Vec<(Tag, f64)> = over_roofs(p)
+                .filter_map(|t| Some((tag(1, LoadWhat::Thing, from), over(&t, r)?)))
+                .collect();
             let slopes: Vec<Option<Slope>> =
                 r.planes.iter().map(|q| Slope::of(&q.points)).collect();
             for (j, plane) in r.planes.iter().enumerate() {
@@ -1426,12 +1477,17 @@ impl Builder<'_> {
                     let id = self.f.plates[*i].id.clone();
                     self.area(&id, tag(2, LoadWhat::Roof, from), laid, c, holes);
                     self.area(&id, tag(4, what, from), above, c, holes);
+                    for (t, kpa) in &more {
+                        self.area(&id, t.clone(), *kpa, c, holes);
+                    }
                 }
                 if over.is_empty() {
-                    let loads = [
+                    let mut loads = vec![
                         (tag(2, LoadWhat::Roof, from), laid * x.long),
                         (tag(4, what, from), above),
                     ];
+                    let on_slope = more.iter().map(|(t, kpa)| (t.clone(), kpa * x.long));
+                    loads.extend(on_slope);
                     let one_way = slopes.iter().flatten().filter(|o| o.along_x == x.along_x);
                     self.rafters(x, &Slopes(one_way.collect()), &loads);
                 }
@@ -1482,7 +1538,10 @@ pub(crate) fn lying(p: &Project) -> Vec<Lying> {
             let repair = norms.roof_load().q_kpa;
             let above = snow.as_ref().map_or(repair, |s| repair.max(s.planes[i][j]));
             let laid = weights().roof(r.kind).kpa() * x.long;
-            for (case, what, kpa) in [(2, LoadWhat::Roof, laid), (4, what, above)] {
+            let mut lie = vec![(2, LoadWhat::Roof, laid), (4, what, above)];
+            let more = over_roofs(p).filter_map(|t| over(&t, r));
+            lie.extend(more.map(|kpa| (1, LoadWhat::Thing, kpa * x.long)));
+            for (case, what, kpa) in lie {
                 out.push(Lying {
                     case,
                     what,
@@ -1588,6 +1647,29 @@ pub(crate) fn kind_key(k: RoomKind) -> String {
     let v = serde_json::to_value(k).ok();
     v.and_then(|v| v.as_str().map(str::to_string))
         .unwrap_or_default()
+}
+
+/// The word for a kind of thing in the current language (object `things`).
+pub fn thing_word(kind: ThingKind) -> String {
+    #[derive(Deserialize)]
+    #[serde(transparent)]
+    struct Names(BTreeMap<ThingKind, String>);
+    static N: ByLang<Names> = ByLang::new();
+    let names = &object::<Names>(TextFile::Texts, "things", &N).0;
+    names.get(&kind).cloned().unwrap_or_default()
+}
+
+/// What the user calls a thing, else the word for it.
+pub fn thing_name(t: &Thing) -> String {
+    t.name.clone().unwrap_or_else(|| thing_word(t.kind))
+}
+
+/// Who has spoken of a thing: the user in their words.
+fn said(source: &sikkatu_model::Source) -> String {
+    match source {
+        sikkatu_model::Source::User { quote, .. } => texts().said.replace("{quote}", quote),
+        _ => texts().own_assumption.clone(),
+    }
 }
 
 /// What the weight of doors and windows is said of among the numbers of `lc-2`.
@@ -1727,6 +1809,17 @@ fn values(p: &Project, norms: &dyn NormPackage, snow: Option<&Fallen>) -> [Vec<L
             source,
         );
     }
+    for x in standing(p, &p.levels.iter().collect::<Vec<_>>()) {
+        let sides = [x.rect.x1 - x.rect.x0, x.rect.y1 - x.rect.y0];
+        let [a, b] = sides.map(|v| num2(v as f64 / 1000.0));
+        let text = t.thing.replace("{name}", &thing_name(x.thing));
+        let text = text.replace("{kg}", &num(x.kn * 1000.0 / G));
+        let text = text.replace("{w}", &a).replace("{d}", &b);
+        let kpa = x.kn / x.rect.area() as f64 * 1e6;
+        let of = vec![x.thing.id.to_string()];
+        let source = said(&x.thing.source);
+        add(1, LoadWhat::Thing, of, kpa, LoadPer::Plan, text, source);
+    }
     for r in &p.arch.roofs {
         let laid = w.roof(r.kind);
         let per = if r.kind == RoofKind::Flat {
@@ -1734,6 +1827,13 @@ fn values(p: &Project, norms: &dyn NormPackage, snow: Option<&Fallen>) -> [Vec<L
         } else {
             LoadPer::Slope
         };
+        for x in over_roofs(p) {
+            let Some(kpa) = over(&x, r) else { continue };
+            let text = t.thing_over.replace("{name}", &thing_word(x.kind));
+            let text = text.replace("{kg}", &num((kpa * 1000.0 / G).round()));
+            let of = vec![r.id.to_string()];
+            add(1, LoadWhat::Thing, of, kpa, per, text, said(x.source));
+        }
         let of = vec![r.id.to_string()];
         let (text, source) = (layers(laid), cited(&laid.source));
         add(2, LoadWhat::Roof, of, laid.kpa(), per, text, source);
@@ -1889,6 +1989,11 @@ fn cases_of(p: &Project, op: u64) -> Result<(Loads, LoadsReport), NoLoads> {
     if st.columns.is_empty() || (st.beams.is_empty() && st.slabs.is_empty()) {
         return Err(NoLoads::NoFrame);
     }
+    let lost = homeless(p);
+    if !lost.is_empty() {
+        let lost = lost.into_iter().map(|(t, why)| (t.id.to_string(), why));
+        return Err(NoLoads::NoPlace(lost.collect()));
+    }
     let snow = snow_of(p);
     let ground_kpa = snow.ground_kpa().ok_or(NoLoads::Snow)?;
     let mut b = Builder::new(p);
@@ -1897,6 +2002,7 @@ fn cases_of(p: &Project, op: u64) -> Result<(Loads, LoadsReport), NoLoads> {
     b.floors(norms);
     b.walls();
     b.stairs(norms);
+    b.things();
     b.soil();
     b.roofs(norms, fallen.as_ref().map(|f| f.planes.as_slice()));
     if !b.nothing.is_empty() {

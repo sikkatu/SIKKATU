@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2" xmlns:kml="http://www.opengis.net/kml/2.2" xmlns:atom="http://www.w3.org/2005/Atom">
+<Document>
+	<name>Untitled map</name>
+	<gx:CascadingStyle kml:id="__managed_style_1">
+		<Style>
+			<LineStyle>
+				<color>ff2dc0fb</color>
+				<width>4</width>
+			</LineStyle>
+			<PolyStyle>
+				<color>40ffffff</color>
+			</PolyStyle>
+		</Style>
+	</gx:CascadingStyle>
+	<Placemark id="04A1">
+		<name>The house stands here</name>
+		<LookAt>
+			<longitude>-46.6576661854639</longitude>
+			<latitude>-23.5875626236002</latitude>
+			<altitude>746.4</altitude>
+			<range>180</range>
+		</LookAt>
+		<styleUrl>#__managed_style_1</styleUrl>
+		<Point>
+			<coordinates>-46.6576661854639,-23.5875626236002,746.4</coordinates>
+		</Point>
+	</Placemark>
+	<Placemark id="04A2">
+		<name>Plot</name>
+		<styleUrl>#__managed_style_1</styleUrl>
+		<Polygon>
+			<outerBoundaryIs>
+				<LinearRing>
+					<coordinates>
+						-46.6576661854639,-23.5875626236002,746.4 -46.65748343691655,-23.58752728206966,746.4 -46.65751312942952,-23.58724402589429,746.4 -46.65771969056892,-23.58725032871489,746.4 -46.6576661854639,-23.5875626236002,746.4
+					</coordinates>
+				</LinearRing>
+			</outerBoundaryIs>
+		</Polygon>
+	</Placemark>
+</Document>
+</kml>

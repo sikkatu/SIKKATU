@@ -15,6 +15,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 use sikkatu_geom::{Poly, Pt};
 use sikkatu_model::lang::{num, object, ByLang, TextFile};
+use sikkatu_model::things::Nowhere;
 use sikkatu_model::{
     content_hash, site_loads_hash, Beam, BeamKind, BemId, BhId, ColId, Column, Fact, Footing,
     FootingKind, FoundationChoice, FoundationKind, FtgId, GrdId, GridDir, MatId, Material,
@@ -31,6 +32,7 @@ use crate::map::{Map, Seg};
 use crate::piles::{lengths, Driven};
 use crate::rules::{struct_rules, up};
 use crate::scheme::Scheme;
+use crate::things::homeless;
 
 /// Why there is no frame.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -50,6 +52,8 @@ pub enum Refused {
     CapsMeet(Vec<Node>),
     /// The piles of the columns at these nodes would stand too close under a raft.
     PilesMeet(Vec<Node>),
+    /// These things of the user have no place in the plan.
+    NoPlace(Vec<(String, Nowhere)>),
 }
 
 /// What the piles of the columns nearest to a borehole are.
@@ -408,6 +412,11 @@ pub fn derive(p: &Project, country: &Country, op: u64) -> Result<(Project, Repor
         .concrete(&r.concrete.class)
         .ok_or_else(|| Refused::NoClass(r.concrete.class.clone()))?;
     let m = Map::new(p).ok_or(Refused::NoPlan)?;
+    let lost = homeless(p);
+    if !lost.is_empty() {
+        let lost = lost.into_iter().map(|(t, why)| (t.id.to_string(), why));
+        return Err(Refused::NoPlace(lost.collect()));
+    }
     let mut s = Scheme::new(&m);
     let nodes = Nodes::of(p);
     let floor_z = m.levels[0].elevation_mm.0;

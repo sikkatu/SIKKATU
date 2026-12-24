@@ -31,7 +31,8 @@ pub fn text(root: &Path, name: &str) -> Result<String, String> {
     };
     let uuid = p.meta.uuid.as_str();
     let guid = |id: &str| sikkatu_ifc::guid(uuid, &[id]);
-    let file = sikkatu_struct::loads_file(&p, of, &guid).ok_or(format!("{name}: no loads"))?;
+    let file =
+        sikkatu_struct::loads_file(&p, of, &guid, None).ok_or(format!("{name}: no loads"))?;
     file.to_text().map_err(|e| format!("{name}: {e}"))
 }
 

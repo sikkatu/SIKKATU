@@ -55,7 +55,7 @@ pub const PROJECT_ENTRIES: [&str; 20] = [
 
 /// The arrays of the model whose items are elements (they have an id of their own), as
 /// JSON pointers into `project.json`; the same list `Project::element_count` counts.
-pub const ELEMENT_ARRAYS: [&str; 18] = [
+pub const ELEMENT_ARRAYS: [&str; 19] = [
     "/geology/boreholes",
     "/levels",
     "/grid",
@@ -74,6 +74,7 @@ pub const ELEMENT_ARRAYS: [&str; 18] = [
     "/struct/footings",
     "/struct/piles",
     "/loads/cases",
+    "/design_settings/things",
 ];
 
 fn internal(e: impl std::fmt::Display) -> CallError {
@@ -504,6 +505,7 @@ pub fn all() -> Vec<OpDef> {
     all.extend(crate::plan::ops());
     all.extend(crate::answer::ops());
     all.extend(crate::structure::ops());
+    all.extend(crate::things::ops());
     all.extend(crate::loads::ops());
     all.extend(crate::solve::ops());
     all.extend([
@@ -959,7 +961,8 @@ pub fn rules_error(op: &str, model: &Project, e: Option<Vec<Issue>>) -> CallErro
 /// `model.ifc`: the loads and their way to the ground for a program that draws them. With an
 /// analysis of the house as it stands (`solve.run`) so does `model.results.json` (PR 4.6):
 /// how it bends and sags and what its piles carry. An analysis of an older house, and one
-/// that cannot be believed, gives no file: `left_out` says why.
+/// that cannot be believed, gives no file: `left_out` says why. A house whose plot has a
+/// place on the map goes out as `model.kml` too (PR 4.8), to be seen where it will stand.
 fn export_all(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
     let a: ExportArgs = typed(args)?;
     let options = sikkatu_ifc::IfcOptions {
@@ -988,10 +991,16 @@ fn export_all(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, C
         phase: 2,
         bytes,
     }];
-    // The loads beside the model, for a program that draws them.
+    // The loads beside the model, for a program that draws them, with the piles by the
+    // analysis where it may go out.
     let uuid = model.meta.uuid.as_str();
     let name = |id: &str| sikkatu_ifc::guid(uuid, &[id]);
-    if let Some(loads) = sikkatu_struct::loads_file(model, of.clone(), &name) {
+    let released = crate::solve::released(model, ctx.root)?;
+    let run = match &released {
+        crate::solve::Released::Run(r) => Some(r.of()),
+        _ => None,
+    };
+    if let Some(loads) = sikkatu_struct::loads_file(model, of.clone(), &name, run.as_ref()) {
         counts["loads"] = json!({"loads": loads.loads.len(), "passes": loads.passes.len()});
         files.push(crate::release::ReleaseFile {
             path: MODEL_LOADS,
@@ -1003,28 +1012,37 @@ fn export_all(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, C
     let mut solver = Value::Null;
     let mut run_id = Value::Null;
     let mut analysis = None;
-    match crate::solve::released(model, ctx.root, of, &name)? {
+    match &released {
         crate::solve::Released::None => {}
         crate::solve::Released::LeftOut(issue) => left_out.push(json!({
             "path": MODEL_RESULTS,
             "code": issue.code,
             "message": issue.message,
         })),
-        crate::solve::Released::File(r) => {
+        crate::solve::Released::Run(r) => {
+            let file = sikkatu_struct::results_file(model, r.of(), of, &name)
+                .ok_or_else(|| internal("another norm package"))?;
             counts["results"] = json!({
-                "bars": r.file.bars.len(),
-                "slabs": r.file.slabs.len(),
-                "piles": r.file.piles.len(),
+                "bars": file.bars.len(),
+                "slabs": file.slabs.len(),
+                "piles": file.piles.len(),
             });
             files.push(crate::release::ReleaseFile {
                 path: MODEL_RESULTS,
                 phase: 4,
-                bytes: r.file.to_text().map_err(internal)?.into_bytes(),
+                bytes: file.to_text().map_err(internal)?.into_bytes(),
             });
-            run_id = r.file.run.into();
-            solver = r.solver;
-            analysis = Some(r.analysis);
+            run_id = file.run.into();
+            solver = r.solver.clone();
+            analysis = Some(&r.analysis);
         }
+    }
+    if let Some(bytes) = crate::earth::kml(model) {
+        files.push(crate::release::ReleaseFile {
+            path: crate::earth::MODEL_KML,
+            phase: 4,
+            bytes,
+        });
     }
     let staged = if ctx.touches_files() {
         Some(crate::release::stage(ctx.root, &files).map_err(internal)?)
@@ -1036,8 +1054,8 @@ fn export_all(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, C
     let beside = Beside {
         release: staged.as_deref(),
         cad: cad.as_deref(),
-        results: analysis.as_ref().map(|a| &a.results),
-        second: analysis.as_ref().and_then(|a| a.second.as_ref()),
+        results: analysis.map(|a| &a.results),
+        second: analysis.and_then(|a| a.second.as_ref()),
     };
     let report = match checked("export.all", model, None, beside, ctx) {
         Ok(r) => r,

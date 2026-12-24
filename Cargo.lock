@@ -3013,12 +3013,14 @@ dependencies = [
  "acadrust",
  "libm",
  "pdf_oxide",
+ "roxmltree",
  "schemars",
  "serde",
  "serde_json",
  "sikkatu-geom",
  "sikkatu-llm",
  "sikkatu-model",
+ "zip",
 ]
 
 [[package]]

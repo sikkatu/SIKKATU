@@ -122,23 +122,21 @@ fn skt_element_carries_the_ids_and_names_stay_russian() {
     );
 }
 
+/// What the schema and its rules have against a file.
+fn faults(m: &ifc::Model) -> Vec<String> {
+    use ifc::validate::Severity::{Error, EvaluationError};
+    let report = ifc::validate::validate(m, sikkatu_ifc::schema());
+    let all = report.findings().iter();
+    all.filter(|f| matches!(f.severity, Error | EvaluationError))
+        .map(|f| format!("{}: {}", f.rule, f.message))
+        .collect()
+}
+
 #[test]
 fn the_file_passes_the_schema_validation() {
     for name in SAMPLES {
-        let p = sample(name);
-        let m = build(&p, &IfcOptions::default()).unwrap();
-        let report = ifc::validate::validate(&m, sikkatu_ifc::schema());
-        let errors: Vec<String> = report
-            .findings()
-            .iter()
-            .filter(|f| {
-                matches!(
-                    f.severity,
-                    ifc::validate::Severity::Error | ifc::validate::Severity::EvaluationError
-                )
-            })
-            .map(|f| format!("{}: {}", f.rule, f.message))
-            .collect();
+        let m = build(&sample(name), &IfcOptions::default()).unwrap();
+        let errors = faults(&m);
         assert!(errors.is_empty(), "{name}:\n{}", errors.join("\n"));
     }
 }
@@ -182,18 +180,7 @@ fn a_generated_plan_carries_its_types_sizes_and_sloping_walls() {
         "walls under the slope"
     );
     let m = build(&p, &IfcOptions::default()).unwrap();
-    let report = ifc::validate::validate(&m, sikkatu_ifc::schema());
-    let errors: Vec<String> = report
-        .findings()
-        .iter()
-        .filter(|f| {
-            matches!(
-                f.severity,
-                ifc::validate::Severity::Error | ifc::validate::Severity::EvaluationError
-            )
-        })
-        .map(|f| format!("{}: {}", f.rule, f.message))
-        .collect();
+    let errors = faults(&m);
     assert!(errors.is_empty(), "{}", errors.join("\n"));
     let count = |class: &str| m.iter().filter(|(_, e)| &*e.type_name == class).count();
     // One type per opening type and way of opening, each tied to its doors or windows.
@@ -320,6 +307,7 @@ fn north_the_map_and_the_net_areas_are_in_the_file() {
             hemisphere: Hemisphere::S,
             east_mm: 344_210_000,
             north_mm: 6_301_455_000,
+            grid_angle_deg: Default::default(),
         },
         source(),
     ));
@@ -358,6 +346,40 @@ fn north_the_map_and_the_net_areas_are_in_the_file() {
         .collect();
     let want: Vec<f64> = p.arch.spaces.iter().map(|s| s.net_area_m2.0).collect();
     assert_eq!(areas, want);
+    // The latitude and the longitude of the origin by PROJ 9.8.1, in degrees, minutes, seconds
+    // and millionths, all of their sign.
+    let whole = |v: Option<&Value>| -> Vec<i64> {
+        let Some(Value::List(v)) = v else {
+            panic!("{v:?}")
+        };
+        let one = |x: &Value| match x {
+            Value::Integer(n) => *n,
+            other => panic!("{other:?}"),
+        };
+        v.iter().map(one).collect()
+    };
+    let site = one("IFCSITE");
+    assert_eq!(whole(site.attribute(9)), [-33, -24, -53, -840000]);
+    assert_eq!(whole(site.attribute(10)), [-70, -40, -31, -790000]);
+    // The axes of a plot from a map are turned (PR 4.8): the file puts a point of the
+    // project where the model has it on the grid.
+    let mut turned = p.clone();
+    let o = &mut turned.site.utm_origin.as_mut().unwrap().value;
+    o.grid_angle_deg = Deg(-17.25);
+    let o = o.clone();
+    let m = build(&turned, &IfcOptions::default()).unwrap();
+    assert_eq!(faults(&m), Vec::<String>::new());
+    let map = m
+        .iter()
+        .find(|(_, e)| &*e.type_name == "IFCMAPCONVERSION")
+        .unwrap()
+        .1;
+    let of = |i: usize| real(map.attribute(i));
+    let (x, y) = (12_000.0, 7_500.0);
+    let east = of(2) + of(7) * (x * of(5) - y * of(6));
+    let north = of(3) + of(7) * (x * of(6) + y * of(5));
+    let want = o.on_grid(sikkatu_model::Xy::new(12_000, 7_500));
+    assert!((east - want.0).abs() < 1e-6 && (north - want.1).abs() < 1e-6);
     // Nothing known, nothing said.
     p.site.north_angle_deg = None;
     p.site.utm_origin = None;
@@ -369,4 +391,49 @@ fn north_the_map_and_the_net_areas_are_in_the_file() {
         .find(|(_, e)| &*e.type_name == "IFCGEOMETRICREPRESENTATIONCONTEXT")
         .unwrap();
     assert!(!matches!(ctx.1.attribute(5), Some(Value::Ref(_))));
+}
+
+/// The heavy things of the user (PR 4.8) stand in the file as boxes of their size where the
+/// loads have them: a tank in a room upstairs, a piano downstairs. Panels over the roof have no
+/// body of their own.
+#[test]
+fn heavy_things_stand_where_they_load_the_house() {
+    use sikkatu_model::{Mm, Real, Source, SpcId, ThgId, Thing, ThingKind};
+    let mut p = sample("house-a");
+    let thing = |n: u64, kind, room: Option<u64>, size: [i64; 3]| Thing {
+        id: ThgId::new(n),
+        kind,
+        name: (n == 1).then(|| "the tank".to_string()),
+        mass_kg: room.map(|_| Real(1000.0)),
+        kg_m2: None,
+        size_mm: room.map(|_| size.map(Mm)),
+        on_roof: room.is_none(),
+        room: room.map(SpcId::new),
+        at: None,
+        source: Source::Assumption {
+            reason: "a test".into(),
+        },
+    };
+    p.design_settings.things = Some(vec![
+        thing(1, ThingKind::WaterTank, Some(9), [1100, 1100, 1400]),
+        thing(2, ThingKind::Piano, Some(1), [1530, 650, 1310]),
+        thing(3, ThingKind::SolarPanels, None, [0; 3]),
+    ]);
+    let m = build(&p, &IfcOptions::default()).unwrap();
+    let errors = faults(&m);
+    assert!(errors.is_empty(), "{}", errors.join("\n"));
+    let of = |class: &str| -> Vec<_> {
+        let all = m.iter().filter(|(_, e)| &*e.type_name == class);
+        all.map(|(_, e)| e.clone()).collect()
+    };
+    let (tanks, furniture) = (of("IFCTANK"), of("IFCFURNITURE"));
+    assert_eq!((tanks.len(), furniture.len()), (1, 1));
+    assert_eq!(tanks[0].text(2), Some("thg-1"));
+    assert_eq!(tanks[0].text(3), Some("the tank"));
+    assert_eq!(furniture[0].text(4), Some("PIANO"));
+    let bytes = export(&p, &IfcOptions::default()).unwrap();
+    assert_eq!(read_census(&bytes).unwrap(), expected(&p));
+    let text = String::from_utf8(bytes).unwrap();
+    // The middle of the bathroom upstairs, on its floor.
+    assert!(text.contains("(11100.,9400.,0.)"), "no such place");
 }

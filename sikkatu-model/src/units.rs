@@ -106,6 +106,13 @@ real_unit!(
     "Megapascals."
 );
 
+impl Deg {
+    /// Of a field that is left out of the file at zero.
+    pub fn is_zero(&self) -> bool {
+        self.0 == 0.0
+    }
+}
+
 /// A point in plan: `[x, y]` in millimetres from the project origin.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 pub struct Xy(pub Mm, pub Mm);

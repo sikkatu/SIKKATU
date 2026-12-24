@@ -31,7 +31,8 @@ sketch.remove	destructive	none	yes	3
 sketch.replace	destructive	none	yes	3
 sketch.render	additive	none	yes	3
 site.set	additive	none	yes	3
-site.import_geojson	additive	none	yes	4
+site.import	additive	none	yes	4
+site.corners	additive	none	yes	4
 geology.read	additive	required	yes	3
 geology.import	additive	none	yes	3
 plan.generate	additive	optional	yes	3
@@ -49,6 +50,7 @@ arch.remove_opening	destructive	none	yes	7
 arch.lock	additive	none	yes	7
 arch.unlock	destructive	none	no	7
 struct.derive	additive/destructive	none	yes	4
+loads.extra	additive/destructive	none	yes	4
 loads.build	additive	none	yes	4
 solve.run	additive	none	yes	4
 design.run	additive	none	yes	5

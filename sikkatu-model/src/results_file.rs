@@ -144,6 +144,10 @@ pub struct CheckOf {
     /// Of a sag: between the supports, or twice the length of a free end.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub span_mm: Option<Real>,
+    /// The combination `value` is under, by its place in `combinations`; none for a pile, which
+    /// is held against all the loads together without factors (PR 4.8).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub combination: Option<u32>,
 }
 
 /// The forces of a bar.

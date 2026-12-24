@@ -4,14 +4,15 @@
 //!
 //! The answer names each case with its total, the mass of the house and what it would be
 //! with other walls, the column the most comes to and the pile nearest to what it may carry,
-//! what each column brings to
-//! the foundation (whoever drills or drives the piles asks for it), the concrete of the
-//! frame, what stands on the ground beside the foundation, the snow the roofs were loaded
-//! with and what the walls are built of: a note where nobody has said it.
+//! what each column brings to the foundation (whoever drills or drives the piles asks for
+//! it), the concrete of the frame, what stands on the ground beside the foundation, the snow
+//! the roofs were loaded with, what the walls are built of and the heavy things of the user
+//! (PR 4.8): a note where nobody has said it.
 //!
-//! No frame, snow nobody has spoken of where it may fall, and a part of the house with
-//! nothing under it are `op-failed`. A frame made before the plan changed stops the call
-//! at the gate (`stale-struct`). Additive: called again it replaces the loads alone.
+//! No frame, snow nobody has spoken of where it may fall, a heavy thing without a place and
+//! a part of the house with nothing under it are `op-failed`. A frame made before the plan
+//! changed stops the call at the gate (`stale-struct`). Additive: called again it replaces
+//! the loads alone.
 
 use serde_json::{json, Value};
 use sikkatu_model::{Code, Issue, Project};
@@ -23,12 +24,14 @@ use crate::journal::Effect;
 use crate::ops::{op_failed, NoArgs};
 use crate::registry::{parse_args, schema_of, EffectRule, Kind, LlmUse, OpCtx, OpDef};
 use crate::structure::{snow_answer, walls_answer};
+use crate::things::{no_place, things_answer};
 
 const OP: &str = "loads.build";
 
 /// Why there are no loads, as the answer of the operation.
-fn refused(e: NoLoads) -> CallError {
+fn refused(model: &Project, e: NoLoads) -> CallError {
     match e {
+        NoLoads::NoPlace(lost) => no_place(OP, model, &lost),
         NoLoads::NoFrame => op_failed(OP, "loads-no-frame", &[]),
         NoLoads::Snow => {
             let detail = [("detail", reason_text("loads-snow-unsaid"))];
@@ -46,7 +49,7 @@ fn refused(e: NoLoads) -> CallError {
 
 /// `loads.build`.
 fn loads_build(model: &mut Project, _: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
-    let (loads, report) = build_loads(model, ctx.seq).map_err(refused)?;
+    let (loads, report) = build_loads(model, ctx.seq).map_err(|e| refused(model, e))?;
     let specs: Vec<CaseSpec> = loads.cases.iter().map(CaseSpec::from).collect();
     let norms = sikkatu_norms::package(model.meta.norm_package.as_str());
     let cases: Vec<Value> = loads
@@ -79,6 +82,7 @@ fn loads_build(model: &mut Project, _: &Value, ctx: &OpCtx) -> Result<Value, Cal
         "combinations": norms.map_or(0, |n| n.combinations(&specs).len()),
         "walls": walls_answer(model),
         "snow": snow_answer(model),
+        "things": things_answer(model),
     });
     let next = model.meta.next_id.entry("lc".to_string()).or_insert(1);
     *next = (*next).max(loads.cases.len() as u64 + 1);

@@ -175,7 +175,7 @@ pub(crate) fn load(
 }
 
 /// The name a fact gives the file: the path, or the blob.
-fn file_name(file: Option<&str>, blob: Option<&Sha256Hex>) -> String {
+pub(crate) fn file_name(file: Option<&str>, blob: Option<&Sha256Hex>) -> String {
     match (file, blob) {
         (Some(f), _) => f.to_string(),
         (None, Some(sha)) => format!("inputs/blobs/{}", sha.as_str()),
@@ -579,7 +579,7 @@ fn sketch_replace(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Valu
     Ok(value)
 }
 
-fn write_file(root: &Path, rel: &str, bytes: &[u8]) -> Result<(), CallError> {
+pub(crate) fn write_file(root: &Path, rel: &str, bytes: &[u8]) -> Result<(), CallError> {
     let path = root.join(rel);
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir).map_err(internal)?;

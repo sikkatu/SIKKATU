@@ -1,0 +1,35 @@
+{
+ "note": "UTM metres by PROJ 9.8.1 (pyproj 3.8.0), area by GEOS (shapely 2.2.0): corners counter-clockwise without the point on a straight side",
+ "zone": "47N",
+ "corners_en_m": [
+  [
+   666681.576,
+   1518428.325
+  ],
+  [
+   666696.815,
+   1518457.098
+  ],
+  [
+   666697.399,
+   1518475.765
+  ],
+  [
+   666671.522,
+   1518486.973
+  ],
+  [
+   666658.296,
+   1518437.668
+  ]
+ ],
+ "area_m2": 1471.98,
+ "sides_m": [
+  32.56,
+  18.677,
+  28.2,
+  51.048,
+  25.086
+ ],
+ "true_north_from_grid_deg": 0.366
+}

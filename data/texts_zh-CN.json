@@ -366,7 +366,7 @@
         "节点、承台和楼板的三维验算",
         "风和地震：荷载中目前还没有这些工况",
         "按 SP 20 附录 B 各图式的积雪堆积：在较高部分墙边的积雪取值已偏安全",
-        "模型中没有的重物：水箱、太阳能板、泳池或保险柜"
+        "客户的重物：重量按占地面积均匀计算，未检查支脚处的集中压力"
       ],
       "mep": [
         "送风系统的风管和空气处理机组",
@@ -379,6 +379,7 @@
     "packages": {
       "sp-ru": []
     },
+    "unsaid": {"things": ["重物：还没有人说明房子里是否会有水箱、按摩浴缸、三角钢琴、保险柜或炉灶"]},
     "skipped": {
       "no-cad-view": [
         "IFC 的几何未经 SikkatuCAD 内核检查"
@@ -437,10 +438,16 @@
     "snow_region": "地面积雪，雪压分区 {region}",
     "snow_wall": "高低屋面墙边的积雪，偏安全取值",
     "snow_uneven": "双坡屋面的不均匀积雪，偏安全取值",
+    "thing": "{name}：{kg} 千克，占地 {w} × {d} 米",
+    "thing_over": "{name}：屋面每平方米 {kg} 千克",
+    "said": "客户原话：“{quote}”",
     "own_data": "项目数据",
     "own_assumption": "Sikkatu 的假设，由工程师核对"
   },
-  "load_names": {"frame": "框架和基础", "floor": "楼面", "ceiling": "吊顶", "wall": "墙体和门窗", "stair": "楼梯", "soil": "承台上的土", "roof": "屋面", "people": "人和家具", "repair": "屋面检修", "snow": "积雪"},
+  "load_names": {"frame": "框架和基础", "floor": "楼面", "ceiling": "吊顶", "wall": "墙体和门窗", "stair": "楼梯", "soil": "承台上的土", "roof": "屋面", "people": "人和家具", "repair": "屋面检修", "snow": "积雪", "thing": "您的重物"},
+  "plot": {"area": "{v} 亩"},
+  "earth": {"plot": "地块", "walls": "墙体", "openings": "门窗", "roof": "屋面"},
+  "things": {"water_tank": "水箱", "hot_tub": "按摩浴缸", "pool": "泳池", "aquarium": "鱼缸", "piano": "立式钢琴", "grand_piano": "三角钢琴", "billiard_table": "台球桌", "safe": "保险柜", "stove": "带烟囱的砖砌炉灶", "solar_panels": "太阳能板", "green_roof": "种植屋面", "other": "重物"},
   "combination_names": {"strength": "承载力：{what}", "strength_long": "承载力（长期荷载）：{what}", "sag": "挠度：{what}", "sag_long": "挠度（长期荷载）：{what}", "house": "房屋自重", "part": "{case}（{pct}%）"},
   "results_file": {
     "names": {"pile": "桩荷载", "sag": "挠度", "moment": "弯矩", "shear": "剪力", "axial": "轴力", "twist": "扭矩", "moment_x": "X 向弯矩", "moment_y": "Y 向弯矩", "moment_xy": "板的扭矩"},

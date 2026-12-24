@@ -17,6 +17,7 @@ use ifc::occurrence::table::{self, Occurrence};
 use ifc::occurrence::{create, OccurrenceDraft};
 use ifc::schema::Schema;
 use ifc::{Codec, EntityBuilder, EntityId, Model, StepCodec, Transaction, Value};
+use sikkatu_model::things::Placed;
 use sikkatu_model::{
     catalog, Column, Footing, FootingKind, GrdId, Hemisphere, Jamb, Level, LvlId, MatId, Node,
     Opening, OpeningKind, OpeningType, Operation, Origin, Pile, Project, Roof, SecId, Slab, Space,
@@ -108,6 +109,18 @@ fn typed(type_name: &str, value: Value) -> Value {
 }
 fn mm(v: i64) -> f64 {
     v as f64
+}
+/// An angle as `IfcCompoundPlaneAngleMeasure`: degrees, minutes, seconds and millionths of
+/// a second, all of its sign; to a hundredth of a second, 30 cm on the ground.
+fn compound(deg: f64) -> Value {
+    let all = (deg * 360_000.0).round() as i64;
+    let parts = [
+        all / 360_000,
+        all / 6000 % 60,
+        all / 100 % 60,
+        all % 100 * 10_000,
+    ];
+    Value::List(parts.iter().map(|&v| Value::Integer(v)).collect())
 }
 fn xy(p: &Xy) -> [f64; 2] {
     [mm(p.0 .0), mm(p.1 .0)]
@@ -242,6 +255,16 @@ impl<'p> Writer<'p> {
         if let Some(s) = shape {
             draft = draft.representation(s);
         }
+        self.occurrence(kind, guid, predefined, draft)
+    }
+
+    fn occurrence(
+        &mut self,
+        kind: Occurrence,
+        guid: &str,
+        predefined: &str,
+        draft: OccurrenceDraft,
+    ) -> EntityId {
         let mut tx = Transaction::new(&self.m);
         let id = match create(&mut tx, &self.m, kind, guid, Some(predefined), None, draft) {
             Ok(id) => id,
@@ -657,7 +680,7 @@ impl<'p> Writer<'p> {
     }
 
     /// The place of the project on the map, when the plot has one (`site.utm_origin`):
-    /// the origin in metres of its zone of UTM, the axes of the project along the grid
+    /// the origin in metres of its zone of UTM, the X axis of the project on the grid
     /// (`geology.import` places boreholes by the same rule), millimetres to metres. The
     /// heights of the project are from its own 0.000: no height system is named.
     fn map_conversion(&mut self, model_ctx: EntityId) {
@@ -665,6 +688,8 @@ impl<'p> Writer<'p> {
             return;
         };
         let south = o.hemisphere == Hemisphere::S;
+        // The north of the grid in the project: the X axis lies as far on its other side.
+        let (north_x, north_y) = sikkatu_geom::from_north(o.grid_angle_deg.0);
         let zone = format!("{}{}", o.zone, if south { "S" } else { "N" });
         let metre = self.ent(
             "IfcSIUnit",
@@ -692,8 +717,8 @@ impl<'p> Writer<'p> {
                 ("Eastings", f(o.east_mm as f64 / 1000.0)),
                 ("Northings", f(o.north_mm as f64 / 1000.0)),
                 ("OrthogonalHeight", f(0.0)),
-                ("XAxisAbscissa", f(1.0)),
-                ("XAxisOrdinate", f(0.0)),
+                ("XAxisAbscissa", f(north_y)),
+                ("XAxisOrdinate", f(north_x)),
                 ("Scale", f(0.001)),
             ],
         );
@@ -770,15 +795,21 @@ impl<'p> Writer<'p> {
             ],
         );
         let site_pl = self.place(None, [0.0; 3], None, None);
-        let site = self.ent(
-            "IfcSite",
-            vec![
-                ("GlobalId", t(&self.gid(&["site"]))),
-                ("Name", t(p.meta.title.as_str())),
-                ("ObjectPlacement", r(site_pl)),
-                ("CompositionType", en("ELEMENT")),
-            ],
-        );
+        let mut site = vec![
+            ("GlobalId", t(&self.gid(&["site"]))),
+            ("Name", t(p.meta.title.as_str())),
+            ("ObjectPlacement", r(site_pl)),
+            ("CompositionType", en("ELEMENT")),
+        ];
+        // Latitude and longitude, for programs that draw the sun and read no map (PR 4.8).
+        if let Some(o) = p.site.utm_origin.as_ref().map(|o| &o.value) {
+            let (e, n) = (o.east_mm as f64 / 1000.0, o.north_mm as f64 / 1000.0);
+            let south = o.hemisphere == Hemisphere::S;
+            let (lat, lon) = sikkatu_geom::utm::inverse(o.zone, south, e, n);
+            site.push(("RefLatitude", compound(lat)));
+            site.push(("RefLongitude", compound(lon)));
+        }
+        let site = self.ent("IfcSite", site);
         let bld_pl = self.place(Some(site_pl), [0.0; 3], None, None);
         let building = self.ent(
             "IfcBuilding",
@@ -845,6 +876,9 @@ impl<'p> Writer<'p> {
         }
         for x in by_number(&p.structure.piles, |x| x.id.as_str()) {
             self.pile(x);
+        }
+        for x in map::placed(p) {
+            self.thing(&x);
         }
         self.relationships();
     }
@@ -1547,6 +1581,42 @@ impl<'p> Writer<'p> {
             CommonSet::new("Pset_PileCommon", vec![("LoadBearing", Prop::Bool(true))]),
             e,
         );
+        self.contain(&storey, e);
+    }
+
+    /// A heavy thing of the user (PR 4.8): the box of its sides and its height where it
+    /// stands, called as the user calls it.
+    fn thing(&mut self, x: &Placed) {
+        let storey = self.storey_at(x.z[0].0);
+        let Some((pl, elevation)) = self.storey(&storey) else {
+            return;
+        };
+        let ([ax, ay], [bx, by]) = (xy(&x.rect.min), xy(&x.rect.max));
+        let at = [(ax + bx) / 2.0, (ay + by) / 2.0, mm(x.z[0].0 - elevation)];
+        let place = self.place(Some(pl), at, None, None);
+        let id = x.thing.id.as_str();
+        let profile = self.rect(0.0, 0.0, bx - ax, by - ay, None);
+        let solid = self.extrude(profile, mm(x.z[1].0 - x.z[0].0), None);
+        let body = self.body(&[solid]);
+        let (class, predefined, word) = map::thing_class(x.thing.kind);
+        let kind = match class {
+            map::IFCTANK => table::IFCTANK,
+            map::IFCSANITARYTERMINAL => table::IFCSANITARYTERMINAL,
+            map::IFCFURNITURE => table::IFCFURNITURE,
+            _ => table::IFCBUILDINGELEMENTPROXY,
+        };
+        let mut draft = OccurrenceDraft::new()
+            .name(id)
+            .placement(place)
+            .representation(body);
+        if let Some(w) = word {
+            draft = draft.object_type(w);
+        }
+        if let Some(name) = &x.thing.name {
+            draft = draft.description(name);
+        }
+        let e = self.occurrence(kind, &self.gid(&[id]), predefined, draft);
+        self.skt_element(id, None, e);
         self.contain(&storey, e);
     }
 

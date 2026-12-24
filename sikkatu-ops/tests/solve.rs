@@ -8,6 +8,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde_json::{json, Value};
+use sikkatu_model::loads_file::LoadsFile;
 use sikkatu_model::results::{Forces, Results, Second, Why};
 use sikkatu_model::results_file::ResultsFile;
 use sikkatu_model::{from_json_str, sha256_hex, Project, Timestamp, Uuid};
@@ -59,10 +60,14 @@ fn codes(issues: &Value) -> Vec<&str> {
     all.filter_map(|i| i["code"].as_str()).collect()
 }
 
-/// The files of a release.
+/// The files of a release, but for the house on the map (PR 4.8), which has nothing of the
+/// analysis.
 fn released(manifest: &Value) -> Vec<&str> {
     let files = manifest["files"].as_array().unwrap().iter();
-    files.map(|f| f["path"].as_str().unwrap()).collect()
+    files
+        .map(|f| f["path"].as_str().unwrap())
+        .filter(|f| *f != "model.kml")
+        .collect()
 }
 
 /// The results file of the release of a project.
@@ -272,6 +277,14 @@ fn the_results_for_a_program_that_draws() {
             assert!(census.guids.contains(g), "{name}: {g} is not in model.ifc");
         }
         assert!(f.summary.len() >= 6 && f.summary.iter().all(|s| !s.bad));
+        // The piles of the loads are of the same run.
+        let text = fs::read_to_string(root.join("out/model.loads.json")).unwrap();
+        let loads: LoadsFile = serde_json::from_str(&text).unwrap();
+        assert_eq!(loads.run.as_ref(), Some(&f.run), "{name}");
+        for q in &f.piles {
+            let up: Vec<_> = q.kn.iter().map(|v| v[2]).collect();
+            assert_eq!(loads.elements[&q.on].kn, up, "{name}");
+        }
     }
 }
 

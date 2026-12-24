@@ -609,9 +609,40 @@ fn check_loads(p: &Project, out: &mut Vec<Issue>) {
     }
 }
 
+/// The heavy things of the user: one that stands somewhere has its mass and its size, one
+/// that lies over a whole roof has neither and no place.
+fn check_things(p: &Project, out: &mut Vec<Issue>) {
+    let mut had = BTreeSet::new();
+    for (i, t) in p.design_settings.things().iter().enumerate() {
+        let id = [t.id.as_str()];
+        let at = format!("/design_settings/things/{i}");
+        if !had.insert(t.id.as_str()) {
+            out.push(schema(&id, &at, "two things have one id"));
+        }
+        if p.meta.next_id.get("thg").copied().unwrap_or(0) <= t.id.number() {
+            let why = "next_id is not above the number of a thing";
+            out.push(schema(&id, "/meta/next_id/thg", why));
+        }
+        let positive = |v: Option<crate::Real>| v.is_some_and(|v| v.0 > 0.0);
+        let sized = t.size_mm.is_some_and(|s| s.iter().all(|v| v.0 > 0));
+        let right = if t.kind.over_roof() {
+            let alone = t.mass_kg.is_none() && t.size_mm.is_none() && t.at.is_none();
+            let weighs = t.kg_m2.is_none() || positive(t.kg_m2);
+            weighs && alone && t.on_roof && t.room.is_none()
+        } else {
+            positive(t.mass_kg) && t.kg_m2.is_none() && sized
+        };
+        if !right {
+            let why = "a thing has mass_kg and size_mm, one over a whole roof neither";
+            out.push(schema(&id, &at, why));
+        }
+    }
+}
+
 fn check_ranges(p: &Project, out: &mut Vec<Issue>) {
     check_brief_ranges(&p.brief, out);
     check_loads(p, out);
+    check_things(p, out);
     for (i, t) in p.lib.opening_types.iter().enumerate() {
         if t.kind == crate::model::OpeningKind::Door
             && t.operation == Some(crate::model::Operation::Fixed)
@@ -637,6 +668,13 @@ fn check_ranges(p: &Project, out: &mut Vec<Issue>) {
                 &[],
                 "/site/utm_origin/value",
                 "UTM easting and northing are 0 to 1e10 mm",
+            ));
+        }
+        if !(-180.0..=180.0).contains(&u.grid_angle_deg.0) {
+            out.push(schema(
+                &[],
+                "/site/utm_origin/value/grid_angle_deg",
+                "the grid is turned by half a turn at most",
             ));
         }
     }

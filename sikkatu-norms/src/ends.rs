@@ -6,7 +6,7 @@
 //! lie on some slabs and not on others, the most and the least any such choice gives.
 
 use sikkatu_model::results::{End, Row};
-use sikkatu_model::{LoadCase, LoadNature};
+use sikkatu_model::{CmbId, LoadCase, LoadNature};
 
 use crate::{CaseSpec, Duration, LimitState, NormPackage};
 
@@ -21,8 +21,10 @@ pub struct Ends {
     /// The combinations for strength, and those of what acts long for sags.
     pub strength: Vec<Factors>,
     pub long: Vec<Factors>,
-    /// The places of the first among all the combinations of the package.
+    /// The places of both among all the combinations of the package, and their ids there.
     strength_at: Vec<usize>,
+    long_at: Vec<usize>,
+    pub ids: Vec<CmbId>,
 }
 
 impl Ends {
@@ -40,28 +42,31 @@ impl Ends {
             .collect();
         let specs: Vec<CaseSpec> = cases.iter().map(CaseSpec::from).collect();
         let all = norms.combinations(&specs);
-        let factors = |state: LimitState, long: bool| -> Vec<Factors> {
+        let factors = |state: LimitState, long: bool| -> (Vec<usize>, Vec<Factors>) {
             let wanted = all
                 .iter()
-                .filter(|c| c.state == state && (!long || c.duration == Duration::Long));
+                .enumerate()
+                .filter(|(_, c)| c.state == state && (!long || c.duration == Duration::Long));
             wanted
-                .map(|c| {
+                .map(|(i, c)| {
                     let of = |id| c.terms.iter().find(|t| &t.0 == id).map_or(0.0, |t| t.1);
-                    cases.iter().map(|q| of(&q.id)).collect()
+                    (i, cases.iter().map(|q| of(&q.id)).collect::<Factors>())
                 })
-                .collect()
+                .unzip()
         };
+        let (strength_at, strength) = factors(LimitState::Uls, false);
+        let (long_at, long) = factors(LimitState::Sls, true);
         Some(Ends {
             of: of?,
             permanent: cases
                 .iter()
                 .map(|c| c.nature == LoadNature::Permanent)
                 .collect(),
-            strength: factors(LimitState::Uls, false),
-            long: factors(LimitState::Sls, true),
-            strength_at: (0..all.len())
-                .filter(|i| all[*i].state == LimitState::Uls)
-                .collect(),
+            strength,
+            long,
+            strength_at,
+            long_at,
+            ids: all.into_iter().map(|c| c.id).collect(),
         })
     }
 
@@ -81,8 +86,17 @@ impl Ends {
     /// The most and the least under the combinations for strength, each with the combination
     /// that makes it, by its place among all of the package.
     pub fn worst(&self, rows: &[f64]) -> [(f64, usize); 2] {
+        self.worst_of(&self.strength, &self.strength_at, rows)
+    }
+
+    /// The most under what acts long, with its combination.
+    pub fn worst_long(&self, rows: &[f64]) -> (f64, usize) {
+        self.worst_of(&self.long, &self.long_at, rows)[0]
+    }
+
+    fn worst_of(&self, of: &[Factors], at: &[usize], rows: &[f64]) -> [(f64, usize); 2] {
         let mut out = [(f64::NEG_INFINITY, 0), (f64::INFINITY, 0)];
-        for (factors, at) in self.strength.iter().zip(&self.strength_at) {
+        for (factors, at) in of.iter().zip(at) {
             let (most, least) = self.under(std::slice::from_ref(factors), rows);
             if most > out[0].0 {
                 out[0] = (most, *at);
@@ -173,6 +187,17 @@ mod tests {
         assert!([above, below]
             .iter()
             .all(|i| all[*i].state == LimitState::Uls));
+        // What acts long: 0.35 of the people, half of the snow, 0.95 of the second.
+        let (most, at) = ends.worst_long(&here);
+        assert!((most - (10.0 + 1.4 + 0.95)).abs() < 1e-12, "{most}");
+        assert_eq!((most, all[at].state), (12.35, LimitState::Sls));
+        assert_eq!(
+            (all[at].duration, &ends.ids[at]),
+            (Duration::Long, &all[at].id)
+        );
+        assert_eq!(most, ends.under(&ends.long, &here).0);
+        // With little of the people the snow comes first.
+        assert_ne!(ends.worst_long(&[10.0, 0.4, 0.0, 2.0]).1, at);
         assert_eq!(ends.whole(&here), [10.0, 1.0, 2.0]);
         assert_eq!(ends.plain(&here), (16.0, 7.0));
         // Rows of other cases are no rows of these.

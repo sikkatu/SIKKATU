@@ -311,6 +311,10 @@ pub fn apply(p: &mut Project, f: &BriefFacts, op: u64, lang: Lang) -> Result<App
         if crate::program::says_larger(text) {
             continue;
         }
+        // A tank or a piano is no wish of the plan: `loads.extra` writes it down (PR 4.8).
+        if crate::fallback::only_heavy_things(quote) {
+            continue;
+        }
         if !text.is_empty() && !b.notes.iter().any(|x| x.value == text) {
             b.notes
                 .push(Fact::new(text.to_string(), user(op, &s.source.quote)));
@@ -319,7 +323,16 @@ pub fn apply(p: &mut Project, f: &BriefFacts, op: u64, lang: Lang) -> Result<App
     if let Some(s) = plot {
         let (w, d) = (mm(s.value.width_m), mm(s.value.depth_m));
         let contour = vec![Xy::new(0, 0), Xy::new(w, 0), Xy::new(w, d), Xy::new(0, d)];
-        p.site.boundary = Some(Fact::new(contour, user(op, &s.source.quote)));
+        // "25 by 40" of a plot whose contour is known says the same thing less exactly: the
+        // contour stays (PR 4.8). `site.set` replaces it.
+        if crate::plot::known_better(&p.site, &contour) {
+            out.not_placed
+                .push(format!("plot: \u{00ab}{}\u{00bb}", s.source.quote));
+        } else {
+            let was = p.site.boundary.as_ref().map(|b| b.value.clone());
+            p.site.boundary = Some(Fact::new(contour, user(op, &s.source.quote)));
+            crate::plot::keep_place(p, was.as_deref());
+        }
     }
     if let Some(s) = setback {
         match p.site.boundary.as_ref().map(|b| b.value.len()) {

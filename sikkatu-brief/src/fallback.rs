@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
 use serde::Deserialize;
-use sikkatu_model::{AdjacencyRule, FootprintShape, RoofWishKind, RoomKind, Side};
+use sikkatu_model::{AdjacencyRule, FootprintShape, RoofWishKind, RoomKind, Side, ThingKind};
 
 use crate::data::{fold, room_of_word};
 use crate::facts::{
@@ -65,6 +65,9 @@ struct Words {
     kind_names: BTreeMap<String, Vec<String>>,
     bedroom_words: Vec<String>,
     room_phrases: Vec<RoomPhrase>,
+    /// The heavy things of a client, and the words that put one into a room (PR 4.8).
+    things: Vec<ThingPhrase>,
+    place_words: Vec<String>,
     contrast: Contrast,
     same_names: Vec<SameName>,
     living_words: Vec<String>,
@@ -111,6 +114,14 @@ struct Unit {
 struct RoomPhrase {
     words: String,
     kind: RoomKind,
+}
+
+/// The words of a heavy thing (PR 4.8): a phrase of `phrase_at`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ThingPhrase {
+    words: String,
+    kind: ThingKind,
 }
 
 /// Words that set two rooms apart (PR 3.12): "the other room" and "one of the rooms".
@@ -491,6 +502,8 @@ fn lexicon() -> &'static [String] {
                 .iter()
                 .flat_map(|p| p.words.split_whitespace().map(str::to_string)),
         );
+        all.extend(ws.things.iter().map(|p| p.words.clone()));
+        all.extend(ws.place_words.iter().cloned());
         all.extend(
             crate::program::house_program()
                 .named
@@ -929,6 +942,18 @@ impl Reader<'_> {
 
 /// The statements of `text` that the vocabulary reads.
 pub fn parse_fallback(text: &str) -> BriefFacts {
+    parse_fallback_for(text, &[])
+}
+
+/// The kinds of the rooms a brief has.
+pub fn kinds_of(p: &sikkatu_model::Project) -> Vec<RoomKind> {
+    p.brief.program.iter().map(|r| r.kind).collect()
+}
+
+/// [`parse_fallback`] of words said to a brief that has rooms of the kinds `known`: a room
+/// that is only the place of a heavy thing ("a tank in the bathroom upstairs") is the one
+/// the brief has, and a new one when it has none (PR 4.8).
+pub fn parse_fallback_for(text: &str, known: &[RoomKind]) -> BriefFacts {
     let ws = words();
     let mut t = tokens(text);
     // Numbers written with commas of thousands are one number ("5,000,000"); one group
@@ -1253,7 +1278,7 @@ pub fn parse_fallback(text: &str) -> BriefFacts {
     }
 
     refusals(&mut r, &mut f);
-    rooms(&mut r, &mut f);
+    rooms(&mut r, &mut f, known);
 
     // The area of the house: an area left over after the rooms, with a word of the
     // house before it in the sentence. The first noun of the sentence says whose area it
@@ -1423,6 +1448,8 @@ pub fn unread(text: &str, f: &BriefFacts) -> Vec<String> {
     parts
         .into_iter()
         .filter(|&(a, b)| !spans.iter().any(|s| s.start < b && a < s.end))
+        // Heavy things have a list of their own ([`heavy_things`], PR 4.8).
+        .filter(|&(a, b)| heavy_things(&text[a..b]).is_empty())
         // A storey said before its rooms in a part of its own ("Floor 1: the living
         // room") is read when a room took a storey (PR 3.17).
         .filter(|&(a, b)| !(placed && storey_part(a, b)))
@@ -1494,7 +1521,7 @@ pub fn missed_by_model(
     text: &str,
     op: u64,
 ) -> Vec<Missed> {
-    let mut fb = parse_fallback(text);
+    let mut fb = parse_fallback_for(text, &kinds_of(after));
     crate::limits::take_within_limits(&mut fb);
     let mut probe = before.clone();
     let lang = sikkatu_model::lang::current();
@@ -1666,6 +1693,67 @@ fn phrase_at(r: &Reader, start: usize, at: usize, phrase: &str) -> Option<usize>
         k += 1;
     }
     Some(k - 1)
+}
+
+/// A heavy thing whose words begin at word `i`, and their last word: the longest phrase.
+fn thing_at(r: &Reader, i: usize) -> Option<(ThingKind, usize)> {
+    let all = words().things.iter();
+    let found = all.filter_map(|p| Some((p.kind, phrase_at(r, i, i, &p.words)?)));
+    found.max_by_key(|x| x.1)
+}
+
+/// The things named in the part of word `i`.
+fn things_beside(r: &Reader, i: usize) -> bool {
+    (0..r.t.len()).any(|k| r.same_part(k, i) && thing_at(r, k).is_some())
+}
+
+/// A heavy thing the client speaks of (PR 4.8): `loads.extra` writes it down.
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+pub struct HeavyThing {
+    pub kind: ThingKind,
+    /// The part of the sentence that names it, in the words of the client.
+    pub quote: String,
+}
+
+/// The heavy things the words of a client name and do not refuse.
+pub fn heavy_things(text: &str) -> Vec<HeavyThing> {
+    let t = tokens(text);
+    let r = Reader {
+        text,
+        used: vec![false; t.len()],
+        t,
+    };
+    let mut out: Vec<HeavyThing> = Vec::new();
+    let mut from = 0;
+    for i in 0..r.t.len() {
+        if i < from {
+            continue;
+        }
+        let Some((kind, end)) = thing_at(&r, i) else {
+            continue;
+        };
+        from = end + 1;
+        if refusal_around(&r, i).is_some() || refusal_around(&r, end).is_some() {
+            continue;
+        }
+        let part: Vec<usize> = (0..r.t.len()).filter(|&k| r.same_part(k, i)).collect();
+        let quote = r.quote(part[0], part[part.len() - 1]);
+        if !out.iter().any(|x| x.kind == kind && x.quote == quote) {
+            out.push(HeavyThing { kind, quote });
+        }
+    }
+    out
+}
+
+/// Whether every part of `text` names a heavy thing: then the words are no wish of the brief.
+pub fn only_heavy_things(text: &str) -> bool {
+    let t = tokens(text);
+    let r = Reader {
+        text,
+        used: vec![false; t.len()],
+        t,
+    };
+    !r.t.is_empty() && (0..r.t.len()).all(|i| things_beside(&r, i))
 }
 
 /// The words of a refusal around word `i` in its part, with the word: a phrase of
@@ -1843,7 +1931,7 @@ fn storeys_of_words(r: &Reader) -> (Vec<Option<u8>>, Vec<bool>) {
 /// The groups of rooms: a room word with its number, area and storey. A room word
 /// without a number is a new group only the first time its kind is named; after a word
 /// of together or apart, or after "with", it names a room, it does not add one.
-fn rooms(r: &mut Reader, f: &mut BriefFacts) {
+fn rooms(r: &mut Reader, f: &mut BriefFacts, known: &[RoomKind]) {
     let ws = words();
     let n = r.t.len();
     let (floor, in_phrase) = storeys_of_words(r);
@@ -1890,6 +1978,14 @@ fn rooms(r: &mut Reader, f: &mut BriefFacts) {
         let after_house = i >= 2 && r.same_part(i - 2, i) && exact(&ws.house_words, r.w(i - 2));
         let with = prev.as_deref().is_some_and(|p| prepositions.contains(&p));
         if after_link || (with && !after_house) {
+            continue;
+        }
+        // "A tank in the bathroom upstairs": the room is the place of a heavy thing, and the
+        // brief has one (PR 4.8).
+        let placed = (i0.saturating_sub(4)..i0)
+            .filter(|&k| r.same_part(k, i))
+            .any(|k| exact(&ws.place_words, r.w(k)));
+        if placed && known.contains(&kind) && things_beside(r, i) {
             continue;
         }
         // The number before the word (one word may stand between), or right after it; a
@@ -2122,7 +2218,16 @@ mod phrases {
                 serde_json::to_value(sides).expect("sides serialize")
             }
             "notes" => json!(f.notes.iter().map(|s| s.value.clone()).collect::<Vec<_>>()),
+            // The same words said to a brief that has rooms of these kinds.
+            "rooms_again" => {
+                let known = [RoomKind::Bathroom, RoomKind::Living, RoomKind::Office];
+                field(text, &parse_fallback_for(text, &known), "rooms")
+            }
             "unread" => json!(unread(text, f)),
+            "things" => json!(heavy_things(text)
+                .iter()
+                .map(|t| json!([t.kind, t.quote]))
+                .collect::<Vec<_>>()),
             "refused_rooms" => json!(f
                 .refused_rooms
                 .iter()
@@ -2194,7 +2299,7 @@ mod phrases {
             );
             rows += 1;
         }
-        assert_eq!(rows, 38);
+        assert_eq!(rows, 55);
     }
 }
 

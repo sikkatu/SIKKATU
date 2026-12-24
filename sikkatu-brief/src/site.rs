@@ -2,7 +2,8 @@
 //! `site.set`: the plot in words or numbers. The boundary is a rectangle
 //! (`{width_mm, depth_mm}`, from the project origin along +X and +Y) or a contour;
 //! every value given takes the user's words of `quote` as its source. A changed
-//! boundary keeps the road edge and the setbacks only while they still fit its sides.
+//! boundary keeps the road edge and the setbacks only while they still fit its sides, and
+//! its place on the map while it is the same plot (`crate::plot`, PR 4.8).
 //!
 //! `snow` (PR 4.3) is how much snow the house has to bear: the region of the map of the
 //! norms or the weight of snow on the ground, 0 where none falls. The weight of a region
@@ -184,6 +185,7 @@ impl SiteSet {
             quote: self.quote.trim().to_string(),
         };
         let mut changed = Vec::new();
+        let was = p.site.boundary.as_ref().map(|b| b.value.clone());
         if let Some(c) = self.contour() {
             p.site.boundary = Some(Fact::new(c, src()));
             changed.push("site.boundary".to_string());
@@ -213,6 +215,7 @@ impl SiteSet {
             p.site.snow = Some(Fact::new(snow, src()));
             changed.push("site.snow".to_string());
         }
+        crate::plot::keep_place(p, was.as_deref());
         crate::apply::fit_site(p);
         changed
     }

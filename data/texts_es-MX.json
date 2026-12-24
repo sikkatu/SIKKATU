@@ -366,7 +366,7 @@
         "las revisiones tridimensionales de nudos, dados de pilotes y la losa",
         "viento y sismo: las cargas todavía no tienen esos casos",
         "la nieve acumulada según los esquemas del anexo B de SP 20: junto al muro de una parte más alta de la casa la nieve se toma con margen",
-        "objetos pesados que no están en el modelo: un tinaco, paneles solares, una alberca o una caja fuerte"
+        "las cosas pesadas del cliente: cada una carga de manera uniforme en todo su lugar, no se revisa la presión de sus patas en puntos"
       ],
       "mep": [
         "los ductos de la ventilación de suministro y las unidades manejadoras de aire",
@@ -379,6 +379,7 @@
     "packages": {
       "sp-ru": []
     },
+    "unsaid": {"things": ["cosas pesadas: nadie ha dicho si en la casa habrá un tinaco, un jacuzzi, un piano de cola, una caja fuerte o una estufa"]},
     "skipped": {
       "no-cad-view": [
         "la geometría del IFC no la revisó el núcleo de SikkatuCAD"
@@ -437,10 +438,16 @@
     "snow_region": "nieve en el suelo, zona de nieve {region}",
     "snow_wall": "nieve junto al muro de una parte más alta de la casa, con margen",
     "snow_uneven": "nieve desigual en un techo a dos aguas, con margen",
+    "thing": "{name}: {kg} kg en {w} × {d} m",
+    "thing_over": "{name}: {kg} kg/m² de techo",
+    "said": "palabras del cliente: «{quote}»",
     "own_data": "datos del proyecto",
     "own_assumption": "supuesto de Sikkatu, lo revisa un ingeniero"
   },
-  "load_names": {"frame": "Estructura y cimentación", "floor": "Pisos", "ceiling": "Plafones", "wall": "Muros, puertas y ventanas", "stair": "Escaleras", "soil": "Tierra sobre los dados", "roof": "Techo", "people": "Personas y muebles", "repair": "Trabajos en el techo", "snow": "Nieve"},
+  "load_names": {"frame": "Estructura y cimentación", "floor": "Pisos", "ceiling": "Plafones", "wall": "Muros, puertas y ventanas", "stair": "Escaleras", "soil": "Tierra sobre los dados", "roof": "Techo", "people": "Personas y muebles", "repair": "Trabajos en el techo", "snow": "Nieve", "thing": "Sus cosas pesadas"},
+  "plot": {"area": "{v} ha"},
+  "earth": {"plot": "Terreno", "walls": "Muros", "openings": "Ventanas y puertas", "roof": "Techo"},
+  "things": {"water_tank": "tinaco con agua", "hot_tub": "jacuzzi", "pool": "alberca", "aquarium": "acuario", "piano": "piano vertical", "grand_piano": "piano de cola", "billiard_table": "mesa de billar", "safe": "caja fuerte", "stove": "estufa de ladrillo con su chimenea", "solar_panels": "paneles solares", "green_roof": "azotea verde", "other": "objeto pesado"},
   "combination_names": {"strength": "Resistencia: {what}", "strength_long": "Resistencia, cargas de larga duración: {what}", "sag": "Flecha: {what}", "sag_long": "Flecha, cargas de larga duración: {what}", "house": "peso de la casa", "part": "{case} ({pct} %)"},
   "results_file": {
     "names": {"pile": "Carga en el pilote", "sag": "Flecha", "moment": "Momento flexionante", "shear": "Fuerza cortante", "axial": "Fuerza axial", "twist": "Torsión", "moment_x": "Momento flexionante en X", "moment_y": "Momento flexionante en Y", "moment_xy": "Momento torsionante de la losa"},

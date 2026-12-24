@@ -18,7 +18,7 @@ use sikkatu_model::results_file::{
     BarResult, CheckOf, ElementResult, ForceKind, ForceOf, MomentOf, Peak, PileBack, ResultsFile,
     Said, SlabField, SlabMoment, Units, FORMAT, VERSION,
 };
-use sikkatu_model::{Issue, Project, Real, Xyz};
+use sikkatu_model::{CmbId, Issue, Project, Real, Xyz};
 use sikkatu_norms::ends::Ends;
 use sikkatu_norms::weights::G;
 
@@ -385,10 +385,13 @@ pub fn results_file(
         .chain(f.bars.iter().map(|b| (b.id.as_str(), b.top)))
         .collect();
 
+    let combinations = combinations(norms, &p.loads.cases);
+    let place_of = |id: &CmbId| combinations.iter().position(|c| &c.id == id);
     let mut checks: BTreeMap<&str, Vec<CheckOf>> = BTreeMap::new();
     let mut sag = |id, sag: &Option<Sag>| {
         let Some(s) = sag else { return };
         let z = tops.get(id).copied().unwrap_or(0);
+        let under = s.combination.as_ref().and_then(place_of);
         checks.entry(id).or_default().push(CheckOf {
             what: "sag".to_string(),
             value: s.mm,
@@ -396,6 +399,7 @@ pub fn results_file(
             unit: "mm".to_string(),
             at: Some(Xyz::new(s.at.0 .0, s.at.1 .0, z)),
             span_mm: Some(s.span_mm),
+            combination: under.map(|i| i as u32),
         });
     };
     results
@@ -419,6 +423,7 @@ pub fn results_file(
             unit: "kN".to_string(),
             at: head(q.id.as_str()).map(|h| h.0),
             span_mm: None,
+            combination: None,
         });
     }
     let places = places(p, guid);
@@ -476,7 +481,7 @@ pub fn results_file(
         notes: words.notes.clone(),
         summary,
         cases: p.loads.cases.iter().map(case_of).collect(),
-        combinations: combinations(norms, &p.loads.cases),
+        combinations,
         elements: elements.collect(),
         bars: bars.collect(),
         slabs: slabs.collect(),

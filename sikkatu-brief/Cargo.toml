@@ -14,6 +14,10 @@ acadrust = "=0.6.9"
 # The reader of site investigation reports in PDF, the version the spike S-GEOPDF (PR 3.8)
 # checked: lines of a page from its spans, the image of a page for a scan.
 pdf_oxide = { version = "=0.3.78", features = ["rendering"] }
+# The contour of a plot from a map (PR 4.8): KML is XML and KMZ is a zip. Both crates are
+# in the lock already, through pdf_oxide.
+roxmltree = "0.21"
+zip = { version = "9", default-features = false, features = ["deflate"] }
 libm = "0.2"
 schemars = "1.2"
 serde = { version = "1", features = ["derive"] }

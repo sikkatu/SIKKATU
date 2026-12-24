@@ -27,6 +27,7 @@ pub mod report;
 pub mod seismic;
 mod sp24;
 pub mod sp_ru;
+pub mod things;
 pub mod weights;
 
 use serde::{Deserialize, Serialize};

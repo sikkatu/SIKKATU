@@ -12,7 +12,7 @@
 //! | `GET /jobs/JOB` | how the call goes: `running`, or `done` with its reply |
 //! | `DELETE /jobs/JOB` | asks the call to stop |
 //! | `POST /blobs` | takes a file for a call that will name it: bare bytes, or a form with one file |
-//! | `GET /files/PROJECT/PATH` | a file of `out/`, or `inputs/sketch.readback.dxf` |
+//! | `GET /files/PROJECT/PATH` | a file of `out/`, `inputs/sketch.readback.dxf` or `inputs/plot.readback.dxf` |
 //! | `GET /skills`, `GET /skills/NAME` | the rules an agent works by |
 //! | `POST /mcp` | the same operations by the Model Context Protocol ([`crate::mcp`], PR 6.8) |
 //!
@@ -667,8 +667,11 @@ fn blob(s: &Shared, conn: &mut Conn, head: &Head, mut query: Query) -> Result<An
     Ok(Answer::json(200, v.to_string()))
 }
 
-/// The one file outside `out/` that is given out: the sketch as the program understood it.
-const READBACK: [&str; 2] = ["inputs", "sketch.readback.dxf"];
+/// What is given out besides `out/`: the sketch and the plot as the program understood them.
+const READBACK: [[&str; 2]; 2] = [
+    ["inputs", "sketch.readback.dxf"],
+    ["inputs", "plot.readback.dxf"],
+];
 
 /// `GET /files/PROJECT/PATH`, where `names` are the names of the path in the project.
 fn file(
@@ -683,7 +686,7 @@ fn file(
         return Err(Answer::refuse(400, "served-path", &[]));
     }
     let root = project_dir(&s.calls.settings.projects, project)?;
-    if !matches!(names, ["out", _, ..]) && names != READBACK {
+    if !matches!(names, ["out", _, ..]) && !READBACK.iter().any(|r| names == r) {
         return Err(Answer::refuse(403, "file-not-served", &[]));
     }
     if !lock::is_project(&root) {
@@ -717,6 +720,7 @@ fn file(
 fn kind_of(name: &str) -> &'static str {
     match name.rsplit_once('.').map(|(_, ext)| ext) {
         Some("json") => "application/json; charset=utf-8",
+        Some("kml") => "application/vnd.google-earth.kml+xml",
         Some("dxf" | "ifc" | "csv" | "md" | "txt") => "text/plain; charset=utf-8",
         Some("pdf") => "application/pdf",
         _ => "application/octet-stream",

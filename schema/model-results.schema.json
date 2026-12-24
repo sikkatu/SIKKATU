@@ -240,6 +240,15 @@
             }
           ]
         },
+        "combination": {
+          "description": "The combination `value` is under, by its place in `combinations`; none for a pile, which\nis held against all the loads together without factors (PR 4.8).",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
         "limit": {
           "$ref": "#/$defs/Real"
         },
@@ -561,6 +570,11 @@
           "description": "Those who mend the roof.",
           "type": "string",
           "const": "repair"
+        },
+        {
+          "description": "A heavy thing of the user (`design_settings.things`, schema 1.10).",
+          "type": "string",
+          "const": "thing"
         }
       ]
     },

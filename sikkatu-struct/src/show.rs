@@ -2,6 +2,9 @@
 //! The loads of a project as `out/model.loads.json` holds them for a program that draws
 //! them (PR 4.3, `sikkatu_model::loads_file`): the points of every load in space, what lies
 //! on roofs and stairs, the way down to the ground and what goes through each part.
+//!
+//! The way down is by the levers. Where the house has been analysed its piles carry what the
+//! analysis says (PR 4.8), so that a person never sees two numbers for one pile.
 
 use std::collections::BTreeMap;
 
@@ -17,10 +20,12 @@ use sikkatu_model::{
     BeamKind, FootingKind, Level, Load, LoadCase, LoadNature, LoadValue, LoadWhat, LvlId, Project,
     Real, RoomKind, SlabKind, Xy, Xyz,
 };
+use sikkatu_norms::ends::Ends;
 use sikkatu_norms::{CaseSpec, Combination, Duration, LimitState, NormPackage};
 
 use crate::cases::{kind_key, lying, OPENING};
 use crate::down::way_down;
+use crate::drawn::RunOf;
 use crate::frame::Frame;
 
 /// The words for the kinds of loads (`data/texts_<lang>.json`, object `load_names`).
@@ -234,16 +239,43 @@ fn made_with(
         .collect()
 }
 
-/// The loads of `p` for the model file `model`, whose elements `guid` names by their ids.
-/// `None` for a project without loads.
+/// What a pile carries by an analysis: by the cases, and at most.
+struct Carries {
+    kn: Vec<Real>,
+    most_kn: Real,
+}
+
+/// The piles of an analysis by their ids; empty when it is not of the loads of the project.
+fn carried(p: &Project, run: &RunOf) -> BTreeMap<String, Carries> {
+    let norms = sikkatu_norms::package(p.meta.norm_package.as_str());
+    let ends = norms.and_then(|n| Ends::new(&p.loads.cases, &run.forces.rows, n));
+    let Some(ends) = ends else {
+        return BTreeMap::new();
+    };
+    let most = |id| run.results.piles.iter().find(|q| &q.id == id);
+    let piles = run.forces.piles.iter().filter_map(|q| {
+        let up: Vec<f64> = q.up.iter().map(|v| v.0).collect();
+        let carries = Carries {
+            kn: ends.whole(&up).into_iter().map(kn).collect(),
+            most_kn: most(&q.id)?.kn,
+        };
+        Some((q.id.to_string(), carries))
+    });
+    piles.collect()
+}
+
+/// The loads of `p` for the model file `model`, whose elements `guid` names by their ids, with
+/// its piles by the analysis `run` where there is one. `None` for a project without loads.
 pub fn loads_file(
     p: &Project,
     model: ModelFile,
     guid: &dyn Fn(&str) -> String,
+    run: Option<&RunOf>,
 ) -> Option<LoadsFile> {
     if p.loads.cases.is_empty() {
         return None;
     }
+    let piles = run.map_or(BTreeMap::new(), |r| carried(p, r));
     let f = Frame::new(p);
     let tops: BTreeMap<&str, i64> = f
         .plates
@@ -253,8 +285,11 @@ pub fn loads_file(
         .chain(f.posts.iter().map(|c| (c.id.as_str(), c.top)))
         .collect();
     let places = places(p, guid);
-    // A load from a roof belongs to the roof, on whatever it lies.
-    let roof = |id: &str| p.arch.roofs.iter().any(|r| r.id.as_str() == id);
+    // A load from a roof, or of a thing that stands on it, belongs to the roof, on whatever
+    // it lies.
+    let things = p.design_settings.things();
+    let on_top = |id: &str| things.iter().any(|t| t.on_roof && t.id.as_str() == id);
+    let roof = |id: &str| p.arch.roofs.iter().any(|r| r.id.as_str() == id) || on_top(id);
     let storey = |l: &Load| match l.from() {
         Some(id) if roof(id) => ROOF.to_string(),
         _ => places
@@ -326,21 +361,27 @@ pub fn loads_file(
         })
     });
     let way = way_down(p, &p.loads);
+    let by_levers = |v: &[f64]| -> Vec<Real> { v.iter().map(|v| kn(*v)).collect() };
     let passes = way.passes.iter().map(|x| PassOf {
         from: guid(&x.from),
         to: guid(&x.to),
         at: Xyz::new(x.at[0], x.at[1], x.at[2]),
-        kn: x.kn.iter().map(|v| kn(*v)).collect(),
+        kn: match piles.get(&x.to) {
+            Some(q) => q.kn.clone(),
+            None => by_levers(&x.kn),
+        },
     });
     let elements = way.through.iter().map(|(id, v)| {
         let pile = p.structure.piles.iter().find(|q| q.id.as_str() == id);
         let place = places.get(id);
+        let carries = piles.get(id);
         let element = ElementOf {
             id: id.clone(),
             axes: place.and_then(|q| q.axes.clone()),
             storey: place.map_or(String::new(), |q| q.storey.clone()),
-            kn: v.iter().map(|v| kn(*v)).collect(),
+            kn: carries.map_or_else(|| by_levers(v), |q| q.kn.clone()),
             allow_kn: pile.and_then(|q| q.allow_kn),
+            most_kn: carries.map(|q| q.most_kn),
         };
         (guid(id), element)
     });
@@ -373,5 +414,6 @@ pub fn loads_file(
         surfaces: surfaces.collect(),
         passes: passes.collect(),
         elements: elements.collect(),
+        run: run.filter(|_| !piles.is_empty()).map(|r| r.run.to_string()),
     })
 }

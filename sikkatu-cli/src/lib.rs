@@ -993,7 +993,7 @@ fn render_parse(result: &Value, out: &mut String) {
     if !list("not_placed").is_empty() {
         line(text("parse_not_placed", &[]));
         for n in list("not_placed").iter().filter_map(Value::as_str) {
-            // "link a-b: «words»", "setback_m: «words»", "ensuite spc-N: ...".
+            // "link a-b: «words»", "setback_m: «words»", "plot: «words»", "ensuite spc-N: ...".
             let quote = n
                 .split_once('\u{00ab}')
                 .and_then(|(_, q)| q.rsplit_once('\u{00bb}'))
@@ -1002,6 +1002,8 @@ fn render_parse(result: &Value, out: &mut String) {
                 text("parse_not_placed_link", &[("quote", quote)])
             } else if n.starts_with("setback_m:") {
                 text("parse_not_placed_setback", &[("quote", quote)])
+            } else if n.starts_with("plot:") {
+                text("parse_not_placed_plot", &[("quote", quote)])
             } else if let Some(rest) = n.strip_prefix("ensuite ") {
                 let id = rest.split(':').next().unwrap_or("");
                 text("parse_not_placed_ensuite", &[("id", id)])
@@ -1020,6 +1022,17 @@ fn render_parse(result: &Value, out: &mut String) {
         line(text(
             "parse_unread",
             &[("list", &unread.join(sikkatu_ops::lang::list_sep()))],
+        ));
+    }
+    let things: Vec<String> = list("things")
+        .iter()
+        .filter_map(|t| t["quote"].as_str())
+        .map(|q| format!("\u{00ab}{q}\u{00bb}"))
+        .collect();
+    if !things.is_empty() {
+        line(text(
+            "parse_things",
+            &[("list", &things.join(sikkatu_ops::lang::list_sep()))],
         ));
     }
     if !list("missed_by_model").is_empty() {

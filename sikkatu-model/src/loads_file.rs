@@ -18,6 +18,9 @@
 //!   its case, each with its words and its source.
 //! * `storey` (PR 4.5) is the part of the house to show a load or an element with: the
 //!   `GlobalId` of a storey, [`BASE`] or [`ROOF`].
+//! * `run` (PR 4.8) stands there when the house has been analysed: the piles carry then what
+//!   they give back in the analysis, as in `model.results.json`, and `most_kn` is what to hold
+//!   against `allow_kn`. All above them stays by the levers.
 //!
 //! Numbers by cases stand in the order of `cases`. A combination is the sum of the cases
 //! times its factors. A reader skips the fields it does not know; a change that would
@@ -71,6 +74,10 @@ pub struct LoadsFile {
     pub passes: Vec<PassOf>,
     /// What goes through each part of the frame, by its `GlobalId`.
     pub elements: BTreeMap<String, ElementOf>,
+    /// The analysis that `kn` of the piles and the passes to them are of; without it they are
+    /// by the levers like the rest.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub run: Option<String>,
 }
 
 /// The file the `GlobalId`s and the points belong to.
@@ -241,9 +248,13 @@ pub struct ElementOf {
     pub storey: String,
     /// By the cases, its own loads with it; of a column at its foot.
     pub kn: Vec<Real>,
-    /// Of a pile, what it may carry: against the sum of `kn`, without factors.
+    /// Of a pile, what it may carry, without factors: against `most_kn`, or against the sum of
+    /// `kn` where there is none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub allow_kn: Option<Real>,
+    /// Of a pile by the analysis: the most it carries, with people only where they load it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub most_kn: Option<Real>,
 }
 
 impl LoadsFile {
@@ -328,8 +339,10 @@ mod tests {
                     storey: "s".into(),
                     kn: vec![Real(1.5)],
                     allow_kn: None,
+                    most_kn: None,
                 },
             )]),
+            run: None,
         };
         let text = f.to_text().unwrap();
         assert_eq!(serde_json::from_str::<LoadsFile>(&text).unwrap(), f);

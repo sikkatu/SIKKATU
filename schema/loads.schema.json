@@ -75,6 +75,13 @@
     "project": {
       "$ref": "#/$defs/ProjectOf"
     },
+    "run": {
+      "description": "The analysis that `kn` of the piles and the passes to them are of; without it they are\nby the levers like the rest.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "surfaces": {
       "description": "What lies on the parts that are not of the frame: roofs on rafters and stairs.",
       "type": "array",
@@ -207,7 +214,7 @@
       "type": "object",
       "properties": {
         "allow_kn": {
-          "description": "Of a pile, what it may carry: against the sum of `kn`, without factors.",
+          "description": "Of a pile, what it may carry, without factors: against `most_kn`, or against the sum of\n`kn` where there is none.",
           "anyOf": [
             {
               "$ref": "#/$defs/Real"
@@ -234,6 +241,17 @@
           "items": {
             "$ref": "#/$defs/Real"
           }
+        },
+        "most_kn": {
+          "description": "Of a pile by the analysis: the most it carries, with people only where they load it.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Real"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "storey": {
           "description": "The part of the house: the storey whose floor it holds or a column stands on, by its\n`GlobalId`; `roof` for what holds the roof only, `base` for the foundation.",
@@ -492,6 +510,11 @@
           "description": "Those who mend the roof.",
           "type": "string",
           "const": "repair"
+        },
+        {
+          "description": "A heavy thing of the user (`design_settings.things`, schema 1.10).",
+          "type": "string",
+          "const": "thing"
         }
       ]
     },

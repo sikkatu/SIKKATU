@@ -12,6 +12,7 @@
 //!   the summary the user confirms, both from the data, not from a model;
 //! * [`parse_request`]: the request to the model; [`SiteSet`]: the plot in numbers;
 //! * [`limits`]: what one reply can state; beyond it nothing is taken (PR 3.10);
+//! * [`plot`]: the plot from a map or from its papers (PR 4.8);
 //! * [`geology`]: the transfer of a site investigation report (`sikkatu-geology/3`);
 //!   [`pdf`], [`geology_read`] and [`geology_data`]: a report in PDF read twice by the
 //!   language model into a draft of that transfer and the discrepancies for the user
@@ -27,6 +28,7 @@ pub mod geology_read;
 pub mod limits;
 pub mod numbers;
 pub mod pdf;
+pub mod plot;
 pub mod program;
 pub mod prompt;
 pub mod site;

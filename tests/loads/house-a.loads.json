@@ -364,7 +364,7 @@
 {"case":"lc-5","from":"2rup3sYB_BX8IyQfFglH8b","kind":"point","kn":1.03,"on":"0JdcFiqP_848d8FNoYBVof","points":[[3000,11200,6200]],"storey":"roof","values":[0],"what":"repair"},
 {"case":"lc-5","from":"2rup3sYB_BX8IyQfFglH8b","kind":"point","kn":1.03,"on":"3wx3$6O_E2Q9Nk8z7_xttX","points":[[12600,11200,6200]],"storey":"roof","values":[0],"what":"repair"}
 ],
-"model":{"file":"model.ifc","sha256":"b62f1eb200610d5eda650de978b2196a8577bbb4463524e47c214599596120d8"},
+"model":{"file":"model.ifc","sha256":"2d45f5ae7a11f90c25134d58d0c298ad217661dab48b6c50ba7d5ebaa79c7d17"},
 "names":{"ceiling":"Потолки","floor":"Полы","frame":"Каркас и фундамент","people":"Люди и мебель","repair":"Работы на кровле","roof":"Кровля","soil":"Грунт на ростверках","stair":"Лестницы","wall":"Стены, двери и окна"},
 "passes":[
 {"at":[4500,4000,2980],"from":"3X54AnsY_6ovgGjcFDJtJg","kn":[5.17,2.61,0,2.64,0],"to":"0xPyOMDk_3FQQ_57BI7khk"},

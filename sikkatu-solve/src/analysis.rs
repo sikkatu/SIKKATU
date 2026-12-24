@@ -322,6 +322,8 @@ struct Way {
     out: bool,
     span: f64,
     mm: f64,
+    /// The combination that makes it, by its place.
+    under: usize,
 }
 
 impl Sags<'_> {
@@ -366,14 +368,21 @@ impl Sags<'_> {
             free(first, &mut (0..first), 0);
             free(last, &mut (last + 1..line.len()), line.len() - 1);
         }
-        let way = |(i, out, span, mm): (usize, bool, f64, f64)| (line[i].1, Way { out, span, mm });
+        let way = |(i, out, span, (mm, under)): (usize, bool, f64, (f64, usize))| {
+            let way = Way {
+                out,
+                span,
+                mm,
+                under,
+            };
+            (line[i].1, way)
+        };
         points.into_iter().map(way).collect()
     }
 
-    /// The most under what acts long.
-    fn long(&self, by_part: impl Iterator<Item = f64>) -> f64 {
-        let rows = self.cases.rows(by_part);
-        self.cases.ends.under(&self.cases.ends.long, &rows).0
+    /// The most under what acts long, and the combination it is under.
+    fn long(&self, by_part: impl Iterator<Item = f64>) -> (f64, usize) {
+        self.cases.ends.worst_long(&self.cases.rows(by_part))
     }
 
     /// The way that takes the largest share of its limit, by the joints.
@@ -388,6 +397,7 @@ impl Sags<'_> {
                     span_mm: near(w.span, 1.0),
                     limit_mm: tenth(self.norms.sag_limit_mm(w.span)),
                     at: Xy(Mm(x.round() as i64), Mm(y.round() as i64)),
+                    combination: self.cases.ends.ids.get(w.under).cloned(),
                 }
             })
     }

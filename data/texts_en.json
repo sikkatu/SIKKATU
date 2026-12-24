@@ -366,7 +366,7 @@
         "three-dimensional checks of joints, pile caps and the slab",
         "wind and earthquake: the loads have no such cases yet",
         "snow drifts by the schemes of annex B of SP 20: at the wall of a higher part of the house the snow is taken with a margin",
-        "heavy things that are not in the model: a water tank, solar panels, a pool or a safe"
+        "the heavy things of the client: each weighs evenly on the whole of its place, the pressure of its legs at points is not checked"
       ],
       "mep": [
         "the ducts of supply ventilation and air handling units",
@@ -379,6 +379,7 @@
     "packages": {
       "sp-ru": []
     },
+    "unsaid": {"things": ["heavy things: nobody has said whether there will be a water tank, a hot tub, a grand piano, a safe or a stove in the house"]},
     "skipped": {
       "no-cad-view": [
         "the geometry of the IFC was not checked by the core of SikkatuCAD"
@@ -437,10 +438,16 @@
     "snow_region": "snow on the ground, snow region {region}",
     "snow_wall": "snow at the wall of a higher part of the house, with a margin",
     "snow_uneven": "uneven snow on a roof of two slopes, with a margin",
+    "thing": "{name}: {kg} kg on {w} × {d} m",
+    "thing_over": "{name}: {kg} kg/m² of the roof",
+    "said": "the words of the client: “{quote}”",
     "own_data": "data of the project",
     "own_assumption": "an assumption of Sikkatu, for an engineer to check"
   },
-  "load_names": {"frame": "Frame and foundation", "floor": "Floors", "ceiling": "Ceilings", "wall": "Walls, doors and windows", "stair": "Stairs", "soil": "Soil on the pile caps", "roof": "Roof", "people": "People and furniture", "repair": "Work on the roof", "snow": "Snow"},
+  "load_names": {"frame": "Frame and foundation", "floor": "Floors", "ceiling": "Ceilings", "wall": "Walls, doors and windows", "stair": "Stairs", "soil": "Soil on the pile caps", "roof": "Roof", "people": "People and furniture", "repair": "Work on the roof", "snow": "Snow", "thing": "Your heavy things"},
+  "plot": {"area": "{v} acres"},
+  "earth": {"plot": "Plot", "walls": "Walls", "openings": "Windows and doors", "roof": "Roof"},
+  "things": {"water_tank": "water tank", "hot_tub": "hot tub", "pool": "pool", "aquarium": "aquarium", "piano": "upright piano", "grand_piano": "grand piano", "billiard_table": "billiard table", "safe": "safe", "stove": "brick stove with its chimney", "solar_panels": "solar panels", "green_roof": "green roof", "other": "heavy thing"},
   "combination_names": {"strength": "Strength: {what}", "strength_long": "Strength, long loads: {what}", "sag": "Sag: {what}", "sag_long": "Sag, long loads: {what}", "house": "the weight of the house", "part": "{case} ({pct} %)"},
   "results_file": {
     "names": {"pile": "Load on the pile", "sag": "Sag", "moment": "Bending moment", "shear": "Shear force", "axial": "Axial force", "twist": "Torsion", "moment_x": "Bending moment along X", "moment_y": "Bending moment along Y", "moment_xy": "Twisting moment of the slab"},

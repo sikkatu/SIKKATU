@@ -1,0 +1,63 @@
+{
+  "note": "Сколько весят и сколько места занимают тяжёлые вещи, о которых говорит заказчик (PR 4.8): операция loads.extra берёт отсюда вес и размеры, когда он их не назвал. Нагрузка от вещи идёт в загружение lc-2 (коэффициент 1,3; СП 20.13330.2016, таблица 8.2, даёт для стационарного оборудования 1,05 и для жидкости в нём 1,0, так что ошибка идёт в запас) и в предварительную нагрузку на сваи. Вещь с водой весит base_kg плюс kg_per_litre на литр: у бака это вода и сам бак, у гидромассажной ванны — вода, ванна и люди в ней, у аквариума — вода, стекло, грунт и тумба, у бассейна — вода и железобетонная чаша (стенки и дно 200 мм весят почти столько же, сколько вода). sizes — стороны и высота по объёму; для объёма больше последней строки стороны растут, высота остаётся. Печь — кладка из 1000 кирпичей по 3,7 кг с раствором (4,25 т) и кирпичная труба 5 м (около 1 т). Бильярдный стол — русский, 12 футов: плита сланца 45 мм 3,7 × 1,95 м весит 890 кг, остальное — стол. То, что лежит на всей кровле, считается на квадратный метр: солнечные панели на плоской кровле — 12 кг панель с рамой и до 28 кг пригруза от ветра, на скатной пригруза нет; зелёная кровля — верх диапазона для лёгкой, насыщенной водой; soil_kg_m3 и soil_base_kg_m2 — когда названа толщина грунта. Числа — практика, а не норма: владелец с партнёром их меняют.",
+  "documents": {
+    "rotoplas": {"doc": "Rotoplas, data sheets of water tanks (Tanque Vertical Cerrado; Tinaco Plus+)", "edition": "2017, 2024"},
+    "jacuzzi": {"doc": "Jacuzzi, guide to the size of hot tubs (J-285: 353 kg dry, 2343 kg filled with seven people); Lovia Spa (four seats: 1.81 m, 230 kg dry, 1130 kg with water)", "edition": "read 2026-12-24"},
+    "petco": {"doc": "Petco, aquarium sizes and weights; Top Shelf Aquatics, 10-11 lb per gallon with glass, rock and sand", "edition": "read 2026-12-24"},
+    "yamaha": {"doc": "Yamaha, specifications of the pianos U1, U3 and C7X", "edition": "read 2026-12-24"},
+    "stove": {"doc": "Библиотека С.О.К., печь № 1: 765 × 1020 × 2450 мм, 800 кирпичей и 200 шамотных", "edition": "read 2026-12-24"},
+    "minnesota": {"doc": "Minnesota Stormwater Manual, characteristics of green roofs: extensive 49-171 kg/m2 soaked", "edition": "read 2026-12-24"},
+    "modules": {"doc": "Data sheets of 550 W modules (2279 x 1134 mm, 28.6-29 kg); SurgePV, ballast of flat roofs 15-25 kg/m2", "edition": "read 2026-12-24"},
+    "own": {"doc": "Sikkatu", "edition": "PR 4.8; проверяет инженер"}
+  },
+  "standing": {
+    "water_tank": {
+      "litres": 1000,
+      "kg_per_litre": 1.03,
+      "sizes": [
+        {"litres": 450, "size_mm": [870, 870, 980]},
+        {"litres": 600, "size_mm": [970, 970, 1120]},
+        {"litres": 1100, "size_mm": [1100, 1100, 1400]},
+        {"litres": 2500, "size_mm": [1550, 1550, 1600]}
+      ],
+      "source": {"doc": "rotoplas", "clause": "450-2500 l"}
+    },
+    "hot_tub": {
+      "litres": 1500,
+      "kg_per_litre": 1.0,
+      "base_kg": 900,
+      "sizes": [
+        {"litres": 900, "size_mm": [1810, 1810, 770]},
+        {"litres": 1500, "size_mm": [2130, 2130, 920]},
+        {"litres": 2000, "size_mm": [2310, 2310, 970]}
+      ],
+      "source": {"doc": "jacuzzi", "clause": "four to seven seats"}
+    },
+    "pool": {
+      "kg_per_litre": 1.8,
+      "source": {"doc": "own", "clause": "вода и чаша из железобетона 200 мм"}
+    },
+    "aquarium": {
+      "litres": 300,
+      "kg_per_litre": 1.5,
+      "sizes": [
+        {"litres": 100, "size_mm": [800, 350, 1300]},
+        {"litres": 200, "size_mm": [1000, 400, 1300]},
+        {"litres": 300, "size_mm": [1200, 500, 1300]},
+        {"litres": 500, "size_mm": [1500, 600, 1400]},
+        {"litres": 1000, "size_mm": [2000, 800, 1400]}
+      ],
+      "source": {"doc": "petco", "clause": "1.2-1.3 kg by the litre, and a stand"}
+    },
+    "piano": {"kg": 250, "size_mm": [1530, 650, 1310], "source": {"doc": "yamaha", "clause": "U3: 246 kg"}},
+    "grand_piano": {"kg": 415, "size_mm": [2270, 1550, 1020], "source": {"doc": "yamaha", "clause": "C7X: 415 kg"}},
+    "billiard_table": {"kg": 1200, "size_mm": [3900, 2100, 850], "source": {"doc": "own", "clause": "сланец 45 мм, 2750 кг/м³"}},
+    "safe": {"kg": 500, "size_mm": [600, 600, 1200], "source": {"doc": "own", "clause": "домашний сейф"}},
+    "stove": {"kg": 5300, "size_mm": [1020, 765, 2450], "source": {"doc": "stove", "clause": "кладка и труба 5 м"}},
+    "other": {"size_mm": [1000, 1000, 1000], "source": {"doc": "own", "clause": "место вещи без размеров"}}
+  },
+  "over_roof": {
+    "solar_panels": {"flat_kg_m2": 40, "pitched_kg_m2": 15, "source": {"doc": "modules", "clause": "11 kg/m2 of a module, its rails, the ballast"}},
+    "green_roof": {"flat_kg_m2": 170, "soil_kg_m3": 1900, "soil_base_kg_m2": 20, "source": {"doc": "minnesota", "clause": "extensive"}}
+  }
+}

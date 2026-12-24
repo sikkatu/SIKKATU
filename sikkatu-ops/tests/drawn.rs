@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! The numbers of `out/model.results.json` (PR 4.6) for the two sample houses: a program that
 //! draws them gets what the analysis gives, under every combination, with the largest of each
-//! part where it is, and in words.
+//! part where it is, and in words. The file of the loads has the piles of the same analysis
+//! (PR 4.8).
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -12,7 +13,7 @@ use sikkatu_model::loads_file::ModelFile;
 use sikkatu_model::results_file::{ForceKind, Peak, ResultsFile, SlabMoment};
 use sikkatu_model::{from_json_str, Project, Real};
 use sikkatu_solve::{analyse, Analysis};
-use sikkatu_struct::{results_file, RunOf};
+use sikkatu_struct::{loads_file, results_file, RunOf};
 
 fn house(name: &str) -> (Project, Analysis) {
     let path = format!("../tests/fixtures/{name}/project.json");
@@ -23,19 +24,29 @@ fn house(name: &str) -> (Project, Analysis) {
     (p, a)
 }
 
-fn drawn(p: &Project, a: &Analysis) -> ResultsFile {
-    let run = RunOf {
+fn run(a: &Analysis) -> RunOf<'_> {
+    RunOf {
         run: "solve-1",
         results: &a.results,
         forces: &a.forces,
         second: None,
         issues: &[],
-    };
-    let model = ModelFile {
+    }
+}
+
+fn model() -> ModelFile {
+    ModelFile {
         file: "model.ifc".into(),
         sha256: sikkatu_model::sha256_hex(b""),
-    };
-    results_file(p, run, model, &|id| format!("guid of {id}")).unwrap()
+    }
+}
+
+fn guid(id: &str) -> String {
+    format!("guid of {id}")
+}
+
+fn drawn(p: &Project, a: &Analysis) -> ResultsFile {
+    results_file(p, run(a), model(), &guid).unwrap()
 }
 
 /// The largest of some peaks above zero, or below it.
@@ -161,6 +172,86 @@ fn the_peaks_are_the_numbers_of_the_analysis() {
         let raft = f.slabs.iter().find(|s| s.on.contains("ftg-"));
         assert_eq!(raft.is_some(), name == "house-b");
         assert!(raft.is_none_or(|s| s.over.len() > 20));
+    }
+}
+
+/// A sag names the combination it is under. The heaviest one is not always it: a beam of the
+/// roof sags the most when those who mend the roof come first.
+#[test]
+fn a_sag_names_its_combination() {
+    let mut lighter = 0;
+    for name in ["house-a", "house-b"] {
+        let (p, a) = house(name);
+        let f = drawn(&p, &a);
+        let long =
+            |i: usize| f.combinations[i].state == "SLS" && f.combinations[i].duration == "long";
+        let heaviest = (0..f.combinations.len())
+            .filter(|i| long(*i))
+            .max_by(|a, b| {
+                let total = |i: usize| f.combinations[i].total_kn.0;
+                total(*a).total_cmp(&total(*b))
+            })
+            .unwrap();
+        let mut sags = 0;
+        for c in f.elements.values().flat_map(|e| &e.checks) {
+            assert_eq!(c.combination.is_some(), c.what == "sag", "{name} {c:?}");
+            let Some(i) = c.combination else { continue };
+            assert!(long(i as usize), "{name} {c:?}");
+            sags += 1;
+            lighter += usize::from(i as usize != heaviest);
+        }
+        assert!(sags > 20, "{name}: {sags}");
+    }
+    assert!(lighter > 0);
+}
+
+/// One number for a pile in both files; what stands over the piles stays by the levers.
+#[test]
+fn the_loads_have_the_piles_of_the_analysis() {
+    for name in ["house-a", "house-b"] {
+        let (p, a) = house(name);
+        let results = drawn(&p, &a);
+        let levers = loads_file(&p, model(), &guid, None).unwrap();
+        let loads = loads_file(&p, model(), &guid, Some(&run(&a))).unwrap();
+        assert_eq!(
+            (&levers.run, loads.run.as_deref()),
+            (&None, Some("solve-1"))
+        );
+        let mut differ = 0;
+        for (g, e) in &loads.elements {
+            let before = &levers.elements[g];
+            let Some(back) = results.piles.iter().find(|q| &q.on == g) else {
+                assert_eq!(e, before, "{name} {g}");
+                continue;
+            };
+            assert!(before.most_kn.is_none() && before.allow_kn == e.allow_kn);
+            let up: Vec<Real> = back.kn.iter().map(|v| v[2]).collect();
+            assert_eq!(e.kn, up, "{name} {g}");
+            differ += usize::from(e.kn != before.kn);
+            let check = &results.elements[g].checks[0];
+            assert_eq!(
+                (e.most_kn, e.allow_kn),
+                (Some(check.value), Some(check.limit))
+            );
+            // People where they load it most, not everywhere.
+            let all: f64 = e.kn.iter().map(|v| v.0).sum();
+            assert!(check.value.0 >= all - 0.03, "{name} {g}: {all} {check:?}");
+            let to = |f: &sikkatu_model::loads_file::LoadsFile| -> Vec<Vec<Real>> {
+                let mine = f.passes.iter().filter(|x| &x.to == g);
+                mine.map(|x| x.kn.clone()).collect()
+            };
+            assert_eq!(
+                (to(&loads).len(), &to(&loads)[0]),
+                (to(&levers).len(), &e.kn)
+            );
+        }
+        assert!(differ > 0, "{name}");
+        // All of every case still comes out at the piles.
+        for (i, c) in loads.cases.iter().enumerate() {
+            let piles = loads.elements.values().filter(|e| e.allow_kn.is_some());
+            let sum: f64 = piles.map(|e| e.kn[i].0).sum();
+            assert!((sum - c.total_kn.0).abs() < 0.3, "{name} {}: {sum}", c.id);
+        }
     }
 }
 

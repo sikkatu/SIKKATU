@@ -47,6 +47,11 @@ fn limits() -> &'static Limits {
     })
 }
 
+/// How short and how long a side round a plot may be, metres.
+pub fn plot_m() -> [f64; 2] {
+    limits().plot_m
+}
+
 /// Puts `range` on the number schema `v` (whole numbers for an integer, also one that may
 /// be left out).
 fn bound(v: &mut Value, range: [f64; 2]) {

@@ -253,9 +253,9 @@ impl Refs {
     }
 
     /// The numbers of the facts of the plot and the brief: their values, not where they
-    /// were said (the line of the journal); and those of the words of the questions the
-    /// brief asks ("about 315 m2 more"), which the program counted, not the values of
-    /// their options (PR 3.12).
+    /// were said (the line of the journal); the area and the sides of the plot; and those of
+    /// the words of the questions the brief asks ("about 315 m2 more"), which the program
+    /// counted, not the values of their options (PR 3.12).
     pub fn brief_numbers(&self) -> Vec<f64> {
         fn walk(v: &Value, out: &mut Vec<f64>) {
             match v {
@@ -277,6 +277,10 @@ impl Refs {
         let mut out = Vec::new();
         walk(&self.model["site"], &mut out);
         walk(&self.model["brief"], &mut out);
+        // What the program measures from the contour of the plot (PR 4.8).
+        if let Ok(p) = sikkatu_model::from_value(&self.model) {
+            out.extend(sikkatu_ops::plot::measures(&p.site));
+        }
         for q in self.model["brief"]["open_questions"]
             .as_array()
             .into_iter()

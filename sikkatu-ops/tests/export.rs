@@ -99,12 +99,16 @@ fn export_writes_the_release() {
         manifest["norm_package"],
         json!({"id": "sp-ru", "edition": norms.edition(), "hash": norms.hash().as_str()})
     );
-    // The file is the one the manifest names, and the manifest is on disk as answered,
-    // keys sorted.
+    // The files are those the manifest names, and the manifest is on disk as answered,
+    // keys sorted. The plot of the sample has a place on the map (PR 4.8).
     let ifc = fs::read(dir.join("out/model.ifc")).unwrap();
+    let kml = fs::read(dir.join("out/model.kml")).unwrap();
     assert_eq!(
         manifest["files"],
-        json!([{"path": "model.ifc", "bytes": ifc.len(), "sha256": sha256_hex(&ifc), "phase": 2}])
+        json!([
+            {"path": "model.ifc", "bytes": ifc.len(), "sha256": sha256_hex(&ifc), "phase": 2},
+            {"path": "model.kml", "bytes": kml.len(), "sha256": sha256_hex(&kml), "phase": 4},
+        ])
     );
     let text = fs::read_to_string(dir.join("out/manifest.json")).unwrap();
     let on_disk: Value = serde_json::from_str(&text).unwrap();
@@ -116,8 +120,8 @@ fn export_writes_the_release() {
     );
     assert_eq!(
         fs::read_dir(dir.join("out")).unwrap().count(),
-        2,
-        "model.ifc and manifest.json"
+        3,
+        "model.ifc, model.kml and manifest.json"
     );
     // The release is fresh, and the check of the release now runs and passes.
     let r = dispatch(&call("out.list", json!({}), &dir), &user());
@@ -187,7 +191,7 @@ fn export_keeps_edited_file() {
         let r = export(&dir);
         assert!(r.ok, "{}", r.to_json());
         let files = r.result.unwrap()["files"].clone();
-        assert_eq!(files.as_array().unwrap().len(), 1);
+        assert_eq!(files.as_array().unwrap().len(), 2);
         assert_eq!(files[0]["path"], "model.ifc");
         assert_eq!(tree(&dir.join("edited")), edited);
     }

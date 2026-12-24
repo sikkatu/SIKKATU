@@ -10,9 +10,10 @@
 //! on every machine. Parts without an `id` of their own (the void of an opening, the
 //! planes of a roof) and the spatial structure get keys of their own words.
 
+use sikkatu_model::things::{places, Placed};
 use sikkatu_model::{
     BeamKind, FootingKind, Level, OpeningKind, OpeningMaterial, Operation, Project, RoofKind,
-    RoomKind, SlabKind, StairKind, Wall,
+    RoomKind, SlabKind, StairKind, ThingKind, Wall,
 };
 
 pub const IFCSITE: &str = "IFCSITE";
@@ -30,6 +31,10 @@ pub const IFCCOLUMN: &str = "IFCCOLUMN";
 pub const IFCBEAM: &str = "IFCBEAM";
 pub const IFCFOOTING: &str = "IFCFOOTING";
 pub const IFCPILE: &str = "IFCPILE";
+pub const IFCTANK: &str = "IFCTANK";
+pub const IFCSANITARYTERMINAL: &str = "IFCSANITARYTERMINAL";
+pub const IFCFURNITURE: &str = "IFCFURNITURE";
+pub const IFCBUILDINGELEMENTPROXY: &str = "IFCBUILDINGELEMENTPROXY";
 
 /// How far the void of an opening reaches out of each face of its wall, so it cuts the
 /// wall cleanly.
@@ -178,7 +183,38 @@ pub fn planned(p: &Project) -> Vec<Planned> {
     for x in by_number(&p.structure.piles, |x| x.id.as_str()) {
         out.push(element(IFCPILE, x.id.as_str()));
     }
+    for x in placed(p) {
+        out.push(element(thing_class(x.thing.kind).0, x.thing.id.as_str()));
+    }
     out
+}
+
+/// The heavy things of the user that stand somewhere in the plan (PR 4.8), in the order of
+/// their ids. What lies over a whole roof has no body of its own.
+pub fn placed(p: &Project) -> Vec<Placed<'_>> {
+    let all = places(p).into_iter().filter_map(|(_, place)| place.ok());
+    let mut all: Vec<Placed> = all.collect();
+    all.sort_by_key(|x| x.thing.id.number());
+    all
+}
+
+/// The class of a heavy thing, its predefined type and, where IFC has no word for it, ours.
+pub fn thing_class(kind: ThingKind) -> (&'static str, &'static str, Option<&'static str>) {
+    let own = |word| (IFCFURNITURE, "USERDEFINED", Some(word));
+    match kind {
+        ThingKind::WaterTank => (IFCTANK, "STORAGE", None),
+        ThingKind::Pool => (IFCTANK, "BASIN", None),
+        ThingKind::HotTub => (IFCSANITARYTERMINAL, "BATH", None),
+        ThingKind::Aquarium => own("AQUARIUM"),
+        ThingKind::Piano => own("PIANO"),
+        ThingKind::GrandPiano => own("GRAND PIANO"),
+        ThingKind::BilliardTable => own("BILLIARD TABLE"),
+        ThingKind::Safe => own("SAFE"),
+        ThingKind::Stove => (IFCBUILDINGELEMENTPROXY, "USERDEFINED", Some("STOVE")),
+        ThingKind::SolarPanels | ThingKind::GreenRoof | ThingKind::Other => {
+            (IFCBUILDINGELEMENTPROXY, "NOTDEFINED", None)
+        }
+    }
 }
 
 /// `IfcDoor` or `IfcWindow` for an opening.

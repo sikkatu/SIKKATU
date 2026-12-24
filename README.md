@@ -44,7 +44,7 @@ SIKKATU is free and will stay free. The open code here is not bait for a paid se
 
 ## What it does
 
-You draw the plan of the house you like, roughly, on paper or in any CAD program, and describe the rest in plain words (a borehole log helps too). SIKKATU does the rest:
+You draw the plan of the house you like, roughly, on paper or in any CAD program, and describe the rest in plain words (a borehole log and an outline of your plot help too). SIKKATU does the rest:
 
 1. **Reads the brief** and asks only for what is missing.
 2. **Takes your plan as the floor plan** within about 20 cm: walls snap to a 100 mm grid and to the column lines, and you see every change it made. No plan yet? It generates floor-plan variants and applies the one you choose.
@@ -67,6 +67,7 @@ This is the design as specified; implementation is under way.
 - **Independent verification.** A separate crate re-checks the design from the model alone, with more than a hundred machine-readable issue codes. Deliberately broken test houses make sure each check really fires.
 - **Every house calculated twice.** SIKKATU's own solver needs no other program. Where [suanPan](https://github.com/TLCFEM/suanPan), an independent open-source finite-element program, is at hand, it calculates the same house again, and SIKKATU says whether the two agree.
 - **The checks an engineer makes, in every house.** The piles must give back what lies on the house, and in the same place; what every column brings down is held against a count by hand; the largest forces are read where the norms choose reinforcement. CI takes twelve houses from the words of the client to the forces in their piles, twice on each of two kinds of processor, and the files match to the last byte.
+- **Your plot as it is, and the house where it will stand.** Outline the plot in Google Earth and give SIKKATU the file, or read it the table of corners off your papers: it checks the area, finds a digit that was misread, lays the house along the plot and gives it back for Google Earth, on its own ground. A water tank, a hot tub, a grand piano or a brick stove you mention is weighed, and its load goes down to the piles; if you mention none, SIKKATU asks.
 - **Fully reproducible.** Every change goes through one dispatcher and is written to a hash-chained journal. Any release can be rebuilt from the model with one command, and the files match bit for bit.
 - **Built for agents and for people.** The same operations are available through a CLI, an HTTP API, MCP and a plugin for Operit, and the project directory is plain JSON that a human or another agent can read.
 - **Open source under AGPL-3.0-or-later.** The code stays open; houses designed with it can be freely used and sold.

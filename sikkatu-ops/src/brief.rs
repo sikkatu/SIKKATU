@@ -19,7 +19,9 @@
 //! A quote the model wrote with a slip (the user's typo corrected) is found and becomes
 //! the user's own words before anything is applied (PR 3.12).
 //! An instruction the guard finds in the brief sent to the model (a caption of a sketch)
-//! goes there flagged and is named in `flagged` of the answer (PR 3.6).
+//! goes there flagged and is named in `flagged` of the answer (PR 3.6). Heavy things the
+//! words name (a water tank, a grand piano) are in `things`: the brief does not keep them,
+//! `loads.extra` does (PR 4.8).
 //!
 //! Every statement is held to the limits of a reply (`data/brief_limits.json`, PR 3.10)
 //! whoever made it: `facts` beyond them are refused with `brief-facts-invalid` and the
@@ -32,9 +34,10 @@ use std::io::Write;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use sikkatu_brief::fallback::{kinds_of, parse_fallback_for};
 use sikkatu_brief::{
-    answer_problems, apply, defaults_of, missing, parse_fallback, parse_request, speak, summary,
-    summary_hash, BriefFacts, SiteSet,
+    answer_problems, apply, defaults_of, missing, parse_request, speak, summary, summary_hash,
+    BriefFacts, SiteSet,
 };
 use sikkatu_model::{sha256_hex, Code, Confirmation, Issue, Project, Sha256Hex};
 
@@ -147,7 +150,8 @@ fn def(
 }
 
 /// The operations of the brief, the sketch, the site and the boreholes, in the order of
-/// the catalog (the sketch and the boreholes are `crate::inputs`).
+/// the catalog (the sketch and the boreholes are `crate::inputs`, the plot from a map or a
+/// paper `crate::plot`).
 pub fn ops() -> Vec<OpDef> {
     use Effect::*;
     let mut all = vec![
@@ -201,6 +205,7 @@ pub fn ops() -> Vec<OpDef> {
         parse_args::<SiteSet>,
         schema_of::<SiteSet>,
     ));
+    all.extend(crate::plot::ops());
     all.extend(crate::inputs::geology_ops());
     all
 }
@@ -271,7 +276,7 @@ fn brief_parse(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, 
             LlmMode::Off => {
                 // A number beyond the limits of a reply (a plot of 20 km read from
                 // millimetres) is left out and named; the brief then asks again.
-                let mut f = parse_fallback(text);
+                let mut f = parse_fallback_for(text, &kinds_of(model));
                 not_taken = sikkatu_brief::limits::take_within_limits(&mut f);
                 (f, "fallback")
             }
@@ -298,7 +303,7 @@ fn brief_parse(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, 
                                 .and_then(Value::as_str)
                                 .map_or_else(|| e.message.clone(), str::to_string),
                         );
-                        let mut f = parse_fallback(text);
+                        let mut f = parse_fallback_for(text, &kinds_of(model));
                         not_taken = sikkatu_brief::limits::take_within_limits(&mut f);
                         (f, "fallback")
                     }
@@ -379,6 +384,12 @@ fn brief_parse(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, 
     }
     if !missed.is_empty() {
         out["missed_by_model"] = json!(missed);
+    }
+    // Heavy things are of the loads, not of the brief: whoever leads the dialogue calls
+    // `loads.extra` (PR 4.8).
+    let things = sikkatu_brief::fallback::heavy_things(text);
+    if !things.is_empty() {
+        out["things"] = json!(things);
     }
     if let Some(why) = model_failed {
         out["model_failed"] = json!(why);

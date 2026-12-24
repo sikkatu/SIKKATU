@@ -28,6 +28,7 @@ pub mod program;
 pub mod results;
 pub mod results_file;
 pub mod schema;
+pub mod things;
 pub mod units;
 pub mod validate;
 

@@ -78,6 +78,8 @@ pub struct SuiteRun {
     pub skipped: Vec<Skipped>,
     /// The scope asked for; `None` for all.
     pub scope: Option<Scope>,
+    /// What only the user can say and nobody has asked for (PR 4.8).
+    pub unsaid: Vec<&'static str>,
     pub timing_ms: u64,
     /// The time of each check that ran, in their order (PR 4.7: the trace of a session).
     pub times: Vec<(&'static str, Duration)>,
@@ -188,6 +190,7 @@ impl Suite {
         let mut reports = Vec::new();
         let mut skipped = Vec::new();
         let mut times = Vec::new();
+        let mut unsaid = Vec::new();
         let model_hash;
         match input {
             Input::Unreadable(issue) => {
@@ -208,6 +211,11 @@ impl Suite {
             }
             Input::Model(model) => {
                 model_hash = model.model_hash().ok();
+                // Only the user knows of the heavy things of the house.
+                let of_loads = matches!(scope, None | Some(Scope::Struct));
+                if of_loads && model.design_settings.things.is_none() {
+                    unsaid.push("things");
+                }
                 let ctx = CheckCtx::new(model, rules, beside);
                 let mut blocked = false;
                 for c in selected {
@@ -241,6 +249,7 @@ impl Suite {
             reports,
             skipped,
             scope,
+            unsaid,
             timing_ms: start.elapsed().as_millis() as u64,
             times,
         }
@@ -286,6 +295,7 @@ impl SuiteRun {
                 lines.push(line);
             }
         }
+        lines.extend(self.unsaid.iter().flat_map(|what| unsaid_lines(what)));
         stats.insert("errors".into(), score.errors as f64);
         stats.insert("warnings".into(), score.warnings as f64);
         VerifyReport {
@@ -305,6 +315,8 @@ impl SuiteRun {
 struct NotVerified {
     scopes: BTreeMap<String, Vec<String>>,
     packages: BTreeMap<String, Vec<String>>,
+    /// Lines by what only the user can say (`things`).
+    unsaid: BTreeMap<String, Vec<String>>,
     /// Lines by the reason a check was skipped (`no-cad-view`).
     skipped: BTreeMap<String, Vec<String>>,
 }
@@ -335,6 +347,12 @@ pub fn not_verified(scope: Option<Scope>, package: Option<&str>) -> Vec<String> 
         out.extend(data.packages.get(p).into_iter().flatten().cloned());
     }
     out
+}
+
+/// The lines of what nobody has said yet of `what`.
+fn unsaid_lines(what: &str) -> Vec<String> {
+    let lines = not_verified_data().unsaid.get(what);
+    lines.into_iter().flatten().cloned().collect()
 }
 
 /// The lines of what is not checked for the reasons checks were skipped, in the
@@ -448,5 +466,24 @@ mod tests {
             "mep only when asked for"
         );
         assert!(not_verified(Some(Scope::Model), None).is_empty());
+    }
+
+    /// Heavy things are unknown until the user is asked, whether there are any or none.
+    #[test]
+    fn heavy_things_nobody_has_asked_for_are_not_verified() {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../tests/fixtures/house-a/project.json"
+        );
+        let mut p = from_json_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let line = unsaid_lines("things").remove(0);
+        let says = |p: &Project, scope| {
+            let r = verify(p, scope).unwrap();
+            r.not_verified.iter().filter(|l| **l == line).count()
+        };
+        assert_eq!((says(&p, None), says(&p, Some(Scope::Struct))), (1, 1));
+        assert_eq!(says(&p, Some(Scope::Plan)), 0);
+        p.design_settings.things = Some(Vec::new());
+        assert_eq!((says(&p, None), says(&p, Some(Scope::Struct))), (0, 0));
     }
 }

@@ -16,15 +16,17 @@
 use std::collections::BTreeMap;
 
 use sikkatu_geom::ortho::Mask;
+use sikkatu_model::things::over_roofs;
 use sikkatu_model::RoomKind;
 use sikkatu_norms::weights::weights;
 use sikkatu_norms::{CaseSpec, NormPackage};
 
-use crate::cases::{on_roof, stair_kpa};
+use crate::cases::{on_roof, slope_of, stair_kpa};
 use crate::map::{Map, Seg, G};
 use crate::place::snow_of;
 use crate::rules::struct_rules;
 use crate::scheme::{Pieces, Scheme};
+use crate::things::{over, standing, Stands};
 
 /// Forces by the vertical load cases, `lc-1` to `lc-5` (the frame, the floors and walls,
 /// the roof, the imposed loads on floors and on the roof), kN.
@@ -305,12 +307,36 @@ fn raft(m: &Map, norms: &dyn NormPackage) -> BTreeMap<(i64, i64), Load> {
         cell.add(&Load::of(1, floor(m, 0, c) * area * 1e-6), 1.0);
         cell.add(&Load::of(3, live(m, norms, 0, c) * area * 1e-6), 1.0);
     }
+    let things = standing(m.p, &m.levels);
+    let here = things.iter().filter(|t| t.level == 0 && !t.thing.on_roof);
+    put(m, here, &on, &mut cells);
     // The strip beyond the outside walls.
     let out = r.raft.overhang_mm + r.column.side_min_mm / 2;
     edge(m, &on, &mut bars, out, &Load::of(0, own));
     let mut way = Way { m, bars };
     way.slab(&on, &cells);
     way.into_columns()
+}
+
+/// The heavy things that stand on the cells `on` of a deck, on those cells, each evenly over
+/// what it covers of them.
+fn put<'a>(m: &Map, things: impl Iterator<Item = &'a Stands<'a>>, on: &Mask, cells: &mut [Load]) {
+    for t in things {
+        let covers = |c: usize| {
+            let r = m.ras.cell(c);
+            let x = r.x1.min(t.rect.x1) - r.x0.max(t.rect.x0);
+            let y = r.y1.min(t.rect.y1) - r.y0.max(t.rect.y0);
+            if on[c] {
+                (x.max(0) * y.max(0)) as f64
+            } else {
+                0.0
+            }
+        };
+        let all: f64 = (0..on.len()).map(covers).sum();
+        for (c, cell) in cells.iter_mut().enumerate().filter(|_| all > 0.0) {
+            cell.add(&Load::of(1, t.kn), covers(c) / all);
+        }
+    }
 }
 
 /// The imposed load of the room over cell `c` of storey `l`, kPa.
@@ -353,6 +379,7 @@ pub(crate) struct Down {
 
 pub(crate) fn down(m: &Map, s: &Scheme, norms: &dyn NormPackage) -> Down {
     let n = m.levels.len();
+    let things = standing(m.p, &m.levels);
     let mut decks: BTreeMap<(i64, i64), Load> = BTreeMap::new();
     for deck in &s.decks {
         let mut bars: Vec<Bar> = s
@@ -391,6 +418,11 @@ pub(crate) fn down(m: &Map, s: &Scheme, norms: &dyn NormPackage) -> Down {
         });
         let mut roof = Load::of(0, roof_slab);
         roof.add(&Load::of(2, laid * 1e-6), 1.0);
+        let more = kind.map_or(0.0, |r| {
+            let kpa: f64 = over_roofs(m.p).filter_map(|t| over(&t, r)).sum();
+            kpa * r.planes.first().map_or(1.0, |q| slope_of(&q.points))
+        });
+        roof.add(&Load::of(1, more * 1e-6), 1.0);
         roof.add(&Load::of(4, norms.roof_load().q_kpa.max(above) * 1e-6), 1.0);
         let stairs = &m.p.arch.stairs;
         let climbers = norms.floor_load(RoomKind::Stair).map_or(0.0, |q| q.q_kpa);
@@ -409,6 +441,11 @@ pub(crate) fn down(m: &Map, s: &Scheme, norms: &dyn NormPackage) -> Down {
             } else if deck.roof[c] {
                 cell.add(&roof, area);
             }
+        }
+        for (on, on_roof) in [(&deck.floor, false), (&deck.roof, true)] {
+            let level = deck.k - usize::from(on_roof);
+            let here = |t: &&Stands| t.level == level && t.thing.on_roof == on_roof;
+            put(m, things.iter().filter(here), on, &mut cells);
         }
         let overhang = m.p.arch.roofs.iter().map(|r| r.overhang_mm.0).max();
         if let Some(out) = overhang.filter(|_| deck.roof.contains(&true)) {
@@ -456,7 +493,8 @@ pub(crate) fn block(area_mm2: i128, height_mm: i64) -> Load {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sikkatu_model::{from_json_str, Project, RoofKind};
+    use crate::things::{blank, sized};
+    use sikkatu_model::{from_json_str, Project, RoofKind, Source, SpcId, ThingKind};
 
     fn sample(rel: &str) -> Project {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/fixtures");
@@ -516,6 +554,13 @@ mod tests {
             sum.add(&Load::of(0, concrete() * thick(true) * a), 1.0);
             sum.add(&Load::of(2, cover * a * 1e-6), 1.0);
             sum.add(&Load::of(4, norms.roof_load().q_kpa * a * 1e-6), 1.0);
+            let on_slope: f64 = over_roofs(m.p).filter_map(|t| over(&t, r)).sum();
+            let long = slope_of(&r.planes[0].points);
+            sum.add(&Load::of(1, on_slope * long * a * 1e-6), 1.0);
+        }
+        // Those on the ground floor stand on the ground.
+        for t in standing(m.p, &m.levels).iter().filter(|t| t.level > 0) {
+            sum.add(&Load::of(1, t.kn), 1.0);
         }
         sum
     }
@@ -525,7 +570,22 @@ mod tests {
     #[test]
     fn every_weight_comes_to_a_column() {
         for name in ["house-a", "house-b"] {
-            let p = sample(&format!("{name}/project.json"));
+            let mut p = sample(&format!("{name}/project.json"));
+            // A tank over a bathroom, a piano downstairs and panels on the roof (PR 4.8).
+            let bathroom = if name == "house-a" { 9 } else { 12 };
+            for (kind, kg, room) in [
+                (ThingKind::WaterTank, 1000.0, Some(bathroom)),
+                (ThingKind::Piano, 250.0, Some(1)),
+                (ThingKind::SolarPanels, 0.0, None),
+            ] {
+                let reason = "test".into();
+                let mut t = blank(&mut p, kind, Source::Assumption { reason });
+                t.room = room.map(SpcId::new);
+                if room.is_some() {
+                    (t.mass_kg, t.size_mm) = sized(kg, [1100, 1100, 1400]);
+                }
+                p.design_settings.things.get_or_insert_default().push(t);
+            }
             let m = Map::new(&p).unwrap();
             let s = Scheme::new(&m);
             let norms = sikkatu_norms::package("sp-ru").unwrap();

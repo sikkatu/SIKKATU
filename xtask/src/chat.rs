@@ -32,7 +32,7 @@ use sikkatu_ops::{dispatch, Actor, Call, Channel, Env, LlmMode};
 use crate::brief::{pretty, StandIn, TempDir};
 
 /// The dialogues.
-pub const DIALOGUES: [&str; 6] = ["c01", "c02", "c03", "c04", "c05", "c06"];
+pub const DIALOGUES: [&str; 7] = ["c01", "c02", "c03", "c04", "c05", "c06", "c07"];
 
 fn clock() -> Timestamp {
     Timestamp::parse("2026-03-01T00:00:00Z").expect("a time")

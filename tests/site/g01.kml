@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2" xmlns:kml="http://www.opengis.net/kml/2.2" xmlns:atom="http://www.w3.org/2005/Atom">
+<Document>
+	<name>plot.kml</name>
+	<Placemark id="04A3">
+		<name>Plot</name>
+		<Polygon>
+			<outerBoundaryIs>
+				<LinearRing>
+					<coordinates>
+						100.5413177,13.7303575,0 100.5413791,13.7305756,0 100.5414429,13.7308024,0 100.5416815,13.7306996,0 100.541675,13.7305309,0 100.5415324,13.7302717,0 100.5413177,13.7303575,0
+					</coordinates>
+				</LinearRing>
+			</outerBoundaryIs>
+		</Polygon>
+	</Placemark>
+</Document>
+</kml>

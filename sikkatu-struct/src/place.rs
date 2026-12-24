@@ -169,6 +169,7 @@ mod tests {
                     hemisphere: Hemisphere::N,
                     east_mm: east_m * 1000,
                     north_mm: north_m * 1000,
+                    grid_angle_deg: Default::default(),
                 },
                 source,
             ))

@@ -8,7 +8,9 @@
 //! loads the foundation. All stay in `design_settings`, so the next call keeps them. Where
 //! the program can only guess the country by the language, or knows no piles of it, the
 //! answer says so (`country.note`); so it does where nobody has said what the walls are
-//! built of or how much snow falls (`walls.note`, `snow.note`).
+//! built of, how much snow falls or whether anything heavy stands in the house
+//! (`walls.note`, `snow.note`, `things.note`). A heavy thing that finds no place in the plan
+//! stops the call (PR 4.8).
 //!
 //! The materials and the piles come from `data/countries/` or, before them, from
 //! `inputs/local/<country>-materials.json` and `-piles.json` of the project. Those files
@@ -187,6 +189,7 @@ fn refused(model: &Project, e: Refused) -> CallError {
         }
         Refused::CapsMeet(nodes) => op_failed(OP, "struct-caps-meet", &ids(&nodes)),
         Refused::PilesMeet(nodes) => op_failed(OP, "struct-piles-meet", &ids(&nodes)),
+        Refused::NoPlace(lost) => crate::things::no_place(OP, model, &lost),
     }
 }
 
@@ -295,6 +298,7 @@ fn struct_derive(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value
         "country": {"code": place.code, "by": place.by},
         "walls": walls_answer(&next),
         "snow": snow_answer(&next),
+        "things": crate::things::things_answer(&next),
     });
     if !place.known && piles.is_none() {
         // Nobody knows what is sold there: the sizes are common ones.

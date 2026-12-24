@@ -152,6 +152,10 @@ pub struct Sag {
     /// Where on the plan. Not in an analysis of version 1.
     #[serde(default)]
     pub at: Xy,
+    /// The combination of what acts long that makes it so large, with people only where they
+    /// make it larger (PR 4.8).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub combination: Option<CmbId>,
 }
 
 /// A pile. All loads together without factors, but for `design_kn`.

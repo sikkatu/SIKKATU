@@ -41,6 +41,9 @@ chat-c05-hand	tests/chat/c05.hand.json	ref	PR	3.18
 chat-c06	tests/chat/c06.in tests/chat/c06.inputs5.json tests/chat/c06.expected.jsonl tests/chat/c06.transcript.txt	golden	PR	4.2
 chat-c06-replay	tests/chat/c06.replay.json	recorded	PR	4.2
 chat-c06-hand	tests/chat/c06.hand.json	ref	PR	4.2
+chat-c07	tests/chat/c07.in tests/chat/c07.inputs1.json tests/chat/c07.expected.jsonl tests/chat/c07.transcript.txt	golden	PR	4.8
+chat-c07-replay	tests/chat/c07.replay.json	recorded	PR	4.8
+chat-c07-hand	tests/chat/c07.hand.json	ref	PR	4.8
 norms-sp	tests/norms/{materials.in,materials.expected,combinations.expected}.json	ref	PR	4.1
 pile-pc	tests/pile/pc{01..08}.json	ref	PR	4.1
 th-geo-01	tests/geology/th01/{geology.json,report-tables.json}	ref	owner, partner	3.3
@@ -55,7 +58,7 @@ fc	tests/foundation/fc*.json	ref	PR	4.2
 house-a-struct	tests/fixtures/house-a/expected/struct.json	ref	PR	4.2
 house-a-loads	tests/fixtures/house-a/expected/loads.json	ref	PR	4.3
 loads	tests/loads/house-{a,b}.loads.json	golden	PR	4.3
-site	tests/site/g0{1,2}.geojson tests/site/g0{1,2}.expected.json	ref	owner	4.8
+site	tests/site/g01.{geojson,kml} tests/site/g02.geojson tests/site/g03.kml tests/site/g04.kmz tests/site/g0{1,2,3,4}.expected.json	ref	PR	4.8
 site-bad	tests/site/bad-{multi,hole}.geojson	broken	PR	4.8
 solve	tests/solve/house-{a,b}.expected.json	ref	PR	4.4
 solve-results	tests/solve/house-{a,b}.results.json	golden	PR	4.4

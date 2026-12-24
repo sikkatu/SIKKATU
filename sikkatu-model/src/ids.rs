@@ -13,13 +13,14 @@ use schemars::{json_schema, JsonSchema, Schema, SchemaGenerator};
 use serde::{de, Deserialize, Deserializer, Serialize, Serializer};
 
 /// Every element prefix of the model (section on the model, rule 3), in that order:
-/// building, structure, library, loads, ground, then the building services of phase 8.
-pub const PREFIXES: [&str; 25] = [
+/// building, structure, library, loads, ground, the heavy things of the user, then the
+/// building services of phase 8.
+pub const PREFIXES: [&str; 26] = [
     "lvl", "grd", "spc", "wal", "opn", "slb", "col", "bem", "ftg", "pil", "mat", "sec", "lc", "bh",
-    "wtp", "otp", "str", "rof", "cmb", "eqp", "net", "seg", "fit", "fxt", "mop",
+    "wtp", "otp", "str", "rof", "cmb", "thg", "eqp", "net", "seg", "fit", "fxt", "mop",
 ];
 
-/// The id prefixes of the brief that are not elements: assumptions and open questions.
+/// The id prefixes of what is not an element: assumptions and open questions of the brief.
 /// Their counters live in `meta.next_id` too.
 pub const BRIEF_PREFIXES: [&str; 2] = ["as", "q"];
 
@@ -227,6 +228,13 @@ id_type!(
     /// An open question of the brief, `q-N` (not an element: it lives inside `brief`).
     QId,
     "q"
+);
+
+id_type!(
+    /// A heavy thing of the user, `thg-N` (not an element: it lives inside
+    /// `design_settings`).
+    ThgId,
+    "thg"
 );
 
 macro_rules! checked_string {

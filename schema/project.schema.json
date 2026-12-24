@@ -1,7 +1,7 @@
 {
   "$id": "https://github.com/sikkatu/SIKKATU/schema/project.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Sikkatu project.json, schema 1.9.0",
+  "title": "Sikkatu project.json, schema 1.10.0",
   "description": "The whole model, one `project.json`.",
   "type": "object",
   "properties": {
@@ -753,6 +753,16 @@
               "type": "null"
             }
           ]
+        },
+        "things": {
+          "description": "The heavy things of the user (schema 1.10, PR 4.8): an empty list when they have said\nthat there are none, left out while nobody has asked.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/Thing"
+          }
         },
         "walls": {
           "description": "What the walls are built of, when the user has said it (schema 1.9, PR 4.3).",
@@ -2153,6 +2163,11 @@
           "description": "Those who mend the roof.",
           "type": "string",
           "const": "repair"
+        },
+        {
+          "description": "A heavy thing of the user (`design_settings.things`, schema 1.10).",
+          "type": "string",
+          "const": "thing"
         }
       ]
     },
@@ -3417,7 +3432,7 @@
           ]
         },
         "utm_origin": {
-          "description": "The first vertex of the plot rounded to a whole UTM metre: the project origin.",
+          "description": "The project origin on the map: the lower left corner of the plot, or the whole metre\nnext to a corner in a project of before PR 4.8.",
           "anyOf": [
             {
               "$ref": "#/$defs/Fact_of_UtmOrigin"
@@ -4004,6 +4019,144 @@
         "right"
       ]
     },
+    "ThgId": {
+      "type": "string",
+      "pattern": "^thg-[1-9][0-9]*$"
+    },
+    "Thing": {
+      "description": "A heavy thing the user brings into the house, which nobody but the user can know of\n(schema 1.10, PR 4.8). Its load goes with those that stand there for good.",
+      "type": "object",
+      "properties": {
+        "at": {
+          "description": "Its middle, where the user has said it; else the middle of the room\n([`crate::things`]).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Xy"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id": {
+          "$ref": "#/$defs/ThgId"
+        },
+        "kg_m2": {
+          "description": "Of what lies over a whole roof, by the square metre of its slope, when the user has\nsaid it; else as such things weigh on a roof of that kind.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Real"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kind": {
+          "$ref": "#/$defs/ThingKind"
+        },
+        "mass_kg": {
+          "description": "All of it as it stands there, a tank full of water; none of what lies over a whole\nroof.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Real"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "name": {
+          "description": "What the user calls it, where `kind` does not say it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "on_roof": {
+          "description": "It stands on the roof and not in a room.",
+          "type": "boolean"
+        },
+        "room": {
+          "description": "The room it stands in; of one on the roof the room under it. A room of the program of\nthe brief keeps its id in every plan, so a thing may have its room before the plan.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SpcId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "size_mm": {
+          "description": "Its two sides on the floor and its height.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/Mm"
+          },
+          "maxItems": 3,
+          "minItems": 3
+        },
+        "source": {
+          "$ref": "#/$defs/Source"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "source"
+      ]
+    },
+    "ThingKind": {
+      "description": "What a heavy thing is.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "hot_tub",
+            "aquarium",
+            "piano",
+            "grand_piano",
+            "billiard_table",
+            "safe"
+          ]
+        },
+        {
+          "description": "A tank of water, for the house or its heating.",
+          "type": "string",
+          "const": "water_tank"
+        },
+        {
+          "description": "A pool in the house or on its roof, with its bowl. One in the garden is not of the\nhouse.",
+          "type": "string",
+          "const": "pool"
+        },
+        {
+          "description": "A stove or a fireplace of brick with its chimney.",
+          "type": "string",
+          "const": "stove"
+        },
+        {
+          "description": "Solar panels over a whole roof.",
+          "type": "string",
+          "const": "solar_panels"
+        },
+        {
+          "description": "Soil and plants over a whole flat roof.",
+          "type": "string",
+          "const": "green_roof"
+        },
+        {
+          "description": "Anything else, by its name.",
+          "type": "string",
+          "const": "other"
+        }
+      ]
+    },
     "Timestamp": {
       "type": "string",
       "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
@@ -4035,6 +4188,10 @@
         "east_mm": {
           "type": "integer",
           "format": "int64"
+        },
+        "grid_angle_deg": {
+          "description": "Where the north of the grid lies from the project Y axis, counter-clockwise, degrees;\nleft out when the axes of the project run along the grid (schema 1.10, PR 4.8). True\nnorth (`north_angle_deg`) lies from it by the convergence of the meridians.",
+          "$ref": "#/$defs/Deg"
         },
         "hemisphere": {
           "$ref": "#/$defs/Hemisphere"

@@ -1464,6 +1464,7 @@ pub fn apply_sketch(p: &mut Project, s: &Sketch, file: &str, bytes: &[u8]) -> Ap
     let before = (to_value(&p.site), to_value(&p.brief));
     let mut out = Applied::default();
     let plot = s.plots.first();
+    let was = p.site.boundary.as_ref().map(|b| b.value.clone());
     if let Some(plot) = plot {
         let contour: Vec<Xy> = plot.pts.iter().map(|q| Xy::new(q.x, q.y)).collect();
         if p.site.boundary.as_ref().map(|b| &b.value) != Some(&contour) {
@@ -1480,6 +1481,7 @@ pub fn apply_sketch(p: &mut Project, s: &Sketch, file: &str, bytes: &[u8]) -> Ap
         let (_, side) = entry_side(plot, e.at);
         p.brief.entry_side = Some(Fact::new(side, source(file, &e.handle)));
     }
+    crate::plot::keep_place(p, was.as_deref());
     fit_site(p);
 
     // The rooms, in the order of the file.

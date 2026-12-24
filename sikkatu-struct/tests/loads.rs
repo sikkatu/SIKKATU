@@ -189,7 +189,7 @@ fn file(p: &Project) -> LoadsFile {
         file: "model.ifc".into(),
         sha256: sikkatu_model::sha256_hex(b"model"),
     };
-    loads_file(p, of, &str::to_string).unwrap()
+    loads_file(p, of, &str::to_string, None).unwrap()
 }
 
 /// Every load and every part of the frame says where in the house it is: the storey whose

@@ -13,6 +13,7 @@ pub mod answer;
 pub mod brief;
 pub mod call;
 pub mod dispatch;
+pub mod earth;
 pub mod gates;
 pub mod inputs;
 pub mod journal;
@@ -21,6 +22,7 @@ pub mod loads;
 pub mod lock;
 pub mod ops;
 pub mod plan;
+pub mod plot;
 pub mod registry;
 pub mod release;
 pub mod replay;
@@ -32,6 +34,7 @@ pub mod staging;
 pub mod status;
 pub mod store;
 pub mod structure;
+pub mod things;
 pub mod tools;
 pub mod trace;
 pub mod util;
@@ -68,4 +71,4 @@ pub use util::utc_now;
 
 /// Current project phase; read by `cargo xtask refs-check` to decide which
 /// PR rows of `tests/refs.tsv` are already expected to be in place.
-pub const PHASE: u32 = 3;
+pub const PHASE: u32 = 4;

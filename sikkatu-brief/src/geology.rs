@@ -268,7 +268,8 @@ pub fn place(
             }
             (Some((lat, lon)), None, Some(o)) => {
                 let u = forward_in(lat.0, lon.0, o.zone, o.hemisphere == Hemisphere::S);
-                out.push((Mm(mm(u.east_m) - o.east_mm), Mm(mm(u.north_m) - o.north_mm)));
+                let at = o.in_project(u.east_m, u.north_m);
+                out.push((at.0, at.1));
                 by = PlacedBy::UtmOrigin;
             }
             _ => return Err(GeologyError::new("geology-no-position", b.id.as_str())),
@@ -286,7 +287,26 @@ pub fn place(
     Ok((out, by))
 }
 
-/// How far from the origin of the project (the first corner of the plot) a borehole
+/// Puts the boreholes whose coordinates are known where they are in a frame that has just
+/// come from a map (PR 4.8): how many went, and how many stay, their coordinates unknown.
+pub fn place_again(p: &mut Project) -> (usize, usize) {
+    let Some(o) = p.site.utm_origin.as_ref().map(|o| o.value.clone()) else {
+        return (0, p.geology.boreholes.len());
+    };
+    let mut left = 0;
+    for b in &mut p.geology.boreholes {
+        let (Some(lat), Some(lon)) = (b.lat, b.lon) else {
+            left += 1;
+            continue;
+        };
+        let u = forward_in(lat.0, lon.0, o.zone, o.hemisphere == Hemisphere::S);
+        let at = o.in_project(u.east_m, u.north_m);
+        (b.x_mm, b.y_mm) = (at.0, at.1);
+    }
+    (p.geology.boreholes.len() - left, left)
+}
+
+/// How far from the origin of the project (a corner of the plot) a borehole
 /// may lie, mm.
 pub const FAR_MM: f64 = 2_000_000.0;
 
@@ -433,6 +453,7 @@ mod tests {
                 hemisphere: Hemisphere::N,
                 east_mm: mm(u1.east_m) - 10_000,
                 north_mm: mm(u1.north_m) - 20_000,
+                grid_angle_deg: Default::default(),
             },
             Source::Default {
                 rule: "test".into(),
