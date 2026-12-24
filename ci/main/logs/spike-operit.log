@@ -4,7 +4,7 @@ Hosted Compute Agent
 Version: 20261207.648
 Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
 Build Date: 2026-12-07T12:11:09Z
-Worker ID: {d804f77f-6418-4209-af74-bace9ab35c54}
+Worker ID: {e2aa89e9-342a-4185-a046-a9fbb353c766}
 Region: eastus
 Cloud: Azure
 ##[endgroup]
@@ -54,7 +54,7 @@ Working directory is '/home/runner/work/SIKKATU/SIKKATU'
 [command]/usr/bin/git version
 git version 2.56.1
 ##[endgroup]
-Temporarily overriding HOME='/home/runner/work/_temp/56125f97-e84f-4e10-ad86-ac2c92201162' before making global git config changes
+Temporarily overriding HOME='/home/runner/work/_temp/38c004b3-5dd5-4c1c-bb03-929259968647' before making global git config changes
 Adding repository directory to the temporary git global config as a safe directory
 [command]/usr/bin/git config --global --add safe.directory /home/runner/work/SIKKATU/SIKKATU
 Deleting the contents of '/home/runner/work/SIKKATU/SIKKATU'
@@ -126,18 +126,18 @@ env:
  Downloading crates ...
   Downloaded zmij v1.0.23
   Downloaded itoa v1.0.19
-  Downloaded httparse v1.10.1
-  Downloaded serde_core v1.0.230
-  Downloaded serde_json v1.0.157
   Downloaded memchr v2.8.4
-   Compiling zmij v1.0.23
+  Downloaded serde_core v1.0.230
+  Downloaded httparse v1.10.1
+  Downloaded serde_json v1.0.157
    Compiling serde_core v1.0.230
+   Compiling zmij v1.0.23
    Compiling httparse v1.10.1
    Compiling serde_json v1.0.157
     Checking memchr v2.8.4
     Checking itoa v1.0.19
     Checking s-operit-probe v0.1.0 (/home/runner/work/SIKKATU/SIKKATU/spikes/operit-probe)
-    Finished `release` profile [optimized] target(s) in 2.85s
+    Finished `release` profile [optimized] target(s) in 2.39s
 ##[group]Run cargo test --release --locked
 cargo test --release --locked
 shell: /usr/bin/bash -e {0}
@@ -151,7 +151,7 @@ env:
    Compiling httparse v1.10.1
    Compiling serde_json v1.0.157
    Compiling s-operit-probe v0.1.0 (/home/runner/work/SIKKATU/SIKKATU/spikes/operit-probe)
-    Finished `release` profile [optimized] target(s) in 8.85s
+    Finished `release` profile [optimized] target(s) in 7.63s
      Running unittests src/lib.rs (target/release/deps/s_operit_probe-522a505554e99410)
 
 running 16 tests
@@ -161,12 +161,12 @@ test journal::tests::chain_and_seq ... ok
 test ops::tests::catalog_and_summary ... ok
 test ops::tests::codes_statuses_exits ... ok
 test report::tests::no_cyrillic_in_the_report ... ok
-test report::tests::route_b_needs_the_package_cyrillic_and_a_long_job ... ok
+test report::tests::empty_log_says_not_checked ... ok
 test report::tests::verdicts_from_entries ... ok
+test report::tests::route_b_needs_the_package_cyrillic_and_a_long_job ... ok
 test texts::tests::keys_and_placeholders ... ok
 test texts::tests::missing_key_panics - should panic ... ok
 test util::tests::secrets_compare ... ok
-test report::tests::empty_log_says_not_checked ... ok
 test util::tests::utc_dates ... ok
 test ops::tests::big_lines_and_size ... ok
 test util::tests::sha256_matches_the_standard_vectors ... ok
@@ -180,9 +180,9 @@ running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
+     Running tests/probe.rs (target/release/deps/probe-93ad98d2b908d699)
 
 running 8 tests
-     Running tests/probe.rs (target/release/deps/probe-93ad98d2b908d699)
 test cad_against_a_stand_in ... ok
 test command_line_codes_and_journal ... ok
 test mcp_stateless_era ... ok
@@ -203,7 +203,7 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 Post job cleanup.
 [command]/usr/bin/git version
 git version 2.56.1
-Temporarily overriding HOME='/home/runner/work/_temp/e6d5b278-d1b5-40c5-8891-0b9fc387e02a' before making global git config changes
+Temporarily overriding HOME='/home/runner/work/_temp/c37a7f2f-8abd-4f79-90a0-872237d8d1ea' before making global git config changes
 Adding repository directory to the temporary git global config as a safe directory
 [command]/usr/bin/git config --global --add safe.directory /home/runner/work/SIKKATU/SIKKATU
 [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
