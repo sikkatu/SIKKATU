@@ -61,10 +61,22 @@ pub fn project(root: &Path, dir: &Path, name: &str) -> Result<PathBuf, String> {
     Ok(p)
 }
 
+/// The end of the name of a house that stands under snow (PR 5.7).
+pub const UNDER_SNOW: &str = "-snow";
+
 /// The project of a house under `dir` as it is before its frame: with its plan and its soil.
-/// The two samples have their frames as well.
+/// The two samples have their frames as well. `b11-snow` is `b11` in the fourth snow region.
 pub fn planned(root: &Path, dir: &Path, name: &str) -> Result<PathBuf, String> {
     let p = dir.join(name);
+    if let Some(bare) = name.strip_suffix(UNDER_SNOW) {
+        let there = dir.join("bare");
+        fs::create_dir_all(&there).map_err(|e| e.to_string())?;
+        let from = planned(root, &there, bare)?;
+        fs::rename(&from, &p).map_err(|e| format!("{}: {e}", from.display()))?;
+        let snow = json!({"snow": {"region": 4}, "quote": "the fourth snow region"});
+        must("site.set", snow, &p)?;
+        return Ok(p);
+    }
     if name.starts_with("house") {
         sample(&root.join("tests/fixtures").join(name), &p)?;
     } else {

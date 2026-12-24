@@ -12,11 +12,11 @@ use std::collections::BTreeMap;
 
 use serde::Deserialize;
 use sikkatu_model::lang::{num, object, ByLang, TextFile};
-use sikkatu_model::loads_file::{ModelFile, ProjectOf};
+use sikkatu_model::loads_file::{version_of, ModelFile, ProjectOf};
 use sikkatu_model::results::{BarForces, Forces, Results, Sag, Second, SlabForces};
 use sikkatu_model::results_file::{
     BarResult, CheckOf, ElementResult, ForceKind, ForceOf, MomentOf, Peak, PileBack, ResultsFile,
-    Said, SlabField, SlabMoment, Units, FORMAT, VERSION,
+    Said, SlabField, SlabMoment, Units, FORMAT,
 };
 use sikkatu_model::{CmbId, Issue, Project, Real, Xyz};
 use sikkatu_norms::ends::Ends;
@@ -468,7 +468,7 @@ pub fn results_file(
     });
     Some(ResultsFile {
         format: FORMAT.into(),
-        version: VERSION,
+        version: version_of(&p.loads.cases),
         model,
         project: ProjectOf {
             uuid: p.meta.uuid.as_str().to_string(),

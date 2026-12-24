@@ -16,10 +16,10 @@ Source: the houses `tests/fixtures/house-a` and `tests/fixtures/house-b` with th
 - `house-a.model.results.json`: the file a program draws the results from (`export.all`, PR
   4.6), an example for whoever writes such a program; its schema is
   `schema/model-results.schema.json`. Written and compared by `solve-golden` as well.
-- `houses.tsv`: fourteen houses taken the whole way, from the words of the client to what their
-  piles carry, by `cargo xtask chain` (PR 4.6; `b09` under a gable and `b11` under a hip roof
-  since PR 5.7): the run, the first of the SHA-256 of the file
-  for a drawing program, the weight, the piles, the settlement and the sags beside their limits,
+- `houses.tsv`: sixteen houses taken the whole way, from the words of the client to what their
+  piles carry, by `cargo xtask chain` (PR 4.6; since PR 5.7 `b09` under a gable and `b11` under
+  a hip roof, and both once more in the fourth snow region): the run, the first of the SHA-256
+  of the file for a drawing program, the weight, the piles, the settlement and the sags beside their limits,
   what the columns and the groups of piles carry for one ton counted by the lever, and how far
   the numbers go on a mesh twice as fine; then the bars of its columns and beams (PR 5.2): the
   steel, the hours to tie it, the diameters, the kinds of columns, how much of the strength the

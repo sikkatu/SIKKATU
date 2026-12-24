@@ -30,7 +30,8 @@
 //! belong to the forces: norms ask for forces and for sags with different stiffness.
 //!
 //! A reader skips the fields it does not know; a change that would mislead it raises
-//! `version`.
+//! `version`: as in the file of the loads, where some cases stand in place of each other
+//! ([`crate::loads_file::version_of`]).
 
 use std::collections::BTreeMap;
 

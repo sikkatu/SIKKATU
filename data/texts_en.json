@@ -415,6 +415,13 @@
       "lc-5": "Work on the roof"
     },
     "snow_case": "Snow on the roof",
+    "snow_even_case": "Snow lies evenly",
+    "snow_more_case": {
+      "N": "Snow, more on the north slope",
+      "E": "Snow, more on the east slope",
+      "S": "Snow, more on the south slope",
+      "W": "Snow, more on the west slope"
+    },
     "layers": {
       "tile": "tiles",
       "screed": "screed",
@@ -444,7 +451,9 @@
     "snow": "snow on the ground",
     "snow_region": "snow on the ground, snow region {region}",
     "snow_wall": "snow at the wall of a higher part of the house, with a margin",
-    "snow_uneven": "uneven snow on a roof of two slopes, with a margin",
+    "snow_valley": "snow in a valley where two slopes meet, with a margin",
+    "snow_more": "the slope the wind carries snow to: × {times}",
+    "snow_less": "the slope the wind carries it from: × {times}",
     "thing": "{name}: {kg} kg on {w} × {d} m",
     "thing_over": "{name}: {kg} kg/m² of the roof",
     "said": "the words of the client: “{quote}”",

@@ -415,6 +415,13 @@
       "lc-5": "屋面检修"
     },
     "snow_case": "屋面积雪",
+    "snow_even_case": "积雪均匀分布",
+    "snow_more_case": {
+      "N": "积雪，北坡较多",
+      "E": "积雪，东坡较多",
+      "S": "积雪，南坡较多",
+      "W": "积雪，西坡较多"
+    },
     "layers": {
       "tile": "瓷砖",
       "screed": "找平层",
@@ -444,7 +451,9 @@
     "snow": "地面积雪",
     "snow_region": "地面积雪，雪压分区 {region}",
     "snow_wall": "高低屋面墙边的积雪，偏安全取值",
-    "snow_uneven": "双坡屋面的不均匀积雪，偏安全取值",
+    "snow_valley": "两坡相交的斜沟处积雪，偏安全取值",
+    "snow_more": "风把雪吹到的坡面：× {times}",
+    "snow_less": "雪被风吹走的坡面：× {times}",
     "thing": "{name}：{kg} 千克，占地 {w} × {d} 米",
     "thing_over": "{name}：屋面每平方米 {kg} 千克",
     "said": "客户原话：“{quote}”",

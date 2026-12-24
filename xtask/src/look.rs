@@ -176,7 +176,14 @@ pub fn look(p: &Path, again: &Path) -> Result<Look, String> {
     let drawn = first.get("out/model.results.json");
     let drawn = drawn.map(|b| sha256_hex(b).as_str()[..12].to_string());
 
-    let kn: f64 = results.balance.iter().map(|b| b.loads_kn.0).sum();
+    // Snow that lies otherwise is the same snow: it stands in place of what is counted here.
+    let cases = &model.loads.cases;
+    let counts = |b: &&Balance| {
+        let of = cases.iter().find(|c| c.id == b.case);
+        of.is_some_and(|c| c.instead_of.is_none())
+    };
+    let counted = results.balance.iter().filter(counts);
+    let kn: f64 = counted.map(|b| b.loads_kn.0).sum();
     let off =
         |b: &Balance| 100.0 * (b.piles_kn.0 - b.loads_kn.0).abs() / b.loads_kn.0.abs().max(1.0);
     let most = |v: &mut dyn Iterator<Item = f64>| v.fold(0.0, f64::max);

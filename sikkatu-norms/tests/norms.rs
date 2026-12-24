@@ -6,7 +6,7 @@
 use std::fs;
 
 use serde_json::Value;
-use sikkatu_model::{from_json_str, BhId, Geology, PileInstall, Project, RoofKind};
+use sikkatu_model::{from_json_str, BhId, Geology, PileInstall, Project};
 use sikkatu_norms::ground::{Density, Ground, Row};
 use sikkatu_norms::pile::{allowed, Limit, PileSpec};
 use sikkatu_norms::report::{capacity, tips, PileShape};
@@ -58,21 +58,26 @@ fn combinations_hand_case() {
     assert_eq!(p.combinations(four).len(), 6);
 }
 
-/// Snow by hand. Region III: 1.5 kPa on the ground; all of it lies on a shed roof of 12
-/// degrees, half of it at 45, none at 60; a gable roof bears a quarter more. At a wall 3 m
-/// high it may be 3 x 200 x 9.81 / 1000 = 5.886 kPa, less than four times 1.5; at one of
-/// 0.5 m no more than on the ground; at one of 4 m four times 1.5. Its factor is 1.4 and
-/// half of it acts long: 1.4 x 0.5 = 0.7, as the second long load 0.665.
+/// Snow by hand. Region III: 1.5 kPa on the ground; all of it lies on a slope of 12 degrees,
+/// half of it at 45, none at 60. From 15 to 40 degrees the wind carries a quarter of it over
+/// the ridge. At the line of a valley there is half as much more at 15 degrees, twice as much
+/// from 30 on. At a wall 3 m high it may be 3 x 200 x 9.81 / 1000 = 5.886 kPa, less than four
+/// times 1.5; at one of 0.5 m no more than on the ground; at one of 4 m four times 1.5. Its
+/// factor is 1.4 and half of it acts long: 1.4 x 0.5 = 0.7, as the second long load 0.665.
 #[test]
 fn snow_hand_case() {
     let p = package("sp-ru").unwrap();
     let regions = &p.snow_regions().ground_kpa;
     assert_eq!((regions.len(), regions[2], regions[7]), (8, 1.5, 4.0));
-    let on = |kind, deg| p.snow_on_roof(1.5, kind, deg);
-    assert_eq!(on(RoofKind::Shed, 12.0), 1.5);
-    assert_eq!(on(RoofKind::Shed, 45.0), 0.75);
-    assert_eq!(on(RoofKind::Shed, 60.0), 0.0);
-    assert_eq!(on(RoofKind::Gable, 25.0), 1.875);
+    let on = |deg| p.snow_on_roof(1.5, deg);
+    assert_eq!([on(12.0), on(30.0), on(45.0)], [1.5, 1.5, 0.75]);
+    assert_eq!([on(60.0), on(75.0)], [0.0, 0.0]);
+    let carried = p.snow_carried();
+    assert_eq!((carried.less, carried.more), (0.75, 1.25));
+    let on = [14.9, 15.0, 40.0, 40.1].map(|deg| carried.on(deg));
+    assert_eq!(on, [false, true, true, false]);
+    let valley = [0.0, 15.0, 30.0, 45.0].map(|deg| p.snow_valley().at_line(deg));
+    assert_eq!(valley, [0.0, 0.5, 1.0, 1.0]);
     assert!((p.snow_at_wall(1.5, 3000) - 5.886).abs() < 1e-9);
     assert_eq!(p.snow_at_wall(1.5, 500), 1.5);
     assert_eq!(p.snow_at_wall(1.5, 4000), 6.0);

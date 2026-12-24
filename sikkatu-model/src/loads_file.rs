@@ -23,8 +23,11 @@
 //!   against `allow_kn`. All above them stays by the levers.
 //!
 //! Numbers by cases stand in the order of `cases`. A combination is the sum of the cases
-//! times its factors. A reader skips the fields it does not know; a change that would
-//! mislead it raises `version`.
+//! times its factors. Snow may lie in several ways, a case for each: one that has
+//! `instead_of` stands in place of that case, so a sum over the cases takes one of them, the
+//! named one until the reader is asked for another. A reader skips the fields it does not know;
+//! a change that would mislead it raises `version`: a file with such cases is of the version
+//! [`ONE_OF`], any other stays of the version [`VERSION`].
 
 use std::collections::BTreeMap;
 
@@ -32,7 +35,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::ids::*;
-use crate::model::{LoadNature, LoadValue, LoadWhat};
+use crate::model::{LoadCase, LoadNature, LoadValue, LoadWhat};
 use crate::units::{Real, Xyz};
 
 /// The name of the file in a release.
@@ -41,6 +44,17 @@ pub const MODEL_LOADS: &str = "model.loads.json";
 pub const FORMAT: &str = "sikkatu-loads";
 /// The version of the format this program writes.
 pub const VERSION: u32 = 1;
+/// The version of a file some of whose cases stand in place of each other: a reader that adds
+/// all of them up would count the snow more than once.
+pub const ONE_OF: u32 = 2;
+
+/// The version of a file with these cases.
+pub fn version_of(cases: &[LoadCase]) -> u32 {
+    match cases.iter().any(|c| c.instead_of.is_some()) {
+        true => ONE_OF,
+        false => VERSION,
+    }
+}
 
 /// The parts of a house that are no storeys: the foundation, and the roof with the beams and
 /// slabs under it.
@@ -135,6 +149,10 @@ pub struct CaseOf {
     pub source: String,
     /// The part of the loads that acts long.
     pub long_share: Real,
+    /// The case it stands in place of, never beside it: the same snow, lying otherwise. The
+    /// house bears one of them at a time, so a sum over the cases takes one of them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub instead_of: Option<LcId>,
     pub total_kn: Real,
     pub total_t: Real,
     /// The numbers the loads are made with, each with its source.

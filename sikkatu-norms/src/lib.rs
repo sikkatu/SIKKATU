@@ -36,7 +36,7 @@ pub mod weights;
 
 use serde::{Deserialize, Serialize};
 use sikkatu_model::{
-    BhId, CmbId, Geology, LcId, LoadCase, MaterialKind, Project, RoofKind, RoomKind, Sha256Hex,
+    BhId, CmbId, Geology, LcId, LoadCase, MaterialKind, Project, RoomKind, Sha256Hex,
 };
 
 use crate::ground::Stratum;
@@ -101,6 +101,8 @@ pub struct CaseSpec {
     pub nature: Nature,
     pub gamma_f: f64,
     pub long_share: f64,
+    /// The case it stands in place of: no combination has both.
+    pub instead_of: Option<LcId>,
     /// Of the factor; a case read from a project does not repeat it.
     pub source: Option<Source>,
 }
@@ -112,6 +114,7 @@ impl From<&LoadCase> for CaseSpec {
             nature: c.nature,
             gamma_f: c.gamma_f.0,
             long_share: c.long_share.0,
+            instead_of: c.instead_of.clone(),
             source: None,
         }
     }
@@ -122,6 +125,41 @@ impl From<&LoadCase> for CaseSpec {
 pub struct SnowRegions {
     pub ground_kpa: Vec<f64>,
     pub source: Source,
+}
+
+/// The snow the wind carries over a ridge: on one side of it less than fell, on the other
+/// more, for slopes from one angle to another.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct SnowCarried {
+    pub less: f64,
+    pub more: f64,
+    pub from_deg: f64,
+    pub to_deg: f64,
+    pub source: Source,
+}
+
+impl SnowCarried {
+    /// Whether it is reckoned with on a slope.
+    pub fn on(&self, slope_deg: f64) -> bool {
+        (self.from_deg..=self.to_deg).contains(&slope_deg)
+    }
+}
+
+/// The snow that gathers in a valley: at its line `more` times more than fell on slopes of an
+/// angle and steeper, less on flatter ones; up the slope it is less and less, at its top as much
+/// as fell.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct SnowValley {
+    pub more: f64,
+    pub full_from_deg: f64,
+    pub source: Source,
+}
+
+impl SnowValley {
+    /// How much more there is at the line of a valley, in shares of what fell.
+    pub fn at_line(&self, slope_deg: f64) -> f64 {
+        self.more * (slope_deg / self.full_from_deg).clamp(0.0, 1.0)
+    }
 }
 
 /// The limit state a combination is for.
@@ -235,9 +273,14 @@ pub trait NormPackage: Sync {
     /// `lc-5` where snow is the larger load on the roof: it has a factor of its own.
     fn snow_case(&self) -> &CaseSpec;
     fn snow_regions(&self) -> &SnowRegions;
-    /// The snow on a roof of this kind and slope where the ground bears `ground_kpa`, kPa of
-    /// the plan.
-    fn snow_on_roof(&self, ground_kpa: f64, kind: RoofKind, slope_deg: f64) -> f64;
+    /// The snow on a slope of this angle where the ground bears `ground_kpa`, kPa of the plan,
+    /// as it falls.
+    fn snow_on_roof(&self, ground_kpa: f64, slope_deg: f64) -> f64;
+    /// How the wind carries it over a ridge (PR 5.7): a case for each side it carries it to, in
+    /// place of `lc-5`.
+    fn snow_carried(&self) -> &SnowCarried;
+    /// How it gathers in a valley (PR 5.7).
+    fn snow_valley(&self) -> &SnowValley;
     /// The snow that gathers on a lower roof at the wall of a higher part of the house,
     /// `step_mm` high, kPa of the plan.
     fn snow_at_wall(&self, ground_kpa: f64, step_mm: i64) -> f64;

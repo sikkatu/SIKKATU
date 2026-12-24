@@ -200,6 +200,72 @@ fn cad_solid_tells_what_is_touched() {
     assert!(solids.draw(p, &marked).unwrap().png != solids.draw(p, &above).unwrap().png);
 }
 
+/// Snow that may lie in several ways: over the house it lies once, and a column carries it once,
+/// though the core of SikkatuCAD that draws them adds up the cases it is given.
+#[test]
+fn cad_solid_has_the_snow_once() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path();
+    let file = tests_dir().join("fixtures/house-b/project.json");
+    let m: Project = from_json_str(&fs::read_to_string(file).unwrap()).unwrap();
+    Store::create(p, &m).unwrap();
+    let snow = json!({"snow": {"kpa": 2.0}, "quote": "two kilopascals of snow"});
+    ok("site.set", snow, p);
+    ok("struct.derive", json!({}), p);
+    let a = ok("loads.build", json!({}), p);
+    let cases = a["cases"].as_array().unwrap();
+    let together = |c: &&Value| c["instead_of"].is_null();
+    let own = cases.iter().filter(together).count();
+    assert!(own == 5 && cases.len() > 6, "{a}");
+    let kn = |c: &Value| c["total_kn"].as_f64().unwrap();
+    let all: f64 = cases.iter().filter(together).map(kn).sum();
+
+    let solids = Solids::default();
+    for look in [Look::Loads, Look::Way] {
+        let said = solids.draw(p, &asked(look)).unwrap().said;
+        let sums = said["loads"]["sums"].as_array().unwrap();
+        let sum: f64 = sums.iter().map(|s| s.as_f64().unwrap()).sum();
+        assert_eq!(sums.len(), cases.len());
+        assert!((sum - all).abs() < 1.0, "{sum} for {all}");
+    }
+    // Of the columns that stand free of the walls, what each of them carries.
+    let m = model(p);
+    let level = &m.levels[0];
+    let sent = parcel("out.publish", &m, p).unwrap();
+    let file: Value = serde_json::from_slice(sent.file("model.loads.json").unwrap()).unwrap();
+    assert_eq!(file["version"], 2);
+    let metres = |mm: i64| mm as f64 / 1000.0;
+    let axis = |id| metres(m.grid.iter().find(|g| &g.id == id).unwrap().pos_mm.0);
+    let mut seen = 0;
+    for col in &m.structure.columns {
+        let over = metres(level.elevation_mm.0) + 1.4;
+        let spot = [axis(&col.node.x), axis(&col.node.y), over];
+        let got = solids.touched(p, &at(level.id.as_str(), spot), MIDDLE);
+        let got = got.unwrap();
+        if got["id"] != json!(col.id) {
+            continue;
+        }
+        let guid = sikkatu_ifc::guid(m.meta.uuid.as_str(), &[col.id.as_str()]);
+        let by_case = file["elements"][guid.as_str()]["kn"].as_array().unwrap();
+        let once: f64 = by_case[..5].iter().map(|k| k.as_f64().unwrap()).sum();
+        assert!((got["kn"].as_f64().unwrap() - once).abs() < 0.1, "{got}");
+        seen += 1;
+    }
+    assert!(seen > 0, "no column is to be touched");
+    // The analysis over the house as well.
+    ok("solve.run", json!({}), p);
+    for look in [
+        Look::Used,
+        Look::Sag,
+        Look::Moments,
+        Look::Slabs,
+        Look::Piles,
+        Look::Columns,
+    ] {
+        assert!(solids.draw(p, &asked(look)).is_ok(), "{look:?}");
+    }
+}
+
 #[test]
 fn cad_solid_of_a_variant_is_the_house_it_would_be() {
     let d = tempfile::tempdir().unwrap();

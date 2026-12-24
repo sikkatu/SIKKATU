@@ -15,6 +15,7 @@ mod place;
 mod rules;
 mod scheme;
 mod show;
+mod snow;
 mod things;
 mod walls;
 
@@ -30,6 +31,7 @@ pub use place::{place_of, snow_of, FoundBy, Place, SnowHere};
 pub use rules::{struct_rules, StructRules};
 pub use show::loads_file;
 pub use sikkatu_model::frame::Span;
+pub use snow::{snow_ways, Lies, OnRoofs, Patch, Snowfall};
 pub use things::{blank, homeless, sized};
 pub use walls::{build_walls, masonry_of, walls_unsaid};
 

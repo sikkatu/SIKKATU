@@ -12,8 +12,8 @@ use serde::Deserialize;
 use sikkatu_model::lang::num;
 use sikkatu_model::lang::{object, ByLang, TextFile};
 use sikkatu_model::loads_file::{
-    CaseOf, CombinationOf, ElementOf, LoadOf, LoadShape, LoadsFile, ModelFile, PassOf, ProjectOf,
-    SurfaceOf, Units, BASE, FORMAT, ROOF, VERSION,
+    version_of, CaseOf, CombinationOf, ElementOf, LoadOf, LoadShape, LoadsFile, ModelFile, PassOf,
+    ProjectOf, SurfaceOf, Units, BASE, FORMAT, ROOF,
 };
 use sikkatu_model::units::poly;
 use sikkatu_model::{
@@ -46,6 +46,7 @@ pub(crate) fn case_of(c: &LoadCase) -> CaseOf {
         gamma_f: c.gamma_f,
         source: c.source.clone(),
         long_share: c.long_share,
+        instead_of: c.instead_of.clone(),
         total_kn: c.total_kn,
         total_t: c.total_t,
         values: c.values.clone(),
@@ -393,7 +394,7 @@ pub fn loads_file(
     };
     Some(LoadsFile {
         format: FORMAT.into(),
-        version: VERSION,
+        version: version_of(&p.loads.cases),
         model,
         project: ProjectOf {
             uuid: p.meta.uuid.as_str().to_string(),

@@ -56,14 +56,19 @@ fn loads_build(model: &mut Project, _: &Value, ctx: &OpCtx) -> Result<Value, Cal
         .cases
         .iter()
         .map(|c| {
-            json!({
+            let mut said = json!({
                 "id": c.id,
                 "name": c.name,
                 "total_kn": c.total_kn,
                 "total_t": c.total_t,
                 "gamma_f": c.gamma_f,
                 "loads": c.loads.len(),
-            })
+            });
+            // The same snow, lying otherwise: not to be added to the case it stands for.
+            if let Some(id) = &c.instead_of {
+                said["instead_of"] = json!(id);
+            }
+            said
         })
         .collect();
     let columns = model.structure.columns.iter().filter_map(|c| {

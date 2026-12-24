@@ -18,7 +18,7 @@ use crate::ids::*;
 use crate::units::{Deg, Mm, Real, Xy, Xyz};
 
 /// The version of the schema this crate reads and writes.
-pub const SCHEMA_VERSION: &str = "1.11.0";
+pub const SCHEMA_VERSION: &str = "1.12.0";
 
 /// The norm package of a new project.
 pub const DEFAULT_NORM_PACKAGE: &str = "sp-ru";
@@ -1557,6 +1557,10 @@ pub struct LoadCase {
     pub gamma_f: Real,
     /// The part of the loads that acts long; 1 for a permanent case.
     pub long_share: Real,
+    /// The case it stands in place of, never beside it: the same snow, lying otherwise. Two
+    /// cases in place of one are not there together either.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub instead_of: Option<LcId>,
     /// Where the factor comes from: the document and its clause.
     pub source: String,
     /// What the loads are made with, each number with where it comes from.
@@ -1568,6 +1572,22 @@ pub struct LoadCase {
     pub total_t: Real,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub origin: Option<Origin>,
+}
+
+/// The cases by their places in the list: each that may be there beside all the others, with
+/// those that stand in its place.
+pub fn one_of(cases: &[LoadCase]) -> Vec<Vec<usize>> {
+    let place = |id: &LcId| cases.iter().position(|c| &c.id == id);
+    let mut out: Vec<Vec<usize>> = Vec::new();
+    for (i, c) in cases.iter().enumerate() {
+        let instead = c.instead_of.as_ref().and_then(place);
+        let had = out.iter_mut().find(|g| instead.is_some_and(|j| g[0] == j));
+        match had {
+            Some(g) => g.push(i),
+            None => out.push(vec![i]),
+        }
+    }
+    out
 }
 
 /// How long the loads of a case act.

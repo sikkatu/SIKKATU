@@ -17,8 +17,7 @@ use std::sync::OnceLock;
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
 use sikkatu_model::{
-    sha256_hex, to_canonical_line, BhId, CmbId, Geology, LcId, PileInstall, RoofKind, RoomKind,
-    Sha256Hex,
+    sha256_hex, to_canonical_line, BhId, CmbId, Geology, LcId, PileInstall, RoomKind, Sha256Hex,
 };
 
 use crate::cite::{self, every_number_cited, Cite, Documents, Number};
@@ -30,7 +29,8 @@ use crate::sections::{Sections, SectionsFile};
 use crate::sp24::PileRules;
 use crate::{
     Analysis, AreaLoad, CaseSpec, Combination, CombinationKind, Concrete, Duration, LimitState,
-    Nature, NormPackage, PileLayout, Rebar, SnowRegions, Source, Stiffness,
+    Nature, NormPackage, PileLayout, Rebar, SnowCarried, SnowRegions, SnowValley, Source,
+    Stiffness,
 };
 
 /// The id of the package.
@@ -140,7 +140,8 @@ struct SnowFile {
     gamma_f: Number,
     long_share: Number,
     slope: SnowSlope,
-    uneven: Number,
+    carried: SnowOver,
+    valley: SnowDown,
     step: SnowStep,
 }
 
@@ -157,6 +158,26 @@ struct Regions {
 struct SnowSlope {
     full_to_deg: f64,
     none_from_deg: f64,
+    source: Cite,
+}
+
+/// Snow the wind carries over a ridge: so many times less and more of it on the two slopes.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SnowOver {
+    less: f64,
+    more: f64,
+    from_deg: f64,
+    to_deg: f64,
+    source: Cite,
+}
+
+/// Snow in a valley: so many times more at its line, all of it from the angle on.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SnowDown {
+    more: f64,
+    full_from_deg: f64,
     source: Cite,
 }
 
@@ -262,6 +283,8 @@ pub struct SpRu {
     psi_long: Psi,
     snow: SnowFile,
     snow_case: CaseSpec,
+    carried: SnowCarried,
+    valley: SnowValley,
     regions: SnowRegions,
     scale: SeismicScale,
     ground: GroundRules,
@@ -373,21 +396,40 @@ impl SpRu {
                     Nature::Permanent => 1.0,
                     Nature::Short => l.long_share.v,
                 },
+                instead_of: None,
                 source: Some(whole(&c.source)?),
             });
         }
         let snow = l.snow;
-        for c in [&snow.long_share.source, &snow.uneven.source] {
+        for c in [
+            &snow.long_share.source,
+            &snow.slope.source,
+            &snow.step.source,
+        ] {
             whole(c)?;
         }
-        for c in [&snow.slope.source, &snow.step.source] {
-            whole(c)?;
+        let carried = SnowCarried {
+            less: snow.carried.less,
+            more: snow.carried.more,
+            from_deg: snow.carried.from_deg,
+            to_deg: snow.carried.to_deg,
+            source: whole(&snow.carried.source)?,
+        };
+        let valley = SnowValley {
+            more: snow.valley.more,
+            full_from_deg: snow.valley.full_from_deg,
+            source: whole(&snow.valley.source)?,
+        };
+        let less = 0.0 <= carried.less && carried.less <= 1.0 && 1.0 <= carried.more;
+        if !(less && carried.from_deg < carried.to_deg && valley.full_from_deg > 0.0) {
+            return Err("loads.json: the snow the wind carries".into());
         }
         let snow_case = CaseSpec {
             id: LcId::new(5),
             nature: Nature::Short,
             gamma_f: snow.gamma_f.v,
             long_share: snow.long_share.v,
+            instead_of: None,
             source: Some(whole(&snow.gamma_f.source)?),
         };
         let regions = SnowRegions {
@@ -465,6 +507,8 @@ impl SpRu {
             psi_long: l.psi_long,
             snow,
             snow_case,
+            carried,
+            valley,
             regions,
             scale,
             ground,
@@ -590,14 +634,18 @@ impl NormPackage for SpRu {
         &self.regions
     }
 
-    fn snow_on_roof(&self, ground_kpa: f64, kind: RoofKind, slope_deg: f64) -> f64 {
+    fn snow_on_roof(&self, ground_kpa: f64, slope_deg: f64) -> f64 {
         let s = &self.snow.slope;
         let lies = (s.none_from_deg - slope_deg) / (s.none_from_deg - s.full_to_deg);
-        let uneven = match kind {
-            RoofKind::Flat | RoofKind::Shed => 1.0,
-            RoofKind::Gable | RoofKind::Hip => self.snow.uneven.v,
-        };
-        ground_kpa * lies.clamp(0.0, 1.0) * uneven
+        ground_kpa * lies.clamp(0.0, 1.0)
+    }
+
+    fn snow_carried(&self) -> &SnowCarried {
+        &self.carried
+    }
+
+    fn snow_valley(&self) -> &SnowValley {
+        &self.valley
     }
 
     fn snow_at_wall(&self, ground_kpa: f64, step_mm: i64) -> f64 {
@@ -610,9 +658,16 @@ impl NormPackage for SpRu {
     fn combinations(&self, cases: &[CaseSpec]) -> Vec<Combination> {
         let (permanent, short): (Vec<&CaseSpec>, Vec<&CaseSpec>) =
             cases.iter().partition(|c| c.nature == Nature::Permanent);
-        // The subsets of the short cases, the smaller first, each case leading in turn.
+        // The subsets of the short cases, the smaller first, each case leading in turn; none
+        // with two that stand in place of each other.
+        let kind = |i: usize| short[i].instead_of.as_ref().unwrap_or(&short[i].id);
+        let apart = |s: &Vec<usize>| {
+            let mut pairs = s.iter().enumerate();
+            pairs.all(|(k, i)| s[..k].iter().all(|j| kind(*j) != kind(*i)))
+        };
         let mut sets: Vec<Vec<usize>> = (1..1usize << short.len())
             .map(|bits| (0..short.len()).filter(|i| bits >> i & 1 == 1).collect())
+            .filter(apart)
             .collect();
         sets.sort_by_key(|s: &Vec<usize>| (s.len(), s.clone()));
         let orders: Vec<Vec<usize>> = sets.iter().flat_map(|s| leads(s)).collect();

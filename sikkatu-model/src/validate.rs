@@ -594,6 +594,21 @@ fn check_loads(p: &Project, out: &mut Vec<Issue>) {
             let at = format!("/loads/cases/{i}");
             out.push(schema(&id, &at, "gamma_f is above 0, long_share 0 to 1"));
         }
+        // In place of a case that is there by itself, and of one that may be absent.
+        let stands = |id: &crate::LcId| {
+            let mut all = p.loads.cases.iter();
+            let of = all.find(|o| &o.id == id);
+            let short = |o: &crate::LoadCase| o.nature == crate::LoadNature::Short;
+            of.is_some_and(|o| o.id != c.id && o.instead_of.is_none() && short(o) && short(c))
+        };
+        if c.instead_of.as_ref().is_some_and(|id| !stands(id)) {
+            let at = format!("/loads/cases/{i}/instead_of");
+            out.push(schema(
+                &id,
+                &at,
+                "a case that stands by itself for a short time",
+            ));
+        }
         for (j, l) in c.loads.iter().enumerate() {
             let at = format!("/loads/cases/{i}/loads/{j}");
             let frame = ["slb", "bem", "col", "ftg"];

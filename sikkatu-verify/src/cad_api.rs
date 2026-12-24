@@ -247,11 +247,16 @@ fn refused(status: u16, answer: &[u8]) -> Trouble {
     let reply: Value = serde_json::from_slice(answer).unwrap_or_default();
     let error = &reply["error"];
     let words = error["msg"].as_str().unwrap_or("").to_string();
+    // A file of the house is of a version it does not know yet.
+    let newer = matches!(
+        error["reason"].as_str(),
+        Some("loads_newer" | "results_newer")
+    );
     match status {
         401 => Trouble::Token,
         403 if error["code"] == "forbidden" && words.contains("only reads") => Trouble::ReadOnly,
         409 | 413 => Trouble::Full(words),
-        400 if words.starts_with("unknown op") => Trouble::Old,
+        400 if newer || words.starts_with("unknown op") => Trouble::Old,
         _ => Trouble::Other(status, words),
     }
 }
@@ -319,6 +324,11 @@ mod tests {
         assert_eq!(of(403, "forbidden", only), Trouble::ReadOnly);
         assert_eq!(of(409, "io", "512"), Trouble::Full("512".into()));
         assert_eq!(of(400, "bad_args", "unknown op: x"), Trouble::Old);
+        for reason in ["loads_newer", "results_newer"] {
+            let error = serde_json::json!({"code": "bad_args", "msg": "", "reason": reason});
+            let reply = serde_json::json!({"ok": false, "error": error});
+            assert_eq!(refused(400, reply.to_string().as_bytes()), Trouble::Old);
+        }
         let other = Trouble::Other(404, "no such file: a".into());
         assert_eq!(of(404, "not_found", "no such file: a"), other);
         assert_eq!(refused(500, b"<html>"), Trouble::Other(500, String::new()));

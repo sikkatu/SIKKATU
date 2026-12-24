@@ -415,6 +415,13 @@
       "lc-5": "Trabajos en el techo"
     },
     "snow_case": "Nieve en el techo",
+    "snow_even_case": "Nieve pareja en todo el techo",
+    "snow_more_case": {
+      "N": "Nieve, más en el lado norte del techo",
+      "E": "Nieve, más en el lado este del techo",
+      "S": "Nieve, más en el lado sur del techo",
+      "W": "Nieve, más en el lado oeste del techo"
+    },
     "layers": {
       "tile": "loseta",
       "screed": "firme de mortero",
@@ -444,7 +451,9 @@
     "snow": "nieve en el suelo",
     "snow_region": "nieve en el suelo, zona de nieve {region}",
     "snow_wall": "nieve junto al muro de una parte más alta de la casa, con margen",
-    "snow_uneven": "nieve desigual en un techo a dos aguas, con margen",
+    "snow_valley": "nieve en la limahoya donde se juntan dos aguas, con margen",
+    "snow_more": "el lado al que el viento lleva la nieve: × {times}",
+    "snow_less": "el lado del que el viento se la lleva: × {times}",
     "thing": "{name}: {kg} kg en {w} × {d} m",
     "thing_over": "{name}: {kg} kg/m² de techo",
     "said": "palabras del cliente: «{quote}»",

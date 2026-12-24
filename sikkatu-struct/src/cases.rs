@@ -44,8 +44,8 @@ use sikkatu_model::units::poly;
 use sikkatu_model::{
     cmp_ids, content_hash, site_loads_hash, FootingKind, Heaviest, Lang, LcId, Load, LoadCase,
     LoadPer, LoadValue, LoadWhat, Loads, LoadsBuiltFrom, Masonry, MatId, Mm, Origin, Pile, Project,
-    Real, Roof, RoofKind, RoomKind, Stair, StairHand, StairKind, StairStart, Thing, ThingKind, Xy,
-    Xyz,
+    Real, Roof, RoofKind, RoomKind, Side, Stair, StairHand, StairKind, StairStart, Thing,
+    ThingKind, Xy, Xyz,
 };
 use sikkatu_norms::weights::{weights, Laid, G};
 use sikkatu_norms::{CaseSpec, NormPackage, Source};
@@ -57,6 +57,7 @@ use crate::frame::{
 use crate::map::Seg;
 use crate::place::{snow_of, SnowHere};
 use crate::rules::struct_rules;
+use crate::snow::{most, snow_ways, Lies, OnRoofs, Patch};
 use crate::things::{homeless, over, standing};
 use crate::walls::{build_walls, plastered};
 
@@ -88,9 +89,12 @@ pub struct LoadsReport {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Texts {
-    /// The names of the cases by their ids, and of `lc-5` with snow.
+    /// The names of the cases by their ids, of `lc-5` with snow, of the same where the snow may
+    /// lie otherwise, and of the snow the wind has carried to a side of the house.
     cases: BTreeMap<String, String>,
     snow_case: String,
+    snow_even_case: String,
+    snow_more_case: BTreeMap<String, String>,
     /// The layers of `data/loads.json` by their keys.
     layers: BTreeMap<String, String>,
     layer_mm: String,
@@ -105,7 +109,10 @@ struct Texts {
     snow: String,
     snow_region: String,
     snow_wall: String,
-    snow_uneven: String,
+    snow_valley: String,
+    /// On the slope the wind carries it to and on the one it carries it from: `{times}`.
+    snow_more: String,
+    snow_less: String,
     /// A thing of the user: `{name}`, `{kg}`, its sides `{w}` and `{d}` in metres; one over a
     /// whole roof by the square metre of it.
     thing: String,
@@ -351,9 +358,16 @@ const EDGE_MM: i64 = 100;
 /// The farthest beam a flight may rest on beyond the edge of its opening.
 const FLIGHT_MM: i64 = 2000;
 
+/// The cases of the package, `lc-1` to `lc-5`: the frame, the floors and walls, the roof, the
+/// people, and what lies on the roof. Snow that lies otherwise has cases of its own after them.
+const CASES: usize = 5;
+/// The place of the last of them.
+const ON_ROOF: usize = CASES - 1;
+
 struct Builder<'a> {
     f: Frame<'a>,
-    loads: [Vec<Load>; 5],
+    /// By the cases: the five of the package, and those in place of the last.
+    loads: Vec<Vec<Load>>,
     ground_kn: f64,
     nothing: Vec<String>,
 }
@@ -362,7 +376,7 @@ impl<'a> Builder<'a> {
     fn new(p: &'a Project) -> Builder<'a> {
         Builder {
             f: Frame::new(p),
-            loads: Default::default(),
+            loads: vec![Vec::new(); CASES],
             ground_kn: 0.0,
             nothing: Vec::new(),
         }
@@ -1147,13 +1161,19 @@ impl Slope {
     }
 }
 
-/// The snow the roofs are loaded with, kPa: on each plane of each roof, on the ground, the
-/// most on a roof, and whether that gathers at a wall.
+/// What lies on the roofs in one of the cases, `lc-5` or one in its place.
+struct Above {
+    what: LoadWhat,
+    /// The side of the house whose slopes the wind has carried the snow to.
+    more_on: Option<Side>,
+    on: OnRoofs,
+}
+
+/// The snow of a house and the ways it lies.
 struct Fallen {
-    planes: Vec<Vec<f64>>,
     ground: f64,
-    most: f64,
     at_wall: bool,
+    in_valley: bool,
 }
 
 /// How far above the underside of a roof the top of a beam may lie that carries it: the
@@ -1453,12 +1473,14 @@ impl Builder<'_> {
         best.into_iter().map(|(pos, i)| (pos as f64, i)).collect()
     }
 
-    /// Loads of `kpa` by the square metre of plan on the plane `x` of a roof, through its
-    /// rafters and those along its hips to the beams.
-    fn rafters(&mut self, x: &Slope, roof: &Slopes, slants: &[Slant], loads: &[(Tag, f64)]) {
+    /// Loads on the plane `x` of a roof, each even on parts of it, through its rafters and
+    /// those along its hips to the beams.
+    fn rafters(&mut self, x: &Slope, roof: &Slopes, slants: &[Slant], loads: &[(Tag, Vec<Patch>)]) {
         let across = |q: &Pt| if x.along_x { q.y } else { q.x };
         let ring = x.contour.points();
         let mut cuts: Vec<i64> = ring.iter().map(across).collect();
+        let parts = loads.iter().flat_map(|l| &l.1);
+        cuts.extend(parts.flat_map(|q| q.contour.points().iter().map(across)));
         let (first, last) = (
             cuts.iter().copied().min().unwrap_or(0),
             cuts.iter().copied().max().unwrap_or(0),
@@ -1547,7 +1569,30 @@ impl Builder<'_> {
                 (s, pos)
             }
         };
-        for (t, kpa) in loads {
+        // What of a load lies on a strip: from where to where along it, and how much there.
+        let lies = |on: &[Patch], g: &Strip| -> Vec<(f64, f64, f64)> {
+            let s = (g.lo + g.hi) / 2.0;
+            let of = |q: &Patch| {
+                let all = chords(&q.contour, x.along_x, s).into_iter();
+                let kpa = q.kpa;
+                all.map(move |c| (c.0, c.1, kpa)).collect::<Vec<_>>()
+            };
+            let all = on.iter().flat_map(of);
+            all.map(|(a, b, kpa)| (a.max(g.chord.0), b.min(g.chord.1), kpa))
+                .filter(|c| c.0 < c.1)
+                .collect()
+        };
+        // The same by the supports of a strip: metres of it times what lies there.
+        let to = |on: &[Patch], g: &Strip, ps: &[f64]| -> Vec<f64> {
+            let mut out = vec![0.0; ps.len()];
+            for (a, b, kpa) in lies(on, g) {
+                for (sum, r) in out.iter_mut().zip(shares(a, b, ps)) {
+                    *sum += r * kpa;
+                }
+            }
+            out
+        };
+        for (t, on) in loads {
             // The lines of one beam one after another, so that equal ones join.
             let mut lines: BTreeMap<usize, Vec<(f64, f64, f64)>> = BTreeMap::new();
             let mut ends: BTreeMap<(usize, (i64, i64)), f64> = BTreeMap::new();
@@ -1557,14 +1602,14 @@ impl Builder<'_> {
                 let (c0, c1) = g.chord;
                 if !g.on.is_empty() {
                     let ps: Vec<f64> = g.on.iter().map(|o| o.0).collect();
-                    for (r, (_, rest)) in shares(c0, c1, &ps).into_iter().zip(&g.on) {
+                    for (r, (_, rest)) in to(on, g, &ps).into_iter().zip(&g.on) {
                         match rest {
                             Rest::Beam(i) => {
-                                let q = r * kpa / 1000.0;
+                                let q = r / 1000.0;
                                 lines.entry(*i).or_default().push((g.lo, g.hi, q));
                             }
                             Rest::Slant(i, t) => {
-                                let kn = r * (g.hi - g.lo) * kpa * 1e-6;
+                                let kn = r * (g.hi - g.lo) * 1e-6;
                                 along.entry(*i).or_default().push((*t, kn));
                             }
                         }
@@ -1581,15 +1626,16 @@ impl Builder<'_> {
                         let far = |o: &Strip| (o.lo - mid).max(mid - o.hi);
                         far(a).total_cmp(&far(b))
                     });
-                let kn = (c1 - c0) * (g.hi - g.lo) * kpa * 1e-6;
+                let all: f64 = lies(on, g).iter().map(|c| (c.1 - c.0) * c.2).sum();
+                let kn = all * (g.hi - g.lo) * 1e-6;
                 let Some(o) = near else {
                     lost += kn;
                     continue;
                 };
                 let edge = if o.lo > mid { o.lo } else { o.hi };
                 let ps: Vec<f64> = o.on.iter().map(|q| q.0).collect();
-                for (r, (pos, rest)) in shares(c0, c1, &ps).into_iter().zip(&o.on) {
-                    let kn = r * (g.hi - g.lo) * kpa * 1e-6;
+                for (r, (pos, rest)) in to(on, g, &ps).into_iter().zip(&o.on) {
+                    let kn = r * (g.hi - g.lo) * 1e-6;
                     match rest {
                         Rest::Beam(i) => *ends.entry((*i, at(edge, *pos))).or_default() += kn,
                         Rest::Slant(i, t) => along.entry(*i).or_default().push((*t, kn)),
@@ -1617,84 +1663,46 @@ impl Builder<'_> {
         }
     }
 
-    /// The step from a lower roof up to the top of the house beside it, mm: a wall of a
-    /// higher storey stands on the roof or at its edge.
-    fn step_beside(&self, roof: &Poly, z: i64) -> i64 {
-        let near = Poly::new(
-            roof.points()
-                .iter()
-                .map(|q| Pt::new(q.x, q.y))
-                .collect::<Vec<_>>(),
-        );
-        let mut high = 0;
-        for w in &self.f.p.arch.walls {
-            let Some(l) = level(self.f.p, &w.level) else {
-                continue;
-            };
-            if !w.external || l.elevation_mm.0 + w.height_mm.0 <= z || l.elevation_mm.0 < z - 1000 {
-                continue;
-            }
-            let (a, b) = ((w.a.0 .0, w.a.1 .0), (w.b.0 .0, w.b.1 .0));
-            let beside: f64 = line_inside(a, b, &near, &[])
-                .iter()
-                .map(|(u, v)| v - u)
-                .sum();
-            if beside > 0.0 {
-                let top = l.elevation_mm.0 + w.most_height().0;
-                high = high.max(top - z);
-            }
-        }
-        // The storeys over that wall go on up.
-        if high > 0 {
-            let top = self
-                .f
-                .levels
-                .iter()
-                .map(|l| l.elevation_mm.0 + l.height_mm.0);
-            high = high.max(top.max().unwrap_or(z) - z);
-        }
-        high
-    }
-
-    /// The snow on each plane of each roof, kPa of the plan: by its slope, and more at the
-    /// wall of a higher part of the house; whether there is such a wall.
-    fn snow(&self, norms: &dyn NormPackage, ground_kpa: f64) -> (Vec<Vec<f64>>, bool) {
-        let mut gathers = false;
-        let mut out = Vec::new();
-        for r in &self.f.p.arch.roofs {
-            let lies = norms.snow_on_roof(ground_kpa, r.kind, r.slope_deg.0);
-            let mut planes = Vec::new();
-            for q in &r.planes {
-                let high = q.points.iter().map(|v| v.2 .0).max().unwrap_or(0);
-                let x = Slope::of(&q.points);
-                let step = x.map_or(0, |x| self.step_beside(&x.contour, high));
-                if step > 0 && ground_kpa > 0.0 {
-                    gathers = true;
-                    planes.push(norms.snow_at_wall(lies, step));
-                } else {
-                    planes.push(lies);
-                }
-            }
-            out.push(planes);
-        }
-        (out, gathers)
-    }
-
-    /// The snow on the roofs where the ground bears `ground_kpa`; `None` where those who mend
-    /// a roof ask more of it than the snow, by the design loads: the factor of snow is the
-    /// larger.
-    fn on_roofs(&self, norms: &dyn NormPackage, ground_kpa: f64) -> Option<Fallen> {
-        let (planes, at_wall) = self.snow(norms, ground_kpa);
-        let most = planes.iter().flatten().copied().fold(0.0, f64::max);
+    /// What lies on the roofs where the ground bears `ground_kpa`, by the cases: first those
+    /// who mend a roof or the snow as it falls, whichever asks more of it by the design loads
+    /// (the factor of snow is the larger), then every way the wind carries the snow that asks
+    /// more than they do.
+    fn above(&self, norms: &dyn NormPackage, ground_kpa: f64) -> (Vec<Above>, Fallen) {
+        let p = self.f.p;
+        let snow = snow_ways(p, norms, ground_kpa);
+        let repair = norms.roof_load().q_kpa;
         let id = &norms.snow_case().id;
         let of_repair = norms.load_cases().iter().find(|c| c.id == *id);
-        let of_repair = of_repair.map_or(0.0, |c| c.gamma_f * norms.roof_load().q_kpa);
-        (most * norms.snow_case().gamma_f > of_repair).then_some(Fallen {
-            planes,
+        let of_repair = of_repair.map_or(0.0, |c| c.gamma_f * repair);
+        let larger = |x: &Lies| most(&x.on) * norms.snow_case().gamma_f > of_repair;
+        let mut ways = snow.ways.into_iter();
+        let mut first = ways.next().unwrap_or_default();
+        let what = match larger(&first) {
+            true => LoadWhat::Snow,
+            false => LoadWhat::Repair,
+        };
+        for q in first.on.iter_mut().flatten().flatten() {
+            q.kpa = match what {
+                LoadWhat::Snow => repair.max(q.kpa),
+                _ => repair,
+            };
+        }
+        let carried = ways.filter(larger).map(|x| Above {
+            what: LoadWhat::Snow,
+            more_on: x.more_on,
+            on: x.on,
+        });
+        let first = Above {
+            what,
+            more_on: None,
+            on: first.on,
+        };
+        let fallen = Fallen {
             ground: ground_kpa,
-            most,
-            at_wall,
-        })
+            at_wall: snow.at_wall,
+            in_valley: snow.in_valley,
+        };
+        (std::iter::once(first).chain(carried).collect(), fallen)
     }
 
     /// The parts of the plane of a flat roof over the slabs of the roof under it.
@@ -1716,12 +1724,11 @@ impl Builder<'_> {
         out
     }
 
-    /// The roofs: their weight and what lies on them, `snow` by their planes or those who
-    /// mend them.
-    fn roofs(&mut self, norms: &dyn NormPackage, snow: Option<&[Vec<f64>]>) {
+    /// The roofs: their weight and what lies on them in each case.
+    fn roofs(&mut self, above: &[Above]) {
         let p = self.f.p;
-        let repair = norms.roof_load().q_kpa;
-        let what = snow.map_or(LoadWhat::Repair, |_| LoadWhat::Snow);
+        self.loads.resize(ON_ROOF + above.len(), Vec::new());
+        let cases = || above.iter().enumerate().map(|(k, a)| (ON_ROOF + k, a));
         for (i, r) in p.arch.roofs.iter().enumerate() {
             let from = Some(r.id.as_str());
             let laid = weights().roof(r.kind).kpa();
@@ -1737,23 +1744,31 @@ impl Builder<'_> {
                 let Some(x) = &slopes[j] else {
                     continue;
                 };
-                let above = snow.map_or(repair, |s| repair.max(s[i][j]));
                 // The slab of a flat roof, rafters where there is none.
                 let over = self.over_slabs(r.kind, &x.contour, plane);
-                for (i, c, holes) in &over {
-                    let id = self.f.plates[*i].id.clone();
+                for (s, c, holes) in &over {
+                    let id = self.f.plates[*s].id.clone();
                     self.area(&id, tag(2, LoadWhat::Roof, from), laid, c, holes);
-                    self.area(&id, tag(4, what, from), above, c, holes);
+                    // A flat plane has the same all over it.
+                    for (case, a) in cases() {
+                        for q in a.on[i][j].iter().take(1) {
+                            self.area(&id, tag(case, a.what, from), q.kpa, c, holes);
+                        }
+                    }
                     for (t, kpa) in &more {
                         self.area(&id, t.clone(), *kpa, c, holes);
                     }
                 }
                 if over.is_empty() {
-                    let mut loads = vec![
-                        (tag(2, LoadWhat::Roof, from), laid * x.long),
-                        (tag(4, what, from), above),
-                    ];
-                    let on_slope = more.iter().map(|(t, kpa)| (t.clone(), kpa * x.long));
+                    let all = |kpa: f64| {
+                        let contour = x.contour.clone();
+                        vec![Patch { contour, kpa }]
+                    };
+                    let mut loads = vec![(tag(2, LoadWhat::Roof, from), all(laid * x.long))];
+                    let lies =
+                        |(case, a): (usize, &Above)| (tag(case, a.what, from), a.on[i][j].clone());
+                    loads.extend(cases().map(lies));
+                    let on_slope = more.iter().map(|(t, kpa)| (t.clone(), all(kpa * x.long)));
                     loads.extend(on_slope);
                     let one_way = slopes.iter().flatten().filter(|o| o.along_x == x.along_x);
                     self.rafters(x, &Slopes(one_way.collect()), &slants, &loads);
@@ -1782,12 +1797,7 @@ pub(crate) fn lying(p: &Project) -> Vec<Lying> {
         return Vec::new();
     };
     let b = Builder::new(p);
-    let snow = b.on_roofs(norms, snow_of(p).ground_kpa().unwrap_or(0.0));
-    let what = if snow.is_some() {
-        LoadWhat::Snow
-    } else {
-        LoadWhat::Repair
-    };
+    let (above, _) = b.above(norms, snow_of(p).ground_kpa().unwrap_or(0.0));
     let mut out = Vec::new();
     for (i, r) in p.arch.roofs.iter().enumerate() {
         let thick = sikkatu_model::catalog::roof_rules().of(r.kind).thickness_mm;
@@ -1802,18 +1812,36 @@ pub(crate) fn lying(p: &Project) -> Vec<Lying> {
             let top = plane.points.iter();
             let top = top.map(|q| Xyz::new(q.0 .0, q.1 .0, q.2 .0 + thick));
             let points: Vec<Xyz> = top.collect();
-            let repair = norms.roof_load().q_kpa;
-            let above = snow.as_ref().map_or(repair, |s| repair.max(s.planes[i][j]));
+            // A part of the plane: its corners at the height of the plane there.
+            let part = |c: &Poly| -> Vec<Xyz> {
+                let at = |q: &Pt| {
+                    let z = x.z(q.x as f64, q.y as f64).round() as i64;
+                    Xyz::new(q.x, q.y, z + thick)
+                };
+                c.points().iter().map(at).collect()
+            };
             let laid = weights().roof(r.kind).kpa() * x.long;
-            let mut lie = vec![(2, LoadWhat::Roof, laid), (4, what, above)];
+            let mut lie = vec![(2, LoadWhat::Roof, points.clone(), laid)];
+            for (k, a) in above.iter().enumerate() {
+                let on = &a.on[i][j];
+                lie.extend(on.iter().map(|q| {
+                    let whole = on.len() == 1;
+                    let points = if whole {
+                        points.clone()
+                    } else {
+                        part(&q.contour)
+                    };
+                    (ON_ROOF + k, a.what, points, q.kpa)
+                }));
+            }
             let more = over_roofs(p).filter_map(|t| over(&t, r));
-            lie.extend(more.map(|kpa| (1, LoadWhat::Thing, kpa * x.long)));
-            for (case, what, kpa) in lie {
+            lie.extend(more.map(|kpa| (1, LoadWhat::Thing, points.clone(), kpa * x.long)));
+            for (case, what, points, kpa) in lie {
                 out.push(Lying {
                     case,
                     what,
                     on: r.id.to_string(),
-                    points: points.clone(),
+                    points,
                     kpa,
                 });
             }
@@ -1943,10 +1971,15 @@ fn said(source: &sikkatu_model::Source) -> String {
 pub(crate) const OPENING: &str = "opening";
 
 /// The numbers the loads of each case were made with.
-fn values(p: &Project, norms: &dyn NormPackage, snow: Option<&Fallen>) -> [Vec<LoadValue>; 5] {
+fn values(
+    p: &Project,
+    norms: &dyn NormPackage,
+    above: &[Above],
+    snow: &Fallen,
+) -> Vec<Vec<LoadValue>> {
     let t = texts();
     let w = weights();
-    let mut out: [Vec<LoadValue>; 5] = Default::default();
+    let mut out: Vec<Vec<LoadValue>> = vec![Vec::new(); ON_ROOF + above.len()];
     let mut add = |case: usize, what, of: Vec<String>, value: f64, per, text: String, source| {
         let value = Real(round3(value));
         // One line for two roofs alike.
@@ -2144,56 +2177,73 @@ fn values(p: &Project, norms: &dyn NormPackage, snow: Option<&Fallen>) -> [Vec<L
         text,
         source,
     );
-    if let Some(&Fallen {
-        ground,
-        most,
-        at_wall,
-        ..
-    }) = snow
-    {
-        let said = p.site.snow.as_ref();
-        let region = said.and_then(|s| s.value.region);
-        let (text, source) = match region {
-            Some(n) => (
-                t.snow_region.replace("{region}", &n.to_string()),
-                cited(&norms.snow_regions().source),
-            ),
-            None => (t.snow.clone(), t.own_data.clone()),
+    let said = p.site.snow.as_ref();
+    let (text, source) = match said.and_then(|s| s.value.region) {
+        Some(n) => (
+            t.snow_region.replace("{region}", &n.to_string()),
+            cited(&norms.snow_regions().source),
+        ),
+        None => (t.snow.clone(), t.own_data.clone()),
+    };
+    let snows = above.iter().enumerate();
+    for (k, a) in snows.filter(|(_, a)| a.what == LoadWhat::Snow) {
+        let mut add = |kpa, text: &str, source: &str| {
+            let (text, source) = (text.to_string(), source.to_string());
+            let snow = LoadWhat::Snow;
+            add(ON_ROOF + k, snow, of(), kpa, LoadPer::Plan, text, source);
         };
-        add(4, LoadWhat::Snow, of(), ground, LoadPer::Plan, text, source);
-        if most > ground {
-            let text = if at_wall {
-                &t.snow_wall
-            } else {
-                &t.snow_uneven
-            };
-            let text = text.clone();
-            add(
-                4,
-                LoadWhat::Snow,
-                of(),
-                most,
-                LoadPer::Plan,
-                text,
-                t.own_assumption.clone(),
-            );
+        add(snow.ground, &text, &source);
+        let most = most(&a.on);
+        if a.more_on.is_none() {
+            if most > snow.ground && snow.at_wall {
+                add(most, &t.snow_wall, &t.own_assumption);
+            } else if most > snow.ground && snow.in_valley {
+                add(most, &t.snow_valley, &t.own_assumption);
+            }
+            continue;
+        }
+        let by = norms.snow_carried();
+        for (times, text) in [(by.more, &t.snow_more), (by.less, &t.snow_less)] {
+            let text = text.replace("{times}", &num(times));
+            add(snow.ground * times, &text, &cited(&by.source));
+        }
+        if snow.at_wall && most > snow.ground * by.more {
+            add(most, &t.snow_wall, &t.own_assumption);
         }
     }
     out
 }
 
-/// The cases of the package for a house, `lc-5` with the snow of the site when it is the
-/// larger load on some roof.
-fn specs(norms: &dyn NormPackage, snows: bool) -> Vec<CaseSpec> {
+/// The cases of a house: those of the package, the last with the snow of the site when it is
+/// the larger load on some roof, and one in its place for every other way the snow lies.
+fn specs(norms: &dyn NormPackage, above: &[Above]) -> Vec<CaseSpec> {
     let mut v = norms.load_cases().to_vec();
-    if snows {
-        for c in &mut v {
-            if c.id == norms.snow_case().id {
-                *c = norms.snow_case().clone();
-            }
-        }
+    let last = norms.snow_case();
+    if above.first().is_some_and(|a| a.what == LoadWhat::Snow) {
+        v[ON_ROOF] = last.clone();
     }
+    v.extend((1..above.len()).map(|k| CaseSpec {
+        id: LcId::new((CASES + k) as u64),
+        instead_of: Some(last.id.clone()),
+        ..last.clone()
+    }));
     v
+}
+
+/// The name of a case that is not one of the package: which way the snow lies in it.
+fn snow_name(t: &Texts, above: &[Above], a: &Above) -> Option<String> {
+    if a.what != LoadWhat::Snow {
+        return None;
+    }
+    let side = |s: Side| {
+        let key = serde_json::to_value(s).ok()?;
+        t.snow_more_case.get(key.as_str()?).cloned()
+    };
+    match a.more_on {
+        Some(s) => side(s),
+        None if above.len() > 1 => Some(t.snow_even_case.clone()),
+        None => Some(t.snow_case.clone()),
+    }
 }
 
 fn round1(v: f64) -> f64 {
@@ -2264,14 +2314,14 @@ fn cases_of(p: &Project, op: u64) -> Result<(Loads, LoadsReport), NoLoads> {
     let snow = snow_of(p);
     let ground_kpa = snow.ground_kpa().ok_or(NoLoads::Snow)?;
     let mut b = Builder::new(p);
-    let fallen = b.on_roofs(norms, ground_kpa);
+    let (above, fallen) = b.above(norms, ground_kpa);
     let concrete_m3 = b.frame();
     b.floors(norms);
     b.walls();
     b.stairs(norms);
     b.things();
     b.soil();
-    b.roofs(norms, fallen.as_ref().map(|f| f.planes.as_slice()));
+    b.roofs(&above);
     if !b.nothing.is_empty() {
         let mut ids = b.nothing;
         ids.sort_by(|x, y| cmp_ids(x, y));
@@ -2280,22 +2330,23 @@ fn cases_of(p: &Project, op: u64) -> Result<(Loads, LoadsReport), NoLoads> {
     }
     let t = texts();
     let origin = Origin::new(op, "loads.build");
-    let snows = fallen.is_some();
-    let mut values = values(p, norms, fallen.as_ref());
+    let mut values = values(p, norms, &above, &fallen);
     let mut cases: Vec<LoadCase> = Vec::new();
-    for (i, c) in specs(norms, snows).into_iter().enumerate() {
+    for (i, c) in specs(norms, &above).into_iter().enumerate() {
         let loads = std::mem::take(&mut b.loads[i]);
         let total: f64 = loads.iter().map(Load::kn).sum::<f64>() + 0.0;
-        let name = match i == 4 && snows {
-            true => t.snow_case.clone(),
-            false => t.cases.get(c.id.as_str()).cloned().unwrap_or_default(),
-        };
+        let on_roof = i.checked_sub(ON_ROOF).and_then(|k| above.get(k));
+        let name = on_roof
+            .and_then(|a| snow_name(t, &above, a))
+            .or_else(|| t.cases.get(c.id.as_str()).cloned());
+        let name = name.unwrap_or_default();
         cases.push(LoadCase {
             id: LcId::new(i as u64 + 1),
             name,
             nature: c.nature,
             gamma_f: Real(c.gamma_f),
             long_share: Real(c.long_share),
+            instead_of: c.instead_of,
             source: c.source.as_ref().map(cited).unwrap_or_default(),
             values: std::mem::take(&mut values[i]),
             loads,

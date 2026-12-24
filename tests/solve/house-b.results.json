@@ -2,7 +2,7 @@
   "format": "sikkatu-results",
   "version": 1,
   "solver": 2,
-  "scheme_hash": "a28cae693c23c81a71f9b12ecf4e8d0304d32b14aba827ffa4782c345a2c19ce",
+  "scheme_hash": "70b677ab4034a3daacbbdc50f2cd933cb51d1da74dc15a4910cc11fee0edaf0c",
   "forces_sha256": "fa722f17fa49501cedc0abe9e33fed0d596f4431fcdf77650935a3ca31778920",
   "scheme": {
     "joints": 3809,

@@ -16,6 +16,7 @@ use std::sync::{Mutex, MutexGuard};
 
 use serde_json::{json, Value};
 use sikkatu_ifc::guid;
+use sikkatu_model::loads_file::{MODEL_LOADS, VERSION};
 use sikkatu_model::results_file::MODEL_RESULTS;
 use sikkatu_model::units::poly;
 use sikkatu_model::{sha256_hex, Level, Project, Side, Space, Xy};
@@ -23,7 +24,7 @@ use sikkatu_verify::cad::{ask, draw, let_go, Drawn, LIB_BUILT};
 use sikkatu_verify::plan::roof_name;
 
 use crate::call::CallError;
-use crate::exchange::{ids_seen, parcel, parsed, seen_as, Look, Parcel};
+use crate::exchange::{ids_seen, parcel, parsed, seen_as, together, Look, Parcel};
 use crate::lang::{of_project, Scope};
 use crate::ops::op_failed;
 use crate::plan::as_if_applied;
@@ -164,14 +165,18 @@ impl Solids {
         }
         let mut out = json!({"id": id, "class": hit["class"]});
         // Neither knows of a wall or a door what it does of the frame: then it is not told.
-        let mut told = |op: &str, names: &[&str]| {
-            let of = ask(&house.file, json!({"op": op, "of": guid})).unwrap_or_default();
+        let mut told = |request: Value, names: &[&str]| {
+            let of = ask(&house.file, request).unwrap_or_default();
             for name in names.iter().filter(|n| !of[**n].is_null()) {
                 out[*name] = of[*name].clone();
             }
         };
-        told("loads", &["axes", "kn", "allow_kn", "gives"]);
-        told("results", &["checks"]);
+        let cases = together(&house.model);
+        told(
+            json!({"op": "loads", "of": guid, "cases": cases}),
+            &["axes", "kn", "allow_kn", "gives"],
+        );
+        told(json!({"op": "results", "of": guid}), &["checks"]);
         Ok(out)
     }
 
@@ -237,10 +242,16 @@ impl Solids {
         fs::create_dir(&tmp)?;
         for (name, bytes) in parcel.files() {
             match name.as_str() {
-                MODEL_RESULTS => {
-                    let mut results = parsed(bytes);
-                    results["notes"] = json!([]);
-                    fs::write(tmp.join(name), results.to_string())?;
+                MODEL_LOADS | MODEL_RESULTS => {
+                    let mut file = parsed(bytes);
+                    // The core here knows the first version only. The second one says that not
+                    // all the cases are there together, and the core is told so with every
+                    // question.
+                    file["version"] = VERSION.into();
+                    if name == MODEL_RESULTS {
+                        file["notes"] = json!([]);
+                    }
+                    fs::write(tmp.join(name), file.to_string())?;
                 }
                 _ => fs::write(tmp.join(name), bytes)?,
             }
@@ -274,7 +285,8 @@ impl Kept {
             "size": [asked.size.0, asked.size.1],
             "camera": asked.camera.clone().unwrap_or_else(|| self.camera(level)),
         });
-        match (asked.look.field(level_guid.as_deref()), level) {
+        let field = asked.look.field(&self.model, level_guid.as_deref());
+        match (field, level) {
             (Some((name, of)), _) => request[name] = of,
             // The piles are under the ground: from outside nobody sees them. What stands in a
             // storey is what is over its floor.

@@ -3213,6 +3213,7 @@ dependencies = [
 name = "sikkatu-struct"
 version = "0.0.0"
 dependencies = [
+ "libm",
  "serde",
  "serde_json",
  "sikkatu-geom",

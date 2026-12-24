@@ -16,6 +16,7 @@
 use std::collections::BTreeMap;
 
 use sikkatu_geom::ortho::Mask;
+use sikkatu_geom::{Location, Pt};
 use sikkatu_model::things::over_roofs;
 use sikkatu_model::RoomKind;
 use sikkatu_norms::weights::weights;
@@ -26,6 +27,7 @@ use crate::map::{Map, Seg, G};
 use crate::place::snow_of;
 use crate::rules::struct_rules;
 use crate::scheme::{Pieces, Scheme};
+use crate::snow::snow_ways;
 use crate::things::{over, standing, Stands};
 
 /// Forces by the vertical load cases, `lc-1` to `lc-5` (the frame, the floors and walls,
@@ -312,7 +314,7 @@ fn raft(m: &Map, norms: &dyn NormPackage) -> BTreeMap<(i64, i64), Load> {
     put(m, here, &on, &mut cells);
     // The strip beyond the outside walls.
     let out = r.raft.overhang_mm + r.column.side_min_mm / 2;
-    edge(m, &on, &mut bars, out, &Load::of(0, own));
+    edge(m, &on, &mut bars, out, |_| Load::of(0, own));
     let mut way = Way { m, bars };
     way.slab(&on, &cells);
     way.into_columns()
@@ -346,9 +348,9 @@ fn live(m: &Map, norms: &dyn NormPackage, l: usize, c: usize) -> f64 {
         .map_or(0.0, |q| q.q_kpa)
 }
 
-/// The load `per_mm2` of a strip `out` wide beyond the edge of `on`, on the bars along it,
-/// the highest where two lie over each other.
-fn edge(m: &Map, on: &Mask, bars: &mut [Bar], out: i64, per_mm2: &Load) {
+/// The load of a strip `out` wide beyond the edge of `on`, `per_mm2` at a place, on the bars
+/// along it, the highest where two lie over each other.
+fn edge(m: &Map, on: &Mask, bars: &mut [Bar], out: i64, per_mm2: impl Fn(Pt) -> Load) {
     let lines: Vec<(Seg, i64)> = bars.iter().map(|b| (b.seg, b.top_z)).collect();
     for b in bars {
         for step in m.steps(&b.seg) {
@@ -362,8 +364,9 @@ fn edge(m: &Map, on: &Mask, bars: &mut [Bar], out: i64, per_mm2: &Load) {
                 .any(|(s, z)| *z > b.top_z && s.shared(&part).is_some());
             if on[step.low] != on[step.high] && !over {
                 let area = (part.span() * out) as f64;
+                let (x, y) = part.at((part.lo + part.hi) / 2);
                 let mut l = Load::default();
-                l.add(per_mm2, area);
+                l.add(&per_mm2(Pt::new(x, y)), area);
                 b.at.push(((step.lo + step.hi) as f64 / 2.0, l));
             }
         }
@@ -380,6 +383,16 @@ pub(crate) struct Down {
 pub(crate) fn down(m: &Map, s: &Scheme, norms: &dyn NormPackage) -> Down {
     let n = m.levels.len();
     let things = standing(m.p, &m.levels);
+    // The most that may lie at a place of the roofs, whichever way the snow lies.
+    let snow = snow_ways(m.p, norms, snow_of(m.p).ground_kpa().unwrap_or(0.0));
+    let on_roof_at = |q: Pt| -> f64 {
+        let all = snow
+            .ways
+            .iter()
+            .flat_map(|w| w.on.iter().flatten().flatten());
+        let here = all.filter(|x| x.contour.locate(q) != Location::Outside);
+        here.map(|x| x.kpa).fold(norms.roof_load().q_kpa, f64::max)
+    };
     let mut decks: BTreeMap<(i64, i64), Load> = BTreeMap::new();
     for deck in &s.decks {
         let mut bars: Vec<Bar> = s
@@ -412,10 +425,6 @@ pub(crate) fn down(m: &Map, s: &Scheme, norms: &dyn NormPackage) -> Down {
         let laid = kind.map_or(0.0, |r| {
             on_roof(r) + if roof_slab > 0.0 { ceiling } else { 0.0 }
         });
-        let above = kind.map_or(0.0, |r| {
-            let ground = snow_of(m.p).ground_kpa().unwrap_or(0.0);
-            norms.snow_on_roof(ground, r.kind, r.slope_deg.0)
-        });
         let mut roof = Load::of(0, roof_slab);
         roof.add(&Load::of(2, laid * 1e-6), 1.0);
         let more = kind.map_or(0.0, |r| {
@@ -423,7 +432,11 @@ pub(crate) fn down(m: &Map, s: &Scheme, norms: &dyn NormPackage) -> Down {
             kpa * r.planes.first().map_or(1.0, |q| slope_of(&q.points))
         });
         roof.add(&Load::of(1, more * 1e-6), 1.0);
-        roof.add(&Load::of(4, norms.roof_load().q_kpa.max(above) * 1e-6), 1.0);
+        let roof_at = |q: Pt| {
+            let mut l = roof;
+            l.add(&Load::of(4, on_roof_at(q) * 1e-6), 1.0);
+            l
+        };
         let stairs = &m.p.arch.stairs;
         let climbers = norms.floor_load(RoomKind::Stair).map_or(0.0, |q| q.q_kpa);
         for (c, cell) in cells.iter_mut().enumerate() {
@@ -439,7 +452,9 @@ pub(crate) fn down(m: &Map, s: &Scheme, norms: &dyn NormPackage) -> Down {
                 cell.add(&Load::of(1, laid * area * 1e-6), 1.0);
                 cell.add(&Load::of(3, live(m, norms, deck.k, c) * area * 1e-6), 1.0);
             } else if deck.roof[c] {
-                cell.add(&roof, area);
+                let r = m.ras.cell(c);
+                let mid = Pt::new((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2);
+                cell.add(&roof_at(mid), area);
             }
         }
         for (on, on_roof) in [(&deck.floor, false), (&deck.roof, true)] {
@@ -449,7 +464,7 @@ pub(crate) fn down(m: &Map, s: &Scheme, norms: &dyn NormPackage) -> Down {
         }
         let overhang = m.p.arch.roofs.iter().map(|r| r.overhang_mm.0).max();
         if let Some(out) = overhang.filter(|_| deck.roof.contains(&true)) {
-            edge(m, &deck.roof, &mut bars, out, &roof);
+            edge(m, &deck.roof, &mut bars, out, roof_at);
         }
         let mut way = Way { m, bars };
         way.slab(&on, &cells);

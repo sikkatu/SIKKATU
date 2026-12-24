@@ -42,7 +42,7 @@ use serde_json::{json, Map, Value};
 use sikkatu_ifc::{guid, planned};
 use sikkatu_model::loads_file::MODEL_LOADS;
 use sikkatu_model::results_file::MODEL_RESULTS;
-use sikkatu_model::{sha256_hex, Code, Issue, Project, Sha256Hex};
+use sikkatu_model::{sha256_hex, Code, Issue, LcId, Project, Sha256Hex};
 use sikkatu_verify::cad_api::{fits, CadApi, CadFile, Trouble, PORT};
 use sikkatu_verify::export::MODEL_IFC;
 use sikkatu_verify::{verify_in, Beside, Scope as Checks};
@@ -583,8 +583,9 @@ impl Look {
     }
 
     /// What asks SikkatuCAD for it, in a `view` and in a `show` alike; `storey` is the GlobalId
-    /// of the one to look at, for the looks that are drawn storey by storey.
-    pub fn field(self, storey: Option<&str>) -> Option<(&'static str, Value)> {
+    /// of the one to look at, for the looks that are drawn storey by storey. A look that adds the
+    /// loads of `model` up has the snow once ([`together`]).
+    pub fn field(self, model: &Project, storey: Option<&str>) -> Option<(&'static str, Value)> {
         let (name, mut of) = match self {
             Look::House | Look::Variants => return None,
             Look::Loads => ("loads", json!({"mode": "loads"})),
@@ -601,8 +602,22 @@ impl Look {
                 of["storey"] = storey.into();
             }
         }
+        if matches!(self, Look::Loads | Look::Way | Look::Columns) {
+            if let Some(cases) = together(model) {
+                of["cases"] = json!(cases);
+            }
+        }
         Some((name, of))
     }
+}
+
+/// The cases of the loads of `model` that are there together: without those that stand in place
+/// of another, the same snow lying otherwise. None when all of them are.
+pub(crate) fn together(model: &Project) -> Option<Vec<&LcId>> {
+    let all = &model.loads.cases;
+    let own = all.iter().filter(|c| c.instead_of.is_none());
+    let own: Vec<&LcId> = own.map(|c| &c.id).collect();
+    (own.len() < all.len()).then_some(own)
 }
 
 /// What was done about a note of the user: it stands under the note, and the note is closed.
@@ -706,7 +721,7 @@ fn show_request(
     }
     let storey = a.storey.as_ref().map(seen).transpose()?;
     let storey = storey.as_ref().map(|s| s[0].as_str());
-    if let Some((name, of)) = look.field(storey) {
+    if let Some((name, of)) = look.field(model, storey) {
         request.insert(name.into(), of);
     }
     Ok(request.into())

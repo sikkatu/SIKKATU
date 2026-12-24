@@ -6,7 +6,7 @@
 //! lie on some slabs and not on others, the most and the least any such choice gives.
 
 use sikkatu_model::results::{End, Row};
-use sikkatu_model::{CmbId, LoadCase, LoadNature};
+use sikkatu_model::{one_of, CmbId, LoadCase, LoadNature};
 
 use crate::{CaseSpec, Duration, LimitState, NormPackage};
 
@@ -18,6 +18,8 @@ pub struct Ends {
     /// Of each case the rows of its most and its least: the same row where it has one.
     pub of: Vec<[usize; 2]>,
     permanent: Vec<bool>,
+    /// The cases that may be there together, each with those that stand in its place.
+    one_of: Vec<Vec<usize>>,
     /// The combinations for strength, and those of what acts long for sags and cracks.
     pub strength: Vec<Factors>,
     pub long: Vec<Factors>,
@@ -70,6 +72,7 @@ impl Ends {
                 .iter()
                 .map(|c| c.nature == LoadNature::Permanent)
                 .collect(),
+            one_of: one_of(cases),
             strength,
             long,
             full: factors(LimitState::Sls, Some(Duration::Full)).1,
@@ -120,13 +123,23 @@ impl Ends {
     }
 
     /// The same under all the loads without factors: what lies there always, and of the rest
-    /// what makes the number larger, or smaller.
+    /// what makes the number larger, or smaller; of cases in place of each other one.
     pub fn plain(&self, rows: &[f64]) -> (f64, f64) {
+        let one = |c: &usize| -> (f64, f64) {
+            let [most, least] = self.of[*c];
+            let (hi, lo) = (rows[most], rows[least]);
+            match self.permanent[*c] {
+                true => (hi, lo),
+                false => (hi.max(0.0), lo.min(0.0)),
+            }
+        };
         let mut out = (0.0, 0.0);
-        for (always, [most, least]) in self.permanent.iter().zip(&self.of) {
-            let (hi, lo) = (rows[*most], rows[*least]);
-            out.0 += if *always { hi } else { hi.max(0.0) };
-            out.1 += if *always { lo } else { lo.min(0.0) };
+        for kind in &self.one_of {
+            let ends = kind.iter().map(one);
+            let (hi, lo) = ends
+                .reduce(|a, b| (a.0.max(b.0), a.1.min(b.1)))
+                .unwrap_or_default();
+            out = (out.0 + hi, out.1 + lo);
         }
         out
     }
@@ -153,6 +166,7 @@ mod tests {
             nature,
             gamma_f: Real(gamma),
             long_share: Real(long),
+            instead_of: None,
             name: String::new(),
             source: String::new(),
             values: Vec::new(),
@@ -213,5 +227,46 @@ mod tests {
         assert_eq!(ends.plain(&here), (16.0, 7.0));
         // Rows of other cases are no rows of these.
         assert!(Ends::new(&cases, &rows[..2], norms).is_none());
+    }
+
+    /// Snow that lies in one of three ways: no combination has two of them, and all the loads
+    /// together have the one that makes the number larger, or smaller.
+    #[test]
+    fn snow_lies_one_way_at_a_time() {
+        let mut cases = vec![
+            case(1, LoadNature::Permanent, 1.1, 1.0),
+            case(2, LoadNature::Short, 1.2, 0.35),
+        ];
+        for id in 3..=5 {
+            let mut c = case(id, LoadNature::Short, 1.4, 0.5);
+            c.instead_of = (id > 3).then(|| LcId::new(3));
+            cases.push(c);
+        }
+        assert_eq!(one_of(&cases), [vec![0], vec![1], vec![2, 3, 4]]);
+        let row = |c: &LoadCase| Row {
+            case: c.id.clone(),
+            end: None,
+        };
+        let rows: Vec<Row> = cases.iter().map(row).collect();
+        let norms = crate::package("sp-ru").unwrap();
+        let ends = Ends::new(&cases, &rows, norms).unwrap();
+        // The weight; people; the snow as it falls, and carried to either side.
+        let here = [10.0, 4.0, 2.0, 2.5, -0.5];
+        assert_eq!(ends.plain(&here), (16.5, 9.5));
+        // The weight alone, and with people, snow of each way, and both in either order; for
+        // strength and for sags, what acts long and all of it.
+        let specs: Vec<CaseSpec> = cases.iter().map(CaseSpec::from).collect();
+        let all = norms.combinations(&specs);
+        assert_eq!(all.len(), 2 * (1 + 2 * (1 + 3 + 3 * 2)));
+        for c in &all {
+            let snow = c.terms.iter().filter(|t| t.0.number() >= 3).count();
+            assert!(snow <= 1, "{c:?}");
+        }
+        let [(most, _), (least, _)] = ends.worst(&here);
+        assert!((most - (11.0 + 4.8 + 0.9 * 3.5)).abs() < 1e-12, "{most}");
+        assert!((least - (11.0 - 0.7)).abs() < 1e-12, "{least}");
+        // Without them the numbers of the combinations are those of three cases.
+        let three = norms.combinations(&specs[..3]);
+        assert_eq!(three.len(), 2 * (1 + 2 * 4));
     }
 }

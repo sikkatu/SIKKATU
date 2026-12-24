@@ -199,6 +199,84 @@ fn snow_the_user_has_to_name() {
     assert_eq!(a["cases"][4]["gamma_f"], 1.3);
 }
 
+/// Two gables in the fourth snow region: the snow has a case for each way it lies, and each but
+/// the first says whose place it takes. The house goes the whole way to the file for a drawing
+/// program, which a reader of its first version refuses rather than add the snow up.
+#[test]
+fn snow_lies_one_way_at_a_time() {
+    let dir = project("house-b", somewhere_in_russia);
+    let d = dir.path();
+    let args = json!({"snow": {"region": 4}, "quote": "fourth snow region"});
+    ok("site.set", args, d);
+    ok("struct.derive", json!({}), d);
+    let a = ok("loads.build", json!({}), d);
+    let cases = a["cases"].as_array().unwrap();
+    assert!(cases.len() > 6, "{a}");
+    for (i, c) in cases.iter().enumerate() {
+        let stands = if i > 4 { json!("lc-5") } else { Value::Null };
+        assert_eq!(
+            (&c["id"], &c["instead_of"]),
+            (&json!(format!("lc-{}", i + 1)), &stands)
+        );
+    }
+    // The same snow, carried from slope to slope: on slopes alike the sums are alike.
+    let kn = |i: usize| cases[i]["total_kn"].as_f64().unwrap();
+    assert!(
+        (5..cases.len()).all(|i| kn(i) > 0.7 * kn(4) && kn(i) < 1.3 * kn(4)),
+        "{a}"
+    );
+    // A column of the way down to the ground counts it once.
+    let feet: f64 = a["columns"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c["t"].as_f64().unwrap())
+        .sum();
+    let all: f64 = (0..4).map(kn).sum::<f64>() + 1.25 * kn(4);
+    assert!(feet * 9.81 < all, "{feet} t of {all} kN");
+    let p = model(d);
+    assert_eq!(p.meta.next_id["lc"], cases.len() as u64 + 1);
+    ok("solve.run", json!({}), d);
+    let r = ok("design.run", json!({}), d);
+    assert_eq!(r["issues"], json!([]), "{r}");
+    let v = ok("verify.all", json!({}), d);
+    let bad = v["issues"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|i| i["severity"] == "error");
+    assert_eq!(bad.count(), 0, "{v}");
+    ok("export.all", json!({}), d);
+    for file in ["model.loads.json", "model.results.json"] {
+        let text = fs::read_to_string(d.join("out").join(file)).unwrap();
+        let v: Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(v["version"], 2, "{file}");
+        let said = v["cases"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|c| c["instead_of"] == "lc-5");
+        assert_eq!(said.count(), cases.len() - 5, "{file}");
+        let factors = v["combinations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|c| &c["factors"]);
+        for f in factors {
+            let snow = f.as_array().unwrap()[4..]
+                .iter()
+                .filter(|f| f.as_f64() != Some(0.0));
+            assert!(snow.count() <= 1, "{file}: {f}");
+        }
+    }
+    // No snow there after all: the other ways go, and the file is the plain one again.
+    let args = json!({"snow": {"kpa": 0}, "quote": "it never snows"});
+    ok("site.set", args, d);
+    ok("struct.derive", json!({}), d);
+    let a = ok("loads.build", json!({}), d);
+    assert_eq!(a["cases"].as_array().unwrap().len(), 5);
+}
+
 /// What the walls are built of stays for the next call; loads built before go with the old
 /// frame, and brick makes a heavier house on more piles or longer ones.
 #[test]

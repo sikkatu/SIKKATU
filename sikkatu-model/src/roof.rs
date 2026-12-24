@@ -96,6 +96,12 @@ impl Slope {
         (1.0 + x * x + y * y).sqrt()
     }
 
+    /// Its angle, degrees to a tenth.
+    pub fn degrees(&self) -> f64 {
+        let [x, y] = self.rise;
+        sikkatu_geom::slope_deg((x * x + y * y).sqrt())
+    }
+
     /// Its area from above, mm².
     pub fn plan_mm2(&self) -> f64 {
         area2(&self.ring) / 2.0

@@ -341,11 +341,12 @@ fn snow_rules_the_roof_where_it_is_the_larger() {
     // None falls there: the user has said so.
     p.site.snow = snow(0.0);
     assert_eq!(sum(&loads(&p).0), sum(&repair));
-    // A gable roof bears a quarter more, for the side the wind leaves it on.
+    // What a roof is called carries no snow: over one plane of 5 degrees there is no ridge.
     p.site.snow = snow(2.0);
     p.arch.roofs[0].kind = RoofKind::Gable;
     let (l, _) = loads(&p);
-    assert!((sum(&l) / sum(&repair) - 2.5 / 0.7).abs() < 1e-3);
+    assert_eq!(l.cases.len(), 5);
+    assert!((sum(&l) / sum(&repair) - 2.0 / 0.7).abs() < 1e-3);
 }
 
 /// Other walls: the house weighs what it would when they are built so.

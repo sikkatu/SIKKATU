@@ -1,7 +1,7 @@
 {
   "$id": "https://github.com/sikkatu/SIKKATU/schema/project.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Sikkatu project.json, schema 1.11.0",
+  "title": "Sikkatu project.json, schema 1.12.0",
   "description": "The whole model, one `project.json`.",
   "type": "object",
   "properties": {
@@ -1989,6 +1989,17 @@
         },
         "id": {
           "$ref": "#/$defs/LcId"
+        },
+        "instead_of": {
+          "description": "The case it stands in place of, never beside it: the same snow, lying otherwise. Two\ncases in place of one are not there together either.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LcId"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "loads": {
           "type": "array",

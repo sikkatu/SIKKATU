@@ -19,7 +19,7 @@ use std::collections::BTreeMap;
 
 use sikkatu_geom::{Poly, Pt};
 use sikkatu_model::units::poly;
-use sikkatu_model::{Load, Loads, Pile, Project};
+use sikkatu_model::{one_of, Load, Loads, Pile, Project};
 
 use crate::frame::{chords, Bar, Frame, Plate, PlateKind, Post};
 use crate::map::Seg;
@@ -46,12 +46,22 @@ pub struct WayDown {
     pub through: BTreeMap<String, Vec<f64>>,
     /// The elements with a load and nothing to rest on: none in a whole frame.
     pub loose: Vec<String>,
+    /// The cases that may be there together, each with those that stand in its place.
+    pub one_of: Vec<Vec<usize>>,
 }
 
 impl WayDown {
-    /// All cases of what goes through the element `id`, kN.
+    /// All that goes through the element `id`, kN: every case, and of those in place of each
+    /// other the one that brings the most.
     pub fn kn(&self, id: &str) -> f64 {
-        self.through.get(id).map_or(0.0, |v| v.iter().sum())
+        let most = |v: &Vec<f64>| -> f64 {
+            let one = |kind: &Vec<usize>| {
+                let all = kind.iter().map(|c| v[*c]);
+                all.reduce(f64::max).unwrap_or(0.0)
+            };
+            self.one_of.iter().map(one).sum()
+        };
+        self.through.get(id).map_or(0.0, most)
     }
 }
 
@@ -168,7 +178,10 @@ struct Down<'a> {
 /// The way down of `loads` over the frame of `p`.
 pub fn way_down(p: &Project, loads: &Loads) -> WayDown {
     let cases: Vec<&[Load]> = loads.cases.iter().map(|c| c.loads.as_slice()).collect();
-    go(Frame::new(p), &cases)
+    WayDown {
+        one_of: one_of(&loads.cases),
+        ..go(Frame::new(p), &cases)
+    }
 }
 
 fn go(f: Frame, cases: &[&[Load]]) -> WayDown {
@@ -199,7 +212,10 @@ fn go(f: Frame, cases: &[&[Load]]) -> WayDown {
             PlateKind::Floor | PlateKind::Roof => {}
         }
     }
-    d.out
+    WayDown {
+        one_of: (0..cases.len()).map(|c| vec![c]).collect(),
+        ..d.out
+    }
 }
 
 /// The post at `q` that reaches up to a beam with its top at `top`, `h` deep.

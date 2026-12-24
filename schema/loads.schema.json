@@ -127,6 +127,17 @@
         "id": {
           "$ref": "#/$defs/LcId"
         },
+        "instead_of": {
+          "description": "The case it stands in place of, never beside it: the same snow, lying otherwise. The\nhouse bears one of them at a time, so a sum over the cases takes one of them.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LcId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "long_share": {
           "description": "The part of the loads that acts long.",
           "$ref": "#/$defs/Real"

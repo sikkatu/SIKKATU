@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! `cargo xtask chain [NAME...] [--project DIR] [--until STEP] [--report DIR] [--update]`
 //! (PR 4.6): houses taken the whole way, from the words of the client to what their piles
-//! carry and to the bars of their columns and beams (PR 5.2), with the checks an engineer makes before he believes an analysis
-//! ([`crate::look`]) and with the time and the memory of every step.
+//! carry and to the bars of their columns and beams (PR 5.2), with the checks an engineer makes
+//! before he believes an analysis ([`crate::look`]) and with the time and the memory of every
+//! step.
 //!
-//! The houses are those of `second-check` ([`HOUSES`]) and two more under a gable and a hip roof
-//! ([`MORE`], PR 5.7). The way begins with the plan: the brief and its first variant, or the
-//! sketch, and the report of the ground; the two samples have theirs in `tests/fixtures/`. Then
-//! every step is one operation of [`STEPS`], each in a process
-//! of its own, as `sikkatu` runs it for a user: so its peak of memory is its own. `--project`
-//! takes the directory of any project instead, `--until` stops after a step.
+//! The houses are those of `second-check` ([`HOUSES`]), two more under a gable and a hip roof,
+//! and the same two under snow ([`MORE`], PR 5.7). The way begins with the plan: the brief and
+//! its first variant, or the sketch, and the report of the ground; the two samples have theirs
+//! in `tests/fixtures/`. Then every step is one operation of [`STEPS`], each in a process of its
+//! own, as `sikkatu` runs it for a user: so its peak of memory is its own. `--project` takes the
+//! directory of any project instead, `--until` stops after a step.
 //!
 //! A house passes when every step works, the checks of the model find no error, the piles give
 //! back what lies on the house (within 0.1 %, and in the same place), the same way once more
@@ -40,8 +41,9 @@ pub const STEPS: [&str; 6] = [
     "export.all",
     "verify.all",
 ];
-/// The houses suanPan does not calculate: two storeys under a gable, one under a hip roof.
-pub const MORE: [&str; 2] = ["b09", "b11"];
+/// The houses suanPan does not calculate: two storeys under a gable, one under a hip roof, and
+/// both under the snow of the fourth region, which lies in three ways and in five.
+pub const MORE: [&str; 4] = ["b09", "b11", "b09-snow", "b11-snow"];
 /// The first step, before the operations: the plan of the house and the report of the ground.
 const PLAN: &str = "plan";
 /// The numbers of the houses.

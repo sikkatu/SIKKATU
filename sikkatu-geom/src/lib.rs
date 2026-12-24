@@ -27,6 +27,12 @@ pub fn from_north(deg: f64) -> (f64, f64) {
     (round(-libm::sin(a)), round(libm::cos(a)))
 }
 
+/// The angle of a slope that rises by `rise` on a unit of the plan, degrees to a tenth: the
+/// corners of a slope are whole millimetres, so more of it is noise. The same everywhere.
+pub fn slope_deg(rise: f64) -> f64 {
+    (libm::atan(rise.abs()).to_degrees() * 10.0).round() / 10.0
+}
+
 mod num;
 pub mod ortho;
 mod overlay;
@@ -50,6 +56,18 @@ mod tests {
         let (x, y) = from_north(30.0);
         assert_eq!((x, y), (-0.5, 0.866_025_403_784));
         assert!((x * x + y * y - 1.0).abs() < 1e-11);
+    }
+
+    /// The angles of slopes a carpenter knows by their rise; one of whole millimetres is told
+    /// by its nominal angle.
+    #[test]
+    fn a_slope_has_its_angle() {
+        let known = [(0.0, 0.0), (1.0, 45.0), (-1.0, 45.0), (0.577_350_269, 30.0)];
+        for (rise, deg) in known {
+            assert_eq!(slope_deg(rise), deg, "{rise}");
+        }
+        // 25 degrees over 4.35 m, the top rounded to a millimetre: 2028.4 mm.
+        assert_eq!(slope_deg(2028.0 / 4350.0), 25.0);
     }
 
     /// A room less the bodies of its walls: one piece within them, the hole of a column.
