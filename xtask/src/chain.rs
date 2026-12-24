@@ -4,9 +4,10 @@
 //! carry, with the checks an engineer makes before he believes an analysis
 //! ([`crate::look`]) and with the time and the memory of every step.
 //!
-//! The houses are those of `second-check` ([`HOUSES`]). The way begins with the plan: the brief
-//! and its first variant, or the sketch, and the report of the ground; the two samples have
-//! theirs in `tests/fixtures/`. Then every step is one operation of [`STEPS`], each in a process
+//! The houses are those of `second-check` ([`HOUSES`]) and two more under a gable and a hip roof
+//! ([`MORE`], PR 5.7). The way begins with the plan: the brief and its first variant, or the
+//! sketch, and the report of the ground; the two samples have theirs in `tests/fixtures/`. Then
+//! every step is one operation of [`STEPS`], each in a process
 //! of its own, as `sikkatu` runs it for a user: so its peak of memory is its own. `--project`
 //! takes the directory of any project instead, `--until` stops after a step.
 //!
@@ -38,6 +39,8 @@ pub const STEPS: [&str; 5] = [
     "export.all",
     "verify.all",
 ];
+/// The houses suanPan does not calculate: two storeys under a gable, one under a hip roof.
+pub const MORE: [&str; 2] = ["b09", "b11"];
 /// The first step, before the operations: the plan of the house and the report of the ground.
 const PLAN: &str = "plan";
 /// The numbers of the houses.
@@ -80,8 +83,13 @@ pub struct Gone {
 #[derive(Clone, Debug, PartialEq)]
 struct House {
     name: String,
-    /// The directory of its project, when it is none of [`HOUSES`].
+    /// The directory of its project, when it is none of [`houses`].
     from: Option<PathBuf>,
+}
+
+/// The names of the houses that go the way when none is asked for.
+fn houses() -> Vec<&'static str> {
+    HOUSES.into_iter().chain(MORE).collect()
 }
 
 /// Runs this program for a part of the way. Its words go to `reply`.
@@ -305,7 +313,7 @@ pub fn kept(gone: &[Gone]) -> String {
 /// The names of the houses whose row is not the one in `text`.
 pub fn other_than(text: &str, gone: &[Gone]) -> Vec<String> {
     let rows: Vec<&str> = text.lines().skip(1).collect();
-    let known = |g: &&Gone| HOUSES.contains(&g.name.as_str());
+    let known = |g: &&Gone| houses().contains(&g.name.as_str());
     let same = |g: &Gone| {
         g.look
             .as_ref()
@@ -419,17 +427,17 @@ fn asked(args: &[String]) -> Result<Asked, String> {
             }
             "--report" => a.report = Some(PathBuf::from(value()?)),
             "--update" => a.update = true,
-            name if HOUSES.contains(&name) => a.houses.push(known(name)),
-            other => return Err(format!("{other}: not one of {}", HOUSES.join(", "))),
+            name if houses().contains(&name) => a.houses.push(known(name)),
+            other => return Err(format!("{other}: not one of {}", houses().join(", "))),
         }
     }
     if a.houses.is_empty() {
-        a.houses = HOUSES.map(known).to_vec();
+        a.houses = houses().into_iter().map(known).collect();
     }
     if a.update && std::env::var_os("CI").is_some() {
         return Err("--update does not run in CI".to_string());
     }
-    if a.update && (a.houses.len() != HOUSES.len() || a.until != STEPS[STEPS.len() - 1]) {
+    if a.update && (a.houses.len() != houses().len() || a.until != STEPS[STEPS.len() - 1]) {
         return Err("--update takes every house the whole way".to_string());
     }
     Ok(a)

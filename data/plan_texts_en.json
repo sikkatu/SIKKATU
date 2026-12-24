@@ -5,7 +5,7 @@
   "wall_high": "at the end ({x}, {y}) {got} mm, above the storey's {want} mm",
   "wall_high_roof": "at the end ({x}, {y}) {got} mm, above the underside of the roof at {want} mm",
   "roof_bare": "{area} m² of the top storey are not under the roof",
-  "roof_bare_at": "the corner ({x}, {y}) of the top storey is not under the roof",
+  "roof_over_boundary": "{area} m² of the roof go over the boundary of the plot",
   "roof_low": "at the point ({x}, {y}) the underside of the roof is at level {z} mm, below the top of the walls at {top} mm",
   "overlap": "{area} m²",
   "gap_hole": "{area} m² on storey {level}",
@@ -92,7 +92,22 @@
     "hip": "hip {deg}°"
   },
   "long_house": "A house of the usual proportions does not work here, so this one is narrow and long: its length is {ratio} times its width.",
-  "roof_later": "The generator does not build gable and hip roofs yet: a shed roof stands here.",
+  "roof": {
+    "ridge": "The ridge runs along the {side} m side; the top of the roof is {top} m above the floor of the first storey, the slopes have {area} m², the eaves reach {eaves} m beyond the wall.",
+    "peak": "Four slopes meet in one point; the top of the roof is {top} m above the floor of the first storey, the slopes have {area} m², the eaves reach {eaves} m beyond the wall.",
+    "rake": "At the gables the roof reaches {rake} m beyond the wall.",
+    "short": {
+      "boundary": "The usual overhang is {usual} m; it is shorter because the boundary of the plot is near and the rain from the roof has to stay on your land.",
+      "setback": "The usual overhang is {usual} m; it is shorter because the setback of a roof that reaches farther is measured from its edge and no longer from the wall.",
+      "openings": "The usual overhang is {usual} m; it is shorter so as not to cover the windows of the top storey."
+    },
+    "covers": {
+      "tiles": "A slope of {deg}° takes concrete and clay tiles, metal sheets and shingles.",
+      "sheets": "A slope of {deg}° takes metal sheets and shingles; concrete and clay tiles need 22° or more.",
+      "seams": "A slope of {deg}° takes only standing seam sheets or a rolled roofing.",
+      "rolls": "A slope of {deg}° takes only a rolled roofing."
+    }
+  },
   "second_light": "Open to below over “{name}”: an opening of {w} × {d} m, {form}, {open} m² open, {pct} % of the room.",
   "second_light_forms": {
     "box": "rectangular",

@@ -12,6 +12,9 @@
 //!   3.16);
 //! - on every storey the net areas of the rooms add up to the outline less the walls
 //!   inside it, within 1 mm² per room;
+//! - the roof is the one the brief asks for (every second a gable or a hip, some with a
+//!   slope, PR 5.7): it covers the outline with its eaves once, inside the boundary; its
+//!   slopes end only where the roof does; the outside walls under it reach it all along;
 //! - at least three briefs of four give a variant (a generator that gives up on
 //!   everything would pass the rest; on x86_64 90 % do);
 //! - when the seed asked for gives none, the next seeds try (`seeds_more`, PR 3.15): some
@@ -30,10 +33,11 @@ use sikkatu_geom::ortho::{or, Raster, Rect};
 use sikkatu_geom::Poly;
 use sikkatu_model::input::input_issues;
 use sikkatu_model::program::{kind_data, plan_rules};
+use sikkatu_model::roof::{edges, measure, slopes_of};
 use sikkatu_model::units::{Deg, Mm, Real};
 use sikkatu_model::{
-    AreaRange, Fact, ProgramLevel, ProgramRoom, Project, RoomKind, Severity, Side, Source, SpcId,
-    Timestamp, Title, Uuid, Xy,
+    AreaRange, Fact, ProgramLevel, ProgramRoom, Project, RoofKind, RoofWish, RoofWishKind,
+    RoomKind, Severity, Side, Source, SpcId, Timestamp, Title, Uuid, Xy,
 };
 use sikkatu_plan::{generate, Candidate, Failure, Options};
 use sikkatu_verify::plan::net_dims;
@@ -92,6 +96,115 @@ fn case() -> impl Strategy<Value = Case> {
                 total: total.map(|t| f64::from(t) / 100.0),
             }
         })
+}
+
+impl Case {
+    /// The roof of the brief, by the sizes of the plot: the cases stay the ones they were.
+    fn roof(&self) -> Option<RoofWish> {
+        let kinds = [
+            RoofWishKind::Gable,
+            RoofWishKind::Hip,
+            RoofWishKind::Any,
+            RoofWishKind::Hip,
+            RoofWishKind::Flat,
+            RoofWishKind::Gable,
+            RoofWishKind::Shed,
+        ];
+        let n = (self.plot.0 / 100 + self.plot.1 / 100) as usize;
+        let slope = [None, Some(15.0), None, Some(35.0), Some(50.0)][n / 7 % 5];
+        (n % 8 < 7).then(|| RoofWish {
+            kind: kinds[n % 8],
+            slope_deg: slope.map(Deg),
+        })
+    }
+}
+
+/// The roof of `q` over the outline `fp`, against the brief and against the walls under it;
+/// what is wrong with it.
+fn roof_faults(q: &Project, fp: &Rect) -> Vec<String> {
+    let mut out = Vec::new();
+    let r = &q.arch.roofs[0];
+    let wish = q.brief.roof.as_ref().map(|w| &w.value);
+    let want = match wish.map(|w| w.kind) {
+        Some(RoofWishKind::Gable) => RoofKind::Gable,
+        Some(RoofWishKind::Hip) => RoofKind::Hip,
+        Some(RoofWishKind::Flat) => RoofKind::Flat,
+        _ => RoofKind::Shed,
+    };
+    let slopes = slopes_of(r);
+    let m = measure(&slopes);
+    let count = [(RoofKind::Hip, 4), (RoofKind::Gable, 2)];
+    let count = count.iter().find(|k| k.0 == want).map_or(1, |k| k.1);
+    if (r.kind, slopes.len(), r.planes.len()) != (want, count, count) {
+        out.push(format!(
+            "{:?} of {} planes for {want:?}",
+            r.kind,
+            slopes.len()
+        ));
+    }
+    // From above: its outline, once, with no edge inside that two slopes do not share.
+    let ends = |k: usize| {
+        let all = slopes
+            .iter()
+            .flat_map(|s| s.ring().iter().map(move |q| q[k]));
+        let (lo, hi) = (all.clone().reduce(f64::min), all.reduce(f64::max));
+        (lo.unwrap_or(0.0) as i64, hi.unwrap_or(0.0) as i64)
+    };
+    let ((x0, x1), (y0, y1)) = (ends(0), ends(1));
+    let over = Rect::new(x0, y0, x1, y1);
+    if (m.plan_mm2 - over.area() as f64).abs() > 1.0 {
+        out.push(format!(
+            "{} mm² from above, {} by its outline",
+            m.plan_mm2,
+            over.area()
+        ));
+    }
+    let free = edges(&slopes).into_iter().filter(|e| e.with.is_none());
+    let long = |e: &sikkatu_model::roof::Edge| {
+        let (dx, dy) = (e.b[0] - e.a[0], e.b[1] - e.a[1]);
+        (dx * dx + dy * dy).sqrt()
+    };
+    let round: f64 = free.map(|e| long(&e)).sum();
+    let around = 2.0 * (over.width() + over.height()) as f64;
+    if (round - around).abs() > 4.0 {
+        out.push(format!("its edge is {round} mm long, the outline {around}"));
+    }
+    // Over the whole house, and over nobody else's land.
+    let plot = sikkatu_model::units::poly(&q.site.boundary.as_ref().unwrap().value);
+    let beyond = sikkatu_geom::difference(&over.poly(), &plot)
+        .unwrap()
+        .area();
+    if !over.contains_rect(&fp.grow(100)) || beyond > 0 {
+        out.push(format!(
+            "{over:?} over {fp:?}, {beyond} mm² beyond the plot"
+        ));
+    }
+    // The outside walls of the highest storey reach it. It is concave: its underside is the
+    // lowest of its planes.
+    let top = q.levels.iter().max_by_key(|l| l.elevation_mm.0).unwrap();
+    let outside = q
+        .arch
+        .walls
+        .iter()
+        .filter(|w| w.external && w.level == top.id);
+    for w in outside {
+        let long = w.length();
+        for i in 0..=40 {
+            let t = long * f64::from(i) / 40.0;
+            let at = |a: Mm, b: Mm| a.0 as f64 + (b.0 - a.0) as f64 * t / long;
+            let (x, y) = (at(w.a.0, w.b.0), at(w.a.1, w.b.1));
+            let under = slopes
+                .iter()
+                .map(|s| s.z(x, y))
+                .fold(f64::INFINITY, f64::min);
+            let gap = under - top.elevation_mm.0 as f64 - w.top_at(t);
+            if gap.abs() > 2.0 {
+                out.push(format!("{} at {t}: {gap} mm from the roof", w.id));
+                break;
+            }
+        }
+    }
+    out
 }
 
 fn user() -> Source {
@@ -153,6 +266,7 @@ fn project(c: &Case) -> Project {
         });
     }
     p.brief.total_area_m2 = Some(Fact::new(Real(c.total.unwrap_or(1.1) * sum * 1.1), user()));
+    p.brief.roof = c.roof().map(|w| Fact::new(w, user()));
     p.meta
         .next_id
         .insert("spc".into(), c.rooms.len() as u64 + 1);
@@ -323,6 +437,9 @@ fn random_briefs() {
                                 s.id
                             );
                         }
+                        let [x0, y0, x1, y1] = cand.footprint;
+                        let faults = roof_faults(&q, &Rect::new(x0, y0, x1, y1));
+                        prop_assert!(faults.is_empty(), "{c:?} {:?}: {faults:?}", c.roof());
                         for (free, net, n) in balances(&q, cand) {
                             prop_assert!(
                                 (free - net).abs() <= n as i128,

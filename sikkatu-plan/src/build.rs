@@ -621,6 +621,7 @@ pub fn build_rooms(
                     levels[s.level].height_mm
                 },
                 height_b_mm: None,
+                bends: Vec::new(),
                 external: s.external,
                 load_bearing: false,
                 origin: None,

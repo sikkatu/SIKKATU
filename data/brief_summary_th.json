@@ -62,6 +62,7 @@
   "refused": "ไม่ต้องการ: {list}",
   "notes": "คุณยังบอกอีกว่า: {list}",
   "roof": "หลังคา: {roof}",
+  "roof_slope": "{roof} ความลาด {deg}°",
   "roofs": {
     "gable": "จั่ว",
     "hip": "ปั้นหยา",

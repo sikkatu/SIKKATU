@@ -355,13 +355,109 @@ fn a_generated_plan_carries_its_types_sizes_and_sloping_walls() {
     assert_eq!(found, widths);
 }
 
+/// The real numbers of a list or of an entity whose first attribute is one.
+fn numbers(m: &ifc::Model, v: Option<&Value>) -> Vec<f64> {
+    match v {
+        Some(Value::Ref(id)) => numbers(m, m.get(*id).unwrap().attribute(0)),
+        Some(Value::List(l)) => l.iter().flat_map(|x| numbers(m, Some(x))).collect(),
+        Some(Value::Real(x)) => vec![*x],
+        _ => Vec::new(),
+    }
+}
+
+/// The solids of the body of an element.
+fn solids<'m>(m: &'m ifc::Model, e: &ifc::Entity) -> Vec<&'m ifc::Entity> {
+    let shape = m.get(refs_of(e.attribute(6))[0]).unwrap();
+    let reps = refs_of(shape.attribute(2)).into_iter();
+    let body = reps
+        .map(|r| m.get(r).unwrap())
+        .find(|r| r.text(1) == Some("Body"));
+    let items = refs_of(body.unwrap().attribute(3)).into_iter();
+    items.map(|r| m.get(r).unwrap()).collect()
+}
+
+/// A gable and a hip roof (PR 5.7), the first variants of b01 and b11: the wall of a gable
+/// is one body with its peak under the ridge, and slopes that meet are swept straight up by
+/// the thickness of the roof across them, so that they meet above as they do below.
+#[test]
+fn slopes_meet_and_a_gable_is_one_body() {
+    for (name, kind, slopes) in [("b01", "GABLE_ROOF", 2), ("b11", "HIP_ROOF", 4)] {
+        let p = variant(name, 0);
+        let m = build(&p, &IfcOptions::default()).unwrap();
+        let errors = faults(&m);
+        assert!(errors.is_empty(), "{name}: {}", errors.join("\n"));
+        let of = |class: &'static str| m.iter().filter(move |(_, e)| &*e.type_name == class);
+        let is = |e: &ifc::Entity, k: usize, what: &str| matches!(e.attribute(k), Some(Value::Enum(x)) if &**x == what);
+        assert!(of("IFCROOF").all(|(_, e)| is(e, 8, kind)), "{name}");
+        let roof = &p.arch.roofs[0];
+        let mut seen = 0;
+        for (_, slab) in of("IFCSLAB").filter(|(_, e)| is(e, 8, "ROOF")) {
+            let [solid] = solids(&m, slab)[..] else {
+                panic!("{name}: one body for a slope")
+            };
+            // The axes of the slope: its normal, the way of its first side.
+            let place = m.get(refs_of(slab.attribute(5))[0]).unwrap();
+            let axes = m.get(refs_of(place.attribute(1))[0]).unwrap();
+            let unit = |v: Vec<f64>| {
+                let len = v.iter().map(|x| x * x).sum::<f64>().sqrt();
+                [v[0] / len, v[1] / len, v[2] / len]
+            };
+            let (n, u) = (
+                unit(numbers(&m, axes.attribute(1))),
+                unit(numbers(&m, axes.attribute(2))),
+            );
+            let v = [
+                n[1] * u[2] - n[2] * u[1],
+                n[2] * u[0] - n[0] * u[2],
+                n[0] * u[1] - n[1] * u[0],
+            ];
+            let way = unit(numbers(&m, solid.attribute(2)));
+            let up = [0, 1, 2].map(|k| way[0] * u[k] + way[1] * v[k] + way[2] * n[k]);
+            assert!(
+                up[0].abs() < 1e-6 && up[1].abs() < 1e-6 && up[2] > 0.999_999,
+                "{up:?}"
+            );
+            let depth = numbers(&m, solid.attribute(3))[0];
+            let across = depth * n[2];
+            let thick = roof.thickness_or_default().0 as f64;
+            assert!(
+                (across - thick).abs() < 1e-3,
+                "{name}: {across} for {thick}"
+            );
+            seen += 1;
+        }
+        assert_eq!((seen, roof.planes.len()), (slopes, slopes), "{name}");
+        // The walls that bend: the peak is a corner of their one body.
+        let mut bent = 0;
+        for (_, e) in of("IFCWALL") {
+            let id = e.text(2).unwrap();
+            let w = p.arch.walls.iter().find(|w| w.id.as_str() == id).unwrap();
+            if w.bends.is_empty() {
+                continue;
+            }
+            let profiles = solids(&m, e)
+                .into_iter()
+                .map(|s| refs_of(s.attribute(0))[0]);
+            let outlines =
+                profiles.map(|q| polyline(&m, refs_of(m.get(q).unwrap().attribute(2))[0]));
+            let peak = [w.bends[0].at_mm.0 as f64, w.bends[0].height_mm.0 as f64];
+            let with_peak = outlines.filter(|o| o.iter().any(|q| q[..] == peak));
+            let corners: Vec<usize> = with_peak.map(|o| o.len()).collect();
+            // Five corners, and the first of them once more: the line is closed.
+            assert_eq!(corners, [6], "{name} {id}");
+            bent += 1;
+        }
+        assert_eq!(bent > 0, kind == "GABLE_ROOF", "{name}");
+    }
+}
+
 /// The bodies of the walls of the plans of reference: no two of one storey cover each
 /// other, every corner where a wall along X meets one along Y is filled, and the free
 /// floor of each room has the net area of the model (PR 3.16).
 #[test]
 fn walls_fill_each_corner_once_and_rooms_have_their_net_area() {
     use sikkatu_geom::ortho::Rect;
-    for name in ["b01", "b02", "b03", "b04", "b05", "b06"] {
+    for name in ["b01", "b02", "b03", "b04", "b05", "b06", "b09", "b11"] {
         for k in 0..3 {
             let p = variant(name, k);
             for l in &p.levels {

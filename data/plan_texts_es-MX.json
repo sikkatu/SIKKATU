@@ -5,7 +5,7 @@
   "wall_high": "en el extremo ({x}, {y}) {got} mm, por encima de los {want} mm del nivel",
   "wall_high_roof": "en el extremo ({x}, {y}) {got} mm, por encima del lecho bajo del techo a {want} mm",
   "roof_bare": "{area} m² del último nivel no quedan bajo el techo",
-  "roof_bare_at": "la esquina ({x}, {y}) del último nivel no queda bajo el techo",
+  "roof_over_boundary": "{area} m² del techo salen del límite del terreno",
   "roof_low": "en el punto ({x}, {y}) el lecho bajo del techo está a {z} mm, por debajo de la parte alta de los muros a {top} mm",
   "overlap": "{area} m²",
   "gap_hole": "{area} m² en el nivel {level}",
@@ -92,7 +92,22 @@
     "hip": "a cuatro aguas {deg}°"
   },
   "long_house": "Aquí no se pudo una casa de proporciones comunes, por eso esta es angosta y larga: su largo es {ratio} veces su ancho.",
-  "roof_later": "El generador todavía no hace techos a dos y a cuatro aguas: aquí va un techo a un agua.",
+  "roof": {
+    "ridge": "La cumbrera corre a lo largo del lado de {side} m; la parte alta del techo queda a {top} m sobre el piso del primer nivel, las aguas suman {area} m² y el alero sale {eaves} m del muro.",
+    "peak": "Las cuatro aguas se juntan en un punto; la parte alta del techo queda a {top} m sobre el piso del primer nivel, las aguas suman {area} m² y el alero sale {eaves} m del muro.",
+    "rake": "En los hastiales el techo sale {rake} m del muro.",
+    "short": {
+      "boundary": "Lo usual es que el alero salga {usual} m; sale menos porque el límite del terreno está cerca y el agua del techo debe quedarse en tu terreno.",
+      "setback": "Lo usual es que el alero salga {usual} m; sale menos porque la restricción de un techo que sale más se mide desde su orilla y ya no desde el muro.",
+      "openings": "Lo usual es que el alero salga {usual} m; sale menos para no tapar las ventanas del último nivel."
+    },
+    "covers": {
+      "tiles": "Con una pendiente de {deg}° sirven la teja de concreto y de barro, la lámina y la teja asfáltica.",
+      "sheets": "Con una pendiente de {deg}° sirven la lámina y la teja asfáltica; la teja de concreto y la de barro necesitan 22° o más.",
+      "seams": "Con una pendiente de {deg}° solo sirve la lámina engargolada o un impermeabilizante en rollo.",
+      "rolls": "Con una pendiente de {deg}° solo sirve un impermeabilizante en rollo."
+    }
+  },
   "second_light": "Doble altura sobre «{name}»: vano de {w} × {d} m, {form}, {open} m² abiertos, {pct} % del espacio.",
   "second_light_forms": {
     "box": "rectangular",

@@ -783,7 +783,7 @@ fn plan_guard(op: &str, before: &Project, after: &Project) -> Result<(), CallErr
 }
 
 /// An edit that made a pitched roof flat says so in its answer (`roof_flat`): the outline
-/// is no longer a rectangle, and a pitched roof over it waits for PR 5.7.
+/// is no longer a rectangle, and a pitched roof over it waits for the next part of PR 5.7.
 fn roof_note(v: &mut Value, done: Done) {
     if done.roof_flat {
         v["roof_flat"] = json!(true);

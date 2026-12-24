@@ -197,7 +197,7 @@ pub struct PlanTexts {
     pub wall_high: String,
     pub wall_high_roof: String,
     pub roof_bare: String,
-    pub roof_bare_at: String,
+    pub roof_over_boundary: String,
     pub roof_low: String,
     pub overlap: String,
     pub gap_hole: String,
@@ -250,7 +250,7 @@ pub struct PlanTexts {
     pub axis_letters: Vec<String>,
     pub explain: String,
     pub roof_names: BTreeMap<String, String>,
-    pub roof_later: String,
+    pub roof: RoofTexts,
     /// A house longer for its width than the usual ones (PR 3.19).
     pub long_house: String,
     /// The opening over a room two storeys high (PR 3.16) and the words of its forms:
@@ -276,6 +276,22 @@ pub struct PlanTexts {
     pub relax: BTreeMap<String, String>,
     /// What to change after a refusal, each checked by building the house (PR 3.19).
     pub ways: WaysTexts,
+}
+
+/// What is said of a gable or hip roof (`sikkatu_plan::roof`, PR 5.7).
+#[derive(Clone, Debug, Deserialize)]
+pub struct RoofTexts {
+    /// Where the ridge runs, how high the roof is, its area and its eaves.
+    pub ridge: String,
+    /// The same of a pyramid, which has no ridge.
+    pub peak: String,
+    /// The overhang at the gables, where it is another than at the eaves.
+    pub rake: String,
+    /// Why the eaves are shorter than the usual ones: `boundary`, `setback`, `openings`.
+    pub short: BTreeMap<String, String>,
+    /// What may be laid on the slope, by the keys of `covers` of `data/roof.json` and
+    /// `rolls`.
+    pub covers: BTreeMap<String, String>,
 }
 
 /// The words of the ways out of a refusal (`sikkatu_plan::ways`, PR 3.19).
@@ -309,6 +325,21 @@ pub struct WaysTexts {
 pub fn plan_texts() -> &'static PlanTexts {
     static T: sikkatu_model::lang::ByLang<PlanTexts> = sikkatu_model::lang::ByLang::new();
     sikkatu_model::lang::object(sikkatu_model::lang::TextFile::Plan, "", &T)
+}
+
+/// The kind and the slope of a roof in words.
+pub fn roof_name(r: &sikkatu_model::Roof) -> String {
+    let key = match r.kind {
+        sikkatu_model::RoofKind::Flat => "flat",
+        sikkatu_model::RoofKind::Shed => "shed",
+        sikkatu_model::RoofKind::Gable => "gable",
+        sikkatu_model::RoofKind::Hip => "hip",
+    };
+    let name = plan_texts().roof_names.get(key);
+    fill(
+        name.map_or("", String::as_str),
+        &[("deg", num(r.slope_deg.0))],
+    )
 }
 
 /// `template` with `{key}` replaced by the values.

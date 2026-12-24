@@ -122,7 +122,9 @@ pub struct Candidate {
     /// The outline by wall axes: x0, y0, x1, y1.
     pub footprint: [i64; 4],
     pub frame: FrameSummary,
-    /// A gable or hip roof the brief asked for is shed until PR 5.7.
+    /// The outline is no rectangle and the roof over it is flat, though the brief does not
+    /// ask for a flat one: the pitched roofs over such an outline come with the next part of
+    /// PR 5.7.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub roof_later: bool,
     pub levels: Vec<Level>,
@@ -226,6 +228,8 @@ struct Raw {
     dark: bool,
     /// What these openings look like, the largest first.
     forms: Vec<light::Form>,
+    /// What is said of its gable or hip roof ([`roof::Built::said`]).
+    roof: String,
 }
 
 fn round4(x: f64) -> f64 {
@@ -723,7 +727,7 @@ fn generate_once(
         .map(|(n, r)| {
             let mut c = r.cand;
             c.id = format!("c{}", n + 1);
-            c.explain = explain(&c, &prog, &r.forms, &w, shape);
+            c.explain = explain(&c, &prog, &r.forms, &r.roof, &w, shape);
             let q = with_plan(p, &c);
             let notes = [
                 area_note(p, &q, short, over),
@@ -1183,16 +1187,11 @@ fn variant(
     q.arch.openings = placed.openings;
     q.lib.opening_types.extend(placed.types.iter().cloned());
     let roofed = roof::place(&q, &lay.fp);
-    let mut roof_later = false;
+    let mut roof_said = String::new();
     if let Some(r) = roofed {
-        for (id, ha, hb) in &r.raised {
-            if let Some(wl) = q.arch.walls.iter_mut().find(|x| &x.id == id) {
-                wl.height_mm = *ha;
-                wl.height_b_mm = *hb;
-            }
-        }
+        r.raise(&mut q.arch.walls);
         q.arch.roofs = vec![r.roof];
-        roof_later = r.pitched_later;
+        roof_said = r.said;
     }
     q.normalize();
     let (issues, _) = plan_issues(&q);
@@ -1270,7 +1269,7 @@ fn variant(
             in_rooms: fc.in_rooms,
             over_soft: fc.over_soft,
         },
-        roof_later,
+        roof_later: false,
         levels: built.levels,
         grid: built.grid,
         lib: LibAdd {
@@ -1294,6 +1293,7 @@ fn variant(
         dark,
         shape: light::Shape::Whole,
         forms: Vec::new(),
+        roof: roof_said,
     }
 }
 
@@ -1333,6 +1333,7 @@ fn explain(
     c: &Candidate,
     prog: &Program,
     lights: &[light::Form],
+    roof_said: &str,
     w: &Weights,
     shape: Shape,
 ) -> String {
@@ -1354,18 +1355,8 @@ fn explain(
         .min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(b.0)))
         .map_or(String::new(), |b| name(b.0));
     let count = |k: OpeningKind| c.arch.openings.iter().filter(|o| o.kind == k).count();
-    let roof = c.arch.roofs.first().map_or(String::new(), |r| {
-        let key = match r.kind {
-            sikkatu_model::RoofKind::Flat => "flat",
-            sikkatu_model::RoofKind::Shed => "shed",
-            sikkatu_model::RoofKind::Gable => "gable",
-            sikkatu_model::RoofKind::Hip => "hip",
-        };
-        fill(
-            t.roof_names.get(key).map_or("", |s| s.as_str()),
-            &[("deg", sikkatu_model::input::num(r.slope_deg.0))],
-        )
-    });
+    let roof = c.arch.roofs.first();
+    let roof = roof.map_or(String::new(), sikkatu_verify::plan::roof_name);
     let mut text = fill(
         &t.explain,
         &[
@@ -1385,6 +1376,10 @@ fn explain(
             ("worst", worst),
         ],
     );
+    if !roof_said.is_empty() {
+        text.push(' ');
+        text.push_str(roof_said);
+    }
     if shape == Shape::Long {
         let (long, short) = ((x1 - x0).max(y1 - y0), (x1 - x0).min(y1 - y0));
         let ratio = (long as f64 / short as f64 * 10.0).round() / 10.0;
@@ -1411,10 +1406,6 @@ fn explain(
                 ("pct", sikkatu_model::input::num((f.share * 100.0).round())),
             ],
         ));
-    }
-    if c.roof_later {
-        text.push(' ');
-        text.push_str(&t.roof_later);
     }
     if let Some(unmet) = sikkatu_verify::brief::unmet_sentence(&c.issues) {
         text.push(' ');

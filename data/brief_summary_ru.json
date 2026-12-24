@@ -40,6 +40,7 @@
   "refused": "Не нужны: {list}.",
   "notes": "Ещё вы сказали: {list}.",
   "roof": "Кровля: {roof}.",
+  "roof_slope": "{roof}, уклон {deg}°",
   "roofs": {"gable": "двускатная", "hip": "четырёхскатная", "shed": "односкатная", "flat": "плоская", "any": "любая"},
   "features": "Пожелания: {list}.",
   "feature_names": {"cross_ventilation": "сквозное проветривание", "pool": "бассейн", "spirit_house": "место для дома духов", "solar_panels": "солнечные панели", "garden": "сад"},

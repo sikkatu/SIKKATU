@@ -18,6 +18,10 @@
 //! * The rafters of a pitched roof lie along the slope from beam to beam and reach out over
 //!   the eaves: each beam gets its share by the lever. What reaches out sideways beyond the
 //!   last beams comes to their ends. A flat roof lies on its slab.
+//! * At a hip the rafters grow shorter to the corner and end on one along the hip (PR 5.7).
+//!   That one lies on the column of the corner and on every beam it crosses under the roof;
+//!   its top leans on that of the opposite one, as in a pyramid, or on the rafters across the
+//!   end of the ridge, which take what comes there to their beams.
 //! * Half of a flight stands on the floor it starts from and half hangs on the floor it
 //!   comes to. The landing of a U-shaped stair stands on posts on the lower floor.
 //! * The floor of the lowest storey between separate caps lies on the ground, and so do the
@@ -34,6 +38,7 @@ use sikkatu_geom::{intersection, without, Poly, Pt};
 use sikkatu_model::catalog::{flights, STAIR_WAIST_MM};
 use sikkatu_model::extent::{line_inside, slab_parts, wall_pieces, Piece};
 use sikkatu_model::lang::{current, num, num2, object, ByLang, TextFile};
+use sikkatu_model::roof::EdgeKind;
 use sikkatu_model::things::{over_roofs, Nowhere};
 use sikkatu_model::units::poly;
 use sikkatu_model::{
@@ -1093,6 +1098,21 @@ fn shares(c0: f64, c1: f64, ps: &[f64]) -> Vec<f64> {
     out
 }
 
+/// The shares of a load at `t` on a bar that lies on supports at `ps`: by the lever between
+/// two neighbours, beyond the last ones over them.
+fn lever(t: f64, ps: &[f64]) -> Vec<f64> {
+    let mut out = vec![0.0; ps.len()];
+    if ps.len() < 2 {
+        out.fill(1.0);
+        return out;
+    }
+    let i = ps.windows(2).position(|q| t <= q[1]);
+    let i = i.unwrap_or(ps.len() - 2);
+    let k = (t - ps[i]) / (ps[i + 1] - ps[i]);
+    (out[i], out[i + 1]) = (1.0 - k, k);
+    out
+}
+
 /// A plane of a pitched roof: its contour in plan, the way its rafters lie, a point of it
 /// and how much it rises along x and y.
 struct Slope {
@@ -1178,7 +1198,209 @@ impl Slopes<'_> {
     }
 }
 
+/// A part of what comes to a support of a hip rafter: the beam by its place in the list,
+/// the point on it and the share.
+type Held = (usize, (i64, i64), f64);
+
+/// The rafter along a hip or a valley: the shorter ones of the planes on both sides of it
+/// end on it.
+struct Slant {
+    /// Its ends in plan, the lower one first, and its length there.
+    a: [f64; 2],
+    b: [f64; 2],
+    long: f64,
+    /// Its supports: how far each is from `a`, in order, and what it rests on there.
+    on: Vec<(f64, Vec<Held>)>,
+}
+
+impl Slant {
+    /// How far from `a` the point `q` of it lies; `None` beside it.
+    fn at(&self, q: [f64; 2]) -> Option<f64> {
+        let u = [0, 1].map(|k| (self.b[k] - self.a[k]) / self.long);
+        let v = [0, 1].map(|k| q[k] - self.a[k]);
+        let (t, off) = (v[0] * u[0] + v[1] * u[1], v[0] * u[1] - v[1] * u[0]);
+        (off.abs() <= SLANT_TOL_MM && -1.0 <= t && t <= self.long + 1.0).then_some(t)
+    }
+}
+
+/// How far the end of a rafter may lie beside the hip it ends on: the corners of the planes
+/// are whole millimetres.
+const SLANT_TOL_MM: f64 = 2.0;
+
+/// What a rafter lies on: a beam by its place in the list, or a hip rafter by its own and
+/// how far along it.
+#[derive(Clone, Copy)]
+enum Rest {
+    Beam(usize),
+    Slant(usize, f64),
+}
+
 impl Builder<'_> {
+    /// The rafters along the hips and valleys of the roof of these planes, with what holds
+    /// them. One that nothing holds is left out: the rafters beside it do without.
+    fn slants(&self, r: &Roof, slopes: &[&Slope]) -> Vec<Slant> {
+        let edges = sikkatu_model::roof::edges(&sikkatu_model::roof::slopes_of(r));
+        let slanted = |k| matches!(k, EdgeKind::Hip | EdgeKind::Valley);
+        let mut out: Vec<Slant> = edges
+            .iter()
+            .filter(|e| slanted(e.kind))
+            .map(|e| {
+                let (a, b) = ([e.a[0], e.a[1]], [e.b[0], e.b[1]]);
+                let long = ((b[0] - a[0]) * (b[0] - a[0]) + (b[1] - a[1]) * (b[1] - a[1])).sqrt();
+                let on = self.under_slant(e, long);
+                Slant { a, b, long, on }
+            })
+            .collect();
+        // The top of each, where no beam is right under it.
+        let near = |p: [f64; 2], q: [f64; 2]| (0..2).all(|k| (p[k] - q[k]).abs() <= SLANT_TOL_MM);
+        let tops: Vec<Vec<(f64, Vec<Held>)>> = out
+            .iter()
+            .map(|s| {
+                if s.on.iter().any(|h| (h.0 - s.long).abs() <= SLANT_TOL_MM) {
+                    return Vec::new();
+                }
+                // The one it leans on goes down beyond the top in the same line.
+                let way = |s: &Slant| [0, 1].map(|k| (s.b[k] - s.a[k]) / s.long);
+                let u = way(s);
+                let other = out.iter().find(|o| {
+                    let v = way(o);
+                    near(o.b, s.b) && (u[0] + v[0]).abs() + (u[1] + v[1]).abs() < 0.01
+                });
+                match other {
+                    Some(o) => {
+                        let beyond = o.on.iter().rev();
+                        beyond
+                            .map(|(t, h)| (s.long + o.long - t, h.clone()))
+                            .collect()
+                    }
+                    None => match self.over_ridge(slopes, s.b) {
+                        held if held.is_empty() => Vec::new(),
+                        held => vec![(s.long, held)],
+                    },
+                }
+            })
+            .collect();
+        for (s, top) in out.iter_mut().zip(tops) {
+            s.on.extend(top);
+        }
+        out.retain(|s| !s.on.is_empty());
+        out
+    }
+
+    /// The beams under the hip or valley `e`, `long` in plan: at each place the highest one
+    /// under the roof, none under the storey the roof covers there.
+    fn under_slant(&self, e: &sikkatu_model::roof::Edge, long: f64) -> Vec<(f64, Vec<Held>)> {
+        let at = |k: f64| [0, 1, 2].map(|i| e.a[i] + (e.b[i] - e.a[i]) * k);
+        let mut found: Vec<(f64, usize, (i64, i64))> = Vec::new();
+        for (i, b) in self.f.bars.iter().enumerate().filter(|(_, b)| !b.grade) {
+            let across = usize::from(b.seg.along_x);
+            let k = (b.seg.pos as f64 - e.a[across]) / (e.b[across] - e.a[across]);
+            if !k.is_finite() || k * long < -1.0 || k * long > long + 1.0 {
+                continue;
+            }
+            let q = at(k);
+            let along = q[1 - across].round() as i64;
+            let here = (b.seg.lo - 1..=b.seg.hi + 1).contains(&along);
+            let under = b.top as f64 <= q[2] + ROOF_TOL_MM;
+            let over = self.storey_under(q).is_some_and(|z| b.top >= z);
+            if here && under && over {
+                found.push((k * long, i, b.seg.at(along.clamp(b.seg.lo, b.seg.hi))));
+            }
+        }
+        found.sort_by(|x, y| x.0.total_cmp(&y.0).then(x.1.cmp(&y.1)));
+        let mut out: Vec<(f64, Vec<Held>)> = Vec::new();
+        for (t, i, q) in found {
+            match out.last_mut() {
+                // The beams that meet over a column: the highest of them.
+                Some((was, held)) if t - *was <= SLANT_TOL_MM => {
+                    if self.f.bars[held[0].0].top < self.f.bars[i].top {
+                        *held = vec![(i, q, 1.0)];
+                    }
+                }
+                _ => out.push((t, vec![(i, q, 1.0)])),
+            }
+        }
+        out
+    }
+
+    /// The top of the highest storey that has a room at `q` and stays under the roof there.
+    fn storey_under(&self, q: [f64; 3]) -> Option<i64> {
+        let (x, y) = (q[0].round() as i64, q[1].round() as i64);
+        let around = [(-1, -1), (-1, 1), (1, -1), (1, 1)].map(|(i, j)| Pt::new(x + i, y + j));
+        (0..self.f.levels.len()).rev().find_map(|l| {
+            let top = self.f.levels[l].elevation_mm.0 + self.f.levels[l].height_mm.0;
+            let mut rooms = self.f.rooms(l).map(|r| poly(&r.contour));
+            let here = rooms.any(|r| around.iter().any(|p| r.contains(*p)));
+            (here && top as f64 <= q[2] + ROOF_TOL_MM).then_some(top)
+        })
+    }
+
+    /// What holds the end of a ridge at `q`: the pair of rafters that lean on each other
+    /// there, by the lever between the beams on both sides of it.
+    fn over_ridge(&self, slopes: &[&Slope], q: [f64; 2]) -> Vec<Held> {
+        let mut best: Option<(f64, Vec<Held>)> = None;
+        for along_x in [false, true] {
+            let one_way = slopes.iter().copied().filter(|x| x.along_x == along_x);
+            let roof = Slopes(one_way.collect());
+            let (s, t) = if along_x { (q[1], q[0]) } else { (q[0], q[1]) };
+            // A hair to each side: the line through the corner itself touches the planes.
+            for s in [s - 0.5, s + 0.5] {
+                let line = roof.chain(s, (t, t));
+                if t - line.0 < STRIP_MM || line.1 - t < STRIP_MM {
+                    continue;
+                }
+                let held = self.holders(&roof, s, line);
+                let ps: Vec<f64> = held.iter().map(|h| h.0).collect();
+                let (Some(from), Some(to)) = (
+                    ps.iter().rev().find(|p| **p <= t),
+                    ps.iter().find(|p| **p >= t),
+                ) else {
+                    continue;
+                };
+                // The shorter of two spans is the stiffer one.
+                let span = to - from;
+                if best.as_ref().is_some_and(|b| b.0 <= span) {
+                    continue;
+                }
+                let part = |(k, (_, i)): (f64, &(f64, usize))| {
+                    let b = &self.f.bars[*i].seg;
+                    let at = b.at((s.round() as i64).clamp(b.lo, b.hi));
+                    (k != 0.0).then_some((*i, at, k))
+                };
+                let shares = lever(t, &ps).into_iter().zip(&held);
+                best = Some((span, shares.filter_map(part).collect()));
+            }
+        }
+        best.map_or(Vec::new(), |b| b.1)
+    }
+
+    /// The loads at places along the hip rafter `s` on what holds it; what would lift off is
+    /// not held there.
+    fn off_slant(&self, s: &Slant, loads: &[(f64, f64)]) -> Vec<(usize, (i64, i64), f64)> {
+        let mut on: Vec<&(f64, Vec<Held>)> = s.on.iter().collect();
+        loop {
+            let ps: Vec<f64> = on.iter().map(|h| h.0).collect();
+            let mut kn = vec![0.0; ps.len()];
+            for (t, load) in loads {
+                for (sum, k) in kn.iter_mut().zip(lever(*t, &ps)) {
+                    *sum += load * k;
+                }
+            }
+            let up = (0..kn.len()).min_by(|a, b| kn[*a].total_cmp(&kn[*b]));
+            match up {
+                Some(i) if kn[i] < 0.0 && kn.len() > 1 => {
+                    on.remove(i);
+                }
+                _ => {
+                    let parts = on.iter().zip(kn);
+                    return parts
+                        .flat_map(|(h, kn)| h.1.iter().map(move |(i, q, k)| (*i, *q, kn * k)))
+                        .collect();
+                }
+            }
+        }
+    }
+
     /// The top of the storey right under the roof along the line `s`: the highest one with
     /// a room there that stays under the roof.
     fn under_roof(&self, roof: &Slopes, s: f64, (c0, c1): (f64, f64)) -> Option<i64> {
@@ -1232,8 +1454,8 @@ impl Builder<'_> {
     }
 
     /// Loads of `kpa` by the square metre of plan on the plane `x` of a roof, through its
-    /// rafters to the beams.
-    fn rafters(&mut self, x: &Slope, roof: &Slopes, loads: &[(Tag, f64)]) {
+    /// rafters and those along its hips to the beams.
+    fn rafters(&mut self, x: &Slope, roof: &Slopes, slants: &[Slant], loads: &[(Tag, f64)]) {
         let across = |q: &Pt| if x.along_x { q.y } else { q.x };
         let ring = x.contour.points();
         let mut cuts: Vec<i64> = ring.iter().map(across).collect();
@@ -1258,12 +1480,23 @@ impl Builder<'_> {
             lo: f64,
             hi: f64,
             chord: (f64, f64),
-            on: Vec<(f64, usize)>,
+            on: Vec<(f64, Rest)>,
         }
+        // The hip rafter an end of a strip lies on.
+        let slant = |s: f64, t: f64| {
+            let q = if x.along_x { [t, s] } else { [s, t] };
+            let mut all = slants.iter().enumerate();
+            all.find_map(|(i, o)| Some(Rest::Slant(i, o.at(q)?)))
+        };
         let mut strips: Vec<Strip> = Vec::new();
         for w in cuts.windows(2) {
             let (lo, hi) = (w[0] as f64, w[1] as f64);
-            let ends = [lo + 0.25, hi - 0.25].map(|s| chords(&x.contour, x.along_x, s));
+            // The rafters of the plane and the pairs they make with those they lean on.
+            let ends = [lo + 0.25, hi - 0.25].map(|s| {
+                let own = chords(&x.contour, x.along_x, s);
+                let pairs: Vec<(f64, f64)> = own.iter().map(|c| roof.chain(s, *c)).collect();
+                [own, pairs].concat()
+            });
             let near = |a: f64, b: f64| (a - b).abs() < 0.01;
             let even = ends[0].len() == ends[1].len()
                 && ends[0]
@@ -1280,7 +1513,23 @@ impl Builder<'_> {
                 let v = lo + (hi - lo) * (k + 1) as f64 / n;
                 let s = (u + v) / 2.0;
                 for chord in chords(&x.contour, x.along_x, s) {
-                    let on = self.holders(roof, s, roof.chain(s, chord));
+                    let line = roof.chain(s, chord);
+                    let held = self.holders(roof, s, line);
+                    let mut on: Vec<(f64, Rest)> =
+                        held.into_iter().map(|(t, i)| (t, Rest::Beam(i))).collect();
+                    // At a hip, unless its place there would lift off or a beam is as near.
+                    for t in [line.0, line.1] {
+                        let Some(rest) = slant(s, t) else { continue };
+                        if on.iter().any(|o| (o.0 - t).abs() <= SLANT_TOL_MM) {
+                            continue;
+                        }
+                        let k = on.partition_point(|o| o.0 < t);
+                        on.insert(k, (t, rest));
+                        let ps: Vec<f64> = on.iter().map(|o| o.0).collect();
+                        if shares(chord.0, chord.1, &ps)[k] < 0.0 {
+                            on.remove(k);
+                        }
+                    }
                     strips.push(Strip {
                         lo: u,
                         hi: v,
@@ -1302,14 +1551,23 @@ impl Builder<'_> {
             // The lines of one beam one after another, so that equal ones join.
             let mut lines: BTreeMap<usize, Vec<(f64, f64, f64)>> = BTreeMap::new();
             let mut ends: BTreeMap<(usize, (i64, i64)), f64> = BTreeMap::new();
+            let mut along: BTreeMap<usize, Vec<(f64, f64)>> = BTreeMap::new();
             let mut lost = 0.0;
             for g in &strips {
                 let (c0, c1) = g.chord;
                 if !g.on.is_empty() {
                     let ps: Vec<f64> = g.on.iter().map(|o| o.0).collect();
-                    for (r, (_, i)) in shares(c0, c1, &ps).into_iter().zip(&g.on) {
-                        let q = r * kpa / 1000.0;
-                        lines.entry(*i).or_default().push((g.lo, g.hi, q));
+                    for (r, (_, rest)) in shares(c0, c1, &ps).into_iter().zip(&g.on) {
+                        match rest {
+                            Rest::Beam(i) => {
+                                let q = r * kpa / 1000.0;
+                                lines.entry(*i).or_default().push((g.lo, g.hi, q));
+                            }
+                            Rest::Slant(i, t) => {
+                                let kn = r * (g.hi - g.lo) * kpa * 1e-6;
+                                along.entry(*i).or_default().push((*t, kn));
+                            }
+                        }
                     }
                     continue;
                 }
@@ -1330,9 +1588,17 @@ impl Builder<'_> {
                 };
                 let edge = if o.lo > mid { o.lo } else { o.hi };
                 let ps: Vec<f64> = o.on.iter().map(|q| q.0).collect();
-                for (r, (pos, i)) in shares(c0, c1, &ps).into_iter().zip(&o.on) {
-                    *ends.entry((*i, at(edge, *pos))).or_default() +=
-                        r * (g.hi - g.lo) * kpa * 1e-6;
+                for (r, (pos, rest)) in shares(c0, c1, &ps).into_iter().zip(&o.on) {
+                    let kn = r * (g.hi - g.lo) * kpa * 1e-6;
+                    match rest {
+                        Rest::Beam(i) => *ends.entry((*i, at(edge, *pos))).or_default() += kn,
+                        Rest::Slant(i, t) => along.entry(*i).or_default().push((*t, kn)),
+                    }
+                }
+            }
+            for (i, v) in along {
+                for (i, q, kn) in self.off_slant(&slants[i], &v) {
+                    *ends.entry((i, q)).or_default() += kn;
                 }
             }
             for (i, v) in lines {
@@ -1374,7 +1640,7 @@ impl Builder<'_> {
                 .map(|(u, v)| v - u)
                 .sum();
             if beside > 0.0 {
-                let top = l.elevation_mm.0 + w.height_mm.0.max(w.height_b().0);
+                let top = l.elevation_mm.0 + w.most_height().0;
                 high = high.max(top - z);
             }
         }
@@ -1466,6 +1732,7 @@ impl Builder<'_> {
                 .collect();
             let slopes: Vec<Option<Slope>> =
                 r.planes.iter().map(|q| Slope::of(&q.points)).collect();
+            let slants = self.slants(r, &slopes.iter().flatten().collect::<Vec<_>>());
             for (j, plane) in r.planes.iter().enumerate() {
                 let Some(x) = &slopes[j] else {
                     continue;
@@ -1489,7 +1756,7 @@ impl Builder<'_> {
                     let on_slope = more.iter().map(|(t, kpa)| (t.clone(), kpa * x.long));
                     loads.extend(on_slope);
                     let one_way = slopes.iter().flatten().filter(|o| o.along_x == x.along_x);
-                    self.rafters(x, &Slopes(one_way.collect()), &loads);
+                    self.rafters(x, &Slopes(one_way.collect()), &slants, &loads);
                 }
             }
         }

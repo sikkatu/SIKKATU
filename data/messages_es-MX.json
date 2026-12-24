@@ -233,8 +233,8 @@
       "hint": "Vuelve a calcular la superficie del cuarto con su contorno y sus muros."
     },
     "roof-misplaced": {
-      "message": "El techo {id} no está sobre la casa: {detail}.",
-      "hint": "Un techo cubre todo el último nivel y no se apoya más abajo de la parte alta de sus muros."
+      "message": "El techo {id} está fuera de lugar: {detail}.",
+      "hint": "Un techo cubre todo el último nivel, no se apoya más abajo de la parte alta de sus muros y no sale del límite del terreno."
     },
     "door-to-void": {
       "message": "La puerta {id} del nivel {level} da al vacío: detrás no hay cuarto ni terraza abierta.",

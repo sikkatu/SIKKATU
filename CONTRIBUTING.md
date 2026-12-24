@@ -72,7 +72,7 @@ cargo xtask refs-check --pr N.M
 The other jobs: `cargo deny check licenses sources`; `cargo deny check advisories` for the
 workspace and for every spike (known vulnerabilities; one of the workspace fails the run,
 one of a spike is a warning in `SUMMARY.md`; run once a week without a push as well); each
-spike under `spikes/` with its own `cargo test --release --locked`; `chain`, twelve houses from
+spike under `spikes/` with its own `cargo test --release --locked`; `chain`, fourteen houses from
 the words of the client to the forces in their piles on x86_64 and arm64 (`cargo run --release
 --locked -p xtask -- chain`: after a change of a plan, a frame, loads or the analysis `--update`
 writes their numbers, `tests/solve/houses.tsv`, for the reviewer to read); and `cad-lib`, the core of

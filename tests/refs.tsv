@@ -11,6 +11,9 @@ cad	tests/cad/*.json	recorded	PR	2.6
 briefs	tests/briefs/b{01..10}.txt tests/briefs/b{01..10}.brief.json	ref	owner	3.2
 briefs-replay	tests/briefs/b{01..10}.replay.json	recorded	PR	3.2
 briefs-hand	tests/briefs/b{01..10}.hand.json	ref	PR	3.2
+brief-b11	tests/briefs/b11.txt tests/briefs/b11.brief.json	ref	PR	5.7
+brief-b11-replay	tests/briefs/b11.replay.json	recorded	PR	5.7
+brief-b11-hand	tests/briefs/b11.hand.json	ref	PR	5.7
 briefs-fallback-langs	tests/briefs/fallback_langs.json	ref	PR, owner	3.17
 briefs-langs	tests/briefs/b{21..31}.txt tests/briefs/b{21..31}.brief.json	ref	PR	3.17
 briefs-langs-replay	tests/briefs/b{21..31}.replay.json	recorded	PR	3.17
@@ -23,6 +26,7 @@ sketch-plans-bad	tests/sketch/p{04,05}.dxf	broken	PR	3.7
 sketch-plans-golden	tests/sketch/p{01..03}.plan.json	golden	PR	3.7
 geology	tests/geology/g{01..05}.json	broken	partner, coder	3.3
 plans-b01-b06	tests/plans/b{01..06}.seed1.json	golden	PR	3.5
+plans-b09-b11	tests/plans/b{09,11}.seed1.json	golden	PR	5.7
 plans-answers	tests/plans/b{04..06}.answer.txt	ref	PR	3.5
 plans-edits	tests/plans/edits-b{01,02}.json	ref	PR	3.16
 injection	tests/injection/{ru,en,th,zh,es,de,fr,pt,clean}.txt	broken	PR, owner	3.6
@@ -77,9 +81,9 @@ section-lira	tests/section/lira/li*.json	ref	partner	5.1
 member-dc	tests/member/dc{01..10}.json	ref	partner	5.2
 detailing-dt	tests/detailing/dt{01..06}.json	ref	partner	5.3
 house-a-quantities	tests/fixtures/house-a/expected/quantities.md	ref	partner	5.5
-roof-rf	tests/roof/rf{01..04}.json	ref	partner	5.7
+roof-rf	tests/roof/rf{01..04}.json	ref	PR	5.7
 brief-b08-sketch	tests/briefs/b08.dxf	ref	owner	5.7
-plans-b08-b09	tests/plans/b0{8,9}.seed1.json	golden	PR	5.7
+plan-b08	tests/plans/b08.seed1.json	golden	PR	5.7
 mutants	tests/mutants/*.json	broken	coder	5.8
 house-b-script	tests/fixtures/house-b/script.jsonl	sample	coder	5.8
 house-b-replay	tests/fixtures/house-b/house-b.replay.json	recorded	PR	5.8

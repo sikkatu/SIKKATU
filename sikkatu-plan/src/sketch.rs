@@ -29,7 +29,7 @@
 //!    without: a door into a room the way does not reach, an entrance, windows for
 //!    daylight ([`crate::openings::place_with`]).
 //! 7. The roof (step 8): over a rectangle as the generator's; over another outline flat,
-//!    pitched roofs over such outlines wait for PR 5.7.
+//!    pitched roofs over such outlines wait for the next part of PR 5.7.
 //!
 //! The result is one candidate, `c1`, with `changes` (every move and every addition, in
 //! words) and `areas` (each room as drawn, by the axes in the model, inside the walls),
@@ -50,7 +50,7 @@ use sikkatu_model::{
 };
 use sikkatu_struct::{counts, derive_frame};
 use sikkatu_verify::layout::{holds_rect, room_at, wall_line, WallLine};
-use sikkatu_verify::plan::{fill, levels_in_order, plan_issues, plan_texts};
+use sikkatu_verify::plan::{fill, levels_in_order, plan_issues};
 
 use crate::build::{build_rooms, merged_kinds, RoomIn};
 use crate::openings::{free_stretches, place_with, Given};
@@ -1304,20 +1304,13 @@ pub fn from_sketch(
     let mut roof_later = false;
     let mut roof_note = String::new();
     if let Some(rf) = roofed {
-        for (id, ha, hb) in &rf.raised {
-            if let Some(wl) = q.arch.walls.iter_mut().find(|x| &x.id == id) {
-                wl.height_mm = *ha;
-                wl.height_b_mm = *hb;
-            }
-        }
+        rf.raise(&mut q.arch.walls);
         roof_later = rf.pitched_later;
-        if rf.pitched_later {
-            roof_note = if ground_area == fp.area() {
-                plan_texts().roof_later.clone()
-            } else {
-                t.roof_outline.clone()
-            };
-        }
+        roof_note = if rf.pitched_later {
+            t.roof_outline.clone()
+        } else {
+            rf.said
+        };
         q.arch.roofs = vec![rf.roof];
     }
     q.normalize();
@@ -1357,18 +1350,8 @@ pub fn from_sketch(
     }
     areas.sort_by(|a, b| sikkatu_model::cmp_ids(&a.id, &b.id));
     let count = |k: OpeningKind| q.arch.openings.iter().filter(|o| o.kind == k).count();
-    let roof_word = q.arch.roofs.first().map_or(String::new(), |rf| {
-        let key = match rf.kind {
-            sikkatu_model::RoofKind::Flat => "flat",
-            sikkatu_model::RoofKind::Shed => "shed",
-            sikkatu_model::RoofKind::Gable => "gable",
-            sikkatu_model::RoofKind::Hip => "hip",
-        };
-        fill(
-            plan_texts().roof_names.get(key).map_or("", |s| s.as_str()),
-            &[("deg", sikkatu_model::input::num(rf.slope_deg.0))],
-        )
-    });
+    let roof_word = q.arch.roofs.first();
+    let roof_word = roof_word.map_or(String::new(), sikkatu_verify::plan::roof_name);
     let mut explain = fill(
         &t.explain,
         &[

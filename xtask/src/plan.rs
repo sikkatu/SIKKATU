@@ -2,7 +2,8 @@
 //! The plans of the briefs (PR 3.5): `cargo xtask plan-golden` and
 //! `cargo xtask plan-sheet`.
 //!
-//! * `plan-golden [bNN] [--update]`: for b01-b06, reads the brief in a new project with
+//! * `plan-golden [bNN] [--update]`: for b01-b06, b09 and b11 (a gable over two storeys and a
+//!   hip roof, PR 5.7), reads the brief in a new project with
 //!   `--llm replay:tests/briefs/bNN.replay.json`; an incomplete brief (b04-b06) then gets
 //!   the reply of the client to its questions, `tests/plans/bNN.answer.txt`, read with
 //!   `--llm off`. The summary is confirmed, `plan.generate {seed: 1}` runs, and
@@ -24,7 +25,7 @@ use sikkatu_ops::dispatch;
 use crate::brief::{read_brief, replies, TempDir};
 
 /// The briefs with a plan of reference.
-pub const PLANS: [&str; 6] = ["b01", "b02", "b03", "b04", "b05", "b06"];
+pub const PLANS: [&str; 8] = ["b01", "b02", "b03", "b04", "b05", "b06", "b09", "b11"];
 
 /// The seed of the plans of reference.
 pub const SEED: u64 = 1;

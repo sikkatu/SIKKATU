@@ -11,6 +11,28 @@
   },
   {
     "op": "replace",
+    "path": "/site/boundary/value",
+    "value": [
+      [
+        -30000,
+        -30000
+      ],
+      [
+        45000,
+        -30000
+      ],
+      [
+        45000,
+        45000
+      ],
+      [
+        -30000,
+        45000
+      ]
+    ]
+  },
+  {
+    "op": "replace",
     "path": "/arch/roofs/0/planes/0/points",
     "value": [
       [

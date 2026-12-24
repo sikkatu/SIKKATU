@@ -93,7 +93,8 @@ pub fn buildable(p: &Project) -> Option<Region> {
     plot.buildable(&offs).ok()
 }
 
-fn inside(region: &Region, r: &Rect) -> bool {
+/// The rectangle lies in one piece of the region.
+pub(crate) fn inside(region: &Region, r: &Rect) -> bool {
     let rp = r.poly();
     region
         .shapes

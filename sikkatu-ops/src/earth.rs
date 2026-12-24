@@ -10,6 +10,7 @@
 use serde::Deserialize;
 use sikkatu_geom::utm::inverse;
 use sikkatu_model::lang::{object, ByLang, TextFile};
+use sikkatu_model::roof::{edges, slopes_of, Slope};
 use sikkatu_model::{Hemisphere, OpeningKind, Project, UtmOrigin, Wall, Xy};
 use sikkatu_struct::struct_rules;
 
@@ -196,16 +197,14 @@ pub fn kml(p: &Project) -> Option<Vec<u8>> {
             // Whole, over the slabs and the columns in it, and as far as the outside of the
             // walls it meets.
             let (s0, s1) = (-line.half, line.long + line.half);
-            let (up0, up1) = (z + w.height_mm.0 as f64, z + w.height_b().0 as f64);
             // The lowest storey stands on the ground, whatever its floor lies on.
             let low = if *z <= floor as f64 { k.ground } else { *z };
+            // Its top from the end `b` back, with the bend of a gable under the ridge.
+            let (mut top, last) = (w.top(), w.bends.len() + 1);
+            (top[0].0, top[last].0) = (s0, s1);
             for off in [line.half, -line.half] {
-                let ring = [
-                    line.at(s0, off, low),
-                    line.at(s1, off, low),
-                    line.at(s1, off, up1),
-                    line.at(s0, off, up0),
-                ];
+                let mut ring = vec![line.at(s0, off, low), line.at(s1, off, low)];
+                ring.extend(top.iter().rev().map(|q| line.at(q.0, off, z + q.1)));
                 k.face(w.id.as_str(), "wall", false, &ring);
             }
         }
@@ -234,13 +233,22 @@ pub fn kml(p: &Project) -> Option<Vec<u8>> {
     });
     k.folder(&t.roof, |k| {
         for r in &p.arch.roofs {
-            let thick = r.thickness_mm.map_or(0, |v| v.0) as f64;
-            for plane in &r.planes {
-                let ring = plane
-                    .points
-                    .iter()
-                    .map(|q| [q.0 .0 as f64, q.1 .0 as f64, q.2 .0 as f64 + thick]);
-                k.face(r.id.as_str(), "roof", false, &ring.collect::<Vec<_>>());
+            // As it is built: its underside, its upper side and the edge between them, or one
+            // would see the sky over the walls. Slopes that meet stand straight up.
+            let slopes = slopes_of(r);
+            let thick = r.thickness_or_default().0 as f64;
+            let up = |s: &Slope| thick * if slopes.len() > 1 { s.long() } else { 1.0 };
+            let over = |q: &[f64; 3], by: f64| [q[0], q[1], q[2] + by];
+            for s in &slopes {
+                for by in [0.0, up(s)] {
+                    let ring: Vec<[f64; 3]> = s.ring().iter().map(|q| over(q, by)).collect();
+                    k.face(r.id.as_str(), "roof", false, &ring);
+                }
+            }
+            for e in edges(&slopes).iter().filter(|e| e.with.is_none()) {
+                let by = up(&slopes[e.plane]);
+                let ring = [e.a, e.b, over(&e.b, by), over(&e.a, by)];
+                k.face(r.id.as_str(), "roof", false, &ring);
             }
         }
     });

@@ -2,8 +2,10 @@
 //! The generator on the briefs of `tests/briefs/` (their `site` and `brief` as reading
 //! gave them) and on briefs no plan can serve.
 //!
-//! - b01-b03, b09 and b10 give variants; each one passes the check `plan` without an
-//!   error, every room of the program is on its storey, the stair stands in one place.
+//! - b01-b03, b09-b11 give variants; each one passes the check `plan` without an error,
+//!   every room of the program is on its storey, the stair stands in one place, and the
+//!   roof is the one the brief asks for, with the slope it names: a gable in b01 and b09, a
+//!   hip of 30 degrees in b11 (PR 5.7).
 //! - The same seed gives the same bytes; the bytes of b01 with seed 1 are the ones of
 //!   x86_64, and the tablet (aarch64) gives them too.
 //! - b07 and three briefs made here give `plan-no-candidate` and no geometry: rooms too
@@ -139,7 +141,7 @@ fn no_candidate(p: &Project) -> sikkatu_plan::NoCandidate {
 
 #[test]
 fn feasible_briefs_give_variants_the_check_passes() {
-    for name in ["b01", "b02", "b03", "b09", "b10"] {
+    for name in ["b01", "b02", "b03", "b09", "b10", "b11"] {
         let p = project(name);
         // The variants are in the language of the brief (PR 3.16).
         let _lang = sikkatu_model::lang::Scope::enter(sikkatu_model::lang::of_project(&p));
@@ -205,30 +207,47 @@ fn feasible_briefs_give_variants_the_check_passes() {
                     assert!(o.swing.is_some(), "{name} {}: {}", c.id, o.id);
                 }
             }
-            // Under a shed roof the walls of the top storey rise to the slope; the walls
-            // below keep the height of their storey.
+            // Under a shed roof and in the gables the walls of the top storey rise to the
+            // slope; under a hip and below the top they keep the height of their storey.
             let top = c.levels.iter().max_by_key(|l| l.elevation_mm.0).unwrap();
             let raised = |w: &&sikkatu_model::Wall| {
                 let h = c.levels.iter().find(|l| l.id == w.level).unwrap().height_mm;
-                w.height_mm > h || w.height_b() > h
+                w.most_height() > h
             };
             let up: Vec<_> = c.arch.walls.iter().filter(raised).collect();
             assert!(up.iter().all(|w| w.level == top.id), "{name} {}", c.id);
-            if c.arch.roofs[0].kind == RoofKind::Shed {
-                assert!(!up.is_empty(), "{name} {}", c.id);
+            let roof = &c.arch.roofs[0];
+            let rises = matches!(roof.kind, RoofKind::Shed | RoofKind::Gable);
+            assert_eq!(!up.is_empty(), rises, "{name} {}: {:?}", c.id, roof.kind);
+            // The roof of the brief, and what is said of it after its name.
+            let wish = p.brief.roof.as_ref().map(|w| &w.value);
+            let asked = wish.and_then(|w| match w.kind {
+                RoofWishKind::Gable => Some(RoofKind::Gable),
+                RoofWishKind::Hip => Some(RoofKind::Hip),
+                RoofWishKind::Shed => Some(RoofKind::Shed),
+                RoofWishKind::Flat => Some(RoofKind::Flat),
+                RoofWishKind::Any => None,
+            });
+            assert_eq!(
+                roof.kind,
+                asked.unwrap_or(RoofKind::Shed),
+                "{name} {}",
+                c.id
+            );
+            if let Some(deg) = wish.and_then(|w| w.slope_deg) {
+                assert_eq!(roof.slope_deg, deg, "{name} {}", c.id);
             }
-            // b01 and b09 ask for a gable roof: shed until PR 5.7, and the answer says so.
-            let pitched =
-                p.brief.roof.as_ref().is_some_and(|w| {
-                    matches!(w.value.kind, RoofWishKind::Gable | RoofWishKind::Hip)
-                });
-            assert_eq!(c.roof_later, pitched, "{name} {}", c.id);
-            if pitched {
-                assert_eq!(c.arch.roofs[0].kind, RoofKind::Shed);
-                assert!(c
-                    .explain
-                    .contains(&sikkatu_verify::plan::plan_texts().roof_later));
-            }
+            let texts = &sikkatu_verify::plan::plan_texts().roof;
+            let told = |t: &str| c.explain.contains(t.split('{').next().unwrap());
+            let pitched = matches!(roof.kind, RoofKind::Gable | RoofKind::Hip);
+            assert_eq!(
+                told(&texts.ridge) || told(&texts.peak),
+                pitched,
+                "{}",
+                c.explain
+            );
+            assert!(!c.explain.contains('{'), "{}", c.explain);
+            assert!(!c.roof_later);
         }
     }
 }
@@ -243,7 +262,7 @@ fn the_same_seed_gives_the_same_bytes() {
     // its data changes them: the new value goes here in the same PR.
     assert_eq!(
         sha256_hex(a.as_bytes()).as_str(),
-        "45aee04640785b925be5bcb9737c4690d0792fc6f483199a0e2dee53c7c71f1c",
+        "b63e23dffa1098a83f04a133ec47e0c0fb68f37f22ae0c35d0e5c062ffa604ba",
         "the variants of b01 with seed 1 changed"
     );
     let other = Options {

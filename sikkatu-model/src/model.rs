@@ -18,7 +18,7 @@ use crate::ids::*;
 use crate::units::{Deg, Mm, Real, Xy, Xyz};
 
 /// The version of the schema this crate reads and writes.
-pub const SCHEMA_VERSION: &str = "1.10.0";
+pub const SCHEMA_VERSION: &str = "1.11.0";
 
 /// The norm package of a new project.
 pub const DEFAULT_NORM_PACKAGE: &str = "sp-ru";
@@ -999,7 +999,9 @@ impl RoomKind {
 /// A wall: its axis from `a` to `b` on its level, from the floor up `height_mm`.
 /// In v1 every wall is infill of the frame, so `load_bearing` is false. A wall under a
 /// slope of the roof has a slanted top: `height_mm` at the end `a`, `height_b_mm` at
-/// the end `b` (schema 1.3); without it the top is level.
+/// the end `b` (schema 1.3); without it the top is level. A wall under a ridge, a hip or
+/// a valley has a top that bends there: `bends` are those points from `a` to `b`, and the
+/// top runs straight from one to the next (schema 1.11). A gable has one, under the ridge.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Wall {
@@ -1012,10 +1014,21 @@ pub struct Wall {
     pub height_mm: Mm,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub height_b_mm: Option<Mm>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub bends: Vec<Bend>,
     pub external: bool,
     pub load_bearing: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub origin: Option<Origin>,
+}
+
+/// A point where the top of a wall bends: `at_mm` along the axis from the end `a`,
+/// `height_mm` above the floor (schema 1.11).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Bend {
+    pub at_mm: Mm,
+    pub height_mm: Mm,
 }
 
 impl Wall {
@@ -1024,10 +1037,66 @@ impl Wall {
         self.height_b_mm.unwrap_or(self.height_mm)
     }
 
-    /// The lower of the heights at the two ends.
+    /// The lowest point of the top: at one of the ends or where it bends.
     pub fn least_height(&self) -> Mm {
-        self.height_mm.min(self.height_b())
+        let bends = self.bends.iter().map(|q| q.height_mm);
+        bends.fold(self.height_mm.min(self.height_b()), Mm::min)
     }
+
+    /// The lowest point of the top between `from` and `to` along the axis.
+    pub fn lowest_over(&self, from: f64, to: f64) -> f64 {
+        let len = self.length();
+        let within = |t: f64| t.clamp(0.0, len);
+        let bends = self.bends.iter().map(|q| q.at_mm.0 as f64);
+        bends
+            .filter(|t| from < *t && *t < to)
+            .chain([within(from), within(to)])
+            .map(|t| self.top_at(t))
+            .fold(f64::INFINITY, f64::min)
+    }
+
+    /// The highest point of the top.
+    pub fn most_height(&self) -> Mm {
+        let bends = self.bends.iter().map(|q| q.height_mm);
+        bends.fold(self.height_mm.max(self.height_b()), Mm::max)
+    }
+
+    /// The length of the axis, mm.
+    pub fn length(&self) -> f64 {
+        let (dx, dy) = (self.b.0 .0 - self.a.0 .0, self.b.1 .0 - self.a.1 .0);
+        ((dx * dx + dy * dy) as f64).sqrt()
+    }
+
+    /// The top from `a` to `b`: how far along the axis and how high, at the ends and where
+    /// it bends.
+    pub fn top(&self) -> Vec<(f64, f64)> {
+        let mut out = Vec::with_capacity(self.bends.len() + 2);
+        out.push((0.0, self.height_mm.0 as f64));
+        let bends = self.bends.iter();
+        out.extend(bends.map(|q| (q.at_mm.0 as f64, q.height_mm.0 as f64)));
+        out.push((self.length(), self.height_b().0 as f64));
+        out
+    }
+
+    /// The height of the top `t` mm from the end `a`; beyond an end as the top goes there.
+    pub fn top_at(&self, t: f64) -> f64 {
+        on_line(&self.top(), t)
+    }
+}
+
+/// The height at `t` of the broken line `line`, points in order; beyond its ends the first
+/// and the last stretch go on.
+pub(crate) fn on_line(line: &[(f64, f64)], t: f64) -> f64 {
+    let last = line.len().saturating_sub(1);
+    let next = line.iter().position(|q| t <= q.0).unwrap_or(last);
+    let i = next.clamp(1, last.max(1));
+    let (Some(a), Some(b)) = (line.get(i - 1), line.get(i)) else {
+        return line.first().map_or(0.0, |q| q.1);
+    };
+    if a.0 == b.0 {
+        return a.1;
+    }
+    a.1 + (b.1 - a.1) * (t - a.0) / (b.0 - a.0)
 }
 
 /// A door or window in a wall: `offset_mm` from the wall's end `a` along its axis to
@@ -1167,7 +1236,8 @@ pub struct Rect {
 
 /// A roof: shape and load only; the planes of its slopes with their corners (the
 /// underside), and the thickness of the roof above them (schema 1.3; without it 250 mm,
-/// a pitched roof on rafters).
+/// a pitched roof on rafters). `overhang_mm` is how far the eaves reach beyond the axes of
+/// the outside walls; beyond a gable the planes may reach less far.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Roof {

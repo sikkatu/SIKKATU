@@ -52,7 +52,11 @@ struct Words {
     total_words: Vec<String>,
     setback_words: Vec<String>,
     roof_words: Vec<String>,
+    /// The kinds of roof by a stem, or by two words (the Spanish "of two waters").
     roofs: Vec<(String, RoofWishKind)>,
+    /// The slope of a roof and its degrees (PR 5.7).
+    slope_words: Vec<String>,
+    degree_words: Vec<String>,
     features: Vec<(String, Feature)>,
     links: Vec<(String, AdjacencyRule)>,
     budget_words: Vec<String>,
@@ -438,6 +442,8 @@ fn lexicon() -> &'static [String] {
             &ws.total_words,
             &ws.setback_words,
             &ws.roof_words,
+            &ws.slope_words,
+            &ws.degree_words,
             &ws.budget_words,
             &ws.millions,
             &ws.thousands,
@@ -879,6 +885,30 @@ impl Reader<'_> {
             .find(|&j| f(self.w(j)))
     }
 
+    /// The number at `j` when it is in degrees, by the sign or the word after it or in one
+    /// word with it ("30-degree"), and the index of its last word.
+    fn degrees(&self, j: usize) -> Option<(f64, usize)> {
+        let ws = words();
+        if self.used[j] {
+            return None;
+        }
+        if let Some((v, w)) = self.w(j).split_once('-') {
+            let deg = number(v).filter(|_| starts(&ws.degree_words, w))?;
+            return Some((deg, j));
+        }
+        let deg = number(self.w(j))?;
+        if self.text[self.t[j].end..]
+            .trim_start()
+            .starts_with('\u{b0}')
+        {
+            return Some((deg, j));
+        }
+        let word = j + 1 < self.t.len()
+            && self.same_part(j, j + 1)
+            && starts(&ws.degree_words, self.w(j + 1));
+        word.then_some((deg, j + 1))
+    }
+
     /// One of `units` right after `j`: how many m² one is and the index of its last word.
     fn unit_at(&self, j: usize, units: &[Unit]) -> Option<(f64, usize)> {
         units.iter().find_map(|u| {
@@ -1215,19 +1245,21 @@ pub fn parse_fallback_for(text: &str, known: &[RoomKind]) -> BriefFacts {
         }
     }
 
-    // The roof: a kind of roof next to the word "roof".
+    // The roof: a kind of roof next to the word "roof", and its slope (PR 5.7).
     for i in 0..n {
-        let Some(kind) = stem_value(&ws.roofs, r.w(i)) else {
+        let Some((kind, last)) = kind_of_roof(&r, i) else {
             continue;
         };
-        let near = (i.saturating_sub(2)..n.min(i + 3))
-            .filter(|&j| j != i && r.same_sentence(i, j))
+        let near = (i.saturating_sub(2)..n.min(last + 3))
+            .filter(|&j| (j < i || j > last) && r.same_sentence(i, j))
             .find(|&j| starts(&ws.roof_words, r.w(j)));
         if let Some(j) = near {
-            let (a, b) = (i.min(j), i.max(j));
+            let (a, b) = (i.min(j), last.max(j));
+            let slope = slope_of_roof(&r, a, b);
+            let (a, b) = slope.map_or((a, b), |s| (s.1, s.2));
             let roof = RoofSaid {
                 kind,
-                slope_deg: None,
+                slope_deg: slope.map(|s| s.0),
             };
             f.roof.push(Said::new(roof, &r.quote(a, b)));
             r.mark(a, b);
@@ -1619,6 +1651,38 @@ fn collect_quotes(v: &serde_json::Value, out: &mut Vec<String>) {
 /// on, not a number of storeys.
 fn is_floor_noun(w: &str) -> bool {
     w == "\u{044d}\u{0442}\u{0430}\u{0436}\u{0435}"
+}
+
+/// The kind of roof named at `i`, by one word or by two, and the last of them.
+fn kind_of_roof(r: &Reader, i: usize) -> Option<(RoofWishKind, usize)> {
+    let ws = words();
+    let pair = (i + 1 < r.t.len() && r.same_part(i, i + 1)).then(|| (r.w(i), r.w(i + 1)));
+    let two = |s: &str| s.split_once(' ').is_some_and(|q| Some(q) == pair);
+    match ws.roofs.iter().find(|(s, _)| two(s)) {
+        Some((_, kind)) => Some((*kind, i + 1)),
+        None => stem_value(&ws.roofs, r.w(i)).map(|kind| (kind, i)),
+    }
+}
+
+/// The slope of the roof whose words are `a` to `b`, in degrees, and the first and the last
+/// word of both: the degrees after it, close by or with a word of slope before them, but not
+/// those of a plot; else the degrees right before it ("a 30-degree gable roof").
+fn slope_of_roof(r: &Reader, a: usize, b: usize) -> Option<(f64, usize, usize)> {
+    let ws = words();
+    let after = (b + 1..r.t.len().min(b + 8))
+        .take_while(|&j| r.same_sentence(b, j))
+        .find_map(|j| r.degrees(j).map(|(deg, last)| (deg, j, last)));
+    if let Some((deg, j, last)) = after {
+        let between = |list: &[String]| (b + 1..j).any(|k| starts(list, r.w(k)));
+        let close = j - b <= 3 && r.same_part(b, j);
+        if (close || between(&ws.slope_words)) && !between(&ws.plot_words) {
+            return Some((deg, a, last));
+        }
+    }
+    (a.saturating_sub(2)..a).find_map(|j| {
+        let (deg, last) = r.degrees(j)?;
+        (last + 1 == a && r.same_part(j, a)).then_some((deg, j, b))
+    })
 }
 
 /// The storey a phrase at `i` names: an ordinal and a storey noun, an ordinal after
@@ -2120,6 +2184,41 @@ mod tests {
         // Every quote stands in the text as it is.
         let v = serde_json::to_value(&f).unwrap();
         assert!(sikkatu_llm::quote_problems(&v, text).is_empty());
+    }
+
+    /// The kind of a roof and its slope (PR 5.7): the degrees beside it or after a word of
+    /// slope, not those of the plot or of the way the house stands.
+    #[test]
+    fn a_roof_and_its_slope() {
+        use RoofWishKind::{Flat, Gable, Hip};
+        for (text, kind, slope) in [
+            ("A gable roof with a slope of 30 degrees.", Gable, Some(30.0)),
+            ("A hip roof, pitch 22.5\u{b0}.", Hip, Some(22.5)),
+            ("A 35-degree gable roof.", Gable, Some(35.0)),
+            ("A flat roof, the house turned by 30 degrees.", Flat, None),
+            ("A plot with a slope of 5 degrees and a hip roof.", Hip, None),
+            ("A hip roof and a plot with a slope of 5 degrees.", Hip, None),
+            // Russian: a gable with a slope of 30 degrees; a pyramid, "the angle of its
+            // slope 25".
+            ("\u{41a}\u{440}\u{44b}\u{448}\u{430} \u{434}\u{432}\u{443}\u{441}\u{43a}\u{430}\u{442}\u{43d}\u{430}\u{44f} \u{441} \u{443}\u{43a}\u{43b}\u{43e}\u{43d}\u{43e}\u{43c} 30 \u{433}\u{440}\u{430}\u{434}\u{443}\u{441}\u{43e}\u{432}.", Gable, Some(30.0)),
+            ("\u{428}\u{430}\u{442}\u{440}\u{43e}\u{432}\u{430}\u{44f} \u{43a}\u{440}\u{44b}\u{448}\u{430}, \u{443}\u{433}\u{43e}\u{43b} \u{43d}\u{430}\u{43a}\u{43b}\u{43e}\u{43d}\u{430} 25\u{b0}.", Hip, Some(25.0)),
+            // Spanish: "of two waters with a slope of 30 degrees"; "of four waters".
+            ("Techo a dos aguas con pendiente de 30 grados.", Gable, Some(30.0)),
+            ("Techo a cuatro aguas.", Hip, None),
+            // Chinese and Thai: a gable, a hip, both with a slope of 30 degrees.
+            ("\u{53cc}\u{5761}\u{5c4b}\u{9876}\u{ff0c}\u{5761}\u{5ea6}30\u{5ea6}\u{3002}", Gable, Some(30.0)),
+            ("\u{e2b}\u{e25}\u{e31}\u{e07}\u{e04}\u{e32}\u{e1b}\u{e31}\u{e49}\u{e19}\u{e2b}\u{e22}\u{e32} \u{e04}\u{e27}\u{e32}\u{e21}\u{e25}\u{e32}\u{e14} 30 \u{e2d}\u{e07}\u{e28}\u{e32}", Hip, Some(30.0)),
+        ] {
+            let f = parse_fallback(text);
+            let v = serde_json::to_value(&f).unwrap();
+            assert!(sikkatu_llm::quote_problems(&v, text).is_empty(), "{text}");
+            let roof: Vec<_> = f.roof.iter().map(|r| &r.value).collect();
+            let want = RoofSaid {
+                kind,
+                slope_deg: slope,
+            };
+            assert_eq!(roof, [&want], "{text}");
+        }
     }
 
     /// Pesos and yuan (PR 3.17): a dollar sign in Mexican words is a peso, the sign may

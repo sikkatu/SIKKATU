@@ -62,6 +62,7 @@
   "refused": "Not wanted: {list}.",
   "notes": "You also said: {list}.",
   "roof": "Roof: {roof}.",
+  "roof_slope": "{roof}, a slope of {deg}°",
   "roofs": {
     "gable": "gable",
     "hip": "hip",

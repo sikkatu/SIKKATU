@@ -100,3 +100,55 @@ fn cad_lib_mesh_report_equals_the_records() {
     assert!(report.is_none());
     assert_eq!(issues[0].data.as_ref().unwrap()["reason"], "cad-error");
 }
+
+/// Slopes that meet at a ridge and along the hips (PR 5.7): the core builds them as they are
+/// meant, swept straight up and not across their planes. The box round the house ends at the
+/// eaves and, above, at the ridge with the thickness of the roof measured across a slope.
+#[test]
+fn cad_lib_slopes_meet() {
+    let _one = one();
+    let view = sikkatu_verify::cad_lib().expect("the build has cad-lib");
+    let tests = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests");
+    let read = |rel: &str| std::fs::read_to_string(tests.join(rel)).unwrap();
+    let d = tempfile::tempdir().unwrap();
+    for name in ["b01", "b11"] {
+        let mut p = sikkatu_model::from_json_str(&read("fixtures/empty/project.json")).unwrap();
+        let run: Value = serde_json::from_str(&read(&format!("plans/{name}.seed1.json"))).unwrap();
+        let c = &run["candidates"][0];
+        p.levels = serde_json::from_value(c["levels"].clone()).unwrap();
+        p.grid = serde_json::from_value(c["grid"].clone()).unwrap();
+        p.lib.materials = serde_json::from_value(c["lib"]["materials"].clone()).unwrap();
+        p.lib.wall_types = serde_json::from_value(c["lib"]["wall_types"].clone()).unwrap();
+        p.lib.opening_types = serde_json::from_value(c["lib"]["opening_types"].clone()).unwrap();
+        p.arch = serde_json::from_value(c["arch"].clone()).unwrap();
+        let file = d.path().join(format!("{name}.ifc"));
+        std::fs::write(&file, sikkatu_ifc::export(&p, &Default::default()).unwrap()).unwrap();
+        let got = view.mesh_report(&file).expect("the core answers");
+        assert_eq!(got["totals"]["failed"], 0, "{name}");
+        let roof = &p.arch.roofs[0];
+        let slopes = sikkatu_model::roof::slopes_of(roof);
+        assert!(slopes.len() > 1, "{name}");
+        let up = roof.thickness_or_default().0 as f64 * slopes[0].long();
+        let ends = |k: usize| {
+            let all = || {
+                slopes
+                    .iter()
+                    .flat_map(|s| s.ring().iter().map(move |q| q[k]))
+            };
+            let (lo, hi) = (all().reduce(f64::min), all().reduce(f64::max));
+            (lo.unwrap() / 1000.0, hi.unwrap() / 1000.0)
+        };
+        let near = |end: &str, k: usize, want: f64| {
+            let have = got["bbox_m"][end][k].as_f64().unwrap();
+            assert!(
+                (have - want).abs() < 0.001,
+                "{name} {end} {k}: {have} for {want}"
+            );
+        };
+        for k in 0..2 {
+            near("min", k, ends(k).0);
+            near("max", k, ends(k).1);
+        }
+        near("max", 2, ends(2).1 + up / 1000.0);
+    }
+}

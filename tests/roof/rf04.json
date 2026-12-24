@@ -1,0 +1,18 @@
+{
+  "kind": "shed",
+  "contour_mm": [[0, 0], [6000, 0], [6000, 4000], [0, 4000]],
+  "overhang_mm": 0,
+  "slope_deg": 15,
+  "ridge_axis": null,
+  "roof_weight_kN_m2": 0.5,
+  "expected": {
+    "area_mm2": 24846628,
+    "slopes_mm2": [24846628],
+    "ridge_mm": 0,
+    "hip_mm": 0,
+    "valley_mm": 0,
+    "eave_mm": 6000,
+    "rise_mm": 1071.797,
+    "lc3_kN": 12.423
+  }
+}

@@ -287,7 +287,7 @@ fn drop_axis_if_unused(p: &mut Project, along_x: bool, at: i64) {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Done {
     /// The roof was pitched and is flat now: the outline is no longer a rectangle, and a
-    /// pitched roof over such an outline waits for PR 5.7.
+    /// pitched roof over such an outline waits for the next part of PR 5.7.
     pub roof_flat: bool,
 }
 
@@ -604,6 +604,7 @@ fn redraw(
                     if !same || wall_line(w).is_none_or(|x| x.pos != sg.pos) || by_void {
                         nw.height_mm = height_of(sg);
                         nw.height_b_mm = None;
+                        nw.bends.clear();
                     }
                     walls.push(nw);
                 }
@@ -634,6 +635,7 @@ fn redraw(
             wall_type,
             height_mm,
             height_b_mm: None,
+            bends: Vec::new(),
             external: sg.external,
             load_bearing: false,
             origin: None,
@@ -762,13 +764,9 @@ fn redraw(
                 {
                     w.height_mm = height;
                     w.height_b_mm = None;
+                    w.bends.clear();
                 }
-                for (id, ha, hb) in &built.raised {
-                    if let Some(w) = p.arch.walls.iter_mut().find(|w| &w.id == id) {
-                        w.height_mm = *ha;
-                        w.height_b_mm = *hb;
-                    }
-                }
+                built.raise(&mut p.arch.walls);
                 done.roof_flat = old.kind != RoofKind::Flat && built.roof.kind == RoofKind::Flat;
                 p.arch.roofs[0] = built.roof;
             }

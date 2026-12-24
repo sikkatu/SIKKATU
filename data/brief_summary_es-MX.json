@@ -62,6 +62,7 @@
   "refused": "No se quiere: {list}.",
   "notes": "También dijiste: {list}.",
   "roof": "Techo: {roof}.",
+  "roof_slope": "{roof}, con pendiente de {deg}°",
   "roofs": {
     "gable": "a dos aguas",
     "hip": "a cuatro aguas",

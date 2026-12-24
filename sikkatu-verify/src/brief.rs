@@ -54,7 +54,9 @@ use sikkatu_model::{
 
 use crate::check::{Check, CheckCtx, CheckReport, Scope};
 use crate::layout::{holds_point, room_sides, wall_line, RoomSide};
-use crate::plan::{fill, glazed, levels_in_order, passages, program_applies, wall_thickness};
+use crate::plan::{
+    fill, glazed, levels_in_order, passages, program_applies, roof_name, wall_thickness,
+};
 
 /// The id of the check.
 pub const BRIEF: &str = "brief";
@@ -119,6 +121,7 @@ struct Texts {
     entry: String,
     storey_height: String,
     roof: String,
+    roof_later: String,
     footprint: String,
     refused: String,
     unchecked: String,
@@ -936,7 +939,8 @@ pub fn wishes(p: &Project) -> Vec<Wish> {
     }
     if let Some(f) = &b.roof {
         if let Some(q) = said(&f.source) {
-            let have = p.arch.roofs.first().map(|r| r.kind);
+            let roof = p.arch.roofs.first();
+            let have = roof.map(|r| r.kind);
             let ok = match f.value.kind {
                 RoofWishKind::Any => true,
                 RoofWishKind::Gable => have == Some(RoofKind::Gable),
@@ -944,7 +948,22 @@ pub fn wishes(p: &Project) -> Vec<Wish> {
                 RoofWishKind::Shed => have == Some(RoofKind::Shed),
                 RoofWishKind::Flat => have == Some(RoofKind::Flat),
             };
-            out.push(judged("roof", q, ok, &t.roof));
+            // With the slope the user names, but for a flat one: that has none to see.
+            let slope = |r: &sikkatu_model::Roof| {
+                let named = f.value.slope_deg.is_none_or(|d| r.slope_deg == d);
+                named || r.kind == RoofKind::Flat
+            };
+            let ok = ok && roof.is_none_or(slope);
+            // A flat one over an outline with more than four corners: no other is built over
+            // it yet (PR 5.7).
+            let later = have == Some(RoofKind::Flat)
+                && roof.is_some_and(|r| r.planes.iter().any(|f| f.points.len() > 4));
+            let why = if later {
+                t.roof_later.clone()
+            } else {
+                fill(&t.roof, &[("have", roof.map_or(String::new(), roof_name))])
+            };
+            out.push(judged("roof", q, ok, &why));
         }
     }
     if let Some(f) = &b.footprint {
@@ -1436,6 +1455,39 @@ mod tests {
             rule: "kitchen-living".into(),
         };
         assert!(brief_issues(&p).is_empty());
+    }
+
+    /// The roof the user names (PR 5.7): the plan says which one it has instead; over an
+    /// outline of more than four corners no other than a flat one is built yet.
+    #[test]
+    fn the_roof_named_and_the_one_there() {
+        let mut p = house();
+        let asked = |p: &mut Project, kind, deg: Option<f64>| -> Option<String> {
+            let slope_deg = deg.map(sikkatu_model::Deg);
+            let wish = sikkatu_model::RoofWish { kind, slope_deg };
+            p.brief.roof = Some(Fact::new(wish, user("the roof")));
+            p.arch.derived_from = Some(content_hash(&p.brief).unwrap());
+            let all = wishes(p);
+            let w = all.iter().find(|w| w.requirement == "roof").unwrap();
+            assert_eq!(w.detail.is_none(), w.status == WishStatus::Met);
+            w.detail.clone()
+        };
+        // A shed roof of 5 degrees stands there.
+        let have = roof_name(&p.arch.roofs[0]);
+        assert_eq!(asked(&mut p, RoofWishKind::Shed, None), None);
+        assert_eq!(asked(&mut p, RoofWishKind::Any, Some(5.0)), None);
+        for (kind, deg) in [(RoofWishKind::Hip, None), (RoofWishKind::Shed, Some(12.0))] {
+            let why = asked(&mut p, kind, deg).unwrap();
+            assert!(why.contains(&have), "{why}");
+        }
+        // A flat one over an L.
+        let r = &mut p.arch.roofs[0];
+        r.kind = RoofKind::Flat;
+        let corner = r.planes[0].points[0];
+        r.planes[0].points.extend([corner, corner]);
+        let why = asked(&mut p, RoofWishKind::Hip, None).unwrap();
+        assert_eq!(why, texts().roof_later);
+        assert_eq!(asked(&mut p, RoofWishKind::Flat, Some(2.0)), None);
     }
 
     #[test]

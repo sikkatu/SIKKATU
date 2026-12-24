@@ -5,7 +5,7 @@
   "wall_high": "在端点 ({x}, {y}) 为 {got} 毫米，高于该层的 {want} 毫米",
   "wall_high_roof": "在端点 ({x}, {y}) 为 {got} 毫米，高于 {want} 毫米处的屋顶底面",
   "roof_bare": "顶层有 {area} 平方米不在屋顶之下",
-  "roof_bare_at": "顶层的角点 ({x}, {y}) 不在屋顶之下",
+  "roof_over_boundary": "屋顶有 {area} 平方米超出地块边界",
   "roof_low": "在点 ({x}, {y}) 屋顶底面标高为 {z} 毫米，低于墙顶标高（{top} 毫米）",
   "overlap": "{area} 平方米",
   "gap_hole": "{level} 层有 {area} 平方米",
@@ -92,7 +92,22 @@
     "hip": "四坡 {deg}°"
   },
   "long_house": "此处无法布置常规比例的房屋，因此这是一栋窄长的房屋：长度是宽度的 {ratio} 倍。",
-  "roof_later": "生成器暂不能生成双坡和四坡屋顶：此处为单坡屋顶。",
+  "roof": {
+    "ridge": "屋脊沿 {side} 米的一边；屋顶最高处高出一层地面 {top} 米，坡面 {area} 平方米，屋檐伸出墙外 {eaves} 米。",
+    "peak": "四个坡面交于一点；屋顶最高处高出一层地面 {top} 米，坡面 {area} 平方米，屋檐伸出墙外 {eaves} 米。",
+    "rake": "山墙处屋顶伸出 {rake} 米。",
+    "short": {
+      "boundary": "通常挑出 {usual} 米；较短是因为地块边界很近，屋顶的雨水必须留在您的地块内。",
+      "setback": "通常挑出 {usual} 米；较短是因为挑出更多时，退界距离要从屋顶边缘而不是从墙算起。",
+      "openings": "通常挑出 {usual} 米；较短是为了不遮住顶层的窗。"
+    },
+    "covers": {
+      "tiles": "{deg}° 的坡度可用水泥瓦、陶瓦、金属瓦和沥青瓦。",
+      "sheets": "{deg}° 的坡度可用金属瓦、压型钢板和沥青瓦；水泥瓦和陶瓦需要 22° 以上。",
+      "seams": "{deg}° 的坡度只能用立边咬合金属板或卷材屋面。",
+      "rolls": "{deg}° 的坡度只能用卷材屋面。"
+    }
+  },
   "second_light": "“{name}”上方挑空：洞口 {w} × {d} 米，{form}，敞开 {open} 平方米，占该房间的 {pct} %。",
   "second_light_forms": {
     "box": "矩形",

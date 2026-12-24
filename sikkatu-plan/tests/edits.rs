@@ -5,8 +5,9 @@
 //!   outside is an outside wall, the outline stays closed, the doors and windows stay
 //!   where they were, the new line gets its axis, and a pitched roof over an outline
 //!   that is no longer a rectangle is flat (b01).
-//! - The whole side of the outline moved out in three edits: the roof the brief asks for
-//!   is back over the rectangle, the old line loses its axis (b01).
+//! - The whole side of the outline moved out in two edits: the roof the brief asks for is
+//!   back over the rectangle, a gable, with the walls under it raised anew (PR 5.7); the old
+//!   line loses its axis (b01).
 //! - A wall of the outline moves on every storey, so the storeys keep one outline (b02).
 //! - A room that comes to the stair gets the wall a hall did not have (b02).
 //! - An opening no wall would hold whole refuses the edit and is named (b01).
@@ -164,15 +165,20 @@ fn a_part_of_the_outline_moved_gets_a_return_wall() {
         assert!(bpos == *pos || (*pos == 4600 && bpos == 4700), "{id}");
     }
     assert!(p.grid.iter().any(|g| g.pos_mm.0 == 4700));
-    // An outline with a jog under a pitched roof: the roof is flat until PR 5.7.
+    // An outline with a jog under a pitched roof: the roof is flat until the next part of
+    // PR 5.7, and no wall stands higher than its storey.
     assert!(done.roof_flat);
     assert_eq!(p.arch.roofs[0].kind, RoofKind::Flat);
+    let h = p.levels[0].height_mm;
+    assert!(p.arch.walls.iter().all(|w| w.most_height() == h));
 }
 
 #[test]
-fn the_whole_side_moved_keeps_its_roof() {
+fn the_whole_side_moved_gets_the_roof_of_the_brief() {
+    // A plan from before the gables: a shed roof stands over it.
     let mut p = planned("b01");
-    let slope = p.arch.roofs[0].slope_deg;
+    let id = p.arch.roofs[0].id.clone();
+    assert_eq!(p.arch.roofs[0].kind, RoofKind::Shed);
     // The west side: the walls of the hall and of the bedroom.
     for id in [1, 2] {
         move_wall(&mut p, &WalId::new(id), -200).unwrap();
@@ -180,8 +186,24 @@ fn the_whole_side_moved_keeps_its_roof() {
     for id in [1, 2] {
         assert_eq!(wall_line(wall(&p, id)).unwrap().pos, 4400);
     }
-    assert_eq!(p.arch.roofs[0].kind, RoofKind::Shed);
-    assert_eq!(p.arch.roofs[0].slope_deg, slope);
+    let roof = &p.arch.roofs[0];
+    assert_eq!((roof.kind, &roof.id), (RoofKind::Gable, &id));
+    assert_eq!((roof.slope_deg.0, roof.planes.len()), (25.0, 2));
+    // Each of the two gables bends its wall once, and moves with the side; a wall that a
+    // partition parts under the ridge rises to it instead.
+    let bends = |p: &Project| -> usize { p.arch.walls.iter().map(|w| w.bends.len()).sum() };
+    let ridge = roof.planes[0].points.iter().map(|q| q.2).max().unwrap();
+    let base = p.levels[0].elevation_mm.0;
+    let highest = p
+        .arch
+        .walls
+        .iter()
+        .filter(|w| w.most_height().0 + base == ridge.0);
+    assert!(highest.count() >= 2 && bends(&p) <= 2);
+    move_wall(&mut p, &WalId::new(1), 200).unwrap();
+    assert_eq!((p.arch.roofs[0].kind, bends(&p)), (RoofKind::Flat, 0));
+    move_wall(&mut p, &WalId::new(1), -200).unwrap();
+    assert_eq!(p.arch.roofs[0].kind, RoofKind::Gable);
     assert!(p.grid.iter().any(|g| g.pos_mm.0 == 4400));
     assert!(!p.grid.iter().any(|g| g.pos_mm.0 == 4600));
     assert_eq!(errors(&p), Vec::<Code>::new());

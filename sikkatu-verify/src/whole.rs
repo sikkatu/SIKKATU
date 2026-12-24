@@ -8,13 +8,15 @@
 //!   and an open one, and round the rooms that are not open.
 //! - `wall-height-mismatch`: a wall runs from the floor to the slab of its storey; on
 //!   the highest storey an outside wall may rise to the underside of the roof, no
-//!   higher; a wall with no room of its storey on one side, over a room two storeys high
-//!   below, may be as low as the guard of a gallery (PR 3.15).
+//!   higher, all along its top (PR 5.7: a gable, and a wall that two slopes meet over); a
+//!   wall with no room of its storey on one side, over a room two storeys high below, may
+//!   be as low as the guard of a gallery (PR 3.15).
 //! - `room-area-mismatch`: the area of a room is its contour less the strips of the
 //!   walls ([`net_area_mm2`]), within 0.01 m².
 //! - `roof-misplaced`: a roof covers the highest storey by the axes of its walls, with
-//!   the opening over a room two storeys high below it (PR 3.15), and its underside is
-//!   not below the top of those walls.
+//!   the opening over a room two storeys high below it (PR 3.15), its underside is not
+//!   below the top of those walls, and its edge does not go over the boundary of the plot
+//!   (PR 5.7).
 //! - `door-to-void`: a door has a room (an open terrace counts) on both sides, but the
 //!   entrance from outside, on the lowest storey only; so a door on an upper storey is
 //!   never an entrance.
@@ -22,8 +24,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::json;
-use sikkatu_geom::ortho::{is_orthogonal, minus, or, Raster, Rect};
+use sikkatu_geom::ortho::{minus, or, Raster, Rect};
 use sikkatu_geom::Poly;
+use sikkatu_model::lang::num2;
 use sikkatu_model::program::plan_rules;
 use sikkatu_model::units::poly;
 use sikkatu_model::{Code, Issue, LvlId, OpeningKind, Project, Roof, Space};
@@ -85,9 +88,9 @@ pub fn net_area_mm2(p: &Project, s: &Space) -> i128 {
 /// of the walls under it to whole mm each.
 const HEIGHT_TOL: f64 = 2.0;
 
-fn m2(mm2: i128) -> String {
-    sikkatu_model::input::num(mm2 as f64 / 1e6)
-}
+/// Less than this of a room without a roof, or of a roof over the boundary, is rounding,
+/// mm²: the corners of a plot stand anywhere, those of a plan on whole millimetres.
+const SLIVER_MM2: i128 = 10_000;
 
 /// m² to two decimals, as the tolerance of an area is 0.01 m².
 fn m2_fine(mm2: i128) -> String {
@@ -316,6 +319,43 @@ fn guards_opening(p: &Project, w: &sikkatu_model::Wall, high: &[(LvlId, &Space)]
     })
 }
 
+/// Where the top of `w` is held against its storey and the roof: how far along its axis,
+/// the point and the height there, mm. Its ends, the bends of its top, and between them the
+/// places where the slopes of a roof part over it: from one to the next both go straight.
+fn along_top(p: &Project, w: &sikkatu_model::Wall) -> Vec<(i64, i64, i64)> {
+    let mut at: Vec<f64> = w.top().iter().map(|q| q.0).collect();
+    let len = w.length();
+    let (ax, ay) = (w.a.0 .0 as f64, w.a.1 .0 as f64);
+    let (dx, dy) = (w.b.0 .0 as f64 - ax, w.b.1 .0 as f64 - ay);
+    let planes = p.arch.roofs.iter().flat_map(|r| &r.planes);
+    for ring in planes.map(|q| &q.points).filter(|_| w.external) {
+        for (i, c) in ring.iter().enumerate() {
+            let d = ring[(i + 1) % ring.len()];
+            let (cx, cy) = (c.0 .0 as f64, c.1 .0 as f64);
+            let (ex, ey) = (d.0 .0 as f64 - cx, d.1 .0 as f64 - cy);
+            let det = dx * ey - dy * ex;
+            if det == 0.0 {
+                continue;
+            }
+            let t = ((cx - ax) * ey - (cy - ay) * ex) / det;
+            let u = ((cx - ax) * dy - (cy - ay) * dx) / det;
+            // A millimetre from an end or from a bend is that end or bend.
+            let t = t * len;
+            let inside = (0.0..=1.0).contains(&u) && 1.0 < t && t < len - 1.0;
+            if inside && at.iter().all(|q| (q - t).abs() > 1.0) {
+                at.push(t);
+            }
+        }
+    }
+    at.sort_by(f64::total_cmp);
+    let point = |t: f64| {
+        let s = if len > 0.0 { t / len } else { 0.0 };
+        let (x, y) = ((ax + dx * s).round(), (ay + dy * s).round());
+        (x as i64, y as i64, w.top_at(t).round() as i64)
+    };
+    at.into_iter().map(point).collect()
+}
+
 fn wall_heights(p: &Project, out: &mut Vec<Issue>) {
     let t = plan_texts();
     let order = levels_in_order(p);
@@ -335,19 +375,14 @@ fn wall_heights(p: &Project, out: &mut Vec<Issue>) {
         } else {
             level.height_mm.0
         };
-        let ends = [
-            (w.a, w.height_mm.0),
-            (w.b, w.height_b_mm.unwrap_or(w.height_mm).0),
-        ];
         let mut problems = Vec::new();
-        for (pt, got) in ends {
-            let (x, y) = (pt.0 .0.to_string(), pt.1 .0.to_string());
+        for (x, y, got) in along_top(p, w) {
             let say = |tpl: &str, want: i64| {
                 fill(
                     tpl,
                     &[
-                        ("x", x.clone()),
-                        ("y", y.clone()),
+                        ("x", x.to_string()),
+                        ("y", y.to_string()),
                         ("got", got.to_string()),
                         ("want", want.to_string()),
                     ],
@@ -366,7 +401,7 @@ fn wall_heights(p: &Project, out: &mut Vec<Issue>) {
                 .arch
                 .roofs
                 .iter()
-                .filter_map(|r| underside(r, pt.0 .0, pt.1 .0))
+                .filter_map(|r| underside(r, x, y))
                 .min_by(f64::total_cmp)
                 .map(|z| z - level.elevation_mm.0 as f64);
             match under {
@@ -446,51 +481,21 @@ fn roofs(p: &Project, out: &mut Vec<Issue>) {
         return;
     }
     let ids: Vec<String> = p.arch.roofs.iter().map(|r| r.id.to_string()).collect();
-    let planes: Vec<Vec<(i64, i64)>> = p
+    let planes: Vec<Poly> = p
         .arch
         .roofs
         .iter()
         .flat_map(|r| r.planes.iter())
-        .map(|pl| pl.points.iter().map(|q| (q.0 .0, q.1 .0)).collect())
-        .collect();
-    // Every roof together covers the rooms: by area where all is orthogonal, else
-    // corner by corner.
-    let polys: Vec<Poly> = rooms.iter().map(|s| poly(&s.contour)).collect();
-    let flat: Vec<Poly> = planes
-        .iter()
-        .map(|c| {
+        .map(|f| {
+            let points = f.points.iter();
             poly(
-                &c.iter()
-                    .map(|&(x, y)| sikkatu_model::Xy::new(x, y))
+                &points
+                    .map(|q| sikkatu_model::Xy(q.0, q.1))
                     .collect::<Vec<_>>(),
             )
         })
         .collect();
-    let mut bare = None;
-    if polys.iter().chain(&flat).all(is_orthogonal) {
-        let all: Vec<&Poly> = polys.iter().chain(&flat).collect();
-        let ras = Raster::new(&all, &[]);
-        let house = polys
-            .iter()
-            .fold(ras.empty(), |acc, q| or(&acc, &ras.mask(q)));
-        let roofed = flat
-            .iter()
-            .fold(ras.empty(), |acc, q| or(&acc, &ras.mask(q)));
-        let a = ras.area(&minus(&house, &roofed));
-        if a > 0 {
-            bare = Some(fill(&t.roof_bare, &[("area", m2(a))]));
-        }
-    } else if let Some(v) = rooms
-        .iter()
-        .flat_map(|s| s.contour.iter())
-        .find(|v| !planes.iter().any(|c| in_polygon(c, v.0 .0, v.1 .0)))
-    {
-        bare = Some(fill(
-            &t.roof_bare_at,
-            &[("x", v.0 .0.to_string()), ("y", v.1 .0.to_string())],
-        ));
-    }
-    if let Some(detail) = bare {
+    let mut problem = |detail: String| {
         out.push(Issue::new(
             Code::RoofMisplaced,
             ids.clone(),
@@ -499,6 +504,24 @@ fn roofs(p: &Project, out: &mut Vec<Issue>) {
                 ("detail", detail),
             ],
         ));
+    };
+    // Every roof together covers the rooms.
+    let area = |r: Result<sikkatu_geom::Region, _>| r.map_or(0, |r| r.area());
+    let bare = |s: &&Space| area(sikkatu_geom::without(&poly(&s.contour), &planes));
+    let bare: i128 = rooms.iter().map(bare).sum();
+    if bare > SLIVER_MM2 {
+        problem(fill(&t.roof_bare, &[("area", num2(bare as f64 / 1e6))]));
+    }
+    // And no part of them hangs over the land of a neighbour.
+    if let Some(plot) = p.site.boundary.as_ref().map(|b| poly(&b.value)) {
+        let over = |f: &Poly| area(sikkatu_geom::difference(f, &plot));
+        let over: i128 = planes.iter().map(over).sum();
+        if over > SLIVER_MM2 {
+            problem(fill(
+                &t.roof_over_boundary,
+                &[("area", num2(over as f64 / 1e6))],
+            ));
+        }
     }
     // Each roof rests no lower than the top of the walls, at the corners of the rooms
     // under it (by the axes of the walls, as the generator sets it).
@@ -708,6 +731,139 @@ mod tests {
                 (Code::WallHeightMismatch, vec!["wal-26".into()]),
             ]
         );
+    }
+
+    /// A gable over house-a (PR 5.7): its ridge along the house, over the partition of the
+    /// walls at y = 7600, 2 m above them; the walls of the gables are one wall each here.
+    fn under_a_gable() -> Project {
+        let mut p = house("house-a");
+        let up = |y: i64| 6200 + 2000 - (y - 7600).abs() * 2000 / 3600;
+        let ring = |ys: [i64; 2]| sikkatu_model::RoofPlane {
+            points: [
+                (2400, ys[0]),
+                (13_200, ys[0]),
+                (13_200, ys[1]),
+                (2400, ys[1]),
+            ]
+            .map(|(x, y)| sikkatu_model::Xyz::new(x, y, up(y)))
+            .to_vec(),
+        };
+        p.arch.roofs[0].kind = sikkatu_model::RoofKind::Gable;
+        p.arch.roofs[0].planes = vec![ring([3400, 7600]), ring([7600, 11_800])];
+        for w in p
+            .arch
+            .walls
+            .iter_mut()
+            .filter(|w| w.level.as_str() == "lvl-2")
+        {
+            (w.height_mm, w.height_b_mm) = (Mm(3100), None);
+        }
+        p
+    }
+
+    /// A gable may rise to the ridge between its ends, and no point of it through the roof:
+    /// neither its peak nor, where the slopes fall away under it, a stretch between two
+    /// points that are low enough themselves.
+    #[test]
+    fn a_gable_rises_to_the_ridge_and_no_higher() {
+        let mut p = under_a_gable();
+        assert_eq!(found(&p), vec![], "the walls as high as their storey");
+        // The two walls of the west side as one, with a bend under the ridge.
+        let west = |w: &sikkatu_model::Wall| {
+            w.external && w.level.as_str() == "lvl-2" && w.a.0 .0 == 3000 && w.b.0 .0 == 3000
+        };
+        let ids: Vec<_> = p
+            .arch
+            .walls
+            .iter()
+            .filter(|w| west(w))
+            .map(|w| w.id.clone())
+            .collect();
+        assert_eq!(ids.len(), 2);
+        p.arch.openings.retain(|o| !ids.contains(&o.host));
+        p.arch.walls.retain(|w| w.id != ids[1]);
+        let id = ids[0].to_string();
+        let w = wall(&mut p, &id);
+        (w.a, w.b) = (Xy::new(3000, 4000), Xy::new(3000, 11_200));
+        let bend = |at: i64, height: i64| sikkatu_model::Bend {
+            at_mm: Mm(at),
+            height_mm: Mm(height),
+        };
+        let mut with = |bends: Vec<sikkatu_model::Bend>| {
+            wall(&mut p, &id).bends = bends;
+            found(&p)
+        };
+        let high = vec![(Code::WallHeightMismatch, vec![id.clone()])];
+        assert_eq!(with(vec![bend(3600, 5100)]), vec![]);
+        assert_eq!(with(vec![bend(3600, 5120)]), high);
+        // The peak beside the ridge.
+        assert_eq!(with(vec![bend(3000, 5100)]), high);
+        // Lower than the storey at the bend.
+        assert_eq!(with(vec![bend(3600, 3000)]), high);
+        // Upside down the slopes make a trough: a wall straight from one low place to the
+        // other is above it in the middle.
+        for q in p.arch.roofs[0]
+            .planes
+            .iter_mut()
+            .flat_map(|f| &mut f.points)
+        {
+            q.2 = Mm(2 * 7200 + 1000 - q.2 .0);
+        }
+        let w = wall(&mut p, &id);
+        w.bends.clear();
+        (w.height_mm, w.height_b_mm) = (Mm(6000), Some(Mm(6000)));
+        assert!(found(&p).contains(&high[0]), "{:?}", found(&p));
+    }
+
+    /// The slopes of a hip cover the house together, by area: with one of them away the
+    /// check says how much lies bare.
+    #[test]
+    fn a_hip_covers_by_all_its_slopes() {
+        let mut p = house("house-a");
+        for w in p
+            .arch
+            .walls
+            .iter_mut()
+            .filter(|w| w.level.as_str() == "lvl-2")
+        {
+            (w.height_mm, w.height_b_mm) = (Mm(3100), None);
+        }
+        let at = |x: i64, y: i64, z: i64| sikkatu_model::Xyz::new(x, y, z);
+        let (sw, se) = (at(2400, 3400, 5900), at(13_200, 3400, 5900));
+        let (nw, ne) = (at(2400, 11_800, 5900), at(13_200, 11_800, 5900));
+        let (e, f) = (at(6600, 7600, 8000), at(9000, 7600, 8000));
+        let plane = |points: Vec<sikkatu_model::Xyz>| sikkatu_model::RoofPlane { points };
+        p.arch.roofs[0].kind = sikkatu_model::RoofKind::Hip;
+        p.arch.roofs[0].planes = vec![
+            plane(vec![sw, se, f, e]),
+            plane(vec![se, ne, f]),
+            plane(vec![ne, nw, e, f]),
+            plane(vec![nw, sw, e]),
+        ];
+        assert_eq!(found(&p), vec![]);
+        p.arch.roofs[0].planes.remove(1);
+        let mut out = Vec::new();
+        whole_issues(&p, &mut out);
+        // The east slope over the rooms: a triangle 7.2 m wide and 3.6 deep.
+        assert_eq!(out.len(), 1, "{out:?}");
+        assert!(out[0].message.contains(&num2(12.96)), "{}", out[0].message);
+    }
+
+    /// The roof may not hang over the land of a neighbour.
+    #[test]
+    fn a_roof_ends_at_the_boundary() {
+        let mut p = house("house-a");
+        // Its west edge is at x = 2400: a boundary at 2300, and one at 2500.
+        for (x, over) in [(2300, false), (2500, true)] {
+            let plot = [(x, 0), (20_000, 0), (20_000, 20_000), (x, 20_000)];
+            p.site.boundary.as_mut().unwrap().value = plot.map(|(x, y)| Xy::new(x, y)).to_vec();
+            let mut out = Vec::new();
+            whole_issues(&p, &mut out);
+            let codes: Vec<Code> = out.iter().map(|i| i.code).collect();
+            assert_eq!(codes, vec![Code::RoofMisplaced; usize::from(over)]);
+            // 0.1 m by the 8.4 m of its depth.
+            assert!(!over || out[0].message.contains(&num2(0.84)), "{out:?}");
+        }
     }
 
     /// Two roofs may cover the highest storey together (house-b); a roof lower than the

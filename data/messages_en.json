@@ -233,8 +233,8 @@
       "hint": "Count the area of the room again from its contour and walls."
     },
     "roof-misplaced": {
-      "message": "Roof {id} is not on the house: {detail}.",
-      "hint": "A roof covers the whole top storey and rests no lower than the top of its walls."
+      "message": "Roof {id} is out of place: {detail}.",
+      "hint": "A roof covers the whole top storey, rests no lower than the top of its walls and does not go over the boundary of the plot."
     },
     "door-to-void": {
       "message": "Door {id} on storey {level} leads into a void: there is neither a room nor an open terrace behind it.",

@@ -179,15 +179,41 @@ pub struct RoofData {
     pub thickness_mm: i64,
 }
 
+/// Where the eaves stop short of their usual overhang (PR 5.7).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EavesRules {
+    pub step_mm: i64,
+    /// The edge of a gable or hip roof keeps this far from the boundary of the plot.
+    pub to_boundary_mm: i64,
+    /// By country: how far from the wall the eaves may go without the setback being
+    /// measured from them.
+    pub into_setback_mm: BTreeMap<String, i64>,
+    /// The underside of the eaves is at least so far above the openings of the storey.
+    pub over_openings_mm: i64,
+}
+
+/// A family of coverings and the least slope it is laid on.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Cover {
+    pub key: String,
+    pub from_deg: f64,
+}
+
 /// `data/roof.json`.
 #[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct RoofRules {
     #[allow(dead_code)]
     note: String,
     pub default_kind: RoofKind,
-    /// The kind built for a pitched roof the generator does not make yet.
-    pub pitched_now: RoofKind,
     pub kinds: BTreeMap<String, RoofData>,
+    /// The sides of a house that differ by less than this share are taken as equal.
+    pub square_share: f64,
+    pub eaves: EavesRules,
+    /// The coverings, those for the steepest slopes first.
+    pub covers: Vec<Cover>,
 }
 
 impl RoofRules {
@@ -202,6 +228,13 @@ impl RoofRules {
             .kinds
             .get(key)
             .unwrap_or_else(|| panic!("data/roof.json has no kind {key}"))
+    }
+
+    /// The coverings for a slope: the first that may be laid on it, `rolls` where only a
+    /// rolled one may.
+    pub fn cover(&self, slope_deg: f64) -> &str {
+        let fits = |c: &&Cover| slope_deg >= c.from_deg;
+        self.covers.iter().find(fits).map_or("rolls", |c| &c.key)
     }
 }
 
@@ -376,7 +409,13 @@ mod tests {
         }
         let r = roof_rules();
         assert_eq!(r.of(RoofKind::Shed).slope_deg, 12.0);
-        assert_eq!(r.pitched_now, RoofKind::Shed);
+        // The slopes the generator takes by itself bear what the weights say lies on them:
+        // a sheet on a shed, concrete tiles on a gable and a hip.
+        let cover = |k| r.cover(r.of(k).slope_deg);
+        assert_eq!(cover(RoofKind::Shed), "sheets");
+        assert_eq!(cover(RoofKind::Gable), "tiles");
+        assert_eq!(cover(RoofKind::Hip), "tiles");
+        assert_eq!((r.cover(8.0), r.cover(3.0)), ("seams", "rolls"));
     }
 
     #[test]

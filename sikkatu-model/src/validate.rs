@@ -795,6 +795,24 @@ fn check_ranges(p: &Project, out: &mut Vec<Issue>) {
             ));
         }
     }
+    for (i, w) in p.arch.walls.iter().enumerate() {
+        // From one end to the other, each farther than the one before it.
+        let mut before = 0i128;
+        let inside = w.bends.iter().all(|q| {
+            let at = i128::from(q.at_mm.0);
+            let fine = at > before && at * at < len2(w.a, w.b);
+            before = at;
+            fine
+        });
+        if !inside {
+            let at = format!("/arch/walls/{i}/bends");
+            out.push(schema(
+                &[w.id.as_str()],
+                &at,
+                "the bends of a wall lie between its ends, in order from a",
+            ));
+        }
+    }
     for (i, r) in p.arch.roofs.iter().enumerate() {
         if !(r.slope_deg.0 >= 0.0 && r.slope_deg.0 < 90.0) {
             let at = format!("/arch/roofs/{i}/slope_deg");
@@ -984,6 +1002,9 @@ fn check_sizes(p: &Project, out: &mut Vec<Issue>) {
         if let Some(h) = w.height_b_mm {
             s.positive(w.id.as_str(), "height_b_mm", h.0.into());
         }
+        for q in &w.bends {
+            s.positive(w.id.as_str(), "bends.height_mm", q.height_mm.0.into());
+        }
         s.positive(w.id.as_str(), "length", len2(w.a, w.b));
     }
     for o in &p.arch.openings {
@@ -1086,10 +1107,13 @@ fn check_levels(p: &Project, out: &mut Vec<Issue>) {
         |w: &crate::Wall| !p.arch.roofs.is_empty() && lv.last().is_some_and(|l| l.id == w.level);
     for w in &p.arch.walls {
         if let Some(l) = by_id.get(w.level.as_str()) {
-            let (field, h) = if w.height_b().0 > w.height_mm.0 {
-                ("height_b_mm", w.height_b().0)
+            let h = w.most_height().0;
+            let field = if h == w.height_mm.0 {
+                "height_mm"
+            } else if h == w.height_b().0 {
+                "height_b_mm"
             } else {
-                ("height_mm", w.height_mm.0)
+                "bends.height_mm"
             };
             if i128::from(h) > i128::from(l.height_mm.0) + tol && !under_roof(w) {
                 let detail = format!(
@@ -1241,12 +1265,12 @@ fn check_openings(p: &Project, out: &mut Vec<Issue>) {
         if o.sill_mm.0 < 0 {
             problems.push(format!("sill_mm = {} < 0", o.sill_mm.0));
         }
-        if o.head_mm > w.least_height() {
+        // The lowest point of the top of the wall over the opening.
+        let lowest = w.lowest_over(o.offset_mm.0 as f64, end as f64);
+        if o.head_mm.0 as f64 > lowest {
             problems.push(format!(
                 "head_mm = {} > {}.height_mm = {}",
-                o.head_mm.0,
-                w.id,
-                w.least_height().0
+                o.head_mm.0, w.id, lowest as i64
             ));
         }
         if !problems.is_empty() {
@@ -1404,6 +1428,61 @@ mod tests {
     fn tolerances_load() {
         let t = tolerances();
         assert_eq!((t.overlap_mm, t.closure_mm), (1, 50));
+    }
+
+    /// The bends of the top of a wall (schema 1.11, PR 5.7) lie between its ends, one after
+    /// another, and a window under the ridge may be higher than one at the end of a gable.
+    #[test]
+    fn a_wall_bends_between_its_ends() {
+        let mut v = serde_json::to_value(empty()).unwrap();
+        v["levels"] = serde_json::json!([{
+            "id": "lvl-1", "name": "1", "elevation_mm": 0, "height_mm": 3000,
+            "origin": {"op": 1, "rule": "user"}
+        }]);
+        v["meta"]["next_id"] = serde_json::json!({"lvl": 2, "wal": 2, "opn": 2});
+        let wall = |bends: &[(i64, i64)]| {
+            let bends: Vec<_> = bends
+                .iter()
+                .map(|(at, h)| serde_json::json!({"at_mm": at, "height_mm": h}))
+                .collect();
+            serde_json::json!([{
+                "id": "wal-1", "level": "lvl-1", "a": [0, 0], "b": [0, 8000], "type": "wtp-1",
+                "height_mm": 3000, "bends": bends, "external": true, "load_bearing": false,
+                "origin": {"op": 1, "rule": "user"}
+            }])
+        };
+        let found = |v: &serde_json::Value, code: Code| -> Vec<String> {
+            let p: Project = crate::from_value(v).unwrap();
+            let of = validate(&p).into_iter().filter(|i| i.code == code);
+            of.map(|i| i.message).collect()
+        };
+        for (bends, wrong) in [
+            (vec![(4000, 4500)], false),
+            (vec![(2000, 4000), (6000, 4000)], false),
+            (vec![(0, 4500)], true),
+            (vec![(8000, 4500)], true),
+            (vec![(5000, 4500), (4000, 4500)], true),
+        ] {
+            v["arch"]["walls"] = wall(&bends);
+            let got = found(&v, Code::SchemaInvalid);
+            assert_eq!(got.len(), usize::from(wrong), "{bends:?}: {got:?}");
+        }
+        v["arch"]["walls"] = wall(&[(4000, 0)]);
+        assert_eq!(found(&v, Code::SizeNotPositive).len(), 1);
+        // A window with its head at 3400: under the ridge, and at the end of the gable.
+        v["arch"]["walls"] = wall(&[(4000, 4500)]);
+        let window = |offset: i64| {
+            serde_json::json!([{
+                "id": "opn-1", "host": "wal-1", "kind": "window", "offset_mm": offset,
+                "width_mm": 1000, "sill_mm": 2400, "head_mm": 3400, "type": "otp-1",
+                "origin": {"op": 1, "rule": "user"}
+            }])
+        };
+        v["arch"]["openings"] = window(3500);
+        assert_eq!(found(&v, Code::OpeningOutsideWall), Vec::<String>::new());
+        v["arch"]["openings"] = window(300);
+        let got = found(&v, Code::OpeningOutsideWall);
+        assert!(got.len() == 1 && got[0].contains("3112"), "{got:?}");
     }
 
     /// PR 3.10: depths go down from the ground, and the brief is within what a reply can

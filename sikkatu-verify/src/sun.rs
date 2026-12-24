@@ -153,7 +153,8 @@ struct Pane {
     head: f64,
 }
 
-/// An outside wall as an upright plane along its axis.
+/// An outside wall as an upright plane along its axis, or the stretch of one between two
+/// bends of its top.
 struct Screen {
     a: [f64; 2],
     b: [f64; 2],
@@ -312,6 +313,28 @@ fn pane(
     }
 }
 
+/// The wall `w` on the floor `base`, a stretch for each straight piece of its top.
+fn screens(w: &sikkatu_model::Wall, base: f64) -> Vec<Screen> {
+    let (a, b) = (
+        [w.a.0 .0 as f64, w.a.1 .0 as f64],
+        [w.b.0 .0 as f64, w.b.1 .0 as f64],
+    );
+    let len = w.length();
+    let at = |t: f64| match t {
+        t if t <= 0.0 => a,
+        t if t >= len => b,
+        t => [0, 1].map(|k| a[k] + (b[k] - a[k]) * (t / len)),
+    };
+    let top = w.top();
+    let piece = |q: &[(f64, f64)]| Screen {
+        a: at(q[0].0),
+        b: at(q[1].0),
+        base,
+        top: [base + q[0].1, base + q[1].1],
+    };
+    top.windows(2).map(piece).collect()
+}
+
 /// The latitude of the plot, degrees, when the project has a place on the map in the country
 /// of the norm.
 fn latitude(p: &Project, norm: &SunNorm) -> Option<f64> {
@@ -357,15 +380,7 @@ pub fn house_sun(p: &Project, norm: &SunNorm) -> Option<HouseSun> {
         .walls
         .iter()
         .filter(|w| w.external)
-        .map(|w| {
-            let base = level(p, &w.level);
-            Screen {
-                a: [w.a.0 .0 as f64, w.a.1 .0 as f64],
-                b: [w.b.0 .0 as f64, w.b.1 .0 as f64],
-                base,
-                top: [base + w.height_mm.0 as f64, base + w.height_b().0 as f64],
-            }
-        })
+        .flat_map(|w| screens(w, level(p, &w.level)))
         .collect();
     let roofs: Vec<Slope> = p
         .arch
@@ -501,6 +516,40 @@ mod tests {
         .unwrap()];
         assert!(window.lit(from(0.0, 40.0), &[], &roof));
         assert!(!window.lit(from(0.0, 58.0), &[], &roof));
+    }
+
+    /// The gable of a wing stands in the way as high as it is there (PR 5.7): the sun over
+    /// its eaves is stopped under the ridge, and over the ridge it is not.
+    #[test]
+    fn a_gable_shades_as_high_as_it_is() {
+        let p = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../tests/fixtures/house-a/project.json"
+        );
+        let p = sikkatu_model::from_json_str(&std::fs::read_to_string(p).unwrap()).unwrap();
+        let mut w = p.arch.walls[0].clone();
+        (w.a, w.b) = (
+            sikkatu_model::Xy::new(4000, 0),
+            sikkatu_model::Xy::new(4000, -8000),
+        );
+        (w.height_mm, w.height_b_mm) = (sikkatu_model::Mm(3000), None);
+        w.bends = vec![sikkatu_model::Bend {
+            at_mm: sikkatu_model::Mm(4000),
+            height_mm: sikkatu_model::Mm(5000),
+        }];
+        let gable = screens(&w, 0.0);
+        assert_eq!(gable.len(), 2);
+        // From a point 4 m before it, on the floor, level with `y` along it and `z` up.
+        let stopped = |y: f64, z: f64| {
+            let d = [4000.0, 0.0, z];
+            gable.iter().any(|s| s.stops([0.0, y, 0.0], d, 0.0))
+        };
+        assert!(stopped(-4000.0, 4900.0) && !stopped(-4000.0, 5100.0));
+        assert!(stopped(-2000.0, 3900.0) && !stopped(-2000.0, 4100.0));
+        assert!(stopped(-7000.0, 3400.0) && !stopped(-7000.0, 3600.0));
+        // One without a bend is one piece, as it was.
+        w.bends.clear();
+        assert_eq!(screens(&w, 0.0).len(), 1);
     }
 
     #[test]

@@ -65,6 +65,8 @@ struct Templates {
     notes: String,
     roof: String,
     roofs: BTreeMap<String, String>,
+    /// The kind of roof with the slope the user names (PR 5.7).
+    roof_slope: String,
     features: String,
     feature_names: BTreeMap<String, String>,
     style: String,
@@ -503,6 +505,10 @@ pub fn state_lines(p: &Project) -> Vec<String> {
             .get(key.as_str().unwrap_or(""))
             .cloned()
             .unwrap_or_default();
+        let name = match r.value.slope_deg {
+            Some(d) => fill(&tt.roof_slope, &[("roof", name), ("deg", num(d.0))]),
+            None => name,
+        };
         out.push(fill(&tt.roof, &[("roof", name)]));
     }
     if !b.features.is_empty() {

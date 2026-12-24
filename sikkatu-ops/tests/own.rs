@@ -540,16 +540,23 @@ fn the_house_on_the_earth() {
     let (format, all) = file::read(&bytes).unwrap();
     assert_eq!(format, file::Format::Kml);
     let house = model(p);
-    // The plot, two faces for each outside wall and each opening in one, the planes of the
-    // roof.
+    // The plot, two faces for each outside wall and each opening in one, both sides of the
+    // planes of the roof and the edge round them (PR 5.7).
     let walls: Vec<&str> = {
         let outside = house.arch.walls.iter().filter(|w| w.external);
         outside.map(|w| w.id.as_str()).collect()
     };
     let host = |o: &&sikkatu_model::Opening| walls.contains(&o.host.as_str());
     let openings = house.arch.openings.iter().filter(host).count();
-    let planes: usize = house.arch.roofs.iter().map(|r| r.planes.len()).sum();
-    assert_eq!(all.len(), 1 + 2 * (walls.len() + openings) + planes);
+    use sikkatu_model::roof::{edges, slopes_of};
+    let faces = |r: &sikkatu_model::Roof| {
+        let slopes = slopes_of(r);
+        let edge = edges(&slopes).into_iter().filter(|e| e.with.is_none());
+        2 * slopes.len() + edge.count()
+    };
+    let roof: usize = house.arch.roofs.iter().map(faces).sum();
+    assert_eq!(roof, 6);
+    assert_eq!(all.len(), 1 + 2 * (walls.len() + openings) + roof);
     let mut again = house.clone();
     again.site = Default::default();
     let source = Source::Assumption {

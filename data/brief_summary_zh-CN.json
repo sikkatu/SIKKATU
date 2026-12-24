@@ -62,6 +62,7 @@
   "refused": "不需要：{list}。",
   "notes": "您还提到：{list}。",
   "roof": "屋顶：{roof}。",
+  "roof_slope": "{roof}，坡度 {deg}°",
   "roofs": {
     "gable": "双坡",
     "hip": "四坡",

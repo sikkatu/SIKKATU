@@ -1,0 +1,397 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! What a gable and a hip roof bring to the frame (PR 5.7), against sums by hand.
+//!
+//! The rafters of a hip grow shorter to the corner and end on the one along the hip. With `q`
+//! the weight of a square metre of the plan, over a wall 6 m long with the corners at its
+//! ends the slope brings `9 q`: half to the beam on that wall, a quarter to each hip.
+
+use std::path::PathBuf;
+
+use sikkatu_model::roof::{edges, slopes_of};
+use sikkatu_model::{
+    from_json_str, Deg, GrdId, GridAxis, GridDir, Level, Load, LoadWhat, Loads, LvlId, Mm, Project,
+    Real, RofId, Roof, RoofKind, RoofPlane, RoomKind, Space, SpcId, WalId, Wall, WtpId, Xy, Xyz,
+};
+use sikkatu_norms::weights::weights;
+use sikkatu_struct::{build_loads, derive, place_of, way_down};
+
+/// One storey 3 m high and one room between the outer lines of `xs` and `ys` on the ground of
+/// `house-a`, columns where the lines cross; its frame is made under the roof `r`.
+fn house(xs: &[i64], ys: &[i64], r: Roof) -> Project {
+    let (x1, y1) = (xs[xs.len() - 1], ys[ys.len() - 1]);
+    house_of(&[(0, 0), (x1, 0), (x1, y1), (0, y1)], xs, ys, r)
+}
+
+/// The same with the outline `ring`.
+fn house_of(ring: &[(i64, i64)], xs: &[i64], ys: &[i64], r: Roof) -> Project {
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../tests/fixtures");
+    let text = std::fs::read_to_string(dir.join("house-a/project.json")).unwrap();
+    let mut p = from_json_str(&text).unwrap();
+    p.structure = Default::default();
+    p.lib.sections.clear();
+    p.arch = Default::default();
+    p.brief.program.clear();
+    p.levels = vec![Level {
+        id: LvlId::new(1),
+        name: "1".into(),
+        elevation_mm: Mm(0),
+        height_mm: Mm(3000),
+        origin: None,
+    }];
+    p.grid.clear();
+    let to = |v: &[i64]| v[v.len() - 1];
+    for (dir, at, to) in [(GridDir::X, xs, to(ys)), (GridDir::Y, ys, to(xs))] {
+        for (i, pos) in at.iter().enumerate() {
+            p.grid.push(GridAxis {
+                id: GrdId::new(p.grid.len() as u64 + 1),
+                label: format!("{dir:?}{i}"),
+                dir,
+                pos_mm: Mm(*pos),
+                from_mm: Mm(0),
+                to_mm: Mm(to),
+                origin: None,
+            });
+        }
+    }
+    p.arch.spaces.push(Space {
+        id: SpcId::new(1),
+        level: LvlId::new(1),
+        kind: RoomKind::Living,
+        name: "room".into(),
+        contour: ring.iter().map(|q| Xy::new(q.0, q.1)).collect(),
+        net_area_m2: Real(1.0),
+        open_sides: Default::default(),
+        origin: None,
+    });
+    for (i, a) in ring.iter().enumerate() {
+        let b = ring[(i + 1) % ring.len()];
+        p.arch.walls.push(Wall {
+            id: WalId::new(i as u64 + 1),
+            level: LvlId::new(1),
+            a: Xy::new(a.0, a.1),
+            b: Xy::new(b.0, b.1),
+            wall_type: WtpId::new(1),
+            height_mm: Mm(3000),
+            height_b_mm: None,
+            bends: Vec::new(),
+            external: true,
+            load_bearing: false,
+            origin: None,
+        });
+    }
+    p.arch.roofs.push(r);
+    derive(&p, place_of(&p).country, 1).unwrap().0
+}
+
+/// A roof of 45 degrees over `x0, y0, x1, y1`, `o` beyond it; its underside is at the tops of
+/// the walls over their axes.
+fn roof(kind: RoofKind, [x0, y0, x1, y1]: [i64; 4], o: i64) -> Roof {
+    let z = |x: i64, y: i64| {
+        let ends = if kind == RoofKind::Hip {
+            (x - x0).min(x1 - x)
+        } else {
+            i64::MAX
+        };
+        Xyz::new(x, y, 3000 + (y - y0).min(y1 - y).min(ends))
+    };
+    let (a, b, c, d) = (x0 - o, y0 - o, x1 + o, y1 + o);
+    let (mid, half) = ((y0 + y1) / 2, (y1 - y0) / 2);
+    let rings: Vec<Vec<(i64, i64)>> = match kind {
+        RoofKind::Hip => {
+            let (e, f) = ((x0 + half, mid), (x1 - half, mid));
+            let mut v = vec![
+                vec![(a, b), (c, b), f, e],
+                vec![(c, b), (c, d), f],
+                vec![(c, d), (a, d), e, f],
+                vec![(a, d), (a, b), e],
+            ];
+            v.iter_mut().for_each(Vec::dedup);
+            v
+        }
+        _ => vec![
+            vec![(a, b), (c, b), (c, mid), (a, mid)],
+            vec![(c, d), (a, d), (a, mid), (c, mid)],
+        ],
+    };
+    let plane = |ring: Vec<(i64, i64)>| RoofPlane {
+        points: ring.into_iter().map(|(x, y)| z(x, y)).collect(),
+    };
+    Roof {
+        id: RofId::new(1),
+        kind,
+        slope_deg: Deg(45.0),
+        overhang_mm: Mm(o),
+        thickness_mm: None,
+        planes: rings.into_iter().map(plane).collect(),
+        origin: None,
+    }
+}
+
+/// The weight of a square metre of the plan of a roof of 45 degrees, kN.
+fn q(kind: RoofKind) -> f64 {
+    weights().roof(kind).kpa() * 2f64.sqrt()
+}
+
+/// The loads of the roof: the point each acts at and its kilonewtons.
+fn of_roof(l: &Loads) -> Vec<((f64, f64), f64, bool)> {
+    let roof = l.cases[2]
+        .loads
+        .iter()
+        .filter(|x| x.what() == LoadWhat::Roof);
+    let f = |v: Mm| v.0 as f64;
+    roof.map(|x| match x {
+        Load::Line { a, b, kn_m, .. } => {
+            assert_eq!(kn_m[0], kn_m[1]);
+            let mid = ((f(a.0) + f(b.0)) / 2.0, (f(a.1) + f(b.1)) / 2.0);
+            (mid, x.kn(), true)
+        }
+        Load::Point { at, .. } => ((f(at.0), f(at.1)), x.kn(), false),
+        _ => panic!("{x:?}"),
+    })
+    .collect()
+}
+
+/// The sums of the lines on the beam at `y`, of the points at each place.
+fn lines_at(all: &[((f64, f64), f64, bool)], on: impl Fn(f64, f64) -> bool, line: bool) -> f64 {
+    let here = all.iter().filter(|(q, _, l)| on(q.0, q.1) && *l == line);
+    here.map(|x| x.1).sum()
+}
+
+fn near(got: f64, want: f64, off: f64, what: &str) {
+    assert!((got - want).abs() <= off, "{what}: {got} for {want}");
+}
+
+/// Four slopes that meet in a point: the opposite hips lean on each other and stand on the
+/// corners.
+#[test]
+fn a_pyramid_stands_on_its_walls_and_corners() {
+    let p = house(
+        &[0, 6000],
+        &[0, 6000],
+        roof(RoofKind::Hip, [0, 0, 6000, 6000], 0),
+    );
+    let all = of_roof(&build_loads(&p, 1).unwrap().0);
+    let q = q(RoofKind::Hip);
+    near(all.iter().map(|x| x.1).sum(), 36.0 * q, 0.05, "the roof");
+    for (x, y) in [
+        (0.0, 3000.0),
+        (6000.0, 3000.0),
+        (3000.0, 0.0),
+        (3000.0, 6000.0),
+    ] {
+        let wall = |a: f64, b: f64| if y == 3000.0 { a == x } else { b == y };
+        near(lines_at(&all, wall, true), 4.5 * q, 0.02, "a wall");
+    }
+    for (x, y) in [(0.0, 0.0), (6000.0, 0.0), (6000.0, 6000.0), (0.0, 6000.0)] {
+        let corner = |a: f64, b: f64| (a, b) == (x, y);
+        near(lines_at(&all, corner, false), 4.5 * q, 0.02, "a corner");
+    }
+}
+
+/// A hip with a ridge of 2 m over 8 by 6 m: a hip takes `4.5 q` with its middle two thirds of
+/// the way up, so a third of it to the corner and two to the end of the ridge, where the
+/// rafters across it take them to the long walls, half to each.
+#[test]
+fn a_hip_leans_on_the_rafters_at_the_end_of_the_ridge() {
+    let p = house(
+        &[0, 4000, 8000],
+        &[0, 6000],
+        roof(RoofKind::Hip, [0, 0, 8000, 6000], 0),
+    );
+    let all = of_roof(&build_loads(&p, 1).unwrap().0);
+    let q = q(RoofKind::Hip);
+    near(all.iter().map(|x| x.1).sum(), 48.0 * q, 0.05, "the roof");
+    // The strips of rafters are half a metre wide: the middle of a hip load is a hair lower.
+    let off = 0.03 * q;
+    for y in [0.0, 6000.0] {
+        near(
+            lines_at(&all, |_, b| b == y, true),
+            10.5 * q,
+            off,
+            "a long wall",
+        );
+        for x in [3000.0, 5000.0] {
+            let end = |a: f64, b: f64| (a - x).abs() <= 1.0 && b == y;
+            near(
+                lines_at(&all, end, false),
+                3.0 * q,
+                off,
+                "an end of the ridge",
+            );
+        }
+        for x in [0.0, 8000.0] {
+            let corner = |a: f64, b: f64| (a, b) == (x, y);
+            near(lines_at(&all, corner, false), 1.5 * q, off, "a corner");
+        }
+    }
+    for x in [0.0, 8000.0] {
+        near(
+            lines_at(&all, |a, _| a == x, true),
+            4.5 * q,
+            off,
+            "a short wall",
+        );
+    }
+}
+
+/// Whatever the lines of the frame, a roof comes down whole and in its place: the middle of
+/// what the beams get is the middle of the roof, and the piles bear all of it.
+#[test]
+fn a_roof_comes_down_whole_and_in_its_place() {
+    for kind in [RoofKind::Gable, RoofKind::Hip] {
+        for (xs, ys) in [
+            (vec![0, 3000, 7000, 12000], vec![0, 4000, 9000]),
+            (vec![0, 5000, 10000], vec![0, 4500, 8000]),
+            (vec![0, 4000, 8000, 12000], vec![0, 3500, 8500, 12000]),
+        ] {
+            let (w, d) = (xs[xs.len() - 1], ys[ys.len() - 1]);
+            for o in [0, 600, 900] {
+                let r = roof(kind, [0, 0, w, d], o);
+                let slopes = slopes_of(&r);
+                let hips = edges(&slopes)
+                    .iter()
+                    .filter(|e| e.a[2] != e.b[2] && e.with.is_some())
+                    .count();
+                assert_eq!(hips, if kind == RoofKind::Hip { 4 } else { 0 });
+                let p = house(&xs, &ys, r);
+                let (l, _) = build_loads(&p, 1).unwrap();
+                let all = of_roof(&l);
+                let sum: f64 = all.iter().map(|x| x.1).sum();
+                let want = ((w + 2 * o) * (d + 2 * o)) as f64 * 1e-6 * q(kind);
+                let name = format!("{kind:?} {w} x {d}, {o} out");
+                near(sum, want, want * 0.001, &name);
+                assert!(all.iter().all(|x| x.1 > 0.0), "{name}: {all:?}");
+                let mid = |k: fn(&(f64, f64)) -> f64| {
+                    all.iter().map(|x| k(&x.0) * x.1).sum::<f64>() / sum
+                };
+                near(
+                    mid(|q| q.0),
+                    w as f64 / 2.0,
+                    60.0,
+                    &format!("{name}: along x"),
+                );
+                near(
+                    mid(|q| q.1),
+                    d as f64 / 2.0,
+                    60.0,
+                    &format!("{name}: along y"),
+                );
+                let way = way_down(&p, &l);
+                let piles = p.structure.piles.iter().map(|q| way.kn(q.id.as_str()));
+                let house: f64 = l.cases.iter().flat_map(|c| &c.loads).map(Load::kn).sum();
+                near(piles.sum(), house, house * 0.001, &name);
+            }
+        }
+    }
+}
+
+/// An L of two wings 5 m wide under one hip roof (`tests/roof/rf03.json`): the rafters of the
+/// inner slopes stand on the one along the valley, which leans on the hip of the outer corner.
+#[test]
+fn a_valley_takes_the_rafters_above_it() {
+    let r = [
+        (0, 0),
+        (10_000, 0),
+        (10_000, 5000),
+        (5000, 5000),
+        (5000, 10_000),
+        (0, 10_000),
+    ];
+    let (c, e, n) = ((2500, 2500), (7500, 2500), (2500, 7500));
+    let rings = [
+        vec![r[0], r[1], e, c],
+        vec![r[1], r[2], e],
+        vec![r[2], r[3], c, e],
+        vec![r[3], r[4], n, c],
+        vec![r[4], r[5], n],
+        vec![r[5], r[0], c, n],
+    ];
+    let mut over = roof(RoofKind::Hip, [0, 0, 1000, 1000], 0);
+    let up = |q: (i64, i64)| Xyz::new(q.0, q.1, if [c, e, n].contains(&q) { 5500 } else { 3000 });
+    let plane = |ring: Vec<(i64, i64)>| RoofPlane {
+        points: ring.into_iter().map(up).collect(),
+    };
+    over.planes = rings.into_iter().map(plane).collect();
+    let lines = [0, 5000, 10_000];
+    let p = house_of(&r, &lines, &lines, over);
+    let all = of_roof(&build_loads(&p, 1).unwrap().0);
+    let q = q(RoofKind::Hip);
+    near(all.iter().map(|x| x.1).sum(), 75.0 * q, 0.08, "the roof");
+    assert!(all.iter().all(|x| x.1 > 0.0), "{all:?}");
+    // Where the outer slopes lean on the inner ones, over 2.5 to 5 m from the corner, half of
+    // each pair of rafters stands on the valley: 9.375 q, 3.889 m from the corner; the hip
+    // below it takes 3.125 q at 1.667 m. By the lever over the 5 m between the outer corner
+    // and the inner one:
+    let at = |x: f64, y: f64| lines_at(&all, |a, b| (a, b) == (x, y), false);
+    let off = 0.05 * q;
+    near(at(5000.0, 5000.0), 25.0 / 3.0 * q, off, "the inner corner");
+    near(at(0.0, 0.0), 25.0 / 6.0 * q, off, "the outer corner");
+    near(
+        lines_at(&all, |_, b| b == 0.0, true),
+        14.0625 * q,
+        off,
+        "a wall 10 m long",
+    );
+    // By symmetry about the diagonal the two wings get the same.
+    assert!((at(10_000.0, 0.0) - at(0.0, 10_000.0)).abs() < 1e-6);
+    let sum = all.iter().map(|x| x.1).sum::<f64>();
+    let mid = all.iter().map(|x| x.0 .0 * x.1).sum::<f64>() / sum;
+    // The middle of the plan: 50 m² about 5000 and 25 about 2500.
+    near(mid, (50.0 * 5000.0 + 25.0 * 2500.0) / 75.0, 60.0, "along x");
+}
+
+/// Inside, a column goes on up to the roof when a beam joins its head to that of a neighbour
+/// of the same height; under a hip two at unlike distances from the walls end with their
+/// storey. A beam under the roof never comes through it.
+#[test]
+fn columns_rise_to_the_roof_where_a_beam_joins_them() {
+    let tops = |xs: &[i64], ys: &[i64], kind| {
+        let ends = [0, 0, xs[xs.len() - 1], ys[ys.len() - 1]];
+        let p = house(xs, ys, roof(kind, ends, 600));
+        let slopes = slopes_of(&p.arch.roofs[0]);
+        for b in &p.structure.beams {
+            let node = |n: &sikkatu_model::GrdId| {
+                p.grid.iter().find(|g| &g.id == n).unwrap().pos_mm.0 as f64
+            };
+            for n in [&b.a, &b.b] {
+                let (x, y) = (node(&n.x), node(&n.y));
+                let under = slopes
+                    .iter()
+                    .map(|s| s.z(x, y))
+                    .fold(f64::INFINITY, f64::min);
+                assert!(top(b) as f64 <= under + 1.0, "{} at {x}, {y}", b.id);
+            }
+        }
+        let inside = p.structure.columns.iter().filter(|c| {
+            let (x, y) = (node_at(&p, &c.node.x), node_at(&p, &c.node.y));
+            0 < x && x < ends[2] && 0 < y && y < ends[3]
+        });
+        let raised = p.structure.beams.iter().filter(|b| top(b) > 3000).count();
+        (inside.map(|c| c.top_z_mm.0).collect::<Vec<_>>(), raised)
+    };
+    // 4 m from the ends both: the heads at one height, 45 degrees up from the face of the
+    // column that is nearer to the eaves, and a beam between them.
+    assert_eq!(
+        tops(&[0, 4000, 8000, 12000], &[0, 5000, 10000], RoofKind::Hip),
+        (vec![6850, 6850], 1)
+    );
+    // 3 and 5 m: a beam between them would slant.
+    assert_eq!(
+        tops(&[0, 3000, 7000, 12000], &[0, 5000, 10000], RoofKind::Hip),
+        (vec![3000, 3000], 0)
+    );
+    // Under a gable they are alike, and the columns in the gables reach the roof too.
+    assert_eq!(
+        tops(&[0, 3000, 7000, 12000], &[0, 5000, 10000], RoofKind::Gable),
+        (vec![7850, 7850], 3)
+    );
+}
+
+/// The top of a beam: that of its storey unless it says another.
+fn top(b: &sikkatu_model::Beam) -> i64 {
+    b.top_z_mm.map_or(3000, |z| z.0)
+}
+
+fn node_at(p: &Project, id: &GrdId) -> i64 {
+    p.grid.iter().find(|g| &g.id == id).unwrap().pos_mm.0
+}

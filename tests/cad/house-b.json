@@ -3,7 +3,7 @@
     "max": [
       14.699999809265137,
       15.699999809265137,
-      8.105566452789597
+      8.154857256824268
     ],
     "min": [
       2.0999999046325684,
@@ -12,11 +12,11 @@
     ]
   },
   "failures_by_reason": {},
-  "ifc_sha256": "00318ce63c498e3204da775fa747c7ab8abcaf291db1c73f4c1ac781aa65f26a",
-  "mesh_ms": 4,
+  "ifc_sha256": "8f14e1591f0c83cbfd40535317bcac8459c1224251b2a1b9793adfc65b4d3efd",
+  "mesh_ms": 7,
   "products": [],
   "recorded": true,
-  "source": "cadtool call house-b.ifc '{\"op\":\"mesh_report\",\"detail\":\"problems\"}', SikkatuCAD 1.3.5 (99ed40f), x86_64",
+  "source": "cadtool call house-b.ifc '{\"op\":\"mesh_report\",\"detail\":\"problems\"}', SikkatuCAD 1.3.5 (c02373a), x86_64",
   "totals": {
     "empty": 1,
     "failed": 0,

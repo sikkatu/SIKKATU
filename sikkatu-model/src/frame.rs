@@ -670,6 +670,7 @@ mod tests {
             wall_type: WtpId::new(1),
             height_mm: Mm(3200),
             height_b_mm: None,
+            bends: Vec::new(),
             external: true,
             load_bearing: false,
             origin: None,

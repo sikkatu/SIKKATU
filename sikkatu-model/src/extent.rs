@@ -23,9 +23,11 @@
 //! fraction.
 //!
 //! A wall with a height of its own at the end `b` (a wall raised under a shed roof) has a
-//! sloping top, the straight line between its two heights; the top of each piece is the
-//! lower of that line and of what lies over it, in whole millimetres.
+//! sloping top, the straight line between its two heights; that of a gable bends under the
+//! ridge (PR 5.7), and a piece ends there. The top of each piece is the lower of that line
+//! and of what lies over it, in whole millimetres.
 
+use crate::model::on_line;
 use crate::{FootingKind, Level, Node, Project, SecId, Space, Wall, Xy};
 use sikkatu_geom::{Location, Poly, Pt};
 
@@ -124,8 +126,7 @@ fn arms(p: &Project, w: &Wall, at: (i64, i64)) -> Vec<Arm> {
         let Some(ty) = p.lib.wall_types.iter().find(|t| t.id == v.wall_type) else {
             continue;
         };
-        let (ha, hb) = (v.height_mm.0 as f64, v.height_b().0 as f64);
-        let top = ha + (hb - ha) * (x - from) as f64 / (to - from) as f64;
+        let top = v.top_at((x - from).abs() as f64);
         for (high, reaches) in [(false, lo < x), (true, x < hi)] {
             if reaches {
                 out.push(Arm {
@@ -412,19 +413,22 @@ fn feet(p: &Project, x: &Axis, z0: i64) -> Vec<(f64, f64, i64)> {
 
 /// The pieces of the body of `w`, in order along its axis, one over another from the
 /// lowest. A wall the model does not resolve (no level), a wall of zero length and one
-/// with nothing left of it give one piece of its full size, so the writer reports the
-/// fault where it always did.
+/// with nothing left of it give its full size, a piece from bend to bend of its top, so the
+/// writer reports the fault where it always did.
 pub fn wall_pieces(p: &Project, w: &Wall) -> Vec<Piece> {
     let x = Axis::of(w);
     let len = x.len;
-    let (ha, hb) = (w.height_mm.0, w.height_b().0);
-    let whole = vec![Piece {
-        from_mm: 0.0,
-        to_mm: len,
-        base_mm: 0,
-        height_mm: ha,
-        height_to_mm: hb,
-    }];
+    let whole: Vec<Piece> = w
+        .top()
+        .windows(2)
+        .map(|q| Piece {
+            from_mm: q[0].0,
+            to_mm: q[1].0,
+            base_mm: 0,
+            height_mm: q[0].1 as i64,
+            height_to_mm: q[1].1 as i64,
+        })
+        .collect();
     let Some(lvl) = level(p, &w.level) else {
         return whole;
     };
@@ -434,7 +438,7 @@ pub fn wall_pieces(p: &Project, w: &Wall) -> Vec<Piece> {
     let z0 = lvl.elevation_mm.0;
     // The walls that meet at an end share its corner.
     let (s0, s1) = (-joint(p, w, x.a, x.b), len + joint(p, w, x.b, x.a));
-    let high = ha.max(hb);
+    let high = w.most_height().0;
     let mut cut: Vec<Solid> = solids(p, &x, z0, s0, s1);
     cut.retain(|c| c.top > 0 && c.bottom < high && c.to > c.from);
     cut.sort_by_key(|c| (c.bottom, c.top));
@@ -445,9 +449,12 @@ pub fn wall_pieces(p: &Project, w: &Wall) -> Vec<Piece> {
     let mut at: Vec<f64> = vec![s0, s1];
     at.extend(cut.iter().flat_map(|c| [c.from, c.to]).filter(|t| ends(*t)));
     at.extend(feet.iter().flat_map(|f| [f.0, f.1]).filter(|t| ends(*t)));
+    let bends: Vec<f64> = w.bends.iter().map(|q| q.at_mm.0 as f64).collect();
+    at.extend(bends.iter().copied().filter(|t| ends(*t)));
     at.sort_by(f64::total_cmp);
     at.dedup();
-    let line = |t: f64| ha as f64 + (hb - ha) as f64 * t / len;
+    let top_line = w.top();
+    let line = |t: f64| on_line(&top_line, t);
     let mut pieces: Vec<Piece> = Vec::new();
     for pair in at.windows(2) {
         let (u, v) = (pair[0], pair[1]);
@@ -472,7 +479,7 @@ pub fn wall_pieces(p: &Project, w: &Wall) -> Vec<Piece> {
                 let whole_mm = |t: f64| (line(t) + 0.5).floor() as i64;
                 let piece = match top {
                     Some(h) => Piece::flat(u, v, base, h),
-                    None if ha == hb => Piece::flat(u, v, base, ha),
+                    None if line(u) == line(v) => Piece::flat(u, v, base, whole_mm(u)),
                     None => Piece {
                         from_mm: u,
                         to_mm: v,
@@ -484,12 +491,15 @@ pub fn wall_pieces(p: &Project, w: &Wall) -> Vec<Piece> {
                 if piece.height_mm.max(piece.height_to_mm) <= base {
                     continue;
                 }
-                // It goes on from the piece before it, or begins.
+                // It goes on from the piece before it, or begins, as it does where the top
+                // bends.
+                let bent = !piece.is_flat() && bends.contains(&piece.from_mm);
                 let before = pieces.iter_mut().find(|q| {
                     q.to_mm == piece.from_mm
                         && q.base_mm == piece.base_mm
                         && q.is_flat() == piece.is_flat()
                         && q.height_to_mm == piece.height_mm
+                        && !bent
                 });
                 match before {
                     Some(q) => {
@@ -764,6 +774,51 @@ mod tests {
         );
     }
 
+    /// A gable (PR 5.7): the wall rises to the ridge and falls again, in two pieces that meet
+    /// there; the beam of the storey parts it as it does a wall under a shed roof.
+    #[test]
+    fn a_gable_bends_under_the_ridge() {
+        let p = house_a();
+        let mut w = wall(&p, "wal-1").clone();
+        let bend = |at: i64, height: i64| crate::Bend {
+            at_mm: crate::Mm(at),
+            height_mm: crate::Mm(height),
+        };
+        w.bends = vec![bend(1500, 3700)];
+        assert_eq!(
+            wall_pieces(&p, &w),
+            [
+                Piece::flat(150.0, 2850.0, -100, 2800),
+                sloping(150.0, 1500.0, 3100, (3160, 3700)),
+                sloping(1500.0, 2850.0, 3100, (3700, 3160)),
+            ]
+        );
+        // Between two bends of one height the top is level: a wall under a hip set back
+        // from its corners.
+        w.bends = vec![bend(1000, 3700), bend(2000, 3700)];
+        assert_eq!(
+            wall_pieces(&p, &w)[1..],
+            [
+                sloping(150.0, 1000.0, 3100, (3190, 3700)),
+                Piece::flat(1000.0, 2000.0, 3100, 3700),
+                sloping(2000.0, 2850.0, 3100, (3700, 3190)),
+            ]
+        );
+        // Off the model it keeps its size, bends and all.
+        w.level = crate::LvlId::new(9);
+        assert_eq!(
+            wall_pieces(&p, &w),
+            [
+                sloping(0.0, 1000.0, 0, (3100, 3700)),
+                Piece::flat(1000.0, 2000.0, 0, 3700),
+                sloping(2000.0, 3000.0, 0, (3700, 3100)),
+            ]
+        );
+        assert_eq!((w.least_height().0, w.most_height().0), (3100, 3700));
+        assert_eq!(w.lowest_over(900.0, 2500.0), 3400.0);
+        assert_eq!((w.top_at(500.0), w.top_at(1700.0)), (3400.0, 3700.0));
+    }
+
     /// Over the columns that stop at the top of the storey a raised wall fills its corner
     /// again.
     #[test]
@@ -791,12 +846,19 @@ mod tests {
         for (i, w) in p.arch.walls.iter_mut().filter(|w| roof(w)).enumerate() {
             w.height_mm = crate::Mm(3000 + 300 * (i as i64 % 5));
             w.height_b_mm = Some(crate::Mm(3000 + 370 * (i as i64 * 3 % 5)));
+            // Some of them bend, up or down, once or twice.
+            let far = w.length() as i64;
+            for k in 1..=i as i64 % 3 {
+                w.bends.push(crate::Bend {
+                    at_mm: crate::Mm(far * k / 3),
+                    height_mm: crate::Mm(2900 + 410 * ((i as i64 + k) * 2 % 5)),
+                });
+            }
         }
         let mut seen = 0;
         for w in &p.arch.walls {
             let x = Axis::of(w);
             let z0 = level(&p, &w.level).unwrap().elevation_mm.0;
-            let (ha, hb) = (w.height_mm.0 as f64, w.height_b().0 as f64);
             let (s0, s1) = (-joint(&p, w, x.a, x.b), x.len + joint(&p, w, x.b, x.a));
             let cut = solids(&p, &x, z0, s0, s1);
             let pieces = wall_pieces(&p, w);
@@ -805,7 +867,7 @@ mod tests {
                 let t = s0 + 48.7 + 97.0 * i as f64;
                 for z in (7..5000).step_by(61).map(f64::from) {
                     let part = |f: f64| f.clamp(0.0, 1.0);
-                    let line = ha + (hb - ha) * part(t / x.len);
+                    let line = w.top_at(t.clamp(0.0, x.len));
                     let frame = cut.iter().any(|c| {
                         c.from < t && t < c.to && (c.bottom as f64) < z && z < c.top as f64
                     });

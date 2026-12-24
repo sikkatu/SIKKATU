@@ -17,6 +17,7 @@ use ifc::occurrence::table::{self, Occurrence};
 use ifc::occurrence::{create, OccurrenceDraft};
 use ifc::schema::Schema;
 use ifc::{Codec, EntityBuilder, EntityId, Model, StepCodec, Transaction, Value};
+use sikkatu_model::extent::Piece;
 use sikkatu_model::things::Placed;
 use sikkatu_model::{
     catalog, Column, Footing, FootingKind, GrdId, GridDir, Hemisphere, Jamb, Level, LvlId, MatId,
@@ -412,10 +413,21 @@ impl<'p> Writer<'p> {
     /// `profile` swept `depth` along local Z of `position` (the placement of the
     /// element when `None`).
     fn extrude(&mut self, profile: EntityId, depth: f64, position: Option<EntityId>) -> EntityId {
-        let up = self.dir(UP);
+        self.extrude_to(profile, UP, depth, position)
+    }
+
+    /// The profile swept `depth` along `way`, in the axes of `position`.
+    fn extrude_to(
+        &mut self,
+        profile: EntityId,
+        way: [f64; 3],
+        depth: f64,
+        position: Option<EntityId>,
+    ) -> EntityId {
+        let way = self.dir(way);
         let mut attrs = vec![
             ("SweptArea", r(profile)),
-            ("ExtrudedDirection", r(up)),
+            ("ExtrudedDirection", r(way)),
             ("Depth", f(depth)),
         ];
         if let Some(p) = position {
@@ -1058,7 +1070,16 @@ impl<'p> Writer<'p> {
         let axis_line = self.polyline2(&[[0.0, 0.0], [len, 0.0]], false);
         let axis = self.rep(self.axis_ctx, "Axis", "Curve2D", &[axis_line]);
         let mut solids = Vec::new();
-        for piece in &pieces {
+        // The pieces of a gable that meet under its ridge are one body.
+        let goes_on = |a: &Piece, b: &Piece| {
+            let sloping = a.height_mm != a.height_to_mm && b.height_mm != b.height_to_mm;
+            sloping
+                && a.to_mm == b.from_mm
+                && a.height_to_mm == b.height_mm
+                && a.base_mm == b.base_mm
+        };
+        for part in pieces.chunk_by(goes_on) {
+            let (piece, last) = (&part[0], &part[part.len() - 1]);
             let run = piece.to_mm - piece.from_mm;
             if piece.height_mm == piece.height_to_mm {
                 let profile = self.rect(piece.from_mm + run / 2.0, 0.0, run, thickness, None);
@@ -1069,12 +1090,10 @@ impl<'p> Writer<'p> {
                 // A sloping top: the side of the piece in the vertical plane of the axis,
                 // swept across the thickness (local X along the axis, local Y up).
                 let base = mm(piece.base_mm);
-                let mut side = vec![
-                    [piece.from_mm, base],
-                    [piece.to_mm, base],
-                    [piece.to_mm, mm(piece.height_to_mm)],
-                    [piece.from_mm, mm(piece.height_mm)],
-                ];
+                let mut side = vec![[piece.from_mm, base], [last.to_mm, base]];
+                let top = part.iter().rev();
+                side.extend(top.map(|q| [q.to_mm, mm(q.height_to_mm)]));
+                side.push([piece.from_mm, mm(piece.height_mm)]);
                 // A side with no height at one end is a triangle.
                 side.dedup();
                 if side.first() == side.last() {
@@ -1684,7 +1703,10 @@ impl<'p> Writer<'p> {
     }
 
     /// The roof on the top level; each plane a slab `ROOF` inside it, its points the
-    /// underside, swept the thickness of the roof along the normal that points up.
+    /// underside, swept the thickness of the roof along the normal that points up. Where
+    /// several planes meet they are swept straight up, as far as gives the same thickness:
+    /// so their upper sides meet over the ridge and the hips too, with no gap between them
+    /// (PR 5.7).
     fn roof(&mut self, roof: &Roof) {
         let top = self
             .p
@@ -1754,7 +1776,14 @@ impl<'p> Writer<'p> {
                 .collect();
             let spl = self.place(Some(place), o, Some(n), Some(u));
             let profile = self.outline(&local, &[]);
-            let solid = self.extrude(profile, mm(roof.thickness_or_default().0), None);
+            let thick = mm(roof.thickness_or_default().0);
+            let solid = if roof.planes.len() > 1 {
+                // Straight up as the plane sees it.
+                let up = [u[2] / lu, v[2] / lv, n[2] / length3(n)];
+                self.extrude_to(profile, up, thick / up[2], None)
+            } else {
+                self.extrude(profile, thick, None)
+            };
             let body = self.body(&[solid]);
             let n_text = (i + 1).to_string();
             let slab = self.occ(

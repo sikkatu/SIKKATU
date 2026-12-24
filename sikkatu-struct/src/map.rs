@@ -207,9 +207,10 @@ impl<'a> Map<'a> {
             let density = kind
                 .and_then(|t| p.lib.materials.iter().find(|m| m.id == t.material))
                 .map_or(0.0, |m| m.density_kg_m3.0);
-            let (ha, hb) = (w.height_mm.0, w.height_b_mm.unwrap_or(w.height_mm).0);
-            // The heights at the two ends of the stretch, whichever way the wall is drawn.
-            let mut face = (ha + hb) as f64 / 2.0 * seg.span() as f64;
+            // Under its top, straight from bend to bend.
+            let top = w.top();
+            let under = |q: &[(f64, f64)]| (q[0].1 + q[1].1) / 2.0 * (q[1].0 - q[0].0);
+            let mut face: f64 = top.windows(2).map(under).sum();
             let mut open = 0.0;
             let mut heads = Vec::new();
             for o in p.arch.openings.iter().filter(|o| o.host == w.id) {
@@ -229,7 +230,7 @@ impl<'a> Map<'a> {
                 seg,
                 external: w.external,
                 thickness_mm,
-                full: ha.min(hb) >= levels[l].height_mm.0,
+                full: w.least_height() >= levels[l].height_mm,
                 kn_per_mm: kn / seg.span() as f64,
                 heads,
             });
