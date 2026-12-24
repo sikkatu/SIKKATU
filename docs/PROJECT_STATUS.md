@@ -1,6 +1,6 @@
 # SIKKATU — Project Status
 
-Overall estimated progress: 53.5%
+Overall estimated progress: 55.2%
 Current stage: Phase 5
 Development status: Active development
 
@@ -10,7 +10,7 @@ SIKKATU is an open-source engineering software project under active development.
 
 The initial repository infrastructure has been established, and the first technical prototypes have been implemented and tested.
 
-Estimated overall project completion: 53.5%.
+Estimated overall project completion: 55.2%.
 
 This is an indicative estimate of implementation progress against the planned project scope.
 
@@ -23,7 +23,7 @@ This is an indicative estimate of implementation progress against the planned pr
 | 2 | Core Application Foundation | 100% |
 | 3 | Architectural Design | 100% |
 | 4 | Structural Analysis | 100% |
-| 5 | Reinforcement and Quantities | 0% |
+| 5 | Reinforcement and Quantities | 19% |
 | 6 | Engineering Analysis and Documentation | 27% |
 | 7 | Editing, Evaluation and v1 Acceptance | 0% |
 | 8 | Building Engineering Systems | 0% |
@@ -198,14 +198,14 @@ Phase 4 is complete.
 
 ## Phase 5 — Reinforcement and Quantities
 
-Estimated completion: 0%
+Estimated completion: 19%
 
-Phase 5 contains eight work items: the strength of a section, the reinforcement of beams, columns and slabs, its detailing bar by bar, what rests on what, the quantities of the house, the bars in the IFC file, pitched roofs and L-shaped plans, and houses broken on purpose to test the checks. The roofs do not depend on the reinforcement and go ahead of it.
+Phase 5 contains eight work items: the strength of a section, the reinforcement of beams, columns and slabs, its detailing bar by bar, what rests on what, the quantities of the house, the bars in the IFC file, pitched roofs and L-shaped plans, and houses broken on purpose to test the checks. The roofs do not depend on the reinforcement and go beside it.
 
 | PR | Work item | Status |
 | --- | --- | --- |
-| 5.1 | Reinforced concrete sections | Not started |
-| 5.2 | Reinforcement of the elements | Not started |
+| 5.1 | Reinforced concrete sections | Completed |
+| 5.2 | Reinforcement of the elements | In progress |
 | 5.3 | Detailing, bars and the cycle of design | Not started |
 | 5.4 | Bearing and integrity | Not started |
 | 5.5 | Quantities and schedules | Not started |
@@ -215,6 +215,8 @@ Phase 5 contains eight work items: the strength of a section, the reinforcement 
 
 ### Verified Results
 
+- The strength of reinforced sections: how much a section of any shape carries under a thrust and moments about both axes is worked out by the deformation model of the Russian code, over the exact outline of its concrete and not over layers. Twelve sections at 67 pairs of a thrust and a direction agree with an open program for concrete sections within 0.001%, sixteen worked examples of an official manual are reproduced, and the numbers are the same on x86_64 and on ARM64. Shear with stirrups, the width of cracks and the moment that grows as a column bends are worked out as well.
+- The choice of bars, first part, columns and beams: one operation chooses the bars of all columns and beams of a house at once, for the forces of its analysis at every place between the supports under every combination. A house gets no more than three diameters, of those sold in its country and far enough apart to be told by eye; steel, hours of tying and every difference more have a price, and the cheapest house of all is taken. Two bars at the top and two at the bottom go through every line of beams from wall to wall, the bars of a column are the same at each of its sides, and in every joint the bars pass each other, ribs counted. A beam bends before it is sheared. Then the program makes the mistakes of a building site: a bar forgotten, the top bars trodden down, half of the stirrups, concrete weaker by 30%; after any one of them every part still has to carry all its loads, and a part that cannot is named. In fourteen houses, under flat, shed, gable and hip roofs, every part can, for about 3% more steel in the frame. A separate check with no code in common reckons each part again and lays out the bars in every joint; it finds nothing in the fourteen houses and finds every way in which the samples are spoiled. In the dialogue the agent offers the choice after the analysis and says in plain words how much steel and work it takes, what a mistake would do and what is not designed yet: slabs, foundations, piles and stairs, which come with the second part.
 - Gable and hip roofs (part of 5.7): a house with a rectangular plan gets the gable or the hip roof its owner asks for, with the slope he names. The ridge runs along the house; over a square a hip becomes a pyramid, and a gable turns the way that leaves the longer eaves and one slope to the sun. The outside walls rise to the slopes, a gable up to its ridge, and no gap is left under the roof. The eaves are as long as they may be: half a metre short of the boundary of the plot, out of the setback where the rules measure it from the edge of the roof, above the windows; where they are shorter than usual the program says why, along with the height of the house, the area of the slopes and what may be laid on them. The rafters of a hip grow shorter to its corners and end on those along the hips, and these stand on the columns and the beams they cross, so all of the roof comes down in its place. Four roofs worked out by hand agree to the square millimetre, the loads of a pyramid and of a hip within 2 %; under 250 random briefs the roof covers the house once, with no gap over a wall and no wall through it. The slopes meet at the ridge and along the hips in the IFC file and in Google Earth. A house of two storeys under a gable and one under a hip now go the whole way to their piles in CI with the other twelve. A new check finds a roof that hangs over the land of a neighbour. Over a plan that is not a rectangle the roof is still flat: that is the next part. The rafters themselves are not designed yet, and no engineer has signed their loads.
 
 Phase 5 is not yet complete.
