@@ -4,8 +4,8 @@ Hosted Compute Agent
 Version: 20261207.648
 Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
 Build Date: 2026-12-07T12:11:09Z
-Worker ID: {c67aa217-240b-4914-96cb-fa5da657761e}
-Region: centralus
+Worker ID: {f7cb25c4-6610-43f4-a4b7-911588a4bcaa}
+Region: eastus2
 Cloud: Azure
 ##[endgroup]
 ##[group]Operating System
@@ -56,7 +56,7 @@ Working directory is '/home/runner/work/SIKKATU/SIKKATU'
 [command]/usr/bin/git version
 git version 2.56.1
 ##[endgroup]
-Temporarily overriding HOME='/home/runner/work/_temp/a991b965-2812-41a0-a81f-b5cce0fa2dc0' before making global git config changes
+Temporarily overriding HOME='/home/runner/work/_temp/86cfacd3-56ee-4d48-bc63-f28b81108b31' before making global git config changes
 Adding repository directory to the temporary git global config as a safe directory
 [command]/usr/bin/git config --global --add safe.directory /home/runner/work/SIKKATU/SIKKATU
 Deleting the contents of '/home/runner/work/SIKKATU/SIKKATU'
@@ -91,9 +91,9 @@ Initialized empty Git repository in /home/runner/work/SIKKATU/SIKKATU/.git/
 [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
 ##[endgroup]
 ##[group]Fetching the repository
-[command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +be79d4a8a5f3becffb4d46a13e22b448ad430ae2:refs/remotes/origin/main
+[command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +38a89d70d986d5b71d4ce72eee526030a5604cd8:refs/remotes/origin/main
 From https://github.com/sikkatu/SIKKATU
- * [new ref]         be79d4a8a5f3becffb4d46a13e22b448ad430ae2 -> origin/main
+ * [new ref]         38a89d70d986d5b71d4ce72eee526030a5604cd8 -> origin/main
 ##[endgroup]
 ##[group]Determining the checkout info
 ##[endgroup]
@@ -105,7 +105,7 @@ Switched to a new branch 'main'
 branch 'main' set up to track 'origin/main'.
 ##[endgroup]
 [command]/usr/bin/git log -1 --format=%H
-be79d4a8a5f3becffb4d46a13e22b448ad430ae2
+38a89d70d986d5b71d4ce72eee526030a5604cd8
 ##[group]Run rustup toolchain install
 rustup toolchain install
 shell: /usr/bin/bash -e {0}
@@ -128,16 +128,16 @@ env:
   RUSTUP_MAX_RETRIES: 10
 ##[endgroup]
 Get:1 file:/etc/apt/apt-mirrors.txt Mirrorlist [144 B]
+Get:3 https://packages.microsoft.com/ubuntu/26.04/prod resolute InRelease [3964 B]
 Hit:2 http://azure.archive.ubuntu.com/ubuntu resolute InRelease
-Get:6 https://packages.microsoft.com/ubuntu/26.04/prod resolute InRelease [3964 B]
-Get:3 http://azure.archive.ubuntu.com/ubuntu resolute-updates InRelease [137 kB]
-Get:4 http://azure.archive.ubuntu.com/ubuntu resolute-backports InRelease [137 kB]
-Get:5 http://azure.archive.ubuntu.com/ubuntu resolute-security InRelease [137 kB]
-Get:7 https://packages.microsoft.com/ubuntu/26.04/prod resolute/main arm64 Packages [233 kB]
+Get:4 http://azure.archive.ubuntu.com/ubuntu resolute-updates InRelease [137 kB]
+Get:5 http://azure.archive.ubuntu.com/ubuntu resolute-backports InRelease [137 kB]
+Get:6 http://azure.archive.ubuntu.com/ubuntu resolute-security InRelease [137 kB]
+Get:7 https://packages.microsoft.com/ubuntu/26.04/prod resolute/main amd64 Packages [247 kB]
 Get:8 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 Packages [1091 kB]
+Get:16 https://packages.microsoft.com/ubuntu/26.04/prod resolute/main arm64 Packages [233 kB]
 Get:9 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main Translation-en [238 kB]
 Get:10 http://azure.archive.ubuntu.com/ubuntu resolute-updates/universe amd64v3 Packages [818 kB]
-Get:16 https://packages.microsoft.com/ubuntu/26.04/prod resolute/main amd64 Packages [247 kB]
 Get:11 http://azure.archive.ubuntu.com/ubuntu resolute-updates/universe Translation-en [186 kB]
 Get:12 http://azure.archive.ubuntu.com/ubuntu resolute-updates/restricted amd64v3 Packages [790 kB]
 Get:13 http://azure.archive.ubuntu.com/ubuntu resolute-updates/restricted Translation-en [167 kB]
@@ -151,7 +151,7 @@ Get:21 http://azure.archive.ubuntu.com/ubuntu resolute-security/restricted amd64
 Get:22 http://azure.archive.ubuntu.com/ubuntu resolute-security/restricted Translation-en [148 kB]
 Get:23 http://azure.archive.ubuntu.com/ubuntu resolute-security/multiverse amd64v3 Packages [44.6 kB]
 Get:24 http://azure.archive.ubuntu.com/ubuntu resolute-security/multiverse Translation-en [8320 B]
-Fetched 6939 kB in 1s (13.1 MB/s)
+Fetched 6939 kB in 1s (9651 kB/s)
 Reading package lists...
 Reading package lists...
 Building dependency tree...
@@ -234,7 +234,7 @@ Get:44 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 libjpeg-dev 
 Get:45 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libaec-dev amd64 1.1.5-1 [23.7 kB]
 Get:46 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libhdf5-dev amd64 1.14.6+repack-2 [3391 kB]
 Get:47 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 libtasn1-doc all 4.21.0-2 [310 kB]
-Fetched 13.0 MB in 1s (22.4 MB/s)
+Fetched 13.0 MB in 0s (51.5 MB/s)
 (Reading database ... 
 (Reading database ... 5%
 (Reading database ... 10%
@@ -462,32 +462,32 @@ env:
 ##[endgroup]
     Updating crates.io index
  Downloading crates ...
-  Downloaded adler2 v2.0.1
-  Downloaded cfg-if v1.0.5
-  Downloaded byteorder v1.5.1
   Downloaded crc32fast v1.5.6
-  Downloaded simd-adler32 v0.3.10
+  Downloaded adler2 v2.0.1
   Downloaded flate2 v1.1.11
   Downloaded miniz_oxide v0.9.1
+  Downloaded cfg-if v1.0.5
+  Downloaded simd-adler32 v0.3.10
+  Downloaded byteorder v1.5.1
   Downloaded hdf5-pure-core v0.48.0
   Downloaded hdf5-pure-space v0.48.0
   Downloaded hdf5-pure-filter v0.48.0
   Downloaded hdf5-pure-format v0.48.0
   Downloaded hdf5-pure v0.48.0
    Compiling crc32fast v1.5.6
-   Compiling hdf5-pure-core v0.48.0
-   Compiling simd-adler32 v0.3.10
    Compiling adler2 v2.0.1
+   Compiling hdf5-pure-core v0.48.0
    Compiling cfg-if v1.0.5
-   Compiling miniz_oxide v0.9.1
+   Compiling simd-adler32 v0.3.10
    Compiling byteorder v1.5.1
+   Compiling miniz_oxide v0.9.1
+   Compiling hdf5-pure-format v0.48.0
    Compiling flate2 v1.1.11
    Compiling hdf5-pure-filter v0.48.0
-   Compiling hdf5-pure-format v0.48.0
    Compiling hdf5-pure-space v0.48.0
    Compiling hdf5-pure v0.48.0
    Compiling s-suanpan-probe v0.1.0 (/home/runner/work/SIKKATU/SIKKATU/spikes/suanpan)
-    Finished `release` profile [optimized] target(s) in 38.68s
+    Finished `release` profile [optimized] target(s) in 46.39s
      Running unittests src/lib.rs (target/release/deps/s_suanpan_probe-2a5eb43f13aa20d4)
 
 running 0 tests
@@ -503,30 +503,30 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
      Running tests/probe.rs (target/release/deps/probe-855156d7dee6c9e9)
 
 running 25 tests
-test axes_expected_values ... ok
 test axes_and_old_build ... ok
+test axes_expected_values ... ok
 test axes_work_folders_are_unique ... ok
 test b31_rows ... ok
 test cantilevers_with_a_torque ... ok
 test checks_and_numbers ... ok
 test eigen_log ... ok
+test committed_models_are_complete ... ok
 test frame_yz_models ... ok
 test generated_models ... ok
 test grid_answers ... ok
 test hand_numbers_match_the_reference_tasks ... ok
 test hdf5_eigenvalue_fixture ... ok
 test hdf5_modal_fixture_every_reader ... ok
-test committed_models_are_complete ... ok
+test every_joint_node_has_labelled_dofs ... ok
 test hdf5_modal_force_fixture ... ok
 test house_answers_fit_the_house ... ok
 test lobatto_points ... ok
 test lumped_load_error ... ok
-test moment_of_a_plate_from_its_stresses ... ok
-test raw_ascii_and_recorder ... ok
-test ref_02_has_sixteen_elements_and_the_mid_node ... ok
-test symmetric_orientation_rule ... ok
-test every_joint_node_has_labelled_dofs ... ok
 test every_b31_has_a_symmetric_b3dl_matrix ... ok
+test moment_of_a_plate_from_its_stresses ... ok
+test ref_02_has_sixteen_elements_and_the_mid_node ... ok
+test raw_ascii_and_recorder ... ok
+test symmetric_orientation_rule ... ok
 test house_variants ... ok
 
 test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
@@ -546,53 +546,53 @@ env:
   RUSTUP_MAX_RETRIES: 10
 ##[endgroup]
  Downloading crates ...
-  Downloaded ascii v1.1.0
-  Downloaded equivalent v1.0.3
   Downloaded autocfg v1.5.1
-  Downloaded rawpointer v0.2.1
-  Downloaded proc-macro-crate v3.5.0
+  Downloaded equivalent v1.0.3
+  Downloaded ascii v1.1.0
+  Downloaded parking_lot_core v0.9.12
+  Downloaded bitflags v2.13.2
+  Downloaded hashbrown v0.17.2
+  Downloaded aho-corasick v1.1.5
   Downloaded scopeguard v1.2.0
+  Downloaded matrixmultiply v0.3.11
+  Downloaded regex v1.13.2
+  Downloaded rawpointer v0.2.1
+  Downloaded syn v3.0.10
+  Downloaded regex-automata v0.4.19
+  Downloaded hdf5-metno-sys v0.12.8
+  Downloaded lock_api v0.4.14
+  Downloaded pastey v0.2.3
+  Downloaded proc-macro-crate v3.5.0
+  Downloaded libloading v0.8.9
+  Downloaded memchr v2.8.4
+  Downloaded parking_lot v0.12.5
+  Downloaded ndarray v0.17.2
+  Downloaded proc-macro2 v1.0.107
+  Downloaded unicode-ident v1.0.27
+  Downloaded num-traits v0.2.19
   Downloaded hdf5-metno-derive v0.10.2
   Downloaded num-complex v0.4.6
+  Downloaded toml_parser v1.1.7+spec-1.1.0
+  Downloaded hdf5-metno-types v0.11.1
   Downloaded num-integer v0.1.47
   Downloaded pkg-config v0.3.34
-  Downloaded lock_api v0.4.14
-  Downloaded libloading v0.8.9
-  Downloaded pastey v0.2.3
-  Downloaded toml_datetime v1.1.3+spec-1.1.0
-  Downloaded aho-corasick v1.1.5
-  Downloaded hdf5-metno-types v0.11.1
-  Downloaded parking_lot v0.12.5
-  Downloaded parking_lot_core v0.9.12
-  Downloaded unicode-ident v1.0.27
   Downloaded quote v1.0.47
   Downloaded smallvec v1.16.6
-  Downloaded toml_parser v1.1.7+spec-1.1.0
-  Downloaded bitflags v2.13.2
-  Downloaded hdf5-metno-sys v0.12.8
-  Downloaded matrixmultiply v0.3.11
-  Downloaded num-traits v0.2.19
-  Downloaded proc-macro2 v1.0.107
+  Downloaded toml_datetime v1.1.3+spec-1.1.0
   Downloaded serde_core v1.0.230
   Downloaded toml_edit v0.25.21+spec-1.1.0
-  Downloaded memchr v2.8.4
-  Downloaded indexmap v2.14.2
-  Downloaded hashbrown v0.17.2
-  Downloaded regex v1.13.2
   Downloaded winnow v1.0.5
-  Downloaded hdf5-metno v0.15.5
-  Downloaded ndarray v0.17.2
-  Downloaded syn v3.0.10
   Downloaded regex-syntax v0.8.12
-  Downloaded regex-automata v0.4.19
+  Downloaded hdf5-metno v0.15.5
+  Downloaded indexmap v2.14.2
   Downloaded libc v0.2.191
-   Compiling autocfg v1.5.1
    Compiling memchr v2.8.4
+   Compiling autocfg v1.5.1
    Compiling regex-syntax v0.8.12
    Compiling cfg-if v1.0.5
    Compiling libloading v0.8.9
-   Compiling pkg-config v0.3.34
    Compiling libc v0.2.191
+   Compiling pkg-config v0.3.34
    Compiling aho-corasick v1.1.5
    Compiling num-traits v0.2.19
    Compiling proc-macro2 v1.0.107
@@ -601,9 +601,9 @@ env:
    Compiling hashbrown v0.17.2
    Compiling smallvec v1.16.6
    Compiling scopeguard v1.2.0
+   Compiling regex-automata v0.4.19
    Compiling quote v1.0.47
    Compiling winnow v1.0.5
-   Compiling regex-automata v0.4.19
    Compiling unicode-ident v1.0.27
    Compiling lock_api v0.4.14
    Compiling indexmap v2.14.2
@@ -612,14 +612,14 @@ env:
    Compiling toml_datetime v1.1.3+spec-1.1.0
    Compiling toml_edit v0.25.21+spec-1.1.0
    Compiling parking_lot v0.12.5
-   Compiling hdf5-metno-types v0.11.1
    Compiling regex v1.13.2
    Compiling rawpointer v0.2.1
+   Compiling hdf5-metno-types v0.11.1
    Compiling proc-macro-crate v3.5.0
    Compiling syn v3.0.10
-   Compiling num-integer v0.1.47
    Compiling hdf5-metno-sys v0.12.8
    Compiling num-complex v0.4.6
+   Compiling num-integer v0.1.47
    Compiling hdf5-metno v0.15.5
    Compiling ascii v1.1.0
    Compiling ndarray v0.17.2
@@ -627,7 +627,7 @@ env:
    Compiling pastey v0.2.3
    Compiling hdf5-metno-derive v0.10.2
    Compiling s-suanpan-probe v0.1.0 (/home/runner/work/SIKKATU/SIKKATU/spikes/suanpan)
-    Finished `release` profile [optimized] target(s) in 16.34s
+    Finished `release` profile [optimized] target(s) in 19.42s
      Running unittests src/lib.rs (target/release/deps/s_suanpan_probe-91b2ad589db2a637)
 
 running 0 tests
@@ -645,18 +645,18 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 running 25 tests
 test axes_expected_values ... ok
 test axes_work_folders_are_unique ... ok
-test b31_rows ... ok
 test axes_and_old_build ... ok
-test checks_and_numbers ... ok
+test b31_rows ... ok
 test cantilevers_with_a_torque ... ok
+test checks_and_numbers ... ok
 test eigen_log ... ok
 test frame_yz_models ... ok
-test committed_models_are_complete ... ok
 test generated_models ... ok
 test grid_answers ... ok
 test hand_numbers_match_the_reference_tasks ... ok
-test hdf5_eigenvalue_fixture ... ok
+test committed_models_are_complete ... ok
 test every_joint_node_has_labelled_dofs ... ok
+test hdf5_eigenvalue_fixture ... ok
 test every_b31_has_a_symmetric_b3dl_matrix ... ok
 test house_answers_fit_the_house ... ok
 test lobatto_points ... ok
@@ -669,7 +669,7 @@ test house_variants ... ok
 test hdf5_modal_fixture_every_reader ... ok
 test hdf5_modal_force_fixture ... ok
 
-test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
 
    Doc-tests s_suanpan_probe
 
@@ -680,7 +680,7 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 Post job cleanup.
 [command]/usr/bin/git version
 git version 2.56.1
-Temporarily overriding HOME='/home/runner/work/_temp/7ead530c-d416-4769-b97d-39e7bdd51ad3' before making global git config changes
+Temporarily overriding HOME='/home/runner/work/_temp/2981a625-cd6d-4389-b991-ce5d0e8bb561' before making global git config changes
 Adding repository directory to the temporary git global config as a safe directory
 [command]/usr/bin/git config --global --add safe.directory /home/runner/work/SIKKATU/SIKKATU
 [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
