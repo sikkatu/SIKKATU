@@ -1,16 +1,16 @@
 # suanpan on main: success
 
-- commit: `16712851d165a88ca0123f75f370a741567fcb5e` CI: twelve houses from the words of the client to the forces in their…
-- run: https://github.com/sikkatu/SIKKATU/actions/runs/51561582734 (attempt 1, event push)
-- written: 2026-12-24T10:14:00Z
+- commit: `925fd2ddfa45f336e81bdd97b403eae2418ae9c9` CI: cargo-deny from its own release, without Docker Hub
+- run: https://github.com/sikkatu/SIKKATU/actions/runs/51601302625 (attempt 1, event push)
+- written: 2026-12-24T14:18:30Z
 
 | Job | Result | Minutes | Failed steps |
 | --- | --- | --- | --- |
-| build (ubuntu-24.04-arm, arm64) | success | 1.2 |  |
-| build (ubuntu-24.04, amd64) | success | 1.6 |  |
+| build (ubuntu-24.04, amd64) | success | 1.8 |  |
+| build (ubuntu-24.04-arm, arm64) | success | 1.6 |  |
 | release | success | 0.1 |  |
-| second (ubuntu-24.04, amd64) | success | 8.2 |  |
-| second (ubuntu-24.04-arm, arm64) | success | 7.1 |  |
+| second (ubuntu-24.04, amd64) | success | 8 |  |
+| second (ubuntu-24.04-arm, arm64) | success | 7.2 |  |
 
 Logs: `logs/<job>.log`, the last 3000 lines of each finished job.
 

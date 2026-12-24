@@ -4,9 +4,9 @@ Hosted Compute Agent
 Version: 20261207.648
 Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
 Build Date: 2026-12-07T12:11:09Z
-Worker ID: {576458e1-4367-4aa8-9d64-cbf8855decb1}
-Region: eastus2
-Cloud: Azure
+Worker ID: {18933e6c-fe15-4793-8839-2c7b4c6ac975}
+Region: us-east-1
+Cloud: AWS
 ##[endgroup]
 ##[group]Operating System
 Ubuntu
@@ -49,6 +49,8 @@ with:
   set-safe-directory: true
 env:
   CARGO_TERM_COLOR: always
+  CARGO_NET_RETRY: 10
+  RUSTUP_MAX_RETRIES: 10
   GH_TOKEN: ***
 ##[endgroup]
 Syncing repository: sikkatu/SIKKATU
@@ -57,7 +59,7 @@ Working directory is '/home/runner/work/SIKKATU/SIKKATU'
 [command]/usr/bin/git version
 git version 2.56.1
 ##[endgroup]
-Temporarily overriding HOME='/home/runner/work/_temp/3d9bd966-4207-4d4d-af17-07ed13a17d4c' before making global git config changes
+Temporarily overriding HOME='/home/runner/work/_temp/10ecc95d-89f5-499a-8c32-7813d1ff23ed' before making global git config changes
 Adding repository directory to the temporary git global config as a safe directory
 [command]/usr/bin/git config --global --add safe.directory /home/runner/work/SIKKATU/SIKKATU
 Deleting the contents of '/home/runner/work/SIKKATU/SIKKATU'
@@ -92,9 +94,9 @@ Initialized empty Git repository in /home/runner/work/SIKKATU/SIKKATU/.git/
 [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
 ##[endgroup]
 ##[group]Fetching the repository
-[command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --filter=blob:none --depth=1 origin +16712851d165a88ca0123f75f370a741567fcb5e:refs/remotes/origin/main
+[command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --filter=blob:none --depth=1 origin +925fd2ddfa45f336e81bdd97b403eae2418ae9c9:refs/remotes/origin/main
 From https://github.com/sikkatu/SIKKATU
- * [new ref]         16712851d165a88ca0123f75f370a741567fcb5e -> origin/main
+ * [new ref]         925fd2ddfa45f336e81bdd97b403eae2418ae9c9 -> origin/main
 ##[endgroup]
 ##[group]Determining the checkout info
 ##[endgroup]
@@ -107,7 +109,7 @@ Switched to a new branch 'main'
 branch 'main' set up to track 'origin/main'.
 ##[endgroup]
 [command]/usr/bin/git log -1 --format=%H
-16712851d165a88ca0123f75f370a741567fcb5e
+925fd2ddfa45f336e81bdd97b403eae2418ae9c9
 ##[group]Run rev=$(tr -d '[:space:]' < third_party/suanpan.rev)
 rev=$(tr -d '[:space:]' < third_party/suanpan.rev)
 short=${rev:0:7}
@@ -125,12 +127,14 @@ echo "missing=$missing" >> "$GITHUB_OUTPUT"
 shell: /usr/bin/bash -e {0}
 env:
   CARGO_TERM_COLOR: always
+  CARGO_NET_RETRY: 10
+  RUSTUP_MAX_RETRIES: 10
   GH_TOKEN: ***
 ##[endgroup]
 Post job cleanup.
 [command]/usr/bin/git version
 git version 2.56.1
-Temporarily overriding HOME='/home/runner/work/_temp/45281f07-d301-47a2-9597-d4f1442c4ad9' before making global git config changes
+Temporarily overriding HOME='/home/runner/work/_temp/571eae3b-f786-4996-915f-f2533bf5c424' before making global git config changes
 Adding repository directory to the temporary git global config as a safe directory
 [command]/usr/bin/git config --global --add safe.directory /home/runner/work/SIKKATU/SIKKATU
 [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
