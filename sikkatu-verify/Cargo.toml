@@ -3,9 +3,10 @@ name = "sikkatu-verify"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "verification core (Check, CheckCtx, Scope), schema gates, rule loader, verify.all, CadView (cadtool, cad-lib, records)"
+description = "verification core (Check, CheckCtx, Scope), schema gates, rule loader, verify.all, CadView (cadtool, cad-lib, records), pictures by the core of SikkatuCAD, the client of its HTTP API"
 
 [dependencies]
+httparse = "1.10"
 sikkatu-model.workspace = true
 sikkatu-geom.workspace = true
 sikkatu-norms.workspace = true
@@ -14,7 +15,7 @@ libm = "0.2"
 schemars = "1.2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-cadbridge = { git = "https://github.com/sikkatu/SikkatuCAD", rev = "c02373a2e5a61813c30f93443d96382215d313e7", default-features = false, optional = true }
+cadbridge = { git = "https://github.com/sikkatu/SikkatuCAD", rev = "9bd5b9a954d5b922cbc4e1af1aa1737a76c4a637", default-features = false, optional = true }
 
 [dev-dependencies]
 sikkatu-solve.workspace = true

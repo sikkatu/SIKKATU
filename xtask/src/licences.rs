@@ -21,20 +21,23 @@ const NAMES: [&str; 6] = [
     "UNLICENSE",
 ];
 
+/// What is in the folder `dir`, by its name.
+fn inside(dir: &Path) -> Vec<PathBuf> {
+    let entries = fs::read_dir(dir).into_iter().flatten();
+    let mut all: Vec<PathBuf> = entries.filter_map(|e| Some(e.ok()?.path())).collect();
+    all.sort();
+    all
+}
+
 /// The files with licences in the folder of a crate. Of the crates of openbim-ifc we take the
 /// open licence, not the one that is sold.
 fn files(dir: &Path) -> Vec<PathBuf> {
-    let Ok(entries) = fs::read_dir(dir) else {
-        return Vec::new();
-    };
-    let mut all: Vec<PathBuf> = entries.filter_map(|e| Some(e.ok()?.path())).collect();
-    all.sort();
     let named = |p: &PathBuf| {
         let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
         NAMES.iter().any(|n| name.to_uppercase().starts_with(n))
     };
     let mut out = Vec::new();
-    for path in all.into_iter().filter(named) {
+    for path in inside(dir).into_iter().filter(named) {
         if path.is_dir() {
             out.extend(files(&path));
         } else if !path.to_string_lossy().contains("Commercial") {
@@ -44,59 +47,92 @@ fn files(dir: &Path) -> Vec<PathBuf> {
     out
 }
 
-/// The crates of others that `sikkatu` is built from for the target `triple`.
-fn crates(triple: &str) -> Result<Vec<Value>, String> {
+/// The same of a crate whose folder is `dir`. One that came with the rest of its repository, as
+/// the core of SikkatuCAD (PR 6.10), has its licence over its folder, and those of the letters it
+/// draws with in one of the folders inside.
+fn files_of(dir: &Path) -> Vec<PathBuf> {
+    let mut out = files(dir);
+    if out.is_empty() {
+        // Cargo marks the folder that it has put there.
+        let whole = |d: &Path| d.join(".cargo-ok").exists();
+        let end = dir.ancestors().position(whole).unwrap_or(0);
+        let over = dir.ancestors().take(end + 1).map(files);
+        out = over.into_iter().find(|f| !f.is_empty()).unwrap_or_default();
+        for folder in inside(dir).iter().filter(|p| p.is_dir()) {
+            out.extend(files(folder));
+        }
+    }
+    out
+}
+
+/// What cargo says to `args` in this workspace.
+fn cargo(args: &[&str]) -> Result<String, String> {
     let done = Command::new(env!("CARGO"))
-        .args(["metadata", "--format-version", "1", "--locked"])
-        .args(["--filter-platform", triple])
+        .args(args)
+        .arg("--locked")
         .current_dir(crate::workspace_root())
         .output()
-        .map_err(|e| format!("cargo metadata: {e}"))?;
+        .map_err(|e| format!("cargo {}: {e}", args[0]))?;
     if !done.status.success() {
         return Err(String::from_utf8_lossy(&done.stderr).into_owned());
     }
-    let v: Value = serde_json::from_slice(&done.stdout).map_err(|e| e.to_string())?;
-    let list = |v: &Value| v.as_array().cloned().unwrap_or_default();
-    let id = |v: &Value| v.as_str().unwrap_or("").to_string();
-    let packages: BTreeMap<String, Value> = list(&v["packages"])
-        .into_iter()
-        .map(|p| (id(&p["id"]), p))
-        .collect();
-    let uses: BTreeMap<String, Value> = list(&v["resolve"]["nodes"])
-        .into_iter()
-        .map(|n| (id(&n["id"]), n))
-        .collect();
-    let program = packages.iter().find(|(_, p)| p["name"] == "sikkatu-cli");
-    let mut left = vec![program.ok_or("no sikkatu-cli")?.0.clone()];
-    let mut seen: BTreeSet<String> = left.iter().cloned().collect();
-    while let Some(one) = left.pop() {
-        for dep in list(&uses[&one]["deps"]) {
-            // What a crate needs to be built or tested is not in the program.
-            let linked = list(&dep["dep_kinds"]).iter().any(|k| k["kind"].is_null());
-            if linked && seen.insert(id(&dep["pkg"])) {
-                left.push(id(&dep["pkg"]));
-            }
-        }
-    }
-    let of_others = |p: &Value| !p["source"].is_null();
-    let all = seen.iter().map(|i| packages[i].clone()).filter(of_others);
-    Ok(all.collect())
+    String::from_utf8(done.stdout).map_err(|e| e.to_string())
 }
 
-/// The licences of the crates in `sikkatu` for the target `triple`, as one text.
-pub fn licences(triple: &str) -> Result<String, String> {
+/// The crates of others that `sikkatu` with the `features` is built from for the target `triple`.
+fn crates(triple: &str, features: &[&str]) -> Result<Vec<Value>, String> {
+    let of: Vec<String> = features
+        .iter()
+        .map(|f| format!("sikkatu-cli/{f}"))
+        .collect();
+    let of = of.join(",");
+    // The tree has what is built, each as `name v1.2.3`; the metadata also what might be.
+    let tree = [
+        "tree",
+        "--package",
+        "sikkatu-cli",
+        "--features",
+        &of,
+        "--target",
+        triple,
+    ];
+    let normal = ["--edges", "normal", "--prefix", "none", "--format", "{p}"];
+    let tree = cargo(&[&tree[..], &normal[..]].concat())?;
+    let built: BTreeSet<(&str, &str)> = tree
+        .lines()
+        .filter_map(|l| {
+            let mut words = l.split(' ');
+            Some((words.next()?, words.next()?.strip_prefix('v')?))
+        })
+        .collect();
+    let all = ["metadata", "--format-version", "1", "--features", &of];
+    let all = cargo(&[&all[..], &["--filter-platform", triple]].concat())?;
+    let all: Value = serde_json::from_str(&all).map_err(|e| e.to_string())?;
+    let word = |p: &Value, name: &str| p[name].as_str().unwrap_or("").to_string();
+    let ours = |p: &&Value| {
+        let (name, version) = (word(p, "name"), word(p, "version"));
+        !p["source"].is_null() && built.contains(&(name.as_str(), version.as_str()))
+    };
+    let packages = all["packages"].as_array().into_iter().flatten();
+    Ok(packages.filter(ours).cloned().collect())
+}
+
+/// The licences of the crates in `sikkatu` with the `features` for the target `triple`, as one
+/// text.
+pub fn licences(triple: &str, features: &[&str]) -> Result<String, String> {
     let mut texts: BTreeMap<String, Vec<String>> = BTreeMap::new();
     let mut lines = Vec::new();
-    for p in crates(triple)? {
+    for p in crates(triple, features)? {
         let word = |name: &str| p[name].as_str().unwrap_or("");
         let name = format!("{} {}", word("name"), word("version"));
-        lines.push(format!(
-            "{name}: {} {}",
-            word("license"),
-            word("repository")
-        ));
+        // Where its sources are; of one that came out of a repository, the commit too.
+        let from = match word("repository") {
+            "" => word("source").trim_start_matches("git+"),
+            from => from,
+        };
+        lines.push(format!("{name}: {} {from}", word("license")));
         let dir = Path::new(word("manifest_path"));
-        for path in files(dir.parent().unwrap_or(dir)) {
+        for path in files_of(dir.parent().unwrap_or(dir)) {
             let text = fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
             let text = String::from_utf8_lossy(&text).trim().to_string();
             let of = texts.entry(text).or_default();

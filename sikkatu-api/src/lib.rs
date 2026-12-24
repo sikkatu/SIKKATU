@@ -9,6 +9,7 @@
 //! journal and the lock of the project are not its business, so nothing here can go around
 //! them.
 
+mod cad;
 mod calls;
 pub mod client;
 pub mod http;

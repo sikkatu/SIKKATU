@@ -18,5 +18,5 @@ path = "src/main.rs"
 # The sheet as SikkatuCAD reads it (tests/sikkatucad.rs): the core of SikkatuCAD at
 # the commit sikkatu-verify takes, without JNI. acadrust is the same =0.6.9.
 [dev-dependencies]
-cadbridge = { git = "https://github.com/sikkatu/SikkatuCAD", rev = "c02373a2e5a61813c30f93443d96382215d313e7", default-features = false }
+cadbridge = { git = "https://github.com/sikkatu/SikkatuCAD", rev = "9bd5b9a954d5b922cbc4e1af1aa1737a76c4a637", default-features = false }
 serde_json = "1"

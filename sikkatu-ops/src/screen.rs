@@ -24,6 +24,7 @@ use sikkatu_struct::results_file;
 use sikkatu_verify::{rules_of, Beside, Input, Suite};
 
 use crate::call::{CallCode, CallError};
+use crate::exchange::is_late;
 use crate::journal::Effect;
 use crate::ops::{op_failed, rules_error};
 use crate::plan::run_name_ok;
@@ -68,7 +69,7 @@ pub fn words() -> &'static Map<String, Value> {
 }
 
 /// The model of the project in `root` as it is on the disk now.
-fn model_of(root: &Path) -> Result<Project, CallError> {
+pub(crate) fn model_of(root: &Path) -> Result<Project, CallError> {
     let text = fs::read_to_string(root.join("project.json")).map_err(|_| {
         let name = root.file_name().unwrap_or_default().to_string_lossy();
         CallError::new(CallCode::ProjectNotFound, &[("project", name.into())])
@@ -101,7 +102,7 @@ pub fn picture(root: &Path, shown: Shown) -> Result<Option<String>, CallError> {
 }
 
 /// The variants of `run`.
-fn candidates(root: &Path, run: &str) -> Option<Value> {
+pub(crate) fn candidates(root: &Path, run: &str) -> Option<Value> {
     if !run_name_ok(run) {
         return None;
     }
@@ -183,10 +184,16 @@ pub fn house(root: &Path) -> Result<Value, CallError> {
         "findings": findings(issues.iter()),
         "variants": variants(&model, root)?,
         "things": things_answer(&model)["of"],
-        "loads": {"house_t": model.loads.house_t},
+        // Of the house as it stands, or of the one before.
+        "loads": {"house_t": model.loads.house_t, "fresh": !issues.iter().any(is_late)},
         "analysis": said_of(&model, root)?,
         "files": files(root, &model)?,
         "changes": changes(root),
+        // What came from SikkatuCAD, or was put there by hand, and nobody has read yet; what
+        // the user has changed in the model there, and what he has written on it (PR 6.10).
+        "unread": crate::edits::unread(root),
+        "edits": crate::edits::changes(root, &model),
+        "notes": crate::edits::notes(root),
     }))
 }
 
@@ -242,7 +249,7 @@ fn said_of(model: &Project, root: &Path) -> Result<Value, CallError> {
             let piles: Vec<Value> = piles
                 .map(|q| json!({"id": q.id, "kn": q.kn, "allow_kn": q.allow_kn}))
                 .collect();
-            json!({"fresh": true, "said": file.summary, "piles": piles})
+            json!({"fresh": true, "said": file.summary, "piles": piles, "notes": file.notes})
         }
     })
 }

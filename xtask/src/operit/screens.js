@@ -2,7 +2,8 @@
 // The screens of the package (PR 6.9): the conversation with the house beside it, and a card
 // with the house in an answer of the model. Both show the page of the server
 // (`sikkatu-api/src/view.rs`), and do for it what a page cannot: say something into the
-// conversation, save, open and share a file, start the server again.
+// conversation, save, open and share a file, bring SikkatuCAD to the screen, start the server
+// again.
 'use strict';
 
 const kit = require('./kit.js');
@@ -51,6 +52,8 @@ function host(ctx, more) {
     open: file((path) => Tools.Files.open(path)),
     share: file((path) => Tools.Files.share(path)),
     save: file(null),
+    cad: () => kit.cad(),
+    paste: () => ({ text: kit.copied() }),
     async renew() {
       if (!coming) {
         kit.forget();
@@ -197,13 +200,15 @@ function beside(ctx) {
   );
 }
 
-/** The house in an answer of the model: its project is in the tag. */
+/** The house in an answer of the model: its project is in the tag, and how it is looked at when
+    not as a plan. */
 function inside(ctx) {
   const { UI } = ctx;
   const [project] = ctx.useState('project', '');
+  const [look] = ctx.useState('look', '');
   const house = page(ctx, {
-    name: `sikkatu_card_${project}`,
-    asks: { p: project, c: 1, h: 'console' },
+    name: `sikkatu_card_${project}_${look}`,
+    asks: { p: project, c: 1, h: 'console', ...(look && { look }) },
     ways: { say: (text) => say(ctx, text), show: () => ctx.navigate(ROUTE) },
   });
   return UI.Box({ fillMaxWidth: true, height: 430, onLoad: house.begin }, house.view);

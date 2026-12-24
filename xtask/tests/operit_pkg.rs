@@ -220,7 +220,7 @@ fn operit_scripts_have_their_words() {
 /// Who gives the program away gives the licences of all it is made of with it.
 #[test]
 fn operit_licences_go_with_the_program() {
-    let text = xtask::licences::licences("aarch64-unknown-linux-gnu").unwrap();
+    let text = xtask::licences::licences("aarch64-unknown-linux-gnu", &[]).unwrap();
     for name in [
         "\nureq 3.",
         "\nserde_json 1.",
@@ -229,9 +229,10 @@ fn operit_licences_go_with_the_program() {
     ] {
         assert!(text.contains(name), "{name}");
     }
-    // Neither what only the tests need nor a licence that is sold.
+    // Neither what only the tests need, or nothing at all, nor a licence that is sold.
     for name in [
         "rquickjs",
+        "\nifc-template-catalog",
         "\nsikkatu-",
         "\nxtask",
         "LicenseRef-Commercial\n",
@@ -239,8 +240,6 @@ fn operit_licences_go_with_the_program() {
         assert!(!text.contains(name), "{name}");
     }
     assert!(text.contains("Permission is hereby granted"));
-    assert_eq!(
-        text,
-        xtask::licences::licences("aarch64-unknown-linux-gnu").unwrap()
-    );
+    let again = xtask::licences::licences("aarch64-unknown-linux-gnu", &[]);
+    assert_eq!(text, again.unwrap());
 }

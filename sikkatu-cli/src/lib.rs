@@ -1715,6 +1715,7 @@ pub fn run_chat(c: &ChatRequest) -> i32 {
         uuid: random_uuid,
         terminal: tty.as_ref().map(|t| t as &dyn Terminal),
         suanpan: sikkatu_ops::second::installed(),
+        cad: sikkatu_ops::exchange::home_link(),
     };
     let mut chat = match Chat::open(setup, client) {
         Ok(ch) => ch,
@@ -1826,6 +1827,7 @@ fn settings(
     llm: Option<&str>,
 ) -> Result<(Settings, mpsc::Receiver<()>), CallError> {
     let mut settings = Settings::new(projects);
+    settings.cad = sikkatu_ops::exchange::home_link();
     if let Some(mode) = llm {
         let mode = LlmMode::parse(mode)
             .ok_or_else(|| CallError::with_reason(CallCode::BadRequest, "llm-invalid", &[]))?;

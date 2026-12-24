@@ -409,8 +409,8 @@
       "hint": "发送由本项目成果保存的 IFC。"
     },
     "cad-api-unreachable": {
-      "message": "无法连接 SikkatuCAD：{detail}。",
-      "hint": "启动 SikkatuCAD 并检查其服务。"
+      "message": "与 SikkatuCAD 的文件交换未成功：{detail}。",
+      "hint": "请打开 SikkatuCAD 后重试。Sikkatu 中的房屋没有变化。"
     },
     "claim-no-ref": {
       "message": "报告中的一条陈述既未引用模型也未引用计算：{detail}。",
@@ -876,7 +876,10 @@
     "token-mode": "令牌文件 {file} 可被你以外的人读取（权限 {mode}）：请放在 Linux 主目录中，并执行 chmod 600 {file}",
     "token-short": "{file} 中的令牌必须是一行，至少 {n} 个字符，不含空格",
     "token-exists": "文件 {file} 已存在；如需新令牌，请先自行删除它",
-    "cannot-write": "无法写入 {path}（{detail}）"
+    "cannot-write": "无法写入 {path}（{detail}）",
+    "cad-link": "无法读取连接文件 {file}：其中是 SikkatuCAD 的端口和令牌，只有你本人可以读取（chmod 600）",
+    "publish-no-look": "目前还无法显示：{why}",
+    "publish-name": "成果中有两个文件都叫 {file}，而在 SikkatuCAD 中它们位于同一文件夹"
   },
   "ops": {
     "ops.catalog": "操作列表：名称、说明、效果、模型使用、智能体访问权限、阶段和参数的数据模式。",
@@ -925,7 +928,9 @@
     "geology.read": "用语言模型读取 inputs/ 中的岩土勘察报告 PDF（file 或 blob）两次：页面顺序不同、请求措辞不同，扫描页作为图像（vision 类）。把录入草稿写入 inputs/geology.draft.json（sikkatu-geology/3 格式），并返回草稿和差异清单：读取结果不同之处、报告中的计算和文字错误、按规则取的值。项目模型不变；在用户答复后由 geology.import 采用草稿。",
     "geology.import": "把钻孔文件（sikkatu-geology/3 或 /2 格式：钻孔柱状图、试验室数据、地层和工程地质单元、静力触探、桩的表格和参数、地基承载力、报告建议）录入 geology 模块；钻孔位置为 x_mm 和 y_mm、从地块点起算的 UTM，或围绕 place 中的钻孔。错误（geology-*）不写入任何内容；已采用的草稿 inputs/geology.draft.json 会被删除（其字节作为日志行的 blob 保留）。",
     "verify.all": "全部检查或某一范围（scope）：哪些通过、哪些跳过及原因、检查发现的问题、未检查的内容；有错误时 exit 1。",
-    "export.all": "输出成果到 out/：模型的 IFC（only=ifc）；生成荷载后有 model.loads.json：荷载及其传到桩的路径；房屋计算后有 model.results.json：挠度、内力和桩的荷载。由 SikkatuCAD 绘制。回答中的 left_out 说明哪个文件没有输出及原因：计算过期时先运行 solve.run。模型有错误时不启动；文件会读回并与模型比对，SikkatuCAD 内核（cadtool 或 cad-lib，inputs/local/tools.json）生成每个元素；回答为 manifest.json。"
+    "export.all": "输出成果到 out/：模型的 IFC（only=ifc）；生成荷载后有 model.loads.json：荷载及其传到桩的路径；房屋计算后有 model.results.json：挠度、内力和桩的荷载。由 SikkatuCAD 绘制。回答中的 left_out 说明哪个文件没有输出及原因：计算过期时先运行 solve.run。模型有错误时不启动；文件会读回并与模型比对，SikkatuCAD 内核（cadtool 或 cad-lib，inputs/local/tools.json）生成每个元素；回答为 manifest.json。",
+    "out.publish": "把房屋发送到 SikkatuCAD（本设备上的应用，可从各个方向查看房屋）：成果文件与当前房屋一致时发送成果，否则发送草稿；同时发送方案图纸。show 指定立即显示什么：house 房屋，loads 各处的荷载，way 重量传到桩的路径，columns 和 piles 柱和桩的受力，used 强度利用率，sag 挠度，moments 和 slabs 梁和板的弯矩，variants 方案图纸。ids：要指出的构件（模型 id）；storey：loads、moments、slabs 所示楼层。answers：对 edits.fetch 中用户备注的处理结果，会写在备注下方并关闭该备注。shown: false 表示 SikkatuCAD 不在屏幕上，房屋在其收件箱中等待。export.all 之后请自行调用。skipped: no-cad-api 表示尚未连接 SikkatuCAD，这不是错误。",
+    "edits.fetch": "取回用户在 SikkatuCAD 中完成而项目中还没有的内容：草图放入 inputs/sketch.dxf（由 sketch.read 读取），对方案图纸的答复放入 inputs/（由 answer.read 读取），修改过的模型放入 edited/。fetched：取回了什么。changes：用户对模型做了哪些修改，即动作、元素 id 和以米为单位的参数；repeat：在项目中做同样修改的现成调用，请原样执行。没有 op 的修改没有对应的操作：请告诉用户。notes：用户在房屋上尚未关闭的备注，含元素 id 和文字；处理完一条后，用 out.publish 的 answers 关闭。不删除 SikkatuCAD 中的任何内容。"
   },
   "cli": {
     "usage": "调用方法：\n  sikkatu call 操作 [--project 目录] [--args JSON|@文件|-] [--reason 文本] [--llm live|off|replay:文件] [--dry-run] [--json] [--as-agent]\n  sikkatu 组 动作 [--字段名 值 ...] [同样的选项]\n  sikkatu 组 动作 --help\n  sikkatu chat [--project 目录] [--llm live|replay:文件] [--input 文件] [--session 名称]\n  sikkatu trace summary [--project 目录] [--session 名称]\n  sikkatu serve [--http 127.0.0.1:端口] --token-file 文件 --projects-dir 目录 [--llm live|off|replay:文件]\n  sikkatu token new 文件\n  sikkatu mcp [--projects-dir 目录] [--llm live|off|replay:文件] [--wait 秒数]\n\n以“@”开头的值从文件读取；“@@”表示字面的“@”。项目：--project；否则为含有 project.json 的当前目录；否则为变量 SIKKATU_PROJECT。如果 stdout 不是终端或给出了 --json，回答以一行 JSON 输出。\n\n操作：",
@@ -1103,6 +1108,7 @@
     "refine_reason_iteration-limit": "尝试次数已用完",
     "refine_reason_no-proposal": "没有办法自动修正，需要由人来决定",
     "restore_reason": "平面检查中最好的方案",
+    "publish_reason": "项目文件已就绪：在 SikkatuCAD 中显示",
     "steps_limit": "本轮已停止：模型连续 {n} 步调用操作。",
     "model_failed": "语言模型没有回答：{message}",
     "model_failed_read": "程序自行记下了你的话——摘要在上方。请继续：回答问题、修改摘要或确认它。",
@@ -1252,7 +1258,9 @@
       "loads.build": "荷载",
       "solve.run": "房屋计算",
       "design.run": "柱和梁的配筋",
-      "export.all": "项目成果文件"
+      "export.all": "项目成果文件",
+      "out.publish": "房屋已发送到 SikkatuCAD",
+      "edits.fetch": "来自 SikkatuCAD 的文件"
     },
     "picture": {
       "length": "{n} m",
@@ -1296,6 +1304,69 @@
       "whole_plot": "整个地块",
       "foundation": "基础",
       "no_plan": "房屋平面将显示在这里",
+      "solid": {
+        "tab": "3D",
+        "outside": "外观",
+        "way": "重量",
+        "piles": "桩",
+        "used": "强度",
+        "sag": "挠度",
+        "show": "在 3D 中显示",
+        "units": {
+          "kN": "吨",
+          "mm": "毫米"
+        }
+      },
+      "part": {
+        "IfcWall": "墙",
+        "IfcColumn": "柱",
+        "IfcBeam": "梁",
+        "IfcSlab": "板",
+        "IfcRoof": "屋顶",
+        "IfcFooting": "承台",
+        "IfcPile": "桩",
+        "IfcDoor": "门",
+        "IfcWindow": "窗",
+        "IfcStair": "楼梯",
+        "other": "房屋构件",
+        "axes": "轴线 {axes}",
+        "carries": "承受 {n} 吨",
+        "gives": "传给框架 {n} 吨",
+        "check": "{name}：{n}，允许值 {most} {unit}"
+      },
+      "cad": {
+        "open": "在 SikkatuCAD 中打开",
+        "choose": "在 SikkatuCAD 中选择",
+        "opening": "正在打开 SikkatuCAD…",
+        "shown": "房屋已在 SikkatuCAD 中打开",
+        "only": "SikkatuCAD 可从各个方向显示房屋",
+        "link": {
+          "head": "连接 SikkatuCAD，只需一次",
+          "steps": [
+            "在 SikkatuCAD 中打开“设置”→“智能体 API”。",
+            "打开“HTTP 127.0.0.1:8765”。",
+            "在“令牌”字样下点按“复制”，然后回到这里。"
+          ],
+          "start": "打开 SikkatuCAD",
+          "paste": "粘贴令牌",
+          "field": "来自 SikkatuCAD 的令牌",
+          "none": "这里没有令牌：请在 SikkatuCAD 的“令牌”字样下点按“复制”",
+          "done": "SikkatuCAD 已连接"
+        },
+        "sketch": {
+          "head": "您的草图已从 SikkatuCAD 送达",
+          "button": "读取草图"
+        },
+        "answer": {
+          "head": "您对方案图纸的答复已送达",
+          "button": "按答复处理"
+        },
+        "edited": {
+          "head": "您在 SikkatuCAD 中修改了房屋",
+          "button": "带入项目"
+        },
+        "later": "暂不"
+      },
       "start": {
         "head": "您想要怎样的房子？",
         "text": "用自己的话写在对话里。也可以附上文件：Google Earth 导出的地块轮廓、DXF 草图或勘察报告 PDF。例如：",
@@ -1349,11 +1420,15 @@
         "head": "存在错误：{n}",
         "button": "修正"
       },
+      "ways": {
+        "head": "这样的房屋放不下。以下改动已验证可行："
+      },
       "say": {
         "new_house": "我们开始设计一座新房子。",
         "confirm": "需求正确，我确认。",
         "correct": "请修改需求：{text}",
         "plan": "请给出平面方案。",
+        "way": "就这样改：{text}。",
         "more": "请给出其他平面方案。",
         "take": "我选方案 {id}（运行 {run}），请放入项目。",
         "edit": "平面可以，请生成结构。",
@@ -1361,10 +1436,16 @@
         "analysis": "请生成项目文件。",
         "errors": "请修正检查中的错误，并告诉我改了什么。",
         "finding": "请处理检查结果 {code}：{text}",
+        "note": "请处理我在模型上的备注{ids}：“{text}”（note {note}）。",
         "road": "道路沿地块的这条边：{side}（edge {edge}）。",
         "room": "{level}，“{name}”（{id}）：{text}",
+        "part": "{what}（{id}）：{text}",
         "back": "请把房屋恢复到更改 {seq}（{what}）之前。",
-        "file": "附上文件 {name}（blob {blob}），请读取。"
+        "file": "附上文件 {name}（blob {blob}），请读取。",
+        "sketch": "读取我在 SikkatuCAD 中画的草图：{file}。",
+        "answer": "读取我对方案图纸的答复：{file}。",
+        "edited": "把我在 SikkatuCAD 中的修改带入项目：{list}。",
+        "edited_more": "也请看看我在 SikkatuCAD 中的这些修改（单位：米）：{list}。告诉我其中哪些可以在项目中实现。"
       },
       "room": {
         "size": "{w} × {d} 米",
@@ -1384,6 +1465,7 @@
       "pile": "桩 {id} 承受 {n} 吨，允许 {most} 吨",
       "no_analysis": "房屋尚未计算",
       "no_findings": "没有问题",
+      "your_note": "您的备注",
       "no_changes": "尚无更改",
       "no_files": "尚无文件",
       "severity": {
@@ -1441,7 +1523,7 @@
       "SIKKATU_LLM": "服务器的语言模型：live、off，留空则按项目设置"
     },
     "advice": "如何使用 Sikkatu。\n1. project 是 sikkatu:project_list 中的项目名，新房子用 sikkatu:project_new；reason 是原因，用用户的话，最多 300 字符；dry_run: true 只显示结果，不写入。先调用 sikkatu:project_status：返回阶段（stage）、要问用户的问题以及当前开放的操作。\n2. 工作规则在技能中：先用 sikkatu:skill，name = call-protocol，再读取当前阶段的技能。技能和描述中的操作名带点：struct.derive 就是 sikkatu:struct_derive。\n3. 用户关于房屋的话要逐字交给 sikkatu:brief_parse（text），并附上你的解析（facts）：解析由你完成。\n4. 数字和结论只取自返回内容，不要自己计算或承诺。ok: false 表示拒绝：原因和办法在 error 中。\n5. 长时间操作由包自行等待。如果返回的是 job 而不是结果，请调用 sikkatu:job，不要重复调用同一操作。\n6. 用户的文件（DXF 草图、KML 地块、勘察报告 PDF）用 sikkatu:upload 发送，并把得到的 blob 交给操作。成品文件由 sikkatu:save 提供。",
-    "advice_show": "7. 要在对话中展示房屋，请在回答中单独写一行 <sikkatu project=\"名称\"></sikkatu>，该处会出现带房间的平面。房屋有变化或需要选择平面时加上它，不要用文字复述平面。\n8. 对话旁可能打开着 Sikkatu 屏幕：用户在上面点的内容会作为他的消息发来。“第 1 层，“厨房”（spc-4）：加大”就是对房间 spc-4 的请求。",
+    "advice_show": "7. 要在对话中展示房屋，请在回答中单独写一行 <sikkatu project=\"名称\"></sikkatu>，该处会出现带房间的平面。房屋有变化或需要选择平面时加上它，不要用文字复述平面。\n三维房屋：<sikkatu project=\"名称\" look=\"way\"></sikkatu>，其中 house 为外观，way 为重量的传递，piles 为桩，used 为强度利用率，sag 为挠度。\n8. 对话旁可能打开着 Sikkatu 屏幕：用户在上面点的内容会作为他的消息发来。“第 1 层，“厨房”（spc-4）：加大”就是对房间 spc-4 的请求。\n9. SikkatuCAD 是本设备上的应用，可从各个方向查看房屋，用户在其中写备注、修改模型、画草图。要在那里显示房屋：sikkatu:out_publish 加 show。取回备注和修改：sikkatu:edits_fetch；备注处理完后用 sikkatu:out_publish 的 answers 关闭；修改按 repeat 中的调用原样执行，没有 op 的修改请说明没有对应的操作。",
     "job": "返回 job 的操作结果如何。会自行等待结束；done 时操作的结果在 reply 中。",
     "upload": "把用户的文件（DXF 草图、KML、KMZ 或 GeoJSON 格式的地块、勘察报告 PDF、钻孔 JSON）发送到 Sikkatu。返回 blob：连同文件名一起交给操作，例如 sikkatu:sketch_read、sikkatu:site_import 或 sikkatu:geology_read。文件保留一天。",
     "upload_path": "设备上的文件路径，例如 /sdcard/Download/plan.dxf",
@@ -1464,7 +1546,26 @@
       "installing": "正在安装 Sikkatu 程序，仅需一次…",
       "again": "重试",
       "open": "显示房屋",
-      "not_sent": "消息未能发到对话：{why}"
+      "not_sent": "消息未能发到对话：{why}",
+      "no_cad": "本设备上没有 SikkatuCAD：正在打开获取页面"
     }
+  },
+  "cad": {
+    "draft": "{title}（草稿）",
+    "how": "尚未连接 SikkatuCAD。用户只需在 Sikkatu 屏幕的“3D”标签页中操作一次。",
+    "waits": "SikkatuCAD 不在屏幕上：房屋在其收件箱中等待，标有“请求显示”。",
+    "no_house": "房屋还没有平面图",
+    "no_variants": "当前需求还没有平面方案，由 plan.generate 生成",
+    "no_loads": "荷载尚未生成，由 loads.build 生成",
+    "no_results": "房屋尚未计算，由 solve.run 计算",
+    "no_piles": "还没有桩：有了勘察报告后，由 struct.derive 布置",
+    "away": "应用已关闭，或其中的 HTTP 已停用",
+    "silent": "应用没有及时响应",
+    "token": "令牌已失效，请从 SikkatuCAD 重新复制",
+    "read_only": "这个令牌只能读取，请使用“令牌”字样下方的那个",
+    "full": "其交换文件夹已满（{detail}）",
+    "old": "该版本过旧，请更新 SikkatuCAD",
+    "other": "{detail}",
+    "came": "你在 SikkatuCAD 中完成"
   }
 }

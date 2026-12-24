@@ -735,6 +735,30 @@ fn plan_apply(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, C
     }))
 }
 
+/// Makes the variant `candidate` of `run` the plan of `model`, which nobody keeps: to look at the
+/// house it would be (PR 6.10).
+pub(crate) fn as_if_applied(
+    model: &mut Project,
+    root: &std::path::Path,
+    run: &str,
+    candidate: &str,
+) -> Result<(), CallError> {
+    let calls = crate::ModelCalls::off();
+    let ctx = OpCtx {
+        root,
+        // Any line will do for the origins of what nobody keeps.
+        seq: 1,
+        ts: model.meta.updated_at.clone(),
+        dry_run: true,
+        replay: false,
+        llm: &calls,
+        trace: None,
+        suanpan: None,
+        cad: None,
+    };
+    plan_apply(model, &json!({"run": run, "candidate": candidate}), &ctx).map(|_| ())
+}
+
 // ---------------------------------------------------------------- local edits
 
 fn edit_error(op: &str, e: EditError) -> CallError {

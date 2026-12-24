@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! `inputs/local/tools.json`: where the outside programs are and how the release is
-//! checked by SikkatuCAD. The user writes it, no operation does; it holds the token of the
-//! HTTP API of SikkatuCAD (`cad_api`), so it is readable by its owner only (mode 0600)
-//! and nothing of it but the choice of the view goes into a reply or the journal.
+//! checked by SikkatuCAD. The user writes it, no operation does; it may hold the token of the
+//! HTTP API of SikkatuCAD (`cad_api`, for this project alone: [`crate::exchange`]), so it is
+//! readable by its owner only (mode 0600) and nothing of it but the choice of the view goes
+//! into a reply or the journal.
 //!
 //! `cad` picks the core of SikkatuCAD for the check `mesh`:
 //!
@@ -14,14 +15,16 @@
 //!
 //! `cadtool` is a path (a relative one from the project directory) or a name looked up in
 //! `PATH`. So is `suanpan`, the program of the second calculation of a house
-//! ([`crate::second`], PR 4.5); `off` in its place is none. `cad_api`, `publish_keep` and `xc`
-//! belong to later phases and are only read here, so a file written for them now stays valid.
+//! ([`crate::second`], PR 4.5); `off` in its place is none. `publish_keep` is how many models
+//! that went to SikkatuCAD stay in `runs/published/`. `xc` belongs to a later phase and is only
+//! read here, so a file written for it now stays valid.
 
 use std::fs;
 use std::io;
 use std::path::Path;
 
 use serde::Deserialize;
+use sikkatu_verify::cad_api::CadApi;
 use sikkatu_verify::{cad_lib, CadTool, CadView};
 
 use crate::call::CallError;
@@ -52,25 +55,31 @@ impl CadMode {
     }
 }
 
-/// The HTTP API of SikkatuCAD (phase 6). The token never leaves this struct: it has no
-/// `Debug` that would print it.
+/// How to reach the HTTP API of SikkatuCAD, as a file of the user says it. The token leaves
+/// this struct for the client of that API only: it has no `Debug` that would print it.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct CadApi {
+pub struct CadLink {
     pub port: u16,
     token: String,
 }
 
-impl CadApi {
-    /// The token, for the client of the API.
-    pub fn token(&self) -> &str {
-        &self.token
+impl CadLink {
+    /// The link in `file`; none when it is no such file, or others can read it.
+    pub fn read(file: &Path) -> Option<CadLink> {
+        private(&fs::metadata(file).ok()?).ok()?;
+        serde_json::from_str(&fs::read_to_string(file).ok()?).ok()
+    }
+
+    /// The client that speaks with SikkatuCAD.
+    pub fn api(&self) -> CadApi {
+        CadApi::new(self.port, &self.token)
     }
 }
 
-impl std::fmt::Debug for CadApi {
+impl std::fmt::Debug for CadLink {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("CadApi")
+        f.debug_struct("CadLink")
             .field("port", &self.port)
             .field("token", &"<hidden>")
             .finish()
@@ -84,10 +93,25 @@ pub struct Tools {
     #[serde(default)]
     pub cad: CadMode,
     pub cadtool: Option<String>,
-    pub cad_api: Option<CadApi>,
+    pub cad_api: Option<CadLink>,
     pub publish_keep: Option<u64>,
     pub suanpan: Option<String>,
     pub xc: Option<String>,
+}
+
+/// Whether only its owner can read a file; else its mode.
+fn private(meta: &fs::Metadata) -> Result<(), u32> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = meta.permissions().mode() & 0o777;
+        if mode & 0o077 != 0 {
+            return Err(mode);
+        }
+    }
+    #[cfg(not(unix))]
+    let _ = meta;
+    Ok(())
 }
 
 /// Why `tools.json` was not taken.
@@ -121,16 +145,7 @@ impl Tools {
             Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Tools::default()),
             Err(e) => return Err(ToolsError::Unreadable(e.kind().to_string())),
         };
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            let mode = meta.permissions().mode() & 0o777;
-            if mode & 0o077 != 0 {
-                return Err(ToolsError::Mode(mode));
-            }
-        }
-        #[cfg(not(unix))]
-        let _ = meta;
+        private(&meta).map_err(ToolsError::Mode)?;
         let text =
             fs::read_to_string(&path).map_err(|e| ToolsError::Unreadable(e.kind().to_string()))?;
         Tools::from_json(&text)
@@ -190,7 +205,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(t.cad, CadMode::Tool);
-        assert_eq!(t.cad_api.as_ref().unwrap().token(), "abc");
+        assert_eq!(t.cad_api.as_ref().unwrap().port, 8765);
         assert!(!format!("{t:?}").contains("abc"));
         assert_eq!(Tools::from_json("{}").unwrap().cad, CadMode::Auto);
         for text in [

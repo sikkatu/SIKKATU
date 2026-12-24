@@ -6,7 +6,8 @@ code writes (the file is byte-for-byte reproducible).
 Licence of `acadrust` `=0.6.9` is MPL-2.0 (compatible with AGPL-3.0, allow-listed in `deny.toml`).
 
 Written with `acadrust` 0.5.5 and checked in SikkatuCAD 1.3.3 (PR 0.3); since PR 3.16 with 0.6.9
-and the core of SikkatuCAD at commit `c02373a`, the version both projects take. The same objects
+and the core of SikkatuCAD at commit `c02373a`, the version both projects take (at its release
+1.5.0, commit `9bd5b9a`, since PR 6.10, with the same results). The same objects
 and layers come back; the file is 12 KB longer (header variables, records of objects) and has no
 object with the handle 0 any more (`ezdxf` refused the old file for it), and the tests pass as before, but for the cells of
 the table (finding 5). The pictures and the check on the tablet below are of the first file.

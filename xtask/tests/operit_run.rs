@@ -19,14 +19,19 @@ use serde_json::{json, Value};
 use sikkatu_model::sha256_hex;
 use xtask::operit::{archive, script};
 
+#[path = "../../sikkatu-verify/tests/common/cad.rs"]
+mod cad;
+
 const AS_PROGRAM: &str = "SIKKATU_TEST_AS_PROGRAM";
+/// The name Android knows SikkatuCAD by.
+const CAD: &str = "com.sikkatu.sikkatucad";
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if std::env::var_os(AS_PROGRAM).is_some() {
         std::process::exit(sikkatu_cli::main_with(&args));
     }
-    let tests: [(&str, fn()); 6] = [
+    let tests: [(&str, fn()); 7] = [
         (
             "the_package_brings_the_program",
             the_package_brings_the_program,
@@ -38,6 +43,10 @@ fn main() {
         ("a_lost_answer_is_found_again", a_lost_answer_is_found_again),
         ("another_program_gives_way", another_program_gives_way),
         ("the_screens_show_and_speak", the_screens_show_and_speak),
+        (
+            "sikkatucad_comes_to_the_screen",
+            sikkatucad_comes_to_the_screen,
+        ),
         (
             "the_file_alone_says_what_it_needs",
             the_file_alone_says_what_it_needs,
@@ -74,6 +83,13 @@ struct Tablet {
     /// What the scripts asked for, in turn.
     asked: Vec<(String, Value)>,
     lost: Lost,
+    /// SikkatuCAD, when it is at work on the tablet; the port it will have when it is opened;
+    /// and what was copied last.
+    cad: Option<cad::Cad>,
+    closed: Option<u16>,
+    copied: Option<String>,
+    /// Another application is on the screen.
+    hidden: bool,
 }
 
 /// The files of a package made after [`unpacked`], with another program.
@@ -134,6 +150,10 @@ impl Tablet {
             files,
             asked: Vec::new(),
             lost: Lost::No,
+            cad: None,
+            closed: None,
+            copied: None,
+            hidden: false,
         }))
     }
 
@@ -181,6 +201,22 @@ impl Tablet {
         match name {
             "env" => Ok(json!(self.env.get(&text(first)))),
             "language" => Ok(json!("ru-RU")),
+            "width" => Ok(json!(840)),
+            "hidden" => Ok(json!(self.hidden)),
+            "clipboard" => Ok(json!(self.copied)),
+            "installed" => {
+                let there = self.cad.is_some() || self.closed.is_some();
+                Ok(json!(there && first == CAD))
+            }
+            "start" => {
+                if let Some(port) = self.closed.take() {
+                    self.cad = Some(cad::Cad::at(port));
+                }
+                if let Some(cad) = self.cad.as_ref().filter(|_| first == CAD) {
+                    cad.state().seen = true;
+                }
+                Ok(json!({}))
+            }
             "file" => match self.files.get(&text(first)) {
                 Some(bytes) => Ok(json!(String::from_utf8_lossy(bytes))),
                 None => Err(format!("no file {first}")),
@@ -560,7 +596,7 @@ fn the_screens_show_and_speak() {
         .unwrap()
         .strip_suffix("&l=ru")
         .unwrap();
-    let ways = json!(["close", "open", "renew", "save", "say", "share"]);
+    let ways = json!(["cad", "close", "open", "paste", "renew", "save", "say", "share"]);
     assert_eq!(v["ways"], ways);
     let headers = json!({"Authorization": format!("Bearer {key}")});
     let asked = json!({"url": format!("{base}/view/house"), "headers": headers});
@@ -635,7 +671,17 @@ fn the_screens_show_and_speak() {
     assert_eq!(hook("<sikkatu project=\"d"), json!({"handled": false}));
     let v = hook("<sikkatu project=\"d &amp; &quot;m&quot;\"></sikkatu>");
     let state = v["composeDsl"]["state"].clone();
-    assert_eq!(state, json!({"project": "d & \"m\""}));
+    assert_eq!(state, json!({"project": "d & \"m\"", "look": ""}));
+    let v = hook("<sikkatu project=\"dom\" look=\"used\"></sikkatu>");
+    let looked = json!({"project": "dom", "look": "used"});
+    assert_eq!(v["composeDsl"]["state"], looked);
+    let v = Engine::new(&tablet).run(&format!(
+        "const s = screen('card.ui.js', {{state: {looked}, card: true}});
+         await s.shown();
+         return s.find('WebView').url;"
+    ));
+    let url = v.as_str().unwrap();
+    assert!(url.ends_with("&p=dom&c=1&h=console&look=used"), "{url}");
     // The rest of the answer comes while the card still looks for the server.
     tablet.borrow().stop();
     let card = Engine::new(&tablet);
@@ -668,6 +714,90 @@ fn the_screens_show_and_speak() {
     ));
     let new = v.as_str().unwrap();
     assert!(new.starts_with(page) && new != url, "{new}");
+}
+
+/// A page that wants SikkatuCAD has it brought to the screen, or is told where to get it, and
+/// gets what the user has copied there; a tool that shows a house waits until it is seen.
+fn sikkatucad_comes_to_the_screen() {
+    let tablet = Tablet::new(unpacked());
+    let engine = Engine::new(&tablet);
+    engine.run(
+        "globalThis.house = screen('house.ui.js');
+         await house.shown();
+         return house.find('WebView').url;",
+    );
+    let started = || {
+        let t = tablet.borrow();
+        let last = t.asked.iter().rfind(|(n, _)| n == "start");
+        last.map(|(_, given)| given.clone()).unwrap()
+    };
+    let v = engine.run("return house.page('cad');");
+    assert_eq!(v["told"], say("no_cad"));
+    assert!(started()[0]
+        .as_str()
+        .unwrap()
+        .contains("github.com/sikkatu/SikkatuCAD"));
+    tablet.borrow_mut().cad = Some(cad::Cad::start());
+    assert_eq!(engine.run("return house.page('cad');"), json!({}));
+    // In a task of its own, beside this one: the tablet is wide.
+    assert_eq!(started(), json!([CAD, 0x1000_1000]));
+
+    assert_eq!(
+        engine.run("return house.page('paste');"),
+        json!({"text": ""})
+    );
+    tablet.borrow_mut().copied = Some(cad::TOKEN.to_string());
+    let v = engine.run("return house.page('paste');");
+    assert_eq!(v["text"], cad::TOKEN);
+
+    // The page links it, as `solid.js` does.
+    let (base, port, home) = {
+        let t = tablet.borrow();
+        let port = t.cad.as_ref().unwrap().port;
+        (t.env["SIKKATU_URL"].clone(), port, t.home("projects/dom"))
+    };
+    let url = engine.run("return house.find('WebView').url;");
+    let key = url.as_str().unwrap().split_once("#k=").unwrap().1;
+    let key = key.split('&').next().unwrap();
+    let headers = json!({"Authorization": format!("Bearer {key}")});
+    let asked = json!({"url": format!("{base}/cad"), "headers": headers});
+    let body = json!({"token": v["text"], "port": port}).to_string();
+    let (status, state) = request("PUT", &asked, Some(("", body.as_bytes()))).unwrap();
+    let state: Value = serde_json::from_slice(&state).unwrap();
+    assert_eq!((status, &state["ok"]), (200, &json!(true)), "{state}");
+
+    std::fs::create_dir_all(&home).unwrap();
+    let model = xtask::workspace_root().join("tests/fixtures/house-a/project.json");
+    std::fs::copy(model, home.join("project.json")).unwrap();
+    tablet.borrow().cad.as_ref().unwrap().state().seen = false;
+    // Nothing is put over what the user looks at while the model works.
+    tablet.borrow_mut().hidden = true;
+    let v = engine.done("out_publish", json!({"project": "dom", "show": "house"}));
+    assert_eq!(v["result"]["shown"], false, "{v}");
+    assert!(!v["result"]["how"].as_str().unwrap().is_empty());
+    tablet.borrow_mut().hidden = false;
+    let v = engine.done("out_publish", json!({"project": "dom", "show": "house"}));
+    assert_eq!(v["result"]["shown"], true, "{v}");
+    assert!(v["result"].get("how").is_none(), "{v}");
+    let shown = |t: &Tablet| t.cad.as_ref().unwrap().state().shown.clone();
+    assert_eq!(
+        shown(&tablet.borrow()).last().unwrap()["file"],
+        "dom/model.ifc"
+    );
+
+    // It was closed: it is opened, and gets the house then.
+    drop(tablet.borrow_mut().cad.take());
+    tablet.borrow_mut().closed = Some(port);
+    // Lists come as texts.
+    let column = json!({"project": "dom", "show": "house", "ids": "[\"col-3\"]"});
+    let v = engine.done("out_publish", column);
+    assert_eq!(
+        (&v["result"]["shown"], &v["result"]["findings"]),
+        (&json!(true), &json!([]))
+    );
+    let shown = shown(&tablet.borrow());
+    assert_eq!(shown.len(), 1);
+    assert!(shown[0]["select"].is_string(), "{shown:?}");
 }
 
 /// The one file has no program with it: it says where it looked for it. The token goes to no

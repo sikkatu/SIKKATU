@@ -3,7 +3,7 @@ name = "sikkatu-ops"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "registry and dispatch, gates, journal, transaction, snapshots, locking, the trace of a session, the skills of an agent, files sent before their call, Call and Reply"
+description = "registry and dispatch, gates, journal, transaction, snapshots, locking, the trace of a session, the skills of an agent, files sent before their call, the exchange with SikkatuCAD, the house for a screen, Call and Reply"
 
 [dependencies]
 sikkatu-geom.workspace = true
@@ -22,6 +22,7 @@ schemars = "1.2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 serde_path_to_error = "0.1"
+libm = "0.2"
 
 [dev-dependencies]
 tempfile = "3"

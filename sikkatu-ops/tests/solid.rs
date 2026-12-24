@@ -1,0 +1,288 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! The house in three dimensions for a screen (PR 6.10), drawn by the core of SikkatuCAD: it is
+//! seen from where the eye is, a storey is looked into, a variant is the house it would be, and
+//! a touch tells what is there. The core is in a build with the feature `cad-lib` only:
+//! `cargo test -p sikkatu-ops --features cad-lib --locked --test solid`.
+#![cfg(feature = "cad-lib")]
+
+use std::collections::BTreeSet;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use serde_json::{json, Value};
+use sikkatu_model::{from_json_str, Mm, Project};
+use sikkatu_ops::exchange::{parcel, Look, PUBLISHED};
+use sikkatu_ops::solid::{Asked, Solids};
+use sikkatu_ops::{dispatch, edits, sha256_hex, Actor, Call, Channel, Env, Store};
+use sikkatu_verify::cad;
+
+fn tests_dir() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests")
+}
+
+fn ok(op: &str, args: Value, project: &Path) -> Value {
+    let mut c = Call::new(op);
+    c.args = args;
+    c.project = Some(project.display().to_string());
+    c.reason = Some("a test".into());
+    c.llm = Some("off".into());
+    let r = dispatch(&c, &Env::new(Actor::User, Channel::Cli));
+    assert!(r.ok, "{}", r.to_json());
+    r.result.unwrap()
+}
+
+fn model(p: &Path) -> Project {
+    from_json_str(&fs::read_to_string(p.join("project.json")).unwrap()).unwrap()
+}
+
+/// house-a as a project of its own.
+fn house_a(p: &Path) {
+    let file = tests_dir().join("fixtures/house-a/project.json");
+    let model: Project = from_json_str(&fs::read_to_string(file).unwrap()).unwrap();
+    Store::create(p, &model).unwrap();
+}
+
+fn asked(look: Look) -> Asked {
+    Asked {
+        variant: None,
+        look,
+        storey: None,
+        ids: Vec::new(),
+        camera: None,
+        size: (320, 240),
+        plain: false,
+    }
+}
+
+/// From the south and from above at the point `at` of the model, metres, which stands in the
+/// middle of the picture.
+fn at(storey: &str, at: [f64; 3]) -> Asked {
+    let eye = [at[0], at[1] - 2.0, at[2] + 14.0];
+    Asked {
+        storey: Some(storey.to_string()),
+        camera: Some(json!({"eye": eye, "target": at, "fov": 30.0})),
+        ..asked(Look::House)
+    }
+}
+
+const MIDDLE: (u32, u32) = (160, 120);
+
+fn files(root: &Path) -> BTreeSet<PathBuf> {
+    let mut out = BTreeSet::new();
+    let mut dirs = vec![root.to_path_buf()];
+    while let Some(dir) = dirs.pop() {
+        for e in fs::read_dir(dir).unwrap().map(Result::unwrap) {
+            match e.path().is_dir() {
+                true => dirs.push(e.path()),
+                false => drop(out.insert(e.path())),
+            }
+        }
+    }
+    out
+}
+
+#[test]
+fn cad_solid_is_seen_from_where_the_eye_is() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path();
+    house_a(p);
+    let before = files(p);
+    let solids = Solids::default();
+    let draw = |a: &Asked| solids.draw(p, a).unwrap();
+    let first = draw(&asked(Look::House));
+    assert!(first.png.starts_with(b"\x89PNG"));
+    assert_eq!(first.said["fit"]["bbox"].as_array().unwrap().len(), 6);
+
+    // From the same place it is the same picture, from another one another.
+    let camera = &first.said["camera"];
+    let of = |fov: f64| Asked {
+        camera: Some(json!({"eye": camera["eye"], "target": camera["target"], "fov": fov})),
+        ..asked(Look::House)
+    };
+    assert!(draw(&of(27.0)).png == first.png);
+    assert!(draw(&of(40.0)).png != first.png);
+    // An element that is meant stands out.
+    let wall = Asked {
+        ids: vec![model(p).arch.walls[0].id.to_string()],
+        ..asked(Look::House)
+    };
+    assert!(draw(&wall).png != first.png);
+
+    // What the house does not have yet is refused as `out.publish` refuses it.
+    let refused = |look| {
+        let e = solids.draw(p, &asked(look)).err().unwrap();
+        assert_eq!(e.data["reason"], "publish-no-look");
+        e.message
+    };
+    assert!(refused(Look::Way).contains("loads.build"));
+    assert_eq!(files(p), before, "whoever looks changes nothing");
+    ok("loads.build", json!({}), p);
+    assert!(draw(&asked(Look::Way)).said["loads"]["sums"].is_array());
+    assert!(refused(Look::Used).contains("solve.run"));
+    ok("solve.run", json!({}), p);
+    let used = draw(&asked(Look::Used));
+    let steps = used.said["legend"].as_array().unwrap();
+    assert!(steps.iter().any(|s| s["count"].as_u64() > Some(0)));
+    // What stays unsaid over the picture is said beside it.
+    assert_eq!(used.said["results"]["notes"], json!([]));
+    let said = sikkatu_ops::screen::house(p).unwrap();
+    assert!(!said["analysis"]["notes"].as_array().unwrap().is_empty());
+}
+
+#[test]
+fn cad_solid_tells_what_is_touched() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path();
+    house_a(p);
+    ok("loads.build", json!({}), p);
+    ok("solve.run", json!({}), p);
+    let m = model(p);
+    let solids = Solids::default();
+    let touched = |a: &Asked, at| solids.touched(p, a, at).unwrap();
+    let metres = |mm: i64| mm as f64 / 1000.0;
+    for level in &m.levels {
+        let floor = metres(level.elevation_mm.0);
+        let mut rooms = 0;
+        for room in m.arch.spaces.iter().filter(|s| s.level == level.id) {
+            // Near a corner of the room, where nothing stands.
+            let (a, c) = (room.contour[0], room.contour[2]);
+            let near = |a: Mm, c: Mm| metres(a.0 + (c.0 - a.0).signum() * 900);
+            let spot = [near(a.0, c.0), near(a.1, c.1), floor];
+            let got = touched(&at(level.id.as_str(), spot), MIDDLE);
+            assert_eq!(got["id"], room.id.as_str(), "{got}");
+            assert_eq!(got["room"], json!(room.name));
+            rooms += 1;
+        }
+        assert!(rooms > 1);
+    }
+    // A column says what it carries, a pile what the analysis found of it.
+    let level = m.levels[0].id.as_str();
+    let floor = metres(m.levels[0].elevation_mm.0);
+    let col = &m.structure.columns[0];
+    let axis = |id| metres(m.grid.iter().find(|g| g.id == id).unwrap().pos_mm.0);
+    let (x, y) = (axis(col.node.x.clone()), axis(col.node.y.clone()));
+    let spot = [x, y, floor + 1.4];
+    let got = touched(&at(level, spot), MIDDLE);
+    assert_eq!(
+        (&got["id"], &got["class"]),
+        (&json!(col.id), &json!("IfcColumn"))
+    );
+    assert!(got["kn"].as_f64() > Some(0.0), "{got}");
+    // Beside the house there is nothing.
+    let far = at(level, [500.0, 500.0, floor]);
+    assert_eq!(touched(&far, MIDDLE), Value::Null);
+
+    // From above it is the roof, whichever of its slopes: it says what roof it is, and stands
+    // out as a whole.
+    let roof = &m.arch.roofs[0];
+    let q = &roof.planes[0].points;
+    let middle =
+        |of: &dyn Fn(usize) -> i64| metres((0..q.len()).map(of).sum::<i64>() / q.len() as i64);
+    let spot = [
+        middle(&|i| q[i].0 .0),
+        middle(&|i| q[i].1 .0),
+        middle(&|i| q[i].2 .0),
+    ];
+    let above = Asked {
+        storey: None,
+        ..at(level, spot)
+    };
+    let got = touched(&above, MIDDLE);
+    assert_eq!(
+        (&got["id"], &got["class"]),
+        (&json!(roof.id), &json!("IfcRoof"))
+    );
+    assert!(got["said"].as_str().is_some_and(|s| !s.is_empty()));
+    let marked = Asked {
+        ids: vec![roof.id.to_string()],
+        ..above.clone()
+    };
+    assert!(solids.draw(p, &marked).unwrap().png != solids.draw(p, &above).unwrap().png);
+}
+
+#[test]
+fn cad_solid_of_a_variant_is_the_house_it_would_be() {
+    let d = tempfile::tempdir().unwrap();
+    let p = &d.path().join("b01");
+    ok("project.new", json!({"title": "b01"}), p);
+    let text = fs::read_to_string(tests_dir().join("briefs/b01.txt")).unwrap();
+    ok("brief.parse", json!({"text": text.trim()}), p);
+    let s = ok("brief.summary", json!({}), p);
+    let yes = json!({"summary_hash": s["summary_hash"], "owner_reply": "yes"});
+    ok("brief.confirm", yes, p);
+    let g = ok("plan.generate", json!({"variants": 2}), p);
+    let run = g["run"].as_str().unwrap().to_string();
+
+    let solids = Solids::default();
+    let e = solids.draw(p, &asked(Look::House)).err().unwrap();
+    assert_eq!(e.data["reason"], "publish-no-look", "there is no house yet");
+    let of = |id: &str| Asked {
+        variant: Some((run.clone(), id.to_string())),
+        ..asked(Look::House)
+    };
+    let (one, two) = (of("c1"), of("c2"));
+    let (first, second) = (solids.draw(p, &one).unwrap(), solids.draw(p, &two).unwrap());
+    assert!(first.png != second.png);
+    assert!(solids.draw(p, &of("c9")).is_err());
+    assert!(model(p).arch.walls.is_empty(), "nobody has taken it");
+    // The storeys of a variant go by its own numbers.
+    let candidate = &g["candidates"][0];
+    let told = sikkatu_ops::screen::house(p).unwrap();
+    let storeys = told["variants"]["of"][0]["storeys"].clone();
+    assert_eq!(told["variants"]["of"][0]["id"], candidate["id"]);
+    for storey in storeys.as_array().unwrap() {
+        let into = Asked {
+            storey: Some(storey["id"].as_str().unwrap().to_string()),
+            ..of("c1")
+        };
+        assert!(solids.draw(p, &into).unwrap().png != first.png, "{storey}");
+    }
+
+    ok("plan.apply", json!({"run": run, "candidate": "c1"}), p);
+    let house = solids.draw(p, &asked(Look::House)).unwrap();
+    assert!(house.png == first.png, "it is the house that was looked at");
+}
+
+/// The user moves a wall in SikkatuCAD to its left: the call that repeats it takes the wall the
+/// same way. The core says itself which way that is.
+#[test]
+fn cad_walls_go_the_same_way_here_and_there() {
+    let d = tempfile::tempdir().unwrap();
+    let p = &d.path().join("house");
+    house_a(p);
+    let model = model(p);
+    let sent = parcel("out.publish", &model, p).unwrap();
+    let ifc = sent.file("model.ifc").unwrap();
+    let file = d.path().join("model.ifc");
+    fs::write(&file, ifc).unwrap();
+    // It went to SikkatuCAD once.
+    let hash = sha256_hex(ifc);
+    let copy = p.join("runs").join(PUBLISHED).join(&hash.as_str()[..12]);
+    fs::create_dir_all(&copy).unwrap();
+    let manifest = json!({"model_hash": sent.model_hash});
+    fs::write(copy.join("manifest.json"), manifest.to_string()).unwrap();
+    fs::create_dir_all(p.join("edited")).unwrap();
+    let mut ways = BTreeSet::new();
+    for w in model
+        .arch
+        .walls
+        .iter()
+        .filter(|w| w.level.as_str() == "lvl-1")
+    {
+        let guid = sikkatu_ifc::guid(model.meta.uuid.as_str(), &[w.id.as_str()]);
+        let step = json!({"action": "move_normal", "target": guid, "params": {"by": 0.5}});
+        let mut request = step.clone();
+        request["op"] = "edit".into();
+        request["dry_run"] = true.into();
+        request["validate"] = false.into();
+        let said = cad::ask(&file, request).unwrap();
+        let normal = |i: usize| said["normal"][i].as_f64().unwrap();
+        let mm = ((normal(0) + normal(1)) * 500.0) as i64;
+        let passport = json!({"source": {"sha256": hash}, "journal": [step]});
+        fs::write(p.join("edited/model.json"), passport.to_string()).unwrap();
+        let repeat = edits::changes(p, &model).repeat;
+        assert_eq!(repeat[0]["args"], json!({"id": w.id, "offset_mm": mm}));
+        ways.insert((normal(0) as i64, normal(1) as i64));
+    }
+    assert_eq!(ways.len(), 4, "walls run every way");
+}

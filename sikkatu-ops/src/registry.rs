@@ -125,6 +125,9 @@ pub struct OpCtx<'a> {
     /// suanPan of this machine, for a second calculation (PR 4.5); a project may name its own
     /// ([`crate::second::program`]).
     pub suanpan: Option<&'a Path>,
+    /// Where the link to SikkatuCAD of this machine stands (PR 6.10); a project may have its own
+    /// ([`crate::exchange::cad_of`]).
+    pub cad: Option<&'a Path>,
 }
 
 impl OpCtx<'_> {

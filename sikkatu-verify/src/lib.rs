@@ -7,10 +7,12 @@
 //! answer of `verify.all` ([`VerifyReport`]); [`gates`] says which findings keep an
 //! operation from starting; [`RulePack`] holds the thresholds of norms as data, each with
 //! its source; [`cad`] asks the core of SikkatuCAD about the IFC file of a release
-//! ([`CadView`]: `cadtool`, the core in the process, or a record).
+//! ([`CadView`]: `cadtool`, the core in the process, or a record), and [`cad_api`] speaks with
+//! the application itself.
 
 pub mod brief;
 pub mod cad;
+pub mod cad_api;
 pub mod check;
 pub mod design;
 pub mod export;

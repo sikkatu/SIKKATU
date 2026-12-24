@@ -285,6 +285,75 @@ function result(reply, note) {
 /** What the package says of a call that is still at work. */
 const running = (now) => result({ ok: true, ...now }, say('running', { job: now.job }));
 
+// ---------------------------------------------------------------- SikkatuCAD
+
+/** SikkatuCAD, which shows the house from all sides, and where it is to be had. */
+const CAD = 'com.sikkatu.sikkatucad';
+const CAD_FROM = 'https://github.com/sikkatu/SikkatuCAD/releases/latest';
+
+/** What begins another application: by itself, and beside this one where there is room. */
+const NEW_TASK = 0x10000000;
+const BESIDE = 0x1000;
+/** A screen so wide, dp, is a tablet. */
+const WIDE = 600;
+
+/**
+ * Brings SikkatuCAD to the screen as the user left it. Where it is not installed the page opens
+ * on which one gets it, and `told` says so. Nothing is begun, and it throws, while Operit itself
+ * is out of sight.
+ */
+function cad() {
+  const from = Java.getActivity();
+  const intent = from.getPackageManager().getLaunchIntentForPackage(CAD);
+  if (intent) {
+    const system = Java.type('android.content.res.Resources').getSystem();
+    const wide = Number(system.getConfiguration().smallestScreenWidthDp) >= WIDE;
+    intent.addFlags(wide ? NEW_TASK + BESIDE : NEW_TASK);
+    from.startActivity(intent);
+    return {};
+  }
+  const page = Java.type('android.net.Uri').parse(CAD_FROM);
+  const look = Java.type('android.content.Intent').newInstance('android.intent.action.VIEW', page);
+  look.addFlags(NEW_TASK);
+  from.startActivity(look);
+  return { told: say('no_cad') };
+}
+
+/** What the user has copied last, when it is a text. */
+function copied() {
+  const from = Java.getActivity();
+  const clip = from.getSystemService('clipboard').getPrimaryClip();
+  if (!clip || Number(clip.getItemCount()) < 1) return '';
+  const text = clip.getItemAt(0).coerceToText(from);
+  return typeof text === 'string' ? text : String((text && text.toString()) || '');
+}
+
+/**
+ * The reply of `out_publish` once SikkatuCAD is on the screen: it opens nothing while it is out
+ * of sight, and answers nothing while it is closed, so it is brought there and asked again.
+ */
+async function inSight(args, reply) {
+  if (!args.show || !reply.ok) return reply;
+  const { how: waits, ...before } = reply.result;
+  const closed = (before.findings || []).some(({ data }) => data && data.reason === 'away');
+  if (!waits && !closed) return reply;
+  const { show, ids, storey, answers } = args;
+  const asked = { show, ids, storey, answers: closed ? answers : undefined };
+  try {
+    const { told } = cad();
+    if (told) return { ...reply, result: { ...reply.result, how: told } };
+    const path = `/cad/show/${encodeURIComponent(args.project)}?wait=15`;
+    const more = { body: JSON.stringify(asked), wait: 15 };
+    const now = read(await ask('POST', path, more, true));
+    return { ...reply, result: { ...before, ...now } };
+  } catch (_) {
+    // The house is there and waits in the Inbox of SikkatuCAD, as the reply says.
+    return reply;
+  }
+}
+
+// ---------------------------------------------------------------- the tools
+
 /** Makes the call of `tool`. */
 async function call(tool, given) {
   const { reads, shows } = MADE.tools[tool];
@@ -299,8 +368,11 @@ async function call(tool, given) {
     if (now.state === 'running') return running(now);
     reply = now.reply || now;
   }
+  if (tool === 'out_publish') reply = await inSight(args, reply);
   const project = String(args.project || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;');
-  const tag = `<sikkatu project="${project}"></sikkatu>`;
+  // What an analysis has found is best seen in the house itself.
+  const look = typeof shows === 'string' ? ` look="${shows}"` : '';
+  const tag = `<sikkatu project="${project}"${look}></sikkatu>`;
   return result(reply, MADE.cards && shows ? say('show', { tag }) : '');
 }
 
@@ -393,4 +465,4 @@ function forget() {
   server = null;
 }
 
-module.exports = { run, keep, say, lang, address, pageKey, forget, why };
+module.exports = { run, keep, say, lang, address, pageKey, forget, cad, copied, why };

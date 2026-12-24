@@ -165,6 +165,9 @@ fn asked_what_to_change(session: &Session) -> bool {
 
 /// Operations that are not tools of the dialogue: the dialogue reads them itself.
 const NOT_TOOLS: [&str; 1] = ["project.status"];
+/// The exchange with SikkatuCAD (PR 6.10) is none of its tools either: a release goes there
+/// without the model, which hears nothing of these operations before.
+const EXCHANGE: [&str; 2] = ["out.publish", "edits.fetch"];
 
 /// What the dialogue shows word for word after the words of the model.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -257,6 +260,8 @@ pub struct ChatSetup<'a> {
     pub terminal: Option<&'a dyn Terminal>,
     /// suanPan of this machine for the second calculation of a house (PR 4.5).
     pub suanpan: Option<PathBuf>,
+    /// The file with the link of this machine to SikkatuCAD (PR 6.10).
+    pub cad: Option<PathBuf>,
 }
 
 /// A failure of the model the dialogue goes on after: no answer, an answer that stayed
@@ -410,7 +415,7 @@ pub fn tools_text(status: &Value) -> String {
     let mut lines = Vec::new();
     for name in status["gates"]["open"].as_array().into_iter().flatten() {
         let Some(name) = name.as_str() else { continue };
-        if NOT_TOOLS.contains(&name) {
+        if NOT_TOOLS.contains(&name) || EXCHANGE.contains(&name) {
             continue;
         }
         let Some(op) = reg.get(name) else { continue };
@@ -431,6 +436,15 @@ pub fn tools_text(status: &Value) -> String {
         ));
     }
     lines.join("\n")
+}
+
+/// What `project.status` says, for the model of the dialogue: open to it is what it can call.
+fn status_told(status: &Value) -> Value {
+    let mut told = status.clone();
+    if let Some(open) = told["gates"]["open"].as_array_mut() {
+        open.retain(|name| !name.as_str().is_some_and(|n| EXCHANGE.contains(&n)));
+    }
+    told
 }
 
 /// A block of data of the program's own reading: its strings cleaned, no angle brackets,
@@ -571,7 +585,8 @@ impl<'a> Chat<'a> {
         e.clock = self.setup.clock;
         e.uuid = self.setup.uuid;
         e.trace = Some(self.setup.session.clone());
-        e.suanpan = self.setup.suanpan.clone();
+        e.suanpan.clone_from(&self.setup.suanpan);
+        e.cad.clone_from(&self.setup.cad);
         e.terminal = match actor {
             Actor::Agent => self.setup.terminal,
             Actor::User | Actor::External => None,
@@ -585,6 +600,17 @@ impl<'a> Chat<'a> {
         c.project = Some(self.setup.root.display().to_string());
         c.reason = reason;
         c
+    }
+
+    /// Whether the user has linked SikkatuCAD.
+    fn has_cad(&self) -> bool {
+        sikkatu_ops::exchange::is_linked(&self.setup.root, self.setup.cad.as_deref())
+    }
+
+    /// Does `op` as the agent, for the reason that is the text `why`.
+    fn act(&self, op: &str, why: &str) -> Reply {
+        let call = self.call(op, json!({}), Some(text(why, &[])));
+        dispatch(&call, &self.env(Actor::Agent))
     }
 
     /// A read the dialogue makes for itself.
@@ -1000,7 +1026,7 @@ impl<'a> Chat<'a> {
             plan_issues: None,
         };
         let mut context = vec![
-            block("project.status", "", &status, flags),
+            block("project.status", "", &status_told(&status), flags),
             block("brief.summary", "", &summary["text"], flags),
             // What in the brief the user did not say: the rest is their words (PR 3.12).
             block("brief.sources", "", &summary["not_said"], flags),
@@ -1115,6 +1141,12 @@ impl<'a> Chat<'a> {
                 lines.push(call_line(&r));
                 notes.push(note(&r));
                 results.push(result_value(&r));
+                if r.ok && c.op == "export.all" && self.has_cad() {
+                    let r = self.act("out.publish", "publish_reason");
+                    lines.push(call_line(&r));
+                    notes.push(note(&r));
+                    results.push(result_value(&r));
+                }
                 if c.op == "brief.confirm"
                     && r.error.as_ref().map(|e| e.code.as_str()) == Some("summary-stale")
                 {
@@ -1363,6 +1395,7 @@ pub fn run_dialogue(
         uuid,
         terminal: None,
         suanpan: None,
+        cad: None,
     };
     let mut chat = Chat::open(setup, client)?;
     let mut turns = Vec::new();
@@ -1412,6 +1445,10 @@ pub fn model_code(e: &LlmError) -> CallCode {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "../../sikkatu-verify/tests/common/cad.rs"]
+mod cad;
 
 #[cfg(test)]
 pub(crate) mod tests {
@@ -1517,6 +1554,7 @@ pub(crate) mod tests {
             uuid,
             terminal,
             suanpan: None,
+            cad: None,
         };
         (Chat::open(setup, client).unwrap(), script)
     }
@@ -2232,6 +2270,38 @@ pub(crate) mod tests {
             .find(|l| l.starts_with("- brief.parse "))
             .unwrap();
         assert!(parse.ends_with(" Args: {text: string}"), "{parse}");
+    }
+
+    /// PR 6.10: once the user has linked SikkatuCAD, a release goes there without a word of the
+    /// model, which is told of it. Without the link nobody says anything of it.
+    #[test]
+    fn a_release_goes_to_sikkatucad_by_itself() {
+        use super::cad::{Cad, TOKEN};
+        let d = tempfile::tempdir().unwrap();
+        let root = d.path().join("house");
+        let model = std::fs::read_to_string(repo("tests/fixtures/house-a/project.json")).unwrap();
+        let model = sikkatu_model::from_json_str(&model).unwrap();
+        sikkatu_ops::Store::create(&root, &model).unwrap();
+        let export = json!({"say": "", "calls": [{"op": "export.all", "args": "{}"}]});
+        let said = step(json!({"say": "Here they are."}));
+        let answers = vec![step(export.clone()), said.clone(), step(export), said];
+        let (mut chat, _) = scripted_chat(&root, answers);
+        let sent = |lines: &[String]| lines.iter().any(|l| l.contains("out.publish"));
+        let words = "A two-storey house of 160 m2 with three bedrooms.";
+        let lines = chat.turn(words).unwrap();
+        assert!(lines.iter().any(|l| l.contains("export.all")) && !sent(&lines));
+
+        let cad = Cad::start();
+        let link = d.path().join("cad.json");
+        sikkatu_ops::exchange::write_link(&link, cad.port, TOKEN).unwrap();
+        chat.setup.cad = Some(link);
+        let lines = chat.turn(words).unwrap();
+        assert!(sent(&lines), "{lines:?}");
+        assert_eq!(cad.json("house/folder.json")["draft"], false);
+        let lines = sikkatu_ops::Journal::new(&root).lines().unwrap();
+        let line = lines.iter().rfind(|l| l.op == "out.publish").unwrap();
+        assert_eq!((line.actor, line.result.as_str()), (Actor::Agent, "ok"));
+        assert!(line.reason.as_ref().is_some_and(|r| !r.is_empty()));
     }
 
     /// No house came out of the brief: the next words choose what to change, so they are read

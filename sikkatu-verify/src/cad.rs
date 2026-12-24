@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! The second channel of the release check: the core of SikkatuCAD meshes the IFC file,
-//! product by product, the way the app on the tablet will draw it.
+//! product by product, the way the app on the tablet will draw it. A build that carries the
+//! core draws pictures of the model with it as well ([`draw`], PR 6.10).
 //!
 //! [`CadView`] is all Sikkatu takes from SikkatuCAD for a check: `mesh_report` on a file.
 //! Three ways reach the core:
@@ -11,7 +12,7 @@
 //!   environment, the whole process group stopped);
 //! * `CadLib` (cargo feature `cad-lib`) calls `cadbridge::api_global::call` in this
 //!   process and reads `{"ok":…,"data":…}`, then closes every session; the calls go one at
-//!   a time, because two of them at once can lose a session in SikkatuCAD 1.3.3;
+//!   a time: a session that one of them closes may be the one another works with;
 //! * [`CadRecorded`] answers with a recorded reply (`tests/cad/<name>.json`), for tests
 //!   and CI without SikkatuCAD.
 //!
@@ -119,6 +120,26 @@ pub struct CadLib;
 #[cfg(feature = "cad-lib")]
 static CAD_LIB: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
+/// `data` of the reply of the core to `request` on the model `file`.
+#[cfg(feature = "cad-lib")]
+fn asked(file: &Path, mut request: Value) -> Result<Value, String> {
+    let path = std::path::absolute(file).map_err(|e| format!("cad-lib: {e}"))?;
+    request["path"] = json!(path.to_string_lossy());
+    let (_, body) = cadbridge::api_global::call(&request.to_string(), true);
+    let mut v: Value =
+        serde_json::from_str(&body).map_err(|e| format!("cad-lib: reply is not JSON: {e}"))?;
+    if v["ok"] == Value::Bool(true) {
+        Ok(v["data"].take())
+    } else {
+        let e = &v["error"];
+        Err(format!(
+            "cad-lib: {}: {}",
+            e["code"].as_str().unwrap_or("?"),
+            e["msg"].as_str().unwrap_or("?")
+        ))
+    }
+}
+
 #[cfg(feature = "cad-lib")]
 impl CadView for CadLib {
     fn kind(&self) -> &'static str {
@@ -126,25 +147,82 @@ impl CadView for CadLib {
     }
 
     fn mesh_report(&self, file: &Path) -> Result<Value, String> {
-        let path = std::path::absolute(file).map_err(|e| format!("cad-lib: {e}"))?;
-        let mut req: Value = serde_json::from_str(MESH_REQUEST).expect("the request is JSON");
-        req["path"] = json!(path.to_string_lossy());
+        let request: Value = serde_json::from_str(MESH_REQUEST).expect("the request is JSON");
         let _one = CAD_LIB.lock().unwrap_or_else(|e| e.into_inner());
-        let (_, body) = cadbridge::api_global::call(&req.to_string(), true);
-        let _ = cadbridge::api_global::call(r#"{"op":"close_all"}"#, true);
-        let v: Value =
-            serde_json::from_str(&body).map_err(|e| format!("cad-lib: reply is not JSON: {e}"))?;
-        if v["ok"] == Value::Bool(true) {
-            Ok(v["data"].clone())
-        } else {
-            let e = &v["error"];
-            Err(format!(
-                "cad-lib: {}: {}",
-                e["code"].as_str().unwrap_or("?"),
-                e["msg"].as_str().unwrap_or("?")
-            ))
-        }
+        let reply = asked(file, request);
+        close_all();
+        reply
     }
+}
+
+/// Every model the core has open takes memory.
+#[cfg(feature = "cad-lib")]
+fn close_all() {
+    let _ = cadbridge::api_global::call(r#"{"op":"close_all"}"#, true);
+}
+
+/// A picture by the core of SikkatuCAD.
+pub struct Drawn {
+    pub png: Vec<u8>,
+    /// What the core says of it: the camera, the legend, the elements.
+    pub said: Value,
+}
+
+/// Has the core in this process draw the model `file` as `request` says, the operation `view`
+/// of `docs/API.md` of SikkatuCAD. It keeps the model open: the next picture of the same file
+/// takes a fraction of the time. A build without the core has none (`cad-lib`).
+#[cfg(feature = "cad-lib")]
+pub fn draw(file: &Path, mut request: Value) -> Result<Drawn, String> {
+    request["op"] = "view".into();
+    request["want"] = json!(["png"]);
+    let path = std::path::absolute(file).map_err(|e| format!("cad-lib: {e}"))?;
+    request["path"] = json!(path.to_string_lossy());
+    let _one = CAD_LIB.lock().unwrap_or_else(|e| e.into_inner());
+    // `[length, little endian][bytes]` for each part: the reply, then the picture.
+    let mut left = cadbridge::api_global::call_bytes(&request.to_string(), true);
+    let mut part = || -> Option<Vec<u8>> {
+        let n = u32::from_le_bytes(left.get(..4)?.try_into().ok()?) as usize;
+        let one = left.get(4..4 + n)?.to_vec();
+        left.drain(..4 + n);
+        Some(one)
+    };
+    match (part(), part()) {
+        (Some(said), Some(png)) => Ok(Drawn {
+            png,
+            said: serde_json::from_slice(&said).unwrap_or_default(),
+        }),
+        // Why there is no picture is what the core answers in words to the same request.
+        _ => Err(asked(file, request)
+            .err()
+            .unwrap_or_else(|| "cad-lib: no picture".to_string())),
+    }
+}
+
+/// What the core in this process answers to `request` on the model `file` ([`draw`]).
+#[cfg(feature = "cad-lib")]
+pub fn ask(file: &Path, request: Value) -> Result<Value, String> {
+    let _one = CAD_LIB.lock().unwrap_or_else(|e| e.into_inner());
+    asked(file, request)
+}
+
+/// Lets go of the models that the core in this process keeps open ([`draw`]): their files are
+/// gone.
+pub fn let_go() {
+    #[cfg(feature = "cad-lib")]
+    {
+        let _one = CAD_LIB.lock().unwrap_or_else(|e| e.into_inner());
+        close_all();
+    }
+}
+
+#[cfg(not(feature = "cad-lib"))]
+pub fn draw(_: &Path, _: Value) -> Result<Drawn, String> {
+    Err("this build has no cad-lib".to_string())
+}
+
+#[cfg(not(feature = "cad-lib"))]
+pub fn ask(_: &Path, _: Value) -> Result<Value, String> {
+    Err("this build has no cad-lib".to_string())
 }
 
 /// Whether this build carries the core of SikkatuCAD (cargo feature `cad-lib`).

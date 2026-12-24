@@ -2,13 +2,14 @@
 //! With the cargo feature `cad-lib` the core of SikkatuCAD (crate `cadbridge`, built
 //! without JNI) is linked into this process and answers through its library entry
 //! `cadbridge::api_global::call`, the entry of `CadLib`, the core of SikkatuCAD for the
-//! check `mesh`. `health` and `guide` need no file; `mesh_report` runs on the IFC files of
-//! the samples, written by the test into a temporary directory.
+//! check `mesh`. `health` and `guide` need no file; `mesh_report` and the pictures (PR 6.10)
+//! are made of the IFC files of the samples, written by the test into a temporary directory.
 #![cfg(feature = "cad-lib")]
 
 use std::sync::Mutex;
 
-use serde_json::Value;
+use serde_json::{json, Value};
+use sikkatu_verify::cad::{ask, draw};
 
 /// One test at a time: `health` counts the open sessions of the core, which the test of
 /// `mesh_report` opens and closes.
@@ -151,4 +152,36 @@ fn cad_lib_slopes_meet() {
         }
         near("max", 2, ends(2).1 + up / 1000.0);
     }
+}
+
+/// The core draws a house and says from where, keeps the file open for the next picture, and
+/// tells what is at a pixel; a request it does not take is refused in its words.
+#[test]
+fn cad_lib_draws_a_house() {
+    let _one = one();
+    let tests = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests");
+    let text = std::fs::read_to_string(tests.join("fixtures/house-a/project.json")).unwrap();
+    let model = sikkatu_model::from_json_str(&text).unwrap();
+    let d = tempfile::tempdir().unwrap();
+    let file = d.path().join("house-a.ifc");
+    let ifc = sikkatu_ifc::export(&model, &Default::default()).unwrap();
+    std::fs::write(&file, ifc).unwrap();
+
+    let request = json!({"size": [200, 150], "camera": {"azimuth": 35, "elevation": 24}});
+    let drawn = draw(&file, request.clone()).unwrap();
+    assert!(drawn.png.starts_with(b"\x89PNG"));
+    let side = |at: usize| u32::from_be_bytes(drawn.png[at..at + 4].try_into().unwrap());
+    assert_eq!((side(16), side(20)), (200, 150));
+    assert_eq!(drawn.said["camera"]["eye"].as_array().unwrap().len(), 3);
+    assert_eq!(draw(&file, request.clone()).unwrap().png, drawn.png);
+
+    let mut at = request;
+    at["op"] = "pick".into();
+    at["at"] = json!([100, 75]);
+    let known = sikkatu_ifc::planned(&model);
+    let hit = ask(&file, at).unwrap()["hit"]["guid"].take();
+    assert!(known.iter().any(|p| hit == p.guid.as_str()), "{hit}");
+    let e = draw(&file, json!({"size": "large"})).err().unwrap();
+    assert!(e.starts_with("cad-lib: bad_args"), "{e}");
+    let _ = cadbridge::api_global::call(r#"{"op":"close_all"}"#, true);
 }

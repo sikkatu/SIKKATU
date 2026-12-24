@@ -18,13 +18,15 @@
 //! | `GET /skills`, `GET /skills/NAME` | the rules an agent works by |
 //! | `POST /mcp` | the same operations by the Model Context Protocol ([`crate::mcp`], PR 6.8) |
 //! | `GET /view` and under it | the page that shows the house ([`view`], PR 6.9) |
+//! | `/cad`, `POST /cad/show/PROJECT` | the link to SikkatuCAD of this device ([`crate::cad`], PR 6.10) |
 //! | `POST /stop` | ends the server, unless a call is at work (PR 6.9) |
 //!
 //! Who may call. The server listens at `127.0.0.1` or `::1` and nowhere else. A request has
 //! the token of the server ([`crate::token`]). A page of a browser may reach this device too,
 //! so a request with the `Origin` of another place, or for another `Host`, is refused before
 //! anything else, and no answer lets a page read it (there are no headers of CORS). Whoever
-//! calls is the agent. The page of the server itself has a key that only shows.
+//! calls is the agent. The page of the server itself has a key that only shows, and links
+//! SikkatuCAD.
 //!
 //! Long calls. A call runs by itself ([`crate::jobs`]; the changes one after another, the
 //! reads beside them), and the connection only waits for it: `?wait=SECONDS` (at most
@@ -63,7 +65,7 @@ use crate::mcp::tools::{self, Tool};
 use crate::mcp::{Client, Headers, Mcp};
 use crate::token::Token;
 use crate::wire::{unescape, word, Answer, Conn, Head};
-use crate::{multipart, view};
+use crate::{cad, multipart, view};
 
 /// Where the server listens when it is not told.
 pub const ADDRESS: &str = "127.0.0.1:8790";
@@ -193,6 +195,13 @@ impl Server {
 
     /// Serves until the program ends.
     pub fn run(self) -> ! {
+        if self.shared.calls.settings.cad.is_some() {
+            let calls = Arc::clone(&self.shared.calls);
+            // Without it nothing is sent but what is asked for.
+            let _ = thread::Builder::new()
+                .name("cad".into())
+                .spawn(move || cad::keep(&calls));
+        }
         loop {
             // The place first: a connection there is none for stays with the system.
             let slot = Slot::take(&self.shared);
@@ -364,6 +373,45 @@ fn route(s: &Arc<Shared>, conn: &mut Conn, head: &Head, note: &mut Note) -> Resu
             note.project = (*project).to_string();
             view::picture(&s.calls, project, rest)?.ok_or_else(|| no_path(path))
         }
+        ["view", what @ ("solid" | "touch"), project] => {
+            note.project = (*project).to_string();
+            let asked =
+                view::asked(|name| query.take(name)).map_err(|given| query.wrong(&given))?;
+            let at = query.take("at").and_then(|t| view::numbers::<2>(&t));
+            query.end()?;
+            match (*what, at) {
+                ("touch", Some([x, y])) => view::touch(&s.calls, project, &asked, (x, y)),
+                _ => view::solid(&s.calls, project, &asked),
+            }
+        }
+        ["cad"] => {
+            only("GET, PUT, DELETE")?;
+            query.end()?;
+            match method {
+                "PUT" => cad::link(&s.calls, &body_of(s, conn, head, CALL_MAX)?),
+                "DELETE" => cad::unlink(&s.calls),
+                _ => Ok(cad::state(&s.calls)),
+            }
+        }
+        ["cad", "show", project] => {
+            only("POST")?;
+            let wait = query.wait()?.unwrap_or(Duration::ZERO);
+            query.end()?;
+            note.project = (*project).to_string();
+            let root = view::root_of(&s.calls, project)?;
+            let body = call_of(s, conn, head)?;
+            let given = if body.is_empty() { b"{}" } else { &body[..] };
+            let given = serde_json::from_slice(given)
+                .map_err(|_| Answer::refuse(400, "call-not-json", &[]))?;
+            // They are the arguments of the tool, and read as leniently.
+            let tool = s.tools.get("out_publish").ok_or_else(|| no_path(path))?;
+            cad::show(
+                &s.calls,
+                &root,
+                tool.call(given)?.args,
+                Instant::now() + wait,
+            )
+        }
         ["stop"] => {
             only("POST")?;
             query.end()?;
@@ -372,6 +420,7 @@ fn route(s: &Arc<Shared>, conn: &mut Conn, head: &Head, note: &mut Note) -> Resu
                 return Err(Answer::refuse(409, "serve-busy", &params));
             }
             note.last = true;
+            s.calls.solids.clear();
             Ok(Answer::json(200, json!({"ok": true}).to_string()))
         }
         ["mcp"] => {

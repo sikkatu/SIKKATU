@@ -409,8 +409,8 @@
       "hint": "Envía un IFC guardado a partir de una entrega de este proyecto."
     },
     "cad-api-unreachable": {
-      "message": "No hay conexión con SikkatuCAD: {detail}.",
-      "hint": "Inicia SikkatuCAD y revisa su servicio."
+      "message": "El intercambio con SikkatuCAD falló: {detail}.",
+      "hint": "Abre SikkatuCAD y vuelve a intentarlo. La casa en Sikkatu sigue igual."
     },
     "claim-no-ref": {
       "message": "Una afirmación del informe no remite ni al modelo ni al análisis: {detail}.",
@@ -876,7 +876,10 @@
     "token-mode": "el archivo del token {file} lo pueden leer otros además de ti (modo {mode}): guárdalo en la carpeta personal de Linux y ejecuta chmod 600 {file}",
     "token-short": "el token en {file} debe ser una sola línea de al menos {n} caracteres, sin espacios",
     "token-exists": "el archivo {file} ya existe; si quieres un token nuevo, bórralo tú primero",
-    "cannot-write": "no se puede escribir en {path} ({detail})"
+    "cannot-write": "no se puede escribir en {path} ({detail})",
+    "cad-link": "no se puede leer el archivo de la conexión {file}: tiene el puerto y el token de SikkatuCAD, y solo tú puedes leerlo (chmod 600)",
+    "publish-no-look": "todavía no se puede mostrar: {why}",
+    "publish-name": "dos archivos de la entrega se llaman {file}, y en SikkatuCAD están en una misma carpeta"
   },
   "ops": {
     "ops.catalog": "La lista de operaciones: nombre, descripción, efecto, uso del modelo, acceso del agente, fase y el esquema de los argumentos.",
@@ -925,7 +928,9 @@
     "geology.read": "Lee el PDF de un estudio de mecánica de suelos de inputs/ (file o blob) con el modelo de lenguaje dos veces: las páginas en otro orden y la solicitud redactada de otra forma, un escaneo como imagen (clase vision). Escribe el borrador de la captura en inputs/geology.draft.json (formato sikkatu-geology/3) y responde con él y la lista de discrepancias: lecturas que difieren, errores en la aritmética y el texto del estudio, valores tomados por una regla. El modelo del proyecto no cambia; geology.import toma el borrador después de las respuestas del usuario.",
     "geology.import": "Pasa un archivo de sondeos (formato sikkatu-geology/3 o /2: registros, laboratorio, estratos y unidades geotécnicas, sondeo de penetración estática, tablas y parámetros de pilotes, presión admisible, las recomendaciones del estudio) al bloque geology; la ubicación de los sondeos es x_mm y y_mm, UTM desde el punto del terreno, o alrededor de un sondeo de place. Los errores (geology-*) no escriben nada; un borrador aceptado inputs/geology.draft.json se borra (sus bytes quedan como blob de la línea de la bitácora).",
     "verify.all": "Todas las revisiones o un área (scope): cuáles pasaron, cuáles se omitieron y por qué, los hallazgos, lo que no se revisó; exit 1 si hay un error.",
-    "export.all": "La entrega en out/: el IFC del modelo (only=ifc); cuando ya están las cargas, model.loads.json: las cargas y su camino hasta los pilotes; cuando la casa ya está calculada, model.results.json: las flechas, las fuerzas y lo que lleva cada pilote. SikkatuCAD los dibuja. left_out en la respuesta dice qué archivo no salió y por qué: si el cálculo está desactualizado, primero solve.run. No inicia mientras el modelo tenga errores; el archivo se lee de vuelta y se compara con el modelo, el núcleo de SikkatuCAD (cadtool o cad-lib, inputs/local/tools.json) construye cada elemento; la respuesta es manifest.json."
+    "export.all": "La entrega en out/: el IFC del modelo (only=ifc); cuando ya están las cargas, model.loads.json: las cargas y su camino hasta los pilotes; cuando la casa ya está calculada, model.results.json: las flechas, las fuerzas y lo que lleva cada pilote. SikkatuCAD los dibuja. left_out en la respuesta dice qué archivo no salió y por qué: si el cálculo está desactualizado, primero solve.run. No inicia mientras el modelo tenga errores; el archivo se lee de vuelta y se compara con el modelo, el núcleo de SikkatuCAD (cadtool o cad-lib, inputs/local/tools.json) construye cada elemento; la respuesta es manifest.json.",
+    "out.publish": "Envía la casa a SikkatuCAD, la app de este dispositivo donde se ve por todos lados: los archivos de la entrega mientras sean de esta casa, si no un borrador; y la lámina de variantes. show es lo que se muestra de inmediato: house la casa, loads qué hay en cada lugar, way el camino del peso hasta los pilotes, columns y piles cuánto cargan, used cuánta resistencia se usa, sag las flechas, moments y slabs los momentos de trabes y losas, variants la lámina. ids: qué señalar (ids del modelo); storey: el nivel para loads, moments y slabs. answers: lo que se hizo sobre las notas del usuario de edits.fetch; queda bajo la nota y la nota se cierra. shown: false: SikkatuCAD no está en pantalla y la casa espera en su Bandeja de entrada. Después de export.all llámala tú. skipped: no-cad-api: SikkatuCAD no está conectado, no es un error.",
+    "edits.fetch": "Trae de SikkatuCAD lo que el usuario hizo ahí y el proyecto aún no tiene: un croquis a inputs/sketch.dxf (lo lee sketch.read), la respuesta a la lámina de variantes a inputs/ (la lee answer.read), el modelo editado a edited/. fetched: qué llegó. changes: qué cambió en el modelo, es decir la acción, el id del elemento y los parámetros en metros; repeat: las llamadas que hacen lo mismo en el proyecto, hazlas tal cual. Un cambio sin op no tiene operación: díselo al usuario. notes: sus notas abiertas sobre la casa, con los ids de los elementos y el texto; cuando atiendas una nota, ciérrala con answers de out.publish. No borra nada en SikkatuCAD."
   },
   "cli": {
     "usage": "Cómo llamar:\n  sikkatu call OPERACIÓN [--project CARPETA] [--args JSON|@ARCHIVO|-] [--reason TEXTO] [--llm live|off|replay:ARCHIVO] [--dry-run] [--json] [--as-agent]\n  sikkatu GRUPO ACCIÓN [--nombre-del-campo VALOR ...] [las mismas opciones]\n  sikkatu GRUPO ACCIÓN --help\n  sikkatu chat [--project CARPETA] [--llm live|replay:ARCHIVO] [--input ARCHIVO] [--session NOMBRE]\n  sikkatu trace summary [--project CARPETA] [--session NOMBRE]\n  sikkatu serve [--http 127.0.0.1:PUERTO] --token-file ARCHIVO --projects-dir CARPETA [--llm live|off|replay:ARCHIVO]\n  sikkatu token new ARCHIVO\n  sikkatu mcp [--projects-dir CARPETA] [--llm live|off|replay:ARCHIVO] [--wait SEGUNDOS]\n\nUn valor que empieza con «@» se lee de un archivo; «@@» es una «@» literal. El proyecto: --project; si no, la carpeta actual si contiene project.json; si no, la variable SIKKATU_PROJECT. Si stdout no es una terminal o se da --json, la respuesta se imprime como una sola línea de JSON.\n\nOperaciones:",
@@ -1103,6 +1108,7 @@
     "refine_reason_iteration-limit": "se agotó el límite de intentos",
     "refine_reason_no-proposal": "nada puede corregirlo, debe decidir una persona",
     "restore_reason": "la mejor variante de la revisión del plano",
+    "publish_reason": "los archivos del proyecto están listos: para verlos en SikkatuCAD",
     "steps_limit": "El turno se detuvo: el modelo llamó operaciones {n} pasos seguidos.",
     "model_failed": "El modelo de lenguaje no respondió: {message}",
     "model_failed_read": "El programa escribió tus palabras por su cuenta; el resumen está arriba. Continúa: responde las preguntas, corrige el resumen o confírmalo.",
@@ -1252,7 +1258,9 @@
       "loads.build": "Cargas",
       "solve.run": "Cálculo de la casa",
       "design.run": "Acero de columnas y vigas",
-      "export.all": "Archivos del proyecto"
+      "export.all": "Archivos del proyecto",
+      "out.publish": "La casa se envió a SikkatuCAD",
+      "edits.fetch": "Tus archivos de SikkatuCAD"
     },
     "picture": {
       "length": "{n} m",
@@ -1296,6 +1304,69 @@
       "whole_plot": "Todo el terreno",
       "foundation": "Cimentación",
       "no_plan": "Aquí aparecerá el plano de la casa",
+      "solid": {
+        "tab": "3D",
+        "outside": "Por fuera",
+        "way": "Peso",
+        "piles": "Pilotes",
+        "used": "Resistencia",
+        "sag": "Flecha",
+        "show": "Mostrar en 3D",
+        "units": {
+          "kN": "t",
+          "mm": "mm"
+        }
+      },
+      "part": {
+        "IfcWall": "Muro",
+        "IfcColumn": "Columna",
+        "IfcBeam": "Trabe",
+        "IfcSlab": "Losa",
+        "IfcRoof": "Techo",
+        "IfcFooting": "Dado",
+        "IfcPile": "Pilote",
+        "IfcDoor": "Puerta",
+        "IfcWindow": "Ventana",
+        "IfcStair": "Escalera",
+        "other": "Parte de la casa",
+        "axes": "ejes {axes}",
+        "carries": "Carga {n} t",
+        "gives": "Pone {n} t sobre la estructura",
+        "check": "{name}: {n} de {most} {unit}"
+      },
+      "cad": {
+        "open": "Abrir en SikkatuCAD",
+        "choose": "Elegir en SikkatuCAD",
+        "opening": "Abriendo SikkatuCAD…",
+        "shown": "La casa está abierta en SikkatuCAD",
+        "only": "SikkatuCAD muestra la casa por todos lados",
+        "link": {
+          "head": "Conecta SikkatuCAD, solo una vez",
+          "steps": [
+            "En SikkatuCAD abre \"Ajustes\" → \"API para agentes\".",
+            "Enciende \"HTTP en 127.0.0.1:8765\".",
+            "Bajo la palabra \"Token\" toca \"Copiar\" y regresa aquí."
+          ],
+          "start": "Abrir SikkatuCAD",
+          "paste": "Pegar el token",
+          "field": "Token de SikkatuCAD",
+          "none": "Aquí no hay token: toca \"Copiar\" bajo la palabra \"Token\" en SikkatuCAD",
+          "done": "SikkatuCAD está conectado"
+        },
+        "sketch": {
+          "head": "Llegó tu croquis desde SikkatuCAD",
+          "button": "Leer el croquis"
+        },
+        "answer": {
+          "head": "Llegó tu respuesta a la lámina de variantes",
+          "button": "Tomarla en cuenta"
+        },
+        "edited": {
+          "head": "Editaste la casa en SikkatuCAD",
+          "button": "Llevarlo al proyecto"
+        },
+        "later": "Ahora no"
+      },
       "start": {
         "head": "¿Cómo imagina la casa?",
         "text": "Escríbalo en el chat con sus palabras. Puede adjuntar un archivo: el contorno del terreno de Google Earth, un croquis DXF o el PDF del estudio de suelos. Por ejemplo:",
@@ -1349,11 +1420,15 @@
         "head": "Hay errores: {n}",
         "button": "Corregir"
       },
+      "ways": {
+        "head": "Una casa así no cabe. Ya se comprobó que con estos cambios sí:"
+      },
       "say": {
         "new_house": "Empecemos una casa nueva.",
         "confirm": "El programa es correcto, lo confirmo.",
         "correct": "Corrige el programa: {text}",
         "plan": "Propón planos.",
+        "way": "Que sea así: {text}.",
         "more": "Muéstrame otras variantes del plano.",
         "take": "Tomo la variante {id} (corrida {run}). Ponla en el proyecto.",
         "edit": "El plano me gusta. Arma la estructura.",
@@ -1361,10 +1436,16 @@
         "analysis": "Haz los archivos del proyecto.",
         "errors": "Corrige los errores de las revisiones y dime qué cambió.",
         "finding": "Atiende la observación {code}: {text}",
+        "note": "Atiende mi nota sobre el modelo{ids}: \"{text}\" (note {note}).",
         "road": "La calle corre a lo largo de este lado del terreno: {side} (edge {edge}).",
         "room": "{level}, «{name}» ({id}): {text}",
+        "part": "{what} ({id}): {text}",
         "back": "Regresa la casa a como estaba antes del cambio {seq} ({what}).",
-        "file": "Adjunto el archivo {name} (blob {blob}). Léelo."
+        "file": "Adjunto el archivo {name} (blob {blob}). Léelo.",
+        "sketch": "Lee mi croquis de SikkatuCAD: {file}.",
+        "answer": "Lee mi respuesta a la lámina de variantes: {file}.",
+        "edited": "Lleva al proyecto mis cambios de SikkatuCAD: {list}.",
+        "edited_more": "Mira también estos cambios míos en SikkatuCAD (en metros): {list}. Dime cuáles se pueden hacer en el proyecto."
       },
       "room": {
         "size": "{w} × {d} m",
@@ -1384,6 +1465,7 @@
       "pile": "El pilote {id} lleva {n} t de {most} t",
       "no_analysis": "La casa aún no está calculada",
       "no_findings": "Sin observaciones",
+      "your_note": "tu nota",
       "no_changes": "Aún no hay cambios",
       "no_files": "Aún no hay archivos",
       "severity": {
@@ -1441,7 +1523,7 @@
       "SIKKATU_LLM": "Modelo de lenguaje del servidor: live, off, o vacío para lo que diga el proyecto"
     },
     "advice": "Cómo trabajar con Sikkatu.\n1. project es el nombre de un proyecto de sikkatu:project_list, una casa nueva es sikkatu:project_new; reason es el porqué, con palabras del usuario, hasta 300 caracteres; dry_run: true solo muestra lo que resultaría. Empieza con sikkatu:project_status: trae la etapa (stage), las preguntas para el usuario y las operaciones abiertas en este momento.\n2. Las reglas están en las habilidades: primero sikkatu:skill con name = call-protocol, luego la habilidad de la etapa. Ahí y en las descripciones una operación se nombra con punto: struct.derive es sikkatu:struct_derive.\n3. Pasa lo que el usuario dice de la casa a sikkatu:brief_parse palabra por palabra (text) junto con tu lectura (facts): quien lee eres tú.\n4. Toma números y conclusiones solo de las respuestas; no calcules ni prometas nada por tu cuenta. ok: false es un rechazo: qué estorba y qué hacer está en error.\n5. El paquete espera por sí mismo una operación larga. Si llega job en lugar de la respuesta, pregunta a sikkatu:job y no llames la misma operación otra vez.\n6. Envía un archivo del usuario (un croquis DXF, el terreno de un mapa en KML, el PDF del estudio de suelos) con sikkatu:upload y da el blob que recibes a la operación. sikkatu:save entrega los archivos terminados.",
-    "advice_show": "7. Para mostrar la casa en la conversación, pon en tu respuesta una línea aparte: <sikkatu project=\"NOMBRE\"></sikkatu>; ahí aparece el plano con sus cuartos. Ponla cuando la casa cambió o toca elegir plano, y no cuentes el plano con palabras.\n8. La pantalla de Sikkatu puede estar abierta junto a la conversación: lo que el usuario toca ahí llega como mensaje suyo. «Nivel 1, «Cocina» (spc-4): hazla más grande» es una petición sobre el cuarto spc-4.",
+    "advice_show": "7. Para mostrar la casa en la conversación, pon en tu respuesta una línea aparte: <sikkatu project=\"NOMBRE\"></sikkatu>; ahí aparece el plano con sus cuartos. Ponla cuando la casa cambió o toca elegir plano, y no cuentes el plano con palabras.\nLa casa en tres dimensiones: <sikkatu project=\"NOMBRE\" look=\"way\"></sikkatu>, donde house es por fuera, way por dónde baja el peso, piles los pilotes, used cuánta resistencia se usa, sag la flecha.\n8. La pantalla de Sikkatu puede estar abierta junto a la conversación: lo que el usuario toca ahí llega como mensaje suyo. «Nivel 1, «Cocina» (spc-4): hazla más grande» es una petición sobre el cuarto spc-4.\n9. SikkatuCAD es la app de este dispositivo donde la casa se ve por todos lados y donde el usuario escribe notas, edita el modelo y dibuja un croquis. Si piden mostrar la casa ahí: sikkatu:out_publish con show. Las notas y los cambios de ahí: sikkatu:edits_fetch; cuando atiendas una nota, ciérrala con answers en sikkatu:out_publish; haz los cambios con las llamadas de repeat tal cual, y de un cambio sin op di que ninguna operación lo hace.",
     "job": "Cómo terminó la operación que respondió con un job. Espera el final por sí misma; done: la respuesta de la operación está en reply.",
     "upload": "Envía un archivo del usuario (un croquis DXF, el terreno de un mapa en KML, KMZ o GeoJSON, el PDF del estudio de suelos, un JSON de sondeos) a Sikkatu. La respuesta trae un blob: dalo a la operación junto con el nombre del archivo, por ejemplo a sikkatu:sketch_read, sikkatu:site_import o sikkatu:geology_read. El archivo espera un día.",
     "upload_path": "la ruta del archivo en el dispositivo, por ejemplo /sdcard/Download/plan.dxf",
@@ -1464,7 +1546,26 @@
       "installing": "Instalando el programa Sikkatu, solo esta vez…",
       "again": "Reintentar",
       "open": "Mostrar la casa",
-      "not_sent": "El mensaje no llegó al chat: {why}"
+      "not_sent": "El mensaje no llegó al chat: {why}",
+      "no_cad": "SikkatuCAD no está en este dispositivo: abro la página donde se consigue"
     }
+  },
+  "cad": {
+    "draft": "{title} (borrador)",
+    "how": "SikkatuCAD aún no está conectado. El usuario lo hace una sola vez en la pantalla de Sikkatu, pestaña \"3D\".",
+    "waits": "SikkatuCAD no está en pantalla: la casa espera en su Bandeja de entrada, marcada \"piden mostrarlo\".",
+    "no_house": "la casa aún no tiene planta",
+    "no_variants": "no hay variantes de la planta para los requisitos actuales, las hace plan.generate",
+    "no_loads": "las cargas aún no están reunidas, lo hace loads.build",
+    "no_results": "la casa aún no está calculada, lo hace solve.run",
+    "no_piles": "aún no hay pilotes: los pone struct.derive cuando hay un estudio de suelos",
+    "away": "la app está cerrada o tiene HTTP apagado",
+    "silent": "la app no respondió a tiempo",
+    "token": "el token ya no sirve, cópialo otra vez de SikkatuCAD",
+    "read_only": "este token solo lee, usa el que está bajo la palabra \"Token\"",
+    "full": "su carpeta de intercambio está llena ({detail})",
+    "old": "esta versión es vieja, actualiza SikkatuCAD",
+    "other": "{detail}",
+    "came": "lo hiciste en SikkatuCAD"
   }
 }

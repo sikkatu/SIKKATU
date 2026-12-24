@@ -14,15 +14,25 @@ What the package brings:
   the road is. Whatever you press is said into the conversation in plain words, so the model does
   it and you see what was asked. On a narrow screen the house covers the conversation; the cross
   puts it away.
+- **The house in three dimensions,** tab **3D** of the same screen: from outside, or a storey
+  without its roof, turned by a finger, brought nearer by two. A variant can be looked at like
+  that before you take it. Once the loads are built it shows the way of the weight down to the
+  piles, after the analysis how much of the strength is taken and where it sags. Touch a wall, a
+  column or a pile: the screen says what it carries, and you say what to change.
+- **SikkatuCAD beside it.** One button opens the house in SikkatuCAD, and what you make there
+  comes back by itself: [below](#sikkatucad).
 - **The house in an answer.** Where the model writes `<sikkatu project="NAME"></sikkatu>` on a
   line of its own, the plan stands there; the variants can be compared and taken right in it.
+  With `look="house"`, `way`, `piles`, `used` or `sag` in it the house stands there in three
+  dimensions.
 - **The tools.** Every operation that is open to a model is a tool: `plan.generate` is
   `sikkatu:plan_generate`. Four more belong to the package: `sikkatu:skill` (how a stage of the
   work is done), `sikkatu:job` (how a long operation ended), `sikkatu:upload` (a file of yours:
   a plot from a map in KML, KMZ or GeoJSON, a sketch in DXF, a soil report in PDF) and
   `sikkatu:save` (the finished files into the folder Download).
-- **The program itself,** for Linux on ARM64. The package puts it into the Linux of Operit and
-  starts its server when it is needed. Nothing is built on the tablet.
+- **The program itself,** for Linux on ARM64, with the core of SikkatuCAD in it, which draws the
+  house and checks its files. The package puts it into the Linux of Operit and starts its server
+  when it is needed. Nothing is built on the tablet.
 
 The package speaks Russian, English, Chinese, Thai and Spanish, by the language of the tablet.
 It is written for Operit 1.12.2.
@@ -30,7 +40,7 @@ It is written for Operit 1.12.2.
 ## Installing
 
 1. Open the terminal of Operit once and wait until its Linux is there.
-2. Take the newest build:
+2. Take the newest build, about 32 MB:
    <https://github.com/sikkatu/SIKKATU/releases/download/operit/sikkatu.toolpkg>
 3. In Operit open the Package Manager, the tab **Plugins**, press **+** and choose the file.
    Then switch the plugin on.
@@ -48,6 +58,37 @@ In the Tool Permissions of Operit forbid the model the terminal (`super_admin:te
 `super_admin:shell`): through it a model could go round the checks of Sikkatu. The package
 itself does not need that permission.
 
+## SikkatuCAD
+
+[SikkatuCAD](https://github.com/sikkatu/SikkatuCAD) is an application for the same tablet. It
+shows the house on the whole screen, with the loads and the analysis over it, measures, cuts and
+prints it, and there you draw a sketch and change the model by hand. Take release 1.5.0 or newer.
+
+Link the two once:
+
+1. The screen "Sikkatu", tab **3D**, button **SikkatuCAD**. A small window says what to do.
+2. In SikkatuCAD open **Settings** → **API for agents**, switch on **HTTP on 127.0.0.1:8765**,
+   and under the word **Token** tap **Copy**.
+3. Back in Operit tap **Paste the token**. From now on it holds for every house.
+
+From then on, by itself:
+
+- **The house goes there** a moment after it has changed, into a folder of its name in the
+  **Inbox** of SikkatuCAD, with its loads, its analysis and the sheet of the variants. Until the
+  release is made it is marked as a draft. The button opens it, beside Operit on a wide tablet.
+- **What you make there comes back** within seconds, while the screen "Sikkatu" is open: a sketch
+  you sent to Sikkatu, your answer to the variants, your notes on the model, a wall you moved.
+  The screen offers to go on from there. The walls you moved are moved in the project as well,
+  to the nearest 100 mm, and checked there; of an edit for which Sikkatu has no operation yet
+  the model tells you so. A note that was dealt with is answered in SikkatuCAD and closed.
+- **Nothing of yours is deleted there.** Sikkatu only takes away files it has sent itself.
+
+The model can do the same when you say so: "show in SikkatuCAD where the weight goes".
+
+SikkatuCAD has to be running for that; its notification tells that its HTTP is on. The token
+stands in one file of the Linux of Operit that only you can read, and goes to no answer, no
+journal and no model.
+
 ## Where things are
 
 | what | where |
@@ -55,6 +96,7 @@ itself does not need that permission.
 | the houses, a folder each | `/root/.sikkatu/projects/` in the Linux of Operit |
 | the program | `/root/.sikkatu/bin/sikkatu` |
 | the token of the server | `/root/.sikkatu/token` |
+| the token of SikkatuCAD | `/root/.sikkatu/cad.json` |
 | what the server did | `/root/.sikkatu/serve.log` |
 | the files you saved | `Download/Sikkatu/<project>/` on the tablet |
 
@@ -88,6 +130,7 @@ The server needs no model of its own here: the one you talk to reads your words.
 | there is no program `sikkatu` in the Linux of Operit | only the file `sikkatu.js` was imported, which has no program in it: import `sikkatu.toolpkg` |
 | the server did not accept the token | another program answers at this address, or `SIKKATU_TOKEN` is an old one: empty it |
 | the port is taken | set another one in `SIKKATU_URL` |
+| the exchange with SikkatuCAD did not work | it says why: the application is closed, its HTTP is off, or it has a new token. Open it, and link it again if need be |
 | the operation is still running | nothing: the model asks for its end by `sikkatu:job`; the screen shows it, with a button to stop it |
 | the answer did not come, and the server was started again since | the model reads the journal (`sikkatu:ops_log`) and sees whether the change was made |
 
@@ -128,9 +171,16 @@ the result where the link above leads.
   by; when that is another one, the package ends it, unless a call is at work, and starts the
   program it brought.
 - The page is served by the server: `GET /view`, with a key after `#` that opens nothing but
-  what is shown (`GET /view/key` gives it to who has the token). The page changes nothing
-  itself. What it cannot do in a browser it asks of the program around it, the object
-  `SikkatuHost`; the head of `sikkatu-api/src/view/app.js` says what that is, and another
-  program can show the page the same way.
+  what is shown and the link to SikkatuCAD (`GET /view/key` gives it to who has the token). The
+  page changes nothing itself. What it cannot do in a browser it asks of the program around it,
+  the object `SikkatuHost`; the head of `sikkatu-api/src/view/app.js` says what that is, and
+  another program can show the page the same way.
+- The house in three dimensions is drawn by the core of SikkatuCAD, the library `cadbridge`,
+  inside the program (feature `cad-lib`): the page asks for a picture from where the eye is
+  (`GET /view/solid/PROJECT`) and gets the next one before the finger has gone far. A program
+  built without it has the tab with the button to SikkatuCAD alone.
+- The server keeps SikkatuCAD at one with the project that is looked at or was called last, over
+  the HTTP API of SikkatuCAD (`sikkatu-ops/src/exchange.rs`, `edits.rs`). The operations behind
+  it are `out.publish` and `edits.fetch`.
 - The test `operit_run` runs the scripts in QuickJS, the engine of Operit, with stand-ins for
   what Operit gives them, against the real program.

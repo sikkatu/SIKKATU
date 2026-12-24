@@ -210,6 +210,7 @@ fn screen_says_what_the_analysis_and_the_release_say() {
     let file: Value = serde_json::from_str(&file).unwrap();
     let said = &h["analysis"]["said"];
     assert_eq!(names(said, "text"), names(&file["summary"], "text"));
+    assert_eq!(h["analysis"]["notes"], file["notes"]);
     let piles = &h["analysis"]["piles"];
     assert_eq!(names(piles, "id").len(), model.structure.piles.len());
     // The sentence of a pile leads to it in the picture.

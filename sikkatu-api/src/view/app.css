@@ -92,6 +92,19 @@ body.bare #picture { display: none; }
 
 body.bare #next { max-height: none; }
 
+/* The house in three dimensions has more of a narrow screen. */
+@media (max-width: 759px) {
+  body.round {
+    grid-template:
+      "top" auto
+      "steps" auto
+      "news" auto
+      "next" auto
+      "picture" minmax(230px, 1fr)
+      "lists" minmax(150px, 24%) / minmax(0, 1fr);
+  }
+}
+
 @media (min-width: 760px) {
   body {
     grid-template:
@@ -377,3 +390,48 @@ body.card #steps, body.card #lists, body.card .zoom, body.card #next .also { dis
 body.card #next { margin-bottom: 0; }
 
 body.card #next h2 { font-size: 15px; }
+
+/* ---------------------------------------------------------------- three dimensions, SikkatuCAD */
+
+.solid { position: absolute; inset: 0; display: flex; flex-direction: column; }
+
+/* The core of SikkatuCAD draws on this colour: in the dark the house stays on a sheet of paper. */
+.solid canvas { flex: 1; min-height: 0; width: 100%; background: #eef1f5; }
+
+.over { display: flex; align-items: center; flex: none; padding-inline-end: 10px; }
+
+.over .also { flex: none; min-height: 34px; padding: 5px 12px; margin-inline-start: 6px; }
+
+.over svg { width: 15px; height: 15px; margin-inline-start: 3px; vertical-align: -2px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+
+.looks { display: flex; flex: 1; gap: 6px; padding: 8px 10px; overflow-x: auto; scrollbar-width: none; }
+
+.looks::-webkit-scrollbar { display: none; }
+
+.looks .chip { flex: none; min-height: 34px; padding: 5px 12px; }
+
+.solid .none p { margin: 0 0 12px; }
+
+.way { display: block; width: 100%; margin-bottom: 8px; border-radius: 14px; text-align: start; }
+
+.way::first-letter { text-transform: uppercase; }
+
+.note b { color: var(--accent); }
+
+#menu .link { padding: 14px 16px 16px; margin: 8vh auto 0; }
+
+.link header { display: flex; align-items: start; gap: 8px; }
+
+.link header b { flex: 1; font-size: 17px; }
+
+#menu .link button { display: inline-block; width: auto; border-radius: 20px; padding: 8px 16px; min-height: 40px; }
+
+#menu .link .icon { display: grid; width: 40px; padding: 0; margin: -8px -8px 0 0; }
+
+.link ol { margin: 8px 0 12px; padding-inline-start: 22px; }
+
+.link li { margin-bottom: 8px; }
+
+.link input { width: 100%; min-height: 42px; padding: 8px 12px; margin-bottom: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); color: inherit; font: inherit; }
+
+.link .bad { margin: 0 0 10px; color: var(--bad); }

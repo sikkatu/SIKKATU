@@ -9,10 +9,12 @@
 //                                              These three give {told}, words for the user
 //   SikkatuHost.renew()                        starts the server when it is gone: {key}, or
 //                                              none while it is still starting
+//   SikkatuHost.cad()                          brings SikkatuCAD to the screen: {told}
+//   SikkatuHost.paste()                        what was copied last: {text}
 //   SikkatuHost.close()                        puts the page away
 //   SikkatuHost.show()                         opens the page a card stands for
 //
-// Each gives its answer once it is done, or throws what is in the way; the last two are there
+// Each gives its answer once it is done, or throws what is in the way; the last four are there
 // where they make sense. A program that can give no such object but hears the console of the
 // page names that in its address (`h=console`): then `say`, `show` and `renew` are lines there,
 // `sikkatu:["say","..."]`, that nobody answers, and a new key comes with a new address. In a
@@ -50,7 +52,7 @@ let words = null;
 let house = null;
 /** Its name when the user chose it himself. */
 let pinned = given.get('p');
-let level = '';
+let level = given.has('look') ? SOLID : '';
 /** The variant of the plan that is looked at, instead of the house itself. */
 let variant = null;
 let tab = 'brief';
@@ -82,6 +84,7 @@ const ICONS = {
   whole: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
   bigger: 'M12 5v14M5 12h14',
   smaller: 'M5 12h14',
+  out: 'M7 17L17 7M9 7h8v8',
 };
 
 function icon(name) {
@@ -412,7 +415,7 @@ async function show(now) {
       el('main', { id: 'picture' }),
       el('section', { id: 'lists' }),
     );
-    [level, variant, room] = ['', null, null];
+    [level, variant, room] = [level === SOLID ? SOLID : '', null, null];
     pictures.clear();
   }
   const run = house.variants?.run;
@@ -423,6 +426,7 @@ async function show(now) {
   if (other || more || before.stage !== house.stage) tab = more ? 'rooms' : TAB_OF[house.stage];
   // The first plan is what is looked at then, no more the plot alone.
   if (!other && !before.storeys.length && house.storeys.length) level = house.storeys[0].id;
+  if (inChat && given.has('look')) solid.asked(given.get('look'));
   document.title = house.title || house.name;
   heading();
   steps();
@@ -556,10 +560,11 @@ let correcting = false;
 function next() {
   const place = byId('next');
   const { stage, brief, findings, files, variants } = house;
+  const it = came();
   const busy = house.jobs.length > 0 || said > 0;
   const of = JSON.stringify([
     [stage, brief.questions, brief.text, findings.errors, files?.fresh, Boolean(files)],
-    [busy, correcting, variant, answers, words.lang, room?.id],
+    [busy, correcting, variant, answers, words.lang, room?.id, it, house.ways, house.linked],
   ]);
   if (of === nextOf && place.firstChild) return;
   nextOf = of;
@@ -568,6 +573,8 @@ function next() {
   const card = (head, ...more) => [el('h2', { text: head }), ...more];
   const row = (...buttons) => el('div', { class: 'row' }, ...buttons);
   const shown = () => {
+    if (it) return cameCard({ card, row, go, also });
+    if (house.ways && stage === 'plan') return waysCard({ card, go });
     if (variant) {
       const { head, button, more } = words.variants;
       return card(
@@ -576,6 +583,7 @@ function next() {
         row(
           go(button, () => sayWord('take', variant)),
           also(more, () => sayWord('more')),
+          !inChat && cad.button({ show: 'variants' }, words.cad.choose),
         ),
       );
     }
@@ -757,6 +765,9 @@ async function picture(anew = false, on = []) {
   const levels = storeysNow().map((s) => [s.id, s.name]);
   if (!variant && house.foundation) levels.push([FOUNDATION, words.foundation]);
   if (!variant && house.plot) levels.push([PLOT, words.plot]);
+  // A program without the core of SikkatuCAD shows the house there, and a variant nowhere.
+  const there = !variant && !inChat;
+  if (storeysNow().length && (house.solid || there)) levels.push([SOLID, words.solid.tab]);
   if (!levels.some(([id]) => id === level)) level = levels[0]?.[0] || '';
   const tabs = levels.map(([id, name]) =>
     el('button', {
@@ -765,7 +776,7 @@ async function picture(anew = false, on = []) {
       text: name,
       onclick: () => {
         level = id;
-        if (room && (tab === 'rooms' || room.edge !== undefined)) room = null;
+        if (room && (tab === 'rooms' || room.edge !== undefined || room.part)) room = null;
         lists();
         picture();
       },
@@ -793,9 +804,16 @@ async function picture(anew = false, on = []) {
   place.firstChild.replaceChildren(...tabs);
   place.firstChild.hidden = !tabs.length;
   document.body.classList.toggle('bare', !level);
+  document.body.classList.toggle('round', level === SOLID && !inChat);
   if (!level) {
     drawn = '';
     return;
+  }
+  if (level === SOLID) {
+    drawn = '';
+    place.querySelector('.legend').hidden = true;
+    solid.show(sheet);
+    return on.length && solid.mark(on);
   }
   const path = pathOf(level);
   let text;
@@ -840,6 +858,7 @@ function colours(svg) {
 
 /** Marks the elements `ids` in the picture, and goes to them when asked. */
 function mark(ids, go) {
+  if (level === SOLID) return solid.mark(ids);
   const svg = byId('sheet').querySelector('svg');
   if (!svg) return;
   svg.querySelectorAll('.on').forEach((e) => e.classList.remove('on'));
@@ -853,11 +872,14 @@ function zoom() {
   return el(
     'div',
     { class: 'zoom' },
-    iconButton('bigger', words.bigger, () => view.zoom(1 / 1.5)),
-    iconButton('smaller', words.smaller, () => view.zoom(1.5)),
-    iconButton('whole', words.whole, () => view.whole()),
+    iconButton('bigger', words.bigger, () => seenBy().zoom(1 / 1.5)),
+    iconButton('smaller', words.smaller, () => seenBy().zoom(1.5)),
+    iconButton('whole', words.whole, () => seenBy().whole()),
   );
 }
+
+/** What the fingers move: the part of a plan that is seen, or the eye that sees the house. */
+const seenBy = () => (level === SOLID ? solid : view);
 
 /** What part of the picture is seen: its `viewBox`, in millimetres of the plan. */
 const view = {
@@ -917,6 +939,10 @@ const view = {
     const { x, y, mm } = this.box;
     this.put({ x: x - dx * mm, y: y - dy * mm, mm });
   },
+  carry(dx, dy) {
+    this.move(dx, dy);
+  },
+  hold() {},
   /** Goes to the elements `found`. */
   to(found) {
     const boxes = found.map((e) => e.getBBox());
@@ -941,7 +967,8 @@ function moves(sheet) {
   };
   const middle = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
   const apart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-  const drawnNow = () => sheet.querySelector('svg') && view.svg?.isConnected;
+  const drawnNow = () =>
+    level === SOLID ? solid.eye : sheet.querySelector('svg') && view.svg?.isConnected;
   sheet.addEventListener('pointerdown', (e) => {
     if (e.target.closest('button') || !drawnNow()) return;
     fingers.set(e.pointerId, place(e));
@@ -955,21 +982,25 @@ function moves(sheet) {
     if (fingers.size === 1) {
       if (from && !from.moved && apart(from.at, now) < 8) return;
       if (from) from.moved = true;
-      view.move(now[0] - was[0], now[1] - was[1]);
+      seenBy().hold(true);
+      seenBy().move(now[0] - was[0], now[1] - was[1]);
     } else {
       const [, other] = [...fingers].find(([id]) => id !== e.pointerId);
       const [a, b] = [middle(was, other), middle(now, other)];
-      view.move(b[0] - a[0], b[1] - a[1]);
-      view.zoom(apart(was, other) / Math.max(apart(now, other), 1), b);
+      seenBy().hold(true);
+      seenBy().carry(b[0] - a[0], b[1] - a[1]);
+      seenBy().zoom(apart(was, other) / Math.max(apart(now, other), 1), b);
     }
     fingers.set(e.pointerId, now);
   });
   const up = (e) => {
     if (!fingers.delete(e.pointerId)) return;
+    if (!fingers.size) seenBy().hold(false);
     if (e.type !== 'pointerup' || !from || from.moved) return;
     // Two touches of one place make it bigger, or show the whole again.
     const twice = e.timeStamp - last < 300;
     last = twice ? 0 : e.timeStamp;
+    if (level === SOLID) return twice ? solid.whole() : solid.touch(from.at).catch(failure);
     if (twice) {
       const whole = view.box.mm < view.most() * 0.99;
       return whole ? view.whole() : view.zoom(1 / 2.5, from.at);
@@ -984,12 +1015,12 @@ function moves(sheet) {
     (e) => {
       if (!drawnNow()) return;
       e.preventDefault();
-      view.zoom(Math.exp(e.deltaY / 400), place(e));
+      seenBy().zoom(Math.exp(e.deltaY / 400), place(e));
     },
     { passive: false },
   );
   new ResizeObserver(() => {
-    if (!drawnNow()) return;
+    if (level === SOLID || !drawnNow()) return;
     const whole = view.box.mm >= view.wasMost * 0.99;
     if (whole) view.whole();
     else view.put(view.box);
@@ -1083,7 +1114,10 @@ function lists() {
   const place = byId('lists');
   if (room) return ofRoom(place);
   const { errors, warnings } = house.findings;
-  const counted = { findings: errors + warnings, files: house.files?.of.length };
+  const counted = {
+    findings: errors + warnings + house.notes.length,
+    files: house.files?.of.length,
+  };
   const buttons = Object.keys(LISTS).map((name) =>
     el(
       'button',
@@ -1114,16 +1148,18 @@ function lists() {
 
 const none = (text) => [el('div', { class: 'none', text })];
 
-/** Whoever touches it sees `ids` on the picture. */
-function showing(ids) {
-  const id = (ids || []).find(pictureWith);
-  if (!id) return null;
+/** Whoever touches it sees `ids` on the picture: on a plan, else in the house as a whole; first
+    there when they were seen there (`whole`). */
+function showing(ids, whole = false) {
+  const inHouse = ids?.length && house.solid && !variant && house.storeys.length;
+  const id = whole && inHouse ? undefined : (ids || []).find(pictureWith);
+  if (!id && !inHouse) return null;
   const go = () => {
-    level = pictureWith(id);
+    level = id ? pictureWith(id) : SOLID;
     room = null;
     picture(false, ids);
   };
-  return el('button', { class: 'also', text: words.show, onclick: go });
+  return el('button', { class: 'also', text: id ? words.show : words.solid.show, onclick: go });
 }
 
 const LISTS = {
@@ -1165,8 +1201,8 @@ const LISTS = {
 
   findings() {
     const { of } = house.findings;
-    if (!of.length) return none(words.no_findings);
-    return of.map((f) =>
+    if (!of.length && !house.notes.length) return none(words.no_findings);
+    const found = of.map((f) =>
       el(
         'div',
         { class: f.severity },
@@ -1187,12 +1223,13 @@ const LISTS = {
         ),
       ),
     );
+    return [...noteLines(), ...found];
   },
 
   analysis() {
-    const { analysis, loads: { house_t: mass } } = house;
+    const { analysis, loads: { house_t: mass, fresh } } = house;
     const lines = [];
-    if (mass) lines.push(el('div', { text: fill(words.mass, { n: number(mass) }) }));
+    if (mass && fresh) lines.push(el('div', { text: fill(words.mass, { n: number(mass) }) }));
     for (const t of house.things) {
       const more = t.id && showing([t.id]);
       const where = t.room?.name && el('small', { text: t.room.name });
@@ -1204,6 +1241,7 @@ const LISTS = {
       lines.push(el('div', { class: s.bad && 'error' }, s.bad ? el('b', { text: s.text }) : s.text, more));
     }
     if (!analysis) lines.push(...none(words.no_analysis));
+    for (const text of analysis?.notes || []) lines.push(el('div', {}, el('small', { text })));
     return lines;
   },
 
@@ -1281,7 +1319,9 @@ function total(area) {
 /** The room that was touched, as it is in the house now; none when it is there no more. */
 function roomAgain() {
   if (!room || variant) return;
-  if (room.edge !== undefined) {
+  // What somebody writes about a part of the house stays while he does.
+  if (room.part && byId('lists').querySelector('.room textarea')?.value) return;
+  if (room.edge !== undefined || room.part) {
     // Its number may be of another side now.
     room = null;
     byId('lists').replaceChildren();
@@ -1306,13 +1346,18 @@ function ofRoom(place) {
   const side = house.plot?.sides.find((s) => s.edge === room.edge);
   const isRoad = side && house.plot.road === side.edge;
   const metres = (mm) => number(mm / 1000, 2);
+  const { part } = room;
+  const sizeOfRoom = () => [
+    fill(words.area, { n: number(room.area) }),
+    room.w && fill(words.room.size, { w: metres(room.w), d: metres(room.d) }),
+    storey?.name,
+  ];
   const size = side
     ? [sideText(side), isRoad && words.is_road]
-    : [
-        fill(words.area, { n: number(room.area) }),
-        room.w && fill(words.room.size, { w: metres(room.w), d: metres(room.d) }),
-        storey?.name,
-      ];
+    : part
+      ? partLines(part)
+      : sizeOfRoom();
+  const name_ = side ? words.plot : part ? partHead(part) : room.name;
   const close = () => {
     room = null;
     lists();
@@ -1322,6 +1367,7 @@ function ofRoom(place) {
   const send = (text) => {
     const { name, id } = room;
     close();
+    if (part) return sayWord('part', { what: partName(part), id, text });
     return sayWord('room', { level: storey?.name || '', name, id, text });
   };
   const box = el(
@@ -1333,7 +1379,7 @@ function ofRoom(place) {
       el(
         'div',
         {},
-        el('b', { text: side ? words.plot : room.name }),
+        el('b', { text: name_ }),
         el('small', { text: size.filter(Boolean).join(' · ') }),
       ),
       iconButton('close', words.close, close),
@@ -1349,7 +1395,7 @@ function ofRoom(place) {
   }
   // A variant is only looked at: it is changed once it is the plan.
   if (!variant && !side) {
-    box.writer = writer(words.room.button, send, { chips: words.room.words });
+    box.writer = writer(words.room.button, send, { chips: part ? [] : words.room.words });
     box.writer.area.placeholder = words.room.ask;
     box.append(box.writer);
   }

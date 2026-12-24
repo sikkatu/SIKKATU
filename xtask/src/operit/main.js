@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What the package brings to Operit besides its tools (PR 6.9): the screen "Sikkatu" in the
-// menu, and the tag of a house in an answer, `<sikkatu project="NAME"></sikkatu>`.
+// menu, and the tag of a house in an answer, `<sikkatu project="NAME"></sikkatu>`, with
+// `look="used"` for the house in three dimensions (PR 6.10).
 'use strict';
 
 Object.defineProperty(exports, '__esModule', { value: true });
@@ -19,11 +20,12 @@ const TITLE = { default: 'Sikkatu' };
 /** Draws the tag of a house; until its project is read whole, it is not ours. */
 function onHouse(event) {
   const text = String((event && event.eventPayload && event.eventPayload.xmlContent) || '');
-  const found = /<sikkatu\s+project="([^"]+)"\s*>/.exec(text);
+  const found = /<sikkatu\s+project="([^"]+)"(?:\s+look="([a-z]*)")?\s*>/.exec(text);
   if (!found) return { handled: false };
   const plain = { '&quot;': '"', '&lt;': '<', '&gt;': '>', '&amp;': '&' };
   const project = found[1].replace(/&(quot|lt|gt|amp);/g, (sign) => plain[sign]);
-  return { handled: true, composeDsl: { screen: card, state: { project }, memo: {} } };
+  const state = { project, look: found[2] || '' };
+  return { handled: true, composeDsl: { screen: card, state, memo: {} } };
 }
 
 function registerToolPkg() {

@@ -455,6 +455,24 @@ impl Jobs {
         at_work.next().map(|j| j.asked.op)
     }
 
+    /// Whether a call that may change the project `project` is at work.
+    pub fn at_work_on(&self, project: &str) -> bool {
+        let t = self.table();
+        let ours = |j: &Job| j.end.is_none() && j.asked.project.as_deref() == Some(project);
+        let found = t.jobs.values().any(|j| ours(j) && j.asked.again);
+        found
+    }
+
+    /// The last call that might have changed the project `project`, once it has ended: its
+    /// operation and its reply, when that is kept.
+    pub fn last_on(&self, project: &str) -> Option<(&'static str, Option<Arc<str>>)> {
+        let t = self.table();
+        let ours = |j: &&Job| j.asked.again && j.asked.project.as_deref() == Some(project);
+        let last = t.jobs.values().rev().find(ours)?;
+        let reply = last.end.as_ref()?.reply.as_ref();
+        Some((last.asked.op, reply.map(|(_, json)| Arc::clone(json))))
+    }
+
     /// What this run of the server is called: its jobs begin with it.
     pub fn run(&self) -> &str {
         &self.run

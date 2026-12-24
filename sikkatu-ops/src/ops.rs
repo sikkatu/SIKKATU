@@ -525,6 +525,8 @@ pub fn all() -> Vec<OpDef> {
             ExportArgs
         ),
     ]);
+    all.extend(crate::exchange::ops());
+    all.extend(crate::edits::ops());
     all
 }
 
@@ -643,10 +645,12 @@ fn snapshots_purge(_: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, 
 
 /// `runs.purge {keep?}` (PR 3.10): removes the runs of `runs/` but the `keep` newest
 /// (by the line that made them); the model is not touched. The variants of a removed
-/// run can no longer be applied; `plan.generate` makes them again.
+/// run can no longer be applied; `plan.generate` makes them again. What SikkatuCAD was given
+/// ([`crate::exchange::PUBLISHED`]) is no run and stays.
 fn runs_purge(_: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
     let a: PurgeArgs = typed(args)?;
-    let runs = crate::runs::runs_in_order(ctx.root)?;
+    let mut runs = crate::runs::runs_in_order(ctx.root)?;
+    runs.retain(|r| r != crate::exchange::PUBLISHED);
     let cut = runs.len().saturating_sub(a.keep as usize);
     let (removed, kept) = runs.split_at(cut);
     if ctx.touches_files() {
@@ -837,7 +841,7 @@ fn model_list(model: &Project, args: &Value, _: &OpCtx) -> Result<Value, CallErr
 // ---------------------------------------------------------------- release
 
 /// A path of `manifest.json`: relative, inside `out/`.
-fn safe_relative(p: &str) -> bool {
+pub(crate) fn safe_relative(p: &str) -> bool {
     !p.is_empty()
         && !p.starts_with('/')
         && !p.contains('\\')
@@ -980,84 +984,20 @@ fn export_all(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, C
     let options = sikkatu_ifc::IfcOptions {
         rebar: a.rebar.ifc(),
     };
-    let bytes = sikkatu_ifc::export(model, &options).map_err(internal)?;
-    let want = sikkatu_ifc::expected(model);
-    let found = sikkatu_ifc::read_census(&bytes).map_err(internal)?;
-    if let Some(issue) = want.mismatch(&found) {
-        return Err(op_failed("export.all", "ifc-roundtrip", &[]).issues(vec![issue]));
-    }
+    let released = crate::solve::released(model, ctx.root)?;
+    let made = files_of("export.all", model, &released, &options)?;
     // A replay repeats the line after a crash and touches no file: no outside program.
     let cad = if ctx.replay {
         None
     } else {
         crate::tools::cad_view_for("export.all", ctx.root)?
     };
-    let ifc = sikkatu_verify::export::MODEL_IFC;
-    let of = ModelFile {
-        file: ifc.to_string(),
-        sha256: sikkatu_model::sha256_hex(&bytes),
-    };
-    let mut counts = json!({"ifc": want.to_json()});
-    let mut files = vec![crate::release::ReleaseFile {
-        path: ifc,
-        phase: 2,
-        bytes,
-    }];
-    // The loads beside the model, for a program that draws them, with the piles by the
-    // analysis where it may go out.
-    let uuid = model.meta.uuid.as_str();
-    let name = |id: &str| sikkatu_ifc::guid(uuid, &[id]);
-    let released = crate::solve::released(model, ctx.root)?;
-    let run = match &released {
-        crate::solve::Released::Run(r) => Some(r.of()),
+    let analysis = match &released {
+        crate::solve::Released::Run(r) => Some(&r.analysis),
         _ => None,
     };
-    if let Some(loads) = sikkatu_struct::loads_file(model, of.clone(), &name, run.as_ref()) {
-        counts["loads"] = json!({"loads": loads.loads.len(), "passes": loads.passes.len()});
-        files.push(crate::release::ReleaseFile {
-            path: MODEL_LOADS,
-            phase: 4,
-            bytes: loads.to_text().map_err(internal)?.into_bytes(),
-        });
-    }
-    let mut left_out = Vec::new();
-    let mut solver = Value::Null;
-    let mut run_id = Value::Null;
-    let mut analysis = None;
-    match &released {
-        crate::solve::Released::None => {}
-        crate::solve::Released::LeftOut(issue) => left_out.push(json!({
-            "path": MODEL_RESULTS,
-            "code": issue.code,
-            "message": issue.message,
-        })),
-        crate::solve::Released::Run(r) => {
-            let file = sikkatu_struct::results_file(model, r.of(), of, &name)
-                .ok_or_else(|| internal("another norm package"))?;
-            counts["results"] = json!({
-                "bars": file.bars.len(),
-                "slabs": file.slabs.len(),
-                "piles": file.piles.len(),
-            });
-            files.push(crate::release::ReleaseFile {
-                path: MODEL_RESULTS,
-                phase: 4,
-                bytes: file.to_text().map_err(internal)?.into_bytes(),
-            });
-            run_id = file.run.into();
-            solver = r.solver.clone();
-            analysis = Some(&r.analysis);
-        }
-    }
-    if let Some(bytes) = crate::earth::kml(model) {
-        files.push(crate::release::ReleaseFile {
-            path: crate::earth::MODEL_KML,
-            phase: 4,
-            bytes,
-        });
-    }
     let staged = if ctx.touches_files() {
-        Some(crate::release::stage(ctx.root, &files).map_err(internal)?)
+        Some(crate::release::stage(ctx.root, &made.files).map_err(internal)?)
     } else {
         None
     };
@@ -1102,17 +1042,111 @@ fn export_all(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, C
         model,
         rules_hash: report.rules_hash.as_str(),
         verify,
-        files: &files,
-        counts,
+        files: &made.files,
+        counts: made.counts,
         options: json!({"rebar": a.rebar}),
-        run_id,
-        solver,
-        left_out,
+        run_id: made.run_id,
+        solver: made.solver,
+        left_out: made.left_out,
     });
     if staged.is_some() {
         crate::release::swap_in(ctx.root, &manifest).map_err(internal)?;
     }
     Ok(manifest)
+}
+
+/// The files made of a house, and what the manifest says of them.
+pub(crate) struct Made {
+    pub files: Vec<crate::release::ReleaseFile>,
+    pub counts: Value,
+    pub run_id: Value,
+    pub solver: Value,
+    pub left_out: Vec<Value>,
+}
+
+/// The files of the house `model` for the operation `op`: the IFC file, held against the
+/// model, and what goes beside it. No check has looked at the house yet: a release waits for
+/// them, a look at the house in SikkatuCAD (`out.publish`, PR 6.10) does not.
+pub(crate) fn files_of(
+    op: &str,
+    model: &Project,
+    released: &crate::solve::Released,
+    options: &sikkatu_ifc::IfcOptions,
+) -> Result<Made, CallError> {
+    let bytes = sikkatu_ifc::export(model, options).map_err(internal)?;
+    let want = sikkatu_ifc::expected(model);
+    let found = sikkatu_ifc::read_census(&bytes).map_err(internal)?;
+    if let Some(issue) = want.mismatch(&found) {
+        return Err(op_failed(op, "ifc-roundtrip", &[]).issues(vec![issue]));
+    }
+    let ifc = sikkatu_verify::export::MODEL_IFC;
+    let of = ModelFile {
+        file: ifc.to_string(),
+        sha256: sikkatu_model::sha256_hex(&bytes),
+    };
+    let mut counts = json!({"ifc": want.to_json()});
+    let mut files = vec![crate::release::ReleaseFile {
+        path: ifc,
+        phase: 2,
+        bytes,
+    }];
+    // The loads beside the model, for a program that draws them, with the piles by the
+    // analysis where it may go out.
+    let uuid = model.meta.uuid.as_str();
+    let name = |id: &str| sikkatu_ifc::guid(uuid, &[id]);
+    let run = match released {
+        crate::solve::Released::Run(r) => Some(r.of()),
+        _ => None,
+    };
+    if let Some(loads) = sikkatu_struct::loads_file(model, of.clone(), &name, run.as_ref()) {
+        counts["loads"] = json!({"loads": loads.loads.len(), "passes": loads.passes.len()});
+        files.push(crate::release::ReleaseFile {
+            path: MODEL_LOADS,
+            phase: 4,
+            bytes: loads.to_text().map_err(internal)?.into_bytes(),
+        });
+    }
+    let mut left_out = Vec::new();
+    let mut solver = Value::Null;
+    let mut run_id = Value::Null;
+    match released {
+        crate::solve::Released::None => {}
+        crate::solve::Released::LeftOut(issue) => left_out.push(json!({
+            "path": MODEL_RESULTS,
+            "code": issue.code,
+            "message": issue.message,
+        })),
+        crate::solve::Released::Run(r) => {
+            let file = sikkatu_struct::results_file(model, r.of(), of, &name)
+                .ok_or_else(|| internal("another norm package"))?;
+            counts["results"] = json!({
+                "bars": file.bars.len(),
+                "slabs": file.slabs.len(),
+                "piles": file.piles.len(),
+            });
+            files.push(crate::release::ReleaseFile {
+                path: MODEL_RESULTS,
+                phase: 4,
+                bytes: file.to_text().map_err(internal)?.into_bytes(),
+            });
+            run_id = file.run.into();
+            solver = r.solver.clone();
+        }
+    }
+    if let Some(bytes) = crate::earth::kml(model) {
+        files.push(crate::release::ReleaseFile {
+            path: crate::earth::MODEL_KML,
+            phase: 4,
+            bytes,
+        });
+    }
+    Ok(Made {
+        files,
+        counts,
+        run_id,
+        solver,
+        left_out,
+    })
 }
 
 #[cfg(test)]

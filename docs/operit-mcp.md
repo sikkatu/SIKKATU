@@ -82,18 +82,20 @@ a model could go round the checks of Sikkatu.
 
 ## The link to SikkatuCAD
 
-SikkatuCAD, on the same tablet, shows the files of a house. Its HTTP API answers on
-`127.0.0.1:8765` and can be reached from the Linux of Operit. Switch it on once on the screen
-**API** of SikkatuCAD; port and token stand there. Then write them into the project, where only
-you can read them:
+SikkatuCAD, on the same tablet, shows the house from all sides, and what you make there comes back
+([operit.md](operit.md#sikkatucad)). The screen of the package links it by one button. Without
+the screen the link is a file. In SikkatuCAD open **Settings** → **API for agents**, switch on
+**HTTP on 127.0.0.1:8765**, copy the token, and write both down where only you can read them:
 
 ```
-cd ~/.sikkatu/projects/house
-mkdir -p inputs/local
-printf '{"cad_api": {"port": 8765, "token": "%s"}}\n' 'TOKEN OF SIKKATUCAD' > inputs/local/tools.json
-chmod 600 inputs/local/tools.json
+umask 077
+printf '{"port": 8765, "token": "%s"}\n' 'TOKEN OF SIKKATUCAD' > ~/.sikkatu/cad.json
 ```
 
-Sikkatu reads the file only when nobody else can. The token goes to no reply, no journal and no
-model. The operation that sends the files over, `out.publish`, comes with PR 6.10; until then
-`sikkatu:save` puts them into the folder Download, and SikkatuCAD opens them from there.
+That holds for every project. One project can have a link of its own in its
+`inputs/local/tools.json`, mode 600: `{"cad_api": {"port": 8765, "token": "..."}}`.
+
+Sikkatu reads such a file only when nobody else can. The token goes to no reply, no journal and no
+model. Two operations use the link. `out_publish` sends the house as it stands and has it shown,
+`edits_fetch` brings what you made in SikkatuCAD. The server over HTTP does both by itself for
+the project that is worked at; over stdio the model has to call them.

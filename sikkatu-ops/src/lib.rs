@@ -7,7 +7,8 @@
 //! the transaction with crash recovery and snapshots ([`store`]) are only reached
 //! through it. What the servers share with the dialogue is here too: the skills an agent
 //! reads ([`skills`]), the files a client sends before the call that uses them
-//! ([`staging`]), and what a screen beside the conversation shows of a project ([`screen`]).
+//! ([`staging`]), what a screen beside the conversation shows of a project ([`screen`],
+//! [`solid`]), and what goes to SikkatuCAD ([`exchange`]) and comes back from it ([`edits`]).
 
 pub mod answer;
 pub mod brief;
@@ -15,6 +16,8 @@ pub mod call;
 pub mod design;
 pub mod dispatch;
 pub mod earth;
+pub mod edits;
+pub mod exchange;
 pub mod gates;
 pub mod inputs;
 pub mod journal;
@@ -31,6 +34,7 @@ pub mod runs;
 pub mod screen;
 pub mod second;
 pub mod skills;
+pub mod solid;
 pub mod solve;
 pub mod staging;
 pub mod status;

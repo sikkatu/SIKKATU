@@ -32,12 +32,48 @@ globalThis.ToolPkg = {
 };
 globalThis.getEnv = (name) => asked('env', name);
 globalThis.getLang = () => 'en';
+/** An intent of Android: what it is for, and its flags. */
+const intentOf = (what) => ({
+  what,
+  flags: 0,
+  addFlags(more) {
+    this.flags |= more;
+    return this;
+  },
+});
+const classes = {
+  'android.content.res.Resources': () => {
+    const locale = { toLanguageTag: () => asked('language') };
+    const configuration = {
+      getLocales: () => ({ get: () => locale }),
+      smallestScreenWidthDp: asked('width'),
+    };
+    return { getSystem: () => ({ getConfiguration: () => configuration }) };
+  },
+  'android.net.Uri': () => ({ parse: (uri) => uri }),
+  'android.content.Intent': () => ({ newInstance: (action, uri) => intentOf(`${action} ${uri}`) }),
+};
+const activity = {
+  getPackageManager: () => ({
+    getLaunchIntentForPackage: (id) => (asked('installed', id) ? intentOf(id) : null),
+  }),
+  startActivity: ({ what, flags }) => asked('start', what, flags),
+  getSystemService(name) {
+    if (name !== 'clipboard') throw new Error(`no service ${name}`);
+    const text = asked('clipboard');
+    const item = { coerceToText: () => text };
+    const clip = { getItemCount: () => 1, getItemAt: () => item };
+    return { getPrimaryClip: () => (text === null ? null : clip) };
+  },
+};
 globalThis.Java = {
   type(name) {
-    if (name !== 'android.content.res.Resources') throw new Error(`no class ${name}`);
-    const locale = { toLanguageTag: () => asked('language') };
-    const configuration = { getLocales: () => ({ get: () => locale }) };
-    return { getSystem: () => ({ getConfiguration: () => configuration }) };
+    if (!(name in classes)) throw new Error(`no class ${name}`);
+    return classes[name]();
+  },
+  getActivity() {
+    if (asked('hidden')) throw new Error('current activity is null');
+    return activity;
   },
 };
 // Nothing here takes so long that a time runs out.

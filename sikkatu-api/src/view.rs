@@ -7,7 +7,7 @@
 //!
 //! | Path under `/view` | What it is |
 //! | --- | --- |
-//! | (nothing), `app.js`, `app.css` | the page; it holds nothing of anybody, so it needs no token |
+//! | (nothing), `app.js`, `solid.js`, `app.css` | the page; it holds nothing of anybody, so it needs no token |
 //! | `texts?lang=TAG` | its words, the same |
 //! | `key` | the key of the page, for a program that has the token |
 //! | `houses` | the reply of `project.list` |
@@ -17,6 +17,8 @@
 //! | `picture/PROJECT/foundation` | what the house stands on |
 //! | `picture/PROJECT/plot` | the plot with the house in it |
 //! | `picture/PROJECT/RUN/VARIANT/LEVEL` | a storey of a variant |
+//! | `solid/PROJECT` | the house in three dimensions, PNG ([`sikkatu_ops::solid`], PR 6.10): `look`, `storey`, `ids`, `size=W,H`, `variant=RUN.ID` for the house a variant would be, `plain=1` without letters on it, and from where: `eye=X,Y,Z`, `target=X,Y,Z`, `fov`. Its header [`CAMERA`] says from where it is seen |
+//! | `touch/PROJECT` | the element at the pixel `at=X,Y` of the same picture, and what is known of it |
 //!
 //! The key. A page of a browser is no place for the token of the server: what it holds, a
 //! browser may keep and show. So the page is given a key of its own ([`Key`]), made anew by
@@ -28,8 +30,10 @@ use std::io::Read;
 use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
+use sikkatu_ops::exchange::{is_linked, Look};
 use sikkatu_ops::lang::{self, Lang};
 use sikkatu_ops::screen::{self, Shown};
+use sikkatu_ops::solid::{self, Asked};
 use sikkatu_ops::{lock, project_dir, sha256_hex, CallCode, CallError};
 
 use crate::calls::Calls;
@@ -42,10 +46,17 @@ const LOOK: Duration = Duration::from_millis(400);
 /// The tag of a page while there is no project.
 const NONE: &str = "none";
 
+/// Where a picture in three dimensions says from where it is seen.
+const CAMERA: &str = "Sikkatu-Camera";
+/// The least and the most pixels of a side of such a picture, and what it has unasked.
+const SIDES: std::ops::RangeInclusive<u32> = 64..=2400;
+const SIZE: (u32, u32) = (900, 640);
+
 /// The files of the page. They say themselves where they may take anything from: from this
 /// server only.
 const PAGE: &str = include_str!("view/page.html");
 const SCRIPT: &str = include_str!("view/app.js");
+const SOLID: &str = include_str!("view/solid.js");
 const STYLE: &str = include_str!("view/app.css");
 const FROM_HERE: &str = "default-src 'none'; script-src 'self'; style-src 'self'; \
     img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'";
@@ -78,6 +89,8 @@ pub fn opens(method: &str, names: &[&str]) -> bool {
         ("GET", ["view" | "files" | "jobs", ..]) => true,
         // A file of the user for the conversation, and a call he does not want to wait for.
         ("POST", ["blobs"]) | ("DELETE", ["jobs", _]) => true,
+        // The link to SikkatuCAD, which only the user can make.
+        ("GET" | "PUT" | "DELETE", ["cad"]) | ("POST", ["cad", "show", _]) => true,
         _ => false,
     }
 }
@@ -92,6 +105,7 @@ pub fn open_to_all(names: &[&str], tag: Option<&str>) -> Option<Answer> {
     Some(match names {
         ["view"] => file("text/html; charset=utf-8", PAGE),
         ["view", "app.js"] => file("text/javascript; charset=utf-8", SCRIPT),
+        ["view", "solid.js"] => file("text/javascript; charset=utf-8", SOLID),
         ["view", "app.css"] => file("text/css; charset=utf-8", STYLE),
         ["view", "texts"] => {
             let l = tag.map_or_else(lang::current, nearest);
@@ -112,7 +126,7 @@ fn nearest(tag: &str) -> Lang {
 }
 
 /// The directory of the project `name`.
-fn root_of(calls: &Calls, name: &str) -> Result<std::path::PathBuf, Answer> {
+pub fn root_of(calls: &Calls, name: &str) -> Result<std::path::PathBuf, Answer> {
     let root = project_dir(&calls.settings.projects, name)?;
     if lock::is_project(&root) {
         return Ok(root);
@@ -122,7 +136,7 @@ fn root_of(calls: &Calls, name: &str) -> Result<std::path::PathBuf, Answer> {
 }
 
 /// The project of the last call.
-fn last(calls: &Calls) -> Option<String> {
+pub fn last(calls: &Calls) -> Option<String> {
     let projects = &calls.settings.projects;
     let of = |e: fs::DirEntry| {
         let name = e.file_name().into_string().ok()?;
@@ -157,10 +171,15 @@ pub fn house(
             None => {}
             Some(name) => {
                 let root = root_of(calls, &name)?;
+                calls.looked.at(&name);
                 let at_work = at_work(calls, &name);
-                let now = Some((name.clone(), screen::stamp(&root), at_work.clone()));
+                let linked = is_linked(&root, calls.settings.cad.as_deref());
+                let now = Some((name.clone(), screen::stamp(&root), at_work.clone(), linked));
                 if seen != now {
                     let mut house = screen::house(&root)?;
+                    house["ways"] = ways(calls, &name);
+                    house["linked"] = linked.into();
+                    house["solid"] = solid::can().into();
                     house["name"] = name.into();
                     house["jobs"] = in_words(at_work, &house["lang"]);
                     let tag = sha256_hex(house.to_string().as_bytes());
@@ -177,6 +196,23 @@ pub fn house(
             return Ok(Answer::json(200, v.to_string()));
         }
         std::thread::sleep(LOOK);
+    }
+}
+
+/// The changes with which the house comes out that the last call has refused, each checked by
+/// building it (PR 3.19): in words. Null when the last call was no such refusal.
+fn ways(calls: &Calls, name: &str) -> Value {
+    let refused = calls.jobs.last_on(name);
+    let reply = refused.filter(|(op, _)| *op == "plan.generate");
+    let reply = reply.and_then(|(_, json)| serde_json::from_str::<Value>(&json?).ok());
+    let reply = reply.unwrap_or_default();
+    let of = reply
+        .pointer("/error/data/report/ways")
+        .and_then(Value::as_array);
+    let texts: Vec<&Value> = of.into_iter().flatten().map(|w| &w["text"]).collect();
+    match texts.len() {
+        0 => Value::Null,
+        _ => json!(texts),
     }
 }
 
@@ -229,15 +265,135 @@ pub fn picture(calls: &Calls, name: &str, names: &[&str]) -> Result<Option<Answe
     }))
 }
 
+/// `N` numbers parted by commas.
+pub fn numbers<const N: usize>(text: &str) -> Option<[f64; N]> {
+    let all: Option<Vec<f64>> = text.split(',').map(|n| n.trim().parse().ok()).collect();
+    let all = all.filter(|a| a.iter().all(|n| n.is_finite()))?;
+    all.try_into().ok()
+}
+
+/// What picture in three dimensions is asked for by the fields that `take` gives; else the
+/// field that is not to be understood.
+pub fn asked(mut take: impl FnMut(&str) -> Option<String>) -> Result<Asked, String> {
+    let mut read = |name: &str| take(name).filter(|t| !t.is_empty());
+    let odd = |name: &str, text: &str| format!("{name}={text}");
+    let look = read("look").unwrap_or_else(|| "house".into());
+    let look = match serde_json::from_value(json!(look)) {
+        // The sheet of the variants is a drawing.
+        Ok(Look::Variants) | Err(_) => return Err(odd("look", &look)),
+        Ok(look) => look,
+    };
+    let size = match read("size") {
+        None => SIZE,
+        Some(t) => {
+            let side = |n: f64| Some(n as u32).filter(|n| SIDES.contains(n));
+            let both = numbers::<2>(&t).and_then(|[w, h]| side(w).zip(side(h)));
+            both.ok_or_else(|| odd("size", &t))?
+        }
+    };
+    let mut camera = json!({});
+    for name in ["eye", "target"] {
+        if let Some(t) = read(name) {
+            camera[name] = json!(numbers::<3>(&t).ok_or_else(|| odd(name, &t))?);
+        }
+    }
+    if let Some(t) = read("fov") {
+        camera["fov"] = json!(numbers::<1>(&t).ok_or_else(|| odd("fov", &t))?[0]);
+    }
+    let ids = read("ids").unwrap_or_default();
+    let variant = read("variant");
+    let variant = match variant.as_deref().map(|v| v.split_once('.')) {
+        Some(None) => return Err(odd("variant", &variant.unwrap_or_default())),
+        of => of.flatten().map(|(run, id)| (run.into(), id.into())),
+    };
+    Ok(Asked {
+        variant,
+        look,
+        storey: read("storey"),
+        ids: ids
+            .split(',')
+            .filter(|i| !i.is_empty())
+            .map(Into::into)
+            .collect(),
+        camera: Some(camera).filter(|c| c["eye"].is_array()),
+        size,
+        plain: read("plain").is_some(),
+    })
+}
+
+/// The house `name` in three dimensions.
+pub fn solid(calls: &Calls, name: &str, asked: &Asked) -> Result<Answer, Answer> {
+    let drawn = calls.solids.draw(&root_of(calls, name)?, asked)?;
+    let of = &drawn.said["camera"];
+    let camera = json!({
+        "eye": of["eye"],
+        "target": of["target"],
+        "fov": of["fov"],
+        // The least and the greatest x, y and z of what is seen, metres.
+        "box": drawn.said["fit"]["bbox"],
+    });
+    Ok(Answer::new(200, "image/png", drawn.png).with(CAMERA, camera.to_string()))
+}
+
+/// What is at the pixel `at` of that picture.
+pub fn touch(
+    calls: &Calls,
+    name: &str,
+    asked: &Asked,
+    (x, y): (f64, f64),
+) -> Result<Answer, Answer> {
+    let at = (x.max(0.0) as u32, y.max(0.0) as u32);
+    let found = calls.solids.touched(&root_of(calls, name)?, asked, at)?;
+    Ok(Answer::json(200, found.to_string()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_picture_is_asked_for_in_words_and_numbers() {
+        let of = |query: &str| {
+            let mut given: Vec<(&str, &str)> =
+                query.split('&').filter_map(|p| p.split_once('=')).collect();
+            asked(|name| {
+                let at = given.iter().position(|(n, _)| *n == name)?;
+                Some(given.remove(at).1.to_string())
+            })
+        };
+        let usual = of("").unwrap();
+        assert_eq!((usual.size, usual.camera), (SIZE, None));
+        let one = of("look=way&storey=lvl-1&ids=col-1,col-2&size=400,300").unwrap();
+        assert_eq!(one.look, Look::Way);
+        assert_eq!((one.size, one.ids.len()), ((400, 300), 2));
+        let from = of("eye=1,2.5,-3&target=0,0,0&fov=30").unwrap().camera;
+        let expected = json!({"eye": [1.0, 2.5, -3.0], "target": [0.0, 0.0, 0.0], "fov": 30.0});
+        assert_eq!(from, Some(expected));
+
+        let of_run = of("variant=plan-0123456789ab.c2&plain=1").unwrap();
+        assert_eq!(of_run.variant.unwrap().1, "c2");
+        assert!(of_run.plain);
+        for wrong in [
+            "look=roof",
+            "look=variants",
+            "variant=c2",
+            "size=9,9",
+            "size=10",
+            "eye=1,2",
+            "eye=1,2,NaN",
+        ] {
+            assert_eq!(of(wrong).unwrap_err(), wrong);
+        }
+    }
 
     #[test]
     fn a_key_opens_what_the_page_shows() {
         for (method, path) in [
             ("GET", "view/houses"),
             ("GET", "view/house/p"),
+            ("GET", "view/solid/p"),
+            ("PUT", "cad"),
+            ("POST", "cad/show/p"),
             ("GET", "files/p/out/model.ifc"),
             ("GET", "jobs"),
             ("POST", "blobs"),

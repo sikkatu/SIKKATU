@@ -69,8 +69,9 @@ pub fn external_allowed(pkg: &str) -> Option<&'static [&'static str]> {
     match pkg {
         "openbim-ifc" => Some(&["sikkatu-ifc"]),
         "ureq" => Some(&["sikkatu-llm"]),
-        // The server reads its requests with it (PR 6.7).
-        "httparse" => Some(&["sikkatu-api"]),
+        // The server reads its requests with it (PR 6.7), the client of SikkatuCAD the
+        // answers (PR 6.10).
+        "httparse" => Some(&["sikkatu-api", "sikkatu-verify"]),
         "acadrust" => Some(&["sikkatu-brief", "sikkatu-docs", "sikkatu-verify"]),
         "cadbridge" => Some(&["sikkatu-verify"]),
         // The reader of reports in PDF (PR 3.9).

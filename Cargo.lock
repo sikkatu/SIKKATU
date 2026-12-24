@@ -881,7 +881,7 @@ checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
 [[package]]
 name = "cadbridge"
 version = "0.1.0"
-source = "git+https://github.com/sikkatu/SikkatuCAD?rev=c02373a2e5a61813c30f93443d96382215d313e7#c02373a2e5a61813c30f93443d96382215d313e7"
+source = "git+https://github.com/sikkatu/SikkatuCAD?rev=9bd5b9a954d5b922cbc4e1af1aa1737a76c4a637#9bd5b9a954d5b922cbc4e1af1aa1737a76c4a637"
 dependencies = [
  "acadrust",
  "crc32fast",
@@ -892,6 +892,7 @@ dependencies = [
  "rustybuzz",
  "serde_json",
  "ttf-parser",
+ "unicode-properties",
  "unicode-script",
 ]
 
@@ -3160,6 +3161,7 @@ dependencies = [
 name = "sikkatu-ops"
 version = "0.0.0"
 dependencies = [
+ "libm",
  "schemars",
  "serde",
  "serde_json",
@@ -3223,6 +3225,7 @@ name = "sikkatu-verify"
 version = "0.0.0"
 dependencies = [
  "cadbridge",
+ "httparse",
  "libm",
  "schemars",
  "serde",

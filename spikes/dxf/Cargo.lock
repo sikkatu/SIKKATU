@@ -618,7 +618,7 @@ checksum = "1fd0f2584146f6f2ef48085050886acf353beff7305ebd1ae69500e27c67f64b"
 [[package]]
 name = "cadbridge"
 version = "0.1.0"
-source = "git+https://github.com/sikkatu/SikkatuCAD?rev=c02373a2e5a61813c30f93443d96382215d313e7#c02373a2e5a61813c30f93443d96382215d313e7"
+source = "git+https://github.com/sikkatu/SikkatuCAD?rev=9bd5b9a954d5b922cbc4e1af1aa1737a76c4a637#9bd5b9a954d5b922cbc4e1af1aa1737a76c4a637"
 dependencies = [
  "acadrust",
  "crc32fast",
@@ -629,6 +629,7 @@ dependencies = [
  "rustybuzz",
  "serde_json",
  "ttf-parser",
+ "unicode-properties",
  "unicode-script",
 ]
 

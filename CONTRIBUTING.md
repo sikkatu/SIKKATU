@@ -80,7 +80,8 @@ x86_64 and arm64 (`cargo run --release --locked -p xtask -- chain`: after a chan
 frame, loads, the analysis or the choice of bars `--update` writes their numbers,
 `tests/solve/houses.tsv`, for the reviewer to read); and `cad-lib`, the core of
 SikkatuCAD on x86_64 and arm64 (`cargo clippy -p sikkatu-verify --features cad-lib --all-targets --locked -- -D
-warnings`, `cargo test -p sikkatu-verify --features cad-lib --locked cad_`).
+warnings`, `cargo test -p sikkatu-verify --features cad-lib --locked cad_`, and the house it draws for the screen:
+`cargo test -p sikkatu-ops -p sikkatu-api --features sikkatu-ops/cad-lib --locked --test solid --test cad`).
 
 Apply the patch to a fresh clone of `main` with `git am` and run them there: that is what
 the maintainer will do.

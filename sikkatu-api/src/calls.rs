@@ -7,11 +7,13 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
+use sikkatu_ops::solid::Solids;
 use sikkatu_ops::{
     dispatch_with, lock, project_dir, second, staging, trace, Actor, Call, CallCode, CallError,
     Channel, Effect, Env, LlmMode, LlmUse, Registry, Sha256Hex,
 };
 
+use crate::cad::Looked;
 use crate::jobs::{Asked, Jobs, Keep, Refused};
 use crate::shelf;
 
@@ -66,10 +68,14 @@ pub struct Settings {
     /// The mark of the package that started the server, which `GET /health` tells: a newer one
     /// knows by it that this program is not the one it has.
     pub package: Option<String>,
+    /// The file with the link of this machine to SikkatuCAD, whether it is there or not
+    /// ([`sikkatu_ops::exchange::home_link`]).
+    pub cad: Option<PathBuf>,
 }
 
 impl Settings {
-    /// The settings with everything else as usual, no log, and a server nobody can end.
+    /// The settings with everything else as usual, no log, no SikkatuCAD, and a server nobody
+    /// can end.
     pub fn new(projects: impl Into<PathBuf>) -> Settings {
         Settings {
             projects: projects.into(),
@@ -79,6 +85,7 @@ impl Settings {
             log: Box::new(|_| {}),
             leave: Box::new(|| {}),
             package: None,
+            cad: None,
         }
     }
 }
@@ -104,6 +111,10 @@ pub(crate) struct About {
 pub(crate) struct Calls {
     pub settings: Settings,
     pub jobs: Arc<Jobs>,
+    /// The project a page looks at.
+    pub looked: Looked,
+    /// The houses that are looked at in three dimensions.
+    pub solids: Solids,
 }
 
 impl Calls {
@@ -128,6 +139,8 @@ impl Calls {
         Ok(Calls {
             settings,
             jobs: Arc::new(jobs),
+            looked: Looked::default(),
+            solids: Solids::default(),
         })
     }
 
@@ -143,6 +156,7 @@ impl Calls {
         };
         env.trace = Some(session.to_string());
         env.suanpan = second::installed();
+        env.cad.clone_from(&self.settings.cad);
         env
     }
 

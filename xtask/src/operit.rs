@@ -45,18 +45,21 @@ const HOUSE: &str = include_str!("operit/house.ui.js");
 const CARD: &str = include_str!("operit/card.ui.js");
 const MAIN: &str = include_str!("operit/main.js");
 
-/// After these operations there is something new to see: the model is told how to show it.
-const SHOWN: [&str; 10] = [
-    "arch.edit_batch",
-    "arch.move_wall",
-    "arch.resize_room",
-    "arch.swap_rooms",
-    "plan.apply",
-    "plan.from_sketch",
-    "plan.generate",
-    "project.restore",
-    "solve.run",
-    "struct.derive",
+/// After these operations there is something new to see: the model is told how to show it. What
+/// is said of the whole house is shown in three dimensions, by a look of `out.publish`
+/// (PR 6.10); a plan as it is.
+const SHOWN: [(&str, Option<&str>); 11] = [
+    ("arch.edit_batch", None),
+    ("arch.move_wall", None),
+    ("arch.resize_room", None),
+    ("arch.swap_rooms", None),
+    ("loads.build", Some("way")),
+    ("plan.apply", None),
+    ("plan.from_sketch", None),
+    ("plan.generate", None),
+    ("project.restore", None),
+    ("solve.run", Some("used")),
+    ("struct.derive", Some("house")),
 ];
 
 /// The tools of the package that are no operations, and what they take, `true` for what they
@@ -431,7 +434,10 @@ fn made(cards: bool, program: Option<&[u8]>) -> Value {
         let all = t["parameters"].as_array().into_iter().flatten();
         all.map(|p| p["name"].clone()).collect()
     };
-    let shown: Vec<String> = SHOWN.iter().map(|o| o.replace('.', "_")).collect();
+    let shown = |name: &str| {
+        let of = SHOWN.iter().find(|(o, _)| o.replace('.', "_") == name);
+        of.map(|(_, look)| look.map_or(json!(true), |l| json!(l)))
+    };
     let mut about = Map::new();
     for t in declared(cards) {
         let name = t["name"].as_str().expect("a name").to_string();
@@ -439,8 +445,8 @@ fn made(cards: bool, program: Option<&[u8]>) -> Value {
         if reads(&name) {
             one["reads"] = true.into();
         }
-        if shown.contains(&name) {
-            one["shows"] = true.into();
+        if let Some(how) = shown(&name) {
+            one["shows"] = how;
         }
         about.insert(name, one);
     }
@@ -572,6 +578,13 @@ fn processor(bytes: &[u8]) -> Result<&'static str, String> {
     }
 }
 
+/// Whether the program carries the core of SikkatuCAD (feature `cad-lib`, PR 6.10), which draws
+/// the house in three dimensions: the places in its sources are in the program, for a message.
+fn has_core(program: &[u8]) -> bool {
+    let place = b"/rust-bridge/src/view.rs";
+    program.windows(place.len()).any(|w| w == place)
+}
+
 // ---------------------------------------------------------------- the command
 
 struct Wanted {
@@ -608,9 +621,10 @@ fn write(w: &Wanted) -> Result<(), String> {
     let with = match program {
         Some(bytes) => {
             let processor = processor(bytes)?;
-            let licences = licences(&format!("{processor}-unknown-linux-gnu"))?;
+            let features: &[&str] = if has_core(bytes) { &["cad-lib"] } else { &[] };
+            let licences = licences(&format!("{processor}-unknown-linux-gnu"), features)?;
             notices.push(("THIRD_PARTY_LICENSES.txt", licences.into_bytes()));
-            format!("with the program for {processor}")
+            format!("with the program for {processor} {}", features.join(" "))
         }
         None => "without the program: it has to be in the Linux of Operit".to_string(),
     };

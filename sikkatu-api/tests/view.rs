@@ -46,6 +46,7 @@ fn view_page_is_open_and_empty() {
     for (path, kind) in [
         ("/view", "text/html; charset=utf-8"),
         ("/view/app.js", "text/javascript; charset=utf-8"),
+        ("/view/solid.js", "text/javascript; charset=utf-8"),
         ("/view/app.css", "text/css; charset=utf-8"),
     ] {
         let r = with(&s, "", &format!("GET {path}"), b"");
@@ -62,17 +63,29 @@ fn view_page_is_open_and_empty() {
         assert_eq!(r.json()["lang"], lang);
     }
     let words = with(&s, "", "GET /view/texts", b"").json();
-    // Every word the script asks for is there: an unknown one would be `undefined` in it.
-    let script = with(&s, "", "GET /view/app.js", b"").body;
-    let script = String::from_utf8(script).unwrap();
+    // Every word the scripts ask for is there: an unknown one would be `undefined` in them.
     let mut asked = 0;
-    for part in script.split("words.").skip(1) {
-        let of = |c: char| c.is_ascii_alphanumeric() || c == '_';
-        let name: String = part.chars().take_while(|c| of(*c)).collect();
-        assert!(words.get(&name).is_some(), "words.{name}");
-        asked += 1;
+    for name in ["app.js", "solid.js"] {
+        let script = with(&s, "", &format!("GET /view/{name}"), b"").body;
+        let script = String::from_utf8(script).unwrap();
+        for part in script.split("words.").skip(1) {
+            let of = |c: char| c.is_ascii_alphanumeric() || "_.".contains(c);
+            let path: String = part.chars().take_while(|c| of(*c)).collect();
+            // What stands after a text, a list or a name that is only known then is no word.
+            let mut found = &words;
+            for (i, one) in path.split('.').enumerate() {
+                if i > 0 && !found.is_object() {
+                    break;
+                }
+                let Some(next) = found.get(one) else {
+                    panic!("words.{path} of {name}");
+                };
+                found = next;
+            }
+            asked += 1;
+        }
     }
-    assert!(asked > 60, "{asked}");
+    assert!(asked > 80, "{asked}");
     let r = with(&s, "", "POST /view", b"");
     assert_eq!(r.no(), bad(405, "http-method"));
     let r = with(&s, "", "GET /view/app.js?x=1", b"");
@@ -230,6 +243,43 @@ fn view_shows_a_call_at_work() {
         let now = s.get("/view/house/house").json();
         (now["house"]["jobs"] == json!([])).then_some(())
     });
+}
+
+/// A house that does not come out of its brief: the page has the changes that were checked, to
+/// be chosen by a touch, until something else is done (PR 6.10).
+#[test]
+fn view_has_the_ways_out_of_a_refused_plan() {
+    let s = server();
+    let call = |op: &str, args: Value| {
+        let v = json!({"op": op, "args": args, "project": "narrow", "reason": "a test"});
+        s.post("/call?wait=60", "", v.to_string().as_bytes())
+    };
+    let done = |op: &str, args: Value| {
+        let r = call(op, args);
+        assert_eq!(r.status, 200, "{op}: {}", r.json());
+        r.json()["result"].take()
+    };
+    let house = || s.get("/view/house/narrow").json()["house"].take();
+    done("project.new", json!({"title": "narrow"}));
+    let text = "A one-storey house of 110 m2 with two bedrooms, a living room and a kitchen on \
+                a plot of 9 by 24 metres, the road on the south side.";
+    done("brief.parse", json!({"text": text}));
+    let summary = done("brief.summary", json!({}));
+    let yes = json!({"summary_hash": summary["summary_hash"], "owner_reply": "yes"});
+    done("brief.confirm", yes);
+    assert_eq!(house()["ways"], Value::Null);
+    let r = call("plan.generate", json!({})).json();
+    assert_eq!(r["error"]["code"], "op-failed", "{r}");
+    let told = r["error"]["message"].as_str().unwrap();
+    let ways = house()["ways"].take();
+    let ways = ways.as_array().unwrap();
+    assert!(!ways.is_empty());
+    for way in ways {
+        assert!(told.contains(way.as_str().unwrap()), "{way}: {told}");
+    }
+    // Other words have come since: they are no answer to it any more.
+    done("brief.parse", json!({"text": "Three bedrooms."}));
+    assert_eq!(house()["ways"], Value::Null);
 }
 
 /// A page that was not told which house to show follows the conversation.
