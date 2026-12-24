@@ -1,24 +1,24 @@
 # ci on main: success
 
-- commit: `6508bbf88fe890ddb0811952c13549c91e79c33d` PR 6.9 fix: the screen of Operit begins by itself
-- run: https://github.com/sikkatu/SIKKATU/actions/runs/51640244353 (attempt 1, event push)
-- written: 2026-12-24T18:19:36Z
+- commit: `be79d4a8a5f3becffb4d46a13e22b448ad430ae2` Project status: PR 5.7 in progress
+- run: https://github.com/sikkatu/SIKKATU/actions/runs/51669764812 (attempt 1, event push)
+- written: 2026-12-24T21:43:19Z
 
 | Job | Result | Minutes | Failed steps |
 | --- | --- | --- | --- |
-| spike-ifc | success | 0.6 |  |
+| arm64 | success | 9.8 |  |
 | spike-operit | success | 0.5 |  |
-| test | success | 14.3 |  |
-| arm64 | success | 9.4 |  |
-| chain (ubuntu-22.04-arm, arm64) | success | 8.2 |  |
-| chain (ubuntu-latest, amd64) | success | 8.9 |  |
-| spike-geopdf | success | 4 |  |
-| spike-suanpan | success | 1.1 |  |
-| advisories | success | 0.4 |  |
-| spike-dxf | success | 8.2 |  |
-| cad-lib (ubuntu-latest) | success | 4.8 |  |
-| cad-lib (ubuntu-22.04-arm) | success | 2.9 |  |
+| spike-ifc | success | 0.6 |  |
+| spike-geopdf | success | 4.7 |  |
+| chain (ubuntu-22.04-arm, arm64) | success | 8 |  |
+| test | success | 17.3 |  |
+| advisories | success | 0.3 |  |
+| chain (ubuntu-latest, amd64) | success | 11.2 |  |
+| cad-lib (ubuntu-22.04-arm) | success | 4.2 |  |
+| spike-dxf | success | 5.7 |  |
+| cad-lib (ubuntu-latest) | success | 4 |  |
 | deny | success | 0.3 |  |
+| spike-suanpan | success | 1.3 |  |
 
 Logs: `logs/<job>.log`, the last 3000 lines of each finished job.
 
