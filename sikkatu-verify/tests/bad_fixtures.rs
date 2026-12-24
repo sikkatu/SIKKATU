@@ -14,14 +14,14 @@ use std::path::PathBuf;
 
 use serde_json::Value;
 use sikkatu_model::patch::apply_patch;
-use sikkatu_model::results::Results;
+use sikkatu_model::results::{Results, Second};
 use sikkatu_model::{from_json_str, Code};
 use sikkatu_verify::{
     verify_in, verify_text, Beside, CadRecorded, Scope, Suite, VerifyReport, NO_FRAME, RESULTS,
 };
 
 /// Codes given by operations, not by checks; they have tests of their operations.
-const RUNTIME: [&str; 27] = [
+const RUNTIME: [&str; 26] = [
     "brief-conflict",
     "sketch-units-suspect",
     "sketch-open-contour",
@@ -37,7 +37,6 @@ const RUNTIME: [&str; 27] = [
     "pile-no-capacity",
     "pile-cap-too-big",
     "solver-failed",
-    "solver-timeout",
     "design-not-converged",
     "ifc-mesh-failed",
     "rule-source-missing",
@@ -130,23 +129,25 @@ fn bad_fixtures() {
 
 /// A spoiled analysis: `<code>.results.patch.json` is a JSON Patch to the analysis of
 /// `house-a` (`tests/solve/house-a.results.json`). The check `results` on the house with its
-/// loads finds nothing in the analysis as it is and exactly the code in the spoiled one.
+/// loads finds nothing in the analysis as it is and exactly the code in the spoiled one. So with
+/// what another program has found beside a good one: `<code>.second.json` (PR 4.5).
 #[test]
 fn bad_results_fixtures() {
     let mut model = from_json_str(&read("fixtures/house-a/project.json")).unwrap();
     model.loads = sikkatu_struct::build_loads(&model, 1).unwrap().0;
     let next = model.loads.cases.len() as u64 + 1;
     model.meta.next_id.insert("lc".into(), next);
-    let judged = |results: &Value| -> VerifyReport {
+    let judged = |results: &Value, second: Option<&Second>| -> VerifyReport {
         let results: Results = serde_json::from_value(results.clone()).unwrap();
         let beside = Beside {
             results: Some(&results),
+            second,
             ..Beside::default()
         };
         verify_in(&model, Some(Scope::Results), beside).unwrap()
     };
     let good: Value = serde_json::from_str(&read("solve/house-a.results.json")).unwrap();
-    let r = judged(&good);
+    let r = judged(&good, None);
     assert_eq!(r.issues, []);
     assert_eq!(r.checks_run, ["schema", RESULTS]);
     let mut seen = BTreeSet::new();
@@ -159,12 +160,40 @@ fn bad_results_fixtures() {
         let patch: Value = serde_json::from_str(&read(&format!("fixtures/bad/{name}"))).unwrap();
         let mut spoiled = good.clone();
         apply_patch(&mut spoiled, &patch).unwrap_or_else(|e| panic!("{name}: {e}"));
-        let found = judged(&spoiled).issues;
+        let found = judged(&spoiled, None).issues;
         let codes: Vec<&str> = found.iter().map(|i| i.code.as_str()).collect();
         assert_eq!(codes, [code.as_str()], "{name}");
         let words = format!("{} {}", found[0].message, found[0].hint);
         assert!(!words.contains(['{', '}']), "{words}");
         seen.insert(code);
+    }
+    for code in [Code::SolversDiffer, Code::SecondSolverFailed] {
+        let name = format!("fixtures/bad/{code}.second.json");
+        let second: Second = serde_json::from_str(&read(&name)).unwrap();
+        let found = judged(&good, Some(&second)).issues;
+        let codes: Vec<&str> = found.iter().map(|i| i.code.as_str()).collect();
+        assert_eq!(codes, [code.as_str()], "{name}");
+        let words = format!("{} {}", found[0].message, found[0].hint);
+        assert!(!words.contains(['{', '}']), "{words}");
+        seen.insert(code);
+        // Of a house that has changed nothing is said but that.
+        let patch = read("fixtures/bad/stale-results.results.patch.json");
+        let mut stale = good.clone();
+        apply_patch(&mut stale, &serde_json::from_str(&patch).unwrap()).unwrap();
+        let found = judged(&stale, Some(&second)).issues;
+        assert_eq!(found.len(), 1);
+        // Without what differs the two agree.
+        let agreed = Second {
+            failed: None,
+            compared: second
+                .compared
+                .iter()
+                .filter(|c| c.agrees())
+                .cloned()
+                .collect(),
+            ..second
+        };
+        assert_eq!(judged(&good, Some(&agreed)).issues, []);
     }
     let checks = Suite::standard().checks();
     let check = checks.iter().find(|c| c.id() == RESULTS).unwrap();

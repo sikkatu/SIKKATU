@@ -3,7 +3,7 @@
 //! `cargo xtask --help` lists the commands; each one is a module of the
 //! `xtask` library (`schema`, `tablet`, `refs`, `verify_golden`, `ifc_golden`,
 //! `cad_record`, `brief`, `plan`, `sketch`, `chat`, `geology`, `pile`, `structure`,
-//! `loads`, `trace`, `smoke`).
+//! `loads`, `solve`, `second`, `trace`, `smoke`).
 
 fn main() {
     let code = run(std::env::args().skip(1).collect());
@@ -36,6 +36,7 @@ fn run(args: Vec<String>) -> i32 {
         Some("struct-golden") => xtask::structure::run(&rest),
         Some("loads-golden") => xtask::loads::run(&rest),
         Some("solve-golden") => xtask::solve::run(&rest),
+        Some("second-check") => xtask::second::run(&rest),
         Some("trace-golden") => xtask::trace::run(&rest),
         Some("http-smoke") => xtask::smoke::run(&rest),
         Some(other) => {
@@ -96,6 +97,9 @@ fn print_help() {
     );
     println!("  loads-golden [--update]  the loads of the samples for a drawing program against tests/loads/");
     println!("  solve-golden [--update]  the analysis of the samples against tests/solve/");
+    println!(
+        "  second-check [NAME...] [--suanpan PATH] [--report DIR] [--record]\n                           houses calculated by sikkatu and by suanPan, and how far apart the two are"
+    );
     println!(
         "  trace-golden [--update]  the summary of the trace of tests/trace/ against expected.txt"
     );

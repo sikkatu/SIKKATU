@@ -237,6 +237,8 @@ pub struct ChatSetup<'a> {
     /// The terminal that confirms what the gates hold for confirmation; none with
     /// `--input`.
     pub terminal: Option<&'a dyn Terminal>,
+    /// suanPan of this machine for the second calculation of a house (PR 4.5).
+    pub suanpan: Option<PathBuf>,
 }
 
 /// A failure of the model the dialogue goes on after: no answer, an answer that stayed
@@ -551,6 +553,7 @@ impl<'a> Chat<'a> {
         e.clock = self.setup.clock;
         e.uuid = self.setup.uuid;
         e.trace = Some(self.setup.session.clone());
+        e.suanpan = self.setup.suanpan.clone();
         e.terminal = match actor {
             Actor::Agent => self.setup.terminal,
             Actor::User | Actor::External => None,
@@ -1339,6 +1342,7 @@ pub fn run_dialogue(
         clock,
         uuid,
         terminal: None,
+        suanpan: None,
     };
     let mut chat = Chat::open(setup, client)?;
     let mut turns = Vec::new();
@@ -1492,6 +1496,7 @@ pub(crate) mod tests {
             clock,
             uuid,
             terminal,
+            suanpan: None,
         };
         (Chat::open(setup, client).unwrap(), script)
     }

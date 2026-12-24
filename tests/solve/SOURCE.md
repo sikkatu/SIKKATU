@@ -1,7 +1,7 @@
 # The analysis of the samples
 
 Who: written with sikkatu in PR 4.4; no engineer has signed the numbers yet
-Date: 2026-12-23
+Date: 2026-12-23, the answers of suanPan 2026-12-24
 Source: the houses `tests/fixtures/house-a` and `tests/fixtures/house-b` with the loads `loads.build` gives them; the stiffness, the combinations and the limits of sags of the norm package `sp-ru` (`data/norms/sp-ru/analysis.json`, `loads.json`).
 
 ## Files
@@ -13,6 +13,14 @@ Source: the houses `tests/fixtures/house-a` and `tests/fixtures/house-b` with th
 - `<sample>.expected.json`: the same numbers from a separate calculation. The test
   `the_samples_agree_with_a_separate_calculation` of `sikkatu-solve` holds the first to the
   second: within 1 % of the largest number of a kind, the twist of beams within 5 %.
+
+- `house-a.suanpan.txt`: what suanPan answers about `house-a` (PR 4.5), the name of each of its
+  files and its row; the tests read it where suanPan is not at hand
+  (`tests/stub/suanpan-answers`). `cargo xtask second-check --record` writes it. This one was not
+  written by suanPan yet but by a program with the formulas of its elements (`EB31OS`, `SGCMS`,
+  `B31`, `Joint`), in Python, apart from both. In CI suanPan itself calculates `house-a` and
+  eleven more houses beside sikkatu (`.github/workflows/suanpan.yml`, job `second`; its reports are
+  on the branch `ci-evidence`).
 
 `house-a` stands on separate pile caps with grade beams, `house-b` on a raft.
 

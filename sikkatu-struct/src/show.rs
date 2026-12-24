@@ -6,14 +6,18 @@
 use std::collections::BTreeMap;
 
 use serde::Deserialize;
+use sikkatu_model::lang::num;
 use sikkatu_model::lang::{object, ByLang, TextFile};
 use sikkatu_model::loads_file::{
     CaseOf, CombinationOf, ElementOf, LoadOf, LoadShape, LoadsFile, ModelFile, PassOf, ProjectOf,
-    SurfaceOf, Units, FORMAT, VERSION,
+    SurfaceOf, Units, BASE, FORMAT, ROOF, VERSION,
 };
 use sikkatu_model::units::poly;
-use sikkatu_model::{Load, LoadValue, LoadWhat, Project, Real, RoomKind, Xy, Xyz};
-use sikkatu_norms::{CaseSpec, Duration, LimitState};
+use sikkatu_model::{
+    BeamKind, FootingKind, Level, Load, LoadCase, LoadNature, LoadValue, LoadWhat, LvlId, Project,
+    Real, RoomKind, SlabKind, Xy, Xyz,
+};
+use sikkatu_norms::{CaseSpec, Combination, Duration, LimitState, NormPackage};
 
 use crate::cases::{kind_key, lying, OPENING};
 use crate::down::way_down;
@@ -27,6 +31,147 @@ struct Names(BTreeMap<LoadWhat, String>);
 fn names() -> &'static BTreeMap<LoadWhat, String> {
     static T: ByLang<Names> = ByLang::new();
     &object::<Names>(TextFile::Texts, "load_names", &T).0
+}
+
+/// The words for a combination (object `combination_names`).
+#[derive(Deserialize)]
+struct Combined {
+    strength: String,
+    strength_long: String,
+    sag: String,
+    sag_long: String,
+    /// All that always lies there.
+    house: String,
+    /// A case that is there in part.
+    part: String,
+}
+
+/// The combinations of the loads with their factors by the cases, named by what is in them:
+/// `Strength: the weight of the house + people and furniture + work on the roof (90 %)`.
+pub(crate) fn combinations(norms: &dyn NormPackage, cases: &[LoadCase]) -> Vec<CombinationOf> {
+    static T: ByLang<Combined> = ByLang::new();
+    let t = object(TextFile::Texts, "combination_names", &T);
+    let specs: Vec<CaseSpec> = cases.iter().map(CaseSpec::from).collect();
+    let one = |c: Combination| {
+        let factor = |id| c.terms.iter().find(|t| &t.0 == id).map_or(0.0, |t| t.1);
+        let factors: Vec<f64> = cases.iter().map(|x| factor(&x.id)).collect();
+        let strength = c.state == LimitState::Uls;
+        // What is there of each case that may be absent, the leading one first.
+        let short = cases.iter().zip(&factors);
+        let short = short.filter(|(x, f)| x.nature != LoadNature::Permanent && **f != 0.0);
+        let mut there: Vec<(f64, String)> = short
+            .map(|(x, f)| (f / if strength { x.gamma_f.0 } else { 1.0 }, small(&x.name)))
+            .collect();
+        there.sort_by(|a, b| b.0.total_cmp(&a.0));
+        let mut what = t.house.clone();
+        for (share, name) in there {
+            let pct = (share * 100.0).round();
+            what.push_str(" + ");
+            what.push_str(&if pct == 100.0 {
+                name
+            } else {
+                t.part.replace("{case}", &name).replace("{pct}", &num(pct))
+            });
+        }
+        let name = match (strength, c.duration) {
+            (true, Duration::Full) => &t.strength,
+            (true, Duration::Long) => &t.strength_long,
+            (false, Duration::Full) => &t.sag,
+            (false, Duration::Long) => &t.sag_long,
+        };
+        let total = cases.iter().zip(&factors).map(|(x, f)| f * x.total_kn.0);
+        CombinationOf {
+            name: name.replace("{what}", &what),
+            total_kn: round(total.sum(), 10.0),
+            factors: factors.iter().map(|f| Real(*f)).collect(),
+            state: if strength { "ULS" } else { "SLS" }.to_string(),
+            duration: match c.duration {
+                Duration::Full => "full",
+                Duration::Long => "long",
+            }
+            .to_string(),
+            id: c.id,
+        }
+    };
+    norms.combinations(&specs).into_iter().map(one).collect()
+}
+
+/// A name inside a sentence.
+fn small(name: &str) -> String {
+    let mut c = name.chars();
+    let first = c.next().map(|c| c.to_lowercase().to_string());
+    first.unwrap_or_default() + c.as_str()
+}
+
+/// Where a part of the frame is: the labels of the axes and the part of the house.
+pub(crate) struct Place {
+    pub axes: Option<String>,
+    pub storey: String,
+}
+
+/// The places of the parts of the frame by their ids.
+pub(crate) fn places(p: &Project, guid: &dyn Fn(&str) -> String) -> BTreeMap<String, Place> {
+    let st = &p.structure;
+    let floor = |level: &LvlId| guid(level.as_str());
+    let mut out = BTreeMap::new();
+    let mut add = |id: &str, axes: Option<String>, storey: String| {
+        out.insert(id.to_string(), Place { axes, storey });
+    };
+    for c in &st.columns {
+        // The storey of its foot, which is below the floor when it stands on a cap.
+        let below = |l: &&Level| l.elevation_mm.0 < c.bottom_z_mm.0 + l.height_mm.0 / 2;
+        let storeys = || p.levels.iter();
+        let stands = storeys().filter(below).max_by_key(|l| l.elevation_mm.0);
+        let level = stands.or_else(|| storeys().min_by_key(|l| l.elevation_mm.0));
+        let storey = level.map_or(BASE.to_string(), |l| floor(&l.id));
+        add(c.id.as_str(), Some(p.axes_at(&c.node)), storey);
+    }
+    for b in &st.beams {
+        let storey = match b.kind {
+            BeamKind::Roof => ROOF.to_string(),
+            BeamKind::Floor | BeamKind::Lintel => floor(&b.level),
+        };
+        add(b.id.as_str(), Some(p.axes_from(&b.a, &b.b)), storey);
+    }
+    let over = |contour: &[Xy]| {
+        let (xs, ys) = (
+            contour.iter().map(|q| q.0 .0),
+            contour.iter().map(|q| q.1 .0),
+        );
+        let lo = [xs.clone().min()?, ys.clone().min()?];
+        p.axes_over(lo, [xs.max()?, ys.max()?])
+    };
+    for s in &st.slabs {
+        let storey = match s.kind {
+            SlabKind::Roof => ROOF.to_string(),
+            SlabKind::Floor => floor(&s.level),
+        };
+        add(s.id.as_str(), over(&s.contour), storey);
+    }
+    // A pile and its cap are where the column over them is.
+    let of_column = |id| st.columns.iter().find(|c| &c.id == id);
+    let under = |cap: &str| {
+        let piles = st.piles.iter().filter(|q| q.cap.as_str() == cap);
+        let mut columns = piles.filter_map(|q| of_column(q.column.as_ref()?));
+        columns.next().map(|c| p.axes_at(&c.node))
+    };
+    for f in &st.footings {
+        let id = f.id.as_str();
+        let axes = match (f.kind, &f.a, &f.b) {
+            (FootingKind::GradeBeam, Some(a), Some(b)) => Some(p.axes_from(a, b)),
+            (FootingKind::PileCap, ..) if under(id).is_some() => under(id),
+            _ => f.contour.as_deref().and_then(over),
+        };
+        add(id, axes, BASE.to_string());
+    }
+    for q in &st.piles {
+        let at = [q.x_mm.0, q.y_mm.0];
+        let column = q.column.as_ref().and_then(of_column);
+        let axes = column.map(|c| p.axes_at(&c.node));
+        let axes = axes.or_else(|| p.axes_over(at, at));
+        add(q.id.as_str(), axes, BASE.to_string());
+    }
+    out
 }
 
 fn round(v: f64, places: f64) -> Real {
@@ -93,6 +238,15 @@ pub fn loads_file(
         .chain(f.bars.iter().map(|b| (b.id.as_str(), b.top)))
         .chain(f.posts.iter().map(|c| (c.id.as_str(), c.top)))
         .collect();
+    let places = places(p, guid);
+    // A load from a roof belongs to the roof, on whatever it lies.
+    let roof = |id: &str| p.arch.roofs.iter().any(|r| r.id.as_str() == id);
+    let storey = |l: &Load| match l.from() {
+        Some(id) if roof(id) => ROOF.to_string(),
+        _ => places
+            .get(l.on())
+            .map_or(String::new(), |q| q.storey.clone()),
+    };
     let mut loads = Vec::new();
     for c in &p.loads.cases {
         for l in &c.loads {
@@ -104,6 +258,7 @@ pub fn loads_file(
                 what: l.what(),
                 on: guid(l.on()),
                 from: l.from().map(guid),
+                storey: storey(l),
                 points: Vec::new(),
                 holes: Vec::new(),
                 kpa: None,
@@ -144,10 +299,12 @@ pub fn loads_file(
         let plan: Vec<Xy> = s.points.iter().map(|q| Xy::new(q.0 .0, q.1 .0)).collect();
         let area = poly(&plan).area() as f64 * 1e-6;
         let case = p.loads.cases.get(s.case)?;
+        let stair = p.arch.stairs.iter().find(|t| t.id.as_str() == s.on);
         Some(SurfaceOf {
             case: case.id.clone(),
             what: s.what,
             on: guid(&s.on),
+            storey: stair.map_or(ROOF.to_string(), |t| guid(t.from.as_str())),
             points: s.points,
             kpa: round(s.kpa, 1000.0),
             kn: kn(s.kpa * area),
@@ -162,38 +319,19 @@ pub fn loads_file(
         kn: x.kn.iter().map(|v| kn(*v)).collect(),
     });
     let elements = way.through.iter().map(|(id, v)| {
-        let column = p.structure.columns.iter().find(|c| c.id.as_str() == id);
         let pile = p.structure.piles.iter().find(|q| q.id.as_str() == id);
+        let place = places.get(id);
         let element = ElementOf {
             id: id.clone(),
-            axes: column.map(|c| p.axes_at(&c.node)),
+            axes: place.and_then(|q| q.axes.clone()),
+            storey: place.map_or(String::new(), |q| q.storey.clone()),
             kn: v.iter().map(|v| kn(*v)).collect(),
             allow_kn: pile.and_then(|q| q.allow_kn),
         };
         (guid(id), element)
     });
-    let specs: Vec<CaseSpec> = p.loads.cases.iter().map(CaseSpec::from).collect();
     let norms = sikkatu_norms::package(p.meta.norm_package.as_str());
-    let combinations = norms.map_or(Vec::new(), |n| n.combinations(&specs));
-    let combinations = combinations.into_iter().map(|c| {
-        let factor = |id| c.terms.iter().find(|t| &t.0 == id).map_or(0.0, |t| t.1);
-        let total = p.loads.cases.iter().map(|x| factor(&x.id) * x.total_kn.0);
-        CombinationOf {
-            total_kn: round(total.sum(), 10.0),
-            factors: specs.iter().map(|x| Real(factor(&x.id))).collect(),
-            state: match c.state {
-                LimitState::Uls => "ULS",
-                LimitState::Sls => "SLS",
-            }
-            .to_string(),
-            duration: match c.duration {
-                Duration::Full => "full",
-                Duration::Long => "long",
-            }
-            .to_string(),
-            id: c.id,
-        }
-    });
+    let combinations = norms.map_or(Vec::new(), |n| combinations(n, &p.loads.cases));
     let used = |w: &LoadWhat| {
         let of_frame = p.loads.cases.iter().flat_map(|c| &c.loads);
         of_frame.into_iter().any(|l| l.what() == *w)
@@ -231,7 +369,7 @@ pub fn loads_file(
                 values: c.values.clone(),
             })
             .collect(),
-        combinations: combinations.collect(),
+        combinations,
         loads,
         surfaces: surfaces.collect(),
         passes: passes.collect(),

@@ -254,6 +254,26 @@ Tablet, build `bf64343`; the 4.3 release gives the same numbers wherever it has 
    settlements 0.5%, piles 0.05%, bars 2.7%. The house takes 0.7 to 1 s, its frequencies 3 to
    4.5 s. The first run read the moments of the slabs wrongly, three numbers a point instead of
    four; the rows it kept are right.
+10. **A plate that holds on piles: `SGCMS`** (PR 4.5, 2026-12-24; by the formulas of the sources
+   and in CI, not in this probe). `S4` takes the shear of a plate at one point, so besides the
+   three ways a rigid plate can move it has two more shapes that cost nothing. Under a slab on
+   beams nothing wakes them. Under a raft on piles they wake: in `tests/fixtures/house-b` the
+   forces of the piles come out 7% apart from the analysis of the program at 300 mm rectangles and
+   51% at 150 mm, while that analysis itself stays (134.87 and 134.90 kN in the most loaded pile).
+
+   `element SGCMS T i j k l M t` is a thin plate (`DKT4`) with a membrane whose joints also turn
+   about the vertical (`SGCMQ`). Only a rigid plate moves for nothing in it. With `SGCMS` the piles
+   of the same raft are 0.04% apart, over 43 houses at most 0.08%, and the moments of slabs come
+   closer as well (at most 7.9% of the largest one, where S4 is 22% off in the house of item 9).
+   `Element S` gives 60 numbers: five points, the middle of the plate first, at each three through
+   the thickness as in S4.
+
+   The formulas, written again apart from suanPan, give the displacement its author left in
+   `Example/Element/DKT4.supan` to all five digits. Those he left in `SGCMQ.supan` and
+   `SGCMS.supan` belong to an earlier version of the element with 11 shapes of stress in the
+   membrane: with 11 the formulas give them, with the 12 of the commit used here other ones
+   (0.68553 against 0.69243). A house under its own weight and its people feels nothing of it: its
+   membranes are almost idle.
 
 ## Runs
 
@@ -266,16 +286,16 @@ Tablet, build `bf64343`; the 4.3 release gives the same numbers wherever it has 
 
 1. **How suanPan reaches the tablet:** the CI build of the commit in `third_party/suanpan.rev`
    (suanPan 4.4, `01880e6`; `bf64343` before 2026-12-10), for statics and for frequencies alike.
-   `sikkatu-solve` takes the archive of the prerelease `suanpan-<first 7 characters>`, checks it
-   against `third_party/suanpan.sha256` and unpacks it anywhere: it runs directly
-   (`RPATH=$ORIGIN`, glibc symbols up to 2.38). The release from suanPan's own site is not used:
+   `tools/suanpan-fetch.sh` takes the archive of the prerelease `suanpan-<first 7 characters>`,
+   checks it against `third_party/suanpan.sha256` and unpacks it into `~/.sikkatu/suanpan`; it
+   would run from anywhere (`RPATH=$ORIGIN`, glibc symbols up to 2.38). The release from suanPan's own site is not used:
    4.3 has neither `ModalRecorder` nor `ModalForceRecorder`, and its RUNPATH makes it run only
    through its wrapper. suanPan is updated as new versions come out: a new
    `third_party/suanpan.rev`; CI builds and publishes it once; `pin.sh` writes its sha256 to
    `third_party/suanpan.sha256`; the probe passes in CI and on the tablet before anything else
    uses it.
-2. **How `sikkatu-solve` runs it:** `suanPan -nu -nc -f model.sp` in the work folder, without
-   `-np`, and every model ends with `analyze ignore-warning`. A run has failed when suanPan exits
+2. **How sikkatu runs it** (`sikkatu-ops/src/second.rs`): `suanPan -nu -nc -f model.sp` in a
+   folder of its own, which is its `HOME` as well (it keeps a history there), without `-np`, and every model ends with `analyze ignore-warning`. A run has failed when suanPan exits
    non-zero or on a signal, when its output has an `[ERROR]` line, or when a recorder file is
    missing.
    Warnings go to the run's log.
@@ -289,7 +309,8 @@ Tablet, build `bf64343`; the 4.3 release gives the same numbers wherever it has 
    ref-09-stiff-modal). `mpc` is not used: it is exact in statics, but needs a non-symmetric
    solver and a stiffness that is not singular without the links, and it crashes a frequency
    step.
-6. **Column and raft:** the B31 column and the S4 plate share the node; one plate node holds UR3.
+6. **Column and raft:** the column and the plate share the node. The plate is an `SGCMS` (item 10),
+   not an `S4`. Its columns keep it from turning about the vertical, so no node holds UR3.
 7. **Element axes:** every B31 takes its orientation vector from the symmetric rule above, so
    suanPan's transposition error does not matter. S[1] is Mz and S[2] is My in local axes, signs
    as in the table; shear from the slope of the moments or from RF; torsion is not read from B31.
@@ -299,7 +320,10 @@ Tablet, build `bf64343`; the 4.3 release gives the same numbers wherever it has 
    `EB31OS`, `IW = 0`, warping left free everywhere, its orientation from the symmetric rule. B31
    stays for the stiff arms of the pile caps. The house is calculated by `sikkatu-solve` itself,
    which needs no other program; suanPan is the second, independent calculation where it can run:
-   in CI and in Operit.
+   in CI and in Operit (PR 4.5: `sikkatu-solve/src/deck.rs` writes the model, `solve.run` runs
+   it). Slabs and rafts are `SGCMS` (item 10). The matrix is kept by half its band
+   (`set symm_mat true`, `set band_mat true`): a house of 33 000 unknowns takes a quarter of a
+   gigabyte instead of three quarters.
 10. **HDF5:** `hdf5-pure` 0.48.0, no C library. Frequencies come from `R{T}-Modal.h5`; the check
    against `Eigenvalue.h5` must give no difference, the log only its 5 digits.
 

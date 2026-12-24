@@ -13,8 +13,9 @@
 //! * `off`: none.
 //!
 //! `cadtool` is a path (a relative one from the project directory) or a name looked up in
-//! `PATH`. `cad_api`, `publish_keep`, `suanpan` and `xc` belong to later phases and are
-//! only read here, so a file written for them now stays valid.
+//! `PATH`. So is `suanpan`, the program of the second calculation of a house
+//! ([`crate::second`], PR 4.5); `off` in its place is none. `cad_api`, `publish_keep` and `xc`
+//! belong to later phases and are only read here, so a file written for them now stays valid.
 
 use std::fs;
 use std::io;
@@ -153,10 +154,10 @@ impl Tools {
     }
 }
 
-/// The core of SikkatuCAD for the project `root` as `op` sees it: the refusals
-/// `tools-json-mode`, `tools-json-invalid` and `cad-view-missing` when it cannot say.
-pub fn cad_view_for(op: &str, root: &Path) -> Result<Option<Box<dyn CadView>>, CallError> {
-    let tools = Tools::load(root).map_err(|e| match e {
+/// The settings of the project `root` as `op` sees them: the refusals `tools-json-mode`,
+/// `tools-json-invalid` and `tools-json-unreadable` when the file was not taken.
+pub fn tools_for(op: &str, root: &Path) -> Result<Tools, CallError> {
+    Tools::load(root).map_err(|e| match e {
         ToolsError::Mode(mode) => {
             op_failed(op, "tools-json-mode", &[("mode", format!("{mode:o}"))])
         }
@@ -166,8 +167,13 @@ pub fn cad_view_for(op: &str, root: &Path) -> Result<Option<Box<dyn CadView>>, C
             &[("line", line.to_string()), ("column", column.to_string())],
         ),
         ToolsError::Unreadable(why) => op_failed(op, "tools-json-unreadable", &[("detail", why)]),
-    })?;
-    tools
+    })
+}
+
+/// The core of SikkatuCAD for the project `root` as `op` sees it: the refusals of
+/// [`tools_for`], and `cad-view-missing` when the one asked for is not there.
+pub fn cad_view_for(op: &str, root: &Path) -> Result<Option<Box<dyn CadView>>, CallError> {
+    tools_for(op, root)?
         .cad_view(root)
         .map_err(|m| op_failed(op, "cad-view-missing", &[("cad", m.as_str().to_string())]))
 }

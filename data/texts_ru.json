@@ -441,6 +441,7 @@
     "own_assumption": "допущение Sikkatu, проверяет инженер"
   },
   "load_names": {"frame": "Каркас и фундамент", "floor": "Полы", "ceiling": "Потолки", "wall": "Стены, двери и окна", "stair": "Лестницы", "soil": "Грунт на ростверках", "roof": "Кровля", "people": "Люди и мебель", "repair": "Работы на кровле", "snow": "Снег"},
+  "combination_names": {"strength": "Прочность: {what}", "strength_long": "Прочность, долгие нагрузки: {what}", "sag": "Прогибы: {what}", "sag_long": "Прогибы, долгие нагрузки: {what}", "house": "вес дома", "part": "{case} ({pct} %)"},
   "masonry": {"aac": "Газобетонные блоки", "hollow_block": "Пустотные блоки", "brick": "Полнотелый кирпич"},
   "struct_check": {
     "column": "колонна {id}",
@@ -470,6 +471,18 @@
     "balance": "{case}: на дом приходится {loads} кН, а сваи отвечают {piles} кН",
     "over": "на неё приходится {kn} кН, а нести она может {allow} кН",
     "pulled": "её тянет вверх с силой {kn} кН",
-    "sag": "прогиб {mm} мм на пролёте {span} м, допустимо {limit} мм"
+    "sag": "прогиб {mm} мм на пролёте {span} м, допустимо {limit} мм",
+    "differ": "{what}: {ours} у Sikkatu и {theirs} у {program}",
+    "between": "; ",
+    "pile": "нагрузка на сваю {id}, кН",
+    "down": "осадка и прогиб {id}, мм",
+    "axial": "продольная сила в {id}, кН",
+    "bend": "изгибающий момент в {id}, кН·м",
+    "slab": "изгибающий момент в плите {id}, кН·м/м",
+    "no_start": "программу suanPan не удалось запустить ({detail})",
+    "no_time": "suanPan не ответила за {detail} с",
+    "no_output": "suanPan печатала без конца",
+    "no_error": "suanPan остановилась с ошибкой: {detail}",
+    "no_answer": "suanPan не записала ответ {detail}"
   }
 }

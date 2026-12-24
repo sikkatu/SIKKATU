@@ -907,6 +907,7 @@ fn verify_all(
     let beside = Beside {
         release: Some(&out),
         results: analysis.as_ref().map(|a| &a.results),
+        second: analysis.as_ref().and_then(|a| a.second.as_ref()),
         cad: cad.as_deref(),
     };
     let report = checked("verify.all", model, scope, beside, ctx)?;

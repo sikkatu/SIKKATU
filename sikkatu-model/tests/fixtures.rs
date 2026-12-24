@@ -79,12 +79,16 @@ fn samples_have_no_findings() {
 #[test]
 fn bad_fixtures() {
     let base: Value = serde_json::from_str(&read("house-a/project.json")).unwrap();
-    // Directories are spoiled releases (`<code>/out/`) and `<code>.results.patch.json` are
-    // patches to an analysis; sikkatu-verify checks them.
+    // Directories are spoiled releases (`<code>/out/`), `<code>.results.patch.json` are patches
+    // to an analysis and `<code>.second.json` what stands beside one; sikkatu-verify checks them.
+    let of_a_run = |p: &PathBuf| {
+        let name = p.to_string_lossy();
+        name.ends_with(".results.patch.json") || name.ends_with(".second.json")
+    };
     let mut files: Vec<PathBuf> = std::fs::read_dir(fixtures().join("bad"))
         .unwrap()
         .map(|e| e.unwrap().path())
-        .filter(|p| p.is_file() && !p.to_string_lossy().ends_with(".results.patch.json"))
+        .filter(|p| p.is_file() && !of_a_run(p))
         .collect();
     files.sort();
     let mut seen = BTreeSet::new();
@@ -371,4 +375,37 @@ fn house_b_shape() {
             b.id
         );
     }
+}
+
+/// A place of the plan by the labels of the axes: a side belongs to the axis beside it, or
+/// to the next one outward.
+#[test]
+fn places_by_the_axes() {
+    let mut p = load("house-a");
+    for (g, label) in p.grid.iter_mut().zip(["1", "2", "3", "4", "A", "B", "C"]) {
+        g.label = label.to_string();
+    }
+    let at = |dir: GridDir| -> Vec<i64> {
+        let of = p.grid.iter().filter(|g| g.dir == dir);
+        of.map(|g| g.pos_mm.0).collect()
+    };
+    let (x, y) = (at(GridDir::X), at(GridDir::Y));
+    assert_eq!((x.len(), y.len()), (4, 3));
+    let over = |lo, hi| p.axes_over(lo, hi).unwrap();
+    assert_eq!(over([x[1], y[2]], [x[1], y[2]]), "2/C");
+    assert_eq!(over([x[0], y[1]], [x[2], y[1]]), "1\u{2013}3/B");
+    assert_eq!(
+        over([x[0] - 150, y[0] - 1500], [x[3] + 150, y[1] + 400]),
+        "1\u{2013}4/A\u{2013}B"
+    );
+    let middle = (x[1] + x[2]) / 2;
+    assert_eq!(over([middle, y[0]], [middle, y[0]]), "2\u{2013}3/A");
+    let node = |x: usize, y: usize| Node {
+        x: p.grid[x].id.clone(),
+        y: p.grid[4 + y].id.clone(),
+    };
+    assert_eq!(p.axes_at(&node(3, 0)), "4/A");
+    assert_eq!(p.axes_from(&node(2, 1), &node(0, 1)), "1\u{2013}3/B");
+    p.grid.clear();
+    assert_eq!(p.axes_over([0, 0], [1, 1]), None);
 }

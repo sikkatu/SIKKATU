@@ -179,6 +179,7 @@ pub fn project_status(model: &Project, _: &Value, ctx: &OpCtx) -> Result<Value, 
     let analysis = analysis_of(ctx.root, model);
     let beside = Beside {
         results: analysis.as_ref().map(|a| &a.results),
+        second: analysis.as_ref().and_then(|a| a.second.as_ref()),
         ..Beside::default()
     };
     let run = Suite::standard().run_with(Input::Model(model), rules, None, beside);
@@ -231,7 +232,11 @@ pub fn project_status(model: &Project, _: &Value, ctx: &OpCtx) -> Result<Value, 
         "issues": {"errors": n(Severity::Error), "warnings": n(Severity::Warning)},
         "stale": stale,
         "plan_runs": fresh_plan_runs(model, ctx.root)?,
-        "analysis": analysis.map(|a| json!({"run": a.run, "fresh": a.fresh})),
+        "analysis": analysis.map(|a| json!({
+            "run": a.run,
+            "fresh": a.fresh,
+            "second": a.second.as_ref().map(crate::second::word),
+        })),
         // A draft of a report from geology.read waits for the answers of the user.
         "geology_draft": ctx.root.join(crate::inputs::DRAFT_FILE).is_file(),
         "gates": {"open": open, "closed": closed},

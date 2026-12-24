@@ -1,0 +1,14 @@
+#!/bin/sh
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# A stand-in for suanPan in tests: `suanpan-answers -nu -nc -f MODEL` calculates nothing, it
+# writes the answers kept for house-a (tests/solve/house-a.suanpan.txt) as suanPan writes its
+# own: a file for each thing asked about, into the folder it runs in.
+echo "|  / __| | | | |_) / _\` | '_ \\             Deneb (4.4.0) |"
+if [ "$3" != -f ] || [ ! -f "$4" ]; then
+    echo "[ERROR] command.cpp:2381 ~> Cannot open the input file \"$4\"." >&2
+    exit 0
+fi
+while read -r name row; do
+    printf '%s\n' "$row" > "$name"
+done < "$(dirname "$0")/../solve/house-a.suanpan.txt"
+echo "Time Wasted: 0.1000 Seconds."

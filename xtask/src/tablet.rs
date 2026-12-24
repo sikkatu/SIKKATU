@@ -308,10 +308,12 @@ mod tests {
         let _ = std::fs::remove_dir_all(&t);
     }
 
+    /// A child begins with what its parent holds, and the tests beside this one hold tens of
+    /// megabytes: the big command takes far more than they do.
     #[test]
     fn peak_memory_is_recorded_in_mib() {
         let t = tmp("peak-mem");
-        let big = "x=$(head -c 30000000 /dev/zero | tr '\\0' a); echo ${#x}";
+        let big = "x=$(head -c 160000000 /dev/zero | tr '\\0' a); echo ${#x}";
         std::fs::write(
             t.join("tests/acceptance.tsv"),
             tsv(&[
@@ -333,12 +335,12 @@ mod tests {
         }
         assert_eq!(peaks.len(), 2, "report: {report}");
         assert!(
-            peaks[0] >= 25.0,
+            peaks[0] >= 150.0,
             "big command peak {} MiB, report: {report}",
             peaks[0]
         );
         assert!(
-            peaks[1] < 25.0,
+            peaks[1] < 150.0,
             "true peak {} MiB, report: {report}",
             peaks[1]
         );

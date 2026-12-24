@@ -1681,14 +1681,60 @@ pub struct DesignSettings {
 
 // ---------------------------------------------------------------- construction
 
+/// How far from an axis a side still belongs to it, mm.
+const NEAR_AXIS_MM: i64 = 500;
+
+/// `1` or `1–3`.
+fn labels(from: &str, to: &str) -> String {
+    if from == to {
+        from.to_string()
+    } else {
+        format!("{from}\u{2013}{to}")
+    }
+}
+
 impl Project {
     /// A node of the grid by the labels of its axes: `2/B`.
     pub fn axes_at(&self, n: &Node) -> String {
-        let label = |id: &GrdId| {
-            let axis = self.grid.iter().find(|g| &g.id == id);
-            axis.map_or(id.to_string(), |g| g.label.clone())
+        self.axes_from(n, n)
+    }
+
+    /// A line between two nodes by the labels of the axes: `1–3/B` (PR 4.5).
+    pub fn axes_from(&self, a: &Node, b: &Node) -> String {
+        let axis = |id: &GrdId| self.grid.iter().find(|g| &g.id == id);
+        let label = |id: &GrdId| axis(id).map_or(id.to_string(), |g| g.label.clone());
+        let at = |id: &GrdId| axis(id).map_or(0, |g| g.pos_mm.0);
+        let span = |a: &GrdId, b: &GrdId| {
+            let (lo, hi) = if at(a) <= at(b) { (a, b) } else { (b, a) };
+            labels(&label(lo), &label(hi))
         };
-        format!("{}/{}", label(&n.x), label(&n.y))
+        format!("{}/{}", span(&a.x, &b.x), span(&a.y, &b.y))
+    }
+
+    /// A rectangle of the plan by the labels of the axes: `1–3/A–C` (PR 4.5). A side belongs
+    /// to the axis nearest to it within [`NEAR_AXIS_MM`], or else to the next one outward.
+    /// `None` without axes in one of the ways.
+    pub fn axes_over(&self, lo: [i64; 2], hi: [i64; 2]) -> Option<String> {
+        let span = |dir: GridDir, lo: i64, hi: i64| -> Option<String> {
+            let mut axes: Vec<&GridAxis> = self.grid.iter().filter(|g| g.dir == dir).collect();
+            axes.sort_by_key(|g| g.pos_mm.0);
+            let near = |v: i64| {
+                let by = axes
+                    .iter()
+                    .filter(|g| (g.pos_mm.0 - v).abs() <= NEAR_AXIS_MM);
+                by.min_by_key(|g| (g.pos_mm.0 - v).abs())
+            };
+            let before = axes.iter().rfind(|g| g.pos_mm.0 < lo);
+            let after = axes.iter().find(|g| g.pos_mm.0 > hi);
+            let from = near(lo).or(before).or(axes.first())?;
+            let to = near(hi).or(after).or(axes.last())?;
+            Some(labels(&from.label, &to.label))
+        };
+        let (x, y) = (
+            span(GridDir::X, lo[0], hi[0])?,
+            span(GridDir::Y, lo[1], hi[1])?,
+        );
+        Some(format!("{x}/{y}"))
     }
 
     /// A new project with empty blocks.

@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! An outside program run within limits (PR 3.11): `cadtool` of SikkatuCAD now, the solver
-//! later. A program that hangs, eats the memory, fills the disk or floods its output must
-//! not take the tablet down with it, and it must not see the keys of the user.
+//! An outside program run within limits (PR 3.11): `cadtool` of SikkatuCAD, and suanPan for
+//! the second calculation of a house (PR 4.5). A program that hangs, eats the memory, fills the
+//! disk or floods its output must not take the tablet down with it, and it must not see the keys
+//! of the user.
 //!
-//! * Time: at most [`Limits::time`]; then the program and every process it started are
-//!   stopped (`SIGKILL` to its process group: it runs in a group of its own).
+//! * Time: at most [`Limits::time`], and no longer than the caller wants it ([`run_in`]); then
+//!   the program and every process it started are stopped (`SIGKILL` to its process group: it
+//!   runs in a group of its own).
 //! * Memory and files: `ulimit -v` and `ulimit -f` of the shell that starts it, set before
 //!   the program runs (a shell, since this workspace has no unsafe code to call
 //!   `setrlimit` itself).
@@ -12,10 +14,12 @@
 //!   program is stopped.
 //! * Environment: only the variables of [`ENV_KEPT`]; a key in the environment of
 //!   Sikkatu (`ANTHROPIC_API_KEY`, a token) does not reach it.
+//! * Place: a program that writes files gets a folder of its own ([`run_in`]), and that folder
+//!   for its home too, so what it keeps for itself stays there.
 
 use std::ffi::{OsStr, OsString};
 use std::io::Read;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -66,6 +70,8 @@ pub enum RunError {
     Time(Duration),
     /// It printed more than the limit; it was stopped.
     Output(usize),
+    /// The caller asked for it no more; it was stopped.
+    Unwanted,
 }
 
 impl std::fmt::Display for RunError {
@@ -79,8 +85,42 @@ impl std::fmt::Display for RunError {
                 t.as_secs()
             ),
             RunError::Output(n) => write!(f, "printed more than {n} bytes; stopped"),
+            RunError::Unwanted => write!(f, "stopped on request"),
         }
     }
+}
+
+/// Whether `p` is a file this process may run.
+pub fn runnable(p: &Path) -> bool {
+    let Ok(m) = std::fs::metadata(p) else {
+        return false;
+    };
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        m.is_file() && m.permissions().mode() & 0o111 != 0
+    }
+    #[cfg(not(unix))]
+    {
+        m.is_file()
+    }
+}
+
+/// The program named by `name`: a path (relative ones from `base`, the project directory) or,
+/// without a `/`, a name looked up in `PATH`. `None` when there is no such file or it may not
+/// be run.
+pub fn find_program(name: &str, base: &Path) -> Option<PathBuf> {
+    if name.is_empty() {
+        return None;
+    }
+    if name.contains('/') {
+        let p = base.join(name);
+        return runnable(&p).then_some(p);
+    }
+    let path = std::env::var_os("PATH")?;
+    std::env::split_paths(&path)
+        .map(|d| d.join(name))
+        .find(|p| runnable(p))
 }
 
 /// The variables of `vars` a program gets: those of [`ENV_KEPT`].
@@ -158,6 +198,31 @@ fn stop(child: &mut Child) {
 
 /// Runs `program` with `args` within `limits`, waits for it and gives what it printed.
 pub fn run_limited(program: &Path, args: &[&OsStr], limits: &Limits) -> Result<Output, RunError> {
+    run(program, args, None, limits, &|| false)
+}
+
+/// The same in the folder `dir`, which is its home as well, until `unwanted` says that nobody
+/// waits for it any more.
+pub fn run_in(
+    dir: &Path,
+    program: &Path,
+    args: &[&OsStr],
+    limits: &Limits,
+    unwanted: &dyn Fn() -> bool,
+) -> Result<Output, RunError> {
+    // A relative path would be looked for from the folder.
+    let from_here = |p: &Path| std::path::absolute(p).map_err(|e| RunError::Start(e.to_string()));
+    let dir = from_here(dir)?;
+    run(&from_here(program)?, args, Some(&dir), limits, unwanted)
+}
+
+fn run(
+    program: &Path,
+    args: &[&OsStr],
+    dir: Option<&Path>,
+    limits: &Limits,
+    unwanted: &dyn Fn() -> bool,
+) -> Result<Output, RunError> {
     #[cfg(unix)]
     let mut cmd = {
         use std::os::unix::process::CommandExt;
@@ -183,6 +248,9 @@ pub fn run_limited(program: &Path, args: &[&OsStr], limits: &Limits) -> Result<O
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
+    if let Some(dir) = dir {
+        cmd.current_dir(dir).env("HOME", dir);
+    }
     let mut child = cmd.spawn().map_err(|e| RunError::Start(e.to_string()))?;
     let over = Arc::new(AtomicBool::new(false));
     let out = reader(
@@ -209,6 +277,11 @@ pub fn run_limited(program: &Path, args: &[&OsStr], limits: &Limits) -> Result<O
             stop(&mut child);
             let _ = child.wait();
             return Err(RunError::Output(limits.output));
+        }
+        if unwanted() {
+            stop(&mut child);
+            let _ = child.wait();
+            return Err(RunError::Unwanted);
         }
         if Instant::now() >= deadline {
             stop(&mut child);
@@ -298,6 +371,30 @@ mod tests {
         let p = script(d.path(), "flood", "while :; do echo 0123456789abcdef; done");
         let e = run_limited(&p, &[], &small(20_000)).unwrap_err();
         assert_eq!(e, RunError::Output(1 << 20));
+    }
+
+    #[test]
+    fn a_program_that_writes_gets_a_folder() {
+        let d = tempfile::tempdir().unwrap();
+        script(d.path(), "write", "echo here > made\necho \"$HOME\"");
+        let dir = d.path().join("work");
+        std::fs::create_dir(&dir).unwrap();
+        let no = || false;
+        let out = run_in(&dir, &d.path().join("write"), &[], &small(20_000), &no).unwrap();
+        assert!(out.status.success());
+        assert_eq!(std::fs::read_to_string(dir.join("made")).unwrap(), "here\n");
+        let home = String::from_utf8(out.stdout).unwrap();
+        assert_eq!(Path::new(home.trim()), dir);
+        // A folder that is not there: the program does not run at all.
+        let none = d.path().join("none");
+        let e = run_in(&none, &d.path().join("write"), &[], &small(20_000), &no).unwrap_err();
+        assert!(matches!(e, RunError::Start(_)), "{e}");
+        // Nobody waits for it any more.
+        let long = script(d.path(), "long", "sleep 60");
+        let start = Instant::now();
+        let e = run_in(&dir, &long, &[], &small(20_000), &|| true).unwrap_err();
+        assert_eq!(e, RunError::Unwanted);
+        assert!(start.elapsed() < Duration::from_secs(10));
     }
 
     #[test]

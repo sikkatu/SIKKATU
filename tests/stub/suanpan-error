@@ -1,0 +1,6 @@
+#!/bin/sh
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# A stand-in for suanPan in tests that stops on an error. suanPan says so among its words and
+# leaves with 0 all the same, so what it has said counts.
+echo "|  / __| | | | |_) / _\` | '_ \\             Deneb (4.4.0) |"
+echo "[ERROR] BandSymmMat.hpp:101 ~> Error code 7 received, the matrix is probably singular." >&2

@@ -13,6 +13,11 @@
 //! a case has two rows, the most and the least any such choice gives.
 //!
 //! The numbers are the same to the last digit on every machine.
+//!
+//! Where another program for such work is at hand, it calculates the house again (PR 4.5):
+//!
+//! * `second.json`: what it found beside ours ([`Second`]). It is no part of the name of the run:
+//!   a machine without that program gives the same run.
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -26,12 +31,14 @@ use crate::units::Real;
 /// The names of the files in the directory of a run.
 pub const RESULTS: &str = "results.json";
 pub const FORCES: &str = "forces.json";
+pub const SECOND: &str = "second.json";
 /// What the name of a run of the analysis begins with.
 pub const RUN_PREFIX: &str = "solve-";
 /// The values of `format`.
 pub const RESULTS_FORMAT: &str = "sikkatu-results";
 pub const FORCES_FORMAT: &str = "sikkatu-forces";
-/// The version of both files.
+pub const SECOND_FORMAT: &str = "sikkatu-second";
+/// The version of the files.
 pub const VERSION: u32 = 1;
 /// The version of the analysis itself: raised when the program begins to give other numbers
 /// for the same house.
@@ -274,6 +281,100 @@ pub struct PileForces {
     pub x: Vec<Real>,
     pub y: Vec<Real>,
     pub up: Vec<Real>,
+}
+
+/// `second.json`: the same house calculated once more by another program, with all its loads at
+/// once and without factors, and how far the two are apart.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Second {
+    /// Always `sikkatu-second`.
+    pub format: String,
+    pub version: u32,
+    /// The program, and its version when it has said one: `suanPan 4.4.0`.
+    pub program: String,
+    /// Why it has given nothing to compare.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub failed: Option<NoSecond>,
+    pub compared: Vec<Compared>,
+}
+
+impl Second {
+    /// Whether the two calculations agree; `None` when there is no second one.
+    pub fn agrees(&self) -> Option<bool> {
+        match self.failed {
+            Some(_) => None,
+            None => Some(self.compared.iter().all(Compared::agrees)),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct NoSecond {
+    pub why: Why,
+    /// In the words of the program or of the system, the limit it met, the file it has not
+    /// written.
+    pub detail: String,
+}
+
+/// Why another program has given no answer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Why {
+    /// It could not be started.
+    Start,
+    /// It had not finished in the time it was given (`detail`: seconds).
+    Time,
+    /// It printed without end.
+    Output,
+    /// It ended with an error.
+    Error,
+    /// Some of its answers are not there (`detail`: the file).
+    Answer,
+}
+
+/// One kind of numbers of both calculations.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Compared {
+    pub what: What,
+    /// In how many places both were asked for it.
+    pub places: u64,
+    /// The largest of these numbers in the house, here.
+    pub largest: Real,
+    /// The largest difference, and the most that two kinds of finite elements may make.
+    pub apart: Real,
+    pub allowed: Real,
+    /// The part of the house where it is, and both numbers there.
+    pub at: String,
+    pub ours: Real,
+    pub theirs: Real,
+}
+
+impl Compared {
+    pub fn agrees(&self) -> bool {
+        self.apart.0 <= self.allowed.0
+    }
+}
+
+/// What the numbers of two calculations are of.
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum What {
+    /// What a pile carries, kN.
+    Pile,
+    /// How far a place goes down, mm.
+    Down,
+    /// What presses or pulls a column or a beam, kN.
+    Axial,
+    /// What bends it, kN·m.
+    Bend,
+    /// What bends a slab, kN·m per metre of width.
+    Slab,
+}
+
+impl What {
+    pub const ALL: [What; 5] = [What::Pile, What::Down, What::Axial, What::Bend, What::Slab];
 }
 
 /// The hash of all the analysis reads of a project: the frame, the loads with their factors,

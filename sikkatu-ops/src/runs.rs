@@ -9,9 +9,10 @@
 //! * `runs.list`: every run, the newest first, with its kind and whether it was made for the
 //!   house as it stands (`fresh`).
 //! * `runs.get {run?, part?, ids?}`: a part of a run: of an analysis its `summary` (with the
-//!   balance of the loads), `piles`, `columns`, `beams` or `slabs`, of a plan its
-//!   `candidates`; `ids` leaves the named elements. Without `run` it is the analysis of the
-//!   house as it stands, or the newest there is.
+//!   balance of the loads), `piles`, `columns`, `beams` or `slabs`, or `second`, how the second
+//!   calculation by another program compares with it (PR 4.5); of a plan its `candidates`;
+//!   `ids` leaves the named elements. Without `run` it is the analysis of the house as it
+//!   stands, or the newest there is.
 
 use std::fs;
 use std::io::Write;
@@ -20,7 +21,7 @@ use std::path::Path;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use sikkatu_model::results::{scheme_hash, Results, RESULTS, RUN_PREFIX};
+use sikkatu_model::results::{scheme_hash, Results, Second, RESULTS, RUN_PREFIX};
 use sikkatu_model::Project;
 
 use crate::call::{CallCode, CallError};
@@ -36,22 +37,27 @@ pub const MADE_FILE: &str = "made.json";
 /// What the name of a run of the planner begins with.
 const PLAN_PREFIX: &str = "plan-";
 
-fn internal(e: impl std::fmt::Display) -> CallError {
+pub(crate) fn internal(e: impl std::fmt::Display) -> CallError {
     CallError::new(CallCode::Internal, &[("reason", e.to_string())])
 }
 
-/// Writes the files of a run, each through a temporary one, and then `made.json`.
+/// Writes a file of a run through a temporary one.
+pub fn write_file(dir: &Path, name: &str, bytes: &[u8]) -> Result<(), CallError> {
+    let tmp = dir.join(format!("{name}.tmp"));
+    let mut f = fs::File::create(&tmp).map_err(internal)?;
+    f.write_all(bytes)
+        .and_then(|()| f.sync_all())
+        .map_err(internal)?;
+    fs::rename(&tmp, dir.join(name)).map_err(internal)
+}
+
+/// Writes the files of a run, and then `made.json`.
 pub fn write_run(ctx: &OpCtx, run: &str, files: &[(&str, &[u8])]) -> Result<(), CallError> {
     let dir = ctx.root.join(RUNS).join(run);
     fs::create_dir_all(&dir).map_err(internal)?;
     let made = json!({"seq": ctx.seq}).to_string();
     for (name, bytes) in files.iter().chain(&[(MADE_FILE, made.as_bytes())]) {
-        let tmp = dir.join(format!("{name}.tmp"));
-        let mut f = fs::File::create(&tmp).map_err(internal)?;
-        f.write_all(bytes)
-            .and_then(|()| f.sync_all())
-            .map_err(internal)?;
-        fs::rename(&tmp, dir.join(name)).map_err(internal)?;
+        write_file(&dir, name, bytes)?;
     }
     Ok(())
 }
@@ -88,6 +94,8 @@ pub struct Analysed {
     /// Whether it was made for the frame and the loads as they stand.
     pub fresh: bool,
     pub results: Results,
+    /// What another program found for the same house (PR 4.5), where there was one.
+    pub second: Option<Second>,
 }
 
 fn read_analysis(root: &Path, run: &str, model: &Project) -> Option<Analysed> {
@@ -99,6 +107,7 @@ fn read_analysis(root: &Path, run: &str, model: &Project) -> Option<Analysed> {
         run: run.to_string(),
         fresh: now == results.scheme_hash,
         results,
+        second: crate::second::read(root, run),
     })
 }
 
@@ -153,6 +162,7 @@ pub enum RunPart {
     Columns,
     Beams,
     Slabs,
+    Second,
     Candidates,
 }
 
@@ -234,6 +244,10 @@ fn runs_get(model: &Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallErr
         RunPart::Columns => ("columns", list(&|| serde_json::to_value(&r.columns))?),
         RunPart::Beams => ("beams", list(&|| serde_json::to_value(&r.beams))?),
         RunPart::Slabs => ("slabs", list(&|| serde_json::to_value(&r.slabs))?),
+        RunPart::Second => (
+            "second",
+            serde_json::to_value(&found.second).map_err(internal)?,
+        ),
         RunPart::Summary | RunPart::Candidates => (
             "summary",
             serde_json::to_value(&r.summary).map_err(internal)?,
@@ -244,6 +258,7 @@ fn runs_get(model: &Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallErr
     if a.part == RunPart::Summary {
         out["balance"] = serde_json::to_value(&r.balance).map_err(internal)?;
         out["scheme"] = serde_json::to_value(&r.scheme).map_err(internal)?;
+        out["second"] = crate::second::said(found.second.as_ref());
     }
     Ok(out)
 }

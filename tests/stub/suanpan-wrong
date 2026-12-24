@@ -1,0 +1,9 @@
+#!/bin/sh
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# A stand-in for suanPan in tests that gives other numbers: the answers of suanpan-answers with
+# everything half as much again as it goes.
+"$(dirname "$0")/suanpan-answers" "$@"
+for f in R1-U*.txt; do
+    awk '{ printf "%s", $1; for (i = 2; i <= NF; i++) printf " %.9e", 1.5 * $i; print "" }' "$f" > more
+    mv more "$f"
+done

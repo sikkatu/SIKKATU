@@ -441,6 +441,7 @@
     "own_assumption": "an assumption of Sikkatu, for an engineer to check"
   },
   "load_names": {"frame": "Frame and foundation", "floor": "Floors", "ceiling": "Ceilings", "wall": "Walls, doors and windows", "stair": "Stairs", "soil": "Soil on the pile caps", "roof": "Roof", "people": "People and furniture", "repair": "Work on the roof", "snow": "Snow"},
+  "combination_names": {"strength": "Strength: {what}", "strength_long": "Strength, long loads: {what}", "sag": "Sag: {what}", "sag_long": "Sag, long loads: {what}", "house": "the weight of the house", "part": "{case} ({pct} %)"},
   "masonry": {"aac": "Aerated concrete blocks", "hollow_block": "Hollow blocks", "brick": "Solid brick"},
   "struct_check": {
     "column": "column {id}",
@@ -470,6 +471,18 @@
     "balance": "{case}: {loads} kN lie on the house and the piles answer with {piles} kN",
     "over": "{kn} kN come to it and it may carry {allow} kN",
     "pulled": "it is pulled up with {kn} kN",
-    "sag": "it sags {mm} mm over a span of {span} m, the limit is {limit} mm"
+    "sag": "it sags {mm} mm over a span of {span} m, the limit is {limit} mm",
+    "differ": "{what}: {ours} in Sikkatu and {theirs} in {program}",
+    "between": "; ",
+    "pile": "load on pile {id}, kN",
+    "down": "settlement and sag of {id}, mm",
+    "axial": "axial force in {id}, kN",
+    "bend": "bending moment in {id}, kN·m",
+    "slab": "bending moment in slab {id}, kN·m/m",
+    "no_start": "suanPan could not be started ({detail})",
+    "no_time": "suanPan gave no answer in {detail} s",
+    "no_output": "suanPan printed without end",
+    "no_error": "suanPan stopped with an error: {detail}",
+    "no_answer": "suanPan did not write the answer {detail}"
   }
 }

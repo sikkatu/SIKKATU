@@ -172,6 +172,7 @@ codes! {
     GeologyFar => "geology-far", Warnings, Warning;
     RelationMismatch => "relation-mismatch", Warnings, Warning;
     SolverVersionMismatch => "solver-version-mismatch", Warnings, Warning;
+    SecondSolverFailed => "second-solver-failed", Warnings, Warning;
     LoadPathBroken => "load-path-broken", FrameAndPiles, Error;
     LateralSystemMissing => "lateral-system-missing", FrameAndPiles, Error;
     ColumnGap => "column-gap", FrameAndPiles, Error;
@@ -185,8 +186,8 @@ codes! {
     PileCapTooBig => "pile-cap-too-big", FrameAndPiles, Error;
     NormDataMissing => "norm-data-missing", Analysis, Error;
     SolverFailed => "solver-failed", Analysis, Error;
-    SolverTimeout => "solver-timeout", Analysis, Error;
     EquilibriumError => "equilibrium-error", Analysis, Error;
+    SolversDiffer => "solvers-differ", Analysis, Error;
     ModalMassLow => "modal-mass-low", Analysis, Error;
     PileOverload => "pile-overload", Design, Error;
     PileUplift => "pile-uplift", Design, Error;
@@ -404,7 +405,7 @@ mod tests {
             );
             assert_eq!(Code::parse(s), Some(*c));
         }
-        assert_eq!(Code::ALL.len(), 137);
+        assert_eq!(Code::ALL.len(), 138);
         assert_eq!(
             Code::ALL
                 .iter()

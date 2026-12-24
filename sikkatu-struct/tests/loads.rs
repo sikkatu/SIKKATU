@@ -3,15 +3,18 @@
 //! worked out apart from the program, what each case is made of, snow, other walls, the
 //! way down to the piles, and why there may be no loads.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 use serde_json::Value;
+use sikkatu_model::loads_file::{LoadsFile, ModelFile, BASE, ROOF};
 use sikkatu_model::{
-    from_json_str, validate, ColId, Fact, Lang, Load, LoadPer, LoadWhat, Loads, Masonry, Mm,
-    Project, Real, RoofKind, RoomKind, Snow, Source, Xy,
+    from_json_str, validate, BeamKind, ColId, Fact, Lang, Load, LoadPer, LoadWhat, Loads, Masonry,
+    Mm, Project, Real, RoofKind, RoomKind, Snow, Source, Xy,
 };
-use sikkatu_struct::{build_loads, build_walls, walls_unsaid, way_down, LoadsReport, NoLoads};
+use sikkatu_struct::{
+    build_loads, build_walls, loads_file, walls_unsaid, way_down, LoadsReport, NoLoads,
+};
 
 fn fixture(rel: &str) -> String {
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../tests/fixtures");
@@ -178,6 +181,102 @@ fn the_words_of_the_loads_in_each_language() {
     assert!(!plaster(&p));
     build_walls(&mut p, Masonry::Aac);
     assert!(plaster(&p));
+}
+
+/// The file for a program that draws, with ids in place of `GlobalId`s.
+fn file(p: &Project) -> LoadsFile {
+    let of = ModelFile {
+        file: "model.ifc".into(),
+        sha256: sikkatu_model::sha256_hex(b"model"),
+    };
+    loads_file(p, of, &str::to_string).unwrap()
+}
+
+/// Every load and every part of the frame says where in the house it is: the storey whose
+/// floor it is, the roof or the foundation, and between which axes.
+#[test]
+fn the_file_says_where_in_the_house_it_is() {
+    for name in ["house-a", "house-b"] {
+        let mut p = house(name);
+        p.loads = loads(&p).0;
+        let f = file(&p);
+        let storeys: BTreeSet<&str> = p
+            .levels
+            .iter()
+            .map(|l| l.id.as_str())
+            .chain([BASE, ROOF])
+            .collect();
+        for s in (f.loads.iter().map(|l| &l.storey))
+            .chain(f.surfaces.iter().map(|s| &s.storey))
+            .chain(f.elements.values().map(|e| &e.storey))
+        {
+            assert!(storeys.contains(s.as_str()), "{name}: {s}");
+        }
+        for l in &f.loads {
+            // What a roof brings is the roof's, on whatever it comes down.
+            let of_roof = l.what == LoadWhat::Roof || l.what == LoadWhat::Repair;
+            assert_eq!(l.storey == ROOF, of_roof || on_roof(&p, &l.on), "{l:?}");
+        }
+        for (id, e) in &f.elements {
+            let axes = e.axes.as_deref().unwrap_or_default();
+            assert!(axes.contains('/'), "{name} {id}: {axes}");
+            match id.split('-').next() {
+                Some("ftg" | "pil") => assert_eq!(e.storey, BASE, "{name} {id}"),
+                Some("col") => assert_eq!(e.storey, "lvl-1", "{name} {id}"),
+                _ => assert_ne!(e.storey, BASE, "{name} {id}"),
+            }
+        }
+        // A pile and its cap are where the column over them is.
+        let axes = |id: &str| f.elements[id].axes.clone();
+        for q in &p.structure.piles {
+            let column = q.column.as_ref().map(|c| axes(c.as_str()));
+            assert!(column.is_none_or(|c| c == axes(q.id.as_str())), "{q:?}");
+        }
+        let b = &p.structure.beams[0];
+        let ends = [p.axes_at(&b.a), p.axes_at(&b.b)];
+        let [x0, x1] = ends.each_ref().map(|e| e.split_once('/').unwrap().0);
+        let y = ends[0].split_once('/').unwrap().1;
+        assert_eq!(
+            axes(b.id.as_str()).unwrap(),
+            format!("{x0}\u{2013}{x1}/{y}")
+        );
+    }
+}
+
+fn on_roof(p: &Project, id: &str) -> bool {
+    let beam = p.structure.beams.iter().find(|b| b.id.as_str() == id);
+    beam.is_some_and(|b| b.kind == BeamKind::Roof)
+}
+
+/// A combination says in words what it is for and what acts in it.
+#[test]
+fn combinations_have_names() {
+    let mut p = house("house-a");
+    let cyrillic = |s: &str| s.chars().any(|c| ('\u{400}'..='\u{4ff}').contains(&c));
+    for l in Lang::ALL {
+        let names: Vec<String> = sikkatu_model::lang::with(l, || {
+            p.loads = loads(&p).0;
+            let all = file(&p).combinations.into_iter();
+            all.map(|c| c.name).collect()
+        });
+        assert_eq!(names.iter().collect::<BTreeSet<_>>().len(), 18, "{l:?}");
+        for n in &names {
+            assert!(!n.contains('{') && !n.is_empty(), "{l:?}: {n}");
+            assert_eq!(cyrillic(n), l == Lang::Ru, "{l:?}: {n}");
+        }
+        if l == Lang::En {
+            let of = |i: usize| names[i - 1].as_str();
+            assert_eq!(of(1), "Strength, long loads: the weight of the house");
+            assert_eq!(
+                of(8),
+                "Strength: the weight of the house + people and furniture + work on the roof (90 %)"
+            );
+            assert_eq!(
+                of(14),
+                "Sag, long loads: the weight of the house + work on the roof (35 %) + people and furniture (33 %)"
+            );
+        }
+    }
 }
 
 /// People by the use of the room: 1.5 kPa in a bedroom, 3.0 on the stair.

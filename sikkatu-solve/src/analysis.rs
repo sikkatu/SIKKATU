@@ -20,7 +20,9 @@ use sikkatu_model::{sha256_hex, LoadNature, Project, Real};
 use sikkatu_norms::weights::G;
 use sikkatu_norms::{CaseSpec, Duration, LimitState, NormPackage};
 
+use crate::deck::Deck;
 use crate::house::{Field, House, Run, RunKind, Unfit};
+use crate::second;
 use crate::statics::{Solved, Structure};
 
 /// The two files of a run.
@@ -426,6 +428,15 @@ impl Run {
 
 /// The analysis of a project under its loads.
 pub fn analyse(p: &Project, norms: &dyn NormPackage) -> Result<Analysis, Unfit> {
+    analysed(p, norms, false).map(|a| a.0)
+}
+
+/// The same, and its scheme for another program to calculate it again.
+pub fn analyse_twice(p: &Project, norms: &dyn NormPackage) -> Result<(Analysis, Deck), Unfit> {
+    analysed(p, norms, true)
+}
+
+fn analysed(p: &Project, norms: &dyn NormPackage, deck: bool) -> Result<(Analysis, Deck), Unfit> {
     let stiff = norms.analysis();
     // The sags first, and nothing of their scheme is kept: one of the two is large enough.
     let mut sags = {
@@ -603,11 +614,16 @@ pub fn analyse(p: &Project, norms: &dyn NormPackage) -> Result<Analysis, Unfit> 
         beams,
         slabs,
     };
-    Ok(Analysis {
+    let deck = match deck {
+        true => second::deck(&house, &parts.structure, &parts.solved),
+        false => Deck::default(),
+    };
+    let analysis = Analysis {
         results,
         forces,
         forces_json,
-    })
+    };
+    Ok((analysis, deck))
 }
 
 fn summary(

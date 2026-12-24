@@ -1,0 +1,57 @@
+{
+  "format": "sikkatu-second",
+  "version": 1,
+  "program": "suanPan 4.4.0",
+  "compared": [
+    {
+      "what": "pile",
+      "places": 29,
+      "largest": 63.981,
+      "apart": 12.4,
+      "allowed": 0.64,
+      "at": "pil-3",
+      "ours": 51.2,
+      "theirs": 63.6
+    },
+    {
+      "what": "down",
+      "places": 69,
+      "largest": 10.297,
+      "apart": 0.017,
+      "allowed": 0.103,
+      "at": "slb-6",
+      "ours": 9.968,
+      "theirs": 9.984
+    },
+    {
+      "what": "axial",
+      "places": 147,
+      "largest": 151.199,
+      "apart": 21.7,
+      "allowed": 1.512,
+      "at": "col-7",
+      "ours": -122.3,
+      "theirs": -100.6
+    },
+    {
+      "what": "bend",
+      "places": 294,
+      "largest": 17.72,
+      "apart": 0.117,
+      "allowed": 0.886,
+      "at": "bem-13",
+      "ours": -10.757,
+      "theirs": -10.874
+    },
+    {
+      "what": "slab",
+      "places": 28,
+      "largest": 4.128,
+      "apart": 0.328,
+      "allowed": 0.619,
+      "at": "slb-5",
+      "ours": -0.538,
+      "theirs": -0.21
+    }
+  ]
+}

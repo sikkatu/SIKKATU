@@ -7,7 +7,7 @@ use std::path::Path;
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use sikkatu_model::results::Results;
+use sikkatu_model::results::{Results, Second};
 use sikkatu_model::{Code, Issue, Project, Sha256Hex};
 use sikkatu_norms::NormPackage;
 
@@ -69,6 +69,8 @@ pub struct Beside<'a> {
     pub release: Option<&'a Path>,
     /// The analysis of the house (`solve.run`, PR 4.4).
     pub results: Option<&'a Results>,
+    /// What another program found for the same house (PR 4.5).
+    pub second: Option<&'a Second>,
     /// The core of SikkatuCAD, when `cadtool` or `cad-lib` is there (`inputs/local/
     /// tools.json` decides).
     pub cad: Option<&'a dyn CadView>,
@@ -81,9 +83,10 @@ pub struct CheckCtx<'a> {
     pub rules: &'a RulePack,
     /// The norm package of the project; `None` for one Sikkatu does not know.
     pub norms: Option<&'static dyn NormPackage>,
-    /// The three of [`Beside`].
+    /// Those of [`Beside`].
     pub release: Option<&'a Path>,
     pub results: Option<&'a Results>,
+    pub second: Option<&'a Second>,
     pub cad: Option<&'a dyn CadView>,
 }
 
@@ -95,6 +98,7 @@ impl<'a> CheckCtx<'a> {
             norms: sikkatu_norms::package(model.meta.norm_package.as_str()),
             release: beside.release,
             results: beside.results,
+            second: beside.second,
             cad: beside.cad,
         }
     }

@@ -13,6 +13,7 @@ pub mod pile;
 pub mod plan;
 pub mod refs;
 pub mod schema;
+pub mod second;
 pub mod sketch;
 pub mod smoke;
 pub mod solve;

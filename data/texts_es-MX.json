@@ -441,6 +441,7 @@
     "own_assumption": "supuesto de Sikkatu, lo revisa un ingeniero"
   },
   "load_names": {"frame": "Estructura y cimentación", "floor": "Pisos", "ceiling": "Plafones", "wall": "Muros, puertas y ventanas", "stair": "Escaleras", "soil": "Tierra sobre los dados", "roof": "Techo", "people": "Personas y muebles", "repair": "Trabajos en el techo", "snow": "Nieve"},
+  "combination_names": {"strength": "Resistencia: {what}", "strength_long": "Resistencia, cargas de larga duración: {what}", "sag": "Flecha: {what}", "sag_long": "Flecha, cargas de larga duración: {what}", "house": "peso de la casa", "part": "{case} ({pct} %)"},
   "masonry": {"aac": "Block de concreto celular", "hollow_block": "Block hueco", "brick": "Tabique rojo macizo"},
   "struct_check": {
     "column": "columna {id}",
@@ -470,6 +471,18 @@
     "balance": "{case}: sobre la casa hay {loads} kN y los pilotes responden con {piles} kN",
     "over": "le llegan {kn} kN y puede cargar {allow} kN",
     "pulled": "lo jalan hacia arriba con {kn} kN",
-    "sag": "la flecha es de {mm} mm en un claro de {span} m y el límite es de {limit} mm"
+    "sag": "la flecha es de {mm} mm en un claro de {span} m y el límite es de {limit} mm",
+    "differ": "{what}: {ours} en Sikkatu y {theirs} en {program}",
+    "between": "; ",
+    "pile": "carga del pilote {id}, kN",
+    "down": "hundimiento y flecha de {id}, mm",
+    "axial": "fuerza axial en {id}, kN",
+    "bend": "momento flexionante en {id}, kN·m",
+    "slab": "momento flexionante en la losa {id}, kN·m/m",
+    "no_start": "no se pudo iniciar suanPan ({detail})",
+    "no_time": "suanPan no respondió en {detail} s",
+    "no_output": "suanPan imprimía sin parar",
+    "no_error": "suanPan se detuvo con un error: {detail}",
+    "no_answer": "suanPan no escribió la respuesta {detail}"
   }
 }

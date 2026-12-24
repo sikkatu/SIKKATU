@@ -441,6 +441,7 @@
     "own_assumption": "Sikkatu 的假设，由工程师核对"
   },
   "load_names": {"frame": "框架和基础", "floor": "楼面", "ceiling": "吊顶", "wall": "墙体和门窗", "stair": "楼梯", "soil": "承台上的土", "roof": "屋面", "people": "人和家具", "repair": "屋面检修", "snow": "积雪"},
+  "combination_names": {"strength": "承载力：{what}", "strength_long": "承载力（长期荷载）：{what}", "sag": "挠度：{what}", "sag_long": "挠度（长期荷载）：{what}", "house": "房屋自重", "part": "{case}（{pct}%）"},
   "masonry": {"aac": "加气混凝土砌块", "hollow_block": "空心砌块", "brick": "实心砖"},
   "struct_check": {
     "column": "柱 {id}",
@@ -470,6 +471,18 @@
     "balance": "{case}：房屋承受 {loads} kN，而桩的反力为 {piles} kN",
     "over": "它承受 {kn} kN，允许 {allow} kN",
     "pulled": "它受到 {kn} kN 的上拔力",
-    "sag": "跨度 {span} m，挠度 {mm} mm，允许 {limit} mm"
+    "sag": "跨度 {span} m，挠度 {mm} mm，允许 {limit} mm",
+    "differ": "{what}：Sikkatu 为 {ours}，{program} 为 {theirs}",
+    "between": "；",
+    "pile": "桩 {id} 承受的荷载（kN）",
+    "down": "{id} 的沉降和挠度（mm）",
+    "axial": "{id} 的轴力（kN）",
+    "bend": "{id} 的弯矩（kN·m）",
+    "slab": "板 {id} 的弯矩（kN·m/m）",
+    "no_start": "无法启动 suanPan（{detail}）",
+    "no_time": "suanPan 在 {detail} 秒内没有给出结果",
+    "no_output": "suanPan 输出不停",
+    "no_error": "suanPan 出错停止：{detail}",
+    "no_answer": "suanPan 没有写出结果 {detail}"
   }
 }

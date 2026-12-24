@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! `solve.run`, `runs.list` and `runs.get` on a whole project (PR 4.4): the files of a run,
 //! its name, the check `results` in `verify.all`, the stage of the project, a run that has
-//! gone stale and one that has come back.
+//! gone stale and one that has come back. The second calculation of the house (PR 4.5) with
+//! stand-ins for suanPan (`tests/stub/suanpan-*`).
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde_json::{json, Value};
-use sikkatu_model::results::{Forces, Results};
+use sikkatu_model::results::{Forces, Results, Second, Why};
 use sikkatu_model::{from_json_str, sha256_hex, Project, Timestamp, Uuid};
 use sikkatu_ops::{dispatch, Actor, Call, Channel, Env, Reply, Store};
 
@@ -160,7 +161,8 @@ fn an_analysis_goes_stale_with_the_house() {
     assert_eq!(s["analysis"], Value::Null);
     let first = ok("solve.run", json!({}), root)["run"].clone();
     let s = status();
-    assert_eq!(s["analysis"], json!({"run": first, "fresh": true}));
+    let standing = json!({"run": first, "fresh": true, "second": null});
+    assert_eq!(s["analysis"], standing);
     let v = ok("verify.all", json!({"scope": "results"}), root);
     assert_eq!(
         (&v["issues"], &v["stats"]["solved_piles"]),
@@ -171,7 +173,7 @@ fn an_analysis_goes_stale_with_the_house() {
     ok("loads.build", json!({}), root);
     let s = status();
     assert_eq!(s["stale"], json!(["stale-results"]));
-    assert_eq!(s["analysis"], json!({"run": first, "fresh": false}));
+    assert_eq!(s["analysis"]["fresh"], false);
     let v = ok("verify.all", json!({"scope": "results"}), root);
     assert_eq!(codes(&v["issues"]), ["stale-results"]);
     // Nothing of a release is made from the analysis: it goes out all the same.
@@ -197,11 +199,7 @@ fn an_analysis_goes_stale_with_the_house() {
     let derived = of("struct.derive").unwrap();
     ok("project.restore", json!({"seq": derived}), root);
     let s = status();
-    assert_eq!(
-        s["analysis"],
-        json!({"run": first, "fresh": true}),
-        "{lines}"
-    );
+    assert_eq!(s["analysis"], standing, "{lines}");
 }
 
 /// A pile that may carry less than comes to it.
@@ -223,4 +221,230 @@ fn what_is_wrong_is_said() {
     assert_eq!(a["issues"][0]["data"]["allow_kn"], 60.0);
     assert_eq!(a["summary"]["over"], json!(["pil-26"]));
     assert_eq!(a["summary"]["pile"]["id"], "pil-26");
+}
+
+/// A house with its loads that asks the stand-in `suanpan` for a second calculation.
+fn with_suanpan(suanpan: &str) -> tempfile::TempDir {
+    let dir = project("house-a", |_| {});
+    ok("loads.build", json!({}), dir.path());
+    name_suanpan(dir.path(), suanpan);
+    dir
+}
+
+/// Names `suanpan` in `inputs/local/tools.json`: a stand-in of `tests/stub/`, or as it is.
+fn name_suanpan(root: &Path, suanpan: &str) {
+    use std::os::unix::fs::PermissionsExt;
+    let stub = tests_dir().join("stub").join(suanpan);
+    let name = if stub.is_file() {
+        stub.canonicalize().unwrap().display().to_string()
+    } else {
+        suanpan.to_string()
+    };
+    let file = root.join("inputs/local/tools.json");
+    fs::create_dir_all(file.parent().unwrap()).unwrap();
+    fs::write(&file, json!({ "suanpan": name }).to_string()).unwrap();
+    fs::set_permissions(&file, fs::Permissions::from_mode(0o600)).unwrap();
+}
+
+#[test]
+fn a_house_is_calculated_twice() {
+    let dir = with_suanpan("suanpan-answers");
+    let root = dir.path();
+    let a = ok("solve.run", json!({}), root);
+    let second = &a["second"];
+    assert_eq!(second["program"], "suanPan 4.4.0");
+    assert_eq!(second["result"], "agrees", "{second}");
+    let apart = second["apart_pct"].as_object().unwrap();
+    let kinds: Vec<&str> = apart.keys().map(String::as_str).collect();
+    assert_eq!(kinds, ["axial", "bending", "down", "piles", "slabs"]);
+    assert!(apart["piles"].as_f64().unwrap() < 0.1, "{second}");
+    assert_eq!(a["issues"], json!([]));
+
+    // It is no part of the run: the name and the files of the first calculation stay.
+    let run = root.join("runs").join(a["run"].as_str().unwrap());
+    let golden = fs::read_to_string(tests_dir().join("solve/house-a.results.json")).unwrap();
+    assert_eq!(
+        fs::read_to_string(run.join("results.json")).unwrap(),
+        golden
+    );
+    // Its own folder holds the model, the words of the program and one file of its answers.
+    let mut left: Vec<String> = fs::read_dir(run.join("suanpan"))
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .collect();
+    left.sort();
+    assert_eq!(left, ["answers.txt", "log.txt", "model.sp"]);
+    let kept = fs::read_to_string(tests_dir().join("solve/house-a.suanpan.txt")).unwrap();
+    let found = fs::read_to_string(run.join("suanpan/answers.txt")).unwrap();
+    assert_eq!(found, kept);
+
+    // Both side by side, the word of it in the summary and in the status.
+    let part = ok("runs.get", json!({"part": "second"}), root)["second"].clone();
+    let whole: Second = serde_json::from_value(part).unwrap();
+    assert_eq!(whole.agrees(), Some(true));
+    assert_eq!(whole.compared.len(), 5);
+    assert!(whole.compared.iter().all(|c| c.places > 20), "{whole:?}");
+    assert_eq!(&ok("runs.get", json!({}), root)["second"], second);
+    let status = ok("project.status", json!({}), root);
+    assert_eq!(status["analysis"]["second"], "agrees");
+    let v = ok("verify.all", json!({"scope": "results"}), root);
+    assert_eq!(codes(&v["issues"]), Vec::<&str>::new());
+
+    // A dry run starts no program; it finds what stands there.
+    fs::remove_file(run.join("suanpan/log.txt")).unwrap();
+    let dry = call("solve.run", json!({}), root, true);
+    assert_eq!(&dry.result.unwrap()["second"], second);
+    assert!(!run.join("suanpan/log.txt").exists());
+}
+
+/// Two programs that do not agree: one of them is wrong, and the user hears it.
+#[test]
+fn a_house_that_comes_out_otherwise() {
+    let dir = with_suanpan("suanpan-wrong");
+    let root = dir.path();
+    let a = ok("solve.run", json!({}), root);
+    assert_eq!(a["second"]["result"], "differs");
+    assert_eq!(codes(&a["issues"]), ["solvers-differ"]);
+    let issue = &a["issues"][0];
+    assert_eq!(issue["severity"], "error");
+    let kinds: Vec<&str> = issue["data"]["compared"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|c| c["what"].as_str())
+        .collect();
+    assert_eq!(kinds, ["pile", "down"]);
+    let words = issue["message"].as_str().unwrap();
+    assert!(words.contains("suanPan 4.4.0"), "{words}");
+    assert!(!words.contains(['{', '}']), "{words}");
+    let status = ok("project.status", json!({}), root);
+    assert_eq!(status["analysis"]["second"], "differs");
+}
+
+/// A second program that is not there, stops on an error or gives another house takes nothing
+/// from the first calculation.
+#[test]
+fn a_second_calculation_that_does_not_work_out() {
+    let dir = with_suanpan("suanpan-error");
+    let root = dir.path();
+    let why = |suanpan: &str| -> (Value, Second) {
+        name_suanpan(root, suanpan);
+        let a = ok("solve.run", json!({}), root);
+        assert_eq!(a["second"]["result"], "failed", "{a}");
+        assert_eq!(codes(&a["issues"]), ["second-solver-failed"]);
+        assert_eq!(a["issues"][0]["severity"], "warning");
+        let part = ok("runs.get", json!({"part": "second"}), root)["second"].clone();
+        (a, serde_json::from_value(part).unwrap())
+    };
+    let (a, s) = why("suanpan-error");
+    let no = s.failed.unwrap();
+    assert_eq!(no.why, Why::Error);
+    assert!(no.detail.starts_with("Error code 7"), "{}", no.detail);
+    assert_eq!(s.program, "suanPan 4.4.0");
+    let (b, s) = why("no/such/suanPan");
+    let no = s.failed.unwrap();
+    assert_eq!(
+        (no.why, no.detail.as_str()),
+        (Why::Start, "no/such/suanPan")
+    );
+    assert_eq!((&a["run"], &a["summary"]), (&b["run"], &b["summary"]));
+
+    // `off`: no second calculation; what an earlier one has left stays.
+    let run = root.join("runs").join(a["run"].as_str().unwrap());
+    fs::remove_file(run.join("second.json")).unwrap();
+    name_suanpan(root, "off");
+    let a = ok("solve.run", json!({}), root);
+    assert_eq!((&a["second"], &a["issues"]), (&Value::Null, &json!([])));
+    assert!(!run.join("second.json").exists());
+
+    // Settings others may read are refused, as for an export.
+    use std::os::unix::fs::PermissionsExt;
+    let file = root.join("inputs/local/tools.json");
+    fs::set_permissions(&file, fs::Permissions::from_mode(0o644)).unwrap();
+    let r = call("solve.run", json!({}), root, false);
+    assert_eq!(refusal(&r), ("op-failed".into(), json!("tools-json-mode")));
+}
+
+/// A caller who asks the call to stop stops suanPan as well (PR 6.7).
+#[test]
+fn a_second_calculation_stops_on_request() {
+    use std::os::unix::fs::PermissionsExt;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
+    let own = tempfile::tempdir().unwrap();
+    let program = own.path().join("suanPan");
+    fs::write(&program, "#!/bin/sh\ntouch \"$0.began\"\nsleep 60\n").unwrap();
+    fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
+    let dir = with_suanpan(&program.display().to_string());
+    let root = dir.path();
+
+    let stop = Arc::new(AtomicBool::new(false));
+    let mut e = Env::new(Actor::User, Channel::Cli);
+    e.stop = Some(Arc::clone(&stop));
+    let mut c = Call::new("solve.run");
+    c.project = Some(root.display().to_string());
+    let began = own.path().join("suanPan.began");
+    let start = std::time::Instant::now();
+    let r = std::thread::scope(|s| {
+        s.spawn(|| {
+            while !began.exists() && start.elapsed().as_secs() < 50 {
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            stop.store(true, Ordering::Relaxed);
+        });
+        dispatch(&c, &e)
+    });
+    assert_eq!(refusal(&r), ("op-failed".into(), json!("stopped")));
+    assert!(start.elapsed().as_secs() < 50, "it was waited for");
+    // The first calculation is there all the same.
+    let list = ok("runs.list", json!({}), root)["runs"].clone();
+    assert_eq!(list[0]["fresh"], true);
+    assert_eq!(ok("runs.get", json!({}), root)["second"], Value::Null);
+}
+
+/// A program that never ends is stopped, and answers of an earlier run are not taken for its
+/// own.
+#[test]
+fn a_second_calculation_has_limits() {
+    use sikkatu_ops::second::{calculate, LIMITS};
+    use std::os::unix::fs::PermissionsExt;
+    let model = from_json_str(
+        &fs::read_to_string(tests_dir().join("fixtures/house-a/project.json")).unwrap(),
+    );
+    let mut model = model.unwrap();
+    model.loads = sikkatu_struct::build_loads(&model, 1).unwrap().0;
+    let norms = sikkatu_norms::package(model.meta.norm_package.as_str()).unwrap();
+    let deck = sikkatu_solve::analyse_twice(&model, norms).unwrap().1;
+    let dir = tempfile::tempdir().unwrap();
+    let work = dir.path().join("work");
+    let stub = |name: &str| tests_dir().join("stub").join(name);
+    let no = || false;
+    let good = calculate(&stub("suanpan-answers"), &work, &deck, &LIMITS, &no).unwrap();
+    assert_eq!(good.agrees(), Some(true), "{good:?}");
+
+    let program = |name: &str, body: &str| {
+        let p = dir.path().join(name);
+        fs::write(&p, format!("#!/bin/sh\n{body}\n")).unwrap();
+        fs::set_permissions(&p, fs::Permissions::from_mode(0o755)).unwrap();
+        p
+    };
+    let small = sikkatu_verify::run::Limits {
+        time: std::time::Duration::from_secs(1),
+        ..LIMITS
+    };
+    let of = |name: &str, body: &str| {
+        let s = calculate(&program(name, body), &work, &deck, &small, &no).unwrap();
+        assert!(s.compared.is_empty());
+        s.failed.unwrap()
+    };
+    let no = of("hang", "sleep 60");
+    assert_eq!((no.why, no.detail.as_str()), (Why::Time, "1"));
+    // It says nothing and writes nothing: the first answer it owes is missing.
+    let no = of("idle", "exit 0");
+    assert_eq!(no.why, Why::Answer);
+    assert!(no.detail.starts_with("R1-U"), "{}", no.detail);
+    let no = of("crash", "kill -11 $$");
+    assert_eq!((no.why, no.detail.as_str()), (Why::Error, "signal"));
+    let no = of("leave", "exit 3");
+    assert_eq!((no.why, no.detail.as_str()), (Why::Error, "exit 3"));
 }

@@ -10,12 +10,15 @@
 //!
 //! No loads, and a frame a part of which nothing holds, are `op-failed`. A stale frame,
 //! stale loads and a frame without a foundation stop the call at the gate.
+//!
+//! Where suanPan is at hand, it calculates the house once more (PR 4.5, [`crate::second`]):
+//! `second` in the answer says whether the two agree, and is `null` on a machine without it.
 
 use serde_json::{json, Value};
 use sikkatu_model::lang::list_sep;
-use sikkatu_model::results::{Results, FORCES, RESULTS, RUN_PREFIX};
+use sikkatu_model::results::{Results, Second, FORCES, RESULTS, RUN_PREFIX};
 use sikkatu_model::{sha256_hex, to_canonical, Code, Issue, Project};
-use sikkatu_solve::{analyse, Unfit};
+use sikkatu_solve::{analyse, analyse_twice, Deck, Unfit};
 use sikkatu_verify::{verify_in, Beside, Scope};
 
 use crate::call::{reason_text, CallCode, CallError};
@@ -59,9 +62,14 @@ fn refused(e: Unfit) -> CallError {
 }
 
 /// What the check `results` says of an analysis.
-pub fn findings(model: &Project, results: &Results) -> Result<Vec<Issue>, CallError> {
+pub fn findings(
+    model: &Project,
+    results: &Results,
+    second: Option<&Second>,
+) -> Result<Vec<Issue>, CallError> {
     let beside = Beside {
         results: Some(results),
+        second,
         ..Beside::default()
     };
     let report =
@@ -79,7 +87,15 @@ fn solve_run(model: &mut Project, _: &Value, ctx: &OpCtx) -> Result<Value, CallE
             &[("package", package.to_string())],
         )
     })?;
-    let a = analyse(model, norms).map_err(refused)?;
+    // A dry run and a replay start no other program.
+    let suanpan = match ctx.touches_files() {
+        true => crate::second::program(OP, ctx)?,
+        false => None,
+    };
+    let (a, deck) = match suanpan {
+        Some(_) => analyse_twice(model, norms).map_err(refused)?,
+        None => (analyse(model, norms).map_err(refused)?, Deck::default()),
+    };
     let text = to_canonical(&a.results).map_err(internal)?;
     let run = format!(
         "{RUN_PREFIX}{}",
@@ -92,11 +108,16 @@ fn solve_run(model: &mut Project, _: &Value, ctx: &OpCtx) -> Result<Value, CallE
         ];
         write_run(ctx, &run, &files)?;
     }
+    let second = match suanpan {
+        Some(program) => Some(crate::second::of_run(OP, ctx, &run, &program, &deck)?),
+        None => crate::second::read(ctx.root, &run),
+    };
     Ok(json!({
         "run": run,
         "file": format!("{RUNS}/{run}/{RESULTS}"),
         "summary": a.results.summary,
-        "issues": findings(model, &a.results)?,
+        "second": crate::second::said(second.as_ref()),
+        "issues": findings(model, &a.results, second.as_ref())?,
     }))
 }
 

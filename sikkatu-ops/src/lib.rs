@@ -25,6 +25,7 @@ pub mod registry;
 pub mod release;
 pub mod replay;
 pub mod runs;
+pub mod second;
 pub mod skills;
 pub mod solve;
 pub mod staging;

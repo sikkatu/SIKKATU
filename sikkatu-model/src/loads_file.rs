@@ -16,6 +16,8 @@
 //!   may carry, to colour it by the share.
 //! * `values` of a load say what it is made of: the places of its numbers in the `values` of
 //!   its case, each with its words and its source.
+//! * `storey` (PR 4.5) is the part of the house to show a load or an element with: the
+//!   `GlobalId` of a storey, [`BASE`] or [`ROOF`].
 //!
 //! Numbers by cases stand in the order of `cases`. A combination is the sum of the cases
 //! times its factors. A reader skips the fields it does not know; a change that would
@@ -36,6 +38,11 @@ pub const MODEL_LOADS: &str = "model.loads.json";
 pub const FORMAT: &str = "sikkatu-loads";
 /// The version of the format this program writes.
 pub const VERSION: u32 = 1;
+
+/// The parts of a house that are no storeys: the foundation, and the roof with the beams and
+/// slabs under it.
+pub const BASE: &str = "base";
+pub const ROOF: &str = "roof";
 
 /// The loads of a house for a program that draws them.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -131,6 +138,9 @@ pub struct CaseOf {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct CombinationOf {
     pub id: CmbId,
+    /// What it is for and what acts in it, in words (PR 4.5).
+    #[serde(default)]
+    pub name: String,
     /// `ULS` for strength, `SLS` for deflections and cracks.
     pub state: String,
     /// `full` for all of the loads, `long` for what acts long.
@@ -168,6 +178,9 @@ pub struct LoadOf {
     /// The `GlobalId` of what it comes from: a room, a wall, a stair, a roof.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub from: Option<String>,
+    /// The part of the house it lies on: a storey by its `GlobalId`, `base` or `roof`.
+    #[serde(default)]
+    pub storey: String,
     pub points: Vec<Xyz>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub holes: Vec<Vec<Xyz>>,
@@ -189,6 +202,9 @@ pub struct SurfaceOf {
     pub what: LoadWhat,
     /// The `GlobalId` of the roof or the stair.
     pub on: String,
+    /// `roof`, or the storey the stair goes up from.
+    #[serde(default)]
+    pub storey: String,
     pub points: Vec<Xyz>,
     /// By the square metre of the plan.
     pub kpa: Real,
@@ -215,9 +231,14 @@ pub struct PassOf {
 pub struct ElementOf {
     /// Its id in the project.
     pub id: String,
-    /// Of a column, the labels of its axes: `2/B`.
+    /// Where it is by the labels of the axes: a column or its cap at `2/B`, a beam along
+    /// `1–3/B`, a slab over `1–3/A–C`; a pile where its cap is.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub axes: Option<String>,
+    /// The part of the house: the storey whose floor it holds or a column stands on, by its
+    /// `GlobalId`; `roof` for what holds the roof only, `base` for the foundation.
+    #[serde(default)]
+    pub storey: String,
     /// By the cases, its own loads with it; of a column at its foot.
     pub kn: Vec<Real>,
     /// Of a pile, what it may carry: against the sum of `kn`, without factors.
@@ -300,6 +321,7 @@ mod tests {
                 ElementOf {
                     id: "col-1".into(),
                     axes: Some("2/B".into()),
+                    storey: "s".into(),
                     kn: vec![Real(1.5)],
                     allow_kn: None,
                 },
@@ -310,7 +332,9 @@ mod tests {
         let line = r#"{"at":[0,1,2],"from":"a","kn":[1.5],"to":"b"}"#;
         assert_eq!(text.lines().filter(|l| l.starts_with(line)).count(), 2);
         assert!(
-            text.contains("\"a\":{\"axes\":\"2/B\",\"id\":\"col-1\",\"kn\":[1.5]}\n"),
+            text.contains(
+                "\"a\":{\"axes\":\"2/B\",\"id\":\"col-1\",\"kn\":[1.5],\"storey\":\"s\"}\n"
+            ),
             "{text}"
         );
         assert!(text.ends_with("}\n"));

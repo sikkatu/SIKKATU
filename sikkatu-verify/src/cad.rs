@@ -29,7 +29,7 @@ use sikkatu_model::{Code, Issue, Project};
 
 use crate::check::{Check, CheckCtx, CheckReport, Scope};
 use crate::export::{MODEL_IFC, NO_RELEASE};
-use crate::run::{run_limited, Limits, CADTOOL_LIMITS};
+use crate::run::{find_program, run_limited, runnable, Limits, CADTOOL_LIMITS};
 
 /// The id of the check.
 pub const MESH: &str = "mesh";
@@ -54,22 +54,6 @@ pub struct CadTool {
     limits: Limits,
 }
 
-/// Whether `p` is a file this process may run.
-fn runnable(p: &Path) -> bool {
-    let Ok(m) = std::fs::metadata(p) else {
-        return false;
-    };
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        m.is_file() && m.permissions().mode() & 0o111 != 0
-    }
-    #[cfg(not(unix))]
-    {
-        m.is_file()
-    }
-}
-
 impl CadTool {
     /// `cadtool` at `program`, as it is: [`CadTool::find`] says whether it runs. It runs
     /// within [`CADTOOL_LIMITS`].
@@ -86,21 +70,9 @@ impl CadTool {
         self
     }
 
-    /// The program named by `name`: a path (relative ones from `base`, the project
-    /// directory) or, without a `/`, a name looked up in `PATH`. `None` when there is no
-    /// such file or it may not be run.
+    /// The program `name`, if there is one ([`find_program`]).
     pub fn find(name: &str, base: &Path) -> Option<PathBuf> {
-        if name.is_empty() {
-            return None;
-        }
-        if name.contains('/') {
-            let p = base.join(name);
-            return runnable(&p).then_some(p);
-        }
-        let path = std::env::var_os("PATH")?;
-        std::env::split_paths(&path)
-            .map(|d| d.join(name))
-            .find(|p| runnable(p))
+        find_program(name, base)
     }
 }
 

@@ -10,7 +10,10 @@
 //!   than [`BALANCE`];
 //! * `pile-overload`, `pile-uplift`: a pile carries more than it may, or is pulled up;
 //! * `util-over` with `data.check` `deflection`: a floor or a beam sags more than the norms
-//!   allow. An estimate for cracked concrete: the reinforcement is not known yet.
+//!   allow. An estimate for cracked concrete: the reinforcement is not known yet;
+//! * `solvers-differ`: another program has calculated the same house (PR 4.5) and gives other
+//!   numbers, by more than its other kinds of finite elements make;
+//! * `second-solver-failed`: that program was there and gave no answer. The analysis stands.
 //!
 //! Without a run the check is skipped ([`NO_RESULTS`]).
 
@@ -19,7 +22,7 @@ use std::collections::BTreeMap;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use sikkatu_model::lang::{num, num2, object, ByLang, TextFile};
-use sikkatu_model::results::{scheme_hash, Results, Sag, SOLVER};
+use sikkatu_model::results::{scheme_hash, Results, Sag, Second, What, Why, SOLVER};
 use sikkatu_model::{Code, Issue};
 
 use crate::check::{Check, CheckCtx, CheckReport, Scope};
@@ -39,6 +42,44 @@ struct Texts {
     over: String,
     pulled: String,
     sag: String,
+    /// A place where two programs differ: `{what}`, `{ours}` and `{theirs}` of `{program}`.
+    differ: String,
+    /// What stands between two such places.
+    between: String,
+    /// What the numbers are of, with their units.
+    pile: String,
+    down: String,
+    axial: String,
+    bend: String,
+    slab: String,
+    /// Why there is no second calculation.
+    no_start: String,
+    no_time: String,
+    no_output: String,
+    no_error: String,
+    no_answer: String,
+}
+
+impl Texts {
+    fn of(&self, what: What) -> &str {
+        match what {
+            What::Pile => &self.pile,
+            What::Down => &self.down,
+            What::Axial => &self.axial,
+            What::Bend => &self.bend,
+            What::Slab => &self.slab,
+        }
+    }
+
+    fn because(&self, why: Why) -> &str {
+        match why {
+            Why::Start => &self.no_start,
+            Why::Time => &self.no_time,
+            Why::Output => &self.no_output,
+            Why::Error => &self.no_error,
+            Why::Answer => &self.no_answer,
+        }
+    }
 }
 
 fn texts() -> &'static Texts {
@@ -70,6 +111,47 @@ pub fn is_fresh(ctx: &CheckCtx, r: &Results) -> bool {
     now.as_ref() == Some(&r.scheme_hash)
 }
 
+/// What the second calculation of the house says of the first.
+fn of_second(s: &Second) -> Option<Issue> {
+    let t = texts();
+    if let Some(no) = &s.failed {
+        let detail = fill(t.because(no.why), &[("detail", no.detail.clone())]);
+        return Some(found(
+            Code::SecondSolverFailed,
+            Vec::new(),
+            detail,
+            json!({"program": s.program, "why": no.why, "detail": no.detail}),
+        ));
+    }
+    let apart: Vec<_> = s.compared.iter().filter(|c| !c.agrees()).collect();
+    let mut ids: Vec<String> = Vec::new();
+    for c in &apart {
+        if !ids.contains(&c.at) {
+            ids.push(c.at.clone());
+        }
+    }
+    let places: Vec<String> = apart
+        .iter()
+        .map(|c| {
+            let with = [
+                ("what", fill(t.of(c.what), &[("id", c.at.clone())])),
+                ("ours", num(c.ours.0)),
+                ("theirs", num(c.theirs.0)),
+                ("program", s.program.clone()),
+            ];
+            fill(&t.differ, &with)
+        })
+        .collect();
+    (!apart.is_empty()).then(|| {
+        found(
+            Code::SolversDiffer,
+            ids,
+            places.join(&t.between),
+            json!({"program": s.program, "compared": apart}),
+        )
+    })
+}
+
 fn issues(ctx: &CheckCtx, r: &Results) -> Vec<Issue> {
     let t = texts();
     let mut out = Vec::new();
@@ -86,6 +168,7 @@ fn issues(ctx: &CheckCtx, r: &Results) -> Vec<Issue> {
         out.push(Issue::new(Code::StaleResults, Vec::new(), &[]));
         return out;
     }
+    out.extend(ctx.second.and_then(of_second));
     for c in &ctx.model.loads.cases {
         let loads: f64 = c.loads.iter().map(|l| l.kn()).sum();
         let of_case = r.balance.iter().find(|b| b.case == c.id);
@@ -171,6 +254,8 @@ impl Check for ResultsCheck {
             Code::PileOverload,
             Code::PileUplift,
             Code::UtilOver,
+            Code::SolversDiffer,
+            Code::SecondSolverFailed,
         ]
     }
 

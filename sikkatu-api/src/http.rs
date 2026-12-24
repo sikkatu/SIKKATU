@@ -545,6 +545,7 @@ fn env(s: &Shared) -> Env<'static> {
     env.projects_dir = Some(s.settings.projects.clone());
     env.llm.clone_from(&s.settings.llm);
     env.trace = Some(HTTP_SESSION.to_string());
+    env.suanpan = sikkatu_ops::second::installed();
     env
 }
 

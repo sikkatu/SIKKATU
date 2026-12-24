@@ -1636,6 +1636,7 @@ pub fn run_chat(c: &ChatRequest) -> i32 {
         clock: utc_now,
         uuid: random_uuid,
         terminal: tty.as_ref().map(|t| t as &dyn Terminal),
+        suanpan: sikkatu_ops::second::installed(),
     };
     let mut chat = match Chat::open(setup, client) {
         Ok(ch) => ch,

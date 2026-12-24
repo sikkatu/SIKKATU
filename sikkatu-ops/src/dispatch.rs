@@ -108,6 +108,10 @@ pub struct Env<'a> {
     /// that works long by itself looks at [`OpCtx::stopped`]: it is refused then with the
     /// reason `stopped`, the model as it was. What is done by then is done.
     pub stop: Option<Arc<AtomicBool>>,
+    /// suanPan of this machine for the second calculation of a house (PR 4.5), which the
+    /// interface has looked for ([`crate::second::installed`]); a project may name its own in
+    /// `inputs/local/tools.json`.
+    pub suanpan: Option<PathBuf>,
     /// The time of a call.
     pub clock: fn() -> Timestamp,
     /// The `meta.uuid` of a new project.
@@ -126,6 +130,7 @@ impl<'a> Env<'a> {
             llm: None,
             trace: None,
             stop: None,
+            suanpan: None,
             clock: utc_now,
             uuid: random_uuid,
         }
@@ -152,7 +157,7 @@ pub fn cli_actor(
 impl Env<'_> {
     /// The environment of the command line: the actor from the terminals of this process,
     /// `--as-agent` and `SIKKATU_AS_AGENT`; its calls are traced as the session
-    /// [`CLI_SESSION`].
+    /// [`CLI_SESSION`]; suanPan is the one in the home of the user.
     pub fn cli(as_agent_flag: bool) -> Env<'static> {
         use std::io::IsTerminal;
         let var = std::env::var("SIKKATU_AS_AGENT").ok();
@@ -164,6 +169,7 @@ impl Env<'_> {
         );
         let mut env = Env::new(actor, Channel::Cli);
         env.trace = Some(CLI_SESSION.to_string());
+        env.suanpan = crate::second::installed();
         env
     }
 }
@@ -214,6 +220,7 @@ impl Replay for RegistryReplay<'_> {
             replay: true,
             llm: &calls,
             trace: None,
+            suanpan: None,
         };
         f(model, &line.args, &ctx)
             .map(|_| ())
@@ -696,6 +703,7 @@ fn on_project(
         replay: false,
         llm: &calls,
         trace: trace.map(Arc::as_ref),
+        suanpan: env.suanpan.as_deref(),
     };
     let effect = inv.effect;
     match op.kind {
@@ -813,6 +821,7 @@ fn ask_ahead(
         llm: &ahead,
         // Of this rehearsal only the requests to the model are noted.
         trace: None,
+        suanpan: None,
     };
     let _ = f(&mut model, &args, &ctx);
     calls.after(&ahead)
@@ -930,6 +939,7 @@ fn without_model(
                 replay: false,
                 llm: &calls,
                 trace: trace.map(Arc::as_ref),
+                suanpan: None,
             };
             Ok(unread(f(&stand_in, &args, &ctx)?))
         }

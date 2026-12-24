@@ -1,0 +1,10 @@
+{
+  "format": "sikkatu-second",
+  "version": 1,
+  "program": "suanPan 4.4.0",
+  "failed": {
+    "why": "time",
+    "detail": "300"
+  },
+  "compared": []
+}

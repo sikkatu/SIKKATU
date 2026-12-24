@@ -362,10 +362,10 @@ fn the_file_for_a_program_that_draws() {
         for s in &f.surfaces {
             assert!(!s.values.is_empty(), "{name}: {s:?}");
         }
-        // A column has its axes, a pile what it may carry: more than comes to it.
+        // Every part says where it is, a pile what it may carry: more than comes to it.
         for e in f.elements.values() {
             let kn: f64 = e.kn.iter().map(|v| v.0).sum();
-            assert_eq!(e.axes.is_some(), e.id.starts_with("col-"), "{name}: {e:?}");
+            assert!(e.axes.is_some() && !e.storey.is_empty(), "{name}: {e:?}");
             match e.allow_kn {
                 Some(may) => assert!(kn > 0.0 && kn < may.0, "{name}: {e:?}"),
                 None => assert!(!e.id.starts_with("pil-"), "{name}: {e:?}"),
