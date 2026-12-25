@@ -93,6 +93,8 @@ pub struct Slab<'a> {
 #[derive(Clone, Debug)]
 pub struct Plate<'a> {
     pub raft: bool,
+    /// The height of its top, mm.
+    pub top: f64,
     pub slabs: Vec<Slab<'a>>,
     pub plan: Plan,
     /// Of a raft: the columns and the piles that press on it.
@@ -435,10 +437,10 @@ impl Judge<'_> {
             && [BOTTOM, TOP]
                 .iter()
                 .all(|f| least(*f, true) && least(*f, false))
-            && body.over(net.d) >= r.cover.dry.max(net.d as f64)
+            && body.over(net.d) >= r.cover.over(r.cover.dry, net.d as f64, false)
     }
 
-    fn whole_length(&self, d: f64, concrete: &str) -> f64 {
+    pub fn whole_length(&self, d: f64, concrete: &str) -> f64 {
         let r = self.norms.details();
         let rbt = self.norms.concrete(concrete).map_or(1.0, |c| c.rbt_mpa);
         let rs = self.norms.rebar(self.rebar).map_or(400.0, |s| s.rs_mpa);
@@ -718,34 +720,21 @@ impl Judge<'_> {
             .norms
             .details()
             .lapped(d, self.whole_length(d, concrete), false);
+        let leg = practice().bars.leg_bars * d;
         let one_way = |long: f64| {
             let bars = p.plan.area / long / step;
             let laps = ((long - stock) / (stock - lap)).ceil().max(0.0);
             // Both nets, the top one bent down at its two ends, and at the edges of a raft the
             // lower one up.
             let bent = if p.raft { 4.0 } else { 2.0 };
-            bars * (2.0 * (long + laps * lap) + bent * 15.0 * d)
+            bars * (2.0 * (long + laps * lap) + bent * leg)
         };
         let nets = one_way(p.plan.long[0]) + one_way(p.plan.long[1]);
         let more = more.iter().map(|m| {
-            let down = m.bent.iter().filter(|b| **b).count() as f64 * 15.0 * d;
+            let down = m.bent.iter().filter(|b| **b).count() as f64 * leg;
             m.metres(net.step) + f64::from(m.bars(net.step)) * down / 1000.0
         });
         nets / 1000.0 + more.sum::<f64>()
-    }
-
-    /// The metres of the bars at an edge of an opening `long`: two along it at each face, past
-    /// its corners as far as concrete needs to hold them, and those bent round it.
-    pub fn edge_metres(&self, p: &Plate, net: Net, long: f64) -> [f64; 2] {
-        let body = &p.slabs[0].body;
-        let d = net.d as f64;
-        let on = self
-            .norms
-            .details()
-            .anchored(d, self.whole_length(d, body.concrete), 1.0);
-        let round = (long / net.step as f64).ceil() + 1.0;
-        let one = body.h - body.under - body.over(net.d) + 2.0 * on;
-        [4.0 * (long + 2.0 * on) / 1000.0, round * one / 1000.0]
     }
 
     /// The chairs the top net of a plate stands on: so near that a man on a bar does not bend

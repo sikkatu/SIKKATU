@@ -89,6 +89,7 @@ pub fn plates<'a>(
         }
         out.push(Plate {
             raft: false,
+            top: top as f64,
             slabs: all,
             plan,
             presses: Vec::new(),
@@ -120,6 +121,7 @@ pub fn plates<'a>(
         };
         out.push(Plate {
             raft: true,
+            top: r.top_z_mm.0 as f64,
             slabs: vec![slab],
             plan,
             presses,

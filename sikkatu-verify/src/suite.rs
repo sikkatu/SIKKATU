@@ -18,6 +18,7 @@ use sikkatu_model::{
     from_json_str, sort_issues, to_canonical, Issue, Project, Severity, Sha256Hex,
 };
 
+use crate::bars::BarsCheck;
 use crate::brief::BriefCheck;
 use crate::cad::MeshCheck;
 use crate::check::{Beside, Check, CheckCtx, CheckReport, Scope};
@@ -159,6 +160,7 @@ impl Suite {
                 Box::new(StaleLoadsCheck),
                 Box::new(ResultsCheck),
                 Box::new(DesignCheck),
+                Box::new(BarsCheck),
                 Box::new(BriefCheck),
                 Box::new(ExportCheck),
                 Box::new(MeshCheck),

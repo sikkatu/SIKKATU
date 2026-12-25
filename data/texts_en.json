@@ -373,7 +373,7 @@
       "design": [
         "the glass and frames of made-to-order windows and doors (wind, safety glazing, deflections) are designed by the supplier",
         "the piles: their concrete is checked in the ground; their bars, their lifting and driving are for the maker",
-        "the joints of beams and columns: bars are checked to pass each other; their length in the supports, their laps and hooks are not checked yet",
+        "the joints of beams and columns: bars are checked to pass each other and to be held by the concrete at their ends; the shear in the concrete of a joint itself is not reckoned",
         "two mistakes on the site at once in one column or beam"
       ],
       "struct": [
@@ -580,7 +580,14 @@
     "step": "a stirrup every {has} mm, and one every {needs} mm is needed",
     "reach": "the top bars go {has} mm past the support, and {needs} mm is needed",
     "joint": "its bars run into those of {other}: they must be moved {needs} mm apart",
-    "foot": "the bars of the column go {has} mm into the cap, and {needs} mm is needed",
-    "aside": "the piles under it may stand no more than {has} mm from their places, and {needs} mm is promised"
+    "foot": "the bars of the column go {has} mm into the foundation, and {needs} mm is needed",
+    "aside": "the piles under it may stand no more than {has} mm from their places, and {needs} mm is promised",
+    "list": "the list of bars does not add up: {has} instead of {needs}",
+    "bend": "a bar is bent round {has} mm, and {needs} mm is needed",
+    "through": "a bar goes {has} mm into the bar {other}",
+    "short": "its bars, each as far as concrete holds it, take {has} % of what is asked for",
+    "lap": "two bars are lapped for {has} mm, and {needs} mm is needed",
+    "missing": "{has} bars are laid, and {needs} are needed",
+    "loose": "there is no bar in a corner of a stirrup"
   }
 }

@@ -1,0 +1,10 @@
+{
+  "bar_mm": 20,
+  "concrete": "B25",
+  "rebar": "A500",
+  "used": 0.8,
+  "expected": {
+    "l_an0_mm": 828.6,
+    "l_an_mm": 662.9
+  }
+}

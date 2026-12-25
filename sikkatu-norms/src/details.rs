@@ -180,6 +180,15 @@ pub struct Details {
     pub frame: Rule<Frame>,
 }
 
+impl Cover {
+    /// The least concrete over a bar `d` thick where the part asks for `place`; over a stirrup
+    /// there may be less.
+    pub fn over(&self, place: f64, d: f64, tie: bool) -> f64 {
+        let less = if tie { self.tie_less } else { 0.0 };
+        (place - less).max(d).max(self.least)
+    }
+}
+
 impl Least {
     /// The least % at one face of a part this slender.
     pub fn at(&self, slender: f64) -> f64 {
@@ -212,6 +221,26 @@ impl Details {
             .max(a.bars * d)
             .max(a.mm)
             .max(a.share * whole)
+    }
+
+    /// The same of a pressed bar: only its straight part counts.
+    pub fn pressed(&self, d: f64, whole: f64, share: f64) -> f64 {
+        let a = &self.anchor;
+        (a.pressed * whole * share)
+            .max(a.bars * d)
+            .max(a.mm)
+            .max(a.share * whole)
+    }
+
+    /// The thickness of what a bar `d` thick is bent round, mm.
+    pub fn mandrel(&self, d: f64, ribbed: bool) -> f64 {
+        let b = &self.bend;
+        d * match (ribbed, d < b.thick_from_mm) {
+            (true, true) => b.ribbed,
+            (true, false) => b.ribbed_thick,
+            (false, true) => b.plain,
+            (false, false) => b.plain_thick,
+        }
     }
 
     /// The lap of two pulled bars, `all` when every bar is lapped in one place.

@@ -19,6 +19,7 @@ use sikkatu_model::{Issue, LoadNature, LoadWhat, Real, RoomKind, StairKind, Stai
 use sikkatu_norms::ends::Ends;
 use sikkatu_norms::weights::{weights, G};
 
+use crate::cages::Laid;
 use crate::design::{area, broken, over, places, texts, Judge, APART};
 
 /// A slab or a raft of the project.
@@ -156,16 +157,20 @@ fn beside(all: &[Run], i: usize, at: f64, wide: f64) -> Vec<usize> {
     out
 }
 
-/// The nets of a plate as they lie in one of its slabs.
+/// The nets of a plate as they lie in one of its slabs: as the design says, or as they are laid.
 struct Nets<'a, 'b> {
     j: &'a Judge<'b>,
     p: &'a PlateBars,
     slab: &'a Slab<'a>,
+    laid: Option<&'a Laid>,
 }
 
 impl Nets<'_, '_> {
     /// From the face to the middle of the bars.
     fn deep(&self, top: bool, way: usize) -> f64 {
+        if let Some(laid) = self.laid {
+            return laid.deep(top, way);
+        }
         let d = self.p.d_mm as f64;
         let edge = if top {
             self.p.over_mm.0
@@ -179,6 +184,9 @@ impl Nets<'_, '_> {
 
     /// The steel of a face by the metre where the bars lie across `at` and `runs`.
     fn steel(&self, top: bool, way: usize, at: f64, across: &[[f64; 2]]) -> f64 {
+        if let Some(laid) = self.laid {
+            return laid.steel(top, way, at, across);
+        }
         let net = area(self.p.d_mm) * 1000.0 / self.p.step_mm as f64;
         let within = |m: &MoreNet, v: f64| {
             let (min, max) = ([m.min.0 .0, m.min.1 .0], [m.max.0 .0, m.max.1 .0]);
@@ -200,12 +208,20 @@ impl Nets<'_, '_> {
         let Some(m) = made else { return 0.0 };
         let pull = m.rs * steel / 1000.0;
         let pressed = pull / m.rb;
-        pull * (self.slab.h - deep - pressed / 2.0).max(0.0)
+        let bars = pull * (self.slab.h - deep - pressed / 2.0).max(0.0);
+        // Next to an edge, where no bar begins to hold, concrete does (7.1.9).
+        let plain = self.laid.and(self.j.norms.concrete(self.slab.concrete));
+        let plain = plain.map_or(0.0, |c| PLAIN * c.rbt_mpa * self.slab.h * self.slab.h / 6.0);
+        bars.max(plain)
     }
 }
 
 /// How much thicker a bar is over its ribs.
 const RIBS: f64 = 1.08;
+/// Concrete without bars is let to take so much of its strength.
+const PLAIN: f64 = 0.85;
+/// So little of a slab past the face of a beam only hangs on it: no bars go there, mm.
+const LIP: f64 = 60.0;
 
 /// Of the moments along both ways and the twisting one, how much of what both nets take is
 /// used: the times after which `(Mx,ult − Mx)·(My,ult − My) = Mxy²`.
@@ -229,12 +245,21 @@ fn both_ways([ax, ay]: [f64; 2], [mx, my]: [f64; 2], t: f64) -> f64 {
     1.0 / root
 }
 
-/// The largest shares found in a slab.
+/// The largest shares found in a slab, and where on the plan its bars are used the most.
 #[derive(Default)]
 struct Worst {
     strength: f64,
+    at: [f64; 2],
     crack: f64,
     shear: f64,
+}
+
+impl Worst {
+    fn asked(&mut self, used: f64, at: [f64; 2]) {
+        if used > self.strength {
+            (self.strength, self.at) = (used, at);
+        }
+    }
 }
 
 /// What presses on a raft: its middle, its sides along X and Y, the force and the moments, N and
@@ -353,6 +378,11 @@ fn bending(n: &Nets, s: &SlabForces, ends: &Ends, presses: &[Pushes]) -> Worst {
             // The middle before this one, when no beam and no column is between them.
             let mut before: Option<usize> = None;
             for spot in &run.spots {
+                let edge = (spot.at - run.along[0]).min(run.along[1] - spot.at);
+                if n.laid.is_some() && edge < LIP {
+                    before = None;
+                    continue;
+                }
                 let Some(q) = Mean::new(n, &all, way, i, spot.at, wide) else {
                     continue;
                 };
@@ -367,9 +397,16 @@ fn bending(n: &Nets, s: &SlabForces, ends: &Ends, presses: &[Pushes]) -> Worst {
                 let Some(cell) = spot.cell else {
                     // A face, where the bars of this way are asked the most.
                     for (f, long) in combinations() {
-                        out.strength = out.strength.max(alone(&q, ends, f, |top, m| {
+                        let used = alone(&q, ends, f, |top, m| {
                             m / n.takes(q.steel[usize::from(top)], n.deep(top, way), *long)
-                        }));
+                        });
+                        let across = (run.across[0] + run.across[1]) / 2.0;
+                        let at = if way == 0 {
+                            [spot.at, across]
+                        } else {
+                            [across, spot.at]
+                        };
+                        out.asked(used, at);
                     }
                     before = None;
                     continue;
@@ -391,7 +428,7 @@ fn bending(n: &Nets, s: &SlabForces, ends: &Ends, presses: &[Pushes]) -> Worst {
             for (top, pull) in [(false, [mx.0, my.0]), (true, [-mx.1, -my.1])] {
                 let able = [(0, &x.steel), (1, &y.steel)]
                     .map(|(w, s)| n.takes(s[usize::from(top)], n.deep(top, w), *long));
-                out.strength = out.strength.max(both_ways(able, pull, twist));
+                out.asked(both_ways(able, pull, twist), [x.at, y.at]);
             }
         }
     }
@@ -569,6 +606,48 @@ fn on_beams(j: &Judge, p: &PlateBars, slab: &sikkatu_model::Slab) -> Vec<Issue> 
     out
 }
 
+/// A slab of the project or a raft by its id.
+fn slab_of<'a>(j: &'a Judge, id: &str) -> Option<Slab<'a>> {
+    let frame = &j.model.structure;
+    let slab = frame.slabs.iter().find(|s| s.id.as_str() == id);
+    let raft = frame.footings.iter().find(|f| f.id.as_str() == id);
+    let (h, material, contour) = match (slab, raft) {
+        (Some(s), _) => (s.thickness_mm.0, &s.material, s.contour.as_slice()),
+        (_, Some(f)) => (f.thickness_mm?.0, &f.material, f.contour.as_deref()?),
+        _ => return None,
+    };
+    Some(Slab {
+        h: h as f64,
+        concrete: j.concrete(material)?,
+        contour,
+    })
+}
+
+/// How much of the strength of each slab of a plate is used with its nets as they are laid.
+pub(crate) fn laid(
+    j: &Judge,
+    p: &PlateBars,
+    laid: &Laid,
+    forces: Option<(&Forces, &Ends)>,
+) -> Vec<(String, f64, [f64; 2])> {
+    let Some((f, ends)) = forces else {
+        return Vec::new();
+    };
+    let of = |q: &sikkatu_model::design::SlabUsed| {
+        let slab = slab_of(j, &q.id)?;
+        let s = f.slabs.iter().find(|s| s.id == q.id)?;
+        let nets = Nets {
+            j,
+            p,
+            slab: &slab,
+            laid: Some(laid),
+        };
+        let worst = bending(&nets, s, ends, &[]);
+        Some((q.id.clone(), worst.strength, worst.at))
+    };
+    p.slabs.iter().filter_map(of).collect()
+}
+
 /// The nets of a floor, a flat roof or a raft against the rules for bars and the forces.
 fn plate(j: &Judge, p: &PlateBars, forces: Option<(&Forces, &Ends)>) -> Vec<Issue> {
     let t = texts();
@@ -581,26 +660,8 @@ fn plate(j: &Judge, p: &PlateBars, forces: Option<(&Forces, &Ends)>) -> Vec<Issu
     out.extend(first.into_iter().flat_map(|s| on_beams(j, p, s)));
     for used in &p.slabs {
         let id = used.id.as_str();
-        let slab = frame.slabs.iter().find(|s| s.id.as_str() == id);
-        let raft = frame.footings.iter().find(|f| f.id.as_str() == id);
-        let of = match (slab, raft) {
-            (Some(s), _) => Some((s.thickness_mm.0, &s.material, s.contour.as_slice())),
-            (_, Some(f)) => f
-                .contour
-                .as_ref()
-                .and_then(|c| Some((f.thickness_mm?.0, &f.material, c.as_slice()))),
-            _ => None,
-        };
-        let Some((h, material, contour)) = of else {
+        let Some(slab) = slab_of(j, id) else {
             continue;
-        };
-        let Some(concrete) = j.concrete(material) else {
-            continue;
-        };
-        let slab = Slab {
-            h: h as f64,
-            concrete,
-            contour,
         };
         let far = match slab.h <= r.far.thin_h_mm {
             true => r.far.thin_mm,
@@ -622,7 +683,12 @@ fn plate(j: &Judge, p: &PlateBars, forces: Option<(&Forces, &Ends)>) -> Vec<Issu
                 out.push(broken(id, "gap", &t.gap, gap, least));
             }
         }
-        let nets = Nets { j, p, slab: &slab };
+        let nets = Nets {
+            j,
+            p,
+            slab: &slab,
+            laid: None,
+        };
         let one = area(p.d_mm) * 1000.0 / p.step_mm as f64;
         let deepest = [false, true].map(|top| nets.deep(top, 0).min(nets.deep(top, 1)));
         let pct = one / (1000.0 * (slab.h - deepest[0].min(deepest[1]))) * 100.0;
@@ -631,8 +697,8 @@ fn plate(j: &Judge, p: &PlateBars, forces: Option<(&Forces, &Ends)>) -> Vec<Issu
         }
         let ground = if p.raft { r.cover.ground } else { r.cover.dry };
         for (has, needs) in [
-            (p.under_mm.0, ground.max(d)),
-            (p.over_mm.0, r.cover.dry.max(d)),
+            (p.under_mm.0, r.cover.over(ground, d, false)),
+            (p.over_mm.0, r.cover.over(r.cover.dry, d, false)),
         ] {
             if has < needs {
                 out.push(broken(id, "cover", &t.cover, has, needs));

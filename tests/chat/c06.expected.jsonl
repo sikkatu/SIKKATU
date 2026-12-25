@@ -57,4 +57,7 @@
 {"actor":"agent","after":"d3969df1f9b5869d03b3f93de38ca43e25be840567532edbd4d0805348c39dfe","op":"project.status","result":"ok","seq":57}
 {"actor":"agent","after":"d3969df1f9b5869d03b3f93de38ca43e25be840567532edbd4d0805348c39dfe","op":"brief.summary","result":"ok","seq":58}
 {"actor":"agent","after":"d3969df1f9b5869d03b3f93de38ca43e25be840567532edbd4d0805348c39dfe","op":"model.summary","result":"ok","seq":59}
-{"actor":"agent","after":"d3969df1f9b5869d03b3f93de38ca43e25be840567532edbd4d0805348c39dfe","op":"export.all","result":"ok","seq":60}
+{"actor":"agent","after":"d3969df1f9b5869d03b3f93de38ca43e25be840567532edbd4d0805348c39dfe","op":"project.status","result":"ok","seq":60}
+{"actor":"agent","after":"d3969df1f9b5869d03b3f93de38ca43e25be840567532edbd4d0805348c39dfe","op":"brief.summary","result":"ok","seq":61}
+{"actor":"agent","after":"d3969df1f9b5869d03b3f93de38ca43e25be840567532edbd4d0805348c39dfe","op":"model.summary","result":"ok","seq":62}
+{"actor":"agent","after":"d3969df1f9b5869d03b3f93de38ca43e25be840567532edbd4d0805348c39dfe","op":"export.all","result":"ok","seq":63}

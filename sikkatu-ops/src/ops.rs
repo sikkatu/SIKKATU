@@ -920,12 +920,17 @@ fn verify_all(
         }
         _ => None,
     };
+    let rebar = match (&designed, &forces) {
+        (Some(d), Some(_)) => crate::design::rebar_of(ctx.root, &d.run),
+        _ => None,
+    };
     let beside = Beside {
         release: Some(&out),
         results: analysis.as_ref().map(|a| &a.results),
         second: analysis.as_ref().and_then(|a| a.second.as_ref()),
         design: designed.as_ref().map(|d| &d.design),
         design_rules: designed.as_ref().and_then(|d| d.rules.as_ref()),
+        rebar: rebar.as_ref(),
         forces: forces.as_ref(),
         cad: cad.as_deref(),
     };

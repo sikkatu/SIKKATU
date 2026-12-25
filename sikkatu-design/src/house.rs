@@ -14,16 +14,19 @@
 
 use std::collections::BTreeMap;
 
+use sikkatu_geom::{Location, Pt};
 use sikkatu_model::results::Forces;
-use sikkatu_model::{ColId, FootingKind, GrdId, MaterialKind, Node, Project};
+use sikkatu_model::units::poly;
+use sikkatu_model::{ColId, FootingKind, GrdId, Level, MaterialKind, Node, Project, Xy};
 use sikkatu_norms::NormPackage;
 
 use crate::acts::{largest, Acts, Run};
 use crate::beam::{
-    Asked, Extra, Face, Hung, Judge as Beams, Line, Options, Ready, Span, Support, Tied, Ties,
+    Asked, Extra, Face, Hung, Judge as Beams, Line, Options, Posts, Ready, Span, Support, Tied,
+    Ties,
 };
 use crate::caps::{caps, Cap, Props};
-use crate::column::{Cage, Held, Judge as Columns, Post};
+use crate::column::{Base, Cage, Held, Judge as Columns, Post};
 use crate::kinds::fewest;
 use crate::net::Judge as Plates;
 use crate::practice::{practice, Shop, TieBar};
@@ -45,20 +48,20 @@ pub enum Refused {
 }
 
 /// A beam of the model or a grade beam, with what is needed of it.
-struct Beam<'a> {
-    id: &'a str,
-    along_x: bool,
+pub(crate) struct Beam<'a> {
+    pub id: &'a str,
+    pub along_x: bool,
     /// Its line: the place across it and the height of its top.
-    across: i64,
-    top: i64,
-    grade: bool,
+    pub across: i64,
+    pub top: i64,
+    pub grade: bool,
     /// From end to end along the line.
-    ends: [i64; 2],
-    nodes: [&'a Node; 2],
-    b: f64,
-    h: f64,
-    concrete: &'a str,
-    run: &'a Run,
+    pub ends: [i64; 2],
+    pub nodes: [&'a Node; 2],
+    pub b: f64,
+    pub h: f64,
+    pub concrete: &'a str,
+    pub run: &'a Run,
 }
 
 /// The house as it is reinforced.
@@ -71,10 +74,10 @@ pub struct House<'a> {
     pub norms: &'a dyn NormPackage,
     pub shop: &'a Shop,
     pub rebar: String,
-    beams: Vec<Beam<'a>>,
-    posts: Vec<(&'a ColId, Post<'a>)>,
+    pub(crate) beams: Vec<Beam<'a>>,
+    pub(crate) posts: Vec<(&'a ColId, Post<'a>)>,
     /// The beams of each line, from its start.
-    lines: Vec<Vec<usize>>,
+    pub(crate) lines: Vec<Vec<usize>>,
     /// The columns by their nodes.
     at: BTreeMap<(&'a GrdId, &'a GrdId), usize>,
 }
@@ -115,6 +118,40 @@ fn concrete_of<'a>(
         .map(|m| m.norm_class.as_str())
         .filter(|c| norms.concrete(c).is_some());
     class.ok_or_else(|| Refused::NoConcrete(id.to_string()))
+}
+
+/// The cap of piles or the raft under a column whose foot is at `foot`, with the thickest bars
+/// that are laid along its bottom there.
+fn base<'a>(
+    p: &'a Project,
+    norms: &dyn NormPackage,
+    foot: [i64; 3],
+    concrete: impl Fn(&sikkatu_model::MatId) -> Result<&'a str, Refused>,
+) -> Result<Option<Base<'a>>, Refused> {
+    /// Of a basket or of the net of a raft, mm.
+    const THICK: f64 = 16.0;
+    let s = &p.structure;
+    let place = Pt::new(foot[0], foot[1]);
+    let under = s.footings.iter().find(|f| {
+        let here = |c: &Vec<Xy>| poly(c).locate(place) != Location::Outside;
+        f.kind != FootingKind::GradeBeam && f.contour.as_ref().is_some_and(here)
+    });
+    let Some((f, h)) = under.and_then(|f| Some((f, f.thickness_mm?.0))) else {
+        return Ok(None);
+    };
+    let bottom = f.top_z_mm.0 - h;
+    let heads = s.piles.iter().filter(|q| q.cap == f.id);
+    let heads = heads.map(|q| (q.head_z_mm.0 - bottom) as f64);
+    let bars = heads.fold(0.0, f64::max);
+    let bars = if bars > 0.0 {
+        bars
+    } else {
+        norms.details().cover.ground
+    };
+    Ok(Some(Base {
+        deep: (foot[2] - bottom) as f64 - bars - 2.0 * practice().spacer_mm.ribs * THICK,
+        concrete: concrete(&f.material)?,
+    }))
 }
 
 impl<'a> House<'a> {
@@ -164,10 +201,14 @@ impl<'a> House<'a> {
                 high - low
             });
             at.insert((&c.node.x, &c.node.y), posts.len());
+            let (Some(x), Some(y)) = (axis(&c.node.x), axis(&c.node.y)) else {
+                return Err(Refused::Stale);
+            };
             posts.push((
                 &c.id,
                 Post {
                     storeys: storeys.collect(),
+                    base: base(p, norms, [x, y, c.bottom_z_mm.0], concrete)?,
                     run,
                     sides,
                     length,
@@ -295,8 +336,25 @@ impl<'a> House<'a> {
         out
     }
 
-    fn column_at(&self, n: &Node) -> Option<usize> {
+    /// The storey whose floor lies on the ground.
+    pub fn lowest(&self) -> Option<&'a Level> {
+        self.p.levels.iter().min_by_key(|l| l.elevation_mm.0)
+    }
+
+    pub(crate) fn column_at(&self, n: &Node) -> Option<usize> {
         self.at.get(&(&n.x, &n.y)).copied()
+    }
+
+    /// The line of the other direction whose bars are at an end of a beam.
+    fn crossing(&self, b: &Beam, end: usize) -> Option<usize> {
+        self.lines.iter().position(|l| {
+            l.iter().any(|i| {
+                let o = &self.beams[*i];
+                let alike = (o.grade, o.top) == (b.grade, b.top) && o.along_x != b.along_x;
+                let there = (o.ends[0]..=o.ends[1]).contains(&b.across);
+                alike && there && o.across == b.ends[end]
+            })
+        })
     }
 
     /// The beams that end on the beam `i` between its ends, with what they bring.
@@ -332,53 +390,123 @@ impl<'a> House<'a> {
         out
     }
 
-    /// The lines with their bars where they are: those along X over those along Y, `passes`
-    /// apart. Which of the two lies over the other makes no odds for what a house costs (0.1 %
-    /// in the houses it was tried on), and one rule for all houses is easier to keep.
-    /// `middle` says of which columns a bar may stand in the middle of a side.
-    fn placed(&self, tie: f64, passes: f64, middle: &[bool]) -> Vec<Line<'a>> {
+    /// The lines of the other direction whose bars the line `l` meets.
+    fn meets(&self, l: usize) -> Vec<usize> {
+        let of = |i: &usize| &self.beams[*i];
+        let cross = |b: &Beam, o: &Beam| {
+            let alike = (o.grade, o.top) == (b.grade, b.top) && o.along_x != b.along_x;
+            let there = (o.ends[0]..=o.ends[1]).contains(&b.across);
+            alike && there && (b.ends[0]..=b.ends[1]).contains(&o.across)
+        };
+        let all = 0..self.lines.len();
+        all.filter(|m| {
+            let mut mine = self.lines[l].iter().map(of);
+            mine.any(|b| self.lines[*m].iter().map(of).any(|o| cross(b, o)))
+        })
+        .collect()
+    }
+
+    /// How deep the bars of every line lie: from its top to the stirrups over those of the top,
+    /// from its bottom to the stirrups under those of the bottom, and from the first row of a
+    /// face to the second.
+    ///
+    /// Along X they lie over those along Y, `passes` farther from the bottom. Which of the two
+    /// lies over the other makes no odds for what a house costs (0.1 % in the houses it was
+    /// tried on), and one rule for all houses is easier to keep. Beams of two heights may pass
+    /// each other without it: where the bottoms are farther apart than the bars are thick both
+    /// lie as low as they may.
+    fn heights(&self, tie: f64, passes: f64) -> Vec<[f64; 3]> {
         let spacer = &practice().spacer_mm;
         let top = self.over(tie);
         // Bars of the other direction pass between two rows of a face, and concrete does.
         let gap = &self.norms.details().gap;
         let thick = passes / spacer.ribs;
         let row = (thick + thick.max(gap.bottom).max(gap.top)).max(2.0 * passes);
-        let line = |l: &Vec<usize>| {
-            let first = &self.beams[l[0]];
-            let near = if first.grade {
-                spacer.ground
-            } else {
-                spacer.frame
-            };
-            let far = near + passes;
-            let top = if first.grade { near } else { top };
-            let (under, over) = if first.along_x {
-                (far, top)
-            } else {
-                (near, top + passes)
-            };
-            // The lower net of the slabs goes over the second row of the top.
-            let net = self.nets.get(&first.top).filter(|_| !first.grade);
-            let row = row.max(net.map_or(0.0, |deep| deep - over));
-            let row = (row / SPACER).ceil() * SPACER;
-            let mut supports = Vec::new();
-            for (j, i) in l.iter().enumerate() {
-                let b = &self.beams[*i];
-                let length = (b.ends[1] - b.ends[0]) as f64;
-                let free = &b.run.free;
-                let from = free.first().map_or(0.0, |f| f[0]);
-                let to = free.last().map_or(0.0, |f| length - f[1]);
-                let support = |k: usize, half: f64| Support {
-                    width: 2.0 * half,
-                    middle: self.column_at(b.nodes[k]).is_some_and(|c| middle[c]),
-                };
-                if j == 0 {
-                    supports.push(support(0, from));
+        let first = |l: usize| &self.beams[self.lines[l][0]];
+        let near = |l: usize| match first(l).grade {
+            true => spacer.ground,
+            false => spacer.frame,
+        };
+        let meets: Vec<Vec<usize>> = (0..self.lines.len()).map(|l| self.meets(l)).collect();
+        let steps = |from: f64, to: f64| {
+            let all = (0..).map(move |i| from + SPACER * f64::from(i));
+            all.take_while(move |v| *v <= to)
+        };
+        let clear = |a: f64, b: f64| (a - b).abs() >= passes - 1e-6;
+        let mut out: Vec<[f64; 3]> = (0..self.lines.len())
+            .map(|l| {
+                let b = first(l);
+                let near = near(l);
+                let over = if b.grade { near } else { top };
+                if !b.along_x {
+                    return [over + passes, near, 0.0];
                 }
-                supports.push(support(1, to));
+                let free = |under: &f64| {
+                    let mut of = meets[l].iter().map(|m| b.h - first(*m).h);
+                    of.all(|higher| clear(higher, under - near))
+                };
+                let under = steps(near, near + passes + 2.0 * SPACER).find(free);
+                [over, under.unwrap_or(near + passes), 0.0]
+            })
+            .collect();
+        // All the second rows of a floor lie as deep: so they pass each other as the first ones
+        // do, and those of the other direction.
+        for l in 0..self.lines.len() {
+            if out[l][2] > 0.0 {
+                continue;
             }
-            // The corner bars pass inside those of the columns, wherever the faces are.
-            let beside = l.iter().flat_map(|i| {
+            let b = first(l);
+            let of_floor = |m: &usize| (first(*m).grade, first(*m).top) == (b.grade, b.top);
+            let floor: Vec<usize> = (0..self.lines.len()).filter(of_floor).collect();
+            // The lower net of the slabs goes over the second row of the top.
+            let net = self.nets.get(&b.top).filter(|_| !b.grade);
+            let least = floor
+                .iter()
+                .fold(row, |a, m| a.max(net.map_or(0.0, |deep| deep - out[*m][0])));
+            let least = (least / SPACER).ceil() * SPACER;
+            let mut apart = vec![passes];
+            for m in &floor {
+                let level = |i: usize| first(i).h - out[i][1];
+                apart.extend(meets[*m].iter().map(|o| (level(*m) - level(*o)).abs()));
+            }
+            // As far from them as there is room for, no deeper than for one bar more.
+            let near = |row: f64| {
+                let of = apart.iter().map(|v| (row - v).abs());
+                of.fold(passes, f64::min)
+            };
+            let tried = steps(least, least + passes + SPACER);
+            let best = tried.fold((least, near(least)), |best, row| {
+                match near(row) > best.1 + 1e-6 {
+                    true => (row, near(row)),
+                    false => best,
+                }
+            });
+            floor.iter().for_each(|m| out[*m][2] = best.0);
+        }
+        out
+    }
+
+    /// The bars of a column as the beams along X, or those along Y, meet them; none of one that
+    /// has them in its corners only: these stand outside of the bars of the beams.
+    fn posts_of(&self, tie: &TieBar, c: usize, cage: Cage, along_x: bool) -> Option<Posts> {
+        let across = self.posts[c].1.sides[usize::from(along_x)];
+        let half = practice().spacer_mm.ribs * cage.d as f64 / 2.0;
+        let far = across / 2.0 - self.columns(tie).edge(cage.d);
+        (cage.side > 2).then(|| Posts::new(cage.side, [far, half, 0.0]))
+    }
+
+    /// The lines with their bars where they are, `passes` between those of the two directions
+    /// ([`House::heights`]); `cages` are those of the columns when they are known.
+    fn placed(&self, tie: &TieBar, passes: f64, cages: &[Cage]) -> Vec<Line<'a>> {
+        let spacer = &practice().spacer_mm;
+        let heights = self.heights(tie.d, passes);
+        let near = |l: &Vec<usize>| match self.beams[l[0]].grade {
+            true => spacer.ground,
+            false => spacer.frame,
+        };
+        // The corner bars pass inside those of the columns, wherever the faces are.
+        let beside = |l: &Vec<usize>| {
+            let of = l.iter().flat_map(|i| {
                 let b = &self.beams[*i];
                 let columns = b.nodes.iter().filter_map(|n| self.column_at(n));
                 columns.map(|c| {
@@ -386,8 +514,39 @@ impl<'a> House<'a> {
                     spacer.frame + passes + spacer.between - (across - b.b) / 2.0
                 })
             });
+            of.fold(near(l), f64::max)
+        };
+        let line = |(l, [over, under, row]): (&Vec<usize>, &[f64; 3])| {
+            let mut supports = Vec::new();
+            for (j, i) in l.iter().enumerate() {
+                let b = &self.beams[*i];
+                let length = (b.ends[1] - b.ends[0]) as f64;
+                let free = &b.run.free;
+                let from = free.first().map_or(0.0, |f| f[0]);
+                let to = free.last().map_or(0.0, |f| length - f[1]);
+                let support = |k: usize, half: f64| {
+                    let column = self.column_at(b.nodes[k]);
+                    let under = self.crossing(b, k).filter(|_| b.along_x);
+                    let cage = column.and_then(|c| Some((c, *cages.get(c)?)));
+                    Support {
+                        width: 2.0 * half,
+                        crossed: under.map(|l| {
+                            let wide = self.beams[self.lines[l][0]].b;
+                            [
+                                wide / 2.0 - beside(&self.lines[l]) - tie.d,
+                                heights[l][0] - over,
+                            ]
+                        }),
+                        posts: cage.and_then(|(c, cage)| self.posts_of(tie, c, cage, b.along_x)),
+                    }
+                };
+                if j == 0 {
+                    supports.push(support(0, from));
+                }
+                supports.push(support(1, to));
+            }
             Line {
-                beside: beside.fold(near, f64::max),
+                beside: beside(l),
                 spans: l
                     .iter()
                     .map(|i| {
@@ -403,12 +562,12 @@ impl<'a> House<'a> {
                     })
                     .collect(),
                 supports,
-                under,
-                over,
-                row,
+                under: *under,
+                over: *over,
+                row: *row,
             }
         };
-        self.lines.iter().map(line).collect()
+        self.lines.iter().zip(&heights).map(line).collect()
     }
 
     /// The columns and the beams whose bars were chosen, by the ids of the model.
@@ -433,8 +592,8 @@ impl<'a> House<'a> {
     /// The lines as [`Chosen`] has them.
     pub fn lines(&self, c: &Chosen) -> Vec<Line<'a>> {
         let thick = c.set[c.set.len() - 1];
-        let middle: Vec<bool> = c.columns.iter().map(|h| h.cage.side % 2 == 1).collect();
-        self.placed(c.tie.d, passes(thick), &middle)
+        let cages: Vec<Cage> = c.columns.iter().map(|h| h.cage).collect();
+        self.placed(&c.tie, passes(thick), &cages)
     }
 
     pub fn beams<'b>(&'b self, tie: &'b TieBar) -> Beams<'b> {
@@ -534,6 +693,8 @@ impl<'a> House<'a> {
     /// corners are enough no others are looked at: the middle of the side of a column is the
     /// way of the bars of the beams.
     fn cages(&self, tie: &TieBar) -> Vec<BTreeMap<Cage, (Held, f64)>> {
+        /// Four bars cost so many times more than eight thin ones before these are looked at.
+        const FAR: f64 = 1.3;
         let judge = self.columns(tie);
         let of = |p: &Post| {
             let mut out = BTreeMap::new();
@@ -550,7 +711,12 @@ impl<'a> House<'a> {
             if !good.is_empty() {
                 out.retain(|c, _| good.contains(c));
             }
-            if out.keys().any(|c: &Cage| c.side == 2) {
+            // Unless they are far heavier.
+            let least = |corners: bool| {
+                let of = out.iter().filter(|(c, _)| (c.side == 2) == corners);
+                of.map(|(_, h)| h.1).fold(f64::INFINITY, f64::min)
+            };
+            if least(true) <= FAR * least(false) && least(true).is_finite() {
                 out.retain(|c, _| c.side == 2);
             }
             out
@@ -728,11 +894,7 @@ impl<'a> House<'a> {
         sets: &[&Vec<i64>],
     ) -> Result<Chosen, Vec<String>> {
         let judge = self.beams(tie);
-        let middle: Vec<bool> = cages
-            .iter()
-            .map(|c| c.keys().any(|c| c.side % 2 == 1))
-            .collect();
-        let lines = self.placed(tie.d, height, &middle);
+        let lines = self.placed(tie, height, &[]);
         let ready: Vec<Vec<Ready>> = lines.iter().map(Line::ready).collect();
         let hold = practice().beam.tie_bars;
         let thin: Vec<i64> = self
@@ -749,15 +911,18 @@ impl<'a> House<'a> {
             hold: hold * thin[0] as f64,
             times: 1.0,
         })?;
-        // Of every line its top and its bottom bars by the thickness of those in the corners.
-        let mut tops: Vec<Vec<Options>> = Vec::new();
-        let mut bottoms: Vec<Vec<Options>> = Vec::new();
-        for (l, line) in lines.iter().enumerate() {
+        // Of every line its top and its bottom bars by the thickness of those in the corners,
+        // once for all sets with the same bars of the columns between these.
+        type Sides = [Vec<Options>; 2];
+        let mut known: BTreeMap<(usize, Vec<Option<Posts>>), Sides> = BTreeMap::new();
+        let sides = |l: usize, line: &Line| -> Sides {
             let top = |c: &i64| judge.top(line, &ready[l], &ties[l], *c, &thin);
             let bottom = |c: &i64| judge.bottom(line, &ready[l], *c, &thin);
-            tops.push(thin.iter().filter_map(top).collect());
-            bottoms.push(thin.iter().filter_map(bottom).collect());
-        }
+            [
+                thin.iter().filter_map(top).collect(),
+                thin.iter().filter_map(bottom).collect(),
+            ]
+        };
         let cheapest = |of: &[Options], set: &[i64]| -> Option<(i64, Vec<Extra>, f64)> {
             let of = of.iter().filter(|o| set.contains(&o.corner));
             of.filter_map(|o| o.of(set).map(|(e, price)| (o.corner, e, price)))
@@ -777,8 +942,13 @@ impl<'a> House<'a> {
                 (Vec::new(), 0.0)
             });
             let mut chosen = Vec::new();
+            let held: Vec<Cage> = columns.iter().map(|h: &Held| h.cage).collect();
+            let lines = self.placed(tie, height, &held);
             for (l, ids) in self.lines.iter().enumerate() {
-                match (cheapest(&tops[l], set), cheapest(&bottoms[l], set)) {
+                let posts = lines[l].supports.iter().map(|s| s.posts).collect();
+                let of = known.entry((l, posts));
+                let [tops, bottoms] = of.or_insert_with(|| sides(l, &lines[l]));
+                match (cheapest(tops, set), cheapest(bottoms, set)) {
                     (Some(t), Some(b)) => {
                         price += t.2 + b.2;
                         chosen.push(Tied {
@@ -809,6 +979,8 @@ impl<'a> House<'a> {
         }
         found.sort_by(|a, b| a.price.total_cmp(&b.price));
         for c in found {
+            let held: Vec<Cage> = c.columns.iter().map(|h| h.cage).collect();
+            let lines = self.placed(tie, height, &held);
             match self.settled(&judge, &lines, &ready, &c.set, c.lines.clone()) {
                 Ok((lines, more)) => {
                     let price = c.price + more;

@@ -29,7 +29,7 @@ pub const DESIGN_FORMAT: &str = "sikkatu-design";
 pub const DESIGN_VERSION: u32 = 1;
 /// The version of the choice itself: raised when the program begins to choose other bars for
 /// the same forces.
-pub const CHOOSER: u32 = 3;
+pub const CHOOSER: u32 = 4;
 
 /// `design.json`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]

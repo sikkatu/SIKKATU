@@ -253,6 +253,8 @@ impl Refs {
                 .and_then(|d| {
                     let mut all = serde_json::to_value(&d.design).ok()?;
                     all["slabs"] = serde_json::to_value(d.design.slab_rows()).ok()?;
+                    let every = sikkatu_ops::rebar_of(&self.root, &d.run);
+                    all["rebar"] = serde_json::to_value(every.map(|r| r.summary)).ok()?;
                     Some(all)
                 })
                 .unwrap_or(Value::Null)
@@ -580,6 +582,9 @@ mod tests {
             "ftg-1/d_mm",
             "ftg-1/n/0",
             "pil-1/used",
+            "rebar/positions",
+            "rebar/waste_pct",
+            "rebar/buy/0/n",
         ] {
             assert!(of(k).is_some(), "{k}");
         }

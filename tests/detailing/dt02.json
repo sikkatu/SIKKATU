@@ -1,0 +1,15 @@
+{
+  "beam_mm": [
+    300,
+    500
+  ],
+  "bar_mm": 20,
+  "tie_mm": 8,
+  "cover_stirrup_mm": 15,
+  "expected": {
+    "n_row_max": 6,
+    "clear_mm": 26.8,
+    "s_support_mm": 233.5,
+    "s_span_mm": 350.2
+  }
+}

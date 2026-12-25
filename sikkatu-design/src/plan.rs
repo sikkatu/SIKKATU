@@ -18,9 +18,10 @@ pub struct Axis {
 pub struct Edge {
     pub line: Axis,
     /// How far bars across it go on past it: into the beam under it, or below zero as much as
-    /// the concrete over their ends takes, mm.
+    /// the concrete over their ends takes, mm. Where a beam is a little within it they end in the
+    /// beam.
     pub past: f64,
-    /// Whether a beam holds it.
+    /// Whether a beam holds it: a slab that goes on farther past the face of one hangs.
     pub held: bool,
     /// Whether it is the edge of an opening.
     pub well: bool,
@@ -56,8 +57,10 @@ pub struct Plan {
 /// Lengths of less than so much are nothing, mm.
 pub const SAME: f64 = 1.0;
 
-/// How near an edge a beam is that holds it, mm.
+/// How near an edge a beam is that holds it, mm, and how far past the face of the beam an edge
+/// may be for that.
 const NEAR: f64 = 300.0;
+const LIP: f64 = 60.0;
 
 impl Axis {
     pub fn of(a: Pt, b: Pt) -> Axis {
@@ -159,14 +162,13 @@ impl Plan {
                     && b.from <= line.from
                     && line.to <= b.to
             });
-            let ends = under.map(|(b, half)| (b.at - line.at) * way + half - cover - tie);
-            let ends = ends.reduce(f64::max);
+            let faces = under.map(|(b, half)| (b.at - line.at) * way + half);
+            let face = faces.reduce(f64::max).filter(|f| *f >= -LIP);
+            let ends = |f: f64| ((f - cover - tie) / 10.0).floor() * 10.0;
             let edge = Edge {
                 line,
-                past: ends
-                    .map_or(-cover, |e| (e / 10.0).floor() * 10.0)
-                    .max(-cover),
-                held: ends.is_some(),
+                past: face.map_or(-cover, ends),
+                held: face.is_some(),
                 well: sides.iter().any(|s| {
                     let same = (s.along_x, s.at) == (line.along_x, line.at);
                     same && s.from <= line.from && line.to <= s.to

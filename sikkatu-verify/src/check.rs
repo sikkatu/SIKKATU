@@ -8,6 +8,7 @@ use std::path::Path;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use sikkatu_model::design::Design;
+use sikkatu_model::rebar::Rebar;
 use sikkatu_model::results::{Forces, Results, Second};
 use sikkatu_model::{Code, Issue, Project, Sha256Hex};
 use sikkatu_norms::NormPackage;
@@ -76,6 +77,8 @@ pub struct Beside<'a> {
     /// they would be chosen by now.
     pub design: Option<&'a Design>,
     pub design_rules: Option<&'a Sha256Hex>,
+    /// Every one of its bars (PR 5.3).
+    pub rebar: Option<&'a Rebar>,
     /// The forces of the analysis the bars were chosen for; without them only what needs none
     /// is judged.
     pub forces: Option<&'a Forces>,
@@ -97,6 +100,7 @@ pub struct CheckCtx<'a> {
     pub second: Option<&'a Second>,
     pub design: Option<&'a Design>,
     pub design_rules: Option<&'a Sha256Hex>,
+    pub rebar: Option<&'a Rebar>,
     pub forces: Option<&'a Forces>,
     pub cad: Option<&'a dyn CadView>,
 }
@@ -112,6 +116,7 @@ impl<'a> CheckCtx<'a> {
             second: beside.second,
             design: beside.design,
             design_rules: beside.design_rules,
+            rebar: beside.rebar,
             forces: beside.forces,
             cad: beside.cad,
         }

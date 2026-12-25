@@ -16,11 +16,12 @@ use std::path::PathBuf;
 use serde_json::Value;
 use sikkatu_model::design::Design;
 use sikkatu_model::patch::apply_patch;
+use sikkatu_model::rebar::Rebar;
 use sikkatu_model::results::{Results, Second};
 use sikkatu_model::{from_json_str, Code};
 use sikkatu_verify::{
-    verify_in, verify_text, Beside, CadRecorded, Scope, Suite, VerifyReport, DESIGN, NO_FRAME,
-    RESULTS,
+    verify_in, verify_text, Beside, CadRecorded, Scope, Suite, VerifyReport, BARS, DESIGN,
+    NO_FRAME, RESULTS,
 };
 
 /// Codes given by operations, not by checks; they have tests of their operations.
@@ -99,7 +100,8 @@ fn bad_fixtures() {
         let Some(stem) = name.strip_suffix(".patch.json") else {
             continue;
         };
-        if stem.ends_with(".results") || stem.ends_with(".design") {
+        let of_runs = [".results", ".design", ".rebar"];
+        if of_runs.iter().any(|kind| stem.ends_with(kind)) {
             continue;
         }
         let code = code_of(stem).unwrap_or_else(|| panic!("{name}: no code"));
@@ -260,6 +262,55 @@ fn bad_design_fixtures() {
     assert_eq!(seen, check.codes().into_iter().collect());
 }
 
+/// Every bar of `house-a` with a fault: `<code>.rebar.patch.json` is a JSON Patch to its
+/// `rebar.json` (`tests/design/house-a.rebar.json`): a column with a bar that ends over its
+/// foundation, and the bars of another design. The check `bars` finds nothing in the file as it
+/// is and exactly the code in the spoiled one; the other ways to spoil the bars are in
+/// `xtask/tests/design_golden.rs`.
+#[test]
+fn bad_rebar_fixtures() {
+    let mut model = from_json_str(&read("fixtures/house-a/project.json")).unwrap();
+    model.loads = sikkatu_struct::build_loads(&model, 1).unwrap().0;
+    let next = model.loads.cases.len() as u64 + 1;
+    model.meta.next_id.insert("lc".into(), next);
+    let design: Design = serde_json::from_str(&read("design/house-a.design.json")).unwrap();
+    let judged = |rebar: &Value| -> VerifyReport {
+        let rebar: Rebar = serde_json::from_value(rebar.clone()).unwrap();
+        let beside = Beside {
+            design: Some(&design),
+            rebar: Some(&rebar),
+            ..Beside::default()
+        };
+        verify_in(&model, Some(Scope::Design), beside).unwrap()
+    };
+    let good: Value = serde_json::from_str(&read("design/house-a.rebar.json")).unwrap();
+    let r = judged(&good);
+    assert_eq!(r.issues, []);
+    assert_eq!(r.checks_run, ["schema", DESIGN, BARS]);
+    let mut seen = BTreeSet::new();
+    for e in fs::read_dir(tests_dir().join("fixtures/bad")).unwrap() {
+        let name = e.unwrap().file_name().to_string_lossy().to_string();
+        let Some(stem) = name.strip_suffix(".rebar.patch.json") else {
+            continue;
+        };
+        let code = Code::parse(stem).unwrap_or_else(|| panic!("{name}: no code"));
+        let patch: Value = serde_json::from_str(&read(&format!("fixtures/bad/{name}"))).unwrap();
+        let mut spoiled = good.clone();
+        apply_patch(&mut spoiled, &patch).unwrap_or_else(|e| panic!("{name}: {e}"));
+        let found = judged(&spoiled).issues;
+        let codes: BTreeSet<Code> = found.iter().map(|i| i.code).collect();
+        assert_eq!(codes, BTreeSet::from([code]), "{name}");
+        for i in &found {
+            let words = format!("{} {}", i.message, i.hint);
+            assert!(!words.contains(['{', '}']), "{words}");
+        }
+        seen.insert(code);
+    }
+    let checks = Suite::standard().checks();
+    let check = checks.iter().find(|c| c.id() == BARS).unwrap();
+    assert_eq!(seen, check.codes().into_iter().collect());
+}
+
 /// A spoiled release: `tests/fixtures/bad/<code>/out/` holds the release of `house-a`
 /// with one fault; the suite on `house-a` with that release gives exactly the code. The
 /// core of SikkatuCAD answers with its record of `house-a`, so every check runs.
@@ -290,7 +341,11 @@ fn bad_release_fixtures() {
         assert_eq!(codes, BTreeSet::from([code.as_str()]), "{name}");
         // The sample has no loads, no analysis and no bars: their checks alone do not run.
         let skipped: Vec<&str> = r.checks_skipped.iter().map(|k| k.check.as_str()).collect();
-        assert_eq!(skipped, ["stale-loads", "results", "design"], "{name}");
+        assert_eq!(
+            skipped,
+            ["stale-loads", "results", "design", "bars"],
+            "{name}"
+        );
         seen += 1;
     }
     assert!(seen >= 1, "{seen} spoiled releases");
@@ -338,6 +393,7 @@ fn samples_verify_without_error_and_the_same_every_time() {
             ("stale-loads", "no-loads"),
             ("results", "no-results"),
             ("design", "no-design"),
+            ("bars", "no-design"),
             ("export", "no-release"),
             ("mesh", "no-release"),
         ];

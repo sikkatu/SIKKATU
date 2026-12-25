@@ -238,6 +238,11 @@
     "show": []
   },
   {
+    "say": "Покупайте прутки именно этих длин: длины всех стержней выбраны вместе с тем, как их резать. Стержни {{ref:design/rebar/buy/0/d_mm}} мм: {{ref:design/rebar/buy/0/n}} по {{ref:design/rebar/buy/0/length_mm}} мм и {{ref:design/rebar/buy/1/n}} по {{ref:design/rebar/buy/1/length_mm}} мм. Стержни {{ref:design/rebar/buy/2/d_mm}} мм: {{ref:design/rebar/buy/2/n}} по {{ref:design/rebar/buy/2/length_mm}} мм и {{ref:design/rebar/buy/3/n}} по {{ref:design/rebar/buy/3/length_mm}} мм. Сталь для хомутов, {{ref:design/rebar/buy/4/d_mm}} мм: {{ref:design/rebar/buy/4/n}} по {{ref:design/rebar/buy/4/length_mm}} мм и {{ref:design/rebar/buy/5/n}} по {{ref:design/rebar/buy/5/length_mm}} мм. Вместе это {{ref:design/rebar/bought_kg}} кг, и в обрезки уйдёт {{ref:design/rebar/waste_pct}} % купленного. Стержней в доме {{ref:design/rebar/bars}}, но разных только {{ref:design/rebar/positions}}: одинаковые режут и гнут пачками.",
+    "calls": [],
+    "show": []
+  },
+  {
     "say": "Выпускаю модель, файл нагрузок и файл результатов для SikkatuCAD.",
     "calls": [
       {

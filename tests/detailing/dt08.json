@@ -1,0 +1,12 @@
+{
+  "outside_mm": [
+    4000,
+    400
+  ],
+  "bar_mm": 20,
+  "rebar": "A500",
+  "expected": {
+    "mandrel_mm": 160,
+    "length_mm": 4341.4
+  }
+}

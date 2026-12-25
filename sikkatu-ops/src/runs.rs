@@ -13,9 +13,12 @@
 //!   balance of the loads), `piles`, `columns`, `beams` or `slabs`, or `second`, how the second
 //!   calculation by another program compares with it (PR 4.5); of a plan its `candidates`; of
 //!   a `design` (PR 5.2) its steel and its summary, or the bars of the columns, the beams, the
-//!   slabs and the stairs of `ids`; `ids` leaves the named elements. Without `run` it is the
-//!   analysis, or the design, of the house as it stands, or the newest there is.
+//!   slabs and the stairs of `ids`; its `rebar` (PR 5.3), what to buy and the positions, or the
+//!   bars of the parts `ids` one set after another; its `cuts`, how the bars of the shops are
+//!   cut into the positions. `ids` leaves the named elements. Without `run` it is the analysis,
+//!   or the design, of the house as it stands, or the newest there is.
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::io::Write;
 use std::path::Path;
@@ -25,10 +28,12 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sikkatu_model::design::DESIGN_PREFIX;
 use sikkatu_model::lang::{object, ByLang, TextFile};
+use sikkatu_model::rebar::{BarSet, Cut, Position, Rebar};
 use sikkatu_model::results::{scheme_hash, Results, Second, RESULTS, RUN_PREFIX};
 use sikkatu_model::Project;
 
 use crate::call::{CallCode, CallError};
+use crate::design::Designed;
 use crate::journal::Effect;
 use crate::ops::{op_failed, NoArgs};
 use crate::plan::PlanMadeFrom;
@@ -170,6 +175,8 @@ pub enum RunPart {
     Slabs,
     Second,
     Design,
+    Rebar,
+    Cuts,
     Candidates,
 }
 
@@ -238,7 +245,7 @@ fn named<T: Serialize>(
 
 /// The bars of a design: of the columns, the lines of beams, the slabs, the flights and the caps
 /// asked for, and how the piles asked for stand; or the steel and the summary alone.
-fn bars_of(d: &crate::design::Designed, ids: &Option<Vec<String>>) -> serde_json::Result<Value> {
+fn bars_of(d: &Designed, ids: &Option<Vec<String>>) -> serde_json::Result<Value> {
     let mut out = json!({"run": d.run, "fresh": d.fresh});
     let Some(ids) = ids else {
         out["steel"] = serde_json::to_value(&d.design.steel)?;
@@ -268,6 +275,64 @@ fn bars_of(d: &crate::design::Designed, ids: &Option<Vec<String>>) -> serde_json
     let piles = d.design.piles.iter().filter(|q| asked(q.id.as_str()));
     out["piles"] = named(piles, |_| &l.pile)?;
     Ok(out)
+}
+
+/// Every bar of a design: its positions, or the sets of the parts asked for with theirs.
+fn every_bar(d: &Designed, r: &Rebar, ids: &Option<Vec<String>>) -> Value {
+    let position = |p: &Position| {
+        let mut v = json!({
+            "pos": p.pos,
+            "d_mm": p.d_mm,
+            "shape": p.shape,
+            "sides_mm": p.sides_mm,
+            "length_mm": p.length_mm,
+            "n": p.n,
+        });
+        if p.ties {
+            v["ties"] = json!(true);
+        }
+        if let Some(m) = p.mandrel_mm {
+            v["mandrel_mm"] = json!(m);
+        }
+        v
+    };
+    let mut out = json!({"run": d.run, "fresh": d.fresh});
+    let Some(ids) = ids else {
+        out["summary"] = json!(r.summary);
+        out["positions"] = r.positions.iter().map(position).collect();
+        return out;
+    };
+    let of = |s: &&BarSet| ids.iter().any(|i| i == s.part());
+    let sets: Vec<&BarSet> = r.sets.iter().filter(of).collect();
+    let asked: BTreeSet<u32> = sets.iter().map(|s| s.pos).collect();
+    let set = |s: &&BarSet| {
+        json!({
+            "id": s.id,
+            "pos": s.pos,
+            "role": s.role,
+            "n": s.places_mm.len(),
+        })
+    };
+    out["sets"] = sets.iter().map(set).collect();
+    let positions = asked.into_iter().filter_map(|p| r.position(p));
+    out["positions"] = positions.map(position).collect();
+    out
+}
+
+/// How the bars of the shops are cut for a design: each piece as its position and how many.
+fn cuts(d: &Designed, r: &Rebar) -> Value {
+    let cut = |c: &Cut| {
+        let pieces: Vec<[u32; 2]> = c.pieces.iter().map(|p| [p.pos, p.n]).collect();
+        json!({
+            "d_mm": c.d_mm,
+            "stock_mm": c.stock_mm,
+            "n": c.n,
+            "pieces": pieces,
+            "left_mm": c.left_mm,
+        })
+    };
+    let all: Value = r.cuts.iter().map(cut).collect();
+    json!({"run": d.run, "fresh": d.fresh, "cuts": all})
 }
 
 /// `runs.get`.
@@ -307,12 +372,21 @@ fn runs_get(model: &Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallErr
         }));
     }
     let of_design = |r: &String| r.starts_with(DESIGN_PREFIX);
-    if a.part == RunPart::Design || a.run.as_ref().is_some_and(of_design) {
+    let bars = matches!(a.part, RunPart::Rebar | RunPart::Cuts);
+    if bars || a.part == RunPart::Design || a.run.as_ref().is_some_and(of_design) {
         let found = match &a.run {
             Some(run) => crate::design::design_in(ctx.root, run, model),
             None => crate::design::design_of(ctx.root, model),
         };
-        let found = found.ok_or_else(|| op_failed(op, "runs-no-design", &[]))?;
+        let none = || op_failed(op, "runs-no-design", &[]);
+        let found = found.ok_or_else(none)?;
+        if bars {
+            let r = crate::design::rebar_of(ctx.root, &found.run).ok_or_else(none)?;
+            return Ok(match a.part {
+                RunPart::Cuts => cuts(&found, &r),
+                _ => every_bar(&found, &r, &a.ids),
+            });
+        }
         return bars_of(&found, &a.ids).map_err(internal);
     }
     let found = match &a.run {
@@ -335,7 +409,11 @@ fn runs_get(model: &Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallErr
             "second",
             serde_json::to_value(&found.second).map_err(internal)?,
         ),
-        RunPart::Summary | RunPart::Design | RunPart::Candidates => (
+        RunPart::Summary
+        | RunPart::Design
+        | RunPart::Rebar
+        | RunPart::Cuts
+        | RunPart::Candidates => (
             "summary",
             serde_json::to_value(&r.summary).map_err(internal)?,
         ),

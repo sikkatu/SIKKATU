@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! `design.run` (PR 5.2): the bars of the columns, the beams, the slabs, the stairs and the pile
 //! caps for the forces of the analysis (`sikkatu-design`). The model stays as it is; the bars go
-//! into `runs/design-<hash>/` (`design.json`, [`sikkatu_model::design`]).
+//! into `runs/design-<hash>/`: how many and how thick (`design.json`,
+//! [`sikkatu_model::design`]), and each of them as it is cut, bent and laid (`rebar.json`,
+//! [`sikkatu_model::rebar`], PR 5.3).
 //!
 //! The answer names the run, the steel, the few numbers to say first (`summary`: how much steel
 //! and how many hours of work, how many kinds of columns, the part used the most, the mistake
-//! on the site that leaves the least) and what the check `design` says of them: it reckons the
-//! same parts anew, another way.
+//! on the site that leaves the least; `rebar`: how many bars of how many positions, what to buy
+//! and how much of it is left over) and what the checks `design` and `bars` say of them: they
+//! reckon the same parts anew, another way.
 //!
 //! The bars are those the shops of the country have; the files `inputs/local/<country>-rebar.json`
 //! and `-materials.json` of the project go before them, and `-piles.json` says what piles the
@@ -23,6 +26,7 @@ use serde_json::{json, Value};
 use sikkatu_design::{reinforce, rules_hash, Refused};
 use sikkatu_model::design::{Design, DESIGN, DESIGN_PREFIX};
 use sikkatu_model::lang::list_sep;
+use sikkatu_model::rebar::{Rebar, REBAR};
 use sikkatu_model::results::{scheme_hash, Forces, FORCES};
 use sikkatu_model::{
     sha256_hex, split_id, to_canonical, Code, Issue, Project, Severity, Sha256Hex,
@@ -159,6 +163,12 @@ pub fn design_of(root: &Path, model: &Project) -> Option<Designed> {
     newest
 }
 
+/// Every bar of the design of a run; none of one that was made before there were such files.
+pub fn rebar_of(root: &Path, run: &str) -> Option<Rebar> {
+    let text = fs::read_to_string(root.join(RUNS).join(run).join(REBAR)).ok()?;
+    serde_json::from_str(&text).ok()
+}
+
 /// The design of a run by its name.
 pub(crate) fn design_in(root: &Path, run: &str, model: &Project) -> Option<Designed> {
     run.starts_with(DESIGN_PREFIX)
@@ -173,10 +183,15 @@ pub fn forces_of(root: &Path, a: &Analysed) -> Option<Forces> {
     whole.then(|| serde_json::from_str(&text).ok()).flatten()
 }
 
-/// What the check `design` says of the bars.
-fn findings(model: &Project, design: &Design, forces: &Forces) -> Result<Vec<Issue>, CallError> {
+/// What the checks `design` and `bars` say of the bars.
+fn findings(
+    model: &Project,
+    (design, rebar): (&Design, &Rebar),
+    forces: &Forces,
+) -> Result<Vec<Issue>, CallError> {
     let beside = Beside {
         design: Some(design),
+        rebar: Some(rebar),
         forces: Some(forces),
         ..Beside::default()
     };
@@ -254,22 +269,27 @@ fn design_run(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, C
         norms,
         country.as_ref(),
     );
-    let design = design.map_err(refused)?;
+    let (design, rebar) = design.map_err(refused)?;
     let text = to_canonical(&design).map_err(internal)?;
+    let bars = to_canonical(&rebar).map_err(internal)?;
     let run = format!(
         "{DESIGN_PREFIX}{}",
         &sha256_hex(text.as_bytes()).as_str()[..12]
     );
     if ctx.touches_files() {
-        write_run(ctx, &run, &[(DESIGN, text.as_bytes())])?;
+        let files = [(DESIGN, text.as_bytes()), (REBAR, bars.as_bytes())];
+        write_run(ctx, &run, &files)?;
     }
+    let mut said = serde_json::to_value(&rebar.summary).map_err(internal)?;
+    said["file"] = json!(format!("{RUNS}/{run}/{REBAR}"));
     Ok(json!({
         "run": run,
         "file": format!("{RUNS}/{run}/{DESIGN}"),
         "analysis": analysis.run,
         "steel": design.steel,
         "summary": design.summary,
-        "issues": findings(model, &design, &forces)?,
+        "rebar": said,
+        "issues": findings(model, (&design, &rebar), &forces)?,
     }))
 }
 

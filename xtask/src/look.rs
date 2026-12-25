@@ -19,6 +19,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use sikkatu_model::design::{CapKind, Design, NetKind, DESIGN, DESIGN_PREFIX};
+use sikkatu_model::rebar::{Rebar, REBAR};
 use sikkatu_model::results::{Balance, Forces, Results, SagSaid, SlabForces, RUN_PREFIX};
 use sikkatu_model::{from_json_str, sha256_hex, Project, Real};
 use sikkatu_norms::weights::G;
@@ -50,6 +51,12 @@ pub struct Bars {
     pub used: f64,
     /// How many times all the loads the weakest part still carries after the worst mistake.
     pub forgives: f64,
+    /// Every bar (PR 5.3): how many there are of how many positions, how many are lapped, and
+    /// how much of what is bought is left over, %.
+    pub every: u64,
+    pub positions: u32,
+    pub laps: u64,
+    pub left_pct: f64,
 }
 
 /// What was found of a house.
@@ -178,6 +185,7 @@ pub fn look(p: &Path, again: &Path) -> Result<Look, String> {
     let forces: Forces = read(dir.join("forces.json"))?;
     let of_bars = run_of(p, DESIGN_PREFIX)?;
     let bars: Design = read(p.join("runs").join(&of_bars).join(DESIGN))?;
+    let every: Rebar = read(p.join("runs").join(&of_bars).join(REBAR))?;
     let (first, second) = (made(p)?, made(again)?);
     let mut unlike: Vec<String> = first
         .iter()
@@ -245,6 +253,10 @@ pub fn look(p: &Path, again: &Path) -> Result<Look, String> {
             kinds: bars.summary.columns.len(),
             used: bars.summary.most_used.map_or(0.0, |m| m.used.0),
             forgives: bars.summary.forgives.map_or(0.0, |w| w.carries.0),
+            every: every.summary.bars,
+            positions: every.summary.positions,
+            laps: every.summary.laps,
+            left_pct: every.summary.waste_pct.0,
         },
         unlike,
         finer: finer(&results, &forces, &cut),

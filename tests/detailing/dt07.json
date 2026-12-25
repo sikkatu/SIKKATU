@@ -1,0 +1,14 @@
+{
+  "inside_mm": [
+    250,
+    450
+  ],
+  "bar_mm": 16,
+  "tie_mm": 8,
+  "rebar": "A240",
+  "end_mm": 75,
+  "expected": {
+    "mandrel_mm": 20.0,
+    "length_mm": 1601.9
+  }
+}

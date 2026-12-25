@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! `design.run` on a whole project (PR 5.2): the file of the run, its name, the check `design`
-//! in `verify.all`, the stage of the project, bars that have gone stale, the bars a builder can
-//! buy, and houses there are none for.
+//! in `verify.all`, the stage of the project, every bar with how to cut it (PR 5.3), bars that
+//! have gone stale, the bars a builder can buy, and houses there are none for.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde_json::{json, Value};
 use sikkatu_model::design::Design;
+use sikkatu_model::rebar::Rebar;
 use sikkatu_model::{from_json_str, sha256_hex, Project, Timestamp, Uuid};
 use sikkatu_ops::{dispatch, Actor, Call, Channel, Env, Reply, Store};
 
@@ -178,6 +179,73 @@ fn a_house_gets_its_bars() {
     assert_eq!(ok("design.run", json!({}), root)["run"], run.as_str());
 }
 
+/// Every bar of the house goes with the design: what to buy in the answer, how to cut and to bend
+/// the bars of a part and the plan to cut in `runs.get`, and all of it in a file beside.
+#[test]
+fn every_bar_of_a_house() {
+    let dir = project("house-a", |_| {});
+    let root = dir.path();
+    ok("solve.run", json!({}), root);
+    let a = ok("design.run", json!({}), root);
+    let text = fs::read_to_string(root.join(a["rebar"]["file"].as_str().unwrap())).unwrap();
+    let golden = tests_dir().join("design/house-a.rebar.json");
+    assert_eq!(text, fs::read_to_string(golden).unwrap());
+    let mut said = a["rebar"].clone();
+    said.as_object_mut().unwrap().remove("file");
+    let whole: Rebar = serde_json::from_str(&text).unwrap();
+    assert_eq!(said, serde_json::to_value(&whole.summary).unwrap());
+    let v = ok("verify.all", json!({"scope": "design"}), root);
+    let run = v["checks_run"].as_array().unwrap();
+    assert!(run.contains(&json!("bars")), "{run:?}");
+
+    // One beam: the bars that begin in it, with their positions and no others.
+    let get = |args: Value| ok("runs.get", args, root);
+    let one = get(json!({"run": a["run"], "part": "rebar", "ids": ["bem-4"]}));
+    let sets = one["sets"].as_array().unwrap();
+    let of = |k: &str| -> std::collections::BTreeSet<String> {
+        one[k]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|s| s["pos"].to_string())
+            .collect()
+    };
+    let part = |s: &Value| s["id"].as_str().unwrap().starts_with("bem-4.b");
+    assert!(
+        sets.iter().all(part) && of("sets") == of("positions"),
+        "{one}"
+    );
+    let ties = sets.iter().filter(|s| s["role"] == "tie");
+    let ties: u64 = ties.map(|s| s["n"].as_u64().unwrap()).sum();
+    let line = &get(json!({"run": a["run"], "ids": ["bem-4"]}))["lines"][0];
+    assert_eq!(
+        ties,
+        line["spans"][0]["ties"]["n"].as_u64().unwrap(),
+        "{line}"
+    );
+
+    // All the positions with what to buy; and each bar of the shops cut into no more than it is.
+    let all = get(json!({"part": "rebar"}));
+    let positions = all["positions"].as_array().unwrap();
+    assert_eq!(all["summary"], said);
+    assert_eq!(positions.len() as u64, said["positions"].as_u64().unwrap());
+    let long = |pos: &Value| -> i64 {
+        let p = positions.iter().find(|p| p["pos"] == *pos).unwrap();
+        p["length_mm"].as_i64().unwrap()
+    };
+    let cuts = get(json!({"part": "cuts"}));
+    let mut bought = 0;
+    for c in cuts["cuts"].as_array().unwrap() {
+        let pieces = c["pieces"].as_array().unwrap().iter();
+        let sum: i64 = pieces.map(|p| long(&p[0]) * p[1].as_i64().unwrap()).sum();
+        let stock = c["stock_mm"].as_i64().unwrap();
+        assert_eq!(sum + c["left_mm"].as_i64().unwrap(), stock, "{c}");
+        bought += c["n"].as_i64().unwrap();
+    }
+    let buy = said["buy"].as_array().unwrap().iter();
+    assert_eq!(buy.map(|b| b["n"].as_i64().unwrap()).sum::<i64>(), bought);
+}
+
 /// Bars are of one analysis: after the walls change they are stale, the checks and the status
 /// say so and give nothing else of them, and new ones are chosen only for a new analysis.
 #[test]
@@ -188,7 +256,10 @@ fn bars_go_stale_with_the_house() {
     let v = ok("verify.all", json!({"scope": "design"}), root);
     assert_eq!(
         skipped(v),
-        json!([{"check": "design", "reason": "no-design"}])
+        json!([
+            {"check": "design", "reason": "no-design"},
+            {"check": "bars", "reason": "no-design"}
+        ])
     );
     ok("solve.run", json!({}), root);
     let first = ok("design.run", json!({}), root)["run"].clone();

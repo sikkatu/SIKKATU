@@ -65,7 +65,7 @@ fn beams(j: &Judge, cap: &Cap, k: usize, of: &dyn Fn(&str) -> Option<Places>) ->
             over: l.over_mm as f64,
             row: l.row_mm as f64,
         };
-        if let Some(q) = top.rows(size[0], l.beside_mm as f64, j.tie(), 0.0) {
+        if let Ok(q) = top.rows(size[0], l.beside_mm as f64, j.tie(), 0.0) {
             out[side][0] += by_face(q.steel, q.a, size, &made);
         }
         let d = l.bottom_d_mm as f64;

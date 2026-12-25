@@ -1,0 +1,19 @@
+{
+  "beam_mm": [
+    300,
+    500
+  ],
+  "free_mm": 6000,
+  "q_kn_m": 40.0,
+  "all_along": 2,
+  "bar_mm": 16,
+  "tie_mm": 8,
+  "step_mm": 150,
+  "cover_stirrup_mm": 25,
+  "expected": {
+    "takes_knm": 76.8,
+    "needed_to_mm": 384.9,
+    "goes_on_mm": 539.0,
+    "x_cut_mm": 924.0
+  }
+}

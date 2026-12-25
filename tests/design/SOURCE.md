@@ -1,7 +1,7 @@
 # The bars of the samples
 
-Who: written with sikkatu in PR 5.2
-Date: 2026-12-24
+Who: written with sikkatu in PR 5.2 and PR 5.3
+Date: 2026-12-25
 Source: the houses `tests/fixtures/house-a` and `tests/fixtures/house-b` with the loads
 `loads.build` gives them and the forces of their analysis (`tests/solve`); the rules of the norm
 package `sp-ru` (`data/norms/sp-ru/sections.json`, `details.json`), our own (`data/rebar.json`) and
@@ -15,13 +15,34 @@ the bars sold in Thailand (`data/countries/th.json`)
   how much of the strength is used and by what, and what every mistake on the site leaves.
   What each number is: `sikkatu-model/src/design.rs`. Written by `cargo xtask design-golden
   --update` and compared byte for byte by `cargo xtask design-golden`, on x86_64 and on ARM64.
+- `<sample>.rebar.json`: `rebar.json` of the same run: every bar of the house. `positions` are the
+  bars that are alike: how thick, how long to cut, how to bend; `sets` are where they lie, each bar
+  with a number of its own in its part; `cuts` are the bars of the shops and the pieces each is cut
+  into; `summary` is what to buy, what is left over and how many laps there are. What each number
+  is: `sikkatu-model/src/rebar.rs`. Written and compared by the same commands.
 
 ## How they are checked
 
-- The check `design` of `verify.all` (`sikkatu-verify/src/design.rs`, `slabs.rs`, `caps.rs`,
-  `joints.rs`) reckons every column, beam, slab, flight, cap and pile by code of its own and lays
-  the bars out in every joint; it finds nothing in these files and finds every way they are spoiled in `tests/fixtures/bad/*.design.patch.json` and
+- The check `design` of `verify.all` (`sikkatu-verify/src/design.rs`, `slabs.rs`, `caps.rs`)
+  reckons every column, beam, slab, flight, cap and pile by code of its own; it finds nothing in
+  these files and finds every way they are spoiled in `tests/fixtures/bad/*.design.patch.json` and
   in `xtask/tests/design_golden.rs`.
+- The check `bars` (`sikkatu-verify/src/bars.rs`, `cages.rs`, `concrete.rs`) builds the cages of
+  the whole house bar by bar from `rebar.json` alone and shares no code with what laid them. It
+  looks at the concrete over every bar, at how it is bent, whether it goes through another one or
+  too near beside it, how far it goes into its supports and into the foundation, at the laps, at
+  the corners and the steps of the stirrups, and cuts the beams, columns and slabs where the
+  analysis has its forces: each bar in a section counts for as much as the concrete on both sides
+  of it holds. It adds up the lists and the plan to cut. It finds nothing in these files and finds
+  every way they are spoiled in `tests/fixtures/bad/*.rebar.patch.json` and in
+  `xtask/tests/design_golden.rs`.
+- The lengths of bars, laps, bends and steps are held against a separate calculation
+  (`tests/detailing`).
+- Besides the eighteen houses of `cargo xtask chain` with Thai steel the bars were laid in the same
+  houses with steel A500 in bars of 11.7 m and in forty-four harder ones: the same plans with walls
+  of brick and of blocks and with 2 to 4 kPa of snow. The check `bars` finds nothing in any of the
+  eighty. In two more the columns 300 mm wide have no room for the bars they need: the bars are
+  refused with the numbers of these columns.
 - The strength of sections is held against another program and a published manual
   (`tests/section`), the steel of single members against a separate calculation (`tests/member`).
 - What a floor carries after a mistake was held, in seven houses, against a separate program in

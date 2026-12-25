@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 use serde_json::json;
 use sikkatu_model::canonical::content_hash;
 use sikkatu_model::design::*;
+use sikkatu_model::rebar::Rebar;
 use sikkatu_model::results::Forces;
 use sikkatu_model::{CmbId, MaterialKind, PilId, Project, Real, Sha256Hex, Xy};
 use sikkatu_norms::country::{CatalogPile, Country};
@@ -14,15 +15,17 @@ use sikkatu_norms::NormPackage;
 
 use crate::acts::Acts;
 use crate::aside::aside;
-use crate::beam::{Face, Judge, Line, Ready, Tied, Used};
+use crate::bars::{listed, Site};
+use crate::beam::{Face, Judge, Line, Used};
 use crate::caps::{Basket, Cap, CapHeld};
 use crate::house::{Chosen, House, Refused};
 use crate::marks::marks;
+use crate::mats::round_edge;
 use crate::net::{largest, More, Netted, Plate};
 use crate::piles::{piles, PileHeld};
 use crate::plate::{BOTTOM, TOP};
 use crate::practice::{kg_m, practice, Shop, TEXT};
-use crate::slabs::{ground_metres, Slabs};
+use crate::slabs::Slabs;
 
 fn round(v: f64, places: i32) -> Real {
     let k = [1.0, 10.0, 100.0, 1000.0][places as usize];
@@ -72,57 +75,9 @@ pub fn rules_hash(
     .ok()
 }
 
-/// The bars a house has, by their diameters: bent into stirrups or not, metres.
-#[derive(Default)]
-struct Bill(BTreeMap<(i64, bool), f64>);
-
-impl Bill {
-    fn add(&mut self, d: i64, bent: bool, metres: f64) {
-        *self.0.entry((d, bent)).or_default() += metres;
-    }
-
-    fn kg(&self) -> f64 {
-        self.0.iter().map(|((d, _), m)| kg_m(*d as f64) * m).sum()
-    }
-
-    fn join(&mut self, more: &Bill) {
-        for ((d, bent), m) in &more.0 {
-            self.add(*d, *bent, *m);
-        }
-    }
-}
-
-/// The metres of the bars of a line.
-fn bill(judge: &Judge, line: &Line, ready: &[Ready], t: &Tied, tie: i64, hung: u32) -> Bill {
-    let mut out = Bill::default();
-    let last = line.spans.len() - 1;
-    let concrete = line.spans[0].concrete;
-    let one =
-        |d: i64, length: f64| 2.0 * (length + judge.laps(length, d as f64, concrete)) / 1000.0;
-    let ends = judge.bend(line, 0) + judge.bend(line, last);
-    out.add(t.top, false, one(t.top, line.length() + ends));
-    out.add(t.bottom, false, one(t.bottom, line.length()));
-    for (j, e) in t.over.iter().enumerate().filter(|(_, e)| e.row.n > 0) {
-        let length = judge.over_support(line, j, e.reach);
-        out.add(e.row.d, false, f64::from(e.row.n) * length / 1000.0);
-    }
-    for (i, r) in ready.iter().enumerate() {
-        let row = t.under[i].row;
-        if row.n > 0 {
-            let length = Judge::from_support(r.free, row.d);
-            out.add(row.d, false, f64::from(row.n) * length / 1000.0);
-        }
-        let n = Judge::count(r, &t.ties[i]);
-        out.add(tie, true, f64::from(n) * judge.ring(line, &r.span) / 1000.0);
-    }
-    let ring = judge.ring(line, &line.spans[0]);
-    out.add(tie, true, f64::from(hung) * ring / 1000.0);
-    out
-}
-
 /// The bars between the corners of a face.
 fn more(judge: &Judge, line: &Line, f: Face, top: bool) -> Option<MoreBars> {
-    let [_, second] = judge.rows(line, line.spans[0].b, f, top, false)?;
+    let [_, second] = judge.rows(line, line.spans[0].b, f, top)?;
     (f.more.n > 0).then_some(MoreBars {
         n: f.more.n,
         d_mm: f.more.d,
@@ -189,8 +144,8 @@ fn built(drawn: &House, caps: &[Cap], shop: &Shop) -> Result<Built, Refused> {
     Ok(best)
 }
 
-/// The bars of a house for the forces of its analysis, the run `analysis`. `country` is where
-/// they are bought.
+/// The bars of a house for the forces of its analysis, the run `analysis`: how many and how
+/// thick, and each of them as it is cut and laid. `country` is where they are bought.
 pub fn reinforce(
     p: &Project,
     forces: &Forces,
@@ -198,7 +153,7 @@ pub fn reinforce(
     scheme_hash: &Sha256Hex,
     norms: &dyn NormPackage,
     country: Option<&Country>,
-) -> Result<Design, Refused> {
+) -> Result<(Design, Rebar), Refused> {
     let acts = Acts::new(p, forces, norms).ok_or(Refused::Stale)?;
     let steel = p
         .lib
@@ -218,41 +173,66 @@ pub fn reinforce(
     let house = House::new(p, forces, &strayed, norms, &shop)?;
     let rules = rules_hash(p, norms, country).ok_or(Refused::NoSteel)?;
     let ids = &acts.ends.ids;
-    let mut whole = Bill::default();
-    let columns = of_columns(&house, &chosen, ids, &mut whole);
-    let columns_kg = whole.kg();
-    let lines = of_lines(&house, &chosen, ids, &mut whole);
-    let frame_kg = whole.kg();
+    let mut columns = of_columns(&house, &chosen, ids);
+    let mut lines = of_lines(&house, &chosen, ids);
     let slabs = house.slabs(&chosen.tie)?;
-    let plates = of_plates(&house, &slabs, &chosen, ids, &mut whole);
-    let flights = of_flights(&slabs, &chosen, &mut whole);
-    let ground = of_ground(&slabs, &chosen, &mut whole);
-    let slabs_kg = whole.kg() - frame_kg;
-    let caps = of_caps(&drawn, &caps, (&chosen, &held), &mut whole);
+    let mut plates = of_plates(&house, &slabs, &chosen, ids);
+    let mut flights = of_flights(&slabs, &chosen);
+    let mut ground = of_ground(&slabs, &chosen);
+    let site = Site {
+        house: &house,
+        chosen: &chosen,
+        slabs: &slabs,
+        caps: &caps,
+        held: &held,
+        marks: lines
+            .iter()
+            .map(|l| (l.spans[0].id.starts_with("ftg"), l.mark))
+            .collect(),
+    };
+    let list = listed(&site.laid(), &shop.stock);
+    let mut caps = of_caps(&drawn, &caps, &held);
     let piles = of_piles(p, forces, &acts, (&house, country));
-    let kg = whole.kg();
-    let mut by_diameter: Vec<SteelSum> = whole
-        .0
-        .iter()
-        .map(|((d, ties), m)| SteelSum {
-            d_mm: *d,
-            ties: *ties,
-            m: round(*m, 0),
-            kg: round(kg_m(*d as f64) * m, 0),
-        })
-        .collect();
-    by_diameter.sort_by_key(|s| (s.ties, s.d_mm));
+    // What each part weighs, by the bars that are cut for it.
+    let weighs = |ids: &[&str]| -> f64 { ids.iter().filter_map(|i| list.kg.get(*i)).sum() };
+    columns
+        .iter_mut()
+        .for_each(|c| c.kg = round(weighs(&[c.id.as_str()]), 1));
+    for l in &mut lines {
+        let ids: Vec<&str> = l.spans.iter().map(|s| s.id.as_str()).collect();
+        l.kg = round(weighs(&ids), 1);
+    }
+    for q in &mut plates {
+        let ids: Vec<&str> = q.slabs.iter().map(|s| s.id.as_str()).collect();
+        q.kg = round(weighs(&ids), 0);
+    }
+    flights
+        .iter_mut()
+        .for_each(|f| f.kg = round(weighs(&[f.id.as_str()]), 0));
+    if let Some((g, level)) = ground.as_mut().zip(house.lowest()) {
+        g.kg = round(weighs(&[level.id.as_str()]), 0);
+    }
+    caps.iter_mut()
+        .for_each(|c| c.kg = round(weighs(&[c.id.as_str()]), 1));
+    let slabs_kg: f64 = plates.iter().map(|q| q.kg.0).sum::<f64>()
+        + flights.iter().map(|f| f.kg.0).sum::<f64>()
+        + ground.iter().map(|g| g.kg.0).sum::<f64>();
+    let by_diameter = list.metres.iter().map(|((ties, d), m)| SteelSum {
+        d_mm: *d,
+        ties: *ties,
+        m: round(*m, 0),
+        kg: round(kg_m(*d as f64) * m, 0),
+    });
+    let by_diameter: Vec<SteelSum> = by_diameter.collect();
     let mistakes = mistakes(&columns, &lines, &plates, (&flights, &caps));
-    let hours = whole
-        .0
-        .iter()
-        .map(|((d, bent), m)| Shop::hours(*d as f64, *m, *bent));
+    let hours = list.metres.iter();
+    let hours = hours.map(|((bent, d), m)| Shop::hours(*d as f64, *m, *bent));
     let summary = DesignSummary {
-        kg: round(kg, 0),
-        columns_kg: round(columns_kg, 0),
-        beams_kg: round(frame_kg - columns_kg, 0),
+        kg: round(list.kg.values().sum(), 0),
+        columns_kg: round(columns.iter().map(|c| c.kg.0).sum(), 0),
+        beams_kg: round(lines.iter().map(|l| l.kg.0).sum(), 0),
         slabs_kg: round(slabs_kg, 0),
-        caps_kg: round(kg - frame_kg - slabs_kg, 0),
+        caps_kg: round(caps.iter().map(|c| c.kg.0).sum(), 0),
         hours: round(hours.sum(), 0),
         by_diameter,
         columns: kinds_of(columns.iter().map(|c| (c.bars.d_mm, c.bars.n)))
@@ -294,7 +274,7 @@ pub fn reinforce(
             .take_while(|w| w.carries.0 < 1.0)
             .collect(),
     };
-    Ok(Design {
+    let design = Design {
         format: DESIGN_FORMAT.to_string(),
         version: DESIGN_VERSION,
         chooser: CHOOSER,
@@ -321,7 +301,9 @@ pub fn reinforce(
         ground,
         caps,
         piles,
-    })
+    };
+    let hash = content_hash(&design).map_err(|_| Refused::Stale)?;
+    Ok((design, list.file(hash)))
 }
 
 /// How many times each value comes, in the order of the values.
@@ -341,7 +323,7 @@ fn left(of: Vec<(Mistake, f64)>) -> Left {
         .collect()
 }
 
-fn of_columns(house: &House, c: &Chosen, ids: &[CmbId], bill: &mut Bill) -> Vec<ColumnBars> {
+fn of_columns(house: &House, c: &Chosen, ids: &[CmbId]) -> Vec<ColumnBars> {
     let judge = house.columns(&c.tie);
     let mut out = Vec::new();
     let marks = marks(house.posts().zip(&c.columns).map(|(p, h)| {
@@ -356,10 +338,6 @@ fn of_columns(house: &House, c: &Chosen, ids: &[CmbId], bill: &mut Bill) -> Vec<
         .zip(&c.columns)
         .zip(marks)
     {
-        let [long, bent] = judge.metres(post, h);
-        let mut own = Bill::default();
-        own.add(h.cage.d, false, long);
-        own.add(c.tie.d as i64, true, bent);
         let f = &h.strength.forces;
         out.push(ColumnBars {
             id: id.clone(),
@@ -383,15 +361,14 @@ fn of_columns(house: &House, c: &Chosen, ids: &[CmbId], bill: &mut Bill) -> Vec<
             grown: round(h.grown, 2),
             slender: round(h.slender, 0),
             pct: round(100.0 * h.cage.steel() / (post.sides[0] * post.sides[1]), 2),
-            kg: round(own.kg(), 1),
+            kg: Real(0.0),
             left: left(judge.mistakes(post, h.cage)),
         });
-        bill.join(&own);
     }
     out
 }
 
-fn of_lines(house: &House, c: &Chosen, ids: &[CmbId], whole: &mut Bill) -> Vec<LineBars> {
+fn of_lines(house: &House, c: &Chosen, ids: &[CmbId]) -> Vec<LineBars> {
     let judge = house.beams(&c.tie);
     let said = |u: Option<Used>| -> Option<FaceUsed> {
         u.filter(|u| u.m > 0.0).map(|u| FaceUsed {
@@ -406,7 +383,6 @@ fn of_lines(house: &House, c: &Chosen, ids: &[CmbId], whole: &mut Bill) -> Vec<L
     for ((line, t), names) in house.lines(c).iter().zip(&c.lines).zip(house.line_ids()) {
         let ready = line.ready();
         let mut spans = Vec::new();
-        let mut more_ties = 0;
         for (i, r) in ready.iter().enumerate() {
             let (over, under) = ([t.top_at(i), t.top_at(i + 1)], t.bottom_of(i));
             let [bottom, at_a, at_b] = judge.faces(line, r, i, t).map(said);
@@ -421,7 +397,6 @@ fn of_lines(house: &House, c: &Chosen, ids: &[CmbId], whole: &mut Bill) -> Vec<L
                     n: judge.hung(h),
                 })
                 .collect();
-            more_ties += hung.iter().map(|h| h.n).sum::<u32>();
             let bends = judge.warns(line, r, over, under);
             let ties = &t.ties[i];
             spans.push(SpanBars {
@@ -441,7 +416,6 @@ fn of_lines(house: &House, c: &Chosen, ids: &[CmbId], whole: &mut Bill) -> Vec<L
                 left: left(judge.mistakes(line, r, i, t)),
             });
         }
-        let own = bill(&judge, line, &ready, t, c.tie.d as i64, more_ties);
         out.push(LineBars {
             mark: 0,
             along_x: house.along_x(names[0]),
@@ -462,9 +436,8 @@ fn of_lines(house: &House, c: &Chosen, ids: &[CmbId], whole: &mut Bill) -> Vec<L
                     reach_mm: round(e.reach, 0),
                 })
                 .collect(),
-            kg: round(own.kg(), 1),
+            kg: Real(0.0),
         });
-        whole.join(&own);
     }
     mark_lines(&mut out, &house.lines(c), house.line_ids());
     out
@@ -501,13 +474,7 @@ fn at(q: [f64; 2]) -> Xy {
     Xy::new(q[0].round() as i64, q[1].round() as i64)
 }
 
-fn of_plates(
-    house: &House,
-    slabs: &Slabs,
-    c: &Chosen,
-    ids: &[CmbId],
-    whole: &mut Bill,
-) -> Vec<PlateBars> {
+fn of_plates(house: &House, slabs: &Slabs, c: &Chosen, ids: &[CmbId]) -> Vec<PlateBars> {
     let judge = house.plates();
     let rectangle = |m: &More, step: i64| {
         let ([a, b], [u, v]) = (m.along, m.across);
@@ -526,8 +493,6 @@ fn of_plates(
     let of = |(q, n): (&Plate, &Netted)| -> PlateBars {
         let body = &q.slabs[0].body;
         let (d, step) = (n.net.d, n.net.step);
-        let mut own = Bill::default();
-        own.add(d, false, judge.metres(q, n.net, &n.more));
         let edges: Vec<EdgeBars> = q
             .plan
             .edges
@@ -535,14 +500,11 @@ fn of_plates(
             .filter(|e| e.well && !e.held)
             .map(|e| {
                 let e = &e.line;
-                let long = e.to - e.from;
                 let (a, b) = match e.along_x {
                     true => ([e.from, e.at], [e.to, e.at]),
                     false => ([e.at, e.from], [e.at, e.to]),
                 };
-                let round = (long / step as f64).ceil() as u32 + 1;
-                let [along, bent] = judge.edge_metres(q, n.net, long);
-                own.add(d, false, along + bent);
+                let round = round_edge(e, step as f64).len() as u32;
                 EdgeBars {
                     a: at(a),
                     b: at(b),
@@ -595,7 +557,7 @@ fn of_plates(
                 left: left(l.iter().map(|(m, v)| (*m, *v)).collect()),
             }
         });
-        let out = PlateBars {
+        PlateBars {
             raft: q.raft,
             mark: 0,
             d_mm: d,
@@ -606,10 +568,8 @@ fn of_plates(
             edges,
             chairs_mm: practice().net.chairs_mm(d) as i64,
             slabs: slabs.collect(),
-            kg: round(own.kg(), 0),
-        };
-        whole.join(&own);
-        out
+            kg: Real(0.0),
+        }
     };
     let mut out: Vec<PlateBars> = slabs.plates.iter().zip(&c.nets.plates).map(of).collect();
     // No two floors are alike.
@@ -622,7 +582,7 @@ fn of_plates(
     out
 }
 
-fn of_flights(slabs: &Slabs, c: &Chosen, whole: &mut Bill) -> Vec<FlightBars> {
+fn of_flights(slabs: &Slabs, c: &Chosen) -> Vec<FlightBars> {
     let shared = c.nets.plates.iter().zip(&slabs.plates);
     let shared = shared.filter(|(_, q)| !q.raft).map(|(n, _)| n.net).next();
     let all = slabs.flights.iter().zip(&c.nets.flights);
@@ -633,10 +593,7 @@ fn of_flights(slabs: &Slabs, c: &Chosen, whole: &mut Bill) -> Vec<FlightBars> {
     all.zip(marks)
         .map(|((f, h), mark)| {
             let across = shared.unwrap_or(h.along);
-            let mut own = Bill::default();
-            own.add(h.along.d, false, f.metres(h.along));
-            own.add(across.d, false, f.metres(across) + f.across(across));
-            let out = FlightBars {
+            FlightBars {
                 id: f.id.clone(),
                 mark,
                 flights: f.count,
@@ -651,19 +608,14 @@ fn of_flights(slabs: &Slabs, c: &Chosen, whole: &mut Bill) -> Vec<FlightBars> {
                 used: part(h.used),
                 crack: part(h.crack),
                 left: left(h.left.iter().map(|(m, v)| (*m, *v)).collect()),
-                kg: round(own.kg(), 0),
-            };
-            whole.join(&own);
-            out
+                kg: Real(0.0),
+            }
         })
         .collect()
 }
 
-fn of_ground(slabs: &Slabs, c: &Chosen, whole: &mut Bill) -> Option<GroundBars> {
+fn of_ground(slabs: &Slabs, c: &Chosen) -> Option<GroundBars> {
     let (g, n) = (slabs.ground?, c.nets.ground?);
-    let mut own = Bill::default();
-    own.add(n.d, false, ground_metres(&g, n));
-    whole.join(&own);
     Some(GroundBars {
         thickness_mm: g.h as i64,
         net: NetOf {
@@ -672,7 +624,7 @@ fn of_ground(slabs: &Slabs, c: &Chosen, whole: &mut Bill) -> Option<GroundBars> 
         },
         over_mm: practice().net.ground_over_mm as i64,
         area_m2: round(g.area / 1e6, 1),
-        kg: round(own.kg(), 0),
+        kg: Real(0.0),
     })
 }
 
@@ -700,22 +652,13 @@ fn held_caps(house: &House, caps: &[Cap], c: &Chosen, share: f64) -> Result<Vec<
 }
 
 /// The caps with their baskets and what they hold.
-fn of_caps(
-    house: &House,
-    caps: &[Cap],
-    (c, held): (&Chosen, &[CapHeld]),
-    whole: &mut Bill,
-) -> Vec<CapBars> {
+fn of_caps(house: &House, caps: &[Cap], held: &[CapHeld]) -> Vec<CapBars> {
     let judge = house.plates();
     let baskets = || held.iter().map(|h| h.basket);
     let marks = marks(caps.iter().zip(baskets()).map(|(c, b)| (c.kind(), b)));
     let mut out = Vec::new();
     for ((cap, held), mark) in caps.iter().zip(held).zip(marks) {
         let b = held.basket;
-        let [long, rings] = judge.basket_metres(cap, b, c.tie.d);
-        let mut own = Bill::default();
-        own.add(b.d, false, long);
-        own.add(c.tie.d as i64, true, rings);
         let lower_x = cap.along() == 0;
         let [along, across] = b.n;
         out.push(CapBars {
@@ -739,9 +682,8 @@ fn of_caps(
             foot: part(held.foot),
             off_mm: held.off as i64,
             left: left(held.left.iter().map(|(m, v)| (*m, *v)).collect()),
-            kg: round(own.kg(), 1),
+            kg: Real(0.0),
         });
-        whole.join(&own);
     }
     out
 }

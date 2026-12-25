@@ -1,0 +1,9 @@
+{
+  "bar_mm": 16,
+  "concrete": "B25",
+  "rebar": "A500",
+  "expected": {
+    "l_lap_mm": 795.4,
+    "l_lap_all_mm": 1325.7
+  }
+}

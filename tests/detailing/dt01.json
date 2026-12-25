@@ -1,0 +1,34 @@
+{
+  "parts": [
+    {
+      "part": "beam",
+      "place": "dry",
+      "bar_mm": 20,
+      "tie_mm": 8,
+      "expected": {
+        "cover_stirrup_mm": 15,
+        "cover_main_mm": 23
+      }
+    },
+    {
+      "part": "column",
+      "place": "outdoor",
+      "bar_mm": 20,
+      "tie_mm": 8,
+      "expected": {
+        "cover_stirrup_mm": 25,
+        "cover_main_mm": 33
+      }
+    },
+    {
+      "part": "cap",
+      "place": "ground",
+      "bar_mm": 20,
+      "tie_mm": 8,
+      "expected": {
+        "cover_stirrup_mm": 35,
+        "cover_main_mm": 43
+      }
+    }
+  ]
+}

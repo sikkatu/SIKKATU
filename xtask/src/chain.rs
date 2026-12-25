@@ -48,7 +48,7 @@ pub const MORE: [&str; 6] = ["b09", "b11", "b12", "b09-snow", "b11-snow", "b12-s
 const PLAN: &str = "plan";
 /// The numbers of the houses.
 pub const KEPT: &str = "tests/solve/houses.tsv";
-const HEAD: [&str; 24] = [
+const HEAD: [&str; 28] = [
     "house",
     "run",
     "drawn",
@@ -73,6 +73,10 @@ const HEAD: [&str; 24] = [
     "column_kinds",
     "used",
     "forgives",
+    "every_bar",
+    "positions",
+    "laps",
+    "left_pct",
 ];
 
 /// The time and the memory a step took.
@@ -327,6 +331,10 @@ pub fn row(name: &str, l: &Look) -> String {
         b.kinds.to_string(),
         b.used.to_string(),
         b.forgives.to_string(),
+        b.every.to_string(),
+        b.positions.to_string(),
+        b.laps.to_string(),
+        b.left_pct.to_string(),
     ]
     .join("\t")
 }
@@ -403,13 +411,16 @@ pub fn page(gone: &[Gone]) -> String {
          many piles, the bars along the longer side and across it, their diameter; how far from \
          its place any pile may stand; how much of the strength the part most used uses; how many \
          times all the loads the weakest part still carries after the worst mistake on the \
-         site.\n\n\
+         site; how many bars there are of how many positions, how many of them go on in place of \
+         another, and how much of what is bought is left over.\n\n\
          | house | steel, kg | in slabs | in caps | hours to tie it | diameters, mm | nets | caps \
-         | a pile aside, mm | kinds of columns | used | forgives |\n\
-         | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n",
+         | a pile aside, mm | kinds of columns | used | forgives | bars | positions | laps | left \
+         over, % |\n\
+         | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- \
+         | --- |\n",
     );
     for g in gone {
-        let cells = g.look.as_ref().map_or(["-"; 11].join(" | "), |l| {
+        let cells = g.look.as_ref().map_or(["-"; 15].join(" | "), |l| {
             let b = &l.bars;
             [
                 b.kg.to_string(),
@@ -423,6 +434,10 @@ pub fn page(gone: &[Gone]) -> String {
                 b.kinds.to_string(),
                 b.used.to_string(),
                 b.forgives.to_string(),
+                b.every.to_string(),
+                b.positions.to_string(),
+                b.laps.to_string(),
+                b.left_pct.to_string(),
             ]
             .join(" | ")
         });
@@ -620,6 +635,10 @@ mod tests {
                 kinds: 3,
                 used: 0.97,
                 forgives: 1.22,
+                every: 2027,
+                positions: 23,
+                laps: 24,
+                left_pct: 3.6,
             },
             unlike: Vec::new(),
             finer: Finer {
@@ -660,7 +679,7 @@ mod tests {
         };
         let houses = [gone("house-a"), gone("mine")];
         let text = kept(&houses);
-        let row = "house-a\tsolve-1\tabc\t141.8\t29\t78\t5.1..7.8\t-\t2/22\t0.93..1.10\t0.00..0.00\t0.0 2.4 4.2 2.7\tdesign-1\t3153\t1268\t224\t82\t12 16\t10@200+2\t2:3x7d10\t70\t3\t0.97\t1.22";
+        let row = "house-a\tsolve-1\tabc\t141.8\t29\t78\t5.1..7.8\t-\t2/22\t0.93..1.10\t0.00..0.00\t0.0 2.4 4.2 2.7\tdesign-1\t3153\t1268\t224\t82\t12 16\t10@200+2\t2:3x7d10\t70\t3\t0.97\t1.22\t2027\t23\t24\t3.6";
         assert_eq!(text.lines().nth(1), Some(row));
         assert_eq!(text.lines().next().unwrap().split('\t').count(), HEAD.len());
         assert_eq!(other_than(&text, &houses), Vec::<String>::new());

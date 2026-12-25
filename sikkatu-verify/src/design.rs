@@ -70,7 +70,7 @@ pub(crate) struct Texts {
     pub far: String,
     /// `{has}` mm of concrete over the bars.
     pub cover: String,
-    step: String,
+    pub step: String,
     reach: String,
     /// `{needs}` mm are lacking for the bars of two parts to pass each other.
     pub joint: String,
@@ -78,6 +78,17 @@ pub(crate) struct Texts {
     pub foot: String,
     /// Piles may stand no more than `{has}` mm from their places, and `{needs}` mm is said.
     pub aside: String,
+    /// Of every bar ([`crate::bars`]): the numbers of the list do not agree, a bar is bent
+    /// round `{has}` mm, goes through `{other}`, holds `{has}` % of what is asked for at
+    /// `{at}` mm, is lapped for `{has}` mm, has `{has}` of `{needs}` bars beside it, a corner of
+    /// a stirrup has nothing in it.
+    pub list: String,
+    pub bend: String,
+    pub through: String,
+    pub short: String,
+    pub lap: String,
+    pub missing: String,
+    pub loose: String,
 }
 
 pub(crate) fn texts() -> &'static Texts {
@@ -104,7 +115,7 @@ pub(crate) struct Made {
 }
 
 /// A bar: its place from the middle of the section and its area.
-type Rod = (f64, f64, f64);
+pub(crate) type Rod = (f64, f64, f64);
 
 /// A rectangle with bars, its concrete in small squares.
 struct Cells<'a> {
@@ -217,7 +228,7 @@ fn solved(k: &[[f64; 3]; 3], f: [f64; 3]) -> Option<[f64; 3]> {
 /// The forces at a place under a combination, N and N·mm: each has its least and its most.
 #[derive(Clone, Copy)]
 pub(crate) struct Act {
-    lasts: bool,
+    pub lasts: bool,
     pub n: [f64; 2],
     pub m: [f64; 2],
     pub side: [f64; 2],
@@ -234,7 +245,7 @@ pub(crate) struct Places {
     pub at: Vec<f64>,
     pub strength: Vec<Vec<Act>>,
     long: Vec<Vec<Act>>,
-    free: Vec<[f64; 2]>,
+    pub free: Vec<[f64; 2]>,
 }
 
 pub(crate) fn places(b: &BarForces, ends: &Ends) -> Places {
@@ -419,6 +430,101 @@ fn carries(holds: impl Fn(f64) -> bool) -> f64 {
     lo
 }
 
+/// How much of the strength of a column with the bars `rods` is used at all its places, or at one
+/// of them; `edge` is from its face to the middle of its outer bars.
+pub(crate) fn bent(
+    j: &Judge,
+    ([x, y], edge, concrete): ([f64; 2], f64, &str),
+    rods: &[Rod],
+    p: &Places,
+    length: f64,
+    only: Option<usize>,
+) -> f64 {
+    let r = j.details();
+    let steel: f64 = rods.iter().map(|q| q.2).sum();
+    let of = j.norms.rebar(&j.design.steel.class);
+    let (rs, es) = of.map_or((1.0, 0.0), |s| (s.rs_mpa, s.es_mpa));
+    let modulus = j.norms.concrete(concrete).map_or(0.0, |c| c.eb_mpa);
+    // A moment grows as the column bends under the thrust (8.1.15).
+    let grown = |k: usize, m: f64, n: f64, long: [f64; 2], height: f64| -> f64 {
+        if n <= 0.0 {
+            return m;
+        }
+        let (along, across) = if k == 1 { (y, x) } else { (x, y) };
+        let e = (m / n)
+            .max(height / r.aside.height)
+            .max(along / r.aside.depth)
+            .max(r.aside.mm);
+        let arm = along - 2.0 * edge;
+        let far = |q: &Rod| if k == 1 { q.1 } else { q.0 };
+        let own: f64 = rods.iter().map(|q| q.2 * far(q) * far(q)).sum();
+        let phi = 1.0 + (long[1] + long[0] * arm / 2.0) / (n * (e + arm / 2.0));
+        let k = r.sway.kb
+            / (phi.min(r.sway.long_most)
+                * (r.sway.add + (e / along).clamp(r.sway.least, r.sway.most)));
+        let stiff = k * modulus * across * along * along * along / 12.0 + r.sway.ks * es * own;
+        let l0 = r.height.share * height;
+        let euler = core::f64::consts::PI * core::f64::consts::PI * stiff / l0 / l0;
+        match n < euler {
+            true => n * e / (1.0 - n / euler),
+            false => f64::INFINITY,
+        }
+    };
+    // Which forces use the column the most, by a line between a thrust alone and moments alone;
+    // the first few are looked at closely.
+    let mut worst: Vec<(f64, bool, [f64; 3])> = Vec::new();
+    for (i, (at, acts)) in p.at.iter().zip(&p.strength).enumerate() {
+        if only.is_some_and(|o| o != i) {
+            continue;
+        }
+        let height = p.storey(*at, length);
+        for a in acts {
+            for n in a.n {
+                let largest = |r: [f64; 2]| r[0].abs().max(r[1].abs());
+                let mx = grown(1, largest(a.m), n, [a.n_long, a.m_long], height);
+                let my = grown(0, largest(a.side), n, [a.n_long, a.side_long], height);
+                let made = j.made(concrete, a.lasts, true);
+                let crush = made.map_or(1.0, |m| m.rb) * x * y;
+                let helps = |s: f64| {
+                    steel / 2.0 * rs * (s - 2.0 * edge)
+                        + 0.4 * s * n.max(0.0) * (1.0 - n / crush).max(0.0)
+                };
+                worst.push((mx / helps(y) + my / helps(x), a.lasts, [n, mx, my]));
+            }
+        }
+    }
+    worst.sort_by(|a, b| b.0.total_cmp(&a.0));
+    let mut used = 1.0f64;
+    for (_, lasts, [n, mx, my]) in worst.iter().take(4) {
+        let Some(made) = j.made(concrete, *lasts, true) else {
+            continue;
+        };
+        let cells = Cells {
+            b: x,
+            h: y,
+            rods,
+            made,
+        };
+        used = used.min(carries(|k| cells.holds(n * k, mx * k, my * k)));
+    }
+    1.0 / used.max(1e-6)
+}
+
+impl Places {
+    /// How high the storey of a column `length` long is at `at`: from the middle of a beam to the
+    /// middle of the next.
+    fn storey(&self, at: f64, length: f64) -> f64 {
+        let i = self.free.iter().position(|f| at <= f[1]);
+        let i = i.unwrap_or(self.free.len() - 1);
+        let low = match i > 0 {
+            true => (self.free[i - 1][1] + self.free[i][0]) / 2.0,
+            false => 0.0,
+        };
+        let next = self.free.get(i + 1);
+        next.map_or(length, |n| (self.free[i][1] + n[0]) / 2.0) - low
+    }
+}
+
 /// A column against its forces and the rules for its bars.
 fn column(j: &Judge, c: &ColumnBars, forces: Option<&Places>) -> Vec<Issue> {
     let t = texts();
@@ -468,18 +574,12 @@ fn column(j: &Judge, c: &ColumnBars, forces: Option<&Places>) -> Vec<Issue> {
             json!({"pct": whole * 100.0}),
         ));
     }
-    // Of its highest storey, from the middle of a beam to the middle of the next.
+    // Of its highest storey.
     let length = (post.top_z_mm.0 - post.bottom_z_mm.0) as f64;
-    let storey = |p: &Places, i: usize| -> f64 {
-        let low = if i > 0 {
-            (p.free[i - 1][1] + p.free[i][0]) / 2.0
-        } else {
-            0.0
-        };
-        let next = p.free.get(i + 1);
-        next.map_or(length, |n| (p.free[i][1] + n[0]) / 2.0) - low
+    let high = |p: &Places| {
+        let of = p.free.iter().map(|f| p.storey(f[1], length));
+        of.fold(0.0f64, f64::max)
     };
-    let high = |p: &Places| (0..p.free.len()).fold(0.0f64, |a, i| a.max(storey(p, i)));
     let slender = forces.map_or(c.slender.0, |p| {
         r.height.share * high(p) / (x.min(y) / 12f64.sqrt())
     });
@@ -526,95 +626,16 @@ fn column(j: &Judge, c: &ColumnBars, forces: Option<&Places>) -> Vec<Issue> {
             }
         }
     }
-    let modulus = j.norms.concrete(concrete).map_or(0.0, |c| c.eb_mpa);
-    let es = j
-        .norms
-        .rebar(&j.design.steel.class)
-        .map_or(0.0, |s| s.es_mpa);
-    // A moment grows as the column bends under the thrust (8.1.15).
-    let grown = |along: f64, across: f64, m: f64, n: f64, long: [f64; 2], height: f64| -> f64 {
-        if n <= 0.0 {
-            return m;
-        }
-        let e = (m / n)
-            .max(height / r.aside.height)
-            .max(along / r.aside.depth)
-            .max(r.aside.mm);
-        let arm = along - 2.0 * edge;
-        let own: f64 = match along == y {
-            true => rods.iter().map(|q| q.2 * q.1 * q.1).sum(),
-            false => rods.iter().map(|q| q.2 * q.0 * q.0).sum(),
-        };
-        let phi = 1.0 + (long[1] + long[0] * arm / 2.0) / (n * (e + arm / 2.0));
-        let k = r.sway.kb
-            / (phi.min(r.sway.long_most)
-                * (r.sway.add + (e / along).clamp(r.sway.least, r.sway.most)));
-        let stiff = k * modulus * across * along * along * along / 12.0 + r.sway.ks * es * own;
-        let l0 = r.height.share * height;
-        let euler = core::f64::consts::PI * core::f64::consts::PI * stiff / l0 / l0;
-        match n < euler {
-            true => n * e / (1.0 - n / euler),
-            false => f64::INFINITY,
-        }
-    };
-    // Which forces use the column the most, by a line between a thrust alone and moments alone;
-    // the first few are looked at closely.
-    let mut worst: Vec<(f64, bool, [f64; 3])> = Vec::new();
+    let used = bent(j, ([x, y], edge, concrete), &rods, p, length, None);
+    if used > 1.0 + APART {
+        out.push(over(id, "strength", &t.strength, used));
+    }
     let mut shear = 0.0f64;
-    let rs = j
-        .norms
-        .rebar(&j.design.steel.class)
-        .map_or(1.0, |s| s.rs_mpa);
-    for (at, acts) in p.at.iter().zip(&p.strength) {
-        let i = p
-            .free
-            .iter()
-            .position(|f| *at <= f[1])
-            .unwrap_or(p.free.len() - 1);
-        let height = storey(p, i);
-        for a in acts {
-            for n in a.n {
-                let largest = |r: [f64; 2]| r[0].abs().max(r[1].abs());
-                let mx = grown(y, x, largest(a.m), n, [a.n_long, a.m_long], height);
-                let my = grown(x, y, largest(a.side), n, [a.n_long, a.side_long], height);
-                let made = j.made(concrete, a.lasts, true);
-                let crush = made.map_or(1.0, |m| m.rb) * x * y;
-                let helps = |s: f64| {
-                    steel / 2.0 * rs * (s - 2.0 * edge)
-                        + 0.4 * s * n.max(0.0) * (1.0 - n / crush).max(0.0)
-                };
-                worst.push((mx / helps(y) + my / helps(x), a.lasts, [n, mx, my]));
-            }
-            let along = a.n[0] / (x * y);
-            let h0 = x.min(y) - edge;
-            let used = j.sheared(
-                concrete,
-                x.max(y),
-                h0,
-                a.v,
-                along,
-                a.lasts,
-                c.step_mm as f64,
-            );
-            shear = shear.max(used);
-        }
-    }
-    worst.sort_by(|a, b| b.0.total_cmp(&a.0));
-    let mut used = 1.0f64;
-    for (_, lasts, [n, mx, my]) in worst.iter().take(4) {
-        let Some(made) = j.made(concrete, *lasts, true) else {
-            continue;
-        };
-        let cells = Cells {
-            b: x,
-            h: y,
-            rods: &rods,
-            made,
-        };
-        used = used.min(carries(|k| cells.holds(n * k, mx * k, my * k)));
-    }
-    if 1.0 / used > 1.0 + APART {
-        out.push(over(id, "strength", &t.strength, 1.0 / used));
+    for a in p.strength.iter().flatten() {
+        let along = a.n[0] / (x * y);
+        let h0 = x.min(y) - edge;
+        let step = c.step_mm as f64;
+        shear = shear.max(j.sheared(concrete, x.max(y), h0, a.v, along, a.lasts, step));
     }
     if shear > 1.0 + APART {
         out.push(over(id, "shear", &t.shear, shear));
@@ -644,8 +665,13 @@ pub(crate) struct Rows {
 }
 
 impl Face {
-    /// `gap` is the least between two bars.
-    pub fn rows(&self, b: f64, beside: f64, tie: f64, gap: f64) -> Option<Rows> {
+    /// `gap` is the least between two bars. Where they do not fit: the clear way between two of
+    /// them, and what it has to be.
+    pub fn rows(&self, b: f64, beside: f64, tie: f64, gap: f64) -> Result<Rows, [f64; 2]> {
+        let fits = |has: f64, needs: f64| match has < needs - 1e-9 {
+            true => Err([has, needs]),
+            false => Ok(()),
+        };
         let c = self.corner as f64;
         let side = beside + tie;
         let half = b / 2.0 - side - c / 2.0;
@@ -653,16 +679,16 @@ impl Face {
         let edge = self.over + tie;
         let mut rows = Vec::new();
         let (mut nd, mut ndd) = (2.0 * c, 2.0 * c * c);
-        if 2.0 * half - c < gap.max(c) {
-            return None;
-        }
+        fits(2.0 * half - c, gap.max(c))?;
         if let Some(m) = self.more {
             let d = m.d_mm as f64;
             (nd, ndd) = (nd + f64::from(m.n) * d, ndd + f64::from(m.n) * d * d);
             let k = m.n - m.second.min(m.n);
-            let clear = 2.0 * half / f64::from(k + 1) - (c.max(d) + d) / 2.0;
-            if k > 0 && clear < gap.max(c).max(d) - 1e-9 {
-                return None;
+            if k > 0 {
+                // One bar has those in the corners beside it, others have each other as well.
+                let next = if k == 1 { c } else { c.max(d) };
+                let clear = 2.0 * half / f64::from(k + 1) - (next + d) / 2.0;
+                fits(clear, gap.max(c).max(d))?;
             }
             for i in 1..=k {
                 let x = -half + 2.0 * half * f64::from(i) / f64::from(k + 1);
@@ -671,10 +697,7 @@ impl Face {
             if m.second > 0 {
                 let half = b / 2.0 - side - d / 2.0;
                 let apart = 2.0 * half / f64::from(m.second.max(2) - 1);
-                let deep = self.row - c.max(d);
-                if apart - d < gap.max(d) - 1e-9 || deep < gap.max(d) - 1e-9 {
-                    return None;
-                }
+                fits((apart - d).min(self.row - c.max(d)), gap.max(d))?;
                 let x = |i: u32| match m.second {
                     1 => 0.0,
                     _ => -half + apart * f64::from(i),
@@ -690,7 +713,7 @@ impl Face {
         };
         let steel: f64 = all().map(|q| q.1).sum();
         let a = all().map(|(y, s)| y * s).sum::<f64>() / steel;
-        Some(Rows {
+        Ok(Rows {
             rows,
             steel,
             a,
@@ -738,10 +761,12 @@ fn span(j: &Judge, l: &LineBars, i: usize, forces: Option<&Places>) -> Vec<Issue
     let beside = l.beside_mm as f64;
     let mut rows = Vec::new();
     for (f, gap) in &faces {
-        let Some(q) = f.rows(b, beside, tie, *gap) else {
-            let most = b - 2.0 * (beside + tie);
-            out.push(broken(id, "gap", &t.gap, most, *gap));
-            return out;
+        let q = match f.rows(b, beside, tie, *gap) {
+            Ok(q) => q,
+            Err([has, needs]) => {
+                out.push(broken(id, "gap", &t.gap, has, needs));
+                return out;
+            }
         };
         let share = q.steel / (b * (h - q.a));
         if share > MOST_FACE {
@@ -923,19 +948,24 @@ impl Judge<'_> {
     }
 }
 
+/// What a design is judged with; none when it is not of the house and the rules of now.
+pub(crate) fn judge<'a>(ctx: &CheckCtx<'a>, d: &'a Design) -> Option<Judge<'a>> {
+    let norms = ctx.norms?;
+    let now = scheme_hash(ctx.model, norms.hash()).ok();
+    let rules = ctx.design_rules.is_none_or(|r| r == &d.rules_hash);
+    (now.as_ref() == Some(&d.scheme_hash) && rules).then_some(Judge {
+        model: ctx.model,
+        norms,
+        design: d,
+    })
+}
+
 fn issues(ctx: &CheckCtx, d: &Design) -> Vec<Issue> {
     let Some(norms) = ctx.norms else {
         return Vec::new();
     };
-    let now = scheme_hash(ctx.model, norms.hash()).ok();
-    let rules = ctx.design_rules.is_none_or(|r| r == &d.rules_hash);
-    if now.as_ref() != Some(&d.scheme_hash) || !rules {
+    let Some(judge) = judge(ctx, d) else {
         return vec![Issue::new(Code::StaleDesign, Vec::new(), &[])];
-    }
-    let judge = Judge {
-        model: ctx.model,
-        norms,
-        design: d,
     };
     let ends = ctx
         .forces
@@ -972,7 +1002,9 @@ fn issues(ctx: &CheckCtx, d: &Design) -> Vec<Issue> {
     let bare = slabs.chain(rafts.map(|f| f.id.as_str()));
     let bare = bare.filter(|id| d.slab(id).is_none());
     out.extend(bare.map(|id| broken(id, "least", &t.least, 0.0, least)));
-    for w in joints(ctx.model, d) {
+    // Where every bar has its place the check `bars` looks at them there.
+    let unlaid = ctx.rebar.is_none();
+    for w in unlaid.then(|| joints(ctx.model, d)).into_iter().flatten() {
         let text = t.joint.replace("{other}", &w.b);
         let mut issue = broken(&w.a, "joint", &text, 0.0, w.short);
         issue.ids.push(w.b);
@@ -1028,5 +1060,35 @@ impl Check for DesignCheck {
             issues: all,
             stats,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// In a beam 200 mm wide the corner bars of 12 mm stand 122 mm apart. One bar of 32 mm in the
+    /// middle has only them beside it: 61 - 22 = 39 mm on each side, and 32 is needed. Two of
+    /// them would have 40.7 - 32 = 8.7 mm between each other.
+    #[test]
+    fn one_bar_has_only_the_corner_bars_beside_it() {
+        let face = |n: u32| Face {
+            corner: 12,
+            more: Some(MoreBars {
+                n,
+                d_mm: 32,
+                second: 0,
+            }),
+            over: 25.0,
+            row: 0.0,
+        };
+        assert!(face(1).rows(200.0, 25.0, 8.0, 30.0).is_ok());
+        let Err([has, needs]) = face(2).rows(200.0, 25.0, 8.0, 30.0) else {
+            panic!("two of them do not fit");
+        };
+        assert!(
+            (has - (122.0 / 3.0 - 32.0)).abs() < 1e-9 && needs == 32.0,
+            "{has}"
+        );
     }
 }

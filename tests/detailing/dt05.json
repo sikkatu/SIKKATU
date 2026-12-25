@@ -1,0 +1,23 @@
+{
+  "beam": {
+    "b_mm": 300,
+    "h0_mm": 467,
+    "expected": {
+      "as_min_mm2": 140.1
+    }
+  },
+  "column": {
+    "b_mm": 400,
+    "l0_mm": 3000,
+    "expected": {
+      "as_min_mm2": 381.6
+    }
+  },
+  "slab": {
+    "b_mm": 1000,
+    "h0_mm": 125,
+    "expected": {
+      "as_min_mm2": 125.0
+    }
+  }
+}

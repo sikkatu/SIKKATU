@@ -3,7 +3,7 @@
 //! by hand (PR 5.2). Whole houses are in `xtask/tests/design_golden.rs`.
 
 use sikkatu_design::acts::{Act, Place, Run};
-use sikkatu_design::beam::{Asked, Face, Judge, Line, Row, Span, Support};
+use sikkatu_design::beam::{Asked, Face, Judge, Line, Posts, Row, Span, Support};
 use sikkatu_design::practice::{Shop, TieBar};
 use sikkatu_norms::package;
 
@@ -46,8 +46,9 @@ fn run(kn: f64) -> Run {
 
 fn line(run: &Run, b: f64, h: f64) -> Line<'_> {
     let support = Support {
+        crossed: None,
         width: 300.0,
-        middle: false,
+        posts: None,
     };
     Line {
         spans: vec![Span {
@@ -68,8 +69,8 @@ fn line(run: &Run, b: f64, h: f64) -> Line<'_> {
 
 /// In a beam 300 mm wide the corner bars of 20 mm stand 212 mm apart: three more fit between
 /// them with 33 mm of concrete, a fourth would leave 22. What does not fit goes into a second
-/// row, never one bar alone there. Where a bar of the column stands in the middle there can be
-/// none, so the bars stand in pairs.
+/// row, never one bar alone there. Where a bar of the column stands in the middle one bar goes
+/// by beside it, and of three only two find room.
 #[test]
 fn rows_of_a_face() {
     let (norms, shop, tie) = (package("sp-ru").unwrap(), shop(), tie());
@@ -81,20 +82,31 @@ fn rows_of_a_face() {
     };
     let run = run(10.0);
     let line = line(&run, 300.0, 500.0);
-    let rows = |n: u32, middle: bool| {
-        let face = Face {
-            corner: 20,
-            more: Row { n, d: 20 },
-        };
-        judge.rows(&line, 300.0, face, true, middle)
+    // A column 400 mm wide with three bars 16 mm thick at a side.
+    let column = Posts::new(3, [157.0, 8.6, 0.0]);
+    let face = |n: u32, middle: bool| Face {
+        corner: 20,
+        more: Row {
+            n,
+            d: 20,
+            posts: [middle.then_some(column), None],
+        },
     };
+    let rows = |n: u32, middle: bool| judge.rows(&line, 300.0, face(n, middle), true);
     assert_eq!(rows(0, false), Some([0, 0]));
     assert_eq!(rows(3, false), Some([3, 0]));
-    assert_eq!(rows(4, false), None);
+    assert_eq!(rows(4, false), Some([2, 2]));
     assert_eq!(rows(5, false), Some([3, 2]));
-    assert_eq!(rows(1, true), None);
+    // In a second row there is one at each side of the beam and a third one between them.
+    assert_eq!(rows(1, true), Some([1, 0]));
     assert_eq!(rows(2, true), Some([2, 0]));
+    assert_eq!(rows(3, true), Some([1, 2]));
     assert_eq!(rows(4, true), Some([2, 2]));
+
+    // No farther aside than it has to: half of the two bars with their ribs, 19.4 mm.
+    let places = judge.places(&line, 300.0, face(1, true), true).unwrap();
+    let one = places[0][0].abs();
+    assert!((19.0..=20.0).contains(&one), "{one}");
 }
 
 /// Where a close step is needed all along a span it has one step, and a pair of steps with

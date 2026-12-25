@@ -1,0 +1,12 @@
+[
+  {
+    "op": "test",
+    "path": "/sets/139/id",
+    "value": "col-1.b1"
+  },
+  {
+    "op": "replace",
+    "path": "/sets/139/at_mm/2",
+    "value": 6660
+  }
+]

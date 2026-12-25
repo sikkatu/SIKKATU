@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Whether the bars of the beams and the columns pass each other where they meet (PR 5.2): a
-//! part of the check `design`.
+//! part of the check `design`, for a design without a list of its bars; where there is one the
+//! check `bars` looks at each of them.
 //!
 //! Every bar is laid where the file of the design has it. Where a beam goes over a column its
 //! bars go between those of the column; where two beams cross, the bars of one lie over those of

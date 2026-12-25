@@ -9,7 +9,10 @@ use std::sync::OnceLock;
 
 use serde::Deserialize;
 use sikkatu_norms::country::Country;
+use sikkatu_norms::details::Details;
 use sikkatu_norms::NormPackage;
+
+use crate::rod::radius;
 
 /// The density of steel, kg/m³.
 const STEEL: f64 = 7850.0;
@@ -47,6 +50,8 @@ pub struct Spacer {
 pub struct Ends {
     pub least_pct: f64,
     pub most_pct: f64,
+    /// The least between two bars at a side: those of the beams go between them.
+    pub gap_mm: f64,
 }
 
 #[derive(Debug, Deserialize)]
@@ -122,6 +127,47 @@ pub struct Caps {
     pub round_mm: f64,
 }
 
+/// How bars are bent and laid.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Lengths {
+    /// The first stirrup from the face of a support.
+    pub first_mm: f64,
+    /// The end of a stirrup past its bend, in its diameters, and the least of it.
+    pub hook_bars: f64,
+    pub hook_least_bars: f64,
+    pub hook_least_mm: f64,
+    /// The least a bar goes on past a right bend, in its diameters and in mm.
+    pub leg_bars: f64,
+    pub leg_mm: f64,
+    /// A bar that goes down into a beam stops so far over the stirrups under its lower bars.
+    pub over_mm: f64,
+    /// What lengths are cut to.
+    pub round_mm: f64,
+    /// How far from its place a bar may be laid to pass another one.
+    pub aside_mm: f64,
+    /// A bar of a column stands no higher than this over the foundation it stands in.
+    pub column_mm: f64,
+    /// A bar is lapped where no more than this share of it is needed.
+    pub needed: f64,
+    /// What a lap costs beside its steel, in kilograms of it.
+    pub lap_kg: f64,
+}
+
+/// How lengths are chosen, and how bars are cut.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Cutting {
+    /// What lengths are cut to, and those of stirrups.
+    pub round_mm: i64,
+    pub fine_mm: i64,
+    /// What one position more costs, and one more way to cut a bar, in kilograms of steel.
+    pub position_kg: f64,
+    pub pattern_kg: f64,
+    /// How many ways to cut the bars of one thickness are looked at.
+    pub tries: u32,
+}
+
 /// The nets of slabs and rafts.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -190,6 +236,8 @@ pub struct Practice {
     hour_kg: f64,
     pub kind_kg: Kinds,
     pub round_mm: f64,
+    pub bars: Lengths,
+    pub cut: Cutting,
     pub mistake: Mistake,
     sold: Sold,
 }
@@ -218,6 +266,21 @@ pub struct TieBar {
     pub ribbed: bool,
     /// Its strength across a beam, MPa.
     pub rsw: f64,
+}
+
+impl TieBar {
+    /// The radius of the corners of a stirrup round bars `d` thick: its ends go round one.
+    pub fn corner(&self, r: &Details, d: i64) -> f64 {
+        let bar = practice().spacer_mm.ribs * d as f64;
+        radius(self.d, r.mandrel(self.d, self.ribbed).max(bar))
+    }
+
+    /// How much farther in than the two sides of a stirrup a bar `d` thick sits in its corner:
+    /// the corner is round.
+    pub fn sits(&self, r: &Details, d: i64) -> f64 {
+        let half = (self.d + practice().spacer_mm.ribs * d as f64) / 2.0;
+        (self.corner(r, d) - half) * (1.0 - core::f64::consts::FRAC_1_SQRT_2)
+    }
 }
 
 /// What the bars of a house are chosen from.

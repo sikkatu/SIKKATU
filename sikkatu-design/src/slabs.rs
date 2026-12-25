@@ -320,10 +320,8 @@ impl Table {
 }
 
 /// The metres of the net of a floor on the ground.
-pub fn ground_metres(g: &Ground, n: Net) -> f64 {
-    // A lap of two meshes on every bar.
-    let laps = 1.05;
-    2.0 * g.area / n.step as f64 * laps / 1000.0
+fn ground_metres(g: &Ground, n: Net) -> f64 {
+    2.0 * g.area / n.step as f64 / 1000.0
 }
 
 /// The floor on the ground of a house without a raft: the rooms of its lowest storey.

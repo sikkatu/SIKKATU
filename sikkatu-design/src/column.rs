@@ -16,6 +16,7 @@ use crate::acts::{largest, Act, Place, Range, Run};
 use crate::beam::worse;
 use crate::crack::as_made;
 use crate::practice::{area, practice, Shop, TieBar};
+use crate::rod::radius;
 use crate::section::{materials, Forces, Section};
 use crate::shape::{Bar, Shape};
 use crate::shear::{Stirrups, Web};
@@ -38,9 +39,30 @@ impl Cage {
     }
 }
 
+/// The foundation a column stands in.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Base<'a> {
+    /// From its top down to the bars along its bottom, mm: those of the column stand on them.
+    pub deep: f64,
+    pub concrete: &'a str,
+}
+
+/// How the bars of a column stand in the foundation.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Foot {
+    Straight,
+    /// Those in the corners turn along the sides, so far at the least and at the most.
+    Turned {
+        leg: [f64; 2],
+        /// Past the bars in the next corners: every second one stands a thickness higher.
+        past: bool,
+    },
+}
+
 /// A column to be reinforced.
 pub struct Post<'a> {
     pub run: &'a Run,
+    pub base: Option<Base<'a>>,
     /// Its sides along X and along Y.
     pub sides: [f64; 2],
     /// All of it, from its foot to its top.
@@ -168,9 +190,97 @@ pub fn step_under(steps: &[i64], most: f64) -> i64 {
 }
 
 impl Judge<'_> {
-    /// From the face of the concrete to the middle of a bar.
-    fn edge(&self, d: i64) -> f64 {
-        self.over + self.tie.d + d as f64 / 2.0
+    /// From the face of the concrete to the middle of a bar in a corner of the stirrups.
+    pub fn edge(&self, d: i64) -> f64 {
+        let thick = practice().spacer_mm.ribs * d as f64;
+        self.over + self.tie.d + thick / 2.0 + self.tie.sits(self.norms.details(), d)
+    }
+
+    /// The concrete over the upper ends of the bars.
+    pub fn top(&self, d: i64) -> f64 {
+        self.over.max(d as f64)
+    }
+
+    /// The radius of the bends of a bar.
+    pub fn radius(&self, d: i64) -> f64 {
+        radius(d as f64, self.norms.details().mandrel(d as f64, true))
+    }
+
+    /// How far the end of a bar in a corner may go along a side of the column: to the bar in the
+    /// next corner, and past it.
+    fn sideways(&self, p: &Post, c: Cage) -> [f64; 2] {
+        let thick = practice().spacer_mm.ribs * c.d as f64;
+        let side = p.sides[0].min(p.sides[1]);
+        let near = (side - 2.0 * self.edge(c.d)) / f64::from(c.side - 1);
+        [near - thick - 5.0, side - self.edge(c.d) - self.over]
+    }
+
+    /// How the bars stand in the foundation; none when it is too thin for them. They go into it
+    /// as far as their strength is used at the foot; where there is no room for that, as far as
+    /// the code asks: for the share of them the section needs there (10.3.25).
+    pub fn foot(&self, p: &Post, c: Cage) -> Option<Foot> {
+        let Some(base) = &p.base else {
+            return Some(Foot::Straight);
+        };
+        let stands = |used: f64| self.footed(p, c, base, used);
+        stands(self.used_at(p, c, false)).or_else(|| stands(self.needed_at(p, c, false)))
+    }
+
+    /// The same for bars pulled and pressed to the share `used` of their strength.
+    fn footed(&self, p: &Post, c: Cage, base: &Base, used: f64) -> Option<Foot> {
+        let (own, rules) = (&practice().bars, self.norms.details());
+        let (d, r) = (c.d as f64, self.radius(c.d));
+        let thick = practice().spacer_mm.ribs * d;
+        let whole = self.whole_length(d, base.concrete);
+        let (needs, pressed) = (
+            rules.anchored(d, whole, used),
+            rules.pressed(d, whole, used),
+        );
+        let holds = base.deep - thick / 2.0 >= needs.max(pressed);
+        // Those between the corners are straight.
+        if c.side > 2 && !holds {
+            return None;
+        }
+        let least = (own.leg_bars * d).max(own.leg_mm);
+        let [near, far] = self.sideways(p, c);
+        // A leg passes over the bend of the bar in the next corner when that is round enough.
+        let over = r >= 4.0 * thick;
+        for (most, past) in [(near, false), (far, true)] {
+            let has = base.deep - thick / 2.0 - if past { thick } else { 0.0 };
+            // A bend is shorter than the corner it cuts off.
+            let leg = (needs - has + (2.0 - core::f64::consts::FRAC_PI_2) * r).max(least);
+            if (over || !past) && leg <= most && has - r >= pressed {
+                let leg = [leg, most];
+                return Some(Foot::Turned { leg, past });
+            }
+        }
+        holds.then_some(Foot::Straight)
+    }
+
+    /// How much shorter the bars may end than under the roof; none when its beams are too low
+    /// for them, reckoned as those of [`Judge::foot`]. They are straight there: the bars of the
+    /// beams turn down between them.
+    pub fn head(&self, p: &Post, c: Cage) -> Option<f64> {
+        /// A bar that is long enough may be shorter by this, mm.
+        const ROOM: f64 = 60.0;
+        let (d, r) = (c.d as f64, self.norms.details());
+        let has = self.under_roof(p, c.d);
+        // Nothing bends the end of a column that no beam meets.
+        if has <= 0.0 {
+            return Some(0.0);
+        }
+        let whole = self.whole_length(d, p.concrete);
+        let room = |used: f64| {
+            let needs = r.anchored(d, whole, used);
+            (has >= needs).then(|| (has - needs).min(ROOM))
+        };
+        room(self.used_at(p, c, true)).or_else(|| room(self.needed_at(p, c, true)))
+    }
+
+    /// From under the beams of the roof up to the concrete over the bars.
+    fn under_roof(&self, p: &Post, d: i64) -> f64 {
+        let soffit = p.run.free.last().map_or(0.0, |f| f[1]);
+        p.length - self.top(d) - soffit
     }
 
     fn bars(&self, p: &Post, c: Cage) -> Vec<Bar> {
@@ -212,7 +322,7 @@ impl Judge<'_> {
                 let far = between.iter().fold(0.0f64, |a, v| a.max(*v));
                 let pct = 100.0 * c.steel() / whole;
                 !thin
-                    && near - d as f64 >= r.gap.upright.max(d as f64)
+                    && near - d as f64 >= r.gap.upright.max(own.gap_mm).max(d as f64)
                     && far <= r.far.across_mm
                     && (least..=own.most_pct).contains(&pct)
             })
@@ -241,23 +351,69 @@ impl Judge<'_> {
         [step, step_under(steps, r.frame.lap_bars * d).min(step)]
     }
 
-    /// How the column stands with a cage; none when it does not hold.
+    /// How the column stands with a cage; none when it does not hold, and when the foundation or
+    /// the beams of the roof do not hold its bars.
     pub fn held(&self, p: &Post, c: Cage) -> Option<Held> {
         self.stands(p, c)
             .filter(|h| h.strength.used <= 1.0 && h.shear.used <= 1.0)
+            .filter(|_| self.foot(p, c).is_some() && self.head(p, c).is_some())
     }
 
-    /// The same whether it holds or not; none for materials the package has not, and when the
-    /// column bends without an end.
-    pub fn stands(&self, p: &Post, c: Cage) -> Option<Held> {
-        let bars = self.bars(p, c);
+    /// How its first or its last section takes the forces there with a share of its bars.
+    fn at_end(&self, p: &Post, c: Cage, last: bool, share: f64) -> Option<f64> {
+        let n = if last {
+            p.run.places.len().max(1) - 1
+        } else {
+            0
+        };
+        let sections = self.sections(p, c, share)?;
+        let held = self.under(p, c, &sections, |q| &q.strength, |i| i == n)?;
+        Some(held.strength.used)
+    }
+
+    /// How much of the strength of its first or of its last section is used.
+    fn used_at(&self, p: &Post, c: Cage, last: bool) -> f64 {
+        self.at_end(p, c, last, 1.0).map_or(1.0, |u| u.min(1.0))
+    }
+
+    /// The least share of its bars with which its first or its last section holds; no less than
+    /// concrete is to hold of any bar.
+    fn needed_at(&self, p: &Post, c: Cage, last: bool) -> f64 {
+        const NEAR: f64 = 0.02;
+        let holds = |share: f64| self.at_end(p, c, last, share).is_some_and(|u| u <= 1.0);
+        let (mut low, mut high) = (self.norms.details().anchor.share, 1.0);
+        if holds(low) {
+            return low;
+        }
+        while high - low > NEAR {
+            let middle = (low + high) / 2.0;
+            (low, high) = match holds(middle) {
+                true => (low, middle),
+                false => (middle, high),
+            };
+        }
+        high
+    }
+
+    /// The section under all the loads and under what acts long, with a share of its bars.
+    fn sections(&self, p: &Post, c: Cage, share: f64) -> Option<[Section; 2]> {
+        let mut bars = self.bars(p, c);
+        for b in &mut bars {
+            b.area *= share;
+        }
         let section = |lasts: Duration| {
             let (c, s) = materials(self.norms, p.concrete, self.rebar, lasts, true)?;
             let shape = Shape::rect(p.sides[0], p.sides[1], bars.clone())?;
             Some(Section::new(shape, c, s))
         };
-        let sections = [section(Duration::Full)?, section(Duration::Long)?];
-        let mut out = self.under(p, c, &sections, |place| &place.strength)?;
+        Some([section(Duration::Full)?, section(Duration::Long)?])
+    }
+
+    /// The same whether it holds or not; none for materials the package has not, and when the
+    /// column bends without an end.
+    pub fn stands(&self, p: &Post, c: Cage) -> Option<Held> {
+        let sections = self.sections(p, c, 1.0)?;
+        let mut out = self.under(p, c, &sections, |place| &place.strength, |_| true)?;
         [out.step, out.dense] = self.steps(p, c);
         for place in &p.run.places {
             for a in &place.strength {
@@ -280,13 +436,14 @@ impl Judge<'_> {
     }
 
     /// How the sections, one for all the loads and one for what acts long, take the forces of
-    /// the places.
+    /// the places `at`.
     fn under<'a>(
         &self,
         p: &Post<'a>,
         c: Cage,
         sections: &[Section; 2],
         acts: impl Fn(&'a Place) -> &'a Vec<Act>,
+        at: impl Fn(usize) -> bool,
     ) -> Option<Held> {
         let bars = self.bars(p, c);
         let (concrete, steel) = (
@@ -316,7 +473,7 @@ impl Judge<'_> {
             grown: 1.0,
             slender: self.slender(p),
         };
-        for place in &p.run.places {
+        for (_, place) in p.run.places.iter().enumerate().filter(|(i, _)| at(*i)) {
             let storey = p.run.free.iter().position(|f| place.at <= f[1]);
             let height = p.storeys[storey.unwrap_or(p.storeys.len() - 1)];
             for a in acts(place) {
@@ -359,7 +516,8 @@ impl Judge<'_> {
                     s,
                 ))
             };
-            let held = section().and_then(|s| self.under(p, c, &[s.clone(), s], |q| &q.full));
+            let all = |s: Section| self.under(p, c, &[s.clone(), s], |q| &q.full, |_| true);
+            let held = section().and_then(all);
             held.map_or(0.0, |h| 1.0 / h.strength.used.max(1e-9))
         };
         // The bar in the corner that is pressed the most, and the one that is pulled.
@@ -437,28 +595,37 @@ impl Judge<'_> {
         one(largest(a.v), p.sides[0], p.sides[1]) + one(largest(a.v_side), p.sides[1], p.sides[0])
     }
 
+    pub fn whole_length(&self, d: f64, concrete: &str) -> f64 {
+        let r = self.norms.details();
+        let rbt = self.norms.concrete(concrete).map_or(1.0, |c| c.rbt_mpa);
+        let rs = self.norms.rebar(self.rebar).map_or(400.0, |s| s.rs_mpa);
+        r.whole_length(d, true, rs, rbt)
+    }
+
+    /// How long a bar of a column is with its ends, before it is cut into pieces.
+    pub fn whole(&self, p: &Post, c: Cage) -> f64 {
+        let leg = match self.foot(p, c) {
+            Some(Foot::Turned { leg, .. }) => leg[0],
+            _ => 0.0,
+        };
+        p.length + p.base.map_or(0.0, |b| b.deep) + leg - self.top(c.d)
+    }
+
     /// The metres of the bars and of the stirrups of a column.
     pub fn metres(&self, p: &Post, h: &Held) -> [f64; 2] {
-        let r = self.norms.details();
+        let (r, own) = (self.norms.details(), &practice().bars);
         let d = h.cage.d as f64;
-        let rbt = self.norms.concrete(p.concrete).map_or(1.0, |c| c.rbt_mpa);
-        let rs = self.norms.rebar(self.rebar).map_or(400.0, |s| s.rs_mpa);
-        let lap = r.lapped(d, r.whole_length(d, true, rs, rbt), true);
-        // Over the foundation, and then at every storey or every other one.
-        let storeys = p.storeys.iter().filter(|h| **h > 1000.0).count().max(1);
-        let high = p.storeys.iter().fold(0.0f64, |a, h| a.max(*h));
-        let every = if high >= r.frame.storey_mm && d <= r.frame.skip_mm {
-            1
-        } else {
-            2
-        };
-        let laps = 1 + (storeys - 1) / every;
-        let bars = f64::from(h.cage.count()) * (p.length + laps as f64 * lap);
-        let dense: f64 =
-            p.run.free.len() as f64 * 2.0 * p.sides[0].max(p.sides[1]) + laps as f64 * lap;
-        let dense = dense.min(p.length);
+        let lap = r.lapped(d, self.whole_length(d, p.concrete), false);
+        let whole = self.whole(p, h.cage);
+        let laps = (p.length / own.column_mm - 1e-9).floor();
+        let bars = f64::from(h.cage.count()) * (whole + laps * lap);
+        let ends = p.run.free.len() as f64 * 2.0 * p.sides[0].max(p.sides[1]);
+        // Where bars are lapped the stirrups stand close all along the storey.
+        let high = p.length / p.run.free.len().max(1) as f64;
+        let dense = (ends + laps * high).min(p.length);
         let count = dense / h.dense as f64 + (p.length - dense) / h.step as f64;
-        let ring = 2.0 * (p.sides[0] + p.sides[1]) - 8.0 * self.over + 2.0 * 10.0 * self.tie.d;
+        let hook = (own.hook_least_bars * self.tie.d).max(own.hook_least_mm);
+        let ring = 2.0 * (p.sides[0] + p.sides[1]) - 8.0 * self.over + 2.0 * hook;
         [bars / 1000.0, count.ceil() * ring / 1000.0]
     }
 

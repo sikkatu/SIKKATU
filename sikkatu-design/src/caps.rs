@@ -661,12 +661,14 @@ impl Judge<'_> {
     }
 
     /// The metres of the bars of a basket, and of its rings.
-    pub fn basket_metres(&self, cap: &Cap, b: Basket, tie: f64) -> [f64; 2] {
+    fn basket_metres(&self, cap: &Cap, b: Basket, tie: f64) -> [f64; 2] {
         let cover = self.norms.details().cover.ground;
         let k = cap.along();
         let sides = [cap.size(k), cap.size(1 - k)].map(|s| s - 2.0 * cover);
         let bars = |w: usize| f64::from(b.n[w]) * (sides[w] + 2.0 * self.legs_up(cap));
-        let ring = 2.0 * (sides[0] + sides[1]) + 2.0 * 10.0 * tie;
+        let own = &practice().bars;
+        let hook = (own.hook_least_bars * tie).max(own.hook_least_mm);
+        let ring = 2.0 * (sides[0] + sides[1]) + 2.0 * hook;
         [
             (bars(0) + bars(1)) / 1000.0,
             f64::from(b.rings) * ring / 1000.0,

@@ -26,6 +26,7 @@ pub mod loads_file;
 pub mod model;
 pub mod patch;
 pub mod program;
+pub mod rebar;
 pub mod results;
 pub mod results_file;
 pub mod roof;

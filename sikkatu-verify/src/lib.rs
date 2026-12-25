@@ -10,11 +10,14 @@
 //! ([`CadView`]: `cadtool`, the core in the process, or a record), and [`cad_api`] speaks with
 //! the application itself.
 
+pub mod bars;
 pub mod brief;
 pub mod cad;
 pub mod cad_api;
+mod cages;
 mod caps;
 pub mod check;
+pub mod concrete;
 pub mod design;
 pub mod export;
 pub mod gates;
@@ -35,6 +38,7 @@ pub mod sun;
 pub mod walk;
 pub mod whole;
 
+pub use bars::{BarsCheck, BARS};
 pub use brief::{brief_issues, BriefCheck, BRIEF};
 pub use cad::{
     cad_lib, mesh_findings, mesh_issue, CadRecorded, CadTool, CadView, MeshCheck, LIB_BUILT, MESH,

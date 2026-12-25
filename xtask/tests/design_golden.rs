@@ -8,7 +8,8 @@ use sikkatu_design::acts::{Acts, Run};
 use sikkatu_design::aside::aside;
 use sikkatu_design::caps::caps;
 use sikkatu_model::design::Design;
-use sikkatu_model::{Code, Project, Real};
+use sikkatu_model::rebar::{BarSet, Position, Rebar, Role};
+use sikkatu_model::{to_canonical, Code, Project, Real};
 use sikkatu_verify::{verify_in, Beside, Scope};
 use xtask::design::{designed, differing, run, SAMPLES};
 
@@ -25,7 +26,8 @@ fn the_bars_of_the_samples_match() {
 #[test]
 fn the_bars_of_the_samples_are_enough() {
     for name in SAMPLES {
-        let (p, forces, d) = designed(&xtask::workspace_root(), name).unwrap();
+        let all = designed(&xtask::workspace_root(), name).unwrap();
+        let (p, forces, d) = (all.p, all.forces, all.design);
         let codes = |d: &Design, p: &Project| -> Vec<(Code, String)> {
             let beside = Beside {
                 design: Some(d),
@@ -152,12 +154,161 @@ fn the_bars_of_the_samples_are_enough() {
     }
 }
 
+/// The same house gets the same bars, to the last digit, each time they are chosen and laid.
+#[test]
+fn rebar_deterministic() {
+    let root = xtask::workspace_root();
+    for name in SAMPLES {
+        let [a, b] = [(); 2].map(|()| designed(&root, name).unwrap());
+        assert_eq!(a.design, b.design, "{name}");
+        let [a, b] = [a, b].map(|d| to_canonical(&d.rebar).unwrap());
+        assert!(a == b, "{name}: two lists of bars");
+    }
+}
+
+/// The check `bars` shares no code with what laid the bars: it finds nothing in those of the
+/// samples, and finds every one of the ways to spoil them.
+#[test]
+fn every_bar_of_the_samples_is_right() {
+    for name in SAMPLES {
+        let all = designed(&xtask::workspace_root(), name).unwrap();
+        let (p, r) = (&all.p, &all.rebar);
+        let rules = |r: &Rebar| -> Vec<String> {
+            let beside = Beside {
+                design: Some(&all.design),
+                rebar: Some(r),
+                forces: Some(&all.forces),
+                ..Beside::default()
+            };
+            let found = verify_in(p, Some(Scope::Design), beside).unwrap();
+            assert_eq!(found.checks_run, ["schema", "design", "bars"]);
+            let rule = |i: &sikkatu_model::Issue| {
+                assert_eq!(i.code, Code::DetailingViolation, "{i:?}");
+                i.data.as_ref().unwrap()["rule"]
+                    .as_str()
+                    .unwrap()
+                    .to_string()
+            };
+            found.issues.iter().map(rule).collect()
+        };
+        assert_eq!(rules(r), Vec::<String>::new(), "{name}");
+        let has = |r: &Rebar, word: &str, what: &str| {
+            let found = rules(r);
+            let is = found.iter().any(|w| w == word);
+            assert!(is, "{name}: {what}: {word} is not in {found:?}");
+        };
+        let of = |role: Role| r.sets.iter().position(|s| s.role == role).unwrap();
+        // One set of a role is changed in a copy.
+        let with = |role: Role, change: &dyn Fn(&mut BarSet)| {
+            let mut r = r.clone();
+            change(&mut r.sets[of(role)]);
+            r
+        };
+        // And the bars of one position.
+        let bent = |role: Role, change: &dyn Fn(&mut Position)| {
+            let mut r = r.clone();
+            let pos = r.sets[of(role)].pos as usize;
+            change(&mut r.positions[pos - 1]);
+            r
+        };
+
+        // The numbers of the file: one bar more in a position, one bar less to buy, a bar of
+        // the shop cut into more than there is of it.
+        let [mut more, mut less, mut cut] = [(); 3].map(|()| r.clone());
+        more.positions[0].n += 1;
+        less.summary.buy[0].n -= 1;
+        cut.cuts[0].stock_mm -= 1000;
+        for (r, what) in [(more, "more"), (less, "less"), (cut, "cut")] {
+            has(&r, "list", what);
+        }
+        // Two bars of a part with one number.
+        let one = with(Role::NetBottom, &|s| s.id = s.id.replace(".b1", ".b2"));
+        has(&one, "list", "one number");
+        // Stirrups bent round something thin.
+        let tight = bent(Role::Tie, &|p| p.mandrel_mm = Some(Real(p.d_mm as f64)));
+        has(&tight, "bend", "tight");
+        // The lower net of a slab, or of the raft, let down onto the forms; the bars at the
+        // bottom of a beam moved into the leg of its stirrups.
+        let low = with(Role::NetBottom, &|s| s.at_mm[2].0 -= 30.0);
+        has(&low, "outside", "low");
+        let aside = with(Role::Bottom, &|s| {
+            let across = [s.x[1].0.abs(), s.x[0].0.abs()];
+            (0..2).for_each(|k| s.at_mm[k].0 += 15.0 * across[k]);
+        });
+        has(&aside, "through", "aside");
+        // Two bars of a net side by side with 15 mm between them.
+        let near = with(Role::NetBottom, &|s| {
+            s.places_mm[1].0 = s.places_mm[0].0 + 25.0;
+        });
+        has(&near, "gap", "near");
+        // A column whose bars end under the beams of its roof, and one whose bars hang over its
+        // foundation; one without a bar in a corner.
+        let shorter = bent(Role::Column, &|p| {
+            // Its longest part lies along X; the free end of it is its top.
+            let side = |w: &[[Real; 3]]| (w[1][0].0 - w[0][0].0).abs() > 1500.0;
+            let long = p.axis_mm.windows(2).position(side).unwrap();
+            let (top, on) = if long == 0 { (0, 1) } else { (long + 1, long) };
+            let up = (p.axis_mm[top][0].0 - p.axis_mm[on][0].0).signum();
+            p.axis_mm[top][0].0 -= 900.0 * up;
+            p.length_mm -= 900;
+        });
+        has(&shorter, "short", "shorter");
+        let mut hung = r.clone();
+        for s in hung.sets.iter_mut().filter(|s| s.role == Role::Column) {
+            s.at_mm[2].0 += 500.0;
+        }
+        has(&hung, "foot", "hung");
+        let gone = with(Role::Column, &|s| s.places_mm.clear());
+        has(&gone, "missing", "gone");
+        has(&gone, "loose", "gone");
+        // Every second stirrup of a beam and of a column forgotten, and of the bars of a net.
+        let halved = |s: &mut BarSet| {
+            let every = s.places_mm.iter().step_by(2);
+            s.places_mm = every.copied().collect();
+        };
+        has(&with(Role::Tie, &halved), "step", "ties");
+        has(&with(Role::ColumnTie, &halved), "step", "column ties");
+        has(&with(Role::NetBottom, &halved), "far", "net");
+        // Two bars that go on in place of each other pulled apart by 200 mm.
+        if r.summary.laps > 0 {
+            let reach = |s: &BarSet, k: usize| {
+                let line = s.axis(r.position(s.pos).unwrap(), 0);
+                let of = line.iter().map(|p| p[k]);
+                [
+                    of.clone().fold(f64::MAX, f64::min),
+                    of.fold(f64::MIN, f64::max),
+                ]
+            };
+            // Those of the raft.
+            let nets = r.sets.iter().enumerate();
+            let nets = nets.filter(|(_, s)| s.role == Role::NetBottom && s.part() == "ftg-1");
+            let nets: Vec<(usize, &BarSet)> = nets.collect();
+            let next = nets.iter().find_map(|(_, a)| {
+                let k = usize::from(a.x[0].0.abs() < 0.5);
+                let end = reach(a, k)[1];
+                let on = |b: &BarSet| {
+                    let [from, to] = reach(b, k);
+                    let aside = (reach(a, 1 - k)[0] - reach(b, 1 - k)[0]).abs();
+                    aside < 60.0 && from < end - 250.0 && end < to - 500.0
+                };
+                let found = nets.iter().find(|(_, b)| on(b) && b.id != a.id);
+                found.map(|(j, _)| (*j, k))
+            });
+            let (j, k) = next.unwrap();
+            let mut parted = r.clone();
+            parted.sets[j].at_mm[k].0 += 200.0;
+            has(&parted, "lap", "parted");
+        }
+    }
+}
+
 /// What the piles of a cap bring to the frame when they stand aside: the foot of its column is
 /// turned by no more than the load by its distance, the beams beside it take a part of that, and
 /// all the piles gone one way bring as many roots more as there are of them.
 #[test]
 fn a_cap_turns_the_frame() {
-    let (p, forces, _) = designed(&xtask::workspace_root(), "house-a").unwrap();
+    let all = designed(&xtask::workspace_root(), "house-a").unwrap();
+    let (p, forces) = (all.p, all.forces);
     let norms = sikkatu_norms::package(p.meta.norm_package.as_str()).unwrap();
     let acts = Acts::new(&p, &forces, norms).unwrap();
     let caps = caps(&p, &forces, &acts.ends, |_| Ok("B25")).unwrap();
@@ -213,7 +364,8 @@ fn a_cap_turns_the_frame() {
 /// side no beam is asked for more than it can hand over to its neighbours.
 #[test]
 fn piles_may_stand_aside() {
-    let (p, _, mut d) = designed(&xtask::workspace_root(), "house-a").unwrap();
+    let all = designed(&xtask::workspace_root(), "house-a").unwrap();
+    let (p, mut d) = (all.p, all.design);
     let off = d.summary.piles_off_mm.unwrap();
     assert!(off >= 75, "{off}");
     let norms = sikkatu_norms::package(p.meta.norm_package.as_str()).unwrap();
@@ -286,12 +438,22 @@ fn the_rules_of_the_bars_hold() {
             }
         }
         assert_eq!(used.into_iter().collect::<Vec<_>>(), *set, "{name}");
-        // Along X over the beams along Y at the top, and over them at the bottom.
-        let of = |x: bool| d.lines.iter().filter(move |l| l.along_x == x);
-        for x in of(true) {
-            assert!(x.over_mm < x.under_mm && x.row_mm >= 2 * (x.under_mm - x.over_mm));
+        // Over the ground and in it: at the top the bars along X lie over those along Y, and
+        // between the two rows of a face there is room for a bar that crosses there. At the
+        // bottom those along X go over the beams that are as high as they are.
+        for grade in [false, true] {
+            let of = |x: bool| {
+                let here = d.lines.iter().filter(move |l| l.along_x == x);
+                here.filter(move |l| l.spans[0].id.starts_with("ftg") == grade)
+            };
+            for x in of(true) {
+                for y in of(false) {
+                    let apart = y.over_mm - x.over_mm;
+                    assert!(apart > 0 && x.under_mm >= y.under_mm, "{name}");
+                    assert!(x.row_mm.min(y.row_mm) >= 2 * apart, "{name}");
+                }
+            }
         }
-        assert!(of(false).all(|y| y.over_mm > y.under_mm), "{name}");
 
         // The nets: of the diameters and the steps there are, of one kind but for a raft, every
         // slab of the house in one of them and none in two.
