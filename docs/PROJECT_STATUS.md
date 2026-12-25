@@ -78,7 +78,7 @@ Phase 1 contains four work items: the repository foundation, the geometry kernel
 
 ### Verified Results
 
-- Workspace of sixteen crates with CI checks for formatting, lints, tests, licences, the project schema and reference sets.
+- Workspace of seventeen crates with CI checks for formatting, lints, tests, licences, the project schema and reference sets.
 - Geometry kernel on integer millimetres: areas, orientation, point location, self-intersection, inset, buildable area and boolean operations.
 - The kernel passes 33 hand-checked cases and property tests; its results file matches byte-for-byte on x86_64 and on ARM64 (the tablet).
 - Project model: the types of the project file and its JSON Schema, a canonical form with content hashes, findings with Russian messages, the model checks and the change record of each operation.
@@ -255,6 +255,35 @@ Phase 6 contains eleven work items: the modes of vibration, wind and earthquake,
 - The house in three dimensions on the screen in Operit itself, drawn by the core of SikkatuCAD inside the program: from outside or a storey without its roof, a variant of the plan before it is taken, the way of the weight down to the piles, how much of its strength each part uses, how it sags. A finger turns it and two bring it nearer; whoever touches a wall, a column or a room reads what it carries and says what to change. The model can put the same picture into its answer. When no house comes out on a plot, the changes that were checked stand on the screen as buttons.
 
 Phase 6 is not yet complete.
+
+## Phase 8 — Building Engineering Systems
+
+Estimated completion: 0%
+
+Phase 8 contains fourteen work items: air conditioning with hot water, ventilation, water supply and sewer, from the documents of the makers to the openings ordered with the walls.
+
+| PR | Work item | Status |
+| --- | --- | --- |
+| 8.1 | Reading of makers' documents, a trial | Not started |
+| 8.2 | The building services in the model and in the IFC | Completed |
+| 8.3 | Packages of makers' data | Not started |
+| 8.4 | Climate and the loads of cooling | Not started |
+| 8.5 | Choice of the air conditioning | Not started |
+| 8.6 | Routes of pipes and refrigerant | Not started |
+| 8.7 | Hot water from the air conditioning | Not started |
+| 8.8 | Extract air, openings, and freezing them for the factory | Not started |
+| 8.9 | Air conditioning: checks, files, a sample | Not started |
+| 8.10 | Appliances and water supply | Not started |
+| 8.11 | Sewer | Not started |
+| 8.12 | Water and sewer: checks, files | Not started |
+| 8.13 | The agent: stages and skills | Not started |
+| 8.14 | A sample house and the acceptance of the phase | Not started |
+
+### Verified Results
+
+- The building services have their place in the model: the devices of air conditioning, hot water and ventilation, the pipes and ducts, the appliances of bathrooms and kitchen, and the openings they need in walls, slabs and the foundation. What the user says of them, how cool the rooms are to be, how hot the water, with what pressure it comes, is written down in his own words, and a number that cannot be, three where three hundred kilopascals are meant, is refused. The program tells what any of them is: where it stands, how large it is, what it is joined to. A pipe is joined to another only where their ends meet to the millimetre, so a joint that only looks like one is seen as an open end; where a program keeps a list of connections beside the drawing, the two can come apart. When the plan, the frame or the wishes change afterwards, the services are marked out of date and the program says by what, since the hole for a pipe is ordered with the wall. In the IFC file every device and pipe goes under the name the standard has for it, with its size, what flows through each of its ends and which way; the systems are told apart by colours, and every opening says which pipe goes through it. A sample house with at least one of everything is read by two other programs without a fault: all 279 joints as they were meant, 28 places where pipes pass a wall or a floor, each with its opening, and no pipe through another. The program also reads how many people will live in the house. It does not design the services yet: that comes with the next work items.
+
+Phase 8 is not yet complete.
 
 ## Current Development Stage
 
