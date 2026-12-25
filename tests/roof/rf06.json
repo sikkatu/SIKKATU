@@ -1,0 +1,20 @@
+{
+  "kind": "gable",
+  "contour_mm": [[0, 0], [12000, 0], [12000, 8000], [0, 8000]],
+  "overhang_mm": 1000,
+  "slope_deg": 45,
+  "edge": {"slope_deg": 26.56505117707799, "depth_mm": 1000},
+  "ridge_axis": "x",
+  "roof_weight_kN_m2": 0.5,
+  "expected": {
+    "area_mm2": 181403843,
+    "slopes_mm2": [31304952, 59396970, 31304952, 59396970],
+    "ridge_mm": 14000,
+    "hip_mm": 0,
+    "valley_mm": 0,
+    "break_mm": 28000,
+    "eave_mm": 28000,
+    "rise_mm": 4000.0,
+    "lc3_kN": 90.702
+  }
+}

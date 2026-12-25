@@ -10,7 +10,7 @@
 use serde::Deserialize;
 use sikkatu_geom::utm::inverse;
 use sikkatu_model::lang::{object, ByLang, TextFile};
-use sikkatu_model::roof::{edges, slopes_of, Slope};
+use sikkatu_model::roof::{edges, slopes_of, upright_mm, Slope};
 use sikkatu_model::{Hemisphere, OpeningKind, Project, UtmOrigin, Wall, Xy};
 use sikkatu_struct::struct_rules;
 
@@ -237,7 +237,9 @@ pub fn kml(p: &Project) -> Option<Vec<u8>> {
             // would see the sky over the walls. Slopes that meet stand straight up.
             let slopes = slopes_of(r);
             let thick = r.thickness_or_default().0 as f64;
-            let up = |s: &Slope| thick * if slopes.len() > 1 { s.long() } else { 1.0 };
+            let one = |s: &Slope| thick * if slopes.len() > 1 { s.long() } else { 1.0 };
+            let both = upright_mm(r);
+            let up = |s: &Slope| both.unwrap_or_else(|| one(s));
             let over = |q: &[f64; 3], by: f64| [q[0], q[1], q[2] + by];
             for s in &slopes {
                 for by in [0.0, up(s)] {

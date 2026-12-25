@@ -1705,8 +1705,8 @@ impl<'p> Writer<'p> {
     /// The roof on the top level; each plane a slab `ROOF` inside it, its points the
     /// underside, swept the thickness of the roof along the normal that points up. Where
     /// several planes meet they are swept straight up, as far as gives the same thickness:
-    /// so their upper sides meet over the ridge and the hips too, with no gap between them
-    /// (PR 5.7).
+    /// so their upper sides meet over the ridge and the hips too, with no gap between them,
+    /// and where a slope changes on its way up, both parts by the steeper (PR 5.7).
     fn roof(&mut self, roof: &Roof) {
         let top = self
             .p
@@ -1735,6 +1735,7 @@ impl<'p> Writer<'p> {
             e,
         );
         self.contain(&storey, e);
+        let upright = sikkatu_model::roof::upright_mm(roof);
         let mut parts = Vec::new();
         for (i, plane) in roof.planes.iter().enumerate() {
             let pts: Vec<[f64; 3]> = plane
@@ -1780,7 +1781,8 @@ impl<'p> Writer<'p> {
             let solid = if roof.planes.len() > 1 {
                 // Straight up as the plane sees it.
                 let up = [u[2] / lu, v[2] / lv, n[2] / length3(n)];
-                self.extrude_to(profile, up, thick / up[2], None)
+                let high = upright.unwrap_or(thick / up[2]);
+                self.extrude_to(profile, up, high, None)
             } else {
                 self.extrude(profile, thick, None)
             };

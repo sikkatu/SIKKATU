@@ -315,6 +315,29 @@
           }
         ],
         "text": "How large is the plot (width along the road by depth)?"
+      },
+      {
+        "default": 2,
+        "field": "roof",
+        "options": [
+          {
+            "label": "gable",
+            "value": "gable"
+          },
+          {
+            "label": "hip with four slopes",
+            "value": "hip"
+          },
+          {
+            "label": "shed",
+            "value": "shed"
+          },
+          {
+            "label": "flat",
+            "value": "flat"
+          }
+        ],
+        "text": "What roof would you like? You may also name its slope, another slope along the edges, the length of the eaves and the height."
       }
     ]
   },
@@ -358,6 +381,29 @@
             }
           ],
           "text": "How large is the plot (width along the road by depth)?"
+        },
+        {
+          "default": 2,
+          "field": "roof",
+          "options": [
+            {
+              "label": "gable",
+              "value": "gable"
+            },
+            {
+              "label": "hip with four slopes",
+              "value": "hip"
+            },
+            {
+              "label": "shed",
+              "value": "shed"
+            },
+            {
+              "label": "flat",
+              "value": "flat"
+            }
+          ],
+          "text": "What roof would you like? You may also name its slope, another slope along the edges, the length of the eaves and the height."
         }
       ],
       "read_by": "model",
@@ -427,6 +473,6 @@
       }
     ],
     "summary_hash": "10b9b1f47c0319cac4f878af79304d4c2680ca2932fa37183a902515effa9d07",
-    "text": "Summary of the brief\nStoreys: 1.\nArea of the house: about 223 m².\nThe plot is not given.\nEntrance: from the south.\nRooms (11): Bedroom 1: 14 m², Bedroom 2: 14 m², Bedroom 3: 14 m², Bedroom 4: 14 m², Bathroom 1: 4.5 m², Bathroom 2: 4.5 m², Bathroom 3: 4.5 m², Living room: 22 m², Kitchen: 12 m², Study: 10 m², Carport: 18 m².\nNext to each other: Kitchen — Living room.\nBudget: 450,000 USD.\nYou also said: half-acre lot.\nMissing: size or contour of the plot."
+    "text": "Summary of the brief\nStoreys: 1.\nArea of the house: about 223 m².\nThe plot is not given.\nEntrance: from the south.\nRooms (11): Bedroom 1: 14 m², Bedroom 2: 14 m², Bedroom 3: 14 m², Bedroom 4: 14 m², Bathroom 1: 4.5 m², Bathroom 2: 4.5 m², Bathroom 3: 4.5 m², Living room: 22 m², Kitchen: 12 m², Study: 10 m², Carport: 18 m².\nNext to each other: Kitchen — Living room.\nRoof not named, shed by default.\nBudget: 450,000 USD.\nYou also said: half-acre lot.\nMissing: size or contour of the plot."
   }
 }

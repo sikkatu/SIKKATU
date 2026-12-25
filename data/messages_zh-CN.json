@@ -916,7 +916,7 @@
     "arch.move_wall": "把墙 id 垂直于其轴线移动 offset_mm（100 毫米的倍数；沿 y 方向的墙向 x 增大方向，沿 x 方向的墙向 y 增大方向）：房间随之变化，该层的墙按房间重新绘制，外墙在所有楼层同时移动，洞口保持原位；检查出错则回滚。",
     "arch.resize_room": "把矩形房间 id 的尺寸设为沿 x 的 width_mm 和沿 y 的 depth_mm（按墙轴线，100 毫米的倍数），把其内墙向有富余面积的相邻房间移动；检查出错则回滚。",
     "arch.swap_rooms": "交换房间 a 和 b（不包括楼梯、露台和车棚）：各自取对方的轮廓，所在楼层的墙按房间重新绘制，门窗按生成器的规则重新布置；检查出错则回滚。",
-    "arch.edit_batch": "把最多 12 个 arch.move_wall、arch.resize_room、arch.swap_rooms 修改按顺序作为一次修改执行：edits 是 {op, args} 的列表；检查在最后一个之后进行，检查出错则全部回滚。",
+    "arch.edit_batch": "把最多 12 个 arch.move_wall、arch.resize_room、arch.swap_rooms、arch.fit_roof（按任务书在现有平面上重做屋顶，args 为空）修改按顺序作为一次修改执行：edits 是 {op, args} 的列表；检查在最后一个之后进行，检查出错则全部回滚。",
     "answer.read": "读取用户在 SikkatuCAD 屏幕上对方案图纸 variants.dxf 的答复（评分、选择、意见）：inputs/ 中的文件，通常是 inputs/variants.answer.json，或直接放在 data 中的答复。不改变模型。返回内容：apply 是所选方案的 plan.apply 参数；stale 表示此后需求或地块已有变化；notes 是带有楼层、房间（room、room_id）和平面坐标 at_mm 的意见；words 是用户的原话，逐行列出，未选方案时用于 brief.parse。",
     "struct.derive": "根据平面方案生成房屋的框架：柱、梁、板、打入桩基础（桩的数量和长度依据勘察报告），以及它们的截面和材料。基础形式由程序选择并用文字说明（foundation.reason：请告诉用户）；只有用户要求时才用 foundation 指定形式（raft 为桩筏，pile_caps 为独立承台，auto 重新由程序选择）；country 是建房所在国家的两个字母代码（th、ru）：用户说明了建房地点时给出；walls 是墙体材料（aac 为加气混凝土，hollow_block 为空心砌块，brick 为实心砖）：用户说明后给出，桩取决于墙体重量。没有钻孔时只生成框架，不含基础（geology_missing）。修改平面后再次调用会更新框架；原有构件保留编号。",
     "loads.extra": "只有客户才知道的重物：水箱、按摩浴缸、室内泳池、鱼缸、立式钢琴、三角钢琴、台球桌、保险柜、砖砌炉灶、太阳能板、种植屋面。add 说明是什么（kind）、在哪里（room：spc-N，或平屋顶 on_roof）、有多重：水的升数 litres 或 kg；没有说的按这类物品的常见值取（assumed：要告诉客户）。remove 是已经不在的重物编号；none: true 表示问过客户，没有这类东西。一提到这样的东西就记下来，画平面之前也可以；如果已经有框架，之后需要调用 struct.derive 和 loads.build。花园里的泳池不给房子加荷载。",

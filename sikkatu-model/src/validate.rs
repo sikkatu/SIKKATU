@@ -20,7 +20,7 @@ use crate::canonical::from_json_str;
 use crate::ids::split_id;
 use crate::issue::{sort_issues, Code, Issue};
 use crate::model::*;
-use crate::units::{poly, Mm, Xy, NOT_FINITE};
+use crate::units::{poly, Deg, Mm, Xy, NOT_FINITE};
 
 /// Tolerances of the checks themselves (`data/tolerances.json`): practice, not a norm.
 #[derive(Clone, Copy, Debug, serde::Deserialize)]
@@ -773,15 +773,27 @@ fn check_ranges(p: &Project, out: &mut Vec<Issue>) {
         }
     }
     if let Some(r) = &p.brief.roof {
-        if r.value
-            .slope_deg
-            .is_some_and(|s| !(0.0..90.0).contains(&s.0))
-        {
-            out.push(schema(
-                &[],
-                "/brief/roof/value/slope_deg",
-                "slope is 0 to below 90 degrees",
-            ));
+        let r = &r.value;
+        let mut wrong = |at: &str, what: &str| {
+            out.push(schema(&[], &format!("/brief/roof/value/{at}"), what));
+        };
+        let steep = |s: Option<Deg>| s.is_some_and(|s| !(0.0..90.0).contains(&s.0));
+        if steep(r.slope_deg) {
+            wrong("slope_deg", "slope is 0 to below 90 degrees");
+        }
+        if let Some(e) = &r.edge {
+            if steep(e.slope_deg) {
+                wrong("edge/slope_deg", "slope is 0 to below 90 degrees");
+            }
+            if e.width_mm.is_some_and(|w| w.0 <= 0) {
+                wrong("edge/width_mm", "a band along the edges is wider than 0");
+            }
+        }
+        if r.overhang_mm.is_some_and(|o| o.0 < 0) {
+            wrong("overhang_mm", "an overhang is 0 or more");
+        }
+        if r.top_mm.is_some_and(|t| t.0 <= 0) {
+            wrong("top_mm", "the top of a roof is above the floor");
         }
     }
     for (i, r) in p.brief.program.iter().enumerate() {
@@ -836,6 +848,16 @@ fn check_ranges(p: &Project, out: &mut Vec<Issue>) {
                 &at,
                 "slope is 0 to below 90 degrees",
             ));
+        }
+        if let Some(e) = &r.edge {
+            if !(e.slope_deg.0 >= 0.0 && e.slope_deg.0 < 90.0) || e.depth_mm.0 < 0 {
+                let at = format!("/arch/roofs/{i}/edge");
+                out.push(schema(
+                    &[r.id.as_str()],
+                    &at,
+                    "the slope along the eaves is 0 to below 90 degrees, its line not outside the walls",
+                ));
+            }
         }
     }
     for (i, pl) in p.structure.piles.iter().enumerate() {

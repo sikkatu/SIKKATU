@@ -751,6 +751,7 @@ pub fn build_rooms(
     }
     let mut arch = Arch {
         derived_from: sikkatu_model::plan_inputs_hash(p).ok(),
+        rooms_from: sikkatu_model::rooms_inputs_hash(p).ok(),
         spaces,
         walls,
         ..Arch::default()

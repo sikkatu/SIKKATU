@@ -43,6 +43,7 @@ fn roof(rings: &[Ring], z: impl Fn((i64, i64)) -> i64) -> Roof {
         id: RofId::new(1),
         kind: RoofKind::Hip,
         slope_deg: Deg(0.0),
+        edge: None,
         overhang_mm: Mm(0),
         thickness_mm: None,
         planes: rings.iter().map(plane).collect(),

@@ -65,8 +65,17 @@ struct Templates {
     notes: String,
     roof: String,
     roofs: BTreeMap<String, String>,
-    /// The kind of roof with the slope the user names (PR 5.7).
+    /// The kind of roof with the slope the user names (PR 5.7), and after it the slope along
+    /// its edges, how far its eaves go and how high it may be.
     roof_slope: String,
+    roof_edge: String,
+    roof_edge_gentle: String,
+    roof_edge_width: String,
+    roof_overhang: String,
+    roof_eaves: BTreeMap<String, String>,
+    roof_top: String,
+    /// Nobody has named a roof: the one the program makes.
+    roof_none: String,
     features: String,
     feature_names: BTreeMap<String, String>,
     style: String,
@@ -230,16 +239,17 @@ pub fn missing(p: &Project) -> Missing {
         .filter(|f| is_empty_field(p, f))
         .map(|f| field(f, Impact::Low))
         .collect();
+    let question_of = |f: &str| {
+        defaults_texts().questions.get(f).map(|q| Question {
+            field: f.to_string(),
+            text: q.text.clone(),
+            options: q.options.clone(),
+            default: q.default,
+        })
+    };
     let mut questions: Vec<Question> = blocking
         .iter()
-        .filter_map(|f| {
-            defaults_texts().questions.get(&f.field).map(|q| Question {
-                field: f.field.clone(),
-                text: q.text.clone(),
-                options: q.options.clone(),
-                default: q.default,
-            })
-        })
+        .filter_map(|f| question_of(&f.field))
         .collect();
     // The area of the house the rooms fall short of or exceed (PR 3.12): asked after the
     // blocking fields, never blocking itself.
@@ -258,6 +268,11 @@ pub fn missing(p: &Project) -> Missing {
             options,
             default: 0,
         });
+    }
+    // The roof is seen from everywhere and nobody guesses it (PR 5.7): asked after what the
+    // plan cannot do without.
+    if other.iter().any(|f| f.field == "roof") {
+        questions.extend(question_of("roof"));
     }
     questions.truncate(d.questions_per_round);
     let issues = sikkatu_model::input::brief_issues(p);
@@ -498,19 +513,14 @@ pub fn state_lines(p: &Project) -> Vec<String> {
             &[("m", num(h.value.0 as f64 / 1000.0))],
         ));
     }
-    if let Some(r) = &b.roof {
-        let key = serde_json::to_value(r.value.kind).unwrap_or(Value::Null);
-        let name = tt
-            .roofs
-            .get(key.as_str().unwrap_or(""))
-            .cloned()
-            .unwrap_or_default();
-        let name = match r.value.slope_deg {
-            Some(d) => fill(&tt.roof_slope, &[("roof", name), ("deg", num(d.0))]),
-            None => name,
-        };
-        out.push(fill(&tt.roof, &[("roof", name)]));
-    }
+    out.push(match &b.roof {
+        Some(r) => fill(&tt.roof, &[("roof", roof_words(&r.value))]),
+        None => {
+            let own = key_of(&sikkatu_model::catalog::roof_rules().default_kind);
+            let name = own.and_then(|k| tt.roofs.get(&k).cloned());
+            fill(&tt.roof_none, &[("roof", name.unwrap_or_default())])
+        }
+    });
     if !b.features.is_empty() {
         let list: Vec<String> = b
             .features
@@ -570,6 +580,35 @@ fn key_of<T: Serialize>(v: &T) -> Option<String> {
     serde_json::to_value(v)
         .ok()
         .and_then(|x| x.as_str().map(str::to_string))
+}
+
+/// The roof the user wants, in the words of the summary: its kind and all he said of it.
+fn roof_words(r: &sikkatu_model::RoofWish) -> String {
+    let tt = t();
+    let kind = key_of(&r.kind).and_then(|k| tt.roofs.get(&k).cloned());
+    let mut out = kind.unwrap_or_default();
+    if let Some(d) = r.slope_deg {
+        out = fill(&tt.roof_slope, &[("roof", out), ("deg", num(d.0))]);
+    }
+    let metres = |mm: sikkatu_model::Mm| num(mm.0 as f64 / 1000.0);
+    if let Some(e) = &r.edge {
+        out.push_str(&match e.slope_deg {
+            Some(d) => fill(&tt.roof_edge, &[("deg", num(d.0))]),
+            None => tt.roof_edge_gentle.clone(),
+        });
+        if let Some(w) = e.width_mm {
+            out.push_str(&fill(&tt.roof_edge_width, &[("m", metres(w))]));
+        }
+    }
+    if let Some(o) = r.overhang_mm {
+        out.push_str(&fill(&tt.roof_overhang, &[("m", metres(o))]));
+    } else if let Some(k) = r.eaves.and_then(|e| key_of(&e)) {
+        out.push_str(tt.roof_eaves.get(&k).map_or("", String::as_str));
+    }
+    if let Some(m) = r.top_mm {
+        out.push_str(&fill(&tt.roof_top, &[("m", metres(m))]));
+    }
+    out
 }
 
 fn plot_line(p: &Project) -> String {

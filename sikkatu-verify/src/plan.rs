@@ -250,6 +250,8 @@ pub struct PlanTexts {
     pub axis_letters: Vec<String>,
     pub explain: String,
     pub roof_names: BTreeMap<String, String>,
+    /// The name of a roof with another slope along its eaves.
+    pub roof_edge: String,
     pub roof: RoofTexts,
     /// A house longer for its width than the usual ones (PR 3.19).
     pub long_house: String,
@@ -285,10 +287,21 @@ pub struct RoofTexts {
     pub ridge: String,
     /// The same of a pyramid, which has no ridge.
     pub peak: String,
+    /// The same of a shed the user asked more of than its kind and slope.
+    pub shed: String,
+    /// The band along the eaves with a slope of its own.
+    pub edge: String,
     /// The overhang at the gables, where it is another than at the eaves.
     pub rake: String,
-    /// Why the eaves are shorter than the usual ones: `boundary`, `setback`, `openings`.
+    /// Why the eaves are shorter than the usual ones: `boundary`, `setback`, `openings`; and
+    /// than those the user has named.
     pub short: BTreeMap<String, String>,
+    pub short_of: BTreeMap<String, String>,
+    /// The slope was lowered for the height the user has named; the roof is higher still.
+    pub top_kept: String,
+    pub top_over: String,
+    /// How much of the sky the eaves leave to a window, against the usual ones.
+    pub sky: String,
     /// What may be laid on the slope, by the keys of `covers` of `data/roof.json` and
     /// `rolls`.
     pub covers: BTreeMap<String, String>,
@@ -336,10 +349,29 @@ pub fn roof_name(r: &sikkatu_model::Roof) -> String {
         sikkatu_model::RoofKind::Hip => "hip",
     };
     let name = plan_texts().roof_names.get(key);
-    fill(
+    let name = fill(
         name.map_or("", String::as_str),
         &[("deg", num(r.slope_deg.0))],
+    );
+    let Some(e) = &r.edge else { return name };
+    let width = (r.overhang_mm.0 + e.depth_mm.0) as f64;
+    fill(
+        &plan_texts().roof_edge,
+        &[
+            ("name", name),
+            ("edge", num(e.slope_deg.0)),
+            ("width", num((width / 100.0).round() / 10.0)),
+        ],
     )
+}
+
+/// The top of the covering of the roof `r` above the floor of the first storey, mm.
+pub fn roof_top(p: &Project, r: &sikkatu_model::Roof) -> f64 {
+    let slopes = sikkatu_model::roof::slopes_of(r);
+    let floor = levels_in_order(p).first().map_or(0, |l| l.elevation_mm.0);
+    let long = slopes.iter().map(|s| s.long()).fold(1.0, f64::max);
+    let high = sikkatu_model::roof::measure(&slopes).high_mm;
+    high + r.thickness_or_default().0 as f64 * long - floor as f64
 }
 
 /// `template` with `{key}` replaced by the values.

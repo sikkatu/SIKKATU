@@ -91,16 +91,27 @@
     "gable": "a dos aguas {deg}°",
     "hip": "a cuatro aguas {deg}°"
   },
+  "roof_edge": "{name}, {edge}° en las orillas en una franja de {width} m",
   "long_house": "Aquí no se pudo una casa de proporciones comunes, por eso esta es angosta y larga: su largo es {ratio} veces su ancho.",
   "roof": {
     "ridge": "La cumbrera corre a lo largo del lado de {side} m; la parte alta del techo queda a {top} m sobre el piso del primer nivel, las aguas suman {area} m² y el alero sale {eaves} m del muro.",
     "peak": "Las cuatro aguas se juntan en un punto; la parte alta del techo queda a {top} m sobre el piso del primer nivel, las aguas suman {area} m² y el alero sale {eaves} m del muro.",
+    "shed": "La parte alta del techo queda a {top} m sobre el piso del primer nivel, el agua mide {area} m² y el alero sale {eaves} m del muro.",
+    "edge": "En las orillas la pendiente es de {edge}° en una franja de {width} m desde el borde del techo; más arriba es de {deg}°.",
     "rake": "En los hastiales el techo sale {rake} m del muro.",
     "short": {
       "boundary": "Lo usual es que el alero salga {usual} m; sale menos porque el límite del terreno está cerca y el agua del techo debe quedarse en tu terreno.",
       "setback": "Lo usual es que el alero salga {usual} m; sale menos porque la restricción de un techo que sale más se mide desde su orilla y ya no desde el muro.",
       "openings": "Lo usual es que el alero salga {usual} m; sale menos para no tapar las ventanas del último nivel."
     },
+    "short_of": {
+      "boundary": "Pediste un alero de {usual} m; sale menos porque el límite del terreno está cerca y el agua del techo debe quedarse en tu terreno.",
+      "setback": "Pediste un alero de {usual} m; sale menos porque la restricción de un techo que sale más se mide desde su orilla y ya no desde el muro.",
+      "openings": "Pediste un alero de {usual} m; sale menos para no tapar las ventanas del último nivel."
+    },
+    "top_kept": "Para que la parte alta del techo no pase de {limit} m, la pendiente es de {deg}° y no de {usual}°.",
+    "top_over": "No se pudo quedar en {limit} m: con una pendiente de {deg}° la parte alta del techo queda a {top} m.",
+    "sky": "Desde una ventana del último nivel el techo deja ver el cielo hasta {sky}° sobre el horizonte; con el alero usual y una sola pendiente sería hasta {was}°.",
     "covers": {
       "tiles": "Con una pendiente de {deg}° sirven la teja de concreto y de barro, la lámina y la teja asfáltica.",
       "sheets": "Con una pendiente de {deg}° sirven la lámina y la teja asfáltica; la teja de concreto y la de barro necesitan 22° o más.",

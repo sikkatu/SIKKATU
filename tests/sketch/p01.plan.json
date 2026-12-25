@@ -335,6 +335,7 @@
             "thickness_mm": 250
           }
         ],
+        "rooms_from": "6379517d6fbc0a91437fc7d88279cfbd0484dc8c7c319b9df2d41d70834aab10",
         "spaces": [
           {
             "contour": [

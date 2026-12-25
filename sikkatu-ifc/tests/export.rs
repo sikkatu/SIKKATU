@@ -376,12 +376,17 @@ fn solids<'m>(m: &'m ifc::Model, e: &ifc::Entity) -> Vec<&'m ifc::Entity> {
     items.map(|r| m.get(r).unwrap()).collect()
 }
 
-/// A gable and a hip roof (PR 5.7), the first variants of b01 and b11: the wall of a gable
-/// is one body with its peak under the ridge, and slopes that meet are swept straight up by
-/// the thickness of the roof across them, so that they meet above as they do below.
+/// A gable, a hip roof and one with two slopes (PR 5.7), the first variants of b01, b11 and
+/// b12: the wall of a gable is one body with its peak under the ridge, and slopes that meet
+/// are swept straight up by the thickness of the roof across them, of the steeper where there
+/// are two, so that they meet above as they do below.
 #[test]
 fn slopes_meet_and_a_gable_is_one_body() {
-    for (name, kind, slopes) in [("b01", "GABLE_ROOF", 2), ("b11", "HIP_ROOF", 4)] {
+    for (name, kind, slopes) in [
+        ("b01", "GABLE_ROOF", 2),
+        ("b11", "HIP_ROOF", 4),
+        ("b12", "HIP_ROOF", 8),
+    ] {
         let p = variant(name, 0);
         let m = build(&p, &IfcOptions::default()).unwrap();
         let errors = faults(&m);
@@ -418,12 +423,12 @@ fn slopes_meet_and_a_gable_is_one_body() {
                 "{up:?}"
             );
             let depth = numbers(&m, solid.attribute(3))[0];
-            let across = depth * n[2];
             let thick = roof.thickness_or_default().0 as f64;
-            assert!(
-                (across - thick).abs() < 1e-3,
-                "{name}: {across} for {thick}"
-            );
+            let (have, want) = match sikkatu_model::roof::upright_mm(roof) {
+                Some(high) => (depth, high),
+                None => (depth * n[2], thick),
+            };
+            assert!((have - want).abs() < 1e-3, "{name}: {have} for {want}");
             seen += 1;
         }
         assert_eq!((seen, roof.planes.len()), (slopes, slopes), "{name}");
@@ -457,7 +462,9 @@ fn slopes_meet_and_a_gable_is_one_body() {
 #[test]
 fn walls_fill_each_corner_once_and_rooms_have_their_net_area() {
     use sikkatu_geom::ortho::Rect;
-    for name in ["b01", "b02", "b03", "b04", "b05", "b06", "b09", "b11"] {
+    for name in [
+        "b01", "b02", "b03", "b04", "b05", "b06", "b09", "b11", "b12",
+    ] {
         for k in 0..3 {
             let p = variant(name, k);
             for l in &p.levels {

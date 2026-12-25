@@ -201,7 +201,31 @@
         "label": "budget"
       }
     ],
-    "questions": []
+    "questions": [
+      {
+        "default": 2,
+        "field": "roof",
+        "options": [
+          {
+            "label": "gable",
+            "value": "gable"
+          },
+          {
+            "label": "hip with four slopes",
+            "value": "hip"
+          },
+          {
+            "label": "shed",
+            "value": "shed"
+          },
+          {
+            "label": "flat",
+            "value": "flat"
+          }
+        ],
+        "text": "What roof would you like? You may also name its slope, another slope along the edges, the length of the eaves and the height."
+      }
+    ]
   },
   "replies": [
     {
@@ -227,7 +251,31 @@
         }
       ],
       "not_placed": [],
-      "questions": [],
+      "questions": [
+        {
+          "default": 2,
+          "field": "roof",
+          "options": [
+            {
+              "label": "gable",
+              "value": "gable"
+            },
+            {
+              "label": "hip with four slopes",
+              "value": "hip"
+            },
+            {
+              "label": "shed",
+              "value": "shed"
+            },
+            {
+              "label": "flat",
+              "value": "flat"
+            }
+          ],
+          "text": "What roof would you like? You may also name its slope, another slope along the edges, the length of the eaves and the height."
+        }
+      ],
       "read_by": "model",
       "stated": 11,
       "summary_changed": true,
@@ -329,6 +377,6 @@
       }
     ],
     "summary_hash": "11734b39f0542f9f417f72b20420496249ba9d98876e0ebc6a7d605456446e43",
-    "text": "Summary of the brief\nStoreys: 2.\nArea of the house: about 180 m².\nPlot: 15 × 30 m, setbacks from the boundaries 2 m.\nEntrance: from the east.\nRooms (8): Kitchen-diner: 12 m², Living room: 22 m², Toilet: 1.6 m², Master bedroom: 14 m², Bedroom 1: 14 m², Bedroom 2: 14 m², Bathroom 1: 4.5 m², Bathroom 2: 4.5 m².\nStorey 1: Kitchen-diner, Living room, Toilet.\nStorey 2: Master bedroom, Bedroom 1, Bedroom 2, Bathroom 1, Bathroom 2.\nBathroom of a bedroom: Bathroom 2 — Master bedroom.\nAssumptions:\n— The setback of the house from the boundaries of the plot is 2000 mm: you did not name it, this is the default."
+    "text": "Summary of the brief\nStoreys: 2.\nArea of the house: about 180 m².\nPlot: 15 × 30 m, setbacks from the boundaries 2 m.\nEntrance: from the east.\nRooms (8): Kitchen-diner: 12 m², Living room: 22 m², Toilet: 1.6 m², Master bedroom: 14 m², Bedroom 1: 14 m², Bedroom 2: 14 m², Bathroom 1: 4.5 m², Bathroom 2: 4.5 m².\nStorey 1: Kitchen-diner, Living room, Toilet.\nStorey 2: Master bedroom, Bedroom 1, Bedroom 2, Bathroom 1, Bathroom 2.\nBathroom of a bedroom: Bathroom 2 — Master bedroom.\nRoof not named, shed by default.\nAssumptions:\n— The setback of the house from the boundaries of the plot is 2000 mm: you did not name it, this is the default."
   }
 }

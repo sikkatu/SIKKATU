@@ -558,6 +558,69 @@ fn an_edit_does_not_undo_a_wish_the_plan_does() {
     assert!(kept, "no swap took the bedroom away from its facade");
 }
 
+/// Another roof over a finished plan (PR 5.7): the user says what he wants, confirms the
+/// brief, and `arch.fit_roof` puts it over the rooms as they are, edits and all; the plan is
+/// current again and no other has to be made.
+#[test]
+fn another_roof_over_the_same_plan() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("b02");
+    let run_id = planned(&p, "b02");
+    assert!(apply(&p, &run_id, "c1", None).ok);
+    let was = model(&p);
+    let codes = || -> Vec<String> {
+        let r = run("verify.all", json!({"scope": "plan"}), &p, None);
+        let issues = r.result.as_ref().unwrap()["issues"].clone();
+        let codes = issues.as_array().unwrap().iter();
+        codes.map(|i| i["code"].as_str().unwrap().into()).collect()
+    };
+    let has = |code: &str| codes().iter().any(|c| c == code);
+    let fresh = codes();
+    let fit = || {
+        run(
+            "arch.edit_batch",
+            json!({"edits": [{"op": "arch.fit_roof", "args": {}}]}),
+            &p,
+            Some("another roof"),
+        )
+    };
+    let words = "A hip roof, slope 35 degrees, 20 degrees at the edges. The eaves shorter.";
+    assert!(run("brief.parse", json!({"text": words}), &p, None).ok);
+    confirm(&p);
+    assert!(has("stale-plan"), "{:?}", codes());
+    let r = fit();
+    assert!(r.ok, "{}", r.to_json());
+    let told = r.result.as_ref().unwrap()["roof"].as_str().unwrap();
+    assert!(
+        told.contains("20\u{b0}") && told.contains("35\u{b0}"),
+        "{told}"
+    );
+    let now = model(&p);
+    sound(&now);
+    assert_eq!(codes(), fresh);
+    // The rooms, the doors and the windows stay; the roof keeps its number.
+    assert_eq!(now.arch.spaces, was.arch.spaces);
+    assert_eq!(now.arch.openings, was.arch.openings);
+    let roof = &now.arch.roofs[0];
+    assert_eq!(roof.id, was.arch.roofs[0].id);
+    assert_eq!(roof.kind, sikkatu_model::RoofKind::Hip);
+    assert_eq!(
+        (roof.slope_deg.0, roof.edge.unwrap().slope_deg.0),
+        (35.0, 20.0)
+    );
+    assert_eq!(roof.overhang_mm.0, 500);
+    assert!(now.arch.derived_from.is_some() && now.arch.derived_from != was.arch.derived_from);
+    assert_eq!(now.arch.rooms_from, was.arch.rooms_from);
+    // Once more room is asked for, a roof alone does not make the plan current.
+    let more = "One more bedroom, three bedrooms in all. A gable roof.";
+    assert!(run("brief.parse", json!({"text": more}), &p, None).ok);
+    confirm(&p);
+    assert!(fit().ok);
+    let now = model(&p);
+    assert_eq!(now.arch.roofs[0].kind, sikkatu_model::RoofKind::Gable);
+    assert!(has("stale-plan"), "{:?}", codes());
+}
+
 /// `arch.edit_batch` (PR 3.14): local edits in their order as one change, the checks after
 /// the last. A move the checks roll back alone stands in a batch with the move that takes
 /// it back; a batch is one line of the journal; a step refused names itself and changes

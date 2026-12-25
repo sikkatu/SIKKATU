@@ -48,14 +48,14 @@ use sikkatu_model::input::num;
 use sikkatu_model::program::plan_rules;
 use sikkatu_model::units::poly;
 use sikkatu_model::{
-    AdjacencyRule, Code, Facade, Issue, Opening, OpeningKind, Project, RoofKind, RoofWishKind,
-    RoomKind, Side, Source, Space,
+    AdjacencyRule, Code, EavesWish, Facade, Issue, Mm, Opening, OpeningKind, Project, RoofKind,
+    RoofWishKind, RoomKind, Side, Source, Space,
 };
 
 use crate::check::{Check, CheckCtx, CheckReport, Scope};
 use crate::layout::{holds_point, room_sides, wall_line, RoomSide};
 use crate::plan::{
-    fill, glazed, levels_in_order, passages, program_applies, roof_name, wall_thickness,
+    fill, glazed, levels_in_order, passages, program_applies, roof_name, roof_top, wall_thickness,
 };
 
 /// The id of the check.
@@ -122,6 +122,9 @@ struct Texts {
     storey_height: String,
     roof: String,
     roof_later: String,
+    /// How far its eaves go and how high its top is, beside its name.
+    roof_eaves: String,
+    roof_top: String,
     footprint: String,
     refused: String,
     unchecked: String,
@@ -167,6 +170,62 @@ const KINDS: [&str; 9] = [
     "passage",
     "living",
 ];
+
+/// Whether the roof of the plan is the one of the wish `f`, and what it is where it is not:
+/// its kind; but for a flat one, that has none to see, its slopes; its eaves; its height.
+fn roof_wish(p: &Project, f: &sikkatu_model::RoofWish) -> (bool, String) {
+    let t = texts();
+    let Some(r) = p.arch.roofs.first() else {
+        let any = f.kind == RoofWishKind::Any;
+        return (any, fill(&t.roof, &[("have", String::new())]));
+    };
+    let flat = r.kind == RoofKind::Flat;
+    let kind = match f.kind {
+        RoofWishKind::Any => true,
+        RoofWishKind::Gable => r.kind == RoofKind::Gable,
+        RoofWishKind::Hip => r.kind == RoofKind::Hip,
+        RoofWishKind::Shed => r.kind == RoofKind::Shed,
+        RoofWishKind::Flat => flat,
+    };
+    let slope = f.slope_deg.is_none_or(|d| r.slope_deg == d);
+    let edge = f.edge.as_ref().is_none_or(|e| {
+        let of = r.edge.map_or(r.slope_deg, |x| x.slope_deg);
+        let steps = sikkatu_model::catalog::roof_rules().eaves.step_mm;
+        let wide = |w: Mm| {
+            r.edge
+                .is_some_and(|x| (r.overhang_mm.0 + x.depth_mm.0 - w.0).abs() < steps)
+        };
+        let same = e.slope_deg.is_some_and(|d| d == r.slope_deg);
+        same || e.slope_deg.map_or(r.edge.is_some(), |d| d == of) && e.width_mm.is_none_or(wide)
+    });
+    let face = plan_rules().wall_external_mm / 2;
+    let usual = sikkatu_model::catalog::roof_rules().of(r.kind).overhang_mm;
+    let eaves = f.overhang_mm.is_none_or(|o| r.overhang_mm.0 - face == o.0)
+        && match f.eaves {
+            Some(EavesWish::Short) => r.overhang_mm.0 < usual,
+            Some(EavesWish::Long) => r.overhang_mm.0 > usual,
+            None => true,
+        };
+    let top = roof_top(p, r);
+    let low = f.top_mm.is_none_or(|m| top <= m.0 as f64);
+    let ok = kind && (flat || slope && edge) && eaves && low;
+    // A flat one over an outline with more than four corners: no other is built over it yet
+    // (PR 5.7).
+    if flat && !kind && r.planes.iter().any(|f| f.points.len() > 4) {
+        return (ok, t.roof_later.clone());
+    }
+    let mut have = vec![roof_name(r)];
+    if !eaves {
+        let m = num((r.overhang_mm.0 - face) as f64 / 1000.0);
+        have.push(fill(&t.roof_eaves, &[("m", m)]));
+    }
+    if !low {
+        let m = num((top / 100.0).round() / 10.0);
+        have.push(fill(&t.roof_top, &[("m", m)]));
+    }
+    let have = have.join(sikkatu_model::lang::list_sep());
+    (ok, fill(&t.roof, &[("have", have)]))
+}
 
 /// The words of the user behind a fact.
 fn said(s: &Source) -> Option<&str> {
@@ -939,30 +998,7 @@ pub fn wishes(p: &Project) -> Vec<Wish> {
     }
     if let Some(f) = &b.roof {
         if let Some(q) = said(&f.source) {
-            let roof = p.arch.roofs.first();
-            let have = roof.map(|r| r.kind);
-            let ok = match f.value.kind {
-                RoofWishKind::Any => true,
-                RoofWishKind::Gable => have == Some(RoofKind::Gable),
-                RoofWishKind::Hip => have == Some(RoofKind::Hip),
-                RoofWishKind::Shed => have == Some(RoofKind::Shed),
-                RoofWishKind::Flat => have == Some(RoofKind::Flat),
-            };
-            // With the slope the user names, but for a flat one: that has none to see.
-            let slope = |r: &sikkatu_model::Roof| {
-                let named = f.value.slope_deg.is_none_or(|d| r.slope_deg == d);
-                named || r.kind == RoofKind::Flat
-            };
-            let ok = ok && roof.is_none_or(slope);
-            // A flat one over an outline with more than four corners: no other is built over
-            // it yet (PR 5.7).
-            let later = have == Some(RoofKind::Flat)
-                && roof.is_some_and(|r| r.planes.iter().any(|f| f.points.len() > 4));
-            let why = if later {
-                t.roof_later.clone()
-            } else {
-                fill(&t.roof, &[("have", roof.map_or(String::new(), roof_name))])
-            };
+            let (ok, why) = roof_wish(p, &f.value);
             out.push(judged("roof", q, ok, &why));
         }
     }
@@ -1463,8 +1499,8 @@ mod tests {
     fn the_roof_named_and_the_one_there() {
         let mut p = house();
         let asked = |p: &mut Project, kind, deg: Option<f64>| -> Option<String> {
-            let slope_deg = deg.map(sikkatu_model::Deg);
-            let wish = sikkatu_model::RoofWish { kind, slope_deg };
+            let mut wish = sikkatu_model::RoofWish::of(kind);
+            wish.slope_deg = deg.map(sikkatu_model::Deg);
             p.brief.roof = Some(Fact::new(wish, user("the roof")));
             p.arch.derived_from = Some(content_hash(&p.brief).unwrap());
             let all = wishes(p);
@@ -1480,6 +1516,50 @@ mod tests {
             let why = asked(&mut p, kind, deg).unwrap();
             assert!(why.contains(&have), "{why}");
         }
+        // What more is asked of it: its eaves, shorter than the usual 0.9 m, a gentler band
+        // along them, its height.
+        let more = |f: &dyn Fn(&mut sikkatu_model::RoofWish)| -> bool {
+            let mut wish = sikkatu_model::RoofWish::of(RoofWishKind::Any);
+            f(&mut wish);
+            let (ok, why) = roof_wish(&p, &wish);
+            assert!(ok || why.contains(&have), "{why}");
+            ok
+        };
+        let out = p.arch.roofs[0].overhang_mm.0 - plan_rules().wall_external_mm / 2;
+        assert!(more(&|w| w.overhang_mm = Some(Mm(out))));
+        assert!(!more(&|w| w.overhang_mm = Some(Mm(out - 100))));
+        assert!(out < 800);
+        assert!(more(&|w| w.eaves = Some(EavesWish::Short)));
+        assert!(!more(&|w| w.eaves = Some(EavesWish::Long)));
+        let top = roof_top(&p, &p.arch.roofs[0]).ceil() as i64;
+        assert!(more(&|w| w.top_mm = Some(Mm(top))));
+        assert!(!more(&|w| w.top_mm = Some(Mm(top - 1))));
+        let band = |deg: Option<f64>, width: Option<i64>| sikkatu_model::EdgeWish {
+            slope_deg: deg.map(sikkatu_model::Deg),
+            width_mm: width.map(Mm),
+        };
+        assert!(!more(&|w| w.edge = Some(band(None, None))));
+        // The slope of the band the same as that of the roof is one slope.
+        assert!(more(&|w| w.edge = Some(band(Some(5.0), None))));
+        let o = p.arch.roofs[0].overhang_mm.0;
+        p.arch.roofs[0].edge = Some(sikkatu_model::RoofEdge {
+            slope_deg: sikkatu_model::Deg(3.0),
+            depth_mm: Mm(1_000),
+        });
+        let have = roof_name(&p.arch.roofs[0]);
+        for (deg, width, ok) in [
+            (None, None, true),
+            (Some(3.0), Some(o + 1_000), true),
+            (Some(4.0), None, false),
+            (None, Some(o + 1_100), false),
+        ] {
+            let mut wish = sikkatu_model::RoofWish::of(RoofWishKind::Any);
+            wish.edge = Some(band(deg, width));
+            let (met, why) = roof_wish(&p, &wish);
+            assert_eq!(met, ok, "{deg:?} {width:?}");
+            assert!(why.contains(&have), "{why}");
+        }
+        p.arch.roofs[0].edge = None;
         // A flat one over an L.
         let r = &mut p.arch.roofs[0];
         r.kind = RoofKind::Flat;

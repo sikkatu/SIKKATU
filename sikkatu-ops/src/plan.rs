@@ -60,10 +60,11 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sikkatu_brief::summary_hash;
 use sikkatu_model::{
-    content_hash, plan_inputs_hash, sha256_hex, to_canonical, Arch, GridAxis, Issue, Level,
-    Material, OpeningType, Origin, Project, Severity, Sha256Hex, SpcId, WalId, WallType,
+    content_hash, plan_inputs_hash, rooms_inputs_hash, sha256_hex, to_canonical, Arch, GridAxis,
+    Issue, Level, Material, OpeningType, Origin, Project, Severity, Sha256Hex, SpcId, WalId,
+    WallType,
 };
-use sikkatu_plan::edit::{move_wall, resize_room, swap_rooms, Done, EditError};
+use sikkatu_plan::edit::{fit_roof, move_wall, resize_room, swap_rooms, Done, EditError};
 use sikkatu_plan::sketch::{from_sketch, Mark, OpeningIn, SketchFailure, SketchIn};
 use sikkatu_plan::zoning::Zoning;
 use sikkatu_plan::{generate, Failure, Options};
@@ -679,6 +680,7 @@ fn plan_apply(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, C
     let opening_types: Vec<OpeningType> = mapped(&c.lib.opening_types, &maps)?;
     let mut arch: Arch = mapped(&c.arch, &maps)?;
     arch.derived_from = Some(now.inputs);
+    arch.rooms_from = rooms_inputs_hash(model).ok();
     // The frame and loads of the plan this one replaces name its elements: they go.
     let st = &model.structure;
     let had_frame = !(st.columns.is_empty()
@@ -938,7 +940,7 @@ pub const BATCH_MAX: usize = 12;
 #[derive(Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct BatchEdit {
-    /// `arch.move_wall`, `arch.resize_room` or `arch.swap_rooms`.
+    /// `arch.move_wall`, `arch.resize_room`, `arch.swap_rooms` or `arch.fit_roof`.
     pub op: String,
     /// Its arguments, as that operation takes them.
     pub args: Value,
@@ -954,6 +956,14 @@ pub struct EditBatchArgs {
     pub edits: Vec<BatchEdit>,
 }
 
+/// `arch.fit_roof {}`, an edit of `arch.edit_batch` (PR 5.7): the roof as the brief asks for
+/// it now over the plan as it is; the rooms stay.
+#[derive(Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FitRoofArgs {}
+
+impl Args for FitRoofArgs {}
+
 impl Args for EditBatchArgs {
     fn check(&self) -> Result<(), ArgsError> {
         if self.edits.is_empty() || self.edits.len() > BATCH_MAX {
@@ -964,6 +974,7 @@ impl Args for EditBatchArgs {
                 "arch.move_wall" => parse_args::<MoveWallArgs>(&e.args),
                 "arch.resize_room" => parse_args::<ResizeRoomArgs>(&e.args),
                 "arch.swap_rooms" => parse_args::<SwapRoomsArgs>(&e.args),
+                "arch.fit_roof" => parse_args::<FitRoofArgs>(&e.args),
                 _ => return Err(ArgsError::new(&format!("/edits/{k}/op"), "arg-invalid")),
             };
             if let Err(mut a) = inner {
@@ -980,6 +991,7 @@ fn arch_edit_batch(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Val
     let op = "arch.edit_batch";
     let before = model.clone();
     let mut roof_flat = false;
+    let mut said = None;
     for (k, e) in x.edits.iter().enumerate() {
         let at = |path: &str| format!("/edits/{k}/args{path}");
         // An id the model does not have, or an edit refused, names its step.
@@ -998,6 +1010,13 @@ fn arch_edit_batch(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Val
                     return Err(step(unknown_id(op, &at("/id"), a.id.as_str())));
                 }
                 resize_room(model, &a.id, a.width_mm, a.depth_mm)
+            }
+            "arch.fit_roof" => {
+                let (done, told) = fit_roof(model);
+                if !told.is_empty() {
+                    said = Some(told);
+                }
+                Ok(done)
             }
             _ => {
                 let a: SwapRoomsArgs = typed(&e.args)?;
@@ -1023,6 +1042,9 @@ fn arch_edit_batch(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Val
     plan_guard(op, &before, model)?;
     stamp(model, ctx.seq, op);
     let mut v = json!({"edits": x.edits.len()});
+    if let Some(told) = said {
+        v["roof"] = json!(told);
+    }
     roof_note(&mut v, Done { roof_flat });
     Ok(v)
 }

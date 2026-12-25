@@ -91,16 +91,27 @@
     "gable": "gable {deg}°",
     "hip": "hip {deg}°"
   },
+  "roof_edge": "{name}, {edge}° along the edges in a band {width} m wide",
   "long_house": "A house of the usual proportions does not work here, so this one is narrow and long: its length is {ratio} times its width.",
   "roof": {
     "ridge": "The ridge runs along the {side} m side; the top of the roof is {top} m above the floor of the first storey, the slopes have {area} m², the eaves reach {eaves} m beyond the wall.",
     "peak": "Four slopes meet in one point; the top of the roof is {top} m above the floor of the first storey, the slopes have {area} m², the eaves reach {eaves} m beyond the wall.",
+    "shed": "The top of the roof is {top} m above the floor of the first storey, the slope has {area} m², the eaves reach {eaves} m beyond the wall.",
+    "edge": "Along the edges the slope is {edge}° in a band {width} m wide from the edge of the roof, {deg}° above it.",
     "rake": "At the gables the roof reaches {rake} m beyond the wall.",
     "short": {
       "boundary": "The usual overhang is {usual} m; it is shorter because the boundary of the plot is near and the rain from the roof has to stay on your land.",
       "setback": "The usual overhang is {usual} m; it is shorter because the setback of a roof that reaches farther is measured from its edge and no longer from the wall.",
       "openings": "The usual overhang is {usual} m; it is shorter so as not to cover the windows of the top storey."
     },
+    "short_of": {
+      "boundary": "You asked for an overhang of {usual} m; it is shorter because the boundary of the plot is near and the rain from the roof has to stay on your land.",
+      "setback": "You asked for an overhang of {usual} m; it is shorter because the setback of a roof that reaches farther is measured from its edge and no longer from the wall.",
+      "openings": "You asked for an overhang of {usual} m; it is shorter so as not to cover the windows of the top storey."
+    },
+    "top_kept": "To keep the top of the roof no higher than {limit} m the slope is {deg}°, not {usual}°.",
+    "top_over": "It could not be kept within {limit} m: at a slope of {deg}° the top of the roof is at {top} m.",
+    "sky": "From a window of the top storey the roof leaves the sky open up to {sky}° above the horizon; with the usual eaves and one slope it would be {was}°.",
     "covers": {
       "tiles": "A slope of {deg}° takes concrete and clay tiles, metal sheets and shingles.",
       "sheets": "A slope of {deg}° takes metal sheets and shingles; concrete and clay tiles need 22° or more.",

@@ -7,10 +7,11 @@
 
 use std::path::PathBuf;
 
-use sikkatu_model::roof::{edges, slopes_of};
+use sikkatu_model::roof::{edges, slopes_of, EdgeKind, Slope};
 use sikkatu_model::{
     from_json_str, Deg, GrdId, GridAxis, GridDir, Level, Load, LoadWhat, Loads, LvlId, Mm, Project,
-    Real, RofId, Roof, RoofKind, RoofPlane, RoomKind, Space, SpcId, WalId, Wall, WtpId, Xy, Xyz,
+    Real, RofId, Roof, RoofEdge, RoofKind, RoofPlane, RoomKind, Space, SpcId, WalId, Wall, WtpId,
+    Xy, Xyz,
 };
 use sikkatu_norms::weights::weights;
 use sikkatu_struct::{build_loads, derive, place_of, way_down};
@@ -120,11 +121,58 @@ fn roof(kind: RoofKind, [x0, y0, x1, y1]: [i64; 4], o: i64) -> Roof {
         id: RofId::new(1),
         kind,
         slope_deg: Deg(45.0),
+        edge: None,
         overhang_mm: Mm(o),
         thickness_mm: None,
         planes: rings.into_iter().map(plane).collect(),
         origin: None,
     }
+}
+
+/// The same with one to two along the eaves, up to `band` inside the axes, and 45 degrees
+/// from there on: every slope is two planes.
+fn broken(kind: RoofKind, [x0, y0, x1, y1]: [i64; 4], o: i64, band: i64) -> Roof {
+    let mut r = roof(kind, [x0, y0, x1, y1], o);
+    r.edge = Some(RoofEdge {
+        slope_deg: Deg(26.565_051_177_077_99),
+        depth_mm: Mm(band),
+    });
+    let depth = |x: i64, y: i64| {
+        let ends = if kind == RoofKind::Hip {
+            (x - x0).min(x1 - x)
+        } else {
+            i64::MAX
+        };
+        (y - y0).min(y1 - y).min(ends)
+    };
+    let up = |(x, y): (i64, i64)| {
+        let d = depth(x, y);
+        let z = if d <= band {
+            d / 2
+        } else {
+            band / 2 + d - band
+        };
+        Xyz::new(x, y, 3000 + z)
+    };
+    // The way in from a corner to the line between the slopes: at 45 degrees where the ends
+    // have slopes too.
+    let whole = r.planes.clone();
+    r.planes = Vec::new();
+    for q in whole {
+        let ring: Vec<(i64, i64)> = q.points.iter().map(|v| (v.0 .0, v.1 .0)).collect();
+        let (a, b) = (ring[0], ring[1]);
+        let step = o + band;
+        let (dx, dy) = ((b.0 - a.0).signum(), (b.1 - a.1).signum());
+        let aside = if kind == RoofKind::Hip { step } else { 0 };
+        // Inwards is on the left of the eaves.
+        let c = (a.0 + dx * aside - dy * step, a.1 + dy * aside + dx * step);
+        let d = (b.0 - dx * aside - dy * step, b.1 - dy * aside + dx * step);
+        for ring in [vec![a, b, d, c], [&[c, d], &ring[2..]].concat()] {
+            let points = ring.into_iter().map(up).collect();
+            r.planes.push(RoofPlane { points });
+        }
+    }
+    r
 }
 
 /// The weight of a square metre of the plan of a roof of 45 degrees, kN.
@@ -234,6 +282,70 @@ fn a_hip_leans_on_the_rafters_at_the_end_of_the_ridge() {
     }
 }
 
+/// A hip crosses both beams that meet at a column, a hand's breadth beside its axis: over the
+/// head of the column, so its load goes straight into that. On a beam it would lie right at
+/// the face of the column, where the shear of the beam is read.
+#[test]
+fn a_hip_over_the_head_of_a_column_rests_on_it() {
+    let r = roof(RoofKind::Hip, [0, 0, 10_000, 10_000], 0);
+    let mut p = house(&[0, 4000, 10_000], &[0, 4080, 10_000], r);
+    // Walls across the house for the beams over them.
+    for (n, a, b) in [
+        (5, (4000, 0), (4000, 10_000)),
+        (6, (0, 4080), (10_000, 4080)),
+    ] {
+        p.arch.walls.push(Wall {
+            id: WalId::new(n),
+            a: Xy::new(a.0, a.1),
+            b: Xy::new(b.0, b.1),
+            external: false,
+            ..p.arch.walls[0].clone()
+        });
+    }
+    let p = derive(&p, place_of(&p).country, 1).unwrap().0;
+    let all = of_roof(&build_loads(&p, 1).unwrap().0);
+    let off = |a: f64, b: f64| (a - 4000.0).abs().max((b - 4080.0).abs());
+    let head = lines_at(&all, |a, b| off(a, b) == 0.0, false);
+    let beside = lines_at(&all, |a, b| off(a, b) > 0.0 && off(a, b) <= 100.0, false);
+    assert!(head > 1.0 && beside == 0.0, "{head} {beside}");
+    let q = q(RoofKind::Hip);
+    near(all.iter().map(|x| x.1).sum(), 100.0 * q, 0.05, "the roof");
+}
+
+/// A pyramid that is gentler along its eaves: each hip bends and is one rafter all the same.
+/// The band, 1 m wide seen from above, is `sqrt(5) / 2` of its plan in area, the rest
+/// `sqrt(2)`; a slope brings its weight half to the wall and half to its hips at every place
+/// along it, as one that does not bend.
+#[test]
+fn a_hip_that_bends_is_one_rafter() {
+    let r = broken(RoofKind::Hip, [0, 0, 6000, 6000], 0, 1000);
+    assert_eq!(
+        edges(&slopes_of(&r))
+            .iter()
+            .filter(|e| e.kind == EdgeKind::Hip)
+            .count(),
+        8
+    );
+    let p = house(&[0, 6000], &[0, 6000], r);
+    let all = of_roof(&build_loads(&p, 1).unwrap().0);
+    let kpa = weights().roof(RoofKind::Hip).kpa();
+    let (band, rest) = (20.0 * 5f64.sqrt() / 2.0 * kpa, 16.0 * 2f64.sqrt() * kpa);
+    near(all.iter().map(|x| x.1).sum(), band + rest, 0.05, "the roof");
+    // A rafter from the wall to the hip, `s` long, rests with half of an even load on each
+    // end. Of the band the part nearer to the wall weighs less than what is above it: over
+    // s > 1 the wall takes w (s - 1/2) / s of the band and v (s - 1)^2 / 2 s of the rest.
+    let (w, v) = (5f64.sqrt() / 2.0 * kpa, 2f64.sqrt() * kpa);
+    let ln3 = 1.098_612_288_668_109_8;
+    // The integral over s from 0 to 1 and from 1 to 3 at both halves of the wall.
+    let short = w * 0.5 * 0.5;
+    let long = w * (2.0 - 0.5 * ln3) + v * 0.5 * (4.0 - 2.0 * 2.0 + ln3);
+    let wall = 2.0 * (short + long);
+    let of_wall = lines_at(&all, |_, b| b == 0.0, true);
+    near(of_wall, wall, 0.01 * wall, "a wall");
+    let corner = lines_at(&all, |a, b| (a, b) == (0.0, 0.0), false);
+    near(corner, (band + rest) / 4.0 - wall, 0.01 * wall, "a corner");
+}
+
 /// Whatever the lines of the frame, a roof comes down whole and in its place: the middle of
 /// what the beams get is the middle of the roof, and the piles bear all of it.
 #[test]
@@ -245,20 +357,25 @@ fn a_roof_comes_down_whole_and_in_its_place() {
             (vec![0, 4000, 8000, 12000], vec![0, 3500, 8500, 12000]),
         ] {
             let (w, d) = (xs[xs.len() - 1], ys[ys.len() - 1]);
-            for o in [0, 600, 900] {
-                let r = roof(kind, [0, 0, w, d], o);
+            for (o, band) in [(0, None), (600, None), (900, None), (600, Some(1200))] {
+                let r = match band {
+                    Some(b) => broken(kind, [0, 0, w, d], o, b),
+                    None => roof(kind, [0, 0, w, d], o),
+                };
                 let slopes = slopes_of(&r);
                 let hips = edges(&slopes)
                     .iter()
                     .filter(|e| e.a[2] != e.b[2] && e.with.is_some())
                     .count();
-                assert_eq!(hips, if kind == RoofKind::Hip { 4 } else { 0 });
+                let parts = if band.is_some() { 2 } else { 1 };
+                assert_eq!(hips, if kind == RoofKind::Hip { 4 * parts } else { 0 });
+                let area: f64 = slopes.iter().map(Slope::area_mm2).sum();
                 let p = house(&xs, &ys, r);
                 let (l, _) = build_loads(&p, 1).unwrap();
                 let all = of_roof(&l);
                 let sum: f64 = all.iter().map(|x| x.1).sum();
-                let want = ((w + 2 * o) * (d + 2 * o)) as f64 * 1e-6 * q(kind);
-                let name = format!("{kind:?} {w} x {d}, {o} out");
+                let want = area * 1e-6 * weights().roof(kind).kpa();
+                let name = format!("{kind:?} {w} x {d}, {o} out, a band of {band:?}");
                 near(sum, want, want * 0.001, &name);
                 assert!(all.iter().all(|x| x.1 > 0.0), "{name}: {all:?}");
                 let mid = |k: fn(&(f64, f64)) -> f64| {

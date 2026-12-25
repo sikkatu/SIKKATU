@@ -63,6 +63,13 @@
   "notes": "You also said: {list}.",
   "roof": "Roof: {roof}.",
   "roof_slope": "{roof}, a slope of {deg}°",
+  "roof_edge": ", {deg}° along the edges",
+  "roof_edge_gentle": ", gentler along the edges",
+  "roof_edge_width": " in a band of {m} m",
+  "roof_overhang": ", eaves {m} m beyond the wall",
+  "roof_eaves": {"short": ", short eaves", "long": ", long eaves"},
+  "roof_top": ", its top no higher than {m} m above the floor of the first storey",
+  "roof_none": "Roof not named, {roof} by default.",
   "roofs": {
     "gable": "gable",
     "hip": "hip",

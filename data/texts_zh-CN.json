@@ -36,6 +36,8 @@
     "storey_height": "层高 {have} 毫米",
     "roof": "平面的屋顶不同：{have}",
     "roof_later": "程序目前只能在矩形房屋上生成坡屋顶，此处为平屋顶",
+    "roof_eaves": "屋檐伸出墙外 {m} 米",
+    "roof_top": "最高处高出一层地面 {m} 米",
     "footprint": "房屋占地大于给定值",
     "refused": "平面中有这类房间",
     "unchecked": "程序未检查：{what}。",
@@ -197,6 +199,28 @@
           {
             "label": "西",
             "value": "W"
+          }
+        ],
+        "default": 2
+      },
+      "roof": {
+        "text": "您想要什么样的屋顶？也可以说明坡度、屋檐一带的另一坡度、屋檐长度和高度。",
+        "options": [
+          {
+            "label": "双坡",
+            "value": "gable"
+          },
+          {
+            "label": "四坡",
+            "value": "hip"
+          },
+          {
+            "label": "单坡",
+            "value": "shed"
+          },
+          {
+            "label": "平屋顶",
+            "value": "flat"
           }
         ],
         "default": 2

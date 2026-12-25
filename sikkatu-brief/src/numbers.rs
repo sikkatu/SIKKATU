@@ -181,6 +181,13 @@ pub fn number_problems(answer: &Value, asked: &str) -> Vec<Problem> {
             }
         }
     }
+    for (i, it) in items("roof") {
+        let more = it["value"]["more"].as_array();
+        for (k, m) in more.into_iter().flatten().enumerate() {
+            let at = format!("/roof/{i}/value/more/{k}/n");
+            check(at, m["n"].as_f64(), &quote_of(&it));
+        }
+    }
     for (i, it) in items("rooms") {
         let q = quote_of(&it);
         check(format!("/rooms/{i}/area_m2"), it["area_m2"].as_f64(), &q);

@@ -79,7 +79,10 @@ fn reading_without_a_model_then_summary_and_confirmation() {
     assert!(r.ok, "{}", r.to_json());
     let v = r.result.clone().unwrap();
     assert_eq!(v["read_by"], "fallback");
-    assert_eq!(v["questions"], json!([]));
+    // Nothing the design cannot do without is missing; what is left is the roof he would like.
+    let asked = v["questions"].as_array().unwrap();
+    assert_eq!(asked.len(), 1);
+    assert_eq!(asked[0]["field"], "roof");
     let blob = v["text_blob"].as_str().unwrap();
     assert_eq!(
         fs::read_to_string(p.join("inputs/blobs").join(blob)).unwrap(),

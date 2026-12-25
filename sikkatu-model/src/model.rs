@@ -18,7 +18,7 @@ use crate::ids::*;
 use crate::units::{Deg, Mm, Real, Xy, Xyz};
 
 /// The version of the schema this crate reads and writes.
-pub const SCHEMA_VERSION: &str = "1.12.0";
+pub const SCHEMA_VERSION: &str = "1.13.0";
 
 /// The norm package of a new project.
 pub const DEFAULT_NORM_PACKAGE: &str = "sp-ru";
@@ -666,6 +666,52 @@ pub struct RoofWish {
     pub kind: RoofWishKind,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub slope_deg: Option<Deg>,
+    /// Another slope along the edges of the house, the gentler one as a rule (schema 1.13).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub edge: Option<EdgeWish>,
+    /// How far the roof goes beyond the outside walls, from their faces (schema 1.13).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub overhang_mm: Option<Mm>,
+    /// The same where the user names no number (schema 1.13).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub eaves: Option<EavesWish>,
+    /// The most the top of the roof may be above the floor of the first storey (schema 1.13).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub top_mm: Option<Mm>,
+}
+
+impl RoofWish {
+    /// The wish for a roof of this kind and nothing more.
+    pub fn of(kind: RoofWishKind) -> RoofWish {
+        RoofWish {
+            kind,
+            slope_deg: None,
+            edge: None,
+            overhang_mm: None,
+            eaves: None,
+            top_mm: None,
+        }
+    }
+}
+
+/// The slope along the edges of the house that is not the one of the middle (schema 1.13):
+/// without numbers the program takes its own.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct EdgeWish {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slope_deg: Option<Deg>,
+    /// How wide the band of that slope is, seen from above, from the edge of the roof.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub width_mm: Option<Mm>,
+}
+
+/// Eaves shorter or longer than the usual ones (schema 1.13).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum EavesWish {
+    Short,
+    Long,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -934,6 +980,10 @@ pub struct Arch {
     /// `content_hash` of the whole brief before PR 3.15).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub derived_from: Option<Sha256Hex>,
+    /// `rooms_inputs_hash` of the same: what the rooms were built from, without the roof
+    /// (schema 1.13).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rooms_from: Option<Sha256Hex>,
     pub spaces: Vec<Space>,
     pub walls: Vec<Wall>,
     pub openings: Vec<Opening>,
@@ -1237,13 +1287,17 @@ pub struct Rect {
 /// A roof: shape and load only; the planes of its slopes with their corners (the
 /// underside), and the thickness of the roof above them (schema 1.3; without it 250 mm,
 /// a pitched roof on rafters). `overhang_mm` is how far the eaves reach beyond the axes of
-/// the outside walls; beyond a gable the planes may reach less far.
+/// the outside walls; beyond a gable the planes may reach less far. `slope_deg` is the slope
+/// of the middle, down to the eaves unless `edge` says otherwise.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Roof {
     pub id: RofId,
     pub kind: RoofKind,
     pub slope_deg: Deg,
+    /// The other slope along its eaves (schema 1.13).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub edge: Option<RoofEdge>,
     pub overhang_mm: Mm,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub thickness_mm: Option<Mm>,
@@ -1252,12 +1306,28 @@ pub struct Roof {
     pub origin: Option<Origin>,
 }
 
+/// The slope along the eaves of a roof whose slopes change on their way down (schema 1.13):
+/// every slope has a lower plane of this one, up to a line `depth_mm` inside the axis of the
+/// outside wall under it, and from there on the one of the roof.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RoofEdge {
+    pub slope_deg: Deg,
+    pub depth_mm: Mm,
+}
+
 /// The thickness of a roof without one of its own.
 pub const ROOF_THICKNESS_MM: i64 = 250;
 
 impl Roof {
     pub fn thickness_or_default(&self) -> Mm {
         self.thickness_mm.unwrap_or(Mm(ROOF_THICKNESS_MM))
+    }
+
+    /// The gentler of its two slopes, or the only one: what lies on it has to hold there.
+    pub fn gentlest(&self) -> Deg {
+        let edge = self.edge.map_or(self.slope_deg, |e| e.slope_deg);
+        Deg(edge.0.min(self.slope_deg.0))
     }
 }
 

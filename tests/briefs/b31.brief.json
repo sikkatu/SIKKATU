@@ -248,6 +248,29 @@
           }
         ],
         "text": "¿Qué tan grande es la casa, todos los niveles juntos?"
+      },
+      {
+        "default": 2,
+        "field": "roof",
+        "options": [
+          {
+            "label": "a dos aguas",
+            "value": "gable"
+          },
+          {
+            "label": "a cuatro aguas",
+            "value": "hip"
+          },
+          {
+            "label": "a un agua",
+            "value": "shed"
+          },
+          {
+            "label": "plano",
+            "value": "flat"
+          }
+        ],
+        "text": "¿Qué techo quieres? También puedes decir la pendiente, otra pendiente en las orillas, el largo del alero y la altura."
       }
     ]
   },
@@ -293,6 +316,29 @@
             }
           ],
           "text": "¿Qué tan grande es la casa, todos los niveles juntos?"
+        },
+        {
+          "default": 2,
+          "field": "roof",
+          "options": [
+            {
+              "label": "a dos aguas",
+              "value": "gable"
+            },
+            {
+              "label": "a cuatro aguas",
+              "value": "hip"
+            },
+            {
+              "label": "a un agua",
+              "value": "shed"
+            },
+            {
+              "label": "plano",
+              "value": "flat"
+            }
+          ],
+          "text": "¿Qué techo quieres? También puedes decir la pendiente, otra pendiente en las orillas, el largo del alero y la altura."
         }
       ],
       "read_by": "model",
@@ -399,6 +445,6 @@
       }
     ],
     "summary_hash": "3e9c020767de31ef850364e4719560eef945ba86ba523b4458ec5b81f65b1422",
-    "text": "Resumen del programa\nNiveles: 2.\nNo se indicó la superficie de la casa.\nTerreno: 10 × 20 m, restricciones de 2 m desde los linderos.\nEntrada: por el sur.\nCuartos (8): Recámara principal: 14 m², Recámara 1: 14 m², Recámara 2: 14 m², Baño 1: 4.5 m², Baño 2: 4.5 m², Sala: 22 m², Comedor: 12 m², Cocina: 12 m².\nPresupuesto: 2,000,000 MXN.\nTambién dijiste: primer piso: planta baja o planta alta?.\nFalta: superficie de la casa o el desplante máximo.\nSupuestos:\n— La restricción de la casa desde los linderos del terreno es de 2000 mm: no la indicaste, es el valor por omisión."
+    "text": "Resumen del programa\nNiveles: 2.\nNo se indicó la superficie de la casa.\nTerreno: 10 × 20 m, restricciones de 2 m desde los linderos.\nEntrada: por el sur.\nCuartos (8): Recámara principal: 14 m², Recámara 1: 14 m², Recámara 2: 14 m², Baño 1: 4.5 m², Baño 2: 4.5 m², Sala: 22 m², Comedor: 12 m², Cocina: 12 m².\nTecho sin definir; por omisión, a un agua.\nPresupuesto: 2,000,000 MXN.\nTambién dijiste: primer piso: planta baja o planta alta?.\nFalta: superficie de la casa o el desplante máximo.\nSupuestos:\n— La restricción de la casa desde los linderos del terreno es de 2000 mm: no la indicaste, es el valor por omisión."
   }
 }

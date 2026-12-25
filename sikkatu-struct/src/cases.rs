@@ -52,7 +52,7 @@ use sikkatu_norms::{CaseSpec, NormPackage, Source};
 
 use crate::down::way_down;
 use crate::frame::{
-    chords, clip, kn_mm3, level, net, rect, ring_poly, xy, Frame, Plate, PlateKind,
+    chords, clip, kn_mm3, level, net, rect, ring_poly, xy, Frame, Plate, PlateKind, Post,
 };
 use crate::map::Seg;
 use crate::place::{snow_of, SnowHere};
@@ -1257,7 +1257,8 @@ enum Rest {
 
 impl Builder<'_> {
     /// The rafters along the hips and valleys of the roof of these planes, with what holds
-    /// them. One that nothing holds is left out: the rafters beside it do without.
+    /// them; where the slopes change on their way up, a hip goes on in the same line from
+    /// above. One that nothing holds is left out: the rafters beside it do without.
     fn slants(&self, r: &Roof, slopes: &[&Slope]) -> Vec<Slant> {
         let edges = sikkatu_model::roof::edges(&sikkatu_model::roof::slopes_of(r));
         let slanted = |k| matches!(k, EdgeKind::Hip | EdgeKind::Valley);
@@ -1271,8 +1272,34 @@ impl Builder<'_> {
                 Slant { a, b, long, on }
             })
             .collect();
-        // The top of each, where no beam is right under it.
         let near = |p: [f64; 2], q: [f64; 2]| (0..2).all(|k| (p[k] - q[k]).abs() <= SLANT_TOL_MM);
+        let way = |s: &Slant| [0, 1].map(|k| (s.b[k] - s.a[k]) / s.long);
+        // The two parts of one that bends where the slopes do.
+        let on_up = |all: &[Slant]| {
+            let parts = (0..all.len()).flat_map(|i| (0..all.len()).map(move |j| (i, j)));
+            parts.into_iter().find(|(i, j)| {
+                let (low, high) = (&all[*i], &all[*j]);
+                let (u, v) = (way(low), way(high));
+                near(low.b, high.a) && (u[0] - v[0]).abs() + (u[1] - v[1]).abs() < 0.01
+            })
+        };
+        while let Some((i, j)) = on_up(&out) {
+            let (b, more, on) = (out[j].b, out[j].long, std::mem::take(&mut out[j].on));
+            let low = &mut out[i];
+            for (t, held) in on {
+                // The beam under the bend itself is found from both sides.
+                let twice = low
+                    .on
+                    .last()
+                    .is_some_and(|l| t + low.long - l.0 <= SLANT_TOL_MM);
+                if !twice {
+                    low.on.push((t + low.long, held));
+                }
+            }
+            (low.b, low.long) = (b, low.long + more);
+            out.remove(j);
+        }
+        // The top of each, where no beam is right under it.
         let tops: Vec<Vec<(f64, Vec<Held>)>> = out
             .iter()
             .map(|s| {
@@ -1280,7 +1307,6 @@ impl Builder<'_> {
                     return Vec::new();
                 }
                 // The one it leans on goes down beyond the top in the same line.
-                let way = |s: &Slant| [0, 1].map(|k| (s.b[k] - s.a[k]) / s.long);
                 let u = way(s);
                 let other = out.iter().find(|o| {
                     let v = way(o);
@@ -1324,7 +1350,7 @@ impl Builder<'_> {
             let under = b.top as f64 <= q[2] + ROOF_TOL_MM;
             let over = self.storey_under(q).is_some_and(|z| b.top >= z);
             if here && under && over {
-                found.push((k * long, i, b.seg.at(along.clamp(b.seg.lo, b.seg.hi))));
+                found.push((k * long, i, self.on_beam(i, along)));
             }
         }
         found.sort_by(|x, y| x.0.total_cmp(&y.0).then(x.1.cmp(&y.1)));
@@ -1341,6 +1367,19 @@ impl Builder<'_> {
             }
         }
         out
+    }
+
+    /// The place on the beam `i` a hip rafter rests on at `along` it: over the head of a
+    /// column its load goes straight into that, not through the end of the beam.
+    fn on_beam(&self, i: usize, along: i64) -> (i64, i64) {
+        let b = &self.f.bars[i];
+        let q = b.seg.at(along.clamp(b.seg.lo, b.seg.hi));
+        let over = |c: &&Post| {
+            let near =
+                2 * (q.0 - c.at.0).abs() <= c.sides.0 && 2 * (q.1 - c.at.1).abs() <= c.sides.1;
+            near && c.top >= b.top && b.seg.hit(c.at).is_some()
+        };
+        self.f.posts.iter().find(over).map_or(q, |c| c.at)
     }
 
     /// The top of the highest storey that has a room at `q` and stays under the roof there.
@@ -1383,8 +1422,7 @@ impl Builder<'_> {
                     continue;
                 }
                 let part = |(k, (_, i)): (f64, &(f64, usize))| {
-                    let b = &self.f.bars[*i].seg;
-                    let at = b.at((s.round() as i64).clamp(b.lo, b.hi));
+                    let at = self.on_beam(*i, s.round() as i64);
                     (k != 0.0).then_some((*i, at, k))
                 };
                 let shares = lever(t, &ps).into_iter().zip(&held);
@@ -1489,6 +1527,11 @@ impl Builder<'_> {
             if b.seg.along_x != x.along_x {
                 cuts.extend([b.seg.lo, b.seg.hi]);
             }
+        }
+        // The planes above and beyond, that its rafters go on in, turn at corners of their
+        // own.
+        for o in &roof.0 {
+            cuts.extend(o.contour.points().iter().map(across));
         }
         // The storey under the roof may change along it.
         for s in &self.f.p.arch.spaces {

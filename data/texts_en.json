@@ -36,6 +36,8 @@
     "storey_height": "a storey of {have} mm",
     "roof": "the plan has another roof: {have}",
     "roof_later": "the program builds gable and hip roofs only over a rectangular house so far, here the roof is flat",
+    "roof_eaves": "eaves {m} m beyond the wall",
+    "roof_top": "the top {m} m above the floor of the first storey",
     "footprint": "the footprint of the house is larger than named",
     "refused": "the plan has a room of this kind",
     "unchecked": "Not checked by the program: {what}.",
@@ -197,6 +199,28 @@
           {
             "label": "west",
             "value": "W"
+          }
+        ],
+        "default": 2
+      },
+      "roof": {
+        "text": "What roof would you like? You may also name its slope, another slope along the edges, the length of the eaves and the height.",
+        "options": [
+          {
+            "label": "gable",
+            "value": "gable"
+          },
+          {
+            "label": "hip with four slopes",
+            "value": "hip"
+          },
+          {
+            "label": "shed",
+            "value": "shed"
+          },
+          {
+            "label": "flat",
+            "value": "flat"
           }
         ],
         "default": 2

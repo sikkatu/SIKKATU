@@ -63,6 +63,13 @@
   "notes": "您还提到：{list}。",
   "roof": "屋顶：{roof}。",
   "roof_slope": "{roof}，坡度 {deg}°",
+  "roof_edge": "，屋檐一带 {deg}°",
+  "roof_edge_gentle": "，屋檐一带较缓",
+  "roof_edge_width": "，宽 {m} 米",
+  "roof_overhang": "，屋檐伸出墙外 {m} 米",
+  "roof_eaves": {"short": "，屋檐较短", "long": "，屋檐较长"},
+  "roof_top": "，最高处不高出一层地面 {m} 米",
+  "roof_none": "未说明屋顶，默认为{roof}。",
   "roofs": {
     "gable": "双坡",
     "hip": "四坡",

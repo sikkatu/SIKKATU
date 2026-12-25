@@ -84,7 +84,8 @@ pub struct FootprintSaid {
     pub shape: Option<FootprintShape>,
 }
 
-/// The roof the user wants.
+/// The roof the user wants: its kind, `any` where the words say none, its slope (of a roof
+/// with two, that of the middle) and what more they say of it.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct RoofSaid {
@@ -92,6 +93,79 @@ pub struct RoofSaid {
     pub kind: RoofWishKind,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub slope_deg: Option<f64>,
+    /// A list, not fields of their own: a forced schema may have only so many that can be
+    /// left out.
+    #[serde(default)]
+    pub more: Vec<RoofMore>,
+}
+
+impl RoofSaid {
+    pub fn of(kind: RoofWishKind) -> RoofSaid {
+        RoofSaid {
+            kind,
+            slope_deg: None,
+            more: Vec::new(),
+        }
+    }
+
+    /// The same with one thing more.
+    pub fn and(mut self, what: RoofPart, n: Option<f64>) -> RoofSaid {
+        self.more.push(RoofMore { what, n });
+        self
+    }
+}
+
+/// One more thing said of a roof, with its number where it has one.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RoofMore {
+    pub what: RoofPart,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub n: Option<f64>,
+}
+
+/// What can be said of a roof besides its kind and its slope.
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum RoofPart {
+    /// The slope along the edges of the house is gentler than in the middle.
+    GentleEdges,
+    /// The same slope everywhere, again.
+    OneSlope,
+    /// That slope along the edges, degrees.
+    EdgeSlopeDeg,
+    /// How wide the band of it is, metres from the edge of the roof.
+    EdgeM,
+    /// How far the roof goes beyond the walls, metres; or only shorter or longer than usual.
+    OverhangM,
+    ShortEaves,
+    LongEaves,
+    /// The highest the top of the roof may be, metres above the floor of the first storey.
+    TopM,
+}
+
+impl RoofPart {
+    /// Whether it is said with a number.
+    pub fn counted(self) -> bool {
+        use RoofPart::*;
+        matches!(self, EdgeSlopeDeg | EdgeM | OverhangM | TopM)
+    }
+
+    /// Its name in the answer of the model.
+    pub fn key(self) -> &'static str {
+        match self {
+            RoofPart::GentleEdges => "gentle_edges",
+            RoofPart::OneSlope => "one_slope",
+            RoofPart::EdgeSlopeDeg => "edge_slope_deg",
+            RoofPart::EdgeM => "edge_m",
+            RoofPart::OverhangM => "overhang_m",
+            RoofPart::ShortEaves => "short_eaves",
+            RoofPart::LongEaves => "long_eaves",
+            RoofPart::TopM => "top_m",
+        }
+    }
 }
 
 /// The money the user names for the house.

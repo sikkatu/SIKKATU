@@ -557,6 +557,8 @@ fn brief_lang(model: &mut Project, args: &Value, _: &OpCtx) -> Result<Value, Cal
     let current = confirmed.as_ref() == Some(&summary_hash(model));
     let plan_before = sikkatu_model::plan_inputs_hash(model).ok();
     let plan_current = plan_before.is_some() && model.arch.derived_from == plan_before;
+    let rooms_before = sikkatu_model::rooms_inputs_hash(model).ok();
+    let rooms_current = rooms_before.is_some() && model.arch.rooms_from == rooms_before;
     crate::lang::set(a.lang);
     let assumptions = speak(model, a.lang);
     if current {
@@ -567,6 +569,9 @@ fn brief_lang(model: &mut Project, args: &Value, _: &OpCtx) -> Result<Value, Cal
     }
     if plan_current {
         model.arch.derived_from = sikkatu_model::plan_inputs_hash(model).ok();
+    }
+    if rooms_current {
+        model.arch.rooms_from = sikkatu_model::rooms_inputs_hash(model).ok();
     }
     Ok(json!({
         "lang": a.lang,

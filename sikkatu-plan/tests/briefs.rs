@@ -2,10 +2,11 @@
 //! The generator on the briefs of `tests/briefs/` (their `site` and `brief` as reading
 //! gave them) and on briefs no plan can serve.
 //!
-//! - b01-b03, b09-b11 give variants; each one passes the check `plan` without an error,
+//! - b01-b03, b09-b12 give variants; each one passes the check `plan` without an error,
 //!   every room of the program is on its storey, the stair stands in one place, and the
 //!   roof is the one the brief asks for, with the slope it names: a gable in b01 and b09, a
-//!   hip of 30 degrees in b11 (PR 5.7).
+//!   hip of 30 degrees in b11, in b12 one of 35 and along its edges of 20 degrees that goes
+//!   0.4 m beyond the walls and is no higher than 7 m (PR 5.7).
 //! - The same seed gives the same bytes; the bytes of b01 with seed 1 are the ones of
 //!   x86_64, and the tablet (aarch64) gives them too.
 //! - b07 and three briefs made here give `plan-no-candidate` and no geometry: rooms too
@@ -141,7 +142,7 @@ fn no_candidate(p: &Project) -> sikkatu_plan::NoCandidate {
 
 #[test]
 fn feasible_briefs_give_variants_the_check_passes() {
-    for name in ["b01", "b02", "b03", "b09", "b10", "b11"] {
+    for name in ["b01", "b02", "b03", "b09", "b10", "b11", "b12"] {
         let p = project(name);
         // The variants are in the language of the brief (PR 3.16).
         let _lang = sikkatu_model::lang::Scope::enter(sikkatu_model::lang::of_project(&p));
@@ -237,6 +238,16 @@ fn feasible_briefs_give_variants_the_check_passes() {
             if let Some(deg) = wish.and_then(|w| w.slope_deg) {
                 assert_eq!(roof.slope_deg, deg, "{name} {}", c.id);
             }
+            let edge = wish.and_then(|w| w.edge.as_ref()).and_then(|e| e.slope_deg);
+            assert_eq!(roof.edge.map(|e| e.slope_deg), edge, "{name} {}", c.id);
+            if let Some(o) = wish.and_then(|w| w.overhang_mm) {
+                let face = sikkatu_model::program::plan_rules().wall_external_mm / 2;
+                assert_eq!(roof.overhang_mm.0 - face, o.0, "{name} {}", c.id);
+            }
+            if let Some(most) = wish.and_then(|w| w.top_mm) {
+                let top = sikkatu_verify::plan::roof_top(&q, roof);
+                assert!(top <= most.0 as f64, "{name} {}: {top}", c.id);
+            }
             let texts = &sikkatu_verify::plan::plan_texts().roof;
             let told = |t: &str| c.explain.contains(t.split('{').next().unwrap());
             let pitched = matches!(roof.kind, RoofKind::Gable | RoofKind::Hip);
@@ -262,7 +273,7 @@ fn the_same_seed_gives_the_same_bytes() {
     // its data changes them: the new value goes here in the same PR.
     assert_eq!(
         sha256_hex(a.as_bytes()).as_str(),
-        "b63e23dffa1098a83f04a133ec47e0c0fb68f37f22ae0c35d0e5c062ffa604ba",
+        "d15d81d8f5d0ab529da996380f03285e84f5e11ce7d52fd9b5bb411af4d4967c",
         "the variants of b01 with seed 1 changed"
     );
     let other = Options {

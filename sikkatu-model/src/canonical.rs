@@ -22,7 +22,13 @@ use crate::issue::{Code, Issue};
 use crate::model::Project;
 
 /// Fields left out of the content projection.
-pub const PROVENANCE_FIELDS: [&str; 4] = ["origin", "derived_from", "built_from", "locked"];
+pub const PROVENANCE_FIELDS: [&str; 5] = [
+    "origin",
+    "derived_from",
+    "rooms_from",
+    "built_from",
+    "locked",
+];
 
 /// Strings that stand for a number that is not finite where a number belongs.
 pub const NON_FINITE_MARKERS: [&str; 6] = ["NaN", "Infinity", "-Infinity", "inf", "-inf", "nan"];
@@ -210,6 +216,22 @@ pub fn content_hash<T: Serialize + ?Sized>(block: &T) -> Result<Sha256Hex, serde
 /// words: a note, a feature, the budget, an answer to another question or the user
 /// saying the same again leaves a plan current.
 pub fn plan_inputs_hash(p: &crate::Project) -> Result<Sha256Hex, serde_json::Error> {
+    Ok(sha256_hex(to_canonical(&plan_inputs(p))?.as_bytes()))
+}
+
+/// The hash of what the rooms of a plan are made from (schema 1.13): that of
+/// [`plan_inputs_hash`] without the roof. While it holds, another wish for the roof needs no
+/// other plan, only another roof over this one.
+pub fn rooms_inputs_hash(p: &crate::Project) -> Result<Sha256Hex, serde_json::Error> {
+    let mut v = plan_inputs(p);
+    if let Value::Object(map) = &mut v {
+        map.remove("roof");
+    }
+    Ok(sha256_hex(to_canonical(&v)?.as_bytes()))
+}
+
+/// What a plan is made from: of each fact its value and the kind of its source.
+fn plan_inputs(p: &crate::Project) -> Value {
     let b = &p.brief;
     let s = &p.site;
     let mut v = serde_json::json!({
@@ -241,7 +263,7 @@ pub fn plan_inputs_hash(p: &crate::Project) -> Result<Sha256Hex, serde_json::Err
         }
     }
     kinds_only(&mut v);
-    Ok(sha256_hex(to_canonical(&v)?.as_bytes()))
+    v
 }
 
 /// The hash of what the frame and its loads take from the user besides the plan (PR 4.3):

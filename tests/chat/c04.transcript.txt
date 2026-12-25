@@ -7,6 +7,7 @@ Superficie de la casa: unos 100 m².
 Terreno: 15 × 25 m, restricciones de 2 m desde los linderos.
 Entrada: por el oriente.
 Cuartos (5): Recámara 1: 14 m², Recámara 2: 14 m², Sala: 22 m², Cocina: 12 m², Baño: 4.5 m².
+Techo sin definir; por omisión, a un agua.
 Supuestos:
 — La restricción de la casa desde los linderos del terreno es de 2000 mm: no la indicaste, es el valor por omisión.
 — Baños: 1, uno por cada 2 recámaras, mientras no los indiques.
@@ -22,6 +23,7 @@ Area of the house: about 100 m².
 Plot: 15 × 25 m, setbacks from the boundaries 2 m.
 Entrance: from the east.
 Rooms (5): Bedroom 1: 14 m², Bedroom 2: 14 m², Living room: 22 m², Kitchen: 12 m², Bathroom: 4.5 m².
+Roof not named, shed by default.
 Assumptions:
 — The setback of the house from the boundaries of the plot is 2000 mm: you did not name it, this is the default.
 — Bathrooms: 1, one for every 2 bedrooms, until you name them.

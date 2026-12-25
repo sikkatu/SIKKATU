@@ -30,13 +30,14 @@ use std::num::NonZeroU64;
 use serde::Serialize;
 use serde_json::{json, Value};
 use sikkatu_model::{
-    Adjacency, AdjacencyRule, AnyLevel, AreaRange, AsId, Assumption, Budget, Deg, Fact, Footprint,
-    FootprintShape, Glazing, Impact, Mm, ProgramLevel, ProgramRoom, Project, Real, RoofWish,
-    RoomKind, SchemaVersion, Source, SpcId, Xy, SCHEMA_VERSION,
+    Adjacency, AdjacencyRule, AnyLevel, AreaRange, AsId, Assumption, Budget, Deg, EavesWish,
+    EdgeWish, Fact, Footprint, FootprintShape, Glazing, Impact, Mm, ProgramLevel, ProgramRoom,
+    Project, Real, RoofWish, RoofWishKind, RoomKind, SchemaVersion, Source, SpcId, Xy,
+    SCHEMA_VERSION,
 };
 
 use crate::data::{defaults, fold, kind, kind_key};
-use crate::facts::{AreaBound, BriefFacts, RoomSaid, Said};
+use crate::facts::{AreaBound, BriefFacts, RoofPart, RoofSaid, RoomSaid, Said};
 
 /// The language names are given in: the language of the brief (PR 3.17).
 pub use sikkatu_model::Lang;
@@ -86,6 +87,94 @@ fn one<T: Clone + PartialEq + Serialize>(
         });
     }
     Ok(Some(first.clone()))
+}
+
+/// The wish for a roof after the statements of one reply about it (PR 5.7): each may say a
+/// part ("a hip roof", "short eaves"), two that differ in the same part are a conflict, and
+/// what none of them says stays as it `was`.
+fn roof_wish(
+    said: &[Said<RoofSaid>],
+    was: Option<&Fact<RoofWish>>,
+    op: u64,
+) -> Result<Option<Fact<RoofWish>>, Conflict> {
+    use RoofPart::*;
+    if said.is_empty() {
+        return Ok(None);
+    }
+    let mut kind = RoofWishKind::Any;
+    let mut slope = None;
+    let mut parts: BTreeMap<RoofPart, Option<f64>> = BTreeMap::new();
+    let mut agree = true;
+    for s in said {
+        let v = &s.value;
+        if v.kind != RoofWishKind::Any {
+            agree &= kind == RoofWishKind::Any || kind == v.kind;
+            kind = v.kind;
+        }
+        if let Some(d) = v.slope_deg {
+            agree &= slope.is_none_or(|x| x == d);
+            slope = Some(d);
+        }
+        // A part that has a number and is said without one says nothing.
+        for m in v.more.iter().filter(|m| m.n.is_some() || !m.what.counted()) {
+            let n = m.n.filter(|_| m.what.counted());
+            agree &= parts.insert(m.what, n).is_none_or(|x| x == n);
+        }
+    }
+    let edges = [GentleEdges, EdgeSlopeDeg, EdgeM];
+    let edges = edges.iter().any(|p| parts.contains_key(p));
+    agree &= !(edges && parts.contains_key(&OneSlope));
+    agree &= !(parts.contains_key(&ShortEaves) && parts.contains_key(&LongEaves));
+    if !agree {
+        one("roof", said)?;
+    }
+    let n = |p: RoofPart| parts.get(&p).copied().flatten();
+    // "Any roof" and nothing more takes back what was said of it.
+    let part = kind != RoofWishKind::Any || slope.is_some() || !parts.is_empty();
+    let old = was.filter(|_| part);
+    let mut w = old.map_or(RoofWish::of(RoofWishKind::Any), |f| f.value.clone());
+    if kind != RoofWishKind::Any {
+        w.kind = kind;
+    }
+    if let Some(d) = slope {
+        w.slope_deg = Some(Deg(d));
+    }
+    if parts.contains_key(&OneSlope) {
+        w.edge = None;
+    } else if edges {
+        let e = w.edge.get_or_insert_with(EdgeWish::default);
+        e.slope_deg = n(EdgeSlopeDeg).map(Deg).or(e.slope_deg);
+        e.width_mm = n(EdgeM).map(|m| Mm(mm(m))).or(e.width_mm);
+    }
+    // The later of a number and of "shorter" speaks; of both in one reply, the number.
+    let short = [(ShortEaves, EavesWish::Short), (LongEaves, EavesWish::Long)];
+    let word = short.iter().find(|x| parts.contains_key(&x.0));
+    if let Some(m) = n(OverhangM) {
+        (w.overhang_mm, w.eaves) = (Some(Mm(mm(m))), None);
+    } else if let Some((_, e)) = word {
+        (w.overhang_mm, w.eaves) = (None, Some(*e));
+    }
+    if let Some(m) = n(TopM) {
+        w.top_mm = Some(Mm(mm(m)));
+    }
+    if w.kind == RoofWishKind::Flat {
+        w.edge = None;
+        w.slope_deg = slope.map(Deg);
+    }
+    if let Some(f) = old.filter(|f| f.value == w) {
+        return Ok(Some(f.clone()));
+    }
+    // The words of what stays with those of what is new.
+    let mut words: Vec<&str> = Vec::new();
+    if let Some(Source::User { quote, .. }) = old.map(|f| &f.source) {
+        words.push(quote);
+    }
+    for s in said {
+        if !words.contains(&s.source.quote.as_str()) {
+            words.push(&s.source.quote);
+        }
+    }
+    Ok(Some(Fact::new(w, user(op, &words.join("; ")))))
 }
 
 /// Metres to whole millimetres.
@@ -215,7 +304,7 @@ pub fn apply(p: &mut Project, f: &BriefFacts, op: u64, lang: Lang) -> Result<App
     let setback = one("setback_m", &f.setback_m)?;
     let total = one("total_area_m2", &f.total_area_m2)?;
     let footprint = one("footprint", &f.footprint)?;
-    let roof = one("roof", &f.roof)?;
+    let roof = roof_wish(&f.roof, p.brief.roof.as_ref(), op)?;
     let style = one("style", &f.style)?;
     let budget = one("budget", &f.budget)?;
     let storey = one("storey_height_m", &f.storey_height_m)?;
@@ -247,12 +336,8 @@ pub fn apply(p: &mut Project, f: &BriefFacts, op: u64, lang: Lang) -> Result<App
         };
         b.footprint = Some(Fact::new(v, user(op, &s.source.quote)));
     }
-    if let Some(s) = roof {
-        let v = RoofWish {
-            kind: s.value.kind,
-            slope_deg: s.value.slope_deg.map(Deg),
-        };
-        b.roof = Some(Fact::new(v, user(op, &s.source.quote)));
+    if let Some(wish) = roof {
+        b.roof = Some(wish);
     }
     if let Some(s) = style {
         b.style = Some(Fact::new(s.value, user(op, &s.source.quote)));
@@ -1295,7 +1380,7 @@ fn links(p: &mut Project, f: &BriefFacts, op: u64, out: &mut Applied) {
 mod tests {
     use super::*;
     use crate::facts::{Feature, GlazingSaid, LinkSaid, Plot, Quote, RoomSaid};
-    use sikkatu_model::{Facade, Timestamp, Title, Uuid};
+    use sikkatu_model::{Facade, Side, Timestamp, Title, Uuid};
 
     fn project() -> Project {
         Project::new(
@@ -1320,6 +1405,122 @@ mod tests {
             double_height: None,
             source: Quote::new(quote),
         }
+    }
+
+    /// A roof is said in pieces, over several replies (PR 5.7): each changes what it names,
+    /// the rest stays, and the summary says all of it.
+    #[test]
+    fn a_roof_is_put_together_from_what_is_said_of_it() {
+        use RoofPart::*;
+        let mut p = project();
+        let mut op = 0;
+        let mut say = |p: &mut Project, said: &[(RoofSaid, &str)]| {
+            op += 1;
+            let mut f = BriefFacts::default();
+            let of = |(r, q): &(RoofSaid, &str)| Said::new(r.clone(), q);
+            f.roof = said.iter().map(of).collect();
+            apply(p, &f, op, Lang::En).map(|a| a.facts_added)
+        };
+        let any = |what, n| RoofSaid::of(RoofWishKind::Any).and(what, n);
+        let roof = |p: &Project| p.brief.roof.clone().unwrap();
+        let line = |p: &Project| {
+            sikkatu_model::lang::with(Lang::En, || {
+                let lines = crate::summary::state_lines(p);
+                let roof = lines.iter().find(|l| l.starts_with("Roof")).cloned();
+                roof.unwrap()
+            })
+        };
+        assert_eq!(line(&p), "Roof not named, shed by default.");
+        say(&mut p, &[(RoofSaid::of(RoofWishKind::Hip), "a hip roof")]).unwrap();
+        assert_eq!(line(&p), "Roof: hip.");
+        let mut slope = any(EdgeSlopeDeg, Some(20.0));
+        slope.slope_deg = Some(35.0);
+        let eaves = any(OverhangM, Some(0.6));
+        say(
+            &mut p,
+            &[(slope, "35, at the edges 20"), (eaves, "eaves 60 cm")],
+        )
+        .unwrap();
+        let r = roof(&p);
+        assert_eq!(r.value.kind, RoofWishKind::Hip);
+        assert_eq!(r.value.overhang_mm, Some(Mm(600)));
+        assert_eq!(
+            r.source,
+            user(2, "a hip roof; 35, at the edges 20; eaves 60 cm")
+        );
+        assert_eq!(
+            line(&p),
+            "Roof: hip, a slope of 35\u{b0}, 20\u{b0} along the edges, eaves 0.6 m beyond the wall."
+        );
+        // Shorter still, no higher than so much; then the same again changes nothing.
+        let low = [(
+            any(ShortEaves, None).and(TopM, Some(8.0)),
+            "shorter, to 8 m",
+        )];
+        say(&mut p, &low).unwrap();
+        let r = roof(&p);
+        assert_eq!(
+            (r.value.overhang_mm, r.value.eaves),
+            (None, Some(EavesWish::Short))
+        );
+        assert_eq!(r.value.top_mm, Some(Mm(8_000)));
+        assert!(say(&mut p, &low).unwrap().is_empty());
+        assert_eq!(roof(&p), r);
+        // One slope again; a flat roof has none of it; any roof is any.
+        say(&mut p, &[(any(OneSlope, None), "one slope")]).unwrap();
+        assert_eq!(
+            (roof(&p).value.edge, roof(&p).value.slope_deg),
+            (None, Some(Deg(35.0)))
+        );
+        say(&mut p, &[(RoofSaid::of(RoofWishKind::Flat), "flat")]).unwrap();
+        assert_eq!(roof(&p).value.slope_deg, None);
+        say(&mut p, &[(RoofSaid::of(RoofWishKind::Any), "any roof")]).unwrap();
+        assert_eq!(roof(&p).value, RoofWish::of(RoofWishKind::Any));
+        // Two that do not agree are the user's to settle.
+        for (a, b) in [
+            (any(OneSlope, None), any(GentleEdges, None)),
+            (any(ShortEaves, None), any(LongEaves, None)),
+            (any(TopM, Some(8.0)), any(TopM, Some(9.0))),
+            (
+                RoofSaid::of(RoofWishKind::Hip),
+                RoofSaid::of(RoofWishKind::Gable),
+            ),
+        ] {
+            let c = say(&mut p, &[(a, "one"), (b, "another")]).unwrap_err();
+            assert_eq!(c.field, "roof");
+        }
+    }
+
+    /// The program asks for the roof once it knows what it cannot do without, and not when it
+    /// has been told (PR 5.7).
+    #[test]
+    fn the_roof_is_asked_for() {
+        let mut p = project();
+        let asked = |p: &Project| -> Vec<String> {
+            let q = crate::summary::missing(p).questions;
+            q.into_iter().map(|q| q.field).collect()
+        };
+        assert!(!asked(&p).contains(&"roof".to_string()));
+        let mut f = BriefFacts::default();
+        f.levels_count.push(Said::new(1, "one storey"));
+        f.total_area_m2.push(Said::new(100.0, "100 m2"));
+        f.plot.push(Said::new(
+            Plot {
+                width_m: 20.0,
+                depth_m: 30.0,
+            },
+            "20 by 30",
+        ));
+        f.entry_side.push(Said::new(Side::S, "south"));
+        f.rooms.push(group(RoomKind::Bedroom, 2, "two bedrooms"));
+        apply(&mut p, &f, 1, Lang::En).unwrap();
+        assert_eq!(asked(&p).last().unwrap(), "roof");
+        assert!(crate::summary::missing(&p).blocking.is_empty());
+        let mut f = BriefFacts::default();
+        let hip = RoofSaid::of(RoofWishKind::Hip);
+        f.roof.push(Said::new(hip, "a hip roof"));
+        apply(&mut p, &f, 2, Lang::En).unwrap();
+        assert!(!asked(&p).contains(&"roof".to_string()));
     }
 
     #[test]

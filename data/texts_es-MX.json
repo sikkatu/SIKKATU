@@ -36,6 +36,8 @@
     "storey_height": "un nivel de {have} mm",
     "roof": "el plano tiene otro techo: {have}",
     "roof_later": "el programa por ahora hace techos inclinados solo sobre una casa rectangular; aquí el techo es plano",
+    "roof_eaves": "un alero de {m} m desde el muro",
+    "roof_top": "la parte alta a {m} m sobre el piso del primer nivel",
     "footprint": "el desplante de la casa es mayor que el indicado",
     "refused": "el plano tiene un cuarto de este tipo",
     "unchecked": "El programa no lo revisa: {what}.",
@@ -197,6 +199,28 @@
           {
             "label": "poniente",
             "value": "W"
+          }
+        ],
+        "default": 2
+      },
+      "roof": {
+        "text": "¿Qué techo quieres? También puedes decir la pendiente, otra pendiente en las orillas, el largo del alero y la altura.",
+        "options": [
+          {
+            "label": "a dos aguas",
+            "value": "gable"
+          },
+          {
+            "label": "a cuatro aguas",
+            "value": "hip"
+          },
+          {
+            "label": "a un agua",
+            "value": "shed"
+          },
+          {
+            "label": "plano",
+            "value": "flat"
           }
         ],
         "default": 2

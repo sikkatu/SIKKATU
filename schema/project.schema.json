@@ -1,7 +1,7 @@
 {
   "$id": "https://github.com/sikkatu/SIKKATU/schema/project.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Sikkatu project.json, schema 1.12.0",
+  "title": "Sikkatu project.json, schema 1.13.0",
   "description": "The whole model, one `project.json`.",
   "type": "object",
   "properties": {
@@ -124,6 +124,17 @@
           "items": {
             "$ref": "#/$defs/Roof"
           }
+        },
+        "rooms_from": {
+          "description": "`rooms_inputs_hash` of the same: what the rooms were built from, without the roof\n(schema 1.13).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sha256Hex"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "spaces": {
           "type": "array",
@@ -786,6 +797,42 @@
           "anyOf": [
             {
               "$ref": "#/$defs/Masonry"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "EavesWish": {
+      "description": "Eaves shorter or longer than the usual ones (schema 1.13).",
+      "type": "string",
+      "enum": [
+        "short",
+        "long"
+      ]
+    },
+    "EdgeWish": {
+      "description": "The slope along the edges of the house that is not the one of the middle (schema 1.13):\nwithout numbers the program takes its own.",
+      "type": "object",
+      "properties": {
+        "slope_deg": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Deg"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "width_mm": {
+          "description": "How wide the band of that slope is, seen from above, from the edge of the roof.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Mm"
             },
             {
               "type": "null"
@@ -3053,9 +3100,20 @@
       "pattern": "^rof-[1-9][0-9]*$"
     },
     "Roof": {
-      "description": "A roof: shape and load only; the planes of its slopes with their corners (the\nunderside), and the thickness of the roof above them (schema 1.3; without it 250 mm,\na pitched roof on rafters). `overhang_mm` is how far the eaves reach beyond the axes of\nthe outside walls; beyond a gable the planes may reach less far.",
+      "description": "A roof: shape and load only; the planes of its slopes with their corners (the\nunderside), and the thickness of the roof above them (schema 1.3; without it 250 mm,\na pitched roof on rafters). `overhang_mm` is how far the eaves reach beyond the axes of\nthe outside walls; beyond a gable the planes may reach less far. `slope_deg` is the slope\nof the middle, down to the eaves unless `edge` says otherwise.",
       "type": "object",
       "properties": {
+        "edge": {
+          "description": "The other slope along its eaves (schema 1.13).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RoofEdge"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "id": {
           "$ref": "#/$defs/RofId"
         },
@@ -3104,6 +3162,23 @@
         "planes"
       ]
     },
+    "RoofEdge": {
+      "description": "The slope along the eaves of a roof whose slopes change on their way down (schema 1.13):\nevery slope has a lower plane of this one, up to a line `depth_mm` inside the axis of the\noutside wall under it, and from there on the one of the roof.",
+      "type": "object",
+      "properties": {
+        "depth_mm": {
+          "$ref": "#/$defs/Mm"
+        },
+        "slope_deg": {
+          "$ref": "#/$defs/Deg"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "slope_deg",
+        "depth_mm"
+      ]
+    },
     "RoofKind": {
       "type": "string",
       "enum": [
@@ -3131,10 +3206,54 @@
     "RoofWish": {
       "type": "object",
       "properties": {
+        "eaves": {
+          "description": "The same where the user names no number (schema 1.13).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EavesWish"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "edge": {
+          "description": "Another slope along the edges of the house, the gentler one as a rule (schema 1.13).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EdgeWish"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "overhang_mm": {
+          "description": "How far the roof goes beyond the outside walls, from their faces (schema 1.13).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Mm"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "slope_deg": {
           "anyOf": [
             {
               "$ref": "#/$defs/Deg"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "top_mm": {
+          "description": "The most the top of the roof may be above the floor of the first storey (schema 1.13).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Mm"
             },
             {
               "type": "null"

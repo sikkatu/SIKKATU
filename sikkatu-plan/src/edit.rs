@@ -750,33 +750,58 @@ fn redraw(
     }
     // The roof over the highest storey again, and the outside walls it raises.
     let mut done = Done::default();
-    let top = levels_in_order(p)
-        .last()
-        .map(|l| (l.id.clone(), l.height_mm));
-    if let (Some((top, height)), Some(old)) = (top, p.arch.roofs.first().cloned()) {
-        if levels.contains(&top) {
-            if let Some(built) = crate::roof::refit(p, &old) {
-                for w in p
-                    .arch
-                    .walls
-                    .iter_mut()
-                    .filter(|w| w.level == top && w.external)
-                {
-                    w.height_mm = height;
-                    w.height_b_mm = None;
-                    w.bends.clear();
-                }
-                built.raise(&mut p.arch.walls);
-                done.roof_flat = old.kind != RoofKind::Flat && built.roof.kind == RoofKind::Flat;
-                p.arch.roofs[0] = built.roof;
-            }
-        }
+    let top = levels_in_order(p).last().map(|l| l.id.clone());
+    if top.is_some_and(|t| levels.contains(&t)) {
+        done = roof_over(p).0;
     }
     p.normalize();
     for level in levels {
         refresh(p, level);
     }
     Ok(done)
+}
+
+/// The roof of `p` over its highest storey as it is now and by the brief as it stands, and
+/// the outside walls it raises; what is told of it.
+fn roof_over(p: &mut Project) -> (Done, String) {
+    let mut done = Done::default();
+    let top = levels_in_order(p)
+        .last()
+        .map(|l| (l.id.clone(), l.height_mm));
+    let (Some((top, height)), Some(old)) = (top, p.arch.roofs.first().cloned()) else {
+        return (done, String::new());
+    };
+    let Some(built) = crate::roof::refit(p, &old) else {
+        return (done, String::new());
+    };
+    for w in p
+        .arch
+        .walls
+        .iter_mut()
+        .filter(|w| w.level == top && w.external)
+    {
+        w.height_mm = height;
+        w.height_b_mm = None;
+        w.bends.clear();
+    }
+    built.raise(&mut p.arch.walls);
+    done.roof_flat = old.kind != RoofKind::Flat && built.roof.kind == RoofKind::Flat;
+    let said = built.said.clone();
+    p.arch.roofs[0] = built.roof;
+    (done, said)
+}
+
+/// `arch.fit_roof`: the roof the brief asks for now over the plan as it is, rooms, windows
+/// and all (PR 5.7). While nothing but the roof has changed in what the plan is made from,
+/// the plan is as good as one made anew. What is told of the roof comes back with it.
+pub fn fit_roof(p: &mut Project) -> (Done, String) {
+    let same_rooms = sikkatu_model::rooms_inputs_hash(p).ok();
+    let (done, said) = roof_over(p);
+    if same_rooms.is_some() && p.arch.rooms_from == same_rooms {
+        p.arch.derived_from = sikkatu_model::plan_inputs_hash(p).ok();
+    }
+    p.normalize();
+    (done, said)
 }
 
 /// `arch.move_wall`: wall `id` moves across its axis by `offset_mm` (toward larger x for

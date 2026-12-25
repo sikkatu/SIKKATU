@@ -323,6 +323,29 @@
           }
         ],
         "text": "¿De qué lado del terreno están la calle y la entrada?"
+      },
+      {
+        "default": 2,
+        "field": "roof",
+        "options": [
+          {
+            "label": "a dos aguas",
+            "value": "gable"
+          },
+          {
+            "label": "a cuatro aguas",
+            "value": "hip"
+          },
+          {
+            "label": "a un agua",
+            "value": "shed"
+          },
+          {
+            "label": "plano",
+            "value": "flat"
+          }
+        ],
+        "text": "¿Qué techo quieres? También puedes decir la pendiente, otra pendiente en las orillas, el largo del alero y la altura."
       }
     ]
   },
@@ -389,6 +412,29 @@
             }
           ],
           "text": "¿De qué lado del terreno están la calle y la entrada?"
+        },
+        {
+          "default": 2,
+          "field": "roof",
+          "options": [
+            {
+              "label": "a dos aguas",
+              "value": "gable"
+            },
+            {
+              "label": "a cuatro aguas",
+              "value": "hip"
+            },
+            {
+              "label": "a un agua",
+              "value": "shed"
+            },
+            {
+              "label": "plano",
+              "value": "flat"
+            }
+          ],
+          "text": "¿Qué techo quieres? También puedes decir la pendiente, otra pendiente en las orillas, el largo del alero y la altura."
         }
       ],
       "read_by": "model",
@@ -507,6 +553,6 @@
       }
     ],
     "summary_hash": "5f13a0210d7f156f0665e29c54a5ddb7f6cb92a0c3644e60cfd894a9b0077933",
-    "text": "Resumen del programa\nNiveles: 2.\nNo se indicó la superficie de la casa.\nTerreno: 8 × 20 m, restricciones de 2 m desde los linderos.\nNo se indicó el lado de la entrada.\nCuartos (11): Cochera: 18 m², Sala: 22 m², Comedor: 12 m², Cocina: 12 m², Medio baño: 1.6 m², Cuarto de lavado: 5 m², Recámara principal: 14 m², Recámara 1: 14 m², Recámara 2: 14 m², Baño 1: 4.5 m², Baño 2: 4.5 m².\nNivel 1: Cochera, Sala, Comedor, Cocina, Medio baño, Cuarto de lavado.\nNivel 2: Recámara principal, Recámara 1, Recámara 2, Baño 1, Baño 2.\nBaño propio de una recámara: Baño 1 — Recámara principal.\nPresupuesto: 1,250,000 MXN.\nFalta: superficie de la casa o el desplante máximo, lado de la entrada.\nSupuestos:\n— La restricción de la casa desde los linderos del terreno es de 2000 mm: no la indicaste, es el valor por omisión."
+    "text": "Resumen del programa\nNiveles: 2.\nNo se indicó la superficie de la casa.\nTerreno: 8 × 20 m, restricciones de 2 m desde los linderos.\nNo se indicó el lado de la entrada.\nCuartos (11): Cochera: 18 m², Sala: 22 m², Comedor: 12 m², Cocina: 12 m², Medio baño: 1.6 m², Cuarto de lavado: 5 m², Recámara principal: 14 m², Recámara 1: 14 m², Recámara 2: 14 m², Baño 1: 4.5 m², Baño 2: 4.5 m².\nNivel 1: Cochera, Sala, Comedor, Cocina, Medio baño, Cuarto de lavado.\nNivel 2: Recámara principal, Recámara 1, Recámara 2, Baño 1, Baño 2.\nBaño propio de una recámara: Baño 1 — Recámara principal.\nTecho sin definir; por omisión, a un agua.\nPresupuesto: 1,250,000 MXN.\nFalta: superficie de la casa o el desplante máximo, lado de la entrada.\nSupuestos:\n— La restricción de la casa desde los linderos del terreno es de 2000 mm: no la indicaste, es el valor por omisión."
   }
 }

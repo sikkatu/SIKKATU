@@ -123,6 +123,15 @@ pub fn slopes_of(r: &Roof) -> Vec<Slope> {
     r.planes.iter().filter_map(Slope::of).collect()
 }
 
+/// How high the upper side of a roof with two slopes stands over its underside, straight up:
+/// as over the steeper of them all along, or the two would not meet where they change.
+/// `None` where each slope is as thick as it is by itself.
+pub fn upright_mm(r: &Roof) -> Option<f64> {
+    r.edge?;
+    let long = slopes_of(r).iter().map(Slope::long).fold(1.0, f64::max);
+    Some(r.thickness_or_default().0 as f64 * long)
+}
+
 /// What an edge of a roof is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum EdgeKind {
@@ -138,6 +147,8 @@ pub enum EdgeKind {
     Hip,
     /// Two planes fall to the line where they meet.
     Valley,
+    /// A level line where a slope goes on at another pitch.
+    Break,
 }
 
 /// An edge of a roof; its lower end first where it slopes.
@@ -224,11 +235,14 @@ pub fn edges(slopes: &[Slope]) -> Vec<Edge> {
                     if j < i {
                         continue;
                     }
-                    let turn = inward(s, a, b) + inward(o, c, d);
+                    let (here, there) = (inward(s, a, b), inward(o, c, d));
+                    let turn = here + there;
                     if turn.abs() < FLAT {
                         continue;
                     }
                     let kind = match (turn < 0.0, level) {
+                        // Up on one side of the line and down on the other.
+                        (_, true) if here * there < 0.0 => EdgeKind::Break,
                         (true, true) => EdgeKind::Ridge,
                         (true, false) => EdgeKind::Hip,
                         (false, _) => EdgeKind::Valley,
@@ -268,6 +282,7 @@ pub struct Measure {
     pub eaves_mm: f64,
     pub rake_mm: f64,
     pub top_mm: f64,
+    pub break_mm: f64,
     /// The heights of its lowest and of its highest point.
     pub low_mm: f64,
     pub high_mm: f64,
@@ -291,6 +306,7 @@ pub fn measure(slopes: &[Slope]) -> Measure {
             EdgeKind::Ridge => &mut m.ridge_mm,
             EdgeKind::Hip => &mut m.hip_mm,
             EdgeKind::Valley => &mut m.valley_mm,
+            EdgeKind::Break => &mut m.break_mm,
         } += e.length_mm();
     }
     m

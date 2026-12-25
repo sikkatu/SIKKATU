@@ -17,8 +17,8 @@ use sikkatu_model::{AdjacencyRule, FootprintShape, RoofWishKind, RoomKind, Side,
 
 use crate::data::{fold, room_of_word};
 use crate::facts::{
-    BriefFacts, BudgetSaid, Currency, Feature, FootprintSaid, LinkSaid, Plot, Quote, RoofSaid,
-    RoomSaid, Said,
+    BriefFacts, BudgetSaid, Currency, Feature, FootprintSaid, LinkSaid, Plot, Quote, RoofPart,
+    RoofSaid, RoomSaid, Said,
 };
 
 #[derive(Deserialize)]
@@ -57,6 +57,14 @@ struct Words {
     /// The slope of a roof and its degrees (PR 5.7).
     slope_words: Vec<String>,
     degree_words: Vec<String>,
+    /// The eaves and how long they are; the edges of a roof and a gentler slope there; how
+    /// high it may be (PR 5.7).
+    eaves_words: Vec<String>,
+    short_words: Vec<String>,
+    long_words: Vec<String>,
+    edge_words: Vec<String>,
+    gentle_words: Vec<String>,
+    no_higher: Vec<String>,
     features: Vec<(String, Feature)>,
     links: Vec<(String, AdjacencyRule)>,
     budget_words: Vec<String>,
@@ -444,6 +452,12 @@ fn lexicon() -> &'static [String] {
             &ws.roof_words,
             &ws.slope_words,
             &ws.degree_words,
+            &ws.eaves_words,
+            &ws.short_words,
+            &ws.long_words,
+            &ws.edge_words,
+            &ws.gentle_words,
+            &ws.no_higher,
             &ws.budget_words,
             &ws.millions,
             &ws.thousands,
@@ -1257,14 +1271,13 @@ pub fn parse_fallback_for(text: &str, known: &[RoomKind]) -> BriefFacts {
             let (a, b) = (i.min(j), last.max(j));
             let slope = slope_of_roof(&r, a, b);
             let (a, b) = slope.map_or((a, b), |s| (s.1, s.2));
-            let roof = RoofSaid {
-                kind,
-                slope_deg: slope.map(|s| s.0),
-            };
+            let mut roof = RoofSaid::of(kind);
+            roof.slope_deg = slope.map(|s| s.0);
             f.roof.push(Said::new(roof, &r.quote(a, b)));
             r.mark(a, b);
         }
     }
+    more_of_roof(&mut r, &mut f.roof);
 
     // The budget: "budget ... 3 million baht".
     for i in 0..n {
@@ -1683,6 +1696,132 @@ fn slope_of_roof(r: &Reader, a: usize, b: usize) -> Option<(f64, usize, usize)> 
         let (deg, last) = r.degrees(j)?;
         (last + 1 == a && r.same_part(j, a)).then_some((deg, j, b))
     })
+}
+
+/// What else the words say of the roof (PR 5.7), each a statement of its own: a slope without
+/// a kind, how high it may be, the eaves, another slope at the edges.
+fn more_of_roof(r: &mut Reader, out: &mut Vec<Said<RoofSaid>>) {
+    let ws = words();
+    let n = r.t.len();
+    let any = || RoofSaid::of(RoofWishKind::Any);
+    // A length at `j`, metres, and its last word.
+    let length = |r: &Reader, j: usize| {
+        let v = number(r.w(j)).filter(|_| j + 1 < n && r.same_sentence(j, j + 1))?;
+        Some((v * metres_per(r.w(j + 1))?, j + 1))
+    };
+    fn add(r: &mut Reader, out: &mut Vec<Said<RoofSaid>>, roof: RoofSaid, a: usize, b: usize) {
+        out.push(Said::new(roof, &r.quote(a, b)));
+        r.mark(a, b);
+    }
+    // The sentences that speak of a roof.
+    let tells =
+        |r: &Reader, i: usize| starts(&ws.roof_words, r.w(i)) || starts(&ws.eaves_words, r.w(i));
+    let of_roof: std::collections::BTreeSet<usize> = (0..n)
+        .filter(|&i| tells(r, i))
+        .map(|i| r.t[i].sentence)
+        .collect();
+    for i in 0..n {
+        if !starts(&ws.roof_words, r.w(i)) {
+            continue;
+        }
+        let limit = (i + 1..n.min(i + 8))
+            .take_while(|&j| r.same_sentence(i, j))
+            .find_map(|j| {
+                let last = ws.no_higher.iter().find_map(|p| phrase_at(r, j, j, p))?;
+                let (m, last) = (last + 1 < n).then(|| length(r, last + 1)).flatten()?;
+                Some((m, j, last))
+            });
+        if let Some((m, first, last)) = limit {
+            let roof = any().and(RoofPart::TopM, Some(m));
+            // The words between the roof and its height may say more of it.
+            out.push(Said::new(roof, &r.quote(i, last)));
+            r.mark(first, last);
+        }
+        if !r.used[i] {
+            if let Some((deg, a, b)) = slope_of_roof(r, i, i) {
+                let edge = (a..=b).any(|j| starts(&ws.edge_words, r.w(j)));
+                if !edge {
+                    let mut roof = any();
+                    roof.slope_deg = Some(deg);
+                    add(r, out, roof, a, b);
+                }
+            }
+        }
+    }
+    for i in 0..n {
+        if r.used[i] || !starts(&ws.eaves_words, r.w(i)) {
+            continue;
+        }
+        // "The eaves shorter, 50 cm", but not "short eaves, no higher than 8 m".
+        let of_eaves = |j: usize| {
+            let other = starts(&ws.edge_words, r.w(j)) || starts(&ws.roof_words, r.w(j));
+            let limit = ws.no_higher.iter().any(|p| phrase_at(r, j, j, p).is_some());
+            r.same_sentence(i, j) && !r.used[j] && !other && !limit
+        };
+        let after = (i + 1..n.min(i + 6))
+            .take_while(|&j| of_eaves(j))
+            .find_map(|j| length(r, j).map(|(m, last)| (m, i, last)));
+        let before = (i.saturating_sub(3)..i)
+            .filter(|&j| r.same_sentence(j, i))
+            .find_map(|j| {
+                length(r, j)
+                    .filter(|x| x.1 + 1 == i)
+                    .map(|(m, _)| (m, j, i))
+            });
+        if let Some((m, a, b)) = after.or(before) {
+            add(r, out, any().and(RoofPart::OverhangM, Some(m)), a, b);
+            continue;
+        }
+        let near = (i.saturating_sub(2)..n.min(i + 4)).filter(|&j| r.same_sentence(i, j));
+        let word = near.into_iter().find_map(|j| {
+            let short = starts(&ws.short_words, r.w(j)).then_some(RoofPart::ShortEaves);
+            let long = || starts(&ws.long_words, r.w(j)).then_some(RoofPart::LongEaves);
+            short.or_else(long).map(|e| (e, j))
+        });
+        if let Some((e, j)) = word {
+            add(r, out, any().and(e, None), i.min(j), i.max(j));
+        }
+    }
+    for i in 0..n {
+        let s = r.t[i].sentence;
+        let near = of_roof.contains(&s) || s > 0 && of_roof.contains(&(s - 1));
+        if r.used[i] || !near || !starts(&ws.edge_words, r.w(i)) {
+            continue;
+        }
+        let mut roof = any();
+        let (mut first, mut last) = (i, i);
+        let after = (i + 1..n.min(i + 8))
+            .take_while(|&j| r.same_sentence(i, j))
+            .find_map(|j| r.degrees(j).map(|(deg, to)| (deg, i, to)));
+        // "20 degrees at the edges".
+        let before = (i.saturating_sub(4)..i)
+            .filter(|&j| r.same_part(j, i))
+            .find_map(|j| r.degrees(j).map(|(deg, _)| (deg, j, i)));
+        if let Some((deg, from, to)) = before.or(after) {
+            roof = roof.and(RoofPart::EdgeSlopeDeg, Some(deg));
+            (first, last) = (from, to);
+        }
+        let around = (i.saturating_sub(4)..n.min(i + 6)).filter(|&j| r.same_sentence(i, j));
+        let gentle: Vec<usize> = around
+            .filter(|&j| starts(&ws.gentle_words, r.w(j)))
+            .collect();
+        if roof.more.is_empty() && gentle.is_empty() {
+            continue;
+        }
+        if !gentle.is_empty() {
+            roof = roof.and(RoofPart::GentleEdges, None);
+        }
+        let wide = (i + 1..n.min(i + 12))
+            .take_while(|&j| r.same_sentence(i, j) && !starts(&ws.eaves_words, r.w(j)))
+            .find_map(|j| length(r, j).filter(|_| !r.used[j]));
+        if let Some((m, to)) = wide {
+            roof = roof.and(RoofPart::EdgeM, Some(m));
+            last = last.max(to);
+        }
+        let first = gentle.iter().copied().fold(first, usize::min);
+        let last = gentle.iter().copied().fold(last, usize::max);
+        add(r, out, roof, first, last);
+    }
 }
 
 /// The storey a phrase at `i` names: an ordinal and a storey noun, an ordinal after
@@ -2213,11 +2352,79 @@ mod tests {
             let v = serde_json::to_value(&f).unwrap();
             assert!(sikkatu_llm::quote_problems(&v, text).is_empty(), "{text}");
             let roof: Vec<_> = f.roof.iter().map(|r| &r.value).collect();
-            let want = RoofSaid {
-                kind,
-                slope_deg: slope,
-            };
+            let mut want = RoofSaid::of(kind);
+            want.slope_deg = slope;
             assert_eq!(roof, [&want], "{text}");
+        }
+    }
+
+    /// What else is said of a roof (PR 5.7): every part a statement of its own, in the words of
+    /// the user; the brief puts them together.
+    #[test]
+    fn the_eaves_the_edges_and_the_height_of_a_roof() {
+        use RoofPart::*;
+        use RoofWishKind::{Any, Gable, Hip};
+        let of = |text: &str| -> Vec<RoofSaid> {
+            let f = parse_fallback(text);
+            let v = serde_json::to_value(&f).unwrap();
+            assert!(sikkatu_llm::quote_problems(&v, text).is_empty(), "{text}");
+            assert!(crate::numbers::number_problems(&v, "").is_empty(), "{text}");
+            f.roof.into_iter().map(|r| r.value).collect()
+        };
+        let said = |kind, deg| RoofSaid {
+            slope_deg: deg,
+            ..RoofSaid::of(kind)
+        };
+        let any = |what, n| RoofSaid::of(Any).and(what, n);
+        for (text, want) in [
+            (
+                "A hip roof, slope 35 degrees, 20 degrees at the edges. Eaves of 60 cm.",
+                vec![
+                    said(Hip, Some(35.0)),
+                    any(OverhangM, Some(0.6)),
+                    any(EdgeSlopeDeg, Some(20.0)),
+                ],
+            ),
+            (
+                "The roof with short eaves, no higher than 8 m.",
+                vec![any(TopM, Some(8.0)), any(ShortEaves, None)],
+            ),
+            (
+                "A gable roof. Toward the edges it is gentler.",
+                vec![said(Gable, None), any(GentleEdges, None)],
+            ),
+            (
+                "The roof no higher than 8 m.",
+                vec![any(TopM, Some(8.0))],
+            ),
+            (
+                "Shorter eaves, 50 cm.",
+                vec![any(OverhangM, Some(0.5))],
+            ),
+            // Russian: "A hip roof. At the edges gentler, 15 degrees in a band of 2 m, eaves
+            // 50 cm"; "The slope of the roof 25 degrees"; "The eaves shorter".
+            (
+                "\u{41a}\u{440}\u{44b}\u{448}\u{430} \u{432}\u{430}\u{43b}\u{44c}\u{43c}\u{43e}\u{432}\u{430}\u{44f}. \u{423} \u{43a}\u{440}\u{430}\u{451}\u{432} \u{43f}\u{43e}\u{43b}\u{43e}\u{436}\u{435}, 15 \u{433}\u{440}\u{430}\u{434}\u{443}\u{441}\u{43e}\u{432} \u{43f}\u{43e}\u{43b}\u{43e}\u{441}\u{43e}\u{439} 2 \u{43c}. \u{421}\u{432}\u{435}\u{441} 50 \u{441}\u{43c}.",
+                vec![
+                    said(Hip, None),
+                    any(OverhangM, Some(0.5)),
+                    any(EdgeSlopeDeg, Some(15.0))
+                        .and(GentleEdges, None)
+                        .and(EdgeM, Some(2.0)),
+                ],
+            ),
+            (
+                "\u{423}\u{43a}\u{43b}\u{43e}\u{43d} \u{43a}\u{440}\u{44b}\u{448}\u{438} 25 \u{433}\u{440}\u{430}\u{434}\u{443}\u{441}\u{43e}\u{432}.",
+                vec![said(Any, Some(25.0))],
+            ),
+            (
+                "\u{421}\u{432}\u{435}\u{441}\u{44b} \u{43f}\u{43e}\u{43a}\u{43e}\u{440}\u{43e}\u{447}\u{435}.",
+                vec![any(ShortEaves, None)],
+            ),
+            // The edge of a plot is no edge of a roof.
+            ("The house at the edge of the plot, 15 degrees to the road.", vec![]),
+        ] {
+            assert_eq!(of(text), want, "{text}");
         }
     }
 

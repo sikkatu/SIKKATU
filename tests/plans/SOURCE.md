@@ -2,7 +2,7 @@
 
 Who: written with sikkatu in PR 3.5 of sikkatu; the owner checks the replies and rates the variants (`cargo xtask plan-sheet`)
 Date: 2026-12-15
-Source: the briefs b01-b06, b09 and b11 of `tests/briefs/`; for the incomplete briefs b04-b06 a reply of the client to the questions the summary asks, written in the manner of the briefs.
+Source: the briefs b01-b06, b09, b11 and b12 of `tests/briefs/`; for the incomplete briefs b04-b06 a reply of the client to the questions the summary asks, written in the manner of the briefs.
 
 ## Files
 
@@ -14,7 +14,8 @@ Source: the briefs b01-b06, b09 and b11 of `tests/briefs/`; for the incomplete b
   the confirmed brief: three variants with their storeys, grid, types of walls and
   openings, rooms, walls, doors with their swing, windows, stair and roof. The roof is the
   one the brief asks for (PR 5.7): a gable over one storey in b01 and over two in b09, a hip
-  of 30 degrees in b11; a shed or a flat one in the others. Written by
+  of 30 degrees in b11, in b12 a hip of 35 degrees and of 20 along its edges with short eaves;
+  a shed or a flat one in the others. Written by
   `cargo xtask plan-golden --update` on x86_64 and compared byte for byte by
   `cargo xtask plan-golden` in CI and on the tablet. A change of the generator or of its
   data changes them: the new files come in the same PR.

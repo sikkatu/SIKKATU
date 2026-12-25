@@ -191,6 +191,24 @@ pub struct EavesRules {
     pub into_setback_mm: BTreeMap<String, i64>,
     /// The underside of the eaves is at least so far above the openings of the storey.
     pub over_openings_mm: i64,
+    /// The overhangs of the wishes for short and for long eaves without a number.
+    pub short_mm: i64,
+    pub long_mm: i64,
+    /// The eye of a man at a window, above the floor: how much sky the eaves leave him.
+    pub eye_mm: i64,
+}
+
+/// The band along the eaves with a slope of its own, where the user names no number for it.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EdgeRules {
+    /// So much gentler than the middle, but not below `least_deg`: then half of the slope.
+    pub less_deg: f64,
+    pub least_deg: f64,
+    /// Its width as a share of the way from the edge of the roof to its top, and the
+    /// largest share of the way from the wall to the top it may take.
+    pub width_share: f64,
+    pub most_share: f64,
 }
 
 /// A family of coverings and the least slope it is laid on.
@@ -212,6 +230,10 @@ pub struct RoofRules {
     /// The sides of a house that differ by less than this share are taken as equal.
     pub square_share: f64,
     pub eaves: EavesRules,
+    pub edge: EdgeRules,
+    /// How far a slope the user has not named is lowered for the height he has, by whole
+    /// degrees.
+    pub least_deg: f64,
     /// The coverings, those for the steepest slopes first.
     pub covers: Vec<Cover>,
 }

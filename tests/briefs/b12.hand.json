@@ -1,0 +1,137 @@
+[
+  {
+    "levels_count": [
+      {
+        "value": 1,
+        "source": {
+          "kind": "user",
+          "quote": "одноэтажный дом"
+        }
+      }
+    ],
+    "entry_side": [
+      {
+        "value": "S",
+        "source": {
+          "kind": "user",
+          "quote": "заезд и вход с юга"
+        }
+      }
+    ],
+    "plot": [
+      {
+        "value": {
+          "width_m": 22,
+          "depth_m": 32
+        },
+        "source": {
+          "kind": "user",
+          "quote": "участок 22 на 32 метра"
+        }
+      }
+    ],
+    "total_area_m2": [
+      {
+        "value": 120,
+        "source": {
+          "kind": "user",
+          "quote": "примерно на 120 м²"
+        }
+      }
+    ],
+    "rooms": [
+      {
+        "kind": "living",
+        "count": 1,
+        "source": {
+          "kind": "user",
+          "quote": "гостиная"
+        }
+      },
+      {
+        "kind": "kitchen",
+        "count": 1,
+        "source": {
+          "kind": "user",
+          "quote": "кухня"
+        }
+      },
+      {
+        "kind": "bedroom",
+        "count": 2,
+        "source": {
+          "kind": "user",
+          "quote": "две спальни"
+        }
+      },
+      {
+        "kind": "bathroom",
+        "count": 2,
+        "source": {
+          "kind": "user",
+          "quote": "две ванные"
+        }
+      }
+    ]
+  },
+  {
+    "roof": [
+      {
+        "value": {
+          "type": "hip",
+          "slope_deg": 35,
+          "more": [
+            {
+              "what": "gentle_edges"
+            },
+            {
+              "what": "edge_slope_deg",
+              "n": 20
+            }
+          ]
+        },
+        "source": {
+          "kind": "user",
+          "quote": "Крыша нужна вальмовая. От центра пусть идёт круче, 35 градусов, а ближе к краям дома положе, 20 градусов"
+        }
+      }
+    ]
+  },
+  {
+    "roof": [
+      {
+        "value": {
+          "type": "any",
+          "more": [
+            {
+              "what": "overhang_m",
+              "n": 0.4
+            },
+            {
+              "what": "short_eaves"
+            }
+          ]
+        },
+        "source": {
+          "kind": "user",
+          "quote": "Свесы сделайте покороче, 40 см, чтобы крыша не закрывала небо"
+        }
+      },
+      {
+        "value": {
+          "type": "any",
+          "more": [
+            {
+              "what": "top_m",
+              "n": 7
+            }
+          ]
+        },
+        "source": {
+          "kind": "user",
+          "quote": "И не выше 7 метров"
+        }
+      }
+    ]
+  }
+]

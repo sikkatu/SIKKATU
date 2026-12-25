@@ -1,0 +1,20 @@
+{
+  "kind": "hip",
+  "contour_mm": [[0, 0], [12000, 0], [12000, 8000], [0, 8000]],
+  "overhang_mm": 1000,
+  "slope_deg": 45,
+  "edge": {"slope_deg": 26.56505117707799, "depth_mm": 1000},
+  "ridge_axis": "x",
+  "roof_weight_kN_m2": 0.5,
+  "expected": {
+    "area_mm2": 174295533,
+    "slopes_mm2": [26832816, 29698485, 17888544, 12727922, 26832816, 29698485, 17888544, 12727922],
+    "ridge_mm": 4000,
+    "hip_mm": 32784.61,
+    "valley_mm": 0,
+    "break_mm": 32000,
+    "eave_mm": 48000,
+    "rise_mm": 4000.0,
+    "lc3_kN": 87.148
+  }
+}

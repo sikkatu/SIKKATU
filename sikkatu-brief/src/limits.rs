@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sikkatu_llm::{schema_of, Problem};
 
-use crate::facts::BriefFacts;
+use crate::facts::{BriefFacts, RoofPart};
 
 /// One pair is `[least, most]`, both allowed.
 #[derive(Deserialize)]
@@ -28,6 +28,10 @@ struct Limits {
     footprint_area_m2: [f64; 2],
     footprint_side_m: [f64; 2],
     roof_slope_deg: [f64; 2],
+    roof_edge_slope_deg: [f64; 2],
+    roof_edge_m: [f64; 2],
+    roof_overhang_m: [f64; 2],
+    roof_top_m: [f64; 2],
     room_count: [f64; 2],
     room_floor: [f64; 2],
     room_area_m2: [f64; 2],
@@ -45,6 +49,30 @@ fn limits() -> &'static Limits {
         serde_json::from_str(include_str!("../../data/brief_limits.json"))
             .expect("data/brief_limits.json fits its type")
     })
+}
+
+impl Limits {
+    /// The numbers said of a roof besides its slope: their limits and what they are called.
+    fn roof(&self) -> [(RoofPart, [f64; 2], &'static str); 4] {
+        [
+            (
+                RoofPart::EdgeSlopeDeg,
+                self.roof_edge_slope_deg,
+                "the slope along the edges, degrees,",
+            ),
+            (
+                RoofPart::EdgeM,
+                self.roof_edge_m,
+                "the band along the edges of the roof, m,",
+            ),
+            (
+                RoofPart::OverhangM,
+                self.roof_overhang_m,
+                "the overhang of the roof, m,",
+            ),
+            (RoofPart::TopM, self.roof_top_m, "the top of the roof, m,"),
+        ]
+    }
 }
 
 /// How short and how long a side round a plot may be, metres.
@@ -223,6 +251,15 @@ pub fn limit_problems(answer: &Value) -> Vec<Problem> {
             l.roof_slope_deg,
             "the roof slope, degrees,",
         );
+        let more = it["value"]["more"].as_array();
+        for (k, m) in more.into_iter().flatten().enumerate() {
+            let part = l.roof().into_iter().find(|p| m["what"] == p.0.key());
+            if let Some((_, range, what)) = part {
+                // One said without its number says nothing: the model is asked for it.
+                let n = m.get("n").unwrap_or(&Value::Bool(false));
+                check(format!("/roof/{i}/value/more/{k}/n"), Some(n), range, what);
+            }
+        }
     }
     for (i, it) in items("budget") {
         let at = format!("/budget/{i}/value/total");

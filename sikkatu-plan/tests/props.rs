@@ -13,7 +13,8 @@
 //! - on every storey the net areas of the rooms add up to the outline less the walls
 //!   inside it, within 1 mm² per room;
 //! - the roof is the one the brief asks for (every second a gable or a hip, some with a
-//!   slope, PR 5.7): it covers the outline with its eaves once, inside the boundary; its
+//!   slope, another one along its edges, eaves and a height of their own, PR 5.7): it covers
+//!   the outline with its eaves once, inside the boundary; its
 //!   slopes end only where the roof does; the outside walls under it reach it all along;
 //! - at least three briefs of four give a variant (a generator that gives up on
 //!   everything would pass the rest; on x86_64 90 % do);
@@ -33,11 +34,11 @@ use sikkatu_geom::ortho::{or, Raster, Rect};
 use sikkatu_geom::Poly;
 use sikkatu_model::input::input_issues;
 use sikkatu_model::program::{kind_data, plan_rules};
-use sikkatu_model::roof::{edges, measure, slopes_of};
+use sikkatu_model::roof::{edges, measure, slopes_of, Slope};
 use sikkatu_model::units::{Deg, Mm, Real};
 use sikkatu_model::{
-    AreaRange, Fact, ProgramLevel, ProgramRoom, Project, RoofKind, RoofWish, RoofWishKind,
-    RoomKind, Severity, Side, Source, SpcId, Timestamp, Title, Uuid, Xy,
+    AreaRange, EavesWish, EdgeWish, Fact, ProgramLevel, ProgramRoom, Project, RoofKind, RoofWish,
+    RoofWishKind, RoomKind, Severity, Side, Source, SpcId, Timestamp, Title, Uuid, Xy,
 };
 use sikkatu_plan::{generate, Candidate, Failure, Options};
 use sikkatu_verify::plan::net_dims;
@@ -112,9 +113,21 @@ impl Case {
         ];
         let n = (self.plot.0 / 100 + self.plot.1 / 100) as usize;
         let slope = [None, Some(15.0), None, Some(35.0), Some(50.0)][n / 7 % 5];
-        (n % 8 < 7).then(|| RoofWish {
-            kind: kinds[n % 8],
-            slope_deg: slope.map(Deg),
+        (n % 8 < 7).then(|| {
+            let mut w = RoofWish::of(kinds[n % 8]);
+            w.slope_deg = slope.map(Deg);
+            // What more a user may ask of it: another slope along the edges, eaves of his
+            // own, no more than so much height (PR 5.7).
+            w.edge = n.is_multiple_of(3).then(|| EdgeWish {
+                slope_deg: [None, Some(Deg(20.0))][n / 3 % 2],
+                width_mm: [None, Some(Mm(1_500)), Some(Mm(6_000))][n / 6 % 3],
+            });
+            w.overhang_mm = (n % 5 == 1).then_some(Mm(400));
+            w.eaves = [None, Some(EavesWish::Short), Some(EavesWish::Long)][n / 5 % 3];
+            w.top_mm = n
+                .is_multiple_of(11)
+                .then_some(Mm(i64::from(self.levels) * 3_200 + 1_500));
+            w
         })
     }
 }
@@ -135,6 +148,12 @@ fn roof_faults(q: &Project, fp: &Rect) -> Vec<String> {
     let m = measure(&slopes);
     let count = [(RoofKind::Hip, 4), (RoofKind::Gable, 2)];
     let count = count.iter().find(|k| k.0 == want).map_or(1, |k| k.1);
+    // Two planes to a slope that changes on its way up.
+    let band = wish.is_some_and(|w| w.edge.is_some());
+    if r.edge.is_some() && !band {
+        out.push("a band along the eaves nobody has asked for".into());
+    }
+    let count = count * if r.edge.is_some() { 2 } else { 1 };
     if (r.kind, slopes.len(), r.planes.len()) != (want, count, count) {
         out.push(format!(
             "{:?} of {} planes for {want:?}",
@@ -179,8 +198,7 @@ fn roof_faults(q: &Project, fp: &Rect) -> Vec<String> {
             "{over:?} over {fp:?}, {beyond} mm² beyond the plot"
         ));
     }
-    // The outside walls of the highest storey reach it. It is concave: its underside is the
-    // lowest of its planes.
+    // The outside walls of the highest storey reach it: the plane over each place of them.
     let top = q.levels.iter().max_by_key(|l| l.elevation_mm.0).unwrap();
     let outside = q
         .arch
@@ -193,10 +211,8 @@ fn roof_faults(q: &Project, fp: &Rect) -> Vec<String> {
             let t = long * f64::from(i) / 40.0;
             let at = |a: Mm, b: Mm| a.0 as f64 + (b.0 - a.0) as f64 * t / long;
             let (x, y) = (at(w.a.0, w.b.0), at(w.a.1, w.b.1));
-            let under = slopes
-                .iter()
-                .map(|s| s.z(x, y))
-                .fold(f64::INFINITY, f64::min);
+            let over = slopes.iter().filter(|s| holds(s, x, y));
+            let under = over.map(|s| s.z(x, y)).fold(f64::INFINITY, f64::min);
             let gap = under - top.elevation_mm.0 as f64 - w.top_at(t);
             if gap.abs() > 2.0 {
                 out.push(format!("{} at {t}: {gap} mm from the roof", w.id));
@@ -205,6 +221,16 @@ fn roof_faults(q: &Project, fp: &Rect) -> Vec<String> {
         }
     }
     out
+}
+
+/// Whether the plane `s` lies over a point: on the left of every side of its outline.
+fn holds(s: &Slope, x: f64, y: f64) -> bool {
+    let ring = s.ring();
+    (0..ring.len()).all(|i| {
+        let (a, b) = (ring[i], ring[(i + 1) % ring.len()]);
+        let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+        dx * (y - a[1]) - dy * (x - a[0]) >= -(dx * dx + dy * dy).sqrt()
+    })
 }
 
 fn user() -> Source {

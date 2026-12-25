@@ -239,6 +239,7 @@
             "thickness_mm": 250
           }
         ],
+        "rooms_from": "2c1c0d1b5fa7f989af4f3377a21f7d1df7d33d5102d27fc1e099756907951c83",
         "spaces": [
           {
             "contour": [
@@ -1206,6 +1207,7 @@
             "thickness_mm": 250
           }
         ],
+        "rooms_from": "2c1c0d1b5fa7f989af4f3377a21f7d1df7d33d5102d27fc1e099756907951c83",
         "spaces": [
           {
             "contour": [
@@ -2181,6 +2183,7 @@
             "thickness_mm": 250
           }
         ],
+        "rooms_from": "2c1c0d1b5fa7f989af4f3377a21f7d1df7d33d5102d27fc1e099756907951c83",
         "spaces": [
           {
             "contour": [
