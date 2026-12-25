@@ -35,7 +35,12 @@ function registerToolPkg() {
     runtime: 'compose_dsl',
     screen: house,
     params: {},
-    keepAlive: true,
+    // A screen that Operit keeps has its scripts from the plugin it was opened with, and those
+    // end when that plugin is switched off or another is put in its place: it would stand there
+    // and hear nothing, as often as it is opened. One that is opened anew has them anew, and
+    // loses nothing: the house is with the server, the conversation with Operit, and an answer
+    // of the model goes on without it.
+    keepAlive: false,
     title: TITLE,
   });
   ToolPkg.registerNavigationEntry({

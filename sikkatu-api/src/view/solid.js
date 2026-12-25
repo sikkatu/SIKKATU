@@ -350,7 +350,7 @@ const cad = {
         await take(text || '');
       } catch {
         field.focus();
-        say_(w.none);
+        say_(deaf ? words.deaf : w.none);
       }
     };
     field.addEventListener('input', () => field.value.trim().length >= 64 && take(field.value));
@@ -410,7 +410,7 @@ function cameCard({ card, row, go, also }) {
   return card(
     head,
     row(
-      go(button, () => (it.text ? say(it.text) : sayWord(it.what, it))),
+      go(button, () => (it.text ? sayOf(it.text) : sayWord(it.what, it))),
       also(words.cad.later, later),
     ),
   );

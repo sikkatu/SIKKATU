@@ -17,6 +17,7 @@ use crate::cad::Looked;
 use crate::jobs::{Asked, Jobs, Keep, Refused};
 use crate::lent::{Desk, Lends, Way};
 use crate::shelf;
+use crate::view::Chosen;
 
 /// The limits of a server; the tests make them smaller.
 #[derive(Clone, Debug)]
@@ -118,6 +119,8 @@ pub(crate) struct Calls {
     pub jobs: Arc<Jobs>,
     /// The project a page looks at.
     pub looked: Looked,
+    /// The one the user has chosen there.
+    pub chosen: Chosen,
     /// The houses that are looked at in three dimensions.
     pub solids: Solids,
 }
@@ -145,6 +148,7 @@ impl Calls {
             settings,
             jobs: Arc::new(jobs),
             looked: Looked::default(),
+            chosen: Chosen::default(),
             solids: Solids::default(),
         })
     }

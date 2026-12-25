@@ -1301,9 +1301,17 @@
       "north": "N"
     },
     "page": {
-      "houses": "Casas",
-      "follow": "La casa de la conversación",
+      "menu": "Menú",
       "new_house": "Casa nueva",
+      "delete": {
+        "button": "Borrar",
+        "sure": "¿Borrar la casa «{title}»? Puede recuperarla hasta que borre la siguiente.",
+        "keep": "Conservar",
+        "done": "La casa se borró.",
+        "busy": "Hay trabajo en curso en esta casa: espere a que termine o deténgalo.",
+        "gone": "Esta casa se borró",
+        "back": "Recuperar «{title}»"
+      },
       "steps": {
         "brief": "Programa",
         "plan": "Plano",
@@ -1403,10 +1411,12 @@
       "start": {
         "head": "¿Cómo imagina la casa?",
         "text": "Escríbalo en el chat con sus palabras. Puede adjuntar un archivo: el contorno del terreno de Google Earth, un croquis DXF o el PDF del estudio de suelos. Por ejemplo:",
+        "before": "Así describió la casa anterior:",
         "examples": [
           "Casa de dos niveles, 150 m²: cocina con sala, tres recámaras, dos baños, estudio. Terreno de 20 por 30 metros, entrada por el sur.",
           "Casa de un nivel para mis papás, 90 m²: sala, cocina, dos recámaras, terraza."
-        ]
+        ],
+        "back": "Volver a la casa"
       },
       "attach": "Adjuntar archivo",
       "input": {
@@ -1462,7 +1472,8 @@
         "head": "Una casa así no cabe. Ya se comprobó que con estos cambios sí:"
       },
       "say": {
-        "new_house": "Empecemos una casa nueva.",
+        "begin": "Empieza una casa nueva, como proyecto aparte. {text}",
+        "of": "{text} Proyecto: {project}.",
         "confirm": "El programa es correcto, lo confirmo.",
         "correct": "Corrige el programa: {text}",
         "plan": "Propón planos.",
@@ -1482,6 +1493,7 @@
         "back": "Regresa la casa a como estaba antes del cambio {seq} ({what}).",
         "file": "Adjunto el archivo {name}{project}. Ya está en Sikkatu, no hace falta enviarlo: blob {blob}. {read}",
         "file_project": " al proyecto {project}",
+        "file_new": " para una casa nueva, que necesita su propio proyecto",
         "file_by": "Léelo con la operación {op}.",
         "file_read": "Léelo.",
         "sketch": "Lee mi croquis de SikkatuCAD: {file}.",
@@ -1547,6 +1559,7 @@
       "offline": "Sikkatu no responde",
       "again": "Conectar de nuevo",
       "no_key": "Esta página la abre el paquete Sikkatu en Operit: su dirección no tiene la clave",
+      "deaf": "El complemento Sikkatu se cambió o se desactivó, y esta pantalla perdió la conexión con Operit. Abra cualquier otra pantalla en el menú de Operit y regrese aquí: la casa sigue en su lugar.",
       "whole": "Todo el plano",
       "bigger": "Acercar",
       "smaller": "Alejar",
@@ -1566,7 +1579,7 @@
       "SIKKATU_LLM": "Modelo de lenguaje del servidor: live, off, o vacío para lo que diga el proyecto"
     },
     "advice": "Cómo trabajar con Sikkatu.\n1. project es el nombre de un proyecto de sikkatu:project_list, una casa nueva es sikkatu:project_new; reason es el porqué, con palabras del usuario, hasta 300 caracteres; dry_run: true solo muestra lo que resultaría. Empieza con sikkatu:project_status: trae la etapa (stage), las preguntas para el usuario y las operaciones abiertas en este momento.\n2. Las reglas están en las habilidades: primero sikkatu:skill con name = call-protocol, luego la habilidad de la etapa. Ahí y en las descripciones una operación se nombra con punto: struct.derive es sikkatu:struct_derive.\n3. Pasa lo que el usuario dice de la casa a sikkatu:brief_parse palabra por palabra (text) junto con tu lectura (facts): quien lee eres tú.\n4. Toma números y conclusiones solo de las respuestas; no calcules ni prometas nada por tu cuenta. ok: false es un rechazo: qué estorba y qué hacer está en error.\n5. El paquete espera por sí mismo una operación larga. Si llega job en lugar de la respuesta, pregunta a sikkatu:job y no llames la misma operación otra vez.\n6. Envía un archivo del usuario (un croquis DXF, el terreno de un mapa en KML, el PDF del estudio de suelos) con sikkatu:upload y da el blob que recibes a la operación. sikkatu:save entrega los archivos terminados.",
-    "advice_show": "7. Para mostrar la casa en la conversación, pon en tu respuesta una línea aparte: <sikkatu project=\"NOMBRE\"></sikkatu>; ahí aparece el plano con sus cuartos. Ponla cuando la casa cambió o toca elegir plano, y no cuentes el plano con palabras.\nLa casa en tres dimensiones: <sikkatu project=\"NOMBRE\" look=\"way\"></sikkatu>, donde house es por fuera, way por dónde baja el peso, piles los pilotes, used cuánta resistencia se usa, sag la flecha.\n8. La pantalla de Sikkatu puede estar abierta junto a la conversación: lo que el usuario toca ahí llega como mensaje suyo. «Nivel 1, «Cocina» (spc-4): hazla más grande» es una petición sobre el cuarto spc-4.\n9. SikkatuCAD es la app de este dispositivo donde la casa se ve por todos lados y donde el usuario escribe notas, edita el modelo y dibuja un croquis. Si piden mostrar la casa ahí: sikkatu:out_publish con show. Las notas y los cambios de ahí: sikkatu:edits_fetch; cuando atiendas una nota, ciérrala con answers en sikkatu:out_publish; haz los cambios con las llamadas de repeat tal cual, y de un cambio sin op di que ninguna operación lo hace.\n10. El estudio de suelos en PDF lo lee sikkatu:geology_read, y con este mismo modelo tuyo: no lo abras tú ni copies valores de él. La lectura tarda unos minutos y la herramienta espera. Qué preguntar después al usuario lo dice la habilidad geology-from-report.",
+    "advice_show": "7. Para mostrar la casa en la conversación, pon en tu respuesta una línea aparte: <sikkatu project=\"NOMBRE\"></sikkatu>; ahí aparece el plano con sus cuartos. Ponla cuando la casa cambió o toca elegir plano, y no cuentes el plano con palabras.\nLa casa en tres dimensiones: <sikkatu project=\"NOMBRE\" look=\"way\"></sikkatu>, donde house es por fuera, way por dónde baja el peso, piles los pilotes, used cuánta resistencia se usa, sag la flecha.\n8. La pantalla de Sikkatu puede estar abierta junto a la conversación: lo que el usuario toca ahí llega como mensaje suyo. «Nivel 1, «Cocina» (spc-4): hazla más grande» es una petición sobre el cuarto spc-4. Una casa nueva es siempre un proyecto nuevo con otro nombre: deja la anterior como está. Solo el propio usuario puede borrar una casa: pantalla de Sikkatu, menú ⋮.\n9. SikkatuCAD es la app de este dispositivo donde la casa se ve por todos lados y donde el usuario escribe notas, edita el modelo y dibuja un croquis. Si piden mostrar la casa ahí: sikkatu:out_publish con show. Las notas y los cambios de ahí: sikkatu:edits_fetch; cuando atiendas una nota, ciérrala con answers en sikkatu:out_publish; haz los cambios con las llamadas de repeat tal cual, y de un cambio sin op di que ninguna operación lo hace.\n10. El estudio de suelos en PDF lo lee sikkatu:geology_read, y con este mismo modelo tuyo: no lo abras tú ni copies valores de él. La lectura tarda unos minutos y la herramienta espera. Qué preguntar después al usuario lo dice la habilidad geology-from-report.",
     "job": "Cómo terminó la operación que respondió con un job. Espera el final por sí misma; done: la respuesta de la operación está en reply.",
     "upload": "Envía un archivo del usuario (un croquis DXF, el terreno de un mapa en KML, KMZ o GeoJSON, el PDF del estudio de suelos, un JSON de sondeos) a Sikkatu. La respuesta trae un blob: dalo a la operación junto con el nombre del archivo, por ejemplo a sikkatu:sketch_read, sikkatu:site_import o sikkatu:geology_read. El archivo espera un día.",
     "upload_path": "la ruta del archivo en el dispositivo, por ejemplo /sdcard/Download/plan.dxf; de un archivo adjunto a la conversación, el id de su <attachment>, o su nombre si el id no se ve",

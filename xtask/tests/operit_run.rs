@@ -955,6 +955,9 @@ fn the_screens_show_and_speak() {
         let one = t.asked.iter().find(|(n, _)| n == name).unwrap();
         one.1[0].clone()
     };
+    // Operit ends the scripts of a plugin that is replaced or switched off, and leaves them to a
+    // screen it keeps: that would hear nothing any more, as often as it is opened.
+    assert_eq!(registered("route")["keepAlive"], false);
     let route = registered("route")["route"].clone();
     assert_eq!(registered("entry")["route"], route);
     assert_eq!(registered("tag")["tag"], "sikkatu");

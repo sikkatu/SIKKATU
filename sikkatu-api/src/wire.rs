@@ -132,6 +132,13 @@ impl Answer {
         self.body.len() as u64
     }
 
+    /// The JSON object it is, with one more field: `json`.
+    pub fn and(mut self, name: &str, json: &str) -> Answer {
+        let object = String::from_utf8(self.body).unwrap_or_default();
+        self.body = with_field(object, name, json).into_bytes();
+        self
+    }
+
     /// One more header.
     pub fn with(mut self, name: &'static str, value: impl Into<String>) -> Answer {
         self.more.push((name, value.into()));

@@ -70,7 +70,7 @@ use crate::gates::{Decision, Policy};
 use crate::journal::{Actor, Channel, Effect, Line};
 use crate::llm::{has_settings, resolve_mode, stopped, ModelCalls, Progress};
 use crate::lock::LockMode;
-use crate::ops::{new_project, project_entries};
+use crate::ops::{foreign_files, new_project, project_entries};
 use crate::registry::{Kind, LlmUse, OpCtx, OpDef, Registry};
 use crate::store::{is_broken, Done, Invocation, Opened, Replay, Store, Work};
 use crate::trace::{ms, Event, GateKind, Tracer, Verdict, CLI_SESSION};
@@ -1029,13 +1029,7 @@ fn delete(
     let root = root.to_path_buf();
     let (ours, foreign) = project_entries(&root)?;
     if !foreign.is_empty() {
-        let e = crate::ops::op_failed(
-            &inv.op,
-            "delete-foreign-files",
-            &[("entries", foreign.join(sikkatu_model::lang::list_sep()))],
-        )
-        .data("entries", json!(foreign));
-        return Err(refuse(e));
+        return Err(refuse(foreign_files(&inv.op, foreign)));
     }
     if failpoint("op-panic") {
         panic!("failpoint op-panic");

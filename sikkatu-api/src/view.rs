@@ -2,17 +2,22 @@
 //! The page of the server (PR 6.9): the house beside the conversation, for the screen of this
 //! device. It shows where the project stands, its plot, storeys and variants, what the checks and
 //! the analysis say, the files of the release and the last changes, and is drawn again as soon
-//! as something changes. It changes nothing itself: whoever touches a room in it says into the
-//! conversation what is to be done, and the agent does it, with those words as the reason.
+//! as something changes. It changes nothing in a house itself: whoever touches a room in it says
+//! into the conversation what is to be done, and the agent does it, with those words as the
+//! reason. Which house is shown, and that one is deleted, is said to nobody: that is the
+//! business of the user alone, and no operation an agent has.
 //!
 //! | Path under `/view` | What it is |
 //! | --- | --- |
 //! | (nothing), `app.js`, `solid.js`, `app.css` | the page; it holds nothing of anybody, so it needs no token |
 //! | `texts?lang=TAG` | its words, the same |
 //! | `key` | the key of the page, for a program that has the token |
-//! | `houses` | the reply of `project.list` |
+//! | `houses` | the reply of `project.list`, and as `deleted` the house that can be had back |
 //! | `house/PROJECT` | [`screen::house`] with the calls at work; `?since=TAG&wait=SECONDS` answers when something else is to be shown |
-//! | `house` | the same of the project called last: the one the conversation is about |
+//! | `house` | the same of the project called last, the one the conversation is about, or of the one the user has chosen since |
+//! | `POST house/PROJECT` | the user has chosen it: it is shown until another one is called |
+//! | `DELETE house/PROJECT` | the user deletes it ([`deleted`]) |
+//! | `POST deleted/PROJECT` | brings the one back that was deleted last; `name` is what it is called now |
 //! | `picture/PROJECT/storey/LEVEL` | a storey, SVG |
 //! | `picture/PROJECT/foundation` | what the house stands on |
 //! | `picture/PROJECT/plot` | the plot with the house in it |
@@ -27,14 +32,15 @@
 
 use std::fs::{self, File};
 use std::io::Read;
-use std::time::{Duration, Instant};
+use std::sync::{Mutex, PoisonError};
+use std::time::{Duration, Instant, SystemTime};
 
 use serde_json::{json, Value};
 use sikkatu_ops::exchange::{is_linked, Look};
 use sikkatu_ops::lang::{self, Lang};
 use sikkatu_ops::screen::{self, Shown};
 use sikkatu_ops::solid::{self, Asked};
-use sikkatu_ops::{lock, project_dir, sha256_hex, CallCode, CallError};
+use sikkatu_ops::{deleted, lock, project_dir, sha256_hex, CallCode, CallError, LOCK_WAIT};
 
 use crate::calls::Calls;
 use crate::token::same;
@@ -92,6 +98,8 @@ pub fn opens(method: &str, names: &[&str]) -> bool {
         ("POST", ["blobs"]) | ("DELETE", ["jobs", _]) => true,
         // The link to SikkatuCAD, which only the user can make.
         ("GET" | "PUT" | "DELETE", ["cad"]) | ("POST", ["cad", "show", _]) => true,
+        // Which house he looks at, and that he wants one no more, or again.
+        ("POST" | "DELETE", ["view", "house", _]) | ("POST", ["view", "deleted", _]) => true,
         _ => false,
     }
 }
@@ -136,8 +144,24 @@ pub fn root_of(calls: &Calls, name: &str) -> Result<std::path::PathBuf, Answer> 
     Err(CallError::new(CallCode::ProjectNotFound, &project).into())
 }
 
-/// The project of the last call.
-pub fn last(calls: &Calls) -> Option<String> {
+/// The house the user has chosen on a page, and when.
+#[derive(Default)]
+pub(crate) struct Chosen(Mutex<Option<(SystemTime, String)>>);
+
+impl Chosen {
+    fn set(&self, name: Option<&str>) {
+        let now = name.map(|n| (SystemTime::now(), n.to_string()));
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = now;
+    }
+
+    fn get(&self) -> Option<(SystemTime, String)> {
+        let now = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        now.clone()
+    }
+}
+
+/// The projects, each with the time of its last call.
+fn all(calls: &Calls) -> Vec<(SystemTime, String)> {
     let projects = &calls.settings.projects;
     let of = |e: fs::DirEntry| {
         let name = e.file_name().into_string().ok()?;
@@ -146,8 +170,51 @@ pub fn last(calls: &Calls) -> Option<String> {
         let at = journal.modified().ok()?;
         lock::is_project(&root).then_some((at, name))
     };
-    let all = fs::read_dir(projects).ok()?;
-    all.flatten().filter_map(of).max().map(|(_, name)| name)
+    let all = fs::read_dir(projects).into_iter().flatten().flatten();
+    all.filter_map(of).collect()
+}
+
+/// The one of the projects `all` that is to be looked at: that of the last call, or the one the
+/// user has chosen since.
+fn latest(calls: &Calls, mut all: Vec<(SystemTime, String)>) -> Option<String> {
+    let there = |c: &(SystemTime, String)| all.iter().any(|(_, name)| *name == c.1);
+    let chosen = calls.chosen.get().filter(there);
+    all.extend(chosen);
+    all.into_iter().max().map(|(_, name)| name)
+}
+
+/// The project the user and the agent are at.
+pub fn last(calls: &Calls) -> Option<String> {
+    latest(calls, all(calls))
+}
+
+/// `POST /view/house/PROJECT`: the user wants to look at `name`.
+pub fn choose(calls: &Calls, name: &str) -> Result<Answer, Answer> {
+    root_of(calls, name)?;
+    calls.chosen.set(Some(name));
+    Ok(Answer::json(200, json!({ "name": name }).to_string()))
+}
+
+/// `DELETE /view/house/PROJECT`: the user deletes `name`, unless a call is at work in it.
+pub fn delete(calls: &Calls, name: &str) -> Result<Answer, Answer> {
+    if calls.jobs.at_work_on(name) {
+        let wait = LOCK_WAIT.as_secs().to_string();
+        let params = [("wait_s", "0".to_string()), ("retry_after_s", wait)];
+        return Err(CallError::new(CallCode::ProjectBusy, &params).into());
+    }
+    deleted::delete(&calls.settings.projects, name)?;
+    if calls.chosen.get().is_some_and(|(_, chosen)| chosen == name) {
+        calls.chosen.set(None);
+    }
+    calls.solids.clear();
+    Ok(Answer::json(200, json!({ "name": name }).to_string()))
+}
+
+/// `POST /view/deleted/PROJECT`: the user wants the house back, and looks at it.
+pub fn bring_back(calls: &Calls, name: &str) -> Result<Answer, Answer> {
+    let name = deleted::bring_back(&calls.settings.projects, name)?;
+    calls.chosen.set(Some(&name));
+    Ok(Answer::json(200, json!({ "name": name }).to_string()))
 }
 
 /// The house `name`, or the one the conversation is about; to a page that has it as the tag
@@ -165,7 +232,9 @@ pub fn house(
     };
     let mut seen = None;
     loop {
-        let name = name.map(str::to_string).or_else(|| last(calls));
+        let all = all(calls);
+        let alone = all.len() < 2;
+        let name = name.map(str::to_string).or_else(|| latest(calls, all));
         match name {
             // There is no project yet.
             None if since != Some(NONE) => return Ok(said(NONE, Value::Null)),
@@ -175,11 +244,14 @@ pub fn house(
                 calls.looked.at(&name);
                 let at_work = at_work(calls, &name);
                 let linked = is_linked(&root, calls.settings.cad.as_deref());
-                let now = Some((name.clone(), screen::stamp(&root), at_work.clone(), linked));
+                let stamp = screen::stamp(&root);
+                let now = Some((name.clone(), stamp, at_work.clone(), linked, alone));
                 if seen != now {
                     let mut house = screen::house(&root)?;
                     house["ways"] = ways(calls, &name);
                     house["linked"] = linked.into();
+                    // Of several, what is said has to name the one it is about.
+                    house["alone"] = alone.into();
                     house["solid"] = solid::can().into();
                     house["name"] = name.into();
                     house["jobs"] = in_words(at_work, &house["lang"]);
@@ -402,6 +474,9 @@ mod tests {
             ("GET", "jobs"),
             ("POST", "blobs"),
             ("DELETE", "jobs/j-1"),
+            ("POST", "view/house/p"),
+            ("DELETE", "view/house/p"),
+            ("POST", "view/deleted/p"),
         ] {
             let names: Vec<&str> = path.split('/').collect();
             assert!(opens(method, &names), "{method} {path}");
@@ -414,7 +489,9 @@ mod tests {
             ("POST", "stop"),
             ("GET", "ops"),
             ("GET", "projects"),
-            ("POST", "view/house/p"),
+            ("PUT", "view/house/p"),
+            ("POST", "view/houses"),
+            ("DELETE", "view/deleted/p"),
         ] {
             let names: Vec<&str> = path.split('/').collect();
             assert!(!opens(method, &names), "{method} {path}");

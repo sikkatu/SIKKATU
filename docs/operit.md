@@ -15,6 +15,10 @@ What the package brings:
   the road is. Whatever you press is said into the conversation in plain words, so the model does
   it and you see what was asked. On a narrow screen the house covers the conversation; the cross
   puts it away.
+- **As many houses as you like.** **+** on the screen begins another one: write how you see it,
+  or take the words of the last one. The menu **⋮** has them all: look at another one, or delete
+  one. The house you deleted last can be had back, until you delete the next. No model can do
+  that, only you.
 - **The house in three dimensions,** tab **3D** of the same screen: from outside, or a storey
   without its roof, turned by a finger, brought nearer by two. A variant can be looked at like
   that before you take it. Once the loads are built it shows the way of the weight down to the
@@ -51,9 +55,9 @@ It is written for Operit 1.12.2.
 4. Open **Sikkatu** in the side menu. The first time it puts the program in its place, which
    can take a minute. Then say what house you want.
 
-A newer build: delete the plugin in the Package Manager, import the new file, switch it on.
-Operit takes no second plugin of the same name, so the old one has to go first. The houses are
-not in the plugin and stay.
+A newer build: delete the plugin in the Package Manager, import the new file, switch it on, open
+**Sikkatu** again. Operit takes no second plugin of the same name, so the old one has to go
+first. Nothing has to be restarted. The houses are not in the plugin and stay.
 
 The first time the model calls a tool, Operit asks whether it may. "Always allow" does no harm
 for the tools of `sikkatu`: nothing that deletes a house is among them, and the last twenty
@@ -140,6 +144,9 @@ journal and no model.
 | what the server did | `/root/.sikkatu/serve.log` |
 | the files you saved | `Download/Sikkatu/<project>/` on the tablet |
 
+A house is deleted in the menu **⋮** of the screen. The last one waits in the folder `.deleted`
+beside the others, until the next one is deleted.
+
 Whoever removes the Linux of Operit removes the houses with it. A copy, made in its terminal:
 
 ```
@@ -171,6 +178,7 @@ report as well. A project that has one in its `inputs/local/llm.json` uses that.
 | there is no program `sikkatu` in the Linux of Operit | only the file `sikkatu.js` was imported, which has no program in it: import `sikkatu.toolpkg` |
 | the server did not accept the token | another program answers at this address, or `SIKKATU_TOKEN` is an old one: empty it |
 | the port is taken | set another one in `SIKKATU_URL` |
+| the screen has lost Operit | the plugin was replaced or switched off while the screen was open. Open any other screen in the menu of Operit and come back |
 | the exchange with SikkatuCAD did not work | it says why: the application is closed, its HTTP is off, or it has a new token. Open it, and link it again if need be |
 | the language model is not available | it says why, in the words of Operit: no connection, a wrong key, nothing left on the account. Put it right and ask for the report to be read again: what was read is kept |
 | the language model spent the whole limit of its answer on thinking | say yes when the model offers to raise the limit, or set **Max tokens** to 32000 yourself in the settings of the model in Operit; then ask for the report to be read again: what was read is kept |
@@ -221,11 +229,19 @@ the result where the link above leads.
 - The server is started when nobody answers. Its `/health` tells which package it was started
   by; when that is another one, the package ends it, unless a call is at work, and starts the
   program it brought.
-- The page is served by the server: `GET /view`, with a key after `#` that opens nothing but
-  what is shown and the link to SikkatuCAD (`GET /view/key` gives it to who has the token). The
-  page changes nothing itself. What it cannot do in a browser it asks of the program around it,
-  the object `SikkatuHost`; the head of `sikkatu-api/src/view/app.js` says what that is, and
-  another program can show the page the same way.
+- The page is served by the server: `GET /view`, with a key after `#` (`GET /view/key` gives it
+  to who has the token) that makes no call. It opens what is shown, the link to SikkatuCAD, and
+  the business of the user alone: which house is looked at, that one is deleted
+  (`DELETE /view/house/PROJECT`) or had back. The token does not open that, since whoever has it
+  is the agent. In a house the page changes nothing itself. What it cannot do in a browser it
+  asks of the program around it, the object `SikkatuHost`; the head of
+  `sikkatu-api/src/view/app.js` says what that is, and another program can show the page the
+  same way.
+- The screen is not one that Operit keeps (`keepAlive`). Operit ends the scripts of a plugin that
+  is switched off or replaced, and a kept screen goes on with the ended ones: whatever is pressed
+  there says "JsEngine already destroyed", as often as the screen is opened. Opened anew each
+  time, it has the scripts of the plugin that is there. The house is with the server and the
+  conversation with Operit, so nothing is lost by it.
 - The house in three dimensions is drawn by the core of SikkatuCAD, the library `cadbridge`,
   inside the program (feature `cad-lib`): the page asks for a picture from where the eye is
   (`GET /view/solid/PROJECT`) and gets the next one before the finger has gone far. A program

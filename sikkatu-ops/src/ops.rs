@@ -684,6 +684,13 @@ pub fn project_entries(root: &Path) -> Result<(Vec<String>, Vec<String>), CallEr
     Ok((ours, foreign))
 }
 
+/// The refusal of `op` to delete a project whose directory holds `foreign` too, which are not
+/// the project's.
+pub fn foreign_files(op: &str, foreign: Vec<String>) -> CallError {
+    let entries = [("entries", foreign.join(sikkatu_model::lang::list_sep()))];
+    op_failed(op, "delete-foreign-files", &entries).data("entries", json!(foreign))
+}
+
 // ---------------------------------------------------------------- journal
 
 /// `ops.log {from?, limit?}`: journal lines from number `from`, or the last `limit`.

@@ -8,11 +8,13 @@
 //! through it. What the servers share with the dialogue is here too: the skills an agent
 //! reads ([`skills`]), the files a client sends before the call that uses them
 //! ([`staging`]), what a screen beside the conversation shows of a project ([`screen`],
-//! [`solid`]), and what goes to SikkatuCAD ([`exchange`]) and comes back from it ([`edits`]).
+//! [`solid`]) and what is deleted there ([`deleted`]), and what goes to SikkatuCAD
+//! ([`exchange`]) and comes back from it ([`edits`]).
 
 pub mod answer;
 pub mod brief;
 pub mod call;
+pub mod deleted;
 pub mod design;
 pub mod dispatch;
 pub mod earth;

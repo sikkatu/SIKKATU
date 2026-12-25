@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! The page of the server and what else came with the package of Operit (PR 6.9): the page is
-//! open, what it shows needs a key that shows only; it is told when the house changes and
-//! leaves no trace in a project; an operation is called by the name of its tool; the server
-//! ends when it is asked and not at work.
+//! open, what it shows needs a key that calls nothing; it is told when the house changes and
+//! leaves no trace in a project; the user chooses, deletes and has back a house there; an
+//! operation is called by the name of its tool; the server ends when it is asked and not at
+//! work.
 
 mod common;
 
@@ -311,6 +312,113 @@ fn view_follows_the_last_call() {
         assert_eq!(s.get("/view/house").json()["house"]["name"], name);
         assert_eq!(s.get("/view/house/one").json()["house"]["name"], "one");
     }
+}
+
+/// The user looks at another house than the one that was called last, deletes one and has it
+/// back, with the key of the page alone; nobody is told of it but the log.
+#[test]
+fn view_chooses_deletes_and_brings_back_a_house() {
+    let s = server();
+    for name in ["two", "three"] {
+        thread::sleep(Duration::from_millis(20));
+        Store::create(&s.projects().join(name), &house_a()).unwrap();
+    }
+    let key = key(&s);
+    let page = |line: &str| with(&s, &key, line, b"");
+    let done = |line: &str| {
+        let r = page(line);
+        assert_eq!(r.status, 200, "{line}");
+        r.json()
+    };
+    let now = || done("GET /view/house")["house"].take();
+    assert_eq!(
+        (&now()["name"], &now()["alone"]),
+        (&json!("three"), &json!(false))
+    );
+    // One that waits is told of the choice at once.
+    let tag = done("GET /view/house")["tag"].as_str().unwrap().to_string();
+    let (at, line) = (s.at, format!("GET /view/house?since={tag}&wait=60"));
+    let waits = thread::spawn(move || answer(ask(at, &line, "", b"")).unwrap());
+    assert_eq!(done("POST /view/house/house"), json!({"name": "house"}));
+    assert_eq!(waits.join().unwrap().json()["house"]["name"], "house");
+    // Until another one is called.
+    thread::sleep(Duration::from_millis(20));
+    let r = s.post("/tools/project_status", "", br#"{"project": "two"}"#);
+    assert_eq!(r.status, 200);
+    assert_eq!(now()["name"], "two");
+
+    // What is deleted is no project any more, neither here nor for an agent.
+    done("POST /view/house/house");
+    done("DELETE /view/house/house");
+    assert_eq!(now()["name"], "two");
+    let r = page("GET /view/house/house");
+    assert_eq!(r.no(), no(404, "project-not-found", ""));
+    let names = |v: &Value| -> Vec<String> {
+        let all = v["result"]["projects"].as_array().unwrap().iter();
+        all.map(|p| p["name"].as_str().unwrap().to_string())
+            .collect()
+    };
+    let all = done("GET /view/houses");
+    assert_eq!(names(&all), ["three", "two"]);
+    let title = &house_a().meta.title;
+    assert_eq!(all["deleted"], json!({"name": "house", "title": title}));
+    assert_eq!(names(&s.get("/projects").json()), ["three", "two"]);
+    assert_eq!(s.get("/projects").json().get("deleted"), None);
+    // It comes back and is looked at; another has its name by now.
+    Store::create(&s.projects().join("house"), &house_a()).unwrap();
+    assert_eq!(done("POST /view/deleted/house"), json!({"name": "house-2"}));
+    assert_eq!(now()["name"], "house-2");
+    assert_eq!(done("GET /view/houses")["deleted"], Value::Null);
+    let r = page("POST /view/deleted/house");
+    assert_eq!(r.no(), no(404, "project-not-found", ""));
+    for name in ["house", "house-2", "three"] {
+        done(&format!("DELETE /view/house/{name}"));
+    }
+    assert_eq!(
+        (&now()["name"], &now()["alone"]),
+        (&json!("two"), &json!(true))
+    );
+    done("DELETE /view/house/two");
+    assert_eq!(now(), Value::Null);
+
+    // Nobody but the page, not even who has the token: that is the agent. No other way, and a
+    // line in the log for what was done.
+    for line in [
+        "DELETE /view/house/two",
+        "POST /view/house/two",
+        "POST /view/deleted/two",
+    ] {
+        for other in ["", TOKEN] {
+            let r = with(&s, other, line, b"");
+            assert_eq!(r.no(), no(401, "unauthorized", ""), "{line}");
+        }
+    }
+    let r = page("PUT /view/house/two");
+    assert_eq!(r.no(), bad(405, "http-method"));
+    assert_eq!(r.headers["allow"], "GET, POST, DELETE");
+    for line in ["DELETE /view/house", "DELETE /view/deleted/two"] {
+        assert_eq!(page(line).no(), bad(405, "http-method"), "{line}");
+    }
+    let log = s.log.lock().unwrap().join("\n");
+    assert!(log.contains(" DELETE /view/house/two - two 200 "), "{log}");
+}
+
+/// A house a call is at work in stays.
+#[test]
+fn view_deletes_no_house_at_work() {
+    let s = server();
+    let gate = s.dir.path().join("gate");
+    let wait = json!({"until": gate});
+    let r = s.post("/call?async=1", "", body("probe.change", wait).as_bytes());
+    assert_eq!(r.status, 202);
+    let key = key(&s);
+    let delete = || with(&s, &key, "DELETE /view/house/house", b"");
+    let began = Instant::now();
+    assert_eq!(delete().no(), no(409, "project-busy", ""));
+    assert!(began.elapsed() < Duration::from_secs(5));
+    std::fs::write(gate, "").unwrap();
+    until(|| (delete().status == 200).then_some(()));
+    assert!(!s.projects().join("house").exists());
 }
 
 /// A tool is an operation: its arguments, the project and the reason stand in one object, and

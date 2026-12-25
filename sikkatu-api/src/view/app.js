@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The page of `sikkatu serve` (PR 6.9): the house beside the conversation. It reads what
-// `sikkatu-api/src/view.rs` gives and changes nothing itself. What is to be done it says into
-// the conversation, in the words of the user, through the program that shows it:
+// `sikkatu-api/src/view.rs` gives and changes nothing in a house itself: only which house is
+// looked at, and that one is deleted or had back, it tells the server. What is to be done it
+// says into the conversation, in the words of the user, through the program that shows it:
 //
 //   SikkatuHost.say(text)                      puts the text into the conversation
 //   SikkatuHost.open | share(project, path)    shows a file of out/, or hands it on
@@ -50,8 +51,8 @@ const PLOT = 'plot';
 let words = null;
 /** What is shown: the house as the server tells of it. */
 let house = null;
-/** Its name when the user chose it himself. */
-let pinned = given.get('p');
+/** While the user begins a new house, the names of those that were there. */
+let others = null;
 let level = given.has('look') ? SOLID : '';
 /** The variant of the plan that is looked at, instead of the house itself. */
 let variant = null;
@@ -78,6 +79,10 @@ function el(tag, with_ = {}, ...inside) {
 
 const ICONS = {
   down: 'M6 9l6 6 6-6',
+  left: 'M15 6l-6 6 6 6',
+  more: [5, 12, 19].map((y) => `M11 ${y}a1 1 0 1 0 2 0a1 1 0 1 0-2 0`).join(''),
+  bin: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5',
+  undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
   close: 'M6 6l12 12M18 6L6 18',
   clip: 'M20 11l-8.5 8.5a5 5 0 0 1-7-7L13 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L14 7',
   dark: 'M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z',
@@ -121,13 +126,21 @@ function bytes(n) {
 
 class NoKey extends Error {}
 
+/** A refusal of the server, and what it is called. */
+class Refused extends Error {
+  constructor({ message, code } = {}, status) {
+    super(message || `HTTP ${status}`);
+    this.code = code;
+  }
+}
+
 async function ask(path, more = {}) {
   const headers = { Authorization: `Bearer ${key}`, ...more.headers };
   const answer = await fetch(path, { cache: 'no-store', ...more, headers });
   if (answer.status === 401) throw new NoKey();
   if (!answer.ok) {
     const reply = await answer.json().catch(() => null);
-    throw new Error(reply?.error?.message || `HTTP ${answer.status}`);
+    throw new Refused(reply?.error, answer.status);
   }
   return answer;
 }
@@ -165,13 +178,15 @@ function askAnew() {
 
 /** Shows the house, and again whenever something in it changes. */
 async function follow() {
+  // A card is of one house, whichever is talked about.
+  const one = given.get('p');
   let failed = 0;
   let renewed = false;
   for (;;) {
     await seen();
     waiting = new AbortController();
     try {
-      const path = pinned ? at('view', 'house', pinned) : '/view/house';
+      const path = one ? at('view', 'house', one) : '/view/house';
       // There may be several cards, and a browser holds few connections to one server: a card
       // does not wait for news, it asks now and then.
       const query = new URLSearchParams(tag ? { since: tag, wait: inChat ? 0 : 25 } : {});
@@ -186,8 +201,16 @@ async function follow() {
       if (inChat) await sleep(4000);
     } catch (e) {
       if (waiting.signal.aborted) continue;
-      failed += 1;
       tag = '';
+      if (one && e.code === 'project-not-found') {
+        // The user has deleted it, and may have it back.
+        failed = 1;
+        news(words.delete.gone);
+        byId('next')?.replaceChildren();
+        await sleep(5000);
+        continue;
+      }
+      failed += 1;
       const noKey = e instanceof NoKey;
       // A server that was started anew has another key, and one that is gone is started: once
       // by itself, afterwards when the user says so.
@@ -237,15 +260,31 @@ function offline(noKey) {
 
 // ---------------------------------------------------------------- what the host does
 
+/**
+ * Whether nobody hears the page any more: Operit ends the scripts of a screen when their plugin
+ * is switched off, or another is put in its place, and leaves the screen where it is.
+ */
+let deaf = false;
+
+class Deaf extends Error {}
+
 /** Has the host do `what`. The page stands still meanwhile, so what it shows is drawn first. */
 async function byHost(what, ...more) {
   const drawnOnce = new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
   await Promise.race([drawnOnce, sleep(200)]);
-  return (await host()[what](...more)) || {};
+  try {
+    return (await host()[what](...more)) || {};
+  } catch (e) {
+    deaf = /engine (already )?destroyed/i.test(e.message);
+    throw deaf ? new Deaf(words.deaf) : e;
+  }
 }
 
 /** Tells the user that something did not work. */
-const failure = (e) => toast(fill(words.failed, { why: e.message }), true);
+function failure(e) {
+  if (e instanceof Deaf) news();
+  else toast(fill(words.failed, { why: e.message }), true);
+}
 
 /** What was said waits for the house to change: `since` when, or no more. */
 function waits(since) {
@@ -255,16 +294,16 @@ function waits(since) {
   next();
 }
 
-/** Puts `text` into the conversation; whether it went. */
+/** Puts `text` into the conversation, or where the user can take it there; whether it went. */
 async function say(text) {
-  if (host()) {
+  if (host() && !deaf) {
     waits(Date.now());
     try {
       await byHost('say', text);
     } catch (e) {
       waits(0);
       failure(e);
-      return false;
+      return deaf && copy(text);
     }
     toast(words.sent);
     // It may change nothing at all: then the buttons are there again.
@@ -273,6 +312,11 @@ async function say(text) {
     if (host().close && innerWidth > screen.width - 40) byHost('close').catch(failure);
     return true;
   }
+  return copy(text);
+}
+
+/** Has `text` copied, for the user to put it into the conversation. */
+async function copy(text) {
   try {
     await navigator.clipboard.writeText(text);
   } catch {
@@ -286,7 +330,11 @@ async function say(text) {
   return true;
 }
 
-const sayWord = (name, values) => say(fill(words.say[name], values));
+/** Says `text` of the house that is shown: when there are several, which one it is. */
+const sayOf = (text) =>
+  say(house && !house.alone ? fill(words.say.of, { text, project: house.name }) : text);
+
+const sayWord = (name, values) => sayOf(fill(words.say[name], values));
 
 /** Does `what` with a file of the project: `open`, `share` or `save`. */
 async function withFile(what, path) {
@@ -324,7 +372,8 @@ const READS = {
 /** What is said of the file `name` that is on the server as `blob`: all a model needs for it. */
 function ofFile(name, blob) {
   const op = READS[name.split('.').pop().toLowerCase()];
-  const project = house ? fill(words.say.file_project, { project: house.name }) : '';
+  const known = house && fill(words.say.file_project, { project: house.name });
+  const project = known || (others ? words.say.file_new : '');
   const read = fill(op ? words.say.file_by : words.say.file_read, { op });
   return { name, blob, project, read };
 }
@@ -340,7 +389,7 @@ function attach() {
     try {
       const answer = await ask('/blobs', { method: 'POST', body: file });
       const { blob } = await answer.json();
-      await sayWord('file', ofFile(file.name, blob));
+      await say(fill(words.say.file, ofFile(file.name, blob)));
     } catch (e) {
       failure(e);
     }
@@ -358,18 +407,26 @@ window.addEventListener('hashchange', () => {
 
 let toastEnds = 0;
 
-function toast(text, bad = false) {
+/** Tells something for a moment, and for a while longer what is wrong or can be done (`button`). */
+function toast(text, bad = false, button = null) {
   byId('toast')?.remove();
-  const it = el('div', { id: 'toast', class: bad && 'bad', role: 'status', text });
+  const it = el('div', { id: 'toast', class: bad && 'bad', role: 'status' }, text, button);
   document.body.append(it);
   clearTimeout(toastEnds);
-  toastEnds = setTimeout(() => it.remove(), bad ? 8000 : 3500);
+  toastEnds = setTimeout(() => it.remove(), bad || button ? 8000 : 3500);
+}
+
+/** Draws the page anew with what is `inside`; what is being told stays. */
+function draw(look, ...inside) {
+  document.body.className = look;
+  document.body.replaceChildren(...inside, ...[byId('toast')].filter(Boolean));
 }
 
 /** A line over the picture that something is wrong; none takes it away. */
 function news(text, ...more) {
   const place = byId('news') || document.body.insertBefore(el('div'), document.body.firstChild);
   place.id = 'news';
+  text ||= deaf && words.deaf;
   if (text) {
     place.replaceChildren(el('div', { class: 'news bad' }, el('span', { text }), ...more));
   } else {
@@ -419,6 +476,9 @@ function theme(change = false) {
 
 /** Shows `now`, the house as it is. */
 async function show(now) {
+  // Until the new house is there, the user writes of it.
+  if (now && others?.has(now.name)) return;
+  leave();
   const before = house;
   house = now;
   if (!house) return start();
@@ -426,8 +486,8 @@ async function show(now) {
   said = 0;
   const other = before?.name !== house.name;
   if (other || !byId('picture')) {
-    document.body.className = inChat ? 'card' : '';
-    document.body.replaceChildren(
+    draw(
+      inChat ? 'card' : '',
       el('header', { id: 'top' }),
       el('ol', { id: 'steps' }),
       el('div', { id: 'news' }),
@@ -475,7 +535,7 @@ const TAB_OF = {
 function heading() {
   const name = el(
     'button',
-    { class: 'title', 'aria-haspopup': 'true', onclick: houses },
+    { class: 'title', 'aria-haspopup': 'dialog', onclick: menu },
     el('b', { text: house.title || house.name }),
     icon('down'),
   );
@@ -483,8 +543,9 @@ function heading() {
   const buttons = inChat
     ? [whole && iconButton('whole', words.open, () => byHost('show').catch(failure))]
     : [
+        iconButton('bigger', words.new_house, begin),
         iconButton('clip', words.attach, attach),
-        iconButton('dark', words.theme, () => theme(true)),
+        iconButton('more', words.menu, menu),
         away(),
       ];
   byId('top').replaceChildren(
@@ -497,37 +558,108 @@ function heading() {
 const away = () =>
   host()?.close && iconButton('close', words.close, () => byHost('close').catch(failure));
 
-/** The houses to choose from. */
+/** The houses that are there, the one changed last first, and the one that can be had back. */
 async function houses() {
-  const close = () => byId('menu')?.remove();
-  const choose = (name) => () => {
-    close();
-    pinned = name;
-    askAnew();
-  };
-  let all = [];
+  const { result, deleted } = await (await ask('/view/houses')).json();
+  const all = result.projects.sort((a, b) => (a.updated_at < b.updated_at ? 1 : -1));
+  return { all, deleted };
+}
+
+/**
+ * Tells the server that the user wants to look at a house (`POST`, `house`), to have it no more
+ * (`DELETE`) or to have it back (`POST`, `deleted`); whether it is so now.
+ */
+async function turn(method, what, name) {
   try {
-    all = (await (await ask('/view/houses')).json()).result.projects;
+    await ask(at('view', what, name), { method });
+  } catch (e) {
+    if (e.code === 'project-busy') toast(words.delete.busy, true);
+    else failure(e);
+    return false;
+  }
+  if (method === 'POST' || house?.name === name) {
+    leave();
+    askAnew();
+  }
+  return true;
+}
+
+/** A line of the menu that does something. */
+const line = (sign, text, does) => {
+  const once = () => {
+    byId('menu')?.remove();
+    does();
+  };
+  return el('button', { class: 'line', onclick: once }, icon(sign), el('span', { text }));
+};
+
+/** The one that brings back the house that was deleted last. */
+const undo = ({ name, title }) =>
+  line('undo', fill(words.delete.back, { title }), async () => {
+    byId('toast')?.remove();
+    await turn('POST', 'deleted', name);
+  });
+
+/** The menu: a new house, those that are there, and how the page looks. */
+async function menu() {
+  let all;
+  let deleted;
+  try {
+    ({ all, deleted } = await houses());
   } catch (e) {
     return failure(e);
   }
-  const one = (text, name, small) => {
-    const chosen = name === undefined ? false : pinned === name || (!pinned && !name);
-    const does = name === undefined ? () => (close(), sayWord('new_house')) : choose(name);
-    const with_ = { role: 'menuitemradio', 'aria-checked': String(chosen), onclick: does };
-    return el('button', with_, el('b', { text }), small && el('small', { text: small }));
+  const close = () => byId('menu')?.remove();
+  const one = (p) => {
+    const title = p.title || p.name;
+    const row = el('div', { class: 'of' });
+    const look = () => {
+      close();
+      turn('POST', 'house', p.name);
+    };
+    const gone = async () => {
+      close();
+      if (await turn('DELETE', 'house', p.name)) {
+        toast(words.delete.done, false, undo({ name: p.name, title }));
+      }
+    };
+    const plain = () =>
+      row.replaceChildren(
+        el(
+          'button',
+          { 'aria-current': p.name === house?.name && 'true', onclick: look },
+          el('b', { text: title }),
+          el('small', { text: `${p.name} \u00b7 ${when(p.updated_at)}` }),
+        ),
+        iconButton('bin', `${words.delete.button}: ${title}`, sure),
+      );
+    const sure = () => {
+      const yes = el('button', { class: 'go bad', text: words.delete.button, onclick: gone });
+      const no = el('button', { class: 'also', text: words.delete.keep, onclick: plain });
+      row.replaceChildren(
+        el(
+          'div',
+          { class: 'sure' },
+          el('p', { text: fill(words.delete.sure, { title }) }),
+          el('div', { class: 'row' }, yes, no),
+        ),
+      );
+      no.focus();
+    };
+    plain();
+    return row;
   };
   const box = el(
     'div',
-    { role: 'menu', 'aria-label': words.houses },
-    one(words.follow, null),
-    ...all
-      .sort((a, b) => (a.updated_at < b.updated_at ? 1 : -1))
-      .map((p) => one(p.title || p.name, p.name, `${p.name} · ${when(p.updated_at)}`)),
-    one(words.new_house),
+    { role: 'dialog', 'aria-label': words.menu },
+    line('bigger', words.new_house, begin),
+    all.map(one),
+    deleted && undo(deleted),
+    line('dark', words.theme, () => theme(true)),
   );
-  const menu = el('div', { id: 'menu', onclick: (e) => e.target === menu && close() }, box);
-  document.body.append(menu);
+  close();
+  const cover = el('div', { id: 'menu', onclick: (e) => e.target === cover && close() }, box);
+  document.body.append(cover);
   box.querySelector('button').focus();
 }
 
@@ -609,7 +741,7 @@ function next() {
       );
     }
     if (stage === 'input' && brief.questions.length) return card(words.input.head, ...questions(go));
-    if (stage === 'input') return card(words.start.head, writer(words.input.button, say));
+    if (stage === 'input') return card(words.start.head, writer(words.input.button, sayOf));
     if (stage === 'summary') {
       const { head, button, correct, ask: what } = words.summary;
       const say_ = (text) => ((correcting = false), sayWord('correct', { text }));
@@ -664,7 +796,7 @@ function questions(go) {
   const send = () => {
     const lines = chosen().map((q) => `${q.text} — ${q.options[answers[q.field]].label}`);
     answers = {};
-    say(lines.join('\n'));
+    sayOf(lines.join('\n'));
   };
   const button = go(words.input.button, send);
   button.disabled ||= chosen().length === 0;
@@ -1430,27 +1562,52 @@ function ofRoom(place) {
 
 // ---------------------------------------------------------------- a page with no house yet
 
-function start() {
-  if (document.body.className === 'start') return;
-  document.body.className = 'start';
-  const { head, text, examples } = words.start;
-  const write = writer(words.room.button, say);
-  const example = (t) =>
-    el('button', { class: 'example', text: t, onclick: () => write.put(t) });
+/** The page for one more house; the others are there meanwhile. */
+async function begin() {
+  try {
+    others = new Set((await houses()).all.map((p) => p.name));
+  } catch (e) {
+    return failure(e);
+  }
+  const { words: own } = house?.brief || {};
+  house = null;
+  start(own);
+}
+
+/** The page for a new house is over. */
+function leave() {
+  if (others) document.body.className = '';
+  others = null;
+}
+
+/** Where a house begins: with the words of the user, which may be his `own` of the last one. */
+function start(own) {
+  if (document.body.className === 'start' && !others) return;
+  const { head, text, examples, before } = words.start;
+  const send = (told) => (others ? say(fill(words.say.begin, { text: told })) : say(told));
+  const write = writer(words.room.button, send);
+  const example = (t, more) =>
+    el('button', { class: 'example', onclick: () => write.put(t) }, more, el('span', { text: t }));
   const file = el('button', { class: 'also', text: words.attach, onclick: attach });
   write.lastChild.append(file);
-  document.body.replaceChildren(
-    el('div', { id: 'news' }),
-    el(
-      'div',
-      { id: 'start' },
-      away(),
-      el('h1', { text: head }),
-      el('p', { text }),
-      examples.map(example),
-      write,
-    ),
+  const back = () => {
+    leave();
+    askAnew();
+  };
+  const place = el(
+    'div',
+    { id: 'start' },
+    away(),
+    others?.size > 0 && line('left', words.start.back, back),
+    el('h1', { text: head }),
+    el('p', { text }),
+    own && example(own, el('small', { text: before })),
+    examples.map((t) => example(t)),
+    write,
   );
+  draw('start', el('div', { id: 'news' }), place);
+  news();
+  if (key) houses().then(({ deleted }) => deleted && place.append(undo(deleted)), () => {});
 }
 
 theme();

@@ -1301,9 +1301,17 @@
       "north": "N"
     },
     "page": {
-      "houses": "Houses",
-      "follow": "The house we talk about",
+      "menu": "Menu",
       "new_house": "A new house",
+      "delete": {
+        "button": "Delete",
+        "sure": "Delete the house “{title}”? You can have it back until you delete the next one.",
+        "keep": "Keep it",
+        "done": "The house is deleted.",
+        "busy": "Work on this house is going on: wait until it is over, or stop it.",
+        "gone": "This house has been deleted",
+        "back": "Bring back “{title}”"
+      },
       "steps": {
         "brief": "Brief",
         "plan": "Plan",
@@ -1403,10 +1411,12 @@
       "start": {
         "head": "How do you see the house?",
         "text": "Write it in the chat in your own words. You can attach a file: the contour of your plot from Google Earth, a DXF sketch or the PDF of a soil report. For example:",
+        "before": "This is how you described the last house:",
         "examples": [
           "A two-storey house of 150 m²: a kitchen with a living room, three bedrooms, two bathrooms, a study. The plot is 20 by 30 metres, the entry is from the south.",
           "A single-storey house for my parents, 90 m²: a living room, a kitchen, two bedrooms, a terrace."
-        ]
+        ],
+        "back": "Back to the house"
       },
       "attach": "Attach a file",
       "input": {
@@ -1462,7 +1472,8 @@
         "head": "Such a house does not fit. These changes have been checked, with each it does:"
       },
       "say": {
-        "new_house": "Let us begin a new house.",
+        "begin": "Begin a new house, as a project of its own. {text}",
+        "of": "{text} Project: {project}.",
         "confirm": "The brief is right, I confirm it.",
         "correct": "Correct the brief: {text}",
         "plan": "Suggest plans.",
@@ -1482,6 +1493,7 @@
         "back": "Bring the house back to what it was before change {seq} ({what}).",
         "file": "I attach the file {name}{project}. Sikkatu has it already, there is no need to send it: blob {blob}. {read}",
         "file_project": " to the project {project}",
+        "file_new": " for a new house, which needs a project of its own",
         "file_by": "Read it with the operation {op}.",
         "file_read": "Read it.",
         "sketch": "Read my sketch from SikkatuCAD: {file}.",
@@ -1547,6 +1559,7 @@
       "offline": "Sikkatu does not answer",
       "again": "Connect again",
       "no_key": "This page is opened by the package Sikkatu in Operit: its address has no key",
+      "deaf": "The plugin Sikkatu was replaced or switched off, and this screen has lost Operit. Open any other screen in the menu of Operit and come back: the house is where it was.",
       "whole": "The whole plan",
       "bigger": "Zoom in",
       "smaller": "Zoom out",
@@ -1566,7 +1579,7 @@
       "SIKKATU_LLM": "The language model of the server: live, off, or empty for what the project is set to"
     },
     "advice": "How to work with Sikkatu.\n1. project is the name of a project from sikkatu:project_list, a new house is sikkatu:project_new; reason is why, in the words of the user, up to 300 characters; dry_run: true only shows what would come out. Begin with sikkatu:project_status: it has the stage, the questions for the user and the operations that are open now.\n2. The rules are in the skills: first sikkatu:skill with name = call-protocol, then the skill of the stage. There and in the descriptions an operation is named with a dot: struct.derive is sikkatu:struct_derive.\n3. Pass what the user says of the house to sikkatu:brief_parse word for word (text) together with your reading of it (facts): it is you who reads.\n4. Take numbers and conclusions only from the answers; compute and promise nothing yourself. ok: false is a refusal: what is in the way and what to do is in error.\n5. The package waits for a long operation itself. When job comes instead of the answer, ask sikkatu:job, and do not call the same operation a second time.\n6. Send a file of the user (a DXF sketch, a plot from a map in KML, the PDF of a soil report) with sikkatu:upload and give the blob you get to the operation. sikkatu:save hands out the finished files.",
-    "advice_show": "7. To show the house in the conversation, put a line of its own into your answer: <sikkatu project=\"NAME\"></sikkatu> — the plan with its rooms appears there. Put it when the house has changed or a plan is to be chosen, and do not retell the plan in words.\nThe house in three dimensions: <sikkatu project=\"NAME\" look=\"way\"></sikkatu>, where house is from outside, way is where the weight goes, piles, used is how much of the strength is taken, sag.\n8. The screen of Sikkatu may be open beside the conversation: what the user presses there comes as his message. “Storey 1, “Kitchen” (spc-4): make it bigger” is a request about the room spc-4.\n9. SikkatuCAD is the app of this device in which the house is seen from all sides and the user writes notes, edits the model, draws a sketch. Asked to show the house there: sikkatu:out_publish with show. The notes and edits from there: sikkatu:edits_fetch; when a note is done with, close it by answers in sikkatu:out_publish; do the edits by the calls of repeat as they are, and say of an edit without op that no operation does it.\n10. A soil report in PDF is read by sikkatu:geology_read, and with this very model of yours: do not open it yourself and copy no values out of it. The reading takes some minutes, and the tool waits for it. What to ask the user then is told by the skill geology-from-report.",
+    "advice_show": "7. To show the house in the conversation, put a line of its own into your answer: <sikkatu project=\"NAME\"></sikkatu> — the plan with its rooms appears there. Put it when the house has changed or a plan is to be chosen, and do not retell the plan in words.\nThe house in three dimensions: <sikkatu project=\"NAME\" look=\"way\"></sikkatu>, where house is from outside, way is where the weight goes, piles, used is how much of the strength is taken, sag.\n8. The screen of Sikkatu may be open beside the conversation: what the user presses there comes as his message. “Storey 1, “Kitchen” (spc-4): make it bigger” is a request about the room spc-4. A new house is always a new project with a name of its own: leave the earlier one as it is. Only the user himself can delete a house: the screen of Sikkatu, menu ⋮.\n9. SikkatuCAD is the app of this device in which the house is seen from all sides and the user writes notes, edits the model, draws a sketch. Asked to show the house there: sikkatu:out_publish with show. The notes and edits from there: sikkatu:edits_fetch; when a note is done with, close it by answers in sikkatu:out_publish; do the edits by the calls of repeat as they are, and say of an edit without op that no operation does it.\n10. A soil report in PDF is read by sikkatu:geology_read, and with this very model of yours: do not open it yourself and copy no values out of it. The reading takes some minutes, and the tool waits for it. What to ask the user then is told by the skill geology-from-report.",
     "job": "How the operation ended that answered with a job. It waits for the end itself; done: the answer of the operation is in reply.",
     "upload": "Sends a file of the user (a DXF sketch, a plot from a map in KML, KMZ or GeoJSON, the PDF of a soil report, a JSON of boreholes) to Sikkatu. The answer has a blob: give it to the operation together with the name of the file, sikkatu:sketch_read, sikkatu:site_import or sikkatu:geology_read for one. The file waits for a day.",
     "upload_path": "the path of the file on the device, /sdcard/Download/plan.dxf for one; of a file attached to the conversation, the id of its <attachment>, or its name when that is not to be seen",

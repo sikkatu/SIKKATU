@@ -140,6 +140,13 @@ button:disabled { opacity: .45; cursor: default; }
 
 .go { background: var(--accent); color: var(--on-accent); font-weight: 600; }
 
+.go.bad { background: var(--bad); color: var(--card); }
+
+/* A line of the menu, or one like it: a sign and what it does. */
+.line { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 10px 12px; border-radius: 10px; }
+
+.line svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
 .also { border: 1px solid var(--line); background: var(--card); }
 
 .chip { padding: 6px 13px; min-height: 36px; border: 1px solid var(--line); background: var(--card); }
@@ -182,6 +189,8 @@ button:disabled { opacity: .45; cursor: default; }
 
 #news { grid-area: news; }
 
+#news:not(:empty) { margin-bottom: 8px; }
+
 .news { display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 14px; background: var(--tint); }
 
 .news span { flex: 1; min-width: 0; }
@@ -201,6 +210,8 @@ button:disabled { opacity: .45; cursor: default; }
 /* ---------------------------------------------------------------- what is to be done now */
 
 #next { grid-area: next; margin: 0 10px 8px; padding: 12px 14px; background: var(--card); border-radius: 14px; max-height: 46vh; overflow: auto; }
+
+#next:empty { display: none; }
 
 #next h2 { margin: 0 0 8px; font-size: 16px; }
 
@@ -356,15 +367,27 @@ svg .pile > .on { stroke: var(--bad); stroke-width: 160; paint-order: stroke; }
 
 #menu > div { background: var(--card); border-radius: 16px; max-width: 460px; max-height: 80vh; overflow: auto; padding: 8px; box-shadow: 0 8px 30px rgb(0 0 0 / .25); }
 
-#menu button { display: block; width: 100%; padding: 10px 12px; border-radius: 10px; min-height: 44px; }
+#menu .line { width: 100%; }
 
-#menu button[aria-checked="true"] { background: var(--tint); }
+#menu .of { display: flex; align-items: center; gap: 4px; }
+
+#menu .of > button:first-child { flex: 1; min-width: 0; min-height: 44px; padding: 10px 12px; border-radius: 10px; overflow-wrap: anywhere; }
+
+#menu .of > button[aria-current] { background: var(--tint); }
+
+#menu .of > .icon { width: 44px; height: 44px; color: var(--soft); }
+
+#menu .sure { flex: 1; padding: 10px 12px 12px; border-radius: 10px; background: var(--bad-tint); }
+
+#menu .sure p { margin: 0 0 10px; overflow-wrap: anywhere; }
 
 #menu small { display: block; color: var(--soft); }
 
 #toast { position: fixed; inset-inline: 16px; bottom: 18px; margin: auto; width: fit-content; max-width: 90%; padding: 10px 16px; border-radius: 20px; background: var(--ink); color: var(--card); z-index: 3; box-shadow: 0 4px 16px rgb(0 0 0 / .3); }
 
 #toast.bad { background: var(--bad); }
+
+#toast .line { min-height: 36px; padding: 4px 0 0; font-weight: 600; }
 
 /* ---------------------------------------------------------------- a page with no house yet */
 
@@ -377,7 +400,15 @@ body.start { display: block; }
 
 #start p { color: var(--soft); margin: 0 0 12px; }
 
+#start > .line { padding-inline-start: 0; margin: -10px 0 8px; color: var(--soft); }
+
+#start > .line:last-child { margin: 14px 0 0; }
+
 #start .example { display: block; width: 100%; padding: 12px 14px; margin-bottom: 8px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); }
+
+#start .example small { display: block; color: var(--soft); }
+
+#start .example span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
 
 #start textarea { margin-top: 14px; min-height: 96px; background: var(--card); }
 
@@ -424,9 +455,7 @@ body.card #next h2 { font-size: 15px; }
 
 .link header b { flex: 1; font-size: 17px; }
 
-#menu .link button { display: inline-block; width: auto; border-radius: 20px; padding: 8px 16px; min-height: 40px; }
-
-#menu .link .icon { display: grid; width: 40px; padding: 0; margin: -8px -8px 0 0; }
+.link .icon { margin: -8px -8px 0 0; }
 
 .link ol { margin: 8px 0 12px; padding-inline-start: 22px; }
 

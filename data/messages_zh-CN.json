@@ -1301,9 +1301,17 @@
       "north": "北"
     },
     "page": {
-      "houses": "房子",
-      "follow": "正在谈论的房子",
+      "menu": "菜单",
       "new_house": "新房子",
+      "delete": {
+        "button": "删除",
+        "sure": "要删除房子“{title}”吗？在删除下一座之前都可以恢复。",
+        "keep": "保留",
+        "done": "房子已删除。",
+        "busy": "这座房子正在处理中：请等它结束，或先停止它。",
+        "gone": "这座房子已被删除",
+        "back": "恢复“{title}”"
+      },
       "steps": {
         "brief": "需求",
         "plan": "平面",
@@ -1403,10 +1411,12 @@
       "start": {
         "head": "您想要怎样的房子？",
         "text": "用自己的话写在对话里。也可以附上文件：Google Earth 导出的地块轮廓、DXF 草图或勘察报告 PDF。例如：",
+        "before": "您是这样描述上一座房子的：",
         "examples": [
           "两层楼，150 平方米：开放式厨房客厅、三间卧室、两个卫生间、一间书房。地块 20 乘 30 米，入口朝南。",
           "给父母的平房，90 平方米：客厅、厨房、两间卧室、一个露台。"
-        ]
+        ],
+        "back": "返回房子"
       },
       "attach": "附上文件",
       "input": {
@@ -1462,7 +1472,8 @@
         "head": "这样的房屋放不下。以下改动已验证可行："
       },
       "say": {
-        "new_house": "我们开始设计一座新房子。",
+        "begin": "请开始一座新房子，单独建一个项目。{text}",
+        "of": "{text}（项目 {project}）",
         "confirm": "需求正确，我确认。",
         "correct": "请修改需求：{text}",
         "plan": "请给出平面方案。",
@@ -1482,6 +1493,7 @@
         "back": "请把房屋恢复到更改 {seq}（{what}）之前。",
         "file": "附上文件 {name}{project}。文件已在 Sikkatu 中，无需再发送：blob {blob}。{read}",
         "file_project": "（项目 {project}）",
+        "file_new": "（用于新房子，需要单独的项目）",
         "file_by": "请用操作 {op} 读取。",
         "file_read": "请读取。",
         "sketch": "读取我在 SikkatuCAD 中画的草图：{file}。",
@@ -1547,6 +1559,7 @@
       "offline": "Sikkatu 没有响应",
       "again": "重新连接",
       "no_key": "此页面由 Operit 中的 Sikkatu 包打开：地址中没有密钥",
+      "deaf": "Sikkatu 插件被更换或关闭过，此页面已与 Operit 断开。请在 Operit 菜单中打开任意其他页面，再回到这里：房子还在。",
       "whole": "全图",
       "bigger": "放大",
       "smaller": "缩小",
@@ -1566,7 +1579,7 @@
       "SIKKATU_LLM": "服务器的语言模型：live、off，留空则按项目设置"
     },
     "advice": "如何使用 Sikkatu。\n1. project 是 sikkatu:project_list 中的项目名，新房子用 sikkatu:project_new；reason 是原因，用用户的话，最多 300 字符；dry_run: true 只显示结果，不写入。先调用 sikkatu:project_status：返回阶段（stage）、要问用户的问题以及当前开放的操作。\n2. 工作规则在技能中：先用 sikkatu:skill，name = call-protocol，再读取当前阶段的技能。技能和描述中的操作名带点：struct.derive 就是 sikkatu:struct_derive。\n3. 用户关于房屋的话要逐字交给 sikkatu:brief_parse（text），并附上你的解析（facts）：解析由你完成。\n4. 数字和结论只取自返回内容，不要自己计算或承诺。ok: false 表示拒绝：原因和办法在 error 中。\n5. 长时间操作由包自行等待。如果返回的是 job 而不是结果，请调用 sikkatu:job，不要重复调用同一操作。\n6. 用户的文件（DXF 草图、KML 地块、勘察报告 PDF）用 sikkatu:upload 发送，并把得到的 blob 交给操作。成品文件由 sikkatu:save 提供。",
-    "advice_show": "7. 要在对话中展示房屋，请在回答中单独写一行 <sikkatu project=\"名称\"></sikkatu>，该处会出现带房间的平面。房屋有变化或需要选择平面时加上它，不要用文字复述平面。\n三维房屋：<sikkatu project=\"名称\" look=\"way\"></sikkatu>，其中 house 为外观，way 为重量的传递，piles 为桩，used 为强度利用率，sag 为挠度。\n8. 对话旁可能打开着 Sikkatu 屏幕：用户在上面点的内容会作为他的消息发来。“第 1 层，“厨房”（spc-4）：加大”就是对房间 spc-4 的请求。\n9. SikkatuCAD 是本设备上的应用，可从各个方向查看房屋，用户在其中写备注、修改模型、画草图。要在那里显示房屋：sikkatu:out_publish 加 show。取回备注和修改：sikkatu:edits_fetch；备注处理完后用 sikkatu:out_publish 的 answers 关闭；修改按 repeat 中的调用原样执行，没有 op 的修改请说明没有对应的操作。\n10. PDF 勘察报告由 sikkatu:geology_read 读取，用的就是你这个模型：不要自己打开它，也不要从中摘录数值。读取需要几分钟，工具会自行等待。之后该问用户什么，见技能 geology-from-report。",
+    "advice_show": "7. 要在对话中展示房屋，请在回答中单独写一行 <sikkatu project=\"名称\"></sikkatu>，该处会出现带房间的平面。房屋有变化或需要选择平面时加上它，不要用文字复述平面。\n三维房屋：<sikkatu project=\"名称\" look=\"way\"></sikkatu>，其中 house 为外观，way 为重量的传递，piles 为桩，used 为强度利用率，sag 为挠度。\n8. 对话旁可能打开着 Sikkatu 屏幕：用户在上面点的内容会作为他的消息发来。“第 1 层，“厨房”（spc-4）：加大”就是对房间 spc-4 的请求。新房子一律新建项目并用新名称：不要改动之前的房子。只有用户自己能删除房子：在 Sikkatu 屏幕的 ⋮ 菜单中。\n9. SikkatuCAD 是本设备上的应用，可从各个方向查看房屋，用户在其中写备注、修改模型、画草图。要在那里显示房屋：sikkatu:out_publish 加 show。取回备注和修改：sikkatu:edits_fetch；备注处理完后用 sikkatu:out_publish 的 answers 关闭；修改按 repeat 中的调用原样执行，没有 op 的修改请说明没有对应的操作。\n10. PDF 勘察报告由 sikkatu:geology_read 读取，用的就是你这个模型：不要自己打开它，也不要从中摘录数值。读取需要几分钟，工具会自行等待。之后该问用户什么，见技能 geology-from-report。",
     "job": "返回 job 的操作结果如何。会自行等待结束；done 时操作的结果在 reply 中。",
     "upload": "把用户的文件（DXF 草图、KML、KMZ 或 GeoJSON 格式的地块、勘察报告 PDF、钻孔 JSON）发送到 Sikkatu。返回 blob：连同文件名一起交给操作，例如 sikkatu:sketch_read、sikkatu:site_import 或 sikkatu:geology_read。文件保留一天。",
     "upload_path": "设备上的文件路径，例如 /sdcard/Download/plan.dxf；附加到对话中的文件用其 <attachment> 的 id，看不到时用文件名",

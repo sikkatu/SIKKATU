@@ -10,7 +10,7 @@
 //! Nothing is counted here: the numbers are those the operations give out.
 
 use std::fs;
-use std::io::{Read, Seek, SeekFrom};
+use std::io::{BufRead, BufReader, Read, Seek, SeekFrom};
 use std::path::Path;
 use std::time::UNIX_EPOCH;
 
@@ -40,6 +40,8 @@ const FINDINGS: usize = 40;
 const CHANGES: usize = 30;
 /// So much of the end of the journal is read for them, bytes.
 const JOURNAL_END: u64 = 512 * 1024;
+/// So much of its beginning for the first words of the user.
+const JOURNAL_BEGIN: u64 = 512 * 1024;
 
 /// What a picture is of.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -172,6 +174,8 @@ pub fn house(root: &Path) -> Result<Value, CallError> {
         "lang": crate::lang::of_project(&model),
         "stage": stage,
         "brief": {
+            // What the user said first: whoever begins anew need not write it again.
+            "words": first_words(root),
             "text": summary(&model),
             "confirmed": confirmed == Some(&summary_hash(&model)),
             "questions": missing(&model).questions,
@@ -334,6 +338,18 @@ fn changes(root: &Path) -> Vec<Value> {
         }
     }
     out
+}
+
+/// The words the first call of `brief.parse` was given; none while there was no such call.
+fn first_words(root: &Path) -> Option<String> {
+    let journal = fs::File::open(root.join("ops.jsonl")).ok()?;
+    let lines = BufReader::new(journal.take(JOURNAL_BEGIN)).lines();
+    let told = |line: String| {
+        let l: crate::journal::Line = serde_json::from_str(&line).ok()?;
+        let words = l.args["text"].as_str()?.trim();
+        (l.op == "brief.parse" && l.result == "ok").then(|| words.to_string())
+    };
+    lines.map_while(Result::ok).find_map(told)
 }
 
 /// The end of the journal of the project.

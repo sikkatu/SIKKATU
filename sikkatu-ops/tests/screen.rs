@@ -82,6 +82,7 @@ fn screen_follows_a_brief_to_its_plan() {
     assert_eq!(h["changes"], json!([]));
     assert_eq!((&h["plot"], &h["things"]), (&Value::Null, &json!([])));
     assert_eq!(picture(&p, Shown::Plot).unwrap(), None);
+    assert_eq!(h["brief"]["words"], Value::Null);
 
     let text = fs::read_to_string(tests_dir().join("briefs/b01.txt")).unwrap();
     let before = stamp(&p);
@@ -91,6 +92,7 @@ fn screen_follows_a_brief_to_its_plan() {
     let h = house(&p).unwrap();
     assert_eq!(h["stage"], "summary");
     assert_eq!(names(&h["changes"], "op"), ["brief.parse"]);
+    assert_eq!(h["brief"]["words"], text.trim());
     assert_eq!(
         (&h["brief"]["text"], &h["brief"]["confirmed"]),
         (&s["text"], &json!(false))
@@ -105,6 +107,8 @@ fn screen_follows_a_brief_to_its_plan() {
         (&h["stage"], &h["brief"]["confirmed"]),
         (&json!("plan"), &json!(true))
     );
+    // The first words of the user, whatever has been called since.
+    assert_eq!(h["brief"]["words"], text.trim());
     let v = &h["variants"];
     assert_eq!((&v["run"], &v["sketch"]), (&g["run"], &json!(false)));
     let run = v["run"].as_str().unwrap();

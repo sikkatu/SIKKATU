@@ -26,8 +26,8 @@
 //! the token of the server ([`crate::token`]). A page of a browser may reach this device too,
 //! so a request with the `Origin` of another place, or for another `Host`, is refused before
 //! anything else, and no answer lets a page read it (there are no headers of CORS). Whoever
-//! calls is the agent. The page of the server itself has a key that only shows, and links
-//! SikkatuCAD.
+//! calls is the agent. The page of the server itself has a key that makes no call: it shows,
+//! links SikkatuCAD, and chooses and deletes a house for the user.
 //!
 //! Long calls. A call runs by itself ([`crate::jobs`]; the changes one after another, the
 //! reads beside them), and the connection only waits for it: `?wait=SECONDS` (at most
@@ -62,8 +62,8 @@ use std::time::{Duration, Instant, SystemTime};
 use serde_json::{json, Map, Value};
 use sikkatu_ops::util::failpoint;
 use sikkatu_ops::{
-    dispatch_with, lock, project_dir, sha256_hex, skills, staging, utc_now, Call, CallCode,
-    CallError, Channel, SCHEMA_VERSION,
+    deleted, dispatch_with, lock, project_dir, sha256_hex, skills, staging, utc_now, Call,
+    CallCode, CallError, Channel, SCHEMA_VERSION,
 };
 
 use crate::calls::{Calls, Settings};
@@ -261,8 +261,9 @@ fn serve(s: &Arc<Shared>, stream: TcpStream) {
         && conn
             .send(&answer, body, longer(within, answer.len()))
             .is_ok();
-    // A page looks all the time: only what went wrong with it is told.
-    if !(sent && answer.status == 200 && note.path.starts_with("/view")) {
+    // A page looks all the time: only what went wrong with it is told, and what it did.
+    let looks = note.method == "GET" && note.path.starts_with("/view");
+    if !(sent && answer.status == 200 && looks) {
         (s.calls.settings.log)(&format!(
             "{} {} {} {} {} {} {} ms",
             utc_now().as_str(),
@@ -318,7 +319,11 @@ fn route(s: &Arc<Shared>, conn: &mut Conn, head: &Head, note: &mut Note) -> Resu
         return Ok(Answer::json(200, s.health.as_str()));
     }
     if let ["view", ..] = names.as_slice() {
-        only("GET")?;
+        only(match names.as_slice() {
+            ["view", "house", _] => "GET, POST, DELETE",
+            ["view", "deleted", _] => "POST",
+            _ => "GET",
+        })?;
         let tag = if names.last() == Some(&"texts") {
             query.take("lang")
         } else {
@@ -372,7 +377,21 @@ fn route(s: &Arc<Shared>, conn: &mut Conn, head: &Head, note: &mut Note) -> Resu
         }
         ["view", "houses"] => {
             query.end()?;
-            Ok(ask(s, "project.list", note))
+            let deleted = json!(deleted::deleted(&s.calls.settings.projects));
+            Ok(ask(s, "project.list", note).and("deleted", &deleted.to_string()))
+        }
+        ["view", what @ ("house" | "deleted"), project] if method != "GET" => {
+            // Whoever has the token is the agent, and the user is at the page.
+            if by_token.get() {
+                return Err(no_right());
+            }
+            query.end()?;
+            note.project = (*project).to_string();
+            match (*what, method) {
+                ("deleted", _) => view::bring_back(&s.calls, project),
+                (_, "DELETE") => view::delete(&s.calls, project),
+                _ => view::choose(&s.calls, project),
+            }
         }
         ["view", "house", project @ ..] if project.len() < 2 => {
             let (since, wait) = (query.take("since"), query.wait()?);
