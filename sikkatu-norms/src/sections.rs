@@ -47,6 +47,13 @@ pub(crate) struct CrackFile {
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub(crate) struct PunchFile {
+    contour: f64,
+    source: Cite,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct AxialFile {
     rise: f64,
     fall: f64,
@@ -68,6 +75,7 @@ pub(crate) struct SectionsFile {
     crack: CrackFile,
     axial: AxialFile,
     torsion: Number,
+    punch: PunchFile,
 }
 
 /// How a beam carries a shear force: shares of `Rb·b·h0` (the strip between the cracks) and
@@ -125,6 +133,10 @@ pub struct Sections {
     /// The most torsion a rectangle takes: a share of `Rb·b²·h`.
     pub torsion: f64,
     pub torsion_source: Source,
+    /// How far from the face of a column or a pile a plate breaks when one is pushed through
+    /// it, in depths of the plate.
+    pub punch: f64,
+    pub punch_source: Source,
 }
 
 impl SectionsFile {
@@ -161,6 +173,8 @@ impl SectionsFile {
             },
             torsion: self.torsion.v,
             torsion_source: whole(d, &self.torsion.source)?,
+            punch: self.punch.contour,
+            punch_source: whole(d, &self.punch.source)?,
         };
         let q = &s.shear;
         let fine = 0.0 < s.eps_b1_red
@@ -174,7 +188,9 @@ impl SectionsFile {
             && 0.0 < q.rise
             && q.rise < q.fall
             && q.fall < 1.0
-            && 0.0 < q.tension;
+            && 0.0 < q.tension
+            && 0.0 < s.punch
+            && s.punch <= 1.0;
         fine.then_some(s)
             .ok_or_else(|| "sections.json: the numbers are out of order".to_string())
     }

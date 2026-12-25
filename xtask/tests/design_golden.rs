@@ -3,7 +3,7 @@
 //! them another way.
 
 use sikkatu_model::design::Design;
-use sikkatu_model::{Code, Project};
+use sikkatu_model::{Code, Project, Real};
 use sikkatu_verify::{verify_in, Beside, Scope};
 use xtask::design::{designed, differing, run, SAMPLES};
 
@@ -39,8 +39,10 @@ fn the_bars_of_the_samples_are_enough() {
         assert!(d.summary.watch.is_empty(), "{name}: {:?}", d.summary.watch);
 
         // Stirrups three times as far apart, thinner bars at the bottom of every beam, the
-        // bars of both directions at one height, a beam forgotten: each is found.
+        // bars of both directions at one height, a beam forgotten: each is found. So are nets
+        // three times as sparse, thin ones, too little concrete under them, a floor forgotten.
         let [mut wide, mut thin, mut flat, mut bare] = [(); 4].map(|()| d.clone());
+        let [mut sparse, mut weak, mut near, mut open] = [(); 4].map(|()| d.clone());
         for l in wide.lines.iter_mut().flat_map(|l| &mut l.spans) {
             l.ties.near_mm *= 3;
             l.ties.between_mm *= 3;
@@ -52,6 +54,16 @@ fn the_bars_of_the_samples_are_enough() {
             (l.over_mm, l.under_mm) = (25, 25);
         }
         bare.lines.pop();
+        for p in &mut sparse.plates {
+            p.step_mm *= 3;
+        }
+        for p in &mut weak.plates {
+            p.d_mm = 6;
+        }
+        for p in &mut near.plates {
+            p.under_mm = Real(10.0);
+        }
+        open.plates.pop();
         let has = |d: &Design, code: Code, word: &str| {
             let found = codes(d, &p);
             assert!(
@@ -64,6 +76,36 @@ fn the_bars_of_the_samples_are_enough() {
         has(&thin, Code::DetailingViolation, "thin");
         has(&flat, Code::DetailingViolation, "joint");
         has(&bare, Code::DetailingViolation, "least");
+        has(&sparse, Code::DetailingViolation, "far");
+        has(&sparse, Code::UtilOver, "strength");
+        has(&weak, Code::UtilOver, "strength");
+        has(&near, Code::DetailingViolation, "cover");
+        // The upper net pressed down onto the bars of the beams, and a net too thick for the
+        // slab: concrete does not pass between it and the lower one.
+        let [mut low, mut thick] = [(); 2].map(|()| d.clone());
+        for p in low.plates.iter_mut().filter(|p| !p.raft) {
+            p.over_mm = Real(p.over_mm.0 + 15.0);
+        }
+        for p in thick.plates.iter_mut().filter(|p| !p.raft) {
+            p.d_mm = 25;
+        }
+        has(&low, Code::DetailingViolation, "joint");
+        has(&thick, Code::DetailingViolation, "gap");
+        has(&open, Code::DetailingViolation, "least");
+        // A flight with a third of the bars along its bottom; a raft whose nets lie so deep in it
+        // that its columns go through.
+        let mut stair = d.clone();
+        for f in &mut stair.flights {
+            f.step_mm *= 3;
+        }
+        has(&stair, Code::UtilOver, "strength");
+        let mut deep = d.clone();
+        for p in deep.plates.iter_mut().filter(|p| p.raft) {
+            p.under_mm = Real(260.0);
+        }
+        if deep != d {
+            has(&deep, Code::UtilOver, "punch");
+        }
     }
 }
 
@@ -115,9 +157,37 @@ fn the_rules_of_the_bars_hold() {
         }
         assert!(of(false).all(|y| y.over_mm > y.under_mm), "{name}");
 
+        // The nets: of the diameters and the steps there are, of one kind but for a raft, every
+        // slab of the house in one of them and none in two.
+        let net = &own.net;
+        let mut slabs = Vec::new();
+        for p in &d.plates {
+            assert!(net.steps_mm.contains(&p.step_mm), "{name}: {}", p.step_mm);
+            assert!(p.d_mm >= net.least_mm, "{name}: {}", p.d_mm);
+            for s in &p.slabs {
+                let all = s.bottom.iter().chain(&s.top);
+                assert!(all.clone().all(|u| u.used.0 <= 1.0 && u.crack.0 <= 1.0));
+                assert!(s.shear.0 <= 1.0 && s.punched.iter().all(|x| x.used.0 <= 1.0));
+                assert_eq!(s.punched.len(), if p.raft { 2 } else { 0 });
+                slabs.push(s.id.as_str());
+            }
+        }
+        slabs.sort_unstable();
+        assert!(slabs.windows(2).all(|w| w[0] != w[1]) && !slabs.is_empty());
+        let of_floors = d.summary.nets.iter().filter(|n| !n.raft).count();
+        assert!(of_floors <= 1 && d.summary.nets.len() <= 2, "{name}");
+        // A house on a raft has no other floor on the ground.
+        assert_eq!(d.ground.is_some(), !d.plates.iter().any(|p| p.raft));
+        for f in &d.flights {
+            assert!(f.used.0 <= 1.0 && f.crack.0 <= 1.0, "{name}: {}", f.id);
+        }
+
         let left = d.columns.iter().flat_map(|c| c.left.values());
         let spans = d.lines.iter().flat_map(|l| &l.spans);
         let left = left.chain(spans.flat_map(|s| s.left.values()));
+        let slabs = d.plates.iter().flat_map(|p| &p.slabs);
+        let left = left.chain(slabs.flat_map(|s| s.left.values()));
+        let left = left.chain(d.flights.iter().flat_map(|f| f.left.values()));
         assert!(
             left.clone().count() > 100 && left.clone().all(|v| v.0 >= 1.0),
             "{name}"

@@ -18,7 +18,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
-use sikkatu_model::design::{Design, DESIGN, DESIGN_PREFIX};
+use sikkatu_model::design::{Design, NetKind, DESIGN, DESIGN_PREFIX};
 use sikkatu_model::results::{Balance, Forces, Results, SagSaid, SlabForces, RUN_PREFIX};
 use sikkatu_model::{from_json_str, sha256_hex, Project, Real};
 use sikkatu_norms::weights::G;
@@ -30,8 +30,13 @@ use sikkatu_struct::way_down;
 pub struct Bars {
     pub run: String,
     pub kg: f64,
+    /// Of it in the slabs, the raft, the stairs and the floor on the ground.
+    pub slabs_kg: f64,
     pub hours: f64,
     pub diameters_mm: Vec<i64>,
+    /// The nets of the slabs: a diameter at a step, and in how many places one more bar goes
+    /// between every two.
+    pub nets: String,
     /// How many kinds of columns there are.
     pub kinds: usize,
     /// How much of its strength the part most used uses.
@@ -223,7 +228,9 @@ pub fn look(p: &Path, again: &Path) -> Result<Look, String> {
         bars: Bars {
             run: of_bars,
             kg: bars.summary.kg.0,
+            slabs_kg: bars.summary.slabs_kg.0,
             hours: bars.summary.hours.0,
+            nets: nets(&bars),
             diameters_mm: bars.steel.diameters_mm,
             kinds: bars.summary.columns.len(),
             used: bars.summary.most_used.map_or(0.0, |m| m.used.0),
@@ -233,6 +240,23 @@ pub fn look(p: &Path, again: &Path) -> Result<Look, String> {
         finer: finer(&results, &forces, &cut),
         run,
     })
+}
+
+/// The nets of a house in a word: `10@200+2`, with one of a raft `10@200 raft 12@200`.
+fn nets(d: &Design) -> String {
+    let of = |n: &NetKind| {
+        let raft = if n.raft { "raft " } else { "" };
+        let more = match n.more {
+            0 => String::new(),
+            m => format!("+{m}"),
+        };
+        format!("{raft}{}@{}{more}", n.d_mm, n.step_mm)
+    };
+    let all: Vec<String> = d.summary.nets.iter().map(of).collect();
+    match all.is_empty() {
+        true => "-".to_string(),
+        false => all.join(" "),
+    }
 }
 
 /// Pairs of numbers of one kind.

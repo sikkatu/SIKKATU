@@ -5,6 +5,8 @@ use std::path::PathBuf;
 
 use serde::Deserialize;
 use sikkatu_design::column::Way;
+use sikkatu_design::plate::{asked, BOTTOM, TOP};
+use sikkatu_design::punch::Press;
 use sikkatu_design::section::{Concrete, Forces, Section, Steel};
 use sikkatu_design::shape::{Bar, Shape};
 use sikkatu_design::shear::Web;
@@ -52,6 +54,10 @@ struct Acting {
     n_long_kn: f64,
     mx_long_knm: f64,
     my_long_knm: f64,
+    /// Of a slab: along X, along Y and the twisting one, by the metre.
+    x_knm: f64,
+    y_knm: f64,
+    xy_knm: f64,
 }
 
 #[derive(Default, Deserialize)]
@@ -63,6 +69,26 @@ struct Expected {
     as_total_mm2: Option<f64>,
     eta_x: Option<f64>,
     eta_y: Option<f64>,
+    x_bottom_knm: Option<f64>,
+    y_bottom_knm: Option<f64>,
+    as_x_bottom_mm2: Option<f64>,
+    as_y_bottom_mm2: Option<f64>,
+    as_x_top_mm2: Option<f64>,
+    as_y_top_mm2: Option<f64>,
+    shear_used: Option<f64>,
+}
+
+/// What presses on a raft.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Presses {
+    what: String,
+    side_mm: f64,
+    /// From its face to two edges of the raft; far from them when there is none.
+    #[serde(default)]
+    to_edges_mm: Option<f64>,
+    kn: f64,
+    used: f64,
 }
 
 #[derive(Deserialize)]
@@ -76,7 +102,11 @@ struct Member {
     ties: Option<Ties>,
     #[serde(default)]
     l0_mm: Option<f64>,
+    #[serde(default)]
     forces: Acting,
+    #[serde(default)]
+    presses: Vec<Presses>,
+    #[serde(default)]
     expected: Expected,
 }
 
@@ -191,5 +221,63 @@ fn member_hand_cases() {
         let needs = web.needs(by, f.q_kn * 1e3).unwrap();
         let by_metre = needs / m.ties.as_ref().unwrap().rsw_mpa * 1000.0;
         near(by_metre, x.asw_per_m_mm2.unwrap(), name);
+    }
+}
+
+/// What the bars of a slab along X and along Y take at its bottom and at its top, with the
+/// twisting moment in it, and the steel for that.
+#[test]
+fn slab_hand_case() {
+    let m = Member::read("dc05");
+    let (f, x) = (&m.forces, &m.expected);
+    let takes = |of: f64, face: usize| asked([of, of], f.xy_knm, face);
+    let steel = |of: f64| if of > 0.0 { m.needs(of) } else { 0.0 };
+    for (of, knm, bottom, top) in [
+        (f.x_knm, x.x_bottom_knm, x.as_x_bottom_mm2, x.as_x_top_mm2),
+        (f.y_knm, x.y_bottom_knm, x.as_y_bottom_mm2, x.as_y_top_mm2),
+    ] {
+        assert_eq!(Some(takes(of, BOTTOM)), knm);
+        near(steel(takes(of, BOTTOM)), bottom.unwrap(), "dc05, bottom");
+        near(steel(takes(of, TOP)), top.unwrap(), "dc05, top");
+    }
+}
+
+/// A strip of a raft between piles: its steel, and the shear its concrete carries alone.
+#[test]
+fn raft_strip_hand_case() {
+    let m = Member::read("dc10");
+    let (s, f, x) = (&m.section, &m.forces, &m.expected);
+    near(
+        m.needs(f.bottom_knm),
+        x.as_bottom_mm2.unwrap(),
+        "dc10, bottom",
+    );
+    near(m.needs(f.top_knm), x.as_top_mm2.unwrap(), "dc10, top");
+    let least = package("sp-ru").unwrap().sections().shear.least;
+    let able = least * m.concrete.rbt_mpa * s.b_mm * (s.h_mm - s.a_mm);
+    let used = f.q_kn * 1e3 / able;
+    assert!((used - x.shear_used.unwrap()).abs() < 1e-3, "{used}");
+}
+
+/// What presses on a raft: a column and a pile far from its edges, and a pile in its corner.
+#[test]
+fn punching_hand_cases() {
+    let m = Member::read("dc09");
+    assert_eq!(m.presses.len(), 3);
+    let off = package("sp-ru").unwrap().sections().punch;
+    for p in &m.presses {
+        let near_edge = p.to_edges_mm.map_or(f64::INFINITY, |v| v + p.side_mm / 2.0);
+        let press = Press {
+            id: p.what.clone(),
+            at: [0.0; 2],
+            size: [p.side_mm; 2],
+            from_below: p.what != "column",
+            inside: 0.0,
+            force: p.kn * 1e3,
+            turns: [0.0; 2],
+            edges: [[near_edge, f64::INFINITY]; 2],
+        };
+        let used = press.used(m.section.h_mm - m.section.a_mm, m.concrete.rbt_mpa, off);
+        assert!((used / p.used - 1.0).abs() < 1e-3, "{}: {used}", p.what);
     }
 }

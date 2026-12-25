@@ -12,9 +12,9 @@
 //! * `runs.get {run?, part?, ids?}`: a part of a run: of an analysis its `summary` (with the
 //!   balance of the loads), `piles`, `columns`, `beams` or `slabs`, or `second`, how the second
 //!   calculation by another program compares with it (PR 4.5); of a plan its `candidates`; of
-//!   a `design` (PR 5.2) its steel and its summary, or the bars of the columns and the beams
-//!   of `ids`; `ids` leaves the named elements. Without `run` it is the analysis, or the
-//!   design, of the house as it stands, or the newest there is.
+//!   a `design` (PR 5.2) its steel and its summary, or the bars of the columns, the beams, the
+//!   slabs and the stairs of `ids`; `ids` leaves the named elements. Without `run` it is the
+//!   analysis, or the design, of the house as it stands, or the newest there is.
 
 use std::fs;
 use std::io::Write;
@@ -198,8 +198,8 @@ fn rows(all: Value, ids: &Option<Vec<String>>) -> Vec<Value> {
     list.into_iter().filter(wanted).collect()
 }
 
-/// The bars of a design: of the columns and the lines of beams asked for, or the steel and the
-/// summary alone.
+/// The bars of a design: of the columns, the lines of beams, the slabs and the flights asked for,
+/// or the steel and the summary alone.
 fn bars_of(d: &crate::design::Designed, ids: &Option<Vec<String>>) -> serde_json::Result<Value> {
     let mut out = json!({"run": d.run, "fresh": d.fresh});
     let Some(ids) = ids else {
@@ -213,6 +213,11 @@ fn bars_of(d: &crate::design::Designed, ids: &Option<Vec<String>>) -> serde_json
     let lines = lines.filter(|l| l.spans.iter().any(|s| asked(&s.id)));
     out["columns"] = serde_json::to_value(columns.collect::<Vec<_>>())?;
     out["lines"] = serde_json::to_value(lines.collect::<Vec<_>>())?;
+    let mut slabs = d.design.slab_rows();
+    slabs.retain(|s| asked(s.id));
+    out["slabs"] = serde_json::to_value(slabs)?;
+    let flights = d.design.flights.iter().filter(|f| asked(f.id.as_str()));
+    out["flights"] = serde_json::to_value(flights.collect::<Vec<_>>())?;
     Ok(out)
 }
 

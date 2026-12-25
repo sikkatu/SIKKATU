@@ -13,9 +13,12 @@
 //! * `rebar-over-max`: more steel than concrete can be placed around;
 //! * `slenderness-over`: a column too slender for its height;
 //! * `detailing-violation` with `data.rule`: `least` steel at a face, `thin` bars or stirrups,
-//!   a `gap` too narrow for concrete, bars too `far` apart, stirrups with a `step` too wide,
-//!   bars over a support that `reach` past it too little, bars of two parts in each other's way
-//!   in a `joint` ([`crate::joints`]).
+//!   a `gap` too narrow for concrete, bars too `far` apart, too little concrete over them
+//!   (`cover`), stirrups with a `step` too wide, bars over a support that `reach` past it too
+//!   little, bars of two parts in each other's way in a `joint` ([`crate::joints`]).
+//!
+//! The nets of slabs, rafts and flights are looked at in [`crate::slabs`]; a raft may also give
+//! way to what presses on it (`util-over`, `punch`).
 //!
 //! Without a design the check is skipped ([`NO_DESIGN`]), without a frame as those of the
 //! frame are. Without the forces, as in
@@ -49,42 +52,46 @@ const MOST_FACE: f64 = 0.03;
 /// The texts of the check (`data/texts_<lang>.json`, object `design_check`).
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Texts {
+pub(crate) struct Texts {
     /// `{pct}` of what it has is asked for.
-    strength: String,
-    shear: String,
+    pub strength: String,
+    pub shear: String,
     /// `{pct}` of the width the norms allow.
-    crack: String,
+    pub crack: String,
+    /// What presses on a raft is `{other}`.
+    pub punch: String,
     most: String,
     slender: String,
-    least: String,
+    pub least: String,
     thin: String,
-    gap: String,
-    far: String,
+    pub gap: String,
+    pub far: String,
+    /// `{has}` mm of concrete over the bars.
+    pub cover: String,
     step: String,
     reach: String,
     /// `{needs}` mm are lacking for the bars of two parts to pass each other.
-    joint: String,
+    pub joint: String,
 }
 
-fn texts() -> &'static Texts {
+pub(crate) fn texts() -> &'static Texts {
     static T: ByLang<Texts> = ByLang::new();
     object(TextFile::Texts, "design_check", &T)
 }
 
-fn area(d: i64) -> f64 {
+pub(crate) fn area(d: i64) -> f64 {
     core::f64::consts::FRAC_PI_4 * (d * d) as f64
 }
 
 /// The materials of a section: concrete and steel, MPa, and the strains at which they give up.
 #[derive(Clone, Copy)]
-struct Made {
-    rb: f64,
+pub(crate) struct Made {
+    pub rb: f64,
     /// Where the stress of concrete stops to grow.
     bend: f64,
     even: f64,
     edge: f64,
-    rs: f64,
+    pub rs: f64,
     rsc: f64,
     es: f64,
     stretch: f64,
@@ -203,11 +210,11 @@ fn solved(k: &[[f64; 3]; 3], f: [f64; 3]) -> Option<[f64; 3]> {
 
 /// The forces at a place under a combination, N and N·mm: each has its least and its most.
 #[derive(Clone, Copy)]
-struct Act {
+pub(crate) struct Act {
     lasts: bool,
-    n: [f64; 2],
-    m: [f64; 2],
-    side: [f64; 2],
+    pub n: [f64; 2],
+    pub m: [f64; 2],
+    pub side: [f64; 2],
     v: f64,
     /// The largest of the parts that act long, without a sign.
     n_long: f64,
@@ -217,14 +224,14 @@ struct Act {
 
 /// What acts on a bar at its places between the faces of what holds it: under the combinations
 /// for strength, and without factors, what acts long and all of it.
-struct Places {
+pub(crate) struct Places {
     at: Vec<f64>,
-    strength: Vec<Vec<Act>>,
+    pub strength: Vec<Vec<Act>>,
     long: Vec<Vec<Act>>,
     free: Vec<[f64; 2]>,
 }
 
-fn places(b: &BarForces, ends: &Ends) -> Places {
+pub(crate) fn places(b: &BarForces, ends: &Ends) -> Places {
     let mut out = Places {
         at: Vec::new(),
         strength: Vec::new(),
@@ -268,14 +275,14 @@ fn places(b: &BarForces, ends: &Ends) -> Places {
     out
 }
 
-struct Judge<'a> {
-    model: &'a Project,
-    norms: &'static dyn NormPackage,
-    design: &'a Design,
+pub(crate) struct Judge<'a> {
+    pub model: &'a Project,
+    pub norms: &'static dyn NormPackage,
+    pub design: &'a Design,
 }
 
 impl Judge<'_> {
-    fn made(&self, concrete: &str, lasts: bool, upright: bool) -> Option<Made> {
+    pub fn made(&self, concrete: &str, lasts: bool, upright: bool) -> Option<Made> {
         let (c, r) = (
             self.norms.concrete(concrete)?,
             self.norms.rebar(&self.design.steel.class)?,
@@ -298,16 +305,16 @@ impl Judge<'_> {
         })
     }
 
-    fn details(&self) -> &'static Details {
+    pub fn details(&self) -> &'static Details {
         self.norms.details()
     }
 
-    fn size(&self, id: &SecId) -> Option<[f64; 2]> {
+    pub fn size(&self, id: &SecId) -> Option<[f64; 2]> {
         let s = self.model.lib.sections.iter().find(|s| &s.id == id)?;
         Some([s.b_mm.0 as f64, s.h_mm.0 as f64])
     }
 
-    fn concrete(&self, id: &MatId) -> Option<&str> {
+    pub fn concrete(&self, id: &MatId) -> Option<&str> {
         let m = self.model.lib.materials.iter().find(|m| &m.id == id)?;
         Some(m.norm_class.as_str())
     }
@@ -372,7 +379,7 @@ fn found(code: Code, id: &str, detail: String, data: Value) -> Issue {
     issue
 }
 
-fn over(id: &str, check: &str, text: &str, times: f64) -> Issue {
+pub(crate) fn over(id: &str, check: &str, text: &str, times: f64) -> Issue {
     let pct = (times * 100.0).ceil();
     let detail = text.replace("{pct}", &num(pct));
     found(
@@ -383,7 +390,7 @@ fn over(id: &str, check: &str, text: &str, times: f64) -> Issue {
     )
 }
 
-fn broken(id: &str, rule: &str, text: &str, has: f64, needs: f64) -> Issue {
+pub(crate) fn broken(id: &str, rule: &str, text: &str, has: f64, needs: f64) -> Issue {
     let round = |v: f64| (v * 100.0).round() / 100.0;
     let detail = text
         .replace("{has}", &num(round(has)))
@@ -872,7 +879,13 @@ impl Judge<'_> {
     /// How wide a crack opens after long at the bars `q` of a beam under a moment `m`, against
     /// what the norms allow: the formulas of 8.2.15 to 8.2.18 for a rectangle with bars at one
     /// face.
-    fn cracked(&self, concrete: &str, [b, h]: [f64; 2], q: &Rows, m: f64) -> f64 {
+    fn cracked(&self, concrete: &str, size: [f64; 2], q: &Rows, m: f64) -> f64 {
+        self.cracks(concrete, size, [q.steel, q.a, q.d], m)
+    }
+
+    /// The same for bars of so much steel, their middle so far from the face, as thick as this.
+    pub fn cracks(&self, concrete: &str, [b, h]: [f64; 2], bars: [f64; 3], m: f64) -> f64 {
+        let [steel, a, d] = bars;
         let (Some(c), Some(s)) = (
             self.norms.concrete(concrete),
             self.norms.rebar(&self.design.steel.class),
@@ -884,20 +897,20 @@ impl Judge<'_> {
         if m <= opens {
             return 0.0;
         }
-        let h0 = h - q.a;
-        let to = s.es_mpa * self.norms.sections().eps_b1_red / c.rb_n_mpa * q.steel / (b * h0);
+        let h0 = h - a;
+        let to = s.es_mpa * self.norms.sections().eps_b1_red / c.rb_n_mpa * steel / (b * h0);
         let x = h0 * ((to * (to + 2.0)).sqrt() - to);
-        let stress = m / (q.steel * (h0 - x / 3.0));
-        let deep = (k.zone * h / 2.0).max(k.covers * q.a).min(k.half * h);
-        let apart = (k.between * b * deep / q.steel * q.d)
+        let stress = m / (steel * (h0 - x / 3.0));
+        let deep = (k.zone * h / 2.0).max(k.covers * a).min(k.half * h);
+        let apart = (k.between * b * deep / steel * d)
             .clamp(
-                (k.least_bars * q.d).max(k.least_mm),
-                k.most_mm.max(k.least_bars * q.d),
+                (k.least_bars * d).max(k.least_mm),
+                k.most_mm.max(k.least_bars * d),
             )
             .min(
-                (k.most_bars * q.d)
+                (k.most_bars * d)
                     .min(k.most_mm)
-                    .max((k.least_bars * q.d).max(k.least_mm)),
+                    .max((k.least_bars * d).max(k.least_mm)),
             );
         let helped = 1.0 - k.relief * opens / m;
         k.long * k.ribbed * k.bent * helped * stress / s.es_mpa * apart / k.long_mm
@@ -946,6 +959,12 @@ fn issues(ctx: &CheckCtx, d: &Design) -> Vec<Issue> {
     let bare = bare.chain(columns.filter(|id| !has(id)));
     let (t, least) = (texts(), norms.details().least.stocky_pct);
     out.extend(bare.map(|id| broken(id, "least", &t.least, 0.0, least)));
+    out.extend(crate::slabs::slabs(&judge, ctx.forces.zip(ends.as_ref())));
+    let slabs = s.slabs.iter().map(|q| q.id.as_str());
+    let rafts = s.footings.iter().filter(|f| f.kind == FootingKind::Raft);
+    let bare = slabs.chain(rafts.map(|f| f.id.as_str()));
+    let bare = bare.filter(|id| d.slab(id).is_none());
+    out.extend(bare.map(|id| broken(id, "least", &t.least, 0.0, least)));
     for w in joints(ctx.model, d) {
         let text = t.joint.replace("{other}", &w.b);
         let mut issue = broken(&w.a, "joint", &text, 0.0, w.short);
@@ -991,7 +1010,9 @@ impl Check for DesignCheck {
         if let Some(d) = ctx.design {
             all = issues(ctx, d);
             let spans = d.lines.iter().map(|l| l.spans.len()).sum::<usize>();
-            stats.insert("reinforced".to_string(), (d.columns.len() + spans) as f64);
+            let slabs = d.plates.iter().map(|p| p.slabs.len()).sum::<usize>();
+            let all = d.columns.len() + spans + slabs + d.flights.len();
+            stats.insert("reinforced".to_string(), all as f64);
         }
         CheckReport {
             check: DESIGN,

@@ -49,7 +49,7 @@ pub const MORE: [&str; 6] = ["b09", "b11", "b12", "b09-snow", "b11-snow", "b12-s
 const PLAN: &str = "plan";
 /// The numbers of the houses.
 pub const KEPT: &str = "tests/solve/houses.tsv";
-const HEAD: [&str; 19] = [
+const HEAD: [&str; 21] = [
     "house",
     "run",
     "drawn",
@@ -64,8 +64,10 @@ const HEAD: [&str; 19] = [
     "finer_pct",
     "bars",
     "steel_kg",
+    "slabs_kg",
     "tied_h",
     "diameters_mm",
+    "nets",
     "column_kinds",
     "used",
     "forgives",
@@ -313,8 +315,10 @@ pub fn row(name: &str, l: &Look) -> String {
         finer,
         b.run.clone(),
         b.kg.to_string(),
+        b.slabs_kg.to_string(),
         b.hours.to_string(),
         diameters(b, " "),
+        b.nets.clone(),
         b.kinds.to_string(),
         b.used.to_string(),
         b.forgives.to_string(),
@@ -388,19 +392,24 @@ pub fn page(gone: &[Gone]) -> String {
         out.push_str(&format!("| {} | {cells} | {it} |\n", g.name));
     }
     out.push_str(
-        "\n## Bars\n\nThe steel of the columns and the beams with its stirrups; how much of the \
-         strength the part most used uses; how many times all the loads the weakest part still \
-         carries after the worst mistake on the site.\n\n\
-         | house | steel, kg | hours to tie it | diameters, mm | kinds of columns | used | forgives |\n\
-         | --- | --- | --- | --- | --- | --- | --- |\n",
+        "\n## Bars\n\nThe steel of the house, and of it in the slabs, the raft, the stairs and the \
+         floor on the ground; the nets of the slabs: a diameter every so many mm, and in how many \
+         places one more bar goes between every two; how much of the strength the part most used \
+         uses; how many times all the loads the weakest part still carries after the worst \
+         mistake on the site.\n\n\
+         | house | steel, kg | in slabs | hours to tie it | diameters, mm | nets | kinds of columns \
+         | used | forgives |\n\
+         | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n",
     );
     for g in gone {
-        let cells = g.look.as_ref().map_or(["-"; 6].join(" | "), |l| {
+        let cells = g.look.as_ref().map_or(["-"; 8].join(" | "), |l| {
             let b = &l.bars;
             [
                 b.kg.to_string(),
+                b.slabs_kg.to_string(),
                 b.hours.to_string(),
                 diameters(b, ", "),
+                b.nets.clone(),
                 b.kinds.to_string(),
                 b.used.to_string(),
                 b.forgives.to_string(),
@@ -590,9 +599,11 @@ mod tests {
             groups: Beside::default(),
             bars: Bars {
                 run: "design-1".into(),
-                kg: 1997.0,
-                hours: 53.0,
+                kg: 3153.0,
+                slabs_kg: 1268.0,
+                hours: 82.0,
                 diameters_mm: vec![12, 16],
+                nets: "10@200+2".into(),
                 kinds: 3,
                 used: 0.97,
                 forgives: 1.22,
@@ -636,7 +647,7 @@ mod tests {
         };
         let houses = [gone("house-a"), gone("mine")];
         let text = kept(&houses);
-        let row = "house-a\tsolve-1\tabc\t141.8\t29\t78\t5.1..7.8\t-\t2/22\t0.93..1.10\t0.00..0.00\t0.0 2.4 4.2 2.7\tdesign-1\t1997\t53\t12 16\t3\t0.97\t1.22";
+        let row = "house-a\tsolve-1\tabc\t141.8\t29\t78\t5.1..7.8\t-\t2/22\t0.93..1.10\t0.00..0.00\t0.0 2.4 4.2 2.7\tdesign-1\t3153\t1268\t82\t12 16\t10@200+2\t3\t0.97\t1.22";
         assert_eq!(text.lines().nth(1), Some(row));
         assert_eq!(text.lines().next().unwrap().split('\t').count(), HEAD.len());
         assert_eq!(other_than(&text, &houses), Vec::<String>::new());

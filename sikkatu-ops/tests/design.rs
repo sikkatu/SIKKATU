@@ -133,6 +133,25 @@ fn a_house_gets_its_bars() {
     assert_eq!(two["columns"].as_array().unwrap().len(), 1);
     let line = two["lines"][0]["spans"].as_array().unwrap();
     assert!(line.iter().any(|s| s["id"] == "bem-5"), "{two}");
+    // A slab comes with the nets of its floor, a stair with its bars.
+    let two = ok(
+        "runs.get",
+        json!({"run": run, "ids": ["slb-2", "str-1"]}),
+        root,
+    );
+    assert_eq!(two["columns"], json!([]), "{two}");
+    let [slab, flight] = [&two["slabs"][0], &two["flights"][0]];
+    assert_eq!(
+        (&slab["id"], &flight["id"]),
+        (&json!("slb-2"), &json!("str-1"))
+    );
+    let net = &a["summary"]["nets"][0];
+    for k in ["d_mm", "step_mm", "raft"] {
+        assert_eq!(slab[k], net[k], "{two}");
+    }
+    assert_eq!(slab["bottom"].as_array().unwrap().len(), 2);
+    assert_eq!(flight["net"]["step_mm"], net["step_mm"]);
+    assert_eq!(two["slabs"].as_array().unwrap().len(), 1);
 
     // The same house has the same bars.
     assert_eq!(ok("design.run", json!({}), root)["run"], run.as_str());
@@ -268,6 +287,15 @@ fn what_there_are_no_bars_for() {
         (runs[0]["kind"].as_str(), runs.as_array().unwrap().len()),
         (Some("solve"), 1)
     );
+
+    // One slab of a floor so thin that no net fits in it: it is named alone.
+    let dir = project("house-a", |p| {
+        p.structure.slabs[3].thickness_mm = sikkatu_model::Mm(60);
+    });
+    ok("solve.run", json!({}), dir.path());
+    let r = call("design.run", json!({}), dir.path(), false);
+    let v: Value = serde_json::from_str(&r.to_json()).unwrap();
+    assert_eq!(v["error"]["data"]["ids"], json!(["slb-4"]), "{v}");
 
     let dir = project("house-a", |p| {
         let steel = sikkatu_model::MaterialKind::Rebar;

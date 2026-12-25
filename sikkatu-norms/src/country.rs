@@ -83,8 +83,10 @@ fn yes() -> bool {
 /// The bars a house is reinforced with there (PR 5.2).
 #[derive(Clone, Debug, PartialEq)]
 pub struct BarShop {
-    /// Of the bars that carry.
+    /// Of the bars that carry, and of those that nets of slabs are tied of; none where nobody
+    /// has said which.
     pub main_mm: Vec<i64>,
+    pub net_mm: Option<Vec<i64>>,
     pub stirrups: Vec<StirrupGrade>,
     /// How long a bar comes.
     pub stock_mm: Vec<i64>,
@@ -100,6 +102,8 @@ struct ShopFile {
     #[serde(default)]
     note: String,
     main_mm: Vec<i64>,
+    #[serde(default)]
+    net_mm: Option<Vec<i64>>,
     stirrups: Vec<StirrupGrade>,
     stock_mm: Vec<i64>,
     #[serde(default)]
@@ -113,7 +117,12 @@ impl ShopFile {
     fn read(self) -> Result<BarShop, String> {
         let thick = |d: &i64| (5..=50).contains(d);
         let sound = !self.main_mm.is_empty()
-            && self.main_mm.iter().all(thick)
+            && self
+                .main_mm
+                .iter()
+                .chain(self.net_mm.iter().flatten())
+                .all(thick)
+            && self.net_mm.as_ref().is_none_or(|n| !n.is_empty())
             && !self.stirrups.is_empty()
             && self.stirrups.iter().all(|s| {
                 !s.diameters_mm.is_empty()
@@ -124,13 +133,12 @@ impl ShopFile {
             && !self.stock_mm.is_empty()
             && self.stock_mm.iter().all(|l| (3_000..=18_000).contains(l))
             && self.hour_kg.is_none_or(|h| (0.0..=200.0).contains(&h));
-        let (main_mm, stirrups) = (self.main_mm, self.stirrups);
-        let (stock_mm, hour_kg) = (self.stock_mm, self.hour_kg);
         let shop = BarShop {
-            main_mm,
-            stirrups,
-            stock_mm,
-            hour_kg,
+            main_mm: self.main_mm,
+            net_mm: self.net_mm,
+            stirrups: self.stirrups,
+            stock_mm: self.stock_mm,
+            hour_kg: self.hour_kg,
         };
         sound.then_some(shop).ok_or_else(|| "bars: sizes".into())
     }
@@ -354,6 +362,7 @@ impl Country {
                 // What the builder can buy goes before what is sold in the country.
                 if let Some(shop) = &mut c.shop {
                     shop.main_mm.clone_from(&f.diameters_mm);
+                    shop.net_mm = Some(f.diameters_mm.clone());
                 }
                 c.bars_mm = f.diameters_mm;
             }
@@ -414,8 +423,13 @@ impl Country {
     /// in place of those its shops have (PR 5.2).
     pub fn with_bars(&self, text: &str) -> Result<Country, String> {
         let f: ShopFile = serde_json::from_str(text).map_err(|e| e.to_string())?;
+        let mut shop = f.read()?;
+        // A file that does not speak of nets leaves them to the shops of the country.
+        shop.net_mm = shop
+            .net_mm
+            .or(self.shop.as_ref().and_then(|s| s.net_mm.clone()));
         let mut c = self.clone();
-        c.shop = Some(f.read()?);
+        c.shop = Some(shop);
         Ok(c)
     }
 

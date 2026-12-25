@@ -1,19 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! What `design.run` chooses for a house (PR 5.2), in the directory of its run,
-//! `runs/design-<hash>/design.json`: the bars of its columns and beams, how much of their
-//! strength is used and by what, and what becomes of each part when the bars are placed with a
-//! mistake.
+//! `runs/design-<hash>/design.json`: the bars of its columns, beams and slabs, how much of
+//! their strength is used and by what, and what becomes of each part when the bars are placed
+//! with a mistake.
 //!
 //! Beams that go on in one line are one entry, as they are built: their bars go over the
-//! columns from one span into the next.
+//! columns from one span into the next. So are the slabs that are poured at once: two nets go
+//! through all of them.
 
 use std::collections::BTreeMap;
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::ids::{CmbId, ColId, Sha256Hex};
-use crate::units::Real;
+use crate::ids::{CmbId, ColId, Sha256Hex, StrId};
+use crate::units::{Real, Xy};
 
 /// The name of the file in the directory of a run.
 pub const DESIGN: &str = "design.json";
@@ -24,7 +25,7 @@ pub const DESIGN_FORMAT: &str = "sikkatu-design";
 pub const DESIGN_VERSION: u32 = 1;
 /// The version of the choice itself: raised when the program begins to choose other bars for
 /// the same forces.
-pub const CHOOSER: u32 = 1;
+pub const CHOOSER: u32 = 2;
 
 /// `design.json`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -43,6 +44,15 @@ pub struct Design {
     pub summary: DesignSummary,
     pub columns: Vec<ColumnBars>,
     pub lines: Vec<LineBars>,
+    /// The floors, the flat roofs and the rafts, from the lowest up.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub plates: Vec<PlateBars>,
+    /// The flights of the stairs.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub flights: Vec<FlightBars>,
+    /// The floor on the ground, where there is no raft.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ground: Option<GroundBars>,
 }
 
 /// The steel of the house.
@@ -71,10 +81,13 @@ pub struct TieSteel {
 /// The few numbers to say first.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct DesignSummary {
-    /// The steel of the columns and of the beams, kg, with laps and hooks.
+    /// The steel of the columns, of the beams and of the slabs with the stairs, kg, with laps
+    /// and hooks.
     pub kg: Real,
     pub columns_kg: Real,
     pub beams_kg: Real,
+    #[serde(default)]
+    pub slabs_kg: Real,
     /// What it takes one man to tie it, hours.
     pub hours: Real,
     pub by_diameter: Vec<SteelSum>,
@@ -82,6 +95,9 @@ pub struct DesignSummary {
     pub columns: Vec<ColumnKind>,
     /// How many pairs of steps the stirrups of the beams have.
     pub steps: Vec<StepKind>,
+    /// The nets of the slabs: one kind, or one for the raft and one for the rest.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub nets: Vec<NetKind>,
     /// The part whose strength is used the most.
     pub most_used: Option<MostUsed>,
     /// The mistake that leaves the least of a part, of all the mistakes and all the parts.
@@ -115,6 +131,17 @@ pub struct StepKind {
     pub between_mm: i64,
 }
 
+/// A net of a house.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct NetKind {
+    /// Of the raft; else of the floors, the flat roofs and the stairs.
+    pub raft: bool,
+    pub d_mm: i64,
+    pub step_mm: i64,
+    /// In how many places one more bar goes between every two.
+    pub more: u64,
+}
+
 /// What is used of a part.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -125,6 +152,8 @@ pub enum Of {
     Crack,
     /// Its strength against being sheared.
     Shear,
+    /// The strength of a raft against a column or a pile that goes through it.
+    Punch,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -142,7 +171,8 @@ pub struct MostUsed {
 #[serde(rename_all = "snake_case")]
 pub enum Mistake {
     /// One bar is forgotten, or thinner than it should be: of a column, at the bottom of a
-    /// beam, at its top over a support.
+    /// beam, at its top over a support. Of a slab every second bar of one way, or all those
+    /// that go between the bars of its net.
     Bar,
     Bottom,
     Top,
@@ -299,7 +329,176 @@ pub struct SupportBars {
     pub reach_mm: Real,
 }
 
+/// What is poured at once: the slabs of a floor or of a flat roof, or a raft. Two nets go over
+/// all of it, one near its bottom and one near its top, their bars both ways as thick and as far
+/// apart. At the bottom the bars along X are the lower ones, at the top those along Y the upper
+/// ones: they lie on the bars of the beams along X.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct PlateBars {
+    pub raft: bool,
+    pub d_mm: i64,
+    pub step_mm: i64,
+    /// The concrete under the lowest bars, and over the highest.
+    pub under_mm: Real,
+    pub over_mm: Real,
+    /// Where one more bar goes between every two.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub more: Vec<MoreNet>,
+    /// The edges of its openings that no beam holds.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub edges: Vec<EdgeBars>,
+    /// How far apart the chairs of the top net stand: so that who steps on a bar does not bend
+    /// it.
+    pub chairs_mm: i64,
+    pub slabs: Vec<SlabUsed>,
+    pub kg: Real,
+}
+
+/// A rectangle of the plan with one more bar between every two of a net, of the same bars.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct MoreNet {
+    /// Of the top net; else of the bottom one.
+    pub top: bool,
+    /// The way its bars lie; they are as long as the rectangle.
+    pub along_x: bool,
+    pub min: Xy,
+    pub max: Xy,
+    pub n: u32,
+}
+
+/// The bars along an edge of an opening: two at the bottom and two at the top along it, and bars
+/// bent like the letter U round it, as far apart as those of the nets.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct EdgeBars {
+    pub a: Xy,
+    pub b: Xy,
+    pub along: Bars,
+    pub round: Bars,
+}
+
+/// How the nets are used in a slab.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct SlabUsed {
+    /// Of a slab, or of the raft.
+    pub id: String,
+    /// The bars along X and along Y.
+    pub bottom: [NetUsed; 2],
+    pub top: [NetUsed; 2],
+    /// Of what its concrete carries across it.
+    pub shear: Real,
+    /// Of a raft: the column and the pile nearest to going through it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub punched: Vec<Punched>,
+    pub left: Left,
+}
+
+/// What a net must take where the most of it is used, with the twist of the slab in it: by the
+/// metre of the width, a mean across the bars.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct NetUsed {
+    pub used: Real,
+    pub crack: Real,
+    pub knm_m: Real,
+    pub at: Xy,
+    pub combination: CmbId,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Punched {
+    pub id: String,
+    pub kn: Real,
+    pub used: Real,
+}
+
+/// The flights of a stair: the bars along their bottom; along their top and across them the
+/// bars are those of the floors.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct FlightBars {
+    pub id: StrId,
+    pub flights: u32,
+    pub d_mm: i64,
+    pub step_mm: i64,
+    pub net: NetOf,
+    /// The concrete over the bars at both faces.
+    pub cover_mm: i64,
+    pub knm_m: Real,
+    pub used: Real,
+    pub crack: Real,
+    pub left: Left,
+    pub kg: Real,
+}
+
+/// Bars of one diameter at one step.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct NetOf {
+    pub d_mm: i64,
+    pub step_mm: i64,
+}
+
+/// The floor on the ground: a joint parts it from the frame, and one net keeps its cracks thin.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct GroundBars {
+    pub thickness_mm: i64,
+    pub net: NetOf,
+    /// The concrete over the net: it lies nearer to the top.
+    pub over_mm: i64,
+    pub area_m2: Real,
+    pub kg: Real,
+}
+
+/// A slab with its nets, as one thing: what an answer about it needs ([`Design::slab_rows`]).
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct SlabRow<'a> {
+    pub id: &'a str,
+    pub raft: bool,
+    pub d_mm: i64,
+    pub step_mm: i64,
+    pub under_mm: Real,
+    pub over_mm: Real,
+    pub chairs_mm: i64,
+    /// Of all that is poured with it.
+    pub more: &'a [MoreNet],
+    pub edges: &'a [EdgeBars],
+    pub bottom: &'a [NetUsed; 2],
+    pub top: &'a [NetUsed; 2],
+    pub shear: Real,
+    pub punched: &'a [Punched],
+    pub left: &'a Left,
+}
+
 impl Design {
+    /// Every slab and raft with the nets of the plate it is in.
+    pub fn slab_rows(&self) -> Vec<SlabRow<'_>> {
+        let mut out = Vec::new();
+        for p in &self.plates {
+            out.extend(p.slabs.iter().map(|s| SlabRow {
+                id: &s.id,
+                raft: p.raft,
+                d_mm: p.d_mm,
+                step_mm: p.step_mm,
+                under_mm: p.under_mm,
+                over_mm: p.over_mm,
+                chairs_mm: p.chairs_mm,
+                more: &p.more,
+                edges: &p.edges,
+                bottom: &s.bottom,
+                top: &s.top,
+                shear: s.shear,
+                punched: &s.punched,
+                left: &s.left,
+            }));
+        }
+        out
+    }
+
+    /// The nets a slab or a raft is in, and how they are used there.
+    pub fn slab(&self, id: &str) -> Option<(&PlateBars, &SlabUsed)> {
+        self.plates.iter().find_map(|p| {
+            let s = p.slabs.iter().find(|s| s.id == id)?;
+            Some((p, s))
+        })
+    }
+
     /// The line of a beam and its place in it.
     pub fn beam(&self, id: &str) -> Option<(&LineBars, usize)> {
         self.lines.iter().find_map(|l| {

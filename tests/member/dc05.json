@@ -1,0 +1,31 @@
+{
+  "element": "slab",
+  "section": {
+    "b_mm": 1000,
+    "h_mm": 150,
+    "a_mm": 30
+  },
+  "concrete": {
+    "rb_mpa": 14.5,
+    "rbt_mpa": 1.05,
+    "eb_mpa": 30000
+  },
+  "steel": {
+    "rs_mpa": 435,
+    "rsc_mpa": 400,
+    "es_mpa": 200000
+  },
+  "forces": {
+    "x_knm": 12,
+    "y_knm": 8,
+    "xy_knm": 5
+  },
+  "expected": {
+    "x_bottom_knm": 17,
+    "y_bottom_knm": 13,
+    "as_x_bottom_mm2": 340.6,
+    "as_y_bottom_mm2": 257.8,
+    "as_x_top_mm2": 0,
+    "as_y_top_mm2": 0
+  }
+}

@@ -84,7 +84,8 @@ section-expected	tests/section/expected.json	golden	PR	5.1
 section-manual	tests/section/manual.json	ref	PR	5.1
 member-dc-frame	tests/member/dc{01..04}.json tests/member/dc08.json	ref	PR	5.1
 design-samples	tests/design/house-{a,b}.design.json	golden	PR	5.1
-member-dc	tests/member/dc{05,06,07,09,10}.json	ref	partner	5.2
+member-dc-slabs	tests/member/dc05.json tests/member/dc09.json tests/member/dc10.json	ref	PR	5.1
+member-dc	tests/member/dc{06,07}.json	ref	partner	5.2
 detailing-dt	tests/detailing/dt{01..06}.json	ref	partner	5.3
 house-a-quantities	tests/fixtures/house-a/expected/quantities.md	ref	partner	5.5
 roof-rf	tests/roof/rf{01..06}.json	ref	PR	5.7

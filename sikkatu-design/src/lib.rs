@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! What the frame of a house is reinforced with (PR 5.1, PR 5.2): from the forces of the
-//! analysis to the bars of its columns and beams ([`reinforce`]).
+//! What a house is reinforced with (PR 5.1, PR 5.2): from the forces of the analysis to the
+//! bars of its columns, beams, slabs and stairs ([`reinforce`]).
 //!
 //! * [`shape`]: the concrete of a section and its bars, and exact sums over a part of it;
 //! * [`section`]: the strength of a section under a thrust and moments about both axes, by
@@ -11,6 +11,11 @@
 //! * [`practice`]: what bars the shops have and what it costs to buy and to tie them;
 //! * [`column`], [`beam`]: the bars that are enough for a column and for a line of beams, and
 //!   what a mistake on the site leaves of them;
+//! * [`plan`], [`plate`]: a floor or a raft as it is poured, and what each strip of it must take;
+//! * [`punch`], [`through`]: whether a column or a pile goes through a raft, and the shear forces
+//!   of a slab;
+//! * [`net`], [`floor`], [`slabs`]: the nets that are enough for all of this, and those of the
+//!   flights and of the floor on the ground;
 //! * [`kinds`], [`house`]: the bars of the whole house, chosen at once;
 //! * [`made`]: the file of the design;
 //! * [`sample`]: a section and its strength as files say them (`tests/section`).
@@ -19,14 +24,21 @@ pub mod acts;
 pub mod beam;
 pub mod column;
 pub mod crack;
+pub mod floor;
 pub mod house;
 pub mod kinds;
 pub mod made;
+pub mod net;
+pub mod plan;
+pub mod plate;
 pub mod practice;
+pub mod punch;
 pub mod sample;
 pub mod section;
 pub mod shape;
 pub mod shear;
+pub mod slabs;
+pub mod through;
 
 pub use house::Refused;
 pub use made::{reinforce, rules_hash};

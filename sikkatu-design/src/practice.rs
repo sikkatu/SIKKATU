@@ -71,6 +71,10 @@ pub struct Kinds {
     pub bar: f64,
     pub piece: f64,
     pub row: f64,
+    /// Bars of the nets that look like the bars of the frame and are thinner.
+    pub alike: f64,
+    /// A place where one more bar goes between every two of a net.
+    pub place: f64,
 }
 
 #[derive(Debug, Deserialize)]
@@ -87,10 +91,52 @@ pub struct Mistake {
     pub concrete: f64,
 }
 
+/// The nets of slabs and rafts.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Nets {
+    /// A thinner net is trodden into the concrete whatever it stands on.
+    pub least_mm: i64,
+    pub steps_mm: Vec<i64>,
+    /// What is asked of the bars is the mean over so many thicknesses of the slab, and no more
+    /// than so wide.
+    pub depths: f64,
+    pub wide_mm: f64,
+    /// A slab does not fall by one strip of it: what it carries in the end is the mean over so
+    /// wide.
+    pub falls_mm: f64,
+    /// How far apart the chairs of the top net may stand, by the thickness of its bars.
+    chairs: Vec<[f64; 2]>,
+    pub chair_kg: f64,
+    /// What the edge of an opening bears of a slab that has lost its bars, N by the millimetre.
+    pub turns: f64,
+    /// The least of a net of a raft, % of `b·h0`: concrete that thick cracks as it cools.
+    pub raft_pct: f64,
+    /// How far into its supports a flight goes on being bent.
+    pub bearing_mm: f64,
+    /// The floor on the ground: how thick it is, and its net, % of all of it.
+    pub ground_mm: f64,
+    pub ground_pct: f64,
+    pub ground_over_mm: f64,
+}
+
+impl Nets {
+    /// How wide across the bars what is asked of a slab `h` thick is levelled, mm.
+    pub fn wide(&self, h: f64) -> f64 {
+        (self.depths * h).min(self.wide_mm)
+    }
+
+    pub fn chairs_mm(&self, d: i64) -> f64 {
+        let fits = self.chairs.iter().filter(|c| c[0] <= d as f64);
+        fits.map(|c| c[1]).fold(self.chairs[0][1], f64::max)
+    }
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Sold {
     main_mm: Vec<i64>,
+    net_mm: Vec<i64>,
     stirrup_mm: Vec<i64>,
     stock_mm: Vec<i64>,
 }
@@ -104,6 +150,7 @@ pub struct Practice {
     pub main: Main,
     pub stirrup: Least,
     pub steps_mm: Vec<i64>,
+    pub net: Nets,
     pub spacer_mm: Spacer,
     pub column: Ends,
     pub beam: OfBeam,
@@ -144,8 +191,9 @@ pub struct TieBar {
 /// What the bars of a house are chosen from.
 #[derive(Clone, Debug)]
 pub struct Shop {
-    /// The diameters of the bars that carry, the thinner first.
+    /// The diameters of the bars that carry, the thinner first, and of those of the nets.
     pub main: Vec<i64>,
+    pub nets: Vec<i64>,
     pub ties: Vec<TieBar>,
     /// How long bars come, mm, the shorter first.
     pub stock: Vec<i64>,
@@ -182,6 +230,7 @@ impl Shop {
                 }
                 Shop {
                     main: s.main_mm.clone(),
+                    nets: s.net_mm.clone().unwrap_or_else(|| p.sold.net_mm.clone()),
                     ties,
                     stock: s.stock_mm.clone(),
                     hour_kg: s.hour_kg.unwrap_or(p.hour_kg),
@@ -193,6 +242,7 @@ impl Shop {
                 let of = p.sold.stirrup_mm.iter().filter(|d| thick(d));
                 Shop {
                     main: p.sold.main_mm.clone(),
+                    nets: p.sold.net_mm.clone(),
                     ties: of
                         .map(|d| TieBar {
                             grade: grade.to_string(),
@@ -210,6 +260,8 @@ impl Shop {
         };
         shop.main.retain(|d| *d >= p.main.least_mm);
         shop.main.sort_unstable();
+        shop.nets.retain(|d| *d >= p.net.least_mm);
+        shop.nets.sort_unstable();
         shop.stock.sort_unstable();
         (!shop.main.is_empty() && !shop.ties.is_empty() && !shop.stock.is_empty()).then_some(shop)
     }
@@ -264,7 +316,7 @@ impl Shop {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sikkatu_norms::country::country;
+    use sikkatu_norms::country::{country, Country};
     use sikkatu_norms::package;
 
     fn shop(code: &str) -> Shop {
@@ -301,7 +353,31 @@ mod tests {
             assert!(s.ties.iter().all(|t| t.d >= 8.0 && t.rsw > 100.0));
         }
         assert!(country("ru").unwrap().shop.is_none());
+        assert_eq!(shop("ru").nets, practice().sold.net_mm);
         assert_eq!(shop("th").ties[0].grade, "SR24");
         assert!((kg_m(16.0) - 1.578).abs() < 1e-3);
+    }
+
+    /// Nets are of what the builder can buy when his files say it, and else of what the shops of
+    /// the country have; thinner than a man bends with his foot they never are.
+    #[test]
+    fn bars_for_nets() {
+        let th = country("th").unwrap();
+        let norms = package("sp-ru").unwrap();
+        let nets = |c: &Country| Shop::of(Some(c), norms, "A400", "SD40").unwrap().nets;
+        assert_eq!(nets(th), [10, 12, 16]);
+        let file = |more: &str| {
+            format!(
+                "{{\"main_mm\": [16, 20], {more} \"stock_mm\": [12000], \"stirrups\": [{{\
+                 \"grade\": \"SD40\", \"class\": \"A400\", \"diameters_mm\": [10]}}]}}"
+            )
+        };
+        assert_eq!(nets(&th.with_bars(&file("")).unwrap()), [10, 12, 16]);
+        let own = th.with_bars(&file("\"net_mm\": [8, 12],")).unwrap();
+        assert_eq!(nets(&own), [12]);
+        assert!(th.with_bars(&file("\"net_mm\": [],")).is_err());
+        let own = "{\"diameters_mm\": [12, 16, 20]}";
+        let own = th.with_local(Some(own), None).unwrap();
+        assert_eq!(nets(&own), [12, 16, 20]);
     }
 }

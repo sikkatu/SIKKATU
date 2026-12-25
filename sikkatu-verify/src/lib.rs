@@ -26,6 +26,7 @@ pub mod results;
 pub mod rules;
 pub mod run;
 pub mod schema;
+mod slabs;
 pub mod structure;
 pub mod suite;
 pub mod sun;

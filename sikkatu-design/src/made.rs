@@ -8,14 +8,17 @@ use serde_json::json;
 use sikkatu_model::canonical::content_hash;
 use sikkatu_model::design::*;
 use sikkatu_model::results::Forces;
-use sikkatu_model::{CmbId, MaterialKind, Project, Real, Sha256Hex};
+use sikkatu_model::{CmbId, MaterialKind, Project, Real, Sha256Hex, Xy};
 use sikkatu_norms::country::Country;
 use sikkatu_norms::NormPackage;
 
 use crate::acts::Acts;
 use crate::beam::{Face, Judge, Line, Ready, Tied, Used};
 use crate::house::{Chosen, House, Refused};
-use crate::practice::{kg_m, Shop, TEXT};
+use crate::net::{largest, More, Netted, Plate};
+use crate::plate::{BOTTOM, TOP};
+use crate::practice::{kg_m, practice, Shop, TEXT};
+use crate::slabs::{ground_metres, Slabs};
 
 fn round(v: f64, places: i32) -> Real {
     let k = [1.0, 10.0, 100.0, 1000.0][places as usize];
@@ -52,6 +55,7 @@ pub fn rules_hash(
         "practice": serde_json::from_str::<serde_json::Value>(TEXT).ok()?,
         "steel": [steel.grade, steel.norm_class],
         "main": shop.main,
+        "nets": shop.nets,
         "ties": ties,
         "stock": shop.stock,
         "hour": shop.hour_kg,
@@ -117,8 +121,8 @@ fn more(judge: &Judge, line: &Line, f: Face, top: bool) -> Option<MoreBars> {
     })
 }
 
-/// The bars of the columns and the beams of a house for the forces of its analysis, the run
-/// `analysis`. `country` is where they are bought.
+/// The bars of a house for the forces of its analysis, the run `analysis`. `country` is where
+/// they are bought.
 pub fn reinforce(
     p: &Project,
     forces: &Forces,
@@ -135,7 +139,7 @@ pub fn reinforce(
         .find(|m| m.kind == MaterialKind::Rebar);
     let steel = steel.ok_or(Refused::NoSteel)?;
     let shop = Shop::of(country, norms, &steel.norm_class, &steel.grade).ok_or(Refused::NoSteel)?;
-    let house = House::new(p, &acts, norms, &shop)?;
+    let house = House::new(p, forces, &acts, norms, &shop)?;
     let chosen = house.choose()?;
     let rules = rules_hash(p, norms, country).ok_or(Refused::NoSteel)?;
     let ids = &acts.ends.ids;
@@ -143,6 +147,11 @@ pub fn reinforce(
     let columns = of_columns(&house, &chosen, ids, &mut whole);
     let columns_kg = whole.kg();
     let lines = of_lines(&house, &chosen, ids, &mut whole);
+    let frame_kg = whole.kg();
+    let slabs = house.slabs(&chosen.tie)?;
+    let plates = of_plates(&house, &slabs, &chosen, ids, &mut whole);
+    let flights = of_flights(&slabs, &chosen, &mut whole);
+    let ground = of_ground(&slabs, &chosen, &mut whole);
     let kg = whole.kg();
     let mut by_diameter: Vec<SteelSum> = whole
         .0
@@ -155,7 +164,7 @@ pub fn reinforce(
         })
         .collect();
     by_diameter.sort_by_key(|s| (s.ties, s.d_mm));
-    let mistakes = mistakes(&columns, &lines);
+    let mistakes = mistakes(&columns, &lines, &plates, &flights);
     let hours = whole
         .0
         .iter()
@@ -163,7 +172,8 @@ pub fn reinforce(
     let summary = DesignSummary {
         kg: round(kg, 0),
         columns_kg: round(columns_kg, 0),
-        beams_kg: round(kg - columns_kg, 0),
+        beams_kg: round(frame_kg - columns_kg, 0),
+        slabs_kg: round(kg - frame_kg, 0),
         hours: round(hours.sum(), 0),
         by_diameter,
         columns: kinds_of(columns.iter().map(|c| (c.bars.d_mm, c.bars.n)))
@@ -183,7 +193,20 @@ pub fn reinforce(
             between_mm,
         })
         .collect(),
-        most_used: most_used(&columns, &lines),
+        nets: kinds_of(plates.iter().map(|q| (q.raft, q.d_mm, q.step_mm)))
+            .into_iter()
+            .map(|((raft, d_mm, step_mm), _)| NetKind {
+                raft,
+                d_mm,
+                step_mm,
+                more: plates
+                    .iter()
+                    .filter(|q| (q.raft, q.d_mm, q.step_mm) == (raft, d_mm, step_mm))
+                    .map(|q| q.more.len() as u64)
+                    .sum(),
+            })
+            .collect(),
+        most_used: most_used(&columns, &lines, &plates, &flights),
         forgives: mistakes.first().cloned(),
         watch: mistakes
             .into_iter()
@@ -212,6 +235,9 @@ pub fn reinforce(
         summary,
         columns,
         lines,
+        plates,
+        flights,
+        ground,
     })
 }
 
@@ -352,7 +378,176 @@ fn of_lines(house: &House, c: &Chosen, ids: &[CmbId], whole: &mut Bill) -> Vec<L
     out
 }
 
-fn most_used(columns: &[ColumnBars], lines: &[LineBars]) -> Option<MostUsed> {
+fn at(q: [f64; 2]) -> Xy {
+    Xy::new(q[0].round() as i64, q[1].round() as i64)
+}
+
+fn of_plates(
+    house: &House,
+    slabs: &Slabs,
+    c: &Chosen,
+    ids: &[CmbId],
+    whole: &mut Bill,
+) -> Vec<PlateBars> {
+    let judge = house.plates();
+    let rectangle = |m: &More, step: i64| {
+        let ([a, b], [u, v]) = (m.along, m.across);
+        let (min, max) = match m.along_x {
+            true => ([a, u], [b, v]),
+            false => ([u, a], [v, b]),
+        };
+        MoreNet {
+            top: m.top,
+            along_x: m.along_x,
+            min: at(min),
+            max: at(max),
+            n: m.bars(step),
+        }
+    };
+    let of = |(q, n): (&Plate, &Netted)| -> PlateBars {
+        let body = &q.slabs[0].body;
+        let (d, step) = (n.net.d, n.net.step);
+        let mut own = Bill::default();
+        own.add(d, false, judge.metres(q, n.net, &n.more));
+        let edges: Vec<EdgeBars> = q
+            .plan
+            .edges
+            .iter()
+            .filter(|e| e.well && !e.held)
+            .map(|e| {
+                let e = &e.line;
+                let long = e.to - e.from;
+                let (a, b) = match e.along_x {
+                    true => ([e.from, e.at], [e.to, e.at]),
+                    false => ([e.at, e.from], [e.at, e.to]),
+                };
+                let round = (long / step as f64).ceil() as u32 + 1;
+                let [along, bent] = judge.edge_metres(q, n.net, long);
+                own.add(d, false, along + bent);
+                EdgeBars {
+                    a: at(a),
+                    b: at(b),
+                    along: Bars { n: 4, d_mm: d },
+                    round: Bars { n: round, d_mm: d },
+                }
+            })
+            .collect();
+        let punched = judge.punched(q, n.net);
+        let nearest = |pile: bool| {
+            let all = q.presses.iter().zip(&punched);
+            let of = all.filter(|(x, _)| x.from_below == pile);
+            let most = of.reduce(|a, b| if b.1 > a.1 { b } else { a })?;
+            Some(Punched {
+                id: most.0.id.clone(),
+                kn: round(most.0.force / 1e3, 1),
+                used: part(*most.1),
+            })
+        };
+        let mistakes = judge.mistakes(q, n);
+        let used = q.slabs.iter().zip(&n.used).zip(&mistakes);
+        let slabs = used.map(|((s, used), l)| {
+            // A net nothing pulls still says what is the nearest to it.
+            let most = largest(s);
+            let one = |face: usize| {
+                [0usize, 1].map(|w| {
+                    let u = &used[face][w];
+                    let take = if u.take > 0.0 { u.take } else { 0.0 };
+                    let net = if u.double { n.net.doubled() } else { n.net };
+                    let crack = judge.opens(&s.body, net, face, w == 0, u.service);
+                    NetUsed {
+                        used: part(u.strength),
+                        crack: part(crack.unwrap_or(0.0)),
+                        knm_m: round(take / 1e3, 1),
+                        at: at(u.at),
+                        combination: ids[match u.take > 0.0 {
+                            true => u.combination,
+                            false => most[face][w].by[0],
+                        }]
+                        .clone(),
+                    }
+                })
+            };
+            SlabUsed {
+                id: s.id.to_string(),
+                bottom: one(BOTTOM),
+                top: one(TOP),
+                shear: part(judge.sheared(s, n.net)),
+                punched: [false, true].into_iter().filter_map(nearest).collect(),
+                left: left(l.iter().map(|(m, v)| (*m, *v)).collect()),
+            }
+        });
+        let out = PlateBars {
+            raft: q.raft,
+            d_mm: d,
+            step_mm: step,
+            under_mm: round(body.under, 0),
+            over_mm: round(body.over(d), 1),
+            more: n.more.iter().map(|m| rectangle(m, step)).collect(),
+            edges,
+            chairs_mm: practice().net.chairs_mm(d) as i64,
+            slabs: slabs.collect(),
+            kg: round(own.kg(), 0),
+        };
+        whole.join(&own);
+        out
+    };
+    slabs.plates.iter().zip(&c.nets.plates).map(of).collect()
+}
+
+fn of_flights(slabs: &Slabs, c: &Chosen, whole: &mut Bill) -> Vec<FlightBars> {
+    let shared = c.nets.plates.iter().zip(&slabs.plates);
+    let shared = shared.filter(|(_, q)| !q.raft).map(|(n, _)| n.net).next();
+    let all = slabs.flights.iter().zip(&c.nets.flights);
+    all.map(|(f, h)| {
+        let across = shared.unwrap_or(h.along);
+        let mut own = Bill::default();
+        own.add(h.along.d, false, f.metres(h.along));
+        own.add(across.d, false, f.metres(across) + f.across(across));
+        let out = FlightBars {
+            id: f.id.clone(),
+            flights: f.count,
+            d_mm: h.along.d,
+            step_mm: h.along.step,
+            net: NetOf {
+                d_mm: across.d,
+                step_mm: across.step,
+            },
+            cover_mm: f.body.under as i64,
+            knm_m: round(f.take.strength[0] / 1e3, 1),
+            used: part(h.used),
+            crack: part(h.crack),
+            left: left(h.left.iter().map(|(m, v)| (*m, *v)).collect()),
+            kg: round(own.kg(), 0),
+        };
+        whole.join(&own);
+        out
+    })
+    .collect()
+}
+
+fn of_ground(slabs: &Slabs, c: &Chosen, whole: &mut Bill) -> Option<GroundBars> {
+    let (g, n) = (slabs.ground?, c.nets.ground?);
+    let mut own = Bill::default();
+    own.add(n.d, false, ground_metres(&g, n));
+    whole.join(&own);
+    Some(GroundBars {
+        thickness_mm: g.h as i64,
+        net: NetOf {
+            d_mm: n.d,
+            step_mm: n.step,
+        },
+        over_mm: practice().net.ground_over_mm as i64,
+        area_m2: round(g.area / 1e6, 1),
+        kg: round(own.kg(), 0),
+    })
+}
+
+fn most_used(
+    columns: &[ColumnBars],
+    lines: &[LineBars],
+    plates: &[PlateBars],
+    flights: &[FlightBars],
+) -> Option<MostUsed> {
     let mut all: Vec<(String, Of, Real)> = Vec::new();
     for c in columns {
         all.push((c.id.to_string(), Of::Strength, c.used));
@@ -365,6 +560,19 @@ fn most_used(columns: &[ColumnBars], lines: &[LineBars]) -> Option<MostUsed> {
         }
         all.push((s.id.clone(), Of::Shear, s.ties.used));
     }
+    for s in plates.iter().flat_map(|p| &p.slabs) {
+        for u in s.bottom.iter().chain(&s.top) {
+            all.push((s.id.clone(), Of::Strength, u.used));
+            all.push((s.id.clone(), Of::Crack, u.crack));
+        }
+        all.push((s.id.clone(), Of::Shear, s.shear));
+        let punched = s.punched.iter();
+        all.extend(punched.map(|x| (s.id.clone(), Of::Punch, x.used)));
+    }
+    for f in flights {
+        all.push((f.id.to_string(), Of::Strength, f.used));
+        all.push((f.id.to_string(), Of::Crack, f.crack));
+    }
     let mut best: Option<(String, Of, Real)> = None;
     for a in all {
         if best.as_ref().is_none_or(|b| a.2 .0 > b.2 .0) {
@@ -375,7 +583,12 @@ fn most_used(columns: &[ColumnBars], lines: &[LineBars]) -> Option<MostUsed> {
 }
 
 /// What every mistake leaves of every part, the least first.
-fn mistakes(columns: &[ColumnBars], lines: &[LineBars]) -> Vec<Watch> {
+fn mistakes(
+    columns: &[ColumnBars],
+    lines: &[LineBars],
+    plates: &[PlateBars],
+    flights: &[FlightBars],
+) -> Vec<Watch> {
     let of = |id: &str, left: &Left| -> Vec<Watch> {
         let watch = |(m, v): (&Mistake, &Real)| Watch {
             id: id.to_string(),
@@ -390,6 +603,9 @@ fn mistakes(columns: &[ColumnBars], lines: &[LineBars]) -> Vec<Watch> {
         .flat_map(|c| of(c.id.as_str(), &c.left))
         .collect();
     out.extend(spans.flat_map(|s| of(&s.id, &s.left)));
+    let slabs = plates.iter().flat_map(|p| &p.slabs);
+    out.extend(slabs.flat_map(|s| of(&s.id, &s.left)));
+    out.extend(flights.iter().flat_map(|f| of(f.id.as_str(), &f.left)));
     out.sort_by(|a, b| a.carries.0.total_cmp(&b.carries.0));
     out
 }

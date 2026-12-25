@@ -206,7 +206,7 @@ pub fn annotate_known(
 /// `project.json` from its root, `{{ref:results/<pointer>}}` a number of the analysis of the
 /// house, `{{ref:results/<id>/<pointer>}}` of one of its piles, columns, beams or slabs (PR
 /// 4.4), `{{ref:design/<pointer>}}` a number of the choice of its bars,
-/// `{{ref:design/<id>/<pointer>}}` of the bars of a column or a beam (PR 5.2),
+/// `{{ref:design/<id>/<pointer>}}` of the bars of a column, a beam, a slab or a stair (PR 5.2),
 /// `{{ref:runs/<run>/<file>#/<pointer>}}` a value of a file of a run. An analysis or a design
 /// of another house than the one that stands gives no numbers.
 pub struct Refs {
@@ -250,7 +250,11 @@ impl Refs {
                 .ok()
                 .and_then(|p| sikkatu_ops::design_of(&self.root, &p))
                 .filter(|d| d.fresh)
-                .and_then(|d| serde_json::to_value(&d.design).ok())
+                .and_then(|d| {
+                    let mut all = serde_json::to_value(&d.design).ok()?;
+                    all["slabs"] = serde_json::to_value(d.design.slab_rows()).ok()?;
+                    Some(all)
+                })
                 .unwrap_or(Value::Null)
         })
     }
@@ -282,7 +286,9 @@ impl Refs {
         let columns = all["columns"].as_array().into_iter().flatten();
         let lines = all["lines"].as_array().into_iter().flatten();
         let spans = lines.filter_map(|l| l["spans"].as_array()).flatten();
-        Refs::of_run(all, columns.chain(spans), pointer)
+        let more = ["slabs", "flights"].into_iter();
+        let more = more.filter_map(|k| all[k].as_array()).flatten();
+        Refs::of_run(all, columns.chain(spans).chain(more), pointer)
     }
 
     /// The numbers of the facts of the plot and the brief: their values, not where they
@@ -541,6 +547,39 @@ mod tests {
             assert_eq!(refs.resolve(bad), None, "{bad}");
         }
         assert_eq!(refs.resolve("spc-3/name").as_deref(), Some("Living"));
+    }
+
+    /// The bars of a house by the ids of its parts: a slab has the nets of its floor.
+    #[test]
+    fn pointers_to_the_bars() {
+        let d = tempfile::tempdir().unwrap();
+        let house = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../tests/fixtures/house-a/project.json"
+        );
+        let p = sikkatu_model::from_json_str(&fs::read_to_string(house).unwrap()).unwrap();
+        sikkatu_ops::Store::create(d.path(), &p).unwrap();
+        let env = sikkatu_ops::Env::new(sikkatu_ops::Actor::User, sikkatu_ops::Channel::Cli);
+        for op in ["loads.build", "solve.run", "design.run"] {
+            let mut c = sikkatu_ops::Call::new(op);
+            c.project = Some(d.path().display().to_string());
+            let r = sikkatu_ops::dispatch(&c, &env);
+            assert!(r.ok, "{}", r.to_json());
+        }
+        let refs = Refs::of(d.path());
+        let of = |k: &str| refs.resolve(&format!("design/{k}"));
+        assert_eq!(of("slb-2/d_mm"), of("summary/nets/0/d_mm"));
+        for k in [
+            "slb-2/step_mm",
+            "slb-2/bottom/0/used",
+            "str-1/step_mm",
+            "col-1/bars/d_mm",
+            "bem-5/ties/near_mm",
+            "summary/slabs_kg",
+        ] {
+            assert!(of(k).is_some(), "{k}");
+        }
+        assert_eq!((of("slb-99/d_mm"), of("slb-2/nothing")), (None, None));
     }
 
     /// The caption of a room of the sketch `tests/sketch/s06.dxf` tells the model, in

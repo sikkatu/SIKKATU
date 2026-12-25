@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! `design.run` (PR 5.2): the bars of the columns and the beams for the forces of the analysis
-//! (`sikkatu-design`). The model stays as it is; the bars go into `runs/design-<hash>/`
-//! (`design.json`, [`sikkatu_model::design`]).
+//! `design.run` (PR 5.2): the bars of the columns, the beams, the slabs and the stairs for the
+//! forces of the analysis (`sikkatu-design`). The model stays as it is; the bars go into
+//! `runs/design-<hash>/` (`design.json`, [`sikkatu_model::design`]).
 //!
 //! The answer names the run, the steel, the few numbers to say first (`summary`: how much steel
 //! and how many hours of work, how many kinds of columns, the part used the most, the mistake

@@ -1,0 +1,39 @@
+{
+  "element": "raft",
+  "section": {
+    "b_mm": 1000,
+    "h_mm": 400,
+    "a_mm": 60
+  },
+  "concrete": {
+    "rb_mpa": 14.5,
+    "rbt_mpa": 1.05,
+    "eb_mpa": 30000
+  },
+  "steel": {
+    "rs_mpa": 435,
+    "rsc_mpa": 400,
+    "es_mpa": 200000
+  },
+  "presses": [
+    {
+      "what": "column",
+      "side_mm": 400,
+      "kn": 900,
+      "used": 0.8517
+    },
+    {
+      "what": "pile",
+      "side_mm": 300,
+      "kn": 450,
+      "used": 0.4924
+    },
+    {
+      "what": "corner_pile",
+      "side_mm": 300,
+      "to_edges_mm": 150,
+      "kn": 300,
+      "used": 3.272
+    }
+  ]
+}

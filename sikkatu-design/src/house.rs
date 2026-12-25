@@ -9,10 +9,12 @@
 //! Where beams of two directions meet over a column their bars must pass each other. So the
 //! cages of the beams along X stand higher than the others by the thickest bar of the house,
 //! the bars in the corners of a beam pass inside those of the columns, and each beam is
-//! reckoned with its bars where they really are.
+//! reckoned with its bars where they really are. The nets of the slabs go through the beams
+//! too: the upper one over their bars, the lower one over their second row ([`crate::net`]).
 
 use std::collections::BTreeMap;
 
+use sikkatu_model::results::Forces;
 use sikkatu_model::{ColId, FootingKind, GrdId, MaterialKind, Node, Project};
 use sikkatu_norms::NormPackage;
 
@@ -22,7 +24,9 @@ use crate::beam::{
 };
 use crate::column::{Cage, Held, Judge as Columns, Post};
 use crate::kinds::fewest;
+use crate::net::Judge as Plates;
 use crate::practice::{practice, Shop, TieBar};
+use crate::slabs::{Nets, Slabs, Table};
 
 /// Why the bars of a house are not chosen.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -58,6 +62,11 @@ struct Beam<'a> {
 
 /// The house as it is reinforced.
 pub struct House<'a> {
+    p: &'a Project,
+    forces: &'a Forces,
+    acts: &'a Acts,
+    /// How deep under the top of the beams at a height the slabs on them have their lower net.
+    nets: BTreeMap<i64, f64>,
     pub norms: &'a dyn NormPackage,
     pub shop: &'a Shop,
     pub rebar: String,
@@ -75,8 +84,15 @@ pub struct Chosen {
     pub tie: TieBar,
     pub columns: Vec<Held>,
     pub lines: Vec<Tied>,
+    pub nets: Nets,
     /// What it costs, in kilograms of steel.
     pub price: f64,
+}
+
+/// The slabs of a house beside one kind of stirrups, with the nets that are enough for them.
+struct Laid<'a> {
+    slabs: Slabs<'a>,
+    table: Table,
 }
 
 /// The steps spacers come in, mm.
@@ -90,6 +106,7 @@ fn passes(d: i64) -> f64 {
 impl<'a> House<'a> {
     pub fn new(
         p: &'a Project,
+        forces: &'a Forces,
         acts: &'a Acts,
         norms: &'a dyn NormPackage,
         shop: &'a Shop,
@@ -220,7 +237,19 @@ impl<'a> House<'a> {
         if posts.is_empty() && beams.is_empty() {
             return Err(Refused::NoFrame);
         }
+        let mut nets: BTreeMap<i64, f64> = BTreeMap::new();
+        for q in &s.slabs {
+            let level = p.levels.iter().find(|l| l.id == q.level);
+            let top = q.top(level.ok_or(Refused::Stale)?).0;
+            let deep = q.thickness_mm.0 as f64 - practice().spacer_mm.frame;
+            let had = nets.entry(top).or_default();
+            *had = had.max(deep);
+        }
         let mut out = House {
+            p,
+            forces,
+            acts,
+            nets,
             norms,
             shop,
             rebar,
@@ -299,13 +328,13 @@ impl<'a> House<'a> {
     /// apart. Which of the two lies over the other makes no odds for what a house costs (0.1 %
     /// in the houses it was tried on), and one rule for all houses is easier to keep.
     /// `middle` says of which columns a bar may stand in the middle of a side.
-    fn placed(&self, passes: f64, middle: &[bool]) -> Vec<Line<'a>> {
+    fn placed(&self, tie: f64, passes: f64, middle: &[bool]) -> Vec<Line<'a>> {
         let spacer = &practice().spacer_mm;
+        let top = self.over(tie);
         // Bars of the other direction pass between two rows of a face, and concrete does.
         let gap = &self.norms.details().gap;
         let thick = passes / spacer.ribs;
         let row = (thick + thick.max(gap.bottom).max(gap.top)).max(2.0 * passes);
-        let row = (row / SPACER).ceil() * SPACER;
         let line = |l: &Vec<usize>| {
             let first = &self.beams[l[0]];
             let near = if first.grade {
@@ -314,11 +343,16 @@ impl<'a> House<'a> {
                 spacer.frame
             };
             let far = near + passes;
+            let top = if first.grade { near } else { top };
             let (under, over) = if first.along_x {
-                (far, near)
+                (far, top)
             } else {
-                (near, far)
+                (near, top + passes)
             };
+            // The lower net of the slabs goes over the second row of the top.
+            let net = self.nets.get(&first.top).filter(|_| !first.grade);
+            let row = row.max(net.map_or(0.0, |deep| deep - over));
+            let row = (row / SPACER).ceil() * SPACER;
             let mut supports = Vec::new();
             for (j, i) in l.iter().enumerate() {
                 let b = &self.beams[*i];
@@ -392,7 +426,7 @@ impl<'a> House<'a> {
     pub fn lines(&self, c: &Chosen) -> Vec<Line<'a>> {
         let thick = c.set[c.set.len() - 1];
         let middle: Vec<bool> = c.columns.iter().map(|h| h.cage.side % 2 == 1).collect();
-        self.placed(passes(thick), &middle)
+        self.placed(c.tie.d, passes(thick), &middle)
     }
 
     pub fn beams<'b>(&'b self, tie: &'b TieBar) -> Beams<'b> {
@@ -402,6 +436,36 @@ impl<'a> House<'a> {
             tie,
             shop: self.shop,
         }
+    }
+
+    /// What nets are judged with.
+    pub fn plates(&self) -> Plates<'_> {
+        Plates {
+            norms: self.norms,
+            rebar: &self.rebar,
+            shop: self.shop,
+        }
+    }
+
+    /// The slabs of the house beside the stirrups of the design.
+    pub fn slabs(&self, tie: &TieBar) -> Result<Slabs<'a>, Refused> {
+        let over = self.over(tie.d) + tie.d;
+        Slabs::new(self.p, self.forces, self.acts, self.norms, tie.d, over)
+    }
+
+    /// The concrete over the stirrups of the beams along X: the upper net of the slabs lies on
+    /// their bars, and the thinnest net there is has to have its own concrete over it.
+    fn over(&self, tie: f64) -> f64 {
+        let own = &practice().spacer_mm;
+        let dry = self.norms.details().cover.dry;
+        let thin = self
+            .shop
+            .nets
+            .iter()
+            .min()
+            .filter(|_| !self.nets.is_empty());
+        let needs = thin.map_or(0.0, |d| dry.max(*d as f64) + own.ribs * *d as f64 - tie);
+        own.frame.max((needs / SPACER).ceil() * SPACER)
     }
 
     pub fn columns<'b>(&'b self, tie: &'b TieBar) -> Columns<'b> {
@@ -558,6 +622,20 @@ impl<'a> House<'a> {
         let mut best: Option<Chosen> = None;
         let mut weak: Vec<String> = Vec::new();
         for tie in &self.shop.ties {
+            let slabs = self.slabs(tie)?;
+            let table = slabs.table(&self.plates());
+            let laid = Laid { slabs, table };
+            if laid
+                .table
+                .beside(&laid.slabs, &self.plates(), &[])
+                .is_none()
+            {
+                let ids = laid.slabs.weak(&self.plates());
+                if weak.is_empty() || ids.len() < weak.len() {
+                    weak = ids;
+                }
+                continue;
+            }
             let cages = self.cages(tie);
             let mut heights: Vec<f64> = self.shop.main.iter().map(|d| passes(*d)).collect();
             heights.dedup();
@@ -568,7 +646,7 @@ impl<'a> House<'a> {
                     .filter(|s| passes(s[s.len() - 1]) == *height)
                     .collect();
                 let mut least = f64::INFINITY;
-                match self.with(tie, *height, &cages, &sets) {
+                match self.with(tie, *height, &cages, &laid, &sets) {
                     Ok(c) => {
                         least = c.price;
                         if best.as_ref().is_none_or(|b| c.price < b.price) {
@@ -594,6 +672,7 @@ impl<'a> House<'a> {
         tie: &TieBar,
         height: f64,
         cages: &[BTreeMap<Cage, (Held, f64)>],
+        laid: &Laid,
         sets: &[&Vec<i64>],
     ) -> Result<Chosen, Vec<String>> {
         let judge = self.beams(tie);
@@ -601,7 +680,7 @@ impl<'a> House<'a> {
             .iter()
             .map(|c| c.keys().any(|c| c.side % 2 == 1))
             .collect();
-        let lines = self.placed(height, &middle);
+        let lines = self.placed(tie.d, height, &middle);
         let ready: Vec<Vec<Ready>> = lines.iter().map(Line::ready).collect();
         let hold = practice().beam.tie_bars;
         let thin: Vec<i64> = self
@@ -661,13 +740,15 @@ impl<'a> House<'a> {
                     _ => none.extend(ids.iter().map(|i| self.beams[*i].id.to_string())),
                 }
             }
-            if none.is_empty() {
-                price += self.shop.kinds.diameter * set.len() as f64;
+            let nets = laid.table.beside(&laid.slabs, &self.plates(), set);
+            if let (true, Some((nets, more))) = (none.is_empty(), nets) {
+                price += self.shop.kinds.diameter * set.len() as f64 + more;
                 found.push(Chosen {
                     set: set.clone(),
                     tie: tie.clone(),
                     columns,
                     lines: chosen,
+                    nets,
                     price,
                 });
             } else {

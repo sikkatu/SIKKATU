@@ -1,0 +1,28 @@
+{
+  "element": "raft_strip",
+  "section": {
+    "b_mm": 1000,
+    "h_mm": 400,
+    "a_mm": 60
+  },
+  "concrete": {
+    "rb_mpa": 14.5,
+    "rbt_mpa": 1.05,
+    "eb_mpa": 30000
+  },
+  "steel": {
+    "rs_mpa": 435,
+    "rsc_mpa": 400,
+    "es_mpa": 200000
+  },
+  "forces": {
+    "bottom_knm": 45,
+    "top_knm": 60,
+    "q_kn": 90
+  },
+  "expected": {
+    "as_bottom_mm2": 310.0,
+    "as_top_mm2": 414.8,
+    "shear_used": 0.5042
+  }
+}
