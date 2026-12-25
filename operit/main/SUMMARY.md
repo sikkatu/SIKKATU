@@ -1,13 +1,13 @@
 # operit on main: success
 
-- commit: `cbe3db52133303cdc1dda649329133032abe5b30` Project status: PR 5.3, every bar of the house
-- run: https://github.com/sikkatu/SIKKATU/actions/runs/51806979647 (attempt 1, event push)
-- written: 2026-12-25T15:46:29Z
+- commit: `dfbcd9accc538d17975f28423a9a78f2b6934437` PR 6.9 fix: a soil report is read in a dozen questions
+- run: https://github.com/sikkatu/SIKKATU/actions/runs/51831834684 (attempt 1, event push)
+- written: 2026-12-25T19:09:35Z
 
 | Job | Result | Minutes | Failed steps |
 | --- | --- | --- | --- |
-| package | success | 18.6 |  |
-| release | success | 0.4 |  |
+| package | success | 18.9 |  |
+| release | success | 0.5 |  |
 
 Logs: `logs/<job>.log`, the last 3000 lines of each finished job.
 
