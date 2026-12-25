@@ -46,9 +46,9 @@ jobs:
           SIKKATU_FAILPOINT=after-log-append cargo test -p sikkatu-ops --locked crash_recovery
           SIKKATU_FAILPOINT=during-log-append cargo test -p sikkatu-ops --locked torn_tail
           SIKKATU_FAILPOINT=during-out-swap cargo test -p sikkatu-ops --locked export_swap_crash
-      - name: cargo metadata - sixteen sikkatu-* crates and xtask
+      - name: cargo metadata - seventeen sikkatu-* crates and xtask
         run: |
-          test "$(cargo metadata --no-deps --format-version 1 | jq '.packages | length')" = 17
+          test "$(cargo metadata --no-deps --format-version 1 | jq '.packages | length')" = 18
       - name: cargo xtask schema --check
         run: cargo xtask schema --check
       - name: cargo xtask refs-check
