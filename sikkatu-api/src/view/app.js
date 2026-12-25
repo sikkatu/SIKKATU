@@ -367,7 +367,10 @@ function atWork(job) {
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   };
   const text = el('span');
-  const tell = () => (text.textContent = fill(words.running, { what: job.what, time: time() }));
+  // One that asks a language model much says how far it is.
+  const far = job.progress;
+  const form = far ? words.far : words.running;
+  const tell = () => (text.textContent = fill(form, { what: job.what, time: time(), ...far }));
   tell();
   const ticks = setInterval(() => (text.isConnected ? tell() : clearInterval(ticks)), 1000);
   const stop = el('button', {
@@ -565,6 +568,7 @@ function next() {
   const of = JSON.stringify([
     [stage, brief.questions, brief.text, findings.errors, files?.fresh, Boolean(files)],
     [busy, correcting, variant, answers, words.lang, room?.id, it, house.ways, house.linked],
+    house.report,
   ]);
   if (of === nextOf && place.firstChild) return;
   nextOf = of;
@@ -601,6 +605,11 @@ function next() {
       const n = findings.errors;
       // Without boreholes there is no foundation, and only the user can have their report.
       const report = findings.of.some((f) => f.code === 'geology-missing');
+      if (report && house.report) {
+        const { head: read, text: left, button: reply } = words.report;
+        const more = row(go(reply, () => sayWord('report')), also(words.attach, attach));
+        return card(read, el('p', { text: left }), more);
+      }
       return card(
         fill(head, { n }),
         el('p', { text: findings.of[0].text }),

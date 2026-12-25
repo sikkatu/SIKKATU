@@ -17,6 +17,13 @@ const DOWNLOADS = '/sdcard/Download/Sikkatu';
 const AT_ONCE = 50;
 const PATIENCE = 600;
 
+/**
+ * The same of a call that asks the model of the user, and when it is given nothing new to ask:
+ * Operit lets a script run for half an hour.
+ */
+const READING = 1500;
+const LAST = 240;
+
 /** The token, and what `/health` said of the server, once they are known. */
 let token = '';
 let server = null;
@@ -244,16 +251,145 @@ function read(answer) {
   }
 }
 
+// ---------------------------------------------------------------- the model of the user
+
+// A report of the soil in PDF is read by a language model, and nobody has told the server of one.
+// The user has chosen one in Operit: the package says so with the call, puts to that model what
+// the server asks, and brings back what it says. It costs what a conversation costs, and the
+// pages go where the conversations go.
+
+/** So many questions are with the model at a time; fewer, once it has said that it is too much. */
+const AT_A_TIME = 4;
+let room = AT_A_TIME;
+
+/** Whose model looks at pictures: the task of Operit it is chosen for. */
+let looks = '';
+
+/** After these pauses a question that has failed is put once more, seconds. */
+const PAUSES = [10, 40];
+
+/** What does not pass by itself: a wrong key, a model that is not there, a question too long. */
+const LASTING = /\b(400|401|402|403|404|413|422)\b/;
+
+/** The model the user has chosen for the task `task`; none when Operit does not tell. */
+async function chosen(task) {
+  try {
+    const { selectedModel, config } = await Tools.SoftwareSettings.getFunctionModelConfig(task);
+    // A provider of this kind is told a limit even where the user has set none.
+    const limited = config.maxTokensEnabled || /^ANTHROPIC/.test(config.apiProviderType);
+    return {
+      name: String(selectedModel || config.modelName),
+      sees: config.enableDirectImageProcessing === true,
+      tokens: limited ? Number(config.maxTokens) || 0 : 0,
+      many: Number(config.maxConcurrentRequests) || 0,
+    };
+  } catch (_) {
+    return null;
+  }
+}
+
+/** Whether the server takes answers from the model of the user. */
+const borrows = async () => MADE.lends === true && (await ready()).lends === true;
+
+/** What the server is told of the model of the user: the end of an address. */
+async function lent() {
+  const own = (await borrows()) ? await chosen('CHAT') : null;
+  if (!own) return '';
+  const eyes = own.sees ? own : await chosen('IMAGE_RECOGNITION');
+  looks = '';
+  if (eyes && eyes.sees) looks = own.sees ? 'CHAT' : 'IMAGE_RECOGNITION';
+  const both = looks && eyes.name !== own.name ? [own, eyes] : [own];
+  const least = (of) => Math.min(...both.map((m) => m[of] || Infinity));
+  room = Math.min(AT_A_TIME, least('many'));
+  const told = { lends: both.map((m) => m.name).join(' + '), take: room };
+  if (looks) told.sees = 1;
+  if (least('tokens') < Infinity) told.tokens = least('tokens');
+  const pairs = Object.entries(told).map(([name, v]) => `&${name}=${encodeURIComponent(v)}`);
+  return pairs.join('');
+}
+
+/** What stands for the picture `url`, which has it in itself, in a question to the model. */
+async function pictured(url) {
+  const path = `${OPERIT_CLEAN_ON_EXIT_DIR}/sikkatu_${newKey()}.jpg`;
+  await Tools.Files.writeBinary(path, url.slice(url.indexOf(',') + 1), 'android');
+  try {
+    const { content } = await Tools.Files.read({ path, direct_image: 'true' });
+    if (!/^\s*<link /.test(content)) throw new Error('Operit took no picture');
+    return content;
+  } finally {
+    Tools.Files.deleteFile(path, false, 'android').catch(() => {});
+  }
+}
+
+/** What the model of the user says to the question `question` of the server. */
+async function said(question) {
+  const kinds = { system: 'SYSTEM', user: 'USER', assistant: 'ASSISTANT' };
+  const turns = [];
+  let functionType = 'CHAT';
+  for (const { role, content } of question.messages) {
+    const parts = typeof content === 'string' ? [{ text: content }] : content;
+    const words = [];
+    for (const part of parts) {
+      if (part.image_url) functionType = looks || functionType;
+      words.push(part.image_url ? await pictured(part.image_url.url) : part.text);
+    }
+    turns.push({ kind: kinds[role], content: words.join('\n') });
+  }
+  const to = { functionType, turns, enableThinking: false, recordTokenUsage: true };
+  for (const pause of [...PAUSES, 0]) {
+    try {
+      return String((await Tools.Chat.call(to)).text || '');
+    } catch (e) {
+      if (/\b(429|529)\b|too many|rate.?limit|overload/i.test(why(e))) {
+        room = Math.max(1, Math.floor(room / 2));
+      }
+      if (!pause || LASTING.test(why(e))) throw e;
+      await Tools.System.sleep(pause * 1000);
+    }
+  }
+  return '';
+}
+
+/** Has the model of the user answer `question`, which the call at `path` asks. */
+async function answer(path, question) {
+  const body = await said(question).then(
+    (text) => ({ text }),
+    (e) => ({ error: why(e).slice(0, 300) }),
+  );
+  await ask('POST', `${path}/answers/${question.n}`, { body: JSON.stringify(body) }, true);
+}
+
 // ---------------------------------------------------------------- the calls
 
-/** Waits for the end of the call `job` until the time `end`: the answer of `/jobs`. */
-async function ended(job, end) {
+/**
+ * Waits for the end of the call `job`, of which the server has said `now`: the answer of `/jobs`.
+ * What the call asks meanwhile goes to the model of the user. Near the end nothing new does: its
+ * answer is to find somebody here.
+ */
+async function ended(job, now) {
+  const path = `/jobs/${encodeURIComponent(job)}`;
+  const began = Date.now();
+  const serves = await borrows();
+  const busy = new Set();
+  let patience = PATIENCE;
+  let state = now || {};
   for (;;) {
-    const left = Math.round((end - Date.now()) / 1000);
-    const wait = Math.max(0, Math.min(AT_ONCE, left));
-    const path = `/jobs/${encodeURIComponent(job)}?wait=${wait}`;
-    const now = read(await ask('GET', path, { wait }, true));
-    if (now.state !== 'running' || left <= 0) return now;
+    for (const question of state.asks || []) {
+      if (busy.has(question.n)) continue;
+      patience = READING;
+      busy.add(question.n);
+      // One that did not get there is asked again.
+      const over = () => busy.delete(question.n);
+      answer(path, question).then(over, over);
+    }
+    const left = patience - Math.round((Date.now() - began) / 1000);
+    if ((state.state && state.state !== 'running') || left <= 0) return state;
+    const wait = Math.min(AT_ONCE, left);
+    const take = left > LAST ? room : 0;
+    const taking = serves ? `&take=${take}&have=${[...busy].join(',')}` : '';
+    state = read(await ask('GET', `${path}?wait=${wait}${taking}`, { wait }, true));
+    // Without a state it is a refusal: there is no such call.
+    if (!state.state) return state;
   }
 }
 
@@ -283,7 +419,12 @@ function result(reply, note) {
 }
 
 /** What the package says of a call that is still at work. */
-const running = (now) => result({ ok: true, ...now }, say('running', { job: now.job }));
+function running({ asks, ...now }) {
+  // One that asks the model of the user goes on only while a tool is there to ask it.
+  const far = asks && now.progress;
+  const note = far ? say('reading', { job: now.job, ...far }) : say('running', { job: now.job });
+  return result({ ok: true, ...now }, note);
+}
 
 // ---------------------------------------------------------------- SikkatuCAD
 
@@ -356,15 +497,15 @@ async function inSight(args, reply) {
 
 /** Makes the call of `tool`. */
 async function call(tool, given) {
-  const { reads, shows } = MADE.tools[tool];
+  const { reads, shows, asks } = MADE.tools[tool];
   const args = argumentsOf(tool, given);
-  const path = `/tools/${tool}?wait=${AT_ONCE}`;
+  const path = `/tools/${tool}?wait=${AT_ONCE}${asks ? await lent() : ''}`;
   const headers = { 'Idempotency-Key': newKey() };
   const more = { body: JSON.stringify(args), headers, wait: AT_ONCE };
   const answer = await ask('POST', path, more, reads);
   let reply = read(answer);
   if (answer.status === 202) {
-    const now = await ended(reply.job, Date.now() + PATIENCE * 1000);
+    const now = await ended(reply.job, reply);
     if (now.state === 'running') return running(now);
     reply = now.reply || now;
   }
@@ -407,6 +548,42 @@ async function keep(project, path) {
   return kept;
 }
 
+/** Where a file of the user may be when only its name is known. */
+const PLACES = [DOWNLOADS.replace(/\/[^/]+$/, ''), '/sdcard/Documents'];
+
+/**
+ * The file `given`. Of one attached to the conversation a model may know no more than the name it
+ * had: then it is looked for by that among the files of the user, and else taken for the last
+ * one with this ending that was attached.
+ */
+async function found(given) {
+  const is = async (path) => {
+    const there = await Tools.Files.exists(path);
+    return Boolean(there && there.exists && !there.isDirectory);
+  };
+  const path = String(given).trim().replace(/^file:\/\//, '');
+  if (path.startsWith('/') && (await is(path))) return path;
+  const name = path.split('/').pop();
+  // In a search these stand for something else.
+  const pattern = name.replace(/[[\]{}?*]/g, '?');
+  for (const place of name ? PLACES : []) {
+    const how = { max_depth: '4', case_insensitive: 'true' };
+    const all = await Tools.Files.find(place, pattern, how).catch(() => null);
+    const [first] = (all && all.files) || [];
+    if (first && (await is(first))) return first;
+  }
+  const ending = (/\.\w+$/.exec(name) || [''])[0].toLowerCase();
+  const attached = await Tools.Files.list(OPERIT_CLEAN_ON_EXIT_DIR).catch(() => null);
+  const ours = ({ name: n, isDirectory }) =>
+    !isDirectory && n.startsWith('attachment_') && n.toLowerCase().endsWith(ending);
+  const files = ending && attached ? attached.entries.filter(ours) : [];
+  // Operit tells the time of a file without its year.
+  const time = (file) => Date.parse(`${file.lastModified} 2000`) || 0;
+  files.sort((a, b) => time(b) - time(a));
+  if (!files.length) throw new Trouble('no_file', { path: given });
+  return `${OPERIT_CLEAN_ON_EXIT_DIR}/${files[0].name}`;
+}
+
 const SERVICES = {
   async skill({ name }) {
     const answer = await ask('GET', `/skills/${encodeURIComponent(name)}`, {}, true);
@@ -414,14 +591,15 @@ const SERVICES = {
   },
 
   async job({ job }) {
-    const now = await ended(job, Date.now() + PATIENCE * 1000);
+    // A scan needs to be known whose eyes there are.
+    if (await borrows()) await lent();
+    const now = await ended(job);
     if (now.state === 'running') return running(now);
     return result(now.reply || now);
   },
 
-  async upload({ path }) {
-    const there = await Tools.Files.exists(path);
-    if (!there || !there.exists || there.isDirectory) throw new Trouble('no_file', { path });
+  async upload({ path: given }) {
+    const path = await found(given);
     await ready();
     const answer = await Tools.Net.uploadFile({
       url: `${address()}/blobs`,
@@ -436,7 +614,9 @@ const SERVICES = {
         },
       ],
     });
-    return result(read({ status: answer.statusCode, text: String(answer.content || '') }));
+    const sent = read({ status: answer.statusCode, text: String(answer.content || '') });
+    // It is another file than was named: the user may have meant another one still.
+    return result(sent, path === given || !sent.blob ? '' : say('took', { path }));
   },
 
   async save({ project, path }) {

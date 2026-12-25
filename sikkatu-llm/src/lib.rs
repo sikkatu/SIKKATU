@@ -47,6 +47,10 @@
 //!   asked ahead of an operation are held on the disk until it is over ([`Held`]), so a
 //!   program killed meanwhile loses none. Who listens ([`Watch`]) hears where each request
 //!   went, how long it took and what it cost.
+//! * The model of the caller (PR 6.9, [`lent`]): a program that has a model of its own lends it
+//!   for a call to a project that has no settings of one. Several requests can be answered at
+//!   a time ([`LlmClient::structured_all`]), and what is wrong with one answer does not take the
+//!   others with it.
 //!
 //! This is the only crate that talks to the network.
 
@@ -55,6 +59,7 @@ mod client;
 mod config;
 mod error;
 pub mod guard;
+pub mod lent;
 mod prompt;
 mod record;
 pub mod route;
@@ -65,8 +70,8 @@ pub mod watch;
 
 pub use ahead::{Held, LLM_AHEAD};
 pub use client::{
-    base64, forced_schema, keep_records, LlmClient, Mode, LLM_JSONL, LLM_TORN, OPTIONAL_MAX,
-    UNIONS_MAX,
+    base64, forced_schema, keep_records, Ask, Going, LlmClient, Mode, LLM_JSONL, LLM_TORN,
+    OPTIONAL_MAX, UNIONS_MAX,
 };
 pub use config::{
     check_address, Budget, Config, Format, Profile, TokensField, LLM_FILE, RETRIES, RETRIES_MAX,
@@ -77,6 +82,7 @@ pub use guard::{
     data_block, quantities, sanitize_external_text, sanitize_json, tag_unverified, Flag, Quantity,
     UNVERIFIED,
 };
+pub use lent::Lent;
 pub use prompt::Prompt;
 pub use record::{
     canonical, sha256_hex, Image, Message, Record, RecordRequest, RecordResponse, Request, Role,
@@ -85,7 +91,7 @@ pub use record::{
 pub use route::{Route, Routed, TaskClass};
 pub use spend::{spent, spent_total, Spent};
 pub use structured::{
-    fields_in_words, find_quote, parse_tolerant, quote_in, quote_problems, schema_of,
+    broke_off, fields_in_words, find_quote, parse_tolerant, quote_in, quote_problems, schema_of,
     type_in_words, QuoteMatch, Structured,
 };
 pub use transport::{Failure, Reply, Transport, UreqTransport};

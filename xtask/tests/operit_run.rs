@@ -19,8 +19,12 @@ use serde_json::{json, Value};
 use sikkatu_model::sha256_hex;
 use xtask::operit::{archive, script};
 
+#[path = "../../sikkatu-ops/tests/common/by_heart.rs"]
+mod by_heart;
 #[path = "../../sikkatu-verify/tests/common/cad.rs"]
 mod cad;
+
+use by_heart::{report, ByHeart};
 
 const AS_PROGRAM: &str = "SIKKATU_TEST_AS_PROGRAM";
 /// The name Android knows SikkatuCAD by.
@@ -31,7 +35,7 @@ fn main() {
     if std::env::var_os(AS_PROGRAM).is_some() {
         std::process::exit(sikkatu_cli::main_with(&args));
     }
-    let tests: [(&str, fn()); 7] = [
+    let tests: [(&str, fn()); 8] = [
         (
             "the_package_brings_the_program",
             the_package_brings_the_program,
@@ -41,6 +45,10 @@ fn main() {
             a_house_is_made_with_the_tools,
         ),
         ("a_lost_answer_is_found_again", a_lost_answer_is_found_again),
+        (
+            "the_model_of_the_user_reads_a_report",
+            the_model_of_the_user_reads_a_report,
+        ),
         ("another_program_gives_way", another_program_gives_way),
         ("the_screens_show_and_speak", the_screens_show_and_speak),
         (
@@ -90,6 +98,17 @@ struct Tablet {
     copied: Option<String>,
     /// Another application is on the screen.
     hidden: bool,
+    /// The model the user has chosen, and what is wrong with it.
+    model: Model,
+}
+
+/// The models of Operit: the one of the conversations, and one for pictures.
+struct Model {
+    knows: ByHeart,
+    /// Whether the one of the conversations sees pictures itself.
+    sees: bool,
+    /// The refusals to come, in turn.
+    refuses: Vec<&'static str>,
 }
 
 /// The files of a package made after [`unpacked`], with another program.
@@ -154,6 +173,11 @@ impl Tablet {
             closed: None,
             copied: None,
             hidden: false,
+            model: Model {
+                knows: ByHeart::of("en"),
+                sees: false,
+                refuses: Vec::new(),
+            },
         }))
     }
 
@@ -252,6 +276,66 @@ impl Tablet {
                 body.extend(b"\r\n--b--\r\n");
                 let (status, body) = request("POST", first, Some(("b", &body)))?;
                 Ok(json!({"statusCode": status, "content": String::from_utf8_lossy(&body)}))
+            }
+            "list" => {
+                let all = std::fs::read_dir(self.file(&text(first))).map_err(|e| e.to_string())?;
+                let mut names: Vec<String> = all
+                    .map(|f| f.unwrap().file_name().into_string().unwrap())
+                    .collect();
+                names.sort();
+                // The time of a file is told by its name here.
+                let entry = |name: &String| {
+                    let minute = name.chars().rfind(char::is_ascii_digit).unwrap_or('0');
+                    let time = format!("Dec 25 10:0{minute}");
+                    json!({"name": name, "isDirectory": false, "lastModified": time})
+                };
+                let entries: Vec<Value> = names.iter().map(entry).collect();
+                Ok(json!({"entries": entries}))
+            }
+            "find" => {
+                let path = format!("{}/{}", text(first), text(&given[1]).replace('?', "["));
+                let there = self.file(&path).is_file();
+                Ok(json!({"files": if there { vec![path] } else { vec![] }}))
+            }
+            "write" => {
+                // A picture comes as base64: what a JPEG begins with.
+                assert!(text(&given[1]).starts_with("/9j/"));
+                std::fs::write(self.file(&text(first)), "a picture").unwrap();
+                Ok(json!({}))
+            }
+            "read" => {
+                assert!(self.file(&text(&first["path"])).is_file());
+                assert_eq!(first["direct_image"], "true");
+                Ok(json!({"content": "<link type=\"image\" id=\"p1\"></link>"}))
+            }
+            "delete" => {
+                std::fs::remove_file(self.file(&text(first))).unwrap();
+                Ok(json!({}))
+            }
+            "chosen" => {
+                let eyes = first == "IMAGE_RECOGNITION";
+                Ok(json!({
+                    "selectedModel": if eyes { "eyes-7b" } else { "talk-1" },
+                    "config": {
+                        "modelName": "talk-1, talk-2",
+                        "apiProviderType": "OPENAI_GENERIC",
+                        "apiKeyPreview": "sk-...1234",
+                        "enableDirectImageProcessing": eyes || self.model.sees,
+                        "maxTokensEnabled": !eyes,
+                        "maxTokens": 4096,
+                        "maxConcurrentRequests": 3,
+                    },
+                }))
+            }
+            "model" => {
+                if !self.model.refuses.is_empty() {
+                    let why = self.model.refuses.remove(0);
+                    return Err(format!("Error calling chat model: {why}"));
+                }
+                let turns = first["turns"].as_array().unwrap();
+                let words = text(&turns.last().unwrap()["content"]);
+                assert_eq!(turns[0]["kind"], "SYSTEM");
+                Ok(json!({"text": self.model.knows.says(&words), "finishReason": "stop"}))
             }
             // What only the hands of the user would show.
             _ => Ok(json!({})),
@@ -545,6 +629,127 @@ fn a_lost_answer_is_found_again() {
     // What only reads is asked again whatever happened.
     tablet.borrow_mut().lost = Lost::Server;
     engine.done("project_status", json!({"project": "dom"}));
+}
+
+/// Nobody has told Sikkatu of a language model. A report in PDF is read all the same: by the one
+/// the user has chosen in Operit, which gets no more at a time than it takes. The file is found
+/// though the model knows only the name it had.
+fn the_model_of_the_user_reads_a_report() {
+    let tablet = Tablet::new(unpacked());
+    tablet.borrow_mut().env.remove("SIKKATU_LLM");
+    let engine = Engine::new(&tablet);
+    engine.done("project_new", json!({"project": "dom", "title": "t"}));
+    let attached = tablet.borrow().file("/sdcard/Download/Operit/cleanOnExit");
+    std::fs::create_dir_all(&attached).unwrap();
+    let put = |name: &str, to: PathBuf| std::fs::copy(report(name), to).unwrap();
+    put("th.pdf", attached.join("attachment_1.pdf"));
+    put("en.pdf", attached.join("attachment_2.pdf"));
+    std::fs::write(attached.join("attachment_3.jpg"), "a photo").unwrap();
+    std::fs::write(attached.join("page_4.pdf"), "not attached").unwrap();
+    let path = "/sdcard/Download/Operit/cleanOnExit/attachment_2.pdf";
+    let v = engine.tool("upload", json!({"path": "Soil report.pdf"}));
+    let sum = sha256_hex(&std::fs::read(report("en.pdf")).unwrap());
+    assert_eq!(v["blob"], sum.as_str(), "{v}");
+    assert_eq!(v["note"], say("took").replace("{path}", path));
+    // One of the user is taken by its name, and by its whole path without a word.
+    put("en.pdf", tablet.borrow().file("/sdcard/Download/en.pdf"));
+    for name in ["en.pdf", "file:///sdcard/Download/en.pdf"] {
+        let v = engine.tool("upload", json!({"path": name}));
+        assert!(v["note"]
+            .as_str()
+            .unwrap()
+            .contains("/sdcard/Download/en.pdf"));
+    }
+    let v = engine.tool("upload", json!({"path": path}));
+    assert!(v.get("note").is_none(), "{v}");
+
+    // Its model is too busy at first: it is asked again after a while, and less at a time.
+    let blob = json!({"project": "dom", "blob": v["blob"]});
+    let refuses = vec!["HTTP 429: too many requests", "timeout"];
+    tablet.borrow_mut().model.refuses = refuses;
+    let v = engine.done("geology_read", blob.clone());
+    let whole = std::fs::read_to_string(report("en.draft.json")).unwrap();
+    let whole: Value = serde_json::from_str(&whole).unwrap();
+    for part in ["summary", "discrepancies"] {
+        assert_eq!(v["result"][part], whole[part], "{part}");
+    }
+    let of = |t: &Tablet, name: &str| -> Vec<Value> {
+        let all = t.asked.iter().filter(|(n, _)| n == name);
+        all.map(|(_, given)| given.clone()).collect()
+    };
+    {
+        let t = tablet.borrow();
+        let asked = of(&t, "model");
+        assert_eq!(
+            asked.len(),
+            2 + v["result"]["requests"].as_u64().unwrap() as usize
+        );
+        let talks =
+            json!({"functionType": "CHAT", "enableThinking": false, "recordTokenUsage": true});
+        for call in &asked {
+            for (name, is) in talks.as_object().unwrap() {
+                assert_eq!(&call[0][name], is);
+            }
+        }
+        let pauses: Vec<i64> = of(&t, "sleep")
+            .iter()
+            .map(|p| p[0].as_i64().unwrap())
+            .collect();
+        assert_eq!(pauses, [10_000, 40_000]);
+        let urls: Vec<String> = of(&t, "http")
+            .iter()
+            .map(|h| h[0]["url"].as_str().unwrap().to_string())
+            .collect();
+        let lends = "geology_read?wait=50&lends=talk-1%20%2B%20eyes-7b&take=3&sees=1&tokens=4096";
+        assert!(urls.iter().any(|u| u.ends_with(lends)), "{urls:#?}");
+        assert!(
+            urls.iter().any(|u| u.contains("&take=1&have=")),
+            "{urls:#?}"
+        );
+        // Nothing of its settings but what is needed goes anywhere.
+        let log = std::fs::read_to_string(t.home("projects/dom/llm.jsonl")).unwrap();
+        assert!(log.contains("talk-1 + eyes-7b") && !log.contains("sk-"));
+    }
+    // A second time it is there already.
+    let before = tablet.borrow().times("model");
+    engine.done("geology_read", blob);
+    assert_eq!(tablet.borrow().times("model"), before);
+
+    // A page without text is looked at by the model chosen for pictures.
+    tablet.borrow_mut().model.knows = ByHeart::of("scan");
+    let v = engine.tool("upload", {
+        put(
+            "scan.pdf",
+            tablet.borrow().file("/sdcard/Download/scan.pdf"),
+        );
+        json!({"path": "/sdcard/Download/scan.pdf"})
+    });
+    let scan = json!({"project": "dom", "blob": v["blob"]});
+    let v = engine.done("geology_read", scan);
+    assert_eq!(v["result"]["scans"], json!([1]));
+    {
+        let t = tablet.borrow();
+        let last = of(&t, "model").pop().unwrap();
+        assert_eq!(last[0]["functionType"], "IMAGE_RECOGNITION");
+        let words = last[0]["turns"][1]["content"].as_str().unwrap().to_string();
+        assert!(
+            words.ends_with("<link type=\"image\" id=\"p1\"></link>"),
+            "{words}"
+        );
+        assert_eq!((t.times("write"), t.times("delete")), (2, 2));
+    }
+
+    // One that does not answer at all is soon left alone, and the user hears why.
+    engine.done("project_new", json!({"project": "two", "title": "t"}));
+    tablet.borrow_mut().model.refuses = vec!["HTTP 401: no such key"; 20];
+    let before = tablet.borrow().times("model");
+    let v = engine.tool("upload", json!({"path": "/sdcard/Download/en.pdf"}));
+    let e = engine.refused("geology_read", json!({"project": "two", "blob": v["blob"]}));
+    assert!(
+        e.contains("llm-unavailable") && e.contains("no such key"),
+        "{e}"
+    );
+    assert!(tablet.borrow().times("model") - before <= 3);
 }
 
 /// A package with a newer program ends the server of the old one and starts its own.

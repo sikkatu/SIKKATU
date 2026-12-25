@@ -61,13 +61,14 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use serde_json::{json, Value};
+use sikkatu_llm::Lent;
 use sikkatu_model::{validate, Issue, Project, Sha256Hex, Timestamp, Uuid};
 use sikkatu_verify::{blocking, rules_of, Input, Suite};
 
 use crate::call::{Call, CallCode, CallError, LlmMode, Reply, ReplyStats};
 use crate::gates::{Decision, Policy};
 use crate::journal::{Actor, Channel, Effect, Line};
-use crate::llm::{resolve_mode, stopped, ModelCalls};
+use crate::llm::{has_settings, resolve_mode, stopped, ModelCalls, Progress};
 use crate::lock::LockMode;
 use crate::ops::{new_project, project_entries};
 use crate::registry::{Kind, LlmUse, OpCtx, OpDef, Registry};
@@ -100,6 +101,11 @@ pub struct Env<'a> {
     pub terminal: Option<&'a dyn Terminal>,
     /// The model mode given at launch (`--llm`).
     pub llm: Option<LlmMode>,
+    /// The language model the caller has and lends for the call (PR 6.9): it answers where
+    /// neither the call nor the launch nor the project says anything of a model.
+    pub lent: Option<Lent>,
+    /// Where a call that asks the model much says how far it is (PR 6.9).
+    pub progress: Option<Arc<Progress>>,
     /// The session whose trace takes the events of the calls (`trace/<session>.jsonl`,
     /// PR 4.7); no trace without one.
     pub trace: Option<String>,
@@ -132,6 +138,8 @@ impl<'a> Env<'a> {
             projects_dir: None,
             terminal: None,
             llm: None,
+            lent: None,
+            progress: None,
             trace: None,
             stop: None,
             suanpan: None,
@@ -631,7 +639,7 @@ fn on_project(
     };
     let store = Store::new(&root, &replay);
     let calls = if mode == LockMode::Exclusive && *calls.mode() == LlmMode::Live {
-        ask_ahead(op, call, env, &store, calls, &ts, trace)
+        ask_ahead(op, call, env, &store, calls, &ts)
     } else {
         calls
     };
@@ -793,7 +801,6 @@ fn ask_ahead(
     store: &Store,
     calls: ModelCalls,
     ts: &Timestamp,
-    trace: Option<&Arc<Tracer>>,
 ) -> ModelCalls {
     if calls.ready().is_err() {
         return calls;
@@ -817,9 +824,7 @@ fn ask_ahead(
     if !runs {
         return calls;
     }
-    let ahead = ModelCalls::asking_ahead(&store.root, env.clock)
-        .traced(trace)
-        .stopping(env.stop.clone());
+    let ahead = calls.asking_ahead();
     let ctx = OpCtx {
         root: &store.root,
         seq,
@@ -979,10 +984,10 @@ fn invocation(
 
 /// The model of a call of `op` on the project `root`: off for an operation that does
 /// not call it; otherwise the mode of the call, of the launch, of
-/// `inputs/local/llm.json`, or off. A dry run cannot reach a live model
-/// (`dry-run-live`), and a broken `inputs/local/llm.json` reaches no model: both are
-/// said when the operation asks the model (PR 3.10), so the facts of an agent or a plan
-/// that asks nothing go through. A mode that does not parse is refused at once.
+/// `inputs/local/llm.json`, or the model the caller lends (PR 6.9), or off. A dry run cannot
+/// reach a live model (`dry-run-live`), and a broken `inputs/local/llm.json` reaches no model:
+/// both are said when the operation asks the model (PR 3.10), so the facts of an agent or a
+/// plan that asks nothing go through. A mode that does not parse is refused at once.
 fn model_calls(op: &OpDef, call: &Call, env: &Env, root: &Path) -> Result<ModelCalls, CallError> {
     if op.llm == LlmUse::None {
         return Ok(ModelCalls::off());
@@ -991,14 +996,24 @@ fn model_calls(op: &OpDef, call: &Call, env: &Env, root: &Path) -> Result<ModelC
         Some(s) => Some(LlmMode::parse(s).ok_or_else(|| bad_request("llm-invalid"))?),
         None => env.llm.clone(),
     };
-    let calls = match resolve_mode(given.as_ref(), root) {
+    // A dry run is over at once: it troubles nobody for his model.
+    let silent = given.is_none() && !has_settings(root) && !call.dry_run;
+    let lent = env.lent.as_ref().filter(|_| silent);
+    let mode = match lent {
+        Some(_) => Ok(LlmMode::Live),
+        None => resolve_mode(given.as_ref(), root),
+    };
+    let calls = match mode {
         Ok(LlmMode::Live) if call.dry_run => {
             ModelCalls::refusing(LlmMode::Live, root, env.clock, bad_request("dry-run-live"))
         }
         Ok(mode) => ModelCalls::new(mode, root, env.clock),
         Err(e) => ModelCalls::refusing(LlmMode::Live, root, env.clock, e),
     };
-    Ok(calls.keeping(!call.dry_run))
+    Ok(calls
+        .lending(lent)
+        .telling(env.progress.as_ref())
+        .keeping(!call.dry_run))
 }
 
 /// `project.delete`: removes the project directory, journal included, while holding its

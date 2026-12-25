@@ -14,6 +14,7 @@ mod calls;
 pub mod client;
 pub mod http;
 mod jobs;
+mod lent;
 mod mcp;
 mod multipart;
 mod shelf;

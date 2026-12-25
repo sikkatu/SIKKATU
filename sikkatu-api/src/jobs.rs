@@ -15,6 +15,8 @@
 //! * When there is too much to keep, the oldest replies go first, and only the replies: that
 //!   a call was made, and by which line, is remembered with its key to the end of its time.
 //! * A call can be asked to stop. What comes of it is up to its operation (`Env::stop`).
+//! * One that asks the language model much says how far it is, and its questions to the model of
+//!   its client lie here with it ([`crate::lent`], PR 6.9).
 //! * The calls that change a project are made one after another, in the order they came, by
 //!   one thread. However many a client sends at once, the server needs the memory of one of
 //!   them: the analysis of a big house takes 200 MB, and what a thread has freed the C
@@ -31,8 +33,9 @@ use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
-use sikkatu_ops::{random_uuid, utc_now, CallCode, CallError, Reply, Sha256Hex};
+use sikkatu_ops::{random_uuid, utc_now, CallCode, CallError, Progress, Reply, Sha256Hex};
 
+use crate::lent::{Desk, Said as Answer, Taking};
 use crate::shelf::{self, AtWork};
 use crate::wire::with_field;
 
@@ -54,6 +57,10 @@ pub struct Asked {
     pub again: bool,
     /// Whether it is made after the calls of this kind that came before it.
     pub in_turn: bool,
+    /// How far it is, once it says so.
+    pub progress: Arc<Progress>,
+    /// Where its questions to the model of its client lie, when that lends one.
+    pub desk: Option<Arc<Desk>>,
 }
 
 /// How a call ended.
@@ -105,10 +112,19 @@ struct Said<'a> {
     stopping: Option<bool>,
     /// How long ago it was asked for; of one that is over, how long that took.
     elapsed_ms: u64,
+    /// Of one at work that asks the model much: so many requests are over, of so many.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    progress: Option<Far>,
     #[serde(skip_serializing_if = "Option::is_none")]
     ok: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     seq: Option<u64>,
+}
+
+#[derive(Serialize)]
+struct Far {
+    over: u32,
+    all: u32,
 }
 
 impl Job {
@@ -125,18 +141,31 @@ impl Job {
             ended_at: end.map(|e| e.ended_at.as_str()),
             stopping: (end.is_none() && self.stop.load(Ordering::Relaxed)).then_some(true),
             elapsed_ms: ran.as_millis() as u64,
+            progress: match (end, self.asked.progress.now()) {
+                (None, Some((over, all))) => Some(Far { over, all }),
+                _ => None,
+            },
             ok: end.map(|e| e.ok),
             seq: end.and_then(|e| e.seq),
         };
         serde_json::to_string(&said).expect("names and numbers")
     }
 
-    /// The same with its reply, once there is one.
-    fn told(&self, name: &str) -> String {
+    /// The same with its reply, once there is one; until then with the questions for a client
+    /// that is `taking` them.
+    fn told(&self, name: &str, taking: Option<&Taking>) -> String {
         let said = self.said(name);
-        match self.end.as_ref().and_then(|e| e.reply.as_ref()) {
-            Some((_, json)) => with_field(said, "reply", json),
-            None => said,
+        match (&self.end, &self.asked.desk, taking) {
+            (
+                Some(End {
+                    reply: Some((_, json)),
+                    ..
+                }),
+                _,
+                _,
+            ) => with_field(said, "reply", json),
+            (None, Some(desk), Some(taking)) => with_field(said, "asks", &desk.told(taking)),
+            _ => said,
         }
     }
 }
@@ -366,7 +395,7 @@ impl Jobs {
             }
             job.end = Some(end);
             if let Some(written) = job.written.take() {
-                let _ = written.end(&job.told(&self.name(n)));
+                let _ = written.end(&job.told(&self.name(n), None));
             }
         }
         t.sweep(&self.keep);
@@ -374,18 +403,33 @@ impl Jobs {
         self.changed.notify_all();
     }
 
-    /// Waits for the call `n`: to its end, or until `until`; every [`LOOK`] asks `left`
-    /// whether the client that waits is gone.
-    pub fn wait(&self, n: u64, until: Option<Instant>, mut left: impl FnMut() -> bool) -> Waited {
+    /// Waits for the call `n`: to its end, until `until`, or until there is a question for a
+    /// client that is `taking` them; every [`LOOK`] asks `left` whether the client that waits is
+    /// gone.
+    pub fn wait(
+        &self,
+        n: u64,
+        until: Option<Instant>,
+        taking: Option<&Taking>,
+        mut left: impl FnMut() -> bool,
+    ) -> Waited {
         let mut look = Instant::now() + LOOK;
         let mut t = self.table();
         loop {
-            match t.jobs.get(&n).map(|j| &j.end) {
-                Some(None) => {}
-                Some(Some(End {
-                    reply: Some((status, json)),
-                    ..
-                })) => return Waited::Reply(*status, Arc::clone(json)),
+            match t.jobs.get(&n).map(|j| (&j.end, &j.asked.desk)) {
+                Some((None, desk)) => {
+                    let asks = |desk: &Arc<Desk>| taking.is_some_and(|c| desk.has_for(c));
+                    if desk.as_ref().is_some_and(asks) {
+                        return Waited::Nothing;
+                    }
+                }
+                Some((
+                    Some(End {
+                        reply: Some((status, json)),
+                        ..
+                    }),
+                    _,
+                )) => return Waited::Reply(*status, Arc::clone(json)),
                 _ => return Waited::Nothing,
             }
             let now = Instant::now();
@@ -410,11 +454,25 @@ impl Jobs {
         }
     }
 
-    /// What there is to say of the call `n` as JSON, its reply included; none when there is
-    /// no such call.
-    pub fn describe(&self, n: u64) -> Option<String> {
+    /// Has those who wait look at their calls again: there is something for one of them.
+    pub fn look(&self) {
+        // Whoever has just looked in vain is waiting by the time the table is free.
+        drop(self.table());
+        self.changed.notify_all();
+    }
+
+    /// Takes what came of the question `question` of the call `n`; false when there is no such
+    /// question.
+    pub fn answer(&self, n: u64, question: u32, said: Answer) -> bool {
+        let desk = self.table().jobs.get(&n).and_then(|j| j.asked.desk.clone());
+        desk.is_some_and(|desk| desk.answer(question, said))
+    }
+
+    /// What there is to say of the call `n` as JSON, its reply included, or the questions for a
+    /// client that is `taking` them; none when there is no such call.
+    pub fn describe(&self, n: u64, taking: Option<&Taking>) -> Option<String> {
         let t = self.table();
-        t.jobs.get(&n).map(|j| j.told(&self.name(n)))
+        t.jobs.get(&n).map(|j| j.told(&self.name(n), taking))
     }
 
     /// Writes the call `n` down beside `projects`, where the next server finds it.
@@ -426,7 +484,7 @@ impl Jobs {
         let name = self.name(n);
         let written = shelf::begin(projects, &name, &job.said(&name))?;
         if job.end.is_some() {
-            written.end(&job.told(&name))
+            written.end(&job.told(&name, None))
         } else {
             job.written = Some(written);
             Ok(())
@@ -516,6 +574,8 @@ mod tests {
             key: key.map(|k| (k.to_string(), sha256_hex(b"request"))),
             again: true,
             in_turn: false,
+            progress: Arc::default(),
+            desk: None,
         }
     }
 
@@ -529,7 +589,7 @@ mod tests {
 
     fn done(j: &Arc<Jobs>, key: Option<&str>, r: Reply) -> (u64, bool) {
         let begun = j.start(asked(key), move |_| r).unwrap();
-        while !j.describe(begun.0).unwrap().contains("\"done\"") {
+        while !j.describe(begun.0, None).unwrap().contains("\"done\"") {
             thread::sleep(Duration::from_millis(1));
         }
         begun
@@ -554,15 +614,18 @@ mod tests {
     fn a_reply_may_go_and_the_call_is_still_made_once() {
         let j = jobs(500);
         let (first, _) = done(&j, Some("k"), reply(Some(3), 400));
-        assert!(j.describe(first).unwrap().contains("\"reply\":{"));
+        assert!(j.describe(first, None).unwrap().contains("\"reply\":{"));
         let (second, _) = done(&j, None, reply(Some(4), 400));
         // Of the first only that it was made is left.
-        let said = j.describe(first).unwrap();
+        let said = j.describe(first, None).unwrap();
         assert!(said.contains("\"ok\":false,\"seq\":3}"), "{said}");
-        assert!(j.describe(second).unwrap().contains("\"reply\":{"));
+        assert!(j.describe(second, None).unwrap().contains("\"reply\":{"));
         let again = j.start(asked(Some("k")), |_| panic!("made twice")).unwrap();
         assert_eq!(again, (first, false));
-        assert!(matches!(j.wait(first, None, || false), Waited::Nothing));
+        assert!(matches!(
+            j.wait(first, None, None, || false),
+            Waited::Nothing
+        ));
         let other = Asked {
             key: Some(("k".into(), sha256_hex(b"another"))),
             ..asked(None)
@@ -579,14 +642,14 @@ mod tests {
         // Once it is told there is nothing to come back for; the one that was made stays.
         j.told(busy);
         j.told(next);
-        assert!(j.describe(busy).is_none() && j.describe(next).is_some());
+        assert!(j.describe(busy, None).is_none() && j.describe(next, None).is_some());
     }
 
     #[test]
     fn a_call_that_breaks_off_ends() {
         let j = jobs(5000);
         let (n, _) = j.start(asked(None), |_| panic!("on purpose")).unwrap();
-        let Waited::Reply(status, json) = j.wait(n, None, || false) else {
+        let Waited::Reply(status, json) = j.wait(n, None, None, || false) else {
             panic!("no reply");
         };
         assert_eq!(status, 500);

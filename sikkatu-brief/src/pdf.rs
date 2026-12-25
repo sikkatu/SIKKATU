@@ -10,7 +10,8 @@
 //! spans: spans whose middles lie within half a line height of each other form a line,
 //! left to right, with a space where the gap is wider than 0.15 of the height. A row of a
 //! table then stays one line with its cells in order, which is what the quote of a value
-//! (a row of the report) is checked against ([`found`]).
+//! (a row of the report) is checked against ([`found`], [`line_of`]). The model is shown the
+//! same lines with the gaps of the page in them ([`Page::laid`]).
 //!
 //! One correction of `pdf_oxide` is undone here. Its span builder joins two runs of digits
 //! that stand a column gap apart (0.4 to 1.3 of the font size) with a decimal point, for
@@ -53,6 +54,9 @@ pub struct Pdf {
 pub struct Page {
     pub number: u32,
     pub lines: Vec<String>,
+    /// The same lines with their words where the page has them, column under column (PR 6.9): a
+    /// cell with nothing in it leaves its place, and a model sees whose value a number is.
+    pub laid: Vec<String>,
 }
 
 impl Page {
@@ -91,6 +95,72 @@ struct Span {
     text: String,
 }
 
+impl Span {
+    /// Whether a space parts it from what ends at `x1`.
+    fn apart(&self, x1: f32) -> bool {
+        self.x0 - x1 > 0.15 * self.h.max(1.0)
+    }
+}
+
+/// The signs a letter of Thai has above or below it take no place of their own.
+fn width(text: &str) -> usize {
+    let takes =
+        |c: &char| !matches!(c, '\u{0e31}' | '\u{0e34}'..='\u{0e3a}' | '\u{0e47}'..='\u{0e4e}');
+    text.chars().filter(takes).count()
+}
+
+/// How the places on a page become places in a line of text.
+struct Grid {
+    /// The left edge of what is printed.
+    left: f32,
+    /// What one letter takes, about.
+    letter: f32,
+}
+
+/// The widest gap kept in a laid line, letters.
+const GAP_MAX: usize = 60;
+
+impl Grid {
+    fn of(rows: &[Vec<Span>]) -> Grid {
+        let all = || rows.iter().flatten();
+        let mut letters: Vec<f32> = all()
+            .filter(|s| width(&s.text) > 1)
+            .map(|s| (s.x1 - s.x0) / width(&s.text) as f32)
+            .filter(|w| *w > 0.0)
+            .collect();
+        letters.sort_by(f32::total_cmp);
+        let middle = letters.get(letters.len() / 2).copied();
+        Grid {
+            left: all().map(|s| s.x0).fold(f32::INFINITY, f32::min),
+            letter: middle.unwrap_or(5.0).max(1.0),
+        }
+    }
+
+    /// The words of a row where they stand.
+    fn lay(&self, row: &[Span]) -> String {
+        let mut out = String::new();
+        // The place in the line, and where the span before ended; whether a space ended it.
+        let (mut at, mut last, mut open) = (0usize, None, false);
+        for s in row {
+            let place = ((s.x0 - self.left) / self.letter).round().max(0.0) as usize;
+            let gap = place.saturating_sub(at).min(GAP_MAX);
+            let text = s.text.split_whitespace().collect::<Vec<_>>().join(" ");
+            let gap = match last {
+                None => gap,
+                // A gap of two letters and more is one between columns.
+                Some(x1) if s.x0 - x1 > 2.0 * self.letter => gap.max(2),
+                Some(x1) => usize::from(open || s.apart(x1) || s.text.starts_with(' ')),
+            };
+            out.extend(std::iter::repeat_n(' ', gap));
+            out.push_str(&text);
+            at += gap + width(&text);
+            last = Some(s.x1);
+            open = s.text.ends_with(' ');
+        }
+        out.trim_end().to_string()
+    }
+}
+
 impl Pdf {
     /// The number of pages.
     pub fn page_count(&self) -> usize {
@@ -99,6 +169,11 @@ impl Pdf {
 
     /// The lines of page `index` (from 0), top to bottom; none for a page without text.
     pub fn lines(&self, index: usize) -> Result<Vec<String>, PdfError> {
+        Ok(self.page(index)?.lines)
+    }
+
+    /// Page `index` (from 0).
+    pub fn page(&self, index: usize) -> Result<Page, PdfError> {
         let spans = guarded(&format!("page {}", index + 1), || {
             self.doc.extract_spans(index).map_err(|e| e.to_string())
         })?;
@@ -120,37 +195,34 @@ impl Pdf {
                 _ => rows.push(vec![s]),
             }
         }
-        Ok(rows
-            .into_iter()
-            .map(|mut r| {
-                r.sort_by(|a, b| a.x0.total_cmp(&b.x0));
-                let mut out = String::new();
-                let mut last: Option<f32> = None;
-                for s in &r {
-                    if let Some(x1) = last {
-                        if s.x0 - x1 > 0.15 * s.h.max(1.0) && !out.ends_with(' ') {
-                            out.push(' ');
-                        }
-                    }
-                    out.push_str(&s.text);
-                    last = Some(s.x1);
+        for r in &mut rows {
+            r.sort_by(|a, b| a.x0.total_cmp(&b.x0));
+        }
+        let grid = Grid::of(&rows);
+        let both = rows.iter().map(|r| {
+            let mut out = String::new();
+            let mut last: Option<f32> = None;
+            for s in r {
+                if last.is_some_and(|x1| s.apart(x1)) && !out.ends_with(' ') {
+                    out.push(' ');
                 }
-                out.split_whitespace().collect::<Vec<_>>().join(" ")
-            })
-            .filter(|l| !l.is_empty())
-            .collect())
+                out.push_str(&s.text);
+                last = Some(s.x1);
+            }
+            let line = out.split_whitespace().collect::<Vec<_>>().join(" ");
+            (line, grid.lay(r))
+        });
+        let (lines, laid) = both.filter(|(l, _)| !l.is_empty()).unzip();
+        Ok(Page {
+            number: index as u32 + 1,
+            lines,
+            laid,
+        })
     }
 
     /// Every page with its lines.
     pub fn pages(&self) -> Result<Vec<Page>, PdfError> {
-        (0..self.pages)
-            .map(|i| {
-                Ok(Page {
-                    number: i as u32 + 1,
-                    lines: self.lines(i)?,
-                })
-            })
-            .collect()
+        (0..self.pages).map(|i| self.page(i)).collect()
     }
 
     /// Page `index` (from 0) as a JPEG at [`SCAN_DPI`].
@@ -235,11 +307,130 @@ pub fn found(lines: &[String], quote: &str) -> bool {
     !q.is_empty() && lines.iter().any(|l| norm(l).contains(&q))
 }
 
+/// A text as two writings of it are compared when they differ in signs and not in what they say
+/// (PR 6.9): small letters, no spaces and no lines between the columns of a table, one dash, one
+/// quotation mark for inches however they are put, no signs above or below Thai letters (a reader
+/// and a model put them in another order), and the vowel that has such a sign in it without it.
+pub fn loose(s: &str) -> String {
+    let mut out = String::new();
+    for c in norm(s).chars().flat_map(char::to_lowercase) {
+        let c = match c {
+            _ if c.is_whitespace() => continue,
+            '\u{0e31}' | '\u{0e34}'..='\u{0e3a}' | '\u{0e47}'..='\u{0e4e}' => continue,
+            '\u{0e33}' => '\u{0e32}',
+            '\u{200b}'..='\u{200d}' | '\u{feff}' => continue,
+            '|' | '\u{2502}' => continue,
+            '\u{2010}'..='\u{2015}' | '\u{2212}' => '-',
+            '\u{201c}'..='\u{201f}' | '\u{2033}' => '"',
+            '\u{2018}'..='\u{201b}' | '\u{2032}' | '\u{b4}' | '`' => '\'',
+            '\u{d7}' => 'x',
+            '\u{b2}' => '2',
+            '\u{b3}' => '3',
+            '\u{b7}' => '.',
+            c => c,
+        };
+        // Two strokes are the sign of inches.
+        if c == '\'' && out.ends_with('\'') {
+            out.pop();
+            out.push('"');
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// The numbers a text prints, in their order: digits with the marks between them, every mark a
+/// point.
+pub fn numbers_in(s: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut now = String::new();
+    for c in s.chars().chain([' ']) {
+        match c {
+            '0'..='9' => now.push(c),
+            '.' | ',' if !now.is_empty() && !now.ends_with('.') => now.push('.'),
+            _ => {
+                let n = now.trim_end_matches('.');
+                if !n.is_empty() {
+                    out.push(n.to_string());
+                }
+                now.clear();
+            }
+        }
+    }
+    out
+}
+
+/// The numbers of `s` that say how much something is: not those beyond which it is, the `>50.0`
+/// of what an instrument could not measure (PR 6.9).
+pub fn measured_in(s: &str) -> Vec<String> {
+    let beyond = ['<', '>', '\u{2264}', '\u{2265}'];
+    let mut parts = s.split(beyond);
+    let first = parts.next().unwrap_or_default();
+    let rest = parts.map(|p| {
+        let p = p.trim_start_matches(['=', ' ']);
+        p.trim_start_matches(|c: char| c.is_ascii_digit() || c == '.' || c == ',')
+    });
+    [first]
+        .into_iter()
+        .chain(rest)
+        .flat_map(numbers_in)
+        .collect()
+}
+
+/// So many numbers of a quote tell its line by themselves.
+const NUMBERS_MIN: usize = 3;
+/// So many lines in a row may be one row of a table to a model.
+const LINES_MAX: usize = 3;
+
+/// The printed text `quote` stands in (PR 6.9): the line it is a part of, word for word or as
+/// [`loose`] writes both; else the one line, or the few in a row, that have its numbers in its
+/// order: a model leaves out an empty cell, or joins what the page prints in two lines. None
+/// when it stands nowhere, or could stand in several places.
+pub fn line_of(lines: &[String], quote: &str) -> Option<String> {
+    let exact = norm(quote);
+    if exact.is_empty() {
+        return None;
+    }
+    if let Some(l) = lines.iter().find(|l| norm(l).contains(&exact)) {
+        return Some(l.clone());
+    }
+    let q = loose(quote);
+    if let Some(l) = lines.iter().find(|l| loose(l).contains(&q)) {
+        return Some(l.clone());
+    }
+    let wanted = numbers_in(quote);
+    if wanted.len() < NUMBERS_MIN {
+        return None;
+    }
+    let holds = |text: &str| {
+        let mut left = wanted.iter();
+        let mut next = left.next();
+        for n in numbers_in(text) {
+            if next == Some(&n) {
+                next = left.next();
+            }
+        }
+        next.is_none()
+    };
+    (1..=LINES_MAX).find_map(|n| {
+        let mut places = lines.windows(n).map(|w| w.join(" ")).filter(|t| holds(t));
+        let place = places.next()?;
+        places.next().is_none().then_some(place)
+    })
+}
+
 /// Whether `text` (a paragraph, which runs over lines) stands in `lines` read as one
 /// text, both as [`norm`] writes them.
 pub fn found_across(lines: &[String], text: &str) -> bool {
     let q = norm(text);
     !q.is_empty() && norm(&lines.join(" ")).contains(&q)
+}
+
+/// The same, both as [`loose`] writes them (PR 6.9).
+pub fn found_across_loosely(lines: &[String], text: &str) -> bool {
+    let q = loose(text);
+    !q.is_empty() && loose(&lines.join(" ")).contains(&q)
 }
 
 #[cfg(test)]
@@ -254,6 +445,15 @@ mod tests {
     fn pdf(name: &str) -> Pdf {
         let bytes = std::fs::read(dir().join(name)).unwrap_or_else(|e| panic!("{name}: {e}"));
         open(&bytes).unwrap_or_else(|e| panic!("{name}: {e:?}"))
+    }
+
+    #[test]
+    fn a_limit_is_no_measured_number() {
+        let line = "1.50 - 1.95 CL 42.4 >50.0 50/6\"";
+        assert_eq!(measured_in(line), ["1.50", "1.95", "42.4", "50", "6"]);
+        assert_eq!(numbers_in(line).len(), 6);
+        assert_eq!(measured_in("N \u{2265} 50, w < =9,5% 17"), ["17"]);
+        assert_eq!(measured_in(""), [""; 0]);
     }
 
     #[test]
@@ -274,6 +474,58 @@ mod tests {
         let lines = vec!["It is recommended".to_string(), "to use piles.".to_string()];
         assert!(found_across(&lines, "recommended to use piles."));
         assert!(!found(&lines, "recommended to use piles."));
+    }
+
+    /// What models do to a row when they copy it: it is found all the same, but never where
+    /// it could be another one.
+    #[test]
+    fn a_line_is_known_by_a_careless_quote() {
+        let lines: Vec<String> = [
+            "BH \u{2013} 1 Depth (m.)",
+            "1.50 - 1.95 CL 42.4 20.8 21.6 21.0 2.04 >50.0 50/6''",
+            "2.00 - 2.45 CL - - - 18.0 2.18 - 67",
+            "2.50 - 2.95 CL 38.9 22.5",
+            "16.4 17.6 2.16 >50.0 50",
+            "3.00 1.0 2.0 3.0",
+            "3.00 1.0 2.0 3.0 total",
+            "\u{e23}\u{e30}\u{e14}\u{e31}\u{e1a}\u{e19}\u{e49}\u{e4d}\u{e32} 1.20",
+        ]
+        .map(String::from)
+        .into();
+        let at = |q: &str| {
+            let found = line_of(&lines, q)?;
+            Some(
+                lines
+                    .iter()
+                    .position(|l| found.starts_with(l.as_str()))
+                    .unwrap(),
+            )
+        };
+        assert_eq!(at("CL 42.4 20.8"), Some(1));
+        assert_eq!(
+            at("1.50\u{2013}1.95 cl 42.4 20.8 21.6 21.0 2.04 >50.0 50/6\""),
+            Some(1)
+        );
+        assert_eq!(at("BH-1 depth"), Some(0));
+        assert_eq!(at("BH-1 | Depth"), Some(0));
+        assert_eq!(at("2.00 - 2.45 | CL | 18.0 | 2.18 | 67"), Some(2));
+        // Two printed lines the model took for one row.
+        assert_eq!(at("2.50 - 2.95 CL 38.9 22.5 16.4 17.6 2.16"), Some(3));
+        // The signs of Thai in another order, and the vowel written as one letter.
+        assert_eq!(
+            at("\u{e23}\u{e30}\u{e14}\u{e31}\u{e1a}\u{e19}\u{e49}\u{e33}"),
+            Some(7)
+        );
+        // Its numbers stand in two places, stand nowhere, or are too few to tell.
+        assert_eq!(at("3.00 | 1.0 | 2.0 | 3.0 |"), Some(5));
+        assert_eq!(at("3.00 m, 1.0, 2.0, 3.0"), None);
+        assert_eq!(at("1.50 - 1.95 CL 44.4 20.8 21.6"), None);
+        assert_eq!(at("N 18.0"), None);
+        assert_eq!(at(" "), None);
+        assert_eq!(
+            numbers_in("12,5 (0.22 x 0.22) 50/6'' 7."),
+            ["12.5", "0.22", "0.22", "50", "6", "7"]
+        );
     }
 
     /// The liquid and the plastic limit of a row, joined by `pdf_oxide` into 34.17, are
@@ -319,6 +571,20 @@ mod tests {
             }
         }
         assert!(seen >= 40, "{seen}");
+        // Laid out, a line has the same words, and the cells of a column stand together: the
+        // three cells the refusal of B-1 has none for leave their place.
+        for name in ["en.pdf", "ru.pdf", "zh.pdf", "th.pdf", "cpt.pdf"] {
+            for p in pdf(name).pages().unwrap() {
+                let words = |l: &String| norm(l);
+                assert!(
+                    p.lines.iter().map(words).eq(p.laid.iter().map(words)),
+                    "{name}"
+                );
+            }
+        }
+        let laid = pdf("th.pdf").page(0).unwrap().laid;
+        let all = laid.join("\n");
+        assert!(laid.iter().any(|l| l.contains("   ")), "{all}");
         // The scan has no text and is drawn as a JPEG.
         let scan = pdf("scan.pdf");
         let pages = scan.pages().unwrap();

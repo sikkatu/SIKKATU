@@ -286,5 +286,36 @@
   "pages": 2,
   "requests": 2,
   "scans": [],
-  "sha256": "460bbeb6236eb71c473914e31543b657d42c9672a2e04139565d2dd058e51c62"
+  "settled": 0,
+  "sha256": "460bbeb6236eb71c473914e31543b657d42c9672a2e04139565d2dd058e51c62",
+  "summary": {
+    "boreholes": [
+      {
+        "end_mm": 20000,
+        "ground_z_mm": 45300,
+        "gwt_depth_mm": 3200,
+        "id": "bh-1",
+        "label": "ZK1",
+        "lat_lon": false,
+        "layers": 5,
+        "samples": 0
+      },
+      {
+        "end_mm": 20000,
+        "ground_z_mm": 45100,
+        "gwt_depth_mm": 3400,
+        "id": "bh-2",
+        "label": "ZK2",
+        "lat_lon": false,
+        "layers": 5,
+        "samples": 0
+      }
+    ],
+    "cpt": 0,
+    "layers": 5,
+    "pile_params": 4,
+    "piles": [],
+    "recommendations": 1,
+    "shallow": []
+  }
 }

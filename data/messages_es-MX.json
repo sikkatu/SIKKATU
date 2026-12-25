@@ -134,7 +134,7 @@
     },
     "geology-missing": {
       "message": "No hay datos de sondeos: no se puede diseñar la cimentación.",
-      "hint": "Adjunta el estudio de mecánica de suelos y pásalo a geology.json."
+      "hint": "Adjunta el estudio de mecánica de suelos en PDF: Sikkatu lo lee y pregunta por lo que no cuadra en él."
     },
     "brief-missing-blocking": {
       "message": "Un campo obligatorio del programa está vacío: {detail}.",
@@ -615,7 +615,7 @@
       "message": "El modelo cambió desde que quien llama lo leyó: léelo de nuevo (project.status, model.summary) y decide si esta llamada todavía hace falta."
     },
     "llm-off": {
-      "message": "El modelo de lenguaje está apagado (--llm off) y la operación {op} lo necesita."
+      "message": "La operación {op} necesita un modelo de lenguaje y no hay ninguno: inputs/local/llm.json del proyecto no nombra uno o está apagado (--llm off)."
     },
     "llm-replay-miss": {
       "message": "El registro de respuestas del modelo no tiene respuesta a esta solicitud."
@@ -790,7 +790,9 @@
     "geology-file-invalid": "el archivo de sondeos no está en el formato sikkatu-geology/3 (o /2): {detail}",
     "pdf-invalid": "el archivo no se lee como PDF: {detail}",
     "pdf-too-long": "el estudio tiene {pages} páginas y no se leen más de {max}; divídelo en partes",
+    "pdf-pictures": "todas las páginas del estudio son imágenes sin texto y el modelo conectado no ve imágenes; conecta un modelo que lea imágenes o adjunta un estudio con texto",
     "geology-invalid": "el archivo de sondeos tiene errores (error.issues); no se escribió nada",
+    "geology-fix": "el archivo de sondeos no tiene el lugar {detail}: los lugares los nombran las discrepancias de geology.read (campo at)",
     "geology-no-position": "el sondeo {detail} no tiene ubicación en el proyecto: no hay x_mm ni y_mm, ni punto UTM del terreno, ni argumento place",
     "geology-place-unknown": "el archivo no tiene el sondeo {detail} indicado en el argumento place",
     "geology-borehole-far": "sondeos y su distancia en km al origen del terreno: {detail} está a más de 2 km; revisa sus coordenadas (a menudo un dígito equivocado de la latitud o la longitud)",
@@ -856,6 +858,7 @@
     "request-key-invalid": "Idempotency-Key son de 1 a {n} caracteres ASCII imprimibles",
     "request-key-reused": "este Idempotency-Key ya llegó con otra solicitud: una llamada nueva necesita una clave nueva",
     "job-unknown": "no existe la tarea {job}: su respuesta ya no se guarda o se interrumpió junto con el servidor; lo que se hizo está en la bitácora (ops.log)",
+    "job-answer": "la respuesta a una pregunta de la llamada es un objeto con un solo campo: text (lo que dijo el modelo) o error (por qué no hay respuesta)",
     "jobs-full": "ya hay {n} llamadas en espera o en curso: espera a que terminen algunas",
     "blob-empty": "el archivo está vacío",
     "blob-form": "un formulario (multipart/form-data) debe traer exactamente un archivo",
@@ -925,8 +928,8 @@
     "design.run": "Elige el acero de columnas, vigas, losas, escaleras y dados de pilotes según las fuerzas del cálculo, para toda la casa a la vez: que resista todas las cargas, que haya poco acero y pocas varillas distintas, y que ningún error en la obra tire una parte de la casa. El modelo no cambia y el resultado queda en runs/design-<hash>/. La respuesta es steel: el grado, los diámetros (diameters_mm) y los estribos (ties); summary: cuánto acero (kg, columns_kg, beams_kg, slabs_kg de las losas, las escaleras y el firme, caps_kg de los dados) y cuántas horas tarda una persona en armarlo (hours), los tipos de columna (columns: cuántas, cada una con n varillas de d_mm), las parrillas de las losas (nets: varillas de d_mm a cada step_mm en los dos sentidos, abajo y arriba; more, en cuántos lugares va una más entre cada dos; raft, las parrillas de la losa de cimentación), los dados (caps: cuántos, sobre cuántos pilotes cada uno, n varillas a lo largo y a lo ancho, rings anillos alrededor), cuánto puede quedar cualquier pilote fuera de su lugar sin cambiar nada (piles_off_mm), la parte que más usa su resistencia (most_used: used es la fracción), el error más peligroso (forgives: mistake y carries, cuántas veces todas las cargas resiste todavía la parte después de él; bar, bottom, top: falta una varilla en una columna, abajo o arriba de una viga, y en una losa una de cada dos; trodden: las varillas de arriba quedaron pisadas; ties: la mitad de los estribos; concrete: concreto 30 % más débil; pile: un pilote hincado a 100 mm de su lugar) y watch, las partes donde no se puede tolerar ese error; issues es lo que encontró una revisión aparte. Los pilotes llegan con su propio acero: aquí se revisa su concreto dentro del terreno. Llámala después de solve.run y otra vez después de cada cambio; da los números con punteros ({{ref:design/summary/kg}}, {{ref:design/col-1/bars/d_mm}}).",
     "runs.list": "Las corridas del proyecto, primero las nuevas: variantes de la planta (plan), cálculos de la casa (solve) y elecciones del acero (design); fresh dice si la corrida se hizo para la casa tal como está.",
     "runs.get": "Una parte de la corrida run: de un cálculo, part es summary (por omisión), piles, columns, beams, slabs o second (los dos cálculos lado a lado); de una planta, candidates; de una elección del acero, design (con ids, las varillas de esas columnas, vigas, losas, escaleras y dados, y cómo resiste el concreto de esos pilotes); ids deja solo los elementos nombrados; sin run es el último cálculo. Un número de un elemento se da con el puntero {{ref:results/pil-3/kn}}.",
-    "geology.read": "Lee el PDF de un estudio de mecánica de suelos de inputs/ (file o blob) con el modelo de lenguaje dos veces: las páginas en otro orden y la solicitud redactada de otra forma, un escaneo como imagen (clase vision). Escribe el borrador de la captura en inputs/geology.draft.json (formato sikkatu-geology/3) y responde con él y la lista de discrepancias: lecturas que difieren, errores en la aritmética y el texto del estudio, valores tomados por una regla. El modelo del proyecto no cambia; geology.import toma el borrador después de las respuestas del usuario.",
-    "geology.import": "Pasa un archivo de sondeos (formato sikkatu-geology/3 o /2: registros, laboratorio, estratos y unidades geotécnicas, sondeo de penetración estática, tablas y parámetros de pilotes, presión admisible, las recomendaciones del estudio) al bloque geology; la ubicación de los sondeos es x_mm y y_mm, UTM desde el punto del terreno, o alrededor de un sondeo de place. Los errores (geology-*) no escriben nada; un borrador aceptado inputs/geology.draft.json se borra (sus bytes quedan como blob de la línea de la bitácora).",
+    "geology.read": "Lee el PDF de un estudio de mecánica de suelos (file de inputs/, o blob) con el modelo de lenguaje dos veces: las páginas en otro orden y la solicitud redactada de otra forma, un escaneo como imagen (clase vision). Un estudio largo tarda minutos. Escribe el borrador de la captura en inputs/geology.draft.json (formato sikkatu-geology/3) y responde con lo que contiene (summary; un borrador corto, completo en draft) y con la lista de discrepancias sobre las que hay que preguntar al usuario: lecturas que difieren, errores en la aritmética y el texto del estudio, valores tomados por una regla; at es el lugar del valor en el borrador y given, las opciones en sus unidades. El modelo del proyecto no cambia; geology.import toma el borrador después de las respuestas del usuario.",
+    "geology.import": "Pasa un archivo de sondeos (formato sikkatu-geology/3 o /2: registros, laboratorio, estratos y unidades geotécnicas, sondeo de penetración estática, tablas y parámetros de pilotes, presión admisible, las recomendaciones del estudio) al bloque geology; la ubicación de los sondeos es x_mm y y_mm, UTM desde el punto del terreno, o alrededor de un sondeo de place. Toma el borrador de geology.read por file, con las respuestas del usuario a las discrepancias en fix: no vuelvas a escribir el borrador. Los errores (geology-*) no escriben nada; un borrador aceptado inputs/geology.draft.json se borra (sus bytes quedan como blob de la línea de la bitácora).",
     "verify.all": "Todas las revisiones o un área (scope): cuáles pasaron, cuáles se omitieron y por qué, los hallazgos, lo que no se revisó; exit 1 si hay un error.",
     "export.all": "La entrega en out/: el IFC del modelo (only=ifc); cuando ya están las cargas, model.loads.json: las cargas y su camino hasta los pilotes; cuando la casa ya está calculada, model.results.json: las flechas, las fuerzas y lo que lleva cada pilote. SikkatuCAD los dibuja. left_out en la respuesta dice qué archivo no salió y por qué: si el cálculo está desactualizado, primero solve.run. No inicia mientras el modelo tenga errores; el archivo se lee de vuelta y se compara con el modelo, el núcleo de SikkatuCAD (cadtool o cad-lib, inputs/local/tools.json) construye cada elemento; la respuesta es manifest.json.",
     "out.publish": "Envía la casa a SikkatuCAD, la app de este dispositivo donde se ve por todos lados: los archivos de la entrega mientras sean de esta casa, si no un borrador; y la lámina de variantes. show es lo que se muestra de inmediato: house la casa, loads qué hay en cada lugar, way el camino del peso hasta los pilotes, columns y piles cuánto cargan, used cuánta resistencia se usa, sag las flechas, moments y slabs los momentos de trabes y losas, variants la lámina. ids: qué señalar (ids del modelo); storey: el nivel para loads, moments y slabs. answers: lo que se hizo sobre las notas del usuario de edits.fetch; queda bajo la nota y la nota se cierra. shown: false: SikkatuCAD no está en pantalla y la casa espera en su Bandeja de entrada. Después de export.all llámala tú. skipped: no-cad-api: SikkatuCAD no está conectado, no es un error.",
@@ -1124,6 +1127,10 @@
   },
   "geology_read": {
     "layer": "estrato {id}",
+    "page-unread": "Págs. {pages}: no se pudieron leer completas y al borrador le puede faltar lo que hay en ellas. Si ahí hay un registro de sondeo o una tabla, pide que se lea el estudio otra vez: lo ya leído no se volverá a leer.",
+    "page-once": "Págs. {pages}: se leyeron una vez en lugar de dos; compara tú sus números con el estudio.",
+    "page-picture": "Págs. {pages}: son imágenes sin texto y el modelo conectado no ve imágenes; de ellas no se tomó nada. Si ahí hay un registro de sondeo o una tabla, conecta un modelo que lea imágenes o adjunta un estudio con texto.",
+    "rows-left": "Pág. {page}: filas de una tabla que no se tomaron: {n}; la primera es «{quote}». Revisa si hay en ellas algo que necesite la cimentación.",
     "quote-not-found": "Pág. {page}, {what}: la cita «{quote}» no está en esta página; el valor no se tomó. Si está en la página, escríbelo tú en el borrador.",
     "number-unreadable": "Pág. {page}, {what}: «{a}» no se lee como número; el valor no se tomó.",
     "unit-unknown": "Pág. {page}, {what}: la unidad «{a}» es desconocida (no está en data/geology_units.json); el valor no se tomó.",
@@ -1138,6 +1145,7 @@
     "sample-outside": "Pág. {page}, {what}: una muestra a {a} m de profundidad está por debajo del fondo del sondeo ({b} m).",
     "thickness": "Pág. {page}, {what}: está impreso un espesor de {a}, y el fondo menos la cima da {b}.",
     "arithmetic": "Pág. {page}, {what}: está impreso {a}, y la fórmula del estudio {formula} da {b}.",
+    "arithmetic-more": "En esta página la misma fórmula tampoco sale en otras filas: {n}.",
     "boreholes-count": "Pág. {page}: sondeos en el texto del estudio: {a}, registros: {b}.",
     "site-names": "Págs. {page_a} y {page}: el sitio en la portada o en la introducción es «{a}», y en su responsiva, «{b}»; el estudio pudo haberse hecho a partir del de otro sitio.",
     "borehole-unknown": "Pág. {page}: se menciona el sondeo {a} y el estudio no tiene su registro; parece copiado del estudio de otro sitio.",
@@ -1420,6 +1428,11 @@
         "head": "Hay errores: {n}",
         "button": "Corregir"
       },
+      "report": {
+        "head": "El estudio de suelos está leído",
+        "text": "Quedan preguntas sobre él: respóndelas en la conversación y el suelo pasa al proyecto.",
+        "button": "Responder"
+      },
       "ways": {
         "head": "Una casa así no cabe. Ya se comprobó que con estos cambios sí:"
       },
@@ -1435,6 +1448,7 @@
         "structure": "Reúne las cargas y calcula la casa.",
         "analysis": "Haz los archivos del proyecto.",
         "errors": "Corrige los errores de las revisiones y dime qué cambió.",
+        "report": "El estudio de suelos está leído. Pregúntame por sus discrepancias y pasa el suelo al proyecto.",
         "finding": "Atiende la observación {code}: {text}",
         "note": "Atiende mi nota sobre el modelo{ids}: \"{text}\" (note {note}).",
         "road": "La calle corre a lo largo de este lado del terreno: {side} (edge {edge}).",
@@ -1494,6 +1508,7 @@
         "other": "Archivo del proyecto"
       },
       "running": "{what}: lleva {time}",
+      "far": "{what}: {over} de {all}, {time}",
       "stop": "Detener",
       "stopping": "Deteniéndose…",
       "sent": "Enviado al chat",
@@ -1523,15 +1538,17 @@
       "SIKKATU_LLM": "Modelo de lenguaje del servidor: live, off, o vacío para lo que diga el proyecto"
     },
     "advice": "Cómo trabajar con Sikkatu.\n1. project es el nombre de un proyecto de sikkatu:project_list, una casa nueva es sikkatu:project_new; reason es el porqué, con palabras del usuario, hasta 300 caracteres; dry_run: true solo muestra lo que resultaría. Empieza con sikkatu:project_status: trae la etapa (stage), las preguntas para el usuario y las operaciones abiertas en este momento.\n2. Las reglas están en las habilidades: primero sikkatu:skill con name = call-protocol, luego la habilidad de la etapa. Ahí y en las descripciones una operación se nombra con punto: struct.derive es sikkatu:struct_derive.\n3. Pasa lo que el usuario dice de la casa a sikkatu:brief_parse palabra por palabra (text) junto con tu lectura (facts): quien lee eres tú.\n4. Toma números y conclusiones solo de las respuestas; no calcules ni prometas nada por tu cuenta. ok: false es un rechazo: qué estorba y qué hacer está en error.\n5. El paquete espera por sí mismo una operación larga. Si llega job en lugar de la respuesta, pregunta a sikkatu:job y no llames la misma operación otra vez.\n6. Envía un archivo del usuario (un croquis DXF, el terreno de un mapa en KML, el PDF del estudio de suelos) con sikkatu:upload y da el blob que recibes a la operación. sikkatu:save entrega los archivos terminados.",
-    "advice_show": "7. Para mostrar la casa en la conversación, pon en tu respuesta una línea aparte: <sikkatu project=\"NOMBRE\"></sikkatu>; ahí aparece el plano con sus cuartos. Ponla cuando la casa cambió o toca elegir plano, y no cuentes el plano con palabras.\nLa casa en tres dimensiones: <sikkatu project=\"NOMBRE\" look=\"way\"></sikkatu>, donde house es por fuera, way por dónde baja el peso, piles los pilotes, used cuánta resistencia se usa, sag la flecha.\n8. La pantalla de Sikkatu puede estar abierta junto a la conversación: lo que el usuario toca ahí llega como mensaje suyo. «Nivel 1, «Cocina» (spc-4): hazla más grande» es una petición sobre el cuarto spc-4.\n9. SikkatuCAD es la app de este dispositivo donde la casa se ve por todos lados y donde el usuario escribe notas, edita el modelo y dibuja un croquis. Si piden mostrar la casa ahí: sikkatu:out_publish con show. Las notas y los cambios de ahí: sikkatu:edits_fetch; cuando atiendas una nota, ciérrala con answers en sikkatu:out_publish; haz los cambios con las llamadas de repeat tal cual, y de un cambio sin op di que ninguna operación lo hace.",
+    "advice_show": "7. Para mostrar la casa en la conversación, pon en tu respuesta una línea aparte: <sikkatu project=\"NOMBRE\"></sikkatu>; ahí aparece el plano con sus cuartos. Ponla cuando la casa cambió o toca elegir plano, y no cuentes el plano con palabras.\nLa casa en tres dimensiones: <sikkatu project=\"NOMBRE\" look=\"way\"></sikkatu>, donde house es por fuera, way por dónde baja el peso, piles los pilotes, used cuánta resistencia se usa, sag la flecha.\n8. La pantalla de Sikkatu puede estar abierta junto a la conversación: lo que el usuario toca ahí llega como mensaje suyo. «Nivel 1, «Cocina» (spc-4): hazla más grande» es una petición sobre el cuarto spc-4.\n9. SikkatuCAD es la app de este dispositivo donde la casa se ve por todos lados y donde el usuario escribe notas, edita el modelo y dibuja un croquis. Si piden mostrar la casa ahí: sikkatu:out_publish con show. Las notas y los cambios de ahí: sikkatu:edits_fetch; cuando atiendas una nota, ciérrala con answers en sikkatu:out_publish; haz los cambios con las llamadas de repeat tal cual, y de un cambio sin op di que ninguna operación lo hace.\n10. El estudio de suelos en PDF lo lee sikkatu:geology_read, y con este mismo modelo tuyo: no lo abras tú ni copies valores de él. La lectura tarda unos minutos y la herramienta espera. Qué preguntar después al usuario lo dice la habilidad geology-from-report.",
     "job": "Cómo terminó la operación que respondió con un job. Espera el final por sí misma; done: la respuesta de la operación está en reply.",
     "upload": "Envía un archivo del usuario (un croquis DXF, el terreno de un mapa en KML, KMZ o GeoJSON, el PDF del estudio de suelos, un JSON de sondeos) a Sikkatu. La respuesta trae un blob: dalo a la operación junto con el nombre del archivo, por ejemplo a sikkatu:sketch_read, sikkatu:site_import o sikkatu:geology_read. El archivo espera un día.",
-    "upload_path": "la ruta del archivo en el dispositivo, por ejemplo /sdcard/Download/plan.dxf",
+    "upload_path": "la ruta del archivo en el dispositivo, por ejemplo /sdcard/Download/plan.dxf; de un archivo adjunto a la conversación, el id de su <attachment>, o su nombre si el id no se ve",
     "save": "Pone los archivos terminados de un proyecto (el modelo IFC, los dibujos, el cálculo) en la carpeta Download/Sikkatu del dispositivo y dice dónde. Los archivos los hace sikkatu:export_all.",
     "save_path": "un archivo de sikkatu:out_list, por ejemplo model.ifc; sin él, todos",
     "say": {
       "show": "Para mostrarlo al usuario, pon en tu respuesta una línea aparte: {tag}",
       "running": "La operación sigue en marcha. Pregunta a sikkatu:job con job = {job}; no llames la misma operación otra vez.",
+      "reading": "El estudio se está leyendo: {over} de {all} solicitudes listas. Lo lee el modelo de esta conversación, y solo mientras una herramienta espera, así que llama de inmediato a sikkatu:job con job = {job}, sin preguntar nada antes.",
+      "took": "No hay ningún archivo en esa ruta; se envió {path}. Si el usuario se refería a otro, pregunta dónde está.",
       "lost": "La respuesta de la llamada no llegó y el servidor se inició de nuevo: no se sabe si se hizo. Lee sikkatu:ops_log del proyecto: si no está la línea de esta llamada, repítela.",
       "address": "SIKKATU_URL debe ser una dirección de este dispositivo: http://127.0.0.1:PUERTO. Ahora es {url}",
       "no_linux": "El Linux de Operit no respondió: {why}. Abra la terminal en Operit, espere a que se instale e inténtelo de nuevo",

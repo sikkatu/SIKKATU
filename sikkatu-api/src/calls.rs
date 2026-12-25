@@ -15,6 +15,7 @@ use sikkatu_ops::{
 
 use crate::cad::Looked;
 use crate::jobs::{Asked, Jobs, Keep, Refused};
+use crate::lent::{Desk, Lends, Way};
 use crate::shelf;
 
 /// The limits of a server; the tests make them smaller.
@@ -30,6 +31,8 @@ pub struct Limits {
     pub tool: Duration,
     /// How often such a client is told that its tool is at work, when it asks for that.
     pub notice: Duration,
+    /// How long a client that lends its model for a call may keep silent (PR 6.9).
+    pub lender: Duration,
     /// Calls at work at a time, those that wait for their turn among them.
     pub calls: usize,
     /// How long a reply is kept for a client that comes back for it.
@@ -45,6 +48,8 @@ impl Default for Limits {
             request: Duration::from_secs(10),
             tool: Duration::from_secs(45),
             notice: Duration::from_secs(5),
+            // A model that waits for a tool may first have something to say to its user.
+            lender: Duration::from_secs(180),
             calls: 16,
             kept_for: Duration::from_secs(60 * 60),
             kept_bytes: 64 * 1024 * 1024,
@@ -172,12 +177,13 @@ impl Calls {
     }
 
     /// Begins `call`, which came by `channel`, or finds the one that came with the same key
-    /// before.
+    /// before. Its client may have a model that it `lends` for the call.
     pub fn begin(
         self: &Arc<Self>,
         call: Call,
         channel: Channel,
         key: Option<(String, Sha256Hex)>,
+        lends: Option<Lends>,
     ) -> Result<Begun, Refused> {
         let known = self.settings.registry.get(&call.op);
         // What only reads can simply be asked again, unless the client means to come back.
@@ -188,10 +194,23 @@ impl Calls {
             again: changes || key.is_some(),
             in_turn: changes && known.is_some_and(|o| o.llm == LlmUse::None),
             key,
+            progress: Arc::default(),
+            desk: lends.as_ref().map(|_| Arc::new(Desk::new())),
         };
         let here = Arc::clone(self);
+        let (progress, desk) = (Arc::clone(&asked.progress), asked.desk.clone());
         let (n, now) = self.jobs.start(asked, move |stop| {
             let mut env = here.env(channel);
+            env.lent = lends.zip(desk).map(|(lends, desk)| {
+                let way = Way {
+                    desk,
+                    jobs: Arc::clone(&here.jobs),
+                    stop: Arc::clone(&stop),
+                    patience: here.settings.limits.lender,
+                };
+                way.lent(&lends)
+            });
+            env.progress = Some(progress);
             env.stop = Some(stop);
             dispatch_with(here.settings.registry, &call, &env)
         })?;

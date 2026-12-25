@@ -12,6 +12,7 @@
 //! | `POST /tools/NAME` | the same call by the name of a tool, its arguments in one object |
 //! | `GET /jobs` | the calls at work and those done lately |
 //! | `GET /jobs/JOB` | how the call goes: `running`, or `done` with its reply |
+//! | `POST /jobs/JOB/answers/N` | what the model of the client says to a question of the call ([`crate::lent`], PR 6.9) |
 //! | `DELETE /jobs/JOB` | asks the call to stop |
 //! | `POST /blobs` | takes a file for a call that will name it: bare bytes, or a form with one file |
 //! | `GET /files/PROJECT/PATH` | a file of `out/`, `inputs/sketch.readback.dxf` or `inputs/plot.readback.dxf` |
@@ -36,6 +37,11 @@
 //! `Idempotency-Key`, or looks at `GET /jobs` and in the journal
 //! (`data/skills/call-protocol.md`).
 //!
+//! A model of the client. A call with `?lends=MODEL` is answered by the model of its client
+//! where the project has none ([`crate::lent`]): `take=N` says how many questions it takes at a
+//! time, `sees=1` that it reads pictures, `tokens=N` how much it writes at most. With `take` the
+//! answer to `GET /jobs/JOB` has the questions too, but for those in `have=1,2`.
+//!
 //! Limits ([`crate::Limits`]). So many connections at a time, each with one request; the next
 //! one waits to be let in. A request that is not whole in its time is refused, and so is a
 //! body that is too long, before it is read.
@@ -43,6 +49,7 @@
 //! The statuses 408 and 503 are never sent: some clients (OkHttp, which Operit calls through)
 //! then send the same call once more by themselves.
 
+use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::ErrorKind;
@@ -61,6 +68,7 @@ use sikkatu_ops::{
 
 use crate::calls::{Calls, Settings};
 use crate::jobs::Waited;
+use crate::lent::{Lends, Said, Taking};
 use crate::mcp::tools::{self, Tool};
 use crate::mcp::{Client, Headers, Mcp};
 use crate::token::Token;
@@ -84,8 +92,11 @@ const NO_STREAM_AFTER: Duration = Duration::from_secs(1);
 /// What a form may add to the file in it, bytes.
 const FORM_MAX: u64 = 64 * 1024;
 
-/// The longest key of a call, in characters.
+/// The longest key of a call, in characters; the name of a model is no longer either.
 const KEY_MAX: usize = 255;
+
+/// The most questions a client takes at a time.
+const TAKE_MAX: u64 = 16;
 
 /// How many connections are served now.
 struct Slots {
@@ -318,7 +329,11 @@ fn route(s: &Arc<Shared>, conn: &mut Conn, head: &Head, note: &mut Note) -> Resu
             return Ok(open);
         }
     }
-    let opens = |given: &str| s.token.is(given) || (view::opens(method, &names) && s.key.is(given));
+    let by_token = Cell::new(false);
+    let opens = |given: &str| {
+        by_token.set(s.token.is(given));
+        by_token.get() || (view::opens(method, &names) && s.key.is(given))
+    };
     has_the_right(head, opens)?;
     // A body in chunks is refused on every path: nobody is to take it for an empty one.
     head.length()?;
@@ -438,7 +453,24 @@ fn route(s: &Arc<Shared>, conn: &mut Conn, head: &Head, note: &mut Note) -> Resu
         }
         ["jobs", job] => {
             only("GET, DELETE")?;
-            one_job(s, conn, job, method == "DELETE", query, note)
+            let taking = query.taking()?;
+            // What a call asks a model may be a whole report: nothing for a page.
+            if taking.is_some() && !by_token.get() {
+                return Err(no_right());
+            }
+            one_job(s, conn, job, method == "DELETE", taking, query, note)
+        }
+        ["jobs", job, "answers", question] => {
+            only("POST")?;
+            query.end()?;
+            let n = s.calls.jobs.number(job).ok_or_else(|| no_job(job))?;
+            let said: Said = serde_json::from_slice(&call_of(s, conn, head)?)
+                .map_err(|_| Answer::refuse(400, "job-answer", &[]))?;
+            let question = question.parse().unwrap_or(0);
+            match s.calls.jobs.answer(n, question, said) {
+                true => Ok(Answer::json(200, json!({"ok": true}).to_string())),
+                false => Err(no_path(path)),
+            }
         }
         ["blobs"] => {
             only("POST")?;
@@ -509,8 +541,12 @@ fn has_the_right(head: &Head, opens: impl Fn(&str) -> bool) -> Result<(), Answer
     if given.is_some_and(opens) {
         return Ok(());
     }
+    Err(no_right())
+}
+
+fn no_right() -> Answer {
     let e = CallError::new(CallCode::Unauthorized, &[]);
-    Err(Answer::from(e).with("WWW-Authenticate", "Bearer"))
+    Answer::from(e).with("WWW-Authenticate", "Bearer")
 }
 
 // ---------------------------------------------------------------- the path and the query
@@ -561,27 +597,61 @@ impl Query<'_> {
         Some(self.given.remove(at).1)
     }
 
-    /// How long to wait for a call (`wait`, in seconds), when that is said.
-    fn wait(&mut self) -> Result<Option<Duration>, Answer> {
-        let Some(text) = self.take("wait") else {
+    /// The number `name`, when it is given.
+    fn number(&mut self, name: &str) -> Result<Option<u64>, Answer> {
+        let Some(text) = self.take(name) else {
             return Ok(None);
         };
-        let seconds: Option<u64> = Some(&text)
-            .filter(|t| t.bytes().all(|b| b.is_ascii_digit()))
-            .and_then(|t| t.parse().ok());
-        match seconds {
-            Some(n) => Ok(Some(Duration::from_secs(n).min(WAIT_MAX))),
-            None => Err(self.wrong(&format!("wait={text}"))),
+        let digits = Some(&text).filter(|t| t.bytes().all(|b| b.is_ascii_digit()));
+        match digits.and_then(|t| t.parse().ok()) {
+            Some(n) => Ok(Some(n)),
+            None => Err(self.wrong(&format!("{name}={text}"))),
         }
     }
 
-    /// Whether a call is not to be waited for at all (`async`).
-    fn at_once(&mut self) -> Result<bool, Answer> {
-        match self.take("async").as_deref() {
+    /// Whether `name` is given and means yes.
+    fn yes(&mut self, name: &str) -> Result<bool, Answer> {
+        match self.take(name).as_deref() {
             Some("1" | "true") => Ok(true),
             None | Some("0" | "false") => Ok(false),
-            Some(other) => Err(self.wrong(&format!("async={other}"))),
+            Some(other) => Err(self.wrong(&format!("{name}={other}"))),
         }
+    }
+
+    /// How long to wait for a call (`wait`, in seconds), when that is said.
+    fn wait(&mut self) -> Result<Option<Duration>, Answer> {
+        let seconds = self.number("wait")?;
+        Ok(seconds.map(|n| Duration::from_secs(n).min(WAIT_MAX)))
+    }
+
+    /// How many questions of a call the client takes at a time (`take`), and which it has
+    /// (`have`), when it takes any.
+    fn taking(&mut self) -> Result<Option<Taking>, Answer> {
+        let (take, have) = (self.number("take")?, self.take("have").unwrap_or_default());
+        let numbers = have.split(',').filter(|n| !n.is_empty());
+        let numbers: Result<Vec<u32>, _> = numbers.map(str::parse).collect();
+        let have = numbers.map_err(|_| self.wrong(&format!("have={have}")))?;
+        Ok(take.map(|n| Taking {
+            take: n.min(TAKE_MAX) as usize,
+            have,
+        }))
+    }
+
+    /// The model the client lends for a call, when it does.
+    fn lends(&mut self) -> Result<Option<Lends>, Answer> {
+        let (model, sees) = (self.take("lends"), self.yes("sees")?);
+        let tokens = self.number("tokens")?.filter(|n| *n > 0);
+        let taking = self.taking()?;
+        let model = model.filter(|m| !m.trim().is_empty());
+        Ok(model.map(|m| Lends {
+            model: m.trim().chars().take(KEY_MAX).collect(),
+            sees,
+            tokens: tokens.map(|n| n.min(u32::MAX.into()) as u32),
+            taking: taking.filter(|t| t.take > 0).unwrap_or(Taking {
+                take: 1,
+                have: Vec::new(),
+            }),
+        }))
     }
 
     fn end(self) -> Result<(), Answer> {
@@ -596,7 +666,8 @@ impl Query<'_> {
 
 /// What the server is. `tools` is of the operations it offers: a program made for others, a
 /// package of Operit for one, finds out before it calls. `package` is what the package that
-/// started it calls the program, `run` is another one after a start.
+/// started it calls the program, `run` is another one after a start; `lends` says that it takes
+/// answers from a model of its client.
 fn health(calls: &Calls) -> String {
     json!({
         "ok": true,
@@ -605,6 +676,7 @@ fn health(calls: &Calls) -> String {
         "tools": tools::mark(calls.settings.registry),
         "package": calls.settings.package,
         "run": calls.jobs.run(),
+        "lends": true,
     })
     .to_string()
 }
@@ -657,7 +729,12 @@ fn call(
     mut query: Query,
     note: &mut Note,
 ) -> Result<Answer, Answer> {
-    let wait = match (query.at_once()?, query.wait()?) {
+    let lends = query.lends()?;
+    let taking = lends.as_ref().map(|l| Taking {
+        take: l.taking.take,
+        have: Vec::new(),
+    });
+    let wait = match (query.yes("async")?, query.wait()?) {
         (true, _) => Some(Duration::ZERO),
         (false, wait) => wait,
     };
@@ -678,18 +755,22 @@ fn call(
     let mut request = tool.map_or("", |t| t.op).as_bytes().to_vec();
     request.extend_from_slice(&body);
     let key = key.map(|k| (k, sha256_hex(&request)));
-    let begun = s.calls.begin(call, Channel::Http, key).map_err(|e| {
-        let (status, e) = e.into_error();
-        Answer::error(status, e)
-    })?;
+    let begun = s
+        .calls
+        .begin(call, Channel::Http, key, lends)
+        .map_err(|e| {
+            let (status, e) = e.into_error();
+            Answer::error(status, e)
+        })?;
     let until = wait.map(|w| Instant::now() + w);
-    let waited = s.calls.jobs.wait(begun.n, until, || conn.is_left());
+    let jobs = &s.calls.jobs;
+    let waited = jobs.wait(begun.n, until, taking.as_ref(), || conn.is_left());
     let Waited::Reply(status, json) = waited else {
-        return state_of(s, begun.n, &waited, 202, note);
+        return state_of(s, begun.n, &waited, taking.as_ref(), 202, note);
     };
     // A test loses the reply of a change to the request that began it.
     note.silent = begun.changes && begun.now && failpoint("drop-reply");
-    s.calls.jobs.told(begun.n);
+    jobs.told(begun.n);
     Ok(Answer::json(status, json.as_bytes()))
 }
 
@@ -702,16 +783,18 @@ fn call_of(s: &Shared, conn: &mut Conn, head: &Head) -> Result<Vec<u8>, Answer> 
     Ok(body)
 }
 
-/// How the call `n` stands, for a client that has no reply to it from here.
+/// How the call `n` stands, for a client that has no reply to it from here; one that is `taking`
+/// its questions gets them.
 fn state_of(
     s: &Shared,
     n: u64,
     waited: &Waited,
+    taking: Option<&Taking>,
     status: u16,
     note: &mut Note,
 ) -> Result<Answer, Answer> {
     note.silent = matches!(waited, Waited::Left);
-    let text = s.calls.jobs.describe(n);
+    let text = s.calls.jobs.describe(n, taking);
     text.map(|t| Answer::json(status, t))
         .ok_or_else(|| no_job(&s.calls.jobs.name(n)))
 }
@@ -726,6 +809,7 @@ fn one_job(
     conn: &Conn,
     name: &str,
     stop: bool,
+    taking: Option<Taking>,
     mut query: Query,
     note: &mut Note,
 ) -> Result<Answer, Answer> {
@@ -736,8 +820,9 @@ fn one_job(
         s.calls.jobs.stop(n);
     }
     let until = Instant::now() + wait;
-    let waited = s.calls.jobs.wait(n, Some(until), || conn.is_left());
-    state_of(s, n, &waited, 200, note)
+    let jobs = &s.calls.jobs;
+    let waited = jobs.wait(n, Some(until), taking.as_ref(), || conn.is_left());
+    state_of(s, n, &waited, taking.as_ref(), 200, note)
 }
 
 // ---------------------------------------------------------------- MCP

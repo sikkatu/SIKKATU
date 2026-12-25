@@ -34,6 +34,7 @@ pub mod runs;
 pub mod screen;
 pub mod second;
 pub mod skills;
+pub mod soil_report;
 pub mod solid;
 pub mod solve;
 pub mod staging;
@@ -56,7 +57,7 @@ pub use gates::{Decision, Policy, GATES_FILE};
 pub use journal::{
     open_line, seal, zero_hash, Actor, Channel, Counts, Effect, Journal, Line, Stats,
 };
-pub use llm::ModelCalls;
+pub use llm::{ModelCalls, Progress};
 pub use lock::{lock_project, LockMode, LOCK_POLL, LOCK_WAIT};
 pub use registry::{
     Args, ArgsError, CheckFn, EffectRule, Kind, LlmUse, OpCtx, OpDef, PrepareFn, Registry,

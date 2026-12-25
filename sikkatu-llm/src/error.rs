@@ -53,6 +53,12 @@ pub enum LlmError {
     /// attempts it allows, no answer in time, a broken connection (PR 3.12). The settings
     /// were right; the words may be read another way.
     NoAnswer { reason: String },
+    /// One of several requests that was not even sent (PR 6.9): the answers to those before
+    /// it failed to come, for this reason, or the caller wants no more.
+    Unsent { reason: String },
+    /// A picture of the request cannot be made (PR 6.9): nothing was sent. The other requests
+    /// have nothing to do with it.
+    NoPicture { reason: String },
     /// The answer stayed wrong after one repair.
     InvalidOutput {
         problems: Vec<Problem>,
@@ -70,9 +76,12 @@ impl std::fmt::Display for LlmError {
         match self {
             LlmError::Off => write!(f, "the language model is off"),
             LlmError::ReplayMiss { key, .. } => write!(f, "no recorded answer for {key}"),
-            LlmError::Unavailable { reason } | LlmError::NoAnswer { reason } => {
+            LlmError::Unavailable { reason }
+            | LlmError::NoAnswer { reason }
+            | LlmError::Unsent { reason } => {
                 write!(f, "the language model is unavailable: {reason}")
             }
+            LlmError::NoPicture { reason } => write!(f, "{reason}"),
             LlmError::BudgetExhausted { spent, limit } => write!(
                 f,
                 "the project has spent {spent} tokens of the {limit} its budget allows"
@@ -109,6 +118,13 @@ impl LlmError {
     /// `Unavailable` with `reason`.
     pub fn unavailable(reason: impl Into<String>) -> LlmError {
         LlmError::Unavailable {
+            reason: reason.into(),
+        }
+    }
+
+    /// `Unsent` with `reason`.
+    pub(crate) fn unsent(reason: impl Into<String>) -> LlmError {
+        LlmError::Unsent {
             reason: reason.into(),
         }
     }

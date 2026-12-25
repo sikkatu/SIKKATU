@@ -1,6 +1,11 @@
 {
   "discrepancies": [
     {
+      "at": "/boreholes/0/samples/1/uscs",
+      "given": [
+        "CL",
+        "CH"
+      ],
       "kind": "reading-mismatch",
       "page": 1,
       "quotes": [
@@ -13,20 +18,6 @@
         "CH"
       ],
       "what": "B-3, 5.0 ft, uscs"
-    },
-    {
-      "kind": "scan-quote",
-      "page": 1,
-      "quotes": [
-        "5.0 6-8-10 18 CL 17.9",
-        "5.0 6-8-10 18 CH 17.9"
-      ],
-      "text": "Стр. 1 (скан), B-3, 5.0 ft: чтения видят строку по-разному — «5.0 6-8-10 18 CL 17.9» и «5.0 6-8-10 18 CH 17.9».",
-      "values": [
-        "5.0 6-8-10 18 CL 17.9",
-        "5.0 6-8-10 18 CH 17.9"
-      ],
-      "what": "B-3, 5.0 ft"
     },
     {
       "kind": "assumed-sample-end",
@@ -121,5 +112,26 @@
   "scans": [
     1
   ],
-  "sha256": "edee9fb0044c167ef3a42f9550a8a8f1a56d228b01365eeef05e311b79ee10f5"
+  "settled": 0,
+  "sha256": "edee9fb0044c167ef3a42f9550a8a8f1a56d228b01365eeef05e311b79ee10f5",
+  "summary": {
+    "boreholes": [
+      {
+        "end_mm": 3048,
+        "ground_z_mm": 30754,
+        "gwt_depth_mm": 1981,
+        "id": "bh-3",
+        "label": "B-3",
+        "lat_lon": false,
+        "layers": 0,
+        "samples": 3
+      }
+    ],
+    "cpt": 0,
+    "layers": 0,
+    "pile_params": 0,
+    "piles": [],
+    "recommendations": 0,
+    "shallow": []
+  }
 }

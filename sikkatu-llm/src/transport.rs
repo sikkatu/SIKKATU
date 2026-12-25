@@ -69,6 +69,18 @@ pub trait Transport: Send + Sync {
     ) -> Result<Reply, Failure>;
 }
 
+impl<T: Transport + ?Sized> Transport for std::sync::Arc<T> {
+    fn post(
+        &self,
+        url: &str,
+        headers: &[(String, String)],
+        body: &str,
+        timeout_s: u64,
+    ) -> Result<Reply, Failure> {
+        (**self).post(url, headers, body, timeout_s)
+    }
+}
+
 /// The transport over the network.
 pub struct UreqTransport;
 

@@ -189,6 +189,8 @@ pub fn house(root: &Path) -> Result<Value, CallError> {
         "analysis": said_of(&model, root)?,
         "files": files(root, &model)?,
         "changes": changes(root),
+        // Whether a report on the soil is read and waits for what the user says to it.
+        "report": root.join(crate::inputs::DRAFT_FILE).is_file(),
         // What came from SikkatuCAD, or was put there by hand, and nobody has read yet; what
         // the user has changed in the model there, and what he has written on it (PR 6.10).
         "unread": crate::edits::unread(root),

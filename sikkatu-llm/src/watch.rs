@@ -84,8 +84,8 @@ pub(crate) fn outcome(r: &Result<Record, LlmError>) -> &'static str {
         Err(e) => match e {
             LlmError::Off => "off",
             LlmError::ReplayMiss { .. } => "replay-miss",
-            LlmError::Unavailable { .. } => "unavailable",
-            LlmError::NoAnswer { .. } => "no-answer",
+            LlmError::Unavailable { .. } | LlmError::NoPicture { .. } => "unavailable",
+            LlmError::NoAnswer { .. } | LlmError::Unsent { .. } => "no-answer",
             LlmError::BudgetExhausted { .. } => "budget",
             LlmError::InvalidOutput { .. } => "ok",
             LlmError::Truncated { .. } => "length",

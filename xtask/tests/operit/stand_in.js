@@ -15,15 +15,22 @@ const later = (name) => async (...given) => asked(name, ...given);
 
 globalThis.Tools = {
   Net: { http: later('http'), uploadFile: later('upload') },
-  System: { terminal: { hiddenExec: later('shell') } },
+  System: { terminal: { hiddenExec: later('shell') }, sleep: later('sleep') },
   Files: {
     exists: later('exists'),
     download: later('download'),
     open: later('open'),
     share: later('share'),
+    list: later('list'),
+    find: later('find'),
+    read: later('read'),
+    writeBinary: later('write'),
+    deleteFile: later('delete'),
   },
-  Chat: { sendMessage: later('chat') },
+  Chat: { sendMessage: later('chat'), call: later('model') },
+  SoftwareSettings: { getFunctionModelConfig: later('chosen') },
 };
+globalThis.OPERIT_CLEAN_ON_EXIT_DIR = '/sdcard/Download/Operit/cleanOnExit';
 globalThis.ToolPkg = {
   readResource: later('resource'),
   registerUiRoute: (route) => asked('route', route),

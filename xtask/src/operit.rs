@@ -28,7 +28,7 @@ use serde_json::{json, Map, Value};
 use sikkatu_api::tools;
 use sikkatu_model::lang::{with, Lang, TextFile};
 use sikkatu_model::sha256_hex;
-use sikkatu_ops::{Effect, Registry};
+use sikkatu_ops::{Effect, LlmUse, OpDef, Registry};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, DateTime, ZipWriter};
 
@@ -284,12 +284,21 @@ fn about(l: Lang, text: &str) -> String {
     lines.collect::<Vec<_>>().join("\n")
 }
 
+/// The operation of the tool `name`; none of a tool of the package.
+fn operation(name: &str) -> Option<&'static OpDef> {
+    let mut op = Registry::standard().ops().iter();
+    op.find(|o| o.name.replace('.', "_") == name)
+}
+
 /// Whether the operation of the tool `name` changes nothing.
 fn reads(name: &str) -> bool {
-    let op = Registry::standard().ops().iter();
-    let mut op = op.filter(|o| o.name.replace('.', "_") == name);
-    op.next()
-        .is_some_and(|o| o.effect.possible() == [Effect::Read])
+    operation(name).is_some_and(|o| o.effect.possible() == [Effect::Read])
+}
+
+/// Whether it can do nothing without a language model: the package then has it use the one the
+/// user has chosen in Operit.
+fn asks(name: &str) -> bool {
+    operation(name).is_some_and(|o| o.llm == LlmUse::Required)
 }
 
 /// The arguments of a tool with this schema, those it must have first and the project before
@@ -445,6 +454,9 @@ fn made(cards: bool, program: Option<&[u8]>) -> Value {
         if reads(&name) {
             one["reads"] = true.into();
         }
+        if cards && asks(&name) {
+            one["asks"] = true.into();
+        }
         if let Some(how) = shown(&name) {
             one["shows"] = how;
         }
@@ -453,6 +465,8 @@ fn made(cards: bool, program: Option<&[u8]>) -> Value {
     let said = Lang::ALL.map(|l| (l.tag().to_string(), words(l)["say"].clone()));
     json!({
         "cards": cards,
+        // Operit lets only a script of an archive call a model.
+        "lends": cards,
         "program": program.map(|p| json!({"sha256": sha256_hex(p)})),
         "tools": about,
         "words": Map::from_iter(said),
@@ -514,7 +528,8 @@ fn manifest(program: Option<&[u8]>, version: &str) -> Value {
         "schema_version": 1,
         "toolpkg_id": ARCHIVE,
         "version": version,
-        "api_version": "1.0.0",
+        // The first in which a script calls a model.
+        "api_version": "1.0.1",
         "main": "main.js",
         "author": "sikkatu",
         "display_name": localized(|l| word(l, "name")),

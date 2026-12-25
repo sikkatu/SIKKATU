@@ -1,20 +1,6 @@
 {
   "discrepancies": [
     {
-      "kind": "reading-mismatch",
-      "page": 1,
-      "quotes": [
-        "1 Суглинок тугопластичный 1,96 0,32 0,71 24 19 14",
-        "1 Суглинок тугопластичный 1,96 0,32 0,71 24 19 14"
-      ],
-      "text": "Стр. 1, слой 1, c, кПа: первое чтение — 24 кПа, второе — 21 кПа; в черновике первое.",
-      "values": [
-        "24 кПа",
-        "21 кПа"
-      ],
-      "what": "слой 1, c, кПа"
-    },
-    {
       "kind": "boreholes-count",
       "page": 1,
       "quotes": [
@@ -28,6 +14,7 @@
       "what": "boreholes"
     },
     {
+      "at": "/layers/3/values/5/v",
       "kind": "out-of-limits",
       "page": 1,
       "quotes": [
@@ -41,6 +28,7 @@
       "what": "слой 4, ρ, г/см³"
     },
     {
+      "at": "/boreholes/1/layers/1",
       "kind": "thickness",
       "page": 2,
       "quotes": [
@@ -518,5 +506,36 @@
   "pages": 3,
   "requests": 2,
   "scans": [],
-  "sha256": "f340d02b88c383c607c61b5408ebcdebd41212367e5fe6eea6ee79e49c5d5bdc"
+  "settled": 1,
+  "sha256": "f340d02b88c383c607c61b5408ebcdebd41212367e5fe6eea6ee79e49c5d5bdc",
+  "summary": {
+    "boreholes": [
+      {
+        "end_mm": 12000,
+        "ground_z_mm": 124600,
+        "gwt_depth_mm": 2800,
+        "id": "bh-1",
+        "label": "Скважина 1",
+        "lat_lon": false,
+        "layers": 3,
+        "samples": 0
+      },
+      {
+        "end_mm": 12000,
+        "ground_z_mm": 124100,
+        "gwt_depth_mm": 2500,
+        "id": "bh-2",
+        "label": "Скважина 2",
+        "lat_lon": false,
+        "layers": 3,
+        "samples": 0
+      }
+    ],
+    "cpt": 0,
+    "layers": 4,
+    "pile_params": 0,
+    "piles": [],
+    "recommendations": 1,
+    "shallow": []
+  }
 }

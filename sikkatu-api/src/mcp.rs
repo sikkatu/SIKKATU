@@ -631,7 +631,7 @@ impl Mcp {
             Err(e) => return refused(e),
         };
         out.about = self.calls.about(&call);
-        let begun = match self.calls.begin(call, Channel::Mcp, None) {
+        let begun = match self.calls.begin(call, Channel::Mcp, None, None) {
             Ok(begun) => begun,
             Err(e) => return refused(e.into_error().1),
         };
@@ -645,7 +645,7 @@ impl Mcp {
             Waited::Nothing => {
                 // One that cannot be written down is asked for at this server all the same.
                 let _ = jobs.write_down(begun.n, &self.calls.settings.projects);
-                let said = jobs.describe(begun.n).unwrap_or_default();
+                let said = jobs.describe(begun.n, None).unwrap_or_default();
                 Ok(match r.takes_tasks() {
                     true => with_field(task(&said), "resultType", "\"task\""),
                     false => result_of_job(&said),
@@ -670,7 +670,7 @@ impl Mcp {
             if matches!(patience.wait(self, n), Waited::Left) {
                 return Err(Stop::Left);
             }
-            here = jobs.describe(n);
+            here = jobs.describe(n, None);
             if here.as_ref().is_some_and(|said| is_whole(said)) {
                 return Ok(here);
             }
@@ -758,10 +758,13 @@ impl Mcp {
         let call = reading(uri).ok_or_else(not_there)?;
         let op = call.op.clone();
         out.about = self.calls.about(&call);
-        let begun = self.calls.begin(call, Channel::Mcp, None).map_err(|e| {
-            let e = e.into_error().1;
-            failed(&e.message, e.code.as_str())
-        })?;
+        let begun = self
+            .calls
+            .begin(call, Channel::Mcp, None, None)
+            .map_err(|e| {
+                let e = e.into_error().1;
+                failed(&e.message, e.code.as_str())
+            })?;
         let jobs = &self.calls.jobs;
         let mut patience = Patience::new(self, r, client, &op);
         patience.until = patience.until.max(patience.began + READING);
@@ -834,7 +837,7 @@ impl<'a> Patience<'a> {
     /// Waits for the job `n`.
     fn wait(&mut self, mcp: &Mcp, n: u64) -> Waited {
         let until = Some(self.until);
-        mcp.calls.jobs.wait(n, until, || !self.is_waiting())
+        mcp.calls.jobs.wait(n, until, None, || !self.is_waiting())
     }
 
     /// Whether the client waits still. One that gave its request a token for that is told

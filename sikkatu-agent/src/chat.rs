@@ -1438,7 +1438,10 @@ pub fn model_code(e: &LlmError) -> CallCode {
     match e {
         LlmError::Off => CallCode::LlmOff,
         LlmError::ReplayMiss { .. } => CallCode::LlmReplayMiss,
-        LlmError::Unavailable { .. } | LlmError::NoAnswer { .. } => CallCode::LlmUnavailable,
+        LlmError::Unavailable { .. }
+        | LlmError::NoAnswer { .. }
+        | LlmError::Unsent { .. }
+        | LlmError::NoPicture { .. } => CallCode::LlmUnavailable,
         LlmError::BudgetExhausted { .. } => CallCode::LlmBudgetExhausted,
         LlmError::InvalidOutput { .. } | LlmError::Truncated { .. } | LlmError::Refused { .. } => {
             CallCode::OpFailed

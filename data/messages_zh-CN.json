@@ -134,7 +134,7 @@
     },
     "geology-missing": {
       "message": "没有钻孔数据：无法设计基础。",
-      "hint": "附上岩土勘察报告并录入 geology.json。"
+      "hint": "请附上 PDF 格式的岩土勘察报告：Sikkatu 会读取它，并就其中对不上的地方向您询问。"
     },
     "brief-missing-blocking": {
       "message": "需求中的必填项为空：{detail}。",
@@ -615,7 +615,7 @@
       "message": "调用方上次读取之后，模型已经改变：请重新读取（project.status、model.summary），再决定是否仍需要这次调用。"
     },
     "llm-off": {
-      "message": "语言模型已关闭（--llm off），而操作 {op} 需要它。"
+      "message": "操作 {op} 需要语言模型，但没有可用的模型：项目的 inputs/local/llm.json 没有指定模型，或模型已关闭（--llm off）。"
     },
     "llm-replay-miss": {
       "message": "模型回答记录中没有对此请求的回答。"
@@ -790,7 +790,9 @@
     "geology-file-invalid": "钻孔文件不是 sikkatu-geology/3（或 /2）格式：{detail}",
     "pdf-invalid": "该文件无法作为 PDF 读取：{detail}",
     "pdf-too-long": "报告有 {pages} 页，最多只读 {max} 页；请分成几部分",
+    "pdf-pictures": "报告的所有页都是没有文字的图片，而所连接的模型看不了图片；请连接能读图片的模型，或附上带文字的报告",
     "geology-invalid": "钻孔文件有错误（error.issues）；没有写入任何内容",
+    "geology-fix": "钻孔文件中没有位置 {detail}：位置由 geology.read 的差异给出（字段 at）",
     "geology-no-position": "钻孔 {detail} 在项目中没有位置：没有 x_mm 和 y_mm，没有地块的 UTM 点，也没有 place 参数",
     "geology-place-unknown": "文件中没有 place 参数指定的钻孔 {detail}",
     "geology-borehole-far": "各钻孔及其到地块原点的距离（公里）：{detail} 超过 2 公里；请检查其坐标（常是纬度或经度的某一位写错）",
@@ -856,6 +858,7 @@
     "request-key-invalid": "Idempotency-Key 是 1 到 {n} 个可打印的 ASCII 字符",
     "request-key-reused": "这个 Idempotency-Key 已随另一个请求使用过：新的调用需要新的键",
     "job-unknown": "没有任务 {job}：它的回答已不再保留，或它随服务器一起中断；已完成的内容见日志（ops.log）",
+    "job-answer": "对调用所提问题的回答是只有一个字段的对象：text（模型说了什么）或 error（为什么没有回答）",
     "jobs-full": "已有 {n} 个调用在等待或执行：请等其中一些结束",
     "blob-empty": "文件是空的",
     "blob-form": "表单（multipart/form-data）中必须恰好有一个文件",
@@ -925,8 +928,8 @@
     "design.run": "按计算得到的内力，为整栋房屋一次选定柱、梁、板、楼梯和承台的钢筋：能承受全部荷载，用钢少、规格少，并且施工中任何一处差错都不会使房屋的某一部分倒塌。模型不变，结果在 runs/design-<哈希>/ 中。返回 steel：钢筋牌号、直径（diameters_mm）和箍筋（ties）；summary：用钢量（kg、columns_kg、beams_kg，slabs_kg 为楼板、楼梯和地坪，caps_kg 为承台）、一个人绑扎所需的小时数（hours）、柱的种类（columns：几根柱，每根 n 根直径 d_mm 的钢筋）、板的钢筋网（nets：板底和板面双向直径 d_mm、间距 step_mm；more 为每两根之间再加一根的位置有几处；raft 为筏板的钢筋网）、承台（caps：几个，每个有几根桩，沿长边和短边各 n 根钢筋，外面 rings 道箍筋）、任何一根桩允许偏离原位而无需更改的距离（piles_off_mm）、强度用得最多的构件（most_used：used 为比例）、最危险的差错（forgives：mistake，以及出错后该构件还能承受全部荷载的多少倍 carries；bar、bottom、top 为柱、梁底、梁顶漏放一根钢筋，板中则为隔一根漏一根；trodden 为上部钢筋被踩低；ties 为箍筋少一半；concrete 为混凝土强度低 30 %；pile 为桩偏离原位 100 mm），以及 watch：不容许出这种差错的构件；issues 为另一套独立校核发现的问题。桩自带厂家的钢筋：这里验算的是桩身混凝土在地基中的受力。在 solve.run 之后调用，每次修改后重新调用；数字用指针给出（{{ref:design/summary/kg}}、{{ref:design/col-1/bars/d_mm}}）。",
     "runs.list": "项目的运行记录，新的在前：平面方案（plan）、房屋计算（solve）和配筋（design）；fresh 表示该运行是否针对当前的房屋。",
     "runs.get": "运行 run 的一部分：计算的 part 为 summary（默认）、piles、columns、beams、slabs 或 second（两次计算对照），平面方案为 candidates，配筋为 design（给出 ids 时为这些柱、梁、板、楼梯和承台的钢筋，以及这些桩的混凝土受力）；ids 只保留所列构件；不给 run 时为最近一次计算。单个构件的数字用指针 {{ref:results/pil-3/kn}}。",
-    "geology.read": "用语言模型读取 inputs/ 中的岩土勘察报告 PDF（file 或 blob）两次：页面顺序不同、请求措辞不同，扫描页作为图像（vision 类）。把录入草稿写入 inputs/geology.draft.json（sikkatu-geology/3 格式），并返回草稿和差异清单：读取结果不同之处、报告中的计算和文字错误、按规则取的值。项目模型不变；在用户答复后由 geology.import 采用草稿。",
-    "geology.import": "把钻孔文件（sikkatu-geology/3 或 /2 格式：钻孔柱状图、试验室数据、地层和工程地质单元、静力触探、桩的表格和参数、地基承载力、报告建议）录入 geology 模块；钻孔位置为 x_mm 和 y_mm、从地块点起算的 UTM，或围绕 place 中的钻孔。错误（geology-*）不写入任何内容；已采用的草稿 inputs/geology.draft.json 会被删除（其字节作为日志行的 blob 保留）。",
+    "geology.read": "用语言模型读取岩土勘察报告 PDF（inputs/ 中的 file，或 blob）两次：页面顺序不同、请求措辞不同，扫描页作为图像（vision 类）。篇幅长的报告需要几分钟。把录入草稿写入 inputs/geology.draft.json（sikkatu-geology/3 格式），并返回其中的内容概要（summary；短草稿在 draft 中完整给出）和需要询问用户的差异清单：读取结果不同之处、报告中的计算和文字错误、按规则取的值；at 是该值在草稿中的位置，given 是以草稿单位表示的可选值。项目模型不变；在用户答复后由 geology.import 采用草稿。",
+    "geology.import": "把钻孔文件（sikkatu-geology/3 或 /2 格式：钻孔柱状图、试验室数据、地层和工程地质单元、静力触探、桩的表格和参数、地基承载力、报告建议）录入 geology 模块；钻孔位置为 x_mm 和 y_mm、从地块点起算的 UTM，或围绕 place 中的钻孔。geology.read 的草稿用 file 采用，用户对差异的答复写在 fix 中：不要重新抄写草稿。错误（geology-*）不写入任何内容；已采用的草稿 inputs/geology.draft.json 会被删除（其字节作为日志行的 blob 保留）。",
     "verify.all": "全部检查或某一范围（scope）：哪些通过、哪些跳过及原因、检查发现的问题、未检查的内容；有错误时 exit 1。",
     "export.all": "输出成果到 out/：模型的 IFC（only=ifc）；生成荷载后有 model.loads.json：荷载及其传到桩的路径；房屋计算后有 model.results.json：挠度、内力和桩的荷载。由 SikkatuCAD 绘制。回答中的 left_out 说明哪个文件没有输出及原因：计算过期时先运行 solve.run。模型有错误时不启动；文件会读回并与模型比对，SikkatuCAD 内核（cadtool 或 cad-lib，inputs/local/tools.json）生成每个元素；回答为 manifest.json。",
     "out.publish": "把房屋发送到 SikkatuCAD（本设备上的应用，可从各个方向查看房屋）：成果文件与当前房屋一致时发送成果，否则发送草稿；同时发送方案图纸。show 指定立即显示什么：house 房屋，loads 各处的荷载，way 重量传到桩的路径，columns 和 piles 柱和桩的受力，used 强度利用率，sag 挠度，moments 和 slabs 梁和板的弯矩，variants 方案图纸。ids：要指出的构件（模型 id）；storey：loads、moments、slabs 所示楼层。answers：对 edits.fetch 中用户备注的处理结果，会写在备注下方并关闭该备注。shown: false 表示 SikkatuCAD 不在屏幕上，房屋在其收件箱中等待。export.all 之后请自行调用。skipped: no-cad-api 表示尚未连接 SikkatuCAD，这不是错误。",
@@ -1124,6 +1127,10 @@
   },
   "geology_read": {
     "layer": "地层 {id}",
+    "page-unread": "第 {pages} 页：未能完整读取，草稿中可能缺少这些页上的内容。如果那里有钻孔柱状图或表格，请要求再读一次报告：已经读过的部分不会重读。",
+    "page-once": "第 {pages} 页：只读了一次而不是两次——请自行对照报告核对其中的数字。",
+    "page-picture": "第 {pages} 页：这些是没有文字的图片，而所连接的模型看不了图片——没有从中采用任何内容。如果那里有钻孔柱状图或表格，请连接能读图片的模型，或附上带文字的报告。",
+    "rows-left": "第 {page} 页：表格中有 {n} 行未采用，其中第一行为“{quote}”。请看看其中是否有基础设计需要的内容。",
     "quote-not-found": "第 {page} 页，{what}：引文“{quote}”不在这一页——未采用该值。如果它在这一页上，请自行写入草稿。",
     "number-unreadable": "第 {page} 页，{what}：“{a}”无法读作数字——未采用该值。",
     "unit-unknown": "第 {page} 页，{what}：单位“{a}”未知（data/geology_units.json 中没有）——未采用该值。",
@@ -1138,6 +1145,7 @@
     "sample-outside": "第 {page} 页，{what}：深度 {a} 米处的土样低于钻孔底部（{b} 米）。",
     "thickness": "第 {page} 页，{what}：印的厚度为 {a}，而底深减顶深为 {b}。",
     "arithmetic": "第 {page} 页，{what}：印的是 {a}，而报告的公式 {formula} 得出 {b}。",
+    "arithmetic-more": "本页中按同一公式对不上的行还有 {n} 行。",
     "boreholes-count": "第 {page} 页：报告正文中的钻孔 {a} 个，柱状图 {b} 份。",
     "site-names": "第 {page_a} 页和第 {page} 页：封面或引言中的场地是“{a}”，签认页中是“{b}”；报告可能是由别处的报告改成的。",
     "borehole-unknown": "第 {page} 页：提到了钻孔 {a}，但报告中没有它的柱状图；像是从别处的报告抄来的。",
@@ -1420,6 +1428,11 @@
         "head": "存在错误：{n}",
         "button": "修正"
       },
+      "report": {
+        "head": "勘察报告已读取",
+        "text": "对报告还有一些问题：请在对话中回答，地基土就会写入项目。",
+        "button": "回答"
+      },
       "ways": {
         "head": "这样的房屋放不下。以下改动已验证可行："
       },
@@ -1435,6 +1448,7 @@
         "structure": "请汇总荷载并计算房屋。",
         "analysis": "请生成项目文件。",
         "errors": "请修正检查中的错误，并告诉我改了什么。",
+        "report": "勘察报告已读取。请就其中的差异向我提问，然后把地基土写入项目。",
         "finding": "请处理检查结果 {code}：{text}",
         "note": "请处理我在模型上的备注{ids}：“{text}”（note {note}）。",
         "road": "道路沿地块的这条边：{side}（edge {edge}）。",
@@ -1494,6 +1508,7 @@
         "other": "项目文件"
       },
       "running": "{what}：已进行 {time}",
+      "far": "{what}：已完成 {over}/{all}，{time}",
       "stop": "停止",
       "stopping": "正在停止…",
       "sent": "已发到对话",
@@ -1523,15 +1538,17 @@
       "SIKKATU_LLM": "服务器的语言模型：live、off，留空则按项目设置"
     },
     "advice": "如何使用 Sikkatu。\n1. project 是 sikkatu:project_list 中的项目名，新房子用 sikkatu:project_new；reason 是原因，用用户的话，最多 300 字符；dry_run: true 只显示结果，不写入。先调用 sikkatu:project_status：返回阶段（stage）、要问用户的问题以及当前开放的操作。\n2. 工作规则在技能中：先用 sikkatu:skill，name = call-protocol，再读取当前阶段的技能。技能和描述中的操作名带点：struct.derive 就是 sikkatu:struct_derive。\n3. 用户关于房屋的话要逐字交给 sikkatu:brief_parse（text），并附上你的解析（facts）：解析由你完成。\n4. 数字和结论只取自返回内容，不要自己计算或承诺。ok: false 表示拒绝：原因和办法在 error 中。\n5. 长时间操作由包自行等待。如果返回的是 job 而不是结果，请调用 sikkatu:job，不要重复调用同一操作。\n6. 用户的文件（DXF 草图、KML 地块、勘察报告 PDF）用 sikkatu:upload 发送，并把得到的 blob 交给操作。成品文件由 sikkatu:save 提供。",
-    "advice_show": "7. 要在对话中展示房屋，请在回答中单独写一行 <sikkatu project=\"名称\"></sikkatu>，该处会出现带房间的平面。房屋有变化或需要选择平面时加上它，不要用文字复述平面。\n三维房屋：<sikkatu project=\"名称\" look=\"way\"></sikkatu>，其中 house 为外观，way 为重量的传递，piles 为桩，used 为强度利用率，sag 为挠度。\n8. 对话旁可能打开着 Sikkatu 屏幕：用户在上面点的内容会作为他的消息发来。“第 1 层，“厨房”（spc-4）：加大”就是对房间 spc-4 的请求。\n9. SikkatuCAD 是本设备上的应用，可从各个方向查看房屋，用户在其中写备注、修改模型、画草图。要在那里显示房屋：sikkatu:out_publish 加 show。取回备注和修改：sikkatu:edits_fetch；备注处理完后用 sikkatu:out_publish 的 answers 关闭；修改按 repeat 中的调用原样执行，没有 op 的修改请说明没有对应的操作。",
+    "advice_show": "7. 要在对话中展示房屋，请在回答中单独写一行 <sikkatu project=\"名称\"></sikkatu>，该处会出现带房间的平面。房屋有变化或需要选择平面时加上它，不要用文字复述平面。\n三维房屋：<sikkatu project=\"名称\" look=\"way\"></sikkatu>，其中 house 为外观，way 为重量的传递，piles 为桩，used 为强度利用率，sag 为挠度。\n8. 对话旁可能打开着 Sikkatu 屏幕：用户在上面点的内容会作为他的消息发来。“第 1 层，“厨房”（spc-4）：加大”就是对房间 spc-4 的请求。\n9. SikkatuCAD 是本设备上的应用，可从各个方向查看房屋，用户在其中写备注、修改模型、画草图。要在那里显示房屋：sikkatu:out_publish 加 show。取回备注和修改：sikkatu:edits_fetch；备注处理完后用 sikkatu:out_publish 的 answers 关闭；修改按 repeat 中的调用原样执行，没有 op 的修改请说明没有对应的操作。\n10. PDF 勘察报告由 sikkatu:geology_read 读取，用的就是你这个模型：不要自己打开它，也不要从中摘录数值。读取需要几分钟，工具会自行等待。之后该问用户什么，见技能 geology-from-report。",
     "job": "返回 job 的操作结果如何。会自行等待结束；done 时操作的结果在 reply 中。",
     "upload": "把用户的文件（DXF 草图、KML、KMZ 或 GeoJSON 格式的地块、勘察报告 PDF、钻孔 JSON）发送到 Sikkatu。返回 blob：连同文件名一起交给操作，例如 sikkatu:sketch_read、sikkatu:site_import 或 sikkatu:geology_read。文件保留一天。",
-    "upload_path": "设备上的文件路径，例如 /sdcard/Download/plan.dxf",
+    "upload_path": "设备上的文件路径，例如 /sdcard/Download/plan.dxf；附加到对话中的文件用其 <attachment> 的 id，看不到时用文件名",
     "save": "把项目的成品文件（IFC 模型、图纸、计算）放到设备的 Download/Sikkatu 文件夹，并说明位置。文件由 sikkatu:export_all 生成。",
     "save_path": "sikkatu:out_list 中的一个文件，例如 model.ifc；不填则为全部",
     "say": {
       "show": "要展示给用户，请在回答中单独写一行：{tag}",
       "running": "操作仍在进行。请用 job = {job} 调用 sikkatu:job；不要重复调用同一操作。",
+      "reading": "正在读取报告：{all} 个请求已完成 {over} 个。读取由本次对话的模型进行，而且只在有工具等待时才继续，所以请立即用 job = {job} 调用 sikkatu:job，不要先提问。",
+      "took": "该路径没有文件，已发送 {path}。如果用户指的是另一个文件，请询问它在哪里。",
       "lost": "调用的回答没有收到，而且服务器已重新启动：是否完成不得而知。请读取项目的 sikkatu:ops_log：如果没有这次调用的记录，请重新调用。",
       "address": "SIKKATU_URL 必须是本设备的地址：http://127.0.0.1:端口。现在是 {url}",
       "no_linux": "Operit 的 Linux 没有响应：{why}。请在 Operit 中打开终端，等它安装完成后重试",

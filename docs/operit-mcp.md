@@ -80,6 +80,13 @@ The Tool Permissions of Operit hold for these tools as for any other: Ask, Alway
 Forbid the model the terminal of Operit (`super_admin:terminal`, `super_admin:shell`): through it
 a model could go round the checks of Sikkatu.
 
+## A soil report in PDF
+
+`geology_read` has the report read by a language model, and over MCP nobody lends it one: the
+project names it in `inputs/local/llm.json`, or the call is refused with `llm-off`. The package
+of Operit needs no such settings: there the model of the conversation reads it
+([operit.md](operit.md#the-soil-report)).
+
 ## The link to SikkatuCAD
 
 SikkatuCAD, on the same tablet, shows the house from all sides, and what you make there comes back

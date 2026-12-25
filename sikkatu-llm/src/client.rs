@@ -5,7 +5,8 @@ use std::collections::BTreeMap;
 use std::fs::{File, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{mpsc, Arc};
+use std::thread;
 use std::time::{Duration, Instant};
 
 use serde::de::DeserializeOwned;
@@ -14,12 +15,13 @@ use serde_json::{json, Map, Value};
 use crate::ahead::{take_in, Held};
 use crate::config::{check_address, Config, Format, Profile};
 use crate::error::{LlmError, Problem};
+use crate::lent::Lent;
 use crate::prompt::{Prompt, REPAIR};
 use crate::record::{
     nearest, read_records, Message, Record, RecordResponse, Request, Role, Usage, STOP_LENGTH,
     STOP_REFUSAL,
 };
-use crate::route::Routed;
+use crate::route::{Routed, TaskClass};
 use crate::spend::paid;
 use crate::structured::{parse_tolerant, schema_of, schema_problems, Structured};
 use crate::transport::{Reply, Transport, UreqTransport};
@@ -71,7 +73,78 @@ impl Mode {
 }
 
 type Clock = Box<dyn Fn() -> String + Send + Sync>;
-type Pause = Box<dyn Fn(Duration) + Send + Sync>;
+type Pause = Arc<dyn Fn(Duration) + Send + Sync>;
+
+/// How many answers in a row may fail to come before the rest of the requests are not even
+/// sent ([`LlmClient::structured_all`]): the profile is out of reach then.
+const FAILED_IN_ROW: usize = 2;
+
+/// One request of [`LlmClient::structured_all`].
+pub struct Ask<'a> {
+    pub req: Request,
+    /// Makes the picture of this id when the request goes to a profile without its bytes: one
+    /// that a record answers for is not made at all. What goes wrong is said in its words.
+    pub draw: &'a dyn Fn(&str) -> Result<Vec<u8>, String>,
+    /// Puts right in an answer what can be meant in one way only, before it is checked.
+    pub mend: &'a dyn Fn(&mut Value),
+    /// The checks of an answer besides its schema.
+    pub check: &'a dyn Fn(&Value) -> Vec<Problem>,
+}
+
+/// How the requests of [`LlmClient::structured_all`] go.
+pub struct Going<'a> {
+    /// So many are with the model at a time.
+    pub at_once: usize,
+    /// None is sent any more once it says so.
+    pub stop: &'a dyn Fn() -> bool,
+    /// Called once for each request: its first answer is there, or will not come.
+    pub done: &'a dyn Fn(),
+}
+
+impl Going<'_> {
+    /// One after another, to the end.
+    const ALONE: Going<'static> = Going {
+        at_once: 1,
+        stop: &|| false,
+        done: &|| {},
+    };
+}
+
+/// A request to the model with which attempt it is and what a record of the cache of `live`
+/// must be like to answer it.
+struct Wanted<'a> {
+    req: &'a Request,
+    attempt: u8,
+    structured: bool,
+    take: &'a dyn Fn(&Record) -> bool,
+    draw: &'a dyn Fn(&str) -> Result<Vec<u8>, String>,
+}
+
+/// A request comes with its pictures, when nobody makes them on the way.
+fn no_bytes(id: &str) -> Result<Vec<u8>, String> {
+    Err(format!("the picture {id} has no bytes"))
+}
+
+/// What a request finds before anybody is asked.
+enum Look {
+    /// An answer that is there, and where from.
+    There(Box<Record>, Source),
+    /// Nothing: its profile has to be asked.
+    Ask(Box<Errand>),
+}
+
+/// A request on its way to a profile.
+struct Errand {
+    key: String,
+    /// The name of the profile.
+    name: String,
+    profile: Profile,
+    url: String,
+    headers: Vec<(String, String)>,
+    body: String,
+    /// The key of the profile, which no reason may carry.
+    secret: Option<String>,
+}
 
 /// The language model as an operation sees it.
 pub struct LlmClient {
@@ -88,7 +161,9 @@ pub struct LlmClient {
     /// Whether the answers of a replay file are written to the project's own
     /// `llm.jsonl` too (not on a dry run).
     keep: bool,
-    transport: Box<dyn Transport>,
+    transport: Arc<dyn Transport>,
+    /// The model the caller lends, in place of the settings of the project.
+    lent: Option<Lent>,
     clock: Clock,
     /// How the client waits before a request goes again.
     pause: Pause,
@@ -161,6 +236,15 @@ pub(crate) fn read_text(path: &Path) -> Result<Option<String>, LlmError> {
             fail(io::ErrorKind::InvalidData)
         }
         Err(e) => Ok(Some(String::from_utf8_lossy(e.as_bytes()).into_owned())),
+    }
+}
+
+/// The answers the project `root` has, with what a killed program left beside them.
+fn own_records(root: &Path) -> Result<Vec<Record>, LlmError> {
+    take_in(root);
+    match read_text(&root.join(LLM_JSONL))? {
+        Some(t) => read_records(&t).map_err(LlmError::unavailable),
+        None => Ok(Vec::new()),
     }
 }
 
@@ -572,6 +656,106 @@ fn read_answer(format: Format, body: &str) -> Result<(String, Usage, Option<Stri
     }
 }
 
+impl Errand {
+    /// What is told of it while it runs.
+    fn asking(&self, req: &Request) -> Asking {
+        Asking {
+            key: self.key.clone(),
+            task: req.task,
+            profile: self.name.clone(),
+            model: self.profile.model.clone(),
+        }
+    }
+
+    /// One exchange with the profile: 200, or the fault after the attempts the profile
+    /// allows (PR 3.11), which is no answer (`NoAnswer`, PR 3.12). A status the profile may
+    /// answer otherwise next time (429, 408, 409, 5xx, or as `x-should-retry` says) and a
+    /// broken connection go again after a pause: what `retry-after` asks (up to
+    /// [`RETRY_AFTER_MAX`]), else 1, 2, 4, 8 s. A timeout does not go again: the profile had
+    /// its time.
+    fn run(
+        &self,
+        transport: &dyn Transport,
+        pause: &(dyn Fn(Duration) + Send + Sync),
+    ) -> Result<Reply, LlmError> {
+        let (profile, secret) = (&self.profile, self.secret.as_deref());
+        let attempts = profile.retries() + 1;
+        let tries = |n: u32| {
+            if n > 1 {
+                format!(" (attempt {n} of {attempts})")
+            } else {
+                String::new()
+            }
+        };
+        let mut n = 0;
+        loop {
+            n += 1;
+            let last = n >= attempts;
+            let started = Instant::now();
+            match transport.post(&self.url, &self.headers, &self.body, profile.timeout_s()) {
+                Ok(r) if r.status == 200 => return Ok(r),
+                Ok(r) => {
+                    let why = scrub(
+                        &format!(
+                            "the profile answered {}{}: {}",
+                            r.status,
+                            tries(n),
+                            snippet(&r.body)
+                        ),
+                        secret,
+                    );
+                    if last || !retryable(&r) {
+                        return Err(LlmError::no_answer(why));
+                    }
+                    let wait = match retry_after(&r) {
+                        Some(w) if w > RETRY_AFTER_MAX => {
+                            return Err(LlmError::no_answer(format!(
+                                "{why}; it asks to wait {} s",
+                                w.as_secs()
+                            )))
+                        }
+                        Some(w) => w,
+                        None => backoff(n),
+                    };
+                    pause(wait);
+                }
+                Err(f) if f.timeout => {
+                    // The words of the transport ("timeout: global") do not say which
+                    // time ran out. A timeout well before the profile's is another one
+                    // (of the network): it says so, with how long it waited (PR 3.12).
+                    let waited = started.elapsed().as_secs();
+                    let why = if waited + 1 >= profile.timeout_s() {
+                        format!(
+                            "no answer in {} s (timeout_s of the profile){}",
+                            profile.timeout_s(),
+                            tries(n)
+                        )
+                    } else {
+                        scrub(
+                            &format!(
+                                "no answer: the exchange stopped after {waited} s, before the \
+                                 timeout_s of the profile ({} s): {}{}",
+                                profile.timeout_s(),
+                                f.message,
+                                tries(n)
+                            ),
+                            secret,
+                        )
+                    };
+                    return Err(LlmError::no_answer(why));
+                }
+                Err(f) => {
+                    let why = scrub(&format!("{}{}", f.message, tries(n)), secret);
+                    if last {
+                        return Err(LlmError::no_answer(why));
+                    }
+                    pause(backoff(n));
+                }
+            }
+        }
+    }
+}
+
 /// Whether a request that got `reply` goes again: as `x-should-retry` says, else on 408,
 /// 409, 429 and every 5xx (529 included).
 fn retryable(reply: &Reply) -> bool {
@@ -716,15 +900,31 @@ impl LlmClient {
                 let config = Config::load(root)?.ok_or_else(|| {
                     LlmError::unavailable(format!("{} is not there", crate::config::LLM_FILE))
                 })?;
-                take_in(root);
-                let own = match read_text(&root.join(LLM_JSONL))? {
-                    Some(t) => read_records(&t).map_err(LlmError::unavailable)?,
-                    None => Vec::new(),
-                };
-                (Some(config), own)
+                (Some(config), own_records(root)?)
             }
         };
-        Ok(LlmClient {
+        let transport = Arc::new(UreqTransport);
+        Ok(LlmClient::with(mode, root, config, records, transport))
+    }
+
+    /// A `live` client for the project `root` whose answers come from the model `lent` for the
+    /// time of a call (PR 6.9): the project needs no settings of a model, and none are read.
+    pub fn lent(lent: Lent, root: &Path) -> Result<LlmClient, LlmError> {
+        let (config, records) = (lent.config(), own_records(root)?);
+        let by = Arc::clone(&lent.by);
+        let mut c = LlmClient::with(Mode::Live, root, Some(config), records, by);
+        c.lent = Some(lent);
+        Ok(c)
+    }
+
+    fn with(
+        mode: Mode,
+        root: &Path,
+        config: Option<Config>,
+        records: Vec<Record>,
+        transport: Arc<dyn Transport>,
+    ) -> LlmClient {
+        LlmClient {
             mode,
             project: root.to_path_buf(),
             config,
@@ -732,9 +932,10 @@ impl LlmClient {
             served: BTreeMap::new(),
             keys: Vec::new(),
             keep: true,
-            transport: Box::new(UreqTransport),
+            transport,
+            lent: None,
             clock: Box::new(utc_now),
-            pause: Box::new(std::thread::sleep),
+            pause: Arc::new(thread::sleep),
             line: None,
             prefetched: Vec::new(),
             fresh: Vec::new(),
@@ -742,7 +943,7 @@ impl LlmClient {
             watch: None,
             ahead: false,
             held: None,
-        })
+        }
     }
 
     /// The same client that tells `watch` of its requests while they run (PR 4.7).
@@ -777,7 +978,7 @@ impl LlmClient {
 
     /// The same client with another transport (the tests' stand-in).
     pub fn with_transport(mut self, transport: Box<dyn Transport>) -> LlmClient {
-        self.transport = transport;
+        self.transport = transport.into();
         self
     }
 
@@ -790,7 +991,7 @@ impl LlmClient {
     /// The same client with the caller's way to wait before a request goes again (the
     /// tests note the pauses instead of sleeping).
     pub fn with_pause(mut self, pause: impl Fn(Duration) + Send + Sync + 'static) -> LlmClient {
-        self.pause = Box::new(pause);
+        self.pause = Arc::new(pause);
         self
     }
 
@@ -878,23 +1079,85 @@ impl LlmClient {
         *self.served.entry(format!("{key}/{reader}")).or_insert(0) += 1;
     }
 
-    /// One answer to `req` as a record: from the replay file, the cache or the profile.
-    /// `take` says which records of the cache of `live` may answer (those whose answer
-    /// passes its checks).
-    fn answer(
-        &mut self,
-        req: &Request,
-        attempt: u8,
-        structured: bool,
-        take: &dyn Fn(&Record) -> bool,
-    ) -> Result<Record, LlmError> {
-        let started = Instant::now();
-        let mut from = Source::Nobody;
-        let out = self.answer_once(req, attempt, structured, take, &mut from);
-        self.tell(req, from, &out, started.elapsed());
-        let record = out?;
-        self.keys.push(record.key.clone());
-        Ok(record)
+    /// The answers to `wanted` as records, in their order: from the replay file, the cache or
+    /// the profiles. Once `going` says to stop, and once answers fail to come one after another
+    /// ([`FAILED_IN_ROW`]; the very first is enough), no request is sent any more: those left
+    /// have what is on record, or nothing for the same reason.
+    fn answers(&mut self, wanted: &[Wanted], going: &Going) -> Vec<Result<Record, LlmError>> {
+        let mut out: Vec<Option<Result<Record, LlmError>>> = wanted.iter().map(|_| None).collect();
+        let mut why: Option<String> = None;
+        let (mut well, mut failed) = (false, 0);
+        thread::scope(|threads| {
+            let (tx, rx) = mpsc::channel();
+            let (mut next, mut away) = (0, 0);
+            loop {
+                while next < wanted.len() && away < going.at_once.max(1) {
+                    if (going.stop)() {
+                        why.get_or_insert_with(|| "stopped".to_string());
+                    }
+                    let (i, w, began) = (next, &wanted[next], Instant::now());
+                    next += 1;
+                    let (from, r) = match self.look(w) {
+                        Ok(Look::There(record, from)) => (from, Ok(*record)),
+                        Err((from, e)) => (from, Err(e)),
+                        Ok(Look::Ask(_)) if why.is_some() => {
+                            (going.done)();
+                            continue;
+                        }
+                        Ok(Look::Ask(errand)) => {
+                            if let Some(watch) = &self.watch {
+                                watch.asking(&errand.asking(w.req));
+                            }
+                            let transport = Arc::clone(&self.transport);
+                            let pause = Arc::clone(&self.pause);
+                            let tx = tx.clone();
+                            let go = move || {
+                                let reply = errand.run(&*transport, &*pause);
+                                let _ = tx.send((i, errand, reply, began.elapsed()));
+                            };
+                            // One at a time needs no thread of its own.
+                            if going.at_once > 1 {
+                                threads.spawn(go);
+                            } else {
+                                go();
+                            }
+                            away += 1;
+                            continue;
+                        }
+                    };
+                    self.tell(w.req, from, &r, began.elapsed());
+                    out[i] = Some(r);
+                    (going.done)();
+                }
+                if away == 0 {
+                    break;
+                }
+                let (i, errand, reply, took) = rx.recv().expect("its sender is held here");
+                away -= 1;
+                let r = reply.and_then(|reply| self.take(&wanted[i], &errand, &reply));
+                self.tell(wanted[i].req, Source::Profile, &r, took);
+                match &r {
+                    Ok(_) => (well, failed) = (true, 0),
+                    Err(LlmError::NoAnswer { reason }) => {
+                        failed += 1;
+                        if !well || failed >= FAILED_IN_ROW {
+                            why.get_or_insert_with(|| reason.clone());
+                        }
+                    }
+                    Err(_) => {}
+                }
+                out[i] = Some(r);
+                (going.done)();
+            }
+        });
+        let why = why.unwrap_or_default();
+        let out: Vec<_> = out
+            .into_iter()
+            .map(|r| r.unwrap_or_else(|| Err(LlmError::unsent(why.clone()))))
+            .collect();
+        let answered = out.iter().flatten().map(|r| r.key.clone());
+        self.keys.extend(answered);
+        out
     }
 
     /// Tells the listener how the request `req` ended.
@@ -934,18 +1197,15 @@ impl LlmClient {
             .fold(0, |sum, r| sum.saturating_add(r.tokens().total()))
     }
 
-    /// `from` says where the answer came from.
-    fn answer_once(
-        &mut self,
-        req: &Request,
-        attempt: u8,
-        structured: bool,
-        take: &dyn Fn(&Record) -> bool,
-        from: &mut Source,
-    ) -> Result<Record, LlmError> {
+    /// What there is for `w` before its profile is asked; when there can be nothing, why, and
+    /// where that comes from.
+    fn look(&mut self, w: &Wanted) -> Result<Look, (Source, LlmError)> {
+        let (req, take) = (w.req, w.take);
+        let nobody = |e| (Source::Nobody, e);
+        let there = |r, from| Ok(Look::There(Box::new(r), from));
         let key = req.key();
         match self.mode.clone() {
-            Mode::Off => Err(LlmError::Off),
+            Mode::Off => Err(nobody(LlmError::Off)),
             Mode::Replay(file) => {
                 // A line without answers of its own was served from the record, and that
                 // serves only an answer that finished and passes its checks (PR 4.7).
@@ -962,11 +1222,12 @@ impl LlmClient {
                 };
                 let record = served
                     .or_else(|| self.serve(&key, "", true, &|_| true))
-                    .ok_or_else(|| LlmError::ReplayMiss {
-                        nearest: nearest(req, &self.records),
-                        key: key.clone(),
+                    .ok_or_else(|| {
+                        nobody(LlmError::ReplayMiss {
+                            nearest: nearest(req, &self.records),
+                            key: key.clone(),
+                        })
                     })?;
-                *from = Source::Record;
                 self.count(&key, "");
                 // A project made from recorded answers keeps them, so that its journal
                 // repeats from the project alone (after a crash, `ops.replay`).
@@ -974,30 +1235,29 @@ impl LlmClient {
                     let mut kept = record.clone();
                     kept.seq = self.line;
                     kept.replayed = true;
-                    append_record(&self.project, &kept)?;
+                    append_record(&self.project, &kept).map_err(|e| (Source::Record, e))?;
                 }
-                Ok(record)
+                there(record, Source::Record)
             }
             Mode::Live => {
                 // The file as it is now (PR 4.7): a limit raised or a row changed while a
                 // dialogue is open holds from this request on.
-                let config = Config::load(&self.project)?.ok_or_else(|| {
-                    LlmError::unavailable(format!("{} is not there", crate::config::LLM_FILE))
-                })?;
+                let config = match &self.lent {
+                    Some(lent) => lent.config(),
+                    None => Config::load(&self.project)
+                        .and_then(|c| {
+                            c.ok_or_else(|| {
+                                LlmError::unavailable(format!(
+                                    "{} is not there",
+                                    crate::config::LLM_FILE
+                                ))
+                            })
+                        })
+                        .map_err(nobody)?,
+                };
                 self.config = Some(config.clone());
-                let to = config.for_task(req.task)?;
+                let to = config.for_task(req.task).map_err(nobody)?;
                 let (name, profile) = (to.name, to.profile);
-                if let Some(i) = req
-                    .messages
-                    .iter()
-                    .flat_map(|m| &m.images)
-                    .find(|i| i.bytes.is_empty())
-                {
-                    return Err(LlmError::unavailable(format!(
-                        "the picture {} has no bytes",
-                        i.id
-                    )));
-                }
                 let model = profile.model.clone();
                 // The same model asked another way is another reader (PR 4.7): two profiles
                 // of one model, with its thinking and without, do not answer for each other.
@@ -1005,10 +1265,10 @@ impl LlmClient {
                 let same = |r: &Record| r.model == model && r.profile == name;
                 // An answer asked ahead, outside the lock of the project.
                 if let Some(i) = self.prefetched.iter().position(|r| r.key == key && same(r)) {
-                    *from = Source::Ahead;
                     let record = self.prefetched.remove(i);
                     self.count(&key, &reader);
-                    return self.append(record);
+                    let record = self.append(record).map_err(|e| (Source::Ahead, e))?;
+                    return there(record, Source::Ahead);
                 }
                 // The cache: a request at temperature 0 wants one reading of the same
                 // words, so an answer of the same model that finished and passes its checks
@@ -1017,9 +1277,8 @@ impl LlmClient {
                 if req.temperature == 0.0 {
                     let usable = |r: &Record| same(r) && r.stop.is_none() && take(r);
                     if let Some(hit) = self.serve(&key, &reader, false, &usable) {
-                        *from = Source::Record;
                         self.count(&key, &reader);
-                        return Ok(hit);
+                        return there(hit, Source::Record);
                     }
                 }
                 // The limit of the project (PR 4.7): what is on record is served above, but
@@ -1027,144 +1286,66 @@ impl LlmClient {
                 if let Some(limit) = config.budget.tokens_per_project {
                     let spent = self.spent();
                     if spent >= limit {
-                        return Err(LlmError::BudgetExhausted { spent, limit });
+                        return Err(nobody(LlmError::BudgetExhausted { spent, limit }));
                     }
                 }
-                let secret = profile.key(&self.project)?;
-                check_address(&profile.url, profile.private_http).map_err(LlmError::unavailable)?;
+                let secret = profile.key(&self.project).map_err(nobody)?;
+                check_address(&profile.url, profile.private_http)
+                    .map_err(|why| nobody(LlmError::unavailable(why)))?;
                 // The settings are right; the exchange asked ahead got no answer, and it is
                 // not asked again under the lock.
                 if let Some(why) = &self.offline {
-                    *from = Source::Ahead;
-                    return Err(LlmError::no_answer(why.clone()));
+                    return Err((Source::Ahead, LlmError::no_answer(why.clone())));
                 }
-                *from = Source::Profile;
-                let (url, headers, body) = wire(&to, secret.as_deref(), req);
-                if let Some(w) = &self.watch {
-                    w.asking(&Asking {
-                        key: key.clone(),
-                        task: req.task,
-                        profile: name.to_string(),
-                        model: model.clone(),
-                    });
+                let mut drawn = req.clone();
+                let images = drawn.messages.iter_mut().flat_map(|m| &mut m.images);
+                for i in images.filter(|i| i.bytes.is_empty()) {
+                    i.bytes =
+                        (w.draw)(&i.id).map_err(|reason| nobody(LlmError::NoPicture { reason }))?;
                 }
-                let reply = self.exchange(profile, &url, &headers, &body, secret.as_deref())?;
-                let (text, usage, stop) = read_answer(profile.format, &reply.body)
-                    .map_err(|e| LlmError::unavailable(scrub(&e, secret.as_deref())))?;
-                let record = Record {
-                    key: key.clone(),
-                    task: req.task.to_string(),
-                    prompt_id: req.prompt_id.clone(),
-                    prompt_version: req.prompt_version,
-                    profile: name.to_string(),
-                    model: model.clone(),
-                    request: req.to_record(),
-                    response: RecordResponse {
-                        json: structured.then(|| parse_tolerant(&text).ok()).flatten(),
-                        text,
-                    },
-                    usage,
-                    attempt,
-                    ts: (self.clock)(),
-                    stop,
-                    seq: None,
-                    replayed: false,
-                };
-                self.count(&key, &reader);
-                let record = self.append(record)?;
-                self.fresh.push(record.clone());
-                Ok(record)
+                let (url, headers, body) = wire(&to, secret.as_deref(), &drawn);
+                Ok(Look::Ask(Box::new(Errand {
+                    key,
+                    name: name.to_string(),
+                    profile: profile.clone(),
+                    url,
+                    headers,
+                    body,
+                    secret,
+                })))
             }
         }
     }
 
-    /// One exchange with the profile: 200, or the fault after the attempts the profile
-    /// allows (PR 3.11), which is no answer (`NoAnswer`, PR 3.12). A status the profile may answer otherwise next time (429, 408,
-    /// 409, 5xx, or as `x-should-retry` says) and a broken connection go again after a
-    /// pause: what `retry-after` asks (up to [`RETRY_AFTER_MAX`]), else 1, 2, 4, 8 s. A
-    /// timeout does not go again: the profile had its time.
-    fn exchange(
-        &self,
-        profile: &Profile,
-        url: &str,
-        headers: &[(String, String)],
-        body: &str,
-        secret: Option<&str>,
-    ) -> Result<Reply, LlmError> {
-        let attempts = profile.retries() + 1;
-        let tries = |n: u32| {
-            if n > 1 {
-                format!(" (attempt {n} of {attempts})")
-            } else {
-                String::new()
-            }
+    /// The record of the answer `reply` to `w`, kept where the answers of this client are.
+    fn take(&mut self, w: &Wanted, errand: &Errand, reply: &Reply) -> Result<Record, LlmError> {
+        let (req, profile) = (w.req, &errand.profile);
+        let (text, usage, stop) = read_answer(profile.format, &reply.body)
+            .map_err(|e| LlmError::unavailable(scrub(&e, errand.secret.as_deref())))?;
+        let record = Record {
+            key: errand.key.clone(),
+            task: req.task.to_string(),
+            prompt_id: req.prompt_id.clone(),
+            prompt_version: req.prompt_version,
+            profile: errand.name.clone(),
+            model: profile.model.clone(),
+            request: req.to_record(),
+            response: RecordResponse {
+                json: w.structured.then(|| parse_tolerant(&text).ok()).flatten(),
+                text,
+            },
+            usage,
+            attempt: w.attempt,
+            ts: (self.clock)(),
+            stop,
+            seq: None,
+            replayed: false,
         };
-        let mut n = 0;
-        loop {
-            n += 1;
-            let last = n >= attempts;
-            let started = std::time::Instant::now();
-            match self.transport.post(url, headers, body, profile.timeout_s()) {
-                Ok(r) if r.status == 200 => return Ok(r),
-                Ok(r) => {
-                    let why = scrub(
-                        &format!(
-                            "the profile answered {}{}: {}",
-                            r.status,
-                            tries(n),
-                            snippet(&r.body)
-                        ),
-                        secret,
-                    );
-                    if last || !retryable(&r) {
-                        return Err(LlmError::no_answer(why));
-                    }
-                    let wait = match retry_after(&r) {
-                        Some(w) if w > RETRY_AFTER_MAX => {
-                            return Err(LlmError::no_answer(format!(
-                                "{why}; it asks to wait {} s",
-                                w.as_secs()
-                            )))
-                        }
-                        Some(w) => w,
-                        None => backoff(n),
-                    };
-                    (self.pause)(wait);
-                }
-                Err(f) if f.timeout => {
-                    // The words of the transport ("timeout: global") do not say which
-                    // time ran out. A timeout well before the profile's is another one
-                    // (of the network): it says so, with how long it waited (PR 3.12).
-                    let waited = started.elapsed().as_secs();
-                    let why = if waited + 1 >= profile.timeout_s() {
-                        format!(
-                            "no answer in {} s (timeout_s of the profile){}",
-                            profile.timeout_s(),
-                            tries(n)
-                        )
-                    } else {
-                        scrub(
-                            &format!(
-                                "no answer: the exchange stopped after {waited} s, before the \
-                                 timeout_s of the profile ({} s): {}{}",
-                                profile.timeout_s(),
-                                f.message,
-                                tries(n)
-                            ),
-                            secret,
-                        )
-                    };
-                    return Err(LlmError::no_answer(why));
-                }
-                Err(f) => {
-                    let why = scrub(&format!("{}{}", f.message, tries(n)), secret);
-                    if last {
-                        return Err(LlmError::no_answer(why));
-                    }
-                    (self.pause)(backoff(n));
-                }
-            }
-        }
+        let reader = format!("{}/{}", errand.name, profile.model);
+        self.count(&errand.key, &reader);
+        let record = self.append(record)?;
+        self.fresh.push(record.clone());
+        Ok(record)
     }
 
     /// Whether answers read from `file` go into the project's `llm.jsonl`: the client
@@ -1202,10 +1383,38 @@ impl LlmClient {
             .map_or(req.max_tokens, |to| to.tokens(req.max_tokens))
     }
 
+    /// The token limit of an answer of the class `task` to a request that asks for `asked`: a
+    /// caller with much to ask cuts its requests by it.
+    pub fn room(&self, task: TaskClass, asked: u32) -> u32 {
+        let to = self.config.as_ref().and_then(|c| c.for_task(task).ok());
+        to.map_or(asked, |to| to.tokens(asked))
+    }
+
+    /// Whether a request of the class `vision` has somebody to read its pictures: in a replay
+    /// the records do.
+    pub fn sees(&self) -> bool {
+        let to = |c: &Config| c.for_task(TaskClass::Vision).is_ok();
+        self.config.as_ref().is_none_or(to)
+    }
+
+    /// How many requests go to the model at a time when there are several: as many as its
+    /// lender says; to a profile of the project one after another, as a server of the user may
+    /// have the memory for one.
+    pub fn at_once(&self) -> usize {
+        self.lent.as_ref().map_or(1, |l| l.at_once.max(1))
+    }
+
     /// A plain answer (a reply in the dialogue, a draft of the report). An answer that
     /// stopped short is [`LlmError::Truncated`] or [`LlmError::Refused`].
     pub fn complete(&mut self, req: &Request) -> Result<Record, LlmError> {
-        let r = self.answer(req, 1, false, &|_| true)?;
+        let wanted = Wanted {
+            req,
+            attempt: 1,
+            structured: false,
+            take: &|_| true,
+            draw: &no_bytes,
+        };
+        let r = one(self.answers(&[wanted], &Going::ALONE))?;
         stopped(&r, self.limit(req))?;
         Ok(r)
     }
@@ -1218,70 +1427,164 @@ impl LlmClient {
     /// [`LlmError::Refused`].
     pub fn structured<T>(
         &mut self,
-        mut req: Request,
+        req: Request,
         check: &dyn Fn(&Value) -> Vec<Problem>,
     ) -> Result<Structured<T>, LlmError>
     where
         T: DeserializeOwned + schemars::JsonSchema,
     {
-        let schema = req.schema.clone().unwrap_or_else(schema_of::<T>);
-        req.schema = Some(schema.clone());
-        let usable = |r: &Record| judge::<T>(&schema, &r.response.text, check).is_ok();
-        let first = self.answer(&req, 1, true, &usable)?;
-        stopped(&first, self.limit(&req))?;
-        let problems = match judge::<T>(&schema, &first.response.text, check) {
-            Ok((value, json)) => {
-                return Ok(Structured {
-                    value,
-                    json,
-                    attempt: 1,
-                })
-            }
-            Err(p) => p,
+        let ask = Ask {
+            req,
+            draw: &no_bytes,
+            mend: &|_| {},
+            check,
         };
-        let note = Prompt::parse(REPAIR)?;
-        let list: Vec<String> = problems
+        one(self.structured_all(&[ask], &Going::ALONE))
+    }
+
+    /// The answers to `asks`, each as [`LlmClient::structured`] gives it, in their order
+    /// (PR 6.9). What went wrong with one is its own: the others have their answers. Those that
+    /// were not even sent, because the model was out of reach by then or `going` said to stop,
+    /// are [`LlmError::Unsent`].
+    pub fn structured_all<T>(
+        &mut self,
+        asks: &[Ask],
+        going: &Going,
+    ) -> Vec<Result<Structured<T>, LlmError>>
+    where
+        T: DeserializeOwned + schemars::JsonSchema,
+    {
+        let schemas: Vec<Value> = asks
             .iter()
-            .take(NOTE_PROBLEMS)
-            .map(|p| {
-                let at = if p.pointer.is_empty() {
-                    "/"
-                } else {
-                    p.pointer.as_str()
-                };
-                format!("- {at}: {}", p.message)
+            .map(|a| a.req.schema.clone().unwrap_or_else(schema_of::<T>))
+            .collect();
+        let judged = |i: usize, r: &Record| {
+            judge::<T>(&schemas[i], &r.response.text, asks[i].mend, asks[i].check)
+        };
+        let usable: Vec<_> = (0..asks.len())
+            .map(|i| move |r: &Record| judged(i, r).is_ok())
+            .collect();
+        let first: Vec<Request> = asks
+            .iter()
+            .zip(&schemas)
+            .map(|(a, schema)| Request {
+                schema: Some(schema.clone()),
+                ..a.req.clone()
             })
             .collect();
-        let mut again = req.clone();
-        again
-            .messages
-            .push(Message::assistant(first.response.text.clone()));
-        again.messages.push(Message::user(
-            note.render(&[("problems", &list.join("\n"))]),
-        ));
-        let second = self.answer(&again, 2, true, &usable)?;
-        stopped(&second, self.limit(&again))?;
-        match judge::<T>(&schema, &second.response.text, check) {
-            Ok((value, json)) => Ok(Structured {
-                value,
-                json,
-                attempt: 2,
-            }),
-            Err(problems) => Err(LlmError::InvalidOutput {
-                problems,
-                attempts: 2,
-            }),
+        let wanted: Vec<Wanted> = first
+            .iter()
+            .zip(&usable)
+            .zip(asks)
+            .map(|((req, take), ask)| Wanted {
+                req,
+                attempt: 1,
+                structured: true,
+                take,
+                draw: ask.draw,
+            })
+            .collect();
+        let answers = self.answers(&wanted, going);
+        drop(wanted);
+        // What is wrong with an answer goes back to the model with it, once.
+        let mut again: Vec<(usize, Request)> = Vec::new();
+        let mut out: Vec<Result<Structured<T>, LlmError>> = Vec::new();
+        for (i, answer) in answers.into_iter().enumerate() {
+            let limit = self.limit(&first[i]);
+            out.push(answer.and_then(|r| {
+                stopped(&r, limit)?;
+                let problems = match judged(i, &r) {
+                    Ok((value, json)) => {
+                        return Ok(Structured {
+                            value,
+                            json,
+                            attempt: 1,
+                        })
+                    }
+                    Err(p) => p,
+                };
+                again.push((i, repair(&first[i], &r, &problems)?));
+                Err(LlmError::InvalidOutput {
+                    problems,
+                    attempts: 1,
+                })
+            }));
         }
+        let wanted: Vec<Wanted> = again
+            .iter()
+            .map(|(i, req)| Wanted {
+                req,
+                attempt: 2,
+                structured: true,
+                take: &usable[*i],
+                draw: asks[*i].draw,
+            })
+            .collect();
+        let repairs = Going {
+            done: &|| {},
+            ..*going
+        };
+        let answers = self.answers(&wanted, &repairs);
+        for ((i, req), answer) in again.iter().zip(answers) {
+            let limit = self.limit(req);
+            out[*i] = answer.and_then(|r| {
+                stopped(&r, limit)?;
+                match judged(*i, &r) {
+                    Ok((value, json)) => Ok(Structured {
+                        value,
+                        json,
+                        attempt: 2,
+                    }),
+                    Err(problems) => Err(LlmError::InvalidOutput {
+                        problems,
+                        attempts: 2,
+                    }),
+                }
+            });
+        }
+        out
     }
+}
+
+/// The answer to the one request that was made.
+fn one<T>(mut answers: Vec<Result<T, LlmError>>) -> Result<T, LlmError> {
+    answers.pop().expect("as many answers as requests")
+}
+
+/// The request `req` once more, with its answer `r` and what is wrong with it.
+fn repair(req: &Request, r: &Record, problems: &[Problem]) -> Result<Request, LlmError> {
+    let note = Prompt::parse(REPAIR)?;
+    let list: Vec<String> = problems
+        .iter()
+        .take(NOTE_PROBLEMS)
+        .map(|p| {
+            let at = if p.pointer.is_empty() {
+                "/"
+            } else {
+                p.pointer.as_str()
+            };
+            format!("- {at}: {}", p.message)
+        })
+        .collect();
+    let mut again = req.clone();
+    again
+        .messages
+        .push(Message::assistant(r.response.text.clone()));
+    again.messages.push(Message::user(
+        note.render(&[("problems", &list.join("\n"))]),
+    ));
+    Ok(again)
 }
 
 /// The answer in `text` as a `T`, or every fault found.
 fn judge<T: DeserializeOwned>(
     schema: &Value,
     text: &str,
+    mend: &dyn Fn(&mut Value),
     check: &dyn Fn(&Value) -> Vec<Problem>,
 ) -> Result<(T, Value), Vec<Problem>> {
-    let v = parse_tolerant(text).map_err(|p| vec![p])?;
+    let mut v = parse_tolerant(text).map_err(|p| vec![p])?;
+    mend(&mut v);
     let mut problems = schema_problems(schema, &v);
     problems.extend(check(&v));
     if !problems.is_empty() {

@@ -86,7 +86,8 @@ pub fn opens(method: &str, names: &[&str]) -> bool {
     match (method, names) {
         // The key itself is for a program only.
         ("GET", ["view", "key"]) => false,
-        ("GET", ["view" | "files" | "jobs", ..]) => true,
+        // How a call goes, but not what it asks the model of its client.
+        ("GET", ["view" | "files", ..] | ["jobs"] | ["jobs", _]) => true,
         // A file of the user for the conversation, and a call he does not want to wait for.
         ("POST", ["blobs"]) | ("DELETE", ["jobs", _]) => true,
         // The link to SikkatuCAD, which only the user can make.
@@ -222,7 +223,10 @@ fn at_work(calls: &Calls, name: &str) -> Vec<Value> {
     let ours = |j: &&Value| j["state"] == "running" && j["project"] == name;
     let of = |j: &Value| {
         let stopping = j["stopping"] == true;
-        json!({"job": j["job"], "op": j["op"], "since": j["asked_at"], "stopping": stopping})
+        let mut one = json!({"job": j["job"], "op": j["op"], "since": j["asked_at"]});
+        one["stopping"] = stopping.into();
+        one["progress"] = j["progress"].clone();
+        one
     };
     all["jobs"]
         .as_array()

@@ -134,7 +134,7 @@
     },
     "geology-missing": {
       "message": "There are no borehole data: the foundation cannot be designed.",
-      "hint": "Attach the site investigation report and carry it into geology.json."
+      "hint": "Attach the site investigation report in PDF: Sikkatu reads it and asks about what does not agree in it."
     },
     "brief-missing-blocking": {
       "message": "A required field of the brief is empty: {detail}.",
@@ -615,7 +615,7 @@
       "message": "The model has changed since the caller last read it: read it again (project.status, model.summary) and decide whether this call is still needed."
     },
     "llm-off": {
-      "message": "The language model is off (--llm off), and operation {op} needs it."
+      "message": "Operation {op} needs a language model, and there is none: inputs/local/llm.json of the project does not name one, or it is off (--llm off)."
     },
     "llm-replay-miss": {
       "message": "The record of the model's answers has no answer to this request."
@@ -790,7 +790,9 @@
     "geology-file-invalid": "the borehole file is not in the format sikkatu-geology/3 (or /2): {detail}",
     "pdf-invalid": "the file does not read as a PDF: {detail}",
     "pdf-too-long": "the report has {pages} pages, and no more than {max} are read; split it into parts",
+    "pdf-pictures": "every page of the report is a picture without text, and the connected model does not see pictures; connect a model that reads pictures, or attach a report with text in it",
     "geology-invalid": "the borehole file has errors (error.issues); nothing was written",
+    "geology-fix": "the borehole file has no place {detail}: the places are named by the discrepancies of geology.read (field at)",
     "geology-no-position": "borehole {detail} has no place in the project: no x_mm and y_mm, no UTM point of the plot and no argument place",
     "geology-place-unknown": "the file has no borehole {detail} named in the argument place",
     "geology-borehole-far": "boreholes and their distance in km from the origin of the plot: {detail} is farther than 2 km; check its coordinates (often a wrong digit of the latitude or longitude)",
@@ -856,6 +858,7 @@
     "request-key-invalid": "Idempotency-Key is 1 to {n} printable ASCII characters",
     "request-key-reused": "this Idempotency-Key already came with another request: a new call needs a new key",
     "job-unknown": "there is no job {job}: its answer is not kept any more, or it was broken off together with the server; what was done is in the journal (ops.log)",
+    "job-answer": "the answer to a question of a call is an object with one field: text (what the model said) or error (why there is no answer)",
     "jobs-full": "{n} calls are already waiting or running: wait until some of them end",
     "blob-empty": "the file is empty",
     "blob-form": "a form (multipart/form-data) must hold exactly one file",
@@ -925,8 +928,8 @@
     "design.run": "Chooses the bars of the columns, the beams, the slabs, the stairs and the pile caps for the forces of the analysis, for the whole house at once: so that they hold all the loads, so that there is little steel and few different bars, and so that no single mistake on the site brings a part of the house down. The model is not changed, the result lies in runs/design-<hash>/. The answer is steel: the grade, the diameters (diameters_mm) and the stirrups (ties); summary: how much steel (kg, columns_kg, beams_kg, slabs_kg of the slabs, the stairs and the floor on the ground, caps_kg of the pile caps) and how many hours one man ties it (hours), the kinds of columns (columns: how many, each with n bars of d_mm), the nets of the slabs (nets: bars of d_mm every step_mm both ways, at the bottom and at the top; more, in how many places one more goes between every two; raft, the nets of the raft), the pile caps (caps: how many, on how many piles each, n bars along the longer side and across it, rings round them), how far from its place any pile may stand with nothing to change (piles_off_mm), the part whose strength is used the most (most_used: used is the share), the worst mistake (forgives: mistake and carries, how many times all the loads the part still carries after it; bar, bottom, top: a bar forgotten in a column, at the bottom or at the top of a beam, and in a slab every second one; trodden: the top bars trodden down; ties: half of the stirrups; concrete: concrete weaker by 30 %; pile: a pile driven 100 mm off its place) and watch, the parts where such a mistake cannot be borne; issues is what a separate check found. Piles come with bars of their own: it is their concrete in the ground that is checked. Call it after solve.run and again after every edit; give numbers by pointers ({{ref:design/summary/kg}}, {{ref:design/col-1/bars/d_mm}}).",
     "runs.list": "The runs of the project, the newest first: variants of the plan (plan), analyses of the house (solve) and choices of its bars (design); fresh says whether a run was made for the house as it stands.",
     "runs.get": "A part of the run run: of an analysis part is summary (the default), piles, columns, beams, slabs or second (both calculations side by side), of a plan candidates, of a choice of bars design (with ids the bars of those columns, beams, slabs, stairs and pile caps, and how the concrete of those piles holds); ids leaves only the elements named; without run it is the latest analysis. One number of an element is the pointer {{ref:results/pil-3/kn}}.",
-    "geology.read": "Reads the PDF of a site investigation report from inputs/ (file or blob) with the language model twice: the pages in another order and the request worded otherwise, a scan as a picture (class vision). Writes the draft of the transfer into inputs/geology.draft.json (format sikkatu-geology/3) and answers with it and the list of discrepancies: readings that differ, errors in the arithmetic and the text of the report, values taken by a rule. The model of the project does not change; geology.import takes the draft after the user's answers.",
-    "geology.import": "Carries a borehole file (format sikkatu-geology/3 or /2: logs, laboratory, layers and engineering soil units, static sounding, pile tables and parameters, allowable pressure, the recommendations of the report) into the block geology; the place of the boreholes is x_mm and y_mm, UTM from the point of the plot, or around a borehole of place. Errors (geology-*) write nothing; an accepted draft inputs/geology.draft.json is deleted (its bytes stay as the blob of the journal line).",
+    "geology.read": "Reads the PDF of a site investigation report (file of inputs/, or blob) with the language model twice: the pages in another order and the request worded otherwise, a scan as a picture (class vision). A long report takes minutes. Writes the draft of the transfer into inputs/geology.draft.json (format sikkatu-geology/3) and answers with what is in it (summary; a short draft whole, in draft) and with the list of discrepancies the user is to be asked about: readings that differ, errors in the arithmetic and the text of the report, values taken by a rule; at is the place of the value in the draft, given the choices in its units. The model of the project does not change; geology.import takes the draft after the user's answers.",
+    "geology.import": "Carries a borehole file (format sikkatu-geology/3 or /2: logs, laboratory, layers and engineering soil units, static sounding, pile tables and parameters, allowable pressure, the recommendations of the report) into the block geology; the place of the boreholes is x_mm and y_mm, UTM from the point of the plot, or around a borehole of place. Take the draft of geology.read by file, with the user's answers to the discrepancies in fix: do not write the draft out again. Errors (geology-*) write nothing; an accepted draft inputs/geology.draft.json is deleted (its bytes stay as the blob of the journal line).",
     "verify.all": "All the checks or one area (scope): which passed, which were skipped and why, the findings, what was not checked; exit 1 if there is an error.",
     "export.all": "The release into out/: the IFC of the model (only=ifc); once the loads are built, model.loads.json: the loads and their way down to the piles; once the house is analysed, model.results.json: the sags, the forces and what the piles carry. SikkatuCAD draws them. left_out in the answer says which file did not come out and why: an analysis out of date needs solve.run first. Does not start while the model has errors; the file is read back and checked against the model, the core of SikkatuCAD (cadtool or cad-lib, inputs/local/tools.json) builds every element; the answer is manifest.json.",
     "out.publish": "Sends the house to SikkatuCAD, the app of this device in which it is seen from all sides: the files of the release while they are of this house, else a draft; and the sheet of the variants. show is what to show at once: house, loads (what lies where), way (the way of the weight to the piles), columns and piles (how much they carry), used (how much of the strength is taken), sag, moments and slabs (the moments of beams and of slabs), variants (the sheet). ids: what to point at (ids of the model); storey: the storey for loads, moments and slabs. answers: what was done about the notes of the user from edits.fetch; it stands under the note, and the note is closed. shown: false means that SikkatuCAD is not on the screen and the house waits in its Inbox. After export.all call it yourself. skipped: no-cad-api means that SikkatuCAD is not linked, which is no error.",
@@ -1124,6 +1127,10 @@
   },
   "geology_read": {
     "layer": "layer {id}",
+    "page-unread": "P. {pages}: these could not be read whole, and the draft may lack what is on them. If a log or a table is there, ask for the report to be read once more: what is already read will not be read again.",
+    "page-once": "P. {pages}: read once instead of twice — check their numbers against the report yourself.",
+    "page-picture": "P. {pages}: these are pictures without text, and the connected model does not see pictures — nothing was taken from them. If a log or a table is there, connect a model that reads pictures, or attach a report with text in it.",
+    "rows-left": "P. {page}: rows of a table not taken: {n}; the first of them is “{quote}”. See whether there is anything in them the foundation needs.",
     "quote-not-found": "P. {page}, {what}: the quote “{quote}” is not on this page — the value was not taken. If it is on the page, write it into the draft yourself.",
     "number-unreadable": "P. {page}, {what}: “{a}” does not read as a number — the value was not taken.",
     "unit-unknown": "P. {page}, {what}: the unit “{a}” is unknown (data/geology_units.json does not have it) — the value was not taken.",
@@ -1138,6 +1145,7 @@
     "sample-outside": "P. {page}, {what}: a sample from a depth of {a} m is below the bottom of the borehole ({b} m).",
     "thickness": "P. {page}, {what}: a thickness of {a} is printed, and the bottom less the top is {b}.",
     "arithmetic": "P. {page}, {what}: {a} is printed, and the formula of the report {formula} gives {b}.",
+    "arithmetic-more": "On this page the same formula does not come out in more rows: {n}.",
     "boreholes-count": "P. {page}: boreholes in the text of the report: {a}, logs: {b}.",
     "site-names": "P. {page_a} and {page}: the site on the title page or in the introduction is “{a}”, and in its certification “{b}”; the report may have been made from someone else's.",
     "borehole-unknown": "P. {page}: borehole {a} is named, and the report has no log of it; it looks like a transfer from someone else's report.",
@@ -1420,6 +1428,11 @@
         "head": "There are errors: {n}",
         "button": "Correct them"
       },
+      "report": {
+        "head": "The soil report is read",
+        "text": "There are questions to it: answer them in the conversation, and the soil goes into the project.",
+        "button": "Answer"
+      },
       "ways": {
         "head": "Such a house does not fit. These changes have been checked, with each it does:"
       },
@@ -1435,6 +1448,7 @@
         "structure": "Gather the loads and analyse the house.",
         "analysis": "Make the files of the project.",
         "errors": "Correct the errors of the checks and tell me what changed.",
+        "report": "The soil report is read. Ask me about its discrepancies and put the soil into the project.",
         "finding": "Look into the finding {code}: {text}",
         "note": "See to my note on the model{ids}: \"{text}\" (note {note}).",
         "road": "The road runs along this side of the plot: {side} (edge {edge}).",
@@ -1494,6 +1508,7 @@
         "other": "A file of the project"
       },
       "running": "{what}: {time} so far",
+      "far": "{what}: {over} of {all}, {time}",
       "stop": "Stop",
       "stopping": "Stopping…",
       "sent": "Sent to the chat",
@@ -1523,15 +1538,17 @@
       "SIKKATU_LLM": "The language model of the server: live, off, or empty for what the project is set to"
     },
     "advice": "How to work with Sikkatu.\n1. project is the name of a project from sikkatu:project_list, a new house is sikkatu:project_new; reason is why, in the words of the user, up to 300 characters; dry_run: true only shows what would come out. Begin with sikkatu:project_status: it has the stage, the questions for the user and the operations that are open now.\n2. The rules are in the skills: first sikkatu:skill with name = call-protocol, then the skill of the stage. There and in the descriptions an operation is named with a dot: struct.derive is sikkatu:struct_derive.\n3. Pass what the user says of the house to sikkatu:brief_parse word for word (text) together with your reading of it (facts): it is you who reads.\n4. Take numbers and conclusions only from the answers; compute and promise nothing yourself. ok: false is a refusal: what is in the way and what to do is in error.\n5. The package waits for a long operation itself. When job comes instead of the answer, ask sikkatu:job, and do not call the same operation a second time.\n6. Send a file of the user (a DXF sketch, a plot from a map in KML, the PDF of a soil report) with sikkatu:upload and give the blob you get to the operation. sikkatu:save hands out the finished files.",
-    "advice_show": "7. To show the house in the conversation, put a line of its own into your answer: <sikkatu project=\"NAME\"></sikkatu> — the plan with its rooms appears there. Put it when the house has changed or a plan is to be chosen, and do not retell the plan in words.\nThe house in three dimensions: <sikkatu project=\"NAME\" look=\"way\"></sikkatu>, where house is from outside, way is where the weight goes, piles, used is how much of the strength is taken, sag.\n8. The screen of Sikkatu may be open beside the conversation: what the user presses there comes as his message. “Storey 1, “Kitchen” (spc-4): make it bigger” is a request about the room spc-4.\n9. SikkatuCAD is the app of this device in which the house is seen from all sides and the user writes notes, edits the model, draws a sketch. Asked to show the house there: sikkatu:out_publish with show. The notes and edits from there: sikkatu:edits_fetch; when a note is done with, close it by answers in sikkatu:out_publish; do the edits by the calls of repeat as they are, and say of an edit without op that no operation does it.",
+    "advice_show": "7. To show the house in the conversation, put a line of its own into your answer: <sikkatu project=\"NAME\"></sikkatu> — the plan with its rooms appears there. Put it when the house has changed or a plan is to be chosen, and do not retell the plan in words.\nThe house in three dimensions: <sikkatu project=\"NAME\" look=\"way\"></sikkatu>, where house is from outside, way is where the weight goes, piles, used is how much of the strength is taken, sag.\n8. The screen of Sikkatu may be open beside the conversation: what the user presses there comes as his message. “Storey 1, “Kitchen” (spc-4): make it bigger” is a request about the room spc-4.\n9. SikkatuCAD is the app of this device in which the house is seen from all sides and the user writes notes, edits the model, draws a sketch. Asked to show the house there: sikkatu:out_publish with show. The notes and edits from there: sikkatu:edits_fetch; when a note is done with, close it by answers in sikkatu:out_publish; do the edits by the calls of repeat as they are, and say of an edit without op that no operation does it.\n10. A soil report in PDF is read by sikkatu:geology_read, and with this very model of yours: do not open it yourself and copy no values out of it. The reading takes some minutes, and the tool waits for it. What to ask the user then is told by the skill geology-from-report.",
     "job": "How the operation ended that answered with a job. It waits for the end itself; done: the answer of the operation is in reply.",
     "upload": "Sends a file of the user (a DXF sketch, a plot from a map in KML, KMZ or GeoJSON, the PDF of a soil report, a JSON of boreholes) to Sikkatu. The answer has a blob: give it to the operation together with the name of the file, sikkatu:sketch_read, sikkatu:site_import or sikkatu:geology_read for one. The file waits for a day.",
-    "upload_path": "the path of the file on the device, /sdcard/Download/plan.dxf for one",
+    "upload_path": "the path of the file on the device, /sdcard/Download/plan.dxf for one; of a file attached to the conversation, the id of its <attachment>, or its name when that is not to be seen",
     "save": "Puts the finished files of a project (the IFC model, the drawings, the analysis) into the folder Download/Sikkatu of the device and says where. sikkatu:export_all makes the files.",
     "save_path": "one file of sikkatu:out_list, model.ifc for one; without it, all of them",
     "say": {
       "show": "To show it to the user, put a line of its own into your answer: {tag}",
       "running": "The operation is still at work. Ask sikkatu:job with job = {job}; do not call the same operation a second time.",
+      "reading": "The report is being read: {over} of {all} requests are done. The model of this conversation reads it, and only while a tool waits for it, so call sikkatu:job with job = {job} at once, without asking anything first.",
+      "took": "There is no file at that path; {path} was sent. If the user meant another one, ask where it is.",
       "lost": "The answer to the call did not arrive, and the server has been started anew since: whether it was done is not known. Read sikkatu:ops_log of the project: when the line of this call is not there, call again.",
       "address": "SIKKATU_URL has to be an address of this device: http://127.0.0.1:PORT. Now it is {url}",
       "no_linux": "The Linux of Operit did not answer: {why}. Open the terminal in Operit, wait until it is installed, and try again",

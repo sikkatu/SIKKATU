@@ -238,8 +238,22 @@ fn quoted_field(message: &str) -> Option<&str> {
     Some(&message[start..start + len])
 }
 
+/// `args` with the bare name of a file that came as a blob written as the path it would have in
+/// the project (PR 6.9): a person who attaches `report.pdf` names no folder.
+fn with_path(args: &Value) -> Option<Value> {
+    let file = args["file"].as_str().filter(|_| args["blob"].is_string())?;
+    if file.is_empty() || file.contains(['/', '\\']) {
+        return None;
+    }
+    let mut args = args.clone();
+    args["file"] = format!("inputs/{file}").into();
+    Some(args)
+}
+
 /// Parses `args` as `A`, checks it and gives it back in full form.
 pub fn parse_args<A: Args>(args: &Value) -> Result<Value, ArgsError> {
+    let named = with_path(args);
+    let args = named.as_ref().unwrap_or(args);
     let typed: A = serde_path_to_error::deserialize(args).map_err(|e| {
         let message = e.inner().to_string();
         let mut path = pointer_of(e.path());

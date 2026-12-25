@@ -4,11 +4,14 @@
 //! the addresses; from PR 3.11 the request of each profile, the repeats after 429, 5xx
 //! and a broken connection, answers cut off or declined, wrong answers left out of the
 //! cache, a torn `llm.jsonl` and answers asked ahead; from PR 4.7 a profile for each class
-//! of tasks, the limit of tokens of a project and what a client tells of its requests.
+//! of tasks, the limit of tokens of a project and what a client tells of its requests; from
+//! PR 6.9 the model of the caller and several requests at a time.
 
 mod common;
 
+use std::cell::Cell;
 use std::path::Path;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -20,9 +23,10 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use sikkatu_llm::{
-    keep_records, quote_problems, schema_of, spent, spent_total, Asked, Asking, Config, LlmClient,
-    LlmError, Message, Mode, Problem, Record, Request, Source as From, Spent, TaskClass, Watch,
-    LLM_AHEAD, LLM_JSONL, LLM_TORN,
+    broke_off, keep_records, quote_problems, schema_of, spent, spent_total, Ask, Asked, Asking,
+    Config, Failure, Going, Image, Lent, LlmClient, LlmError, Message, Mode, Problem, Record,
+    Reply as Answered, Request, Source as From, Spent, TaskClass, Transport, Watch, LLM_AHEAD,
+    LLM_JSONL, LLM_TORN,
 };
 
 #[derive(Debug, PartialEq, Deserialize, JsonSchema)]
@@ -1494,4 +1498,254 @@ fn a_line_torn_inside_a_letter_is_mended() {
     std::fs::write(&file, damaged).unwrap();
     let e = LlmClient::new(Mode::Live, &root).unwrap_err();
     assert!(e.to_string().contains(LLM_JSONL), "{e}");
+}
+
+// ---------------------------------------------------------------- the model of the caller (PR 6.9)
+
+/// What the model answers to the last words of a request, or why it does not.
+type Answers = dyn Fn(&str) -> Result<String, String> + Send + Sync;
+
+/// Who lends a model; it counts how many requests are with it at a time.
+struct Lender {
+    answers: Box<Answers>,
+    asked: Mutex<Vec<String>>,
+    now: AtomicUsize,
+    most: AtomicUsize,
+}
+
+impl Lender {
+    fn new(
+        answers: impl Fn(&str) -> Result<String, String> + Send + Sync + 'static,
+    ) -> Arc<Lender> {
+        Arc::new(Lender {
+            answers: Box::new(answers),
+            asked: Mutex::default(),
+            now: AtomicUsize::new(0),
+            most: AtomicUsize::new(0),
+        })
+    }
+
+    fn lends(self: &Arc<Self>, model: &str) -> Lent {
+        Lent {
+            model: model.into(),
+            images: false,
+            max_tokens: Some(4096),
+            at_once: 3,
+            by: Arc::clone(self) as Arc<dyn Transport>,
+        }
+    }
+
+    fn asked(&self) -> usize {
+        self.asked.lock().unwrap().len()
+    }
+}
+
+impl Transport for Lender {
+    fn post(
+        &self,
+        _: &str,
+        headers: &[(String, String)],
+        body: &str,
+        _: u64,
+    ) -> Result<Answered, Failure> {
+        assert!(headers.iter().all(|(name, _)| name == "content-type"));
+        let v: Value = serde_json::from_str(body).unwrap();
+        assert_eq!(v["max_tokens"], 4096);
+        let words = v["messages"].as_array().unwrap().last().unwrap()["content"].clone();
+        // With a picture the words are one of its parts.
+        let words = words.as_str().map_or(words.to_string(), str::to_string);
+        let now = self.now.fetch_add(1, Ordering::SeqCst) + 1;
+        self.most.fetch_max(now, Ordering::SeqCst);
+        std::thread::sleep(Duration::from_millis(60));
+        self.now.fetch_sub(1, Ordering::SeqCst);
+        self.asked.lock().unwrap().push(words.clone());
+        let text = (self.answers)(&words).map_err(Failure::broken)?;
+        let stop = if broke_off(&text) { "length" } else { "stop" };
+        let choice = json!({"message": {"content": text}, "finish_reason": stop});
+        Ok(Answered::new(200, json!({"choices": [choice]}).to_string()))
+    }
+}
+
+fn asks<'a>(words: &[&str]) -> Vec<Ask<'a>> {
+    let one = |w: &&str| Ask {
+        req: request(1, w),
+        draw: &|id| Err(format!("{id} is torn")),
+        mend: &|v| {
+            // A list with one fact in it may as well be the fact.
+            if v["facts"].is_object() {
+                v["facts"] = json!([v["facts"].take()]);
+            }
+        },
+        check: &quotes,
+    };
+    words.iter().map(one).collect()
+}
+
+/// A project without settings of a model is answered by the one its caller lends, several
+/// requests at a time; what is wrong with one answer is its own. All of it is on record under
+/// the name of the model, and serves again.
+#[test]
+fn a_lent_model_answers_several_at_a_time() {
+    let d = tempfile::tempdir().unwrap();
+    let root = d.path();
+    let bare = r#"{"facts": {"field": "levels_count", "value": 2,
+        "source": {"kind": "user", "quote": "two-storey house"}}}"#;
+    let lender = Lender::new(move |words| match words {
+        "cut" => Ok(good()[..40].to_string()),
+        "wrong" => Ok(out_of_bounds()),
+        "lost" => Err("status 429".into()),
+        "bare" => Ok(bare.into()),
+        // The repair of "wrong", and the rest.
+        _ => Ok(good()),
+    });
+    let open = |model: &str| LlmClient::lent(lender.lends(model), root).unwrap();
+    let words = ["one", "cut", "wrong", "bare", "lost", "two", "three"];
+    let mut c = open("model-a");
+    assert_eq!((c.at_once(), c.sees()), (3, false));
+    assert_eq!(c.room(TaskClass::Extract, 16_000), 4096);
+    let done = Cell::new(0);
+    let going = Going {
+        at_once: 3,
+        stop: &|| false,
+        done: &|| done.set(done.get() + 1),
+    };
+    let out = c.structured_all::<Answer>(&asks(&words), &going);
+    assert_eq!(done.get(), words.len(), "a repair is no other request");
+    assert_eq!(lender.most.load(Ordering::SeqCst), 3);
+    let attempts: Vec<_> = out
+        .iter()
+        .map(|r| r.as_ref().ok().map(|s| s.attempt))
+        .collect();
+    let well = Some(1);
+    assert_eq!(attempts, [well, None, Some(2), well, None, well, well]);
+    assert!(matches!(
+        out[1],
+        Err(LlmError::Truncated {
+            max_tokens: 4096,
+            ..
+        })
+    ));
+    assert_eq!(out[4], Err(LlmError::no_answer("status 429")));
+    assert_eq!((lender.asked(), c.keys().len()), (8, 7));
+    let kept = records(root);
+    assert!(kept
+        .iter()
+        .all(|r| (r.profile.as_str(), r.model.as_str()) == ("lent", "model-a")));
+    assert_eq!(kept.len(), 7);
+    // The next call asks again only for what it has no whole and right answer to.
+    let mut c = open("model-a");
+    let again = c.structured_all::<Answer>(&asks(&words), &going);
+    assert_eq!(again.iter().filter(|r| r.is_ok()).count(), 5);
+    // "cut" and "lost", and "wrong" with its repair, which is on record.
+    assert_eq!(lender.asked(), 11);
+    // Another model reads for itself.
+    let mut other = open("model-b");
+    let one = other.structured::<Answer>(request(1, "one"), &quotes);
+    assert!(one.is_ok() && lender.asked() == 12);
+}
+
+/// Nobody is asked any more once the model is out of reach or the caller wants no more.
+#[test]
+fn a_model_out_of_reach_is_left_alone() {
+    let d = tempfile::tempdir().unwrap();
+    let root = d.path();
+    let words: Vec<String> = (0..9).map(|n| format!("page {n}")).collect();
+    let words: Vec<&str> = words.iter().map(String::as_str).collect();
+    let run = |lender: &Arc<Lender>, at_once: usize, stop: &dyn Fn() -> bool| {
+        let mut c = LlmClient::lent(lender.lends("m"), root)
+            .unwrap()
+            .keeping(false);
+        let done = &|| {};
+        let going = Going {
+            at_once,
+            stop,
+            done,
+        };
+        c.structured_all::<Answer>(&asks(&words), &going)
+    };
+    let unsent = |out: &[Result<_, LlmError>]| {
+        let is = |r: &&Result<_, LlmError>| matches!(r, Err(LlmError::Unsent { .. }));
+        out.iter().filter(is).count()
+    };
+    // Nothing comes at all: those under way are the last.
+    let dead = Lender::new(|_| Err("no key".into()));
+    let out = run(&dead, 3, &|| false);
+    assert_eq!((dead.asked(), unsent(&out)), (3, 6));
+    assert_eq!(
+        out[8].as_ref().unwrap_err().to_string(),
+        "the language model is unavailable: no key"
+    );
+    // One that fails between others is its own trouble, two in a row are everybody's.
+    let one = Lender::new(|w| match w {
+        "page 2" => Err("refused".into()),
+        _ => Ok(good()),
+    });
+    let out = run(&one, 1, &|| false);
+    assert_eq!((one.asked(), unsent(&out)), (9, 0));
+    let two = Lender::new(|w| match w {
+        "page 2" | "page 3" => Err("gone".into()),
+        _ => Ok(good()),
+    });
+    let out = run(&two, 1, &|| false);
+    assert_eq!((two.asked(), unsent(&out)), (4, 5));
+    // The caller wants no more.
+    let slow = Lender::new(|_| Ok(good()));
+    let out = run(&slow, 1, &|| slow.asked() == 2);
+    assert_eq!((slow.asked(), unsent(&out)), (2, 7));
+}
+
+/// A picture is made only when its request goes to the model: what is on record needs none.
+/// One that cannot be made is the trouble of its own request.
+#[test]
+fn a_picture_is_made_when_its_request_goes() {
+    let d = tempfile::tempdir().unwrap();
+    let root = d.path();
+    let lender = Lender::new(|_| Ok(good()));
+    let made = Cell::new(0);
+    let draw = |id: &str| {
+        made.set(made.get() + 1);
+        match id {
+            "p2" => Err("page 2 is torn".to_string()),
+            _ => Ok(vec![1, 2, 3]),
+        }
+    };
+    let look = || {
+        let lent = Lent {
+            images: true,
+            ..lender.lends("m")
+        };
+        let mut c = LlmClient::lent(lent, root).unwrap();
+        let page = |id: &&str| {
+            let picture = Image {
+                media_type: "image/jpeg".into(),
+                id: id.to_string(),
+                bytes: Vec::new(),
+            };
+            Ask {
+                req: Request {
+                    task: TaskClass::Vision,
+                    messages: vec![Message::user_with(*id, vec![picture])],
+                    ..request(1, "")
+                },
+                draw: &draw,
+                mend: &|_| {},
+                check: &|_| Vec::new(),
+            }
+        };
+        let pages: Vec<Ask> = ["p1", "p2", "p3"].iter().map(page).collect();
+        let going = Going {
+            at_once: 2,
+            stop: &|| false,
+            done: &|| {},
+        };
+        let out = c.structured_all::<Answer>(&pages, &going);
+        out.into_iter()
+            .map(|r| r.map(|_| ()).map_err(|e| e.to_string()))
+            .collect::<Vec<_>>()
+    };
+    let torn = Err("page 2 is torn".to_string());
+    assert_eq!(look(), [Ok(()), torn.clone(), Ok(())]);
+    assert_eq!((made.get(), lender.asked()), (3, 2));
+    assert_eq!(look(), [Ok(()), torn, Ok(())]);
+    assert_eq!((made.get(), lender.asked()), (4, 2));
 }

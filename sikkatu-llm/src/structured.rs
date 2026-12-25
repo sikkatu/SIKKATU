@@ -52,16 +52,29 @@ fn balanced_end(s: &str, start: usize) -> Option<usize> {
     None
 }
 
+/// The text of an answer without the thinking before it.
+fn after_thinking(text: &str) -> &str {
+    let from = text.rfind(THINK_END).map_or(0, |i| i + THINK_END.len());
+    text[from..].trim()
+}
+
+/// Whether the JSON object an answer had to be broke off (PR 6.9): it began and has no end, or
+/// there is nothing at all but thinking. So an answer that ran into a token limit is known where
+/// nobody says why the model stopped.
+pub fn broke_off(text: &str) -> bool {
+    let t = after_thinking(text);
+    match t.find('{') {
+        Some(at) => balanced_end(t, at).is_none(),
+        None => t.is_empty() || t.starts_with("<think>"),
+    }
+}
+
 /// The JSON of an answer, read with tolerance: the whole text, else a fenced block
 /// (` ```json ` or ` ``` `), else the first balanced object in the text. The thinking of a
 /// reasoning model that a server leaves in the text (`<think>...</think>` before the
 /// answer, PR 3.11) is not read: only what follows its end.
 pub fn parse_tolerant(text: &str) -> Result<Value, Problem> {
-    let t = match text.rfind(THINK_END) {
-        Some(i) => &text[i + THINK_END.len()..],
-        None => text,
-    };
-    let t = t.trim();
+    let t = after_thinking(text);
     if let Ok(v) = serde_json::from_str::<Value>(t) {
         return Ok(v);
     }
@@ -392,6 +405,28 @@ pub fn quote_problems(answer: &Value, user_text: &str) -> Vec<Problem> {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn an_answer_that_broke_off_is_known() {
+        for whole in [
+            r#"{"a": [1, "}"]}"#,
+            "```json\n{\"a\": 1}\n```",
+            "Here it is: {\"a\": 1}.",
+            "<think>{ hm </think>{}",
+            "I cannot read this page.",
+        ] {
+            assert!(!broke_off(whole), "{whole}");
+        }
+        for cut in [
+            r#"{"a": [1, 2"#,
+            "```json\n{\"a\": \"50/4",
+            "<think>Row by row: { 1.50 ...",
+            "<think>all of it</think>",
+            "",
+        ] {
+            assert!(broke_off(cut), "{cut}");
+        }
+    }
 
     #[test]
     fn tolerant_parsing() {

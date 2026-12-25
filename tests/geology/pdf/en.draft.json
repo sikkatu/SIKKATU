@@ -1,6 +1,7 @@
 {
   "discrepancies": [
     {
+      "at": "/boreholes/0/samples/1",
       "kind": "pi-mismatch",
       "page": 2,
       "quotes": [
@@ -224,5 +225,36 @@
   "pages": 3,
   "requests": 2,
   "scans": [],
-  "sha256": "8f853a9ade1b93aeddd922632e40ab2fd73dd45127606e6f0052bf21570dd9ab"
+  "settled": 0,
+  "sha256": "8f853a9ade1b93aeddd922632e40ab2fd73dd45127606e6f0052bf21570dd9ab",
+  "summary": {
+    "boreholes": [
+      {
+        "end_mm": 4572,
+        "ground_z_mm": 31242,
+        "gwt_depth_mm": 2438,
+        "id": "bh-1",
+        "label": "B-1",
+        "lat_lon": false,
+        "layers": 0,
+        "samples": 5
+      },
+      {
+        "end_mm": 3810,
+        "ground_z_mm": 31029,
+        "gwt_depth_mm": 2286,
+        "id": "bh-2",
+        "label": "B-2",
+        "lat_lon": false,
+        "layers": 0,
+        "samples": 3
+      }
+    ],
+    "cpt": 0,
+    "layers": 0,
+    "pile_params": 0,
+    "piles": [],
+    "recommendations": 1,
+    "shallow": []
+  }
 }

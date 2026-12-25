@@ -1,12 +1,14 @@
 {
   "discrepancies": [
     {
+      "at": "/boreholes/0/ground_z_mm",
       "kind": "assumed-ground",
       "page": 1,
       "text": "Стр. 1, BH-1: отметка устья скважины не напечатана; взят 0.",
       "what": "BH-1"
     },
     {
+      "at": "/boreholes/1/ground_z_mm",
       "kind": "assumed-ground",
       "page": 1,
       "text": "Стр. 1, BH-2: отметка устья скважины не напечатана; взят 0.",
@@ -26,6 +28,11 @@
       "what": "BH – 1, square 0.26 m, 4.00 m, Qa FS 2.5"
     },
     {
+      "at": "/shallow/3/qa_t_m2",
+      "given": [
+        34.17,
+        34.13
+      ],
       "kind": "arithmetic",
       "page": 3,
       "quotes": [
@@ -241,5 +248,43 @@
   "pages": 3,
   "requests": 2,
   "scans": [],
-  "sha256": "ab3c3b0686e826e4d9491e972aa19df74f47b4de5bec3fc3000aa7e9de825444"
+  "settled": 0,
+  "sha256": "ab3c3b0686e826e4d9491e972aa19df74f47b4de5bec3fc3000aa7e9de825444",
+  "summary": {
+    "boreholes": [
+      {
+        "end_mm": 6000,
+        "ground_z_mm": 0,
+        "gwt_depth_mm": 1200,
+        "id": "bh-1",
+        "label": "BH-1",
+        "lat_lon": false,
+        "layers": 0,
+        "samples": 2
+      },
+      {
+        "end_mm": 6000,
+        "ground_z_mm": 0,
+        "gwt_depth_mm": 1500,
+        "id": "bh-2",
+        "label": "BH-2",
+        "lat_lon": false,
+        "layers": 0,
+        "samples": 2
+      }
+    ],
+    "cpt": 0,
+    "layers": 0,
+    "pile_params": 0,
+    "piles": [
+      {
+        "borehole": "BH-1",
+        "install": "driven"
+      }
+    ],
+    "recommendations": 0,
+    "shallow": [
+      "BH-2"
+    ]
+  }
 }

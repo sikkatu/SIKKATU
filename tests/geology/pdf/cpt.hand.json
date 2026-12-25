@@ -126,9 +126,9 @@
     "depth_unit": "m",
     "qc": "0.92",
     "qc_unit": "MPa",
-    "fs": "47",
+    "fs": "118",
     "fs_unit": "kPa",
-    "u2": "118",
+    "u2": "44",
     "u2_unit": "kPa",
     "page": 1,
     "quote": "3.00 0.92 44 118 4.8"
