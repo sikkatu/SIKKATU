@@ -1,16 +1,16 @@
 # suanpan on main: success
 
-- commit: `a59c67914551b60db4a91af74301cfaf9fd2460b` Project status: PR 5.7 in progress, the snow
-- run: https://github.com/sikkatu/SIKKATU/actions/runs/51696851726 (attempt 1, event push)
-- written: 2026-12-25T01:02:21Z
+- commit: `f225b54f9317f0d2abf798cf5c7daf8b61d65f3e` Project status: PR 5.7 in progress
+- run: https://github.com/sikkatu/SIKKATU/actions/runs/51711147550 (attempt 1, event push)
+- written: 2026-12-25T02:51:23Z
 
 | Job | Result | Minutes | Failed steps |
 | --- | --- | --- | --- |
-| build (ubuntu-24.04, amd64) | success | 1.6 |  |
-| build (ubuntu-24.04-arm, arm64) | success | 1.7 |  |
-| release | success | 0.1 |  |
-| second (ubuntu-24.04, amd64) | success | 10.6 |  |
-| second (ubuntu-24.04-arm, arm64) | success | 5.1 |  |
+| build (ubuntu-24.04-arm, arm64) | success | 1.3 |  |
+| build (ubuntu-24.04, amd64) | success | 1.3 |  |
+| release | success | 0.2 |  |
+| second (ubuntu-24.04, amd64) | success | 8.4 |  |
+| second (ubuntu-24.04-arm, arm64) | success | 7.6 |  |
 
 Logs: `logs/<job>.log`, the last 3000 lines of each finished job.
 
