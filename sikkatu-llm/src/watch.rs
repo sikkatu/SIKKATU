@@ -88,7 +88,7 @@ pub(crate) fn outcome(r: &Result<Record, LlmError>) -> &'static str {
             LlmError::NoAnswer { .. } | LlmError::Unsent { .. } => "no-answer",
             LlmError::BudgetExhausted { .. } => "budget",
             LlmError::InvalidOutput { .. } => "ok",
-            LlmError::Truncated { .. } => "length",
+            LlmError::Truncated { .. } | LlmError::NoRoom { .. } => "length",
             LlmError::Refused { .. } => "refusal",
         },
     }

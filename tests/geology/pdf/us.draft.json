@@ -1,0 +1,442 @@
+{
+  "discrepancies": [
+    {
+      "kind": "depth-by-scale",
+      "page": 2,
+      "text": "Стр. 2, 3: в журнале глубина проб не напечатана; она снята со шкалы журнала, с точностью около 0,3 м.",
+      "what": "2, 3"
+    },
+    {
+      "kind": "assumed-sample-end",
+      "page": 2,
+      "text": "Стр. 2, SB-1: у проб (6) напечатана одна глубина — их начало; конец каждой взят на 450 мм ниже (один забивной интервал SPT), но не дальше начала следующей. Таких мест ещё 1: стр. 3.",
+      "values": [
+        "6"
+      ],
+      "what": "SB-1"
+    }
+  ],
+  "draft": {
+    "boreholes": [
+      {
+        "end_mm": 6096,
+        "ground_z_mm": 247498,
+        "gwt_depth_mm": 3658,
+        "id": "bh-1",
+        "label": "SB-1",
+        "layers": [
+          {
+            "bottom_mm": 1402,
+            "layer": "FILL",
+            "src": {
+              "page": 2,
+              "quote": "FILL, Silty Sand, trace Gravel, dark brown, moist"
+            },
+            "top_mm": 0
+          },
+          {
+            "bottom_mm": 4298,
+            "layer": "SILTY SAND",
+            "src": {
+              "page": 2,
+              "quote": "(SM) SILTY SAND, fine to medium grained,"
+            },
+            "top_mm": 1402
+          },
+          {
+            "bottom_mm": 6096,
+            "layer": "SANDY LEAN CLAY",
+            "src": {
+              "page": 2,
+              "quote": "(CL) SANDY LEAN CLAY, trace Gravel, gray,"
+            },
+            "top_mm": 4298
+          }
+        ],
+        "samples": [
+          {
+            "from_mm": 975,
+            "gamma_kn_m3": null,
+            "ll_pct": null,
+            "method": "ss",
+            "n": 6,
+            "pl_pct": null,
+            "src": {
+              "page": 2,
+              "quote": "SS 2 56 4-3-3 (6) 9"
+            },
+            "to_mm": 1425,
+            "uc_pocket_kpa": null,
+            "uscs": null,
+            "w_pct": 9.0
+          },
+          {
+            "from_mm": 1737,
+            "gamma_kn_m3": null,
+            "ll_pct": null,
+            "method": "ss",
+            "n": 9,
+            "pl_pct": null,
+            "src": {
+              "page": 2,
+              "quote": "SS 3 67 3-4-5 (9) 11"
+            },
+            "to_mm": 2187,
+            "uc_pocket_kpa": null,
+            "uscs": null,
+            "w_pct": 11.0
+          },
+          {
+            "from_mm": 2499,
+            "gamma_kn_m3": null,
+            "ll_pct": null,
+            "method": "ss",
+            "n": 13,
+            "pl_pct": null,
+            "src": {
+              "page": 2,
+              "quote": "SS 4 78 4-6-7 (13) 12"
+            },
+            "to_mm": 2949,
+            "uc_pocket_kpa": null,
+            "uscs": null,
+            "w_pct": 12.0
+          },
+          {
+            "from_mm": 3261,
+            "gamma_kn_m3": null,
+            "ll_pct": null,
+            "method": "ss",
+            "n": 14,
+            "pl_pct": null,
+            "src": {
+              "page": 2,
+              "quote": "SS 5 89 5-6-8 (14) 17"
+            },
+            "to_mm": 3711,
+            "uc_pocket_kpa": null,
+            "uscs": null,
+            "w_pct": 17.0
+          },
+          {
+            "from_mm": 4785,
+            "gamma_kn_m3": 17.6,
+            "ll_pct": null,
+            "method": "ss",
+            "n": 12,
+            "pl_pct": null,
+            "src": {
+              "page": 2,
+              "quote": "SS 6 83 4-5-7 (12) 1.5 112 18"
+            },
+            "to_mm": 5235,
+            "uc_pocket_kpa": 143.6,
+            "uscs": null,
+            "w_pct": 18.0
+          },
+          {
+            "from_mm": 5852,
+            "gamma_kn_m3": 18.1,
+            "ll_pct": null,
+            "method": "ss",
+            "n": 16,
+            "pl_pct": null,
+            "src": {
+              "page": 2,
+              "quote": "SS 7 94 5-7-9 (16) 2.0 115 16"
+            },
+            "to_mm": 6302,
+            "uc_pocket_kpa": 191.5,
+            "uscs": null,
+            "w_pct": 16.0
+          }
+        ]
+      },
+      {
+        "end_mm": 6096,
+        "ground_z_mm": 247802,
+        "gwt_depth_mm": 4267,
+        "id": "bh-2",
+        "label": "SB-2",
+        "layers": [
+          {
+            "bottom_mm": 5791,
+            "layer": "FILL",
+            "src": {
+              "page": 3,
+              "quote": "FILL, mixture of Silty Sand and Clayey Sand with"
+            },
+            "top_mm": 0
+          },
+          {
+            "bottom_mm": 6096,
+            "layer": "POORLY GRADED SAND",
+            "src": {
+              "page": 3,
+              "quote": "(SP) POORLY GRADED SAND, medium SS 6 72 6-8-10 (18) 14"
+            },
+            "top_mm": 5791
+          }
+        ],
+        "samples": [
+          {
+            "from_mm": 975,
+            "gamma_kn_m3": null,
+            "ll_pct": null,
+            "method": "ss",
+            "n": 5,
+            "pl_pct": null,
+            "src": {
+              "page": 3,
+              "quote": "SS 1 44 2-2-3 (5) 12"
+            },
+            "to_mm": 1425,
+            "uc_pocket_kpa": null,
+            "uscs": null,
+            "w_pct": 12.0
+          },
+          {
+            "from_mm": 1737,
+            "gamma_kn_m3": null,
+            "ll_pct": null,
+            "method": "ss",
+            "n": 3,
+            "pl_pct": null,
+            "src": {
+              "page": 3,
+              "quote": "SS 2 50 2-1-2 (3) 14"
+            },
+            "to_mm": 2187,
+            "uc_pocket_kpa": null,
+            "uscs": null,
+            "w_pct": 14.0
+          },
+          {
+            "from_mm": 2499,
+            "gamma_kn_m3": null,
+            "ll_pct": null,
+            "method": "ss",
+            "n": 4,
+            "pl_pct": null,
+            "src": {
+              "page": 3,
+              "quote": "SS 3 39 3-2-2 (4) 15"
+            },
+            "to_mm": 2949,
+            "uc_pocket_kpa": null,
+            "uscs": null,
+            "w_pct": 15.0
+          },
+          {
+            "from_mm": 3261,
+            "gamma_kn_m3": null,
+            "ll_pct": null,
+            "method": "ss",
+            "n": 6,
+            "pl_pct": null,
+            "src": {
+              "page": 3,
+              "quote": "SS 4 61 2-3-3 (6) 19"
+            },
+            "to_mm": 3711,
+            "uc_pocket_kpa": null,
+            "uscs": null,
+            "w_pct": 19.0
+          },
+          {
+            "from_mm": 4785,
+            "gamma_kn_m3": null,
+            "ll_pct": null,
+            "method": "ss",
+            "n": 7,
+            "pl_pct": null,
+            "src": {
+              "page": 3,
+              "quote": "SS 5 56 3-3-4 (7) 21"
+            },
+            "to_mm": 5235,
+            "uc_pocket_kpa": null,
+            "uscs": null,
+            "w_pct": 21.0
+          },
+          {
+            "from_mm": 5852,
+            "gamma_kn_m3": null,
+            "ll_pct": null,
+            "method": "ss",
+            "n": 18,
+            "pl_pct": null,
+            "src": {
+              "page": 3,
+              "quote": "(SP) POORLY GRADED SAND, medium SS 6 72 6-8-10 (18) 14"
+            },
+            "to_mm": 6302,
+            "uc_pocket_kpa": null,
+            "uscs": null,
+            "w_pct": 14.0
+          }
+        ]
+      }
+    ],
+    "layers": [
+      {
+        "id": "FILL",
+        "name": "FILL",
+        "soil": "fill",
+        "src": {
+          "page": 2,
+          "quote": "FILL, Silty Sand, trace Gravel, dark brown, moist"
+        },
+        "values": []
+      },
+      {
+        "id": "Other Soil (SM, SC, SC-SM, CL)",
+        "name": "Other Soil (SM, SC, SC-SM, CL)",
+        "src": {
+          "page": 1,
+          "quote": "(SM, SC, 135 28 70 50 375"
+        },
+        "values": [
+          {
+            "kind": "value",
+            "param": "gamma_kn_m3",
+            "src": {
+              "page": 1,
+              "quote": "(SM, SC, 135 28 70 50 375"
+            },
+            "v": 21.2
+          },
+          {
+            "kind": "value",
+            "param": "phi_deg",
+            "src": {
+              "page": 1,
+              "quote": "(SM, SC, 135 28 70 50 375"
+            },
+            "v": 28.0
+          }
+        ]
+      },
+      {
+        "id": "POORLY GRADED SAND",
+        "name": "POORLY GRADED SAND",
+        "soil": "sand",
+        "src": {
+          "page": 3,
+          "quote": "(SP) POORLY GRADED SAND, medium SS 6 72 6-8-10 (18) 14"
+        },
+        "values": []
+      },
+      {
+        "id": "SANDY LEAN CLAY",
+        "name": "SANDY LEAN CLAY",
+        "soil": "clay",
+        "src": {
+          "page": 2,
+          "quote": "(CL) SANDY LEAN CLAY, trace Gravel, gray,"
+        },
+        "values": []
+      },
+      {
+        "id": "SILTY SAND",
+        "name": "SILTY SAND",
+        "soil": "sand",
+        "src": {
+          "page": 2,
+          "quote": "(SM) SILTY SAND, fine to medium grained,"
+        },
+        "values": []
+      },
+      {
+        "id": "Sand (SP or SP-SM)",
+        "name": "Sand (SP or SP-SM)",
+        "soil": "sand",
+        "src": {
+          "page": 1,
+          "quote": "125 32 55 35 400"
+        },
+        "values": [
+          {
+            "kind": "value",
+            "param": "gamma_kn_m3",
+            "src": {
+              "page": 1,
+              "quote": "125 32 55 35 400"
+            },
+            "v": 19.6
+          },
+          {
+            "kind": "value",
+            "param": "phi_deg",
+            "src": {
+              "page": 1,
+              "quote": "125 32 55 35 400"
+            },
+            "v": 32.0
+          }
+        ]
+      }
+    ],
+    "piles": [],
+    "recommendations": [
+      {
+        "page": 1,
+        "text": "Footings may be designed for a net allowable soil bearing pressure of 2,000 pounds per square foot (psf)."
+      },
+      {
+        "page": 1,
+        "text": "Exterior footings should bear at least 3 ½ feet below the finished grade for frost protection."
+      }
+    ],
+    "report": {
+      "date": "March 9, 2026",
+      "engineer": "",
+      "file": "inputs/geology/us.pdf",
+      "id": "26-0001",
+      "lab": "Example Geotechnical Services (made up)",
+      "licence": "",
+      "site_text": "Proposed Single Family Home, 6 Example Street, Sampleton (made-up site)"
+    },
+    "schema": "sikkatu-geology/3",
+    "shallow": []
+  },
+  "draft_file": "inputs/geology.draft.json",
+  "draft_sha256": "24d723aae2c2a962f003e7b54ca981247801071bd4a8cdc8fb3086a5ac406ae7",
+  "file": "inputs/geology/us.pdf",
+  "findings": [],
+  "pages": 3,
+  "requests": 4,
+  "scans": [],
+  "settled": 0,
+  "sha256": "df0dc3fc31bd635070b6bb4f0cfa5acf3d077c56200577baa9f0ab3cfbbde244",
+  "summary": {
+    "boreholes": [
+      {
+        "end_mm": 6096,
+        "ground_z_mm": 247498,
+        "gwt_depth_mm": 3658,
+        "id": "bh-1",
+        "label": "SB-1",
+        "lat_lon": false,
+        "layers": 3,
+        "samples": 6
+      },
+      {
+        "end_mm": 6096,
+        "ground_z_mm": 247802,
+        "gwt_depth_mm": 4267,
+        "id": "bh-2",
+        "label": "SB-2",
+        "lat_lon": false,
+        "layers": 2,
+        "samples": 6
+      }
+    ],
+    "cpt": 0,
+    "layers": 6,
+    "pile_params": 0,
+    "piles": [],
+    "recommendations": 2,
+    "shallow": []
+  }
+}

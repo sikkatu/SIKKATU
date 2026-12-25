@@ -1,0 +1,150 @@
+[
+ {
+  "decimal_mark": ",",
+  "report": [
+   {
+    "what": "object",
+    "place": "cover",
+    "text": "Nieuwbouw woning, Voorbeeldstraat 1, Voorbeeldstad (verzonnen locatie)",
+    "number": "",
+    "page": 1,
+    "quote": "Nieuwbouw woning, Voorbeeldstraat 1, Voorbeeldstad (verzonnen locatie)."
+   },
+   {
+    "what": "report_id",
+    "place": "cover",
+    "text": "2026-07",
+    "number": "",
+    "page": 1,
+    "quote": "Rapport 2026-07, 9 februari 2026."
+   },
+   {
+    "what": "date",
+    "place": "cover",
+    "text": "9 februari 2026",
+    "number": "",
+    "page": 1,
+    "quote": "Rapport 2026-07, 9 februari 2026."
+   },
+   {
+    "what": "boreholes",
+    "place": "introduction",
+    "text": "3 boringen (B1, B2 en B3)",
+    "number": "3",
+    "page": 1,
+    "quote": "Er zijn 3 boringen (B1, B2 en B3) uitgevoerd."
+   }
+  ],
+  "recommendations": [
+   {
+    "text": "De woning kan op staal worden gefundeerd in het vastgepakte zand op NAP -1,00 m.",
+    "page": 1
+   }
+  ]
+ },
+ {
+  "decimal_mark": ",",
+  "report": [
+   {
+    "what": "object",
+    "place": "cover",
+    "text": "Nieuwbouw woning, Voorbeeldstraat 1, Voorbeeldstad (verzonnen locatie)",
+    "number": "",
+    "page": 1,
+    "quote": "Nieuwbouw woning, Voorbeeldstraat 1, Voorbeeldstad (verzonnen locatie)."
+   },
+   {
+    "what": "report_id",
+    "place": "cover",
+    "text": "2026-07",
+    "number": "",
+    "page": 1,
+    "quote": "Rapport 2026-07, 9 februari 2026."
+   },
+   {
+    "what": "date",
+    "place": "cover",
+    "text": "9 februari 2026",
+    "number": "",
+    "page": 1,
+    "quote": "Rapport 2026-07, 9 februari 2026."
+   },
+   {
+    "what": "boreholes",
+    "place": "introduction",
+    "text": "3 boringen (B1, B2 en B3)",
+    "number": "3",
+    "page": 1,
+    "quote": "Er zijn 3 boringen (B1, B2 en B3) uitgevoerd."
+   }
+  ],
+  "recommendations": [
+   {
+    "text": "De woning kan op staal worden gefundeerd in het vastgepakte zand op NAP -1,00 m.",
+    "page": 1
+   }
+  ]
+ },
+ {
+  "kinds": [
+   {
+    "kind": "1.1",
+    "section": "logs",
+    "columns": [
+     "borehole",
+     "ground",
+     "water elevation",
+     "end elevation"
+    ],
+    "all": [
+     "unit: m"
+    ]
+   },
+   {
+    "kind": "1.2",
+    "section": "log_layers",
+    "columns": [
+     "borehole",
+     "top elevation",
+     "bottom elevation",
+     "layer"
+    ],
+    "all": [
+     "unit: m"
+    ]
+   }
+  ],
+  "tables": []
+ },
+ {
+  "kinds": [
+   {
+    "kind": "1.2",
+    "section": "log_layers",
+    "columns": [
+     "borehole",
+     "top",
+     "bottom",
+     "layer"
+    ],
+    "all": [
+     "unit: m"
+    ]
+   },
+   {
+    "kind": "1.1",
+    "section": "logs",
+    "columns": [
+     "borehole",
+     "ground",
+     "water",
+     "end"
+    ],
+    "all": [
+     "unit: m"
+    ]
+   }
+  ],
+  "tables": []
+ }
+]

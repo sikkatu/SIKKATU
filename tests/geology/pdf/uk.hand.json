@@ -1,0 +1,178 @@
+[
+ {
+  "decimal_mark": ".",
+  "report": [
+   {
+    "what": "object",
+    "place": "cover",
+    "text": "New Dwelling, 7 Example Lane, Sampleton (made-up site)",
+    "number": "",
+    "page": 1,
+    "quote": "New Dwelling, 7 Example Lane, Sampleton (made-up site)."
+   },
+   {
+    "what": "report_id",
+    "place": "cover",
+    "text": "26-001",
+    "number": "",
+    "page": 1,
+    "quote": "Project No. 26-001, 14 January 2026."
+   },
+   {
+    "what": "date",
+    "place": "cover",
+    "text": "14 January 2026",
+    "number": "",
+    "page": 1,
+    "quote": "Project No. 26-001, 14 January 2026."
+   },
+   {
+    "what": "boreholes",
+    "place": "introduction",
+    "text": "One borehole (BH01) was sunk",
+    "number": "1",
+    "page": 1,
+    "quote": "One borehole (BH01) was sunk to 6.45 m by cable percussion."
+   }
+  ],
+  "logs": [
+   {
+    "borehole": "BH01",
+    "ground": "100.00",
+    "unit": "m",
+    "page": 2,
+    "quote": "Level: 100.00 m AOD"
+   },
+   {
+    "borehole": "BH01",
+    "end": "6.45",
+    "unit": "m",
+    "page": 1,
+    "quote": "One borehole (BH01) was sunk to 6.45 m by cable percussion."
+   }
+  ],
+  "recommendations": [
+   {
+    "text": "Strip footings at 1.00 m depth in the firm CLAY may be designed for a net allowable bearing pressure of 100 kN/m².",
+    "page": 1
+   }
+  ]
+ },
+ {
+  "decimal_mark": ".",
+  "report": [
+   {
+    "what": "object",
+    "place": "cover",
+    "text": "New Dwelling, 7 Example Lane, Sampleton (made-up site)",
+    "number": "",
+    "page": 1,
+    "quote": "New Dwelling, 7 Example Lane, Sampleton (made-up site)."
+   },
+   {
+    "what": "report_id",
+    "place": "cover",
+    "text": "26-001",
+    "number": "",
+    "page": 1,
+    "quote": "Project No. 26-001, 14 January 2026."
+   },
+   {
+    "what": "date",
+    "place": "cover",
+    "text": "14 January 2026",
+    "number": "",
+    "page": 1,
+    "quote": "Project No. 26-001, 14 January 2026."
+   },
+   {
+    "what": "boreholes",
+    "place": "introduction",
+    "text": "One borehole (BH01) was sunk",
+    "number": "1",
+    "page": 1,
+    "quote": "One borehole (BH01) was sunk to 6.45 m by cable percussion."
+   }
+  ],
+  "logs": [
+   {
+    "borehole": "BH01",
+    "ground": "100.00",
+    "unit": "m",
+    "page": 2,
+    "quote": "Level: 100.00 m AOD"
+   },
+   {
+    "borehole": "BH01",
+    "end": "6.45",
+    "unit": "m",
+    "page": 1,
+    "quote": "One borehole (BH01) was sunk to 6.45 m by cable percussion."
+   }
+  ],
+  "recommendations": [
+   {
+    "text": "Strip footings at 1.00 m depth in the firm CLAY may be designed for a net allowable bearing pressure of 100 kN/m².",
+    "page": 1
+   }
+  ]
+ },
+ {
+  "kinds": [
+   {
+    "kind": "2.1",
+    "section": "samples",
+    "columns": [
+     "-",
+     "-",
+     "from-to",
+     "method",
+     "n",
+     "-",
+     "-",
+     "-"
+    ],
+    "all": [
+     "unit: m"
+    ]
+   }
+  ],
+  "tables": [
+   {
+    "tables": [
+     "2.1"
+    ],
+    "borehole": "BH01"
+   }
+  ]
+ },
+ {
+  "kinds": [
+   {
+    "kind": "2.1",
+    "section": "samples",
+    "columns": [
+     "-",
+     "-",
+     "from-to",
+     "method",
+     "n",
+     "-",
+     "-",
+     "-"
+    ],
+    "all": [
+     "unit: m"
+    ]
+   }
+  ],
+  "tables": [
+   {
+    "tables": [
+     "2.1"
+    ],
+    "borehole": "BH01"
+   }
+  ]
+ }
+]

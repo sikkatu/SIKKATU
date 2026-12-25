@@ -35,7 +35,7 @@ fn main() {
     if std::env::var_os(AS_PROGRAM).is_some() {
         std::process::exit(sikkatu_cli::main_with(&args));
     }
-    let tests: [(&str, fn()); 8] = [
+    let tests: [(&str, fn()); 9] = [
         (
             "the_package_brings_the_program",
             the_package_brings_the_program,
@@ -48,6 +48,10 @@ fn main() {
         (
             "the_model_of_the_user_reads_a_report",
             the_model_of_the_user_reads_a_report,
+        ),
+        (
+            "a_model_without_room_gets_more",
+            a_model_without_room_gets_more,
         ),
         ("another_program_gives_way", another_program_gives_way),
         ("the_screens_show_and_speak", the_screens_show_and_speak),
@@ -109,6 +113,10 @@ struct Model {
     sees: bool,
     /// The refusals to come, in turn.
     refuses: Vec<&'static str>,
+    /// The limit of its answers, tokens, and what it takes to think before the first word: by
+    /// itself, and with the depth its user has chosen.
+    limit: u64,
+    thinks: [u64; 2],
 }
 
 /// The files of a package made after [`unpacked`], with another program.
@@ -177,6 +185,8 @@ impl Tablet {
                 knows: ByHeart::of("en"),
                 sees: false,
                 refuses: Vec::new(),
+                limit: 4096,
+                thinks: [0, 0],
             },
         }))
     }
@@ -315,6 +325,7 @@ impl Tablet {
             "chosen" => {
                 let eyes = first == "IMAGE_RECOGNITION";
                 Ok(json!({
+                    "configId": if eyes { "for-eyes" } else { "for-talks" },
                     "selectedModel": if eyes { "eyes-7b" } else { "talk-1" },
                     "config": {
                         "modelName": "talk-1, talk-2",
@@ -322,7 +333,7 @@ impl Tablet {
                         "apiKeyPreview": "sk-...1234",
                         "enableDirectImageProcessing": eyes || self.model.sees,
                         "maxTokensEnabled": !eyes,
-                        "maxTokens": 4096,
+                        "maxTokens": self.model.limit,
                         "maxConcurrentRequests": 3,
                     },
                 }))
@@ -335,7 +346,20 @@ impl Tablet {
                 let turns = first["turns"].as_array().unwrap();
                 let words = text(&turns.last().unwrap()["content"]);
                 assert_eq!(turns[0]["kind"], "SYSTEM");
-                Ok(json!({"text": self.model.knows.says(&words), "finishReason": "stop"}))
+                // One that has thought until its limit gives nothing back, and nobody says why.
+                let as_chosen = first["enableThinking"] == true;
+                let thinks = self.model.thinks[usize::from(as_chosen)];
+                let says = match thinks < self.model.limit {
+                    true => self.model.knows.says(&words),
+                    false => String::new(),
+                };
+                Ok(json!({"text": says, "finishReason": "stop"}))
+            }
+            "set" => {
+                assert_eq!(first, "for-talks");
+                assert_eq!(given[1]["max_tokens_enabled"], true);
+                self.model.limit = given[1]["max_tokens"].as_u64().unwrap();
+                Ok(json!({}))
             }
             // What only the hands of the user would show.
             _ => Ok(json!({})),
@@ -691,11 +715,13 @@ fn the_model_of_the_user_reads_a_report() {
                 assert_eq!(&call[0][name], is);
             }
         }
-        let pauses: Vec<i64> = of(&t, "sleep")
-            .iter()
-            .map(|p| p[0].as_i64().unwrap())
-            .collect();
+        // Between two of its answers it is waited as long as it needs, and the questions go out
+        // one after another: some models are asked no more than once a second.
+        let sleeps = of(&t, "sleep");
+        let sleeps = sleeps.iter().map(|p| p[0].as_i64().unwrap());
+        let (pauses, turns): (Vec<i64>, Vec<i64>) = sleeps.partition(|ms| *ms >= 10_000);
         assert_eq!(pauses, [10_000, 40_000]);
+        assert!(!turns.is_empty() && turns.iter().all(|ms| (1..=9_600).contains(ms)));
         let urls: Vec<String> = of(&t, "http")
             .iter()
             .map(|h| h[0]["url"].as_str().unwrap().to_string())
@@ -750,6 +776,71 @@ fn the_model_of_the_user_reads_a_report() {
         "{e}"
     );
     assert!(tablet.borrow().times("model") - before <= 3);
+}
+
+/// A model that thinks before it writes may think until its limit. With the depth its user has
+/// chosen it may think less, so it is asked that way from then on; when that is no help either,
+/// the user hears what limit it needs, and with his consent the package sets it.
+fn a_model_without_room_gets_more() {
+    let tablet = Tablet::new(unpacked());
+    tablet.borrow_mut().env.remove("SIKKATU_LLM");
+    let engine = Engine::new(&tablet);
+    let asked = |from: usize| -> Vec<bool> {
+        let t = tablet.borrow();
+        let all = t.asked[from..].iter().filter(|(n, _)| n == "model");
+        all.map(|(_, given)| given[0]["enableThinking"] == true)
+            .collect()
+    };
+    let so_far = || tablet.borrow().asked.len();
+    let read = |project: &str| {
+        engine.done("project_new", json!({"project": project, "title": "t"}));
+        std::fs::copy(
+            report("en.pdf"),
+            tablet.borrow().file("/sdcard/Download/en.pdf"),
+        )
+        .unwrap();
+        let v = engine.tool("upload", json!({"path": "/sdcard/Download/en.pdf"}));
+        json!({"project": project, "blob": v["blob"]})
+    };
+
+    // Left to itself it thinks too long, and as its user has it, it does not.
+    tablet.borrow_mut().model.thinks = [9000, 500];
+    let given = read("as-chosen");
+    let from = so_far();
+    let v = engine.done("geology_read", given);
+    let whole = std::fs::read_to_string(report("en.draft.json")).unwrap();
+    let whole: Value = serde_json::from_str(&whole).unwrap();
+    assert_eq!(v["result"]["discrepancies"], whole["discrepancies"]);
+    let ways = asked(from);
+    assert_eq!(ways[ways.len() - 1..], [true]);
+    // No question is asked more than twice, and once it is known none is.
+    let needed = v["result"]["requests"].as_u64().unwrap() as usize;
+    assert_eq!(ways.iter().filter(|w| **w).count(), needed);
+    assert!(ways.len() < 2 * needed, "{ways:?}");
+
+    // It thinks too long either way.
+    tablet.borrow_mut().model.thinks = [9000, 9000];
+    let given = read("without-room");
+    let from = so_far();
+    let e = engine.refused("geology_read", given.clone());
+    let e: Value = serde_json::from_str(&e).unwrap();
+    assert_eq!(e["error"]["data"]["reason"], "llm-no-room", "{e}");
+    assert_eq!(e["note"], say("no_room").replace("{tokens}", "32000"));
+    let words = e["error"]["message"].as_str().unwrap();
+    assert!(words.contains("4096") && words.contains("32000"), "{words}");
+    // Nobody waits for the rest: each question has been asked once, both ways.
+    assert_eq!(asked(from).len(), 2 * needed);
+    // The user agrees.
+    let v = engine.done("more_room", json!({}));
+    let limit = |was: u64, now: u64| json!([{"model": "talk-1", "was": was, "now": now}]);
+    assert_eq!(v["limits"], limit(4096, 32_000));
+    let v = engine.done("geology_read", given);
+    assert_eq!(v["result"]["discrepancies"], whole["discrepancies"]);
+    // What has room enough is left as it is; the old limit comes back when it is asked for.
+    assert_eq!(engine.done("more_room", json!({}))["limits"], json!([]));
+    let v = engine.done("more_room", json!({"tokens": "4096"}));
+    assert_eq!(v["limits"], limit(32_000, 4096));
+    assert_eq!(tablet.borrow().times("set"), 2);
 }
 
 /// A package with a newer program ends the server of the old one and starts its own.

@@ -730,5 +730,100 @@
     "quote": "designated B-1 and B-2"
    }
   ]
+ },
+ {
+  "kinds": [
+   {
+    "kind": "2.1",
+    "section": "samples",
+    "columns": [
+     "from",
+     "blows",
+     "n",
+     "uscs",
+     "w",
+     "ll",
+     "pl",
+     "pi"
+    ],
+    "all": [
+     "unit: ft"
+    ]
+   },
+   {
+    "kind": "3.2",
+    "section": "samples",
+    "columns": [
+     "borehole",
+     "from",
+     "gamma",
+     "qu",
+     "-"
+    ],
+    "all": [
+     "unit: ft",
+     "gamma_unit: pcf",
+     "qu_unit: tsf"
+    ]
+   }
+  ],
+  "tables": [
+   {
+    "tables": [
+     "2.1"
+    ],
+    "borehole": "B-1"
+   },
+   {
+    "tables": [
+     "3.1"
+    ],
+    "borehole": "B-2"
+   }
+  ]
+ },
+ {
+  "kinds": [
+   {
+    "kind": "3.2",
+    "section": "samples",
+    "columns": [
+     "borehole",
+     "from",
+     "gamma",
+     "qu",
+     "-"
+    ]
+   },
+   {
+    "kind": "2.1",
+    "section": "samples",
+    "columns": [
+     "from",
+     "blows",
+     "n",
+     "uscs",
+     "w",
+     "ll",
+     "pl",
+     "pi"
+    ],
+    "all": []
+   }
+  ],
+  "tables": [
+   {
+    "tables": [
+     "3.1"
+    ],
+    "borehole": "B-2"
+   },
+   {
+    "tables": [
+     "2.1"
+    ],
+    "borehole": "B-1"
+   }
+  ]
  }
 ]

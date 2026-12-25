@@ -207,6 +207,7 @@ impl Calls {
                     jobs: Arc::clone(&here.jobs),
                     stop: Arc::clone(&stop),
                     patience: here.settings.limits.lender,
+                    limited: lends.tokens.is_some(),
                 };
                 way.lent(&lends)
             });

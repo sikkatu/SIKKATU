@@ -64,10 +64,11 @@ const SHOWN: [(&str, Option<&str>); 11] = [
 
 /// The tools of the package that are no operations, and what they take, `true` for what they
 /// must have. Their words are in the object `operit`, those of an argument by both names.
-const SERVICES: [(&str, &[(&str, bool)]); 3] = [
+const SERVICES: [(&str, &[(&str, bool)]); 4] = [
     ("job", &[("job", true)]),
     ("upload", &[("path", true)]),
     ("save", &[("project", true), ("path", false)]),
+    ("more_room", &[("tokens", false)]),
 ];
 
 /// The texts of a tool for its rules: it is read with the package and is never called.

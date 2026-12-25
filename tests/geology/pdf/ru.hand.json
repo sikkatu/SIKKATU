@@ -1040,5 +1040,167 @@
     "quote": "Скважина 2. Абс. отм. устья 124,10 м"
    }
   ]
+ },
+ {
+  "kinds": [
+   {
+    "kind": "1.1",
+    "section": "layers",
+    "columns": [
+     "layer",
+     "name",
+     "-",
+     "-",
+     "-",
+     "-",
+     "-",
+     "-"
+    ]
+   },
+   {
+    "kind": "1.1",
+    "section": "layer_values",
+    "columns": [
+     "layer",
+     "-",
+     "density",
+     "liquidity_index",
+     "void_ratio",
+     "cohesion",
+     "friction_angle",
+     "modulus"
+    ],
+    "all": [
+     "kind: normative",
+     "density: г/см³",
+     "cohesion: кПа",
+     "friction_angle: °",
+     "modulus: МПа"
+    ]
+   },
+   {
+    "kind": "1.2",
+    "section": "layer_values",
+    "columns": [
+     "layer",
+     "density",
+     "cohesion",
+     "friction_angle"
+    ],
+    "all": [
+     "kind: design",
+     "density: г/см³",
+     "cohesion: кПа",
+     "friction_angle: °"
+    ]
+   },
+   {
+    "kind": "2.1",
+    "section": "log_layers",
+    "columns": [
+     "-",
+     "layer",
+     "top",
+     "bottom",
+     "thickness"
+    ],
+    "all": [
+     "unit: м"
+    ]
+   }
+  ],
+  "tables": [
+   {
+    "tables": [
+     "2.1"
+    ],
+    "borehole": "Скважина 1"
+   },
+   {
+    "tables": [
+     "2.2"
+    ],
+    "borehole": "Скважина 2"
+   }
+  ]
+ },
+ {
+  "kinds": [
+   {
+    "kind": "2.1",
+    "section": "log_layers",
+    "columns": [
+     "-",
+     "layer",
+     "top",
+     "bottom",
+     "thickness"
+    ],
+    "all": [
+     "unit: м"
+    ]
+   },
+   {
+    "kind": "1.2",
+    "section": "layer_values",
+    "columns": [
+     "layer",
+     "density",
+     "cohesion",
+     "friction_angle"
+    ],
+    "all": [
+     "kind: normative",
+     "density: г/см³",
+     "cohesion: кПа",
+     "friction_angle: °"
+    ]
+   },
+   {
+    "kind": "1.1",
+    "section": "layers",
+    "columns": [
+     "layer",
+     "name",
+     "-",
+     "-",
+     "-",
+     "-",
+     "-",
+     "-"
+    ]
+   },
+   {
+    "kind": "1.1",
+    "section": "layer_values",
+    "columns": [
+     "layer",
+     "-",
+     "density",
+     "liquidity_index",
+     "void_ratio",
+     "cohesion",
+     "friction_angle",
+     "modulus"
+    ],
+    "all": [
+     "kind: normative"
+    ]
+   }
+  ],
+  "tables": [
+   {
+    "tables": [
+     "2.2"
+    ],
+    "borehole": "Скв. 2"
+   },
+   {
+    "tables": [
+     "2.1"
+    ],
+    "borehole": "Скв. 1"
+   }
+  ]
  }
 ]

@@ -1,0 +1,217 @@
+{
+  "discrepancies": [],
+  "draft": {
+    "boreholes": [
+      {
+        "end_mm": 6000,
+        "ground_z_mm": -450,
+        "gwt_depth_mm": 1150,
+        "id": "bh-1",
+        "label": "B1",
+        "layers": [
+          {
+            "bottom_mm": 850,
+            "layer": "Zand, matig fijn",
+            "src": {
+              "page": 1,
+              "quote": "-0,45 -1,30 Zand, matig fijn"
+            },
+            "top_mm": 0
+          },
+          {
+            "bottom_mm": 3350,
+            "layer": "Klei, siltig",
+            "src": {
+              "page": 1,
+              "quote": "B1 -1,30 -3,80 Klei, siltig"
+            },
+            "top_mm": 850
+          },
+          {
+            "bottom_mm": 6000,
+            "layer": "Zand, grof",
+            "src": {
+              "page": 1,
+              "quote": "-3,80 -6,45 Zand, grof"
+            },
+            "top_mm": 3350
+          }
+        ],
+        "samples": []
+      },
+      {
+        "end_mm": 6000,
+        "ground_z_mm": -520,
+        "gwt_depth_mm": 1030,
+        "id": "bh-2",
+        "label": "B2",
+        "layers": [
+          {
+            "bottom_mm": 580,
+            "layer": "Zand, matig fijn",
+            "src": {
+              "page": 1,
+              "quote": "-0,52 -1,10 Zand, matig fijn"
+            },
+            "top_mm": 0
+          },
+          {
+            "bottom_mm": 3480,
+            "layer": "Klei, siltig",
+            "src": {
+              "page": 1,
+              "quote": "B2 -1,10 -4,00 Klei, siltig"
+            },
+            "top_mm": 580
+          },
+          {
+            "bottom_mm": 6000,
+            "layer": "Zand, grof",
+            "src": {
+              "page": 1,
+              "quote": "-4,00 -6,52 Zand, grof"
+            },
+            "top_mm": 3480
+          }
+        ],
+        "samples": []
+      },
+      {
+        "end_mm": 6000,
+        "ground_z_mm": -500,
+        "gwt_depth_mm": 1080,
+        "id": "bh-3",
+        "label": "B3",
+        "layers": [
+          {
+            "bottom_mm": 700,
+            "layer": "Zand, matig fijn",
+            "src": {
+              "page": 1,
+              "quote": "-0,50 -1,20 Zand, matig fijn"
+            },
+            "top_mm": 0
+          },
+          {
+            "bottom_mm": 3400,
+            "layer": "Klei, siltig",
+            "src": {
+              "page": 1,
+              "quote": "B3 -1,20 -3,90 Klei, siltig"
+            },
+            "top_mm": 700
+          },
+          {
+            "bottom_mm": 6000,
+            "layer": "Zand, grof",
+            "src": {
+              "page": 1,
+              "quote": "-3,90 -6,50 Zand, grof"
+            },
+            "top_mm": 3400
+          }
+        ],
+        "samples": []
+      }
+    ],
+    "layers": [
+      {
+        "id": "Klei, siltig",
+        "name": "Klei, siltig",
+        "soil": "clay",
+        "src": {
+          "page": 1,
+          "quote": "B1 -1,30 -3,80 Klei, siltig"
+        },
+        "values": []
+      },
+      {
+        "id": "Zand, grof",
+        "name": "Zand, grof",
+        "soil": "sand",
+        "src": {
+          "page": 1,
+          "quote": "-3,80 -6,45 Zand, grof"
+        },
+        "values": []
+      },
+      {
+        "id": "Zand, matig fijn",
+        "name": "Zand, matig fijn",
+        "soil": "sand",
+        "src": {
+          "page": 1,
+          "quote": "-0,45 -1,30 Zand, matig fijn"
+        },
+        "values": []
+      }
+    ],
+    "piles": [],
+    "recommendations": [
+      {
+        "page": 1,
+        "text": "De woning kan op staal worden gefundeerd in het vastgepakte zand op NAP -1,00 m."
+      }
+    ],
+    "report": {
+      "date": "9 februari 2026",
+      "engineer": "",
+      "file": "inputs/geology/nl.pdf",
+      "id": "2026-07",
+      "lab": "",
+      "licence": "",
+      "site_text": "Nieuwbouw woning, Voorbeeldstraat 1, Voorbeeldstad (verzonnen locatie)"
+    },
+    "schema": "sikkatu-geology/3",
+    "shallow": []
+  },
+  "draft_file": "inputs/geology.draft.json",
+  "draft_sha256": "0ff688b600d6aef6d0fbf18a6561a8fe1c3fcee4feac47d50d0d1fe88222c9af",
+  "file": "inputs/geology/nl.pdf",
+  "findings": [],
+  "pages": 1,
+  "requests": 4,
+  "scans": [],
+  "settled": 0,
+  "sha256": "5297664cea593212c3d205529f11910eff9c113d87f5bea7d7279aea7becd972",
+  "summary": {
+    "boreholes": [
+      {
+        "end_mm": 6000,
+        "ground_z_mm": -450,
+        "gwt_depth_mm": 1150,
+        "id": "bh-1",
+        "label": "B1",
+        "lat_lon": false,
+        "layers": 3,
+        "samples": 0
+      },
+      {
+        "end_mm": 6000,
+        "ground_z_mm": -520,
+        "gwt_depth_mm": 1030,
+        "id": "bh-2",
+        "label": "B2",
+        "lat_lon": false,
+        "layers": 3,
+        "samples": 0
+      },
+      {
+        "end_mm": 6000,
+        "ground_z_mm": -500,
+        "gwt_depth_mm": 1080,
+        "id": "bh-3",
+        "label": "B3",
+        "lat_lon": false,
+        "layers": 3,
+        "samples": 0
+      }
+    ],
+    "cpt": 0,
+    "layers": 3,
+    "pile_params": 0,
+    "piles": [],
+    "recommendations": 1,
+    "shallow": []
+  }
+}

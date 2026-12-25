@@ -8,8 +8,9 @@
 //! record and how it differs (`data.nearest`), anything between the client and the
 //! profile is `llm-unavailable`, and an answer that stays wrong after the repair is
 //! `op-failed` with `llm-invalid-output`: nothing of it is applied. From PR 3.11 an answer
-//! cut off at its token limit is `op-failed` with `llm-truncated` and one the model
-//! declined `op-failed` with `llm-refused`.
+//! cut off at its token limit is `op-failed` with `llm-truncated`, one for which thinking left
+//! no room at all `op-failed` with `llm-no-room`, and one the model declined `op-failed` with
+//! `llm-refused`.
 //!
 //! The answers of a call are kept with its journal line, and a repeat of the line takes
 //! those (PR 3.11). A live call asks the model ahead, before it takes its project
@@ -35,7 +36,7 @@ use schemars::JsonSchema;
 use serde::de::DeserializeOwned;
 use serde_json::{json, Value};
 /// What a caller lends a model with ([`Env::lent`](crate::Env)).
-pub use sikkatu_llm::{broke_off, Failure, Lent, Reply as Answered, Transport};
+pub use sikkatu_llm::{broke_off, words_of, Failure, Lent, Reply as Answered, Transport};
 use sikkatu_llm::{
     keep_records, Ask, Config, Going, Held, LlmClient, LlmError, Mode, Problem, Record, Request,
     Structured, TaskClass, Watch, LLM_FILE, LLM_JSONL,
@@ -49,6 +50,8 @@ use crate::trace::Tracer;
 
 /// At most this many faults of an answer go into the `detail` of the finding.
 const DETAIL_PROBLEMS: usize = 5;
+/// The limit of an answer, tokens, that has room for the thinking of a model and its words.
+const ROOM_WANTED: u32 = 32_000;
 
 /// How far a call is that asks the model much: so many of its requests are over, of so many.
 #[derive(Debug, Default)]
@@ -365,6 +368,7 @@ impl ModelCalls {
                 LlmError::NoPicture { .. }
                 | LlmError::InvalidOutput { .. }
                 | LlmError::Truncated { .. }
+                | LlmError::NoRoom { .. }
                 | LlmError::Refused { .. } => {}
             }
         }
@@ -527,6 +531,17 @@ pub fn call_error(op: &str, e: LlmError) -> CallError {
         .data("max_tokens", json!(max_tokens))
         .data("output_tokens", json!(output_tokens))
         .data("unusable", Value::Bool(true)),
+        LlmError::NoRoom { max_tokens } => op_failed(
+            op,
+            "llm-no-room",
+            &[
+                ("max_tokens", max_tokens.to_string()),
+                ("wanted", ROOM_WANTED.to_string()),
+            ],
+        )
+        .data("max_tokens", json!(max_tokens))
+        .data("wanted", json!(ROOM_WANTED))
+        .data("unusable", Value::Bool(true)),
         // `unusable`: the model answered, and the answer stayed wrong, was cut off or
         // declined (PR 3.14): `brief.parse` then reads the words without it.
         LlmError::Refused { message } => op_failed(op, "llm-refused", &[])
@@ -645,6 +660,13 @@ mod tests {
             ("op-failed", &json!("llm-truncated"), &json!(16000))
         );
         assert!(cut.message.contains("16000"), "{}", cut.message);
+        // One that thinking left no room for says what limit it needs (PR 6.9).
+        let none = call_error("geology.read", LlmError::NoRoom { max_tokens: 4096 });
+        assert_eq!(
+            (code(&none), &none.data["reason"], &none.data["wanted"]),
+            ("op-failed", &json!("llm-no-room"), &json!(32000))
+        );
+        assert!(none.message.contains("4096") && none.message.contains("32000"));
         let no = call_error(
             "brief.parse",
             LlmError::Refused {

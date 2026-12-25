@@ -29,10 +29,11 @@ What the package brings:
   With `look="house"`, `way`, `piles`, `used` or `sag` in it the house stands there in three
   dimensions.
 - **The tools.** Every operation that is open to a model is a tool: `plan.generate` is
-  `sikkatu:plan_generate`. Four more belong to the package: `sikkatu:skill` (how a stage of the
+  `sikkatu:plan_generate`. Five more belong to the package: `sikkatu:skill` (how a stage of the
   work is done), `sikkatu:job` (how a long operation ended), `sikkatu:upload` (a file of yours:
-  a plot from a map in KML, KMZ or GeoJSON, a sketch in DXF, a soil report in PDF) and
-  `sikkatu:save` (the finished files into the folder Download).
+  a plot from a map in KML, KMZ or GeoJSON, a sketch in DXF, a soil report in PDF),
+  `sikkatu:save` (the finished files into the folder Download) and `sikkatu:more_room` (a larger
+  limit for the answers of your model, when you agree: [below](#the-soil-report)).
 - **The program itself,** for Linux on ARM64, with the core of SikkatuCAD in it, which draws the
   house and checks its files. The package puts it into the Linux of Operit and starts its server
   when it is needed. Nothing is built on the tablet.
@@ -66,21 +67,36 @@ itself does not need that permission.
 Attach the PDF to the conversation, or press **Attach a file** on the screen "Sikkatu", and say
 "read it". From then on:
 
-- **The model you chose in Operit reads it,** twice, the second time from the last page back and
-  asked in other words. The program compares the two, converts the units and checks the sums of
-  the report itself; the model only copies what is printed. Nothing has to be set for that.
-- **It takes some minutes** for a long report: one of 74 pages is about 140 questions to the
-  model, and costs what so many answers cost. The screen shows how far it is. You can leave
-  Operit in the background, not close it.
+- **The program takes the numbers itself.** It finds the tables of the PDF and the logs of the
+  boreholes by where their words and lines stand, whatever the language and the laboratory, and
+  no model copies a number from them. The model you chose in Operit says what each column is,
+  whose table it is and what the text says; it is asked twice, in other words, and the program
+  compares the two, converts the units and checks the sums of the report. A table the model
+  cannot name by its columns, and a page that is a picture, it writes out itself, twice as well.
+- **It takes a few minutes.** One report of 74 pages is a dozen questions to the model; one that
+  is scanned is one or two for each sheet. The screen shows how far it is. You can leave Operit in
+  the background, not close it.
+- **The model needs room to think.** In the settings of the model in Operit, **Max tokens** is the
+  limit of one answer, and what a model thinks before it writes counts in it: leave it switched
+  off, or set 32000. With 4096 such a model may think until the limit and say nothing. Sikkatu
+  then stops at once and says so, and when you agree it sets the limit itself; it holds for your
+  conversations too, and the model tells you what it was.
 - **You are asked about the discrepancies,** each with its page: a sum that does not come out, a
   borehole that is named and not there, a number the two readings see otherwise. The answers and
   the soil go into the project, and the foundation can be designed.
 - **What could not be read is told with its pages.** Ask for the report to be read again: only
   what is missing is.
 
+Reports are printed in as many ways as there are countries, and the program knows many of them:
+depths from the ground or levels over the sea, layers by their numbers or by the names of their
+soil, their bottoms alone or their thickness, ranges, metres or feet, a comma or a point. What it
+had to take by a rule, because the report does not say it, is told with its page.
+
 A page that is a picture (a scan, a photograph of a sheet) needs a model that sees pictures:
 either the one you talk to, with pictures switched on in its settings, or the one Operit has for
-recognising images. Without one those pages are passed over, and you are told which.
+recognising images. Without one those pages are passed over, and you are told which. The pictures
+of a report with text in it, its photos and plans, are looked at only when nothing else tells what
+some borehole went through. A file that asks for a password has to be saved without one.
 
 ## SikkatuCAD
 
@@ -157,6 +173,7 @@ report as well. A project that has one in its `inputs/local/llm.json` uses that.
 | the port is taken | set another one in `SIKKATU_URL` |
 | the exchange with SikkatuCAD did not work | it says why: the application is closed, its HTTP is off, or it has a new token. Open it, and link it again if need be |
 | the language model is not available | it says why, in the words of Operit: no connection, a wrong key, nothing left on the account. Put it right and ask for the report to be read again: what was read is kept |
+| the language model spent the whole limit of its answer on thinking | say yes when the model offers to raise the limit, or set **Max tokens** to 32000 yourself in the settings of the model in Operit; then ask for the report to be read again: what was read is kept |
 | every page of the report is a picture | choose a model that sees pictures, or ask the laboratory for the PDF with text in it |
 | the operation is still running | nothing: the model asks for its end by `sikkatu:job`; the screen shows it, with a button to stop it |
 | the answer did not come, and the server was started again since | the model reads the journal (`sikkatu:ops_log`) and sees whether the change was made |

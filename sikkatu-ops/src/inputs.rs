@@ -690,7 +690,9 @@ fn geology_import(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Valu
         [] => text,
         fix => fixed(&text, fix).map_err(|at| op_failed(op, "geology-fix", &[("detail", at)]))?,
     };
-    let f = geology::read(&text).map_err(|e| op_failed(op, e.reason, &[("detail", e.detail)]))?;
+    let read = geology::read(&text);
+    let mut f = read.map_err(|e| op_failed(op, e.reason, &[("detail", e.detail)]))?;
+    geology::on_its_side(&mut f, &model.site);
     let found = geology::check(&f);
     if errors_of(&found) {
         return Err(op_failed(op, "geology-invalid", &[]).issues(found));

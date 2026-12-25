@@ -258,9 +258,27 @@ function read(answer) {
 // the server asks, and brings back what it says. It costs what a conversation costs, and the
 // pages go where the conversations go.
 
-/** So many questions are with the model at a time; fewer, once it has said that it is too much. */
-const AT_A_TIME = 4;
+/**
+ * So many questions are with the model at a time; fewer, once it has said that it is too much,
+ * and one more again after each round without a word of that.
+ */
+const AT_A_TIME = 8;
+let most = AT_A_TIME;
 let room = AT_A_TIME;
+let well = 0;
+
+/** Questions go out so far from one another, ms: some providers count them by the second. */
+const APART = 1200;
+let next = 0;
+
+/**
+ * Whether the model is asked with the depth of thinking its user has chosen. By itself a model
+ * may think until its limit and say nothing, and with that depth it may think less.
+ */
+let chosenDepth = false;
+
+/** A limit of an answer, tokens, that has room for what a model thinks and for what it says. */
+const ENOUGH = 32000;
 
 /** Whose model looks at pictures: the task of Operit it is chosen for. */
 let looks = '';
@@ -274,10 +292,12 @@ const LASTING = /\b(400|401|402|403|404|413|422)\b/;
 /** The model the user has chosen for the task `task`; none when Operit does not tell. */
 async function chosen(task) {
   try {
-    const { selectedModel, config } = await Tools.SoftwareSettings.getFunctionModelConfig(task);
+    const of = await Tools.SoftwareSettings.getFunctionModelConfig(task);
+    const { selectedModel, config } = of;
     // A provider of this kind is told a limit even where the user has set none.
     const limited = config.maxTokensEnabled || /^ANTHROPIC/.test(config.apiProviderType);
     return {
+      id: String(of.configId || config.id || ''),
       name: String(selectedModel || config.modelName),
       sees: config.enableDirectImageProcessing === true,
       tokens: limited ? Number(config.maxTokens) || 0 : 0,
@@ -300,7 +320,10 @@ async function lent() {
   if (eyes && eyes.sees) looks = own.sees ? 'CHAT' : 'IMAGE_RECOGNITION';
   const both = looks && eyes.name !== own.name ? [own, eyes] : [own];
   const least = (of) => Math.min(...both.map((m) => m[of] || Infinity));
-  room = Math.min(AT_A_TIME, least('many'));
+  most = Math.min(AT_A_TIME, least('many'));
+  room = most;
+  well = 0;
+  chosenDepth = false;
   const told = { lends: both.map((m) => m.name).join(' + '), take: room };
   if (looks) told.sees = 1;
   if (least('tokens') < Infinity) told.tokens = least('tokens');
@@ -321,6 +344,16 @@ async function pictured(url) {
   }
 }
 
+/** What the model says to `to`, once it is the turn of a question. */
+async function told(to, enableThinking) {
+  const now = Date.now();
+  const at = Math.max(now, next);
+  next = at + APART;
+  if (at > now) await Tools.System.sleep(at - now);
+  const { text } = await Tools.Chat.call({ ...to, enableThinking, recordTokenUsage: true });
+  return String(text || '');
+}
+
 /** What the model of the user says to the question `question` of the server. */
 async function said(question) {
   const kinds = { system: 'SYSTEM', user: 'USER', assistant: 'ASSISTANT' };
@@ -335,19 +368,50 @@ async function said(question) {
     }
     turns.push({ kind: kinds[role], content: words.join('\n') });
   }
-  const to = { functionType, turns, enableThinking: false, recordTokenUsage: true };
+  const to = { functionType, turns };
   for (const pause of [...PAUSES, 0]) {
     try {
-      return String((await Tools.Chat.call(to)).text || '');
+      const asked = chosenDepth;
+      let text = await told(to, asked);
+      if (!text.trim() && !asked) {
+        text = await told(to, true);
+        if (text.trim()) chosenDepth = true;
+      }
+      well += 1;
+      if (well >= room && room < most) {
+        room += 1;
+        well = 0;
+      }
+      return text;
     } catch (e) {
       if (/\b(429|529)\b|too many|rate.?limit|overload/i.test(why(e))) {
         room = Math.max(1, Math.floor(room / 2));
+        well = 0;
       }
       if (!pause || LASTING.test(why(e))) throw e;
       await Tools.System.sleep(pause * 1000);
     }
   }
   return '';
+}
+
+/**
+ * Raises the limit of an answer of the models that read, where it is lower than `tokens`, and
+ * tells what it was: the user may want it back. `down` sets it as it is said.
+ */
+async function moreRoom(tokens, down) {
+  const seen = new Set();
+  const limits = [];
+  for (const task of ['CHAT', 'IMAGE_RECOGNITION']) {
+    const own = await chosen(task);
+    if (!own || !own.id || seen.has(own.id)) continue;
+    seen.add(own.id);
+    if (!own.tokens || (own.tokens >= tokens && !down)) continue;
+    const more = { max_tokens_enabled: true, max_tokens: tokens };
+    await Tools.SoftwareSettings.updateModelConfig(own.id, more);
+    limits.push({ model: own.name, was: own.tokens, now: tokens });
+  }
+  return limits;
 }
 
 /** Has the model of the user answer `question`, which the call at `path` asks. */
@@ -414,7 +478,13 @@ function argumentsOf(tool, given) {
  * there. What the package has to add goes first: a long answer is cut at its end.
  */
 function result(reply, note) {
-  if (reply.ok === false) return { success: false, message: JSON.stringify(reply) };
+  if (reply.ok === false) {
+    // The limit is a setting of Operit, and there the package can help.
+    const { data } = reply.error || {};
+    const cramped = data && data.reason === 'llm-no-room';
+    const all = cramped ? { note: say('no_room', { tokens: ENOUGH }), ...reply } : reply;
+    return { success: false, message: JSON.stringify(all) };
+  }
   return note ? { note, ...reply } : reply;
 }
 
@@ -621,6 +691,11 @@ const SERVICES = {
 
   async save({ project, path }) {
     return { ok: true, saved: await keep(project, path) };
+  },
+
+  async more_room({ tokens }) {
+    const given = Math.round(Number(tokens)) || 0;
+    return { ok: true, limits: await moreRoom(given || ENOUGH, given > 0) };
   },
 };
 

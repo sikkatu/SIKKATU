@@ -108,7 +108,8 @@ fn operit_pkg_matches_catalog() {
             assert!(has.is_empty(), "{name}: {has:?}");
         }
         let own: Vec<&str> = all.keys().copied().collect();
-        assert_eq!(own, ["how_to", "job", "save", "skill", "upload"]);
+        let services = ["how_to", "job", "more_room", "save", "skill", "upload"];
+        assert_eq!(own, services);
         let shows = told(&all["how_to"]["description"], "default").contains("<sikkatu project=");
         assert_eq!(shows, cards, "a card needs the archive");
     }

@@ -1,0 +1,267 @@
+{
+  "discrepancies": [],
+  "draft": {
+    "boreholes": [
+      {
+        "end_mm": 8000,
+        "ground_z_mm": 124350,
+        "gwt_depth_mm": 3200,
+        "id": "bh-1",
+        "label": "1",
+        "lat": 55.755831,
+        "layers": [
+          {
+            "bottom_mm": 800,
+            "layer": "1",
+            "src": {
+              "page": 1,
+              "quote": "1 Насыпной грунт 0,80 123,55 0,80"
+            },
+            "top_mm": 0
+          },
+          {
+            "bottom_mm": 3400,
+            "layer": "2",
+            "src": {
+              "page": 1,
+              "quote": "2 Суглинок полутвёрдый 3,40 120,95 2,60"
+            },
+            "top_mm": 800
+          },
+          {
+            "bottom_mm": 8000,
+            "layer": "3",
+            "src": {
+              "page": 1,
+              "quote": "3 8,00 116,35 4,60"
+            },
+            "top_mm": 3400
+          }
+        ],
+        "lon": 37.617673,
+        "samples": []
+      },
+      {
+        "end_mm": 8000,
+        "ground_z_mm": 124100,
+        "gwt_depth_mm": 3000,
+        "id": "bh-2",
+        "label": "2",
+        "lat": 55.755912,
+        "layers": [
+          {
+            "bottom_mm": 1100,
+            "layer": "1",
+            "src": {
+              "page": 1,
+              "quote": "1 Насыпной грунт 1,10 123,00 1,10"
+            },
+            "top_mm": 0
+          },
+          {
+            "bottom_mm": 3000,
+            "layer": "2",
+            "src": {
+              "page": 1,
+              "quote": "2 Суглинок полутвёрдый 3,00 121,10 1,90"
+            },
+            "top_mm": 1100
+          },
+          {
+            "bottom_mm": 6200,
+            "layer": "3",
+            "src": {
+              "page": 1,
+              "quote": "3 6,20 117,90 3,20"
+            },
+            "top_mm": 3000
+          },
+          {
+            "bottom_mm": 8000,
+            "layer": "2",
+            "src": {
+              "page": 1,
+              "quote": "2 Суглинок полутвёрдый 8,00 116,10 1,80"
+            },
+            "top_mm": 6200
+          }
+        ],
+        "lon": 37.617801,
+        "samples": []
+      }
+    ],
+    "layers": [
+      {
+        "id": "1",
+        "name": "Насыпной грунт",
+        "soil": "fill",
+        "src": {
+          "page": 1,
+          "quote": "1 Насыпной грунт 0,80 123,55 0,80"
+        },
+        "values": [
+          {
+            "kind": "normative",
+            "param": "gamma_kn_m3",
+            "src": {
+              "page": 1,
+              "quote": "1 1,75 - - -"
+            },
+            "v": 17.2
+          }
+        ]
+      },
+      {
+        "id": "2",
+        "name": "Суглинок полутвёрдый",
+        "soil": "loam",
+        "src": {
+          "page": 1,
+          "quote": "2 Суглинок полутвёрдый 3,40 120,95 2,60"
+        },
+        "values": [
+          {
+            "kind": "normative",
+            "param": "c_kpa",
+            "src": {
+              "page": 1,
+              "quote": "2 1,96 28 21 17"
+            },
+            "v": 28.0
+          },
+          {
+            "kind": "normative",
+            "param": "e_mpa",
+            "src": {
+              "page": 1,
+              "quote": "2 1,96 28 21 17"
+            },
+            "v": 17.0
+          },
+          {
+            "kind": "normative",
+            "param": "gamma_kn_m3",
+            "src": {
+              "page": 1,
+              "quote": "2 1,96 28 21 17"
+            },
+            "v": 19.2
+          },
+          {
+            "kind": "normative",
+            "param": "phi_deg",
+            "src": {
+              "page": 1,
+              "quote": "2 1,96 28 21 17"
+            },
+            "v": 21.0
+          }
+        ]
+      },
+      {
+        "id": "3",
+        "name": "Песок мелкий, водонасыщенный",
+        "soil": "sand",
+        "src": {
+          "page": 1,
+          "quote": "3 8,00 116,35 4,60"
+        },
+        "values": [
+          {
+            "kind": "normative",
+            "param": "c_kpa",
+            "src": {
+              "page": 1,
+              "quote": "3 1,99 2 32 28"
+            },
+            "v": 2.0
+          },
+          {
+            "kind": "normative",
+            "param": "e_mpa",
+            "src": {
+              "page": 1,
+              "quote": "3 1,99 2 32 28"
+            },
+            "v": 28.0
+          },
+          {
+            "kind": "normative",
+            "param": "gamma_kn_m3",
+            "src": {
+              "page": 1,
+              "quote": "3 1,99 2 32 28"
+            },
+            "v": 19.5
+          },
+          {
+            "kind": "normative",
+            "param": "phi_deg",
+            "src": {
+              "page": 1,
+              "quote": "3 1,99 2 32 28"
+            },
+            "v": 32.0
+          }
+        ]
+      }
+    ],
+    "piles": [],
+    "recommendations": [
+      {
+        "page": 1,
+        "text": "Основанием фундаментов рекомендуется принять суглинок полутвёрдый (ИГЭ 2), глубина заложения не менее 1,6 м."
+      }
+    ],
+    "report": {
+      "date": "февраль 2026 г.",
+      "engineer": "",
+      "file": "inputs/geology/ru2.pdf",
+      "id": "07-26-ИГИ",
+      "lab": "",
+      "licence": "",
+      "site_text": "индивидуальный жилой дом, пос. Примерный, уч. 7 (вымышленный)"
+    },
+    "schema": "sikkatu-geology/3",
+    "shallow": []
+  },
+  "draft_file": "inputs/geology.draft.json",
+  "draft_sha256": "2cb83871170a831c084ff05740da10386af26d49ba5f15ac8a93fec02e92caaa",
+  "file": "inputs/geology/ru2.pdf",
+  "findings": [],
+  "pages": 1,
+  "requests": 4,
+  "scans": [],
+  "settled": 0,
+  "sha256": "2303cbdd42bfdae42ab80e90d2d4203035e8c56cddf6111d7332966fd0125121",
+  "summary": {
+    "boreholes": [
+      {
+        "end_mm": 8000,
+        "ground_z_mm": 124350,
+        "gwt_depth_mm": 3200,
+        "id": "bh-1",
+        "label": "1",
+        "lat_lon": true,
+        "layers": 3,
+        "samples": 0
+      },
+      {
+        "end_mm": 8000,
+        "ground_z_mm": 124100,
+        "gwt_depth_mm": 3000,
+        "id": "bh-2",
+        "label": "2",
+        "lat_lon": true,
+        "layers": 4,
+        "samples": 0
+      }
+    ],
+    "cpt": 0,
+    "layers": 3,
+    "pile_params": 0,
+    "piles": [],
+    "recommendations": 1,
+    "shallow": []
+  }
+}

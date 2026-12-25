@@ -650,5 +650,121 @@
     "quote": "ZK2 孔口标高 45.10 m"
    }
   ]
+ },
+ {
+  "kinds": [
+   {
+    "kind": "1.1",
+    "section": "layers",
+    "columns": [
+     "layer",
+     "name",
+     "-",
+     "-",
+     "-",
+     "-"
+    ]
+   },
+   {
+    "kind": "1.1",
+    "section": "layer_values",
+    "columns": [
+     "layer",
+     "-",
+     "-",
+     "bearing",
+     "-",
+     "-"
+    ],
+    "all": [
+     "kind: value",
+     "bearing: kPa"
+    ]
+   },
+   {
+    "kind": "1.1",
+    "section": "pile_params",
+    "columns": [
+     "layer",
+     "-",
+     "-",
+     "-",
+     "qsik",
+     "qpk"
+    ],
+    "all": [
+     "unit: kPa",
+     "install: driven"
+    ]
+   },
+   {
+    "kind": "2.1",
+    "section": "log_layers",
+    "columns": [
+     "borehole",
+     "layer",
+     "top",
+     "bottom"
+    ],
+    "all": [
+     "unit: m"
+    ]
+   }
+  ],
+  "tables": []
+ },
+ {
+  "kinds": [
+   {
+    "kind": "2.1",
+    "section": "log_layers",
+    "columns": [
+     "borehole",
+     "layer",
+     "top",
+     "bottom"
+    ]
+   },
+   {
+    "kind": "1.1",
+    "section": "layers",
+    "columns": [
+     "layer",
+     "name",
+     "-",
+     "-",
+     "-",
+     "-"
+    ]
+   },
+   {
+    "kind": "1.1",
+    "section": "layer_values",
+    "columns": [
+     "layer",
+     "-",
+     "-",
+     "bearing",
+     "-",
+     "-"
+    ]
+   },
+   {
+    "kind": "1.1",
+    "section": "pile_params",
+    "columns": [
+     "layer",
+     "-",
+     "-",
+     "-",
+     "qsik",
+     "qpk"
+    ],
+    "all": [
+     "install: 预制桩"
+    ]
+   }
+  ],
+  "tables": []
  }
 ]

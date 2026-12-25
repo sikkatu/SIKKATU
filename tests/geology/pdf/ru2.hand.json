@@ -1,0 +1,280 @@
+[
+ {
+  "decimal_mark": ",",
+  "report": [
+   {
+    "what": "object",
+    "place": "cover",
+    "text": "индивидуальный жилой дом, пос. Примерный, уч. 7 (вымышленный)",
+    "number": "",
+    "page": 1,
+    "quote": "Объект: индивидуальный жилой дом, пос. Примерный, уч. 7 (вымышленный)."
+   },
+   {
+    "what": "report_id",
+    "place": "cover",
+    "text": "07-26-ИГИ",
+    "number": "",
+    "page": 1,
+    "quote": "Шифр 07-26-ИГИ, февраль 2026 г."
+   },
+   {
+    "what": "date",
+    "place": "cover",
+    "text": "февраль 2026 г.",
+    "number": "",
+    "page": 1,
+    "quote": "Шифр 07-26-ИГИ, февраль 2026 г."
+   },
+   {
+    "what": "boreholes",
+    "place": "introduction",
+    "text": "пробурены 2 скважины",
+    "number": "2",
+    "page": 1,
+    "quote": "На участке пробурены 2 скважины глубиной по 8,0 м."
+   }
+  ],
+  "logs": [
+   {
+    "borehole": "1",
+    "ground": "124,35",
+    "water": "3,20",
+    "end": "8,0",
+    "unit": "м",
+    "page": 1,
+    "quote": "Скважина 1. Отметка устья 124,35 м. Глубина 8,0 м. Уровень грунтовых вод 3,20 м"
+   },
+   {
+    "borehole": "2",
+    "ground": "124,10",
+    "water": "3,00",
+    "end": "8,0",
+    "unit": "м",
+    "page": 1,
+    "quote": "Скважина 2. Отметка устья 124,10 м. Глубина 8,0 м. Уровень грунтовых вод 3,00 м"
+   },
+   {
+    "borehole": "1",
+    "lat": "55,755831",
+    "lon": "37,617673",
+    "unit": "",
+    "page": 1,
+    "quote": "1 55,755831 37,617673"
+   },
+   {
+    "borehole": "2",
+    "lat": "55,755912",
+    "lon": "37,617801",
+    "unit": "",
+    "page": 1,
+    "quote": "2 55,755912 37,617801"
+   }
+  ],
+  "recommendations": [
+   {
+    "text": "Основанием фундаментов рекомендуется принять суглинок полутвёрдый (ИГЭ 2), глубина заложения не менее 1,6 м.",
+    "page": 1
+   }
+  ]
+ },
+ {
+  "decimal_mark": ",",
+  "report": [
+   {
+    "what": "object",
+    "place": "cover",
+    "text": "индивидуальный жилой дом, пос. Примерный, уч. 7 (вымышленный)",
+    "number": "",
+    "page": 1,
+    "quote": "Объект: индивидуальный жилой дом, пос. Примерный, уч. 7 (вымышленный)."
+   },
+   {
+    "what": "report_id",
+    "place": "cover",
+    "text": "07-26-ИГИ",
+    "number": "",
+    "page": 1,
+    "quote": "Шифр 07-26-ИГИ, февраль 2026 г."
+   },
+   {
+    "what": "date",
+    "place": "cover",
+    "text": "февраль 2026 г.",
+    "number": "",
+    "page": 1,
+    "quote": "Шифр 07-26-ИГИ, февраль 2026 г."
+   },
+   {
+    "what": "boreholes",
+    "place": "introduction",
+    "text": "пробурены 2 скважины",
+    "number": "2",
+    "page": 1,
+    "quote": "На участке пробурены 2 скважины глубиной по 8,0 м."
+   }
+  ],
+  "logs": [
+   {
+    "borehole": "1",
+    "ground": "124,35",
+    "water": "3,20",
+    "end": "8,0",
+    "unit": "м",
+    "page": 1,
+    "quote": "Скважина 1. Отметка устья 124,35 м. Глубина 8,0 м. Уровень грунтовых вод 3,20 м"
+   },
+   {
+    "borehole": "2",
+    "ground": "124,10",
+    "water": "3,00",
+    "end": "8,0",
+    "unit": "м",
+    "page": 1,
+    "quote": "Скважина 2. Отметка устья 124,10 м. Глубина 8,0 м. Уровень грунтовых вод 3,00 м"
+   },
+   {
+    "borehole": "1",
+    "lat": "55,755831",
+    "lon": "37,617673",
+    "unit": "",
+    "page": 1,
+    "quote": "1 55,755831 37,617673"
+   },
+   {
+    "borehole": "2",
+    "lat": "55,755912",
+    "lon": "37,617801",
+    "unit": "",
+    "page": 1,
+    "quote": "2 55,755912 37,617801"
+   }
+  ],
+  "recommendations": [
+   {
+    "text": "Основанием фундаментов рекомендуется принять суглинок полутвёрдый (ИГЭ 2), глубина заложения не менее 1,6 м.",
+    "page": 1
+   }
+  ]
+ },
+ {
+  "kinds": [
+   {
+    "kind": "1.1",
+    "section": "log_layers",
+    "columns": [
+     "layer",
+     "-",
+     "bottom",
+     "-",
+     "thickness"
+    ],
+    "all": [
+     "unit: м"
+    ]
+   },
+   {
+    "kind": "1.1",
+    "section": "layers",
+    "columns": [
+     "layer",
+     "name",
+     "-",
+     "-",
+     "-"
+    ]
+   },
+   {
+    "kind": "1.4",
+    "section": "layer_values",
+    "columns": [
+     "layer",
+     "unit_weight",
+     "cohesion",
+     "friction_angle",
+     "modulus"
+    ],
+    "all": [
+     "kind: normative",
+     "unit_weight: г/см³",
+     "cohesion: кПа",
+     "modulus: МПа"
+    ]
+   }
+  ],
+  "tables": [
+   {
+    "tables": [
+     "1.1"
+    ],
+    "borehole": "1"
+   },
+   {
+    "tables": [
+     "1.2"
+    ],
+    "borehole": "2"
+   }
+  ]
+ },
+ {
+  "kinds": [
+   {
+    "kind": "1.4",
+    "section": "layer_values",
+    "columns": [
+     "layer",
+     "unit_weight",
+     "cohesion",
+     "friction_angle",
+     "modulus"
+    ],
+    "all": [
+     "kind: normative",
+     "unit_weight: г/см³",
+     "cohesion: кПа",
+     "modulus: МПа"
+    ]
+   },
+   {
+    "kind": "1.1",
+    "section": "layers",
+    "columns": [
+     "layer",
+     "name",
+     "-",
+     "-",
+     "-"
+    ]
+   },
+   {
+    "kind": "1.1",
+    "section": "log_layers",
+    "columns": [
+     "layer",
+     "-",
+     "bottom",
+     "-",
+     "thickness"
+    ],
+    "all": [
+     "unit: м"
+    ]
+   }
+  ],
+  "tables": [
+   {
+    "tables": [
+     "1.1"
+    ],
+    "borehole": "1"
+   },
+   {
+    "tables": [
+     "1.2"
+    ],
+    "borehole": "2"
+   }
+  ]
+ }
+]

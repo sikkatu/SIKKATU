@@ -5,40 +5,47 @@
       "units": [
         {"unit": "mm", "factor": 1, "spellings": ["mm", "мм", "毫米"]},
         {"unit": "cm", "factor": 10, "spellings": ["cm", "см", "厘米", "ซม"]},
-        {"unit": "m", "factor": 1000, "spellings": ["m", "м", "米", "ม", "เมตร", "meter", "metre", "meters", "metres"]},
+        {"unit": "m", "factor": 1000, "spellings": ["m", "м", "米", "ม", "เมตร", "meter", "metre", "meters", "metres", "mt", "mts", "metros"]},
         {"unit": "ft", "factor": 304.8, "spellings": ["ft", "feet", "foot", "'", "фут"]},
         {"unit": "in", "factor": 25.4, "spellings": ["in", "inch", "inches", "\"", "''", "дюйм"]}
       ]
     },
     "pressure": {
       "units": [
-        {"unit": "kPa", "factor": 1, "spellings": ["kpa", "кпа", "kn/m2", "кн/м2", "千帕"]},
+        {"unit": "kPa", "factor": 1, "spellings": ["kpa", "кпа", "kn/m2", "kn/mq", "кн/м2", "千帕"]},
         {"unit": "MPa", "factor": 1000, "spellings": ["mpa", "мпа", "mn/m2", "n/mm2", "兆帕"]},
-        {"unit": "t/m2", "factor": 9.80665, "spellings": ["t/m2", "tf/m2", "ton/m2", "tons/m2", "т/м2", "тс/м2", "ตัน/ตร.ม", "ตัน/ม2", "ตัน/ตารางเมตร"]},
-        {"unit": "kgf/cm2", "factor": 98.0665, "spellings": ["kgf/cm2", "kg/cm2", "кгс/см2", "кг/см2", "ksc"]},
-        {"unit": "tsf", "factor": 95.7605, "spellings": ["tsf", "ton/ft2", "tons/ft2"]},
-        {"unit": "psf", "factor": 0.0478803, "spellings": ["psf", "lb/ft2"]},
-        {"unit": "psi", "factor": 6.89476, "spellings": ["psi", "lb/in2"]}
+        {"unit": "GPa", "factor": 1000000, "spellings": ["gpa", "гпа"]},
+        {"unit": "t/m2", "factor": 9.80665, "spellings": ["t/m2", "tf/m2", "tn/m2", "ton/m2", "tons/m2", "tonf/m2", "t/mq", "т/м2", "тс/м2", "ตัน/ตร.ม", "ตัน/ม2", "ตัน/ตารางเมตร"]},
+        {"unit": "kgf/cm2", "factor": 98.0665, "spellings": ["kgf/cm2", "kg/cm2", "kg/cmq", "kp/cm2", "кгс/см2", "кг/см2", "ksc"]},
+        {"unit": "bar", "factor": 100, "spellings": ["bar", "bars", "dan/cm2", "бар"]},
+        {"unit": "tsf", "factor": 95.7605, "spellings": ["tsf", "t/ft2", "ton/ft2", "tons/ft2"]},
+        {"unit": "ksf", "factor": 47.8803, "spellings": ["ksf", "kips/ft2", "kip/ft2"]},
+        {"unit": "psf", "factor": 0.0478803, "spellings": ["psf", "lb/ft2", "lbs/ft2"]},
+        {"unit": "psi", "factor": 6.89476, "spellings": ["psi", "lb/in2", "lbs/in2"]}
       ]
     },
     "unit_weight": {
       "units": [
-        {"unit": "kN/m3", "factor": 1, "spellings": ["kn/m3", "кн/м3"]},
-        {"unit": "t/m3", "factor": 9.80665, "spellings": ["t/m3", "tf/m3", "ton/m3", "т/м3", "тс/м3", "ตัน/ลบ.ม", "ตัน/ม3"]},
-        {"unit": "g/cm3", "factor": 9.80665, "spellings": ["g/cm3", "g/cc", "г/см3"]},
-        {"unit": "pcf", "factor": 0.157087, "spellings": ["pcf", "lb/ft3"]}
+        {"unit": "kN/m3", "factor": 1, "spellings": ["kn/m3", "kn/mc", "кн/м3"]},
+        {"unit": "t/m3", "factor": 9.80665, "spellings": ["t/m3", "t/mc", "tf/m3", "tn/m3", "ton/m3", "tons/m3", "tonf/m3", "mg/m3", "т/м3", "тс/м3", "ตัน/ลบ.ม", "ตัน/ม3"]},
+        {"unit": "g/cm3", "factor": 9.80665, "spellings": ["g/cm3", "gr/cm3", "gf/cm3", "g/cc", "г/см3", "гс/см3"]},
+        {"unit": "kg/m3", "factor": 0.00980665, "spellings": ["kg/m3", "kgf/m3", "кг/м3", "кгс/м3"]},
+        {"unit": "pcf", "factor": 0.157087, "spellings": ["pcf", "lb/ft3", "lbs/ft3"]}
       ]
     },
     "force": {
       "units": [
-        {"unit": "t", "factor": 1, "spellings": ["t", "ton", "tons", "tf", "т", "тс", "ตัน"]},
-        {"unit": "kN", "factor": 0.101972, "spellings": ["kn", "кн", "千牛"]}
+        {"unit": "t", "factor": 1, "spellings": ["t", "ton", "tons", "tonne", "tonnes", "tn", "tf", "tonf", "т", "тс", "ตัน"]},
+        {"unit": "kN", "factor": 0.101972, "spellings": ["kn", "кн", "千牛"]},
+        {"unit": "MN", "factor": 101.972, "spellings": ["mn", "мн"]},
+        {"unit": "kip", "factor": 0.453592, "spellings": ["kip", "kips"]}
       ]
     },
     "force_per_length": {
       "units": [
-        {"unit": "t/m", "factor": 1, "spellings": ["t/m", "ton/m", "т/м", "ตัน/ม"]},
-        {"unit": "kN/m", "factor": 0.101972, "spellings": ["kn/m", "кн/м"]}
+        {"unit": "t/m", "factor": 1, "spellings": ["t/m", "tn/m", "ton/m", "tons/m", "tf/m", "tonf/m", "т/м", "тс/м", "ตัน/ม"]},
+        {"unit": "kN/m", "factor": 0.101972, "spellings": ["kn/m", "кн/м"]},
+        {"unit": "kip/ft", "factor": 1.48816, "spellings": ["kip/ft", "kips/ft", "klf"]}
       ]
     },
     "percent": {
@@ -48,7 +55,7 @@
     },
     "angle": {
       "units": [
-        {"unit": "deg", "factor": 1, "spellings": ["°", "deg", "degree", "degrees", "град", "度"]}
+        {"unit": "deg", "factor": 1, "spellings": ["°", "deg", "degree", "degrees", "град", "度", "grados", "grad"]}
       ]
     },
     "none": {

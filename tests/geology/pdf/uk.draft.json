@@ -1,0 +1,213 @@
+{
+  "discrepancies": [],
+  "draft": {
+    "boreholes": [
+      {
+        "end_mm": 6450,
+        "ground_z_mm": 100000,
+        "id": "bh-1",
+        "label": "BH01",
+        "layers": [
+          {
+            "bottom_mm": 350,
+            "layer": "MADE GROUND",
+            "src": {
+              "page": 2,
+              "quote": "MADE GROUND: Dark brown"
+            },
+            "top_mm": 0
+          },
+          {
+            "bottom_mm": 2400,
+            "layer": "Firm becoming stiff brown mottled grey slightly sandy CLAY",
+            "src": {
+              "page": 2,
+              "quote": "Firm becoming stiff brown mottled"
+            },
+            "top_mm": 350
+          },
+          {
+            "bottom_mm": 6450,
+            "layer": "very stiff grey fissured CLAY with occasional pyrite nodules",
+            "src": {
+              "page": 2,
+              "quote": "Stiff to very stiff grey fissured CLAY"
+            },
+            "top_mm": 2400
+          }
+        ],
+        "samples": [
+          {
+            "from_mm": 1200,
+            "gamma_kn_m3": null,
+            "ll_pct": null,
+            "method": "spt",
+            "n": 9,
+            "pl_pct": null,
+            "src": {
+              "page": 2,
+              "quote": "1.20 - 1.65 SPT(S) N=9 (1,2/2,2,2,3)"
+            },
+            "to_mm": 1650,
+            "uc_pocket_kpa": null,
+            "uscs": null,
+            "w_pct": null
+          },
+          {
+            "from_mm": 2000,
+            "gamma_kn_m3": null,
+            "ll_pct": null,
+            "method": "spt",
+            "n": 14,
+            "pl_pct": null,
+            "src": {
+              "page": 2,
+              "quote": "2.00 - 2.45 SPT(S) N=14 (2,3/3,3,4,4) 2"
+            },
+            "to_mm": 2450,
+            "uc_pocket_kpa": null,
+            "uscs": null,
+            "w_pct": null
+          },
+          {
+            "from_mm": 4000,
+            "gamma_kn_m3": null,
+            "ll_pct": null,
+            "method": "spt",
+            "n": 19,
+            "pl_pct": null,
+            "src": {
+              "page": 2,
+              "quote": "4.00 - 4.45 SPT(S) N=19 (3,4/4,5,5,5) 4"
+            },
+            "to_mm": 4450,
+            "uc_pocket_kpa": null,
+            "uscs": null,
+            "w_pct": null
+          },
+          {
+            "from_mm": 5000,
+            "gamma_kn_m3": null,
+            "ll_pct": null,
+            "method": "spt",
+            "n": 24,
+            "pl_pct": null,
+            "src": {
+              "page": 2,
+              "quote": "5.00 - 5.45 SPT(S) N=24 (4,5/5,6,6,7) 5"
+            },
+            "to_mm": 5450,
+            "uc_pocket_kpa": null,
+            "uscs": null,
+            "w_pct": null
+          },
+          {
+            "from_mm": 6000,
+            "gamma_kn_m3": null,
+            "ll_pct": null,
+            "method": "spt",
+            "n": 29,
+            "pl_pct": null,
+            "src": {
+              "page": 2,
+              "quote": "6.00 - 6.45 SPT(S) N=29 (5,6/7,7,7,8) 6"
+            },
+            "to_mm": 6450,
+            "uc_pocket_kpa": null,
+            "uscs": null,
+            "w_pct": null
+          }
+        ]
+      }
+    ],
+    "layers": [
+      {
+        "id": "Firm becoming stiff brown mottled grey slightly sandy CLAY",
+        "name": "Firm becoming stiff brown mottled grey slightly sandy CLAY",
+        "soil": "clay",
+        "src": {
+          "page": 2,
+          "quote": "Firm becoming stiff brown mottled"
+        },
+        "values": []
+      },
+      {
+        "id": "MADE GROUND",
+        "name": "MADE GROUND",
+        "soil": "fill",
+        "src": {
+          "page": 2,
+          "quote": "MADE GROUND: Dark brown"
+        },
+        "values": []
+      },
+      {
+        "id": "very stiff grey fissured CLAY with occasional pyrite nodules",
+        "name": "very stiff grey fissured CLAY with occasional pyrite nodules",
+        "soil": "clay",
+        "src": {
+          "page": 2,
+          "quote": "Stiff to very stiff grey fissured CLAY"
+        },
+        "values": []
+      }
+    ],
+    "piles": [],
+    "recommendations": [
+      {
+        "page": 1,
+        "text": "Strip footings at 1.00 m depth in the firm CLAY may be designed for a net allowable bearing pressure of 100 kN/m²."
+      }
+    ],
+    "report": {
+      "date": "14 January 2026",
+      "engineer": "",
+      "file": "inputs/geology/uk.pdf",
+      "id": "26-001",
+      "lab": "",
+      "licence": "",
+      "site_text": "New Dwelling, 7 Example Lane, Sampleton (made-up site)"
+    },
+    "schema": "sikkatu-geology/3",
+    "shallow": []
+  },
+  "draft_file": "inputs/geology.draft.json",
+  "draft_sha256": "e11a18c16648c6d787e77349836ff8caf6e0ff6c20078653138cae74e0db7a85",
+  "file": "inputs/geology/uk.pdf",
+  "findings": [
+    {
+      "code": "geology-gwt-missing",
+      "hint": "Уточните уровень воды по отчёту изысканий.",
+      "ids": [
+        "bh-1"
+      ],
+      "message": "В скважине bh-1 нет уровня грунтовых вод.",
+      "severity": "warning"
+    }
+  ],
+  "pages": 2,
+  "requests": 4,
+  "scans": [],
+  "settled": 0,
+  "sha256": "daf86069db9f5b05fc5b7a91765d069c32fe22c5a3ab38ff2a663f427b20c0d0",
+  "summary": {
+    "boreholes": [
+      {
+        "end_mm": 6450,
+        "ground_z_mm": 100000,
+        "gwt_depth_mm": null,
+        "id": "bh-1",
+        "label": "BH01",
+        "lat_lon": false,
+        "layers": 3,
+        "samples": 5
+      }
+    ],
+    "cpt": 0,
+    "layers": 3,
+    "pile_params": 0,
+    "piles": [],
+    "recommendations": 1,
+    "shallow": []
+  }
+}

@@ -92,7 +92,7 @@ pub use route::{Route, Routed, TaskClass};
 pub use spend::{spent, spent_total, Spent};
 pub use structured::{
     broke_off, fields_in_words, find_quote, parse_tolerant, quote_in, quote_problems, schema_of,
-    type_in_words, QuoteMatch, Structured,
+    type_in_words, words_of, QuoteMatch, Structured,
 };
 pub use transport::{Failure, Reply, Transport, UreqTransport};
 pub use watch::{Asked, Asking, Source, Watch, OUTCOMES};

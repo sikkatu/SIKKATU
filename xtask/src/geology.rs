@@ -10,10 +10,10 @@
 //!   `--llm replay:tests/geology/pdf/NAME.replay.json` and compares the result with
 //!   `NAME.draft.json` byte for byte, then has `geology.import` take the draft with its
 //!   boreholes placed. `--update` writes the files anew (not in CI).
-//! * `geology-golden --hand [NAME]` records `NAME.replay.json` from `NAME.hand.json`, the
-//!   answers written by hand (one per request: the first reading, then the second),
-//!   through a stand-in profile on this machine (`model` = `hand`), then writes
-//!   `NAME.draft.json`. Not in CI.
+//! * `geology-golden --hand [NAME]` records `NAME.replay.json` from `NAME.hand.json`, what a
+//!   model would take from the report written down by hand (`tests/common/by_heart.rs` of
+//!   `sikkatu-ops` says how), through a stand-in profile on this machine (`model` = `hand`),
+//!   then writes `NAME.draft.json`. Not in CI.
 //! * `geology-golden --lines NAME` prints the lines of each page as the reading sees them:
 //!   what a hand answer quotes.
 //! * `geology-golden --live --config FILE --profile P --pdf PATH [--compare REF]`: a report
@@ -33,8 +33,14 @@ use sikkatu_ops::{dispatch, Reply};
 
 use crate::brief::{call, env, measured, pretty, records_of, StandIn, TempDir};
 
+#[path = "../../sikkatu-ops/tests/common/by_heart.rs"]
+mod by_heart;
+use by_heart::ByHeart;
+
 /// The test reports.
-pub const REPORTS: [&str; 6] = ["en", "ru", "zh", "th", "cpt", "scan"];
+pub const REPORTS: [&str; 13] = [
+    "en", "ru", "zh", "th", "cpt", "scan", "us", "uk", "au", "de", "mx", "nl", "ru2",
+];
 
 fn dir(root: &Path) -> PathBuf {
     root.join("tests/geology/pdf")
@@ -132,11 +138,17 @@ fn import_draft(p: &Path, name: &str) -> Result<(), String> {
 /// Records `NAME.replay.json` from `NAME.hand.json`.
 fn record_hand(root: &Path, name: &str) -> Result<(), String> {
     let hand_path = dir(root).join(format!("{name}.hand.json"));
-    let hand: Vec<Value> = serde_json::from_str(&read(&hand_path)?)
+    let hand: Value = serde_json::from_str(&read(&hand_path)?)
         .map_err(|e| format!("{}: {e}", hand_path.display()))?;
-    let answers: Vec<String> = hand.iter().map(Value::to_string).collect();
-    let n = answers.len();
-    let stand = StandIn::start(answers)?;
+    let by_heart = ByHeart::knowing(&hand);
+    let stand = StandIn::answering(move |asked| {
+        let last = asked["messages"].as_array()?.last()?;
+        let words = match &last["content"] {
+            Value::Array(parts) => parts.iter().find_map(|p| p["text"].as_str()),
+            one => one.as_str(),
+        };
+        Some(by_heart.says(words?))
+    })?;
     let tmp = TempDir::new(name)?;
     let cfg = json!({"mode": "live", "profile": "hand", "profiles": {"hand": {
         "format": "openai-compatible",
@@ -146,10 +158,11 @@ fn record_hand(root: &Path, name: &str) -> Result<(), String> {
     }}});
     let pdf = dir(root).join(format!("{name}.pdf"));
     let p = project(tmp.path(), name, &pdf, Some(&cfg))?;
-    read_report(&p, name, "live")?;
-    if stand.served() != n {
+    let r = read_report(&p, name, "live")?;
+    let asked = r.result.as_ref().and_then(|v| v["requests"].as_u64());
+    if asked != Some(stand.served() as u64) {
         return Err(format!(
-            "{name}: {n} answers written, {} asked for (an answer was repaired or one is missing)",
+            "{name}: {asked:?} requests and {} answers: one was repaired",
             stand.served()
         ));
     }
@@ -386,7 +399,12 @@ fn live(args: &[String]) -> i32 {
         let _ = fs::remove_dir_all(out.join("report"));
         let p = project(&out, "report", Path::new(pdf), Some(&cfg))?;
         let r = read_report(&p, "report", "live")?;
-        let v = r.result.unwrap_or(Value::Null);
+        let mut v = r.result.unwrap_or(Value::Null);
+        // A long draft stays in its file.
+        if v["draft"].is_null() {
+            let text = read(&p.join("inputs/geology.draft.json"))?;
+            v["draft"] = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+        }
         fs::write(out.join("result.json"), pretty(&v)).map_err(|e| e.to_string())?;
         println!(
             "geology-golden: {} -> target/geology-live/result.json ({})",

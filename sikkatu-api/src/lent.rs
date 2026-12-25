@@ -20,7 +20,7 @@ use std::time::{Duration, Instant};
 
 use serde::Deserialize;
 use serde_json::{json, Value};
-use sikkatu_ops::llm::{broke_off, Answered, Failure, Lent, Transport};
+use sikkatu_ops::llm::{broke_off, words_of, Answered, Failure, Lent, Transport};
 
 use crate::jobs::Jobs;
 
@@ -142,6 +142,8 @@ pub struct Way {
     pub stop: Arc<AtomicBool>,
     /// How long the client may keep silent.
     pub patience: Duration,
+    /// Whether its model has a limit for the length of an answer, as far as the client knows.
+    pub limited: bool,
 }
 
 impl Way {
@@ -186,6 +188,10 @@ impl Transport for Way {
         loop {
             match b.answers.remove(&n) {
                 Some(Said::Text(text)) => {
+                    let text = words_of(&text);
+                    if text.trim().is_empty() && !self.limited {
+                        return Err(Failure::broken("the model gave an empty answer"));
+                    }
                     // The client does not hear that an answer ran out of room.
                     let stop = if broke_off(&text) { "length" } else { "stop" };
                     let choice = json!({"message": {"content": text}, "finish_reason": stop});

@@ -1,0 +1,372 @@
+{
+  "discrepancies": [
+    {
+      "also": [
+        "/shallow/1/fs",
+        "/shallow/2/fs",
+        "/shallow/3/fs",
+        "/shallow/4/fs",
+        "/shallow/5/fs",
+        "/shallow/6/fs",
+        "/shallow/7/fs",
+        "/shallow/8/fs"
+      ],
+      "at": "/shallow/0/fs",
+      "kind": "assumed-fs",
+      "page": 1,
+      "quotes": [
+        "1.00 8.2 8.9 9.4"
+      ],
+      "text": "Стр. 1, SM-1, 1.00 m: коэффициент запаса давления не напечатан; взят 3 — обычный для допускаемого давления. Таких мест ещё 8: стр. 1.",
+      "what": "SM-1, 1.00 m"
+    }
+  ],
+  "draft": {
+    "boreholes": [
+      {
+        "end_mm": 6000,
+        "ground_z_mm": 2239100,
+        "gwt_depth_mm": 3200,
+        "id": "bh-1",
+        "label": "SM-1",
+        "lat": 19.28666666666667,
+        "lon": -99.05305555555556,
+        "samples": []
+      },
+      {
+        "end_mm": 6000,
+        "ground_z_mm": 2238950,
+        "gwt_depth_mm": 3100,
+        "id": "bh-2",
+        "label": "SM-2",
+        "lat": 19.28611111111111,
+        "lon": -99.05416666666666,
+        "samples": []
+      },
+      {
+        "end_mm": 6600,
+        "ground_z_mm": 2238700,
+        "id": "bh-3",
+        "label": "SM-3",
+        "lat": 19.283333333333335,
+        "lon": -99.05499999999999,
+        "samples": []
+      }
+    ],
+    "layers": [
+      {
+        "id": "I",
+        "name": "Arcilla limosa color café",
+        "soil": "loam",
+        "src": {
+          "page": 1,
+          "quote": "I 0.00 – 1.80 Arcilla limosa color café 1.65 3.5 8 45"
+        },
+        "values": [
+          {
+            "kind": "value",
+            "param": "c_kpa",
+            "src": {
+              "page": 1,
+              "quote": "I 0.00 – 1.80 Arcilla limosa color café 1.65 3.5 8 45"
+            },
+            "v": 34.3
+          },
+          {
+            "kind": "value",
+            "param": "e_mpa",
+            "src": {
+              "page": 1,
+              "quote": "I 0.00 – 1.80 Arcilla limosa color café 1.65 3.5 8 45"
+            },
+            "v": 4.4
+          },
+          {
+            "kind": "value",
+            "param": "gamma_kn_m3",
+            "src": {
+              "page": 1,
+              "quote": "I 0.00 – 1.80 Arcilla limosa color café 1.65 3.5 8 45"
+            },
+            "v": 16.2
+          },
+          {
+            "kind": "value",
+            "param": "phi_deg",
+            "src": {
+              "page": 1,
+              "quote": "I 0.00 – 1.80 Arcilla limosa color café 1.65 3.5 8 45"
+            },
+            "v": 8.0
+          }
+        ]
+      },
+      {
+        "id": "II",
+        "name": "Limo arenoso gris",
+        "soil": "silt",
+        "src": {
+          "page": 1,
+          "quote": "II 1.80 – 4.20 Limo arenoso gris 1.72 2.1 21 85"
+        },
+        "values": [
+          {
+            "kind": "value",
+            "param": "c_kpa",
+            "src": {
+              "page": 1,
+              "quote": "II 1.80 – 4.20 Limo arenoso gris 1.72 2.1 21 85"
+            },
+            "v": 20.6
+          },
+          {
+            "kind": "value",
+            "param": "e_mpa",
+            "src": {
+              "page": 1,
+              "quote": "II 1.80 – 4.20 Limo arenoso gris 1.72 2.1 21 85"
+            },
+            "v": 8.3
+          },
+          {
+            "kind": "value",
+            "param": "gamma_kn_m3",
+            "src": {
+              "page": 1,
+              "quote": "II 1.80 – 4.20 Limo arenoso gris 1.72 2.1 21 85"
+            },
+            "v": 16.9
+          },
+          {
+            "kind": "value",
+            "param": "phi_deg",
+            "src": {
+              "page": 1,
+              "quote": "II 1.80 – 4.20 Limo arenoso gris 1.72 2.1 21 85"
+            },
+            "v": 21.0
+          }
+        ]
+      },
+      {
+        "id": "III",
+        "name": "Arena limosa compacta",
+        "soil": "sand",
+        "src": {
+          "page": 1,
+          "quote": "III 4.20 – 6.00 Arena limosa compacta 1.85 0.0 33 320"
+        },
+        "values": [
+          {
+            "kind": "value",
+            "param": "c_kpa",
+            "src": {
+              "page": 1,
+              "quote": "III 4.20 – 6.00 Arena limosa compacta 1.85 0.0 33 320"
+            },
+            "v": 0.0
+          },
+          {
+            "kind": "value",
+            "param": "e_mpa",
+            "src": {
+              "page": 1,
+              "quote": "III 4.20 – 6.00 Arena limosa compacta 1.85 0.0 33 320"
+            },
+            "v": 31.4
+          },
+          {
+            "kind": "value",
+            "param": "gamma_kn_m3",
+            "src": {
+              "page": 1,
+              "quote": "III 4.20 – 6.00 Arena limosa compacta 1.85 0.0 33 320"
+            },
+            "v": 18.1
+          },
+          {
+            "kind": "value",
+            "param": "phi_deg",
+            "src": {
+              "page": 1,
+              "quote": "III 4.20 – 6.00 Arena limosa compacta 1.85 0.0 33 320"
+            },
+            "v": 33.0
+          }
+        ]
+      }
+    ],
+    "piles": [],
+    "recommendations": [
+      {
+        "page": 1,
+        "text": "Se recomienda una cimentación a base de zapatas corridas desplantadas a 1.50 m de profundidad."
+      }
+    ],
+    "report": {
+      "date": "12 de enero de 2026",
+      "engineer": "",
+      "file": "inputs/geology/mx.pdf",
+      "id": "",
+      "lab": "",
+      "licence": "",
+      "site_text": "Casa habitación, Calle Ejemplo 10, Col. Muestra, Ciudad Ejemplo (sitio inventado)"
+    },
+    "schema": "sikkatu-geology/3",
+    "shallow": [
+      {
+        "borehole": "bh-1",
+        "depth_mm": 1000,
+        "fs": 3.0,
+        "qa_t_m2": 8.2,
+        "src": {
+          "page": 1,
+          "quote": "1.00 8.2 8.9 9.4"
+        }
+      },
+      {
+        "borehole": "bh-1",
+        "depth_mm": 1500,
+        "fs": 3.0,
+        "qa_t_m2": 9.6,
+        "src": {
+          "page": 1,
+          "quote": "1.50 9.6 10.3 10.9"
+        }
+      },
+      {
+        "borehole": "bh-1",
+        "depth_mm": 2000,
+        "fs": 3.0,
+        "qa_t_m2": 11.8,
+        "src": {
+          "page": 1,
+          "quote": "2.00 11.8 12.6 13.1"
+        }
+      },
+      {
+        "borehole": "bh-2",
+        "depth_mm": 1000,
+        "fs": 3.0,
+        "qa_t_m2": 8.2,
+        "src": {
+          "page": 1,
+          "quote": "1.00 8.2 8.9 9.4"
+        }
+      },
+      {
+        "borehole": "bh-2",
+        "depth_mm": 1500,
+        "fs": 3.0,
+        "qa_t_m2": 9.6,
+        "src": {
+          "page": 1,
+          "quote": "1.50 9.6 10.3 10.9"
+        }
+      },
+      {
+        "borehole": "bh-2",
+        "depth_mm": 2000,
+        "fs": 3.0,
+        "qa_t_m2": 11.8,
+        "src": {
+          "page": 1,
+          "quote": "2.00 11.8 12.6 13.1"
+        }
+      },
+      {
+        "borehole": "bh-3",
+        "depth_mm": 1000,
+        "fs": 3.0,
+        "qa_t_m2": 8.2,
+        "src": {
+          "page": 1,
+          "quote": "1.00 8.2 8.9 9.4"
+        }
+      },
+      {
+        "borehole": "bh-3",
+        "depth_mm": 1500,
+        "fs": 3.0,
+        "qa_t_m2": 9.6,
+        "src": {
+          "page": 1,
+          "quote": "1.50 9.6 10.3 10.9"
+        }
+      },
+      {
+        "borehole": "bh-3",
+        "depth_mm": 2000,
+        "fs": 3.0,
+        "qa_t_m2": 11.8,
+        "src": {
+          "page": 1,
+          "quote": "2.00 11.8 12.6 13.1"
+        }
+      }
+    ]
+  },
+  "draft_file": "inputs/geology.draft.json",
+  "draft_sha256": "9595deb9303308d85c6af5d819d368e42147bb386a0b328be28863d6d89b7169",
+  "file": "inputs/geology/mx.pdf",
+  "findings": [
+    {
+      "code": "geology-gwt-missing",
+      "hint": "Уточните уровень воды по отчёту изысканий.",
+      "ids": [
+        "bh-3"
+      ],
+      "message": "В скважине bh-3 нет уровня грунтовых вод.",
+      "severity": "warning"
+    }
+  ],
+  "pages": 1,
+  "requests": 4,
+  "scans": [],
+  "settled": 0,
+  "sha256": "bbca49820af96b1f401b9b367ac3471cf29f2cf0ebdc1ac9748fe0e6ee574a08",
+  "summary": {
+    "boreholes": [
+      {
+        "end_mm": 6000,
+        "ground_z_mm": 2239100,
+        "gwt_depth_mm": 3200,
+        "id": "bh-1",
+        "label": "SM-1",
+        "lat_lon": true,
+        "layers": 0,
+        "samples": 0
+      },
+      {
+        "end_mm": 6000,
+        "ground_z_mm": 2238950,
+        "gwt_depth_mm": 3100,
+        "id": "bh-2",
+        "label": "SM-2",
+        "lat_lon": true,
+        "layers": 0,
+        "samples": 0
+      },
+      {
+        "end_mm": 6600,
+        "ground_z_mm": 2238700,
+        "gwt_depth_mm": null,
+        "id": "bh-3",
+        "label": "SM-3",
+        "lat_lon": true,
+        "layers": 0,
+        "samples": 0
+      }
+    ],
+    "cpt": 0,
+    "layers": 3,
+    "pile_params": 0,
+    "piles": [],
+    "recommendations": 1,
+    "shallow": [
+      "SM-1",
+      "SM-2",
+      "SM-3"
+    ]
+  }
+}

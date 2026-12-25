@@ -1,0 +1,601 @@
+{
+  "discrepancies": [
+    {
+      "kind": "assumed-sample-end",
+      "page": 1,
+      "text": "Стр. 1, BH1: у проб (4) напечатана одна глубина — их начало; конец каждой взят на 450 мм ниже (один забивной интервал SPT), но не дальше начала следующей. Таких мест ещё 2: стр. 1.",
+      "values": [
+        "4"
+      ],
+      "what": "BH1"
+    },
+    {
+      "also": [
+        "/boreholes/2/ground_z_mm"
+      ],
+      "at": "/boreholes/1/ground_z_mm",
+      "kind": "assumed-ground",
+      "page": 1,
+      "text": "Стр. 1, BH2: отметка устья скважины не напечатана; взят 0. Таких мест ещё 1: стр. 1.",
+      "what": "BH2"
+    },
+    {
+      "also": [
+        "/shallow/2/fs",
+        "/shallow/3/fs",
+        "/shallow/0/fs",
+        "/shallow/5/fs",
+        "/shallow/6/fs",
+        "/shallow/7/fs",
+        "/shallow/4/fs",
+        "/shallow/9/fs",
+        "/shallow/10/fs",
+        "/shallow/11/fs",
+        "/shallow/8/fs"
+      ],
+      "at": "/shallow/1/fs",
+      "kind": "assumed-fs",
+      "page": 1,
+      "quotes": [
+        "1,000 Silty CLAY 180 kPa"
+      ],
+      "text": "Стр. 1, BH1, 1,000 mm: коэффициент запаса давления не напечатан; взят 3 — обычный для допускаемого давления. Таких мест ещё 11: стр. 1.",
+      "what": "BH1, 1,000 mm"
+    },
+    {
+      "kind": "depth-by-scale",
+      "page": 2,
+      "text": "Стр. 2: в журнале глубина проб не напечатана; она снята со шкалы журнала, с точностью около 0,3 м.",
+      "what": "2"
+    },
+    {
+      "also": [
+        "/boreholes/1/end_mm",
+        "/boreholes/2/end_mm"
+      ],
+      "at": "/boreholes/0/end_mm",
+      "kind": "assumed-end",
+      "page": 2,
+      "text": "Стр. 2, BH1: глубина скважины не напечатана; взята по самой глубокой пробе или слою — 4 м. Таких мест ещё 2: стр. 1.",
+      "values": [
+        "4"
+      ],
+      "what": "BH1"
+    }
+  ],
+  "draft": {
+    "boreholes": [
+      {
+        "end_mm": 4000,
+        "ground_z_mm": 45200,
+        "id": "bh-1",
+        "label": "BH1",
+        "layers": [
+          {
+            "bottom_mm": 800,
+            "layer": "Sandy and Clayey SILT",
+            "src": {
+              "page": 1,
+              "quote": "0.0-0.8 Sandy and Clayey SILT Stiff to Hard"
+            },
+            "top_mm": 0
+          },
+          {
+            "bottom_mm": 3100,
+            "layer": "Silty CLAY",
+            "src": {
+              "page": 1,
+              "quote": "BH 1 0.8-3.1 Silty CLAY Very Stiff"
+            },
+            "top_mm": 800
+          },
+          {
+            "bottom_mm": 4000,
+            "layer": "Shale",
+            "src": {
+              "page": 1,
+              "quote": "3.1-4.0 Shale Low Strength"
+            },
+            "top_mm": 3100
+          }
+        ],
+        "samples": [
+          {
+            "from_mm": 600,
+            "gamma_kn_m3": null,
+            "ll_pct": null,
+            "method": "ss",
+            "n": 9,
+            "pl_pct": null,
+            "src": {
+              "page": 2,
+              "quote": "N = 9 ML MC<PL St 150"
+            },
+            "to_mm": 1000,
+            "uc_pocket_kpa": 150.0,
+            "uscs": "ML",
+            "w_pct": null
+          },
+          {
+            "from_mm": 1000,
+            "gamma_kn_m3": null,
+            "ll_pct": 41.0,
+            "method": "",
+            "n": null,
+            "pl_pct": null,
+            "src": {
+              "page": 1,
+              "quote": "BH1 1.0 Silty CLAY 18.0 41 21 8.0"
+            },
+            "to_mm": 1450,
+            "uc_pocket_kpa": null,
+            "uscs": null,
+            "w_pct": 18.0
+          },
+          {
+            "from_mm": 1600,
+            "gamma_kn_m3": null,
+            "ll_pct": null,
+            "method": "ss",
+            "n": 18,
+            "pl_pct": null,
+            "src": {
+              "page": 2,
+              "quote": "N = 18 CH MC≈PL VSt 320"
+            },
+            "to_mm": 2050,
+            "uc_pocket_kpa": 320.0,
+            "uscs": "CH",
+            "w_pct": null
+          },
+          {
+            "from_mm": 3000,
+            "gamma_kn_m3": null,
+            "ll_pct": null,
+            "method": "ss",
+            "n": 30,
+            "pen_mm": 100,
+            "pl_pct": null,
+            "src": {
+              "page": 2,
+              "quote": "N > 30 H"
+            },
+            "to_mm": 3450,
+            "uc_pocket_kpa": null,
+            "uscs": null,
+            "w_pct": null
+          }
+        ]
+      },
+      {
+        "end_mm": 1700,
+        "ground_z_mm": 0,
+        "id": "bh-2",
+        "label": "BH2",
+        "layers": [
+          {
+            "bottom_mm": 300,
+            "layer": "Sandy and Clayey SILT",
+            "src": {
+              "page": 1,
+              "quote": "0.0-0.3 Sandy and Clayey SILT Hard"
+            },
+            "top_mm": 0
+          },
+          {
+            "bottom_mm": 1400,
+            "layer": "Silty CLAY",
+            "src": {
+              "page": 1,
+              "quote": "BH 2 0.3-1.4 Silty CLAY Very Stiff to Hard"
+            },
+            "top_mm": 300
+          },
+          {
+            "bottom_mm": 1700,
+            "layer": "Shale",
+            "src": {
+              "page": 1,
+              "quote": "1.4-1.7 Shale Very Low to Low Strength"
+            },
+            "top_mm": 1400
+          }
+        ],
+        "samples": [
+          {
+            "from_mm": 500,
+            "gamma_kn_m3": null,
+            "ll_pct": 38.0,
+            "method": "",
+            "n": null,
+            "pl_pct": null,
+            "src": {
+              "page": 1,
+              "quote": "BH2 0.5 Silty CLAY 17.2 38 19 7.5"
+            },
+            "to_mm": 950,
+            "uc_pocket_kpa": null,
+            "uscs": null,
+            "w_pct": 17.2
+          }
+        ]
+      },
+      {
+        "end_mm": 1500,
+        "ground_z_mm": 0,
+        "id": "bh-3",
+        "label": "BH3",
+        "layers": [
+          {
+            "bottom_mm": 200,
+            "layer": "Clayey SILT",
+            "src": {
+              "page": 1,
+              "quote": "0.0-0.2 Clayey SILT Very Stiff"
+            },
+            "top_mm": 0
+          },
+          {
+            "bottom_mm": 1500,
+            "layer": "Silty CLAY",
+            "src": {
+              "page": 1,
+              "quote": "0.2-1.5 Silty CLAY Very Stiff"
+            },
+            "top_mm": 200
+          }
+        ],
+        "samples": [
+          {
+            "from_mm": 800,
+            "gamma_kn_m3": null,
+            "ll_pct": 43.0,
+            "method": "",
+            "n": null,
+            "pl_pct": null,
+            "src": {
+              "page": 1,
+              "quote": "BH3 0.8 Silty CLAY 19.1 43 22 8.5"
+            },
+            "to_mm": 1250,
+            "uc_pocket_kpa": null,
+            "uscs": null,
+            "w_pct": 19.1
+          }
+        ]
+      }
+    ],
+    "layers": [
+      {
+        "id": "Clayey SILT",
+        "name": "Clayey SILT",
+        "soil": "sandy_loam",
+        "src": {
+          "page": 1,
+          "quote": "0.0-0.2 Clayey SILT Very Stiff"
+        },
+        "values": []
+      },
+      {
+        "id": "Sandy and Clayey SILT",
+        "name": "Sandy and Clayey SILT",
+        "soil": "sandy_loam",
+        "src": {
+          "page": 1,
+          "quote": "0 - 0.7 18 - 28"
+        },
+        "values": [
+          {
+            "kind": "value",
+            "param": "gamma_kn_m3",
+            "src": {
+              "page": 1,
+              "quote": "0 - 0.7 18 - 28"
+            },
+            "v": 18.0
+          },
+          {
+            "kind": "value",
+            "param": "phi_deg",
+            "src": {
+              "page": 1,
+              "quote": "0 - 0.7 18 - 28"
+            },
+            "v": 28.0
+          }
+        ]
+      },
+      {
+        "id": "Shale",
+        "name": "Shale",
+        "soil": "rock",
+        "src": {
+          "page": 1,
+          "quote": "SHALE 22 15 30"
+        },
+        "values": [
+          {
+            "kind": "value",
+            "param": "c_kpa",
+            "src": {
+              "page": 1,
+              "quote": "SHALE 22 15 30"
+            },
+            "v": 15.0
+          },
+          {
+            "kind": "value",
+            "param": "gamma_kn_m3",
+            "src": {
+              "page": 1,
+              "quote": "SHALE 22 15 30"
+            },
+            "v": 22.0
+          },
+          {
+            "kind": "value",
+            "param": "phi_deg",
+            "src": {
+              "page": 1,
+              "quote": "SHALE 22 15 30"
+            },
+            "v": 30.0
+          }
+        ]
+      },
+      {
+        "id": "Silty CLAY",
+        "name": "Silty CLAY",
+        "soil": "loam",
+        "src": {
+          "page": 1,
+          "quote": "BH1-BH3 0.7-1.5m Silty CLAY 19 5 30"
+        },
+        "values": [
+          {
+            "kind": "value",
+            "param": "c_kpa",
+            "src": {
+              "page": 1,
+              "quote": "BH1-BH3 0.7-1.5m Silty CLAY 19 5 30"
+            },
+            "v": 5.0
+          },
+          {
+            "kind": "value",
+            "param": "gamma_kn_m3",
+            "src": {
+              "page": 1,
+              "quote": "BH1-BH3 0.7-1.5m Silty CLAY 19 5 30"
+            },
+            "v": 19.0
+          },
+          {
+            "kind": "value",
+            "param": "phi_deg",
+            "src": {
+              "page": 1,
+              "quote": "BH1-BH3 0.7-1.5m Silty CLAY 19 5 30"
+            },
+            "v": 30.0
+          }
+        ]
+      }
+    ],
+    "piles": [],
+    "recommendations": [],
+    "report": {
+      "date": "18 December 2025",
+      "engineer": "",
+      "file": "inputs/geology/au.pdf",
+      "id": "NE001",
+      "lab": "",
+      "licence": "",
+      "site_text": "Proposed dwelling, Lot 12 Example Street, Sampleton (made-up site)"
+    },
+    "schema": "sikkatu-geology/3",
+    "shallow": [
+      {
+        "borehole": "bh-1",
+        "depth_mm": 500,
+        "fs": 3.0,
+        "qa_t_m2": 12.24,
+        "src": {
+          "page": 1,
+          "quote": "500 120 kPa"
+        }
+      },
+      {
+        "borehole": "bh-1",
+        "depth_mm": 1000,
+        "fs": 3.0,
+        "qa_t_m2": 18.35,
+        "src": {
+          "page": 1,
+          "quote": "1,000 Silty CLAY 180 kPa"
+        }
+      },
+      {
+        "borehole": "bh-1",
+        "depth_mm": 2000,
+        "fs": 3.0,
+        "qa_t_m2": 25.49,
+        "src": {
+          "page": 1,
+          "quote": "2,000 250 kPa"
+        }
+      },
+      {
+        "borehole": "bh-1",
+        "depth_mm": 3000,
+        "fs": 3.0,
+        "qa_t_m2": 61.18,
+        "src": {
+          "page": 1,
+          "quote": "3,000 SHALE 600 kPa"
+        }
+      },
+      {
+        "borehole": "bh-2",
+        "depth_mm": 500,
+        "fs": 3.0,
+        "qa_t_m2": 12.24,
+        "src": {
+          "page": 1,
+          "quote": "500 120 kPa"
+        }
+      },
+      {
+        "borehole": "bh-2",
+        "depth_mm": 1000,
+        "fs": 3.0,
+        "qa_t_m2": 18.35,
+        "src": {
+          "page": 1,
+          "quote": "1,000 Silty CLAY 180 kPa"
+        }
+      },
+      {
+        "borehole": "bh-2",
+        "depth_mm": 2000,
+        "fs": 3.0,
+        "qa_t_m2": 25.49,
+        "src": {
+          "page": 1,
+          "quote": "2,000 250 kPa"
+        }
+      },
+      {
+        "borehole": "bh-2",
+        "depth_mm": 3000,
+        "fs": 3.0,
+        "qa_t_m2": 61.18,
+        "src": {
+          "page": 1,
+          "quote": "3,000 SHALE 600 kPa"
+        }
+      },
+      {
+        "borehole": "bh-3",
+        "depth_mm": 500,
+        "fs": 3.0,
+        "qa_t_m2": 12.24,
+        "src": {
+          "page": 1,
+          "quote": "500 120 kPa"
+        }
+      },
+      {
+        "borehole": "bh-3",
+        "depth_mm": 1000,
+        "fs": 3.0,
+        "qa_t_m2": 18.35,
+        "src": {
+          "page": 1,
+          "quote": "1,000 Silty CLAY 180 kPa"
+        }
+      },
+      {
+        "borehole": "bh-3",
+        "depth_mm": 2000,
+        "fs": 3.0,
+        "qa_t_m2": 25.49,
+        "src": {
+          "page": 1,
+          "quote": "2,000 250 kPa"
+        }
+      },
+      {
+        "borehole": "bh-3",
+        "depth_mm": 3000,
+        "fs": 3.0,
+        "qa_t_m2": 61.18,
+        "src": {
+          "page": 1,
+          "quote": "3,000 SHALE 600 kPa"
+        }
+      }
+    ]
+  },
+  "draft_file": "inputs/geology.draft.json",
+  "draft_sha256": "d2022749109160f46ea23fe15920eed3004cca5b056ed951e55721b08395dbc5",
+  "file": "inputs/geology/au.pdf",
+  "findings": [
+    {
+      "code": "geology-gwt-missing",
+      "hint": "Уточните уровень воды по отчёту изысканий.",
+      "ids": [
+        "bh-1"
+      ],
+      "message": "В скважине bh-1 нет уровня грунтовых вод.",
+      "severity": "warning"
+    },
+    {
+      "code": "geology-gwt-missing",
+      "hint": "Уточните уровень воды по отчёту изысканий.",
+      "ids": [
+        "bh-2"
+      ],
+      "message": "В скважине bh-2 нет уровня грунтовых вод.",
+      "severity": "warning"
+    },
+    {
+      "code": "geology-gwt-missing",
+      "hint": "Уточните уровень воды по отчёту изысканий.",
+      "ids": [
+        "bh-3"
+      ],
+      "message": "В скважине bh-3 нет уровня грунтовых вод.",
+      "severity": "warning"
+    }
+  ],
+  "pages": 2,
+  "requests": 4,
+  "scans": [],
+  "settled": 0,
+  "sha256": "c2a3ccf5ccb1fd60ff12d216089e9cfc1da979a47508d3d7e4a9b5c60b6e6b33",
+  "summary": {
+    "boreholes": [
+      {
+        "end_mm": 4000,
+        "ground_z_mm": 45200,
+        "gwt_depth_mm": null,
+        "id": "bh-1",
+        "label": "BH1",
+        "lat_lon": false,
+        "layers": 3,
+        "samples": 4
+      },
+      {
+        "end_mm": 1700,
+        "ground_z_mm": 0,
+        "gwt_depth_mm": null,
+        "id": "bh-2",
+        "label": "BH2",
+        "lat_lon": false,
+        "layers": 3,
+        "samples": 1
+      },
+      {
+        "end_mm": 1500,
+        "ground_z_mm": 0,
+        "gwt_depth_mm": null,
+        "id": "bh-3",
+        "label": "BH3",
+        "lat_lon": false,
+        "layers": 2,
+        "samples": 1
+      }
+    ],
+    "cpt": 0,
+    "layers": 4,
+    "pile_params": 0,
+    "piles": [],
+    "recommendations": 0,
+    "shallow": [
+      "BH1",
+      "BH2",
+      "BH3"
+    ]
+  }
+}

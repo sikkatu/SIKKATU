@@ -1,6 +1,13 @@
 {
-  "note": "Слова отчётов изысканий на их языках (PR 3.9): русский, английский, китайский, тайский; другие — по мере образцов. boreholes — как называют скважину перед её номером: название сравнивается без них, без регистра, пробелов и тире (BH – 1, BH-1, B-1, Скважина 1 и ZK1 — скважина 1). params и installs — словарь заголовков столбцов и видов свай; он идёт в запрос модели, чтобы она относила столбец к параметру на любом языке. soils — вид грунта слоя по его названию (слово ищется в любом месте названия, самое длинное первым). formulas — формулы давления, которые программа пересчитывает.",
-  "boreholes": ["borehole", "bore hole", "boring", "test hole", "bh", "b", "zk", "скважина", "скв.", "скв", "钻孔", "หลุมเจาะที่", "หลุมเจาะ"],
+  "note": "Слова отчётов изысканий на их языках (PR 3.9): русский, английский, китайский, тайский; с PR 6.9 ещё испанский, португальский, французский, итальянский, немецкий, вьетнамский и индонезийский; другие — по мере образцов. boreholes — как называют скважину перед её номером: название сравнивается без них, без регистра, пробелов и тире (BH – 1, BH-1, B-1, Скважина 1 и ZK1 — скважина 1). layers — как называют слой перед его номером (ИГЭ-2, Layer 2 и ②层 — слои 2, 2 и ②). numbers — слово «номер» между названием и числом (Boring No. 3). safety — как называют коэффициент запаса перед его числом. nothing — что пишут в ячейке, когда значения нет (NP — грунт не пластичен). params, kinds и installs — словарь заголовков столбцов и видов свай; он идёт в запрос модели, чтобы она относила столбец к параметру на любом языке. also — другие слова тех же видов: их знает программа, а в запрос они не идут, модель переводит сама. soils — вид грунта слоя по его названию: слово ищется в любом месте названия, самое длинное первым; пробел перед словом или после него — там слово начинается или кончается. В языках списка soils определение стоит перед существительным (Silty SAND — песок), и вид говорит последнее из слов; в языках списка soils_noun_first — после него (arena limosa, песок пылеватый), и вид говорит первое. with — слова, после которых названо то, чего в грунте немного (CLAY with gravel). to — слово между концами промежутка (BH1 to BH4), all — как называют все скважины сразу. levels — что стоит в заголовке столбца, когда в нём не глубины, а отметки над уровнем моря (м абс., m NAP, m ü. NN, mPD, R.L.); слово со звёздочкой — начало слова. formulas — формулы давления, которые программа пересчитывает.",
+  "boreholes": ["borehole", "bore hole", "boring", "test hole", "bh", "b", "zk", "скважина", "скважины", "скважине", "скв.", "скв", "钻孔", "หลุมเจาะที่", "หลุมเจาะ", "sondeo", "perforación", "perforacion", "barreno", "sondagem", "furo", "sondage", "forage", "sondaggio", "bohrung", "hố khoan", "hk", "titik bor"],
+  "layers": ["игэ", "слой", "элемент", "layer", "stratum", "unit", "层号", "层", "第", "ชั้นที่", "ชั้น", "capa", "estrato", "unidad", "camada", "couche", "strato", "bodenschicht", "schicht", "homogenbereich", "lớp", "lapisan"],
+  "nothing": ["n/a", "na", "nd", "n.d.", "n/d", "np", "n.p.", "n/p", "nv", "s/d", "n.a.", "н/о", "н.о.", "не опр.", "н/д", "н.д.", "непл.", "无", "未测", "..."],
+  "safety": ["f.s.", "f.s", "fs", "s.f.", "sf", "factor of safety", "safety factor", "коэффициент запаса", "коэф. запаса", "安全系数", "อัตราส่วนความปลอดภัย", "factor de seguridad", "fator de segurança", "coefficient de sécurité"],
+  "numbers": ["no.", "no", "nr.", "nr", "n°", "nº", "num.", "number", "№"],
+  "to": ["to", "до", "по", "至", "到", "ถึง", "a", "al", "hasta", "até", "à", "au", "jusqu'à", "bis", "đến", "tới", "sampai", "hingga", "s/d"],
+  "levels": ["nap", "nn", "nhn", "mpd", "m pd", "aod", "mod", "m od", "ahd", "rl", "r.l.", "reduced level", "elev*", "élév*", "msnm", "m.s.n.m.", "s.n.m.", "slm", "s.l.m.", "ngf", "taw", "npm", "n.p.m.", "m n.m.", "m n. m.", "amsl", "a.m.s.l.", "msl", "m.s.l.", "navd*", "ngvd*", "mshd", "kote*", "абс*", "отм*", "标高", "高程", "標高", "표고", "รทก", "ร.ท.ก.", "ค่าระดับ", "cao độ", "cao trình"],
+  "all": ["all", "every", "each", "все", "всех", "всем", "全部", "所有", "各", "ทุก", "todos", "todas", "toutes", "tous", "tutti", "tutte", "alle", "tất cả", "semua"],
   "params": {
     "density": ["ρ", "density", "плотность", "密度"],
     "unit_weight": ["γ", "γt", "unit weight", "удельный вес", "重度", "หน่วยน้ำหนัก"],
@@ -23,17 +30,36 @@
     "prebored": ["pre-bored", "prebored", "лидер", "เสาเข็มเจาะนำ"],
     "bored": ["bored", "cast-in-place", "буронабивная", "灌注桩", "เสาเข็มเจาะ"]
   },
+  "also": {
+    "normative": ["норм", "characteristic", "característic", "caratteristic", "caractéristique", "charakteristisch", "tiêu chuẩn"],
+    "design": ["расч", "design", "diseño", "projeto", "calcul", "progetto", "bemessung", "tính toán"],
+    "driven": ["забивн", "hincad", "cravad", "battu", "infiss", "ramm", "đóng", "pancang"],
+    "prebored": ["preperforad", "pré-perfurad", "préfor", "preforat", "vorgebohrt", "khoan dẫn"],
+    "bored": ["буронабивн", "буров", "perforad", "barrenad", "escavad", "foré", "trivellat", "bohrpfahl", "khoan nhồi", "cọc nhồi", "tiang bor"]
+  },
   "soils": [
-    ["fill", ["fill", "made ground", "насыпн", "填土", "ดินถม"]],
-    ["organic", ["peat", "organic", "торф", "ил ", "泥炭", "淤泥"]],
-    ["loam", ["суглинок", "суглинк", "silty clay", "粉质黏土", "粉质粘土"]],
-    ["sandy_loam", ["супесь", "супес", "clayey silt"]],
-    ["clay", ["clay", "глина", "глин", "黏土", "粘土", "ดินเหนียว"]],
-    ["silt", ["silt", "粉土", "ดินตะกอน"]],
-    ["sand", ["sand", "песок", "песк", "砂", "ทราย"]],
-    ["gravel", ["gravel", "гравий", "галечник", "щебень", "砾", "卵石", "กรวด"]],
-    ["rock", ["rock", "скальн", "泥岩", "砂岩", "基岩", "风化", "หิน"]]
+    ["fill", ["fill", "made ground", "填土", "auffüllung", "aufschüttung", "ophoging", "fyllning", "fylling", "fyld", "täyttö", "feltöltés", "dolgu", "매립", "盛土", "埋土", "भराव"]],
+    ["organic", ["peat", "organic", "泥炭", "淤泥", "有机质", "torf", "mudde", "veen", "torv", "turve", "tőzeg", " turba", "이탄", "腐植土"]],
+    ["loam", ["silty clay", "粉质黏土", "粉质粘土", "lehm", "leem"]],
+    ["sandy_loam", ["clayey silt"]],
+    ["clay", ["clay", "黏土", "粘土", "粘性土", " ton ", " tone ", " klei", " lera", " leire", " ler ", " savi", "agyag", " kil", "점토", "चिकनी मिट्टी"]],
+    ["silt", ["silt", "粉土", "schluff", "iszap", "실트", "シルト", "गाद"]],
+    ["sand", ["sand", "砂", "zand", "hiekka", "homok", " kum", "모래", "रेत", "बालू"]],
+    ["gravel", ["gravel", "cobble", "boulder", "砾", "礫", "卵石", "kies", "schotter", "grind", "grus", " sora", "kavics", "çakıl", "자갈", "बजरी"]],
+    ["rock", ["rock", "sandstone", "siltstone", "mudstone", "claystone", "limestone", "shale", "granite", "basalt", "gneiss", "schist", "岩", "风化", "fels", "sandstein", "kalkstein", "tonstein", "granit", "gestein", "fjell", "kallio", "kőzet", " kaya", "암반", "풍화암", "연암", "경암", "चट्टान"]]
   ],
+  "soils_noun_first": [
+    ["fill", ["насыпн", "техногенн", "насипн", "ดินถม", "relleno", "aterro", "remblai", "riporto", "umplutur", "nasyp", "navážk", "επιχώσεις", "đất đắp", "đất san lấp", "timbunan", "tambakan", "ردم", "מילוי", "خاکریز"]],
+    ["organic", ["торф", " ил ", " илы ", "заторфов", "turba", "turfa", "tourbe", "torba", "turbă", "rašelin", "namuł", "τύρφη", "than bùn", "gambut", "lodo orgánico"]],
+    ["loam", ["суглинок", "суглинк", "arcilla limosa", "argila siltosa", "argile limoneuse", "argilla limosa", "hlína", "sét pha", "lempung lanauan"]],
+    ["sandy_loam", ["супесь", "супес", "супіс", "limo arcilloso", "silte argiloso", "limon argileux", "limo argilloso", "cát pha"]],
+    ["clay", ["глина", "глины", "глин ", "ดินเหนียว", "arcilla", "argila", "argile", "argilla", "argilă", " jíl", " íl ", "άργιλος", "đất sét", "lempung", "tanah liat", "طين", "חרסית"]],
+    ["silt", ["ดินตะกอน", " limo ", " limos ", "silte", " limon", " limons ", "bụi", "lanau", "kelodak", " pył", " praf", "ιλύς", "سلت", "غرين", "סילט"]],
+    ["sand", ["песок", "песк", "пісок", "піск", "ทราย", "arena", "areia", "sable", "sabbia", "nisip", "piasek", "piask", "písek", "písk", "piesok", "άμμος", "cát", "pasir", "رمل", "ماسه", "חול"]],
+    ["gravel", ["гравий", "гравел", "галечн", "щебен", "дресв", "гравій", "กรวด", "grava", "cascalho", "pedregulho", "gravier", "graves ", "ghiaia", "pietriș", "żwir", "štěrk", "štrk", "χάλικες", "cuội", "sỏi", "kerikil", "حصى", "חצץ"]],
+    ["rock", ["скальн", "скельн", "песчаник", "известняк", "алевролит", "аргиллит", "сланец", "หิน", "roca", "rocha", "roche", "roccia", "rocă", "arenisca", "caliza", "lutita", "granito", "basalto", "arenito", "calcário", "folhelho", "calcaire", "grès", "arenaria", "calcare", "skała", "skála", "βράχος", "đá gốc", "batuan", "صخر", "סלע", "سنگ"]]
+  ],
+  "with": ["with", "w/", "trace", "traces", "some", "mit", "med", "met", "с", "со", "з", "con", "avec", "com", "z", "s", "cu", "dengan", "ปน", "夹", "混", "含", "섞인"],
   "formulas": {
     "skempton": ["skempton", "скемптон", "สเก็มตัน"]
   }

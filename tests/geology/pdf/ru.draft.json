@@ -504,9 +504,9 @@
   "file": "inputs/geology/ru.pdf",
   "findings": [],
   "pages": 3,
-  "requests": 2,
+  "requests": 5,
   "scans": [],
-  "settled": 1,
+  "settled": 0,
   "sha256": "f340d02b88c383c607c61b5408ebcdebd41212367e5fe6eea6ee79e49c5d5bdc",
   "summary": {
     "boreholes": [

@@ -22,8 +22,8 @@ use serde::Serialize;
 use serde_json::{Map, Value as Json};
 use sikkatu_llm::{Image, LlmError, Message, Problem, Prompt, Request, TaskClass};
 
-use crate::geology_data;
-use crate::geology_read::{count_of, Answer, PageText, Reading, Which};
+use crate::geology_data::{self, mark_in};
+use crate::geology_read::{count_of, Answer, PageText, Reading, SampleLine, Which};
 use crate::pdf::{line_of, loose, numbers_in, Page, SCAN_DPI};
 
 /// The template of the first reading.
@@ -55,7 +55,7 @@ const TO: &str = "[[to here]]";
 // ---------------------------------------------------------------- the fields of an answer
 
 /// The sections of an answer with the fields of their lines, in the order a table has them.
-const SECTIONS: [(&str, &[&str]); 17] = [
+static SECTIONS: [(&str, &[&str]); 17] = [
     (
         "report",
         &["what", "place", "text", "number", "page", "quote"],
@@ -227,6 +227,12 @@ const SECTIONS: [(&str, &[&str]); 17] = [
     ("labels", &["label", "page", "quote"]),
 ];
 
+/// The fields of the section `name`.
+pub(crate) fn section_fields(name: &str) -> &'static [&'static str] {
+    let of = SECTIONS.iter().find(|(n, _)| *n == name);
+    of.map_or(&[], |(_, fields)| *fields)
+}
+
 /// The fields that take one of a few words, with those words.
 const WORDS: [(&str, &[&str]); 5] = [
     (
@@ -251,24 +257,21 @@ const WORDS: [(&str, &[&str]); 5] = [
     ("shape", &["square", "round"]),
 ];
 
+/// The field `f` of the section `section` as a template names it, with the words it takes.
+pub(crate) fn words_of(section: &str, f: &str) -> String {
+    match (WORDS.iter().find(|(name, _)| *name == f), f) {
+        (Some((_, of)), _) => format!("{f} ({})", of.join("|")),
+        // The allowable pressure is one value, the loads of a pile are one for each factor.
+        (None, "qa") if section == "pile_rows" => "qa ([{fs, v}])".to_string(),
+        (None, f) => f.to_string(),
+    }
+}
+
 /// The fields of an answer as its template names them: a section a line. A server that forces a
 /// schema does not show it to the model, and most force none.
 pub fn fields() -> String {
-    let words: BTreeMap<&str, &[&str]> = WORDS.into_iter().collect();
-    let field = |f: &&str| match (words.get(f), *f) {
-        (Some(of), _) => format!("{f} ({})", of.join("|")),
-        (None, "qa") => "qa ([{fs, v}])".to_string(),
-        (None, f) => f.to_string(),
-    };
     let section = |(name, all): &(&str, &[&str])| {
-        // The allowable pressure is one value, the loads of a pile are one for each factor.
-        let of: Vec<String> = match *name {
-            "pile_rows" => all.iter().map(field).collect(),
-            _ => all
-                .iter()
-                .map(|f| if *f == "qa" { "qa".into() } else { field(f) })
-                .collect(),
-        };
+        let of: Vec<String> = all.iter().map(|f| words_of(name, f)).collect();
         format!("{name}: {}", of.join(", "))
     };
     SECTIONS.iter().map(section).collect::<Vec<_>>().join("\n")
@@ -397,6 +400,38 @@ pub fn parts<'a>(pages: impl IntoIterator<Item = &'a Page>, which: Which, room: 
     out
 }
 
+/// `part`, some lines of a page, in as few parts as their rows need answers of the room `room`.
+pub fn in_pieces(part: &Part, pages: &[PageText], room: Room) -> Vec<Part> {
+    let Some(page) = pages.iter().find(|p| p.number == part.pages[0]) else {
+        return Vec::new();
+    };
+    let rows = |run: &(usize, usize)| rows_of(&page.lines[run.0..run.1]);
+    let cut = |run: &(usize, usize)| {
+        let n = rows(run).div_ceil(room.rows).max(1);
+        pieces(&page.lines, *run, n)
+    };
+    let mut out: Vec<Part> = Vec::new();
+    let mut taken = 0;
+    for run in part.lines.iter().flat_map(cut) {
+        let n = rows(&run);
+        match out.last_mut() {
+            Some(of) if taken + n <= room.rows => {
+                of.lines.push(run);
+                taken += n;
+            }
+            _ => {
+                let lines = vec![run];
+                out.push(Part {
+                    lines,
+                    ..part.clone()
+                });
+                taken = n;
+            }
+        }
+    }
+    out
+}
+
 /// The two halves of `part`, whose answer had no room or could not be read; none when there is
 /// nothing to part.
 pub fn halves(part: &Part, pages: &[PageText]) -> Option<[Part; 2]> {
@@ -460,33 +495,96 @@ fn is_doubled(l: &Json, line: &str) -> bool {
 /// `other` has, or that are of a table of which one of the two has taken others, or like others on
 /// their page: what to ask `own` for once more. A model that writes out a long table now and
 /// then passes over a row, or takes a cell for its neighbour, and nothing but the page itself
-/// and the other reading would tell.
-pub fn missed(pages: &[PageText], own: &[Answer], other: &[Answer]) -> Vec<Part> {
-    not_taken(pages, [own, other], |reading, l, line| {
+/// and the other reading would tell. The lines `done` are those the program has read itself.
+pub fn missed(pages: &[PageText], own: &[Answer], other: &[Answer], done: &Done) -> Vec<Part> {
+    not_taken(pages, [own, other], done, |reading, l, line| {
         reading == 0 && !is_doubled(l, line)
     })
 }
 
+/// Lines of pages nobody is to be asked for any more, by their numbers from 0.
+pub type Done = BTreeMap<u32, BTreeSet<usize>>;
+
+/// Whether an answer has values of the ground in it, and not only words about the report.
+pub fn has_data(a: &Answer) -> bool {
+    let v = serde_json::to_value(&a.reading).unwrap_or_default();
+    let has = |name: &&str| v[*name].as_array().is_some_and(|lines| !lines.is_empty());
+    let more = ["logs", "layers", "pile_tables", "pressure_methods"];
+    TABLES.iter().chain(&more).any(has)
+}
+
+/// The pages the model is to read itself, though their text or tables have been asked about:
+/// those of boreholes of which the `readings` know neither a test nor a layer. None when there is
+/// no such borehole; and when no borehole is known at all, nothing is told of the pages.
+pub fn unread(pages: &[PageText], readings: [&[Answer]; 2]) -> Option<BTreeSet<u32>> {
+    let all = || readings.into_iter().flatten().map(|a| &a.reading);
+    let key = |name: &String| geology_data::borehole_key(name);
+    let mut named: BTreeSet<String> = all()
+        .flat_map(|r| &r.logs)
+        .map(|l| key(&l.borehole))
+        .collect();
+    let blown = |l: &&SampleLine| !geology_data::absent(&l.n) || !geology_data::absent(&l.blows);
+    let mut told: BTreeSet<String> = all()
+        .flat_map(|r| &r.samples)
+        .filter(blown)
+        .map(|l| key(&l.borehole))
+        .collect();
+    told.extend(all().flat_map(|r| &r.log_layers).map(|l| key(&l.borehole)));
+    let has_cpt = all().any(|r| !r.cpt.is_empty());
+    if named.is_empty() && told.is_empty() {
+        return (!has_cpt).then(BTreeSet::new);
+    }
+    named.retain(|b| !told.contains(b));
+    let of_them = |p: &&PageText| {
+        let of: BTreeSet<String> = p
+            .lines
+            .iter()
+            .flat_map(|l| geology_data::labels_in(l))
+            .map(|l| key(&l))
+            .collect();
+        // A page with all of them is a list or a plan.
+        let few = of.len() < 3 && of.iter().any(|b| named.contains(b));
+        few && rows_of(&p.lines) >= UNREAD_ROWS
+    };
+    let pages = pages
+        .iter()
+        .filter(of_them)
+        .map(|p| p.number)
+        .take(UNREAD_MAX);
+    (!named.is_empty()).then(|| pages.collect())
+}
+
+/// A log has so many lines with numbers at least; and so many pages of them are read.
+const UNREAD_ROWS: usize = 3;
+const UNREAD_MAX: usize = 40;
+
 /// The rows that no reading has taken in any way, by their pages.
-pub fn rows_left(pages: &[PageText], readings: [&[Answer]; 2]) -> BTreeMap<u32, Vec<String>> {
+pub fn rows_left(
+    pages: &[PageText],
+    readings: [&[Answer]; 2],
+    done: &Done,
+) -> BTreeMap<u32, Vec<String>> {
     let rows = |part: Part| {
         let page = pages.iter().find(|p| p.number == part.pages[0])?;
         let runs = part.lines.iter();
         let of = runs.flat_map(|(from, to)| &page.lines[*from..*to]);
         Some((page.number, of.cloned().collect()))
     };
-    let all = not_taken(pages, readings, |_, _, _| true);
+    let all = not_taken(pages, readings, done, |_, _, _| true);
     all.into_iter().filter_map(rows).collect()
 }
 
 /// The pages with rows of tables that one of the `readings` has taken and the other has not.
-pub fn read_once(pages: &[PageText], [a, b]: [&[Answer]; 2]) -> BTreeSet<u32> {
+pub fn read_once(pages: &[PageText], [a, b]: [&[Answer]; 2], done: &Done) -> BTreeSet<u32> {
     let rows = |parts: Vec<Part>| -> BTreeMap<u32, usize> {
         let of = |p: Part| (p.pages[0], p.lines.iter().map(|(from, to)| to - from).sum());
         parts.into_iter().map(of).collect()
     };
-    let left = rows(not_taken(pages, [a, b], |_, _, _| true));
-    let lacks = |own, other| rows(not_taken(pages, [own, other], |reading, _, _| reading == 0));
+    let left = rows(not_taken(pages, [a, b], done, |_, _, _| true));
+    let lacks = |own, other| {
+        let of = |reading: usize, _: &Json, _: &str| reading == 0;
+        rows(not_taken(pages, [own, other], done, of))
+    };
     let more =
         |(page, n): (u32, usize)| (n > left.get(&page).copied().unwrap_or(0)).then_some(page);
     let all = lacks(a, b).into_iter().chain(lacks(b, a));
@@ -498,6 +596,7 @@ pub fn read_once(pages: &[PageText], [a, b]: [&[Answer]; 2]) -> BTreeSet<u32> {
 fn not_taken(
     pages: &[PageText],
     readings: [&[Answer]; 2],
+    done: &Done,
     counts: impl Fn(usize, &Json, &str) -> bool,
 ) -> Vec<Part> {
     // The lines with a quote, by their pages: of which reading, and whether they are of a table.
@@ -538,7 +637,29 @@ fn not_taken(
             all.any(|(l, _, _)| l.contains(p.lines[i].as_str()))
         };
         let of_table = |i: usize| holds(i, &|table, _| table);
-        let taken = |i: usize| holds(i, &|_, counts| counts);
+        let done = done.get(&p.number);
+        // The numbers of what was read here: the depths of a row of values may stand in the line
+        // over it, and are read with it.
+        let own = quoted.get(&u64::from(p.number))?.iter();
+        let own = own
+            .filter(|(reading, _, l)| counts(*reading, l, ""))
+            .flat_map(|(_, _, l)| {
+                let fields = l.as_object().into_iter().flatten();
+                let fields = fields.filter(|(f, _)| !["page", "quote"].contains(&&f[..]));
+                fields
+                    .flat_map(|(_, v)| numbers_in(v.as_str().unwrap_or("")))
+                    .collect::<Vec<_>>()
+            });
+        let own: BTreeSet<String> = own.collect();
+        let quoted_at = |i: usize| p.lines.get(i).is_some() && holds(i, &|_, counts| counts);
+        let read_with = |i: usize| {
+            let beside = quoted_at(i + 1) || (i > 0 && quoted_at(i - 1));
+            beside && numbers_in(&p.lines[i]).iter().all(|n| own.contains(n))
+        };
+        let taken = |i: usize| {
+            let done = done.is_some_and(|lines| lines.contains(&i));
+            done || quoted_at(i) || read_with(i)
+        };
         // The rows with nothing between them are of one table: the first tells which.
         let all = (0..p.lines.len()).filter(|i| is_row(&p.lines[*i]));
         let rows: Vec<(usize, usize)> = all.enumerate().map(|(k, i)| (i - k, i)).collect();
@@ -885,12 +1006,15 @@ fn mended(
             (_, Some(is)) => is,
             ("what", None) => return None,
             ("place", None) => "other".into(),
-            ("kind", None) => kind_of(&word).into(),
+            ("kind", None) => kind_of(given),
             // A way of driving nobody knows is asked for again.
             ("install", None) => install_of(given).unwrap_or_else(|| given.clone()),
             (_, None) => shape_of(&word, &out).into(),
         };
         out.insert(f.to_string(), is.into());
+    }
+    if let Some(Json::String(layer)) = out.get("layer") {
+        out.insert("layer".into(), geology_data::layer_id(layer).into());
     }
     if section == "layer_values" {
         // A property the program does not know is none it could use.
@@ -963,9 +1087,13 @@ fn loads(given: Option<Json>) -> Json {
 }
 
 /// The decimal mark the pages print, when the answer does not name it.
-fn mark_of(pages: &[&PageText]) -> String {
+pub(crate) fn mark_of(pages: &[&PageText]) -> String {
+    let lines = || pages.iter().flat_map(|p| &p.lines);
+    if let Some(mark) = mark_in(lines()) {
+        return mark.to_string();
+    }
     let (mut points, mut commas) = (0, 0);
-    for l in pages.iter().flat_map(|p| &p.lines) {
+    for l in lines() {
         let c: Vec<char> = l.chars().collect();
         for w in c.windows(3) {
             if w[0].is_ascii_digit() && w[2].is_ascii_digit() {
@@ -977,11 +1105,16 @@ fn mark_of(pages: &[&PageText]) -> String {
     if commas > points { "," } else { "." }.to_string()
 }
 
-fn kind_of(word: &str) -> &'static str {
-    match word {
-        w if w.starts_with("norm") || w.starts_with("char") => "normative",
-        w if w.starts_with("des") || w.starts_with("calc") => "design",
-        _ => "value",
+/// Whether a value of a layer is a normative or a design one, as its heading says.
+pub(crate) fn kind_of(said: &str) -> String {
+    let low = said.trim().to_lowercase();
+    match &low[..] {
+        w if w.starts_with("norm") || w.starts_with("char") => "normative".into(),
+        w if w.starts_with("des") || w.starts_with("calc") => "design".into(),
+        w => {
+            let of = &geology_data::words().kinds;
+            geology_data::said_of(of, w).unwrap_or_else(|| "value".into())
+        }
     }
 }
 
@@ -1004,24 +1137,15 @@ fn by_words(table: &BTreeMap<String, Vec<String>>, given: &str) -> Option<String
         .pop()
 }
 
-fn param_of(given: &str) -> Option<String> {
+pub(crate) fn param_of(given: &str) -> Option<String> {
     let table = &geology_data::words().params;
     by_words(table, given).or_else(|| by_words(table, &given.replace(' ', "_")))
 }
 
-fn install_of(given: &str) -> Option<String> {
+pub(crate) fn install_of(given: &str) -> Option<String> {
     let table = &geology_data::words().installs;
-    if let Some(is) = by_words(table, given) {
-        return Some(is);
-    }
     // The longest word of the table the text has in it: "pre-bored driven pile" is no driven one.
-    let low = given.to_lowercase();
-    let all = table
-        .iter()
-        .flat_map(|(name, words)| words.iter().map(move |w| (name, w.to_lowercase())));
-    let held = all.filter(|(_, w)| !w.is_empty() && low.contains(w.as_str()));
-    held.max_by_key(|(_, w)| w.chars().count())
-        .map(|(name, _)| name.clone())
+    by_words(table, given).or_else(|| geology_data::said_of(table, given))
 }
 
 /// The section of a pile that was not named: a side by a side is a square, and else a bored pile
@@ -1049,16 +1173,8 @@ mod tests {
     use crate::geology_read::shown_pages;
     use serde_json::json;
 
-    fn page_of_lines(number: u32, lines: Vec<String>) -> Page {
-        Page {
-            number,
-            laid: lines.clone(),
-            lines,
-        }
-    }
-
     fn page(n: u32, lines: &[&str]) -> Page {
-        page_of_lines(n, lines.iter().map(|l| l.to_string()).collect())
+        Page::of_lines(n, lines.iter().map(|l| l.to_string()).collect())
     }
 
     /// A page with a table of `rows` rows under a heading of two lines.
@@ -1066,7 +1182,7 @@ mod tests {
         let mut lines = vec!["LOG OF BORING BH-1".to_string(), "Depth N W".to_string()];
         lines.extend((0..rows).map(|i| format!("{i}.50 {} 18.2", 10 + i)));
         lines.push("Remarks: none.".to_string());
-        page_of_lines(n, lines)
+        Page::of_lines(n, lines)
     }
 
     const ROOM: Room = Room { rows: 20 };
@@ -1244,33 +1360,38 @@ mod tests {
         let log = json!({"borehole": "BH-1", "ground": "3.20", "page": 4, "quote": lines[0]});
         let a = [answer(json!({"logs": [log], "samples": [row(4)]}))];
         let b = [answer(json!({"samples": [row(4)]}))];
+        // Nothing was read by the program here.
+        let none = Done::new();
         // The heading over the rows and what is of another table stay where they are, and so does
         // a page on which nothing was found.
-        let all = missed(&shown, &a, &b);
+        let all = missed(&shown, &a, &b, &none);
         assert_eq!(all.len(), 1);
-        let left = rows_left(&shown, [&a, &b]);
+        let left = rows_left(&shown, [&a, &b], &none);
         assert_eq!(left[&4], [lines[5], lines[6], lines[8]]);
         assert_eq!(
             (&all[0].pages[..], &all[0].lines[..]),
             (&[4][..], &[(5, 7), (8, 9)][..])
         );
-        assert_eq!(missed(&shown, &b, &a), all);
+        assert_eq!(missed(&shown, &b, &a, &none), all);
         // What the other has taken is asked for as well; a row the page prints in two lines is
         // taken with both.
         let c = [answer(json!({"samples": [row(5), row(6)]}))];
-        assert_eq!(missed(&shown, &a, &c)[0].lines, [(5, 7), (8, 9)]);
-        assert_eq!(missed(&shown, &c, &a)[0].lines, [(4, 5), (8, 9)]);
-        assert_eq!(rows_left(&shown, [&a, &c])[&4], [lines[8]]);
-        assert_eq!(read_once(&shown, [&a, &c]), [4].into());
-        assert!(read_once(&shown, [&a, &b]).is_empty(), "both lack the same");
+        assert_eq!(missed(&shown, &a, &c, &none)[0].lines, [(5, 7), (8, 9)]);
+        assert_eq!(missed(&shown, &c, &a, &none)[0].lines, [(4, 5), (8, 9)]);
+        assert_eq!(rows_left(&shown, [&a, &c], &none)[&4], [lines[8]]);
+        assert_eq!(read_once(&shown, [&a, &c], &none), [4].into());
+        assert!(
+            read_once(&shown, [&a, &b], &none).is_empty(),
+            "both lack the same"
+        );
         let d = [answer(json!({"samples": [row(4), row(5), row(6), row(8)]}))];
-        assert_eq!(missed(&shown, &d, &b), []);
-        assert_eq!(missed(&shown, &b, &d)[0].lines, [(5, 7), (8, 9)]);
-        assert_eq!(read_once(&shown, [&b, &d]), [4].into());
+        assert_eq!(missed(&shown, &d, &b, &none), []);
+        assert_eq!(missed(&shown, &b, &d, &none)[0].lines, [(5, 7), (8, 9)]);
+        assert_eq!(read_once(&shown, [&b, &d], &none), [4].into());
         let (split, _) = shown_pages(&[page(4, &["1.00 1.45 CL", "18.9 2.04 50", "2.00 2.45 17"])]);
         let two = json!({"from": "1.00", "page": 4, "quote": "1.00 1.45 CL 18.9 2.04 50"});
         let two = [answer(json!({"samples": [two]}))];
-        assert_eq!(missed(&split, &two, &two)[0].lines, [(2, 3)]);
+        assert_eq!(missed(&split, &two, &two, &none)[0].lines, [(2, 3)]);
         // A number that is printed once and read into two columns is not taken well; the blows of
         // a sample may be its N.
         let of = |more: Json| {
@@ -1282,10 +1403,10 @@ mod tests {
         };
         let ill = of(json!({"w": "18.9", "gamma": "18.9", "n": "50", "blows": "50"}));
         let well = of(json!({"w": "18.9", "gamma": "2.04", "n": "50", "blows": "50"}));
-        assert_eq!(missed(&shown, &ill, &ill)[0].lines, [(4, 5)]);
-        assert_eq!(missed(&shown, &ill, &well)[0].lines, [(4, 5)]);
-        assert_eq!(missed(&shown, &well, &ill), []);
-        assert!(rows_left(&shown, [&ill, &ill]).is_empty());
+        assert_eq!(missed(&shown, &ill, &ill, &none)[0].lines, [(4, 5)]);
+        assert_eq!(missed(&shown, &ill, &well, &none)[0].lines, [(4, 5)]);
+        assert_eq!(missed(&shown, &well, &ill, &none), []);
+        assert!(rows_left(&shown, [&ill, &ill], &none).is_empty());
         // Every wanted place has its marks, and only what is there is taken.
         let r = request(Which::B, &all[0], &shown, None).unwrap();
         let text = &r.messages[0].content;
@@ -1305,6 +1426,57 @@ mod tests {
             .collect();
         assert_eq!(quotes, [lines[5], lines[8]]);
         assert_eq!(v["logs"], json!([]));
+    }
+
+    /// The model reads the pages of a borehole itself when nobody knows what it went through, and
+    /// of no other.
+    #[test]
+    fn a_borehole_nobody_knows_is_read_page_by_page() {
+        let rows = ["1.50 9 18.2", "3.00 16 21.0", "4.50 27 15.4"];
+        let (shown, _) = shown_pages(&[
+            page(
+                1,
+                &["Borings BH-1, BH-2 and BH-3", rows[0], rows[1], rows[2]],
+            ),
+            page(2, &["Log of BH-1", rows[0], rows[1], rows[2]]),
+            page(3, &["Log of BH-2", rows[0], rows[1], rows[2]]),
+            page(4, &["Photo of BH-2"]),
+        ]);
+        let answer = |v: Json| {
+            let mut v = v;
+            v["decimal_mark"] = ".".into();
+            let part = Part::text(vec![1]);
+            mend(&mut v, &part, &shown);
+            let reading = serde_json::from_value(v).unwrap();
+            vec![Answer { part, reading }]
+        };
+        let head = |name: &str| json!({"borehole": name, "ground": "1", "page": 1, "quote": "x"});
+        let of = |name: &str, more: Json| {
+            let mut v = json!({"borehole": name, "from": "1.50", "page": 1, "quote": "x"});
+            v.as_object_mut()
+                .unwrap()
+                .extend(more.as_object().unwrap().clone());
+            v
+        };
+        let logs = json!([head("BH-1"), head("BH-2")]);
+        let blows = of("BH-1", json!({"n": "9"}));
+        // Water content alone does not tell what BH-2 went through.
+        let water = of("BH-2", json!({"w": "18.2"}));
+        let a = answer(json!({"logs": logs, "samples": [blows, water]}));
+        let none = Vec::new();
+        assert_eq!(unread(&shown, [&a, &none]), Some([3].into()));
+        let layer = json!({"borehole": "BH 2", "layer": "1", "top": "0", "page": 1, "quote": "x"});
+        let b = answer(json!({"log_layers": [layer]}));
+        assert_eq!(unread(&shown, [&a, &b]), None);
+        // Without a borehole there is nothing to look for, but in the pictures.
+        assert_eq!(unread(&shown, [&none, &none]), Some(BTreeSet::new()));
+        let test = json!({"test": "CPT-1", "depth": "1", "qc": "2", "page": 1, "quote": "x"});
+        let cpt = answer(json!({"cpt": [test]}));
+        assert_eq!(unread(&shown, [&cpt, &none]), None);
+        assert!(has_data(&a[0]) && has_data(&cpt[0]));
+        assert!(!has_data(
+            &answer(json!({"recommendations": [{"text": "x", "page": 1}]}))[0]
+        ));
     }
 
     #[test]

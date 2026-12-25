@@ -1,0 +1,212 @@
+[
+ {
+  "decimal_mark": ",",
+  "report": [
+   {
+    "what": "object",
+    "place": "cover",
+    "text": "Neubau Einfamilienhaus, Musterstraße 1, 80000 Musterstadt (erfundener Standort)",
+    "number": "",
+    "page": 1,
+    "quote": "Neubau Einfamilienhaus, Musterstraße 1, 80000 Musterstadt (erfundener Standort)."
+   },
+   {
+    "what": "report_id",
+    "place": "cover",
+    "text": "2026-01",
+    "number": "",
+    "page": 1,
+    "quote": "Projekt-Nr. 2026-01, 25.01.2026."
+   },
+   {
+    "what": "date",
+    "place": "cover",
+    "text": "25.01.2026",
+    "number": "",
+    "page": 1,
+    "quote": "Projekt-Nr. 2026-01, 25.01.2026."
+   },
+   {
+    "what": "boreholes",
+    "place": "introduction",
+    "text": "3 Kleinrammbohrungen (BS 1 bis BS 3)",
+    "number": "3",
+    "page": 1,
+    "quote": "Es wurden 3 Kleinrammbohrungen (BS 1 bis BS 3) bis 5,0 m Tiefe ausgeführt."
+   }
+  ],
+  "recommendations": [
+   {
+    "text": "Streifenfundamente sind mindestens 1,0 m tief in Schicht 2 oder tiefer in Schicht 3 zu gründen.",
+    "page": 1
+   }
+  ]
+ },
+ {
+  "decimal_mark": ",",
+  "report": [
+   {
+    "what": "object",
+    "place": "cover",
+    "text": "Neubau Einfamilienhaus, Musterstraße 1, 80000 Musterstadt (erfundener Standort)",
+    "number": "",
+    "page": 1,
+    "quote": "Neubau Einfamilienhaus, Musterstraße 1, 80000 Musterstadt (erfundener Standort)."
+   },
+   {
+    "what": "report_id",
+    "place": "cover",
+    "text": "2026-01",
+    "number": "",
+    "page": 1,
+    "quote": "Projekt-Nr. 2026-01, 25.01.2026."
+   },
+   {
+    "what": "date",
+    "place": "cover",
+    "text": "25.01.2026",
+    "number": "",
+    "page": 1,
+    "quote": "Projekt-Nr. 2026-01, 25.01.2026."
+   },
+   {
+    "what": "boreholes",
+    "place": "introduction",
+    "text": "3 Kleinrammbohrungen (BS 1 bis BS 3)",
+    "number": "3",
+    "page": 1,
+    "quote": "Es wurden 3 Kleinrammbohrungen (BS 1 bis BS 3) bis 5,0 m Tiefe ausgeführt."
+   }
+  ],
+  "recommendations": [
+   {
+    "text": "Streifenfundamente sind mindestens 1,0 m tief in Schicht 2 oder tiefer in Schicht 3 zu gründen.",
+    "page": 1
+   }
+  ]
+ },
+ {
+  "kinds": [
+   {
+    "kind": "1.1",
+    "section": "logs",
+    "columns": [
+     "borehole",
+     "ground",
+     "end",
+     "-"
+    ],
+    "all": [
+     "unit: m"
+    ]
+   },
+   {
+    "kind": "1.2",
+    "section": "logs",
+    "columns": [
+     "borehole",
+     "-",
+     "water",
+     "-"
+    ],
+    "all": [
+     "unit: m"
+    ]
+   },
+   {
+    "kind": "1.3",
+    "section": "log_layers",
+    "columns": [
+     "borehole",
+     "layer",
+     "top",
+     "bottom"
+    ],
+    "all": [
+     "unit: m"
+    ]
+   },
+   {
+    "kind": "1.4",
+    "section": "layer_values",
+    "columns": [
+     "layer",
+     "unit_weight",
+     "-",
+     "friction_angle",
+     "cohesion",
+     "modulus"
+    ],
+    "all": [
+     "kind: normative",
+     "unit_weight: kN/m³",
+     "cohesion: kN/m²",
+     "modulus: MN/m²"
+    ]
+   }
+  ],
+  "tables": []
+ },
+ {
+  "kinds": [
+   {
+    "kind": "1.4",
+    "section": "layer_values",
+    "columns": [
+     "layer",
+     "unit_weight",
+     "-",
+     "friction_angle",
+     "cohesion",
+     "modulus"
+    ],
+    "all": [
+     "kind: normative",
+     "unit_weight: kN/m³",
+     "cohesion: kN/m²",
+     "modulus: MN/m²"
+    ]
+   },
+   {
+    "kind": "1.3",
+    "section": "log_layers",
+    "columns": [
+     "borehole",
+     "layer",
+     "top",
+     "bottom"
+    ],
+    "all": [
+     "unit: m"
+    ]
+   },
+   {
+    "kind": "1.2",
+    "section": "logs",
+    "columns": [
+     "borehole",
+     "-",
+     "water",
+     "-"
+    ],
+    "all": [
+     "unit: m"
+    ]
+   },
+   {
+    "kind": "1.1",
+    "section": "logs",
+    "columns": [
+     "borehole",
+     "ground",
+     "end",
+     "-"
+    ],
+    "all": [
+     "unit: m"
+    ]
+   }
+  ],
+  "tables": []
+ }
+]

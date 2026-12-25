@@ -1,18 +1,14 @@
 {
   "discrepancies": [
     {
+      "also": [
+        "/boreholes/1/ground_z_mm"
+      ],
       "at": "/boreholes/0/ground_z_mm",
       "kind": "assumed-ground",
       "page": 1,
-      "text": "Стр. 1, BH-1: отметка устья скважины не напечатана; взят 0.",
+      "text": "Стр. 1, BH-1: отметка устья скважины не напечатана; взят 0. Таких мест ещё 1: стр. 1.",
       "what": "BH-1"
-    },
-    {
-      "at": "/boreholes/1/ground_z_mm",
-      "kind": "assumed-ground",
-      "page": 1,
-      "text": "Стр. 1, BH-2: отметка устья скважины не напечатана; взят 0.",
-      "what": "BH-2"
     },
     {
       "kind": "arithmetic",
@@ -246,7 +242,7 @@
   "file": "inputs/geology/th.pdf",
   "findings": [],
   "pages": 3,
-  "requests": 2,
+  "requests": 4,
   "scans": [],
   "settled": 0,
   "sha256": "ab3c3b0686e826e4d9491e972aa19df74f47b4de5bec3fc3000aa7e9de825444",

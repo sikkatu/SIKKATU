@@ -1,0 +1,344 @@
+{
+  "discrepancies": [
+    {
+      "also": [
+        "/layers/0/values/2/v",
+        "/layers/1/values/2/v",
+        "/layers/1/values/3/v",
+        "/layers/1/values/0/v",
+        "/layers/1/values/1/v",
+        "/layers/2/values/2/v",
+        "/layers/2/values/3/v",
+        "/layers/2/values/1/v"
+      ],
+      "at": "/layers/0/values/1/v",
+      "kind": "range-taken",
+      "page": 1,
+      "quotes": [
+        "8,0 – 9,0 25,0 – 27,5 0 -"
+      ],
+      "text": "Стр. 1, слой 1, Wichte γk [kN/m³]: в отчёте не число, а промежуток: 18,0 – 19,0 kN/m³; взято 18,0 kN/m³ — то, что хуже для расчёта. Таких мест ещё 8: стр. 1.",
+      "values": [
+        "18,0 – 19,0 kN/m³",
+        "18,0 kN/m³"
+      ],
+      "what": "слой 1, Wichte γk [kN/m³]"
+    }
+  ],
+  "draft": {
+    "boreholes": [
+      {
+        "end_mm": 5000,
+        "ground_z_mm": 431520,
+        "gwt_depth_mm": 2300,
+        "id": "bh-1",
+        "label": "BS 1",
+        "layers": [
+          {
+            "bottom_mm": 600,
+            "layer": "1",
+            "src": {
+              "page": 1,
+              "quote": "1 0,00 0,60"
+            },
+            "top_mm": 0
+          },
+          {
+            "bottom_mm": 2800,
+            "layer": "2",
+            "src": {
+              "page": 1,
+              "quote": "BS 1 2 0,60 2,80"
+            },
+            "top_mm": 600
+          },
+          {
+            "bottom_mm": 5000,
+            "layer": "3",
+            "src": {
+              "page": 1,
+              "quote": "3 2,80 5,00"
+            },
+            "top_mm": 2800
+          }
+        ],
+        "samples": []
+      },
+      {
+        "end_mm": 5000,
+        "ground_z_mm": 430870,
+        "gwt_depth_mm": 1900,
+        "id": "bh-2",
+        "label": "BS 2",
+        "layers": [
+          {
+            "bottom_mm": 400,
+            "layer": "1",
+            "src": {
+              "page": 1,
+              "quote": "1 0,00 0,40"
+            },
+            "top_mm": 0
+          },
+          {
+            "bottom_mm": 2500,
+            "layer": "2",
+            "src": {
+              "page": 1,
+              "quote": "BS 2 2 0,40 2,50"
+            },
+            "top_mm": 400
+          },
+          {
+            "bottom_mm": 5000,
+            "layer": "3",
+            "src": {
+              "page": 1,
+              "quote": "3 2,50 5,00"
+            },
+            "top_mm": 2500
+          }
+        ],
+        "samples": []
+      },
+      {
+        "end_mm": 4600,
+        "ground_z_mm": 432100,
+        "gwt_depth_mm": 3100,
+        "id": "bh-3",
+        "label": "BS 3",
+        "layers": [
+          {
+            "bottom_mm": 700,
+            "layer": "1",
+            "src": {
+              "page": 1,
+              "quote": "1 0,00 0,70"
+            },
+            "top_mm": 0
+          },
+          {
+            "bottom_mm": 3000,
+            "layer": "2",
+            "src": {
+              "page": 1,
+              "quote": "BS 3 2 0,70 3,00"
+            },
+            "top_mm": 700
+          },
+          {
+            "bottom_mm": 4600,
+            "layer": "3",
+            "src": {
+              "page": 1,
+              "quote": "3 3,00 4,60"
+            },
+            "top_mm": 3000
+          }
+        ],
+        "samples": []
+      }
+    ],
+    "layers": [
+      {
+        "id": "1",
+        "name": "Auffüllungen",
+        "soil": "fill",
+        "src": {
+          "page": 1,
+          "quote": "8,0 – 9,0 25,0 – 27,5 0 -"
+        },
+        "values": [
+          {
+            "kind": "normative",
+            "param": "c_kpa",
+            "src": {
+              "page": 1,
+              "quote": "8,0 – 9,0 25,0 – 27,5 0 -"
+            },
+            "v": 0.0
+          },
+          {
+            "kind": "normative",
+            "param": "gamma_kn_m3",
+            "src": {
+              "page": 1,
+              "quote": "8,0 – 9,0 25,0 – 27,5 0 -"
+            },
+            "v": 18.0
+          },
+          {
+            "kind": "normative",
+            "param": "phi_deg",
+            "src": {
+              "page": 1,
+              "quote": "8,0 – 9,0 25,0 – 27,5 0 -"
+            },
+            "v": 25.0
+          }
+        ]
+      },
+      {
+        "id": "2",
+        "name": "steife bindige Deckschichten, Ton",
+        "soil": "clay",
+        "src": {
+          "page": 1,
+          "quote": "bindige 9,0 – 10,0 22,5 – 25,0 5 – 10 6 – 10"
+        },
+        "values": [
+          {
+            "kind": "normative",
+            "param": "c_kpa",
+            "src": {
+              "page": 1,
+              "quote": "bindige 9,0 – 10,0 22,5 – 25,0 5 – 10 6 – 10"
+            },
+            "v": 5.0
+          },
+          {
+            "kind": "normative",
+            "param": "e_mpa",
+            "src": {
+              "page": 1,
+              "quote": "bindige 9,0 – 10,0 22,5 – 25,0 5 – 10 6 – 10"
+            },
+            "v": 6.0
+          },
+          {
+            "kind": "normative",
+            "param": "gamma_kn_m3",
+            "src": {
+              "page": 1,
+              "quote": "bindige 9,0 – 10,0 22,5 – 25,0 5 – 10 6 – 10"
+            },
+            "v": 19.0
+          },
+          {
+            "kind": "normative",
+            "param": "phi_deg",
+            "src": {
+              "page": 1,
+              "quote": "bindige 9,0 – 10,0 22,5 – 25,0 5 – 10 6 – 10"
+            },
+            "v": 22.5
+          }
+        ]
+      },
+      {
+        "id": "3",
+        "name": "Kiese und Sande",
+        "soil": "sand",
+        "src": {
+          "page": 1,
+          "quote": "11,0 – 12,0 32,5 – 35,0 0 40 – 60"
+        },
+        "values": [
+          {
+            "kind": "normative",
+            "param": "c_kpa",
+            "src": {
+              "page": 1,
+              "quote": "11,0 – 12,0 32,5 – 35,0 0 40 – 60"
+            },
+            "v": 0.0
+          },
+          {
+            "kind": "normative",
+            "param": "e_mpa",
+            "src": {
+              "page": 1,
+              "quote": "11,0 – 12,0 32,5 – 35,0 0 40 – 60"
+            },
+            "v": 40.0
+          },
+          {
+            "kind": "normative",
+            "param": "gamma_kn_m3",
+            "src": {
+              "page": 1,
+              "quote": "11,0 – 12,0 32,5 – 35,0 0 40 – 60"
+            },
+            "v": 20.0
+          },
+          {
+            "kind": "normative",
+            "param": "phi_deg",
+            "src": {
+              "page": 1,
+              "quote": "11,0 – 12,0 32,5 – 35,0 0 40 – 60"
+            },
+            "v": 32.5
+          }
+        ]
+      }
+    ],
+    "piles": [],
+    "recommendations": [
+      {
+        "page": 1,
+        "text": "Streifenfundamente sind mindestens 1,0 m tief in Schicht 2 oder tiefer in Schicht 3 zu gründen."
+      }
+    ],
+    "report": {
+      "date": "25.01.2026",
+      "engineer": "",
+      "file": "inputs/geology/de.pdf",
+      "id": "2026-01",
+      "lab": "",
+      "licence": "",
+      "site_text": "Neubau Einfamilienhaus, Musterstraße 1, 80000 Musterstadt (erfundener Standort)"
+    },
+    "schema": "sikkatu-geology/3",
+    "shallow": []
+  },
+  "draft_file": "inputs/geology.draft.json",
+  "draft_sha256": "b7e4823eaef887de37d0c79e5a26f69e03ed9b81433f362cf768649f728c8631",
+  "file": "inputs/geology/de.pdf",
+  "findings": [],
+  "pages": 1,
+  "requests": 4,
+  "scans": [],
+  "settled": 0,
+  "sha256": "f7906fd46ee3b9cf8ba00a3447ccc100fb6f6805ee0d84613166bb4dd44bad64",
+  "summary": {
+    "boreholes": [
+      {
+        "end_mm": 5000,
+        "ground_z_mm": 431520,
+        "gwt_depth_mm": 2300,
+        "id": "bh-1",
+        "label": "BS 1",
+        "lat_lon": false,
+        "layers": 3,
+        "samples": 0
+      },
+      {
+        "end_mm": 5000,
+        "ground_z_mm": 430870,
+        "gwt_depth_mm": 1900,
+        "id": "bh-2",
+        "label": "BS 2",
+        "lat_lon": false,
+        "layers": 3,
+        "samples": 0
+      },
+      {
+        "end_mm": 4600,
+        "ground_z_mm": 432100,
+        "gwt_depth_mm": 3100,
+        "id": "bh-3",
+        "label": "BS 3",
+        "lat_lon": false,
+        "layers": 3,
+        "samples": 0
+      }
+    ],
+    "cpt": 0,
+    "layers": 3,
+    "pile_params": 0,
+    "piles": [],
+    "recommendations": 1,
+    "shallow": []
+  }
+}

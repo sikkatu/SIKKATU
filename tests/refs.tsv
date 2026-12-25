@@ -149,3 +149,8 @@ chat-c02	tests/chat/c02.in tests/chat/c02.expected.jsonl	golden	coder	8.13
 chat-c02-replay	tests/chat/c02.replay.json	recorded	coder	8.13
 acceptance-mep	tests/acceptance_mep.tsv	ref	PR	8.14
 houses	tests/houses/*.dxf	ref	owner	9.7
+geo-pdf-more	tests/geology/pdf/{us,uk,au,de,mx,nl,ru2,locked,limited}.pdf	ref	PR	6.9
+geo-pdf-more-hand	tests/geology/pdf/{us,uk,au,de,mx,nl,ru2}.hand.json	ref	PR	6.9
+geo-pdf-more-replay	tests/geology/pdf/{us,uk,au,de,mx,nl,ru2}.replay.json	recorded	PR	6.9
+geo-pdf-more-golden	tests/geology/pdf/{us,uk,au,de,mx,nl,ru2}.draft.json	golden	PR	6.9
+geo-names	tests/geology/names.json	ref	PR	6.9

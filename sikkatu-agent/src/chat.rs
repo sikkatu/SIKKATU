@@ -273,6 +273,7 @@ fn goes_on(e: &LlmError) -> bool {
         LlmError::NoAnswer { .. }
             | LlmError::InvalidOutput { .. }
             | LlmError::Truncated { .. }
+            | LlmError::NoRoom { .. }
             | LlmError::Refused { .. }
     )
 }
@@ -1443,9 +1444,10 @@ pub fn model_code(e: &LlmError) -> CallCode {
         | LlmError::Unsent { .. }
         | LlmError::NoPicture { .. } => CallCode::LlmUnavailable,
         LlmError::BudgetExhausted { .. } => CallCode::LlmBudgetExhausted,
-        LlmError::InvalidOutput { .. } | LlmError::Truncated { .. } | LlmError::Refused { .. } => {
-            CallCode::OpFailed
-        }
+        LlmError::InvalidOutput { .. }
+        | LlmError::Truncated { .. }
+        | LlmError::NoRoom { .. }
+        | LlmError::Refused { .. } => CallCode::OpFailed,
     }
 }
 

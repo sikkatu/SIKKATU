@@ -13,6 +13,11 @@
 //! (a row of the report) is checked against ([`found`], [`line_of`]). The model is shown the
 //! same lines with the gaps of the page in them ([`Page::laid`]).
 //!
+//! Text on its side (the headings of narrow columns, a sheet that is printed lying) is taken
+//! letter by letter: of its spans `pdf_oxide` drops letters. Which way it is read the spans
+//! tell, whose letters are in order. A line of such text is one word of the line of the page
+//! that it ends in, so that the headings of a table are one line over it as others are.
+//!
 //! One correction of `pdf_oxide` is undone here. Its span builder joins two runs of digits
 //! that stand a column gap apart (0.4 to 1.3 of the font size) with a decimal point, for
 //! forms that print the cents of an amount in a box of their own ("DECIMAL VALUE MERGE" in
@@ -26,8 +31,12 @@
 //! processor, a request names it by the PDF, the page and the resolution, so a recorded
 //! answer serves on any machine.
 
+use std::collections::BTreeMap;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
+use pdf_oxide::elements::{PathContent, PathOperation};
+use pdf_oxide::geometry::Rect;
+use pdf_oxide::layout::{Color, TextChar, TextSpan};
 use pdf_oxide::rendering::{render_page, RenderOptions};
 use pdf_oxide::PdfDocument;
 
@@ -43,6 +52,9 @@ pub const SCAN_MAX_PIXELS: u64 = 4_000_000;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PdfError(pub String);
 
+/// The reason of a file that opens with a password alone.
+pub const LOCKED: &str = "locked";
+
 /// An open PDF.
 pub struct Pdf {
     doc: PdfDocument,
@@ -57,12 +69,157 @@ pub struct Page {
     /// The same lines with their words where the page has them, column under column (PR 6.9): a
     /// cell with nothing in it leaves its place, and a model sees whose value a number is.
     pub laid: Vec<String>,
+    /// Where the words of the same lines stand (PR 6.9): the tables of the page are found by it
+    /// ([`crate::tables`]).
+    pub places: Vec<Place>,
+    /// The lines of text on their sides, each by itself.
+    pub sides: Vec<Side>,
+    /// The lines drawn on it.
+    pub rules: Rules,
+    /// Whether pictures take much of it: a scan with the foot of the report under it, say.
+    pub picture: bool,
+    /// Whether it is a picture of a sheet, and its text one that another program has recognized
+    /// there and nobody sees: its figures may be wrong.
+    pub recognized: bool,
+}
+
+/// A line of text on its side, and where it is from its top to its bottom.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Side {
+    pub word: Word,
+    pub top: i32,
+    pub bottom: i32,
+}
+
+/// A straight line drawn on a page, in hundredths of the size of its print.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Rule {
+    /// How far down a lying one is, how far to the right a standing one.
+    pub at: i32,
+    pub from: i32,
+    pub to: i32,
+}
+
+/// The lines a page draws: the borders of its tables among them (PR 6.9).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Rules {
+    pub lying: Vec<Rule>,
+    pub standing: Vec<Rule>,
+}
+
+/// Where a line stands on its page, and its words in it. All in hundredths of the size of the
+/// print of the page, so that what is near does not depend on it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Place {
+    /// How far down it is.
+    pub y: i32,
+    pub words: Vec<Word>,
+}
+
+/// A word of a line from its left edge to its right one.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Word {
+    pub from: i32,
+    pub to: i32,
+    pub text: String,
+    /// Whether it is turned on its side: then it is a whole line of its cell, and `from` and
+    /// `to` are the sides of that line.
+    pub turned: Turned,
+}
+
+/// How a word lies.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Turned {
+    #[default]
+    No,
+    /// It is read from below, and the next line is on its right.
+    Up,
+    /// It is read from above, and the next line is on its left.
+    Down,
 }
 
 impl Page {
+    /// A page of `lines` of which nobody knows where their words stand.
+    pub fn of_lines(number: u32, lines: Vec<String>) -> Page {
+        Page {
+            number,
+            laid: lines.clone(),
+            lines,
+            places: Vec::new(),
+            sides: Vec::new(),
+            rules: Rules::default(),
+            picture: false,
+            recognized: false,
+        }
+    }
+
     /// A page without any text: a scan, or a drawing.
     pub fn scan(&self) -> bool {
         self.lines.is_empty()
+    }
+}
+
+#[cfg(test)]
+impl Page {
+    /// A page for a test as it is drawn here: a sign is 40 wide and a line 120 high; `|`, and `-`
+    /// and `+` in a line of nothing else, are drawn lines.
+    pub(crate) fn drawn(number: u32, art: &str) -> Page {
+        const WIDE: i32 = 40;
+        const HIGH: i32 = 120;
+        let mut page = Page::of_lines(number, Vec::new());
+        for (row, line) in art.lines().enumerate() {
+            let y = row as i32 * HIGH;
+            let signs: Vec<char> = line.chars().collect();
+            let bare = line.contains("--") && signs.iter().all(|c| "+-| ".contains(*c));
+            let mut standing = |i: usize| {
+                let (at, half) = (i as i32 * WIDE + WIDE / 2, HIGH / 2);
+                let own = page.rules.standing.iter_mut();
+                let over = own.rev().find(|r| r.at == at && r.to >= y - half);
+                match over {
+                    Some(r) => r.to = y + half,
+                    None => page.rules.standing.push(Rule {
+                        at,
+                        from: y - half,
+                        to: y + half,
+                    }),
+                }
+            };
+            let drawn = |c: &char| *c == '|' || (bare && *c == '+');
+            let own = (0..signs.len()).filter(|i| drawn(&signs[*i]));
+            own.for_each(&mut standing);
+            let mut i = 0;
+            let mut words = Vec::new();
+            while i < signs.len() {
+                let from = i as i32 * WIDE;
+                let run = |of: &dyn Fn(char) -> bool| {
+                    let more = signs[i..].iter().take_while(|c| of(**c)).count();
+                    (i + more, from + more as i32 * WIDE)
+                };
+                if " |".contains(signs[i]) {
+                    i += 1;
+                } else if bare {
+                    let (next, to) = run(&|c| "+-".contains(c));
+                    page.rules.lying.push(Rule { at: y, from, to });
+                    i = next;
+                } else {
+                    let (next, to) = run(&|c| c != ' ' && c != '|');
+                    words.push(Word {
+                        from,
+                        to,
+                        text: signs[i..next].iter().collect(),
+                        turned: Turned::No,
+                    });
+                    i = next;
+                }
+            }
+            if !words.is_empty() {
+                let text: Vec<&str> = words.iter().map(|w: &Word| &w.text[..]).collect();
+                page.lines.push(text.join(" "));
+                page.laid.push(line.to_string());
+                page.places.push(Place { y, words });
+            }
+        }
+        page
     }
 }
 
@@ -83,16 +240,53 @@ pub fn open(bytes: &[u8]) -> Result<Pdf, PdfError> {
         PdfDocument::from_bytes(data).map_err(|e| e.to_string())
     })?;
     let pages = guarded("pages", || doc.page_count().map_err(|e| e.to_string()))?;
+    // Without its password the pages of a locked file are read as empty.
+    let locked = doc.is_encrypted() && !doc.is_authenticated();
+    if locked && !doc.authenticate(b"").unwrap_or(false) {
+        return Err(PdfError(LOCKED.to_string()));
+    }
     Ok(Pdf { doc, pages })
 }
 
-/// One span: the middle of its box (y up), its left and right edges, its height, its text.
+/// The digits of Thai, Arabic, Hindi and other print, and the wide ones and wide letters among
+/// Chinese signs, as those the rest of the program knows; letter by letter, so that every letter
+/// keeps its place.
+fn plain(text: &str) -> String {
+    const DIGITS: [u32; 9] = [
+        0x660, 0x6f0, 0x966, 0x9e6, 0xe50, 0xed0, 0x1040, 0x17e0, 0xff10,
+    ];
+    let one = |c: char| -> char {
+        let code = c as u32;
+        let digit = DIGITS
+            .iter()
+            .find(|zero| (**zero..**zero + 10).contains(&code));
+        let digit = digit.and_then(|zero| char::from_digit(code - zero, 10));
+        let wide = |code: u32| char::from_u32(code - 0xfee0);
+        let letter =
+            ('\u{ff21}'..='\u{ff3a}').contains(&c) || ('\u{ff41}'..='\u{ff5a}').contains(&c);
+        let sign = "\u{ff05}\u{ff0b}\u{ff0d}\u{ff0e}\u{ff0f}\u{ff1c}\u{ff1d}\u{ff1e}".contains(c);
+        let wide = (letter || sign).then(|| wide(code)).flatten();
+        match c {
+            '\u{66b}' => '.',
+            '\u{66c}' => ',',
+            _ => digit.or(wide).unwrap_or(c),
+        }
+    };
+    text.chars().map(one).collect()
+}
+
+/// One span: the middle of its box (y up), its left and right edges, its height, its text, and
+/// how wide each of its characters is, as far as the file tells.
 struct Span {
     yc: f32,
     x0: f32,
     x1: f32,
     h: f32,
+    /// The size of its print.
+    size: f32,
     text: String,
+    widths: Vec<f32>,
+    turned: Turned,
 }
 
 impl Span {
@@ -100,6 +294,210 @@ impl Span {
     fn apart(&self, x1: f32) -> bool {
         self.x0 - x1 > 0.15 * self.h.max(1.0)
     }
+
+    /// Its words with their edges. A file that does not tell the widths of the characters gets
+    /// them all alike.
+    fn words(&self) -> Vec<(f32, f32, String)> {
+        if self.turned != Turned::No {
+            return vec![(self.x0, self.x1, self.text.clone())];
+        }
+        let chars: Vec<char> = self.text.chars().collect();
+        let told: f32 = self.widths.iter().sum();
+        let known = self.widths.len() == chars.len() && told > 0.0;
+        let width = |i: usize| if known { self.widths[i] } else { 1.0 };
+        let all = if known { told } else { chars.len() as f32 };
+        let scale = (self.x1 - self.x0) / all.max(1e-3);
+        let mut out: Vec<(f32, f32, String)> = Vec::new();
+        let (mut x, mut open) = (self.x0, false);
+        for (i, c) in chars.into_iter().enumerate() {
+            let to = x + width(i) * scale;
+            if c.is_whitespace() {
+                open = false;
+            } else if let Some(w) = out.last_mut().filter(|_| open) {
+                w.1 = to;
+                w.2.push(c);
+            } else {
+                out.push((x, to, c.to_string()));
+                open = true;
+            }
+            x = to;
+        }
+        out
+    }
+}
+
+/// A line of text on its side: how far to the right it stands, and its letters from below, each
+/// with where it begins and ends.
+struct SideLine {
+    x: f32,
+    size: f32,
+    way: Turned,
+    letters: Vec<(f32, f32, char)>,
+}
+
+/// Two letters of such a line further apart than this are of two words, and further than this
+/// of two lines, sizes of its print.
+const SIDE_SPACE: f32 = 0.15;
+const SIDE_GAP: f32 = 0.6;
+
+impl SideLine {
+    /// A span across a sheet that is printed lying: held to be read, it is on its side. `up` is
+    /// how the sheet itself is read.
+    fn across(s: &TextSpan, up: bool) -> SideLine {
+        let chars = s.text.chars().count().max(1);
+        let told = s.char_widths.len() == chars;
+        let back = s.rotation_degrees.abs() > 135.0;
+        let mut x = s.bbox.x;
+        let mut letters: Vec<(f32, f32, char)> = Vec::new();
+        for (i, c) in s.text.chars().enumerate() {
+            let wide = if told {
+                s.char_widths[i]
+            } else {
+                s.bbox.width / chars as f32
+            };
+            let to = if back { x - wide } else { x + wide };
+            let (a, b) = (x.min(to), x.max(to));
+            letters.push(if up { (-b, -a, c) } else { (a, b, c) });
+            x = to;
+        }
+        letters.sort_by(|a, b| a.0.total_cmp(&b.0));
+        SideLine {
+            x: if up { s.bbox.y } else { -s.bbox.y },
+            size: if s.font_size > 0.0 {
+                s.font_size
+            } else {
+                s.bbox.height
+            },
+            way: if up == back { Turned::Up } else { Turned::Down },
+            letters,
+        }
+    }
+
+    /// Its letters as they are read, each with where it begins and ends on that way.
+    fn read(&self) -> Vec<(f32, f32, char)> {
+        match self.way {
+            Turned::Down => self
+                .letters
+                .iter()
+                .rev()
+                .map(|(a, b, c)| (-b, -a, *c))
+                .collect(),
+            _ => self.letters.clone(),
+        }
+    }
+
+    /// Its words, each with its letters.
+    fn words(&self) -> Vec<Vec<(f32, f32, char)>> {
+        let mut out: Vec<Vec<(f32, f32, char)>> = vec![Vec::new()];
+        for (from, to, c) in self.read() {
+            let last = out.last().and_then(|w| w.last()).map(|(_, to, _)| *to);
+            let apart = last.is_some_and(|last| from - last > SIDE_SPACE * self.size);
+            if c.is_whitespace() || apart {
+                out.push(Vec::new());
+            }
+            if !c.is_whitespace() {
+                out.last_mut()
+                    .expect("there is one always")
+                    .push((from, to, c));
+            }
+        }
+        out.retain(|w| !w.is_empty());
+        out
+    }
+
+    fn text(&self) -> String {
+        let word = |w: &Vec<(f32, f32, char)>| w.iter().map(|(_, _, c)| *c).collect::<String>();
+        self.words().iter().map(word).collect::<Vec<_>>().join(" ")
+    }
+
+    /// Where it begins and ends, from below.
+    fn ends(&self) -> (f32, f32) {
+        let first = self.letters.first().map_or(0.0, |(from, _, _)| *from);
+        (first, self.letters.last().map_or(first, |(_, to, _)| *to))
+    }
+
+    /// Its sides, from the left: a line that is read from below stands on its right one.
+    fn sides(&self) -> (f32, f32) {
+        let (over, under) = (0.75 * self.size, 0.2 * self.size);
+        match self.way {
+            Turned::Down => (self.x - under, self.x + over),
+            _ => (self.x - over, self.x + under),
+        }
+    }
+
+    /// The line as one word of a line of the page.
+    fn turned(&self) -> Span {
+        let (x0, x1) = self.sides();
+        Span {
+            yc: self.ends().0 + self.size / 2.0,
+            x0,
+            x1,
+            h: self.size,
+            size: self.size,
+            text: self.text(),
+            widths: Vec::new(),
+            turned: self.way,
+        }
+    }
+
+    /// The words of a line of a sheet that is printed lying, as they are read.
+    fn upright(&self) -> Vec<Span> {
+        let line = if self.way == Turned::Down {
+            self.x
+        } else {
+            -self.x
+        };
+        let word = |w: Vec<(f32, f32, char)>| Span {
+            yc: line + 0.3 * self.size,
+            x0: w[0].0,
+            x1: w[w.len() - 1].1,
+            h: self.size,
+            size: self.size,
+            text: w.iter().map(|(_, _, c)| *c).collect(),
+            widths: w.iter().map(|(from, to, _)| to - from).collect(),
+            turned: Turned::No,
+        };
+        self.words().into_iter().map(word).collect()
+    }
+}
+
+/// The lines on their sides as lines of the page: those beside one another are one, where the
+/// lowest of them ends. What stands beside all other text (the stamps in the margin of a
+/// drawing) is apart from the headings of a table.
+fn in_rows(sides: &[SideLine], rows: &[Vec<Span>]) -> Vec<Vec<Span>> {
+    let left = rows
+        .iter()
+        .flatten()
+        .map(|s| s.x0)
+        .fold(f32::INFINITY, f32::min);
+    let right = rows
+        .iter()
+        .flatten()
+        .map(|s| s.x1)
+        .fold(f32::NEG_INFINITY, f32::max);
+    let mut out: Vec<(bool, (f32, f32), Vec<Span>)> = Vec::new();
+    for l in sides {
+        let (s, (from, to)) = (l.turned(), l.ends());
+        let inside = s.x0 >= left - s.size && s.x1 <= right + s.size;
+        let beside = |(own, of, _): &&mut (bool, (f32, f32), Vec<Span>)| {
+            *own == inside && from < of.1 && to > of.0
+        };
+        match out.iter_mut().find(beside) {
+            Some((_, of, all)) => {
+                *of = (of.0.min(from), of.1.max(to));
+                all.push(s);
+            }
+            None => out.push((inside, (from, to), vec![s])),
+        }
+    }
+    let row = |(_, (low, _), mut all): (bool, (f32, f32), Vec<Span>)| {
+        for s in &mut all {
+            s.yc = low + s.size / 2.0;
+        }
+        all.sort_by(|a, b| a.x0.total_cmp(&b.x0));
+        all
+    };
+    out.into_iter().map(row).collect()
 }
 
 /// The signs a letter of Thai has above or below it take no place of their own.
@@ -115,6 +513,8 @@ struct Grid {
     left: f32,
     /// What one letter takes, about.
     letter: f32,
+    /// The size of the print of most of it.
+    size: f32,
 }
 
 /// The widest gap kept in a laid line, letters.
@@ -122,7 +522,7 @@ const GAP_MAX: usize = 60;
 
 impl Grid {
     fn of(rows: &[Vec<Span>]) -> Grid {
-        let all = || rows.iter().flatten();
+        let all = || rows.iter().flatten().filter(|s| s.turned == Turned::No);
         let mut letters: Vec<f32> = all()
             .filter(|s| width(&s.text) > 1)
             .map(|s| (s.x1 - s.x0) / width(&s.text) as f32)
@@ -130,9 +530,20 @@ impl Grid {
             .collect();
         letters.sort_by(f32::total_cmp);
         let middle = letters.get(letters.len() / 2).copied();
+        let mut sizes: Vec<(f32, usize)> = all().map(|s| (s.size, width(&s.text))).collect();
+        sizes.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let half = sizes.iter().map(|(_, n)| n).sum::<usize>() / 2;
+        let mut so_far = 0;
+        let mut sizes = sizes.into_iter();
+        let size = sizes.find(|(_, n)| {
+            so_far += n;
+            so_far > half
+        });
+        let left = rows.iter().flatten().map(|s| s.x0);
         Grid {
-            left: all().map(|s| s.x0).fold(f32::INFINITY, f32::min),
+            left: left.fold(f32::INFINITY, f32::min).min(1e6),
             letter: middle.unwrap_or(5.0).max(1.0),
+            size: size.map_or(10.0, |(s, _)| s).max(1.0),
         }
     }
 
@@ -149,6 +560,7 @@ impl Grid {
                 None => gap,
                 // A gap of two letters and more is one between columns.
                 Some(x1) if s.x0 - x1 > 2.0 * self.letter => gap.max(2),
+                Some(_) if s.turned != Turned::No => 1,
                 Some(x1) => usize::from(open || s.apart(x1) || s.text.starts_with(' ')),
             };
             out.extend(std::iter::repeat_n(' ', gap));
@@ -158,6 +570,169 @@ impl Grid {
             open = s.text.ends_with(' ');
         }
         out.trim_end().to_string()
+    }
+
+    /// The words of a row with their places.
+    fn place(&self, row: &[Span]) -> Place {
+        let at = |x: f32| ((x - self.left) / self.size * 100.0).round() as i32;
+        let mut words: Vec<Word> = Vec::new();
+        let mut last: Option<&Span> = None;
+        for s in row {
+            // A span may break off within a word.
+            let whole = last.is_some_and(|l| !s.apart(l.x1) && !l.text.ends_with(' '));
+            let whole = whole && s.turned == Turned::No;
+            let mut goes_on = whole && !s.text.starts_with(' ');
+            for (from, to, text) in s.words() {
+                match words.last_mut().filter(|_| goes_on) {
+                    Some(w) => {
+                        w.to = w.to.max(at(to));
+                        w.text.push_str(&text);
+                    }
+                    None => words.push(Word {
+                        from: at(from),
+                        to: at(to),
+                        text,
+                        turned: s.turned,
+                    }),
+                }
+                goes_on = false;
+            }
+            last = Some(s);
+        }
+        let down = |s: &Span| (-s.yc / self.size * 100.0).round() as i32;
+        Place {
+            y: row.first().map_or(0, down),
+            words,
+        }
+    }
+}
+
+/// Pictures that take more of a sheet than this are what it is for, and one that takes so much is
+/// a picture of the whole of it.
+const PICTURE: f32 = 0.4;
+const WHOLE: f32 = 0.6;
+/// What is thinner than this is a line and no box, points.
+const THIN: f32 = 2.5;
+/// Lines nearer to one another than this are one, points: a border may be drawn twice.
+const SAME: f32 = 1.5;
+/// Parts of a line no further apart than this are one, points.
+const JOINED: f32 = 3.0;
+
+impl Grid {
+    /// A line of text on its side by itself.
+    fn side(&self, l: &SideLine) -> Side {
+        let hundredths = |v: f32| (v / self.size * 100.0).round() as i32;
+        let ((x0, x1), (from, to)) = (l.sides(), l.ends());
+        Side {
+            word: Word {
+                from: hundredths(x0 - self.left),
+                to: hundredths(x1 - self.left),
+                text: l.text(),
+                turned: l.way,
+            },
+            top: hundredths(-to),
+            bottom: hundredths(-from),
+        }
+    }
+
+    /// The straight lines of what the page draws: strokes along the page and across it, thin
+    /// boxes that are filled, and the sides of boxes. `place` says where a point of the page
+    /// is on the sheet as it is read.
+    fn rules(&self, paths: &[PathContent], place: &dyn Fn(f32, f32) -> (f32, f32)) -> Rules {
+        let mut lying: Vec<(f32, f32, f32)> = Vec::new();
+        let mut standing: Vec<(f32, f32, f32)> = Vec::new();
+        let mut put = |a: (f32, f32), b: (f32, f32)| {
+            let ((ax, ay), (bx, by)) = (place(a.0, a.1), place(b.0, b.1));
+            let (w, h) = ((ax - bx).abs(), (ay - by).abs());
+            if h <= THIN && w > THIN {
+                lying.push((-(ay + by) / 2.0, ax.min(bx), ax.max(bx)));
+            } else if w <= THIN && h > THIN {
+                standing.push(((ax + bx) / 2.0, (-ay).min(-by), (-ay).max(-by)));
+            }
+        };
+        let seen = |c: &Option<Color>| c.as_ref().is_some_and(|c| c.r + c.g + c.b < 2.85);
+        for p in paths {
+            let (stroke, fill) = (seen(&p.stroke_color), seen(&p.fill_color));
+            // The box of a figure made of lines, when it is filled.
+            let mut figure: Vec<(f32, f32)> = Vec::new();
+            let mut start = (0.0, 0.0);
+            let closed = |figure: &mut Vec<(f32, f32)>, put: &mut dyn FnMut(_, _)| {
+                let x = || figure.iter().map(|p| p.0);
+                let y = || figure.iter().map(|p| p.1);
+                let (x0, x1) = (x().fold(f32::MAX, f32::min), x().fold(f32::MIN, f32::max));
+                let (y0, y1) = (y().fold(f32::MAX, f32::min), y().fold(f32::MIN, f32::max));
+                if fill && !stroke && figure.len() > 2 && (x1 - x0 <= THIN || y1 - y0 <= THIN) {
+                    put((x0, y0), (x1, y1));
+                }
+                figure.clear();
+            };
+            for op in &p.operations {
+                match *op {
+                    PathOperation::MoveTo(x, y) => {
+                        closed(&mut figure, &mut put);
+                        start = (x, y);
+                        figure.push(start);
+                    }
+                    PathOperation::LineTo(x, y) => {
+                        if let Some(from) = figure.last().filter(|_| stroke) {
+                            put(*from, (x, y));
+                        }
+                        figure.push((x, y));
+                    }
+                    PathOperation::CurveTo(.., x, y) => figure.push((x, y)),
+                    PathOperation::ClosePath => {
+                        if let Some(from) = figure.last().filter(|_| stroke) {
+                            put(*from, start);
+                        }
+                    }
+                    PathOperation::Rectangle(x, y, w, h) => {
+                        let (a, b) = ((x, y), (x + w, y + h));
+                        if w.abs() <= THIN || h.abs() <= THIN {
+                            put(a, b);
+                        } else if stroke {
+                            let (c, d) = ((x + w, y), (x, y + h));
+                            for (from, to) in [(a, c), (c, b), (b, d), (d, a)] {
+                                put(from, to);
+                            }
+                        }
+                    }
+                }
+            }
+            closed(&mut figure, &mut put);
+        }
+        let hundredths = |v: f32| (v / self.size * 100.0).round() as i32;
+        let joined = |mut all: Vec<(f32, f32, f32)>, at: f32, from: f32| -> Vec<Rule> {
+            all.sort_by(|a, b| a.0.total_cmp(&b.0));
+            let mut out = Vec::new();
+            let mut first = 0;
+            while first < all.len() {
+                let near = |r: &&(f32, f32, f32)| r.0 - all[first].0 <= SAME;
+                let len = all[first..].iter().take_while(near).count();
+                let mut same = all[first..first + len].to_vec();
+                first += len;
+                same.sort_by(|a, b| a.1.total_cmp(&b.1));
+                let mut one = same[0];
+                for r in &same[1..] {
+                    if r.1 - one.2 <= JOINED {
+                        one.2 = one.2.max(r.2);
+                    } else {
+                        out.push(one);
+                        one = *r;
+                    }
+                }
+                out.push(one);
+            }
+            let rule = |(p, a, b): (f32, f32, f32)| Rule {
+                at: hundredths(p - at),
+                from: hundredths(a - from),
+                to: hundredths(b - from),
+            };
+            out.into_iter().map(rule).collect()
+        };
+        Rules {
+            lying: joined(lying, 0.0, self.left),
+            standing: joined(standing, self.left, 0.0),
+        }
     }
 }
 
@@ -174,19 +749,58 @@ impl Pdf {
 
     /// Page `index` (from 0).
     pub fn page(&self, index: usize) -> Result<Page, PdfError> {
-        let spans = guarded(&format!("page {}", index + 1), || {
+        let what = format!("page {}", index + 1);
+        let mut spans = guarded(&what, || {
             self.doc.extract_spans(index).map_err(|e| e.to_string())
         })?;
-        let mut v: Vec<Span> = spans
-            .iter()
-            .map(|s| Span {
-                yc: s.bbox.y + s.bbox.height / 2.0,
-                x0: s.bbox.x,
-                x1: s.bbox.x + s.bbox.width,
-                h: s.bbox.height,
-                text: unmerge_digits(&s.text, &s.char_widths, s.font_size, s.is_monospace),
-            })
-            .collect();
+        for s in &mut spans {
+            s.text = plain(&s.text);
+        }
+        let spans = spans;
+        // The letters of text by the way it lies: upright, on its side, upside down.
+        let quarter = |degrees: f32| (degrees / 90.0).round() as i32 & 1;
+        let letters = |on_side: i32| -> usize {
+            let of = spans
+                .iter()
+                .filter(|s| quarter(s.rotation_degrees) == on_side);
+            of.map(|s| s.text.trim().chars().count()).sum()
+        };
+        let lines = match letters(1) {
+            0 => Vec::new(),
+            _ => self.lines_on_side(index, &spans)?,
+        };
+        let on_side = letters(1) > letters(0);
+        let up = lines.iter().filter(|l| l.way == Turned::Up).count() * 2 >= lines.len();
+        // A sheet that is printed lying is read as it is held to be read.
+        let place = |x: f32, y: f32| match (on_side, up) {
+            (false, _) => (x, y),
+            (true, true) => (y, -x),
+            (true, false) => (-y, x),
+        };
+        let upright = spans.iter().filter(|s| quarter(s.rotation_degrees) == 0);
+        let upright = upright.map(|s| Span {
+            yc: s.bbox.y + s.bbox.height / 2.0,
+            x0: s.bbox.x,
+            x1: s.bbox.x + s.bbox.width,
+            h: s.bbox.height,
+            size: if s.font_size > 0.0 {
+                s.font_size
+            } else {
+                s.bbox.height
+            },
+            text: unmerge_digits(&s.text, &s.char_widths, s.font_size, s.is_monospace),
+            widths: s.char_widths.clone(),
+            turned: Turned::No,
+        });
+        let (mut v, sides): (Vec<Span>, Vec<SideLine>) = match on_side {
+            false => (upright.collect(), lines),
+            true => {
+                let across = spans.iter().filter(|s| quarter(s.rotation_degrees) == 0);
+                let across = across.filter(|s| !s.text.trim().is_empty());
+                let words = lines.iter().flat_map(SideLine::upright).collect();
+                (words, across.map(|s| SideLine::across(s, up)).collect())
+            }
+        };
         v.sort_by(|a, b| b.yc.total_cmp(&a.yc).then(a.x0.total_cmp(&b.x0)));
         let mut rows: Vec<Vec<Span>> = Vec::new();
         for s in v {
@@ -195,29 +809,197 @@ impl Pdf {
                 _ => rows.push(vec![s]),
             }
         }
+        for r in in_rows(&sides, &rows) {
+            let at = rows.iter().position(|o| o[0].yc < r[0].yc);
+            rows.insert(at.unwrap_or(rows.len()), r);
+        }
         for r in &mut rows {
             r.sort_by(|a, b| a.x0.total_cmp(&b.x0));
         }
         let grid = Grid::of(&rows);
-        let both = rows.iter().map(|r| {
+        let mut page = Page::of_lines(index as u32 + 1, Vec::new());
+        let (sheet, pictures) = self.pictures(index);
+        let area = |b: &Rect| (b.width * b.height).abs();
+        page.picture = pictures.iter().map(area).sum::<f32>() > PICTURE * sheet;
+        let whole = pictures.iter().rfind(|b| area(b) > WHOLE * sheet);
+        page.recognized = self.is_recognized(index, &spans, whole);
+        for r in &rows {
             let mut out = String::new();
             let mut last: Option<f32> = None;
             for s in r {
-                if last.is_some_and(|x1| s.apart(x1)) && !out.ends_with(' ') {
+                let apart = |x1| s.apart(x1) || s.turned != Turned::No;
+                if last.is_some_and(apart) && !out.ends_with(' ') {
                     out.push(' ');
                 }
                 out.push_str(&s.text);
                 last = Some(s.x1);
             }
             let line = out.split_whitespace().collect::<Vec<_>>().join(" ");
-            (line, grid.lay(r))
+            if !line.is_empty() {
+                page.lines.push(line);
+                page.laid.push(grid.lay(r));
+                page.places.push(grid.place(r));
+            }
+        }
+        if !page.places.is_empty() {
+            page.sides = sides.iter().map(|l| grid.side(l)).collect();
+            // A page whose drawing cannot be read has no lines but those of its words.
+            let paths = guarded(&what, || {
+                self.doc.extract_paths(index).map_err(|e| e.to_string())
+            });
+            page.rules = grid.rules(&paths.unwrap_or_default(), &place);
+        }
+        Ok(page)
+    }
+
+    /// The area of a page, and where its pictures are; none when that cannot be read.
+    fn pictures(&self, index: usize) -> (f32, Vec<Rect>) {
+        let read = guarded(&format!("page {}", index + 1), || {
+            let sheet = self
+                .doc
+                .get_page_media_box(index)
+                .map_err(|e| e.to_string())?;
+            let (x0, y0, x1, y1) = sheet;
+            let pictures = self
+                .doc
+                .page_image_handles(index)
+                .map_err(|e| e.to_string())?;
+            let pictures = pictures.iter().map(|p| p.bbox).collect();
+            Ok((((x1 - x0) * (y1 - y0)).abs(), pictures))
         });
-        let (lines, laid) = both.filter(|(l, _)| !l.is_empty()).unzip();
-        Ok(Page {
-            number: index as u32 + 1,
-            lines,
-            laid,
-        })
+        read.unwrap_or((1.0, Vec::new()))
+    }
+
+    /// Whether nobody sees the text of a page: scanners put what they have recognized under the
+    /// picture of the sheet (`over`), in a font without letters, in no colour or painted over.
+    fn is_recognized(&self, index: usize, spans: &[TextSpan], over: Option<&Rect>) -> bool {
+        let letters = |of: &dyn Fn(&TextSpan) -> bool| -> usize {
+            spans
+                .iter()
+                .filter(|s| of(s))
+                .map(|s| s.text.trim().chars().count())
+                .sum()
+        };
+        let all = letters(&|_| true);
+        let bare = |s: &TextSpan| {
+            let font = s.font_name.to_lowercase();
+            ["glyphless", "hiddenhorz", "hiddenvert"]
+                .iter()
+                .any(|n| font.contains(n))
+        };
+        if all == 0 || letters(&bare) * 2 > all {
+            return all > 0;
+        }
+        let Some(over) = over else {
+            return false;
+        };
+        let under = |s: &TextSpan| {
+            let (x, y) = (
+                s.bbox.x + s.bbox.width / 2.0,
+                s.bbox.y + s.bbox.height / 2.0,
+            );
+            let within = |v: f32, from: f32, len: f32| {
+                (from.min(from + len)..=from.max(from + len)).contains(&v)
+            };
+            within(x, over.x, over.width) && within(y, over.y, over.height)
+        };
+        if letters(&under) * 5 < all * 4 {
+            return false;
+        }
+        let drawn = guarded(&format!("page {}", index + 1), || {
+            self.doc
+                .get_page_content_data(index)
+                .map_err(|e| e.to_string())
+        });
+        let drawn = String::from_utf8_lossy(&drawn.unwrap_or_default()).into_owned();
+        let words: Vec<&str> = drawn.split_ascii_whitespace().collect();
+        let shows = |w: &&str| w.ends_with("Tj") || w.ends_with("TJ");
+        let first = words.iter().position(shows).unwrap_or(0);
+        let modes: Vec<usize> = (1..words.len()).filter(|i| words[*i] == "Tr").collect();
+        let unseen = |i: &usize| ["3", "7"].contains(&words[i - 1]);
+        let unseen = modes.first().is_some_and(|i| *i < first) && modes.iter().all(unseen);
+        let last = |of: &str| words.iter().rposition(|w| *w == of);
+        unseen || last("Do") > last("ET")
+    }
+
+    /// The lines of the text of a page that lies on its side.
+    fn lines_on_side(&self, index: usize, spans: &[TextSpan]) -> Result<Vec<SideLine>, PdfError> {
+        let chars = guarded(&format!("page {}", index + 1), || {
+            self.doc.extract_chars(index).map_err(|e| e.to_string())
+        })?;
+        let on_side = |degrees: f32| (degrees / 90.0).round() as i32 & 1 == 1;
+        // How wide a letter is the spans tell, and the letter after it.
+        let mut widths: BTreeMap<(&str, char), f32> = BTreeMap::new();
+        for s in spans.iter().filter(|s| s.font_size > 0.0) {
+            for (c, w) in s.text.chars().zip(&s.char_widths) {
+                widths.insert((&s.font_name, c), w / s.font_size);
+            }
+        }
+        let mut chars: Vec<_> = chars
+            .iter()
+            .filter(|c| on_side(c.rotation_degrees))
+            .collect();
+        chars.sort_by(|a, b| a.origin_x.total_cmp(&b.origin_x));
+        // The letters that stand over one another, from below.
+        let mut columns: Vec<Vec<&TextChar>> = Vec::new();
+        for c in chars {
+            let near = |of: &&mut Vec<&TextChar>| c.origin_x - of[0].origin_x < 0.3 * c.font_size;
+            match columns.last_mut().filter(near) {
+                Some(of) => of.push(c),
+                None => columns.push(vec![c]),
+            }
+        }
+        for of in &mut columns {
+            of.sort_by(|a, b| a.origin_y.total_cmp(&b.origin_y));
+        }
+        // Which way they are read the spans tell: their letters are in that order.
+        let close = |t: &str| -> String { t.chars().filter(|c| !c.is_whitespace()).collect() };
+        let way = |of: &Vec<&TextChar>| {
+            let up: String = close(&of.iter().map(|c| c.char).collect::<String>());
+            let down: String = up.chars().rev().collect();
+            let near = |s: &&TextSpan| {
+                let (x, size) = (of[0].origin_x, of[0].font_size);
+                on_side(s.rotation_degrees) && (s.bbox.x - x).abs() < 0.5 * size
+            };
+            let texts = spans.iter().filter(near).map(|s| close(&s.text));
+            let votes = texts.map(|t| i32::from(up.contains(&t)) - i32::from(down.contains(&t)));
+            votes.sum::<i32>().signum()
+        };
+        let ways: Vec<i32> = columns.iter().map(way).collect();
+        let most = if ways.iter().sum::<i32>() < 0 { -1 } else { 1 };
+        let mut lines: Vec<SideLine> = Vec::new();
+        for (of, way) in columns.into_iter().zip(ways) {
+            let down = if way == 0 { most < 0 } else { way < 0 };
+            let line = SideLine {
+                x: of[0].origin_x,
+                size: of[0].font_size.max(1.0),
+                way: if down { Turned::Down } else { Turned::Up },
+                letters: Vec::new(),
+            };
+            let mut last: Option<f32> = None;
+            for (i, c) in of.iter().enumerate() {
+                let next = if down { i.checked_sub(1) } else { Some(i + 1) };
+                let next = next.and_then(|n| of.get(n));
+                let next = next.map(|n| (n.origin_y - c.origin_y).abs() / c.font_size);
+                let told = widths.get(&(&c.font_name[..], c.char)).copied();
+                let wide = told.or(next.filter(|n| *n < 1.1)).unwrap_or(0.5) * c.font_size;
+                let (from, to) = match down {
+                    true => (c.origin_y - wide, c.origin_y),
+                    false => (c.origin_y, c.origin_y + wide),
+                };
+                if last.is_none_or(|last| from - last > SIDE_GAP * line.size) {
+                    lines.push(SideLine {
+                        letters: Vec::new(),
+                        ..line
+                    });
+                }
+                let own = &mut lines.last_mut().expect("just put there").letters;
+                own.push((from, to, c.char));
+                last = Some(to);
+            }
+        }
+        lines.retain(|l| l.letters.iter().any(|(_, _, c)| !c.is_whitespace()));
+        Ok(lines)
     }
 
     /// Every page with its lines.
@@ -595,5 +1377,87 @@ mod tests {
         assert!(!pdf("en.pdf").pages().unwrap()[0].scan());
         // What is not a PDF is refused, not a crash.
         assert!(open(b"not a pdf").is_err());
+    }
+
+    /// A page with a picture of one grey dot, `/I`, and what `drawn` does with it and with text.
+    fn sheet(drawn: &str) -> Page {
+        let objects = [
+            "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_string(),
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Contents 6 0 R /Resources << \
+             /Font << /F 4 0 R >> /XObject << /I 5 0 R >> >> >>"
+                .to_string(),
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".to_string(),
+            "<< /Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceGray \
+             /BitsPerComponent 8 /Length 1 >>\nstream\n8\nendstream"
+                .to_string(),
+            format!("<< /Length {} >>\nstream\n{drawn}\nendstream", drawn.len()),
+        ];
+        let mut out = "%PDF-1.4\n".to_string();
+        let mut places = String::new();
+        for (i, object) in objects.iter().enumerate() {
+            places.push_str(&format!("{:010} 00000 n \n", out.len()));
+            out.push_str(&format!("{} 0 obj\n{object}\nendobj\n", i + 1));
+        }
+        let at = out.len();
+        out.push_str(&format!(
+            "xref\n0 7\n0000000000 65535 f \n{places}trailer\n<< /Size 7 /Root 1 0 R >>\n\
+             startxref\n{at}\n%%EOF\n"
+        ));
+        open(out.as_bytes()).unwrap().page(0).unwrap()
+    }
+
+    /// A scan with its text recognized is known for one, however the text was hidden, and so is a
+    /// page that a picture takes; one with a letterhead under its words is neither.
+    #[test]
+    fn a_text_nobody_sees_is_of_a_scan() {
+        let text = "BT /F 11 Tf 60 700 Td (1.50 9 18.2) Tj ET";
+        let whole = "q 600 0 0 800 0 0 cm /I Do Q";
+        let unseen = text.replace("BT", "BT 3 Tr");
+        for (drawn, picture, recognized) in [
+            (format!("{whole} {unseen}"), true, true),
+            (format!("{text} {whole}"), true, true),
+            (format!("{whole} {text}"), true, false),
+            (
+                format!("{text} q 500 0 0 400 50 100 cm /I Do Q"),
+                true,
+                false,
+            ),
+            (
+                format!("{text} q 200 0 0 100 50 750 cm /I Do Q"),
+                false,
+                false,
+            ),
+            (text.to_string(), false, false),
+        ] {
+            let page = sheet(&drawn);
+            assert_eq!(page.lines, ["1.50 9 18.2"], "{drawn}");
+            assert_eq!(
+                (page.picture, page.recognized),
+                (picture, recognized),
+                "{drawn}"
+            );
+        }
+        assert!(sheet(whole).scan());
+    }
+
+    /// A file locked with a password is told from a broken one; one that only forbids to print or
+    /// to copy opens for everybody.
+    #[test]
+    fn a_locked_file_is_told() {
+        let bytes = |name: &str| std::fs::read(dir().join(name)).unwrap();
+        let e = open(&bytes("locked.pdf")).err().unwrap();
+        assert_eq!(e.0, LOCKED);
+        let page = pdf("limited.pdf").page(0).unwrap();
+        assert_eq!(page.lines, ["Boring B-1, elevation 102.5 ft"]);
+        assert_ne!(open(b"%PDF-1.4 and no more").err().unwrap().0, LOCKED);
+    }
+
+    #[test]
+    fn digits_and_letters_of_other_scripts_are_read_as_ours() {
+        // Thai, Arabic and wide digits; wide letters and signs among Chinese ones.
+        let of = "\u{e51}\u{e52}.\u{e55} \u{661}\u{662}\u{66b}\u{665} \u{ff11}\u{ff12}\u{ff0e}\u{ff15}\u{ff4d}";
+        assert_eq!(plain(of), "12.5 12.5 12.5m");
+        assert_eq!(plain("BH-1 \u{9ecf}\u{571f}"), "BH-1 \u{9ecf}\u{571f}");
     }
 }

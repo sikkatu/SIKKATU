@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 use std::fs::{File, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom, Write};
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use std::sync::{mpsc, Arc};
 use std::thread;
@@ -23,7 +24,9 @@ use crate::record::{
 };
 use crate::route::{Routed, TaskClass};
 use crate::spend::paid;
-use crate::structured::{parse_tolerant, schema_of, schema_problems, Structured};
+use crate::structured::{
+    is_wordless, of_pieces, parse_tolerant, schema_of, schema_problems, Structured,
+};
 use crate::transport::{Reply, Transport, UreqTransport};
 use crate::watch::{outcome, Asked, Asking, Source, Watch};
 
@@ -637,13 +640,14 @@ fn read_answer(format: Format, body: &str) -> Result<(String, Usage, Option<Stri
                 (_, Some("length")) => Some(STOP_LENGTH),
                 _ => None,
             };
-            let text = match (choice["message"]["content"].as_str(), refusal) {
+            let content = &choice["message"]["content"];
+            let words = content.as_str().map(str::to_string);
+            let text = match (words.or_else(|| of_pieces(content)), refusal) {
                 (Some(t), _) => t,
-                (None, Some(r)) => r,
-                (None, None) if stop.is_some() => "",
+                (None, Some(r)) => r.to_string(),
+                (None, None) if stop.is_some() => String::new(),
                 (None, None) => return Err("the answer has no choices[0].message.content".into()),
-            }
-            .to_string();
+            };
             let u = &v["usage"];
             let input_tokens = n(&u["prompt_tokens"]);
             let usage = Usage {
@@ -793,6 +797,9 @@ fn backoff(n: u32) -> Duration {
 /// The error of an answer that stopped short at the token limit `limit`.
 fn stopped(record: &Record, limit: u32) -> Result<(), LlmError> {
     match record.stop.as_deref() {
+        Some(STOP_LENGTH) if is_wordless(&record.response.text) => {
+            Err(LlmError::NoRoom { max_tokens: limit })
+        }
         Some(STOP_LENGTH) => Err(LlmError::Truncated {
             max_tokens: limit,
             output_tokens: record.usage.output_tokens,
@@ -1081,8 +1088,8 @@ impl LlmClient {
 
     /// The answers to `wanted` as records, in their order: from the replay file, the cache or
     /// the profiles. Once `going` says to stop, and once answers fail to come one after another
-    /// ([`FAILED_IN_ROW`]; the very first is enough), no request is sent any more: those left
-    /// have what is on record, or nothing for the same reason.
+    /// ([`FAILED_IN_ROW`]; the very first is enough when no other is under way), no request is
+    /// sent any more: those left have what is on record, or nothing for the same reason.
     fn answers(&mut self, wanted: &[Wanted], going: &Going) -> Vec<Result<Record, LlmError>> {
         let mut out: Vec<Option<Result<Record, LlmError>>> = wanted.iter().map(|_| None).collect();
         let mut why: Option<String> = None;
@@ -1091,7 +1098,10 @@ impl LlmClient {
             let (tx, rx) = mpsc::channel();
             let (mut next, mut away) = (0, 0);
             loop {
-                while next < wanted.len() && away < going.at_once.max(1) {
+                // When the first to come is a failure, those under way tell whether it is so with
+                // all.
+                let wait = failed > 0 && !well && away > 0 && why.is_none();
+                while next < wanted.len() && away < going.at_once.max(1) && !wait {
                     if (going.stop)() {
                         why.get_or_insert_with(|| "stopped".to_string());
                     }
@@ -1112,7 +1122,12 @@ impl LlmClient {
                             let pause = Arc::clone(&self.pause);
                             let tx = tx.clone();
                             let go = move || {
-                                let reply = errand.run(&*transport, &*pause);
+                                // Whatever goes wrong there, the others do not wait for it.
+                                let run = || errand.run(&*transport, &*pause);
+                                let reply = catch_unwind(AssertUnwindSafe(run));
+                                let reply = reply.unwrap_or_else(|_| {
+                                    Err(LlmError::no_answer("the request broke off"))
+                                });
                                 let _ = tx.send((i, errand, reply, began.elapsed()));
                             };
                             // One at a time needs no thread of its own.
@@ -1137,13 +1152,19 @@ impl LlmClient {
                 let r = reply.and_then(|reply| self.take(&wanted[i], &errand, &reply));
                 self.tell(wanted[i].req, Source::Profile, &r, took);
                 match &r {
-                    Ok(_) => (well, failed) = (true, 0),
                     Err(LlmError::NoAnswer { reason }) => {
                         failed += 1;
-                        if !well || failed >= FAILED_IN_ROW {
+                        if failed >= FAILED_IN_ROW || (!well && away == 0) {
                             why.get_or_insert_with(|| reason.clone());
                         }
                     }
+                    // An answer that broke off is one of a model that is there.
+                    Ok(_)
+                    | Err(
+                        LlmError::Truncated { .. }
+                        | LlmError::NoRoom { .. }
+                        | LlmError::Refused { .. },
+                    ) => (well, failed) = (true, 0),
                     Err(_) => {}
                 }
                 out[i] = Some(r);

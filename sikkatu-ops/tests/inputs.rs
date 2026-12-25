@@ -450,7 +450,7 @@ fn geology_import_places_th01_and_verify_finds_its_suspect_sample() {
 /// PR 3.9: `geology.read` reads the PDF of a report with the recorded answers of the model
 /// (`tests/geology/pdf/en.replay.json`) into `inputs/geology.draft.json` and a list of
 /// discrepancies; the model does not change, the line names the blob of the PDF and the
-/// two requests; without a model it is `llm-off`, a dry run keeps nothing; the draft,
+/// four requests; without a model it is `llm-off`, a dry run keeps nothing; the draft,
 /// once the user has placed its boreholes, is what `geology.import` takes, and the draft
 /// is gone after it.
 #[test]
@@ -480,7 +480,7 @@ fn geology_read_writes_a_draft_that_geology_import_takes() {
     let v = r.result.clone().unwrap();
     assert_eq!(
         (v["pages"].clone(), v["requests"].clone()),
-        (json!(3), json!(2))
+        (json!(3), json!(4))
     );
     let kinds: Vec<&str> = v["discrepancies"]
         .as_array()
@@ -488,10 +488,7 @@ fn geology_read_writes_a_draft_that_geology_import_takes() {
         .iter()
         .map(|d| d["kind"].as_str().unwrap())
         .collect();
-    assert_eq!(
-        kinds,
-        ["pi-mismatch", "assumed-sample-end", "assumed-sample-end"]
-    );
+    assert_eq!(kinds, ["pi-mismatch", "assumed-sample-end"]);
     assert_eq!(v["flagged"].as_array().unwrap().len(), 2);
     let text = fs::read_to_string(&draft).unwrap();
     assert_eq!(
@@ -506,7 +503,7 @@ fn geology_read_writes_a_draft_that_geology_import_takes() {
     let line = Journal::new(&p).lines().unwrap().pop().unwrap();
     let pdf = sha256_hex(&fs::read(p.join("inputs/geology/en.pdf")).unwrap());
     assert_eq!(line.args["blob"], json!(pdf.as_str()));
-    assert_eq!(line.llm.len(), 2);
+    assert_eq!(line.llm.len(), 4);
     let status = run("project.status", json!({}), &p).result.unwrap();
     assert_eq!(status["geology_draft"], json!(true));
 

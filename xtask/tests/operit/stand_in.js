@@ -28,7 +28,10 @@ globalThis.Tools = {
     deleteFile: later('delete'),
   },
   Chat: { sendMessage: later('chat'), call: later('model') },
-  SoftwareSettings: { getFunctionModelConfig: later('chosen') },
+  SoftwareSettings: {
+    getFunctionModelConfig: later('chosen'),
+    updateModelConfig: later('set'),
+  },
 };
 globalThis.OPERIT_CLEAN_ON_EXIT_DIR = '/sdcard/Download/Operit/cleanOnExit';
 globalThis.ToolPkg = {

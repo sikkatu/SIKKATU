@@ -2,8 +2,8 @@
 //! What can go wrong when an operation asks the model. The operations turn these into the
 //! codes of a call: `llm-off`, `llm-replay-miss`, `llm-budget-exhausted`, `llm-unavailable`
 //! and `op-failed` with the reason `llm-invalid-output` (an answer that stays wrong after
-//! the repair), `llm-truncated` (cut off at its token limit) or `llm-refused` (the model
-//! declined).
+//! the repair), `llm-truncated` (cut off at its token limit), `llm-no-room` (the limit went
+//! into thinking before the first word) or `llm-refused` (the model declined).
 
 use serde::Serialize;
 
@@ -67,6 +67,10 @@ pub enum LlmError {
     /// The answer ran into the token limit of its request and was cut off (PR 3.11): it
     /// is not repaired, a longer answer needs a larger limit.
     Truncated { max_tokens: u32, output_tokens: u64 },
+    /// The model used up the token limit of its request before it wrote a word (PR 6.9): one
+    /// that thinks first pays for that out of the same limit. A shorter question helps it
+    /// little, a larger limit does.
+    NoRoom { max_tokens: u32 },
     /// The model declined to answer (PR 3.11); `message` is what it said, if anything.
     Refused { message: String },
 }
@@ -101,6 +105,10 @@ impl std::fmt::Display for LlmError {
             } => write!(
                 f,
                 "the answer was cut off at its limit of {max_tokens} tokens ({output_tokens} written)"
+            ),
+            LlmError::NoRoom { max_tokens } => write!(
+                f,
+                "the model used its limit of {max_tokens} tokens for thinking and wrote no answer"
             ),
             LlmError::Refused { message } if message.trim().is_empty() => {
                 write!(f, "the model declined to answer")

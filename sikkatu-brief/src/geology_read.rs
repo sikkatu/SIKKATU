@@ -44,7 +44,11 @@ use sikkatu_model::{
 use crate::geology::{BoreholeIn, GeologyFile, FORMAT};
 use crate::geology_ask::Part;
 use crate::geology_data::{
-    self, absent, borehole_key, convert, formula_of, number, soil_of, spt, Printed, ValueError,
+    self, absent, borehole_key, boreholes_of, convert, formula_of, number, range_of, soil_of, spt,
+    Printed, ValueError,
+};
+use crate::geology_depths::{
+    self as depths, depth_in, level_in, unnamed, Found, Holes, HIGHEST_MM,
 };
 use crate::pdf::{found_across_loosely, line_of, loose, measured_in, norm, numbers_in, Page};
 
@@ -60,7 +64,7 @@ pub enum Mark {
 }
 
 impl Mark {
-    fn char(self) -> char {
+    pub(crate) fn char(self) -> char {
         match self {
             Mark::Comma => ',',
             Mark::Dot => '.',
@@ -608,8 +612,14 @@ pub struct Discrepancy {
     /// `values` as the draft would have them, in its units: what to put `at` that place.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub given: Vec<Json>,
+    /// The other places of the draft the same is asked of, when one answer is for all of them.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub also: Vec<String>,
     #[serde(skip)]
     about: Option<About>,
+    /// What else it is about, when it was said of several things.
+    #[serde(skip)]
+    others: Vec<About>,
     /// By what part of itself a sum of the report is off.
     #[serde(skip)]
     off: f64,
@@ -652,10 +662,14 @@ fn texts() -> &'static BTreeMap<String, String> {
 }
 
 /// The kinds of discrepancies, each with its text.
-pub const KINDS: [&str; 28] = [
+pub const KINDS: [&str; 36] = [
     "page-unread",
     "page-once",
     "page-picture",
+    "page-aside",
+    "page-recognized",
+    "depth-by-scale",
+    "range-taken",
     "rows-left",
     "quote-not-found",
     "number-unreadable",
@@ -669,13 +683,17 @@ pub const KINDS: [&str; 28] = [
     "spt-sum",
     "out-of-limits",
     "sample-outside",
+    "sample-cut",
+    "layer-order",
+    "level-alone",
+    "borehole-bare",
     "thickness",
     "arithmetic",
     "boreholes-count",
     "site-names",
     "borehole-unknown",
     "layer-unknown",
-    "fs-missing",
+    "assumed-fs",
     "assumed-sample-end",
     "assumed-ground",
     "assumed-end",
@@ -713,7 +731,9 @@ fn discrepancy(
         text,
         at: None,
         given: Vec::new(),
+        also: Vec::new(),
         about: None,
+        others: Vec::new(),
         off: 0.0,
         said: BTreeMap::new(),
     }
@@ -727,10 +747,18 @@ pub struct Lost {
     pub second: BTreeSet<u32>,
     /// By neither, being pictures for a model that sees none.
     pub pictures: BTreeSet<u32>,
+    /// By neither, being pictures with a line or two under them, when the rest of the report has
+    /// told what there is to know of its boreholes.
+    pub aside: BTreeSet<u32>,
     /// Those with rows of tables that one of the readings has and the other has not.
     pub once: BTreeSet<u32>,
     /// The rows of tables from which others were taken, and which neither has taken.
     pub rows: BTreeMap<u32, Vec<String>>,
+    /// Those that are pictures with a text under them that another program has recognized, read
+    /// by that text.
+    pub recognized: BTreeSet<u32>,
+    /// Those with samples whose depth is read off the scale of a log.
+    pub by_scale: BTreeSet<u32>,
 }
 
 impl Lost {
@@ -742,6 +770,9 @@ impl Lost {
             ("page-unread", both),
             ("page-once", one),
             ("page-picture", self.pictures.clone()),
+            ("page-aside", self.aside.clone()),
+            ("page-recognized", self.recognized.clone()),
+            ("depth-by-scale", self.by_scale.clone()),
         ];
         let pages = pages.into_iter().filter_map(|(kind, pages)| {
             let list = in_runs(&pages);
@@ -768,7 +799,7 @@ impl Lost {
 const ROWS_QUOTED: usize = 5;
 
 /// Numbers of pages as people write them: `3, 7-9`.
-fn in_runs(pages: &BTreeSet<u32>) -> String {
+pub(crate) fn in_runs(pages: &BTreeSet<u32>) -> String {
     let mut runs: Vec<(u32, u32)> = Vec::new();
     for p in pages {
         match runs.last_mut() {
@@ -1020,8 +1051,64 @@ impl Conv<'_> {
         }
     }
 
+    /// The same of a value of the ground, which many reports print as a range (`17,0 \u{2013}
+    /// 20,0`): the end that is worse to build on, the `larger` or the smaller, and a remark.
+    fn worse(
+        &mut self,
+        (quantity, to, places): (&str, &str, u32),
+        (text, unit): (&str, &str),
+        larger: bool,
+    ) -> Option<Val> {
+        let Some(ends) = range_of(text, self.mark) else {
+            return self.qty(quantity, text, unit, to, places);
+        };
+        let one = &ends[usize::from(larger)];
+        let got = self.qty(quantity, one, unit, to, places)?;
+        let of = [shown(text, unit), shown(one, unit)];
+        let quotes = std::slice::from_ref(&self.quote);
+        let d = discrepancy("range-taken", self.page, &self.what, &of, quotes, &[]);
+        let about = self.about.clone().map(|(kind, key, _)| (kind, key, "v"));
+        self.out.push(Discrepancy { about, ..d });
+        Some(got)
+    }
+
     fn mm(&mut self, text: &str, unit: &str) -> Option<Val> {
-        self.qty("length", text, unit, "mm", 0)
+        let got = self.qty("length", text, unit, "mm", 0)?;
+        self.on_earth(got)
+    }
+
+    /// The length `got`, when there is one like it: a draft with a point left out of a number
+    /// could not be taken at all.
+    fn on_earth(&mut self, got: Val) -> Option<Val> {
+        if got.num().is_some_and(|v| v.abs() <= HIGHEST_MM) {
+            return Some(got);
+        }
+        self.fail(ValueError::Number(got.show()));
+        None
+    }
+
+    /// A depth: printed as one, or as a level where that of the ground is `ground`.
+    fn depth(&mut self, text: &str, unit: &str, ground: Option<f64>) -> Option<Val> {
+        let Some(level) = level_in(text) else {
+            return self.mm(text, unit);
+        };
+        let mut got = self.mm(level, unit)?;
+        let (Val::Num { v, .. }, Some(ground)) = (&mut got, ground) else {
+            let quotes = std::slice::from_ref(&self.quote);
+            let d = discrepancy(
+                "level-alone",
+                self.page,
+                &self.what,
+                &[got.show()],
+                quotes,
+                &[],
+            );
+            let about = self.about.clone();
+            self.out.push(Discrepancy { about, ..d });
+            return None;
+        };
+        *v = ground - *v;
+        self.on_earth(got)
     }
 
     /// A plain number (percent, an index, a safety factor).
@@ -1047,7 +1134,7 @@ impl Conv<'_> {
 
 /// A printed value with its unit, for the eyes of the user.
 fn shown(text: &str, unit: &str) -> String {
-    let (t, u) = (text.trim(), unit.trim());
+    let (t, u) = (unnamed(text).trim(), unit.trim());
     if u.is_empty() || u == "%" {
         format!("{t}{u}")
     } else {
@@ -1131,6 +1218,14 @@ const SCATTERED: [Kind; 4] = [
     Kind::Report,
 ];
 
+/// What the lines of an answer need to know of the rest of the report.
+#[derive(Default)]
+struct Known {
+    holes: Holes,
+    /// The layers that some borehole goes through twice, with the key of that borehole.
+    twice: BTreeSet<(String, String)>,
+}
+
 /// The lines of one answer as entries. `pages` are the pages of the report as shown;
 /// `part` the pages of the request. A line whose page is not in the part, or whose
 /// quote is not on its page, is left out with a discrepancy.
@@ -1138,9 +1233,12 @@ fn entries_of(
     r: &Reading,
     part: &Part,
     pages: &[PageText],
+    known: &Known,
     out: &mut Vec<Discrepancy>,
 ) -> Vec<Entry> {
     let mark = r.decimal_mark.char();
+    let hole = |borehole: &str| known.holes.get(&borehole_key(borehole)).copied();
+    let from = |borehole: &str| hole(borehole).and_then(|h| h.from());
     let mut list = Vec::new();
     let page_of = |n: u32| pages.iter().find(|p| p.number == n);
     // The line a quote stands in (a scan: the quote itself; the readings compare them).
@@ -1261,31 +1359,33 @@ fn entries_of(
             &mut |c, f| {
                 put(f, "label", text_val(&l.borehole));
                 put(f, "ground_mm", c.mm(&l.ground, &l.unit));
-                if !absent(&l.water) {
-                    // A level of water printed below the ground (-1.20) is a depth of 1.20.
-                    let w = l
-                        .water
-                        .trim()
-                        .trim_start_matches(['-', '\u{2212}', '+'])
-                        .to_string();
-                    if let Some(Val::Num {
-                        v, p, scale, unit, ..
-                    }) = c.mm(&w, &l.unit)
-                    {
-                        let shown = shown(&l.water, &l.unit);
-                        f.insert(
-                            "water_mm",
+                let ground = hole(&l.borehole).and_then(|h| h.ground());
+                for (k, text) in [("water_mm", &l.water), ("end_mm", &l.end)] {
+                    let level = level_in(text).is_some();
+                    let got = c.depth(text, &l.unit, ground);
+                    let got = got.map(|v| match v {
+                        // Water printed below the ground (-1.20) is at a depth of 1.20, and
+                        // what stands over it is at the ground.
+                        Val::Num {
+                            v,
+                            p,
+                            shown,
+                            scale,
+                            unit,
+                        } => {
+                            let v = if level { v.max(0.0) } else { v.abs() };
                             Val::Num {
                                 v,
                                 p,
                                 shown,
                                 scale,
                                 unit,
-                            },
-                        );
-                    }
+                            }
+                        }
+                        text => text,
+                    });
+                    put(f, k, got);
                 }
-                put(f, "end_mm", c.mm(&l.end, &l.unit));
                 put(f, "lat", text_val(&l.lat));
                 put(f, "lon", text_val(&l.lon));
             },
@@ -1294,7 +1394,7 @@ fn entries_of(
     }
     for l in &r.samples {
         let what = format!("{}, {}", l.borehole.trim(), shown(&l.from, &l.unit));
-        let mut from = None;
+        let mut start = None;
         let mut sink = Vec::new();
         {
             let mut c = Conv {
@@ -1305,11 +1405,11 @@ fn entries_of(
                 about: None,
                 out: &mut sink,
             };
-            if let Some(Val::Num { v, .. }) = c.mm(&l.from, &l.unit) {
-                from = Some(v as i64);
+            if let Some(Val::Num { v, .. }) = c.depth(&l.from, &l.unit, from(&l.borehole)) {
+                start = Some(v as i64);
             }
         }
-        let Some(from_mm) = from else {
+        let Some(from_mm) = start else {
             out.extend(sink);
             continue;
         };
@@ -1322,8 +1422,9 @@ fn entries_of(
             &l.quote,
             &mut |c, f| {
                 put(f, "label", text_val(&l.borehole));
-                put(f, "from_mm", c.mm(&l.from, &l.unit));
-                put(f, "to_mm", c.mm(&l.to, &l.unit));
+                let from = from(&l.borehole);
+                put(f, "from_mm", c.depth(&l.from, &l.unit, from));
+                put(f, "to_mm", c.depth(&l.to, &l.unit, from));
                 put(f, "method", text_val(&l.method));
                 put(f, "uscs", text_val(&l.uscs));
                 put(f, "blows", text_val(&l.blows));
@@ -1344,7 +1445,7 @@ fn entries_of(
         );
     }
     for l in &r.layers {
-        let key = l.layer.trim().to_string();
+        let key = layer_key(&l.layer);
         entry(
             Kind::Layer,
             key,
@@ -1359,12 +1460,8 @@ fn entries_of(
     }
     for l in &r.layer_values {
         let (param, quantity, to, places) = param_of(l.param);
-        let key = format!(
-            "{}/{}/{}",
-            l.layer.trim(),
-            param_key(param),
-            kind_key(l.kind)
-        );
+        let layer = layer_key(&l.layer);
+        let key = format!("{layer}/{}/{}", param_key(param), kind_key(l.kind));
         let what = format!("{}, {}", layer_name(&l.layer), l.column.trim());
         entry(
             Kind::LayerValue,
@@ -1374,16 +1471,35 @@ fn entries_of(
             &l.quote,
             &mut |c, f| {
                 let unit = unitless(quantity, &l.unit);
-                f.insert("layer", Val::Text(l.layer.trim().to_string()));
+                f.insert("layer", Val::Text(layer.clone()));
                 f.insert("param", Val::Text(param_key(param).to_string()));
                 f.insert("kind", Val::Text(kind_key(l.kind).to_string()));
-                put(f, "v", c.qty(quantity, &l.v, &unit, to, places));
+                // Wet and loose ground is the worse.
+                let of_water = [
+                    LayerParam::WPct,
+                    LayerParam::Il,
+                    LayerParam::E,
+                    LayerParam::Sr,
+                ];
+                let v = c.worse(
+                    (quantity, to, places),
+                    (&l.v, &unit),
+                    of_water.contains(&param),
+                );
+                put(f, "v", v);
             },
             out,
         );
     }
     for l in &r.log_layers {
-        let key = format!("{}/{}", borehole_key(&l.borehole), l.layer.trim());
+        let layer = layer_key(&l.layer);
+        // A borehole may go through the same layer twice; where layers are called by their soil
+        // nothing else tells one from another.
+        let of = (borehole_key(&l.borehole), layer.clone());
+        let again = !name_in(&layer).is_empty() || known.twice.contains(&of);
+        let at = depth_in(&l.top, &l.unit, from(&l.borehole), mark).filter(|_| again);
+        let at = at.map_or(String::new(), |t| format!("@{}", t as i64));
+        let key = format!("{}/{layer}{at}", borehole_key(&l.borehole));
         let what = format!("{}, {}", l.borehole.trim(), layer_name(&l.layer));
         entry(
             Kind::LogLayer,
@@ -1393,9 +1509,10 @@ fn entries_of(
             &l.quote,
             &mut |c, f| {
                 put(f, "label", text_val(&l.borehole));
-                put(f, "layer", text_val(&l.layer));
-                put(f, "top_mm", c.mm(&l.top, &l.unit));
-                put(f, "bottom_mm", c.mm(&l.bottom, &l.unit));
+                put(f, "layer", text_val(&layer));
+                let from = from(&l.borehole);
+                put(f, "top_mm", c.depth(&l.top, &l.unit, from));
+                put(f, "bottom_mm", c.depth(&l.bottom, &l.unit, from));
                 put(f, "thickness_mm", c.mm(&l.thickness, &l.unit));
             },
             out,
@@ -1447,7 +1564,12 @@ fn entries_of(
             &l.quote,
             &mut |c, f| {
                 put(f, "label", text_val(&l.borehole));
-                put(f, "friction_from_mm", c.mm(&l.friction_from, &l.unit));
+                let from = from(&l.borehole);
+                put(
+                    f,
+                    "friction_from_mm",
+                    c.depth(&l.friction_from, &l.unit, from),
+                );
                 put(
                     f,
                     "concrete_t_m3",
@@ -1460,6 +1582,7 @@ fn entries_of(
     }
     for l in &r.pile_friction {
         let mut sink = Vec::new();
+        let ground = from(&l.borehole);
         let from = {
             let mut c = Conv {
                 mark,
@@ -1469,7 +1592,7 @@ fn entries_of(
                 about: None,
                 out: &mut sink,
             };
-            c.mm(&l.from, &l.unit).and_then(|v| v.num())
+            c.depth(&l.from, &l.unit, ground).and_then(|v| v.num())
         };
         let Some(from) = from else {
             out.extend(sink);
@@ -1494,8 +1617,8 @@ fn entries_of(
             l.page,
             &l.quote,
             &mut |c, f| {
-                put(f, "from_mm", c.mm(&l.from, &l.unit));
-                put(f, "to_mm", c.mm(&l.to, &l.unit));
+                put(f, "from_mm", c.depth(&l.from, &l.unit, ground));
+                put(f, "to_mm", c.depth(&l.to, &l.unit, ground));
                 put(f, "v", c.qty("force_per_length", &l.v, &l.v_unit, "t/m", 2));
             },
             out,
@@ -1503,6 +1626,7 @@ fn entries_of(
     }
     for l in &r.pile_tips {
         let mut sink = Vec::new();
+        let ground = from(&l.borehole);
         let tip = {
             let mut c = Conv {
                 mark,
@@ -1512,7 +1636,7 @@ fn entries_of(
                 about: None,
                 out: &mut sink,
             };
-            c.mm(&l.tip, &l.unit).and_then(|v| v.num())
+            c.depth(&l.tip, &l.unit, ground).and_then(|v| v.num())
         };
         let Some(tip) = tip else {
             out.extend(sink);
@@ -1537,7 +1661,7 @@ fn entries_of(
             l.page,
             &l.quote,
             &mut |c, f| {
-                put(f, "tip_mm", c.mm(&l.tip, &l.unit));
+                put(f, "tip_mm", c.depth(&l.tip, &l.unit, ground));
                 put(
                     f,
                     "qsf_t_per_m",
@@ -1554,6 +1678,7 @@ fn entries_of(
     }
     for l in &r.pile_rows {
         let mut sink = Vec::new();
+        let ground = from(&l.borehole);
         let (size, tip) = {
             let mut c = Conv {
                 mark,
@@ -1565,7 +1690,7 @@ fn entries_of(
             };
             (
                 c.mm(&l.size, &l.size_unit).and_then(|v| v.num()),
-                c.mm(&l.tip, &l.tip_unit).and_then(|v| v.num()),
+                c.depth(&l.tip, &l.tip_unit, ground).and_then(|v| v.num()),
             )
         };
         let (Some(size), Some(tip)) = (size, tip) else {
@@ -1599,7 +1724,7 @@ fn entries_of(
             &mut |c, f| {
                 f.insert("shape", Val::Text(shape.to_string()));
                 put(f, "size_mm", c.mm(&l.size, &l.size_unit));
-                put(f, "tip_mm", c.mm(&l.tip, &l.tip_unit));
+                put(f, "tip_mm", c.depth(&l.tip, &l.tip_unit, ground));
                 put(f, "qsf_t", c.qty("force", &l.qsf, &l.force_unit, "t", 2));
                 put(f, "qeb_t", c.qty("force", &l.qeb, &l.force_unit, "t", 2));
                 put(f, "wp_t", c.qty("force", &l.wp, &l.force_unit, "t", 2));
@@ -1617,7 +1742,7 @@ fn entries_of(
         );
     }
     for l in &r.pile_params {
-        let key = format!("{}/{}", l.layer.trim(), install_key(l.install));
+        let key = format!("{}/{}", layer_key(&l.layer), install_key(l.install));
         let what = format!("{}, {}", layer_name(&l.layer), install_key(l.install));
         entry(
             Kind::PileParam,
@@ -1626,8 +1751,9 @@ fn entries_of(
             l.page,
             &l.quote,
             &mut |c, f| {
-                put(f, "qsik_kpa", c.qty("pressure", &l.qsik, &l.unit, "kPa", 1));
-                put(f, "qpk_kpa", c.qty("pressure", &l.qpk, &l.unit, "kPa", 1));
+                let kpa = ("pressure", "kPa", 1);
+                put(f, "qsik_kpa", c.worse(kpa, (&l.qsik, &l.unit), false));
+                put(f, "qpk_kpa", c.worse(kpa, (&l.qpk, &l.unit), false));
             },
             out,
         );
@@ -1670,6 +1796,7 @@ fn entries_of(
     ] {
         for (bh, depth, depth_unit, v, unit, page, quote) in rows {
             let mut sink = Vec::new();
+            let ground = from(bh);
             let d = {
                 let mut c = Conv {
                     mark,
@@ -1679,7 +1806,7 @@ fn entries_of(
                     about: None,
                     out: &mut sink,
                 };
-                c.mm(depth, depth_unit).and_then(|v| v.num())
+                c.depth(depth, depth_unit, ground).and_then(|v| v.num())
             };
             let Some(d) = d else {
                 out.extend(sink);
@@ -1695,8 +1822,8 @@ fn entries_of(
                 quote,
                 &mut |c, f| {
                     put(f, "label", text_val(bh));
-                    put(f, "depth_mm", c.mm(depth, depth_unit));
-                    put(f, "v", c.qty("pressure", v, unit, "t/m2", 2));
+                    put(f, "depth_mm", c.depth(depth, depth_unit, ground));
+                    put(f, "v", c.worse(("pressure", "t/m2", 2), (v, unit), false));
                 },
                 out,
             );
@@ -1803,6 +1930,13 @@ fn merge(list: Vec<Entry>, out: &mut Vec<Discrepancy>) -> BTreeMap<(Kind, String
                         Some(_) if have.is_plain(k) && e.shared.contains(k) => {}
                         None => take_over(have, k, &e),
                         Some(_) if better && have.shared.contains(k) => take_over(have, k, &e),
+                        // At one depth there may be a test and a bag of soil, and each goes down as
+                        // far as it does.
+                        Some(old) if e.kind == Kind::Sample && k == "to_mm" => {
+                            if v.num() < old.num() {
+                                take_over(have, k, &e);
+                            }
+                        }
                         // The name of a site or a laboratory is written in many ways.
                         Some(Val::Text(_)) if k == "label" || e.kind == Kind::Report => {}
                         Some(old) => {
@@ -1838,6 +1972,11 @@ fn take_over(to: &mut Entry, k: &'static str, from: &Entry) {
         .extend(from.fields.get_key_value(k).map(|(k, v)| (*k, v.clone())));
     to.places
         .extend(from.places.get_key_value(k).map(|(k, v)| (*k, v.clone())));
+}
+
+/// The name of a layer in the key of an entry, whose parts a slash parts.
+pub(crate) fn layer_key(name: &str) -> String {
+    name.trim().replace(['/', '@'], "\u{2215}")
 }
 
 /// A layer of the report as the user reads it (`layer 1` in the words of `data/messages_ru.json`).
@@ -1984,6 +2123,16 @@ fn compare(
     let mut settled = 0;
     let mut open = Vec::new();
     let keys: BTreeSet<&(Kind, String)> = a.keys().chain(b.keys()).collect();
+    // Layers without numbers each reading calls in its own words: one of them is heard.
+    let named = |of: &Entries, e: &Entry| {
+        let by_name = |e: &Entry| {
+            e.kind == Kind::LogLayer
+                && get(e, "layer").is_some_and(|l| !name_in(&l.text()).is_empty())
+        };
+        let borehole = e.key.split('/').next().unwrap_or("");
+        let own = prefixed(of, Kind::LogLayer, &format!("{borehole}/"));
+        by_name(e) && own.into_iter().any(by_name)
+    };
     for key in keys {
         // A name, a sentence of the report: each reading takes what it finds worth taking, and
         // whether it is there its quote has said.
@@ -1991,6 +2140,8 @@ fn compare(
             || BESIDE.contains(&key.0);
         match (a.get(key), b.get(key)) {
             (Some(_), None) if free => {}
+            (Some(x), None) if named(b, x) => settled += 1,
+            (None, Some(y)) if named(a, y) => {}
             (Some(x), None) if lost.second.contains(&x.page) => {}
             (None, Some(y)) if free => {
                 merged.insert(key.clone(), y.clone());
@@ -2639,7 +2790,10 @@ fn place_of(draft: &GeologyFile, ids: &Ids, (kind, key, field): &About) -> Optio
         Kind::Sample => {
             let (b, from) = (borehole()?, mm()?);
             let of = |s: &Sample| s.from_mm.0 == from;
-            let i = draft.boreholes[b].samples.iter().position(of)?;
+            // One that is a part of another is where that one is.
+            let within = |s: &Sample| (s.from_mm.0..s.to_mm.0).contains(&from);
+            let mut all = draft.boreholes[b].samples.iter();
+            let i = all.clone().position(of).or_else(|| all.position(within))?;
             let field = match *field {
                 "blows" => "n",
                 "uc_kpa" => "uc_pocket_kpa",
@@ -2650,7 +2804,14 @@ fn place_of(draft: &GeologyFile, ids: &Ids, (kind, key, field): &About) -> Optio
         }
         Kind::LogLayer => {
             let b = borehole()?;
-            let of = |l: &BhLayer| l.layer == rest;
+            let (layer, top) = match rest.rsplit_once('@') {
+                Some((layer, top)) => (layer, top.parse::<i64>().ok()),
+                None => (rest, None),
+            };
+            let of = |l: &BhLayer| {
+                let there = |t: i64| (l.top_mm.0..l.bottom_mm.0).contains(&t);
+                l.layer == layer && top.is_none_or(there)
+            };
             let i = draft.boreholes[b].layers.iter().position(of)?;
             let field = if *field == "thickness_mm" { "" } else { field };
             Some(format!("/boreholes/{b}/layers/{i}{}", own(field)))
@@ -2760,26 +2921,31 @@ fn install_of_key(k: &str) -> PileInstall {
     }
 }
 
-/// Degrees as printed: decimal (`8.607165`, `98.0459 E`) or degrees, minutes and seconds
-/// (`8°36'25.8"N`); south and west are negative.
+/// Degrees as printed: decimal (`8.607165`, `98,0459 E`) or degrees, minutes and seconds
+/// (`8°36'25.8"N`); south and west are negative. A coordinate of a grid is none.
 pub fn degrees(text: &str) -> Option<f64> {
-    let t = text.trim();
-    if t.is_empty() {
-        return None;
-    }
-    let neg = t.ends_with(['S', 's', 'W', 'w']) || t.starts_with('-');
+    let t = text.trim().to_uppercase();
+    let sides = ['S', 'W'];
+    let neg = t.ends_with(sides) || t.starts_with(sides) || t.starts_with(['-', '\u{2212}']);
+    let t = if t.contains('.') {
+        t
+    } else {
+        t.replace(',', ".")
+    };
     let parts: Vec<f64> = t
         .split(|c: char| !(c.is_ascii_digit() || c == '.'))
+        .map(|p| p.trim_matches('.'))
         .filter(|p| !p.is_empty())
-        .filter_map(|p| p.parse().ok())
-        .collect();
+        .map(|p| p.parse().ok())
+        .collect::<Option<_>>()?;
+    let whole = |v: &f64| v.fract() == 0.0;
     let v = match parts.as_slice() {
         [d] => *d,
-        [d, m] => d + m / 60.0,
-        [d, m, s] => d + m / 60.0 + s / 3600.0,
+        [d, m] if whole(d) && *m < 60.0 => d + m / 60.0,
+        [d, m, s] if whole(d) && whole(m) && *m < 60.0 && *s < 60.0 => d + m / 60.0 + s / 3600.0,
         _ => return None,
     };
-    Some(if neg { -v } else { v })
+    (v <= 180.0).then_some(if neg { -v } else { v })
 }
 
 fn src(e: &Entry) -> PageRef {
@@ -2874,11 +3040,35 @@ fn prefixed<'a>(m: &'a Entries, kind: Kind, prefix: &str) -> Vec<&'a Entry> {
         .collect()
 }
 
+/// The safety factor of an allowable pressure when the report does not print it.
+const ALLOWABLE_FS: f64 = 3.0;
+/// Two pieces of a layer nearer than this are one, mm: a depth may be read off a scale.
+const GAP_MM: i64 = 100;
+
+/// The name of a layer that is called by it and not by a number: nothing for `2`, `2a` and the
+/// ringed digits of Chinese reports.
+pub(crate) fn name_in(id: &str) -> String {
+    let words = id
+        .split(|c: char| !c.is_alphabetic())
+        .any(|w| w.chars().count() > 2);
+    let signs = id
+        .chars()
+        .filter(|c| *c > '\u{2e80}' && c.is_alphabetic())
+        .count()
+        > 1;
+    if words || signs {
+        id.trim().to_string()
+    } else {
+        String::new()
+    }
+}
+
 /// The draft of the transfer from the entries that go into it.
 fn draft_of(
     file: &str,
     pages: &[PageText],
     m: &Entries,
+    (known, by_scale): (&Known, &BTreeSet<u32>),
     out: &mut Vec<Discrepancy>,
 ) -> GeologyFile {
     let drive = geology_data::units().spt_drive_mm;
@@ -2919,12 +3109,21 @@ fn draft_of(
             named.entry(l.clone()).or_insert(e);
         }
     }
+    // Where layers have no numbers, a log calls them by their soil.
+    for e in m.values().filter(|e| e.kind == Kind::LogLayer) {
+        let soil = get(e, "layer")
+            .map(Val::text)
+            .filter(|l| soil_of(l).is_some());
+        if let Some(l) = soil.filter(|l| !name_in(l).is_empty()) {
+            named.entry(l).or_insert(e);
+        }
+    }
     for (id, first) in &named {
         let name = m
             .get(&(Kind::Layer, id.clone()))
             .and_then(|e| get(e, "name"))
             .map(Val::text)
-            .unwrap_or_default();
+            .unwrap_or_else(|| name_in(id));
         let mut values = Vec::new();
         for e in prefixed(m, Kind::LayerValue, &format!("{id}/")) {
             let (Some(Val::Text(pk)), Some(Val::Text(kk)), Some(v)) =
@@ -2973,11 +3172,11 @@ fn draft_of(
         let log = m.get(&(Kind::Log, key.clone()));
         let samples_of = prefixed(m, Kind::Sample, &format!("{key}@"));
         let layers_of = prefixed(m, Kind::LogLayer, &format!("{key}/"));
-        let first = log
-            .or(samples_of.first().copied())
-            .or(layers_of.first().copied());
-        let page = first.map_or(0, |e| e.page);
+        let all = samples_of.iter().chain(&layers_of).map(|e| e.page);
+        let page = log.map(|e| e.page).or(all.min()).unwrap_or(0);
+        let first_layer = known.holes.get(key).and_then(|h| h.ground());
         let ground = log.and_then(|e| mm_of(e, "ground_mm"));
+        let ground = ground.or(first_layer.map(|v| v.round() as i64));
         if ground.is_none() {
             let d = discrepancy("assumed-ground", page, label, &[], &[], &[]);
             out.push(d.about(Kind::Log, key, "ground_mm"));
@@ -3023,9 +3222,11 @@ fn draft_of(
             };
             let real = |k: &str| num_of(e, k).map(Real);
             let spt_given = !absent(&blows) || !absent(&n_text);
-            samples.push((
-                e,
-                Sample {
+            samples.push(Found {
+                of: *e,
+                one_depth: mm_of(e, "to_mm").is_none(),
+                by_scale: by_scale.contains(&e.page),
+                sample: Sample {
                     from_mm: Mm(from),
                     to_mm: Mm(to),
                     method: get(e, "method").map(Val::text).unwrap_or_else(|| {
@@ -3047,10 +3248,18 @@ fn draft_of(
                     qu_kpa: real("qu_kpa"),
                     src: src(e),
                 },
-            ));
+            });
         }
-        samples.sort_by_key(|(_, s)| s.from_mm.0);
-        if let Some(first) = one_depth.first() {
+        let (samples, cut) = depths::in_order(samples);
+        for (e, to) in cut {
+            let printed = get(e, "to_mm").map_or(fmt(to.0 as f64 / 1000.0, 2), Val::show);
+            let next = samples.iter().find(|(o, _)| std::ptr::eq(*o, e));
+            let next = next.map_or(String::new(), |(_, s)| fmt(s.to_mm.0 as f64 / 1000.0, 2));
+            let quotes = std::slice::from_ref(&e.quote);
+            let d = discrepancy("sample-cut", e.page, &e.what, &[printed, next], quotes, &[]);
+            out.push(d.of(e, "to_mm"));
+        }
+        if let Some(first) = one_depth.iter().min() {
             out.push(discrepancy(
                 "assumed-sample-end",
                 *first,
@@ -3077,6 +3286,20 @@ fn draft_of(
                 ));
                 continue;
             }
+            if bottom <= top {
+                let values =
+                    ["top_mm", "bottom_mm"].map(|f| get(e, f).map_or(String::new(), Val::show));
+                let quotes = std::slice::from_ref(&e.quote);
+                out.push(discrepancy(
+                    "layer-order",
+                    e.page,
+                    &e.what,
+                    &values,
+                    quotes,
+                    &[],
+                ));
+                continue;
+            }
             bh_layers.push(BhLayer {
                 layer,
                 top_mm: Mm(top),
@@ -3085,13 +3308,23 @@ fn draft_of(
             });
         }
         bh_layers.sort_by_key(|l| l.top_mm.0);
+        // One that goes on over two sheets of a log is one.
+        bh_layers.dedup_by(|l, over| {
+            let one = l.layer == over.layer && l.top_mm.0 - over.bottom_mm.0 <= GAP_MM;
+            if one {
+                over.bottom_mm = Mm(l.bottom_mm.0.max(over.bottom_mm.0));
+            }
+            one
+        });
+        let water = log.and_then(|e| Some((e, mm_of(e, "water_mm")?)));
         let deepest = samples
             .iter()
             .map(|(_, s)| s.to_mm.0)
             .chain(bh_layers.iter().map(|l| l.bottom_mm.0))
+            .chain(water.map(|(_, v)| v))
             .max()
             .unwrap_or(0);
-        let end = match log.and_then(|e| mm_of(e, "end_mm")) {
+        let end = match log.and_then(|e| mm_of(e, "end_mm")).filter(|v| *v > 0) {
             Some(v) => v,
             None => {
                 let value = fmt(deepest as f64 / 1000.0, 2);
@@ -3100,6 +3333,18 @@ fn draft_of(
                 deepest
             }
         };
+        let water = water.filter(|(e, v)| {
+            let inside = *v <= end;
+            if !inside {
+                let printed = get(e, "water_mm").map_or(String::new(), Val::show);
+                let values = [printed, limits_text(0.0, end as f64 / 1000.0)];
+                let what = format!("{label}, {}", field_name("water_mm"));
+                let quotes = std::slice::from_ref(&e.quote);
+                let d = discrepancy("out-of-limits", e.page, &what, &values, quotes, &[]);
+                out.push(d.of(e, "water_mm"));
+            }
+            inside
+        });
         for (e, s) in &samples {
             if !sample_inside(s, Mm(end)) {
                 let d = discrepancy(
@@ -3127,21 +3372,19 @@ fn draft_of(
                 out.push(d.of(e, field));
             }
         }
+        let angle = |field: &str, most: f64| {
+            let v = degrees(&get(log?, field)?.text())?;
+            (v.abs() <= most).then_some(Real(v))
+        };
         boreholes.push(BoreholeIn {
             id: id.clone(),
             label: Some(label.clone()),
-            lat: log
-                .and_then(|e| get(e, "lat"))
-                .and_then(|v| degrees(&v.text()))
-                .map(Real),
-            lon: log
-                .and_then(|e| get(e, "lon"))
-                .and_then(|v| degrees(&v.text()))
-                .map(Real),
+            lat: angle("lat", 90.0),
+            lon: angle("lon", 180.0),
             x_mm: None,
             y_mm: None,
             ground_z_mm: Mm(ground.unwrap_or(0)),
-            gwt_depth_mm: log.and_then(|e| mm_of(e, "water_mm")).map(Mm),
+            gwt_depth_mm: water.map(|(_, v)| Mm(v)),
             end_mm: Mm(end),
             samples: samples.into_iter().map(|(_, s)| s).collect(),
             layers: bh_layers,
@@ -3311,17 +3554,12 @@ fn draft_of(
         let (Some(depth), Some(qa)) = (mm_of(e, "depth_mm"), num_of(e, "v")) else {
             continue;
         };
-        let Some(fs) = fs else {
-            out.push(discrepancy(
-                "fs-missing",
-                e.page,
-                &e.what,
-                &[],
-                std::slice::from_ref(&e.quote),
-                &[],
-            ));
-            continue;
-        };
+        let fs = fs.unwrap_or_else(|| {
+            let quote = std::slice::from_ref(&e.quote);
+            let d = discrepancy("assumed-fs", e.page, &e.what, &[], quote, &[]);
+            out.push(d.of(e, "fs"));
+            ALLOWABLE_FS
+        });
         shallow.push(ShallowTable {
             borehole,
             depth_mm: Mm(depth),
@@ -3462,7 +3700,215 @@ fn gathered(list: Vec<Discrepancy>) -> Vec<Discrepancy> {
         }
         Some(d)
     };
-    list.into_iter().enumerate().filter_map(one).collect()
+    at_once(list.into_iter().enumerate().filter_map(one).collect())
+}
+
+/// So many different values two lines about one borehole may give each by itself.
+const CONFLICTS: usize = 4;
+
+/// What a report leaves out everywhere, or has wrong in the same way again and again.
+const EVERYWHERE: [&str; 12] = [
+    "arithmetic",
+    "range-taken",
+    "sample-cut",
+    "level-alone",
+    "borehole-bare",
+    "borehole-unknown",
+    "assumed-fs",
+    "assumed-sample-end",
+    "assumed-ground",
+    "assumed-end",
+    "assumed-concrete",
+    "assumed-friction-from",
+];
+
+/// The same question about several things asked once, with the pages of all of them.
+fn at_once(list: Vec<Discrepancy>) -> Vec<Discrepancy> {
+    let mut out: Vec<Discrepancy> = Vec::new();
+    // The others by the page and the name; both readings may have said the same.
+    let mut said: BTreeMap<usize, BTreeSet<(u32, String)>> = BTreeMap::new();
+    // Two tables of one borehole that say different things all along are one question.
+    let borehole = |d: &Discrepancy| {
+        let of = d.about.as_ref().filter(|_| d.kind == "report-conflict");
+        of.map(|(kind, key, _)| (*kind, key.split(['@', '/']).next().map(str::to_string)))
+    };
+    let mut many: BTreeMap<_, BTreeSet<(String, &str)>> = BTreeMap::new();
+    for d in &list {
+        if let (Some(of), Some((_, key, field))) = (borehole(d), &d.about) {
+            many.entry(of).or_default().insert((key.clone(), *field));
+        }
+    }
+    let many = |d: &Discrepancy| borehole(d).filter(|of| many[of].len() > CONFLICTS);
+    for d in list {
+        // What is taken instead of something may be another thing for each borehole, and one
+        // answer is still for all of them.
+        let taken = d.kind.starts_with("assumed-");
+        let taken = taken || ["range-taken", "sample-cut", "level-alone"].contains(&&d.kind[..]);
+        let heap = many(&d);
+        let same = |o: &Discrepancy| {
+            let alike = taken || o.values == d.values || (heap.is_some() && many(o) == heap);
+            o.kind == d.kind && alike
+        };
+        let known = heap.is_some() || EVERYWHERE.contains(&&d.kind[..]);
+        match out.iter().position(same).filter(|_| known) {
+            Some(i) => {
+                let first = &mut out[i];
+                if (d.page, &d.what) != (first.page, &first.what) {
+                    said.entry(i).or_default().insert((d.page, d.what));
+                }
+                first.others.extend(d.about);
+            }
+            None => out.push(d),
+        }
+    }
+    let more = texts().get("same-more").cloned().unwrap_or_default();
+    for (i, others) in said {
+        let of: BTreeSet<u32> = others.iter().map(|(page, _)| *page).collect();
+        let more = more.replace("{n}", &others.len().to_string());
+        out[i].text = format!("{} {}", out[i].text, more.replace("{pages}", &in_runs(&of)));
+    }
+    out
+}
+
+/// The sections whose lines are of a borehole.
+const OF_BOREHOLES: [&str; 9] = [
+    "samples",
+    "log_layers",
+    "pile_tables",
+    "pile_friction",
+    "pile_tips",
+    "pile_rows",
+    "pressures",
+    "cohesions",
+    "pressure_methods",
+];
+
+/// The answers with every line that is said of several boreholes at once (`BH1 to BH4`, `All
+/// boreholes`) said of each of them. The boreholes there are, by their keys, are in `known`.
+fn of_each(answers: &[Answer], known: &BTreeMap<String, String>) -> Vec<Answer> {
+    let one = |a: &Answer| -> Answer {
+        let several = |name: &str| !boreholes_of(name, known).is_empty();
+        let mut v = serde_json::to_value(&a.reading).unwrap_or_default();
+        let mut changed = false;
+        for section in OF_BOREHOLES {
+            let Some(lines) = v.get_mut(section).and_then(Json::as_array_mut) else {
+                continue;
+            };
+            let name = |l: &Json| l["borehole"].as_str().unwrap_or("").to_string();
+            if !lines.iter().any(|l| several(&name(l))) {
+                continue;
+            }
+            changed = true;
+            let each = |l: Json| -> Vec<Json> {
+                let all = boreholes_of(&name(&l), known);
+                if all.is_empty() {
+                    return vec![l];
+                }
+                let of = |label: String| {
+                    let mut l = l.clone();
+                    l["borehole"] = label.into();
+                    l
+                };
+                all.into_iter().map(of).collect()
+            };
+            *lines = std::mem::take(lines).into_iter().flat_map(each).collect();
+        }
+        let reading = changed.then(|| serde_json::from_value(v).ok()).flatten();
+        Answer {
+            part: a.part.clone(),
+            reading: reading.unwrap_or_else(|| a.reading.clone()),
+        }
+    };
+    answers.iter().map(one).collect()
+}
+
+/// Calls every layer that has a name and no number by one form of it: `SHALE` of one table is the
+/// `Shale` of another. That of the boreholes goes before the others.
+fn one_name(readings: [&mut Vec<Answer>; 2]) {
+    let key = |name: &str| {
+        let words = name.split_whitespace().map(str::to_lowercase);
+        words.collect::<Vec<_>>().join(" ")
+    };
+    let mut forms: BTreeMap<String, String> = BTreeMap::new();
+    let mut take = |name: &String| {
+        if !name_in(name).is_empty() {
+            let form = || name.trim().to_string();
+            forms.entry(key(name)).or_insert_with(form);
+        }
+    };
+    let all = || readings.iter().flat_map(|of| of.iter()).map(|a| &a.reading);
+    all()
+        .flat_map(|r| &r.log_layers)
+        .for_each(|l| take(&l.layer));
+    all().flat_map(|r| &r.layers).for_each(|l| take(&l.layer));
+    all()
+        .flat_map(|r| &r.layer_values)
+        .for_each(|l| take(&l.layer));
+    let put = |name: &mut String| {
+        if let Some(form) = forms.get(&key(name)) {
+            name.clone_from(form);
+        }
+    };
+    for a in readings.into_iter().flatten() {
+        let r = &mut a.reading;
+        r.log_layers.iter_mut().for_each(|l| put(&mut l.layer));
+        r.layers.iter_mut().for_each(|l| put(&mut l.layer));
+        r.layer_values.iter_mut().for_each(|l| put(&mut l.layer));
+        r.pile_params.iter_mut().for_each(|l| put(&mut l.layer));
+    }
+}
+
+/// The boreholes the readings know, by their keys: those with a log, a sample or a layer.
+fn boreholes_in<'a>(answers: impl Iterator<Item = &'a Answer>) -> BTreeMap<String, String> {
+    let none = BTreeMap::new();
+    let names = answers.flat_map(|a| {
+        let r = &a.reading;
+        let logs = r.logs.iter().map(|l| &l.borehole);
+        let samples = r.samples.iter().map(|l| &l.borehole);
+        logs.chain(samples)
+            .chain(r.log_layers.iter().map(|l| &l.borehole))
+    });
+    let names = names.filter(|n| !absent(n) && boreholes_of(n, &none).is_empty());
+    let mut out = BTreeMap::new();
+    for n in names {
+        out.entry(borehole_key(n))
+            .or_insert_with(|| n.trim().to_string());
+    }
+    out
+}
+
+/// Takes the boreholes out of `m` of which nothing under the ground is known: a table of all
+/// boreholes of a site may name one whose log is not in the report. The model of a project has no
+/// place for them.
+fn leave_bare(m: &mut Entries, out: &mut Vec<Discrepancy>) {
+    let known: BTreeSet<String> = m
+        .values()
+        .filter(|e| matches!(e.kind, Kind::Sample | Kind::LogLayer))
+        .filter_map(|e| e.key.split(['@', '/']).next().map(str::to_string))
+        .collect();
+    let deep = |e: &Entry| {
+        ["end_mm", "water_mm"]
+            .iter()
+            .any(|f| mm_of(e, f).is_some_and(|v| v > 0))
+    };
+    let is = |e: &&Entry| e.kind == Kind::Log && !known.contains(&e.key) && !deep(e);
+    let bare: Vec<Entry> = m.values().filter(is).cloned().collect();
+    for e in bare {
+        let quotes = std::slice::from_ref(&e.quote);
+        out.push(discrepancy(
+            "borehole-bare",
+            e.page,
+            &e.what,
+            &[],
+            quotes,
+            &[],
+        ));
+        m.retain(|(kind, key), l| {
+            let named =
+                |l: &Entry| get(l, "label").is_some_and(|v| borehole_key(&v.text()) == e.key);
+            !(*kind == Kind::Log && *key == e.key || *kind == Kind::Label && named(l))
+        });
+    }
 }
 
 /// The draft and the discrepancies of a report read twice. `file` is how the draft names
@@ -3475,21 +3921,27 @@ pub fn assemble(
     b: &[Answer],
     lost: &Lost,
 ) -> Outcome {
+    let named = boreholes_in(a.iter().chain(b));
+    let ([mut a, mut b], holes) = depths::settled([a, b].map(|of| of_each(of, &named)));
+    one_name([&mut a, &mut b]);
+    let twice = depths::twice(a.iter().chain(&b), &holes);
+    let known = Known { holes, twice };
     let read = |answers: &[Answer]| {
         let (mut list, mut remarks) = (Vec::new(), Vec::new());
         for x in answers {
-            list.extend(entries_of(&x.reading, &x.part, pages, &mut remarks));
+            list.extend(entries_of(&x.reading, &x.part, pages, &known, &mut remarks));
         }
         // In whatever order its pages were read, a thing is where the report has it first.
         list.sort_by_key(|e| e.page);
         (merge(list, &mut remarks), remarks)
     };
-    let ((ea, ra), (eb, rb)) = (read(a), read(b));
+    let ((ea, ra), (eb, rb)) = (read(&a), read(&b));
     let lost = &one_sided(&ea, &eb, lost);
     let (of_a, good_a) = not_made_good(ra.clone(), &ea, (&eb, &rb));
     let (of_b, good_b) = not_made_good(rb, &eb, (&ea, &ra));
     let mut out: Vec<Discrepancy> = lost.said().chain(of_a).chain(of_b).collect();
     let (mut merged, by_page, open) = compare(&ea, &eb, lost, &mut out);
+    leave_bare(&mut merged, &mut out);
     let ids = borehole_ids(&merged);
     let keys: BTreeMap<String, String> = ids
         .iter()
@@ -3497,7 +3949,7 @@ pub fn assemble(
         .collect();
     let settled = by_page + by_its_sums(&mut merged, open, &keys, &mut out);
     check_report(&merged, &keys, &mut out);
-    let draft = draft_of(file, pages, &merged, &mut out);
+    let draft = draft_of(file, pages, &merged, (&known, &lost.by_scale), &mut out);
     let out = gathered(out);
     // The same remark from both readings is said once; then by page.
     let mut seen = BTreeSet::new();
@@ -3516,6 +3968,14 @@ pub fn assemble(
     list.sort_by_key(|d| d.page);
     for d in &mut list {
         d.at = d.about.take().and_then(|a| place_of(&draft, &ids, &a));
+        let others = std::mem::take(&mut d.others);
+        let mut also: Vec<String> = others
+            .iter()
+            .filter_map(|a| place_of(&draft, &ids, a))
+            .collect();
+        let mut seen: BTreeSet<String> = d.at.iter().cloned().collect();
+        also.retain(|a| seen.insert(a.clone()));
+        d.also = also;
         if d.at.is_none() {
             d.given.clear();
         }
@@ -3573,12 +4033,7 @@ mod tests {
     use serde_json::json;
 
     fn page(n: u32, lines: &[&str]) -> Page {
-        let lines: Vec<String> = lines.iter().map(|l| l.to_string()).collect();
-        Page {
-            number: n,
-            laid: lines.clone(),
-            lines,
-        }
+        Page::of_lines(n, lines.iter().map(|l| l.to_string()).collect())
     }
 
     fn empty() -> Reading {
@@ -3971,6 +4426,40 @@ mod tests {
         assert!(text.ends_with(": 2."), "{text}");
     }
 
+    /// The samples of two boreholes under the name of one are one question; a few values that a
+    /// report prints in two ways are asked about one by one.
+    #[test]
+    fn two_tables_of_one_borehole_are_one_question() {
+        let out = |rows: usize| {
+            let first = ["1.00 18.9 50", "2.00 18.0 67", "3.00 19.4 58"];
+            let second = ["1.00 12.5 30", "2.00 13.4 66", "3.00 14.6 62"];
+            let mut lines = vec!["BH-1 depth 6.00 m", "BH-2 depth 6.00 m"];
+            lines.extend(&first[..rows]);
+            lines.extend(&second[..rows]);
+            let sample = |l: &&str| {
+                let c: Vec<&str> = l.split(' ').collect();
+                json!({"borehole": "BH-2", "from": c[0], "unit": "m", "w": c[1], "n": c[2],
+                    "quote": l})
+            };
+            let log = |l: &&str| {
+                let name = l.split(' ').next().unwrap();
+                json!({"borehole": name, "end": "6.00", "unit": "m", "quote": l})
+            };
+            let v = json!({"logs": lines[..2].iter().map(log).collect::<Vec<_>>(),
+                "samples": lines[2..].iter().map(sample).collect::<Vec<_>>()});
+            read_as(&lines, v.clone(), v)
+        };
+        let conflicts = |out: &Outcome| -> Vec<(usize, bool)> {
+            let of = out.discrepancies.iter();
+            let of = of.filter(|d| d.kind == "report-conflict");
+            of.map(|d| (d.also.len(), d.text.contains(" 5: ")))
+                .collect()
+        };
+        assert_eq!(conflicts(&out(2)), [(0, false); 4]);
+        let heap = out(3);
+        assert_eq!(conflicts(&heap), [(5, true)], "{:#?}", heap.discrepancies);
+    }
+
     /// A page of which one reading has hardly anything was read once.
     #[test]
     fn a_page_one_reading_passed_over_is_told() {
@@ -4008,17 +4497,159 @@ mod tests {
     fn a_question_knows_its_place_in_the_draft() {
         let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../tests/geology/pdf");
         let mut places = 0;
-        for name in ["en", "ru", "zh", "th", "cpt", "scan"] {
-            let text = std::fs::read_to_string(format!("{dir}/{name}.draft.json")).unwrap();
+        for file in std::fs::read_dir(dir).unwrap() {
+            let file = file.unwrap().path();
+            let name = file.display().to_string();
+            if !name.ends_with(".draft.json") {
+                continue;
+            }
+            let text = std::fs::read_to_string(&file).unwrap();
             let v: Json = serde_json::from_str(&text).unwrap();
             for d in v["discrepancies"].as_array().unwrap() {
-                let Some(at) = d["at"].as_str() else { continue };
-                let (element, _) = at.rsplit_once('/').unwrap();
-                assert!(v["draft"].pointer(element).is_some(), "{name}: {d}");
-                places += 1;
+                let also = d["also"].as_array().into_iter().flatten();
+                for at in d["at"]
+                    .as_str()
+                    .into_iter()
+                    .chain(also.filter_map(Json::as_str))
+                {
+                    let (element, _) = at.rsplit_once('/').unwrap();
+                    assert!(v["draft"].pointer(element).is_some(), "{name}: {d}");
+                    places += 1;
+                }
             }
         }
-        assert!(places > 5, "{places}");
+        assert!(places > 20, "{places}");
+    }
+
+    #[test]
+    fn coordinates_of_many_countries() {
+        let names = include_str!("../../tests/geology/names.json");
+        let names: Json = serde_json::from_str(names).unwrap();
+        for v in names["degrees"].as_array().unwrap() {
+            let said = degrees(v[0].as_str().unwrap());
+            let same = match (said, v[1].as_f64()) {
+                (Some(a), Some(b)) => (a - b).abs() < 1e-9,
+                (a, b) => a == b,
+            };
+            assert!(same, "{v} is {said:?}");
+        }
+    }
+
+    /// Reports leave out what their reader knows, and print what no model of a project can have. The
+    /// draft has the rest, `geology.import` takes it, and what is not in it is told.
+    #[test]
+    fn a_draft_can_be_taken_whatever_the_report_lacks() {
+        let lines = [
+            "BH-1 12.40 9.10 15.0 19.2 99.0",
+            "BH-2 12.10 40.0 15.0 530000 180000",
+            "BH-3 - 9.00 - - -",
+            "BH-4 11.90 - - - -",
+            "BH-1 fill 12.40 10.90",
+            "BH-1 clay 10.90 2.40 -2.60",
+            "BH-2 sand 1.5 0.9",
+            "BH-2 clay 2.0",
+            "BH-2 1.00-3.00 18",
+            "BH-2 2.50 14",
+        ];
+        let pages = [page(1, &lines)];
+        let at = |i: usize, mut v: Json| {
+            v["page"] = 1.into();
+            v["quote"] = lines[i].into();
+            v["unit"] = "m".into();
+            v
+        };
+        let v = json!({
+            "decimal_mark": ".",
+            "logs": [
+                at(0, json!({"borehole": "BH-1", "ground": "12.40", "water": "elevation 9.10",
+                    "end": "15.0", "lat": "19.2", "lon": "99.0"})),
+                at(1, json!({"borehole": "BH-2", "ground": "12.10", "water": "40.0", "end": "15.0",
+                    "lat": "530000", "lon": "180000"})),
+                at(2, json!({"borehole": "BH-3", "water": "elevation 9.00"})),
+                at(3, json!({"borehole": "BH-4", "ground": "11.90"})),
+            ],
+            "log_layers": [
+                at(4, json!({"borehole": "BH-1", "layer": "fill", "top": "12.40", "bottom": "10.90"})),
+                // The log goes on over another sheet in the middle of the clay.
+                at(5, json!({"borehole": "BH-1", "layer": "clay", "top": "10.90", "bottom": "2.40"})),
+                at(5, json!({"borehole": "BH-1", "layer": "Clay", "top": "2.40", "bottom": "-2.60"})),
+                at(7, json!({"borehole": "BH-2", "layer": "clay", "top": "2.0"})),
+            ],
+            "samples": [
+                at(8, json!({"borehole": "BH-2", "from": "1.00", "to": "3.00", "w": "18"})),
+                at(9, json!({"borehole": "BH-2", "from": "2.50", "n": "14"})),
+            ],
+        });
+        let reading: Reading = serde_json::from_value(v).unwrap();
+        let read = |reading: &Reading| {
+            let part = Part::text(vec![1]);
+            let answers = [Answer {
+                part,
+                reading: reading.clone(),
+            }];
+            let (shown, _) = shown_pages(&pages);
+            assemble("r.pdf", &shown, &answers, &answers, &Lost::default())
+        };
+        let got = read(&reading);
+        let [one, two] = &got.draft.boreholes[..] else {
+            panic!("{:#?}", got.draft.boreholes);
+        };
+        let layers = |b: &BoreholeIn| -> Vec<(i64, i64)> {
+            b.layers
+                .iter()
+                .map(|l| (l.top_mm.0, l.bottom_mm.0))
+                .collect()
+        };
+        assert_eq!(layers(one), [(0, 1500), (1500, 15_000)]);
+        assert_eq!(
+            (one.gwt_depth_mm, one.lat),
+            (Some(Mm(3300)), Some(Real(19.2)))
+        );
+        // A layer without a bottom goes to the end of its borehole.
+        assert_eq!(layers(two), [(2000, 15_000)]);
+        assert_eq!((two.gwt_depth_mm, two.lat, two.lon), (None, None, None));
+        let samples = |b: &BoreholeIn| -> Vec<(i64, i64)> {
+            b.samples.iter().map(|s| (s.from_mm.0, s.to_mm.0)).collect()
+        };
+        assert_eq!(samples(two), [(1000, 2500), (2500, 2950)]);
+        let kinds: Vec<(&str, &str)> = got
+            .discrepancies
+            .iter()
+            .map(|d| (&d.kind[..], &d.what[..]))
+            .collect();
+        let want = [
+            ("level-alone", "BH-3"),
+            ("borehole-bare", "BH-3"),
+            ("sample-cut", "BH-2, 1.00 m"),
+            ("assumed-sample-end", "BH-2"),
+            ("out-of-limits", "BH-2, water"),
+        ];
+        assert_eq!(kinds, want, "{:#?}", got.discrepancies);
+        assert!(crate::geology::check(&got.draft)
+            .iter()
+            .all(|i| i.code.as_str() == "geology-gwt-missing"));
+        // A layer whose rows do not agree which way is down is left out.
+        let mut other = reading;
+        let mut wrong = other.log_layers[3].clone();
+        (wrong.top, wrong.bottom) = ("1.5".into(), "0.9".into());
+        wrong.quote = lines[6].into();
+        let mut more = wrong.clone();
+        (more.layer, more.top, more.bottom) = ("silt".into(), "0".into(), "0.9".into());
+        other.log_layers[3].bottom = "15.0".into();
+        other.log_layers.extend([wrong, more]);
+        let got = read(&other);
+        assert_eq!(layers(&got.draft.boreholes[1]), [(0, 900), (2000, 15_000)]);
+        let of = |d: &&Discrepancy| d.kind == "layer-order";
+        let said: Vec<&Discrepancy> = got.discrepancies.iter().filter(of).collect();
+        assert!(said[0].text.contains("1.5 m") && said[0].text.contains("0.9 m"));
+        // A number that lost its point is no height of a place on earth.
+        other.logs[0].ground = "12400".into();
+        other.samples[1].from = "99999999999999999999".into();
+        let got = read(&other);
+        let of = |d: &&Discrepancy| d.kind == "number-unreadable";
+        assert_eq!(got.discrepancies.iter().filter(of).count(), 2);
+        let text = serde_json::to_string(&got.draft).unwrap();
+        assert!(crate::geology::read(&text).is_ok(), "{text}");
     }
 
     #[test]
@@ -4032,6 +4663,7 @@ mod tests {
             pictures: pages(&[5, 6, 7]),
             once: pages(&[3, 9, 12]),
             rows: [(8, vec!["1.00 2 3".into(); 7])].into(),
+            ..Lost::default()
         };
         let said: Vec<Discrepancy> = lost.said().collect();
         assert_eq!(said[3].quotes.len(), ROWS_QUOTED);
@@ -4198,11 +4830,7 @@ mod tests {
         }
         let pages: Vec<Page> = lines
             .into_iter()
-            .map(|(n, l)| Page {
-                number: n,
-                laid: l.clone(),
-                lines: l,
-            })
+            .map(|(n, l)| Page::of_lines(n, l))
             .collect();
         let numbers: Vec<u32> = pages.iter().map(|p| p.number).collect();
         let (shown, _) = shown_pages(&pages);
@@ -4217,22 +4845,21 @@ mod tests {
             &[Answer { part, reading: r }],
             &Lost::default(),
         );
-        let found: Vec<(String, u32, Vec<String>)> = out
+        // The same row of every borehole has it, and it is asked about once.
+        let found: Vec<&Discrepancy> = out
             .discrepancies
             .iter()
             .filter(|d| !d.kind.starts_with("assumed"))
-            .map(|d| (d.kind.clone(), d.page, d.values.clone()))
             .collect();
-        let want: Vec<(String, u32, Vec<String>)> = (35..=38)
-            .map(|p| {
-                (
-                    "arithmetic".to_string(),
-                    p,
-                    vec!["34.17 t/m2".to_string(), "34.13 t/m2".to_string()],
-                )
-            })
-            .collect();
-        assert_eq!(found, want, "{:#?}", out.discrepancies);
+        let [d] = found[..] else {
+            panic!("{:#?}", out.discrepancies);
+        };
+        assert_eq!((&d.kind[..], d.page), ("arithmetic", 35));
+        assert_eq!(d.values, ["34.17 t/m2", "34.13 t/m2"]);
+        assert!(d.text.contains("36-38"), "{}", d.text);
+        let places: Vec<&String> = d.at.iter().chain(&d.also).collect();
+        assert_eq!(places.len(), 4, "{places:?}");
+        assert!(places.iter().all(|p| p.ends_with("/qa_t_m2")), "{places:?}");
         // Every table is in the draft, as the transfer of PR 3.3 holds it.
         assert_eq!(out.draft.piles.len(), 8);
         assert_eq!(out.draft.shallow.len(), 16);

@@ -333,7 +333,16 @@ pub struct StandIn {
 }
 
 impl StandIn {
+    /// One that gives `answers` in their order, and nothing after the last.
     pub fn start(answers: Vec<String>) -> Result<StandIn, String> {
+        let mut answers = answers.into_iter();
+        StandIn::answering(move |_| answers.next())
+    }
+
+    /// One that answers the body of a request with the words `says` has for it.
+    pub fn answering(
+        mut says: impl FnMut(&Value) -> Option<String> + Send + 'static,
+    ) -> Result<StandIn, String> {
         let listener = TcpListener::bind("127.0.0.1:0").map_err(|e| e.to_string())?;
         let port = listener.local_addr().map_err(|e| e.to_string())?.port();
         let served = Arc::new(Mutex::new(0usize));
@@ -366,7 +375,8 @@ impl StandIn {
                 let mut body = vec![0u8; length];
                 let _ = reader.read_exact(&mut body);
                 let mut n = count.lock().expect("one lock");
-                let (status, text) = match answers.get(*n) {
+                let asked: Value = serde_json::from_slice(&body).unwrap_or_default();
+                let (status, text) = match says(&asked) {
                     Some(a) => {
                         let reply = json!({
                             "choices": [{"message": {"role": "assistant", "content": a}}],

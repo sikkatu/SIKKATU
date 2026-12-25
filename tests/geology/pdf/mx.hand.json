@@ -1,0 +1,206 @@
+[
+ {
+  "decimal_mark": ".",
+  "report": [
+   {
+    "what": "object",
+    "place": "cover",
+    "text": "Casa habitación, Calle Ejemplo 10, Col. Muestra, Ciudad Ejemplo (sitio inventado)",
+    "number": "",
+    "page": 1,
+    "quote": "Obra: Casa habitación, Calle Ejemplo 10, Col. Muestra, Ciudad Ejemplo (sitio inventado)."
+   },
+   {
+    "what": "date",
+    "place": "cover",
+    "text": "12 de enero de 2026",
+    "number": "",
+    "page": 1,
+    "quote": "Fecha: 12 de enero de 2026."
+   },
+   {
+    "what": "boreholes",
+    "place": "introduction",
+    "text": "tres sondeos mixtos (SM-1, SM-2 y SM-3)",
+    "number": "3",
+    "page": 1,
+    "quote": "Se realizaron tres sondeos mixtos (SM-1, SM-2 y SM-3) a 6.00 m de profundidad."
+   }
+  ],
+  "recommendations": [
+   {
+    "text": "Se recomienda una cimentación a base de zapatas corridas desplantadas a 1.50 m de profundidad.",
+    "page": 1
+   }
+  ]
+ },
+ {
+  "decimal_mark": ".",
+  "report": [
+   {
+    "what": "object",
+    "place": "cover",
+    "text": "Casa habitación, Calle Ejemplo 10, Col. Muestra, Ciudad Ejemplo (sitio inventado)",
+    "number": "",
+    "page": 1,
+    "quote": "Obra: Casa habitación, Calle Ejemplo 10, Col. Muestra, Ciudad Ejemplo (sitio inventado)."
+   },
+   {
+    "what": "date",
+    "place": "cover",
+    "text": "12 de enero de 2026",
+    "number": "",
+    "page": 1,
+    "quote": "Fecha: 12 de enero de 2026."
+   },
+   {
+    "what": "boreholes",
+    "place": "introduction",
+    "text": "tres sondeos mixtos (SM-1, SM-2 y SM-3)",
+    "number": "3",
+    "page": 1,
+    "quote": "Se realizaron tres sondeos mixtos (SM-1, SM-2 y SM-3) a 6.00 m de profundidad."
+   }
+  ],
+  "recommendations": [
+   {
+    "text": "Se recomienda una cimentación a base de zapatas corridas desplantadas a 1.50 m de profundidad.",
+    "page": 1
+   }
+  ]
+ },
+ {
+  "kinds": [
+   {
+    "kind": "1.1",
+    "section": "logs",
+    "columns": [
+     "borehole",
+     "lat",
+     "lon",
+     "ground",
+     "end",
+     "water"
+    ],
+    "all": [
+     "unit: m",
+     "lon: W"
+    ]
+   },
+   {
+    "kind": "1.2",
+    "section": "layer_values",
+    "columns": [
+     "layer",
+     "-",
+     "-",
+     "unit_weight",
+     "cohesion",
+     "friction_angle",
+     "modulus"
+    ],
+    "all": [
+     "unit_weight: t/m³",
+     "cohesion: t/m²",
+     "modulus: kg/cm²"
+    ]
+   },
+   {
+    "kind": "1.2",
+    "section": "layers",
+    "columns": [
+     "layer",
+     "-",
+     "name",
+     "-",
+     "-",
+     "-",
+     "-"
+    ]
+   },
+   {
+    "kind": "1.3",
+    "section": "pressures",
+    "columns": [
+     "depth",
+     "qa",
+     "-",
+     "-"
+    ],
+    "all": [
+     "borehole: todos los sondeos",
+     "depth_unit: m",
+     "unit: t/m²"
+    ]
+   }
+  ],
+  "tables": []
+ },
+ {
+  "kinds": [
+   {
+    "kind": "1.3",
+    "section": "pressures",
+    "columns": [
+     "depth",
+     "qa",
+     "-",
+     "-"
+    ],
+    "all": [
+     "borehole: todos los sondeos",
+     "depth_unit: m",
+     "unit: t/m²"
+    ]
+   },
+   {
+    "kind": "1.2",
+    "section": "layers",
+    "columns": [
+     "layer",
+     "-",
+     "name",
+     "-",
+     "-",
+     "-",
+     "-"
+    ]
+   },
+   {
+    "kind": "1.2",
+    "section": "layer_values",
+    "columns": [
+     "layer",
+     "-",
+     "-",
+     "unit_weight",
+     "cohesion",
+     "friction_angle",
+     "modulus"
+    ],
+    "all": [
+     "unit_weight: t/m³",
+     "cohesion: t/m²",
+     "modulus: kg/cm²"
+    ]
+   },
+   {
+    "kind": "1.1",
+    "section": "logs",
+    "columns": [
+     "borehole",
+     "lat",
+     "lon",
+     "ground",
+     "end",
+     "water"
+    ],
+    "all": [
+     "unit: m",
+     "lon: W"
+    ]
+   }
+  ],
+  "tables": []
+ }
+]

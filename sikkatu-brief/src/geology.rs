@@ -287,6 +287,30 @@ pub fn place(
     Ok((out, by))
 }
 
+/// Puts the boreholes of `f` on the side of the meridian and of the equator the plot is on, when
+/// its place is known and they are near it there and far from it as they are printed: a report
+/// of Mexico prints `99° 03' 11"` and leaves it to its reader that this is west (PR 6.9).
+pub fn on_its_side(f: &mut GeologyFile, site: &Site) {
+    let Some(o) = site.utm_origin.as_ref().map(|o| &o.value) else {
+        return;
+    };
+    let near = |lat: f64, lon: f64| {
+        let u = forward_in(lat, lon, o.zone, o.hemisphere == Hemisphere::S);
+        let at = o.in_project(u.east_m, u.north_m);
+        libm::hypot(at.0 .0 as f64, at.1 .0 as f64) <= FAR_MM
+    };
+    for b in &mut f.boreholes {
+        let Some((lat, lon)) = b.lat.zip(b.lon).filter(|(a, o)| !near(a.0, o.0)) else {
+            continue;
+        };
+        let sides = [(1.0, -1.0), (-1.0, 1.0), (-1.0, -1.0)];
+        let own = sides.map(|(a, o)| (a * lat.0, o * lon.0));
+        if let Some((lat, lon)) = own.into_iter().find(|(a, o)| near(*a, *o)) {
+            (b.lat, b.lon) = (Some(Real(lat)), Some(Real(lon)));
+        }
+    }
+}
+
 /// Puts the boreholes whose coordinates are known where they are in a frame that has just
 /// come from a map (PR 4.8): how many went, and how many stay, their coordinates unknown.
 pub fn place_again(p: &mut Project) -> (usize, usize) {
@@ -464,6 +488,19 @@ mod tests {
         assert_eq!(xy2[0], (Mm(10_000), Mm(20_000)));
         let d = ((xy2[3].0 .0 - xy[3].0 .0).abs()).max((xy2[3].1 .0 - xy[3].1 .0).abs());
         assert!((200..350).contains(&d), "{d}");
+        // PR 6.9: a report that leaves the sides of the world out is of the side the plot is on.
+        let mut plain = f.clone();
+        for b in &mut plain.boreholes[1..] {
+            b.lon = b.lon.map(|v| Real(-v.0));
+        }
+        plain.boreholes[2].lat = plain.boreholes[2].lat.map(|v| Real(-v.0));
+        on_its_side(&mut plain, &site);
+        assert_eq!(plain, f);
+        // One that is far on every side stays as it is printed.
+        plain.boreholes[0].lat = Some(Real(-20.0));
+        let far = plain.clone();
+        on_its_side(&mut plain, &site);
+        assert_eq!(plain, far);
         // A placed block is a valid model.
         let mut p = project();
         import(&mut p, &f, &xy, 1);

@@ -170,5 +170,57 @@
   "pressure_methods": [],
   "recommendations": [],
   "labels": []
+ },
+ {
+  "kinds": [
+   {
+    "kind": "1.1",
+    "section": "cpt",
+    "columns": [
+     "depth",
+     "qc",
+     "fs",
+     "u2",
+     "-"
+    ],
+    "all": [
+     "depth_unit: m",
+     "qc_unit: MPa",
+     "fs_unit: kPa",
+     "u2_unit: kPa"
+    ]
+   }
+  ],
+  "tables": [
+   {
+    "tables": [
+     "1.1"
+    ],
+    "test": "CPT-1"
+   }
+  ]
+ },
+ {
+  "kinds": [
+   {
+    "kind": "1.1",
+    "section": "cpt",
+    "columns": [
+     "depth",
+     "qc",
+     "u2",
+     "fs",
+     "-"
+    ]
+   }
+  ],
+  "tables": [
+   {
+    "tables": [
+     "1.1"
+    ],
+    "test": "CPT-1"
+   }
+  ]
  }
 ]

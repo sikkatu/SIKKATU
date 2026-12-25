@@ -1,44 +1,5 @@
 {
-  "discrepancies": [
-    {
-      "at": "/cpt/0/points/2/fs_kpa",
-      "given": [
-        44,
-        118
-      ],
-      "kind": "reading-mismatch",
-      "page": 1,
-      "quotes": [
-        "3.00 0.92 44 118 4.8",
-        "3.00 0.92 44 118 4.8"
-      ],
-      "text": "Стр. 1, CPT-1, 3.00 m, fs: первое чтение — 44 kPa, второе — 118 kPa; в черновике первое.",
-      "values": [
-        "44 kPa",
-        "118 kPa"
-      ],
-      "what": "CPT-1, 3.00 m, fs"
-    },
-    {
-      "at": "/cpt/0/points/2/u2_kpa",
-      "given": [
-        118,
-        44
-      ],
-      "kind": "reading-mismatch",
-      "page": 1,
-      "quotes": [
-        "3.00 0.92 44 118 4.8",
-        "3.00 0.92 44 118 4.8"
-      ],
-      "text": "Стр. 1, CPT-1, 3.00 m, u2: первое чтение — 118 kPa, второе — 44 kPa; в черновике первое.",
-      "values": [
-        "118 kPa",
-        "44 kPa"
-      ],
-      "what": "CPT-1, 3.00 m, u2"
-    }
-  ],
+  "discrepancies": [],
   "draft": {
     "boreholes": [],
     "cpt": [
@@ -117,7 +78,7 @@
   "file": "inputs/geology/cpt.pdf",
   "findings": [],
   "pages": 1,
-  "requests": 2,
+  "requests": 5,
   "scans": [],
   "settled": 0,
   "sha256": "ba4a09babe1b4ed39183d7cfb3d2551ff4ce969d0241ad994b7de69eab615952",

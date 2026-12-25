@@ -312,6 +312,23 @@ async function withFile(what, path) {
   }
 }
 
+/** The operation that reads a file, by the ending of its name. */
+const READS = {
+  pdf: 'geology.read',
+  dxf: 'sketch.read',
+  kml: 'site.import',
+  kmz: 'site.import',
+  geojson: 'site.import',
+};
+
+/** What is said of the file `name` that is on the server as `blob`: all a model needs for it. */
+function ofFile(name, blob) {
+  const op = READS[name.split('.').pop().toLowerCase()];
+  const project = house ? fill(words.say.file_project, { project: house.name }) : '';
+  const read = fill(op ? words.say.file_by : words.say.file_read, { op });
+  return { name, blob, project, read };
+}
+
 /** Sends a file of the user to the server and says into the conversation that it is there. */
 function attach() {
   // No kinds are named: a view inside an application may look for one kind by all their names.
@@ -323,7 +340,7 @@ function attach() {
     try {
       const answer = await ask('/blobs', { method: 'POST', body: file });
       const { blob } = await answer.json();
-      await sayWord('file', { name: file.name, blob });
+      await sayWord('file', ofFile(file.name, blob));
     } catch (e) {
       failure(e);
     }

@@ -58,6 +58,39 @@ fn after_thinking(text: &str) -> &str {
     text[from..].trim()
 }
 
+/// Whether an answer has nothing but thinking in it, or not even that.
+pub(crate) fn is_wordless(text: &str) -> bool {
+    let t = after_thinking(text);
+    t.is_empty() || t.starts_with("<think>")
+}
+
+/// The words of a message that came as a list of pieces, the thinking of the model apart from
+/// them (`[{"type": "thinking", ...}, {"type": "text", "text": "..."}]`, PR 6.9): the API of
+/// Mistral answers so, and a program that does not expect it hands the list on as it is.
+pub(crate) fn of_pieces(content: &Value) -> Option<String> {
+    let pieces = content.as_array().filter(|all| !all.is_empty())?;
+    let known = |p: &Value| p["type"].is_string();
+    let words = |p: &Value| match p["type"].as_str() {
+        Some("text" | "output_text") => p["text"].as_str().map(str::to_string),
+        _ => None,
+    };
+    pieces
+        .iter()
+        .all(known)
+        .then(|| pieces.iter().filter_map(words).collect())
+}
+
+/// The words of an answer of which only the text is there: that of its pieces, when it is a list
+/// of them ([`of_pieces`]).
+pub fn words_of(text: &str) -> String {
+    let listed = text.trim_start().starts_with('[');
+    let list = listed
+        .then(|| serde_json::from_str::<Value>(text).ok())
+        .flatten();
+    list.and_then(|v| of_pieces(&v))
+        .unwrap_or_else(|| text.to_string())
+}
+
 /// Whether the JSON object an answer had to be broke off (PR 6.9): it began and has no end, or
 /// there is nothing at all but thinking. So an answer that ran into a token limit is known where
 /// nobody says why the model stopped.
@@ -65,7 +98,7 @@ pub fn broke_off(text: &str) -> bool {
     let t = after_thinking(text);
     match t.find('{') {
         Some(at) => balanced_end(t, at).is_none(),
-        None => t.is_empty() || t.starts_with("<think>"),
+        None => is_wordless(text),
     }
 }
 

@@ -1594,12 +1594,15 @@ fn a_lent_model_answers_several_at_a_time() {
         "cut" => Ok(good()[..40].to_string()),
         "wrong" => Ok(out_of_bounds()),
         "lost" => Err("status 429".into()),
+        "broken" => panic!("on purpose"),
         "bare" => Ok(bare.into()),
         // The repair of "wrong", and the rest.
         _ => Ok(good()),
     });
     let open = |model: &str| LlmClient::lent(lender.lends(model), root).unwrap();
-    let words = ["one", "cut", "wrong", "bare", "lost", "two", "three"];
+    let words = [
+        "one", "cut", "wrong", "bare", "lost", "two", "broken", "three",
+    ];
     let mut c = open("model-a");
     assert_eq!((c.at_once(), c.sees()), (3, false));
     assert_eq!(c.room(TaskClass::Extract, 16_000), 4096);
@@ -1617,7 +1620,10 @@ fn a_lent_model_answers_several_at_a_time() {
         .map(|r| r.as_ref().ok().map(|s| s.attempt))
         .collect();
     let well = Some(1);
-    assert_eq!(attempts, [well, None, Some(2), well, None, well, well]);
+    assert_eq!(
+        attempts,
+        [well, None, Some(2), well, None, well, None, well]
+    );
     assert!(matches!(
         out[1],
         Err(LlmError::Truncated {
@@ -1626,7 +1632,9 @@ fn a_lent_model_answers_several_at_a_time() {
         })
     ));
     assert_eq!(out[4], Err(LlmError::no_answer("status 429")));
-    assert_eq!((lender.asked(), c.keys().len()), (8, 7));
+    let broken = LlmError::no_answer("the request broke off");
+    assert_eq!(out[6], Err(broken), "nobody waits for it for ever");
+    assert_eq!((lender.asked(), c.keys().len()), (9, 7));
     let kept = records(root);
     assert!(kept
         .iter()
@@ -1636,12 +1644,12 @@ fn a_lent_model_answers_several_at_a_time() {
     let mut c = open("model-a");
     let again = c.structured_all::<Answer>(&asks(&words), &going);
     assert_eq!(again.iter().filter(|r| r.is_ok()).count(), 5);
-    // "cut" and "lost", and "wrong" with its repair, which is on record.
-    assert_eq!(lender.asked(), 11);
+    // "cut", "lost" and "broken", and "wrong" with its repair, which is on record.
+    assert_eq!(lender.asked(), 13);
     // Another model reads for itself.
     let mut other = open("model-b");
     let one = other.structured::<Answer>(request(1, "one"), &quotes);
-    assert!(one.is_ok() && lender.asked() == 12);
+    assert!(one.is_ok() && lender.asked() == 14);
 }
 
 /// Nobody is asked any more once the model is out of reach or the caller wants no more.
@@ -1675,6 +1683,16 @@ fn a_model_out_of_reach_is_left_alone() {
         out[8].as_ref().unwrap_err().to_string(),
         "the language model is unavailable: no key"
     );
+    // The first to come is a failure, and those under way tell that it is alone.
+    let first = Lender::new(|w| match w {
+        "page 1" => Err("status 500".into()),
+        _ => {
+            std::thread::sleep(Duration::from_millis(120));
+            Ok(good())
+        }
+    });
+    let out = run(&first, 3, &|| false);
+    assert_eq!((first.asked(), unsent(&out)), (9, 0));
     // One that fails between others is its own trouble, two in a row are everybody's.
     let one = Lender::new(|w| match w {
         "page 2" => Err("refused".into()),

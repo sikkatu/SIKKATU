@@ -1,0 +1,274 @@
+[
+ {
+  "decimal_mark": ".",
+  "report": [
+   {
+    "what": "object",
+    "place": "cover",
+    "text": "Proposed dwelling, Lot 12 Example Street, Sampleton (made-up site)",
+    "number": "",
+    "page": 1,
+    "quote": "Proposed dwelling, Lot 12 Example Street, Sampleton (made-up site)."
+   },
+   {
+    "what": "report_id",
+    "place": "cover",
+    "text": "NE001",
+    "number": "",
+    "page": 1,
+    "quote": "Report NE001, 18 December 2025."
+   },
+   {
+    "what": "date",
+    "place": "cover",
+    "text": "18 December 2025",
+    "number": "",
+    "page": 1,
+    "quote": "Report NE001, 18 December 2025."
+   },
+   {
+    "what": "boreholes",
+    "place": "introduction",
+    "text": "Three (3) boreholes, BH1 to BH3, were drilled",
+    "number": "3",
+    "page": 1,
+    "quote": "Three (3) boreholes, BH1 to BH3, were drilled to depths of 1.5 m to 4.0 m below the ground surface."
+   }
+  ],
+  "logs": [
+   {
+    "borehole": "BH1",
+    "ground": "45.2",
+    "unit": "m",
+    "page": 2,
+    "quote": "R.L. Surface: 45.2 m"
+   }
+  ]
+ },
+ {
+  "decimal_mark": ".",
+  "report": [
+   {
+    "what": "object",
+    "place": "cover",
+    "text": "Proposed dwelling, Lot 12 Example Street, Sampleton (made-up site)",
+    "number": "",
+    "page": 1,
+    "quote": "Proposed dwelling, Lot 12 Example Street, Sampleton (made-up site)."
+   },
+   {
+    "what": "report_id",
+    "place": "cover",
+    "text": "NE001",
+    "number": "",
+    "page": 1,
+    "quote": "Report NE001, 18 December 2025."
+   },
+   {
+    "what": "date",
+    "place": "cover",
+    "text": "18 December 2025",
+    "number": "",
+    "page": 1,
+    "quote": "Report NE001, 18 December 2025."
+   },
+   {
+    "what": "boreholes",
+    "place": "introduction",
+    "text": "Three (3) boreholes, BH1 to BH3, were drilled",
+    "number": "3",
+    "page": 1,
+    "quote": "Three (3) boreholes, BH1 to BH3, were drilled to depths of 1.5 m to 4.0 m below the ground surface."
+   }
+  ],
+  "logs": [
+   {
+    "borehole": "BH1",
+    "ground": "45.2",
+    "unit": "m",
+    "page": 2,
+    "quote": "R.L. Surface: 45.2 m"
+   }
+  ]
+ },
+ {
+  "kinds": [
+   {
+    "kind": "1.1",
+    "section": "log_layers",
+    "columns": [
+     "borehole",
+     "from-to",
+     "layer",
+     "-"
+    ],
+    "all": [
+     "unit: m"
+    ]
+   },
+   {
+    "kind": "1.2",
+    "section": "samples",
+    "columns": [
+     "borehole",
+     "from",
+     "-",
+     "w",
+     "ll",
+     "pi",
+     "-"
+    ],
+    "all": [
+     "unit: m"
+    ]
+   },
+   {
+    "kind": "1.3",
+    "section": "pressures",
+    "columns": [
+     "borehole",
+     "depth",
+     "-",
+     "qa"
+    ],
+    "all": [
+     "depth_unit: mm",
+     "unit: kPa"
+    ]
+   },
+   {
+    "kind": "1.4",
+    "section": "layer_values",
+    "columns": [
+     "-",
+     "-",
+     "layer",
+     "unit_weight",
+     "cohesion",
+     "friction_angle"
+    ],
+    "all": [
+     "unit_weight: kN/m³",
+     "cohesion: kPa"
+    ]
+   },
+   {
+    "kind": "2.1",
+    "section": "samples",
+    "columns": [
+     "-",
+     "-",
+     "n",
+     "from",
+     "-",
+     "uscs",
+     "-",
+     "-",
+     "uc"
+    ],
+    "all": [
+     "unit: m",
+     "uc_unit: kPa"
+    ]
+   }
+  ],
+  "tables": [
+   {
+    "tables": [
+     "2.1"
+    ],
+    "borehole": "BH1"
+   }
+  ]
+ },
+ {
+  "kinds": [
+   {
+    "kind": "2.1",
+    "section": "samples",
+    "columns": [
+     "-",
+     "-",
+     "n",
+     "from",
+     "-",
+     "uscs",
+     "-",
+     "-",
+     "uc"
+    ],
+    "all": [
+     "unit: m",
+     "uc_unit: kPa"
+    ]
+   },
+   {
+    "kind": "1.4",
+    "section": "layer_values",
+    "columns": [
+     "-",
+     "-",
+     "layer",
+     "unit_weight",
+     "cohesion",
+     "friction_angle"
+    ],
+    "all": [
+     "unit_weight: kN/m³",
+     "cohesion: kPa"
+    ]
+   },
+   {
+    "kind": "1.3",
+    "section": "pressures",
+    "columns": [
+     "borehole",
+     "depth",
+     "-",
+     "qa"
+    ],
+    "all": [
+     "depth_unit: mm",
+     "unit: kPa"
+    ]
+   },
+   {
+    "kind": "1.2",
+    "section": "samples",
+    "columns": [
+     "borehole",
+     "from",
+     "-",
+     "w",
+     "ll",
+     "pi",
+     "-"
+    ],
+    "all": [
+     "unit: m"
+    ]
+   },
+   {
+    "kind": "1.1",
+    "section": "log_layers",
+    "columns": [
+     "borehole",
+     "from-to",
+     "layer",
+     "-"
+    ],
+    "all": [
+     "unit: m"
+    ]
+   }
+  ],
+  "tables": [
+   {
+    "tables": [
+     "2.1"
+    ],
+    "borehole": "BH1"
+   }
+  ]
+ }
+]

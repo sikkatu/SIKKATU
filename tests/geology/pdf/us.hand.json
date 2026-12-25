@@ -1,0 +1,352 @@
+[
+ {
+  "decimal_mark": ".",
+  "report": [
+   {
+    "what": "object",
+    "place": "cover",
+    "text": "Proposed Single Family Home, 6 Example Street, Sampleton (made-up site)",
+    "number": "",
+    "page": 1,
+    "quote": "Proposed Single Family Home, 6 Example Street, Sampleton (made-up site)"
+   },
+   {
+    "what": "report_id",
+    "place": "cover",
+    "text": "26-0001",
+    "number": "",
+    "page": 1,
+    "quote": "Project Number 26-0001, March 9, 2026."
+   },
+   {
+    "what": "date",
+    "place": "cover",
+    "text": "March 9, 2026",
+    "number": "",
+    "page": 1,
+    "quote": "Project Number 26-0001, March 9, 2026."
+   },
+   {
+    "what": "lab",
+    "place": "cover",
+    "text": "Example Geotechnical Services (made up)",
+    "number": "",
+    "page": 1,
+    "quote": "Example Geotechnical Services (made up)."
+   },
+   {
+    "what": "boreholes",
+    "place": "introduction",
+    "text": "Two (2) standard penetration test borings",
+    "number": "2",
+    "page": 1,
+    "quote": "Two (2) standard penetration test borings, SB-1 and SB-2, were advanced to depths of 20 feet."
+   }
+  ],
+  "logs": [
+   {
+    "borehole": "SB-1",
+    "ground": "812.0",
+    "unit": "ft",
+    "page": 2,
+    "quote": "GROUND ELEVATION 812.0 ft"
+   },
+   {
+    "borehole": "SB-1",
+    "water": "12.0",
+    "unit": "ft",
+    "page": 2,
+    "quote": "AT TIME OF DRILLING 12.0 ft"
+   },
+   {
+    "borehole": "SB-1",
+    "end": "20",
+    "unit": "ft",
+    "page": 2,
+    "quote": "Boring terminated at 20 feet."
+   },
+   {
+    "borehole": "SB-2",
+    "ground": "813.0",
+    "unit": "ft",
+    "page": 3,
+    "quote": "GROUND ELEVATION 813.0 ft"
+   },
+   {
+    "borehole": "SB-2",
+    "water": "14.0",
+    "unit": "ft",
+    "page": 3,
+    "quote": "AT TIME OF DRILLING 14.0 ft"
+   },
+   {
+    "borehole": "SB-2",
+    "end": "20",
+    "unit": "ft",
+    "page": 3,
+    "quote": "Boring terminated at 20 feet."
+   }
+  ],
+  "layer_values": [
+   {
+    "layer": "Sand (SP or SP-SM)",
+    "param": "unit_weight",
+    "kind": "value",
+    "column": "Estimated Unit Weight (pcf)",
+    "v": "125",
+    "unit": "pcf",
+    "page": 1,
+    "quote": "125 32 55 35 400"
+   },
+   {
+    "layer": "Sand (SP or SP-SM)",
+    "param": "friction_angle",
+    "kind": "value",
+    "column": "Estimated Friction Angle (degrees)",
+    "v": "32",
+    "unit": "degrees",
+    "page": 1,
+    "quote": "125 32 55 35 400"
+   },
+   {
+    "layer": "Other Soil (SM, SC, SC-SM, CL)",
+    "param": "unit_weight",
+    "kind": "value",
+    "column": "Estimated Unit Weight (pcf)",
+    "v": "135",
+    "unit": "pcf",
+    "page": 1,
+    "quote": "(SM, SC, 135 28 70 50 375"
+   },
+   {
+    "layer": "Other Soil (SM, SC, SC-SM, CL)",
+    "param": "friction_angle",
+    "kind": "value",
+    "column": "Estimated Friction Angle (degrees)",
+    "v": "28",
+    "unit": "degrees",
+    "page": 1,
+    "quote": "(SM, SC, 135 28 70 50 375"
+   }
+  ],
+  "recommendations": [
+   {
+    "text": "Footings may be designed for a net allowable soil bearing pressure of 2,000 pounds per square foot (psf).",
+    "page": 1
+   },
+   {
+    "text": "Exterior footings should bear at least 3 ½ feet below the finished grade for frost protection.",
+    "page": 1
+   }
+  ]
+ },
+ {
+  "decimal_mark": ".",
+  "report": [
+   {
+    "what": "object",
+    "place": "cover",
+    "text": "Proposed Single Family Home, 6 Example Street, Sampleton (made-up site)",
+    "number": "",
+    "page": 1,
+    "quote": "Proposed Single Family Home, 6 Example Street, Sampleton (made-up site)"
+   },
+   {
+    "what": "report_id",
+    "place": "cover",
+    "text": "26-0001",
+    "number": "",
+    "page": 1,
+    "quote": "Project Number 26-0001, March 9, 2026."
+   },
+   {
+    "what": "date",
+    "place": "cover",
+    "text": "March 9, 2026",
+    "number": "",
+    "page": 1,
+    "quote": "Project Number 26-0001, March 9, 2026."
+   },
+   {
+    "what": "boreholes",
+    "place": "introduction",
+    "text": "Two (2) standard penetration test borings",
+    "number": "2",
+    "page": 1,
+    "quote": "Two (2) standard penetration test borings, SB-1 and SB-2, were advanced to depths of 20 feet."
+   }
+  ],
+  "logs": [
+   {
+    "borehole": "SB-1",
+    "ground": "812.0",
+    "unit": "ft",
+    "page": 2,
+    "quote": "GROUND ELEVATION 812.0 ft"
+   },
+   {
+    "borehole": "SB-1",
+    "water": "12.0",
+    "unit": "ft",
+    "page": 2,
+    "quote": "AT TIME OF DRILLING 12.0 ft"
+   },
+   {
+    "borehole": "SB-1",
+    "end": "20",
+    "unit": "ft",
+    "page": 2,
+    "quote": "Boring terminated at 20 feet."
+   },
+   {
+    "borehole": "SB-2",
+    "ground": "813.0",
+    "unit": "ft",
+    "page": 3,
+    "quote": "GROUND ELEVATION 813.0 ft"
+   },
+   {
+    "borehole": "SB-2",
+    "water": "14.0",
+    "unit": "ft",
+    "page": 3,
+    "quote": "AT TIME OF DRILLING 14.0 ft"
+   },
+   {
+    "borehole": "SB-2",
+    "end": "20",
+    "unit": "ft",
+    "page": 3,
+    "quote": "Boring terminated at 20 feet."
+   }
+  ],
+  "layer_values": [
+   {
+    "layer": "Sand (SP or SP-SM)",
+    "param": "unit_weight",
+    "kind": "value",
+    "column": "Estimated Unit Weight (pcf)",
+    "v": "125",
+    "unit": "pcf",
+    "page": 1,
+    "quote": "125 32 55 35 400"
+   },
+   {
+    "layer": "Sand (SP or SP-SM)",
+    "param": "friction_angle",
+    "kind": "value",
+    "column": "Estimated Friction Angle (degrees)",
+    "v": "32",
+    "unit": "degrees",
+    "page": 1,
+    "quote": "125 32 55 35 400"
+   },
+   {
+    "layer": "Other Soil (SM, SC, SC-SM, CL)",
+    "param": "unit_weight",
+    "kind": "value",
+    "column": "Estimated Unit Weight (pcf)",
+    "v": "135",
+    "unit": "pcf",
+    "page": 1,
+    "quote": "(SM, SC, 135 28 70 50 375"
+   },
+   {
+    "layer": "Other Soil (SM, SC, SC-SM, CL)",
+    "param": "friction_angle",
+    "kind": "value",
+    "column": "Estimated Friction Angle (degrees)",
+    "v": "28",
+    "unit": "degrees",
+    "page": 1,
+    "quote": "(SM, SC, 135 28 70 50 375"
+   }
+  ],
+  "recommendations": [
+   {
+    "text": "Footings may be designed for a net allowable soil bearing pressure of 2,000 pounds per square foot (psf).",
+    "page": 1
+   },
+   {
+    "text": "Exterior footings should bear at least 3 ½ feet below the finished grade for frost protection.",
+    "page": 1
+   }
+  ]
+ },
+ {
+  "kinds": [
+   {
+    "kind": "2.1",
+    "section": "samples",
+    "columns": [
+     "from",
+     "-",
+     "method",
+     "-",
+     "blows",
+     "uc",
+     "gamma",
+     "w",
+     "-"
+    ],
+    "all": [
+     "unit: ft",
+     "uc_unit: tsf",
+     "gamma_unit: pcf"
+    ]
+   }
+  ],
+  "tables": [
+   {
+    "tables": [
+     "2.1"
+    ],
+    "borehole": "SB-1"
+   },
+   {
+    "tables": [
+     "3.1"
+    ],
+    "borehole": "SB-2"
+   }
+  ]
+ },
+ {
+  "kinds": [
+   {
+    "kind": "2.1",
+    "section": "samples",
+    "columns": [
+     "from",
+     "-",
+     "method",
+     "-",
+     "blows",
+     "uc",
+     "gamma",
+     "w",
+     "-"
+    ],
+    "all": [
+     "unit: ft",
+     "uc_unit: tsf",
+     "gamma_unit: pcf"
+    ]
+   }
+  ],
+  "tables": [
+   {
+    "tables": [
+     "2.1"
+    ],
+    "borehole": "SB-1"
+   },
+   {
+    "tables": [
+     "3.1"
+    ],
+    "borehole": "SB-2"
+   }
+  ]
+ }
+]
