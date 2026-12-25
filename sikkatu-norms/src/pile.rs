@@ -124,6 +124,30 @@ pub struct PileSide {
     pub free_m: f64,
     /// The depth under the head at which the pile stands as if built in, m.
     pub fixed_m: f64,
+    /// How long the part of it in the soil that holds is, m.
+    pub long_m: f64,
     /// The force that moves a hinged head by a millimetre, kN.
     pub head_kn_per_mm: f64,
+}
+
+impl PileSide {
+    /// How the pile bends along its length under the level force `kn` and the moment `knm` at
+    /// its head.
+    pub fn bent(&self, kn: f64, knm: f64) -> PileBent {
+        // Above the soil that holds it the moment grows as the force has it.
+        let at_bed = knm + kn * self.free_m;
+        let alpha = self.alpha_per_m;
+        let (m, x) = crate::sp24::bent(alpha * self.long_m, kn / alpha, at_bed);
+        PileBent {
+            knm: m,
+            at_m: self.free_m + x / alpha,
+        }
+    }
+}
+
+/// The largest moment along a pile and how deep under its head it is.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+pub struct PileBent {
+    pub knm: f64,
+    pub at_m: f64,
 }

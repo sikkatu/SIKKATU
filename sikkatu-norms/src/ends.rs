@@ -14,6 +14,7 @@ use crate::{CaseSpec, Duration, LimitState, NormPackage};
 pub type Factors = Vec<f64>;
 
 /// The rows of the analysis by the cases, and the combinations.
+#[derive(Clone, Debug)]
 pub struct Ends {
     /// Of each case the rows of its most and its least: the same row where it has one.
     pub of: Vec<[usize; 2]>,

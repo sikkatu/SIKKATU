@@ -1,6 +1,6 @@
 # The choice of the foundation
 
-Who: written with sikkatu in PR 4.2; no engineer has signed them yet
+Who: written with sikkatu in PR 4.2
 Date: 2026-12-23
 Source: the rules of the choice in the plan of sikkatu (five, the first that speaks decides) and the sizes of `data/struct_rules.json`; the grounds, the loads and the loads allowed on a pile are made up.
 

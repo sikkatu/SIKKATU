@@ -1175,6 +1175,90 @@ impl Judge<'_> {
     }
 }
 
+/// What a span can do for the joint at one of its ends while it carries its loads.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct EndHolds {
+    /// The moment there that pulls its top.
+    pub hog: f64,
+    /// The one that pulls its bottom, whatever the span carries.
+    under: f64,
+    /// What its bottom between the supports and its top at the other end have for both, and
+    /// what the loads take of that.
+    has: f64,
+    needs: f64,
+}
+
+impl EndHolds {
+    /// The moment at the end that pulls the bottom, with `times` the loads: a span that carries
+    /// more helps less, and in the end not at all.
+    pub fn sag(&self, times: f64) -> f64 {
+        self.under.min(self.has - times * self.needs)
+    }
+}
+
+impl Judge<'_> {
+    /// What the span `i` of a line can do for the joint at its end `end`: by the strengths
+    /// concrete and steel really have against the loads of use when it is `made`, else by those
+    /// of the design against its loads.
+    pub fn end_holds(
+        &self,
+        line: &Line,
+        r: &Ready,
+        i: usize,
+        t: &Tied,
+        (end, made): (usize, bool),
+    ) -> Option<EndHolds> {
+        let s = &r.span;
+        let (c, steel) = match made {
+            true => as_made(self.norms, s.concrete, self.rebar)?,
+            false => materials(self.norms, s.concrete, self.rebar, Duration::Long, false)?,
+        };
+        let (over, under) = ([t.top_at(i), t.top_at(i + 1)], t.bottom_of(i));
+        let most = |face: Face, shares: [f64; 2], top: bool, other: Face| -> f64 {
+            let mut bars = self.bars(line, s, face, top, shares).0;
+            bars.extend(self.bars(line, s, other, !top, [1.0; 2]).0);
+            bars.retain(|q| q.area > 0.0);
+            let to = if top { [0.0, -1.0] } else { [0.0, 1.0] };
+            let section = Shape::rect(s.b, s.h, bars).map(|q| Section::new(q, c, steel));
+            section.and_then(|q| q.most(0.0, to)).map_or(0.0, |m| m.m)
+        };
+        // At the last support the top bars are bent down, the bottom ones end straight.
+        let width = line.ends(i);
+        let share = |j: usize| match width[j] {
+            Some(w) => {
+                [over[j].corner, over[j].more.d].map(|d| self.at_end(line, s, w, d.max(1) as f64))
+            }
+            None => [1.0; 2],
+        };
+        let straight = |j: usize| match width[j] {
+            Some(w) => {
+                let d = under.corner as f64;
+                let has = (w - line.beside - self.tie.d) / self.whole_length(d, s.concrete);
+                [has.clamp(0.0, 1.0), 0.0]
+            }
+            None => [1.0, 0.0],
+        };
+        let asked = |top: bool, near: &dyn Fn(f64) -> bool| -> f64 {
+            let spots = r.spots.iter().filter(|q| near(q.x));
+            let of = |q: &Spot| match made {
+                true => q.service[1].moment(top),
+                false => q.strength[0].moment(top).max(q.strength[1].moment(top)),
+            };
+            spots.fold(0.0f64, |a, q| a.max(of(q)))
+        };
+        let half = r.free / 2.0;
+        let hogs = [asked(true, &|x| x <= half), asked(true, &|x| x > half)];
+        let far = 1 - end;
+        Some(EndHolds {
+            hog: most(over[end], share(end), true, under),
+            under: most(under, straight(end), false, over[end]),
+            has: 2.0 * most(under, [1.0; 2], false, over[0])
+                + most(over[far], share(far), true, under).min(hogs[far]),
+            needs: hogs[0] + hogs[1] + 2.0 * asked(false, &|_| true),
+        })
+    }
+}
+
 /// How far past the place where a bar is no longer needed it goes on: a crack that leans takes
 /// the pull further than the moment says. `v` is the shear force there, N, and `by_mm` what the
 /// stirrups carry by the millimetre.

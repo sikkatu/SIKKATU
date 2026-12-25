@@ -1,6 +1,6 @@
 # Seismicity from the Thai standard
 
-Who: written with sikkatu in PR 4.1; no engineer has signed them yet
+Who: written with sikkatu in PR 4.1
 Date: 2026-12-23
 Source: DPT 1301/1302-61 (2018), the standard for earthquake-resistant buildings of the Department of Public Works and Town and Country Planning: table 1.4-1 (Ss and S1 by district; Kapong 0.253 and 0.117), tables 1.4-2 and 1.4-3 (Fa, Fv), formulas 1.4-1 to 1.4-4. Ss and S1 of Mueang Chiang Mai and Mae Ai: the notification of the Ministry of Interior in the Royal Gazette (document 17186605). The scale of points: SP 14.13330.2018, clauses 5.5 and 5.6.
 

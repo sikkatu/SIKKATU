@@ -2,6 +2,11 @@
 //! `cargo xtask design-golden` (PR 5.2), and whether its bars are enough for those who reckon
 //! them another way.
 
+use std::slice::from_ref;
+
+use sikkatu_design::acts::{Acts, Run};
+use sikkatu_design::aside::aside;
+use sikkatu_design::caps::caps;
 use sikkatu_model::design::Design;
 use sikkatu_model::{Code, Project, Real};
 use sikkatu_verify::{verify_in, Beside, Scope};
@@ -106,6 +111,137 @@ fn the_bars_of_the_samples_are_enough() {
         if deep != d {
             has(&deep, Code::UtilOver, "punch");
         }
+        // A cap with a third of its bars, one with thin ones, bars that are held by too little
+        // concrete, a cap forgotten; thick bars in a column its cap is too low for; piles let
+        // stand where the frame does not hold them. A pile with no wires to press it is
+        // stronger, one pressed too much holds nothing more.
+        if d.caps.is_empty() {
+            continue;
+        }
+        let [mut few, mut fine, mut shallow, mut without] = [(); 4].map(|()| d.clone());
+        for c in &mut few.caps {
+            c.n = c.n.map(|n| n.div_ceil(3).max(2));
+        }
+        for c in &mut fine.caps {
+            c.d_mm = 6;
+        }
+        for c in &mut shallow.caps {
+            c.up_mm += 30;
+        }
+        without.caps.pop();
+        has(&few, Code::DetailingViolation, "least");
+        has(&few, Code::DetailingViolation, "far");
+        has(&fine, Code::DetailingViolation, "least");
+        has(&shallow, Code::DetailingViolation, "cover");
+        has(&without, Code::DetailingViolation, "least");
+        let mut stout = d.clone();
+        for c in &mut stout.columns {
+            c.bars.d_mm = 40;
+        }
+        has(&stout, Code::DetailingViolation, "foot");
+        let mut astray = d.clone();
+        for c in &mut astray.caps {
+            c.off_mm *= 5;
+        }
+        has(&astray, Code::DetailingViolation, "aside");
+        let mut pressed = d.clone();
+        for q in &mut pressed.piles {
+            q.wires_mpa = Real(17.0);
+        }
+        has(&pressed, Code::UtilOver, "strength");
+    }
+}
+
+/// What the piles of a cap bring to the frame when they stand aside: the foot of its column is
+/// turned by no more than the load by its distance, the beams beside it take a part of that, and
+/// all the piles gone one way bring as many roots more as there are of them.
+#[test]
+fn a_cap_turns_the_frame() {
+    let (p, forces, _) = designed(&xtask::workspace_root(), "house-a").unwrap();
+    let norms = sikkatu_norms::package(p.meta.norm_package.as_str()).unwrap();
+    let acts = Acts::new(&p, &forces, norms).unwrap();
+    let caps = caps(&p, &forces, &acts.ends, |_| Ok("B25")).unwrap();
+    assert_eq!(caps.len(), 12);
+    // The most a place of a part gets, in the plane along X and along Y.
+    let most = |now: &Run, was: &Run, at: usize| -> [f64; 2] {
+        let of = now.places[at].strength.iter();
+        of.zip(&was.places[at].strength)
+            .fold([0.0; 2], |a: [f64; 2], (now, was)| {
+                [
+                    a[0].max(now.side[1] - was.side[1]),
+                    a[1].max(now.m[1] - was.m[1]),
+                ]
+            })
+    };
+    for cap in &caps {
+        let strayed = |one_way: bool| aside(&p, &acts, from_ref(cap), norms, 1.0, &[one_way]);
+        let (own, all) = (strayed(false), strayed(true));
+        let roots = (cap.piles.len() as f64).sqrt();
+        let under = |c: usize| cap.piles.iter().map(|q| q.up[c]).sum::<f64>();
+        let load = (0..acts.ends.strength.len()).map(under);
+        let turns = load.fold(0.0, f64::max) * cap.room(norms.details().cover.ground);
+        assert!(turns > 0.0);
+        let column = p.structure.columns[cap.post].id.as_str();
+        let mut beams = 0.0;
+        for ((was, own), all) in acts.runs.iter().zip(&own.runs).zip(&all.runs) {
+            let mut here = 0.0f64;
+            for at in 0..was.places.len() {
+                let (a, b) = (most(own, was, at), most(all, was, at));
+                for k in [0usize, 1] {
+                    assert!((b[k] - a[k] * roots).abs() <= 1e-6 * turns, "{}", was.id);
+                    here = here.max(b[k]);
+                }
+            }
+            if was.id == column {
+                let foot = most(all, was, 0);
+                assert!(
+                    foot.iter()
+                        .all(|v| *v > 0.1 * turns && *v <= turns * 1.000_001),
+                    "{column}: {foot:?} of {turns}"
+                );
+            } else {
+                beams += here;
+            }
+        }
+        assert!(beams > 0.1 * turns && beams < 2.0 * turns, "{column}");
+    }
+}
+
+/// A house whose piles did not go down where they were drawn: each as far aside as the design
+/// lets it be, each its own way. The house is analysed again as it stands, and the bars chosen
+/// for the house on paper are enough: nothing has to be changed. When all of them stray to one
+/// side no beam is asked for more than it can hand over to its neighbours.
+#[test]
+fn piles_may_stand_aside() {
+    let (p, _, mut d) = designed(&xtask::workspace_root(), "house-a").unwrap();
+    let off = d.summary.piles_off_mm.unwrap();
+    assert!(off >= 75, "{off}");
+    let norms = sikkatu_norms::package(p.meta.norm_package.as_str()).unwrap();
+    // The ways of the piles: all of them one of four, then each its own.
+    for round in 0..8usize {
+        let mut q = p.clone();
+        for (i, x) in q.structure.piles.iter_mut().enumerate() {
+            let way = if round < 4 {
+                round
+            } else {
+                (i * i + round * i) % 4
+            };
+            let (dx, dy) = [(off, 0), (-off, 0), (0, off), (0, -off)][way];
+            (x.x_mm.0, x.y_mm.0) = (x.x_mm.0 + dx, x.y_mm.0 + dy);
+        }
+        let forces = sikkatu_solve::analyse(&q, norms).unwrap().forces;
+        d.scheme_hash = sikkatu_model::results::scheme_hash(&q, norms.hash()).unwrap();
+        let beside = Beside {
+            design: Some(&d),
+            forces: Some(&forces),
+            ..Beside::default()
+        };
+        let found = verify_in(&q, Some(Scope::Design), beside).unwrap().issues;
+        let used = |i: &sikkatu_model::Issue| i.data.as_ref()?.get("used")?.as_f64();
+        let most = if round < 4 { 1.3 } else { 1.0 };
+        for i in &found {
+            assert!(used(i).is_some_and(|u| u <= most), "{round}: {i:?}");
+        }
     }
 }
 
@@ -181,6 +317,27 @@ fn the_rules_of_the_bars_hold() {
         for f in &d.flights {
             assert!(f.used.0 <= 1.0 && f.crack.0 <= 1.0, "{name}: {}", f.id);
         }
+        // The caps: on as many piles the same bars, under one mark; every pile holds by its
+        // concrete alone.
+        let mut kinds = std::collections::BTreeMap::new();
+        for c in &d.caps {
+            let of = [c.used, c.crack, c.shear, c.punch, c.foot];
+            assert!(of.iter().all(|u| u.0 <= 1.0), "{name}: {}", c.id);
+            let bars = |x: bool| if x == c.lower_x { c.n[0] } else { c.n[1] };
+            let built = (c.d_mm, [bars(true), bars(false)], c.rings, c.mark);
+            assert_eq!(
+                *kinds.entry(c.piles).or_insert(built),
+                built,
+                "{name}: {}",
+                c.id
+            );
+        }
+        assert_eq!(kinds.len(), d.summary.caps.len());
+        assert_eq!(
+            d.summary.piles_off_mm,
+            d.caps.iter().map(|c| c.off_mm).min()
+        );
+        assert!(!d.piles.is_empty() && d.piles.iter().all(|q| q.used.0 <= 1.0));
 
         let left = d.columns.iter().flat_map(|c| c.left.values());
         let spans = d.lines.iter().flat_map(|l| &l.spans);
@@ -188,6 +345,7 @@ fn the_rules_of_the_bars_hold() {
         let slabs = d.plates.iter().flat_map(|p| &p.slabs);
         let left = left.chain(slabs.flat_map(|s| s.left.values()));
         let left = left.chain(d.flights.iter().flat_map(|f| f.left.values()));
+        let left = left.chain(d.caps.iter().flat_map(|c| c.left.values()));
         assert!(
             left.clone().count() > 100 && left.clone().all(|v| v.0 >= 1.0),
             "{name}"

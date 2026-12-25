@@ -1,0 +1,34 @@
+{
+  "element": "pile",
+  "section": {
+    "b_mm": 300,
+    "h_mm": 300,
+    "a_mm": 45
+  },
+  "concrete": {
+    "rb_mpa": 19.5,
+    "rbt_mpa": 1.3,
+    "eb_mpa": 34500
+  },
+  "steel": {
+    "rs_mpa": 340,
+    "rsc_mpa": 340,
+    "es_mpa": 200000
+  },
+  "bar_mm": 16,
+  "bed": {
+    "k_kn_m4": 6000.0,
+    "width_m": 0.95,
+    "long_m": 8.0
+  },
+  "forces": {
+    "n_kn": 600.0,
+    "q_kn": 20.0,
+    "mx_knm": 15.0
+  },
+  "expected": {
+    "knm": 32.07,
+    "at_m": 1.44,
+    "used": 0.5341
+  }
+}

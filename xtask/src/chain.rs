@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! `cargo xtask chain [NAME...] [--project DIR] [--until STEP] [--report DIR] [--update]`
 //! (PR 4.6): houses taken the whole way, from the words of the client to what their piles
-//! carry and to the bars of their columns and beams (PR 5.2), with the checks an engineer makes
-//! before he believes an analysis ([`crate::look`]) and with the time and the memory of every
-//! step.
+//! carry and to the bars of all their parts (PR 5.2), with the checks an analysis is held to
+//! before it is believed ([`crate::look`]) and with the time and the memory of every step.
 //!
 //! The houses are those of `second-check` ([`HOUSES`]), three more under a gable, a hip roof and
 //! a hip with two slopes, and the same three under snow ([`MORE`], PR 5.7). The way begins with
@@ -49,7 +48,7 @@ pub const MORE: [&str; 6] = ["b09", "b11", "b12", "b09-snow", "b11-snow", "b12-s
 const PLAN: &str = "plan";
 /// The numbers of the houses.
 pub const KEPT: &str = "tests/solve/houses.tsv";
-const HEAD: [&str; 21] = [
+const HEAD: [&str; 24] = [
     "house",
     "run",
     "drawn",
@@ -65,9 +64,12 @@ const HEAD: [&str; 21] = [
     "bars",
     "steel_kg",
     "slabs_kg",
+    "caps_kg",
     "tied_h",
     "diameters_mm",
     "nets",
+    "caps",
+    "piles_off_mm",
     "column_kinds",
     "used",
     "forgives",
@@ -316,9 +318,12 @@ pub fn row(name: &str, l: &Look) -> String {
         b.run.clone(),
         b.kg.to_string(),
         b.slabs_kg.to_string(),
+        b.caps_kg.to_string(),
         b.hours.to_string(),
         diameters(b, " "),
         b.nets.clone(),
+        b.caps.clone(),
+        b.off_mm.map_or("-".to_string(), |v| v.to_string()),
         b.kinds.to_string(),
         b.used.to_string(),
         b.forgives.to_string(),
@@ -393,23 +398,28 @@ pub fn page(gone: &[Gone]) -> String {
     }
     out.push_str(
         "\n## Bars\n\nThe steel of the house, and of it in the slabs, the raft, the stairs and the \
-         floor on the ground; the nets of the slabs: a diameter every so many mm, and in how many \
-         places one more bar goes between every two; how much of the strength the part most used \
-         uses; how many times all the loads the weakest part still carries after the worst \
-         mistake on the site.\n\n\
-         | house | steel, kg | in slabs | hours to tie it | diameters, mm | nets | kinds of columns \
-         | used | forgives |\n\
-         | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n",
+         floor on the ground, and in the caps of the piles; the nets of the slabs: a diameter every \
+         so many mm, and in how many places one more bar goes between every two; the caps: on how \
+         many piles, the bars along the longer side and across it, their diameter; how far from \
+         its place any pile may stand; how much of the strength the part most used uses; how many \
+         times all the loads the weakest part still carries after the worst mistake on the \
+         site.\n\n\
+         | house | steel, kg | in slabs | in caps | hours to tie it | diameters, mm | nets | caps \
+         | a pile aside, mm | kinds of columns | used | forgives |\n\
+         | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n",
     );
     for g in gone {
-        let cells = g.look.as_ref().map_or(["-"; 8].join(" | "), |l| {
+        let cells = g.look.as_ref().map_or(["-"; 11].join(" | "), |l| {
             let b = &l.bars;
             [
                 b.kg.to_string(),
                 b.slabs_kg.to_string(),
+                b.caps_kg.to_string(),
                 b.hours.to_string(),
                 diameters(b, ", "),
                 b.nets.clone(),
+                b.caps.clone(),
+                b.off_mm.map_or("-".to_string(), |v| v.to_string()),
                 b.kinds.to_string(),
                 b.used.to_string(),
                 b.forgives.to_string(),
@@ -601,9 +611,12 @@ mod tests {
                 run: "design-1".into(),
                 kg: 3153.0,
                 slabs_kg: 1268.0,
+                caps_kg: 224.0,
                 hours: 82.0,
                 diameters_mm: vec![12, 16],
                 nets: "10@200+2".into(),
+                caps: "2:3x7d10".into(),
+                off_mm: Some(70),
                 kinds: 3,
                 used: 0.97,
                 forgives: 1.22,
@@ -647,7 +660,7 @@ mod tests {
         };
         let houses = [gone("house-a"), gone("mine")];
         let text = kept(&houses);
-        let row = "house-a\tsolve-1\tabc\t141.8\t29\t78\t5.1..7.8\t-\t2/22\t0.93..1.10\t0.00..0.00\t0.0 2.4 4.2 2.7\tdesign-1\t3153\t1268\t82\t12 16\t10@200+2\t3\t0.97\t1.22";
+        let row = "house-a\tsolve-1\tabc\t141.8\t29\t78\t5.1..7.8\t-\t2/22\t0.93..1.10\t0.00..0.00\t0.0 2.4 4.2 2.7\tdesign-1\t3153\t1268\t224\t82\t12 16\t10@200+2\t2:3x7d10\t70\t3\t0.97\t1.22";
         assert_eq!(text.lines().nth(1), Some(row));
         assert_eq!(text.lines().next().unwrap().split('\t').count(), HEAD.len());
         assert_eq!(other_than(&text, &houses), Vec::<String>::new());

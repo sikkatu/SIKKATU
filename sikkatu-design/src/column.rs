@@ -133,6 +133,34 @@ impl Way {
     }
 }
 
+/// A place of a column with what it bears there, to see what more it can.
+#[derive(Clone, Debug)]
+pub struct Stem {
+    section: Section,
+    /// The least and the most thrust.
+    n: Range,
+    /// The moments it has, along X and along Y.
+    pub m: [f64; 2],
+}
+
+impl Stem {
+    /// The largest moment along the axis `k` it holds with `times` its thrust.
+    pub fn takes(&self, k: usize, times: f64) -> f64 {
+        let to = [[1.0, 0.0], [0.0, 1.0]][k];
+        let of = |n: f64| self.section.most(n * times, to).map_or(0.0, |m| m.m);
+        of(self.n[0]).min(of(self.n[1]))
+    }
+
+    /// How much of its strength is used by what it bears.
+    pub fn used(&self) -> f64 {
+        let of = |n: f64| {
+            let [my, mx] = self.m;
+            self.section.used(&Forces { n, mx, my })
+        };
+        of(self.n[0]).max(of(self.n[1]))
+    }
+}
+
 /// The largest of `steps` no larger than `most`; the least of them when all are.
 pub fn step_under(steps: &[i64], most: f64) -> i64 {
     let fits = steps.iter().filter(|s| **s as f64 <= most);
@@ -348,6 +376,36 @@ impl Judge<'_> {
                 carries(bars.clone(), practice().mistake.concrete),
             ),
         ]
+    }
+
+    /// The column at a place, at its foot or right over `from`: by the strengths concrete and
+    /// steel really have under the loads of use when it is `made`, else by those of the design.
+    pub fn stem(&self, p: &Post, c: Cage, from: Option<f64>, made: bool) -> Option<Stem> {
+        let place = p
+            .run
+            .places
+            .iter()
+            .find(|q| from.is_none_or(|v| q.at >= v - 1.0))?;
+        let (mut concrete, steel) = match made {
+            true => as_made(self.norms, p.concrete, self.rebar)?,
+            false => materials(self.norms, p.concrete, self.rebar, Duration::Long, true)?,
+        };
+        if made {
+            concrete.rb *= self.norms.sections().upright;
+        }
+        let shape = Shape::rect(p.sides[0], p.sides[1], self.bars(p, c))?;
+        let acts = if made { &place.full } else { &place.strength };
+        let mut n = [f64::INFINITY, f64::NEG_INFINITY];
+        let mut m = [0.0f64; 2];
+        for a in acts {
+            n = [n[0].min(a.n[0]), n[1].max(a.n[1])];
+            m = [m[0].max(largest(a.side)), m[1].max(largest(a.m))];
+        }
+        Some(Stem {
+            section: Section::new(shape, concrete, steel),
+            n,
+            m,
+        })
     }
 
     /// The share of its strength the shear forces of the two planes take together.

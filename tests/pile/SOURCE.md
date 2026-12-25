@@ -1,6 +1,6 @@
 # Piles: the four limits and the rows of the tables
 
-Who: written with sikkatu in PR 4.1, `sel` in PR 4.2; no engineer has signed them yet
+Who: written with sikkatu in PR 4.1, `sel` in PR 4.2
 Date: 2026-12-23
 Source: SP 24.13330.2021 with changes 1 and 2 (tables 7.2, 7.3, 7.4, the table of K of its second appendix, clauses 7.1.8, 7.1.11, 7.2.2, 7.2.5, 8.14), SP 63.13330.2018 (8.1.16, table 8.1), JGJ 94-2008 (5.2.2). The grounds are made up; the samples of `sp24rows.json` marked `th01` are those of the real report in `tests/geology/th01/`.
 

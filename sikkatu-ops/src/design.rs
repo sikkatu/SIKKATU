@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! `design.run` (PR 5.2): the bars of the columns, the beams, the slabs and the stairs for the
-//! forces of the analysis (`sikkatu-design`). The model stays as it is; the bars go into
-//! `runs/design-<hash>/` (`design.json`, [`sikkatu_model::design`]).
+//! `design.run` (PR 5.2): the bars of the columns, the beams, the slabs, the stairs and the pile
+//! caps for the forces of the analysis (`sikkatu-design`). The model stays as it is; the bars go
+//! into `runs/design-<hash>/` (`design.json`, [`sikkatu_model::design`]).
 //!
 //! The answer names the run, the steel, the few numbers to say first (`summary`: how much steel
 //! and how many hours of work, how many kinds of columns, the part used the most, the mistake
@@ -9,8 +9,9 @@
 //! same parts anew, another way.
 //!
 //! The bars are those the shops of the country have; the files `inputs/local/<country>-rebar.json`
-//! and `-materials.json` of the project go before them. A house that has not been analysed as it
-//! stands, or whose analysis finds an error, has no forces to choose for.
+//! and `-materials.json` of the project go before them, and `-piles.json` says what piles the
+//! house stands on. A house that has not been analysed as it stands, or whose analysis finds an
+//! error, has no forces to choose for.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -42,7 +43,7 @@ use crate::structure::{is_local, local_files};
 
 const OP: &str = "design.run";
 /// The local files the bars are chosen by.
-const LOCAL: [&str; 2] = ["materials", "rebar"];
+const LOCAL: [&str; 3] = ["materials", "rebar", "piles"];
 
 /// `design.run {local?}`.
 #[derive(Default, Deserialize, Serialize, JsonSchema)]
@@ -89,14 +90,19 @@ fn shops(model: &Project, files: &BTreeMap<String, Vec<u8>>) -> Result<Option<Co
         let code = place.code.clone().unwrap_or_default();
         format!("inputs/local/{code}-{what}.json: {e}")
     };
-    let (materials, bars) = (text("materials"), text("rebar"));
-    if !place.known && materials.is_none() && bars.is_none() {
+    let (materials, bars, piles) = (text("materials"), text("rebar"), text("piles"));
+    if !place.known && materials.is_none() && bars.is_none() && piles.is_none() {
         return Ok(None);
     }
     let mut c = place
         .country
         .with_local(materials.as_deref(), None)
         .map_err(|e| named("materials", e))?;
+    if piles.is_some() {
+        c = c
+            .with_local(None, piles.as_deref())
+            .map_err(|e| named("piles", e))?;
+    }
     if let Some(bars) = bars {
         c = c.with_bars(&bars).map_err(|e| named("rebar", e))?;
     }

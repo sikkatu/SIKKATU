@@ -208,45 +208,87 @@ fn fifth_root(v: f64) -> f64 {
 /// The terms of the series below: at 4 the last ones are far under the last bit.
 const TERMS: usize = 24;
 
-/// How the head of a pile of the reduced length `len` moves in a bed that grows with
-/// depth, its tip free: the shift by a unit force, the turn by it (and the shift by a unit
-/// moment), the turn by a unit moment. Longer than 4 a pile moves as one of 4.
-pub(crate) fn head(len: f64) -> (f64, f64, f64) {
-    let x = len.min(4.0);
+/// A pile longer than this in the reduced length moves and bends as one of it.
+const LONG: f64 = 4.0;
+
+/// The second and the third derivative, at the reduced depth `x`, of the four solutions of
+/// `w'''' = -x w` that begin at the head with 1, x, x²/2 and x³/6: a pile in a bed that grows
+/// with depth.
+fn curves(x: f64) -> [[f64; 2]; 4] {
     let powers: Vec<f64> = std::iter::successors(Some(1.0), |p| Some(p * x))
         .take(5 * TERMS + 4)
         .collect();
-    // The second and the third derivative at the tip of the solutions that begin with 1,
-    // x, x²/2 and x³/6; each next term is five powers further.
-    let at: Vec<[f64; 2]> = [1.0, 1.0, 0.5, 1.0 / 6.0]
-        .iter()
-        .enumerate()
-        .map(|(k, first)| {
-            let (mut a, mut out) = (*first, [0.0; 2]);
-            for n in (k..).step_by(5).take(TERMS) {
-                let m = n as f64;
-                if n >= 2 {
-                    out[0] += a * m * (m - 1.0) * powers[n - 2];
-                }
-                if n >= 3 {
-                    out[1] += a * m * (m - 1.0) * (m - 2.0) * powers[n - 3];
-                }
-                a /= -(m + 5.0) * (m + 4.0) * (m + 3.0) * (m + 2.0);
+    // Each next term is five powers further.
+    let of = |k: usize, first: f64| {
+        let (mut a, mut out) = (first, [0.0; 2]);
+        for n in (k..).step_by(5).take(TERMS) {
+            let m = n as f64;
+            if n >= 2 {
+                out[0] += a * m * (m - 1.0) * powers[n - 2];
             }
-            out
-        })
-        .collect();
+            if n >= 3 {
+                out[1] += a * m * (m - 1.0) * (m - 2.0) * powers[n - 3];
+            }
+            a /= -(m + 5.0) * (m + 4.0) * (m + 3.0) * (m + 2.0);
+        }
+        out
+    };
+    [of(0, 1.0), of(1, 1.0), of(2, 0.5), of(3, 1.0 / 6.0)]
+}
+
+/// The shift and the turn of the head of a pile of the reduced length `len`, its tip free,
+/// under a unit force there and under a unit moment.
+fn heads(len: f64) -> [[f64; 2]; 2] {
     // At the head `m = w''`, `q = w'''`; at the tip both are 0.
-    let (a, b, c, d) = (at[0], at[1], at[2], at[3]);
+    let [a, b, c, d] = curves(len.min(LONG));
     let det = a[0] * b[1] - b[0] * a[1];
     let solve = |r: [f64; 2]| {
-        let shift = (b[0] * r[1] - r[0] * b[1]) / det;
-        let turn = (a[1] * r[0] - a[0] * r[1]) / det;
-        (shift.abs(), turn.abs())
+        [
+            (b[0] * r[1] - r[0] * b[1]) / det,
+            (a[1] * r[0] - a[0] * r[1]) / det,
+        ]
     };
-    let (hh, hm) = solve(d);
-    let (_, mm) = solve(c);
-    (hh, hm, mm)
+    [solve(d), solve(c)]
+}
+
+/// How the head of a pile of the reduced length `len` moves in a bed that grows with
+/// depth, its tip free: the shift by a unit force, the turn by it (and the shift by a unit
+/// moment), the turn by a unit moment.
+pub(crate) fn head(len: f64) -> (f64, f64, f64) {
+    let [by_force, by_moment] = heads(len);
+    (by_force[0].abs(), by_force[1].abs(), by_moment[1].abs())
+}
+
+/// The largest moment along a pile of the reduced length `len` whose head bears the reduced
+/// force `q` and the moment `m`, and the reduced depth it is at.
+pub(crate) fn bent(len: f64, q: f64, m: f64) -> (f64, f64) {
+    let len = len.min(LONG);
+    let [by_force, by_moment] = heads(len);
+    let [shift, turn] = [0, 1].map(|k| q * by_force[k] + m * by_moment[k]);
+    let at = |x: f64| -> f64 {
+        let [a, b, c, d] = curves(x);
+        (shift * a[0] + turn * b[0] + m * c[0] + q * d[0]).abs()
+    };
+    const PARTS: usize = 80;
+    let step = len / PARTS as f64;
+    let all = (0..=PARTS).map(|i| i as f64 * step);
+    let near = all.fold(0.0, |b, x| if at(x) > at(b) { x } else { b });
+    // The peak is between the places beside the largest of them.
+    let (mut a, mut b) = ((near - step).max(0.0), (near + step).min(len));
+    for _ in 0..40 {
+        let (u, v) = (a + (b - a) / 3.0, b - (b - a) / 3.0);
+        if at(u) < at(v) {
+            a = u;
+        } else {
+            b = v;
+        }
+    }
+    let x = (a + b) / 2.0;
+    if at(x) > at(near) {
+        (at(x), x)
+    } else {
+        (at(near), near)
+    }
 }
 
 impl PileRules {
@@ -577,6 +619,7 @@ impl PileRules {
             alpha_per_m: alpha,
             free_m: free,
             fixed_m: free + (2.0 / alpha).min(long),
+            long_m: long,
             head_kn_per_mm: 1.0 / shift / 1000.0,
         })
     }
@@ -601,7 +644,7 @@ impl PileRules {
 
 #[cfg(test)]
 mod tests {
-    use super::{fifth_root, head, line};
+    use super::{bent, fifth_root, head, line};
 
     fn near(a: f64, b: f64, share: f64) {
         assert!((a - b).abs() <= share * b, "{a} against {b}");
@@ -621,6 +664,31 @@ mod tests {
         near(hh, 18.0 / (x * x), 1e-3);
         near(hm, 24.0 / (x * x * x), 1e-3);
         near(mm, 36.0 / (x * x * x * x), 1e-3);
+    }
+
+    /// The moments by the balance of the forces: along a long pile 0.77 of the force at its
+    /// head by the unit of length, 1.3 deep, as the tables have it; along a rigid one, whose
+    /// soil presses with 6 x (3 - 4 x) of the force at the share x of its length, as the sum of
+    /// that says; a moment at the head is the largest there.
+    #[test]
+    fn a_pile_bends_as_the_tables_and_the_balance_say() {
+        let (most, at) = bent(4.0, 1.0, 0.0);
+        near(most, 0.77, 5e-3);
+        near(at, 1.32, 2e-2);
+        assert_eq!(bent(9.0, 1.0, 0.0), (most, at));
+        let len: f64 = 0.4;
+        let (mut shear, mut m, mut peak) = (1.0, 0.0, 0.0f64);
+        for i in 0..100_000 {
+            let x = (f64::from(i) + 0.5) * 1e-5;
+            shear -= 6.0 * x * (3.0 - 4.0 * x) * 1e-5;
+            m += shear * 1e-5;
+            peak = peak.max(m);
+        }
+        near(bent(len, 1.0, 0.0).0, peak * len, 2e-3);
+        assert_eq!(bent(4.0, 0.0, 1.0), (1.0, 0.0));
+        // Both together are more than either, and less than their sum.
+        let both = bent(4.0, 1.0, 1.0).0;
+        assert!(both > 1.0 && both < 1.77, "{both}");
     }
 
     #[test]

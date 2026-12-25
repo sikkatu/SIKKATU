@@ -4,13 +4,19 @@
 use std::path::PathBuf;
 
 use serde::Deserialize;
+use sikkatu_design::caps::{Basket, Cap, Foot, Props};
 use sikkatu_design::column::Way;
+use sikkatu_design::net::Judge;
+use sikkatu_design::piles::{Head, Shaft};
 use sikkatu_design::plate::{asked, BOTTOM, TOP};
+use sikkatu_design::practice::Shop;
 use sikkatu_design::punch::Press;
 use sikkatu_design::section::{Concrete, Forces, Section, Steel};
 use sikkatu_design::shape::{Bar, Shape};
 use sikkatu_design::shear::Web;
+use sikkatu_model::{FtgId, PilId};
 use sikkatu_norms::package;
+use sikkatu_norms::pile::PileSide;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -112,9 +118,7 @@ struct Member {
 
 impl Member {
     fn read(name: &str) -> Member {
-        let dir = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../tests/member"));
-        let text = std::fs::read_to_string(dir.join(format!("{name}.json"))).unwrap();
-        serde_json::from_str(&text).unwrap_or_else(|e| panic!("{name}: {e}"))
+        serde_json::from_str(&read(name)).unwrap_or_else(|e| panic!("{name}: {e}"))
     }
 
     fn section(&self, bars: Vec<Bar>) -> Section {
@@ -186,6 +190,19 @@ fn least(holds: impl Fn(f64) -> bool) -> f64 {
 }
 
 /// Within half a percent; the row of the table of references allows three.
+fn read(name: &str) -> String {
+    let dir = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../tests/member"));
+    std::fs::read_to_string(dir.join(format!("{name}.json"))).unwrap()
+}
+
+/// Two shares of a strength within half a percent.
+fn as_much(got: f64, want: f64, what: &str) {
+    assert!(
+        (got / want - 1.0).abs() < 0.005,
+        "{what}: {got}, not {want}"
+    );
+}
+
 fn near(got: f64, want: f64, what: &str) {
     assert!(
         (got - want).abs() <= 0.005 * want + 0.1,
@@ -280,4 +297,216 @@ fn punching_hand_cases() {
         let used = press.used(m.section.h_mm - m.section.a_mm, m.concrete.rbt_mpa, off);
         assert!((used / p.used - 1.0).abs() < 1e-3, "{}: {used}", p.what);
     }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CapSet {
+    #[allow(dead_code)]
+    element: String,
+    concrete: Cube,
+    steel: Bars,
+    caps: Vec<CapOf>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CapOf {
+    what: String,
+    size_mm: [f64; 3],
+    column_mm: f64,
+    inside_mm: f64,
+    bar_mm: i64,
+    pile_mm: f64,
+    piles: Vec<PileOf>,
+    expected: CapExpected,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PileOf {
+    at_mm: [f64; 2],
+    kn: f64,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CapExpected {
+    knm: f64,
+    as_mm2: f64,
+    shear_used: f64,
+    column_used: f64,
+    #[serde(default)]
+    pile_used: Option<f64>,
+}
+
+/// A cap on two piles and one on four: the bars over a line of piles, what is used of its
+/// concrete when it is sheared off beside the column and when the column or a pile goes through
+/// it.
+#[test]
+fn cap_hand_cases() {
+    let norms = package("sp-ru").unwrap();
+    let set: CapSet = serde_json::from_str(&read("dc06")).unwrap();
+    let (c, s) = (norms.concrete("B25").unwrap(), norms.rebar("A500").unwrap());
+    assert_eq!(set.concrete.rbt_mpa, c.rbt_mpa);
+    assert_eq!(set.steel.rs_mpa, s.rs_mpa);
+    let shop = Shop::of(None, norms, "A500", "A500").unwrap();
+    let judge = Judge {
+        norms,
+        rebar: "A500",
+        shop: &shop,
+    };
+    let id = PilId::new(1);
+    let cap_id = FtgId::new(1);
+    for of in &set.caps {
+        let foot = |q: &PileOf| Foot {
+            id: &id,
+            at: q.at_mm,
+            side: of.pile_mm,
+            up: vec![q.kn * 1e3],
+            long: q.kn * 0.8e3,
+            full: q.kn * 0.85e3,
+            allow: Some(q.kn * 1e3),
+        };
+        let half = [of.size_mm[0] / 2.0, of.size_mm[1] / 2.0];
+        let cap = Cap {
+            id: &cap_id,
+            concrete: "B25",
+            h: of.size_mm[2],
+            edges: half.map(|v| [v; 2]),
+            column: [of.column_mm; 2],
+            post: 0,
+            piles: of.piles.iter().map(foot).collect(),
+            inside: of.inside_mm,
+        };
+        let two = of.piles.len() == 2;
+        let n = if two { [8, 12] } else { [16, 16] };
+        let basket = Basket {
+            d: of.bar_mm,
+            n,
+            rings: 3,
+        };
+        let none = Props::default();
+        let held = judge.cap_held(&cap, basket, ([&none, &none], 16), 0.0);
+        let (held, x) = (held.unwrap(), &of.expected);
+        // Half of the bars of a cap on four piles are over each line of them.
+        let over = f64::from(n[0]) * if two { 1.0 } else { 0.5 };
+        let bar = std::f64::consts::FRAC_PI_4 * (of.bar_mm * of.bar_mm) as f64;
+        near(held.used * over * bar, x.as_mm2, &of.what);
+        // On four piles the bars that lie on the others are asked the most.
+        let lies = if two { 0.5 } else { 0.5 + 1.08 };
+        let deep = of.size_mm[2] - of.inside_mm - of.bar_mm as f64 * lies;
+        near(
+            held.used * over * bar * s.rs_mpa * 0.9 * deep / 1e6,
+            x.knm,
+            &of.what,
+        );
+        as_much(held.shear, x.shear_used, &of.what);
+        as_much(held.punch[0], x.column_used, &of.what);
+        match x.pile_used {
+            Some(u) => as_much(held.punch[1], u, &of.what),
+            None => assert_eq!(held.punch[1], 0.0),
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PileSet {
+    #[allow(dead_code)]
+    element: String,
+    section: Rect,
+    concrete: Cube,
+    steel: Bars,
+    bar_mm: f64,
+    bed: Bed,
+    forces: Acting,
+    expected: PileExpected,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Bed {
+    k_kn_m4: f64,
+    width_m: f64,
+    long_m: f64,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PileExpected {
+    knm: f64,
+    at_m: f64,
+    used: f64,
+}
+
+/// A pile with four bars under a thrust, a level force and a moment at its head: the largest
+/// moment along it, and how much of its strength is used there.
+#[test]
+fn pile_hand_case() {
+    let norms = package("sp-ru").unwrap();
+    let m: PileSet = serde_json::from_str(&read("dc07")).unwrap();
+    let (c, s) = (norms.concrete("B35").unwrap(), norms.rebar("A400").unwrap());
+    let of = &m.concrete;
+    assert_eq!(
+        [of.rb_mpa, of.rbt_mpa, of.eb_mpa],
+        [c.rb_mpa, c.rbt_mpa, c.eb_mpa]
+    );
+    assert_eq!(
+        [m.steel.rs_mpa, m.steel.rsc_mpa],
+        [s.rs_mpa, s.rsc_long_mpa]
+    );
+    assert_eq!(m.steel.es_mpa, s.es_mpa);
+    let side = m.section.b_mm / 1000.0;
+    // The coefficient of deformation: the fifth root of K b / EI, found by halving.
+    let of = m.bed.k_kn_m4 * m.bed.width_m / (c.eb_mpa * 1e3 * side * side * side * side / 12.0);
+    let (mut a, mut b) = (0.0f64, 10.0f64);
+    for _ in 0..100 {
+        let v = (a + b) / 2.0;
+        (a, b) = if v * v * v * v * v < of {
+            (v, b)
+        } else {
+            (a, v)
+        };
+    }
+    let bed = PileSide {
+        k_kn_m4: m.bed.k_kn_m4,
+        width_m: m.bed.width_m,
+        alpha_per_m: a,
+        free_m: 0.0,
+        fixed_m: (2.0 / a).min(m.bed.long_m),
+        long_m: m.bed.long_m,
+        head_kn_per_mm: 1.0,
+    };
+    let far = m.section.h_mm / 2.0 - m.section.a_mm;
+    let bar = |x: f64, y: f64| Bar {
+        x: x * far,
+        y: y * far,
+        area: std::f64::consts::FRAC_PI_4 * m.bar_mm * m.bar_mm,
+    };
+    let shaft = Shaft {
+        side: m.section.b_mm,
+        concrete: "B35",
+        bars: (
+            "A400",
+            vec![
+                bar(-1.0, -1.0),
+                bar(1.0, -1.0),
+                bar(1.0, 1.0),
+                bar(-1.0, 1.0),
+            ],
+        ),
+        squeezed: 0.0,
+        bed,
+    };
+    let head = Head {
+        n: m.forces.n_kn * 1e3,
+        h: [m.forces.q_kn * 1e3, 0.0],
+        m: [m.forces.mx_knm * 1e6, 0.0],
+    };
+    let bent = bed.bent(m.forces.q_kn, m.forces.mx_knm);
+    as_much(bent.knm, m.expected.knm, "dc07, the moment");
+    assert!((bent.at_m - m.expected.at_m).abs() < 0.02, "{}", bent.at_m);
+    let (used, _, _) = shaft.used(norms, head).unwrap();
+    as_much(used, m.expected.used, "dc07, the strength");
 }

@@ -238,6 +238,25 @@ impl Plate<'_> {
         let of = |s: &Slab| [0, 1].map(|w| vec![[1.0; 2]; s.ways[w].strips.len()]);
         self.slabs.iter().map(of).collect()
     }
+
+    /// The mistakes it is tried with: only a raft stands on piles.
+    fn mistakes(&self) -> impl Iterator<Item = Mistake> {
+        let piles = self.raft.then_some(Mistake::Pile);
+        MISTAKES.into_iter().chain(piles)
+    }
+
+    /// What a pile near a place turns the raft by there when it is not where it was drawn,
+    /// along X (`w` is 0) or along Y, N·mm by the millimetre: half of it to each side of the
+    /// pile, over as wide as the raft falls.
+    fn turned(&self, w: usize, strip: &Strip, q: &Place) -> f64 {
+        let wide = practice().net.falls_mm;
+        let near = |x: &&Press| {
+            let far = [q.at - x.at[w], strip.across - x.at[1 - w]];
+            x.from_below && far.iter().all(|v| v.abs() <= wide / 2.0)
+        };
+        let most = self.presses.iter().filter(near).map(|x| x.force);
+        most.fold(0.0, f64::max) * practice().mistake.pile_mm / 2.0 / wide
+    }
 }
 
 impl Judge<'_> {
@@ -565,7 +584,7 @@ impl Judge<'_> {
         let mut out = self.netted(p, net, &times)?;
         for _ in 0..20 {
             let mut all = true;
-            for m in MISTAKES {
+            for m in p.mistakes() {
                 let faces: &[usize] = match m {
                     Mistake::Bottom => &[BOTTOM],
                     Mistake::Top | Mistake::Trodden => &[TOP],
@@ -594,7 +613,7 @@ impl Judge<'_> {
     /// its loads it still carries, by the strengths concrete and steel really have.
     pub fn mistakes(&self, p: &Plate, n: &Netted) -> Vec<BTreeMap<Mistake, f64>> {
         let mut out = vec![BTreeMap::new(); p.slabs.len()];
-        for m in MISTAKES {
+        for m in p.mistakes() {
             let after = self.after(p, n, m);
             for at in strips(p) {
                 let least: &mut f64 = out[at.0].entry(m).or_insert(f64::INFINITY);
@@ -772,8 +791,18 @@ impl Judge<'_> {
                     let mine = |m: &&More| m.top == (face == TOP) && m.along_x == (w == 0);
                     n.more.iter().filter(mine).any(|m| m.covers(q))
                 };
-                let here = |q: &Place| [BOTTOM, TOP].map(|f| made[f][usize::from(has(q, f))]);
-                let one = |strip: &Strip| strip.places.iter().map(here).collect();
+                let one = |strip: &Strip| -> Vec<[f64; 2]> {
+                    let here = |q: &Place| {
+                        let turns = if m == Mistake::Pile {
+                            p.turned(w, strip, q)
+                        } else {
+                            0.0
+                        };
+                        let able = |f: usize| made[f][usize::from(has(q, f))];
+                        [BOTTOM, TOP].map(|f| (able(f) - turns).max(0.0))
+                    };
+                    strip.places.iter().map(here).collect()
+                };
                 s.ways[w].strips.iter().map(one).collect()
             })
         };

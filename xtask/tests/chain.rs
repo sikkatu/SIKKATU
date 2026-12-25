@@ -59,7 +59,7 @@ fn houses_go_the_whole_way() {
     assert_eq!(seconds.len(), 8, "{seconds:?}");
     assert_eq!(seconds[2], "-");
     let bars = cells(&page, "Bars", "house-a");
-    let (used, forgives) = (bars[7].parse::<f64>(), bars[8].parse::<f64>());
+    let (used, forgives) = (bars[10].parse::<f64>(), bars[11].parse::<f64>());
     assert!(used.unwrap() <= 1.0 && forgives.unwrap() >= 1.0, "{bars:?}");
     let peaks = cells(&page, "Peak of memory, MiB", "p02");
     assert!(

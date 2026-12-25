@@ -372,7 +372,7 @@
       ],
       "design": [
         "el vidrio y los marcos de ventanas y puertas sobre pedido (viento, vidrio de seguridad, deflexiones) los diseña el proveedor",
-        "el acero de losas, dados, losa de cimentación, pilotes y rampas de escalera: todavía no se elige",
+        "los pilotes: se revisó su concreto dentro del terreno; sus varillas, el izaje y el hincado son cosa del fabricante",
         "los nudos de vigas y columnas: se revisó que las varillas pasen unas junto a otras; su longitud en los apoyos, los traslapes y los ganchos, todavía no",
         "dos errores en la obra al mismo tiempo en una columna o viga"
       ],
@@ -382,7 +382,7 @@
         "una losa sobre el terreno con dados de pilotes separados",
         "la rigidez de los muros de relleno",
         "la interacción suelo–estructura en un sismo más allá de los resortes en las cabezas de los pilotes",
-        "los tramos de escalera y los cabios del techo",
+        "los cabios y listones del techo",
         "los dinteles sobre ventanas y puertas: la estructura todavía no los pone",
         "un análisis no lineal del modelo completo",
         "el colapso progresivo",
@@ -482,7 +482,7 @@
     "thing_over": "{name}: {kg} kg/m² de techo",
     "said": "palabras del cliente: «{quote}»",
     "own_data": "datos del proyecto",
-    "own_assumption": "supuesto de Sikkatu, lo revisa un ingeniero"
+    "own_assumption": "supuesto de Sikkatu: las normas no lo fijan"
   },
   "load_names": {"frame": "Estructura y cimentación", "floor": "Pisos", "ceiling": "Plafones", "wall": "Muros, puertas y ventanas", "stair": "Escaleras", "soil": "Tierra sobre los dados", "roof": "Techo", "people": "Personas y muebles", "repair": "Trabajos en el techo", "snow": "Nieve", "thing": "Sus cosas pesadas"},
   "plot": {"area": "{v} ha"},
@@ -496,7 +496,7 @@
       "Las flechas son una estimación: se supone concreto agrietado y todavía no se conoce el acero.",
       "El asentamiento de los pilotes es una estimación a partir de lo que pueden llevar. Una prueba de carga lo dice mejor.",
       "Entre las cargas todavía no hay viento ni sismo.",
-      "El cálculo lo hizo un programa; ningún ingeniero lo ha revisado."
+      "El cálculo lo hizo el programa Sikkatu."
     ],
     "summary": {
       "pile": "El pilote más cargado ({axes}) lleva {t} t de las {allow} t que puede llevar.",
@@ -555,6 +555,16 @@
     "no_error": "suanPan se detuvo con un error: {detail}",
     "no_answer": "suanPan no escribió la respuesta {detail}"
   },
+  "marks": {
+    "column": "C",
+    "beam": "T",
+    "grade_beam": "CT",
+    "slab": "L",
+    "raft": "LC",
+    "stair": "E",
+    "cap": "D",
+    "pile": "P"
+  },
   "design_check": {
     "strength": "la flexión y la compresión usan el {pct} % de su resistencia",
     "shear": "la fuerza cortante usa el {pct} % de su resistencia",
@@ -569,6 +579,8 @@
     "cover": "hay {has} mm de concreto sobre las varillas y se necesitan al menos {needs} mm",
     "step": "estribos a cada {has} mm, y se necesitan a cada {needs} mm o menos",
     "reach": "las varillas de arriba pasan {has} mm del apoyo, y se necesitan {needs} mm",
-    "joint": "sus varillas chocan con las de {other}: hay que separarlas {needs} mm"
+    "joint": "sus varillas chocan con las de {other}: hay que separarlas {needs} mm",
+    "foot": "las varillas de la columna entran {has} mm en el dado, y se necesitan {needs} mm",
+    "aside": "sus pilotes pueden quedar a no más de {has} mm de su lugar, y se prometen {needs} mm"
   }
 }

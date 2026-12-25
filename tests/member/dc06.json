@@ -1,0 +1,98 @@
+{
+  "element": "pile_cap",
+  "concrete": {
+    "rb_mpa": 14.5,
+    "rbt_mpa": 1.05,
+    "eb_mpa": 30000
+  },
+  "steel": {
+    "rs_mpa": 435,
+    "rsc_mpa": 400,
+    "es_mpa": 200000
+  },
+  "caps": [
+    {
+      "what": "two piles",
+      "size_mm": [
+        1500,
+        600,
+        600
+      ],
+      "column_mm": 400,
+      "inside_mm": 50,
+      "bar_mm": 12,
+      "pile_mm": 300,
+      "piles": [
+        {
+          "at_mm": [
+            -450,
+            0
+          ],
+          "kn": 450
+        },
+        {
+          "at_mm": [
+            450,
+            0
+          ],
+          "kn": 450
+        }
+      ],
+      "expected": {
+        "knm": 157.5,
+        "as_mm2": 739.5,
+        "shear_used": 0.5906,
+        "column_used": 0.791
+      }
+    },
+    {
+      "what": "four piles",
+      "size_mm": [
+        1500,
+        1500,
+        600
+      ],
+      "column_mm": 400,
+      "inside_mm": 50,
+      "bar_mm": 12,
+      "pile_mm": 300,
+      "piles": [
+        {
+          "at_mm": [
+            -450,
+            -450
+          ],
+          "kn": 450
+        },
+        {
+          "at_mm": [
+            450,
+            -450
+          ],
+          "kn": 450
+        },
+        {
+          "at_mm": [
+            -450,
+            450
+          ],
+          "kn": 450
+        },
+        {
+          "at_mm": [
+            450,
+            450
+          ],
+          "kn": 450
+        }
+      ],
+      "expected": {
+        "knm": 157.5,
+        "as_mm2": 757.6,
+        "shear_used": 0.4725,
+        "column_used": 0.9492,
+        "pile_used": 0.7119
+      }
+    }
+  ]
+}

@@ -1,10 +1,10 @@
 {
   "format": "sikkatu-design",
   "version": 1,
-  "chooser": 2,
-  "analysis": "solve-ec6408f8a859",
-  "scheme_hash": "70b677ab4034a3daacbbdc50f2cd933cb51d1da74dc15a4910cc11fee0edaf0c",
-  "rules_hash": "bc9ed0b52a30ae904cf49c20098ce03b56b8d406272d415d85b777c1594e6603",
+  "chooser": 3,
+  "analysis": "solve-a48401949d85",
+  "scheme_hash": "d7e6302c672b9d5c15f62397fd27bf4023d31a979b278a31493d04895b4dc382",
+  "rules_hash": "ec93d08af1857fcecf3c65e363b45fef6de0c5a8d91e495b7343020a06db9adc",
   "steel": {
     "grade": "SD40",
     "class": "A400",
@@ -26,6 +26,7 @@
     "columns_kg": 866,
     "beams_kg": 1127,
     "slabs_kg": 4144,
+    "caps_kg": 0,
     "hours": 131,
     "by_diameter": [
       {
@@ -122,6 +123,7 @@
   "columns": [
     {
       "id": "col-1",
+      "mark": 1,
       "bars": {
         "n": 4,
         "d_mm": 12
@@ -149,6 +151,7 @@
     },
     {
       "id": "col-2",
+      "mark": 2,
       "bars": {
         "n": 4,
         "d_mm": 16
@@ -176,6 +179,7 @@
     },
     {
       "id": "col-3",
+      "mark": 2,
       "bars": {
         "n": 4,
         "d_mm": 16
@@ -203,6 +207,7 @@
     },
     {
       "id": "col-4",
+      "mark": 1,
       "bars": {
         "n": 4,
         "d_mm": 12
@@ -230,6 +235,7 @@
     },
     {
       "id": "col-5",
+      "mark": 3,
       "bars": {
         "n": 4,
         "d_mm": 12
@@ -257,6 +263,7 @@
     },
     {
       "id": "col-6",
+      "mark": 3,
       "bars": {
         "n": 4,
         "d_mm": 12
@@ -284,6 +291,7 @@
     },
     {
       "id": "col-7",
+      "mark": 3,
       "bars": {
         "n": 4,
         "d_mm": 12
@@ -311,6 +319,7 @@
     },
     {
       "id": "col-8",
+      "mark": 3,
       "bars": {
         "n": 4,
         "d_mm": 12
@@ -338,6 +347,7 @@
     },
     {
       "id": "col-9",
+      "mark": 1,
       "bars": {
         "n": 4,
         "d_mm": 12
@@ -365,6 +375,7 @@
     },
     {
       "id": "col-10",
+      "mark": 1,
       "bars": {
         "n": 4,
         "d_mm": 12
@@ -392,6 +403,7 @@
     },
     {
       "id": "col-11",
+      "mark": 2,
       "bars": {
         "n": 4,
         "d_mm": 16
@@ -419,6 +431,7 @@
     },
     {
       "id": "col-12",
+      "mark": 4,
       "bars": {
         "n": 4,
         "d_mm": 20
@@ -446,6 +459,7 @@
     },
     {
       "id": "col-13",
+      "mark": 1,
       "bars": {
         "n": 4,
         "d_mm": 12
@@ -474,6 +488,7 @@
   ],
   "lines": [
     {
+      "mark": 1,
       "along_x": false,
       "length_mm": 11100,
       "top_d_mm": 12,
@@ -591,6 +606,7 @@
       "kg": 78.4
     },
     {
+      "mark": 2,
       "along_x": false,
       "length_mm": 11100,
       "top_d_mm": 12,
@@ -723,6 +739,7 @@
       "kg": 93
     },
     {
+      "mark": 3,
       "along_x": false,
       "length_mm": 11100,
       "top_d_mm": 12,
@@ -891,6 +908,7 @@
       "kg": 77.1
     },
     {
+      "mark": 4,
       "along_x": false,
       "length_mm": 7500,
       "top_d_mm": 12,
@@ -1004,6 +1022,7 @@
       "kg": 48
     },
     {
+      "mark": 5,
       "along_x": true,
       "length_mm": 11100,
       "top_d_mm": 12,
@@ -1164,6 +1183,7 @@
       "kg": 77.8
     },
     {
+      "mark": 6,
       "along_x": true,
       "length_mm": 11100,
       "top_d_mm": 12,
@@ -1324,6 +1344,7 @@
       "kg": 80.6
     },
     {
+      "mark": 7,
       "along_x": true,
       "length_mm": 7450,
       "top_d_mm": 12,
@@ -1437,6 +1458,7 @@
       "kg": 51.8
     },
     {
+      "mark": 8,
       "along_x": true,
       "length_mm": 7500,
       "top_d_mm": 12,
@@ -1550,6 +1572,7 @@
       "kg": 51.5
     },
     {
+      "mark": 9,
       "along_x": false,
       "length_mm": 11100,
       "top_d_mm": 12,
@@ -1663,6 +1686,7 @@
       "kg": 76.7
     },
     {
+      "mark": 9,
       "along_x": false,
       "length_mm": 11100,
       "top_d_mm": 12,
@@ -1776,6 +1800,7 @@
       "kg": 76.7
     },
     {
+      "mark": 10,
       "along_x": false,
       "length_mm": 11100,
       "top_d_mm": 12,
@@ -1930,6 +1955,7 @@
       "kg": 71
     },
     {
+      "mark": 11,
       "along_x": false,
       "length_mm": 7500,
       "top_d_mm": 12,
@@ -2037,6 +2063,7 @@
       "kg": 48
     },
     {
+      "mark": 12,
       "along_x": true,
       "length_mm": 11100,
       "top_d_mm": 12,
@@ -2197,6 +2224,7 @@
       "kg": 72.2
     },
     {
+      "mark": 12,
       "along_x": true,
       "length_mm": 11100,
       "top_d_mm": 12,
@@ -2351,6 +2379,7 @@
       "kg": 72.2
     },
     {
+      "mark": 13,
       "along_x": true,
       "length_mm": 3900,
       "top_d_mm": 12,
@@ -2417,6 +2446,7 @@
       "kg": 25.3
     },
     {
+      "mark": 14,
       "along_x": true,
       "length_mm": 7500,
       "top_d_mm": 12,
@@ -2530,6 +2560,7 @@
       "kg": 48.7
     },
     {
+      "mark": 15,
       "along_x": true,
       "length_mm": 11100,
       "top_d_mm": 12,
@@ -2693,6 +2724,7 @@
   "plates": [
     {
       "raft": false,
+      "mark": 1,
       "d_mm": 10,
       "step_mm": 200,
       "under_mm": 25,
@@ -3120,6 +3152,7 @@
     },
     {
       "raft": true,
+      "mark": 1,
       "d_mm": 12,
       "step_mm": 200,
       "under_mm": 40,
@@ -3189,7 +3222,8 @@
             "bottom": 1.5,
             "top": 1.57,
             "trodden": 2.88,
-            "concrete": 2.97
+            "concrete": 2.97,
+            "pile": 2.84
           }
         }
       ],
@@ -3199,6 +3233,7 @@
   "flights": [
     {
       "id": "str-1",
+      "mark": 1,
       "flights": 2,
       "d_mm": 10,
       "step_mm": 100,
@@ -3215,6 +3250,371 @@
         "concrete": 2.47
       },
       "kg": 141
+    }
+  ],
+  "piles": [
+    {
+      "id": "pil-1",
+      "mark": 1,
+      "used": 0.099,
+      "kn": 100.1,
+      "level_kn": 1.8,
+      "knm": 1.8,
+      "at_mm": 2149,
+      "combination": "cmb-8",
+      "wires_mpa": 8
+    },
+    {
+      "id": "pil-2",
+      "mark": 1,
+      "used": 0.108,
+      "kn": 113.4,
+      "level_kn": 1.6,
+      "knm": 1.5,
+      "at_mm": 2149,
+      "combination": "cmb-8",
+      "wires_mpa": 8
+    },
+    {
+      "id": "pil-3",
+      "mark": 1,
+      "used": 0.133,
+      "kn": 140.3,
+      "level_kn": 1.2,
+      "knm": 1.7,
+      "at_mm": 2149,
+      "combination": "cmb-8",
+      "wires_mpa": 8
+    },
+    {
+      "id": "pil-4",
+      "mark": 1,
+      "used": 0.138,
+      "kn": 145.6,
+      "level_kn": 1.1,
+      "knm": 1.7,
+      "at_mm": 2149,
+      "combination": "cmb-8",
+      "wires_mpa": 8
+    },
+    {
+      "id": "pil-5",
+      "mark": 1,
+      "used": 0.14,
+      "kn": 148.2,
+      "level_kn": 1.1,
+      "knm": 1.8,
+      "at_mm": 2149,
+      "combination": "cmb-8",
+      "wires_mpa": 8
+    },
+    {
+      "id": "pil-6",
+      "mark": 1,
+      "used": 0.137,
+      "kn": 144.7,
+      "level_kn": 1.2,
+      "knm": 1.7,
+      "at_mm": 2149,
+      "combination": "cmb-8",
+      "wires_mpa": 8
+    },
+    {
+      "id": "pil-7",
+      "mark": 1,
+      "used": 0.106,
+      "kn": 107.7,
+      "level_kn": 1.9,
+      "knm": 1.9,
+      "at_mm": 2149,
+      "combination": "cmb-8",
+      "wires_mpa": 8
+    },
+    {
+      "id": "pil-8",
+      "mark": 1,
+      "used": 0.117,
+      "kn": 123,
+      "level_kn": 1.7,
+      "knm": 1.6,
+      "at_mm": 2149,
+      "combination": "cmb-8",
+      "wires_mpa": 8
+    },
+    {
+      "id": "pil-9",
+      "mark": 1,
+      "used": 0.117,
+      "kn": 122.8,
+      "level_kn": 1.2,
+      "knm": 1.5,
+      "at_mm": 2149,
+      "combination": "cmb-8",
+      "wires_mpa": 8
+    },
+    {
+      "id": "pil-10",
+      "mark": 1,
+      "used": 0.115,
+      "kn": 120.2,
+      "level_kn": 1.3,
+      "knm": 1.6,
+      "at_mm": 2149,
+      "combination": "cmb-8",
+      "wires_mpa": 8
+    },
+    {
+      "id": "pil-11",
+      "mark": 1,
+      "used": 0.126,
+      "kn": 133.2,
+      "level_kn": 1,
+      "knm": 1.6,
+      "at_mm": 2149,
+      "combination": "cmb-8",
+      "wires_mpa": 8
+    },
+    {
+      "id": "pil-12",
+      "mark": 1,
+      "used": 0.147,
+      "kn": 154.8,
+      "level_kn": 0.4,
+      "knm": 1.8,
+      "at_mm": 2149,
+      "combination": "cmb-8",
+      "wires_mpa": 8
+    },
+    {
+      "id": "pil-13",
+      "mark": 1,
+      "used": 0.146,
+      "kn": 154.1,
+      "level_kn": 0.4,
+      "knm": 1.8,
+      "at_mm": 2149,
+      "combination": "cmb-8",
+      "wires_mpa": 8
+    },
+    {
+      "id": "pil-14",
+      "mark": 1,
+      "used": 0.15,
+      "kn": 158.2,
+      "level_kn": 0.2,
+      "knm": 1.9,
+      "at_mm": 2149,
+      "combination": "cmb-8",
+      "wires_mpa": 8
+    },
+    {
+      "id": "pil-15",
+      "mark": 1,
+      "used": 0.149,
+      "kn": 156.8,
+      "level_kn": 0.2,
+      "knm": 1.9,
+      "at_mm": 2149,
+      "combination": "cmb-8",
+      "wires_mpa": 8
+    },
+    {
+      "id": "pil-16",
+      "mark": 1,
+      "used": 0.149,
+      "kn": 156.8,
+      "level_kn": 0.6,
+      "knm": 1.9,
+      "at_mm": 2149,
+      "combination": "cmb-8",
+      "wires_mpa": 8
+    },
+    {
+      "id": "pil-17",
+      "mark": 1,
+      "used": 0.143,
+      "kn": 151.3,
+      "level_kn": 0.6,
+      "knm": 1.8,
+      "at_mm": 2149,
+      "combination": "cmb-8",
+      "wires_mpa": 8
+    },
+    {
+      "id": "pil-18",
+      "mark": 1,
+      "used": 0.144,
+      "kn": 151.5,
+      "level_kn": 0.6,
+      "knm": 1.8,
+      "at_mm": 2149,
+      "combination": "cmb-8",
+      "wires_mpa": 8
+    },
+    {
+      "id": "pil-19",
+      "mark": 1,
+      "used": 0.131,
+      "kn": 138.3,
+      "level_kn": 1,
+      "knm": 1.6,
+      "at_mm": 2149,
+      "combination": "cmb-8",
+      "wires_mpa": 8
+    },
+    {
+      "id": "pil-20",
+      "mark": 1,
+      "used": 0.126,
+      "kn": 133.1,
+      "level_kn": 1,
+      "knm": 1.6,
+      "at_mm": 2149,
+      "combination": "cmb-8",
+      "wires_mpa": 8
+    },
+    {
+      "id": "pil-21",
+      "mark": 2,
+      "used": 0.102,
+      "kn": 107.2,
+      "level_kn": 0.6,
+      "knm": 1.3,
+      "at_mm": 2098,
+      "combination": "cmb-8",
+      "wires_mpa": 8
+    },
+    {
+      "id": "pil-22",
+      "mark": 2,
+      "used": 0.098,
+      "kn": 103.3,
+      "level_kn": 0.5,
+      "knm": 1.2,
+      "at_mm": 2098,
+      "combination": "cmb-8",
+      "wires_mpa": 8
+    },
+    {
+      "id": "pil-23",
+      "mark": 2,
+      "used": 0.099,
+      "kn": 104.7,
+      "level_kn": 0.7,
+      "knm": 1.2,
+      "at_mm": 2098,
+      "combination": "cmb-8",
+      "wires_mpa": 8
+    },
+    {
+      "id": "pil-24",
+      "mark": 1,
+      "used": 0.119,
+      "kn": 126,
+      "level_kn": 0.8,
+      "knm": 1.5,
+      "at_mm": 2149,
+      "combination": "cmb-8",
+      "wires_mpa": 8
+    },
+    {
+      "id": "pil-25",
+      "mark": 2,
+      "used": 0.087,
+      "kn": 92.1,
+      "level_kn": 0.8,
+      "knm": 1.1,
+      "at_mm": 2098,
+      "combination": "cmb-8",
+      "wires_mpa": 8
+    },
+    {
+      "id": "pil-26",
+      "mark": 2,
+      "used": 0.084,
+      "kn": 88.1,
+      "level_kn": 0.8,
+      "knm": 1,
+      "at_mm": 2098,
+      "combination": "cmb-8",
+      "wires_mpa": 8
+    },
+    {
+      "id": "pil-27",
+      "mark": 2,
+      "used": 0.09,
+      "kn": 92.9,
+      "level_kn": 1.1,
+      "knm": 1.4,
+      "at_mm": 2098,
+      "combination": "cmb-8",
+      "wires_mpa": 8
+    },
+    {
+      "id": "pil-28",
+      "mark": 2,
+      "used": 0.091,
+      "kn": 93.8,
+      "level_kn": 1.2,
+      "knm": 1.4,
+      "at_mm": 2098,
+      "combination": "cmb-8",
+      "wires_mpa": 8
+    },
+    {
+      "id": "pil-29",
+      "mark": 2,
+      "used": 0.097,
+      "kn": 101.6,
+      "level_kn": 1,
+      "knm": 1.2,
+      "at_mm": 2098,
+      "combination": "cmb-8",
+      "wires_mpa": 8
+    },
+    {
+      "id": "pil-30",
+      "mark": 2,
+      "used": 0.098,
+      "kn": 102.7,
+      "level_kn": 1,
+      "knm": 1.2,
+      "at_mm": 2098,
+      "combination": "cmb-8",
+      "wires_mpa": 8
+    },
+    {
+      "id": "pil-31",
+      "mark": 2,
+      "used": 0.091,
+      "kn": 95.5,
+      "level_kn": 1.1,
+      "knm": 1.1,
+      "at_mm": 2098,
+      "combination": "cmb-8",
+      "wires_mpa": 8
+    },
+    {
+      "id": "pil-32",
+      "mark": 2,
+      "used": 0.085,
+      "kn": 89.1,
+      "level_kn": 1.2,
+      "knm": 1.1,
+      "at_mm": 2098,
+      "combination": "cmb-8",
+      "wires_mpa": 8
+    },
+    {
+      "id": "pil-33",
+      "mark": 1,
+      "used": 0.121,
+      "kn": 126.7,
+      "level_kn": 1.3,
+      "knm": 1.6,
+      "at_mm": 2149,
+      "combination": "cmb-8",
+      "wires_mpa": 8
     }
   ]
 }

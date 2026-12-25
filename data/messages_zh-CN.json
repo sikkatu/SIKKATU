@@ -286,7 +286,7 @@
     },
     "hand-count-differs": {
       "message": "计算结果与按面积的简单估算相差很大：{detail}。",
-      "hint": "当框架的某一部分比相邻部分刚得多时会这样。施工前请工程师查看这个位置。"
+      "hint": "当框架的某一部分比相邻部分刚得多时会这样。请把柱子布置得更均匀，然后重新计算。"
     },
     "load-path-broken": {
       "message": "构件 {ids} 没有一直传到桩的支承链。",
@@ -370,7 +370,7 @@
     },
     "detailing-violation": {
       "message": "{ids} 的构造不符合规定：{detail}。",
-      "hint": "重新运行 design.run；如果问题仍在，请把该处交给工程师查看。"
+      "hint": "重新运行 design.run；如果问题仍在，说明程序在这里出错了：不要按这些钢筋施工。"
     },
     "slenderness-over": {
       "message": "柱 {ids} 的长细比超过限值：{detail}。",
@@ -751,7 +751,7 @@
     "struct-piles-meet": "柱 {ids} 下的桩之间的距离会小于规范的要求：请把这些柱拉开（它们的位置由旁边的墙决定），或把截面更小的桩放入 inputs/local/<国家代码>-piles.json",
     "struct-local-file": "本地材料、钢筋或桩的文件无法读取：{file}（error.data.detail）",
     "struct-country-language": "没有说明建房所在的国家：根据项目语言采用了 {code} 的混凝土、钢筋和桩。如果房屋建在别的国家，请说明（country）。",
-    "struct-shallow-advised": "勘察报告建议采用不用桩的基础（第 {page} 页）。程序目前只能设计桩基础：请咨询工程师，这里采用浅基础是否更简单。",
+    "struct-shallow-advised": "勘察报告建议采用不用桩的基础（第 {page} 页）。程序目前只能设计桩基础：桩能承住房屋，但这里采用浅基础可能更便宜。",
     "struct-common-piles": "程序不知道这个国家出售哪些桩：采用了常见尺寸的方桩。请说明建房所在的国家（country），或把当地厂家的目录放入 inputs/local/<国家代码>-piles.json。",
     "struct-walls-unsaid": "还没有人说明墙体用什么材料：暂按空心砌块计算，含抹灰 1200 千克/立方米。房屋重量和下面的桩都取决于它。请询问用户，并把答案通过 walls 传给 struct.derive：aac 为加气混凝土，最轻；hollow_block 为空心砌块；brick 为实心砖，最重。",
     "struct-snow-unsaid": "还没有人说明建房地点的积雪情况：框架按无雪计算。请询问用户，并用 site.set 的 snow 写入答案：region 为雪压分区编号，或 kpa 为地面雪重，不下雪填 0；然后再次调用 struct.derive。没有这项数据，loads.build 不会生成荷载。",
@@ -922,9 +922,9 @@
     "loads.extra": "只有客户才知道的重物：水箱、按摩浴缸、室内泳池、鱼缸、立式钢琴、三角钢琴、台球桌、保险柜、砖砌炉灶、太阳能板、种植屋面。add 说明是什么（kind）、在哪里（room：spc-N，或平屋顶 on_roof）、有多重：水的升数 litres 或 kg；没有说的按这类物品的常见值取（assumed：要告诉客户）。remove 是已经不在的重物编号；none: true 表示问过客户，没有这类东西。一提到这样的东西就记下来，画平面之前也可以；如果已经有框架，之后需要调用 struct.derive 和 loads.build。花园里的泳池不给房子加荷载。",
     "loads.build": "根据平面、材料和规范汇总框架上的荷载：框架自重，楼面、墙体和楼梯，屋面，人和家具，屋面检修或积雪。积雪可能有几种分布：带 instead_of 的工况代替它所指的工况，二者不会同时出现，不要相加。返回每个荷载工况的总重（吨）、房屋重量（house_t）、换用其他墙体时的重量（house_t_if）、受力最大的柱和最接近允许值的桩（heaviest：pile_t 与 pile_allow_t），每根柱按轴线传到基础的重量（columns，吨，未乘分项系数），以及组合数量。walls.note、snow.note 和 things.note（重物，loads.extra）说明用户还没有告诉的内容：请询问。在 struct.derive 之后调用，每次修改平面或框架后再调用一次；数字用指针给出（{{ref:/loads/house_t}}、{{ref:lc-1/total_t}}、{{ref:/loads/heaviest/column_t}}、{{ref:/loads/at_foot/col-1}}）。",
     "solve.run": "按已汇总的荷载计算房屋：每根梁、柱和每块板的内力，每根桩承受的荷载，沉降和挠度；人和家具按最不利位置布置。模型不变，结果在 runs/solve-<哈希>/ 中。返回 summary：最接近极限的桩（pile：allow_t 中的 t，used_pct）、桩的沉降（settles）、受力最大的柱（column）、相对跨度挠度最大的板和梁（slab、beam：limit_mm 中的 mm）；second 为第二个程序对同一房屋的计算，本机有该程序时才有（result：agrees 一致，differs 不一致，failed 没有算出）；issues 为不合要求之处。在 loads.build 之后调用，每次修改后重新调用；数字用指针给出（{{ref:results/summary/pile/t}}）。",
-    "design.run": "按计算得到的内力，为整栋房屋一次选定柱、梁、板和楼梯的钢筋：能承受全部荷载，用钢少、规格少，并且施工中任何一处差错都不会使房屋的某一部分倒塌。模型不变，结果在 runs/design-<哈希>/ 中。返回 steel：钢筋牌号、直径（diameters_mm）和箍筋（ties）；summary：用钢量（kg、columns_kg、beams_kg，slabs_kg 为楼板、楼梯和地坪）、一个人绑扎所需的小时数（hours）、柱的种类（columns：几根柱，每根 n 根直径 d_mm 的钢筋）、板的钢筋网（nets：板底和板面双向直径 d_mm、间距 step_mm；more 为每两根之间再加一根的位置有几处；raft 为筏板的钢筋网）、强度用得最多的构件（most_used：used 为比例）、最危险的差错（forgives：mistake，以及出错后该构件还能承受全部荷载的多少倍 carries；bar、bottom、top 为柱、梁底、梁顶漏放一根钢筋，板中则为隔一根漏一根；trodden 为上部钢筋被踩低；ties 为箍筋少一半；concrete 为混凝土强度低 30 %），以及 watch：不容许出这种差错的构件；issues 为另一套独立校核发现的问题。承台和桩暂时没有配筋。在 solve.run 之后调用，每次修改后重新调用；数字用指针给出（{{ref:design/summary/kg}}、{{ref:design/col-1/bars/d_mm}}）。",
+    "design.run": "按计算得到的内力，为整栋房屋一次选定柱、梁、板、楼梯和承台的钢筋：能承受全部荷载，用钢少、规格少，并且施工中任何一处差错都不会使房屋的某一部分倒塌。模型不变，结果在 runs/design-<哈希>/ 中。返回 steel：钢筋牌号、直径（diameters_mm）和箍筋（ties）；summary：用钢量（kg、columns_kg、beams_kg，slabs_kg 为楼板、楼梯和地坪，caps_kg 为承台）、一个人绑扎所需的小时数（hours）、柱的种类（columns：几根柱，每根 n 根直径 d_mm 的钢筋）、板的钢筋网（nets：板底和板面双向直径 d_mm、间距 step_mm；more 为每两根之间再加一根的位置有几处；raft 为筏板的钢筋网）、承台（caps：几个，每个有几根桩，沿长边和短边各 n 根钢筋，外面 rings 道箍筋）、任何一根桩允许偏离原位而无需更改的距离（piles_off_mm）、强度用得最多的构件（most_used：used 为比例）、最危险的差错（forgives：mistake，以及出错后该构件还能承受全部荷载的多少倍 carries；bar、bottom、top 为柱、梁底、梁顶漏放一根钢筋，板中则为隔一根漏一根；trodden 为上部钢筋被踩低；ties 为箍筋少一半；concrete 为混凝土强度低 30 %；pile 为桩偏离原位 100 mm），以及 watch：不容许出这种差错的构件；issues 为另一套独立校核发现的问题。桩自带厂家的钢筋：这里验算的是桩身混凝土在地基中的受力。在 solve.run 之后调用，每次修改后重新调用；数字用指针给出（{{ref:design/summary/kg}}、{{ref:design/col-1/bars/d_mm}}）。",
     "runs.list": "项目的运行记录，新的在前：平面方案（plan）、房屋计算（solve）和配筋（design）；fresh 表示该运行是否针对当前的房屋。",
-    "runs.get": "运行 run 的一部分：计算的 part 为 summary（默认）、piles、columns、beams、slabs 或 second（两次计算对照），平面方案为 candidates，配筋为 design（给出 ids 时为这些柱、梁、板和楼梯的钢筋）；ids 只保留所列构件；不给 run 时为最近一次计算。单个构件的数字用指针 {{ref:results/pil-3/kn}}。",
+    "runs.get": "运行 run 的一部分：计算的 part 为 summary（默认）、piles、columns、beams、slabs 或 second（两次计算对照），平面方案为 candidates，配筋为 design（给出 ids 时为这些柱、梁、板、楼梯和承台的钢筋，以及这些桩的混凝土受力）；ids 只保留所列构件；不给 run 时为最近一次计算。单个构件的数字用指针 {{ref:results/pil-3/kn}}。",
     "geology.read": "用语言模型读取 inputs/ 中的岩土勘察报告 PDF（file 或 blob）两次：页面顺序不同、请求措辞不同，扫描页作为图像（vision 类）。把录入草稿写入 inputs/geology.draft.json（sikkatu-geology/3 格式），并返回草稿和差异清单：读取结果不同之处、报告中的计算和文字错误、按规则取的值。项目模型不变；在用户答复后由 geology.import 采用草稿。",
     "geology.import": "把钻孔文件（sikkatu-geology/3 或 /2 格式：钻孔柱状图、试验室数据、地层和工程地质单元、静力触探、桩的表格和参数、地基承载力、报告建议）录入 geology 模块；钻孔位置为 x_mm 和 y_mm、从地块点起算的 UTM，或围绕 place 中的钻孔。错误（geology-*）不写入任何内容；已采用的草稿 inputs/geology.draft.json 会被删除（其字节作为日志行的 blob 保留）。",
     "verify.all": "全部检查或某一范围（scope）：哪些通过、哪些跳过及原因、检查发现的问题、未检查的内容；有错误时 exit 1。",
@@ -1139,7 +1139,7 @@
     "thickness": "第 {page} 页，{what}：印的厚度为 {a}，而底深减顶深为 {b}。",
     "arithmetic": "第 {page} 页，{what}：印的是 {a}，而报告的公式 {formula} 得出 {b}。",
     "boreholes-count": "第 {page} 页：报告正文中的钻孔 {a} 个，柱状图 {b} 份。",
-    "site-names": "第 {page_a} 页和第 {page} 页：封面或引言中的场地是“{a}”，工程师签认中是“{b}”；报告可能是由别处的报告改成的。",
+    "site-names": "第 {page_a} 页和第 {page} 页：封面或引言中的场地是“{a}”，签认页中是“{b}”；报告可能是由别处的报告改成的。",
     "borehole-unknown": "第 {page} 页：提到了钻孔 {a}，但报告中没有它的柱状图；像是从别处的报告抄来的。",
     "layer-unknown": "第 {page} 页，{what}：地层表中没有地层 {a}——未写入草稿。",
     "fs-missing": "第 {page} 页，{what}：没有印出承载力的安全系数——未采用该行。",

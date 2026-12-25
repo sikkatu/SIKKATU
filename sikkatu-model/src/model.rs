@@ -1982,7 +1982,7 @@ pub struct Thing {
     pub source: Source,
 }
 
-/// Settings of the design and manual choices of the engineer.
+/// Settings of the design and manual choices of the user.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct DesignSettings {

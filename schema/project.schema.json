@@ -761,7 +761,7 @@
       "type": "number"
     },
     "DesignSettings": {
-      "description": "Settings of the design and manual choices of the engineer.",
+      "description": "Settings of the design and manual choices of the user.",
       "type": "object",
       "properties": {
         "country": {

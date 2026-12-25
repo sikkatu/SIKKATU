@@ -22,6 +22,7 @@
 //! One pile of the catalogue serves the whole house: the one with the least concrete of
 //! piles and caps. A single pile stands only under a column that grade beams hold from
 //! both directions; a pair stands along the outside wall, or across the only grade beam.
+//! A cap goes round its piles and is wider than its column.
 
 use sikkatu_geom::ortho::{Mask, Raster, Rect};
 use sikkatu_geom::{Poly, Pt};
@@ -283,7 +284,7 @@ impl Ask<'_> {
         pile: &CatalogPile,
         head_z: i64,
         load: &dyn Fn(&Post) -> f64,
-        cap_kn: &[f64],
+        cap_kn: &dyn Fn(&Post) -> Vec<f64>,
         least: &dyn Fn(&Post) -> usize,
     ) -> Result<(Vec<Zone>, Vec<(usize, usize)>), NoFoundation> {
         let max = struct_rules().pile.count_max;
@@ -312,7 +313,7 @@ impl Ask<'_> {
                 .iter()
                 .map(|&i| Want {
                     kn: load(&self.posts[i]) * struct_rules().loads.margin,
-                    cap_kn: cap_kn.to_vec(),
+                    cap_kn: cap_kn(&self.posts[i]),
                     least: least(&self.posts[i]),
                 })
                 .collect();
@@ -419,19 +420,25 @@ impl Ask<'_> {
                 ((side as f64 * r.cap.overhang_sides).ceil() as i64).max(r.cap.overhang_min_mm);
             up(side + 2 * over, r.cap.step_mm) / 2
         };
-        let plate = |piles: &[(i64, i64)]| {
+        // Round every pile, and round the column: its bars pass inside those of the cap, and
+        // its formwork stands on it.
+        let plate = |post: &Post, at: (i64, i64), piles: &[(i64, i64)]| {
+            let own = up(post.side_mm + 2 * r.cap.ledge_mm, r.cap.step_mm) / 2;
             let xs = || piles.iter().map(|q| q.0);
             let ys = || piles.iter().map(|q| q.1);
             Rect::new(
-                xs().min().unwrap_or(0) - edge,
-                ys().min().unwrap_or(0) - edge,
-                xs().max().unwrap_or(0) + edge,
-                ys().max().unwrap_or(0) + edge,
+                (xs().min().unwrap_or(at.0) - edge).min(at.0 - own),
+                (ys().min().unwrap_or(at.1) - edge).min(at.1 - own),
+                (xs().max().unwrap_or(at.0) + edge).max(at.0 + own),
+                (ys().max().unwrap_or(at.1) + edge).max(at.1 + own),
             )
         };
-        let cap_kn: Vec<f64> = (1..=r.pile.count_max)
-            .map(|n| block(plate(&group(n, spacing)).area(), thickness_mm).service())
-            .collect();
+        let cap_kn = |p: &Post| -> Vec<f64> {
+            (1..=r.pile.count_max)
+                .map(|n| plate(p, (0, 0), &group(n, spacing)))
+                .map(|q| block(q.area(), thickness_mm).service())
+                .collect()
+        };
         let least = |p: &Post| {
             let [x, y] = self.spans_at(p.at);
             if x > 0 && y > 0 {
@@ -446,7 +453,7 @@ impl Ask<'_> {
         let mut rects = Vec::new();
         for (i, (p, &(zone, n))) in self.posts.iter().zip(&under).enumerate() {
             let at = self.placed(p.at, n, spacing);
-            rects.push(plate(&at));
+            rects.push(plate(p, p.at, &at));
             piles.extend(at.into_iter().map(|at| PileAt {
                 at,
                 post: Some(i),
@@ -491,7 +498,13 @@ impl Ask<'_> {
         let thickness_mm = r.raft.thickness_mm;
         let head_z = top_z - thickness_mm + r.pile.into_cap_mm;
         let spacing = up(self.apart(side).ceil() as i64, r.cap.step_mm);
-        let (zones, under) = self.numbers(pile, head_z, &|p| p.on_raft.service(), &[], &|_| 1)?;
+        let (zones, under) = self.numbers(
+            pile,
+            head_z,
+            &|p| p.on_raft.service(),
+            &|_| Vec::new(),
+            &|_| 1,
+        )?;
         let mut piles: Vec<PileAt> = Vec::new();
         for (i, (p, &(zone, n))) in self.posts.iter().zip(&under).enumerate() {
             piles.extend(self.placed(p.at, n, spacing).into_iter().map(|at| PileAt {

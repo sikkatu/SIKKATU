@@ -18,7 +18,9 @@
 //!   little, bars of two parts in each other's way in a `joint` ([`crate::joints`]).
 //!
 //! The nets of slabs, rafts and flights are looked at in [`crate::slabs`]; a raft may also give
-//! way to what presses on it (`util-over`, `punch`).
+//! way to what presses on it (`util-over`, `punch`). The caps of the piles and the piles are in
+//! [`crate::caps`], with two rules more: `foot`, the bars of a column go down into its cap too
+//! little; `aside`, piles may not stand so far from their places as the design says.
 //!
 //! Without a design the check is skipped ([`NO_DESIGN`]), without a frame as those of the
 //! frame are. Without the forces, as in
@@ -72,6 +74,10 @@ pub(crate) struct Texts {
     reach: String,
     /// `{needs}` mm are lacking for the bars of two parts to pass each other.
     pub joint: String,
+    /// The bars of a column go `{has}` mm down into the cap.
+    pub foot: String,
+    /// Piles may stand no more than `{has}` mm from their places, and `{needs}` mm is said.
+    pub aside: String,
 }
 
 pub(crate) fn texts() -> &'static Texts {
@@ -225,7 +231,7 @@ pub(crate) struct Act {
 /// What acts on a bar at its places between the faces of what holds it: under the combinations
 /// for strength, and without factors, what acts long and all of it.
 pub(crate) struct Places {
-    at: Vec<f64>,
+    pub at: Vec<f64>,
     pub strength: Vec<Vec<Act>>,
     long: Vec<Vec<Act>>,
     free: Vec<[f64; 2]>,
@@ -319,7 +325,7 @@ impl Judge<'_> {
         Some(m.norm_class.as_str())
     }
 
-    fn tie(&self) -> f64 {
+    pub fn tie(&self) -> f64 {
         self.design.steel.ties.d_mm as f64
     }
 
@@ -618,28 +624,28 @@ fn column(j: &Judge, c: &ColumnBars, forces: Option<&Places>) -> Vec<Issue> {
 
 /// A face of a beam: the two bars in its corners and those between them.
 #[derive(Clone, Copy)]
-struct Face {
-    corner: i64,
-    more: Option<MoreBars>,
+pub(crate) struct Face {
+    pub corner: i64,
+    pub more: Option<MoreBars>,
     /// The concrete over its stirrups.
-    over: f64,
+    pub over: f64,
     /// How much deeper its second row is.
-    row: f64,
+    pub row: f64,
 }
 
 /// The rows of a face from its edge: how far each lies and the bars of it.
-struct Rows {
+pub(crate) struct Rows {
     rows: Vec<(f64, Vec<(f64, f64)>)>,
-    steel: f64,
+    pub steel: f64,
     /// From the edge to the middle of the bars.
-    a: f64,
+    pub a: f64,
     /// The thickness of equal bars concrete holds as well as these.
     d: f64,
 }
 
 impl Face {
     /// `gap` is the least between two bars.
-    fn rows(&self, b: f64, beside: f64, tie: f64, gap: f64) -> Option<Rows> {
+    pub fn rows(&self, b: f64, beside: f64, tie: f64, gap: f64) -> Option<Rows> {
         let c = self.corner as f64;
         let side = beside + tie;
         let half = b / 2.0 - side - c / 2.0;
@@ -960,6 +966,7 @@ fn issues(ctx: &CheckCtx, d: &Design) -> Vec<Issue> {
     let (t, least) = (texts(), norms.details().least.stocky_pct);
     out.extend(bare.map(|id| broken(id, "least", &t.least, 0.0, least)));
     out.extend(crate::slabs::slabs(&judge, ctx.forces.zip(ends.as_ref())));
+    out.extend(crate::caps::caps(&judge, ctx.forces.zip(ends.as_ref())));
     let slabs = s.slabs.iter().map(|q| q.id.as_str());
     let rafts = s.footings.iter().filter(|f| f.kind == FootingKind::Raft);
     let bare = slabs.chain(rafts.map(|f| f.id.as_str()));
@@ -1011,7 +1018,7 @@ impl Check for DesignCheck {
             all = issues(ctx, d);
             let spans = d.lines.iter().map(|l| l.spans.len()).sum::<usize>();
             let slabs = d.plates.iter().map(|p| p.slabs.len()).sum::<usize>();
-            let all = d.columns.len() + spans + slabs + d.flights.len();
+            let all = d.columns.len() + spans + slabs + d.flights.len() + d.caps.len();
             stats.insert("reinforced".to_string(), all as f64);
         }
         CheckReport {

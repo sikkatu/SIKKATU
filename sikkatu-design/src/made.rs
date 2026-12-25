@@ -8,14 +8,18 @@ use serde_json::json;
 use sikkatu_model::canonical::content_hash;
 use sikkatu_model::design::*;
 use sikkatu_model::results::Forces;
-use sikkatu_model::{CmbId, MaterialKind, Project, Real, Sha256Hex, Xy};
-use sikkatu_norms::country::Country;
+use sikkatu_model::{CmbId, MaterialKind, PilId, Project, Real, Sha256Hex, Xy};
+use sikkatu_norms::country::{CatalogPile, Country};
 use sikkatu_norms::NormPackage;
 
 use crate::acts::Acts;
+use crate::aside::aside;
 use crate::beam::{Face, Judge, Line, Ready, Tied, Used};
+use crate::caps::{Basket, Cap, CapHeld};
 use crate::house::{Chosen, House, Refused};
+use crate::marks::marks;
 use crate::net::{largest, More, Netted, Plate};
+use crate::piles::{piles, PileHeld};
 use crate::plate::{BOTTOM, TOP};
 use crate::practice::{kg_m, practice, Shop, TEXT};
 use crate::slabs::{ground_metres, Slabs};
@@ -32,7 +36,8 @@ fn part(v: f64) -> Real {
 }
 
 /// The hash of the numbers bars are chosen by: those of the package, ours, and what the shops
-/// of the country sell. None for a project whose steel the package does not have.
+/// and the makers of piles of the country sell. None for a project whose steel the package does
+/// not have.
 pub fn rules_hash(
     p: &Project,
     norms: &dyn NormPackage,
@@ -59,6 +64,10 @@ pub fn rules_hash(
         "ties": ties,
         "stock": shop.stock,
         "hour": shop.hour_kg,
+        "wires": country.map(|c| {
+            let of = |q: &CatalogPile| (q.spec.side_mm, q.spec.prestress_mpa);
+            c.piles.iter().map(of).collect::<Vec<_>>()
+        }),
     }))
     .ok()
 }
@@ -121,6 +130,65 @@ fn more(judge: &Judge, line: &Line, f: Face, top: bool) -> Option<MoreBars> {
     })
 }
 
+/// The bars of a house whose piles need not stand quite where they were drawn.
+struct Built {
+    /// How much of the room its piles have the frame is reinforced for.
+    share: f64,
+    /// The forces it is reinforced for.
+    acts: Acts,
+    chosen: Chosen,
+    /// What its caps hold as they are drawn.
+    held: Vec<CapHeld>,
+}
+
+/// Chooses the bars of the house as it is drawn and as it may be built: its piles aside of their
+/// places. Where its beams are too low for that, half as far aside, or not at all.
+fn built(drawn: &House, caps: &[Cap], shop: &Shop) -> Result<Built, Refused> {
+    let choose = |share: f64, one_way: &[bool]| -> Result<Built, Refused> {
+        let acts = aside(drawn.p, drawn.acts, caps, drawn.norms, share, one_way);
+        let chosen = House::new(drawn.p, drawn.forces, &acts, drawn.norms, shop)?.choose()?;
+        let held = held_caps(drawn, caps, &chosen, share)?;
+        Ok(Built {
+            share,
+            acts,
+            chosen,
+            held,
+        })
+    };
+    let mut one_way = vec![false; caps.len()];
+    let shares: &[f64] = if caps.is_empty() {
+        &[0.0]
+    } else {
+        &[1.0, 0.5, 0.0]
+    };
+    let mut found = Err(Refused::NoFrame);
+    for share in shares {
+        found = choose(*share, &one_way);
+        if !matches!(found, Err(Refused::TooWeak(_))) {
+            break;
+        }
+    }
+    let mut best = found?;
+    // The piles of some caps may not all go to one side: the frame is asked for that too.
+    let cover = drawn.norms.details().cover.ground;
+    for _ in 0..caps.len() {
+        let room = |c: &Cap| best.share * c.room(cover);
+        let short = caps.iter().zip(&best.held).map(|(c, h)| h.off < room(c));
+        let more = short.zip(&one_way).map(|(short, was)| short || *was);
+        let more: Vec<bool> = more.collect();
+        if more == one_way {
+            break;
+        }
+        one_way = more;
+        match choose(best.share, &one_way) {
+            Ok(b) => best = b,
+            Err(Refused::TooWeak(_)) => break,
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(best)
+}
+
 /// The bars of a house for the forces of its analysis, the run `analysis`. `country` is where
 /// they are bought.
 pub fn reinforce(
@@ -139,8 +207,15 @@ pub fn reinforce(
         .find(|m| m.kind == MaterialKind::Rebar);
     let steel = steel.ok_or(Refused::NoSteel)?;
     let shop = Shop::of(country, norms, &steel.norm_class, &steel.grade).ok_or(Refused::NoSteel)?;
-    let house = House::new(p, forces, &acts, norms, &shop)?;
-    let chosen = house.choose()?;
+    let drawn = House::new(p, forces, &acts, norms, &shop)?;
+    let caps = drawn.caps()?;
+    let Built {
+        acts: strayed,
+        chosen,
+        held,
+        ..
+    } = built(&drawn, &caps, &shop)?;
+    let house = House::new(p, forces, &strayed, norms, &shop)?;
     let rules = rules_hash(p, norms, country).ok_or(Refused::NoSteel)?;
     let ids = &acts.ends.ids;
     let mut whole = Bill::default();
@@ -152,6 +227,9 @@ pub fn reinforce(
     let plates = of_plates(&house, &slabs, &chosen, ids, &mut whole);
     let flights = of_flights(&slabs, &chosen, &mut whole);
     let ground = of_ground(&slabs, &chosen, &mut whole);
+    let slabs_kg = whole.kg() - frame_kg;
+    let caps = of_caps(&drawn, &caps, (&chosen, &held), &mut whole);
+    let piles = of_piles(p, forces, &acts, (&house, country));
     let kg = whole.kg();
     let mut by_diameter: Vec<SteelSum> = whole
         .0
@@ -164,7 +242,7 @@ pub fn reinforce(
         })
         .collect();
     by_diameter.sort_by_key(|s| (s.ties, s.d_mm));
-    let mistakes = mistakes(&columns, &lines, &plates, &flights);
+    let mistakes = mistakes(&columns, &lines, &plates, (&flights, &caps));
     let hours = whole
         .0
         .iter()
@@ -173,7 +251,8 @@ pub fn reinforce(
         kg: round(kg, 0),
         columns_kg: round(columns_kg, 0),
         beams_kg: round(frame_kg - columns_kg, 0),
-        slabs_kg: round(kg - frame_kg, 0),
+        slabs_kg: round(slabs_kg, 0),
+        caps_kg: round(kg - frame_kg - slabs_kg, 0),
         hours: round(hours.sum(), 0),
         by_diameter,
         columns: kinds_of(columns.iter().map(|c| (c.bars.d_mm, c.bars.n)))
@@ -206,7 +285,9 @@ pub fn reinforce(
                     .sum(),
             })
             .collect(),
-        most_used: most_used(&columns, &lines, &plates, &flights),
+        caps: cap_kinds(p, &caps),
+        piles_off_mm: caps.iter().map(|c| c.off_mm).min(),
+        most_used: most_used(&columns, &lines, &plates, (&flights, &caps, &piles)),
         forgives: mistakes.first().cloned(),
         watch: mistakes
             .into_iter()
@@ -238,6 +319,8 @@ pub fn reinforce(
         plates,
         flights,
         ground,
+        caps,
+        piles,
     })
 }
 
@@ -261,11 +344,17 @@ fn left(of: Vec<(Mistake, f64)>) -> Left {
 fn of_columns(house: &House, c: &Chosen, ids: &[CmbId], bill: &mut Bill) -> Vec<ColumnBars> {
     let judge = house.columns(&c.tie);
     let mut out = Vec::new();
-    for ((id, post), h) in house
+    let marks = marks(house.posts().zip(&c.columns).map(|(p, h)| {
+        let high = p.run.free.iter().map(|f| [f[0] as i64, f[1] as i64]);
+        let high: Vec<[i64; 2]> = high.collect();
+        (p.sides, p.length, high, p.concrete, h.cage, h.step, h.dense)
+    }));
+    for (((id, post), h), mark) in house
         .column_ids()
         .into_iter()
         .zip(house.posts())
         .zip(&c.columns)
+        .zip(marks)
     {
         let [long, bent] = judge.metres(post, h);
         let mut own = Bill::default();
@@ -274,6 +363,7 @@ fn of_columns(house: &House, c: &Chosen, ids: &[CmbId], bill: &mut Bill) -> Vec<
         let f = &h.strength.forces;
         out.push(ColumnBars {
             id: id.clone(),
+            mark,
             bars: Bars {
                 n: h.cage.count(),
                 d_mm: h.cage.d,
@@ -353,6 +443,7 @@ fn of_lines(house: &House, c: &Chosen, ids: &[CmbId], whole: &mut Bill) -> Vec<L
         }
         let own = bill(&judge, line, &ready, t, c.tie.d as i64, more_ties);
         out.push(LineBars {
+            mark: 0,
             along_x: house.along_x(names[0]),
             length_mm: round(line.length(), 0),
             top_d_mm: t.top,
@@ -375,7 +466,35 @@ fn of_lines(house: &House, c: &Chosen, ids: &[CmbId], whole: &mut Bill) -> Vec<L
         });
         whole.join(&own);
     }
+    mark_lines(&mut out, &house.lines(c), house.line_ids());
     out
+}
+
+/// The marks of the lines: the grade beams have numbers of their own.
+fn mark_lines(out: &mut [LineBars], lines: &[Line], ids: Vec<Vec<&str>>) {
+    let grade: Vec<bool> = ids.iter().map(|l| l[0].starts_with("ftg")).collect();
+    for own in [false, true] {
+        let mine: Vec<usize> = (0..out.len()).filter(|i| grade[*i] == own).collect();
+        let built = |i: &usize| {
+            let (b, l) = (&out[*i], &lines[*i]);
+            let spans = b.spans.iter().zip(&l.spans).map(|(s, q)| {
+                let ties = (s.ties.n, s.ties.near_mm, s.ties.between_mm, s.ties.zone_mm);
+                let hung: Vec<_> = s.hung.iter().map(|h| (h.at_mm, h.n)).collect();
+                (q.b, q.h, q.length, q.concrete, s.more, ties, hung)
+            });
+            let supports = l.supports.iter().map(|s| s.width);
+            (
+                spans.collect::<Vec<_>>(),
+                supports.collect::<Vec<_>>(),
+                b.supports.clone(),
+                [b.top_d_mm, b.bottom_d_mm],
+                [b.over_mm, b.under_mm, b.beside_mm, b.row_mm],
+            )
+        };
+        for (i, mark) in mine.iter().zip(marks(mine.iter().map(built))) {
+            out[*i].mark = mark;
+        }
+    }
 }
 
 fn at(q: [f64; 2]) -> Xy {
@@ -478,6 +597,7 @@ fn of_plates(
         });
         let out = PlateBars {
             raft: q.raft,
+            mark: 0,
             d_mm: d,
             step_mm: step,
             under_mm: round(body.under, 0),
@@ -491,38 +611,52 @@ fn of_plates(
         whole.join(&own);
         out
     };
-    slabs.plates.iter().zip(&c.nets.plates).map(of).collect()
+    let mut out: Vec<PlateBars> = slabs.plates.iter().zip(&c.nets.plates).map(of).collect();
+    // No two floors are alike.
+    let mut marks = [0u32; 2];
+    for q in &mut out {
+        let last = &mut marks[usize::from(q.raft)];
+        *last += 1;
+        q.mark = *last;
+    }
+    out
 }
 
 fn of_flights(slabs: &Slabs, c: &Chosen, whole: &mut Bill) -> Vec<FlightBars> {
     let shared = c.nets.plates.iter().zip(&slabs.plates);
     let shared = shared.filter(|(_, q)| !q.raft).map(|(n, _)| n.net).next();
     let all = slabs.flights.iter().zip(&c.nets.flights);
-    all.map(|(f, h)| {
-        let across = shared.unwrap_or(h.along);
-        let mut own = Bill::default();
-        own.add(h.along.d, false, f.metres(h.along));
-        own.add(across.d, false, f.metres(across) + f.across(across));
-        let out = FlightBars {
-            id: f.id.clone(),
-            flights: f.count,
-            d_mm: h.along.d,
-            step_mm: h.along.step,
-            net: NetOf {
-                d_mm: across.d,
-                step_mm: across.step,
-            },
-            cover_mm: f.body.under as i64,
-            knm_m: round(f.take.strength[0] / 1e3, 1),
-            used: part(h.used),
-            crack: part(h.crack),
-            left: left(h.left.iter().map(|(m, v)| (*m, *v)).collect()),
-            kg: round(own.kg(), 0),
-        };
-        whole.join(&own);
-        out
-    })
-    .collect()
+    let marks = marks(
+        all.clone()
+            .map(|(f, h)| (f.span, f.wide, f.long, f.count, h.along)),
+    );
+    all.zip(marks)
+        .map(|((f, h), mark)| {
+            let across = shared.unwrap_or(h.along);
+            let mut own = Bill::default();
+            own.add(h.along.d, false, f.metres(h.along));
+            own.add(across.d, false, f.metres(across) + f.across(across));
+            let out = FlightBars {
+                id: f.id.clone(),
+                mark,
+                flights: f.count,
+                d_mm: h.along.d,
+                step_mm: h.along.step,
+                net: NetOf {
+                    d_mm: across.d,
+                    step_mm: across.step,
+                },
+                cover_mm: f.body.under as i64,
+                knm_m: round(f.take.strength[0] / 1e3, 1),
+                used: part(h.used),
+                crack: part(h.crack),
+                left: left(h.left.iter().map(|(m, v)| (*m, *v)).collect()),
+                kg: round(own.kg(), 0),
+            };
+            whole.join(&own);
+            out
+        })
+        .collect()
 }
 
 fn of_ground(slabs: &Slabs, c: &Chosen, whole: &mut Bill) -> Option<GroundBars> {
@@ -542,11 +676,146 @@ fn of_ground(slabs: &Slabs, c: &Chosen, whole: &mut Bill) -> Option<GroundBars> 
     })
 }
 
+/// What the caps hold with their baskets: of the house as it is drawn, `share` of the room its
+/// piles have counted in the bars of its frame.
+fn held_caps(house: &House, caps: &[Cap], c: &Chosen, share: f64) -> Result<Vec<CapHeld>, Refused> {
+    if caps.is_empty() {
+        return Ok(Vec::new());
+    }
+    let judge = house.plates();
+    let mut of = [c.set.clone(), c.nets.diameters()].concat();
+    of.sort_unstable();
+    of.dedup();
+    let baskets = judge
+        .baskets(caps, &of, &c.tie, share)
+        .map_err(Refused::TooWeak)?;
+    let props = house.props(c);
+    let of = |(cap, b): (&Cap, &Basket)| {
+        let [design, made] = &props[cap.post];
+        let bars = c.columns[cap.post].cage.d;
+        let held = judge.cap_held(cap, *b, ([design, made], bars), share);
+        held.ok_or(Refused::NoSteel)
+    };
+    caps.iter().zip(&baskets).map(of).collect()
+}
+
+/// The caps with their baskets and what they hold.
+fn of_caps(
+    house: &House,
+    caps: &[Cap],
+    (c, held): (&Chosen, &[CapHeld]),
+    whole: &mut Bill,
+) -> Vec<CapBars> {
+    let judge = house.plates();
+    let baskets = || held.iter().map(|h| h.basket);
+    let marks = marks(caps.iter().zip(baskets()).map(|(c, b)| (c.kind(), b)));
+    let mut out = Vec::new();
+    for ((cap, held), mark) in caps.iter().zip(held).zip(marks) {
+        let b = held.basket;
+        let [long, rings] = judge.basket_metres(cap, b, c.tie.d);
+        let mut own = Bill::default();
+        own.add(b.d, false, long);
+        own.add(c.tie.d as i64, true, rings);
+        let lower_x = cap.along() == 0;
+        let [along, across] = b.n;
+        out.push(CapBars {
+            id: cap.id.clone(),
+            mark,
+            piles: cap.piles.len() as u64,
+            d_mm: b.d,
+            n: if lower_x {
+                [along, across]
+            } else {
+                [across, along]
+            },
+            lower_x,
+            up_mm: judge.legs_up(cap) as i64,
+            rings: b.rings,
+            cover_mm: house.norms.details().cover.ground as i64,
+            used: part(held.used),
+            crack: part(held.crack),
+            shear: part(held.shear),
+            punch: part(held.punch[0].max(held.punch[1])),
+            foot: part(held.foot),
+            off_mm: held.off as i64,
+            left: left(held.left.iter().map(|(m, v)| (*m, *v)).collect()),
+            kg: round(own.kg(), 1),
+        });
+        whole.join(&own);
+    }
+    out
+}
+
+/// The piles as they stand in the ground.
+fn of_piles(
+    p: &Project,
+    forces: &Forces,
+    acts: &Acts,
+    by: (&House, Option<&Country>),
+) -> Vec<PileStands> {
+    let (house, country) = by;
+    let held = piles(p, forces, &acts.ends, house.norms, &house.rebar, country);
+    let made = |id: &PilId| {
+        let q = p.structure.piles.iter().find(|q| &q.id == id);
+        q.map(|q| (&q.section, &q.material, q.length_mm))
+    };
+    let marks = marks(held.iter().map(|(id, _)| made(id)));
+    let of = |((id, h), mark): (&(&PilId, PileHeld), u32)| {
+        let [x, y] = h.head.h;
+        PileStands {
+            id: (*id).clone(),
+            mark,
+            // A pile no concrete is enough for has no number to say.
+            used: part(h.used.min(99.0)),
+            kn: round(h.head.n / 1e3, 1),
+            level_kn: round((x * x + y * y).sqrt() / 1e3, 1),
+            knm: round(h.moment / 1e6, 1),
+            at_mm: round(h.at, 0),
+            combination: acts.ends.ids[h.combination].clone(),
+            wires_mpa: round(h.squeezed, 1),
+        }
+    };
+    held.iter().zip(marks).map(of).collect()
+}
+
+/// Caps with the same bars.
+fn cap_kinds(p: &Project, caps: &[CapBars]) -> Vec<CapKind> {
+    let mut out: Vec<CapKind> = Vec::new();
+    for c in caps {
+        if let Some(k) = out.iter_mut().find(|k| k.mark == c.mark) {
+            k.caps += 1;
+            continue;
+        }
+        let of = p.structure.footings.iter().find(|f| f.id == c.id);
+        let points = of.and_then(|f| f.contour.as_deref()).unwrap_or(&[]);
+        let span = |k: usize| {
+            let on = || points.iter().map(|q| [q.0 .0, q.1 .0][k]);
+            on().max().unwrap_or(0) - on().min().unwrap_or(0)
+        };
+        let (x, y) = (span(0), span(1));
+        let high = of.and_then(|f| f.thickness_mm).map_or(0, |t| t.0);
+        out.push(CapKind {
+            mark: c.mark,
+            caps: 1,
+            piles: c.piles,
+            size_mm: if c.lower_x {
+                [x, y, high]
+            } else {
+                [y, x, high]
+            },
+            d_mm: c.d_mm,
+            n: if c.lower_x { c.n } else { [c.n[1], c.n[0]] },
+            rings: c.rings,
+        });
+    }
+    out
+}
+
 fn most_used(
     columns: &[ColumnBars],
     lines: &[LineBars],
     plates: &[PlateBars],
-    flights: &[FlightBars],
+    (flights, caps, piles): (&[FlightBars], &[CapBars], &[PileStands]),
 ) -> Option<MostUsed> {
     let mut all: Vec<(String, Of, Real)> = Vec::new();
     for c in columns {
@@ -573,6 +842,17 @@ fn most_used(
         all.push((f.id.to_string(), Of::Strength, f.used));
         all.push((f.id.to_string(), Of::Crack, f.crack));
     }
+    for c in caps {
+        let of = [
+            (Of::Strength, c.used),
+            (Of::Crack, c.crack),
+            (Of::Shear, c.shear),
+            (Of::Punch, c.punch),
+        ];
+        all.extend(of.map(|(of, used)| (c.id.to_string(), of, used)));
+    }
+    let stands = piles.iter();
+    all.extend(stands.map(|q| (q.id.to_string(), Of::Strength, q.used)));
     let mut best: Option<(String, Of, Real)> = None;
     for a in all {
         if best.as_ref().is_none_or(|b| a.2 .0 > b.2 .0) {
@@ -587,7 +867,7 @@ fn mistakes(
     columns: &[ColumnBars],
     lines: &[LineBars],
     plates: &[PlateBars],
-    flights: &[FlightBars],
+    (flights, caps): (&[FlightBars], &[CapBars]),
 ) -> Vec<Watch> {
     let of = |id: &str, left: &Left| -> Vec<Watch> {
         let watch = |(m, v): (&Mistake, &Real)| Watch {
@@ -606,6 +886,7 @@ fn mistakes(
     let slabs = plates.iter().flat_map(|p| &p.slabs);
     out.extend(slabs.flat_map(|s| of(&s.id, &s.left)));
     out.extend(flights.iter().flat_map(|f| of(f.id.as_str(), &f.left)));
+    out.extend(caps.iter().flat_map(|c| of(c.id.as_str(), &c.left)));
     out.sort_by(|a, b| a.carries.0.total_cmp(&b.carries.0));
     out
 }

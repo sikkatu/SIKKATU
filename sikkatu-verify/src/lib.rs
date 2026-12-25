@@ -13,6 +13,7 @@
 pub mod brief;
 pub mod cad;
 pub mod cad_api;
+mod caps;
 pub mod check;
 pub mod design;
 pub mod export;
@@ -27,6 +28,7 @@ pub mod rules;
 pub mod run;
 pub mod schema;
 mod slabs;
+mod strays;
 pub mod structure;
 pub mod suite;
 pub mod sun;

@@ -286,7 +286,7 @@ impl Refs {
         let columns = all["columns"].as_array().into_iter().flatten();
         let lines = all["lines"].as_array().into_iter().flatten();
         let spans = lines.filter_map(|l| l["spans"].as_array()).flatten();
-        let more = ["slabs", "flights"].into_iter();
+        let more = ["slabs", "flights", "caps", "piles"].into_iter();
         let more = more.filter_map(|k| all[k].as_array()).flatten();
         Refs::of_run(all, columns.chain(spans).chain(more), pointer)
     }
@@ -576,6 +576,10 @@ mod tests {
             "col-1/bars/d_mm",
             "bem-5/ties/near_mm",
             "summary/slabs_kg",
+            "summary/piles_off_mm",
+            "ftg-1/d_mm",
+            "ftg-1/n/0",
+            "pil-1/used",
         ] {
             assert!(of(k).is_some(), "{k}");
         }

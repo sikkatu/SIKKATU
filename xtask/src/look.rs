@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! What an engineer looks at before he believes the analysis of a house (PR 4.6), read from the
-//! files of a project that has gone the whole way (`cargo xtask chain`):
+//! What the analysis of a house is held to before it is believed (PR 4.6), read from the files of
+//! a project that has gone the whole way (`cargo xtask chain`):
 //!
 //! * the piles give back what lies on the house, case by case, and where it lies;
 //! * what each column brings down and each group of piles carries, beside the same loads
@@ -18,25 +18,32 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
-use sikkatu_model::design::{Design, NetKind, DESIGN, DESIGN_PREFIX};
+use sikkatu_model::design::{CapKind, Design, NetKind, DESIGN, DESIGN_PREFIX};
 use sikkatu_model::results::{Balance, Forces, Results, SagSaid, SlabForces, RUN_PREFIX};
 use sikkatu_model::{from_json_str, sha256_hex, Project, Real};
 use sikkatu_norms::weights::G;
 use sikkatu_solve::{analyse_cut, Analysis};
 use sikkatu_struct::way_down;
 
-/// What the columns and the beams of a house are reinforced with (PR 5.2).
+/// What a house is reinforced with (PR 5.2).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Bars {
     pub run: String,
     pub kg: f64,
     /// Of it in the slabs, the raft, the stairs and the floor on the ground.
     pub slabs_kg: f64,
+    /// And in the caps of its piles.
+    pub caps_kg: f64,
     pub hours: f64,
     pub diameters_mm: Vec<i64>,
     /// The nets of the slabs: a diameter at a step, and in how many places one more bar goes
     /// between every two.
     pub nets: String,
+    /// The caps by how many piles they lie on: how many bars along the longer side and across
+    /// it.
+    pub caps: String,
+    /// How far from its place any pile may stand, mm.
+    pub off_mm: Option<i64>,
     /// How many kinds of columns there are.
     pub kinds: usize,
     /// How much of its strength the part most used uses.
@@ -229,8 +236,11 @@ pub fn look(p: &Path, again: &Path) -> Result<Look, String> {
             run: of_bars,
             kg: bars.summary.kg.0,
             slabs_kg: bars.summary.slabs_kg.0,
+            caps_kg: bars.summary.caps_kg.0,
             hours: bars.summary.hours.0,
             nets: nets(&bars),
+            caps: caps(&bars),
+            off_mm: bars.summary.piles_off_mm,
             diameters_mm: bars.steel.diameters_mm,
             kinds: bars.summary.columns.len(),
             used: bars.summary.most_used.map_or(0.0, |m| m.used.0),
@@ -253,6 +263,18 @@ fn nets(d: &Design) -> String {
         format!("{raft}{}@{}{more}", n.d_mm, n.step_mm)
     };
     let all: Vec<String> = d.summary.nets.iter().map(of).collect();
+    match all.is_empty() {
+        true => "-".to_string(),
+        false => all.join(" "),
+    }
+}
+
+/// The caps of a house in a word, by the piles under one: `2:3x7d10 3:7x7d10`.
+fn caps(d: &Design) -> String {
+    let of = |k: &CapKind| format!("{}:{}x{}d{}", k.piles, k.n[0], k.n[1], k.d_mm);
+    let mut all: Vec<String> = d.summary.caps.iter().map(of).collect();
+    all.sort();
+    all.dedup();
     match all.is_empty() {
         true => "-".to_string(),
         false => all.join(" "),

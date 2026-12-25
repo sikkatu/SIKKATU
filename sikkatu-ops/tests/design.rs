@@ -152,6 +152,27 @@ fn a_house_gets_its_bars() {
     assert_eq!(slab["bottom"].as_array().unwrap().len(), 2);
     assert_eq!(flight["net"]["step_mm"], net["step_mm"]);
     assert_eq!(two["slabs"].as_array().unwrap().len(), 1);
+    // A cap comes with its bars, a pile with how it stands in the ground; every part has its
+    // mark in letters and a number, the same for parts that are built alike.
+    let asked = json!({"run": run, "ids": ["ftg-1", "ftg-2", "pil-3", "col-1", "col-2"]});
+    let of = ok("runs.get", asked, root);
+    let caps = of["caps"].as_array().unwrap();
+    let ids: Vec<&Value> = caps.iter().map(|c| &c["id"]).collect();
+    assert_eq!(ids, [&json!("ftg-1"), &json!("ftg-2")]);
+    assert_eq!(
+        (&caps[0]["piles"], &caps[0]["d_mm"]),
+        (&json!(2), &caps[1]["d_mm"])
+    );
+    assert!(caps[0]["off_mm"].as_i64() >= a["summary"]["piles_off_mm"].as_i64());
+    assert_eq!(caps[0]["name"], caps[1]["name"], "{of}");
+    assert!(caps[0].get("mark").is_none());
+    let pile = &of["piles"][0];
+    assert_eq!(pile["id"], "pil-3");
+    assert!(pile["used"].as_f64().unwrap() < 1.0 && pile["knm"].as_f64().unwrap() > 0.0);
+    let names = [&caps[0]["name"], &pile["name"], &of["columns"][0]["name"]];
+    let mut letters = names.map(|n| n.as_str().unwrap().trim_end_matches('1').to_string());
+    letters.sort_unstable();
+    assert!(letters.windows(2).all(|w| w[0] != w[1]) && !letters[0].is_empty());
 
     // The same house has the same bars.
     assert_eq!(ok("design.run", json!({}), root)["run"], run.as_str());

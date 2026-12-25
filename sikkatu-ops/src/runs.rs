@@ -24,6 +24,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sikkatu_model::design::DESIGN_PREFIX;
+use sikkatu_model::lang::{object, ByLang, TextFile};
 use sikkatu_model::results::{scheme_hash, Results, Second, RESULTS, RUN_PREFIX};
 use sikkatu_model::Project;
 
@@ -198,8 +199,45 @@ fn rows(all: Value, ids: &Option<Vec<String>>) -> Vec<Value> {
     list.into_iter().filter(wanted).collect()
 }
 
-/// The bars of a design: of the columns, the lines of beams, the slabs and the flights asked for,
-/// or the steel and the summary alone.
+/// The letters before the marks of the parts of a house, as drawings have them where the user
+/// is (`marks` of `data/texts_<lang>.json`).
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Letters {
+    column: String,
+    beam: String,
+    grade_beam: String,
+    slab: String,
+    raft: String,
+    stair: String,
+    cap: String,
+    pile: String,
+}
+
+fn letters() -> &'static Letters {
+    static L: ByLang<Letters> = ByLang::new();
+    object(TextFile::Texts, "marks", &L)
+}
+
+/// Rows of a design, each with its mark in letters and a number (`name`).
+fn named<T: Serialize>(
+    rows: impl IntoIterator<Item = T>,
+    letter: impl Fn(&Value) -> &'static str,
+) -> serde_json::Result<Value> {
+    let one = |row: T| -> serde_json::Result<Value> {
+        let mut v = serde_json::to_value(row)?;
+        let name = format!("{}{}", letter(&v), v["mark"]);
+        if let Some(o) = v.as_object_mut() {
+            o.remove("mark");
+            o.insert("name".to_string(), name.into());
+        }
+        Ok(v)
+    };
+    rows.into_iter().map(one).collect()
+}
+
+/// The bars of a design: of the columns, the lines of beams, the slabs, the flights and the caps
+/// asked for, and how the piles asked for stand; or the steel and the summary alone.
 fn bars_of(d: &crate::design::Designed, ids: &Option<Vec<String>>) -> serde_json::Result<Value> {
     let mut out = json!({"run": d.run, "fresh": d.fresh});
     let Some(ids) = ids else {
@@ -208,16 +246,27 @@ fn bars_of(d: &crate::design::Designed, ids: &Option<Vec<String>>) -> serde_json
         return Ok(out);
     };
     let asked = |id: &str| ids.iter().any(|i| i == id);
+    let l = letters();
     let columns = d.design.columns.iter().filter(|c| asked(c.id.as_str()));
+    out["columns"] = named(columns, |_| &l.column)?;
     let lines = d.design.lines.iter();
     let lines = lines.filter(|l| l.spans.iter().any(|s| asked(&s.id)));
-    out["columns"] = serde_json::to_value(columns.collect::<Vec<_>>())?;
-    out["lines"] = serde_json::to_value(lines.collect::<Vec<_>>())?;
-    let mut slabs = d.design.slab_rows();
-    slabs.retain(|s| asked(s.id));
-    out["slabs"] = serde_json::to_value(slabs)?;
+    let grade = |v: &Value| {
+        let id = v["spans"][0]["id"].as_str();
+        id.is_some_and(|id| id.starts_with("ftg"))
+    };
+    out["lines"] = named(lines, |v| if grade(v) { &l.grade_beam } else { &l.beam })?;
+    let slabs = d.design.slab_rows().into_iter().filter(|s| asked(s.id));
+    out["slabs"] = named(slabs, |v| match v["raft"] == true {
+        true => &l.raft,
+        false => &l.slab,
+    })?;
     let flights = d.design.flights.iter().filter(|f| asked(f.id.as_str()));
-    out["flights"] = serde_json::to_value(flights.collect::<Vec<_>>())?;
+    out["flights"] = named(flights, |_| &l.stair)?;
+    let caps = d.design.caps.iter().filter(|c| asked(c.id.as_str()));
+    out["caps"] = named(caps, |_| &l.cap)?;
+    let piles = d.design.piles.iter().filter(|q| asked(q.id.as_str()));
+    out["piles"] = named(piles, |_| &l.pile)?;
     Ok(out)
 }
 
@@ -328,4 +377,33 @@ pub fn ops() -> Vec<OpDef> {
             schema_of::<RunsGetArgs>,
         ),
     ]
+}
+
+#[cfg(test)]
+mod tests {
+    use sikkatu_model::lang::{with, Lang};
+
+    use super::letters;
+
+    /// A mark names one part of the house: in no language two sorts of parts have the same
+    /// letters.
+    #[test]
+    fn every_sort_of_part_has_its_own_letters() {
+        for lang in Lang::ALL {
+            let l = with(lang, letters);
+            let of = [
+                &l.column,
+                &l.beam,
+                &l.grade_beam,
+                &l.slab,
+                &l.raft,
+                &l.stair,
+                &l.cap,
+                &l.pile,
+            ];
+            for (i, a) in of.iter().enumerate() {
+                assert!(!a.is_empty() && !of[..i].contains(a), "{} {a}", lang.tag());
+            }
+        }
+    }
 }

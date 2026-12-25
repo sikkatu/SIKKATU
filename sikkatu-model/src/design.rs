@@ -1,19 +1,23 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! What `design.run` chooses for a house (PR 5.2), in the directory of its run,
-//! `runs/design-<hash>/design.json`: the bars of its columns, beams and slabs, how much of
-//! their strength is used and by what, and what becomes of each part when the bars are placed
-//! with a mistake.
+//! `runs/design-<hash>/design.json`: the bars of its columns, beams, slabs and pile caps, how
+//! much of their strength is used and by what, and what becomes of each part when the bars are
+//! placed with a mistake. The piles are here as well: they come with bars of their own, and what
+//! is said of them is how they stand in the ground.
 //!
 //! Beams that go on in one line are one entry, as they are built: their bars go over the
 //! columns from one span into the next. So are the slabs that are poured at once: two nets go
 //! through all of them.
+//!
+//! Parts that are built alike have one `mark`, a number for each sort of part: columns, beams,
+//! grade beams, floors and flat roofs, rafts, stairs, caps, piles.
 
 use std::collections::BTreeMap;
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::ids::{CmbId, ColId, Sha256Hex, StrId};
+use crate::ids::{CmbId, ColId, FtgId, PilId, Sha256Hex, StrId};
 use crate::units::{Real, Xy};
 
 /// The name of the file in the directory of a run.
@@ -25,7 +29,7 @@ pub const DESIGN_FORMAT: &str = "sikkatu-design";
 pub const DESIGN_VERSION: u32 = 1;
 /// The version of the choice itself: raised when the program begins to choose other bars for
 /// the same forces.
-pub const CHOOSER: u32 = 2;
+pub const CHOOSER: u32 = 3;
 
 /// `design.json`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -53,6 +57,11 @@ pub struct Design {
     /// The floor on the ground, where there is no raft.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ground: Option<GroundBars>,
+    /// The caps of the piles, where there is no raft.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub caps: Vec<CapBars>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub piles: Vec<PileStands>,
 }
 
 /// The steel of the house.
@@ -88,6 +97,9 @@ pub struct DesignSummary {
     pub beams_kg: Real,
     #[serde(default)]
     pub slabs_kg: Real,
+    /// Of the caps of the piles.
+    #[serde(default)]
+    pub caps_kg: Real,
     /// What it takes one man to tie it, hours.
     pub hours: Real,
     pub by_diameter: Vec<SteelSum>,
@@ -98,6 +110,12 @@ pub struct DesignSummary {
     /// The nets of the slabs: one kind, or one for the raft and one for the rest.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub nets: Vec<NetKind>,
+    /// The caps by their bars.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub caps: Vec<CapKind>,
+    /// How far from its place any pile may stand: the least of all the caps, mm.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub piles_off_mm: Option<i64>,
     /// The part whose strength is used the most.
     pub most_used: Option<MostUsed>,
     /// The mistake that leaves the least of a part, of all the mistakes and all the parts.
@@ -142,6 +160,21 @@ pub struct NetKind {
     pub more: u64,
 }
 
+/// Caps with the same bars.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct CapKind {
+    pub mark: u32,
+    pub caps: u64,
+    /// On how many piles each of them lies.
+    pub piles: u64,
+    /// The longer side, the other one, the height.
+    pub size_mm: [i64; 3],
+    pub d_mm: i64,
+    /// The bars along the longer side and across it, and the rings.
+    pub n: [u32; 2],
+    pub rings: u32,
+}
+
 /// What is used of a part.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -152,7 +185,7 @@ pub enum Of {
     Crack,
     /// Its strength against being sheared.
     Shear,
-    /// The strength of a raft against a column or a pile that goes through it.
+    /// The strength of a raft or of a pile cap against a column or a pile that goes through it.
     Punch,
 }
 
@@ -171,8 +204,8 @@ pub struct MostUsed {
 #[serde(rename_all = "snake_case")]
 pub enum Mistake {
     /// One bar is forgotten, or thinner than it should be: of a column, at the bottom of a
-    /// beam, at its top over a support. Of a slab every second bar of one way, or all those
-    /// that go between the bars of its net.
+    /// beam, at its top over a support, one of a cap over a pile. Of a slab every second bar of
+    /// one way, or all those that go between the bars of its net.
     Bar,
     Bottom,
     Top,
@@ -182,6 +215,8 @@ pub enum Mistake {
     Ties,
     /// The concrete is weaker than was ordered: water was added to it.
     Concrete,
+    /// A pile went down 100 mm away from its place.
+    Pile,
 }
 
 /// What the mistakes leave of a part: how many times all the loads of use it still carries with
@@ -229,6 +264,8 @@ pub struct Acting {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct ColumnBars {
     pub id: ColId,
+    #[serde(default)]
+    pub mark: u32,
     pub bars: Bars,
     /// The steps of the stirrups: along the column, and along a lap and next to the beams.
     pub step_mm: i64,
@@ -251,6 +288,9 @@ pub struct ColumnBars {
 /// Beams in one line.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct LineBars {
+    /// Of all the beams of the line together.
+    #[serde(default)]
+    pub mark: u32,
     /// Along X of the plan, or along Y.
     pub along_x: bool,
     /// From face to face of its last supports, with their widths.
@@ -336,6 +376,8 @@ pub struct SupportBars {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct PlateBars {
     pub raft: bool,
+    #[serde(default)]
+    pub mark: u32,
     pub d_mm: i64,
     pub step_mm: i64,
     /// The concrete under the lowest bars, and over the highest.
@@ -415,6 +457,8 @@ pub struct Punched {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct FlightBars {
     pub id: StrId,
+    #[serde(default)]
+    pub mark: u32,
     pub flights: u32,
     pub d_mm: i64,
     pub step_mm: i64,
@@ -446,10 +490,62 @@ pub struct GroundBars {
     pub kg: Real,
 }
 
+/// The cap of the piles of a column: bars both ways along its bottom, from side to side over the
+/// heads of the piles, turned up at the sides, and rings round them. Those along its longer side
+/// are the lower ones.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct CapBars {
+    pub id: FtgId,
+    pub mark: u32,
+    pub piles: u64,
+    pub d_mm: i64,
+    /// How many bars lie along X and along Y, evenly from side to side.
+    pub n: [u32; 2],
+    pub lower_x: bool,
+    /// How far up they go at the sides.
+    pub up_mm: i64,
+    pub rings: u32,
+    /// The concrete beside the bars and over their ends.
+    pub cover_mm: i64,
+    /// Of the strength of the bars, and of the width of a crack the norms allow.
+    pub used: Real,
+    pub crack: Real,
+    /// Of what its concrete carries when it is sheared off beside the column, and when the
+    /// column or a pile goes through it.
+    pub shear: Real,
+    pub punch: Real,
+    /// How much of its height the bars of the column need to hold in it.
+    pub foot: Real,
+    /// How far from its place any pile under it may stand: nothing has to be changed then.
+    pub off_mm: i64,
+    pub left: Left,
+    pub kg: Real,
+}
+
+/// A pile in the ground: its concrete alone, without the bars of the maker, under the loads
+/// that use it the most.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct PileStands {
+    pub id: PilId,
+    pub mark: u32,
+    pub used: Real,
+    /// What it bears at its head, and the level force there.
+    pub kn: Real,
+    pub level_kn: Real,
+    /// The largest moment along it and how deep under the head it is.
+    pub knm: Real,
+    pub at_mm: Real,
+    pub combination: CmbId,
+    /// The pressure its wires leave in the concrete before any load, MPa: with it and without
+    /// it the pile was judged.
+    pub wires_mpa: Real,
+}
+
 /// A slab with its nets, as one thing: what an answer about it needs ([`Design::slab_rows`]).
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct SlabRow<'a> {
     pub id: &'a str,
+    pub mark: u32,
     pub raft: bool,
     pub d_mm: i64,
     pub step_mm: i64,
@@ -473,6 +569,7 @@ impl Design {
         for p in &self.plates {
             out.extend(p.slabs.iter().map(|s| SlabRow {
                 id: &s.id,
+                mark: p.mark,
                 raft: p.raft,
                 d_mm: p.d_mm,
                 step_mm: p.step_mm,

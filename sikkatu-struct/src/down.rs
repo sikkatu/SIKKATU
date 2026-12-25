@@ -12,7 +12,7 @@
 //!   evenly among its piles. A raft gives a column to the piles under it, and what lies on
 //!   the raft itself goes to them as if a beam ran along every span between their groups.
 //!
-//! An engineer reckons so by hand to see whether an analysis tells the truth. It also shows
+//! So it is reckoned by hand, to see whether an analysis tells the truth. It also shows
 //! anyone how the house stands: where each ton of it goes.
 
 use std::collections::BTreeMap;

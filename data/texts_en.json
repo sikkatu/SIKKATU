@@ -372,7 +372,7 @@
       ],
       "design": [
         "the glass and frames of made-to-order windows and doors (wind, safety glazing, deflections) are designed by the supplier",
-        "the bars of slabs, pile caps, the raft, piles and flights of stairs: they are not chosen yet",
+        "the piles: their concrete is checked in the ground; their bars, their lifting and driving are for the maker",
         "the joints of beams and columns: bars are checked to pass each other; their length in the supports, their laps and hooks are not checked yet",
         "two mistakes on the site at once in one column or beam"
       ],
@@ -382,7 +382,7 @@
         "a ground slab with separate pile caps",
         "the stiffness of the wall infill",
         "soil–structure interaction in an earthquake beyond the springs at the pile heads",
-        "stair flights and rafters",
+        "the rafters and battens of the roof",
         "lintels over windows and doors: the frame does not place them yet",
         "a nonlinear analysis of the whole model",
         "progressive collapse",
@@ -482,7 +482,7 @@
     "thing_over": "{name}: {kg} kg/m² of the roof",
     "said": "the words of the client: “{quote}”",
     "own_data": "data of the project",
-    "own_assumption": "an assumption of Sikkatu, for an engineer to check"
+    "own_assumption": "an assumption of Sikkatu: the codes do not set it"
   },
   "load_names": {"frame": "Frame and foundation", "floor": "Floors", "ceiling": "Ceilings", "wall": "Walls, doors and windows", "stair": "Stairs", "soil": "Soil on the pile caps", "roof": "Roof", "people": "People and furniture", "repair": "Work on the roof", "snow": "Snow", "thing": "Your heavy things"},
   "plot": {"area": "{v} acres"},
@@ -496,7 +496,7 @@
       "Sags are an estimate: the concrete is taken with cracks, its reinforcement is not known yet.",
       "The settlement of the piles is an estimate from what they can carry. A test of a pile tells it better.",
       "There is no wind and no earthquake among the loads yet.",
-      "A program made this analysis; no engineer has checked it."
+      "This analysis was made by the program Sikkatu."
     ],
     "summary": {
       "pile": "The most loaded pile ({axes}) carries {t} t of the {allow} t it can carry.",
@@ -555,6 +555,16 @@
     "no_error": "suanPan stopped with an error: {detail}",
     "no_answer": "suanPan did not write the answer {detail}"
   },
+  "marks": {
+    "column": "C",
+    "beam": "B",
+    "grade_beam": "GB",
+    "slab": "S",
+    "raft": "R",
+    "stair": "ST",
+    "cap": "PC",
+    "pile": "P"
+  },
   "design_check": {
     "strength": "bending and compression take {pct} % of its strength",
     "shear": "the shear force takes {pct} % of its strength",
@@ -569,6 +579,8 @@
     "cover": "{has} mm of concrete over the bars, and at least {needs} mm is needed",
     "step": "a stirrup every {has} mm, and one every {needs} mm is needed",
     "reach": "the top bars go {has} mm past the support, and {needs} mm is needed",
-    "joint": "its bars run into those of {other}: they must be moved {needs} mm apart"
+    "joint": "its bars run into those of {other}: they must be moved {needs} mm apart",
+    "foot": "the bars of the column go {has} mm into the cap, and {needs} mm is needed",
+    "aside": "the piles under it may stand no more than {has} mm from their places, and {needs} mm is promised"
   }
 }

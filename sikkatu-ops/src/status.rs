@@ -13,7 +13,7 @@
 //! | `edit` | a plan is in the model and no frame yet |
 //! | `structure` | the frame is in the model (phase 4) |
 //! | `analysis` | the house has been analysed as it stands (`solve.run`, PR 4.4) |
-//! | `design` | its columns, beams and slabs have their bars (`design.run`, PR 5.2) |
+//! | `design` | its columns, beams, slabs and caps have their bars (`design.run`, PR 5.2) |
 //!
 //! `release` follows with phase 6.
 //!

@@ -89,6 +89,37 @@ pub struct Mistake {
     pub down_mm: f64,
     /// What is left of the strength of concrete.
     pub concrete: f64,
+    /// How far from its place a pile has gone down.
+    pub pile_mm: f64,
+}
+
+/// The caps of piles.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Caps {
+    /// The bars of a basket are no farther apart than this, and its rings; no nearer than
+    /// `gap_mm`: concrete has to pass.
+    pub step_mm: f64,
+    pub gap_mm: f64,
+    /// The arm between the bars and the pressed concrete, in depths.
+    pub arm: f64,
+    /// How far to each side of a pile the bars hold what it brings, in its sides.
+    pub band: f64,
+    /// How much of the force of a pile pulls the concrete over it apart where it spreads.
+    pub splits: f64,
+    /// The two numbers of the strength of a cap against its column and against a pile that go
+    /// through it, and the steepest crack, in depths.
+    pub column: [f64; 2],
+    pub pile: [f64; 2],
+    pub steep: f64,
+    /// How many times what is allowed a pile may take when the piles stand aside of their
+    /// places, and how many it bears before it gives way.
+    pub over: f64,
+    pub bears: f64,
+    /// How far from its place a pile may go down before a code takes it for a bad one: the frame
+    /// is reinforced for no more than that.
+    pub strays_mm: f64,
+    pub round_mm: f64,
 }
 
 /// The nets of slabs and rafts.
@@ -151,6 +182,7 @@ pub struct Practice {
     pub stirrup: Least,
     pub steps_mm: Vec<i64>,
     pub net: Nets,
+    pub cap: Caps,
     pub spacer_mm: Spacer,
     pub column: Ends,
     pub beam: OfBeam,

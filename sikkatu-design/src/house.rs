@@ -22,6 +22,7 @@ use crate::acts::{largest, Acts, Run};
 use crate::beam::{
     Asked, Extra, Face, Hung, Judge as Beams, Line, Options, Ready, Span, Support, Tied, Ties,
 };
+use crate::caps::{caps, Cap, Props};
 use crate::column::{Cage, Held, Judge as Columns, Post};
 use crate::kinds::fewest;
 use crate::net::Judge as Plates;
@@ -62,9 +63,9 @@ struct Beam<'a> {
 
 /// The house as it is reinforced.
 pub struct House<'a> {
-    p: &'a Project,
-    forces: &'a Forces,
-    acts: &'a Acts,
+    pub p: &'a Project,
+    pub forces: &'a Forces,
+    pub acts: &'a Acts,
     /// How deep under the top of the beams at a height the slabs on them have their lower net.
     nets: BTreeMap<i64, f64>,
     pub norms: &'a dyn NormPackage,
@@ -103,6 +104,19 @@ fn passes(d: i64) -> f64 {
     (d as f64 * practice().spacer_mm.ribs / SPACER).ceil() * SPACER
 }
 
+/// The class of a concrete of the project the package has.
+fn concrete_of<'a>(
+    p: &'a Project,
+    norms: &dyn NormPackage,
+    id: &sikkatu_model::MatId,
+) -> Result<&'a str, Refused> {
+    let m = p.lib.materials.iter().find(|m| &m.id == id);
+    let class = m
+        .map(|m| m.norm_class.as_str())
+        .filter(|c| norms.concrete(c).is_some());
+    class.ok_or_else(|| Refused::NoConcrete(id.to_string()))
+}
+
 impl<'a> House<'a> {
     pub fn new(
         p: &'a Project,
@@ -120,13 +134,7 @@ impl<'a> House<'a> {
             .map(|m| m.norm_class.clone())
             .ok_or(Refused::NoSteel)?;
         norms.rebar(&rebar).ok_or(Refused::NoSteel)?;
-        let concrete = |id: &sikkatu_model::MatId| -> Result<&'a str, Refused> {
-            let m = p.lib.materials.iter().find(|m| &m.id == id);
-            let class = m
-                .map(|m| m.norm_class.as_str())
-                .filter(|c| norms.concrete(c).is_some());
-            class.ok_or_else(|| Refused::NoConcrete(id.to_string()))
-        };
+        let concrete = |id: &sikkatu_model::MatId| concrete_of(p, norms, id);
         let size = |id: &sikkatu_model::SecId| -> Option<(f64, f64)> {
             let s = p.lib.sections.iter().find(|s| &s.id == id)?;
             Some((s.b_mm.0 as f64, s.h_mm.0 as f64))
@@ -451,6 +459,50 @@ impl<'a> House<'a> {
     pub fn slabs(&self, tie: &TieBar) -> Result<Slabs<'a>, Refused> {
         let over = self.over(tie.d) + tie.d;
         Slabs::new(self.p, self.forces, self.acts, self.norms, tie.d, over)
+    }
+
+    /// The caps of its piles.
+    pub fn caps(&self) -> Result<Vec<Cap<'a>>, Refused> {
+        let concrete = |id: &sikkatu_model::MatId| concrete_of(self.p, self.norms, id);
+        caps(self.p, self.forces, &self.acts.ends, concrete)
+    }
+
+    /// What keeps the foot of each column upright when a pile under it stands aside: by the
+    /// strengths and the loads of the design, and by those there really are.
+    pub fn props(&self, c: &Chosen) -> Vec<[Props; 2]> {
+        let lines = self.lines(c);
+        let beams = self.beams(&c.tie);
+        let columns = self.columns(&c.tie);
+        let mut out: Vec<[Props; 2]> = vec![Default::default(); self.posts.len()];
+        // How far over its foot the grade beams of a column end.
+        let mut tops: Vec<Option<f64>> = vec![None; self.posts.len()];
+        for ((ids, line), tied) in self.lines.iter().zip(&lines).zip(&c.lines) {
+            let ready = line.ready();
+            for (i, at) in ids.iter().enumerate() {
+                let b = &self.beams[*at];
+                for (end, node) in b.nodes.iter().enumerate() {
+                    let Some(post) = self.column_at(node).filter(|_| b.grade) else {
+                        continue;
+                    };
+                    let foot = self.p.structure.columns[post].bottom_z_mm.0;
+                    let top = (b.top - foot) as f64;
+                    tops[post] = Some(tops[post].map_or(top, |t: f64| t.max(top)));
+                    for (state, made) in [false, true].into_iter().enumerate() {
+                        // A beam that begins at the column is on its higher side.
+                        let side = &mut out[post][state].beams[usize::from(!b.along_x)][1 - end];
+                        side.extend(beams.end_holds(line, &ready[i], i, tied, (end, made)));
+                    }
+                }
+            }
+        }
+        for (i, (_, post)) in self.posts.iter().enumerate() {
+            let cage = c.columns[i].cage;
+            for (state, made) in [false, true].into_iter().enumerate() {
+                out[i][state].foot = columns.stem(post, cage, None, made);
+                out[i][state].above = tops[i].and_then(|t| columns.stem(post, cage, Some(t), made));
+            }
+        }
+        out
     }
 
     /// The concrete over the stirrups of the beams along X: the upper net of the slabs lies on

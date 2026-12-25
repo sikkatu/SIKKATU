@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! What a house is reinforced with (PR 5.1, PR 5.2): from the forces of the analysis to the
-//! bars of its columns, beams, slabs and stairs ([`reinforce`]).
+//! bars of its columns, beams, slabs, stairs and pile caps ([`reinforce`]).
 //!
 //! * [`shape`]: the concrete of a section and its bars, and exact sums over a part of it;
 //! * [`section`]: the strength of a section under a thrust and moments about both axes, by
@@ -16,19 +16,25 @@
 //!   of a slab;
 //! * [`net`], [`floor`], [`slabs`]: the nets that are enough for all of this, and those of the
 //!   flights and of the floor on the ground;
+//! * [`caps`], [`aside`], [`piles`]: the pile caps, what they bring to the frame when the piles
+//!   are not where they were drawn, and the piles as concrete;
 //! * [`kinds`], [`house`]: the bars of the whole house, chosen at once;
-//! * [`made`]: the file of the design;
+//! * [`made`], [`marks`]: the file of the design, and what parts are built alike;
 //! * [`sample`]: a section and its strength as files say them (`tests/section`).
 
 pub mod acts;
+pub mod aside;
 pub mod beam;
+pub mod caps;
 pub mod column;
 pub mod crack;
 pub mod floor;
 pub mod house;
 pub mod kinds;
 pub mod made;
+pub mod marks;
 pub mod net;
+pub mod piles;
 pub mod plan;
 pub mod plate;
 pub mod practice;

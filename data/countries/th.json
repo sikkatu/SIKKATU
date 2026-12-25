@@ -9,7 +9,7 @@
     "spt": {"doc": "Каталог свай SPT Concrete, spt-concrete.com", "edition": "страница прочитана 23.12.2026"},
     "aran": {"doc": "Каталог свай Aran Concrete, aranconcrete.co.th", "edition": "страница прочитана 23.12.2026"},
     "en206": {"doc": "EN 206 Concrete. Specification, performance, production and conformity", "edition": "2013+A2:2021"},
-    "own": {"doc": "Допущение Sikkatu", "edition": "PR 4.1; нормами не задано, проверяет инженер"}
+    "own": {"doc": "Допущение Sikkatu", "edition": "PR 4.1; нормами не задано"}
   },
   "to_five_pct_mpa": {"v": 1.1, "source": {"doc": "own", "clause": "0,30 стандартного отклонения при 3,5 МПа"}},
   "concrete": {

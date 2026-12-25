@@ -8,7 +8,7 @@
     "stove": {"doc": "Библиотека С.О.К., печь № 1: 765 × 1020 × 2450 мм, 800 кирпичей и 200 шамотных", "edition": "read 2026-12-24"},
     "minnesota": {"doc": "Minnesota Stormwater Manual, characteristics of green roofs: extensive 49-171 kg/m2 soaked", "edition": "read 2026-12-24"},
     "modules": {"doc": "Data sheets of 550 W modules (2279 x 1134 mm, 28.6-29 kg); SurgePV, ballast of flat roofs 15-25 kg/m2", "edition": "read 2026-12-24"},
-    "own": {"doc": "Sikkatu", "edition": "PR 4.8; проверяет инженер"}
+    "own": {"doc": "Sikkatu", "edition": "PR 4.8; нормами не задано"}
   },
   "standing": {
     "water_tank": {

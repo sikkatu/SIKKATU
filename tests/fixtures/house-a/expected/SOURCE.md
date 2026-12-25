@@ -1,6 +1,6 @@
 # The frame and the loads of house-a
 
-Who: written with sikkatu in PR 4.2 (the frame) and PR 4.3 (the loads); no engineer has signed them yet
+Who: written with sikkatu in PR 4.2 (the frame) and PR 4.3 (the loads)
 Date: 2026-12-23
 Source: the plan, the report and the local files of `house-a`; the rules of the plan of sikkatu for the frame, the sizes of `data/struct_rules.json`, the weights of `data/loads.json`, SP 20.13330.2016 (table 8.3, table 7.1), SP 24.13330.2021 (tables 7.2 and 7.3), typed a second time.
 

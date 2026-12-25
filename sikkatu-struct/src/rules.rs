@@ -122,6 +122,8 @@ pub struct CapRules {
     pub over_half_spacing_mm: i64,
     pub overhang_min_mm: i64,
     pub overhang_sides: f64,
+    /// How far it goes beyond the faces of its column.
+    pub ledge_mm: i64,
     pub step_mm: i64,
     pub under_ground_mm: i64,
 }

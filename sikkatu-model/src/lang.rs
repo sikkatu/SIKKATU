@@ -523,7 +523,8 @@ mod tests {
     /// letter; the note of a file is its own (PR 3.17). A word the program reads back,
     /// the same in Russian and English and without a space (`N`, `bedroom`, `?`), is the
     /// same in every language; a Russian text with a word in it is written in Chinese
-    /// characters in the Chinese file and in Thai letters in the Thai one.
+    /// characters in the Chinese file and in Thai letters in the Thai one. The letters of the
+    /// marks of parts are those the drawings of the country have: Latin ones there too.
     #[test]
     fn the_texts_of_every_language_match_the_russian_ones() {
         use serde_json::Value;
@@ -609,7 +610,7 @@ mod tests {
                             "{path}: the word {a:?} of the program became {b:?}"
                         ));
                     }
-                    if has_words(a) && !own_script(l, b) {
+                    if has_words(a) && !own_script(l, b) && !path.starts_with("/marks/") {
                         out.push(format!("{path}: not written in {}", l.tag()));
                     }
                 }
