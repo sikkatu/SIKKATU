@@ -308,6 +308,7 @@ pub fn apply(p: &mut Project, f: &BriefFacts, op: u64, lang: Lang) -> Result<App
     let style = one("style", &f.style)?;
     let budget = one("budget", &f.budget)?;
     let storey = one("storey_height_m", &f.storey_height_m)?;
+    let occupants = one("occupants", &f.occupants)?;
     refusals_conflict(f)?;
     counts_conflict(f)?;
 
@@ -352,6 +353,9 @@ pub fn apply(p: &mut Project, f: &BriefFacts, op: u64, lang: Lang) -> Result<App
     }
     if let Some(s) = storey {
         b.storey_height_mm = Some(Fact::new(Mm(mm(s.value)), user(op, &s.source.quote)));
+    }
+    if let Some(s) = occupants {
+        b.occupants = Some(Fact::new(s.value, user(op, &s.source.quote)));
     }
     // A wish named again is wanted again; a refused one goes and stays out.
     for s in &f.features {
@@ -1921,6 +1925,7 @@ mod tests {
         let mut f = BriefFacts::default();
         f.notes.push(Said::new("a lift".to_string(), "with a lift"));
         f.storey_height_m.push(Said::new(3.3, "storeys of 3.3 m"));
+        f.occupants.push(Said::new(4, "a couple with two children"));
         f.rooms.push(RoomSaid {
             double_height: Some(true),
             ..about(RoomKind::Living, "a second light")
@@ -1928,6 +1933,7 @@ mod tests {
         apply(&mut p, &f, 1, Lang::En).unwrap();
         assert_eq!(p.brief.notes[0].value, "a lift");
         assert_eq!(p.brief.storey_height_mm.as_ref().unwrap().value, Mm(3300));
+        assert_eq!(p.brief.occupants.as_ref().unwrap().value, 4);
         let living = &p.brief.program[0];
         assert_eq!(living.kind, RoomKind::Living);
         assert!(living.double_height.as_ref().unwrap().value);

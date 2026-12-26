@@ -1502,6 +1502,12 @@ pub fn render(reply: &Reply) -> String {
             render_list(result, &mut out);
         } else if op == "ops.replay" {
             render_replay(result, &mut out);
+        } else if op == "mep.explain" {
+            let lines = result["lines"].as_array().into_iter().flatten();
+            for l in lines.filter_map(Value::as_str) {
+                out.push_str(l);
+                out.push('\n');
+            }
         } else if !result.is_null() {
             out.push_str(&serde_json::to_string_pretty(result).unwrap_or_default());
             out.push('\n');

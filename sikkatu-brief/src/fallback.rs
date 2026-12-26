@@ -77,6 +77,9 @@ struct Words {
     kind_names: BTreeMap<String, Vec<String>>,
     bedroom_words: Vec<String>,
     room_phrases: Vec<RoomPhrase>,
+    /// How many people will live in the house (PR 8.2): phrases of `phrase_at` with `#`
+    /// where the number stands; after one with a point at its end the part is over.
+    occupants: Vec<String>,
     /// The heavy things of a client, and the words that put one into a room (PR 4.8).
     things: Vec<ThingPhrase>,
     place_words: Vec<String>,
@@ -521,6 +524,11 @@ fn lexicon() -> &'static [String] {
             ws.room_phrases
                 .iter()
                 .flat_map(|p| p.words.split_whitespace().map(str::to_string)),
+        );
+        all.extend(
+            ws.occupants
+                .iter()
+                .flat_map(|p| p.split([' ', '#', '.']).map(str::to_string)),
         );
         all.extend(ws.things.iter().map(|p| p.words.clone()));
         all.extend(ws.place_words.iter().cloned());
@@ -1323,6 +1331,7 @@ pub fn parse_fallback_for(text: &str, known: &[RoomKind]) -> BriefFacts {
     }
 
     refusals(&mut r, &mut f);
+    occupants(&mut r, &mut f);
     rooms(&mut r, &mut f, known);
 
     // The area of the house: an area left over after the rooms, with a word of the
@@ -1574,7 +1583,7 @@ pub fn missed_by_model(
         return Vec::new();
     }
     let quote = |v: Option<&Quote>| v.map(|q| q.quote.clone()).unwrap_or_default();
-    let fields: [(&str, &str, Option<&Quote>); 10] = [
+    let fields: [(&str, &str, Option<&Quote>); 11] = [
         (
             "levels_count",
             "brief.levels_count",
@@ -1616,6 +1625,11 @@ pub fn missed_by_model(
             "storey_height_m",
             "brief.storey_height_mm",
             fb.storey_height_m.first().map(|s| &s.source),
+        ),
+        (
+            "occupants",
+            "brief.occupants",
+            fb.occupants.first().map(|s| &s.source),
         ),
     ];
     let mut out = Vec::new();
@@ -2024,6 +2038,46 @@ fn refusals(r: &mut Reader, f: &mut BriefFacts) {
             (None, None) => continue,
         }
         r.mark(a, b);
+    }
+}
+
+/// How many people will live in the house (PR 8.2), by the longest phrase of `occupants`
+/// around a number: "a family of 4", "there are four of us". Nothing is guessed: how many a
+/// couple with two children are, and who of the guests stays, is left to the model.
+fn occupants(r: &mut Reader, f: &mut BriefFacts) {
+    let people = |w: &str| {
+        // "4-\u{445}" of a family of four: the number before its ending.
+        let bare = w
+            .split_once('-')
+            .filter(|(_, end)| end.chars().count() <= 2);
+        let n = number(bare.map_or(w, |(n, _)| n))?;
+        (n.fract() == 0.0 && (1.0..=20.0).contains(&n)).then_some(n as u8)
+    };
+    for i in 0..r.t.len() {
+        let Some(n) = people(r.w(i)).filter(|_| !r.used[i]) else {
+            continue;
+        };
+        let around = |p: &String| -> Option<(usize, usize)> {
+            let (before, after) = p.split_once('#')?;
+            let start = i.checked_sub(before.split_whitespace().count())?;
+            if start < i && phrase_at(r, start, i, before) != Some(i - 1) {
+                return None;
+            }
+            let last = after.ends_with('.');
+            let end = match after.trim_end_matches('.').trim() {
+                "" => i,
+                words => phrase_at(r, i + 1, i, words)?,
+            };
+            let over = end + 1 >= r.t.len()
+                || !r.same_part(end + 1, i)
+                || exact(&words().joins, r.w(end + 1));
+            (!last || over).then_some((start, end))
+        };
+        let found = words().occupants.iter().filter_map(around);
+        if let Some((a, b)) = found.max_by_key(|(a, b)| b - a) {
+            f.occupants.push(Said::new(n, &r.quote(a, b)));
+            r.mark(a, b);
+        }
     }
 }
 
@@ -2635,6 +2689,23 @@ mod beside {
             "3",
         ] {
             assert!(!only_yes_or_no(fact), "{fact}");
+        }
+    }
+
+    /// How many people will live in the house (PR 8.2): the replies of
+    /// `tests/briefs/occupants.json`, each with its language, the number read in it (none
+    /// where it speaks of children, storeys or a table) and the words it was read from.
+    #[test]
+    fn the_people_of_the_house_read_without_a_model() {
+        type Row = (Lang, String, Option<u8>, String);
+        let text = include_str!("../../tests/briefs/occupants.json");
+        let rows: Vec<Row> = serde_json::from_str(text).unwrap();
+        for (lang, said, n, quote) in rows {
+            let f = sikkatu_model::lang::with(lang, || parse_fallback(&said));
+            let read = f.occupants.iter();
+            let read: Vec<(u8, &str)> = read.map(|s| (s.value, &*s.source.quote)).collect();
+            let want: Vec<(u8, &str)> = n.map(|n| (n, quote.as_str())).into_iter().collect();
+            assert_eq!(read, want, "{said}");
         }
     }
 

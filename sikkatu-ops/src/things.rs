@@ -252,7 +252,7 @@ fn usual(model: &Project, kind: ThingKind, said: Option<Real>) -> Option<f64> {
 }
 
 /// The name of a room of the plan, or of the brief before there is a plan.
-fn room_name(model: &Project, id: &SpcId) -> Option<String> {
+pub(crate) fn room_name(model: &Project, id: &SpcId) -> Option<String> {
     let of_plan = model.arch.spaces.iter().find(|s| &s.id == id);
     let of_brief = model.brief.program.iter().find(|r| &r.id == id);
     of_plan

@@ -4,8 +4,8 @@
 //! from its row, never on more. Cycles are forbidden. Special rules:
 //! `sikkatu-geom` and `sikkatu-llm` depend on no other `sikkatu-*` crate;
 //! `sikkatu-agent`, `sikkatu-api`, `sikkatu-cli` depend on no subject crate
-//! (brief, plan, struct, norms, solve, design, verify, ifc, docs);
-//! `sikkatu-verify` never depends on solve, design, plan, struct, docs;
+//! (brief, plan, struct, norms, solve, design, verify, ifc, docs, mep);
+//! `sikkatu-verify` never depends on solve, design, plan, struct, docs, mep;
 //! `sikkatu-ifc` and `sikkatu-docs` do not depend on each other;
 //! `xtask` may depend on any crate, the reverse is forbidden.
 
@@ -35,6 +35,7 @@ pub fn allowed_deps(crate_name: &str) -> &'static [&'static str] {
         ],
         "sikkatu-solve" => &["sikkatu-model", "sikkatu-geom", "sikkatu-norms"],
         "sikkatu-design" => &["sikkatu-model", "sikkatu-geom", "sikkatu-norms"],
+        "sikkatu-mep" => &["sikkatu-model", "sikkatu-geom", "sikkatu-norms"],
         "sikkatu-docs" => &["sikkatu-model", "sikkatu-geom", "sikkatu-llm"],
         "sikkatu-ops" => &[
             "sikkatu-geom",
@@ -49,6 +50,7 @@ pub fn allowed_deps(crate_name: &str) -> &'static [&'static str] {
             "sikkatu-solve",
             "sikkatu-design",
             "sikkatu-docs",
+            "sikkatu-mep",
         ],
         "sikkatu-agent" => &["sikkatu-model", "sikkatu-llm", "sikkatu-ops"],
         "sikkatu-api" => &["sikkatu-ops"],
@@ -273,6 +275,7 @@ mod tests {
             "sikkatu-design",
             "sikkatu-plan",
             "sikkatu-struct",
+            "sikkatu-mep",
             "sikkatu-docs",
         ] {
             let m = manifest(&format!("[dependencies]\n{bad}.workspace = true\n"));

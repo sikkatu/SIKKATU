@@ -128,7 +128,20 @@ impl Xy {
 }
 
 /// A point in space: `[x, y, z]` in millimetres; z is up from the level 0.000.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    Default,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    Serialize,
+    Deserialize,
+    JsonSchema,
+)]
 pub struct Xyz(pub Mm, pub Mm, pub Mm);
 
 impl Xyz {

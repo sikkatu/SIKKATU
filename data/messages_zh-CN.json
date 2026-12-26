@@ -778,6 +778,8 @@
     "thing-pitched": "屋顶是坡屋顶，椽子承不住",
     "thing-assumed": "assumed 中重物的重量或尺寸按常见的取值：请给用户看，用户可以说出准确数值。",
     "things-frame-stale": "框架和桩是在这次改动之前选定的：请调用 struct.derive，然后调用 loads.build。",
+    "mep-designed-before": "设备系统是按以前的数据设计的：该设计已过期。",
+    "mep-impossible": "{name}：不可能是 {v} {unit}，可以是 {from} 至 {to} {unit}",
     "things-unsaid": "还没有人问过房子里是否有重物：楼上或屋顶的水箱、按摩浴缸、大鱼缸、三角钢琴、台球桌、保险柜、砖砌炉灶、太阳能板。请询问客户，并用 loads.extra 记下回答（没有这类东西时 none: true）。",
     "solve-no-loads": "荷载还没有汇总：请先调用 loads.build",
     "solve-no-piles": "房屋下还没有桩：需要地质报告（geology.read 或 geology.import），然后重新调用 struct.derive 和 loads.build",
@@ -946,6 +948,8 @@
     "geology.read": "用语言模型读取岩土勘察报告 PDF（inputs/ 中的 file，或 blob）两次：页面顺序不同、请求措辞不同，扫描页作为图像（vision 类）。篇幅长的报告需要几分钟。把录入草稿写入 inputs/geology.draft.json（sikkatu-geology/3 格式），并返回其中的内容概要（summary；短草稿在 draft 中完整给出）和需要询问用户的差异清单：读取结果不同之处、报告中的计算和文字错误、按规则取的值；at 是该值在草稿中的位置，given 是以草稿单位表示的可选值。项目模型不变；在用户答复后由 geology.import 采用草稿。",
     "geology.import": "把钻孔文件（sikkatu-geology/3 或 /2 格式：钻孔柱状图、试验室数据、地层和工程地质单元、静力触探、桩的表格和参数、地基承载力、报告建议）录入 geology 模块；钻孔位置为 x_mm 和 y_mm、从地块点起算的 UTM，或围绕 place 中的钻孔。geology.read 的草稿用 file 采用，用户对差异的答复写在 fix 中：不要重新抄写草稿。错误（geology-*）不写入任何内容；已采用的草稿 inputs/geology.draft.json 会被删除（其字节作为日志行的 blob 保留）。",
     "verify.all": "全部检查或某一范围（scope）：哪些通过、哪些跳过及原因、检查发现的问题、未检查的内容；有错误时 exit 1。",
+    "mep.set": "设备系统的设计依据，按客户的原话：天热时室内的温度和湿度（indoor），热水箱的温度和加热需要几小时（dhw），哪些房间要制冷或不要制冷（cool_rooms），卫生间或厨房里有什么（fixtures，该房间的完整清单），冷水从哪一侧或哪一点进来、压力（kPa，1 巴 = 100）和流量（l/s，1 m³/h = 0.28）（water_inlet），排水从哪里出去（sewer_outlet），水箱和室外机放在哪里（plant），连接管道时的温度（install_t_c）。客户一说就记下来，有平面图之前也一样；quote 是客户的原话，房间写 spc-N。forget 撤回以前说过的。答复中的 unusual 是不常见的数值：告诉客户并再问一次。",
+    "mep.explain": "按 id（eqp、seg、fit、fxt、mop、net）说明设备系统的一个构件：在哪里、多大、与什么相连、从哪里来。答复中的各行可以直接给客户看。",
     "export.all": "输出成果到 out/：模型的 IFC（only=ifc）；生成荷载后有 model.loads.json：荷载及其传到桩的路径；房屋计算后有 model.results.json：挠度、内力和桩的荷载。由 SikkatuCAD 绘制。回答中的 left_out 说明哪个文件没有输出及原因：计算过期时先运行 solve.run。模型有错误时不启动；文件会读回并与模型比对，SikkatuCAD 内核（cadtool 或 cad-lib，inputs/local/tools.json）生成每个元素；回答为 manifest.json。",
     "out.publish": "把房屋发送到 SikkatuCAD（本设备上的应用，可从各个方向查看房屋）：成果文件与当前房屋一致时发送成果，否则发送草稿；同时发送方案图纸。show 指定立即显示什么：house 房屋，loads 各处的荷载，way 重量传到桩的路径，columns 和 piles 柱和桩的受力，used 强度利用率，sag 挠度，moments 和 slabs 梁和板的弯矩，variants 方案图纸。ids：要指出的构件（模型 id）；storey：loads、moments、slabs 所示楼层。answers：对 edits.fetch 中用户备注的处理结果，会写在备注下方并关闭该备注。shown: false 表示 SikkatuCAD 不在屏幕上，房屋在其收件箱中等待。export.all 之后请自行调用。skipped: no-cad-api 表示尚未连接 SikkatuCAD，这不是错误。",
     "edits.fetch": "取回用户在 SikkatuCAD 中完成而项目中还没有的内容：草图放入 inputs/sketch.dxf（由 sketch.read 读取），对方案图纸的答复放入 inputs/（由 answer.read 读取），修改过的模型放入 edited/。fetched：取回了什么。changes：用户对模型做了哪些修改，即动作、元素 id 和以米为单位的参数；repeat：在项目中做同样修改的现成调用，请原样执行。没有 op 的修改没有对应的操作：请告诉用户。notes：用户在房屋上尚未关闭的备注，含元素 id 和文字；处理完一条后，用 out.publish 的 answers 关闭。不删除 SikkatuCAD 中的任何内容。"
@@ -1029,6 +1033,7 @@
     "field_brief.budget": "预算",
     "field_brief.structure": "结构",
     "field_brief.storey_height_mm": "层高",
+    "field_brief.occupants": "居住人数",
     "field_brief.notes": "备注",
     "field_brief.refused_rooms": "不要的房间",
     "field_brief.refused_features": "不要的愿望",
@@ -1291,6 +1296,7 @@
       "solve.run": "房屋计算",
       "design.run": "房屋配筋",
       "roof.run": "屋顶的椽子",
+      "mep.set": "设备系统的输入数据",
       "export.all": "项目成果文件",
       "out.publish": "房屋已发送到 SikkatuCAD",
       "edits.fetch": "来自 SikkatuCAD 的文件"

@@ -357,6 +357,9 @@ pub struct BriefFacts {
     /// The height from floor to floor, metres.
     #[serde(default)]
     pub storey_height_m: Vec<Said<f64>>,
+    /// How many people will live in the house.
+    #[serde(default)]
+    pub occupants: Vec<Said<u8>>,
     /// Kinds of rooms the user does not want.
     #[serde(default)]
     pub refused_rooms: Vec<Said<RoomKind>>,
@@ -419,6 +422,7 @@ impl BriefFacts {
             + self.style.len()
             + self.budget.len()
             + self.storey_height_m.len()
+            + self.occupants.len()
             + self.refused_rooms.len()
             + self.refused_features.len()
             + self.notes.len()

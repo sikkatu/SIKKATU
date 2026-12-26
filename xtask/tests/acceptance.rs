@@ -88,9 +88,9 @@ fn required_dirs_exist() {
     }
 }
 
-/// Every crate has its own line in `[workspace.members]`: exactly the sixteen crates plus `xtask`.
+/// Every crate has its own line in `[workspace.members]`: exactly the seventeen crates plus `xtask`.
 #[test]
-fn workspace_members_are_the_sixteen_crates_and_xtask() {
+fn workspace_members_are_the_seventeen_crates_and_xtask() {
     let text = std::fs::read_to_string(root().join("Cargo.toml")).unwrap();
     let members: Vec<&str> = text
         .lines()
@@ -100,7 +100,7 @@ fn workspace_members_are_the_sixteen_crates_and_xtask() {
         .collect();
     let mut expected: Vec<String> = [
         "geom", "model", "llm", "norms", "verify", "ifc", "brief", "struct", "plan", "solve",
-        "design", "docs", "ops", "agent", "api", "cli",
+        "design", "mep", "docs", "ops", "agent", "api", "cli",
     ]
     .iter()
     .map(|n| format!("sikkatu-{n}"))

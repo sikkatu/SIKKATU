@@ -65,7 +65,7 @@ vendor.show	read	none	yes	8
 vendor.check	read	none	yes	8
 vendor.confirm	additive	none	no	8
 vendor.set	destructive	none	no	8
-mep.set	additive	none	yes	8
+mep.set	additive/destructive	none	yes	8
 mep.explain	read	none	yes	8
 mep.loads	additive	none	yes	8
 vrf.select	additive	none	yes	8

@@ -37,6 +37,7 @@
   "double_height": "Второй свет: {names}.",
   "no_windows": "Без окон: {names}.",
   "storey_height": "Высота этажа: {m} м.",
+  "occupants": "Жить будут: {n} чел.",
   "refused": "Не нужны: {list}.",
   "notes": "Ещё вы сказали: {list}.",
   "roof": "Кровля: {roof}.",

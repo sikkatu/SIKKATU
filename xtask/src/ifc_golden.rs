@@ -9,12 +9,17 @@
 
 use std::path::Path;
 
-/// The samples with a line in `tests/ifc/`.
-pub const SAMPLES: [&str; 2] = ["house-a", "house-b"];
+/// The samples with a line in `tests/ifc/`, each with its project: two houses, and the
+/// building services with something of every kind (PR 8.2).
+const SAMPLES: [(&str, &str); 3] = [
+    ("house-a", "tests/fixtures/house-a/project.json"),
+    ("house-b", "tests/fixtures/house-b/project.json"),
+    ("services", "tests/mep/ifc/project.json"),
+];
 
-/// The `sha256sum` line of the IFC file of `tests/fixtures/<name>/project.json`.
-pub fn line(root: &Path, name: &str) -> Result<String, String> {
-    let path = root.join(format!("tests/fixtures/{name}/project.json"));
+/// The `sha256sum` line of the IFC file of the sample `name`, whose project is `from`.
+fn line(root: &Path, name: &str, from: &str) -> Result<String, String> {
+    let path = root.join(from);
     let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
     let model =
         sikkatu_model::from_json_str(&text).map_err(|i| format!("{name}: {}", i.message))?;
@@ -29,9 +34,9 @@ pub fn line(root: &Path, name: &str) -> Result<String, String> {
 /// The samples whose file differs from their line.
 pub fn differing(root: &Path) -> Result<Vec<String>, String> {
     let mut out = Vec::new();
-    for name in SAMPLES {
+    for (name, from) in SAMPLES {
         let file = root.join(format!("tests/ifc/{name}.sha256"));
-        if std::fs::read_to_string(&file).ok() != Some(line(root, name)?) {
+        if std::fs::read_to_string(&file).ok() != Some(line(root, name, from)?) {
             out.push(name.to_string());
         }
     }
@@ -53,9 +58,9 @@ pub fn run(args: &[String]) -> i32 {
             eprintln!("ifc-golden: --update does not run in CI");
             return 2;
         }
-        for name in SAMPLES {
+        for (name, from) in SAMPLES {
             let file = root.join(format!("tests/ifc/{name}.sha256"));
-            let written = line(&root, name).and_then(|text| {
+            let written = line(&root, name, from).and_then(|text| {
                 std::fs::create_dir_all(root.join("tests/ifc"))
                     .and_then(|()| std::fs::write(&file, text))
                     .map_err(|e| format!("{}: {e}", file.display()))

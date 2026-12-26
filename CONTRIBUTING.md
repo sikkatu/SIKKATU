@@ -28,7 +28,7 @@ branches, pull requests or issues.
   second after a `#!` line) is `SPDX-License-Identifier: AGPL-3.0-or-later`; every
   `Cargo.toml` has `license.workspace = true`. A new dependency needs a licence from the
   allow-list of `deny.toml`; third-party code is recorded in `THIRD_PARTY_NOTICES.md`.
-- **Crates** (`layering`, `workspace_members_are_the_sixteen_crates_and_xtask`): sixteen
+- **Crates** (`layering`, `workspace_members_are_the_seventeen_crates_and_xtask`): seventeen
   `sikkatu-*` crates and `xtask`; which crate may depend on which is in
   `xtask/src/layering.rs`. `sikkatu-llm` is the only crate that sends anything to the
   network; `sikkatu-api` listens on this device alone (`http_loopback_only`).

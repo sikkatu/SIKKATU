@@ -914,5 +914,23 @@
     "on_stud": "{of} 压在螺杆上",
     "beyond": "节点“{joint}”中有钢板超出其焊接或搁置的构件",
     "build_hint": "请重新调用 roof.run；如果问题仍在，说明程序在此处有误：不要按此节点施工。"
+  },
+  "mep_check": {"stale": "设计之后有变化的是：{list}", "parts": {"arch": "房屋平面", "struct": "框架和基础", "lib": "材料、墙体和门窗类型", "packs": "厂家资料", "inputs": "输入数据"}},
+  "mep": {
+    "line": "{label}：{text}",
+    "labels": {"what": "这是什么", "net": "管网", "room": "房间", "under": "底面标高", "axis": "标高", "size": "尺寸", "length": "长度", "fall": "坡度", "joined": "已连接", "open": "未连接", "from": "起点", "to": "终点", "consists": "组成", "charge": "追加冷媒", "host": "位置", "middle": "中心", "serves": "穿过", "sleeve": "套管", "pack": "厂家资料", "locked": "已锁定", "made": "来源"},
+    "equipment": {"odu": "室外机", "idu": "室内机", "ms": "冷热切换盒", "hydro": "水力模块", "tank": "热水箱", "expansion": "膨胀罐", "pump": "水泵", "valve": "阀门", "manifold": "分水器", "air_inlet": "墙式进风口", "exhaust_fan": "排气扇", "hood": "抽油烟机"},
+    "valve": {"isolating": "关断阀", "check": "止回阀", "pressure_relief": "安全阀", "pressure_reducing": "减压阀", "mixing": "混水阀", "air_release": "排气阀", "drain": "泄水阀"},
+    "net": {"refrigerant": "冷媒", "condensate": "冷凝水排水", "cold_water": "冷水", "hot_water": "热水", "hot_recirc": "热水循环回水", "hydro_loop": "水力模块回路", "sewer": "排水", "exhaust_duct": "排风", "control": "控制线"},
+    "run": {"liquid": "冷媒液管", "gas_low": "冷媒低压气管", "gas_high": "冷媒高压气管", "gas": "冷媒气管"},
+    "fitting": {"bend": "弯头", "tee": "三通", "branch_joint": "冷媒分歧管", "reducer": "异径管", "adapter": "转换接头", "coupling": "直通接头", "cleanout": "清扫口", "cap": "管帽"},
+    "fixture": {"wc": "坐便器", "washbasin": "洗手盆", "bath": "浴缸", "shower": "淋浴", "kitchen_sink": "厨房水槽", "dishwasher": "洗碗机", "washing_machine": "洗衣机", "hob": "灶具", "floor_drain": "地漏", "hose_tap": "浇水龙头"},
+    "opening": {"vent_in": "进风口孔洞", "vent_out": "排风孔洞", "hood": "抽油烟机孔洞", "refrig": "冷媒管孔洞", "condensate": "冷凝水管孔洞", "water": "给水管孔洞", "sewer": "排水管孔洞", "riser": "立管孔洞", "cable": "电缆孔洞"},
+    "port": {"liquid": "液管", "gas": "气管", "gas_low": "低压气管", "gas_high": "高压气管", "condensate": "冷凝水", "cold": "冷水", "hot": "热水", "recirc": "热水回水", "loop_out": "回路出口", "loop_in": "回路进口", "waste": "排水", "air": "风口", "control": "控制线"},
+    "material": {"copper": "铜", "polypropylene": "聚丙烯", "pvc": "硬聚氯乙烯", "polyethylene": "聚乙烯", "steel": "钢", "galvanized_steel": "镀锌钢", "stainless_steel": "不锈钢", "aluminium": "铝"},
+    "level": {"ceiling_void": "吊顶内", "floor_layer": "地面垫层内", "under_slab": "底板下", "riser": "立管", "niche": "墙龛内"},
+    "phrases": {"of_id": "{name}（{id}）", "round": "⌀{d}", "wall": "壁厚 {v}", "insulation": "保温层 {v}", "fall": "每米至少 {v}", "nothing": "未连接任何构件", "consists": "管段 {runs} 段，管件 {fittings} 个，总长 {length}", "charge": "{kg} 千克", "in_wall": "在墙 {id} 中", "in_slab": "在楼板 {id} 中", "in_footing": "在基础 {id} 中", "along_wall": "距墙起点 {along}，高于地面 {z}", "along_beam": "距地梁起点 {along}，标高 {z}", "in_plan": "平面上 x {x}，y {y}", "sleeve": "⌀{d}，壁厚 {wall}，长 {length}，{material}", "locked": "程序不会移动它", "made": "规则 {rule}，日志第 {line} 行", "made_user": "用户的要求，日志第 {line} 行", "made_external": "文件被手工修改，日志第 {line} 行"},
+    "unusual": "{name}：{v} {unit}；通常为 {from} 至 {to} {unit}。",
+    "numbers": {"indoor_c": {"name": "室内温度", "unit": "°C"}, "indoor_pct": {"name": "室内湿度", "unit": "%"}, "tank_c": {"name": "水箱热水温度", "unit": "°C"}, "heat_h": {"name": "水箱加热时间", "unit": "小时"}, "inlet_kpa": {"name": "进水压力", "unit": "千帕"}, "inlet_l_s": {"name": "进水流量", "unit": "升每秒"}, "install_c": {"name": "连接管道时的温度", "unit": "°C"}}
   }
 }

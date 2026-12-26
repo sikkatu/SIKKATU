@@ -5,11 +5,11 @@
 //! the doors and windows and the doors and windows themselves (which carry their
 //! overall size) are written with the schema-checked `EntityBuilder`; the other
 //! building elements with `ifc_occurrence::create`, which also checks the
-//! `PredefinedType`. The STEP header has
+//! `PredefinedType`; the building services by [`services`]. The STEP header has
 //! no clock: its time is `meta.updated_at`. Placements and bodies use only `+ - * /` and
-//! `sqrt` on `f64`, which round the same on every machine, so one model gives the same
-//! bytes on x86_64 and on aarch64 (S-IFC). Elements are written in the order of their
-//! id numbers.
+//! `sqrt` on `f64`, which round the same on every machine, and `libm` where a pipe bends or a
+//! device is turned, so one model gives the same bytes on x86_64 and on aarch64 (S-IFC).
+//! Elements are written in the order of their id numbers.
 
 use std::collections::BTreeMap;
 
@@ -28,6 +28,9 @@ use sikkatu_model::{
 };
 
 use crate::ifc_map::{self as map, by_number, guid, CommonSet, Prop};
+
+mod services;
+use services::Cut;
 
 /// How many bars the file carries. Bars arrive with phase 5; until then every value
 /// writes the same file.
@@ -225,6 +228,13 @@ struct Writer<'p> {
     commons: BTreeMap<String, (CommonSet, Vec<EntityId>)>,
     /// Doors and windows by their type (`otp` and the way it opens).
     fill_types: BTreeMap<String, (EntityId, Vec<EntityId>)>,
+    /// Walls, slabs and footings, for the openings of the building services.
+    hosts: BTreeMap<String, services::Host>,
+    /// The rooms, and the devices and appliances that stand in them.
+    spaces: BTreeMap<String, EntityId>,
+    rooms: BTreeMap<String, Vec<EntityId>>,
+    /// The colours of the systems, by their names.
+    styles: BTreeMap<&'static str, EntityId>,
 }
 
 impl<'p> Writer<'p> {
@@ -264,6 +274,10 @@ impl<'p> Writer<'p> {
             associations: BTreeMap::new(),
             commons: BTreeMap::new(),
             fill_types: BTreeMap::new(),
+            hosts: BTreeMap::new(),
+            spaces: BTreeMap::new(),
+            rooms: BTreeMap::new(),
+            styles: BTreeMap::new(),
         };
         w.origin = w.point3([0.0, 0.0, 0.0]);
         w.ident = w.ent("IfcAxis2Placement3D", vec![("Location", r(w.origin))]);
@@ -695,6 +709,11 @@ impl<'p> Writer<'p> {
 
     /// `SKT_Element`: the id of the element and where it came from.
     fn skt_element(&mut self, id: &str, origin: Option<&Origin>, element: EntityId) {
+        self.skt_elements(id, origin, &[element]);
+    }
+
+    /// The same of an element that became several products.
+    fn skt_elements(&mut self, id: &str, origin: Option<&Origin>, elements: &[EntityId]) {
         let mut props = vec![self.ent(
             "IfcPropertySingleValue",
             vec![
@@ -724,7 +743,7 @@ impl<'p> Writer<'p> {
             "IfcRelDefinesByProperties",
             vec![
                 ("GlobalId", t(&self.gid(&["defines", "SKT_Element", id]))),
-                ("RelatedObjects", refs(&[element])),
+                ("RelatedObjects", refs(elements)),
                 ("RelatingPropertyDefinition", r(pset)),
             ],
         );
@@ -949,6 +968,7 @@ impl<'p> Writer<'p> {
         for x in map::placed(p) {
             self.thing(&x);
         }
+        self.services(building);
         self.axes();
         self.relationships();
     }
@@ -1004,6 +1024,11 @@ impl<'p> Writer<'p> {
                         Prop::Bool(b) => typed("IFCBOOLEAN", Value::Bool(*b)),
                         Prop::Count(n) => typed("IFCCOUNTMEASURE", Value::Integer(*n)),
                         Prop::Length(x) => typed("IFCPOSITIVELENGTHMEASURE", f(*x)),
+                        Prop::Level(x) => typed("IFCLENGTHMEASURE", f(*x)),
+                        Prop::Ratio(x) => typed("IFCPOSITIVERATIOMEASURE", f(*x)),
+                        Prop::Angle(x) => typed("IFCPOSITIVEPLANEANGLEMEASURE", f(*x)),
+                        Prop::Label(x) => typed("IFCLABEL", t(x)),
+                        Prop::Text(x) => typed("IFCTEXT", t(x)),
                     };
                     self.ent(
                         "IfcPropertySingleValue",
@@ -1100,6 +1125,13 @@ impl<'p> Writer<'p> {
         if let Some(st) = self.storeys.get_mut(s.level.as_str()) {
             st.spaces.push(e);
         }
+        self.spaces.insert(s.id.as_str().to_string(), e);
+    }
+
+    /// A wall, a slab or a footing that openings of the building services may be cut in.
+    fn host(&mut self, id: &str, entity: EntityId, place: EntityId, cut: services::Cut) {
+        let host = services::Host { entity, place, cut };
+        self.hosts.insert(id.to_string(), host);
     }
 
     fn wall(&mut self, w: &Wall) {
@@ -1181,6 +1213,8 @@ impl<'p> Writer<'p> {
             e,
         );
         self.contain(w.level.as_str(), e);
+        let zero = 0.0;
+        self.host(w.id.as_str(), e, place, Cut::Side { thickness, zero });
         let openings: Vec<&Opening> = by_number(&self.p.arch.openings, |o| o.id.as_str())
             .into_iter()
             .filter(|o| o.host == w.id)
@@ -1428,6 +1462,7 @@ impl<'p> Writer<'p> {
             e,
         );
         self.contain(s.level.as_str(), e);
+        self.host(s.id.as_str(), e, place, Cut::Down { thickness });
     }
 
     fn column(&mut self, c: &Column) {
@@ -1547,6 +1582,7 @@ impl<'p> Writer<'p> {
 
     fn footing(&mut self, x: &Footing) {
         let storey = self.storey_at(x.top_z_mm.0);
+        let mut cut = Cut::Down { thickness: 0.0 };
         let made = match x.kind {
             FootingKind::GradeBeam => {
                 let (Some(a), Some(b), Some(sec)) = (&x.a, &x.b, &x.section) else {
@@ -1556,6 +1592,10 @@ impl<'p> Writer<'p> {
                     ));
                     return;
                 };
+                if let Some((thickness, h)) = self.section(sec) {
+                    let zero = mm(x.top_z_mm.0) - h / 2.0;
+                    cut = Cut::Side { thickness, zero };
+                }
                 self.member(a, b, x.top_z_mm.0, sec, &storey)
             }
             FootingKind::Raft | FootingKind::PileCap => {
@@ -1580,6 +1620,7 @@ impl<'p> Writer<'p> {
                 let profile = self.outline(&outer, &[]);
                 let solid = self.extrude(profile, th, None);
                 let body = self.body(&[solid]);
+                cut = Cut::Down { thickness: th };
                 Some((place, body))
             }
         };
@@ -1618,6 +1659,7 @@ impl<'p> Writer<'p> {
         };
         self.common(common, e);
         self.contain(&storey, e);
+        self.host(x.id.as_str(), e, place, cut);
     }
 
     fn pile(&mut self, x: &Pile) {

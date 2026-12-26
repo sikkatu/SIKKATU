@@ -26,6 +26,7 @@ pub mod journal;
 pub mod llm;
 pub mod loads;
 pub mod lock;
+pub mod mep;
 pub mod ops;
 pub mod plan;
 pub mod plot;

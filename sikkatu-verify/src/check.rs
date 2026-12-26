@@ -152,6 +152,11 @@ pub trait Check: Send + Sync {
     fn scope(&self) -> Scope;
     /// Every code the check can give; each has its spoiled sample in `tests/fixtures/bad/`.
     fn codes(&self) -> Vec<Code>;
+    /// Whether the house has what the check is about. One it does not concern is not named in
+    /// the answer at all, neither among those that ran nor among the skipped (PR 8.2).
+    fn concerns(&self, _model: &Project) -> bool {
+        true
+    }
     /// Why the check does not run on this context (`no-release`, `no-cad-view`,
     /// `no-results`), or `None` when it runs. A check that does not run is listed in
     /// `checks_skipped`.

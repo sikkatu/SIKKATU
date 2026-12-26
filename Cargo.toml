@@ -12,6 +12,7 @@ members = [
     "sikkatu-plan",
     "sikkatu-solve",
     "sikkatu-design",
+    "sikkatu-mep",
     "sikkatu-docs",
     "sikkatu-ops",
     "sikkatu-agent",
@@ -38,6 +39,7 @@ sikkatu-struct = { path = "sikkatu-struct" }
 sikkatu-plan = { path = "sikkatu-plan" }
 sikkatu-solve = { path = "sikkatu-solve" }
 sikkatu-design = { path = "sikkatu-design" }
+sikkatu-mep = { path = "sikkatu-mep" }
 sikkatu-docs = { path = "sikkatu-docs" }
 sikkatu-ops = { path = "sikkatu-ops" }
 sikkatu-agent = { path = "sikkatu-agent" }

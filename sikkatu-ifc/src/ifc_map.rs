@@ -202,6 +202,25 @@ pub fn planned_with(p: &Project, rafters: Option<&RoofFrame>) -> Vec<Planned> {
     for x in placed(p) {
         out.push(element(thing_class(x.thing.kind).0, x.thing.id.as_str()));
     }
+    for x in crate::mep::parts(p).parts {
+        let mut key = x.key();
+        out.push(match key[..] {
+            [id] => element(x.class, id),
+            _ => part(x.class, &key),
+        });
+        key.push("port");
+        for q in &x.ports {
+            key.push(&q.name);
+            out.push(part(crate::mep::IFCDISTRIBUTIONPORT, &key));
+            key.pop();
+        }
+    }
+    for o in by_number(&p.mep.openings, |o| o.id.as_str()) {
+        out.push(element(IFCOPENINGELEMENT, o.id.as_str()));
+        if o.sleeve.is_some() {
+            out.push(part(IFCBUILDINGELEMENTPROXY, &[o.id.as_str(), "sleeve"]));
+        }
+    }
     let (across, along) = axes(p);
     if !across.is_empty() && !along.is_empty() && !p.levels.is_empty() {
         out.push(part(IFCGRID, &["grid"]));
@@ -342,7 +361,15 @@ pub fn space_external(kind: RoomKind) -> bool {
 pub enum Prop {
     Bool(bool),
     Count(i64),
+    /// A length above zero.
     Length(f64),
+    /// A height that may lie below 0.000.
+    Level(f64),
+    Ratio(f64),
+    /// Radians.
+    Angle(f64),
+    Label(String),
+    Text(String),
 }
 
 /// The common property set of a class (`Pset_*Common`) and its values for one element.

@@ -3114,6 +3114,7 @@ dependencies = [
 name = "sikkatu-ifc"
 version = "0.0.0"
 dependencies = [
+ "libm",
  "openbim-ifc",
  "serde_json",
  "sikkatu-geom",
@@ -3134,6 +3135,17 @@ dependencies = [
  "sha2",
  "tempfile",
  "ureq",
+]
+
+[[package]]
+name = "sikkatu-mep"
+version = "0.0.0"
+dependencies = [
+ "schemars",
+ "serde",
+ "serde_json",
+ "sikkatu-model",
+ "sikkatu-norms",
 ]
 
 [[package]]
@@ -3174,6 +3186,7 @@ dependencies = [
  "sikkatu-geom",
  "sikkatu-ifc",
  "sikkatu-llm",
+ "sikkatu-mep",
  "sikkatu-model",
  "sikkatu-norms",
  "sikkatu-plan",

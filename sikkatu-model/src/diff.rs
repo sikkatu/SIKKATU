@@ -9,7 +9,8 @@
 //!   block that are not elements, such as `arch.derived_from` or `geology.report`) has an
 //!   empty `id`; its `path` starts at the block name: `/site/boundary/value`.
 //! * Objects are compared field by field; arrays that are not element arrays and plain
-//!   values are compared whole. `null` and an absent field are the same.
+//!   values are compared whole. `null` and an absent field are the same, and so are the block
+//!   `mep` that is left out of the file and one with nothing in it.
 //! * The `meta` block is not part of the delta.
 //!
 //! Applying a delta forward to the old model gives the new one, and backward to the new
@@ -38,7 +39,7 @@ pub struct DeltaEntry {
 }
 
 /// The element arrays of the model: pointer and id prefix.
-pub const COLLECTIONS: [(&str, &str); 18] = [
+pub const COLLECTIONS: [(&str, &str); 24] = [
     ("/geology/boreholes", "bh"),
     ("/levels", "lvl"),
     ("/grid", "grd"),
@@ -57,6 +58,12 @@ pub const COLLECTIONS: [(&str, &str); 18] = [
     ("/struct/footings", "ftg"),
     ("/struct/piles", "pil"),
     ("/loads/cases", "lc"),
+    ("/mep/equipment", "eqp"),
+    ("/mep/nets", "net"),
+    ("/mep/segments", "seg"),
+    ("/mep/fittings", "fit"),
+    ("/mep/fixtures", "fxt"),
+    ("/mep/openings", "mop"),
 ];
 
 /// Why a delta does not apply.
@@ -94,9 +101,22 @@ fn esc(key: &str) -> String {
 fn model_value(p: &Project) -> Result<Value, DeltaError> {
     let mut q = p.clone();
     q.normalize();
-    let mut v = serde_json::to_value(&q).map_err(|e| DeltaError::Json(e.to_string()))?;
+    let mut v = with_services(&q)?;
     if let Value::Object(m) = &mut v {
         m.remove("meta");
+    }
+    Ok(v)
+}
+
+/// The model with the block of the building services even when it is empty, so that what
+/// comes into it is recorded and applied as in any other block.
+fn with_services(p: &Project) -> Result<Value, DeltaError> {
+    let json = |e: serde_json::Error| DeltaError::Json(e.to_string());
+    let mut v = serde_json::to_value(p).map_err(json)?;
+    if let Value::Object(m) = &mut v {
+        if !m.contains_key("mep") {
+            m.insert("mep".into(), serde_json::to_value(&p.mep).map_err(json)?);
+        }
     }
     Ok(v)
 }
@@ -199,7 +219,7 @@ pub fn revert_delta(model: &Project, delta: &[DeltaEntry]) -> Result<Project, De
 }
 
 fn run(model: &Project, delta: &[DeltaEntry], forward: bool) -> Result<Project, DeltaError> {
-    let mut v = serde_json::to_value(model).map_err(|e| DeltaError::Json(e.to_string()))?;
+    let mut v = with_services(model)?;
     let steps: Box<dyn Iterator<Item = &DeltaEntry>> = if forward {
         Box::new(delta.iter())
     } else {

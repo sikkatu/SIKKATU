@@ -59,6 +59,7 @@
   "double_height": "เพดานสูงสองชั้น: {names}",
   "no_windows": "ไม่มีหน้าต่าง: {names}",
   "storey_height": "ความสูงชั้น: {m} ม.",
+  "occupants": "ผู้อยู่อาศัย: {n} คน",
   "refused": "ไม่ต้องการ: {list}",
   "notes": "คุณยังบอกอีกว่า: {list}",
   "roof": "หลังคา: {roof}",

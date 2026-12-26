@@ -15,11 +15,12 @@ use serde::{Deserialize, Serialize};
 
 use crate::fact::{Fact, Origin, Source};
 use crate::ids::*;
+use crate::mep::Mep;
 use crate::rafters::RafterKind;
 use crate::units::{Deg, Mm, Real, Xy, Xyz};
 
 /// The version of the schema this crate reads and writes.
-pub const SCHEMA_VERSION: &str = "1.14.0";
+pub const SCHEMA_VERSION: &str = "1.15.0";
 
 /// The norm package of a new project.
 pub const DEFAULT_NORM_PACKAGE: &str = "sp-ru";
@@ -41,6 +42,9 @@ pub struct Project {
     pub structure: StructBlock,
     pub loads: Loads,
     pub design_settings: DesignSettings,
+    /// The building services (schema 1.15, PR 8.2), left out while there are none.
+    #[serde(default, skip_serializing_if = "Mep::is_empty")]
+    pub mep: Mep,
 }
 
 // ---------------------------------------------------------------- meta
@@ -490,6 +494,10 @@ pub struct Brief {
     /// The height from floor to floor the user names (schema 1.5).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub storey_height_mm: Option<Fact<Mm>>,
+    /// How many people live in the house (schema 1.15, PR 8.2): hot water, waste and the heat
+    /// to take out of the rooms go by them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub occupants: Option<Fact<u8>>,
     /// Wishes the brief has no field for, each with the user's words (schema 1.5): nothing
     /// the user says is lost.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -871,6 +879,9 @@ pub struct WallType {
     pub thickness_mm: Mm,
     pub material: MatId,
     pub infill_gap: bool,
+    /// The heat it lets through, W/(m2 K) (schema 1.15).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub u_w_m2k: Option<Fact<Real>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub origin: Option<Origin>,
 }
@@ -896,6 +907,17 @@ pub struct OpeningType {
     pub depth_mm: Option<Mm>,
     #[serde(default, skip_serializing_if = "is_false")]
     pub custom: bool,
+    /// The heat it lets through with its frame, W/(m2 K) (schema 1.15).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub u_w_m2k: Option<Fact<Real>>,
+    /// Of a window: the share of the heat of the sun that comes in through it, 0 to 1
+    /// (schema 1.15).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shgc: Option<Fact<Real>>,
+    /// Of a door: the free area under it or in its grille for the air to pass, cm2
+    /// (schema 1.15).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transfer_cm2: Option<Fact<Real>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub origin: Option<Origin>,
 }
@@ -2113,6 +2135,7 @@ impl Project {
             structure: StructBlock::default(),
             loads: Loads::default(),
             design_settings: DesignSettings::default(),
+            mep: Mep::default(),
         }
     }
 
@@ -2140,6 +2163,12 @@ impl Project {
             self.structure.footings,
             self.structure.piles,
             self.loads.cases,
+            self.mep.equipment,
+            self.mep.nets,
+            self.mep.segments,
+            self.mep.fittings,
+            self.mep.fixtures,
+            self.mep.openings,
         );
     }
 
@@ -2165,6 +2194,7 @@ impl Project {
             + s.piles.len()
             + self.loads.cases.len()
             + self.design_settings.things().len()
+            + self.mep.element_count()
     }
 
     /// Sorts every element array and every list of ids by id: the canonical order.
@@ -2202,5 +2232,6 @@ impl Project {
         if let Some(things) = &mut self.design_settings.things {
             things.sort_by(|a, b| a.id.cmp(&b.id));
         }
+        self.mep.normalize();
     }
 }

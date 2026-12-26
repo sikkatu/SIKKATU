@@ -551,6 +551,7 @@ pub fn build_rooms(
             thickness_mm: Mm(ext_t),
             material: mat.clone(),
             infill_gap: false,
+            u_w_m2k: None,
             origin: None,
         },
         WallType {
@@ -559,6 +560,7 @@ pub fn build_rooms(
             thickness_mm: Mm(int_t),
             material: mat,
             infill_gap: false,
+            u_w_m2k: None,
             origin: None,
         },
     ];

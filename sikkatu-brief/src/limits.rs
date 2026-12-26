@@ -40,6 +40,7 @@ struct Limits {
     rooms_total: f64,
     budget_total: [f64; 2],
     storey_height_m: [f64; 2],
+    occupants: [f64; 2],
     note_chars: usize,
 }
 
@@ -111,6 +112,7 @@ pub fn facts_schema() -> Value {
     own(&mut s, "setback_m", "Said_double", l.setback_m);
     own(&mut s, "total_area_m2", "Said_double", l.total_area_m2);
     own(&mut s, "storey_height_m", "Said_double", l.storey_height_m);
+    own(&mut s, "occupants", "Said_uint8", l.occupants);
     // A note is a short wish, not a retelling.
     let mut note = def(&s, "Said_string");
     note["properties"]["value"]["maxLength"] = json!(l.note_chars);
@@ -273,6 +275,10 @@ pub fn limit_problems(answer: &Value) -> Vec<Problem> {
             l.storey_height_m,
             "the height of a storey, m,",
         );
+    }
+    for (i, it) in items("occupants") {
+        let at = format!("/occupants/{i}/value");
+        check(at, it.get("value"), l.occupants, "the people in the house");
     }
     for (i, it) in items("links") {
         for end in ["a_floor", "b_floor"] {

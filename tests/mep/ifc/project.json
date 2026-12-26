@@ -1,0 +1,5282 @@
+{
+  "meta": {
+    "uuid": "00000000-0000-4000-8000-0000000000ae",
+    "title": "Services: one of each",
+    "schema_version": "1.15.0",
+    "created_at": "2026-01-01T00:00:00Z",
+    "updated_at": "2026-01-01T00:00:00Z",
+    "engine_version": "0.0.0",
+    "norm_package": "sp-ru",
+    "next_id": {
+      "eqp": 20,
+      "fit": 31,
+      "ftg": 2,
+      "fxt": 11,
+      "grd": 6,
+      "lvl": 3,
+      "mat": 3,
+      "mop": 26,
+      "net": 10,
+      "opn": 6,
+      "otp": 3,
+      "sec": 2,
+      "seg": 79,
+      "slb": 3,
+      "spc": 5,
+      "wal": 15,
+      "wtp": 3
+    }
+  },
+  "site": {},
+  "geology": {
+    "boreholes": [],
+    "piles": [],
+    "shallow": [],
+    "recommendations": []
+  },
+  "hazards": {},
+  "brief": {
+    "program": [],
+    "features": [],
+    "occupants": {
+      "value": 4,
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "there are four of us"
+      }
+    },
+    "assumptions": [],
+    "open_questions": []
+  },
+  "levels": [
+    {
+      "id": "lvl-1",
+      "name": "Ground floor",
+      "elevation_mm": 0,
+      "height_mm": 3000,
+      "origin": {
+        "op": 1,
+        "rule": "external"
+      }
+    },
+    {
+      "id": "lvl-2",
+      "name": "Upper floor",
+      "elevation_mm": 3000,
+      "height_mm": 3000,
+      "origin": {
+        "op": 1,
+        "rule": "external"
+      }
+    }
+  ],
+  "grid": [
+    {
+      "id": "grd-1",
+      "dir": "x",
+      "pos_mm": 0,
+      "label": "1",
+      "from_mm": -1000,
+      "to_mm": 6000,
+      "origin": {
+        "op": 1,
+        "rule": "external"
+      }
+    },
+    {
+      "id": "grd-2",
+      "dir": "x",
+      "pos_mm": 3000,
+      "label": "2",
+      "from_mm": -1000,
+      "to_mm": 6000,
+      "origin": {
+        "op": 1,
+        "rule": "external"
+      }
+    },
+    {
+      "id": "grd-3",
+      "dir": "x",
+      "pos_mm": 8000,
+      "label": "3",
+      "from_mm": -1000,
+      "to_mm": 6000,
+      "origin": {
+        "op": 1,
+        "rule": "external"
+      }
+    },
+    {
+      "id": "grd-4",
+      "dir": "y",
+      "pos_mm": 0,
+      "label": "A",
+      "from_mm": -1000,
+      "to_mm": 9000,
+      "origin": {
+        "op": 1,
+        "rule": "external"
+      }
+    },
+    {
+      "id": "grd-5",
+      "dir": "y",
+      "pos_mm": 5000,
+      "label": "B",
+      "from_mm": -1000,
+      "to_mm": 9000,
+      "origin": {
+        "op": 1,
+        "rule": "external"
+      }
+    }
+  ],
+  "lib": {
+    "materials": [
+      {
+        "id": "mat-1",
+        "kind": "concrete",
+        "grade": "C25/30",
+        "norm_class": "B25",
+        "density_kg_m3": 2500,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "mat-2",
+        "kind": "masonry",
+        "grade": "AAC block",
+        "norm_class": "D600",
+        "density_kg_m3": 600,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      }
+    ],
+    "sections": [
+      {
+        "id": "sec-1",
+        "shape": "rect",
+        "b_mm": 250,
+        "h_mm": 400,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      }
+    ],
+    "wall_types": [
+      {
+        "id": "wtp-1",
+        "name": "Outer wall 200",
+        "thickness_mm": 200,
+        "material": "mat-2",
+        "infill_gap": false,
+        "u_w_m2k": {
+          "value": 0.72,
+          "source": {
+            "kind": "default",
+            "rule": "walls.aac"
+          }
+        },
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wtp-2",
+        "name": "Partition 100",
+        "thickness_mm": 100,
+        "material": "mat-2",
+        "infill_gap": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      }
+    ],
+    "opening_types": [
+      {
+        "id": "otp-1",
+        "name": "Door 900",
+        "kind": "door",
+        "width_mm": 900,
+        "height_mm": 2100,
+        "sill_mm": 0,
+        "transfer_cm2": {
+          "value": 150,
+          "source": {
+            "kind": "default",
+            "rule": "doors.undercut"
+          }
+        },
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "otp-2",
+        "name": "Window 1200",
+        "kind": "window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_mm": 900,
+        "u_w_m2k": {
+          "value": 2.8,
+          "source": {
+            "kind": "default",
+            "rule": "windows.double"
+          }
+        },
+        "shgc": {
+          "value": 0.4,
+          "source": {
+            "kind": "default",
+            "rule": "windows.double"
+          }
+        },
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      }
+    ]
+  },
+  "arch": {
+    "spaces": [
+      {
+        "id": "spc-1",
+        "level": "lvl-1",
+        "kind": "utility",
+        "name": "Utility",
+        "contour": [
+          [
+            0,
+            0
+          ],
+          [
+            3000,
+            0
+          ],
+          [
+            3000,
+            5000
+          ],
+          [
+            0,
+            5000
+          ]
+        ],
+        "net_area_m2": 13.68,
+        "open_sides": [],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "spc-2",
+        "level": "lvl-1",
+        "kind": "kitchen",
+        "name": "Kitchen",
+        "contour": [
+          [
+            3000,
+            0
+          ],
+          [
+            8000,
+            0
+          ],
+          [
+            8000,
+            5000
+          ],
+          [
+            3000,
+            5000
+          ]
+        ],
+        "net_area_m2": 23.28,
+        "open_sides": [],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "spc-3",
+        "level": "lvl-2",
+        "kind": "bathroom",
+        "name": "Bathroom",
+        "contour": [
+          [
+            0,
+            0
+          ],
+          [
+            3000,
+            0
+          ],
+          [
+            3000,
+            5000
+          ],
+          [
+            0,
+            5000
+          ]
+        ],
+        "net_area_m2": 13.68,
+        "open_sides": [],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "spc-4",
+        "level": "lvl-2",
+        "kind": "bedroom",
+        "name": "Bedroom",
+        "contour": [
+          [
+            3000,
+            0
+          ],
+          [
+            8000,
+            0
+          ],
+          [
+            8000,
+            5000
+          ],
+          [
+            3000,
+            5000
+          ]
+        ],
+        "net_area_m2": 23.28,
+        "open_sides": [],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      }
+    ],
+    "walls": [
+      {
+        "id": "wal-1",
+        "level": "lvl-1",
+        "a": [
+          0,
+          0
+        ],
+        "b": [
+          3000,
+          0
+        ],
+        "type": "wtp-1",
+        "height_mm": 3000,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-2",
+        "level": "lvl-1",
+        "a": [
+          3000,
+          0
+        ],
+        "b": [
+          8000,
+          0
+        ],
+        "type": "wtp-1",
+        "height_mm": 3000,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-3",
+        "level": "lvl-1",
+        "a": [
+          8000,
+          0
+        ],
+        "b": [
+          8000,
+          5000
+        ],
+        "type": "wtp-1",
+        "height_mm": 3000,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-4",
+        "level": "lvl-1",
+        "a": [
+          8000,
+          5000
+        ],
+        "b": [
+          3000,
+          5000
+        ],
+        "type": "wtp-1",
+        "height_mm": 3000,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-5",
+        "level": "lvl-1",
+        "a": [
+          3000,
+          5000
+        ],
+        "b": [
+          0,
+          5000
+        ],
+        "type": "wtp-1",
+        "height_mm": 3000,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-6",
+        "level": "lvl-1",
+        "a": [
+          0,
+          5000
+        ],
+        "b": [
+          0,
+          0
+        ],
+        "type": "wtp-1",
+        "height_mm": 3000,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-7",
+        "level": "lvl-1",
+        "a": [
+          3000,
+          0
+        ],
+        "b": [
+          3000,
+          5000
+        ],
+        "type": "wtp-2",
+        "height_mm": 3000,
+        "external": false,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-8",
+        "level": "lvl-2",
+        "a": [
+          0,
+          0
+        ],
+        "b": [
+          3000,
+          0
+        ],
+        "type": "wtp-1",
+        "height_mm": 3000,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-9",
+        "level": "lvl-2",
+        "a": [
+          3000,
+          0
+        ],
+        "b": [
+          8000,
+          0
+        ],
+        "type": "wtp-1",
+        "height_mm": 3000,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-10",
+        "level": "lvl-2",
+        "a": [
+          8000,
+          0
+        ],
+        "b": [
+          8000,
+          5000
+        ],
+        "type": "wtp-1",
+        "height_mm": 3000,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-11",
+        "level": "lvl-2",
+        "a": [
+          8000,
+          5000
+        ],
+        "b": [
+          3000,
+          5000
+        ],
+        "type": "wtp-1",
+        "height_mm": 3000,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-12",
+        "level": "lvl-2",
+        "a": [
+          3000,
+          5000
+        ],
+        "b": [
+          0,
+          5000
+        ],
+        "type": "wtp-1",
+        "height_mm": 3000,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-13",
+        "level": "lvl-2",
+        "a": [
+          0,
+          5000
+        ],
+        "b": [
+          0,
+          0
+        ],
+        "type": "wtp-1",
+        "height_mm": 3000,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-14",
+        "level": "lvl-2",
+        "a": [
+          3000,
+          0
+        ],
+        "b": [
+          3000,
+          5000
+        ],
+        "type": "wtp-2",
+        "height_mm": 3000,
+        "external": false,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      }
+    ],
+    "openings": [
+      {
+        "id": "opn-1",
+        "host": "wal-2",
+        "kind": "door",
+        "offset_mm": 600,
+        "width_mm": 900,
+        "sill_mm": 0,
+        "head_mm": 2100,
+        "type": "otp-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "opn-2",
+        "host": "wal-7",
+        "kind": "door",
+        "offset_mm": 1000,
+        "width_mm": 900,
+        "sill_mm": 0,
+        "head_mm": 2100,
+        "type": "otp-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "opn-3",
+        "host": "wal-3",
+        "kind": "window",
+        "offset_mm": 1900,
+        "width_mm": 1200,
+        "sill_mm": 900,
+        "head_mm": 2100,
+        "type": "otp-2",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "opn-4",
+        "host": "wal-14",
+        "kind": "door",
+        "offset_mm": 500,
+        "width_mm": 900,
+        "sill_mm": 0,
+        "head_mm": 2100,
+        "type": "otp-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "opn-5",
+        "host": "wal-10",
+        "kind": "window",
+        "offset_mm": 2600,
+        "width_mm": 1200,
+        "sill_mm": 900,
+        "head_mm": 2100,
+        "type": "otp-2",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      }
+    ],
+    "stairs": [],
+    "roofs": []
+  },
+  "struct": {
+    "columns": [],
+    "beams": [],
+    "slabs": [
+      {
+        "id": "slb-1",
+        "level": "lvl-1",
+        "contour": [
+          [
+            0,
+            0
+          ],
+          [
+            8000,
+            0
+          ],
+          [
+            8000,
+            5000
+          ],
+          [
+            0,
+            5000
+          ]
+        ],
+        "thickness_mm": 120,
+        "span_type": "two_way",
+        "holes": [],
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "slb-2",
+        "level": "lvl-2",
+        "contour": [
+          [
+            0,
+            0
+          ],
+          [
+            8000,
+            0
+          ],
+          [
+            8000,
+            5000
+          ],
+          [
+            0,
+            5000
+          ]
+        ],
+        "thickness_mm": 120,
+        "span_type": "two_way",
+        "holes": [],
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      }
+    ],
+    "footings": [
+      {
+        "id": "ftg-1",
+        "kind": "grade_beam",
+        "a": {
+          "x": "grd-1",
+          "y": "grd-4"
+        },
+        "b": {
+          "x": "grd-1",
+          "y": "grd-5"
+        },
+        "top_z_mm": -120,
+        "section": "sec-1",
+        "piles": [],
+        "material": "mat-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      }
+    ],
+    "piles": []
+  },
+  "loads": {
+    "cases": []
+  },
+  "design_settings": {},
+  "mep": {
+    "inputs": {
+      "indoor": {
+        "t_c": {
+          "value": 25,
+          "source": {
+            "kind": "user",
+            "op": 1,
+            "quote": "25 degrees in the rooms"
+          }
+        },
+        "rh_pct": {
+          "value": 55,
+          "source": {
+            "kind": "user",
+            "op": 1,
+            "quote": "not more than 55 % humidity"
+          }
+        }
+      },
+      "dhw": {
+        "t_tank_c": {
+          "value": 60,
+          "source": {
+            "kind": "default",
+            "rule": "mep.dhw.t_tank_c"
+          }
+        },
+        "t_heat_h": {
+          "value": 3,
+          "source": {
+            "kind": "default",
+            "rule": "mep.dhw.t_heat_h"
+          }
+        }
+      },
+      "cool_rooms": [
+        {
+          "room": "spc-1",
+          "cool": {
+            "value": false,
+            "source": {
+              "kind": "user",
+              "op": 1,
+              "quote": "no cooling in the utility room"
+            }
+          }
+        },
+        {
+          "room": "spc-4",
+          "cool": {
+            "value": true,
+            "source": {
+              "kind": "user",
+              "op": 1,
+              "quote": "the bedroom cooler, 23"
+            }
+          },
+          "t_c": {
+            "value": 23,
+            "source": {
+              "kind": "user",
+              "op": 1,
+              "quote": "the bedroom cooler, 23"
+            }
+          }
+        }
+      ],
+      "fixtures": [
+        {
+          "room": "spc-3",
+          "kinds": {
+            "value": [
+              "wc",
+              "washbasin",
+              "bath",
+              "shower"
+            ],
+            "source": {
+              "kind": "user",
+              "op": 1,
+              "quote": "both a bath and a shower"
+            }
+          }
+        }
+      ],
+      "water_inlet": {
+        "side": {
+          "value": "N",
+          "source": {
+            "kind": "user",
+            "op": 1,
+            "quote": "the water comes from the north"
+          }
+        },
+        "pos_mm": {
+          "value": [
+            1700,
+            5900,
+            400
+          ],
+          "source": {
+            "kind": "user",
+            "op": 1,
+            "quote": "the water comes from the north"
+          }
+        },
+        "pressure_kpa": {
+          "value": 300,
+          "source": {
+            "kind": "user",
+            "op": 1,
+            "quote": "3 bar"
+          }
+        },
+        "flow_l_s": {
+          "value": 0.6,
+          "source": {
+            "kind": "user",
+            "op": 1,
+            "quote": "2.2 cubic metres an hour"
+          }
+        }
+      },
+      "sewer_outlet": {
+        "side": {
+          "value": "W",
+          "source": {
+            "kind": "user",
+            "op": 1,
+            "quote": "the septic tank is in the west"
+          }
+        },
+        "pos_mm": {
+          "value": [
+            -900,
+            4700,
+            -460
+          ],
+          "source": {
+            "kind": "user",
+            "op": 1,
+            "quote": "the septic tank is in the west"
+          }
+        }
+      },
+      "plant": {
+        "room": {
+          "value": "spc-1",
+          "source": {
+            "kind": "user",
+            "op": 1,
+            "quote": "the tank in the utility room"
+          }
+        },
+        "pad": {
+          "value": [
+            [
+              900,
+              -2100
+            ],
+            [
+              2100,
+              -2100
+            ],
+            [
+              2100,
+              -900
+            ],
+            [
+              900,
+              -900
+            ]
+          ],
+          "source": {
+            "kind": "user",
+            "op": 1,
+            "quote": "the outdoor unit in front of the utility room"
+          }
+        }
+      },
+      "install_t_c": {
+        "value": 30,
+        "source": {
+          "kind": "default",
+          "rule": "mep.install_t_c"
+        }
+      },
+      "packs": [
+        {
+          "pack": "maker-hydro",
+          "sha256": "2222222222222222222222222222222222222222222222222222222222222222"
+        },
+        {
+          "pack": "maker-vrf",
+          "sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+        }
+      ]
+    },
+    "equipment": [
+      {
+        "id": "eqp-1",
+        "kind": "odu",
+        "pack": "maker-vrf",
+        "model": "OU-252",
+        "pos_mm": [
+          1500,
+          -1500,
+          0
+        ],
+        "size_mm": [
+          990,
+          790,
+          1635
+        ],
+        "net": "net-1",
+        "ports": {
+          "liquid": [
+            1300,
+            -1105,
+            300
+          ],
+          "gas_low": [
+            1400,
+            -1105,
+            300
+          ],
+          "gas_high": [
+            1500,
+            -1105,
+            300
+          ],
+          "control": [
+            1600,
+            -1105,
+            300
+          ]
+        },
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "eqp-2",
+        "kind": "ms",
+        "pack": "maker-vrf",
+        "model": "MS-01",
+        "room": "spc-1",
+        "pos_mm": [
+          1500,
+          2400,
+          2550
+        ],
+        "size_mm": [
+          440,
+          440,
+          250
+        ],
+        "ports": {
+          "liquid": [
+            1300,
+            2180,
+            2700
+          ],
+          "liquid:2": [
+            1720,
+            2300,
+            2700
+          ],
+          "gas:2": [
+            1720,
+            2500,
+            2700
+          ],
+          "gas_low": [
+            1400,
+            2180,
+            2700
+          ],
+          "gas_high": [
+            1500,
+            2180,
+            2700
+          ],
+          "control": [
+            1600,
+            2180,
+            2750
+          ],
+          "control:2": [
+            1720,
+            2400,
+            2650
+          ]
+        },
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "eqp-3",
+        "kind": "idu",
+        "pack": "maker-vrf",
+        "model": "IU-36",
+        "room": "spc-2",
+        "pos_mm": [
+          5500,
+          2400,
+          2600
+        ],
+        "size_mm": [
+          570,
+          570,
+          260
+        ],
+        "port": "eqp-2:1",
+        "ports": {
+          "liquid": [
+            5215,
+            2300,
+            2700
+          ],
+          "gas": [
+            5215,
+            2500,
+            2700
+          ],
+          "condensate": [
+            5400,
+            2115,
+            2750
+          ],
+          "control": [
+            5215,
+            2400,
+            2650
+          ]
+        },
+        "locked": true,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "eqp-4",
+        "kind": "hydro",
+        "pack": "maker-hydro",
+        "model": "HM-14",
+        "room": "spc-1",
+        "pos_mm": [
+          500,
+          700,
+          900
+        ],
+        "size_mm": [
+          450,
+          300,
+          795
+        ],
+        "ports": {
+          "liquid": [
+            400,
+            700,
+            1695
+          ],
+          "gas_high": [
+            600,
+            700,
+            1695
+          ],
+          "loop_out": [
+            400,
+            650,
+            900
+          ],
+          "loop_in": [
+            500,
+            650,
+            900
+          ]
+        },
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "eqp-5",
+        "kind": "tank",
+        "model": "T-200",
+        "room": "spc-1",
+        "pos_mm": [
+          700,
+          3800,
+          0
+        ],
+        "size_mm": [
+          600,
+          600,
+          1500
+        ],
+        "net": "net-4",
+        "ports": {
+          "cold": [
+            1000,
+            3800,
+            400
+          ],
+          "hot": [
+            700,
+            3800,
+            1500
+          ],
+          "recirc": [
+            1000,
+            3800,
+            800
+          ],
+          "loop_out": [
+            700,
+            3500,
+            650
+          ],
+          "loop_in": [
+            700,
+            3500,
+            350
+          ]
+        },
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "eqp-6",
+        "kind": "expansion",
+        "room": "spc-1",
+        "pos_mm": [
+          900,
+          2600,
+          250
+        ],
+        "size_mm": [
+          200,
+          200,
+          300
+        ],
+        "ports": {
+          "loop_in": [
+            800,
+            2600,
+            350
+          ]
+        },
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "eqp-7",
+        "kind": "pump",
+        "model": "P-25",
+        "room": "spc-1",
+        "pos_mm": [
+          500,
+          2000,
+          275
+        ],
+        "size_mm": [
+          150,
+          180,
+          150
+        ],
+        "ports": {
+          "loop_out": [
+            500,
+            1910,
+            350
+          ],
+          "loop_in": [
+            500,
+            2090,
+            350
+          ]
+        },
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "eqp-8",
+        "kind": "pump",
+        "model": "P-15",
+        "room": "spc-1",
+        "pos_mm": [
+          1510,
+          2600,
+          725
+        ],
+        "size_mm": [
+          180,
+          150,
+          150
+        ],
+        "ports": {
+          "recirc": [
+            1600,
+            2600,
+            800
+          ],
+          "recirc:2": [
+            1420,
+            2600,
+            800
+          ]
+        },
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "eqp-9",
+        "kind": "valve",
+        "valve": "isolating",
+        "room": "spc-1",
+        "pos_mm": [
+          1700,
+          4710,
+          360
+        ],
+        "size_mm": [
+          60,
+          60,
+          80
+        ],
+        "ports": {
+          "cold": [
+            1700,
+            4740,
+            400
+          ],
+          "cold:2": [
+            1700,
+            4680,
+            400
+          ]
+        },
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "eqp-10",
+        "kind": "valve",
+        "valve": "pressure_reducing",
+        "room": "spc-1",
+        "pos_mm": [
+          1700,
+          4640,
+          350
+        ],
+        "size_mm": [
+          80,
+          80,
+          100
+        ],
+        "ports": {
+          "cold": [
+            1700,
+            4680,
+            400
+          ],
+          "cold:2": [
+            1700,
+            4600,
+            400
+          ]
+        },
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "eqp-11",
+        "kind": "valve",
+        "valve": "check",
+        "room": "spc-1",
+        "pos_mm": [
+          1370,
+          3800,
+          360
+        ],
+        "size_mm": [
+          60,
+          60,
+          80
+        ],
+        "ports": {
+          "cold": [
+            1400,
+            3800,
+            400
+          ],
+          "cold:2": [
+            1340,
+            3800,
+            400
+          ]
+        },
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "eqp-12",
+        "kind": "valve",
+        "valve": "pressure_relief",
+        "room": "spc-1",
+        "pos_mm": [
+          1200,
+          3670,
+          660
+        ],
+        "size_mm": [
+          60,
+          60,
+          80
+        ],
+        "ports": {
+          "cold": [
+            1200,
+            3700,
+            700
+          ]
+        },
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "eqp-13",
+        "kind": "valve",
+        "valve": "mixing",
+        "room": "spc-1",
+        "pos_mm": [
+          700,
+          3800,
+          1870
+        ],
+        "size_mm": [
+          120,
+          60,
+          60
+        ],
+        "ports": {
+          "cold": [
+            760,
+            3800,
+            1900
+          ],
+          "hot": [
+            700,
+            3800,
+            1870
+          ],
+          "hot:2": [
+            700,
+            3800,
+            1930
+          ]
+        },
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "eqp-14",
+        "kind": "valve",
+        "valve": "air_release",
+        "room": "spc-1",
+        "pos_mm": [
+          700,
+          3250,
+          850
+        ],
+        "size_mm": [
+          50,
+          50,
+          70
+        ],
+        "ports": {
+          "loop_in": [
+            700,
+            3250,
+            850
+          ]
+        },
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "eqp-15",
+        "kind": "valve",
+        "valve": "drain",
+        "room": "spc-1",
+        "pos_mm": [
+          400,
+          2000,
+          90
+        ],
+        "size_mm": [
+          50,
+          50,
+          60
+        ],
+        "ports": {
+          "loop_in": [
+            400,
+            2000,
+            150
+          ]
+        },
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "eqp-16",
+        "kind": "manifold",
+        "model": "M-4",
+        "room": "spc-1",
+        "pos_mm": [
+          2100,
+          3400,
+          370
+        ],
+        "size_mm": [
+          500,
+          60,
+          60
+        ],
+        "ports": {
+          "cold": [
+            1850,
+            3400,
+            400
+          ],
+          "cold:2": [
+            1950,
+            3400,
+            370
+          ],
+          "cold:3": [
+            2050,
+            3400,
+            370
+          ],
+          "cold:4": [
+            2150,
+            3400,
+            430
+          ],
+          "cold:5": [
+            2250,
+            3400,
+            430
+          ]
+        },
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "eqp-17",
+        "kind": "air_inlet",
+        "model": "AI-125",
+        "room": "spc-4",
+        "pos_mm": [
+          8000,
+          1200,
+          4985
+        ],
+        "rot_deg": 90,
+        "size_mm": [
+          90,
+          300,
+          90
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "eqp-18",
+        "kind": "exhaust_fan",
+        "model": "EF-125",
+        "room": "spc-3",
+        "pos_mm": [
+          1500,
+          400,
+          5400
+        ],
+        "size_mm": [
+          200,
+          150,
+          200
+        ],
+        "ports": {
+          "air": [
+            1500,
+            325,
+            5500
+          ]
+        },
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "eqp-19",
+        "kind": "hood",
+        "model": "KH-60",
+        "room": "spc-2",
+        "pos_mm": [
+          5200,
+          4650,
+          1600
+        ],
+        "size_mm": [
+          600,
+          500,
+          400
+        ],
+        "ports": {
+          "air": [
+            5200,
+            4650,
+            2000
+          ]
+        },
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      }
+    ],
+    "nets": [
+      {
+        "id": "net-1",
+        "kind": "refrigerant",
+        "system": "VRF-1",
+        "pack": "maker-vrf",
+        "charge_kg": {
+          "r1": 4.9,
+          "r2": 1,
+          "r3": 2.1
+        },
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "net-2",
+        "kind": "condensate",
+        "system": "K3",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "net-3",
+        "kind": "cold_water",
+        "system": "B1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "net-4",
+        "kind": "hot_water",
+        "system": "T3",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "net-5",
+        "kind": "hot_recirc",
+        "system": "T4",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "net-6",
+        "kind": "hydro_loop",
+        "system": "T1-T2",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "net-7",
+        "kind": "sewer",
+        "system": "K1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "net-8",
+        "kind": "exhaust_duct",
+        "system": "BE1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "net-9",
+        "kind": "control",
+        "system": "VRF-1 control",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      }
+    ],
+    "segments": [
+      {
+        "id": "seg-1",
+        "net": "net-1",
+        "pipe": "liquid",
+        "d_mm": 9.53,
+        "wall_mm": 0.8,
+        "material": "copper",
+        "path": [
+          [
+            1300,
+            -1105,
+            300
+          ],
+          [
+            1300,
+            -700,
+            300
+          ],
+          [
+            1300,
+            -700,
+            2700
+          ],
+          [
+            1300,
+            900,
+            2700
+          ]
+        ],
+        "insulation_mm": 20,
+        "level": "ceiling_void",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-2",
+        "net": "net-1",
+        "pipe": "gas_low",
+        "d_mm": 19.05,
+        "wall_mm": 1,
+        "material": "copper",
+        "path": [
+          [
+            1400,
+            -1105,
+            300
+          ],
+          [
+            1400,
+            -700,
+            300
+          ],
+          [
+            1400,
+            -700,
+            2700
+          ],
+          [
+            1400,
+            2180,
+            2700
+          ]
+        ],
+        "insulation_mm": 20,
+        "level": "ceiling_void",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-3",
+        "net": "net-1",
+        "pipe": "gas_high",
+        "d_mm": 15.88,
+        "wall_mm": 1,
+        "material": "copper",
+        "path": [
+          [
+            1500,
+            -1105,
+            300
+          ],
+          [
+            1500,
+            -700,
+            300
+          ],
+          [
+            1500,
+            -700,
+            2700
+          ],
+          [
+            1500,
+            600,
+            2700
+          ]
+        ],
+        "insulation_mm": 20,
+        "level": "ceiling_void",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-4",
+        "net": "net-1",
+        "pipe": "liquid",
+        "d_mm": 9.53,
+        "wall_mm": 0.8,
+        "material": "copper",
+        "path": [
+          [
+            1300,
+            900,
+            2700
+          ],
+          [
+            1300,
+            2180,
+            2700
+          ]
+        ],
+        "insulation_mm": 20,
+        "level": "ceiling_void",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-5",
+        "net": "net-1",
+        "pipe": "gas_high",
+        "d_mm": 15.88,
+        "wall_mm": 1,
+        "material": "copper",
+        "path": [
+          [
+            1500,
+            600,
+            2700
+          ],
+          [
+            1500,
+            2180,
+            2700
+          ]
+        ],
+        "insulation_mm": 20,
+        "level": "ceiling_void",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-6",
+        "net": "net-1",
+        "pipe": "liquid",
+        "d_mm": 9.53,
+        "wall_mm": 0.8,
+        "material": "copper",
+        "path": [
+          [
+            1300,
+            900,
+            2700
+          ],
+          [
+            400,
+            900,
+            2700
+          ],
+          [
+            400,
+            700,
+            2700
+          ],
+          [
+            400,
+            700,
+            1695
+          ]
+        ],
+        "insulation_mm": 20,
+        "level": "ceiling_void",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-7",
+        "net": "net-1",
+        "pipe": "gas_high",
+        "d_mm": 12.7,
+        "wall_mm": 1,
+        "material": "copper",
+        "path": [
+          [
+            1500,
+            600,
+            2700
+          ],
+          [
+            1500,
+            600,
+            2600
+          ],
+          [
+            600,
+            600,
+            2600
+          ],
+          [
+            600,
+            700,
+            2600
+          ],
+          [
+            600,
+            700,
+            1695
+          ]
+        ],
+        "insulation_mm": 20,
+        "level": "ceiling_void",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-8",
+        "net": "net-1",
+        "pipe": "liquid",
+        "d_mm": 6.35,
+        "wall_mm": 0.8,
+        "material": "copper",
+        "path": [
+          [
+            1720,
+            2300,
+            2700
+          ],
+          [
+            5215,
+            2300,
+            2700
+          ]
+        ],
+        "insulation_mm": 20,
+        "level": "ceiling_void",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-9",
+        "net": "net-1",
+        "pipe": "gas",
+        "d_mm": 12.7,
+        "wall_mm": 1,
+        "material": "copper",
+        "path": [
+          [
+            1720,
+            2500,
+            2700
+          ],
+          [
+            5215,
+            2500,
+            2700
+          ]
+        ],
+        "insulation_mm": 20,
+        "level": "ceiling_void",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-10",
+        "net": "net-9",
+        "path": [
+          [
+            1600,
+            -1105,
+            300
+          ],
+          [
+            1600,
+            -700,
+            300
+          ],
+          [
+            1600,
+            -700,
+            2750
+          ],
+          [
+            1600,
+            2180,
+            2750
+          ]
+        ],
+        "level": "ceiling_void",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-11",
+        "net": "net-9",
+        "d_mm": 8,
+        "path": [
+          [
+            1720,
+            2400,
+            2650
+          ],
+          [
+            5215,
+            2400,
+            2650
+          ]
+        ],
+        "level": "ceiling_void",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-12",
+        "net": "net-2",
+        "d_mm": 32,
+        "wall_mm": 2.4,
+        "material": "pvc",
+        "path": [
+          [
+            5400,
+            2115,
+            2750
+          ],
+          [
+            5400,
+            -200,
+            2726
+          ]
+        ],
+        "insulation_mm": 9,
+        "level": "ceiling_void",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-13",
+        "net": "net-6",
+        "d_mm": 28,
+        "wall_mm": 1,
+        "material": "copper",
+        "path": [
+          [
+            400,
+            650,
+            900
+          ],
+          [
+            400,
+            650,
+            350
+          ],
+          [
+            400,
+            2000,
+            350
+          ]
+        ],
+        "insulation_mm": 13,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-14",
+        "net": "net-6",
+        "d_mm": 28,
+        "wall_mm": 1,
+        "material": "copper",
+        "path": [
+          [
+            400,
+            2000,
+            350
+          ],
+          [
+            400,
+            3300,
+            350
+          ],
+          [
+            700,
+            3300,
+            350
+          ],
+          [
+            700,
+            3500,
+            350
+          ]
+        ],
+        "insulation_mm": 13,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-15",
+        "net": "net-6",
+        "d_mm": 28,
+        "wall_mm": 1,
+        "material": "copper",
+        "path": [
+          [
+            400,
+            2000,
+            350
+          ],
+          [
+            400,
+            2000,
+            150
+          ]
+        ],
+        "insulation_mm": 13,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-16",
+        "net": "net-6",
+        "d_mm": 28,
+        "wall_mm": 1,
+        "material": "copper",
+        "path": [
+          [
+            700,
+            3500,
+            650
+          ],
+          [
+            700,
+            3250,
+            650
+          ]
+        ],
+        "insulation_mm": 13,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-17",
+        "net": "net-6",
+        "d_mm": 28,
+        "wall_mm": 1,
+        "material": "copper",
+        "path": [
+          [
+            700,
+            3250,
+            650
+          ],
+          [
+            700,
+            3250,
+            850
+          ]
+        ],
+        "insulation_mm": 13,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-18",
+        "net": "net-6",
+        "d_mm": 28,
+        "wall_mm": 1,
+        "material": "copper",
+        "path": [
+          [
+            700,
+            3250,
+            650
+          ],
+          [
+            700,
+            3000,
+            650
+          ],
+          [
+            500,
+            3000,
+            650
+          ],
+          [
+            500,
+            3000,
+            350
+          ],
+          [
+            500,
+            2600,
+            350
+          ]
+        ],
+        "insulation_mm": 13,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-19",
+        "net": "net-6",
+        "d_mm": 28,
+        "wall_mm": 1,
+        "material": "copper",
+        "path": [
+          [
+            500,
+            2600,
+            350
+          ],
+          [
+            800,
+            2600,
+            350
+          ]
+        ],
+        "insulation_mm": 13,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-20",
+        "net": "net-6",
+        "d_mm": 28,
+        "wall_mm": 1,
+        "material": "copper",
+        "path": [
+          [
+            500,
+            2600,
+            350
+          ],
+          [
+            500,
+            2090,
+            350
+          ]
+        ],
+        "insulation_mm": 13,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-21",
+        "net": "net-6",
+        "d_mm": 28,
+        "wall_mm": 1,
+        "material": "copper",
+        "path": [
+          [
+            500,
+            1910,
+            350
+          ],
+          [
+            500,
+            650,
+            350
+          ],
+          [
+            500,
+            650,
+            900
+          ]
+        ],
+        "insulation_mm": 13,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-22",
+        "net": "net-3",
+        "d_mm": 32,
+        "wall_mm": 3,
+        "material": "polyethylene",
+        "path": [
+          [
+            1700,
+            5900,
+            400
+          ],
+          [
+            1700,
+            5200,
+            400
+          ]
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-23",
+        "net": "net-3",
+        "d_mm": 28,
+        "wall_mm": 1,
+        "material": "copper",
+        "path": [
+          [
+            1700,
+            5200,
+            400
+          ],
+          [
+            1700,
+            4740,
+            400
+          ]
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-24",
+        "net": "net-3",
+        "d_mm": 28,
+        "wall_mm": 1,
+        "material": "copper",
+        "path": [
+          [
+            1700,
+            4600,
+            400
+          ],
+          [
+            1700,
+            4300,
+            400
+          ]
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-25",
+        "net": "net-3",
+        "d_mm": 22,
+        "wall_mm": 1,
+        "material": "copper",
+        "path": [
+          [
+            1700,
+            4300,
+            400
+          ],
+          [
+            1500,
+            4300,
+            400
+          ]
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-26",
+        "net": "net-3",
+        "d_mm": 15,
+        "wall_mm": 1,
+        "material": "copper",
+        "path": [
+          [
+            1500,
+            4300,
+            400
+          ],
+          [
+            -100,
+            4300,
+            400
+          ]
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-27",
+        "net": "net-3",
+        "d_mm": 22,
+        "wall_mm": 1,
+        "material": "copper",
+        "path": [
+          [
+            1500,
+            4300,
+            400
+          ],
+          [
+            1500,
+            3800,
+            400
+          ],
+          [
+            1400,
+            3800,
+            400
+          ]
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-28",
+        "net": "net-3",
+        "d_mm": 22,
+        "wall_mm": 1,
+        "material": "copper",
+        "path": [
+          [
+            1340,
+            3800,
+            400
+          ],
+          [
+            1200,
+            3800,
+            400
+          ]
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-29",
+        "net": "net-3",
+        "d_mm": 22,
+        "wall_mm": 1,
+        "material": "copper",
+        "path": [
+          [
+            1200,
+            3800,
+            400
+          ],
+          [
+            1000,
+            3800,
+            400
+          ]
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-30",
+        "net": "net-3",
+        "d_mm": 15,
+        "wall_mm": 1,
+        "material": "copper",
+        "path": [
+          [
+            1200,
+            3800,
+            400
+          ],
+          [
+            1200,
+            3800,
+            700
+          ]
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-31",
+        "net": "net-3",
+        "d_mm": 15,
+        "wall_mm": 1,
+        "material": "copper",
+        "path": [
+          [
+            1200,
+            3800,
+            700
+          ],
+          [
+            1200,
+            3700,
+            700
+          ]
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-32",
+        "net": "net-3",
+        "d_mm": 15,
+        "wall_mm": 1,
+        "material": "copper",
+        "path": [
+          [
+            1200,
+            3800,
+            700
+          ],
+          [
+            1200,
+            3800,
+            1900
+          ],
+          [
+            760,
+            3800,
+            1900
+          ]
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-33",
+        "net": "net-3",
+        "d_mm": 22,
+        "wall_mm": 1,
+        "material": "copper",
+        "path": [
+          [
+            1700,
+            4300,
+            400
+          ],
+          [
+            1700,
+            3400,
+            400
+          ],
+          [
+            1850,
+            3400,
+            400
+          ]
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-34",
+        "net": "net-3",
+        "d_mm": 18,
+        "wall_mm": 1,
+        "material": "copper",
+        "path": [
+          [
+            1950,
+            3400,
+            370
+          ],
+          [
+            1950,
+            3400,
+            60
+          ],
+          [
+            5900,
+            3400,
+            60
+          ],
+          [
+            5900,
+            4820,
+            60
+          ]
+        ],
+        "level": "floor_layer",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-35",
+        "net": "net-3",
+        "d_mm": 15,
+        "wall_mm": 1,
+        "material": "copper",
+        "path": [
+          [
+            5900,
+            4820,
+            60
+          ],
+          [
+            5900,
+            4820,
+            550
+          ]
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-36",
+        "net": "net-3",
+        "d_mm": 15,
+        "wall_mm": 1,
+        "material": "copper",
+        "path": [
+          [
+            5900,
+            4820,
+            60
+          ],
+          [
+            6600,
+            4820,
+            60
+          ],
+          [
+            6600,
+            4820,
+            500
+          ]
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-37",
+        "net": "net-3",
+        "d_mm": 15,
+        "wall_mm": 1,
+        "material": "copper",
+        "path": [
+          [
+            2050,
+            3400,
+            370
+          ],
+          [
+            2050,
+            3400,
+            120
+          ],
+          [
+            2860,
+            3400,
+            120
+          ],
+          [
+            2860,
+            1400,
+            120
+          ],
+          [
+            2860,
+            1400,
+            800
+          ]
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-38",
+        "net": "net-3",
+        "d_mm": 18,
+        "wall_mm": 1,
+        "material": "copper",
+        "path": [
+          [
+            2150,
+            3400,
+            430
+          ],
+          [
+            2150,
+            3400,
+            2600
+          ],
+          [
+            2120,
+            3500,
+            2600
+          ],
+          [
+            2120,
+            4400,
+            2600
+          ],
+          [
+            2120,
+            4400,
+            3100
+          ],
+          [
+            2120,
+            4860,
+            3100
+          ],
+          [
+            1750,
+            4860,
+            3100
+          ]
+        ],
+        "level": "riser",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-39",
+        "net": "net-3",
+        "d_mm": 15,
+        "wall_mm": 1,
+        "material": "copper",
+        "path": [
+          [
+            1750,
+            4860,
+            3100
+          ],
+          [
+            1750,
+            4860,
+            3250
+          ]
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-40",
+        "net": "net-3",
+        "d_mm": 15,
+        "wall_mm": 1,
+        "material": "copper",
+        "path": [
+          [
+            1750,
+            4860,
+            3100
+          ],
+          [
+            1100,
+            4860,
+            3100
+          ],
+          [
+            1100,
+            4860,
+            3550
+          ]
+        ],
+        "level": "niche",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-41",
+        "net": "net-3",
+        "d_mm": 18,
+        "wall_mm": 1,
+        "material": "copper",
+        "path": [
+          [
+            2250,
+            3400,
+            430
+          ],
+          [
+            2250,
+            3400,
+            2600
+          ],
+          [
+            2250,
+            2200,
+            2600
+          ],
+          [
+            2250,
+            2200,
+            3080
+          ],
+          [
+            2250,
+            1500,
+            3080
+          ]
+        ],
+        "level": "riser",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-42",
+        "net": "net-3",
+        "d_mm": 15,
+        "wall_mm": 1,
+        "material": "copper",
+        "path": [
+          [
+            2250,
+            1500,
+            3080
+          ],
+          [
+            400,
+            1500,
+            3080
+          ],
+          [
+            400,
+            1500,
+            3400
+          ],
+          [
+            400,
+            1750,
+            3400
+          ]
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-43",
+        "net": "net-3",
+        "d_mm": 15,
+        "wall_mm": 1,
+        "material": "copper",
+        "path": [
+          [
+            2250,
+            1500,
+            3080
+          ],
+          [
+            2250,
+            150,
+            3080
+          ],
+          [
+            2450,
+            150,
+            3080
+          ],
+          [
+            2450,
+            150,
+            4100
+          ]
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-44",
+        "net": "net-4",
+        "d_mm": 22,
+        "wall_mm": 1,
+        "material": "copper",
+        "path": [
+          [
+            700,
+            3800,
+            1500
+          ],
+          [
+            700,
+            3800,
+            1870
+          ]
+        ],
+        "insulation_mm": 13,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-45",
+        "net": "net-4",
+        "d_mm": 22,
+        "wall_mm": 1,
+        "material": "copper",
+        "path": [
+          [
+            700,
+            3800,
+            1930
+          ],
+          [
+            700,
+            3800,
+            2500
+          ],
+          [
+            2400,
+            3800,
+            2500
+          ]
+        ],
+        "insulation_mm": 13,
+        "level": "ceiling_void",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-46",
+        "net": "net-4",
+        "d_mm": 22,
+        "wall_mm": 1,
+        "material": "copper",
+        "path": [
+          [
+            2400,
+            3800,
+            2500
+          ],
+          [
+            3500,
+            3800,
+            2500
+          ]
+        ],
+        "insulation_mm": 13,
+        "level": "ceiling_void",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-47",
+        "net": "net-4",
+        "d_mm": 15,
+        "wall_mm": 1,
+        "material": "copper",
+        "path": [
+          [
+            3500,
+            3800,
+            2500
+          ],
+          [
+            6100,
+            3800,
+            2500
+          ],
+          [
+            6100,
+            4880,
+            2500
+          ],
+          [
+            6100,
+            4880,
+            550
+          ]
+        ],
+        "insulation_mm": 13,
+        "level": "ceiling_void",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-48",
+        "net": "net-4",
+        "d_mm": 22,
+        "wall_mm": 1,
+        "material": "copper",
+        "path": [
+          [
+            2400,
+            3800,
+            2500
+          ],
+          [
+            2400,
+            4400,
+            2500
+          ],
+          [
+            2400,
+            4400,
+            3200
+          ]
+        ],
+        "insulation_mm": 13,
+        "level": "riser",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-49",
+        "net": "net-4",
+        "d_mm": 15,
+        "wall_mm": 1,
+        "material": "copper",
+        "path": [
+          [
+            2400,
+            4400,
+            3200
+          ],
+          [
+            2400,
+            4820,
+            3200
+          ],
+          [
+            1300,
+            4820,
+            3200
+          ],
+          [
+            1300,
+            4820,
+            3550
+          ]
+        ],
+        "insulation_mm": 13,
+        "level": "niche",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-50",
+        "net": "net-4",
+        "d_mm": 18,
+        "wall_mm": 1,
+        "material": "copper",
+        "path": [
+          [
+            2400,
+            4400,
+            3200
+          ],
+          [
+            2400,
+            2600,
+            3200
+          ]
+        ],
+        "insulation_mm": 13,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-51",
+        "net": "net-4",
+        "d_mm": 18,
+        "wall_mm": 1,
+        "material": "copper",
+        "path": [
+          [
+            2400,
+            2600,
+            3200
+          ],
+          [
+            2400,
+            1400,
+            3200
+          ]
+        ],
+        "insulation_mm": 13,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-52",
+        "net": "net-4",
+        "d_mm": 15,
+        "wall_mm": 1,
+        "material": "copper",
+        "path": [
+          [
+            2400,
+            1400,
+            3200
+          ],
+          [
+            550,
+            1400,
+            3200
+          ],
+          [
+            550,
+            1400,
+            3400
+          ],
+          [
+            550,
+            1750,
+            3400
+          ]
+        ],
+        "insulation_mm": 13,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-53",
+        "net": "net-4",
+        "d_mm": 15,
+        "wall_mm": 1,
+        "material": "copper",
+        "path": [
+          [
+            2400,
+            1400,
+            3200
+          ],
+          [
+            2400,
+            250,
+            3200
+          ],
+          [
+            2550,
+            250,
+            3200
+          ],
+          [
+            2550,
+            250,
+            4100
+          ],
+          [
+            2550,
+            150,
+            4100
+          ]
+        ],
+        "insulation_mm": 13,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-54",
+        "net": "net-7",
+        "d_mm": 50,
+        "wall_mm": 1.8,
+        "material": "pvc",
+        "path": [
+          [
+            475,
+            1900,
+            3000
+          ],
+          [
+            475,
+            1900,
+            2815
+          ]
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-55",
+        "net": "net-7",
+        "d_mm": 50,
+        "wall_mm": 1.8,
+        "material": "pvc",
+        "path": [
+          [
+            475,
+            1900,
+            2815
+          ],
+          [
+            475,
+            4700,
+            2759
+          ],
+          [
+            1200,
+            4700,
+            2744
+          ]
+        ],
+        "level": "ceiling_void",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-56",
+        "net": "net-7",
+        "d_mm": 50,
+        "wall_mm": 1.8,
+        "material": "pvc",
+        "path": [
+          [
+            1200,
+            4790,
+            3500
+          ],
+          [
+            1200,
+            4790,
+            2746
+          ],
+          [
+            1200,
+            4700,
+            2744
+          ]
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-57",
+        "net": "net-7",
+        "d_mm": 110,
+        "wall_mm": 3.2,
+        "material": "pvc",
+        "path": [
+          [
+            1200,
+            4700,
+            2744
+          ],
+          [
+            1900,
+            4700,
+            2730
+          ]
+        ],
+        "level": "ceiling_void",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-58",
+        "net": "net-7",
+        "d_mm": 110,
+        "wall_mm": 3.2,
+        "material": "pvc",
+        "path": [
+          [
+            1900,
+            4700,
+            3180
+          ],
+          [
+            1900,
+            4700,
+            2730
+          ]
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-59",
+        "net": "net-7",
+        "d_mm": 110,
+        "wall_mm": 3.2,
+        "material": "pvc",
+        "path": [
+          [
+            1900,
+            4700,
+            2730
+          ],
+          [
+            2200,
+            4700,
+            2724
+          ]
+        ],
+        "level": "ceiling_void",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-60",
+        "net": "net-7",
+        "d_mm": 50,
+        "wall_mm": 1.8,
+        "material": "pvc",
+        "path": [
+          [
+            2500,
+            600,
+            3010
+          ],
+          [
+            2500,
+            600,
+            2812
+          ],
+          [
+            2200,
+            600,
+            2806
+          ],
+          [
+            2200,
+            3200,
+            2754
+          ]
+        ],
+        "level": "ceiling_void",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-61",
+        "net": "net-7",
+        "d_mm": 50,
+        "wall_mm": 1.8,
+        "material": "pvc",
+        "path": [
+          [
+            1500,
+            3200,
+            2950
+          ],
+          [
+            1500,
+            3200,
+            2768
+          ],
+          [
+            2200,
+            3200,
+            2754
+          ]
+        ],
+        "level": "ceiling_void",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-62",
+        "net": "net-7",
+        "d_mm": 50,
+        "wall_mm": 1.8,
+        "material": "pvc",
+        "path": [
+          [
+            2200,
+            3200,
+            2754
+          ],
+          [
+            2200,
+            4700,
+            2724
+          ]
+        ],
+        "level": "ceiling_void",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-63",
+        "net": "net-7",
+        "d_mm": 110,
+        "wall_mm": 3.2,
+        "material": "pvc",
+        "path": [
+          [
+            2200,
+            4700,
+            6500
+          ],
+          [
+            2200,
+            4700,
+            2724
+          ]
+        ],
+        "level": "riser",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-64",
+        "net": "net-7",
+        "d_mm": 110,
+        "wall_mm": 3.2,
+        "material": "pvc",
+        "path": [
+          [
+            2200,
+            4700,
+            2724
+          ],
+          [
+            2200,
+            4700,
+            1500
+          ]
+        ],
+        "level": "riser",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-65",
+        "net": "net-7",
+        "d_mm": 110,
+        "wall_mm": 3.2,
+        "material": "pvc",
+        "path": [
+          [
+            2200,
+            4700,
+            1500
+          ],
+          [
+            2200,
+            4700,
+            900
+          ]
+        ],
+        "level": "riser",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-66",
+        "net": "net-7",
+        "d_mm": 110,
+        "wall_mm": 3.2,
+        "material": "pvc",
+        "path": [
+          [
+            2200,
+            4700,
+            900
+          ],
+          [
+            2200,
+            4700,
+            -346
+          ]
+        ],
+        "level": "riser",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-67",
+        "net": "net-7",
+        "d_mm": 50,
+        "wall_mm": 1.8,
+        "material": "pvc",
+        "path": [
+          [
+            7000,
+            4880,
+            -246
+          ],
+          [
+            6700,
+            4880,
+            -252
+          ]
+        ],
+        "level": "under_slab",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-68",
+        "net": "net-7",
+        "d_mm": 50,
+        "wall_mm": 1.8,
+        "material": "pvc",
+        "path": [
+          [
+            6700,
+            4880,
+            450
+          ],
+          [
+            6700,
+            4880,
+            -252
+          ]
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-69",
+        "net": "net-7",
+        "d_mm": 50,
+        "wall_mm": 1.8,
+        "material": "pvc",
+        "path": [
+          [
+            6700,
+            4880,
+            -252
+          ],
+          [
+            6000,
+            4880,
+            -266
+          ]
+        ],
+        "level": "under_slab",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-70",
+        "net": "net-7",
+        "d_mm": 50,
+        "wall_mm": 1.8,
+        "material": "pvc",
+        "path": [
+          [
+            6000,
+            4880,
+            500
+          ],
+          [
+            6000,
+            4880,
+            -266
+          ]
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-71",
+        "net": "net-7",
+        "d_mm": 50,
+        "wall_mm": 1.8,
+        "material": "pvc",
+        "path": [
+          [
+            6000,
+            4880,
+            -266
+          ],
+          [
+            2800,
+            4880,
+            -330
+          ]
+        ],
+        "level": "under_slab",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-72",
+        "net": "net-7",
+        "d_mm": 50,
+        "wall_mm": 1.8,
+        "material": "pvc",
+        "path": [
+          [
+            2800,
+            1600,
+            700
+          ],
+          [
+            2800,
+            1600,
+            -264
+          ],
+          [
+            2800,
+            4880,
+            -330
+          ]
+        ],
+        "level": "under_slab",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-73",
+        "net": "net-7",
+        "d_mm": 50,
+        "wall_mm": 1.8,
+        "material": "pvc",
+        "path": [
+          [
+            2800,
+            4880,
+            -330
+          ],
+          [
+            2200,
+            4880,
+            -342
+          ],
+          [
+            2200,
+            4700,
+            -346
+          ]
+        ],
+        "level": "under_slab",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-74",
+        "net": "net-7",
+        "d_mm": 110,
+        "wall_mm": 3.2,
+        "material": "pvc",
+        "path": [
+          [
+            2200,
+            4700,
+            -346
+          ],
+          [
+            -900,
+            4700,
+            -408
+          ]
+        ],
+        "level": "under_slab",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-75",
+        "net": "net-8",
+        "d_mm": 125,
+        "material": "galvanized_steel",
+        "path": [
+          [
+            1500,
+            325,
+            5500
+          ],
+          [
+            1500,
+            -250,
+            5500
+          ]
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-76",
+        "net": "net-8",
+        "w_mm": 220,
+        "h_mm": 90,
+        "material": "galvanized_steel",
+        "path": [
+          [
+            5200,
+            4650,
+            2000
+          ],
+          [
+            5200,
+            4650,
+            2700
+          ],
+          [
+            5200,
+            5300,
+            2700
+          ]
+        ],
+        "level": "ceiling_void",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-77",
+        "net": "net-5",
+        "d_mm": 15,
+        "wall_mm": 1,
+        "material": "copper",
+        "path": [
+          [
+            2400,
+            2600,
+            3200
+          ],
+          [
+            2600,
+            2600,
+            3200
+          ],
+          [
+            2600,
+            2600,
+            800
+          ],
+          [
+            1600,
+            2600,
+            800
+          ]
+        ],
+        "insulation_mm": 13,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "seg-78",
+        "net": "net-5",
+        "d_mm": 15,
+        "wall_mm": 1,
+        "material": "copper",
+        "path": [
+          [
+            1420,
+            2600,
+            800
+          ],
+          [
+            1100,
+            2600,
+            800
+          ],
+          [
+            1100,
+            3800,
+            800
+          ],
+          [
+            1000,
+            3800,
+            800
+          ]
+        ],
+        "insulation_mm": 13,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      }
+    ],
+    "fittings": [
+      {
+        "id": "fit-1",
+        "net": "net-1",
+        "kind": "branch_joint",
+        "model": "BJ-01",
+        "pos_mm": [
+          1300,
+          900,
+          2700
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "fit-2",
+        "net": "net-1",
+        "kind": "branch_joint",
+        "model": "BJ-01",
+        "pos_mm": [
+          1500,
+          600,
+          2700
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "fit-3",
+        "net": "net-6",
+        "kind": "tee",
+        "pos_mm": [
+          400,
+          2000,
+          350
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "fit-4",
+        "net": "net-6",
+        "kind": "tee",
+        "pos_mm": [
+          700,
+          3250,
+          650
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "fit-5",
+        "net": "net-6",
+        "kind": "tee",
+        "pos_mm": [
+          500,
+          2600,
+          350
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "fit-6",
+        "net": "net-3",
+        "kind": "adapter",
+        "pos_mm": [
+          1700,
+          5200,
+          400
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "fit-7",
+        "net": "net-3",
+        "kind": "tee",
+        "pos_mm": [
+          1700,
+          4300,
+          400
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "fit-8",
+        "net": "net-3",
+        "kind": "tee",
+        "pos_mm": [
+          1500,
+          4300,
+          400
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "fit-9",
+        "net": "net-3",
+        "kind": "tee",
+        "pos_mm": [
+          1200,
+          3800,
+          400
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "fit-10",
+        "net": "net-3",
+        "kind": "tee",
+        "pos_mm": [
+          1200,
+          3800,
+          700
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "fit-11",
+        "net": "net-3",
+        "kind": "tee",
+        "pos_mm": [
+          5900,
+          4820,
+          60
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "fit-12",
+        "net": "net-3",
+        "kind": "tee",
+        "pos_mm": [
+          1750,
+          4860,
+          3100
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "fit-13",
+        "net": "net-3",
+        "kind": "tee",
+        "pos_mm": [
+          2250,
+          1500,
+          3080
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "fit-14",
+        "net": "net-4",
+        "kind": "tee",
+        "pos_mm": [
+          2400,
+          3800,
+          2500
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "fit-15",
+        "net": "net-4",
+        "kind": "reducer",
+        "pos_mm": [
+          3500,
+          3800,
+          2500
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "fit-16",
+        "net": "net-4",
+        "kind": "tee",
+        "pos_mm": [
+          2400,
+          4400,
+          3200
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "fit-17",
+        "net": "net-4",
+        "kind": "tee",
+        "pos_mm": [
+          2400,
+          2600,
+          3200
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "fit-18",
+        "net": "net-4",
+        "kind": "tee",
+        "pos_mm": [
+          2400,
+          1400,
+          3200
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "fit-19",
+        "net": "net-7",
+        "kind": "bend",
+        "pos_mm": [
+          475,
+          1900,
+          2815
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "fit-20",
+        "net": "net-7",
+        "kind": "tee",
+        "pos_mm": [
+          1200,
+          4700,
+          2744
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "fit-21",
+        "net": "net-7",
+        "kind": "tee",
+        "pos_mm": [
+          1900,
+          4700,
+          2730
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "fit-22",
+        "net": "net-7",
+        "kind": "tee",
+        "pos_mm": [
+          2200,
+          3200,
+          2754
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "fit-23",
+        "net": "net-7",
+        "kind": "tee",
+        "pos_mm": [
+          2200,
+          4700,
+          2724
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "fit-24",
+        "net": "net-7",
+        "kind": "coupling",
+        "pos_mm": [
+          2200,
+          4700,
+          1500
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "fit-25",
+        "net": "net-7",
+        "kind": "cleanout",
+        "pos_mm": [
+          2200,
+          4700,
+          900
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "fit-26",
+        "net": "net-7",
+        "kind": "cap",
+        "pos_mm": [
+          7000,
+          4880,
+          -246
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "fit-27",
+        "net": "net-7",
+        "kind": "tee",
+        "pos_mm": [
+          6700,
+          4880,
+          -252
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "fit-28",
+        "net": "net-7",
+        "kind": "tee",
+        "pos_mm": [
+          6000,
+          4880,
+          -266
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "fit-29",
+        "net": "net-7",
+        "kind": "tee",
+        "pos_mm": [
+          2800,
+          4880,
+          -330
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "fit-30",
+        "net": "net-7",
+        "kind": "tee",
+        "pos_mm": [
+          2200,
+          4700,
+          -346
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      }
+    ],
+    "fixtures": [
+      {
+        "id": "fxt-1",
+        "kind": "wc",
+        "model": "WC-1",
+        "room": "spc-3",
+        "pos_mm": [
+          1900,
+          4440,
+          3000
+        ],
+        "rot_deg": 180,
+        "size_mm": [
+          360,
+          680,
+          780
+        ],
+        "ports": {
+          "cold": [
+            1750,
+            4860,
+            3250
+          ],
+          "waste": [
+            1900,
+            4700,
+            3180
+          ]
+        },
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "fxt-2",
+        "kind": "washbasin",
+        "room": "spc-3",
+        "pos_mm": [
+          1200,
+          4650,
+          3000
+        ],
+        "rot_deg": 180,
+        "size_mm": [
+          600,
+          480,
+          850
+        ],
+        "ports": {
+          "cold": [
+            1100,
+            4860,
+            3550
+          ],
+          "hot": [
+            1300,
+            4820,
+            3550
+          ],
+          "waste": [
+            1200,
+            4790,
+            3500
+          ]
+        },
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "fxt-3",
+        "kind": "bath",
+        "room": "spc-3",
+        "pos_mm": [
+          475,
+          2600,
+          3000
+        ],
+        "size_mm": [
+          750,
+          1700,
+          560
+        ],
+        "ports": {
+          "cold": [
+            400,
+            1750,
+            3400
+          ],
+          "hot": [
+            550,
+            1750,
+            3400
+          ],
+          "waste": [
+            475,
+            1900,
+            3000
+          ]
+        },
+        "locked": true,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "fxt-4",
+        "kind": "shower",
+        "room": "spc-3",
+        "pos_mm": [
+          2500,
+          600,
+          3000
+        ],
+        "size_mm": [
+          900,
+          900,
+          2000
+        ],
+        "ports": {
+          "cold": [
+            2450,
+            150,
+            4100
+          ],
+          "hot": [
+            2550,
+            150,
+            4100
+          ],
+          "waste": [
+            2500,
+            600,
+            3010
+          ]
+        },
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "fxt-5",
+        "kind": "kitchen_sink",
+        "room": "spc-2",
+        "pos_mm": [
+          6000,
+          4650,
+          0
+        ],
+        "size_mm": [
+          600,
+          500,
+          900
+        ],
+        "ports": {
+          "cold": [
+            5900,
+            4820,
+            550
+          ],
+          "hot": [
+            6100,
+            4880,
+            550
+          ],
+          "waste": [
+            6000,
+            4880,
+            500
+          ]
+        },
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "fxt-6",
+        "kind": "dishwasher",
+        "room": "spc-2",
+        "pos_mm": [
+          6700,
+          4600,
+          0
+        ],
+        "size_mm": [
+          600,
+          570,
+          820
+        ],
+        "ports": {
+          "cold": [
+            6600,
+            4820,
+            500
+          ],
+          "waste": [
+            6700,
+            4880,
+            450
+          ]
+        },
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "fxt-7",
+        "kind": "washing_machine",
+        "room": "spc-1",
+        "pos_mm": [
+          2500,
+          1500,
+          0
+        ],
+        "rot_deg": 90,
+        "size_mm": [
+          600,
+          600,
+          850
+        ],
+        "ports": {
+          "cold": [
+            2860,
+            1400,
+            800
+          ],
+          "waste": [
+            2800,
+            1600,
+            700
+          ]
+        },
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "fxt-8",
+        "kind": "hob",
+        "room": "spc-2",
+        "pos_mm": [
+          5200,
+          4630,
+          860
+        ],
+        "size_mm": [
+          590,
+          520,
+          50
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "fxt-9",
+        "kind": "floor_drain",
+        "room": "spc-3",
+        "pos_mm": [
+          1500,
+          3200,
+          2950
+        ],
+        "size_mm": [
+          100,
+          100,
+          50
+        ],
+        "ports": {
+          "waste": [
+            1500,
+            3200,
+            2950
+          ]
+        },
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "fxt-10",
+        "kind": "hose_tap",
+        "pos_mm": [
+          -130,
+          4300,
+          360
+        ],
+        "size_mm": [
+          60,
+          60,
+          80
+        ],
+        "ports": {
+          "cold": [
+            -100,
+            4300,
+            400
+          ]
+        },
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      }
+    ],
+    "openings": [
+      {
+        "id": "mop-1",
+        "host": "wal-1",
+        "kind": "refrig",
+        "shape": {
+          "w_mm": 370,
+          "h_mm": 130
+        },
+        "offset_mm": 1440,
+        "axis_z_mm": 2712,
+        "for": [
+          "seg-1",
+          "seg-2",
+          "seg-3",
+          "seg-10"
+        ],
+        "locked": true,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "mop-2",
+        "host": "wal-7",
+        "kind": "refrig",
+        "shape": {
+          "w_mm": 290,
+          "h_mm": 130
+        },
+        "offset_mm": 2402,
+        "axis_z_mm": 2686,
+        "for": [
+          "seg-8",
+          "seg-9",
+          "seg-11"
+        ],
+        "locked": true,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "mop-3",
+        "host": "wal-2",
+        "kind": "condensate",
+        "shape": {
+          "d_mm": 75
+        },
+        "offset_mm": 2400,
+        "axis_z_mm": 2728,
+        "sleeve": {
+          "od_mm": 75,
+          "wall_mm": 1.9,
+          "length_mm": 200,
+          "material": "pvc",
+          "set": "PVC-U"
+        },
+        "for": [
+          "seg-12"
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "mop-4",
+        "host": "wal-5",
+        "kind": "water",
+        "shape": {
+          "d_mm": 40
+        },
+        "offset_mm": 1300,
+        "axis_z_mm": 400,
+        "sleeve": {
+          "od_mm": 40,
+          "wall_mm": 1.8,
+          "length_mm": 200,
+          "material": "pvc",
+          "set": "PVC-U"
+        },
+        "for": [
+          "seg-23"
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "mop-5",
+        "host": "wal-6",
+        "kind": "water",
+        "shape": {
+          "d_mm": 32
+        },
+        "offset_mm": 700,
+        "axis_z_mm": 400,
+        "sleeve": {
+          "od_mm": 32,
+          "wall_mm": 1.8,
+          "length_mm": 200,
+          "material": "pvc",
+          "set": "PVC-U"
+        },
+        "for": [
+          "seg-26"
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "mop-6",
+        "host": "wal-7",
+        "kind": "water",
+        "shape": {
+          "d_mm": 32
+        },
+        "offset_mm": 3400,
+        "axis_z_mm": 60,
+        "sleeve": {
+          "od_mm": 32,
+          "wall_mm": 1.8,
+          "length_mm": 100,
+          "material": "pvc",
+          "set": "PVC-U"
+        },
+        "for": [
+          "seg-34"
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "mop-7",
+        "host": "slb-2",
+        "kind": "water",
+        "shape": {
+          "d_mm": 32
+        },
+        "x_mm": 2120,
+        "y_mm": 4400,
+        "sleeve": {
+          "od_mm": 32,
+          "wall_mm": 1.8,
+          "length_mm": 120,
+          "material": "pvc",
+          "set": "PVC-U"
+        },
+        "for": [
+          "seg-38"
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "mop-8",
+        "host": "slb-2",
+        "kind": "water",
+        "shape": {
+          "d_mm": 32
+        },
+        "x_mm": 2250,
+        "y_mm": 2200,
+        "sleeve": {
+          "od_mm": 32,
+          "wall_mm": 1.8,
+          "length_mm": 120,
+          "material": "pvc",
+          "set": "PVC-U"
+        },
+        "for": [
+          "seg-41"
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "mop-9",
+        "host": "wal-7",
+        "kind": "water",
+        "shape": {
+          "d_mm": 75
+        },
+        "offset_mm": 3800,
+        "axis_z_mm": 2500,
+        "sleeve": {
+          "od_mm": 75,
+          "wall_mm": 1.9,
+          "length_mm": 100,
+          "material": "pvc",
+          "set": "PVC-U"
+        },
+        "for": [
+          "seg-46"
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "mop-10",
+        "host": "slb-2",
+        "kind": "water",
+        "shape": {
+          "d_mm": 75
+        },
+        "x_mm": 2400,
+        "y_mm": 4400,
+        "sleeve": {
+          "od_mm": 75,
+          "wall_mm": 1.9,
+          "length_mm": 120,
+          "material": "pvc",
+          "set": "PVC-U"
+        },
+        "for": [
+          "seg-48"
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "mop-11",
+        "host": "slb-2",
+        "kind": "sewer",
+        "shape": {
+          "d_mm": 75
+        },
+        "x_mm": 475,
+        "y_mm": 1900,
+        "sleeve": {
+          "od_mm": 75,
+          "wall_mm": 1.9,
+          "length_mm": 120,
+          "material": "pvc",
+          "set": "PVC-U"
+        },
+        "for": [
+          "seg-54"
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "mop-12",
+        "host": "slb-2",
+        "kind": "sewer",
+        "shape": {
+          "d_mm": 75
+        },
+        "x_mm": 1200,
+        "y_mm": 4790,
+        "sleeve": {
+          "od_mm": 75,
+          "wall_mm": 1.9,
+          "length_mm": 120,
+          "material": "pvc",
+          "set": "PVC-U"
+        },
+        "for": [
+          "seg-56"
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "mop-13",
+        "host": "slb-2",
+        "kind": "sewer",
+        "shape": {
+          "d_mm": 125
+        },
+        "x_mm": 1900,
+        "y_mm": 4700,
+        "sleeve": {
+          "od_mm": 125,
+          "wall_mm": 3.2,
+          "length_mm": 120,
+          "material": "pvc",
+          "set": "PVC-U"
+        },
+        "for": [
+          "seg-58"
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "mop-14",
+        "host": "slb-2",
+        "kind": "sewer",
+        "shape": {
+          "d_mm": 75
+        },
+        "x_mm": 2500,
+        "y_mm": 600,
+        "sleeve": {
+          "od_mm": 75,
+          "wall_mm": 1.9,
+          "length_mm": 120,
+          "material": "pvc",
+          "set": "PVC-U"
+        },
+        "for": [
+          "seg-60"
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "mop-15",
+        "host": "slb-2",
+        "kind": "sewer",
+        "shape": {
+          "d_mm": 160
+        },
+        "x_mm": 1500,
+        "y_mm": 3200,
+        "for": [
+          "seg-61"
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "mop-16",
+        "host": "slb-2",
+        "kind": "riser",
+        "shape": {
+          "d_mm": 125
+        },
+        "x_mm": 2200,
+        "y_mm": 4700,
+        "sleeve": {
+          "od_mm": 125,
+          "wall_mm": 3.2,
+          "length_mm": 120,
+          "material": "pvc",
+          "set": "PVC-U"
+        },
+        "for": [
+          "seg-63"
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "mop-17",
+        "host": "slb-1",
+        "kind": "riser",
+        "shape": {
+          "d_mm": 125
+        },
+        "x_mm": 2200,
+        "y_mm": 4700,
+        "sleeve": {
+          "od_mm": 125,
+          "wall_mm": 3.2,
+          "length_mm": 120,
+          "material": "pvc",
+          "set": "PVC-U"
+        },
+        "for": [
+          "seg-66"
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "mop-18",
+        "host": "slb-1",
+        "kind": "sewer",
+        "shape": {
+          "d_mm": 75
+        },
+        "x_mm": 6700,
+        "y_mm": 4880,
+        "sleeve": {
+          "od_mm": 75,
+          "wall_mm": 1.9,
+          "length_mm": 120,
+          "material": "pvc",
+          "set": "PVC-U"
+        },
+        "for": [
+          "seg-68"
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "mop-19",
+        "host": "slb-1",
+        "kind": "sewer",
+        "shape": {
+          "d_mm": 75
+        },
+        "x_mm": 6000,
+        "y_mm": 4880,
+        "sleeve": {
+          "od_mm": 75,
+          "wall_mm": 1.9,
+          "length_mm": 120,
+          "material": "pvc",
+          "set": "PVC-U"
+        },
+        "for": [
+          "seg-70"
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "mop-20",
+        "host": "slb-1",
+        "kind": "sewer",
+        "shape": {
+          "d_mm": 75
+        },
+        "x_mm": 2800,
+        "y_mm": 1600,
+        "sleeve": {
+          "od_mm": 75,
+          "wall_mm": 1.9,
+          "length_mm": 120,
+          "material": "pvc",
+          "set": "PVC-U"
+        },
+        "for": [
+          "seg-72"
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "mop-21",
+        "host": "ftg-1",
+        "kind": "sewer",
+        "shape": {
+          "d_mm": 125
+        },
+        "offset_mm": 4700,
+        "axis_z_mm": -390,
+        "sleeve": {
+          "od_mm": 125,
+          "wall_mm": 3.2,
+          "length_mm": 250,
+          "material": "pvc",
+          "set": "PVC-U"
+        },
+        "for": [
+          "seg-74"
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "mop-22",
+        "host": "wal-8",
+        "kind": "vent_out",
+        "shape": {
+          "d_mm": 140
+        },
+        "offset_mm": 1500,
+        "axis_z_mm": 2500,
+        "for": [
+          "eqp-18",
+          "seg-75"
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "mop-23",
+        "host": "wal-4",
+        "kind": "hood",
+        "shape": {
+          "w_mm": 250,
+          "h_mm": 120
+        },
+        "offset_mm": 2800,
+        "axis_z_mm": 2700,
+        "for": [
+          "eqp-19",
+          "seg-76"
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "mop-24",
+        "host": "slb-2",
+        "kind": "water",
+        "shape": {
+          "d_mm": 75
+        },
+        "x_mm": 2600,
+        "y_mm": 2600,
+        "sleeve": {
+          "od_mm": 75,
+          "wall_mm": 1.9,
+          "length_mm": 120,
+          "material": "pvc",
+          "set": "PVC-U"
+        },
+        "for": [
+          "seg-77"
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "mop-25",
+        "host": "wal-10",
+        "kind": "vent_in",
+        "shape": {
+          "d_mm": 140
+        },
+        "offset_mm": 1200,
+        "axis_z_mm": 2030,
+        "for": [
+          "eqp-17"
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      }
+    ]
+  }
+}

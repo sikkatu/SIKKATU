@@ -19,8 +19,10 @@ use serde_json::Value;
 use crate::canonical::from_json_str;
 use crate::ids::split_id;
 use crate::issue::{sort_issues, Code, Issue};
+use crate::mep::{EquipmentKind, Hole, HostId, NetKind, Size};
 use crate::model::*;
 use crate::units::{poly, Deg, Mm, Xy, NOT_FINITE};
+use crate::Fact;
 
 /// Tolerances of the checks themselves (`data/tolerances.json`): practice, not a norm.
 #[derive(Clone, Copy, Debug, serde::Deserialize)]
@@ -235,6 +237,18 @@ fn elements(p: &Project) -> Vec<Elem> {
         |e| e.id.as_str(),
         |e| e.origin.is_some(),
     );
+    macro_rules! services {
+        ($($field:ident),*) => {$(
+            push_all(
+                &mut v,
+                concat!("/mep/", stringify!($field)),
+                &p.mep.$field,
+                |e| e.id.as_str(),
+                |e| e.origin.is_some(),
+            );
+        )*};
+    }
+    services!(equipment, nets, segments, fittings, fixtures, openings);
     v
 }
 
@@ -251,7 +265,7 @@ fn check_finite(p: &Project, elems: &[Elem], out: &mut Vec<Issue>) {
                 .with_data("path", Value::String(e.pointer.clone())),
         );
     }
-    let blocks: [(&str, bool); 9] = [
+    let blocks: [(&str, bool); 10] = [
         ("/site", not_finite(&p.site)),
         ("/brief", not_finite(&p.brief)),
         ("/geology/piles", not_finite(&p.geology.piles)),
@@ -261,6 +275,7 @@ fn check_finite(p: &Project, elems: &[Elem], out: &mut Vec<Issue>) {
         ("/geology/pile_params", not_finite(&p.geology.pile_params)),
         ("/hazards", not_finite(&p.hazards)),
         ("/design_settings", not_finite(&p.design_settings)),
+        ("/mep/inputs", not_finite(&p.mep.inputs)),
     ];
     for (pointer, bad) in blocks {
         if bad {
@@ -333,6 +348,16 @@ fn check_brief_ranges(b: &Brief, out: &mut Vec<Issue>) {
                 "the area is above zero",
             ));
         }
+    }
+    if b.occupants
+        .as_ref()
+        .is_some_and(|n| !(1..=20).contains(&n.value))
+    {
+        out.push(schema(
+            &[],
+            "/brief/occupants/value",
+            "one to twenty people live in a house",
+        ));
     }
     for (i, room) in b.program.iter().enumerate() {
         let r = &room.area_m2.value;
@@ -461,6 +486,37 @@ fn check_refs(p: &Project, elems: &[Elem], out: &mut Vec<Issue>) {
             r.need(id, "column", c.as_str());
         }
         r.need(id, "borehole", pl.borehole.as_str());
+    }
+    // The rooms of `mep.inputs` are not here: a room may leave the program after the user has
+    // spoken of it, as with the room of a heavy thing.
+    for e in &p.mep.equipment {
+        let id = e.id.as_str();
+        if let Some(room) = &e.room {
+            r.need(id, "room", room.as_str());
+        }
+        if let Some(net) = &e.net {
+            r.need(id, "net", net.as_str());
+        }
+        if let Some(port) = &e.port {
+            r.need(id, "port", port.of.as_str());
+        }
+    }
+    for s in &p.mep.segments {
+        r.need(s.id.as_str(), "net", s.net.as_str());
+    }
+    for f in &p.mep.fittings {
+        r.need(f.id.as_str(), "net", f.net.as_str());
+    }
+    for x in &p.mep.fixtures {
+        if let Some(room) = &x.room {
+            r.need(x.id.as_str(), "room", room.as_str());
+        }
+    }
+    for o in &p.mep.openings {
+        r.need(o.id.as_str(), "host", o.host.as_str());
+        for x in &o.serves {
+            r.need(o.id.as_str(), "for", x.as_str());
+        }
     }
     // A load lies on an element of the frame. What it comes from may have gone since: the
     // loads are stale then, not broken.
@@ -654,10 +710,208 @@ fn check_things(p: &Project, out: &mut Vec<Issue>) {
     }
 }
 
+/// What the heat and the air go through: a wall and a window let some heat through, a share
+/// of the sun is 0 to 1, and air passes under a door.
+fn check_thermal(p: &Project, out: &mut Vec<Issue>) {
+    for (i, w) in p.lib.wall_types.iter().enumerate() {
+        if w.u_w_m2k.as_ref().is_some_and(|u| u.value.0 <= 0.0) {
+            let at = format!("/lib/wall_types/{i}/u_w_m2k/value");
+            out.push(schema(&[w.id.as_str()], &at, "u_w_m2k is above zero"));
+        }
+    }
+    for (i, t) in p.lib.opening_types.iter().enumerate() {
+        let id = [t.id.as_str()];
+        let window = t.kind == OpeningKind::Window;
+        let mut wrong = |field: &str, why: &str| {
+            let at = format!("/lib/opening_types/{i}/{field}/value");
+            out.push(schema(&id, &at, why));
+        };
+        if t.u_w_m2k.as_ref().is_some_and(|u| u.value.0 <= 0.0) {
+            wrong("u_w_m2k", "u_w_m2k is above zero");
+        }
+        let shgc = t.shgc.as_ref().map(|s| s.value.0);
+        if shgc.is_some_and(|s| !window || !(0.0..=1.0).contains(&s)) {
+            wrong("shgc", "of a window, a share 0 to 1");
+        }
+        if t.transfer_cm2
+            .as_ref()
+            .is_some_and(|a| window || a.value.0 < 0.0)
+        {
+            wrong("transfer_cm2", "of a door, an area of zero or more");
+        }
+    }
+}
+
+/// What was said about the building services: the numbers that no house has are refused
+/// here, the unusual ones by the operation that writes them.
+fn check_mep_inputs(p: &Project, out: &mut Vec<Issue>) {
+    let i = &p.mep.inputs;
+    let mut wrong = |field: String, why: &str| {
+        out.push(schema(&[], &format!("/mep/inputs/{field}"), why));
+    };
+    let real = |f: &Option<Fact<crate::Real>>| f.as_ref().map(|f| f.value.0);
+    let indoor = i.indoor.clone().unwrap_or_default();
+    let dhw = i.dhw.clone().unwrap_or_default();
+    let inlet = i.water_inlet.clone().unwrap_or_default();
+    let mut degrees = vec![
+        ("indoor/t_c".to_string(), real(&indoor.t_c)),
+        ("dhw/t_tank_c".into(), real(&dhw.t_tank_c)),
+        ("install_t_c".into(), real(&i.install_t_c)),
+    ];
+    for (n, c) in i.cool_rooms.iter().enumerate() {
+        degrees.push((format!("cool_rooms/{n}/t_c"), real(&c.t_c)));
+    }
+    for (field, t) in degrees {
+        if t.is_some_and(|t| !(-50.0..=100.0).contains(&t)) {
+            wrong(format!("{field}/value"), "a temperature is -50 to 100 C");
+        }
+    }
+    if real(&indoor.rh_pct).is_some_and(|h| !(0.0..=100.0).contains(&h)) {
+        wrong(
+            "indoor/rh_pct/value".into(),
+            "humidity is 0 to 100 per cent",
+        );
+    }
+    let above = [
+        ("dhw/t_heat_h", real(&dhw.t_heat_h)),
+        ("water_inlet/pressure_kpa", real(&inlet.pressure_kpa)),
+        ("water_inlet/flow_l_s", real(&inlet.flow_l_s)),
+    ];
+    for (field, v) in above {
+        if v.is_some_and(|v| v <= 0.0) {
+            wrong(format!("{field}/value"), "the number is above zero");
+        }
+    }
+    let pad = i.plant.as_ref().and_then(|x| x.pad.as_ref());
+    if pad.is_some_and(|c| c.value.len() < 3) {
+        wrong(
+            "plant/pad/value".into(),
+            "a contour has three points or more",
+        );
+    }
+    let twice = |names: Vec<&str>| names.iter().collect::<BTreeSet<_>>().len() < names.len();
+    let lists = [
+        (
+            "cool_rooms",
+            i.cool_rooms.iter().map(|c| c.room.as_str()).collect(),
+        ),
+        (
+            "fixtures",
+            i.fixtures.iter().map(|f| f.room.as_str()).collect(),
+        ),
+        ("packs", i.packs.iter().map(|x| x.pack.as_str()).collect()),
+    ];
+    for (field, names) in lists {
+        if twice(names) {
+            wrong(field.into(), "one entry for each");
+        }
+    }
+}
+
+/// The building services (PR 8.2): what cannot be of any house, or is not said the way the
+/// schema says it. What the rules of the nets ask is for the checks of the group `mep`.
+fn check_mep(p: &Project, out: &mut Vec<Issue>) {
+    check_mep_inputs(p, out);
+    let mut wrong = |id: &str, at: String, why: &str| {
+        out.push(schema(&[id], &format!("/mep/{at}"), why));
+    };
+    for (i, e) in p.mep.equipment.iter().enumerate() {
+        let id = e.id.as_str();
+        if e.valve.is_some() != (e.kind == EquipmentKind::Valve) {
+            let at = format!("equipment/{i}/valve");
+            wrong(id, at, "a valve says what it does, nothing else has it");
+        }
+        if e.port.is_some() && e.kind != EquipmentKind::Idu {
+            let at = format!("equipment/{i}/port");
+            wrong(
+                id,
+                at,
+                "an indoor unit hangs on an outlet, nothing else does",
+            );
+        }
+    }
+    for (i, n) in p.mep.nets.iter().enumerate() {
+        if n.charge_kg
+            .is_some_and(|c| [c.r1, c.r2, c.r3].iter().any(|r| r.0 < 0.0))
+        {
+            let at = format!("nets/{i}/charge_kg");
+            wrong(n.id.as_str(), at, "refrigerant is added, not taken away");
+        }
+    }
+    for (i, s) in p.mep.segments.iter().enumerate() {
+        let id = s.id.as_str();
+        let kind = p.mep.net(&s.net).map(|n| n.kind);
+        let turns = s.path.windows(2).all(|w| w[0] != w[1]);
+        if s.path.len() < 2 || !turns {
+            let why = "a run has two points or more, no two alike in a row";
+            wrong(id, format!("segments/{i}/path"), why);
+        }
+        if kind.is_some_and(|k| s.pipe.is_some() != (k == NetKind::Refrigerant)) {
+            let why = "a run of a refrigerant net says its line, no other does";
+            wrong(id, format!("segments/{i}/pipe"), why);
+        }
+        let bare = s.d_mm.is_none() && s.w_mm.is_none() && s.h_mm.is_none();
+        let sized = match s.size() {
+            Some(Size::Round(_)) => true,
+            Some(Size::Rect(..)) => kind.is_none_or(|k| k == NetKind::ExhaustDuct),
+            None => bare && kind.is_none_or(|k| k == NetKind::Control),
+        };
+        if !sized {
+            let why =
+                "a pipe has d_mm; a duct d_mm, or w_mm and h_mm; a control line may have none";
+            wrong(id, format!("segments/{i}"), why);
+        }
+        let least = match s.size() {
+            Some(Size::Round(d)) => d,
+            Some(Size::Rect(w, h)) => w.min(h),
+            None => f64::INFINITY,
+        };
+        if s.wall_mm.is_some_and(|w| 2.0 * w.0 >= least) {
+            let why = "the walls of a pipe leave room for what flows in it";
+            wrong(id, format!("segments/{i}/wall_mm"), why);
+        }
+    }
+    for (i, o) in p.mep.openings.iter().enumerate() {
+        let id = o.id.as_str();
+        let along = match &o.host {
+            HostId::Wall(_) => true,
+            HostId::Slab(_) => false,
+            HostId::Footing(f) => {
+                let host = p.structure.footings.iter().find(|x| &x.id == f);
+                match host {
+                    Some(f) => f.kind == FootingKind::GradeBeam,
+                    None => o.offset_mm.is_some(),
+                }
+            }
+        };
+        let (axis, plan) = ((o.offset_mm, o.axis_z_mm), (o.x_mm, o.y_mm));
+        let placed = match along {
+            true => matches!((axis, plan), ((Some(_), Some(_)), (None, None))),
+            false => matches!((axis, plan), ((None, None), (Some(_), Some(_)))),
+        };
+        if !placed {
+            let why = "in a wall or a grade beam offset_mm and axis_z_mm, else x_mm and y_mm";
+            wrong(id, format!("openings/{i}"), why);
+        }
+        if let Some(s) = &o.sleeve {
+            let fits = match o.shape {
+                Hole::Round(h) => s.od_mm.0 <= h.d_mm.0 as f64,
+                Hole::Rect(_) => false,
+            };
+            if !fits || 2.0 * s.wall_mm.0 >= s.od_mm.0 {
+                let why = "a sleeve is a pipe in a round opening at least as wide";
+                wrong(id, format!("openings/{i}/sleeve"), why);
+            }
+        }
+    }
+}
+
 fn check_ranges(p: &Project, out: &mut Vec<Issue>) {
     check_brief_ranges(&p.brief, out);
     check_loads(p, out);
     check_things(p, out);
+    check_thermal(p, out);
+    check_mep(p, out);
     for (i, t) in p.lib.opening_types.iter().enumerate() {
         if t.kind == crate::model::OpeningKind::Door
             && t.operation == Some(crate::model::Operation::Fixed)
@@ -1112,6 +1366,47 @@ fn check_sizes(p: &Project, out: &mut Vec<Issue>) {
             if v.0 <= 0.0 {
                 s.report(id, field, crate::canonical::canonical_f64(v.0));
             }
+        }
+    }
+    mep_sizes(p, &mut s);
+}
+
+/// The sizes of the building services: whole millimetres of what stands, tenths of a pipe.
+fn mep_sizes(p: &Project, s: &mut Sizes) {
+    let m = &p.mep;
+    let boxes = m.equipment.iter().map(|e| (e.id.as_str(), e.size_mm));
+    let boxes = boxes.chain(m.fixtures.iter().map(|x| (x.id.as_str(), x.size_mm)));
+    for (id, size) in boxes {
+        for (n, v) in size.into_iter().flatten().enumerate() {
+            s.positive(id, &format!("size_mm[{n}]"), v.0.into());
+        }
+    }
+    let mut above = |id: &str, field: &str, v: Option<f64>| {
+        if let Some(v) = v.filter(|v| *v <= 0.0) {
+            s.report(id, field, crate::canonical::canonical_f64(v));
+        }
+    };
+    for x in &m.segments {
+        let id = x.id.as_str();
+        above(id, "d_mm", x.d_mm.map(|v| v.0));
+        above(id, "w_mm", x.w_mm.map(|v| v.0 as f64));
+        above(id, "h_mm", x.h_mm.map(|v| v.0 as f64));
+        above(id, "wall_mm", x.wall_mm.map(|v| v.0));
+        above(id, "insulation_mm", x.insulation_mm.map(|v| v.0));
+    }
+    for o in &m.openings {
+        let id = o.id.as_str();
+        match o.shape {
+            Hole::Round(h) => above(id, "shape.d_mm", Some(h.d_mm.0 as f64)),
+            Hole::Rect(h) => {
+                above(id, "shape.w_mm", Some(h.w_mm.0 as f64));
+                above(id, "shape.h_mm", Some(h.h_mm.0 as f64));
+            }
+        }
+        if let Some(t) = &o.sleeve {
+            above(id, "sleeve.od_mm", Some(t.od_mm.0));
+            above(id, "sleeve.wall_mm", Some(t.wall_mm.0));
+            above(id, "sleeve.length_mm", Some(t.length_mm.0 as f64));
         }
     }
 }

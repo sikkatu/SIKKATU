@@ -6,7 +6,8 @@
 //! rooms and the rules of a plan (`program`) and the light frame of a plan (`frame`) are
 //! here too: the generator of plans and the check `plan` read the same numbers. So is the
 //! body of a wall between the parts of the frame ([`extent`]): the IFC draws it and the
-//! loads weigh it; and what the planes of a roof make together ([`roof`]).
+//! loads weigh it; and what the planes of a roof make together ([`roof`]). The building
+//! services are the block [`mep`], and what is joined to what in them is [`joints`].
 //!
 //! Lengths and coordinates are whole millimetres within 10 km of the project origin;
 //! every product of coordinates is computed by `sikkatu-geom` in `i128`.
@@ -21,8 +22,10 @@ pub mod frame;
 pub mod ids;
 pub mod input;
 pub mod issue;
+pub mod joints;
 pub mod lang;
 pub mod loads_file;
+pub mod mep;
 pub mod model;
 pub mod patch;
 pub mod program;

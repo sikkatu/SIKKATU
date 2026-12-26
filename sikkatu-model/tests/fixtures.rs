@@ -113,13 +113,15 @@ fn bad_fixtures() {
         let mut issues = validate_text(&text);
         // A sample of the plan is a valid model whose plan is wrong: the check `plan` of
         // sikkatu-verify finds it (its test of the samples); the model has nothing. So it is
-        // with one the analysis cannot take (`norm-data`, PR 4.1) and with a frame that does
-        // not hold or has no report to stand on (PR 4.2).
+        // with one the analysis cannot take (`norm-data`, PR 4.1), with a frame that does not
+        // hold or has no report to stand on (PR 4.2) and with building services designed for
+        // another house (PR 8.2).
         if matches!(
             code.group(),
             Group::Plan
                 | Group::Warnings
                 | Group::Staleness
+                | Group::MepStaleness
                 | Group::Analysis
                 | Group::FrameAndPiles
         ) || code == Code::GeologyMissing

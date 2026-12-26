@@ -25,6 +25,7 @@ use crate::check::{Beside, Check, CheckCtx, CheckReport, Scope};
 use crate::design::DesignCheck;
 use crate::export::ExportCheck;
 use crate::input::InputCheck;
+use crate::mep::StaleMepCheck;
 use crate::norms::NormDataCheck;
 use crate::plan::{PlanCheck, StalePlanCheck};
 use crate::rafters::RaftersCheck;
@@ -83,6 +84,9 @@ pub struct SuiteRun {
     pub scope: Option<Scope>,
     /// What only the user can say and nobody has asked for (PR 4.8).
     pub unsaid: Vec<&'static str>,
+    /// Whether the house has building services: only then is it told what of them is not
+    /// checked (PR 8.2).
+    pub services: bool,
     pub timing_ms: u64,
     /// The time of each check that ran, in their order (PR 4.7: the trace of a session).
     pub times: Vec<(&'static str, Duration)>,
@@ -163,6 +167,7 @@ impl Suite {
                 Box::new(DesignCheck),
                 Box::new(BarsCheck),
                 Box::new(RaftersCheck),
+                Box::new(StaleMepCheck),
                 Box::new(BriefCheck),
                 Box::new(ExportCheck),
                 Box::new(MeshCheck),
@@ -197,6 +202,7 @@ impl Suite {
         let mut skipped = Vec::new();
         let mut times = Vec::new();
         let mut unsaid = Vec::new();
+        let mut services = false;
         let model_hash;
         match input {
             Input::Unreadable(issue) => {
@@ -208,7 +214,9 @@ impl Suite {
                     issues: vec![issue],
                     stats: BTreeMap::new(),
                 });
-                for c in selected.filter(|c| c.id() != SCHEMA) {
+                // Nobody can tell whether it has building services.
+                let of_services = |s: Scope| s == Scope::Mep && scope.is_none();
+                for c in selected.filter(|c| c.id() != SCHEMA && !of_services(c.scope())) {
                     skipped.push(Skipped {
                         check: c.id().to_string(),
                         reason: BLOCKED_BY_SCHEMA.to_string(),
@@ -222,9 +230,10 @@ impl Suite {
                 if of_loads && model.design_settings.things.is_none() {
                     unsaid.push("things");
                 }
+                services = !model.mep.is_empty();
                 let ctx = CheckCtx::new(model, rules, beside);
                 let mut blocked = false;
-                for c in selected {
+                for c in selected.filter(|c| c.concerns(model)) {
                     if blocked {
                         skipped.push(Skipped {
                             check: c.id().to_string(),
@@ -256,6 +265,7 @@ impl Suite {
             skipped,
             scope,
             unsaid,
+            services,
             timing_ms: start.elapsed().as_millis() as u64,
             times,
         }
@@ -295,7 +305,7 @@ impl SuiteRun {
             }
         }
         let score = Score::of(&issues);
-        let mut lines = not_verified(self.scope, package);
+        let mut lines = not_verified(self.scope, package, self.services);
         for line in skipped_lines(&self.skipped) {
             if !lines.contains(&line) {
                 lines.push(line);
@@ -335,14 +345,14 @@ fn not_verified_data() -> &'static NotVerified {
 }
 
 /// The lines of what is not checked for a run of `scope` (all when `None`) on a
-/// model of the norm package `package`. The scope `mep` counts only when it is asked for:
-/// a project without engineering systems answers as v1 does.
-pub fn not_verified(scope: Option<Scope>, package: Option<&str>) -> Vec<String> {
+/// model of the norm package `package`. The scope `mep` counts when it is asked for and when
+/// the house has building services: one without them answers as before there were any.
+pub fn not_verified(scope: Option<Scope>, package: Option<&str>, services: bool) -> Vec<String> {
     let data = not_verified_data();
     let mut out = Vec::new();
     for s in Scope::ALL {
         let wanted = match scope {
-            None => s != Scope::Mep,
+            None => s != Scope::Mep || services,
             Some(one) => one == s,
         };
         if wanted {
@@ -446,12 +456,12 @@ mod tests {
 
     #[test]
     fn not_verified_follows_the_scope_and_the_skips() {
-        let all = not_verified(None, Some("sp-ru"));
+        let all = not_verified(None, Some("sp-ru"), false);
         let with_lines = [Scope::Plan, Scope::Struct, Scope::Results, Scope::Design];
         let parts: Vec<String> = with_lines
             .into_iter()
             .flat_map(|s| {
-                let lines = not_verified(Some(s), None);
+                let lines = not_verified(Some(s), None, false);
                 assert!(!lines.is_empty(), "{s:?}");
                 lines
             })
@@ -465,13 +475,15 @@ mod tests {
         assert_eq!(cad.len(), 1, "one line, once");
         assert!(cad[0].contains("IFC") && cad[0].contains("SikkatuCAD"));
         assert!(skipped_lines(&[skip("no-release")]).is_empty());
-        let mep = not_verified(Some(Scope::Mep), None);
+        let mep = not_verified(Some(Scope::Mep), None, false);
         assert!(!mep.is_empty());
         assert!(
             mep.iter().all(|l| !all.contains(l)),
-            "mep only when asked for"
+            "mep only when asked for, or when the house has it"
         );
-        assert!(not_verified(Some(Scope::Model), None).is_empty());
+        let served = not_verified(None, Some("sp-ru"), true);
+        assert_eq!(served, [all, mep].concat());
+        assert!(not_verified(Some(Scope::Model), None, true).is_empty());
     }
 
     /// Heavy things are unknown until the user is asked, whether there are any or none.

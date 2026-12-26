@@ -17,7 +17,8 @@ use std::path::{Path, PathBuf};
 use serde_json::{json, Value};
 use sikkatu_verify::{CadTool, CadView, MESH_REQUEST};
 
-use crate::ifc_golden::SAMPLES;
+/// The houses with a record in `tests/cad/`.
+const SAMPLES: [&str; 2] = ["house-a", "house-b"];
 
 /// The record of `name` made with the `cadtool` at `program`.
 pub fn record(root: &Path, name: &str, program: &Path, version: &str) -> Result<Value, String> {

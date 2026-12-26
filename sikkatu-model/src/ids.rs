@@ -237,6 +237,37 @@ id_type!(
     "thg"
 );
 
+id_type!(
+    /// A device of the building services, `eqp-N`.
+    EqpId,
+    "eqp"
+);
+id_type!(
+    /// A net of pipes, ducts or lines, `net-N`.
+    NetId,
+    "net"
+);
+id_type!(
+    /// A run of pipe or duct, `seg-N`.
+    SegId,
+    "seg"
+);
+id_type!(
+    /// A fitting of a net, `fit-N`.
+    FitId,
+    "fit"
+);
+id_type!(
+    /// An appliance that takes water or gives waste, `fxt-N`.
+    FxtId,
+    "fxt"
+);
+id_type!(
+    /// An opening for the building services, `mop-N`.
+    MopId,
+    "mop"
+);
+
 macro_rules! checked_string {
     ($(#[$m:meta])* $name:ident, $check:expr, $what:literal, $schema:tt) => {
         $(#[$m])*

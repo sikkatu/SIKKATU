@@ -247,23 +247,25 @@ fn plan_inputs(p: &crate::Project) -> Value {
         "setbacks": s.setbacks,
         "north_angle_deg": s.north_angle_deg,
     });
-    fn kinds_only(v: &mut Value) {
-        match v {
-            Value::Object(map) => {
-                if let Some(src) = map.get_mut("source") {
-                    let kind = src.get("kind").cloned().unwrap_or(Value::Null);
-                    *src = kind;
-                }
-                for (_, x) in map.iter_mut() {
-                    kinds_only(x);
-                }
-            }
-            Value::Array(items) => items.iter_mut().for_each(kinds_only),
-            _ => {}
-        }
-    }
     kinds_only(&mut v);
     v
+}
+
+/// Of every fact in `v` leaves its value and the kind of its source, not the words.
+pub(crate) fn kinds_only(v: &mut Value) {
+    match v {
+        Value::Object(map) => {
+            if let Some(src) = map.get_mut("source") {
+                let kind = src.get("kind").cloned().unwrap_or(Value::Null);
+                *src = kind;
+            }
+            for (_, x) in map.iter_mut() {
+                kinds_only(x);
+            }
+        }
+        Value::Array(items) => items.iter_mut().for_each(kinds_only),
+        _ => {}
+    }
 }
 
 /// The hash of what the frame and its loads take from the user besides the plan (PR 4.3):

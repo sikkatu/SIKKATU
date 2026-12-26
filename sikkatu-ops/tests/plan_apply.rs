@@ -160,6 +160,7 @@ fn apply_writes_a_variant_in_one_change() {
     assert!(v["doors"].as_u64().unwrap() >= 1 && v["windows"].as_u64().unwrap() >= 1);
     assert_eq!(v["roofs"], 1);
     assert_eq!(v["frame_removed"], false);
+    assert!(v.get("services_removed").is_none(), "{v}");
     assert_eq!(
         m.arch.derived_from,
         Some(sikkatu_model::plan_inputs_hash(&m).unwrap()),
@@ -191,6 +192,15 @@ fn apply_writes_a_variant_in_one_change() {
     let walls_before = max_number(m.arch.walls.iter().map(|w| w.id.as_str()));
     let materials = m.lib.materials.len();
 
+    // What the user has said of the building services stays with another plan; what was
+    // designed for this one goes with it (PR 8.2).
+    let tank = json!({"dhw": {"t_tank_c": 65}, "quote": "the tank at 65"});
+    let r = run("mep.set", tank, &p, None);
+    assert!(r.ok, "{}", r.to_json());
+    let file = p.join("project.json");
+    let mut v: Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+    v["mep"]["equipment"] = json!([{"id": "eqp-1", "kind": "tank", "pos_mm": [0, 0, 0]}]);
+    fs::write(&file, v.to_string()).unwrap();
     // A second variant replaces the first: destructive, so it needs a reason.
     let r = apply(&p, &run_id, "c2", None);
     assert_eq!(
@@ -200,7 +210,11 @@ fn apply_writes_a_variant_in_one_change() {
     let r = apply(&p, &run_id, "c2", Some("the second variant"));
     assert!(r.ok, "{}", r.to_json());
     assert_eq!(serde_json::to_value(r.effect).unwrap(), "destructive");
+    assert_eq!(r.result.unwrap()["services_removed"], true);
     let m = model(&p);
+    assert_eq!(m.mep.element_count(), 0);
+    let dhw = m.mep.inputs.dhw.as_ref().unwrap();
+    assert_eq!(dhw.t_tank_c.as_ref().unwrap().value.0, 65.0);
     // New numbers from the counters, none of the first variant's again; the same
     // materials are not copied.
     for w in &m.arch.walls {

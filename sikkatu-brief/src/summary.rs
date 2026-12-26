@@ -61,6 +61,7 @@ struct Templates {
     double_height: String,
     no_windows: String,
     storey_height: String,
+    occupants: String,
     refused: String,
     notes: String,
     roof: String,
@@ -512,6 +513,9 @@ pub fn state_lines(p: &Project) -> Vec<String> {
             &tt.storey_height,
             &[("m", num(h.value.0 as f64 / 1000.0))],
         ));
+    }
+    if let Some(n) = &b.occupants {
+        out.push(fill(&tt.occupants, &[("n", n.value.to_string())]));
     }
     out.push(match &b.roof {
         Some(r) => fill(&tt.roof, &[("roof", roof_words(&r.value))]),

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! The model as an IFC4 file and the file read back (`openbim-ifc` 0.42.0).
 //!
-//! [`export`] writes the architecture, the frame, the foundation and the piles of a
-//! project: one product per element, its `GlobalId` from its id, its id and origin in
+//! [`export`] writes the architecture, the frame, the foundation, the piles and the building
+//! services of a project: one product per element, its `GlobalId` from its id, its id and origin in
 //! the property set `SKT_Element`, the common property set of its class, its material
 //! (a layer set for a wall, a profile set for a column, a beam or a pile). The table
 //! "element -> class" is [`ifc_map`]; the body of a wall stops at the columns and under
@@ -11,6 +11,10 @@
 //! (`sikkatu_model::extent`, PR 3.16).
 //! The members of the frame of a roof (`roof.run`, PR 5.7) go with it where there is one, and
 //! the covering lies on them.
+//! The services (PR 8.2) are devices, pipes, fittings, appliances and openings with their
+//! sleeves; a pipe is a straight piece between two bends, so a run that turns is several
+//! products ([`mep`]). Every end is a port that says what flows there and which way, and two
+//! ends that are joined in the model are joined in the file.
 //! True north and, for a plot with a place on the map, the conversion to UTM go with the
 //! project. Bars arrive with phase 5, the other quantities with the schedules; the
 //! analysis model is not written.
@@ -21,6 +25,7 @@
 
 pub mod census;
 pub mod ifc_map;
+pub mod mep;
 mod writer;
 
 pub use census::{census_of, expected, expected_with, mismatch_issue, read_census, Census};

@@ -778,6 +778,8 @@
     "thing-pitched": "the roof is pitched, and rafters cannot carry it",
     "thing-assumed": "The weight or the size of the things in assumed is that of usual ones: show them to the user, who may name the exact ones.",
     "things-frame-stale": "The frame and the piles were chosen without this change: call struct.derive, then loads.build.",
+    "mep-designed-before": "The building services were designed by the former data: their design is out of date.",
+    "mep-impossible": "{name}: {v} {unit} cannot be, it may be {from} to {to} {unit}",
     "things-unsaid": "Nobody has asked whether anything heavy stands in the house: a water tank upstairs or on the roof, a hot tub, a large aquarium, a grand piano, a billiard table, a safe, a brick stove, solar panels. Ask the client and write the answer down with loads.extra (none: true if there is nothing of the kind).",
     "solve-no-loads": "the loads have not been built yet: loads.build comes first",
     "solve-no-piles": "there are no piles under the house yet: a report of the ground is needed (geology.read or geology.import), then struct.derive and loads.build again",
@@ -946,6 +948,8 @@
     "geology.read": "Reads the PDF of a site investigation report (file of inputs/, or blob) with the language model twice: the pages in another order and the request worded otherwise, a scan as a picture (class vision). A long report takes minutes. Writes the draft of the transfer into inputs/geology.draft.json (format sikkatu-geology/3) and answers with what is in it (summary; a short draft whole, in draft) and with the list of discrepancies the user is to be asked about: readings that differ, errors in the arithmetic and the text of the report, values taken by a rule; at is the place of the value in the draft, given the choices in its units. The model of the project does not change; geology.import takes the draft after the user's answers.",
     "geology.import": "Carries a borehole file (format sikkatu-geology/3 or /2: logs, laboratory, layers and engineering soil units, static sounding, pile tables and parameters, allowable pressure, the recommendations of the report) into the block geology; the place of the boreholes is x_mm and y_mm, UTM from the point of the plot, or around a borehole of place. Take the draft of geology.read by file, with the user's answers to the discrepancies in fix: do not write the draft out again. Errors (geology-*) write nothing; an accepted draft inputs/geology.draft.json is deleted (its bytes stay as the blob of the journal line).",
     "verify.all": "All the checks or one area (scope): which passed, which were skipped and why, the findings, what was not checked; exit 1 if there is an error.",
+    "mep.set": "What the building services are designed by, in the words of the client: temperature and humidity in the rooms in the heat (indoor), the temperature of the hot water tank and in how many hours it heats up (dhw), rooms to cool or not to cool (cool_rooms), what stands in a bathroom or in the kitchen (fixtures, the whole list of the room), on which side or at what point the cold water comes, its pressure in kPa (1 bar = 100) and its flow in l/s, 1 m³/h = 0.28 (water_inlet), where the sewer leaves (sewer_outlet), where the tank and the outdoor units stand (plant), the temperature when the pipes are joined (install_t_c). Write it down as soon as the client says it, before the plan as well; quote is what the client said, rooms are spc-N. forget takes back what was said before. unusual in the answer are uncommon values: name them to the client and ask again.",
+    "mep.explain": "What an element of the building services is, by its id (eqp, seg, fit, fxt, mop, net): where it is, how large, what it is joined to, what has made it. The lines of the answer are ready for the client.",
     "export.all": "The release into out/: the IFC of the model (only=ifc); once the loads are built, model.loads.json: the loads and their way down to the piles; once the house is analysed, model.results.json: the sags, the forces and what the piles carry. SikkatuCAD draws them. left_out in the answer says which file did not come out and why: an analysis out of date needs solve.run first. Does not start while the model has errors; the file is read back and checked against the model, the core of SikkatuCAD (cadtool or cad-lib, inputs/local/tools.json) builds every element; the answer is manifest.json.",
     "out.publish": "Sends the house to SikkatuCAD, the app of this device in which it is seen from all sides: the files of the release while they are of this house, else a draft; and the sheet of the variants. show is what to show at once: house, loads (what lies where), way (the way of the weight to the piles), columns and piles (how much they carry), used (how much of the strength is taken), sag, moments and slabs (the moments of beams and of slabs), variants (the sheet). ids: what to point at (ids of the model); storey: the storey for loads, moments and slabs. answers: what was done about the notes of the user from edits.fetch; it stands under the note, and the note is closed. shown: false means that SikkatuCAD is not on the screen and the house waits in its Inbox. After export.all call it yourself. skipped: no-cad-api means that SikkatuCAD is not linked, which is no error.",
     "edits.fetch": "Takes from SikkatuCAD what the user made there and the project does not have yet: a sketch into inputs/sketch.dxf (sketch.read reads it), the answer to the sheet of the variants into inputs/ (answer.read reads it), an edited model into edited/. fetched: what came. changes: what he changed in the model, that is the action, the id of the element and the parameters in metres; repeat: the calls that do the same in the project, make them as they are. A change without op has no operation: tell the user so. notes: his open notes on the house, with the ids of the elements and the text; when a note is done with, close it by answers of out.publish. Removes nothing in SikkatuCAD."
@@ -1029,6 +1033,7 @@
     "field_brief.budget": "budget",
     "field_brief.structure": "structure",
     "field_brief.storey_height_mm": "storey height",
+    "field_brief.occupants": "people who will live there",
     "field_brief.notes": "notes",
     "field_brief.refused_rooms": "rooms not wanted",
     "field_brief.refused_features": "wishes not wanted",
@@ -1291,6 +1296,7 @@
       "solve.run": "The analysis of the house",
       "design.run": "The bars of the house",
       "roof.run": "The rafters of the roof",
+      "mep.set": "Data for the building services",
       "export.all": "The files of the project",
       "out.publish": "The house was sent to SikkatuCAD",
       "edits.fetch": "Your files from SikkatuCAD"

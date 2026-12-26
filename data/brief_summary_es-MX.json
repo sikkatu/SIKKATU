@@ -59,6 +59,7 @@
   "double_height": "Doble altura: {names}.",
   "no_windows": "Sin ventanas: {names}.",
   "storey_height": "Altura de entrepiso: {m} m.",
+  "occupants": "Vivirán en la casa: {n}.",
   "refused": "No se quiere: {list}.",
   "notes": "También dijiste: {list}.",
   "roof": "Techo: {roof}.",

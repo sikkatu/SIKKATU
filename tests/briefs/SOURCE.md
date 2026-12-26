@@ -17,6 +17,10 @@ Source: typical wishes of clients for a private house in Thailand, written in th
   `brief.parse`, `brief.missing` and `brief.summary`), written by
   `cargo xtask brief-golden --update` and compared byte for byte by `brief-golden`.
 - `words.json`: words of rooms and their kinds for a unit test of `sikkatu-brief`.
+- `occupants.json` (PR 8.2): replies in five languages that say how many people will live in
+  the house, or speak of children, storeys and tables, with the number the reading without
+  a model takes from each and its words, for a unit test of `sikkatu-brief`. Drafted with
+  sikkatu in PR 8.2.
 - `fallback_langs.json` (PR 3.17): replies in Chinese, Thai and Spanish (Mexico), and
   storeys said after their rooms in all five languages, with what the reading without a
   model takes from each (storeys, area, plot, entry, rooms, the parts it leaves unread,

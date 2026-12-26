@@ -1461,6 +1461,9 @@ fn finish(
                     operation: Some(op),
                     depth_mm: Some(Mm(sikkatu_model::fill_depth_mm(d.kind, op, d.material))),
                     custom: false,
+                    u_w_m2k: None,
+                    shgc: None,
+                    transfer_cm2: None,
                     origin: None,
                 }
             }
@@ -1493,6 +1496,9 @@ fn finish(
                         OpeningMaterial::Aluminium,
                     ))),
                     custom: true,
+                    u_w_m2k: None,
+                    shgc: None,
+                    transfer_cm2: None,
                     origin: None,
                 }
             }

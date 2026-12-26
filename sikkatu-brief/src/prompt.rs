@@ -260,7 +260,7 @@ mod tests {
         let schema = req.schema.clone().unwrap();
         assert_eq!(schema, crate::limits::facts_schema());
         let fields = schema["properties"].as_object().unwrap();
-        assert_eq!(fields.len(), 16);
+        assert_eq!(fields.len(), 17);
         for name in fields.keys() {
             assert!(
                 req.system.contains(&format!("\n- {name}?: ")),
@@ -281,6 +281,6 @@ mod tests {
         ));
         assert!(!req.system.contains("object"), "{}", req.system);
         assert!(!req.system.contains("{answer}"), "{}", req.system);
-        assert_eq!(req.prompt_version, 13);
+        assert_eq!(req.prompt_version, 14);
     }
 }

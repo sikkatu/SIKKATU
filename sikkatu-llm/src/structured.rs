@@ -166,6 +166,24 @@ pub fn fields_in_words(root: &Value, s: &Value, hidden: &[&str]) -> String {
 
 /// How deep [`type_of`] follows a schema: a schema that refers to itself ends there.
 const WORDS_DEPTH: u32 = 16;
+/// The most names of one enumeration that are written out: the kinds of rooms, which are
+/// more, have their own place in the templates.
+const NAMES_MAX: usize = 12;
+
+/// The names a schema allows when it is an enumeration of names: in one list, or those with
+/// words of their own each in its own branch.
+fn names_of(s: &Value) -> Option<Vec<&str>> {
+    if let Some(v) = s.get("const") {
+        return v.as_str().map(|name| vec![name]);
+    }
+    if let Some(values) = s.get("enum").and_then(Value::as_array) {
+        let names = values.iter().filter(|v| !v.is_null());
+        return names.map(Value::as_str).collect();
+    }
+    let branches = s.get("oneOf")?.as_array()?;
+    let names: Option<Vec<Vec<&str>>> = branches.iter().map(names_of).collect();
+    names.map(|n| n.concat())
+}
 
 fn type_of(root: &Value, s: &Value, depth: u32) -> String {
     if depth > WORDS_DEPTH {
@@ -178,6 +196,12 @@ fn type_of(root: &Value, s: &Value, depth: u32) -> String {
             None => name.to_string(),
         };
     }
+    if let Some(names) = names_of(s) {
+        return match names.len() {
+            1..=NAMES_MAX => names.join("|"),
+            _ => "string".to_string(),
+        };
+    }
     for key in ["anyOf", "oneOf"] {
         if let Some(list) = s.get(key).and_then(Value::as_array) {
             let parts: Vec<String> = list
@@ -187,17 +211,6 @@ fn type_of(root: &Value, s: &Value, depth: u32) -> String {
                 .collect();
             return parts.join("|");
         }
-    }
-    if let Some(values) = s.get("enum").and_then(Value::as_array) {
-        let names: Vec<String> = values
-            .iter()
-            .filter_map(Value::as_str)
-            .map(str::to_string)
-            .collect();
-        if !names.is_empty() && names.len() <= 8 {
-            return names.join("|");
-        }
-        return "string".to_string();
     }
     let ty = match s.get("type") {
         Some(Value::String(t)) => t.clone(),
@@ -520,6 +533,18 @@ mod tests {
             type_in_words(&s, &s["properties"]["c"]),
             "[{k: number, q?: boolean}]"
         );
+        // The names of an enumeration are all told, those with words of their own as well
+        // (PR 8.2), but for a list as long as that of the rooms.
+        let walls = json!({"oneOf": [
+            {"type": "string", "enum": ["aac", "brick"]},
+            {"description": "Blocks with holes.", "type": "string", "const": "hollow_block"},
+        ]});
+        assert_eq!(type_in_words(&walls, &walls), "aac|brick|hollow_block");
+        let maybe = json!({"anyOf": [walls, {"type": "null"}]});
+        assert_eq!(type_in_words(&maybe, &maybe), "aac|brick|hollow_block");
+        let many: Vec<String> = (0..13).map(|n| format!("room_{n}")).collect();
+        let rooms = json!({"type": "string", "enum": many});
+        assert_eq!(type_in_words(&rooms, &rooms), "string");
         // A schema that refers to itself ends at the depth of the words.
         let r = json!({"$ref": "#/$defs/N", "$defs": {"N": {"type": "object", "properties": {
             "next": {"$ref": "#/$defs/N"}}}}});

@@ -59,6 +59,7 @@
   "double_height": "挑空：{names}。",
   "no_windows": "无窗：{names}。",
   "storey_height": "层高：{m} 米。",
+  "occupants": "居住人数：{n}。",
   "refused": "不需要：{list}。",
   "notes": "您还提到：{list}。",
   "roof": "屋顶：{roof}。",

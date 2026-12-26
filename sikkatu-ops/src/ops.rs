@@ -55,7 +55,7 @@ pub const PROJECT_ENTRIES: [&str; 20] = [
 
 /// The arrays of the model whose items are elements (they have an id of their own), as
 /// JSON pointers into `project.json`; the same list `Project::element_count` counts.
-pub const ELEMENT_ARRAYS: [&str; 19] = [
+pub const ELEMENT_ARRAYS: [&str; 25] = [
     "/geology/boreholes",
     "/levels",
     "/grid",
@@ -75,9 +75,15 @@ pub const ELEMENT_ARRAYS: [&str; 19] = [
     "/struct/piles",
     "/loads/cases",
     "/design_settings/things",
+    "/mep/equipment",
+    "/mep/nets",
+    "/mep/segments",
+    "/mep/fittings",
+    "/mep/fixtures",
+    "/mep/openings",
 ];
 
-fn internal(e: impl std::fmt::Display) -> CallError {
+pub(crate) fn internal(e: impl std::fmt::Display) -> CallError {
     CallError::new(CallCode::Internal, &[("reason", e.to_string())])
 }
 
@@ -89,7 +95,12 @@ pub fn op_failed(op: &str, reason: &str, params: &[(&str, String)]) -> CallError
 }
 
 /// `bad-args` of `op` found while the operation runs (an id that is not in the model).
-fn bad_arg(op: &str, path: &str, reason: &'static str, params: &[(&str, String)]) -> CallError {
+pub(crate) fn bad_arg(
+    op: &str,
+    path: &str,
+    reason: &'static str,
+    params: &[(&str, String)],
+) -> CallError {
     let mut all = vec![("op", op.to_string()), ("path", path.to_string())];
     all.extend(params.iter().cloned());
     CallError::with_reason(CallCode::BadArgs, reason, &all).data("path", Value::from(path))
@@ -510,22 +521,21 @@ pub fn all() -> Vec<OpDef> {
     all.extend(crate::solve::ops());
     all.extend(crate::design::ops());
     all.extend(crate::rafters::ops());
-    all.extend([
-        op!(
-            "verify.all",
-            Fixed(Read),
-            true,
-            Kind::Check(verify_all),
-            VerifyArgs
-        ),
-        op!(
-            "export.all",
-            Fixed(Additive),
-            true,
-            Kind::Write(export_all),
-            ExportArgs
-        ),
-    ]);
+    all.push(op!(
+        "verify.all",
+        Fixed(Read),
+        true,
+        Kind::Check(verify_all),
+        VerifyArgs
+    ));
+    all.extend(crate::mep::ops());
+    all.push(op!(
+        "export.all",
+        Fixed(Additive),
+        true,
+        Kind::Write(export_all),
+        ExportArgs
+    ));
     all.extend(crate::exchange::ops());
     all.extend(crate::edits::ops());
     all

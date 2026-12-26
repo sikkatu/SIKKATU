@@ -154,6 +154,56 @@ fn cad_lib_slopes_meet() {
     }
 }
 
+/// The building services of the sample (PR 8.2) as the core sees them: every device and pipe
+/// builds, what the model joins is joined there and nothing else, each passage of a wall or a
+/// slab has its opening with the run it is for, and no pipe goes through another one.
+#[test]
+fn cad_lib_reads_the_services() {
+    let _one = one();
+    let view = sikkatu_verify::cad_lib().expect("the build has cad-lib");
+    let tests = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests");
+    let text = std::fs::read_to_string(tests.join("mep/ifc/project.json")).unwrap();
+    let model = sikkatu_model::from_json_str(&text).unwrap();
+    let d = tempfile::tempdir().unwrap();
+    let file = d.path().join("services.ifc");
+    std::fs::write(
+        &file,
+        sikkatu_ifc::export(&model, &Default::default()).unwrap(),
+    )
+    .unwrap();
+    let (issues, _) = sikkatu_verify::mesh_findings(view.as_ref(), &file, Some(&model));
+    assert_eq!(issues, []);
+
+    let said = |op: &str| ask(&file, json!({"op": op})).unwrap();
+    // Open are the ends of the house: the two drains, the inlet, the top of the stack and the
+    // two ducts. A port without a size is one of a device or of a control line.
+    let nets = said("mep_check");
+    assert_eq!(
+        (&nets["errors"], &nets["warnings"]),
+        (&json!(0), &json!(6)),
+        "{nets}"
+    );
+    let found = nets["findings"].as_array().unwrap();
+    let kinds = ["open_port", "port_size_unknown"];
+    let known = |f: &Value| kinds.iter().any(|k| f["kind"] == *k);
+    assert!(found.iter().all(known), "{nets}");
+
+    let passages = said("penetrations");
+    assert_eq!(passages["total"], 28);
+    assert_eq!(passages["without_opening"], 0, "{passages}");
+    let table = said("penetration_table");
+    let rows = table["rows"].as_array().unwrap();
+    assert_eq!((rows.len(), &table["without_opening"]), (23, &json!(0)));
+    let row = rows.iter().find(|r| r["host_name"] == "wal-5").unwrap();
+    let expected = json!([400, 40, 1300, "water", true]);
+    let read = ["axis_z_mm", "d_mm", "offset_mm", "kind", "sleeve"].map(|k| row[k].clone());
+    assert_eq!(json!(read), expected, "{row}");
+
+    let clash = said("clash");
+    assert_eq!(clash["total"], 0, "{clash}");
+    let _ = cadbridge::api_global::call(r#"{"op":"close_all"}"#, true);
+}
+
 /// The core draws a house and says from where, keeps the file open for the next picture, and
 /// tells what is at a pixel; a request it does not take is refused in its words.
 #[test]

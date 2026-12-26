@@ -59,6 +59,7 @@
   "double_height": "Double height: {names}.",
   "no_windows": "No windows: {names}.",
   "storey_height": "Storey height: {m} m.",
+  "occupants": "People who will live there: {n}.",
   "refused": "Not wanted: {list}.",
   "notes": "You also said: {list}.",
   "roof": "Roof: {roof}.",

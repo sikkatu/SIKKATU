@@ -692,6 +692,8 @@ fn plan_apply(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, C
         model.structure = Default::default();
         model.loads = Default::default();
     }
+    // So do the building services designed for it; what the user has said of them stays.
+    let had_services = model.mep.clear_designed();
     model.levels = levels;
     model.grid = grid;
     model.arch = Default::default();
@@ -723,7 +725,7 @@ fn plan_apply(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, C
     model.normalize();
     let count =
         |k: sikkatu_model::OpeningKind| model.arch.openings.iter().filter(|o| o.kind == k).count();
-    Ok(json!({
+    let mut out = json!({
         "run": a.run,
         "candidate": a.candidate,
         "levels": model.levels.len(),
@@ -734,7 +736,11 @@ fn plan_apply(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, C
         "stairs": model.arch.stairs.len(),
         "roofs": model.arch.roofs.len(),
         "frame_removed": had_frame,
-    }))
+    });
+    if had_services {
+        out["services_removed"] = json!(true);
+    }
+    Ok(out)
 }
 
 /// Makes the variant `candidate` of `run` the plan of `model`, which nobody keeps: to look at the

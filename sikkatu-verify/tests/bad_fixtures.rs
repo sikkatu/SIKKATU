@@ -126,6 +126,10 @@ fn bad_fixtures() {
         if doc["loads"]["cases"][0].is_object() {
             want.push("stale-loads");
         }
+        // So does the one of the building services.
+        if doc["mep"].is_object() {
+            want.push("stale-mep");
+        }
         assert_eq!(r.checks_run, want, "{name}");
         seen += 1;
     }

@@ -1,7 +1,7 @@
 {
   "$id": "https://github.com/sikkatu/SIKKATU/schema/project.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Sikkatu project.json, schema 1.14.0",
+  "title": "Sikkatu project.json, schema 1.15.0",
   "description": "The whole model, one `project.json`.",
   "type": "object",
   "properties": {
@@ -37,6 +37,10 @@
     },
     "loads": {
       "$ref": "#/$defs/Loads"
+    },
+    "mep": {
+      "description": "The building services (schema 1.15, PR 8.2), left out while there are none.",
+      "$ref": "#/$defs/Mep"
     },
     "meta": {
       "$ref": "#/$defs/Meta"
@@ -503,6 +507,17 @@
             "$ref": "#/$defs/Fact_of_string"
           }
         },
+        "occupants": {
+          "description": "How many people live in the house (schema 1.15, PR 8.2): hot water, waste and the heat\nto take out of the rooms go by them.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Fact_of_uint8"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "open_questions": {
           "type": "array",
           "items": {
@@ -622,6 +637,27 @@
         "currency"
       ]
     },
+    "Charge": {
+      "description": "The refrigerant a system is filled up with on the site, kg: for its outdoor units, for its\nswitching boxes, for its liquid pipes.",
+      "type": "object",
+      "properties": {
+        "r1": {
+          "$ref": "#/$defs/Real"
+        },
+        "r2": {
+          "$ref": "#/$defs/Real"
+        },
+        "r3": {
+          "$ref": "#/$defs/Real"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "r1",
+        "r2",
+        "r3"
+      ]
+    },
     "ColId": {
       "type": "string",
       "pattern": "^col-[1-9][0-9]*$"
@@ -693,6 +729,33 @@
       "required": [
         "summary_hash",
         "op"
+      ]
+    },
+    "CoolRoom": {
+      "description": "A room the user wants cooled, or not, or to a temperature of its own.",
+      "type": "object",
+      "properties": {
+        "cool": {
+          "$ref": "#/$defs/Fact_of_boolean"
+        },
+        "room": {
+          "$ref": "#/$defs/SpcId"
+        },
+        "t_c": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Fact_of_Real"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "room",
+        "cool"
       ]
     },
     "Cpt": {
@@ -853,6 +916,169 @@
       },
       "additionalProperties": false
     },
+    "EqpId": {
+      "type": "string",
+      "pattern": "^eqp-[1-9][0-9]*$"
+    },
+    "Equipment": {
+      "description": "A device.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/EqpId"
+        },
+        "kind": {
+          "$ref": "#/$defs/EquipmentKind"
+        },
+        "locked": {
+          "description": "Frozen: no operation moves it.",
+          "type": "boolean"
+        },
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "net": {
+          "description": "The net whose source it is, of an outdoor unit or a tank.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NetId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "origin": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Origin"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pack": {
+          "description": "The package of the maker's data it was chosen from.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "port": {
+          "description": "Of an indoor unit: the outlet of the switching box it hangs on.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Outlet"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ports": {
+          "type": "object",
+          "additionalProperties": false,
+          "patternProperties": {
+            "^(liquid|gas|gas_low|gas_high|condensate|cold|hot|recirc|loop_out|loop_in|waste|air|control)(:[1-9][0-9]{0,2})?$": {
+              "$ref": "#/$defs/Xyz"
+            }
+          }
+        },
+        "pos_mm": {
+          "description": "The middle of its underside.",
+          "$ref": "#/$defs/Xyz"
+        },
+        "room": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SpcId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "rot_deg": {
+          "description": "How far it is turned, counter-clockwise from above.",
+          "$ref": "#/$defs/Deg"
+        },
+        "size_mm": {
+          "description": "Its width, its depth and its height before it is turned.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/Mm"
+          },
+          "maxItems": 3,
+          "minItems": 3
+        },
+        "valve": {
+          "description": "Of a valve: what it does.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ValveKind"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "pos_mm"
+      ]
+    },
+    "EquipmentKind": {
+      "description": "What a device is.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "tank",
+            "expansion",
+            "pump",
+            "valve",
+            "air_inlet",
+            "exhaust_fan",
+            "hood"
+          ]
+        },
+        {
+          "description": "The outdoor unit of an air conditioning system.",
+          "type": "string",
+          "const": "odu"
+        },
+        {
+          "description": "An indoor unit.",
+          "type": "string",
+          "const": "idu"
+        },
+        {
+          "description": "The box that switches indoor units between cooling and heating.",
+          "type": "string",
+          "const": "ms"
+        },
+        {
+          "description": "The module that heats water from the refrigerant.",
+          "type": "string",
+          "const": "hydro"
+        },
+        {
+          "description": "Several lines from one, each from an outlet of its own.",
+          "type": "string",
+          "const": "manifold"
+        }
+      ]
+    },
     "Facade": {
       "description": "A facade of the house: a side of the project frame, or the side of the entry\n(`front`) and the one opposite it (`back`).",
       "type": "string",
@@ -874,6 +1100,26 @@
         },
         "value": {
           "$ref": "#/$defs/AreaRange"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "source"
+      ]
+    },
+    "Fact_of_Array_of_FixtureKind": {
+      "description": "A value with its source.",
+      "type": "object",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "value": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FixtureKind"
+          }
         }
       },
       "additionalProperties": false,
@@ -1092,6 +1338,23 @@
         "source"
       ]
     },
+    "Fact_of_SpcId": {
+      "description": "A value with its source.",
+      "type": "object",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "value": {
+          "$ref": "#/$defs/SpcId"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "source"
+      ]
+    },
     "Fact_of_StructureSystem": {
       "description": "A value with its source.",
       "type": "object",
@@ -1118,6 +1381,23 @@
         },
         "value": {
           "$ref": "#/$defs/UtmOrigin"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "source"
+      ]
+    },
+    "Fact_of_Xyz": {
+      "description": "A value with its source.",
+      "type": "object",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "value": {
+          "$ref": "#/$defs/Xyz"
         }
       },
       "additionalProperties": false,
@@ -1197,6 +1477,187 @@
       "required": [
         "value",
         "source"
+      ]
+    },
+    "FitId": {
+      "type": "string",
+      "pattern": "^fit-[1-9][0-9]*$"
+    },
+    "Fitting": {
+      "description": "A fitting: the runs of its net that end at its point are joined by it.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/FitId"
+        },
+        "kind": {
+          "$ref": "#/$defs/FittingKind"
+        },
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "net": {
+          "$ref": "#/$defs/NetId"
+        },
+        "origin": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Origin"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pos_mm": {
+          "description": "Where the middles of the pipes it joins meet.",
+          "$ref": "#/$defs/Xyz"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "net",
+        "kind",
+        "pos_mm"
+      ]
+    },
+    "FittingKind": {
+      "description": "What a fitting does.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "bend",
+            "tee",
+            "coupling",
+            "cap"
+          ]
+        },
+        {
+          "description": "The maker's branch of a refrigerant net.",
+          "type": "string",
+          "const": "branch_joint"
+        },
+        {
+          "description": "From one size to another.",
+          "type": "string",
+          "const": "reducer"
+        },
+        {
+          "description": "From one material or kind of joint to another.",
+          "type": "string",
+          "const": "adapter"
+        },
+        {
+          "description": "A piece with a door to clean the line through.",
+          "type": "string",
+          "const": "cleanout"
+        }
+      ]
+    },
+    "Fixture": {
+      "description": "An appliance in its place.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/FxtId"
+        },
+        "kind": {
+          "$ref": "#/$defs/FixtureKind"
+        },
+        "locked": {
+          "description": "Frozen: no operation moves it.",
+          "type": "boolean"
+        },
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "origin": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Origin"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ports": {
+          "type": "object",
+          "additionalProperties": false,
+          "patternProperties": {
+            "^(liquid|gas|gas_low|gas_high|condensate|cold|hot|recirc|loop_out|loop_in|waste|air|control)(:[1-9][0-9]{0,2})?$": {
+              "$ref": "#/$defs/Xyz"
+            }
+          }
+        },
+        "pos_mm": {
+          "description": "The middle of its underside.",
+          "$ref": "#/$defs/Xyz"
+        },
+        "room": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SpcId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "rot_deg": {
+          "description": "How far it is turned, counter-clockwise from above.",
+          "$ref": "#/$defs/Deg"
+        },
+        "size_mm": {
+          "description": "Its width, its depth and its height before it is turned.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/Mm"
+          },
+          "maxItems": 3,
+          "minItems": 3
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "pos_mm"
+      ]
+    },
+    "FixtureKind": {
+      "description": "An appliance that takes water or gives waste.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "wc",
+            "washbasin",
+            "bath",
+            "shower",
+            "kitchen_sink",
+            "dishwasher",
+            "washing_machine",
+            "hob",
+            "floor_drain"
+          ]
+        },
+        {
+          "description": "A tap for a hose, outside as a rule.",
+          "type": "string",
+          "const": "hose_tap"
+        }
       ]
     },
     "Footing": {
@@ -1373,6 +1834,10 @@
     "FtgId": {
       "type": "string",
       "pattern": "^ftg-[1-9][0-9]*$"
+    },
+    "FxtId": {
+      "type": "string",
+      "pattern": "^fxt-[1-9][0-9]*$"
     },
     "GeoLayer": {
       "description": "A layer or soil element of the report (the engineering-geological element, IGE, of a Russian report, a numbered layer of\na Chinese one), schema 1.4.",
@@ -1687,12 +2152,94 @@
         "S"
       ]
     },
+    "Hole": {
+      "description": "The hole itself, round or a rectangle.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RoundHole"
+        },
+        {
+          "$ref": "#/$defs/RectHole"
+        }
+      ]
+    },
+    "HostId": {
+      "description": "What an opening is cut in.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/WalId"
+        },
+        {
+          "$ref": "#/$defs/SlbId"
+        },
+        {
+          "$ref": "#/$defs/FtgId"
+        }
+      ]
+    },
+    "HotWater": {
+      "description": "The hot water of the house.",
+      "type": "object",
+      "properties": {
+        "t_heat_h": {
+          "description": "How long a cold tank may take to heat up, hours.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Fact_of_Real"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "t_tank_c": {
+          "description": "What the tank is kept at, °C.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Fact_of_Real"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
     "Impact": {
       "type": "string",
       "enum": [
         "high",
         "low"
       ]
+    },
+    "Indoor": {
+      "description": "The air the cooled rooms are kept at in the heat.",
+      "type": "object",
+      "properties": {
+        "rh_pct": {
+          "description": "Relative humidity, per cent.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Fact_of_Real"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "t_c": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Fact_of_Real"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
     },
     "InputFile": {
       "description": "A file of the user the model was read from: its name as the facts give it and its\ncopy in `inputs/blobs/<sha256>`, which never changes.",
@@ -1860,6 +2407,16 @@
         "sections",
         "wall_types",
         "opening_types"
+      ]
+    },
+    "Line": {
+      "description": "A line of a refrigerant net.",
+      "type": "string",
+      "enum": [
+        "liquid",
+        "gas_low",
+        "gas_high",
+        "gas"
       ]
     },
     "Load": {
@@ -2426,6 +2983,292 @@
         "masonry"
       ]
     },
+    "Mep": {
+      "description": "The building services.",
+      "type": "object",
+      "properties": {
+        "derived_from": {
+          "description": "What they were designed from; left out until something is designed.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MepDerivedFrom"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "equipment": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Equipment"
+          }
+        },
+        "fittings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Fitting"
+          }
+        },
+        "fixtures": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Fixture"
+          }
+        },
+        "inputs": {
+          "$ref": "#/$defs/MepInputs"
+        },
+        "nets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Net"
+          }
+        },
+        "openings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MepOpening"
+          }
+        },
+        "segments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Segment"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "inputs",
+        "equipment",
+        "nets",
+        "segments",
+        "fittings",
+        "fixtures",
+        "openings"
+      ]
+    },
+    "MepDerivedFrom": {
+      "description": "The hashes of what the services were designed from ([`basis`]).",
+      "type": "object",
+      "properties": {
+        "arch": {
+          "description": "The architecture with its storeys and axes.",
+          "$ref": "#/$defs/Sha256Hex"
+        },
+        "inputs": {
+          "description": "The inputs and how many people live in the house: their values, not their words.",
+          "$ref": "#/$defs/Sha256Hex"
+        },
+        "lib": {
+          "$ref": "#/$defs/Sha256Hex"
+        },
+        "packs": {
+          "$ref": "#/$defs/Sha256Hex"
+        },
+        "struct": {
+          "$ref": "#/$defs/Sha256Hex"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "arch",
+        "struct",
+        "lib",
+        "packs",
+        "inputs"
+      ]
+    },
+    "MepInputs": {
+      "description": "What the services are designed by. Every value is a fact with its source.",
+      "type": "object",
+      "properties": {
+        "cool_rooms": {
+          "description": "Rooms that differ from the others in cooling, in the order of their ids.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CoolRoom"
+          }
+        },
+        "dhw": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HotWater"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "fixtures": {
+          "description": "Rooms whose appliances the user has named, in the order of their ids.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RoomFixtures"
+          }
+        },
+        "indoor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Indoor"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "install_t_c": {
+          "description": "The temperature the pipes are joined at: hot ones grow from there, °C.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Fact_of_Real"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "packs": {
+          "description": "The packages of the makers' data, in the order of their names.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PackRef"
+          }
+        },
+        "plant": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Plant"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sewer_outlet": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SewerOutlet"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "water_inlet": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WaterInlet"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "MepOpening": {
+      "description": "An opening for a run or a device, ordered with its wall or cast into its slab.",
+      "type": "object",
+      "properties": {
+        "axis_z_mm": {
+          "description": "The height of its middle: in a wall over the floor of the storey, in a grade beam over\n0.000.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Mm"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "for": {
+          "description": "What passes through it.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ServedId"
+          }
+        },
+        "host": {
+          "$ref": "#/$defs/HostId"
+        },
+        "id": {
+          "$ref": "#/$defs/MopId"
+        },
+        "kind": {
+          "$ref": "#/$defs/OpeningFor"
+        },
+        "locked": {
+          "description": "Frozen for the factory: no operation moves it.",
+          "type": "boolean"
+        },
+        "offset_mm": {
+          "description": "In a wall and in a grade beam: its middle along the axis from the end `a`.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Mm"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "origin": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Origin"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "shape": {
+          "$ref": "#/$defs/Hole"
+        },
+        "sleeve": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sleeve"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "x_mm": {
+          "description": "In a slab, a raft and a pile cap: its middle in the plan.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Mm"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "y_mm": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Mm"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "host",
+        "kind",
+        "shape",
+        "for"
+      ]
+    },
     "Meta": {
       "description": "Project identity, versions and id counters.",
       "type": "object",
@@ -2507,6 +3350,88 @@
       "type": "integer",
       "maximum": 10000000,
       "minimum": -10000000
+    },
+    "MopId": {
+      "type": "string",
+      "pattern": "^mop-[1-9][0-9]*$"
+    },
+    "Net": {
+      "description": "A net: what is joined into one whole and carries one medium.",
+      "type": "object",
+      "properties": {
+        "charge_kg": {
+          "description": "The refrigerant to add on the site.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Charge"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id": {
+          "$ref": "#/$defs/NetId"
+        },
+        "kind": {
+          "$ref": "#/$defs/NetKind"
+        },
+        "origin": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Origin"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pack": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "system": {
+          "description": "What the drawings call it: `VRF-1`, or the letters of the norm for water and sewage.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind"
+      ]
+    },
+    "NetId": {
+      "type": "string",
+      "pattern": "^net-[1-9][0-9]*$"
+    },
+    "NetKind": {
+      "description": "What a net carries.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "refrigerant",
+            "condensate",
+            "cold_water",
+            "hot_water",
+            "hot_recirc",
+            "sewer",
+            "exhaust_duct",
+            "control"
+          ]
+        },
+        {
+          "description": "The closed loop between what heats the water and its tank.",
+          "type": "string",
+          "const": "hydro_loop"
+        }
+      ]
     },
     "Node": {
       "description": "A grid node: the crossing of an `x` axis and a `y` axis.",
@@ -2602,6 +3527,21 @@
         "type"
       ]
     },
+    "OpeningFor": {
+      "description": "What passes through an opening.",
+      "type": "string",
+      "enum": [
+        "vent_in",
+        "vent_out",
+        "hood",
+        "refrig",
+        "condensate",
+        "water",
+        "sewer",
+        "riser",
+        "cable"
+      ]
+    },
     "OpeningKind": {
       "type": "string",
       "enum": [
@@ -2677,8 +3617,41 @@
             }
           ]
         },
+        "shgc": {
+          "description": "Of a window: the share of the heat of the sun that comes in through it, 0 to 1\n(schema 1.15).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Fact_of_Real"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "sill_mm": {
           "$ref": "#/$defs/Mm"
+        },
+        "transfer_cm2": {
+          "description": "Of a door: the free area under it or in its grille for the air to pass, cm2\n(schema 1.15).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Fact_of_Real"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "u_w_m2k": {
+          "description": "The heat it lets through with its frame, W/(m2 K) (schema 1.15).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Fact_of_Real"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "width_mm": {
           "$ref": "#/$defs/Mm"
@@ -2730,6 +3703,27 @@
     "OtpId": {
       "type": "string",
       "pattern": "^otp-[1-9][0-9]*$"
+    },
+    "Outlet": {
+      "type": "string",
+      "pattern": "^eqp-[1-9][0-9]*:[1-9][0-9]{0,2}$"
+    },
+    "PackRef": {
+      "description": "A package of a maker's data the services are designed by.",
+      "type": "object",
+      "properties": {
+        "pack": {
+          "type": "string"
+        },
+        "sha256": {
+          "$ref": "#/$defs/Sha256Hex"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "pack",
+        "sha256"
+      ]
     },
     "PageRef": {
       "description": "A page of the report and a short quote.",
@@ -2953,6 +3947,57 @@
         "src"
       ]
     },
+    "PipeMaterial": {
+      "description": "What a pipe, a duct or a sleeve is made of.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "copper",
+            "polypropylene",
+            "polyethylene",
+            "steel",
+            "galvanized_steel",
+            "stainless_steel",
+            "aluminium"
+          ]
+        },
+        {
+          "description": "Rigid, without plasticizer.",
+          "type": "string",
+          "const": "pvc"
+        }
+      ]
+    },
+    "Plant": {
+      "description": "Where the machines stand.",
+      "type": "object",
+      "properties": {
+        "pad": {
+          "description": "The ground or the roof the outdoor units may stand on.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Fact_of_Array_of_Xy"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "room": {
+          "description": "The room of the hot water tank and of what heats it.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Fact_of_SpcId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
     "ProgramLevel": {
       "description": "The storey of a program room: 0 is the first floor, `any` lets the planner choose.",
       "anyOf": [
@@ -3153,6 +4198,22 @@
         "max"
       ]
     },
+    "RectHole": {
+      "type": "object",
+      "properties": {
+        "h_mm": {
+          "$ref": "#/$defs/Mm"
+        },
+        "w_mm": {
+          "$ref": "#/$defs/Mm"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "w_mm",
+        "h_mm"
+      ]
+    },
     "RofId": {
       "type": "string",
       "pattern": "^rof-[1-9][0-9]*$"
@@ -3337,6 +4398,23 @@
         "any"
       ]
     },
+    "RoomFixtures": {
+      "description": "The appliances of a room as the user has named them, in place of the usual ones.",
+      "type": "object",
+      "properties": {
+        "kinds": {
+          "$ref": "#/$defs/Fact_of_Array_of_FixtureKind"
+        },
+        "room": {
+          "$ref": "#/$defs/SpcId"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "room",
+        "kinds"
+      ]
+    },
     "RoomKind": {
       "description": "Kinds of rooms.",
       "type": "string",
@@ -3356,6 +4434,48 @@
         "utility",
         "office",
         "other"
+      ]
+    },
+    "RoundHole": {
+      "type": "object",
+      "properties": {
+        "d_mm": {
+          "$ref": "#/$defs/Mm"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "d_mm"
+      ]
+    },
+    "RunLevel": {
+      "description": "Where a run goes through the house.",
+      "oneOf": [
+        {
+          "description": "Between the ceiling and the slab over it.",
+          "type": "string",
+          "const": "ceiling_void"
+        },
+        {
+          "description": "In the screed of the floor.",
+          "type": "string",
+          "const": "floor_layer"
+        },
+        {
+          "description": "In the ground under the slab.",
+          "type": "string",
+          "const": "under_slab"
+        },
+        {
+          "description": "Up and down through the storeys.",
+          "type": "string",
+          "const": "riser"
+        },
+        {
+          "description": "Behind the lining of a wall.",
+          "type": "string",
+          "const": "niche"
+        }
       ]
     },
     "Sample": {
@@ -3522,6 +4642,168 @@
       "enum": [
         "rect"
       ]
+    },
+    "SegId": {
+      "type": "string",
+      "pattern": "^seg-[1-9][0-9]*$"
+    },
+    "Segment": {
+      "description": "A run of pipe or duct between two ends. Where its line turns without a fitting the pipe\nitself is bent.",
+      "type": "object",
+      "properties": {
+        "d_mm": {
+          "description": "The outside of a round pipe or duct, without its insulation.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Real"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "h_mm": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Mm"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id": {
+          "$ref": "#/$defs/SegId"
+        },
+        "insulation_mm": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Real"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "level": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RunLevel"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "material": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PipeMaterial"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "net": {
+          "$ref": "#/$defs/NetId"
+        },
+        "origin": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Origin"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "path": {
+          "description": "The middle of the pipe from end to end, the way the medium flows; of refrigerant from\nthe outdoor unit.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Xyz"
+          }
+        },
+        "pipe": {
+          "description": "Of a refrigerant net: the line it is.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Line"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "w_mm": {
+          "description": "The outside of a rectangular duct: its width and its height.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Mm"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "wall_mm": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Real"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "net",
+        "path"
+      ]
+    },
+    "ServedId": {
+      "description": "A device or a run an opening is made for.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EqpId"
+        },
+        {
+          "$ref": "#/$defs/SegId"
+        }
+      ]
+    },
+    "SewerOutlet": {
+      "description": "Where the sewer leaves the house.",
+      "type": "object",
+      "properties": {
+        "pos_mm": {
+          "description": "The bottom of the pipe inside, at the face of the house.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Fact_of_Xyz"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "side": {
+          "description": "The side of the house, where the user names no point.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Fact_of_Side"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
     },
     "Sha256Hex": {
       "type": "string",
@@ -3717,6 +4999,39 @@
     "SlbId": {
       "type": "string",
       "pattern": "^slb-[1-9][0-9]*$"
+    },
+    "Sleeve": {
+      "description": "A piece of pipe cast into its host for a run to pass through.",
+      "type": "object",
+      "properties": {
+        "length_mm": {
+          "$ref": "#/$defs/Mm"
+        },
+        "material": {
+          "$ref": "#/$defs/PipeMaterial"
+        },
+        "od_mm": {
+          "description": "Its outside: the opening is as wide.",
+          "$ref": "#/$defs/Real"
+        },
+        "set": {
+          "description": "The range of pipes it was taken from.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "wall_mm": {
+          "$ref": "#/$defs/Real"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "od_mm",
+        "wall_mm",
+        "length_mm",
+        "material"
+      ]
     },
     "Snow": {
       "description": "The snow a house has to bear.",
@@ -4433,6 +5748,43 @@
         "value"
       ]
     },
+    "ValveKind": {
+      "description": "What a valve does.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "pressure_reducing",
+            "drain"
+          ]
+        },
+        {
+          "description": "Shuts the line.",
+          "type": "string",
+          "const": "isolating"
+        },
+        {
+          "description": "Lets it flow one way.",
+          "type": "string",
+          "const": "check"
+        },
+        {
+          "description": "Opens when the pressure is too high.",
+          "type": "string",
+          "const": "pressure_relief"
+        },
+        {
+          "description": "Mixes hot water with cold to a set temperature.",
+          "type": "string",
+          "const": "mixing"
+        },
+        {
+          "description": "Lets air out of the line.",
+          "type": "string",
+          "const": "air_release"
+        }
+      ]
+    },
     "WalId": {
       "type": "string",
       "pattern": "^wal-[1-9][0-9]*$"
@@ -4532,6 +5884,17 @@
         },
         "thickness_mm": {
           "$ref": "#/$defs/Mm"
+        },
+        "u_w_m2k": {
+          "description": "The heat it lets through, W/(m2 K) (schema 1.15).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Fact_of_Real"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "additionalProperties": false,
@@ -4542,6 +5905,56 @@
         "material",
         "infill_gap"
       ]
+    },
+    "WaterInlet": {
+      "description": "Where the cold water comes to the house and what it comes with.",
+      "type": "object",
+      "properties": {
+        "flow_l_s": {
+          "description": "What it gives at that pressure, litres a second; 1 m3/h is 0.28 l/s.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Fact_of_Real"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pos_mm": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Fact_of_Xyz"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pressure_kpa": {
+          "description": "The pressure over that of the air; 1 bar is 100 kPa.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Fact_of_Real"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "side": {
+          "description": "The side of the house, where the user names no point.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Fact_of_Side"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
     },
     "WindowOperation": {
       "description": "How a window opens.",
