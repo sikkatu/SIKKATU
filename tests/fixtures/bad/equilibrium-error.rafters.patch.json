@@ -1,0 +1,7 @@
+[
+  {
+    "op": "replace",
+    "path": "/feet/1/weight_kn",
+    "value": 0.45
+  }
+]

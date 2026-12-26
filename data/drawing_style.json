@@ -1,0 +1,10 @@
+{
+  "note": "Вид чертежей, миллиметры бумаги: шрифт (Tahoma — латиница, кириллица и тайский), высота букв, размерные линии с засечками, толщина линий в сотых миллиметра, шаг штриховки.",
+  "font": {"style": "SKT", "file": "tahoma.ttf", "name": "Tahoma"},
+  "letters_mm": {"small": 2.0, "usual": 2.5, "head": 3.5, "title": 5.0},
+  "dim": {"style": "SKT_DIM", "text": 2.5, "arrow": 2.5, "tick": 1.4, "from": 1.25, "beyond": 1.25, "gap": 0.625},
+  "weights": {"frame": 70, "cut": 60, "seen": 35, "thin": 13},
+  "axis_mm": [8, -1.5, 0, -1.5],
+  "dashed_mm": [3, -1.5],
+  "hatch_mm": {"concrete": 3.0, "steel": 1.0, "wood": 1.4}
+}

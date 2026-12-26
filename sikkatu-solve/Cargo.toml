@@ -11,9 +11,12 @@ sikkatu-geom.workspace = true
 sikkatu-norms.workspace = true
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+libm = "0.2"
 
 [dev-dependencies]
+sikkatu-docs.workspace = true
 sikkatu-struct.workspace = true
+sikkatu-verify.workspace = true
 
 [lints]
 workspace = true

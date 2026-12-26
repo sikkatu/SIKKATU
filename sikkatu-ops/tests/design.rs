@@ -110,10 +110,9 @@ fn a_house_gets_its_bars() {
         .as_array()
         .unwrap()
         .contains(&json!("design")));
-    assert_eq!(
-        (&v["checks_skipped"], &v["issues"]),
-        (&json!([]), &json!([]))
-    );
+    // The rafters of the roof have not been chosen.
+    let skipped = json!([{"check": "rafters", "reason": "no-rafters"}]);
+    assert_eq!((&v["checks_skipped"], &v["issues"]), (&skipped, &json!([])));
     assert_eq!(
         runs()[0],
         json!({"run": run, "kind": "design", "fresh": true})
@@ -258,7 +257,8 @@ fn bars_go_stale_with_the_house() {
         skipped(v),
         json!([
             {"check": "design", "reason": "no-design"},
-            {"check": "bars", "reason": "no-design"}
+            {"check": "bars", "reason": "no-design"},
+            {"check": "rafters", "reason": "no-rafters"}
         ])
     );
     ok("solve.run", json!({}), root);

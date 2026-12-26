@@ -9,6 +9,8 @@
 //! the beam or slab above it, walls share the corners where they meet, a room is the
 //! space between the faces of its walls and carries its net area
 //! (`sikkatu_model::extent`, PR 3.16).
+//! The members of the frame of a roof (`roof.run`, PR 5.7) go with it where there is one, and
+//! the covering lies on them.
 //! True north and, for a plot with a place on the map, the conversion to UTM go with the
 //! project. Bars arrive with phase 5, the other quantities with the schedules; the
 //! analysis model is not written.
@@ -21,6 +23,6 @@ pub mod census;
 pub mod ifc_map;
 mod writer;
 
-pub use census::{census_of, expected, mismatch_issue, read_census, Census};
-pub use ifc_map::{guid, planned, Planned};
+pub use census::{census_of, expected, expected_with, mismatch_issue, read_census, Census};
+pub use ifc_map::{guid, planned, planned_with, Planned};
 pub use writer::{build, export, schema, IfcError, IfcOptions, Rebar};

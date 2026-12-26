@@ -18,6 +18,8 @@ use ifc::occurrence::{create, OccurrenceDraft};
 use ifc::schema::Schema;
 use ifc::{Codec, EntityBuilder, EntityId, Model, StepCodec, Transaction, Value};
 use sikkatu_model::extent::Piece;
+use sikkatu_model::rafters::{bodies, Brace, Made, Member, PartKind, RafterKind, RoofFrame, Way};
+use sikkatu_model::solid::{normal, scale, unit, Solid};
 use sikkatu_model::things::Placed;
 use sikkatu_model::{
     catalog, Column, Footing, FootingKind, GrdId, GridDir, Hemisphere, Jamb, Level, LvlId, MatId,
@@ -39,9 +41,12 @@ pub enum Rebar {
 }
 
 /// What `export` writes besides the model.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct IfcOptions {
     pub rebar: Rebar,
+    /// The frame of the roof as it stands (`roof.run`, PR 5.7): its members are drawn, and the
+    /// covering over them.
+    pub rafters: Option<RoofFrame>,
 }
 
 /// Why the model could not be written: an entity the schema refused, or a reference the
@@ -74,8 +79,9 @@ pub fn export(p: &Project, options: &IfcOptions) -> Result<Vec<u8>, IfcError> {
 }
 
 /// The model as an IFC model in memory.
-pub fn build(p: &Project, _options: &IfcOptions) -> Result<Model, IfcError> {
+pub fn build<'p>(p: &'p Project, options: &'p IfcOptions) -> Result<Model, IfcError> {
     let mut w = Writer::new(p);
+    w.rafters = options.rafters.as_ref();
     w.project();
     match w.error {
         Some(e) => Err(IfcError(e)),
@@ -143,6 +149,49 @@ fn length3(a: [f64; 3]) -> f64 {
     dot3(a, a).sqrt()
 }
 
+/// The least the covering with its battens is drawn thick where its rafters are drawn too.
+const COVERING_MM: f64 = 60.0;
+
+/// How high the backs of the rafters are over the lines of the slopes, straight up where they are
+/// the steepest.
+fn over_rafters(f: &RoofFrame) -> f64 {
+    let high = |m: &Member| {
+        let part = f.parts.iter().find(|p| p.mark == m.mark)?;
+        let own = matches!(
+            part.kind,
+            PartKind::Rafter | PartKind::Edge | PartKind::Jack
+        );
+        let d = sub3(m.b.map(mm), m.a.map(mm));
+        let flat = (d[0] * d[0] + d[1] * d[1]).sqrt();
+        (own && flat > 0.0).then(|| part.made.h_mm * length3(d) / flat)
+    };
+    mm(f.lift_mm) + f.members.iter().filter_map(high).fold(0.0, f64::max)
+}
+
+/// A strap over the rafters, flat on their backs: its broad side lies in the slope, that goes on
+/// level across them.
+fn strap_body(frame: &RoofFrame, x: &Brace, made: &Made) -> Solid {
+    let [a, b] = [x.a, x.b].map(|p| p.map(mm));
+    let rafter = frame
+        .members
+        .iter()
+        .find(|m| m.b[2] > m.a[2] && m.turn_deg.is_none());
+    let [u, v] = rafter.map_or([0.0, 1.0], |m| Way::of(m).along);
+    let mut up = unit(cross3([-v, u, 0.0], sub3(b, a)));
+    if up[2] < 0.0 {
+        up = scale(up, -1.0);
+    }
+    let side = scale(unit(cross3(up, sub3(b, a))), made.b_mm / 2.0);
+    let face = [
+        sub3(a, side),
+        sub3(b, side),
+        [0, 1, 2].map(|k| b[k] + side[k]),
+        [0, 1, 2].map(|k| a[k] + side[k]),
+    ];
+    // Where it takes more than one they lie on each other.
+    Solid::pushed(&face, scale(up, f64::from(made.n) * made.h_mm))
+}
+
 /// Elements that end up in one storey, and what is aggregated there.
 #[derive(Default)]
 struct Storey {
@@ -155,6 +204,7 @@ struct Storey {
 
 struct Writer<'p> {
     p: &'p Project,
+    rafters: Option<&'p RoofFrame>,
     uuid: String,
     m: Model,
     s: &'static Schema,
@@ -194,6 +244,7 @@ impl<'p> Writer<'p> {
         h.schema = vec!["IFC4".into()];
         let mut w = Writer {
             p,
+            rafters: None,
             uuid: p.meta.uuid.as_str().to_string(),
             m,
             s: schema(),
@@ -876,6 +927,9 @@ impl<'p> Writer<'p> {
         }
         for r in by_number(&p.arch.roofs, |r| r.id.as_str()) {
             self.roof(r);
+        }
+        if let Some(f) = self.rafters {
+            self.frame_of_roof(f);
         }
         for s in by_number(&p.structure.slabs, |s| s.id.as_str()) {
             self.slab(s);
@@ -1736,6 +1790,7 @@ impl<'p> Writer<'p> {
         );
         self.contain(&storey, e);
         let upright = sikkatu_model::roof::upright_mm(roof);
+        let over = self.rafters.filter(|f| f.roof == roof.id).map(over_rafters);
         let mut parts = Vec::new();
         for (i, plane) in roof.planes.iter().enumerate() {
             let pts: Vec<[f64; 3]> = plane
@@ -1778,9 +1833,14 @@ impl<'p> Writer<'p> {
             let spl = self.place(Some(place), o, Some(n), Some(u));
             let profile = self.outline(&local, &[]);
             let thick = mm(roof.thickness_or_default().0);
-            let solid = if roof.planes.len() > 1 {
-                // Straight up as the plane sees it.
-                let up = [u[2] / lu, v[2] / lv, n[2] / length3(n)];
+            // Straight up as the plane sees it.
+            let up = [u[2] / lu, v[2] / lv, n[2] / length3(n)];
+            let solid = if let Some(over) = over {
+                // The covering lies on the rafters, that are drawn.
+                let high = (upright.unwrap_or(thick / up[2]) - over).max(COVERING_MM);
+                let start = self.axis(up.map(|k| k * over), None, None);
+                self.extrude_to(profile, up, high, Some(start))
+            } else if roof.planes.len() > 1 {
                 let high = upright.unwrap_or(thick / up[2]);
                 self.extrude_to(profile, up, high, None)
             } else {
@@ -1799,6 +1859,157 @@ impl<'p> Writer<'p> {
             parts.push(slab);
         }
         self.rel_aggregates(&format!("{} planes", roof.id.as_str()), e, &parts);
+    }
+
+    /// The members of the frame of a roof, each a product with its mark and its number, its body
+    /// cut as it is sawn; after them the straps over its rafters.
+    fn frame_of_roof(&mut self, frame: &RoofFrame) {
+        let top = self.p.levels.iter();
+        let top = top.max_by_key(|l| (l.elevation_mm.0, l.id.number()));
+        let Some(top) = self.need(top, || "no levels".to_string()) else {
+            return;
+        };
+        let storey = top.id.as_str().to_string();
+        let Some((pl, elevation)) = self.storey(&storey) else {
+            return;
+        };
+        let (name, category) = match frame.material {
+            RafterKind::Timber => ("Timber", "wood"),
+            RafterKind::Steel => ("Steel", "steel"),
+        };
+        let mut all = Vec::new();
+        for (n, m) in frame.members.iter().enumerate() {
+            all.push(("member", n + 1, &m.mark, m.a, None));
+        }
+        for (n, x) in frame.braces.iter().enumerate() {
+            all.push(("brace", n + 1, &x.mark, x.a, Some(x)));
+        }
+        for (what, number, mark, a, strap) in all {
+            let part = frame.parts.iter().find(|p| p.mark == *mark);
+            let Some(part) = self.need(part, || format!("no part {mark}")) else {
+                return;
+            };
+            let solids = match strap {
+                Some(x) => vec![strap_body(frame, x, &part.made)],
+                None => bodies(&frame.members[number - 1], &part.made),
+            };
+            let place = self.place(
+                Some(pl),
+                [mm(a[0]), mm(a[1]), mm(a[2] - elevation)],
+                None,
+                None,
+            );
+            let faces = self.faces(&solids, a.map(mm));
+            let rep = self.rep(self.body_ctx, "Body", "Tessellation", &[faces]);
+            let body = self.shape(&[rep]);
+            let e = self.occ(
+                table::IFCMEMBER,
+                &self.gid(&[frame.roof.as_str(), what, &number.to_string()]),
+                map::member_type(part.kind),
+                mark,
+                place,
+                Some(body),
+            );
+            // Straps are of steel under timber too.
+            let (name, category) = if strap.is_some() {
+                ("Steel", "steel")
+            } else {
+                (name, category)
+            };
+            let key = format!("rafters {category}");
+            let material = match self.associations.get(&key) {
+                Some((material, _)) => *material,
+                None => self.ent(
+                    "IfcMaterial",
+                    vec![("Name", t(name)), ("Category", t(category))],
+                ),
+            };
+            self.associate(key, material, e);
+            self.common(
+                CommonSet::new(
+                    "Pset_MemberCommon",
+                    vec![
+                        ("IsExternal", Prop::Bool(false)),
+                        ("LoadBearing", Prop::Bool(true)),
+                    ],
+                ),
+                e,
+            );
+            self.contain(&storey, e);
+        }
+    }
+
+    /// The flat sides of `solids` as one body, told from the point `at`, to a hundredth of a
+    /// millimetre. Where two of them lie on each other all over there is nothing between: the
+    /// boards of a member side by side, the halves of a tube.
+    fn faces(&mut self, solids: &[Solid], at: [f64; 3]) -> EntityId {
+        let mut points: Vec<[i64; 3]> = Vec::new();
+        let mut known: BTreeMap<[i64; 3], usize> = BTreeMap::new();
+        let mut all: Vec<Vec<usize>> = Vec::new();
+        for s in solids {
+            let s = s.moved(|p| sub3(p, at));
+            // They look out of it.
+            let out = s.faces.iter().map(|f| dot3(normal(f), f[0])).sum::<f64>() > 0.0;
+            for face in &s.faces {
+                let mut ring: Vec<usize> = Vec::new();
+                for p in face {
+                    let key = p.map(|v| (v * 100.0).round() as i64);
+                    let n = *known.entry(key).or_insert_with(|| {
+                        points.push(key);
+                        points.len()
+                    });
+                    if ring.last() != Some(&n) {
+                        ring.push(n);
+                    }
+                }
+                while ring.len() > 1 && ring.first() == ring.last() {
+                    ring.pop();
+                }
+                if ring.len() < 3 {
+                    continue;
+                }
+                if !out {
+                    ring.reverse();
+                }
+                all.push(ring);
+            }
+        }
+        let key = |ring: &Vec<usize>| {
+            let mut key = ring.clone();
+            key.sort_unstable();
+            key
+        };
+        let mut times: BTreeMap<Vec<usize>, usize> = BTreeMap::new();
+        for ring in &all {
+            *times.entry(key(ring)).or_default() += 1;
+        }
+        all.retain(|ring| times[&key(ring)] == 1);
+        let coordinates = points.iter().map(|p| {
+            let one = |v: &i64| f(*v as f64 / 100.0);
+            Value::List(p.iter().map(one).collect())
+        });
+        let list = self.ent(
+            "IfcCartesianPointList3D",
+            vec![("CoordList", Value::List(coordinates.collect()))],
+        );
+        let faces: Vec<EntityId> = all
+            .iter()
+            .map(|ring| {
+                let index = ring.iter().map(|n| Value::Integer(*n as i64)).collect();
+                self.ent(
+                    "IfcIndexedPolygonalFace",
+                    vec![("CoordIndex", Value::List(index))],
+                )
+            })
+            .collect();
+        self.ent(
+            "IfcPolygonalFaceSet",
+            vec![
+                ("Coordinates", r(list)),
+                ("Closed", Value::Bool(true)),
+                ("Faces", refs(&faces)),
+            ],
+        )
     }
 
     /// The stair in its rectangle: the first riser on the side `start`, the flights of

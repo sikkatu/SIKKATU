@@ -1,0 +1,18 @@
+{
+  "note": "Слои чертежей: имя, цвет по таблице цветов DXF (такой, что виден и на белом листе, и на тёмном экране), тип линий (axis — штрихпунктир, dashed — штрихи, пусто — сплошная). Толщину линии задаёт сам чертёж: у разрезанного она больше, чем у видимого (data/drawing_style.json). Начато с чертежей крыши (PR 5.7); новый лист добавляет сюда свои слои, а не заводит их у себя.",
+  "layers": [
+    {"name": "FRAME", "color": 7, "line": ""},
+    {"name": "TITLE", "color": 7, "line": ""},
+    {"name": "TEXT", "color": 7, "line": ""},
+    {"name": "DIM", "color": 94, "line": ""},
+    {"name": "AXIS", "color": 1, "line": "axis"},
+    {"name": "CONC", "color": 7, "line": ""},
+    {"name": "TIMBER", "color": 32, "line": ""},
+    {"name": "STEEL", "color": 150, "line": ""},
+    {"name": "BOLT", "color": 6, "line": ""},
+    {"name": "BATTEN", "color": 42, "line": ""},
+    {"name": "ROOF", "color": 134, "line": "dashed"},
+    {"name": "HIDDEN", "color": 8, "line": "dashed"},
+    {"name": "HATCH-CUT", "color": 8, "line": ""}
+  ]
+}

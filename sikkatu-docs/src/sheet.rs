@@ -34,7 +34,7 @@ pub(crate) fn words() -> &'static BTreeMap<String, String> {
 }
 
 /// `template` with `{key}` replaced by the values.
-fn fill(template: &str, vars: &[(&str, String)]) -> String {
+pub(crate) fn fill(template: &str, vars: &[(&str, String)]) -> String {
     let mut s = template.to_string();
     for (k, v) in vars {
         s = s.replace(&format!("{{{k}}}"), v);

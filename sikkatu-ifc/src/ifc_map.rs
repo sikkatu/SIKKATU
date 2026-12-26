@@ -10,6 +10,7 @@
 //! on every machine. Parts without an `id` of their own (the void of an opening, the
 //! planes of a roof) and the spatial structure get keys of their own words.
 
+use sikkatu_model::rafters::{PartKind, RoofFrame};
 use sikkatu_model::things::{places, Placed};
 use sikkatu_model::{
     BeamKind, FootingKind, GridAxis, GridDir, Level, OpeningKind, OpeningMaterial, Operation,
@@ -30,6 +31,7 @@ pub const IFCROOF: &str = "IFCROOF";
 pub const IFCSLAB: &str = "IFCSLAB";
 pub const IFCCOLUMN: &str = "IFCCOLUMN";
 pub const IFCBEAM: &str = "IFCBEAM";
+pub const IFCMEMBER: &str = "IFCMEMBER";
 pub const IFCFOOTING: &str = "IFCFOOTING";
 pub const IFCPILE: &str = "IFCPILE";
 pub const IFCTANK: &str = "IFCTANK";
@@ -135,6 +137,11 @@ pub fn by_number<T>(items: &[T], id: impl Fn(&T) -> &str) -> Vec<&T> {
 
 /// Every product of the file of `p`, in the order the writer writes them.
 pub fn planned(p: &Project) -> Vec<Planned> {
+    planned_with(p, None)
+}
+
+/// The same with the members of the frame of its roof (PR 5.7).
+pub fn planned_with(p: &Project, rafters: Option<&RoofFrame>) -> Vec<Planned> {
     let u = p.meta.uuid.as_str();
     let element = |class, id: &str| Planned {
         class,
@@ -167,6 +174,14 @@ pub fn planned(p: &Project) -> Vec<Planned> {
         out.push(element(IFCROOF, r.id.as_str()));
         for i in 1..=r.planes.len() {
             out.push(part(IFCSLAB, &[r.id.as_str(), "plane", &i.to_string()]));
+        }
+    }
+    if let Some(f) = rafters {
+        for (what, n) in [("member", f.members.len()), ("brace", f.braces.len())] {
+            for i in 1..=n {
+                let key = [f.roof.as_str(), what, &i.to_string()];
+                out.push(part(IFCMEMBER, &key));
+            }
         }
     }
     for s in by_number(&p.structure.slabs, |s| s.id.as_str()) {
@@ -265,6 +280,18 @@ pub fn beam_type(kind: BeamKind) -> &'static str {
     match kind {
         BeamKind::Floor | BeamKind::Roof => "BEAM",
         BeamKind::Lintel => "LINTEL",
+    }
+}
+
+/// The predefined type of a member of the frame of a roof.
+pub fn member_type(kind: PartKind) -> &'static str {
+    match kind {
+        PartKind::Rafter | PartKind::Edge | PartKind::Jack | PartKind::Hip => "RAFTER",
+        PartKind::Purlin | PartKind::Ridge | PartKind::Batten | PartKind::Lookout => "PURLIN",
+        PartKind::Post => "POST",
+        PartKind::Barge => "MEMBER",
+        PartKind::Brace => "BRACE",
+        PartKind::Plate => "PLATE",
     }
 }
 

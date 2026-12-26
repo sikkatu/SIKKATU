@@ -207,6 +207,9 @@ pub fn annotate_known(
 /// house, `{{ref:results/<id>/<pointer>}}` of one of its piles, columns, beams or slabs (PR
 /// 4.4), `{{ref:design/<pointer>}}` a number of the choice of its bars,
 /// `{{ref:design/<id>/<pointer>}}` of the bars of a column, a beam, a slab or a stair (PR 5.2),
+/// `{{ref:roof/<pointer>}}` a number of the frame of the roof, `{{ref:roof/<mark>/<pointer>}}`
+/// of its members with a mark, `RA1`, and `{{ref:roof/<joint>/<pointer>}}` of its joints of a
+/// kind, `ridge` (PR 5.7),
 /// `{{ref:runs/<run>/<file>#/<pointer>}}` a value of a file of a run. An analysis or a design
 /// of another house than the one that stands gives no numbers.
 pub struct Refs {
@@ -216,6 +219,8 @@ pub struct Refs {
     results: OnceCell<Value>,
     /// `design.json` of the design, too.
     design: OnceCell<Value>,
+    /// `roof.json` of the frame of the roof.
+    roof: OnceCell<Value>,
 }
 
 impl Refs {
@@ -230,6 +235,7 @@ impl Refs {
             model,
             results: OnceCell::new(),
             design: OnceCell::new(),
+            roof: OnceCell::new(),
         }
     }
 
@@ -259,6 +265,27 @@ impl Refs {
                 })
                 .unwrap_or(Value::Null)
         })
+    }
+
+    /// A number of the frame of the roof, of the members with a mark or of a kind of joint.
+    fn rafters(&self, pointer: &str) -> Option<&Value> {
+        let all = self.roof.get_or_init(|| {
+            sikkatu_model::from_value(&self.model)
+                .ok()
+                .and_then(|p| sikkatu_ops::roof_of(&self.root, &p))
+                .filter(|f| f.fresh)
+                .and_then(|f| serde_json::to_value(&f.frame).ok())
+                .unwrap_or(Value::Null)
+        });
+        let (first, rest) = pointer.split_once('/').unwrap_or((pointer, ""));
+        let one = |rows: &str, by: &str| {
+            let mut rows = all[rows].as_array().into_iter().flatten();
+            rows.find(|r| r[by] == first)
+        };
+        match one("parts", "mark").or_else(|| one("joints", "kind")) {
+            Some(r) => r.pointer(&format!("/{rest}")),
+            None => all.pointer(&format!("/{pointer}")),
+        }
     }
 
     /// A value of a run: from the root of its file `all`, or by the id of an element, of
@@ -349,6 +376,8 @@ impl Refs {
             self.result(rest)?.clone()
         } else if let Some(rest) = key.strip_prefix("design/") {
             self.bars(rest)?.clone()
+        } else if let Some(rest) = key.strip_prefix("roof/") {
+            self.rafters(rest)?.clone()
         } else if let Some(rest) = key.strip_prefix("runs/") {
             let (file, pointer) = rest.split_once('#')?;
             let rel = Path::new("runs").join(file);
@@ -589,6 +618,48 @@ mod tests {
             assert!(of(k).is_some(), "{k}");
         }
         assert_eq!((of("slb-99/d_mm"), of("slb-2/nothing")), (None, None));
+    }
+
+    /// The numbers of the rafters come from the frame of the roof as it stands (PR 5.7): of the
+    /// whole, and of the members with a mark. Another roof, and there are none.
+    #[test]
+    fn rafters_have_their_numbers() {
+        let d = tempfile::tempdir().unwrap();
+        let house = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../tests/fixtures/house-a/project.json"
+        );
+        let mut p = sikkatu_model::from_json_str(&fs::read_to_string(house).unwrap()).unwrap();
+        sikkatu_ops::Store::create(d.path(), &p).unwrap();
+        let mut c = sikkatu_ops::Call::new("roof.run");
+        c.project = Some(d.path().display().to_string());
+        let r = sikkatu_ops::dispatch(
+            &c,
+            &sikkatu_ops::Env::new(sikkatu_ops::Actor::User, sikkatu_ops::Channel::Cli),
+        );
+        assert!(r.ok, "{}", r.to_json());
+        let answer = r.result.unwrap();
+        let refs = Refs::of(d.path());
+        let whole = refs.resolve("roof/summary/rafters/count").unwrap();
+        assert_eq!(whole, answer["summary"]["rafters"]["count"].to_string());
+        assert_eq!(refs.resolve("roof/spacing_mm").as_deref(), Some("1000"));
+        let name = refs.resolve("roof/RA1/made/name").unwrap();
+        assert!(name.starts_with('C'), "{name}");
+        // The weld at the head of a post; the roof leans one way and has no ridge.
+        let weld = refs.resolve("roof/post_top/held/0/weld/long_mm").unwrap();
+        assert!(weld.parse::<f64>().unwrap() >= 50.0, "{weld}");
+        for bad in [
+            "roof/RA9/count",
+            "roof/parts",
+            "roof/RA1",
+            "roof/hip_top/count",
+        ] {
+            assert_eq!(refs.resolve(bad), None, "{bad}");
+        }
+        p.arch.roofs[0].overhang_mm.0 += 50;
+        let text = sikkatu_model::to_canonical(&p).unwrap();
+        fs::write(d.path().join("project.json"), text).unwrap();
+        assert_eq!(Refs::of(d.path()).resolve("roof/spacing_mm"), None);
     }
 
     /// The caption of a room of the sketch `tests/sketch/s06.dxf` tells the model, in

@@ -145,6 +145,7 @@ codes! {
     StalePlan => "stale-plan", Staleness, Warning;
     StaleResults => "stale-results", Staleness, Warning;
     StaleDesign => "stale-design", Staleness, Warning;
+    StaleRoof => "stale-roof", Staleness, Warning;
     PlanRoomOverlap => "plan-room-overlap", Plan, Error;
     PlanGap => "plan-gap", Plan, Error;
     PlanOutsideBuildable => "plan-outside-buildable", Plan, Error;
@@ -408,7 +409,7 @@ mod tests {
             );
             assert_eq!(Code::parse(s), Some(*c));
         }
-        assert_eq!(Code::ALL.len(), 141);
+        assert_eq!(Code::ALL.len(), 142);
         assert_eq!(
             Code::ALL
                 .iter()

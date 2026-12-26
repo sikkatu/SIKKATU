@@ -27,7 +27,7 @@ pub const MANIFEST_SCHEMA: u64 = 1;
 
 /// One file of a release: its path in `out/`, the phase that brings it and its bytes.
 pub struct ReleaseFile {
-    pub path: &'static str,
+    pub path: String,
     pub phase: u64,
     pub bytes: Vec<u8>,
 }
@@ -68,7 +68,7 @@ pub fn stage(root: &Path, files: &[ReleaseFile]) -> io::Result<PathBuf> {
     let tmp = root.join(OUT_TMP);
     fs::create_dir(&tmp)?;
     for f in files {
-        let path = tmp.join(f.path);
+        let path = tmp.join(&f.path);
         if let Some(dir) = path.parent() {
             fs::create_dir_all(dir)?;
         }
@@ -172,7 +172,7 @@ mod tests {
 
     fn files() -> Vec<ReleaseFile> {
         vec![ReleaseFile {
-            path: "model.ifc",
+            path: "model.ifc".into(),
             phase: 2,
             bytes: b"ISO-10303-21;".to_vec(),
         }]

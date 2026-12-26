@@ -1,7 +1,7 @@
 {
   "$id": "https://github.com/sikkatu/SIKKATU/schema/project.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Sikkatu project.json, schema 1.13.0",
+  "title": "Sikkatu project.json, schema 1.14.0",
   "description": "The whole model, one `project.json`.",
   "type": "object",
   "properties": {
@@ -776,6 +776,17 @@
           "anyOf": [
             {
               "$ref": "#/$defs/FoundationKind"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "rafters": {
+          "description": "What the user has said of the rafters of the roof (schema 1.14, PR 5.7).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RafterWish"
             },
             {
               "type": "null"
@@ -3054,6 +3065,53 @@
     "QId": {
       "type": "string",
       "pattern": "^q-[1-9][0-9]*$"
+    },
+    "RafterKind": {
+      "description": "What the rafters are made of.",
+      "type": "string",
+      "enum": [
+        "timber",
+        "steel"
+      ]
+    },
+    "RafterWish": {
+      "description": "What the user has said of the rafters of the roof; what is left out the program takes by\nthe country.",
+      "type": "object",
+      "properties": {
+        "material": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RafterKind"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "spacing_mm": {
+          "description": "From one rafter to the next.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Mm"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "wind_kpa": {
+          "description": "The pressure of the wind the place reckons with, 10 m above open ground.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Real"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
     },
     "Real": {
       "description": "A finite number in the unit its field name gives.",

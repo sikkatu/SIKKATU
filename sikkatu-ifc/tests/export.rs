@@ -10,7 +10,11 @@ use std::fs;
 use std::path::PathBuf;
 
 use ifc::Value;
-use sikkatu_ifc::{build, expected, export, guid, planned, read_census, IfcOptions, Rebar};
+use sikkatu_ifc::{
+    build, expected, expected_with, export, guid, planned, read_census, IfcOptions, Rebar,
+};
+use sikkatu_model::rafters::{bodies, PartKind, RoofFrame};
+use sikkatu_model::solid::Solid;
 use sikkatu_model::{from_json_str, Project};
 
 fn sample(name: &str) -> Project {
@@ -32,7 +36,14 @@ fn the_same_model_gives_the_same_bytes() {
         assert_eq!(a, b, "{name}");
         // Bars arrive with phase 5: until then the value of `rebar` changes nothing.
         for rebar in [Rebar::Main, Rebar::None] {
-            let c = export(&p, &IfcOptions { rebar }).unwrap();
+            let c = export(
+                &p,
+                &IfcOptions {
+                    rebar,
+                    ..IfcOptions::default()
+                },
+            )
+            .unwrap();
             assert_eq!(a, c, "{name} {rebar:?}");
         }
         let text = String::from_utf8(a).unwrap();
@@ -453,6 +464,157 @@ fn slopes_meet_and_a_gable_is_one_body() {
             bent += 1;
         }
         assert_eq!(bent > 0, kind == "GABLE_ROOF", "{name}");
+    }
+}
+
+/// A body told by its flat sides: its points, and the corners of each side by their numbers.
+fn face_set(m: &ifc::Model, set: &ifc::Entity) -> (Vec<Vec<f64>>, Vec<Vec<usize>>) {
+    assert_eq!(&*set.type_name, "IFCPOLYGONALFACESET");
+    let Some(Value::List(points)) = m.get(refs_of(set.attribute(0))[0]).unwrap().attribute(0)
+    else {
+        panic!("{set:?}")
+    };
+    let points = points.iter().map(|p| numbers(m, Some(p))).collect();
+    let side = |id| {
+        let Some(Value::List(at)) = m.get(id).unwrap().attribute(0) else {
+            panic!("a side without corners")
+        };
+        let one = |v: &Value| match v {
+            Value::Integer(n) => *n as usize - 1,
+            other => panic!("{other:?}"),
+        };
+        at.iter().map(one).collect()
+    };
+    (
+        points,
+        refs_of(set.attribute(2)).into_iter().map(side).collect(),
+    )
+}
+
+/// The frame of the roof of the sample (PR 5.7), of steel and of timber: every member is a
+/// product of its own with its mark, a closed body cut as it is sawn, and so is every strap;
+/// the covering lies on the rafters.
+#[test]
+fn the_members_of_a_roof_are_in_the_file() {
+    let p = sample("house-a");
+    for material in ["steel", "timber"] {
+        let file = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join(format!("../tests/rafters/house-a.{material}.json"));
+        let f: RoofFrame = serde_json::from_str(&fs::read_to_string(file).unwrap()).unwrap();
+        let options = IfcOptions {
+            rafters: Some(f.clone()),
+            ..IfcOptions::default()
+        };
+        let bytes = export(&p, &options).unwrap();
+        assert_eq!(bytes, export(&p, &options).unwrap());
+        assert_eq!(read_census(&bytes).unwrap(), expected_with(&p, Some(&f)));
+        assert_ne!(read_census(&bytes).unwrap(), expected(&p));
+        let m = ifc::from_step_bytes(&bytes).unwrap();
+        let errors = faults(&m);
+        assert!(errors.is_empty(), "{material}: {}", errors.join("\n"));
+
+        let products: Vec<_> = m
+            .iter()
+            .filter(|(_, e)| &*e.type_name == "IFCMEMBER")
+            .map(|(_, e)| e)
+            .collect();
+        assert!(!f.braces.is_empty(), "a shed has straps");
+        assert_eq!(products.len(), f.members.len() + f.braces.len());
+        let storey = p.levels.iter().map(|l| l.elevation_mm.0).max().unwrap();
+        let start = |e: &ifc::Entity| -> Vec<f64> {
+            let place = m.get(refs_of(e.attribute(5))[0]).unwrap();
+            let axes = m.get(refs_of(place.attribute(1))[0]).unwrap();
+            let at = m.get(refs_of(axes.attribute(0))[0]).unwrap();
+            numbers(&m, at.attribute(0))
+        };
+        // Its room, mm3, where all its sides close it.
+        let room = |e: &ifc::Entity| -> f64 {
+            let [body] = solids(&m, e)[..] else {
+                panic!("{:?}: one body", e.text(2))
+            };
+            let (points, sides) = face_set(&m, body);
+            let mut edges = std::collections::BTreeMap::new();
+            let mut sum = 0.0;
+            for side in &sides {
+                for (i, a) in side.iter().enumerate() {
+                    let b = &side[(i + 1) % side.len()];
+                    let (times, way) = edges.entry((a.min(b), a.max(b))).or_insert((0, 0));
+                    *times += 1;
+                    *way += if a < b { 1 } else { -1 };
+                    let [o, u, v] = [side[0], *a, *b].map(|n| &points[n]);
+                    sum += o[0] * (u[1] * v[2] - u[2] * v[1])
+                        + o[1] * (u[2] * v[0] - u[0] * v[2])
+                        + o[2] * (u[0] * v[1] - u[1] * v[0]);
+                }
+            }
+            let open = edges.values().filter(|e| **e != (2, 0)).count();
+            assert_eq!(open, 0, "{:?}: edges of one side alone", e.text(2));
+            sum / 6.0
+        };
+        let kind = |e: &ifc::Entity| match e.attribute(8) {
+            Some(Value::Enum(x)) => x.to_string(),
+            other => panic!("{other:?}"),
+        };
+        let mut over = 0.0f64;
+        for (e, member) in products.iter().zip(&f.members) {
+            assert_eq!(e.text(2), Some(member.mark.as_str()), "{material}");
+            let part = f.parts.iter().find(|x| x.mark == member.mark).unwrap();
+            let d = [0, 1, 2].map(|k| (member.b[k] - member.a[k]) as f64);
+            let flat = (d[0] * d[0] + d[1] * d[1]).sqrt();
+            let long = (flat * flat + d[2] * d[2]).sqrt();
+            if matches!(part.kind, PartKind::Rafter | PartKind::Edge) {
+                over = over.max(part.made.h_mm * long / flat);
+            }
+            let want: f64 = bodies(member, &part.made).iter().map(Solid::volume).sum();
+            let have = room(e);
+            assert!(
+                (have - want).abs() < 1e-3 * want,
+                "{}: {have} mm3 for {want}",
+                member.mark
+            );
+            let [x, y, z] = member.a;
+            assert_eq!(
+                start(e),
+                [x, y, z - storey].map(|v| v as f64),
+                "{}",
+                member.mark
+            );
+            let kind = kind(e);
+            assert!(
+                ["RAFTER", "PURLIN", "POST", "PLATE"].contains(&kind.as_str()),
+                "{}: {kind}",
+                member.mark
+            );
+        }
+        for (e, strap) in products[f.members.len()..].iter().zip(&f.braces) {
+            assert_eq!(
+                (e.text(2), kind(e).as_str()),
+                (Some(strap.mark.as_str()), "BRACE")
+            );
+            let part = f.parts.iter().find(|x| x.mark == strap.mark).unwrap();
+            let d = [0, 1, 2].map(|k| (strap.b[k] - strap.a[k]) as f64);
+            let long = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
+            let want = long * part.made.b_mm * part.made.h_mm * f64::from(part.made.n);
+            // Its corners are told to a hundredth of a millimetre, and it is thin.
+            assert!((room(e) - want).abs() < 0.01 * want, "{}", strap.mark);
+        }
+        // The covering: no thinner than its battens, from the backs of the rafters up.
+        let roof = &p.arch.roofs[0];
+        let slope = &sikkatu_model::roof::slopes_of(roof)[0];
+        let whole = roof.thickness_or_default().0 as f64 * slope.long();
+        let over = over + f.lift_mm as f64;
+        let slab = m.iter().find(|(_, e)| {
+            let roof = matches!(e.attribute(8), Some(Value::Enum(x)) if &**x == "ROOF");
+            &*e.type_name == "IFCSLAB" && roof
+        });
+        let [solid] = solids(&m, slab.unwrap().1)[..] else {
+            panic!("one body for a slope")
+        };
+        let depth = numbers(&m, solid.attribute(3))[0];
+        assert!(
+            (depth - (whole - over).max(60.0)).abs() < 0.5,
+            "{material}: {depth}"
+        );
     }
 }
 

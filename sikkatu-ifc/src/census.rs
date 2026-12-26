@@ -7,9 +7,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{json, Value};
+use sikkatu_model::rafters::RoofFrame;
 use sikkatu_model::{sha256_hex, Code, Issue, Project};
 
-use crate::ifc_map::planned;
+use crate::ifc_map::planned_with;
 use crate::writer::schema;
 
 /// Products per class (upper case) and their `GlobalId`s.
@@ -98,8 +99,13 @@ pub fn mismatch_issue(differences: &[String]) -> Issue {
 
 /// The products the file of `p` must hold.
 pub fn expected(p: &Project) -> Census {
+    expected_with(p, None)
+}
+
+/// The same with the members of the frame of its roof (PR 5.7).
+pub fn expected_with(p: &Project, rafters: Option<&RoofFrame>) -> Census {
     let mut c = Census::default();
-    for x in planned(p) {
+    for x in planned_with(p, rafters) {
         *c.products.entry(x.class.to_string()).or_default() += 1;
         if !c.guids.insert(x.guid) {
             c.repeated += 1;

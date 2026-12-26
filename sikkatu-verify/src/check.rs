@@ -8,6 +8,7 @@ use std::path::Path;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use sikkatu_model::design::Design;
+use sikkatu_model::rafters::RoofFrame;
 use sikkatu_model::rebar::Rebar;
 use sikkatu_model::results::{Forces, Results, Second};
 use sikkatu_model::{Code, Issue, Project, Sha256Hex};
@@ -82,6 +83,10 @@ pub struct Beside<'a> {
     /// The forces of the analysis the bars were chosen for; without them only what needs none
     /// is judged.
     pub forces: Option<&'a Forces>,
+    /// The frame of the roof (`roof.run`, PR 5.7), and the hash of the numbers it would be
+    /// chosen by now.
+    pub rafters: Option<&'a RoofFrame>,
+    pub rafters_rules: Option<&'a Sha256Hex>,
     /// The core of SikkatuCAD, when `cadtool` or `cad-lib` is there (`inputs/local/
     /// tools.json` decides).
     pub cad: Option<&'a dyn CadView>,
@@ -102,6 +107,8 @@ pub struct CheckCtx<'a> {
     pub design_rules: Option<&'a Sha256Hex>,
     pub rebar: Option<&'a Rebar>,
     pub forces: Option<&'a Forces>,
+    pub rafters: Option<&'a RoofFrame>,
+    pub rafters_rules: Option<&'a Sha256Hex>,
     pub cad: Option<&'a dyn CadView>,
 }
 
@@ -118,6 +125,8 @@ impl<'a> CheckCtx<'a> {
             design_rules: beside.design_rules,
             rebar: beside.rebar,
             forces: beside.forces,
+            rafters: beside.rafters,
+            rafters_rules: beside.rafters_rules,
             cad: beside.cad,
         }
     }

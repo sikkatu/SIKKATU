@@ -27,6 +27,7 @@ use crate::export::ExportCheck;
 use crate::input::InputCheck;
 use crate::norms::NormDataCheck;
 use crate::plan::{PlanCheck, StalePlanCheck};
+use crate::rafters::RaftersCheck;
 use crate::results::ResultsCheck;
 use crate::rules::RulePack;
 use crate::schema::{SchemaCheck, SCHEMA};
@@ -161,6 +162,7 @@ impl Suite {
                 Box::new(ResultsCheck),
                 Box::new(DesignCheck),
                 Box::new(BarsCheck),
+                Box::new(RaftersCheck),
                 Box::new(BriefCheck),
                 Box::new(ExportCheck),
                 Box::new(MeshCheck),

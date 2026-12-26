@@ -457,9 +457,9 @@ fn a_valley_takes_the_rafters_above_it() {
     near(mid, (50.0 * 5000.0 + 25.0 * 2500.0) / 75.0, 60.0, "along x");
 }
 
-/// Inside, a column goes on up to the roof when a beam joins its head to that of a neighbour
-/// of the same height; under a hip two at unlike distances from the walls end with their
-/// storey. A beam under the roof never comes through it.
+/// Inside, a column goes on up to the roof of a gable, where a beam joins its head to that of a
+/// neighbour; under a hip it ends with its storey, wherever it stands: the posts of the roof go up
+/// from there. A beam under the roof never comes through it.
 #[test]
 fn columns_rise_to_the_roof_where_a_beam_joins_them() {
     let tops = |xs: &[i64], ys: &[i64], kind| {
@@ -486,18 +486,14 @@ fn columns_rise_to_the_roof_where_a_beam_joins_them() {
         let raised = p.structure.beams.iter().filter(|b| top(b) > 3000).count();
         (inside.map(|c| c.top_z_mm.0).collect::<Vec<_>>(), raised)
     };
-    // 4 m from the ends both: the heads at one height, 45 degrees up from the face of the
-    // column that is nearer to the eaves, and a beam between them.
-    assert_eq!(
-        tops(&[0, 4000, 8000, 12000], &[0, 5000, 10000], RoofKind::Hip),
-        (vec![6850, 6850], 1)
-    );
-    // 3 and 5 m: a beam between them would slant.
-    assert_eq!(
-        tops(&[0, 3000, 7000, 12000], &[0, 5000, 10000], RoofKind::Hip),
-        (vec![3000, 3000], 0)
-    );
-    // Under a gable they are alike, and the columns in the gables reach the roof too.
+    // 4 m from both ends, or 3 and 5 m.
+    for xs in [[0, 4000, 8000, 12000], [0, 3000, 7000, 12000]] {
+        assert_eq!(
+            tops(&xs, &[0, 5000, 10000], RoofKind::Hip),
+            (vec![3000, 3000], 0)
+        );
+    }
+    // The columns in the gables reach the roof too.
     assert_eq!(
         tops(&[0, 3000, 7000, 12000], &[0, 5000, 10000], RoofKind::Gable),
         (vec![7850, 7850], 3)

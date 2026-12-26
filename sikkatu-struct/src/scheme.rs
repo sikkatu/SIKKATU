@@ -19,9 +19,10 @@
 //! Under a pitched roof the beams at the top of the storey make a ring in every bay, the
 //! columns go on up to the underside of the roof where it is `post_mm` or more above, and
 //! a beam joins the tops of two neighbours of one height. There the ring is left out when
-//! no wall stands in the bay: nothing needs it. Under a hip a column with neighbours of
-//! other heights only and no wall beside its head ends with its storey. Rafters lie on these
-//! beams; they are not part of the frame yet.
+//! no wall stands in the bay: nothing needs it. Under a hip the columns end with their storey
+//! and its beams are all there are: the posts of the roof stand on those (`roof.run`), and
+//! concrete farther up would be in the way of its ridge. Rafters lie on these beams; they are
+//! not part of the frame.
 
 use std::collections::BTreeSet;
 
@@ -597,22 +598,6 @@ fn under_hip(m: &Map, q: (i64, i64)) -> bool {
     })
 }
 
-/// Whether an outside wall goes on beside the column `c` above its storey, up to the roof:
-/// a gable, the high side of a shed.
-fn in_raised_wall(m: &Map, c: &ColumnLine) -> bool {
-    let level = m.levels[c.storey];
-    let mut walls = m.p.arch.walls.iter();
-    walls.any(|w| {
-        let (a, b) = ((w.a.0 .0, w.a.1 .0), (w.b.0 .0, w.b.1 .0));
-        if !w.external || w.level != level.id || (a.0 == b.0) == (a.1 == b.1) {
-            return false;
-        }
-        let on = Seg::between(a, b).hit(c.at).is_some();
-        let t = (c.at.0 - a.0).abs().max((c.at.1 - a.1).abs()) as f64;
-        on && w.top_at(t) > level.height_mm.0 as f64
-    })
-}
-
 impl Scheme {
     pub fn new(m: &Map) -> Scheme {
         let r = struct_rules();
@@ -636,6 +621,7 @@ impl Scheme {
             let half = r.column.side_min_mm / 2;
             let under = [(-1, -1), (-1, 1), (1, -1), (1, 1)]
                 .iter()
+                .filter(|_| !under_hip(m, (x, y)))
                 .filter_map(|(i, j)| roof_over(m, (x + i * half, y + j * half)))
                 .min()
                 .map(|z| z.div_euclid(r.roof.round_mm) * r.roof.round_mm);
@@ -713,16 +699,6 @@ impl Scheme {
                 if let (true, [Some((top, _)), _]) = (raised && !of_floor, ends) {
                     beams.push(line(top, true));
                 }
-            }
-        }
-        // Under a hip the neighbours of a column may be of other heights: one whose head
-        // nothing joins, no beam and no wall that goes on up beside it, ends with its storey
-        // (PR 5.7).
-        for c in columns.iter_mut().filter(|c| under_hip(m, c.at)) {
-            let top = m.top(c.storey);
-            let joined = beams.iter().any(|b| b.raised && b.seg.hit(c.at).is_some());
-            if !joined && !in_raised_wall(m, c) {
-                c.top_z = top;
             }
         }
         beams.sort_by_key(|b| (b.deck, b.raised, !b.seg.along_x, b.seg.pos, b.seg.lo));

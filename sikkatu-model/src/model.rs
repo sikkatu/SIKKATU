@@ -15,10 +15,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::fact::{Fact, Origin, Source};
 use crate::ids::*;
+use crate::rafters::RafterKind;
 use crate::units::{Deg, Mm, Real, Xy, Xyz};
 
 /// The version of the schema this crate reads and writes.
-pub const SCHEMA_VERSION: &str = "1.13.0";
+pub const SCHEMA_VERSION: &str = "1.14.0";
 
 /// The norm package of a new project.
 pub const DEFAULT_NORM_PACKAGE: &str = "sp-ru";
@@ -2000,6 +2001,24 @@ pub struct DesignSettings {
     /// that there are none, left out while nobody has asked.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub things: Option<Vec<Thing>>,
+    /// What the user has said of the rafters of the roof (schema 1.14, PR 5.7).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rafters: Option<RafterWish>,
+}
+
+/// What the user has said of the rafters of the roof; what is left out the program takes by
+/// the country.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RafterWish {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub material: Option<RafterKind>,
+    /// From one rafter to the next.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spacing_mm: Option<Mm>,
+    /// The pressure of the wind the place reckons with, 10 m above open ground.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wind_kpa: Option<Real>,
 }
 
 impl DesignSettings {

@@ -286,7 +286,7 @@ pub fn parcel(op: &str, model: &Project, root: &Path) -> Result<Parcel, CallErro
     let draft = of_release.is_none() && !model.arch.walls.is_empty();
     let mut files = match of_release {
         Some(files) => files,
-        None if draft => drafted(op, model, &now, &analysis)?,
+        None if draft => drafted(op, model, root, &now, &analysis)?,
         None => Vec::new(),
     };
     let house = !files.is_empty();
@@ -348,16 +348,21 @@ fn release(
 fn drafted(
     op: &str,
     model: &Project,
+    root: &Path,
     now: &Sha256Hex,
     analysis: &Released,
 ) -> Result<Files, CallError> {
-    let mut made = files_of(op, model, analysis, &sikkatu_ifc::IfcOptions::default())?;
+    let options = sikkatu_ifc::IfcOptions {
+        rafters: crate::rafters::as_it_stands(root, model),
+        ..Default::default()
+    };
+    let mut made = files_of(op, model, analysis, &options)?;
     if let Some(late) = loads_late(op, model)? {
         made.files.retain(|f| f.path != MODEL_LOADS);
         made.left_out
             .push(json!({"path": MODEL_LOADS, "code": late.code, "message": late.message}));
     }
-    let kept: Vec<_> = made.files.into_iter().filter(|f| goes(f.path)).collect();
+    let kept: Vec<_> = made.files.into_iter().filter(|f| goes(&f.path)).collect();
     let manifest = json!({
         "schema": MANIFEST_SCHEMA,
         "draft": true,
@@ -368,7 +373,9 @@ fn drafted(
         "left_out": made.left_out,
     });
     let text = sikkatu_model::to_canonical(&manifest).map_err(internal)?;
-    let files = kept.into_iter().map(|f| (f.path.to_string(), f.bytes));
+    // By their names alone, as those of a release.
+    let name = |path: &str| path.rsplit('/').next().unwrap_or_default().to_string();
+    let files = kept.into_iter().map(|f| (name(&f.path), f.bytes));
     Ok(files
         .chain([(MANIFEST.to_string(), text.into_bytes())])
         .collect())

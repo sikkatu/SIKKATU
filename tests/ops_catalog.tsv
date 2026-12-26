@@ -56,6 +56,7 @@ solve.run	additive	none	yes	4
 design.run	additive	none	yes	5
 design.iterate	destructive	none	yes	5
 design.set	destructive	none	yes	5
+roof.run	additive	none	yes	5
 verify.all	read	none	yes	2
 vendor.ingest	additive	required	yes	8
 vendor.import	additive	none	yes	8

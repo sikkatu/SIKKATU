@@ -27,6 +27,7 @@ pub mod lock;
 pub mod ops;
 pub mod plan;
 pub mod plot;
+pub mod rafters;
 pub mod registry;
 pub mod release;
 pub mod replay;
@@ -59,6 +60,7 @@ pub use journal::{
 };
 pub use llm::{ModelCalls, Progress};
 pub use lock::{lock_project, LockMode, LOCK_POLL, LOCK_WAIT};
+pub use rafters::{roof_of, Framed};
 pub use registry::{
     Args, ArgsError, CheckFn, EffectRule, Kind, LlmUse, OpCtx, OpDef, PrepareFn, Registry,
 };

@@ -509,6 +509,7 @@ pub fn all() -> Vec<OpDef> {
     all.extend(crate::loads::ops());
     all.extend(crate::solve::ops());
     all.extend(crate::design::ops());
+    all.extend(crate::rafters::ops());
     all.extend([
         op!(
             "verify.all",
@@ -913,6 +914,7 @@ fn verify_all(
     };
     let analysis = crate::runs::analysis_of(ctx.root, model);
     let designed = crate::design::design_of(ctx.root, model);
+    let rafters = crate::rafters::roof_of(ctx.root, model);
     // The forces are read only for bars that are judged by them.
     let forces = match (&analysis, &designed) {
         (Some(a), Some(d)) if d.fresh && matches!(scope, None | Some(Scope::Design)) => {
@@ -932,6 +934,8 @@ fn verify_all(
         design_rules: designed.as_ref().and_then(|d| d.rules.as_ref()),
         rebar: rebar.as_ref(),
         forces: forces.as_ref(),
+        rafters: rafters.as_ref().map(|f| &f.frame),
+        rafters_rules: rafters.as_ref().and_then(|f| f.rules.as_ref()),
         cad: cad.as_deref(),
     };
     let report = checked("verify.all", model, scope, beside, ctx)?;
@@ -983,11 +987,14 @@ pub fn rules_error(op: &str, model: &Project, e: Option<Vec<Issue>>) -> CallErro
 /// analysis of the house as it stands (`solve.run`) so does `model.results.json` (PR 4.6):
 /// how it bends and sags and what its piles carry. An analysis of an older house, and one
 /// that cannot be believed, gives no file: `left_out` says why. A house whose plot has a
-/// place on the map goes out as `model.kml` too (PR 4.8), to be seen where it will stand.
+/// place on the map goes out as `model.kml` too (PR 4.8), to be seen where it will stand. The
+/// frame of the roof as it stands (`roof.run`, PR 5.7) is in `model.ifc`; its sheets go into
+/// `drawings/`, its schedule into `schedules/`.
 fn export_all(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
     let a: ExportArgs = typed(args)?;
     let options = sikkatu_ifc::IfcOptions {
         rebar: a.rebar.ifc(),
+        rafters: crate::rafters::as_it_stands(ctx.root, model),
     };
     let released = crate::solve::released(model, ctx.root)?;
     let made = files_of("export.all", model, &released, &options)?;
@@ -1079,7 +1086,7 @@ pub(crate) fn files_of(
     options: &sikkatu_ifc::IfcOptions,
 ) -> Result<Made, CallError> {
     let bytes = sikkatu_ifc::export(model, options).map_err(internal)?;
-    let want = sikkatu_ifc::expected(model);
+    let want = sikkatu_ifc::expected_with(model, options.rafters.as_ref());
     let found = sikkatu_ifc::read_census(&bytes).map_err(internal)?;
     if let Some(issue) = want.mismatch(&found) {
         return Err(op_failed(op, "ifc-roundtrip", &[]).issues(vec![issue]));
@@ -1091,7 +1098,7 @@ pub(crate) fn files_of(
     };
     let mut counts = json!({"ifc": want.to_json()});
     let mut files = vec![crate::release::ReleaseFile {
-        path: ifc,
+        path: ifc.into(),
         phase: 2,
         bytes,
     }];
@@ -1106,7 +1113,7 @@ pub(crate) fn files_of(
     if let Some(loads) = sikkatu_struct::loads_file(model, of.clone(), &name, run.as_ref()) {
         counts["loads"] = json!({"loads": loads.loads.len(), "passes": loads.passes.len()});
         files.push(crate::release::ReleaseFile {
-            path: MODEL_LOADS,
+            path: MODEL_LOADS.into(),
             phase: 4,
             bytes: loads.to_text().map_err(internal)?.into_bytes(),
         });
@@ -1130,7 +1137,7 @@ pub(crate) fn files_of(
                 "piles": file.piles.len(),
             });
             files.push(crate::release::ReleaseFile {
-                path: MODEL_RESULTS,
+                path: MODEL_RESULTS.into(),
                 phase: 4,
                 bytes: file.to_text().map_err(internal)?.into_bytes(),
             });
@@ -1140,10 +1147,25 @@ pub(crate) fn files_of(
     }
     if let Some(bytes) = crate::earth::kml(model) {
         files.push(crate::release::ReleaseFile {
-            path: crate::earth::MODEL_KML,
+            path: crate::earth::MODEL_KML.into(),
             phase: 4,
             bytes,
         });
+    }
+    // The sheets and the schedule of the frame of the roof (PR 5.7).
+    if let Some(frame) = &options.rafters {
+        for (name, bytes) in crate::rafters::papers(model, frame)? {
+            let of = if name.ends_with(".csv") {
+                "schedules"
+            } else {
+                "drawings"
+            };
+            files.push(crate::release::ReleaseFile {
+                path: format!("{of}/{name}"),
+                phase: 5,
+                bytes,
+            });
+        }
     }
     Ok(Made {
         files,

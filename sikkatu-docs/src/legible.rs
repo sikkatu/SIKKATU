@@ -1,0 +1,416 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! Whether a sheet can be read by one who builds from it. Its DXF is taken the way any CAD takes
+//! it, group by group, with nothing of what the sheet was drawn by: two texts at one place, a
+//! text or a line beyond the frame or on the title block are named, and so is a dimension that
+//! says another length than there is between its two points, or that ends at nothing drawn.
+//!
+//! `cargo xtask chain` asks it about every drawing of a release, and the tests about the sheets
+//! of roofs of any shape.
+
+use crate::paper::{sheets, wide, P2};
+
+/// So much of the edge of a text may stand on another one, or beyond the frame, millimetres of
+/// paper: letters are not as wide as the widest of them.
+const LEAST_MM: f64 = 0.25;
+
+/// An entity of a DXF: its kind and its groups.
+pub(crate) struct Entity<'a> {
+    pub(crate) kind: &'a str,
+    groups: Vec<(i32, &'a str)>,
+}
+
+impl<'a> Entity<'a> {
+    pub(crate) fn text(&self, code: i32) -> Option<&'a str> {
+        self.groups.iter().find(|g| g.0 == code).map(|g| g.1)
+    }
+
+    pub(crate) fn number(&self, code: i32) -> f64 {
+        self.all(code).next().unwrap_or(0.0)
+    }
+
+    fn all(&self, code: i32) -> impl Iterator<Item = f64> + '_ {
+        let own = self.groups.iter().filter(move |g| g.0 == code);
+        own.filter_map(|g| g.1.trim().parse().ok())
+    }
+
+    fn layer(&self) -> &'a str {
+        self.text(8).unwrap_or_default()
+    }
+
+    /// Its points, where it is made of straight lines, or its corners.
+    fn points(&self) -> Vec<P2> {
+        match self.kind {
+            "LINE" => vec![
+                [self.number(10), self.number(20)],
+                [self.number(11), self.number(21)],
+            ],
+            "LWPOLYLINE" => self
+                .all(10)
+                .zip(self.all(20))
+                .map(|(x, y)| [x, y])
+                .collect(),
+            "CIRCLE" => {
+                let ([x, y], r) = ([self.number(10), self.number(20)], self.number(40));
+                vec![[x - r, y - r], [x + r, y + r]]
+            }
+            "TEXT" => self.room().to_vec(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// The corners of the room a line of text takes.
+    fn room(&self) -> [P2; 4] {
+        let high = self.number(40);
+        let long = wide(self.text(1).unwrap_or_default()) * high;
+        let (along, up) = (self.number(72) as i64, self.number(73) as i64);
+        // A text that is not set out from its left end stands by its second point.
+        let by = if along == 0 && up == 0 { 10 } else { 11 };
+        let at = [self.number(by), self.number(by + 10)];
+        let x = match along {
+            1 | 4 => -long / 2.0,
+            2 => -long,
+            _ => 0.0,
+        };
+        let y = match up {
+            2 => -high / 2.0,
+            3 => -high,
+            _ => 0.0,
+        };
+        let turn = self.number(50).to_radians();
+        let (sin, cos) = (libm::sin(turn), libm::cos(turn));
+        let on = |u: f64, v: f64| [at[0] + cos * u - sin * v, at[1] + sin * u + cos * v];
+        [
+            on(x, y),
+            on(x + long, y),
+            on(x + long, y + high),
+            on(x, y + high),
+        ]
+    }
+}
+
+/// What a DXF shows: the entities of the model, and those of the pictures of its dimensions.
+pub(crate) fn shown(text: &str) -> Vec<Entity<'_>> {
+    let mut lines = text.lines();
+    let mut out: Vec<Entity> = Vec::new();
+    // Where one is in the file, and whether in the picture of a dimension.
+    let (mut section, mut picture) = ("", false);
+    let mut last: Option<Entity> = None;
+    while let (Some(code), Some(value)) = (lines.next(), lines.next()) {
+        let Ok(code) = code.trim().parse::<i32>() else {
+            continue;
+        };
+        let value = value.trim_end();
+        if code != 0 {
+            if let Some(e) = &mut last {
+                e.groups.push((code, value));
+            }
+            continue;
+        }
+        // The one before it is over; that at the end of the file is only its mark.
+        if let Some(e) = last.take() {
+            match e.kind {
+                "SECTION" => section = e.text(2).unwrap_or_default(),
+                "BLOCK" => picture = e.text(2).is_some_and(|name| name.starts_with("*D")),
+                "ENDBLK" => picture = false,
+                _ if section == "ENTITIES" || section == "BLOCKS" && picture => out.push(e),
+                _ => {}
+            }
+        }
+        last = Some(Entity {
+            kind: value,
+            groups: Vec::new(),
+        });
+    }
+    out
+}
+
+/// The texts of a sheet, the numbers of its dimensions among them.
+pub fn texts(dxf: &[u8]) -> Vec<String> {
+    let text = String::from_utf8_lossy(dxf);
+    let all = shown(&text).into_iter().filter(|e| e.kind == "TEXT");
+    all.filter_map(|e| Some(e.text(1)?.to_string())).collect()
+}
+
+/// The corners of a box about points.
+fn about(points: &[P2]) -> [P2; 2] {
+    points
+        .iter()
+        .fold([[f64::MAX; 2], [f64::MIN; 2]], |[lo, hi], p| {
+            [
+                [lo[0].min(p[0]), lo[1].min(p[1])],
+                [hi[0].max(p[0]), hi[1].max(p[1])],
+            ]
+        })
+}
+
+/// Whether two boxes that may stand at any angle have more than `least` in common along each of
+/// their sides.
+fn meet(a: &[P2; 4], b: &[P2; 4], least: f64) -> bool {
+    let apart = |of: &[P2; 4], k: usize| {
+        let side = [of[k + 1][0] - of[k][0], of[k + 1][1] - of[k][1]];
+        let long = (side[0] * side[0] + side[1] * side[1]).sqrt();
+        if long < 1e-9 {
+            return false;
+        }
+        let along = |p: &P2| (p[0] * side[0] + p[1] * side[1]) / long;
+        let span = |of: &[P2; 4]| {
+            let on = of.iter().map(along);
+            on.fold([f64::MAX, f64::MIN], |[lo, hi], v| [lo.min(v), hi.max(v)])
+        };
+        let ([a0, a1], [b0, b1]) = (span(a), span(b));
+        a1.min(b1) - a0.max(b0) <= least
+    };
+    ![(a, 0), (a, 1), (b, 0), (b, 1)]
+        .into_iter()
+        .any(|(of, k)| apart(of, k))
+}
+
+/// So far from what is drawn a dimension may end, and so much another length it may say than it
+/// measures, millimetres: a sheet has whole ones.
+const END_MM: f64 = 1.0;
+
+fn along(p: P2, way: P2) -> f64 {
+    p[0] * way[0] + p[1] * way[1]
+}
+
+/// Where two lines cross, each no longer than it is.
+fn crossing([a, b]: [P2; 2], [c, d]: [P2; 2]) -> Option<P2> {
+    let (u, v) = ([b[0] - a[0], b[1] - a[1]], [d[0] - c[0], d[1] - c[1]]);
+    let den = u[0] * v[1] - u[1] * v[0];
+    if den.abs() < 1e-9 {
+        return None;
+    }
+    let w = [c[0] - a[0], c[1] - a[1]];
+    let t = (w[0] * v[1] - w[1] * v[0]) / den;
+    let s = (w[0] * u[1] - w[1] * u[0]) / den;
+    let on = |k: f64| (-1e-3..=1.001).contains(&k);
+    (on(t) && on(s)).then(|| [a[0] + u[0] * t, a[1] + u[1] * t])
+}
+
+/// The dimensions that measure something else than they say, or end at nothing: at no corner, no
+/// middle of a line, no centre, and nowhere an axis crosses a line.
+fn untrue(all: &[Entity]) -> Vec<String> {
+    let drawn = |e: &&Entity| !matches!(e.layer(), "FRAME" | "TITLE" | "TEXT" | "DIM");
+    let mut marks: Vec<P2> = Vec::new();
+    let mut lines: Vec<([P2; 2], bool)> = Vec::new();
+    for e in all.iter().filter(drawn) {
+        let points = e.points();
+        let mid = |a: P2, b: P2| [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0];
+        match e.kind {
+            "LINE" | "LWPOLYLINE" => {
+                marks.extend(&points);
+                let closed = e.kind == "LWPOLYLINE" && e.number(70) as i64 & 1 == 1;
+                let last = points.last().zip(points.first()).filter(|_| closed);
+                let sides = points.windows(2).map(|w| [w[0], w[1]]);
+                for [a, b] in sides.chain(last.map(|(a, b)| [*a, *b])) {
+                    marks.push(mid(a, b));
+                    lines.push(([a, b], e.layer() == "AXIS"));
+                }
+            }
+            "CIRCLE" => {
+                marks.extend(&points);
+                marks.push(mid(points[0], points[1]));
+            }
+            _ => {}
+        }
+    }
+    let axes = || lines.iter().filter(|l| l.1);
+    let mut out = Vec::new();
+    for e in all.iter().filter(|e| e.kind == "DIMENSION") {
+        let [a, b] = [13, 14].map(|c| [e.number(c), e.number(c + 10)]);
+        let (sin, cos) = match e.text(50) {
+            Some(_) => libm::sincos(e.number(50).to_radians()),
+            None => {
+                let d = [b[0] - a[0], b[1] - a[1]];
+                let long = along(d, d).sqrt().max(1e-9);
+                (d[1] / long, d[0] / long)
+            }
+        };
+        let way = [cos, sin];
+        let [from, to] = [a, b].map(|p| along(p, way));
+        let said = e.number(42);
+        if ((to - from).abs() - said).abs() > END_MM {
+            out.push(format!("{said} measures {:.0}", (to - from).abs()));
+        }
+        for end in [from, to] {
+            let near = |p: &P2| (along(*p, way) - end).abs() <= END_MM;
+            let crosses = |x: &([P2; 2], bool)| {
+                let mut all = axes().filter_map(|a| crossing(a.0, x.0));
+                all.any(|p| near(&p))
+            };
+            if !marks.iter().any(near) && !lines.iter().any(crosses) {
+                out.push(format!("{said:.0} ends at nothing"));
+                break;
+            }
+        }
+    }
+    out
+}
+
+/// What keeps a sheet from being read; empty for one that is in order. A file that is no sheet
+/// of ours, without a frame, says so.
+pub fn faults(dxf: &[u8]) -> Vec<String> {
+    let text = String::from_utf8_lossy(dxf);
+    let all = shown(&text);
+    // The edge of the paper, its frame, the title block: from the largest to the smallest.
+    let mut rings: Vec<[P2; 2]> = all
+        .iter()
+        .filter(|e| e.kind == "LWPOLYLINE" && e.layer() == "FRAME")
+        .map(|e| about(&e.points()))
+        .collect();
+    let wide_of = |[lo, hi]: &[P2; 2]| hi[0] - lo[0];
+    rings.sort_by(|a, b| wide_of(b).total_cmp(&wide_of(a)));
+    let [_, frame, title] = rings[..] else {
+        return vec!["there is no frame".to_string()];
+    };
+    let k = wide_of(&title) / sheets().title_mm[0];
+    let least = LEAST_MM * k;
+    let mut out = Vec::new();
+    for e in &all {
+        if matches!(e.layer(), "FRAME" | "TITLE") {
+            continue;
+        }
+        let points = e.points();
+        if points.is_empty() {
+            continue;
+        }
+        let name = match e.kind {
+            "TEXT" => format!("\"{}\"", e.text(1).unwrap_or_default()),
+            kind => format!("{kind} on {}", e.layer()),
+        };
+        let [lo, hi] = about(&points);
+        let beyond = (0..2).any(|c| lo[c] < frame[0][c] - least || hi[c] > frame[1][c] + least);
+        let on = (0..2).all(|c| lo[c] < title[1][c] - least && hi[c] > title[0][c] + least);
+        if beyond {
+            out.push(format!("{name} is beyond the frame"));
+        } else if on {
+            out.push(format!("{name} is on the title block"));
+        }
+    }
+    let texts: Vec<(&Entity, [P2; 4])> = all
+        .iter()
+        .filter(|e| e.kind == "TEXT")
+        .map(|e| (e, e.room()))
+        .collect();
+    for (i, (a, one)) in texts.iter().enumerate() {
+        for (b, other) in &texts[i + 1..] {
+            if meet(one, other, 2.0 * least) {
+                let [a, b] = [a, b].map(|e| e.text(1).unwrap_or_default());
+                out.push(format!("\"{a}\" stands on \"{b}\""));
+            }
+        }
+    }
+    out.extend(untrue(&all));
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::paper::{Paper, Stand, Title};
+
+    fn sheet(draw: impl Fn(&mut Paper)) -> Vec<String> {
+        let mut p = Paper::new(10.0).unwrap();
+        draw(&mut p);
+        let title = Title {
+            house: "a house".into(),
+            name: "a sheet".into(),
+            number: "R-01".into(),
+            of: "1 / 1".into(),
+            scale: "1:10".into(),
+            date: "01.01.2026".into(),
+            units: "mm".into(),
+        };
+        p.frame([0.0; 2], "A3", &title);
+        faults(&p.bytes().unwrap())
+    }
+
+    #[test]
+    fn two_texts_need_two_places() {
+        let at = |a: P2, b: P2, way: P2| {
+            sheet(|p| {
+                p.text("first", a, 2.5, Stand::Left, "TEXT");
+                p.text_along("second", b, 2.5, way, Stand::Left);
+            })
+        };
+        let level = [1.0, 0.0];
+        assert!(at([1000.0, 1000.0], [1000.0, 1040.0], level).is_empty());
+        let one = ["\"first\" stands on \"second\""];
+        assert_eq!(at([1000.0, 1000.0], [1050.0, 1010.0], level), one);
+        // At an angle: beside it their boxes meet, they do not.
+        let slant = [0.8, 0.6];
+        assert_eq!(at([1000.0, 1000.0], [1020.0, 990.0], slant), one);
+        assert!(at([1000.0, 1000.0], [980.0, 1020.0], slant).is_empty());
+        // By its right end, or by its middle.
+        let ends = |a: Stand, b: Stand| {
+            sheet(|p| {
+                p.text("first", [1000.0, 1000.0], 2.5, a, "TEXT");
+                p.text("second", [1010.0, 1000.0], 2.5, b, "TEXT");
+            })
+        };
+        assert!(ends(Stand::Right, Stand::Left).is_empty());
+        assert_eq!(ends(Stand::Middle, Stand::Left), one);
+        assert_eq!(ends(Stand::Right, Stand::Middle), one);
+        // The number of a dimension is a text as well.
+        let row = sheet(|p| {
+            p.line(
+                [1000.0, 1000.0],
+                [2000.0, 1000.0],
+                "TIMBER",
+                crate::paper::Ink::Seen,
+            );
+            p.dim([1000.0, 1000.0], [2000.0, 1000.0], level, [0.0, 900.0]);
+            p.text("text", [1480.0, 910.0], 2.5, Stand::Left, "TEXT");
+        });
+        assert_eq!(row.len(), 1, "{row:?}");
+        assert!(row[0].contains("\"1000\""), "{row:?}");
+    }
+
+    /// A dimension goes from something drawn to something drawn: from a corner, from the middle
+    /// of an end, from where an axis crosses an edge; and it says what it measures.
+    #[test]
+    fn a_dimension_ends_at_something() {
+        let ink = crate::paper::Ink::Seen;
+        let on = |a: P2, b: P2, way: P2| {
+            sheet(|p| {
+                let ring = [[1000.0, 1000.0], [2000.0, 1000.0], [2000.0, 1200.0]];
+                p.path(&ring, true, "TIMBER", ink);
+                p.line([900.0, 1100.0], [2100.0, 1100.0], "AXIS", ink);
+                p.dim(a, b, way, [1500.0, 700.0]);
+            })
+        };
+        let level = [1.0, 0.0];
+        assert!(on([1000.0, 1000.0], [2000.0, 1200.0], level).is_empty());
+        // The middle of its lower side.
+        assert!(on([1500.0, 1000.0], [2000.0, 1000.0], level).is_empty());
+        let off = on([1000.0, 1000.0], [1700.0, 1000.0], level);
+        assert_eq!(off, ["700 ends at nothing"]);
+        // Along the slanted side its two points are not as far from the line of the dimension.
+        let long = 1040000f64.sqrt();
+        let way = [1000.0 / long, 200.0 / long];
+        assert!(on([1000.0, 1000.0], [2000.0, 1200.0], way).is_empty());
+        assert!(on([1000.0, 1000.0], [2000.0, 1000.0], way).is_empty());
+        // Where the axis crosses the slanted side: there is no corner there.
+        let across = [way[1], -way[0]];
+        assert!(on([1500.0, 1100.0], [2000.0, 1000.0], across).is_empty());
+        let text = "0\nSECTION\n2\nENTITIES\n0\nDIMENSION\n42\n35\n13\n0\n23\n0\n14\n100\n24\n0\n";
+        let all = format!("{text}0\nLINE\n8\nTIMBER\n10\n0\n20\n0\n11\n100\n21\n0\n0\nEOF\n");
+        assert_eq!(untrue(&shown(&all)), ["35 measures 100"]);
+    }
+
+    #[test]
+    fn a_sheet_keeps_to_its_frame() {
+        let out = sheet(|p| {
+            p.line(
+                [100.0, 1000.0],
+                [2000.0, 1000.0],
+                "AXIS",
+                crate::paper::Ink::Thin,
+            )
+        });
+        assert_eq!(out, ["LINE on AXIS is beyond the frame"]);
+        let on = sheet(|p| p.text("text", [3500.0, 200.0], 2.5, Stand::Left, "TEXT"));
+        assert_eq!(on, ["\"text\" is on the title block"]);
+        assert_eq!(faults(b"0\nEOF\n"), ["there is no frame"]);
+    }
+}

@@ -374,7 +374,8 @@
         "the glass and frames of made-to-order windows and doors (wind, safety glazing, deflections) are designed by the supplier",
         "the piles: their concrete is checked in the ground; their bars, their lifting and driving are for the maker",
         "the joints of beams and columns: bars are checked to pass each other and to be held by the concrete at their ends; the shear in the concrete of a joint itself is not reckoned",
-        "two mistakes on the site at once in one column or beam"
+        "two mistakes on the site at once in one column or beam",
+        "the thrust of the rafters: the top beams of the house are chosen without it"
       ],
       "struct": [
         "the group effect and the settlement of a pile group",
@@ -382,14 +383,13 @@
         "a ground slab with separate pile caps",
         "the stiffness of the wall infill",
         "soil–structure interaction in an earthquake beyond the springs at the pile heads",
-        "the rafters and battens of the roof",
         "lintels over windows and doors: the frame does not place them yet",
         "a nonlinear analysis of the whole model",
         "progressive collapse",
         "temperature and shrinkage actions",
         "the slab as a diaphragm: forces in its plane under wind and earthquake",
         "wind shape factors for an L-shaped plan: the circumscribed rectangle is taken",
-        "wind uplift and suction on the roof: the roof structure is not designed",
+        "the suction of the wind on the covering itself: what holds its sheets or tiles on the battens is taken from their manufacturer",
         "torsion of members",
         "three-dimensional checks of joints, pile caps and the slab",
         "wind and earthquake: the loads have no such cases yet",
@@ -414,6 +414,9 @@
       ],
       "no-design": [
         "the strength of the columns and the beams: no bars have been chosen for them yet"
+      ],
+      "no-rafters": [
+        "the rafters of the pitched roof: they have not been worked out yet, and the wind that lifts the roof is not checked"
       ]
     }
   },
@@ -589,5 +592,327 @@
     "lap": "two bars are lapped for {has} mm, and {needs} mm is needed",
     "missing": "{has} bars are laid, and {needs} are needed",
     "loose": "there is no bar in a corner of a stirrup"
+  },
+  "rafters": {
+    "parts": {
+      "rafter": "Rafter",
+      "edge": "Gable rafter",
+      "jack": "Jack rafter",
+      "hip": "Hip rafter",
+      "purlin": "Purlin",
+      "ridge": "Ridge beam",
+      "post": "Post",
+      "plate": "Wall plate",
+      "batten": "Battens",
+      "lookout": "Eaves board",
+      "barge": "Bargeboard",
+      "brace": "Brace"
+    },
+    "joints": {
+      "ridge": "Ridge",
+      "ridge_beam": "Ridge on a beam",
+      "ridge_concrete": "Ridge on a concrete beam",
+      "eaves": "Rafter on the wall",
+      "anchor": "Wall plate to the concrete",
+      "middle": "Rafter on a purlin",
+      "middle_post": "Rafter on a purlin at a post",
+      "beam": "Rafter on a beam inside",
+      "break": "Break of the slope",
+      "splice": "Splice",
+      "splice_post": "Splice on a post",
+      "jack": "Jack rafter at the hip",
+      "hip_foot": "Hip rafter on the corner of the walls",
+      "hip_top": "Tops of the hips at the ridge",
+      "hip_top_point": "Tops of the hips",
+      "post_top": "Head of the post",
+      "post_foot": "Foot of the post",
+      "batten": "Battens on the rafters",
+      "gable": "Eaves of the gable",
+      "brace": "End of a brace"
+    },
+    "fixes": {
+      "angles": "{n} ribbed angles {leg}×{leg}×{wide}×{t}, nails {d}×{l} in each: {a} and {b}",
+      "angles_wide": "135° angles {leg}×{leg}×{wide}×{t}, {n} pcs, nails {d}×{l} in each: {a} and {b}",
+      "covers": "two cover boards {t}×{high}, {long} long, {n} bolts M{d} in {rows} rows on each side of the joint",
+      "covers_steel": "two steel cover plates {t}×{high}, {long} long, {n} bolts M{d} in {rows} rows on each side of the joint",
+      "bent": "welded gussets of steel {t}×{high} on both sides, {n} bolts M{d} ({rows} rows) in the hip and {m} bolts M{e} in the ridge",
+      "bent_point": "welded gussets of steel {t}×{high} on both sides, {n} bolts M{d} ({rows} rows) in each hip",
+      "shelf": "a shelf {t}×{long} under the hip",
+      "shelf_ridge": "a shelf {t}×{long} over the ridge",
+      "shelf_over": "a shelf {t}×{long} over the hip",
+      "shelf_under": "a shelf {t}×{long} under the ridge",
+      "nails": "nails {d}×{l}, {n} into every rafter",
+      "screws": "screws {d}×{l}, {n} into every rafter",
+      "cap": "a steel cap {t}×{wide}×{long} with side plates of {side} mm, bolts M{d}, {n} into the post and {n} into the beam over it",
+      "studs": "studs M{d} every {step}, {deep} in the concrete, washers {washer}×{washer}",
+      "shoe": "a steel shoe {t}×{wide}×{long} on {n} studs M{d}, {m} bolts M{e}",
+      "shoe_welded": "a steel shoe {t}×{wide}×{long} on {n} studs M{d}, the member is welded to it",
+      "embedded": "a cast-in plate {t}×{wide}×{long} with {n} bars Ø{d} A400, {bar} long, along both beams; the shoe is welded to it",
+      "weld": "a weld, leg {leg}, no shorter than {long}",
+      "weld_butt": "butt weld with full penetration and steel plates {t}×{high}, {long} long, on both sides, leg {leg}",
+      "weld_plates": "butted, welded all round, steel plates {t}×{high}, {long} long, on both sides, leg {leg}"
+    },
+    "buys": {
+      "studs": "Studs M{d}×{l} with three nuts and washers",
+      "embedded": "Cast-in plates {t}×{wide}×{long} with {n} bars Ø{d} A400, {bar} long",
+      "angles": "Ribbed angles {leg}×{leg}×{wide}×{t}",
+      "open": "135° angles {leg}×{leg}×{wide}×{t}",
+      "boards": "Cover boards {t}×{high}×{long}",
+      "bolts": "Bolts M{d}×{l} with a nut and two washers",
+      "nails": "Nails {d}×{l}",
+      "sharp": "Ring shank nails {d}×{l} for the angles",
+      "screws": "Screws {d}×{l}",
+      "butt": "Butt weld with full penetration",
+      "weld": "Weld, leg {leg}"
+    },
+    "pieces": {
+      "base": "Base plate",
+      "side": "Side plate",
+      "seat": "Seat",
+      "gusset": "Gusset",
+      "rib": "Rib",
+      "cap": "Cap plate",
+      "cleat": "Angle",
+      "cover": "Cover plate",
+      "bent": "Gusset",
+      "shelf": "Shelf"
+    },
+    "made": {
+      "one": "{b}×{h}",
+      "many": "{n} boards {b}×{h}",
+      "glued": "glued beam {b}×{h}",
+      "steel": "{name}",
+      "steel_two": "two {name}, toe to toe",
+      "steel_pair": "two tubes {name} side by side",
+      "askew": "turned by 45° to the beam",
+      "notch": "notch {long}×{deep}",
+      "cut": "{b}×{h}, cut from {from}",
+      "strap": "perforated strap {b}×{h}",
+      "flat": "flat bar {b}×{h}"
+    },
+    "why": {
+      "bend": "bending",
+      "shear": "shear at a support",
+      "sag": "sag",
+      "crush": "crushing at a support",
+      "slender": "slenderness",
+      "least": "the least size"
+    },
+    "material": {
+      "timber": "timber",
+      "steel": "steel"
+    },
+    "heads": {
+      "title": "Frame of the roof: {material}, rafters every {step} mm",
+      "whole": "General view of the frame",
+      "general": "General notes",
+      "plates": "Plan of the plates, the posts and what is cast in",
+      "plan": "Plan of the rafters",
+      "section": "Section",
+      "joints": "Joints",
+      "joint": "Joint",
+      "parts": "Pieces: how to cut them",
+      "schedule": "Schedule of the members",
+      "materials": "Materials by section, without what is cut off",
+      "fastenings": "Fastenings of the whole roof",
+      "sets": "To set before the concrete is poured",
+      "sheets": "Sheets",
+      "notes": "Notes",
+      "units": "Sizes in mm, levels in m",
+      "cover": "cover",
+      "point": "a point, two cuts",
+      "saw": "saw at 45°",
+      "view_side": "Side view",
+      "view_top": "Top view",
+      "view_hip": "Side view of the hip",
+      "view_ridge": "Side view of the ridge",
+      "steel": "Steel of the joints"
+    },
+    "columns": {
+      "sheet": "Sheet",
+      "title": "What is on it",
+      "mark": "Mark",
+      "name": "Member",
+      "section": "Section, mm",
+      "length": "Length, mm",
+      "count": "Pcs",
+      "volume": "Volume, m³",
+      "total": "Together, m",
+      "kg": "Weight, kg",
+      "splice": "Splice from the lower end, mm",
+      "used": "Strength used, %",
+      "slope": "Slope, °",
+      "low": "Lower cut, °",
+      "up": "Upper cut, °",
+      "seats": "Notches: from the lower end / seat / depth, mm",
+      "tail": "Tail cut from below: length / depth left, mm",
+      "cheek": "Cheek cut, saw at 45°: longer on the left / right, pcs",
+      "joint": "Joint",
+      "held": "What holds it",
+      "forces": "Forces, kN",
+      "thing": "What is needed",
+      "piece": "Piece",
+      "size": "Sizes, mm",
+      "each": "Per joint, pcs",
+      "all": "In all, pcs",
+      "sum": "In all"
+    },
+    "forces": {
+      "press": "pressed {v}",
+      "pull": "pulled {v}",
+      "shear": "sheared {v}",
+      "moment": "bent {v} kNm"
+    },
+    "notes": {
+      "loads": "The roof is reckoned for a covering with its ceiling of {heavy} kPa of the slope, a wind of {wind} kPa at the ridge and a man with his tools (1 kN) anywhere on it.",
+      "snow": "Snow on the roof is {snow} kPa, in every way the code has it lie; snow guards are counted in.",
+      "timber": "Timber: pine or spruce of the second grade, no wetter than 20 %. Treat it against fire and rot before it is put up, and the cuts and notches once more.",
+      "damp": "Between timber and concrete lie two layers of waterproofing sheet.",
+      "apart": "Nail the boards of one member together with nails {d}×{l} in two staggered rows, every {apart} mm in a row.",
+      "notch": "Notches are no deeper than shown: a quarter of the height of the rafter.",
+      "bolts": "Drill the holes to the diameter of the bolts. Under the head and the nut go washers no narrower than three diameters. Tighten the nuts again after half a year.",
+      "angles": "Angles are galvanized, with a rib. Ring shank nails go into every hole marked on the joint.",
+      "plates": "A wall plate longer than a board is made of pieces: halved over 300 mm, with a stud on each side of the joint.",
+      "stack": "A wall plate built up of timbers one on another: plane the top one to the height, fasten them to each other; the studs go through all of them.",
+      "steel": "Steel of 245 MPa yield, electrodes for it. Clean the welds, prime the steel and paint it twice.",
+      "box": "Weld two channels toe to toe into a box: seams 50 mm long every 300 mm above and below, leg 3.",
+      "backs": "Channels of rafters and jack rafters stand with their backs to the right as one looks up the slope; those of the outermost rafters with their backs to the house.",
+      "straps": "Braces: {strap}, crosswise over the tops of the rafters, under the battens, from the wall to the ridge. Pull them tight. Lay the ends down the side of the rafter and nail them: {ends} nails {nail} at each end, {each} more into every rafter under the strap. At the bottom nail it to the plate too.",
+      "flats": "Braces: {strap}, crosswise over the tops of the rafters, under the battens, from the wall to the ridge. Weld them to every rafter on both sides; at the ends a weld of {long}, leg {ends}.",
+      "sets": "Set the studs and the cast-in plates by the plan {sheet} before the concrete is poured and fix them to the formwork: afterwards they cannot be moved.",
+      "missing": "Earthquakes and the pull of the rafters on the beams under them are not reckoned for the roof yet. Build by these sheets once they are.",
+      "open": "The angles at the hips are open to 135° and have no rib. Where nobody sells them, bend open plain ones without a rib, as thick as those."
+    },
+    "told": {
+      "concrete": [
+        "Concrete beam",
+        ""
+      ],
+      "concrete_at": [
+        "Concrete beam",
+        "its top at {level}"
+      ],
+      "angle": [
+        "Ribbed angle {leg}×{leg}×{wide}×{t}, {n} pcs",
+        "nails {d}×{l} in each: {one} {a}, {two} {b}"
+      ],
+      "angle_wide": [
+        "135° angle {leg}×{leg}×{wide}×{t}, {n} pcs",
+        "nails {d}×{l} in each: {one} {a}, {two} {b}"
+      ],
+      "boards": [
+        "Cover boards {t}×{high}, {n} pcs",
+        "{long} long"
+      ],
+      "covers": [
+        "Cover plates, steel {t}×{high}, {n} pcs",
+        "{long} long"
+      ],
+      "covers_butt": [
+        "Cover plates, steel {t}×{high}, {n} pcs",
+        "{long} long\nunder them the ends are butt welded\nwith full penetration"
+      ],
+      "base": [
+        "Base plate {t}×{wide}×{long}",
+        ""
+      ],
+      "side": [
+        "Side plate {t}×{wide}×{long}, {n} pcs",
+        "welded all round, leg 4"
+      ],
+      "seat": [
+        "Seat {t}×{wide}×{long}",
+        ""
+      ],
+      "cap": [
+        "Cap plate {t}×{wide}×{long}",
+        ""
+      ],
+      "bent": [
+        "Gusset {t}×{wide}×{long}, {n} pcs",
+        "welded to each other, leg 4"
+      ],
+      "shelf": [
+        "Shelf {t}×{wide}×{long}, {n} pcs",
+        "welded to the gussets, leg 4"
+      ],
+      "tiles": [
+        "Roof tiles",
+        ""
+      ],
+      "sheets": [
+        "Metal roofing sheets",
+        ""
+      ],
+      "batten": [
+        "Battens {made}",
+        "every {step}"
+      ],
+      "rafters": [
+        "Rafters {made}",
+        "every {step}"
+      ],
+      "lookout": [
+        "{name}: {made} every {step}",
+        "{held}"
+      ],
+      "barge": [
+        "{name}: {made}",
+        "along all the ends"
+      ],
+      "gusset": [
+        "Gusset {t}×{wide}×{long}",
+        ""
+      ],
+      "rib": [
+        "Rib {t}×{wide}×{long}",
+        ""
+      ],
+      "cleat": [
+        "Angle {leg}×{leg}×{t}",
+        "welded to the purlin"
+      ],
+      "cast": [
+        "Cast-in plate {t}×{wide}×{long}",
+        ""
+      ],
+      "bolt": [
+        "Bolt M{d}×{l}, {n} pcs",
+        "washers under the head and the nut"
+      ],
+      "stud": [
+        "Stud M{d}, {n} pcs",
+        "{deep} in the concrete, a nut and a washer below"
+      ],
+      "stud_row": [
+        "Stud M{d} every {step}",
+        "{deep} in the concrete, a nut and a washer below"
+      ],
+      "bar": [
+        "Bar Ø{d} A400, {n} pcs",
+        "bent, {l}, welded to the plate"
+      ],
+      "weld": [
+        "Weld, leg {leg}",
+        "along the whole contact"
+      ]
+    },
+    "steel_parts": {
+      "ridge": "Ridge beam",
+      "lookout": "Eaves tube",
+      "barge": "Edge tube"
+    }
+  },
+  "rafters_check": {
+    "weight": "the concrete gets {got} kN of the roof, by its area and its members it weighs {want} kN",
+    "snow": "with snow or men on it the concrete gets {got} kN of the roof, by its plan it has to be {want} kN at the least",
+    "strength": "member {mark} needs {used} of its strength",
+    "clash": "{of} are at one place",
+    "joint_clash": "two parts of the joint \"{joint}\" are at one place",
+    "bolt_near": "a bolt of the joint \"{joint}\" is {got} mm from an edge, an end or the next bolt and has to be {want}",
+    "loose": "a fastener of the joint \"{joint}\" holds nothing",
+    "on_stud": "{of} stands on a stud",
+    "beyond": "a steel plate of the joint \"{joint}\" goes beyond what it is welded to or lies on",
+    "build_hint": "Call roof.run again; if the finding stays, the program is wrong here: do not build by this joint."
   }
 }

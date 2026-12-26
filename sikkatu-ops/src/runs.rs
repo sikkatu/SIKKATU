@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! The runs of a project: what `plan.generate`, `plan.from_sketch`, `solve.run` and
-//! `design.run` leave beside the model in `runs/<run>/`, and the operations that read them
+//! The runs of a project: what `plan.generate`, `plan.from_sketch`, `solve.run`, `design.run`
+//! and `roof.run` leave beside the model in `runs/<run>/`, and the operations that read them
 //! (PR 4.4).
 //!
 //! The name of a run is its kind and a hash of what it gave (`plan-...`, `solve-...`), so the
@@ -15,8 +15,10 @@
 //!   a `design` (PR 5.2) its steel and its summary, or the bars of the columns, the beams, the
 //!   slabs and the stairs of `ids`; its `rebar` (PR 5.3), what to buy and the positions, or the
 //!   bars of the parts `ids` one set after another; its `cuts`, how the bars of the shops are
-//!   cut into the positions. `ids` leaves the named elements. Without `run` it is the analysis,
-//!   or the design, of the house as it stands, or the newest there is.
+//!   cut into the positions; of a `roof` (PR 5.7) its summary with what it was reckoned for and
+//!   its joints, or the members with the marks of `ids`. `ids` leaves the named elements.
+//!   Without `run` it is the analysis, the design or the frame of the roof of the house as it
+//!   stands, or the newest there is.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -28,6 +30,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sikkatu_model::design::DESIGN_PREFIX;
 use sikkatu_model::lang::{object, ByLang, TextFile};
+use sikkatu_model::rafters::ROOF_PREFIX;
 use sikkatu_model::rebar::{BarSet, Cut, Position, Rebar};
 use sikkatu_model::results::{scheme_hash, Results, Second, RESULTS, RUN_PREFIX};
 use sikkatu_model::Project;
@@ -153,6 +156,8 @@ fn runs_list(model: &Project, _: &Value, ctx: &OpCtx) -> Result<Value, CallError
             ("solve", a.fresh)
         } else if let Some(d) = crate::design::design_in(ctx.root, &run, model) {
             ("design", d.fresh)
+        } else if let Some(f) = crate::rafters::roof_in(ctx.root, &run, model) {
+            ("roof", f.fresh)
         } else if let Some(file) = candidates(ctx.root, &run) {
             ("plan", now.fits(&file))
         } else {
@@ -177,6 +182,7 @@ pub enum RunPart {
     Design,
     Rebar,
     Cuts,
+    Roof,
     Candidates,
 }
 
@@ -189,7 +195,8 @@ pub struct RunsGetArgs {
     pub run: Option<String>,
     #[serde(default)]
     pub part: RunPart,
-    /// The elements asked for (`pil-3`, `bem-12`), or the variants (`c1`); all when absent.
+    /// The elements asked for (`pil-3`, `bem-12`), the marks of a roof (`RA1`) or the variants
+    /// (`c1`); all when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ids: Option<Vec<String>>,
 }
@@ -335,6 +342,29 @@ fn cuts(d: &Designed, r: &Rebar) -> Value {
     json!({"run": d.run, "fresh": d.fresh, "cuts": all})
 }
 
+/// The frame of a roof: the members with the marks asked for, or its summary, what it was
+/// reckoned for and its joints.
+fn rafters_of(f: &crate::rafters::Framed, ids: &Option<Vec<String>>) -> serde_json::Result<Value> {
+    let mut out = json!({"run": f.run, "fresh": f.fresh});
+    let Some(ids) = ids else {
+        let r = &f.frame;
+        out["material"] = serde_json::to_value(r.material)?;
+        if let Some(weak) = r.instead {
+            out["instead"] = serde_json::to_value(weak)?;
+        }
+        out["spacing_mm"] = json!(r.spacing_mm);
+        out["given"] = serde_json::to_value(r.given)?;
+        out["loads"] = serde_json::to_value(r.loads)?;
+        out["summary"] = serde_json::to_value(&r.summary)?;
+        out["joints"] = serde_json::to_value(&r.joints)?;
+        return Ok(out);
+    };
+    let parts = f.frame.parts.iter();
+    let asked = parts.filter(|p| ids.contains(&p.mark));
+    out["parts"] = serde_json::to_value(asked.collect::<Vec<_>>())?;
+    Ok(out)
+}
+
 /// `runs.get`.
 fn runs_get(model: &Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
     let a: RunsGetArgs = typed(args)?;
@@ -370,6 +400,15 @@ fn runs_get(model: &Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallErr
             "fresh": PlanMadeFrom::of(model)?.fits(&file),
             "candidates": rows(all.collect::<Vec<Value>>().into(), &a.ids),
         }));
+    }
+    let of_roof = |r: &String| r.starts_with(ROOF_PREFIX);
+    if a.part == RunPart::Roof || a.run.as_ref().is_some_and(of_roof) {
+        let found = match &a.run {
+            Some(run) => crate::rafters::roof_in(ctx.root, run, model),
+            None => crate::rafters::roof_of(ctx.root, model),
+        };
+        let found = found.ok_or_else(|| op_failed(op, "runs-no-roof", &[]))?;
+        return rafters_of(&found, &a.ids).map_err(internal);
     }
     let of_design = |r: &String| r.starts_with(DESIGN_PREFIX);
     let bars = matches!(a.part, RunPart::Rebar | RunPart::Cuts);
@@ -413,6 +452,7 @@ fn runs_get(model: &Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallErr
         | RunPart::Design
         | RunPart::Rebar
         | RunPart::Cuts
+        | RunPart::Roof
         | RunPart::Candidates => (
             "summary",
             serde_json::to_value(&r.summary).map_err(internal)?,

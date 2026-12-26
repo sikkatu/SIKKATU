@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! The suite on the samples: every spoiled sample of `tests/fixtures/bad/` (a JSON Patch
-//! to `house-a`, to its analysis or to its bars, or a directory with a spoiled release in
-//! `out/`) gives
-//! exactly its own code, every code a check of the suite can give has its sample, the clean
-//! samples give no error, and the answer is the same bytes run after run and machine
-//! after machine (`tests/verify/*.json`, without `timing_ms`).
+//! to `house-a`, to its analysis, to its bars or to its rafters, or a directory with a spoiled
+//! release in `out/`) gives exactly its own code, every code a check of the suite can give has
+//! its sample, the clean samples give no error, and the answer is the same bytes run after run
+//! and machine after machine (`tests/verify/*.json`, without `timing_ms`).
 //!
 //! The test never writes into `tests/`: `cargo xtask verify-golden --update` writes the
 //! answers of the samples anew.
@@ -16,12 +15,13 @@ use std::path::PathBuf;
 use serde_json::Value;
 use sikkatu_model::design::Design;
 use sikkatu_model::patch::apply_patch;
+use sikkatu_model::rafters::{RafterKind, RoofFrame};
 use sikkatu_model::rebar::Rebar;
 use sikkatu_model::results::{Results, Second};
-use sikkatu_model::{from_json_str, Code};
+use sikkatu_model::{from_json_str, Code, RafterWish};
 use sikkatu_verify::{
     verify_in, verify_text, Beside, CadRecorded, Scope, Suite, VerifyReport, BARS, DESIGN,
-    NO_FRAME, RESULTS,
+    NO_FRAME, RAFTERS, RESULTS,
 };
 
 /// Codes given by operations, not by checks; they have tests of their operations.
@@ -100,7 +100,7 @@ fn bad_fixtures() {
         let Some(stem) = name.strip_suffix(".patch.json") else {
             continue;
         };
-        let of_runs = [".results", ".design", ".rebar"];
+        let of_runs = [".results", ".design", ".rebar", ".rafters"];
         if of_runs.iter().any(|kind| stem.ends_with(kind)) {
             continue;
         }
@@ -311,6 +311,51 @@ fn bad_rebar_fixtures() {
     assert_eq!(seen, check.codes().into_iter().collect());
 }
 
+/// Spoiled rafters: `<code>.rafters.patch.json` is a JSON Patch to the frame of the roof of
+/// `house-a` (`tests/rafters/house-a.timber.json`). The check `rafters` finds nothing in it as
+/// it is and exactly the code in the spoiled ones.
+#[test]
+fn bad_rafters_fixtures() {
+    let mut model = from_json_str(&read("fixtures/house-a/project.json")).unwrap();
+    // What the user has said is part of what the frame was made for.
+    model.design_settings.rafters = Some(RafterWish {
+        material: Some(RafterKind::Timber),
+        ..RafterWish::default()
+    });
+    let judged = |frame: &Value| -> VerifyReport {
+        let frame: RoofFrame = serde_json::from_value(frame.clone()).unwrap();
+        let beside = Beside {
+            rafters: Some(&frame),
+            ..Beside::default()
+        };
+        verify_in(&model, Some(Scope::Design), beside).unwrap()
+    };
+    let good: Value = serde_json::from_str(&read("rafters/house-a.timber.json")).unwrap();
+    let r = judged(&good);
+    assert_eq!(r.issues, []);
+    assert_eq!(r.checks_run, ["schema", RAFTERS]);
+    let mut seen = BTreeSet::new();
+    for e in fs::read_dir(tests_dir().join("fixtures/bad")).unwrap() {
+        let name = e.unwrap().file_name().to_string_lossy().to_string();
+        let Some(stem) = name.strip_suffix(".rafters.patch.json") else {
+            continue;
+        };
+        let code = Code::parse(stem).unwrap_or_else(|| panic!("{name}: no code"));
+        let patch: Value = serde_json::from_str(&read(&format!("fixtures/bad/{name}"))).unwrap();
+        let mut spoiled = good.clone();
+        apply_patch(&mut spoiled, &patch).unwrap_or_else(|e| panic!("{name}: {e}"));
+        let found = judged(&spoiled).issues;
+        let codes: BTreeSet<Code> = found.iter().map(|i| i.code).collect();
+        assert_eq!(codes, BTreeSet::from([code]), "{name}");
+        let words = format!("{} {}", found[0].message, found[0].hint);
+        assert!(!words.contains(['{', '}']), "{words}");
+        seen.insert(code);
+    }
+    let checks = Suite::standard().checks();
+    let check = checks.iter().find(|c| c.id() == RAFTERS).unwrap();
+    assert_eq!(seen, check.codes().into_iter().collect());
+}
+
 /// A spoiled release: `tests/fixtures/bad/<code>/out/` holds the release of `house-a`
 /// with one fault; the suite on `house-a` with that release gives exactly the code. The
 /// core of SikkatuCAD answers with its record of `house-a`, so every check runs.
@@ -339,13 +384,11 @@ fn bad_release_fixtures() {
         let r = verify_in(&model, None, beside).unwrap();
         let codes: BTreeSet<&str> = r.issues.iter().map(|i| i.code.as_str()).collect();
         assert_eq!(codes, BTreeSet::from([code.as_str()]), "{name}");
-        // The sample has no loads, no analysis and no bars: their checks alone do not run.
+        // The sample has no loads, no analysis, no bars and no rafters: their checks alone do
+        // not run.
         let skipped: Vec<&str> = r.checks_skipped.iter().map(|k| k.check.as_str()).collect();
-        assert_eq!(
-            skipped,
-            ["stale-loads", "results", "design", "bars"],
-            "{name}"
-        );
+        let runs = ["stale-loads", "results", "design", "bars", "rafters"];
+        assert_eq!(skipped, runs, "{name}");
         seen += 1;
     }
     assert!(seen >= 1, "{seen} spoiled releases");
@@ -394,6 +437,7 @@ fn samples_verify_without_error_and_the_same_every_time() {
             ("results", "no-results"),
             ("design", "no-design"),
             ("bars", "no-design"),
+            ("rafters", "no-rafters"),
             ("export", "no-release"),
             ("mesh", "no-release"),
         ];

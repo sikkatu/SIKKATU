@@ -7,6 +7,7 @@
 //!   counted by the lever, floor by floor, without any analysis (`sikkatu_struct::way_down`);
 //! * what its columns and beams are reinforced with, how much of the strength is used and
 //!   what the worst mistake on the site leaves (PR 5.2);
+//! * what the rafters of its roof weigh and how much of their strength is used (PR 5.7);
 //! * the same project taken the same way once more has the same files, byte for byte;
 //! * with every rectangle of its slabs cut into four the numbers stay where they are.
 //!
@@ -19,9 +20,10 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use sikkatu_model::design::{CapKind, Design, NetKind, DESIGN, DESIGN_PREFIX};
+use sikkatu_model::rafters::{RoofFrame, ROOF, ROOF_PREFIX};
 use sikkatu_model::rebar::{Rebar, REBAR};
 use sikkatu_model::results::{Balance, Forces, Results, SagSaid, SlabForces, RUN_PREFIX};
-use sikkatu_model::{from_json_str, sha256_hex, Project, Real};
+use sikkatu_model::{from_json_str, sha256_hex, Project, Real, Timestamp};
 use sikkatu_norms::weights::G;
 use sikkatu_solve::{analyse_cut, Analysis};
 use sikkatu_struct::way_down;
@@ -59,6 +61,21 @@ pub struct Bars {
     pub left_pct: f64,
 }
 
+/// The frame of its roof (PR 5.7).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Rafters {
+    pub run: String,
+    pub material: String,
+    pub spacing_mm: i64,
+    pub kg: f64,
+    pub pieces: u32,
+    /// How much of its strength the member or the joint most used needs.
+    pub used: f64,
+    /// How many sheets show it, and the hash of them all as they are on one and the same day.
+    pub sheets: usize,
+    pub drawn: String,
+}
+
 /// What was found of a house.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Look {
@@ -84,6 +101,8 @@ pub struct Look {
     pub columns: Beside,
     pub groups: Beside,
     pub bars: Bars,
+    /// None under a flat roof.
+    pub rafters: Option<Rafters>,
     /// The files that are not the same when the house goes the same way once more.
     pub unlike: Vec<String>,
     pub finer: Finer,
@@ -160,12 +179,15 @@ fn run_of(p: &Path, kind: &str) -> Result<String, String> {
     found.ok_or(format!("no run {kind}"))
 }
 
-/// The files of the analysis, of the bars and of the release under `p`, by their paths.
+/// The files of the analysis, of the bars, of the rafters and of the release under `p`, by
+/// their paths.
 fn made(p: &Path) -> Result<BTreeMap<String, Vec<u8>>, String> {
     let mut out = BTreeMap::new();
     let runs = [RUN_PREFIX, DESIGN_PREFIX].map(|kind| run_of(p, kind));
     let [solve, design] = runs.map(|r| r.map(|r| format!("runs/{r}")));
-    for dir in [solve?, design?, "out".to_string()] {
+    let roof = run_of(p, ROOF_PREFIX).ok().map(|r| format!("runs/{r}"));
+    let dirs = [solve?, design?, "out".to_string()];
+    for dir in dirs.into_iter().chain(roof) {
         for file in crate::walk_files(&p.join(&dir)) {
             let path = format!("{dir}/{}", file.display());
             let bytes = fs::read(p.join(&path)).map_err(|e| format!("{path}: {e}"))?;
@@ -173,6 +195,19 @@ fn made(p: &Path) -> Result<BTreeMap<String, Vec<u8>>, String> {
         }
     }
     Ok(out)
+}
+
+/// How many sheets show the frame of a roof, and the hash of them all, whatever day it is.
+fn drawn(p: &Project, f: &RoofFrame) -> Result<(usize, String), String> {
+    let mut p = p.clone();
+    p.meta.updated_at = Timestamp::parse("2026-01-01T00:00:00Z").map_err(|e| e.to_string())?;
+    let all = sikkatu_docs::rafters::papers(&p, f)?;
+    let bytes: Vec<u8> = all
+        .iter()
+        .flat_map(|(name, dxf)| name.bytes().chain(dxf.iter().copied()))
+        .collect();
+    let hash = sha256_hex(&bytes).as_str()[..12].to_string();
+    Ok((all.len(), hash))
 }
 
 /// Looks at the project at `p` and at the same one that went the same way `again`.
@@ -186,6 +221,23 @@ pub fn look(p: &Path, again: &Path) -> Result<Look, String> {
     let of_bars = run_of(p, DESIGN_PREFIX)?;
     let bars: Design = read(p.join("runs").join(&of_bars).join(DESIGN))?;
     let every: Rebar = read(p.join("runs").join(&of_bars).join(REBAR))?;
+    let rafters = match run_of(p, ROOF_PREFIX) {
+        Ok(run) => {
+            let f: RoofFrame = read(p.join("runs").join(&run).join(ROOF))?;
+            let (sheets, drawn) = drawn(&model, &f)?;
+            Some(Rafters {
+                sheets,
+                drawn,
+                run,
+                material: format!("{:?}", f.material).to_lowercase(),
+                spacing_mm: f.spacing_mm,
+                kg: f.summary.kg,
+                pieces: f.summary.pieces,
+                used: f.summary.used,
+            })
+        }
+        Err(_) => None,
+    };
     let (first, second) = (made(p)?, made(again)?);
     let mut unlike: Vec<String> = first
         .iter()
@@ -258,6 +310,7 @@ pub fn look(p: &Path, again: &Path) -> Result<Look, String> {
             laps: every.summary.laps,
             left_pct: every.summary.waste_pct.0,
         },
+        rafters,
         unlike,
         finer: finer(&results, &forces, &cut),
         run,

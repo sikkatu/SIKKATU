@@ -154,3 +154,4 @@ geo-pdf-more-hand	tests/geology/pdf/{us,uk,au,de,mx,nl,ru2}.hand.json	ref	PR	6.9
 geo-pdf-more-replay	tests/geology/pdf/{us,uk,au,de,mx,nl,ru2}.replay.json	recorded	PR	6.9
 geo-pdf-more-golden	tests/geology/pdf/{us,uk,au,de,mx,nl,ru2}.draft.json	golden	PR	6.9
 geo-names	tests/geology/names.json	ref	PR	6.9
+rafters-golden	tests/rafters/house-a.{steel,timber}.json	golden	PR	5.7

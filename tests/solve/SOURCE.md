@@ -26,7 +26,11 @@ Source: the houses `tests/fixtures/house-a` and `tests/fixtures/house-b` with th
   it in the slabs and in the pile caps, the hours to tie it, the diameters, the nets of the slabs,
   the baskets of the caps, how far from its place any pile may stand, the kinds of columns, how
   much of the strength the part most used uses, and how many times all the loads the weakest part
-  still carries after the worst mistake on the site. The same on every machine; `--update` writes it.
+  still carries after the worst mistake on the site; then the frame of its roof (PR 5.7), of steel
+  or, under snow, of timber: the run, what the frame weighs, how much of its strength the
+  member or the joint most used needs, how many sheets show it and the first of the SHA-256 of
+  them all, dated one and the same day; a dash under a flat roof. The same on every machine;
+  `--update` writes it.
 - `house-a.suanpan.txt`: what suanPan answers about `house-a` (PR 4.5), the name of each of its
   files and its row; the tests read it where suanPan is not at hand
   (`tests/stub/suanpan-answers`). It is from the build of `third_party/suanpan.rev` on x86_64 in

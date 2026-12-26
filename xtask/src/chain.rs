@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! `cargo xtask chain [NAME...] [--project DIR] [--until STEP] [--report DIR] [--update]`
 //! (PR 4.6): houses taken the whole way, from the words of the client to what their piles
-//! carry and to the bars of all their parts (PR 5.2), with the checks an analysis is held to
-//! before it is believed ([`crate::look`]) and with the time and the memory of every step.
+//! carry, to the bars of all their parts (PR 5.2) and to the rafters of their roofs (PR 5.7),
+//! with the checks an analysis is held to before it is believed ([`crate::look`]) and with the
+//! time and the memory of every step.
 //!
 //! The houses are those of `second-check` ([`HOUSES`]), three more under a gable, a hip roof and
 //! a hip with two slopes, and the same three under snow ([`MORE`], PR 5.7). The way begins with
@@ -13,9 +14,11 @@
 //!
 //! A house passes when every step works, the checks of the model find no error, the piles give
 //! back what lies on the house (within 0.1 %, and in the same place), the same way once more
-//! gives the same files byte for byte, and with every rectangle of its slabs cut into four the
-//! numbers stay within [`Finer::LIMITS`]. What the columns bring down is shown beside the same
-//! loads counted by hand: the check `results` judges that in every house.
+//! gives the same files byte for byte, every drawing of its release can be read
+//! ([`sikkatu_docs::legible`]) and its lists have all that its joints name, and with every
+//! rectangle of its slabs cut into four the numbers stay within [`Finer::LIMITS`]. What the
+//! columns bring down is shown beside the same loads counted by hand: the check `results`
+//! judges that in every house.
 //!
 //! The few numbers of each house stand in `tests/solve/houses.tsv`, the same on every machine;
 //! `--update` writes them, never in CI. A change of any step shows there house by house.
@@ -26,14 +29,16 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use serde_json::{json, Value};
+use sikkatu_ops::Reply;
 
 use crate::brief::TempDir;
 use crate::look::{Bars, Beside, Finer, Look};
-use crate::second::HOUSES;
+use crate::second::{HOUSES, UNDER_SNOW};
 
 /// The operations of the way in their order.
-pub const STEPS: [&str; 6] = [
+pub const STEPS: [&str; 7] = [
     "struct.derive",
+    "roof.run",
     "loads.build",
     "solve.run",
     "design.run",
@@ -48,7 +53,7 @@ pub const MORE: [&str; 6] = ["b09", "b11", "b12", "b09-snow", "b11-snow", "b12-s
 const PLAN: &str = "plan";
 /// The numbers of the houses.
 pub const KEPT: &str = "tests/solve/houses.tsv";
-const HEAD: [&str; 28] = [
+const HEAD: [&str; 32] = [
     "house",
     "run",
     "drawn",
@@ -77,6 +82,10 @@ const HEAD: [&str; 28] = [
     "positions",
     "laps",
     "left_pct",
+    "rafters",
+    "rafters_kg",
+    "rafters_used",
+    "rafters_sheets",
 ];
 
 /// The time and the memory a step took.
@@ -188,6 +197,9 @@ fn go(exe: &Path, dir: &Path, house: &House, until: &str) -> Result<Gone, String
                 gone.wrong.push(format!("{step}: {}", words(&reply)));
                 return Ok(gone);
             }
+            if n == 0 && *step == "export.all" {
+                gone.wrong.extend(unread(project)?);
+            }
         }
     }
     if steps.len() == STEPS.len() {
@@ -203,6 +215,31 @@ fn go(exe: &Path, dir: &Path, house: &House, until: &str) -> Result<Gone, String
         }
     }
     Ok(gone)
+}
+
+/// What keeps the drawings of a release from being read, and what those of its joints name that
+/// is on no list; a house may have none yet.
+fn unread(project: &Path) -> Result<Vec<String>, String> {
+    let dir = project.join("out/drawings");
+    let Ok(all) = fs::read_dir(&dir) else {
+        return Ok(Vec::new());
+    };
+    let mut files: Vec<PathBuf> = all.filter_map(|e| e.ok()).map(|e| e.path()).collect();
+    files.sort();
+    let mut out = Vec::new();
+    let mut sheets = Vec::new();
+    for file in files {
+        let bytes = fs::read(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+        let name = file
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or_default();
+        let faults = sikkatu_docs::legible::faults(&bytes).into_iter();
+        out.extend(faults.map(|f| format!("{name}: {f}")));
+        sheets.push((name.to_string(), bytes));
+    }
+    out.extend(sikkatu_docs::rafters::unlisted(&sheets));
+    Ok(out)
 }
 
 /// What does not hold in a house.
@@ -262,21 +299,42 @@ fn part(args: &[String]) -> Option<Result<i32, String>> {
 }
 
 fn step(op: &str, project: &Path) -> Result<i32, String> {
+    let model = || -> Result<Value, String> {
+        let text = fs::read_to_string(project.join("project.json"));
+        serde_json::from_str(&text.map_err(|e| e.to_string())?).map_err(|e| e.to_string())
+    };
     let args = match op {
         "struct.derive" => {
             // A sample may have its frame already.
-            let text = fs::read_to_string(project.join("project.json"));
-            let model: Value = serde_json::from_str(&text.map_err(|e| e.to_string())?)
-                .map_err(|e| e.to_string())?;
+            let model = model()?;
             let framed = model["struct"]["columns"].as_array();
             if framed.is_some_and(|c| !c.is_empty()) {
                 return Ok(SKIPPED);
             }
             json!({"country": "th"})
         }
+        "roof.run" => {
+            // Rafters are worked out for one pitched roof; where it snows they are of timber if
+            // that holds it.
+            let model = model()?;
+            let roofs = model["arch"]["roofs"].as_array().into_iter().flatten();
+            if roofs.filter(|r| r["kind"] != "flat").count() != 1 {
+                return Ok(SKIPPED);
+            }
+            let name = project.file_name().and_then(|n| n.to_str());
+            match name.is_some_and(|n| n.ends_with(UNDER_SNOW)) {
+                true => json!({"material": "timber"}),
+                false => json!({}),
+            }
+        }
         _ => json!({}),
     };
-    let r = crate::second::call(op, args, project, None);
+    let timber = args["material"] == "timber";
+    let mut r = crate::second::call(op, args, project, None);
+    let weak = |r: &Reply| r.to_json().contains("\"roof-too-weak\"");
+    if timber && !r.ok && weak(&r) {
+        r = crate::second::call(op, json!({}), project, None);
+    }
     println!("{}", r.to_json());
     // An error in the model is an answer of verify.all, not a fault of the call.
     let errors = r.result.as_ref().map_or(0, |v| match op {
@@ -306,6 +364,8 @@ pub fn row(name: &str, l: &Look) -> String {
     let by_hand = |b: &Beside| format!("{:.2}..{:.2}", b.least.1, b.most.1);
     let finer = l.finer.all().map(|v| format!("{v:.1}")).join(" ");
     let b = &l.bars;
+    let r = l.rafters.as_ref();
+    let or_none = |v: Option<String>| v.unwrap_or("-".to_string());
     [
         name.to_string(),
         l.run.clone(),
@@ -335,6 +395,10 @@ pub fn row(name: &str, l: &Look) -> String {
         b.positions.to_string(),
         b.laps.to_string(),
         b.left_pct.to_string(),
+        or_none(r.map(|r| r.run.clone())),
+        or_none(r.map(|r| r.kg.to_string())),
+        or_none(r.map(|r| r.used.to_string())),
+        or_none(r.map(|r| format!("{} {}", r.sheets, r.drawn))),
     ]
     .join("\t")
 }
@@ -438,6 +502,27 @@ pub fn page(gone: &[Gone]) -> String {
                 b.positions.to_string(),
                 b.laps.to_string(),
                 b.left_pct.to_string(),
+            ]
+            .join(" | ")
+        });
+        out.push_str(&format!("| {} | {cells} |\n", g.name));
+    }
+    out.push_str(
+        "\n## Rafters\n\nWhat they are of and how far apart, what the whole frame of the roof \
+         weighs with its battens, how many pieces it is cut of, how much of its strength the \
+         member or the joint most used needs.\n\n\
+         | house | of | apart, mm | kg | pieces | used |\n\
+         | --- | --- | --- | --- | --- | --- |\n",
+    );
+    for g in gone {
+        let r = g.look.as_ref().and_then(|l| l.rafters.as_ref());
+        let cells = r.map_or(["-"; 5].join(" | "), |r| {
+            [
+                r.material.clone(),
+                r.spacing_mm.to_string(),
+                r.kg.to_string(),
+                r.pieces.to_string(),
+                r.used.to_string(),
             ]
             .join(" | ")
         });
@@ -603,6 +688,7 @@ fn command(exe: &Path, a: &Asked) -> Result<i32, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::look::Rafters;
 
     fn look() -> Look {
         Look {
@@ -640,6 +726,16 @@ mod tests {
                 laps: 24,
                 left_pct: 3.6,
             },
+            rafters: Some(Rafters {
+                run: "roof-1".into(),
+                material: "timber".into(),
+                spacing_mm: 600,
+                kg: 1627.0,
+                pieces: 101,
+                used: 0.913,
+                sheets: 14,
+                drawn: "def".into(),
+            }),
             unlike: Vec::new(),
             finer: Finer {
                 piles: 0.02,
@@ -679,7 +775,7 @@ mod tests {
         };
         let houses = [gone("house-a"), gone("mine")];
         let text = kept(&houses);
-        let row = "house-a\tsolve-1\tabc\t141.8\t29\t78\t5.1..7.8\t-\t2/22\t0.93..1.10\t0.00..0.00\t0.0 2.4 4.2 2.7\tdesign-1\t3153\t1268\t224\t82\t12 16\t10@200+2\t2:3x7d10\t70\t3\t0.97\t1.22\t2027\t23\t24\t3.6";
+        let row = "house-a\tsolve-1\tabc\t141.8\t29\t78\t5.1..7.8\t-\t2/22\t0.93..1.10\t0.00..0.00\t0.0 2.4 4.2 2.7\tdesign-1\t3153\t1268\t224\t82\t12 16\t10@200+2\t2:3x7d10\t70\t3\t0.97\t1.22\t2027\t23\t24\t3.6\troof-1\t1627\t0.913\t14 def";
         assert_eq!(text.lines().nth(1), Some(row));
         assert_eq!(text.lines().next().unwrap().split('\t').count(), HEAD.len());
         assert_eq!(other_than(&text, &houses), Vec::<String>::new());

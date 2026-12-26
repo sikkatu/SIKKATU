@@ -3092,6 +3092,8 @@ name = "sikkatu-docs"
 version = "0.0.0"
 dependencies = [
  "acadrust",
+ "libm",
+ "serde",
  "serde_json",
  "sikkatu-geom",
  "sikkatu-llm",
@@ -3201,12 +3203,15 @@ dependencies = [
 name = "sikkatu-solve"
 version = "0.0.0"
 dependencies = [
+ "libm",
  "serde",
  "serde_json",
+ "sikkatu-docs",
  "sikkatu-geom",
  "sikkatu-model",
  "sikkatu-norms",
  "sikkatu-struct",
+ "sikkatu-verify",
 ]
 
 [[package]]

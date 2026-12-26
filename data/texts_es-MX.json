@@ -374,7 +374,8 @@
         "el vidrio y los marcos de ventanas y puertas sobre pedido (viento, vidrio de seguridad, deflexiones) los diseña el proveedor",
         "los pilotes: se revisó su concreto dentro del terreno; sus varillas, el izaje y el hincado son cosa del fabricante",
         "los nudos de vigas y columnas: se revisó que las varillas pasen unas junto a otras y que el concreto sujete sus extremos; el cortante en el concreto del nudo mismo no se calcula",
-        "dos errores en la obra al mismo tiempo en una columna o viga"
+        "dos errores en la obra al mismo tiempo en una columna o viga",
+        "el empuje de los cabrios: las vigas superiores de la casa se eligen sin él"
       ],
       "struct": [
         "el efecto de grupo y el asentamiento de un grupo de pilotes",
@@ -382,14 +383,13 @@
         "una losa sobre el terreno con dados de pilotes separados",
         "la rigidez de los muros de relleno",
         "la interacción suelo–estructura en un sismo más allá de los resortes en las cabezas de los pilotes",
-        "los cabios y listones del techo",
         "los dinteles sobre ventanas y puertas: la estructura todavía no los pone",
         "un análisis no lineal del modelo completo",
         "el colapso progresivo",
         "las acciones por temperatura y contracción",
         "la losa como diafragma: fuerzas en su plano por viento y sismo",
         "los coeficientes de forma de viento para una planta en L: se toma el rectángulo circunscrito",
-        "la succión y el levantamiento del viento en el techo: la estructura del techo no se diseña",
+        "la succión del viento en la cubierta misma: lo que sujeta sus láminas o tejas a los listones se toma del fabricante",
         "la torsión de los elementos",
         "las revisiones tridimensionales de nudos, dados de pilotes y la losa",
         "viento y sismo: las cargas todavía no tienen esos casos",
@@ -414,6 +414,9 @@
       ],
       "no-design": [
         "la resistencia de columnas y vigas: todavía no se ha elegido su acero"
+      ],
+      "no-rafters": [
+        "los cabrios del techo inclinado: todavía no se han calculado, ni se revisa el viento que levanta el techo"
       ]
     }
   },
@@ -589,5 +592,327 @@
     "lap": "dos varillas se traslapan {has} mm y se necesitan {needs} mm",
     "missing": "hay {has} varillas colocadas y se necesitan {needs}",
     "loose": "no hay varilla en una esquina de un estribo"
+  },
+  "rafters": {
+    "parts": {
+      "rafter": "Cabrio",
+      "edge": "Cabrio del hastial",
+      "jack": "Cabrio corto",
+      "hip": "Limatesa",
+      "purlin": "Correa",
+      "ridge": "Viga de cumbrera",
+      "post": "Poste",
+      "plate": "Solera",
+      "batten": "Listones",
+      "lookout": "Tabla de alero",
+      "barge": "Tabla de borde",
+      "brace": "Contraventeo"
+    },
+    "joints": {
+      "ridge": "Cumbrera",
+      "ridge_beam": "Cumbrera sobre viga",
+      "ridge_concrete": "Cumbrera sobre trabe de concreto",
+      "eaves": "Cabrio sobre el muro",
+      "anchor": "Solera al concreto",
+      "middle": "Cabrio sobre la correa",
+      "middle_post": "Cabrio sobre la correa junto al poste",
+      "beam": "Cabrio sobre una trabe interior",
+      "break": "Quiebre de la pendiente",
+      "splice": "Empalme",
+      "splice_post": "Empalme sobre un poste",
+      "jack": "Cabrio corto en la limatesa",
+      "hip_foot": "Limatesa en la esquina de los muros",
+      "hip_top": "Extremos superiores de las limatesas en la cumbrera",
+      "hip_top_point": "Extremos superiores de las limatesas",
+      "post_top": "Cabeza del poste",
+      "post_foot": "Pie del poste",
+      "batten": "Listones sobre los cabrios",
+      "gable": "Alero del hastial",
+      "brace": "Extremo del contraventeo"
+    },
+    "fixes": {
+      "angles": "{n} ángulos con nervio {leg}×{leg}×{wide}×{t}, clavos {d}×{l} en cada uno: {a} y {b}",
+      "angles_wide": "ángulos de 135° {leg}×{leg}×{wide}×{t}, {n} pzas., clavos {d}×{l} en cada uno: {a} y {b}",
+      "covers": "dos cubrejuntas de madera {t}×{high} de {long} de largo, {n} pernos M{d} en {rows} hileras a cada lado de la junta",
+      "covers_steel": "dos cubrejuntas de acero {t}×{high} de {long} de largo, {n} pernos M{d} en {rows} hileras a cada lado de la junta",
+      "bent": "cartelas soldadas de acero {t}×{high} por ambos lados, {n} pernos M{d} ({rows} hileras) en la limatesa y {m} pernos M{e} en la cumbrera",
+      "bent_point": "cartelas soldadas de acero {t}×{high} por ambos lados, {n} pernos M{d} ({rows} hileras) en cada limatesa",
+      "shelf": "repisa {t}×{long} bajo la limatesa",
+      "shelf_ridge": "repisa {t}×{long} sobre la cumbrera",
+      "shelf_over": "repisa {t}×{long} sobre la limatesa",
+      "shelf_under": "repisa {t}×{long} bajo la cumbrera",
+      "nails": "clavos {d}×{l}, {n} en cada cabrio",
+      "screws": "tornillos {d}×{l}, {n} en cada cabrio",
+      "cap": "cabeza de acero {t}×{wide}×{long} con placas laterales de {side} mm, pernos M{d}: {n} en el poste y {n} en la viga de arriba",
+      "studs": "espárragos M{d} cada {step}, {deep} dentro del concreto, rondanas {washer}×{washer}",
+      "shoe": "zapata de acero {t}×{wide}×{long} con {n} espárragos M{d}, {m} pernos M{e}",
+      "shoe_welded": "zapata de acero {t}×{wide}×{long} con {n} espárragos M{d}, la pieza va soldada a ella",
+      "embedded": "placa ahogada {t}×{wide}×{long} con {n} varillas Ø{d} A400 de {bar} a lo largo de las dos trabes; la zapata va soldada a ella",
+      "weld": "soldadura, cateto {leg}, de {long} o más",
+      "weld_butt": "a tope con penetración completa y placas de acero {t}×{high} de {long} de largo en ambos lados, cateto {leg}",
+      "weld_plates": "a tope, soldado en todo el contorno, placas de acero {t}×{high} de {long} de largo por ambos lados, cateto {leg}"
+    },
+    "buys": {
+      "studs": "Espárragos M{d}×{l} con tres tuercas y rondanas",
+      "embedded": "Placas ahogadas {t}×{wide}×{long} con {n} varillas Ø{d} A400 de {bar}",
+      "angles": "Ángulos con nervio {leg}×{leg}×{wide}×{t}",
+      "open": "Ángulos de 135° {leg}×{leg}×{wide}×{t}",
+      "boards": "Cubrejuntas de madera {t}×{high}×{long}",
+      "bolts": "Pernos M{d}×{l} con tuerca y dos rondanas",
+      "nails": "Clavos {d}×{l}",
+      "sharp": "Clavos anillados {d}×{l} para los ángulos",
+      "screws": "Tornillos {d}×{l}",
+      "butt": "Soldadura a tope con penetración completa",
+      "weld": "Soldadura, cateto {leg}"
+    },
+    "pieces": {
+      "base": "Placa base",
+      "side": "Placa lateral",
+      "seat": "Asiento",
+      "gusset": "Cartela",
+      "rib": "Atiesador",
+      "cap": "Placa de cabeza",
+      "cleat": "Ángulo",
+      "cover": "Cubrejunta",
+      "bent": "Cartela",
+      "shelf": "Repisa"
+    },
+    "made": {
+      "one": "{b}×{h}",
+      "many": "{n} tablones de {b}×{h}",
+      "glued": "viga laminada {b}×{h}",
+      "steel": "{name}",
+      "steel_two": "dos {name} en cajón",
+      "steel_pair": "dos tubos {name} lado a lado",
+      "askew": "girado 45° respecto a la viga",
+      "notch": "rebaje {long}×{deep}",
+      "cut": "{b}×{h}, cortada de {from}",
+      "strap": "fleje perforado {b}×{h}",
+      "flat": "solera {b}×{h}"
+    },
+    "why": {
+      "bend": "flexión",
+      "shear": "cortante en el apoyo",
+      "sag": "flecha",
+      "crush": "aplastamiento en el apoyo",
+      "slender": "esbeltez",
+      "least": "la sección mínima"
+    },
+    "material": {
+      "timber": "madera",
+      "steel": "acero"
+    },
+    "heads": {
+      "title": "Estructura del techo: {material}, cabrios cada {step} mm",
+      "whole": "Vista general de la estructura",
+      "general": "Datos generales",
+      "plates": "Planta de soleras, postes y piezas ahogadas",
+      "plan": "Planta de cabrios",
+      "section": "Corte",
+      "joints": "Uniones",
+      "joint": "Unión",
+      "parts": "Piezas: cómo cortarlas",
+      "schedule": "Lista de piezas",
+      "materials": "Materiales por sección, sin contar recortes",
+      "fastenings": "Fijaciones de todo el techo",
+      "sets": "Colocar antes de colar el concreto",
+      "sheets": "Planos",
+      "notes": "Notas",
+      "units": "Medidas en mm, niveles en m",
+      "cover": "cubrejunta",
+      "point": "punta, dos cortes",
+      "saw": "sierra a 45°",
+      "view_side": "Vista lateral",
+      "view_top": "Vista superior",
+      "view_hip": "Vista lateral de la limatesa",
+      "view_ridge": "Vista lateral de la cumbrera",
+      "steel": "Acero de las uniones"
+    },
+    "columns": {
+      "sheet": "Plano",
+      "title": "Qué contiene",
+      "mark": "Marca",
+      "name": "Pieza",
+      "section": "Sección, mm",
+      "length": "Largo, mm",
+      "count": "Pzas.",
+      "volume": "Volumen, m³",
+      "total": "En total, m",
+      "kg": "Peso, kg",
+      "splice": "Empalme desde el extremo inferior, mm",
+      "used": "Resistencia usada, %",
+      "slope": "Pendiente, °",
+      "low": "Corte inferior, °",
+      "up": "Corte superior, °",
+      "seats": "Rebajes: desde el extremo inferior / asiento / profundidad, mm",
+      "tail": "Alero rebajado por abajo: largo / altura restante, mm",
+      "cheek": "Corte sesgado, sierra a 45°: más largas a la izquierda / derecha, pzas.",
+      "joint": "Unión",
+      "held": "Cómo se une",
+      "forces": "Fuerzas, kN",
+      "thing": "Qué se necesita",
+      "piece": "Pieza",
+      "size": "Medidas, mm",
+      "each": "Por unión, pzas.",
+      "all": "En total, pzas.",
+      "sum": "En total"
+    },
+    "forces": {
+      "press": "compresión {v}",
+      "pull": "tracción {v}",
+      "shear": "corte {v}",
+      "moment": "flexión {v} kN·m"
+    },
+    "notes": {
+      "loads": "El techo está calculado para la cubierta con plafón de {heavy} kPa sobre la pendiente, viento de {wind} kPa en la cumbrera y una persona con herramienta (1 kN) en cualquier punto.",
+      "snow": "Nieve en el techo: {snow} kPa, en todas las formas que pide la norma; se cuentan los retenedores de nieve.",
+      "timber": "Madera de pino o abeto de segunda clase, con humedad de 20 % o menos. Tratarla contra fuego y pudrición antes de montarla, y otra vez en cortes y rebajes.",
+      "damp": "Entre la madera y el concreto van dos capas de membrana impermeable.",
+      "apart": "Clavar entre sí los tablones de una misma pieza con clavos {d}×{l} en dos hileras alternadas, cada {apart} mm en la hilera.",
+      "notch": "Los rebajes no serán más profundos que lo indicado: un cuarto de la altura del cabrio.",
+      "bolts": "Los barrenos son del diámetro del perno. Bajo la cabeza y la tuerca van rondanas de tres diámetros o más. Reapretar las tuercas a los seis meses.",
+      "angles": "Ángulos galvanizados, con nervio. Clavos anillados en cada orificio marcado en la unión.",
+      "plates": "Una solera más larga que el tablón se hace de tramos: a media madera en 300 mm, con un espárrago a cada lado de la junta.",
+      "stack": "Una solera armada de varias piezas, una sobre otra: cepillar la de arriba a la altura y unirlas entre sí; los espárragos las atraviesan todas.",
+      "steel": "Acero con límite de fluencia de 245 MPa y electrodos para él. Limpiar las soldaduras, aplicar primario y pintar dos manos.",
+      "box": "Soldar dos canales boca con boca para formar un cajón: arriba y abajo cordones de 50 mm cada 300 mm, cateto 3.",
+      "backs": "Los canales de los cabrios y de los cabrios cortos van con el alma a la derecha, mirando pendiente arriba; los de los cabrios extremos, con el alma hacia la casa.",
+      "straps": "Contraventeos: {strap} en cruz sobre los cabios, bajo los listones, del muro a la cumbrera. Tensarlos. Doblar los extremos sobre el costado del cabio y clavarlos: clavos {nail}, {ends} en cada extremo y {each} más en cada cabio bajo el fleje. Abajo clavar el fleje también al durmiente.",
+      "flats": "Contraventeos: {strap} en cruz sobre los cabios, bajo los listones, del muro a la cumbrera. Soldarlos a cada cabio por ambos lados; en los extremos, soldadura de {long}, cateto {ends}.",
+      "sets": "Colocar los espárragos y las placas ahogadas según la planta {sheet} antes de colar el concreto y fijarlos a la cimbra: después ya no se pueden mover.",
+      "missing": "En el cálculo del techo aún no entran los sismos ni la tensión de las trabes por el empuje de los cabrios. Construir con estos planos cuando ya estén incluidos.",
+      "open": "En las limatesas, ángulos de 135° sin nervio. Si no se venden, abrir ángulos rectos sin nervio del mismo espesor."
+    },
+    "told": {
+      "concrete": [
+        "Trabe de concreto",
+        ""
+      ],
+      "concrete_at": [
+        "Trabe de concreto",
+        "nivel superior {level}"
+      ],
+      "angle": [
+        "Ángulo con nervio {leg}×{leg}×{wide}×{t}, {n} pzas.",
+        "clavos {d}×{l} en cada uno: {one} {a}, {two} {b}"
+      ],
+      "angle_wide": [
+        "Ángulo de 135° {leg}×{leg}×{wide}×{t}, {n} pzas.",
+        "clavos {d}×{l} en cada uno: {one} {a}, {two} {b}"
+      ],
+      "boards": [
+        "Cubrejuntas de madera {t}×{high}, {n} pzas.",
+        "largo {long}"
+      ],
+      "covers": [
+        "Cubrejuntas de acero {t}×{high}, {n} pzas.",
+        "largo {long}"
+      ],
+      "covers_butt": [
+        "Cubrejuntas de acero {t}×{high}, {n} pzas.",
+        "largo {long}\ndebajo, los extremos soldados a tope\ncon penetración completa"
+      ],
+      "base": [
+        "Placa base {t}×{wide}×{long}",
+        ""
+      ],
+      "side": [
+        "Placa lateral {t}×{wide}×{long}, {n} pzas.",
+        "soldadas en todo el contorno, cateto 4"
+      ],
+      "seat": [
+        "Asiento {t}×{wide}×{long}",
+        ""
+      ],
+      "cap": [
+        "Placa de cabeza {t}×{wide}×{long}",
+        ""
+      ],
+      "bent": [
+        "Cartela {t}×{wide}×{long}, {n} pzas.",
+        "soldadas entre sí, cateto 4"
+      ],
+      "shelf": [
+        "Repisa {t}×{wide}×{long}, {n} pzas.",
+        "soldada a las cartelas, cateto 4"
+      ],
+      "tiles": [
+        "Teja",
+        ""
+      ],
+      "sheets": [
+        "Lámina metálica",
+        ""
+      ],
+      "batten": [
+        "Listones {made}",
+        "cada {step}"
+      ],
+      "rafters": [
+        "Cabrios {made}",
+        "cada {step}"
+      ],
+      "lookout": [
+        "{name}: {made} cada {step}",
+        "{held}"
+      ],
+      "barge": [
+        "{name}: {made}",
+        "a lo largo de todos los extremos"
+      ],
+      "gusset": [
+        "Cartela {t}×{wide}×{long}",
+        ""
+      ],
+      "rib": [
+        "Atiesador {t}×{wide}×{long}",
+        ""
+      ],
+      "cleat": [
+        "Ángulo {leg}×{leg}×{t}",
+        "soldado a la correa"
+      ],
+      "cast": [
+        "Placa ahogada {t}×{wide}×{long}",
+        ""
+      ],
+      "bolt": [
+        "Perno M{d}×{l}, {n} pzas.",
+        "rondanas bajo la cabeza y la tuerca"
+      ],
+      "stud": [
+        "Espárrago M{d}, {n} pzas.",
+        "{deep} dentro del concreto, abajo tuerca con rondana"
+      ],
+      "stud_row": [
+        "Espárrago M{d} cada {step}",
+        "{deep} dentro del concreto, abajo tuerca con rondana"
+      ],
+      "bar": [
+        "Varilla Ø{d} A400, {n} pzas.",
+        "doblada {l}, soldada a la placa"
+      ],
+      "weld": [
+        "Soldadura, cateto {leg}",
+        "en todo el contacto"
+      ]
+    },
+    "steel_parts": {
+      "ridge": "Viga de cumbrera",
+      "lookout": "Tubo de alero",
+      "barge": "Tubo de borde"
+    }
+  },
+  "rafters_check": {
+    "weight": "el concreto recibe {got} kN del techo, y por su área y sus piezas pesa {want} kN",
+    "snow": "con nieve o personas encima el concreto recibe {got} kN del techo, y por su planta deben ser {want} kN o más",
+    "strength": "la pieza {mark} necesita {used} de su resistencia",
+    "clash": "{of} ocupan el mismo lugar",
+    "joint_clash": "dos piezas de la unión «{joint}» ocupan el mismo lugar",
+    "bolt_near": "un perno de la unión «{joint}» está a {got} mm de un borde, de un extremo o del perno vecino y debe estar a {want}",
+    "loose": "un elemento de fijación de la unión «{joint}» no sujeta nada",
+    "on_stud": "{of} queda sobre un espárrago",
+    "beyond": "en la unión «{joint}» una placa de acero sobresale de aquello a lo que va soldada o sobre lo que descansa",
+    "build_hint": "Llame de nuevo a roof.run; si el aviso sigue, el programa se equivoca aquí: no construya con esta unión."
   }
 }

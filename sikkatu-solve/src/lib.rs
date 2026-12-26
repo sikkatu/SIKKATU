@@ -10,7 +10,9 @@
 //! * [`faces`]: where its parts hold each other, and so where their forces are read (PR 4.6);
 //! * [`analysis`]: its forces under the combinations of loads, and its sags;
 //! * [`deck`]: a scheme as a model of another program, and its answers beside ours (PR 4.5);
-//! * [`second`]: which places of a house that program is asked about.
+//! * [`second`]: which places of a house that program is asked about;
+//! * [`roof`]: the timber or steel frame of a pitched roof, its members and its joints (PR
+//!   5.7).
 
 pub mod analysis;
 pub mod bar;
@@ -20,6 +22,7 @@ pub mod factor;
 pub mod house;
 pub mod order;
 pub mod plate;
+pub mod roof;
 pub mod scheme;
 mod second;
 pub mod statics;

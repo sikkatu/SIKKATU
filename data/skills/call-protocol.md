@@ -20,7 +20,7 @@ when: client
 
 Другие навыки.
 11. Навыки стадий написаны для диалога sikkatu chat, где часть работы делает программа. Здесь её делаешь ты:
- - {{ref:путь}} — место, куда программа ставит значение. Поставь его сам, а указатель не показывай. Путь начинается с id (pil-1/length_mm) — это поле элемента: model.get с id; с косой черты (/struct/foundation_choice/reason) — часть модели: model.get с pointer; с results/summary — summary расчёта: solve.run или runs.get; results/ и id — runs.get с ids; с design/summary и design/rebar — summary и rebar подбора арматуры: design.run; design/ и id — runs.get с part: design и ids;
+ - {{ref:путь}} — место, куда программа ставит значение. Поставь его сам, а указатель не показывай. Путь начинается с id (pil-1/length_mm) — это поле элемента: model.get с id; с косой черты (/struct/foundation_choice/reason) — часть модели: model.get с pointer; с results/summary — summary расчёта: solve.run или runs.get; results/ и id — runs.get с ids; с design/summary и design/rebar — summary и rebar подбора арматуры: design.run; design/ и id — runs.get с part: design и ids; с roof/ — стропила: runs.get с part: roof, а с маркой детали (roof/RA1/length_mm) — ещё и ids;
  - «покажет программа», show — покажи сам, ничего не пропуская: brief_summary — text из brief.summary, brief_questions — questions из project.status с вариантами ответа, plan_variants — варианты из ответа plan.generate;
  - «программа подставит», «программа передаёт» — передай сам: каждую реплику заказчика о доме — в brief.parse, дословно (text), а в asked — о чём его перед этим спросили; в brief.confirm — summary_hash показанного резюме и слова, которыми заказчик согласился (owner_reply).
 

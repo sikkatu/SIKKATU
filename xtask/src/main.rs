@@ -3,7 +3,7 @@
 //! `cargo xtask --help` lists the commands; each one is a module of the
 //! `xtask` library (`schema`, `tablet`, `refs`, `verify_golden`, `ifc_golden`,
 //! `cad_record`, `brief`, `plan`, `sketch`, `chat`, `geology`, `pile`, `structure`,
-//! `loads`, `solve`, `second`, `chain`, `trace`, `smoke`, `operit`).
+//! `loads`, `solve`, `rafters`, `second`, `chain`, `trace`, `smoke`, `operit`).
 
 fn main() {
     let code = run(std::env::args().skip(1).collect());
@@ -37,6 +37,7 @@ fn run(args: Vec<String>) -> i32 {
         Some("loads-golden") => xtask::loads::run(&rest),
         Some("solve-golden") => xtask::solve::run(&rest),
         Some("design-golden") => xtask::design::run(&rest),
+        Some("rafters-golden") => xtask::rafters::run(&rest),
         Some("second-check") => xtask::second::run(&rest),
         Some("section-check") => xtask::section::run(&rest),
         Some("chain") => xtask::chain::run(&rest),
@@ -103,6 +104,7 @@ fn print_help() {
     println!("  solve-golden [--update]  the analysis of the samples against tests/solve/");
     println!("  section-check [--update] the strength of sections against tests/section/ and another program");
     println!("  design-golden [--update] the bars of the samples against tests/design/");
+    println!("  rafters-golden [--update]\n                           the frame of the roof of a sample against tests/rafters/");
     println!(
         "  second-check [NAME...] [--suanpan PATH] [--report DIR] [--record]\n                           houses calculated by sikkatu and by suanPan, and how far apart the two are"
     );

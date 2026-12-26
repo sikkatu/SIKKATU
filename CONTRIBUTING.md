@@ -71,14 +71,17 @@ cargo xtask pile-check
 cargo xtask refs-check --pr N.M
 ```
 
+`cargo test` compares the recorded frames of a roof too (`tests/rafters`); after a change of the
+choice of rafters `cargo xtask rafters-golden --update` writes them.
+
 The other jobs: `cargo deny check licenses sources`; `cargo deny check advisories` for the
 workspace and for every spike (known vulnerabilities; one of the workspace fails the run,
 one of a spike is a warning in `SUMMARY.md`; run once a week without a push as well); each
 spike under `spikes/` with its own `cargo test --release --locked`; `chain`, eighteen houses from
-the words of the client to the forces in their piles and the bars of their columns and beams on
-x86_64 and arm64 (`cargo run --release --locked -p xtask -- chain`: after a change of a plan, a
-frame, loads, the analysis or the choice of bars `--update` writes their numbers,
-`tests/solve/houses.tsv`, for the reviewer to read); and `cad-lib`, the core of
+the words of the client to the forces in their piles, the bars of their columns and beams and the
+rafters of their roofs on x86_64 and arm64 (`cargo run --release --locked -p xtask -- chain`: after
+a change of a plan, a frame, loads, the analysis, the choice of bars or of rafters `--update` writes
+their numbers, `tests/solve/houses.tsv`, for the reviewer to read); and `cad-lib`, the core of
 SikkatuCAD on x86_64 and arm64 (`cargo clippy -p sikkatu-verify --features cad-lib --all-targets --locked -- -D
 warnings`, `cargo test -p sikkatu-verify --features cad-lib --locked cad_`, and the house it draws for the screen:
 `cargo test -p sikkatu-ops -p sikkatu-api --features sikkatu-ops/cad-lib --locked --test solid --test cad`).

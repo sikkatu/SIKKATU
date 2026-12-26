@@ -21,7 +21,7 @@
 //! `warning`), the stale blocks (`stale-*`), what the brief lacks with at most three
 //! questions, the variants of a plan made for the brief as it stands, the analysis the
 //! project has and whether it is of the house as it stands (`analysis`), so of the bars
-//! (`design`), whether a draft of
+//! (`design`) and of the rafters (`roof`), whether a draft of
 //! a report waits for the answers of the user (`geology_draft`, PR 3.9), and which
 //! operations the gates of the checks let through now. The model reads the same in
 //! `sikkatu chat`.
@@ -45,6 +45,7 @@ use sikkatu_verify::{blocking, rules_of, Beside, Input, Suite, GATES};
 use crate::call::{CallCode, CallError};
 use crate::design::{design_of, Designed};
 use crate::ops::{op_failed, rules_error};
+use crate::rafters::roof_of;
 use crate::registry::{typed, Args, Kind, OpCtx, Registry};
 use crate::runs::{analysis_of, Analysed};
 
@@ -190,11 +191,14 @@ pub fn project_status(model: &Project, _: &Value, ctx: &OpCtx) -> Result<Value, 
     let rules = rules_of(model).map_err(|e| rules_error("project.status", model, e))?;
     let analysis = analysis_of(ctx.root, model);
     let design = design_of(ctx.root, model);
+    let rafters = roof_of(ctx.root, model);
     let beside = Beside {
         results: analysis.as_ref().map(|a| &a.results),
         second: analysis.as_ref().and_then(|a| a.second.as_ref()),
         design: design.as_ref().map(|d| &d.design),
         design_rules: design.as_ref().and_then(|d| d.rules.as_ref()),
+        rafters: rafters.as_ref().map(|f| &f.frame),
+        rafters_rules: rafters.as_ref().and_then(|f| f.rules.as_ref()),
         ..Beside::default()
     };
     let run = Suite::standard().run_with(Input::Model(model), rules, None, beside);
@@ -253,6 +257,7 @@ pub fn project_status(model: &Project, _: &Value, ctx: &OpCtx) -> Result<Value, 
             "second": a.second.as_ref().map(crate::second::word),
         })),
         "design": design.map(|d| json!({"run": d.run, "fresh": d.fresh})),
+        "roof": rafters.map(|f| json!({"run": f.run, "fresh": f.fresh})),
         // A draft of a report from geology.read waits for the answers of the user.
         "geology_draft": ctx.root.join(crate::inputs::DRAFT_FILE).is_file(),
         "gates": {"open": open, "closed": closed},

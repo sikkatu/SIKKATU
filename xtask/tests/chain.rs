@@ -56,16 +56,19 @@ fn houses_go_the_whole_way() {
     assert!(house.ends_with("| passes |"), "{house}");
     // Every step has its time and its memory; the sample has its frame already.
     let seconds = cells(&page, "Seconds", "house-a");
-    assert_eq!(seconds.len(), 8, "{seconds:?}");
+    assert_eq!(seconds.len(), 9, "{seconds:?}");
     assert_eq!(seconds[2], "-");
     let bars = cells(&page, "Bars", "house-a");
     let (used, forgives) = (bars[10].parse::<f64>(), bars[11].parse::<f64>());
     assert!(used.unwrap() <= 1.0 && forgives.unwrap() >= 1.0, "{bars:?}");
+    let rafters = cells(&page, "Rafters", "house-a");
+    assert_eq!(rafters[1], "steel", "{rafters:?}");
+    assert!(rafters[5].parse::<f64>().unwrap() <= 1.0, "{rafters:?}");
+    // A flat roof has no rafters: that step is left out.
     let peaks = cells(&page, "Peak of memory, MiB", "p02");
-    assert!(
-        peaks[1..].iter().all(|c| c.parse::<f64>().unwrap() > 1.0),
-        "{peaks:?}"
-    );
+    let ran = |c: &String| c.parse::<f64>().is_ok_and(|v| v > 1.0);
+    let left_out: Vec<usize> = (1..peaks.len()).filter(|i| !ran(&peaks[*i])).collect();
+    assert!(left_out.is_empty() || left_out == [3], "{peaks:?}");
 }
 
 /// Any project, as far as asked; and one with an error in its model stops the way there.
@@ -76,7 +79,7 @@ fn a_project_goes_as_far_as_asked() {
     let (code, out, err) = chain(&["--project", from, "--until", "solve.run"]);
     assert_eq!(code, 0, "{out}\n{err}");
     let seconds = cells(&out, "Seconds", "house-a");
-    assert!(seconds[4] != "-" && seconds[5] == "-", "{seconds:?}");
+    assert!(seconds[5] != "-" && seconds[6] == "-", "{seconds:?}");
 
     let work = TempDir::new("chain-broken").unwrap();
     let broken = work.path().join("broken");

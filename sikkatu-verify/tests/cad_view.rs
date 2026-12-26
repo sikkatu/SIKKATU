@@ -90,16 +90,14 @@ fn cad_view_clean_records_give_nothing() {
         release(&house, d.path());
         let r = verify_in(&house, None, beside(Some(d.path()), Some(&record(name)))).unwrap();
         assert_eq!(r.issues, [], "{name}");
-        // The samples have no loads, no analysis and no bars; every other check runs.
+        // The samples have no loads, no analysis, no bars and no rafters; every other check
+        // runs.
         let skipped: Vec<&str> = r.checks_skipped.iter().map(|k| k.check.as_str()).collect();
-        assert_eq!(
-            skipped,
-            ["stale-loads", "results", "design", "bars"],
-            "{name}"
-        );
+        let want = ["stale-loads", "results", "design", "bars", "rafters"];
+        assert_eq!(skipped, want, "{name}");
         assert_eq!(r.stats["mesh_products"], products, "{name}");
         let lines = skipped_lines(&r.checks_skipped);
-        assert_eq!(lines.len(), 1, "what is said of the bars alone: {lines:?}");
+        assert_eq!(lines.len(), 2, "of the bars and of the rafters: {lines:?}");
     }
 }
 
