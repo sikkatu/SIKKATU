@@ -1,16 +1,16 @@
-# operit on main: failure
+# operit on main: success
 
-- commit: `58f19365625edfa3ba2baa4378f8ccd3af31ef5b` Project status: PR 5.7 in progress, houses shaped like an L
-- run: https://github.com/sikkatu/SIKKATU/actions/runs/52078314503 (attempt 1, event push)
-- written: 2026-12-27T08:12:41Z
+- commit: `558cb608839d56661fd9d755d1256ddf6ea46007` PR 6.9 fix: the package is tested alike on a fast machine and on a sl…
+- run: https://github.com/sikkatu/SIKKATU/actions/runs/52134874451 (attempt 1, event push)
+- written: 2026-12-27T16:28:22Z
 
 | Job | Result | Minutes | Failed steps |
 | --- | --- | --- | --- |
-| package | failure | 13.1 | 7. Its scripts against the program |
-| release | skipped | 0 |  |
+| package | success | 21.9 |  |
+| release | success | 0.2 |  |
 
 Logs: `logs/<job>.log`, the last 3000 lines of each finished job.
 
 ## Files
 
-- not found: `reports/*`
+- [files/SHA256SUMS](files/SHA256SUMS)
