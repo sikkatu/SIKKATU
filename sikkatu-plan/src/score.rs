@@ -24,6 +24,7 @@ use crate::build::Layout;
 use crate::footprint::east_west;
 use crate::search::LevelCtx;
 use crate::weights::{Weights, CRITERIA};
+use crate::wet;
 use crate::zoning::Program;
 
 /// The criteria of a variant by name.
@@ -37,6 +38,16 @@ fn net_of(arch: &Arch, prog: &Program, i: usize) -> f64 {
         .map_or(0.0, |s| s.net_area_m2.0)
 }
 
+/// The share the smallest of the bedrooms the brief does not tell apart has of the largest,
+/// one from `near` on (PR 5.7).
+pub fn even_beds(arch: &Arch, prog: &Program, near: f64) -> f64 {
+    let classes = crate::alike(prog);
+    let rs = &prog.rooms;
+    let beds = (0..rs.len()).filter(|&i| rs[i].kind == RoomKind::Bedroom && !rs[i].added);
+    let beds = beds.map(|i| (classes[i], net_of(arch, prog, i)));
+    crate::search::evenly(beds, near)
+}
+
 fn shares(arch: &Arch, prog: &Program, i: usize, j: usize, need: i64) -> bool {
     let (a, b) = (&prog.rooms[i], &prog.rooms[j]);
     let sa = arch.spaces.iter().find(|s| s.id == a.id);
@@ -45,11 +56,6 @@ fn shares(arch: &Arch, prog: &Program, i: usize, j: usize, need: i64) -> bool {
         (Some(x), Some(y)) if x.level == y.level => shared_len(&x.contour, &y.contour) >= need,
         _ => false,
     }
-}
-
-/// Directions (0 west, 1 east, 2 south, 3 north) in which `r` lies on the outline.
-fn outside_sides(fp: &Rect, r: &Rect) -> [bool; 4] {
-    [r.x0 == fp.x0, r.x1 == fp.x1, r.y0 == fp.y0, r.y1 == fp.y1]
 }
 
 /// Every criterion of a variant; `ctx0` is the search context of its ground storey.
@@ -102,12 +108,14 @@ pub fn criteria(
             v.iter().sum::<f64>() / v.len() as f64
         }
     };
+    // Bedrooms the brief does not tell apart come out of one size (PR 5.7).
+    let even = even_beds(arch, prog, ctx0.w.parts.twins_near);
     out.insert(
         "area_fit".into(),
         if devs.is_empty() {
             1.0
         } else {
-            (1.0 - mean(&devs)).max(0.0)
+            even * (1.0 - mean(&devs)).max(0.0)
         },
     );
     // aspect and compactness.
@@ -148,55 +156,23 @@ pub fn criteria(
         }
     }
     out.insert("adjacency".into(), if all > 0.0 { good / all } else { 1.0 });
-    // wet_grouping: wet rooms of a storey in at most two groups; upstairs over wet ones.
-    let mut groups_part = Vec::new();
-    let mut stack_part = Vec::new();
+    // wet_grouping: how far the wet rooms of a storey are from their risers; upstairs over
+    // wet rooms and halls, never over a living room, a bedroom or a kitchen (PR 5.7).
+    let w = &ctx0.w.wet;
+    let kinds = |l: usize| -> Vec<(RoomKind, Rect)> {
+        let of = lay.levels[l].iter();
+        of.map(|&(i, r)| (rs[i].kind, r)).collect()
+    };
+    let mut parts = Vec::new();
     for l in 0..prog.levels {
-        let wet: Vec<usize> = prog
-            .on_level(l)
-            .into_iter()
-            .filter(|&i| rs[i].wet)
-            .collect();
-        if wet.is_empty() {
-            continue;
-        }
-        let mut group: Vec<usize> = (0..wet.len()).collect();
-        for x in 0..wet.len() {
-            for y in (x + 1)..wet.len() {
-                if shares(arch, prog, wet[x], wet[y], 1) {
-                    let (gx, gy) = (group[x], group[y]);
-                    for g in group.iter_mut() {
-                        if *g == gy {
-                            *g = gx;
-                        }
-                    }
-                }
-            }
-        }
-        let mut ids = group.clone();
-        ids.sort_unstable();
-        ids.dedup();
-        groups_part.push((2.0 / ids.len() as f64).min(1.0));
-        if l > 0 {
-            let below: Vec<Rect> = lay.levels[l - 1]
-                .iter()
-                .filter(|(i, _)| rs[*i].wet)
-                .map(|(_, r)| *r)
-                .collect();
-            for &(i, r) in &lay.levels[l] {
-                if rs[i].wet {
-                    let over: i128 = below.iter().map(|b| b.overlap(&r)).sum();
-                    stack_part.push((over as f64 / r.area() as f64).min(1.0));
-                }
-            }
+        let rooms = kinds(l);
+        if rooms.iter().any(|(k, _)| wet::weight(w, *k).is_some()) {
+            let below = l.checked_sub(1).map(kinds);
+            let metres = wet::metres(w, &rooms, below.as_deref());
+            parts.push((1.0 - metres / w.worst_metres).clamp(0.0, 1.0));
         }
     }
-    let wet_score = if stack_part.is_empty() {
-        mean(&groups_part)
-    } else {
-        0.5 * mean(&groups_part) + 0.5 * mean(&stack_part)
-    };
-    out.insert("wet_grouping".into(), wet_score);
+    out.insert("wet_grouping".into(), mean(&parts));
     // orientation: the long side east-west, bedrooms not to the west.
     let t = north_deg / 180.0 * core::f64::consts::PI;
     let (ex, ey) = (libm::cos(t), libm::sin(t));
@@ -204,7 +180,13 @@ pub fn criteria(
     let mut vent = Vec::new();
     for rooms in &lay.levels {
         for &(i, r) in rooms {
-            let o = outside_sides(&fp, &r);
+            let o = [
+                sikkatu_model::Side::W,
+                sikkatu_model::Side::E,
+                sikkatu_model::Side::S,
+                sikkatu_model::Side::N,
+            ]
+            .map(|s| ctx0.on_side(&r, s));
             // Outward normals of the four sides: west, east, south, north.
             let normals = [(-1.0, 0.0), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0)];
             if rs[i].kind == RoomKind::Bedroom {
@@ -285,17 +267,68 @@ pub fn criteria(
             zone.push(if far >= 0.5 { 1.0 } else { 0.0 });
         }
     }
-    out.insert("zoning".into(), 0.5 * mean(&zone) + 0.5 * entry_ok);
+    let apart = match &lay.notch {
+        // In an L the wings part the day from the night.
+        Some(n) => {
+            let vertical = if n.x0 == fp.x0 { n.x1 } else { n.x0 };
+            let level = if n.y0 == fp.y0 { n.y1 } else { n.y0 };
+            let mixed = |along_x: bool, at: i64| {
+                let (mut day, mut night) = ([0.0f64; 2], [0.0f64; 2]);
+                for &(i, r) in &lay.levels[0] {
+                    let mid = if along_x { r.x0 + r.x1 } else { r.y0 + r.y1 };
+                    let k = usize::from(mid > 2 * at);
+                    if rs[i].public && !rs[i].entry && !rs[i].open {
+                        day[k] += r.area() as f64;
+                    }
+                    if rs[i].private {
+                        night[k] += r.area() as f64;
+                    }
+                }
+                let all = day[0] + day[1] + night[0] + night[1];
+                if all > 0.0 {
+                    2.0 * (day[0] + night[1]).min(day[1] + night[0]) / all
+                } else {
+                    0.0
+                }
+            };
+            1.0 - mixed(true, vertical).min(mixed(false, level)).min(1.0)
+        }
+        None => mean(&zone),
+    };
+    let zoning = match &lay.notch {
+        Some(_) => {
+            // The living room looks into the yard, else the dining room or the kitchen does.
+            let n = ctx0.notch.unwrap_or(fp);
+            let at = |k: RoomKind| {
+                lay.levels[0].iter().any(|(i, r)| {
+                    let x = r.x1.min(n.x1) - r.x0.max(n.x0);
+                    let y = r.y1.min(n.y1) - r.y0.max(n.y0);
+                    rs[*i].kind == k && ((x == 0 && y >= 2400) || (y == 0 && x >= 2400))
+                })
+            };
+            let yard = if at(RoomKind::Living) {
+                1.0
+            } else if at(RoomKind::Dining) || at(RoomKind::Kitchen) {
+                0.4
+            } else {
+                0.0
+            };
+            0.4 * apart + 0.3 * entry_ok + 0.3 * yard
+        }
+        None => 0.5 * apart + 0.5 * entry_ok,
+    };
+    out.insert("zoning".into(), zoning);
     // access: every room is entered from a room one passes through (a hall, a corridor,
     // a living or dining room, upstairs the stair), an ensuite bathroom from its bedroom,
     // by its doors and passages.
     let ways = passages(q);
     let index = |i: usize| arch.spaces.iter().position(|s| s.id == rs[i].id);
     let joined = |i: usize, j: usize| match (index(i), index(j)) {
-        (Some(a), Some(b)) => ways.contains(&(a.min(b), a.max(b))),
+        (Some(a), Some(b)) => ways.contains(&(a, b)) || ways.contains(&(b, a)),
         _ => false,
     };
     let mut acc = Vec::new();
+    let mut past = 0u32;
     for l in 0..prog.levels {
         let on = prog.on_level(l);
         let hubs: Vec<usize> = on
@@ -318,10 +351,27 @@ pub fn criteria(
             } else {
                 hubs.iter().any(|&h| h != i && joined(i, h))
             };
-            acc.push(if ok { 1.0 } else { 0.0 });
+            // A bathroom and a bedroom are entered from a hall, not through the living room
+            // (PR 5.7).
+            let sleeps = r.kind == RoomKind::Bedroom || wet::closet(r.kind);
+            let common = |h: usize| matches!(rs[h].kind, RoomKind::Living | RoomKind::Dining);
+            let hall = !sleeps
+                || r.ensuite_of.is_some()
+                || hubs.iter().any(|&h| !common(h) && joined(i, h));
+            past += u32::from(!hall);
+            acc.push(match (ok, hall) {
+                (true, true) => 1.0,
+                (true, false) => 0.5,
+                _ => 0.0,
+            });
         }
     }
-    out.insert("access".into(), mean(&acc));
+    let p = &ctx0.w.parts;
+    if !ctx0.hall_at_entry(&lay.levels[0]) {
+        past += p.past_entry;
+    }
+    let access = mean(&acc) - p.past_score * f64::from(past);
+    out.insert("access".into(), access.max(0.0));
     for c in CRITERIA {
         assert!(out.contains_key(c), "criterion {c}");
     }
@@ -360,8 +410,8 @@ fn window_sides(arch: &Arch, id: &sikkatu_model::SpcId) -> usize {
     dirs.len()
 }
 
-/// `cost_proxy` as the share of the best candidate (the least wall per m²).
-pub fn relative_cost(all: &mut [Scores]) {
+/// `cost_proxy` as the share of the best candidate (the least wall per m², given back).
+pub fn relative_cost(all: &mut [Scores]) -> f64 {
     let best = all
         .iter()
         .filter_map(|s| s.get("cost_proxy").copied())
@@ -375,6 +425,7 @@ pub fn relative_cost(all: &mut [Scores]) {
             };
         }
     }
+    best
 }
 
 /// The weighted sum of the criteria over the sum of the weights.

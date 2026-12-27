@@ -60,7 +60,14 @@ const AXIS_BEND: f64 = 350.0;
 /// The mark of a column of the light frame.
 const COLUMN: f64 = 200.0;
 
-const LAYERS: [(&str, Color, &str); 10] = [
+/// The mark of a riser, half as wide, and the half of the side of an octagon as wide as that.
+const RISER: f64 = 150.0;
+const RISER_SIDE: f64 = 0.414;
+
+/// The colour of the waste pipes one buys.
+const ORANGE: Color = Color::Index(30);
+
+const LAYERS: [(&str, Color, &str); 11] = [
     ("SKETCH", Color::RED, LT_ROOF),
     ("AXIS", Color::MAGENTA, LT_AXIS),
     ("WALL", Color::WHITE, ""),
@@ -69,6 +76,7 @@ const LAYERS: [(&str, Color, &str); 10] = [
     ("STAIR", Color::GREEN, ""),
     ("COL", Color::RED, ""),
     ("ROOF", Color::BLUE, LT_ROOF),
+    ("DRAIN", ORANGE, ""),
     ("ROOM", Color::WHITE, ""),
     ("TITLE", Color::WHITE, ""),
 ];
@@ -944,6 +952,24 @@ pub(crate) fn storey(
             ],
             "COL",
         );
+    }
+    // Where the waste pipes go down through it: a filled octagon (PR 5.7).
+    let n = v.levels.iter().position(|x| x.id == l.id);
+    let risers = n.and_then(|n| v.c["risers"][n].as_array());
+    for q in risers.into_iter().flatten() {
+        let (cx, cy) = (num(&q[0]), num(&q[1]));
+        let (r, half) = (RISER, RISER * RISER_SIDE);
+        let ring = [
+            [r, -half],
+            [r, half],
+            [half, r],
+            [-half, r],
+            [-r, half],
+            [-r, -half],
+            [-half, -r],
+            [half, -r],
+        ];
+        s.solid(&ring.map(|[x, y]| at([cx + x, cy + y])), "DRAIN");
     }
     // Stairs from or to this storey.
     let height = |from: &sikkatu_model::LvlId, to: &sikkatu_model::LvlId| {

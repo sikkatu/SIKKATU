@@ -260,20 +260,23 @@ fn a_second_light_is_cut_guarded_and_lit_from_above() {
     }
 
     // The second lights of the variants are not one and the same (PR 3.16).
-    let contours: Vec<Vec<sikkatu_model::Xy>> = g
-        .candidates
-        .iter()
-        .map(|c| {
-            let q = applied(&p, c);
-            let up = levels_in_order(&q)[1].id.clone();
-            let mut at = void_contours(&q, &up);
-            assert_eq!(at.len(), 1, "{}", c.id);
-            at.remove(0)
-        })
-        .collect();
+    let contour = |c: &Candidate| -> Vec<sikkatu_model::Xy> {
+        let q = applied(&p, c);
+        let up = levels_in_order(&q)[1].id.clone();
+        let mut at = void_contours(&q, &up);
+        assert_eq!(at.len(), 1, "{}", c.id);
+        at.remove(0)
+    };
+    let contours: Vec<Vec<sikkatu_model::Xy>> = g.candidates.iter().map(contour).collect();
     assert!(contours.len() > 1);
-    assert!(contours.iter().any(|c| c.len() == 4));
-    assert!(contours.iter().any(|c| c.len() == 6));
+    // Of five there are rectangles and one with a corner cut off.
+    let five = Options {
+        variants: 5,
+        ..Options::default()
+    };
+    let five = generate(&p, &five).unwrap();
+    let corners: Vec<usize> = five.candidates.iter().map(|c| contour(c).len()).collect();
+    assert!(corners.contains(&4) && corners.contains(&6), "{corners:?}");
     let ratio = |c: &[sikkatu_model::Xy]| {
         let side = |v: Vec<i64>| (v.iter().max().unwrap() - v.iter().min().unwrap()) as f64;
         let (w, d) = (

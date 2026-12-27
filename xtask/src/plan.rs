@@ -2,9 +2,10 @@
 //! The plans of the briefs (PR 3.5): `cargo xtask plan-golden` and
 //! `cargo xtask plan-sheet`.
 //!
-//! * `plan-golden [bNN] [--update]`: for b01-b06, b09, b11 and b12 (a gable over two storeys, a
-//!   hip roof and one with two slopes, PR 5.7), reads the brief in a new project with
-//!   `--llm replay:tests/briefs/bNN.replay.json`; an incomplete brief (b04-b06) then gets
+//! * `plan-golden [bNN] [--update]`: for b01-b06, b08, b09, b11 and b12 (an L on a plot that
+//!   is one, a gable over two storeys, a hip roof and one with two slopes, PR 5.7), reads the
+//!   brief in a new project with `--llm replay:tests/briefs/bNN.replay.json` and the drawing
+//!   that came with it, `tests/briefs/bNN.dxf`; an incomplete brief (b04-b06) then gets
 //!   the reply of the client to its questions, `tests/plans/bNN.answer.txt`, read with
 //!   `--llm off`. The summary is confirmed, `plan.generate {seed: 1}` runs, and
 //!   `runs/plan-<hash>/candidates.json` is compared with `tests/plans/bNN.seed1.json`
@@ -25,8 +26,8 @@ use sikkatu_ops::dispatch;
 use crate::brief::{read_brief, replies, TempDir};
 
 /// The briefs with a plan of reference.
-pub const PLANS: [&str; 9] = [
-    "b01", "b02", "b03", "b04", "b05", "b06", "b09", "b11", "b12",
+pub const PLANS: [&str; 10] = [
+    "b01", "b02", "b03", "b04", "b05", "b06", "b08", "b09", "b11", "b12",
 ];
 
 /// The seed of the plans of reference.
@@ -58,6 +59,20 @@ pub fn plan_bytes(dir: &Path, name: &str) -> Result<Vec<u8>, String> {
     read_brief(dir, name, &text, &format!("replay:{}", replay.display()))?;
     let p = dir.join(name);
     let e = crate::brief::env();
+    let drawing = briefs.join(format!("{name}.dxf"));
+    if drawing.exists() {
+        let inputs = p.join("inputs");
+        fs::create_dir_all(&inputs)
+            .and_then(|()| fs::copy(&drawing, inputs.join("sketch.dxf")))
+            .map_err(|e| format!("{name}.dxf: {e}"))?;
+        let c = call(
+            "sketch.read",
+            json!({"file": "inputs/sketch.dxf"}),
+            &p,
+            Some("off"),
+        );
+        must(dispatch(&c, &e), &format!("{name}: sketch.read"))?;
+    }
     let answer = root.join(format!("tests/plans/{name}.answer.txt"));
     if answer.exists() {
         let text = fs::read_to_string(&answer).map_err(|e| format!("{name}: {e}"))?;

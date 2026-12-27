@@ -1,7 +1,7 @@
 {
   "$id": "https://github.com/sikkatu/SIKKATU/schema/project.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Sikkatu project.json, schema 1.15.0",
+  "title": "Sikkatu project.json, schema 1.16.0",
   "description": "The whole model, one `project.json`.",
   "type": "object",
   "properties": {
@@ -1784,6 +1784,17 @@
         },
         "shape": {
           "$ref": "#/$defs/FootprintShape"
+        },
+        "yard": {
+          "description": "Where the yard between the wings of an L looks (schema 1.16, PR 5.7).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/YardWish"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "additionalProperties": false,
@@ -5998,6 +6009,26 @@
         },
         {
           "$ref": "#/$defs/Mm"
+        }
+      ]
+    },
+    "YardWish": {
+      "description": "Where the yard of an L-shaped house looks (schema 1.16).",
+      "oneOf": [
+        {
+          "description": "To the sun.",
+          "type": "string",
+          "const": "sun"
+        },
+        {
+          "description": "Into the shade of the house.",
+          "type": "string",
+          "const": "shade"
+        },
+        {
+          "description": "Away from the road.",
+          "type": "string",
+          "const": "away"
         }
       ]
     }

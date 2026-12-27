@@ -29,15 +29,16 @@ use std::num::NonZeroU64;
 
 use serde::Serialize;
 use serde_json::{json, Value};
+use sikkatu_geom::utm::inverse;
 use sikkatu_model::{
     Adjacency, AdjacencyRule, AnyLevel, AreaRange, AsId, Assumption, Budget, Deg, EavesWish,
-    EdgeWish, Fact, Footprint, FootprintShape, Glazing, Impact, Mm, ProgramLevel, ProgramRoom,
-    Project, Real, RoofWish, RoofWishKind, RoomKind, SchemaVersion, Source, SpcId, Xy,
+    EdgeWish, Fact, Footprint, FootprintShape, Glazing, Hemisphere, Impact, Mm, ProgramLevel,
+    ProgramRoom, Project, Real, RoofWish, RoofWishKind, RoomKind, SchemaVersion, Source, SpcId, Xy,
     SCHEMA_VERSION,
 };
 
 use crate::data::{defaults, fold, kind, kind_key};
-use crate::facts::{AreaBound, BriefFacts, RoofPart, RoofSaid, RoomSaid, Said};
+use crate::facts::{AreaBound, BriefFacts, FootprintSaid, RoofPart, RoofSaid, RoomSaid, Said};
 
 /// The language names are given in: the language of the brief (PR 3.17).
 pub use sikkatu_model::Lang;
@@ -177,6 +178,65 @@ fn roof_wish(
     Ok(Some(Fact::new(w, user(op, &words.join("; ")))))
 }
 
+/// The outline of the house after the statements of one reply about it: its limits, its shape
+/// and where the yard of an L looks, each its own part (PR 5.7). Two that differ in the same
+/// part are a conflict; what none of them says stays as it `was`, but a rectangle has no
+/// yard.
+fn footprint_wish(
+    said: &[Said<FootprintSaid>],
+    was: Option<&Fact<Footprint>>,
+    op: u64,
+) -> Result<Option<Fact<Footprint>>, Conflict> {
+    if said.is_empty() {
+        return Ok(None);
+    }
+    fn part<T: Copy + PartialEq>(
+        said: &[Said<FootprintSaid>],
+        of: impl Fn(&FootprintSaid) -> Option<T>,
+        agree: &mut bool,
+    ) -> Option<T> {
+        let mut all = said.iter().filter_map(|s| of(&s.value));
+        let first = all.next()?;
+        *agree &= all.all(|v| v == first);
+        Some(first)
+    }
+    let mut agree = true;
+    let area = part(said, |v| v.max_area_m2, &mut agree);
+    let side = part(said, |v| v.max_side_m, &mut agree);
+    let shape = part(said, |v| v.shape, &mut agree);
+    let yard = part(said, |v| v.yard, &mut agree);
+    if !agree {
+        one("footprint", said)?;
+    }
+    let old = was.map(|f| &f.value);
+    // A yard to the sun is that of an L.
+    let shape = shape
+        .or(yard.map(|_| FootprintShape::L))
+        .or(old.map(|o| o.shape))
+        .unwrap_or(FootprintShape::Any);
+    let v = Footprint {
+        max_area_m2: area.map(Real).or(old.and_then(|o| o.max_area_m2)),
+        max_side_mm: side.map(|m| Mm(mm(m))).or(old.and_then(|o| o.max_side_mm)),
+        shape,
+        yard: yard
+            .or(old.and_then(|o| o.yard))
+            .filter(|_| shape != FootprintShape::Rect),
+    };
+    if let Some(f) = was.filter(|f| f.value == v) {
+        return Ok(Some(f.clone()));
+    }
+    let mut words: Vec<&str> = Vec::new();
+    if let Some(Source::User { quote, .. }) = was.map(|f| &f.source) {
+        words.push(quote);
+    }
+    for s in said {
+        if !words.contains(&s.source.quote.as_str()) {
+            words.push(&s.source.quote);
+        }
+    }
+    Ok(Some(Fact::new(v, user(op, &words.join("; ")))))
+}
+
 /// Metres to whole millimetres.
 fn mm(m: f64) -> i64 {
     (m * 1000.0).round() as i64
@@ -303,7 +363,7 @@ pub fn apply(p: &mut Project, f: &BriefFacts, op: u64, lang: Lang) -> Result<App
     let plot = one("plot", &f.plot)?;
     let setback = one("setback_m", &f.setback_m)?;
     let total = one("total_area_m2", &f.total_area_m2)?;
-    let footprint = one("footprint", &f.footprint)?;
+    let footprint = footprint_wish(&f.footprint, p.brief.footprint.as_ref(), op)?;
     let roof = roof_wish(&f.roof, p.brief.roof.as_ref(), op)?;
     let style = one("style", &f.style)?;
     let budget = one("budget", &f.budget)?;
@@ -329,13 +389,8 @@ pub fn apply(p: &mut Project, f: &BriefFacts, op: u64, lang: Lang) -> Result<App
     if let Some(s) = total {
         b.total_area_m2 = Some(Fact::new(Real(s.value), user(op, &s.source.quote)));
     }
-    if let Some(s) = footprint {
-        let v = Footprint {
-            max_area_m2: s.value.max_area_m2.map(Real),
-            max_side_mm: s.value.max_side_m.map(|m| Mm(mm(m))),
-            shape: s.value.shape.unwrap_or(FootprintShape::Any),
-        };
-        b.footprint = Some(Fact::new(v, user(op, &s.source.quote)));
+    if let Some(wish) = footprint {
+        b.footprint = Some(wish);
     }
     if let Some(wish) = roof {
         b.roof = Some(wish);
@@ -516,6 +571,34 @@ pub fn fit_site(p: &mut Project) {
     }
 }
 
+/// The setback of a plot nobody has named one for, and the country it is usual in: the one
+/// the user has named or the plot lies in by its place on the map (PR 5.7). The language of
+/// the user says nothing of where he builds.
+fn setback_of(p: &Project) -> (i64, Option<String>) {
+    let d = defaults();
+    let own = |c: String| Some((*d.setback_by_country.get(&c)?, Some(c)));
+    country_of(p).and_then(own).unwrap_or((d.setback_mm, None))
+}
+
+/// The country the user has named, else the one a borehole or the plot lies in by its place
+/// on the map.
+fn country_of(p: &Project) -> Option<String> {
+    if let Some(c) = &p.design_settings.country {
+        return Some(c.clone());
+    }
+    let mut holes = p.geology.boreholes.iter();
+    let hole = holes.find_map(|b| Some((b.lat?.0, b.lon?.0)));
+    let plot = || {
+        let o = &p.site.utm_origin.as_ref()?.value;
+        let south = o.hemisphere == Hemisphere::S;
+        let (e, n) = (o.east_mm as f64 / 1000.0, o.north_mm as f64 / 1000.0);
+        Some(inverse(o.zone, south, e, n))
+    };
+    let (lat, lon) = hole.or_else(plot)?;
+    let there = crate::data::lands().iter().find(|l| l.holds(lat, lon));
+    there.map(|l| l.country.clone())
+}
+
 /// The defaults the brief takes by itself: setbacks of a plot without them, bathrooms
 /// of bedrooms without them, and the knowledge of an architect (`crate::program`: the
 /// living room, the rooms of the size of the house). Returns the assumptions added or
@@ -523,24 +606,29 @@ pub fn fit_site(p: &mut Project) {
 pub fn defaults_of(p: &mut Project) -> Vec<Value> {
     let d = defaults();
     let mut out = Vec::new();
-    // Setbacks.
+    // Setbacks: those of the country, once it is known (PR 5.7).
+    let (setback, country) = setback_of(p);
     let sides = p.site.boundary.as_ref().map(|b| b.value.len());
     if let (Some(n), None) = (sides, &p.site.setbacks) {
         let rule = Source::Default {
             rule: RULE_SETBACK.to_string(),
         };
-        p.site.setbacks = Some(Fact::new(vec![Mm(d.setback_mm); n], rule));
+        p.site.setbacks = Some(Fact::new(vec![Mm(setback); n], rule));
     }
-    let by_default = p
-        .site
-        .setbacks
-        .as_ref()
-        .is_some_and(|s| matches!(&s.source, Source::Default { rule } if rule == RULE_SETBACK));
-    let text = by_default.then(|| {
-        crate::data::defaults_texts()
-            .texts
-            .setback
-            .replace("{mm}", &d.setback_mm.to_string())
+    let ours = p.site.setbacks.as_mut();
+    let ours =
+        ours.filter(|s| matches!(&s.source, Source::Default { rule } if rule == RULE_SETBACK));
+    let text = ours.map(|s| {
+        s.value.iter_mut().for_each(|m| *m = Mm(setback));
+        let t = &crate::data::defaults_texts().texts;
+        let mm = setback.to_string();
+        match country.and_then(|c| t.countries.get(&c)) {
+            Some(name) => t
+                .setback_country
+                .replace("{mm}", &mm)
+                .replace("{country}", name),
+            None => t.setback.replace("{mm}", &mm),
+        }
     });
     out.extend(assume(p, RULE_SETBACK, text));
 
@@ -1384,7 +1472,7 @@ fn links(p: &mut Project, f: &BriefFacts, op: u64, out: &mut Applied) {
 mod tests {
     use super::*;
     use crate::facts::{Feature, GlazingSaid, LinkSaid, Plot, Quote, RoomSaid};
-    use sikkatu_model::{Facade, Side, Timestamp, Title, Uuid};
+    use sikkatu_model::{Facade, Side, Timestamp, Title, UtmOrigin, Uuid, YardWish};
 
     fn project() -> Project {
         Project::new(
@@ -1493,6 +1581,175 @@ mod tests {
             let c = say(&mut p, &[(a, "one"), (b, "another")]).unwrap_err();
             assert_eq!(c.field, "roof");
         }
+    }
+
+    /// The outline of the house is said in pieces too (PR 5.7): a limit stays when a shape is
+    /// named, a yard makes an L, a rectangle has none; two shapes at once are the user's to
+    /// settle.
+    #[test]
+    fn the_outline_is_put_together_from_what_is_said_of_it() {
+        let mut p = project();
+        let mut op = 0;
+        let mut say = |p: &mut Project, said: &[(FootprintSaid, &str)]| {
+            op += 1;
+            let f = BriefFacts {
+                footprint: said.iter().map(|(v, q)| Said::new(v.clone(), q)).collect(),
+                ..BriefFacts::default()
+            };
+            apply(p, &f, op, Lang::En).map(|a| a.facts_added)
+        };
+        let of = |max_area_m2, shape, yard| FootprintSaid {
+            max_area_m2,
+            max_side_m: None,
+            shape,
+            yard,
+        };
+        let line = |p: &Project| {
+            sikkatu_model::lang::with(Lang::En, || {
+                let lines = crate::summary::state_lines(p);
+                lines.into_iter().find(|l| l.starts_with("Shape"))
+            })
+        };
+        say(
+            &mut p,
+            &[(of(Some(150.0), None, None), "no more than 150 m2")],
+        )
+        .unwrap();
+        assert_eq!(line(&p), None);
+        say(
+            &mut p,
+            &[(of(None, None, Some(YardWish::Sun)), "a yard to the sun")],
+        )
+        .unwrap();
+        let f = p.brief.footprint.clone().unwrap();
+        assert_eq!(f.value.max_area_m2, Some(Real(150.0)));
+        assert_eq!(f.value.shape, FootprintShape::L);
+        assert_eq!(f.source, user(2, "no more than 150 m2; a yard to the sun"));
+        assert_eq!(
+            line(&p).unwrap(),
+            "Shape of the house: an L, the yard to the sun."
+        );
+        let rect = of(None, Some(FootprintShape::Rect), None);
+        say(&mut p, &[(rect.clone(), "a rectangle")]).unwrap();
+        let v = p.brief.footprint.clone().unwrap().value;
+        assert_eq!((v.shape, v.yard), (FootprintShape::Rect, None));
+        assert_eq!(line(&p).unwrap(), "Shape of the house: a rectangle.");
+        assert!(say(&mut p, &[(rect.clone(), "a rectangle")])
+            .unwrap()
+            .is_empty());
+        let l = of(None, Some(FootprintShape::L), None);
+        let c = say(&mut p, &[(rect, "a rectangle"), (l, "an L")]).unwrap_err();
+        assert_eq!(c.field, "footprint");
+    }
+
+    /// The shape of the house is asked for where an L is worth it, before the roof over it
+    /// (PR 5.7).
+    #[test]
+    fn the_shape_of_a_large_one_storey_house_is_asked_for() {
+        let asked = |storeys: u8, area: f64, shape: Option<FootprintShape>| -> Vec<String> {
+            let mut p = project();
+            let mut f = BriefFacts::default();
+            f.levels_count.push(Said::new(storeys, "storeys"));
+            f.total_area_m2.push(Said::new(area, "area"));
+            f.entry_side.push(Said::new(Side::S, "south"));
+            f.plot.push(Said::new(
+                crate::facts::Plot {
+                    width_m: 30.0,
+                    depth_m: 40.0,
+                },
+                "30 by 40 m",
+            ));
+            f.rooms.push(group(RoomKind::Bedroom, 3, "three bedrooms"));
+            if let Some(s) = shape {
+                f.footprint.push(Said::new(
+                    FootprintSaid {
+                        max_area_m2: None,
+                        max_side_m: None,
+                        shape: Some(s),
+                        yard: None,
+                    },
+                    "shape",
+                ));
+            }
+            apply(&mut p, &f, 1, Lang::En).unwrap();
+            let q = crate::summary::missing(&p).questions;
+            q.into_iter().map(|q| q.field).collect()
+        };
+        let has = |v: Vec<String>| {
+            let at = |f: &str| v.iter().position(|x| x == f);
+            assert!(at("shape").is_none_or(|a| at("roof").is_some_and(|b| a < b)));
+            at("shape").is_some()
+        };
+        assert!(has(asked(1, 160.0, None)));
+        assert!(!has(asked(1, 100.0, None)));
+        assert!(!has(asked(2, 160.0, None)));
+        assert!(!has(asked(1, 160.0, Some(FootprintShape::L))));
+        assert!(!has(asked(1, 160.0, Some(FootprintShape::Any))));
+    }
+
+    /// The setback of a plot nobody has named is that of its country, once the user names the
+    /// country or the plot is on the map; the language of the user says nothing (PR 5.7).
+    #[test]
+    fn the_setback_is_that_of_the_country() {
+        let mut p = project();
+        p.brief.lang = Some(Lang::Ru);
+        let mut f = BriefFacts::default();
+        f.plot.push(Said::new(
+            crate::facts::Plot {
+                width_m: 20.0,
+                depth_m: 30.0,
+            },
+            "20 by 30 m",
+        ));
+        apply(&mut p, &f, 1, Lang::Ru).unwrap();
+        let now = |p: &Project| {
+            let s = p.site.setbacks.clone().unwrap();
+            let told = p
+                .brief
+                .assumptions
+                .iter()
+                .find(|a| has_rule(a, RULE_SETBACK));
+            (s.value[0].0, told.map(|a| a.text.clone()))
+        };
+        let (mm, common) = now(&p);
+        assert_eq!(mm, 2000);
+        p.design_settings.country = Some("ru".into());
+        defaults_of(&mut p);
+        let (mm, told) = now(&p);
+        assert_eq!(mm, 3000);
+        assert_ne!(told, common);
+        p.design_settings.country = Some("th".into());
+        defaults_of(&mut p);
+        assert_eq!(now(&p).0, 2000);
+        assert_ne!(now(&p).1, common);
+        // By the place on the map: by Moscow, on Phuket and in Mexico, whose is not known.
+        p.design_settings.country = None;
+        let source = Source::Assumption {
+            reason: "test".into(),
+        };
+        let mut at = |zone, east_m: i64, north_m: i64| {
+            let there = UtmOrigin {
+                zone,
+                hemisphere: Hemisphere::N,
+                east_mm: east_m * 1000,
+                north_mm: north_m * 1000,
+                grid_angle_deg: Default::default(),
+            };
+            p.site.utm_origin = Some(Fact::new(there, source.clone()));
+            defaults_of(&mut p);
+            (now(&p).0, now(&p).1 == common)
+        };
+        assert_eq!(at(37, 413_000, 6_180_000), (3000, false));
+        assert_eq!(at(47, 430_000, 870_000), (2000, false));
+        assert_eq!(at(14, 486_000, 2_148_000), (2000, true));
+        p.site.utm_origin = None;
+        // What the user names stays.
+        let mut f = BriefFacts::default();
+        f.setback_m.push(Said::new(4.0, "4 m"));
+        apply(&mut p, &f, 2, Lang::Ru).unwrap();
+        p.design_settings.country = Some("ru".into());
+        defaults_of(&mut p);
+        assert_eq!(now(&p), (4000, None));
     }
 
     /// The program asks for the roof once it knows what it cannot do without, and not when it

@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! Step 8 of the candidates: the roof over the outline (`data/roof.json`), flat or shed, and
-//! over a rectangle a gable or a hip (PR 5.7); over any other outline it is flat until the
-//! next part of PR 5.7, and the answer says so.
+//! Step 8 of the candidates: the roof over the outline (`data/roof.json`), flat or shed, a
+//! gable or a hip (PR 5.7), over a rectangle or over any outline whose sides run along x or
+//! along y.
 //!
 //! The plane of a roof is its underside. A flat roof lies on the top of the walls of the
 //! highest storey. A shed roof rises across the short side of the outline from the top of
 //! the low wall, the high edge on the side nearest north. The slopes of a gable and of a hip
 //! roof start at the tops of their walls and rise to the middle: a gable has two, along the
 //! long sides, a hip four, a pyramid over a square. The slope is the one the brief names,
-//! else that of the kind.
+//! else that of the kind. Over an L, a T or a U a slope of one pitch rises from every side of
+//! the outline and the wings meet in valleys ([`crate::skeleton`]); a gable stands on the ends
+//! of the wings, the outer corners keep their hips.
 //!
 //! * The ridge runs along the longer side: the rafters are short and the house is low.
 //!   Where the sides are nearly equal it runs the way that leaves the eaves the longer, then
@@ -33,7 +35,7 @@
 //! stays flat all the same: two of its sides are level.
 
 use sikkatu_geom::ortho::Rect;
-use sikkatu_geom::Region;
+use sikkatu_geom::{Poly, Pt, Region};
 use sikkatu_model::catalog::{roof_rules, RoofData};
 use sikkatu_model::input::num;
 use sikkatu_model::program::plan_rules;
@@ -46,15 +48,15 @@ use sikkatu_model::{
 use sikkatu_verify::layout::wall_line;
 use sikkatu_verify::plan::{fill, levels_in_order, plan_texts, roof_top};
 
+use crate::corner::{moved_out, within};
 use crate::footprint::{buildable, east_west, inside};
+use crate::skeleton::{self, PARTS};
 
 /// The roof of a variant and the walls it raises.
 #[derive(Clone, Debug)]
 pub struct Built {
     pub roof: Roof,
     pub raised: Vec<Raised>,
-    /// A pitched roof was wanted where the generator does not make one yet.
-    pub pitched_later: bool,
     /// What the user is told of a gable or hip roof, a sentence or two; empty for another.
     pub said: String,
 }
@@ -89,6 +91,16 @@ pub fn kind_for(p: &Project) -> RoofKind {
         Some(RoofWishKind::Gable) => RoofKind::Gable,
         Some(RoofWishKind::Hip) => RoofKind::Hip,
         Some(RoofWishKind::Any) | None => roof_rules().default_kind,
+    }
+}
+
+/// The kind of roof over an outline that is no rectangle: as the brief says, else a hip (PR
+/// 5.7).
+fn kind_over(p: &Project) -> RoofKind {
+    let said = p.brief.roof.as_ref().map(|w| w.value.kind);
+    match said {
+        None | Some(RoofWishKind::Any) => roof_rules().outline_kind,
+        Some(_) => kind_for(p),
     }
 }
 
@@ -148,6 +160,115 @@ impl Pitch {
 pub struct Shape {
     slopes: Vec<(Foot, Vec<(i64, i64)>)>,
     pitch: Pitch,
+    /// Over an outline that is no rectangle a slope lies over its own part of the plan and
+    /// says nothing of the rest (PR 5.7).
+    own: bool,
+}
+
+/// The outline `ring` in the parts of a millimetre slopes are worked out in.
+fn fine(ring: &[(i64, i64)]) -> Poly {
+    let pts = ring.iter().map(|q| Pt::new(q.0 * PARTS, q.1 * PARTS));
+    Poly::new(pts.collect())
+}
+
+/// What two outlines have in common.
+fn pieces(a: &Poly, b: &Poly) -> Option<Vec<Poly>> {
+    let r = sikkatu_geom::intersection(a, b).ok()?;
+    Some(r.shapes.into_iter().map(|s| s.outer).collect())
+}
+
+/// A gable at the end of a wing, the side `s` of the outline of the house: the hip there goes,
+/// and the slopes of the two long sides of the wing go on to the end of the roof and meet in
+/// the ridge half way between them (PR 5.7).
+fn gable_end(faces: &mut Vec<(Foot, Poly)>, s: &skeleton::Side, o: Overhang) -> Option<()> {
+    let (lo, hi) = (s.lo - o.eaves * PARTS, s.hi + o.eaves * PARTS);
+    let hip = faces.iter().position(|(f, p)| {
+        let on = |q: &Pt| (lo..=hi).contains(if s.along_x { &q.x } else { &q.y });
+        (f.along_x, f.pos * PARTS, f.inwards) == (s.along_x, s.pos, s.inwards)
+            && p.len() == 3
+            && p.points().iter().all(on)
+    })?;
+    faces.remove(hip);
+    let mid = (s.lo + s.hi) / 2;
+    let out = s.pos - s.inwards * o.eaves.max(o.rake) * PARTS;
+    let top = s.pos + s.inwards * (s.hi - s.lo) / 2;
+    for (from, to, line, inwards) in [(lo, mid, s.lo, 1), (mid, hi, s.hi, -1)] {
+        let (a, b) = (out.min(top), out.max(top));
+        let half = if s.along_x {
+            Rect::new(from, a, to, b).poly()
+        } else {
+            Rect::new(a, from, b, to).poly()
+        };
+        let beside = |(f, p): &(Foot, Poly)| {
+            (f.along_x, f.pos * PARTS, f.inwards) == (!s.along_x, line, inwards)
+                && pieces(p, &half).is_some_and(|v| v.iter().any(|q| q.area() > 0))
+        };
+        let slope = faces.iter_mut().find(|x| beside(x))?;
+        let whole = sikkatu_geom::union(&slope.1, &half).ok()?;
+        slope.1 = whole.shapes.into_iter().next()?.outer;
+    }
+    Some(())
+}
+
+/// Whether a point lies inside an outline or within 2 mm of it: the corners of the slopes are
+/// rounded.
+fn over_point(ring: &[(i64, i64)], q: (i64, i64)) -> bool {
+    let n = ring.len();
+    let mut inside = false;
+    for i in 0..n {
+        let (a, b) = (ring[i], ring[(i + 1) % n]);
+        let (dx, dy) = ((b.0 - a.0) as f64, (b.1 - a.1) as f64);
+        let (x, y) = ((q.0 - a.0) as f64, (q.1 - a.1) as f64);
+        let long = (dx * dx + dy * dy).max(1.0);
+        let t = ((x * dx + y * dy) / long).clamp(0.0, 1.0);
+        let (ex, ey) = (x - dx * t, y - dy * t);
+        if ex * ex + ey * ey <= 4.0 {
+            return true;
+        }
+        if (a.1 > q.1) != (b.1 > q.1) && x < y / dy * dx {
+            inside = !inside;
+        }
+    }
+    inside
+}
+
+/// The plan on both sides of the line `to` deep inside `foot`, the band along the eaves first.
+fn halves(foot: Foot, to: i64) -> [Poly; 2] {
+    let line = (foot.pos + foot.inwards * to) * PARTS;
+    let far = 1_000_000 * PARTS;
+    let half = |low: bool| {
+        let (a, b) = if low {
+            (line - far, line)
+        } else {
+            (line, line + far)
+        };
+        if foot.along_x {
+            Rect::new(-far, a, far, b).poly()
+        } else {
+            Rect::new(a, -far, b, far).poly()
+        }
+    };
+    [half(foot.inwards > 0), half(foot.inwards < 0)]
+}
+
+/// The outline of a slope in whole millimetres, its lower edge first.
+fn from_eaves(foot: Foot, p: &Poly) -> Option<Vec<(i64, i64)>> {
+    let mm = |v: i64| (2 * v + PARTS).div_euclid(2 * PARTS);
+    let mut r: Vec<(i64, i64)> = skeleton::tidy(p)
+        .iter()
+        .map(|q| (mm(q.x), mm(q.y)))
+        .collect();
+    r.dedup();
+    let n = r.len();
+    if n < 3 {
+        return None;
+    }
+    let low = r.iter().map(|&q| foot.depth(q)).min()?;
+    let on = |k: usize| foot.depth(r[k % n]) == low;
+    if let Some(k) = (0..n).find(|&k| on(k) && on(k + 1)) {
+        r.rotate_left(k);
+    }
+    Some(r)
 }
 
 /// The slope over `ring` cut in two at the line `to` deep inside its foot: the band along the
@@ -205,7 +326,95 @@ impl Shape {
             Some((_, to)) => slopes.into_iter().flat_map(|s| banded(s, to)).collect(),
             None => slopes,
         };
-        Shape { slopes, pitch }
+        Shape {
+            slopes,
+            pitch,
+            own: false,
+        }
+    }
+
+    /// A hip or a gable roof over the outline `ring` of any shape, counterclockwise with every
+    /// side along x or y; `ends` are the sides a gable stands on (PR 5.7).
+    pub fn over(ring: &[(i64, i64)], ends: &[bool], o: Overhang, pitch: Pitch) -> Option<Shape> {
+        let grown = fine(&moved_out(ring, &|_| o.eaves));
+        let edge = fine(&moved_out(ring, &|i| {
+            if ends[i] {
+                o.rake
+            } else {
+                o.eaves
+            }
+        }));
+        let mut faces: Vec<(Foot, Poly)> = Vec::new();
+        for (side, face) in skeleton::slopes(&grown) {
+            let foot = Foot {
+                along_x: side.along_x,
+                pos: side.pos / PARTS + side.inwards * o.eaves,
+                inwards: side.inwards,
+            };
+            faces.push((foot, face));
+        }
+        let sides = skeleton::sides(fine(ring).points());
+        for s in sides.iter().zip(ends).filter(|x| *x.1).map(|x| x.0) {
+            gable_end(&mut faces, s, o)?;
+        }
+        let mut slopes: Vec<(Foot, Vec<(i64, i64)>)> = Vec::new();
+        for (foot, face) in faces {
+            let mut parts = pieces(&face, &edge)?;
+            if let Some((_, to)) = pitch.edge {
+                let mut cut = Vec::new();
+                for h in &halves(foot, to) {
+                    for q in &parts {
+                        cut.extend(pieces(q, h)?);
+                    }
+                }
+                parts = cut;
+            }
+            slopes.extend(
+                parts
+                    .iter()
+                    .filter_map(|p| Some((foot, from_eaves(foot, p)?))),
+            );
+        }
+        Some(Shape {
+            slopes,
+            pitch,
+            own: true,
+        })
+    }
+
+    /// A shed over the outline `ring` of any shape: `along_y` when it rises along y, `up` when
+    /// toward the larger coordinate (PR 5.7).
+    fn shed_over(ring: &[(i64, i64)], o: i64, pitch: Pitch, along_y: bool, up: bool) -> Shape {
+        let of = |q: &(i64, i64)| if along_y { q.1 } else { q.0 };
+        let (lo, hi) = (ring.iter().map(of).min(), ring.iter().map(of).max());
+        let foot = Foot {
+            along_x: along_y,
+            pos: if up { lo } else { hi }.unwrap_or(0),
+            inwards: if up { 1 } else { -1 },
+        };
+        let whole = moved_out(ring, &|_| o);
+        let whole = Poly::new(
+            whole
+                .iter()
+                .map(|q| Pt::new(q.0 * PARTS, q.1 * PARTS))
+                .collect(),
+        );
+        let parts = match pitch.edge {
+            None => vec![whole],
+            Some((_, to)) => halves(foot, to)
+                .iter()
+                .filter_map(|h| pieces(&whole, h))
+                .flatten()
+                .collect(),
+        };
+        let slopes = parts
+            .iter()
+            .filter_map(|p| Some((foot, from_eaves(foot, p)?)));
+        Shape {
+            slopes: slopes.collect(),
+            pitch,
+            own: true,
+        }
     }
 
     /// A shed over `fp`: `along_y` when it rises along y, `up` when toward the larger
@@ -316,10 +525,26 @@ impl Shape {
         Shape::new(slopes.collect(), pitch)
     }
 
+    /// How deep the slope that goes the least way in from its wall is.
+    fn narrowest(&self) -> i64 {
+        let deep = |(f, r): &(Foot, Vec<(i64, i64)>)| r.iter().map(|&q| f.depth(q)).max();
+        self.slopes.iter().filter_map(deep).min().unwrap_or(0)
+    }
+
+    /// How deep a corner of the slope that starts from `foot` lies.
+    fn deep(&self, foot: &Foot, q: (i64, i64)) -> i64 {
+        if self.own {
+            foot.depth(q)
+        } else {
+            self.depth(q)
+        }
+    }
+
     /// How far inside the nearest of its lines a point lies.
     fn depth(&self, q: (i64, i64)) -> i64 {
         let of = |s: &(Foot, Vec<(i64, i64)>)| s.0.depth(q);
-        self.slopes.iter().map(of).min().unwrap_or(0)
+        let over = |s: &&(Foot, Vec<(i64, i64)>)| !self.own || over_point(&s.1, q);
+        self.slopes.iter().filter(over).map(of).min().unwrap_or(0)
     }
 
     /// The underside over a point against the tops of the walls, whole mm.
@@ -329,18 +554,27 @@ impl Shape {
 
     /// Its planes over walls that end at `z_top`.
     fn planes(&self, z_top: i64) -> Vec<RoofPlane> {
-        let corner = |&(x, y): &(i64, i64)| Xyz::new(x, y, z_top + self.rise((x, y)));
-        let plane = |(_, ring): &(Foot, Vec<(i64, i64)>)| RoofPlane {
-            points: ring.iter().map(corner).collect(),
+        let plane = |(foot, ring): &(Foot, Vec<(i64, i64)>)| {
+            let corner = |&q: &(i64, i64)| {
+                let up = self.pitch.rise(self.deep(foot, q)).round() as i64;
+                Xyz::new(q.0, q.1, z_top + up)
+            };
+            RoofPlane {
+                points: ring.iter().map(corner).collect(),
+            }
         };
         self.slopes.iter().map(plane).collect()
     }
 
     /// Its slopes before their corners are rounded.
     pub fn exact(&self) -> Vec<Slope> {
-        let corner =
-            |&(x, y): &(i64, i64)| [x as f64, y as f64, self.pitch.rise(self.depth((x, y)))];
-        let ring = |s: &(Foot, Vec<(i64, i64)>)| s.1.iter().map(corner).collect();
+        let ring = |(foot, ring): &(Foot, Vec<(i64, i64)>)| {
+            let corner = |&q: &(i64, i64)| {
+                let up = self.pitch.rise(self.deep(foot, q));
+                [q.0 as f64, q.1 as f64, up]
+            };
+            ring.iter().map(corner).collect()
+        };
         let slopes = self.slopes.iter().map(ring);
         slopes.filter_map(Slope::new).collect()
     }
@@ -386,6 +620,35 @@ impl Shape {
     }
 }
 
+/// The sides of the outline `ring` a gable stands on: the ends of its wings, where the slope
+/// of a hip roof is a triangle between two sides that go on past its top; of two ends side
+/// by side the shorter one (PR 5.7).
+fn wing_ends(ring: &[(i64, i64)]) -> Vec<bool> {
+    let all = skeleton::sides(fine(ring).points());
+    let slopes = skeleton::slopes(&fine(ring));
+    let (n, long) = (all.len(), |k: usize| all[k].hi - all[k].lo);
+    let end = |i: usize| {
+        let s = &all[i];
+        let whole = slopes.iter().any(|(f, p)| {
+            (f.along_x, f.pos, f.inwards) == (s.along_x, s.pos, s.inwards)
+                && p.len() == 3
+                && p.points().iter().all(|q| {
+                    let v = if s.along_x { q.x } else { q.y };
+                    s.lo <= v && v <= s.hi
+                })
+        });
+        whole && 2 * long((i + n - 1) % n).min(long((i + 1) % n)) >= long(i)
+    };
+    let mut out: Vec<bool> = (0..n).map(end).collect();
+    for i in 0..n {
+        let j = (i + 1) % n;
+        if out[i] && out[j] {
+            out[if long(i) >= long(j) { i } else { j }] = false;
+        }
+    }
+    out
+}
+
 // ---------------------------------------------------------------- the eaves
 
 /// Why the eaves are shorter than the usual ones.
@@ -397,6 +660,8 @@ pub enum Short {
     Setback,
     /// The windows of the highest storey are under them.
     Openings,
+    /// Across a narrow court there is another wing with eaves of its own (PR 5.7).
+    Court,
 }
 
 /// What the eaves keep to: the plot, the land inside its setbacks.
@@ -441,6 +706,19 @@ impl Land {
         );
         (counted != *fp && !inside(free, &counted)).then_some(Short::Setback)
     }
+
+    /// The same of a roof that goes `of` of a side out from the sides of the outline `ring`
+    /// (PR 5.7).
+    fn against_ring(&self, ring: &[(i64, i64)], of: &dyn Fn(usize) -> i64) -> Option<Short> {
+        let kept = self.kept.as_ref();
+        if kept.is_some_and(|k| !within(k, &moved_out(ring, of))) {
+            return Some(Short::Boundary);
+        }
+        let (into, free) = self.free.as_ref()?;
+        let counted = |i: usize| if of(i) <= *into { 0 } else { of(i) };
+        let any = (0..ring.len()).any(|i| counted(i) > 0);
+        (any && !within(free, &moved_out(ring, &counted))).then_some(Short::Setback)
+    }
 }
 
 /// The longest overhang from `usual` down, a step at a time, that nothing speaks against, and
@@ -458,6 +736,25 @@ fn longest(usual: i64, against: impl Fn(i64) -> Option<Short>) -> (i64, Option<S
         o -= step;
     }
     (o.max(least), why)
+}
+
+/// The longest overhang over the outline `ring` at which the eaves of two walls that look at
+/// each other across a court do not meet, a step short of the middle (PR 5.7).
+fn court(ring: &[(i64, i64)], usual: i64) -> i64 {
+    let step = roof_rules().eaves.step_mm;
+    let pts: Vec<Pt> = ring.iter().map(|q| Pt::new(q.0, q.1)).collect();
+    let all = skeleton::sides(&pts);
+    let mut out = usual;
+    for a in all.iter().filter(|s| s.inwards < 0) {
+        for b in all.iter().filter(|s| s.inwards > 0) {
+            let beside = a.lo - usual < b.hi + usual && b.lo - usual < a.hi + usual;
+            if a.along_x == b.along_x && b.pos > a.pos && beside {
+                let half = ((b.pos - a.pos) / 2 - 1).div_euclid(step) * step;
+                out = out.min(half);
+            }
+        }
+    }
+    out.max(0)
 }
 
 /// The overhang of a gable or hip roof over `fp` and why it is shorter than `usual`.
@@ -748,19 +1045,24 @@ fn over_walls(p: &Project, want: &Want, w: &Worked, id: RofId) -> Option<Built> 
             origin: None,
         },
         raised: raised.collect(),
-        pitched_later: false,
         said: String::new(),
     })
 }
 
-/// A shed roof: across the short side; the high edge on the side whose outward normal
-/// points the most to the north (north is +y turned by the angle of the site).
-fn shed(p: &Project, fp: &Rect, want: &Want, id: RofId) -> Option<Built> {
+/// Which way a shed over `fp` rises: across the short side; the high edge on the side whose
+/// outward normal points the most to the north (north is +y turned by the angle of the site).
+fn rises(p: &Project, fp: &Rect) -> (bool, bool) {
     let t =
         p.site.north_angle_deg.as_ref().map_or(0.0, |a| a.value.0) / 180.0 * core::f64::consts::PI;
     let (nx, ny) = (-libm::sin(t), libm::cos(t));
     let along_y = fp.height() <= fp.width();
     let up = if along_y { ny >= 0.0 } else { nx >= 0.0 };
+    (along_y, up)
+}
+
+/// A shed roof.
+fn shed(p: &Project, fp: &Rect, want: &Want, id: RofId) -> Option<Built> {
+    let (along_y, up) = rises(p, fp);
     let of = |o: i64| Some(crate::build::rect_contour(&fp.grow(o)));
     let o = within_plot(p, want.overhang(), of);
     let w = lowest(p, want, |slope| {
@@ -776,7 +1078,7 @@ fn shed(p: &Project, fp: &Rect, want: &Want, id: RofId) -> Option<Built> {
     })?;
     let mut built = over_walls(p, want, &w, id)?;
     if want.asks() {
-        built.said = say(p, want, &w, &built.roof, fp);
+        built.said = say(p, want, &w, &built.roof, Some(fp));
     }
     Some(built)
 }
@@ -830,7 +1132,7 @@ fn pitched(p: &Project, fp: &Rect, want: &Want, id: RofId) -> Option<Built> {
         }
     })?;
     let mut built = over_walls(p, want, &w, id)?;
-    built.said = say(p, want, &w, &built.roof, fp);
+    built.said = say(p, want, &w, &built.roof, Some(fp));
     Some(built)
 }
 
@@ -844,7 +1146,8 @@ fn sky(height: i64, overhang: i64, tan: f64) -> f64 {
 
 /// What the user is told of the roof: where its ridge runs and how high, how much there is
 /// to cover, what may be laid on it, why its eaves are short, and what came of his wishes.
-fn say(p: &Project, want: &Want, w: &Worked, roof: &Roof, fp: &Rect) -> String {
+/// `fp` is the rectangle it stands on, if it does on one.
+fn say(p: &Project, want: &Want, w: &Worked, roof: &Roof, fp: Option<&Rect>) -> String {
     let t = &plan_texts().roof;
     let (o, along_x) = (w.overhang, w.along_x);
     let m = measure(&slopes_of(roof));
@@ -853,13 +1156,14 @@ fn say(p: &Project, want: &Want, w: &Worked, roof: &Roof, fp: &Rect) -> String {
     let metres = |mm: i64| num(mm as f64 / 1000.0);
     let tenth = |mm: f64| num((mm / 100.0).round() / 10.0);
     let deg = num(roof.slope_deg.0);
-    let side = match (roof.kind, along_x) {
+    let side = fp.map_or(0, |fp| match (roof.kind, along_x) {
         (RoofKind::Hip, _) => fp.width().max(fp.height()),
         (_, true) => fp.width(),
         (_, false) => fp.height(),
-    };
+    });
     let first = match roof.kind {
         RoofKind::Shed => &t.shed,
+        _ if fp.is_none() => &t.wings,
         _ if m.ridge_mm > 0.0 => &t.ridge,
         _ => &t.peak,
     };
@@ -867,6 +1171,7 @@ fn say(p: &Project, want: &Want, w: &Worked, roof: &Roof, fp: &Rect) -> String {
         first,
         &[
             ("side", metres(side)),
+            ("valley", tenth(m.valley_mm)),
             ("top", tenth(top)),
             ("area", num((m.area_mm2 / 1e6).round())),
             ("eaves", metres(o.eaves - face)),
@@ -893,6 +1198,7 @@ fn say(p: &Project, want: &Want, w: &Worked, roof: &Roof, fp: &Rect) -> String {
             Short::Boundary => "boundary",
             Short::Setback => "setback",
             Short::Openings => "openings",
+            Short::Court => "court",
         };
         let texts = if usual == want.data.overhang_mm {
             &t.short
@@ -931,18 +1237,107 @@ fn say(p: &Project, want: &Want, w: &Worked, roof: &Roof, fp: &Rect) -> String {
     out
 }
 
-/// The roof over an outline that is not a rectangle (an L-shaped house drawn by its
-/// owner): flat, over the outline set out by the overhang of a flat roof all round; a
-/// pitched roof over such an outline comes with the next part of PR 5.7, and the answer
-/// says so (`pitched_later` unless the brief asked for a flat roof). `outline` runs around
-/// the lowest storey by the axes of its outside walls; every side is along x or y.
+/// The roof over an outline that is not a rectangle: an L the generator made or a house its
+/// owner drew (PR 5.7). A slope goes up from every side of it, or a gable stands on the ends
+/// of its wings; a shed is one plane over all of it, a flat roof the outline set out by the
+/// overhang all round. `outline` runs around the storey by the axes of its outside walls;
+/// every side is along x or y.
 pub fn place_outline(p: &Project, outline: &[sikkatu_model::Xy]) -> Option<Built> {
-    let want = Want::of(p, RoofKind::Flat);
     let id = RofId::new(p.meta.next_id.get("rof").copied().unwrap_or(1).max(1));
+    let want = Want::of(p, kind_over(p));
+    if want.kind != RoofKind::Flat && want.slope() != 0.0 {
+        if let Some(b) = pitched_outline(p, outline, &want, id.clone()) {
+            return Some(b);
+        }
+    }
+    let want = Want::of(p, RoofKind::Flat);
     let of = |o: i64| over_outline(outline, o);
     let o = within_plot(p, want.overhang(), of);
-    let mut built = flat(p, of(o)?, o, want.data, id)?;
-    built.pitched_later = kind_for(p) != RoofKind::Flat;
+    flat(p, of(o)?, o, want.data, id)
+}
+
+/// A shed, a gable or a hip roof over an outline that is not a rectangle.
+fn pitched_outline(
+    p: &Project,
+    outline: &[sikkatu_model::Xy],
+    want: &Want,
+    id: RofId,
+) -> Option<Built> {
+    let pts = outline.iter().map(|v| Pt::new(v.0 .0, v.1 .0));
+    // The roof goes over a slit in the outline, and not round it.
+    let slit = (roof_rules().slit_mm - 1) / 2;
+    let whole = skeleton::without_slits(&Poly::new(pts.collect()), slit);
+    let ring = skeleton::tidy(&whole);
+    let ring: Vec<(i64, i64)> = ring.iter().map(|q| (q.x, q.y)).collect();
+    let w = if want.kind == RoofKind::Shed {
+        let (xs, ys) = (ring.iter().map(|q| q.0), ring.iter().map(|q| q.1));
+        let whole = Rect::new(xs.clone().min()?, ys.clone().min()?, xs.max()?, ys.max()?);
+        let (along_y, up) = rises(p, &whole);
+        let of = |o: i64| over_outline(outline, o);
+        let o = within_plot(p, court(&ring, want.overhang()), of);
+        lowest(p, want, |slope| {
+            let edge = want.edge(slope, o, whole.width().min(whole.height()));
+            Worked {
+                shape: Shape::shed_over(&ring, o, Pitch::of(slope, edge), along_y, up),
+                slope,
+                edge,
+                along_x: along_y,
+                overhang: Overhang { eaves: o, rake: o },
+                short: None,
+            }
+        })?
+    } else {
+        let gable = want.kind == RoofKind::Gable;
+        let land = Land::of(p, roof_rules().eaves.to_boundary_mm);
+        let wanted = want.overhang();
+        let usual = court(&ring, wanted);
+        let ends = if gable {
+            wing_ends(&moved_out(&ring, &|_| usual))
+        } else {
+            vec![false; ring.len()]
+        };
+        let narrow = (usual < wanted).then_some(Short::Court);
+        let least = plan_rules().wall_external_mm / 2;
+        let against =
+            |o: Overhang| land.against_ring(&ring, &|i| if ends[i] { o.rake } else { o.eaves });
+        lowest(p, want, |slope| {
+            let tan = tangent(want.edge_slope(slope).unwrap_or(slope));
+            let free = over_openings(p, tan, None).min(usual);
+            let (eaves, why) = longest(free, |o| {
+                against(Overhang {
+                    eaves: o,
+                    rake: if gable { least } else { o },
+                })
+            });
+            let why = why.or((free < usual).then_some(Short::Openings));
+            let (rake, short) = if gable {
+                longest(usual, |o| against(Overhang { eaves, rake: o }))
+            } else {
+                (eaves, None)
+            };
+            let o = Overhang { eaves, rake };
+            let shape = |edge| Shape::over(&ring, &ends, o, Pitch::of(slope, edge));
+            // The band along the eaves goes round the narrowest wing too.
+            let run = shape(None).as_ref().map_or(0, Shape::narrowest);
+            let edge = want.edge(slope, o.eaves, run);
+            Worked {
+                shape: shape(edge)
+                    .unwrap_or_else(|| Shape::new(Vec::new(), Pitch::of(slope, edge))),
+                slope,
+                edge,
+                along_x: true,
+                overhang: o,
+                short: why.or(short).or(narrow),
+            }
+        })?
+    };
+    if w.shape.slopes.is_empty() {
+        return None;
+    }
+    let mut built = over_walls(p, want, &w, id)?;
+    if want.kind != RoofKind::Shed || want.asks() {
+        built.said = say(p, want, &w, &built.roof, None);
+    }
     Some(built)
 }
 
@@ -969,7 +1364,6 @@ fn flat(
             origin: None,
         },
         raised: Vec::new(),
-        pitched_later: false,
         said: String::new(),
     })
 }

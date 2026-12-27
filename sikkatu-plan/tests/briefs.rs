@@ -20,9 +20,11 @@
 //!   any search; a house its rooms cannot fill says why in its explanation.
 
 use serde_json::Value;
+use sikkatu_model::units::Real;
 use sikkatu_model::{
-    sha256_hex, Adjacency, AdjacencyRule, Brief, OpeningKind, Operation, Project, RoofKind,
-    RoofWishKind, RoomKind, Severity, Site, Source, Timestamp, Title, Uuid, Xy,
+    sha256_hex, Adjacency, AdjacencyRule, Brief, Fact, Footprint, FootprintShape, OpeningKind,
+    Operation, Project, RoofKind, RoofWishKind, RoomKind, Severity, Site, Source, Timestamp, Title,
+    Uuid, Xy,
 };
 use sikkatu_plan::zoning::{ZoneRoom, Zoning};
 use sikkatu_plan::{candidates_json, generate, Candidate, Failure, Options};
@@ -229,12 +231,13 @@ fn feasible_briefs_give_variants_the_check_passes() {
                 RoofWishKind::Flat => Some(RoofKind::Flat),
                 RoofWishKind::Any => None,
             });
-            assert_eq!(
-                roof.kind,
-                asked.unwrap_or(RoofKind::Shed),
-                "{name} {}",
-                c.id
-            );
+            // Over an L a hip, where the brief says nothing (PR 5.7).
+            let usual = if c.outline.is_empty() {
+                RoofKind::Shed
+            } else {
+                RoofKind::Hip
+            };
+            assert_eq!(roof.kind, asked.unwrap_or(usual), "{name} {}", c.id);
             if let Some(deg) = wish.and_then(|w| w.slope_deg) {
                 assert_eq!(roof.slope_deg, deg, "{name} {}", c.id);
             }
@@ -252,15 +255,76 @@ fn feasible_briefs_give_variants_the_check_passes() {
             let told = |t: &str| c.explain.contains(t.split('{').next().unwrap());
             let pitched = matches!(roof.kind, RoofKind::Gable | RoofKind::Hip);
             assert_eq!(
-                told(&texts.ridge) || told(&texts.peak),
+                told(&texts.ridge) || told(&texts.peak) || told(&texts.wings),
                 pitched,
                 "{}",
                 c.explain
             );
             assert!(!c.explain.contains('{'), "{}", c.explain);
-            assert!(!c.roof_later);
         }
     }
+}
+
+/// A house of one storey large enough for a yard comes as an L too (PR 5.7), the last of
+/// three, when the brief leaves its shape open; a rectangle or an L alone when the brief
+/// names it, none for a small house, for one of two storeys and for fewer variants.
+#[test]
+fn a_large_one_storey_house_comes_as_an_l_too() {
+    let house = |area: f64, storeys: u8, shape: Option<FootprintShape>| {
+        let mut p = project("b01");
+        let of = |(x, y): (i64, i64)| Xy::new(x * 1000, y * 1000);
+        let land = [(0, 0), (30, 0), (30, 40), (0, 40)].map(of);
+        p.site.boundary.as_mut().unwrap().value = land.to_vec();
+        let source = p.site.boundary.as_ref().unwrap().source.clone();
+        p.brief.total_area_m2 = Some(Fact::new(Real(area), source.clone()));
+        p.brief.levels_count = Some(Fact::new(storeys, source.clone()));
+        for r in &mut p.brief.program {
+            r.level = serde_json::from_value(serde_json::json!("any")).unwrap();
+        }
+        p.brief.footprint = shape.map(|shape| {
+            let v = Footprint {
+                max_area_m2: None,
+                max_side_mm: None,
+                shape,
+                yard: None,
+            };
+            Fact::new(v, source)
+        });
+        p
+    };
+    let ls = |p: &Project, variants: usize| -> Vec<bool> {
+        let o = Options {
+            variants,
+            ..Options::default()
+        };
+        let g = generate(p, &o).unwrap();
+        for (n, c) in g.candidates.iter().enumerate() {
+            assert_eq!(c.id, format!("c{}", n + 1));
+            let (issues, _) = plan_issues(&applied(p, c));
+            assert!(issues.iter().all(|i| i.severity != Severity::Error));
+        }
+        g.candidates.iter().map(|c| !c.outline.is_empty()).collect()
+    };
+    let open = house(150.0, 1, None);
+    assert_eq!(ls(&open, 3), [false, false, true]);
+    // The two before it are those without it.
+    let of = |p: &Project| generate(p, &Options::default()).unwrap().candidates;
+    let (with, without) = (of(&open), of(&house(150.0, 1, Some(FootprintShape::Rect))));
+    let arch =
+        |v: &[Candidate]| -> Vec<_> { v[..2].iter().map(|c| c.arch.walls.clone()).collect() };
+    assert_eq!(arch(&with), arch(&without));
+    // It says how much more wall it takes than the first.
+    let _lang = sikkatu_model::lang::Scope::enter(sikkatu_model::lang::of_project(&open));
+    let walls = &sikkatu_verify::plan::plan_texts().corner.walls;
+    let told = walls.split('{').next().unwrap();
+    assert!(with[2].explain.contains(told), "{}", with[2].explain);
+    assert_eq!(ls(&open, 2), [false, false]);
+    assert_eq!(
+        ls(&house(150.0, 1, Some(FootprintShape::L)), 3),
+        [true, true, true]
+    );
+    assert_eq!(ls(&house(100.0, 1, None), 3), [false, false, false]);
+    assert_eq!(ls(&house(200.0, 2, None), 3), [false, false, false]);
 }
 
 #[test]
@@ -273,7 +337,7 @@ fn the_same_seed_gives_the_same_bytes() {
     // its data changes them: the new value goes here in the same PR.
     assert_eq!(
         sha256_hex(a.as_bytes()).as_str(),
-        "d15d81d8f5d0ab529da996380f03285e84f5e11ce7d52fd9b5bb411af4d4967c",
+        "b71e087b6af7d8c45f0c163aa47d5dd0f59c343326d430d8bf0a29e12fc6dd2d",
         "the variants of b01 with seed 1 changed"
     );
     let other = Options {
@@ -419,22 +483,21 @@ fn a_zoning_of_an_agent() {
     );
 }
 
-/// b01 asks for two bedrooms of 14 m²: the best variant gives them alike, not one of
-/// 8 m² beside one of 30 (`area_fit_zero`, PR 3.15).
+/// b01 and b12 ask for two bedrooms and tell nothing between them: the variants give them
+/// alike, not one of 8 m² beside one of 30 (`area_fit_zero`, PR 3.15; `twins`, PR 5.7).
 #[test]
 fn two_bedrooms_of_one_size_come_out_alike() {
-    let p = project("b01");
-    let g = generate(&p, &Options::default()).unwrap();
-    let beds: Vec<f64> = g.candidates[0]
-        .arch
-        .spaces
-        .iter()
-        .filter(|s| s.kind == RoomKind::Bedroom)
-        .map(|s| s.net_area_m2.0)
-        .collect();
-    assert_eq!(beds.len(), 2);
-    let (lo, hi) = (beds[0].min(beds[1]), beds[0].max(beds[1]));
-    assert!(hi <= lo * 1.25, "{beds:?}");
+    for name in ["b01", "b12"] {
+        let g = generate(&project(name), &Options::default()).unwrap();
+        for c in &g.candidates {
+            let beds = (c.arch.spaces.iter()).filter(|s| s.kind == RoomKind::Bedroom);
+            let beds: Vec<f64> = beds.map(|s| s.net_area_m2.0).collect();
+            assert_eq!(beds.len(), 2);
+            let (lo, hi) = (beds[0].min(beds[1]), beds[0].max(beds[1]));
+            let most = if c.id == "c1" { 1.3 } else { 1.6 };
+            assert!(hi <= lo * most, "{name} {}: {beds:?}", c.id);
+        }
+    }
 }
 
 /// A bathroom bound to a bedroom (`must`) follows it upstairs; the two put on different

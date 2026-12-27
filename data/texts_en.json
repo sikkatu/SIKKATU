@@ -35,9 +35,11 @@
     "entry": "the entrance faces {have}",
     "storey_height": "a storey of {have} mm",
     "roof": "the plan has another roof: {have}",
-    "roof_later": "the program builds gable and hip roofs only over a rectangular house so far, here the roof is flat",
     "roof_eaves": "eaves {m} m beyond the wall",
     "roof_top": "the top {m} m above the floor of the first storey",
+    "shape_rect": "the house of the plan is no rectangle",
+    "shape_l": "the house of the plan is a rectangle without a yard",
+    "yard": "the yard is open to the {have}",
     "footprint": "the footprint of the house is larger than named",
     "refused": "the plan has a room of this kind",
     "unchecked": "Not checked by the program: {what}.",
@@ -56,6 +58,8 @@
       "entry": "side of the entrance",
       "storey_height": "storey height",
       "roof": "roof",
+      "shape": "shape of the house",
+      "yard": "yard of the house",
       "footprint": "footprint of the house",
       "refused": "a room not wanted",
       "room_area": "area of a room",
@@ -78,6 +82,11 @@
   "brief_defaults": {
     "texts": {
       "setback": "The setback of the house from the boundaries of the plot is {mm} mm: you did not name it, this is the default.",
+      "setback_country": "The setback of the house from the boundaries of the plot is {mm} mm: you did not name it, this is what the country of the plot ({country}) usually asks for; check the local building rules.",
+      "countries": {
+        "ru": "Russia",
+        "th": "Thailand"
+      },
       "bathrooms": "Bathrooms: {n}, one for every {per} bedrooms, until you name them.",
       "bathrooms_reason": "bathrooms by default: one for two bedrooms, at least one"
     },
@@ -89,6 +98,7 @@
       "total_area_m2": "area of the house or the largest building footprint",
       "footprint": "largest building footprint",
       "roof": "kind of roof",
+      "shape": "shape of the house",
       "budget": "budget"
     },
     "questions": {
@@ -202,6 +212,28 @@
           }
         ],
         "default": 2
+      },
+      "shape": {
+        "text": "What shape should the house be? An L-shaped house has a yard inside its corner, but about 13 % more outside walls and on average 10 % more concrete, sometimes a third more. If you have not decided yet, you will see both.",
+        "options": [
+          {
+            "label": "rectangular",
+            "value": "rect"
+          },
+          {
+            "label": "L-shaped, the yard to the sun",
+            "value": "L-sun"
+          },
+          {
+            "label": "L-shaped, the yard in the shade",
+            "value": "L-shade"
+          },
+          {
+            "label": "L-shaped, the yard away from the road",
+            "value": "L-away"
+          }
+        ],
+        "default": 0
       },
       "roof": {
         "text": "What roof would you like? You may also name its slope, another slope along the edges, the length of the eaves and the height.",
@@ -337,7 +369,6 @@
     "window": "Window",
     "outside": "outdoors",
     "explain": "Plan from the sketch: footprint {w} × {d} m, storeys: {levels}, rooms: {rooms}; doors: {doors}, windows: {windows}, {roof}; columns: {columns}. Corrections: {changes}, the largest shift of a wall {max} mm.",
-    "roof_outline": "The roof over an L-shaped footprint is flat; pitched roofs over such a footprint come with PR 5.7.",
     "shift_line": "the sides of rooms {rooms} along axis {axis} are drawn from {from} to {to} mm (a spread of {span} mm), and the lattice has no line closer than {tol} mm to them all",
     "shift_angle": "a side of room {room} is slanted by {deg}°, and {max}° is allowed",
     "shift_collapsed": "room {room} loses its area or crosses itself after the walls are aligned",

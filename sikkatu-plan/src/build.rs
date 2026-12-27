@@ -34,6 +34,8 @@ use crate::zoning::Program;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Layout {
     pub fp: Rect,
+    /// The corner cut out of an L-shaped house.
+    pub notch: Option<Rect>,
     /// Per storey, lowest first: (room, rectangle).
     pub levels: Vec<Vec<(usize, Rect)>>,
     /// The openings in the floors over rooms two storeys high: (opening of the program,

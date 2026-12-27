@@ -14,7 +14,7 @@ use std::sync::Mutex;
 pub fn race<R: Send>(
     n: usize,
     most: usize,
-    work: impl Fn(usize, &dyn Fn() -> bool) -> R + Sync,
+    work: impl Fn(usize, &(dyn Fn() -> bool + Sync)) -> R + Sync,
     good: impl Fn(&R) -> bool + Sync,
 ) -> Vec<Option<R>> {
     let lang = sikkatu_model::lang::current();

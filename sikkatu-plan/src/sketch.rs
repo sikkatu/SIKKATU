@@ -1296,21 +1296,20 @@ pub fn from_sketch(
     // ---------------------------------------------------------------- the roof
     let ground: Vec<&RoomIn> = ins.iter().filter(|r| r.level == 0).collect();
     let ground_area: i128 = ground.iter().map(|r| poly(&r.contour).area()).sum();
-    let roofed = if ground_area == fp.area() {
+    let ring = if ground_area == fp.area() {
+        Vec::new()
+    } else {
+        outline(&ground).unwrap_or_default()
+    };
+    let roofed = if ring.is_empty() {
         roof::place(&q, &fp)
     } else {
-        outline(&ground).and_then(|o| roof::place_outline(&q, &o))
+        roof::place_outline(&q, &ring)
     };
-    let mut roof_later = false;
     let mut roof_note = String::new();
     if let Some(rf) = roofed {
         rf.raise(&mut q.arch.walls);
-        roof_later = rf.pitched_later;
-        roof_note = if rf.pitched_later {
-            t.roof_outline.clone()
-        } else {
-            rf.said
-        };
+        roof_note = rf.said;
         q.arch.roofs = vec![rf.roof];
     }
     q.normalize();
@@ -1392,7 +1391,8 @@ pub fn from_sketch(
             in_rooms: fc.in_rooms,
             over_soft: fc.over_soft,
         },
-        roof_later,
+        outline: ring.iter().map(|q| [q.0 .0, q.1 .0]).collect(),
+        risers: Vec::new(),
         levels: built.levels,
         grid: built.grid,
         lib: LibAdd {

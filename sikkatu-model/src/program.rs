@@ -211,6 +211,9 @@ pub struct PlanRules {
     pub wall_external_mm: i64,
     pub wall_internal_mm: i64,
     pub open_space_share: f64,
+    /// A one-storey house of so much is worth two wings round a yard: the user is asked
+    /// about its shape, and one of the variants is an L (PR 5.7).
+    pub yard_from_m2: f64,
     pub off_target_share: f64,
     pub door_mm: i64,
     /// The height of the wall that guards a gallery along the opening over a room two
@@ -322,6 +325,7 @@ struct PlanRulesFile {
     lattice_mm: i64,
     storey_height_mm: i64,
     open_space_share: f64,
+    yard_from_m2: f64,
     off_target_share: f64,
     door_mm: i64,
     gallery_guard_mm: i64,
@@ -398,6 +402,7 @@ pub fn plan_rules() -> &'static PlanRules {
             wall_external_mm: thick("external"),
             wall_internal_mm: thick("internal"),
             open_space_share: f.open_space_share,
+            yard_from_m2: f.yard_from_m2,
             off_target_share: f.off_target_share,
             door_mm: f.door_mm,
             gallery_guard_mm: f.gallery_guard_mm,

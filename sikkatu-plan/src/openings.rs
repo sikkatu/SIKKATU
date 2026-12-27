@@ -121,6 +121,55 @@ struct Hole {
     handle: Option<String>,
 }
 
+/// An inward corner of the outline of the lowest storey, where a valley of the roof ends, and
+/// the two walls that meet in it (PR 5.7).
+struct Inward {
+    at: (i64, i64),
+    /// Each along x or not, its line, its stretch.
+    walls: [(bool, i64, i64, i64); 2],
+}
+
+impl Inward {
+    /// Whether the wall on the line `l` is one of the two.
+    fn holds(&self, l: &WallLine) -> bool {
+        let on = |w: &(bool, i64, i64, i64)| {
+            w.0 == l.along_x && w.1 == l.pos && w.2 <= l.lo && l.hi <= w.3
+        };
+        self.walls.iter().any(on)
+    }
+
+    /// Where the corner is along the line `l`, if one of its walls lies there.
+    fn along(&self, l: &WallLine) -> Option<i64> {
+        self.holds(l)
+            .then_some(if l.along_x { self.at.0 } else { self.at.1 })
+    }
+}
+
+/// The inward corners of the outline round the rooms `ground`.
+fn inward_corners(ground: &[&[sikkatu_model::Xy]]) -> Vec<Inward> {
+    let ring = crate::sketch::outline_of(ground).unwrap_or_default();
+    let pts: Vec<(i64, i64)> = ring.iter().map(|q| (q.0 .0, q.1 .0)).collect();
+    let n = pts.len();
+    let wall = |a: (i64, i64), b: (i64, i64)| {
+        if a.1 == b.1 {
+            (true, a.1, a.0.min(b.0), a.0.max(b.0))
+        } else {
+            (false, a.0, a.1.min(b.1), a.1.max(b.1))
+        }
+    };
+    (0..n)
+        .filter_map(|i| {
+            let (a, b, c) = (pts[(i + n - 1) % n], pts[i], pts[(i + 1) % n]);
+            let turn = i128::from(b.0 - a.0) * i128::from(c.1 - b.1)
+                - i128::from(b.1 - a.1) * i128::from(c.0 - b.0);
+            (turn < 0).then(|| Inward {
+                at: b,
+                walls: [wall(a, b), wall(b, c)],
+            })
+        })
+        .collect()
+}
+
 /// The stretches of a wall's line where an opening may stand: between its ends and the
 /// columns on it, `clear` mm away from each, less what other openings take.
 pub fn free_stretches(
@@ -185,6 +234,16 @@ fn door_cost(a: RoomKind, b: RoomKind) -> f64 {
             3.0
         };
     }
+    // A laundry and a store room from a hall too, where one is as near (PR 5.7).
+    let service = |k: RoomKind| matches!(k, RoomKind::Utility | RoomKind::Storage);
+    if (hub(a) && service(b)) || (hub(b) && service(a)) {
+        let h = if hub(a) { a } else { b };
+        return if matches!(h, RoomKind::Hall | RoomKind::Corridor) {
+            1.0
+        } else {
+            1.5
+        };
+    }
     if pair(hub, private) {
         let h = if hub(a) { a } else { b };
         return if matches!(h, RoomKind::Hall | RoomKind::Corridor) {
@@ -197,7 +256,6 @@ fn door_cost(a: RoomKind, b: RoomKind) -> f64 {
         return 1.0;
     }
     let kitchen = |k: RoomKind| k == RoomKind::Kitchen;
-    let service = |k: RoomKind| matches!(k, RoomKind::Utility | RoomKind::Storage);
     if (kitchen(a) && service(b)) || (kitchen(b) && service(a)) {
         return 1.0;
     }
@@ -499,6 +557,13 @@ pub fn place_with(p: &Project, given: Option<&[Given]>) -> (Placed, Vec<Option<S
         }
         out
     };
+    let ground: Vec<&[sikkatu_model::Xy]> = rooms_on
+        .first()
+        .into_iter()
+        .flatten()
+        .map(|&i| spaces[i].contour.as_slice())
+        .collect();
+    let inward = inward_corners(&ground);
     // The free stretches of wall `k` for a door `width` wide: clear of its ends, the
     // columns and the other openings, a person before the door.
     let door_stretches =
@@ -521,7 +586,8 @@ pub fn place_with(p: &Project, given: Option<&[Given]>) -> (Placed, Vec<Option<S
                    into: usize,
                    taken: &mut Vec<Vec<(i64, i64)>>,
                    holes: &mut Vec<Hole>,
-                   types: &[(Spec, i64)]|
+                   types: &[(Spec, i64)],
+                   dry: bool|
      -> bool {
         let Some(l) = lines[k] else {
             return false;
@@ -529,8 +595,15 @@ pub fn place_with(p: &Project, given: Option<&[Given]>) -> (Placed, Vec<Option<S
         let Some(lv) = sides[k].2 else {
             return false;
         };
+        // Under the end of a valley all the water of two slopes comes down.
+        let mut kept = taken[k].clone();
+        if dry && lv == 0 && (sides[k].0.is_none() || sides[k].1.is_none()) {
+            let wet = o_rules.valley_clear_mm;
+            let of = inward.iter().filter_map(|c| c.along(&l));
+            kept.extend(of.map(|v| (v - wet, v + wet)));
+        }
         for (spec, width) in types {
-            let free = door_stretches(k, &l, lv, &taken[k], *width);
+            let free = door_stretches(k, &l, lv, &kept, *width);
             let best = free.iter().max_by_key(|(a, b)| (b - a, -a));
             if let Some(&(a, b)) = best {
                 let lo = a + (b - a - width) / 2;
@@ -584,18 +657,26 @@ pub fn place_with(p: &Project, given: Option<&[Given]>) -> (Placed, Vec<Option<S
         .as_ref()
         .map(|e| e.value)
         .unwrap_or(Side::S);
-    let mut entries: Vec<(u8, u8, usize)> = Vec::new();
+    let open = |r: usize| plan_rules().is_open(spaces[r].kind);
+    // The side, how good the room is, whether through a terrace, the wall, the room.
+    let mut entries: Vec<(u8, u8, bool, usize, usize)> = Vec::new();
     for (k, (low, high, lv)) in sides.iter().enumerate() {
         if *lv != Some(0) || !walls[k].external {
             continue;
         }
-        let (room, inside_high) = match (low, high) {
-            (Some(r), None) => (*r, false),
-            (None, Some(r)) => (*r, true),
+        let (room, inside_high, porch) = match (*low, *high) {
+            (Some(r), None) => (r, false, false),
+            (None, Some(r)) => (r, true, false),
+            (Some(a), Some(b)) if open(b) && !open(a) => (a, false, true),
+            (Some(a), Some(b)) if open(a) && !open(b) => (b, true, true),
             _ => continue,
         };
         let Some(l) = lines[k] else { continue };
         let kind = spaces[room].kind;
+        // From a terrace or a carport, open to the outside, one comes into a hall (PR 5.7).
+        if porch && !matches!(kind, RoomKind::Hall | RoomKind::Corridor) {
+            continue;
+        }
         let rank = [
             RoomKind::Hall,
             RoomKind::Corridor,
@@ -609,7 +690,7 @@ pub fn place_with(p: &Project, given: Option<&[Given]>) -> (Placed, Vec<Option<S
             continue;
         }
         let side = u8::from(facing(&l, inside_high) != entry);
-        entries.push((side, rank, k));
+        entries.push((side, rank, porch, k, room));
     }
     entries.sort();
     let mut entry_room: Option<usize> = None;
@@ -623,7 +704,6 @@ pub fn place_with(p: &Project, given: Option<&[Given]>) -> (Placed, Vec<Option<S
         if lv != Some(0) {
             continue;
         }
-        let open = |r: usize| plan_rules().is_open(spaces[r].kind);
         let room = match (low, high) {
             (Some(r), None) | (None, Some(r)) => Some(r),
             (Some(a), Some(b)) if open(a) && !open(b) => Some(b),
@@ -637,17 +717,25 @@ pub fn place_with(p: &Project, given: Option<&[Given]>) -> (Placed, Vec<Option<S
     if entry_room.is_some() {
         entries.clear();
     }
-    for &(_, _, k) in &entries {
+    // Of the walls of rooms as good first one with a place away from the end of a valley
+    // (PR 5.7); to come in through the hall matters more.
+    let mut tries: Vec<(u8, u8, bool, bool, usize, usize)> = Vec::new();
+    for &(side, rank, porch, k, room) in &entries {
+        let of = |wet| (side, rank, porch, wet, k, room);
+        tries.extend([of(false), of(true)]);
+    }
+    tries.sort_unstable();
+    let mut porch_of: Option<(usize, usize)> = None;
+    for (_, _, porch, wet, k, room) in tries {
         let ty = vec![
             (catalogue("entry"), o_rules.by_key("entry").width_mm),
             (catalogue("door-900"), o_rules.by_key("door-900").width_mm),
         ];
-        let room = sides[k]
-            .0
-            .or(sides[k].1)
-            .expect("an outside wall of a room");
-        if door_in(k, room, &mut taken, &mut holes, &ty) {
+        if door_in(k, room, &mut taken, &mut holes, &ty, !wet) {
             entry_room = Some(room);
+            if let (Some(a), Some(b), true) = (sides[k].0, sides[k].1, porch) {
+                porch_of = Some((a.min(b), a.max(b)));
+            }
             break;
         }
     }
@@ -658,7 +746,7 @@ pub fn place_with(p: &Project, given: Option<&[Given]>) -> (Placed, Vec<Option<S
         edges.push((0.0, outside, r, None));
     }
     // The doors of the sketch join their rooms as they are.
-    let mut given_between: BTreeSet<(usize, usize)> = BTreeSet::new();
+    let mut given_between: BTreeSet<(usize, usize)> = porch_of.into_iter().collect();
     for g in given.unwrap_or_default() {
         if g.kind != OpeningKind::Door {
             continue;
@@ -766,7 +854,7 @@ pub fn place_with(p: &Project, given: Option<&[Given]>) -> (Placed, Vec<Option<S
             let tys = door_types(spaces[a].kind, spaces[b].kind);
             // The door opens into the room the tree reaches through it.
             let into = if in_tree[a] { b } else { a };
-            if door_in(k, into, &mut taken, &mut holes, &tys) {
+            if door_in(k, into, &mut taken, &mut holes, &tys, false) {
                 doors_between.insert((a.min(b), a.max(b)));
             } else {
                 // The stretch went to another opening: drop the edge and look again.
@@ -808,7 +896,7 @@ pub fn place_with(p: &Project, given: Option<&[Given]>) -> (Placed, Vec<Option<S
         };
         for (k, s) in sides.iter().enumerate() {
             let between = (s.0 == Some(a) && s.1 == Some(b)) || (s.0 == Some(b) && s.1 == Some(a));
-            if between && door_in(k, into, &mut taken, &mut holes, &tys) {
+            if between && door_in(k, into, &mut taken, &mut holes, &tys, false) {
                 doors_between.insert((a, b));
                 break;
             }
@@ -847,8 +935,39 @@ pub fn place_with(p: &Project, given: Option<&[Given]>) -> (Placed, Vec<Option<S
         beside.sort_unstable();
         for (_, j, k) in beside {
             let tys = door_types(spaces[j].kind, RoomKind::Terrace);
-            if door_in(k, j, &mut taken, &mut holes, &tys) {
+            if door_in(k, j, &mut taken, &mut holes, &tys, false) {
                 doors_between.insert((j.min(t), j.max(t)));
+                break;
+            }
+        }
+    }
+    // An L looks into its yard: a glazed door from the living room, else from the dining
+    // room, the kitchen or the hall, in a wall at an inward corner of the outline (PR 5.7).
+    if !sketch {
+        let rank = [
+            RoomKind::Living,
+            RoomKind::Dining,
+            RoomKind::Kitchen,
+            RoomKind::Hall,
+        ];
+        let mut walls_of: Vec<(usize, i64, usize, usize)> = Vec::new();
+        for (k, s) in sides.iter().enumerate() {
+            let (room, l) = match (s.0, s.1, s.2, lines[k]) {
+                (Some(r), None, Some(0), Some(l)) | (None, Some(r), Some(0), Some(l)) => (r, l),
+                _ => continue,
+            };
+            let on = inward.iter().any(|c| c.holds(&l));
+            if let (true, Some(r)) = (on, rank.iter().position(|&x| x == spaces[room].kind)) {
+                walls_of.push((r, -l.len(), k, room));
+            }
+        }
+        walls_of.sort_unstable();
+        let has = holes.iter().any(|h| {
+            h.kind == OpeningKind::Door && walls_of.iter().any(|w| w.2 == h.wall && w.0 < 3)
+        });
+        for &(_, _, k, room) in walls_of.iter().filter(|_| !has) {
+            let tys = door_types(RoomKind::Living, RoomKind::Terrace);
+            if door_in(k, room, &mut taken, &mut holes, &tys, true) {
                 break;
             }
         }

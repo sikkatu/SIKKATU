@@ -32,7 +32,7 @@ const AIR: f64 = 150.0;
 
 /// The groups from the lowest up, each with its colour of lines, of what is filled, and the
 /// width of a line in mm. The letters go last, over everything.
-const GROUPS: [(&str, &str, &str, u32); 11] = [
+const GROUPS: [(&str, &str, &str, u32); 12] = [
     ("AXIS", "#9aa4b2", "none", 14),
     ("MARK", "#9aa4b2", "#ffffff", 14),
     ("ROOF", "#b0b8c4", "none", 16),
@@ -43,6 +43,7 @@ const GROUPS: [(&str, &str, &str, u32); 11] = [
     ("COL", "#1d2329", "#1d2329", 12),
     ("DOOR", "#8a6d3b", "none", 20),
     ("WINDOW", "#2f7fb8", "none", 20),
+    ("DRAIN", "#d9730d", "#d9730d", 12),
     ("PILE", "#1d2329", "#ffffff", 24),
 ];
 
@@ -661,6 +662,20 @@ mod tests {
             }
             assert_eq!(storey(&house, "lvl-9").unwrap(), None);
         }
+    }
+
+    /// The risers of the waste pipes of a variant are on every storey they go through (PR 5.7).
+    #[test]
+    fn picture_has_the_risers() {
+        let run: Value = serde_json::from_str(&read("tests/plans/b02.seed1.json")).unwrap();
+        let house = &run["candidates"][0];
+        for level in house["levels"].as_array().unwrap() {
+            let level = level["id"].as_str().unwrap();
+            let svg = storey(house, level).unwrap().unwrap();
+            assert_eq!(svg.matches("<g class=\"drain\"").count(), 1, "{level}");
+        }
+        let svg = storey(&super::house(&house_a()), "lvl-1").unwrap().unwrap();
+        assert!(!svg.contains("drain"));
     }
 
     /// The size a person is told of a room is the one its area is counted by.

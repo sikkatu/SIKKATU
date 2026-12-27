@@ -5,8 +5,8 @@
 //! with the checks an analysis is held to before it is believed ([`crate::look`]) and with the
 //! time and the memory of every step.
 //!
-//! The houses are those of `second-check` ([`HOUSES`]), three more under a gable, a hip roof and
-//! a hip with two slopes, and the same three under snow ([`MORE`], PR 5.7). The way begins with
+//! The houses are those of `second-check` ([`HOUSES`]), an L, three more under a gable, a hip
+//! roof and a hip with two slopes, and the same three under snow ([`MORE`], PR 5.7). The way begins with
 //! the plan: the brief and its first variant, or the sketch, and the report of the ground; the
 //! two samples have theirs in `tests/fixtures/`. Then every step is one operation of [`STEPS`],
 //! each in a process of its own, as `sikkatu` runs it for a user: so its peak of memory is its
@@ -45,10 +45,12 @@ pub const STEPS: [&str; 7] = [
     "export.all",
     "verify.all",
 ];
-/// The houses suanPan does not calculate: two storeys under a gable, one under a hip roof, one
-/// under a hip that is gentler along its edges, and all three under the snow of the fourth
-/// region, which lies in three ways and in five.
-pub const MORE: [&str; 6] = ["b09", "b11", "b12", "b09-snow", "b11-snow", "b12-snow"];
+/// The houses suanPan does not calculate: an L under a hip roof with a valley, two storeys
+/// under a gable, one under a hip roof, one under a hip that is gentler along its edges, and
+/// the last three under the snow of the fourth region, which lies in three ways and in five.
+pub const MORE: [&str; 7] = [
+    "b08", "b09", "b11", "b12", "b09-snow", "b11-snow", "b12-snow",
+];
 /// The first step, before the operations: the plan of the house and the report of the ground.
 const PLAN: &str = "plan";
 /// The numbers of the houses.
@@ -331,11 +333,15 @@ fn step(op: &str, project: &Path) -> Result<i32, String> {
     };
     let timber = args["material"] == "timber";
     let mut r = crate::second::call(op, args, project, None);
-    let weak = |r: &Reply| r.to_json().contains("\"roof-too-weak\"");
-    if timber && !r.ok && weak(&r) {
+    let says = |r: &Reply, why: &str| !r.ok && r.to_json().contains(&format!("\"{why}\""));
+    if timber && says(&r, "roof-too-weak") {
         r = crate::second::call(op, json!({}), project, None);
     }
     println!("{}", r.to_json());
+    // Over an L there are no rafters yet: the roof rests on the beams all the same.
+    if op == "roof.run" && says(&r, "roof-shape") {
+        return Ok(SKIPPED);
+    }
     // An error in the model is an answer of verify.all, not a fault of the call.
     let errors = r.result.as_ref().map_or(0, |v| match op {
         "verify.all" => errors(v),

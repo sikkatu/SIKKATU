@@ -229,12 +229,41 @@
     "issues": [],
     "other": [
       {
+        "field": "shape",
+        "impact": "low",
+        "label": "forma de la casa"
+      },
+      {
         "field": "budget",
         "impact": "low",
         "label": "presupuesto"
       }
     ],
-    "questions": []
+    "questions": [
+      {
+        "default": 0,
+        "field": "shape",
+        "options": [
+          {
+            "label": "rectangular",
+            "value": "rect"
+          },
+          {
+            "label": "en L, el patio al sol",
+            "value": "L-sun"
+          },
+          {
+            "label": "en L, el patio a la sombra",
+            "value": "L-shade"
+          },
+          {
+            "label": "en L, el patio lejos de la calle",
+            "value": "L-away"
+          }
+        ],
+        "text": "¿Qué forma quiere para la casa? Una casa en L tiene un patio en su esquina interior, pero lleva cerca de 13 % más muros exteriores y en promedio 10 % más concreto, a veces un tercio más. Si aún no decide, verá las dos."
+      }
+    ]
   },
   "replies": [
     {
@@ -256,7 +285,31 @@
         "brief.total_area_m2"
       ],
       "not_placed": [],
-      "questions": [],
+      "questions": [
+        {
+          "default": 0,
+          "field": "shape",
+          "options": [
+            {
+              "label": "rectangular",
+              "value": "rect"
+            },
+            {
+              "label": "en L, el patio al sol",
+              "value": "L-sun"
+            },
+            {
+              "label": "en L, el patio a la sombra",
+              "value": "L-shade"
+            },
+            {
+              "label": "en L, el patio lejos de la calle",
+              "value": "L-away"
+            }
+          ],
+          "text": "¿Qué forma quiere para la casa? Una casa en L tiene un patio en su esquina interior, pero lleva cerca de 13 % más muros exteriores y en promedio 10 % más concreto, a veces un tercio más. Si aún no decide, verá las dos."
+        }
+      ],
       "read_by": "model",
       "stated": 13,
       "summary_changed": true,
@@ -366,6 +419,6 @@
       }
     ],
     "summary_hash": "748bb86274b056d2a51b5a648bb806b5dc16ae1769684e5052336ca27bfc18e0",
-    "text": "Resumen del programa\nNiveles: 1.\nSuperficie de la casa: unos 150 m².\nTerreno: 12 × 25 m, restricciones de 2 m desde los linderos.\nEntrada: por el norte.\nCuartos (9): Recámara 1: 14 m², Recámara 2: 14 m², Baño 1: 4.5 m², Baño 2: 4.5 m², Sala: 22 m², Comedor: 12 m², Cocina: 12 m², Estudio: 10 m², Terraza: 12 m².\nBaño propio de una recámara: Baño 1 — Recámara 1, Baño 2 — Recámara 2.\nTecho: a dos aguas.\nDeseos: una alberca.\nSupuestos:\n— La restricción de la casa desde los linderos del terreno es de 2000 mm: no la indicaste, es el valor por omisión."
+    "text": "Resumen del programa\nNiveles: 1.\nSuperficie de la casa: unos 150 m².\nNo se dijo la forma de la casa: las variantes serán rectangulares y una en L.\nTerreno: 12 × 25 m, restricciones de 2 m desde los linderos.\nEntrada: por el norte.\nCuartos (9): Recámara 1: 14 m², Recámara 2: 14 m², Baño 1: 4.5 m², Baño 2: 4.5 m², Sala: 22 m², Comedor: 12 m², Cocina: 12 m², Estudio: 10 m², Terraza: 12 m².\nBaño propio de una recámara: Baño 1 — Recámara 1, Baño 2 — Recámara 2.\nTecho: a dos aguas.\nDeseos: una alberca.\nSupuestos:\n— La restricción de la casa desde los linderos del terreno es de 2000 mm: no la indicaste, es el valor por omisión."
   }
 }

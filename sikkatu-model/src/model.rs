@@ -20,7 +20,7 @@ use crate::rafters::RafterKind;
 use crate::units::{Deg, Mm, Real, Xy, Xyz};
 
 /// The version of the schema this crate reads and writes.
-pub const SCHEMA_VERSION: &str = "1.15.0";
+pub const SCHEMA_VERSION: &str = "1.16.0";
 
 /// The norm package of a new project.
 pub const DEFAULT_NORM_PACKAGE: &str = "sp-ru";
@@ -656,6 +656,21 @@ pub struct Footprint {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_side_mm: Option<Mm>,
     pub shape: FootprintShape,
+    /// Where the yard between the wings of an L looks (schema 1.16, PR 5.7).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub yard: Option<YardWish>,
+}
+
+/// Where the yard of an L-shaped house looks (schema 1.16).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum YardWish {
+    /// To the sun.
+    Sun,
+    /// Into the shade of the house.
+    Shade,
+    /// Away from the road.
+    Away,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

@@ -2,20 +2,25 @@
 //! The roofs of PR 5.7: the four worked out by hand (`tests/roof/`), what holds of a gable
 //! and of a hip over any rectangle, and where their eaves stop.
 //!
-//! - `roof_hand_cases`: rf01, rf02 and rf04 as the generator shapes them, rf03 (an outline
-//!   the generator does not roof yet) from its planes: areas, ridges, hips, valleys, eaves,
-//!   the rise and the weight.
+//! - `roof_hand_cases`: the six as the generator shapes them: areas, ridges, hips, valleys,
+//!   eaves, the rise and the weight.
 //! - `a_roof_covers_its_rectangle_once`: random rectangles, slopes and overhangs. The
 //!   planes cover the outline of the roof with no gap and no overlap; the area is that of
 //!   the plan by the cosine; whatever is no eaves, no rake and no top edge is shared by two
 //!   planes; the corners rounded to whole millimetres stay on their planes.
+//! - `a_roof_over_any_outline`: the same of outlines put together of up to four rectangles,
+//!   an L, a T, a U, a Z and others: the slopes cover the outline of the roof once and end
+//!   nowhere else; over any point a hip roof is as high as half the side of the largest
+//!   square round the point that fits inside the outline, which is not the way it is made;
+//!   the walls reach it all along.
 //! - `the_walls_rise_to_the_slopes`: the outside walls of the highest storey end at the
 //!   underside all along, with no gap and nothing through the roof.
 //! - The eaves: short of the boundary, out of the setback, over the windows.
 //! - The way of the ridge: along the long side; over a square by the eaves, then by the sun.
 
 use proptest::prelude::*;
-use sikkatu_geom::ortho::Rect;
+use sikkatu_geom::ortho::{or, Raster, Rect};
+use sikkatu_geom::{Poly, Pt};
 use sikkatu_model::catalog::roof_rules;
 use sikkatu_model::roof::{edges, measure, slopes_of, EdgeKind, Slope};
 use sikkatu_model::units::{Deg, Mm};
@@ -23,43 +28,11 @@ use sikkatu_model::{
     EavesWish, EdgeWish, Fact, Level, LvlId, Opening, OpeningKind, OpnId, OtpId, Project, RoofEdge,
     RoofKind, RoofWish, RoofWishKind, Source, Timestamp, Title, Uuid, WalId, Wall, WtpId, Xy,
 };
-use sikkatu_plan::roof::{place, Built, Overhang, Pitch, Shape};
+use sikkatu_plan::roof::{place, place_outline, Built, Overhang, Pitch, Shape};
 
 fn rf(name: &str) -> serde_json::Value {
     let path = format!("{}/../tests/roof/{name}.json", env!("CARGO_MANIFEST_DIR"));
     serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
-}
-
-/// The planes of rf03, drawn by hand in the order of the sides of its contour.
-fn rf03_planes(tan: f64) -> Vec<Slope> {
-    let r = [
-        (0, 0),
-        (10000, 0),
-        (10000, 5000),
-        (5000, 5000),
-        (5000, 10000),
-        (0, 10000),
-    ];
-    // The corner where the ridges meet and their far ends.
-    let (c, e, n) = ((2500, 2500), (7500, 2500), (2500, 7500));
-    let rings = [
-        vec![r[0], r[1], e, c],
-        vec![r[1], r[2], e],
-        vec![r[2], r[3], c, e],
-        vec![r[3], r[4], n, c],
-        vec![r[4], r[5], n],
-        vec![r[5], r[0], c, n],
-    ];
-    let up = |q: &(i64, i64)| {
-        let z = if [c, e, n].contains(q) {
-            2500.0 * tan
-        } else {
-            0.0
-        };
-        [q.0 as f64, q.1 as f64, z]
-    };
-    let slope = |ring: Vec<(i64, i64)>| Slope::new(ring.iter().map(up).collect()).unwrap();
-    rings.into_iter().map(slope).collect()
 }
 
 #[test]
@@ -86,7 +59,9 @@ fn roof_hand_cases() {
             ("gable", 4) => Shape::gable(&fp, around, pitch, along_x).exact(),
             ("hip", 4) => Shape::hip(&fp, o, pitch).exact(),
             ("shed", 4) => Shape::shed(&fp, o, pitch, along_x, true).exact(),
-            _ => rf03_planes(libm::tan(deg / 180.0 * core::f64::consts::PI)),
+            _ => Shape::over(&contour, &[false; 6], around, pitch)
+                .unwrap()
+                .exact(),
         };
         let m = measure(&slopes);
         let want = |key: &str| v["expected"][key].as_f64().unwrap();
@@ -109,9 +84,16 @@ fn roof_hand_cases() {
         near(m.high_mm - m.low_mm, "rise_mm");
         let each = v["expected"]["slopes_mm2"].as_array().unwrap();
         assert_eq!(slopes.len(), each.len(), "{name}");
-        for (s, hand) in slopes.iter().zip(each) {
-            let hand = hand.as_f64().unwrap();
-            let have = s.area_mm2();
+        // The sides of an L come in an order of their own.
+        let sorted = |mut v: Vec<f64>| {
+            if contour.len() > 4 {
+                v.sort_by(f64::total_cmp);
+            }
+            v
+        };
+        let hands = sorted(each.iter().map(|h| h.as_f64().unwrap()).collect());
+        let haves = sorted(slopes.iter().map(Slope::area_mm2).collect());
+        for (have, hand) in haves.iter().zip(&hands) {
             assert!((have - hand).abs() <= 1.0, "{name}: {have}, by hand {hand}");
         }
         let weight = m.area_mm2 / 1e6 * n("roof_weight_kN_m2");
@@ -128,6 +110,39 @@ fn holds(s: &Slope, x: f64, y: f64) -> bool {
         let len = (dx * dx + dy * dy).sqrt();
         dx * (y - a[1]) - dy * (x - a[0]) >= -len
     })
+}
+
+/// The same for a plane whose outline may turn inwards; a point 2 mm off its outline is on
+/// it.
+fn holds_any(s: &Slope, x: f64, y: f64) -> bool {
+    let ring = s.ring();
+    let sides = || (0..ring.len()).map(|i| (ring[i], ring[(i + 1) % ring.len()]));
+    let on = sides().any(|(a, b)| {
+        let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+        let t = ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy).max(1.0);
+        let t = t.clamp(0.0, 1.0);
+        let (ex, ey) = (a[0] + dx * t - x, a[1] + dy * t - y);
+        ex * ex + ey * ey <= 4.0
+    });
+    let crossed = sides().filter(|(a, b)| {
+        (a[1] > y) != (b[1] > y) && x < a[0] + (y - a[1]) / (b[1] - a[1]) * (b[0] - a[0])
+    });
+    on || crossed.count() % 2 == 1
+}
+
+/// The pieces `all` with `q`, those that touch as one.
+fn joined(all: Vec<Poly>, q: &Poly) -> Vec<Poly> {
+    let (mut whole, mut apart) = (q.clone(), Vec::new());
+    for p in all {
+        let u = sikkatu_geom::union(&p, &whole).unwrap();
+        if u.shapes.len() == 1 && u.shapes[0].holes.is_empty() {
+            whole = u.shapes[0].outer.clone();
+        } else {
+            apart.push(p);
+        }
+    }
+    apart.push(whole);
+    apart
 }
 
 fn kinds() -> impl Strategy<Value = RoofKind> {
@@ -277,6 +292,132 @@ proptest! {
     }
 }
 
+/// The outline of a house: up to four rectangles on a lattice of 0.6 m put together, when
+/// they make one piece without a hole; a slit narrower than that the roof goes over.
+fn outlines() -> impl Strategy<Value = Vec<(i64, i64)>> {
+    let part = (0i64..16, 0i64..16, 3i64..16, 3i64..16);
+    prop::collection::vec(part, 1..=4).prop_filter_map("one ring", |parts| {
+        let rect = |&(x, y, w, d): &(i64, i64, i64, i64)| {
+            Rect::new(x * 600, y * 600, (x + w) * 600, (y + d) * 600).poly()
+        };
+        let polys: Vec<Poly> = parts.iter().map(rect).collect();
+        let refs: Vec<&Poly> = polys.iter().collect();
+        let ras = Raster::new(&refs, &[]);
+        let all = polys.iter().fold(ras.empty(), |m, p| or(&m, &ras.mask(p)));
+        let whole = ras.outline(&all)?;
+        Some(whole.points().iter().map(|q| (q.x, q.y)).collect())
+    })
+}
+
+/// Half the side of the largest square round `q` with nothing of it outside `ring`, by
+/// halving: how deep the point is.
+fn largest_square(ring: &Poly, q: (i64, i64)) -> i64 {
+    let (mut fits, mut not) = (0, 40_000);
+    while not - fits > 1 {
+        let d = (fits + not) / 2;
+        let square = Rect::new(q.0 - d, q.1 - d, q.0 + d, q.1 + d).poly();
+        let out = sikkatu_geom::difference(&square, ring).unwrap().area();
+        *(if out == 0 { &mut fits } else { &mut not }) = d;
+    }
+    fits
+}
+
+/// How long the outline `p` is; every side is along x or y.
+fn round(p: &Poly) -> i64 {
+    let v = p.points();
+    let n = v.len();
+    let side = |i: usize| (v[i].x - v[(i + 1) % n].x).abs() + (v[i].y - v[(i + 1) % n].y).abs();
+    (0..n).map(side).sum()
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig { cases: 1000, failure_persistence: None, ..ProptestConfig::default() })]
+
+    #[test]
+    fn a_roof_over_any_outline(
+        ring in outlines(),
+        kind in kinds(),
+        deg in prop::option::of(5u32..=50),
+        band in prop::option::of((prop::option::of(5u32..=50), prop::option::of(5i64..40))),
+        at in prop::collection::vec((0.0f64..1.0, 0.0f64..1.0), 12),
+    ) {
+        let p = wish(house_over(&ring), kind, deg.map(f64::from));
+        let p = also(p, |w| {
+            w.edge = band.map(|(deg, width)| EdgeWish {
+                slope_deg: deg.map(|d| Deg(f64::from(d))),
+                width_mm: width.map(|w| Mm(w * 100)),
+            });
+        });
+        let outline: Vec<Xy> = ring.iter().map(|q| Xy::new(q.0, q.1)).collect();
+        let built = place_outline(&p, &outline).unwrap();
+        prop_assert_eq!(built.roof.kind, kind);
+        let slopes = slopes_of(&built.roof);
+        prop_assert_eq!(slopes.len(), built.roof.planes.len());
+        // From above: one piece, once, with no edge inside that two slopes do not share.
+        let flat = |f: &sikkatu_model::RoofPlane| {
+            Poly::new(f.points.iter().map(|q| Pt::new(q.0 .0, q.1 .0)).collect())
+        };
+        let polys: Vec<Poly> = built.roof.planes.iter().map(flat).collect();
+        let whole = polys.iter().fold(Vec::new(), joined);
+        prop_assert_eq!(whole.len(), 1, "one roof");
+        let around = round(&whole[0]) as f64;
+        // Corners rounded to whole millimetres leave a sliver along an edge.
+        let twice = measure(&slopes).plan_mm2 - whole[0].area() as f64;
+        prop_assert!(twice.abs() <= 4.0 * around, "{twice} mm2 twice");
+        let free: f64 = edges(&slopes)
+            .iter()
+            .filter(|e| e.with.is_none())
+            .map(|e| {
+                let (dx, dy) = (e.b[0] - e.a[0], e.b[1] - e.a[1]);
+                (dx * dx + dy * dy).sqrt()
+            })
+            .sum();
+        prop_assert!((free - around).abs() < 16.0, "{free} of {around}");
+        // Over the whole house.
+        let house = Poly::new(ring.iter().map(|q| Pt::new(q.0, q.1)).collect());
+        let bare = sikkatu_geom::difference(&house, &whole[0]).unwrap().area();
+        prop_assert_eq!(bare, 0, "bare");
+        // As high as the largest square says.
+        let r = &built.roof;
+        let span = |of: fn(&(i64, i64)) -> i64| {
+            let v = || ring.iter().map(of);
+            (v().min().unwrap() as f64, v().max().unwrap() as f64)
+        };
+        let ((x0, x1), (y0, y1)) = (span(|q| q.0), span(|q| q.1));
+        let tan = |d: Deg| libm::tan(d.0 / 180.0 * core::f64::consts::PI);
+        for (u, v) in at.into_iter().filter(|_| kind == RoofKind::Hip) {
+            let (x, y) = ((x0 + u * (x1 - x0)).round(), (y0 + v * (y1 - y0)).round());
+            if !house.contains(Pt::new(x as i64, y as i64)) {
+                continue;
+            }
+            let deep = largest_square(&house, (x as i64, y as i64)) as f64;
+            let band = r.edge.map_or((0.0, 0.0), |e| {
+                let low = deep.min(e.depth_mm.0 as f64);
+                (low, low * tan(e.slope_deg))
+            });
+            let up = 450.0 + 3000.0 + band.1 + (deep - band.0) * tan(r.slope_deg);
+            let over = slopes.iter().filter(|s| holds_any(s, x, y));
+            let have = over.map(|s| s.z(x, y)).fold(f64::NEG_INFINITY, f64::max);
+            prop_assert!((have - up).abs() <= 4.0, "({x}, {y}): {have} for {up}");
+        }
+        // The walls reach it.
+        let mut walls = p.arch.walls.clone();
+        built.raise(&mut walls);
+        for wall in &walls {
+            let len = wall.length();
+            for i in 0..=50 {
+                let t = len * f64::from(i) / 50.0;
+                let to = |a: Mm, b: Mm| a.0 as f64 + (b.0 - a.0) as f64 * t / len;
+                let (x, y) = (to(wall.a.0, wall.b.0), to(wall.a.1, wall.b.1));
+                let over = slopes.iter().filter(|s| holds_any(s, x, y));
+                let under = over.map(|s| s.z(x, y)).fold(f64::INFINITY, f64::min);
+                let gap = under - 450.0 - wall.top_at(t);
+                prop_assert!(gap.abs() <= 3.0, "{} at {t}: {gap} mm", wall.id);
+            }
+        }
+    }
+}
+
 // ---------------------------------------------------------------- houses
 
 fn said() -> Source {
@@ -345,6 +486,33 @@ fn house(w: i64, d: i64, yard: i64, parts: usize) -> Project {
         swing: None,
         origin: None,
     });
+    p
+}
+
+/// The same over any outline, counterclockwise: a wall on each of its sides, 5 m of land
+/// round it.
+fn house_over(ring: &[(i64, i64)]) -> Project {
+    let mut p = house(6_000, 6_000, 5_000, 1);
+    let (wall, n) = (p.arch.walls[0].clone(), ring.len());
+    let side = |i: usize| {
+        let (a, b) = (ring[i], ring[(i + 1) % n]);
+        Wall {
+            id: WalId::new(i as u64 + 1),
+            a: Xy::new(a.0, a.1),
+            b: Xy::new(b.0, b.1),
+            ..wall.clone()
+        }
+    };
+    p.arch.walls = (0..n).map(side).collect();
+    p.arch.openings.clear();
+    let of = |f: fn(&(i64, i64)) -> i64| {
+        let v = || ring.iter().map(f);
+        (v().min().unwrap() - 5_000, v().max().unwrap() + 5_000)
+    };
+    let ((x0, x1), (y0, y1)) = (of(|q| q.0), of(|q| q.1));
+    let land = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)];
+    let land = land.map(|(x, y)| Xy::new(x, y)).to_vec();
+    p.site.boundary = Some(Fact::new(land, said()));
     p
 }
 
@@ -592,9 +760,11 @@ fn a_roof_no_higher_than_asked() {
     assert_eq!(of(None, 3_000).roof.slope_deg, Deg(12.0));
 }
 
-/// The roof over an L drawn by its owner is flat for now and ends at the boundary too.
+/// Over an L: a hip when the brief leaves the roof open, one plane over all of it for a
+/// shed, gables at the ends of the wings; the eaves keep from the boundary as those over a
+/// rectangle do.
 #[test]
-fn a_flat_roof_over_an_l_ends_at_the_boundary() {
+fn a_roof_over_an_l() {
     let ring = [
         (0, 0),
         (10_000, 0),
@@ -604,17 +774,68 @@ fn a_flat_roof_over_an_l_ends_at_the_boundary() {
         (0, 8_000),
     ];
     let outline = ring.map(|(x, y)| Xy::new(x, y));
-    for (yard, want) in [(5_000, 600), (600, 600), (590, 550), (300, 300), (50, 100)] {
-        let p = wish(house(10_000, 8_000, yard, 1), RoofKind::Gable, None);
-        let b = sikkatu_plan::roof::place_outline(&p, &outline).unwrap();
+    let of = |p: &Project| place_outline(p, &outline).unwrap();
+    let b = of(&house(10_000, 8_000, 5_000, 1));
+    assert_eq!((b.roof.kind, b.roof.planes.len()), (RoofKind::Hip, 6));
+    let wings = &sikkatu_verify::plan::plan_texts().roof.wings;
+    let told = wings.split('{').next().unwrap();
+    assert!(b.said.starts_with(told), "{}", b.said);
+    let at = |kind, yard| of(&wish(house(10_000, 8_000, yard, 1), kind, None));
+    let shed = at(RoofKind::Shed, 5_000).roof;
+    assert_eq!((shed.planes.len(), shed.planes[0].points.len()), (1, 6));
+    // The outer corner keeps its hip: four slopes and two gables.
+    let gable = at(RoofKind::Gable, 5_000);
+    assert_eq!(gable.roof.planes.len(), 4);
+    let m = measure(&slopes_of(&gable.roof));
+    assert!(
+        m.valley_mm > 0.0 && m.hip_mm > 0.0 && m.rake_mm > 0.0,
+        "{m:?}"
+    );
+    for (kind, yard, want) in [
+        (RoofKind::Hip, 5_000, 900),
+        (RoofKind::Hip, 1_000, 500),
+        (RoofKind::Gable, 1_000, 500),
+        (RoofKind::Flat, 5_000, 600),
+        (RoofKind::Flat, 590, 550),
+        (RoofKind::Flat, 50, 100),
+        (RoofKind::Shed, 5_000, 900),
+        (RoofKind::Shed, 300, 300),
+    ] {
+        let b = at(kind, yard);
         assert_eq!(
             (b.roof.kind, b.roof.overhang_mm),
-            (RoofKind::Flat, Mm(want)),
+            (kind, Mm(want)),
             "{yard}"
         );
-        assert_eq!((out(&b), b.pitched_later), ((want, want), true));
-        assert_eq!(b.roof.planes[0].points.len(), 6);
+        assert_eq!(out(&b), (want, want), "{kind:?} {yard}");
     }
+}
+
+/// The eaves of two wings that look at each other across a narrow court do not meet.
+#[test]
+fn the_eaves_of_two_wings_leave_the_sky_between_them() {
+    let of = |court: i64| {
+        let (a, w) = (4_000, 8_000 + court);
+        let ring = [
+            (0, 0),
+            (w, 0),
+            (w, 9_000),
+            (a + court, 9_000),
+            (a + court, 4_000),
+            (a, 4_000),
+            (a, 9_000),
+            (0, 9_000),
+        ];
+        let p = wish(house_over(&ring), RoofKind::Hip, None);
+        let outline = ring.map(|(x, y)| Xy::new(x, y));
+        place_outline(&p, &outline).unwrap()
+    };
+    assert_eq!(of(3_000).roof.overhang_mm, Mm(900));
+    let narrow = of(1_200);
+    assert_eq!(narrow.roof.overhang_mm, Mm(550));
+    let text = &sikkatu_verify::plan::plan_texts().roof.short["court"];
+    let told = text.replace("{usual}", &sikkatu_model::input::num(0.8));
+    assert!(narrow.said.contains(&told), "{}", narrow.said);
 }
 
 /// The ridge runs along the long side; over a house nearly square the way that leaves the

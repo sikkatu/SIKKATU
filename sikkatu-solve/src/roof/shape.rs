@@ -491,6 +491,17 @@ pub fn shape_of(p: &Project, r: &Roof) -> Option<Shape> {
         return None;
     }
     let (px0, py0) = (px0 as f64, py0 as f64);
+    // Over an L, a T or a U it leaves a part of the box round it bare.
+    let whole = (px1 as f64 - px0) * (py1 as f64 - py0);
+    let covered: f64 = r
+        .planes
+        .iter()
+        .filter_map(Slope::of)
+        .map(|s| s.plan_mm2())
+        .sum();
+    if (whole - covered).abs() > whole / 1_000.0 {
+        return None;
+    }
     let turned = r.planes.iter().find_map(Slope::of)?.rise;
     let rises_along_y = turned[1].abs() > turned[0].abs();
     let eaves = r.overhang_mm.0 as f64;

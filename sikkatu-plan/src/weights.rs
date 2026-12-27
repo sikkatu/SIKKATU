@@ -75,11 +75,132 @@ pub struct Penalties {
     pub facade: f64,
 }
 
+/// The waste pipes of the wet rooms ([`crate::wet`], PR 5.7).
+#[derive(Clone, Debug, Deserialize)]
+pub struct Wet {
+    /// What a metre of pipe from a riser weighs: to a bathroom or a toilet, to a laundry, to
+    /// a kitchen.
+    pub closet: f64,
+    pub laundry: f64,
+    pub kitchen: f64,
+    /// What such a metre costs in the search.
+    pub metre: f64,
+    /// A cut that parts wet rooms while others are with them: of a storey cut whole, and of
+    /// a part cut alone.
+    pub cut: [f64; 2],
+    /// A wet room that stands whole over a room one lives in, in the search and in metres of
+    /// pipe for the score.
+    pub over: f64,
+    pub over_metres: f64,
+    /// What a second riser costs, in metres, and the share of the way between the two that
+    /// it adds: for two bathrooms and toilets at the most, and for more.
+    pub second_metres: [f64; 2],
+    pub between: [f64; 2],
+    /// What it adds that the only two bathrooms or toilets of a storey share no wall.
+    pub split_metres: f64,
+    /// How many metres of pipe a metre is worth between a riser and the nearest wall of the
+    /// storey below, where the riser is given its place in a finished plan.
+    pub aside: f64,
+    /// So many metres make the criterion `wet_grouping` zero.
+    pub worst_metres: f64,
+}
+
+/// A storey cut in two parts ([`crate::search`], PR 5.7).
+#[derive(Clone, Debug, Deserialize)]
+pub struct Parts {
+    pub budget: u64,
+    /// How many ways to share the rooms between the parts are tried.
+    pub shares: usize,
+    /// How many finished cuts of a part are kept.
+    pub halves: usize,
+    /// How many pairs of them are weighed, and how many of those are looked at whole.
+    pub pairs_looked: usize,
+    pub pairs: usize,
+    /// Where a rectangle is parted, shares of its side.
+    pub across: Vec<f64>,
+    /// A storey with so many rooms to enter gets a corridor beside its hall.
+    pub corridor_from: usize,
+    /// The share of the storey such a corridor takes, as a rule and at the most, and its
+    /// width.
+    pub corridor_share: [f64; 2],
+    pub corridor_mm: i64,
+    /// How much an L may grow over the area the brief names.
+    pub grow: Vec<f64>,
+    pub day_night: f64,
+    pub no_bath: f64,
+    /// Bedrooms the brief does not tell apart, one of them smaller than `twins_near` of
+    /// another.
+    pub twins: f64,
+    pub twins_near: f64,
+    /// With less than this a plan is offered only where there are too few others.
+    pub twins_least: f64,
+    pub no_day_bath: f64,
+    pub split_closets: f64,
+    pub two_halls: f64,
+    pub entry: f64,
+    /// A bathroom and a bedroom no hall leads to, and what each takes off the criterion
+    /// `access`; coming in past the hall counts for so many of them.
+    pub past_bath: f64,
+    pub past_bed: f64,
+    pub past_score: f64,
+    pub past_entry: u32,
+    /// A hall and a corridor side by side for longer than this.
+    pub halls_beside: f64,
+    pub halls_beside_mm: i64,
+    /// A corridor fewer rooms than this open onto, for each that is missing.
+    pub idle: f64,
+    pub idle_rooms: usize,
+    /// Walls of the two parts nearer to each other than this and not in line.
+    pub close: f64,
+    pub close_mm: i64,
+    /// Two columns nearer than this: their piles would touch.
+    pub piles_mm: i64,
+}
+
+/// An L-shaped house ([`crate::corner`], PR 5.7).
+#[derive(Clone, Debug, Deserialize)]
+pub struct Corner {
+    pub wing_mm: i64,
+    pub yard_mm: i64,
+    pub step_mm: i64,
+    /// Wings as wide as a row of rooms with a corridor and as two rows, and what a metre off
+    /// them costs.
+    pub one_row_m: [f64; 2],
+    pub two_rows_m: [f64; 2],
+    pub wide: f64,
+    pub yard_good_m: f64,
+    pub yard_near: f64,
+    /// The share of the whole a good yard takes, and what being off it costs.
+    pub yard_share: [f64; 2],
+    pub yard_off: f64,
+    pub area_off: f64,
+    pub walls: f64,
+    /// Where the yard looks, a yard at the road, a house away from its entrance.
+    pub look: f64,
+    pub road: f64,
+    pub aside: f64,
+    /// An outline turned like one taken already, or of nearly its sizes.
+    pub same_turn: f64,
+    pub same_size: f64,
+    /// How many sizes are tried on the plot.
+    pub looked: usize,
+    /// The wall of the living room at the yard, long enough for a glazed door.
+    pub yard_wall_mm: i64,
+    pub yard_missed: f64,
+    pub yard_other: f64,
+    /// How deep the terrace in the yard is, and what must be left of the yard past it.
+    pub terrace_mm: [i64; 2],
+    pub yard_left_mm: i64,
+}
+
 /// The whole file.
 #[derive(Clone, Debug, Deserialize)]
 pub struct Weights {
     pub weights: BTreeMap<String, f64>,
     pub search: Search,
+    pub wet: Wet,
+    pub parts: Parts,
+    pub corner: Corner,
     /// The search for what to change after a refusal (PR 3.19).
     pub ways: crate::ways::Limits,
     pub penalties: Penalties,

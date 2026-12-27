@@ -6,7 +6,8 @@
 //! The changes are tried in series, in each the nearest to the words of the user first:
 //! the setbacks the program took by itself, the area of the house, one storey more or
 //! less, the house without a room that is not lived in, the neighbours and the storeys the
-//! brief binds, the setbacks the user named, the limit of the footprint. The first try of
+//! brief binds, the setbacks the user named, the limit of the footprint; before all of them
+//! a rectangle in place of an L (PR 5.7). The first try of
 //! a series that gives a house is a way. When no single change helps, two at once are
 //! tried: a storey more with nearer setbacks, then each of them with a smaller house.
 //!
@@ -21,7 +22,8 @@ use serde_json::{json, Value};
 use sikkatu_model::input::num;
 use sikkatu_model::units::Real;
 use sikkatu_model::{
-    AdjacencyRule, AnyLevel, Fact, Mm, ProgramLevel, Project, RoomKind, Side, Source, SpcId,
+    AdjacencyRule, AnyLevel, Fact, FootprintShape, Mm, ProgramLevel, Project, RoomKind, Side,
+    Source, SpcId,
 };
 use sikkatu_verify::plan::{fill, plan_texts};
 
@@ -57,7 +59,7 @@ pub struct Limits {
 pub struct Changed {
     /// `area` (m²), `storeys`, `setbacks` (mm by side of the boundary), `room` (its id, the
     /// house does without it), `neighbours` (two ids no longer bound), `storey` (of a room),
-    /// `footprint` (its limit is dropped).
+    /// `footprint` (its limit is dropped), `shape` (`rect` in place of `L`, PR 5.7).
     pub what: &'static str,
     pub value: Value,
     #[serde(skip_serializing_if = "Value::is_null")]
@@ -91,6 +93,8 @@ enum Change {
     Unbound(SpcId, SpcId),
     Storey(SpcId, Option<u8>),
     AnyFootprint,
+    /// A rectangle in place of an L (PR 5.7).
+    Rectangle,
 }
 
 fn name_of(p: &Project, id: &SpcId) -> String {
@@ -192,7 +196,18 @@ impl Change {
                     r.level = to.map_or(ProgramLevel::Any(AnyLevel::Any), ProgramLevel::Index);
                 }
             }
-            Change::AnyFootprint => p.brief.footprint = None,
+            Change::AnyFootprint => {
+                if let Some(f) = &mut p.brief.footprint {
+                    f.value.max_area_m2 = None;
+                    f.value.max_side_mm = None;
+                }
+            }
+            Change::Rectangle => {
+                if let Some(f) = &mut p.brief.footprint {
+                    f.value.shape = FootprintShape::Rect;
+                    f.value.yard = None;
+                }
+            }
         }
     }
 
@@ -229,6 +244,7 @@ impl Change {
                 Value::Null,
             ),
             Change::AnyFootprint => new("footprint", Value::Null, Value::Null),
+            Change::Rectangle => new("shape", json!("rect"), json!("L")),
         }
     }
 
@@ -293,6 +309,7 @@ impl Change {
             ),
             Change::Storey(id, None) => fill(&t.any_storey, &[("name", name_of(p, id))]),
             Change::AnyFootprint => t.footprint.clone(),
+            Change::Rectangle => t.rectangle.clone(),
         }
     }
 }
@@ -307,25 +324,39 @@ fn built(c: &Candidate) -> Built {
     }
 }
 
-/// The house the changes give with the seed asked for, if one stands within about `limit`
-/// states, and the states built.
-fn attempt(p: &Project, o: &Options, with: &[Change], limit: u64) -> (Option<Built>, u64) {
+/// The project and the request once the changes are made.
+fn changed(p: &Project, o: &Options, with: &[Change]) -> (Project, Options) {
     let mut q = p.clone();
     for c in with {
         c.apply(&mut q);
     }
     let fewer = with.iter().any(|c| matches!(c, Change::Storeys(_)));
-    let one = Options {
-        variants: 1,
+    let at = Options {
         // The storeys an agent chose are for the storeys of the brief as it is.
         zoning: o.zoning.clone().filter(|_| !fewer),
         ..o.clone()
     };
+    (q, at)
+}
+
+/// The house the changes give with the seed asked for, if one stands within about `limit`
+/// states, and the states built.
+fn attempt(p: &Project, o: &Options, with: &[Change], limit: u64) -> (Option<Built>, u64) {
+    let (q, at) = changed(p, o, with);
+    let one = Options { variants: 1, ..at };
     match search_all(&q, &one, 0, limit) {
         Ok(g) => (g.candidates.first().map(built), g.states),
         Err(Failure::NoCandidate(n)) => (None, n.states),
         Err(Failure::Zoning(_)) => (None, 0),
     }
+}
+
+/// The house the user is shown first once the changes are made: an [`attempt`] stops at the
+/// first that stands, and the search for all the variants may find a better one (PR 5.7).
+fn shown_first(p: &Project, o: &Options, with: &[Change]) -> Option<Built> {
+    let (q, at) = changed(p, o, with);
+    let g = search_all(&q, &at, 0, u64::MAX).ok()?;
+    g.candidates.first().map(built)
 }
 
 /// The side a side of the boundary of the plot looks to.
@@ -414,7 +445,7 @@ fn setbacks(p: &Project, l: &Limits) -> Vec<Vec<Change>> {
 
 /// The area the house is asked for, m²: the one the brief names, else what its rooms take
 /// with their walls.
-fn asked_m2(p: &Project, o: &Options) -> f64 {
+pub(crate) fn asked_m2(p: &Project, o: &Options) -> f64 {
     if let Some(t) = &p.brief.total_area_m2 {
         return t.value.0;
     }
@@ -673,8 +704,14 @@ fn singles(p: &Project, o: &Options, n: &NoCandidate, l: &Limits) -> Vec<Series>
     if !assumed(p) {
         out.push(nearer());
     }
-    if p.brief.footprint.is_some() {
-        out.push(one(Change::AnyFootprint));
+    if let Some(f) = p.brief.footprint.as_ref().map(|f| &f.value) {
+        if f.max_area_m2.is_some() || f.max_side_mm.is_some() {
+            out.push(one(Change::AnyFootprint));
+        }
+        // The nearest to an L that does not stand is the same house without its yard.
+        if f.shape == FootprintShape::L {
+            out.insert(0, one(Change::Rectangle));
+        }
     }
     out.retain(|s| s.groups.iter().any(|g| !g.is_empty()));
     out
@@ -738,22 +775,34 @@ pub fn find(p: &Project, o: &Options, n: &NoCandidate) -> Found {
             ends = more;
         }
     }
-    let mut ways: Vec<Way> = Vec::new();
+    let mut houses: Vec<(Vec<Change>, Built)> = Vec::new();
     let mut vain: Vec<String> = Vec::new();
     for e in ends.into_iter().flatten() {
         match e {
-            End::House(cs, h) if ways.len() < l.most => ways.push(Way {
+            End::House(cs, h) if houses.len() < l.most => houses.push((cs, h)),
+            End::House(..) => {}
+            End::Vain(cs) => vain.push(text(&cs)),
+        }
+    }
+    let first = race(
+        houses.len(),
+        houses.len(),
+        |k, _| shown_first(p, o, &houses[k].0),
+        |_| true,
+    );
+    let ways: Vec<Way> = (houses.into_iter().zip(first))
+        .map(|((cs, h), first)| {
+            let h = first.flatten().unwrap_or(h);
+            Way {
                 changes: cs.iter().map(|c| c.told(p)).collect(),
                 text: fill(
                     &t.way,
                     &[("text", text(&cs)), ("w", m(h.w_mm)), ("d", m(h.d_mm))],
                 ),
                 house: h,
-            }),
-            End::House(..) => {}
-            End::Vain(cs) => vain.push(text(&cs)),
-        }
-    }
+            }
+        })
+        .collect();
     let list = |v: &[String]| match v {
         [one] => one.clone(),
         _ => v

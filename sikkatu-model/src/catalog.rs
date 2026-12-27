@@ -112,6 +112,9 @@ pub struct OpeningRules {
     pub daylight_ratio: f64,
     /// An opening keeps this far from the end of its wall and from every column on it.
     pub node_clear_mm: i64,
+    /// A door outside keeps this far from an inward corner of the house: the end of a valley
+    /// of the roof is above it (PR 5.7).
+    pub valley_clear_mm: i64,
     /// Before the frame, the head of an opening keeps this far under the storey height.
     pub head_margin_mm: i64,
     pub door_head_mm: i64,
@@ -226,6 +229,10 @@ pub struct RoofRules {
     #[allow(dead_code)]
     note: String,
     pub default_kind: RoofKind,
+    /// Over an outline that is no rectangle (PR 5.7).
+    pub outline_kind: RoofKind,
+    /// It goes over a slit in the outline narrower than this (PR 5.7).
+    pub slit_mm: i64,
     pub kinds: BTreeMap<String, RoofData>,
     /// The sides of a house that differ by less than this share are taken as equal.
     pub square_share: f64,
@@ -280,7 +287,6 @@ pub struct SketchPlanTexts {
     pub window: String,
     pub outside: String,
     pub explain: String,
-    pub roof_outline: String,
     pub shift_line: String,
     pub shift_angle: String,
     pub shift_collapsed: String,

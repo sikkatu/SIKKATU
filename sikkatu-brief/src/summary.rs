@@ -12,7 +12,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sikkatu_model::units::poly;
 use sikkatu_model::{
-    content_hash, AdjacencyRule, Impact, Issue, ProgramLevel, Project, RoomKind, Sha256Hex,
+    content_hash, AdjacencyRule, FootprintShape, Impact, Issue, ProgramLevel, Project, RoomKind,
+    Sha256Hex, YardWish,
 };
 
 use sikkatu_model::input::is_empty_field;
@@ -30,6 +31,12 @@ struct Templates {
     levels_none: String,
     total: String,
     footprint: String,
+    /// The shape of the house, with the yard of an L, and what becomes of a large one-storey
+    /// house whose shape nobody named (PR 5.7).
+    shape_rect: String,
+    shape_l: String,
+    shape_none: String,
+    yards: BTreeMap<String, String>,
     area_none: String,
     plot_rect: String,
     plot_contour: String,
@@ -270,6 +277,12 @@ pub fn missing(p: &Project) -> Missing {
             default: 0,
         });
     }
+    // The shape of the house is the user's to choose where one with a yard is worth its walls
+    // (PR 5.7), and before the roof, which goes over it.
+    if asks_shape(p) {
+        other.insert(0, field("shape", Impact::Low));
+        questions.extend(question_of("shape"));
+    }
     // The roof is seen from everywhere and nobody guesses it (PR 5.7): asked after what the
     // plan cannot do without.
     if other.iter().any(|f| f.field == "roof") {
@@ -282,6 +295,37 @@ pub fn missing(p: &Project) -> Missing {
         other,
         questions,
         issues,
+    }
+}
+
+/// Whether the house has one storey and is large enough for two wings round a yard, and the
+/// user has said nothing of its outline (PR 5.7).
+fn asks_shape(p: &Project) -> bool {
+    let b = &p.brief;
+    let one = b.levels_count.as_ref().is_some_and(|l| l.value == 1);
+    let large = sikkatu_model::program::plan_rules().yard_from_m2;
+    let area = b.total_area_m2.as_ref();
+    one && b.footprint.is_none() && area.is_some_and(|a| a.value.0 >= large)
+}
+
+/// The line of the summary about the shape of the house (PR 5.7).
+fn shape_line(p: &Project) -> Option<String> {
+    let tt = t();
+    let said = p.brief.footprint.as_ref().map(|f| &f.value);
+    match said.map(|f| f.shape) {
+        Some(FootprintShape::Rect) => Some(tt.shape_rect.clone()),
+        Some(FootprintShape::L) => {
+            let yard = said.and_then(|f| f.yard);
+            let key = yard.map_or("none", |y| match y {
+                YardWish::Sun => "sun",
+                YardWish::Shade => "shade",
+                YardWish::Away => "away",
+            });
+            let yard = tt.yards.get(key).cloned().unwrap_or_default();
+            Some(fill(&tt.shape_l, &[("yard", yard)]))
+        }
+        Some(FootprintShape::Any) => None,
+        None => asks_shape(p).then(|| tt.shape_none.clone()),
     }
 }
 
@@ -327,6 +371,7 @@ pub fn state_lines(p: &Project) -> Vec<String> {
             (None, None) => tt.area_none.clone(),
         },
     );
+    out.extend(shape_line(p));
     out.push(plot_line(p));
     out.push(match (&b.entry_side, &p.site.road_edge) {
         (Some(s), _) => {

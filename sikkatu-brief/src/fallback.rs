@@ -13,7 +13,9 @@ use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
 use serde::Deserialize;
-use sikkatu_model::{AdjacencyRule, FootprintShape, RoofWishKind, RoomKind, Side, ThingKind};
+use sikkatu_model::{
+    AdjacencyRule, FootprintShape, RoofWishKind, RoomKind, Side, ThingKind, YardWish,
+};
 
 use crate::data::{fold, room_of_word};
 use crate::facts::{
@@ -52,6 +54,13 @@ struct Words {
     total_words: Vec<String>,
     setback_words: Vec<String>,
     roof_words: Vec<String>,
+    /// The shape of the house by a stem or by two words; the pieces of Thai phrases the cut
+    /// of a run needs; the yard of an L, where it looks, and "away" before a road (PR 5.7).
+    shapes: Vec<(String, FootprintShape)>,
+    shape_parts: Vec<String>,
+    yard_words: Vec<String>,
+    yards: Vec<(String, YardWish)>,
+    away_words: Vec<String>,
     /// The kinds of roof by a stem, or by two words (the Spanish "of two waters").
     roofs: Vec<(String, RoofWishKind)>,
     /// The slope of a roof and its degrees (PR 5.7).
@@ -453,6 +462,9 @@ fn lexicon() -> &'static [String] {
             &ws.total_words,
             &ws.setback_words,
             &ws.roof_words,
+            &ws.shape_parts,
+            &ws.yard_words,
+            &ws.away_words,
             &ws.slope_words,
             &ws.degree_words,
             &ws.eaves_words,
@@ -481,6 +493,8 @@ fn lexicon() -> &'static [String] {
         all.extend(ws.floors.iter().map(|x| x.0.clone()));
         all.extend(ws.sides.iter().map(|x| x.0.clone()));
         all.extend(ws.roofs.iter().map(|x| x.0.clone()));
+        all.extend(ws.shapes.iter().map(|x| x.0.clone()));
+        all.extend(ws.yards.iter().map(|x| x.0.clone()));
         all.extend(ws.features.iter().map(|x| x.0.clone()));
         all.extend(ws.links.iter().map(|x| x.0.clone()));
         all.extend(ws.currencies.iter().map(|x| x.0.clone()));
@@ -1243,11 +1257,14 @@ pub fn parse_fallback_for(text: &str, known: &[RoomKind]) -> BriefFacts {
                 max_area_m2: Some(a * b),
                 max_side_m: Some(a.max(b)),
                 shape: Some(FootprintShape::Rect),
+                yard: None,
             };
             f.footprint.push(Said::new(fp, &r.quote(i, last)));
             r.mark(i, last);
         }
     }
+
+    shape_of_house(&mut r, &mut f.footprint);
 
     // Setbacks: "setback ... 3 m".
     for i in 0..n {
@@ -1678,6 +1695,69 @@ fn collect_quotes(v: &serde_json::Value, out: &mut Vec<String>) {
 /// on, not a number of storeys.
 fn is_floor_noun(w: &str) -> bool {
     w == "\u{044d}\u{0442}\u{0430}\u{0436}\u{0435}"
+}
+
+/// The shape of the house and where the yard of an L looks (PR 5.7), each a statement of its
+/// own: "an L-shaped house", "the yard to the sun", "the yard away from the road". A shape
+/// named closer to the plot than to the house is that of the plot.
+fn shape_of_house(r: &mut Reader, out: &mut Vec<Said<FootprintSaid>>) {
+    let ws = words();
+    let n = r.t.len();
+    let mut found: Vec<(FootprintSaid, usize, usize)> = Vec::new();
+    let of = |shape, yard| FootprintSaid {
+        max_area_m2: None,
+        max_side_m: None,
+        shape,
+        yard,
+    };
+    // How far the nearest word of `list` in the sentence of `i` is.
+    let near = |r: &Reader, i: usize, list: &[String]| {
+        let same = (0..n).filter(|&j| r.same_sentence(i, j) && starts(list, r.w(j)));
+        same.map(|j| i.abs_diff(j)).min()
+    };
+    let mut i = 0;
+    while i < n {
+        let pair = (i + 1 < n && r.same_part(i, i + 1)).then(|| (r.w(i), r.w(i + 1)));
+        let two = |s: &str| s.split_once(' ').is_some_and(|q| Some(q) == pair);
+        let hit = match ws.shapes.iter().find(|(s, _)| two(s)) {
+            Some((_, v)) => Some((*v, i + 1)),
+            None => stem_value(&ws.shapes, r.w(i)).map(|v| (v, i)),
+        };
+        if let Some((shape, last)) = hit.filter(|_| !r.used[i]) {
+            let house = near(r, i, &ws.house_words);
+            let plot = near(r, i, &ws.plot_words);
+            if plot.is_none_or(|p| house.is_some_and(|h| h <= p)) {
+                found.push((of(Some(shape), None), i, last));
+                i = last;
+            }
+        }
+        i += 1;
+    }
+    // A short word is compared whole: the Spanish sun begins many others.
+    let look = |w: &str| {
+        let fits = |s: &str| w == s || s.chars().count() > 4 && w.starts_with(s);
+        ws.yards.iter().find(|(s, _)| fits(s)).map(|(_, v)| *v)
+    };
+    for y in 0..n {
+        if !starts(&ws.yard_words, r.w(y)) || r.used[y] {
+            continue;
+        }
+        let same: Vec<usize> = (0..n).filter(|&j| r.same_part(y, j)).collect();
+        let sun = same.iter().find_map(|&j| Some((look(r.w(j))?, j)));
+        let away = || {
+            let road = |&&j: &&usize| starts(&ws.road_words, r.w(j));
+            let j = *same.iter().find(road)?;
+            let from = (j.saturating_sub(3)..j).any(|k| exact(&ws.away_words, r.w(k)));
+            from.then_some((YardWish::Away, j))
+        };
+        if let Some((wish, j)) = sun.or_else(away) {
+            found.push((of(None, Some(wish)), y.min(j), y.max(j)));
+        }
+    }
+    for (said, a, b) in found {
+        out.push(Said::new(said, &r.quote(a, b)));
+        r.mark(a, b);
+    }
 }
 
 /// The kind of roof named at `i`, by one word or by two, and the last of them.
@@ -2479,6 +2559,48 @@ mod tests {
             ("The house at the edge of the plot, 15 degrees to the road.", vec![]),
         ] {
             assert_eq!(of(text), want, "{text}");
+        }
+    }
+
+    /// The shape of the house and where its yard looks, in five languages (PR 5.7): the
+    /// shape of the plot is not that of the house, and the words of every choice the program
+    /// offers are read.
+    #[test]
+    fn the_shape_of_the_house_and_its_yard() {
+        type Row = (Option<FootprintShape>, Option<YardWish>);
+        #[derive(Deserialize)]
+        struct Case {
+            text: String,
+            said: Vec<Row>,
+        }
+        let of = |text: &str| -> Vec<Row> {
+            let f = parse_fallback(text);
+            let v = serde_json::to_value(&f).unwrap();
+            assert!(sikkatu_llm::quote_problems(&v, text).is_empty(), "{text}");
+            assert!(crate::numbers::number_problems(&v, "").is_empty(), "{text}");
+            let all = f.footprint.into_iter().map(|s| s.value);
+            all.map(|v| (v.shape, v.yard)).collect()
+        };
+        let cases: Vec<Case> =
+            serde_json::from_str(include_str!("../../tests/briefs/shape_words.json")).unwrap();
+        for c in &cases {
+            assert_eq!(of(&c.text), c.said, "{}", c.text);
+        }
+        for lang in Lang::ALL {
+            let q = sikkatu_model::lang::with(lang, || {
+                crate::data::defaults_texts().questions["shape"].clone()
+            });
+            for o in &q.options {
+                let said = of(&o.label);
+                let shape = said.iter().find_map(|s| s.0).unwrap();
+                let yard = said.iter().find_map(|s| s.1);
+                let name = |v: serde_json::Value| v.as_str().unwrap().to_string();
+                let mut key = name(serde_json::to_value(shape).unwrap());
+                if let Some(y) = yard {
+                    key = format!("{key}-{}", name(serde_json::to_value(y).unwrap()));
+                }
+                assert_eq!(o.value, serde_json::json!(key), "{}", o.label);
+            }
         }
     }
 

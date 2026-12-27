@@ -96,7 +96,7 @@
     ]
   },
   {
-    "say": "Here are the variants. Which one do we take?",
+    "say": "Here are the variants. The third is an L: its yard is open to the south-east, and it has more outside walls; the list says how many. Which one do we take?",
     "calls": [],
     "show": [
       "plan_variants"

@@ -103,9 +103,66 @@ pub struct Program {
     pub levels: usize,
     /// How the storeys were chosen: `rules`, `agent`.
     pub zoned_by: &'static str,
+    /// The terrace that waits for the yard of an L (PR 5.7): on no storey while the rooms
+    /// are cut.
+    pub yard_terrace: Option<usize>,
 }
 
 impl Program {
+    /// With a corridor beside the hall on every storey that has `corridor_from` rooms to
+    /// enter or more and no corridor (PR 5.7): of a storey cut in two parts it serves the one
+    /// the hall does not reach.
+    pub fn with_corridors(mut self, w: &crate::weights::Parts) -> Program {
+        let d = kind_data(RoomKind::Corridor);
+        for l in 0..self.levels {
+            let on: Vec<&Room> = self.rooms.iter().filter(|r| r.level == l).collect();
+            let doors = on.iter().filter(|r| !r.circulation && !r.open).count();
+            if doors < w.corridor_from || on.iter().any(|r| r.kind == RoomKind::Corridor) {
+                continue;
+            }
+            let sum: f64 = on.iter().map(|r| r.target).sum();
+            let next = self.rooms.iter().map(|r| r.id.number() + 1).max();
+            let [least, most] = w.corridor_share;
+            self.rooms.push(Room {
+                id: SpcId::new(next.unwrap_or(1)),
+                kind: RoomKind::Corridor,
+                name: d.name(sikkatu_model::lang::current()).to_string(),
+                level: l,
+                target: (least * sum).max(d.area_m2.target),
+                min: d.area_m2.min,
+                max: (most * sum).max(d.area_m2.max),
+                min_w: w.corridor_mm.max(d.min_width_mm),
+                added: true,
+                open: false,
+                wet: false,
+                public: false,
+                private: false,
+                circulation: true,
+                daylight: false,
+                entry: false,
+                corridor: false,
+                ensuite_of: None,
+                grow: true,
+                void_of: None,
+                facade: None,
+                sides: 0,
+            });
+        }
+        self
+    }
+
+    /// With the first terrace of a one-storey house kept for its yard (PR 5.7).
+    pub fn with_yard(mut self) -> Program {
+        if self.levels == 1 {
+            let open = |r: &Room| r.kind == RoomKind::Terrace;
+            self.yard_terrace = self.rooms.iter().position(open);
+            if let Some(t) = self.yard_terrace {
+                self.rooms[t].level = usize::MAX;
+            }
+        }
+        self
+    }
+
     /// The band a room takes part in the sharing of a floor with: its own, except the
     /// stair, which keeps its target (a stair does not grow with the house).
     pub fn band(&self, i: usize) -> (f64, f64, f64) {
@@ -632,5 +689,6 @@ pub fn program(p: &Project, agent: Option<&Zoning>) -> Result<Program, ZoningErr
         links,
         levels: n,
         zoned_by,
+        yard_terrace: None,
     })
 }

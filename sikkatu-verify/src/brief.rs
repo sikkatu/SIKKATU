@@ -48,8 +48,8 @@ use sikkatu_model::input::num;
 use sikkatu_model::program::plan_rules;
 use sikkatu_model::units::poly;
 use sikkatu_model::{
-    AdjacencyRule, Code, EavesWish, Facade, Issue, Mm, Opening, OpeningKind, Project, RoofKind,
-    RoofWishKind, RoomKind, Side, Source, Space,
+    AdjacencyRule, Code, EavesWish, Facade, FootprintShape, Issue, Mm, Opening, OpeningKind,
+    Project, RoofKind, RoofWishKind, RoomKind, Side, Source, Space, YardWish,
 };
 
 use crate::check::{Check, CheckCtx, CheckReport, Scope};
@@ -121,10 +121,14 @@ struct Texts {
     entry: String,
     storey_height: String,
     roof: String,
-    roof_later: String,
     /// How far its eaves go and how high its top is, beside its name.
     roof_eaves: String,
     roof_top: String,
+    /// The outline of the plan is another than the one asked for: no rectangle, no L; where
+    /// its yard is open to (PR 5.7).
+    shape_rect: String,
+    shape_l: String,
+    yard: String,
     footprint: String,
     refused: String,
     unchecked: String,
@@ -209,11 +213,6 @@ fn roof_wish(p: &Project, f: &sikkatu_model::RoofWish) -> (bool, String) {
     let top = roof_top(p, r);
     let low = f.top_mm.is_none_or(|m| top <= m.0 as f64);
     let ok = kind && (flat || slope && edge) && eaves && low;
-    // A flat one over an outline with more than four corners: no other is built over it yet
-    // (PR 5.7).
-    if flat && !kind && r.planes.iter().any(|f| f.points.len() > 4) {
-        return (ok, t.roof_later.clone());
-    }
     let mut have = vec![roof_name(r)];
     if !eaves {
         let m = num((r.overhang_mm.0 - face) as f64 / 1000.0);
@@ -225,6 +224,79 @@ fn roof_wish(p: &Project, f: &sikkatu_model::RoofWish) -> (bool, String) {
     }
     let have = have.join(sikkatu_model::lang::list_sep());
     (ok, fill(&t.roof, &[("have", have)]))
+}
+
+/// The corner missing in the outline of the lowest storey of `p`, as the way from the middle
+/// of the box round its rooms to the middle of what is missing in it: the yard of an L (PR
+/// 5.7). None for a rectangle; `closed` rooms are those without a terrace and a carport.
+fn yard_of(p: &Project, closed: bool) -> Option<(f64, f64)> {
+    let ground = &levels_in_order(p).first()?.id;
+    let open = |k: RoomKind| closed && plan_rules().is_open(k);
+    let rooms: Vec<sikkatu_geom::Poly> = p
+        .arch
+        .spaces
+        .iter()
+        .filter(|s| &s.level == ground && !open(s.kind))
+        .map(|s| poly(&s.contour))
+        .collect();
+    let all = || rooms.iter().flat_map(|r| r.points().iter());
+    let (x0, x1) = (all().map(|q| q.x).min()?, all().map(|q| q.x).max()?);
+    let (y0, y1) = (all().map(|q| q.y).min()?, all().map(|q| q.y).max()?);
+    let whole = (x1 - x0) as f64 * (y1 - y0) as f64;
+    let have: f64 = rooms.iter().map(|r| r.area() as f64).sum();
+    // Less than a hundredth missing is the rounding of a sketch.
+    if whole - have <= whole / 100.0 {
+        return None;
+    }
+    // The middle of the rooms, by their areas, lies away from what is missing.
+    let (mut mx, mut my) = (0.0, 0.0);
+    for r in &rooms {
+        let (cx, cy) = middle(r);
+        mx += cx * r.area() as f64;
+        my += cy * r.area() as f64;
+    }
+    let (cx, cy) = ((x0 + x1) as f64 / 2.0, (y0 + y1) as f64 / 2.0);
+    let k = 1.0 / (whole - have);
+    Some(((cx * whole - mx) * k - cx, (cy * whole - my) * k - cy))
+}
+
+/// The centre of the area of `r`.
+fn middle(r: &sikkatu_geom::Poly) -> (f64, f64) {
+    let v = r.points();
+    let (x0, y0) = v.first().map_or((0, 0), |q| (q.x, q.y));
+    let (mut a, mut mx, mut my) = (0.0, 0.0, 0.0);
+    for (i, p) in v.iter().enumerate() {
+        let q = v[(i + 1) % v.len()];
+        let (px, py) = ((p.x - x0) as f64, (p.y - y0) as f64);
+        let (qx, qy) = ((q.x - x0) as f64, (q.y - y0) as f64);
+        let c = px * qy - qx * py;
+        a += c;
+        mx += (px + qx) * c;
+        my += (py + qy) * c;
+    }
+    (x0 as f64 + mx / (3.0 * a), y0 as f64 + my / (3.0 * a))
+}
+
+/// Whether the yard on the way `at` from the middle of the house looks where the user wants
+/// it: to the sun, in the south north of the equator, away from it, or not to the road.
+fn yard_wish(p: &Project, wish: YardWish, at: (f64, f64)) -> bool {
+    let t = p.site.north_angle_deg.as_ref().map_or(0.0, |a| a.value.0);
+    let t = t / 180.0 * core::f64::consts::PI;
+    let to_north = at.1 * libm::cos(t) - at.0 * libm::sin(t);
+    let south = p.site.utm_origin.as_ref();
+    let south = south.is_some_and(|o| o.value.hemisphere == sikkatu_model::Hemisphere::S);
+    let sunny = if south { to_north } else { -to_north };
+    match wish {
+        YardWish::Sun => sunny > 0.0,
+        YardWish::Shade => sunny < 0.0,
+        YardWish::Away => match p.brief.entry_side.as_ref().map(|e| e.value) {
+            Some(Side::S) => at.1 > 0.0,
+            Some(Side::N) => at.1 < 0.0,
+            Some(Side::W) => at.0 > 0.0,
+            Some(Side::E) => at.0 < 0.0,
+            None => true,
+        },
+    }
 }
 
 /// The words of the user behind a fact.
@@ -1019,12 +1091,38 @@ pub fn wishes(p: &Project) -> Vec<Wish> {
                 y1 = y1.max(v.1 .0);
             }
             let (w, d) = ((x1 - x0).max(0), (y1 - y0).max(0));
+            let have: i128 = ground.iter().map(|s| poly(&s.contour).area()).sum();
             let ok = f
                 .value
                 .max_area_m2
-                .is_none_or(|m| (w * d) as f64 / 1e6 <= m.0 + 1e-9)
+                .is_none_or(|m| have as f64 / 1e6 <= m.0 + 1e-9)
                 && f.value.max_side_mm.is_none_or(|m| w.max(d) <= m.0);
-            out.push(judged("footprint", q, ok, &t.footprint));
+            if f.value.max_area_m2.is_some() || f.value.max_side_mm.is_some() {
+                out.push(judged("footprint", q, ok, &t.footprint));
+            }
+            // The yard may have a terrace in it, or be round one.
+            let yard = yard_of(p, true);
+            match f.value.shape {
+                FootprintShape::Any => {}
+                FootprintShape::Rect => {
+                    // A terrace may lie in a corner of the rectangle.
+                    let whole = have == i128::from(w) * i128::from(d);
+                    let ok = whole || yard.is_none();
+                    out.push(judged("shape", q, ok, &t.shape_rect));
+                }
+                FootprintShape::L => {
+                    let yard = yard.or_else(|| yard_of(p, false));
+                    out.push(judged("shape", q, yard.is_some(), &t.shape_l));
+                    if let (Some(wish), Some(at)) = (f.value.yard, yard) {
+                        let north = p.site.north_angle_deg.as_ref().map_or(0.0, |a| a.value.0);
+                        let looks = &crate::plan::plan_texts().corner.looks;
+                        let have = looks.get(crate::plan::compass(at, north));
+                        let have = have.cloned().unwrap_or_default();
+                        let why = fill(&t.yard, &[("have", have)]);
+                        out.push(judged("yard", q, yard_wish(p, wish, at), &why));
+                    }
+                }
+            }
         }
     }
     for f in &b.refused_rooms {
@@ -1560,13 +1658,9 @@ mod tests {
             assert!(why.contains(&have), "{why}");
         }
         p.arch.roofs[0].edge = None;
-        // A flat one over an L.
-        let r = &mut p.arch.roofs[0];
-        r.kind = RoofKind::Flat;
-        let corner = r.planes[0].points[0];
-        r.planes[0].points.extend([corner, corner]);
+        p.arch.roofs[0].kind = RoofKind::Flat;
         let why = asked(&mut p, RoofWishKind::Hip, None).unwrap();
-        assert_eq!(why, texts().roof_later);
+        assert!(why.contains(&roof_name(&p.arch.roofs[0])), "{why}");
         assert_eq!(asked(&mut p, RoofWishKind::Flat, Some(2.0)), None);
     }
 

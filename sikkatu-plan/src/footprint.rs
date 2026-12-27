@@ -16,12 +16,15 @@ use sikkatu_model::program::plan_rules;
 use sikkatu_model::units::poly;
 use sikkatu_model::{Project, Side};
 
+use crate::corner;
 use crate::weights::Weights;
 
 /// A rectangle by wall axes and its first guess (smaller is better).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Footprint {
     pub r: Rect,
+    /// The corner cut out of an L-shaped house: the yard between its wings.
+    pub notch: Option<Rect>,
     pub guess: f64,
 }
 
@@ -33,6 +36,8 @@ pub enum Shape {
     /// Longer than that, up to `footprint_aspect_narrow` widths: the house of a narrow
     /// plot, tried when no house of the usual proportions holds (PR 3.19).
     Long,
+    /// Two wings round a yard: an L.
+    Corner,
 }
 
 impl Shape {
@@ -41,6 +46,7 @@ impl Shape {
         match self {
             Shape::Usual => ratio <= s.footprint_aspect_max,
             Shape::Long => ratio > s.footprint_aspect_max && ratio <= s.footprint_aspect_narrow,
+            Shape::Corner => false,
         }
     }
 }
@@ -258,6 +264,16 @@ pub fn footprints(
         return Vec::new();
     }
     let target = area_m2 * 1e6;
+    if shape == Shape::Corner {
+        let land = corner::Land {
+            region: &region,
+            bounds: (bx0, by0, bx1, by1),
+            plot_m2,
+            side,
+            north,
+        };
+        return corner::corners(p, target, w, &land);
+    }
     let band = s.footprint_area_band;
     let lo_side = round_to(min_side.max(step), step).max(step);
     let hi_side = (bx1 - bx0).max(by1 - by0);
@@ -325,7 +341,11 @@ pub fn footprints(
                 + (ratio - 1.0) / (s.footprint_aspect_max - 1.0) * 0.3
                 + (1.0 - east_west(&r, north)) * 0.3
                 + if k == 0 { 0.0 } else { 0.1 };
-            out.push(Footprint { r, guess });
+            out.push(Footprint {
+                r,
+                notch: None,
+                guess,
+            });
         }
     }
     out.sort_by(|a, b| a.guess.total_cmp(&b.guess).then(a.r.cmp(&b.r)));

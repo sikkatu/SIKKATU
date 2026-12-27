@@ -41,7 +41,12 @@ use crate::build::level_holds;
 use crate::rng::{fnv, SplitMix64};
 use crate::stairs::{way_rect, ways, Steps};
 use crate::weights::Weights;
+use crate::wet;
 use crate::zoning::Program;
+
+mod parts;
+
+pub use parts::{evenly, Near};
 
 /// The length of the side two rectangles share, zero when they do not touch.
 fn shared(a: &Rect, b: &Rect) -> i64 {
@@ -116,12 +121,16 @@ pub struct LevelCtx<'a> {
     pub prog: &'a Program,
     pub level: usize,
     pub fp: Rect,
+    /// The corner cut out of an L-shaped house: its sides are outside walls.
+    pub notch: Option<Rect>,
     pub w: &'a Weights,
     pub rules: &'a PlanRules,
     pub entry: Side,
     pub shapes: StairShapes,
-    /// Wet rooms of the storeys above and below that are placed already.
-    pub stack_wet: Vec<Rect>,
+    /// Cut in two parts, each alone ([`parts`], PR 5.7).
+    pub parts: bool,
+    /// What the storeys above and below that are placed already want of this one.
+    pub near: Near,
     /// The fair share of each room of this storey, net m², by the first guess of the
     /// floor its rooms get (indexed by room; other storeys hold zero).
     pub fair: Vec<f64>,
@@ -139,6 +148,10 @@ pub struct LevelCtx<'a> {
     /// mask of [`ways`], PR 3.16).
     pub steps: Steps,
     pub ways: u32,
+    /// Of each room the first one that may stand in its place without making another plan.
+    pub alike: Vec<usize>,
+    /// While one of two parts is cut alone: the other one and its rooms.
+    pub other: Option<Leaf>,
 }
 
 /// The parts [`LevelCtx::rest`] has worked out: the rectangle, the rooms, the band.
@@ -192,12 +205,45 @@ impl LevelCtx<'_> {
             (false, true) => self.hx(),
             (false, false) => self.hi(),
         };
+        let mostly = |s: Side| {
+            let len = match s {
+                Side::W | Side::E => r.height(),
+                Side::S | Side::N => r.width(),
+            };
+            2 * self.outer(r, s) >= len
+        };
         [
-            side(r.x0 == self.fp.x0),
-            side(r.x1 == self.fp.x1),
-            side(r.y0 == self.fp.y0),
-            side(r.y1 == self.fp.y1),
+            side(mostly(Side::W)),
+            side(mostly(Side::E)),
+            side(mostly(Side::S)),
+            side(mostly(Side::N)),
         ]
+    }
+
+    /// How much of the side `s` of `r` runs along the outline.
+    pub fn outer(&self, r: &Rect, s: Side) -> i64 {
+        let fp = &self.fp;
+        let (on, len) = match s {
+            Side::W => (r.x0 == fp.x0, r.height()),
+            Side::E => (r.x1 == fp.x1, r.height()),
+            Side::S => (r.y0 == fp.y0, r.width()),
+            Side::N => (r.y1 == fp.y1, r.width()),
+        };
+        if on {
+            return len;
+        }
+        let Some(n) = &self.notch else { return 0 };
+        let (at, lo, hi) = match s {
+            Side::W => (r.x0 == n.x1, r.y0.max(n.y0), r.y1.min(n.y1)),
+            Side::E => (r.x1 == n.x0, r.y0.max(n.y0), r.y1.min(n.y1)),
+            Side::S => (r.y0 == n.y1, r.x0.max(n.x0), r.x1.min(n.x1)),
+            Side::N => (r.y1 == n.y0, r.x0.max(n.x0), r.x1.min(n.x1)),
+        };
+        if at {
+            (hi - lo).max(0)
+        } else {
+            0
+        }
     }
 
     /// Net width and depth of a room in `r`.
@@ -226,12 +272,13 @@ impl LevelCtx<'_> {
 
     /// `r` touches side `s` of the outline.
     pub fn on_side(&self, r: &Rect, s: Side) -> bool {
-        match s {
+        let on = match s {
             Side::S => r.y0 == self.fp.y0,
             Side::N => r.y1 == self.fp.y1,
             Side::W => r.x0 == self.fp.x0,
             Side::E => r.x1 == self.fp.x1,
-        }
+        };
+        on || self.outer(r, s) >= self.rules.door_mm
     }
 
     /// On the ground storey the entrance must lead into a room one passes through (a
@@ -267,17 +314,10 @@ impl LevelCtx<'_> {
         let o = sikkatu_model::catalog::opening_rules();
         let h = (o.window_head_mm - o.window_sill_mm).max(1);
         let need = (o.daylight_ratio * area_m2 * 1e6 / h as f64).ceil() as i64;
-        let fp = &self.fp;
-        let usable: i64 = [
-            (r.x0 == fp.x0, r.height()),
-            (r.x1 == fp.x1, r.height()),
-            (r.y0 == fp.y0, r.width()),
-            (r.y1 == fp.y1, r.width()),
-        ]
-        .iter()
-        .filter(|(on, _)| *on)
-        .map(|(_, len)| (len - 2 * o.node_clear_mm).max(0))
-        .sum();
+        let usable: i64 = [Side::W, Side::E, Side::S, Side::N]
+            .iter()
+            .map(|&s| (self.outer(r, s) - 2 * o.node_clear_mm).max(0))
+            .sum();
         usable >= need
     }
 
@@ -760,9 +800,14 @@ impl LevelCtx<'_> {
                 && matches!(room.kind, RoomKind::Hall | RoomKind::Corridor)
                 && !self.at_entry(r)
             {
-                cost += p.entry;
+                cost += self.entry_missed();
             }
-            let far = self.from_entry(r);
+            // In an L the wings part the day from the night.
+            let far = if self.notch.is_some() {
+                0.5
+            } else {
+                self.from_entry(r)
+            };
             if room.public && !room.entry && far > 0.5 {
                 cost += p.zone * (far - 0.5) * 2.0;
             }
@@ -784,12 +829,16 @@ impl LevelCtx<'_> {
                 cost += p.facade;
             }
         }
-        if room.wet && !self.stack_wet.is_empty() {
-            let over: i128 = self.stack_wet.iter().map(|q| q.overlap(r)).sum();
-            let share = over as f64 / r.area() as f64;
-            cost += p.zone * 0.5 * (1.0 - share.min(1.0));
+        Some(cost + self.over_or_under(room.kind, r))
+    }
+
+    /// What it costs to come in past the hall.
+    fn entry_missed(&self) -> f64 {
+        if self.parts {
+            self.w.parts.entry
+        } else {
+            self.w.penalties.entry
         }
-        Some(cost)
     }
 
     fn key(leaves: &[Leaf]) -> u64 {
@@ -980,6 +1029,33 @@ impl LevelCtx<'_> {
     fn groups(&self, rooms: &[usize]) -> Vec<Vec<usize>> {
         let m = rooms.len();
         let mut out: Vec<Vec<usize>> = Vec::new();
+        if self.parts {
+            // Rooms alike change places without making another plan: of each kind of them
+            // the first ones go to the low side.
+            let mut kinds: Vec<Vec<usize>> = Vec::new();
+            for &i in rooms {
+                match kinds.iter_mut().find(|k| self.alike[k[0]] == self.alike[i]) {
+                    Some(k) => k.push(i),
+                    None => kinds.push(vec![i]),
+                }
+            }
+            let mut take = vec![0usize; kinds.len()];
+            // The next numbers of rooms to take of each kind.
+            while let Some(k) = (0..kinds.len()).find(|&k| take[k] < kinds[k].len()) {
+                take[k] += 1;
+                take[..k].fill(0);
+                let mut a: Vec<usize> = kinds
+                    .iter()
+                    .zip(&take)
+                    .flat_map(|(k, &n)| k[..n].iter().copied())
+                    .collect();
+                if a.len() < m {
+                    a.sort_unstable();
+                    out.push(a);
+                }
+            }
+            return out;
+        }
         if m <= 8 {
             for mask in 1..(1u32 << m) - 1 {
                 out.push(
@@ -1190,8 +1266,13 @@ impl LevelCtx<'_> {
         positions
     }
 
-    /// What the wishes on neighbours cost when a cut puts `a` and `b` apart.
+    /// What the wishes on neighbours and the pipes cost when a cut puts `a` and `b` apart.
     fn cut_cost(&self, a: &[usize], b: &[usize]) -> f64 {
+        self.links_cost(a, b) + self.wet_cut(a, b)
+    }
+
+    /// What the wishes on neighbours cost when a cut puts `a` and `b` apart.
+    fn links_cost(&self, a: &[usize], b: &[usize]) -> f64 {
         let p = &self.w.penalties;
         let mut cost = 0.0;
         for l in &self.prog.links {
@@ -1207,6 +1288,20 @@ impl LevelCtx<'_> {
             }
         }
         cost
+    }
+
+    /// Bathrooms, a toilet and a laundry stay together till they are alone (PR 5.7).
+    fn wet_cut(&self, a: &[usize], b: &[usize]) -> f64 {
+        let wet = |g: &[usize]| {
+            let of = g.iter().filter(|&&i| wet::heavy(self.prog.rooms[i].kind));
+            of.count()
+        };
+        let (x, y) = (wet(a), wet(b));
+        if x + y < a.len() + b.len() {
+            self.w.wet.cut[usize::from(self.parts)] * x.min(y) as f64
+        } else {
+            0.0
+        }
     }
 
     /// What the rooms of a part cost by its place alone: no part of it is on a side of the
@@ -1231,10 +1326,10 @@ impl LevelCtx<'_> {
                 && matches!(room.kind, RoomKind::Hall | RoomKind::Corridor)
                 && !self.at_entry(&l.r)
             {
-                cost += p.entry;
+                cost += self.entry_missed();
             }
         }
-        cost
+        cost + self.misplaced(l)
     }
 
     /// The least cost at which the rooms of a small part (up to `look` of them) can be cut
@@ -1247,6 +1342,14 @@ impl LevelCtx<'_> {
             return 0.0;
         }
         if n > self.w.search.look {
+            if let (Some(vertical), true) = (l.across, self.parts) {
+                let h = self.halves(&l.r, false);
+                let (w, d) = (l.r.width() - h[0] - h[1], l.r.height() - h[2] - h[3]);
+                let (depth, len) = if vertical { (d, w) } else { (w, d) };
+                return self
+                    .band_cost(&l.rooms, depth, len)
+                    .map_or(f64::INFINITY, |c| c + self.far_from(l));
+            }
             return self.far_from(l);
         }
         let key = (l.r, l.mask(), l.across);
@@ -1369,7 +1472,15 @@ impl LevelCtx<'_> {
                     {
                         continue;
                     }
-                    if !self.enterable(&leaves) {
+                    let fine = match &self.other {
+                        Some(o) => {
+                            let mut all = leaves.clone();
+                            all.push(o.clone());
+                            self.enterable(&all)
+                        }
+                        None => self.enterable(&leaves),
+                    };
+                    if !fine {
                         continue;
                     }
                     let key = Self::key(&leaves);
@@ -1406,7 +1517,15 @@ impl LevelCtx<'_> {
         loop {
             let mut next: Vec<State> = Vec::new();
             for s in &layer {
-                if s.done() {
+                if s.done() && self.other.is_some() {
+                    let rooms: Vec<(usize, Rect)> =
+                        s.leaves.iter().map(|l| (l.rooms[0], l.r)).collect();
+                    if self.part_holds(&rooms) {
+                        let mut d = s.clone();
+                        d.cost += self.alone(&rooms);
+                        done.push(d);
+                    }
+                } else if s.done() {
                     // A finished state counts only when its rooms hold by the exact walls.
                     let rooms: Vec<(usize, Rect)> =
                         s.leaves.iter().map(|l| (l.rooms[0], l.r)).collect();
@@ -1418,6 +1537,7 @@ impl LevelCtx<'_> {
                     {
                         let mut d = s.clone();
                         d.cost += self.w.penalties.gallery * self.second_light_misses(&rooms);
+                        d.cost += self.worth(&rooms);
                         // An opening no gallery meets waits: it goes on only when none
                         // with a gallery is found (PR 3.16).
                         if !self.galleries_ok(&rooms) {
@@ -1536,6 +1656,7 @@ mod tests {
             links: Vec::new(),
             levels: 1,
             zoned_by: "rules",
+            yard_terrace: None,
         };
         let w = Weights::for_seed(1);
         let rules = sikkatu_model::program::plan_rules();
@@ -1543,11 +1664,15 @@ mod tests {
             prog: &prog,
             level: 0,
             fp: Rect::new(0, 0, 9000, 7000),
+            notch: None,
+            parts: false,
+            alike: Vec::new(),
+            other: None,
             w: &w,
             rules,
             entry: Side::S,
             shapes: sikkatu_model::program::stair_shapes(3200),
-            stack_wet: Vec::new(),
+            near: Near::default(),
             fair: vec![8.0, 20.0, 20.0, 6.0],
             seed: 1,
             pinned: None,
@@ -1609,6 +1734,7 @@ mod tests {
             }],
             levels: 2,
             zoned_by: "rules",
+            yard_terrace: None,
         };
         let w = Weights::for_seed(1);
         let rules = sikkatu_model::program::plan_rules();
@@ -1617,11 +1743,15 @@ mod tests {
             prog: &prog,
             level: 1,
             fp: Rect::new(0, 0, 10000, 9000),
+            notch: None,
+            parts: false,
+            alike: Vec::new(),
+            other: None,
             w: &w,
             rules,
             entry: Side::S,
             shapes: sikkatu_model::program::stair_shapes(3200),
-            stack_wet: Vec::new(),
+            near: Near::default(),
             fair: vec![8.0, 20.0, 6.0, 30.0],
             seed: 1,
             pinned: None,
@@ -1707,17 +1837,22 @@ mod tests {
             links: Vec::new(),
             levels: 1,
             zoned_by: "rules",
+            yard_terrace: None,
         };
         let w = Weights::for_seed(1);
         let ctx = LevelCtx {
             prog: &prog,
             level: 1,
             fp: Rect::new(0, 0, 9000, 9000),
+            notch: None,
+            parts: false,
+            alike: Vec::new(),
+            other: None,
             w: &w,
             rules: sikkatu_model::program::plan_rules(),
             entry: Side::S,
             shapes: sikkatu_model::program::stair_shapes(3200),
-            stack_wet: Vec::new(),
+            near: Near::default(),
             fair: vec![8.0, 20.0, 6.0, 20.0],
             seed: 1,
             pinned: None,

@@ -296,6 +296,7 @@ pub fn shapes(prog: &Program, lay: &Layout) -> Vec<(Shape, Layout)> {
             out.push((
                 shape,
                 Layout {
+                    notch: lay.notch,
                     voids,
                     grown,
                     ..lay.clone()

@@ -16,7 +16,7 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use sikkatu_model::{
-    AdjacencyRule, Facade, FootprintShape, RoofWishKind, RoomKind, Side, WindowOperation,
+    AdjacencyRule, Facade, FootprintShape, RoofWishKind, RoomKind, Side, WindowOperation, YardWish,
 };
 
 /// The words a statement rests on: always the user's.
@@ -82,6 +82,9 @@ pub struct FootprintSaid {
     pub max_side_m: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shape: Option<FootprintShape>,
+    /// Where the yard of an L looks (PR 5.7).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub yard: Option<YardWish>,
 }
 
 /// The roof the user wants: its kind, `any` where the words say none, its slope (of a roof

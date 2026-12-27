@@ -187,6 +187,8 @@ pub struct Defaults {
     #[allow(dead_code)]
     note: String,
     pub setback_mm: i64,
+    /// By country, two lower case letters (PR 5.7).
+    pub setback_by_country: BTreeMap<String, i64>,
     pub bedrooms_per_bathroom: u32,
     pub area_band: Band,
     /// The band of an area named as "not less than" (PR 3.12).
@@ -212,6 +214,9 @@ pub struct DefaultsTexts {
 pub struct Texts {
     /// `{mm}`.
     pub setback: String,
+    /// That of the country of the plot: `{mm}`, `{country}`, the name of one of `countries`.
+    pub setback_country: String,
+    pub countries: BTreeMap<String, String>,
     /// `{n}`, `{per}`.
     pub bathrooms: String,
     /// The reason of the area of a bathroom added by default.
@@ -247,6 +252,40 @@ pub fn defaults() -> &'static Defaults {
     D.get_or_init(|| {
         serde_json::from_str(include_str!("../../data/defaults/brief.json"))
             .expect("data/defaults/brief.json fits Defaults")
+    })
+}
+
+/// Where a country of `data/countries/` lies, a rectangle in degrees; the rest of its file
+/// is not the business of the brief (PR 5.7).
+#[derive(Clone, Debug, Deserialize)]
+pub struct Land {
+    pub country: String,
+    bounds: Bounds,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize)]
+struct Bounds {
+    lat: [f64; 2],
+    lon: [f64; 2],
+}
+
+impl Land {
+    pub fn holds(&self, lat: f64, lon: f64) -> bool {
+        let (a, b) = (self.bounds.lat, self.bounds.lon);
+        (a[0]..=a[1]).contains(&lat) && (b[0]..=b[1]).contains(&lon)
+    }
+}
+
+/// The countries of `data/countries/`.
+pub fn lands() -> &'static [Land] {
+    static L: OnceLock<Vec<Land>> = OnceLock::new();
+    L.get_or_init(|| {
+        let files = [
+            include_str!("../../data/countries/ru.json"),
+            include_str!("../../data/countries/th.json"),
+        ];
+        let read = |t: &&str| serde_json::from_str(t).expect("data/countries/ fits Land");
+        files.iter().map(read).collect()
     })
 }
 
@@ -286,6 +325,10 @@ mod tests {
         }
         let d = defaults();
         assert!(d.setback_mm > 0 && d.bedrooms_per_bathroom > 0);
+        for (code, mm) in &d.setback_by_country {
+            assert!(*mm > 0 && defaults_texts().texts.countries.contains_key(code));
+            assert!(lands().iter().any(|l| l.country == *code));
+        }
         assert!(d.area_band.min < 1.0 && d.area_band.max > 1.0);
         assert!(d.area_at_least.min == 1.0 && d.area_at_least.max > 1.0);
         assert!(d.area_at_most.min < 1.0 && d.area_at_most.max == 1.0);

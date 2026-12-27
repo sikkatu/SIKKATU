@@ -197,46 +197,156 @@
         "roofs": [
           {
             "id": "rof-1",
-            "kind": "flat",
-            "overhang_mm": 600,
+            "kind": "hip",
+            "overhang_mm": 900,
             "planes": [
               {
                 "points": [
                   [
-                    2400,
-                    13800,
-                    3200
+                    2100,
+                    2100,
+                    2780
                   ],
                   [
-                    2400,
-                    2400,
-                    3200
+                    15600,
+                    2100,
+                    2780
                   ],
                   [
-                    15300,
-                    2400,
-                    3200
+                    11700,
+                    6000,
+                    4599
                   ],
                   [
-                    15300,
-                    9600,
-                    3200
+                    8400,
+                    6000,
+                    4599
                   ],
                   [
-                    12000,
-                    9600,
-                    3200
+                    7200,
+                    7200,
+                    5158
+                  ]
+                ]
+              },
+              {
+                "points": [
+                  [
+                    15600,
+                    2100,
+                    2780
                   ],
                   [
-                    12000,
-                    13800,
-                    3200
+                    15600,
+                    9900,
+                    2780
+                  ],
+                  [
+                    11700,
+                    6000,
+                    4599
+                  ]
+                ]
+              },
+              {
+                "points": [
+                  [
+                    15600,
+                    9900,
+                    2780
+                  ],
+                  [
+                    12300,
+                    9900,
+                    2780
+                  ],
+                  [
+                    8400,
+                    6000,
+                    4599
+                  ],
+                  [
+                    11700,
+                    6000,
+                    4599
+                  ]
+                ]
+              },
+              {
+                "points": [
+                  [
+                    12300,
+                    9900,
+                    2780
+                  ],
+                  [
+                    12300,
+                    14100,
+                    2780
+                  ],
+                  [
+                    7200,
+                    9000,
+                    5158
+                  ],
+                  [
+                    7200,
+                    7200,
+                    5158
+                  ],
+                  [
+                    8400,
+                    6000,
+                    4599
+                  ]
+                ]
+              },
+              {
+                "points": [
+                  [
+                    12300,
+                    14100,
+                    2780
+                  ],
+                  [
+                    2100,
+                    14100,
+                    2780
+                  ],
+                  [
+                    7200,
+                    9000,
+                    5158
+                  ]
+                ]
+              },
+              {
+                "points": [
+                  [
+                    2100,
+                    14100,
+                    2780
+                  ],
+                  [
+                    2100,
+                    2100,
+                    2780
+                  ],
+                  [
+                    7200,
+                    7200,
+                    5158
+                  ],
+                  [
+                    7200,
+                    9000,
+                    5158
                   ]
                 ]
               }
             ],
-            "slope_deg": 0,
-            "thickness_mm": 100
+            "slope_deg": 25,
+            "thickness_mm": 250
           }
         ],
         "rooms_from": "237a8635acff2056b341d2e733624b7f131900fb82dcc28f2d07f155d991b361",
@@ -535,7 +645,14 @@
               11400,
               7200
             ],
+            "bends": [
+              {
+                "at_mm": 3000,
+                "height_mm": 4599
+              }
+            ],
             "external": true,
+            "height_b_mm": 4039,
             "height_mm": 3200,
             "id": "wal-7",
             "level": "lvl-1",
@@ -552,7 +669,8 @@
               9000
             ],
             "external": true,
-            "height_mm": 3200,
+            "height_b_mm": 3200,
+            "height_mm": 4039,
             "id": "wal-8",
             "level": "lvl-1",
             "load_bearing": false,
@@ -1047,7 +1165,7 @@
           "width_to_mm": 600
         }
       ],
-      "explain": "Plano a partir del croquis: desplante de 11.7 × 10.2 m, niveles: 1, cuartos: 7; puertas: 7, ventanas: 9, plano; columnas: 11. Correcciones: 21, el mayor movimiento de un muro 15 mm. El techo sobre un desplante en L es plano; los techos inclinados sobre un desplante así llegan con el PR 5.7.",
+      "explain": "Plano a partir del croquis: desplante de 11.7 × 10.2 m, niveles: 1, cuartos: 7; puertas: 7, ventanas: 9, a cuatro aguas 25°; columnas: 11. Correcciones: 21, el mayor movimiento de un muro 15 mm. El techo sigue la forma de la casa, con 5.8 m de limahoyas; la parte alta queda a 5.4 m sobre el piso del primer nivel, las aguas suman 163 m² y el alero sale 0.8 m del muro. Con una pendiente de 25° sirven la teja de concreto y de barro, la lámina y la teja asfáltica.",
       "footprint": [
         3000,
         3000,
@@ -1253,7 +1371,32 @@
           }
         ]
       },
-      "roof_later": true,
+      "outline": [
+        [
+          3000,
+          13200
+        ],
+        [
+          3000,
+          3000
+        ],
+        [
+          14700,
+          3000
+        ],
+        [
+          14700,
+          9000
+        ],
+        [
+          11400,
+          9000
+        ],
+        [
+          11400,
+          13200
+        ]
+      ],
       "score": 0,
       "scores": {}
     }

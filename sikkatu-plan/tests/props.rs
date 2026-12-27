@@ -18,8 +18,9 @@
 //!   slopes end only where the roof does; the outside walls under it reach it all along;
 //! - at least three briefs of four give a variant (a generator that gives up on
 //!   everything would pass the rest; on x86_64 90 % do);
-//! - when the seed asked for gives none, the next seeds try (`seeds_more`, PR 3.15): some
-//!   briefs get their variants so, and each of those variants says which seed it is from.
+//! - when the seed asked for gives none, the next seeds try (`seeds_more`, PR 3.15): with a
+//!   search starved to find few plans some briefs get their variants so, and each of those
+//!   variants says which seed it is from.
 //!
 //! The cases come from a fixed seed, so a failure repeats; the searches are small
 //! (`budget` 20 000, beam 12, three outlines) to keep the cases quick.
@@ -37,12 +38,16 @@ use sikkatu_model::program::{kind_data, plan_rules};
 use sikkatu_model::roof::{edges, measure, slopes_of, Slope};
 use sikkatu_model::units::{Deg, Mm, Real};
 use sikkatu_model::{
-    AreaRange, EavesWish, EdgeWish, Fact, ProgramLevel, ProgramRoom, Project, RoofKind, RoofWish,
-    RoofWishKind, RoomKind, Severity, Side, Source, SpcId, Timestamp, Title, Uuid, Xy,
+    AreaRange, EavesWish, EdgeWish, Fact, Footprint, FootprintShape, ProgramLevel, ProgramRoom,
+    Project, RoofKind, RoofWish, RoofWishKind, RoomKind, Severity, Side, Source, SpcId, Timestamp,
+    Title, Uuid, Xy,
 };
 use sikkatu_plan::{generate, Candidate, Failure, Options};
 use sikkatu_verify::plan::net_dims;
 use sikkatu_verify::plan_issues;
+
+mod common;
+use common::applied;
 
 const KINDS: [RoomKind; 11] = [
     RoomKind::Living,
@@ -293,48 +298,20 @@ fn project(c: &Case) -> Project {
     }
     p.brief.total_area_m2 = Some(Fact::new(Real(c.total.unwrap_or(1.1) * sum * 1.1), user()));
     p.brief.roof = c.roof().map(|w| Fact::new(w, user()));
+    // An L has a test of its own (`l_shape`).
+    p.brief.footprint = Some(Fact::new(
+        Footprint {
+            max_area_m2: None,
+            max_side_mm: None,
+            shape: FootprintShape::Rect,
+            yard: None,
+        },
+        user(),
+    ));
     p.meta
         .next_id
         .insert("spc".into(), c.rooms.len() as u64 + 1);
     p
-}
-
-/// The project a variant makes of `p`.
-fn applied(p: &Project, c: &Candidate) -> Project {
-    let mut q = p.clone();
-    q.levels = c.levels.clone();
-    q.grid = c.grid.clone();
-    q.lib.materials.extend(c.lib.materials.iter().cloned());
-    q.lib.wall_types.extend(c.lib.wall_types.iter().cloned());
-    q.lib
-        .opening_types
-        .extend(c.lib.opening_types.iter().cloned());
-    q.arch = c.arch.clone();
-    // Counters above every number in use, as plan.apply leaves them.
-    let ids: Vec<&str> = q
-        .levels
-        .iter()
-        .map(|x| x.id.as_str())
-        .chain(q.grid.iter().map(|x| x.id.as_str()))
-        .chain(q.lib.materials.iter().map(|x| x.id.as_str()))
-        .chain(q.lib.wall_types.iter().map(|x| x.id.as_str()))
-        .chain(q.lib.opening_types.iter().map(|x| x.id.as_str()))
-        .chain(q.arch.spaces.iter().map(|x| x.id.as_str()))
-        .chain(q.arch.walls.iter().map(|x| x.id.as_str()))
-        .chain(q.arch.openings.iter().map(|x| x.id.as_str()))
-        .chain(q.arch.stairs.iter().map(|x| x.id.as_str()))
-        .chain(q.arch.roofs.iter().map(|x| x.id.as_str()))
-        .collect();
-    let mut next = q.meta.next_id.clone();
-    for id in ids {
-        if let Some((prefix, n)) = sikkatu_model::split_id(id) {
-            let e = next.entry(prefix.to_string()).or_insert(1);
-            *e = (*e).max(n + 1);
-        }
-    }
-    q.meta.next_id = next;
-    q.normalize();
-    q
 }
 
 /// On every storey: the outline less the walls inside it, and the sum of the net areas
@@ -418,6 +395,12 @@ fn random_briefs() {
         ways: false,
         ..Options::default()
     };
+    // So few states that the seed asked for often finds nothing.
+    let starved = Options {
+        budget: Some(3_000),
+        footprints: Some(1),
+        ..opts.clone()
+    };
     runner
         .run(&case(), |c| {
             let p = project(&c);
@@ -427,19 +410,25 @@ fn random_briefs() {
                 .iter()
                 .all(|i| i.severity != Severity::Error));
             tried.set(tried.get() + 1);
+            // From another seed than the one asked: every variant says so.
+            let note = |g: &sikkatu_plan::Generated| {
+                sikkatu_verify::plan::plan_texts()
+                    .other_seed
+                    .replace("{asked}", &opts.seed.to_string())
+                    .replace("{seed}", &g.seed.to_string())
+            };
+            if let Ok(g) = generate(&p, &starved) {
+                let other = g.seed != opts.seed;
+                other_seed.set(other_seed.get() + u32::from(other));
+                for cand in &g.candidates {
+                    prop_assert_eq!(cand.explain.ends_with(&note(&g)), other, "{:?}", c);
+                }
+            }
             match generate(&p, &opts) {
                 Ok(g) => {
                     given.set(given.get() + 1);
-                    // From another seed than the one asked: every variant says so.
-                    if g.seed != opts.seed {
-                        other_seed.set(other_seed.get() + 1);
-                        let note = sikkatu_verify::plan::plan_texts()
-                            .other_seed
-                            .replace("{asked}", &opts.seed.to_string())
-                            .replace("{seed}", &g.seed.to_string());
-                        for cand in &g.candidates {
-                            prop_assert!(cand.explain.ends_with(&note), "{c:?}");
-                        }
+                    for cand in g.candidates.iter().filter(|_| g.seed != opts.seed) {
+                        prop_assert!(cand.explain.ends_with(&note(&g)), "{c:?}");
                     }
                     for cand in &g.candidates {
                         let q = applied(&p, cand);

@@ -524,8 +524,13 @@ fn the_house_on_the_earth() {
     ok("project.new", json!({"title": "t"}), &p);
     let from = put(&p, "g02.geojson");
     ok("site.import", json!({"file": from}), &p);
-    // The plan of a sample on that plot.
-    let plot = model(&p).site;
+    // The plan of a sample on that plot. It is drawn for setbacks of 2 m; those of the country
+    // the plot lies in are 3 m (PR 5.7).
+    let mut plot = model(&p).site;
+    for v in &mut plot.setbacks.as_mut().unwrap().value {
+        assert_eq!(*v, Mm(3000));
+        *v = Mm(2000);
+    }
     let dir = project("house-a", |p| p.site = plot.clone());
     let p = dir.path();
     let m = ok("export.all", json!({}), p);

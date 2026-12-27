@@ -4,7 +4,7 @@ Sikkatu: Hello! I have noted a one-storey house with two bedrooms, a living room
 Questions:
 — How large is the plot (width along the road by depth)? (15 by 20 m, 20 by 30 m, 25 by 40 m)
 — On which side of the plot are the road and the entrance? (north, east, south, west)
-— What roof would you like? You may also name its slope, another slope along the edges, the length of the eaves and the height. (gable, hip with four slopes, shed, flat)
+— What shape should the house be? An L-shaped house has a yard inside its corner, but about 13 % more outside walls and on average 10 % more concrete, sometimes a third more. If you have not decided yet, you will see both. (rectangular, L-shaped, the yard to the sun, L-shaped, the yard in the shade, L-shaped, the yard away from the road)
 
 You: The plot is 20 by 30 m, the road on the south side.
 → brief.parse: done, journal line 7.
@@ -12,6 +12,7 @@ Sikkatu: The plot and the road from the south are noted. Here is the summary of 
 Summary of the brief
 Storeys: 1.
 Area of the house: about 120 m².
+The shape of the house is not named: the variants are rectangles and one L.
 Plot: 20 × 30 m, setbacks from the boundaries 2 m.
 Entrance: from the south.
 Rooms (5): Bedroom 1: 14 m², Bedroom 2: 14 m², Living room: 22 m², Kitchen: 12 m², Bathroom: 4.5 m².
@@ -25,16 +26,18 @@ You: Yes, that's right.
 Sikkatu: I confirm the brief and build three variants of the plan.
 → brief.confirm: done, journal line 16.
 → plan.generate: done, journal line 17.
-Sikkatu: Here are the variants. Which one do we take?
-Variants of the plan (plan-3e58366125d8):
-  c1: Footprint 11.1 × 11.1 m, storeys: 1, storey area 123.2 m²; doors: 6, windows: 8, roof: shed 12°; columns: 12; score 87.6 %. Best: neighbours as the brief asks; weakest: rooms entered from shared rooms.
-  c2: Footprint 11.1 × 11.1 m, storeys: 1, storey area 123.2 m²; doors: 6, windows: 9, roof: shed 12°; columns: 16; score 85.1 %. Best: neighbours as the brief asks; weakest: rooms entered from shared rooms.
-  c3: Footprint 11.4 × 10.8 m, storeys: 1, storey area 123.1 m²; doors: 6, windows: 9, roof: shed 12°; columns: 16; score 83.3 %. Best: neighbours as the brief asks; weakest: rooms entered from shared rooms.
-Sheet of the variants for SikkatuCAD — runs/plan-3e58366125d8/variants.dxf in the project folder. You can also mark the variants there, choose one and write remarks; put the file of the answer into the folder inputs/ of the project.
+Sikkatu: Here are the variants. The third is an L: its yard is open to the south-east, and it has more outside walls; the list says how many. Which one do we take?
+Variants of the plan (plan-ab81344595c3):
+  c1: Footprint 11.4 × 10.8 m, storeys: 1, storey area 123.1 m²; doors: 6, windows: 9, roof: shed 12°; columns: 9; score 90.6 %. Best: rooms entered from shared rooms; weakest: proportions of the rooms. Waste pipes: risers — 1; the farthest from a riser is “Kitchen”, 3 m.
+  c2: Footprint 11.4 × 11.1 m, storeys: 1, storey area 126.5 m²; doors: 6, windows: 8, roof: shed 12°; columns: 12; score 89.4 %. Best: rooms entered from shared rooms; weakest: proportions of the rooms. Waste pipes: risers — 1; the farthest from a riser is “Kitchen”, 1.6 m.
+  c3: Footprint 14.1 × 11.7 m, storeys: 1, storey area 124.7 m²; doors: 7, windows: 10, roof: hip 25°; columns: 14; score 94.6 %. Best: rooms entered from shared rooms; weakest: proportions of the rooms. An L-shaped house: the 8.4 × 4.8 m yard is closed by the house on two sides and open to the south-east. Waste pipes: risers — 1; every wet room stands right at a riser. The roof follows the shape of the house, with 5.6 m of valleys; its top is 5.1 m above the floor of the first storey, the slopes have 192 m², the eaves reach 0.8 m beyond the wall. A slope of 25° takes concrete and clay tiles, metal sheets and shingles. It has 16 % more outside walls than variant c1, and needs more foundation and roof as well.
+Sheet of the variants for SikkatuCAD — runs/plan-ab81344595c3/variants.dxf in the project folder. You can also mark the variants there, choose one and write remarks; put the file of the answer into the folder inputs/ of the project.
 
 You: We take the first variant.
 Sikkatu: I take the first variant.
 → plan.apply: done, journal line 22.
 Sikkatu: The first variant is in the model. Below are the findings of its check.
-Findings of the plan: errors: 0, warnings: 0.
-Check of the plan: no errors, warnings: 0.
+Findings of the plan: errors: 0, warnings: 2.
+  warning room-area-off-target: The area of room spc-2 is out of proportion with the program: 18.8 m² against a fair share of 22.4 m² (a difference of 16.2 %).
+  warning room-area-off-target: The area of room spc-5 is out of proportion with the program: 5.9 m² against a fair share of 5.3 m² (a difference of 10.9 %).
+Check of the plan: no errors, warnings: 2.

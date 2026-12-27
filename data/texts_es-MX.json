@@ -35,9 +35,11 @@
     "entry": "la entrada da hacia {have}",
     "storey_height": "un nivel de {have} mm",
     "roof": "el plano tiene otro techo: {have}",
-    "roof_later": "el programa por ahora hace techos inclinados solo sobre una casa rectangular; aquí el techo es plano",
     "roof_eaves": "un alero de {m} m desde el muro",
     "roof_top": "la parte alta a {m} m sobre el piso del primer nivel",
+    "shape_rect": "la casa del plano no es rectangular",
+    "shape_l": "la casa del plano es rectangular, sin patio",
+    "yard": "el patio está abierto al {have}",
     "footprint": "el desplante de la casa es mayor que el indicado",
     "refused": "el plano tiene un cuarto de este tipo",
     "unchecked": "El programa no lo revisa: {what}.",
@@ -56,6 +58,8 @@
       "entry": "lado de la entrada",
       "storey_height": "altura de entrepiso",
       "roof": "techo",
+      "shape": "forma de la casa",
+      "yard": "patio de la casa",
       "footprint": "desplante de la casa",
       "refused": "un cuarto que no se quiere",
       "room_area": "superficie de un cuarto",
@@ -78,6 +82,11 @@
   "brief_defaults": {
     "texts": {
       "setback": "La restricción de la casa desde los linderos del terreno es de {mm} mm: no la indicaste, es el valor por omisión.",
+      "setback_country": "La restricción de la casa desde los linderos del terreno es de {mm} mm: no la indicaste, es lo que suele pedir el país del terreno ({country}); revisa las reglas locales de construcción.",
+      "countries": {
+        "ru": "Rusia",
+        "th": "Tailandia"
+      },
       "bathrooms": "Baños: {n}, uno por cada {per} recámaras, mientras no los indiques.",
       "bathrooms_reason": "baños por omisión: uno por cada dos recámaras, al menos uno"
     },
@@ -89,6 +98,7 @@
       "total_area_m2": "superficie de la casa o el desplante máximo",
       "footprint": "desplante máximo",
       "roof": "tipo de techo",
+      "shape": "forma de la casa",
       "budget": "presupuesto"
     },
     "questions": {
@@ -202,6 +212,28 @@
           }
         ],
         "default": 2
+      },
+      "shape": {
+        "text": "¿Qué forma quiere para la casa? Una casa en L tiene un patio en su esquina interior, pero lleva cerca de 13 % más muros exteriores y en promedio 10 % más concreto, a veces un tercio más. Si aún no decide, verá las dos.",
+        "options": [
+          {
+            "label": "rectangular",
+            "value": "rect"
+          },
+          {
+            "label": "en L, el patio al sol",
+            "value": "L-sun"
+          },
+          {
+            "label": "en L, el patio a la sombra",
+            "value": "L-shade"
+          },
+          {
+            "label": "en L, el patio lejos de la calle",
+            "value": "L-away"
+          }
+        ],
+        "default": 0
       },
       "roof": {
         "text": "¿Qué techo quieres? También puedes decir la pendiente, otra pendiente en las orillas, el largo del alero y la altura.",
@@ -337,7 +369,6 @@
     "window": "Ventana",
     "outside": "el exterior",
     "explain": "Plano a partir del croquis: desplante de {w} × {d} m, niveles: {levels}, cuartos: {rooms}; puertas: {doors}, ventanas: {windows}, {roof}; columnas: {columns}. Correcciones: {changes}, el mayor movimiento de un muro {max} mm.",
-    "roof_outline": "El techo sobre un desplante en L es plano; los techos inclinados sobre un desplante así llegan con el PR 5.7.",
     "shift_line": "los lados de los cuartos {rooms} a lo largo del eje {axis} están dibujados de {from} a {to} mm (una dispersión de {span} mm), y la retícula no tiene ninguna línea a menos de {tol} mm de todos ellos",
     "shift_angle": "un lado del cuarto {room} está inclinado {deg}°, y se permiten {max}°",
     "shift_collapsed": "el cuarto {room} pierde su superficie o se cruza a sí mismo después de alinear los muros",

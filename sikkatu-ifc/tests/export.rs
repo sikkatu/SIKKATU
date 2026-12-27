@@ -387,14 +387,14 @@ fn solids<'m>(m: &'m ifc::Model, e: &ifc::Entity) -> Vec<&'m ifc::Entity> {
     items.map(|r| m.get(r).unwrap()).collect()
 }
 
-/// A gable, a hip roof and one with two slopes (PR 5.7), the first variants of b01, b11 and
+/// A gable, a hip roof and one with two slopes (PR 5.7), the first variants of b09, b11 and
 /// b12: the wall of a gable is one body with its peak under the ridge, and slopes that meet
 /// are swept straight up by the thickness of the roof across them, of the steeper where there
 /// are two, so that they meet above as they do below.
 #[test]
 fn slopes_meet_and_a_gable_is_one_body() {
     for (name, kind, slopes) in [
-        ("b01", "GABLE_ROOF", 2),
+        ("b09", "GABLE_ROOF", 2),
         ("b11", "HIP_ROOF", 4),
         ("b12", "HIP_ROOF", 8),
     ] {

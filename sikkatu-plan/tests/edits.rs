@@ -165,12 +165,12 @@ fn a_part_of_the_outline_moved_gets_a_return_wall() {
         assert!(bpos == *pos || (*pos == 4600 && bpos == 4700), "{id}");
     }
     assert!(p.grid.iter().any(|g| g.pos_mm.0 == 4700));
-    // An outline with a jog under a pitched roof: the roof is flat until the next part of
-    // PR 5.7, and no wall stands higher than its storey.
-    assert!(done.roof_flat);
-    assert_eq!(p.arch.roofs[0].kind, RoofKind::Flat);
-    let h = p.levels[0].height_mm;
-    assert!(p.arch.walls.iter().all(|w| w.most_height() == h));
+    // An outline with a jog under a roof of slopes: they follow it (PR 5.7), and the walls
+    // reach them, as the check has seen.
+    assert!(!done.roof_flat);
+    let roof = &p.arch.roofs[0];
+    assert_eq!((roof.kind, roof.id.as_str()), (RoofKind::Gable, "rof-1"));
+    assert!(roof.planes.len() > 2, "{}", roof.planes.len());
 }
 
 #[test]
@@ -200,10 +200,12 @@ fn the_whole_side_moved_gets_the_roof_of_the_brief() {
         .iter()
         .filter(|w| w.most_height().0 + base == ridge.0);
     assert!(highest.count() >= 2 && bends(&p) <= 2);
+    let planes = |p: &Project| (p.arch.roofs[0].kind, p.arch.roofs[0].planes.len());
     move_wall(&mut p, &WalId::new(1), 200).unwrap();
-    assert_eq!((p.arch.roofs[0].kind, bends(&p)), (RoofKind::Flat, 0));
+    let (kind, n) = planes(&p);
+    assert!(kind == RoofKind::Gable && n > 2, "{n}");
     move_wall(&mut p, &WalId::new(1), -200).unwrap();
-    assert_eq!(p.arch.roofs[0].kind, RoofKind::Gable);
+    assert_eq!(planes(&p), (RoofKind::Gable, 2));
     assert!(p.grid.iter().any(|g| g.pos_mm.0 == 4400));
     assert!(!p.grid.iter().any(|g| g.pos_mm.0 == 4600));
     assert_eq!(errors(&p), Vec::<Code>::new());

@@ -35,9 +35,11 @@
     "entry": "入口朝向{have}",
     "storey_height": "层高 {have} 毫米",
     "roof": "平面的屋顶不同：{have}",
-    "roof_later": "程序目前只能在矩形房屋上生成坡屋顶，此处为平屋顶",
     "roof_eaves": "屋檐伸出墙外 {m} 米",
     "roof_top": "最高处高出一层地面 {m} 米",
+    "shape_rect": "平面中的房屋不是矩形",
+    "shape_l": "平面中的房屋是矩形，没有院子",
+    "yard": "院子朝{have}敞开",
     "footprint": "房屋占地大于给定值",
     "refused": "平面中有这类房间",
     "unchecked": "程序未检查：{what}。",
@@ -56,6 +58,8 @@
       "entry": "入口方向",
       "storey_height": "层高",
       "roof": "屋顶",
+      "shape": "房屋的形状",
+      "yard": "房屋的院子",
       "footprint": "房屋占地",
       "refused": "不需要的房间",
       "room_area": "房间面积",
@@ -78,6 +82,11 @@
   "brief_defaults": {
     "texts": {
       "setback": "房屋距地块边界的退让为 {mm} 毫米：您没有说明，这是默认值。",
+      "setback_country": "房屋距地块边界的退让为 {mm} 毫米：您没有说明，这是地块所在国家（{country}）通常的要求；请核对当地的建筑规定。",
+      "countries": {
+        "ru": "俄罗斯",
+        "th": "泰国"
+      },
       "bathrooms": "卫生间：{n} 个，每 {per} 间卧室一个，直到您说明为止。",
       "bathrooms_reason": "默认卫生间：每两间卧室一个，至少一个"
     },
@@ -89,6 +98,7 @@
       "total_area_m2": "房屋面积或最大建筑占地",
       "footprint": "最大建筑占地",
       "roof": "屋顶类型",
+      "shape": "房屋的形状",
       "budget": "预算"
     },
     "questions": {
@@ -202,6 +212,28 @@
           }
         ],
         "default": 2
+      },
+      "shape": {
+        "text": "想要什么形状的房屋？L 形房屋的内角处有院子，但外墙约多 13 %，混凝土平均多 10 %，有时多三分之一。还没决定的话，两种都会给您看。",
+        "options": [
+          {
+            "label": "矩形",
+            "value": "rect"
+          },
+          {
+            "label": "L 形，院子朝向阳光",
+            "value": "L-sun"
+          },
+          {
+            "label": "L 形，院子在阴凉处",
+            "value": "L-shade"
+          },
+          {
+            "label": "L 形，院子远离道路",
+            "value": "L-away"
+          }
+        ],
+        "default": 0
       },
       "roof": {
         "text": "您想要什么样的屋顶？也可以说明坡度、屋檐一带的另一坡度、屋檐长度和高度。",
@@ -337,7 +369,6 @@
     "window": "窗",
     "outside": "室外",
     "explain": "由草图生成的平面：占地 {w} × {d} 米，层数：{levels}，房间：{rooms}；门：{doors}，窗：{windows}，{roof}；柱：{columns}。修正：{changes}，墙的最大移动 {max} 毫米。",
-    "roof_outline": "L 形占地上的屋顶为平屋顶；此类占地上的坡屋顶将在 PR 5.7 中提供。",
     "shift_line": "房间 {rooms} 沿轴 {axis} 的边画在 {from} 到 {to} 毫米之间（偏差 {span} 毫米），网格上没有一条线与它们的距离都小于 {tol} 毫米",
     "shift_angle": "房间 {room} 的一条边倾斜 {deg}°，允许 {max}°",
     "shift_collapsed": "墙对齐后房间 {room} 失去面积或自相交",

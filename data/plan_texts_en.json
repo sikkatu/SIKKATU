@@ -93,21 +93,45 @@
   },
   "roof_edge": "{name}, {edge}° along the edges in a band {width} m wide",
   "long_house": "A house of the usual proportions does not work here, so this one is narrow and long: its length is {ratio} times its width.",
+  "corner": {
+    "yard": "An L-shaped house: the {w} × {d} m yard is closed by the house on two sides and open to the {to}.",
+    "terrace": "In the corner of the yard there is a terrace of {area} m² under the roof of the house.",
+    "covered": "An L-shaped house: in its inner corner there is a {w} × {d} m terrace under the same roof, open to the {to}.",
+    "walls": "It has {pct} % more outside walls than variant {id}, and needs more foundation and roof as well.",
+    "looks": {
+      "N": "north",
+      "NE": "north-east",
+      "E": "east",
+      "SE": "south-east",
+      "S": "south",
+      "SW": "south-west",
+      "W": "west",
+      "NW": "north-west"
+    }
+  },
+  "pipes": {
+    "far": "Waste pipes: risers — {n}; the farthest from a riser is “{name}”, {m} m.",
+    "close": "Waste pipes: risers — {n}; every wet room stands right at a riser.",
+    "over": "“{name}” stands over “{under}”: the pipe below it goes into a suspended ceiling or a casing."
+  },
   "roof": {
     "ridge": "The ridge runs along the {side} m side; the top of the roof is {top} m above the floor of the first storey, the slopes have {area} m², the eaves reach {eaves} m beyond the wall.",
     "peak": "Four slopes meet in one point; the top of the roof is {top} m above the floor of the first storey, the slopes have {area} m², the eaves reach {eaves} m beyond the wall.",
     "shed": "The top of the roof is {top} m above the floor of the first storey, the slope has {area} m², the eaves reach {eaves} m beyond the wall.",
+    "wings": "The roof follows the shape of the house, with {valley} m of valleys; its top is {top} m above the floor of the first storey, the slopes have {area} m², the eaves reach {eaves} m beyond the wall.",
     "edge": "Along the edges the slope is {edge}° in a band {width} m wide from the edge of the roof, {deg}° above it.",
     "rake": "At the gables the roof reaches {rake} m beyond the wall.",
     "short": {
       "boundary": "The usual overhang is {usual} m; it is shorter because the boundary of the plot is near and the rain from the roof has to stay on your land.",
       "setback": "The usual overhang is {usual} m; it is shorter because the setback of a roof that reaches farther is measured from its edge and no longer from the wall.",
-      "openings": "The usual overhang is {usual} m; it is shorter so as not to cover the windows of the top storey."
+      "openings": "The usual overhang is {usual} m; it is shorter so as not to cover the windows of the top storey.",
+      "court": "The usual overhang is {usual} m; it is shorter because across a narrow court there is another wing with an overhang of its own."
     },
     "short_of": {
       "boundary": "You asked for an overhang of {usual} m; it is shorter because the boundary of the plot is near and the rain from the roof has to stay on your land.",
       "setback": "You asked for an overhang of {usual} m; it is shorter because the setback of a roof that reaches farther is measured from its edge and no longer from the wall.",
-      "openings": "You asked for an overhang of {usual} m; it is shorter so as not to cover the windows of the top storey."
+      "openings": "You asked for an overhang of {usual} m; it is shorter so as not to cover the windows of the top storey.",
+      "court": "You asked for an overhang of {usual} m; it is shorter because across a narrow court there is another wing with an overhang of its own."
     },
     "top_kept": "To keep the top of the roof no higher than {limit} m the slope is {deg}°, not {usual}°.",
     "top_over": "It could not be kept within {limit} m: at a slope of {deg}° the top of the roof is at {top} m.",
@@ -179,6 +203,7 @@
     "storey": "“{name}” on storey {value}",
     "any_storey": "“{name}” on any storey",
     "footprint": "without your limit on the footprint",
+    "rectangle": "a rectangular house instead of an L-shaped one",
     "sides": {
       "N": "on the north",
       "E": "on the east",

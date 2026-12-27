@@ -253,6 +253,8 @@ pub struct PlanTexts {
     /// The name of a roof with another slope along its eaves.
     pub roof_edge: String,
     pub roof: RoofTexts,
+    pub corner: CornerTexts,
+    pub pipes: PipesTexts,
     /// A house longer for its width than the usual ones (PR 3.19).
     pub long_house: String,
     /// The opening over a room two storeys high (PR 3.16) and the words of its forms:
@@ -289,6 +291,8 @@ pub struct RoofTexts {
     pub peak: String,
     /// The same of a shed the user asked more of than its kind and slope.
     pub shed: String,
+    /// The same of a gable or a hip roof over an outline that is no rectangle.
+    pub wings: String,
     /// The band along the eaves with a slope of its own.
     pub edge: String,
     /// The overhang at the gables, where it is another than at the eaves.
@@ -305,6 +309,51 @@ pub struct RoofTexts {
     /// What may be laid on the slope, by the keys of `covers` of `data/roof.json` and
     /// `rolls`.
     pub covers: BTreeMap<String, String>,
+}
+
+/// The side of the world the way `at` of the plan goes to, one of eight, by the key of its
+/// name in the texts: the north is +y turned by `north` degrees (PR 5.7).
+pub fn compass(at: (f64, f64), north: f64) -> &'static str {
+    let t = north / 180.0 * core::f64::consts::PI;
+    let (sin, cos) = (libm::sin(t), libm::cos(t));
+    let (to_north, to_east) = (at.1 * cos - at.0 * sin, at.0 * cos + at.1 * sin);
+    let half = core::f64::consts::FRAC_1_SQRT_2;
+    let all = [
+        ("N", to_north),
+        ("NE", (to_north + to_east) * half),
+        ("E", to_east),
+        ("SE", (to_east - to_north) * half),
+        ("S", -to_north),
+        ("SW", -(to_north + to_east) * half),
+        ("W", -to_east),
+        ("NW", (to_north - to_east) * half),
+    ];
+    let best = all.iter().max_by(|a, b| a.1.total_cmp(&b.1));
+    best.map_or("N", |b| b.0)
+}
+
+/// What is told of an L-shaped house (PR 5.7).
+#[derive(Clone, Debug, Deserialize)]
+pub struct CornerTexts {
+    /// Its yard and where it is open to.
+    pub yard: String,
+    /// The terrace that takes a part of the yard, and one that takes all of it.
+    pub terrace: String,
+    pub covered: String,
+    /// How much more outside wall it has than another variant.
+    pub walls: String,
+    /// The sides of the world, by `N`, `NE` and so on.
+    pub looks: BTreeMap<String, String>,
+}
+
+/// What is told of the waste pipes of a plan (PR 5.7).
+#[derive(Clone, Debug, Deserialize)]
+pub struct PipesTexts {
+    /// How many risers, and the wet room farthest from one; all of them at one.
+    pub far: String,
+    pub close: String,
+    /// A wet room over a room one lives in.
+    pub over: String,
 }
 
 /// The words of the ways out of a refusal (`sikkatu_plan::ways`, PR 3.19).
@@ -330,6 +379,8 @@ pub struct WaysTexts {
     pub storey: String,
     pub any_storey: String,
     pub footprint: String,
+    /// In place of an L (PR 5.7).
+    pub rectangle: String,
     /// `N`, `E`, `S`, `W` and `all`.
     pub sides: BTreeMap<String, String>,
 }
