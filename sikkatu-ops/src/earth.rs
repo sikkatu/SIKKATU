@@ -109,13 +109,15 @@ impl Earth<'_> {
 }
 
 /// The line of a wall on the plan: its beginning, the direction along it and the one to its
-/// left, its length and half its thickness.
+/// left, its length and how far its two faces are from it: the one in the rooms, on its left,
+/// and the one outside with all that covers the wall.
 struct Line {
     a: (f64, f64),
     long: f64,
     along: (f64, f64),
     left: (f64, f64),
-    half: f64,
+    inside: f64,
+    outside: f64,
 }
 
 impl Line {
@@ -129,7 +131,8 @@ impl Line {
             long,
             along: (dx / long, dy / long),
             left: (-dy / long, dx / long),
-            half: ty.thickness_mm.0 as f64 / 2.0,
+            inside: ty.faces()[0],
+            outside: ty.faces()[1] + ty.outside_mm() as f64,
         })
     }
 
@@ -196,13 +199,13 @@ pub fn kml(p: &Project) -> Option<Vec<u8>> {
         for (w, line, z) in &outside {
             // Whole, over the slabs and the columns in it, and as far as the outside of the
             // walls it meets.
-            let (s0, s1) = (-line.half, line.long + line.half);
+            let (s0, s1) = (-line.outside, line.long + line.outside);
             // The lowest storey stands on the ground, whatever its floor lies on.
             let low = if *z <= floor as f64 { k.ground } else { *z };
             // Its top from the end `b` back, with the bend of a gable under the ridge.
             let (mut top, last) = (w.top(), w.bends.len() + 1);
             (top[0].0, top[last].0) = (s0, s1);
-            for off in [line.half, -line.half] {
+            for off in [line.inside, -line.outside] {
                 let mut ring = vec![line.at(s0, off, low), line.at(s1, off, low)];
                 ring.extend(top.iter().rev().map(|q| line.at(q.0, off, z + q.1)));
                 k.face(w.id.as_str(), "wall", false, &ring);
@@ -220,7 +223,7 @@ pub fn kml(p: &Project) -> Option<Vec<u8>> {
                 OpeningKind::Door => "door",
                 OpeningKind::Window => "window",
             };
-            for off in [line.half + PROUD_MM, -line.half - PROUD_MM] {
+            for off in [line.inside + PROUD_MM, -line.outside - PROUD_MM] {
                 let ring = [
                     line.at(s0, off, low),
                     line.at(s0 + wide, off, low),

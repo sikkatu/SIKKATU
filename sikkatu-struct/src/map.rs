@@ -7,9 +7,10 @@ use std::collections::BTreeSet;
 
 use sikkatu_geom::ortho::{Mask, Raster, Rect};
 use sikkatu_geom::{Poly, Pt};
+use sikkatu_model::facade::past;
 use sikkatu_model::frame::{frame_rules, light_frame, Frame};
 use sikkatu_model::units::poly;
-use sikkatu_model::{GridDir, Level, Project, RoofKind};
+use sikkatu_model::{GridDir, Level, Project, RoofKind, Wall, WallType};
 
 /// The acceleration that turns a mass into a weight, m/s².
 pub(crate) use sikkatu_norms::weights::G;
@@ -112,10 +113,28 @@ pub(crate) struct Map<'a> {
     /// The air of a room two storeys high, by the storey its floor would be of.
     pub air: Vec<Mask>,
     pub walls: Vec<Vec<WallRun>>,
+    /// The facings that stand by themselves, kN per mm, by the floor they come down to: the
+    /// first is the foundation, the last the roof over the highest storey (PR 4.9).
+    pub facings: Vec<Vec<(Seg, f64)>>,
     /// The openings of the stairs that come up to each storey.
     pub wells: Vec<Vec<Rect>>,
     pub frame: Frame,
     pub nodes: BTreeSet<(i64, i64)>,
+}
+
+/// What hangs on the core of a wall outside, kg by the square metre of its face between its ends:
+/// insulation, render, boards and solar panels with their frame. At the corners of the house they
+/// go past the ends, the more the farther out they are, and that lies on the wall too.
+pub(crate) fn hung_kg_m2(p: &Project, w: &Wall, t: &WallType) -> f64 {
+    let hung = t.outside_at().into_iter().filter(|(l, _)| !l.stands);
+    hung.filter_map(|(l, out)| {
+        let id = l.material.as_ref()?;
+        let m = p.lib.materials.iter().find(|m| &m.id == id)?;
+        let past = |last: bool| past(&p.arch.walls, w, last, out);
+        let whole = 1.0 + (past(false) + past(true)) / w.length().max(1.0);
+        Some(m.density_kg_m3.0 * l.thickness_mm.0 as f64 / 1000.0 * whole)
+    })
+    .sum()
 }
 
 impl<'a> Map<'a> {
@@ -224,7 +243,9 @@ impl<'a> Map<'a> {
                 };
                 heads.push((from, from + o.width_mm.0, o.head_mm.0));
             }
-            let kn = face.max(0.0) * thickness_mm as f64 * 1e-9 * density * G / 1000.0
+            let hung = kind.map_or(0.0, |t| hung_kg_m2(p, w, t));
+            let kg_mm2 = thickness_mm as f64 * 1e-9 * density + hung * 1e-6;
+            let kn = face.max(0.0) * kg_mm2 * G / 1000.0
                 + open * 1e-6 * sikkatu_norms::weights::weights().opening.kpa();
             walls[l].push(WallRun {
                 seg,
@@ -234,6 +255,16 @@ impl<'a> Map<'a> {
                 kn_per_mm: kn / seg.span() as f64,
                 heads,
             });
+        }
+        let mut facings: Vec<Vec<(Seg, f64)>> = vec![Vec::new(); n + 1];
+        let owned: Vec<Level> = levels.iter().map(|l| (*l).clone()).collect();
+        for r in crate::facings::rests(p, &owned) {
+            let w = p.arch.walls.iter().find(|w| w.id.as_str() == r.wall);
+            let Some(w) = w else { continue };
+            // Even along the whole wall: this is the first estimate.
+            let seg = Seg::between((w.a.0 .0, w.a.1 .0), (w.b.0 .0, w.b.1 .0));
+            let kn: f64 = r.runs.iter().map(|run| run.kn()).sum();
+            facings[r.floor].push((seg, kn / seg.span() as f64));
         }
         let wells = (0..n)
             .map(|l| {
@@ -254,6 +285,7 @@ impl<'a> Map<'a> {
             rooms,
             air,
             walls,
+            facings,
             wells,
             frame,
             nodes,

@@ -24,7 +24,9 @@ use acadrust::tables::{Layer, LineType, LineTypeElement, TextStyle};
 use acadrust::types::{Color, DxfVersion, Vector2, Vector3};
 use serde_json::Value;
 use sikkatu_model::frame::{frame_rules, light_frame};
-use sikkatu_model::{catalog, Arch, GridAxis, Jamb, Level, StairHand, StairKind, StairStart};
+use sikkatu_model::{
+    catalog, facade, Arch, GridAxis, Jamb, Level, StairHand, StairKind, StairStart, WallType,
+};
 
 /// The words of the sheet.
 pub(crate) fn words() -> &'static BTreeMap<String, String> {
@@ -288,7 +290,7 @@ pub(crate) struct Variant<'a> {
     pub grid: Vec<GridAxis>,
     pub arch: Arch,
     /// Thickness of each wall type.
-    thick: BTreeMap<String, f64>,
+    walls: BTreeMap<String, WallType>,
     /// Kind, operation and size of each opening type.
     types: BTreeMap<String, Value>,
 }
@@ -302,17 +304,9 @@ impl<'a> Variant<'a> {
         let grid: Vec<GridAxis> =
             serde_json::from_value(de("grid")).map_err(|e| format!("grid: {e}"))?;
         let arch: Arch = serde_json::from_value(de("arch")).map_err(|e| format!("arch: {e}"))?;
-        let thick = c["lib"]["wall_types"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .map(|t| {
-                (
-                    t["id"].as_str().unwrap_or("").to_string(),
-                    num(&t["thickness_mm"]),
-                )
-            })
-            .collect();
+        let walls = c["lib"]["wall_types"].as_array().into_iter().flatten();
+        let walls = walls.filter_map(|t| serde_json::from_value::<WallType>(t.clone()).ok());
+        let walls = walls.map(|t| (t.id.to_string(), t)).collect();
         let types = c["lib"]["opening_types"]
             .as_array()
             .into_iter()
@@ -324,14 +318,14 @@ impl<'a> Variant<'a> {
             levels,
             grid,
             arch,
-            thick,
+            walls,
             types,
         })
     }
 
-    /// How thick a wall of the type `id` is, mm.
-    pub fn thickness(&self, id: &str) -> Option<f64> {
-        self.thick.get(id).copied()
+    /// How far a wall of the type `id` comes into the rooms from its axis, mm.
+    pub fn inside(&self, id: &str) -> Option<f64> {
+        self.walls.get(id).map(|t| t.faces()[0])
     }
 }
 
@@ -842,7 +836,12 @@ pub(crate) fn storey(
     }
     // Walls less their openings, and the openings.
     for w in v.arch.walls.iter().filter(|w| w.level == l.id) {
-        let t = v.thick.get(w.wall_type.as_str()).copied().unwrap_or(200.0);
+        let ty = v.walls.get(w.wall_type.as_str());
+        let t = ty.map_or(200.0, |t| t.thickness_mm.0 as f64);
+        // The rooms are on the left of an outside wall; a covered one stands farther out (PR
+        // 4.9).
+        let [inside, core] = ty.map_or([t / 2.0; 2], WallType::faces);
+        let middle = (inside - core) / 2.0;
         let a = [w.a.0 .0 as f64, w.a.1 .0 as f64];
         let b = [w.b.0 .0 as f64, w.b.1 .0 as f64];
         let len = ((b[0] - a[0]) * (b[0] - a[0]) + (b[1] - a[1]) * (b[1] - a[1])).sqrt();
@@ -860,27 +859,54 @@ pub(crate) fn storey(
         let mut holes: Vec<&sikkatu_model::Opening> =
             v.arch.openings.iter().filter(|o| o.host == w.id).collect();
         holes.sort_by_key(|o| o.offset_mm.0);
-        // The wall runs past its ends by half its thickness, so corners close.
-        let mut from = -t / 2.0;
+        // The wall runs past its ends by half its thickness, so corners close; a covered one to
+        // the faces of the one it meets.
+        let end = |last: bool| match ty.and_then(|t| t.core_out_mm) {
+            None => t / 2.0,
+            Some(_) => match facade::corner(&v.arch.walls, w, last) {
+                Some(true) => core,
+                Some(false) => inside,
+                None => 0.0,
+            },
+        };
+        let mut from = -end(false);
         let mut pieces = Vec::new();
         for o in &holes {
             pieces.push((from, o.offset_mm.0 as f64));
             from = (o.offset_mm.0 + o.width_mm.0) as f64;
         }
-        pieces.push((from, len + t / 2.0));
+        pieces.push((from, len + end(true)));
         s.element(Some(w.id.as_str()));
         for (u, w2) in pieces.into_iter().filter(|(u, w2)| w2 > u) {
-            let faces = [
-                p(u, -t / 2.0),
-                p(w2, -t / 2.0),
-                p(w2, t / 2.0),
-                p(u, t / 2.0),
-            ];
+            let faces = [p(u, -core), p(w2, -core), p(w2, inside), p(u, inside)];
             // The guard of a gallery is not a wall one cannot see past (PR 3.16).
             if w.least_height().0 < LOW_WALL {
                 s.polyline(&faces, true, "WALL");
             } else {
                 s.solid(&faces, "WALL");
+            }
+        }
+        // What covers it: a facing that stands by itself is a wall, the rest are lines.
+        let mut face = core;
+        for (layer, out) in ty.map(WallType::outside_at).unwrap_or_default() {
+            face = out[1];
+            if layer.material.is_none() {
+                continue;
+            }
+            let past = |last: bool| facade::past(&v.arch.walls, w, last, out);
+            let mut from = -past(false);
+            let mut pieces = Vec::new();
+            for o in &holes {
+                pieces.push((from, o.offset_mm.0 as f64));
+                from = (o.offset_mm.0 + o.width_mm.0) as f64;
+            }
+            pieces.push((from, len + past(true)));
+            for (u, z) in pieces.into_iter().filter(|(u, z)| z > u) {
+                let ring = [p(u, -out[1]), p(z, -out[1]), p(z, -out[0]), p(u, -out[0])];
+                match layer.stands {
+                    true => s.solid(&ring, "WALL"),
+                    false => s.polyline(&ring, true, "WALL"),
+                }
             }
         }
         for o in holes {
@@ -893,8 +919,8 @@ pub(crate) fn storey(
                 "WINDOW"
             };
             s.element(Some(o.id.as_str()));
-            s.line(p(o0, -t / 2.0), p(o0, t / 2.0), layer);
-            s.line(p(o1, -t / 2.0), p(o1, t / 2.0), layer);
+            s.line(p(o0, -face), p(o0, inside), layer);
+            s.line(p(o1, -face), p(o1, inside), layer);
             match (o.kind, op) {
                 (sikkatu_model::OpeningKind::Door, "hinged") => {
                     let sw = o.swing_or_default();
@@ -909,7 +935,7 @@ pub(crate) fn storey(
                         (o1, o0)
                     };
                     let wd = o1 - o0;
-                    let h = p(hinge, sign * t / 2.0);
+                    let h = p(hinge, if sign > 0.0 { inside } else { -core });
                     let open = [left[0] * sign, left[1] * sign];
                     let shut = if free > hinge { d } else { [-d[0], -d[1]] };
                     s.line(h, [h[0] + open[0] * wd, h[1] + open[1] * wd], layer);
@@ -924,11 +950,12 @@ pub(crate) fn storey(
                 (sikkatu_model::OpeningKind::Door, _) => {
                     // Sliding leaves, one behind the other.
                     let mid = (o0 + o1) / 2.0;
-                    s.line(p(o0, -t / 6.0), p(mid + (o1 - o0) / 20.0, -t / 6.0), layer);
-                    s.line(p(mid - (o1 - o0) / 20.0, t / 6.0), p(o1, t / 6.0), layer);
+                    let (q, by) = ([middle - t / 6.0, middle + t / 6.0], (o1 - o0) / 20.0);
+                    s.line(p(o0, q[0]), p(mid + by, q[0]), layer);
+                    s.line(p(mid - by, q[1]), p(o1, q[1]), layer);
                 }
                 _ => {
-                    for q in [-t / 2.0, 0.0, t / 2.0] {
+                    for q in [-core, middle, inside] {
                         s.line(p(o0, q), p(o1, q), layer);
                     }
                 }

@@ -57,9 +57,6 @@
   "hall_up_name": "Холл",
   "stair_name": "Лестница",
   "level_name": "Этаж {n}",
-  "wall_external": "Наружная стена {t}",
-  "wall_internal": "Перегородка {t}",
-  "masonry": "Кладка",
   "axis_letters": [
     "А",
     "Б",

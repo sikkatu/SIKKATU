@@ -52,6 +52,7 @@ pub mod things;
 pub mod tools;
 pub mod trace;
 pub mod util;
+pub mod walls;
 
 pub use call::{
     op_description, reason_text, Call, CallCode, CallError, LlmMode, Reply, ReplyStats,

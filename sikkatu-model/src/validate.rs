@@ -1212,6 +1212,11 @@ fn check_ranges(p: &Project, out: &mut Vec<Issue>) {
                 }
             }
             FootingKind::GradeBeam => {
+                let held = |l: &crate::Flank| l.out_mm.0 > 0 && l.from_mm.0 < l.to_mm.0;
+                if !f.flank.as_ref().is_none_or(held) {
+                    let at = format!("{at}/flank");
+                    out.push(schema(&[id], &at, "a flank has a length and a width"));
+                }
                 let ok = f.a.is_some() && f.b.is_some() && f.section.is_some();
                 if !ok || f.contour.is_some() || f.thickness_mm.is_some() || !f.piles.is_empty() {
                     out.push(schema(

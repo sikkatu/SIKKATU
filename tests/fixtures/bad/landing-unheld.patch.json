@@ -1,0 +1,5 @@
+[
+  {"op": "add", "path": "/lib/wall_types/-", "value": {"id": "wtp-3", "name": "Наружная стена 120", "thickness_mm": 120, "material": "mat-3", "infill_gap": false, "core_out_mm": 20, "origin": {"op": 1, "rule": "external"}}},
+  {"op": "replace", "path": "/meta/next_id/wtp", "value": 4},
+  {"op": "replace", "path": "/arch/walls/6/type", "value": "wtp-3"}
+]

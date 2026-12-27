@@ -33,6 +33,6 @@ numbers of `data/rafters.json` (SP 64.13330.2017 with its amendment 1, SP 16.133
   and the check finds nothing in them.
 - The scheme of bars is solved by the code that solves the house; that one is held against other
   programs (`tests/solve/SOURCE.md`).
-- Fourteen of the eighteen houses of `cargo xtask chain` have slopes and get their rafters there, on
+- Sixteen of the twenty-one houses of `cargo xtask chain` have slopes and get their rafters there, on
   x86_64 and on ARM64; `tests/solve/houses.tsv` has the weight of their frames, how much of its
   strength the member or the joint most used needs, and the hash of the sheets that show them.

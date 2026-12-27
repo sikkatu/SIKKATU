@@ -347,7 +347,7 @@ fn between_walls(v: &Variant, s: &Space) -> Option<[i64; 2]> {
         return None;
     }
     let side = |i: usize| -> (Xy, Xy) { (s.contour[i], s.contour[(i + 1) % 4]) };
-    // How thick the walls along a side are.
+    // How far the walls along a side come into the room.
     let thick = |(a, b): (Xy, Xy)| -> Option<f64> {
         let level = |p: Xy, q: Xy| p.1 == q.1;
         let upright = |p: Xy, q: Xy| p.0 == q.0;
@@ -365,7 +365,7 @@ fn between_walls(v: &Variant, s: &Space) -> Option<[i64; 2]> {
         let walls = v.arch.walls.iter().filter(|w| w.level == s.level);
         walls
             .filter(along)
-            .filter_map(|w| v.thickness(w.wall_type.as_str()))
+            .filter_map(|w| v.inside(w.wall_type.as_str()))
             .fold(None, |most, t| Some(most.map_or(t, |m: f64| m.max(t))))
     };
     let length = |(a, b): (Xy, Xy)| ((b.0 .0 - a.0 .0).abs() + (b.1 .0 - a.1 .0).abs()) as f64;
@@ -375,7 +375,7 @@ fn between_walls(v: &Variant, s: &Space) -> Option<[i64; 2]> {
     }
     // Between the sides `i + 1` and `i + 3` along the side `i`.
     let clear = |i: usize| -> Option<i64> {
-        let walls = thick(side(i + 1))? / 2.0 + thick(side((i + 3) % 4))? / 2.0;
+        let walls = thick(side(i + 1))? + thick(side((i + 3) % 4))?;
         Some((length(side(i)) - walls).round() as i64)
     };
     let first_is_width = side(0).0 .1 == side(0).1 .1;
@@ -447,6 +447,11 @@ pub fn foundation(p: &Project) -> Option<String> {
             [x0 - x, y1 + y],
         ];
         pen.solid(&corners, "CAP");
+        // The flank its facing stands on (PR 4.9).
+        if let Some(r) = sikkatu_model::facade::flank_rect(p, f) {
+            let [x0, y0, x1, y1] = [r.x0, r.y0, r.x1, r.y1].map(|v| v as f64);
+            pen.solid(&[[x0, y0], [x1, y0], [x1, y1], [x0, y1]], "CAP");
+        }
     }
     for c in &s.columns {
         let node = axis(c.node.x.as_str()).zip(axis(c.node.y.as_str()));

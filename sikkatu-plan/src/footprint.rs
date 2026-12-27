@@ -244,7 +244,7 @@ pub fn footprints(
         return Vec::new();
     };
     let plot_m2 = poly(&boundary.value).area() as f64 / 1e6;
-    let h = rules.wall_external_mm / 2;
+    let h = sikkatu_model::facade::outside_mm(p);
     let step = s.footprint_step_mm;
     let lat = rules.lattice_mm;
     let side = entry_side(p);
@@ -269,6 +269,7 @@ pub fn footprints(
             region: &region,
             bounds: (bx0, by0, bx1, by1),
             plot_m2,
+            wall: h,
             side,
             north,
         };

@@ -84,9 +84,12 @@ impl<F: Fn(Has) -> Vec<&'static str> + Sync> Trials for House<F> {
         }
         let has = self.has(s);
         let wrong = (self.wrong)(has).into_iter();
-        let wrong: BTreeSet<_> = wrong.map(|id| ("weak".into(), id.into())).collect();
+        let mut wrong: BTreeSet<(String, String)> =
+            wrong.map(|id| ("weak".into(), id.into())).collect();
         let judged = Judged {
-            refused: wrong.iter().any(|(_, id): &(String, String)| id == "none"),
+            refused: wrong.iter().any(|w| w.1 == "none"),
+            // No bars: a word and no finding.
+            bare: wrong.remove(&("weak".into(), "bars".into())),
             wrong,
             warnings: 0,
             price: (self.price)(has),
@@ -236,6 +239,22 @@ fn iterate_loop_goes_on_from_a_house_there_is() {
     let c = cycle(&h, vec![Held::Said; 2], 6).unwrap();
     assert_eq!((c.reason, c.turns.len()), (Reason::Converged, 4));
     assert_eq!(c.sizes.grown, Grown::from([(Deep, 2)]));
+}
+
+#[test]
+fn iterate_loop_goes_on_from_a_house_with_bars() {
+    // Deeper beams cost less than a thicker slab and leave one finding, but no bars: what else is
+    // wrong is not known. A thicker slab has bars, and two more findings that can be mended.
+    let wrong = |x: Has| match x.slab {
+        0 => vec!["slab", "bars"],
+        _ => [when(x.wide < 1, "column"), when(x.beam < 1, "beam")].concat(),
+    };
+    let c = cycle(&house(&[], wrong), Vec::new(), 6).unwrap();
+    assert_eq!((c.reason, c.turns.len()), (Reason::Converged, 4));
+    assert_eq!(
+        c.sizes.grown,
+        Grown::from([(Slab, 1), (Beam, 1), (Wide, 1)])
+    );
 }
 
 #[test]

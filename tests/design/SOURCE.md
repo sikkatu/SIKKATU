@@ -38,12 +38,19 @@ the bars sold in Thailand (`data/countries/th.json`)
   `xtask/tests/design_golden.rs`.
 - The lengths of bars, laps, bends and steps are held against a separate calculation
   (`tests/detailing`).
-- Besides the eighteen houses of `cargo xtask chain` with Thai steel the bars were laid in the same
+- Besides eighteen of the houses of `cargo xtask chain` with Thai steel the bars were laid in the same
   houses with steel A500 in bars of 11.7 m and in forty-four harder ones: the same plans with walls
   of brick and of blocks and with 2 to 4 kPa of snow. The check `bars` finds nothing in any of the
   eighty. In two more the columns 300 mm wide have no room for the bars they need: the bars are
   refused with the numbers of these columns, and `design.iterate` finds sizes with which nothing is
   found in them either.
+- Fifteen of these houses were given six walls each, all with bricks or stone that stand on the
+  foundation, from panels of 100 mm with 30 mm of foam to 380 mm of solid brick. In twenty-five of
+  the ninety plans the rooms do not keep to their limits any more, and `walls.set` says to make the
+  plan anew. Of the other sixty-five sixty-one hold on pile caps as they are derived and
+  thirty-seven on a raft; `design.iterate` finds sizes for two and for twenty-seven more, on a raft
+  mostly by moving its edge out. Three are refused, all with the heaviest wall, 944 kg/m2: `house-b`
+  on both and `c02` on pile caps. The check `bars` finds nothing in any of those that hold.
 - The same houses were tried with sizes a person might fix, the same for all the parts of a kind and
   at random for one to three parts, with both steels, more than two thousand times: the check found
   nothing where the bars had room. Thirty-four of the sizes that were the hardest on the way are in

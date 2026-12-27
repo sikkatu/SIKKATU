@@ -355,6 +355,29 @@ impl Judge<'_> {
         lasts: bool,
         step: f64,
     ) -> f64 {
+        let legs = if b < self.details().frame.four_legs_mm {
+            2.0
+        } else {
+            4.0
+        };
+        self.torn_with(concrete, [b, h0], v, along, lasts, (legs, step))
+    }
+
+    /// The same of a body nothing presses along under what acts long, with so many legs of
+    /// stirrups a `step` apart.
+    pub fn torn(&self, concrete: &str, web: [f64; 2], v: f64, ties: (f64, f64)) -> f64 {
+        self.torn_with(concrete, web, v, 0.0, true, ties)
+    }
+
+    fn torn_with(
+        &self,
+        concrete: &str,
+        [b, h0]: [f64; 2],
+        v: f64,
+        along: f64,
+        lasts: bool,
+        (legs, step): (f64, f64),
+    ) -> f64 {
         let Some(c) = self.norms.concrete(concrete) else {
             return f64::INFINITY;
         };
@@ -368,11 +391,6 @@ impl Judge<'_> {
             _ if share <= by.rise => 1.0 + share,
             _ if share <= by.fall => 1.0 + by.rise,
             _ => ((1.0 + by.rise) * (1.0 - share) / (1.0 - by.fall)).max(0.0),
-        };
-        let legs = if b < self.details().frame.four_legs_mm {
-            2.0
-        } else {
-            4.0
         };
         let steel = self.design.steel.ties.mpa.0 * legs * area(self.design.steel.ties.d_mm) / step;
         let steel = if steel < by.counted * rbt * b {

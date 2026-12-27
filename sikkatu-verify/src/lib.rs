@@ -21,6 +21,7 @@ pub mod check;
 pub mod concrete;
 pub mod design;
 pub mod export;
+mod flanks;
 pub mod gates;
 pub mod input;
 pub mod joints;

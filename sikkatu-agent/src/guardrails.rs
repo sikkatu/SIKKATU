@@ -33,6 +33,7 @@ use std::sync::OnceLock;
 
 use regex::Regex;
 use serde_json::Value;
+use sikkatu_model::lang::list_sep;
 use sikkatu_ops::ops::ELEMENT_ARRAYS;
 
 pub use sikkatu_llm::guard::{
@@ -51,6 +52,9 @@ pub struct Annotated {
     /// The pointers that gave none: they stand as `[?]`.
     pub missing: Vec<String>,
 }
+
+/// The longest list of numbers a pointer writes out.
+const LIST_MAX: usize = 24;
 
 fn ref_re() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
@@ -230,7 +234,8 @@ pub fn annotate_known(
 /// kind, `ridge` (PR 5.7),
 /// `{{ref:runs/<run>/<file>#/<pointer>}}` a value of a file of a run,
 /// `{{ref:answer/<op>/<pointer>}}` a number of what an operation of this turn answered, of its
-/// result or of the data of its refusal (PR 5.3). An analysis or a design of another house than
+/// result or of the data of its refusal (PR 5.3). A short list of whole numbers is written one
+/// after another (PR 4.9). An analysis or a design of another house than
 /// the one that stands gives no numbers.
 pub struct Refs {
     root: PathBuf,
@@ -431,6 +436,13 @@ impl Refs {
         };
         match v {
             Value::Number(_) | Value::String(_) | Value::Bool(_) => Some(format_value(&v)),
+            // The sizes there are to choose from, one after another.
+            Value::Array(all) => {
+                let whole = |v: &Value| v.is_i64() || v.is_u64();
+                let list = (1..=LIST_MAX).contains(&all.len()) && all.iter().all(whole);
+                let words = || all.iter().map(format_value).collect::<Vec<String>>();
+                list.then(|| words().join(list_sep()))
+            }
             _ => None,
         }
     }
@@ -636,6 +648,10 @@ mod tests {
                 "design.iterate".to_string(),
                 json!({"fixed": [{"of": "beams", "enough": {"b_mm": 200, "h_mm": 400}}]}),
             ),
+            (
+                "walls.set".to_string(),
+                json!({"sizes": {"outer_mm": [80, 100, 120], "none": [], "far": [1.5, 2.0]}}),
+            ),
         ]);
         let refs = Refs::of(d.path()).with_answers(&answers);
         let known = refs.told_numbers();
@@ -650,6 +666,13 @@ mod tests {
             "At least 300 mm; 200\u{d7}400 mm is enough, [?] mm."
         );
         assert_eq!((a.unverified, a.missing.len()), (0, 1));
+        // The sizes there are, one after another; a list that is none, or of fractions, is not.
+        let a = told(
+            "{{ref:answer/walls.set/sizes/outer_mm}} mm, {{ref:answer/walls.set/sizes/none}}, \
+             {{ref:answer/walls.set/sizes/far}}.",
+        );
+        assert_eq!(a.text, "80, 100, 120 mm, [?], [?].");
+        assert_eq!(a.unverified, 0);
         // A beam of 200 by 300 mm is one of 20 by 30 cm; the line of the journal and an area
         // are neither.
         for (said, marks) in [

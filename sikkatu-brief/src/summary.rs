@@ -84,6 +84,9 @@ struct Templates {
     roof_top: String,
     /// Nobody has named a roof: the one the program makes.
     roof_none: String,
+    /// What the outside walls are made of, layer by layer, where the user has said it (PR 4.9).
+    walls: String,
+    wall_layer: String,
     features: String,
     feature_names: BTreeMap<String, String>,
     style: String,
@@ -570,6 +573,7 @@ pub fn state_lines(p: &Project) -> Vec<String> {
             fill(&tt.roof_none, &[("roof", name.unwrap_or_default())])
         }
     });
+    out.extend(walls_line(p));
     if !b.features.is_empty() {
         let list: Vec<String> = b
             .features
@@ -658,6 +662,35 @@ fn roof_words(r: &sikkatu_model::RoofWish) -> String {
         out.push_str(&fill(&tt.roof_top, &[("m", metres(m))]));
     }
     out
+}
+
+/// The outside walls as the user has said them, each layer with its thickness; what they left
+/// unsaid is there too, so that they see it before they agree.
+fn walls_line(p: &Project) -> Option<String> {
+    p.design_settings.wall_layers.as_ref()?;
+    let tt = t();
+    let m = sikkatu_model::walls::made(p);
+    // The words of the program go on in a sentence; a name of a product stays as it is.
+    let word = |l: &sikkatu_model::walls::Layer| {
+        let mut c = l.name.chars();
+        match (c.next(), c.clone().next()) {
+            (Some(a), Some(b)) if a.is_uppercase() && b.is_lowercase() && !l.product => {
+                a.to_lowercase().chain(c).collect()
+            }
+            _ => l.name.clone(),
+        }
+    };
+    let one = |l: &sikkatu_model::walls::Layer| {
+        fill(
+            &tt.wall_layer,
+            &[("name", word(l)), ("mm", l.mm.to_string())],
+        )
+    };
+    let layers: Vec<String> = m.outer.iter().map(one).collect();
+    let mm: i64 = m.outer.iter().map(|l| l.mm).sum();
+    let sep = sikkatu_model::lang::list_sep();
+    let vars = [("layers", layers.join(sep)), ("mm", mm.to_string())];
+    Some(fill(&tt.walls, &vars))
 }
 
 fn plot_line(p: &Project) -> String {

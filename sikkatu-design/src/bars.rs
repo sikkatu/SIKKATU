@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, HashMap};
 use sikkatu_geom::Poly;
 use sikkatu_model::rebar::*;
 use sikkatu_model::units::poly;
-use sikkatu_model::{Real, Sha256Hex, Stair};
+use sikkatu_model::{landing, Real, Sha256Hex, Stair};
 
 use crate::baskets::{self, Pit};
 use crate::beam::{Line, Tied};
@@ -16,6 +16,7 @@ use crate::caps::{Cap, CapHeld};
 use crate::column::Post;
 use crate::courses::{self, Course, Frame};
 use crate::cutting::{plan, Item, Pattern};
+use crate::flanks::{self, Flanks};
 use crate::flights::{self, Floors};
 use crate::ground::{self, Floor};
 use crate::house::{Beam, Chosen, House};
@@ -35,6 +36,7 @@ pub struct Site<'s, 'a> {
     pub slabs: &'s Slabs<'a>,
     pub caps: &'s [Cap<'a>],
     pub held: &'s [CapHeld],
+    pub flanks: &'s Flanks<'a>,
     /// The marks of the lines of beams.
     pub marks: Vec<(bool, u32)>,
 }
@@ -114,6 +116,7 @@ impl<'a> Site<'_, 'a> {
                 net,
                 cover: f.body.under,
                 mandrels: [held.along.d, net.d].map(|d| details.mandrel(d as f64, true)),
+                bearing: landing::edge(self.house.p, stair).map_or(0, |e| e.bearing_mm()) as f64,
             };
             Some((stair, bars))
         };
@@ -214,6 +217,7 @@ impl<'a> Site<'_, 'a> {
         }
         courses.sort_by_key(|c| !c.frame.along_x);
         courses::lay(&mut yard, &beams, &courses);
+        flanks::lay(&mut yard, &beams, &courses, self.flanks);
         let stock = house.shop.stock[house.shop.stock.len() - 1] as f64;
         stands::finish(&mut yard, &columns, &stands, &uprights, stock);
         let (rules, hook) = (yard.rules, yard.hook()[1]);
@@ -272,6 +276,7 @@ impl<'a> Site<'_, 'a> {
         }
         // The stirrups find their places between all of these.
         courses::tie(&mut yard, &beams, &courses);
+        flanks::tie(&mut yard, &beams, &courses, self.flanks);
         stands
             .iter()
             .for_each(|s| s.stirrups(&mut yard, &columns, stock));
@@ -372,7 +377,10 @@ fn point(p: P3, places: f64) -> Point {
 fn shape(lay: &Lay, line: &[P3]) -> (BarShape, Vec<i64>) {
     let d = lay.d as f64;
     let sides: Vec<f64> = line.windows(2).map(|w| size(minus(w[1], w[0]))).collect();
-    let ring = matches!(lay.role, Role::Tie | Role::ColumnTie | Role::BasketRing);
+    let ring = matches!(
+        lay.role,
+        Role::Tie | Role::ColumnTie | Role::BasketRing | Role::FlankRing
+    );
     if ring && matches!(line.len(), 7 | 9) {
         let inner = |a: P3, b: P3| (size(minus(b, a)) - d).round() as i64;
         // Its two whole sides are in the middle.

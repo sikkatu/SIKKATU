@@ -23,7 +23,7 @@ use serde::Deserialize;
 use sikkatu_model::{lang, Hemisphere, Lang, LvlId, Project, Space, SpcId};
 
 use crate::layout::{RoomSide, WallLine};
-use crate::plan::{wall_thickness, windows_of};
+use crate::plan::windows_of;
 use crate::rules::RulePack;
 
 /// The rule of the pack with the numbers.
@@ -285,19 +285,25 @@ fn pane(
     l: &WallLine,
     side: &RoomSide,
 ) -> Pane {
-    let thick = wall_thickness(p, w) as f64;
     let frame = p
         .lib
         .opening_types
         .iter()
         .find(|t| t.id == o.opening_type)
         .map_or(0.0, |t| t.depth_or_default().0 as f64);
-    // The frame stands in the middle of the wall; the reveal goes to its inner plane.
-    let half = (thick + frame.min(thick)) / 4.0;
+    // The frame stands in the middle of the core of the wall; the reveal goes from the outside
+    // of all that covers it to the inner plane of the frame.
+    let ty = sikkatu_model::facade::type_of(p, w);
+    let usual = sikkatu_model::program::plan_rules().wall_external_mm as f64 / 2.0;
+    let ([inside, core], face) = ty.map_or(([usual; 2], usual), |t| {
+        (t.faces(), t.faces()[1] + t.outside_mm() as f64)
+    });
+    let middle_of_core = (core - inside) / 2.0;
+    let half = (face - middle_of_core + frame.min(core + inside) / 2.0) / 2.0;
     let (a, b) = l.span_of(o);
     let middle = (a + b) as f64 / 2.0;
     let sign = if side.inside_high { -1.0 } else { 1.0 };
-    let across = l.pos as f64 + sign * (thick / 2.0 - half);
+    let across = l.pos as f64 + sign * (face - half);
     let base = level(p, &w.level);
     let (x, y, out) = if l.along_x {
         (middle, across, [0.0, sign])

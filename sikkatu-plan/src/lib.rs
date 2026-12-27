@@ -31,6 +31,7 @@ pub mod footprint;
 pub mod light;
 pub mod openings;
 pub mod race;
+pub mod rewall;
 pub mod rng;
 pub mod roof;
 pub mod score;
@@ -637,7 +638,7 @@ fn job(
     let wish = match &p.brief.total_area_m2 {
         Some(t) => {
             let inner = (t.value.0 + void_net) / prog.levels as f64;
-            let side = inner.sqrt() + rules.wall_external_mm as f64 / 1000.0;
+            let side = inner.sqrt() + 2.0 * prog.half[0] as f64 / 1000.0;
             side * side
         }
         None => need,
@@ -1253,7 +1254,7 @@ impl Attempt<'_> {
     /// as the device has cores ([`race`]).
     fn run(&self, floor_m2: f64) -> Found {
         let (prog, w) = (&self.job.prog, self.w);
-        let hx = plan_rules().wall_external_mm / 2;
+        let hx = prog.half[0];
         let min_side = prog.rooms.iter().map(|r| r.min_w).max().unwrap_or(0) + 2 * hx;
         let fps = footprints(self.p, floor_m2, min_side, w, self.shape);
         let orders = storey_orders(prog);
@@ -1324,7 +1325,7 @@ impl Attempt<'_> {
                     entry: self.side,
                     shapes,
                     near,
-                    fair: level_fair(prog, level, fp.r, fp.notch, rules),
+                    fair: level_fair(prog, level, fp.r, fp.notch),
                     seed: self.seed,
                     parts,
                     pinned: None,
@@ -1504,16 +1505,10 @@ fn by_stair(all: Vec<search::State>, stair: Option<usize>) -> Vec<search::State>
 /// The fair shares of the rooms of storey `l` in the outline `fp`: its net floor less
 /// the partitions a cut plan of those rooms has, by a first guess (in a cut plan the
 /// partitions are half the perimeters of the rooms less half the outline).
-fn level_fair(
-    prog: &Program,
-    l: usize,
-    fp: Rect,
-    notch: Option<Rect>,
-    rules: &sikkatu_model::program::PlanRules,
-) -> Vec<f64> {
+fn level_fair(prog: &Program, l: usize, fp: Rect, notch: Option<Rect>) -> Vec<f64> {
     let on = prog.cut_on_level(l);
-    let hx = rules.wall_external_mm / 2;
-    let ti = rules.wall_internal_mm as f64;
+    let hx = prog.half[0];
+    let ti = 2.0 * prog.half[1] as f64;
     let (w, d) = ((fp.width() - 2 * hx) as f64, (fp.height() - 2 * hx) as f64);
     let perims: f64 = on
         .iter()

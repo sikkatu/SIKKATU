@@ -60,7 +60,7 @@ use sikkatu_verify::layout::{
     holds_rect, open_between, open_to_outside, room_at, room_sides, wall_line, WallLine,
 };
 use sikkatu_verify::plan::{
-    ensuite_pairs, fill, levels_in_order, may_enter, needs_daylight, plan_texts, wall_thickness,
+    ensuite_pairs, fill, levels_in_order, may_enter, needs_daylight, plan_texts, wall_reach,
 };
 use sikkatu_verify::walk::{level_floor, plan_of, rects_of, Floor, StairPlan};
 
@@ -529,7 +529,6 @@ pub fn place_with(p: &Project, given: Option<&[Given]>) -> (Placed, Vec<Option<S
     // The places on the line of wall `k` where the middle of a door `width` wide may be so
     // that a person stands before it on each side one walks through.
     let before_door = |k: usize, l: &WallLine, lv: usize, width: i64| -> Vec<(i64, i64)> {
-        let half = wall_thickness(p, walls[k]) / 2;
         let play = (width - person).abs() / 2;
         let (f, good) = &floors[lv];
         let mut out = vec![(l.lo, l.hi)];
@@ -538,7 +537,7 @@ pub fn place_with(p: &Project, given: Option<&[Given]>) -> (Placed, Vec<Option<S
             if !plan_rules().is_transit(spaces[i].kind) {
                 continue;
             }
-            let d = half + person / 2;
+            let d = wall_reach(p, walls[k], high) + person / 2;
             let t = if high { l.pos + d } else { l.pos - d };
             let may: Vec<(i64, i64)> = f
                 .stretches(l.along_x, t)

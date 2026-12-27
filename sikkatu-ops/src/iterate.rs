@@ -7,8 +7,9 @@
 //! What may grow: a column along X or along Y, the depth of the beams of a line and then their
 //! width, the slabs of a floor or the beams that carry them, the pile caps, the raft, the grade
 //! beams, how much the piles under a column may carry together, how near to each other the piles
-//! under a raft stand. The kind of the foundation and the places of the columns stay. Of the
-//! houses that hold the cheapest is taken, and no size is larger than it has to be.
+//! under a raft stand and how far its edge goes past them. Where none of these has helped by itself all of them grow at once. The
+//! kind of the foundation and the places of the columns stay. Of the houses that hold the
+//! cheapest is taken, and no size is larger than it has to be.
 //!
 //! The sizes a person has fixed (`design.set`) stay as they are. When the cycle does not end
 //! because of them the call fails, the model stays as it was, and the error names which of them
@@ -41,8 +42,8 @@ use sikkatu_norms::country::Country;
 use sikkatu_norms::NormPackage;
 use sikkatu_solve::analyse;
 use sikkatu_struct::{
-    build_loads, derive_grown, limits, part_of, parts, place_of, size_of, step, struct_rules,
-    LineOf, Part, Refused, Report, Size,
+    build_loads, derive_grown, limits, part_of, parts, place_of, raft_room, size_of, step,
+    struct_rules, LineOf, Part, Refused, Report, Size,
 };
 use sikkatu_verify::{verify_in, Beside, Scope};
 
@@ -71,6 +72,9 @@ const MORE_LOAD: f64 = 0.1;
 /// the nearest, mm.
 const NEARER_MM: i64 = 300;
 const NEAREST_MM: i64 = 1500;
+/// How much farther out the edge of a raft goes with each step, mm, and the most steps.
+const OUT_MM: i64 = 100;
+const OUT_MOST: u32 = 8;
 
 /// `design.iterate {max_iter?}`.
 #[derive(Default, Deserialize, Serialize, JsonSchema)]
@@ -129,6 +133,8 @@ enum Key {
     Under(i64, i64),
     /// How near to each other the piles along the walls of a raft stand.
     Spacing,
+    /// How far the edge of a raft goes past the piles: near an edge a pile goes through sooner.
+    Edge,
 }
 
 /// The kinds of what is wrong: each is mended in ways of its own.
@@ -315,6 +321,7 @@ impl Tries<'_> {
                     let near = far - i64::from(*steps) * NEARER_MM;
                     out.pile_span_mm = Some(near.max(NEAREST_MM));
                 }
+                Key::Edge => out.raft_out_mm = i64::from(*steps) * OUT_MM,
             }
         }
         out
@@ -406,6 +413,7 @@ impl House {
         let piles: i64 = piles.map(|p| p.length_mm.0).sum();
         Judged {
             refused: false,
+            bare: self.bars.is_none(),
             wrong: wrong.chain(weak).collect(),
             warnings,
             price: steel + M3 * self.concrete_m3 + PILE_M * piles as f64 / 1000.0,
@@ -464,6 +472,7 @@ impl Trials for Tries<'_> {
             Err(_) => {
                 let judged = Judged {
                     refused: true,
+                    bare: true,
                     wrong: BTreeSet::new(),
                     warnings: 0,
                     price: f64::INFINITY,
@@ -524,10 +533,8 @@ impl Trials for Tries<'_> {
                     mend(Mends::Caps, ways);
                 }
                 Some(part @ Part::Raft) => {
-                    mend(
-                        Mends::Raft,
-                        vec![vec![Key::Thick(part)], vec![Key::Spacing]],
-                    );
+                    let ways = [Key::Thick(part), Key::Spacing, Key::Edge];
+                    mend(Mends::Raft, ways.map(|k| vec![k]).into());
                 }
                 None => mend(Mends::Piles, vec![under(p, id).into_iter().collect()]),
             }
@@ -547,16 +554,28 @@ impl Trials for Tries<'_> {
             picks = picks.iter().flat_map(longer).collect();
         }
         picks.sort_by_key(|p| p.iter().sum::<usize>());
-        let mut out: Vec<Grown<Key>> = Vec::new();
-        for pick in picks.into_iter().filter(|p| !p.is_empty()) {
+        let picks = picks.into_iter().filter(|p| !p.is_empty()).map(|pick| {
             let ways = pick.iter().zip(&kinds);
-            let keys: BTreeSet<Key> = ways.flat_map(|(i, w)| w[*i].iter().copied()).collect();
+            let keys = ways.flat_map(|(i, w)| w[*i].iter().copied());
+            (keys.collect::<BTreeSet<Key>>(), again)
+        });
+        // What has not helped one by one may help together: all of it at once, and farther. What
+        // of it is larger in vain goes back once the house holds.
+        let whole = kinds
+            .iter()
+            .flatten()
+            .flatten()
+            .copied()
+            .collect::<BTreeSet<Key>>();
+        let whole = (again > 1 && !whole.is_empty()).then_some((whole, again + 1));
+        let mut out: Vec<Grown<Key>> = Vec::new();
+        for (keys, times) in whole.into_iter().chain(picks) {
             let mut grown = s.grown.clone();
             for k in keys {
                 // One step more, then three, then seven; as many at once where fewer of
                 // something else have not helped.
                 let steps = grown.entry(k).or_default();
-                *steps = (2 * *steps + 1).max((1 << again) - 1);
+                *steps = (2 * *steps + 1).max((1 << times) - 1);
             }
             let grown = self.within(s, grown);
             if !out.contains(&grown) && self.differs(s, &grown, p) {
@@ -609,6 +628,16 @@ impl Tries<'_> {
             let most = limits(part.word())[1].sides()?[k];
             Some(((most - own).max(0) / step(part.word())) as u32)
         };
+        // A raft of another thickness has other piles, and its edge goes round these.
+        let edge = grown.contains_key(&Key::Edge).then(|| {
+            let mut rest = Sizes {
+                grown: grown.clone(),
+                held: s.held.clone(),
+            };
+            rest.grown.remove(&Key::Edge);
+            let frame = self.frame(&rest);
+            frame.map_or(0, |(p, _)| raft_room(&p, OUT_MM, OUT_MOST))
+        });
         for (key, steps) in &mut grown {
             let most = match key {
                 Key::Thick(part) => {
@@ -626,6 +655,7 @@ impl Tries<'_> {
                     let far = struct_rules().raft.pile_span_mm;
                     Some(((far - NEAREST_MM) / NEARER_MM) as u32)
                 }
+                Key::Edge => edge,
             };
             *steps = (*steps).min(most.unwrap_or(u32::MAX));
         }
@@ -647,7 +677,8 @@ impl Tries<'_> {
             let ids = parts(p).into_values().flatten();
             ids.map(|id| (id.clone(), size_of(p, &id))).collect()
         };
-        sizes(&next) != sizes(now) || next.structure.piles != now.structure.piles
+        let (a, b) = (&next.structure, &now.structure);
+        sizes(&next) != sizes(now) || a.piles != b.piles || a.footings != b.footings
     }
 }
 
@@ -707,6 +738,23 @@ fn changed(was: &Project, now: &Project, design: Option<&Design>) -> Vec<Value> 
     by.into_iter().map(one).collect()
 }
 
+/// How much farther out the edge of the raft goes in the second of two frames, mm, when it does.
+fn wider(was: &Project, now: &Project) -> Option<i64> {
+    let edge = |p: &Project| {
+        let rafts = p
+            .structure
+            .footings
+            .iter()
+            .filter(|f| f.kind == FootingKind::Raft);
+        rafts
+            .flat_map(|f| f.contour.iter().flatten())
+            .map(|v| v.0 .0)
+            .min()
+    };
+    let by = edge(was)? - edge(now)?;
+    (by != 0).then_some(by)
+}
+
 /// The piles of two frames, when there are more or fewer of them.
 fn piles(was: &Project, now: &Project) -> Option<Value> {
     let [a, b] = [was, now].map(|p| p.structure.piles.len());
@@ -734,6 +782,9 @@ fn table(t: &Tries, c: &Cycle<Tries>) -> Result<String, CallError> {
             v["changed"] = json!(changed(&before, &now, None));
             if let Some(piles) = piles(&before, &now) {
                 v["piles"] = piles;
+            }
+            if let Some(by) = wider(&before, &now) {
+                v["raft_out_mm"] = json!(by);
             }
             before = now;
         }
@@ -878,7 +929,9 @@ fn design_iterate(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Valu
     let shops = crate::design::shops_here(OP, model, ctx, a.local.as_ref())?;
     // The frame of the rules. Its foundation stays of this kind whatever grows.
     let rules = sikkatu_struct::derive(model, &land, ctx.seq);
-    let (base, _) = rules.map_err(|e| crate::structure::refused(OP, model, e))?;
+    let (mut base, _) = rules.map_err(|e| crate::structure::refused(OP, model, e))?;
+    // The loads there are lie on the frame there was: they name piles this one may not have.
+    base.loads = Default::default();
     let beside = Beside::default();
     let report =
         verify_in(&base, Some(Scope::Struct), beside).map_err(|e| rules_error(OP, &base, e))?;
@@ -919,6 +972,9 @@ fn design_iterate(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Valu
     answer["changed"] = json!(changed(was, &house.model, design));
     if let Some(piles) = piles(was, &house.model) {
         answer["piles"] = piles;
+    }
+    if let Some(by) = wider(was, &house.model) {
+        answer["raft_out_mm"] = json!(by);
     }
     *model = house.model.clone();
     Ok(answer)

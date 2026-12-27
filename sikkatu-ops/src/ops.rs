@@ -515,6 +515,7 @@ pub fn all() -> Vec<OpDef> {
     all.extend(crate::brief::ops());
     all.extend(crate::plan::ops());
     all.extend(crate::answer::ops());
+    all.extend(crate::walls::ops());
     all.extend(crate::structure::ops());
     all.extend(crate::things::ops());
     all.extend(crate::loads::ops());

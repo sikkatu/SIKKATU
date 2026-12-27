@@ -33,6 +33,7 @@ use crate::cages;
 use crate::check::{Check, CheckCtx, CheckReport, Scope};
 use crate::concrete::Concrete;
 use crate::design::{broken, judge, texts, Judge, NO_DESIGN};
+use crate::flanks;
 use crate::structure::NO_FRAME;
 
 pub(crate) type P3 = [f64; 3];
@@ -574,6 +575,7 @@ fn issues(ctx: &CheckCtx, d: &Design, r: &Rebar) -> Vec<Issue> {
     out.extend(clashes(&all));
     out.extend(beside(&j, &all));
     out.extend(cages::cages(&j, &all, ctx.forces));
+    out.extend(flanks::flanks(&j, &all));
     out
 }
 

@@ -382,7 +382,22 @@ impl House {
                 );
                 let q = [kn_m[0].0, kn_m[1].0];
                 match under {
-                    Under::Run(r) => self.line_on_run(&self.runs[*r], a, b, q, out),
+                    Under::Run(r) => {
+                        let run = &self.runs[*r];
+                        // A facing stands beside its beam (PR 4.9): on the foundation on a
+                        // strip of its own, on a floor on an angle that turns the edge of it.
+                        match (self.beside(run, a, b), run.kind) {
+                            (Some(aside), RunKind::Beam { grade: true, .. }) => {
+                                self.on_strip(run, aside, (a, b), q, out);
+                            }
+                            (aside, _) => {
+                                self.line_on_run(run, a, b, q, out);
+                                if let Some(aside) = aside {
+                                    self.turn(run, aside, (a, b), q, out);
+                                }
+                            }
+                        }
+                    }
                     Under::Field(f) => self.fields[*f].line(a, b, q, out),
                     Under::Cap(joint, at) => {
                         let n = load.kn() * 1000.0;
@@ -446,6 +461,110 @@ impl House {
             run.spread([from, to], q, out);
         } else {
             run.spread([to, from], [q[1], q[0]], out);
+        }
+    }
+
+    /// How far from the axis of a beam a line load is that goes along it and beside it, along Y
+    /// for a beam along X; none of a load on the beam itself.
+    fn beside(&self, run: &Run, a: (f64, f64), b: (f64, f64)) -> Option<f64> {
+        let RunKind::Beam { along_x, .. } = run.kind else {
+            return None;
+        };
+        let [x, y, _] = self.scheme.joints[*run.joints.first()?];
+        let aside = |p: (f64, f64)| if along_x { p.1 - y } else { p.0 - x };
+        let (from, to) = (aside(a), aside(b));
+        let half = run.size[0] / 2.0;
+        ((from - to).abs() < 0.5 && from.abs() >= half).then_some(from)
+    }
+
+    /// The moments of a line load `aside` of the axis of a beam: of each of its bars at the two
+    /// joints of the bar, by where the load is. The slab at its other side takes them.
+    fn turn(
+        &self,
+        run: &Run,
+        aside: f64,
+        (a, b): ((f64, f64), (f64, f64)),
+        kn_m: [f64; 2],
+        out: &mut Vec<Put>,
+    ) {
+        let RunKind::Beam { along_x, .. } = run.kind else {
+            return;
+        };
+        let along = |p: (f64, f64)| if along_x { p.0 } else { p.1 } - run.start;
+        let (from, to) = (along(a), along(b));
+        if (from - to).abs() < 0.5 {
+            return;
+        }
+        // A force down, `aside` along Y from an axis along X, turns about X against the clock
+        // where it is before the axis; along X from an axis along Y, the other way.
+        let at = |t: f64| {
+            let turn = -(kn_m[0] + (kn_m[1] - kn_m[0]) * (t - from) / (to - from)) * aside;
+            if along_x {
+                turn
+            } else {
+                -turn
+            }
+        };
+        let (lo, hi) = (from.min(to), from.max(to));
+        let last = run.at.len().saturating_sub(2);
+        for (i, w) in run.at.windows(2).enumerate() {
+            // What goes past an end of the beam is on that end.
+            let u = if i == 0 { lo } else { lo.max(w[0]) };
+            let v = if i == last { hi } else { hi.min(w[1]) };
+            if v <= u {
+                continue;
+            }
+            let (p, q) = (at(u), at(v));
+            let all = (p + q) / 2.0 * (v - u);
+            let middle = match (p + q).abs() < 1e-12 {
+                true => (u + v) / 2.0,
+                false => u + (v - u) * (p + 2.0 * q) / (3.0 * (p + q)),
+            };
+            let share = ((middle - w[0]) / (w[1] - w[0])).clamp(0.0, 1.0);
+            for (joint, part) in [(run.joints[i], 1.0 - share), (run.joints[i + 1], share)] {
+                let m = all * part;
+                let m = if along_x {
+                    [m, 0.0, 0.0]
+                } else {
+                    [0.0, m, 0.0]
+                };
+                let f = [0.0; 3];
+                out.push(Put::Joint { joint, f, m });
+            }
+        }
+    }
+
+    /// The strip of a grade beam `aside` of its axis carries what stands on it by itself from one
+    /// end of the beam to the other: each end has its share, at the place where the strip is.
+    fn on_strip(
+        &self,
+        run: &Run,
+        aside: f64,
+        (a, b): ((f64, f64), (f64, f64)),
+        kn_m: [f64; 2],
+        out: &mut Vec<Put>,
+    ) {
+        let RunKind::Beam { along_x, .. } = run.kind else {
+            return;
+        };
+        let along = |p: (f64, f64)| if along_x { p.0 } else { p.1 } - run.start;
+        let (from, to) = (along(a), along(b));
+        let all = (kn_m[0] + kn_m[1]) / 2.0 * (to - from).abs();
+        let middle = match kn_m[0] + kn_m[1] {
+            sum if sum.abs() < 1e-12 => (from + to) / 2.0,
+            sum => from + (to - from) * (kn_m[0] + 2.0 * kn_m[1]) / (3.0 * sum),
+        };
+        let far = all * middle / run.length();
+        let ends = [(run.joints.first(), all - far), (run.joints.last(), far)];
+        for (joint, n) in ends {
+            let Some(joint) = joint else { continue };
+            let [x, y, _] = self.scheme.joints[*joint];
+            let to = if along_x {
+                (x, y + aside)
+            } else {
+                (x + aside, y)
+            };
+            out.push(at_arm(*joint, (x, y), to, n));
         }
     }
 }

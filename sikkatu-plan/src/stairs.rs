@@ -16,10 +16,10 @@ use sikkatu_model::{
     Mm, Project, RoomKind, Space, Stair, StairHand, StairKind, StairStart, StrId, Wall, Xy,
 };
 use sikkatu_verify::layout::{uncovered, wall_line};
-use sikkatu_verify::plan::{levels_in_order, wall_thickness};
+use sikkatu_verify::plan::{levels_in_order, wall_half};
 use sikkatu_verify::walk::{level_floor, stair_plan, Place};
 
-fn bbox(s: &Space) -> Rect {
+pub(crate) fn bbox(s: &Space) -> Rect {
     let xs = s.contour.iter().map(|v| v.0 .0);
     let ys = s.contour.iter().map(|v| v.1 .0);
     Rect::new(
@@ -42,7 +42,7 @@ fn sides_of(r: &Rect, walls: &[&Wall], p: &Project) -> [(i64, bool); 4] {
                     .is_some_and(|l| l.along_x == along_x && l.pos == pos && l.lo < hi && lo < l.hi)
             })
             .collect();
-        let half = on.iter().map(|w| wall_thickness(p, w)).max().unwrap_or(0) / 2;
+        let half = on.iter().map(|w| wall_half(p, w)).max().unwrap_or(0);
         let cover: Vec<(i64, i64)> = on
             .iter()
             .filter_map(|w| wall_line(w).map(|l| (l.lo, l.hi)))

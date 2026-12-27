@@ -188,11 +188,11 @@ impl Budget {
 
 impl LevelCtx<'_> {
     fn hx(&self) -> i64 {
-        self.rules.wall_external_mm / 2
+        self.prog.half[0]
     }
 
     fn hi(&self) -> i64 {
-        self.rules.wall_internal_mm / 2
+        self.prog.half[1]
     }
 
     /// The half walls of the four sides of `r` (left, right, bottom, top): outside
@@ -902,7 +902,7 @@ impl LevelCtx<'_> {
             return Vec::new();
         }
         let lat = self.rules.lattice_mm;
-        let ti = self.rules.wall_internal_mm;
+        let ti = 2 * self.hi();
         let hx = self.hx();
         let fp = self.fp;
         let up = |v: i64| v.div_euclid(lat) * lat + if v.rem_euclid(lat) > 0 { lat } else { 0 };
@@ -1115,7 +1115,7 @@ impl LevelCtx<'_> {
     fn cuts(&self, r: &Rect, a: &[usize], b: &[usize], vertical: bool) -> Vec<i64> {
         let rs = &self.prog.rooms;
         let lat = self.rules.lattice_mm;
-        let ti = self.rules.wall_internal_mm;
+        let ti = 2 * self.hi();
         let sum = |g: &[usize], f: fn(&crate::zoning::Room) -> f64| -> f64 {
             g.iter().map(|&i| f(&rs[i])).sum()
         };
@@ -1655,6 +1655,8 @@ mod tests {
             ],
             links: Vec::new(),
             levels: 1,
+            half: [100, 50],
+            out: 100,
             zoned_by: "rules",
             yard_terrace: None,
         };
@@ -1733,6 +1735,8 @@ mod tests {
                 rel: AdjacencyRule::Must,
             }],
             levels: 2,
+            half: [100, 50],
+            out: 100,
             zoned_by: "rules",
             yard_terrace: None,
         };
@@ -1836,6 +1840,8 @@ mod tests {
             ],
             links: Vec::new(),
             levels: 1,
+            half: [100, 50],
+            out: 100,
             zoned_by: "rules",
             yard_terrace: None,
         };

@@ -278,10 +278,13 @@ fn of_mcp(l: Lang, name: &str) -> &'static str {
     text.unwrap_or_else(|| panic!("mcp.{name}"))
 }
 
-/// What an operation does, without the lines that say nothing here: that it only reads or has
-/// no gates, and what to do with a lost call, which the package makes again itself.
+/// What an operation does, without what says nothing here: that it only reads or only adds, that
+/// it has no gates, and what to do with a lost call, which the package makes again itself. Where
+/// to see which gates are open is said once, by its rules.
 fn about(l: Lang, text: &str) -> String {
-    let idle = ["effect_read", "gate_none", "retry"].map(|name| of_mcp(l, name));
+    let idle = ["effect_read", "effect_additive", "gate_none", "retry"];
+    let idle = idle.map(|name| of_mcp(l, name));
+    let text = text.replace(of_mcp(l, "gate_now"), ".");
     let lines = text.lines().filter(|line| !idle.contains(line));
     lines.collect::<Vec<_>>().join("\n")
 }

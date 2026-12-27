@@ -37,6 +37,7 @@
 use sikkatu_geom::ortho::Rect;
 use sikkatu_geom::{Poly, Pt, Region};
 use sikkatu_model::catalog::{roof_rules, RoofData};
+use sikkatu_model::facade::outside_mm;
 use sikkatu_model::input::num;
 use sikkatu_model::program::plan_rules;
 use sikkatu_model::roof::{measure, slopes_of, Slope};
@@ -680,10 +681,9 @@ impl Land {
         let kept = plot.and_then(|q| q.buildable(&vec![clear; q.len()]).ok());
         let into = &roof_rules().eaves.into_setback_mm;
         let country = sikkatu_struct::place_of(p).code;
-        let free = country.and_then(|c| into.get(&c)).and_then(|mm| {
-            let half = plan_rules().wall_external_mm / 2;
-            Some((mm + half, buildable(p)?))
-        });
+        let free = country
+            .and_then(|c| into.get(&c))
+            .and_then(|mm| Some((mm + outside_mm(p), buildable(p)?)));
         Land { kept, free }
     }
 
@@ -722,11 +722,10 @@ impl Land {
 }
 
 /// The longest overhang from `usual` down, a step at a time, that nothing speaks against, and
-/// what spoke against the first of the longer ones; at the least the roof ends with the face
+/// what spoke against the first of the longer ones; at the `least` the roof ends with the face
 /// of the wall.
-fn longest(usual: i64, against: impl Fn(i64) -> Option<Short>) -> (i64, Option<Short>) {
+fn longest(usual: i64, least: i64, against: impl Fn(i64) -> Option<Short>) -> (i64, Option<Short>) {
     let step = roof_rules().eaves.step_mm;
-    let least = plan_rules().wall_external_mm / 2;
     let (mut o, mut why) = (usual, None);
     while o > least {
         let Some(short) = against(o) else {
@@ -769,8 +768,8 @@ fn overhang(
     let gable = kind == RoofKind::Gable;
     // The eaves come down over the windows of the walls they run along.
     let free = over_openings(p, tan, gable.then_some(along_x)).min(usual);
-    let least = plan_rules().wall_external_mm / 2;
-    let (eaves, why) = longest(free, |o| {
+    let least = outside_mm(p);
+    let (eaves, why) = longest(free, least, |o| {
         against(Overhang {
             eaves: o,
             rake: if gable { least } else { o },
@@ -780,7 +779,7 @@ fn overhang(
     if !gable {
         return (Overhang { eaves, rake: eaves }, why);
     }
-    let (rake, short) = longest(usual, |o| against(Overhang { eaves, rake: o }));
+    let (rake, short) = longest(usual, least, |o| against(Overhang { eaves, rake: o }));
     (Overhang { eaves, rake }, why.or(short))
 }
 
@@ -828,6 +827,8 @@ struct Want<'a> {
     kind: RoofKind,
     data: RoofData,
     wish: Option<&'a RoofWish>,
+    /// How far from the axes the outside face of the walls is.
+    face: i64,
 }
 
 impl Want<'_> {
@@ -836,6 +837,7 @@ impl Want<'_> {
             kind,
             data: roof_rules().of(kind),
             wish: p.brief.roof.as_ref().map(|w| &w.value),
+            face: outside_mm(p),
         }
     }
 
@@ -847,14 +849,24 @@ impl Want<'_> {
     /// The overhang from the axis of the wall, where nothing speaks against it.
     fn overhang(&self) -> i64 {
         let e = &roof_rules().eaves;
-        let face = plan_rules().wall_external_mm / 2;
         let said = self.wish.and_then(|w| match (w.overhang_mm, w.eaves) {
-            (Some(o), _) => Some(o.0 + face),
-            (None, Some(EavesWish::Short)) => Some(e.short_mm),
-            (None, Some(EavesWish::Long)) => Some(e.long_mm),
+            (Some(o), _) => Some(o.0 + self.face),
+            (None, Some(EavesWish::Short)) => Some(self.past(e.short_mm)),
+            (None, Some(EavesWish::Long)) => Some(self.past(e.long_mm)),
             (None, None) => None,
         });
-        said.unwrap_or(self.data.overhang_mm)
+        said.unwrap_or(self.usual())
+    }
+
+    /// The overhang where the user has said nothing of it.
+    fn usual(&self) -> i64 {
+        self.past(self.data.overhang_mm)
+    }
+
+    /// An overhang of the data, which is from the axis of a bare wall: as far past the face of
+    /// this one.
+    fn past(&self, o: i64) -> i64 {
+        o + self.face - plan_rules().wall_external_mm / 2
     }
 
     /// The slope of the band along the eaves, if there is to be one, where that of the middle
@@ -967,7 +979,7 @@ fn within_plot(
         let beyond = sikkatu_geom::difference(&poly(&outline(o)?), &plot).ok()?;
         (beyond.area() > 0).then_some(Short::Boundary)
     };
-    longest(usual, over).0
+    longest(usual, outside_mm(p), over).0
 }
 
 /// The roof again over the plan of `p` as an edit left it (PR 3.14), the way the
@@ -1137,10 +1149,11 @@ fn pitched(p: &Project, fp: &Rect, want: &Want, id: RofId) -> Option<Built> {
 }
 
 /// How high above the horizon a man at a window of a storey `height` high sees the sky past
-/// eaves that go `overhang` out from the axis of the wall at the tangent `tan`, whole degrees.
-fn sky(height: i64, overhang: i64, tan: f64) -> f64 {
+/// eaves that go `overhang` out from the axis of the wall at the tangent `tan`, whole degrees;
+/// `face`: how far out of the axis the wall itself is.
+fn sky(height: i64, overhang: i64, tan: f64, face: i64) -> f64 {
     let up = height as f64 - overhang as f64 * tan - roof_rules().eaves.eye_mm as f64;
-    let out = (overhang - plan_rules().wall_external_mm / 2) as f64;
+    let out = (overhang - face) as f64;
     (libm::atan2(up, out) / core::f64::consts::PI * 180.0).round()
 }
 
@@ -1152,7 +1165,7 @@ fn say(p: &Project, want: &Want, w: &Worked, roof: &Roof, fp: Option<&Rect>) -> 
     let (o, along_x) = (w.overhang, w.along_x);
     let m = measure(&slopes_of(roof));
     let top = roof_top(p, roof);
-    let face = plan_rules().wall_external_mm / 2;
+    let face = want.face;
     let metres = |mm: i64| num(mm as f64 / 1000.0);
     let tenth = |mm: f64| num((mm / 100.0).round() / 10.0);
     let deg = num(roof.slope_deg.0);
@@ -1200,7 +1213,7 @@ fn say(p: &Project, want: &Want, w: &Worked, roof: &Roof, fp: Option<&Rect>) -> 
             Short::Openings => "openings",
             Short::Court => "court",
         };
-        let texts = if usual == want.data.overhang_mm {
+        let texts = if usual == want.usual() {
             &t.short
         } else {
             &t.short_of
@@ -1224,8 +1237,8 @@ fn say(p: &Project, want: &Want, w: &Worked, roof: &Roof, fp: Option<&Rect>) -> 
     }
     // What the eaves leave of the sky, against those the program would have made.
     let height = levels_in_order(p).last().map_or(0, |l| l.height_mm.0);
-    let now = sky(height, o.eaves, w.shape.pitch.eaves());
-    let was = sky(height, want.data.overhang_mm, tangent(w.slope));
+    let now = sky(height, o.eaves, w.shape.pitch.eaves(), face);
+    let was = sky(height, want.usual(), tangent(w.slope), face);
     if want.asks() && now != was {
         more(fill(&t.sky, &[("sky", num(now)), ("was", num(was))]));
     }
@@ -1289,21 +1302,20 @@ fn pitched_outline(
     } else {
         let gable = want.kind == RoofKind::Gable;
         let land = Land::of(p, roof_rules().eaves.to_boundary_mm);
-        let wanted = want.overhang();
-        let usual = court(&ring, wanted);
+        let (wanted, least) = (want.overhang(), want.face);
+        let usual = court(&ring, wanted).max(least);
         let ends = if gable {
             wing_ends(&moved_out(&ring, &|_| usual))
         } else {
             vec![false; ring.len()]
         };
         let narrow = (usual < wanted).then_some(Short::Court);
-        let least = plan_rules().wall_external_mm / 2;
         let against =
             |o: Overhang| land.against_ring(&ring, &|i| if ends[i] { o.rake } else { o.eaves });
         lowest(p, want, |slope| {
             let tan = tangent(want.edge_slope(slope).unwrap_or(slope));
             let free = over_openings(p, tan, None).min(usual);
-            let (eaves, why) = longest(free, |o| {
+            let (eaves, why) = longest(free, least, |o| {
                 against(Overhang {
                     eaves: o,
                     rake: if gable { least } else { o },
@@ -1311,7 +1323,7 @@ fn pitched_outline(
             });
             let why = why.or((free < usual).then_some(Short::Openings));
             let (rake, short) = if gable {
-                longest(usual, |o| against(Overhang { eaves, rake: o }))
+                longest(usual, least, |o| against(Overhang { eaves, rake: o }))
             } else {
                 (eaves, None)
             };

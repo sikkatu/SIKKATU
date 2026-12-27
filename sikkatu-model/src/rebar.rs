@@ -136,6 +136,11 @@ pub enum Role {
     /// Along a flight of a stair, and across it.
     Flight,
     FlightAcross,
+    /// Of the flank of a grade beam a facing stands on (PR 4.9): the rings round it and the beam,
+    /// the bars along it, and the hooks that hang it on the columns.
+    FlankRing,
+    Flank,
+    FlankHook,
 }
 
 impl Role {
@@ -148,6 +153,9 @@ impl Role {
             Role::OverSupport => (2, 1000),
             Role::InSpan => (3, 1000),
             Role::Tie => (4, 1000),
+            Role::FlankRing => (5, 1000),
+            Role::Flank => (6, 1000),
+            Role::FlankHook => (7, 1000),
             Role::NetBottom => (0, 10_000),
             Role::NetTop => (1, 10_000),
             Role::MoreBottom => (2, 10_000),

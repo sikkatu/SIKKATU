@@ -1,7 +1,7 @@
 {
   "$id": "https://github.com/sikkatu/SIKKATU/schema/project.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Sikkatu project.json, schema 1.17.0",
+  "title": "Sikkatu project.json, schema 1.18.0",
   "description": "The whole model, one `project.json`.",
   "type": "object",
   "properties": {
@@ -758,6 +758,29 @@
         "cool"
       ]
     },
+    "CoreSaid": {
+      "description": "The core of a wall as the user has said it.",
+      "type": "object",
+      "properties": {
+        "of": {
+          "$ref": "#/$defs/Masonry"
+        },
+        "thickness_mm": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Mm"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "of"
+      ]
+    },
     "Cpt": {
       "description": "A cone penetration test, schema 1.4.",
       "type": "object",
@@ -883,6 +906,17 @@
           "items": {
             "$ref": "#/$defs/Thing"
           }
+        },
+        "wall_layers": {
+          "description": "What the user has said of their layers: the panels, the insulation, the facing (schema\n1.18, PR 4.9).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WallsSaid"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "walls": {
           "description": "What the walls are built of, when the user has said it (schema 1.9, PR 4.3).",
@@ -1107,6 +1141,96 @@
         "W",
         "front",
         "back"
+      ]
+    },
+    "Facing": {
+      "description": "What the house shows outside.",
+      "oneOf": [
+        {
+          "description": "Solid facing brick.",
+          "type": "string",
+          "const": "brick"
+        },
+        {
+          "description": "Facing brick with holes.",
+          "type": "string",
+          "const": "hollow_brick"
+        },
+        {
+          "description": "Natural stone laid as a wall.",
+          "type": "string",
+          "const": "stone"
+        },
+        {
+          "description": "Plaster on the insulation, or on the core where there is none.",
+          "type": "string",
+          "const": "render"
+        },
+        {
+          "description": "Boards or tiles on a metal frame: fibre cement, porcelain, composite.",
+          "type": "string",
+          "const": "panels"
+        },
+        {
+          "description": "Solar panels on a metal frame.",
+          "type": "string",
+          "const": "solar_panels"
+        },
+        {
+          "description": "Siding of vinyl or metal.",
+          "type": "string",
+          "const": "siding"
+        },
+        {
+          "description": "Boards of wood on battens.",
+          "type": "string",
+          "const": "wood"
+        }
+      ]
+    },
+    "FacingSaid": {
+      "description": "The facing as the user has said it.",
+      "type": "object",
+      "properties": {
+        "frame": {
+          "description": "What it hangs on, where the user has said it.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FrameOf"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kg_m2": {
+          "description": "By the square metre without what holds it, where the user has given it.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Real"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "of": {
+          "$ref": "#/$defs/Facing"
+        },
+        "thickness_mm": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Mm"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "of"
       ]
     },
     "Fact_of_AreaRange": {
@@ -1750,6 +1874,41 @@
         }
       ]
     },
+    "Flank": {
+      "description": "The part of a grade beam beside its own section that a facing stands on: the beam is wider\nthere, on the side the outside is on, and as deep as it is. It has bars of its own and carries\nthe wall of bricks by itself from one cap to the next.",
+      "type": "object",
+      "properties": {
+        "from_mm": {
+          "description": "Where it begins and ends along the axis, from `a`: beyond the beam at a corner of the\nhouse that sticks out.",
+          "$ref": "#/$defs/Mm"
+        },
+        "out_mm": {
+          "description": "From the axis of the beam to its outside face.",
+          "$ref": "#/$defs/Mm"
+        },
+        "side": {
+          "description": "On which side of the beam it is, going from `a` to `b`.",
+          "$ref": "#/$defs/FlankSide"
+        },
+        "to_mm": {
+          "$ref": "#/$defs/Mm"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "side",
+        "out_mm",
+        "from_mm",
+        "to_mm"
+      ]
+    },
+    "FlankSide": {
+      "type": "string",
+      "enum": [
+        "left",
+        "right"
+      ]
+    },
     "Footing": {
       "description": "A raft on piles, a pile cap or a grade beam. A raft and a pile cap have a contour,\na thickness and piles; a grade beam has two grid nodes and a section. Every kind\nhas its top level.",
       "type": "object",
@@ -1782,6 +1941,17 @@
           "items": {
             "$ref": "#/$defs/Xy"
           }
+        },
+        "flank": {
+          "description": "Of a grade beam: what it is wider by under a facing of bricks (schema 1.18, PR 4.9).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Flank"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "id": {
           "$ref": "#/$defs/FtgId"
@@ -1930,6 +2100,28 @@
       "enum": [
         "raft",
         "pile_caps"
+      ]
+    },
+    "FrameOf": {
+      "description": "What the rails and the brackets are of that hold a facing in front of a wall.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "aluminium",
+            "stainless"
+          ]
+        },
+        {
+          "description": "Galvanised.",
+          "type": "string",
+          "const": "steel"
+        },
+        {
+          "description": "Battens as thick as the insulation.",
+          "type": "string",
+          "const": "wood"
+        }
       ]
     },
     "FtgId": {
@@ -2359,6 +2551,104 @@
         "sha256"
       ]
     },
+    "Insulation": {
+      "description": "What keeps the heat out.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "glass_wool"
+          ]
+        },
+        {
+          "description": "Slabs of stone (basalt) wool.",
+          "type": "string",
+          "const": "stone_wool"
+        },
+        {
+          "description": "Expanded polystyrene, white foam.",
+          "type": "string",
+          "const": "eps"
+        },
+        {
+          "description": "Extruded polystyrene.",
+          "type": "string",
+          "const": "xps"
+        },
+        {
+          "description": "Polyisocyanurate or polyurethane foam boards.",
+          "type": "string",
+          "const": "pir"
+        },
+        {
+          "description": "Another one, by the numbers of its maker.",
+          "type": "string",
+          "const": "other"
+        }
+      ]
+    },
+    "InsulationSaid": {
+      "description": "The insulation as the user has said it.",
+      "type": "object",
+      "properties": {
+        "density_kg_m3": {
+          "description": "By the sheet of the maker, where the user has given it.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Real"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "lambda_w_mk": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Real"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "of": {
+          "$ref": "#/$defs/Insulation"
+        },
+        "product": {
+          "description": "Its maker and its name, as the program lists it or as the user says it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "taken_mm": {
+          "description": "What the program has taken for the climate of the place, where nobody has said it.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Mm"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "thickness_mm": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Mm"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "of"
+      ]
+    },
     "Jamb": {
       "description": "A jamb of an opening: the one nearer the wall's end `a` or the one nearer `b`.",
       "type": "string",
@@ -2376,6 +2666,14 @@
         "zh-CN",
         "th",
         "es-MX"
+      ]
+    },
+    "LayerOf": {
+      "type": "string",
+      "enum": [
+        "insulation",
+        "air",
+        "facing"
       ]
     },
     "LayerParam": {
@@ -3031,6 +3329,11 @@
           "description": "Solid brick.",
           "type": "string",
           "const": "brick"
+        },
+        {
+          "description": "Precast panels of reinforced concrete (schema 1.18, PR 4.9).",
+          "type": "string",
+          "const": "rc_panel"
         }
       ]
     },
@@ -3053,6 +3356,17 @@
         },
         "kind": {
           "$ref": "#/$defs/MaterialKind"
+        },
+        "lambda_w_mk": {
+          "description": "The heat it conducts as it stands in a wall, W/(m K) (schema 1.18, PR 4.9).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Real"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "norm_class": {
           "type": "string"
@@ -3078,11 +3392,22 @@
       ]
     },
     "MaterialKind": {
-      "type": "string",
-      "enum": [
-        "concrete",
-        "rebar",
-        "masonry"
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "concrete",
+            "rebar",
+            "masonry",
+            "insulation",
+            "facing"
+          ]
+        },
+        {
+          "description": "A precast panel of reinforced concrete that fills the frame (schema 1.18, PR 4.9).",
+          "type": "string",
+          "const": "panel"
+        }
       ]
     },
     "Mep": {
@@ -5958,10 +6283,53 @@
         "load_bearing"
       ]
     },
-    "WallType": {
-      "description": "A wall type: an infill wall of the frame. `infill_gap` is true when the infill is\nseparated from the frame by a gap (it changes the seismic factors).",
+    "WallLayer": {
+      "description": "A layer on the outside of a wall (schema 1.18, PR 4.9).",
       "type": "object",
       "properties": {
+        "material": {
+          "description": "None of air.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MatId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "of": {
+          "$ref": "#/$defs/LayerOf"
+        },
+        "stands": {
+          "description": "A facing that carries its own weight down to the foundation.",
+          "type": "boolean"
+        },
+        "thickness_mm": {
+          "$ref": "#/$defs/Mm"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "of",
+        "thickness_mm"
+      ]
+    },
+    "WallType": {
+      "description": "A wall type: an infill wall of the frame. `infill_gap` is true when the infill is\nseparated from the frame by a gap (it changes the seismic factors). `thickness_mm` and\n`material` are of its core, the part between the columns; what covers an outside wall is in\n`outside` ([`crate::walls`]).",
+      "type": "object",
+      "properties": {
+        "core_out_mm": {
+          "description": "How far from the axis the outside face of the core is, where layers cover it; without\nthem it stands in the middle of the frame (schema 1.18, PR 4.9).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Mm"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "id": {
           "$ref": "#/$defs/WtpId"
         },
@@ -5983,6 +6351,13 @@
               "type": "null"
             }
           ]
+        },
+        "outside": {
+          "description": "The layers in front of the core, from it outwards (schema 1.18, PR 4.9).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WallLayer"
+          }
         },
         "thickness_mm": {
           "$ref": "#/$defs/Mm"
@@ -6006,6 +6381,72 @@
         "thickness_mm",
         "material",
         "infill_gap"
+      ]
+    },
+    "WallsSaid": {
+      "description": "What the user has said the walls are made of (schema 1.18, PR 4.9). What is left out the\nprogram takes by `design_settings.walls`, by the place of the house and by habit.",
+      "type": "object",
+      "properties": {
+        "facing": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FacingSaid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "gap_mm": {
+          "description": "The air behind the facing.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Mm"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "inner": {
+          "description": "The partitions.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CoreSaid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "insulation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/InsulationSaid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "outer": {
+          "description": "The core of the outside walls.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CoreSaid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source": {
+          "$ref": "#/$defs/Source"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "source"
       ]
     },
     "WaterInlet": {

@@ -60,7 +60,7 @@ fn in_the_way(path: &'static str, id: &impl ToString) -> EditError {
 }
 
 /// The next number of `prefix`, taken.
-fn take(p: &mut Project, prefix: &str) -> u64 {
+pub(crate) fn take(p: &mut Project, prefix: &str) -> u64 {
     let n = p.meta.next_id.entry(prefix.to_string()).or_insert(1);
     let v = (*n).max(1);
     *n = v + 1;
@@ -763,7 +763,7 @@ fn redraw(
 
 /// The roof of `p` over its highest storey as it is now and by the brief as it stands, and
 /// the outside walls it raises; what is told of it.
-fn roof_over(p: &mut Project) -> (Done, String) {
+pub(crate) fn roof_over(p: &mut Project) -> (Done, String) {
     let mut done = Done::default();
     let top = levels_in_order(p)
         .last()

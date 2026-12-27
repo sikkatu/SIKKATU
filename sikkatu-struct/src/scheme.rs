@@ -898,12 +898,13 @@ impl Scheme {
                     .filter_map(on)
                     .max()
                     .unwrap_or(0);
-                // No wider for its depth than two legs of a stirrup hold.
+                // No wider for its depth, or under a thick wall, than two legs of a stirrup hold:
+                // such a wall stands a little over its sides.
                 let widest = down_to(struct_rules().sizes.beam_max_mm[0], r.step_mm);
                 let b_mm = up((h as f64 / r.depth_to_width).ceil() as i64, r.step_mm)
+                    .max(up(wall, r.step_mm))
                     .min(widest)
                     .max(r.b_min_mm)
-                    .max(up(wall, r.step_mm))
                     .max(grown[0]);
                 (b_mm, h)
             })

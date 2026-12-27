@@ -9,6 +9,8 @@
 //!   one, or on three columns and more; a column stands on a cap or a raft with piles.
 //!   Only the element that lacks its own support is named; what stands on it is in
 //!   `data.above`. [`chain`] says the chain of an element in words.
+//!   The landing of a U-shaped stair lies on the wall at its far edge; a panel or a thin wall
+//!   does not bear it (`landing-unheld`, PR 4.9).
 //! * `lateral`: along x and along y at least two lines of the frame have beams between
 //!   columns on every deck.
 //! * `continuity`: a column goes without a gap from the floor of the lowest storey to the
@@ -32,6 +34,8 @@ use std::sync::OnceLock;
 use serde::Deserialize;
 use serde_json::json;
 use sikkatu_geom::{Location, Poly, Pt};
+use sikkatu_model::catalog::STAIR_WALL_LEAST_MM;
+use sikkatu_model::landing::{self, Edge};
 use sikkatu_model::lang::{list_sep, object, ByLang, TextFile};
 use sikkatu_model::{
     content_hash, lib_loads_hash, site_loads_hash, Beam, Code, Column, Footing, FootingKind, Issue,
@@ -71,6 +75,9 @@ struct Texts {
     on_raft: String,
     on_piles: String,
     spacing: String,
+    landing_panel: String,
+    landing_thin: String,
+    landing_open: String,
     stale: String,
     stale_loads: String,
     blocks: BTreeMap<String, String>,
@@ -692,6 +699,34 @@ fn pile_issues(ctx: &CheckCtx) -> Vec<Issue> {
     out
 }
 
+/// The landings of the stairs whose far edge nothing holds: a panel or a thin wall is there, or no
+/// wall (PR 4.9).
+fn landing_issues(p: &Project) -> Vec<Issue> {
+    let t = texts();
+    let of = |s: &sikkatu_model::Stair| {
+        let (words, mm) = match landing::edge(p, s)? {
+            Edge::In(_) => return None,
+            Edge::Panel(mm) => (&t.landing_panel, Some(mm)),
+            Edge::Thin(mm) => (&t.landing_thin, Some(mm)),
+            Edge::Open => (&t.landing_open, None),
+        };
+        let least = STAIR_WALL_LEAST_MM.to_string();
+        let detail = words
+            .replace("{mm}", &mm.unwrap_or(0).to_string())
+            .replace("{least}", &least);
+        let issue = Issue::new(
+            Code::LandingUnheld,
+            vec![s.id.to_string()],
+            &[("detail", detail)],
+        );
+        Some(match mm {
+            Some(mm) => issue.with_data("wall_mm", json!(mm)),
+            None => issue,
+        })
+    };
+    p.arch.stairs.iter().filter_map(of).collect()
+}
+
 /// A block, its hash now and the one written when something was made from it.
 type Made<'a> = (
     &'static str,
@@ -809,11 +844,17 @@ frame_check!(
     |ctx| (stale_loads(ctx), BTreeMap::new()),
     |p| p.loads.cases.is_empty().then_some(NO_LOADS)
 );
-frame_check!(LoadPathCheck, LOAD_PATH, [Code::LoadPathBroken], |ctx| {
-    let (issues, all) = load_path_issues(ctx.model);
-    let stats = BTreeMap::from([("load_paths".to_string(), all as f64)]);
-    (issues, stats)
-});
+frame_check!(
+    LoadPathCheck,
+    LOAD_PATH,
+    [Code::LoadPathBroken, Code::LandingUnheld],
+    |ctx| {
+        let (mut issues, all) = load_path_issues(ctx.model);
+        issues.extend(landing_issues(ctx.model));
+        let stats = BTreeMap::from([("load_paths".to_string(), all as f64)]);
+        (issues, stats)
+    }
+);
 frame_check!(LateralCheck, LATERAL, [Code::LateralSystemMissing], |ctx| {
     (lateral_issues(ctx.model), BTreeMap::new())
 });

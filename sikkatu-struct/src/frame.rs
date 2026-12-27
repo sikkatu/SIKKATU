@@ -5,6 +5,7 @@
 
 use sikkatu_geom::{intersection, without, Poly, Pt};
 use sikkatu_model::extent::Ring;
+use sikkatu_model::facade::flank_rect;
 use sikkatu_model::units::poly;
 use sikkatu_model::{FootingKind, Level, MatId, Node, Project, SecId, SlabKind, Stair, Xy};
 
@@ -49,6 +50,16 @@ pub struct Bar {
     pub h: i64,
     pub kn_mm3: f64,
     pub grade: bool,
+    pub flank: Option<Beside>,
+}
+
+/// The flank of a grade beam a facing stands on, as deep as the beam (PR 4.9).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Beside {
+    /// Where it begins and ends along the line of the beam, by the coordinate of the house.
+    pub ends: [i64; 2],
+    /// How far from the axis of the beam its two sides are, towards the larger coordinate.
+    pub aside: [i64; 2],
 }
 
 pub struct Post {
@@ -148,6 +159,7 @@ impl<'a> Frame<'a> {
                 h,
                 kn_mm3: weight(&b.material),
                 grade: false,
+                flank: None,
             });
         }
         for f in &st.footings {
@@ -157,6 +169,14 @@ impl<'a> Frame<'a> {
                     let (Some(a), Some(b), Some((w, h))) = (node(a), node(b), section(s)) else {
                         continue;
                     };
+                    let along_x = a.1 == b.1;
+                    let flank = flank_rect(p, f).map(|r| Beside {
+                        ends: if along_x { [r.x0, r.x1] } else { [r.y0, r.y1] },
+                        aside: match along_x {
+                            true => [r.y0 - a.1, r.y1 - a.1],
+                            false => [r.x0 - a.0, r.x1 - a.0],
+                        },
+                    });
                     bars.push(Bar {
                         id: f.id.to_string(),
                         seg: Seg::between(a, b),
@@ -165,6 +185,7 @@ impl<'a> Frame<'a> {
                         h,
                         kn_mm3: weight(&f.material),
                         grade: true,
+                        flank,
                     });
                 }
                 (kind, Some(c), Some(t), ..) => plates.push(Plate {

@@ -66,6 +66,52 @@ pub(crate) struct Ask<'a> {
     pub wish: Option<FoundationKind>,
     /// The sizes a person has fixed and those the cycle of design asks for.
     pub want: &'a Wanted,
+    /// The walls with a facing that stands on the foundation, and how far from their axes the
+    /// outside face of it is.
+    pub faced: &'a [Faced],
+    pub out_mm: i64,
+}
+
+/// A wall with a facing that stands on the foundation: its line, and on which side of it the
+/// outside is, towards the larger coordinate, 1, or the smaller, -1.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Faced {
+    pub seg: Seg,
+    pub sign: i64,
+}
+
+/// Whether a wall with a facing stands on a part of the line `s`.
+pub(crate) fn on_one(all: &[Faced], s: &Seg) -> bool {
+    let on = |f: &Seg| f.along_x == s.along_x && f.pos == s.pos && f.lo < s.hi && s.lo < f.hi;
+    all.iter().any(|f| on(&f.seg))
+}
+
+/// How deep the grade beams `all`, each with its depth, are where the walls `faced` have a facing.
+/// Those under it are as deep as the deepest of them: at a corner of the house one holds the end of
+/// the other, and bricks crack where what they stand on is of two kinds. So are the beams that go
+/// out of the house through the wide part of these, and the rest of the lines of all of them: a
+/// line of beams is of one depth.
+pub(crate) fn as_deep(faced: &[Faced], all: &[(Seg, i64)]) -> Vec<i64> {
+    let out = |s: &Seg| {
+        faced.iter().any(|f| {
+            let crosses = f.seg.along_x != s.along_x && f.seg.lo <= s.pos && s.pos <= f.seg.hi;
+            let far = if f.sign > 0 {
+                s.hi - f.seg.pos
+            } else {
+                f.seg.pos - s.lo
+            };
+            let touches = s.lo <= f.seg.pos && f.seg.pos <= s.hi;
+            crosses && touches && far > 0
+        })
+    };
+    let mut lines: Vec<(bool, i64)> = Vec::new();
+    for (s, _) in all.iter().filter(|(s, _)| on_one(faced, s) || out(s)) {
+        lines.push((s.along_x, s.pos));
+    }
+    let of = |s: &Seg| lines.contains(&(s.along_x, s.pos));
+    let deepest = all.iter().filter(|(s, _)| of(s)).map(|(_, h)| *h).max();
+    let depth = |(s, h): &(Seg, i64)| if of(s) { deepest.unwrap_or(*h) } else { *h };
+    all.iter().map(depth).collect()
 }
 
 /// What piles carry where: the report and the package, or a table of a test.
@@ -188,7 +234,7 @@ fn gap(a: &Rect, b: &Rect) -> i64 {
 }
 
 /// `p` grown by `d` on every side.
-fn grown(p: &Poly, d: i64) -> Option<Poly> {
+pub(crate) fn grown(p: &Poly, d: i64) -> Option<Poly> {
     let ras = Raster::new(&[p], &[]);
     let cells: Vec<Poly> = ras
         .mask(p)
@@ -352,7 +398,14 @@ impl Ask<'_> {
 
     fn grade_beams(&self) -> Vec<GradeBeam> {
         let r = &struct_rules().grade_beam;
-        self.spans
+        // No wider for its depth than two legs of a stirrup hold.
+        let widest = down_to(struct_rules().sizes.grade_beam_max_mm[0], r.step_mm);
+        let wide = |h: i64| {
+            let b = up((h as f64 / r.depth_to_width).ceil() as i64, r.step_mm);
+            b.min(widest).max(r.b_min_mm)
+        };
+        let all: Vec<(Seg, [i64; 2], bool)> = self
+            .spans
             .iter()
             .map(|(s, _)| {
                 // One depth along a line, by its longest span.
@@ -368,20 +421,21 @@ impl Ask<'_> {
                     along_x: s.along_x,
                     pos: s.pos,
                 };
-                // No wider for its depth than two legs of a stirrup hold.
-                let widest = down_to(struct_rules().sizes.grade_beam_max_mm[0], r.step_mm);
-                let wide = |h: i64| {
-                    let b = up((h as f64 / r.depth_to_width).ceil() as i64, r.step_mm);
-                    b.min(widest).max(r.b_min_mm)
-                };
-                let ([b_mm, h_mm], fixed) = self.want.sides(part, [r.b_min_mm, h_mm]);
-                GradeBeam {
-                    seg: *s,
-                    b_mm: if fixed { b_mm } else { b_mm.max(wide(h_mm)) },
-                    h_mm,
-                }
+                let (sides, fixed) = self.want.sides(part, [r.b_min_mm, h_mm]);
+                (*s, sides, fixed)
             })
-            .collect()
+            .collect();
+        let depths: Vec<(Seg, i64)> = all.iter().map(|(s, [_, h], _)| (*s, *h)).collect();
+        let depths = as_deep(self.faced, &depths);
+        let of = |((seg, [b_mm, own], fixed), deep): ((Seg, [i64; 2], bool), i64)| {
+            let h_mm = if fixed { own } else { deep };
+            GradeBeam {
+                seg,
+                b_mm: if fixed { b_mm } else { b_mm.max(wide(h_mm)) },
+                h_mm,
+            }
+        };
+        all.into_iter().zip(depths).map(of).collect()
     }
 
     /// Two columns whose plates overlap or whose piles stand closer than `least`.
@@ -490,7 +544,9 @@ impl Ask<'_> {
             .map(|g| {
                 let ends = g.seg.ends().map(|q| self.side_of(q, g.seg.along_x) / 2);
                 let clear = (g.seg.span() - ends[0] - ends[1]).max(0);
-                volume(i128::from(clear) * i128::from(g.b_mm), g.h_mm)
+                let flank = self.flank_mm(&g.seg, g.b_mm);
+                let area = clear * g.b_mm + g.seg.span() * flank;
+                volume(i128::from(area), g.h_mm)
             })
             .sum();
         Ok(Foundation {
@@ -507,6 +563,14 @@ impl Ask<'_> {
             piles,
             concrete_m3: caps + beams + volume(self.floor_area(), r.ground_floor.slab_mm),
         })
+    }
+
+    /// How much wider a grade beam `b_mm` wide is under a facing; 0 without one.
+    fn flank_mm(&self, s: &Seg, b_mm: i64) -> i64 {
+        match on_one(self.faced, s) {
+            true => (self.out_mm - b_mm / 2).max(0),
+            false => 0,
+        }
     }
 
     fn floor_area(&self) -> i128 {
@@ -569,7 +633,13 @@ impl Ask<'_> {
         // The edge goes round every pile.
         let over = ((side as f64 * r.cap.overhang_sides).ceil() as i64).max(r.cap.overhang_min_mm);
         let widest = self.posts.iter().flat_map(|p| p.sides).max().unwrap_or(0);
-        let mut out = r.raft.overhang_mm + widest / 2;
+        let beyond = sikkatu_model::catalog::wall_data().raft_beyond_mm;
+        let reach = if self.faced.is_empty() {
+            0
+        } else {
+            self.out_mm + beyond
+        };
+        let mut out = (r.raft.overhang_mm + widest / 2).max(up(reach, r.cap.step_mm));
         for p in &piles {
             let beyond = self
                 .floor
@@ -581,6 +651,7 @@ impl Ask<'_> {
                 out = out.max(up(beyond + side / 2 + over, r.cap.step_mm));
             }
         }
+        let out = out + self.want.grown.raft_out_mm;
         let plates: Vec<Poly> = self.floor.iter().filter_map(|f| grown(f, out)).collect();
         let area: i128 = plates.iter().map(Poly::area).sum();
         Ok(Foundation {
@@ -984,6 +1055,8 @@ mod tests {
             bearing: &Table(table.collect()),
             wish: c.foundation,
             want: &Wanted::default(),
+            faced: &[],
+            out_mm: 0,
         })
     }
 

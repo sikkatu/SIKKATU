@@ -101,6 +101,10 @@ pub struct Program {
     pub rooms: Vec<Room>,
     pub links: Vec<Link>,
     pub levels: usize,
+    /// How far an outside wall and a partition come into the rooms from their axes, mm (PR 4.9).
+    pub half: [i64; 2],
+    /// How far an outside wall goes out from its axis with all that covers it, mm.
+    pub out: i64,
     /// How the storeys were chosen: `rules`, `agent`.
     pub zoned_by: &'static str,
     /// The terrace that waits for the yard of an L (PR 5.7): on no storey while the rooms
@@ -684,10 +688,13 @@ pub fn program(p: &Project, agent: Option<&Zoning>) -> Result<Program, ZoningErr
     }
     links.sort_by_key(|l| (l.a, l.b, l.rel as u8));
     links.dedup();
+    let made = sikkatu_model::walls::made(p);
     Ok(Program {
         rooms,
         links,
         levels: n,
+        half: made.inside_mm(),
+        out: made.out_mm(),
         zoned_by,
         yard_terrace: None,
     })

@@ -16,13 +16,14 @@ use std::collections::BTreeSet;
 
 use sikkatu_geom::ortho::Rect;
 use sikkatu_model::catalog::{opening_rules, stair_extent};
+use sikkatu_model::facade::body;
 use sikkatu_model::program::plan_rules;
 use sikkatu_model::{
     LvlId, OpeningKind, Project, RoomKind, Space, Stair, StairHand, StairKind, StairStart, Wall, Xy,
 };
 
 use crate::layout::{holds_point, open_stretches, outside_stretches, room_at, wall_line};
-use crate::plan::{ensuite_pairs, levels_in_order, may_enter, wall_thickness};
+use crate::plan::{ensuite_pairs, levels_in_order, may_enter, wall_reach};
 
 /// A box of places, its sides included.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -367,17 +368,6 @@ fn pieces_of(s: &Space) -> Option<Vec<Rect>> {
         .flatten()
 }
 
-/// The body of a wall in plan; none for a slanted one.
-fn wall_body(p: &Project, w: &Wall) -> Option<Rect> {
-    let g = wall_line(w)?;
-    let h = wall_thickness(p, w) / 2;
-    Some(if g.along_x {
-        Rect::new(g.lo, g.pos - h, g.hi, g.pos + h)
-    } else {
-        Rect::new(g.pos - h, g.lo, g.pos + h, g.hi)
-    })
-}
-
 /// The floor of storey `level` a person walks on: its rooms one walks through less the
 /// walls and less `stairs`.
 pub fn level_floor(p: &Project, level: &LvlId, stairs: &[Rect]) -> Floor {
@@ -394,7 +384,7 @@ pub fn level_floor(p: &Project, level: &LvlId, stairs: &[Rect]) -> Floor {
         .walls
         .iter()
         .filter(|w| &w.level == level)
-        .filter_map(|w| wall_body(p, w))
+        .filter_map(|w| body(p, w))
         .chain(stairs.iter().copied())
         .collect();
     Floor::new(&floor, &bodies, opening_rules().passage_min_mm / 2 * 2)
@@ -475,8 +465,8 @@ pub fn walked(p: &Project) -> Vec<Walked> {
             };
             let Some(g) = wall_line(w) else { continue };
             let span = g.span_of(o);
-            let half = wall_thickness(p, w) / 2;
             let face = |high: bool| -> Option<Vec<usize>> {
+                let half = wall_reach(p, w, high);
                 room_at(&spaces, &rooms, g.along_x, g.pos, span.0, span.1, high)
                     .map(|i| into(i, before(g.along_x, g.pos, span, half, high, side)))
             };

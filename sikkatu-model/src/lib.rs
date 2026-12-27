@@ -17,12 +17,14 @@ pub mod catalog;
 pub mod design;
 pub mod diff;
 pub mod extent;
+pub mod facade;
 pub mod fact;
 pub mod frame;
 pub mod ids;
 pub mod input;
 pub mod issue;
 pub mod joints;
+pub mod landing;
 pub mod lang;
 pub mod loads_file;
 pub mod mep;
@@ -39,6 +41,7 @@ pub mod solid;
 pub mod things;
 pub mod units;
 pub mod validate;
+pub mod walls;
 
 pub use canonical::{
     content_hash, from_json_str, from_value, lib_loads_hash, plan_inputs_hash, rooms_inputs_hash,

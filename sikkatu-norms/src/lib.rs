@@ -326,8 +326,11 @@ pub trait NormPackage: Sync {
         let materials = p.lib.materials.iter().filter(|m| match m.kind {
             MaterialKind::Concrete => self.concrete(&m.norm_class).is_none(),
             MaterialKind::Rebar => self.rebar(&m.norm_class).is_none(),
-            // Infill gives weight alone, by its own density.
-            MaterialKind::Masonry => false,
+            // What the walls are of gives weight alone, by its own density.
+            MaterialKind::Masonry
+            | MaterialKind::Panel
+            | MaterialKind::Insulation
+            | MaterialKind::Facing => false,
         });
         let rooms = p
             .arch

@@ -251,16 +251,18 @@ impl Way<'_, '_> {
 }
 
 /// The weight of the walls of storey `l` that stand on the bars, on the bars; the rest on
-/// the cells beside them.
+/// the cells beside them. With them the facings that come down there.
 fn walls(m: &Map, l: usize, bars: &mut [Bar], cells: &mut [Load]) {
-    for w in &m.walls[l] {
-        for step in m.steps(&w.seg) {
+    let walls = m.walls.get(l).into_iter().flatten();
+    let walls = walls.map(|w| (w.seg, w.kn_per_mm));
+    for (seg, kn_per_mm) in walls.chain(m.facings[l].iter().copied()) {
+        for step in m.steps(&seg) {
             let part = Seg {
                 lo: step.lo,
                 hi: step.hi,
-                ..w.seg
+                ..seg
             };
-            let kn = w.kn_per_mm * part.span() as f64;
+            let kn = kn_per_mm * part.span() as f64;
             let mid = (step.lo + step.hi) as f64 / 2.0;
             let under = bars
                 .iter_mut()
@@ -411,7 +413,7 @@ pub(crate) fn down(m: &Map, s: &Scheme, norms: &dyn NormPackage, raft_mm: i64) -
             .collect();
         let on: Mask = (0..deck.floor.len()).map(|c| deck.bears(c)).collect();
         let mut cells = vec![Load::default(); on.len()];
-        if deck.k < n {
+        if deck.k <= n {
             walls(m, deck.k, &mut bars, &mut cells);
         }
         let slab = |roof: bool| {

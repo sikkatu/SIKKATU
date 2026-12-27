@@ -14,9 +14,13 @@ use sikkatu_model::mep::{Hole, Line, MepOpening, NetKind, PipeMaterial, Segment,
 /// How an opening is cut in a wall, a slab or a footing.
 #[derive(Clone, Copy)]
 pub(super) enum Cut {
-    /// Across the thickness, from one side to the other; the origin of the host is `zero` above
-    /// what the height of the opening is measured from.
-    Side { thickness: f64, zero: f64 },
+    /// Across the thickness, `from` one side to the other as the axis of the host has them; its
+    /// origin is `zero` above what the height of the opening is measured from.
+    Side {
+        from: f64,
+        thickness: f64,
+        zero: f64,
+    },
     /// From above down; the origin of the host is its underside.
     Down { thickness: f64 },
 }
@@ -702,12 +706,16 @@ impl Writer<'_> {
         let margin = mm(map::OPENING_MARGIN_MM);
         let need = |v: Option<sikkatu_model::Mm>| v.map(|v| mm(v.0));
         let (place, depth, middle) = match host.cut {
-            Cut::Side { thickness, zero } => {
+            Cut::Side {
+                from,
+                thickness,
+                zero,
+            } => {
                 let (Some(along), Some(up)) = (need(o.offset_mm), need(o.axis_z_mm)) else {
                     self.fail(format!("{id}: no offset_mm or axis_z_mm"));
                     return;
                 };
-                let at = [along, 0.0 - thickness / 2.0 - margin, up - zero];
+                let at = [along, from - margin, up - zero];
                 let place = self.place(Some(host.place), at, Some(Y), Some(X));
                 (place, thickness + 2.0 * margin, thickness)
             }

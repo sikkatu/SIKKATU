@@ -502,6 +502,8 @@
     "concrete": "钢筋混凝土 {grade}，{density} 千克/立方米",
     "wall": "{grade}，厚 {mm} 毫米，含抹灰 {density} 千克/立方米",
     "wall_bare": "{grade}，厚 {mm} 毫米，{density} 千克/立方米",
+    "wall_before": "{grade}，墙外侧 {mm} 毫米，{density} 千克/立方米",
+    "wall_facing": "{grade}，{mm} 毫米，{density} 千克/立方米：立在基础上",
     "stair": "混凝土梯段和平台，{layers}",
     "soil": "承台上的夯实回填土",
     "people": "人和家具",
@@ -544,7 +546,8 @@
       "second": "两个不同的程序（Sikkatu 和 {program}）分别计算了这座房子，结果一致。"
     }
   },
-  "masonry": {"aac": "加气混凝土砌块", "hollow_block": "空心砌块", "brick": "实心砖"},
+  "masonry": {"aac": "加气混凝土砌块", "hollow_block": "空心砌块", "brick": "实心砖", "rc_panel": "钢筋混凝土墙板"},
+  "wall_parts": {"outer": "外墙 {t}", "inner": "隔墙 {t}", "unsaid": "砌体", "stone_wool": "岩棉", "glass_wool": "玻璃棉", "eps": "模塑聚苯板（EPS）", "xps": "挤塑聚苯板（XPS）", "pir": "聚异氰脲酸酯板（PIR）", "other": "保温材料", "air": "空气层", "facing_brick": "实心清水砖", "facing_hollow_brick": "空心清水砖", "facing_stone": "天然石材", "facing_render": "抹灰", "facing_panels": "龙骨挂板", "facing_solar_panels": "太阳能板", "facing_siding": "挂板（壁板）", "facing_wood": "木板", "frame_aluminium": "铝合金龙骨", "frame_steel": "镀锌钢龙骨", "frame_stainless": "不锈钢龙骨", "frame_wood": "木龙骨"},
   "struct_check": {
     "column": "柱 {id}",
     "beam": "梁 {id}",
@@ -555,6 +558,9 @@
     "on_raft": "，支承在筏板 {id} 上",
     "on_piles": "，支承在桩 {ids} 上",
     "spacing": "轴线间距 {gap} mm，至少应为 {min} mm",
+    "landing_panel": "{mm} 毫米厚的预制板无法嵌入平台",
+    "landing_thin": "{mm} 毫米厚的墙太薄，至少需要 {least} 毫米",
+    "landing_open": "平台全长没有墙",
     "stale": "框架是在以下内容改动之前生成的：{blocks}；请调用 struct.derive",
     "stale_loads": "荷载是在以下内容改动之前生成的：{blocks}；请调用 loads.build",
     "blocks": {
@@ -562,7 +568,7 @@
       "grid": "轴网",
       "levels": "楼层",
       "geology": "钻孔",
-      "site": "积雪、地面标高、重物或已固定的尺寸",
+      "site": "积雪、地面标高、重物、墙体构造或已固定的尺寸",
       "struct": "框架",
       "lib": "材料和墙体类型",
       "norms": "规范包"

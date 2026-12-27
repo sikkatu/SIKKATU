@@ -5,7 +5,8 @@
 
 use std::collections::HashMap;
 
-use sikkatu_model::catalog::{flights, STAIR_BEARING_MM, STAIR_WAIST_MM};
+use sikkatu_model::catalog::{flights, STAIR_WAIST_MM};
+use sikkatu_model::facade::flank_rect;
 use sikkatu_model::{
     FootingKind, GrdId, Node, Project, SecId, Stair, StairHand, StairKind, StairStart, Xy,
 };
@@ -138,7 +139,7 @@ fn points(c: &[Xy]) -> Vec<P2> {
 }
 
 /// The parts of a stair: its flights go on under what they lead to until their underside meets
-/// the underside of that, its landings go into the wall.
+/// the underside of that, its landings go into the wall that bears them.
 fn stair(p: &Project, s: &Stair) -> Vec<Block> {
     let height = |id| {
         let l = p.levels.iter().find(|l| &l.id == id);
@@ -222,7 +223,8 @@ fn stair(p: &Project, s: &Stair) -> Vec<Block> {
                 flight(0.0, first, low, n, false);
                 let run = f64::from(n - 1) * tread;
                 let z = low + f64::from(n) * rise;
-                let far = long + STAIR_BEARING_MM as f64;
+                let far = sikkatu_model::landing::edge(p, s).map_or(0, |e| e.bearing_mm());
+                let far = long + far as f64;
                 flat.push(([run, 0.0], [far, side], [z - waist, z]));
                 flight(run, second, z, m, true);
                 let end = run - f64::from(m - 1) * tread;
@@ -288,6 +290,16 @@ impl Concrete {
             let top = f.top_z_mm.0 as f64;
             if let (Some(a), Some(b), Some(section)) = (&f.a, &f.b, &f.section) {
                 beam(a, b, section, top);
+            }
+        }
+        // The flanks the facings stand on, as deep as their beams (PR 4.9).
+        for f in &s.footings {
+            let of = |id: &SecId| p.lib.sections.iter().find(|s| &s.id == id);
+            if let Some((s, r)) = f.section.as_ref().and_then(of).zip(flank_rect(p, f)) {
+                let top = f.top_z_mm.0 as f64;
+                let [x0, y0, x1, y1] = [r.x0, r.y0, r.x1, r.y1].map(|v| v as f64);
+                let contour = vec![[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+                plan(contour, Vec::new(), [top - s.h_mm.0 as f64, top]);
             }
         }
         for f in s

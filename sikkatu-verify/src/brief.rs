@@ -55,7 +55,7 @@ use sikkatu_model::{
 use crate::check::{Check, CheckCtx, CheckReport, Scope};
 use crate::layout::{holds_point, room_sides, wall_line, RoomSide};
 use crate::plan::{
-    fill, glazed, levels_in_order, passages, program_applies, roof_name, roof_top, wall_thickness,
+    fill, glazed, levels_in_order, passages, program_applies, roof_name, roof_top, wall_half,
 };
 
 /// The id of the check.
@@ -202,8 +202,10 @@ fn roof_wish(p: &Project, f: &sikkatu_model::RoofWish) -> (bool, String) {
         let same = e.slope_deg.is_some_and(|d| d == r.slope_deg);
         same || e.slope_deg.map_or(r.edge.is_some(), |d| d == of) && e.width_mm.is_none_or(wide)
     });
-    let face = plan_rules().wall_external_mm / 2;
-    let usual = sikkatu_model::catalog::roof_rules().of(r.kind).overhang_mm;
+    let face = sikkatu_model::facade::outside_mm(p);
+    // That of the data is from the axis of a bare wall.
+    let past = face - plan_rules().wall_external_mm / 2;
+    let usual = sikkatu_model::catalog::roof_rules().of(r.kind).overhang_mm + past;
     let eaves = f.overhang_mm.is_none_or(|o| r.overhang_mm.0 - face == o.0)
         && match f.eaves {
             Some(EavesWish::Short) => r.overhang_mm.0 < usual,
@@ -534,11 +536,11 @@ pub fn house_area_m2(p: &Project) -> f64 {
         {
             if let Some(line) = wall_line(w) {
                 run += line.len();
-                thick += line.len() * wall_thickness(p, w);
+                thick += line.len() * wall_half(p, w);
             }
         }
         let h = if run > 0 {
-            thick as f64 / run as f64 / 2.0
+            thick as f64 / run as f64
         } else {
             rules.wall_external_mm as f64 / 2.0
         };

@@ -179,7 +179,7 @@ fn the_words_of_the_loads_in_each_language() {
         of.iter().any(|v| v.text.ends_with("with its plaster"))
     };
     assert!(!plaster(&p));
-    build_walls(&mut p, Masonry::Aac);
+    build_walls(&mut p, Masonry::Aac, 1);
     assert!(plaster(&p));
 }
 
@@ -357,7 +357,7 @@ fn the_house_with_other_walls() {
     let (was, _) = loads(&p);
     let mut last = 0.0;
     for kind in [Masonry::Aac, Masonry::HollowBlock, Masonry::Brick] {
-        build_walls(&mut p, kind);
+        build_walls(&mut p, kind, 1);
         let (l, _) = loads(&p);
         let t = l.house_t.unwrap();
         assert_eq!(was.house_t_if[&kind], t, "{kind:?}");
@@ -367,7 +367,7 @@ fn the_house_with_other_walls() {
         assert!(!walls_unsaid(&p));
     }
     // The generator's own blocks until the user says.
-    build_walls(&mut p, Masonry::HollowBlock);
+    build_walls(&mut p, Masonry::HollowBlock, 1);
     p.design_settings.walls = None;
     assert!(walls_unsaid(&p));
 }

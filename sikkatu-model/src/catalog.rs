@@ -14,6 +14,7 @@ use serde::Deserialize;
 use crate::lang::{object, ByLang, TextFile};
 use crate::model::{Masonry, OpeningKind, OpeningMaterial, Operation, RoofKind, StairKind};
 use crate::program::stair_rules;
+use crate::walls::{Facing, FrameOf, Insulation};
 
 /// One type of wall of `data/walls.json`.
 #[derive(Clone, Debug, Deserialize)]
@@ -35,15 +36,187 @@ pub struct WallData {
 pub struct WallMaterial {
     /// Of the whole wall with its plaster: for its weight.
     pub density_kg_m3: f64,
+    /// The heat it conducts as it stands in a wall, W/(m K).
+    pub lambda_w_mk: f64,
+    /// No wall is thinner or thicker: such a number is a slip or another unit.
+    pub least_mm: i64,
+    pub most_mm: i64,
+    /// How thick it is where nobody has said it; none: as the type of the wall has it.
+    #[serde(default)]
+    pub usual_mm: Option<i64>,
+    /// How thick it is usually made, for the user to choose from.
+    #[serde(default)]
+    pub made_mm: Vec<i64>,
+}
+
+/// What a kind of insulation weighs and conducts, where nobody has named a product (PR 4.9).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct InsulationData {
+    pub density_kg_m3: f64,
+    pub lambda_w_mk: f64,
+    /// How thick its slabs usually are; every product has sizes of its own.
+    pub made_mm: Vec<i64>,
+    /// Whether it burns: then it has no place in the draught behind a facing on a frame.
+    #[serde(default)]
+    pub burns: bool,
+}
+
+/// How thick the insulation of a wall is.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct InsulationMm {
+    pub least: i64,
+    pub most: i64,
+    pub usual: InsulationUsual,
+    /// What is left of it in front of the columns, where nobody has said how thick it is.
+    pub over_columns: i64,
+}
+
+/// Half the size of the smallest column and half the width of the narrowest beam.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FrameHalf {
+    pub column: i64,
+    pub beam: i64,
+}
+
+/// Where nobody has said it: where it never snows and where it does.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct InsulationUsual {
+    pub warm: i64,
+    pub snow: i64,
+}
+
+/// The air behind a facing: how much of it there usually is, and how much there has to be for it
+/// to move. It goes by the facing and not by how thick the wall and its insulation are.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GapData {
+    pub mm: i64,
+    pub least_mm: i64,
+}
+
+/// No gap is narrower or wider: such a number is a slip or another unit.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GapLimits {
+    pub least: i64,
+    pub most: i64,
+}
+
+/// What holds a facing that hangs in front of a wall: rails, and brackets that reach through the
+/// insulation to the wall.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FrameData {
+    /// All of it by the square metre of the facade.
+    pub kg_m2: f64,
+    /// The lengths its brackets are usually sold in; none where it is of battens.
+    pub brackets_mm: Vec<i64>,
+    /// Brackets by the square metre.
+    pub per_m2: f64,
+    /// What a bracket is of times its section: how it conducts along itself, W m/K.
+    pub bar_w_m_k: f64,
+    /// Over the conductivity of the wall it stands on: how hard the heat comes together at it.
+    pub spread: f64,
+    /// All other resistance to the heat on its way out by a bracket, K/W.
+    pub rest_k_w: f64,
+}
+
+/// What the rails and the brackets of such a frame need.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BracketData {
+    /// The thinnest concrete common anchors are put into, and the thinnest there are plugs for.
+    pub concrete_mm: i64,
+    pub plugs_mm: i64,
+    /// How far they reach without a check of their own.
+    pub reach_mm: i64,
+    /// How deep the usual rails are, the thinnest first.
+    pub rails_mm: Vec<i64>,
+    /// A rail stays this far off the insulation.
+    pub free_mm: i64,
+    /// A rail slides in its bracket: by so much of its depth it stays in, and so far it comes
+    /// out of it at least.
+    pub in_mm: i64,
+    pub out_mm: i64,
+}
+
+/// A facing (PR 4.9).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FacingData {
+    /// `self`: it carries its own weight down to the foundation; `core`: it hangs on the wall.
+    pub stands: String,
+    pub mm: i64,
+    pub least_mm: i64,
+    pub most_mm: i64,
+    pub density_kg_m3: f64,
+    /// By the square metre where that is how it is sold, without what holds it.
+    #[serde(default)]
+    pub kg_m2: Option<f64>,
+    pub lambda_w_mk: f64,
+    /// None where it lies on what is behind it.
+    #[serde(default)]
+    pub gap: Option<GapData>,
+    /// What it hangs on where nobody has said it; none where it needs nothing.
+    #[serde(default)]
+    pub frame: Option<FrameOf>,
+}
+
+/// An insulation of a known maker, by the maker's sheet.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Product {
+    pub key: String,
+    pub brand: String,
+    pub name: String,
+    pub of: Insulation,
+    /// None where the sheet does not say it.
+    pub density_kg_m3: Option<f64>,
+    pub lambda_w_mk: f64,
+    /// The thicknesses it is sold in.
+    pub mm: Vec<i64>,
+    /// Countries, by two letters.
+    pub sold_in: Vec<String>,
+    pub source: ProductSheet,
+}
+
+/// The sheet the numbers of a product are from.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ProductSheet {
+    pub doc: String,
+    pub url: String,
+    pub edition: String,
 }
 
 /// `data/walls.json`.
 #[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct WallsFile {
     #[allow(dead_code)]
     note: String,
     pub types: Vec<WallData>,
     pub materials: BTreeMap<Masonry, WallMaterial>,
+    pub insulation: BTreeMap<Insulation, InsulationData>,
+    pub insulation_mm: InsulationMm,
+    pub gap_mm: GapLimits,
+    pub frame_half_mm: FrameHalf,
+    /// The widest opening a steel angle holds the facing over.
+    pub facing_span_mm: i64,
+    /// How high a facing stands without a joint and a support on every floor.
+    pub facing_height_mm: i64,
+    /// What carries a facing sags no more than by this part of its span: bricks crack.
+    pub facing_sag_part: i64,
+    /// How far beyond a facing the raft goes that it stands on.
+    pub raft_beyond_mm: i64,
+    pub frames: BTreeMap<FrameOf, FrameData>,
+    pub brackets: BracketData,
+    pub facings: BTreeMap<Facing, FacingData>,
+    pub products: Vec<Product>,
 }
 
 /// The types of walls, read once.
@@ -69,6 +242,15 @@ pub fn wall_density(kind: Masonry) -> f64 {
 pub fn masonry_name(kind: Masonry) -> &'static str {
     static N: ByLang<BTreeMap<Masonry, String>> = ByLang::new();
     &object(TextFile::Texts, "masonry", &N)[&kind]
+}
+
+/// The word for a part of a wall in the current language (`wall_parts` of the texts): a kind of
+/// insulation, `air`, `facing_brick`, the names of the two types of wall.
+pub fn part_name(key: &str) -> &'static str {
+    static N: ByLang<BTreeMap<String, String>> = ByLang::new();
+    object(TextFile::Texts, "wall_parts", &N)
+        .get(key)
+        .unwrap_or_else(|| panic!("wall_parts has no {key}"))
 }
 
 /// One door or window of `data/openings.json`.
@@ -389,6 +571,9 @@ pub const STAIR_WAIST_MM: i64 = 200;
 /// How far the landing of a U-shaped stair goes into the wall that bears it.
 pub const STAIR_BEARING_MM: i64 = 100;
 
+/// The thinnest wall that bears it: 50 mm of the wall are left behind the landing.
+pub const STAIR_WALL_LEAST_MM: i64 = STAIR_BEARING_MM + 50;
+
 /// The length a stair takes along its run, and across it: a straight stair is its
 /// treads (one less than the risers of each flight) and a landing as long as the stair
 /// is wide between two flights; a U-shaped one is the treads of its longer flight and
@@ -432,7 +617,7 @@ mod tests {
         let w = wall_data();
         assert_eq!(w.types[0].material, w.types[1].material);
         assert_eq!(wall_density(default_masonry()), 1200.0);
-        for kind in [Masonry::Aac, Masonry::HollowBlock, Masonry::Brick] {
+        for kind in Masonry::ALL {
             assert!(wall_density(kind) > 0.0);
             for l in crate::Lang::ALL {
                 crate::lang::with(l, || assert!(!masonry_name(kind).is_empty()));

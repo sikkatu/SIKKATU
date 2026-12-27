@@ -271,7 +271,8 @@ pub(crate) fn kinds_only(v: &mut Value) {
 /// The hash of what the frame and its loads take from the user besides the plan (PR 4.3):
 /// the values of the snow and of the ground level of the site, not the words they were said
 /// with, and the heavy things in the house (PR 4.8), if there are any, with the solar
-/// panels of the brief, and the sizes and the concrete a person has fixed (PR 5.3).
+/// panels of the brief, the sizes and the concrete a person has fixed (PR 5.3), and the layers
+/// of the walls (PR 4.9).
 pub fn site_loads_hash(p: &crate::Project) -> Result<Sha256Hex, serde_json::Error> {
     let mut v = serde_json::json!({
         "snow": p.site.snow.as_ref().map(|s| &s.value),
@@ -304,6 +305,10 @@ pub fn site_loads_hash(p: &crate::Project) -> Result<Sha256Hex, serde_json::Erro
     }
     if let Some(c) = &settings.concrete {
         v["concrete"] = bare(serde_json::to_value(c)?);
+    }
+    // The layers of the walls: a facing of bricks needs a flank of the grade beam under it (PR 4.9).
+    if let Some(w) = &settings.wall_layers {
+        v["walls"] = bare(serde_json::to_value(w)?);
     }
     Ok(sha256_hex(to_canonical(&v)?.as_bytes()))
 }

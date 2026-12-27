@@ -49,6 +49,7 @@ arch.set_opening	destructive	none	yes	7
 arch.remove_opening	destructive	none	yes	7
 arch.lock	additive	none	yes	7
 arch.unlock	destructive	none	no	7
+walls.set	destructive	none	yes	4
 struct.derive	additive/destructive	none	yes	4
 loads.extra	additive/destructive	none	yes	4
 loads.build	additive	none	yes	4

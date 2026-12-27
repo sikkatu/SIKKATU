@@ -13,9 +13,13 @@ use ifc::Value;
 use sikkatu_ifc::{
     build, expected, expected_with, export, guid, planned, read_census, IfcOptions, Rebar,
 };
+use sikkatu_model::facade::skins;
 use sikkatu_model::rafters::{bodies, PartKind, RoofFrame};
 use sikkatu_model::solid::Solid;
-use sikkatu_model::{from_json_str, Project};
+use sikkatu_model::walls::{
+    lay, made, CoreSaid, Facing, FacingSaid, Insulation, InsulationSaid, LayerOf, WallsSaid,
+};
+use sikkatu_model::{from_json_str, Masonry, Mm, Origin, Project, Source};
 
 fn sample(name: &str) -> Project {
     let p = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -841,4 +845,118 @@ fn heavy_things_stand_where_they_load_the_house() {
     let text = String::from_utf8(bytes).unwrap();
     // The middle of the bathroom upstairs, on its floor.
     assert!(text.contains("(11100.,9400.,0.)"), "no such place");
+}
+
+/// The area of a profile whose outline and holes are polylines, mm².
+fn area(m: &ifc::Model, profile: ifc::EntityId) -> f64 {
+    let one = |id: ifc::EntityId| -> f64 {
+        let p = polyline(m, id);
+        let turn = |w: &[Vec<f64>]| w[0][0] * w[1][1] - w[1][0] * w[0][1];
+        (p.windows(2).map(turn).sum::<f64>() / 2.0).abs()
+    };
+    let e = m.get(profile).unwrap();
+    let holes = refs_of(e.attribute(3)).into_iter().map(one).sum::<f64>();
+    one(refs_of(e.attribute(2))[0]) - holes
+}
+
+/// Walls of panels with stone wool and facing bricks (PR 4.9): every layer of every outside wall is
+/// a body of its own that covers its wall, of its material and as thick as it is; the bricks have
+/// the volume by which they are weighed, and the wool less, for columns and beams come into it; the
+/// wall says how much heat it lets through; and the file breaks no rule.
+#[test]
+fn the_layers_of_a_wall_are_bodies_of_their_own() {
+    let mut p = sample("house-b");
+    p.design_settings.wall_layers = Some(WallsSaid {
+        outer: Some(CoreSaid {
+            of: Masonry::RcPanel,
+            thickness_mm: Some(Mm(100)),
+        }),
+        inner: None,
+        insulation: Some(InsulationSaid {
+            of: Insulation::StoneWool,
+            thickness_mm: Some(Mm(100)),
+            taken_mm: None,
+            product: None,
+            density_kg_m3: None,
+            lambda_w_mk: None,
+        }),
+        gap_mm: None,
+        facing: Some(FacingSaid {
+            of: Facing::Brick,
+            thickness_mm: None,
+            kg_m2: None,
+            frame: None,
+        }),
+        source: Source::Assumption {
+            reason: "test".into(),
+        },
+    });
+    let walls = made(&p);
+    lay(&mut p, &walls, &Origin::new(1, "walls.set"));
+    let bytes = export(&p, &IfcOptions::default()).unwrap();
+    assert_eq!(read_census(&bytes).unwrap(), expected(&p));
+    let m = ifc::from_step_bytes(&bytes).unwrap();
+    let errors = faults(&m);
+    assert!(errors.is_empty(), "{}", errors.join("\n"));
+    let of = |name: &str| -> Vec<&ifc::Entity> {
+        m.iter()
+            .map(|e| e.1)
+            .filter(|e| &*e.type_name == name)
+            .collect()
+    };
+    let outer = p.arch.walls.iter().filter(|w| w.external).count();
+    let all = of("IFCCOVERING");
+    assert_eq!(all.len(), 2 * outer);
+    let covered: Vec<_> = of("IFCRELCOVERSBLDGELEMENTS");
+    assert_eq!(covered.len(), outer);
+    assert!(covered.iter().all(|r| refs_of(r.attribute(5)).len() == 2));
+    // The volumes, in m³: of an extrusion its profile and how far it goes.
+    let volume = |kind: &str| -> f64 {
+        let own = all
+            .iter()
+            .filter(|e| matches!(e.attribute(8), Some(Value::Enum(k)) if &**k == kind));
+        own.flat_map(|e| solids(&m, e))
+            .map(|s| area(&m, refs_of(s.attribute(0))[0]) * numbers(&m, s.attribute(3))[0] * 1e-9)
+            .sum()
+    };
+    let hand = |of: LayerOf| -> f64 {
+        let own = skins(&p);
+        let own = own.iter().filter(|s| s.layer.of == of);
+        own.map(|s| s.area() * s.layer.thickness_mm.0 as f64 * 1e-9)
+            .sum()
+    };
+    let (bricks, wool) = (volume("CLADDING"), volume("INSULATION"));
+    let by_hand = hand(LayerOf::Facing);
+    assert!(
+        by_hand > 10.0 && (bricks - by_hand).abs() < 1e-3 * by_hand,
+        "{bricks} {by_hand}"
+    );
+    let most = hand(LayerOf::Insulation);
+    assert!(
+        (0.75 * most..0.98 * most).contains(&wool),
+        "{wool} of {most}"
+    );
+    // Each kind has one set of its own layer, 100 and 120 mm thick.
+    let mut thick: Vec<f64> = of("IFCMATERIALLAYER")
+        .iter()
+        .flat_map(|l| numbers(&m, l.attribute(1)))
+        .collect();
+    thick.sort_by(f64::total_cmp);
+    let hand = [100.0, 100.0, 100.0, 120.0];
+    assert_eq!(
+        thick, hand,
+        "the partitions, the panels, the wool and the bricks"
+    );
+    let heat = |e: &&&ifc::Entity| e.text(0) == Some("ThermalTransmittance");
+    let single = of("IFCPROPERTYSINGLEVALUE");
+    let heat: Vec<_> = single.iter().filter(heat).collect();
+    assert_eq!(heat.len(), 1);
+    let u = match heat[0].attribute(2) {
+        Some(Value::Typed { value, .. }) => match &**value {
+            Value::Real(x) => *x,
+            other => panic!("{other:?}"),
+        },
+        other => panic!("{other:?}"),
+    };
+    assert!((u - walls.u_w_m2k()).abs() < 0.006, "{u}");
 }

@@ -101,7 +101,8 @@ struct Built {
 fn built(drawn: &House, caps: &[Cap], shop: &Shop) -> Result<Built, Refused> {
     let choose = |share: f64, one_way: &[bool]| -> Result<Built, Refused> {
         let acts = aside(drawn.p, drawn.acts, caps, drawn.norms, share, one_way);
-        let chosen = House::new(drawn.p, drawn.forces, &acts, drawn.norms, shop)?.choose()?;
+        let house = House::new(drawn.p, drawn.forces, &acts, drawn.norms, shop)?;
+        let chosen = crate::flanks::chosen(&house)?;
         let held = held_caps(drawn, caps, &chosen, share)?;
         Ok(Built {
             share,
@@ -176,6 +177,7 @@ pub fn reinforce(
     let mut columns = of_columns(&house, &chosen, ids);
     let mut lines = of_lines(&house, &chosen, ids);
     let slabs = house.slabs(&chosen.tie)?;
+    let flanks = crate::flanks::held(&house, &chosen)?;
     let mut plates = of_plates(&house, &slabs, &chosen, ids);
     let mut flights = of_flights(&slabs, &chosen);
     let mut ground = of_ground(&slabs, &chosen);
@@ -185,6 +187,7 @@ pub fn reinforce(
         slabs: &slabs,
         caps: &caps,
         held: &held,
+        flanks: &flanks,
         marks: lines
             .iter()
             .map(|l| (l.spans[0].id.starts_with("ftg"), l.mark))

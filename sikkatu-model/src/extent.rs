@@ -17,7 +17,9 @@
 //!
 //! What cuts a wall, each between its own underside and top (PR 4.2): a column on its
 //! line; a beam along its line; a beam across it; a slab where its contour holds the line
-//! (on its edge is enough), but for the openings of stairs. A wall of the lowest storey
+//! (on its edge is enough), but for the openings of stairs. A column or a beam beside the line
+//! cuts it as well where it takes half of the thickness of the wall or more (PR 4.9): the walls
+//! of an upper storey may stand a little aside of those below. A wall of the lowest storey
 //! goes down to the grade beam along it or to the raft under it. Decisions are taken on
 //! whole millimetres; only the cut at a column of a wall off the axes of the grid is a
 //! fraction.
@@ -99,6 +101,9 @@ struct Arm {
     /// On the side of the larger coordinate.
     high: bool,
     half: f64,
+    /// How far its two faces are from its axis: the one on the side of the smaller coordinate
+    /// across it and the one on the side of the larger.
+    faces: [f64; 2],
     top: f64,
     passes: bool,
     external: bool,
@@ -127,12 +132,20 @@ fn arms(p: &Project, w: &Wall, at: (i64, i64)) -> Vec<Arm> {
             continue;
         };
         let top = v.top_at((x - from).abs() as f64);
+        let [inside, outside] = ty.faces();
+        // An outside wall has the outside on its right, going from `a` to `b`: below it when
+        // it goes along X, on the side of the larger coordinate when along Y.
+        let faces = match (from < to) == along_x {
+            true => [outside, inside],
+            false => [inside, outside],
+        };
         for (high, reaches) in [(false, lo < x), (true, x < hi)] {
             if reaches {
                 out.push(Arm {
                     along_x,
                     high,
                     half: ty.thickness_mm.0 as f64 / 2.0,
+                    faces,
                     top,
                     passes: lo < x && x < hi,
                     external: v.external,
@@ -169,6 +182,15 @@ fn joint(p: &Project, w: &Wall, at: (i64, i64), from: (i64, i64)) -> f64 {
             v.len(),
         )
     };
+    // Along my line: alone I fill the corner; with a wall behind it the thicker one does.
+    let up = if along_x {
+        from.0 > at.0
+    } else {
+        from.1 > at.1
+    };
+    // The faces of the walls across it: the one on my side and the one beyond.
+    let face = |i: usize| across.iter().map(|m| m.faces[i]).fold(0.0, f64::max);
+    let (near, far) = (face(usize::from(up)), face(usize::from(!up)));
     let (a, b) = (rank(&mine), rank(&across));
     let order =
         a.0.cmp(&b.0)
@@ -178,14 +200,8 @@ fn joint(p: &Project, w: &Wall, at: (i64, i64), from: (i64, i64)) -> f64 {
             .then(a.4.cmp(&b.4))
             .then(along_x.cmp(&!along_x));
     if order.is_lt() {
-        return -half(&across);
+        return -near;
     }
-    // Along my line: alone I fill the corner; with a wall behind it the thicker one does.
-    let up = if along_x {
-        from.0 > at.0
-    } else {
-        from.1 > at.1
-    };
     let own = mine
         .iter()
         .filter(|m| m.high == up)
@@ -197,9 +213,9 @@ fn joint(p: &Project, w: &Wall, at: (i64, i64), from: (i64, i64)) -> f64 {
         .map(|m| m.half)
         .reduce(f64::max)
     {
-        None => half(&across),
-        Some(other) if own > other => half(&across),
-        Some(other) if own < other => -half(&across),
+        None => far,
+        Some(other) if own > other => far,
+        Some(other) if own < other => -near,
         Some(_) => 0.0,
     }
 }
@@ -237,6 +253,11 @@ impl Axis {
     /// `q` lies on the line of the wall.
     fn on(&self, q: (i64, i64)) -> bool {
         cross(self.a, self.b, q) == 0
+    }
+
+    /// How far to the left of the line of the wall `q` lies, going from `a` to `b`.
+    fn aside(&self, q: (i64, i64)) -> f64 {
+        cross(self.a, self.b, q) as f64 / self.len
     }
 
     /// Where the line of the wall lies in a contour or on its edge, but for `holes`.
@@ -293,9 +314,25 @@ pub fn line_inside(
     Axis::between(a, b).within(contour, holes)
 }
 
-/// The parts of the frame that cut the body of a wall between `s0` and `s1`.
-fn solids(p: &Project, x: &Axis, z0: i64, s0: f64, s1: f64) -> Vec<Solid> {
+/// The parts of the frame that cut the body of a wall between `s0` and `s1`; `faces`: how far the
+/// two of the wall are from its axis, that in the rooms, on the left, and that outside.
+fn solids(
+    p: &Project,
+    x: &Axis,
+    z0: i64,
+    [s0, s1]: [f64; 2],
+    faces: Option<[f64; 2]>,
+) -> Vec<Solid> {
     let mut out: Vec<Solid> = Vec::new();
+    // A part so wide with its middle so far aside of the line takes half of the wall.
+    let takes = |aside: f64, wide: f64| {
+        aside == 0.0
+            || faces.is_some_and(|[inside, outside]| {
+                let half = wide / 2.0;
+                let over = (aside + half).min(inside) - (aside - half).max(-outside);
+                over > 0.0 && 2.0 * over >= inside + outside
+            })
+    };
     // What reaches the end of the wall reaches what fills the corner there too.
     let end = |t: f64| {
         if t <= 0.0 {
@@ -319,19 +356,20 @@ fn solids(p: &Project, x: &Axis, z0: i64, s0: f64, s1: f64) -> Vec<Solid> {
             continue;
         };
         let t = x.at(q);
-        if !x.on(q) || t < 0.0 || t > x.len {
-            continue;
-        }
         let (sx, sy) = if c.rotation_deg % 180 == 0 {
             (sb, sh)
         } else {
             (sh, sb)
         };
         let half = (sx * x.dx.abs() + sy * x.dy.abs()) as f64 / (2.0 * x.len);
+        let wide = (sx * x.dy.abs() + sy * x.dx.abs()) as f64 / x.len;
+        if t + half <= 0.0 || t - half >= x.len || !takes(x.aside(q), wide) {
+            continue;
+        }
         // Nothing of the wall stands behind the column at its end.
-        let from = if t == 0.0 { s0.min(-half) } else { t - half };
-        let to = if t == x.len {
-            s1.max(x.len + half)
+        let from = if t <= 0.0 { s0.min(t - half) } else { t - half };
+        let to = if t >= x.len {
+            s1.max(t + half)
         } else {
             t + half
         };
@@ -347,7 +385,8 @@ fn solids(p: &Project, x: &Axis, z0: i64, s0: f64, s1: f64) -> Vec<Solid> {
             continue;
         };
         let top = bm.top(bl).0;
-        if x.on(na) && x.on(nb) {
+        let [aside, other] = [na, nb].map(|q| x.aside(q));
+        if aside == other && takes(aside, width as f64) {
             let (u, v) = (x.at(na), x.at(nb));
             push(end(u.min(v)), end(u.max(v)), top - depth, top);
         } else if (na.0 == nb.0 && x.dy == 0) || (na.1 == nb.1 && x.dx == 0) {
@@ -358,7 +397,7 @@ fn solids(p: &Project, x: &Axis, z0: i64, s0: f64, s1: f64) -> Vec<Solid> {
                 (na.0.min(nb.0), na.0.max(nb.0), x.a.0)
             };
             let (t, half) = (x.at(na), width as f64 / 2.0);
-            if lo <= line && line <= hi && t >= 0.0 && t <= x.len {
+            if lo <= line && line <= hi && t + half > 0.0 && t - half < x.len {
                 push(t - half, t + half, top - depth, top);
             }
         }
@@ -439,7 +478,8 @@ pub fn wall_pieces(p: &Project, w: &Wall) -> Vec<Piece> {
     // The walls that meet at an end share its corner.
     let (s0, s1) = (-joint(p, w, x.a, x.b), len + joint(p, w, x.b, x.a));
     let high = w.most_height().0;
-    let mut cut: Vec<Solid> = solids(p, &x, z0, s0, s1);
+    let ty = p.lib.wall_types.iter().find(|t| t.id == w.wall_type);
+    let mut cut: Vec<Solid> = solids(p, &x, z0, [s0, s1], ty.map(|t| t.faces()));
     cut.retain(|c| c.top > 0 && c.bottom < high && c.to > c.from);
     cut.sort_by_key(|c| (c.bottom, c.top));
     let feet = feet(p, &x, z0);
@@ -593,7 +633,10 @@ pub fn free_floor(p: &Project, s: &Space) -> Vec<(Ring, Vec<Ring>)> {
             continue;
         }
         let (ux, uy) = (dx / len, dy / len);
-        let half = ty.thickness_mm.0 as f64 / 2.0;
+        // The rooms are on the left of an outside wall; a terrace on its right begins where all
+        // that covers it ends.
+        let [inside, core] = ty.faces();
+        let outside = core + ty.outside_mm() as f64;
         let whole = |v: f64| (v + 0.5).floor() as i64;
         let at = |t: f64, q: f64| Pt::new(whole(ax + ux * t - uy * q), whole(ay + uy * t + ux * q));
         // A column at the end of a wall is no wall: the floor stays the room's by the
@@ -602,10 +645,10 @@ pub fn free_floor(p: &Project, s: &Space) -> Vec<(Ring, Vec<Ring>)> {
         let (a, b) = ((w.a.0 .0, w.a.1 .0), (w.b.0 .0, w.b.1 .0));
         let (t0, t1) = (-ends(a, b), len + ends(b, a));
         bodies.push(Poly::new(vec![
-            at(t0, -half),
-            at(t1, -half),
-            at(t1, half),
-            at(t0, half),
+            at(t0, -outside),
+            at(t1, -outside),
+            at(t1, inside),
+            at(t0, inside),
         ]));
     }
     match sikkatu_geom::without(&room, &bodies) {
@@ -712,6 +755,29 @@ mod tests {
                 Piece::flat(4700.0, 5000.0, 0, 2980),
             ]
         );
+    }
+
+    /// A wall a little aside of the line of its frame ends at the columns and under the beam that
+    /// take half of it or more, and one that begins beside a column begins at its face.
+    #[test]
+    fn a_wall_beside_the_line_of_its_frame() {
+        let p = house_a();
+        // wal-1, 200 mm thick, between columns of 300 mm at x = 3000 and 6000, under a beam 200 mm
+        // wide; over it the slab of 120 mm.
+        let moved = |aside: i64, from: i64| {
+            let mut w = wall(&p, "wal-1").clone();
+            (w.a, w.b) = (
+                Xy::new(3000 + from, 4000 + aside),
+                Xy::new(6000, 4000 + aside),
+            );
+            wall_pieces(&p, &w)
+        };
+        assert_eq!(moved(100, 0), [Piece::flat(150.0, 2850.0, 0, 2800)]);
+        assert_eq!(moved(101, 0), [Piece::flat(150.0, 2850.0, 0, 2980)]);
+        assert_eq!(moved(150, 0), [Piece::flat(150.0, 2850.0, 0, 2980)]);
+        // At the face of the wall across it, past the column.
+        assert_eq!(moved(151, 0)[0].from_mm, 100.0);
+        assert_eq!(moved(0, 100), [Piece::flat(50.0, 2750.0, -100, 2800)]);
     }
 
     #[test]
@@ -860,7 +926,7 @@ mod tests {
             let x = Axis::of(w);
             let z0 = level(&p, &w.level).unwrap().elevation_mm.0;
             let (s0, s1) = (-joint(&p, w, x.a, x.b), x.len + joint(&p, w, x.b, x.a));
-            let cut = solids(&p, &x, z0, s0, s1);
+            let cut = solids(&p, &x, z0, [s0, s1], None);
             let pieces = wall_pieces(&p, w);
             let steps = ((s1 - s0) / 97.0) as i64;
             for i in 0..steps {

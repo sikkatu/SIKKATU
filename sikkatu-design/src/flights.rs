@@ -28,6 +28,8 @@ pub struct Bars {
     pub cover: f64,
     /// The mandrels of the two.
     pub mandrels: [f64; 2],
+    /// How far its landing goes into the wall that bears it.
+    pub bearing: f64,
 }
 
 /// A part of a flight along its way.
@@ -208,8 +210,9 @@ fn drawn(
     // From a face to the middles of the bars along it.
     let [thick, thin] = [b.along.d, b.net.d].map(|d| ribs * d as f64);
     let (low, high) = (b.cover + thick / 2.0, b.cover + thin / 2.0);
-    // How far past the edge of the stair the bars of a landing go into the wall that bears it.
-    let past = practice().net.bearing_mm - b.cover - thick / 2.0;
+    // How far past the edge of the stair the bars of a landing go into the wall that bears it;
+    // short of the edge where none does.
+    let past = b.bearing - b.cover - thick / 2.0;
     let last = s.parts.len() - 1;
     let mut out = Drawn::default();
     let (mut at, mut z) = (0.0, s.low);

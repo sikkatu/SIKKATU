@@ -297,7 +297,7 @@ impl LevelCtx<'_> {
     /// are for their width. None when one of them is too narrow so or they do not fill it.
     pub(super) fn band_cost(&self, g: &[usize], depth: i64, len: i64) -> Option<f64> {
         let rs = &self.prog.rooms;
-        let ti = self.rules.wall_internal_mm;
+        let ti = 2 * self.hi();
         let free = len - ti * (g.len() as i64 - 1);
         if depth <= 0 || free <= 0 {
             return None;
@@ -352,7 +352,7 @@ impl LevelCtx<'_> {
             return Vec::new();
         }
         let lat = self.rules.lattice_mm;
-        let ti = self.rules.wall_internal_mm;
+        let ti = 2 * self.hi();
         let hx = self.hx();
         let up = |v: i64| v.div_euclid(lat) * lat + if v.rem_euclid(lat) > 0 { lat } else { 0 };
         let down = |v: i64| v.div_euclid(lat) * lat;
@@ -481,7 +481,7 @@ impl LevelCtx<'_> {
         let rs = &self.prog.rooms;
         let mut out = self.spines(r, on, h);
         let lat = self.rules.lattice_mm;
-        let ti = self.rules.wall_internal_mm;
+        let ti = 2 * self.hi();
         let hx = self.hx();
         let ends: Vec<usize> = on
             .iter()
@@ -807,7 +807,7 @@ impl LevelCtx<'_> {
                 rest.3.max(r.min_w),
             );
         }
-        let ti = self.rules.wall_internal_mm as f64;
+        let ti = 2.0 * self.hi() as f64;
         // What the rooms of a set get of the part `r`, net m², when it holds them.
         let floor = |r: &Rect, s: usize| -> Option<f64> {
             let (least, most, walls, widest) = of[s];

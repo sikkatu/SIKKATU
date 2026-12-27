@@ -10,8 +10,10 @@
 //! on every machine. Parts without an `id` of their own (the void of an opening, the
 //! planes of a roof) and the spatial structure get keys of their own words.
 
+use sikkatu_model::facade::{skins, Skin};
 use sikkatu_model::rafters::{PartKind, RoofFrame};
 use sikkatu_model::things::{places, Placed};
+use sikkatu_model::walls::LayerOf;
 use sikkatu_model::{
     BeamKind, FootingKind, GridAxis, GridDir, Level, OpeningKind, OpeningMaterial, Operation,
     Project, RoofKind, RoomKind, SlabKind, StairKind, ThingKind, Wall,
@@ -23,6 +25,7 @@ pub const IFCBUILDINGSTOREY: &str = "IFCBUILDINGSTOREY";
 pub const IFCGRID: &str = "IFCGRID";
 pub const IFCSPACE: &str = "IFCSPACE";
 pub const IFCWALL: &str = "IFCWALL";
+pub const IFCCOVERING: &str = "IFCCOVERING";
 pub const IFCOPENINGELEMENT: &str = "IFCOPENINGELEMENT";
 pub const IFCDOOR: &str = "IFCDOOR";
 pub const IFCWINDOW: &str = "IFCWINDOW";
@@ -163,6 +166,12 @@ pub fn planned_with(p: &Project, rafters: Option<&RoofFrame>) -> Vec<Planned> {
     for w in by_number(&p.arch.walls, |w| w.id.as_str()) {
         out.push(element(IFCWALL, w.id.as_str()));
     }
+    for s in skins(p) {
+        if let Some(key) = covering_key(&s) {
+            let key: Vec<&str> = key.iter().map(String::as_str).collect();
+            out.push(part(IFCCOVERING, &key));
+        }
+    }
     for o in by_number(&p.arch.openings, |o| o.id.as_str()) {
         out.push(part(IFCOPENINGELEMENT, &[o.id.as_str(), "void"]));
         out.push(element(fill_class(o.kind), o.id.as_str()));
@@ -285,6 +294,22 @@ pub fn wall_type(w: &Wall) -> &'static str {
     }
 }
 
+/// The words the `GlobalId` of a layer in front of a wall is made of (PR 4.9): the wall and the
+/// place of the layer from the core outwards; none of the air between them.
+pub fn covering_key(s: &Skin) -> Option<[String; 3]> {
+    s.layer.material.as_ref()?;
+    let n = (s.at + 1).to_string();
+    Some([s.wall.id.to_string(), "layer".into(), n])
+}
+
+/// `INSULATION` for insulation, `CLADDING` for a facing.
+pub fn covering_type(of: LayerOf) -> &'static str {
+    match of {
+        LayerOf::Insulation | LayerOf::Air => "INSULATION",
+        LayerOf::Facing => "CLADDING",
+    }
+}
+
 /// `ROOF` for the slab of a flat roof, `BASESLAB` for a floor of the lowest level,
 /// `FLOOR` above it.
 pub fn slab_type(kind: SlabKind, level: &Level, lowest: &Level) -> &'static str {
@@ -368,6 +393,8 @@ pub enum Prop {
     Ratio(f64),
     /// Radians.
     Angle(f64),
+    /// The heat a wall lets through, W/(m² K).
+    Transmittance(f64),
     Label(String),
     Text(String),
 }

@@ -39,6 +39,10 @@ branches, pull requests or issues.
   its Russian description in `data/messages_ru.json` (object `ops`) and its row in
   `tests/ops_catalog.tsv` (`registry_matches_catalog`). Every interface reaches the project
   only through `dispatch`.
+  All the descriptions together with those of the arguments stay under 60,000 letters in every
+  language (`operit_model_reads_the_package_whole`): Operit cuts what it gives a model at
+  64,000. So a description says what the operation is for and what to do after it, and what an
+  argument says is not said there again.
 
 ## Checks before handing a patch over
 
@@ -77,7 +81,7 @@ choice of rafters `cargo xtask rafters-golden --update` writes them.
 The other jobs: `cargo deny check licenses sources`; `cargo deny check advisories` for the
 workspace and for every spike (known vulnerabilities; one of the workspace fails the run,
 one of a spike is a warning in `SUMMARY.md`; run once a week without a push as well); each
-spike under `spikes/` with its own `cargo test --release --locked`; `chain`, eighteen houses from
+spike under `spikes/` with its own `cargo test --release --locked`; `chain`, twenty-three houses from
 the words of the client to the forces in their piles, the bars of their columns and beams and the
 rafters of their roofs on x86_64 and arm64 (`cargo run --release --locked -p xtask -- chain`: after
 a change of a plan, a frame, loads, the analysis, the choice of bars or of rafters `--update` writes
@@ -104,7 +108,7 @@ the maintainer will do.
 
 `docs/PROJECT_STATUS.md`, `docs/PROJECT_STATUS.ru.md` and `docs/PROJECT_STATUS.zh-CN.md`
 change together, in the status commits only. A completed row counts 1 and a row in
-progress 0.25. There are 86 rows, by phase 6, 4, 6, 19, 8, 8, 11, 10 and 14. A phase shows a
+progress 0.25. There are 87 rows, by phase 6, 4, 6, 19, 9, 8, 11, 10 and 14. A phase shows a
 whole percent; the overall figure shows one decimal. Each figure is worked out again from
 the whole table, never by adding to the last figure.
 

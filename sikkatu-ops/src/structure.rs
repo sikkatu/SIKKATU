@@ -72,9 +72,9 @@ pub struct StructDeriveArgs {
     /// user has said it: its materials and piles are used.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub country: Option<String>,
-    /// What the walls are built of, when the user has said it: `aac` is blocks of aerated
-    /// concrete, the lightest; `hollow_block` hollow blocks; `brick` solid brick, the
-    /// heaviest. Left out, what was said before stays.
+    /// What the walls are built of, when the user has said it in one word: `aac` is blocks of
+    /// aerated concrete, the lightest; `hollow_block` hollow blocks; `brick` solid brick;
+    /// `rc_panel` precast panels of reinforced concrete. Left out, what was said before stays.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub walls: Option<Masonry>,
     /// The files of the project with local materials and piles, kept as blobs before the
@@ -83,7 +83,7 @@ pub struct StructDeriveArgs {
     pub local: Option<BTreeMap<String, Sha256Hex>>,
 }
 
-fn is_country(c: &str) -> bool {
+pub(crate) fn is_country(c: &str) -> bool {
     c.len() == 2 && c.bytes().all(|b| b.is_ascii_lowercase())
 }
 
@@ -301,8 +301,12 @@ fn struct_derive(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value
     if a.country.is_some() {
         model.design_settings.country = a.country.clone();
     }
+    let mut rewalled = None;
     if let Some(kind) = a.walls {
-        build_walls(model, kind);
+        let before = model.clone();
+        build_walls(model, kind, ctx.seq);
+        let origin = sikkatu_model::Origin::new(ctx.seq, OP);
+        rewalled = Some(crate::walls::rebuild(model, &before, &origin));
     }
     let place = place_of(model);
     // The files of the project before the catalogue of the program.
@@ -333,6 +337,7 @@ fn struct_derive(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value
         "gone": report.gone,
         "country": {"code": place.code, "by": place.by},
         "walls": walls_answer(&next),
+        "belts": crate::walls::belts_answer(&next),
         "snow": snow_answer(&next),
         "things": crate::things::things_answer(&next),
     });
@@ -343,6 +348,15 @@ fn struct_derive(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value
         let code = place.code.clone().unwrap_or_default().to_uppercase();
         let note = reason_text("struct-country-language").replace("{code}", &code);
         answer["country"]["note"] = json!(note);
+    }
+    if let Some(done) = &rewalled {
+        crate::walls::tell(&mut answer["walls"], &next, done);
+    }
+    if let Some(panels) = crate::walls::panels_answer(&next) {
+        answer["panels"] = panels;
+    }
+    if let Some(facing) = crate::walls::facing_answer(&next) {
+        answer["facing"] = facing;
     }
     if had_loads {
         answer["loads_removed"] = json!(true);

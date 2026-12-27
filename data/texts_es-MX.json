@@ -502,6 +502,8 @@
     "concrete": "concreto reforzado {grade}, {density} kg/m³",
     "wall": "{grade}, {mm} mm de espesor, {density} kg/m³ con su aplanado",
     "wall_bare": "{grade}, {mm} mm de espesor, {density} kg/m³",
+    "wall_before": "{grade}, {mm} mm por fuera del muro, {density} kg/m³",
+    "wall_facing": "{grade}, {mm} mm, {density} kg/m³: se apoya en la cimentación",
     "stair": "rampas y descansos de concreto, {layers}",
     "soil": "relleno compactado sobre los dados",
     "people": "personas y muebles",
@@ -544,7 +546,8 @@
       "second": "Dos programas distintos, Sikkatu y {program}, calcularon la casa y sus números coinciden."
     }
   },
-  "masonry": {"aac": "Block de concreto celular", "hollow_block": "Block hueco", "brick": "Tabique rojo macizo"},
+  "masonry": {"aac": "Block de concreto celular", "hollow_block": "Block hueco", "brick": "Tabique rojo macizo", "rc_panel": "Paneles de concreto reforzado"},
+  "wall_parts": {"outer": "Muro exterior {t}", "inner": "Muro divisorio {t}", "unsaid": "Mampostería", "stone_wool": "Lana de roca", "glass_wool": "Lana de vidrio", "eps": "Poliestireno expandido (EPS)", "xps": "Poliestireno extruido (XPS)", "pir": "Placas de PIR", "other": "Aislante", "air": "Cámara de aire", "facing_brick": "Tabique aparente macizo", "facing_hollow_brick": "Tabique aparente hueco", "facing_stone": "Piedra natural", "facing_render": "Aplanado", "facing_panels": "Placas sobre bastidor", "facing_solar_panels": "Paneles solares", "facing_siding": "Siding", "facing_wood": "Tablas de madera", "frame_aluminium": "Bastidor de aluminio", "frame_steel": "Bastidor de acero galvanizado", "frame_stainless": "Bastidor de acero inoxidable", "frame_wood": "Bastidor de madera"},
   "struct_check": {
     "column": "columna {id}",
     "beam": "trabe {id}",
@@ -555,6 +558,9 @@
     "on_raft": " sobre la losa de cimentación {id}",
     "on_piles": " sobre los pilotes {ids}",
     "spacing": "{gap} mm entre ejes; se necesitan al menos {min} mm",
+    "landing_panel": "en un panel de {mm} mm no cabe",
+    "landing_thin": "un muro de {mm} mm es demasiado delgado para él, hacen falta {least} mm",
+    "landing_open": "no hay muro a todo lo largo",
     "stale": "la estructura se hizo antes de cambiar {blocks}; llama a struct.derive",
     "stale_loads": "las cargas se calcularon antes de cambiar {blocks}; llama a loads.build",
     "blocks": {
@@ -562,7 +568,7 @@
       "grid": "la retícula",
       "levels": "los niveles",
       "geology": "los sondeos",
-      "site": "la nieve, el nivel del terreno, los objetos pesados o las medidas fijadas",
+      "site": "la nieve, el nivel del terreno, los objetos pesados, las capas de los muros o las medidas fijadas",
       "struct": "la estructura",
       "lib": "los materiales y los tipos de muro",
       "norms": "el paquete de normas"

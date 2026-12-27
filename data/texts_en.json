@@ -502,6 +502,8 @@
     "concrete": "reinforced concrete {grade}, {density} kg/m³",
     "wall": "{grade}, {mm} mm thick, {density} kg/m³ with its plaster",
     "wall_bare": "{grade}, {mm} mm thick, {density} kg/m³",
+    "wall_before": "{grade}, {mm} mm in front of the wall, {density} kg/m³",
+    "wall_facing": "{grade}, {mm} mm, {density} kg/m³: stands on the foundation",
     "stair": "concrete flights and landings, {layers}",
     "soil": "compacted fill over the pile caps",
     "people": "people and furniture",
@@ -544,7 +546,8 @@
       "second": "Two different programs, Sikkatu and {program}, have calculated the house, and their numbers agree."
     }
   },
-  "masonry": {"aac": "Aerated concrete blocks", "hollow_block": "Hollow blocks", "brick": "Solid brick"},
+  "masonry": {"aac": "Aerated concrete blocks", "hollow_block": "Hollow blocks", "brick": "Solid brick", "rc_panel": "Reinforced concrete panels"},
+  "wall_parts": {"outer": "Outside wall {t}", "inner": "Partition {t}", "unsaid": "Masonry", "stone_wool": "Stone wool", "glass_wool": "Glass wool", "eps": "Expanded polystyrene", "xps": "Extruded polystyrene", "pir": "PIR boards", "other": "Insulation", "air": "Air gap", "facing_brick": "Solid facing brick", "facing_hollow_brick": "Hollow facing brick", "facing_stone": "Natural stone", "facing_render": "Render", "facing_panels": "Boards on a frame", "facing_solar_panels": "Solar panels", "facing_siding": "Siding", "facing_wood": "Wood boards", "frame_aluminium": "Aluminium frame", "frame_steel": "Frame of galvanised steel", "frame_stainless": "Frame of stainless steel", "frame_wood": "Wooden battens"},
   "struct_check": {
     "column": "column {id}",
     "beam": "beam {id}",
@@ -555,6 +558,9 @@
     "on_raft": " on raft {id}",
     "on_piles": " on piles {ids}",
     "spacing": "{gap} mm between their axes, at least {min} mm needed",
+    "landing_panel": "a panel of {mm} mm has no room for it",
+    "landing_thin": "a wall of {mm} mm is too thin for it, {least} mm are needed",
+    "landing_open": "there is no wall along all of it",
     "stale": "the frame was made before a change of {blocks}; call struct.derive",
     "stale_loads": "the loads were built before a change of {blocks}; call loads.build",
     "blocks": {
@@ -562,7 +568,7 @@
       "grid": "the grid",
       "levels": "the storeys",
       "geology": "the boreholes",
-      "site": "the snow, the ground level, the heavy things or the fixed sizes",
+      "site": "the snow, the ground level, the heavy things, the layers of the walls or the fixed sizes",
       "struct": "the frame",
       "lib": "the materials and the types of walls",
       "norms": "the norm package"

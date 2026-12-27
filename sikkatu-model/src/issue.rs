@@ -173,6 +173,7 @@ codes! {
     RoomAreaOffTarget => "room-area-off-target", Warnings, Warning;
     ColumnInRoom => "column-in-room", Warnings, Warning;
     GeologyFar => "geology-far", Warnings, Warning;
+    LandingUnheld => "landing-unheld", Warnings, Warning;
     RelationMismatch => "relation-mismatch", Warnings, Warning;
     SolverVersionMismatch => "solver-version-mismatch", Warnings, Warning;
     SecondSolverFailed => "second-solver-failed", Warnings, Warning;
@@ -409,7 +410,7 @@ mod tests {
             );
             assert_eq!(Code::parse(s), Some(*c));
         }
-        assert_eq!(Code::ALL.len(), 142);
+        assert_eq!(Code::ALL.len(), 143);
         assert_eq!(
             Code::ALL
                 .iter()

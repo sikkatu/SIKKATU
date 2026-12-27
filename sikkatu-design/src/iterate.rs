@@ -8,7 +8,8 @@
 //!
 //! * a try that does not pass has a few ways on, a column wider along X or along Y, a thicker
 //!   slab or deeper beams under it: each is reckoned, and the one goes on that leaves the least
-//!   wrong, then the fewest warnings, then the cheapest;
+//!   wrong, then the fewest warnings, then the cheapest; one no bars were found for, whose
+//!   other faults are not known, only where there are none but such;
 //! * once a house passes nothing in it may be larger in vain: each size goes back as far as the
 //!   house still passes and costs no more;
 //! * it ends too after `most` tries, when the same is found for the fourth time, and when there
@@ -53,6 +54,9 @@ pub struct Sizes<K: Ord> {
 pub struct Judged {
     /// There is no such house at all: worse than any that has something wrong.
     pub refused: bool,
+    /// No bars were found for it, so what else is wrong with it is not known: worse than any
+    /// with bars.
+    pub bare: bool,
     /// What is wrong with the house, the code of a finding and its part; nothing when it
     /// passes.
     pub wrong: BTreeSet<(String, String)>,
@@ -67,7 +71,7 @@ impl Judged {
     }
 
     fn better(&self, than: &Judged) -> bool {
-        let key = |j: &Judged| (j.refused, j.wrong.len(), j.warnings);
+        let key = |j: &Judged| (j.refused, j.bare, j.wrong.len(), j.warnings);
         let price = self.price.total_cmp(&than.price);
         key(self).cmp(&key(than)).then(price).is_lt()
     }

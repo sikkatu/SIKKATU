@@ -38,6 +38,8 @@ pub fn call(op: &str, args: Value, project: &Path, suanpan: Option<&Path>) -> Re
     c.args = args;
     c.project = Some(project.display().to_string());
     c.llm = Some("off".to_string());
+    // One that changes what there is asks why.
+    c.reason = Some("a trial house".to_string());
     let mut e = crate::brief::env();
     e.suanpan = suanpan.map(Path::to_path_buf);
     dispatch(&c, &e)
@@ -64,17 +66,76 @@ pub fn project(root: &Path, dir: &Path, name: &str) -> Result<PathBuf, String> {
 /// The end of the name of a house that stands under snow (PR 5.7).
 pub const UNDER_SNOW: &str = "-snow";
 
+/// The ends of the names of houses with walls of layers (PR 4.9): under facing bricks, and under
+/// solar panels.
+pub const WITH_WALLS: &str = "-walls";
+pub const WITH_SUN: &str = "-solar";
+
+/// The walls of a house whose name ends so, as its owner says them, and the name without that.
+fn walls_of(name: &str) -> Option<(&str, Value)> {
+    if let Some(bare) = name.strip_suffix(WITH_WALLS) {
+        let walls = json!({
+            "outer": {"of": "rc_panel", "thickness_mm": 100},
+            "insulation": {"of": "stone_wool", "product": "ROCKWOOL Thermalrock S80"},
+            "facing": {"of": "brick"},
+            "quote": "panels of 100 mm, Thermalrock S80 by Rockwool, a facing of solid brick",
+        });
+        return Some((bare, walls));
+    }
+    let bare = name.strip_suffix(WITH_SUN)?;
+    let walls = json!({
+        "outer": {"of": "rc_panel", "thickness_mm": 80},
+        "insulation": {
+            "of": "stone_wool",
+            "thickness_mm": 100,
+            "product": "ROCKWOOL Thermalrock S80",
+        },
+        "facing": {"of": "solar_panels", "thickness_mm": 20},
+        "quote": "panels of 80 mm, 100 mm of wool, solar panels 20 mm thick on a frame of metal",
+    });
+    Some((bare, walls))
+}
+
 /// The project of a house under `dir` as it is before its frame: with its plan and its soil.
-/// The two samples have their frames as well. `b11-snow` is `b11` in the fourth snow region.
+/// The two samples have their frames as well. `b11-snow` is `b11` in the fourth snow region,
+/// `b09-walls` is `b09` with walls of panels, stone wool and facing bricks, `b08-solar` is `b08`
+/// with thinner panels, the wool and solar panels on a frame. A house such walls have no room in
+/// gets a new plan.
 pub fn planned(root: &Path, dir: &Path, name: &str) -> Result<PathBuf, String> {
     let p = dir.join(name);
-    if let Some(bare) = name.strip_suffix(UNDER_SNOW) {
+    let bare = |bare: &str| -> Result<(), String> {
         let there = dir.join("bare");
         fs::create_dir_all(&there).map_err(|e| e.to_string())?;
         let from = planned(root, &there, bare)?;
-        fs::rename(&from, &p).map_err(|e| format!("{}: {e}", from.display()))?;
+        fs::rename(&from, &p).map_err(|e| format!("{}: {e}", from.display()))
+    };
+    if let Some(name) = name.strip_suffix(UNDER_SNOW) {
+        bare(name)?;
         let snow = json!({"snow": {"region": 4}, "quote": "the fourth snow region"});
         must("site.set", snow, &p)?;
+        return Ok(p);
+    }
+    if let Some((name, walls)) = walls_of(name) {
+        bare(name)?;
+        let set = must("walls.set", walls, &p)?;
+        // Where its plan has no room for them it is made anew with these walls, as the answer says.
+        let issues = set["issues"].as_array();
+        if issues.is_some_and(|all| all.iter().any(|i| i["severity"] == "error")) {
+            let run = must("plan.generate", json!({"seed": 1}), &p)?["run"].clone();
+            must("plan.apply", json!({"run": run, "candidate": "c1"}), &p)?;
+        }
+        // The frame of a sample is one for other walls now; its foundation stays of its kind.
+        let model = crate::chain::model_of(&p)?;
+        let footings = model["struct"]["footings"].as_array().cloned();
+        if let Some(all) = footings.filter(|f| !f.is_empty()) {
+            let raft = all.iter().any(|f| f["kind"] == "raft");
+            let kind = if raft { "raft" } else { "pile_caps" };
+            must(
+                "struct.derive",
+                json!({"country": "th", "foundation": kind}),
+                &p,
+            )?;
+        }
         return Ok(p);
     }
     if name.starts_with("house") {

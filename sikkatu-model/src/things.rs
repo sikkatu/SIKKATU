@@ -222,10 +222,11 @@ pub struct OverRoof<'a> {
     pub source: &'a Source,
 }
 
-/// Solar panels only the brief speaks of.
+/// Solar panels only the brief speaks of. Where the walls are covered with them (`walls.set`) the
+/// brief meant those, and the roof has none until the user says so of it.
 pub fn wished(p: &Project) -> Option<OverRoof<'_>> {
     let said = |t: &Thing| t.kind == ThingKind::SolarPanels;
-    if p.design_settings.things().iter().any(said) {
+    if p.design_settings.things().iter().any(said) || crate::walls::solar_walls(p) {
         return None;
     }
     let wish = p.brief.features.iter().find(|f| f.value == SOLAR)?;

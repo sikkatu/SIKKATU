@@ -23,13 +23,15 @@ use sikkatu_model::rafters::{bodies, Brace, Made, Member, PartKind, RafterKind, 
 use sikkatu_model::solid::{normal, scale, unit, Solid};
 use sikkatu_model::things::Placed;
 use sikkatu_model::{
-    catalog, units, Column, Footing, FootingKind, GrdId, GridDir, Hemisphere, Jamb, Level, LvlId,
-    MatId, Node, Opening, OpeningKind, OpeningType, Operation, Origin, Pile, Project, Roof, SecId,
-    Slab, Space, Stair, StairHand, StairKind, StairStart, StrId, SwingSide, Wall, WtpId, Xy,
+    catalog, units, Column, Flank, FlankSide, Footing, FootingKind, GrdId, GridDir, Hemisphere,
+    Jamb, Level, LvlId, MatId, Node, Opening, OpeningKind, OpeningType, Operation, Origin, Pile,
+    Project, Roof, SecId, Slab, Space, Stair, StairHand, StairKind, StairStart, StrId, SwingSide,
+    Wall, WtpId, Xy,
 };
 
 use crate::ifc_map::{self as map, by_number, guid, CommonSet, Prop};
 
+mod facade;
 mod services;
 use services::Cut;
 
@@ -579,6 +581,9 @@ impl<'p> Writer<'p> {
             sikkatu_model::MaterialKind::Concrete => "concrete",
             sikkatu_model::MaterialKind::Rebar => "steel",
             sikkatu_model::MaterialKind::Masonry => "masonry",
+            sikkatu_model::MaterialKind::Panel => "concrete",
+            sikkatu_model::MaterialKind::Insulation => "insulation",
+            sikkatu_model::MaterialKind::Facing => "facing",
         };
         let e = self.ent(
             "IfcMaterial",
@@ -606,6 +611,27 @@ impl<'p> Writer<'p> {
                 ("Material", r(e)),
             ],
         );
+        // In W/(m K), as the standard measures it.
+        if let Some(v) = mat.lambda_w_mk {
+            let conducts = self.ent(
+                "IfcPropertySingleValue",
+                vec![
+                    ("Name", t("ThermalConductivity")),
+                    (
+                        "NominalValue",
+                        typed("IFCTHERMALCONDUCTIVITYMEASURE", f(v.0)),
+                    ),
+                ],
+            );
+            self.ent(
+                "IfcMaterialProperties",
+                vec![
+                    ("Name", t("Pset_MaterialThermal")),
+                    ("Properties", refs(&[conducts])),
+                    ("Material", r(e)),
+                ],
+            );
+        }
         self.materials.insert(id.as_str().to_string(), e);
         Some(e)
     }
@@ -659,9 +685,9 @@ impl<'p> Writer<'p> {
         self.associate(key, usage, element);
     }
 
-    /// The wall gets the layer set of its type: one layer until types have layers,
-    /// `AXIS2`, `POSITIVE`, the reference line in the middle of the thickness, so the
-    /// first layer lies right of the axis.
+    /// The wall gets the layer set of its type: one layer, its core (what covers it has layers
+    /// of its own, [`facade`]), `AXIS2`, `POSITIVE`, the reference line on the axis, so the
+    /// layer begins on the right of it.
     fn associate_layers(&mut self, wtp: &WtpId, element: EntityId) {
         let key = format!("layers {}", wtp.as_str());
         if let Some((usage, _)) = self.associations.get(&key) {
@@ -694,7 +720,7 @@ impl<'p> Writer<'p> {
                 ("ForLayerSet", r(set)),
                 ("LayerSetDirection", en("AXIS2")),
                 ("DirectionSense", en("POSITIVE")),
-                ("OffsetFromReferenceLine", f(-thickness / 2.0)),
+                ("OffsetFromReferenceLine", f(-ty.faces()[1])),
             ],
         );
         self.associate(key, usage, element);
@@ -942,6 +968,7 @@ impl<'p> Writer<'p> {
         for w in by_number(&p.arch.walls, |w| w.id.as_str()) {
             self.wall(w);
         }
+        self.coverings();
         for s in by_number(&p.arch.stairs, |s| s.id.as_str()) {
             self.stair(s);
         }
@@ -1028,6 +1055,7 @@ impl<'p> Writer<'p> {
                         Prop::Level(x) => typed("IFCLENGTHMEASURE", f(*x)),
                         Prop::Ratio(x) => typed("IFCPOSITIVERATIOMEASURE", f(*x)),
                         Prop::Angle(x) => typed("IFCPOSITIVEPLANEANGLEMEASURE", f(*x)),
+                        Prop::Transmittance(x) => typed("IFCTHERMALTRANSMITTANCEMEASURE", f(*x)),
                         Prop::Label(x) => typed("IFCLABEL", t(x)),
                         Prop::Text(x) => typed("IFCTEXT", t(x)),
                     };
@@ -1145,6 +1173,10 @@ impl<'p> Writer<'p> {
             return;
         };
         let thickness = mm(ty.thickness_mm.0);
+        // The rooms are on the left of the axis; the middle of a core that is covered lies out
+        // of it (PR 4.9).
+        let [inside, outside] = ty.faces();
+        let middle = (inside - outside) / 2.0;
         let [ax, ay] = xy(&w.a);
         let [bx, by] = xy(&w.b);
         let (dx, dy) = (bx - ax, by - ay);
@@ -1170,7 +1202,8 @@ impl<'p> Writer<'p> {
             let (piece, last) = (&part[0], &part[part.len() - 1]);
             let run = piece.to_mm - piece.from_mm;
             if piece.height_mm == piece.height_to_mm {
-                let profile = self.rect(piece.from_mm + run / 2.0, 0.0, run, thickness, None);
+                let along = piece.from_mm + run / 2.0;
+                let profile = self.rect(along, middle, run, thickness, None);
                 let base = mm(piece.base_mm);
                 let pos = (piece.base_mm != 0).then(|| self.axis([0.0, 0.0, base], None, None));
                 solids.push(self.extrude(profile, mm(piece.height_mm) - base, pos));
@@ -1187,7 +1220,7 @@ impl<'p> Writer<'p> {
                 if side.first() == side.last() {
                     side.pop();
                 }
-                let pos = self.axis([0.0, thickness / 2.0, 0.0], Some([0.0, -1.0, 0.0]), Some(X));
+                let pos = self.axis([0.0, inside, 0.0], Some([0.0, -1.0, 0.0]), Some(X));
                 let profile = self.outline(&side, &[]);
                 solids.push(self.extrude(profile, thickness, Some(pos)));
             }
@@ -1204,35 +1237,49 @@ impl<'p> Writer<'p> {
         );
         self.skt_element(w.id.as_str(), w.origin.as_ref(), e);
         self.associate_layers(&w.wall_type, e);
-        self.common(
-            CommonSet::new(
-                "Pset_WallCommon",
-                vec![
-                    ("IsExternal", Prop::Bool(w.external)),
-                    ("LoadBearing", Prop::Bool(w.load_bearing)),
-                ],
-            ),
-            e,
-        );
+        let mut props = vec![
+            ("IsExternal", Prop::Bool(w.external)),
+            ("LoadBearing", Prop::Bool(w.load_bearing)),
+        ];
+        // Of the whole wall with what covers it, where its layers are known.
+        if let Some(u) = &ty.u_w_m2k {
+            props.push(("ThermalTransmittance", Prop::Transmittance(u.value.0)));
+        }
+        self.common(CommonSet::new("Pset_WallCommon", props), e);
         self.contain(w.level.as_str(), e);
-        let zero = 0.0;
-        self.host(w.id.as_str(), e, place, Cut::Side { thickness, zero });
+        // What passes through a wall passes through all that covers it.
+        let (zero, covers) = (0.0, mm(ty.outside_mm()));
+        let (from, thickness_all) = (-outside - covers, thickness + covers);
+        let cut = Cut::Side {
+            from,
+            thickness: thickness_all,
+            zero,
+        };
+        self.host(w.id.as_str(), e, place, cut);
         let openings: Vec<&Opening> = by_number(&self.p.arch.openings, |o| o.id.as_str())
             .into_iter()
             .filter(|o| o.host == w.id)
             .collect();
         for o in openings {
-            self.opening(o, w, e, place, thickness);
+            self.opening(o, w, e, place, (thickness, middle));
         }
     }
 
-    /// The void in the wall and the door or window that fills it.
-    fn opening(&mut self, o: &Opening, w: &Wall, wall: EntityId, wall_pl: EntityId, t_mm: f64) {
+    /// The void in the wall and the door or window that fills it, in the middle of the core,
+    /// `t_mm` thick, which lies `middle` to the left of the axis.
+    fn opening(
+        &mut self,
+        o: &Opening,
+        w: &Wall,
+        wall: EntityId,
+        wall_pl: EntityId,
+        (t_mm, middle): (f64, f64),
+    ) {
         let width = mm(o.width_mm.0);
         let height = mm(o.head_mm.0 - o.sill_mm.0);
         let place = self.place(
             Some(wall_pl),
-            [mm(o.offset_mm.0), 0.0, mm(o.sill_mm.0)],
+            [mm(o.offset_mm.0), middle, mm(o.sill_mm.0)],
             None,
             None,
         );
@@ -1521,14 +1568,15 @@ impl<'p> Writer<'p> {
     }
 
     /// A member between two grid nodes with its top at `top_z`: placed at the first
-    /// node with local X along it, its section swept from node to node.
+    /// node with local X along it, its section swept from node to node; with the flank of a
+    /// grade beam at its side.
     fn member(
         &mut self,
-        a: &Node,
-        b: &Node,
+        (a, b): (&Node, &Node),
         top_z: i64,
         section: &SecId,
         storey: &str,
+        flank: Option<&Flank>,
     ) -> Option<(EntityId, EntityId)> {
         let [ax, ay] = self.node(a)?;
         let [bx, by] = self.node(b)?;
@@ -1545,8 +1593,20 @@ impl<'p> Writer<'p> {
         // In the solid's own axes local Z runs along the member, X across it, Y up.
         let position = self.axis([0.0; 3], Some(X), Some(Y));
         let profile = self.rect(0.0, 0.0, w, h, Some(section.as_str()));
-        let solid = self.extrude(profile, len, Some(position));
-        let body = self.body(&[solid]);
+        let mut solids = vec![self.extrude(profile, len, Some(position))];
+        if let Some(l) = flank {
+            let (from, to) = (mm(l.from_mm.0), mm(l.to_mm.0));
+            let left = match l.side {
+                FlankSide::Left => 1.0,
+                FlankSide::Right => -1.0,
+            };
+            let (near, far) = (w / 2.0, mm(l.out_mm.0));
+            let middle = left * (near + far) / 2.0;
+            let profile = self.rect((from + to) / 2.0, middle, to - from, far - near, None);
+            let position = self.axis([0.0, 0.0, -h / 2.0], None, None);
+            solids.push(self.extrude(profile, h, Some(position)));
+        }
+        let body = self.body(&solids);
         Some((place, body))
     }
 
@@ -1556,7 +1616,8 @@ impl<'p> Writer<'p> {
             return;
         };
         let top = b.top(level).0;
-        let Some((place, body)) = self.member(&b.a, &b.b, top, &b.section, b.level.as_str()) else {
+        let made = self.member((&b.a, &b.b), top, &b.section, b.level.as_str(), None);
+        let Some((place, body)) = made else {
             return;
         };
         let e = self.occ(
@@ -1596,9 +1657,13 @@ impl<'p> Writer<'p> {
                 };
                 if let Some((thickness, h)) = self.section(sec) {
                     let zero = mm(x.top_z_mm.0) - h / 2.0;
-                    cut = Cut::Side { thickness, zero };
+                    cut = Cut::Side {
+                        from: -thickness / 2.0,
+                        thickness,
+                        zero,
+                    };
                 }
-                self.member(a, b, x.top_z_mm.0, sec, &storey)
+                self.member((a, b), x.top_z_mm.0, sec, &storey, x.flank.as_ref())
             }
             FootingKind::Raft | FootingKind::PileCap => {
                 let (Some(contour), Some(thickness)) = (&x.contour, x.thickness_mm) else {
@@ -2195,9 +2260,10 @@ impl<'p> Writer<'p> {
                 };
                 let (up, ends) = ((first, [rise, tread]), [foot, waist]);
                 solids.push(self.flight(at(0.0, b1, 0.0), run, toward1, width, up, ends));
-                // The landing: from the end of the first flight into the wall at the far end,
-                // across the whole rectangle.
-                let far = len + mm(catalog::STAIR_BEARING_MM);
+                // The landing: from the end of the first flight into the wall at the far end that
+                // bears it, across the whole rectangle.
+                let far = sikkatu_model::landing::edge(self.p, s).map_or(0, |e| e.bearing_mm());
+                let far = len + mm(far);
                 solids.push(plate(self, [run1, far], 0.0, side, [landing_z, waist]));
                 // The second flight comes back on the other side of the rectangle.
                 let back = [-run[0], -run[1], -run[2]];

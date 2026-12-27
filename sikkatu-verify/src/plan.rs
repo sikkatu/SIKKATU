@@ -244,9 +244,6 @@ pub struct PlanTexts {
     pub hall_up_name: String,
     pub stair_name: String,
     pub level_name: String,
-    pub wall_external: String,
-    pub wall_internal: String,
-    pub masonry: String,
     pub axis_letters: Vec<String>,
     pub explain: String,
     pub roof_names: BTreeMap<String, String>,
@@ -466,13 +463,25 @@ pub fn double_height(p: &Project) -> Vec<(LvlId, &Space)> {
         .collect()
 }
 
-/// The thickness of a wall by its type; the internal default when the type is unknown.
-pub fn wall_thickness(p: &Project, w: &Wall) -> i64 {
-    p.lib
-        .wall_types
-        .iter()
-        .find(|t| t.id == w.wall_type)
-        .map_or(plan_rules().wall_internal_mm, |t| t.thickness_mm.0)
+/// How far a wall comes into the rooms from its axis: half its thickness, less of a wall that
+/// stands farther out under its insulation and its facing (PR 4.9); half the internal default
+/// when its type is unknown.
+pub fn wall_half(p: &Project, w: &Wall) -> i64 {
+    sikkatu_model::facade::inside_mm(p, w).unwrap_or(plan_rules().wall_internal_mm / 2)
+}
+
+/// How far a wall with all that covers it goes from its axis on the side of the larger
+/// coordinate (`high`) or on the other: what a room or a terrace there loses.
+pub fn wall_reach(p: &Project, w: &Wall, high: bool) -> i64 {
+    let (Some(r), true) = (sikkatu_model::facade::body(p, w), w.external) else {
+        return wall_half(p, w);
+    };
+    match (w.a.1 == w.b.1, high) {
+        (true, true) => r.y1 - w.a.1 .0,
+        (true, false) => w.a.1 .0 - r.y0,
+        (false, true) => r.x1 - w.a.0 .0,
+        (false, false) => w.a.0 .0 - r.x0,
+    }
 }
 
 /// The largest rectangle inside an orthogonal contour, by area (of equal ones the first
@@ -531,7 +540,8 @@ pub fn body_of(c: &[sikkatu_model::Xy]) -> Option<Rect> {
 /// the open side of a carport or the side of a body inside the room).
 pub fn net_dims(p: &Project, s: &Space) -> Option<(i64, i64)> {
     let r = body_of(&s.contour)?;
-    let half = |along_x: bool, pos: i64, lo: i64, hi: i64| -> i64 {
+    // `high`: the room is on the side of the larger coordinate.
+    let half = |along_x: bool, pos: i64, (lo, hi): (i64, i64), high: bool| -> i64 {
         p.arch
             .walls
             .iter()
@@ -550,13 +560,13 @@ pub fn net_dims(p: &Project, s: &Space) -> Option<(i64, i64)> {
                         && lo < a.1 .0.max(b.1 .0)
                 }
             })
-            .map(|w| wall_thickness(p, w))
+            .map(|w| wall_reach(p, w, high))
             .max()
             .unwrap_or(0)
-            / 2
     };
-    let w = r.width() - half(false, r.x0, r.y0, r.y1) - half(false, r.x1, r.y0, r.y1);
-    let d = r.height() - half(true, r.y0, r.x0, r.x1) - half(true, r.y1, r.x0, r.x1);
+    let (x, y) = ((r.x0, r.x1), (r.y0, r.y1));
+    let w = r.width() - half(false, r.x0, y, true) - half(false, r.x1, y, false);
+    let d = r.height() - half(true, r.y0, x, true) - half(true, r.y1, x, false);
     Some((w, d))
 }
 
@@ -741,18 +751,6 @@ fn layout_issues(c: &Cells, out: &mut Vec<Issue>) {
     }
 }
 
-/// The half thickness the outside walls stick out of the rooms.
-fn outer_half(p: &Project) -> i64 {
-    let used = p
-        .arch
-        .walls
-        .iter()
-        .filter(|w| w.external)
-        .map(|w| wall_thickness(p, w))
-        .max();
-    used.unwrap_or(plan_rules().wall_external_mm) / 2
-}
-
 /// Inside the setbacks, and the free share of the plot.
 fn site_issues(p: &Project, out: &mut Vec<Issue>) {
     let Some(boundary) = p.site.boundary.as_ref() else {
@@ -767,7 +765,8 @@ fn site_issues(p: &Project, out: &mut Vec<Issue>) {
         return;
     };
     let t = plan_texts();
-    let h = outer_half(p);
+    // As far as the outside walls stick out of the rooms, with all that covers them.
+    let h = sikkatu_model::facade::outside_mm(p);
     let rects: Vec<(&Space, Rect)> = p
         .arch
         .spaces

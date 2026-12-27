@@ -1,0 +1,258 @@
+[
+  {
+    "levels_count": [
+      {
+        "value": 2,
+        "source": {
+          "kind": "user",
+          "quote": "Дом в два этажа"
+        }
+      }
+    ],
+    "total_area_m2": [
+      {
+        "value": 130,
+        "source": {
+          "kind": "user",
+          "quote": "около 130 м²"
+        }
+      }
+    ],
+    "plot": [
+      {
+        "value": {
+          "width_m": 20,
+          "depth_m": 30
+        },
+        "source": {
+          "kind": "user",
+          "quote": "Участок 20 на 30 м"
+        }
+      }
+    ],
+    "entry_side": [
+      {
+        "value": "S",
+        "source": {
+          "kind": "user",
+          "quote": "дорога с юга"
+        }
+      }
+    ],
+    "rooms": [
+      {
+        "kind": "bedroom",
+        "count": 3,
+        "source": {
+          "kind": "user",
+          "quote": "три спальни"
+        }
+      },
+      {
+        "kind": "living",
+        "count": 1,
+        "source": {
+          "kind": "user",
+          "quote": "гостиная"
+        }
+      },
+      {
+        "kind": "kitchen",
+        "count": 1,
+        "source": {
+          "kind": "user",
+          "quote": "кухня"
+        }
+      },
+      {
+        "kind": "bathroom",
+        "count": 2,
+        "source": {
+          "kind": "user",
+          "quote": "два санузла"
+        }
+      }
+    ]
+  },
+  {
+    "say": "Записываю стены.",
+    "calls": [
+      {
+        "op": "walls.set",
+        "args": "{\"outer\": {\"of\": \"rc_panel\", \"thickness_mm\": 10}, \"facing\": {\"of\": \"brick\"}, \"country\": \"th\", \"quote\": \"Стены — префаб, это железобетон, толщиной 10 мм. Снаружи фасадный кирпич, полнотелый, толщина в ширину этого кирпича\"}"
+      }
+    ]
+  },
+  {
+    "say": "Дом записал, а в толщине панелей, похоже, описка: железобетонных панелей толщиной {{ref:answer/walls.set/limits/has_mm}} мм не бывает. Вы имели в виду {{ref:answer/walls.set/limits/guess_mm}} мм? И чем утеплить стену между панелью и кирпичом? Армопояса будут: их работу делают балки каркаса, которые идут кольцом по верху стен первого и второго этажа.",
+    "calls": [],
+    "show": []
+  },
+  {},
+  {
+    "say": "Записываю панели, вату и кирпич.",
+    "calls": [
+      {
+        "op": "walls.set",
+        "args": "{\"outer\": {\"of\": \"rc_panel\", \"thickness_mm\": 100}, \"insulation\": {\"of\": \"stone_wool\"}, \"facing\": {\"of\": \"brick\"}, \"country\": \"th\", \"quote\": \"Да, сто, это я ошибся. А между панелью и кирпичом нужна каменная минеральная вата известной марки\"}"
+      }
+    ]
+  },
+  {
+    "say": "Стена вместе с кирпичом получается {{ref:answer/walls.set/outer/mm}} мм. Толщину ваты вы не называли: я взял {{ref:answer/walls.set/outer/layers/1/mm}} мм, чтобы она закрыла и колонны, а за кирпичом оставил {{ref:answer/walls.set/outer/layers/2/mm}} мм воздуха, он сушит стену. В Таиланде продают {{ref:answer/walls.set/products/0/name}} и {{ref:answer/walls.set/products/1/name}}: какую взять? Вот весь дом, всё верно?",
+    "calls": [],
+    "show": [
+      "brief_summary"
+    ]
+  },
+  {},
+  {
+    "say": "Записываю марку.",
+    "calls": [
+      {
+        "op": "walls.set",
+        "args": "{\"insulation\": {\"of\": \"stone_wool\", \"product\": \"Rockwool Thermalrock S80\"}, \"quote\": \"Вату берите Rockwool Thermalrock S80\"}"
+      }
+    ]
+  },
+  {
+    "say": "Записал {{ref:answer/walls.set/product/name}}, толщина {{ref:answer/walls.set/outer/layers/1/mm}} мм: такие плиты продают. Вот весь дом ещё раз, верно?",
+    "calls": [],
+    "show": [
+      "brief_summary"
+    ]
+  },
+  {
+    "say": "Подтверждаю бриф и строю варианты планировки: толщину стен они уже учитывают.",
+    "calls": [
+      {
+        "op": "brief.confirm",
+        "args": "{}"
+      },
+      {
+        "op": "plan.generate",
+        "args": "{\"variants\": 2, \"seed\": 1}"
+      }
+    ]
+  },
+  {
+    "say": "Вот варианты. Какой берём?",
+    "calls": [],
+    "show": [
+      "plan_variants"
+    ]
+  },
+  {
+    "say": "Вношу первый вариант в проект.",
+    "calls": [
+      {
+        "op": "plan.apply",
+        "args": "{\"candidate\": \"c1\"}"
+      }
+    ]
+  },
+  {
+    "say": "Первый вариант в проекте. Делать каркас: колонны, балки, плиты и фундамент? Для фундамента нужен отчёт о грунте. И скажите, встанет ли в доме что-то тяжёлое: бак с водой, большой аквариум, рояль, сейф, кирпичная печь?",
+    "calls": [],
+    "show": [
+      "plan_issues"
+    ]
+  },
+  {
+    "say": "Вношу отчёт и делаю каркас.",
+    "calls": [
+      {
+        "op": "loads.extra",
+        "args": "{\"none\": true, \"quote\": \"Тяжёлого в доме ничего не будет\"}"
+      },
+      {
+        "op": "geology.import",
+        "args": "{\"file\": \"inputs/geology.json\", \"place\": {\"borehole\": \"bh-1\", \"x_mm\": 5000, \"y_mm\": 6000}}"
+      },
+      {
+        "op": "struct.derive",
+        "args": "{\"country\": \"th\"}"
+      }
+    ]
+  },
+  {
+    "say": "Каркас и фундамент готовы. Армопояса в доме есть: по верху стен первого и второго этажа замкнутым кольцом идут балки каркаса, арматуры в них больше, чем в обычном поясе, и отдельный пояс не нужен. Кирпич стоит на фундаменте сам: балки под наружными стенами для него шире, до {{ref:answer/struct.derive/facing/beams_out_mm}} мм от оси стены, и в этой части у них своя арматура; к панелям кирпич держат гибкие связи. Панелей {{ref:answer/struct.derive/panels/n}}, самая тяжёлая весит {{ref:answer/struct.derive/panels/heaviest_t}} т: под неё выбирайте кран. Размеры предварительные, их проверит расчёт. Посчитать, сколько весит дом и держат ли его сваи?",
+    "calls": [],
+    "show": []
+  },
+  {
+    "say": "Собираю нагрузки и рассчитываю дом.",
+    "calls": [
+      {
+        "op": "loads.build",
+        "args": "{}"
+      },
+      {
+        "op": "solve.run",
+        "args": "{}"
+      }
+    ]
+  },
+  {
+    "say": "Дом весит {{ref:/loads/house_t}} т. С теми же слоями, но из газобетона вместо панелей он весил бы {{ref:/loads/house_t_if/aac}} т, из пустотных блоков — {{ref:/loads/house_t_if/hollow_block}} т. Самая нагруженная свая несёт {{ref:results/summary/pile/t}} т из {{ref:results/summary/pile/allow_t}} т, которые она может нести, и сваи осядут на {{ref:results/summary/settles/least_mm}}–{{ref:results/summary/settles/most_mm}} мм: дом они держат. Прочность балок и колонн этим ещё не проверена, для неё нужна арматура. Подобрать её?",
+    "calls": [],
+    "show": []
+  },
+  {},
+  {
+    "say": "Меняю панели и облицовку.",
+    "calls": [
+      {
+        "op": "walls.set",
+        "args": "{\"outer\": {\"of\": \"rc_panel\", \"thickness_mm\": 80}, \"facing\": {\"of\": \"solar_panels\", \"thickness_mm\": 20}, \"quote\": \"А префаб бывает и 80 мм? И вместо кирпича хочу на стены солнечные панели: сами они тонкие, сантиметра два, но держатся на металлическом каркасе, а он крепится к префабу, и утеплитель там же\"}"
+      }
+    ]
+  },
+  {
+    "say": "Да, бывает: панели делают толщиной {{ref:answer/walls.set/sizes/outer_mm}} мм, а вату Thermalrock S80 — {{ref:answer/walls.set/sizes/insulation_mm}} мм, выбираете вы. Я поставил панель 80 мм. Толщину ваты вы не называли, поэтому я взял {{ref:answer/walls.set/outer/layers/1/mm}} мм: из тонкой панели выступают колонны, и вата должна закрыть и их. Вся стена теперь {{ref:answer/walls.set/outer/mm}} мм. Зазор меняется, но не от толщины панели и ваты, а от облицовки: за солнечными панелями я оставил {{ref:answer/walls.set/outer/layers/2/mm}} мм, чтобы они не грелись, меньше {{ref:answer/walls.set/sizes/gap_mm/least}} мм нельзя. Каркас панелей алюминиевый, его кронштейны проходят сквозь вату и крепятся к префабу: от стены до панелей {{ref:answer/walls.set/frame/reach_mm}} мм. Меньше всего солнца на северной стене: там можно поставить обычные плиты такого же вида. Когда решите, пересчитаю каркас, фундамент и сваи.",
+    "calls": [],
+    "show": []
+  },
+  {},
+  {
+    "say": "Меняю толщину ваты.",
+    "calls": [
+      {
+        "op": "walls.set",
+        "args": "{\"insulation\": {\"of\": \"stone_wool\", \"thickness_mm\": 120}, \"quote\": \"в Таиланде фасадной ваты для стен нет. Пусть будет 120 мм, чтобы закрыть колонны\"}"
+      }
+    ]
+  },
+  {
+    "say": "Поставил вату {{ref:answer/walls.set/outer/layers/1/mm}} мм: колонны она закрывает, перед ними остаётся {{ref:answer/walls.set/outer/insulation_before_columns_mm}} мм. В Китае плиты для таких фасадов — {{ref:answer/walls.set/products_abroad/0/name}} и {{ref:answer/walls.set/products_abroad/1/name}}, этой толщины бывают обе: какую взять? Длина кронштейнов зависит от ваты и зазора. На стену закажите {{ref:answer/walls.set/frame/bracket_mm/take}} мм, подойдёт любая длина от {{ref:answer/walls.set/frame/bracket_mm/least}} до {{ref:answer/walls.set/frame/bracket_mm/most}} мм. Колонны ближе к панелям, на них кронштейны короче: {{ref:answer/walls.set/frame/bracket_on_columns_mm/take}} мм, подойдёт от {{ref:answer/walls.set/frame/bracket_on_columns_mm/least}} до {{ref:answer/walls.set/frame/bracket_on_columns_mm/most}} мм. Вся стена теперь {{ref:answer/walls.set/outer/mm}} мм. Сделать каркас и расчёт заново?",
+    "calls": [],
+    "show": []
+  },
+  {},
+  {
+    "say": "Записываю марку, делаю каркас заново и считаю дом.",
+    "calls": [
+      {
+        "op": "walls.set",
+        "args": "{\"insulation\": {\"of\": \"stone_wool\", \"thickness_mm\": 120, \"product\": \"VentRock DD\"}, \"quote\": \"Вату берите VentRock DD\"}"
+      },
+      {
+        "op": "struct.derive",
+        "args": "{\"country\": \"th\"}"
+      },
+      {
+        "op": "loads.build",
+        "args": "{}"
+      },
+      {
+        "op": "solve.run",
+        "args": "{}"
+      }
+    ]
+  },
+  {
+    "say": "Дом стал легче: теперь он весит {{ref:/loads/house_t}} т. Солнечные панели с каркасом держатся за стены и опираются на балки дома, поэтому широкие фундаментные балки, которые были под кирпичом, больше не нужны. Самая нагруженная свая несёт {{ref:results/summary/pile/t}} т из {{ref:results/summary/pile/allow_t}} т, осадка {{ref:results/summary/settles/least_mm}}–{{ref:results/summary/settles/most_mm}} мм. Сколько кронштейнов ставить и какими анкерами крепить, зависит от ветра: этого программа пока не считает. Подобрать арматуру?",
+    "calls": [],
+    "show": []
+  }
+]

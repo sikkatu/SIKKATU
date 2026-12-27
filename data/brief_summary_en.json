@@ -75,6 +75,8 @@
   "roof_eaves": {"short": ", short eaves", "long": ", long eaves"},
   "roof_top": ", its top no higher than {m} m above the floor of the first storey",
   "roof_none": "Roof not named, {roof} by default.",
+  "walls": "Outside walls: {layers}; {mm} mm in all.",
+  "wall_layer": "{name} {mm} mm",
   "roofs": {
     "gable": "gable",
     "hip": "hip",

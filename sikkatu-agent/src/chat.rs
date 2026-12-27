@@ -397,7 +397,7 @@ fn release_digest(manifest: &Value) -> Value {
 
 /// What of the data of a refusal the model learns beside its words (PR 5.3): the numbers it may
 /// name by a pointer, and what there is to choose from.
-const DATA_TOLD: [&str; 5] = ["fixed", "have", "ids", "limit_mm", "size"];
+const DATA_TOLD: [&str; 6] = ["fixed", "have", "ids", "limit_mm", "limits", "size"];
 
 /// What the pointers `{{ref:answer/<op>/...}}` read of a reply: its result, or the data of its
 /// refusal; never where the plot lies.

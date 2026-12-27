@@ -1009,6 +1009,7 @@ fn spans(posts: &[Post], raft: &Plate) -> Vec<Bar> {
                     h: raft.t,
                     kn_mm3: 0.0,
                     grade: false,
+                    flank: None,
                 });
             }
         }
@@ -1066,6 +1067,7 @@ mod tests {
             h: 400,
             kn_mm3: 0.0,
             grade: false,
+            flank: None,
         }
     }
 

@@ -18,9 +18,10 @@ use crate::ids::*;
 use crate::mep::Mep;
 use crate::rafters::RafterKind;
 use crate::units::{Deg, Mm, Real, Xy, Xyz};
+use crate::walls::{WallLayer, WallsSaid};
 
 /// The version of the schema this crate reads and writes.
-pub const SCHEMA_VERSION: &str = "1.17.0";
+pub const SCHEMA_VERSION: &str = "1.18.0";
 
 /// The norm package of a new project.
 pub const DEFAULT_NORM_PACKAGE: &str = "sp-ru";
@@ -854,6 +855,9 @@ pub struct Material {
     pub grade: String,
     pub norm_class: String,
     pub density_kg_m3: Real,
+    /// The heat it conducts as it stands in a wall, W/(m K) (schema 1.18, PR 4.9).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lambda_w_mk: Option<Real>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub origin: Option<Origin>,
 }
@@ -864,6 +868,10 @@ pub enum MaterialKind {
     Concrete,
     Rebar,
     Masonry,
+    /// A precast panel of reinforced concrete that fills the frame (schema 1.18, PR 4.9).
+    Panel,
+    Insulation,
+    Facing,
 }
 
 /// A cross-section; v1 has rectangles only.
@@ -885,7 +893,9 @@ pub enum SectionShape {
 }
 
 /// A wall type: an infill wall of the frame. `infill_gap` is true when the infill is
-/// separated from the frame by a gap (it changes the seismic factors).
+/// separated from the frame by a gap (it changes the seismic factors). `thickness_mm` and
+/// `material` are of its core, the part between the columns; what covers an outside wall is in
+/// `outside` ([`crate::walls`]).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct WallType {
@@ -894,6 +904,13 @@ pub struct WallType {
     pub thickness_mm: Mm,
     pub material: MatId,
     pub infill_gap: bool,
+    /// How far from the axis the outside face of the core is, where layers cover it; without
+    /// them it stands in the middle of the frame (schema 1.18, PR 4.9).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub core_out_mm: Option<Mm>,
+    /// The layers in front of the core, from it outwards (schema 1.18, PR 4.9).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub outside: Vec<WallLayer>,
     /// The heat it lets through, W/(m2 K) (schema 1.15).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub u_w_m2k: Option<Fact<Real>>,
@@ -1557,10 +1574,47 @@ pub struct Footing {
     pub thickness_mm: Option<Mm>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub section: Option<SecId>,
+    /// Of a grade beam: what it is wider by under a facing of bricks (schema 1.18, PR 4.9).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub flank: Option<Flank>,
     pub piles: Vec<PilId>,
     pub material: MatId,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub origin: Option<Origin>,
+}
+
+/// The part of a grade beam beside its own section that a facing stands on: the beam is wider
+/// there, on the side the outside is on, and as deep as it is. It has bars of its own and carries
+/// the wall of bricks by itself from one cap to the next.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Flank {
+    /// On which side of the beam it is, going from `a` to `b`.
+    pub side: FlankSide,
+    /// From the axis of the beam to its outside face.
+    pub out_mm: Mm,
+    /// Where it begins and ends along the axis, from `a`: beyond the beam at a corner of the
+    /// house that sticks out.
+    pub from_mm: Mm,
+    pub to_mm: Mm,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum FlankSide {
+    Left,
+    Right,
+}
+
+impl FlankSide {
+    /// Which way it is across a line along X or along Y from its lower end: towards the larger
+    /// coordinate, 1, or the smaller, -1.
+    pub fn sign(self, along_x: bool) -> i64 {
+        match (self, along_x) {
+            (FlankSide::Left, true) | (FlankSide::Right, false) => 1,
+            (FlankSide::Right, true) | (FlankSide::Left, false) => -1,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -1923,14 +1977,24 @@ pub enum Masonry {
     HollowBlock,
     /// Solid brick.
     Brick,
+    /// Precast panels of reinforced concrete (schema 1.18, PR 4.9).
+    RcPanel,
 }
 
 impl Masonry {
+    pub const ALL: [Masonry; 4] = [
+        Masonry::Aac,
+        Masonry::HollowBlock,
+        Masonry::Brick,
+        Masonry::RcPanel,
+    ];
+
     pub fn as_str(self) -> &'static str {
         match self {
             Masonry::Aac => "aac",
             Masonry::HollowBlock => "hollow_block",
             Masonry::Brick => "brick",
+            Masonry::RcPanel => "rc_panel",
         }
     }
 }
@@ -2109,6 +2173,10 @@ pub struct DesignSettings {
     /// What the walls are built of, when the user has said it (schema 1.9, PR 4.3).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub walls: Option<Masonry>,
+    /// What the user has said of their layers: the panels, the insulation, the facing (schema
+    /// 1.18, PR 4.9).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wall_layers: Option<WallsSaid>,
     /// The heavy things of the user (schema 1.10, PR 4.8): an empty list when they have said
     /// that there are none, left out while nobody has asked.
     #[serde(default, skip_serializing_if = "Option::is_none")]

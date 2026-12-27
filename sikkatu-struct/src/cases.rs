@@ -51,10 +51,11 @@ use sikkatu_norms::weights::{weights, Laid, G};
 use sikkatu_norms::{CaseSpec, NormPackage, Source};
 
 use crate::down::way_down;
+use crate::facings::rests;
 use crate::frame::{
     chords, clip, kn_mm3, level, net, rect, ring_poly, xy, Frame, Plate, PlateKind, Post,
 };
-use crate::map::Seg;
+use crate::map::{hung_kg_m2, Seg};
 use crate::place::{snow_of, SnowHere};
 use crate::rules::struct_rules;
 use crate::snow::{most, snow_ways, Lies, OnRoofs, Patch};
@@ -102,6 +103,9 @@ struct Texts {
     /// Of a wall whose density holds its plaster, and of any other.
     wall: String,
     wall_bare: String,
+    /// A layer before a wall that hangs on it, and one that stands by itself.
+    wall_before: String,
+    wall_facing: String,
     stair: String,
     soil: String,
     people: String,
@@ -486,6 +490,22 @@ impl<'a> Builder<'a> {
             let (id, a, z) = (b.id.clone(), x.at(lo), x.at(hi));
             self.line(&id, &own, a, z, [q, q]);
         }
+        // The flanks the facings stand on, beside their beams (PR 4.9).
+        for i in 0..self.f.bars.len() {
+            let b = &self.f.bars[i];
+            let Some(l) = b.flank else { continue };
+            let [near, far] = l.aside;
+            let area = ((far - near).abs() * b.h) as f64;
+            mm3 += area * (l.ends[1] - l.ends[0]) as f64;
+            let q = b.kn_mm3 * area * 1000.0;
+            let middle = b.seg.pos + (near + far) / 2;
+            let at = |t: i64| match b.seg.along_x {
+                true => (t, middle),
+                false => (middle, t),
+            };
+            let (id, a, z) = (b.id.clone(), at(l.ends[0]), at(l.ends[1]));
+            self.line(&id, &own, a, z, [q, q]);
+        }
         for i in 0..self.f.posts.len() {
             let c = &self.f.posts[i];
             let (hx, hy) = (c.sides.0 / 2, c.sides.1 / 2);
@@ -574,10 +594,24 @@ impl<'a> Builder<'a> {
     fn rest(
         &mut self,
         z: i64,
+        ends: ((i64, i64), (i64, i64)),
+        parts: Vec<Stretch>,
+        t: &Tag,
+        ground: bool,
+    ) {
+        self.rest_beside(z, ends, parts, t, ground, (0, 0));
+    }
+
+    /// The same of a load that lies `aside` of the line, as a facing does before the wall: a
+    /// beam along the line carries it there on its flank, a raft where it is.
+    fn rest_beside(
+        &mut self,
+        z: i64,
         (a, b): ((i64, i64), (i64, i64)),
         parts: Vec<Stretch>,
         t: &Tag,
         ground: bool,
+        aside: (i64, i64),
     ) {
         let (dx, dy) = ((b.0 - a.0) as f64, (b.1 - a.1) as f64);
         let len = (dx * dx + dy * dy).sqrt();
@@ -586,8 +620,8 @@ impl<'a> Builder<'a> {
         }
         let at = |t: f64| {
             (
-                (a.0 as f64 + dx * t / len).round() as i64,
-                (a.1 as f64 + dy * t / len).round() as i64,
+                (a.0 as f64 + dx * t / len).round() as i64 + aside.0,
+                (a.1 as f64 + dy * t / len).round() as i64 + aside.1,
             )
         };
         let (first, last) = (parts[0].from, parts[parts.len() - 1].to);
@@ -620,7 +654,11 @@ impl<'a> Builder<'a> {
                 take(u.min(v), u.max(v), &x.id);
             }
         }
+        // A floor reaches to the axis of its edge beam, a raft beyond it.
+        let raft = |s: &Plate| s.kind == PlateKind::Raft;
         for s in self.f.floors_at(z) {
+            let by = if raft(s) { aside } else { (0, 0) };
+            let [a, b] = [a, b].map(|q| (q.0 + by.0, q.1 + by.1));
             for (u, v) in line_inside(a, b, &s.contour, &s.wells) {
                 take(u, v, &s.id);
             }
@@ -757,6 +795,58 @@ impl<'a> Builder<'a> {
                 let parts = wall_stretches(&piece, &holes, solid, filled);
                 self.rest(z0 + piece.base_mm, ends, parts, &t, l == 0);
             }
+            // What hangs on the core passes in front of the columns and of the beams, and round
+            // the corners of the house.
+            let hung = hung_kg_m2(p, w, ty) * G / 1000.0 / 1000.0;
+            if hung > 0.0 {
+                let base_mm = match foot(p) {
+                    Some(z) if l == 0 => z - z0,
+                    _ => 0,
+                };
+                for s in w.top().windows(2).filter(|s| s[1].0 - s[0].0 > 0.5) {
+                    let piece = Piece {
+                        from_mm: s[0].0,
+                        to_mm: s[1].0,
+                        base_mm,
+                        height_mm: s[0].1.round() as i64,
+                        height_to_mm: s[1].1.round() as i64,
+                    };
+                    let parts = wall_stretches(&piece, &holes, hung, 0.0);
+                    self.rest(z0 + base_mm, ends, parts, &t, l == 0);
+                }
+            }
+        }
+    }
+
+    /// The facings that stand by themselves, where they come down ([`crate::facings`]).
+    fn facings(&mut self) {
+        let p = self.f.p;
+        let foot = foot(p);
+        let levels: Vec<sikkatu_model::Level> =
+            self.f.levels.iter().map(|l| (*l).clone()).collect();
+        for r in rests(p, &levels) {
+            let z = match (r.floor, levels.get(r.floor), levels.last()) {
+                (0, Some(l), _) => foot.unwrap_or(l.elevation_mm.0),
+                (_, Some(l), _) => l.elevation_mm.0,
+                (_, None, Some(l)) => l.elevation_mm.0 + l.height_mm.0,
+                _ => continue,
+            };
+            let (Some(first), Some(last)) = (r.runs.first(), r.runs.last()) else {
+                continue;
+            };
+            let (from, to) = (first.from.round() as i64, last.to.round() as i64);
+            let out = r.out.round() as i64;
+            let (ends, aside) = match r.along_x {
+                true => (((from, r.pos), (to, r.pos)), (0, out)),
+                false => (((r.pos, from), (r.pos, to)), (out, 0)),
+            };
+            let parts = r.runs.iter().map(|x| Stretch {
+                from: x.from - from as f64,
+                to: x.to - from as f64,
+                q: x.q,
+            });
+            let t = tag(1, LoadWhat::Wall, Some(r.wall.as_str()));
+            self.rest_beside(z, ends, parts.collect(), &t, r.floor == 0, aside);
         }
     }
 
@@ -1041,6 +1131,13 @@ impl<'a> Builder<'a> {
             self.point(&id, &tag(1, LoadWhat::Soil, None), at, kn);
         }
     }
+}
+
+/// The top of what the outside walls stand on: of the grade beams or of the raft.
+fn foot(p: &Project) -> Option<i64> {
+    let carries = |f: &&sikkatu_model::Footing| f.kind != FootingKind::PileCap;
+    let all = p.structure.footings.iter().filter(carries);
+    all.map(|f| f.top_z_mm.0).min()
 }
 
 /// The loads of a piece of a wall along its axis: its height without the openings times
@@ -2121,12 +2218,38 @@ fn values(
         add(
             1,
             LoadWhat::Wall,
-            of,
+            of.clone(),
             kpa,
             LoadPer::Face,
             text,
             t.own_data.clone(),
         );
+        for l in &ty.outside {
+            let of_layer = |m: &&sikkatu_model::Material| Some(&m.id) == l.material.as_ref();
+            let Some(m) = p.lib.materials.iter().find(of_layer) else {
+                continue;
+            };
+            let kpa = kn_mm3(m.density_kg_m3.0) * l.thickness_mm.0 as f64 * 1e6;
+            let said = if l.stands {
+                &t.wall_facing
+            } else {
+                &t.wall_before
+            };
+            let text = said
+                .replace("{grade}", &m.grade)
+                .replace("{mm}", &l.thickness_mm.0.to_string())
+                .replace("{density}", &num(m.density_kg_m3.0));
+            let source = t.own_data.clone();
+            add(
+                1,
+                LoadWhat::Wall,
+                of.clone(),
+                kpa,
+                LoadPer::Face,
+                text,
+                source,
+            );
+        }
     }
     let o = &w.opening;
     let (text, source) = (layers(o), cited(&o.source));
@@ -2298,9 +2421,9 @@ fn round1(v: f64) -> f64 {
 /// the foundation.
 pub fn build(p: &Project, op: u64) -> Result<(Loads, LoadsReport), NoLoads> {
     let (mut loads, report) = cases_of(p, op)?;
-    for kind in [Masonry::Aac, Masonry::HollowBlock, Masonry::Brick] {
+    for kind in Masonry::ALL {
         let mut other = p.clone();
-        build_walls(&mut other, kind);
+        build_walls(&mut other, kind, op);
         if let Some(t) = cases_of(&other, op)?.0.house_t {
             loads.house_t_if.insert(kind, t);
         }
@@ -2361,6 +2484,7 @@ fn cases_of(p: &Project, op: u64) -> Result<(Loads, LoadsReport), NoLoads> {
     let concrete_m3 = b.frame();
     b.floors(norms);
     b.walls();
+    b.facings();
     b.stairs(norms);
     b.things();
     b.soil();

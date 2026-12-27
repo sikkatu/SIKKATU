@@ -72,6 +72,8 @@ pub struct Land<'a> {
     /// The box round it: x0, y0, x1, y1.
     pub bounds: (i64, i64, i64, i64),
     pub plot_m2: f64,
+    /// From the axis of an outside wall to its outside face, mm.
+    pub wall: i64,
     /// The side of the entrance, where the road is.
     pub side: Side,
     /// The angle from +y to the north, degrees.
@@ -146,8 +148,7 @@ type Size = (f64, [i64; 4]);
 
 /// The sizes near `target` mm², the most promising first.
 fn sizes(c: &Corner, w: &Weights, target: f64, land: &Land) -> Vec<Size> {
-    let rules = plan_rules();
-    let h = rules.wall_external_mm / 2;
+    let h = land.wall;
     let step = w.search.footprint_step_mm;
     let (bx0, by0, bx1, by1) = land.bounds;
     let least = c.wing_mm + c.yard_mm;
@@ -198,7 +199,7 @@ pub fn corners(p: &Project, target: f64, w: &Weights, land: &Land) -> Vec<Footpr
     let rules = plan_rules();
     let c = &w.corner;
     let (bx0, by0, bx1, by1) = land.bounds;
-    let h = rules.wall_external_mm / 2;
+    let h = land.wall;
     let lat = rules.lattice_mm;
     let up = |v: i64| v.div_euclid(lat) * lat + if v.rem_euclid(lat) > 0 { lat } else { 0 };
     let down = |v: i64| v.div_euclid(lat) * lat;

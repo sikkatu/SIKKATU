@@ -33,6 +33,7 @@ pub mod column;
 pub mod courses;
 pub mod crack;
 pub mod cutting;
+pub mod flanks;
 pub mod flights;
 pub mod floor;
 pub mod ground;

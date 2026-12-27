@@ -19,12 +19,11 @@ use std::collections::BTreeMap;
 
 use sikkatu_geom::ortho::{minus, or, Raster, Rect};
 use sikkatu_geom::Poly;
-use sikkatu_model::catalog::{default_masonry, masonry_name, wall_density};
 use sikkatu_model::program::plan_rules;
 use sikkatu_model::units::{Mm, Real, Xy};
 use sikkatu_model::{
-    Arch, GrdId, GridAxis, GridDir, Level, LvlId, MatId, Material, MaterialKind, Project, Space,
-    WalId, Wall, WallType, WtpId,
+    Arch, GrdId, GridAxis, GridDir, Level, LvlId, Material, Project, Space, WalId, Wall, WallType,
+    WtpId,
 };
 use sikkatu_verify::plan::{fill, plan_texts};
 
@@ -88,6 +87,25 @@ pub(crate) struct Seg {
     pub(crate) inside_high: bool,
     /// The rooms on the low and the high side of the line (indices of the rooms drawn).
     pub(crate) sides: Sides,
+}
+
+impl Seg {
+    /// The strip the wall takes of the plan. `half`: how far an outside wall and a partition come
+    /// into the rooms from their axes; `out`: how far an outside wall goes on the other side,
+    /// where a terrace may be.
+    pub(crate) fn strip(&self, half: [i64; 2], out: i64) -> Poly {
+        let h = half[usize::from(!self.external)];
+        let (low, high) = match (self.external, self.inside_high) {
+            (true, true) => (out, h),
+            (true, false) => (h, out),
+            (false, _) => (h, h),
+        };
+        if self.along_x {
+            Rect::new(self.lo, self.pos - low, self.hi, self.pos + high).poly()
+        } else {
+            Rect::new(self.pos - low, self.lo, self.pos + high, self.hi).poly()
+        }
+    }
 }
 
 /// What lies on each side of a stretch of a line: a room or the outside.
@@ -358,8 +376,6 @@ pub(crate) fn segments_of(level: usize, rooms: &[(usize, Vec<Edge>)], by: &Betwe
 /// the walls the storey gets leave them: the area less the strips of the walls, each
 /// side less half the thickest wall along it.
 pub fn level_nets(prog: &Program, level: usize, rooms: &[(usize, Rect)]) -> Vec<(i128, i64, i64)> {
-    let rules = plan_rules();
-    let (ext_t, int_t) = (rules.wall_external_mm, rules.wall_internal_mm);
     let open = |i: usize| prog.rooms[i].open;
     let merged = |a: usize, b: usize| prog.merged(a, b);
     let segs = segments(
@@ -370,17 +386,8 @@ pub fn level_nets(prog: &Program, level: usize, rooms: &[(usize, Rect)]) -> Vec<
             merged: &merged,
         },
     );
-    let strips: Vec<Poly> = segs
-        .iter()
-        .map(|s| {
-            let h = if s.external { ext_t / 2 } else { int_t / 2 };
-            if s.along_x {
-                Rect::new(s.lo, s.pos - h, s.hi, s.pos + h).poly()
-            } else {
-                Rect::new(s.pos - h, s.lo, s.pos + h, s.hi).poly()
-            }
-        })
-        .collect();
+    let strip = |s: &Seg| s.strip(prog.half, prog.out);
+    let strips: Vec<Poly> = segs.iter().map(strip).collect();
     let room_polys: Vec<Poly> = rooms.iter().map(|(_, r)| r.poly()).collect();
     let refs: Vec<&Poly> = strips.iter().chain(room_polys.iter()).collect();
     let ras = Raster::new(&refs, &[]);
@@ -391,7 +398,7 @@ pub fn level_nets(prog: &Program, level: usize, rooms: &[(usize, Rect)]) -> Vec<
     let half = |along_x: bool, pos: i64, lo: i64, hi: i64| -> i64 {
         segs.iter()
             .filter(|s| s.along_x == along_x && s.pos == pos && s.lo < hi && lo < s.hi)
-            .map(|s| if s.external { ext_t / 2 } else { int_t / 2 })
+            .map(|s| prog.half[usize::from(!s.external)])
             .max()
             .unwrap_or(0)
     };
@@ -528,44 +535,12 @@ pub fn build_rooms(
             })
             .collect()
     };
-    let mat = MatId::new(next(p, "mat"));
-    let (ext_t, int_t) = (rules.wall_external_mm, rules.wall_internal_mm);
-    let wtp0 = next(p, "wtp");
+    // What the walls are made of, as the user has said it or by habit (PR 4.3, PR 4.9).
+    let made = sikkatu_model::walls::made(p);
+    let half = made.inside_mm();
+    let (wtp0, mat0) = (next(p, "wtp"), next(p, "mat"));
     let (ext_id, int_id) = (WtpId::new(wtp0), WtpId::new(wtp0 + 1));
-    // What the user has said the walls are built of (PR 4.3).
-    let said = p.design_settings.walls;
-    let materials = vec![Material {
-        id: mat.clone(),
-        kind: MaterialKind::Masonry,
-        grade: match said {
-            Some(kind) => masonry_name(kind).to_string(),
-            None => t.masonry.clone(),
-        },
-        norm_class: "masonry".into(),
-        density_kg_m3: Real(wall_density(said.unwrap_or_else(default_masonry))),
-        origin: None,
-    }];
-    let name = |tpl: &str, th: i64| fill(tpl, &[("t", th.to_string())]);
-    let wall_types = vec![
-        WallType {
-            id: ext_id.clone(),
-            name: name(&t.wall_external, ext_t),
-            thickness_mm: Mm(ext_t),
-            material: mat.clone(),
-            infill_gap: false,
-            u_w_m2k: None,
-            origin: None,
-        },
-        WallType {
-            id: int_id.clone(),
-            name: name(&t.wall_internal, int_t),
-            thickness_mm: Mm(int_t),
-            material: mat,
-            infill_gap: false,
-            u_w_m2k: None,
-            origin: None,
-        },
-    ];
+    let (materials, wall_types) = sikkatu_model::walls::types(p, &made, mat0, wtp0);
     let open = |i: usize| rooms[i].open;
     let by = Between {
         open: &open,
@@ -696,14 +671,7 @@ pub fn build_rooms(
         let strips: Vec<Poly> = segs
             .iter()
             .filter(|s| s.level == l)
-            .map(|s| {
-                let h = if s.external { ext_t / 2 } else { int_t / 2 };
-                if s.along_x {
-                    Rect::new(s.lo, s.pos - h, s.hi, s.pos + h).poly()
-                } else {
-                    Rect::new(s.pos - h, s.lo, s.pos + h, s.hi).poly()
-                }
-            })
+            .map(|s| s.strip(half, made.out_mm()))
             .collect();
         let on: Vec<usize> = (0..rooms.len())
             .filter(|&i| rooms[i].level == l && !rooms[i].void)

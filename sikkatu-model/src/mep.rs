@@ -1131,7 +1131,15 @@ impl MepOpening {
                 let level = p.levels.iter().find(|l| l.id == w.level)?;
                 let end = |q: Xy| [mm(q.0), mm(q.1)];
                 let z = mm(level.elevation_mm) + mm(self.axis_z_mm?);
-                side(end(w.a), end(w.b), z)
+                let at = side(end(w.a), end(w.b), z)?;
+                // Halfway through all that covers it: the outside is on the right of an outside
+                // wall (PR 4.9).
+                let out = crate::facade::type_of(p, w).map_or(0.0, |ty| {
+                    let [inside, core] = ty.faces();
+                    (core + ty.outside_mm() as f64 - inside) / 2.0
+                });
+                let (_, [x, y]) = crate::facade::ways(w)?;
+                Some([at[0] + x * out, at[1] + y * out, z])
             }
             HostId::Slab(id) => {
                 let s = p.structure.slabs.iter().find(|s| &s.id == id)?;
@@ -1158,11 +1166,8 @@ impl MepOpening {
         match &self.host {
             HostId::Wall(id) => {
                 let w = p.arch.walls.iter().find(|w| &w.id == id)?;
-                let types = &p.lib.wall_types;
-                types
-                    .iter()
-                    .find(|t| t.id == w.wall_type)
-                    .map(|t| t.thickness_mm)
+                let ty = crate::facade::type_of(p, w)?;
+                Some(Mm(ty.thickness_mm.0 + ty.outside_mm()))
             }
             HostId::Slab(id) => {
                 let s = p.structure.slabs.iter().find(|s| &s.id == id)?;

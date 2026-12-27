@@ -358,20 +358,30 @@ impl<'a> House<'a> {
         })
     }
 
-    /// Whether the beam that crosses under an end of the line `l` has bars between those in its
-    /// corners there, in the first row.
-    fn busy(&self, l: usize, end: usize, chosen: &[Tied]) -> bool {
-        let ids = &self.lines[l];
-        let b = &self.beams[ids[end * (ids.len() - 1)]];
-        let Some(c) = self.crossing(b, end).filter(|_| b.along_x) else {
-            return false;
-        };
+    /// The line that crosses an end of a beam, and how many bars of what thickness it has there
+    /// between those in its corners, in the first row.
+    pub(crate) fn across(
+        &self,
+        b: &Beam,
+        end: usize,
+        chosen: &[Tied],
+    ) -> Option<(usize, u32, i64)> {
+        let c = self.crossing(b, end)?;
         let spans = self.lines[c].iter().map(|i| self.beams[*i].ends);
         let at = spans.enumerate().find_map(|(i, ends)| {
             let k = ends.iter().position(|v| *v == b.across)?;
             Some(i + k)
         });
-        at.is_some_and(|j| chosen[c].over[j].row.n > 0)
+        let row = at.map(|j| chosen[c].over[j].row);
+        Some((c, row.map_or(0, |r| r.n), row.map_or(0, |r| r.d)))
+    }
+
+    /// Whether the beam that crosses under an end of the line `l` has bars between those in its
+    /// corners there, in the first row.
+    fn busy(&self, l: usize, end: usize, chosen: &[Tied]) -> bool {
+        let ids = &self.lines[l];
+        let b = &self.beams[ids[end * (ids.len() - 1)]];
+        b.along_x && self.across(b, end, chosen).is_some_and(|o| o.1 > 0)
     }
 
     /// The beams that end on the beam `i` between its ends, with what they bring.

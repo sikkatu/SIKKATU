@@ -32,7 +32,9 @@ use sikkatu_norms::country::{CatalogPile, Country};
 use sikkatu_norms::pile::Limit;
 use sikkatu_norms::NormPackage;
 
-use crate::foundation::{shallow_advised, Ask, Bearing, Foundation, NoFoundation, Post, Why};
+use crate::foundation::{
+    as_deep, on_one, shallow_advised, Ask, Bearing, Faced, Foundation, NoFoundation, Post, Why,
+};
 use crate::loads::{block, down, grade, Load};
 use crate::map::{Map, Seg};
 use crate::piles::{lengths, Driven};
@@ -247,6 +249,7 @@ impl Lib<'_> {
             grade: grade.to_string(),
             norm_class: class.to_string(),
             density_kg_m3: Real(density),
+            lambda_w_mk: None,
             origin: Some(self.origin.clone()),
         });
         id
@@ -554,6 +557,19 @@ pub fn derive_grown(
                 (*x, b, h)
             })
             .collect();
+        // Under a facing they are wider, and as deep as the deepest of them.
+        let (faced, out_mm) = faced(p, &s);
+        let deep: Vec<(Seg, i64)> = rough.iter().map(|(x, _, h)| (*x, *h)).collect();
+        let deep = as_deep(&faced, &deep);
+        let rough = rough.into_iter().zip(deep).map(|((x, b, _), h)| {
+            let flank = if on_one(&faced, &x) {
+                (out_mm - b / 2).max(0)
+            } else {
+                0
+            };
+            (x, b + flank, h)
+        });
+        let rough: Vec<(Seg, i64, i64)> = rough.collect();
         let low = grade(&m, &rough);
         for c in &s.columns {
             let area = i128::from(c.sides[0]) * i128::from(c.sides[1]);
@@ -594,6 +610,8 @@ pub fn derive_grown(
             bearing: &Ground { p, norms, ratio },
             wish: p.design_settings.foundation,
             want: &want,
+            faced: &faced,
+            out_mm,
         };
         let chosen = match grown.kind {
             Some(kind) => ask.of_kind(kind).map(|f| (f, None)),
@@ -702,6 +720,52 @@ fn settings(q: &mut Project, made: &Made, report: &mut Report) {
     }
 }
 
+/// The walls with a facing that stands on the foundation, and how far from their axes the outside
+/// face of it is round the columns of `s`; none, and 0, where there is no such facing.
+fn faced(p: &Project, s: &Scheme) -> (Vec<Faced>, i64) {
+    if p.design_settings.wall_layers.is_none() {
+        return (Vec::new(), 0);
+    }
+    let half = s.columns.iter().flat_map(|c| c.sides).max().unwrap_or(0) / 2;
+    let made = sikkatu_model::walls::made_round(p, half);
+    let lowest = p.levels.iter().map(|l| l.elevation_mm.0).min();
+    let low = |w: &sikkatu_model::Wall| {
+        let l = p.levels.iter().find(|l| l.id == w.level);
+        l.map(|l| l.elevation_mm.0) == lowest
+    };
+    let all = sikkatu_model::facade::skins(p).into_iter();
+    let all = all.filter(|k| k.layer.stands && low(k.wall));
+    let one = |k: sikkatu_model::facade::Skin| {
+        let (a, b) = (k.wall.a, k.wall.b);
+        let seg = Seg::between((a.0 .0, a.1 .0), (b.0 .0, b.1 .0));
+        let (_, out) = sikkatu_model::facade::ways(k.wall)?;
+        let sign = if out[usize::from(seg.along_x)] > 0.0 {
+            1
+        } else {
+            -1
+        };
+        Some(Faced { seg, sign })
+    };
+    let all: Vec<Faced> = all.filter_map(one).collect();
+    let out_mm = if all.is_empty() { 0 } else { made.out_mm() };
+    (all, out_mm)
+}
+
+/// What covers the walls clears the columns of the frame there is now, and the grade beams get
+/// their flanks under a facing that stands by itself (PR 4.9). `old`: the footings there were.
+fn cover(q: &mut Project, old: &[Footing], origin: &Origin) {
+    if q.design_settings.wall_layers.is_some() {
+        let made = sikkatu_model::walls::made(q);
+        sikkatu_model::walls::lay(q, &made, origin);
+    }
+    let all = sikkatu_model::facade::flanks(q);
+    for f in &mut q.structure.footings {
+        f.flank = all.iter().find(|l| l.0 == f.id).map(|l| l.1);
+        let was = old.iter().find(|o| o.id == f.id);
+        *f = settle(was, f.clone());
+    }
+}
+
 /// The model with the frame in it.
 fn write(
     p: &Project,
@@ -726,7 +790,12 @@ fn write(
     let mut report = Report::default();
     let old = p.structure.clone();
     // The library: what the old frame alone used goes.
-    let held: BTreeSet<&MatId> = p.lib.wall_types.iter().map(|t| &t.material).collect();
+    let types = p.lib.wall_types.iter();
+    let of_walls = types.flat_map(|t| {
+        let outside = t.outside.iter().filter_map(|l| l.material.as_ref());
+        std::iter::once(&t.material).chain(outside)
+    });
+    let held: BTreeSet<&MatId> = of_walls.collect();
     let ours = |o: &Option<Origin>| o.as_ref().is_some_and(|o| o.rule == "struct.derive");
     q.lib
         .materials
@@ -998,6 +1067,7 @@ fn write(
                 top_z_mm: Mm(f.top_z),
                 thickness_mm: Some(Mm(f.thickness_mm)),
                 section: None,
+                flank: None,
                 piles: of,
                 material: mat.clone(),
                 origin: by(),
@@ -1017,6 +1087,7 @@ fn write(
                 top_z_mm: Mm(f.grade_z),
                 thickness_mm: None,
                 section: Some(section),
+                flank: None,
                 piles: Vec::new(),
                 material: mat.clone(),
                 origin: by(),
@@ -1096,6 +1167,7 @@ fn write(
         .materials
         .retain(|x| used.1.contains(&x.id) || held.contains(&x.id) || !ours(&x.origin));
     q.meta.next_id = ids.0;
+    cover(&mut q, &old.footings, &origin);
     let now = SchemaVersion::parse(SCHEMA_VERSION).expect("valid version");
     if q.meta.schema_version.numbers() < now.numbers() {
         q.meta.schema_version = now;

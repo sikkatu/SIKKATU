@@ -220,6 +220,55 @@ fn iterate_makes_larger_what_is_too_small() {
     assert_eq!(all[all.len() - 1]["wrong"], json!([]));
 }
 
+/// b09 with walls of panels and a facing of bricks, on a raft: a pile near its edge goes through it.
+/// The edge goes farther out, inside the plot, and the raft grows no thicker for it. The same call
+/// once more, with the loads of that house in the project, comes to the same house (PR 4.9).
+#[test]
+fn iterate_moves_the_edge_of_a_raft_out() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = &planned(dir.path(), "b09");
+    let walls = json!({
+        "outer": {"of": "rc_panel", "thickness_mm": 100},
+        "insulation": {"of": "stone_wool"},
+        "facing": {"of": "brick"},
+        "quote": "panels, stone wool, bricks",
+    });
+    ok("walls.set", walls, root);
+    let frame = json!({"country": "th", "foundation": "raft"});
+    ok("struct.derive", frame, root);
+    ok("loads.build", json!({}), root);
+    ok("solve.run", json!({}), root);
+    let e = refused("design.run", json!({}), root);
+    assert_eq!(e["data"]["reason"], "design-too-weak");
+    // From where to where the raft goes, and how thick it is.
+    let raft = |p: &Project| -> ([i64; 4], i64) {
+        let is = |f: &&sikkatu_model::Footing| f.kind == sikkatu_model::FootingKind::Raft;
+        let f = p.structure.footings.iter().find(is).unwrap();
+        let all = f.contour.as_ref().unwrap();
+        let (xs, ys) = (all.iter().map(|q| q.0 .0), all.iter().map(|q| q.1 .0));
+        let ends = [xs.clone().min(), ys.clone().min(), xs.max(), ys.max()];
+        (ends.map(Option::unwrap), f.thickness_mm.unwrap().0)
+    };
+    let (was, thick) = raft(&model(root));
+    let a = ok("design.iterate", json!({}), root);
+    holds(root, &a);
+    let out = a["raft_out_mm"].as_i64().unwrap();
+    assert!((100..=800).contains(&out) && out % 100 == 0, "{a}");
+    let (now, same) = raft(&model(root));
+    assert_eq!(
+        now,
+        [was[0] - out, was[1] - out, was[2] + out, was[3] + out]
+    );
+    assert_eq!((same, &a["changed"]), (thick, &json!([])));
+    assert_eq!(turns(root, &a["run"])[1]["raft_out_mm"], json!(out));
+    let again = ok("design.iterate", json!({}), root);
+    holds(root, &again);
+    assert_eq!(
+        (&again["run"], raft(&model(root))),
+        (&a["run"], (now, same))
+    );
+}
+
 /// The beams of b02 fixed at 200 x 300: `design.run` names the slabs there is no room for bars in
 /// and what a person has fixed; the cycle finds that it is the beams, and that 200 x 400 is
 /// enough. The project stays as it was, and with that size the house holds.

@@ -16,6 +16,7 @@
 use std::collections::BTreeMap;
 
 use serde::Serialize;
+use sikkatu_model::units::poly;
 use sikkatu_model::{
     BeamKind, FixedSize, FootingKind, FoundationKind, GrdId, Node, Project, SizeOf, SizeWord,
     SlabKind,
@@ -23,6 +24,7 @@ use sikkatu_model::{
 use sikkatu_norms::country::Country;
 use sikkatu_norms::NormPackage;
 
+use crate::foundation::grown;
 use crate::map::{Map, Seg};
 use crate::rules::struct_rules;
 
@@ -245,6 +247,30 @@ pub fn size_of(p: &Project, id: &str) -> Option<Size> {
     thick.or_else(|| sides(f.section.as_ref()?))
 }
 
+/// By how many steps of `step` mm the edge of the raft of `p` may go farther out on all of its
+/// sides, `most` of them at the most: no farther than the boundary of the plot.
+pub fn raft_room(p: &Project, step: i64, most: u32) -> u32 {
+    let Some(plot) = p.site.boundary.as_ref().map(|b| poly(&b.value)) else {
+        return most;
+    };
+    let rafts = p
+        .structure
+        .footings
+        .iter()
+        .filter(|f| f.kind == FootingKind::Raft);
+    let rafts: Vec<_> = rafts
+        .filter_map(|f| f.contour.as_deref())
+        .map(poly)
+        .collect();
+    let inside = |n: &u32| {
+        rafts.iter().all(|r| {
+            let wide = grown(r, step * i64::from(*n));
+            wide.is_some_and(|w| sikkatu_geom::difference(&w, &plot).is_ok_and(|d| d.area() == 0))
+        })
+    };
+    (0..=most).rev().find(inside).unwrap_or(0)
+}
+
 impl Fixed {
     /// The fixed sizes of the model, those of its parts by where these stand in its frame, and
     /// those whose part that frame does not have.
@@ -313,6 +339,8 @@ pub struct Grown {
     pub under: BTreeMap<(i64, i64), f64>,
     /// The largest distance of the piles along the outside walls on a raft, mm.
     pub pile_span_mm: Option<i64>,
+    /// How much farther out the edge of a raft goes than the rules say, mm (PR 4.9).
+    pub raft_out_mm: i64,
 }
 
 /// All that a frame is asked for beyond the rules.

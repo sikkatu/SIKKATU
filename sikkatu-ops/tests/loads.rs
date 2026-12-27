@@ -282,7 +282,7 @@ fn snow_lies_one_way_at_a_time() {
 #[test]
 fn walls_the_user_names() {
     let dir = project("house-a", |p| {
-        sikkatu_struct::build_walls(p, sikkatu_model::Masonry::HollowBlock);
+        sikkatu_struct::build_walls(p, sikkatu_model::Masonry::HollowBlock, 1);
         p.design_settings.walls = None;
     });
     let d = dir.path();

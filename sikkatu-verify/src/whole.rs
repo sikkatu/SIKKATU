@@ -24,15 +24,16 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::json;
-use sikkatu_geom::ortho::{minus, or, Raster, Rect};
+use sikkatu_geom::ortho::{minus, or, Raster};
 use sikkatu_geom::Poly;
+use sikkatu_model::facade::body;
 use sikkatu_model::lang::num2;
 use sikkatu_model::program::plan_rules;
 use sikkatu_model::units::poly;
 use sikkatu_model::{Code, Issue, LvlId, OpeningKind, Project, Roof, Space};
 
 use crate::layout::{holds_point, room_at, room_sides, wall_line};
-use crate::plan::{double_height, fill, levels_in_order, plan_texts, wall_thickness};
+use crate::plan::{double_height, fill, levels_in_order, plan_texts};
 
 /// The net area of each room of storey `level` in mm², as the generator and the edits
 /// work it out: the contour less the strips of the walls of the storey, counted in
@@ -43,15 +44,7 @@ pub fn net_areas(p: &Project, level: &LvlId) -> Vec<(usize, i128)> {
         .walls
         .iter()
         .filter(|w| &w.level == level)
-        .filter_map(|w| {
-            let l = wall_line(w)?;
-            let h = wall_thickness(p, w) / 2;
-            Some(if l.along_x {
-                Rect::new(l.lo, l.pos - h, l.hi, l.pos + h).poly()
-            } else {
-                Rect::new(l.pos - h, l.lo, l.pos + h, l.hi).poly()
-            })
-        })
+        .filter_map(|w| Some(body(p, w)?.poly()))
         .collect();
     let rooms: Vec<(usize, Poly)> = p
         .arch

@@ -75,6 +75,8 @@
   "roof_eaves": {"short": ", aleros cortos", "long": ", aleros largos"},
   "roof_top": ", la parte alta a no más de {m} m sobre el piso del primer nivel",
   "roof_none": "Techo sin definir; por omisión, {roof}.",
+  "walls": "Muros exteriores: {layers}; {mm} mm en total.",
+  "wall_layer": "{name} {mm} mm",
   "roofs": {
     "gable": "a dos aguas",
     "hip": "a cuatro aguas",
