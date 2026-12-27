@@ -11,6 +11,7 @@ use sikkatu_model::catalog::{flights, STAIR_WAIST_MM};
 use sikkatu_model::rebar::Role;
 use sikkatu_model::{Project, Stair, StairHand, StairKind, StairStart, Xy};
 
+use crate::mats::Rib;
 use crate::net::Net;
 use crate::practice::practice;
 use crate::rod::{plus, radius, times, P3};
@@ -177,8 +178,23 @@ fn evenly(long: f64, step: f64) -> Vec<f64> {
     (0..=gaps as u32).map(of).collect()
 }
 
+/// How the bars of a strip give way to those of the floors, mm: how much more concrete than they
+/// need those along the bottom of its flights and along their top have over them, and how much
+/// lower than they could those of the bottom end in the floor above.
+#[derive(Clone, Copy, Debug, Default)]
+struct Aside {
+    deeper: [f64; 2],
+    lower: f64,
+}
+
 /// How the bars go along a strip whose steps are so high and so deep.
-fn drawn(s: &Strip, b: &Bars, floors: &Floors, [rise, tread]: [f64; 2]) -> Drawn {
+fn drawn(
+    s: &Strip,
+    b: &Bars,
+    floors: &Floors,
+    [rise, tread]: [f64; 2],
+    Aside { deeper, lower }: Aside,
+) -> Drawn {
     /// How far a bar goes on in a floor, and how much farther it may; how much longer an end
     /// that is turned from one face to the other may be, mm.
     const ON: f64 = 340.0;
@@ -210,7 +226,10 @@ fn drawn(s: &Strip, b: &Bars, floors: &Floors, [rise, tread]: [f64; 2]) -> Drawn
             Part::Steps(n) => {
                 let (run, up) = (f64::from(n - 1) * tread, z + f64::from(*n) * rise);
                 // The two lines of its bars, and where each is at a height.
-                let lines = [z - waist + low * slant, z - high * slant];
+                let lines = [
+                    z - waist + (low + deeper[0]) * slant,
+                    z - (high + deeper[1]) * slant,
+                ];
                 let height = |line: usize, u: f64| lines[line] + (u - at) * k;
                 let place = |line: usize, v: f64| at + (v - lines[line]) / k;
                 if i == 0 {
@@ -219,6 +238,12 @@ fn drawn(s: &Strip, b: &Bars, floors: &Floors, [rise, tread]: [f64; 2]) -> Drawn
                     let foot = place(0, deep);
                     bottom = vec![[foot - ON, deep], [foot, deep]];
                     top = vec![[place(1, deep), deep]];
+                    // Between a raft and the floor over it there is concrete under the steps
+                    // only: there those of the top go down right behind the first riser.
+                    let front = at + high;
+                    if place(1, floors.foot[0]) < front && floors.foot[0] < s.low {
+                        top = vec![[front, deep], [front, height(1, front)]];
+                    }
                     begin = [MORE, 0.0];
                 } else {
                     // Those of the bottom of the landing go round the bend: they are pressed
@@ -242,7 +267,8 @@ fn drawn(s: &Strip, b: &Bars, floors: &Floors, [rise, tread]: [f64; 2]) -> Drawn
                     up - high
                 };
                 let face = if floor {
-                    floors.above[0].min(floors.above[1]) - 1.5 * (thick + thin) / 2.0 - 1.0
+                    let over = floors.above[0].min(floors.above[1]);
+                    over - 1.5 * (thick + thin) / 2.0 - 1.0 - lower
                 } else {
                     up - high
                 };
@@ -310,43 +336,114 @@ fn drawn(s: &Strip, b: &Bars, floors: &Floors, [rise, tread]: [f64; 2]) -> Drawn
     out
 }
 
-/// Lays the bars of a stair.
-pub fn lay(yard: &mut Yard, p: &Project, s: &Stair, b: &Bars, floors: &Floors) {
+impl Strip {
+    /// How far the beams beside it go into it at its two sides: there its bars keep off the
+    /// stirrups of these.
+    fn beside(&self, beams: &[Rib]) -> [f64; 2] {
+        let along_x = self.along[0].abs() > 0.5;
+        let (u, v) = if along_x { (0, 1) } else { (1, 0) };
+        let to = self.from[u] + self.along[u] * self.long;
+        let ends = [self.from[u].min(to), self.from[u].max(to)];
+        let mut out = [0.0f64; 2];
+        let beside =
+            |r: &&Rib| r.axis.along_x == along_x && r.axis.meets(ends) && r.z[1] > self.low;
+        for r in beams.iter().filter(beside) {
+            let at = (r.axis.at - self.from[v]) * self.left[v];
+            match at < self.wide / 2.0 {
+                true => out[0] = out[0].max(at + r.half),
+                false => out[1] = out[1].max(self.wide - at + r.half),
+            }
+        }
+        // One that goes right through it is under it.
+        out.map(|v| if v < self.wide / 4.0 { v } else { 0.0 })
+    }
+
+    /// The places of the bars `a` across it as far as the beam it ends in: among the bars of that
+    /// one they have no room, and nothing to do.
+    fn before(&self, a: &Across, beams: &[Rib], net: Net) -> Vec<f64> {
+        let along_x = self.along[0].abs() > 0.5;
+        let (u, v) = if along_x { (0, 1) } else { (1, 0) };
+        let middle = self.from[v] + self.left[v] * self.wide / 2.0;
+        let crossed =
+            |r: &&Rib| r.axis.along_x != along_x && r.axis.from <= middle && middle <= r.axis.to;
+        let long = a.places.last().copied().unwrap_or(0.0);
+        let to = beams.iter().filter(crossed).filter_map(|r| {
+            let face = (r.axis.at - self.from[u]) * self.along[u] - r.half;
+            let way = (face - a.from[0]) / a.along[0];
+            let z = a.from[1] + way * a.along[1];
+            (way > 0.0 && r.z[0] <= z && z <= r.z[1]).then_some(way - net.d as f64)
+        });
+        match to.fold(long, f64::min) {
+            to if to < long => evenly(to.max(0.0), net.step as f64),
+            _ => a.places.clone(),
+        }
+    }
+}
+
+/// Lays the bars of a stair among the beams of the floors.
+pub fn lay(yard: &mut Yard, p: &Project, s: &Stair, b: &Bars, floors: &Floors, beams: &[Rib]) {
     let Some((strips, step)) = strips(p, s) else {
         return;
     };
     let ribs = practice().spacer_mm.ribs;
     let own = &practice().bars;
     for strip in &strips {
-        let d = drawn(strip, b, floors, step);
         let put = |[u, z]: [f64; 2], v: f64| -> P3 {
             let [x, y] = strip.from;
             plus([x, y, z], plus(times(strip.along, u), times(strip.left, v)))
         };
         let beside = ribs * b.along.d.max(b.net.d) as f64 + 1.0;
-        for (net, mandrel, lines) in [
-            (b.along, b.mandrels[0], &d.bottom),
-            (b.net, b.mandrels[1], &d.top),
-        ] {
-            let edge = b.cover + ribs * net.d as f64 / 2.0;
-            for a in lines {
+        // The bars along one of its two faces, and their places across it.
+        let rows = |k: usize, d: &Drawn| -> Vec<(Row, Vec<P3>, Vec<f64>)> {
+            let net = [b.along, b.net][k];
+            let edges = strip
+                .beside(beams)
+                .map(|v| v + b.cover + ribs * net.d as f64 / 2.0);
+            let wide = strip.wide - edges[0] - edges[1] - 3.0 * beside;
+            let one = |a: &Along| {
                 let bars = Row {
                     room: a.room,
                     part: s.id.as_str(),
                     role: Role::Flight,
                     d: net.d,
-                    r: radius(net.d as f64, mandrel),
+                    r: radius(net.d as f64, b.mandrels[k]),
                     along: strip.left,
                     most: 2.0 * own.aside_mm,
+                    out: [0.0; 2],
                 };
-                let line = a.line.iter().map(|q| put(*q, edge + a.beside * beside));
-                let wide = strip.wide - 2.0 * edge - 3.0 * beside;
-                bars.lay(
-                    yard,
-                    &line.collect::<Vec<P3>>(),
-                    &evenly(wide, net.step as f64),
-                );
-            }
+                let line = a.line.iter().map(|q| put(*q, edges[0] + a.beside * beside));
+                (bars, line.collect(), evenly(wide, net.step as f64))
+            };
+            [&d.bottom, &d.top][k].iter().map(one).collect()
+        };
+        // Where a bar of a beam crosses the way of all of them, they lie a little deeper: those of
+        // the bottom, which carry the stair, no more than a bar in a thin part may be off its
+        // place; those of the top may go under a bar of the floor. Where one of the beam is right
+        // before the tips of those of the bottom, they end under it.
+        const DEEPER: [u32; 2] = [5, 20];
+        const LOWER: [f64; 4] = [0.0, 20.0, 40.0, 60.0];
+        let mut aside = Aside::default();
+        for k in [0, 1] {
+            let ends = if k == 0 { &LOWER[..] } else { &LOWER[..1] };
+            let ways = ends
+                .iter()
+                .flat_map(|lower| (0..=DEEPER[k]).map(move |mm| (*lower, mm)));
+            let free = ways.map(|(lower, mm)| {
+                let mut way = aside;
+                way.deeper[k] = f64::from(mm);
+                way.lower += lower;
+                way
+            });
+            let mut free = free.filter(|way| {
+                let d = drawn(strip, b, floors, step, *way);
+                let mut rows = rows(k, &d).into_iter();
+                rows.all(|(bars, line, at)| bars.fits(yard, &line, &at))
+            });
+            aside = free.next().unwrap_or(aside);
+        }
+        let d = drawn(strip, b, floors, step, aside);
+        for (bars, line, at) in [0, 1].into_iter().flat_map(|k| rows(k, &d)) {
+            bars.lay(yard, &line, &at);
         }
         // Those across a flight follow one another up its slope; those across a landing go over
         // all of the stair.
@@ -365,9 +462,14 @@ pub fn lay(yard: &mut Yard, p: &Project, s: &Stair, b: &Bars, floors: &Floors) {
                 r: 0.0,
                 along: plus(times(strip.along, a.along[0]), [0.0, 0.0, a.along[1]]),
                 most: 2.0 * own.aside_mm,
+                out: [0.0; 2],
             };
             let ends = [from + b.cover + LESS, from + wide - b.cover - LESS];
-            bars.lay(yard, &ends.map(|v| put(a.from, v)), &a.places);
+            let places = match a.landing {
+                true => a.places.clone(),
+                false => strip.before(a, beams, b.net),
+            };
+            bars.lay(yard, &ends.map(|v| put(a.from, v)), &places);
         }
     }
 }

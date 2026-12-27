@@ -56,19 +56,26 @@ fn houses_go_the_whole_way() {
     assert!(house.ends_with("| passes |"), "{house}");
     // Every step has its time and its memory; the sample has its frame already.
     let seconds = cells(&page, "Seconds", "house-a");
-    assert_eq!(seconds.len(), 9, "{seconds:?}");
+    assert_eq!(seconds.len(), 10, "{seconds:?}");
     assert_eq!(seconds[2], "-");
+    // Then the same house with sizes a person has fixed.
+    assert!(
+        out.contains("house-a: with fixed sizes 1 of 1 hold\n"),
+        "{out}"
+    );
+    assert!(seconds[9] != "-", "{seconds:?}");
     let bars = cells(&page, "Bars", "house-a");
     let (used, forgives) = (bars[10].parse::<f64>(), bars[11].parse::<f64>());
     assert!(used.unwrap() <= 1.0 && forgives.unwrap() >= 1.0, "{bars:?}");
     let rafters = cells(&page, "Rafters", "house-a");
     assert_eq!(rafters[1], "steel", "{rafters:?}");
     assert!(rafters[5].parse::<f64>().unwrap() <= 1.0, "{rafters:?}");
-    // A flat roof has no rafters: that step is left out.
+    // A flat roof has no rafters: that step is left out. The other one has no sizes of a person
+    // to go with either.
     let peaks = cells(&page, "Peak of memory, MiB", "p02");
     let ran = |c: &String| c.parse::<f64>().is_ok_and(|v| v > 1.0);
     let left_out: Vec<usize> = (1..peaks.len()).filter(|i| !ran(&peaks[*i])).collect();
-    assert!(left_out.is_empty() || left_out == [3], "{peaks:?}");
+    assert!(left_out == [9] || left_out == [3, 9], "{peaks:?}");
 }
 
 /// Any project, as far as asked; and one with an error in its model stops the way there.

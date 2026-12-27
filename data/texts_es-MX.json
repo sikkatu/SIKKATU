@@ -562,7 +562,7 @@
       "grid": "la retícula",
       "levels": "los niveles",
       "geology": "los sondeos",
-      "site": "la nieve y el nivel del terreno",
+      "site": "la nieve, el nivel del terreno, los objetos pesados o las medidas fijadas",
       "struct": "la estructura",
       "lib": "los materiales y los tipos de muro",
       "norms": "el paquete de normas"

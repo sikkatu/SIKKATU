@@ -207,8 +207,8 @@ fn given(p: &Project, material: RafterKind, snow: f64) -> Given {
     }
 }
 
-/// The same as `roof.run` has it: the covering by its layers, and guards that keep the snow on a
-/// steep slope.
+/// The same as `roof.run` has it: the covering by its layers, and the snow of the frame of the
+/// house, which is that of a slope with guards.
 fn as_run(p: &Project, material: RafterKind, snow: f64) -> Given {
     let norms = sikkatu_norms::package("sp-ru").unwrap();
     let mut g = given(p, material, snow);
@@ -216,11 +216,9 @@ fn as_run(p: &Project, material: RafterKind, snow: f64) -> Given {
     let laid = weights().roof(roof.kind).layers.iter();
     let kg: f64 = laid.filter(|l| l.key != "rafters").map(|l| l.kg_m2).sum();
     g.covering_kpa = kg * G / 1000.0;
-    for way in &mut g.snow {
-        for (kpa, s) in way.iter_mut().zip(slopes_of(roof)) {
-            *kpa *= norms.snow_on_roof(1.0, snow_held(s.degrees()))
-                / norms.snow_on_roof(1.0, s.degrees());
-        }
+    for (kpa, s) in g.snow[0].iter().zip(slopes_of(roof)) {
+        let held = norms.snow_on_roof(snow, snow_held(s.degrees()));
+        assert!(*kpa >= held, "{kpa} for {held}");
     }
     g
 }

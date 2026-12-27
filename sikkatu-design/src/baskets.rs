@@ -17,6 +17,9 @@ pub struct Pit<'c, 'a> {
     /// The middle of its column on the plan, and the height of its top.
     pub at: [f64; 2],
     pub top: f64,
+    /// How thick the bars of the column are: in a cap over one pile they stand between the ends
+    /// of its rings.
+    pub bars: i64,
 }
 
 impl Pit<'_, '_> {
@@ -54,8 +57,11 @@ pub fn lay(yard: &mut Yard, judge: &Judge, p: &Pit) {
             1 - p.cap.along()
         };
         let [a, b] = p.sides(k, cover);
-        // The outer ones of the upper layer lie where the bends of the lower ones end.
-        let aside = if w == 0 { 0.0 } else { r };
+        let aside = if w == 0 {
+            0.0
+        } else {
+            judge.basket_aside(p.cap, d)
+        };
         let [c, e] = p.sides(1 - k, cover);
         let (c, e) = (c + thick / 2.0 + aside, e - thick / 2.0 - aside);
         let at = |u: f64, v: f64, z: f64| -> P3 {
@@ -128,7 +134,7 @@ pub fn tie(yard: &mut Yard, judge: &Judge, p: &Pit) {
     let (x, y) = ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0]);
     let back = |v: P3| times(v, -1.0);
     let part = p.cap.id.to_string();
-    let r = yard.corner(d);
+    let r = yard.corner(d.max(p.bars));
     let ways = vec![[x, y], [back(x), back(y)], [y, back(x)], [back(y), x]];
     let ways = if half[0] == half[1] {
         ways

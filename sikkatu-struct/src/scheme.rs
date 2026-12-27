@@ -24,14 +24,15 @@
 //! concrete farther up would be in the way of its ridge. Rafters lie on these beams; they are
 //! not part of the frame.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use sikkatu_geom::ortho::{Mask, Rect};
 use sikkatu_geom::Pt;
 use sikkatu_model::{GridDir, RoofKind, Xyz};
 
 use crate::map::{Map, Seg, Step};
-use crate::rules::{struct_rules, up};
+use crate::rules::{down_to, struct_rules, up};
+use crate::sizes::{LineOf, NoRoom, Part, Wanted};
 
 /// The floor of storey `k`, or the roof over storey `k - 1`: a deck may be both, where
 /// the storey above is smaller.
@@ -84,6 +85,16 @@ pub struct BeamLine {
 }
 
 impl BeamLine {
+    /// The line of its deck it is of.
+    pub fn line(&self) -> LineOf {
+        LineOf {
+            deck: self.deck,
+            raised: self.raised,
+            along_x: self.seg.along_x,
+            pos: self.seg.pos,
+        }
+    }
+
     /// Whether a beam across this one may end on it at `q`.
     pub fn holds(&self, q: (i64, i64)) -> bool {
         self.seg.passes(q) || self.hangs && self.seg.hit(q).is_some()
@@ -96,7 +107,8 @@ pub struct ColumnLine {
     pub top_z: i64,
     /// The highest storey it stands in.
     pub storey: usize,
-    pub side_mm: i64,
+    /// Its sides along X and along Y.
+    pub sides: [i64; 2],
 }
 
 /// A part of a slab between beams.
@@ -599,12 +611,14 @@ fn under_hip(m: &Map, q: (i64, i64)) -> bool {
 }
 
 impl Scheme {
-    pub fn new(m: &Map) -> Scheme {
+    /// The frame of a plan; `want` says what sizes it has beyond those of the rules.
+    pub fn new(m: &Map, want: &Wanted) -> Result<Scheme, Box<NoRoom>> {
         let r = struct_rules();
         let n = m.levels.len();
         let decks: Vec<Deck> = (1..=n).map(|k| Deck::of(m, k)).collect();
-        // The columns: how high each stands.
+        // The columns: how high each stands, and how high it would with the least sides.
         let mut columns: Vec<ColumnLine> = Vec::new();
+        let mut usual: Vec<(usize, i64)> = Vec::new();
         for &(x, y) in &m.nodes {
             let around: Vec<usize> = (0..m.rooms[0].len())
                 .filter(|&c| {
@@ -618,19 +632,36 @@ impl Scheme {
                 .unwrap_or(0);
             let top = m.top(storey);
             // The lowest point of the roof over the head of the column.
-            let half = r.column.side_min_mm / 2;
-            let under = [(-1, -1), (-1, 1), (1, -1), (1, 1)]
-                .iter()
-                .filter(|_| !under_hip(m, (x, y)))
-                .filter_map(|(i, j)| roof_over(m, (x + i * half, y + j * half)))
-                .min()
-                .map(|z| z.div_euclid(r.roof.round_mm) * r.roof.round_mm);
+            let head = |sides: [i64; 2]| {
+                let half = sides.map(|s| s / 2);
+                let under = [(-1, -1), (-1, 1), (1, -1), (1, 1)]
+                    .iter()
+                    .filter(|_| !under_hip(m, (x, y)))
+                    .filter_map(|(i, j)| roof_over(m, (x + i * half[0], y + j * half[1])))
+                    .min()
+                    .map(|z| down_to(z, r.roof.round_mm));
+                under.filter(|z| z - top >= r.roof.post_mm).unwrap_or(top)
+            };
+            let least = [r.column.side_min_mm; 2];
+            let (sides, _) = want.sides(Part::Column(x, y), least);
+            usual.push((storey, head(least)));
             columns.push(ColumnLine {
                 at: (x, y),
-                top_z: under.filter(|z| z - top >= r.roof.post_mm).unwrap_or(top),
+                top_z: head(sides),
                 storey,
-                side_mm: r.column.side_min_mm,
+                sides,
             });
+        }
+        // A larger column ends lower under a slope. The heads that are level while all the
+        // columns are of one size stay level with it: the beams under the ridge go from one to
+        // the next.
+        let mut lowest: BTreeMap<(usize, i64), i64> = BTreeMap::new();
+        for (c, at) in columns.iter().zip(&usual) {
+            let low = lowest.entry(*at).or_insert(c.top_z);
+            *low = c.top_z.min(*low);
+        }
+        for (c, at) in columns.iter_mut().zip(&usual) {
+            c.top_z = lowest[at];
         }
         let head = |q: (i64, i64)| columns.iter().find(|c| c.at == q);
         let mut beams: Vec<BeamLine> = Vec::new();
@@ -708,9 +739,9 @@ impl Scheme {
             beams,
             fields: Vec::new(),
         };
-        s.size_beams(m);
-        s.lay_slabs(m);
-        s
+        s.size_beams(m, want)?;
+        s.lay_slabs(m, want);
+        Ok(s)
     }
 
     /// The beams of deck `k` as lines, for what lies between them.
@@ -730,31 +761,136 @@ impl Scheme {
         })
     }
 
+    /// The openings of the storey below under the beam `b` leave it so much room, mm; None of a
+    /// beam over none.
+    fn room_under(m: &Map, b: &BeamLine) -> Option<i64> {
+        if b.raised {
+            return None;
+        }
+        let below = b.deck - 1;
+        let over = |&&(lo, hi, _): &&(i64, i64, i64)| lo < b.seg.hi && b.seg.lo < hi;
+        let room = |&(_, _, head): &(i64, i64, i64)| m.levels[below].height_mm.0 - head;
+        m.walls_on(below, &b.seg)
+            .flat_map(|w| w.heads.iter().filter(over).map(room))
+            .min()
+    }
+
     /// Depths and widths: one section along a line of a deck, by its longest span; no
-    /// deeper than the openings below leave, and no beam deeper than the one it lies on.
-    fn size_beams(&mut self, m: &Map) {
+    /// deeper than the openings below leave and than one can walk under, and no beam deeper
+    /// than the one it lies on.
+    ///
+    /// A line whose section a person has fixed has it, or there is no frame: over an opening
+    /// that leaves less room, and on a beam that is less deep and may not be deeper. The others
+    /// follow: a beam under a deeper one grows, one that lies on a fixed one is no deeper
+    /// than it.
+    fn size_beams(&mut self, m: &Map, want: &Wanted) -> Result<(), Box<NoRoom>> {
         let r = &struct_rules().beam;
-        let key = |b: &BeamLine| (b.deck, b.raised, b.seg.along_x, b.seg.pos);
-        let first: Vec<(i64, i64)> = self
+        let said: Vec<Option<(String, [i64; 2])>> = self
             .beams
             .iter()
             .map(|b| {
-                let same = self.beams.iter().filter(|o| key(o) == key(b));
-                let span = same.map(|o| o.seg.span()).max().unwrap_or(0);
-                let mut h = up(span.div_euclid(r.span_share), r.step_mm).max(r.h_min_mm);
-                // The openings of the storey below under this beam.
-                if !b.raised {
-                    let below = b.deck - 1;
-                    for w in m.walls_on(below, &b.seg) {
-                        for &(lo, hi, head) in &w.heads {
-                            if lo < b.seg.hi && b.seg.lo < hi {
-                                let room = m.levels[below].height_mm.0 - head;
-                                h = h.min(room.div_euclid(r.step_mm) * r.step_mm);
-                            }
-                        }
+                let s = want.fixed.get(Part::Beam(b.line()))?;
+                Some((s.of.clone(), s.size.sides()?))
+            })
+            .collect();
+        let rooms: Vec<Option<i64>> = self.beams.iter().map(|b| Self::room_under(m, b)).collect();
+        // No beam is deeper than this.
+        let mut most: Vec<i64> = Vec::new();
+        for ((b, said), room) in self.beams.iter().zip(&said).zip(&rooms) {
+            most.push(match said {
+                Some((of, [_, h])) => {
+                    if let Some(room) = room.filter(|room| room < h) {
+                        return Err(Box::new(NoRoom::Opening {
+                            of: of.clone(),
+                            beam: b.seg,
+                            line: b.line(),
+                            h_mm: *h,
+                            most_mm: down_to(room, struct_rules().sizes.step_mm),
+                        }));
                     }
+                    *h
                 }
-                let h = h.max(r.b_min_mm);
+                None => {
+                    let under = m.levels[b.deck - 1].height_mm.0 - r.head_mm;
+                    let head = if b.raised {
+                        i64::MAX
+                    } else {
+                        under.max(r.h_min_mm)
+                    };
+                    let room = room.map_or(i64::MAX, |v| v.max(r.b_min_mm));
+                    down_to(room.min(head), r.step_mm)
+                }
+            });
+        }
+        // The beams of a line are built as one, with the same bars all along: they are as deep and
+        // as wide as each other.
+        let lines: Vec<LineOf> = self.beams.iter().map(BeamLine::line).collect();
+        let mates: Vec<Vec<usize>> = lines
+            .iter()
+            .map(|l| (0..lines.len()).filter(|k| lines[*k] == *l).collect())
+            .collect();
+        let mut most: Vec<i64> = (0..most.len())
+            .map(|i| mates[i].iter().map(|k| most[*k]).min().unwrap_or(most[i]))
+            .collect();
+        // What each end lies on, when that is a beam.
+        let lies: Vec<(usize, usize)> = (0..self.beams.len())
+            .flat_map(|i| {
+                let b = &self.beams[i];
+                let ends = b.seg.ends().into_iter().filter(|q| !m.nodes.contains(q));
+                let on = ends.filter_map(|q| self.carrier(b.deck, b.seg.along_x, b.top_z, q));
+                on.map(|j| (i, j)).collect::<Vec<_>>()
+            })
+            .collect();
+        loop {
+            let mut changed = false;
+            for &(i, j) in &lies {
+                if most[j] >= most[i] {
+                    continue;
+                }
+                if let Some((of, [_, h])) = &said[i] {
+                    let (b, on) = (&self.beams[i], &self.beams[j]);
+                    return Err(Box::new(match &said[j] {
+                        Some((on_of, _)) => NoRoom::OnLess {
+                            of: of.clone(),
+                            beam: b.seg,
+                            line: b.line(),
+                            h_mm: *h,
+                            on_of: on_of.clone(),
+                            on: on.seg,
+                            on_line: on.line(),
+                            on_mm: most[j],
+                        },
+                        None => NoRoom::Opening {
+                            of: of.clone(),
+                            beam: on.seg,
+                            line: on.line(),
+                            h_mm: *h,
+                            most_mm: most[j],
+                        },
+                    }));
+                }
+                let less = most[j];
+                mates[i].iter().for_each(|k| most[*k] = less);
+                changed = true;
+            }
+            if !changed {
+                break;
+            }
+        }
+        let first: Vec<(i64, i64)> = self
+            .beams
+            .iter()
+            .enumerate()
+            .map(|(i, b)| {
+                if let Some((_, [w, h])) = &said[i] {
+                    return (*w, *h);
+                }
+                let same = self.beams.iter().filter(|o| o.line() == b.line());
+                let span = same.map(|o| o.seg.span()).max().unwrap_or(0);
+                let grown = want.grown.sizes.get(&Part::Beam(b.line()));
+                let grown = grown.and_then(|s| s.sides()).unwrap_or([0, 0]);
+                let h = up(span.div_euclid(r.span_share), r.step_mm).max(r.h_min_mm);
+                let h = h.max(grown[1]).min(most[i]);
                 let on = |l: usize| m.walls_on(l, &b.seg).map(|w| w.thickness_mm).max();
                 let wall = [b.deck, b.deck - 1]
                     .into_iter()
@@ -762,38 +898,45 @@ impl Scheme {
                     .filter_map(on)
                     .max()
                     .unwrap_or(0);
+                // No wider for its depth than two legs of a stirrup hold.
+                let widest = down_to(struct_rules().sizes.beam_max_mm[0], r.step_mm);
                 let b_mm = up((h as f64 / r.depth_to_width).ceil() as i64, r.step_mm)
+                    .min(widest)
                     .max(r.b_min_mm)
-                    .max(up(wall, r.step_mm));
+                    .max(up(wall, r.step_mm))
+                    .max(grown[0]);
                 (b_mm, h)
             })
             .collect();
-        for (b, (w, h)) in self.beams.iter_mut().zip(first) {
-            (b.b_mm, b.h_mm) = (w, h);
-        }
+        let mut sizes: Vec<(i64, i64)> = (0..first.len())
+            .map(|i| {
+                let all = mates[i].iter().map(|k| first[*k]);
+                all.fold((0, 0), |(b, h), q| (b.max(q.0), h.max(q.1)))
+            })
+            .collect();
         // A beam lies on one at least as deep.
         loop {
             let mut changed = false;
-            for i in 0..self.beams.len() {
-                let (b, ends) = (self.beams[i].clone(), self.beams[i].seg.ends());
-                for q in ends.into_iter().filter(|q| !m.nodes.contains(q)) {
-                    if let Some(j) = self.carrier(b.deck, b.seg.along_x, b.top_z, q) {
-                        if self.beams[j].h_mm < b.h_mm {
-                            self.beams[j].h_mm = b.h_mm;
-                            changed = true;
-                        }
-                    }
+            for &(i, j) in &lies {
+                let deep = sizes[i].1;
+                if sizes[j].1 < deep {
+                    mates[j].iter().for_each(|k| sizes[*k].1 = deep);
+                    changed = true;
                 }
             }
             if !changed {
                 break;
             }
         }
+        for (b, (w, h)) in self.beams.iter_mut().zip(sizes) {
+            (b.b_mm, b.h_mm) = (w, h);
+        }
+        Ok(())
     }
 
     /// The fields between the beams of the floors and flat roofs, and one thickness for
     /// each deck.
-    fn lay_slabs(&mut self, m: &Map) {
+    fn lay_slabs(&mut self, m: &Map, want: &Wanted) {
         let flat = m.p.arch.roofs.iter().all(|r| r.kind == RoofKind::Flat);
         let mut fields = Vec::new();
         for deck in &self.decks {
@@ -843,6 +986,7 @@ impl Scheme {
                     }
                 }
             }
+            let (thickness, _) = want.thick(Part::Deck(deck.k), thickness);
             for f in &mut fields[first..] {
                 f.thickness_mm = thickness;
             }

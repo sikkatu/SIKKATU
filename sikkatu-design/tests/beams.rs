@@ -47,6 +47,7 @@ fn run(kn: f64) -> Run {
 fn line(run: &Run, b: f64, h: f64) -> Line<'_> {
     let support = Support {
         crossed: None,
+        busy: false,
         width: 300.0,
         posts: None,
     };
@@ -107,6 +108,25 @@ fn rows_of_a_face() {
     let places = judge.places(&line, 300.0, face(1, true), true).unwrap();
     let one = places[0][0].abs();
     assert!((19.0..=20.0).contains(&one), "{one}");
+
+    // A second row that has to leave the sides of the stirrups comes nearer to the middle, as far
+    // as its bars have 30 mm of concrete between them: 50 mm from one to the next. One in the
+    // middle of three stands beside the bar of the column there, or they stay where they are.
+    let nearer = |n: u32, middle: bool, far: f64| {
+        let f = face(n, middle);
+        let [_, second] = judge.places(&line, 300.0, f, true).unwrap();
+        judge.nearer(f, true, &second, |v| v <= far)
+    };
+    let two = nearer(4, false, 80.0).unwrap();
+    assert!(
+        two[0] == -two[1] && (78.0..=80.0).contains(&two[1]),
+        "{two:?}"
+    );
+    assert!(nearer(4, false, 26.0).is_some() && nearer(4, false, 24.0).is_none());
+    let three = [-60.0, 0.0, 60.0];
+    let of = |middle: bool| judge.nearer(face(3, middle), true, &three, |v| v <= 55.0);
+    assert_eq!(of(false).map(|v| (v.len(), v[1])), Some((3, 0.0)));
+    assert_eq!(of(true), None);
 }
 
 /// Where a close step is needed all along a span it has one step, and a pair of steps with

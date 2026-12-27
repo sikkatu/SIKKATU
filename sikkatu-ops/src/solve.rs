@@ -21,7 +21,8 @@ use serde_json::{json, Value};
 use sikkatu_model::lang::list_sep;
 use sikkatu_model::results::{Forces, Results, Second, FORCES, RESULTS, RUN_PREFIX};
 use sikkatu_model::{sha256_hex, to_canonical, Code, Issue, Project};
-use sikkatu_solve::{analyse, analyse_twice, Deck, Unfit};
+use sikkatu_norms::NormPackage;
+use sikkatu_solve::{analyse, analyse_twice, Analysis, Deck, Unfit};
 use sikkatu_struct::RunOf;
 use sikkatu_verify::{verify_in, Beside, Scope};
 
@@ -37,29 +38,29 @@ fn internal(e: impl std::fmt::Display) -> CallError {
     CallError::new(CallCode::Internal, &[("reason", e.to_string())])
 }
 
-/// Why the house was not analysed, as the answer of the operation.
-fn refused(e: Unfit) -> CallError {
+/// Why the house was not analysed, as the answer of the operation `op`.
+pub(crate) fn refused(op: &str, e: Unfit) -> CallError {
     let failed = |ids: Vec<String>, why: &str| {
         let detail = [("detail", reason_text(why))];
         Issue::new(Code::SolverFailed, ids, &detail)
     };
     match e {
-        Unfit::NoFrame => op_failed(OP, "loads-no-frame", &[]),
-        Unfit::NoLoads => op_failed(OP, "solve-no-loads", &[]),
-        Unfit::NoPiles => op_failed(OP, "solve-no-piles", &[]),
+        Unfit::NoFrame => op_failed(op, "loads-no-frame", &[]),
+        Unfit::NoLoads => op_failed(op, "solve-no-loads", &[]),
+        Unfit::NoPiles => op_failed(op, "solve-no-piles", &[]),
         Unfit::NoConcrete(id) => {
             let detail = [("detail", id.clone())];
             let issue = Issue::new(Code::NormDataMissing, vec![id.clone()], &detail);
-            op_failed(OP, "solve-no-concrete", &[("id", id)]).issues(vec![issue])
+            op_failed(op, "solve-no-concrete", &[("id", id)]).issues(vec![issue])
         }
         Unfit::Lost(ids) => {
             let at = ids.join(list_sep());
             let issue = failed(ids, "solve-load-lost");
-            op_failed(OP, "solve-lost", &[("ids", at)]).issues(vec![issue])
+            op_failed(op, "solve-lost", &[("ids", at)]).issues(vec![issue])
         }
         Unfit::Loose(id) => {
             let issue = failed(vec![id.clone()], "solve-part-loose");
-            op_failed(OP, "solve-loose", &[("id", id)]).issues(vec![issue])
+            op_failed(op, "solve-loose", &[("id", id)]).issues(vec![issue])
         }
         Unfit::Broken(e) => internal(e),
     }
@@ -67,6 +68,7 @@ fn refused(e: Unfit) -> CallError {
 
 /// What the check `results` says of an analysis.
 pub fn findings(
+    op: &str,
     model: &Project,
     results: &Results,
     second: Option<&Second>,
@@ -77,7 +79,7 @@ pub fn findings(
         ..Beside::default()
     };
     let report =
-        verify_in(model, Some(Scope::Results), beside).map_err(|e| rules_error(OP, model, e))?;
+        verify_in(model, Some(Scope::Results), beside).map_err(|e| rules_error(op, model, e))?;
     Ok(report.issues)
 }
 
@@ -126,7 +128,7 @@ pub fn released(model: &Project, root: &Path) -> Result<Released, CallError> {
     let Some(a) = crate::runs::analysis_of(root, model) else {
         return Ok(Released::None);
     };
-    let issues = findings(model, &a.results, a.second.as_ref())?;
+    let issues = findings(OP, model, &a.results, a.second.as_ref())?;
     if let Some(i) = issues.iter().find(|i| NOT_TO_SHOW.contains(&i.code)) {
         return Ok(Released::LeftOut(i.clone()));
     }
@@ -155,6 +157,50 @@ pub fn released(model: &Project, root: &Path) -> Result<Released, CallError> {
     })))
 }
 
+/// The name of the run of an analysis, and the text of its results.
+pub(crate) fn run_of(results: &Results) -> Result<(String, String), CallError> {
+    let text = to_canonical(results).map_err(internal)?;
+    let hash = sha256_hex(text.as_bytes());
+    Ok((format!("{RUN_PREFIX}{}", &hash.as_str()[..12]), text))
+}
+
+/// Analyses the house for a call of `op`, once more in suanPan where it is at hand, and writes
+/// the run with the files `more`: its name, the analysis and what the second one says.
+pub(crate) fn solved(
+    op: &str,
+    model: &Project,
+    norms: &dyn NormPackage,
+    ctx: &OpCtx,
+    more: &[(&str, &[u8])],
+) -> Result<(String, Analysis, Option<Second>), CallError> {
+    // A dry run and a replay start no other program.
+    let suanpan = match ctx.touches_files() {
+        true => crate::second::program(op, ctx)?,
+        false => None,
+    };
+    let (a, deck) = match suanpan {
+        Some(_) => analyse_twice(model, norms).map_err(|e| refused(op, e))?,
+        None => {
+            let a = analyse(model, norms).map_err(|e| refused(op, e))?;
+            (a, Deck::default())
+        }
+    };
+    let (run, text) = run_of(&a.results)?;
+    if ctx.touches_files() {
+        let mut files = vec![
+            (FORCES, a.forces_json.as_bytes()),
+            (RESULTS, text.as_bytes()),
+        ];
+        files.extend(more);
+        write_run(ctx, &run, &files)?;
+    }
+    let second = match suanpan {
+        Some(program) => Some(crate::second::of_run(op, ctx, &run, &program, &deck)?),
+        None => crate::second::read(ctx.root, &run),
+    };
+    Ok((run, a, second))
+}
+
 /// `solve.run`.
 fn solve_run(model: &mut Project, _: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
     let package = model.meta.norm_package.as_str();
@@ -165,37 +211,13 @@ fn solve_run(model: &mut Project, _: &Value, ctx: &OpCtx) -> Result<Value, CallE
             &[("package", package.to_string())],
         )
     })?;
-    // A dry run and a replay start no other program.
-    let suanpan = match ctx.touches_files() {
-        true => crate::second::program(OP, ctx)?,
-        false => None,
-    };
-    let (a, deck) = match suanpan {
-        Some(_) => analyse_twice(model, norms).map_err(refused)?,
-        None => (analyse(model, norms).map_err(refused)?, Deck::default()),
-    };
-    let text = to_canonical(&a.results).map_err(internal)?;
-    let run = format!(
-        "{RUN_PREFIX}{}",
-        &sha256_hex(text.as_bytes()).as_str()[..12]
-    );
-    if ctx.touches_files() {
-        let files = [
-            (FORCES, a.forces_json.as_bytes()),
-            (RESULTS, text.as_bytes()),
-        ];
-        write_run(ctx, &run, &files)?;
-    }
-    let second = match suanpan {
-        Some(program) => Some(crate::second::of_run(OP, ctx, &run, &program, &deck)?),
-        None => crate::second::read(ctx.root, &run),
-    };
+    let (run, a, second) = solved(OP, model, norms, ctx, &[])?;
     Ok(json!({
         "run": run,
         "file": format!("{RUNS}/{run}/{RESULTS}"),
         "summary": a.results.summary,
         "second": crate::second::said(second.as_ref()),
-        "issues": findings(model, &a.results, second.as_ref())?,
+        "issues": findings(OP, model, &a.results, second.as_ref())?,
     }))
 }
 

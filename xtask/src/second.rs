@@ -64,17 +64,6 @@ pub fn project(root: &Path, dir: &Path, name: &str) -> Result<PathBuf, String> {
 /// The end of the name of a house that stands under snow (PR 5.7).
 pub const UNDER_SNOW: &str = "-snow";
 
-/// The variant of a house that goes on to its frame: the first, but of b05 and of the large
-/// house of c02 the third. The bars of their other variants do not pass the check `bars` yet:
-/// two beams of one line in b05 differ in height, and in c02 some bars lie a few millimetres
-/// one in another.
-fn variant(name: &str) -> &'static str {
-    match name {
-        "b05" | "c02" => "c3",
-        _ => "c1",
-    }
-}
-
 /// The project of a house under `dir` as it is before its frame: with its plan and its soil.
 /// The two samples have their frames as well. `b11-snow` is `b11` in the fourth snow region.
 pub fn planned(root: &Path, dir: &Path, name: &str) -> Result<PathBuf, String> {
@@ -106,8 +95,7 @@ pub fn planned(root: &Path, dir: &Path, name: &str) -> Result<PathBuf, String> {
             .and_then(|a| a.last())
             .ok_or("no plan")?["run"]
             .clone();
-        let chosen = json!({"run": run, "candidate": variant(name)});
-        must("plan.apply", chosen, &p)?;
+        must("plan.apply", json!({"run": run, "candidate": "c1"}), &p)?;
         let inputs = p.join("inputs");
         fs::create_dir_all(&inputs).map_err(|e| e.to_string())?;
         fs::copy(

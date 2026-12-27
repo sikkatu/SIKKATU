@@ -15,6 +15,7 @@ mod place;
 mod rules;
 mod scheme;
 mod show;
+mod sizes;
 mod snow;
 mod things;
 mod walls;
@@ -23,7 +24,7 @@ use sikkatu_model::frame::{frame_rules, light_frame, Frame, FrameRules};
 use sikkatu_model::{Arch, GridAxis, Level};
 
 pub use cases::{build as build_loads, thing_name, thing_word, LoadsReport, NoLoads};
-pub use derive::{derive, Refused, Report, Under, ZoneOf};
+pub use derive::{derive, derive_grown, FixedOn, Refused, Report, Under, ZoneOf};
 pub use down::{way_down, Pass, WayDown};
 pub use drawn::{results_file, RunOf};
 pub use piles::{pick, Length, NoPile, Want};
@@ -31,6 +32,10 @@ pub use place::{place_of, snow_of, FoundBy, Place, SnowHere};
 pub use rules::{struct_rules, StructRules};
 pub use show::loads_file;
 pub use sikkatu_model::frame::Span;
+pub use sizes::{
+    limits, mix, mix_name, mixes, part_of, parts, size_of, size_step, step, Fixed, Grown, LineOf,
+    Part, Said, Size, SizeRefused, Wanted,
+};
 pub use snow::{snow_ways, Lies, OnRoofs, Patch, Snowfall};
 pub use things::{blank, homeless, sized};
 pub use walls::{build_walls, masonry_of, walls_unsaid};

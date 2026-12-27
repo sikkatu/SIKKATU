@@ -271,7 +271,7 @@ pub(crate) fn kinds_only(v: &mut Value) {
 /// The hash of what the frame and its loads take from the user besides the plan (PR 4.3):
 /// the values of the snow and of the ground level of the site, not the words they were said
 /// with, and the heavy things in the house (PR 4.8), if there are any, with the solar
-/// panels of the brief.
+/// panels of the brief, and the sizes and the concrete a person has fixed (PR 5.3).
 pub fn site_loads_hash(p: &crate::Project) -> Result<Sha256Hex, serde_json::Error> {
     let mut v = serde_json::json!({
         "snow": p.site.snow.as_ref().map(|s| &s.value),
@@ -288,7 +288,37 @@ pub fn site_loads_hash(p: &crate::Project) -> Result<Sha256Hex, serde_json::Erro
     if crate::things::wished(p).is_some() {
         v["solar_panels"] = Value::Bool(true);
     }
+    // The sizes and the concrete a person has fixed (PR 5.3).
+    let settings = &p.design_settings;
+    let bare = |v: Value| match v {
+        Value::Object(mut o) => {
+            o.remove("source");
+            Value::Object(o)
+        }
+        other => other,
+    };
+    if !settings.sizes.is_empty() {
+        let all = settings.sizes.iter().map(serde_json::to_value);
+        let all: Result<Vec<Value>, _> = all.map(|v| v.map(bare)).collect();
+        v["sizes"] = Value::Array(all?);
+    }
+    if let Some(c) = &settings.concrete {
+        v["concrete"] = bare(serde_json::to_value(c)?);
+    }
     Ok(sha256_hex(to_canonical(&v)?.as_bytes()))
+}
+
+/// The hash of what the loads of the frame take from the library (PR 4.3): all of it but the
+/// heat and the air that walls, windows and doors let through (PR 8.2), which weigh nothing.
+pub fn lib_loads_hash(p: &crate::Project) -> Result<Sha256Hex, serde_json::Error> {
+    let mut lib = p.lib.clone();
+    for t in &mut lib.wall_types {
+        t.u_w_m2k = None;
+    }
+    for t in &mut lib.opening_types {
+        (t.u_w_m2k, t.shgc, t.transfer_cm2) = (None, None, None);
+    }
+    content_hash(&lib)
 }
 
 /// Reads `project.json`. A file that is not JSON, or does not fit the types, gives one

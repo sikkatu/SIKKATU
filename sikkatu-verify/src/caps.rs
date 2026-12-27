@@ -24,8 +24,11 @@ use crate::strays::strays;
 
 /// How much thicker a bar is over its ribs.
 const RIBS: f64 = 1.08;
-/// Bars farther beside a pile than this do not hold what it brings, mm.
-const BESIDE: f64 = 200.0;
+/// Bars hold what a pile brings no farther from its middle than so many of its sides (BS 8110-1,
+/// 3.11.4.3).
+const BAND: f64 = 1.5;
+/// Bars that stand beside each other for longer than this need concrete between them, mm.
+const LONG: f64 = 500.0;
 
 /// A pile under a cap: its place from the middle of the column, its side, and the forces up at
 /// its head by the rows of the analysis, N.
@@ -166,10 +169,18 @@ struct Bars {
 }
 
 impl Bars {
-    fn new(cap: &Cap, c: &CapBars, k: usize) -> Bars {
+    fn new(j: &Judge, cap: &Cap, c: &CapBars, k: usize) -> Bars {
         let d = c.d_mm as f64;
         let lower = (k == 0) == c.lower_x;
-        let edge = c.cover_mm as f64 + d / 2.0;
+        // The upper ones stand inside of the bends of the lower ones and of their ends.
+        let r = j.details();
+        let bend = (r.mandrel(d, true) + d) / 2.0;
+        let apart = match c.up_mm as f64 >= LONG {
+            true => r.gap.upright.max(d) + d,
+            false => 0.0,
+        };
+        let inside = if lower { 0.0 } else { bend.max(apart) };
+        let edge = c.cover_mm as f64 + inside + d / 2.0;
         let room = cap.wide(1 - k) - 2.0 * edge;
         Bars {
             n: c.n[k],
@@ -179,10 +190,10 @@ impl Bars {
         }
     }
 
-    /// How many of them are no farther than `beside` from the sides of a pile at `v`.
+    /// How many of them hold what a pile at `v` brings.
     fn near(&self, v: f64, side: f64) -> f64 {
         let at = |i: u32| self.from + self.step * f64::from(i);
-        let near = |i: &u32| (at(*i) - v).abs() <= side / 2.0 + BESIDE;
+        let near = |i: &u32| (at(*i) - v).abs() <= BAND * side + 0.1;
         (0..self.n).filter(near).count() as f64
     }
 }
@@ -196,7 +207,7 @@ fn holds(j: &Judge, cap: &Cap, c: &CapBars, ends: &Ends, f: &Factors, long: bool
     let f = std::slice::from_ref(f);
     let up: Vec<f64> = cap.piles.iter().map(|q| ends.under(f, &q.up).0).collect();
     let piles = || cap.piles.iter().zip(&up);
-    let bars = [0, 1].map(|k| Bars::new(cap, c, k));
+    let bars = [0, 1].map(|k| Bars::new(j, cap, c, k));
     for k in [0usize, 1] {
         let b = &bars[k];
         let h0 = cap.h - b.deep;
@@ -326,7 +337,7 @@ fn cap(j: &Judge, c: &CapBars, forces: Option<(&Forces, &Ends)>) -> Vec<Issue> {
     let r = j.details();
     let d = c.d_mm as f64;
     for k in [0usize, 1] {
-        let b = Bars::new(&cap, c, k);
+        let b = Bars::new(j, &cap, c, k);
         let wide = cap.wide(1 - k);
         let pct = f64::from(b.n) * area(c.d_mm) / (wide * (cap.h - b.deep)) * 100.0;
         if pct < r.least.stocky_pct {
@@ -354,8 +365,8 @@ fn cap(j: &Judge, c: &CapBars, forces: Option<(&Forces, &Ends)>) -> Vec<Issue> {
     let Some((f, ends)) = forces else { return out };
     // Its piles need not stand quite where they were drawn, as far as the design says.
     let off = c.off_mm as f64;
-    if let Some(far) = strays(j, &cap, (f, ends)) {
-        if far * (1.0 + 2.0 * APART) < off {
+    if let Some(far) = strays(j, &cap, (f, ends), 1.0 + APART) {
+        if far < off {
             out.push(broken(id, "aside", &t.aside, far.floor(), off));
         }
     }
@@ -370,7 +381,7 @@ fn cap(j: &Judge, c: &CapBars, forces: Option<(&Forces, &Ends)>) -> Vec<Issue> {
     }
     // The cracks along its bottom, as of a beam as wide as the cap.
     for k in [0usize, 1] {
-        let b = Bars::new(&cap, c, k);
+        let b = Bars::new(j, &cap, c, k);
         for sign in [-1.0, 1.0] {
             let side = cap.piles.iter().filter(|q| sign * q.at[k] > q.side / 4.0);
             let m = side.map(|q| {

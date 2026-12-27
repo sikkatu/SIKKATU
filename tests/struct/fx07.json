@@ -1,0 +1,140 @@
+{
+  "what": "Sizes are multiples of 10 mm, no smaller than the code lets them be, and the concrete is one the country sells: house-a says in a file of its own which two there are.",
+  "cases": [
+    {
+      "house": "house-a",
+      "local": true,
+      "steps": [
+        {
+          "op": "design.set",
+          "args": {
+            "sizes": [
+              {
+                "of": "slabs",
+                "thickness_mm": 187
+              }
+            ],
+            "quote": "as the owner of the house has said"
+          },
+          "answer": {
+            "fixed": [
+              {
+                "of": "slabs",
+                "size": {
+                  "thickness_mm": 190
+                },
+                "says": [
+                  "187",
+                  "190"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "op": "design.set",
+          "args": {
+            "sizes": [
+              {
+                "of": "col-2",
+                "b_mm": 250,
+                "h_mm": 250
+              }
+            ],
+            "quote": "as the owner of the house has said"
+          },
+          "refused": {
+            "code": "bad-args",
+            "reason": "size-small",
+            "data": {
+              "path": "/sizes/0/b_mm",
+              "limit_mm": 300
+            },
+            "says": [
+              "250",
+              "300"
+            ]
+          }
+        },
+        {
+          "op": "design.set",
+          "args": {
+            "sizes": [
+              {
+                "of": "slabs",
+                "thickness_mm": 1800
+              }
+            ],
+            "quote": "as the owner of the house has said"
+          },
+          "refused": {
+            "code": "bad-args",
+            "reason": "size-large",
+            "data": {
+              "path": "/sizes/0/thickness_mm",
+              "limit_mm": 300
+            },
+            "says": [
+              "1800",
+              "300"
+            ]
+          }
+        },
+        {
+          "op": "design.set",
+          "args": {
+            "concrete": "fc' 280 ksc",
+            "quote": "as the owner of the house has said"
+          },
+          "refused": {
+            "code": "bad-args",
+            "reason": "concrete-not-sold",
+            "data": {
+              "path": "/concrete",
+              "have": [
+                "fc' 240 ksc (B25)",
+                "fc' 350 ksc (B35)"
+              ]
+            },
+            "says": [
+              "fc' 280 ksc",
+              "fc' 350 ksc"
+            ]
+          }
+        },
+        {
+          "op": "design.set",
+          "args": {
+            "release": [
+              "col-2"
+            ],
+            "quote": "as the owner of the house has said"
+          },
+          "refused": {
+            "code": "bad-args",
+            "reason": "size-not-fixed"
+          }
+        },
+        {
+          "op": "design.set",
+          "args": {
+            "release": [
+              "slb-1"
+            ],
+            "quote": "as the owner of the house has said"
+          },
+          "refused": {
+            "code": "bad-args",
+            "reason": "size-by-word",
+            "says": [
+              "slabs"
+            ]
+          }
+        }
+      ],
+      "records": [
+        "slabs"
+      ]
+    }
+  ]
+}

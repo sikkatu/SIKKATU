@@ -279,7 +279,7 @@ fn stale_plan_loads() {
     p.loads.built_from = Some(sikkatu_model::LoadsBuiltFrom {
         structure: hash(sikkatu_model::content_hash(&p.structure)),
         arch: hash(sikkatu_model::content_hash(&p.arch)),
-        lib: hash(sikkatu_model::content_hash(&p.lib)),
+        lib: hash(sikkatu_model::lib_loads_hash(&p)),
         site: hash(sikkatu_model::site_loads_hash(&p)),
         norms: sikkatu_norms::package("sp-ru").unwrap().hash().clone(),
     });
@@ -323,6 +323,14 @@ fn stale_plan_loads() {
             issues[0].message
         );
     }
+    // The heat a wall and a window let through weighs nothing (PR 8.2).
+    let said = sikkatu_model::Source::Assumption {
+        reason: "test".into(),
+    };
+    let u = Some(sikkatu_model::Fact::new(sikkatu_model::Real(0.6), said));
+    p.lib.wall_types[0].u_w_m2k = u.clone();
+    p.lib.opening_types[0].u_w_m2k = u;
+    assert_eq!(suite(&p), (vec![], true));
 }
 
 /// A beam between two nodes no column stands at, on two beams across it, the way the edge

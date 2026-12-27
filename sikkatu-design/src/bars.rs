@@ -11,6 +11,7 @@ use sikkatu_model::units::poly;
 use sikkatu_model::{Real, Sha256Hex, Stair};
 
 use crate::baskets::{self, Pit};
+use crate::beam::{Line, Tied};
 use crate::caps::{Cap, CapHeld};
 use crate::column::Post;
 use crate::courses::{self, Course, Frame};
@@ -18,15 +19,14 @@ use crate::cutting::{plan, Item, Pattern};
 use crate::flights::{self, Floors};
 use crate::ground::{self, Floor};
 use crate::house::{Beam, Chosen, House};
-use crate::mats::{self, Mat};
+use crate::mats::{self, Mat, Rib};
 use crate::net::{Netted, Plate};
 use crate::plan::Axis;
 use crate::practice::{kg_m, practice};
 use crate::rod::{cross, dot, minus, size, times, way, P3};
 use crate::slabs::{Flight, FlightHeld, Slabs};
-use crate::space::Space;
 use crate::stands::{self, Stand};
-use crate::yard::{Lay, Yard};
+use crate::yard::{Lay, Yard, ORDERS};
 
 /// A house with all that was chosen for it.
 pub struct Site<'s, 'a> {
@@ -67,7 +67,22 @@ impl<'a> Site<'_, 'a> {
         };
         let of = |(i, (post, held)): (usize, (&'t &'t Post<'a>, &'t _))| {
             let c = &p.structure.columns[i];
+            // The storeys are as high as the shallowest of the beams leaves them, of the
+            // reckoning; here nothing of the deepest is to be in them.
+            let here = |b: &&Beam| b.nodes.iter().any(|n| **n == c.node);
+            let beams = self.house.beams.iter().filter(here);
+            let beams: Vec<[f64; 2]> = beams.map(|b| [b.top as f64 - b.h, b.top as f64]).collect();
+            let clear = post.run.free.iter().map(|f| {
+                let [low, high] = f.map(|v| c.bottom_z_mm.0 as f64 + v);
+                let under = beams.iter().filter(|b| b[0] < low && low < b[1]);
+                let over = beams.iter().filter(|b| b[0] < high && high < b[1]);
+                [
+                    under.fold(low, |a, b| a.max(b[1])),
+                    over.fold(high, |a, b| a.min(b[0])),
+                ]
+            });
             Stand {
+                clear: clear.collect(),
                 id: &c.id,
                 post,
                 held,
@@ -134,17 +149,29 @@ impl<'a> Site<'_, 'a> {
         }
     }
 
-    /// All the bars of the house, laid one after another.
+    /// All the bars of the house. Where some are in each other's way it is laid once more, with
+    /// places looked for in another order, and then the best of these ways is taken.
     pub fn laid(&self) -> Yard<'_> {
+        let mut best = self.laid_in(0);
+        let mut wrong = best.wrong();
+        for order in 1..ORDERS.len() {
+            if wrong == 0 {
+                break;
+            }
+            let next = self.laid_in(order);
+            let left = next.wrong();
+            if left < wrong {
+                (best, wrong) = (next, left);
+            }
+        }
+        best
+    }
+
+    /// All the bars, one after another, in one of the [`ORDERS`].
+    fn laid_in(&self, order: usize) -> Yard<'_> {
         let (house, chosen) = (self.house, self.chosen);
         let tie = &chosen.tie;
-        let mut yard = Yard {
-            tie,
-            rules: house.norms.details(),
-            space: Space::default(),
-            lays: Vec::new(),
-            laps: 0,
-        };
+        let mut yard = Yard::new(tie, house.norms.details(), order);
         let posts: Vec<&Post> = house.posts.iter().map(|p| &p.1).collect();
         let columns = house.columns(tie);
         let stands = self.stands(&posts);
@@ -156,6 +183,7 @@ impl<'a> Site<'_, 'a> {
             basket: held.basket,
             at: stands[cap.post].at,
             top: stands[cap.post].z[0],
+            bars: chosen.columns[cap.post].cage.d,
         });
         let pits: Vec<Pit> = pits.collect();
         pits.iter()
@@ -181,33 +209,42 @@ impl<'a> Site<'_, 'a> {
                 line,
                 tied,
                 ready: line.ready(),
+                net: house.over_net(n, self.slabs, &chosen.nets),
             });
         }
         courses.sort_by_key(|c| !c.frame.along_x);
         courses::lay(&mut yard, &beams, &courses);
         let stock = house.shop.stock[house.shop.stock.len() - 1] as f64;
         stands::finish(&mut yard, &columns, &stands, &uprights, stock);
-        for (stair, bars) in self.stairs() {
-            flights::lay(&mut yard, house.p, stair, &bars, &self.floors(stair));
-        }
-        let beams_at = |grade: bool, top: Option<f64>| -> Vec<(Axis, f64)> {
-            let here = |b: &&Beam| b.grade == grade && top.is_none_or(|t| b.top as f64 == t);
-            let axis = |b: &Beam| {
-                let line = Axis {
+        let (rules, hook) = (yard.rules, yard.hook()[1]);
+        let ribs_of = |grade: bool| -> Vec<Rib> {
+            let lines = house.lines.iter().zip(lines.iter().zip(&chosen.lines));
+            let ribs = lines.flat_map(|(ids, of)| ids.iter().map(move |i| (*i, of)));
+            let ribs = ribs.map(|(i, of)| (&house.beams[i], of));
+            let rib = |(b, (line, tied)): (&Beam, (&Line, &Tied))| {
+                let axis = Axis {
                     along_x: b.along_x,
                     at: b.across as f64,
                     from: b.ends[0] as f64,
                     to: b.ends[1] as f64,
                 };
-                (line, b.b / 2.0)
+                let corner = tie.corner(rules, tied.top.max(tied.bottom));
+                Rib::new(
+                    axis,
+                    ([b.b, b.h], b.top as f64),
+                    line,
+                    [tie.d, corner, hook],
+                )
             };
-            house.beams.iter().filter(here).map(axis).collect()
+            ribs.filter(|(b, _)| b.grade == grade).map(rib).collect()
         };
+        let ribs = ribs_of(false);
+        for (stair, bars) in self.stairs() {
+            flights::lay(&mut yard, house.p, stair, &bars, &self.floors(stair), &ribs);
+        }
         for (plate, net) in self.slabs.plates.iter().zip(&chosen.nets.plates) {
-            let beams = match plate.raft {
-                true => Vec::new(),
-                false => beams_at(false, Some(plate.top)),
-            };
+            let here = |r: &&Rib| !plate.raft && r.z[1] == plate.top;
+            let beams = ribs.iter().filter(here).copied().collect();
             let mat = Mat {
                 part: plate.slabs[0].id.to_string(),
                 plate,
@@ -224,7 +261,11 @@ impl<'a> Site<'_, 'a> {
                 part: level.id.to_string(),
                 net,
                 top: level.elevation_mm.0 as f64,
-                beams: beams_at(true, None),
+                beams: ribs_of(true).iter().map(|r| (r.axis, r.half)).collect(),
+                posts: stands
+                    .iter()
+                    .map(|s| [0, 1].map(|k| [-0.5, 0.5].map(|v| s.at[k] + v * s.post.sides[k])))
+                    .collect(),
                 rooms: &rooms,
             };
             ground::lay(&mut yard, &floor);

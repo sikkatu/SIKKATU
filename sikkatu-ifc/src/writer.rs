@@ -17,14 +17,15 @@ use ifc::occurrence::table::{self, Occurrence};
 use ifc::occurrence::{create, OccurrenceDraft};
 use ifc::schema::Schema;
 use ifc::{Codec, EntityBuilder, EntityId, Model, StepCodec, Transaction, Value};
+use sikkatu_geom::{Location, Pt};
 use sikkatu_model::extent::Piece;
 use sikkatu_model::rafters::{bodies, Brace, Made, Member, PartKind, RafterKind, RoofFrame, Way};
 use sikkatu_model::solid::{normal, scale, unit, Solid};
 use sikkatu_model::things::Placed;
 use sikkatu_model::{
-    catalog, Column, Footing, FootingKind, GrdId, GridDir, Hemisphere, Jamb, Level, LvlId, MatId,
-    Node, Opening, OpeningKind, OpeningType, Operation, Origin, Pile, Project, Roof, SecId, Slab,
-    Space, Stair, StairHand, StairKind, StairStart, SwingSide, Wall, WtpId, Xy,
+    catalog, units, Column, Footing, FootingKind, GrdId, GridDir, Hemisphere, Jamb, Level, LvlId,
+    MatId, Node, Opening, OpeningKind, OpeningType, Operation, Origin, Pile, Project, Roof, SecId,
+    Slab, Space, Stair, StairHand, StairKind, StairStart, StrId, SwingSide, Wall, WtpId, Xy,
 };
 
 use crate::ifc_map::{self as map, by_number, guid, CommonSet, Prop};
@@ -1111,6 +1112,7 @@ impl<'p> Writer<'p> {
             vec![
                 ("GlobalId", t(&self.gid(&["quantities", s.id.as_str()]))),
                 ("Name", t("Qto_SpaceBaseQuantities")),
+                ("MethodOfMeasurement", t("BaseQuantities")),
                 ("Quantities", refs(&[area])),
             ],
         );
@@ -2054,12 +2056,52 @@ impl<'p> Writer<'p> {
         )
     }
 
+    /// How far the concrete of a stair goes down under its first riser, which is at
+    /// `start`, and how thick the floor it leads to is. It goes down to the floor or the
+    /// raft it stands on; at the edge of a floor it is as deep there as a flight is thick.
+    fn stair_ends(&self, s: &Stair, start: [f64; 2], [from, to]: [&Level; 2]) -> [f64; 2] {
+        let waist = catalog::STAIR_WAIST_MM;
+        let p = &self.p.structure;
+        let start = Pt::new(start[0].round() as i64, start[1].round() as i64);
+        let within = |c: &[Xy]| units::poly(c).locate(start) == Location::Inside;
+        let well = |id: &StrId| {
+            let stair = self.p.arch.stairs.iter().find(|x| &x.id == id);
+            stair.is_some_and(|x| {
+                let [a, b] = [&x.rect.min, &x.rect.max].map(|q| q.pt());
+                a.x < start.x && start.x < b.x && a.y < start.y && start.y < b.y
+            })
+        };
+        let on = |q: &&Slab| {
+            let here = q.level == s.from && q.top(from) == from.elevation_mm;
+            here && within(&q.contour) && !q.holes.iter().any(well)
+        };
+        let raft = p.footings.iter().find(|f| f.kind == FootingKind::Raft);
+        let lowest = self.lowest.is_some_and(|l| l.id == from.id);
+        let foot = match (p.slabs.iter().any(|q| on(&q)), raft) {
+            (true, _) => 0,
+            (_, Some(raft)) if lowest => from.elevation_mm.0 - raft.top_z_mm.0,
+            _ if lowest => 0,
+            _ => waist,
+        };
+        let above = p.slabs.iter().filter(|q| {
+            let level = self.level(&q.level);
+            level.is_some_and(|l| q.top(l) == to.elevation_mm)
+        });
+        let above = above.map(|q| q.thickness_mm.0).fold(waist, i64::min);
+        [mm(foot.clamp(0, waist)), mm(above)]
+    }
+
     /// The stair in its rectangle: the first riser on the side `start`, the flights of
     /// `catalog::flights`. A straight stair runs its flights in line with a landing as
     /// long as the stair is wide between each two; a U-shaped one has two flights side
     /// by side and a landing across the far end. The first flight lies on the `hand`
     /// side of the rectangle as one faces up it, the second flight of a U-shaped stair
     /// on the other side.
+    ///
+    /// The body is all of the concrete there is, the one the bars are laid in and checked
+    /// against (PR 5.3): the flights go on under what they lead to and down to what they
+    /// stand on, the landing goes into the wall, and what is left of the floor between the
+    /// last riser and the edge of the well is there.
     fn stair(&mut self, s: &Stair) {
         let (Some(from), Some(to)) = (self.level(&s.from), self.level(&s.to)) else {
             self.fail(format!("{}: no level", s.id.as_str()));
@@ -2100,14 +2142,24 @@ impl<'p> Writer<'p> {
         let waist = mm(catalog::STAIR_WAIST_MM);
         let mut solids = Vec::new();
         let place = self.place(Some(pl), [0.0; 3], None, None);
-        // A landing: `depth` up the run from `a`, `breadth` to the left from `b`, its top
-        // at `z`.
-        let landing = |w: &mut Self, a: f64, depth: f64, b: f64, breadth: f64, z: f64| {
-            let centre = at(a + depth / 2.0, b + breadth / 2.0, z - waist);
-            let pos = w.axis(centre, Some(UP), Some(run));
-            let profile = w.rect(0.0, 0.0, depth, breadth, None);
-            w.extrude(profile, waist, Some(pos))
+        // The first riser is at the start of the band of the first flight.
+        let first = if on_right {
+            width / 2.0
+        } else {
+            side - width / 2.0
         };
+        let [x, y, _] = at(1.0, first, 0.0);
+        let [foot, above] = self.stair_ends(s, [x, y], [from, to]);
+        // A plate `thick` whose top is at `z`, from one place up the run to another and from
+        // `b` as wide as `breadth` to the left.
+        let plate = |w: &mut Self, a: [f64; 2], b: f64, breadth: f64, [z, thick]: [f64; 2]| {
+            let centre = at((a[0] + a[1]) / 2.0, b + breadth / 2.0, z - thick);
+            let pos = w.axis(centre, Some(UP), Some(run));
+            let profile = w.rect(0.0, 0.0, a[1] - a[0], breadth, None);
+            w.extrude(profile, thick, Some(pos))
+        };
+        // Less than this of a floor is no part of it.
+        const SAME: f64 = 0.5;
         match s.kind {
             StairKind::Straight => {
                 // The flights on the `hand` side of the rectangle.
@@ -2116,12 +2168,20 @@ impl<'p> Writer<'p> {
                 let (mut a, mut z) = (0.0, 0.0);
                 for (k, &n) in flights.iter().enumerate() {
                     if k > 0 {
-                        solids.push(landing(self, a, width, band, width, z));
+                        solids.push(plate(self, [a, a + width], band, width, [z, waist]));
                         a += width;
                     }
-                    solids.push(self.flight(at(a, b, z), run, toward, width, n, rise, tread));
+                    let ends = [
+                        if k == 0 { foot } else { waist },
+                        if k + 1 == flights.len() { above } else { waist },
+                    ];
+                    let steps = (n, [rise, tread]);
+                    solids.push(self.flight(at(a, b, z), run, toward, width, steps, ends));
                     a += f64::from(n - 1) * tread;
                     z += f64::from(n) * rise;
+                }
+                if len - a > SAME {
+                    solids.push(plate(self, [a, len], band, width, [z, above]));
                 }
             }
             StairKind::UShape => {
@@ -2133,22 +2193,23 @@ impl<'p> Writer<'p> {
                 } else {
                     (side, right, 0.0, left)
                 };
-                solids.push(self.flight(at(0.0, b1, 0.0), run, toward1, width, first, rise, tread));
-                // The landing: from the end of the first flight to the far end, across the
-                // whole rectangle.
-                solids.push(landing(self, run1, len - run1, 0.0, side, landing_z));
+                let (up, ends) = ((first, [rise, tread]), [foot, waist]);
+                solids.push(self.flight(at(0.0, b1, 0.0), run, toward1, width, up, ends));
+                // The landing: from the end of the first flight into the wall at the far end,
+                // across the whole rectangle.
+                let far = len + mm(catalog::STAIR_BEARING_MM);
+                solids.push(plate(self, [run1, far], 0.0, side, [landing_z, waist]));
                 // The second flight comes back on the other side of the rectangle.
                 let back = [-run[0], -run[1], -run[2]];
-                let p = self.flight(
-                    at(run1, b2, landing_z),
-                    back,
-                    toward2,
-                    width,
-                    second,
-                    rise,
-                    tread,
-                );
-                solids.push(p);
+                let (up, ends) = ((second, [rise, tread]), [waist, above]);
+                let start = at(run1, b2, landing_z);
+                solids.push(self.flight(start, back, toward2, width, up, ends));
+                let end = run1 - f64::from(second - 1) * tread;
+                if end > SAME {
+                    let band = if on_right { side - width } else { 0.0 };
+                    let top = landing_z + f64::from(second) * rise;
+                    solids.push(plate(self, [0.0, end], band, width, [top, above]));
+                }
             }
         }
         let body = self.body(&solids);
@@ -2175,33 +2236,42 @@ impl<'p> Writer<'p> {
         self.contain(s.from.as_str(), e);
     }
 
-    /// One flight of `risers` risers rising from `start` along `run`; its width lies on
-    /// the `toward` side of `start`. The side profile is the steps over a waist, swept
-    /// across the width.
-    #[allow(clippy::too_many_arguments)]
+    /// One flight of so many risers, so high and so deep, rising from `start` along `run`;
+    /// its width lies on the `toward` side of `start`. The side profile is the steps over a
+    /// waist, swept across the width. It goes `foot` down at its start, and what it leads to
+    /// is `head` thick.
     fn flight(
         &mut self,
         start: [f64; 3],
         run: [f64; 3],
         toward: [f64; 3],
         width: f64,
-        risers: u32,
-        rise: f64,
-        tread: f64,
+        (risers, [rise, tread]): (u32, [f64; 2]),
+        [foot, head]: [f64; 2],
     ) -> EntityId {
         // Steps up to the last tread; the last riser is the front of the landing or the
         // edge of the floor above. The underside runs `STAIR_WAIST_MM` under the line of
-        // the nosings.
+        // the nosings until it meets the underside of these.
         let mut outline = vec![[0.0, 0.0]];
         for k in 0..risers - 1 {
             let k = f64::from(k);
             outline.push([k * tread, (k + 1.0) * rise]);
             outline.push([(k + 1.0) * tread, (k + 1.0) * rise]);
         }
-        let last = f64::from(risers - 1);
+        let (last, all) = (f64::from(risers - 1), f64::from(risers));
         let waist = mm(catalog::STAIR_WAIST_MM);
-        outline.push([last * tread, last * rise - waist]);
-        outline.push([waist * tread / rise, 0.0]);
+        let under = all * rise - head;
+        outline.push([last * tread, under]);
+        outline.push([all * tread + (waist - head) * tread / rise, under]);
+        outline.push([(waist - foot) * tread / rise, -foot]);
+        outline.push([0.0, -foot]);
+        // No point twice: where a part is as thick as a riser is high, and at the foot.
+        let same =
+            |a: &[f64; 2], b: &[f64; 2]| (a[0] - b[0]).abs() < 1e-6 && (a[1] - b[1]).abs() < 1e-6;
+        outline.dedup_by(|a, b| same(a, b));
+        if outline.last().is_some_and(|p| same(p, &[0.0, 0.0])) {
+            outline.pop();
+        }
         // The profile lies in the plane of `run` and up: local X along `run`, local Z
         // = `run` x up, so local Y = Z x X is up. The sweep along local Z covers the
         // width; when `toward` points the other way it starts `width` further on.

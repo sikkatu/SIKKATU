@@ -307,3 +307,36 @@ fn derive_keeps_ids() {
     let slab = |p: &Project| p.structure.slabs[0].origin.clone().unwrap().op.get();
     assert_eq!((slab(&first), slab(&next)), (7, 11));
 }
+
+/// An opening for a pipe goes with the raft it was made in when the house gets pile caps, and
+/// one in a slab that stays keeps its place (PR 8.2).
+#[test]
+fn derive_takes_openings_with_their_slab() {
+    let mut p = plan_of("house-a");
+    let country = own_files(&p);
+    p.design_settings.foundation = Some(FoundationKind::Raft);
+    let (mut p, _) = made(&p, &country);
+    let raft = p.structure.footings.iter();
+    let raft = raft.clone().find(|f| f.kind == FootingKind::Raft).unwrap();
+    let hosts = [raft.id.to_string(), p.structure.slabs[0].id.to_string()];
+    for (i, host) in hosts.iter().enumerate() {
+        let o = serde_json::json!({
+            "id": format!("mop-{}", i + 1), "host": host, "kind": "sewer", "shape": {"d_mm": 150},
+            "x_mm": 3000, "y_mm": 3000, "for": [],
+        });
+        p.mep.openings.push(serde_json::from_value(o).unwrap());
+    }
+    let (same, report) = derive(&p, &country, 9).unwrap();
+    assert_eq!((same.mep.openings.len(), report.openings.len()), (2, 0));
+    p.design_settings.foundation = Some(FoundationKind::PileCaps);
+    let (q, report) = derive(&p, &country, 9).unwrap();
+    let left: Vec<&str> = q.mep.openings.iter().map(|o| o.id.as_str()).collect();
+    assert_eq!(left, ["mop-2"]);
+    let gone: Vec<&str> = report.openings.iter().map(|id| id.as_str()).collect();
+    assert_eq!(gone, ["mop-1"]);
+    let broken = sikkatu_model::validate(&q);
+    let missing = broken
+        .iter()
+        .filter(|i| i.code == sikkatu_model::Code::RefMissing);
+    assert_eq!(missing.count(), 0, "{broken:?}");
+}

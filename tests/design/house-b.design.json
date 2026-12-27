@@ -1,10 +1,10 @@
 {
   "format": "sikkatu-design",
   "version": 1,
-  "chooser": 4,
+  "chooser": 5,
   "analysis": "solve-a48401949d85",
   "scheme_hash": "d7e6302c672b9d5c15f62397fd27bf4023d31a979b278a31493d04895b4dc382",
-  "rules_hash": "81fe5a48bf870462eca4080e9b1ea199dc7b3c3602937575feb525d502687286",
+  "rules_hash": "437eb47889013992bdac9574689754332368cdcf96e83a7e39128d1081235579",
   "steel": {
     "grade": "SD40",
     "class": "A400",
@@ -1180,7 +1180,7 @@
           "reach_mm": 0
         }
       ],
-      "kg": 77.5
+      "kg": 77.6
     },
     {
       "mark": 6,
@@ -2773,7 +2773,7 @@
           "id": "slb-1",
           "bottom": [
             {
-              "used": 0.394,
+              "used": 0.393,
               "crack": 0,
               "knm_m": 5.5,
               "at": [
@@ -2783,11 +2783,11 @@
               "combination": "cmb-6"
             },
             {
-              "used": 0.321,
+              "used": 0.319,
               "crack": 0,
               "knm_m": 4,
               "at": [
-                4950,
+                4650,
                 6250
               ],
               "combination": "cmb-8"
@@ -2795,8 +2795,8 @@
           ],
           "top": [
             {
-              "used": 0.659,
-              "crack": 0.159,
+              "used": 0.661,
+              "crack": 0.162,
               "knm_m": 8.5,
               "at": [
                 6500,
@@ -2805,9 +2805,9 @@
               "combination": "cmb-8"
             },
             {
-              "used": 0.683,
-              "crack": 0.235,
-              "knm_m": 9.7,
+              "used": 0.634,
+              "crack": 0.184,
+              "knm_m": 9.1,
               "at": [
                 3450,
                 8700
@@ -2818,8 +2818,8 @@
           "shear": 0.38,
           "left": {
             "bottom": 2.21,
-            "top": 2.53,
-            "trodden": 3.05,
+            "top": 2.43,
+            "trodden": 3.04,
             "concrete": 3.33
           }
         },
@@ -2827,9 +2827,9 @@
           "id": "slb-2",
           "bottom": [
             {
-              "used": 0.334,
+              "used": 0.331,
               "crack": 0,
-              "knm_m": 4.7,
+              "knm_m": 4.6,
               "at": [
                 8450,
                 7450
@@ -2837,7 +2837,7 @@
               "combination": "cmb-8"
             },
             {
-              "used": 0.389,
+              "used": 0.387,
               "crack": 0,
               "knm_m": 4.9,
               "at": [
@@ -2849,8 +2849,8 @@
           ],
           "top": [
             {
-              "used": 0.654,
-              "crack": 0.155,
+              "used": 0.655,
+              "crack": 0.156,
               "knm_m": 8.4,
               "at": [
                 6700,
@@ -2871,17 +2871,17 @@
           ],
           "shear": 0.363,
           "left": {
-            "bottom": 2.4,
-            "top": 2.74,
-            "trodden": 3.05,
-            "concrete": 3.51
+            "bottom": 2.39,
+            "top": 2.71,
+            "trodden": 3.02,
+            "concrete": 3.48
           }
         },
         {
           "id": "slb-3",
           "bottom": [
             {
-              "used": 0.419,
+              "used": 0.418,
               "crack": 0,
               "knm_m": 5.9,
               "at": [
@@ -2891,7 +2891,7 @@
               "combination": "cmb-6"
             },
             {
-              "used": 0.45,
+              "used": 0.449,
               "crack": 0,
               "knm_m": 5.7,
               "at": [
@@ -2903,8 +2903,8 @@
           ],
           "top": [
             {
-              "used": 0.69,
-              "crack": 0.192,
+              "used": 0.692,
+              "crack": 0.195,
               "knm_m": 8.9,
               "at": [
                 10300,
@@ -2913,8 +2913,8 @@
               "combination": "cmb-6"
             },
             {
-              "used": 0.571,
-              "crack": 0,
+              "used": 0.577,
+              "crack": 0.123,
               "knm_m": 8.2,
               "at": [
                 10350,
@@ -2926,9 +2926,9 @@
           "shear": 0.363,
           "left": {
             "bottom": 2.25,
-            "top": 2.65,
-            "trodden": 3.08,
-            "concrete": 3.38
+            "top": 2.53,
+            "trodden": 3.06,
+            "concrete": 3.36
           }
         },
         {
@@ -2945,7 +2945,7 @@
               "combination": "cmb-8"
             },
             {
-              "used": 0.491,
+              "used": 0.488,
               "crack": 0,
               "knm_m": 6.2,
               "at": [
@@ -2957,8 +2957,8 @@
           ],
           "top": [
             {
-              "used": 0.684,
-              "crack": 0.185,
+              "used": 0.687,
+              "crack": 0.188,
               "knm_m": 8.8,
               "at": [
                 6500,
@@ -2967,8 +2967,8 @@
               "combination": "cmb-6"
             },
             {
-              "used": 0.694,
-              "crack": 0.247,
+              "used": 0.696,
+              "crack": 0.249,
               "knm_m": 9.9,
               "at": [
                 3150,
@@ -2980,16 +2980,16 @@
           "shear": 0.368,
           "left": {
             "bottom": 1.38,
-            "top": 1.48,
-            "trodden": 2,
-            "concrete": 2.67
+            "top": 1.49,
+            "trodden": 2.02,
+            "concrete": 2.68
           }
         },
         {
           "id": "slb-5",
           "bottom": [
             {
-              "used": 0.343,
+              "used": 0.341,
               "crack": 0,
               "knm_m": 4.8,
               "at": [
@@ -3011,8 +3011,8 @@
           ],
           "top": [
             {
-              "used": 0.698,
-              "crack": 0.201,
+              "used": 0.699,
+              "crack": 0.203,
               "knm_m": 9,
               "at": [
                 6700,
@@ -3033,17 +3033,17 @@
           ],
           "shear": 0.221,
           "left": {
-            "bottom": 2.61,
-            "top": 2.69,
-            "trodden": 3,
-            "concrete": 3.46
+            "bottom": 2.6,
+            "top": 2.68,
+            "trodden": 2.98,
+            "concrete": 3.44
           }
         },
         {
           "id": "slb-6",
           "bottom": [
             {
-              "used": 0.277,
+              "used": 0.278,
               "crack": 0,
               "knm_m": 3.9,
               "at": [
@@ -3053,9 +3053,9 @@
               "combination": "cmb-6"
             },
             {
-              "used": 0.141,
+              "used": 0.137,
               "crack": 0,
-              "knm_m": 1.8,
+              "knm_m": 1.7,
               "at": [
                 12750,
                 10150
@@ -3065,9 +3065,9 @@
           ],
           "top": [
             {
-              "used": 0.561,
+              "used": 0.565,
               "crack": 0,
-              "knm_m": 7.2,
+              "knm_m": 7.3,
               "at": [
                 10300,
                 8950
@@ -3075,22 +3075,22 @@
               "combination": "cmb-8"
             },
             {
-              "used": 0.499,
+              "used": 0.459,
               "crack": 0,
-              "knm_m": 7.1,
+              "knm_m": 6.6,
               "at": [
-                13350,
+                10350,
                 8900
               ],
-              "combination": "cmb-8"
+              "combination": "cmb-6"
             }
           ],
           "shear": 0.247,
           "left": {
-            "bottom": 2.81,
-            "top": 3.59,
-            "trodden": 3.85,
-            "concrete": 4.22
+            "bottom": 2.8,
+            "top": 3.58,
+            "trodden": 3.84,
+            "concrete": 4.21
           }
         },
         {
@@ -3141,14 +3141,14 @@
           ],
           "shear": 0.514,
           "left": {
-            "bottom": 2.4,
-            "top": 1.45,
-            "trodden": 1.96,
-            "concrete": 2.79
+            "bottom": 2.41,
+            "top": 1.46,
+            "trodden": 1.98,
+            "concrete": 2.81
           }
         }
       ],
-      "kg": 1171
+      "kg": 1172
     },
     {
       "raft": true,
@@ -3163,9 +3163,9 @@
           "id": "ftg-1",
           "bottom": [
             {
-              "used": 0.7,
+              "used": 0.627,
               "crack": 0,
-              "knm_m": 46.5,
+              "knm_m": 41.7,
               "at": [
                 6525,
                 8931
@@ -3173,9 +3173,9 @@
               "combination": "cmb-8"
             },
             {
-              "used": 0.53,
+              "used": 0.463,
               "crack": 0,
-              "knm_m": 33.9,
+              "knm_m": 29.7,
               "at": [
                 6469,
                 14950
@@ -3185,9 +3185,9 @@
           ],
           "top": [
             {
-              "used": 0.365,
+              "used": 0.341,
               "crack": 0,
-              "knm_m": 24.4,
+              "knm_m": 22.8,
               "at": [
                 9810,
                 9194
@@ -3195,12 +3195,12 @@
               "combination": "cmb-8"
             },
             {
-              "used": 0.461,
+              "used": 0.445,
               "crack": 0,
-              "knm_m": 31.9,
+              "knm_m": 30.8,
               "at": [
-                6994,
-                9413
+                6731,
+                9456
               ],
               "combination": "cmb-8"
             }
@@ -3219,11 +3219,11 @@
             }
           ],
           "left": {
-            "bottom": 1.5,
-            "top": 1.57,
-            "trodden": 2.88,
-            "concrete": 2.97,
-            "pile": 2.84
+            "bottom": 1.54,
+            "top": 1.6,
+            "trodden": 2.93,
+            "concrete": 3.05,
+            "pile": 2.97
           }
         }
       ],
@@ -3249,7 +3249,7 @@
         "bottom": 1.31,
         "concrete": 2.47
       },
-      "kg": 139
+      "kg": 138
     }
   ],
   "piles": [

@@ -28,9 +28,10 @@ use crate::beam::{
 use crate::caps::{caps, Cap, Props};
 use crate::column::{Base, Cage, Held, Judge as Columns, Post};
 use crate::kinds::fewest;
-use crate::net::Judge as Plates;
+use crate::net::{Judge as Plates, Plate};
 use crate::practice::{practice, Shop, TieBar};
 use crate::slabs::{Nets, Slabs, Table};
+use crate::yard::TOUCH;
 
 /// Why the bars of a house are not chosen.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -357,6 +358,22 @@ impl<'a> House<'a> {
         })
     }
 
+    /// Whether the beam that crosses under an end of the line `l` has bars between those in its
+    /// corners there, in the first row.
+    fn busy(&self, l: usize, end: usize, chosen: &[Tied]) -> bool {
+        let ids = &self.lines[l];
+        let b = &self.beams[ids[end * (ids.len() - 1)]];
+        let Some(c) = self.crossing(b, end).filter(|_| b.along_x) else {
+            return false;
+        };
+        let spans = self.lines[c].iter().map(|i| self.beams[*i].ends);
+        let at = spans.enumerate().find_map(|(i, ends)| {
+            let k = ends.iter().position(|v| *v == b.across)?;
+            Some(i + k)
+        });
+        at.is_some_and(|j| chosen[c].over[j].row.n > 0)
+    }
+
     /// The beams that end on the beam `i` between its ends, with what they bring.
     fn hung(&self, i: usize) -> Vec<Hung> {
         let on = &self.beams[i];
@@ -445,8 +462,21 @@ impl<'a> House<'a> {
                     let mut of = meets[l].iter().map(|m| b.h - first(*m).h);
                     of.all(|higher| clear(higher, under - near))
                 };
-                let under = steps(near, near + passes + 2.0 * SPACER).find(free);
-                [over, under.unwrap_or(near + passes), 0.0]
+                let tried = || steps(near, near + passes + 2.0 * SPACER);
+                // Between beams of three heights there may be no such place: the one farthest
+                // from their bars, and no thicker ones than pass there (`House::unders`).
+                let far = |under: f64| {
+                    let of = meets[l].iter().map(|m| b.h - first(*m).h);
+                    of.fold(passes, |a, higher| a.min((higher - under + near).abs()))
+                };
+                let farthest = || {
+                    let more = |best: (f64, f64), u: f64| match far(u) > best.1 + 1e-6 {
+                        true => (u, far(u)),
+                        false => best,
+                    };
+                    tried().fold((near, far(near)), more).0
+                };
+                [over, tried().find(free).unwrap_or_else(farthest), 0.0]
             })
             .collect();
         // All the second rows of a floor lie as deep: so they pass each other as the first ones
@@ -484,6 +514,63 @@ impl<'a> House<'a> {
             floor.iter().for_each(|m| out[*m][2] = best.0);
         }
         out
+    }
+
+    /// How far under the top of a line the bars of the lower nets of the slabs begin that cross
+    /// it: endless where there are none.
+    pub fn over_net(&self, line: usize, slabs: &Slabs, nets: &Nets) -> f64 {
+        let first = &self.beams[self.lines[line][0]];
+        // Those along X are the lowest.
+        let layers = if first.along_x { 2.0 } else { 1.0 };
+        let plates = slabs.plates.iter().zip(&nets.plates);
+        let here = |p: &Plate| !first.grade && !p.raft && p.top == first.top as f64;
+        let room = plates.filter(|(p, _)| here(p)).map(|(p, n)| {
+            let body = &p.slabs[0].body;
+            body.h - body.under - layers * practice().spacer_mm.ribs * n.net.d as f64
+        });
+        room.fold(f64::INFINITY, f64::min)
+    }
+
+    /// Which bars of `set` pass along the top of each line over the lower nets of the slabs: in
+    /// a thin slab a thick one would go through the bars that cross it there.
+    fn over_nets(
+        &self,
+        tie: &TieBar,
+        lines: &[Line],
+        (laid, nets): (&Laid, &Nets),
+        set: &[i64],
+    ) -> Vec<Vec<i64>> {
+        let ribs = practice().spacer_mm.ribs;
+        let of = |(l, line): (usize, &Line)| {
+            let room = self.over_net(l, &laid.slabs, nets) + TOUCH;
+            // The bars between those in the corners lie as deep as these.
+            let sits = self.sits(tie, set)[1];
+            let fits = |d: &&i64| line.over + tie.d + sits + ribs * **d as f64 <= room;
+            set.iter().filter(fits).copied().collect()
+        };
+        lines.iter().enumerate().map(of).collect()
+    }
+
+    /// The least and the most the bars of `set` sit off the two sides of a stirrup.
+    fn sits(&self, tie: &TieBar, set: &[i64]) -> [f64; 2] {
+        let of = set.iter().map(|d| tie.sits(self.norms.details(), *d));
+        of.fold([f64::INFINITY, 0.0], |[a, b], v| [a.min(v), b.max(v)])
+    }
+
+    /// Which bars of `set` pass along the bottom of each line between those of the beams across
+    /// it: beams of three heights may leave less room there than the thickest needs.
+    fn unders(&self, tie: &TieBar, lines: &[Line], set: &[i64]) -> Vec<Vec<i64>> {
+        let ribs = practice().spacer_mm.ribs;
+        let deep = |l: usize| self.beams[self.lines[l][0]].h - lines[l].under;
+        let of = |l: usize| {
+            let across = self.meets(l).into_iter();
+            let room = across.fold(f64::INFINITY, |a, m| a.min((deep(l) - deep(m)).abs()));
+            // The corners of the two may hold thick bars and thin ones.
+            let [least, most] = self.sits(tie, set);
+            let passes = |d: &&i64| ribs * **d as f64 + most - least <= room + TOUCH;
+            set.iter().filter(passes).copied().collect()
+        };
+        (0..self.lines.len()).map(of).collect()
     }
 
     /// The bars of a column as the beams along X, or those along Y, meet them; none of one that
@@ -530,6 +617,7 @@ impl<'a> House<'a> {
                     let cage = column.and_then(|c| Some((c, *cages.get(c)?)));
                     Support {
                         width: 2.0 * half,
+                        busy: false,
                         crossed: under.map(|l| {
                             let wide = self.beams[self.lines[l][0]].b;
                             [
@@ -937,6 +1025,7 @@ impl<'a> House<'a> {
         };
         for set in sets.iter().copied() {
             let mut none = Vec::new();
+            let nets = laid.table.beside(&laid.slabs, &self.plates(), set);
             let (columns, mut price) = self.caged(cages, set).unwrap_or_else(|ids| {
                 none.extend(ids);
                 (Vec::new(), 0.0)
@@ -944,11 +1033,16 @@ impl<'a> House<'a> {
             let mut chosen = Vec::new();
             let held: Vec<Cage> = columns.iter().map(|h: &Held| h.cage).collect();
             let lines = self.placed(tie, height, &held);
+            let over = match &nets {
+                Some((nets, _)) => self.over_nets(tie, &lines, (laid, nets), set),
+                None => vec![set.clone(); lines.len()],
+            };
+            let under = self.unders(tie, &lines, set);
             for (l, ids) in self.lines.iter().enumerate() {
                 let posts = lines[l].supports.iter().map(|s| s.posts).collect();
                 let of = known.entry((l, posts));
                 let [tops, bottoms] = of.or_insert_with(|| sides(l, &lines[l]));
-                match (cheapest(tops, set), cheapest(bottoms, set)) {
+                match (cheapest(tops, &over[l]), cheapest(bottoms, &under[l])) {
                     (Some(t), Some(b)) => {
                         price += t.2 + b.2;
                         chosen.push(Tied {
@@ -962,7 +1056,6 @@ impl<'a> House<'a> {
                     _ => none.extend(ids.iter().map(|i| self.beams[*i].id.to_string())),
                 }
             }
-            let nets = laid.table.beside(&laid.slabs, &self.plates(), set);
             if let (true, Some((nets, more))) = (none.is_empty(), nets) {
                 price += self.shop.kinds.diameter * set.len() as f64 + more;
                 found.push(Chosen {
@@ -981,7 +1074,9 @@ impl<'a> House<'a> {
         for c in found {
             let held: Vec<Cage> = c.columns.iter().map(|h| h.cage).collect();
             let lines = self.placed(tie, height, &held);
-            match self.settled(&judge, &lines, &ready, &c.set, c.lines.clone()) {
+            let over = self.over_nets(tie, &lines, (laid, &c.nets), &c.set);
+            let under = self.unders(tie, &lines, &c.set);
+            match self.settled(&judge, &lines, &ready, (&over, &under), c.lines.clone()) {
                 Ok((lines, more)) => {
                     let price = c.price + more;
                     return Ok(Chosen { lines, price, ..c });
@@ -999,9 +1094,9 @@ impl<'a> House<'a> {
     fn settled(
         &self,
         judge: &Beams,
-        lines: &[Line],
+        lines: &[Line<'a>],
         ready: &[Vec<Ready>],
-        set: &[i64],
+        (over, under): (&[Vec<i64>], &[Vec<i64>]),
         mut chosen: Vec<Tied>,
     ) -> Result<(Vec<Tied>, f64), Vec<String>> {
         let own = &practice().beam;
@@ -1010,18 +1105,41 @@ impl<'a> House<'a> {
         // By how much each line is asked for more, and each span for more stirrups.
         let mut more = vec![1.0f64; lines.len()];
         let mut closer: Vec<Vec<f64>> = ready.iter().map(|r| vec![1.0; r.len()]).collect();
+        // The deepest its bars have lain, so that the way to them ends.
+        let mut deepest: Vec<Vec<f64>> = ready.iter().map(|r| vec![0.0; r.len()]).collect();
         // The last of those that hold, for a house that cannot forgive every mistake.
         let mut holds: Option<(Vec<Tied>, f64)> = None;
         let mut weak: Vec<String> = Vec::new();
+        let mut lines = lines.to_vec();
         for _ in 0..20 {
+            // What turns down over a beam cannot do it between bars that go there.
+            for (l, line) in lines.iter_mut().enumerate() {
+                let last = line.supports.len() - 1;
+                for end in [0usize, 1] {
+                    let busy = self.busy(l, end, &chosen);
+                    let support = &mut line.supports[end * last];
+                    support.busy |= busy;
+                }
+            }
+            let lines = lines.as_slice();
+            // From the face to the middle of the bars pulled.
+            let deep = |t: &Tied, l: usize, s: usize| {
+                let (span, under) = (&ready[l][s].span, t.bottom_of(s));
+                let of = |j: usize| judge.deep(&lines[l], span, t.top_at(j), under);
+                of(s).max(of(s + 1))
+            };
+            for (l, t) in chosen.iter().enumerate() {
+                for (s, a) in deepest[l].iter_mut().enumerate() {
+                    *a = a.max(deep(t, l, s));
+                }
+            }
             let ask = |l: usize, s: usize| {
                 let (t, r) = (&chosen[l], &ready[l][s]);
                 let over = [t.top_at(s), t.top_at(s + 1)];
-                let under = t.bottom_of(s);
-                let deep = |k: usize| judge.deep(&lines[l], &r.span, over[k], under);
-                let warns = judge.warns(&lines[l], r, over, under).clamp(1.0, own.warns);
+                let warns = judge.warns(&lines[l], r, over, t.bottom_of(s));
+                let warns = warns.clamp(1.0, own.warns);
                 Asked {
-                    a: deep(0).max(deep(1)),
+                    a: deepest[l][s],
                     hold: own.tie_bars * t.top.min(t.bottom) as f64,
                     times: warns * closer[l][s],
                 }
@@ -1039,10 +1157,12 @@ impl<'a> House<'a> {
                 let t = &mut chosen[l];
                 t.ties.clone_from(&ties[l]);
                 let large: Vec<Ready> = ready[l].iter().map(|r| r.times(more[l])).collect();
-                let set = [set, &[t.top.min(t.bottom)]].concat();
+                let thin = [t.top.min(t.bottom)];
+                let tops = [over[l].as_slice(), &thin].concat();
+                let set = [under[l].as_slice(), &thin].concat();
                 let top = judge
-                    .top(line, &large, &t.ties, t.top, &set)
-                    .and_then(|o| o.of(&set));
+                    .top(line, &large, &t.ties, t.top, &tops)
+                    .and_then(|o| o.of(&tops));
                 let bottom = judge
                     .bottom(line, &large, t.bottom, &set)
                     .and_then(|o| o.of(&set));
@@ -1053,6 +1173,8 @@ impl<'a> House<'a> {
                     continue;
                 };
                 (t.over, t.under) = (over, under);
+                // The stirrups were chosen for the bars there were.
+                all_hold &= (0..ready[l].len()).all(|i| deep(t, l, i) <= deepest[l][i] + 0.1);
                 for (i, r) in ready[l].iter().enumerate() {
                     let [bars, forgives, ties] = judge.stands(line, r, i, t);
                     if !(bars && forgives) {

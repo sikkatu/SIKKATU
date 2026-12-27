@@ -1,0 +1,48 @@
+{
+  "what": "One concrete for the whole frame. fc' 280 ksc of Thailand is B30: the columns, the beams, the slabs and the raft get it, the piles keep the concrete of their factory.",
+  "cases": [
+    {
+      "house": "house-b",
+      "steps": [
+        {
+          "op": "design.set",
+          "args": {
+            "concrete": "fc' 280 ksc",
+            "quote": "as the owner of the house has said"
+          },
+          "answer": {
+            "concrete": {
+              "grade": "fc' 280 ksc",
+              "class": "B30"
+            }
+          }
+        },
+        {
+          "op": "struct.derive",
+          "args": {},
+          "answer": {
+            "concrete": {
+              "grade": "fc' 280 ksc",
+              "class": "B30"
+            }
+          }
+        }
+      ],
+      "classes": {
+        "columns": [
+          "B30"
+        ],
+        "beams": [
+          "B30"
+        ],
+        "slabs": [
+          "B30"
+        ],
+        "footings": [
+          "B30"
+        ]
+      },
+      "same_piles": true
+    }
+  ]
+}

@@ -5,7 +5,7 @@
 
 use std::collections::HashMap;
 
-use sikkatu_model::catalog::{flights, STAIR_WAIST_MM};
+use sikkatu_model::catalog::{flights, STAIR_BEARING_MM, STAIR_WAIST_MM};
 use sikkatu_model::{
     FootingKind, GrdId, Node, Project, SecId, Stair, StairHand, StairKind, StairStart, Xy,
 };
@@ -13,9 +13,9 @@ use sikkatu_model::{
 pub type P3 = [f64; 3];
 type P2 = [f64; 2];
 
-/// A floor on the ground is so thick, and a landing goes so far into the wall that bears it, mm.
+/// A floor on the ground is so thick, mm. Over a raft there is none: what lies on it is no
+/// concrete for bars.
 const GROUND: f64 = 120.0;
-const INTO_WALL: f64 = 100.0;
 
 /// One part of the concrete.
 enum Block {
@@ -196,21 +196,24 @@ fn stair(p: &Project, s: &Stair) -> Vec<Block> {
             ],
         });
     };
-    let mut flat: Vec<([f64; 2], [f64; 2], f64)> = Vec::new();
+    // From where to where along the way and across it, and from what height to what: the
+    // landings, and what is left of the floor above before its edge.
+    let mut flat: Vec<([f64; 2], [f64; 2], [f64; 2])> = Vec::new();
+    let floor = [high - above, high];
     match s.kind {
         StairKind::Straight => {
             let v = if by_left { side - wide } else { 0.0 };
             let (mut u, mut z) = (0.0, low);
             for (i, n) in count.iter().enumerate() {
                 if i > 0 {
-                    flat.push(([u, v], [u + wide, v + wide], z));
+                    flat.push(([u, v], [u + wide, v + wide], [z - waist, z]));
                     u += wide;
                 }
                 flight(u, v, z, *n, false);
                 u += f64::from(n - 1) * tread;
                 z += f64::from(*n) * rise;
             }
-            flat.push(([u, v], [long.max(u), v + wide], high));
+            flat.push(([u, v], [long.max(u), v + wide], floor));
         }
         StairKind::UShape => {
             if let [n, m] = count[..] {
@@ -219,13 +222,14 @@ fn stair(p: &Project, s: &Stair) -> Vec<Block> {
                 flight(0.0, first, low, n, false);
                 let run = f64::from(n - 1) * tread;
                 let z = low + f64::from(n) * rise;
-                flat.push(([run, 0.0], [long + INTO_WALL, side], z));
+                let far = long + STAIR_BEARING_MM as f64;
+                flat.push(([run, 0.0], [far, side], [z - waist, z]));
                 flight(run, second, z, m, true);
                 let end = run - f64::from(m - 1) * tread;
                 flat.push((
                     [0.0_f64.min(end), second],
                     [end.max(0.0), second + wide],
-                    high,
+                    floor,
                 ));
             }
         }
@@ -234,7 +238,7 @@ fn stair(p: &Project, s: &Stair) -> Vec<Block> {
         out.push(Block::Plan {
             contour: vec![at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1)],
             holes: Vec::new(),
-            z: [z - waist, z],
+            z,
         });
     }
     out
@@ -307,12 +311,13 @@ impl Concrete {
             let z = [top - q.thickness_mm.0 as f64, top];
             plan(points(&q.contour), holes.collect(), z);
         }
+        let raft = s.footings.iter().any(|f| f.kind == FootingKind::Raft);
         let low = p.levels.iter().min_by_key(|l| l.elevation_mm.0);
         for r in p
             .arch
             .spaces
             .iter()
-            .filter(|r| Some(&r.level) == low.map(|l| &l.id))
+            .filter(|r| !raft && Some(&r.level) == low.map(|l| &l.id))
         {
             let top = low.map_or(0.0, |l| l.elevation_mm.0 as f64);
             plan(points(&r.contour), Vec::new(), [top - GROUND, top]);

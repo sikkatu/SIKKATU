@@ -28,28 +28,28 @@ use crate::things::{no_place, things_answer};
 
 const OP: &str = "loads.build";
 
-/// Why there are no loads, as the answer of the operation.
-fn refused(model: &Project, e: NoLoads) -> CallError {
+/// Why there are no loads, as the answer of the operation `op`.
+pub(crate) fn refused(op: &str, model: &Project, e: NoLoads) -> CallError {
     match e {
-        NoLoads::NoPlace(lost) => no_place(OP, model, &lost),
-        NoLoads::NoFrame => op_failed(OP, "loads-no-frame", &[]),
+        NoLoads::NoPlace(lost) => no_place(op, model, &lost),
+        NoLoads::NoFrame => op_failed(op, "loads-no-frame", &[]),
         NoLoads::Snow => {
             let detail = [("detail", reason_text("loads-snow-unsaid"))];
             let issue = Issue::new(Code::NormDataMissing, Vec::new(), &detail);
-            op_failed(OP, "loads-no-snow", &[]).issues(vec![issue])
+            op_failed(op, "loads-no-snow", &[]).issues(vec![issue])
         }
         NoLoads::OnNothing(ids) => {
             let at = ids.join(sikkatu_model::lang::list_sep());
             let detail = [("detail", reason_text("loads-nothing-under"))];
             let issue = Issue::new(Code::LoadPathBroken, ids, &detail);
-            op_failed(OP, "loads-on-nothing", &[("ids", at)]).issues(vec![issue])
+            op_failed(op, "loads-on-nothing", &[("ids", at)]).issues(vec![issue])
         }
     }
 }
 
 /// `loads.build`.
 fn loads_build(model: &mut Project, _: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
-    let (loads, report) = build_loads(model, ctx.seq).map_err(|e| refused(model, e))?;
+    let (loads, report) = build_loads(model, ctx.seq).map_err(|e| refused(OP, model, e))?;
     let specs: Vec<CaseSpec> = loads.cases.iter().map(CaseSpec::from).collect();
     let norms = sikkatu_norms::package(model.meta.norm_package.as_str());
     let cases: Vec<Value> = loads
@@ -89,10 +89,15 @@ fn loads_build(model: &mut Project, _: &Value, ctx: &OpCtx) -> Result<Value, Cal
         "snow": snow_answer(model),
         "things": things_answer(model),
     });
+    put(model, loads);
+    Ok(answer)
+}
+
+/// Puts the loads into the model; the next case has a number none of these has.
+pub(crate) fn put(model: &mut Project, loads: sikkatu_model::Loads) {
     let next = model.meta.next_id.entry("lc".to_string()).or_insert(1);
     *next = (*next).max(loads.cases.len() as u64 + 1);
     model.loads = loads;
-    Ok(answer)
 }
 
 /// The operations of the loads.

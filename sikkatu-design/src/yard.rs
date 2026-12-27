@@ -46,6 +46,14 @@ impl Lay {
 
 /// Two bars may touch, and a hand moves them apart by this, mm.
 pub const TOUCH: f64 = 0.5;
+/// One that goes through another by more than this is in its way, mm.
+const IN_THE_WAY: f64 = 1.5;
+
+/// The orders in which places aside of the first one are tried: the side that comes first and the
+/// steps, mm. A house in which something stays in the way of a bar is laid once more in the next
+/// of them, and in all but the first the second rows of beams leave a way to the ends of the
+/// stirrups.
+pub const ORDERS: [(f64, f64); 4] = [(1.0, 5.0), (-1.0, 5.0), (1.0, 4.0), (-1.0, 4.0)];
 
 /// The bars that are laid.
 pub struct Yard<'h> {
@@ -55,9 +63,41 @@ pub struct Yard<'h> {
     pub lays: Vec<Lay>,
     /// How many times one bar goes on in place of another.
     pub laps: u64,
+    /// Which of the [`ORDERS`] it is laid in.
+    pub order: usize,
+    /// How many bars have less concrete beside them than there has to be: there was no room.
+    pub tight: usize,
+}
+
+impl<'h> Yard<'h> {
+    /// An empty one: nothing is laid yet, and it will be in one of the [`ORDERS`].
+    pub fn new(tie: &'h TieBar, rules: &'h Details, order: usize) -> Yard<'h> {
+        Yard {
+            tie,
+            rules,
+            space: Space::default(),
+            lays: Vec::new(),
+            laps: 0,
+            order,
+            tight: 0,
+        }
+    }
 }
 
 impl Yard<'_> {
+    /// How many bars go through each other or lie too near to each other.
+    pub fn wrong(&self) -> usize {
+        self.tight + self.space.met(IN_THE_WAY)
+    }
+
+    /// How far aside a place is looked for, no farther than `most`: the nearest places first.
+    fn steps(&self, most: f64) -> impl Iterator<Item = f64> {
+        let (first, step) = ORDERS[self.order % ORDERS.len()];
+        let steps = (0..).map(move |i| step * f64::from(i));
+        let steps = steps.take_while(move |v| *v <= most);
+        steps.flat_map(move |v| [first * v, -first * v])
+    }
+
     /// A bar as a body: one with ribs is thicker than its number.
     pub fn body(&self, d: i64, ties: bool, line: &[P3], r: f64) -> Body {
         let ribs = if ties { 1.0 } else { practice().spacer_mm.ribs };
@@ -73,7 +113,7 @@ impl Yard<'_> {
     }
 
     /// The nearest free place for a body along `way`: its own, or up to `most` to either side in
-    /// steps of 5 mm.
+    /// steps of some millimetres.
     pub fn finds(&self, b: &Body, way: P3, most: f64) -> Option<f64> {
         self.finds_all(std::slice::from_ref(b), way, [-most, most])
     }
@@ -100,11 +140,7 @@ impl Yard<'_> {
         [back, on]: [f64; 2],
         may: &dyn Fn(f64) -> bool,
     ) -> Option<f64> {
-        const STEP: f64 = 5.0;
-        let steps = (0..).map(|i| STEP * f64::from(i));
-        let tried = steps
-            .take_while(|v| *v <= on.max(-back))
-            .flat_map(|v| [v, -v]);
+        let tried = self.steps(on.max(-back));
         let mut tried = tried.filter(|v| back <= *v && *v <= on && may(*v));
         tried.find(|by| {
             let free = |b: &Body| self.free(&moved(b, times(way, *by)), &[]);
@@ -216,7 +252,6 @@ impl Yard<'_> {
         rows: &mut [Option<(f64, Lay)>],
         line: impl Fn(&Self, f64, [P3; 2], (f64, bool)) -> Vec<P3>,
     ) -> f64 {
-        const STEP: f64 = 5.0;
         let d = self.tie.d as i64;
         let [least, longest] = self.hook();
         // First as its turn comes, then the other ways; the first of the ways are the best, and
@@ -232,19 +267,22 @@ impl Yard<'_> {
             .iter()
             .map(|k| self.body(d, true, &drawn(self, u, *k, longest), s.r))
             .collect();
-        // The first free place, or the one where the least is in the way.
-        let steps = (0..).map(|i| STEP * f64::from(i));
-        let tried = steps.take_while(|v| *v <= s.far).flat_map(|v| [v, -v]);
+        // The first free place, or the one where the least is in the way; one where there is
+        // concrete between it and what goes side by side with it is better than one where it only
+        // does not go through anything.
+        let tried = self.steps(s.far);
         let mut best = (0, 0.0, f64::NEG_INFINITY);
         for (k, by) in tried.flat_map(|by| (0..order.len()).map(move |k| (k, by))) {
-            let clear = self
-                .space
-                .clear(&moved(&bodies[k], times(s.along, by)), &[]);
+            let way = times(s.along, by);
+            let clear = self.space.clear(&moved(&bodies[k], way), &[]);
+            if clear >= -TOUCH && self.roomy(&bodies[k..=k], way, false, &[]) {
+                best = (k, by, 0.0);
+                break;
+            }
+            // Those that are free are as good as each other: the first of them is taken.
+            let clear = clear.min(-TOUCH);
             if clear > best.2 + 1e-9 {
                 best = (k, by, clear);
-            }
-            if clear >= -TOUCH {
-                break;
             }
         }
         // Where there is none a hand sets it more finely.
@@ -259,7 +297,8 @@ impl Yard<'_> {
                 }
             }
         }
-        let (k, by, _) = best;
+        let (k, by, clear) = best;
+        self.tight += usize::from(clear == -TOUCH);
         self.space.put(moved(&bodies[k], times(s.along, by)));
         let place = u + by;
         let way = order[k];
@@ -295,6 +334,9 @@ pub struct Row<'s> {
     /// Which way they follow, and how far aside one may come.
     pub along: P3,
     pub most: f64,
+    /// How far of that the first and the last of them may go out of the row, before the first
+    /// place and past the last: there is concrete there.
+    pub out: [f64; 2],
     /// How much longer each of their ends may be.
     pub room: [f64; 2],
 }
@@ -303,28 +345,20 @@ impl Row<'_> {
     /// Lays them at the places `at`, each a little aside where something is in its way; `line`
     /// is the middle of the one at nought, as short as it may be.
     pub fn lay(&self, yard: &mut Yard, line: &[P3], at: &[f64]) {
-        let mut found: Vec<f64> = Vec::new();
-        let room: f64 = self.room.iter().sum();
-        let start = if room > 0.0 { self.room[0] / room } else { 0.5 };
-        let longest = longer(line, room, start);
-        let (first, last) = at
-            .iter()
-            .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| {
-                (a.min(*v), b.max(*v))
-            });
-        for v in at {
-            let drawn: Vec<P3> = longest
-                .iter()
-                .map(|q| plus(*q, times(self.along, *v)))
-                .collect();
-            let body = yard.body(self.d, false, &drawn, self.r);
-            // Not past the first place and the last: the concrete may end there.
-            let ends = [(first - v).max(-self.most), (last - v).min(self.most)];
-            let by = yard.finds_all(std::slice::from_ref(&body), self.along, ends);
-            let by = by.unwrap_or(0.0);
-            yard.space.put(moved(&body, times(self.along, by)));
-            found.push(v + by);
+        let (longest, room, start) = self.longest(line);
+        let mut all = self.puts(yard, &longest, at);
+        // Where the outer ones have come in too near to their neighbours, all of them are spread
+        // between the places these have found.
+        let (low, high) = outer(all.iter().map(|q| q.0));
+        if self.crowded(yard, all.iter().map(|q| q.0)) && all.len() > 1 {
+            for (_, body) in &all {
+                yard.space.take(*body);
+            }
+            let step = (high - low) / (all.len() - 1) as f64;
+            let even: Vec<f64> = (0..all.len()).map(|i| low + step * i as f64).collect();
+            all = self.puts(yard, &longest, &even);
         }
+        let found: Vec<f64> = all.iter().map(|q| q.0).collect();
         let Some(first) = found.first().copied() else {
             return;
         };
@@ -342,6 +376,61 @@ impl Row<'_> {
             places: found.iter().map(|v| v - first).collect(),
         });
     }
+
+    /// The bar at `v` of those at `at`, `line` being the middle of the one at nought, and how far
+    /// aside it is free: past the first place and the last no farther than there is concrete.
+    fn finds(&self, yard: &Yard, line: &[P3], v: f64, at: &[f64]) -> (Body, Option<f64>) {
+        let drawn = line.iter().map(|q| plus(*q, times(self.along, v)));
+        let body = yard.body(self.d, false, &drawn.collect::<Vec<P3>>(), self.r);
+        let (first, last) = outer(at.iter().copied());
+        let (first, last) = (first - self.out[0], last + self.out[1]);
+        let ends = [(first - v).max(-self.most), (last - v).min(self.most)];
+        let by = yard.finds_all(std::slice::from_ref(&body), self.along, ends);
+        (body, by)
+    }
+
+    /// Puts a bar at or near each place: where they are, with their bodies.
+    fn puts(&self, yard: &mut Yard, line: &[P3], at: &[f64]) -> Vec<(f64, u32)> {
+        let mut out = Vec::new();
+        for v in at {
+            let (body, by) = self.finds(yard, line, *v, at);
+            let by = by.unwrap_or(0.0);
+            let body = yard.space.put(moved(&body, times(self.along, by)));
+            out.push((v + by, body));
+        }
+        out
+    }
+
+    /// The line with both its ends as long as they may be, how much longer that is in all, and
+    /// which part of that is at its start.
+    fn longest(&self, line: &[P3]) -> (Vec<P3>, f64, f64) {
+        let room: f64 = self.room.iter().sum();
+        let start = if room > 0.0 { self.room[0] / room } else { 0.5 };
+        (longer(line, room, start), room, start)
+    }
+
+    /// Whether all of them have places at or near `at`.
+    pub fn fits(&self, yard: &Yard, line: &[P3], at: &[f64]) -> bool {
+        let longest = self.longest(line).0;
+        at.iter()
+            .all(|v| self.finds(yard, &longest, *v, at).1.is_some())
+    }
+
+    /// Whether two of the places are nearer to each other than bars beside each other may be.
+    fn crowded(&self, yard: &Yard, at: impl Iterator<Item = f64>) -> bool {
+        let mut at: Vec<f64> = at.collect();
+        at.sort_by(f64::total_cmp);
+        let d = self.d as f64;
+        let least = yard.rules.gap.bottom.max(d) + d;
+        at.windows(2).any(|w| w[1] - w[0] < least - 1e-6)
+    }
+}
+
+/// The least and the most of some places.
+fn outer(at: impl Iterator<Item = f64>) -> (f64, f64) {
+    at.fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| {
+        (a.min(v), b.max(v))
+    })
 }
 
 /// Stirrups that follow one another in a part.
@@ -425,6 +514,67 @@ mod tests {
         assert_eq!(stations(0.0, 90.0, 50.0, [200.0, 0.0, 200.0]), [45.0]);
     }
 
+    /// Bars 70 apart, and a post where the last one is to lie: it comes 40 in and would be 30 from
+    /// its neighbour, so all of them are spread between the first and the place it has found. A
+    /// bar that crosses the way of all of them leaves them no places.
+    #[test]
+    fn a_row_between_the_places_of_its_outer_bars() {
+        let tie = TieBar {
+            grade: "A240".into(),
+            class: "A240".into(),
+            d: 8.0,
+            ribbed: false,
+            rsw: 170.0,
+        };
+        let mut y = Yard::new(&tie, package("sp-ru").unwrap().details(), 0);
+        let post = y.body(
+            32,
+            false,
+            &[[268.0, 500.0, -500.0], [268.0, 500.0, 500.0]],
+            0.0,
+        );
+        y.space.put(post);
+        let row = Row {
+            part: "str-1",
+            role: Role::Flight,
+            d: 16,
+            r: 0.0,
+            along: [1.0, 0.0, 0.0],
+            most: 50.0,
+            out: [0.0; 2],
+            room: [0.0; 2],
+        };
+        let line = [[0.0, 0.0, 0.0], [0.0, 1000.0, 0.0]];
+        let at = [0.0, 70.0, 140.0, 210.0, 280.0];
+        assert!(row.fits(&y, &line, &at));
+        row.lay(&mut y, &line, &at);
+        let places = &y.lays[0].places;
+        let gaps: Vec<f64> = places.windows(2).map(|w| w[1] - w[0]).collect();
+        // The post is 34.6 thick and the bar 17.3.
+        assert!(places[4] <= 268.0 - 25.9 + 0.1, "{places:?}");
+        assert!(
+            gaps.iter()
+                .all(|g| *g >= 41.0 && (*g - gaps[0]).abs() < 0.1),
+            "{gaps:?}"
+        );
+        let beam = y.body(16, false, &[[-500.0, 200.0, 5.0], [900.0, 200.0, 5.0]], 0.0);
+        y.space.put(beam);
+        assert!(!row.fits(&y, &line, &[500.0]));
+        // A little deeper they pass under it.
+        let deeper = line.map(|q| [q[0], q[1], q[2] - 13.0]);
+        assert!(row.fits(&y, &deeper, &[500.0]));
+        // One bar alone right in the way of the post: it stays in it where the concrete ends
+        // beside it, and passes it where there is more.
+        let shorter = [line[0], [0.0, 600.0, 0.0]].map(|q| [q[0], q[1] + 300.0, q[2]]);
+        assert!(!row.fits(&y, &shorter, &[268.0]));
+        let row = Row {
+            out: [0.0, 30.0],
+            ..row
+        };
+        let (_, by) = row.finds(&y, &shorter, 268.0, &[268.0]);
+        assert!(by.is_some_and(|v| v > 25.8 && v <= 30.0), "{by:?}");
+    }
+
     /// The ends of a stirrup go round the bar in its corner: they touch it and come out between
     /// the others, one to each side of it.
     #[test]
@@ -437,13 +587,7 @@ mod tests {
             rsw: 170.0,
         };
         let r = (2.5 * 9.0 + 9.0) / 2.0;
-        let y = Yard {
-            tie: &tie,
-            rules: package("sp-ru").unwrap().details(),
-            space: Space::default(),
-            lays: Vec::new(),
-            laps: 0,
-        };
+        let y = Yard::new(&tie, package("sp-ru").unwrap().details(), 0);
         let axes = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]];
         assert_eq!((y.corner(12), y.corner(25)), (r, 18.0));
         let line = y.ring([0.0; 3], [70.0, 120.0], axes, r, (75.0, false));

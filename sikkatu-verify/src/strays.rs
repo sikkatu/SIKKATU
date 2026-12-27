@@ -17,16 +17,37 @@ use sikkatu_norms::ends::Ends;
 use crate::caps::Cap;
 use crate::design::{area, places, Face, Judge, Made, Places};
 
-/// The moment a rectangle holds by the bars at one face: so much steel, its middle `a` from the
-/// face.
-fn by_face(steel: f64, a: f64, [b, h]: [f64; 2], made: &Made) -> f64 {
-    let pressed = steel * made.rs / (made.rb * b);
-    (steel * made.rs * (h - a - pressed / 2.0)).max(0.0)
+type P2 = [f64; 2];
+
+/// The moment a rectangle holds by the bars of the face that is pulled, so much steel and its
+/// middle so far from the face, and by those of the other face: they are pressed, or pulled as
+/// well where only a little of the concrete is pressed.
+fn by_face([steel, a]: P2, [more, deep]: P2, [b, h]: P2, made: &Made) -> f64 {
+    let other = |x: f64| {
+        let strain = made.edge * (0.8 * deep / x.max(1.0) - 1.0);
+        more * (made.es * strain).clamp(-made.rsc, made.rs)
+    };
+    let (mut low, mut high) = (0.0, h);
+    for _ in 0..40 {
+        let x = (low + high) / 2.0;
+        match made.rb * b * x < steel * made.rs + other(x) {
+            true => low = x,
+            false => high = x,
+        }
+    }
+    let x = (low + high) / 2.0;
+    (steel * made.rs * (h - a - x / 2.0) + other(x) * (deep - x / 2.0)).max(0.0)
 }
 
 /// What the grade beams beside a column hold along the axis `k`, on its lower and on its higher
-/// side: pulled at the top, and at the bottom while they carry their loads.
-fn beams(j: &Judge, cap: &Cap, k: usize, of: &dyn Fn(&str) -> Option<Places>) -> [[f64; 2]; 2] {
+/// side: pulled at the top, and at the bottom while they carry their loads; each holds `more`
+/// times what is reckoned.
+fn beams(
+    j: &Judge,
+    cap: &Cap,
+    (k, more): (usize, f64),
+    of: &dyn Fn(&str) -> Option<Places>,
+) -> [[f64; 2]; 2] {
     let mut out = [[0.0f64; 2]; 2];
     let s = &j.model.structure;
     let axis = |id: &GrdId| {
@@ -65,13 +86,13 @@ fn beams(j: &Judge, cap: &Cap, k: usize, of: &dyn Fn(&str) -> Option<Places>) ->
             over: l.over_mm as f64,
             row: l.row_mm as f64,
         };
-        if let Ok(q) = top.rows(size[0], l.beside_mm as f64, j.tie(), 0.0) {
-            out[side][0] += by_face(q.steel, q.a, size, &made);
-        }
+        let Ok(top) = top.rows(size[0], l.beside_mm as f64, j.tie(), 0.0) else {
+            continue;
+        };
         let d = l.bottom_d_mm as f64;
         let a = l.under_mm as f64 + j.tie() + d / 2.0;
         let corners = 2.0 * area(l.bottom_d_mm);
-        let more = l.spans[i]
+        let between = l.spans[i]
             .more
             .map_or(0.0, |m| f64::from(m.n) * area(m.d_mm));
         // At the last support the bottom bars have the width of the column to hold in.
@@ -84,7 +105,9 @@ fn beams(j: &Judge, cap: &Cap, k: usize, of: &dyn Fn(&str) -> Option<Places>) ->
             true => ((cap.sides[k] - l.beside_mm as f64 - j.tie()) / whole).clamp(0.0, 1.0),
             false => 1.0,
         };
-        let near = by_face(corners * held, a, size, &made);
+        let (over, under) = ([top.steel, top.a], [corners * held, a]);
+        out[side][0] += more * by_face(over, under, size, &made);
+        let near = more * by_face(under, over, size, &made);
         // What the loads of the span leave of its bottom: a moment that pulls the bottom at
         // this end adds a half of itself in the middle.
         let (mut sag, mut hog) = (0.0f64, 0.0f64);
@@ -99,7 +122,9 @@ fn beams(j: &Judge, cap: &Cap, k: usize, of: &dyn Fn(&str) -> Option<Places>) ->
                 }
             }
         }
-        let left = 2.0 * (by_face(corners + more, a, size, &made) - sag) - hog;
+        let over = [2.0 * area(l.top_d_mm), top.a];
+        let middle = by_face([corners + between, a], over, size, &made);
+        let left = 2.0 * (more * middle - sag) - hog;
         out[side][1] += near.min(left).max(0.0);
     }
     out
@@ -143,8 +168,29 @@ fn couple(j: &Judge, cap: &Cap, k: usize, (up, full): (&[f64], f64)) -> [f64; 2]
     })
 }
 
-/// How far from their places all the piles of a cap may stand to one side, mm.
-pub(crate) fn strays(j: &Judge, cap: &Cap, (f, ends): (&Forces, &Ends)) -> Option<f64> {
+/// The moment a column holds about its middle: `bars` of steel at each of two faces, `edge` from
+/// them, and `inner` between these, which is pulled as far as the pressed concrete lets it.
+fn by_bars([bars, inner]: [f64; 2], edge: f64, [b, h]: [f64; 2], thrust: f64, made: &Made) -> f64 {
+    // How deep the pressed concrete is that balances the thrust and what is pulled in the middle.
+    let pull = |x: f64| {
+        let strain = made.edge * (0.4 * h / x.max(1.0) - 1.0);
+        inner * (made.es * strain).clamp(-made.rsc, made.rs)
+    };
+    let (mut low, mut high) = (0.0, h);
+    for _ in 0..40 {
+        let x = (low + high) / 2.0;
+        match made.rb * b * x < thrust + pull(x) {
+            true => low = x,
+            false => high = x,
+        }
+    }
+    let x = (low + high) / 2.0;
+    bars * made.rs * (h - 2.0 * edge) + (made.rb * b * x * (h - x) / 2.0).max(0.0)
+}
+
+/// How far from their places all the piles of a cap may stand to one side, mm, when the parts
+/// hold `more` times what is reckoned here.
+pub(crate) fn strays(j: &Judge, cap: &Cap, (f, ends): (&Forces, &Ends), more: f64) -> Option<f64> {
     let of = |id: &str| -> Option<Places> {
         let bar = f.bars.iter().find(|b| b.id == id)?;
         Some(places(bar, ends)).filter(|p| !p.at.is_empty())
@@ -152,7 +198,9 @@ pub(crate) fn strays(j: &Judge, cap: &Cap, (f, ends): (&Forces, &Ends)) -> Optio
     let bars = j.design.columns.iter().find(|b| b.id == cap.column.id)?;
     let made = j.made(j.concrete(&cap.column.material)?, true, true)?;
     let edge = bars.cover_mm as f64 + j.tie() + bars.bars.d_mm as f64 / 2.0;
-    let face = f64::from(bars.bars.n / 4 + 1) * area(bars.bars.d_mm);
+    let at_face = bars.bars.n / 4 + 1;
+    let inner = bars.bars.n.saturating_sub(2 * at_face);
+    let steel = [at_face, inner].map(|n| f64::from(n) * area(bars.bars.d_mm));
     let p = of(cap.column.id.as_str())?;
     // Of the combinations for strength the one with the most on the piles, and all the loads
     // without factors.
@@ -176,12 +224,10 @@ pub(crate) fn strays(j: &Judge, cap: &Cap, (f, ends): (&Forces, &Ends)) -> Optio
     // The column at a place along the axis `k`: the moment it has, and how much more it holds
     // under the combination that leaves it the least.
     let column = |i: usize, k: usize| -> [f64; 2] {
-        let (b, h) = (cap.sides[1 - k], cap.sides[k]);
-        let bars = face * made.rs * (h - 2.0 * edge);
+        let size = [cap.sides[1 - k], cap.sides[k]];
         let mut out = [0.0, f64::INFINITY];
         for a in &p.strength[i] {
-            let thrust = a.n[0].max(0.0);
-            let holds = bars + thrust * (h / 2.0 - thrust / (2.0 * made.rb * b)).max(0.0);
+            let holds = more * by_bars(steel, edge, size, a.n[0].max(0.0), &made);
             let m = if k == 0 { a.side } else { a.m };
             let has = m[0].abs().max(m[1].abs());
             out = [out[0].max(has), out[1].min(holds - has)];
@@ -191,7 +237,7 @@ pub(crate) fn strays(j: &Judge, cap: &Cap, (f, ends): (&Forces, &Ends)) -> Optio
     let over = p.at.iter().position(|x| *x >= top - 1.0)?;
     let mut least = f64::INFINITY;
     for k in [0usize, 1] {
-        let beams = beams(j, cap, k, &of);
+        let beams = beams(j, cap, (k, more), &of);
         let piles = couple(j, cap, k, (&most, full));
         let [brings, foot] = column(0, k);
         let above = column(over, k)[1].max(0.0);

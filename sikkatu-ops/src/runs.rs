@@ -182,6 +182,7 @@ pub enum RunPart {
     Design,
     Rebar,
     Cuts,
+    Iterations,
     Roof,
     Candidates,
 }
@@ -365,6 +366,32 @@ fn rafters_of(f: &crate::rafters::Framed, ids: &Option<Vec<String>>) -> serde_js
     Ok(out)
 }
 
+/// The turns of `design.iterate` in a run, or in the newest one that has them, and whether the
+/// house is still the one they came to.
+fn turns_of(
+    model: &Project,
+    run: &Option<String>,
+    root: &Path,
+) -> Result<Option<Value>, CallError> {
+    let of = |run: &String| {
+        let file = root.join(RUNS).join(run).join(crate::iterate::ITERATIONS);
+        let text = fs::read_to_string(file).ok()?;
+        let table: Value = serde_json::from_str(&text).ok()?;
+        let bars = crate::design::design_in(root, run, model).map(|d| d.fresh);
+        let fresh = bars.or_else(|| read_analysis(root, run, model).map(|a| a.fresh));
+        Some(json!({
+            "run": run,
+            "fresh": fresh == Some(true),
+            "reason": table["reason"],
+            "turns": table["turns"],
+        }))
+    };
+    Ok(match run {
+        Some(run) => of(run),
+        None => runs_in_order(root)?.iter().rev().find_map(of),
+    })
+}
+
 /// `runs.get`.
 fn runs_get(model: &Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
     let a: RunsGetArgs = typed(args)?;
@@ -400,6 +427,10 @@ fn runs_get(model: &Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallErr
             "fresh": PlanMadeFrom::of(model)?.fits(&file),
             "candidates": rows(all.collect::<Vec<Value>>().into(), &a.ids),
         }));
+    }
+    if a.part == RunPart::Iterations {
+        let turns = turns_of(model, &a.run, ctx.root)?;
+        return turns.ok_or_else(|| op_failed(op, "runs-no-iterations", &[]));
     }
     let of_roof = |r: &String| r.starts_with(ROOF_PREFIX);
     if a.part == RunPart::Roof || a.run.as_ref().is_some_and(of_roof) {
@@ -452,6 +483,7 @@ fn runs_get(model: &Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallErr
         | RunPart::Design
         | RunPart::Rebar
         | RunPart::Cuts
+        | RunPart::Iterations
         | RunPart::Roof
         | RunPart::Candidates => (
             "summary",

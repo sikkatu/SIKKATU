@@ -520,6 +520,8 @@ pub fn all() -> Vec<OpDef> {
     all.extend(crate::loads::ops());
     all.extend(crate::solve::ops());
     all.extend(crate::design::ops());
+    all.extend(crate::iterate::ops());
+    all.extend(crate::sizes::ops());
     all.extend(crate::rafters::ops());
     all.push(op!(
         "verify.all",

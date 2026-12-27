@@ -238,6 +238,64 @@
     "show": []
   },
   {
+    "say": "Записываю размер балок.",
+    "calls": [
+      {
+        "op": "design.set",
+        "args": "{\"sizes\": [{\"of\": \"beams\", \"b_mm\": 200, \"h_mm\": 250}], \"quote\": \"Сделайте балки 20 на 25 сантиметров\"}"
+      }
+    ]
+  },
+  {
+    "say": "Такими низкими балки делать нельзя: им нужно не меньше {{ref:answer/design.set/limit_mm}} мм высоты. Поставить 200 на {{ref:answer/design.set/limit_mm}} мм? Я пересчитаю с ними весь дом и скажу, держится ли он.",
+    "calls": [],
+    "show": []
+  },
+  {
+    "say": "Закрепляю балки и пересчитываю с ними весь дом.",
+    "calls": [
+      {
+        "op": "design.set",
+        "args": "{\"sizes\": [{\"of\": \"beams\", \"b_mm\": 200, \"h_mm\": 300}], \"quote\": \"Хорошо, ставьте 20 на 30\"}"
+      },
+      {
+        "op": "struct.derive",
+        "args": "{}"
+      },
+      {
+        "op": "design.iterate",
+        "args": "{}"
+      }
+    ]
+  },
+  {
+    "say": "С балками 200 на 300 мм дом не держится, это показал расчёт. Хватит {{ref:answer/design.iterate/fixed/0/enough/b_mm}} на {{ref:answer/design.iterate/fixed/0/enough/h_mm}} мм. Сейчас балки высотой {{ref:answer/design.set/fixed/0/on/0/was/h_mm}} и {{ref:answer/design.set/fixed/0/on/1/was/h_mm}} мм, так что под самыми высокими потолок всё равно станет выше. Поставить такие?",
+    "calls": [],
+    "show": []
+  },
+  {
+    "say": "Закрепляю такие балки и пересчитываю с ними весь дом.",
+    "calls": [
+      {
+        "op": "design.set",
+        "args": "{\"sizes\": [{\"of\": \"beams\", \"b_mm\": 200, \"h_mm\": 400}], \"quote\": \"Давайте 20 на 40\"}"
+      },
+      {
+        "op": "struct.derive",
+        "args": "{}"
+      },
+      {
+        "op": "design.iterate",
+        "args": "{}"
+      }
+    ]
+  },
+  {
+    "say": "С балками 200 на 400 мм дом держится, увеличивать больше ничего не пришлось. Такими теперь будут все балки перекрытия и кровли. Арматура подобрана заново: стали нужно {{ref:design/summary/kg}} кг. Если передумаете, скажите, и размер балок снова выберет программа.",
+    "calls": [],
+    "show": []
+  },
+  {
     "say": "Покупайте прутки именно этих длин: длины всех стержней выбраны вместе с тем, как их резать. Стержни {{ref:design/rebar/buy/0/d_mm}} мм: {{ref:design/rebar/buy/0/n}} по {{ref:design/rebar/buy/0/length_mm}} мм и {{ref:design/rebar/buy/1/n}} по {{ref:design/rebar/buy/1/length_mm}} мм. Стержни {{ref:design/rebar/buy/2/d_mm}} мм: {{ref:design/rebar/buy/2/n}} по {{ref:design/rebar/buy/2/length_mm}} мм и {{ref:design/rebar/buy/3/n}} по {{ref:design/rebar/buy/3/length_mm}} мм. Стержни {{ref:design/rebar/buy/4/d_mm}} мм: {{ref:design/rebar/buy/4/n}} по {{ref:design/rebar/buy/4/length_mm}} мм и {{ref:design/rebar/buy/5/n}} по {{ref:design/rebar/buy/5/length_mm}} мм. Стержни {{ref:design/rebar/buy/6/d_mm}} мм: {{ref:design/rebar/buy/6/n}} по {{ref:design/rebar/buy/6/length_mm}} мм и {{ref:design/rebar/buy/7/n}} по {{ref:design/rebar/buy/7/length_mm}} мм. Сталь для хомутов, {{ref:design/rebar/buy/8/d_mm}} мм: {{ref:design/rebar/buy/8/n}} по {{ref:design/rebar/buy/8/length_mm}} мм и {{ref:design/rebar/buy/9/n}} по {{ref:design/rebar/buy/9/length_mm}} мм. Вместе это {{ref:design/rebar/bought_kg}} кг, и в обрезки уйдёт {{ref:design/rebar/waste_pct}} % купленного. Стержней в доме {{ref:design/rebar/bars}}, но разных только {{ref:design/rebar/positions}}: одинаковые режут и гнут пачками.",
     "calls": [],
     "show": []

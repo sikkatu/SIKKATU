@@ -562,7 +562,7 @@
       "grid": "the grid",
       "levels": "the storeys",
       "geology": "the boreholes",
-      "site": "the snow and the ground level of the site",
+      "site": "the snow, the ground level, the heavy things or the fixed sizes",
       "struct": "the frame",
       "lib": "the materials and the types of walls",
       "norms": "the norm package"

@@ -17,15 +17,16 @@
 //! 3. The answer. [`annotate_answer`] puts the values of the pointers `{{ref:…}}` into
 //!    the words of the model, from `project.json` and `runs/`, and marks every number with
 //!    a unit that has no pointer with [`UNVERIFIED`] ("not verified"; [`tag_unverified`]
-//!    never marks twice). A number that stands in the brief or its summary is not marked
-//!    ([`annotate_known`], [`Refs::brief_numbers`], PR 3.12): the user said it or the
-//!    program computed it. A fraction takes the decimal sign of the words around it
-//!    ([`decimal_comma`]).
+//!    never marks twice). A number that stands in the brief or its summary, or in what the
+//!    user has fixed for the frame, is not marked ([`annotate_known`],
+//!    [`Refs::told_numbers`], PR 3.12, PR 5.3): the user said it or the program computed
+//!    it. A fraction takes the decimal sign of the words around it ([`decimal_comma`]).
 //!
 //! The patterns are a heuristic that a paraphrase gets round; the guard holds by the
 //! first layer and the gates.
 
 use std::cell::OnceCell;
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 use std::sync::OnceLock;
@@ -115,13 +116,30 @@ fn number_value(written: &str) -> Option<f64> {
     s.parse().ok()
 }
 
+/// How the units of a length in centimetres begin, of those in `data/text_units.json`.
+const CENTIMETRES: [&str; 9] = [
+    "cm",
+    "centim",
+    "zentim",
+    "\u{441}\u{43c}",
+    "\u{441}\u{430}\u{43d}\u{442}\u{438}\u{43c}",
+    "\u{e0b}\u{e21}",
+    "\u{e40}\u{e0b}\u{e19}\u{e15}\u{e34}\u{e40}\u{e21}\u{e15}\u{e23}",
+    "\u{5398}\u{7c73}",
+    "\u{516c}\u{5206}",
+];
+
 /// Whether the number `written` is one of `known`: as it is, or in metres of a value kept
-/// in millimetres (a setback of 2 m is 2000 in the brief).
-fn is_known(written: &str, known: &[f64]) -> bool {
+/// in millimetres (a setback of 2 m is 2000 in the brief), or in centimetres of one where
+/// that is the `unit` (a beam 30 cm deep).
+fn is_known(written: &str, unit: &str, known: &[f64]) -> bool {
+    let unit = unit.to_lowercase();
+    let area = unit.ends_with(['\u{b2}', '2']);
+    let cm = !area && CENTIMETRES.iter().any(|u| unit.starts_with(u));
     number_value(written).is_some_and(|x| {
-        known
-            .iter()
-            .any(|&k| (x - k).abs() < 1e-6 || (x * 1000.0 - k).abs() < 0.5)
+        known.iter().any(|&k| {
+            (x - k).abs() < 1e-6 || (x * 1000.0 - k).abs() < 0.5 || cm && (x * 10.0 - k).abs() < 0.5
+        })
     })
 }
 
@@ -182,7 +200,7 @@ pub fn annotate_known(
             .any(|(a, b)| q.number_start < *b && *a < q.number_end);
         if sourced
             || out[..q.start].ends_with(&unverified_mark())
-            || is_known(&out[q.number_start..q.number_end], known)
+            || is_known(&out[q.number_start..q.number_end], &q.unit, known)
         {
             continue;
         }
@@ -210,11 +228,15 @@ pub fn annotate_known(
 /// `{{ref:roof/<pointer>}}` a number of the frame of the roof, `{{ref:roof/<mark>/<pointer>}}`
 /// of its members with a mark, `RA1`, and `{{ref:roof/<joint>/<pointer>}}` of its joints of a
 /// kind, `ridge` (PR 5.7),
-/// `{{ref:runs/<run>/<file>#/<pointer>}}` a value of a file of a run. An analysis or a design
-/// of another house than the one that stands gives no numbers.
+/// `{{ref:runs/<run>/<file>#/<pointer>}}` a value of a file of a run,
+/// `{{ref:answer/<op>/<pointer>}}` a number of what an operation of this turn answered, of its
+/// result or of the data of its refusal (PR 5.3). An analysis or a design of another house than
+/// the one that stands gives no numbers.
 pub struct Refs {
     root: PathBuf,
     model: Value,
+    /// The last answer of every operation of the turn.
+    answers: BTreeMap<String, Value>,
     /// `results.json` of the analysis, read when it is first asked for.
     results: OnceCell<Value>,
     /// `design.json` of the design, too.
@@ -233,9 +255,18 @@ impl Refs {
         Refs {
             root: root.to_path_buf(),
             model,
+            answers: BTreeMap::new(),
             results: OnceCell::new(),
             design: OnceCell::new(),
             roof: OnceCell::new(),
+        }
+    }
+
+    /// The same with what the operations of the turn answered.
+    pub fn with_answers(self, answers: &BTreeMap<String, Value>) -> Refs {
+        Refs {
+            answers: answers.clone(),
+            ..self
         }
     }
 
@@ -320,11 +351,12 @@ impl Refs {
         Refs::of_run(all, columns.chain(spans).chain(more), pointer)
     }
 
-    /// The numbers of the facts of the plot and the brief: their values, not where they
+    /// The numbers of the facts of the plot, of the brief and of what the user has said of
+    /// the frame (the sizes they have fixed, the heavy things): their values, not where they
     /// were said (the line of the journal); the area and the sides of the plot; and those of
     /// the words of the questions the brief asks ("about 315 m2 more"), which the program
     /// counted, not the values of their options (PR 3.12).
-    pub fn brief_numbers(&self) -> Vec<f64> {
+    pub fn told_numbers(&self) -> Vec<f64> {
         fn walk(v: &Value, out: &mut Vec<f64>) {
             match v {
                 Value::Number(n) => out.extend(n.as_f64()),
@@ -345,6 +377,7 @@ impl Refs {
         let mut out = Vec::new();
         walk(&self.model["site"], &mut out);
         walk(&self.model["brief"], &mut out);
+        walk(&self.model["design_settings"], &mut out);
         // What the program measures from the contour of the plot (PR 4.8).
         if let Ok(p) = sikkatu_model::from_value(&self.model) {
             out.extend(sikkatu_ops::plot::measures(&p.site));
@@ -378,6 +411,10 @@ impl Refs {
             self.bars(rest)?.clone()
         } else if let Some(rest) = key.strip_prefix("roof/") {
             self.rafters(rest)?.clone()
+        } else if let Some(rest) = key.strip_prefix("answer/") {
+            let (op, pointer) = rest.split_once('/')?;
+            let answer = self.answers.get(op)?;
+            answer.pointer(&format!("/{pointer}"))?.clone()
         } else if let Some(rest) = key.strip_prefix("runs/") {
             let (file, pointer) = rest.split_once('#')?;
             let rel = Path::new("runs").join(file);
@@ -503,7 +540,7 @@ mod tests {
         });
         fs::write(d.path().join("project.json"), model.to_string()).unwrap();
         let refs = Refs::of(d.path());
-        let mut known = refs.brief_numbers();
+        let mut known = refs.told_numbers();
         known.extend(numbers_of("Area: about 242 m\u{b2} of 500 m\u{b2}."));
         let none = |_: &str| None;
         let a = annotate_known(
@@ -578,6 +615,53 @@ mod tests {
             assert_eq!(refs.resolve(bad), None, "{bad}");
         }
         assert_eq!(refs.resolve("spc-3/name").as_deref(), Some("Living"));
+    }
+
+    /// What an operation of the turn has answered, a refusal too, has pointers of its own; the
+    /// sizes a user has fixed are theirs, in centimetres as well (PR 5.3).
+    #[test]
+    fn pointers_to_the_answers_of_the_turn() {
+        let d = tempfile::tempdir().unwrap();
+        let model = json!({"design_settings": {"sizes": [
+            {"of": "beams", "b_mm": 200, "h_mm": 300,
+             "source": {"kind": "user", "op": 64, "quote": "20 by 30"}},
+        ]}});
+        fs::write(d.path().join("project.json"), model.to_string()).unwrap();
+        let answers = BTreeMap::from([
+            (
+                "design.set".to_string(),
+                json!({"reason": "size-small", "limit_mm": 300}),
+            ),
+            (
+                "design.iterate".to_string(),
+                json!({"fixed": [{"of": "beams", "enough": {"b_mm": 200, "h_mm": 400}}]}),
+            ),
+        ]);
+        let refs = Refs::of(d.path()).with_answers(&answers);
+        let known = refs.told_numbers();
+        let told = |t: &str| annotate_known(t, &|k| refs.resolve(k), &known);
+        let a = told(
+            "At least {{ref:answer/design.set/limit_mm}} mm; 200\u{d7}\
+             {{ref:answer/design.iterate/fixed/0/enough/h_mm}} mm is enough, \
+             {{ref:answer/solve.run/limit_mm}} mm.",
+        );
+        assert_eq!(
+            a.text,
+            "At least 300 mm; 200\u{d7}400 mm is enough, [?] mm."
+        );
+        assert_eq!((a.unverified, a.missing.len()), (0, 1));
+        // A beam of 200 by 300 mm is one of 20 by 30 cm; the line of the journal and an area
+        // are neither.
+        for (said, marks) in [
+            ("The beams are 200\u{d7}300 mm.", 0),
+            ("The beams are 20 by 30 cm.", 0),
+            ("30 \u{441}\u{43c}", 0),
+            ("They are 64 mm.", 1),
+            ("They are 40 cm.", 1),
+            ("They are 30 cm\u{b2}.", 1),
+        ] {
+            assert_eq!(told(said).unverified, marks, "{said}");
+        }
     }
 
     /// The bars of a house by the ids of its parts: a slab has the nets of its floor.

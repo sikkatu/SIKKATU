@@ -136,7 +136,8 @@ fn near(got: f64, want: f64, off: f64, what: &str) {
 
 /// Over a ridge of 25 degrees the wind carries a quarter of 1.5 kPa to the one side or to the
 /// other: 1.875 and 1.125, the same in all. Flatter than 15 degrees and steeper than 40 it lies
-/// as it falls; at 40 degrees two thirds of it stay on the roof.
+/// as it falls. Guards keep all of it on the roof, however steep: without them only two thirds
+/// would stay on 40 degrees and none on 60.
 #[test]
 fn snow_is_carried_over_a_ridge() {
     let s = ways(vec![gable(rise(4000.0, 25.0))], 1.5);
@@ -154,11 +155,11 @@ fn snow_is_carried_over_a_ridge() {
         (40.0, 3),
         (40.1, 1),
         (45.0, 1),
+        (62.0, 1),
     ] {
         let s = ways(vec![gable(rise(4000.0, deg))], 1.5);
         assert_eq!(s.ways.len(), count, "{deg}");
-        let falls = 1.5 * ((60.0 - deg) / 30.0f64).min(1.0);
-        near(kpa(&s.ways[0])[0], falls, 1e-6, "as it falls");
+        assert_eq!(kpa(&s.ways[0]), [1.5, 1.5], "as it falls, {deg}");
     }
     // Where none falls it lies no way but one.
     assert_eq!(ways(vec![gable(1000)], 0.0).ways.len(), 1);
@@ -183,11 +184,12 @@ fn snow_is_carried_to_every_side_of_a_hip() {
     assert_eq!(on, want);
 }
 
-/// Each plane by its own angle: sides steep at the ridge and flatter at the eaves. Where the
+/// The wind takes each plane by its own angle: sides steep at the ridge and flatter at the
+/// eaves, all of them under the same snow, which guards hold on the steep ones. Where the
 /// wind comes from it takes only from the planes of 15 to 40 degrees; where it goes every plane
 /// has more, the flat one too.
 #[test]
-fn a_side_of_two_planes_bears_by_the_angle_of_each() {
+fn the_wind_takes_from_each_plane_by_its_angle() {
     let rings = [
         vec![(0, 0), (9000, 0), (9000, 2000), (0, 2000)],
         vec![(0, 2000), (9000, 2000), (9000, 4000), (0, 4000)],
@@ -204,12 +206,12 @@ fn a_side_of_two_planes_bears_by_the_angle_of_each() {
         let s = ways(vec![roof(&rings, up)], 1.0);
         s.ways.iter().map(kpa).collect()
     };
-    // From the south eaves over the ridge to the north ones. Half of the snow stays on 45
-    // degrees, and the wind takes none of it.
+    // From the south eaves over the ridge to the north ones. The wind takes none of what lies
+    // on 45 degrees.
     let want = [
-        [1.0, 0.5, 0.5, 1.0],
-        [0.75, 0.5, 0.625, 1.25],
-        [1.25, 0.625, 0.5, 0.75],
+        [1.0, 1.0, 1.0, 1.0],
+        [0.75, 1.0, 1.25, 1.25],
+        [1.25, 1.25, 1.0, 0.75],
     ];
     assert_eq!(of(20.0, 45.0), want);
     let want = [

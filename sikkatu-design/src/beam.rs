@@ -126,6 +126,8 @@ pub struct Support {
     /// the middle of the support the outer faces of the two in its corners are, and how much
     /// deeper they lie.
     pub crossed: Option<[f64; 2]>,
+    /// Between those two there are more bars of that beam: there is no way down inside of them.
+    pub busy: bool,
     /// The bars of the column that stands there.
     pub posts: Option<Posts>,
 }
@@ -162,18 +164,23 @@ impl Spread<'_> {
         self.posts.iter().all(beside)
     }
 
-    /// The places between two bars at `far` to each side that are free and nearest to the
+    /// The places between two bars, one at each of `far`, that are free and nearest to the
     /// `even` ones; none when there are not so many.
-    fn spread(&self, even: Vec<f64>, far: f64) -> Option<Vec<f64>> {
+    fn spread(&self, even: Vec<f64>, far: [f64; 2]) -> Option<Vec<f64>> {
         if even.iter().all(|x| self.free(*x)) {
             return Some(even);
         }
-        // Along places a millimetre apart: the least all of them are moved when the last of the
-        // first ones is at this place or before it, and where it is then.
-        let last = far - self.ends;
-        let first = (-last).ceil() as i64;
-        let grid: Vec<f64> = (first..=last.floor() as i64).map(|v| v as f64).collect();
-        let step = self.between.ceil() as usize;
+        // Along places no more than a millimetre apart: the least all of them are moved when the
+        // last of the first ones is at this place or before it, and where it is then.
+        let (first, last) = (far[0] + self.ends, far[1] - self.ends);
+        if last < first {
+            return None;
+        }
+        let parts = (last - first).ceil().max(1.0);
+        let one = (last - first) / parts;
+        let place = |i: u32| first + one * f64::from(i);
+        let grid: Vec<f64> = (0..=parts as u32).map(place).collect();
+        let step = (self.between / one.max(1e-3)).ceil() as usize;
         let mut before = vec![0.0; grid.len()];
         let mut from: Vec<Vec<usize>> = Vec::new();
         for (n, want) in even.iter().enumerate() {
@@ -458,6 +465,57 @@ impl<'a> Line<'a> {
 }
 
 impl Judge<'_> {
+    /// The first row of the bars between those in the corners of a face of a beam `b` wide, `m` of
+    /// them, when what is in the corners lies so much farther in on the two sides: as even as
+    /// they may be beside the bars of the columns. None when they do not fit.
+    pub fn first_row(
+        &self,
+        line: &Line,
+        (b, f, top): (f64, Face, bool),
+        m: u32,
+        lanes: [f64; 2],
+    ) -> Option<Vec<f64>> {
+        let g = &self.norms.details().gap;
+        let ribs = practice().spacer_mm.ribs;
+        let (c, d) = (f.corner as f64, f.more.d as f64);
+        let gap = if top { g.top } else { g.bottom };
+        let inner = b - 2.0 * (line.beside + self.tie.d);
+        let posts = f.more.posts.iter().flatten().flat_map(Posts::at);
+        let posts: Vec<[f64; 2]> = posts.collect();
+        let row = Spread {
+            ends: (c + d) / 2.0 + gap.max(c).max(d),
+            between: d + gap.max(d),
+            half: ribs * d / 2.0,
+            posts: &posts,
+        };
+        // Those in the corners sit in the bends of the stirrups.
+        let side = (inner - ribs * c) / 2.0 - self.tie.sits(self.norms.details(), f.corner);
+        let far = [lanes[0] - side, side - lanes[1]];
+        let step = (far[1] - far[0]) / f64::from(m + 1);
+        if step < row.ends || (m > 1 && step < row.between) {
+            return None;
+        }
+        let even: Vec<f64> = (1..=m).map(|i| far[0] + step * f64::from(i)).collect();
+        // The ends of the stirrups may turn back beside a corner, half way round a circle: the
+        // bars keep off it on one side, where there is room for that.
+        let r = self.tie.corner(self.norms.details(), f.corner);
+        let sits = self.tie.sits(self.norms.details(), f.corner);
+        let (near, high) = (
+            self.tie.d / 2.0 + row.half,
+            r - self.tie.d / 2.0 - sits - row.half,
+        );
+        let wide = ((r + near) * (r + near) - high * high).max(0.0).sqrt() - row.half;
+        let hook = (inner + self.tie.d) / 2.0 - r;
+        let hook = if lanes[1] > lanes[0] { -hook } else { hook };
+        let hooked: Vec<[f64; 2]> = [posts.as_slice(), &[[hook, wide]]].concat();
+        let beside = Spread {
+            posts: &hooked,
+            ..row
+        };
+        let aside = beside.spread(even.clone(), far);
+        aside.or_else(|| row.spread(even, far))
+    }
+
     /// Where across a beam `b` wide the bars between those in the corners lie, in the first row
     /// and in a second one: as even as they may be beside the bars of the columns. None when
     /// they do not fit.
@@ -473,37 +531,31 @@ impl Judge<'_> {
         let n = f.more.n;
         let posts = f.more.posts.iter().flatten().flat_map(Posts::at);
         let posts: Vec<[f64; 2]> = posts.collect();
-        let row = Spread {
-            ends: (c + d) / 2.0 + gap.max(c).max(d),
-            between: d + gap.max(d),
-            half: ribs * d / 2.0,
-            posts: &posts,
-        };
-        let evenly = |far: f64, i: u32, n: u32| -far + 2.0 * far * f64::from(i) / f64::from(n);
-        let half = |d: f64| (inner - ribs * d) / 2.0;
-        // Those in the corners sit in the bends of the stirrups.
-        let side = half(c) - self.tie.sits(self.norms.details(), f.corner);
-        let first = |m: u32| -> Option<Vec<f64>> {
-            let step = 2.0 * side / f64::from(m + 1);
-            if step < row.ends || (m > 1 && step < row.between) {
-                return None;
-            }
-            let even = (1..=m).map(|i| evenly(side, i, m + 1)).collect();
-            row.spread(even, side)
-        };
-        // Those of a second row begin at the sides of the stirrups.
+        let half = (inner - ribs * d) / 2.0;
+        let between = d + gap.max(d);
+        let first = |m: u32| self.first_row(line, (b, f, top), m, [0.0; 2]);
+        // Those of a second row begin at the sides of the stirrups. Under the nets of a thick slab
+        // it would lie in the middle of a beam, where it holds little.
+        let over = if top { line.over } else { line.under };
+        let deep = over + self.tie.d + line.row + d / 2.0;
         let second = |m: u32| -> Option<Vec<f64>> {
-            let step = (inner - d) / f64::from(m - 1);
-            let ends = [-half(d), half(d)];
-            if step < row.between || !ends.iter().all(|x| row.free(*x)) {
+            const DEEPEST: f64 = 0.4;
+            if deep > DEEPEST * line.spans[0].h {
                 return None;
             }
-            let even = (1..m - 1).map(|i| evenly(half(d), i, m - 1)).collect();
             let row = Spread {
-                ends: row.between,
-                ..row
+                ends: between,
+                between,
+                half: ribs * d / 2.0,
+                posts: &posts,
             };
-            let inside = row.spread(even, half(d))?;
+            let step = 2.0 * half / f64::from(m - 1);
+            let ends = [-half, half];
+            if (inner - d) / f64::from(m - 1) < between || !ends.iter().all(|x| row.free(*x)) {
+                return None;
+            }
+            let even = (1..m - 1).map(|i| step * f64::from(i) - half).collect();
+            let inside = row.spread(even, ends)?;
             Some([&ends[..1], &inside, &ends[1..]].concat())
         };
         (0..=n).rev().find_map(|m| {
@@ -514,6 +566,39 @@ impl Judge<'_> {
                 rest => second(rest)?,
             };
             Some([above, rest])
+        })
+    }
+
+    /// The places of the bars `v` of a second row, all of them nearer to the middle of the beam,
+    /// so that those at its sides are where `passes` lets them be: beside the bars of the columns
+    /// and no nearer to each other than they may be. None when there is no room for that.
+    pub fn nearer(
+        &self,
+        f: Face,
+        top: bool,
+        v: &[f64],
+        passes: impl Fn(f64) -> bool,
+    ) -> Option<Vec<f64>> {
+        const STEP: f64 = 2.0;
+        let g = &self.norms.details().gap;
+        let d = f.more.d as f64;
+        let between = d + if top { g.top } else { g.bottom }.max(d);
+        let last = v.len().checked_sub(1).filter(|n| *n > 0)?;
+        let half = practice().spacer_mm.ribs * d / 2.0;
+        let posts = f.more.posts.iter().flatten().flat_map(Posts::at);
+        let posts: Vec<[f64; 2]> = posts.collect();
+        let row = Spread {
+            ends: between,
+            between,
+            half,
+            posts: &posts,
+        };
+        let sides = (0..).map(|i| v[last] - STEP * f64::from(i));
+        let mut sides = sides.take_while(|x| 2.0 * x >= between * last as f64);
+        sides.find_map(|side| {
+            let place = |i: usize| side * (2.0 * i as f64 / last as f64 - 1.0);
+            let all: Vec<f64> = (0..=last).map(place).collect();
+            (passes(side) && all.iter().all(|x| row.free(*x))).then_some(all)
         })
     }
 
@@ -714,10 +799,28 @@ impl Judge<'_> {
 
     /// How much of its strength a top bar has at the face of the last support: it goes to the
     /// far side of it and down into it as deep as the beam.
-    fn at_end(&self, line: &Line, s: &Span, end: &Support, d: f64) -> f64 {
-        let down = self.down_room(line, s.h, d);
+    fn at_end(&self, line: &Line, s: &Span, end: &Support, (d, row): (f64, f64)) -> f64 {
+        let down = self.down_room(line, s.h, d) - row;
         let has = self.ahead(line, end, d).unwrap_or(0.0) + down - self.bent(d);
         (has / self.whole_length(d, s.concrete)).clamp(0.0, 1.0)
+    }
+
+    /// The same for the bars of a face, those in the corners and those between them: these are as
+    /// strong as those of a second row, when there are such.
+    fn shares(&self, line: &Line, s: &Span, end: &Support, f: Face) -> [f64; 2] {
+        let row = self.second_row(line, s.b, f);
+        let one = |d: i64, row: f64| self.at_end(line, s, end, (d.max(1) as f64, row));
+        [one(f.corner, 0.0), one(f.more.d, row)]
+    }
+
+    /// How much deeper than those in the corners the last bars of a top lie.
+    fn second_row(&self, line: &Line, b: f64, f: Face) -> f64 {
+        let second = f.more.n > 0 && self.rows(line, b, f, true).is_some_and(|r| r[1] > 0);
+        if second {
+            line.row
+        } else {
+            0.0
+        }
     }
 
     /// The radius of the middle of a bent bar.
@@ -755,7 +858,8 @@ impl Judge<'_> {
         }
         let bar = ribs * self.shop.main[0] as f64;
         let inside = beyond.min(outer - bar - half - 1.0);
-        (sinks(inside, bar - outer) <= room).then_some(middle + inside)
+        let fits = !end.busy && sinks(inside, bar - outer) <= room;
+        fits.then_some(middle + inside)
     }
 
     /// How far down from its middle a top bar may go there: to a little over the lower bars,
@@ -835,7 +939,14 @@ impl Judge<'_> {
         // Where the two in the corners are enough.
         let mut enough = Vec::new();
         let ends = [&line.supports[0], &line.supports[last]];
-        let turns = |d: i64| ends.map(|e| self.ahead(line, e, d as f64).is_some());
+        // Whether it can turn down at the two ends, and has room to go down there.
+        let turns = |d: i64| {
+            let deep = [0, all.len() - 1].map(|i| self.down_room(line, line.spans[i].h, d as f64));
+            [0usize, 1].map(|k| {
+                let down = deep[k] >= Self::leg(d as f64) || ends[k].width <= 0.0;
+                down && self.ahead(line, ends[k], d as f64).is_some()
+            })
+        };
         let b = line.spans[0].b;
         if turns(corner).contains(&false) || !self.passes(line, b, corner) {
             return None;
@@ -865,15 +976,21 @@ impl Judge<'_> {
                 let is = |s: &&Spot| (s.x <= r.free / 2.0) == left;
                 r.spots.iter().filter(is).collect()
             };
-            let share = |d: i64| match j == 0 || j == last {
-                true => self.at_end(line, &all[sides[0].0].span, support, d as f64),
-                false => 1.0,
-            };
+            let at_end = j == 0 || j == last;
             let holds = |face: Face| {
                 sides.iter().all(|side| {
                     let span = &all[side.0].span;
-                    let shares = [share(corner), share(face.more.d.max(1))];
-                    let fits = self.rows(line, span.b, face, true).is_some();
+                    let shares = match at_end {
+                        true => self.shares(line, span, support, face),
+                        false => [1.0; 2],
+                    };
+                    // Those of a second row need room to turn down as well.
+                    let d = face.more.d as f64;
+                    let row = self.second_row(line, span.b, face);
+                    let turns = !at_end
+                        || row <= 0.0
+                        || self.down_room(line, span.h, d) - row >= Self::leg(d);
+                    let fits = turns && self.rows(line, span.b, face, true).is_some();
                     let cut = fits
                         .then(|| self.cut(line, span, face, true, shares, Some(other)))
                         .flatten();
@@ -1217,10 +1334,7 @@ impl Judge<'_> {
         near: &dyn Fn(f64) -> bool,
     ) -> Option<Used> {
         let shares = match end {
-            Some(end) => {
-                let of = |d: i64| self.at_end(line, &r.span, &end, d.max(1) as f64);
-                [of(face.corner), of(face.more.d)]
-            }
+            Some(end) => self.shares(line, &r.span, &end, face),
             None => [1.0; 2],
         };
         let cut = self.cut(line, &r.span, face, top, shares, Some(other))?;
@@ -1369,9 +1483,7 @@ impl Judge<'_> {
         let (over, under) = ([t.top_at(i), t.top_at(i + 1)], t.bottom_of(i));
         let (ends, ties) = (line.ends(i), &t.ties[i]);
         let share = |f: Face, end: Option<Support>| match end {
-            Some(end) => {
-                [f.corner, f.more.d].map(|d| self.at_end(line, &r.span, &end, d.max(1) as f64))
-            }
+            Some(end) => self.shares(line, &r.span, &end, f),
             None => [1.0; 2],
         };
         let right = || Built {
@@ -1468,8 +1580,7 @@ impl Judge<'_> {
         // At the last support the top bars are bent down, the bottom ones end straight.
         let ends = line.ends(i);
         let share = |j: usize| match ends[j] {
-            Some(end) => [over[j].corner, over[j].more.d]
-                .map(|d| self.at_end(line, s, &end, d.max(1) as f64)),
+            Some(end) => self.shares(line, s, &end, over[j]),
             None => [1.0; 2],
         };
         let straight = |j: usize| match ends[j] {

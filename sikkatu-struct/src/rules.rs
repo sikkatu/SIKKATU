@@ -28,6 +28,7 @@ pub struct StructRules {
     pub pile: PileRules,
     pub choice: ChoiceRules,
     pub loads: LoadRules,
+    pub sizes: SizeRules,
 }
 
 /// The least classes of the package for the frame.
@@ -67,6 +68,10 @@ pub struct BeamRules {
     /// The longest end of a beam that hangs beyond its column.
     #[serde(default)]
     pub hang_mm: i64,
+    /// So much is left under a beam over the floor, for people to walk there; none for the beams
+    /// of a foundation.
+    #[serde(default)]
+    pub head_mm: i64,
 }
 
 /// A slab between beams: `one_way` by its short span without, with one and with two
@@ -176,6 +181,25 @@ pub struct LoadRules {
     pub margin: f64,
 }
 
+/// The sizes a person may fix and the cycle of design may come to (PR 5.3); the least ones are
+/// those of the rules of each part.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SizeRules {
+    /// What a fixed size is a multiple of.
+    pub step_mm: i64,
+    pub column_max_mm: i64,
+    /// The width and the depth of a beam.
+    pub beam_max_mm: [i64; 2],
+    pub grade_beam_max_mm: [i64; 2],
+    pub slab_max_mm: i64,
+    pub cap_max_mm: i64,
+    pub raft_min_mm: i64,
+    pub raft_max_mm: i64,
+    /// How far a column may reach into the opening of a stair.
+    pub into_stair_mm: i64,
+}
+
 /// The numbers, read once.
 pub fn struct_rules() -> &'static StructRules {
     static R: OnceLock<StructRules> = OnceLock::new();
@@ -188,4 +212,9 @@ pub fn struct_rules() -> &'static StructRules {
 /// `v` rounded up to a multiple of `step`.
 pub(crate) fn up(v: i64, step: i64) -> i64 {
     (v + step - 1).div_euclid(step) * step
+}
+
+/// `v` rounded down to a multiple of `step`.
+pub(crate) fn down_to(v: i64, step: i64) -> i64 {
+    v.div_euclid(step) * step
 }

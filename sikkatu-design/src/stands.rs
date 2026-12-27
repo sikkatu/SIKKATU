@@ -8,6 +8,9 @@
 //! the bars of the beams that turn down there. A higher column has its laps in the middle of a
 //! storey, where it bends the least, in every second bar higher than in the others; the end of
 //! the lower bar is bent aside there, so that both of them sit in the corner of the stirrups.
+//! Two bars side by side take the way of the bars of a beam: no lap goes into one. Where a deep
+//! beam leaves a storey too low for two places all the bars are lapped in one, for longer; where
+//! it leaves too little for that too, bars that come whole from the shop stay whole.
 
 use sikkatu_model::rebar::Role;
 use sikkatu_model::ColId;
@@ -25,6 +28,8 @@ pub struct Stand<'s, 'a> {
     /// Its middle on the plan, and from where to where it is high.
     pub at: [f64; 2],
     pub z: [f64; 2],
+    /// From where to where each of its storeys has no beam at all, however deep, mm.
+    pub clear: Vec<[f64; 2]>,
     /// How high the bars along the bottom of its foundation are, mm.
     pub floor: f64,
 }
@@ -57,7 +62,7 @@ struct Splice {
     /// The storeys, and the heights the laps of the first bars and of the second begin at.
     storeys: Vec<usize>,
     from: Vec<[f64; 2]>,
-    lap: f64,
+    laps: Vec<f64>,
 }
 
 impl Stand<'_, '_> {
@@ -114,52 +119,70 @@ impl Stand<'_, '_> {
         let long = |a: f64, b: f64| b - a;
         let whole = t.z[1] - t.z[0] + t.leg;
         let high = |z: f64, from: f64| z - from.max(self.z[0]);
-        if whole <= stock && high(t.z[1], t.z[0]) <= own.column_mm {
+        let sold = whole <= stock;
+        if sold && high(t.z[1], t.z[0]) <= own.column_mm {
             return None;
         }
         let d = self.held.cage.d as f64;
         let rules = judge.norms.details();
-        let lap = rules.lapped(d, judge.whole_length(d, self.post.concrete), false);
-        let lap = (lap / own.round_mm - 1e-6).ceil() * own.round_mm;
-        let apart = (rules.lap.zone * lap / own.round_mm - 1e-6).ceil() * own.round_mm;
-        let free = &self.post.run.free;
-        // In the middle of a storey, both laps between its first stirrup and its last.
-        let places: Vec<[f64; 2]> = free
+        let up = |v: f64| (v / own.round_mm - 1e-6).ceil() * own.round_mm;
+        let whole = judge.whole_length(d, self.post.concrete);
+        let laps = [false, true].map(|all| up(rules.lapped(d, whole, all)));
+        let apart = up(rules.lap.zone * laps[0]);
+        // In the middle of a storey, both laps between its first stirrup and the beams over it,
+        // or one of all the bars where there is no room for two; there may be none for that.
+        let places: Vec<([f64; 2], f64, bool)> = self
+            .clear
             .iter()
-            .map(|f| {
-                let [low, high] = f.map(|v| self.z[0] + v);
-                let from = (low + high - lap - apart) / 2.0;
-                let from = from.max(low + own.first_mm).min(high - lap - apart);
-                [from, from + apart]
+            .map(|[low, high]| {
+                let low = low + own.first_mm;
+                let two = laps[0] + apart <= high - low || laps[1] > high - low;
+                let (lap, apart) = if two {
+                    (laps[0], apart)
+                } else {
+                    (laps[1], 0.0)
+                };
+                let from = (low - own.first_mm + high - lap - apart) / 2.0;
+                let from = from.max(low).min(high - lap - apart);
+                ([from, from + apart], lap, lap + apart <= high - low)
             })
             .collect();
-        // As few laps as there may be, and pieces as alike as there may be.
-        let mut best: Option<(usize, f64, Vec<usize>)> = None;
+        let one = |i: &&usize| {
+            let [a, b] = places[**i].0;
+            a == b
+        };
+        // Where there is room, as few laps as there may be, and pieces as alike as there may be.
+        let mut best: Option<([usize; 3], f64, Vec<usize>)> = None;
         for set in 1u32..1 << places.len().min(16) {
             let storeys: Vec<usize> = (0..places.len()).filter(|i| set >> i & 1 == 1).collect();
             let mut longest = 0.0f64;
             let mut fits = true;
             for k in [0usize, 1] {
                 let mut from = t.z[0] - t.leg;
-                for s in &storeys {
-                    let to = places[*s][k] + lap;
+                for (at, lap, _) in storeys.iter().map(|s| &places[*s]) {
+                    let to = at[k] + lap;
                     longest = longest.max(long(from, to));
                     fits &= long(from, to) <= stock && high(to, from) <= own.column_mm;
-                    from = places[*s][k];
+                    from = at[k];
                 }
                 longest = longest.max(long(from, t.z[1]));
                 fits &= long(from, t.z[1]) <= stock && high(t.z[1], from) <= own.column_mm;
             }
-            let better = |b: &(usize, f64, Vec<usize>)| (storeys.len(), longest) < (b.0, b.1);
+            let tight = storeys.iter().filter(|i| !places[**i].2).count();
+            let count = [tight, storeys.len(), storeys.iter().filter(one).count()];
+            let better = |b: &([usize; 3], f64, Vec<usize>)| (count, longest) < (b.0, b.1);
             if fits && best.as_ref().is_none_or(better) {
-                best = Some((storeys.len(), longest, storeys));
+                best = Some((count, longest, storeys));
             }
         }
-        let storeys = best?.2;
+        let ([tight, ..], _, storeys) = best?;
+        if tight > 0 && sold {
+            return None;
+        }
         Some(Splice {
-            from: storeys.iter().map(|s| places[*s]).collect(),
+            from: storeys.iter().map(|s| places[*s].0).collect(),
+            laps: storeys.iter().map(|s| places[*s].1).collect(),
             storeys,
-            lap,
         })
     }
 }
@@ -202,11 +225,11 @@ impl Stand<'_, '_> {
                 (false, _) => [0.0, 0.0],
             };
             let at = |z: f64| [u.at[0], u.at[1], z];
-            let mut cuts: Vec<f64> = Vec::new();
+            let mut cuts: Vec<(f64, f64)> = Vec::new();
             if let Some(s) = &splice {
-                cuts.extend(s.from.iter().map(|f| f[usize::from(u.second)]));
+                let from = s.from.iter().map(|f| f[usize::from(u.second)]);
+                cuts.extend(from.zip(s.laps.iter().copied()));
             }
-            let lap = splice.as_ref().map_or(0.0, |s| s.lap);
             for i in 0..=cuts.len() {
                 let mut line = Vec::new();
                 let mut room = [0.0; 2];
@@ -218,9 +241,9 @@ impl Stand<'_, '_> {
                     }
                     line.push(foot);
                 } else {
-                    line.push(at(cuts[i - 1]));
+                    line.push(at(cuts[i - 1].0));
                 }
-                if let Some(z) = cuts.get(i) {
+                if let Some((z, lap)) = cuts.get(i) {
                     // Bent aside where the next piece begins, and on beside it.
                     let aside = times(u.inward, thick + 1.0);
                     line.push(at(z - crank * (thick + 1.0)));
@@ -296,10 +319,11 @@ impl Stand<'_, '_> {
         let middle = self.at;
         let (x, y) = ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0]);
         let back = |v: P3| times(v, -1.0);
-        // A quarter of a turn from one to the next, or half of it round a flat column.
+        // A quarter of a turn from one to the next; round a flat column half of it, and then the
+        // same two turned over.
         let ways = match square {
             true => vec![[x, y], [y, back(x)], [back(x), back(y)], [back(y), x]],
-            false => vec![[x, y], [back(x), back(y)]],
+            false => vec![[x, y], [back(x), back(y)], [back(x), y], [x, back(y)]],
         };
         let mut stirrups = Stirrups {
             part: self.id.as_str(),

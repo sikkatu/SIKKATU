@@ -1,7 +1,7 @@
 {
   "$id": "https://github.com/sikkatu/SIKKATU/schema/project.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Sikkatu project.json, schema 1.16.0",
+  "title": "Sikkatu project.json, schema 1.17.0",
   "description": "The whole model, one `project.json`.",
   "type": "object",
   "properties": {
@@ -827,6 +827,17 @@
       "description": "Settings of the design and manual choices of the user.",
       "type": "object",
       "properties": {
+        "concrete": {
+          "description": "The concrete of the frame a person has chosen (schema 1.17).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FixedConcrete"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "country": {
           "description": "The country whose materials and piles the house is built of, two lower case\nletters of ISO 3166 (schema 1.8, PR 4.2).",
           "type": [
@@ -855,6 +866,13 @@
               "type": "null"
             }
           ]
+        },
+        "sizes": {
+          "description": "The sizes a person has fixed (schema 1.17, PR 5.3): the program chooses the others round\nthem and changes none of them.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FixedSize"
+          }
         },
         "things": {
           "description": "The heavy things of the user (schema 1.10, PR 4.8): an empty list when they have said\nthat there are none, left out while nobody has asked.",
@@ -1557,6 +1575,78 @@
           "type": "string",
           "const": "cleanout"
         }
+      ]
+    },
+    "FixedConcrete": {
+      "description": "The concrete of the frame as a person has chosen it: as it is sold and as the norms call it.",
+      "type": "object",
+      "properties": {
+        "class": {
+          "type": "string"
+        },
+        "grade": {
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/Source"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "grade",
+        "class",
+        "source"
+      ]
+    },
+    "FixedSize": {
+      "description": "The size of a part of the frame, or of all the parts of a kind, that a person has fixed\n(schema 1.17, PR 5.3). A number goes before a word: `columns` of 300 by 300 mm and `col-4` of\n300 by 500 live side by side, and the word holds for the columns of the next plan as well.",
+      "type": "object",
+      "properties": {
+        "b_mm": {
+          "description": "Of a column its side along X, of a beam its width.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Mm"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "h_mm": {
+          "description": "Of a column its side along Y, of a beam its depth.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Mm"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "of": {
+          "description": "The number of a part (`col-4`, `bem-7`, `slb-2`, `ftg-1`) or a word ([`SizeWord`]).",
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "thickness_mm": {
+          "description": "How thick: of a floor, of pile caps, of a raft.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Mm"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "of",
+        "source"
       ]
     },
     "Fixture": {
@@ -2897,6 +2987,7 @@
           "$ref": "#/$defs/Sha256Hex"
         },
         "lib": {
+          "description": "The library but for the heat and the air it lets through ([`crate::lib_loads_hash`]).",
           "$ref": "#/$defs/Sha256Hex"
         },
         "norms": {

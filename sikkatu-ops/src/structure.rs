@@ -16,8 +16,13 @@
 //! `inputs/local/<country>-materials.json` and `-piles.json` of the project. Those files
 //! become blobs before the line is journaled, so the line repeats the same frame.
 //!
+//! The sizes and the concrete a person has fixed (`design.set`, PR 5.3) are taken as they are
+//! ([`crate::sizes`]): `fixed` says what each of them came to and what the program would have
+//! taken, `released` names those whose part the plan has no longer.
+//!
 //! An element of the same kind at the same place keeps its id. Loads built on the frame
-//! before go: they name its elements. Additive on a project without a frame, destructive
+//! before go: they name its elements. So does an opening for pipes whose slab or cap is there no
+//! longer (PR 8.2, `openings_removed`). Additive on a project without a frame, destructive
 //! otherwise. Without boreholes the frame comes without a foundation, and the answer says
 //! `geology_missing`. No pile that holds is `op-failed` with `pile-no-capacity`, a column
 //! that needs more than four with `pile-cap-too-big`.
@@ -30,8 +35,10 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sikkatu_model::{Code, FootingKind, FoundationKind, Issue, Masonry, Node, Project, Sha256Hex};
+use sikkatu_norms::country::Country;
 use sikkatu_struct::{
-    build_walls, derive, masonry_of, place_of, snow_of, walls_unsaid, FoundBy, Refused, SnowHere,
+    build_walls, derive, masonry_of, place_of, snow_of, walls_unsaid, FoundBy, Place, Refused,
+    SnowHere,
 };
 
 use crate::call::{reason_text, CallCode, CallError};
@@ -118,14 +125,70 @@ pub(crate) fn local_files(root: &Path, kinds: &[&str]) -> Vec<(String, Vec<u8>)>
     found
 }
 
+/// Keeps the local files of these kinds as blobs, for the line of the journal to name; nothing
+/// when there are none.
+pub(crate) fn keep_local(
+    root: &Path,
+    kinds: &[&str],
+) -> Result<Option<BTreeMap<String, Sha256Hex>>, CallError> {
+    let mut blobs = BTreeMap::new();
+    for (name, bytes) in local_files(root, kinds) {
+        blobs.insert(name, put_blob(root, &bytes)?);
+    }
+    Ok(Some(blobs).filter(|b| !b.is_empty()))
+}
+
+/// The local files of a call: those its line names, or on a dry run, which keeps no blob, the
+/// files themselves.
+pub(crate) fn local_bytes(
+    op: &str,
+    ctx: &OpCtx,
+    named: Option<&BTreeMap<String, Sha256Hex>>,
+    kinds: &[&str],
+) -> Result<BTreeMap<String, Vec<u8>>, CallError> {
+    match named {
+        Some(names) => names
+            .iter()
+            .map(|(n, sha)| Ok((n.clone(), get_blob(op, ctx.root, sha)?)))
+            .collect(),
+        None if ctx.dry_run => Ok(local_files(ctx.root, kinds).into_iter().collect()),
+        None => Ok(BTreeMap::new()),
+    }
+}
+
+/// The country of a place with what the local files of the project say of its materials and its
+/// piles, and whether they name piles.
+pub(crate) fn with_local(
+    op: &str,
+    place: &Place,
+    files: &BTreeMap<String, Vec<u8>>,
+) -> Result<(Country, bool), CallError> {
+    let text = |what: &str| -> Option<(String, String)> {
+        let name = format!("{}-{what}", place.code.as_ref()?);
+        let bytes = files.get(&name)?;
+        Some((name, String::from_utf8_lossy(bytes).to_string()))
+    };
+    let (materials, piles) = (text("materials"), text("piles"));
+    let own = |t: &Option<(String, String)>| t.as_ref().map(|t| t.1.clone());
+    let country = place
+        .country
+        .with_local(own(&materials).as_deref(), own(&piles).as_deref())
+        .map_err(|e| {
+            let files: Vec<String> = [&materials, &piles]
+                .into_iter()
+                .flatten()
+                .map(|t| format!("inputs/local/{}.json", t.0))
+                .collect();
+            let file = files.join(sikkatu_model::lang::list_sep());
+            op_failed(op, "struct-local-file", &[("file", file)]).data("detail", json!(e))
+        })?;
+    Ok((country, piles.is_some()))
+}
+
 fn prepare(args: &Value, root: &Path) -> Result<Value, CallError> {
     let mut a: StructDeriveArgs = typed(args)?;
     if a.local.is_none() {
-        let mut blobs = BTreeMap::new();
-        for (name, bytes) in local_files(root, &LOCAL) {
-            blobs.insert(name, put_blob(root, &bytes)?);
-        }
-        a.local = Some(blobs).filter(|b| !b.is_empty());
+        a.local = keep_local(root, &LOCAL)?;
     }
     serde_json::to_value(a).map_err(internal)
 }
@@ -157,42 +220,44 @@ fn columns_at(model: &Project, nodes: &[Node]) -> Vec<String> {
         .collect()
 }
 
-/// A refusal of the frame as the answer of the operation.
-fn refused(model: &Project, e: Refused) -> CallError {
+/// A refusal of the frame as the answer of the operation `op`.
+pub(crate) fn refused(op: &str, model: &Project, e: Refused) -> CallError {
     let ids = |nodes: &[Node]| {
         let at = columns_at(model, nodes).join(sikkatu_model::lang::list_sep());
         [("ids", at)]
     };
     match e {
-        Refused::NoPlan => op_failed(OP, "struct-no-plan", &[]),
+        Refused::NoPlan => op_failed(op, "struct-no-plan", &[]),
         Refused::OffGrid { x_mm, y_mm } => op_failed(
-            OP,
+            op,
             "struct-off-grid",
             &[("x", x_mm.to_string()), ("y", y_mm.to_string())],
         ),
-        Refused::NoClass(class) => op_failed(OP, "struct-no-class", &[]).issues(vec![Issue::new(
+        Refused::NoClass(class) => op_failed(op, "struct-no-class", &[]).issues(vec![Issue::new(
             Code::NormDataMissing,
             Vec::new(),
             &[("detail", class)],
         )]),
         Refused::NoCapacity => {
             let detail = reason_text("struct-no-depth");
-            op_failed(OP, "struct-no-pile", &[]).issues(vec![Issue::new(
+            op_failed(op, "struct-no-pile", &[]).issues(vec![Issue::new(
                 Code::PileNoCapacity,
                 Vec::new(),
                 &[("detail", detail)],
             )])
         }
         Refused::TooManyPiles(nodes) => {
-            op_failed(OP, "struct-no-pile", &[]).issues(vec![Issue::new(
+            op_failed(op, "struct-no-pile", &[]).issues(vec![Issue::new(
                 Code::PileCapTooBig,
                 columns_at(model, &nodes),
                 &[],
             )])
         }
-        Refused::CapsMeet(nodes) => op_failed(OP, "struct-caps-meet", &ids(&nodes)),
-        Refused::PilesMeet(nodes) => op_failed(OP, "struct-piles-meet", &ids(&nodes)),
-        Refused::NoPlace(lost) => crate::things::no_place(OP, model, &lost),
+        Refused::CapsMeet(nodes) => op_failed(op, "struct-caps-meet", &ids(&nodes)),
+        Refused::PilesMeet(nodes) => op_failed(op, "struct-piles-meet", &ids(&nodes)),
+        Refused::NoPlace(lost) => crate::things::no_place(op, model, &lost),
+        Refused::Size(e) => crate::sizes::no_room(op, e),
+        Refused::NoGrade(said, have) => crate::sizes::no_grade(op, &said, &have),
     }
 }
 
@@ -241,42 +306,10 @@ fn struct_derive(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value
     }
     let place = place_of(model);
     // The files of the project before the catalogue of the program.
-    let blobs: BTreeMap<String, Vec<u8>> = match &a.local {
-        Some(names) => names
-            .iter()
-            .map(|(n, sha)| Ok((n.clone(), get_blob(OP, ctx.root, sha)?)))
-            .collect::<Result<_, CallError>>()?,
-        // A dry run keeps no blob: it reads the files themselves.
-        None if ctx.dry_run => local_files(ctx.root, &LOCAL).into_iter().collect(),
-        None => BTreeMap::new(),
-    };
-    let text = |what: &str| -> Option<(String, String)> {
-        let name = format!("{}-{what}", place.code.as_ref()?);
-        let bytes = blobs.get(&name)?;
-        Some((name, String::from_utf8_lossy(bytes).to_string()))
-    };
-    let (materials, piles) = (text("materials"), text("piles"));
-    let country = place
-        .country
-        .with_local(
-            materials.as_ref().map(|t| t.1.as_str()),
-            piles.as_ref().map(|t| t.1.as_str()),
-        )
-        .map_err(|e| {
-            let files: Vec<String> = [&materials, &piles]
-                .into_iter()
-                .flatten()
-                .map(|t| format!("inputs/local/{}.json", t.0))
-                .collect();
-            op_failed(
-                OP,
-                "struct-local-file",
-                &[("file", files.join(sikkatu_model::lang::list_sep()))],
-            )
-            .data("detail", json!(e))
-        })?;
+    let files = local_bytes(OP, ctx, a.local.as_ref(), &LOCAL)?;
+    let (country, own_piles) = with_local(OP, &place, &files)?;
     let had_loads = !model.loads.cases.is_empty();
-    let (mut next, report) = derive(model, &country, ctx.seq).map_err(|e| refused(model, e))?;
+    let (mut next, report) = derive(model, &country, ctx.seq).map_err(|e| refused(OP, model, e))?;
     // Loads name the elements of the frame they were built on.
     next.loads = Default::default();
     let count = |k: FootingKind| {
@@ -303,7 +336,7 @@ fn struct_derive(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value
         "snow": snow_answer(&next),
         "things": crate::things::things_answer(&next),
     });
-    if !place.known && piles.is_none() {
+    if !place.known && !own_piles {
         // Nobody knows what is sold there: the sizes are common ones.
         answer["country"]["note"] = json!(reason_text("struct-common-piles"));
     } else if place.by == FoundBy::Language {
@@ -314,6 +347,10 @@ fn struct_derive(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value
     if had_loads {
         answer["loads_removed"] = json!(true);
     }
+    if !report.openings.is_empty() {
+        answer["openings_removed"] = json!(report.openings);
+    }
+    crate::sizes::fixed_answer(&mut answer, model, &country, (&next, &report), ctx.seq);
     match choice {
         Some(c) => {
             answer["foundation"] = json!({

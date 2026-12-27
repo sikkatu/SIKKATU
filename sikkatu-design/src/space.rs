@@ -19,7 +19,9 @@ const CELL: f64 = 250.0;
 /// Bars this near to each other are looked at, mm.
 const NEAR: f64 = 10.0;
 /// Bars that go side by side for longer than this need concrete between them, mm.
-const BESIDE: f64 = 500.0;
+pub const BESIDE: f64 = 500.0;
+/// No lap is longer than so many thicknesses.
+const LAP: f64 = 130.0;
 
 /// The bars that are laid.
 #[derive(Default)]
@@ -129,7 +131,15 @@ impl Space {
                 }
                 let ends = [p, q].map(|e| dot(minus(e, from), way));
                 let (low, high) = (ends[0].min(ends[1]), ends[0].max(ends[1]));
-                if high.min(long) - low.max(0.0) < BESIDE {
+                let common = high.min(long) - low.max(0.0);
+                if common < BESIDE {
+                    return true;
+                }
+                // Where one of them ends beside the other it hands its pull over to it: bars
+                // that are lapped may touch.
+                let ends_here =
+                    (low < -1.0 && high < long - 1.0) || (low > 1.0 && high > long + 1.0);
+                if ends_here && common < LAP * 2.0 * b.half.min(o.half) {
                     return true;
                 }
                 let aside = minus(minus(p, from), times(way, ends[0]));
@@ -163,6 +173,17 @@ impl Space {
         }
         out.sort_by_key(|h| h.0);
         out
+    }
+
+    /// How many times one of the bars that are laid goes through another by more than `less`.
+    pub fn met(&self, less: f64) -> usize {
+        let all = self.bodies.iter().enumerate();
+        let all = all.filter_map(|(n, b)| Some((n as u32, b.as_ref()?)));
+        let of = all.map(|(n, b)| {
+            let hits = self.hits(b, &[n], less);
+            hits.iter().filter(|h| h.0 < n).count()
+        });
+        of.sum()
     }
 }
 
@@ -206,5 +227,11 @@ mod tests {
         // A slanting one is found where it goes through.
         let slant = bar(&[[1000.0, -1000.0, 12.0], [3000.0, 1000.0, 12.0]], 10.0);
         assert!(s.clear(&slant, &[]) < 0.0 && s.clear(&slant, &[1, 2]) == NEAR);
+        // These two go through each other as well, and laid there it goes through both of them.
+        assert_eq!(s.met(0.5), 1);
+        let through = s.put(slant);
+        assert_eq!(s.met(0.5), 3);
+        s.take(through);
+        assert_eq!(s.met(0.5), 1);
     }
 }

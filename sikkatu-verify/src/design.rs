@@ -50,6 +50,8 @@ pub const APART: f64 = 0.05;
 /// Of a face of concrete no more than this share is let to be steel.
 const MOST_COLUMN: f64 = 0.05;
 const MOST_FACE: f64 = 0.03;
+/// How much deeper than against the legs of a stirrup a bar lies in its round corner at the most, mm.
+const IN_CORNER: f64 = 10.0;
 
 /// The texts of the check (`data/texts_<lang>.json`, object `design_check`).
 #[derive(Deserialize)]
@@ -107,10 +109,10 @@ pub(crate) struct Made {
     /// Where the stress of concrete stops to grow.
     bend: f64,
     even: f64,
-    edge: f64,
+    pub edge: f64,
     pub rs: f64,
-    rsc: f64,
-    es: f64,
+    pub rsc: f64,
+    pub es: f64,
     stretch: f64,
 }
 
@@ -431,11 +433,12 @@ fn carries(holds: impl Fn(f64) -> bool) -> f64 {
 }
 
 /// How much of the strength of a column with the bars `rods` is used at all its places, or at one
-/// of them; `edge` is from its face to the middle of its outer bars.
+/// of them, where it may have fewer than `all` that make it stiff from its foot to its head;
+/// `edge` is from its face to the middle of its outer bars.
 pub(crate) fn bent(
     j: &Judge,
     ([x, y], edge, concrete): ([f64; 2], f64, &str),
-    rods: &[Rod],
+    (rods, all): (&[Rod], &[Rod]),
     p: &Places,
     length: f64,
     only: Option<usize>,
@@ -457,7 +460,7 @@ pub(crate) fn bent(
             .max(r.aside.mm);
         let arm = along - 2.0 * edge;
         let far = |q: &Rod| if k == 1 { q.1 } else { q.0 };
-        let own: f64 = rods.iter().map(|q| q.2 * far(q) * far(q)).sum();
+        let own: f64 = all.iter().map(|q| q.2 * far(q) * far(q)).sum();
         let phi = 1.0 + (long[1] + long[0] * arm / 2.0) / (n * (e + arm / 2.0));
         let k = r.sway.kb
             / (phi.min(r.sway.long_most)
@@ -626,7 +629,7 @@ fn column(j: &Judge, c: &ColumnBars, forces: Option<&Places>) -> Vec<Issue> {
             }
         }
     }
-    let used = bent(j, ([x, y], edge, concrete), &rods, p, length, None);
+    let used = bent(j, ([x, y], edge, concrete), (&rods, &rods), p, length, None);
     if used > 1.0 + APART {
         out.push(over(id, "strength", &t.strength, used));
     }
@@ -780,12 +783,14 @@ fn span(j: &Judge, l: &LineBars, i: usize, forces: Option<&Places>) -> Vec<Issue
                 json!({"pct": share * 100.0}),
             ));
         }
-        if share * 100.0 < r.least.stocky_pct {
+        // Its bars lie in the round corners of the stirrups, a little deeper than against their legs.
+        let round = q.steel / (b * (h - q.a - IN_CORNER));
+        if round * 100.0 < r.least.stocky_pct {
             out.push(broken(
                 id,
                 "least",
                 &t.least,
-                share * 100.0,
+                round * 100.0,
                 r.least.stocky_pct,
             ));
         }

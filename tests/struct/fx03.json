@@ -1,0 +1,224 @@
+{
+  "what": "All the columns 300 mm along X and 500 mm along Y. By hand: a metre of such a column weighs 0.3 x 0.5 x 24.525 = 3.679 kN; what of it lies in the slab of the floor is counted with the slab, a quarter of the column at a corner of the house, a half at a side, all of it inside. Every cap goes 75 mm beyond its column at the least, the file of the building has the column as it is, and nothing is found on the whole way to the bars.",
+  "cases": [
+    {
+      "house": "house-a",
+      "local": true,
+      "steps": [
+        {
+          "op": "design.set",
+          "args": {
+            "sizes": [
+              {
+                "of": "columns",
+                "b_mm": 300,
+                "h_mm": 500
+              }
+            ],
+            "quote": "as the owner of the house has said"
+          },
+          "answer": {
+            "fixed": [
+              {
+                "of": "columns",
+                "size": {
+                  "b_mm": 300,
+                  "h_mm": 500
+                },
+                "on": [
+                  {
+                    "ids": [
+                      "col-1",
+                      "col-2",
+                      "col-3",
+                      "col-4",
+                      "col-5",
+                      "col-6",
+                      "col-7",
+                      "col-8",
+                      "col-9",
+                      "col-10",
+                      "col-11",
+                      "col-12"
+                    ],
+                    "was": {
+                      "b_mm": 300,
+                      "h_mm": 300
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "op": "struct.derive",
+          "args": {},
+          "answer": {
+            "fixed": [
+              {
+                "of": "columns",
+                "size": {
+                  "b_mm": 300,
+                  "h_mm": 500
+                }
+              }
+            ],
+            "gone": 0
+          }
+        }
+      ],
+      "sizes": {
+        "col-1": {
+          "b_mm": 300,
+          "h_mm": 500
+        },
+        "col-2": {
+          "b_mm": 300,
+          "h_mm": 500
+        },
+        "col-3": {
+          "b_mm": 300,
+          "h_mm": 500
+        },
+        "col-4": {
+          "b_mm": 300,
+          "h_mm": 500
+        },
+        "col-5": {
+          "b_mm": 300,
+          "h_mm": 500
+        },
+        "col-6": {
+          "b_mm": 300,
+          "h_mm": 500
+        },
+        "col-7": {
+          "b_mm": 300,
+          "h_mm": 500
+        },
+        "col-8": {
+          "b_mm": 300,
+          "h_mm": 500
+        },
+        "col-9": {
+          "b_mm": 300,
+          "h_mm": 500
+        },
+        "col-10": {
+          "b_mm": 300,
+          "h_mm": 500
+        },
+        "col-11": {
+          "b_mm": 300,
+          "h_mm": 500
+        },
+        "col-12": {
+          "b_mm": 300,
+          "h_mm": 500
+        }
+      },
+      "kn_m": {
+        "col-1": 3.662,
+        "col-10": 3.646,
+        "col-6": 3.613
+      },
+      "caps": true,
+      "ifc": [
+        "col-1",
+        [
+          300,
+          500
+        ]
+      ],
+      "whole": true
+    },
+    {
+      "house": "house-b",
+      "steps": [
+        {
+          "op": "design.set",
+          "args": {
+            "sizes": [
+              {
+                "of": "columns",
+                "b_mm": 300,
+                "h_mm": 500
+              }
+            ],
+            "quote": "as the owner of the house has said"
+          }
+        },
+        {
+          "op": "struct.derive",
+          "args": {}
+        }
+      ],
+      "sizes": {
+        "col-1": {
+          "b_mm": 300,
+          "h_mm": 500
+        },
+        "col-2": {
+          "b_mm": 300,
+          "h_mm": 500
+        },
+        "col-3": {
+          "b_mm": 300,
+          "h_mm": 500
+        },
+        "col-4": {
+          "b_mm": 300,
+          "h_mm": 500
+        },
+        "col-5": {
+          "b_mm": 300,
+          "h_mm": 500
+        },
+        "col-6": {
+          "b_mm": 300,
+          "h_mm": 500
+        },
+        "col-7": {
+          "b_mm": 300,
+          "h_mm": 500
+        },
+        "col-8": {
+          "b_mm": 300,
+          "h_mm": 500
+        },
+        "col-9": {
+          "b_mm": 300,
+          "h_mm": 500
+        },
+        "col-10": {
+          "b_mm": 300,
+          "h_mm": 500
+        },
+        "col-11": {
+          "b_mm": 300,
+          "h_mm": 500
+        },
+        "col-12": {
+          "b_mm": 300,
+          "h_mm": 500
+        },
+        "col-13": {
+          "b_mm": 300,
+          "h_mm": 500
+        }
+      },
+      "kn_m": {
+        "col-1": 3.658
+      },
+      "ifc": [
+        "col-1",
+        [
+          300,
+          500
+        ]
+      ],
+      "whole": true
+    }
+  ]
+}

@@ -34,8 +34,8 @@ use serde_json::json;
 use sikkatu_geom::{Location, Poly, Pt};
 use sikkatu_model::lang::{list_sep, object, ByLang, TextFile};
 use sikkatu_model::{
-    content_hash, site_loads_hash, Beam, Code, Column, Footing, FootingKind, Issue, Node, Project,
-    Sha256Hex, Slab, Space, Xy,
+    content_hash, lib_loads_hash, site_loads_hash, Beam, Code, Column, Footing, FootingKind, Issue,
+    Node, Project, Sha256Hex, Slab, Space, Xy,
 };
 
 use crate::check::{Check, CheckCtx, CheckReport, Scope};
@@ -748,7 +748,7 @@ fn stale_loads(ctx: &CheckCtx) -> Vec<Issue> {
     let mut from = vec![
         ("struct", content_hash(&p.structure), &d.structure),
         ("arch", content_hash(&p.arch), &d.arch),
-        ("lib", content_hash(&p.lib), &d.lib),
+        ("lib", lib_loads_hash(p), &d.lib),
         ("site", site_loads_hash(p), &d.site),
     ];
     if let Some(n) = ctx.norms {

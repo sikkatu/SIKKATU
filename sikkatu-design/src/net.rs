@@ -17,6 +17,7 @@ use sikkatu_model::design::Mistake;
 use sikkatu_norms::{Duration, NormPackage};
 
 use crate::crack::{as_made, Opens, Pulled};
+use crate::mats::SHORT;
 use crate::plan::{Axis, Edge, End, Plan, SAME};
 use crate::plate::{Able, Place, Strip, Take, Way, Within, ANY, BOTTOM, TOP};
 use crate::practice::{area, practice, Shop};
@@ -218,6 +219,13 @@ pub struct Netted {
     pub used: Vec<[[FaceUsed; 2]; 2]>,
     pub price: f64,
 }
+
+/// The concrete that goes on so little past the face of a beam has no bars and needs none, mm.
+const LIP: f64 = 60.0;
+
+/// A place of a net: the face, whether its bars go along X, where across them and where along
+/// them it is.
+type Spot = (usize, bool, f64, f64);
 
 /// What nets are judged with.
 pub struct Judge<'a> {
@@ -447,6 +455,33 @@ impl Judge<'_> {
         r.whole_length(d, true, rs, rbt)
     }
 
+    /// How much of its strength a bar has at a place near the beam at an edge where it ends: as
+    /// much as the concrete past the place holds. At an edge nothing holds others go round it.
+    fn holds_at(&self, p: &Plate, body: &Body, d: i64, (face, along_x, across, at): Spot) -> f64 {
+        let own = practice();
+        let whole = self.whole_length(d as f64, body.concrete);
+        let anchor = &self.norms.details().anchor;
+        let d = d as f64;
+        let edges = p
+            .plan
+            .edges
+            .iter()
+            .filter(|e| e.line.crosses(along_x, across));
+        let next = |up: bool| {
+            let far = |e: &&Edge| if up { e.line.at - at } else { at - e.line.at };
+            let beyond = edges.clone().filter(|e| far(e) >= -SAME);
+            let next = beyond.min_by(|a, b| far(a).total_cmp(&far(b)))?;
+            (next.held && far(&next) > LIP).then(|| far(&next) + next.past)
+        };
+        let share = |far: f64| match face {
+            // Those of the top turn down there.
+            TOP => (far + own.bars.leg_bars * d) / (anchor.helped * whole),
+            _ => (far - 1.5 * own.spacer_mm.ribs * d - SHORT) / whole,
+        };
+        let ends = [next(false), next(true)].into_iter().flatten();
+        ends.map(share).fold(1.0, f64::min).max(0.05)
+    }
+
     /// How far more bars go on past the place that asks for them.
     fn on(&self, body: &Body, d: i64) -> f64 {
         let d = d as f64;
@@ -513,9 +548,11 @@ impl Judge<'_> {
             }
             for (face, w, i, place) in places(s) {
                 let t = &place.take[face];
+                let at = (face, w == 0, s.ways[w].strips[i].across, place.at);
+                let holds = self.holds_at(p, &s.body, net.d, at);
                 let enough = |a: &Able| {
                     let [strength, crack] = a.used(t);
-                    strength * times[w][i][face] <= 1.0 && crack <= 1.0
+                    strength * times[w][i][face] <= holds && crack <= 1.0
                 };
                 if enough(&of[face][w][0]) {
                     continue;
@@ -549,6 +586,8 @@ impl Judge<'_> {
                 let double = more.iter().filter(has).any(|m| m.covers(place));
                 let t = &place.take[face];
                 let [strength, crack] = of[face][w][usize::from(double)].used(t);
+                let at = (face, w == 0, strip.across, place.at);
+                let strength = strength / self.holds_at(p, &s.body, net.d, at);
                 let u: &mut FaceUsed = &mut out[face][w];
                 if crack > u.crack {
                     (u.crack, u.service, u.double) = (crack, t.service, double);

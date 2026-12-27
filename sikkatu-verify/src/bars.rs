@@ -249,8 +249,9 @@ pub fn through(all: &[Solid], less: f64) -> Vec<Through> {
 const BESIDE: f64 = 500.0;
 
 /// The bars that go side by side with less concrete between them than it takes to flow in there
-/// and to hold them (10.3.5): the two, the clear way between them, and what is needed. Those that
-/// are lapped touch: how long they do is judged with the cages.
+/// and to hold them (10.3.5): the two, the clear way between them, and what is needed. Where one
+/// of them ends beside the other it hands its pull over to it, and bars that are lapped may
+/// touch: how long they do is judged with the cages.
 pub fn tight(gap: &Gap, all: &[Solid]) -> Vec<(usize, usize, f64, f64)> {
     /// No lap is longer than so many thicknesses.
     const LAP: f64 = 150.0;
@@ -269,6 +270,11 @@ pub fn tight(gap: &Gap, all: &[Solid]) -> Vec<(usize, usize, f64, f64)> {
                     continue;
                 }
                 let (a, b) = (&all[*i], &all[*j]);
+                // A stirrup touches the bars it holds: what lies along one of its sides has
+                // concrete on the other.
+                if a.position.ties != b.position.ties {
+                    continue;
+                }
                 let (p, q) = ([a.line[*k], a.line[*k + 1]], [b.line[*l], b.line[*l + 1]]);
                 let (long, other) = (far(p[0], p[1]), far(q[0], q[1]));
                 let way = sub(p[1], p[0]).map(|v| v / long);
@@ -291,14 +297,17 @@ pub fn tight(gap: &Gap, all: &[Solid]) -> Vec<(usize, usize, f64, f64)> {
                 };
                 let ((a0, a1), (b0, b1)) = (reach(a), reach(b));
                 let goes_on = (a0 < b0 - 1.0 && a1 < b1 - 1.0) || (b0 < a0 - 1.0 && b1 < a1 - 1.0);
-                if c == d && a.set.role == b.set.role && goes_on && common < LAP * d {
+                if goes_on && common < LAP * c.min(d) {
                     continue;
                 }
                 let aside = sub(sub(q[0], p[0]), way.map(|v| v * on[0]));
                 let over = aside[2] * aside[2] > aside[0] * aside[0] + aside[1] * aside[1];
                 let top = of_top(a.set.role) && of_top(b.set.role) && !over;
+                // Concrete falls down between the bars of what stands; past the side of a stirrup
+                // or the turned end of a bar of a beam it goes along the beam.
+                let stands = |s: &Solid| matches!(s.set.role, Role::Column | Role::Basket);
                 let least = match (way[2].abs() > 0.7, top) {
-                    (true, _) => gap.upright,
+                    (true, _) if stands(a) && stands(b) => gap.upright,
                     (_, true) => gap.top,
                     _ => gap.bottom,
                 };

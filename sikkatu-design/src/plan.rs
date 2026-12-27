@@ -17,6 +17,8 @@ pub struct Axis {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Edge {
     pub line: Axis,
+    /// Which way from the concrete it is: 1 where that lies on its lower side, or else -1.
+    pub out: f64,
     /// How far bars across it go on past it: into the beam under it, or below zero as much as
     /// the concrete over their ends takes, mm. Where a beam is a little within it they end in the
     /// beam.
@@ -167,6 +169,7 @@ impl Plan {
             let ends = |f: f64| ((f - cover - tie) / 10.0).floor() * 10.0;
             let edge = Edge {
                 line,
+                out: way,
                 past: face.map_or(-cover, ends),
                 held: face.is_some(),
                 well: sides.iter().any(|s| {
@@ -300,7 +303,15 @@ mod tests {
         };
         assert!(edge(false, 0.0, 60.0, true) && edge(false, 9600.0, -25.0, false));
         assert!(edge(true, 4000.0, 60.0, true));
-        assert_eq!(p.edges.iter().filter(|e| e.well && !e.held).count(), 4);
+        let wells: Vec<&Edge> = p.edges.iter().filter(|e| e.well && !e.held).collect();
+        let sides = |out: f64| -> Vec<f64> {
+            let of = wells.iter().filter(|e| e.out == out);
+            of.map(|e| e.line.at).collect()
+        };
+        assert_eq!(
+            (sides(1.0), sides(-1.0)),
+            (vec![3000.0, 1000.0], vec![4000.0, 3000.0])
+        );
         let end = |across: f64, at: f64, up: bool| p.end(true, across, at, up);
         assert_eq!(end(2000.0, 0.0, false), End::Stops);
         assert_eq!(end(500.0, 5000.0, true), End::Goes);

@@ -29,13 +29,12 @@ use sikkatu_model::lang::{list_sep, num2};
 use sikkatu_model::rafters::{
     roof_inputs_hash, PartKind, RafterKind, RoofFrame, RoofGiven, ROOF, ROOF_PREFIX,
 };
-use sikkatu_model::roof::Slope;
 use sikkatu_model::{
     sha256_hex, to_canonical, Issue, Mm, Project, Real, Roof, RoofKind, Sha256Hex,
 };
 use sikkatu_norms::weights::{weights, G};
 use sikkatu_norms::NormPackage;
-use sikkatu_solve::roof::{frame, rules_now, snow_held, usual, Given, Refused};
+use sikkatu_solve::roof::{frame, rules_now, usual, Given, Refused};
 use sikkatu_struct::{place_of, snow_of, snow_ways, Lies, Patch, SnowHere};
 use sikkatu_verify::plan::{fill, levels_in_order};
 use sikkatu_verify::{verify_in, Beside, Scope};
@@ -137,7 +136,7 @@ fn given(model: &Project, r: &Roof) -> Option<Given> {
 }
 
 /// The snow on each plane of `r` in every way it lies on the frame of the house under it
-/// (`sikkatu_struct::snow_ways`); more on a steep one, that guards keep it on.
+/// (`sikkatu_struct::snow_ways`), the most of it where it is uneven.
 fn snow_on(
     model: &Project,
     r: &Roof,
@@ -145,22 +144,9 @@ fn snow_on(
     ground_kpa: f64,
 ) -> Option<Vec<Vec<f64>>> {
     let at = model.arch.roofs.iter().position(|o| o.id == r.id)?;
-    let steep = |i: usize| Slope::of(&r.planes[i]).map_or(0.0, |s| s.degrees());
-    let on_plane = |i: usize, on: &[Patch]| {
-        let most = on.iter().map(|q| q.kpa).fold(0.0, f64::max);
-        let of = |deg: f64| norms.snow_on_roof(ground_kpa, deg);
-        let (slides, held) = (of(steep(i)), of(snow_held(steep(i))));
-        if slides > 0.0 {
-            most * held / slides
-        } else {
-            held
-        }
-    };
+    let most = |on: &Vec<Patch>| on.iter().map(|q| q.kpa).fold(0.0, f64::max);
     let ways = snow_ways(model, norms, ground_kpa).ways;
-    let of = |w: &Lies| {
-        let planes = w.on[at].iter().enumerate();
-        planes.map(|(i, on)| on_plane(i, on)).collect()
-    };
+    let of = |w: &Lies| w.on[at].iter().map(most).collect();
     Some(ways.iter().map(of).collect())
 }
 

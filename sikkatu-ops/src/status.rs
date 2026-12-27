@@ -267,7 +267,7 @@ pub fn project_status(model: &Project, _: &Value, ctx: &OpCtx) -> Result<Value, 
         .collect();
     let confirmed = model.brief.confirmed.as_ref().map(|c| &c.summary_hash);
     let now = summary_hash(model);
-    Ok(json!({
+    let mut out = json!({
         "stage": worked.stage(model).as_str(),
         "brief": {
             // The language the project speaks (PR 3.17).
@@ -290,7 +290,13 @@ pub fn project_status(model: &Project, _: &Value, ctx: &OpCtx) -> Result<Value, 
         // A draft of a report from geology.read waits for the answers of the user.
         "geology_draft": ctx.root.join(crate::inputs::DRAFT_FILE).is_file(),
         "gates": {"open": open, "closed": closed},
-    }))
+    });
+    // The sizes and the concrete of the frame a person has fixed (PR 5.3).
+    let set = &model.design_settings;
+    if !set.sizes.is_empty() || set.concrete.is_some() {
+        out["fixed"] = crate::sizes::fixed_list(model);
+    }
+    Ok(out)
 }
 
 // ---------------------------------------------------------------- project.list

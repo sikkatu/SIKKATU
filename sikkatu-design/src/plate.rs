@@ -305,39 +305,35 @@ impl Way {
         for (s, strip) in self.strips.iter().enumerate() {
             let of = |p: &Place| {
                 let all = self.beside(s, p.at);
-                let edges = |a: &[(&Strip, [Take; 2])]| {
-                    let (first, last) = (a[0].0, a[a.len() - 1].0);
-                    [
-                        first.across - first.width / 2.0,
-                        last.across + last.width / 2.0,
-                    ]
-                };
-                let [from, to] = edges(&all);
-                let within = |wide: f64| -> Vec<(&Strip, [Take; 2])> {
+                let (first, last) = (all[0].0, all[all.len() - 1].0);
+                let from = first.across - first.width / 2.0;
+                let to = last.across + last.width / 2.0;
+                // The part of the strips that lies so far to both sides of this place, and how much
+                // of each of them that is.
+                let within = |wide: f64| -> ([f64; 2], Vec<(f64, [Take; 2])>) {
                     let half = wide.min(to - from) / 2.0;
                     let middle = strip.across.clamp(from + half, to - half);
-                    let near =
-                        |a: &&(&Strip, [Take; 2])| (a.0.across - middle).abs() <= half + SAME;
-                    all.iter().filter(near).copied().collect()
-                };
-                let (round, whole) = (within(wide[0]), within(wide[1]));
-                let mean =
-                    |of: &[(&Strip, [Take; 2])], value: &dyn Fn(&Take) -> f64, face: usize| {
-                        let width: f64 = of.iter().map(|a| a.0.width).sum();
-                        let sum: f64 = of.iter().map(|a| a.0.width * value(&a.1[face])).sum();
-                        sum / width
+                    let part = [middle - half, middle + half];
+                    let of = |(o, take): &(&Strip, [Take; 2])| {
+                        let low = part[0].max(o.across - o.width / 2.0);
+                        let high = part[1].min(o.across + o.width / 2.0);
+                        (high - low > SAME).then_some((high - low, *take))
                     };
+                    (part, all.iter().filter_map(of).collect())
+                };
+                let ((over, round), (_, whole)) = (within(wide[0]), within(wide[1]));
+                let mean = |of: &[(f64, [Take; 2])], value: &dyn Fn(&Take) -> f64, face: usize| {
+                    let width: f64 = of.iter().map(|a| a.0).sum();
+                    let sum: f64 = of.iter().map(|a| a.0 * value(&a.1[face])).sum();
+                    sum / width
+                };
                 let take = [0, 1].map(|f| Take {
                     strength: [0, 1].map(|k| mean(&round, &|t| t.strength[k], f)),
                     service: [0, 1].map(|k| mean(&round, &|t| t.service[k], f)),
                     plain: mean(&whole, &|t| t.plain, f),
                     by: p.take[f].by,
                 });
-                Place {
-                    take,
-                    over: edges(&round),
-                    ..*p
-                }
+                Place { take, over, ..*p }
             };
             out.push(strip.places.iter().map(of).collect::<Vec<_>>());
         }

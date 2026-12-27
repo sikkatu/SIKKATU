@@ -386,6 +386,9 @@ pub fn flights(kind: StairKind, risers: u32, height_mm: i64) -> Vec<u32> {
 /// landing: the IFC draws it and the loads weigh it.
 pub const STAIR_WAIST_MM: i64 = 200;
 
+/// How far the landing of a U-shaped stair goes into the wall that bears it.
+pub const STAIR_BEARING_MM: i64 = 100;
+
 /// The length a stair takes along its run, and across it: a straight stair is its
 /// treads (one less than the risers of each flight) and a landing as long as the stair
 /// is wide between two flights; a U-shaped one is the treads of its longer flight and

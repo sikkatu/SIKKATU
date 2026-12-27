@@ -286,7 +286,7 @@ fn floor(m: &Map, l: usize, c: usize) -> f64 {
 
 /// What a raft carries besides the columns: its own weight, the floor on it and the walls
 /// of the lowest storey, gone to the columns as if a beam ran along every span.
-fn raft(m: &Map, norms: &dyn NormPackage) -> BTreeMap<(i64, i64), Load> {
+fn raft(m: &Map, norms: &dyn NormPackage, thickness_mm: i64) -> BTreeMap<(i64, i64), Load> {
     let r = struct_rules();
     let mut bars: Vec<Bar> = m
         .frame
@@ -302,7 +302,7 @@ fn raft(m: &Map, norms: &dyn NormPackage) -> BTreeMap<(i64, i64), Load> {
     let on: Mask = (0..m.rooms[0].len()).map(|c| m.covers(0, c)).collect();
     let mut cells = vec![Load::default(); on.len()];
     walls(m, 0, &mut bars, &mut cells);
-    let own = concrete() * r.raft.thickness_mm as f64;
+    let own = concrete() * thickness_mm as f64;
     for (c, cell) in cells.iter_mut().enumerate().filter(|(c, _)| on[*c]) {
         let area = m.ras.cell(c).area() as f64;
         cell.add(&Load::of(0, own * area), 1.0);
@@ -380,7 +380,7 @@ pub(crate) struct Down {
     pub raft: BTreeMap<(i64, i64), Load>,
 }
 
-pub(crate) fn down(m: &Map, s: &Scheme, norms: &dyn NormPackage) -> Down {
+pub(crate) fn down(m: &Map, s: &Scheme, norms: &dyn NormPackage, raft_mm: i64) -> Down {
     let n = m.levels.len();
     let things = standing(m.p, &m.levels);
     // The most that may lie at a place of the roofs, whichever way the snow lies.
@@ -474,7 +474,7 @@ pub(crate) fn down(m: &Map, s: &Scheme, norms: &dyn NormPackage) -> Down {
     }
     Down {
         decks,
-        raft: raft(m, norms),
+        raft: raft(m, norms, raft_mm),
     }
 }
 
@@ -508,6 +508,7 @@ pub(crate) fn block(area_mm2: i128, height_mm: i64) -> Load {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::sizes::Wanted;
     use crate::things::{blank, sized};
     use sikkatu_model::{from_json_str, Project, RoofKind, Source, SpcId, ThingKind};
 
@@ -602,11 +603,11 @@ mod tests {
                 p.design_settings.things.get_or_insert_default().push(t);
             }
             let m = Map::new(&p).unwrap();
-            let s = Scheme::new(&m);
+            let s = Scheme::new(&m, &Wanted::default()).unwrap();
             let norms = sikkatu_norms::package("sp-ru").unwrap();
             let want = all(&m, &s, norms);
             let mut got = Load::default();
-            for l in down(&m, &s, norms).decks.values() {
+            for l in down(&m, &s, norms, 400).decks.values() {
                 got.add(l, 1.0);
             }
             for (case, (g, w)) in got.0.iter().zip(want.0).enumerate() {

@@ -20,6 +20,7 @@
 //!   are not where they were drawn, and the piles as concrete;
 //! * [`kinds`], [`house`]: the bars of the whole house, chosen at once;
 //! * [`made`], [`marks`]: the file of the design, and what parts are built alike;
+//! * [`iterate`]: the cycle that makes parts larger until the bars of the house have room;
 //! * [`sample`]: a section and its strength as files say them (`tests/section`).
 
 pub mod acts;
@@ -36,6 +37,7 @@ pub mod flights;
 pub mod floor;
 pub mod ground;
 pub mod house;
+pub mod iterate;
 pub mod kinds;
 pub mod laps;
 pub mod made;

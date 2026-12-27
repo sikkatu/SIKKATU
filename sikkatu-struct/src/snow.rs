@@ -7,8 +7,9 @@
 //! lies one way at a time. Whoever works out the roof itself, its rafters and what they lie
 //! on, takes the snow from here ([`snow_ways`]), so that the roof and the frame bear the same.
 //!
-//! * The angle is that of each plane, so a side of two planes, the lower one flatter, bears on
-//!   each what lies on it.
+//! * Guards keep it from sliding off, so a steep plane bears as much as a flat one: the table of
+//!   the package for steep slopes is that of a roof nothing holds the snow on. EN 1991-1-3 says
+//!   the same (5.3.3, 2), and the rafters are chosen for it.
 //! * The wind carries snow over a ridge between two planes of one roof that look to opposite
 //!   sides of the house, when the package has it for their angles. A hip roof has two such
 //!   pairs: along the ridge and across it. All the roofs of the house have the same wind.
@@ -151,7 +152,8 @@ fn planes(p: &Project) -> Vec<Vec<Option<OnRoof>>> {
 /// The snow on the roofs of `p` where the ground bears `ground_kpa`.
 pub fn snow_ways(p: &Project, norms: &dyn NormPackage, ground_kpa: f64) -> Snowfall {
     let planes = planes(p);
-    let fell = |x: &OnRoof| norms.snow_on_roof(ground_kpa, x.degrees);
+    // On a plane of any angle: guards hold it.
+    let fell = norms.snow_on_roof(ground_kpa, 0.0);
     let gathers = |x: &OnRoof| x.step > 0 && ground_kpa > 0.0;
     let (mut at_wall, mut in_valley) = (false, false);
     let mut as_falls: OnRoofs = Vec::new();
@@ -163,22 +165,21 @@ pub fn snow_ways(p: &Project, norms: &dyn NormPackage, ground_kpa: f64) -> Snowf
                 out.push(Vec::new());
                 continue;
             };
-            let kpa = fell(x);
             let lines: Vec<Line> = valleys
                 .iter()
                 .filter(|v| v.0.contains(&j))
                 .map(|v| v.1)
                 .collect();
-            out.push(match (gathers(x), lines.is_empty() || kpa == 0.0) {
+            out.push(match (gathers(x), lines.is_empty() || fell == 0.0) {
                 (true, _) => {
                     at_wall = true;
-                    x.whole(norms.snow_at_wall(kpa, x.step))
+                    x.whole(norms.snow_at_wall(fell, x.step))
                 }
-                (false, true) => x.whole(kpa),
+                (false, true) => x.whole(fell),
                 (false, false) => {
                     in_valley = true;
                     let more = norms.snow_valley().at_line(x.degrees);
-                    over_valley(x, &lines, kpa, more)
+                    over_valley(x, &lines, fell, more)
                 }
             });
         }
@@ -202,14 +203,14 @@ pub fn snow_ways(p: &Project, norms: &dyn NormPackage, ground_kpa: f64) -> Snowf
         }
         let on_plane = |on: &Vec<Option<OnRoof>>, x: &OnRoof| {
             if gathers(x) {
-                return x.whole(norms.snow_at_wall(fell(x), x.step));
+                return x.whole(norms.snow_at_wall(fell, x.step));
             }
             let times = match ridge(&on) {
                 true if x.looks == Some(side) => by.more,
                 true if looks_to(x, opposite(side)) => by.less,
                 _ => 1.0,
             };
-            x.whole(fell(x) * times)
+            x.whole(fell * times)
         };
         let of = |on: &Vec<Option<OnRoof>>| {
             let one = |x: &Option<OnRoof>| x.as_ref().map_or(Vec::new(), |x| on_plane(on, x));

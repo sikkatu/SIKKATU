@@ -42,10 +42,10 @@ use sikkatu_model::roof::EdgeKind;
 use sikkatu_model::things::{over_roofs, Nowhere};
 use sikkatu_model::units::poly;
 use sikkatu_model::{
-    cmp_ids, content_hash, site_loads_hash, FootingKind, Heaviest, Lang, LcId, Load, LoadCase,
-    LoadPer, LoadValue, LoadWhat, Loads, LoadsBuiltFrom, Masonry, MatId, Mm, Origin, Pile, Project,
-    Real, Roof, RoofKind, RoomKind, Side, Stair, StairHand, StairKind, StairStart, Thing,
-    ThingKind, Xy, Xyz,
+    cmp_ids, content_hash, lib_loads_hash, site_loads_hash, FootingKind, Heaviest, Lang, LcId,
+    Load, LoadCase, LoadPer, LoadValue, LoadWhat, Loads, LoadsBuiltFrom, Masonry, MatId, Mm,
+    Origin, Pile, Project, Real, Roof, RoofKind, RoomKind, Side, Stair, StairHand, StairKind,
+    StairStart, Thing, ThingKind, Xy, Xyz,
 };
 use sikkatu_norms::weights::{weights, Laid, G};
 use sikkatu_norms::{CaseSpec, NormPackage, Source};
@@ -2405,7 +2405,7 @@ fn cases_of(p: &Project, op: u64) -> Result<(Loads, LoadsReport), NoLoads> {
             built_from: Some(LoadsBuiltFrom {
                 structure: hash(content_hash(&p.structure)),
                 arch: hash(content_hash(&p.arch)),
-                lib: hash(content_hash(&p.lib)),
+                lib: hash(lib_loads_hash(p)),
                 site: hash(site_loads_hash(p)),
                 norms: norms.hash().clone(),
             }),

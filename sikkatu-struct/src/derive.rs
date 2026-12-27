@@ -9,18 +9,24 @@
 //!
 //! Without boreholes the frame is made and the foundation left out: nobody can know
 //! where a pile holds. The check `piles` then asks for the report.
+//!
+//! The sizes and the concrete a person has fixed (`design_settings.sizes`, `.concrete`, PR 5.3)
+//! are taken as they are, and the rest is chosen round them ([`crate::sizes`]); [`derive_grown`]
+//! gives a frame whose sizes the cycle of design has grown.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 use sikkatu_geom::{Poly, Pt};
 use sikkatu_model::lang::{num, object, ByLang, TextFile};
+use sikkatu_model::mep::HostId;
 use sikkatu_model::things::Nowhere;
 use sikkatu_model::{
-    content_hash, site_loads_hash, Beam, BeamKind, BemId, BhId, ColId, Column, Fact, Footing,
-    FootingKind, FoundationChoice, FoundationKind, FtgId, GrdId, GridDir, MatId, Material,
-    MaterialKind, Mm, Node, Origin, PilId, Pile, Project, Real, SchemaVersion, SecId, Section,
-    SectionShape, Slab, SlabKind, SlbId, Source, SpanType, StructDerivedFrom, Xy, SCHEMA_VERSION,
+    cmp_ids, content_hash, site_loads_hash, Beam, BeamKind, BemId, BhId, ColId, Column, Fact,
+    FixedSize, Footing, FootingKind, FoundationChoice, FoundationKind, FtgId, GrdId, GridDir,
+    MatId, Material, MaterialKind, Mm, MopId, Node, Origin, PilId, Pile, Project, Real,
+    SchemaVersion, SecId, Section, SectionShape, SizeOf, Slab, SlabKind, SlbId, Source, SpanType,
+    StructDerivedFrom, Xy, SCHEMA_VERSION,
 };
 use sikkatu_norms::country::{CatalogPile, Country};
 use sikkatu_norms::pile::Limit;
@@ -32,6 +38,9 @@ use crate::map::{Map, Seg};
 use crate::piles::{lengths, Driven};
 use crate::rules::{struct_rules, up};
 use crate::scheme::Scheme;
+use crate::sizes::{
+    column_room, mix, mix_name, mixes, parts, Fixed, Grown, NoRoom, Part, SizeRefused, Wanted,
+};
 use crate::things::homeless;
 
 /// Why there is no frame.
@@ -54,6 +63,10 @@ pub enum Refused {
     PilesMeet(Vec<Node>),
     /// These things of the user have no place in the plan.
     NoPlace(Vec<(String, Nowhere)>),
+    /// A size a person has fixed does not go with the plan.
+    Size(SizeRefused),
+    /// The country does not sell the concrete a person has chosen: what it is, and what there is.
+    NoGrade(String, Vec<String>),
 }
 
 /// What the piles of the columns nearest to a borehole are.
@@ -75,6 +88,14 @@ pub struct Under {
     pub piles: usize,
 }
 
+/// A size a person has fixed, and the parts of the frame that have it.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct FixedOn {
+    /// As the model has it: a number or a word.
+    pub of: String,
+    pub on: Vec<String>,
+}
+
 /// What was made.
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 pub struct Report {
@@ -89,6 +110,13 @@ pub struct Report {
     pub kept: usize,
     pub made: usize,
     pub gone: usize,
+    /// The sizes a person has fixed, in the order of the model.
+    pub fixed: Vec<FixedOn>,
+    /// Those whose part is there no longer: the model does not have them any more.
+    pub dropped: Vec<String>,
+    /// Openings for pipes that went with the slab or the cap they were made in.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub openings: Vec<MopId>,
 }
 
 /// The texts of the choice (`data/texts_<lang>.json`, object `struct`).
@@ -405,35 +433,98 @@ fn slabs_before(old: &[Slab], new: &[Slab]) -> Vec<Option<usize>> {
 /// The frame of the plan of `p` with its foundation, as journal line `op` writes it; the
 /// catalogue and the grades are those of `country`.
 pub fn derive(p: &Project, country: &Country, op: u64) -> Result<(Project, Report), Refused> {
+    derive_grown(p, country, op, &Grown::default())
+}
+
+/// The concrete of the frame: its grade and its class.
+fn concrete_of(
+    p: &Project,
+    country: &Country,
+    norms: &dyn NormPackage,
+) -> Result<(String, String), Refused> {
+    let Some(own) = &p.design_settings.concrete else {
+        let class = &struct_rules().concrete.class;
+        return Ok((grade_of(country, class), class.clone()));
+    };
+    // Another country may call the same concrete by another name.
+    mix(country, norms, &own.grade)
+        .or_else(|| mix(country, norms, &own.class))
+        .ok_or_else(|| {
+            let all = mixes(country, norms);
+            Refused::NoGrade(own.grade.clone(), all.iter().map(mix_name).collect())
+        })
+}
+
+/// The grade of a class in a country, or the class itself.
+fn grade_of(country: &Country, class: &str) -> String {
+    let mut rows = country.concrete.iter();
+    let row = rows.find(|c| c.class == class);
+    row.map_or(class.to_string(), |c| c.grade.clone())
+}
+
+/// [`derive`] with the sizes the cycle of design has come to.
+pub fn derive_grown(
+    p: &Project,
+    country: &Country,
+    op: u64,
+    grown: &Grown,
+) -> Result<(Project, Report), Refused> {
     let r = struct_rules();
     let norms = sikkatu_norms::package(p.meta.norm_package.as_str())
         .ok_or_else(|| Refused::NoClass(r.concrete.class.clone()))?;
+    let made_of = concrete_of(p, country, norms)?;
     let concrete = norms
-        .concrete(&r.concrete.class)
-        .ok_or_else(|| Refused::NoClass(r.concrete.class.clone()))?;
+        .concrete(&made_of.1)
+        .ok_or_else(|| Refused::NoClass(made_of.1.clone()))?;
     let m = Map::new(p).ok_or(Refused::NoPlan)?;
     let lost = homeless(p);
     if !lost.is_empty() {
         let lost = lost.into_iter().map(|(t, why)| (t.id.to_string(), why));
         return Err(Refused::NoPlace(lost.collect()));
     }
-    let mut s = Scheme::new(&m);
+    let want = Wanted {
+        fixed: Fixed::of(p).0,
+        grown: grown.clone(),
+    };
     let nodes = Nodes::of(p);
+    let axes = |s: &Seg| {
+        let [a, b] = s.ends().map(|q| nodes.at(q).ok());
+        a.zip(b)
+            .map_or_else(String::new, |(a, b)| p.axes_from(&a, &b))
+    };
+    let mut s = Scheme::new(&m, &want).map_err(|e| Refused::Size(e.named(p, axes)))?;
     let floor_z = m.levels[0].elevation_mm.0;
     let base = floor_z - r.ground_floor.build_up_mm;
     // The loads, the sides of the columns by them, then the columns' own weight.
-    let from = down(&m, &s, norms);
+    let (raft_mm, _) = want.thick(Part::Raft, r.raft.thickness_mm);
+    let from = down(&m, &s, norms, raft_mm);
     let cases = norms.load_cases();
-    let sides: Vec<i64> = s
-        .columns
-        .iter()
-        .map(|c| {
-            let load = from.decks.get(&c.at).copied().unwrap_or_default();
-            side_of(&s, c.at, base, c.top_z, load.design(cases), concrete.rb_mpa)
-        })
-        .collect();
-    for (c, side) in s.columns.iter_mut().zip(sides) {
-        c.side_mm = side;
+    let mut sides: Vec<[i64; 2]> = Vec::new();
+    for c in &s.columns {
+        let load = from.decks.get(&c.at).copied().unwrap_or_default();
+        let rule = side_of(&s, c.at, base, c.top_z, load.design(cases), concrete.rb_mpa);
+        let part = Part::Column(c.at.0, c.at.1);
+        let (own, fixed) = want.sides(part, [rule; 2]);
+        let least = if fixed { r.column.side_min_mm } else { rule };
+        let least = ([least; 2], r.sizes.step_mm);
+        let room = match own == least.0 {
+            true => own,
+            false => column_room(&m, c.at, c.storey, own, least),
+        };
+        if fixed && room != own {
+            let of = want.fixed.get(part).map(|s| s.of.clone());
+            let e = NoRoom::Column {
+                of: of.unwrap_or_default(),
+                at: c.at,
+                sides_mm: own,
+                most_mm: room,
+            };
+            return Err(Refused::Size(e.named(p, axes)));
+        }
+        sides.push(room);
+    }
+    for (c, sides) in s.columns.iter_mut().zip(sides) {
+        c.sides = sides;
     }
     s.columns.sort_by_key(|c| (c.at.1, c.at.0));
     let spans: Vec<(Seg, bool)> = m
@@ -446,7 +537,7 @@ pub fn derive(p: &Project, country: &Country, op: u64) -> Result<(Project, Repor
             (seg, wall)
         })
         .collect();
-    let mut found: Option<(Foundation, Why)> = None;
+    let mut found: Option<(Foundation, Option<Why>)> = None;
     let mut posts: Vec<Post> = Vec::new();
     if !p.geology.boreholes.is_empty() {
         let g = &r.grade_beam;
@@ -455,15 +546,18 @@ pub fn derive(p: &Project, country: &Country, op: u64) -> Result<(Project, Repor
             .iter()
             .map(|(x, _)| {
                 let h = up(x.span() / g.span_share, g.step_mm).max(g.h_min_mm);
-                (*x, g.b_min_mm, h)
+                let part = Part::Grade {
+                    along_x: x.along_x,
+                    pos: x.pos,
+                };
+                let ([b, h], _) = want.sides(part, [g.b_min_mm, h]);
+                (*x, b, h)
             })
             .collect();
         let low = grade(&m, &rough);
         for c in &s.columns {
-            let own = block(
-                i128::from(c.side_mm) * i128::from(c.side_mm),
-                c.top_z - base,
-            );
+            let area = i128::from(c.sides[0]) * i128::from(c.sides[1]);
+            let own = block(area, c.top_z - base);
             let mut on_cap = from.decks.get(&c.at).copied().unwrap_or_default();
             on_cap.add(&own, 1.0);
             let mut on_raft = on_cap;
@@ -471,7 +565,7 @@ pub fn derive(p: &Project, country: &Country, op: u64) -> Result<(Project, Repor
             on_raft.add(&from.raft.get(&c.at).copied().unwrap_or_default(), 1.0);
             posts.push(Post {
                 at: c.at,
-                side_mm: c.side_mm,
+                sides: c.sides,
                 on_cap,
                 on_raft,
             });
@@ -499,8 +593,13 @@ pub fn derive(p: &Project, country: &Country, op: u64) -> Result<(Project, Repor
             catalogue: &country.piles,
             bearing: &Ground { p, norms, ratio },
             wish: p.design_settings.foundation,
+            want: &want,
         };
-        found = Some(match ask.choose() {
+        let chosen = match grown.kind {
+            Some(kind) => ask.of_kind(kind).map(|f| (f, None)),
+            None => ask.choose().map(|(f, why)| (f, Some(why))),
+        };
+        found = Some(match chosen {
             Ok(x) => x,
             Err(NoFoundation::NoCapacity) => return Err(Refused::NoCapacity),
             Err(NoFoundation::TooMany(at)) => {
@@ -518,7 +617,27 @@ pub fn derive(p: &Project, country: &Country, op: u64) -> Result<(Project, Repor
             }
         });
     }
-    write(p, &m, &s, &nodes, country, found.as_ref(), &posts, base, op)
+    let made = Made {
+        s: &s,
+        found: found.as_ref(),
+        posts: &posts,
+        base,
+        concrete: made_of,
+        fixed: &want.fixed,
+    };
+    write(p, &m, &made, &nodes, country, op)
+}
+
+/// What there is to write.
+struct Made<'a> {
+    s: &'a Scheme,
+    /// The foundation and what decided it; nothing of one that stays of the kind it was.
+    found: Option<&'a (Foundation, Option<Why>)>,
+    posts: &'a [Post],
+    base: i64,
+    /// The concrete of the frame, its grade and its class.
+    concrete: (String, String),
+    fixed: &'a Fixed,
 }
 
 /// The outlines of the pieces of a set of cells, their holes filled.
@@ -535,19 +654,70 @@ fn pieces(m: &Map, on: &[bool]) -> Vec<Poly> {
     out
 }
 
+/// Takes away the openings for pipes whose slab or cap the new frame does not have (PR 8.2): they
+/// would point at nothing. The services were designed for the old frame and are stale with it.
+fn drop_openings(q: &mut Project) -> Vec<MopId> {
+    let s = &q.structure;
+    let there = |h: &HostId| match h {
+        HostId::Wall(_) => true,
+        HostId::Slab(id) => s.slabs.iter().any(|x| &x.id == id),
+        HostId::Footing(id) => s.footings.iter().any(|x| &x.id == id),
+    };
+    let all = q.mep.openings.iter();
+    let gone = all.filter(|o| !there(&o.host)).map(|o| o.id.clone());
+    let gone: Vec<MopId> = gone.collect();
+    q.mep.openings.retain(|o| !gone.contains(&o.id));
+    gone
+}
+
+/// The records of the sizes a person has fixed, now that the frame is there: each has the number
+/// its part has in it, and one whose part is gone goes. The concrete has the name it is sold by.
+fn settings(q: &mut Project, made: &Made, report: &mut Report) {
+    let now = parts(q);
+    let mut kept: Vec<FixedSize> = Vec::new();
+    for s in std::mem::take(&mut q.design_settings.sizes) {
+        let word = matches!(SizeOf::parse(&s.of), Some(SizeOf::Word(_)));
+        // Where the part of a number stood before.
+        let was = made.fixed.numbered(&s.of);
+        let here = was.and_then(|part| now.get(&part));
+        let of = match here {
+            _ if word => s.of.clone(),
+            Some(ids) if ids.contains(&s.of) => s.of.clone(),
+            Some(ids) => ids[0].clone(),
+            None => {
+                report.dropped.push(s.of);
+                continue;
+            }
+        };
+        let has = |part: &Part| made.fixed.get(*part).is_some_and(|x| x.of == s.of);
+        let on = now.iter().filter(|(part, _)| has(part));
+        let mut on: Vec<String> = on.flat_map(|(_, ids)| ids).cloned().collect();
+        on.sort_by(|a, b| cmp_ids(a, b));
+        report.fixed.push(FixedOn { of: of.clone(), on });
+        kept.push(FixedSize { of, ..s });
+    }
+    q.design_settings.sizes = kept;
+    if let Some(c) = &mut q.design_settings.concrete {
+        (c.grade, c.class) = made.concrete.clone();
+    }
+}
+
 /// The model with the frame in it.
-#[allow(clippy::too_many_arguments)]
 fn write(
     p: &Project,
     m: &Map,
-    s: &Scheme,
+    made: &Made,
     nodes: &Nodes,
     country: &Country,
-    found: Option<&(Foundation, Why)>,
-    posts: &[Post],
-    base: i64,
     op: u64,
 ) -> Result<(Project, Report), Refused> {
+    let Made {
+        s,
+        found,
+        posts,
+        base,
+        ..
+    } = *made;
     let r = struct_rules();
     let origin = Origin::new(op, "struct.derive");
     let by = || Some(origin.clone());
@@ -573,17 +743,10 @@ fn write(
         ids: &mut ids,
         origin: origin.clone(),
     };
-    let grade_of = |class: &str| {
-        country
-            .concrete
-            .iter()
-            .find(|c| c.class == class)
-            .map_or(class.to_string(), |c| c.grade.clone())
-    };
-    let class = &r.concrete.class;
+    let (grade, class) = &made.concrete;
     let mat = lib.material(
         MaterialKind::Concrete,
-        &grade_of(class),
+        grade,
         class,
         r.concrete.density_kg_m3,
     );
@@ -608,7 +771,7 @@ fn write(
     for c in &s.columns {
         let node = nodes.at(c.at)?;
         let was = keep.take(&name(&node));
-        let section = lib.section(c.side_mm, c.side_mm);
+        let section = lib.section(c.sides[0], c.sides[1]);
         used.0.insert(section.clone());
         let new = Column {
             id: was.map_or_else(|| ColId::new(lib.ids.take("col")), |w| w.id.clone()),
@@ -741,7 +904,8 @@ fn write(
     let mut piles: Vec<Pile> = Vec::new();
     if let Some((f, _)) = found {
         let class = &f.pile.spec.concrete;
-        let grade = f.pile.grade.clone().unwrap_or_else(|| grade_of(class));
+        let own = f.pile.grade.clone();
+        let grade = own.unwrap_or_else(|| grade_of(country, class));
         let pile_mat = lib.material(
             MaterialKind::Concrete,
             &grade,
@@ -901,17 +1065,13 @@ fn write(
     keep_piles.done(&mut report, piles.len());
 
     let hash = |v: Result<sikkatu_model::Sha256Hex, serde_json::Error>| v.expect("plain JSON");
-    let foundation_choice = found.map(|(f, why)| FoundationChoice {
-        kind: f.kind,
-        rule: why.rule(),
-        reason: reason(p, f.kind, why),
-    });
-    q.structure.derived_from = Some(StructDerivedFrom {
-        arch: hash(content_hash(&p.arch)),
-        grid: hash(content_hash(&p.grid)),
-        levels: hash(content_hash(&p.levels)),
-        geology: hash(content_hash(&p.geology)),
-        site: Some(hash(site_loads_hash(p))),
+    let foundation_choice = found.and_then(|(f, why)| match why {
+        Some(why) => Some(FoundationChoice {
+            kind: f.kind,
+            rule: why.rule(),
+            reason: reason(p, f.kind, why),
+        }),
+        None => old.foundation_choice.clone(),
     });
     q.structure.foundation_choice = foundation_choice;
     q.structure.columns = columns;
@@ -919,6 +1079,15 @@ fn write(
     q.structure.slabs = slabs;
     q.structure.footings = footings;
     q.structure.piles = piles;
+    report.openings = drop_openings(&mut q);
+    settings(&mut q, made, &mut report);
+    q.structure.derived_from = Some(StructDerivedFrom {
+        arch: hash(content_hash(&p.arch)),
+        grid: hash(content_hash(&p.grid)),
+        levels: hash(content_hash(&p.levels)),
+        geology: hash(content_hash(&p.geology)),
+        site: Some(hash(site_loads_hash(&q))),
+    });
     // What nothing uses any more goes; what the user or another tool wrote stays.
     q.lib
         .sections

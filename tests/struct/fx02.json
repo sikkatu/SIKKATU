@@ -1,0 +1,138 @@
+{
+  "what": "What a person gives back the program chooses as before: the frame is the one there was, to the byte.",
+  "cases": [
+    {
+      "house": "house-a",
+      "steps": [
+        {
+          "op": "struct.derive",
+          "args": {}
+        },
+        {
+          "keep": true
+        },
+        {
+          "op": "design.set",
+          "args": {
+            "sizes": [
+              {
+                "of": "slabs",
+                "thickness_mm": 150
+              },
+              {
+                "of": "col-3",
+                "b_mm": 300,
+                "h_mm": 400
+              },
+              {
+                "of": "bem-1",
+                "b_mm": 200,
+                "h_mm": 400
+              }
+            ],
+            "concrete": "B35",
+            "quote": "as the owner of the house has said"
+          }
+        },
+        {
+          "op": "struct.derive",
+          "args": {}
+        },
+        {
+          "differs": true
+        },
+        {
+          "op": "design.set",
+          "args": {
+            "release": [
+              "slabs",
+              "col-3",
+              "bem-1",
+              "concrete"
+            ],
+            "quote": "as the owner of the house has said"
+          },
+          "answer": {
+            "released": [
+              "slabs",
+              "col-3",
+              "bem-1",
+              "concrete"
+            ]
+          }
+        },
+        {
+          "op": "struct.derive",
+          "args": {}
+        },
+        {
+          "same": true
+        }
+      ],
+      "local": true
+    },
+    {
+      "house": "house-b",
+      "steps": [
+        {
+          "op": "struct.derive",
+          "args": {}
+        },
+        {
+          "keep": true
+        },
+        {
+          "op": "design.set",
+          "args": {
+            "sizes": [
+              {
+                "of": "col-3",
+                "b_mm": 300,
+                "h_mm": 350
+              },
+              {
+                "of": "bem-1",
+                "b_mm": 200,
+                "h_mm": 400
+              }
+            ],
+            "concrete": "B30",
+            "quote": "as the owner of the house has said"
+          }
+        },
+        {
+          "op": "struct.derive",
+          "args": {}
+        },
+        {
+          "differs": true
+        },
+        {
+          "op": "design.set",
+          "args": {
+            "release": [
+              "col-3",
+              "bem-1",
+              "concrete"
+            ],
+            "quote": "as the owner of the house has said"
+          },
+          "answer": {
+            "released": [
+              "col-3",
+              "bem-1",
+              "concrete"
+            ]
+          }
+        },
+        {
+          "op": "struct.derive",
+          "args": {}
+        },
+        {
+          "same": true
+        }
+      ]
+    }
+  ]
+}

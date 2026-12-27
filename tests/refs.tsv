@@ -91,6 +91,8 @@ rebar-samples	tests/design/house-{a,b}.rebar.json	golden	PR	5.3
 member-dc-slabs	tests/member/dc05.json tests/member/dc09.json tests/member/dc10.json	ref	PR	5.1
 member-dc-caps	tests/member/dc06.json tests/member/dc07.json	ref	PR	5.2
 detailing-dt	tests/detailing/dt{01..08}.json	ref	PR	5.3
+fixed-fx	tests/struct/fx{01..08}.json	ref	PR	5.3
+fixed-sizes	tests/solve/sizes.tsv	ref	PR	5.3
 house-a-quantities	tests/fixtures/house-a/expected/quantities.md	ref	partner	5.5
 roof-rf	tests/roof/rf{01..06}.json	ref	PR	5.7
 brief-b08-sketch	tests/briefs/b08.dxf	ref	PR	5.7

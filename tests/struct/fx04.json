@@ -1,0 +1,191 @@
+{
+  "what": "Beams there is no room for. A window up to 2600 mm under a floor at 3100 mm leaves 500 mm for the beam over it. A beam lies on another one that has to be as deep: that grows by itself, and where a person has fixed it as well both are named.",
+  "cases": [
+    {
+      "house": "house-b",
+      "change": [
+        {
+          "id": "opn-8",
+          "field": "head_mm",
+          "value": 2600
+        }
+      ],
+      "steps": [
+        {
+          "op": "design.set",
+          "args": {
+            "sizes": [
+              {
+                "of": "bem-1",
+                "b_mm": 200,
+                "h_mm": 600
+              }
+            ],
+            "quote": "as the owner of the house has said"
+          },
+          "refused": {
+            "code": "op-failed",
+            "reason": "size-over-opening",
+            "data": {
+              "size": {
+                "at": "bem-1",
+                "h_mm": 600,
+                "most_mm": 500
+              }
+            },
+            "says": [
+              "bem-1",
+              "600",
+              "500"
+            ]
+          }
+        },
+        {
+          "op": "design.set",
+          "args": {
+            "sizes": [
+              {
+                "of": "bem-1",
+                "b_mm": 200,
+                "h_mm": 500
+              }
+            ],
+            "quote": "as the owner of the house has said"
+          },
+          "answer": {
+            "fixed": [
+              {
+                "of": "bem-1",
+                "size": {
+                  "b_mm": 200,
+                  "h_mm": 500
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "house": "house-b",
+      "steps": [
+        {
+          "op": "design.set",
+          "args": {
+            "sizes": [
+              {
+                "of": "bem-7",
+                "b_mm": 200,
+                "h_mm": 600
+              },
+              {
+                "of": "bem-14",
+                "b_mm": 200,
+                "h_mm": 500
+              }
+            ],
+            "quote": "as the owner of the house has said"
+          },
+          "refused": {
+            "code": "op-failed",
+            "reason": "size-on-lower",
+            "data": {
+              "size": {
+                "at": "bem-7",
+                "h_mm": 600,
+                "on": "bem-14",
+                "on_mm": 500
+              }
+            },
+            "says": [
+              "bem-7",
+              "600",
+              "bem-14",
+              "500"
+            ]
+          }
+        },
+        {
+          "op": "design.set",
+          "args": {
+            "sizes": [
+              {
+                "of": "bem-7",
+                "b_mm": 200,
+                "h_mm": 600
+              }
+            ],
+            "quote": "as the owner of the house has said"
+          }
+        },
+        {
+          "op": "struct.derive",
+          "args": {},
+          "answer": {
+            "fixed": [
+              {
+                "of": "bem-7",
+                "size": {
+                  "b_mm": 200,
+                  "h_mm": 600
+                },
+                "on": [
+                  {
+                    "ids": [
+                      "bem-7",
+                      "bem-8"
+                    ],
+                    "usual": {
+                      "b_mm": 200,
+                      "h_mm": 300
+                    }
+                  }
+                ]
+              }
+            ],
+            "follows": {
+              "sizes": [
+                {
+                  "ids": [
+                    "bem-13",
+                    "bem-14"
+                  ],
+                  "usual": {
+                    "b_mm": 200,
+                    "h_mm": 500
+                  },
+                  "size": {
+                    "b_mm": 200,
+                    "h_mm": 600
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "sizes": {
+        "bem-7": {
+          "b_mm": 200,
+          "h_mm": 600
+        },
+        "bem-8": {
+          "b_mm": 200,
+          "h_mm": 600
+        },
+        "bem-13": {
+          "b_mm": 200,
+          "h_mm": 600
+        },
+        "bem-14": {
+          "b_mm": 200,
+          "h_mm": 600
+        },
+        "bem-11": {
+          "b_mm": 200,
+          "h_mm": 500
+        }
+      }
+    }
+  ]
+}

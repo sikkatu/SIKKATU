@@ -1,10 +1,10 @@
 {
   "format": "sikkatu-design",
   "version": 1,
-  "chooser": 4,
+  "chooser": 5,
   "analysis": "solve-1511994e5b07",
   "scheme_hash": "0d322862465eddeffa08ada8fb3d551b9c76371487580511fa2a6448bf7c0d51",
-  "rules_hash": "81fe5a48bf870462eca4080e9b1ea199dc7b3c3602937575feb525d502687286",
+  "rules_hash": "437eb47889013992bdac9574689754332368cdcf96e83a7e39128d1081235579",
   "steel": {
     "grade": "SD40",
     "class": "A400",
@@ -20,10 +20,10 @@
     }
   },
   "summary": {
-    "kg": 3168,
-    "columns_kg": 671,
+    "kg": 3172,
+    "columns_kg": 676,
     "beams_kg": 1152,
-    "slabs_kg": 1122,
+    "slabs_kg": 1121,
     "caps_kg": 224,
     "hours": 83,
     "by_diameter": [
@@ -36,8 +36,8 @@
       {
         "d_mm": 12,
         "ties": false,
-        "m": 1067,
-        "kg": 947
+        "m": 1071,
+        "kg": 951
       },
       {
         "d_mm": 9,
@@ -164,7 +164,7 @@
       "grown": 1.04,
       "slender": 48,
       "pct": 0.5,
-      "kg": 55.9,
+      "kg": 56.3,
       "left": {
         "bar": 2.86,
         "concrete": 4.44
@@ -192,7 +192,7 @@
       "grown": 1.05,
       "slender": 48,
       "pct": 0.5,
-      "kg": 55.9,
+      "kg": 56.3,
       "left": {
         "bar": 1.93,
         "concrete": 3.35
@@ -220,7 +220,7 @@
       "grown": 1.05,
       "slender": 48,
       "pct": 0.5,
-      "kg": 55.9,
+      "kg": 56.3,
       "left": {
         "bar": 1.99,
         "concrete": 3.44
@@ -248,7 +248,7 @@
       "grown": 1.04,
       "slender": 48,
       "pct": 0.5,
-      "kg": 55.9,
+      "kg": 56.3,
       "left": {
         "bar": 3.17,
         "concrete": 4.8
@@ -276,7 +276,7 @@
       "grown": 1.04,
       "slender": 48,
       "pct": 0.5,
-      "kg": 55.9,
+      "kg": 56.3,
       "left": {
         "bar": 2.44,
         "concrete": 4.21
@@ -304,7 +304,7 @@
       "grown": 1.06,
       "slender": 48,
       "pct": 0.5,
-      "kg": 55.9,
+      "kg": 56.3,
       "left": {
         "bar": 8.56,
         "concrete": 7.61
@@ -332,7 +332,7 @@
       "grown": 1.06,
       "slender": 48,
       "pct": 0.5,
-      "kg": 55.9,
+      "kg": 56.3,
       "left": {
         "bar": 9,
         "concrete": 7.64
@@ -360,7 +360,7 @@
       "grown": 1.05,
       "slender": 48,
       "pct": 0.5,
-      "kg": 55.9,
+      "kg": 56.3,
       "left": {
         "bar": 2.38,
         "concrete": 4.11
@@ -388,7 +388,7 @@
       "grown": 1.04,
       "slender": 48,
       "pct": 0.5,
-      "kg": 55.9,
+      "kg": 56.3,
       "left": {
         "bar": 2.58,
         "concrete": 4.03
@@ -416,7 +416,7 @@
       "grown": 1.05,
       "slender": 48,
       "pct": 0.5,
-      "kg": 55.9,
+      "kg": 56.3,
       "left": {
         "bar": 2.71,
         "concrete": 4.64
@@ -444,7 +444,7 @@
       "grown": 1.05,
       "slender": 48,
       "pct": 0.5,
-      "kg": 55.9,
+      "kg": 56.3,
       "left": {
         "bar": 2.71,
         "concrete": 4.64
@@ -472,7 +472,7 @@
       "grown": 1.04,
       "slender": 48,
       "pct": 0.5,
-      "kg": 55.9,
+      "kg": 56.3,
       "left": {
         "bar": 2.63,
         "concrete": 4.17
@@ -3356,7 +3356,7 @@
           "id": "slb-1",
           "bottom": [
             {
-              "used": 0.252,
+              "used": 0.251,
               "crack": 0,
               "knm_m": 2.9,
               "at": [
@@ -3366,7 +3366,7 @@
               "combination": "cmb-8"
             },
             {
-              "used": 0.316,
+              "used": 0.315,
               "crack": 0,
               "knm_m": 3.1,
               "at": [
@@ -3378,9 +3378,9 @@
           ],
           "top": [
             {
-              "used": 0.476,
+              "used": 0.482,
               "crack": 0,
-              "knm_m": 4.8,
+              "knm_m": 4.9,
               "at": [
                 5900,
                 7450
@@ -3388,9 +3388,9 @@
               "combination": "cmb-8"
             },
             {
-              "used": 0.464,
+              "used": 0.473,
               "crack": 0,
-              "knm_m": 5.4,
+              "knm_m": 5.5,
               "at": [
                 5850,
                 7500
@@ -3400,9 +3400,9 @@
           ],
           "shear": 0.286,
           "left": {
-            "bottom": 3.03,
-            "top": 3.61,
-            "trodden": 3.86,
+            "bottom": 3.02,
+            "top": 3.6,
+            "trodden": 3.85,
             "concrete": 4.33
           }
         },
@@ -3410,7 +3410,7 @@
           "id": "slb-2",
           "bottom": [
             {
-              "used": 0.271,
+              "used": 0.27,
               "crack": 0,
               "knm_m": 3.1,
               "at": [
@@ -3424,7 +3424,7 @@
               "crack": 0,
               "knm_m": 3.3,
               "at": [
-                8071,
+                7800,
                 5650
               ],
               "combination": "cmb-6"
@@ -3432,9 +3432,9 @@
           ],
           "top": [
             {
-              "used": 0.5,
+              "used": 0.512,
               "crack": 0,
-              "knm_m": 5.1,
+              "knm_m": 5.2,
               "at": [
                 6100,
                 7450
@@ -3442,11 +3442,11 @@
               "combination": "cmb-8"
             },
             {
-              "used": 0.452,
+              "used": 0.46,
               "crack": 0,
               "knm_m": 5.3,
               "at": [
-                6142,
+                9458,
                 7450
               ],
               "combination": "cmb-8"
@@ -3455,16 +3455,16 @@
           "shear": 0.343,
           "left": {
             "bottom": 2.16,
-            "top": 1.97,
-            "trodden": 2.54,
-            "concrete": 3.79
+            "top": 1.99,
+            "trodden": 2.57,
+            "concrete": 3.83
           }
         },
         {
           "id": "slb-3",
           "bottom": [
             {
-              "used": 0.239,
+              "used": 0.238,
               "crack": 0,
               "knm_m": 2.7,
               "at": [
@@ -3474,7 +3474,7 @@
               "combination": "cmb-6"
             },
             {
-              "used": 0.304,
+              "used": 0.303,
               "crack": 0,
               "knm_m": 3,
               "at": [
@@ -3486,7 +3486,7 @@
           ],
           "top": [
             {
-              "used": 0.468,
+              "used": 0.474,
               "crack": 0,
               "knm_m": 4.8,
               "at": [
@@ -3496,9 +3496,9 @@
               "combination": "cmb-8"
             },
             {
-              "used": 0.468,
+              "used": 0.477,
               "crack": 0,
-              "knm_m": 5.4,
+              "knm_m": 5.5,
               "at": [
                 9750,
                 7500
@@ -3509,16 +3509,16 @@
           "shear": 0.286,
           "left": {
             "bottom": 3.02,
-            "top": 3.63,
+            "top": 3.62,
             "trodden": 3.88,
-            "concrete": 4.33
+            "concrete": 4.32
           }
         },
         {
           "id": "slb-4",
           "bottom": [
             {
-              "used": 0.276,
+              "used": 0.275,
               "crack": 0,
               "knm_m": 3.1,
               "at": [
@@ -3528,7 +3528,7 @@
               "combination": "cmb-8"
             },
             {
-              "used": 0.33,
+              "used": 0.329,
               "crack": 0,
               "knm_m": 3.3,
               "at": [
@@ -3540,7 +3540,7 @@
           ],
           "top": [
             {
-              "used": 0.429,
+              "used": 0.437,
               "crack": 0,
               "knm_m": 4.4,
               "at": [
@@ -3550,9 +3550,9 @@
               "combination": "cmb-6"
             },
             {
-              "used": 0.437,
+              "used": 0.444,
               "crack": 0,
-              "knm_m": 5.1,
+              "knm_m": 5.2,
               "at": [
                 5850,
                 7700
@@ -3563,8 +3563,8 @@
           "shear": 0.286,
           "left": {
             "bottom": 2.74,
-            "top": 2.54,
-            "trodden": 3.02,
+            "top": 2.51,
+            "trodden": 2.98,
             "concrete": 4.37
           }
         },
@@ -3572,31 +3572,31 @@
           "id": "slb-5",
           "bottom": [
             {
-              "used": 0.277,
+              "used": 0.287,
               "crack": 0,
-              "knm_m": 3.1,
+              "knm_m": 3.3,
               "at": [
                 7529,
-                7750
+                8050
               ],
               "combination": "cmb-6"
             },
             {
-              "used": 0.223,
+              "used": 0.222,
               "crack": 0,
               "knm_m": 2.2,
               "at": [
-                6425,
+                6708,
                 9505
               ],
-              "combination": "cmb-6"
+              "combination": "cmb-8"
             }
           ],
           "top": [
             {
-              "used": 0.491,
+              "used": 0.503,
               "crack": 0,
-              "knm_m": 5,
+              "knm_m": 5.1,
               "at": [
                 6100,
                 7750
@@ -3604,29 +3604,29 @@
               "combination": "cmb-6"
             },
             {
-              "used": 0.464,
+              "used": 0.457,
               "crack": 0,
-              "knm_m": 5.4,
+              "knm_m": 5.3,
               "at": [
-                9175,
-                7700
+                9458,
+                7750
               ],
-              "combination": "cmb-8"
+              "combination": "cmb-6"
             }
           ],
           "shear": 0.581,
           "left": {
-            "bottom": 3.56,
-            "top": 1.98,
-            "trodden": 2.55,
-            "concrete": 3.81
+            "bottom": 3.57,
+            "top": 2.01,
+            "trodden": 2.58,
+            "concrete": 3.85
           }
         },
         {
           "id": "slb-6",
           "bottom": [
             {
-              "used": 0.273,
+              "used": 0.272,
               "crack": 0,
               "knm_m": 3.1,
               "at": [
@@ -3636,7 +3636,7 @@
               "combination": "cmb-6"
             },
             {
-              "used": 0.327,
+              "used": 0.325,
               "crack": 0,
               "knm_m": 3.2,
               "at": [
@@ -3648,9 +3648,9 @@
           ],
           "top": [
             {
-              "used": 0.405,
+              "used": 0.414,
               "crack": 0,
-              "knm_m": 4.1,
+              "knm_m": 4.2,
               "at": [
                 9700,
                 7750
@@ -3658,7 +3658,7 @@
               "combination": "cmb-6"
             },
             {
-              "used": 0.437,
+              "used": 0.443,
               "crack": 0,
               "knm_m": 5.1,
               "at": [
@@ -3670,9 +3670,9 @@
           ],
           "shear": 0.298,
           "left": {
-            "bottom": 2.79,
-            "top": 2.73,
-            "trodden": 3.24,
+            "bottom": 2.78,
+            "top": 2.7,
+            "trodden": 3.21,
             "concrete": 4.27
           }
         }
@@ -3710,7 +3710,7 @@
     },
     "over_mm": 40,
     "area_m2": 69.1,
-    "kg": 225
+    "kg": 224
   },
   "caps": [
     {
@@ -3778,14 +3778,14 @@
       "up_mm": 510,
       "rings": 3,
       "cover_mm": 40,
-      "used": 0.258,
+      "used": 0.297,
       "crack": 0,
       "shear": 0.037,
       "punch": 0.104,
       "foot": 0.379,
       "off_mm": 75,
       "left": {
-        "bottom": 3.95,
+        "bottom": 3.44,
         "concrete": 10,
         "pile": 1.93
       },
@@ -3856,14 +3856,14 @@
       "up_mm": 510,
       "rings": 3,
       "cover_mm": 40,
-      "used": 0.357,
+      "used": 0.409,
       "crack": 0,
       "shear": 0.051,
       "punch": 0.144,
       "foot": 0.379,
       "off_mm": 75,
       "left": {
-        "bottom": 2.86,
+        "bottom": 2.5,
         "concrete": 9.49,
         "pile": 2
       },
@@ -3908,14 +3908,14 @@
       "up_mm": 510,
       "rings": 3,
       "cover_mm": 40,
-      "used": 0.266,
+      "used": 0.303,
       "crack": 0,
       "shear": 0.038,
       "punch": 0.107,
       "foot": 0.379,
       "off_mm": 75,
       "left": {
-        "bottom": 3.84,
+        "bottom": 3.37,
         "concrete": 10,
         "pile": 1.88
       },

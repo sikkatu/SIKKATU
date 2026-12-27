@@ -1,0 +1,156 @@
+{
+  "what": "A floor 140 mm thick, named by one of its slabs: a floor has one thickness, so every slab of it gets the size and the ceiling under it comes 20 mm lower. The numbers of the parts stay. Until the frame is made anew it is stale, and no loads are built on it.",
+  "cases": [
+    {
+      "house": "house-a",
+      "steps": [
+        {
+          "op": "struct.derive",
+          "args": {}
+        },
+        {
+          "op": "design.set",
+          "args": {
+            "sizes": [
+              {
+                "of": "slb-1",
+                "thickness_mm": 140
+              }
+            ],
+            "quote": "as the owner of the house has said"
+          },
+          "answer": {
+            "fixed": [
+              {
+                "of": "slb-1",
+                "size": {
+                  "thickness_mm": 140
+                },
+                "on": [
+                  {
+                    "ids": [
+                      "slb-1",
+                      "slb-2",
+                      "slb-3",
+                      "slb-4",
+                      "slb-5",
+                      "slb-6"
+                    ],
+                    "was": {
+                      "thickness_mm": 120
+                    },
+                    "ceiling_lower_mm": 20
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "op": "verify.all",
+          "args": {
+            "scope": "struct"
+          },
+          "answer": {
+            "issues": [
+              {
+                "code": "stale-plan",
+                "data": {
+                  "block": "struct",
+                  "changed": [
+                    "site"
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "op": "loads.build",
+          "args": {},
+          "refused": {
+            "code": "checks-blocked",
+            "issues": [
+              "stale-plan"
+            ]
+          }
+        },
+        {
+          "op": "struct.derive",
+          "args": {},
+          "answer": {
+            "fixed": [
+              {
+                "of": "slb-1",
+                "size": {
+                  "thickness_mm": 140
+                },
+                "on": [
+                  {
+                    "ids": [
+                      "slb-1",
+                      "slb-2",
+                      "slb-3",
+                      "slb-4",
+                      "slb-5",
+                      "slb-6"
+                    ],
+                    "usual": {
+                      "thickness_mm": 120
+                    },
+                    "ceiling_lower_mm": 20
+                  }
+                ]
+              }
+            ],
+            "gone": 0,
+            "made": 0
+          }
+        },
+        {
+          "op": "verify.all",
+          "args": {
+            "scope": "struct"
+          },
+          "answer": {
+            "issues": []
+          }
+        }
+      ],
+      "sizes": {
+        "slb-1": {
+          "thickness_mm": 140
+        },
+        "slb-2": {
+          "thickness_mm": 140
+        },
+        "slb-3": {
+          "thickness_mm": 140
+        },
+        "slb-4": {
+          "thickness_mm": 140
+        },
+        "slb-5": {
+          "thickness_mm": 140
+        },
+        "slb-6": {
+          "thickness_mm": 140
+        },
+        "col-1": {
+          "b_mm": 300,
+          "h_mm": 300
+        },
+        "bem-1": {
+          "b_mm": 200,
+          "h_mm": 300
+        },
+        "bem-18": {
+          "b_mm": 200,
+          "h_mm": 300
+        }
+      },
+      "same_ids": true,
+      "local": true
+    }
+  ]
+}

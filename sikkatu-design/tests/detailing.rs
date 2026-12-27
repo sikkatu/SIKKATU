@@ -10,7 +10,6 @@ use sikkatu_design::bars::listed;
 use sikkatu_design::beam::{Asked, Face, Judge, Line, Row, Span, Support, Ties};
 use sikkatu_design::practice::{Shop, TieBar};
 use sikkatu_design::rod::{radius, P3};
-use sikkatu_design::space::Space;
 use sikkatu_design::yard::{Lay, Yard};
 use sikkatu_model::rebar::{BarShape, Position, Role};
 use sikkatu_norms::{package, NormPackage};
@@ -114,6 +113,7 @@ impl Beam {
         };
         let support = Support {
             crossed: None,
+            busy: false,
             width: Beam::WIDTH,
             posts: None,
         };
@@ -264,13 +264,7 @@ fn detailing_hand_cases() {
 
     // Lengths along the middle of a bar with its corners round, and the sides of the list of
     // bent bars: between the bars of a stirrup, over the faces of the others.
-    let mut yard = Yard {
-        tie: &tie,
-        rules: r,
-        space: Space::default(),
-        lays: Vec::new(),
-        laps: 0,
-    };
+    let mut yard = Yard::new(&tie, r, 0);
     let set = read("dt07");
     let of = |k: &str| number(&set, k);
     let inside = [of("/inside_mm/0"), of("/inside_mm/1")];

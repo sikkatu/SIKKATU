@@ -11,7 +11,7 @@ use sikkatu_model::design::Design;
 use sikkatu_model::rebar::{BarSet, Position, Rebar, Role};
 use sikkatu_model::{to_canonical, Code, Project, Real};
 use sikkatu_verify::{verify_in, Beside, Scope};
-use xtask::design::{designed, differing, run, SAMPLES};
+use xtask::design::{designed, designed_of, differing, run, SAMPLES};
 
 #[test]
 fn the_bars_of_the_samples_match() {
@@ -299,6 +299,35 @@ fn every_bar_of_the_samples_is_right() {
             parted.sets[j].at_mm[k].0 += 200.0;
             has(&parted, "lap", "parted");
         }
+    }
+}
+
+/// A stair that stands nearer to a beam beside it than bars have room for: the strip of the floor
+/// between that beam and the opening is 50 to 250 mm wide. The bars round the edge of the opening
+/// end in the beam and not behind it, and along the edge lie as many as have a place.
+#[test]
+fn a_narrow_strip_beside_a_stair_has_its_bars() {
+    let root = xtask::workspace_root();
+    // The opening begins 750 mm from the face of the beam on its left.
+    for strip in [50, 100, 150, 200, 250] {
+        let nearer = |p: &mut Project| {
+            let r = &mut p.arch.stairs[0].rect;
+            for q in [&mut r.min, &mut r.max] {
+                q.0 .0 -= 750 - strip;
+            }
+        };
+        let p = xtask::solve::loaded_as(&root, "house-a", nearer).unwrap();
+        let all = designed_of(p, "house-a").unwrap();
+        let beside = Beside {
+            design: Some(&all.design),
+            rebar: Some(&all.rebar),
+            forces: Some(&all.forces),
+            ..Beside::default()
+        };
+        let found = verify_in(&all.p, Some(Scope::Design), beside)
+            .unwrap()
+            .issues;
+        assert!(found.is_empty(), "{strip}: {found:?}");
     }
 }
 

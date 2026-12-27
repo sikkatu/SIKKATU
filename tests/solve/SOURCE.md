@@ -31,6 +31,12 @@ Source: the houses `tests/fixtures/house-a` and `tests/fixtures/house-b` with th
   member or the joint most used needs, how many sheets show it and the first of the SHA-256 of
   them all, dated one and the same day; a dash under a flat roof. The same on every machine;
   `--update` writes it.
+- `sizes.tsv`: sizes and concrete that `design.set` fixes in some of these houses (PR 5.3), written
+  by hand: with most of them a check once found two bars that met or a bar the concrete did not
+  hold where it is needed. After the way of a house `chain` takes it with each row from its frame
+  to its bars once more, and nothing may be found. `land` is another country than the one of the
+  chain, what the walls are of there and the snow region: `ru hollow_block 8`. A row whose part
+  the house has no longer, for its plan has changed, is left out and named.
 - `house-a.suanpan.txt`: what suanPan answers about `house-a` (PR 4.5), the name of each of its
   files and its row; the tests read it where suanPan is not at hand
   (`tests/stub/suanpan-answers`). It is from the build of `third_party/suanpan.rev` on x86_64 in

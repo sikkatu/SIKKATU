@@ -42,7 +42,12 @@ the bars sold in Thailand (`data/countries/th.json`)
   houses with steel A500 in bars of 11.7 m and in forty-four harder ones: the same plans with walls
   of brick and of blocks and with 2 to 4 kPa of snow. The check `bars` finds nothing in any of the
   eighty. In two more the columns 300 mm wide have no room for the bars they need: the bars are
-  refused with the numbers of these columns.
+  refused with the numbers of these columns, and `design.iterate` finds sizes with which nothing is
+  found in them either.
+- The same houses were tried with sizes a person might fix, the same for all the parts of a kind and
+  at random for one to three parts, with both steels, more than two thousand times: the check found
+  nothing where the bars had room. Thirty-four of the sizes that were the hardest on the way are in
+  `tests/solve/sizes.tsv`.
 - The strength of sections is held against another program and a published manual
   (`tests/section`), the steel of single members against a separate calculation (`tests/member`).
 - What a floor carries after a mistake was held, in seven houses, against a separate program in

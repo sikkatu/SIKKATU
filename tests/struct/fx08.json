@@ -1,0 +1,235 @@
+{
+  "what": "A number goes before a word, and a word holds for the columns of the next plan as well. Of a plan without a frame a word may be fixed, a number may not; in house-b an outside wall goes 200 mm aside and brings two new columns.",
+  "cases": [
+    {
+      "brief": "b03",
+      "variant": "c2",
+      "steps": [
+        {
+          "op": "design.set",
+          "args": {
+            "sizes": [
+              {
+                "of": "columns",
+                "b_mm": 300,
+                "h_mm": 350
+              },
+              {
+                "of": "col-7",
+                "b_mm": 350,
+                "h_mm": 400
+              }
+            ],
+            "quote": "as the owner of the house has said"
+          },
+          "refused": {
+            "code": "bad-args",
+            "reason": "size-no-part"
+          }
+        },
+        {
+          "op": "design.set",
+          "args": {
+            "sizes": [
+              {
+                "of": "columns",
+                "b_mm": 300,
+                "h_mm": 350
+              }
+            ],
+            "quote": "as the owner of the house has said"
+          }
+        },
+        {
+          "op": "struct.derive",
+          "args": {}
+        }
+      ],
+      "sizes": {
+        "col-1": {
+          "b_mm": 300,
+          "h_mm": 350
+        },
+        "col-7": {
+          "b_mm": 300,
+          "h_mm": 350
+        }
+      },
+      "records": [
+        "columns"
+      ]
+    },
+    {
+      "house": "house-b",
+      "steps": [
+        {
+          "op": "design.set",
+          "args": {
+            "sizes": [
+              {
+                "of": "columns",
+                "b_mm": 300,
+                "h_mm": 350
+              }
+            ],
+            "quote": "as the owner of the house has said"
+          }
+        },
+        {
+          "op": "design.set",
+          "args": {
+            "sizes": [
+              {
+                "of": "col-7",
+                "b_mm": 350,
+                "h_mm": 400
+              }
+            ],
+            "quote": "as the owner of the house has said"
+          }
+        },
+        {
+          "op": "struct.derive",
+          "args": {},
+          "answer": {
+            "columns": 13,
+            "fixed": [
+              {
+                "of": "columns",
+                "on": [
+                  {
+                    "ids": [
+                      "col-1",
+                      "col-2",
+                      "col-3",
+                      "col-4",
+                      "col-5",
+                      "col-6",
+                      "col-8",
+                      "col-9",
+                      "col-10",
+                      "col-11",
+                      "col-12",
+                      "col-13"
+                    ]
+                  }
+                ]
+              },
+              {
+                "of": "col-7",
+                "on": [
+                  {
+                    "ids": [
+                      "col-7"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "op": "arch.move_wall",
+          "args": {
+            "id": "wal-7",
+            "offset_mm": -200
+          }
+        },
+        {
+          "op": "struct.derive",
+          "args": {},
+          "answer": {
+            "columns": 13,
+            "fixed": [
+              {
+                "of": "columns",
+                "on": [
+                  {
+                    "ids": [
+                      "col-1",
+                      "col-2",
+                      "col-3",
+                      "col-4",
+                      "col-5",
+                      "col-6",
+                      "col-8",
+                      "col-11",
+                      "col-12",
+                      "col-13",
+                      "col-14",
+                      "col-15"
+                    ]
+                  }
+                ]
+              },
+              {
+                "of": "col-7",
+                "on": [
+                  {
+                    "ids": [
+                      "col-7"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "op": "design.set",
+          "args": {
+            "sizes": [
+              {
+                "of": "columns",
+                "b_mm": 300,
+                "h_mm": 360
+              }
+            ],
+            "quote": "as the owner of the house has said"
+          },
+          "answer": {
+            "keep_their_own": [
+              {
+                "of": "col-7",
+                "size": {
+                  "b_mm": 350,
+                  "h_mm": 400
+                }
+              }
+            ]
+          }
+        },
+        {
+          "op": "struct.derive",
+          "args": {}
+        }
+      ],
+      "sizes": {
+        "col-1": {
+          "b_mm": 300,
+          "h_mm": 360
+        },
+        "col-7": {
+          "b_mm": 350,
+          "h_mm": 400
+        },
+        "col-14": {
+          "b_mm": 300,
+          "h_mm": 360
+        },
+        "col-15": {
+          "b_mm": 300,
+          "h_mm": 360
+        }
+      },
+      "records": [
+        "columns",
+        "col-7"
+      ],
+      "without": [
+        "col-9",
+        "col-10"
+      ]
+    }
+  ]
+}

@@ -27,10 +27,20 @@ pub const DRAWN: &str = "house-a";
 
 /// `tests/fixtures/<name>/project.json` with its loads.
 pub fn loaded(root: &Path, name: &str) -> Result<Project, String> {
+    loaded_as(root, name, |_| ())
+}
+
+/// The same house changed before it is loaded.
+pub fn loaded_as(
+    root: &Path,
+    name: &str,
+    change: impl FnOnce(&mut Project),
+) -> Result<Project, String> {
     let path = root.join(format!("tests/fixtures/{name}/project.json"));
     let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
     let mut p =
         sikkatu_model::from_json_str(&text).map_err(|i| format!("{name}: {}", i.message))?;
+    change(&mut p);
     p.loads = sikkatu_struct::build_loads(&p, 1)
         .map_err(|e| format!("{name}: {e:?}"))?
         .0;

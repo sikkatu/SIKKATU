@@ -70,8 +70,8 @@ impl Run {
         Some((mix(&a.m, &b.m), mix(&a.t, &b.t)))
     }
 
-    fn wide(&self) -> f64 {
-        self.across[1] - self.across[0]
+    fn middle(&self) -> f64 {
+        (self.across[0] + self.across[1]) / 2.0
     }
 }
 
@@ -131,30 +131,41 @@ fn runs(s: &SlabForces, way: usize) -> Vec<Run> {
     out
 }
 
-/// The runs beside the run `i` that go on at `at` with it, until all together are `wide`: now one
-/// from one side, now one from the other.
-fn beside(all: &[Run], i: usize, at: f64, wide: f64) -> Vec<usize> {
+/// Runs with the parts of them that go on beside each other, and the edges they come to.
+type Beside = (Vec<(usize, [f64; 2])>, [Option<f64>; 2]);
+
+/// The parts of the run `i` and of those beside it that go on at `at` with it: as far to one side
+/// of its middle as to the other and `wide` together, or up to an edge and farther to the other
+/// side; and the edges it comes to.
+fn beside(all: &[Run], i: usize, at: f64, wide: f64) -> Beside {
     let touches = |a: f64, side: usize| {
-        let of = all.iter().position(|r| {
+        all.iter().position(|r| {
             let there = r.along[0] - 1.0 <= at && at <= r.along[1] + 1.0;
             there && !r.spots.is_empty() && (r.across[1 - side] - a).abs() < 1.0
-        });
-        of
+        })
     };
-    let mut out = vec![i];
-    let mut ends = [Some(i), Some(i)];
-    let mut whole = all[i].wide();
-    while whole < wide - 1.0 && ends.iter().any(Option::is_some) {
-        for (side, end) in ends.iter_mut().enumerate() {
-            let next = end.and_then(|e| touches(all[e].across[side], side));
-            if let Some(n) = next.filter(|_| whole < wide - 1.0) {
-                out.push(n);
-                whole += all[n].wide();
-            }
-            *end = next;
+    let mut near = vec![i];
+    let (mut ends, mut edges) = (all[i].across, [None; 2]);
+    for side in [0, 1] {
+        // As far as the part may come when it is moved away from an edge.
+        while (ends[side] - all[i].middle()).abs() < wide {
+            let Some(n) = touches(ends[side], side) else {
+                edges[side] = Some(ends[side]);
+                break;
+            };
+            near.push(n);
+            ends[side] = all[n].across[side];
         }
     }
-    out
+    let half = wide.min(ends[1] - ends[0]) / 2.0;
+    let middle = all[i].middle().clamp(ends[0] + half, ends[1] - half);
+    let part = |n: usize| {
+        let [a, b] = all[n].across;
+        (n, [a.max(middle - half), b.min(middle + half)])
+    };
+    let parts = near.into_iter().map(part);
+    let parts = parts.filter(|(_, [a, b])| b - a > 1.0);
+    (parts.collect(), edges)
 }
 
 /// The nets of a plate as they lie in one of its slabs: as the design says, or as they are laid.
@@ -182,10 +193,18 @@ impl Nets<'_, '_> {
         edge + if outer { d / 2.0 } else { d * (0.5 + RIBS) }
     }
 
-    /// The steel of a face by the metre where the bars lie across `at` and `runs`.
-    fn steel(&self, top: bool, way: usize, at: f64, across: &[[f64; 2]]) -> f64 {
+    /// The steel of a face by the metre where the bars lie across `at` and `across`, up to the
+    /// openings that begin at `shut`.
+    fn steel(
+        &self,
+        top: bool,
+        way: usize,
+        at: f64,
+        across: &[[f64; 2]],
+        shut: [Option<f64>; 2],
+    ) -> f64 {
         if let Some(laid) = self.laid {
-            return laid.steel(top, way, at, across);
+            return laid.steel(top, way, at, across, shut);
         }
         let net = area(self.p.d_mm) * 1000.0 / self.p.step_mm as f64;
         let within = |m: &MoreNet, v: f64| {
@@ -291,29 +310,34 @@ struct Mean {
 impl Mean {
     /// Round the place `at` of the run `i`, over `wide`.
     fn new(n: &Nets, all: &[Run], way: usize, i: usize, at: f64, wide: f64) -> Option<Mean> {
-        let near = beside(all, i, at, wide);
+        let (near, edges) = beside(all, i, at, wide);
+        // An edge before the slab ends is that of an opening.
+        let middle = all[i].middle();
+        let point = if way == 0 { [at, middle] } else { [middle, at] };
+        let ends = to_edges(n.slab.contour, point)[1 - way];
+        let shut = [0, 1].map(|s| edges[s].filter(|e| (e - middle).abs() < ends[s] - 1.0));
         let mut read = Vec::new();
-        for r in &near {
+        for (r, part) in &near {
             let (m, t) = all[*r].read(at)?;
-            read.push((all[*r].wide(), m, t));
+            read.push((part[1] - part[0], m, t));
         }
         let whole: f64 = read.iter().map(|r| r.0).sum();
         let rows = read[0].1.len();
         let sum = |of: &dyn Fn(usize) -> f64| (0..rows).map(of).collect::<Vec<f64>>();
         let m = sum(&|k| read.iter().map(|r| r.0 * r.1[k]).sum::<f64>() / whole);
         let t = sum(&|k| read.iter().map(|r| r.0 * r.2[k]).sum::<f64>() / whole);
-        let place = |r: usize| (all[r].across[0] + all[r].across[1]) / 2.0;
-        let first = (0..near.len()).min_by(|a, b| place(near[*a]).total_cmp(&place(near[*b])))?;
-        let last = (0..near.len()).max_by(|a, b| place(near[*a]).total_cmp(&place(near[*b])))?;
-        let long = place(near[last]) - place(near[first]);
+        let place = |n: usize| all[near[n].0].middle();
+        let first = (0..near.len()).min_by(|a, b| place(*a).total_cmp(&place(*b)))?;
+        let last = (0..near.len()).max_by(|a, b| place(*a).total_cmp(&place(*b)))?;
+        let long = place(last) - place(first);
         let change = sum(&|k| match long > 0.0 {
             true => (read[last].2[k] - read[first].2[k]) / long,
             false => 0.0,
         });
-        let across: Vec<[f64; 2]> = near.iter().map(|r| all[*r].across).collect();
+        let across: Vec<[f64; 2]> = near.iter().map(|r| r.1).collect();
         Some(Mean {
             at,
-            steel: [false, true].map(|top| n.steel(top, way, at, &across)),
+            steel: [false, true].map(|top| n.steel(top, way, at, &across, shut)),
             across,
             m,
             t,

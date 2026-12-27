@@ -1,0 +1,43 @@
+house	land	sizes	concrete	what
+house-a		slabs 140		floors thicker than the program makes them
+house-b		slabs 160	fc' 280 ksc	thicker floors of stronger concrete
+b02		slabs 250		a thick slab on low beams: its bars go on far enough to be held
+b02		slb-1 150		the bars at the edges of a slab beside those of the stair
+b02		slb-3 220		one more bar between every two over a net that is dense already
+b02		beams 200x400		bars of slabs between the bars of narrow beams
+b02		beams 250x800		the bars along the sides of deep beams where such beams cross
+b02		bem-11 300x600; bem-8 300x350		the step of stirrups where a low beam meets a deep one
+b02		col-2 600x300		many bars of a long column through the net of the floor
+b03		slabs 250		a thick slab on low beams
+b03		beams 200x350		narrow low beams full of bars
+b03		beams 250x800		bars along the sides of deep beams
+b03		col-5 450x350		bars that go on in two rows beside a long column
+b05		beams 250x400		the bars of a slab over low beams
+b05		beams 250x800		bars along the sides of deep beams
+b05		slb-5 250; bem-17 250x550; col-7 300x350		the net of a slab thicker than those beside it
+b05		columns 300x500		the bars of a stair past a second row of a beam
+b06		beams 250x800		bars of deep beams beside those of columns
+b06		ftg-23 250x600	fc' 320 ksc	how far piles may stand from their places under a deeper beam
+b08	ru aac 4	grade_beams 340x1000		the least steel of deep grade beams
+b09		slabs 120		top bars of beams that cross under a thin slab
+b09		slabs 200		a grade beam under a heavier house
+b09		beams 200x350		low beams on low beams
+b09	ru aac 6	beams 200x600		laps of a column that would come between deep beams
+b09-snow		beams 200x350		low beams under snow
+b09-snow		bem-9 200x700		beams of three depths at one column
+b11		beams 300x300		low beams under a hip roof
+b11	ru hollow_block 6	bem-8 200x350; col-4 400x400		the ends of thick stirrups past two second rows of a low beam
+b11-snow		caps 900; grade_beams 300x600		thick caps and wide grade beams
+b11-snow		col-4 600x350	fc' 280 ksc	a long column beside the bars of a beam
+p01		beams 200x350		the sag of a slab on low beams
+p01		slb-2 220; bem-6 300x500; col-5 600x400		three sizes at once
+p03		beams 200x350		low beams under a roof over an L
+c02		slabs 130		bars bent into thin slabs
+c02		beams 250x400		the ends of top bars beside deeper beams
+c02		beams 300x500		wide beams on narrow columns
+c02		columns 500x300		beams that cross in long columns
+c02		bem-63 300x350; col-19 350x300; bem-4 250x700	fc' 320 ksc	three sizes at once
+c02		slb-13 250; col-3 500x350		bars far apart along a long side of a column
+c02	ru hollow_block 8	slb-11 120	B35	the pieces of long bars under the net of a thin slab
+c02	ru hollow_block 8	bem-67 300x700; bem-63 300x700		deep beams where the bars of a column would be lapped
+c02	ru hollow_block 8	bem-16 300x400; bem-11 250x350; bem-59 200x700	B35	two bars of a net into the end of a beam beside the stair

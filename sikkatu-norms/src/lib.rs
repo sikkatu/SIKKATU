@@ -262,6 +262,8 @@ pub trait NormPackage: Sync {
     /// not cover them, as no load and no force depends on them.
     fn design_hash(&self) -> &Sha256Hex;
     fn concrete(&self, class: &str) -> Option<&Concrete>;
+    /// The classes of concrete there are, from the weakest up.
+    fn concrete_classes(&self) -> Vec<&str>;
     fn rebar(&self, class: &str) -> Option<&Rebar>;
     /// The imposed load on the floor of a room.
     fn floor_load(&self, kind: RoomKind) -> Option<&AreaLoad>;
@@ -274,7 +276,7 @@ pub trait NormPackage: Sync {
     fn snow_case(&self) -> &CaseSpec;
     fn snow_regions(&self) -> &SnowRegions;
     /// The snow on a slope of this angle where the ground bears `ground_kpa`, kPa of the plan,
-    /// as it falls.
+    /// as it falls and with nothing to keep it from sliding off.
     fn snow_on_roof(&self, ground_kpa: f64, slope_deg: f64) -> f64;
     /// How the wind carries it over a ridge (PR 5.7): a case for each side it carries it to, in
     /// place of `lc-5`.

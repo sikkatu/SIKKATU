@@ -607,6 +607,14 @@ impl NormPackage for SpRu {
         self.concrete.rows.iter().find(|r| r.class == class)
     }
 
+    fn concrete_classes(&self) -> Vec<&str> {
+        self.concrete
+            .rows
+            .iter()
+            .map(|r| r.class.as_str())
+            .collect()
+    }
+
     fn rebar(&self, class: &str) -> Option<&Rebar> {
         self.rebar.rows.iter().find(|r| r.class == class)
     }

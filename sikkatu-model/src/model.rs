@@ -20,7 +20,7 @@ use crate::rafters::RafterKind;
 use crate::units::{Deg, Mm, Real, Xy, Xyz};
 
 /// The version of the schema this crate reads and writes.
-pub const SCHEMA_VERSION: &str = "1.16.0";
+pub const SCHEMA_VERSION: &str = "1.17.0";
 
 /// The norm package of a new project.
 pub const DEFAULT_NORM_PACKAGE: &str = "sp-ru";
@@ -1646,6 +1646,7 @@ pub struct LoadsBuiltFrom {
     #[serde(rename = "struct")]
     pub structure: Sha256Hex,
     pub arch: Sha256Hex,
+    /// The library but for the heat and the air it lets through ([`crate::lib_loads_hash`]).
     pub lib: Sha256Hex,
     /// The snow and the ground level of the site ([`crate::site_loads_hash`]).
     pub site: Sha256Hex,
@@ -2020,6 +2021,80 @@ pub struct Thing {
     pub source: Source,
 }
 
+/// The size of a part of the frame, or of all the parts of a kind, that a person has fixed
+/// (schema 1.17, PR 5.3). A number goes before a word: `columns` of 300 by 300 mm and `col-4` of
+/// 300 by 500 live side by side, and the word holds for the columns of the next plan as well.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FixedSize {
+    /// The number of a part (`col-4`, `bem-7`, `slb-2`, `ftg-1`) or a word ([`SizeWord`]).
+    pub of: String,
+    /// How thick: of a floor, of pile caps, of a raft.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thickness_mm: Option<Mm>,
+    /// Of a column its side along X, of a beam its width.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub b_mm: Option<Mm>,
+    /// Of a column its side along Y, of a beam its depth.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub h_mm: Option<Mm>,
+    pub source: Source,
+}
+
+/// All the parts of a kind.
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum SizeWord {
+    Columns,
+    /// Of the floors and of the roof.
+    Beams,
+    /// The floors and the flat roofs.
+    Slabs,
+    GradeBeams,
+    Caps,
+    Raft,
+}
+
+/// What a fixed size is of.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SizeOf<'a> {
+    Word(SizeWord),
+    /// The number of a part and its letters: `("col-4", "col")`.
+    Part(&'a str, &'a str),
+}
+
+impl SizeOf<'_> {
+    /// None of a word nobody knows and of a part that has no size of its own.
+    pub fn parse(of: &str) -> Option<SizeOf<'_>> {
+        let word = |w: &str| serde_json::from_value(serde_json::Value::from(w)).ok();
+        if let Some(w) = word(of) {
+            return Some(SizeOf::Word(w));
+        }
+        let (letters, _) = crate::split_id(of)?;
+        ["col", "bem", "slb", "ftg"]
+            .contains(&letters)
+            .then_some(SizeOf::Part(of, letters))
+    }
+}
+
+impl FixedSize {
+    /// Its two sides, or how thick it is.
+    pub fn sides(&self) -> Option<[i64; 2]> {
+        Some([self.b_mm?.0, self.h_mm?.0])
+    }
+}
+
+/// The concrete of the frame as a person has chosen it: as it is sold and as the norms call it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FixedConcrete {
+    pub grade: String,
+    pub class: String,
+    pub source: Source,
+}
+
 /// Settings of the design and manual choices of the user.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -2041,6 +2116,13 @@ pub struct DesignSettings {
     /// What the user has said of the rafters of the roof (schema 1.14, PR 5.7).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rafters: Option<RafterWish>,
+    /// The sizes a person has fixed (schema 1.17, PR 5.3): the program chooses the others round
+    /// them and changes none of them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sizes: Vec<FixedSize>,
+    /// The concrete of the frame a person has chosen (schema 1.17).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub concrete: Option<FixedConcrete>,
 }
 
 /// What the user has said of the rafters of the roof; what is left out the program takes by

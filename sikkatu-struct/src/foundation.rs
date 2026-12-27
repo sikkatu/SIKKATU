@@ -34,13 +34,15 @@ use sikkatu_norms::NormPackage;
 use crate::loads::{block, Load};
 use crate::map::Seg;
 use crate::piles::{group, Driven, Length, NoPile, Want};
-use crate::rules::{struct_rules, up};
+use crate::rules::{down_to, struct_rules, up};
+use crate::sizes::{Part, Wanted};
 
 /// A column as the foundation sees it.
 #[derive(Clone, Debug)]
 pub(crate) struct Post {
     pub at: (i64, i64),
-    pub side_mm: i64,
+    /// Along X and along Y.
+    pub sides: [i64; 2],
     /// What comes down on a cap (with the grade beams) and on a raft (with its share of
     /// it).
     pub on_cap: Load,
@@ -62,6 +64,8 @@ pub(crate) struct Ask<'a> {
     pub catalogue: &'a [CatalogPile],
     pub bearing: &'a dyn Bearing,
     pub wish: Option<FoundationKind>,
+    /// The sizes a person has fixed and those the cycle of design asks for.
+    pub want: &'a Wanted,
 }
 
 /// What piles carry where: the report and the package, or a table of a test.
@@ -312,7 +316,8 @@ impl Ask<'_> {
             let wants: Vec<Want> = posts
                 .iter()
                 .map(|&i| Want {
-                    kn: load(&self.posts[i]) * struct_rules().loads.margin,
+                    kn: (load(&self.posts[i]) * struct_rules().loads.margin)
+                        .max(self.found_under(&self.posts[i])),
                     cap_kn: cap_kn(&self.posts[i]),
                     least: least(&self.posts[i]),
                 })
@@ -339,6 +344,12 @@ impl Ask<'_> {
         }
     }
 
+    /// What the analysis has found to come to the piles under a column, where that was more
+    /// than they carry.
+    fn found_under(&self, p: &Post) -> f64 {
+        self.want.grown.under.get(&p.at).copied().unwrap_or(0.0)
+    }
+
     fn grade_beams(&self) -> Vec<GradeBeam> {
         let r = &struct_rules().grade_beam;
         self.spans
@@ -353,11 +364,20 @@ impl Ask<'_> {
                     .max()
                     .unwrap_or(0);
                 let h_mm = up(span.div_euclid(r.span_share), r.step_mm).max(r.h_min_mm);
-                let b_mm =
-                    up((h_mm as f64 / r.depth_to_width).ceil() as i64, r.step_mm).max(r.b_min_mm);
+                let part = Part::Grade {
+                    along_x: s.along_x,
+                    pos: s.pos,
+                };
+                // No wider for its depth than two legs of a stirrup hold.
+                let widest = down_to(struct_rules().sizes.grade_beam_max_mm[0], r.step_mm);
+                let wide = |h: i64| {
+                    let b = up((h as f64 / r.depth_to_width).ceil() as i64, r.step_mm);
+                    b.min(widest).max(r.b_min_mm)
+                };
+                let ([b_mm, h_mm], fixed) = self.want.sides(part, [r.b_min_mm, h_mm]);
                 GradeBeam {
                     seg: *s,
-                    b_mm,
+                    b_mm: if fixed { b_mm } else { b_mm.max(wide(h_mm)) },
                     h_mm,
                 }
             })
@@ -396,11 +416,10 @@ impl Ask<'_> {
         self.norms.pile_layout().spacing_sides * side as f64
     }
 
-    fn side_of(&self, q: (i64, i64)) -> i64 {
-        self.posts
-            .iter()
-            .find(|p| p.at == q)
-            .map_or(0, |p| p.side_mm)
+    /// The side of a column along a beam.
+    fn side_of(&self, q: (i64, i64), along_x: bool) -> i64 {
+        let post = self.posts.iter().find(|p| p.at == q);
+        post.map_or(0, |p| p.sides[usize::from(!along_x)])
     }
 
     /// Caps on piles of `pile`.
@@ -412,8 +431,9 @@ impl Ask<'_> {
         let deepest = grade.iter().map(|g| g.h_mm).max().unwrap_or(0);
         let top_z = (grade_z - deepest).min(self.ground_z - r.cap.under_ground_mm);
         let spacing = up(self.apart(side).ceil() as i64, r.cap.step_mm);
-        let thickness_mm =
+        let rule =
             up(spacing / 2 + r.cap.over_half_spacing_mm, r.cap.step_mm).max(r.cap.thickness_min_mm);
+        let (thickness_mm, _) = self.want.thick(Part::Caps, rule);
         let head_z = top_z - thickness_mm + r.pile.into_cap_mm;
         let edge = {
             let over =
@@ -421,16 +441,20 @@ impl Ask<'_> {
             up(side + 2 * over, r.cap.step_mm) / 2
         };
         // Round every pile, and round the column: its bars pass inside those of the cap, and
-        // its formwork stands on it.
+        // its formwork stands on it. Over one pile it goes as far beyond the column on all its
+        // sides: in its corners the bars of the column stand between the ends of its rings.
         let plate = |post: &Post, at: (i64, i64), piles: &[(i64, i64)]| {
-            let own = up(post.side_mm + 2 * r.cap.ledge_mm, r.cap.step_mm) / 2;
+            let alone = if piles.len() == 1 { edge } else { 0 };
+            let ledge = post.sides.map(|s| alone - s / 2);
+            let ledge = ledge[0].max(ledge[1]).max(r.cap.ledge_mm);
+            let own = post.sides.map(|s| up(s + 2 * ledge, r.cap.step_mm) / 2);
             let xs = || piles.iter().map(|q| q.0);
             let ys = || piles.iter().map(|q| q.1);
             Rect::new(
-                (xs().min().unwrap_or(at.0) - edge).min(at.0 - own),
-                (ys().min().unwrap_or(at.1) - edge).min(at.1 - own),
-                (xs().max().unwrap_or(at.0) + edge).max(at.0 + own),
-                (ys().max().unwrap_or(at.1) + edge).max(at.1 + own),
+                (xs().min().unwrap_or(at.0) - edge).min(at.0 - own[0]),
+                (ys().min().unwrap_or(at.1) - edge).min(at.1 - own[1]),
+                (xs().max().unwrap_or(at.0) + edge).max(at.0 + own[0]),
+                (ys().max().unwrap_or(at.1) + edge).max(at.1 + own[1]),
             )
         };
         let cap_kn = |p: &Post| -> Vec<f64> {
@@ -464,7 +488,7 @@ impl Ask<'_> {
         let beams: f64 = grade
             .iter()
             .map(|g| {
-                let ends = g.seg.ends().map(|q| self.side_of(q) / 2);
+                let ends = g.seg.ends().map(|q| self.side_of(q, g.seg.along_x) / 2);
                 let clear = (g.seg.span() - ends[0] - ends[1]).max(0);
                 volume(i128::from(clear) * i128::from(g.b_mm), g.h_mm)
             })
@@ -495,7 +519,7 @@ impl Ask<'_> {
         let r = struct_rules();
         let side = pile.spec.side_mm;
         let top_z = self.floor_z - r.ground_floor.build_up_mm;
-        let thickness_mm = r.raft.thickness_mm;
+        let (thickness_mm, _) = self.want.thick(Part::Raft, r.raft.thickness_mm);
         let head_z = top_z - thickness_mm + r.pile.into_cap_mm;
         let spacing = up(self.apart(side).ceil() as i64, r.cap.step_mm);
         let (zones, under) = self.numbers(
@@ -514,6 +538,7 @@ impl Ask<'_> {
             }));
         }
         // Along the outside walls.
+        let apart = self.want.grown.pile_span_mm.unwrap_or(r.raft.pile_span_mm);
         let mut between = Vec::new();
         for (s, wall) in self.spans.iter().filter(|(_, wall)| *wall) {
             debug_assert!(*wall);
@@ -525,7 +550,7 @@ impl Ask<'_> {
             on.sort_unstable();
             on.dedup();
             for w in on.windows(2) {
-                let parts = up(w[1] - w[0], r.raft.pile_span_mm) / r.raft.pile_span_mm;
+                let parts = up(w[1] - w[0], apart) / apart;
                 for k in 1..parts {
                     let at = s.at(w[0] + (w[1] - w[0]) * k / parts);
                     let zone = self
@@ -543,7 +568,7 @@ impl Ask<'_> {
         piles.extend(between);
         // The edge goes round every pile.
         let over = ((side as f64 * r.cap.overhang_sides).ceil() as i64).max(r.cap.overhang_min_mm);
-        let widest = self.posts.iter().map(|p| p.side_mm).max().unwrap_or(0);
+        let widest = self.posts.iter().flat_map(|p| p.sides).max().unwrap_or(0);
         let mut out = r.raft.overhang_mm + widest / 2;
         for p in &piles {
             let beyond = self
@@ -655,18 +680,33 @@ impl Ask<'_> {
         (area as f64 / self.floor_area().max(1) as f64, least)
     }
 
+    /// The best raft, its piles as far apart as they have to be.
+    fn a_raft(&self) -> Result<Foundation, NoFoundation> {
+        let f = self.best(|p| self.raft(p))?;
+        match f.meet {
+            Some((i, j)) => Err(NoFoundation::PilesMeet(i, j)),
+            None => Ok(f),
+        }
+    }
+
+    /// The best foundation of a kind that was chosen before.
+    pub fn of_kind(&self, kind: FoundationKind) -> Result<Foundation, NoFoundation> {
+        if kind == FoundationKind::Raft {
+            return self.a_raft();
+        }
+        let f = self.best(|p| self.caps(p))?;
+        match f.meet {
+            Some((i, j)) => Err(NoFoundation::CapsMeet(i, j)),
+            None => Ok(f),
+        }
+    }
+
     /// The foundation and what decided it.
     pub fn choose(&self) -> Result<(Foundation, Why), NoFoundation> {
         let r = &struct_rules().choice;
         let weak = self.weak();
         let caps = self.best(|p| self.caps(p));
-        let raft = || {
-            let f = self.best(|p| self.raft(p))?;
-            match f.meet {
-                Some((i, j)) => Err(NoFoundation::PilesMeet(i, j)),
-                None => Ok(f),
-            }
-        };
+        let raft = || self.a_raft();
         match self.wish {
             Some(FoundationKind::Raft) => {
                 let f = raft()?;
@@ -909,7 +949,7 @@ mod tests {
             .iter()
             .map(|p| Post {
                 at: p.at,
-                side_mm: c.column_side_mm,
+                sides: [c.column_side_mm; 2],
                 on_cap: Load::of(0, p.cap_kn),
                 on_raft: Load::of(0, p.raft_kn),
             })
@@ -943,6 +983,7 @@ mod tests {
             catalogue: &[pile],
             bearing: &Table(table.collect()),
             wish: c.foundation,
+            want: &Wanted::default(),
         })
     }
 

@@ -906,10 +906,41 @@ fn check_mep(p: &Project, out: &mut Vec<Issue>) {
     }
 }
 
+/// The sizes a person has fixed: each of a part there may be, once, and with the numbers such a
+/// part has.
+fn check_fixed(p: &Project, out: &mut Vec<Issue>) {
+    use crate::model::{SizeOf, SizeWord};
+    let mut had = BTreeSet::new();
+    for (i, s) in p.design_settings.sizes.iter().enumerate() {
+        let at = format!("/design_settings/sizes/{i}");
+        if !had.insert(s.of.as_str()) {
+            out.push(schema(&[], &at, "one part has two sizes"));
+        }
+        let sides = s.sides().is_some_and(|v| v.iter().all(|v| *v > 0));
+        let thick = s.thickness_mm.is_some_and(|t| t.0 > 0);
+        let alone = [s.thickness_mm, s.b_mm, s.h_mm].iter().flatten().count();
+        let right = match SizeOf::parse(&s.of) {
+            Some(SizeOf::Word(SizeWord::Columns | SizeWord::Beams | SizeWord::GradeBeams)) => {
+                sides && alone == 2
+            }
+            Some(SizeOf::Part(_, "col" | "bem")) => sides && alone == 2,
+            Some(SizeOf::Part(_, "ftg")) => (sides && alone == 2) || (thick && alone == 1),
+            Some(_) => thick && alone == 1,
+            None => false,
+        };
+        if !right {
+            let why = "a fixed size has the number of a part or a word for all of a kind, and \
+                       thickness_mm, or b_mm and h_mm";
+            out.push(schema(&[], &at, why));
+        }
+    }
+}
+
 fn check_ranges(p: &Project, out: &mut Vec<Issue>) {
     check_brief_ranges(&p.brief, out);
     check_loads(p, out);
     check_things(p, out);
+    check_fixed(p, out);
     check_thermal(p, out);
     check_mep(p, out);
     for (i, t) in p.lib.opening_types.iter().enumerate() {

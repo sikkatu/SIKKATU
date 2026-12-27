@@ -198,6 +198,22 @@ fn gates_block_operations_with_the_findings_that_stop_them() {
     let run = s.run(Input::Model(&model), rules(), None);
     assert_eq!(codes(blocking("solve.run", &run)), ["stale-plan"]);
     assert!(blocking("loads.build", &run).is_empty());
+    // The cycle of design makes the frame, the loads and the analysis by itself: only an error of
+    // the plan or of its input stops it, nothing that is out of date or missing after them (PR
+    // 5.3).
+    for (probed, gives, stops) in [
+        (("stale-loads", Scope::Struct), Code::StalePlan, false),
+        (("load-path", Scope::Struct), Code::LoadPathBroken, false),
+        (("piles", Scope::Struct), Code::GeologyMissing, false),
+        (("results", Scope::Results), Code::StaleResults, false),
+        (("results", Scope::Results), Code::PileOverload, false),
+        (("plan", Scope::Plan), Code::PlanGap, true),
+    ] {
+        let s = suite(vec![probe(probed.0, probed.1, &[gives])]);
+        let run = s.run(Input::Model(&model), rules(), None);
+        let found = blocking("design.iterate", &run);
+        assert_eq!(!found.is_empty(), stops, "{}", gives.as_str());
+    }
     // Every row names its operation once, and every gate includes the schema.
     for g in GATES {
         assert_eq!(gate(g.op), Some(g));

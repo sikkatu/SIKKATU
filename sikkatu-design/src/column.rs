@@ -319,7 +319,10 @@ impl Judge<'_> {
                     .sides
                     .map(|s| (s - 2.0 * self.edge(d)) / f64::from(c.side - 1));
                 let near = between.iter().fold(f64::INFINITY, |a, v| a.min(*v));
-                let far = between.iter().fold(0.0f64, |a, v| a.max(*v));
+                // As a bar is drawn that touches the two sides of the stirrup.
+                let edge = self.over + self.tie.d + d as f64 / 2.0;
+                let wide = p.sides[0].max(p.sides[1]);
+                let far = (wide - 2.0 * edge) / f64::from(c.side - 1);
                 let pct = 100.0 * c.steel() / whole;
                 !thin
                     && near - d as f64 >= r.gap.upright.max(own.gap_mm).max(d as f64)

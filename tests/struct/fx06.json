@@ -1,0 +1,93 @@
+{
+  "what": "The plan of house-b changes: the outside wall of its lower wing goes 200 mm aside, and with it the columns 9 and 10 at its ends; two new ones stand there. What was fixed of the others stays, the record of the column that is gone goes with it and is named.",
+  "cases": [
+    {
+      "house": "house-b",
+      "steps": [
+        {
+          "op": "struct.derive",
+          "args": {},
+          "answer": {
+            "columns": 13
+          }
+        },
+        {
+          "op": "design.set",
+          "args": {
+            "sizes": [
+              {
+                "of": "col-9",
+                "b_mm": 350,
+                "h_mm": 350
+              },
+              {
+                "of": "col-7",
+                "b_mm": 300,
+                "h_mm": 400
+              },
+              {
+                "of": "slabs",
+                "thickness_mm": 150
+              }
+            ],
+            "quote": "as the owner of the house has said"
+          }
+        },
+        {
+          "op": "struct.derive",
+          "args": {},
+          "answer": {
+            "columns": 13
+          }
+        },
+        {
+          "op": "arch.move_wall",
+          "args": {
+            "id": "wal-7",
+            "offset_mm": 200
+          }
+        },
+        {
+          "op": "struct.derive",
+          "args": {},
+          "answer": {
+            "columns": 13,
+            "released": {
+              "of": [
+                "col-9"
+              ]
+            }
+          }
+        }
+      ],
+      "sizes": {
+        "col-7": {
+          "b_mm": 300,
+          "h_mm": 400
+        },
+        "col-14": {
+          "b_mm": 300,
+          "h_mm": 300
+        },
+        "col-15": {
+          "b_mm": 300,
+          "h_mm": 300
+        },
+        "slb-1": {
+          "thickness_mm": 150
+        },
+        "slb-7": {
+          "thickness_mm": 150
+        }
+      },
+      "records": [
+        "col-7",
+        "slabs"
+      ],
+      "without": [
+        "col-9",
+        "col-10"
+      ]
+    }
+  ]
+}

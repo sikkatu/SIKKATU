@@ -26,6 +26,8 @@ use crate::house::Refused;
 use crate::net::{Body, Judge, Net, Over};
 use crate::plate::BOTTOM;
 use crate::practice::{area, practice, TieBar};
+use crate::rod::radius;
+use crate::space::BESIDE;
 
 /// A pile as its cap feels it.
 #[derive(Clone, Debug, PartialEq)]
@@ -117,12 +119,18 @@ struct Beside {
 }
 
 /// The largest moment about any place under a column `column` wide, of the piles `[place, force]`
-/// on one side of it against what the column brings there. A column that brings a moment stands
-/// on a part of its foot only.
+/// on one side of it against what the column brings there.
 fn pulled(piles: &[[f64; 2]], column: f64) -> f64 {
+    let [low, high] = pulled_by_side(piles, column);
+    low.max(high)
+}
+
+/// The same of the piles on its lower and on its higher side. A column that brings a moment
+/// stands on a part of its foot only.
+fn pulled_by_side(piles: &[[f64; 2]], column: f64) -> [f64; 2] {
     let all: f64 = piles.iter().map(|p| p[1]).sum();
     if all <= 0.0 {
-        return 0.0;
+        return [0.0; 2];
     }
     let aside = piles.iter().map(|p| p[0] * p[1]).sum::<f64>() / all;
     let wide = (column - 2.0 * aside.abs()).max(0.2 * column);
@@ -136,10 +144,22 @@ fn pulled(piles: &[[f64; 2]], column: f64) -> f64 {
         up.sum::<f64>() - all / wide * part * part / 2.0
     };
     const PARTS: u32 = 64;
-    (0..=PARTS)
-        .map(|i| a + wide * f64::from(i) / f64::from(PARTS))
-        .map(|x| one(1.0, x).max(one(-1.0, x)))
-        .fold(0.0, f64::max)
+    [-1.0, 1.0].map(|sign| {
+        (0..=PARTS)
+            .map(|i| one(sign, a + wide * f64::from(i) / f64::from(PARTS)))
+            .fold(0.0, f64::max)
+    })
+}
+
+/// The part of the piles on its side of a column that the pile `q` of them pulls with alone.
+fn pulled_alone(piles: &[[f64; 2]], q: usize, column: f64) -> f64 {
+    let sign = piles[q][0].signum();
+    let turns = |p: &[f64; 2]| p[1] * (sign * p[0]).max(0.0);
+    let side: f64 = piles.iter().map(turns).sum();
+    if side <= 0.0 {
+        return 0.0;
+    }
+    pulled_by_side(piles, column)[usize::from(sign > 0.0)] * turns(&piles[q]) / side
 }
 
 /// How much of what the concrete takes is used when `force` pushes a body of the sides `size`
@@ -345,10 +365,21 @@ impl Cap<'_> {
             let v = q.at[1 - k];
             let same = |o: &Foot| (o.at[1 - k] - v).abs() < 1.0;
             let first = !self.piles[..i].iter().any(same);
-            if first && self.piles.iter().filter(|o| same(o)).count() > 1 {
+            let alone = self.piles.iter().filter(|o| same(o)).count() == 1;
+            if first {
+                // A line of piles is a beam of its own under the column. One that stands alone in
+                // its line, as the third of a triangle does, has the others to hold it over the
+                // column; the bars that pull it are those near it all the same.
+                let moment = match alone {
+                    false => of(&same),
+                    true => self.worst(|up| {
+                        let all = self.piles.iter().map(|q| [q.at[k], up(q)]);
+                        pulled_alone(&all.collect::<Vec<_>>(), i, self.column[k])
+                    }),
+                };
                 out.push(Ask {
                     band: near(v, q.side),
-                    moment: of(&same),
+                    moment,
                     splits: [0.0; 3],
                 });
             }
@@ -537,9 +568,9 @@ impl Judge<'_> {
     }
 
     /// How many of `n` bars along the axis `k` are in a band across them.
-    fn in_band(&self, cap: &Cap, k: usize, d: f64, n: u32, band: Option<[f64; 2]>) -> u32 {
+    fn in_band(&self, cap: &Cap, k: usize, d: i64, n: u32, band: Option<[f64; 2]>) -> u32 {
         let Some([a, b]) = band else { return n };
-        let edge = self.norms.details().cover.ground + d / 2.0;
+        let edge = self.norms.details().cover.ground + self.inside(cap, k, d) + d as f64 / 2.0;
         let [low, high] = cap.edges[1 - k];
         let (from, to) = (edge - low, high - edge);
         let at = |i: u32| from + (to - from) * f64::from(i) / f64::from(n - 1);
@@ -559,15 +590,14 @@ impl Judge<'_> {
         (state, rs, less): (usize, f64, u32),
     ) -> f64 {
         let own = &practice().cap;
-        let d = d as f64;
-        let h0 = cap.h - Self::over_piles(cap, d, k == cap.along());
+        let h0 = cap.h - Self::over_piles(cap, d as f64, k == cap.along());
         let of = |a: &Ask| {
             let bars = self.in_band(cap, k, d, n, a.band).saturating_sub(less);
             let force = (a.moment[state] / (own.arm * h0)).max(a.splits[state]);
             match (force > 0.0, bars) {
                 (false, _) => 0.0,
                 (true, 0) => f64::INFINITY,
-                (true, _) => force / (f64::from(bars) * area(d) * rs),
+                (true, _) => force / (f64::from(bars) * area(d as f64) * rs),
             }
         };
         cap.asks(k).iter().map(of).fold(0.0, f64::max)
@@ -587,7 +617,7 @@ impl Judge<'_> {
             let wide = a
                 .band
                 .map_or(low + high, |[a, b]| b.min(high) - a.max(-low));
-            let bars = self.in_band(cap, k, d as f64, n, a.band).max(1);
+            let bars = self.in_band(cap, k, d, n, a.band).max(1);
             let net = Net {
                 d,
                 step: (wide / f64::from(bars)).ceil() as i64,
@@ -618,7 +648,7 @@ impl Judge<'_> {
             let of = |cap: &Cap| if w == 0 { cap.along() } else { 1 - cap.along() };
             let k = of(first);
             let (wide, deep) = (first.size(1 - k), Self::over_piles(first, d as f64, w == 0));
-            let room = wide - 2.0 * r.cover.ground - d as f64;
+            let room = wide - 2.0 * (r.cover.ground + self.inside(first, k, d)) - d as f64;
             let least = r.least.stocky_pct / 100.0 * wide * (first.h - deep);
             let from = (room / own.step_mm).ceil() as u32 + 1;
             let from = from.max((least / area(d as f64)).ceil() as u32).max(2);
@@ -653,6 +683,27 @@ impl Judge<'_> {
         let used = props.foot.as_ref().map_or(1.0, |f| f.used());
         let over = 2.0 * practice().spacer_mm.ribs * b.d as f64;
         Some(r.anchored(d, whole, used.min(1.0)) / (cap.h - cap.inside - over))
+    }
+
+    /// How far inside of the outer bars of the lower layer of a basket those of the upper one lie:
+    /// where the bends of the lower ones end, and where they stand beside those for long there is
+    /// concrete between them.
+    pub fn basket_aside(&self, cap: &Cap, d: i64) -> f64 {
+        let r = self.norms.details();
+        let d = d as f64;
+        let bend = radius(d, r.mandrel(d, true));
+        match self.legs_up(cap) >= BESIDE {
+            true => bend.max(r.gap.upright.max(d) + d),
+            false => bend,
+        }
+    }
+
+    /// The same for the bars along the axis `k`: nought for the lower ones.
+    fn inside(&self, cap: &Cap, k: usize, d: i64) -> f64 {
+        match k == cap.along() {
+            true => 0.0,
+            false => self.basket_aside(cap, d),
+        }
     }
 
     /// How far up the bars of a basket go.
@@ -817,6 +868,11 @@ mod tests {
             pulled(&[[-158.5, 1.0], [-158.5, 1.0], [317.0, 1.0]], 300.0),
             217.0,
         );
+        // The third pile pulls with all of it alone, the other two with a half of it each.
+        let three = [[-158.5, 1.0], [-158.5, 1.0], [317.0, 1.0]];
+        near(pulled_alone(&three, 2, 300.0), 217.0);
+        near(pulled_alone(&three, 0, 300.0), 217.0 / 2.0);
+        assert_eq!(pulled_alone(&[[0.0, 1.0], [0.0, 1.0]], 1, 300.0), 0.0);
         assert!(pulled(&[[0.0, 5.0]], 300.0) < 1e-9);
         assert_eq!(pulled(&[], 300.0), 0.0);
         // The heavier pile is the one that pulls when the column brings a moment.

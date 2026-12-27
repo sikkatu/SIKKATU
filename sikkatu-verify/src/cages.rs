@@ -486,10 +486,20 @@ fn steps(id: &str, at: &[f64], [a, z]: [f64; 2], step: impl Fn(f64) -> f64) -> O
 fn laps(j: &Judge, ropes: &[Rope], k: usize, face: impl Fn(&Rope) -> Role) -> Vec<Issue> {
     let r = j.details();
     let mut out = Vec::new();
-    // The middle of a lap, its length, and the bars.
-    let mut all: Vec<(f64, f64, usize)> = Vec::new();
+    /// Two bars beside each other, one of which goes on where the other ends.
+    struct Lap {
+        /// Its middle and its length.
+        at: f64,
+        long: f64,
+        needs: f64,
+        /// The bar that ends at its far end and the one that begins at its near one, and how far
+        /// apart they are.
+        bars: [usize; 2],
+        apart: f64,
+    }
+    let mut all: Vec<Lap> = Vec::new();
     for (m, a) in ropes.iter().enumerate() {
-        for b in &ropes[m + 1..] {
+        for (n, b) in ropes.iter().enumerate().skip(m + 1) {
             let d = a.solid.position.d_mm;
             if face(a) != face(b) || d != b.solid.position.d_mm {
                 continue;
@@ -497,11 +507,13 @@ fn laps(j: &Judge, ropes: &[Rope], k: usize, face: impl Fn(&Rope) -> Role) -> Ve
             let ([a0, a1], [b0, b1]) = (a.reach(k), b.reach(k));
             let (low, high) = (a0.max(b0), a1.min(b1));
             let needs = r.lapped(d as f64, a.whole.max(b.whole), false);
-            // Bars that go side by side for longer than that are no lap.
+            // Bars that go side by side for longer than that are no lap, nor are those that end
+            // in one place.
+            const SAME: f64 = 100.0;
             if high - low < 1.0
                 || high - low > 3.0 * needs
-                || (a0 >= b0 && a1 <= b1)
-                || (b0 >= a0 && b1 <= a1)
+                || (a0 >= b0 - SAME && a1 <= b1 + SAME)
+                || (b0 >= a0 - SAME && b1 <= a1 + SAME)
             {
                 continue;
             }
@@ -511,32 +523,50 @@ fn laps(j: &Judge, ropes: &[Rope], k: usize, face: impl Fn(&Rope) -> Role) -> Ve
                 continue;
             };
             let v = sub(p, q);
+            let apart = dot(v, v).sqrt();
             // Farther apart than four thicknesses they do not help each other (10.3.30).
-            if dot(v, v).sqrt() > 5.0 * a.thick() {
+            if apart > 5.0 * a.thick() {
                 continue;
             }
-            all.push((at, high - low, m));
-            if high - low < needs - WRITTEN {
-                let id = a.solid.id();
-                out.push(broken(&id, "lap", &texts().lap, high - low, needs));
-            }
+            all.push(Lap {
+                at,
+                long: high - low,
+                needs,
+                bars: if a1 < b1 { [m, n] } else { [n, m] },
+                apart,
+            });
         }
     }
-    for (at, long, m) in &all {
-        let of = face(&ropes[*m]);
+    // An end is lapped with the bar nearest to it, not with those of the next corner, which in a
+    // narrow beam are not far either.
+    let nearest = |l: &Lap, end: usize| {
+        let of = all.iter().filter(|o| o.bars[end] == l.bars[end]);
+        l.apart <= of.fold(f64::INFINITY, |a, o| a.min(o.apart)) + WRITTEN
+    };
+    let kept: Vec<bool> = all.iter().map(|l| nearest(l, 0) || nearest(l, 1)).collect();
+    let mut kept = kept.into_iter();
+    all.retain(|_| kept.next() == Some(true));
+    for l in all.iter().filter(|l| l.long < l.needs - WRITTEN) {
+        let id = ropes[l.bars[0].min(l.bars[1])].solid.id();
+        out.push(broken(&id, "lap", &texts().lap, l.long, l.needs));
+    }
+    for Lap { at, long, bars, .. } in &all {
+        let m = bars[0].min(bars[1]);
+        let of = face(&ropes[m]);
         let bars = ropes.iter().filter(|q| {
             let [low, high] = q.reach(k);
             face(q) == of && low < at - 0.5 * long + 1.0 && *at + 0.5 * long - 1.0 < high
         });
         // Every lap has two bars in it at its middle.
-        let same = all
-            .iter()
-            .filter(|q| face(&ropes[q.2]) == of && (q.0 - at).abs() < r.lap.zone * long - WRITTEN);
+        let same = all.iter().filter(|q| {
+            face(&ropes[q.bars[0]]) == of && (q.at - at).abs() < r.lap.zone * long - WRITTEN
+        });
         let same = same.count() as f64;
         let bars = bars.count() as f64;
-        if same > r.lap.share * bars.max(1.0) + 1e-9 {
-            let needs = r.lap.all * ropes[*m].whole;
-            let id = ropes[*m].solid.id();
+        // More of them have to be so much longer.
+        let needs = r.lap.all * ropes[m].whole;
+        if same > r.lap.share * bars.max(1.0) + 1e-9 && *long < needs - WRITTEN {
+            let id = ropes[m].solid.id();
             out.push(broken(&id, "lap", &texts().lap, *long, needs));
             break;
         }
@@ -667,8 +697,10 @@ fn columns(j: &Judge, by: &Parts, forces: &dyn Fn(&str) -> Option<Places>) -> Ve
             here.iter().map(of).collect()
         };
         let edge = c.cover_mm as f64 + j.tie() + RIBS * c.bars.d_mm as f64 / 2.0;
+        let all = rods(&here);
         let judged = |here: &[Cross], only: Option<usize>| {
-            bent(j, (size, edge, concrete), &rods(here), &p, high - low, only)
+            let of = (size, edge, concrete);
+            bent(j, of, (&rods(here), &all), &p, high - low, only)
         };
         let mut worst = (judged(&here, None), (high - low) / 2.0);
         for (i, u) in p.at.iter().enumerate() {
@@ -740,6 +772,11 @@ struct Strip {
     turned: [bool; 2],
     d: i64,
     whole: f64,
+    /// Whether it lies between the bars of the net, one more, and not in place of one of them.
+    between: bool,
+    /// Of the two in the corners of a beam that goes the same way, the axis of the beam: between
+    /// them its own bars lie, and not those of the net.
+    beam: Option<f64>,
 }
 
 /// The nets of a plate as they are laid.
@@ -764,6 +801,10 @@ impl Laid {
         };
         for s in by.get(part) {
             let middle = (z[0] + z[1]) / 2.0;
+            if s.set.role == Role::RoundEdge {
+                out.round(s, middle, whole, p.d_mm);
+                continue;
+            }
             let top = match s.set.role {
                 Role::NetTop | Role::MoreTop => 1,
                 Role::NetBottom | Role::MoreBottom => 0,
@@ -796,6 +837,8 @@ impl Laid {
                 turned,
                 d: p.d_mm,
                 whole,
+                between: matches!(s.set.role, Role::MoreTop | Role::MoreBottom),
+                beam: None,
             });
             if s.set.role != Role::Edge {
                 let deep = if top == 1 {
@@ -817,6 +860,8 @@ impl Laid {
                         turned: [false; 2],
                         d: p.d_mm,
                         whole,
+                        between: false,
+                        beam: Some(l.across),
                     });
                 }
             }
@@ -826,15 +871,56 @@ impl Laid {
         Some(out)
     }
 
+    /// The two parts of a bar bent round the edge of an opening: beside the bars of the nets that
+    /// end there, each held by the other one round the bend.
+    fn round(&mut self, s: &Solid, middle: f64, whole: f64, d: i64) {
+        let rope = Rope::new(s, whole);
+        let last = rope.sums[rope.sums.len() - 1];
+        for (i, w) in s.line.windows(2).enumerate() {
+            let flat = sub(w[1], w[0]);
+            let way = usize::from(flat[1].abs() > flat[0].abs());
+            if flat[way].abs() < 0.9 * (last / s.line.len() as f64) || flat[2].abs() > 1.0 {
+                continue;
+            }
+            let (mut u, mut more) = (
+                [w[0][way], w[1][way]],
+                [rope.sums[i], last - rope.sums[i + 1]],
+            );
+            if u[0] > u[1] {
+                (u, more) = ([u[1], u[0]], [more[1], more[0]]);
+            }
+            self.strips[usize::from(w[0][2] > middle)][way].push(Strip {
+                v: w[0][1 - way],
+                u,
+                more,
+                turned: more.map(|m| m > 0.0),
+                d,
+                whole,
+                between: false,
+                beam: None,
+            });
+        }
+    }
+
     /// From the face to the middle of the bars.
     pub fn deep(&self, top: bool, way: usize) -> f64 {
         self.deep[usize::from(top)][way]
     }
 
     /// The steel by the metre across the parts `across` of a section at `at`: each bar counts
-    /// for the way to the next ones.
-    pub fn steel(&self, top: bool, way: usize, at: f64, across: &[[f64; 2]]) -> f64 {
-        let mut bars: Vec<(f64, f64)> = Vec::new();
+    /// for the way to the next ones, and the last one before an opening, which begins at `shut`,
+    /// for the way to its edge.
+    pub fn steel(
+        &self,
+        top: bool,
+        way: usize,
+        at: f64,
+        across: &[[f64; 2]],
+        shut: [Option<f64>; 2],
+    ) -> f64 {
+        // Where each lies, how much of its steel is held there, and the beam it is a corner of.
+        let mut bars: Vec<(f64, f64, Option<f64>)> = Vec::new();
+        let mut last = false;
         for s in &self.strips[usize::from(top)][way] {
             if at < s.u[0] - 1.0 || s.u[1] + 1.0 < at {
                 continue;
@@ -843,10 +929,22 @@ impl Laid {
             let end = |k: usize, l: f64| held(&self.anchor, l + s.more[k], d, s.whole, s.turned[k]);
             let share = end(0, at - s.u[0]).min(end(1, s.u[1] - at));
             let one = share * area(s.d);
+            // Pieces that are lapped, and a bar round an edge beside one that ends there, are
+            // one bar.
             match bars.last_mut() {
-                Some(b) if s.v - b.0 < 40.0 => b.1 = (b.1 + one).min(area(s.d)),
-                _ => bars.push((s.v, one)),
+                Some(b) if s.v - b.0 < 40.0 && !last && !s.between => {
+                    b.1 = (b.1 + one).min(area(s.d));
+                    b.2 = b.2.or(s.beam);
+                }
+                _ => bars.push((s.v, one, s.beam)),
             }
+            last = s.between;
+        }
+        let here = |b: &(f64, f64, Option<f64>)| {
+            shut[0].is_none_or(|edge| edge < b.0) && shut[1].is_none_or(|edge| b.0 < edge)
+        };
+        if bars.iter().filter(|b| here(b)).count() > 1 {
+            bars.retain(here);
         }
         if bars.len() < 2 {
             return 0.0;
@@ -856,7 +954,7 @@ impl Laid {
         let mut parts = vec![0.0f64; last + 1];
         for [a, b] in across {
             for i in 0..=last {
-                let ((v0, a0), (v1, a1)) = (bars[i], bars[i + 1]);
+                let ((v0, a0, _), (v1, a1, _)) = (bars[i], bars[i + 1]);
                 // The first and the last reach out to the edges.
                 let from = if i == 0 { f64::NEG_INFINITY } else { v0 };
                 let to = if i == last { f64::INFINITY } else { v1 };
@@ -871,7 +969,8 @@ impl Laid {
         // Between two bars there may be an opening.
         for (w, part) in bars.windows(2).zip(parts) {
             let gap = w[1].0 - w[0].0;
-            if part > 0.95 * gap && gap > self.widest.get().0 {
+            let in_beam = w[0].2.is_some() && w[0].2 == w[1].2;
+            if !in_beam && part > 0.95 * gap && gap > self.widest.get().0 {
                 self.widest.set((gap, [at, w[0].0]));
             }
         }

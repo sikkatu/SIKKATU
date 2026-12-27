@@ -47,6 +47,7 @@
 //! The events of the dialogue go to the trace of its session (PR 4.7,
 //! [`sikkatu_ops::trace`]).
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -394,6 +395,20 @@ fn release_digest(manifest: &Value) -> Value {
     })
 }
 
+/// What of the data of a refusal the model learns beside its words (PR 5.3): the numbers it may
+/// name by a pointer, and what there is to choose from.
+const DATA_TOLD: [&str; 5] = ["fixed", "have", "ids", "limit_mm", "size"];
+
+/// What the pointers `{{ref:answer/<op>/...}}` read of a reply: its result, or the data of its
+/// refusal; never where the plot lies.
+fn answer_of(r: &Reply) -> Value {
+    match (&r.error, &r.result) {
+        (Some(e), _) => without_location(&Value::Object(e.data.clone())),
+        (None, Some(v)) => without_location(v),
+        (None, None) => Value::Null,
+    }
+}
+
 /// What the model learns of a reply: never where the plot lies.
 fn result_value(r: &Reply) -> Value {
     if r.ok {
@@ -410,9 +425,15 @@ fn result_value(r: &Reply) -> Value {
                "issues": compact_issues(r.issues.as_deref().unwrap_or(&[]))})
     } else {
         let e = r.error.as_ref().expect("a refusal has its error");
-        json!({"op": r.op, "ok": false, "seq": r.seq, "error": {
+        let mut out = json!({"op": r.op, "ok": false, "seq": r.seq, "error": {
             "code": e.code.as_str(), "message": e.message,
-            "reason": e.data.get("reason"), "issues": compact_issues(&e.issues)}})
+            "reason": e.data.get("reason"), "issues": compact_issues(&e.issues)}});
+        let told = DATA_TOLD.iter().filter_map(|k| e.data.get_key_value(*k));
+        let told: Map<String, Value> = told.map(|(k, v)| (k.clone(), v.clone())).collect();
+        if !told.is_empty() {
+            out["error"]["data"] = Value::Object(told);
+        }
+        out
     }
 }
 
@@ -1068,6 +1089,8 @@ impl<'a> Chat<'a> {
         // it was a request of the dialogue itself: a refused call has its own.
         let mut spent = false;
         let mut spent_line: Option<String> = None;
+        // What the operations of the model answered, for the pointers of its words.
+        let mut answers: BTreeMap<String, Value> = BTreeMap::new();
         for _ in 0..STEPS_MAX {
             let req = Request {
                 task: TASK,
@@ -1150,6 +1173,7 @@ impl<'a> Chat<'a> {
                 lines.extend(said_of_roof(&r));
                 notes.push(note(&r));
                 results.push(result_value(&r));
+                answers.insert(c.op.clone(), answer_of(&r));
                 if r.ok && c.op == "export.all" && self.has_cad() {
                     let r = self.act("out.publish", "publish_reason");
                     lines.push(call_line(&r));
@@ -1217,9 +1241,10 @@ impl<'a> Chat<'a> {
             }
             // 5. The words, with the values of their pointers, then what to show.
             if !answer.say.trim().is_empty() {
-                let refs = Refs::of(&self.setup.root);
-                // The numbers of the brief and of its summary are not the model's claims.
-                let mut known = refs.brief_numbers();
+                let refs = Refs::of(&self.setup.root).with_answers(&answers);
+                // The numbers of the brief, of its summary and of what the user has fixed are
+                // not the model's claims.
+                let mut known = refs.told_numbers();
                 if let Some(t) = seen.summary.as_ref().and_then(|v| v["text"].as_str()) {
                     known.extend(numbers_of(t));
                 }

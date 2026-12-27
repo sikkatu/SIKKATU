@@ -34,7 +34,11 @@ pub struct Designed {
 
 /// The bars of a sample, with its model and the forces they were chosen for.
 pub fn designed(root: &Path, name: &str) -> Result<Designed, String> {
-    let p = crate::solve::loaded(root, name)?;
+    designed_of(crate::solve::loaded(root, name)?, name)
+}
+
+/// The same for a house with its loads.
+pub fn designed_of(p: Project, name: &str) -> Result<Designed, String> {
     let norms = sikkatu_norms::package(p.meta.norm_package.as_str())
         .ok_or(format!("{name}: no norm package"))?;
     let a = sikkatu_solve::analyse(&p, norms).map_err(|e| format!("{name}: {e:?}"))?;

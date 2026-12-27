@@ -205,6 +205,11 @@ impl ModelCalls {
         self
     }
 
+    /// What the caller asks the call to stop with, for the threads of an operation.
+    pub fn stop_flag(&self) -> Option<Arc<AtomicBool>> {
+        self.stop.clone()
+    }
+
     /// Whether the caller asked the call to stop.
     pub fn stopped(&self) -> bool {
         self.stop

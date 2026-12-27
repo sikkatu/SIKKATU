@@ -18,7 +18,8 @@
 //! ([`sikkatu_docs::legible`]) and its lists have all that its joints name, and with every
 //! rectangle of its slabs cut into four the numbers stay within [`Finer::LIMITS`]. What the
 //! columns bring down is shown beside the same loads counted by hand: the check `results`
-//! judges that in every house.
+//! judges that in every house. Then some of the houses go from their frame to their bars once
+//! more, with sizes a person has fixed ([`crate::sizes`], PR 5.3).
 //!
 //! The few numbers of each house stand in `tests/solve/houses.tsv`, the same on every machine;
 //! `--update` writes them, never in CI. A change of any step shows there house by house.
@@ -53,6 +54,8 @@ pub const MORE: [&str; 7] = [
 ];
 /// The first step, before the operations: the plan of the house and the report of the ground.
 const PLAN: &str = "plan";
+/// The last one: the same house with fixed sizes.
+const SIZES: &str = "sizes";
 /// The numbers of the houses.
 pub const KEPT: &str = "tests/solve/houses.tsv";
 const HEAD: [&str; 32] = [
@@ -118,7 +121,7 @@ struct House {
 }
 
 /// The names of the houses that go the way when none is asked for.
-fn houses() -> Vec<&'static str> {
+pub(crate) fn houses() -> Vec<&'static str> {
     HOUSES.into_iter().chain(MORE).collect()
 }
 
@@ -149,7 +152,7 @@ fn text(path: &Path) -> Result<&str, String> {
 }
 
 /// A directory with all that is in it.
-fn copy(from: &Path, to: &Path) -> std::io::Result<()> {
+pub(crate) fn copy(from: &Path, to: &Path) -> std::io::Result<()> {
     fs::create_dir_all(to)?;
     for e in fs::read_dir(from)? {
         let e = e?;
@@ -215,6 +218,21 @@ fn go(exe: &Path, dir: &Path, house: &House, until: &str) -> Result<Gone, String
             }
             _ => gone.wrong.push(format!("the look: {}", words(&reply))),
         }
+        if house.from.is_none() && gone.wrong.is_empty() {
+            let args = ["--sizes", &house.name, "--in", text(&first)?];
+            let (code, took) = child(exe, &args, &reply)?;
+            if code == SKIPPED {
+                return Ok(gone);
+            }
+            gone.took.push(Took {
+                step: SIZES.to_string(),
+                ..took
+            });
+            match code {
+                0 => print!("{}", words(&reply)),
+                _ => gone.wrong.push(format!("fixed sizes: {}", words(&reply))),
+            }
+        }
     }
     Ok(gone)
 }
@@ -272,11 +290,11 @@ pub fn faults(l: &Look) -> Vec<String> {
 }
 
 /// The exit code of a step with nothing to do.
-const SKIPPED: i32 = 3;
+pub(crate) const SKIPPED: i32 = 3;
 
 /// The parts of the way, each in a process of its own: `--plan NAME --in DIR --from PROJECT`,
-/// `--step OPERATION --in PROJECT`, `--look PROJECT --in THE-SAME-ONCE-MORE`. `None` when the
-/// words are for the whole command.
+/// `--step OPERATION --in PROJECT`, `--look PROJECT --in THE-SAME-ONCE-MORE`, `--sizes NAME --in
+/// PROJECT`. `None` when the words are for the whole command.
 fn part(args: &[String]) -> Option<Result<i32, String>> {
     let words: Vec<&str> = args.iter().map(String::as_str).collect();
     let done = match words[..] {
@@ -289,6 +307,7 @@ fn part(args: &[String]) -> Option<Result<i32, String>> {
             .map(|()| 0)
         }
         ["--step", op, "--in", project] => step(op, Path::new(project)),
+        ["--sizes", name, "--in", project] => crate::sizes::run(name, Path::new(project)),
         ["--look", project, "--in", again] => {
             crate::look::look(Path::new(project), Path::new(again)).and_then(|l| {
                 println!("{}", serde_json::to_string(&l).map_err(|e| e.to_string())?);
@@ -300,15 +319,23 @@ fn part(args: &[String]) -> Option<Result<i32, String>> {
     Some(done)
 }
 
+/// The model of a project as it is written.
+pub(crate) fn model_of(project: &Path) -> Result<Value, String> {
+    let text = fs::read_to_string(project.join("project.json"));
+    serde_json::from_str(&text.map_err(|e| e.to_string())?).map_err(|e| e.to_string())
+}
+
+/// Whether a house has a roof rafters are worked out for: one that is not flat.
+pub(crate) fn one_pitched_roof(model: &Value) -> bool {
+    let roofs = model["arch"]["roofs"].as_array().into_iter().flatten();
+    roofs.filter(|r| r["kind"] != "flat").count() == 1
+}
+
 fn step(op: &str, project: &Path) -> Result<i32, String> {
-    let model = || -> Result<Value, String> {
-        let text = fs::read_to_string(project.join("project.json"));
-        serde_json::from_str(&text.map_err(|e| e.to_string())?).map_err(|e| e.to_string())
-    };
     let args = match op {
         "struct.derive" => {
             // A sample may have its frame already.
-            let model = model()?;
+            let model = model_of(project)?;
             let framed = model["struct"]["columns"].as_array();
             if framed.is_some_and(|c| !c.is_empty()) {
                 return Ok(SKIPPED);
@@ -316,11 +343,8 @@ fn step(op: &str, project: &Path) -> Result<i32, String> {
             json!({"country": "th"})
         }
         "roof.run" => {
-            // Rafters are worked out for one pitched roof; where it snows they are of timber if
-            // that holds it.
-            let model = model()?;
-            let roofs = model["arch"]["roofs"].as_array().into_iter().flatten();
-            if roofs.filter(|r| r["kind"] != "flat").count() != 1 {
+            // Where it snows they are of timber if that holds the roof.
+            if !one_pitched_roof(&model_of(project)?) {
                 return Ok(SKIPPED);
             }
             let name = project.file_name().and_then(|n| n.to_str());
@@ -534,7 +558,7 @@ pub fn page(gone: &[Gone]) -> String {
         });
         out.push_str(&format!("| {} | {cells} |\n", g.name));
     }
-    let steps: Vec<&str> = std::iter::once(PLAN).chain(STEPS).collect();
+    let steps: Vec<&str> = [PLAN].into_iter().chain(STEPS).chain([SIZES]).collect();
     for (what, of, digits) in [
         ("Seconds", (|t: &Took| t.seconds) as fn(&Took) -> f64, 2),
         ("Peak of memory, MiB", |t: &Took| t.mib, 0),

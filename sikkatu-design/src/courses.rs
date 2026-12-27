@@ -14,10 +14,12 @@ use sikkatu_model::rebar::Role;
 
 use crate::beam::{Face, Judge, Line, Ready, Tied};
 use crate::laps::{Pieces, TooLong, NEVER};
+use crate::mats::Rib;
+use crate::plan::Axis;
 use crate::practice::practice;
-use crate::rod::{length, plus, times, P3};
+use crate::rod::{length, longer, plus, times, P3};
 use crate::space::Body;
-use crate::yard::{stations, Lay, Stirrups, Yard};
+use crate::yard::{stations, Lay, Stirrups, Yard, TOUCH};
 
 /// A line of the plan with the ways along it and across it.
 #[derive(Clone, Copy, Debug)]
@@ -63,6 +65,8 @@ pub struct Course<'c, 'a> {
     pub line: &'c Line<'a>,
     pub tied: &'c Tied,
     pub ready: Vec<Ready<'a>>,
+    /// How far under its top the bars of the lower nets of the slabs begin that cross it.
+    pub net: f64,
 }
 
 /// An end of a bar.
@@ -91,6 +95,7 @@ impl Tip {
 }
 
 /// The bars of a line that are alike.
+#[derive(Clone)]
 struct Strand {
     role: Role,
     part: String,
@@ -101,6 +106,10 @@ struct Strand {
     tips: [Tip; 2],
     /// The bodies that keep their place.
     bodies: Vec<u32>,
+    /// Of bars in one row with those in the corners: whether of the top, and of what face; and how
+    /// far beside the corners the bars lie there on the two sides.
+    face: Option<(bool, Face)>,
+    lanes: [f64; 2],
 }
 
 impl Strand {
@@ -114,6 +123,54 @@ impl Strand {
             out.push(f.at(u[1], v, self.z - down[1]));
         }
         out
+    }
+
+    /// Whether these are the bars in the corners of the stirrups.
+    fn corner(&self) -> bool {
+        matches!(self.role, Role::Top | Role::Bottom)
+    }
+
+    /// From where to where one of them goes when it is as short as it may be.
+    fn shortest(&self) -> [f64; 2] {
+        let of = |t: &Tip| t.down.map_or(t.room, |_| 0.0);
+        let [a, b] = &self.tips;
+        [a.u + of(a), b.u - of(b)]
+    }
+
+    /// How far it goes down at its ends, as short as it may be.
+    fn least(&self) -> [f64; 2] {
+        self.tips.map(|t| t.down.map_or(0.0, |d| d[0]))
+    }
+
+    /// One of its bars as a body, as long as it may be.
+    fn body(&self, yard: &Yard, judge: &Judge, f: &Frame, v: f64) -> Body {
+        let r = judge.radius(self.d as f64);
+        yard.body(self.d, false, &self.longest(f, v), r)
+    }
+
+    /// Bars of it: the first one as short as it may be, how much longer its ends may be, and
+    /// where the others are along the way `beside`.
+    fn lay(
+        &self,
+        judge: &Judge,
+        line: Vec<P3>,
+        room: [f64; 2],
+        beside: P3,
+        places: Vec<f64>,
+    ) -> Lay {
+        let sum = room[0] + room[1];
+        Lay {
+            part: self.part.clone(),
+            role: self.role,
+            d: self.d,
+            ties: false,
+            line,
+            r: judge.radius(self.d as f64),
+            room: sum,
+            start: if sum > 0.0 { room[0] / sum } else { 0.5 },
+            along: beside,
+            places,
+        }
     }
 
     /// As long as it may be.
@@ -171,12 +228,38 @@ impl<'a> Course<'_, 'a> {
     }
 
     /// The rows of bars between those in the corners: how high each is, and their places.
-    fn rows(&self, judge: &Judge, f: Face, top: bool) -> Vec<(f64, Vec<f64>)> {
+    fn rows(&self, yard: &Yard, judge: &Judge, f: Face, top: bool) -> Vec<(f64, Vec<f64>)> {
         let places = judge.places(self.line, self.line.spans[0].b, f, top);
         let at = |second: bool| self.height(judge, top, second, f.more.d);
-        let rows = [at(false), at(true)].into_iter();
-        let rows = rows.zip(places.unwrap_or_default());
+        let [first, mut second] = places.unwrap_or_default();
+        if yard.order > 0 {
+            // In a low beam of thick stirrups their ends have no way past a second row beside
+            // their legs.
+            let passes = |v: f64| self.passes(yard, (v, at(true)), f.more.d, top);
+            second = judge.nearer(f, top, &second, passes).unwrap_or(second);
+        }
+        let rows = [(at(false), first), (at(true), second)].into_iter();
         rows.filter(|r| !r.1.is_empty()).collect()
+    }
+
+    /// Whether the ends of the stirrups that come from the corners of a face pass a bar at `v`,
+    /// `z` high.
+    fn passes(&self, yard: &Yard, (v, z): (f64, f64), d: i64, top: bool) -> bool {
+        let (l, tie) = (self.line, yard.tie.d);
+        let s = &l.spans[0];
+        let corner = yard.corner(self.tied.top.max(self.tied.bottom));
+        let axis = Axis {
+            along_x: self.frame.along_x,
+            at: self.frame.across,
+            from: self.axes[0],
+            to: self.axes[self.axes.len() - 1],
+        };
+        let of = [tie, corner, yard.hook()[1]];
+        let rib = Rib::new(axis, ([s.b, s.h], self.top), l, of);
+        // Those of the bottom come up as those of the top come down.
+        let low = self.top - s.h + l.under + tie / 2.0;
+        let z = if top { z } else { rib.ties - (z - low) };
+        rib.passes(v, z, practice().spacer_mm.ribs * d as f64)
     }
 
     /// Where a top bar turns down in the last support, and how far down it goes there.
@@ -223,13 +306,20 @@ impl<'a> Course<'_, 'a> {
                 v,
                 tips,
                 bodies: Vec::new(),
+                face: None,
+                lanes: [0.0; 2],
             };
-        // Along the bottom, straight to the far sides of the last supports.
+        // Along the bottom, straight to the far sides of the last supports: in the ground with more
+        // concrete over their ends than over the stirrups.
+        let over = match self.mark.0 {
+            true => l.beside.max(judge.norms.details().cover.ground),
+            false => l.beside,
+        };
         let bottom = [0usize, 1].map(|end| {
             let sign = if end == 0 { 1.0 } else { -1.0 };
-            let has = l.supports[end * last].width - l.beside;
+            let has = l.supports[end * last].width - over;
             let room = (has - held(t.bottom)).clamp(0.0, ROOM);
-            Tip::straight(self.far(end) + sign * l.beside, room)
+            Tip::straight(self.far(end) + sign * over, room)
         });
         let row = |top: bool, d: i64| {
             let v = self.side(judge, d) - yard.sits(d);
@@ -245,27 +335,55 @@ impl<'a> Course<'_, 'a> {
                 [0, 1].map(|end| self.down(judge, end, t.top)),
             ),
         ];
-        // Over the supports, the same way past both faces.
-        let far = |j: usize| l.supports[j].width / 2.0 + t.over[j].reach;
+        // Over the supports, the same way past both faces; but not past the middle of a short span,
+        // where those over its other support begin.
+        let beside = |j: usize, end: usize| match end {
+            0 => j.checked_sub(1),
+            _ => Some(j + 1).filter(|n| *n <= last),
+        };
+        let far = |j: usize, end: usize| {
+            let next = beside(j, end).filter(|n| t.over[*n].row.n > 0);
+            let half = next.map_or(f64::INFINITY, |n| {
+                let [a, b] = self.free(n.min(j));
+                (b - a) / 2.0
+            });
+            l.supports[j].width / 2.0 + t.over[j].reach.min(half)
+        };
         for (j, e) in t.over.iter().enumerate().filter(|(_, e)| e.row.n > 0) {
             let tips = [0usize, 1].map(|end| {
                 let sign = if end == 0 { -1.0 } else { 1.0 };
                 if j == end * last {
                     return self.down(judge, end, e.row.d);
                 }
-                // A little farther, when those over the next support leave room.
+                // A little farther, when those over the next support leave room; a little less far,
+                // where they meet these.
                 let next = if end == 0 { j - 1 } else { j + 1 };
                 let other = if t.over[next].row.n > 0 {
-                    far(next)
+                    far(next, 1 - end)
                 } else {
                     0.0
                 };
-                let between = (self.axes[next] - self.axes[j]).abs() - far(j) - other;
-                let room = ((between - gap) / 2.0).clamp(0.0, ROOM);
-                Tip::straight(self.axes[j] + sign * (far(j) + room), room)
+                let between = (self.axes[next] - self.axes[j]).abs() - far(j, end) - other;
+                let room = ((between - gap) / 2.0).clamp(-gap / 2.0, ROOM);
+                let u = self.axes[j] + sign * (far(j, end) + room);
+                Tip::straight(u, room.max(0.0))
             });
-            for r in self.rows(judge, t.top_at(j), true) {
-                out.push(strand(Role::OverSupport, j.min(last - 1), e.row.d, r, tips));
+            let first = self.height(judge, true, false, e.row.d);
+            for r in self.rows(yard, judge, t.top_at(j), true) {
+                // Those of a second row turn down before those over them in the corners.
+                let before = practice().spacer_mm.ribs * (t.top + e.row.d) as f64 / 2.0 + 2.0;
+                let deeper = first - r.0;
+                let mut tips = tips;
+                for (tip, inward) in tips.iter_mut().zip([1.0, -1.0]) {
+                    if let Some([least, most]) = tip.down.filter(|_| deeper > 1.0) {
+                        let most = most - deeper;
+                        tip.u += inward * before;
+                        tip.down = Some([least.min(most), most]);
+                    }
+                }
+                let mut s = strand(Role::OverSupport, j.min(last - 1), e.row.d, r, tips);
+                s.face = (deeper <= 1.0).then(|| (true, t.top_at(j)));
+                out.push(s);
             }
         }
         // Along the spans and into the supports; where those of two spans meet, end to end.
@@ -285,11 +403,19 @@ impl<'a> Course<'_, 'a> {
                 if meets && wide / 2.0 < past + gap {
                     return Tip::straight(self.axes[j] - sign * gap, 0.0);
                 }
-                let has = (past + ROOM).min(wide - l.beside).max(0.0);
+                let far = match meets {
+                    true => (self.axes[j] - free[end]).abs() - gap,
+                    false => wide - l.beside,
+                };
+                let has = (past + ROOM).min(far).max(0.0);
                 Tip::straight(free[end] + sign * has, (has - past).max(0.0))
             });
-            for r in self.rows(judge, t.bottom_of(i), false) {
-                out.push(strand(Role::InSpan, i, e.row.d, r, tips));
+            let first = self.height(judge, false, false, e.row.d);
+            for r in self.rows(yard, judge, t.bottom_of(i), false) {
+                let first = (r.0 - first).abs() <= 1.0;
+                let mut s = strand(Role::InSpan, i, e.row.d, r, tips);
+                s.face = first.then(|| (false, t.bottom_of(i)));
+                out.push(s);
             }
         }
         out
@@ -306,6 +432,19 @@ pub fn lay(yard: &mut Yard, judge: &Judge, courses: &[Course]) {
                 let line = s.between(&c.frame, *v, s.tips.map(|t| t.u), [0.0; 2]);
                 let body = yard.body(s.d, false, &line, 0.0);
                 s.bodies.push(yard.space.put(body));
+            }
+        }
+    }
+    // The pieces of a long bar will lie beside each other: the ends of the others keep off both
+    // places.
+    let mut kept: Vec<u32> = Vec::new();
+    for (c, strands) in courses.iter().zip(&all) {
+        for s in strands.iter().filter(|s| s.corner() && c.lapped(judge, s)) {
+            for v in &s.v {
+                let aside = v - v.signum() * practice().spacer_mm.ribs * s.d as f64;
+                let line = s.between(&c.frame, aside, s.tips.map(|t| t.u), [0.0; 2]);
+                let body = yard.body(s.d, false, &line, 0.0);
+                kept.push(yard.space.put(body));
             }
         }
     }
@@ -343,11 +482,15 @@ pub fn lay(yard: &mut Yard, judge: &Judge, courses: &[Course]) {
                         .map(move |i| by * f64::from(i))
                         .take_while(move |v| *v <= to)
                 };
-                // Not farther down than there is room, and no less than a bend needs.
+                // Not farther down than there is room, and no less than a bend needs; where there
+                // is no such place, a thickness less than that.
                 let d = all[alike[0]][n].d as f64;
-                let least = (own.leg_bars * d).max(own.leg_mm).min(down[1]);
-                let mut tried = steps(down[1] - least, 10.0)
-                    .flat_map(|less| steps(most, 5.0).map(move |by| (by, down[1] - less)));
+                let least = (own.leg_bars * d).max(own.leg_mm);
+                let down_to = |least: f64| {
+                    let shorter = steps((down[1] - least).max(0.0), 10.0);
+                    shorter.flat_map(|less| steps(most, 5.0).map(move |by| (by, down[1] - less)))
+                };
+                let mut tried = down_to(least).chain(down_to(least - d));
                 tried
                     .find(|(by, down)| free(*by, *down))
                     .unwrap_or((0.0, down[1]))
@@ -362,22 +505,36 @@ pub fn lay(yard: &mut Yard, judge: &Judge, courses: &[Course]) {
                     tip.down = tip.down.map(|d| [d[0].min(*most), *most]);
                 }
                 strand.bodies.iter().for_each(|b| yard.space.take(*b));
-                let r = judge.radius(strand.d as f64);
                 let bodies = strand.v.iter().map(|v| {
-                    let line = strand.longest(&f, *v);
-                    let body = yard.body(strand.d, false, &line, r);
+                    let body = strand.body(yard, judge, &f, *v);
                     yard.space.put(body)
                 });
                 strand.bodies = bodies.collect();
             }
         }
     }
+    kept.into_iter().for_each(|b| yard.space.take(b));
     for (c, strands) in courses.iter().zip(&mut all) {
-        for n in 0..strands.len() {
-            let beside: Vec<Between> = strands.iter().map(Between::of).collect();
-            c.settle(yard, judge, &mut strands[n], &beside);
+        // Those of the top first: the ends of the stirrups had better come there.
+        let mut order: Vec<usize> = (0..strands.len()).collect();
+        order.sort_by_key(|n| strands[*n].role != Role::Top);
+        let mut alone = Vec::new();
+        for n in order {
+            c.settle(yard, judge, strands, n, &mut alone);
         }
     }
+}
+
+/// How much of a line is in none of these parts of it.
+fn bare(line: [f64; 2], parts: &[[f64; 2]]) -> f64 {
+    let mut parts = parts.to_vec();
+    parts.sort_by(|a, b| a[0].total_cmp(&b[0]));
+    let (mut at, mut out) = (line[0], 0.0);
+    for [a, b] in parts {
+        out += (a.min(line[1]) - at).max(0.0);
+        at = at.max(b);
+    }
+    out + (line[1] - at).max(0.0)
 }
 
 /// Puts the stirrups round the bars of the lines.
@@ -385,6 +542,50 @@ pub fn tie(yard: &mut Yard, judge: &Judge, courses: &[Course]) {
     for c in courses {
         for i in 0..c.ids.len() {
             c.stirrups(yard, judge, i);
+        }
+    }
+}
+
+/// Where a piece of a long bar lies that is not in its corner: beside the one there, under it, or
+/// on the way from the corner to the middle of the beam, where the ends of a stirrup go round both.
+#[derive(Clone, Copy, PartialEq)]
+enum Off {
+    Beside,
+    Across,
+    Under,
+}
+
+/// A row of bars that makes way for those ends: which one, how far from each side it keeps, and
+/// where across the beam its bars lie then.
+type Moved = (usize, [f64; 2], Vec<f64>);
+
+/// How the pieces of a long bar lie beside each other: every second of them, or every first, out
+/// of the corner, and each of its ends so much shorter.
+#[derive(Clone, Copy)]
+struct Lane {
+    which: usize,
+    off: Off,
+    short: [f64; 2],
+}
+
+impl Lane {
+    fn of(which: usize, off: Off) -> Lane {
+        Lane {
+            which,
+            off,
+            short: [0.0; 2],
+        }
+    }
+
+    /// How much nearer to the middle of the beam a piece `i` lies than its corner, and how much
+    /// deeper, when a bar takes so much.
+    fn aside(&self, i: usize, thick: f64) -> [f64; 2] {
+        let half = thick / core::f64::consts::SQRT_2;
+        match self.off {
+            _ if i % 2 != self.which => [0.0; 2],
+            Off::Beside => [thick, 0.0],
+            Off::Across => [half, half],
+            Off::Under => [0.0, thick],
         }
     }
 }
@@ -399,7 +600,7 @@ struct Between {
 
 impl Between {
     fn of(s: &Strand) -> Between {
-        let corner = matches!(s.role, Role::Top | Role::Bottom);
+        let corner = s.corner();
         Between {
             z: s.z,
             v: if corner { Vec::new() } else { s.v.clone() },
@@ -410,11 +611,25 @@ impl Between {
 }
 
 impl Course<'_, '_> {
-    /// The bars of a strand as they are cut: whole, or of pieces when no bar of the shops is long
-    /// enough.
-    fn settle(&self, yard: &mut Yard, judge: &Judge, s: &mut Strand, beside: &[Between]) {
-        let (f, r) = (self.frame, judge.radius(s.d as f64));
+    /// Whether no bar of the shops is long enough for one of a strand.
+    fn lapped(&self, judge: &Judge, s: &Strand) -> bool {
+        let whole = s.between(&self.frame, s.v[0], s.shortest(), s.least());
         let stock = judge.shop.stock[judge.shop.stock.len() - 1] as f64;
+        length(&whole, judge.radius(s.d as f64)) > stock
+    }
+
+    /// The bars of the strand `n` as they are cut: whole, or of pieces when no bar of the shops is
+    /// long enough. `alone` are the parts of the line where a corner of its stirrups has one bar
+    /// that sits in it: there their ends may go round it.
+    fn settle(
+        &self,
+        yard: &mut Yard,
+        judge: &Judge,
+        strands: &mut [Strand],
+        n: usize,
+        alone: &mut Vec<[f64; 2]>,
+    ) {
+        let s = &mut strands[n];
         // Both ends alike, so that it cannot be laid the wrong way round.
         if let [Some(a), Some(b)] = s.tips.map(|t| t.down) {
             let (least, most) = (a[0].max(b[0]), a[1].min(b[1]));
@@ -423,104 +638,210 @@ impl Course<'_, '_> {
             }
         }
         // As short as it may be.
-        let least = s.tips.map(|t| t.down.map_or(0.0, |d| d[0]));
-        let room = s.tips.map(|t| t.room());
-        let straight = |k: usize| {
-            if s.tips[k].down.is_none() {
-                room[k]
-            } else {
-                0.0
-            }
-        };
-        let [from, to] = [s.tips[0].u + straight(0), s.tips[1].u - straight(1)];
-        let lay = |line: Vec<P3>, room: [f64; 2], places: Vec<f64>| {
-            let sum: f64 = room[0] + room[1];
-            Lay {
-                part: s.part.clone(),
-                role: s.role,
-                d: s.d,
-                ties: false,
-                line,
-                r,
-                room: sum,
-                start: if sum > 0.0 { room[0] / sum } else { 0.5 },
-                along: f.beside(),
-                places,
-            }
-        };
-        let whole = s.between(&f, s.v[0], [from, to], least);
-        let long = length(&whole, r);
-        if long <= stock {
-            // No longer than the longest bar there is.
-            let part = ((stock - long) / (room[0] + room[1]).max(1.0)).min(1.0);
-            let places = s.v.iter().map(|v| v - s.v[0]).collect();
-            yard.lays.push(lay(whole, room.map(|k| k * part), places));
+        let whole = s.between(&self.frame, s.v[0], s.shortest(), s.least());
+        let long = length(&whole, judge.radius(s.d as f64));
+        let stock = judge.shop.stock[judge.shop.stock.len() - 1] as f64;
+        if long > stock {
+            self.lap(yard, judge, strands, n, alone);
             return;
         }
+        // No longer than the longest bar there is.
+        let room = s.tips.map(|t| t.room());
+        let part = ((stock - long) / (room[0] + room[1]).max(1.0)).min(1.0);
+        let places = s.v.iter().map(|v| v - s.v[0]).collect();
+        let room = room.map(|k| k * part);
+        let bar = s.lay(judge, whole, room, self.frame.beside(), places);
+        yard.lays.push(bar);
+        if s.corner() {
+            alone.push(s.shortest());
+        }
+    }
+
+    /// The bars of a strand that no bar of the shops is long enough for, of pieces.
+    fn lap(
+        &self,
+        yard: &mut Yard,
+        judge: &Judge,
+        strands: &mut [Strand],
+        at: usize,
+        alone: &mut Vec<[f64; 2]>,
+    ) {
+        let s = strands[at].clone();
+        let (f, r) = (self.frame, judge.radius(s.d as f64));
+        let (top, least, [from, to]) = (s.role == Role::Top, s.least(), s.shortest());
         // How much longer an end is than the way along the line to it.
         let extra = [0usize, 1].map(|k| match s.tips[k].down {
             Some(_) => least[k] - judge.bent(s.d as f64),
             None => 0.0,
         });
-        let cut = self.pieces(judge, s, beside, [from, to], extra);
+        let beside: Vec<Between> = strands.iter().map(Between::of).collect();
+        let cut = self.pieces(judge, &s, &beside, [from, to], extra);
         s.bodies.iter().for_each(|b| yard.space.take(*b));
-        // The pieces of the bar `v` with the places between the bars where they lie beside each
-        // other: every second of them, or every first, nearer to the middle or deeper.
-        let up = if s.role == Role::Top { -1.0 } else { 1.0 };
+        // The pieces of the bar `n` as short as they may be, and how much longer their ends may be.
         let thick = practice().spacer_mm.ribs * s.d as f64;
-        let pieces = |n: usize, (which, deep): (usize, bool)| -> Vec<(Vec<P3>, [f64; 2])> {
+        let pieces = |n: usize, w: Lane| -> Vec<(Vec<P3>, [f64; 2])> {
             let v = s.v[n];
             let of = |i: usize| {
-                let (u, tips) = cut.piece(i, [from, to], n % 2 == 1);
-                let ends = |all: [f64; 2]| [0, 1].map(|k| if tips[k] { all[k] } else { 0.0 });
-                let by = if i % 2 == which { thick } else { 0.0 };
-                let (side, z) = match deep {
-                    false => (-v.signum() * by, 0.0),
-                    true => (0.0, up * by),
-                };
-                let line = s.between(&f, v + side, u, ends(least));
+                let (mut u, tips) = cut.piece(i, [from, to], n % 2 == 1);
+                let [by, down] = w.aside(i, thick);
+                let side = -v.signum() * by;
+                let z = if top { -down } else { down };
+                let own = |all: [f64; 2]| [0, 1].map(|k| if tips[k] { all[k] } else { 0.0 });
+                let (down, mut room) = (own(least), own(s.tips.map(|t| t.room())));
+                for k in (0..2).filter(|k| tips[*k]) {
+                    match s.tips[k].down {
+                        Some(_) => {
+                            u[k] += [w.short[k], -w.short[k]][k];
+                            room[k] = (room[k] + z.min(0.0)).max(0.0);
+                        }
+                        None => room[k] = (room[k] - w.short[k]).max(0.0),
+                    }
+                }
+                let line = s.between(&f, v + side, u, down);
                 let line = line.iter().map(|p| plus(*p, [0.0, 0.0, z])).collect();
-                (line, ends(room))
+                (line, room)
             };
             (0..cut.count()).map(of).collect()
         };
+        // From where to where its pieces go, and how far those out of the corner lie from it.
+        let parts = |n: usize| -> Vec<[f64; 2]> {
+            let of = |i: usize| cut.piece(i, [from, to], n % 2 == 1).0;
+            (0..cut.count()).map(of).collect()
+        };
+        let leaves = |n: usize, w: &Lane| -> Vec<([f64; 2], f64)> {
+            let all = parts(n).into_iter().enumerate();
+            let all = all.map(|(i, part)| (part, w.aside(i, thick)[0]));
+            all.filter(|(_, by)| *by > 0.0).collect()
+        };
+        // Where the ends of a stirrup may go round this corner: round the pieces in it without
+        // what they share with the others, there they are alone, or everywhere.
+        let sits = |n: usize, w: &Lane| -> Vec<[f64; 2]> {
+            if w.off == Off::Across {
+                return vec![[from, to]];
+            }
+            let all = parts(n);
+            let of = |i: usize| {
+                let others = all.iter().enumerate().filter(|(j, _)| *j != i);
+                others.fold(all[i], |[a, b], (_, [c, d])| {
+                    let a = if *c <= a { a.max(*d) } else { a };
+                    let b = if *d >= b { b.min(*c) } else { b };
+                    [a, b]
+                })
+            };
+            (0..all.len())
+                .filter(|i| i % 2 != w.which)
+                .map(of)
+                .collect()
+        };
+        // The bars between those in the corners make room for a piece beside its corner.
+        let rows: Vec<usize> = (0..strands.len())
+            .filter(|k| strands[*k].face.is_some_and(|q| q.0 == top))
+            .collect();
+        let mut aside: [Vec<([f64; 2], f64)>; 2] = Default::default();
         let mut bodies = Vec::new();
         for n in 0..s.v.len() {
-            // The less of the bar leaves the corner of the stirrups the better.
-            let aside = |which: usize| -> f64 {
-                let all = pieces(n, (which, false));
+            // There is to be a corner with a bar in it alone all along the line, and the less of
+            // the bar leaves the corner the better.
+            let without = |w: &Lane| -> f64 {
+                bare([from, to], &[alone.as_slice(), &sits(n, w)].concat()).round()
+            };
+            let price = |which: usize| -> [f64; 2] {
+                let w = Lane::of(which, Off::Beside);
+                let all = pieces(n, w);
                 let of = all.iter().enumerate().filter(|(i, _)| i % 2 == which);
-                of.map(|(_, p)| length(&p.0, r)).sum()
+                [without(&w), of.map(|(_, p)| length(&p.0, r)).sum()]
             };
-            let less = usize::from(aside(1) <= aside(0));
-            let ways = [
-                (less, false),
-                (1 - less, false),
-                (less, true),
-                (1 - less, true),
-            ];
-            let drawn = |way: &(usize, bool)| -> Vec<Body> {
-                let all = pieces(n, *way).into_iter();
-                all.map(|(line, _)| yard.body(s.d, false, &line, r))
-                    .collect()
+            let less = usize::from(price(1) <= price(0));
+            let ways = [Off::Beside, Off::Across, Off::Under];
+            let ways = ways.map(|off| [less, 1 - less].map(|which| Lane::of(which, off)));
+            let mut ways = ways.concat();
+            if n + 1 == s.v.len() {
+                // The last corner has to give what the others do not.
+                ways.sort_by_key(|w| without(w) > 0.0);
+            }
+            // As long as they may get.
+            let drawn = |w: &Lane| -> Vec<Body> {
+                let of = |(line, room): (Vec<P3>, [f64; 2])| {
+                    let sum = room[0] + room[1];
+                    let line = longer(&line, sum, room[0] / sum.max(1e-9));
+                    yard.body(s.d, false, &line, r)
+                };
+                pieces(n, *w).into_iter().map(of).collect()
             };
-            let free = |way: &&(usize, bool)| {
-                let all = drawn(way);
-                all.iter().all(|b| yard.free(b, &bodies))
+            // The places of the bars of the rows beside it, when they have to move.
+            let moved = |w: &Lane| -> Option<Vec<Moved>> {
+                let mut aside = aside.clone();
+                aside[n].extend(leaves(n, w));
+                let mut out = Vec::new();
+                for k in &rows {
+                    let o = &strands[*k];
+                    let here = |p: &[f64; 2]| p[0] < o.tips[1].u && o.tips[0].u < p[1];
+                    let lanes = [0, 1].map(|n| {
+                        let of = aside[n].iter().filter(|(part, _)| here(part));
+                        of.fold(0.0, |a: f64, (_, by)| a.max(*by))
+                    });
+                    if lanes == o.lanes {
+                        continue;
+                    }
+                    let (_, face) = o.face?;
+                    let of = (self.line.spans[0].b, face, top);
+                    let v = judge.first_row(self.line, of, o.v.len() as u32, lanes)?;
+                    let but = [o.bodies.as_slice(), &bodies].concat();
+                    let all: Vec<Body> = v.iter().map(|v| o.body(yard, judge, &f, *v)).collect();
+                    let good = all.iter().all(|b| yard.free(b, &but));
+                    if !good || !yard.roomy(&all, [0.0; 3], top, &but) {
+                        return None;
+                    }
+                    out.push((*k, lanes, v));
+                }
+                Some(out)
             };
-            let roomy = |way: &&(usize, bool)| {
-                yard.roomy(&drawn(way), [0.0; 3], s.role == Role::Top, &bodies)
+            let free = |w: &Lane, but: &[u32]| drawn(w).iter().all(|b| yard.free(b, but));
+            // The lower net of a thin slab goes over the bars of the beam: they come no lower.
+            let high = |w: &Lane| {
+                let low = s.z - w.aside(w.which, thick)[1] - thick / 2.0;
+                !top || low + TOUCH >= self.top - self.net
             };
-            let best = ways.iter().find(|w| free(w) && roomy(w));
-            let way = *best.or_else(|| ways.iter().find(free)).unwrap_or(&ways[0]);
+            // As they are, or with an end that is a little shorter.
+            let all = ways.iter().copied().flat_map(|w| {
+                let by = (0..9).map(|i| 10.0 * f64::from(i));
+                let short = by.flat_map(|by| [[by, 0.0], [0.0, by], [by, by]]);
+                short.map(move |short| Lane { short, ..w })
+            });
+            let all: Vec<Lane> = all.collect();
+            let mut but = bodies.clone();
+            but.extend(rows.iter().flat_map(|k| &strands[*k].bodies));
+            let best = all.iter().find_map(|w| {
+                let good = high(w) && free(w, &but);
+                let good = good && yard.roomy(&drawn(w), [0.0; 3], top, &but);
+                good.then(|| Some((*w, moved(w)?))).flatten()
+            });
+            let tight = best.is_none();
+            let (way, moved) = best.unwrap_or_else(|| {
+                let free = all.iter().find(|w| free(w, &bodies));
+                (*free.unwrap_or(&ways[0]), Vec::new())
+            });
+            let laid: Vec<Body> = drawn(&way);
+            bodies.extend(laid.into_iter().map(|b| yard.space.put(b)));
             for (line, room) in pieces(n, way) {
-                let body = yard.body(s.d, false, &line, r);
-                bodies.push(yard.space.put(body));
-                yard.lays.push(lay(line, room, vec![0.0]));
+                yard.lays
+                    .push(s.lay(judge, line, room, f.beside(), vec![0.0]));
+            }
+            if s.corner() {
+                alone.extend(sits(n, &way));
+            }
+            aside[n].extend(leaves(n, &way));
+            for (k, lanes, v) in moved {
+                let o = &mut strands[k];
+                (o.lanes, o.v) = (lanes, v);
+                o.bodies.iter().for_each(|b| yard.space.take(*b));
+                let all: Vec<Body> = o.v.iter().map(|v| o.body(yard, judge, &f, *v)).collect();
+                o.bodies = all.into_iter().map(|b| yard.space.put(b)).collect();
             }
             yard.laps += cut.ends.len() as u64;
+            yard.tight += usize::from(tight);
         }
-        s.bodies = bodies;
+        strands[at].bodies = bodies;
     }
 
     /// Where the bars of a pair are lapped: where they are needed the least and there is room
@@ -650,6 +971,141 @@ impl Course<'_, '_> {
             yard.stirrups(&stirrups, &at, |yard, u, ways, end| {
                 yard.ring(f.at(u, *v, middle), [*wide, half[1]], ways, r, end)
             });
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::acts::Run;
+    use crate::beam::{Extra, Row, Span, Support, Ties};
+    use crate::practice::{Shop, TieBar};
+    use sikkatu_norms::package;
+
+    /// Supports 300 wide at 0, 1600 and 7600: the bars over the first reach 500 past its face and
+    /// those over the second 900 past both. In the short span these end at its middle, for past it
+    /// those of the first are, with 60 mm to spare each where there is room; past the other face
+    /// they have all of their 900.
+    #[test]
+    fn bars_over_near_supports_meet_in_the_middle() {
+        let norms = package("sp-ru").unwrap();
+        let shop = Shop::of(None, norms, "A500", "A500").unwrap();
+        let tie = TieBar {
+            grade: "A240".into(),
+            class: "A240".into(),
+            d: 8.0,
+            ribbed: false,
+            rsw: 170.0,
+        };
+        let judge = Judge {
+            norms,
+            rebar: "A500",
+            tie: &tie,
+            shop: &shop,
+        };
+        let run = Run {
+            id: "bem-1".into(),
+            places: Vec::new(),
+            free: Vec::new(),
+            meets: Vec::new(),
+        };
+        let span = |length: f64| Span {
+            run: &run,
+            b: 300.0,
+            h: 400.0,
+            length,
+            concrete: "B25",
+            hung: Vec::new(),
+        };
+        let support = Support {
+            crossed: None,
+            busy: false,
+            width: 300.0,
+            posts: None,
+        };
+        let line = Line {
+            spans: vec![span(1600.0), span(6000.0)],
+            supports: vec![support; 3],
+            under: 25.0,
+            over: 25.0,
+            beside: 25.0,
+            row: 60.0,
+        };
+        let tied = Tied {
+            top: 12,
+            bottom: 12,
+            over: vec![reaching(500.0), reaching(900.0), reaching(900.0)],
+            under: vec![Extra::default(); 2],
+            ties: vec![
+                Ties {
+                    dense: 150,
+                    step: 150,
+                    zone: 0.0,
+                    used: 0.5,
+                };
+                2
+            ],
+        };
+        let course = Course {
+            ids: vec!["bem-1", "bem-2"],
+            mark: (false, 1),
+            frame: Frame {
+                along_x: true,
+                across: 0.0,
+            },
+            top: 3200.0,
+            axes: vec![0.0, 1600.0, 7600.0],
+            line: &line,
+            tied: &tied,
+            ready: Vec::new(),
+            net: 100.0,
+        };
+        let yard = Yard::new(&tie, norms.details(), 0);
+        let all = course.strands(&yard, &judge);
+        let over = all.iter().filter(|s| s.role == Role::OverSupport);
+        let ends: Vec<[f64; 2]> = over.map(|s| s.tips.map(|t| t.u)).collect();
+        assert_eq!(ends.len(), 3);
+        // The faces of the short span are at 150 and 1450, its middle is at 800.
+        let gap = practice().bars.over_mm / 2.0;
+        assert!((ends[0][1] - (650.0 + 60.0)).abs() < 1.0, "{ends:?}");
+        assert!((ends[1][0] - (800.0 - 60.0)).abs() < 1.0, "{ends:?}");
+        assert!(ends[1][0] - ends[0][1] >= gap, "{ends:?}");
+        // On its other side the same bar has all of its 900.
+        assert!(
+            (ends[1][1] - (1750.0 + 900.0 + 60.0)).abs() < 1.0,
+            "{ends:?}"
+        );
+        // Where both want more than the half, they leave a gap between them there.
+        let tied = Tied {
+            over: vec![reaching(1200.0), reaching(1200.0), reaching(900.0)],
+            ..tied.clone()
+        };
+        let course = Course {
+            tied: &tied,
+            ids: course.ids.clone(),
+            axes: course.axes.clone(),
+            ready: Vec::new(),
+            ..course
+        };
+        let all = course.strands(&yard, &judge);
+        let over = all.iter().filter(|s| s.role == Role::OverSupport);
+        let ends: Vec<[f64; 2]> = over.map(|s| s.tips.map(|t| t.u)).collect();
+        assert_eq!(
+            [ends[0][1], ends[1][0]],
+            [800.0 - gap / 2.0, 800.0 + gap / 2.0]
+        );
+    }
+
+    fn reaching(reach: f64) -> Extra {
+        Extra {
+            row: Row {
+                n: 1,
+                d: 20,
+                ..Row::default()
+            },
+            reach,
+            price: 0.0,
         }
     }
 }

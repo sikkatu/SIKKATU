@@ -104,6 +104,14 @@ pub const GATES: &[Gate] = &[
         clean: &[],
     },
     Gate {
+        // It makes the frame, the loads and the analysis anew by itself.
+        op: "design.iterate",
+        needs: Needs::Checks(&["schema", "input", "plan", "norm-data"]),
+        but: &[],
+        codes: &[],
+        clean: &[],
+    },
+    Gate {
         op: "export.all",
         // A frame without a report of the ground has no foundation yet (PR 4.2): its model
         // may be looked at all the same, and the manifest counts the error.

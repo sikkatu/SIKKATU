@@ -29,25 +29,25 @@ use sikkatu_model::lang::list_sep;
 use sikkatu_model::rebar::{Rebar, REBAR};
 use sikkatu_model::results::{scheme_hash, Forces, FORCES};
 use sikkatu_model::{
-    sha256_hex, split_id, to_canonical, Code, Issue, Project, Severity, Sha256Hex,
+    sha256_hex, split_id, to_canonical, Code, FixedSize, Issue, Project, Severity, Sha256Hex,
 };
 use sikkatu_norms::country::Country;
-use sikkatu_struct::place_of;
+use sikkatu_struct::{place_of, Size};
 use sikkatu_verify::{verify_in, Beside, Scope};
 
 use crate::call::{CallCode, CallError};
-use crate::inputs::{get_blob, put_blob};
 use crate::journal::Effect;
 use crate::ops::{op_failed, rules_error};
 use crate::registry::{
     parse_args, schema_of, typed, Args, ArgsError, EffectRule, Kind, LlmUse, OpCtx, OpDef,
 };
 use crate::runs::{analysis_of, internal, runs_in_order, write_run, Analysed, RUNS};
-use crate::structure::{is_local, local_files};
+use crate::sizes::size_text;
+use crate::structure::{is_local, keep_local, local_bytes, local_files};
 
 const OP: &str = "design.run";
 /// The local files the bars are chosen by.
-const LOCAL: [&str; 3] = ["materials", "rebar", "piles"];
+pub(crate) const LOCAL: [&str; 3] = ["materials", "rebar", "piles"];
 
 /// `design.run {local?}`.
 #[derive(Default, Deserialize, Serialize, JsonSchema)]
@@ -72,18 +72,17 @@ impl Args for DesignRunArgs {
 fn prepare(args: &Value, root: &Path) -> Result<Value, CallError> {
     let mut a: DesignRunArgs = typed(args)?;
     if a.local.is_none() {
-        let mut blobs = BTreeMap::new();
-        for (name, bytes) in local_files(root, &LOCAL) {
-            blobs.insert(name, put_blob(root, &bytes)?);
-        }
-        a.local = Some(blobs).filter(|b| !b.is_empty());
+        a.local = keep_local(root, &LOCAL)?;
     }
     serde_json::to_value(a).map_err(internal)
 }
 
 /// The country of the project with what its local files say of materials and bars; an error
 /// names the files that do not read.
-fn shops(model: &Project, files: &BTreeMap<String, Vec<u8>>) -> Result<Option<Country>, String> {
+pub(crate) fn shops(
+    model: &Project,
+    files: &BTreeMap<String, Vec<u8>>,
+) -> Result<Option<Country>, String> {
     let place = place_of(model);
     let text = |what: &str| -> Option<String> {
         let name = format!("{}-{what}", place.code.as_ref()?);
@@ -184,7 +183,8 @@ pub fn forces_of(root: &Path, a: &Analysed) -> Option<Forces> {
 }
 
 /// What the checks `design` and `bars` say of the bars.
-fn findings(
+pub(crate) fn findings(
+    op: &str,
     model: &Project,
     (design, rebar): (&Design, &Rebar),
     forces: &Forces,
@@ -196,7 +196,7 @@ fn findings(
         ..Beside::default()
     };
     let report =
-        verify_in(model, Some(Scope::Design), beside).map_err(|e| rules_error(OP, model, e))?;
+        verify_in(model, Some(Scope::Design), beside).map_err(|e| rules_error(op, model, e))?;
     Ok(report.issues)
 }
 
@@ -205,7 +205,7 @@ fn findings(
 fn analysed(model: &Project, ctx: &OpCtx) -> Result<(Analysed, Forces), CallError> {
     let none = || op_failed(OP, "design-no-analysis", &[]);
     let a = analysis_of(ctx.root, model).ok_or_else(none)?;
-    let found = crate::solve::findings(model, &a.results, a.second.as_ref())?;
+    let found = crate::solve::findings(OP, model, &a.results, a.second.as_ref())?;
     let stops = |i: &Issue| i.severity == Severity::Error || i.code == Code::StaleResults;
     let stops: Vec<Issue> = found.into_iter().filter(stops).collect();
     if !stops.is_empty() {
@@ -217,15 +217,16 @@ fn analysed(model: &Project, ctx: &OpCtx) -> Result<(Analysed, Forces), CallErro
     Ok((a, forces))
 }
 
-fn refused(e: Refused) -> CallError {
+/// Why there are no bars, as the answer of the operation `op`.
+pub(crate) fn refused(op: &str, model: &Project, e: Refused) -> CallError {
     match e {
-        Refused::NoFrame => op_failed(OP, "loads-no-frame", &[]),
-        Refused::Stale => op_failed(OP, "design-no-analysis", &[]),
-        Refused::NoSteel => op_failed(OP, "design-no-steel", &[]),
+        Refused::NoFrame => op_failed(op, "loads-no-frame", &[]),
+        Refused::Stale => op_failed(op, "design-no-analysis", &[]),
+        Refused::NoSteel => op_failed(op, "design-no-steel", &[]),
         Refused::NoConcrete(id) => {
             let detail = [("detail", id.clone())];
             let issue = Issue::new(Code::NormDataMissing, vec![id.clone()], &detail);
-            op_failed(OP, "solve-no-concrete", &[("id", id)]).issues(vec![issue])
+            op_failed(op, "solve-no-concrete", &[("id", id)]).issues(vec![issue])
         }
         Refused::TooWeak(mut ids) => {
             // Columns first, each kind by its numbers.
@@ -233,10 +234,70 @@ fn refused(e: Refused) -> CallError {
                 let (kind, n) = split_id(id).unwrap_or_default();
                 (kind != "col", kind.to_string(), n)
             });
-            let at = ids.join(list_sep());
-            op_failed(OP, "design-too-weak", &[("ids", at)]).data("ids", json!(ids))
+            let mut vars = vec![("ids", ids.join(list_sep()))];
+            let set = &model.design_settings;
+            let named = |s: &FixedSize| {
+                let size = size_text(Size::of(s)?);
+                Some(format!("{} {size}", s.of))
+            };
+            let mut said: Vec<String> = set.sizes.iter().filter_map(named).collect();
+            said.extend(set.concrete.iter().map(|c| c.grade.clone()));
+            if said.is_empty() {
+                return op_failed(op, "design-too-weak", &vars).data("ids", json!(ids));
+            }
+            // It may be one of those, and need not be the part that is named.
+            vars.push(("list", said.join(list_sep())));
+            op_failed(op, "design-too-weak-fixed", &vars)
+                .data("ids", json!(ids))
+                .data("fixed", crate::sizes::fixed_list(model))
         }
     }
+}
+
+/// The country of the project for a call of `op`, with what its local files say of materials,
+/// bars and piles.
+pub(crate) fn shops_here(
+    op: &str,
+    model: &Project,
+    ctx: &OpCtx,
+    named: Option<&BTreeMap<String, Sha256Hex>>,
+) -> Result<Option<Country>, CallError> {
+    let files = local_bytes(op, ctx, named, &LOCAL)?;
+    shops(model, &files).map_err(|e| {
+        let file = e.split(": ").next().unwrap_or_default().to_string();
+        op_failed(op, "struct-local-file", &[("file", file)]).data("detail", json!(e))
+    })
+}
+
+/// Writes a design into its run with the files `more`: the name of the run, and what an answer
+/// says of it.
+pub(crate) fn written(
+    ctx: &OpCtx,
+    (design, rebar): (&Design, &Rebar),
+    more: &[(&str, &[u8])],
+) -> Result<(String, Value), CallError> {
+    let text = to_canonical(design).map_err(internal)?;
+    let bars = to_canonical(rebar).map_err(internal)?;
+    let run = format!(
+        "{DESIGN_PREFIX}{}",
+        &sha256_hex(text.as_bytes()).as_str()[..12]
+    );
+    if ctx.touches_files() {
+        let mut files = vec![(DESIGN, text.as_bytes()), (REBAR, bars.as_bytes())];
+        files.extend(more);
+        write_run(ctx, &run, &files)?;
+    }
+    let mut said = serde_json::to_value(&rebar.summary).map_err(internal)?;
+    said["file"] = json!(format!("{RUNS}/{run}/{REBAR}"));
+    let answer = json!({
+        "run": run,
+        "file": format!("{RUNS}/{run}/{DESIGN}"),
+        "analysis": design.analysis,
+        "steel": design.steel,
+        "summary": design.summary,
+        "rebar": said,
+    });
+    Ok((run, answer))
 }
 
 /// `design.run`.
@@ -248,18 +309,7 @@ fn design_run(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, C
         op_failed(OP, "norm-package-unknown", &package)
     })?;
     let (analysis, forces) = analysed(model, ctx)?;
-    let files: BTreeMap<String, Vec<u8>> = match &a.local {
-        Some(names) => names
-            .iter()
-            .map(|(n, sha)| Ok((n.clone(), get_blob(OP, ctx.root, sha)?)))
-            .collect::<Result<_, CallError>>()?,
-        None if ctx.dry_run => local_files(ctx.root, &LOCAL).into_iter().collect(),
-        None => BTreeMap::new(),
-    };
-    let country = shops(model, &files).map_err(|e| {
-        let file = e.split(": ").next().unwrap_or_default().to_string();
-        op_failed(OP, "struct-local-file", &[("file", file)]).data("detail", json!(e))
-    })?;
+    let country = shops_here(OP, model, ctx, a.local.as_ref())?;
     let scheme = &analysis.results.scheme_hash;
     let design = reinforce(
         model,
@@ -269,28 +319,10 @@ fn design_run(model: &mut Project, args: &Value, ctx: &OpCtx) -> Result<Value, C
         norms,
         country.as_ref(),
     );
-    let (design, rebar) = design.map_err(refused)?;
-    let text = to_canonical(&design).map_err(internal)?;
-    let bars = to_canonical(&rebar).map_err(internal)?;
-    let run = format!(
-        "{DESIGN_PREFIX}{}",
-        &sha256_hex(text.as_bytes()).as_str()[..12]
-    );
-    if ctx.touches_files() {
-        let files = [(DESIGN, text.as_bytes()), (REBAR, bars.as_bytes())];
-        write_run(ctx, &run, &files)?;
-    }
-    let mut said = serde_json::to_value(&rebar.summary).map_err(internal)?;
-    said["file"] = json!(format!("{RUNS}/{run}/{REBAR}"));
-    Ok(json!({
-        "run": run,
-        "file": format!("{RUNS}/{run}/{DESIGN}"),
-        "analysis": analysis.run,
-        "steel": design.steel,
-        "summary": design.summary,
-        "rebar": said,
-        "issues": findings(model, (&design, &rebar), &forces)?,
-    }))
+    let (design, rebar) = design.map_err(|e| refused(OP, model, e))?;
+    let (_, mut answer) = written(ctx, (&design, &rebar), &[])?;
+    answer["issues"] = json!(findings(OP, model, (&design, &rebar), &forces)?);
+    Ok(answer)
 }
 
 /// The operation that chooses the bars.

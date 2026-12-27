@@ -205,6 +205,33 @@ pub fn plan(stock: &[i64], kg_m: f64, items: &[Item], shape: impl Fn(usize, i64)
             break;
         }
     }
+    // One item alone gains nothing by the length of others when more of its own length stay: all of
+    // a length together take the one next to it, and there is a position less.
+    loop {
+        let before = least;
+        let mut there = now.clone();
+        there.sort_unstable();
+        there.dedup();
+        for pair in there.windows(2) {
+            for (from, to) in [(pair[1], pair[0]), (pair[0], pair[1])] {
+                let of = |(l, item): (&i64, &Item)| match *l == from {
+                    true => item.may(to).then_some(to),
+                    false => Some(*l),
+                };
+                let next: Option<Vec<i64>> = now.iter().zip(items).map(of).collect();
+                let Some(next) = next.filter(|n| *n != now) else {
+                    continue;
+                };
+                let (all, found) = cost(&next);
+                if all < least - 1e-9 {
+                    (least, patterns, now) = (all, found, next);
+                }
+            }
+        }
+        if least > before - 1e-9 {
+            break;
+        }
+    }
     Plan {
         lengths: now,
         patterns,
@@ -212,18 +239,21 @@ pub fn plan(stock: &[i64], kg_m: f64, items: &[Item], shape: impl Fn(usize, i64)
 }
 
 impl Item {
+    fn may(&self, l: i64) -> bool {
+        l as f64 >= self.from - 0.01 && l as f64 <= self.to + 0.01
+    }
+
     /// The lengths it may have: round ones, the shortest first, then parts of a whole bar and
     /// the shortest of all.
     fn lengths(&self, stock: &[i64]) -> Vec<i64> {
         let up = |step: i64| (self.from / step as f64 - 1e-6).ceil() as i64 * step;
-        let fits = |l: &i64| *l as f64 >= self.from - 0.01 && *l as f64 <= self.to + 0.01;
         let mut out: Vec<i64> = (0..40).map(|i| up(self.step) + i * self.step).collect();
         for s in stock {
             out.extend((1..=8).map(|k| (s - UNIT * (k - 1)) / k / UNIT * UNIT));
         }
         out.push(up(10));
         out.push(up(UNIT));
-        out.retain(fits);
+        out.retain(|l| self.may(*l));
         if out.is_empty() {
             out.push(self.from.ceil() as i64);
         }
@@ -285,7 +315,13 @@ mod tests {
         let items = [item(3, 1210.0, 1420.0), item(2, 1330.0, 1500.0)];
         let p = plan(&[10_000], 0.888, &items, |_, _| 0);
         assert_eq!(p.lengths[0], p.lengths[1]);
+        // So are two that can only go there together.
+        let items = [(1010.0, 1060.0), (1010.0, 1060.0), (1060.0, 1090.0)];
+        let items = items.map(|(from, to)| item(2, from, to));
+        let p = plan(&[10_000], 0.888, &items, |_, _| 0);
+        assert_eq!(p.lengths, [1060; 3]);
         // Unless they are bent in another way.
+        let items = [item(3, 1210.0, 1420.0), item(2, 1330.0, 1500.0)];
         let p = plan(&[10_000], 0.888, &items, |i, _| i as u64);
         assert_eq!(p.lengths, [1250, 1350]);
     }
