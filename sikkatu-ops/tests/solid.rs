@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 use serde_json::{json, Value};
 use sikkatu_model::{from_json_str, Mm, Project};
 use sikkatu_ops::exchange::{parcel, Look, PUBLISHED};
+use sikkatu_ops::screen::house;
 use sikkatu_ops::solid::{Asked, Solids};
 use sikkatu_ops::{dispatch, edits, sha256_hex, Actor, Call, Channel, Env, Store};
 use sikkatu_verify::cad;
@@ -198,6 +199,108 @@ fn cad_solid_tells_what_is_touched() {
         ..above.clone()
     };
     assert!(solids.draw(p, &marked).unwrap().png != solids.draw(p, &above).unwrap().png);
+}
+
+/// The rafters under the covering: each in the colour of how much of its strength it uses, and a
+/// finger finds them and nothing else.
+#[test]
+fn cad_solid_shows_the_rafters() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path();
+    house_a(p);
+    let solids = Solids::default();
+    let e = solids.draw(p, &asked(Look::Roof)).err().unwrap();
+    assert!(e.message.contains("roof.run"), "{}", e.message);
+    let made = ok("roof.run", json!({}), p);
+    let frame = fs::read_to_string(p.join(made["file"].as_str().unwrap())).unwrap();
+    let frame: Value = serde_json::from_str(&frame).unwrap();
+    let drawn = solids.draw(p, &asked(Look::Roof)).unwrap();
+    let steps = drawn.said["legend"].as_array().unwrap();
+    let ends: Vec<_> = steps.iter().filter(|s| s["none"] != true).collect();
+    assert_eq!(ends.len(), 5, "{steps:?}");
+    assert_eq!(
+        (&ends[0]["to"], &ends[4]["from"]),
+        (&json!(50.0), &json!(100.0))
+    );
+    let seen: u64 = ends.iter().filter_map(|s| s["count"].as_u64()).sum();
+    let count = |of: &str| frame[of].as_array().map_or(0, Vec::len) as u64;
+    assert_eq!(seen, count("members") + count("braces"));
+
+    // In the middle of a rafter, seen from above.
+    let rafter = frame["members"].as_array().unwrap();
+    let rafter = rafter.iter().find(|m| m["mark"] == "RA1").unwrap();
+    let metres = |i: usize| {
+        let end = |of: &str| rafter[of][i].as_f64().unwrap();
+        (end("a") + end("b")) / 2000.0
+    };
+    let above = Asked {
+        storey: None,
+        look: Look::Roof,
+        ..at("", [metres(0), metres(1), metres(2)])
+    };
+    let got = solids.touched(p, &above, MIDDLE).unwrap();
+    assert_eq!(got, json!({"id": "RA1", "class": "IfcMember"}));
+    // Under it is the house, which is only a shadow here.
+    let beside = [metres(0) + 0.5, metres(1), metres(2) - 3.0];
+    let beside = Asked {
+        storey: None,
+        look: Look::Roof,
+        ..at("", beside)
+    };
+    let got = solids.touched(p, &beside, MIDDLE).unwrap();
+    assert!(got.is_null() || got["class"] == "IfcMember", "{got}");
+    let marked = Asked {
+        ids: vec!["RA1".into()],
+        ..above.clone()
+    };
+    assert!(solids.draw(p, &marked).unwrap().png != solids.draw(p, &above).unwrap().png);
+}
+
+/// The sheets on paper: one, or all of them in one file, each page as large as its sheet.
+#[test]
+fn cad_solid_prints_the_sheets() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path();
+    house_a(p);
+    let solids = Solids::default();
+    assert_eq!(solids.print(p, None).unwrap(), None);
+    let sheets = ok("roof.run", json!({}), p)["sheets"].clone();
+    let before = files(p);
+    let pages = |number: Option<&str>| {
+        let pdf = solids.print(p, number).unwrap().unwrap();
+        assert!(pdf.starts_with(b"%PDF-"));
+        let doc = pdf_oxide::PdfDocument::from_bytes(pdf).unwrap();
+        doc.page_count().unwrap()
+    };
+    assert_eq!(pages(None), sheets.as_array().unwrap().len());
+    assert_eq!(pages(Some("R-03")), 1);
+    assert_eq!(solids.print(p, Some("R-99")).unwrap(), None);
+    assert_eq!(files(p), before, "nothing stays beside the sheets");
+}
+
+/// The letters of Chinese come from the device. One that has none is told so: a sheet full of
+/// question marks is of no use to a builder.
+#[test]
+fn cad_solid_prints_no_letters_it_has_not() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path();
+    house_a(p);
+    ok("brief.lang", json!({"lang": "zh-CN"}), p);
+    ok("roof.run", json!({}), p);
+    let has = "\u{603b}\u{8bf4}\u{660e}".chars().all(cad::has_letter);
+    assert_eq!(house(p).unwrap()["sheets"]["prints"], has);
+    match Solids::default().print(p, Some("R-01")) {
+        Ok(pdf) => {
+            let doc = pdf_oxide::PdfDocument::from_bytes(pdf.unwrap()).unwrap();
+            let text = doc.extract_text(0).unwrap();
+            assert!(has && text.contains("\u{603b}\u{8bf4}\u{660e}"), "{text}");
+            assert!(!text.contains('?'), "{text}");
+        }
+        Err(e) => {
+            assert!(!has);
+            assert_eq!(e.data["reason"], "print-no-letters");
+        }
+    }
 }
 
 /// Snow that may lie in several ways: over the house it lies once, and a column carries it once,

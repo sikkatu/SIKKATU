@@ -165,9 +165,15 @@ fn cad_api_show_waits_for_the_screen() {
     assert_eq!(shown[0]["file"], "house/model.ifc");
 
     // What the house does not have is refused in words, as the operation does.
-    let r = b.page("POST /cad/show/house", r#"{"show": "way"}"#);
-    assert_eq!(r.no().2, "publish-no-look");
-    let r = b.page("POST /cad/show/house", r#"{"show": "roof"}"#);
+    for not_there in [
+        r#"{"show": "way"}"#,
+        r#"{"show": "roof"}"#,
+        r#"{"sheet": "R-03"}"#,
+    ] {
+        let r = b.page("POST /cad/show/house", not_there);
+        assert_eq!(r.no().2, "publish-no-look", "{not_there}");
+    }
+    let r = b.page("POST /cad/show/house", r#"{"show": "rafters"}"#);
     assert_eq!(r.no(), bad(400, "call-not-json"));
     let r = b.page("POST /cad/show/none", "{}");
     assert_eq!(r.no(), no(404, "project-not-found", ""));
@@ -233,7 +239,7 @@ fn cad_api_is_kept_at_one_with_the_house() {
 fn view_solid_is_drawn_where_it_can_be() {
     let b = Both::new();
     assert_eq!(b.house()["solid"], solid::can());
-    for wrong in ["look=roof", "size=1,1", "eye=1", "variant=c1"] {
+    for wrong in ["look=rafters", "size=1,1", "eye=1", "variant=c1"] {
         let r = b.page(&format!("GET /view/solid/house?{wrong}"), "");
         assert_eq!(r.no(), bad(400, "http-query"), "{wrong}");
     }
@@ -270,4 +276,26 @@ fn view_solid_is_drawn_where_it_can_be() {
     let r = b.page(&format!("GET /view/touch/house?{from}&at=150,100"), "");
     assert!(r.json()["id"].is_string(), "{}", r.json());
     assert_eq!(b.s.lines("house").len(), 0);
+
+    // The rafters, once they are worked out: the page says itself what their colours mean.
+    let r = b.page("GET /view/solid/house?look=roof", "");
+    assert_eq!(r.no().2, "publish-no-look");
+    let r =
+        b.s.post("/call?wait=60", "", body("roof.run", json!({})).as_bytes());
+    assert_eq!(r.status, 200, "{}", r.json());
+    let r = b.page("GET /view/solid/house?look=roof&plain=1", "");
+    assert!(r.body.starts_with(b"\x89PNG"));
+    let camera: Value = serde_json::from_str(&r.headers["sikkatu-camera"]).unwrap();
+    let steps = camera["legend"].as_array().unwrap();
+    assert!(steps.len() > 2 && steps.iter().all(|s| s[0].is_string()));
+    // Its sheets on paper are made for whoever asks.
+    for name in ["drawings", "R-03"] {
+        let r = b.page(&format!("GET /files/house/print/{name}.pdf"), "");
+        assert_eq!(r.headers["content-type"], "application/pdf");
+        assert!(r.body.starts_with(b"%PDF-"));
+    }
+    for name in ["R-99.pdf", "drawings"] {
+        let r = b.page(&format!("GET /files/house/print/{name}"), "");
+        assert_eq!(r.no(), bad(404, "http-path"), "{name}");
+    }
 }

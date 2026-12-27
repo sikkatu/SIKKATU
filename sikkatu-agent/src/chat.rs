@@ -356,6 +356,13 @@ fn call_line(r: &Reply) -> String {
     }
 }
 
+/// What an edit of the plan says of the roof it has laid (`arch.fit_roof`, PR 5.7). These are words
+/// for the user already: they go to them as they are, and the model tells none of them again.
+fn said_of_roof(r: &Reply) -> Option<String> {
+    let answer = r.result.as_ref().filter(|_| r.op == "arch.edit_batch")?;
+    answer["roof"].as_str().map(str::to_string)
+}
+
 fn note(r: &Reply) -> CallNote {
     CallNote {
         op: r.op.clone(),
@@ -1140,6 +1147,7 @@ impl<'a> Chat<'a> {
                 let reason = Some(truncate(words, sikkatu_ops::dispatch::REASON_MAX));
                 let r = dispatch(&self.call(&c.op, args, reason), &self.env(Actor::Agent));
                 lines.push(call_line(&r));
+                lines.extend(said_of_roof(&r));
                 notes.push(note(&r));
                 results.push(result_value(&r));
                 if r.ok && c.op == "export.all" && self.has_cad() {

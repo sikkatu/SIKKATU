@@ -48,6 +48,7 @@ fn view_page_is_open_and_empty() {
         ("/view", "text/html; charset=utf-8"),
         ("/view/app.js", "text/javascript; charset=utf-8"),
         ("/view/solid.js", "text/javascript; charset=utf-8"),
+        ("/view/sheets.js", "text/javascript; charset=utf-8"),
         ("/view/app.css", "text/css; charset=utf-8"),
     ] {
         let r = with(&s, "", &format!("GET {path}"), b"");
@@ -66,7 +67,7 @@ fn view_page_is_open_and_empty() {
     let words = with(&s, "", "GET /view/texts", b"").json();
     // Every word the scripts ask for is there: an unknown one would be `undefined` in them.
     let mut asked = 0;
-    for name in ["app.js", "solid.js"] {
+    for name in ["app.js", "solid.js", "sheets.js"] {
         let script = with(&s, "", &format!("GET /view/{name}"), b"").body;
         let script = String::from_utf8(script).unwrap();
         for part in script.split("words.").skip(1) {
@@ -210,6 +211,40 @@ fn view_shows_a_house_and_waits_for_changes() {
     });
     assert_eq!(s.get("/view/house").json()["house"]["jobs"], json!([]));
     std::fs::write(gate, "").unwrap();
+}
+
+/// The rafters of a roof have their sheets before the release has them: a page shows them and
+/// hands them out, those that the house has and no other file of a run.
+#[test]
+fn view_shows_the_sheets_of_a_roof() {
+    let s = server();
+    let key = key(&s);
+    let page = |path: &str| with(&s, &key, &format!("GET {path}"), b"");
+    let r = s.post("/call?wait=60", "", body("roof.run", json!({})).as_bytes());
+    let run = r.json()["result"]["run"].as_str().unwrap().to_string();
+    let house = page("/view/house/house").json()["house"].take();
+    assert_eq!(house["roof"]["fresh"], true);
+    let sheets = house["sheets"]["of"].as_array().unwrap();
+    for sheet in sheets {
+        let path = sheet["path"].as_str().unwrap();
+        let r = page(&format!("/view/sheet/house/{path}"));
+        assert_eq!(r.headers["content-type"], "image/svg+xml; charset=utf-8");
+        assert_eq!(r.headers["content-security-policy"], "default-src 'none'");
+        let svg = String::from_utf8(r.body).unwrap();
+        assert!(svg.contains(&format!(">{}</text>", sheet["number"].as_str().unwrap())));
+        let r = page(&format!("/files/house/{path}"));
+        assert_eq!(r.headers["content-type"], "text/plain; charset=utf-8");
+        assert!(r.body.starts_with(b"  0"), "{path}");
+    }
+    for path in ["project.json", "drawings/R-01_notes.dxf", ""] {
+        let r = page(&format!("/view/sheet/house/{path}"));
+        assert_eq!(r.no(), bad(404, "http-path"), "{path}");
+    }
+    let r = page(&format!("/files/house/runs/{run}/roof.json"));
+    assert_eq!(r.no(), bad(403, "file-not-served"));
+    // Paper comes from the core of SikkatuCAD, which is not in this program.
+    let r = page("/files/house/print/drawings.pdf");
+    assert_eq!(r.no(), bad(404, "http-path"));
 }
 
 /// While a change is at work, the page says which and for how long.

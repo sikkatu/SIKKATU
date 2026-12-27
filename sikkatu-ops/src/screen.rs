@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! What a screen beside the conversation shows of a project (PR 6.9): the house as one object
-//! ([`house`]) and its pictures ([`picture`]). The page of `sikkatu serve` is made of them.
+//! ([`house`]) and its pictures ([`picture`]); its sheets are in [`crate::sheets`]. The page of
+//! `sikkatu serve` is made of them.
 //!
 //! A screen asks many times a minute, and while a change holds the project. So this reads the
 //! files of the project and nothing else: it takes no lock and leaves no line in the journal.
@@ -19,19 +20,23 @@ use sikkatu_brief::plot::about;
 use sikkatu_brief::{missing, summary, summary_hash};
 use sikkatu_docs::picture as draw;
 use sikkatu_model::loads_file::ModelFile;
-use sikkatu_model::{from_json_str, sha256_hex, Issue, Project, RoomKind, Severity, Space};
+use sikkatu_model::roof::Slope;
+use sikkatu_model::{
+    from_json_str, sha256_hex, Issue, Project, Roof, RoomKind, Severity, Space, Xyz,
+};
 use sikkatu_struct::results_file;
-use sikkatu_verify::{rules_of, Beside, Input, Suite};
+use sikkatu_verify::{rules_of, Input, Suite};
 
 use crate::call::{CallCode, CallError};
-use crate::exchange::is_late;
+use crate::exchange::{is_late, placed};
 use crate::journal::Effect;
 use crate::ops::{op_failed, rules_error};
 use crate::plan::run_name_ok;
+use crate::rafters::{pitched, Framed};
 use crate::release::OUT;
-use crate::runs::analysis_of;
+use crate::sheets::{has_roof, Sheets};
 use crate::solve::{released, Released};
-use crate::status::{fresh_plan_runs, stage_in};
+use crate::status::{fresh_plan_runs, Worked};
 use crate::store::snapshot_numbers;
 use crate::things::things_answer;
 
@@ -142,24 +147,17 @@ fn area<'a>(spaces: impl IntoIterator<Item = &'a Value>) -> f64 {
 
 /// The house of the project in `root` for a screen: where it stands and what is asked of the
 /// user, its plot and its storeys, what the checks find, the variants of its plan, the heavy
-/// things in it, its analysis, the files of its release and the last changes. The texts are in
-/// the language of the project.
+/// things in it, its analysis, the frame of its roof, its drawings, the files of its release and
+/// the last changes. The texts are in the language of the project.
 pub fn house(root: &Path) -> Result<Value, CallError> {
     let model = model_of(root)?;
     let _lang = crate::lang::Scope::enter(crate::lang::of_project(&model));
-    let analysis = analysis_of(root, &model);
-    let design = crate::design::design_of(root, &model);
+    let worked = Worked::of(root, &model);
     let rules = rules_of(&model).map_err(|e| rules_error("project.status", &model, e))?;
-    let beside = Beside {
-        results: analysis.as_ref().map(|a| &a.results),
-        second: analysis.as_ref().and_then(|a| a.second.as_ref()),
-        design: design.as_ref().map(|d| &d.design),
-        design_rules: design.as_ref().and_then(|d| d.rules.as_ref()),
-        ..Beside::default()
-    };
-    let run = Suite::standard().run_with(Input::Model(&model), rules, None, beside);
+    let run = Suite::standard().run_with(Input::Model(&model), rules, None, worked.beside());
     let issues = run.issues();
-    let stage = stage_in(&model, analysis.as_ref(), design.as_ref()).as_str();
+    let roof = worked.roof.as_ref();
+    let sheets = Sheets::of(root, &model, roof);
 
     let whole = |v: &[Space]| serde_json::to_value(v).map_err(internal);
     let spaces = whole(&model.arch.spaces)?;
@@ -172,7 +170,7 @@ pub fn house(root: &Path) -> Result<Value, CallError> {
     Ok(json!({
         "title": model.meta.title,
         "lang": crate::lang::of_project(&model),
-        "stage": stage,
+        "stage": worked.stage(&model).as_str(),
         "brief": {
             // What the user said first: whoever begins anew need not write it again.
             "words": first_words(root),
@@ -191,7 +189,9 @@ pub fn house(root: &Path) -> Result<Value, CallError> {
         // Of the house as it stands, or of the one before.
         "loads": {"house_t": model.loads.house_t, "fresh": !issues.iter().any(is_late)},
         "analysis": said_of(&model, root)?,
-        "files": files(root, &model)?,
+        "roof": rafters(&model, roof, sheets.as_ref()),
+        "sheets": sheets,
+        "files": files(root, &model, roof)?,
         "changes": changes(root),
         // Whether a report on the soil is read and waits for what the user says to it.
         "report": root.join(crate::inputs::DRAFT_FILE).is_file(),
@@ -260,6 +260,56 @@ fn said_of(model: &Project, root: &Path) -> Result<Value, CallError> {
     })
 }
 
+/// The frame of the roof: of what it is, and its members by their marks, each with the numbers of
+/// the sheets to look at for it. Null when the roof is flat or of a shape `roof.run` does not
+/// take; `of` is empty until it has worked the frame out.
+fn rafters(model: &Project, roof: Option<&Framed>, sheets: Option<&Sheets>) -> Value {
+    let Some(r) = pitched(model) else {
+        return Value::Null;
+    };
+    let Some(f) = roof else {
+        return match over_a_rectangle(r) {
+            true => json!({"fresh": false, "of": []}),
+            false => Value::Null,
+        };
+    };
+    let words = sikkatu_docs::rafters::words();
+    let placed = placed(&f.frame);
+    let parts = f.frame.parts.iter().map(|p| {
+        json!({
+            "mark": p.mark,
+            "name": words.part(p.kind, f.frame.material),
+            "section": words.made(&p.made),
+            "length_mm": p.length_mm,
+            "count": p.count,
+            "used": p.used,
+            "why": words.why(p.why),
+            // Battens and boards are bought by the metre: nobody sees each of them.
+            "placed": placed.contains(p.mark.as_str()),
+            "sheets": sheets.map_or_else(Vec::new, |s| s.of_part(&p.mark)),
+        })
+    });
+    json!({
+        "fresh": f.fresh,
+        "title": words.title(&f.frame),
+        "kg": f.frame.summary.kg,
+        "of": parts.collect::<Vec<_>>(),
+    })
+}
+
+/// Whether the slopes of `r` cover the whole of the box round them. Over an L they leave a part of
+/// it bare, and `roof.run` has no rafters for a valley yet: nobody is offered them there.
+fn over_a_rectangle(r: &Roof) -> bool {
+    let side = |of: fn(&Xyz) -> i64| {
+        let all = || r.planes.iter().flat_map(|f| &f.points).map(of);
+        all().max().zip(all().min()).map_or(0, |(a, b)| a - b) as f64
+    };
+    let whole = side(|q| q.0 .0) * side(|q| q.1 .0);
+    let slopes = r.planes.iter().filter_map(Slope::of);
+    let covered: f64 = slopes.map(|s| s.plan_mm2()).sum();
+    (whole - covered).abs() <= whole / 1_000.0
+}
+
 /// The variants of the plan for the brief as it stands, the newest run.
 fn variants(model: &Project, root: &Path) -> Result<Value, CallError> {
     let Some(newest) = fresh_plan_runs(model, root)?.pop() else {
@@ -285,9 +335,9 @@ fn variants(model: &Project, root: &Path) -> Result<Value, CallError> {
     Ok(json!({"run": run, "sketch": sketch, "of": of}))
 }
 
-/// The files of the release, and whether they are of the house as it stands. What is in them
-/// is not read again: that is the business of `out.list`.
-fn files(root: &Path, model: &Project) -> Result<Value, CallError> {
+/// The files of the release, and whether they are of the house as it stands, with the frame of
+/// its roof. What is in them is not read again: that is the business of `out.list`.
+fn files(root: &Path, model: &Project, roof: Option<&Framed>) -> Result<Value, CallError> {
     let text = fs::read_to_string(root.join(OUT).join("manifest.json")).unwrap_or_default();
     let Ok(manifest) = serde_json::from_str::<Value>(&text) else {
         return Ok(Value::Null);
@@ -304,7 +354,7 @@ fn files(root: &Path, model: &Project) -> Result<Value, CallError> {
         .filter(there)
         .map(|f| json!({"path": f["path"], "bytes": f["bytes"], "sha256": f["sha256"]}))
         .collect();
-    let fresh = manifest["model_hash"].as_str() == Some(now.as_str());
+    let fresh = manifest["model_hash"] == now.as_str() && has_roof(&manifest, roof);
     Ok(json!({"fresh": fresh, "of": of}))
 }
 

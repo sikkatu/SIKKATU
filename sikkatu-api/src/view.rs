@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! The page of the server (PR 6.9): the house beside the conversation, for the screen of this
 //! device. It shows where the project stands, its plot, storeys and variants, what the checks and
-//! the analysis say, the files of the release and the last changes, and is drawn again as soon
-//! as something changes. It changes nothing in a house itself: whoever touches a room in it says
-//! into the conversation what is to be done, and the agent does it, with those words as the
-//! reason. Which house is shown, and that one is deleted, is said to nobody: that is the
-//! business of the user alone, and no operation an agent has.
+//! the analysis say, its drawings, the files of the release and the last changes, and is drawn
+//! again as soon as something changes. It changes nothing in a house itself: whoever touches a
+//! room in it says into the conversation what is to be done, and the agent does it, with those
+//! words as the reason. Which house is shown, and that one is deleted, is said to nobody: that is
+//! the business of the user alone, and no operation an agent has.
 //!
 //! | Path under `/view` | What it is |
 //! | --- | --- |
-//! | (nothing), `app.js`, `solid.js`, `app.css` | the page; it holds nothing of anybody, so it needs no token |
+//! | (nothing), `app.js`, `solid.js`, `sheets.js`, `app.css` | the page; it holds nothing of anybody, so it needs no token |
 //! | `texts?lang=TAG` | its words, the same |
 //! | `key` | the key of the page, for a program that has the token |
 //! | `houses` | the reply of `project.list`, and as `deleted` the house that can be had back |
@@ -22,7 +22,8 @@
 //! | `picture/PROJECT/foundation` | what the house stands on |
 //! | `picture/PROJECT/plot` | the plot with the house in it |
 //! | `picture/PROJECT/RUN/VARIANT/LEVEL` | a storey of a variant |
-//! | `solid/PROJECT` | the house in three dimensions, PNG ([`sikkatu_ops::solid`], PR 6.10): `look`, `storey`, `ids`, `size=W,H`, `variant=RUN.ID` for the house a variant would be, `plain=1` without letters on it, and from where: `eye=X,Y,Z`, `target=X,Y,Z`, `fov`. Its header [`CAMERA`] says from where it is seen |
+//! | `sheet/PROJECT/PATH` | a sheet of drawings, SVG ([`sikkatu_ops::sheets`]); [`screen::house`] names them by their paths |
+//! | `solid/PROJECT` | the house in three dimensions, PNG ([`sikkatu_ops::solid`], PR 6.10): `look`, `storey`, `ids`, `size=W,H`, `variant=RUN.ID` for the house a variant would be, `plain=1` without letters on it, and from where: `eye=X,Y,Z`, `target=X,Y,Z`, `fov`. Its header [`CAMERA`] says from where it is seen, and what its colours mean where the picture does not |
 //! | `touch/PROJECT` | the element at the pixel `at=X,Y` of the same picture, and what is known of it |
 //!
 //! The key. A page of a browser is no place for the token of the server: what it holds, a
@@ -40,7 +41,7 @@ use sikkatu_ops::exchange::{is_linked, Look};
 use sikkatu_ops::lang::{self, Lang};
 use sikkatu_ops::screen::{self, Shown};
 use sikkatu_ops::solid::{self, Asked};
-use sikkatu_ops::{deleted, lock, project_dir, sha256_hex, CallCode, CallError, LOCK_WAIT};
+use sikkatu_ops::{deleted, lock, project_dir, sha256_hex, sheets, CallCode, CallError, LOCK_WAIT};
 
 use crate::calls::Calls;
 use crate::token::same;
@@ -63,6 +64,7 @@ const SIZE: (u32, u32) = (900, 640);
 const PAGE: &str = include_str!("view/page.html");
 const SCRIPT: &str = include_str!("view/app.js");
 const SOLID: &str = include_str!("view/solid.js");
+const SHEETS: &str = include_str!("view/sheets.js");
 const STYLE: &str = include_str!("view/app.css");
 const FROM_HERE: &str = "default-src 'none'; script-src 'self'; style-src 'self'; \
     img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'";
@@ -115,6 +117,7 @@ pub fn open_to_all(names: &[&str], tag: Option<&str>) -> Option<Answer> {
         ["view"] => file("text/html; charset=utf-8", PAGE),
         ["view", "app.js"] => file("text/javascript; charset=utf-8", SCRIPT),
         ["view", "solid.js"] => file("text/javascript; charset=utf-8", SOLID),
+        ["view", "sheets.js"] => file("text/javascript; charset=utf-8", SHEETS),
         ["view", "app.css"] => file("text/css; charset=utf-8", STYLE),
         ["view", "texts"] => {
             let l = tag.map_or_else(lang::current, nearest);
@@ -333,12 +336,18 @@ pub fn picture(calls: &Calls, name: &str, names: &[&str]) -> Result<Option<Answe
         },
         _ => return Ok(None),
     };
-    let svg = screen::picture(&root_of(calls, name)?, shown)?;
-    Ok(svg.map(|svg| {
-        // A file that is opened by itself runs nothing either.
-        Answer::new(200, "image/svg+xml; charset=utf-8", svg)
-            .with("Content-Security-Policy", "default-src 'none'")
-    }))
+    Ok(screen::picture(&root_of(calls, name)?, shown)?.map(drawing))
+}
+
+/// The sheet `path` of the project `name`.
+pub fn sheet(calls: &Calls, name: &str, path: &str) -> Result<Option<Answer>, Answer> {
+    Ok(sheets::picture(&root_of(calls, name)?, path)?.map(drawing))
+}
+
+fn drawing(svg: String) -> Answer {
+    // A file that is opened by itself runs nothing either.
+    Answer::new(200, "image/svg+xml; charset=utf-8", svg)
+        .with("Content-Security-Policy", "default-src 'none'")
 }
 
 /// `N` numbers parted by commas.
@@ -401,13 +410,20 @@ pub fn asked(mut take: impl FnMut(&str) -> Option<String>) -> Result<Asked, Stri
 pub fn solid(calls: &Calls, name: &str, asked: &Asked) -> Result<Answer, Answer> {
     let drawn = calls.solids.draw(&root_of(calls, name)?, asked)?;
     let of = &drawn.said["camera"];
-    let camera = json!({
+    let mut camera = json!({
         "eye": of["eye"],
         "target": of["target"],
         "fov": of["fov"],
         // The least and the greatest x, y and z of what is seen, metres.
         "box": drawn.said["fit"]["bbox"],
     });
+    if asked.look == Look::Roof {
+        // From how much to how much each colour is.
+        let steps = drawn.said["legend"].as_array().into_iter().flatten();
+        let steps = steps.filter(|s| s["none"] != true);
+        let steps = steps.map(|s| json!([s["color"], s["from"], s["to"]]));
+        camera["legend"] = steps.collect();
+    }
     Ok(Answer::new(200, "image/png", drawn.png).with(CAMERA, camera.to_string()))
 }
 
@@ -442,6 +458,7 @@ mod tests {
         let one = of("look=way&storey=lvl-1&ids=col-1,col-2&size=400,300").unwrap();
         assert_eq!(one.look, Look::Way);
         assert_eq!((one.size, one.ids.len()), ((400, 300), 2));
+        assert_eq!(of("look=roof").unwrap().look, Look::Roof);
         let from = of("eye=1,2.5,-3&target=0,0,0&fov=30").unwrap().camera;
         let expected = json!({"eye": [1.0, 2.5, -3.0], "target": [0.0, 0.0, 0.0], "fov": 30.0});
         assert_eq!(from, Some(expected));
@@ -450,7 +467,7 @@ mod tests {
         assert_eq!(of_run.variant.unwrap().1, "c2");
         assert!(of_run.plain);
         for wrong in [
-            "look=roof",
+            "look=rafters",
             "look=variants",
             "variant=c2",
             "size=9,9",
@@ -468,6 +485,7 @@ mod tests {
             ("GET", "view/houses"),
             ("GET", "view/house/p"),
             ("GET", "view/solid/p"),
+            ("GET", "view/sheet/p/drawings/R-01_notes.dxf"),
             ("PUT", "cad"),
             ("POST", "cad/show/p"),
             ("GET", "files/p/out/model.ifc"),

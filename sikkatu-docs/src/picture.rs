@@ -71,7 +71,7 @@ fn pt([x, y]: [f64; 2]) -> String {
 }
 
 /// `text` where it cannot be taken for markup.
-fn escaped(text: &str) -> String {
+pub(crate) fn escaped(text: &str) -> String {
     text.chars().fold(String::new(), |mut out, c| {
         match c {
             '&' => out.push_str("&amp;"),

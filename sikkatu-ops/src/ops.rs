@@ -929,31 +929,25 @@ fn verify_all(
         None | Some(Scope::Export) => crate::tools::cad_view_for("verify.all", ctx.root)?,
         Some(_) => None,
     };
-    let analysis = crate::runs::analysis_of(ctx.root, model);
-    let designed = crate::design::design_of(ctx.root, model);
-    let rafters = crate::rafters::roof_of(ctx.root, model);
+    let worked = crate::status::Worked::of(ctx.root, model);
+    let designed = &worked.design;
     // The forces are read only for bars that are judged by them.
-    let forces = match (&analysis, &designed) {
+    let forces = match (&worked.analysis, designed) {
         (Some(a), Some(d)) if d.fresh && matches!(scope, None | Some(Scope::Design)) => {
             crate::design::forces_of(ctx.root, a)
         }
         _ => None,
     };
-    let rebar = match (&designed, &forces) {
+    let rebar = match (designed, &forces) {
         (Some(d), Some(_)) => crate::design::rebar_of(ctx.root, &d.run),
         _ => None,
     };
     let beside = Beside {
         release: Some(&out),
-        results: analysis.as_ref().map(|a| &a.results),
-        second: analysis.as_ref().and_then(|a| a.second.as_ref()),
-        design: designed.as_ref().map(|d| &d.design),
-        design_rules: designed.as_ref().and_then(|d| d.rules.as_ref()),
         rebar: rebar.as_ref(),
         forces: forces.as_ref(),
-        rafters: rafters.as_ref().map(|f| &f.frame),
-        rafters_rules: rafters.as_ref().and_then(|f| f.rules.as_ref()),
         cad: cad.as_deref(),
+        ..worked.beside()
     };
     let report = checked("verify.all", model, scope, beside, ctx)?;
     let issues = report.issues.clone();

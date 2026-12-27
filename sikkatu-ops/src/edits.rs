@@ -15,6 +15,7 @@
 //! with the calls that do the same here). When a note is done with, `out.publish` says so under
 //! it and closes it ([`answer`]).
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
@@ -35,6 +36,7 @@ use crate::inputs::{blob_path, put_blob, write_file, DXF_MAX, SKETCH_FILE};
 use crate::journal::Effect;
 use crate::ops::NoArgs;
 use crate::plan::BATCH_MAX;
+use crate::rafters::as_it_stands;
 use crate::registry::{parse_args, schema_of, EffectRule, Kind, LlmUse, OpCtx, OpDef};
 use crate::screen::model_of;
 
@@ -211,7 +213,7 @@ pub fn changes(root: &Path, model: &Project) -> Changes {
     let Some(newest) = passports(root).filter(of_now).max_by_key(at) else {
         return Changes::default();
     };
-    let ids = ids_seen(model);
+    let ids = ids_seen(model, as_it_stands(root, model).as_ref());
     let id = |j: &Value| ids.get(j["target"].as_str()?).cloned();
     let journal = newest["journal"].as_array().cloned().unwrap_or_default();
     let moves = moves(model, journal.iter().map(|j| (id(j), j)));
@@ -340,14 +342,14 @@ pub fn notes(root: &Path) -> Vec<Value> {
     kept(root)["notes"].as_array().cloned().unwrap_or_default()
 }
 
-/// The open notes on `models` in the folder `folder`.
+/// The open notes on `models` in the folder `folder`; `ids` are those of the elements by the names
+/// they are seen by.
 fn read_notes(
     cad: &CadApi,
     folder: &str,
     models: &[String],
-    house: &Project,
+    ids: &BTreeMap<String, String>,
 ) -> Result<Vec<Value>, Trouble> {
-    let ids = ids_seen(house);
     let id_of = |guid: &Value| ids.get(guid.as_str()?).cloned();
     let count = |v: &Value| v.as_array().map_or(0, Vec::len);
     let mut out = Vec::new();
@@ -470,7 +472,8 @@ fn edits_fetch(model: &mut Project, _: &Value, ctx: &OpCtx) -> Result<Value, Cal
         }
         let (models, of) = noted(&there);
         if kept(ctx.root)["of"].as_str().unwrap_or("") != of {
-            open = match read_notes(&cad, &folder, &models, model) {
+            let ids = ids_seen(model, as_it_stands(ctx.root, model).as_ref());
+            open = match read_notes(&cad, &folder, &models, &ids) {
                 Ok(notes) => notes,
                 Err(t) => return Ok(Err(t)),
             };

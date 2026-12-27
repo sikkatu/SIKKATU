@@ -40,3 +40,17 @@
 {"actor":"agent","after":"bc2671c97d470c638a44dc585919c91555a07a55205fc668252370a5d224a5e1","op":"brief.confirm","result":"ok","seq":40}
 {"actor":"agent","after":"ba030abfb6f27ef65bf5532f6e8278f4ddebaf9442d35dde1e6187c27d049301","op":"arch.edit_batch","result":"ok","seq":41}
 {"actor":"agent","after":"ba030abfb6f27ef65bf5532f6e8278f4ddebaf9442d35dde1e6187c27d049301","op":"verify.all","result":"ok","seq":42}
+{"actor":"agent","after":"ba030abfb6f27ef65bf5532f6e8278f4ddebaf9442d35dde1e6187c27d049301","op":"project.status","result":"ok","seq":43}
+{"actor":"agent","after":"ba030abfb6f27ef65bf5532f6e8278f4ddebaf9442d35dde1e6187c27d049301","op":"brief.summary","result":"ok","seq":44}
+{"actor":"agent","after":"ba030abfb6f27ef65bf5532f6e8278f4ddebaf9442d35dde1e6187c27d049301","op":"model.summary","result":"ok","seq":45}
+{"actor":"agent","after":"ba030abfb6f27ef65bf5532f6e8278f4ddebaf9442d35dde1e6187c27d049301","op":"struct.derive","result":"op-failed","seq":46}
+{"actor":"agent","after":"ba030abfb6f27ef65bf5532f6e8278f4ddebaf9442d35dde1e6187c27d049301","op":"project.status","result":"ok","seq":47}
+{"actor":"agent","after":"ba030abfb6f27ef65bf5532f6e8278f4ddebaf9442d35dde1e6187c27d049301","op":"brief.summary","result":"ok","seq":48}
+{"actor":"agent","after":"ba030abfb6f27ef65bf5532f6e8278f4ddebaf9442d35dde1e6187c27d049301","op":"model.summary","result":"ok","seq":49}
+{"actor":"agent","after":"7949fabe1789e5a2dfdf924be77e3c5da2090330145d41328cd56a2e4cacd47d","op":"loads.extra","result":"ok","seq":50}
+{"actor":"agent","after":"f943b063cbbd53be18b2d453eee40d7f16118fd007756f7e5f7c45415c87f61b","op":"struct.derive","result":"ok","seq":51}
+{"actor":"agent","after":"fab7f07d9cd0ad00197ef475b4641427171f97330a0543a74efe57ee8935720b","op":"roof.run","result":"ok","seq":52}
+{"actor":"agent","after":"fab7f07d9cd0ad00197ef475b4641427171f97330a0543a74efe57ee8935720b","op":"project.status","result":"ok","seq":53}
+{"actor":"agent","after":"fab7f07d9cd0ad00197ef475b4641427171f97330a0543a74efe57ee8935720b","op":"brief.summary","result":"ok","seq":54}
+{"actor":"agent","after":"fab7f07d9cd0ad00197ef475b4641427171f97330a0543a74efe57ee8935720b","op":"model.summary","result":"ok","seq":55}
+{"actor":"agent","after":"fab7f07d9cd0ad00197ef475b4641427171f97330a0543a74efe57ee8935720b","op":"runs.get","result":"ok","seq":56}

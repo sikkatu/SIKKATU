@@ -26,6 +26,8 @@ serde_path_to_error = "0.1"
 libm = "0.2"
 
 [dev-dependencies]
+# Counts the pages of a print (the feature cad-lib).
+pdf_oxide = { version = "=0.3.78", features = ["rendering"] }
 tempfile = "3"
 
 [features]

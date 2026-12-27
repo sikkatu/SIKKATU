@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! The second channel of the release check: the core of SikkatuCAD meshes the IFC file,
 //! product by product, the way the app on the tablet will draw it. A build that carries the
-//! core draws pictures of the model with it as well ([`draw`], PR 6.10).
+//! core draws pictures of the model with it as well ([`draw`], PR 6.10), and puts drawings on
+//! paper ([`print`]).
 //!
 //! [`CadView`] is all Sikkatu takes from SikkatuCAD for a check: `mesh_report` on a file.
 //! Three ways reach the core:
@@ -205,6 +206,44 @@ pub fn ask(file: &Path, request: Value) -> Result<Value, String> {
     asked(file, request)
 }
 
+/// Has the core in this process write the drawing `file` as the PDF `to`, a page of the size
+/// `paper` in millimetres on which everything is `scale` times as small as it is, black on white.
+#[cfg(feature = "cad-lib")]
+pub fn print(
+    file: &Path,
+    to: &Path,
+    title: &str,
+    paper: [f64; 2],
+    scale: f64,
+) -> Result<(), String> {
+    let _one = CAD_LIB.lock().unwrap_or_else(|e| e.into_inner());
+    let session = asked(file, json!({"op": "open"}))?["session"].take();
+    let done = asked(
+        to,
+        json!({
+            "op": "save_as_pdf",
+            "session": session,
+            "paper": paper,
+            "scale": scale,
+            // A sheet has a frame and a title block of its own. The core takes no margin of 0.
+            "margin": 0.001,
+            "strip": false,
+            "colors": "black",
+            "title": title,
+        }),
+    );
+    let _ = asked(file, json!({"op": "close", "session": session}));
+    done.map(|_| ())
+}
+
+/// Whether the core in this process has a font with the letter `letter`: it prints a `?` for one
+/// it has not. Those of most alphabets are in it, those of Chinese are the device's
+/// (`SIKKATU_FONT_DIRS` names more folders of fonts).
+#[cfg(feature = "cad-lib")]
+pub fn has_letter(letter: char) -> bool {
+    cadbridge::font::has_letter(letter)
+}
+
 /// Lets go of the models that the core in this process keeps open ([`draw`]): their files are
 /// gone.
 pub fn let_go() {
@@ -223,6 +262,16 @@ pub fn draw(_: &Path, _: Value) -> Result<Drawn, String> {
 #[cfg(not(feature = "cad-lib"))]
 pub fn ask(_: &Path, _: Value) -> Result<Value, String> {
     Err("this build has no cad-lib".to_string())
+}
+
+#[cfg(not(feature = "cad-lib"))]
+pub fn print(_: &Path, _: &Path, _: &str, _: [f64; 2], _: f64) -> Result<(), String> {
+    Err("this build has no cad-lib".to_string())
+}
+
+#[cfg(not(feature = "cad-lib"))]
+pub fn has_letter(_: char) -> bool {
+    false
 }
 
 /// Whether this build carries the core of SikkatuCAD (cargo feature `cad-lib`).

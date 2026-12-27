@@ -15,7 +15,7 @@
 //! | `POST /jobs/JOB/answers/N` | what the model of the client says to a question of the call ([`crate::lent`], PR 6.9) |
 //! | `DELETE /jobs/JOB` | asks the call to stop |
 //! | `POST /blobs` | takes a file for a call that will name it: bare bytes, or a form with one file |
-//! | `GET /files/PROJECT/PATH` | a file of `out/`, `inputs/sketch.readback.dxf` or `inputs/plot.readback.dxf` |
+//! | `GET /files/PROJECT/PATH` | a file of `out/`, `inputs/sketch.readback.dxf` or `inputs/plot.readback.dxf`, a drawing of `runs/roof-.../`; `print/R-03.pdf` is a sheet on paper, `print/drawings.pdf` all of them, where the program carries the core of SikkatuCAD (PR 6.9) |
 //! | `GET /skills`, `GET /skills/NAME` | the rules an agent works by |
 //! | `POST /mcp` | the same operations by the Model Context Protocol ([`crate::mcp`], PR 6.8) |
 //! | `GET /view` and under it | the page that shows the house ([`view`], PR 6.9) |
@@ -60,6 +60,7 @@ use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
 use serde_json::{json, Map, Value};
+use sikkatu_ops::solid;
 use sikkatu_ops::util::failpoint;
 use sikkatu_ops::{
     deleted, dispatch_with, lock, project_dir, sha256_hex, skills, staging, utc_now, Call,
@@ -407,6 +408,11 @@ fn route(s: &Arc<Shared>, conn: &mut Conn, head: &Head, note: &mut Note) -> Resu
             note.project = (*project).to_string();
             view::picture(&s.calls, project, rest)?.ok_or_else(|| no_path(path))
         }
+        ["view", "sheet", project, rest @ ..] => {
+            query.end()?;
+            note.project = (*project).to_string();
+            view::sheet(&s.calls, project, &rest.join("/"))?.ok_or_else(|| no_path(path))
+        }
         ["view", what @ ("solid" | "touch"), project] => {
             note.project = (*project).to_string();
             let asked =
@@ -686,7 +692,7 @@ impl Query<'_> {
 /// What the server is. `tools` is of the operations it offers: a program made for others, a
 /// package of Operit for one, finds out before it calls. `package` is what the package that
 /// started it calls the program, `run` is another one after a start; `lends` says that it takes
-/// answers from a model of its client.
+/// answers from a model of its client, `prints` that it puts drawings on paper.
 fn health(calls: &Calls) -> String {
     json!({
         "ok": true,
@@ -696,6 +702,7 @@ fn health(calls: &Calls) -> String {
         "package": calls.settings.package,
         "run": calls.jobs.run(),
         "lends": true,
+        "prints": solid::can(),
     })
     .to_string()
 }
@@ -930,6 +937,16 @@ const READBACK: [[&str; 2]; 2] = [
     ["inputs", "plot.readback.dxf"],
 ];
 
+/// Whether the file with these names in a project is given out: a drawing of the frame of the roof
+/// is there before the release has it.
+fn is_served(names: &[&str]) -> bool {
+    match names {
+        ["out", _, ..] | ["print", _] => true,
+        ["runs", run, name] => run.starts_with("roof-") && name.ends_with(".dxf"),
+        _ => READBACK.iter().any(|r| names == r),
+    }
+}
+
 /// `GET /files/PROJECT/PATH`, where `names` are the names of the path in the project.
 fn file(
     s: &Shared,
@@ -943,21 +960,31 @@ fn file(
         return Err(Answer::refuse(400, "served-path", &[]));
     }
     let root = project_dir(&s.calls.settings.projects, project)?;
-    if !matches!(names, ["out", _, ..]) && !READBACK.iter().any(|r| names == r) {
+    if !is_served(names) {
         return Err(Answer::refuse(403, "file-not-served", &[]));
     }
     if !lock::is_project(&root) {
         let project = [("project", project.to_string())];
         return Err(CallError::new(CallCode::ProjectNotFound, &project).into());
     }
-    // The file is where its path says and nowhere else: a link leads out of no project.
-    let inside: PathBuf = names.iter().collect();
-    let real = |p: &Path| fs::canonicalize(p).ok();
-    let bytes = real(&root)
-        .zip(real(&root.join(&inside)))
-        .filter(|(root, file)| root.join(&inside) == *file && file.is_file())
-        .and_then(|(_, file)| fs::read(file).ok())
-        .ok_or_else(|| no_path(path))?;
+    let bytes = match names {
+        // It is no file: it is printed for whoever asks.
+        ["print", name] if solid::can() => {
+            let of = name.strip_suffix(".pdf").ok_or_else(|| no_path(path))?;
+            let number = Some(of).filter(|n| *n != "drawings");
+            s.calls.solids.print(&root, number)?
+        }
+        _ => {
+            // The file is where its path says and nowhere else: a link leads out of no project.
+            let inside: PathBuf = names.iter().collect();
+            let real = |p: &Path| fs::canonicalize(p).ok();
+            real(&root)
+                .zip(real(&root.join(&inside)))
+                .filter(|(root, file)| root.join(&inside) == *file && file.is_file())
+                .and_then(|(_, file)| fs::read(file).ok())
+        }
+    };
+    let bytes = bytes.ok_or_else(|| no_path(path))?;
     let tag = format!("\"{}\"", sha256_hex(&bytes).as_str());
     let had = head.one("if-none-match")?.unwrap_or("");
     let same = had

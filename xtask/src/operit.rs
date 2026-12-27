@@ -48,7 +48,7 @@ const MAIN: &str = include_str!("operit/main.js");
 /// After these operations there is something new to see: the model is told how to show it. What
 /// is said of the whole house is shown in three dimensions, by a look of `out.publish`
 /// (PR 6.10); a plan as it is.
-const SHOWN: [(&str, Option<&str>); 11] = [
+const SHOWN: [(&str, Option<&str>); 12] = [
     ("arch.edit_batch", None),
     ("arch.move_wall", None),
     ("arch.resize_room", None),
@@ -58,6 +58,7 @@ const SHOWN: [(&str, Option<&str>); 11] = [
     ("plan.from_sketch", None),
     ("plan.generate", None),
     ("project.restore", None),
+    ("roof.run", Some("roof")),
     ("solve.run", Some("used")),
     ("struct.derive", Some("house")),
 ];

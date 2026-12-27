@@ -8,6 +8,9 @@
 //! ([`crate::screen::house`]). They lie in a directory of this process, not in the project:
 //! whoever only looks changes nothing. They are made anew when the project has changed, and the
 //! core reads them once.
+//!
+//! The same core puts the sheets of a project on paper ([`Solids::print`], PR 6.9): one, or all of
+//! them in one file.
 
 use std::fs;
 use std::io;
@@ -15,21 +18,24 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 
 use serde_json::{json, Value};
+use sikkatu_docs::pdf::{for_print, joined};
 use sikkatu_ifc::guid;
 use sikkatu_model::loads_file::{MODEL_LOADS, VERSION};
 use sikkatu_model::results_file::MODEL_RESULTS;
 use sikkatu_model::units::poly;
 use sikkatu_model::{sha256_hex, Level, Project, Side, Space, Xy};
-use sikkatu_verify::cad::{ask, draw, let_go, Drawn, LIB_BUILT};
+use sikkatu_verify::cad::{ask, draw, let_go, print, Drawn, LIB_BUILT};
 use sikkatu_verify::plan::roof_name;
 
 use crate::call::CallError;
-use crate::exchange::{ids_seen, parcel, parsed, seen_as, together, Look, Parcel};
+use crate::exchange::{covering, ids_seen, parcel, parsed, seen_as, together, Look, Parcel};
 use crate::lang::{of_project, Scope};
 use crate::ops::op_failed;
 use crate::plan::as_if_applied;
+use crate::rafters::roof_of;
 use crate::runs::internal;
 use crate::screen::{candidates, model_of, stamp};
+use crate::sheets::{file_of, Sheets};
 
 /// The operation that a refusal names: the one that has the same looks.
 const OP: &str = "out.publish";
@@ -158,7 +164,7 @@ impl Solids {
         let Some(guid) = hit["guid"].as_str() else {
             return Ok(Value::Null);
         };
-        let id = ids_seen(&house.model).remove(guid);
+        let id = ids_seen(&house.model, house.parcel.roof.as_ref()).remove(guid);
         let mut roofs = house.model.arch.roofs.iter();
         if let Some(r) = roofs.find(|r| id.as_deref() == Some(r.id.as_str())) {
             return Ok(json!({"id": id, "class": "IfcRoof", "said": roof_name(r)}));
@@ -178,6 +184,40 @@ impl Solids {
         );
         told(json!({"op": "results", "of": guid}), &["checks"]);
         Ok(out)
+    }
+
+    /// The sheet of the project `root` with the number `number` as a PDF, or all of them in one;
+    /// none when there is no such sheet.
+    pub fn print(&self, root: &Path, number: Option<&str>) -> Result<Option<Vec<u8>>, CallError> {
+        let model = model_of(root)?;
+        let _lang = Scope::enter(of_project(&model));
+        let sheets = Sheets::of(root, &model, roof_of(root, &model).as_ref());
+        let Some(sheets) = sheets.filter(|s| number.is_none_or(|n| s.numbered(n).is_some())) else {
+            return Ok(None);
+        };
+        if !sheets.prints {
+            return Err(op_failed(OP, "print-no-letters", &[]));
+        }
+        let wanted = |of: &str| number.is_none_or(|n| n == of);
+        // Whoever draws a house meanwhile clears the directory of what is not his.
+        let _alone = self.kept.lock().unwrap_or_else(|e| e.into_inner());
+        self.make().map_err(internal)?;
+        let [from, to] = ["sheet.dxf", "sheet.pdf"].map(|name| self.dir.join(name));
+        let mut pages = Vec::new();
+        for s in sheets.all.iter().filter(|s| wanted(&s.head.number)) {
+            let sheet = fs::read_to_string(file_of(root, &s.path)).map_err(internal)?;
+            fs::write(&from, for_print(&sheet)).map_err(internal)?;
+            let title = format!("{} {}", s.head.number, s.head.title);
+            let (paper, scale) = s.paper;
+            print(&from, &to, &title, paper, scale).map_err(internal)?;
+            pages.push(fs::read(&to).map_err(internal)?);
+        }
+        if number.is_some() {
+            return Ok(pages.pop());
+        }
+        joined(&pages, model.meta.title.as_str())
+            .map(Some)
+            .map_err(internal)
     }
 
     /// The house of the project `root` as it stands, or would be as `variant`, is the last of
@@ -230,13 +270,19 @@ impl Solids {
         Ok(kept)
     }
 
+    /// Makes the directory of this process when it is not there.
+    fn make(&self) -> io::Result<()> {
+        if self.dir.is_dir() {
+            return Ok(());
+        }
+        sweep_left();
+        use std::os::unix::fs::DirBuilderExt;
+        fs::DirBuilder::new().mode(0o700).create(&self.dir)
+    }
+
     /// Writes the files of `parcel` into `dir`, which is there only when it is whole.
     fn put(&self, dir: &Path, parcel: &Parcel) -> io::Result<()> {
-        if !self.dir.is_dir() {
-            sweep_left();
-            use std::os::unix::fs::DirBuilderExt;
-            fs::DirBuilder::new().mode(0o700).create(&self.dir)?;
-        }
+        self.make()?;
         let tmp = self.dir.join("tmp");
         let _ = fs::remove_dir_all(&tmp);
         fs::create_dir(&tmp)?;
@@ -283,25 +329,41 @@ impl Kept {
         let level_guid = level.map(|l| guid(self.model.meta.uuid.as_str(), &[l.id.as_str()]));
         let mut request = json!({
             "size": [asked.size.0, asked.size.1],
-            "camera": asked.camera.clone().unwrap_or_else(|| self.camera(level)),
+            "camera": asked.camera.clone().unwrap_or_else(|| self.camera(asked.look, level)),
         });
-        let field = asked.look.field(&self.model, level_guid.as_deref());
-        match (field, level) {
-            (Some((name, of)), _) => request[name] = of,
+        let roof = self.parcel.roof.as_ref();
+        let fields = asked.look.fields(&self.model, roof, level_guid.as_deref());
+        match (asked.look, level) {
+            // Nobody would see the rafters under the covering, and nothing else counts here. What
+            // the colours say is told beside the picture: the core tells it in English.
+            (Look::Roof, _) => {
+                let unseen = "! IfcPile, ! IfcSpace";
+                let off = covering(&self.model);
+                request["filter"] = json!({"selector": unseen, "hide_guids": off});
+                request["legend"] = false.into();
+            }
+            _ if !fields.is_empty() => {}
             // The piles are under the ground: from outside nobody sees them. What stands in a
             // storey is what is over its floor.
-            (None, None) => request["filter"] = json!({"selector": "! IfcPile"}),
-            (None, Some(l)) => {
+            (_, None) => request["filter"] = json!({"selector": "! IfcPile"}),
+            (_, Some(l)) => {
                 let at = l.elevation_mm.0 as f64 / 1000.0 + CUT;
                 let above = "! IfcPile, ! IfcFooting, ! IfcSpace";
                 request["filter"] = json!({"storey": l.name, "selector": above});
                 request["section"] = json!({"axis": "z", "at": at});
             }
         }
-        let seen = |id: &String| seen_as(&self.model, id);
+        request.as_object_mut().expect("it is one").extend(fields);
+        let seen = |id: &String| seen_as(&self.model, roof, id);
         let ids: Vec<String> = asked.ids.iter().flat_map(seen).collect();
         if !ids.is_empty() {
-            request["highlight"] = json!([{"guids": ids, "color": "#FFA94D"}]);
+            // None of the colours that say how much of the strength a rafter uses.
+            let color = if asked.look == Look::Roof {
+                "#12A886"
+            } else {
+                "#FFA94D"
+            };
+            request["highlight"] = json!([{"guids": ids, "color": color}]);
         }
         if asked.plain {
             request["labels"] = false.into();
@@ -331,15 +393,19 @@ impl Kept {
     }
 
     /// From where a house is looked at first: from the side of the entrance, a little to the
-    /// side and from above; into a storey from higher up.
-    fn camera(&self, level: Option<&Level>) -> Value {
+    /// side and from above; on its rafters from higher up, and into a storey from higher still.
+    fn camera(&self, look: Look, level: Option<&Level>) -> Value {
         let side = match sikkatu_plan::footprint::entry_side(&self.model) {
             Side::N => 0,
             Side::E => 90,
             Side::S => 180,
             Side::W => 270,
         };
-        let elevation = if level.is_some() { 55 } else { 24 };
+        let elevation = match (look, level) {
+            (Look::Roof, _) => 38,
+            (_, Some(_)) => 55,
+            (_, None) => 24,
+        };
         json!({"azimuth": side + 35, "elevation": elevation, "fov": 27})
     }
 }

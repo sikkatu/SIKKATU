@@ -30,6 +30,7 @@
   --use-2: #55ab97;
   --use-3: #146555;
   --use-4: #c0392b;
+  --mark: #ffe08a;
 }
 
 :root[data-theme="dark"] {
@@ -60,6 +61,7 @@
   --use-2: #3b9a85;
   --use-3: #8fe3d0;
   --use-4: #ff6f5e;
+  --mark: #5c4a12;
 }
 
 * { box-sizing: border-box; }
@@ -261,6 +263,10 @@ textarea {
 
 #sheet > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 
+#picture > .over:empty, .solid .legend:empty { display: none; }
+
+.solid .legend { padding: 0 14px 8px; }
+
 #sheet .none { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; text-align: center; color: var(--soft); }
 
 .zoom { position: absolute; inset-inline-end: 8px; bottom: 8px; display: none; background: var(--card); border: 1px solid var(--line); border-radius: 21px; }
@@ -279,6 +285,8 @@ textarea {
 .legend span { white-space: nowrap; margin-inline-end: 8px; }
 
 .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-inline-end: 4px; border-radius: 2px; background: var(--c); }
+
+.legend b { font-weight: 400; margin-inline-end: 8px; }
 
 .legend .u1 { --c: var(--use-1); }
 .legend .u2 { --c: var(--use-2); }
@@ -314,10 +322,26 @@ svg .pile .u2 { fill: var(--use-2); }
 svg .pile .u3 { fill: var(--use-3); }
 svg .pile .u4 { fill: var(--use-4); }
 svg .rooms .on { fill: var(--tint); stroke: var(--accent); stroke-width: 60; }
-svg g:not(.rooms):not(.letters):not(.pile):not(.thing) > .on { stroke: var(--bad); fill: var(--bad); stroke-width: 60; }
+svg:not(.sheet) g:not(.rooms):not(.letters):not(.pile):not(.thing) > .on { stroke: var(--bad); fill: var(--bad); stroke-width: 60; }
 svg .thing > .on { stroke: var(--accent); stroke-width: 60; }
 svg .sides > .on { stroke: var(--accent) !important; fill: none !important; stroke-width: 420 !important; }
 svg .pile > .on { stroke: var(--bad); stroke-width: 160; paint-order: stroke; }
+
+/* A sheet of drawings: ink on paper, and in the dark the other way round. Its lines are as thick
+   as on the paper, within what one sees well on a screen. */
+.sheet .thick { stroke-width: clamp(.8px, var(--dots) * .65px, 2.2px); }
+.sheet .usual { stroke-width: clamp(.6px, var(--dots) * .35px, 1.3px); }
+.sheet .thin { stroke-width: clamp(.4px, var(--dots) * .15px, .8px); }
+.sheet .paper { fill: var(--card); }
+.sheet path { stroke: var(--ink); }
+.sheet .solid { fill: var(--ink); }
+.sheet .note, .sheet .hidden { stroke: var(--thin); }
+.sheet .hatch { stroke: var(--axis); }
+.sheet .axis { stroke: var(--bad); opacity: .7; }
+.sheet .dim { stroke: var(--window); }
+.sheet .words { fill: var(--ink); }
+.sheet [data-sheet], .sheet [data-part] { fill: var(--accent); cursor: pointer; }
+.sheet .words .on { stroke: var(--mark); stroke-width: 200; paint-order: stroke; stroke-linejoin: round; }
 
 /* ---------------------------------------------------------------- the lists */
 
@@ -348,6 +372,12 @@ svg .pile > .on { stroke: var(--bad); stroke-width: 160; paint-order: stroke; }
 .list .warning b { color: var(--warn); }
 
 .list .none { color: var(--soft); }
+
+.list .two > small, .list .two span small { overflow-wrap: anywhere; }
+
+.list .on .two { font-weight: 600; }
+
+.list .on .two > :last-child { color: inherit; }
 
 .room { padding: 12px 14px; overflow: auto; }
 

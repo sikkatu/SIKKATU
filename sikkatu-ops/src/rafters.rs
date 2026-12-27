@@ -95,7 +95,7 @@ impl Args for RoofRunArgs {
 }
 
 /// The pitched roof of the house, when there is one alone.
-fn pitched(model: &Project) -> Option<&Roof> {
+pub(crate) fn pitched(model: &Project) -> Option<&Roof> {
     let mut all = model.arch.roofs.iter().filter(|r| r.kind != RoofKind::Flat);
     let one = all.next()?;
     all.next().is_none().then_some(one)

@@ -29,16 +29,22 @@ use by_heart::{report, ByHeart};
 const AS_PROGRAM: &str = "SIKKATU_TEST_AS_PROGRAM";
 /// The name Android knows SikkatuCAD by.
 const CAD: &str = "com.sikkatu.sikkatucad";
+/// Where Android has the letters of Chinese.
+const LETTERS: &str = "/system/fonts/NotoSansCJK-Regular.ttc";
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if std::env::var_os(AS_PROGRAM).is_some() {
         std::process::exit(sikkatu_cli::main_with(&args));
     }
-    let tests: [(&str, fn()); 9] = [
+    let tests: [(&str, fn()); 10] = [
         (
             "the_package_brings_the_program",
             the_package_brings_the_program,
+        ),
+        (
+            "a_chinese_tablet_lends_its_letters",
+            a_chinese_tablet_lends_its_letters,
         ),
         (
             "a_house_is_made_with_the_tools",
@@ -91,6 +97,8 @@ struct Tablet {
     dir: tempfile::TempDir,
     port: u16,
     env: BTreeMap<String, String>,
+    /// What its user speaks.
+    language: &'static str,
     files: BTreeMap<String, Vec<u8>>,
     /// What the scripts asked for, in turn.
     asked: Vec<(String, Value)>,
@@ -174,6 +182,7 @@ impl Tablet {
             dir,
             port,
             env,
+            language: "ru-RU",
             files,
             asked: Vec::new(),
             lost: Lost::No,
@@ -234,7 +243,7 @@ impl Tablet {
         let text = |v: &Value| v.as_str().unwrap_or("").to_string();
         match name {
             "env" => Ok(json!(self.env.get(&text(first)))),
-            "language" => Ok(json!("ru-RU")),
+            "language" => Ok(json!(self.language)),
             "width" => Ok(json!(840)),
             "hidden" => Ok(json!(self.hidden)),
             "clipboard" => Ok(json!(self.copied)),
@@ -263,15 +272,30 @@ impl Tablet {
                 std::fs::write(&path, &self.files["program.gz"]).unwrap();
                 Ok(json!(path))
             }
+            "exists" if first == LETTERS => Ok(json!({"exists": true, "size": 7})),
             "exists" => {
-                let path = self.file(&text(first));
-                Ok(json!({"exists": path.exists(), "isDirectory": path.is_dir()}))
+                let path = match given[1] == "linux" {
+                    true => PathBuf::from(text(first)),
+                    false => self.file(&text(first)),
+                };
+                let size = path.metadata().map_or(0, |m| m.len());
+                Ok(json!({"exists": path.exists(), "isDirectory": path.is_dir(), "size": size}))
+            }
+            "copy" => {
+                assert_eq!((first, &given[3]), (&json!(LETTERS), &json!("android")));
+                assert_eq!(given[4], "linux");
+                let to = PathBuf::from(text(&given[1]));
+                std::fs::create_dir_all(to.parent().unwrap()).unwrap();
+                std::fs::write(to, "letters").unwrap();
+                Ok(json!({}))
             }
             "download" => {
                 let to = self.file(&text(&first["destination"]));
                 std::fs::create_dir_all(to.parent().unwrap()).unwrap();
                 let (status, body) = request("GET", first, None)?;
-                assert_eq!(status, 200);
+                if status != 200 {
+                    return Err(format!("HTTP {status}"));
+                }
                 std::fs::write(to, body).unwrap();
                 Ok(json!({"successful": true}))
             }
@@ -559,6 +583,26 @@ fn the_package_brings_the_program() {
     assert_eq!(tablet.borrow().times("resource"), 1);
 }
 
+/// Drawings in Chinese are printed with a font of the tablet, which its Linux does not see: it is
+/// put there once, and the server is told where.
+fn a_chinese_tablet_lends_its_letters() {
+    let tablet = Tablet::new(unpacked());
+    let engine = Engine::new(&tablet);
+    engine.done("project_list", json!({}));
+    assert_eq!(tablet.borrow().times("copy"), 0, "nobody here reads them");
+    tablet.borrow_mut().language = "zh-Hans-CN";
+    for _ in 0..2 {
+        tablet.borrow().stop();
+        Engine::new(&tablet).done("project_list", json!({}));
+    }
+    let t = tablet.borrow();
+    assert_eq!(t.times("copy"), 1);
+    assert!(t.home("fonts/NotoSansCJK-Regular.ttc").is_file());
+    let (_, start) = t.asked.iter().rfind(|(n, _)| n == "shell").unwrap();
+    let start = start[0].as_str().unwrap();
+    assert!(start.contains("export SIKKATU_FONT_DIRS=\"$H/fonts\""));
+}
+
 /// From the words of the user to files he finds: what Operit adds to a call goes nowhere, a
 /// long operation is waited for, a refusal is one for Operit too, and says all of itself.
 fn a_house_is_made_with_the_tools() {
@@ -575,9 +619,9 @@ fn a_house_is_made_with_the_tools() {
     let e: Value = serde_json::from_str(&e).unwrap();
     assert_eq!(e["error"]["code"], "project-not-found");
 
-    let read: Value = serde_json::from_str(&brief("b02.hand.json")).unwrap();
+    let read: Value = serde_json::from_str(&brief("b09.hand.json")).unwrap();
     let facts = read[0].to_string();
-    let words = json!({"text": brief("b02.txt"), "facts": facts, "reason": "the brief"});
+    let words = json!({"text": brief("b09.txt"), "facts": facts, "reason": "the brief"});
     engine.done("brief_parse", house(words));
     let v = engine.done("brief_summary", house(json!({})));
     let hash = v["result"]["summary_hash"].clone();
@@ -596,12 +640,53 @@ fn a_house_is_made_with_the_tools() {
     drop(t);
     engine.done("plan_apply", house(json!({"run": run, "candidate": id})));
 
+    // What the program says of a roof goes to the user as it is.
+    let roof = json!([{"op": "arch.fit_roof", "args": {}}]).to_string();
+    let edit = json!({"edits": roof, "reason": "the roof"});
+    let v = engine.done("arch_edit_batch", house(edit));
+    assert!(v["result"]["roof"].is_string(), "{v}");
+    assert!(v["note"].as_str().unwrap().starts_with(say("as_it_is")));
+    // The rafters are shown in the house, and their sheets are there before the release.
+    engine.done("struct_derive", house(json!({"country": "th"})));
+    let v = engine.done("roof_run", house(json!({})));
+    let tag = r#"<sikkatu project="dom" look="roof"></sikkatu>"#;
+    assert!(v["note"].as_str().unwrap().contains(tag), "{v}");
+    let sheets = v["result"]["sheets"].as_array().unwrap().len();
+    let sheet = v["result"]["sheets"][2].as_str().unwrap().to_string();
+    let v = engine.done("save", house(json!({"path": sheet})));
+    let saved = "/sdcard/Download/Sikkatu/dom/drawings/R-03_plates.dxf";
+    assert_eq!(v["saved"], json!([saved]));
+    // On paper they say of which house they are. The core that prints is not in this program: what
+    // is in the way the server says, not the number Operit has of it.
+    let e = engine.refused("save", house(json!({"path": "print/drawings.pdf"})));
+    assert!(e.contains("/files/dom/print/drawings.pdf"), "{e}");
+    let t = tablet.borrow();
+    let paper = t.asked.iter().rfind(|(n, _)| n == "download").unwrap();
+    let to = "/sdcard/Download/Sikkatu/dom/dom-drawings.pdf";
+    assert_eq!(paper.1[0]["destination"], to);
+    let from = paper.1[0]["url"].as_str().unwrap();
+    assert!(from.ends_with("/files/dom/print/drawings.pdf"), "{from}");
+    drop(t);
+
     let e = engine.refused("save", house(json!({})));
     assert!(e.contains("export_all") && e.contains("dom"), "{e}");
     engine.done("export_all", house(json!({})));
     let v = engine.done("save", house(json!({})));
     let saved = "/sdcard/Download/Sikkatu/dom/model.ifc";
-    assert_eq!(v["saved"], json!([saved]));
+    let last = "/sdcard/Download/Sikkatu/dom/schedules/rafters.csv";
+    let all = v["saved"].as_array().unwrap();
+    assert_eq!(all.len(), sheets + 2, "{v}");
+    assert_eq!((&all[0], &all[sheets + 1]), (&json!(saved), &json!(last)));
+    // The screen tells how many they are and where.
+    let v = engine.run(
+        "const s = screen('house.ui.js');
+         await s.shown();
+         s.find('WebView');
+         return (await s.page('save', 'dom', '')).told;",
+    );
+    let folder = "/sdcard/Download/Sikkatu/dom";
+    let told = say("saved_all").replace("{n}", &(sheets + 2).to_string());
+    assert_eq!(v, told.replace("{folder}", folder));
     let ifc = std::fs::read(tablet.borrow().file(saved)).unwrap();
     assert!(ifc.starts_with(b"ISO-10303-21;"));
 
@@ -981,6 +1066,8 @@ fn the_screens_show_and_speak() {
     let v = hook("<sikkatu project=\"dom\" look=\"used\"></sikkatu>");
     let looked = json!({"project": "dom", "look": "used"});
     assert_eq!(v["composeDsl"]["state"], looked);
+    let v = hook("<sikkatu project=\"dom\" look=\"R-03\"></sikkatu>");
+    assert_eq!(v["composeDsl"]["state"]["look"], "R-03");
     let v = Engine::new(&tablet).run(&format!(
         "const s = screen('card.ui.js', {{state: {looked}, card: true}});
          await s.shown();

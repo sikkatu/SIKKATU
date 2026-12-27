@@ -35,6 +35,7 @@ const solid = {
     const { solid: w } = words;
     const into = storeysNow().map((s) => ({ look: 'house', storey: s.id, text: s.name }));
     if (variant) return [{ look: 'house', text: w.outside }, ...into];
+    if (house.roof?.fresh) into.push({ ...ROOF, text: words.roof.tab });
     const { house_t: mass, fresh } = house.loads;
     const loads = mass && fresh ? ['way', house.foundation && 'piles'].filter(Boolean) : [];
     const results = house.analysis?.fresh ? ['used', 'sag'] : [];
@@ -43,6 +44,11 @@ const solid = {
   },
 
   same: (a, b) => a.look === b.look && a.storey === b.storey,
+
+  /** Whether one looks at the rafters. */
+  isRoof() {
+    return this.look.look === ROOF.look;
+  },
 
   /** What a card in the conversation was asked to show. */
   asked(name) {
@@ -61,10 +67,12 @@ const solid = {
       this.canvas = el('canvas', { 'aria-label': words.solid.tab });
       const there = !inChat && !variant;
       const looks_ = el('div', { class: 'looks', role: 'tablist' });
-      const row = el('div', { class: 'over' }, looks_, there && cad.button({ show: 'house' }, 'SikkatuCAD', 'out'));
+      const show = () => ({ show: this.isRoof() ? ROOF.look : 'house' });
+      const row = el('div', { class: 'over' }, looks_, there && cad.button(show, 'SikkatuCAD', 'out'));
       const only = [el('p', { text: words.cad.only }), there && cad.button({ show: 'house' })];
+      const legend = el('div', { class: 'legend', hidden: true });
       const box = house.solid
-        ? [row, this.canvas, zoom()]
+        ? [row, legend, this.canvas, zoom()]
         : el('div', { class: 'none' }, el('div', {}, only));
       sheet.replaceChildren(el('div', { class: 'solid part' }, box));
       new ResizeObserver(() => this.draw()).observe(sheet.firstChild);
@@ -76,7 +84,13 @@ const solid = {
         text: l.text,
         'aria-selected': String(this.same(l, this.look)),
         'aria-pressed': String(this.same(l, this.look)),
-        onclick: () => (this.turnTo(l), this.show(sheet)),
+        onclick: () => {
+          this.turnTo(l);
+          if (room?.part) room = null;
+          if (this.isRoof()) tab = 'rooms';
+          lists();
+          this.show(sheet);
+        },
       });
     const row = sheet.querySelector('.looks');
     const across = row?.scrollLeft;
@@ -87,11 +101,11 @@ const solid = {
     this.draw();
   },
 
-  /** Another look: into a storey one looks from higher up, and what is loaded has its piles, so
-      each begins with a place of its own. */
+  /** Another look: into a storey one looks from higher up, on the rafters too, and what is loaded
+      has its piles, so each begins with a place of its own. */
   turnTo(look) {
-    const kind = (l) => (l.look !== 'house' ? 'frame' : l.storey ? 'storey' : 'house');
-    if (kind(look) !== kind(this.look) || look.storey !== this.look.storey) this.eye = null;
+    const place = (l) => (l.look === 'house' ? l.storey || l.look : l.look === ROOF.look ? l.look : '');
+    if (place(look) !== place(this.look)) this.eye = null;
     this.look = look;
     this.mark([]);
   },
@@ -159,8 +173,10 @@ const solid = {
     // How large the house is nobody knows yet: a small picture tells it.
     const size = this.eye ? this.size() : [64, 64];
     const answer = await ask(`${at('view', SOLID, house.name)}?${this.query(size)}`);
+    const seen_ = JSON.parse(answer.headers.get('Sikkatu-Camera'));
+    if (!this.moving) this.steps(seen_.legend);
     if (!this.eye) {
-      this.from(JSON.parse(answer.headers.get('Sikkatu-Camera')));
+      this.from(seen_);
       this.again = true;
       return;
     }
@@ -173,6 +189,19 @@ const solid = {
     // Some twenty five pictures a second look like one that moves.
     const by = Math.sqrt(40 / Math.max(performance.now() - began, 1));
     this.fine = Math.min(1, Math.max(0.5, this.fine * by));
+  },
+
+  /** What the colours of the rafters say: each step from how much of the strength to how much. */
+  steps(all) {
+    const legend = this.canvas.parentNode.querySelector('.legend');
+    legend.hidden = !all;
+    const step = ([color, from, to]) => {
+      const text = from == null ? `< ${to}` : to == null ? `> ${from}` : `${from}–${to}`;
+      const one = el('span', { text });
+      one.style.setProperty('--c', color);
+      return one;
+    };
+    if (all) legend.replaceChildren(el('b', { text: words.roof.legend }), ...all.map(step));
   },
 
   /** Begins to look from the side the server did, from where the whole of `box` is seen: the
@@ -261,6 +290,7 @@ const solid = {
 
 /** What is known of a part of the house that was touched, in lines. */
 function partLines(it) {
+  if (rafter(it.id)) return drawings.lines(rafter(it.id));
   const { part } = words;
   const tonnes = (kn) => number(kn / 9.80665);
   const lines = [it.said, it.axes && fill(part.axes, { axes: it.axes })];
@@ -274,16 +304,18 @@ function partLines(it) {
 
 /** What it is called: a heavy thing of the user by his own word for it. */
 const thingOf = (it) => house.things.find((t) => t.id === it.id);
-const partName = (it) => thingOf(it)?.name || words.part[it.class] || words.part.other;
+const partName = (it) =>
+  thingOf(it)?.name || rafter(it.id)?.name || words.part[it.class] || words.part.other;
 const partHead = (it) => (thingOf(it) ? heavy(thingOf(it)) : `${partName(it)} ${it.id}`);
 
 // ---------------------------------------------------------------- SikkatuCAD
 
 /** SikkatuCAD, the application of this device that shows the house from all sides. */
 const cad = {
-  /** The button that shows `what` there. */
+  /** The button that shows `what` there, or what that gives once it is pressed. */
   button(what, text = words.cad.open, sign) {
-    const with_ = { class: 'also', title: words.cad.open, onclick: () => this.open(what) };
+    const wanted = () => this.open(typeof what === 'function' ? what() : what);
+    const with_ = { class: 'also', title: words.cad.open, onclick: wanted };
     return el('button', with_, text, sign && icon(sign));
   },
 

@@ -76,8 +76,9 @@ pub fn external_allowed(pkg: &str) -> Option<&'static [&'static str]> {
         "httparse" => Some(&["sikkatu-api", "sikkatu-verify"]),
         "acadrust" => Some(&["sikkatu-brief", "sikkatu-docs", "sikkatu-verify"]),
         "cadbridge" => Some(&["sikkatu-verify"]),
-        // The reader of reports in PDF (PR 3.9).
-        "pdf_oxide" => Some(&["sikkatu-brief"]),
+        // The reader of reports in PDF (PR 3.9); it makes one file of the sheets that were
+        // printed, too (PR 6.9).
+        "pdf_oxide" => Some(&["sikkatu-brief", "sikkatu-docs"]),
         _ => None,
     }
 }
@@ -308,7 +309,9 @@ mod tests {
         }
         assert_eq!(manifest_problems("sikkatu-plan", &dxf).len(), 1);
         let pdf = manifest("[dependencies]\npdf_oxide = \"=0.3.78\"\n");
-        assert!(manifest_problems("sikkatu-brief", &pdf).is_empty());
+        for ok in ["sikkatu-brief", "sikkatu-docs"] {
+            assert!(manifest_problems(ok, &pdf).is_empty(), "{ok}");
+        }
         assert_eq!(manifest_problems("sikkatu-ops", &pdf).len(), 1);
     }
 

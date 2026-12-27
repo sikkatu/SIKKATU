@@ -53,7 +53,7 @@ let words = null;
 let house = null;
 /** While the user begins a new house, the names of those that were there. */
 let others = null;
-let level = given.has('look') ? SOLID : '';
+let level = given.has('look') ? (isSheet(given.get('look')) ? SHEETS : SOLID) : '';
 /** The variant of the plan that is looked at, instead of the house itself. */
 let variant = null;
 let tab = 'brief';
@@ -336,7 +336,8 @@ const sayOf = (text) =>
 
 const sayWord = (name, values) => sayOf(fill(words.say[name], values));
 
-/** Does `what` with a file of the project: `open`, `share` or `save`. */
+/** Does `what` with a file of the project: `open`, `share` or `save`. Its path is that in `out/`,
+    or in the project when it is there before the release (`runs/`), or is made for this (`print/`). */
 async function withFile(what, path) {
   if (host()) {
     try {
@@ -350,7 +351,8 @@ async function withFile(what, path) {
   const files = path ? [path] : house.files.of.map((f) => f.path);
   for (const p of files) {
     try {
-      const answer = await ask(at('files', house.name, 'out', ...p.split('/')));
+      const whole = /^(runs|print)\//.test(p) ? p : `out/${p}`;
+      const answer = await ask(at('files', house.name, ...whole.split('/')));
       const url = URL.createObjectURL(await answer.blob());
       el('a', { href: url, download: p.split('/').pop() }).click();
       setTimeout(() => URL.revokeObjectURL(url), 60000);
@@ -495,7 +497,8 @@ async function show(now) {
       el('main', { id: 'picture' }),
       el('section', { id: 'lists' }),
     );
-    [level, variant, room] = [level === SOLID ? SOLID : '', null, null];
+    [level, variant, room] = [level === SOLID || level === SHEETS ? level : '', null, null];
+    asking = false;
     pictures.clear();
   }
   const run = house.variants?.run;
@@ -506,7 +509,8 @@ async function show(now) {
   if (other || more || before.stage !== house.stage) tab = more ? 'rooms' : TAB_OF[house.stage];
   // The first plan is what is looked at then, no more the plot alone.
   if (!other && !before.storeys.length && house.storeys.length) level = house.storeys[0].id;
-  if (inChat && given.has('look')) solid.asked(given.get('look'));
+  if (level === SHEETS) drawings.now ||= given.get('look');
+  else if (inChat && given.has('look')) solid.asked(given.get('look'));
   document.title = house.title || house.name;
   heading();
   steps();
@@ -708,6 +712,8 @@ let nextOf = '';
 /** What was answered to the questions so far, by the field. */
 let answers = {};
 let correcting = false;
+/** Whether the user is asked of what the rafters are to be. */
+let asking = false;
 
 function next() {
   const place = byId('next');
@@ -717,7 +723,7 @@ function next() {
   const of = JSON.stringify([
     [stage, brief.questions, brief.text, findings.errors, files?.fresh, Boolean(files)],
     [busy, correcting, variant, answers, words.lang, room?.id, it, house.ways, house.linked],
-    house.report,
+    [house.report, asking, house.frame, house.roof?.fresh],
   ]);
   if (of === nextOf && place.firstChild) return;
   nextOf = of;
@@ -725,6 +731,9 @@ function next() {
   const also = (text, onclick) => el('button', { class: 'also', text, onclick, disabled: busy });
   const card = (head, ...more) => [el('h2', { text: head }), ...more];
   const row = (...buttons) => el('div', { class: 'row' }, ...buttons);
+  // The rafters stand on the frame of the house, and are worked out when the user wants them.
+  const missing = house.frame && house.roof && !house.roof.fresh;
+  const roof = missing && also(words.roof.tab, () => ((asking = true), next()));
   const shown = () => {
     if (it) return cameCard({ card, row, go, also });
     if (house.ways && stage === 'plan') return waysCard({ card, go });
@@ -767,16 +776,17 @@ function next() {
           : row(go(button, () => sayWord('errors'))),
       );
     }
+    if (asking && roof) return rafterCard({ card, row, go, also });
     const finished = stage === 'analysis' || stage === 'design' || stage === 'release';
     if (finished && files) {
       const { head, button, old, again } = words.release;
       return files.fresh
-        ? card(head, row(go(button, () => withFile('save', ''))))
-        : card(old, row(go(again, () => sayWord('analysis'))));
+        ? card(head, row(go(button, () => withFile('save', '')), roof))
+        : card(old, row(go(again, () => sayWord('analysis')), roof));
     }
     const { head, button, text } = words[finished ? 'analysis' : stage];
     const name = finished ? 'analysis' : stage;
-    return card(head, text && el('p', { text }), row(go(button, () => sayWord(name))));
+    return card(head, text && el('p', { text }), row(go(button, () => sayWord(name)), roof));
   };
   place.replaceChildren(...shown().filter(Boolean));
 }
@@ -879,6 +889,7 @@ const storeysNow = () =>
 
 /** The names in the path of a picture. */
 function pathOf(l, v = variant) {
+  if (l === SHEETS) return at('view', 'sheet', house.name, ...drawings.open().path.split('/'));
   if (v) return at('view', 'picture', house.name, v.run, v.id, l);
   if (l === FOUNDATION || l === PLOT) return at('view', 'picture', house.name, l);
   return at('view', 'picture', house.name, 'storey', l);
@@ -926,6 +937,7 @@ async function picture(anew = false, on = []) {
   // A program without the core of SikkatuCAD shows the house there, and a variant nowhere.
   const there = !variant && !inChat;
   if (storeysNow().length && (house.solid || there)) levels.push([SOLID, words.solid.tab]);
+  if (!variant && house.sheets) levels.push([SHEETS, words.sheets.tab]);
   if (!levels.some(([id]) => id === level)) level = levels[0]?.[0] || '';
   const tabs = levels.map(([id, name]) =>
     el('button', {
@@ -935,6 +947,7 @@ async function picture(anew = false, on = []) {
       onclick: () => {
         level = id;
         if (room && (tab === 'rooms' || room.edge !== undefined || room.part)) room = null;
+        if (id === SHEETS) tab = 'rooms';
         lists();
         picture();
       },
@@ -955,12 +968,16 @@ async function picture(anew = false, on = []) {
   let sheet = byId('sheet');
   if (!sheet) {
     sheet = el('div', { id: 'sheet' });
-    const legend = el('div', { class: 'legend', title: words.piles, hidden: true });
-    place.replaceChildren(el('div', { class: 'tabs', role: 'tablist' }), legend, sheet);
+    const legend = el('div', { class: 'legend', hidden: true });
+    const over = el('div', { id: 'over', class: 'over' });
+    place.replaceChildren(el('div', { class: 'tabs', role: 'tablist' }), over, legend, sheet);
     moves(sheet);
   }
+  drawings.chips(byId('over'));
   place.firstChild.replaceChildren(...tabs);
   place.firstChild.hidden = !tabs.length;
+  const now = place.firstChild.querySelector('[aria-selected="true"]');
+  now?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   document.body.classList.toggle('bare', !level);
   document.body.classList.toggle('round', level === SOLID && !inChat);
   if (!level) {
@@ -993,6 +1010,7 @@ async function picture(anew = false, on = []) {
     const sameSheet = drawn.startsWith(path) && old?.dataset.whole === svg.getAttribute('viewBox');
     svg.dataset.whole = svg.getAttribute('viewBox');
     colours(svg);
+    drawings.fit(svg);
     view.of(svg, sameSheet);
     drawn = path + text;
   }
@@ -1011,6 +1029,7 @@ function colours(svg) {
   const texts = ['< 50%', '50–80%', '80–100%', '> 100%'].slice(0, most);
   const legend = byId('picture').querySelector('.legend');
   legend.hidden = !piles.length;
+  legend.title = words.piles;
   legend.replaceChildren(...texts.map((text, i) => el('span', { class: `u${i + 1}`, text })));
 }
 
@@ -1020,7 +1039,8 @@ function mark(ids, go) {
   const svg = byId('sheet').querySelector('svg');
   if (!svg) return;
   svg.querySelectorAll('.on').forEach((e) => e.classList.remove('on'));
-  const found = ids.flatMap((id) => [...svg.querySelectorAll(`path[data-id="${id}"]`)]);
+  const of = (id) => svg.querySelectorAll(`path[data-id="${id}"], [data-part="${id}"]`);
+  const found = ids.flatMap((id) => [...of(id)]);
   found.forEach((e) => e.classList.add('on'));
   if (go && found.length) view.to(found);
 }
@@ -1082,6 +1102,8 @@ const view = {
     y = within(y, h, this.all.y, this.all.h);
     this.box = { x, y, mm };
     this.svg.setAttribute('viewBox', [x - w / 2, y - h / 2, w, h].map(Math.round).join(' '));
+    // Of a sheet of drawings: how many dots a millimetre of the paper has.
+    this.svg.style.setProperty('--dots', (100 / mm).toFixed(3));
     this.svg.parentNode.classList.toggle('part', mm < most * 0.99);
   },
   /** Makes a dot `by` times as many millimetres, the point under `at_` staying there. */
@@ -1159,6 +1181,13 @@ function moves(sheet) {
     const twice = e.timeStamp - last < 300;
     last = twice ? 0 : e.timeStamp;
     if (level === SOLID) return twice ? solid.whole() : solid.touch(from.at).catch(failure);
+    clearTimeout(drawings.soon);
+    if (level === SHEETS && !twice) {
+      // A word may lead to another sheet: nobody wants that who touches twice.
+      const { at: here } = from;
+      drawings.soon = setTimeout(() => level === SHEETS && drawings.touch(here), 300);
+      return;
+    }
     if (twice) {
       const whole = view.box.mm < view.most() * 0.99;
       return whole ? view.whole() : view.zoom(1 / 2.5, from.at);
@@ -1276,6 +1305,8 @@ function lists() {
     findings: errors + warnings + house.notes.length,
     files: house.files?.of.length,
   };
+  const { sheets: drawn, plot, roof } = words;
+  const own = { [PLOT]: !variant && plot, [SHEETS]: drawn.tab, [SOLID]: solid.isRoof() && roof.tab };
   const buttons = Object.keys(LISTS).map((name) =>
     el(
       'button',
@@ -1284,15 +1315,17 @@ function lists() {
         'aria-selected': String(name === tab),
         onclick: () => ((tab = name), lists()),
       },
-      name === 'rooms' && level === PLOT && !variant ? words.plot : words.tabs[name],
+      (name === 'rooms' && own[level]) || words.tabs[name],
       counted[name] > 0 &&
         el('i', { class: name === 'findings' && errors > 0 && 'bad', text: counted[name] }),
     ),
   );
   const read_ = [pictures.size, pictures.get(pathOf(level))?.length];
-  const of = JSON.stringify([tab, house, level, variant, words.lang, said > 0, read_]);
+  const what = (tab === 'rooms' && own[level]) || tab;
+  const seen_ = [level, drawings.now];
+  const of = JSON.stringify([what, house, seen_, variant, words.lang, said > 0, read_]);
   if (of === listOf && place.querySelector('.list')) return;
-  const same = listOf && JSON.parse(listOf)[0] === tab;
+  const same = listOf && JSON.parse(listOf)[0] === what;
   const down = (same && place.querySelector('.list')?.scrollTop) || 0;
   listOf = of;
   const list = el('div', { class: 'list', role: 'tabpanel' }, LISTS[tab]());
@@ -1301,6 +1334,7 @@ function lists() {
   place.replaceChildren(row, list);
   row.scrollLeft = across;
   list.scrollTop = down;
+  list.querySelector('.on')?.scrollIntoView({ block: 'nearest' });
   row.querySelector('[aria-selected="true"]').scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
@@ -1314,6 +1348,7 @@ function showing(ids, whole = false) {
   if (!id && !inHouse) return null;
   const go = () => {
     level = id ? pictureWith(id) : SOLID;
+    if (!id && ids.some(rafter) && house.roof.fresh) solid.turnTo(ROOF);
     room = null;
     picture(false, ids);
   };
@@ -1325,6 +1360,8 @@ const LISTS = {
 
   rooms() {
     if (level === PLOT && !variant) return sides();
+    if (level === SHEETS) return drawings.list();
+    if (level === SOLID && solid.isRoof()) return drawings.members();
     const storey = storeysNow().find((s) => s.id === level) || storeysNow()[0];
     if (!storey) return none(words.no_plan);
     const text = pictures.get(pathOf(storey.id)) || '';
@@ -1436,11 +1473,13 @@ const LISTS = {
     };
     const button = (what, path) =>
       el('button', { class: 'also', text: words[what], onclick: () => withFile(what, path) });
+    const sheet = (path) => house.sheets?.of.find((s) => s.path === path);
+    const name = (path) => sheet(path)?.title || words.kinds[kind(path)];
     const one = ({ path, bytes: size }) =>
       el(
         'div',
         {},
-        el('div', { class: 'two' }, el('span', { text: words.kinds[kind(path)] }), el('span', { text: bytes(size) })),
+        el('div', { class: 'two' }, el('span', { text: name(path) }), el('span', { text: bytes(size) })),
         el('small', { text: path }),
         el(
           'div',
@@ -1505,6 +1544,7 @@ function ofRoom(place) {
   const isRoad = side && house.plot.road === side.edge;
   const metres = (mm) => number(mm / 1000, 2);
   const { part } = room;
+  const member = part && rafter(room.id);
   const sizeOfRoom = () => [
     fill(words.area, { n: number(room.area) }),
     room.w && fill(words.room.size, { w: metres(room.w), d: metres(room.d) }),
@@ -1551,6 +1591,7 @@ function ofRoom(place) {
     const button = el('button', { class: 'go', text: words.road, onclick: here });
     box.append(el('div', { class: 'row' }, button));
   }
+  if (member) box.append(drawings.ways(member));
   // A variant is only looked at: it is changed once it is the plan.
   if (!variant && !side) {
     box.writer = writer(words.room.button, send, { chips: part ? [] : words.room.words });

@@ -16,7 +16,7 @@ const LEAST_MM: f64 = 0.25;
 /// An entity of a DXF: its kind and its groups.
 pub(crate) struct Entity<'a> {
     pub(crate) kind: &'a str,
-    groups: Vec<(i32, &'a str)>,
+    pub(crate) groups: Vec<(i32, &'a str)>,
 }
 
 impl<'a> Entity<'a> {
@@ -33,12 +33,12 @@ impl<'a> Entity<'a> {
         own.filter_map(|g| g.1.trim().parse().ok())
     }
 
-    fn layer(&self) -> &'a str {
+    pub(crate) fn layer(&self) -> &'a str {
         self.text(8).unwrap_or_default()
     }
 
     /// Its points, where it is made of straight lines, or its corners.
-    fn points(&self) -> Vec<P2> {
+    pub(crate) fn points(&self) -> Vec<P2> {
         match self.kind {
             "LINE" => vec![
                 [self.number(10), self.number(20)],
@@ -58,14 +58,19 @@ impl<'a> Entity<'a> {
         }
     }
 
+    /// The point a text stands by: one that is not set out from its left end has a second one.
+    pub(crate) fn stands(&self) -> P2 {
+        let first = self.kind != "TEXT" || self.number(72) == 0.0 && self.number(73) == 0.0;
+        let by = if first { 10 } else { 11 };
+        [self.number(by), self.number(by + 10)]
+    }
+
     /// The corners of the room a line of text takes.
     fn room(&self) -> [P2; 4] {
         let high = self.number(40);
         let long = wide(self.text(1).unwrap_or_default()) * high;
         let (along, up) = (self.number(72) as i64, self.number(73) as i64);
-        // A text that is not set out from its left end stands by its second point.
-        let by = if along == 0 && up == 0 { 10 } else { 11 };
-        let at = [self.number(by), self.number(by + 10)];
+        let at = self.stands();
         let x = match along {
             1 | 4 => -long / 2.0,
             2 => -long,
@@ -132,7 +137,7 @@ pub fn texts(dxf: &[u8]) -> Vec<String> {
 }
 
 /// The corners of a box about points.
-fn about(points: &[P2]) -> [P2; 2] {
+pub(crate) fn about(points: &[P2]) -> [P2; 2] {
     points
         .iter()
         .fold([[f64::MAX; 2], [f64::MIN; 2]], |[lo, hi], p| {

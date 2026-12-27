@@ -346,6 +346,71 @@ fn cad_api_shows_what_is_asked_for() {
     assert_eq!(left.as_array().unwrap().len(), 2, "{left}");
 }
 
+/// The rafters are seen under the covering in the colours of how much of their strength they use,
+/// and their sheets are opened by their numbers.
+#[test]
+fn cad_api_shows_the_rafters_and_their_sheets() {
+    let h = House::new();
+    h.cad.state().seen = true;
+    let refused = |args: Value| {
+        let e = h.call("out.publish", args).error.unwrap();
+        assert_eq!(e.data["reason"], "publish-no-look");
+        e.message
+    };
+    assert!(refused(json!({"show": "roof"})).contains("roof.run"));
+    assert!(refused(json!({"sheet": "R-03"})).contains("R-03"));
+
+    // The release has no rafters: a draft with them goes there instead.
+    h.ok("export.all", json!({}));
+    assert_eq!(h.ok("out.publish", json!({}))["draft"], false);
+    let made = h.ok("roof.run", json!({}));
+    let r = h.ok("out.publish", json!({"show": "roof", "ids": ["RA1"]}));
+    assert_eq!(r["draft"], true);
+    let last = || h.cad.state().shown.last().unwrap().clone();
+    let shown = last();
+    assert_eq!(shown["file"], "house/model.ifc");
+    assert_eq!(shown["scale"]["limit"], 100);
+    let file = h.root().join(made["file"].as_str().unwrap());
+    let frame: Value = serde_json::from_str(&fs::read_to_string(file).unwrap()).unwrap();
+    let all = |of: &str| frame[of].as_array().cloned().unwrap_or_default();
+    let (members, braces) = (all("members"), all("braces"));
+    let values = shown["values"].as_object().unwrap();
+    assert_eq!(values.len(), members.len() + braces.len());
+    let first = h.guid_of(&["rof-1", "member", "1"]);
+    let used = |mark: &Value| {
+        let all = all("parts");
+        let part = all.iter().find(|p| p["mark"] == *mark).unwrap();
+        part["used"].as_f64().unwrap() * 100.0
+    };
+    let gap = values[&first].as_f64().unwrap() - used(&members[0]["mark"]);
+    assert!(gap.abs() < 0.06, "{gap}");
+    if !braces.is_empty() {
+        assert!(values.contains_key(&h.guid_of(&["rof-1", "brace", "1"])));
+    }
+    // All that are cut alike have one mark.
+    let alike = members.iter().filter(|m| m["mark"] == "RA1").count();
+    assert_eq!(shown["highlight"].as_array().unwrap().len(), alike);
+    let stays = shown["isolate"].as_array().unwrap();
+    assert!(stays.contains(&json!(first)) && stays.contains(&json!(h.guid("wal-1"))));
+    for gone in [
+        h.guid_of(&["rof-1", "plane", "1"]),
+        h.guid("spc-1"),
+        h.guid("pil-1"),
+    ] {
+        assert!(!stays.contains(&json!(gone)), "{gone}");
+    }
+
+    h.ok("out.publish", json!({"sheet": "R-03"}));
+    let opened = json!({"op": "show", "file": "house/R-03_plates.dxf"});
+    assert_eq!(last(), opened);
+
+    // A note of the user on a rafter names it.
+    h.cad
+        .note("house/model.ifc", "n-1", "Here goes the chimney", &[&first]);
+    let r = h.ok("edits.fetch", json!({}));
+    assert_eq!(r["notes"][0]["ids"], json!([members[0]["mark"]]));
+}
+
 #[test]
 fn what_the_user_made_there_comes_back_once() {
     let h = House::new();

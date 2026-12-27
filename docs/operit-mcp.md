@@ -104,5 +104,5 @@ That holds for every project. One project can have a link of its own in its
 
 Sikkatu reads such a file only when nobody else can. The token goes to no reply, no journal and no
 model. Two operations use the link. `out_publish` sends the house as it stands and has it shown,
-`edits_fetch` brings what you made in SikkatuCAD. The server over HTTP does both by itself for
-the project that is worked at; over stdio the model has to call them.
+or a sheet of its drawings; `edits_fetch` brings what you made in SikkatuCAD. The server over
+HTTP does both by itself for the project that is worked at; over stdio the model has to call them.

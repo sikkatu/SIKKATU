@@ -13,6 +13,12 @@
 /** Where the finished files go for the user to find them. */
 const DOWNLOADS = '/sdcard/Download/Sikkatu';
 
+/** All drawings of a project in one PDF, which the server makes when it is asked for it. */
+const PAPER = 'print/drawings.pdf';
+
+/** The letters of Chinese on Android: the Linux of Operit has none, and does not see this folder. */
+const LETTERS = '/system/fonts/NotoSansCJK-Regular.ttc';
+
 /** How long one request waits for a call, and a tool for all of it, seconds. */
 const AT_ONCE = 50;
 const PATIENCE = 600;
@@ -120,6 +126,16 @@ function refusal(text) {
   }
 }
 
+/** Puts the letters of Chinese into `folder` of the Linux, for drawings on paper. A tablet that
+    has them elsewhere prints none, and the server says so. */
+async function letters(folder_) {
+  const to = `${folder_}/${LETTERS.split('/').pop()}`;
+  const files = [Tools.Files.exists(LETTERS), Tools.Files.exists(to, 'linux')];
+  const [here, there] = await Promise.all(files);
+  if (!here.exists || (there.exists && there.size === here.size)) return;
+  await Tools.Files.copy(LETTERS, to, false, 'android', 'linux');
+}
+
 /**
  * Starts the server and gives back its token; `tell` hears what is done meanwhile. The server
  * `other` of another version is ended first, unless a call is at work in it.
@@ -154,9 +170,11 @@ async function start(tell, other) {
       if (done.code !== 0) throw new Trouble('no_start', { why: refusal(done.text) });
     }
   }
+  if (lang() === 'zh-CN') await letters(`${home}/fonts`).catch(() => {});
   const mode = setting('SIKKATU_LLM', '');
   const run = [
     names,
+    'export SIKKATU_FONT_DIRS="$H/fonts"',
     // The server tells it back (`/health`): by it `find` knows its own.
     ...(packed && !own ? [`export SIKKATU_PACKAGE=${packed.sha256}`] : []),
     '[ -x "$B" ] || B=$(command -v sikkatu) || exit 3',
@@ -584,7 +602,10 @@ async function call(tool, given) {
   // What an analysis has found is best seen in the house itself.
   const look = typeof shows === 'string' ? ` look="${shows}"` : '';
   const tag = `<sikkatu project="${project}"${look}></sikkatu>`;
-  return result(reply, MADE.cards && shows ? say('show', { tag }) : '');
+  // What the program says of a new roof is for the user, and written for him.
+  const { roof } = reply.result || {};
+  const notes = [typeof roof === 'string' && say('as_it_is'), MADE.cards && shows && say('show', { tag })];
+  return result(reply, notes.filter(Boolean).join(' '));
 }
 
 /** The files of the release of `project`, by their paths. */
@@ -596,26 +617,52 @@ async function released(project) {
   return files.map((f) => String(f.path));
 }
 
-/** Puts the file `path` of `project`, or all of them, where the user finds it. */
-async function keep(project, path) {
-  const files = path ? [path] : await released(project);
-  // Names a folder of Android cannot have.
-  const folder = `${DOWNLOADS}/${String(project).replace(/[\\/:*?"<>|]/g, '_')}`;
-  const kept = [];
-  for (const file of files) {
-    const names = ['files', project, 'out', ...file.split('/')];
-    if (names.includes('..')) throw new Trouble('no_file', { path: file });
-    await ready();
-    const destination = `${folder}/${file}`;
+/** What a folder of Android with the files of `project` is called. */
+const own = (project) => String(project).replace(/[\\/:*?"<>|]/g, '_');
+const folder = (project) => `${DOWNLOADS}/${own(project)}`;
+
+/**
+ * Puts one file of `project` where the user finds it, and says where that is. Its path is that in
+ * the release; a drawing may be there before it (`runs/`), and is put on paper for this (`print/`).
+ */
+async function kept(project, file) {
+  const names = file.split('/');
+  if (names.includes('..')) throw new Trouble('no_file', { path: file });
+  const last = names[names.length - 1];
+  let where = ['out', ...names];
+  let to = file;
+  if (names[0] === 'runs') [where, to] = [names, `drawings/${last}`];
+  // What goes to a builder by itself says of which house it is.
+  if (names[0] === 'print') [where, to] = [names, `${own(project)}-${last}`];
+  await ready();
+  const destination = `${folder(project)}/${to}`;
+  const path = `/${['files', project, ...where].map(encodeURIComponent).join('/')}`;
+  try {
     await Tools.Files.download({
-      url: `${address()}/${names.map(encodeURIComponent).join('/')}`,
+      url: address() + path,
       destination,
       environment: 'android',
       headers: { Authorization: `Bearer ${token}` },
     });
-    kept.push(destination);
+  } catch (e) {
+    // Operit tells the number of a refusal, the server what is in the way.
+    const { status, text } = await request('GET', path).catch(() => ({}));
+    throw status >= 400 ? new Error(refusal(text)) : e;
   }
-  return kept;
+  return destination;
+}
+
+/** The same with all of them. The drawings come on paper as well, where the server can do that. */
+async function keep(project, path) {
+  if (path) return [await kept(project, path)];
+  const files = await released(project);
+  const all = [];
+  for (const file of files) all.push(await kept(project, file));
+  const { prints } = await ready();
+  if (prints && files.some((f) => f.startsWith('drawings/'))) {
+    all.push(await kept(project, PAPER).catch(() => null));
+  }
+  return all.filter(Boolean);
 }
 
 /** Where a file of the user may be when only its name is known. */
@@ -720,4 +767,4 @@ function forget() {
   server = null;
 }
 
-module.exports = { run, keep, say, lang, address, pageKey, forget, cad, copied, why };
+module.exports = { run, keep, folder, say, lang, address, pageKey, forget, cad, copied, why };

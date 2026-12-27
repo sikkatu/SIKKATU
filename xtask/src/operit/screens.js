@@ -45,7 +45,10 @@ function host(ctx, more) {
     const [project, path] = from(given);
     const kept = await kit.keep(String(project), String(path || ''));
     if (then) await then(kept[0]);
-    return { told: then ? '' : kept.map((p) => kit.say('saved', { path: p })).join('\n') };
+    // Of many files nobody reads every name.
+    const n = kept.length;
+    const all = () => kit.say('saved_all', { n, folder: kit.folder(project) });
+    return { told: then ? '' : n > 1 ? all() : kit.say('saved', { path: kept[0] }) };
   };
   return {
     say: (...given) => say(ctx, from(given)[0]),

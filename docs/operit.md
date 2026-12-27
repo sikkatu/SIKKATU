@@ -10,8 +10,8 @@ What the package brings:
 
 - **The screen "Sikkatu"** in the side menu: the conversation, and beside it the house as it is
   now. Its plan by storeys, the plot, the variants to choose from, the piles by their load, what
-  is wrong with it, what was changed, by whom and why, with a way back, and its files. The next
-  step is one button. Touch a room and say what to change in it; touch the side of the plot where
+  is wrong with it, what was changed, by whom and why, with a way back, its drawings and its
+  files. The next step is one button. Touch a room and say what to change in it; touch the side of the plot where
   the road is. Whatever you press is said into the conversation in plain words, so the model does
   it and you see what was asked. On a narrow screen the house covers the conversation; the cross
   puts it away.
@@ -22,22 +22,29 @@ What the package brings:
 - **The house in three dimensions,** tab **3D** of the same screen: from outside, or a storey
   without its roof, turned by a finger, brought nearer by two. A variant can be looked at like
   that before you take it. Once the loads are built it shows the way of the weight down to the
-  piles, after the analysis how much of the strength is taken and where it sags. Touch a wall, a
-  column or a pile: the screen says what it carries, and you say what to change.
+  piles, after the analysis how much of the strength is taken and where it sags. **Rafters** takes
+  the covering off the roof and colours every rafter by how much of its strength is taken. Touch a
+  wall, a column, a pile or a rafter: the screen says what it carries, and you say what to change.
+- **The drawings to build the roof by,** tab **Drawings** of the same screen, as soon as the
+  rafters are worked out. Two fingers bring a sheet nearer. Touch the number of another sheet, or
+  the mark of a rafter, and you are there: where it lies, how it is cut, how it is joined, where
+  it is in the house. **All sheets** is one PDF of their true size, to print or to send to
+  whoever builds; one sheet can be had by itself.
 - **The soil report in PDF, read for you.** Attach it as it came from the laboratory; Sikkatu
   asks you only about what does not agree in it: [below](#the-soil-report).
 - **SikkatuCAD beside it.** One button opens the house in SikkatuCAD, and what you make there
   comes back by itself: [below](#sikkatucad).
 - **The house in an answer.** Where the model writes `<sikkatu project="NAME"></sikkatu>` on a
   line of its own, the plan stands there; the variants can be compared and taken right in it.
-  With `look="house"`, `way`, `piles`, `used` or `sag` in it the house stands there in three
-  dimensions.
+  With `look="house"`, `roof`, `way`, `piles`, `used` or `sag` in it the house stands there in
+  three dimensions, with the number of a sheet, `look="R-03"`, that sheet.
 - **The tools.** Every operation that is open to a model is a tool: `plan.generate` is
   `sikkatu:plan_generate`. Five more belong to the package: `sikkatu:skill` (how a stage of the
   work is done), `sikkatu:job` (how a long operation ended), `sikkatu:upload` (a file of yours:
   a plot from a map in KML, KMZ or GeoJSON, a sketch in DXF, a soil report in PDF),
-  `sikkatu:save` (the finished files into the folder Download) and `sikkatu:more_room` (a larger
-  limit for the answers of your model, when you agree: [below](#the-soil-report)).
+  `sikkatu:save` (the finished files into the folder Download, the drawings as one PDF among
+  them) and `sikkatu:more_room` (a larger limit for the answers of your model, when you agree:
+  [below](#the-soil-report)).
 - **The program itself,** for Linux on ARM64, with the core of SikkatuCAD in it, which draws the
   house and checks its files. The package puts it into the Linux of Operit and starts its server
   when it is needed. Nothing is built on the tablet.
@@ -127,7 +134,8 @@ From then on, by itself:
   the model tells you so. A note that was dealt with is answered in SikkatuCAD and closed.
 - **Nothing of yours is deleted there.** Sikkatu only takes away files it has sent itself.
 
-The model can do the same when you say so: "show in SikkatuCAD where the weight goes".
+The model can do the same when you say so: "show in SikkatuCAD where the weight goes", "open the
+sheet R-03 in SikkatuCAD".
 
 SikkatuCAD has to be running for that; its notification tells that its HTTP is on. The token
 stands in one file of the Linux of Operit that only you can read, and goes to no answer, no
@@ -142,6 +150,7 @@ journal and no model.
 | the token of the server | `/root/.sikkatu/token` |
 | the token of SikkatuCAD | `/root/.sikkatu/cad.json` |
 | what the server did | `/root/.sikkatu/serve.log` |
+| the letters of Chinese for drawings on paper, a copy of those of the tablet | `/root/.sikkatu/fonts/` |
 | the files you saved | `Download/Sikkatu/<project>/` on the tablet |
 
 A house is deleted in the menu **⋮** of the screen. The last one waits in the folder `.deleted`
@@ -183,6 +192,7 @@ report as well. A project that has one in its `inputs/local/llm.json` uses that.
 | the language model is not available | it says why, in the words of Operit: no connection, a wrong key, nothing left on the account. Put it right and ask for the report to be read again: what was read is kept |
 | the language model spent the whole limit of its answer on thinking | say yes when the model offers to raise the limit, or set **Max tokens** to 32000 yourself in the settings of the model in Operit; then ask for the report to be read again: what was read is kept |
 | every page of the report is a picture | choose a model that sees pictures, or ask the laboratory for the PDF with text in it |
+| the sheets cannot be put on paper: no font with their letters | the tablet keeps its Chinese font elsewhere: put one, Noto Sans CJK for one, into `/root/.sikkatu/fonts/` in the Linux of Operit, then restart Operit |
 | the operation is still running | nothing: the model asks for its end by `sikkatu:job`; the screen shows it, with a button to stop it |
 | the answer did not come, and the server was started again since | the model reads the journal (`sikkatu:ops_log`) and sees whether the change was made |
 

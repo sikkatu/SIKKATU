@@ -134,6 +134,13 @@ fn layers() -> &'static Layers {
     })
 }
 
+/// How the lines of a layer are drawn: `axis`, `dashed`, or through.
+pub(crate) fn line_of(layer: &str) -> &'static str {
+    let all = &layers().layers;
+    let own = all.iter().find(|l| l.name == layer);
+    own.map_or("", |l| l.line.as_str())
+}
+
 /// How thick a line is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Ink {

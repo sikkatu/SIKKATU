@@ -29,7 +29,7 @@
 //! SikkatuCAD that does not answer is a finding (`cad-api-unreachable`) and no failure: the
 //! house is as good without it.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -39,8 +39,9 @@ use std::time::{Duration, Instant, SystemTime};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
-use sikkatu_ifc::{guid, planned};
+use sikkatu_ifc::{guid, planned, planned_with};
 use sikkatu_model::loads_file::MODEL_LOADS;
+use sikkatu_model::rafters::RoofFrame;
 use sikkatu_model::results_file::MODEL_RESULTS;
 use sikkatu_model::{sha256_hex, Code, Issue, LcId, Project, Sha256Hex};
 use sikkatu_verify::cad_api::{fits, CadApi, CadFile, Trouble, PORT};
@@ -54,12 +55,14 @@ use crate::lang::{of_project, Scope};
 use crate::lock::{lock_project, LockMode};
 use crate::ops::{files_of, op_failed, rules_error, safe_relative};
 use crate::plan::SHEET_FILE;
+use crate::rafters::{roof_of, Framed};
 use crate::registry::{
     parse_args, schema_of, typed, Args, ArgsError, EffectRule, Kind, LlmUse, OpCtx, OpDef,
 };
 use crate::release::{MANIFEST, MANIFEST_SCHEMA, OUT};
 use crate::runs::{internal, RUNS};
 use crate::screen::model_of;
+use crate::sheets::has_roof;
 use crate::solve::{released, Released};
 use crate::tools::{tools_for, CadLink};
 use crate::util::{sync_dir, utc_now};
@@ -226,6 +229,8 @@ pub struct Parcel {
     pub draft: bool,
     /// It has piles: without boreholes there are none.
     piles: bool,
+    /// The frame of its roof, when that is of the roof as it stands.
+    pub roof: Option<RoofFrame>,
     /// Of the house in it; none when there is no plan yet.
     pub model_hash: Option<Sha256Hex>,
 }
@@ -249,8 +254,15 @@ impl Parcel {
         }
         match look {
             Look::Piles if !self.piles => Err(words("no_piles", &[])),
+            Look::Roof if self.roof.is_none() => Err(words("no_roof", &[])),
             _ => Ok(()),
         }
+    }
+
+    /// The sheet with the number `number`: a file begins with that of its sheet.
+    fn sheet(&self, number: &str) -> Option<&str> {
+        let mut all = self.files.iter().map(|(name, _)| name.as_str());
+        all.find(|n| n.ends_with(".dxf") && n.split('_').next() == Some(number))
     }
 
     /// Why the file `name` is not in it, in the words of its manifest.
@@ -282,11 +294,12 @@ fn turn(name: &str) -> u8 {
 pub fn parcel(op: &str, model: &Project, root: &Path) -> Result<Parcel, CallError> {
     let now = model.model_hash().map_err(internal)?;
     let analysis = released(model, root)?;
-    let of_release = release(op, root, &now, &analysis)?;
+    let roof = roof_of(root, model).filter(|f| f.fresh);
+    let of_release = release(op, root, &now, &analysis, roof.as_ref())?;
     let draft = of_release.is_none() && !model.arch.walls.is_empty();
     let mut files = match of_release {
         Some(files) => files,
-        None if draft => drafted(op, model, root, &now, &analysis)?,
+        None if draft => drafted(op, model, &now, &analysis, roof.as_ref())?,
         None => Vec::new(),
     };
     let house = !files.is_empty();
@@ -301,18 +314,20 @@ pub fn parcel(op: &str, model: &Project, root: &Path) -> Result<Parcel, CallErro
         files,
         draft,
         piles: !model.structure.piles.is_empty(),
+        roof: roof.map(|f| f.frame),
         model_hash: house.then_some(now),
     })
 }
 
-/// The files of `out/` for SikkatuCAD, when they are whole, of the house `now` and of its
-/// newest analysis. A file in a directory of `out/` goes by its name alone: a folder there has
-/// no folders in it.
+/// The files of `out/` for SikkatuCAD, when they are whole, of the house `now`, of its newest
+/// analysis and with the frame `roof` of its roof. A file in a directory of `out/` goes by its
+/// name alone: a folder there has no folders in it.
 fn release(
     op: &str,
     root: &Path,
     now: &Sha256Hex,
     analysis: &Released,
+    roof: Option<&Framed>,
 ) -> Result<Option<Files>, CallError> {
     let out = root.join(OUT);
     let text = fs::read(out.join(MANIFEST)).unwrap_or_default();
@@ -321,7 +336,8 @@ fn release(
         Released::Run(r) => json!(r.analysis.run),
         _ => Value::Null,
     };
-    if manifest["model_hash"] != now.as_str() || manifest["run_id"] != run {
+    let of_now = manifest["model_hash"] == now.as_str() && manifest["run_id"] == run;
+    if !(of_now && has_roof(&manifest, roof)) {
         return Ok(None);
     }
     let mut files = vec![(MANIFEST.to_string(), text)];
@@ -348,12 +364,12 @@ fn release(
 fn drafted(
     op: &str,
     model: &Project,
-    root: &Path,
     now: &Sha256Hex,
     analysis: &Released,
+    roof: Option<&Framed>,
 ) -> Result<Files, CallError> {
     let options = sikkatu_ifc::IfcOptions {
-        rafters: crate::rafters::as_it_stands(root, model),
+        rafters: roof.map(|f| f.frame.clone()),
         ..Default::default()
     };
     let mut made = files_of(op, model, analysis, &options)?;
@@ -561,6 +577,8 @@ pub enum Look {
     Moments,
     /// The bending moments of the slabs.
     Slabs,
+    /// The rafters under the covering of the roof: how much of its strength each of them uses.
+    Roof,
     /// The sheet of the variants, to choose one and to write remarks.
     Variants,
 }
@@ -578,7 +596,7 @@ impl Look {
     fn needs(self) -> Vec<(&'static str, &'static str)> {
         let house = (MODEL_IFC, "no_house");
         match self {
-            Look::House => vec![house],
+            Look::House | Look::Roof => vec![house],
             Look::Loads | Look::Way | Look::Columns | Look::Piles => {
                 vec![house, (MODEL_LOADS, "no_loads")]
             }
@@ -589,12 +607,19 @@ impl Look {
         }
     }
 
-    /// What asks SikkatuCAD for it, in a `view` and in a `show` alike; `storey` is the GlobalId
-    /// of the one to look at, for the looks that are drawn storey by storey. A look that adds the
-    /// loads of `model` up has the snow once ([`together`]).
-    pub fn field(self, model: &Project, storey: Option<&str>) -> Option<(&'static str, Value)> {
+    /// What asks SikkatuCAD for it, in a `view` and in a `show` alike: the fields that belong to
+    /// it. `roof` is the frame of the roof, and `storey` the GlobalId of the storey to look at,
+    /// for the looks that are drawn storey by storey. A look that adds the loads of `model` up has
+    /// the snow once ([`together`]).
+    pub fn fields(
+        self,
+        model: &Project,
+        roof: Option<&RoofFrame>,
+        storey: Option<&str>,
+    ) -> Map<String, Value> {
         let (name, mut of) = match self {
-            Look::House | Look::Variants => return None,
+            Look::House | Look::Variants => return Map::new(),
+            Look::Roof => return roof.map_or_else(Map::new, |f| rafters(model, f)),
             Look::Loads => ("loads", json!({"mode": "loads"})),
             Look::Way => ("loads", json!({"mode": "way"})),
             Look::Columns => ("loads", json!({"mode": "bear", "kind": "column"})),
@@ -614,8 +639,50 @@ impl Look {
                 of["cases"] = json!(cases);
             }
         }
-        Some((name, of))
+        Map::from_iter([(name.to_string(), of)])
     }
+}
+
+/// Every member of the frame `f` of the roof of `model` by the GlobalId it is seen by, with its
+/// mark ([`sikkatu_ifc::planned_with`]).
+fn members<'a>(model: &Project, f: &'a RoofFrame) -> impl Iterator<Item = (String, &'a str)> {
+    let uuid = model.meta.uuid.to_string();
+    let braces = f.braces.iter().map(|b| b.mark.as_str());
+    let members = f.members.iter().map(|m| m.mark.as_str());
+    let all = [("member", 0), ("brace", f.members.len())];
+    members.chain(braces).enumerate().map(move |(i, mark)| {
+        let (what, before) = all[usize::from(i >= f.members.len())];
+        let n = (i - before + 1).to_string();
+        (guid(&uuid, &[f.roof.as_str(), what, &n]), mark)
+    })
+}
+
+/// The marks of the members of the frame `f` that have a place of their own in the house.
+pub(crate) fn placed(f: &RoofFrame) -> BTreeSet<&str> {
+    let braces = f.braces.iter().map(|b| b.mark.as_str());
+    let members = f.members.iter().map(|m| m.mark.as_str());
+    members.chain(braces).collect()
+}
+
+/// The members of the frame `f` in the colours of how much of their strength they use, in
+/// percent as on its sheets; the rest of the house is a shadow.
+fn rafters(model: &Project, f: &RoofFrame) -> Map<String, Value> {
+    let used = |mark: &str| f.parts.iter().find(|p| p.mark == mark).map(|p| p.used);
+    let values = members(model, f).filter_map(|(guid, mark)| {
+        let percent = (used(mark)? * 1000.0).round() / 10.0;
+        Some((guid, json!(percent)))
+    });
+    let title = sikkatu_docs::rafters::words().column("used");
+    let fields = [
+        ("color_by", json!("values")),
+        ("values", Value::Object(values.collect())),
+        ("scale", json!({"title": title, "limit": 100})),
+        ("no_value", json!("pale")),
+    ];
+    fields
+        .map(|(name, of)| (name.to_string(), of))
+        .into_iter()
+        .collect()
 }
 
 /// The cases of the loads of `model` that are there together: without those that stand in place
@@ -637,14 +704,18 @@ pub struct NoteAnswer {
     pub text: String,
 }
 
-/// `out.publish {show?, ids?, storey?, answers?}`.
+/// `out.publish {show?, sheet?, ids?, storey?, answers?}`.
 #[derive(Default, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct PublishArgs {
     /// What SikkatuCAD is to show at once; without it the files are only sent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub show: Option<Look>,
-    /// The elements to point at, by their ids (`col-3`); the others grow pale.
+    /// A sheet of drawings to open there instead, by its number (`R-03`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sheet: Option<String>,
+    /// The elements to point at, by their ids (`col-3`), the members of the roof by their marks
+    /// (`RA1`); the others grow pale.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ids: Vec<String>,
     /// The storey that `loads`, `moments` and `slabs` are shown of, by its id (`lvl-2`).
@@ -670,32 +741,44 @@ impl Args for PublishArgs {
 }
 
 /// What the element `id` of `model` is called where it is seen, its GlobalId; none for one that
-/// is not there. A roof is its slopes: it has no body of its own.
-pub(crate) fn seen_as(model: &Project, id: &str) -> Vec<String> {
+/// is not there. A roof is its slopes: it has no body of its own. The mark of a member of the
+/// frame `roof` is that of all that are cut alike.
+pub(crate) fn seen_as(model: &Project, roof: Option<&RoofFrame>, id: &str) -> Vec<String> {
     let uuid = model.meta.uuid.as_str();
     if let Some(r) = model.arch.roofs.iter().find(|r| r.id.as_str() == id) {
         let slope = |n: usize| guid(uuid, &[id, "plane", &n.to_string()]);
         return (1..=r.planes.len()).map(slope).collect();
     }
-    let of = planned(model).into_iter();
-    of.filter(|p| p.id.as_deref() == Some(id))
+    let elements = planned(model).into_iter();
+    let elements = elements.filter(|p| p.id.as_deref() == Some(id));
+    let members = roof.into_iter().flat_map(|f| members(model, f));
+    let alike = members.filter(|(_, mark)| *mark == id);
+    elements
         .map(|p| p.guid)
+        .chain(alike.map(|(guid, _)| guid))
         .collect()
 }
 
-/// The ids of the elements of `model` by the GlobalIds they are seen by ([`seen_as`]).
-pub(crate) fn ids_seen(model: &Project) -> BTreeMap<String, String> {
+/// The ids of the elements of `model` by the GlobalIds they are seen by ([`seen_as`]), and the
+/// marks of the members of the frame `roof`.
+pub(crate) fn ids_seen(model: &Project, roof: Option<&RoofFrame>) -> BTreeMap<String, String> {
     let of = planned(model).into_iter();
     let mut all: BTreeMap<String, String> = of.filter_map(|p| Some((p.guid, p.id?))).collect();
     for r in &model.arch.roofs {
-        let id = r.id.to_string();
-        all.extend(
-            seen_as(model, &id)
-                .into_iter()
-                .map(|slope| (slope, id.clone())),
-        );
+        let slopes = seen_as(model, None, r.id.as_str()).into_iter();
+        all.extend(slopes.map(|slope| (slope, r.id.to_string())));
     }
+    let members = roof.into_iter().flat_map(|f| members(model, f));
+    all.extend(members.map(|(guid, mark)| (guid, mark.to_string())));
     all
+}
+
+/// What stands in the way of the frame of the roof: its covering.
+pub(crate) fn covering(model: &Project) -> Vec<String> {
+    let roofs = model.arch.roofs.iter();
+    roofs
+        .flat_map(|r| seen_as(model, None, r.id.as_str()))
+        .collect()
 }
 
 /// The request to SikkatuCAD that shows `look` of the house `model`, which `parcel` has, in the
@@ -708,7 +791,8 @@ fn show_request(
     parcel: &Parcel,
     folder: &str,
 ) -> Result<Value, CallError> {
-    let seen = |id: &String| match seen_as(model, id) {
+    let roof = parcel.roof.as_ref();
+    let seen = |id: &String| match seen_as(model, roof, id) {
         all if all.is_empty() => Err(op_failed(op, "id-unknown", &[("id", id.clone())])),
         all => Ok(all),
     };
@@ -728,10 +812,31 @@ fn show_request(
     }
     let storey = a.storey.as_ref().map(seen).transpose()?;
     let storey = storey.as_ref().map(|s| s[0].as_str());
-    if let Some((name, of)) = look.field(model, storey) {
-        request.insert(name.into(), of);
+    request.extend(look.fields(model, roof, storey));
+    if look == Look::Roof {
+        // Here the covering is taken off by naming what stays.
+        let covering = covering(model);
+        let unseen = ["IFCSPACE", "IFCPILE", "IFCOPENINGELEMENT"];
+        let all = planned_with(model, roof).into_iter();
+        let stays = all.filter(|p| !unseen.contains(&p.class) && !covering.contains(&p.guid));
+        request.insert("isolate".into(), stays.map(|p| p.guid).collect());
     }
     Ok(request.into())
+}
+
+/// The request that opens the sheet with the number `number` there.
+fn sheet_request(
+    op: &str,
+    number: &str,
+    parcel: &Parcel,
+    folder: &str,
+) -> Result<Value, CallError> {
+    let none = || {
+        let why = words("no_sheet", &[("sheet", number.to_string())]);
+        op_failed(op, "publish-no-look", &[("why", why)])
+    };
+    let name = parcel.sheet(number).ok_or_else(none)?;
+    Ok(json!({"op": "show", "file": format!("{folder}/{name}")}))
 }
 
 /// What came of an exchange: what is told of it, and what SikkatuCAD would be asked once more
@@ -767,10 +872,11 @@ fn go(
         }
     };
     let parcel = parcel(op, model, root)?;
-    let show = a
-        .show
-        .map(|look| show_request(op, a, look, model, &parcel, &folder))
-        .transpose()?;
+    let show = match (&a.sheet, a.show) {
+        (Some(number), _) => Some(sheet_request(op, number, &parcel, &folder)?),
+        (None, Some(look)) => Some(show_request(op, a, look, model, &parcel, &folder)?),
+        (None, None) => None,
+    };
     let mut told = json!({"folder": folder, "draft": parcel.draft});
     if try_only {
         told["files"] = parcel.files.iter().map(|(n, _)| n.as_str()).collect();
@@ -913,6 +1019,7 @@ mod tests {
             files: vec![file(MODEL_LOADS), file(MODEL_IFC)],
             draft: true,
             piles: false,
+            roof: None,
             model_hash: None,
         };
         assert_eq!(parcel.has(Look::Way), Ok(()));
@@ -920,6 +1027,27 @@ mod tests {
         parcel.piles = true;
         assert_eq!(parcel.has(Look::Piles), Ok(()));
         assert_eq!(parcel.has(Look::Used), Err(words("no_results", &[])));
+        assert_eq!(parcel.has(Look::Roof), Err(words("no_roof", &[])));
+    }
+
+    #[test]
+    fn a_sheet_is_found_by_its_number() {
+        let file = |name: &str| (name.to_string(), Vec::new());
+        let parcel = Parcel {
+            files: ["R-01_notes.dxf", "R-10_joints-4.dxf", MODEL_IFC]
+                .map(file)
+                .into(),
+            draft: true,
+            piles: false,
+            roof: None,
+            model_hash: None,
+        };
+        assert_eq!(parcel.sheet("R-10"), Some("R-10_joints-4.dxf"));
+        assert_eq!(parcel.sheet("R-1"), None);
+        let opens = sheet_request("out.publish", "R-01", &parcel, "p-1").unwrap();
+        assert_eq!(opens, json!({"op": "show", "file": "p-1/R-01_notes.dxf"}));
+        let none = sheet_request("out.publish", "R-02", &parcel, "p-1").unwrap_err();
+        assert!(none.message.contains("R-02"), "{none:?}");
     }
 
     #[test]

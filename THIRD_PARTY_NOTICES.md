@@ -20,9 +20,9 @@ under the open licence of each pair. `deny.toml` checks every feature
 by default. Since PR 2.6 `sikkatu-ops` and `sikkatu-cli` pass the feature through
 (`cargo build -p sikkatu-cli --features cad-lib`), so the `sikkatu` binary can carry the
 core; the default build runs the external `cadtool` instead. Since PR 6.10 the program in the
-package of Operit carries it, at the release 1.5.0 of SikkatuCAD; the core writes on its pictures
-with DejaVu Sans (the licence of Bitstream Vera) and Noto Sans Thai (OFL-1.1), whose licences go
-with the program as well.
+package of Operit carries it, at the release 1.5.0 of SikkatuCAD; the core writes on its pictures,
+and since PR 6.9 on the sheets it prints, with DejaVu Sans (the licence of Bitstream Vera) and Noto
+Sans Thai (OFL-1.1), whose licences go with the program as well.
 
 Since PR 2.5 `sikkatu-ifc` links `openbim-ifc` 0.42.0 and its `ifc-*` crates in every
 build (features `step`, `authoring` and `occurrence`; `validate` in its tests only),
@@ -44,7 +44,8 @@ Since PR 3.9 `sikkatu-brief` reads site investigation reports in PDF with `pdf_o
 with its feature `rendering`, which draws a scanned page with `tiny-skia` (BSD-3-Clause)
 and finds the fonts of the system with `fontdb` (MIT). Every crate of its tree has a
 licence of the allow-list (some under one branch of a choice, such as MIT of
-"Unlicense OR MIT"); none of them is C code to build.
+"Unlicense OR MIT"); none of them is C code to build. Since PR 6.9 `sikkatu-docs` makes one
+file of several printed sheets with it.
 
 Since PR 6.7 `sikkatu-api` reads HTTP requests with `httparse` 1.10 (MIT OR Apache-2.0),
 which `ureq` had brought before; since PR 6.10 `sikkatu-verify` reads the answers of SikkatuCAD

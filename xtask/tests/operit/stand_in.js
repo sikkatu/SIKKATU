@@ -18,6 +18,7 @@ globalThis.Tools = {
   System: { terminal: { hiddenExec: later('shell') }, sleep: later('sleep') },
   Files: {
     exists: later('exists'),
+    copy: later('copy'),
     download: later('download'),
     open: later('open'),
     share: later('share'),

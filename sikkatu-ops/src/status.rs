@@ -45,7 +45,7 @@ use sikkatu_verify::{blocking, rules_of, Beside, Input, Suite, GATES};
 use crate::call::{CallCode, CallError};
 use crate::design::{design_of, Designed};
 use crate::ops::{op_failed, rules_error};
-use crate::rafters::roof_of;
+use crate::rafters::{roof_of, Framed};
 use crate::registry::{typed, Args, Kind, OpCtx, Registry};
 use crate::runs::{analysis_of, Analysed};
 
@@ -90,6 +90,46 @@ impl Stage {
         ]
         .into_iter()
         .find(|x| x.as_str() == s)
+    }
+}
+
+/// What has been worked out of a house and stands beside its model: the analysis, the bars and
+/// the frame of the roof. Whoever has the house checked takes it from here, so all of them find
+/// the same.
+pub(crate) struct Worked {
+    pub analysis: Option<Analysed>,
+    pub design: Option<Designed>,
+    pub roof: Option<Framed>,
+}
+
+impl Worked {
+    /// That of the project in `root`, whose model is `model`.
+    pub(crate) fn of(root: &Path, model: &Project) -> Worked {
+        Worked {
+            analysis: analysis_of(root, model),
+            design: design_of(root, model),
+            roof: roof_of(root, model),
+        }
+    }
+
+    /// For the checks.
+    pub(crate) fn beside(&self) -> Beside<'_> {
+        let (analysis, design) = (self.analysis.as_ref(), self.design.as_ref());
+        let roof = self.roof.as_ref();
+        Beside {
+            results: analysis.map(|a| &a.results),
+            second: analysis.and_then(|a| a.second.as_ref()),
+            design: design.map(|d| &d.design),
+            design_rules: design.and_then(|d| d.rules.as_ref()),
+            rafters: roof.map(|f| &f.frame),
+            rafters_rules: roof.and_then(|f| f.rules.as_ref()),
+            ..Beside::default()
+        }
+    }
+
+    /// The stage of the house.
+    pub(crate) fn stage(&self, model: &Project) -> Stage {
+        stage_in(model, self.analysis.as_ref(), self.design.as_ref())
     }
 }
 
@@ -189,19 +229,8 @@ pub fn fresh_plan_runs(model: &Project, root: &Path) -> Result<Vec<Value>, CallE
 /// `project.status`.
 pub fn project_status(model: &Project, _: &Value, ctx: &OpCtx) -> Result<Value, CallError> {
     let rules = rules_of(model).map_err(|e| rules_error("project.status", model, e))?;
-    let analysis = analysis_of(ctx.root, model);
-    let design = design_of(ctx.root, model);
-    let rafters = roof_of(ctx.root, model);
-    let beside = Beside {
-        results: analysis.as_ref().map(|a| &a.results),
-        second: analysis.as_ref().and_then(|a| a.second.as_ref()),
-        design: design.as_ref().map(|d| &d.design),
-        design_rules: design.as_ref().and_then(|d| d.rules.as_ref()),
-        rafters: rafters.as_ref().map(|f| &f.frame),
-        rafters_rules: rafters.as_ref().and_then(|f| f.rules.as_ref()),
-        ..Beside::default()
-    };
-    let run = Suite::standard().run_with(Input::Model(model), rules, None, beside);
+    let worked = Worked::of(ctx.root, model);
+    let run = Suite::standard().run_with(Input::Model(model), rules, None, worked.beside());
     if let Some(t) = ctx.trace {
         t.checks("project.status", &run);
     }
@@ -239,7 +268,7 @@ pub fn project_status(model: &Project, _: &Value, ctx: &OpCtx) -> Result<Value, 
     let confirmed = model.brief.confirmed.as_ref().map(|c| &c.summary_hash);
     let now = summary_hash(model);
     Ok(json!({
-        "stage": stage_in(model, analysis.as_ref(), design.as_ref()).as_str(),
+        "stage": worked.stage(model).as_str(),
         "brief": {
             // The language the project speaks (PR 3.17).
             "lang": crate::lang::of_project(model),
@@ -251,13 +280,13 @@ pub fn project_status(model: &Project, _: &Value, ctx: &OpCtx) -> Result<Value, 
         "issues": {"errors": n(Severity::Error), "warnings": n(Severity::Warning)},
         "stale": stale,
         "plan_runs": fresh_plan_runs(model, ctx.root)?,
-        "analysis": analysis.map(|a| json!({
+        "analysis": worked.analysis.map(|a| json!({
             "run": a.run,
             "fresh": a.fresh,
             "second": a.second.as_ref().map(crate::second::word),
         })),
-        "design": design.map(|d| json!({"run": d.run, "fresh": d.fresh})),
-        "roof": rafters.map(|f| json!({"run": f.run, "fresh": f.fresh})),
+        "design": worked.design.map(|d| json!({"run": d.run, "fresh": d.fresh})),
+        "roof": worked.roof.map(|f| json!({"run": f.run, "fresh": f.fresh})),
         // A draft of a report from geology.read waits for the answers of the user.
         "geology_draft": ctx.root.join(crate::inputs::DRAFT_FILE).is_file(),
         "gates": {"open": open, "closed": closed},
