@@ -367,10 +367,16 @@ impl Tablet {
     }
 
     fn http(&mut self, asked: &Value) -> Result<Value, String> {
-        // It is not waited here as long as on a tablet: what takes longer is a job.
+        // It is not waited here as long as on a tablet: what takes longer is a job. Plans are
+        // one on any machine: a fast one makes those of a small house in less than a second.
         let mut asked = asked.clone();
         let url = asked["url"].as_str().unwrap();
-        asked["url"] = url.replace("wait=50", "wait=1").into();
+        let wait = if url.contains("/tools/plan_generate?") {
+            "wait=0"
+        } else {
+            "wait=1"
+        };
+        asked["url"] = url.replace("wait=50", wait).into();
         let method = asked["method"].as_str().unwrap().to_string();
         let body = asked["body"].as_str().map(|b| b.as_bytes().to_vec());
         // The client of Operit makes no such request without a body.
@@ -720,7 +726,9 @@ fn the_model_of_the_user_reads_a_report() {
         let sleeps = of(&t, "sleep");
         let sleeps = sleeps.iter().map(|p| p[0].as_i64().unwrap());
         let (pauses, turns): (Vec<i64>, Vec<i64>) = sleeps.partition(|ms| *ms >= 10_000);
-        assert_eq!(pauses, [10_000, 40_000]);
+        // The two refusals are for one question, or for two that came at the same time.
+        let either = [[10_000, 40_000], [10_000, 10_000]];
+        assert!(either.iter().any(|p| pauses == p), "{pauses:?}");
         assert!(!turns.is_empty() && turns.iter().all(|ms| (1..=9_600).contains(ms)));
         let urls: Vec<String> = of(&t, "http")
             .iter()
@@ -728,10 +736,9 @@ fn the_model_of_the_user_reads_a_report() {
             .collect();
         let lends = "geology_read?wait=50&lends=talk-1%20%2B%20eyes-7b&take=3&sees=1&tokens=4096";
         assert!(urls.iter().any(|u| u.ends_with(lends)), "{urls:#?}");
-        assert!(
-            urls.iter().any(|u| u.contains("&take=1&have=")),
-            "{urls:#?}"
-        );
+        // Fewer at a time than the three it began with: one, or two once another is answered.
+        let fewer = |u: &String| u.contains("&take=1&have=") || u.contains("&take=2&have=");
+        assert!(urls.iter().any(fewer), "{urls:#?}");
         // Nothing of its settings but what is needed goes anywhere.
         let log = std::fs::read_to_string(t.home("projects/dom/llm.jsonl")).unwrap();
         assert!(log.contains("talk-1 + eyes-7b") && !log.contains("sk-"));
