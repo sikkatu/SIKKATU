@@ -1,24 +1,24 @@
 # ci on main: success
 
-- commit: `558cb608839d56661fd9d755d1256ddf6ea46007` PR 6.9 fix: the package is tested alike on a fast machine and on a sl…
-- run: https://github.com/sikkatu/SIKKATU/actions/runs/52134874490 (attempt 1, event push)
-- written: 2026-12-27T16:37:34Z
+- commit: `7ae6a72ccf56e78237b66a753a44292bef90f20c` PR 6.9 fix: the rafters and the sheets of a roof on the screen, on paper
+- run: https://github.com/sikkatu/SIKKATU/actions/runs/52150765868 (attempt 1, event push)
+- written: 2026-12-27T18:39:43Z
 
 | Job | Result | Minutes | Failed steps |
 | --- | --- | --- | --- |
-| chain (ubuntu-latest, amd64) | success | 15.1 |  |
-| arm64 | success | 16.9 |  |
-| spike-operit | success | 0.5 |  |
-| spike-dxf | success | 8.4 |  |
-| cad-lib (ubuntu-22.04-arm) | success | 9 |  |
+| arm64 | success | 17.6 |  |
 | deny | success | 0.3 |  |
-| chain (ubuntu-22.04-arm, arm64) | success | 10.7 |  |
-| test | success | 31.2 |  |
-| advisories | success | 0.4 |  |
-| spike-suanpan | success | 1.5 |  |
-| cad-lib (ubuntu-latest) | success | 7.4 |  |
+| cad-lib (ubuntu-latest) | success | 7.2 |  |
+| chain (ubuntu-22.04-arm, arm64) | success | 11.1 |  |
+| test | success | 24.9 |  |
+| spike-suanpan | success | 1.4 |  |
+| chain (ubuntu-latest, amd64) | success | 13.2 |  |
+| cad-lib (ubuntu-22.04-arm) | success | 8.9 |  |
+| spike-geopdf | success | 3.8 |  |
+| spike-operit | success | 0.5 |  |
+| spike-dxf | success | 7.3 |  |
 | spike-ifc | success | 0.6 |  |
-| spike-geopdf | success | 3.3 |  |
+| advisories | success | 0.4 |  |
 
 Logs: `logs/<job>.log`, the last 3000 lines of each finished job.
 
