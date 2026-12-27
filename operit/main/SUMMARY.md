@@ -1,13 +1,13 @@
 # operit on main: success
 
-- commit: `558cb608839d56661fd9d755d1256ddf6ea46007` PR 6.9 fix: the package is tested alike on a fast machine and on a sl…
-- run: https://github.com/sikkatu/SIKKATU/actions/runs/52134874451 (attempt 1, event push)
-- written: 2026-12-27T16:28:22Z
+- commit: `7ae6a72ccf56e78237b66a753a44292bef90f20c` PR 6.9 fix: the rafters and the sheets of a roof on the screen, on paper
+- run: https://github.com/sikkatu/SIKKATU/actions/runs/52150765858 (attempt 1, event push)
+- written: 2026-12-27T18:29:16Z
 
 | Job | Result | Minutes | Failed steps |
 | --- | --- | --- | --- |
-| package | success | 21.9 |  |
-| release | success | 0.2 |  |
+| package | success | 13.8 |  |
+| release | success | 0.4 |  |
 
 Logs: `logs/<job>.log`, the last 3000 lines of each finished job.
 
