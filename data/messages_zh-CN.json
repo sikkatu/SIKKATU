@@ -1422,6 +1422,10 @@
       "out.publish": "房屋已发送到 SikkatuCAD",
       "edits.fetch": "来自 SikkatuCAD 的文件"
     },
+    "named": {
+      "room": "“{name}”",
+      "room_on": "“{name}”（{storey}）"
+    },
     "picture": {
       "length": "{n} m",
       "road": "道路",
@@ -1545,6 +1549,7 @@
       "roof": {
         "tab": "椽子",
         "ask": "椽子用什么材料？",
+        "refused": "{way}：上次没有算成，原因见对话中的回答。",
         "ways": [
           [
             "木材",

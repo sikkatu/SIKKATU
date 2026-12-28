@@ -173,10 +173,20 @@ const drawings = {
   },
 };
 
-/** Of what the rafters are to be: the user says it, or leaves it to what is usual there. */
+/** Of what `roof.run` is asked to make the rafters, in the order of the ways in `words.roof`. */
+const RAFTERS = ['timber', 'steel', 'auto'];
+
+/** Of what the rafters are to be: the user says it, or leaves it to what is usual there. What had
+    none for this house is told, and stands behind the others: the program may have learnt it. */
 function rafterCard({ card, row, go, also }) {
-  const { ask: what, ways } = words.roof;
-  const way = ([text, said_]) => go(text, () => ((asking = false), sayOf(said_)));
+  const { ask: what, refused, ways } = words.roof;
+  const no = ways[RAFTERS.indexOf(house.roof.refused)];
+  const way = (as) => ([text, said_]) => as(text, () => ((asking = false), sayOf(said_)));
+  const other = ways.filter((w) => w !== no);
   const later = also(words.cad.later, () => ((asking = false), next()));
-  return card(what, row(...ways.map(way), later));
+  return card(
+    what,
+    no && el('p', { text: fill(refused, { way: no[0] }) }),
+    row(...other.map(way(go)), no && way(also)(no), later),
+  );
 }

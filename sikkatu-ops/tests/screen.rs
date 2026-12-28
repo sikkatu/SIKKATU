@@ -8,18 +8,18 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde_json::{json, Value};
-use sikkatu_model::{from_json_str, Project, Timestamp, Uuid};
+use sikkatu_model::{from_json_str, Fact, Project, Real, Snow, Source, Timestamp, Uuid};
 use sikkatu_ops::lang::{self, Lang};
 use sikkatu_ops::screen::{house, picture, stamp, words, Shown};
 use sikkatu_ops::{
-    dispatch, Actor, Call, Channel, Effect, EffectRule, Env, Registry, Store, EXTERNAL_EDIT,
+    dispatch, Actor, Call, Channel, Effect, EffectRule, Env, Registry, Reply, Store, EXTERNAL_EDIT,
 };
 
 fn tests_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests")
 }
 
-fn ok(op: &str, args: Value, project: &Path) -> Value {
+fn call(op: &str, args: Value, project: &Path) -> Reply {
     let mut c = Call::new(op);
     c.args = args;
     c.project = Some(project.display().to_string());
@@ -28,7 +28,11 @@ fn ok(op: &str, args: Value, project: &Path) -> Value {
     let mut e = Env::new(Actor::User, Channel::Cli);
     e.uuid = || Uuid::parse("00000000-0000-4000-8000-000000000069").map_err(|e| e.to_string());
     e.clock = || Timestamp::parse("2026-02-01T00:00:00Z").unwrap();
-    let r = dispatch(&c, &e);
+    dispatch(&c, &e)
+}
+
+fn ok(op: &str, args: Value, project: &Path) -> Value {
+    let r = call(op, args, project);
     assert!(r.ok, "{}", r.to_json());
     r.result.unwrap()
 }
@@ -242,6 +246,49 @@ fn screen_says_what_the_analysis_and_the_release_say() {
     }
     let h = house(p).unwrap();
     assert_eq!(h["files"]["fresh"], false);
+}
+
+/// Of what the last call had no rafters the screen knows, as long as the house is the same one.
+#[test]
+fn a_roof_that_was_refused_is_told() {
+    let text = fs::read_to_string(tests_dir().join("fixtures/house-a/project.json")).unwrap();
+    let under = |kpa: f64| {
+        let d = tempfile::tempdir().unwrap();
+        let mut model: Project = from_json_str(&text).unwrap();
+        let snow = Snow {
+            ground_kpa: Real(kpa),
+            region: None,
+        };
+        let (file, pointer) = ("inputs/snow.json".into(), "/ground_kpa".into());
+        model.site.snow = Some(Fact::new(snow, Source::File { file, pointer }));
+        Store::create(d.path(), &model).unwrap();
+        d
+    };
+    let refused = |args: Value, p: &Path, why: &str| {
+        let r = call("roof.run", args, p).to_json();
+        assert!(r.contains(why), "{r}");
+    };
+    let roof = |p: &Path| house(p).unwrap()["roof"].clone();
+    let none = |of: Value| json!({"fresh": false, "of": [], "refused": of});
+    let d = under(12.0);
+    let p = d.path();
+    let timber = || json!({"material": "timber"});
+    refused(timber(), p, "roof-too-weak");
+    assert_eq!(roof(p), none(json!("timber")));
+    // A call that is wrong in itself says nothing of the roof.
+    refused(json!({"spacing_mm": 1}), p, "arg-invalid");
+    assert_eq!(roof(p), none(json!("timber")));
+    // The house is another one now.
+    ok("site.set", json!({"road_edge": 2, "quote": "the road"}), p);
+    assert_eq!(roof(p), none(Value::Null));
+    refused(timber(), p, "roof-too-weak");
+    ok("roof.run", json!({"material": "steel"}), p);
+    let r = roof(p);
+    assert_eq!((&r["fresh"], &r["refused"]), (&json!(true), &Value::Null));
+    // Where nobody has said of what, the program was to choose.
+    let d = under(60.0);
+    refused(json!({}), d.path(), "roof-too-weak");
+    assert_eq!(roof(d.path()), none(json!("auto")));
 }
 
 /// A project that does not read says so, and one that is not there is not there.

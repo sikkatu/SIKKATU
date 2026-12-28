@@ -1422,6 +1422,10 @@
       "out.publish": "La casa se envió a SikkatuCAD",
       "edits.fetch": "Tus archivos de SikkatuCAD"
     },
+    "named": {
+      "room": "«{name}»",
+      "room_on": "«{name}» ({storey})"
+    },
     "picture": {
       "length": "{n} m",
       "road": "calle",
@@ -1545,6 +1549,7 @@
       "roof": {
         "tab": "Cabrios",
         "ask": "¿De qué hacemos los cabrios?",
+        "refused": "{way}: la última vez no se pudo. La respuesta en la conversación dice por qué.",
         "ways": [
           [
             "Madera",

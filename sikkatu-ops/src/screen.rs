@@ -29,7 +29,8 @@ use sikkatu_verify::{rules_of, Input, Suite};
 
 use crate::call::{CallCode, CallError};
 use crate::exchange::{is_late, placed};
-use crate::journal::Effect;
+use crate::journal::{Effect, Line};
+use crate::names::by_names;
 use crate::ops::{op_failed, rules_error};
 use crate::plan::run_name_ok;
 use crate::rafters::{pitched, Framed};
@@ -183,13 +184,13 @@ pub fn house(root: &Path) -> Result<Value, CallError> {
         "area_m2": area(spaces.as_array().into_iter().flatten()),
         "frame": frame,
         "foundation": foundation,
-        "findings": findings(issues.iter()),
+        "findings": findings(&model, issues.iter()),
         "variants": variants(&model, root)?,
         "things": things_answer(&model)["of"],
         // Of the house as it stands, or of the one before.
         "loads": {"house_t": model.loads.house_t, "fresh": !issues.iter().any(is_late)},
         "analysis": said_of(&model, root)?,
-        "roof": rafters(&model, roof, sheets.as_ref()),
+        "roof": rafters(&model, roof, sheets.as_ref(), root),
         "sheets": sheets,
         // What the makers of equipment say, and what of it waits for the user (PR 8.3).
         "packs": crate::packs::packs(root, &model),
@@ -214,8 +215,9 @@ fn plot(model: &Project) -> Value {
     told
 }
 
-/// The errors, then the warnings, the first of them in words; how many of each there are.
-fn findings<'a>(issues: impl Iterator<Item = &'a Issue> + Clone) -> Value {
+/// The errors, then the warnings, the first of them in words; how many of each there are. `text`
+/// is for the user, `said` for the model, when he sends it into the conversation.
+fn findings<'a>(model: &Project, issues: impl Iterator<Item = &'a Issue> + Clone) -> Value {
     let of = |s: Severity| issues.clone().filter(move |i| i.severity == s);
     let told: Vec<Value> = of(Severity::Error)
         .chain(of(Severity::Warning))
@@ -224,7 +226,8 @@ fn findings<'a>(issues: impl Iterator<Item = &'a Issue> + Clone) -> Value {
             json!({
                 "code": i.code,
                 "severity": i.severity,
-                "text": i.message,
+                "text": by_names(model, &i.message, false),
+                "said": by_names(model, &i.message, true),
                 "hint": i.hint,
                 "ids": i.ids,
             })
@@ -264,14 +267,15 @@ fn said_of(model: &Project, root: &Path) -> Result<Value, CallError> {
 
 /// The frame of the roof: of what it is, and its members by their marks, each with the numbers of
 /// the sheets to look at for it. Null when the roof is flat or of a shape `roof.run` does not
-/// take; `of` is empty until it has worked the frame out.
-fn rafters(model: &Project, roof: Option<&Framed>, sheets: Option<&Sheets>) -> Value {
+/// take; `of` is empty until it has worked the frame out. `refused`: of what it could not make one
+/// for the house as it stands.
+fn rafters(model: &Project, roof: Option<&Framed>, sheets: Option<&Sheets>, root: &Path) -> Value {
     let Some(r) = pitched(model) else {
         return Value::Null;
     };
     let Some(f) = roof else {
         return match over_a_rectangle(r) {
-            true => json!({"fresh": false, "of": []}),
+            true => json!({"fresh": false, "of": [], "refused": refused(model, root)}),
             false => Value::Null,
         };
     };
@@ -293,10 +297,30 @@ fn rafters(model: &Project, roof: Option<&Framed>, sheets: Option<&Sheets>) -> V
     });
     json!({
         "fresh": f.fresh,
+        "refused": refused(model, root).filter(|_| !f.fresh),
         "title": words.title(&f.frame),
         "kg": f.frame.summary.kg,
         "of": parts.collect::<Vec<_>>(),
     })
+}
+
+/// Of what the rafters were to be when `roof.run` was last asked for them, and had none for the
+/// house as it stands: `timber`, `steel`, or `auto` where the program was to choose. Why is in its
+/// answer; the journal keeps no more than that it refused.
+fn refused(model: &Project, root: &Path) -> Option<String> {
+    let no = CallCode::OpFailed.as_str();
+    // A call that was wrong in itself says nothing of the roof.
+    let tried = |l: &Line| l.op == "roof.run" && (l.result == "ok" || l.result == no);
+    let last = lines_back(&journal_end(root)).find(tried)?;
+    let same = || model.model_hash().is_ok_and(|now| now == last.before);
+    if last.result != no || !same() {
+        return None;
+    }
+    let said = model.design_settings.rafters.as_ref();
+    let said = said.and_then(|r| serde_json::to_value(r.material?).ok());
+    let asked = last.args["material"].as_str();
+    let of = asked.or(said.as_ref().and_then(Value::as_str));
+    Some(of.unwrap_or("auto").to_string())
 }
 
 /// Whether the slopes of `r` cover the whole of the box round them. Over an L they leave a part of
@@ -366,11 +390,7 @@ fn changes(root: &Path) -> Vec<Value> {
     let kept = snapshot_numbers(&root.join("snapshots")).unwrap_or_default();
     let names = &words()["ops"];
     let mut out = Vec::new();
-    for line in journal_end(root).lines().rev() {
-        // The first line of the part may have lost its beginning, the last may not be whole.
-        let Ok(l) = serde_json::from_str::<crate::journal::Line>(line) else {
-            continue;
-        };
+    for l in lines_back(&journal_end(root)) {
         if l.effect == Effect::Read || l.result != "ok" {
             continue;
         }
@@ -397,11 +417,19 @@ fn first_words(root: &Path) -> Option<String> {
     let journal = fs::File::open(root.join("ops.jsonl")).ok()?;
     let lines = BufReader::new(journal.take(JOURNAL_BEGIN)).lines();
     let told = |line: String| {
-        let l: crate::journal::Line = serde_json::from_str(&line).ok()?;
+        let l: Line = serde_json::from_str(&line).ok()?;
         let words = l.args["text"].as_str()?.trim();
         (l.op == "brief.parse" && l.result == "ok").then(|| words.to_string())
     };
     lines.map_while(Result::ok).find_map(told)
+}
+
+/// The lines of the end of a journal, the last one first. The first line of that part may have
+/// lost its beginning, the last may not be whole.
+fn lines_back(end: &str) -> impl Iterator<Item = Line> + '_ {
+    end.lines()
+        .rev()
+        .filter_map(|line| serde_json::from_str(line).ok())
 }
 
 /// The end of the journal of the project.

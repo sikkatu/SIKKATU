@@ -1422,6 +1422,10 @@
       "out.publish": "ส่งบ้านไปที่ SikkatuCAD แล้ว",
       "edits.fetch": "ไฟล์ของคุณจาก SikkatuCAD"
     },
+    "named": {
+      "room": "“{name}”",
+      "room_on": "“{name}” ({storey})"
+    },
     "picture": {
       "length": "{n} ม.",
       "road": "ถนน",
@@ -1545,6 +1549,7 @@
       "roof": {
         "tab": "จันทัน",
         "ask": "จะทำจันทันด้วยอะไร",
+        "refused": "{way}: ครั้งก่อนคำนวณไม่สำเร็จ สาเหตุอยู่ในคำตอบในการสนทนา",
         "ways": [
           [
             "ไม้",

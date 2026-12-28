@@ -1422,6 +1422,10 @@
       "out.publish": "Дом отправлен в SikkatuCAD",
       "edits.fetch": "Ваши файлы из SikkatuCAD"
     },
+    "named": {
+      "room": "«{name}»",
+      "room_on": "«{name}» ({storey})"
+    },
     "picture": {
       "length": "{n} м",
       "road": "дорога",
@@ -1545,6 +1549,7 @@
       "roof": {
         "tab": "Стропила",
         "ask": "Из чего делать стропила?",
+        "refused": "{way}: в прошлый раз не вышло. Почему, сказано в ответе в разговоре.",
         "ways": [
           [
             "Дерево",

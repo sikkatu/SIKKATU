@@ -729,7 +729,7 @@ function next() {
   const of = JSON.stringify([
     [stage, brief.questions, brief.text, findings.errors, files?.fresh, Boolean(files)],
     [busy, correcting, variant, answers, words.lang, room?.id, it, house.ways, house.linked],
-    [house.report, asking, house.frame, house.roof?.fresh],
+    [house.report, asking, house.frame, house.roof?.fresh, house.roof?.refused],
     [level === PACKS && makers.key(), makers.waits()],
   ]);
   if (of === nextOf && place.firstChild) return;
@@ -1447,7 +1447,7 @@ const LISTS = {
             class: 'also',
             text: words.discuss,
             disabled: said > 0,
-            onclick: () => sayWord('finding', { code: f.code, text: f.text }),
+            onclick: () => sayWord('finding', { code: f.code, text: f.said }),
           }),
           showing(f.ids),
         ),

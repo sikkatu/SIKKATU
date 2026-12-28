@@ -1422,6 +1422,10 @@
       "out.publish": "The house was sent to SikkatuCAD",
       "edits.fetch": "Your files from SikkatuCAD"
     },
+    "named": {
+      "room": "“{name}”",
+      "room_on": "“{name}” ({storey})"
+    },
     "picture": {
       "length": "{n} m",
       "road": "road",
@@ -1545,6 +1549,7 @@
       "roof": {
         "tab": "Rafters",
         "ask": "What are the rafters to be made of?",
+        "refused": "{way}: it did not work out last time. The answer in the conversation says why.",
         "ways": [
           [
             "Timber",

@@ -60,7 +60,8 @@ fn a_screen_shows_the_rafters_and_their_sheets() {
     let root = dir.path();
     // A pitched roof without rafters: the user can have them.
     let v = seen(root);
-    assert_eq!(v["roof"], json!({"fresh": false, "of": []}));
+    let none = json!({"fresh": false, "of": [], "refused": null});
+    assert_eq!(v["roof"], none);
     assert_eq!(v["sheets"], Value::Null);
 
     let run = ok("roof.run", json!({}), root)["run"].clone();

@@ -11,11 +11,12 @@ What the package brings:
 
 - **The screen "Sikkatu"** in the side menu: the conversation, and beside it the house as it is
   now. Its plan by storeys, the plot, the variants to choose from, the piles by their load, what
-  is wrong with it, what was changed, by whom and why, with a way back, its drawings and its
-  files. The next step is one button. Touch a room and say what to change in it; touch the side of the plot where
-  the road is. Whatever you press is said into the conversation in plain words, so the model does
-  it and you see what was asked. On a narrow screen the house covers the conversation; the cross
-  puts it away.
+  is wrong with it (a room by its name, a column by the axes beside the plan), what was changed,
+  by whom and why, with a way back, its drawings and its files. The next step is one button.
+  Touch a room and say what to change in it; touch the side of the plot where the road is.
+  Whatever you press is said into the conversation in plain words, so the model does it and you
+  see what was asked. On a narrow screen the house covers the conversation; the cross puts it
+  away.
 - **As many houses as you like.** **+** on the screen begins another one: write how you see it,
   or take the words of the last one. The menu **⋮** has them all: look at another one, or delete
   one. The house you deleted last can be had back, until you delete the next. No model can do
