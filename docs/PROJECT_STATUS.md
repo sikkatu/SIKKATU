@@ -1,6 +1,6 @@
 # SIKKATU — Project Status
 
-Overall estimated progress: 61.2%
+Overall estimated progress: 63.5%
 Current stage: Phase 5
 Development status: Active development
 
@@ -10,7 +10,7 @@ SIKKATU is an open-source engineering software project under active development.
 
 The initial repository infrastructure has been established, and the first technical prototypes have been implemented and tested.
 
-Estimated overall project completion: 61.2%.
+Estimated overall project completion: 63.5%.
 
 This is an indicative estimate of implementation progress against the planned project scope.
 
@@ -26,7 +26,7 @@ This is an indicative estimate of implementation progress against the planned pr
 | 5 | Reinforcement and Quantities | 53% |
 | 6 | Engineering Analysis and Documentation | 36% |
 | 7 | Editing, Evaluation and v1 Acceptance | 0% |
-| 8 | Building Engineering Systems | 7% |
+| 8 | Building Engineering Systems | 21% |
 
 Phase percentages represent estimated completion within each phase. The overall percentage is calculated separately across the complete project scope.
 
@@ -263,13 +263,13 @@ Phase 6 is not yet complete.
 
 ## Phase 8 — Building Engineering Systems
 
-Estimated completion: 7%
+Estimated completion: 21%
 
 Phase 8 contains fourteen work items: air conditioning with hot water, ventilation, water supply and sewer, from the documents of the makers to the openings ordered with the walls.
 
 | PR | Work item | Status |
 | --- | --- | --- |
-| 8.1 | Reading of makers' documents, a trial | Not started |
+| 8.1 | Reading of makers' documents, a trial | Completed |
 | 8.2 | The building services in the model and in the IFC | Completed |
 | 8.3 | Packages of makers' data | Completed |
 | 8.4 | Climate and the loads of cooling | Not started |
