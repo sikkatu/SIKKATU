@@ -1,13 +1,13 @@
 # operit on main: success
 
-- commit: `8fb8e8c3b6c8b530941f195d73b7b4f0f03478da` PR 6.9 fix: remarks name the rooms, a refused material is told
-- run: https://github.com/sikkatu/SIKKATU/actions/runs/52363579404 (attempt 1, event push)
-- written: 2026-12-28T19:14:33Z
+- commit: `7a78397fab01276f93f97f129af566df50256c29` Project status: PR 5.7 in progress, the rafters over a valley
+- run: https://github.com/sikkatu/SIKKATU/actions/runs/52370829257 (attempt 1, event push)
+- written: 2026-12-28T20:03:13Z
 
 | Job | Result | Minutes | Failed steps |
 | --- | --- | --- | --- |
-| package | success | 14.5 |  |
-| release | success | 0.7 |  |
+| package | success | 21.7 |  |
+| release | success | 0.5 |  |
 
 Logs: `logs/<job>.log`, the last 3000 lines of each finished job.
 
