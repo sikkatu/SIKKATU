@@ -41,7 +41,7 @@ use crate::piles::{lengths, Driven};
 use crate::rules::{struct_rules, up};
 use crate::scheme::Scheme;
 use crate::sizes::{
-    column_room, mix, mix_name, mixes, parts, Fixed, Grown, NoRoom, Part, SizeRefused, Wanted,
+    column_room, mix, mix_name, mixes, parts, Fixed, Grown, NoRoom, Part, Size, SizeRefused, Wanted,
 };
 use crate::things::homeless;
 
@@ -525,6 +525,18 @@ pub fn derive_grown(
             return Err(Refused::Size(e.named(p, axes)));
         }
         sides.push(room);
+    }
+    // A column that goes on up under a slope ends the lower the larger it is: where the frame took
+    // one for smaller, all is laid out again with the sides these have come to.
+    let taller = s.columns.iter().zip(&sides).filter(|(c, own)| {
+        let larger = (0..2).any(|k| own[k] > c.sides[k]);
+        larger && c.top_z > m.top(c.storey)
+    });
+    let taller = taller.map(|(c, own)| (Part::Column(c.at.0, c.at.1), Size::Sides(*own)));
+    let mut again = grown.clone();
+    again.sizes.extend(taller);
+    if again != *grown {
+        return derive_grown(p, country, op, &again);
     }
     for (c, sides) in s.columns.iter_mut().zip(sides) {
         c.sides = sides;

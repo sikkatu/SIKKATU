@@ -394,6 +394,9 @@ pub struct EdgeRules {
     /// largest share of the way from the wall to the top it may take.
     pub width_share: f64,
     pub most_share: f64,
+    /// The slope bends no nearer to the axis of the wall than that, whatever the user names: right
+    /// beside what holds a rafter or a hip on the wall there is no room to join its two pieces.
+    pub from_wall_mm: i64,
 }
 
 /// A family of coverings and the least slope it is laid on.

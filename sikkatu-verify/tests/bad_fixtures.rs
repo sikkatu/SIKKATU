@@ -16,7 +16,7 @@ use serde_json::Value;
 use sikkatu_model::design::Design;
 use sikkatu_model::mep::{basis, PackRef};
 use sikkatu_model::patch::apply_patch;
-use sikkatu_model::rafters::{RafterKind, RoofFrame};
+use sikkatu_model::rafters::{RafterKind, RoofFrame, SetKind};
 use sikkatu_model::rebar::Rebar;
 use sikkatu_model::results::{Results, Second};
 use sikkatu_model::{from_json_str, Code, Issue, Project, RafterWish, Sha256Hex};
@@ -24,6 +24,7 @@ use sikkatu_vendor::issues::of_house;
 use sikkatu_vendor::pack::Pack;
 use sikkatu_vendor::read::Settled;
 use sikkatu_vendor::review::Review;
+use sikkatu_verify::carpentry::{wrong, Kind, Wrong};
 use sikkatu_verify::{
     verify_in, verify_text, Beside, CadRecorded, Packs, Scope, Suite, VerifyReport, BARS, DESIGN,
     NO_FRAME, NO_PACKS, RAFTERS, RESULTS, STALE_MEP, VENDOR,
@@ -461,6 +462,27 @@ fn bad_rafters_fixtures() {
     let checks = Suite::standard().checks();
     let check = checks.iter().find(|c| c.id() == RAFTERS).unwrap();
     assert_eq!(seen, check.codes().into_iter().collect());
+}
+
+/// Two shoes at one place: one stud of the steel frame moved to 40 mm from another.
+#[test]
+fn two_studs_at_one_place() {
+    let frame = read("rafters/house-a.steel.json");
+    let mut frame: RoofFrame = serde_json::from_str(&frame).unwrap();
+    assert_eq!(wrong(&frame), []);
+    let studs = frame
+        .sets
+        .iter_mut()
+        .filter(|s| s.kind == SetKind::Stud && s.size_mm == 12.0);
+    let mut studs = studs.collect::<Vec<_>>().into_iter();
+    let (one, other) = (studs.next().unwrap(), studs.next_back().unwrap());
+    other.at = [one.at[0] + 40, one.at[1], one.at[2]];
+    let found = wrong(&frame);
+    let near = |w: &Wrong| {
+        let far = w.far.unwrap_or_default();
+        w.what == Kind::Studs && far[0] == 40.0 && (far[1] - 56.4).abs() < 0.01
+    };
+    assert!(found.iter().any(near), "{found:?}");
 }
 
 /// A spoiled release: `tests/fixtures/bad/<code>/out/` holds the release of `house-a`

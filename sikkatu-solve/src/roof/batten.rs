@@ -10,7 +10,7 @@
 //! At a gable they go on beyond the last rafter and carry the eaves there, `q l^2 / 2`: under
 //! the snow, under the wind from below, and under a man, whom the board along their ends spreads
 //! over three of them. Where the usual ones are too weak for that, wider boards of the same
-//! height lie in their place there ([`Ends`]); so they do at the corners of a hip roof, where it
+//! height lie in their place there ([`Ends`]); so they do at the corners under a hip, where it
 //! is farther from the first jack rafter to the hip than from one rafter to the next.
 
 use sikkatu_model::rafters::{batten_places, Why};
@@ -18,7 +18,7 @@ use sikkatu_model::RoofKind;
 
 use super::data::{rules, Profile};
 use super::net::On;
-use super::shape::{Face, Shape};
+use super::shape::{Face, Shape, Side};
 use super::strength::{Lasts, Stuff};
 
 /// The battens of a roof: what they are of, how far apart, how much of their strength, or of the
@@ -29,12 +29,14 @@ pub struct Batten {
     pub step: f64,
     pub used: (f64, Why),
     pub ends: Option<Ends>,
+    /// At the corners under hips, where the roof has gables too and `ends` are those of them.
+    pub corner: Option<Ends>,
 }
 
 /// What carries the eaves beyond the last rafter: at a gable the battens themselves, or boards
 /// in their place, from a rafter inside over the last one to the edge of the roof, with a board
-/// along their ends; at the corner of a hip roof boards from the second jack rafter over the
-/// first one to the hip.
+/// along their ends; at the corner under a hip boards from the second jack rafter over the first
+/// one to the hip.
 #[derive(Clone, Debug)]
 pub struct Ends {
     pub of: Profile,
@@ -78,7 +80,7 @@ pub struct Over {
 /// The most snow on the planes `k` of the slopes, by the plan, kPa.
 fn snow(s: &Shape, on: &On, k: usize) -> f64 {
     let most = s.faces.iter().map(|f| f.planes[k]);
-    let most = most.flat_map(|i| on.snow.iter().map(move |w| w[i]));
+    let most = most.flat_map(|i| on.snow.iter().map(move |w| w[i].most()));
     most.fold(0.0, f64::max)
 }
 
@@ -108,12 +110,21 @@ impl Batten {
             step: self.step,
             pull: 0.0,
             slide: 0.0,
-            ends: self.ends.as_ref().map(|e| Over {
-                on: e.count * e.on,
-                own: if self.wider() { e.count * e.back } else { 0 },
-                pulls: e.pulls,
-            }),
+            ends: None,
         };
+        for (e, own) in [(&self.ends, self.wider()), (&self.corner, true)] {
+            let Some(e) = e else { continue };
+            let over = out.ends.get_or_insert(Over {
+                on: 0,
+                own: 0,
+                pulls: [0.0; 3],
+            });
+            over.on += e.count * e.on;
+            over.own += if own { e.count * e.back } else { 0 };
+            for (a, b) in over.pulls.iter_mut().zip(e.pulls) {
+                *a = a.max(b);
+            }
+        }
         for (k, (sin, cos)) in slopes(s).into_iter().enumerate() {
             let up = lifts * r.wind.small * r.wind.gamma - on.light * l.least_gamma * cos;
             let hard = on.heavy * l.covering_gamma + snow(s, on, k) * snow_gamma * cos;
@@ -135,27 +146,30 @@ impl Batten {
         least_jack: f64,
     ) -> Option<Batten> {
         let (step, all) = rules().battens(stuff.kind, tiles);
-        let hips = s.faces[0].hips;
+        let gable = s.faces.iter().any(|f| f.rake > 0.0);
+        let places = s.places(apart, least_jack);
         // Some rafters of a hip roof may stand a little farther from each other.
-        let bay = s
-            .faces
-            .iter()
-            .map(|f| f.widest(apart, least_jack))
-            .fold(apart, f64::max);
+        let bay = s.widest(apart, least_jack).max(apart);
         all.into_iter().find_map(|of| {
             let own = used(s, stuff, on, &of, step, snow_gamma, bay);
-            let ends = if hips {
-                let first = s.faces[0].places(apart, least_jack);
-                let first = first.first().map_or(0.0, |v| v - s.faces[0].from);
+            let hips = if s.hipped() {
+                let first = first_short(s, &places);
                 at_corner(s, stuff, on, &of, step, snow_gamma, [apart, first])?
             } else {
-                at_gable(s, stuff, on, &of, step, snow_gamma, apart)?
+                None
+            };
+            let (ends, corner) = if s.hipped() && !gable {
+                (hips, None)
+            } else {
+                let ends = at_gable(s, stuff, on, &of, step, snow_gamma, &places)?;
+                (ends, hips)
             };
             (own.0 <= 1.0).then_some(Batten {
                 of,
                 step,
                 used: own,
                 ends,
+                corner,
             })
         })
     }
@@ -169,6 +183,20 @@ impl Batten {
     pub fn kpa(&self, density: f64) -> f64 {
         self.of.weight(density) / self.step * 1000.0
     }
+}
+
+/// How far from the corner of the walls the first of the rafters on a hip is, at the most.
+fn first_short(s: &Shape, places: &[Vec<f64>]) -> f64 {
+    let mut out = 0.0f64;
+    for (f, v) in s.faces.iter().zip(places) {
+        let ends = [v.first().map(|v| v - f.from), v.last().map(|v| f.to - v)];
+        for (far, side) in ends.into_iter().zip(f.ends) {
+            if side == Side::Hip {
+                out = out.max(far.unwrap_or(0.0));
+            }
+        }
+    }
+    out
 }
 
 /// How long a slope is from its eaves to its top, or to those on the high side of a shed.
@@ -203,28 +231,39 @@ fn at_gable(
     p: &Profile,
     step: f64,
     snow_gamma: f64,
-    apart: f64,
+    places: &[Vec<f64>],
 ) -> Option<Option<Ends>> {
     let rake = s.faces.iter().map(|f| f.rake).fold(0.0, f64::max);
     if rake <= 0.0 {
         return Some(None);
     }
-    // The rafters as they stand: no farther apart than that.
-    let at = s.faces[0].places(apart, 0.0);
-    let bay = at.windows(2).next().map_or(apart, |w| w[1] - w[0]);
-    let back = ((rake / bay).ceil().max(1.0) as usize).min(at.len().max(2) - 1);
+    // The rafters as they stand at each gable: the least bay there, and how many of them in the
+    // boards begin.
+    let gables = s.faces.iter().zip(places).flat_map(|(f, v)| {
+        let ends = f.ends.into_iter().enumerate();
+        let ends = ends.filter(|(_, e)| *e == Side::Gable);
+        ends.map(move |(k, _)| (f, k, v))
+    });
+    let gables: Vec<(&Face, usize, &Vec<f64>)> = gables.collect();
+    let bays = gables.iter().filter_map(|(_, k, v)| match k {
+        0 => v.windows(2).next().map(|w| w[1] - w[0]),
+        _ => v.windows(2).last().map(|w| w[1] - w[0]),
+    });
+    let bay = bays.reduce(f64::min)?;
+    let least = gables.iter().map(|g| g.2.len()).min()?;
+    let back = ((rake / bay).ceil().max(1.0) as usize).min(least.max(2) - 1);
     let arm = back as f64 * bay;
     let all = core::iter::once(p.clone()).chain(rules().wider(stuff.kind, p));
     let mut all = all.map(|of| (hangs(s, stuff, on, &of, step, snow_gamma, [rake, arm]), of));
     let ((used, pulls), of) = all.find(|x| x.0 .0 .0 <= 1.0)?;
     let barge = rules().barge(stuff.kind, p);
-    let rows = |f: &Face| 2 * batten_places(sloped(s, f), step, p.side).len();
+    let rows = |f: &Face| batten_places(sloped(s, f), step, p.side).len();
     let weight = |p: &Profile| p.weight(stuff.density());
     Some(Some(Ends {
         long: rake + arm,
         back,
         bay,
-        count: s.faces.iter().map(rows).sum(),
+        count: gables.iter().map(|g| rows(g.0)).sum(),
         on: back + 1,
         used,
         pulls,
@@ -260,13 +299,14 @@ fn at_corner(
     let hip = (f.deep + f.eaves) * core::f64::consts::SQRT_2;
     let weight = |p: &Profile| p.weight(stuff.density());
     let pull = lifts(s, stuff, on, &of, step) * 1.25 * (far + apart) / 2.0;
-    // On both sides of each of the four hips.
+    // On both sides of each of the hips over the corners.
+    let hips = s.creases.iter().filter(|c| !c.valley && c.from < 0.0);
     Some(Some(Ends {
         barge: None,
         long: far + apart,
         back: 1,
         bay: apart,
-        count: rows as usize * 8,
+        count: rows as usize * 2 * hips.count(),
         on: 3,
         used,
         pulls: [pull, 0.0, 0.0],

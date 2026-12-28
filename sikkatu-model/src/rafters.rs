@@ -9,7 +9,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::solid::{Solid, P3};
+use crate::solid::{sub, Solid, P3};
 use crate::{content_hash, Project, RofId, Sha256Hex};
 
 /// The file of a run and the beginning of its name.
@@ -107,12 +107,16 @@ pub enum PartKind {
     Rafter,
     /// At the end of a gable: it carries the eaves of the gable too.
     Edge,
-    /// From the eaves to a hip.
+    /// From the eaves to a hip, or from a valley up.
     Jack,
     Hip,
+    /// Under the line where two slopes fall to each other.
+    Valley,
     Purlin,
     Ridge,
     Post,
+    /// Under a post where no concrete is: from one concrete beam to the next.
+    Girder,
     /// On the concrete, under the feet of the rafters.
     Plate,
     /// Across the rafters, under the covering.
@@ -204,6 +208,10 @@ pub struct Member {
     pub b: [i64; 3],
     #[serde(default, skip_serializing_if = "both_square")]
     pub ends: [End; 2],
+    /// Of an upper end along the side of another member: so much of the sharp corner of the side
+    /// that goes on farther is cut off, square to that end, where a third one is in its way.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tip_mm: Option<i64>,
     /// Where the roof bends its two pieces meet in a cut that leans: how much farther out than
     /// the lower edge of the member the upper one goes at each end, seen from above. Of a post
     /// under a hip: how much higher its head is on the side it is turned to than on the other.
@@ -215,6 +223,10 @@ pub struct Member {
     /// Of a hip beyond the wall: as far in as it is cut up from below, and by how much.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tail_mm: Option<[i64; 2]>,
+    /// Of a beam under a post: how far along from each of its ends and how deep there its upper
+    /// corner is cut off, as steep as the battens that come down over the wall to it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub over_mm: Option<[[i64; 2]; 2]>,
     /// Of a post: which way its deeper side looks, degrees from X, an eighth of a turn at the
     /// least.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -276,11 +288,12 @@ pub enum JointKind {
     /// Two pieces of a member longer than what the yard sells: between covers, or, of a timber
     /// beam on posts, on the head of one of them.
     Splice,
-    /// A jack rafter at a hip.
+    /// A jack rafter at a hip or, `of` a valley, at that; the same of the two ends of a hip.
     Jack,
     HipFoot,
     HipTop,
     PostTop,
+    /// A post on the concrete or, `of` a girder, on that beam of the roof.
     PostFoot,
     /// A batten over a rafter.
     Batten,
@@ -288,12 +301,27 @@ pub enum JointKind {
     Brace,
 }
 
+impl JointKind {
+    /// The name of one that says itself what it is of: at a valley, and at a beam under a post.
+    pub fn named(self, of: Option<PartKind>) -> Option<&'static str> {
+        Some(match (self, of?) {
+            (JointKind::Jack, PartKind::Valley) => "jack_valley",
+            (JointKind::HipFoot, PartKind::Valley) => "valley_foot",
+            (JointKind::HipTop, PartKind::Valley) => "valley_top",
+            (JointKind::PostFoot, PartKind::Girder) => "post_girder",
+            (JointKind::Beam, PartKind::Girder) => "girder_end",
+            _ => return None,
+        })
+    }
+}
+
 /// A joint: the largest force of its kind, and what holds it.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Joint {
     pub kind: JointKind,
-    /// What meets there, where the kind does not tell it: the member that bends or is spliced.
+    /// What meets there, where the kind does not tell it: the member that bends or is spliced, a
+    /// valley, a beam of the roof under a post.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub of: Option<PartKind>,
     /// Its section.
@@ -332,18 +360,22 @@ pub enum Fix {
         l_mm: f64,
     },
     /// Two boards, or two steel plates, on both sides of the joint, so high and so long, with
-    /// bolts on each side of it.
+    /// bolts on each side of it; the ends of the two pieces under them may have to be fitted to
+    /// each other, to press on each other.
     Covers {
         steel: bool,
         bolts: Bolted,
         t_mm: f64,
         high_mm: f64,
         long_mm: f64,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        fitted: bool,
     },
     /// Steel plates on both sides of a hip at its top, so high and so long along the hip from
     /// the point it ends in, with the bolts through it; they are welded to those of the hip
     /// beside it and to a pair on the ridge, so long, with bolts of its own. A shelf between
-    /// them is what the hip lies on.
+    /// them is what the hip lies on. At the top of a valley that, and all else that ends there,
+    /// has such plates too.
     Bent {
         hip: Bolted,
         t_mm: f64,
@@ -353,6 +385,8 @@ pub enum Fix {
         shelf: Option<Shelf>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         ridge: Option<OnRidge>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        short: Option<ShortHip>,
     },
     /// So many nails right through a batten into the rafter under it, or so many screws.
     Nails {
@@ -375,6 +409,27 @@ pub enum Fix {
         wide_mm: f64,
         t_mm: f64,
         side_mm: f64,
+    },
+    /// A steel hanger welded of plates so thick for the end of a rafter at the side of a hip or of
+    /// a valley. A plate so wide along that and so high is on its side with so many screws in
+    /// `rows`, the lowest so far over the underside of the rafter, so far from the next along the
+    /// one and upright. A shelf goes so far under the rafter, and on both sides of that stand
+    /// cheeks, so long and so high over the shelf, with a bolt through them so far from its end.
+    Hanger {
+        t_mm: f64,
+        wide_mm: f64,
+        high_mm: f64,
+        n: u32,
+        rows: u32,
+        d_mm: f64,
+        l_mm: f64,
+        low_mm: f64,
+        apart_mm: [f64; 2],
+        shelf_mm: f64,
+        cheek_mm: [f64; 2],
+        bolt_mm: f64,
+        first_mm: f64,
+        up_mm: f64,
     },
     /// Studs that stand in the concrete, one every so many millimetres, so deep, with washers so
     /// wide.
@@ -453,6 +508,24 @@ pub struct OnRidge {
     /// it, where it hangs on them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shelf: Option<Shelf>,
+}
+
+/// The steel plates on both sides of a hip that goes up from the top of a valley to a higher ridge
+/// and is too short for bolts at both its ends: so thick, so high and so long along it from the
+/// place its lower end comes to, to that of its upper one, welded to the others at both. A shelf
+/// between them is what the wood lies on, and so many bolts, one over another so far up along it,
+/// go through that where it is long enough for them. Without a shelf there is no wood there.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ShortHip {
+    pub t_mm: f64,
+    pub high_mm: f64,
+    pub long_mm: f64,
+    pub n: u32,
+    pub d_mm: f64,
+    pub at_mm: f64,
+    pub rows_mm: f64,
+    pub shelf: Shelf,
 }
 
 /// A plate welded across between two others, or over them: so thick and so long along the
@@ -582,10 +655,12 @@ pub enum What {
     /// A board over a joint, a steel plate over it.
     Board,
     Cover,
-    /// Of a shoe: the plate on the concrete, those upright on it, the seat.
+    /// Of a shoe: the plate on the concrete, those upright on it, the seat; of a hanger the
+    /// plate behind it and its cheeks.
     Base,
     Side,
     Seat,
+    Back,
     /// The plate on the head of a post.
     Cap,
     /// Across a gusset, under the member that stands on that.
@@ -718,6 +793,8 @@ pub struct RoofSummary {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hips: Option<Told>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub valleys: Option<Told>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub purlins: Option<Told>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub posts: Option<Told>,
@@ -776,7 +853,8 @@ pub fn outlines(made: &Made) -> Vec<Vec<[f64; 2]>> {
         let y = -wide / 2.0 + f64::from(i) * b;
         vec![[y, 0.0], [y + b, 0.0], [y + b, h], [y, h]]
     };
-    let Some(t) = made.t_mm else {
+    // A flat is as thick as it is wide.
+    let Some(t) = made.t_mm.filter(|t| *t < b) else {
         return (0..made.n).map(board).collect();
     };
     if let Some(f) = made.flange_mm {
@@ -817,8 +895,8 @@ pub fn outlines(made: &Made) -> Vec<Vec<[f64; 2]>> {
             .collect();
     }
     // The back of a channel is on the right of its middle, where one looks at a joint from; of
-    // two they are on both sides, toe to toe. The lips are a fifth of its depth, 20 mm at the most.
-    let lip = (h / 5.0).min(20.0);
+    // two they are on both sides, toe to toe.
+    let lip = lip(h);
     let one = |back: f64, way: f64| {
         let ring = [
             [0.0, 0.0],
@@ -854,6 +932,86 @@ pub fn between(made: &Made, a: &[P3], b: &[P3]) -> Solid {
     }
     let seam = SEAM.map(|i| [a[i], b[i]]);
     s.joined(|p| seam.as_flattened().contains(&p))
+}
+
+/// How far down from the upper edge of a section the flange with its lips goes: under that there
+/// are only webs.
+pub fn crest(made: &Made) -> f64 {
+    match (made.t_mm, made.flange_mm) {
+        (None, _) => 0.0,
+        (_, Some(flange)) => flange,
+        (Some(t), _) if made.tube => t,
+        _ => lip(made.h_mm),
+    }
+}
+
+/// The lips of a channel are a fifth of its depth, 20 mm at the most.
+fn lip(high: f64) -> f64 {
+    (high / 5.0).min(20.0)
+}
+
+/// The body of one of the outlines of a level steel beam that has its upper corner cut off at
+/// its ends: so far along and so deep, deeper than its [`crest`].
+fn bevelled(made: &Made, w: &Way, ring: &[[f64; 2]], over: [[i64; 2]; 2]) -> Solid {
+    let over = over.map(|c| c.map(|v| v as f64));
+    let n = ring.len();
+    // Where the cut begins: on the upper edge or under it.
+    let level = |end: usize| made.h_mm - over[end][1];
+    let at = |end: usize, [y, z]: [f64; 2]| {
+        let [long, deep] = over[end];
+        let off = if deep > 0.0 {
+            (z - level(end)).max(0.0) / deep * long
+        } else {
+            0.0
+        };
+        w.at(if end == 0 { off } else { w.long - off }, y, z)
+    };
+    // The side after a corner goes through that level there.
+    let bend = |end: usize, i: usize| {
+        let (p, q) = (ring[i], ring[(i + 1) % n]);
+        let (a, b) = (p[1] - level(end), q[1] - level(end));
+        let here = over[end][1] > 0.0 && a * b < 0.0;
+        here.then(|| at(end, [p[0] + (q[0] - p[0]) * a / (a - b), level(end)]))
+    };
+    let mut out = Solid::default();
+    for end in [0, 1] {
+        for upper in [false, true] {
+            let mut cap = Vec::new();
+            for (i, p) in ring.iter().enumerate() {
+                if (over[end][1] > 0.0 && p[1] > level(end)) == upper {
+                    cap.push(at(end, *p));
+                }
+                cap.extend(bend(end, i));
+            }
+            if end == 0 {
+                cap.reverse();
+            }
+            if cap.len() > 2 {
+                out.faces.push(cap);
+            }
+        }
+        let bends: Vec<P3> = (0..n).filter_map(|i| bend(end, i)).collect();
+        out.edges.extend(bends.as_chunks::<2>().0);
+    }
+    for i in 0..n {
+        let j = (i + 1) % n;
+        let ends = [0, 1].map(|end| {
+            let first = [Some(at(end, ring[i])), bend(end, i), Some(at(end, ring[j]))];
+            first.into_iter().flatten().collect::<Vec<P3>>()
+        });
+        for line in &ends {
+            out.edges.extend(line.windows(2).map(|p| [p[0], p[1]]));
+        }
+        out.edges.push([ends[0][0], ends[1][0]]);
+        let [first, last] = ends;
+        out.faces
+            .push(first.into_iter().chain(last.into_iter().rev()).collect());
+    }
+    if !made.tube {
+        return out;
+    }
+    let seam = SEAM.map(|i| [at(0, ring[i]), at(1, ring[i])]);
+    out.joined(|p| seam.as_flattened().contains(&p))
 }
 
 /// How far from the lower end of a rafter each of its battens begins, `wide` along the slope:
@@ -939,12 +1097,27 @@ fn beyond(e: End, y: f64) -> f64 {
     }
 }
 
+/// Where the sharp corner of the upper end of a member is cut off, `half` of it wide: a point of
+/// that cut, from the lower end along it and to its left, and which side it is on.
+pub fn tip(m: &Member, half: f64) -> Option<([f64; 2], f64)> {
+    let left = match m.ends[1] {
+        End::Left => 1.0,
+        End::Right => -1.0,
+        _ => return None,
+    };
+    let less = m.tip_mm? as f64 * std::f64::consts::FRAC_1_SQRT_2;
+    let far = Way::of(m).long + half - less;
+    Some(([far, left * (half - less)], left))
+}
+
 /// The underside of a member, that is `y` to the left of its axis there: its corners from the
-/// lower end to the upper one, along it in plan and up from its lower end.
-fn underside(m: &Member, w: &Way, y: f64) -> Vec<[f64; 2]> {
+/// lower end to the upper one, along it in plan and up from its lower end. `half` is half of its
+/// width: a seat that comes out of its upper end on one side only is told so on both.
+fn underside(m: &Member, w: &Way, y: f64, half: f64) -> Vec<[f64; 2]> {
     let own = |x: f64| x * w.tan;
     let from = -beyond(m.ends[0], y);
     let to = w.long + beyond(m.ends[1], y);
+    let nearer = w.long + beyond(m.ends[1], half).min(beyond(m.ends[1], -half));
     let mut out = Vec::new();
     match m.tail_mm {
         Some([x, up]) => {
@@ -958,7 +1131,7 @@ fn underside(m: &Member, w: &Way, y: f64) -> Vec<[f64; 2]> {
         None => out.push([from, own(from)]),
     }
     for s in &m.seats {
-        let (x, z) = (s.at_mm as f64, s.z_mm as f64 - w.a[2]);
+        let (x, z) = ((s.at_mm as f64).min(to), s.z_mm as f64 - w.a[2]);
         if m.tail_mm.is_none_or(|t| t[0] != s.at_mm) {
             out.push([x, own(x)]);
         }
@@ -969,7 +1142,7 @@ fn underside(m: &Member, w: &Way, y: f64) -> Vec<[f64; 2]> {
             x + s.long_mm as f64
         };
         out.push([x, z]);
-        if end > to - 0.5 {
+        if end > nearer - 0.5 {
             // As far as its upper end: nothing is left under that.
             out.push([to, z]);
             return out;
@@ -983,6 +1156,20 @@ fn underside(m: &Member, w: &Way, y: f64) -> Vec<[f64; 2]> {
 /// The body of a member: one for each of its boards or channels, two halves of one that ends in
 /// a point.
 pub fn bodies(m: &Member, made: &Made) -> Vec<Solid> {
+    let mut all = whole(m, made);
+    if let Some(([x, y], left)) = tip(m, f64::from(made.n) * made.b_mm / 2.0) {
+        let w = Way::of(m);
+        let k = std::f64::consts::FRAC_1_SQRT_2;
+        let out = sub(w.at(k, left * k, 0.0), w.a);
+        for s in &mut all {
+            *s = s.inside(w.at(x, y, 0.0), out);
+        }
+    }
+    all
+}
+
+/// The same with its sharp corners.
+fn whole(m: &Member, made: &Made) -> Vec<Solid> {
     let w = Way::of(m);
     let mut rings = outlines(made);
     let channel = made.t_mm.is_some() && !made.tube && made.flange_mm.is_none();
@@ -1011,6 +1198,9 @@ pub fn bodies(m: &Member, made: &Made) -> Vec<Solid> {
     }
     let steep = w.steep();
     let lean = m.lean_mm.unwrap_or_default().map(|v| v as f64);
+    if let (Some(_), Some(over)) = (made.t_mm, m.over_mm) {
+        return rings.iter().map(|r| bevelled(made, &w, r, over)).collect();
+    }
     if made.t_mm.is_some() {
         let cut = |ring: &[[f64; 2]], up: bool| -> Vec<P3> {
             let at = |[y, z]: [f64; 2]| {
@@ -1026,11 +1216,23 @@ pub fn bodies(m: &Member, made: &Made) -> Vec<Solid> {
         let one = |r: &Vec<[f64; 2]>| between(made, &cut(r, false), &cut(r, true));
         return rings.iter().map(one).collect();
     }
+    let half = f64::from(made.n) * made.b_mm / 2.0;
     let side = |y: f64| -> Vec<P3> {
-        let mut out = underside(m, &w, y);
+        let mut out = underside(m, &w, y, half);
         let over = |x: f64| [x, x * w.tan + made.h_mm * steep];
         let (from, to) = (out[0][0], out[out.len() - 1][0]);
-        out.extend([over(to + lean[1]), over(from - lean[0])]);
+        let [first, last] = m.over_mm.unwrap_or_default().map(|c| c.map(|v| v as f64));
+        let less = |[x, z]: [f64; 2], down: f64| [x, z - down];
+        if last[1] > 0.0 {
+            out.extend([less(over(to), last[1]), over(to - last[0])]);
+        } else {
+            out.push(over(to + lean[1]));
+        }
+        if first[1] > 0.0 {
+            out.extend([over(from + first[0]), less(over(from), first[1])]);
+        } else {
+            out.push(over(from - lean[0]));
+        }
         out.iter().map(|[x, z]| w.at(*x, y, *z)).collect()
     };
     let point = m.ends.contains(&End::Point);
@@ -1080,9 +1282,11 @@ mod tests {
             a,
             b,
             ends: [End::Square; 2],
+            tip_mm: None,
             lean_mm: None,
             seats: Vec::new(),
             tail_mm: None,
+            over_mm: None,
             turn_deg: None,
             back_left: false,
         }
@@ -1090,6 +1294,28 @@ mod tests {
 
     fn volume(m: &Member, of: &Made) -> f64 {
         bodies(m, of).iter().map(Solid::volume).sum()
+    }
+
+    #[test]
+    fn a_seat_comes_out_of_an_end_cut_askew() {
+        // A short rafter 50 mm wide ends on a hip: on its left 25 mm nearer than on its axis, on
+        // its right as much farther. The seat ends in between.
+        let mut m = member([0, 0, 1_000], [1_000, 0, 1_500]);
+        m.ends[1] = End::Right;
+        let b = made(1, 50.0, 200.0);
+        for long in [60, 90, 110, 140] {
+            let at = 900;
+            let seat = Seat {
+                at_mm: at,
+                long_mm: long,
+                z_mm: 1_500,
+            };
+            m.seats = vec![seat];
+            let left = volume(&m, &b);
+            m.seats.clear();
+            let cut = volume(&m, &b) - left;
+            assert!(cut > 0.0 && cut < 200_000.0, "{long}: {cut}");
+        }
     }
 
     #[test]
@@ -1172,6 +1398,27 @@ mod tests {
         let mut pointed = m.clone();
         pointed.ends[1] = End::Point;
         assert!(volume(&pointed, &t) < volume(&m, &t) - 1e4);
+        // Of a sharp corner its first 40 mm are a triangle: of a board, and of a wall of the tube
+        // with what is over and under that.
+        let mut sharp = m.clone();
+        for (end, left) in [(End::Left, 1.0), (End::Right, -1.0)] {
+            sharp.ends[1] = end;
+            sharp.tip_mm = None;
+            let [whole, tube] = [&made(1, 150.0, 250.0), &t].map(|of| volume(&sharp, of));
+            sharp.tip_mm = Some(40);
+            let less = whole - volume(&sharp, &made(1, 150.0, 250.0));
+            assert!((less - 40.0 * 40.0 / 2.0 * 250.0).abs() < 1.0, "{less}");
+            let inner = 40.0 - 6.0 * std::f64::consts::SQRT_2;
+            let less = tube - volume(&sharp, &t);
+            let hollow = inner * inner / 2.0 * 238.0;
+            assert!((less - (200_000.0 - hollow)).abs() < 1.0, "{less}");
+            // Where the outline is told to be cut there are its corners.
+            let ([x, y], side) = tip(&sharp, 75.0).unwrap();
+            assert_eq!(side, left);
+            let corners = bodies(&sharp, &t).into_iter().flat_map(|s| s.faces);
+            let here = |p: P3| (p[0] - x).abs() + (p[1] - y).abs() < 1e-6;
+            assert!(corners.flatten().any(here));
+        }
         // A post turned by a right angle: its deeper side along Y.
         let mut p = member([500, 500, 0], [500, 500, 1_200]);
         p.turn_deg = Some(90);
@@ -1184,6 +1431,72 @@ mod tests {
         assert!((hi[2] - 1_215.0).abs() < 1e-6);
         let whole = 100.0 * 150.0 * 1_200.0;
         assert!((volume(&p, &made(1, 100.0, 150.0)) - whole).abs() < 1.0);
+    }
+
+    #[test]
+    fn a_beam_has_its_upper_corner_cut_off() {
+        let mut m = member([0, 0, 0], [3_000, 0, 0]);
+        let steel = |n, b, h, t, flange, tube| Made {
+            t_mm: Some(t),
+            flange_mm: flange,
+            tube,
+            ..made(n, b, h)
+        };
+        // How wide each is from one height to another.
+        let kinds: [(Made, Vec<[f64; 3]>); 4] = [
+            (made(2, 100.0, 250.0), vec![[0.0, 250.0, 200.0]]),
+            (
+                steel(2, 75.0, 200.0, 4.5, None, false),
+                vec![
+                    [0.0, 4.5, 150.0],
+                    [4.5, 195.5, 9.0],
+                    [4.5, 20.0, 9.0],
+                    [180.0, 195.5, 9.0],
+                    [195.5, 200.0, 150.0],
+                ],
+            ),
+            (
+                steel(1, 150.0, 250.0, 6.0, None, true),
+                vec![[0.0, 6.0, 150.0], [6.0, 244.0, 12.0], [244.0, 250.0, 150.0]],
+            ),
+            (
+                steel(1, 100.0, 200.0, 5.5, Some(8.0), false),
+                vec![[0.0, 8.0, 100.0], [8.0, 192.0, 5.5], [192.0, 200.0, 100.0]],
+            ),
+        ];
+        for (made, wide) in &kinds {
+            m.over_mm = None;
+            let area: f64 = wide.iter().map(|[a, b, w]| (b - a) * w).sum();
+            assert!((volume(&m, made) - area * 3_000.0).abs() < 1.0, "{made:?}");
+            for over in [[[260, 45], [0, 0]], [[0, 0], [110, 25]], [[260, 45]; 2]] {
+                m.over_mm = Some(over);
+                let less = |[long, deep]: [i64; 2]| -> f64 {
+                    if deep == 0 {
+                        return 0.0;
+                    }
+                    let (long, deep) = (long as f64, deep as f64);
+                    let from = made.h_mm - deep;
+                    let of = |[a, b, w]: &[f64; 3]| {
+                        let [a, b] = [a, b].map(|z| (z - from).max(0.0));
+                        (b * b - a * a) / 2.0 * w
+                    };
+                    wide.iter().map(of).sum::<f64>() * long / deep
+                };
+                let left = area * 3_000.0 - less(over[0]) - less(over[1]);
+                let got = volume(&m, made);
+                assert!((got - left).abs() < 1.0, "{made:?} {over:?}: {got} {left}");
+                // Every side of a face is that of one more, the other way round.
+                for s in bodies(&m, made) {
+                    let sides = s.faces.iter().flat_map(|f| {
+                        let next = f.iter().cycle().skip(1);
+                        f.iter().zip(next).map(|(p, q)| [*p, *q])
+                    });
+                    let sides: Vec<[P3; 2]> = sides.collect();
+                    let back = |[p, q]: &[P3; 2]| sides.iter().filter(|s| **s == [*q, *p]).count();
+                    assert!(sides.iter().all(|s| back(s) == 1), "{made:?} {over:?}");
+                }
+            }
+        }
     }
 
     #[test]

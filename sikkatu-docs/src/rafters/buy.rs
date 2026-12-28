@@ -17,6 +17,12 @@ use crate::sheet::fill;
 /// The nails boards of one member are held together by: how thick and long, and how far apart
 /// in a row, mm.
 pub const STITCH: (f64, f64, f64) = (4.0, 100.0, 300.0);
+/// In a valley: how far on each side of its line boards lie under the gutter, how much of that its
+/// pieces lie on each other, and how far over it the covering comes, mm (SP 17, 6.4.1.2 and
+/// 6.4.4.9).
+const VALLEY: (f64, f64, f64) = (350.0, 150.0, 150.0);
+/// How thick a plate that closes the end of a tube is, mm.
+const CAP_MM: f64 = 4.0;
 /// The nails through a strap into each rafter on its way.
 const BY_STRAP: u32 = 2;
 /// Over a nut, and the washer under one of a shoe, mm.
@@ -92,7 +98,7 @@ pub fn materials(w: &Words, f: &RoofFrame) -> Vec<Vec<String>> {
 
 fn joints(w: &Words, f: &RoofFrame) -> Vec<Vec<String>> {
     let row = |j: &Joint| {
-        let held: Vec<String> = j.held.iter().map(|x| w.fix(x)).collect();
+        let held: Vec<String> = j.held.iter().map(|x| w.fix_of(x, j.of)).collect();
         vec![
             w.joint_of(j, f.material),
             j.count.to_string(),
@@ -147,9 +153,20 @@ fn through_plates(f: &RoofFrame) -> BTreeMap<i64, u32> {
     out
 }
 
-const THINGS: [&str; 11] = [
-    "studs", "embedded", "angles", "open", "boards", "bolts", "nails", "sharp", "screws", "butt",
+const THINGS: [&str; 13] = [
+    "studs",
+    "embedded",
+    "angles",
+    "open",
+    "boards",
+    "bolts",
+    "nails",
+    "sharp",
+    "screws",
+    "butt",
     "weld",
+    "valley_board",
+    "valley_gutter",
 ];
 
 /// Things to buy with their sizes, how many, and how many metres where they are long.
@@ -181,10 +198,63 @@ impl List<'_> {
     }
 }
 
+fn kind_of(f: &RoofFrame, m: &Member) -> Option<PartKind> {
+    f.parts.iter().find(|p| p.mark == m.mark).map(|p| p.kind)
+}
+
+/// Where hips end at their tops over a house with a valley: how many of them do, and at how many
+/// places. One at the other end of a short hip is drawn with the top of the valley that comes
+/// from, and counted there.
+fn tops(f: &RoofFrame) -> Option<[u32; 2]> {
+    const NEAR_MM: i64 = 60;
+    let near = |p: [i64; 3], q: [i64; 3], far: i64| {
+        (p[0] - q[0]).abs() <= far && (p[1] - q[1]).abs() <= far
+    };
+    let of = |k: PartKind| {
+        let own = f.members.iter().filter(move |m| kind_of(f, m) == Some(k));
+        own.collect::<Vec<_>>()
+    };
+    let (hips, valleys) = (of(PartKind::Hip), of(PartKind::Valley));
+    let star = |j: &&Joint| j.kind == JointKind::HipTop && j.of == Some(PartKind::Valley);
+    let held = f.joints.iter().find(star).map(|j| &j.held)?;
+    let short = held
+        .iter()
+        .any(|x| matches!(x, Fix::Bent { short: Some(_), .. }));
+    let tops = hips
+        .iter()
+        .filter(|m| !hips.iter().any(|o| near(o.a, m.b, 2)));
+    let mut places: Vec<([i64; 3], u32)> = Vec::new();
+    for m in tops {
+        match places.iter_mut().find(|p| near(p.0, m.b, NEAR_MM)) {
+            Some(p) => p.1 += 1,
+            None => places.push((m.b, 1)),
+        }
+    }
+    if short {
+        // Where the hips end that begin where a valley does end.
+        let from = |m: &&&Member| valleys.iter().any(|v| near(v.b, m.a, 4 * NEAR_MM));
+        let ends: Vec<[i64; 3]> = hips.iter().filter(from).map(|m| m.b).collect();
+        places.retain(|p| !ends.iter().any(|e| near(p.0, *e, NEAR_MM)));
+    }
+    Some([places.iter().map(|p| p.1).sum(), places.len() as u32])
+}
+
+/// The valleys: how long all of them are from the eaves up, metres.
+fn valleys(f: &RoofFrame) -> f64 {
+    let own = f
+        .members
+        .iter()
+        .filter(|m| kind_of(f, m) == Some(PartKind::Valley));
+    let long = own.map(|m| {
+        let d = [0, 1, 2].map(|k| (m.b[k] - m.a[k]) as f64);
+        (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt()
+    });
+    long.sum::<f64>() / 1000.0
+}
+
 /// How often the straps over a roof cross a rafter between their ends.
 fn crossed(f: &RoofFrame) -> u32 {
-    let kind = |m: &Member| f.parts.iter().find(|p| p.mark == m.mark).map(|p| p.kind);
-    let own = |m: &&Member| matches!(kind(m), Some(PartKind::Rafter | PartKind::Edge));
+    let own = |m: &&Member| matches!(kind_of(f, m), Some(PartKind::Rafter | PartKind::Edge));
     let rafters: Vec<&Member> = f.members.iter().filter(own).collect();
     let over = |b: &Brace, m: &Member| {
         // Along the ridge, and up the slope.
@@ -236,8 +306,9 @@ impl Piece<'_> {
 /// All steel that is cut for the joints, joint by joint. Angles for nails are bought as they
 /// are, and a plate that is cast in comes with its bars.
 pub fn pieces(f: &RoofFrame) -> Vec<Piece<'_>> {
-    const CUT: [What; 10] = [
+    const CUT: [What; 11] = [
         What::Base,
+        What::Back,
         What::Side,
         What::Seat,
         What::Gusset,
@@ -257,12 +328,17 @@ pub fn pieces(f: &RoofFrame) -> Vec<Piece<'_>> {
         let Some(shown) = own.or_else(next) else {
             continue;
         };
-        // Two hips are drawn at each end of the ridge, all four where there is none.
+        // Two hips are drawn at each end of the ridge, all four where there is none; at the top of
+        // a valley all there is.
         let together = j.held.iter().find_map(|x| match x {
+            Fix::Bent { .. } if j.of == Some(PartKind::Valley) => Some(1),
             Fix::Bent { ridge, .. } => Some(if ridge.is_some() { 2 } else { 4 }),
             _ => None,
         });
-        let count = j.count.div_ceil(together.unwrap_or(1));
+        let count = match (together, tops(f)) {
+            (Some(2), Some([_, places])) => places,
+            _ => j.count.div_ceil(together.unwrap_or(1)),
+        };
         let cast = j.held.iter().any(|x| matches!(x, Fix::Embedded { .. }));
         for what in CUT {
             if what == What::Base && cast {
@@ -400,6 +476,7 @@ pub fn things(w: &Words, f: &RoofFrame) -> Vec<Vec<String>> {
                     t_mm,
                     high_mm,
                     long_mm,
+                    ..
                 } => {
                     l.bolts(bolts.d_mm, own + 2.0 * t_mm, 2 * bolts.n * c);
                     if !steel {
@@ -407,15 +484,23 @@ pub fn things(w: &Words, f: &RoofFrame) -> Vec<Vec<String>> {
                         l.put("boards", &[("t", t_mm), high, long], 2 * c, 0.0);
                     }
                 }
+                // As they are drawn: what meets there is of many kinds.
+                Fix::Bent { .. } if j.of == Some(PartKind::Valley) => {
+                    let pins = drawn.into_iter().flat_map(|d| &d.pins);
+                    for p in pins.filter(|p| p.what == PinKind::Bolt) {
+                        l.bolts(p.d_mm, p.long(), c);
+                    }
+                }
                 Fix::Bent {
                     hip, t_mm, ridge, ..
                 } => {
+                    // Two hips meet at each end of the ridge.
+                    let [hips, ends] = tops(f).unwrap_or([c, c.div_ceil(2)]);
                     let through = wide(PartKind::Hip) + 2.0 * t_mm;
-                    l.bolts(hip.d_mm, through, hip.n * c);
+                    l.bolts(hip.d_mm, through, hip.n * hips);
                     if let Some(r) = ridge {
-                        // Two hips meet at each end of the ridge.
                         let across = wide(PartKind::Ridge) + 2.0 * t_mm;
-                        l.bolts(r.bolts.d_mm, across, r.bolts.n * c.div_ceil(2));
+                        l.bolts(r.bolts.d_mm, across, r.bolts.n * ends);
                     }
                 }
                 Fix::Nails { n, d_mm, l_mm } => {
@@ -430,6 +515,17 @@ pub fn things(w: &Words, f: &RoofFrame) -> Vec<Vec<String>> {
                     let borne = j.of.map_or(0.0, wide);
                     l.bolts(d_mm, borne + 2.0 * side_mm, n * c);
                     l.bolts(d_mm, wide(PartKind::Post) + 2.0 * side_mm, n * c);
+                }
+                Fix::Hanger {
+                    t_mm,
+                    n,
+                    d_mm,
+                    l_mm,
+                    bolt_mm,
+                    ..
+                } => {
+                    l.put("screws", &[("d", d_mm), ("l", l_mm)], n * c, 0.0);
+                    l.bolts(bolt_mm, wide(PartKind::Rafter) + 2.0 * t_mm, c);
                 }
                 Fix::Studs { d_mm, deep_mm, .. } => {
                     for (plate, n) in through_plates(f) {
@@ -453,8 +549,9 @@ pub fn things(w: &Words, f: &RoofFrame) -> Vec<Vec<String>> {
                     let deep = deep.map(|p| -p.b[2]);
                     let long = stud(d_mm, deep.fold(200.0, f64::max), t_mm + WASHER_MM / 2.0);
                     l.put("studs", &[("d", d_mm), ("l", long)], n * c, 0.0);
-                    let through = match j.kind {
-                        JointKind::PostFoot => size(f, PartKind::Post)[1],
+                    let through = match (j.kind, j.of) {
+                        (JointKind::PostFoot, _) => size(f, PartKind::Post)[1],
+                        (_, Some(k @ (PartKind::Valley | PartKind::Girder))) => wide(k),
                         _ => wide(PartKind::Hip),
                     };
                     l.bolts(bolt_mm, through + 2.0 * side_mm, bolts * c);
@@ -527,6 +624,14 @@ pub fn things(w: &Words, f: &RoofFrame) -> Vec<Vec<String>> {
         }
         _ => {}
     }
+    // Under the gutter of a valley.
+    let batten = f.parts.iter().find(|p| p.kind == PartKind::Batten);
+    let long = valleys(f);
+    if let Some(p) = batten {
+        let sizes = [("t", p.made.h_mm), ("wide", 2.0 * VALLEY.0)];
+        l.put("valley_board", &sizes, 0, long);
+    }
+    l.put("valley_gutter", &[], 0, long);
     let told = |some: bool, v: String| if some { v } else { String::new() };
     let row = |(name, pieces, long): (String, u32, f64)| {
         vec![
@@ -573,6 +678,10 @@ pub fn notes(f: &RoofFrame) -> Vec<String> {
         ("nail", format!("{}\u{d7}{}", mm(d), mm(long))),
         ("long", mm(long)),
         ("each", BY_STRAP.to_string()),
+        ("board", mm(VALLEY.0)),
+        ("lap", mm(VALLEY.1)),
+        ("over", mm(VALLEY.2)),
+        ("cap", mm(CAP_MM)),
     ];
     let own: &[&str] = match f.material {
         RafterKind::Timber => &["timber", "damp", "apart", "notch", "bolts", "angles"],
@@ -582,16 +691,33 @@ pub fn notes(f: &RoofFrame) -> Vec<String> {
         }
         RafterKind::Steel => &["steel"],
     };
+    // Nothing drips into what is hollow, nor can it be painted inside.
+    let hollow = |p: &Part| p.made.t_mm.is_some() && (p.made.tube || p.made.n > 1);
+    let caps: &[&str] = if f.parts.iter().any(hollow) {
+        &["caps"]
+    } else {
+        &[]
+    };
     // A cut aslant is told by its left and right side: the back is always on one of them.
     let channel = |p: &Part| {
         let made = &p.made;
         let open = made.n == 1 && made.t_mm.is_some() && !made.tube && made.flange_mm.is_none();
         open && matches!(p.kind, PartKind::Rafter | PartKind::Jack | PartKind::Edge)
     };
-    let backs: &[&str] = if f.parts.iter().any(channel) {
-        &["backs"]
-    } else {
-        &[]
+    let backs: &[&str] = match (f.parts.iter().any(channel), valleys(f) > 0.0) {
+        (true, true) => &["backs_valley"],
+        (true, false) => &["backs"],
+        _ => &[],
+    };
+    // Boards on both sides of a hip, or of a valley, and short rafters that come to them.
+    let leg = |j: &&Joint| {
+        let of = matches!(j.of, Some(PartKind::Hip | PartKind::Valley));
+        of && matches!(j.kind, JointKind::Break | JointKind::Splice)
+    };
+    let mut boards = f.joints.iter().filter(leg).flat_map(|j| &j.held);
+    let filler: &[&str] = match boards.any(|x| matches!(x, Fix::Covers { steel: false, .. })) {
+        true => &["filler"],
+        false => &[],
     };
     // Those at the hips are not like the others.
     let held = f.joints.iter().flat_map(|j| &j.held);
@@ -608,6 +734,12 @@ pub fn notes(f: &RoofFrame) -> Vec<String> {
         (_, true) => &["plates", "stack"],
     };
     let snow: &[&str] = if l.snow_kpa > 0.0 { &["snow"] } else { &[] };
+    let valley: &[&str] = if valleys(f) > 0.0 { &["valley"] } else { &[] };
+    // The plate ends at the shoe of a valley.
+    let one: &[&str] = match f.material {
+        RafterKind::Timber if !valley.is_empty() => &["one"],
+        _ => &[],
+    };
     let braces: &[&str] = match (f.braces.is_empty(), f.material) {
         (true, _) => &[],
         (_, RafterKind::Timber) => &["straps"],
@@ -617,9 +749,13 @@ pub fn notes(f: &RoofFrame) -> Vec<String> {
         .iter()
         .chain(snow)
         .chain(own)
+        .chain(caps)
         .chain(backs)
         .chain(open)
+        .chain(filler)
+        .chain(one)
         .chain(stack)
+        .chain(valley)
         .chain(braces)
         .chain(&["sets", "missing"]);
     keys.map(|k| fill(&w.note(k), &vars)).collect()

@@ -23,6 +23,8 @@ use sikkatu_model::solid::{add, cross, dot, length, scale, sub, unit, Solid, P3}
 const DEEP_MM: f64 = 2.0;
 /// How much nearer than the code asks a bolt may be by the same reason, mm.
 const OFF_MM: f64 = 3.0;
+/// So much of a weld at each end of an edge is not looked for, mm.
+const ENDS_MM: f64 = 10.0;
 
 /// What cannot be built.
 #[derive(Clone, Debug, PartialEq)]
@@ -48,6 +50,8 @@ pub enum Kind {
     Loose,
     /// A member on a stud.
     OnStud,
+    /// Two studs in the concrete too near to each other: those of two shoes at one place.
+    Studs,
     /// A steel plate that goes beyond what it is welded to, or beyond the concrete under it.
     Beyond,
 }
@@ -210,6 +214,29 @@ fn of_member(m: &Member, part: &Part, one: usize, place: &dyn Fn(P3) -> P3) -> V
 
 fn part_of<'a>(f: &'a RoofFrame, m: &Member) -> Option<&'a Part> {
     f.parts.iter().find(|p| p.mark == m.mark)
+}
+
+/// Two studs much nearer to each other than five of their diameters: what one of them pulls out of
+/// the concrete the other one needs, and there is no room for two nuts and a wrench.
+fn studs_apart(f: &RoofFrame, out: &mut Vec<Wrong>) {
+    const APART: f64 = 4.7;
+    let studs: Vec<_> = f.sets.iter().filter(|s| s.kind == SetKind::Stud).collect();
+    for (i, u) in studs.iter().enumerate() {
+        for v in &studs[i + 1..] {
+            let (a, b) = (u.at.map(|v| v as f64), v.at.map(|v| v as f64));
+            let far = length([a[0] - b[0], a[1] - b[1], 0.0]);
+            let least = APART * u.size_mm.max(v.size_mm);
+            if far < least - 1.0 {
+                out.push(Wrong {
+                    what: Kind::Studs,
+                    joint: None,
+                    of: Vec::new(),
+                    far: Some([far, least]),
+                    at: a,
+                });
+            }
+        }
+    }
 }
 
 /// How far from the middle of a post the member it bears has to go on, where that ends there:
@@ -394,7 +421,8 @@ fn joint(f: &RoofFrame, d: &Detail, out: &mut Vec<Wrong>) {
             add(p.b, scale(way, 0.8 * p.d_mm)),
         ];
         let covers = matches!(d.kind, JointKind::Break | JointKind::Splice);
-        let let_in = |b: &Body| b.jack && covers && d.of == Some(PartKind::Hip);
+        let on_leg = matches!(d.of, Some(PartKind::Hip | PartKind::Valley));
+        let let_in = |b: &Body| b.jack && covers && on_leg;
         let free = |q: &P3| !all.iter().any(|b| !let_in(b) && b.solid.holds(*q));
         if held.len() < 2 || !ends.iter().all(free) {
             wrong(Kind::Loose, vec!["Bolt".into()], None, p.a);
@@ -449,17 +477,19 @@ fn joint(f: &RoofFrame, d: &Detail, out: &mut Vec<Wrong>) {
                     _ => DEEP_MM,
                 };
                 let on = |b: &Body, p: P3| near_by(p, far).any(|q| b.solid.holds(q));
-                let welded = |[a, b]: &[P3; 2]| {
-                    let mut others = all.iter().filter(steel);
-                    others.any(|o| on(o, *a) && on(o, *b))
+                // Where a plate ends in a sharp corner there is too little of it to be found:
+                // an edge is looked at a little before both its ends.
+                let along = |[a, b]: &[P3; 2], o: &Body| {
+                    let way = sub(*b, *a);
+                    let less = (ENDS_MM / length(way)).min(0.25);
+                    on(o, add(*a, scale(way, less))) && on(o, add(*b, scale(way, -less)))
                 };
+                let welded = |e: &[P3; 2]| all.iter().filter(steel).any(|o| along(e, o));
                 // Of two at a fold the higher one is welded as far as the other goes.
                 let lower = |o: &Body| {
                     let mut own_edges = o.solid.edges.iter();
-                    o.name == name[0]
-                        && own_edges.any(|[a, b]| {
-                            length(sub(*b, *a)) > thick + 1.0 && on(own, *a) && on(own, *b)
-                        })
+                    let long = |[a, b]: &[P3; 2]| length(sub(*b, *a)) > thick + 1.0;
+                    o.name == name[0] && own_edges.any(|e| long(e) && along(e, own))
                 };
                 let fold = t.what == What::Bent && all.iter().filter(steel).any(lower);
                 // Where there is no plate along the ridge between them, or a short one, the outer
@@ -588,6 +618,7 @@ pub fn wrong(f: &RoofFrame) -> Vec<Wrong> {
             }
         }
     }
+    studs_apart(f, &mut out);
     beyond_posts(f, &mut out);
     for d in &f.details {
         joint(f, d, &mut out);

@@ -185,35 +185,84 @@ pub enum Stand {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Note {
     pub at: P2,
+    /// How much higher than that its line stands where it can, millimetres of paper.
+    pub up: f64,
     pub over: String,
     pub under: String,
+}
+
+/// The box that one end of the line of a cut stands in at the scale 1:`k`: where it is, which way
+/// it goes out and which way it looks ([`Paper::cut_mark`]).
+pub fn cut_box(k: f64, end: (P2, P2, P2), name: &str) -> [f64; 4] {
+    cut_name(k, end, name).2
+}
+
+/// Where the name of a cut stands, and the box of all that is at that end of its line.
+fn cut_name(k: f64, (at, out, looks): (P2, P2, P2), name: &str) -> (P2, Stand, [f64; 4]) {
+    let (a, b) = (plus(at, out, 1.0 * k), plus(at, out, 6.0 * k));
+    let head = plus(plus(b, out, -k), looks, 5.0 * k);
+    let foot = plus(plus(head, looks, 0.8 * k), out, -0.5 * k);
+    let stand = match (looks[0] > 0.1, looks[0] < -0.1) {
+        (true, _) => Stand::Left,
+        (_, true) => Stand::Right,
+        _ => Stand::Middle,
+    };
+    let foot = if looks[1] < -0.1 {
+        plus(foot, [0.0, -3.0], k)
+    } else {
+        foot
+    };
+    let long = wide(name) * CUT_NAME_MM * k;
+    let left = match stand {
+        Stand::Left => foot[0],
+        Stand::Middle => foot[0] - long / 2.0,
+        Stand::Right => foot[0] - long,
+    };
+    let far = [left + long, foot[1] + CUT_NAME_MM * k];
+    let all = [a, b, head, [left, foot[1]], far];
+    let of = |c: usize, f: fn(f64, f64) -> f64, from: f64| all.iter().map(|p| p[c]).fold(from, f);
+    let all = [
+        of(0, f64::min, f64::MAX),
+        of(1, f64::min, f64::MAX),
+        of(0, f64::max, f64::MIN),
+        of(1, f64::max, f64::MIN),
+    ];
+    (foot, stand, all)
 }
 
 /// How far from the middle of the circle of an axis its line ends, millimetres of paper: the
 /// rest is drawn with the circle.
 pub const BUBBLE_END: f64 = 8.0;
 
+/// The letters of the names of the cuts.
+const CUT_NAME_MM: f64 = 3.5;
+
 /// From line to line of a note, by the height of its letters.
 const NOTE_STEP: f64 = 1.5;
+
+/// From the line of a note down to that of the next one at the least, millimetres of paper: the
+/// rows under the one and those over the other.
+pub fn note_gap(one: &Note, next: &Note) -> f64 {
+    let step = style().letters_mm.usual * NOTE_STEP;
+    let rows = |t: &str| t.lines().count() as f64;
+    rows(&one.under) * step + rows(&next.over) * step + 1.6
+}
 
 /// The notes from the upper one down, each with the height its line stands at: as near to what
 /// it points at as it can without covering another one.
 pub fn note_places(notes: &[Note], scale: f64) -> Vec<(&Note, f64)> {
-    let step = style().letters_mm.usual * NOTE_STEP;
+    let line = |n: &Note| n.at[1] + n.up * scale;
     let mut all: Vec<&Note> = notes.iter().collect();
     all.sort_by(|a, b| {
-        b.at[1]
-            .total_cmp(&a.at[1])
+        line(b)
+            .total_cmp(&line(a))
             .then(a.at[0].total_cmp(&b.at[0]))
     });
-    // Down from each to the next one: the lines under it and those over the next.
-    let rows = |t: &str| t.lines().count() as f64;
     let mut shift = vec![0.0];
     for w in all.windows(2) {
-        let gap = rows(&w[0].under) * step + rows(&w[1].over) * step + 1.6;
-        shift.push(shift[shift.len() - 1] + gap * scale);
+        shift.push(shift[shift.len() - 1] + note_gap(w[0], w[1]) * scale);
     }
-    let places: Vec<f64> = all.iter().zip(&shift).map(|(n, s)| -n.at[1] - s).collect();
+    let places: Vec<f64> = all.iter().zip(&shift).map(|(n, s)| -line(n) - s).collect();
     let places = in_turn(&places);
     let places: Vec<f64> = places.iter().zip(&shift).map(|(y, s)| -y - s).collect();
     all.into_iter().zip(places).collect()
@@ -464,11 +513,13 @@ pub fn longest(text: &str) -> f64 {
 pub struct Taken {
     boxes: Vec<[f64; 4]>,
     lines: Vec<[P2; 2]>,
+    /// Those of them that go from a word to what it is of.
+    leads: Vec<[P2; 2]>,
 }
 
 impl Taken {
     /// The boxes along a text `long` from `at` along `way`, `high` to its left.
-    fn along(at: P2, way: P2, long: f64, high: f64) -> Vec<[f64; 4]> {
+    pub fn along(at: P2, way: P2, long: f64, high: f64) -> Vec<[f64; 4]> {
         let up = [-way[1], way[0]];
         let n = (long / high.max(1e-6)).ceil().max(1.0);
         let one = |i: usize| {
@@ -497,16 +548,50 @@ impl Taken {
 
     /// How many of these boxes stand on what is taken, or on a line.
     pub fn covered(&self, boxes: &[[f64; 4]]) -> usize {
-        let on = |b: &&[f64; 4]| {
-            let (long, high) = (b[2] - b[0], b[3] - b[1]);
-            !self.free(&[**b]) || self.crossed(([b[0], b[1]], [1.0, 0.0]), long, high) > 0
-        };
+        let on = |b: &&[f64; 4]| self.under(b) != (false, 0);
         boxes.iter().filter(on).count()
+    }
+
+    /// Whether a box stands on what is taken, and on how many lines.
+    pub fn under(&self, b: &[f64; 4]) -> (bool, usize) {
+        let (long, high) = (b[2] - b[0], b[3] - b[1]);
+        let lines = self.crossed(([b[0], b[1]], [1.0, 0.0]), long, high);
+        (!self.free(&[*b]), lines)
+    }
+
+    /// A line from a word to what it is of.
+    pub fn lead(&mut self, from: P2, to: P2) {
+        self.line(from, to);
+        self.leads.push([from, to]);
+    }
+
+    /// Whether a line from what a word is of to that word goes through another one, or through
+    /// another such line. What stands at its beginning is not in its way.
+    pub fn struck(&self, [a, b]: [P2; 2]) -> bool {
+        let there = |o: &[f64; 4]| (0..2).all(|c| o[c] <= a[c] && a[c] <= o[c + 2]);
+        let side = |[p, q]: [P2; 2], r: P2| {
+            (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]) > 0.0
+        };
+        let apart = |[p, q]: [P2; 2], [r, s]: [P2; 2]| side([p, q], r) == side([p, q], s);
+        let crosses = |l: &[P2; 2]| !apart(*l, [a, b]) && !apart([a, b], *l);
+        let mut words = self.boxes.iter().filter(|o| !there(o));
+        words.any(|o| strikes([a, b], o)) || self.leads.iter().any(crosses)
     }
 
     /// Takes the room of a box whatever is there.
     pub fn take(&mut self, lo: P2, hi: P2) {
         self.boxes.push([lo[0], lo[1], hi[0], hi[1]]);
+    }
+
+    /// Leaves words no room beyond a box.
+    pub fn within(&mut self, lo: P2, hi: P2) {
+        const FAR: f64 = f64::MAX;
+        self.boxes.extend([
+            [-FAR, -FAR, lo[0], FAR],
+            [hi[0], -FAR, FAR, FAR],
+            [-FAR, -FAR, FAR, lo[1]],
+            [-FAR, hi[1], FAR, FAR],
+        ]);
     }
 
     /// A line of the drawing.
@@ -630,6 +715,66 @@ fn spots(long: &[f64], scale: f64) -> Vec<Spot> {
     long.iter().enumerate().map(one).collect()
 }
 
+/// The boxes the numbers of a row of dimensions stand in, at the scale; `down`: the short ones
+/// go under the line; `before`: how wide a text there is before the number of each.
+pub fn number_boxes(
+    points: &[P2],
+    way: P2,
+    on: P2,
+    k: f64,
+    (down, before): (bool, &[f64]),
+) -> Vec<[f64; 4]> {
+    let up = over(way);
+    let of = |p: P2, w: P2| p[0] * w[0] + p[1] * w[1];
+    let points = in_order(points, way);
+    let long: Vec<f64> = points
+        .windows(2)
+        .map(|w| of(w[1], way) - of(w[0], way))
+        .collect();
+    let half = style().dim.text * k / 2.0;
+    let one = |(i, spot): (usize, Spot)| {
+        let room = room_of(long[i], k);
+        let [at, raise] = spot.place(long[i], room, k, down);
+        let foot = plus(points[i], up, of(on, up) - of(points[i], up));
+        let mid = plus(plus(foot, way, at), up, raise);
+        // With the text before it, both in the middle.
+        let room = room + before.get(i).copied().unwrap_or(0.0);
+        let [x, y] = [0, 1].map(|c| (way[c] * room / 2.0).abs() + (up[c] * half).abs());
+        [mid[0] - x, mid[1] - y, mid[0] + x, mid[1] + y]
+    };
+    spots(&long, k).into_iter().enumerate().map(one).collect()
+}
+
+/// Whether a line goes through a box.
+pub fn strikes([a, b]: [P2; 2], own: &[f64; 4]) -> bool {
+    let (mut from, mut to) = (0.0f64, 1.0f64);
+    for c in 0..2 {
+        let (d, lo, hi) = (b[c] - a[c], own[c], own[c + 2]);
+        if d.abs() < 1e-9 {
+            if a[c] <= lo || a[c] >= hi {
+                return false;
+            }
+            continue;
+        }
+        let (s, t) = ((lo - a[c]) / d, (hi - a[c]) / d);
+        from = from.max(s.min(t));
+        to = to.min(s.max(t));
+    }
+    from < to
+}
+
+/// Whether a row of dimensions that goes `way` is read the other way: from below or from the
+/// right.
+fn read_back(way: P2) -> bool {
+    way[0] < -1e-9 || way[0].abs() < 1e-9 && way[1] < 0.0
+}
+
+/// Which way from the line of such a row its numbers stand: over it as it is read.
+pub fn over(way: P2) -> P2 {
+    let side = if read_back(way) { -1.0 } else { 1.0 };
+    [-way[1] * side, way[0] * side]
+}
+
 /// How much higher than usual the numbers of a row of dimensions go, millimetres of paper.
 pub fn raised(long: &[f64], scale: f64) -> f64 {
     let rows = spots(long, scale).into_iter().map(|s| match s {
@@ -637,6 +782,24 @@ pub fn raised(long: &[f64], scale: f64) -> f64 {
         _ => 0.0,
     });
     rows.fold(0.0, f64::max) * (style().dim.text + 1.0)
+}
+
+/// The middles of those numbers of a row of dimensions, as [`Paper::chain`] draws it, that stand
+/// higher than the others.
+pub fn raised_numbers(points: &[P2], way: P2, on: P2, scale: f64) -> Vec<P2> {
+    let of = |p: P2, w: P2| p[0] * w[0] + p[1] * w[1];
+    let points = in_order(points, way);
+    let at: Vec<f64> = points.iter().map(|p| of(*p, way)).collect();
+    let long: Vec<f64> = at.windows(2).map(|w| w[1] - w[0]).collect();
+    let up = over(way);
+    let one = |(i, spot): (usize, Spot)| {
+        let [mid, high] = spot.place(long[i], 0.0, scale, false);
+        let line = way.map(|v| v * (at[i] + mid));
+        let raised = matches!(spot, Spot::Over(1..));
+        raised.then(|| plus(line, up, of(on, up) + high))
+    };
+    let all = spots(&long, scale).into_iter().enumerate();
+    all.filter_map(one).collect()
 }
 
 /// How far the numbers at the two ends of a row of dimensions go beyond it, millimetres of paper.
@@ -653,10 +816,12 @@ pub fn beyond_ends(long: &[f64], scale: f64) -> [f64; 2] {
     ]
 }
 
+/// So many like steps of a row of sizes, and more, are told as one.
+pub const ALIKE: usize = 4;
+
 /// Which of the places `at`, one after another, stay in a row of sizes where many of its steps
-/// are alike: four of them and more are told as one. And from where to where those go.
-fn alike(at: &[f64]) -> (Vec<usize>, Vec<[usize; 2]>) {
-    const ALIKE: usize = 4;
+/// are alike: `least` of them and more are told as one. And from where to where those go.
+fn alike(at: &[f64], least: usize) -> (Vec<usize>, Vec<[usize; 2]>) {
     let gap = |i: usize| at[i + 1] - at[i];
     let (mut left, mut runs) = (Vec::new(), Vec::new());
     let mut i = 0;
@@ -666,7 +831,7 @@ fn alike(at: &[f64]) -> (Vec<usize>, Vec<[usize; 2]>) {
             j += 1;
         }
         left.push(i);
-        if j - i < ALIKE {
+        if j - i < least {
             left.extend(i + 1..j);
         } else {
             runs.push([i, j]);
@@ -677,15 +842,41 @@ fn alike(at: &[f64]) -> (Vec<usize>, Vec<[usize; 2]>) {
     (left, runs)
 }
 
+/// The words of a run of like steps, from one of the places `at` to another: how long all of
+/// them are, and `10x600=` that stands before that.
+fn words_of(at: &[f64], [i, j]: [usize; 2]) -> (String, String) {
+    let sum = format!("{}", (at[j] - at[i]).round() as i64);
+    let one = (at[i + 1] - at[i]).round() as i64;
+    (sum, format!("{}\u{d7}{one}=", j - i))
+}
+
+/// Whether the second of them stands under the line: both together are longer than that is, it
+/// alone is not.
+fn goes_under(at: &[f64], run: [usize; 2], scale: f64) -> bool {
+    let (sum, told) = words_of(at, run);
+    let (text, long) = (style().dim.text * scale, at[run[1]] - at[run[0]]);
+    (wide(&sum) + wide(&told) + 0.8) * text > long && (wide(&told) + 0.3) * text < long
+}
+
+/// The words before the sum of a run of like steps: where they end along the row, whether they
+/// are under its line.
+struct Told {
+    words: String,
+    to: f64,
+    under: bool,
+}
+
 /// How much higher than usual the numbers of such a row go, millimetres of paper; `at` in any
 /// order.
 pub fn raised_steps(at: &[f64], scale: f64) -> f64 {
     let mut at = at.to_vec();
     at.sort_by(f64::total_cmp);
     at.dedup_by(|a, b| (*a - *b).abs() < 0.5);
-    let (left, _) = alike(&at);
+    let (left, runs) = alike(&at, ALIKE);
     let long: Vec<f64> = left.windows(2).map(|w| at[w[1]] - at[w[0]]).collect();
-    raised(&long, scale)
+    let under = runs.iter().any(|run| goes_under(&at, *run, scale));
+    let row = if under { style().dim.text + 1.0 } else { 0.0 };
+    raised(&long, scale).max(row)
 }
 
 /// A sheet at its scale: so many millimetres of the house to one of the paper.
@@ -950,9 +1141,7 @@ impl Paper {
     ) {
         let s = &style().dim;
         let k = self.scale;
-        // Read from below or from the right.
-        let back = way[0] < -1e-9 || way[0].abs() < 1e-9 && way[1] < 0.0;
-        let (a, b, way, spot) = match (back, spot) {
+        let (a, b, way, spot) = match (read_back(way), spot) {
             (false, _) => (a, b, way, spot),
             (_, Spot::Before) => (b, a, [-way[0], -way[1]], Spot::After),
             (_, Spot::After) => (b, a, [-way[0], -way[1]], Spot::Before),
@@ -1046,65 +1235,135 @@ impl Paper {
         }
     }
 
+    /// One size with its number at a part of its line.
+    pub fn dim_at(&mut self, ends: [P2; 2], way: P2, on: P2, at: f64) {
+        self.dim_row(
+            ends,
+            way,
+            on,
+            (Spot::Over(0), false),
+            self.before(ends, way, at),
+        );
+    }
+
+    /// The box that number stands in.
+    pub fn number_at(&self, ends: [P2; 2], way: P2, on: P2, at: f64) -> [f64; 4] {
+        let own = self.boxes(&ends, way, on, false, &[]);
+        let to = plus([0.0; 2], way, self.before(ends, way, at) / 2.0);
+        let [x0, y0, x1, y1] = own.first().copied().unwrap_or_default();
+        [x0 + to[0], y0 + to[1], x1 + to[0], y1 + to[1]]
+    }
+
+    /// Twice as far as the number goes from the middle of its line.
+    fn before(&self, [a, b]: [P2; 2], way: P2, at: f64) -> f64 {
+        let long = (b[0] - a[0]) * way[0] + (b[1] - a[1]) * way[1];
+        long * (2.0 * at - 1.0)
+    }
+
     /// The boxes the numbers of such a row along an axis stand in.
     pub fn numbers(&self, points: &[P2], way: P2, on: P2, down: bool) -> Vec<[f64; 4]> {
         self.boxes(points, way, on, down, &[])
     }
 
     fn boxes(&self, points: &[P2], way: P2, on: P2, down: bool, before: &[f64]) -> Vec<[f64; 4]> {
-        let k = self.scale;
-        let up = [-way[1], way[0]];
-        let of = |p: P2, w: P2| p[0] * w[0] + p[1] * w[1];
-        let points = in_order(points, way);
-        let long: Vec<f64> = points
-            .windows(2)
-            .map(|w| of(w[1], way) - of(w[0], way))
-            .collect();
-        let half = style().dim.text * k / 2.0;
-        let one = |(i, spot): (usize, Spot)| {
-            let room = room_of(long[i], k);
-            let [at, raise] = spot.place(long[i], room, k, down);
-            let foot = plus(points[i], up, of(on, up) - of(points[i], up));
-            let mid = plus(plus(foot, way, at), up, raise);
-            // With the text before it, both in the middle.
-            let room = room + before.get(i).copied().unwrap_or(0.0);
-            let [x, y] = [0, 1].map(|c| (way[c] * room / 2.0).abs() + (up[c] * half).abs());
-            [mid[0] - x, mid[1] - y, mid[0] + x, mid[1] + y]
-        };
-        spots(&long, k).into_iter().enumerate().map(one).collect()
+        number_boxes(points, way, on, self.scale, (down, before))
     }
 
-    /// Such a row where many of the steps are alike: four of them and more are told as one,
+    /// Such a row where many of the steps are alike: so many of them and more are told as one,
     /// `10x600=` before their sum. `down`: short ones have their numbers under the line. The
     /// boxes its texts stand in.
-    pub fn steps(&mut self, points: &[P2], way: P2, on: P2, down: bool) -> Vec<[f64; 4]> {
+    pub fn steps(
+        &mut self,
+        points: &[P2],
+        way: P2,
+        on: P2,
+        (down, least): (bool, usize),
+    ) -> Vec<[f64; 4]> {
+        let (left, before, told) = self.stepped(points, way, least);
+        for t in &told {
+            let turn = libm::atan2(way[1], way[0]);
+            let at = self.end_of(t, way, on);
+            self.put_middle(&t.words, at, style().dim.text, turn, None);
+        }
+        self.chain_by(&left, way, on, down, &before);
+        self.with_told(self.boxes(&left, way, on, down, &before), &told, way, on)
+    }
+
+    /// Where the words before a sum end: on the line of its number, or as far under the row.
+    fn end_of(&self, t: &Told, way: P2, on: P2) -> P2 {
+        let s = &style().dim;
+        let up = [-way[1], way[0]];
+        let off = self.mm(s.gap + s.text / 2.0 + 0.2);
+        let level = on[0] * up[0] + on[1] * up[1] + if t.under { -off } else { off };
+        plus([way[0] * t.to, way[1] * t.to], up, level)
+    }
+
+    /// The boxes of the numbers of a row, and those of the words under it.
+    fn with_told(&self, mut boxes: Vec<[f64; 4]>, told: &[Told], way: P2, on: P2) -> Vec<[f64; 4]> {
+        let text = self.mm(style().dim.text);
+        for t in told.iter().filter(|t| t.under) {
+            let end = self.end_of(t, way, on);
+            let ends = [0.15, -wide(&t.words) - 0.15].map(|v| plus(end, way, v * text));
+            let up = [-way[1], way[0]].map(|v| (v * text / 2.0).abs());
+            let [x, y] = [0, 1].map(|k| [ends[0][k].min(ends[1][k]), ends[0][k].max(ends[1][k])]);
+            boxes.push([x[0] - up[0], y[0] - up[1], x[1] + up[0], y[1] + up[1]]);
+        }
+        boxes
+    }
+
+    /// The boxes the texts of a row of steps stand in.
+    pub fn step_boxes(
+        &self,
+        points: &[P2],
+        way: P2,
+        on: P2,
+        (down, least): (bool, usize),
+    ) -> Vec<[f64; 4]> {
+        let (left, before, told) = self.stepped(points, way, least);
+        self.with_told(self.boxes(&left, way, on, down, &before), &told, way, on)
+    }
+
+    /// The points of a row of steps that are left where many of them are alike, how wide a text
+    /// there is before the number of each, and those texts.
+    fn stepped(&self, points: &[P2], way: P2, least: usize) -> (Vec<P2>, Vec<f64>, Vec<Told>) {
         let of = |p: P2| p[0] * way[0] + p[1] * way[1];
         let points = in_order(points, way);
         let at: Vec<f64> = points.iter().map(|p| of(*p)).collect();
-        let (left, runs) = alike(&at);
-        let mut before = vec![0.0; left.len()];
-        for [i, j] in runs {
-            // Before the number of the sum, on the same line, both in the middle of it.
-            let s = &style().dim;
-            let up = [-way[1], way[0]];
-            let (a, b) = (at[i], at[j]);
-            let sum = format!("{}", (b - a).round() as i64);
-            let one = (at[i + 1] - a).round() as i64;
-            let told = format!("{}\u{d7}{one}=", j - i);
-            let level = on[0] * up[0] + on[1] * up[1] + self.mm(s.gap + s.text / 2.0 + 0.2);
-            let own = self.mm((wide(&told) + 0.15) * s.text);
-            if let Some(n) = left.iter().position(|k| *k == i) {
-                before[n] = own;
-            }
-            let along = (a + b + own) / 2.0 - self.mm((wide(&sum) / 2.0 + 0.15) * s.text);
-            let at = plus([way[0] * along, way[1] * along], up, level);
-            let turn = libm::atan2(way[1], way[0]);
-            let owner = None;
-            self.put_middle(&told, at, s.text, turn, owner);
+        let s = &style().dim;
+        let (mut left, mut runs) = alike(&at, least);
+        if least < ALIKE {
+            // A few of them only where their words are no longer than they are.
+            let fits = |[i, j]: &[usize; 2]| {
+                let (sum, told) = words_of(&at, [*i, *j]);
+                let long = self.mm((wide(&sum) + wide(&told) + 0.8) * s.text);
+                j - i >= ALIKE || long < at[*j] - at[*i]
+            };
+            let all = runs.clone();
+            runs.retain(fits);
+            let gone = all.iter().filter(|r| !runs.contains(r));
+            left.extend(gone.flat_map(|[i, j]| i + 1..*j));
+            left.sort_unstable();
         }
-        let left: Vec<P2> = left.into_iter().map(|i| points[i]).collect();
-        self.chain_by(&left, way, on, down, &before);
-        self.boxes(&left, way, on, down, &before)
+        let mut before = vec![0.0; left.len()];
+        let mut texts = Vec::new();
+        for [i, j] in runs {
+            let mid = (at[i] + at[j]) / 2.0;
+            let (sum, words) = words_of(&at, [i, j]);
+            let under = goes_under(&at, [i, j], self.scale);
+            let to = if under {
+                mid + self.mm(wide(&words) / 2.0 * s.text)
+            } else {
+                // Before the number of the sum, on the same line, both in the middle of it.
+                let own = self.mm((wide(&words) + 0.15) * s.text);
+                if let Some(n) = left.iter().position(|k| *k == i) {
+                    before[n] = own;
+                }
+                mid + own / 2.0 - self.mm((wide(&sum) / 2.0 + 0.15) * s.text)
+            };
+            texts.push(Told { words, to, under });
+        }
+        let left = left.into_iter().map(|i| points[i]).collect();
+        (left, before, texts)
     }
 
     /// A text that ends at a point, its middle at the height of it.
@@ -1119,8 +1378,9 @@ impl Paper {
     }
 
     /// The marks of axes that go out of a drawing along `out`, with the last piece of each: two
-    /// that are nearer to each other than their circles are large go apart there.
-    pub fn bubbles(&mut self, all: &[(P2, &str)], out: P2) {
+    /// that are nearer to each other than their circles are large go apart there. The boxes the
+    /// circles stand in.
+    pub fn bubbles(&mut self, all: &[(P2, &str)], out: P2) -> Vec<[f64; 4]> {
         const APART: f64 = 8.6;
         let way = [out[1].abs(), out[0].abs()];
         let least = self.mm(APART);
@@ -1129,12 +1389,16 @@ impl Paper {
         let places: Vec<f64> = places
             .map(|(i, (p, _))| own(*p) - i as f64 * least)
             .collect();
+        let mut boxes = Vec::new();
         for (i, ((at, label), place)) in all.iter().zip(in_turn(&places)).enumerate() {
             let to = plus(*at, way, place + i as f64 * least - own(*at));
             let from = plus(*at, out, -self.mm(BUBBLE_END));
             self.axis(from, plus(to, out, -self.mm(4.0)));
             self.bubble(to, label);
+            let r = self.mm(4.0);
+            boxes.push([to[0] - r, to[1] - r, to[0] + r, to[1] + r]);
         }
+        boxes
     }
 
     /// The mark of an axis in its circle.
@@ -1183,37 +1447,15 @@ impl Paper {
         let (a, b) = (plus(at, out, 1.0 * k), plus(at, out, 6.0 * k));
         self.line(a, b, "TEXT", Ink::Frame);
         let tail = plus(b, out, -k);
-        let head = plus(tail, looks, 5.0 * k);
-        self.arrow(tail, head);
-        let foot = plus(plus(head, looks, 0.8 * k), out, -0.5 * k);
-        let stand = match (looks[0] > 0.1, looks[0] < -0.1) {
-            (true, _) => Stand::Left,
-            (_, true) => Stand::Right,
-            _ => Stand::Middle,
-        };
-        let foot = if looks[1] < -0.1 {
-            plus(foot, [0.0, -3.0], k)
-        } else {
-            foot
-        };
-        const HIGH: f64 = 3.5;
-        self.text(name, foot, HIGH, stand, "TEXT");
-        let long = self.mm(wide(name) * HIGH);
-        let left = match stand {
-            Stand::Left => foot[0],
-            Stand::Middle => foot[0] - long / 2.0,
-            Stand::Right => foot[0] - long,
-        };
-        let far = [left + long, foot[1] + HIGH * k];
-        let all = [a, b, head, [left, foot[1]], far];
-        let of =
-            |c: usize, f: fn(f64, f64) -> f64, from: f64| all.iter().map(|p| p[c]).fold(from, f);
-        [
-            of(0, f64::min, f64::MAX),
-            of(1, f64::min, f64::MAX),
-            of(0, f64::max, f64::MIN),
-            of(1, f64::max, f64::MIN),
-        ]
+        self.arrow(tail, plus(tail, looks, 5.0 * k));
+        let (foot, stand, all) = cut_name(k, (at, out, looks), name);
+        self.text(name, foot, CUT_NAME_MM, stand, "TEXT");
+        all
+    }
+
+    /// The box the end of such a line would stand in.
+    pub fn cut_box(&self, at: P2, out: P2, looks: P2, name: &str) -> [f64; 4] {
+        cut_box(self.scale, (at, out, looks), name)
     }
 
     /// Notes in a column whose lines begin at `x`: to the right of it, or to the left.
@@ -1305,29 +1547,21 @@ impl Paper {
         }
     }
 
-    /// The mark of a height: a corner standing on it, with a shelf to the right or to the left.
-    pub fn level(&mut self, at: P2, value: &str, right: bool) {
-        let k = if right { 1.0 } else { -1.0 };
-        let (a, h) = (self.mm(2.0), self.mm(4.5));
-        self.line([at[0] - a, at[1] + a], at, "TEXT", Ink::Seen);
-        self.line(at, [at[0] + a, at[1] + a], "TEXT", Ink::Seen);
-        self.line(at, [at[0], at[1] + h], "TEXT", Ink::Thin);
+    /// The mark of a height with a shelf to its right: a corner that stands on it, or one that
+    /// hangs under it.
+    pub fn level(&mut self, at: P2, value: &str, up: bool) {
+        let k = if up { 1.0 } else { -1.0 };
+        // Its number is over its shelf on either side of the height.
+        let (a, h) = (self.mm(2.0), self.mm(if up { 3.4 } else { 6.6 }));
+        self.line([at[0] - a, at[1] + k * a], at, "TEXT", Ink::Seen);
+        self.line(at, [at[0] + a, at[1] + k * a], "TEXT", Ink::Seen);
+        let shelf = [at[0], at[1] + k * h];
+        self.line(at, shelf, "TEXT", Ink::Thin);
         let high = style().letters_mm.usual;
-        let long = self.mm(wide(value) * high + 1.5);
-        let end = [at[0] + k * long, at[1] + h];
-        self.line([at[0], at[1] + h], end, "TEXT", Ink::Thin);
-        let left = if right {
-            at[0] + self.mm(0.8)
-        } else {
-            end[0] + self.mm(0.7)
-        };
-        self.text(
-            value,
-            [left, at[1] + h + self.mm(0.8)],
-            high,
-            Stand::Left,
-            "TEXT",
-        );
+        let end = [at[0] + self.mm(wide(value) * high + 1.5), shelf[1]];
+        self.line(shelf, end, "TEXT", Ink::Thin);
+        let left = plus(shelf, [0.8, 0.8], self.scale);
+        self.text(value, left, high, Stand::Left, "TEXT");
     }
 
     /// The number of a drawing in its circle with its name, in one line or in more, and its
@@ -1554,6 +1788,46 @@ mod tests {
             [Spot::Over(1), Spot::Over(2), Spot::Over(3), Spot::Over(1)]
         );
         assert_eq!(raised(&[100.0, 20.0, 100.0], 10.0), style().dim.text + 1.0);
+    }
+
+    #[test]
+    fn a_raised_number_stands_where_it_is_told() {
+        for way in [[0.6, 0.8], [-0.6, -0.8], [0.0, -1.0]] {
+            let at = [0.0, 100.0, 120.0, 220.0].map(|v| plus([0.0; 2], way, v));
+            let mut p = Paper::new(10.0).unwrap();
+            p.chain(&at, way, [0.0; 2]);
+            let told = raised_numbers(&at, way, [0.0; 2], 10.0);
+            assert_eq!(told.len(), 1);
+            let dxf = String::from_utf8(p.bytes().unwrap()).unwrap();
+            let rows: Vec<&str> = dxf.lines().map(str::trim).collect();
+            let pairs = rows.as_chunks::<2>().0;
+            let n = pairs.iter().position(|g| *g == ["1", "20"]).unwrap();
+            let from = pairs[..n]
+                .iter()
+                .rposition(|g| *g == ["0", "TEXT"])
+                .unwrap();
+            let middle = ["11", "21"].map(|code| {
+                let own = pairs[from..].iter().find(|g| g[0] == code).unwrap();
+                own[1].parse::<f64>().unwrap()
+            });
+            assert!(far(told[0], middle) < 0.1, "{way:?}: {told:?} {middle:?}");
+        }
+    }
+
+    #[test]
+    fn steps_too_many_for_their_line_go_under_it() {
+        let row = |step: f64| {
+            let at: Vec<P2> = (0..=4).map(|i| [f64::from(i) * step, 0.0]).collect();
+            let mut p = Paper::new(100.0).unwrap();
+            let boxes = p.steps(&at, [1.0, 0.0], [0.0, -700.0], (true, ALIKE));
+            let of = |v: [f64; 4]| [v[0], v[2]].map(|x| (0.0..=4.0 * step).contains(&x));
+            assert!(boxes.iter().all(|b| of(*b) == [true; 2]), "{boxes:?}");
+            let high: Vec<bool> = boxes.iter().map(|b| b[1] > -700.0).collect();
+            let at: Vec<f64> = at.iter().map(|q| q[0]).collect();
+            (high, raised_steps(&at, 100.0) > 0.0)
+        };
+        assert_eq!(row(700.0), (vec![true], false));
+        assert_eq!(row(400.0), (vec![true, false], true));
     }
 
     #[test]

@@ -28,26 +28,35 @@ mod net;
 mod place;
 mod shape;
 mod size;
+mod star;
 mod strength;
+mod wings;
 
 use std::collections::BTreeMap;
+use std::f64::consts::SQRT_2;
 
 use sikkatu_model::rafters::{
     roof_inputs_hash, Brings, Fix, Foot, FootKind, Joint, JointKind, Made, Member, Part, PartKind,
-    RafterKind, RoofFrame, RoofGiven, RoofLoads, RoofSummary, Together, Told, Why,
+    RafterKind, RoofFrame, RoofGiven, RoofLoads, RoofSummary, Set, SetKind, Together, Told, Why,
 };
+use sikkatu_model::roof::{measure, slopes_of};
 use sikkatu_model::{Project, Roof, RoofKind, Sha256Hex};
 
 use batten::Batten;
 use data::{rules, Profile};
 use detail::Details;
-use joints::{along, post_columns, post_plates, All, Joints, Splice};
-use lay::Lay;
-use net::{keep_clear, lines, ridge, under_hips, under_ridge, Net, On, Plan, Stop};
+use joints::{along, post_columns, post_plates, All, Joints, Splice, STUDS_APART};
+use lay::{Lay, LEGS};
+use net::{
+    along_crease, at_valleys, beside_valleys, keep_clear, lines, under_hips, under_ridge, Net, On,
+    Plan, Stop,
+};
 use place::{Cut, Place};
-use shape::{shape_of, Shape};
-use size::{cases, own_kind, place_of, Cases, Sizing, Stands, PLACES};
+use shape::{shape_of, Rooms, Shape};
+use size::{cases, own_kind, place_of, Cases, Sections, Sizing, Stands, PLACES};
 use strength::{Lasts, Stuff};
+
+pub use net::Fell;
 
 /// What the frame of a roof is chosen for.
 #[derive(Clone, Debug, PartialEq)]
@@ -58,8 +67,8 @@ pub struct Given {
     pub place: RoofGiven,
     /// The covering with the ceiling under it but without the rafters, kPa of the slope.
     pub covering_kpa: f64,
-    /// By the ways the snow lies, kPa of the plan on each plane of the roof.
-    pub snow: Vec<Vec<f64>>,
+    /// By the ways the snow lies, on each plane of the roof.
+    pub snow: Vec<Vec<Fell>>,
     /// The men who mend it, kPa of the plan.
     pub repair_kpa: f64,
     /// The factors of the two.
@@ -75,21 +84,32 @@ const BEYOND_MM: f64 = 400.0;
 /// Why there is no frame.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Refused {
-    /// Flat, or not over a rectangle.
+    /// Flat, or its slopes are not alike or do not go up from walls along x and y.
     Shape,
     /// No section there is carries it: of this kind of member.
     Weak(PartKind),
     /// Nothing there is holds this joint.
     Joint(JointKind),
+    /// One of two wings is only so many millimetres wider than the other: their ridges are in the
+    /// way of each other.
+    Alike(i64),
 }
+
+/// How much wider than the other one of two wings has to be at the least, if it is.
+pub const WINGS_APART_MM: i64 = 200;
 
 impl Refused {
     /// Whether more posts under the purlins and the ridge may help.
     fn is_of_posts(&self) -> bool {
-        let part = |k: &PartKind| matches!(k, PartKind::Post | PartKind::Purlin | PartKind::Ridge);
+        let part = |k: &PartKind| {
+            matches!(
+                k,
+                PartKind::Post | PartKind::Purlin | PartKind::Ridge | PartKind::Girder
+            )
+        };
         let joint = |k: &JointKind| matches!(k, JointKind::PostTop | JointKind::PostFoot);
         match self {
-            Refused::Shape => false,
+            Refused::Shape | Refused::Alike(_) => false,
             Refused::Weak(k) => part(k),
             Refused::Joint(k) => joint(k),
         }
@@ -130,14 +150,25 @@ pub fn snow_held(deg: f64) -> f64 {
     deg.min(rules().loads.guards_deg)
 }
 
+/// Whether the shape of the roof `r` is one [`frame`] takes.
+pub fn takes(p: &Project, r: &Roof) -> bool {
+    shape_of(p, r).is_some()
+}
+
 /// The frame of the roof `r` of `p` for `g`.
 pub fn frame(p: &Project, r: &Roof, g: &Given) -> Result<RoofFrame, Refused> {
     let mut s = shape_of(p, r).ok_or(Refused::Shape)?;
     if g.snow.iter().any(|w| w.len() != r.planes.len()) {
         return Err(Refused::Shape);
     }
+    // Of timber the plates of a joint need more room between the ridges of two wings.
+    let apart = apart(&s).filter(|v| *v < WINGS_APART_MM);
+    if let (RafterKind::Timber, Some(v)) = (g.material, apart) {
+        return Err(Refused::Alike(v));
+    }
     let l = rules().layout.of(g.material);
-    let top = ridge(&s).map_or_else(|| s.faces[0].z + s.faces[0].rise(s.faces[0].deep), |t| t.z);
+    let ridges = s.ridges.iter().map(|t| t.z).reduce(f64::max);
+    let top = ridges.unwrap_or(s.faces[0].z + s.faces[0].rise(s.faces[0].deep));
     let bare = On {
         heavy: g.covering_kpa,
         light: rules().loads.light_kg_m2 * 9.806_65 / 1000.0,
@@ -147,7 +178,7 @@ pub fn frame(p: &Project, r: &Roof, g: &Given) -> Result<RoofFrame, Refused> {
             .wind
             .at(g.place.wind_kpa, (top - s.floor) / 1000.0 + 0.5),
         snow: g.snow.clone(),
-        boards: 0.0,
+        boards: [0.0; 2],
     };
     // The usual spacing, then closer ones, until some way holds the roof; the cheapest one of
     // that spacing.
@@ -155,17 +186,33 @@ pub fn frame(p: &Project, r: &Roof, g: &Given) -> Result<RoofFrame, Refused> {
         Some(v) => vec![v as f64],
         None => l.spacing_mm.clone(),
     };
+    let gaps = l.direct_gap_mm.iter();
     let ways = steps
         .iter()
-        .flat_map(|step| l.direct_gap_mm.iter().map(move |gap| (*step, *gap)));
+        .flat_map(|step| gaps.clone().map(move |gap| (*step, *gap)));
+    let ways = ways.flat_map(|(step, gap)| (0..Rooms::ALL.len()).map(move |k| (step, gap, k)));
+    // How many frames are worked out over a house with wings before it is told that nothing holds
+    // its roof: there is much to each of them.
+    const MOST_TRIED: usize = 24;
+    let mut tried = Tried::default();
     let mut found = Err(Refused::Shape);
-    for (spacing, direct) in ways {
+    let made_for = roof_inputs_hash(p).map_err(|_| Refused::Shape)?;
+    for (spacing, direct, room) in ways {
         // Of the wider gaps only posts that are too short are a reason.
         let short = matches!(found, Err(Refused::Joint(JointKind::PostFoot)));
         if direct > l.direct_gap_mm[0] && !short {
             continue;
         }
-        keep_clear(&mut s, g.material, direct);
+        // The rafters are farther from the tops of valleys and hips only for more bolts there.
+        if room > 0 && !tried.at_tops {
+            continue;
+        }
+        tried = Tried {
+            at_tops: false,
+            more: room + 1 < Rooms::ALL.len() && g.material == RafterKind::Timber && !s.whole,
+            ..tried
+        };
+        keep_clear(&mut s, g.material, direct, Rooms::ALL[room]);
         // The battens lie on the rafters: what they weigh is part of the covering.
         let tiles = g.place.tiles;
         let stuff = stuff(g);
@@ -183,7 +230,13 @@ pub fn frame(p: &Project, r: &Roof, g: &Given) -> Result<RoofFrame, Refused> {
         };
         let on = On {
             heavy: bare.heavy + batten.kpa(stuff.density()),
-            boards: batten.ends.as_ref().map_or(0.0, |e| e.more),
+            boards: {
+                let of = |e: &Option<batten::Ends>| e.as_ref().map_or(0.0, |e| e.more);
+                let (ends, corner) = (of(&batten.ends), of(&batten.corner));
+                // Without gables the first are those at the hips.
+                let gable = s.faces.iter().any(|f| f.rake > 0.0);
+                [ends, if gable { corner } else { ends }]
+            },
             ..bare.clone()
         };
         let plan = Plan {
@@ -199,35 +252,87 @@ pub fn frame(p: &Project, r: &Roof, g: &Given) -> Result<RoofFrame, Refused> {
             post_step: 0.0,
             gives: rules().gives(g.material),
         };
-        found = cheapest(&s, &plan, g, &on, &batten).map(|w| (w, spacing, on, batten));
-        if found.is_ok() {
+        found = cheapest(&s, &plan, g, &on, &batten, &mut tried).and_then(|way| {
+            let tale = Tale {
+                s: &s,
+                area: match s.whole {
+                    true => area(&s),
+                    false => measure(&slopes_of(r)).area_mm2 / 1e6,
+                },
+                way: &way,
+                g,
+                on: &on,
+                batten: &batten,
+                spacing,
+            };
+            let f = tale.frame(r, made_for.clone());
+            // Where two shoes stand at one place there is another way.
+            let apart = studs_apart(&f.sets);
+            apart.then_some(f).ok_or(Refused::Joint(JointKind::Beam))
+        });
+        if found.is_ok() || tried.frames >= MOST_TRIED && !s.whole {
             break;
         }
     }
-    let (way, spacing, on, batten) = found?;
-    let made_for = roof_inputs_hash(p).map_err(|_| Refused::Shape)?;
-    Ok(Tale {
-        s: &s,
-        way: &way,
-        g,
-        on: &on,
-        batten: &batten,
-        spacing,
-    }
-    .frame(r, made_for))
+    found
+}
+
+/// Whether no two studs in the concrete, of two shoes side by side, are nearer to each other than
+/// each of them needs.
+fn studs_apart(sets: &[Set]) -> bool {
+    let studs: Vec<&Set> = sets.iter().filter(|s| s.kind == SetKind::Stud).collect();
+    studs.iter().enumerate().all(|(i, u)| {
+        studs[i + 1..].iter().all(|v| {
+            let far = [0, 1].map(|k| (u.at[k] - v.at[k]) as f64);
+            let least = STUDS_APART * u.size_mm.max(v.size_mm) - 1.0;
+            far[0] * far[0] + far[1] * far[1] >= least * least
+        })
+    })
+}
+
+/// What has been tried so far.
+#[derive(Clone, Copy, Debug, Default)]
+struct Tried {
+    /// How many frames have been worked out.
+    frames: usize,
+    /// Whether there may be more room for bolts at the tops of valleys and hips, and whether one
+    /// of the last ways has failed for want of it.
+    more: bool,
+    at_tops: bool,
 }
 
 /// The cheaper of the ways to hold the roof with rafters as far apart as `plan` says: with
 /// posts under the ridge or without. The posts under purlins, and those on a beam that runs
 /// under the ridge, stand closer where the usual ones are not enough.
-fn cheapest(s: &Shape, plan: &Plan, g: &Given, on: &On, batten: &Batten) -> Result<Way, Refused> {
+fn cheapest(
+    s: &Shape,
+    plan: &Plan,
+    g: &Given,
+    on: &On,
+    batten: &Batten,
+    tried: &mut Tried,
+) -> Result<Way, Refused> {
     let steps = &rules().layout.post_step_mm;
     let mut best: Option<Way> = None;
     let mut failed = None;
-    for under in [false, true] {
+    // What stands under the tops of the valleys; where nothing is enough with that, under every
+    // end of a ridge.
+    let [valleys, ends] = [false, true].map(|all| at_valleys(s, plan, all));
+    let ways = [
+        (false, &valleys),
+        (true, &valleys),
+        (false, &ends),
+        (true, &ends),
+    ];
+    let more = !valleys.is_empty() && ends.len() > valleys.len();
+    let ways = &ways[..if more { 4 } else { 2 }];
+    for (i, &(under, valleys)) in ways.iter().enumerate() {
+        if i == 2 && best.is_some() {
+            break;
+        }
         let mut before = None;
         for &post_step in steps {
-            let ridge_posts = match under {
+            let mut ridge_posts = match under {
                 true => under_ridge(s, post_step, plan),
                 false => Vec::new(),
             };
@@ -237,12 +342,16 @@ fn cheapest(s: &Shape, plan: &Plan, g: &Given, on: &On, batten: &Batten) -> Resu
                 break;
             }
             before = Some(ridge_posts.clone());
+            if !valleys.is_empty() {
+                ridge_posts = beside_valleys(s, plan, &ridge_posts, valleys);
+                ridge_posts.extend(valleys.iter().copied());
+            }
             let plan = Plan {
                 ridge_posts,
                 post_step,
                 ..plan.clone()
             };
-            match clear_of_bend(s, &plan, g, on, batten) {
+            match clear_of_bend(s, &plan, g, on, batten, tried) {
                 Ok(w) => {
                     if best.as_ref().is_none_or(|b| w.price < b.price) {
                         best = Some(w);
@@ -269,10 +378,11 @@ fn clear_of_bend(
     g: &Given,
     on: &On,
     batten: &Batten,
+    tried: &mut Tried,
 ) -> Result<Way, Refused> {
     /// As far as such covers reach, along a side of the house.
     const COVERS_MM: f64 = 650.0;
-    let out = work_out(s, plan, g, on, batten);
+    let out = work_out(s, plan, g, on, batten, tried);
     let stuck = matches!(out, Err(Refused::Joint(JointKind::Break)));
     if !stuck || !plan.posts_by_bend(s, COVERS_MM) {
         return out;
@@ -281,14 +391,21 @@ fn clear_of_bend(
         hip_clear: COVERS_MM,
         ..plan.clone()
     };
-    work_out(s, &plan, g, on, batten)
+    work_out(s, &plan, g, on, batten, tried)
 }
 
 /// The sections, the joints and the price of one way. Where what holds the feet and the tops
 /// would have to take more than it can, it gives way earlier: the members then have to bear
 /// what it lets go of. A frame in balance that way stands: nails and bolts bend before they
 /// break, if no farther than [`FAR_MM`].
-fn work_out(s: &Shape, plan: &Plan, g: &Given, on: &On, batten: &Batten) -> Result<Way, Refused> {
+fn work_out(
+    s: &Shape,
+    plan: &Plan,
+    g: &Given,
+    on: &On,
+    batten: &Batten,
+    tried: &mut Tried,
+) -> Result<Way, Refused> {
     /// The parts of their stiffness that are tried one after another.
     const SOFTER: [f64; 3] = [1.0, 0.3, 0.1];
     /// So far a joint with nails or bolts is torn at the most before it is told to have failed
@@ -300,6 +417,7 @@ fn work_out(s: &Shape, plan: &Plan, g: &Given, on: &On, batten: &Batten) -> Resu
             gives: plan.gives.softer(part),
             ..plan.clone()
         };
+        tried.frames += 1;
         let made = stands(s, &plan, g, on, batten);
         let far = |w: &Way| {
             let z = Sizing {
@@ -314,6 +432,10 @@ fn work_out(s: &Shape, plan: &Plan, g: &Given, on: &On, batten: &Batten) -> Resu
             break;
         }
         out = made;
+        if tried.more && matches!(&out, Err(Refused::Joint(JointKind::HipTop))) {
+            tried.at_tops = true;
+            break;
+        }
         // What joins a member to itself between them takes what bends it, and that stays.
         let of_itself = |k: &JointKind| matches!(k, JointKind::Break | JointKind::Splice);
         if !matches!(&out, Err(Refused::Joint(k)) if !of_itself(k)) {
@@ -351,7 +473,7 @@ fn stands(s: &Shape, plan: &Plan, g: &Given, on: &On, batten: &Batten) -> Result
         };
         if s.at_ridge.on.is_some() {
             // A plate on the concrete.
-        } else if s.kind == RoofKind::Gable && net.ridge_stands() {
+        } else if s.leans() && net.ridge_stands() {
             // Two rafters lie on it side by side, with an angle beside each.
             const LEAST_MM: f64 = 100.0;
             floor.insert(
@@ -367,11 +489,12 @@ fn stands(s: &Shape, plan: &Plan, g: &Given, on: &On, batten: &Batten) -> Result
             );
         }
         // From post to post farther than a tree is long it is glued.
-        for k in [PartKind::Purlin, PartKind::Ridge] {
+        for k in [PartKind::Purlin, PartKind::Ridge, PartKind::Girder] {
             let own = net
                 .sticks
                 .iter()
-                .filter(|x| x.kind == k && x.stops.contains(&Stop::Post));
+                .filter(|x| x.kind == k)
+                .filter(|x| k == PartKind::Girder || x.stops.contains(&Stop::Post));
             let long = own
                 .map(|x| x.at[x.at.len() - 1] - x.at[0])
                 .fold(0.0, f64::max);
@@ -384,22 +507,31 @@ fn stands(s: &Shape, plan: &Plan, g: &Given, on: &On, batten: &Batten) -> Result
     }
     // What was chosen for the last floor; and which of the places of its splices are tried.
     let mut sized: Option<(BTreeMap<PartKind, usize>, Stands)> = None;
+    // Over an outline of several wings there is much to solve: it goes on from the last one.
+    let mut last: Option<Sections> = None;
     let mut tried: BTreeMap<PartKind, usize> = BTreeMap::new();
+    // Hangers are welded for the short rafters where no larger ones with angles are enough: how
+    // thick the bolts of these are.
+    let mut hangers: Option<f64> = None;
     let (stands, lay, splices, joints, price) = loop {
         let same = sized.take().filter(|s| s.0 == floor).map(|s| s.1);
         let mut stands = same
-            .map_or_else(|| z.size(&floor), Ok)
+            .map_or_else(|| z.size(&floor, last.as_ref(), hangers.is_some()), Ok)
             .map_err(Refused::Weak)?;
+        last = (!s.whole).then(|| stands.sections.clone());
         if let Some(i) = deeper(g.material, s, &net, &stands) {
             floor.insert(PartKind::Ridge, i);
             continue;
         }
-        if let Some(k) = z.leaned_on(&stands) {
-            let (at, all) = place_of(g.material, k, &stands.sections[&k]);
-            if at + 1 >= all {
-                return Err(Refused::Weak(k));
-            }
-            floor.insert(k, at + 1);
+        if let Some((k, i)) = as_wide(g.material, s, &stands) {
+            floor.insert(k, i);
+            continue;
+        }
+        if let Some(v) = apart(s).filter(|v| crowded(*v, g.material, &stands)) {
+            return Err(Refused::Alike(v));
+        }
+        if let Some((k, next)) = z.leaned_on(&stands) {
+            floor.insert(k, next.ok_or(Refused::Weak(k))?);
             continue;
         }
         sized = Some((floor.clone(), stands.clone()));
@@ -408,8 +540,8 @@ fn stands(s: &Shape, plan: &Plan, g: &Given, on: &On, batten: &Batten) -> Result
         if let Some(high) = lay.on_ridge {
             stands.sections.insert(PartKind::Ridge, rules().plate(high));
         }
-        if !lay.stands(s.faces[0].tan_at(-1.0)) {
-            return Err(Refused::Weak(PartKind::Hip));
+        if let Some(k) = lay.sunk(s.faces[0].tan_at(-1.0)) {
+            return Err(Refused::Weak(k));
         }
         let j = Joints {
             z: &z,
@@ -418,10 +550,15 @@ fn stands(s: &Shape, plan: &Plan, g: &Given, on: &On, batten: &Batten) -> Result
             spacing: plan.spacing,
             battens,
             splices: &splices,
+            hangers,
+            alone: &[],
         };
         match j.all_of() {
             Ok(all) if short_posts(&z, &stands, &lay, &splices, &all.joints) => {
                 return Err(Refused::Joint(JointKind::PostFoot));
+            }
+            Ok(all) if low_legs(&z, &stands, &lay, &splices, &all.joints) => {
+                return Err(Refused::Weak(PartKind::Girder));
             }
             Ok(joints) => {
                 let push = j.thrust() / 1000.0 * rules().price.push_kn;
@@ -461,7 +598,33 @@ fn stands(s: &Shape, plan: &Plan, g: &Given, on: &On, batten: &Batten) -> Result
                     j.all_of().err() != Some((kind, of))
                 };
                 let Some(i) = (at + 1..last).find(would) else {
-                    return Err(Refused::Joint(kind));
+                    if kind != JointKind::Jack {
+                        return Err(Refused::Joint(kind));
+                    }
+                    let bolts = &rules().timber.hanger.bolts_mm;
+                    if let Some(d) = bolts.iter().find(|d| hangers.is_none_or(|h| **d > h)) {
+                        // One hanger for all of them, so they are as thick as each other.
+                        (hangers, sized) = (Some(*d), None);
+                        continue;
+                    }
+                    // Under snow a hip hangs on the short rafters that go on over a purlin, and
+                    // short ones hang on a valley: a stiffer one leaves less of that to each, and
+                    // a higher one has more room at its side.
+                    let leg = match of {
+                        None => PartKind::Hip,
+                        Some(leg) if LEGS.contains(&leg) => leg,
+                        Some(_) => PartKind::Valley,
+                    };
+                    let own = stands.sections.get(&leg);
+                    let own = own.map(|p| place_of(g.material, leg, p));
+                    let more = grown.entry(leg).or_insert(0);
+                    match own.filter(|(at, all)| at + 1 < *all && *more < MOST) {
+                        Some((at, _)) => floor.insert(leg, at + 1),
+                        None => return Err(Refused::Joint(kind)),
+                    };
+                    *more += 1;
+                    tried.clear();
+                    continue;
                 };
                 *more += i - at;
                 floor.insert(k, i);
@@ -478,6 +641,20 @@ fn stands(s: &Shape, plan: &Plan, g: &Given, on: &On, batten: &Batten) -> Result
         joints,
         price,
     })
+}
+
+/// Whether a beam under a post is too deep for the hip or the valley over it.
+fn low_legs(z: &Sizing, s: &Stands, lay: &Lay, splices: &[Splice], joints: &[Joint]) -> bool {
+    let place = Place {
+        s: z.shape,
+        net: z.net,
+        z,
+        stands: s,
+        lay,
+        joints,
+        splices,
+    };
+    place.under_legs()
 }
 
 /// Whether a timber post is too short for the bolts at both its ends: seven diameters from each
@@ -507,9 +684,13 @@ fn short_posts(z: &Sizing, s: &Stands, lay: &Lay, splices: &[Splice], joints: &[
     }
     let own = |n: u32, d: f64, wide: f64| along(d) * f64::from(n / post_columns(n, d, wide));
     // How far up the bolts of its shoe go, and how thick they are.
-    let foot = |askew: bool| {
-        let held = place.foot(askew).iter();
-        let mut of = held.filter_map(|f| match f {
+    let foot = |i: usize, askew: bool| {
+        let held = if z.net.on_girders.contains_key(&i) {
+            place.held(JointKind::PostFoot, Some(PartKind::Girder))
+        } else {
+            place.foot(askew)
+        };
+        let mut of = held.iter().filter_map(|f| match f {
             Fix::Shoe {
                 bolts,
                 bolt_mm,
@@ -519,6 +700,7 @@ fn short_posts(z: &Sizing, s: &Stands, lay: &Lay, splices: &[Splice], joints: &[
                 let wide = post_plates(post, *wide_mm, askew);
                 Some((own(*bolts, *bolt_mm, wide), *bolt_mm))
             }
+            Fix::Cap { n, d_mm, .. } => Some((own(*n, *d_mm, post.high), *d_mm)),
             _ => None,
         });
         of.next()
@@ -532,9 +714,8 @@ fn short_posts(z: &Sizing, s: &Stands, lay: &Lay, splices: &[Splice], joints: &[
             return false;
         };
         let Some(m) = place.post(i) else { return false };
-        let Some((foot, d)) = foot(on == PartKind::Hip) else {
-            return false;
-        };
+        let askew = matches!(on, PartKind::Hip | PartKind::Valley);
+        let foot = foot(i, askew);
         let long = (m.b[2] - m.a[2]) as f64;
         let kind = if z.net.joins(i) {
             JointKind::Splice
@@ -546,8 +727,9 @@ fn short_posts(z: &Sizing, s: &Stands, lay: &Lay, splices: &[Splice], joints: &[
             _ => None,
         });
         let head = top.map_or(0.0, |(deep, d)| deep + along(d));
-        let mut short = long < (foot + along(d)).max(head);
-        if let Some((deep, e)) = top {
+        let own = foot.map_or(0.0, |(deep, d)| deep + along(d));
+        let mut short = long < own.max(head);
+        if let (Some((foot, d)), Some((deep, e))) = (foot, top) {
             // Every one of the head from every one of the foot.
             let of = |deep: f64, d: f64| {
                 let rows = (deep / along(d)).round() as u32;
@@ -559,19 +741,69 @@ fn short_posts(z: &Sizing, s: &Stands, lay: &Lay, splices: &[Splice], joints: &[
     })
 }
 
-/// The place in the list of the first ridge as deep as the ends of the steel rafters at its sides
-/// where the one of `stands` is not: under it are the heads of its posts.
+/// The hip or the valley of timber that is narrower than the other one: they meet at the top of
+/// that, and the plates on their sides close around the end of a ridge only where both are alike.
+/// With the place in the list of the first section as wide as the other's, or of just that one.
+fn as_wide(m: RafterKind, s: &Shape, stands: &Stands) -> Option<(PartKind, usize)> {
+    let all = [PartKind::Hip, PartKind::Valley];
+    let [hip, valley] = all.map(|k| stands.sections.get(&k));
+    let (hip, valley) = (hip?, valley?);
+    if m != RafterKind::Timber || s.whole || (hip.side - valley.side).abs() < 1.0 {
+        return None;
+    }
+    let at = |k: PartKind, p: &Profile| place_of(m, k, p).0;
+    let (h, v) = (at(PartKind::Hip, hip), at(PartKind::Valley, valley));
+    let (k, own, other) = if h < v {
+        (PartKind::Hip, h, valley)
+    } else {
+        (PartKind::Valley, v, hip)
+    };
+    let all = rules().sections(m, k);
+    let alike = |i: &usize| (all[*i].side - other.side).abs() < 1.0;
+    let next = (own + 1..all.len()).find(alike)?;
+    Some((k, next))
+}
+
+/// How much wider one of two wings is than the other, where it is: a short hip goes on from the
+/// top of the valley to the higher ridge.
+fn apart(s: &Shape) -> Option<i64> {
+    let valleys = s.creases.iter().filter(|c| c.valley);
+    let mut short = valleys.filter_map(|c| place::short_hip(s, along_crease(c, c.to)));
+    short.next().map(|long| (2.0 * long).round() as i64)
+}
+
+/// Whether two ridges of steel over wings one of which is `wider` by so much are in the way of
+/// each other, or leave no room for the hip between them.
+fn crowded(wider: i64, m: RafterKind, stands: &Stands) -> bool {
+    const LEAST_MM: f64 = 20.0;
+    let side = |k: PartKind| stands.sections.get(&k).map_or(0.0, |p| p.side);
+    let ridge = side(PartKind::Ridge) / 2.0;
+    let leg = side(PartKind::Hip).max(side(PartKind::Valley)) / 2.0;
+    let need = ridge.max(leg * SQRT_2 - ridge + LEAST_MM);
+    m == RafterKind::Steel && wider as f64 / 2.0 < need
+}
+
+/// The place in the list of the first ridge as deep as the ends of the rafters at its sides where
+/// the one of `stands` is not: under it are the heads of its posts, all along it those of steel, and
+/// of timber the one between the rafters of a gable, where it is wider than the ridge.
 fn deeper(m: RafterKind, s: &Shape, net: &Net, stands: &Stands) -> Option<usize> {
     let (ridge, rafter) = (
         stands.sections.get(&PartKind::Ridge)?,
         stands.sections.get(&PartKind::Rafter)?,
     );
     let tan = s.faces[0].tan;
-    // The plate on the head goes out beyond the side of the ridge, under the rafters there.
     let post = stands.sections.get(&PartKind::Post).map_or(0.0, |p| p.side);
-    let out = (post.max(ridge.side) - ridge.side) / 2.0 + 10.0;
+    let out = (post.max(ridge.side) - ridge.side) / 2.0;
+    let (asked, out) = match m {
+        // The plate on the head goes out beyond the side of the ridge, under the rafters there.
+        RafterKind::Steel => (net.ridge_stands(), out + 10.0),
+        RafterKind::Timber => {
+            let gables = s.faces.iter().any(|f| f.rake > 0.0);
+            (s.hipped() && gables && out > 0.0, out)
+        }
+    };
     let need = rafter.high * (1.0 + tan * tan).sqrt() + out * tan;
-    if m != RafterKind::Steel || !net.ridge_stands() || ridge.high >= need {
+    if !asked || ridge.high >= need {
         return None;
     }
     let (at, _) = place_of(m, PartKind::Ridge, ridge);
@@ -643,10 +875,11 @@ fn ends_at(net: &Net, q: &Piece) -> Vec<f64> {
     let mut out = Vec::new();
     for k in q.from..=q.to {
         let here = |y: &net::Stick| {
-            let link = y.links[1].map(|b| net.bars[b].0[1]);
-            y.face.is_some() && link == Some(x.nodes[k])
+            let link = [0, 1].map(|end| y.links[end].map(|b| net.bars[b].0[end]));
+            y.face.is_some() && link.contains(&Some(x.nodes[k]))
         };
-        if matches!(x.kind, PartKind::Hip | PartKind::Ridge) && net.sticks.iter().any(here) {
+        let of = matches!(x.kind, PartKind::Hip | PartKind::Valley | PartKind::Ridge);
+        if of && net.sticks.iter().any(here) {
             out.push(at);
         }
         if k < q.to {
@@ -673,7 +906,7 @@ fn splices(z: &Sizing, s: &Stands, tried: &BTreeMap<PartKind, usize>) -> Vec<Spl
         const BEYOND_MM: f64 = 150.0;
         let own = &s.sections[&own_kind(x.kind)];
         let tan = z.shape.faces[x.face.unwrap_or(0)].tan;
-        let aside = if matches!(x.kind, PartKind::Jack | PartKind::Hip) {
+        let aside = if matches!(x.kind, PartKind::Jack | PartKind::Hip | PartKind::Valley) {
             own.side
         } else {
             0.0
@@ -692,7 +925,8 @@ fn splices(z: &Sizing, s: &Stands, tried: &BTreeMap<PartKind, usize>) -> Vec<Spl
             PartKind::Post => true,
             PartKind::Purlin => timber,
             PartKind::Ridge if stands => timber,
-            PartKind::Ridge => z.shape.kind != RoofKind::Hip,
+            PartKind::Ridge => !z.shape.hipped(),
+            PartKind::Girder => true,
             _ => false,
         };
         if whole {
@@ -732,18 +966,23 @@ fn splices(z: &Sizing, s: &Stands, tried: &BTreeMap<PartKind, usize>) -> Vec<Spl
         // Those of one length may stand on different posts.
         let mut on: Vec<f64> = all.iter().flat_map(|q| rests(z.net, q)).collect();
         on.sort_by(f64::total_cmp);
+        // Only the lowest piece has a part beyond the wall.
+        let low = all.iter().any(|q| q.from == 0);
         // What ends at the sides of a hip, or of a ridge, leaves the covers half of a bay.
         let beside = ends_at(z.net, &all[0]);
         // Where not all of that can be had the middles of the bays go first, then a part of the
         // way to what it rests on.
         // What it is held by at its upper end takes room there too.
-        let head = if *kind == PartKind::Hip { 600.0 } else { 320.0 };
+        let head = match kind {
+            PartKind::Hip | PartKind::Valley => 600.0,
+            _ => 320.0,
+        };
         let covers = if timber { 300.0 } else { 200.0 };
         let clear = |at: f64, how: usize| {
             let part: f64 = if how < 2 { 1.0 } else { 0.6 };
             let (away_mm, top) = (part * away_mm, (part * away_mm).max(head + part * covers));
             let away = on.iter().all(|r| (at - r).abs() >= away_mm);
-            let out = on.first().is_some_and(|r| at < *r);
+            let out = low && on.first().is_some_and(|r| at < *r);
             let within = |w: &[f64]| {
                 let mid = (w[0] + w[1]) / 2.0;
                 w[0] < at && at < w[1] && (mid - at).abs() < 0.1 * (w[1] - w[0])
@@ -820,11 +1059,38 @@ fn nearest(net: &Net, q: &Piece, at: f64) -> Option<Splice> {
 /// What is told of a way.
 struct Tale<'a> {
     s: &'a Shape,
+    /// The square metres of its slopes with their eaves.
+    area: f64,
     way: &'a Way,
     g: &'a Given,
     on: &'a On,
     batten: &'a Batten,
     spacing: f64,
+}
+
+/// The square metres of the slopes over a rectangle with their eaves.
+fn area(s: &Shape) -> f64 {
+    let one = |f: &shape::Face| {
+        // Rows across the slope: a hip ends them on both sides.
+        const ROWS: usize = 64;
+        let beyond = if s.kind == RoofKind::Shed {
+            f.eaves
+        } else {
+            0.0
+        };
+        let (lo, hi) = (-f.eaves, f.deep + beyond);
+        let step = (hi - lo) / ROWS as f64;
+        (0..ROWS)
+            .map(|i| {
+                let t = lo + (i as f64 + 0.5) * step;
+                let long = f.to - f.from + 2.0 * f.rake;
+                let long = if f.hips() { long - 2.0 * t } else { long };
+                let tan = f.tan_at(t);
+                long.max(0.0) * step * (1.0 + tan * tan).sqrt()
+            })
+            .sum::<f64>()
+    };
+    s.faces.iter().map(one).sum::<f64>() / 1e6
 }
 
 /// Millimetres of a drawing.
@@ -840,9 +1106,11 @@ fn letters(k: PartKind) -> &'static str {
         PartKind::Edge => "RE",
         PartKind::Jack => "RJ",
         PartKind::Hip => "RH",
+        PartKind::Valley => "RV",
         PartKind::Purlin => "RP",
         PartKind::Ridge => "RK",
         PartKind::Post => "RS",
+        PartKind::Girder => "RT",
         PartKind::Plate => "RM",
         PartKind::Batten => "RL",
         PartKind::Lookout => "RG",
@@ -893,35 +1161,23 @@ impl Tale<'_> {
                 }
             }
         }
+        let made = &c.made;
+        if made.t_mm.is_some_and(|t| t >= made.b_mm) {
+            // A flat between two joints it is welded to: what goes across it bends it too.
+            let area = made.b_mm * made.h_mm;
+            let [m, v, n] = force;
+            let bends = (m + v * c.long as f64) / (area * made.h_mm / 6.0) + n / area;
+            let shears = 1.5 * v / area / 0.58;
+            let used = [(bends, Why::Bend), (shears, Why::Shear)];
+            let most = used.map(|(s, why)| (s / rules().steel(), why));
+            let most = if most[0].0 >= most[1].0 {
+                most[0]
+            } else {
+                most[1]
+            };
+            return (most, force);
+        }
         (z.used(&self.way.stands, n), force)
-    }
-
-    /// The square metres of the slopes with their eaves.
-    fn area(&self) -> f64 {
-        let one = |f: &shape::Face| {
-            // Rows across the slope: a hip ends them on both sides.
-            const ROWS: usize = 64;
-            let (lo, hi) = (
-                -f.eaves,
-                f.deep
-                    + if self.s.kind == RoofKind::Shed {
-                        f.eaves
-                    } else {
-                        0.0
-                    },
-            );
-            let step = (hi - lo) / ROWS as f64;
-            (0..ROWS)
-                .map(|i| {
-                    let t = lo + (i as f64 + 0.5) * step;
-                    let long = f.to - f.from + 2.0 * f.rake;
-                    let long = if f.hips { long - 2.0 * t } else { long };
-                    let tan = f.tan_at(t);
-                    long.max(0.0) * step * (1.0 + tan * tan).sqrt()
-                })
-                .sum::<f64>()
-        };
-        self.s.faces.iter().map(one).sum::<f64>() / 1e6
     }
 
     fn frame(&self, r: &Roof, made_for: Sha256Hex) -> RoofFrame {
@@ -966,8 +1222,8 @@ impl Tale<'_> {
                 .map(|i| works[*i].0)
                 .fold((0.0, Why::Least), |a, b| if b.0 > a.0 { b } else { a });
             let area = match (c.kind, c.made.t_mm) {
-                (_, None) => f64::from(c.made.n) * c.made.b_mm * c.made.h_mm,
-                _ => self.profile(c.kind).area,
+                (_, Some(t)) if t < c.made.b_mm => self.profile(c.kind).area,
+                _ => f64::from(c.made.n) * c.made.b_mm * c.made.h_mm,
             };
             parts.push(Part {
                 mark: mark.clone(),
@@ -1051,6 +1307,7 @@ impl Tale<'_> {
                 used: 0.0,
             }),
             hips: told(&[PartKind::Hip]),
+            valleys: told(&[PartKind::Valley]),
             purlins: told(&[PartKind::Purlin]),
             posts: told(&[PartKind::Post]),
             kg: kg.round(),
@@ -1066,7 +1323,7 @@ impl Tale<'_> {
         // As it falls: on the band along the eaves, and above it.
         let snow = |k: usize| {
             let fell = self.on.snow.first();
-            r2(fell.map_or(0.0, |w| w[self.s.faces[0].planes[k]]))
+            r2(fell.map_or(0.0, |w| w[self.s.faces[0].planes[k]].kpa))
         };
         RoofFrame {
             roof: r.id.clone(),
@@ -1107,7 +1364,8 @@ impl Tale<'_> {
 
     /// The top of the battens at the highest place of the roof.
     fn top(&self, place: &Place) -> i64 {
-        let f = &self.s.faces[0];
+        let by = |a: &&shape::Face, b: &&shape::Face| b.deep.total_cmp(&a.deep);
+        let f = self.s.faces.iter().min_by(by).unwrap_or(&self.s.faces[0]);
         let high = self.profile(PartKind::Rafter).high + self.batten.of.high;
         let steep = (1.0 + f.tan * f.tan).sqrt();
         let on = if self.s.kind == RoofKind::Shed {
@@ -1139,13 +1397,21 @@ impl Tale<'_> {
             n_kn: 0.0,
             kg: kg(of, count * long / 1000.0),
         };
-        let mut area = self.area() * 1e6;
+        let mut area = self.area * 1e6;
         let mut out = Vec::new();
         if let Some(e) = &b.ends {
             if b.wider() {
                 area -= e.count as f64 * b.step * e.long;
                 let long = (e.long / 10.0).ceil() * 10.0;
                 out.push(part(PartKind::Lookout, &e.of, e.used, long, e.count as f64));
+            }
+            if let Some(c) = &b.corner {
+                area -= c.count as f64 * b.step * c.long;
+                let long = (c.long / 10.0).ceil() * 10.0;
+                let mut own = part(PartKind::Lookout, &c.of, c.used, long, c.count as f64);
+                // After those of the gables, where there are any.
+                own.mark = format!("{}{}", letters(PartKind::Lookout), out.len() + 1);
+                out.push(own);
             }
             if let Some(barge) = &e.barge {
                 // Along each edge of a gable.

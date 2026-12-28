@@ -29,12 +29,13 @@ use sikkatu_model::lang::{list_sep, num2};
 use sikkatu_model::rafters::{
     roof_inputs_hash, PartKind, RafterKind, RoofFrame, RoofGiven, ROOF, ROOF_PREFIX,
 };
+use sikkatu_model::roof::Slope;
 use sikkatu_model::{
     sha256_hex, to_canonical, Issue, Mm, Project, Real, Roof, RoofKind, Sha256Hex,
 };
 use sikkatu_norms::weights::{weights, G};
 use sikkatu_norms::NormPackage;
-use sikkatu_solve::roof::{frame, rules_now, usual, Given, Refused};
+use sikkatu_solve::roof::{frame, rules_now, usual, Fell, Given, Refused, WINGS_APART_MM};
 use sikkatu_struct::{place_of, snow_of, snow_ways, Lies, Patch, SnowHere};
 use sikkatu_verify::plan::{fill, levels_in_order};
 use sikkatu_verify::{verify_in, Beside, Scope};
@@ -136,17 +137,34 @@ fn given(model: &Project, r: &Roof) -> Option<Given> {
 }
 
 /// The snow on each plane of `r` in every way it lies on the frame of the house under it
-/// (`sikkatu_struct::snow_ways`), the most of it where it is uneven.
+/// (`sikkatu_struct::snow_ways`). On a plane of several parts it gathers in a valley, from what
+/// lies on it farther up.
 fn snow_on(
     model: &Project,
     r: &Roof,
     norms: &dyn NormPackage,
     ground_kpa: f64,
-) -> Option<Vec<Vec<f64>>> {
+) -> Option<Vec<Vec<Fell>>> {
     let at = model.arch.roofs.iter().position(|o| o.id == r.id)?;
-    let most = |on: &Vec<Patch>| on.iter().map(|q| q.kpa).fold(0.0, f64::max);
+    let fell = norms.snow_on_roof(ground_kpa, 0.0);
+    let on_plane = |i: usize, on: &[Patch]| {
+        let steep = Slope::of(&r.planes[i]).map_or(0.0, |s| s.degrees());
+        match on {
+            [_, _, ..] => Fell {
+                kpa: fell,
+                more: norms.snow_valley().at_line(steep),
+            },
+            _ => Fell {
+                kpa: on.first().map_or(0.0, |q| q.kpa),
+                more: 0.0,
+            },
+        }
+    };
     let ways = snow_ways(model, norms, ground_kpa).ways;
-    let of = |w: &Lies| w.on[at].iter().map(most).collect();
+    let of = |w: &Lies| {
+        let planes = w.on[at].iter().enumerate();
+        planes.map(|(i, on)| on_plane(i, on)).collect()
+    };
     Some(ways.iter().map(of).collect())
 }
 
@@ -240,13 +258,28 @@ fn weak_part(e: &Refused, m: RafterKind) -> String {
         Refused::Shape => String::new(),
         Refused::Weak(k) => words.part(*k, m),
         Refused::Joint(k) => words.joint(*k),
+        Refused::Alike(_) => words.top_of_valley(),
     }
 }
 
-fn refused(e: &Refused, m: RafterKind) -> CallError {
+fn refused(e: &Refused, g: &Given) -> CallError {
     match e {
         Refused::Shape => op_failed(OP, "roof-shape", &[]),
-        _ => op_failed(OP, "roof-too-weak", &[("part", weak_part(e, m))]),
+        Refused::Alike(v) => {
+            let vars = [("n", v), ("least", &WINGS_APART_MM)].map(|(k, v)| (k, v.to_string()));
+            op_failed(OP, "roof-wings-alike", &vars)
+        }
+        _ => {
+            let part = ("part", weak_part(e, g.material));
+            match g.spacing_mm {
+                Some(v) => {
+                    let vars = [part, ("step", v.to_string())];
+                    op_failed(OP, "roof-too-weak-fixed", &vars)
+                }
+                // Every distance from rafter to rafter there is has been tried.
+                None => op_failed(OP, "roof-too-weak", &[part]),
+            }
+        }
     }
 }
 
@@ -277,11 +310,11 @@ pub(crate) fn worked_out(model: &Project) -> Result<(RoofFrame, Option<Refused>)
                 material: RafterKind::Steel,
                 ..g
             };
-            let made = frame(model, roof, &steel).map_err(|e| refused(&e, steel.material))?;
+            let made = frame(model, roof, &steel).map_err(|e| refused(&e, &steel))?;
             let instead = Some(RafterKind::Timber);
             Ok((RoofFrame { instead, ..made }, Some(e)))
         }
-        Err(e) => Err(refused(&e, g.material)),
+        Err(e) => Err(refused(&e, &g)),
     }
 }
 

@@ -755,6 +755,8 @@ mod tests {
         // The weld at the head of a post; the roof leans one way and has no ridge.
         let weld = refs.resolve("roof/post_top/held/0/weld/long_mm").unwrap();
         assert!(weld.parse::<f64>().unwrap() >= 50.0, "{weld}");
+        // One of several of a kind, by its place among all.
+        assert!(refs.resolve("roof/joints/0/press_kn").is_some());
         for bad in [
             "roof/RA9/count",
             "roof/parts",

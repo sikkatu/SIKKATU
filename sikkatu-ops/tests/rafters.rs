@@ -387,6 +387,8 @@ fn some_roofs_get_none() {
     // Snow no rafter holds; and what one does.
     let under = |kpa: f64| project(move |p| snowed_in(p, kpa));
     assert_eq!(refused(json!({}), under(60.0).path()), "roof-too-weak");
+    let every = json!({"spacing_mm": 600});
+    assert_eq!(refused(every, under(60.0).path()), "roof-too-weak-fixed");
     let [little, much] = [0.5, 2.5].map(|kpa| {
         let dir = under(kpa);
         kg(&ok("roof.run", json!({"material": "timber"}), dir.path()))

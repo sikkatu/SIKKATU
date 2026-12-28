@@ -4,7 +4,8 @@
 
 use std::collections::BTreeMap;
 
-use sikkatu_model::rafters::{turned, End, Made, Member, Part, PartKind, RoofFrame, Way};
+use sikkatu_model::rafters::{tip, turned, End, Made, Member, Part, PartKind, RoofFrame, Way};
+use sikkatu_model::roof::{edges, slopes_of, EdgeKind};
 use sikkatu_model::{Beam, BeamKind, Column, GrdId, GridDir, Project, Roof};
 
 use crate::paper::P2;
@@ -36,6 +37,33 @@ pub struct Pillar {
     pub z: [f64; 2],
 }
 
+/// An outside wall under the roof, or the edge of a terrace under it: along x or not, where its
+/// axis is and from where to where that goes, which way the house is from it, and where the edge
+/// of the roof is beyond it.
+#[derive(Clone, Copy, Debug)]
+pub struct Side {
+    pub along_x: bool,
+    pub pos: f64,
+    pub lo: f64,
+    pub hi: f64,
+    pub inwards: f64,
+    pub edge: f64,
+    /// Nothing of the roof goes farther out there.
+    pub outer: bool,
+}
+
+impl Side {
+    /// Below the house, over it, on its left or on its right.
+    pub fn place(&self) -> usize {
+        match (self.along_x, self.inwards > 0.0) {
+            (true, true) => 0,
+            (true, false) => 1,
+            (false, true) => 2,
+            (false, false) => 3,
+        }
+    }
+}
+
 pub struct House<'a> {
     pub f: &'a RoofFrame,
     pub roof: &'a Roof,
@@ -49,6 +77,10 @@ pub struct House<'a> {
     /// The axes of the outside walls, and the edge of the roof: x0, y0, x1, y1.
     pub walls: [f64; 4],
     pub edge: [f64; 4],
+    /// The corners of the edge of the roof one after another, against the clock.
+    pub outline: Vec<P2>,
+    /// The outside walls: below, above, on the left, on the right.
+    pub sides: Vec<Side>,
 }
 
 impl<'a> House<'a> {
@@ -79,6 +111,19 @@ impl<'a> House<'a> {
             own.sort_by(|a, b| a.0.total_cmp(&b.0));
             own
         });
+        let outline = outline_of(roof, edge);
+        // The concrete under the eaves, and the walls.
+        let low = beams.iter().filter(|b| (b.top - over).abs() < 1.0);
+        let mut lines: Vec<[P2; 2]> = low
+            .map(|b| match b.along_x {
+                true => [[b.lo, b.pos], [b.hi, b.pos]],
+                false => [[b.pos, b.lo], [b.pos, b.hi]],
+            })
+            .collect();
+        let ends = p.arch.walls.iter();
+        let ends = ends.filter(|w| w.external && w.level == top.id);
+        lines.extend(ends.map(|w| [w.a, w.b].map(|q| [q.0 .0 as f64, q.1 .0 as f64])));
+        let sides = sides(&outline, &lines, walls, edge);
         (walls[0] < walls[2] && edge[0] < edge[2]).then(|| House {
             f,
             roof,
@@ -89,7 +134,36 @@ impl<'a> House<'a> {
             top: over,
             walls,
             edge,
+            outline,
+            sides,
         })
+    }
+
+    /// From where to where there is a roof on the line at `at`, along x or along y: the part of it
+    /// that `mid` is in, else the longest one.
+    pub fn under_roof(&self, along_x: bool, at: f64, mid: f64) -> P2 {
+        let k = usize::from(!along_x);
+        if self.whole() {
+            return [self.edge[k], self.edge[k + 2]];
+        }
+        let n = self.outline.len();
+        let across = (0..n).filter_map(|i| {
+            let (a, b) = (self.outline[i], self.outline[(i + 1) % n]);
+            let (lo, hi) = (a[1 - k].min(b[1 - k]), a[1 - k].max(b[1 - k]));
+            (lo < at && at <= hi).then_some(a[k])
+        });
+        let mut all: Vec<f64> = across.collect();
+        all.sort_by(f64::total_cmp);
+        let parts = || all.chunks(2).filter(|c| c.len() == 2).map(|c| [c[0], c[1]]);
+        let own = parts().find(|c| c[0] <= mid && mid <= c[1]);
+        let long = |c: &P2| c[1] - c[0];
+        own.or_else(|| parts().max_by(|a, b| long(a).total_cmp(&long(b))))
+            .unwrap_or([self.edge[k], self.edge[k + 2]])
+    }
+
+    /// Whether the roof is over a rectangle.
+    pub fn whole(&self) -> bool {
+        self.outline.len() == 4
     }
 
     pub fn members(&self) -> impl Iterator<Item = (&'a Member, &'a Part)> + '_ {
@@ -110,6 +184,115 @@ impl<'a> House<'a> {
             _ => self.walls[2] - self.walls[0] >= self.walls[3] - self.walls[1],
         }
     }
+}
+
+/// The edge of a roof as one ring; that of all of it where it has no such ring.
+fn outline_of(roof: &Roof, [x0, y0, x1, y1]: [f64; 4]) -> Vec<P2> {
+    const NEAR_MM: f64 = 3.0;
+    let whole = vec![[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+    let all = edges(&slopes_of(roof)).into_iter();
+    let outer = |k: &EdgeKind| matches!(k, EdgeKind::Eaves | EdgeKind::Rake | EdgeKind::Top);
+    let all = all.filter(|e| outer(&e.kind));
+    let mut left: Vec<[P2; 2]> = all.map(|e| [[e.a[0], e.a[1]], [e.b[0], e.b[1]]]).collect();
+    let near = |a: P2, b: P2| (a[0] - b[0]).abs() + (a[1] - b[1]).abs() < NEAR_MM;
+    let Some([first, mut to]) = left.pop() else {
+        return whole;
+    };
+    let mut ring = vec![first];
+    while !near(to, first) {
+        ring.push(to);
+        let Some(i) = left.iter().position(|s| near(s[0], to) || near(s[1], to)) else {
+            return whole;
+        };
+        let [a, b] = left.remove(i);
+        to = if near(a, to) { b } else { a };
+    }
+    // The corners alone, from the lowest one on the left.
+    let n = ring.len();
+    let turns = |i: &usize| {
+        let (a, b, c) = (ring[(i + n - 1) % n], ring[*i], ring[(i + 1) % n]);
+        let (d, e) = ([b[0] - a[0], b[1] - a[1]], [c[0] - b[0], c[1] - b[1]]);
+        (d[0] * e[1] - d[1] * e[0]).abs() > 1.0
+    };
+    let mut ring: Vec<P2> = (0..n).filter(turns).map(|i| ring[i]).collect();
+    let n = ring.len();
+    let area: f64 = (0..n)
+        .map(|i| {
+            let (a, b) = (ring[i], ring[(i + 1) % n]);
+            a[0] * b[1] - a[1] * b[0]
+        })
+        .sum();
+    if n < 4 || !left.is_empty() {
+        return whole;
+    }
+    if area < 0.0 {
+        ring.reverse();
+    }
+    let low = |a: &&usize, b: &&usize| {
+        let (a, b) = (ring[**a], ring[**b]);
+        a[1].total_cmp(&b[1]).then(a[0].total_cmp(&b[0]))
+    };
+    let all: Vec<usize> = (0..n).collect();
+    let start = all.iter().min_by(low).copied().unwrap_or(0);
+    ring.rotate_left(start);
+    ring
+}
+
+/// The outside walls, each with the edge of the roof beyond it: of a rectangle its four sides,
+/// else on the nearest of these lines inside that edge, from one such wall to the next.
+fn sides(outline: &[P2], lines: &[[P2; 2]], around: [f64; 4], edge: [f64; 4]) -> Vec<Side> {
+    /// A roof goes no farther beyond its walls.
+    const FAR_MM: f64 = 3_000.0;
+    let n = outline.len();
+    let of = |i: usize| -> Side {
+        let (a, b) = (outline[i], outline[(i + 1) % n]);
+        let along_x = (a[1] - b[1]).abs() < (a[0] - b[0]).abs();
+        let k = usize::from(!along_x);
+        let (from, to) = (a[k].min(b[k]), a[k].max(b[k]));
+        // The house is on the left of a ring that goes against the clock.
+        let inwards = if (b[k] > a[k]) == along_x { 1.0 } else { -1.0 };
+        let at = a[1 - k];
+        let far = |l: &[P2; 2]| -> Option<f64> {
+            let along = (l[0][1 - k] - l[1][1 - k]).abs() < 0.5;
+            let (lo, hi) = (l[0][k].min(l[1][k]), l[0][k].max(l[1][k]));
+            let far = (l[0][1 - k] - at) * inwards;
+            let here = along && lo < to - 1.0 && hi > from + 1.0;
+            (here && far > -1.0 && far < FAR_MM).then_some(far)
+        };
+        let near = lines.iter().filter_map(far).reduce(f64::min);
+        let whole = if inwards > 0.0 {
+            around[1 - k]
+        } else {
+            around[3 - k]
+        };
+        Side {
+            along_x,
+            pos: if n == 4 {
+                whole
+            } else {
+                at + inwards * near.unwrap_or(0.0)
+            },
+            lo: from,
+            hi: to,
+            inwards,
+            edge: at,
+            outer: (at - edge[1 - k]).abs() < 1.0 || (at - edge[3 - k]).abs() < 1.0,
+        }
+    };
+    let mut out: Vec<Side> = (0..n).map(of).collect();
+    let pos: Vec<f64> = out.iter().map(|s| s.pos).collect();
+    for (i, s) in out.iter_mut().enumerate() {
+        let ends = [pos[(i + n - 1) % n], pos[(i + 1) % n]];
+        (s.lo, s.hi) = (ends[0].min(ends[1]), ends[0].max(ends[1]));
+    }
+    out.sort_by(|a, b| {
+        a.place()
+            .cmp(&b.place())
+            .then(b.outer.cmp(&a.outer))
+            .then(a.pos.total_cmp(&b.pos))
+            .then(a.lo.total_cmp(&b.lo))
+    });
+    out
 }
 
 /// Where an axis is.
@@ -223,8 +406,17 @@ pub fn outline(m: &Member, made: &Made) -> Vec<P2> {
         End::Point => vec![-half, 0.0, half],
         _ => vec![-half, half],
     };
+    let cut = tip(m, half);
     for y in steps(m.ends[1]) {
-        out.push(at(w.long + far(m.ends[1], y), y));
+        let x = w.long + far(m.ends[1], y);
+        match cut {
+            // Its sharp corner is cut off: from the side it is on to the end, or back.
+            Some(([a, b], left)) if y * left > 0.0 => {
+                let on = [at(a, b), at(2.0 * a - x, y)];
+                out.extend(if left > 0.0 { on } else { [on[1], on[0]] });
+            }
+            _ => out.push(at(x, y)),
+        }
     }
     for y in steps(m.ends[0]).into_iter().rev() {
         out.push(at(-far(m.ends[0], y), y));

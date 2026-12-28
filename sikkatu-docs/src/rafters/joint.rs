@@ -12,13 +12,14 @@ use sikkatu_model::rafters::{
 use sikkatu_model::solid::{dot, sub, Solid, P3};
 
 use super::cuts::metres;
+use super::notes::{clear, Aimed};
 use super::parts::shape;
 use super::words::{mm, words, Words};
 use crate::paper::{
-    beyond_ends, far, lines, note_reach, plus, raised, style, wide, Fill, Ink, Note, Paper, Taken,
-    P2, TITLE_ROW,
+    beyond_ends, cut_box, far, lines, note_places, note_reach, number_boxes, over, plus, raised,
+    raised_numbers, style, wide, Fill, Ink, Note, Paper, Taken, P2, TITLE_ROW,
 };
-use crate::view::{inside, look, Eye, Seen, Stroke};
+use crate::view::{look, Eye, Seen, Stroke};
 
 /// Between a view and the first row of its sizes, and from row to row; between two views; from
 /// a view to its notes. Millimetres of paper.
@@ -27,10 +28,19 @@ const ROW: f64 = 7.5;
 const APART: f64 = 14.0;
 const UNDER: f64 = 5.0;
 const TO_NOTES: f64 = 10.0;
+/// So much higher than a number at its usual place the first row of those stands that have no
+/// room there: between a view and its sizes, or between two rows of them, there is room for it.
+const ROW_MM: f64 = 3.5;
 /// Over a drawing for its head.
 const HEAD: f64 = 12.0;
 /// The letters of the names of the views.
 const NAME_MM: f64 = 2.5;
+
+/// How many times as small as it is a joint is drawn: one of the first two of these, or the first
+/// other one at which it has room on a sheet. One of small parts welded together is drawn larger,
+/// however many sheets that takes.
+const SCALES: [f64; 4] = [10.0, 15.0, 20.0, 25.0];
+const LARGE: [f64; 4] = [5.0, 5.0, 10.0, 15.0];
 
 const X: P3 = [1.0, 0.0, 0.0];
 const Y: P3 = [0.0, 1.0, 0.0];
@@ -78,8 +88,9 @@ struct View {
     bare: bool,
     /// With what lies on the rafters.
     laid: bool,
-    /// What it is called where it is not a cut.
+    /// What it is called where it is not a cut, and the mark of what it is of.
     name: &'static str,
+    of: String,
     /// A picture has no sizes: it is smaller than the drawings beside it.
     small: f64,
     /// The axis of a wall, or that of the member.
@@ -98,6 +109,7 @@ impl View {
             bare: false,
             laid: false,
             name: "",
+            of: String::new(),
             small: 1.0,
             axes: Vec::new(),
             hidden: Vec::new(),
@@ -107,6 +119,11 @@ impl View {
     /// From the side of small Y: along X to the right, up.
     fn side(cut: Option<f64>) -> View {
         View::new(Eye::new([0.0; 3], X, Z), cut.map(|y| -y))
+    }
+
+    /// The same from the side of large Y: along X to the left, the plane at `y`.
+    fn far_side(y: f64) -> View {
+        View::new(Eye::new([0.0; 3], [-1.0, 0.0, 0.0], Z), Some(y))
     }
 
     /// Along X from its beginning, the plane at `x`.
@@ -147,6 +164,15 @@ impl View {
         self.axes.push([a, b]);
         self
     }
+
+    fn title(&self) -> String {
+        let name = words().head(self.name);
+        if self.of.is_empty() {
+            name
+        } else {
+            format!("{name}: {}", self.of)
+        }
+    }
 }
 
 /// A word on a view: along what it is of, or on a shelf beside that.
@@ -159,8 +185,11 @@ struct Word {
     shelf: Option<(P2, P2, f64)>,
 }
 
-/// The words on a view and the notes that take the place of those with no room on it.
+/// The words on a view and its notes, those that take the place of words with no room on it too.
 type Told = (Vec<Word>, Vec<Note>);
+
+/// A row of sizes on the paper: its points, its way and a point of its line.
+type Row = (Vec<P2>, P2, P2);
 
 /// A view as it is seen, with its corners and the notes beside it.
 struct Shown {
@@ -168,9 +197,9 @@ struct Shown {
     seen: Seen,
     lo: P2,
     hi: P2,
-    /// Those at any scale, so many of them, and those of the words that have no room at this one.
+    /// Its notes at any scale, and those with the words at the one it is arranged for.
+    aims: Vec<Aimed>,
     notes: Vec<Note>,
-    fixed: usize,
     words: Vec<Word>,
     /// Another view is cut through it: its marks stand between it and its sizes; at a slant they
     /// go farther over it.
@@ -190,19 +219,25 @@ impl Shown {
         self.view.sizes.iter().map(of).max().unwrap_or(0)
     }
 
-    /// From the view to its first row of sizes; under a view and on its right the numbers over
-    /// the line go towards it: one row of them has room there.
-    fn first(&self, side: Side, k: f64) -> f64 {
-        const ROW_MM: f64 = 3.5;
-        let toward = |s: &Sizes| match s {
-            Sizes::Row(a, 0, points) if *a == side => self.raised(side, points, k) - ROW_MM,
-            _ => 0.0,
+    /// From the view to a row of sizes. Under a view and on its right the numbers over a line
+    /// go towards it, on the other sides away from it: one row of them has room before the next
+    /// line.
+    fn row_at(&self, side: Side, n: usize, k: f64) -> f64 {
+        let more = |i: usize| {
+            let own = |s: &Sizes| match s {
+                Sizes::Row(a, j, points) if *a == side && *j == i => {
+                    self.raised(side, points, k) - ROW_MM
+                }
+                _ => 0.0,
+            };
+            self.view.sizes.iter().map(own).fold(0.0, f64::max)
         };
-        let more = match side {
-            Side::Below | Side::Right => self.view.sizes.iter().map(toward).fold(0.0, f64::max),
-            Side::Left | Side::Above => 0.0,
+        let rows = match side {
+            Side::Below | Side::Right => 0..n + 1,
+            Side::Left | Side::Above => 0..n,
         };
-        FIRST + if self.crossed { 5.0 } else { 0.0 } + more
+        let more: f64 = rows.map(more).sum();
+        FIRST + if self.crossed { 5.0 } else { 0.0 } + ROW * n as f64 + more
     }
 
     /// How much farther than usual the numbers of a row go.
@@ -227,7 +262,7 @@ impl Shown {
         };
         let out = matches!(side, Side::Left | Side::Above);
         let more = self.view.sizes.iter().map(away).fold(0.0, f64::max);
-        self.first(side, k) + ROW * (n - 1) as f64 + 4.0 + if out { more } else { 0.0 }
+        self.row_at(side, n - 1, k) + 4.0 + if out { more } else { 0.0 }
     }
 
     fn noted(&self) -> f64 {
@@ -241,6 +276,11 @@ impl Shown {
         }
     }
 
+    /// Where the lines over the words of its notes begin, at the scale 1:`k`.
+    fn column(&self, k: f64) -> f64 {
+        self.reach(k)[1][0] + (self.beside(Side::Right, k) + TO_NOTES) * k
+    }
+
     /// The corners of all that is drawn at the scale 1:`k`: rows of sizes at a slant go beyond
     /// the view itself, and so do the numbers beside the ends of the others.
     fn reach(&self, k: f64) -> [P2; 2] {
@@ -250,7 +290,7 @@ impl Shown {
         let (mut lo, mut hi) = (self.lo, self.hi);
         if !self.view.name.is_empty() {
             // Its name stands over its middle.
-            let half = wide(&words().head(self.view.name)) * NAME_MM / 2.0 * k;
+            let half = wide(&self.view.title()) * NAME_MM / 2.0 * k;
             let mid = (self.lo[0] + self.hi[0]) / 2.0;
             (lo[0], hi[0]) = (lo[0].min(mid - half), hi[0].max(mid + half));
         }
@@ -269,11 +309,12 @@ impl Shown {
                     continue;
                 }
             };
-            let (line, way, out) = self.slant(from, way, out, k);
+            let far = OVER + self.away(points, way, out, k).max(0.0);
+            let (line, way, out) = self.slant(points, from, way, out, k);
             for p in points {
                 let p = self.view.eye.flat(*p);
                 let on = (p[0] - line[0]) * way[0] + (p[1] - line[1]) * way[1];
-                for (x, y) in [(-ENDS, -OVER), (ENDS, -OVER), (-ENDS, OVER), (ENDS, OVER)] {
+                for (x, y) in [(-ENDS, -OVER), (ENDS, -OVER), (-ENDS, far), (ENDS, far)] {
                     let q = plus(plus(line, way, on + x * k), out, y * k);
                     for c in 0..2 {
                         lo[c] = lo[c].min(q[c]);
@@ -286,12 +327,26 @@ impl Shown {
     }
 
     /// A row of sizes at a slant on the paper: a point of its line, its way, and which way it
-    /// stands off the drawing.
-    fn slant(&self, from: &P3, way: &P3, out: &P3, k: f64) -> (P2, P2, P2) {
+    /// stands off the drawing: so far that its numbers are clear of that.
+    fn slant(&self, points: &[P3], from: &P3, way: &P3, out: &P3, k: f64) -> (P2, P2, P2) {
+        let eye = &self.view.eye;
+        let flat = |v: &P3| [dot(*v, eye.right), dot(*v, eye.up)];
+        let more = (-self.away(points, way, out, k) - ROW_MM).max(0.0);
+        let (way, out) = (flat(way), flat(out));
+        (plus(eye.flat(*from), out, (FIRST + more) * k), way, out)
+    }
+
+    /// How much farther than usual the numbers of a row at a slant go: away from the drawing, or
+    /// towards it, less than nothing then.
+    fn away(&self, points: &[P3], way: &P3, out: &P3, k: f64) -> f64 {
         let eye = &self.view.eye;
         let flat = |v: &P3| [dot(*v, eye.right), dot(*v, eye.up)];
         let (way, out) = (flat(way), flat(out));
-        (plus(eye.flat(*from), out, FIRST * k), way, out)
+        let at = points.iter().map(|p| eye.flat(*p));
+        let at = in_turn(at.map(|p| p[0] * way[0] + p[1] * way[1]));
+        let long: Vec<f64> = at.windows(2).map(|w| w[1] - w[0]).collect();
+        let up = over(way);
+        raised(&long, k) * (up[0] * out[0] + up[1] * out[1]).signum()
     }
 
     /// Where the line of a cut that goes up and down at `x` begins: over the view or under it,
@@ -308,7 +363,8 @@ impl Shown {
             let Sizes::Along(points, way, from, out) = s else {
                 continue;
             };
-            let (line, way, _) = self.slant(from, way, out, k);
+            let more = self.away(points, way, out, k).max(0.0);
+            let (line, way, _) = self.slant(points, from, way, out, k);
             if way[0].abs() < 0.3 {
                 continue;
             }
@@ -326,7 +382,7 @@ impl Shown {
             for x in own.map(|x| x.clamp(a, b)) {
                 let row = line[1] + (x - line[0]) * way[1] / way[0];
                 if over && row > mid {
-                    y = y.max(row + OVER_IT * k);
+                    y = y.max(row + (OVER_IT + more) * k);
                 }
                 if !over && row < mid {
                     y = y.min(row - UNDER_IT * k);
@@ -399,6 +455,10 @@ fn in_turn(at: impl Iterator<Item = f64>) -> Vec<f64> {
     at
 }
 
+fn scaled(p: P3, by: f64) -> P3 {
+    p.map(|v| v * by)
+}
+
 fn point(x: f64, y: f64, z: f64) -> P3 {
     [x, y, z]
 }
@@ -412,7 +472,30 @@ fn note(at: P2, text: [String; 2]) -> Note {
         let rows: Vec<String> = t.lines().flat_map(|l| lines(l, NOTE_WIDE)).collect();
         rows.join("\n")
     });
-    Note { at, over, under }
+    Note {
+        at,
+        up: 0.0,
+        over,
+        under,
+    }
+}
+
+/// A note that points at the first of these places and may point at the others.
+fn aimed(mut at: Vec<P2>, text: [String; 2]) -> Option<Aimed> {
+    if at.is_empty() {
+        return None;
+    }
+    let first = at.remove(0);
+    Some(Aimed {
+        note: note(first, text),
+        others: at,
+    })
+}
+
+/// Places on the paper from the right one on.
+fn from_right(mut at: Vec<P2>) -> Vec<P2> {
+    at.sort_by(|a, b| b[0].total_cmp(&a[0]).then(b[1].total_cmp(&a[1])));
+    at
 }
 
 /// The words of the angles that hold these two on each other, so many of them.
@@ -460,8 +543,8 @@ fn timbers(all: Vec<Solid>, kind: PartKind, made: &Made) -> Vec<Solid> {
         let mut from = low;
         for part in &stock {
             let to = (from + part.h_mm).min(top);
-            let upper = inside(b, [0.0, 0.0, from], [0.0, 0.0, -1.0]);
-            out.push(inside(&upper, [0.0, 0.0, to], [0.0, 0.0, 1.0]));
+            let upper = b.inside([0.0, 0.0, from], [0.0, 0.0, -1.0]);
+            out.push(upper.inside([0.0, 0.0, to], [0.0, 0.0, 1.0]));
             from = to;
         }
     }
@@ -577,6 +660,14 @@ impl<'a> Drawing<'a> {
         of
     }
 
+    pub fn scales(&self) -> &'static [f64; 4] {
+        if self.d.things.iter().any(|t| t.what == What::Back) {
+            &LARGE
+        } else {
+            &SCALES
+        }
+    }
+
     pub fn name(&self) -> String {
         self.named(self.d)
     }
@@ -608,8 +699,7 @@ impl<'a> Drawing<'a> {
         }
         for (s, (words, notes)) in self.shown.iter_mut().zip(&self.words[&key]) {
             s.words.clone_from(words);
-            s.notes.truncate(s.fixed);
-            s.notes.extend(notes.iter().cloned());
+            s.notes.clone_from(notes);
         }
         // From the upper left corner down: the box of each view, and where its zero is.
         let mut boxes: Vec<[f64; 4]> = Vec::new();
@@ -921,7 +1011,7 @@ impl<'a> Drawing<'a> {
             // The lower side of a concrete beam is broken off where the joint ends too.
             let own = matches!(of, Of::Thing(What::Concrete, _)) && out[2] < 0.0;
             if most > 0.5 || own && most > -0.5 {
-                solid = inside(&solid, *at, *out);
+                solid = solid.inside(*at, *out);
                 ends.push([*at, *out]);
                 if let Some([a, side]) = middle {
                     let on = |p: P3| {
@@ -1003,9 +1093,10 @@ impl<'a> Drawing<'a> {
             on.then_some(made.b_mm * f64::from(made.n) / 2.0)
         };
         let half = self.d.members.iter().filter_map(main).fold(0.0, f64::max);
-        // Of what is told as pieces: of its own section.
-        match (&self.d.made, half > 0.0) {
-            (Some(m), false) => m.b_mm * f64::from(m.n) / 2.0,
+        // Of what is told as pieces: of its own section, whatever else is beside it.
+        let pieces = matches!(self.d.kind, JointKind::Splice | JointKind::Break);
+        match &self.d.made {
+            Some(m) if pieces || half <= 0.0 => m.b_mm * f64::from(m.n) / 2.0,
             _ => half,
         }
     }
@@ -1032,28 +1123,51 @@ impl<'a> Drawing<'a> {
 
     fn views(&self) -> Vec<View> {
         let mut out = match self.d.kind {
+            JointKind::Beam if self.d.of == Some(PartKind::Girder) => self.at_foot(),
             JointKind::Eaves | JointKind::Beam => self.at_plate(),
             JointKind::HipFoot => self.at_corner(),
+            // On a beam of the frame it is held as its head is.
+            JointKind::PostFoot if self.d.of == Some(PartKind::Girder) => self.at_head(),
             JointKind::PostFoot => self.at_foot(),
             JointKind::Middle => self.at_purlin(),
             JointKind::PostTop => self.at_head(),
             // Two pieces of a beam that meet on a post.
             JointKind::Splice if self.d.made.is_none() => self.at_head(),
             JointKind::Ridge => self.at_ridge(),
+            JointKind::HipTop if self.d.of == Some(PartKind::Valley) => self.at_star(),
             JointKind::HipTop => self.at_top(),
             JointKind::Jack => self.at_hip(),
             JointKind::Batten => self.at_gable(),
             _ => self.at_covers(),
         };
         let side = match self.d.kind {
-            JointKind::Jack => [-0.75, -0.45],
-            JointKind::HipTop => [-1.0, -0.55],
+            JointKind::Jack => {
+                let [way, open] = self.jack_way();
+                [0.75 * way, 0.45 * open]
+            }
+            // From the inner corner, where the valley comes from.
+            JointKind::HipTop => self
+                .valley_way()
+                .map_or([-1.0, -0.55], |v| [0.35 * v[0].signum(), v[1].signum()]),
             JointKind::Middle | JointKind::PostTop => [0.75, -1.0],
             JointKind::Batten => [0.8, -self.slope().0],
+            JointKind::Eaves | JointKind::Beam if self.on_far_side() => [-0.8, 1.0],
             _ => [-0.8, -1.0],
         };
         out.push(self.slanted(side));
         out
+    }
+
+    /// Which way the leg of a valley goes down from here.
+    fn valley_way(&self) -> Option<P2> {
+        let own = |i: &usize| {
+            let m = &self.frame.members[*i];
+            let valley = self.made(&m.mark)?.1 == PartKind::Valley;
+            let [a, b] = [m.a, m.b].map(|p| self.local(p.map(|v| v as f64)));
+            valley.then(|| [a[0] - b[0], a[1] - b[1]])
+        };
+        let of = self.d.of == Some(PartKind::Valley);
+        self.d.members.iter().filter(|_| of).find_map(own)
     }
 
     /// From where to where the concrete beam is that goes across the paper: one that goes on
@@ -1069,16 +1183,29 @@ impl<'a> Drawing<'a> {
         whole.reduce(|a, b| [a[0].min(b[0]), a[1].max(b[1])])
     }
 
+    /// Whether the studs of a rafter on a shoe are all on the side of large Y: that is where one
+    /// looks from.
+    fn on_far_side(&self) -> bool {
+        let half = self.half();
+        let on = |y: f64| self.pins(PinKind::Stud).any(|p| p.a[1] * y > half);
+        on(1.0) && !on(-1.0)
+    }
+
     fn at_plate(&self) -> Vec<View> {
         let half = self.half();
-        let stud = self.pins(PinKind::Stud).find(|p| p.a[1] < -half);
+        let side = if self.on_far_side() { 1.0 } else { -1.0 };
+        let stud = self.pins(PinKind::Stud).find(|p| p.a[1] * side > half);
         let angles = self.points(self.is(What::Angle));
         let plate = self.points(self.kinds(&[PartKind::Plate]));
         let concrete = self.points(self.is(What::Concrete));
         let all = self.points(self.kinds(&[PartKind::Rafter, PartKind::Jack, PartKind::Edge]));
         let base: Vec<P3> = self.points(self.is(What::Base));
-        let before = -half - 60.0;
-        let mut v = View::side(Some(stud.map_or(before, |s| s.a[1])));
+        let near = stud.map_or(half + 60.0, |s| s.a[1] * side);
+        let mut v = if side > 0.0 {
+            View::far_side(near)
+        } else {
+            View::side(Some(-near))
+        };
         v.laid = true;
         let beam = self.across_beam(0);
         let tail = span(all.iter().copied(), 0)[0];
@@ -1143,10 +1270,21 @@ impl<'a> Drawing<'a> {
         let first: Vec<P3> = bolts.iter().map(|b| b.a).collect();
         heights.extend(outer(&first).iter().map(|b| up(b[2])));
         let deep = self.pins(PinKind::Stud).next().map_or(0.0, |s| s.b[2]);
-        let tail = span(self.points(self.kinds(&[PartKind::Hip])).into_iter(), 0)[0];
+        let legs = self.points(self.kinds(&[PartKind::Hip, PartKind::Valley]));
+        let tail = span(legs.into_iter(), 0)[0];
         let studs: Vec<&Pin> = self.pins(PinKind::Stud).collect();
+        // A plate that lies askew under it is told from above alone.
+        let turned = self.things(What::Base).any(|(t, _)| {
+            let d = sub(t.face[1], t.face[0]);
+            d[0].abs() > 1.0 && d[1].abs() > 1.0
+        });
         // Before the plates upright on both sides.
-        let mut xs = vec![at(bx[0]), at(bx[1])];
+        let [x0, x1] = if turned {
+            span(side.iter().copied(), 0)
+        } else {
+            bx
+        };
+        let mut xs = vec![at(x0), at(x1)];
         xs.extend(bolts.iter().map(|b| at(b.a[0])));
         let low = span(self.points(self.is(What::Concrete)).into_iter(), 2)[0];
         let main = View::side(Some(-half - 14.0))
@@ -1177,13 +1315,14 @@ impl<'a> Drawing<'a> {
                 above = above.axis([0.0; 3], way.map(|v| v * far));
             }
         }
-        let mut front = View::along(bolts.first().map_or((bx[0] + bx[1]) / 2.0, |b| b.a[0])).row(
-            Side::Below,
-            0,
-            ys,
-        );
-        if !studs.is_empty() {
-            front = front.row(Side::Below, 1, vec![y(by[0]), y(by[1])]);
+        let mut front = View::along(bolts.first().map_or((bx[0] + bx[1]) / 2.0, |b| b.a[0]));
+        if turned {
+            front = front.row(Side::Below, 0, vec![y(-half), y(half)]);
+        } else {
+            front = front.row(Side::Below, 0, ys);
+            if !studs.is_empty() {
+                front = front.row(Side::Below, 1, vec![y(by[0]), y(by[1])]);
+            }
         }
         vec![main, front, above]
     }
@@ -1250,12 +1389,13 @@ impl<'a> Drawing<'a> {
         vec![main, above, across]
     }
 
+    /// The foot of a post, or the end of a beam that lies across the concrete under it.
     fn at_foot(&self) -> Vec<View> {
         if let Some(way) = self.askew() {
             return self.at_askew_foot(way);
         }
         let base = self.points(self.is(What::Base));
-        let post = self.points(self.kinds(&[PartKind::Post]));
+        let post = self.points(self.kinds(&[PartKind::Post, PartKind::Girder]));
         let bolts: Vec<&Pin> = self.pins(PinKind::Bolt).collect();
         let studs: Vec<&Pin> = self.pins(PinKind::Stud).collect();
         let at = |x: f64| point(x, 0.0, 0.0);
@@ -1341,7 +1481,11 @@ impl<'a> Drawing<'a> {
         let y = |v: f64| point(0.0, v, 0.0);
         let px = span(post.iter().copied(), 0);
         let py = span(post.iter().copied(), 1);
-        let out = half.max(py[1]) + 40.0;
+        // Right before the nuts: a short rafter that comes to the member there hides none.
+        let nuts = bolts
+            .iter()
+            .map(|b| b.a[1].abs().max(b.b[1].abs()) + 1.3 * b.d_mm + 2.0);
+        let out = nuts.reduce(f64::max).unwrap_or(half.max(py[1]) + 40.0);
         let mut main = View::side(Some(-out)).row(Side::Below, 0, vec![at(px[0]), at(px[1])]);
         if !side.is_empty() {
             let sx = span(side.iter().copied(), 0);
@@ -1530,7 +1674,333 @@ impl<'a> Drawing<'a> {
         out
     }
 
+    /// What ends where a valley does, and at the other end of a short hip there: the bolts and the
+    /// plates from the side of each member.
+    fn at_star(&self) -> Vec<View> {
+        const NEAR_MM: f64 = 260.0;
+        let mut main = View::top(None);
+        main.name = "view_top";
+        let held = self.held().iter().find_map(|f| match f {
+            Fix::Bent { short, .. } => Some(*short),
+            _ => None,
+        });
+        let Some(short) = held else {
+            // Of steel: welded along its upright edges.
+            let mut side = View::side(None);
+            side.name = "view_side";
+            return vec![main, side];
+        };
+        struct Leg<'a> {
+            kind: PartKind,
+            made: &'a Made,
+            mark: &'a str,
+            ends: [P3; 2],
+            whole: bool,
+        }
+        let flat = |p: P3, q: P3| far([p[0], p[1]], [q[0], q[1]]);
+        let of = |i: &usize| {
+            let m = &self.frame.members[*i];
+            let (made, kind) = self.made(&m.mark)?;
+            let ends = [m.a, m.b].map(|p| self.local(p.map(|v| v as f64)));
+            // The short one is drawn from end to end.
+            let long = flat(ends[0], ends[1]);
+            let whole = kind == PartKind::Hip && short.is_some_and(|h| long < h.long_mm + 200.0);
+            Some(Leg {
+                kind,
+                made,
+                mark: &m.mark,
+                ends,
+                whole,
+            })
+        };
+        let mut legs: Vec<Leg> = self.d.members.iter().filter_map(of).collect();
+        // The places the members come from, and each of them from the nearer one of its ends.
+        let mut places = vec![[0.0; 3]];
+        let drawn = |d: &&Detail| d.kind == JointKind::HipTop && d.of.is_none();
+        let beyond = legs.iter().find(|l| l.whole).map(|l| l.ends[1]);
+        // The other one is like those that are drawn alone.
+        let alone = self.frame.details.iter().any(|d| drawn(&d));
+        places.extend(beyond.filter(|_| !alone));
+        let near = |p: P3| places.iter().map(|q| flat(p, *q)).fold(f64::MAX, f64::min);
+        for l in &mut legs {
+            if near(l.ends[1]) < near(l.ends[0]) && !l.whole {
+                l.ends.reverse();
+            }
+        }
+        legs.retain(|l| near(l.ends[0]) < NEAR_MM);
+        let rank = |l: &Leg| {
+            let kinds = [PartKind::Valley, PartKind::Ridge, PartKind::Hip];
+            let first = kinds
+                .iter()
+                .position(|k| *k == l.kind)
+                .unwrap_or(kinds.len());
+            (l.whole, first)
+        };
+        legs.sort_by_key(rank);
+        let way = |l: &Leg| {
+            let ([a, b], long) = (l.ends, flat(l.ends[0], l.ends[1]));
+            [(b[0] - a[0]) / long, (b[1] - a[1]) / long]
+        };
+        let mut out = vec![main];
+        for (i, l) in legs.iter().enumerate() {
+            let u = way(l);
+            // The nearest of the others on its left and on its right: one looks from the side
+            // where that is farther.
+            let others = legs.iter().enumerate().filter(|(k, _)| *k != i);
+            let turns = others.map(|(_, o)| {
+                let v = way(o);
+                libm::atan2(u[0] * v[1] - u[1] * v[0], u[0] * v[0] + u[1] * v[1])
+            });
+            let (mut left, mut right) = (4.0f64, 4.0f64);
+            for t in turns {
+                if t > 0.0 {
+                    left = left.min(t);
+                } else {
+                    right = right.min(-t);
+                }
+            }
+            out.extend(self.beside_leg(l.made, l.mark, l.ends, l.whole, left >= right));
+        }
+        out
+    }
+
+    /// The side of a member with the plates and the bolts at its first end: how far those are from
+    /// its cut along it, and across it; before the plates all is cut away.
+    fn beside_leg(
+        &self,
+        made: &Made,
+        mark: &str,
+        [from, to]: [P3; 2],
+        whole: bool,
+        left: bool,
+    ) -> Option<View> {
+        /// The plates and the heads of the bolts before the side one looks at.
+        const BEFORE_MM: f64 = 40.0;
+        const PLATE_MM: f64 = 14.0;
+        let long = far([from[0], from[1]], [to[0], to[1]]);
+        let u = [(to[0] - from[0]) / long, (to[1] - from[1]) / long];
+        let rise = (to[2] - from[2]) / long;
+        let steep = (1.0 + rise * rise).sqrt();
+        let way = [u[0] / steep, u[1] / steep, rise / steep];
+        // Down out of its underside.
+        let low = [u[0] * rise / steep, u[1] * rise / steep, -steep.recip()];
+        let half = made.b_mm * f64::from(made.n) / 2.0;
+        let (side, right) = if left {
+            (1.0, [-u[0], -u[1], 0.0])
+        } else {
+            (-1.0, [u[0], u[1], 0.0])
+        };
+        // So far out along it, seen from above, and so far to its left.
+        let on = |p: P3| {
+            let d = sub(p, from);
+            (d[0] * u[0] + d[1] * u[1], d[1] * u[0] - d[0] * u[1])
+        };
+        // On its axis: so far out, so far under that.
+        let axis = [from[0], from[1], from[2] + made.h_mm / 2.0 * steep];
+        let at =
+            |s: f64, under: f64| [0, 1, 2].map(|i| axis[i] + way[i] * s * steep + low[i] * under);
+        let own = self.pins(PinKind::Bolt).filter_map(|b| {
+            let across = sub(b.b, b.a);
+            let mid = [0, 1, 2].map(|i| (b.a[i] + b.b[i]) / 2.0);
+            let (s, off) = on(mid);
+            let square = (across[0] * u[0] + across[1] * u[1]).abs() < 1.0;
+            let here = square && s > 0.0 && s < long && off.abs() < half;
+            here.then(|| (s, dot(sub(mid, axis), low)))
+        });
+        let bolts: Vec<(f64, f64)> = own.collect();
+        // The plates on the side one looks at, and the end of the wood there.
+        let beside = |p: &P3, room: f64| {
+            let (s, off) = on(*p);
+            (off * side - half).abs() < room && s < long + half
+        };
+        let plates = self.things(What::Bent).flat_map(|(_, all)| all);
+        let plates = plates.filter(|p| beside(p, PLATE_MM)).map(|p| on(p).0);
+        let end = plates.fold(f64::MIN, f64::max).min(long);
+        if bolts.is_empty() && !whole || end <= 0.0 {
+            return None;
+        }
+        let wood = self
+            .bodies
+            .iter()
+            .filter(|b| matches!(b.of, Of::Member(_, i) if self.frame.members[i].mark == mark));
+        let wood = wood.flat_map(|b| b.solid.faces.iter().flatten());
+        let wood = wood.filter(|p| beside(p, 1.0)).map(|p| on(*p).0);
+        let tip = wood.fold(f64::MAX, f64::min);
+        let tip = if tip.abs() < 2.0 * made.h_mm {
+            tip
+        } else {
+            0.0
+        };
+        let once = |mut all: Vec<f64>| {
+            all.sort_by(f64::total_cmp);
+            all.dedup_by(|a, b| (*a - *b).abs() < 1.0);
+            all
+        };
+        let columns = once(bolts.iter().map(|b| b.0).collect());
+        let rows = once(bolts.iter().map(|b| b.1).collect());
+        let eye = Eye::new([0.0; 3], right, Z);
+        let near = dot(from, eye.toward()) + half + BEFORE_MM;
+        let mut v = View::new(eye, Some(near));
+        v.name = "view_side";
+        v.of = mark.into();
+        let last = if whole { long } else { end };
+        let mut along = vec![at(tip, 0.0), at(last, 0.0)];
+        along.extend(columns.iter().map(|s| at(*s, 0.0)));
+        let under = made.h_mm / 2.0;
+        v = v.sized(along, way.map(|c| -c), at(tip, under), low);
+        if rows.len() > 1 {
+            // The rows, from the edges of the wood.
+            let mut across: Vec<P3> = rows.iter().map(|r| at(last, *r)).collect();
+            across.extend([at(last, -under), at(last, under)]);
+            v = v.sized(across, low.map(|c| -c), at(last, 0.0), way);
+        }
+        // The end of the wood under the plates.
+        let ends = [-1.0, 1.0].map(|k| {
+            let [x, y, z] = at(tip, 0.0);
+            [x, y, z + k * under * steep]
+        });
+        v.hidden.push(ends);
+        Some(v.axis(at(tip, 0.0), at(last, 0.0)))
+    }
+
+    /// Which way a short rafter goes along X from the leg it hangs on, and on which side of it
+    /// the wider corner between the two is.
+    fn jack_way(&self) -> P2 {
+        let own = self.d.members.iter().map(|i| &self.frame.members[*i]);
+        let own = own.filter(|m| self.made(&m.mark).is_some_and(|x| x.1 == PartKind::Jack));
+        let mut own = own.filter_map(|m| {
+            let k = [m.a, m.b].iter().position(|p| *p == self.d.at)?;
+            let side = if m.ends[k] == End::Left { 1.0 } else { -1.0 };
+            Some([if k == 0 { 1.0 } else { -1.0 }, side])
+        });
+        own.next().unwrap_or([-1.0, -1.0])
+    }
+
+    /// The hanger of a short rafter: from above through its bolt, from the side of the wider
+    /// corner, and its back plate as it stands on the leg, with the rest of it cut off before
+    /// that.
+    fn at_hanger(&self) -> Vec<View> {
+        let half = self.half();
+        let [way, open] = self.jack_way();
+        let of = |what: What| -> Vec<P3> { self.things(what).flat_map(|t| t.1).collect() };
+        let own = self.d.members.iter().map(|i| &self.frame.members[*i]);
+        let own = own.filter(|m| self.made(&m.mark).is_some_and(|x| x.1 == PartKind::Jack));
+        let tan = own.map(|m| Way::of(m).tan).next().unwrap_or(0.0);
+        let steep = (1.0 + tan * tan).sqrt();
+        let least = |all: &[P3], by: P3| {
+            let on = all.iter().copied().map(|p| (dot(p, by), p));
+            on.min_by(|a, b| a.0.total_cmp(&b.0)).map(|x| x.1)
+        };
+        let bolts: Vec<P3> = self.pins(PinKind::Bolt).map(|b| b.a).collect();
+        // Along the rafter, and square to that.
+        let right = scaled(X, -open);
+        let along = [1.0 / steep, 0.0, tan / steep];
+        let over = [-tan / steep, 0.0, 1.0 / steep];
+        // Square to the slope: all that lies along it is seen whole, as far as the leg.
+        let level = bolts.first().map(|b| dot(*b, over));
+        let y = |v: f64| point(0.0, v, 0.0);
+        let out = if way > 0.0 { Side::Right } else { Side::Left };
+        let main = View::new(Eye::new([0.0; 3], along, Y), level);
+        let main = main.row(out, 0, vec![y(-half), y(half)]);
+        let mut side = View::new(Eye::new([0.0; 3], right, Z), Some(half + 75.0)).marks(0);
+        let all: Vec<P3> = of(What::Side);
+        let cheek: Vec<P3> = all.into_iter().filter(|p| p[1] * open > 0.0).collect();
+        // The corners of its lower edge, and the end away from the leg.
+        let low = least(&cheek, over).map_or(0.0, |p| dot(p, over));
+        let edge: Vec<P3> = cheek
+            .iter()
+            .copied()
+            .filter(|p| dot(*p, over) < low + 1.0)
+            .collect();
+        let away = scaled(along, way);
+        let far = least(&edge, scaled(away, -1.0)).unwrap_or_default();
+        let near = least(&edge, away).unwrap_or_default();
+        // The shelf lies between the cheeks.
+        let all = of(What::Shelf);
+        let shelf = least(&all, scaled(away, -1.0)).unwrap_or(far);
+        let deep = span(all.iter().map(|p| [dot(*p, over), 0.0, 0.0]), 0);
+        let on = dot(near, along);
+        let [low, high] = deep.map(|z| {
+            [on, dot(shelf, along)].map(|x| [0, 1, 2].map(|i| along[i] * x + over[i] * z))
+        });
+        side.hidden.extend([high, [low[1], high[1]]]);
+        let top = least(&cheek, scaled(over, -1.0)).unwrap_or(far);
+        let read = |v: P3, eye: &Eye| scaled(v, if dot(v, eye.right) < 0.0 { -1.0 } else { 1.0 });
+        let to = read(along, &side.eye);
+        let mut row = vec![far, shelf, near];
+        row.extend(&bolts);
+        side = side.sized(row, to, near, scaled(over, -1.0));
+        let mut row = vec![far, top];
+        row.extend(&bolts);
+        side = side.sized(row, over, far, away);
+
+        // The back plate, as one looks at the side of the leg.
+        let k = core::f64::consts::FRAC_1_SQRT_2;
+        let out = [way * k, open * k, 0.0];
+        let right = [-open * k, way * k, 0.0];
+        let slope = right[0] * tan;
+        let steep = (1.0 + slope * slope).sqrt();
+        let along = [right[0] / steep, right[1] / steep, slope / steep];
+        let over = [
+            -right[0] * slope / steep,
+            -right[1] * slope / steep,
+            1.0 / steep,
+        ];
+        let plate = of(What::Back);
+        let front = least(&plate, scaled(out, -1.0)).map_or(0.0, |p| dot(p, out));
+        let mut back = View::new(Eye::new([0.0; 3], right, Z), Some(front + 2.0)).marks(0);
+        let screws: Vec<P3> = self.pins(PinKind::Screw).map(|p| p.a).collect();
+        let first = least(&screws, over).map_or(0.0, |p| dot(p, over));
+        let rows = screws.iter().map(|p| dot(*p, over) - first);
+        let (mut columns, mut heights): (Vec<P3>, Vec<P3>) = (Vec::new(), Vec::new());
+        for (p, up) in screws.iter().zip(rows) {
+            if up < 1.0 {
+                columns.push(*p);
+            }
+            heights.push(*p);
+        }
+        // Its upright edges where the axis of the first row meets them.
+        if let Some(s) = columns.first().copied() {
+            let ends = [-1.0, 1.0].map(|sign| {
+                let edge = least(&plate, scaled(right, -sign)).unwrap_or(s);
+                let on = dot(sub(edge, s), right);
+                [0, 1, 2].map(|i| s[i] + along[i] * on * steep)
+            });
+            columns.extend(ends);
+            back = back.axis(ends[0], ends[1]);
+        }
+        let corners = [-1.0, 1.0].map(|s| {
+            let edge = least(&plate, scaled(along, 1.0)).unwrap_or_default();
+            let all: Vec<P3> = plate
+                .iter()
+                .copied()
+                .filter(|p| dot(sub(*p, edge), right).abs() < 1.0)
+                .collect();
+            least(&all, scaled(over, s)).unwrap_or_default()
+        });
+        heights.extend(corners);
+        // The upper edge of the leg there.
+        let leg = self.points(self.kinds(&[PartKind::Hip, PartKind::Valley]));
+        let on = least(&leg, scaled(out, -1.0)).map_or(0.0, |p| dot(p, out));
+        let face: Vec<P3> = leg
+            .into_iter()
+            .filter(|p| dot(*p, out) > on - 1.0)
+            .collect();
+        heights.extend(least(&face, scaled(over, -1.0)));
+        let low = least(&plate, over).unwrap_or_default();
+        back = back.sized(columns, along, low, scaled(over, -1.0)).sized(
+            heights,
+            over,
+            least(&plate, along).unwrap_or_default(),
+            scaled(along, -1.0),
+        );
+        vec![main, side, back]
+    }
+
     fn at_hip(&self) -> Vec<View> {
+        if self.things(What::Back).next().is_some() {
+            return self.at_hanger();
+        }
         let half = self.half();
         let all = self.points(self.is(What::Angle));
         let jacks = self.points(self.kinds(&[PartKind::Jack]));
@@ -1549,11 +2019,7 @@ impl<'a> Drawing<'a> {
         let main = View::top(Some(level)).row(Side::Left, 0, vec![y(-half), y(half)]);
         // From the side of the wider corner between the two: the angles are there, and the weld
         // is seen from there.
-        let own = self.d.members.iter().map(|i| &self.frame.members[*i]);
-        let left = own
-            .filter(|m| m.b == self.d.at)
-            .any(|m| m.ends[1] == End::Left);
-        let mut side = if left {
+        let mut side = if self.jack_way()[1] > 0.0 {
             View::new(Eye::new([0.0; 3], [-1.0, 0.0, 0.0], Z), Some(half + 75.0))
         } else {
             View::side(Some(-half - 75.0))
@@ -1698,9 +2164,19 @@ impl<'a> Drawing<'a> {
             let q = near(*p);
             [a[0].min(q[0]), a[1].min(q[1])]
         });
-        let main = View::side(None)
+        let mut main = View::side(self.before_covers())
             .sized(along, way, on(0.0, low), up.map(|c| -c))
             .sized(across, up, on(left, 0.0), way.map(|c| -c));
+        // The two pieces meet behind what goes by before the middle.
+        let goes_by = |b: &Body| {
+            let of = |k: usize| span(b.solid.faces.iter().flatten().copied(), k);
+            let other = matches!(b.of, Of::Member(k, _) if Some(k) != self.d.of);
+            other && of(0)[0] < 0.0 && of(0)[1] > 0.0 && of(1)[0] < -half
+        };
+        if self.bodies.iter().any(goes_by) {
+            let mid = long / 2.0;
+            main.hidden.push([on(mid, 0.0), on(mid, high)]);
+        }
         let x = bolts
             .iter()
             .map(|b| b.a[0])
@@ -1714,6 +2190,19 @@ impl<'a> Drawing<'a> {
         vec![main, second]
     }
 
+    /// The plane right before the covers of a hip or of a valley: the short rafters that end at
+    /// them are cut there, they would hide the bolts.
+    fn before_covers(&self) -> Option<f64> {
+        const BEFORE_MM: f64 = 5.0;
+        let short = self
+            .bodies
+            .iter()
+            .any(|b| matches!(b.of, Of::Member(PartKind::Jack, _)));
+        let leg = matches!(self.d.of, Some(PartKind::Hip | PartKind::Valley));
+        let sides = self.points(|o| matches!(o, Of::Thing(..)));
+        (leg && short).then(|| span(sides.into_iter(), 1)[0] - BEFORE_MM)
+    }
+
     /// The same where steel plates are cut to the bend: each half along its own edge.
     fn at_bent_covers(&self, c: &Thing) -> Vec<View> {
         let own = self.bodies.iter().filter(|b| {
@@ -1724,7 +2213,7 @@ impl<'a> Drawing<'a> {
             .flat_map(|b| b.solid.faces.iter().flatten())
             .copied()
             .collect();
-        let mut main = View::side(None);
+        let mut main = View::side(self.before_covers());
         let mut long = 0.0;
         for (i, k) in [(0usize, 1usize), (1, 2)] {
             let (a, b) = (c.face[i], c.face[k]);
@@ -1772,7 +2261,7 @@ impl<'a> Drawing<'a> {
             }
         }
         let (lo, hi) = (lo.map(|v| v * view.small), hi.map(|v| v * view.small));
-        let notes = match told {
+        let aims = match told {
             Some(told) => self.notes(&view, &seen, [lo, hi], told),
             None => Vec::new(),
         };
@@ -1781,8 +2270,8 @@ impl<'a> Drawing<'a> {
             seen,
             lo,
             hi,
-            fixed: notes.len(),
-            notes,
+            aims,
+            notes: Vec::new(),
             words: Vec::new(),
             crossed: false,
             aslant: false,
@@ -1823,24 +2312,23 @@ impl<'a> Drawing<'a> {
         });
     }
 
-    /// The place on the paper a note about these bodies points at: where they are seen, near
-    /// to the right.
-    fn aim(&self, seen: &Seen, frame: [P2; 2], pick: &dyn Fn(Of) -> bool) -> Option<P2> {
-        self.aimed(seen, frame, pick).map(|a| a.0)
+    /// The places on the paper a note about these bodies may point at, the best first: where they
+    /// are seen, near to the right, and others apart from it.
+    fn aim(&self, seen: &Seen, frame: [P2; 2], pick: &dyn Fn(Of) -> bool) -> Vec<P2> {
+        let all = self.aimed(seen, frame, pick);
+        all.into_iter().map(|a| a.0).collect()
     }
 
-    /// The same with the body that is there.
-    fn aimed(
-        &self,
-        seen: &Seen,
-        [lo, hi]: [P2; 2],
-        pick: &dyn Fn(Of) -> bool,
-    ) -> Option<(P2, usize)> {
-        let mut best: Option<(f64, P2)> = None;
-        let steps = 90;
-        let step = [0, 1].map(|k| (hi[k] - lo[k]) / f64::from(steps));
-        for i in 0..steps {
-            for j in 0..steps {
+    /// The same with the bodies that are there.
+    fn aimed(&self, seen: &Seen, [lo, hi]: [P2; 2], pick: &dyn Fn(Of) -> bool) -> Vec<(P2, usize)> {
+        const STEPS: i32 = 90;
+        /// So many steps between two of them, and no more than so many: first far apart, then
+        /// between those.
+        const APART: [(i32, usize); 2] = [(6, 20), (2, 60)];
+        let mut all: Vec<(f64, [i32; 2], P2)> = Vec::new();
+        let step = [0, 1].map(|k| (hi[k] - lo[k]) / f64::from(STEPS));
+        for i in 0..STEPS {
+            for j in 0..STEPS {
                 let p = [
                     lo[0] + step[0] * (f64::from(i) + 0.5),
                     lo[1] + step[1] * (f64::from(j) + 0.5),
@@ -1854,26 +2342,41 @@ impl<'a> Drawing<'a> {
                 let around = [[d[0], 0.0], [-d[0], 0.0], [0.0, d[1]], [0.0, -d[1]]];
                 let deep = around.iter().filter(|o| own(plus(p, **o, 1.0))).count();
                 let right = (p[0] - lo[0]) / (hi[0] - lo[0]).max(1.0);
-                let score = deep as f64 + right * 1.5;
-                if best.is_none_or(|b| score > b.0) {
-                    best = Some((score, p));
+                all.push((deep as f64 + right * 1.5, [i, j], p));
+            }
+        }
+        if all.is_empty() {
+            // A thin one: the middle of its longest line.
+            let own = seen.strokes.iter().filter(|s| pick(self.bodies[s.of].of));
+            let long = own.max_by(|a, b| far(a.a, a.b).total_cmp(&far(b.a, b.b)));
+            let on = |s: &Stroke, k: f64| [0, 1].map(|c| s.a[c] * (1.0 - k) + s.b[c] * k);
+            let along = [0.5, 0.3, 0.7, 0.15, 0.85];
+            return long.map_or(Vec::new(), |s| along.map(|k| (on(s, k), s.of)).to_vec());
+        }
+        all.sort_by(|a, b| b.0.total_cmp(&a.0));
+        let mut out: Vec<([i32; 2], P2)> = Vec::new();
+        for (apart, most) in APART {
+            for (_, on, p) in &all {
+                let near = |o: &[i32; 2]| (0..2).all(|c| (o[c] - on[c]).abs() < apart);
+                if out.len() < most && !out.iter().any(|(o, _)| near(o)) {
+                    out.push((*on, *p));
                 }
             }
         }
-        if best.is_none() {
-            // A thin one: the middle of its longest line.
-            let own = seen.strokes.iter().filter(|s| pick(self.bodies[s.of].of));
-            let long = own.max_by(|a, b| far(a.a, a.b).total_cmp(&far(b.a, b.b)))?;
-            return Some((plus(long.a, long.b, 1.0).map(|v| v / 2.0), long.of));
-        }
-        let at = best?.1;
-        Some((at, seen.front(at)?.0))
+        let body = |p: P2| seen.front(p).map(|(n, _)| (p, n));
+        out.into_iter().filter_map(|(_, p)| body(p)).collect()
     }
 
     /// What everything is, each told once, in the first view it is seen in.
-    fn notes(&self, view: &View, seen: &Seen, frame: [P2; 2], told: &mut Vec<String>) -> Vec<Note> {
+    fn notes(
+        &self,
+        view: &View,
+        seen: &Seen,
+        frame: [P2; 2],
+        told: &mut Vec<String>,
+    ) -> Vec<Aimed> {
         let w = words();
-        let mut out: Vec<Note> = Vec::new();
+        let mut out: Vec<Aimed> = Vec::new();
         // Members by their mark, for each kind the one the note points at; both of those that
         // come to a hip.
         let mut kinds: BTreeMap<(PartKind, &str), usize> = BTreeMap::new();
@@ -1892,25 +2395,24 @@ impl<'a> Drawing<'a> {
                 continue;
             }
             let pick = move |o: Of| matches!(o, Of::Member(k, n) if k == kind && (one.is_empty() || n == i));
-            let Some((at, body)) = self.aimed(seen, frame, &pick) else {
+            let mut all = self.aimed(seen, frame, &pick);
+            let Some(Of::Member(_, n)) = all.first().map(|a| self.bodies[a.1].of) else {
                 continue;
             };
-            let Of::Member(_, n) = self.bodies[body].of else {
-                continue;
-            };
+            // Only at the one whose mark it tells.
+            all.retain(|a| matches!(self.bodies[a.1].of, Of::Member(_, i) if i == n));
             told.push(key);
             marks.push(format!("{MARK}{}", self.frame.members[n].mark));
-            out.extend(self.member_told(kind, n).map(|text| note(at, text)));
+            let at = all.into_iter().map(|a| a.0).collect();
+            out.extend(self.member_told(kind, n).and_then(|text| aimed(at, text)));
         }
         told.extend(marks);
-        let mut put = |key: String, at: Option<P2>, text: [String; 2]| {
-            if text[0].is_empty() || told.contains(&key) {
+        let mut put = |key: String, at: Vec<P2>, text: [String; 2]| {
+            if text[0].is_empty() || at.is_empty() || told.contains(&key) {
                 return;
             }
-            if let Some(at) = at {
-                told.push(key);
-                out.push(note(at, text));
-            }
+            told.push(key);
+            out.extend(aimed(at, text));
         };
         // A member that is told as its pieces.
         if let (Some(made), Some(kind)) = (&self.d.made, self.d.of) {
@@ -1948,6 +2450,7 @@ impl<'a> Drawing<'a> {
             What::Board,
             What::Cover,
             What::Base,
+            What::Back,
             What::Side,
             What::Seat,
             What::Cap,
@@ -1969,7 +2472,8 @@ impl<'a> Drawing<'a> {
                     let before = &self.d.things[..i];
                     before.iter().filter(|t| t.what == what).count()
                 };
-                let own = |i: usize| (!covers || self.d.things[i].t_mm.is_some()) && nth(i) < last;
+                let whole = |t: &Thing| t.t_mm.is_some() && t.next.is_none();
+                let own = |i: usize| (!covers || whole(&self.d.things[i])) && nth(i) < last;
                 matches!(o, Of::Thing(w, i) if w == what && own(i))
             };
             if !self.bodies.iter().any(|b| pick(b.of)) {
@@ -1980,6 +2484,17 @@ impl<'a> Drawing<'a> {
                 self.aim(seen, frame, &pick),
                 self.told(w, what),
             );
+        }
+        // The covers of the leg a short rafter comes to.
+        let beside = |t: &Thing| t.what == What::Board && t.next.is_some();
+        if let Some(t) = self.d.things.iter().find(|t| beside(t)) {
+            let pick = |o: Of| matches!(o, Of::Thing(_, i) if beside(&self.d.things[i]));
+            let sizes = [
+                ("t", mm(t.t_mm.unwrap_or(0.0))),
+                ("high", mm(plate_size(t)[0])),
+            ];
+            let text = w.told("board_beside", &sizes);
+            put("beside".into(), self.aim(seen, frame, &pick), text);
         }
         if self.d.kind == JointKind::Middle {
             // Those of the post under the purlin.
@@ -2010,28 +2525,60 @@ impl<'a> Drawing<'a> {
         }
         for what in [PinKind::Bolt, PinKind::Stud, PinKind::Bar] {
             let at = self.pins(what).filter_map(|p| self.pin_at(view, seen, p));
-            // The one farthest to the right.
-            let at = at.max_by(|a, b| a[0].total_cmp(&b[0]).then(a[1].total_cmp(&b[1])));
-            put(format!("{what:?}"), at, self.pin_told(w, what));
+            // The one farthest to the right first.
+            let at = from_right(at.collect());
+            let mut text = self.pin_told(w, what);
+            let sunk = |b: &Pin| self.sunk(view, seen, b);
+            if what == PinKind::Bolt && self.pins(what).any(sunk) {
+                let [sunk, _] = w.told("sunk", &[]);
+                text[1] = format!("{}\n{sunk}", text[1]);
+            }
+            put(format!("{what:?}"), at, text);
         }
         if let Some(s) = self.d.seams.first() {
-            // The middle of one, or where the plane goes through it.
-            let all = self
-                .d
-                .seams
-                .iter()
-                .map(|s| [s.a, s.b].map(|p| view.eye.see(p)));
-            let mids = all.filter_map(|[a, b]| {
-                let cut = view.cut.filter(|c| (a[2] - c) * (b[2] - c) < 0.0);
-                let k = cut.map_or(0.5, |c| (c - a[2]) / (b[2] - a[2]));
-                let at = [0, 1, 2].map(|i| a[i] + (b[i] - a[i]) * k);
-                (cut.is_some() || seen.shows(at)).then_some(at)
-            });
-            let at = mids.max_by(|a, b| a[0].total_cmp(&b[0]).then(a[1].total_cmp(&b[1])));
+            // The middle of one, or where the plane goes through it; then along them.
+            let on = |along: f64| {
+                let all = self
+                    .d
+                    .seams
+                    .iter()
+                    .map(|s| [s.a, s.b].map(|p| view.eye.see(p)));
+                let at = all.filter_map(|[a, b]| {
+                    let cut = view.cut.filter(|c| (a[2] - c) * (b[2] - c) < 0.0);
+                    let k = cut.map_or(along, |c| (c - a[2]) / (b[2] - a[2]));
+                    let at = [0, 1, 2].map(|i| a[i] + (b[i] - a[i]) * k);
+                    let before = view.cut.is_some_and(|c| at[2] > c + NEAR_CUT_MM);
+                    let drawn = cut.is_some() || !before && seen.shows(at);
+                    drawn.then_some([at[0], at[1]])
+                });
+                from_right(at.collect())
+            };
+            let at = [0.5, 0.3, 0.7, 0.15, 0.85].map(on).concat();
             let text = w.told("weld", &[("leg", mm(s.leg_mm))]);
-            put("weld".into(), at.map(|p| [p[0], p[1]]), text);
+            put("weld".into(), at, text);
         }
         out
+    }
+
+    /// Whether a bolt through the covers of a leg has its washer under a short rafter that ends at
+    /// them, and is cut right before them.
+    fn sunk(&self, view: &View, seen: &Seen, b: &Pin) -> bool {
+        if !matches!(self.d.kind, JointKind::Break | JointKind::Splice) || view.cut.is_none() {
+            return false;
+        }
+        let short = |n: usize| matches!(self.bodies[n].of, Of::Member(PartKind::Jack, _));
+        let rings = seen.cuts.iter().filter(|c| short(c.0)).map(|c| &c.1);
+        let (at, room) = (view.eye.flat(b.a), 1.3 * b.d_mm);
+        rings.into_iter().any(|ring| {
+            let next = ring.iter().cycle().skip(1);
+            let off = ring.iter().zip(next).map(|(p, q)| {
+                let (d, long) = ([q[0] - p[0], q[1] - p[1]], far(*p, *q).max(1e-6));
+                ((at[0] - p[0]) * d[1] - (at[1] - p[1]) * d[0]) / long
+            });
+            // To the left of all its sides, or to the right, it is inside of it.
+            let [lo, hi] = off.fold([f64::MAX, f64::MIN], |[lo, hi], v| [lo.min(v), hi.max(v)]);
+            hi < room || lo > -room
+        })
     }
 
     /// The words of a member: what it is with its mark, and its section.
@@ -2129,9 +2676,11 @@ impl<'a> Drawing<'a> {
                         [w.head("cover"), part(PartKind::Ridge)]
                     }
                     JointKind::Ridge => [rafter, part(PartKind::Ridge)],
-                    JointKind::Jack => [part(PartKind::Jack), part(PartKind::Hip)],
+                    JointKind::Jack => {
+                        [PartKind::Jack, self.d.of.unwrap_or(PartKind::Hip)].map(part)
+                    }
                     JointKind::Middle => [rafter, part(PartKind::Purlin)],
-                    JointKind::PostTop => {
+                    JointKind::PostTop | JointKind::PostFoot => {
                         [PartKind::Post, self.d.of.unwrap_or(PartKind::Purlin)].map(part)
                     }
                     _ => [rafter, part(PartKind::Plate)],
@@ -2146,9 +2695,12 @@ impl<'a> Drawing<'a> {
             }
             What::Board | What::Cover => {
                 let butt = |f: &Fix| matches!(f, Fix::WeldPlates { butt: true, .. });
+                let fitted = |f: &Fix| matches!(f, Fix::Covers { fitted: true, .. });
                 let k = match what {
+                    What::Board if self.d.kind == JointKind::Jack => "offcut",
                     What::Board => "boards",
                     _ if self.held().iter().any(butt) => "covers_butt",
+                    _ if self.held().iter().any(fitted) => "covers_fitted",
                     _ => "covers",
                 };
                 let n = self
@@ -2204,6 +2756,8 @@ impl<'a> Drawing<'a> {
                 let k = match what {
                     What::Side => "side",
                     What::Bent => "bent",
+                    // Of a hanger.
+                    _ if self.d.kind == JointKind::Jack => "shelf_alone",
                     _ => "shelf",
                 };
                 // By their sizes: those at the hips, and those at the ridge.
@@ -2223,6 +2777,7 @@ impl<'a> Drawing<'a> {
             _ => {
                 let k = match what {
                     What::Base => "base",
+                    What::Back => "back",
                     What::Seat => "seat",
                     What::Cap => "cap",
                     What::Gusset => "gusset",
@@ -2230,12 +2785,21 @@ impl<'a> Drawing<'a> {
                     What::Cleat => "cleat",
                     _ => "cast",
                 };
+                // Those of a plate on wood, all alike.
+                let mut screws = self.pins(PinKind::Screw).peekable();
+                let one = screws.peek().map_or([0.0; 2], |p| [p.d_mm, p.long()]);
+                let count = match what {
+                    What::Back => screws.count() / n.max(1),
+                    _ => n,
+                };
                 let sizes = [
-                    n_(n),
+                    n_(count),
                     ("t", mm(thick)),
                     ("wide", mm(flat[0])),
                     ("long", mm(flat[1])),
                     ("leg", mm(cleat_size(t)[0])),
+                    ("d", mm(one[0])),
+                    ("l", mm(one[1])),
                 ];
                 w.told(k, &sizes)
             }
@@ -2279,7 +2843,11 @@ impl<'a> Drawing<'a> {
                         _ => None,
                     });
                 let k = match (self.d.kind, step) {
-                    (JointKind::Eaves | JointKind::Beam, Some(_)) => "stud_row",
+                    (JointKind::Eaves | JointKind::Beam, Some(_))
+                        if self.d.of != Some(PartKind::Girder) =>
+                    {
+                        "stud_row"
+                    }
                     _ => "stud",
                 };
                 let step = ("step", step.unwrap_or(0).to_string());
@@ -2297,7 +2865,6 @@ impl<'a> Drawing<'a> {
     /// Draws it with its number, its lower left corner at `at`.
     pub fn draw(&self, p: &mut Paper, at: P2, number: &str) {
         let k = p.scale;
-        let w = words();
         let more = (self.title.len() - 1) as f64 * TITLE_ROW * style().letters_mm.head;
         let head = [at[0] + 1.0 * k, at[1] + (self.size[1] - 7.0 - more) * k];
         p.head(head, number, &self.title, &format!("1:{}", k as i64));
@@ -2349,23 +2916,43 @@ impl<'a> Drawing<'a> {
                 ..n.clone()
             });
             let notes: Vec<Note> = notes.collect();
-            let right = zero[0] + s.reach(k)[1][0] + (s.beside(Side::Right, k) + TO_NOTES) * k;
-            p.notes(&notes, right, true);
+            p.notes(&notes, zero[0] + s.column(k), true);
             if let (Some(m), Some(c)) = (s.view.marked, s.view.cut) {
                 let name = char::from(letter).to_string();
                 letter += 1;
                 self.cut_marks(p, m, plus(at, self.shown[m].at, 1.0), s, c, &name);
-                let foot = s.hi[1] + (s.beside(Side::Above, k) + 2.0) * k;
-                let mid = plus(zero, [(s.lo[0] + s.hi[0]) / 2.0, foot], 1.0);
                 let text = format!("{name}\u{2013}{name}");
+                let mid = plus(zero, self.over(s, &text, 3.5, k), 1.0);
                 p.text(&text, mid, 3.5, crate::paper::Stand::Middle, "TEXT");
             } else if !s.view.name.is_empty() {
-                let foot = s.hi[1] + (s.beside(Side::Above, k) + 2.0) * k;
-                let mid = plus(zero, [(s.lo[0] + s.hi[0]) / 2.0, foot], 1.0);
-                let text = w.head(s.view.name);
+                let text = s.view.title();
+                let mid = plus(zero, self.over(s, &text, NAME_MM, k), 1.0);
                 p.text(&text, mid, NAME_MM, crate::paper::Stand::Middle, "TEXT");
             }
         }
+    }
+
+    /// The middle of the foot of the name of a view, with letters so high, over that: over the
+    /// middle of the view, or as near to that as the numbers of its sizes leave it room.
+    fn over(&self, s: &Shown, name: &str, high: f64, k: f64) -> P2 {
+        const STEP_MM: f64 = 0.5;
+        const STEPS: i32 = 24;
+        let foot = s.hi[1] + (s.beside(Side::Above, k) + 2.0) * k;
+        let mid = (s.lo[0] + s.hi[0]) / 2.0;
+        let mut taken = Taken::default();
+        for (points, way, on) in self.rows(s, k) {
+            for b in number_boxes(&points, way, on, k, (false, &[])) {
+                taken.take([b[0], b[1]], [b[2], b[3]]);
+            }
+        }
+        let half = wide(name) * high * k / 2.0;
+        let free = |x: &f64| {
+            let own = [x - half, foot, x + half, foot + high * k];
+            taken.covered(&[own]) == 0
+        };
+        let places = (0..=STEPS).flat_map(|i| [-i, i]);
+        let mut places = places.map(|i| mid + f64::from(i) * STEP_MM * k);
+        [places.find(free).unwrap_or(mid), foot]
     }
 
     /// Whether a body is broken off along a line of a view: the point of the line of the break
@@ -2470,10 +3057,23 @@ impl<'a> Drawing<'a> {
                 s.view.cut.is_none_or(|c| near[2] <= c) && s.seen.shows(near)
             };
             if !shown {
+                // Under a short rafter it is in dashes: the sizes are of all of them.
+                if pin.what == PinKind::Bolt && self.sunk(&s.view, &s.seen, pin) {
+                    p.circle([x, y], d / 2.0, "HIDDEN", Ink::Thin);
+                    let c = 1.6 * d + 1.0 * k;
+                    p.axis([x - c, y], [x + c, y]);
+                    p.axis([x, y - c], [x, y + c]);
+                }
                 return;
             }
             match pin.what {
-                PinKind::Nail | PinKind::Screw => p.dot([x, y]),
+                PinKind::Nail => p.dot([x, y]),
+                PinKind::Screw => {
+                    p.dot([x, y]);
+                    let c = 1.2 * k;
+                    p.axis([x - c, y], [x + c, y]);
+                    p.axis([x, y - c], [x, y + c]);
+                }
                 _ => {
                     let r = 0.9 * d;
                     let hex: Vec<P2> = (0..6)
@@ -2684,7 +3284,7 @@ impl<'a> Drawing<'a> {
 
     /// What the words on a view keep off at the scale 1:`k`: its lines, its bolts and nails, and
     /// the rows of sizes at a slant.
-    fn taken(&self, s: &Shown, k: f64) -> Taken {
+    fn taken(&self, s: &Shown, notes: &[Aimed], k: f64) -> Taken {
         let eye = &s.view.eye;
         let mut taken = Taken::default();
         for l in &s.seen.strokes {
@@ -2705,7 +3305,7 @@ impl<'a> Drawing<'a> {
             let Sizes::Along(points, way, from, out) = z else {
                 continue;
             };
-            let (line, way, _) = s.slant(from, way, out, k);
+            let (line, way, _) = s.slant(points, from, way, out, k);
             let on: Vec<f64> = points
                 .iter()
                 .map(|q| {
@@ -2726,6 +3326,12 @@ impl<'a> Drawing<'a> {
                 let r = [4.0 * k; 2];
                 taken.take(plus(mid, r, -1.0), plus(mid, r, 1.0));
             }
+            // Those of short ones stand higher.
+            let flat: Vec<P2> = points.iter().map(|q| eye.flat(*q)).collect();
+            for mid in raised_numbers(&flat, way, line, k) {
+                let r = [3.0 * k; 2];
+                taken.take(plus(mid, r, -1.0), plus(mid, r, 1.0));
+            }
         }
         for pin in &self.d.pins {
             let (a, b) = (eye.flat(pin.a), eye.flat(pin.b));
@@ -2733,9 +3339,9 @@ impl<'a> Drawing<'a> {
             let lo = [0, 1].map(|c| a[c].min(b[c]) - r);
             taken.take(lo, [0, 1].map(|c| a[c].max(b[c]) + r));
         }
-        // The lines of the notes go to the right.
-        for n in &s.notes[..s.fixed] {
-            taken.line(n.at, [s.hi[0], n.at[1]]);
+        let notes: Vec<Note> = notes.iter().map(|n| n.note.clone()).collect();
+        for (n, y) in note_places(&notes, k) {
+            taken.line(n.at, [s.column(k), y]);
         }
         taken
     }
@@ -3006,16 +3612,17 @@ impl<'a> Drawing<'a> {
         const LEAST: f64 = 12.0;
         let drawn = |s: &&Shown| s.view.small >= 1.0;
         let count = self.shown.iter().filter(drawn).count();
-        let mut out: Vec<Told> = Vec::new();
+        let mut out: Vec<(Vec<Word>, Vec<Aimed>)> = Vec::new();
         let mut taken: Vec<Taken> = Vec::new();
-        for s in &self.shown {
-            let mut own = self.taken(s, k);
+        for (v, s) in self.shown.iter().enumerate() {
+            let notes = self.clear(v, s.aims.clone(), &[], k);
+            let mut own = self.taken(s, &notes, k);
             let words = if s.view.small < 1.0 {
                 Vec::new()
             } else {
                 self.slopes(s, k, &mut own)
             };
-            out.push((words, Vec::new()));
+            out.push((words, notes));
             taken.push(own);
         }
         let mut told = self.marks.clone();
@@ -3036,85 +3643,121 @@ impl<'a> Drawing<'a> {
                 let own = move |o: Of| o == Of::Member(kind, n);
                 let at = self.aim(&s.seen, [s.lo, s.hi], &own);
                 let text = self.member_told(kind, n);
-                out[v]
-                    .1
-                    .extend(at.zip(text).map(|(at, text)| note(at, text)));
+                out[v].1.extend(text.and_then(|text| aimed(at, text)));
             }
         }
-        out
+        let own = |(v, (words, notes)): (usize, (Vec<Word>, Vec<Aimed>))| {
+            let notes = self.clear(v, notes, &words, k).into_iter();
+            (words, notes.map(|n| n.note).collect())
+        };
+        out.into_iter().enumerate().map(own).collect()
+    }
+
+    /// The notes of a view at the scale 1:`k`, their lines clear of the numbers of its sizes, of
+    /// the marks of the cuts and of these words, as far as that may be.
+    fn clear(&self, v: usize, notes: Vec<Aimed>, words: &[Word], k: f64) -> Vec<Aimed> {
+        let s = &self.shown[v];
+        let rows = self.rows(s, k).into_iter();
+        let numbers = rows.flat_map(|(points, way, on)| {
+            let none: (bool, &[f64]) = (false, &[]);
+            number_boxes(&points, way, on, k, none)
+        });
+        let mut kept: Vec<[f64; 4]> = numbers.collect();
+        for o in self.shown.iter().filter(|o| o.view.marked == Some(v)) {
+            let ends = o.view.cut.map(|c| self.cut_ends(v, o, c, k));
+            let ends = ends.into_iter().flatten();
+            kept.extend(ends.map(|end| cut_box(k, end, "A")));
+        }
+        let high = style().letters_mm.usual * k;
+        for w in words {
+            kept.extend(Taken::along(w.at, w.read, wide(&w.text) * high, high));
+        }
+        clear(notes, s.column(k), &kept, k)
+    }
+
+    /// The rows of sizes of a view on the paper, at the scale 1:`k`.
+    fn rows(&self, s: &Shown, k: f64) -> Vec<Row> {
+        let of = |z: &Sizes| match z {
+            Sizes::Row(side, n, points) => {
+                let off = s.row_at(*side, *n, k) * k;
+                let (way, line) = match side {
+                    Side::Below => ([1.0, 0.0], [0.0, s.lo[1] - off]),
+                    Side::Above => ([1.0, 0.0], [0.0, s.hi[1] + off]),
+                    Side::Left => ([0.0, 1.0], [s.lo[0] - off, 0.0]),
+                    Side::Right => ([0.0, 1.0], [s.hi[0] + off, 0.0]),
+                };
+                // The lines go out from the edge of the view.
+                let points = points.iter().map(|q| {
+                    let q = s.view.eye.flat(*q);
+                    match side {
+                        Side::Below => [q[0], s.lo[1]],
+                        Side::Above => [q[0], s.hi[1]],
+                        Side::Left => [s.lo[0], q[1]],
+                        Side::Right => [s.hi[0], q[1]],
+                    }
+                });
+                (points.collect(), way, line)
+            }
+            Sizes::Along(points, way, from, out) => {
+                let flat = points.iter().map(|q| s.view.eye.flat(*q)).collect();
+                let (line, way, _) = s.slant(points, from, way, out, k);
+                (flat, way, line)
+            }
+        };
+        s.view.sizes.iter().map(of).collect()
     }
 
     fn sizes(&self, p: &mut Paper, s: &Shown, on: &dyn Fn(P2) -> P2) {
-        let k = p.scale;
-        for z in &s.view.sizes {
-            match z {
-                Sizes::Row(side, n, points) => {
-                    let off = (s.first(*side, k) + ROW * *n as f64) * k;
-                    let (way, line) = match side {
-                        Side::Below => ([1.0, 0.0], [0.0, s.lo[1] - off]),
-                        Side::Above => ([1.0, 0.0], [0.0, s.hi[1] + off]),
-                        Side::Left => ([0.0, 1.0], [s.lo[0] - off, 0.0]),
-                        Side::Right => ([0.0, 1.0], [s.hi[0] + off, 0.0]),
-                    };
-                    // The lines go out from the edge of the view.
-                    let flat = points.iter().map(|q| {
-                        let q = s.view.eye.flat(*q);
-                        on(match side {
-                            Side::Below => [q[0], s.lo[1]],
-                            Side::Above => [q[0], s.hi[1]],
-                            Side::Left => [s.lo[0], q[1]],
-                            Side::Right => [s.hi[0], q[1]],
-                        })
-                    });
-                    let flat: Vec<P2> = flat.collect();
-                    p.chain(&flat, way, on(line));
-                }
-                Sizes::Along(points, way, from, out) => {
-                    let flat: Vec<P2> = points.iter().map(|q| on(s.view.eye.flat(*q))).collect();
-                    let (line, way, _) = s.slant(from, way, out, k);
-                    p.chain(&flat, way, on(line));
-                }
-            }
+        for (points, way, line) in self.rows(s, p.scale) {
+            let points: Vec<P2> = points.into_iter().map(on).collect();
+            p.chain(&points, way, on(line));
         }
     }
 
     /// Where the plane of the view `s` goes through the view `m`: a short thick line at each
     /// end of it, with an arrow the way one looks and its letter.
     fn cut_marks(&self, p: &mut Paper, m: usize, zero: P2, s: &Shown, c: f64, name: &str) {
+        for (at, out, looks) in self.cut_ends(m, s, c, p.scale) {
+            p.cut_mark(plus(zero, at, 1.0), out, looks, name);
+        }
+    }
+
+    /// Where the two are at the scale, which way their lines go out, and which way they look.
+    fn cut_ends(&self, m: usize, s: &Shown, c: f64, scale: f64) -> Vec<(P2, P2, P2)> {
         let main = &self.shown[m];
         let e = &main.view.eye;
         let n = e.across(s.view.eye.toward());
         let long = (n[0] * n[0] + n[1] * n[1]).sqrt();
         if long < 0.7 {
-            return;
+            return Vec::new();
         }
         // A point of the plane on the paper of the main view.
         let at = [n[0] / long * c, n[1] / long * c];
         let looks = [-n[0] / long, -n[1] / long];
         if n[0].abs() > 0.1 && n[1].abs() > 0.1 {
             // At a slant: as far along it as the view goes.
-            for k in [-1.0, 1.0] {
+            let end = |k: f64| {
                 let out = [-looks[1] * k, looks[0] * k];
                 let room = [0, 1].map(|i| {
                     let edge = if out[i] > 0.0 { main.hi[i] } else { main.lo[i] };
                     (edge - at[i]) / out[i]
                 });
-                let end = plus(at, out, room[0].min(room[1]));
-                p.cut_mark(plus(zero, end, 1.0), out, looks, name);
-            }
-            return;
+                (plus(at, out, room[0].min(room[1])), out, looks)
+            };
+            return [-1.0, 1.0].map(end).to_vec();
         }
         let level = n[0].abs() < 0.1;
-        for far in [false, true] {
-            let (q, out) = if level {
+        let end = |far: bool| {
+            let k = if far { 1.0 } else { -1.0 };
+            if level {
                 let x = if far { main.hi[0] } else { main.lo[0] };
-                ([x, at[1]], [if far { 1.0 } else { -1.0 }, 0.0])
+                ([x, at[1]], [k, 0.0], looks)
             } else {
-                let y = main.beyond(at[0], looks[0].signum(), far, p.scale);
-                ([at[0], y], [0.0, if far { 1.0 } else { -1.0 }])
-            };
-            p.cut_mark(plus(zero, q, 1.0), out, looks, name);
-        }
+                let y = main.beyond(at[0], looks[0].signum(), far, scale);
+                ([at[0], y], [0.0, k], looks)
+            }
+        };
+        [false, true].map(end).to_vec()
     }
 }
 

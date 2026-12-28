@@ -189,10 +189,9 @@ fn a_flat_roof_has_no_rafters_to_offer() {
     assert_eq!(seen(dir.path())["roof"], Value::Null);
 }
 
-/// Nobody is offered rafters that `roof.run` refuses to work out. The day it takes a roof over an
-/// L, this test says that the screen may offer them there, too (`screen::over_a_rectangle`).
+/// Nobody is offered rafters that `roof.run` refuses to work out: those of a shed over an L.
 #[test]
-fn a_roof_over_an_l_has_no_rafters_to_offer_yet() {
+fn a_shed_over_an_l_has_no_rafters_to_offer() {
     let half = |a: Xyz, b: Xyz| {
         let of = |a: Mm, b: Mm| Mm((a.0 + b.0) / 2);
         Xyz(of(a.0, b.0), of(a.1, b.1), of(a.2, b.2))

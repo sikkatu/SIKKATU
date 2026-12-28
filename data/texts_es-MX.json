@@ -646,9 +646,11 @@
       "edge": "Cabrio del hastial",
       "jack": "Cabrio corto",
       "hip": "Limatesa",
+      "valley": "Limahoya",
       "purlin": "Correa",
       "ridge": "Viga de cumbrera",
       "post": "Poste",
+      "girder": "Viga bajo poste",
       "plate": "Solera",
       "batten": "Listones",
       "lookout": "Tabla de alero",
@@ -668,11 +670,16 @@
       "splice": "Empalme",
       "splice_post": "Empalme sobre un poste",
       "jack": "Cabrio corto en la limatesa",
+      "jack_valley": "Cabrio corto en la limahoya",
       "hip_foot": "Limatesa en la esquina de los muros",
+      "valley_foot": "Limahoya en la esquina de los muros",
       "hip_top": "Extremos superiores de las limatesas en la cumbrera",
       "hip_top_point": "Extremos superiores de las limatesas",
+      "valley_top": "Extremo superior de la limahoya",
       "post_top": "Cabeza del poste",
       "post_foot": "Pie del poste",
+      "post_girder": "Poste sobre viga",
+      "girder_end": "Extremo de la viga bajo poste",
       "batten": "Listones sobre los cabrios",
       "gable": "Alero del hastial",
       "brace": "Extremo del contraventeo"
@@ -682,15 +689,23 @@
       "angles_wide": "ángulos de 135° {leg}×{leg}×{wide}×{t}, {n} pzas., clavos {d}×{l} en cada uno: {a} y {b}",
       "covers": "dos cubrejuntas de madera {t}×{high} de {long} de largo, {n} pernos M{d} en {rows} hileras a cada lado de la junta",
       "covers_steel": "dos cubrejuntas de acero {t}×{high} de {long} de largo, {n} pernos M{d} en {rows} hileras a cada lado de la junta",
+      "covers_fitted": "dos cubrejuntas de acero {t}×{high} de {long} de largo, {n} pernos M{d} en {rows} hileras a cada lado de la junta, con los extremos de las piezas ajustados a tope",
       "bent": "cartelas soldadas de acero {t}×{high} por ambos lados, {n} pernos M{d} ({rows} hileras) en la limatesa y {m} pernos M{e} en la cumbrera",
       "bent_point": "cartelas soldadas de acero {t}×{high} por ambos lados, {n} pernos M{d} ({rows} hileras) en cada limatesa",
+      "bent_star": "cartelas soldadas de acero {t}×{high} por ambos lados de cada pieza, {n} pernos M{d} ({rows} hileras) en la limahoya y en cada limatesa, {m} pernos M{e} en la cumbrera",
+      "bent_short": "la limatesa corta entre cartelas continuas {t}×{high}×{long}, sobre una repisa {s}×{shelf}",
+      "bent_short_bolts": "{n} pernos M{d} en la limatesa corta",
+      "bent_alone": "cartelas continuas {t}×{high}×{long}, sin madera entre ellas, desde lo alto de la limahoya hasta lo alto de las limatesas",
       "shelf": "repisa {t}×{long} bajo la limatesa",
       "shelf_ridge": "repisa {t}×{long} sobre la cumbrera",
       "shelf_over": "repisa {t}×{long} sobre la limatesa",
       "shelf_under": "repisa {t}×{long} bajo la cumbrera",
+      "shelf_legs": "repisa {t}×{long} bajo cada una",
+      "shelf_legs_over": "repisa {t}×{long} sobre cada una",
       "nails": "clavos {d}×{l}, {n} en cada cabrio",
       "screws": "tornillos {d}×{l}, {n} en cada cabrio",
       "cap": "cabeza de acero {t}×{wide}×{long} con placas laterales de {side} mm, pernos M{d}: {n} en el poste y {n} en la viga de arriba",
+      "hanger": "estribo soldado de acero de {t} mm: placa trasera {wide}×{high} con {n} tornillos {d}×{l}, repisa de {shelf} bajo el cabrio, placas laterales {cheek}×{up} y un perno M{e} que las atraviesa",
       "studs": "espárragos M{d} cada {step}, {deep} dentro del concreto, rondanas {washer}×{washer}",
       "shoe": "zapata de acero {t}×{wide}×{long} con {n} espárragos M{d}, {m} pernos M{e}",
       "shoe_welded": "zapata de acero {t}×{wide}×{long} con {n} espárragos M{d}, la pieza va soldada a ella",
@@ -710,10 +725,13 @@
       "sharp": "Clavos anillados {d}×{l} para los ángulos",
       "screws": "Tornillos {d}×{l}",
       "butt": "Soldadura a tope con penetración completa",
-      "weld": "Soldadura, cateto {leg}"
+      "weld": "Soldadura, cateto {leg}",
+      "valley_board": "Entablado de la limahoya de {t} de espesor, franja de {wide}",
+      "valley_gutter": "Canal de limahoya de lámina galvanizada, sobre el entablado"
     },
     "pieces": {
       "base": "Placa base",
+      "back": "Placa trasera",
       "side": "Placa lateral",
       "seat": "Asiento",
       "gusset": "Cartela",
@@ -733,6 +751,8 @@
       "steel_pair": "dos tubos {name} lado a lado",
       "askew": "girado 45° respecto a la viga",
       "notch": "rebaje {long}×{deep}",
+      "over": "esquina superior cortada {long}×{deep}",
+      "tip": "esquina aguda cortada {n}×{n}",
       "cut": "{b}×{h}, cortada de {from}",
       "strap": "fleje perforado {b}×{h}",
       "flat": "solera {b}×{h}"
@@ -823,12 +843,17 @@
       "stack": "Una solera armada de varias piezas, una sobre otra: cepillar la de arriba a la altura y unirlas entre sí; los espárragos las atraviesan todas.",
       "steel": "Acero con límite de fluencia de 245 MPa y electrodos para él. Limpiar las soldaduras, aplicar primario y pintar dos manos.",
       "box": "Soldar dos canales boca con boca para formar un cajón: arriba y abajo cordones de 50 mm cada 300 mm, cateto 3.",
+      "caps": "Cerrar los extremos de tubos y cajones, y las esquinas que se les cortan, con placa de {cap} mm soldada en todo el contorno.",
       "backs": "Los canales de los cabrios y de los cabrios cortos van con el alma a la derecha, mirando pendiente arriba; los de los cabrios extremos, con el alma hacia la casa.",
+      "backs_valley": "Los canales de los cabrios y de los cabrios cortos van con el alma a la derecha, mirando pendiente arriba; los de los cabrios extremos, con el alma hacia la casa; junto al pie de la limahoya, con el alma del lado opuesto a ella.",
       "straps": "Contraventeos: {strap} en cruz sobre los cabios, bajo los listones, del muro a la cumbrera. Tensarlos. Doblar los extremos sobre el costado del cabio y clavarlos: clavos {nail}, {ends} en cada extremo y {each} más en cada cabio bajo el fleje. Abajo clavar el fleje también al durmiente.",
       "flats": "Contraventeos: {strap} en cruz sobre los cabios, bajo los listones, del muro a la cumbrera. Soldarlos a cada cabio por ambos lados; en los extremos, soldadura de {long}, cateto {ends}.",
       "sets": "Colocar los espárragos y las placas ahogadas según la planta {sheet} antes de colar el concreto y fijarlos a la cimbra: después ya no se pueden mover.",
       "missing": "En el cálculo del techo aún no entran los sismos. Construir con estos planos cuando ya estén incluidos.",
-      "open": "En las limatesas, ángulos de 135° sin nervio. Si no se venden, abrir ángulos rectos sin nervio del mismo espesor."
+      "open": "Los cabrios cortos se fijan con ángulos de 135° sin nervio. Si no se venden, abrir ángulos rectos sin nervio del mismo espesor.",
+      "filler": "Un cabrio corto o su ángulo puede caer sobre la tabla de una unión de la limatesa o de la limahoya. Donde la tabla termina ahí, o queda más baja que el canto superior de la limatesa o limahoya, clavar a esta un recorte del mismo espesor, con clavos del doble de su espesor: el extremo del cabrio y el ángulo deben apoyar por completo en madera.",
+      "one": "Donde la solera termina junto a un cabrio y no hay lugar para el segundo ángulo, basta con uno del otro lado.",
+      "valley": "Limahoya: entre los listones, entablado continuo del mismo espesor, {board} mm a cada lado del eje. Encima, canal de lámina galvanizada con traslapes de {lap} mm a favor del agua; la cubierta entra en el canal al menos {over} mm por cada lado."
     },
     "told": {
       "concrete": [
@@ -859,9 +884,25 @@
         "Cubrejuntas de acero {t}×{high}, {n} pzas.",
         "largo {long}\ndebajo, los extremos soldados a tope\ncon penetración completa"
       ],
+      "board_beside": [
+        "Tabla de la unión",
+        "tabla {t}×{high}"
+      ],
+      "offcut": [
+        "Recorte de tabla de {t}",
+        "clavado, ver las notas"
+      ],
+      "covers_fitted": [
+        "Cubrejuntas de acero {t}×{high}, {n} pzas.",
+        "largo {long}\nextremos de las piezas\najustados a tope"
+      ],
       "base": [
         "Placa base {t}×{wide}×{long}",
         ""
+      ],
+      "back": [
+        "Placa trasera {t}×{wide}×{long}",
+        "{n} tornillos {d}×{l}"
       ],
       "side": [
         "Placa lateral {t}×{wide}×{long}, {n} pzas.",
@@ -882,6 +923,10 @@
       "shelf": [
         "Repisa {t}×{wide}×{long}, {n} pzas.",
         "soldada a las cartelas, cateto 4"
+      ],
+      "shelf_alone": [
+        "Repisa {t}×{wide}×{long}",
+        "soldada en todo el contorno, cateto 4"
       ],
       "tiles": [
         "Teja",
@@ -927,6 +972,10 @@
         "Perno M{d}×{l}, {n} pzas.",
         "rondanas bajo la cabeza y la tuerca"
       ],
+      "sunk": [
+        "embutidos en la cubrejunta bajo un cabrio corto",
+        ""
+      ],
       "stud": [
         "Espárrago M{d}, {n} pzas.",
         "{deep} dentro del concreto, abajo tuerca con rondana"
@@ -959,6 +1008,7 @@
     "bolt_near": "un perno de la unión «{joint}» está a {got} mm de un borde, de un extremo o del perno vecino y debe estar a {want}",
     "loose": "un elemento de fijación de la unión «{joint}» no sujeta nada",
     "on_stud": "{of} queda sobre un espárrago",
+    "studs_near": "dos espárragos quedan en el concreto a {got} mm uno del otro, y se necesitan {want}",
     "beyond": "en la unión «{joint}» una placa de acero sobresale de aquello a lo que va soldada o sobre lo que descansa",
     "build_hint": "Llame de nuevo a roof.run; si el aviso sigue, el programa se equivoca aquí: no construya con esta unión."
   },

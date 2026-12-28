@@ -107,7 +107,7 @@ impl Stuff {
     }
 
     /// The part of the strength of `p` the force `f` needs, and in what way; `notch` is how deep
-    /// the member is cut there from below.
+    /// the member is cut there from below, or how much of its upper corner is cut off.
     pub fn used(self, p: &Profile, f: &Force, l: Lasts, free: &Free, notch: f64) -> (f64, Why) {
         let r = rules();
         let share = self.share(l);
@@ -136,6 +136,7 @@ impl Stuff {
                 along + across / strong
             }
             RafterKind::Steel => {
+                let left = 1.0 - notch / p.high;
                 let slender = (free.up / iy).max(free.aside / iz);
                 let phi = buckles(self, slender, p.strong);
                 let turns = if p.made.n > 1 || p.made.tube {
@@ -161,7 +162,7 @@ impl Stuff {
                 };
                 press / (phi * p.area) / p.strong
                     + pull / p.area / p.strong
-                    + f.my.abs() / (turns * p.wy) / p.strong
+                    + f.my.abs() / (turns * p.wy * left * left) / p.strong
                     + f.mz.abs() / p.wz / p.strong
             }
         };
@@ -170,7 +171,10 @@ impl Stuff {
                 let left = 1.0 - notch / p.high;
                 f.v.abs() / (p.web * left) / (r.timber.shear_mpa * share)
             }
-            RafterKind::Steel => f.v.abs() / p.web / (0.58 * p.strong),
+            RafterKind::Steel => {
+                let left = 1.0 - notch / p.high;
+                f.v.abs() / (p.web * left) / (0.58 * p.strong)
+            }
         };
         if shear > bend {
             (shear, Why::Shear)

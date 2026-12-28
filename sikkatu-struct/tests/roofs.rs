@@ -493,11 +493,72 @@ fn columns_rise_to_the_roof_where_a_beam_joins_them() {
             (vec![3000, 3000], 0)
         );
     }
-    // The columns in the gables reach the roof too.
+    // The columns in the gables reach the roof too. Those inside stand free for almost 5 m over the
+    // storey: twice that in sides of a twentieth of it is 500 mm, and half of these are 250 mm lower
+    // than the ridge.
     assert_eq!(
         tops(&[0, 3000, 7000, 12000], &[0, 5000, 10000], RoofKind::Gable),
-        (vec![7850, 7850], 3)
+        (vec![7750, 7750], 3)
     );
+}
+
+/// One that stands free so high that it has to be wider than others goes on up under the ridge of
+/// a steep gable: with all of its head it stays under the slopes, though it has grown for that.
+#[test]
+fn a_wide_column_ends_under_the_slopes() {
+    let (w, d) = (11_800, 15_000);
+    let r = roof(RoofKind::Gable, [0, 0, w, d], 300);
+    let p = house(&[0, 3900, 7400, w], &[0, 3600, 7300, 10_700, d], r);
+    let side = |c: &sikkatu_model::Column| {
+        let s = p.lib.sections.iter().find(|s| s.id == c.section);
+        s.unwrap().h_mm.0
+    };
+    let wide = p.structure.columns.iter().filter(|c| side(c) > 400);
+    assert!(wide.count() >= 4);
+    for c in p.structure.columns.iter().filter(|c| c.top_z_mm.0 > 3000) {
+        let y = node_at(&p, &c.node.y);
+        for y in [y - side(c) / 2, y + side(c) / 2] {
+            assert!(c.top_z_mm.0 <= 3000 + y.min(d - y), "{} at {y}", c.id);
+        }
+    }
+}
+
+/// A gable that turns with the wings of a house has a valley: a post of its frame has to stand
+/// there, on a beam at the top of the storey. The columns end with that, those under its ridges
+/// too, and no beam lies higher.
+#[test]
+fn columns_end_with_their_storey_under_a_valley() {
+    let r = [
+        (0, 0),
+        (14_000, 0),
+        (14_000, 8000),
+        (8000, 8000),
+        (8000, 14_000),
+        (0, 14_000),
+    ];
+    let (c, e, n) = ((4000, 4000), (14_000, 4000), (4000, 14_000));
+    let rings = [
+        vec![r[0], r[1], e, c],
+        vec![r[2], r[3], c, e],
+        vec![r[3], r[4], n, c],
+        vec![r[5], r[0], c, n],
+    ];
+    let mut over = roof(RoofKind::Gable, [0, 0, 1000, 1000], 0);
+    let up = |q: (i64, i64)| Xyz::new(q.0, q.1, if [c, e, n].contains(&q) { 7000 } else { 3000 });
+    let plane = |ring: Vec<(i64, i64)>| RoofPlane {
+        points: ring.into_iter().map(up).collect(),
+    };
+    over.planes = rings.into_iter().map(plane).collect();
+    let lines = [0, 4000, 8000, 14_000];
+    let p = house_of(&r, &lines, &lines, over);
+    let tops: Vec<i64> = p.structure.columns.iter().map(|c| c.top_z_mm.0).collect();
+    assert!(
+        tops.len() >= 10 && tops.iter().all(|z| *z == 3000),
+        "{tops:?}"
+    );
+    let node = |c: &sikkatu_model::Column| (node_at(&p, &c.node.x), node_at(&p, &c.node.y));
+    assert!(p.structure.columns.iter().any(|q| node(q) == c));
+    assert!(p.structure.beams.iter().all(|b| top(b) <= 3000));
 }
 
 /// The top of a beam: that of its storey unless it says another.

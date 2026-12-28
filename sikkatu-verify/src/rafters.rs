@@ -28,7 +28,9 @@ use sikkatu_model::rafters::{
 };
 use sikkatu_model::roof::{measure, slopes_of};
 use sikkatu_model::solid::P3;
-use sikkatu_model::{Beam, BeamKind, Code, GrdId, Issue, Project, Roof, RoofKind, Sha256Hex};
+use sikkatu_model::{
+    Beam, BeamKind, Code, Column, GrdId, Issue, Project, Roof, RoofKind, Sha256Hex,
+};
 use sikkatu_norms::weights::{weights, G};
 
 use crate::carpentry::{in_concrete, wrong, Kind};
@@ -44,8 +46,8 @@ pub const FLAT_ROOF: &str = "flat-roof";
 const SUM_OFF: f64 = 0.03;
 const SUM_KN: f64 = 1.0;
 /// How much more of its strength than all a member may need: the supports of this way do not
-/// give, those of the frame do.
-const OVER: f64 = 1.05;
+/// give, and nothing leans on anything; those of the frame do.
+const OVER: f64 = 1.1;
 /// How far beside a line in plan a point still lies on it, mm.
 const ON_LINE_MM: f64 = 30.0;
 
@@ -132,6 +134,9 @@ fn joint_name(joint: Option<(JointKind, Option<PartKind>)>) -> String {
     let Some((kind, of)) = joint else {
         return String::new();
     };
+    if let Some(own) = kind.named(of).and_then(|k| names.joints.get(k)) {
+        return own.clone();
+    }
     let key = |v: Value| v.as_str().unwrap_or_default().to_string();
     let of = of.map(|k| key(serde_json::json!(k)));
     let kind = key(serde_json::json!(kind));
@@ -196,8 +201,20 @@ impl Way {
 struct Whole<'a> {
     part: &'a Part,
     way: Way,
+    /// The height of its lower end.
+    z: f64,
     /// The tangent of its steepest piece.
     tan: f64,
+    /// Where it bends, or ends, and the tangents before that and beyond.
+    bend: (f64, [f64; 2]),
+}
+
+impl Whole<'_> {
+    /// How high it is `at` mm along it, seen from above.
+    fn height(&self, at: f64) -> f64 {
+        let (bend, [low, up]) = self.bend;
+        self.z + low * at.min(bend) + up * (at - bend).max(0.0)
+    }
 }
 
 /// What lies on a roof, kPa: the covering with the ceiling under it, by the slope; by the plan
@@ -396,12 +413,14 @@ impl<'a> Judge<'a> {
         let mut out = Vec::new();
         for (m, part) in all.iter().filter(|(m, _)| begins(m)) {
             let up = all.iter().find(|(o, _)| goes_on(m, o)).map(|(o, _)| *o);
-            let steep = up.map_or(tan(m), |o| tan(o).max(tan(m)));
             let end = up.unwrap_or(m);
+            let both = [tan(m), tan(end)];
             out.push(Whole {
                 part,
+                z: m.a[2] as f64,
                 way: Way::new(flat(m.a), flat(end.b)),
-                tan: steep,
+                tan: both[0].max(both[1]),
+                bend: (Way::new(flat(m.a), flat(m.b)).long, both),
             });
         }
         out
@@ -438,6 +457,10 @@ impl<'a> Judge<'a> {
     fn carries(&self, m: &Made) -> f64 {
         let n = numbers();
         let count = f64::from(m.n);
+        if m.t_mm.is_some_and(|t| t >= m.b_mm) {
+            // A flat bar on its edge.
+            return count * m.b_mm * m.h_mm * m.h_mm / 6.0 * n.steel;
+        }
         if m.t_mm.is_some() {
             let w = m.name.as_ref().and_then(|k| n.profiles.get(k));
             return count * w.copied().unwrap_or(0.0) * n.steel;
@@ -473,14 +496,24 @@ impl<'a> Judge<'a> {
         }
     }
 
-    /// Where a rafter rests: its foot, the beams and purlins it crosses, its top.
+    /// Where a rafter rests: its foot, on the wall or at the side of a valley, the beams and
+    /// purlins it crosses, its top.
     fn rests(&self, r: &Whole, purlins: &[Whole], feet: &[P2], leans: bool) -> Vec<Vec<f64>> {
         let mut on: Vec<f64> = feet.iter().filter_map(|q| r.way.at(*q)).collect();
         on.extend(purlins.iter().filter_map(|p| r.way.crossed(&p.way)));
+        if self.hangs(r) {
+            on.push(0.0);
+        }
         if leans {
             return with_top(on, r.way.long, self.lever());
         }
         vec![sorted(on)]
+    }
+
+    /// Whether a rafter begins at the side of a valley inside the walls: it has no foot on them.
+    fn hangs(&self, r: &Whole) -> bool {
+        let walls = self.feet(FootKind::Plate);
+        r.part.kind == PartKind::Jack && !walls.iter().any(|q| r.way.at(*q).is_some())
     }
 
     /// The members that need too much of their strength: the mark and how much.
@@ -489,7 +522,8 @@ impl<'a> Judge<'a> {
         let mut feet = self.feet(FootKind::Plate);
         feet.extend(self.feet(FootKind::Beam));
         let purlins = self.whole(&[PartKind::Purlin]);
-        let hips = self.whole(&[PartKind::Hip]);
+        let hips = self.whole(&[PartKind::Hip, PartKind::Valley]);
+        let valleys_there = hips.iter().any(|h| h.part.kind == PartKind::Valley);
         let rafters = self.whole(&[PartKind::Rafter, PartKind::Edge, PartKind::Jack]);
         let posts: Vec<P2> = self.feet(FootKind::Post);
         let shed = self.roof.kind == RoofKind::Shed;
@@ -509,48 +543,63 @@ impl<'a> Judge<'a> {
             );
             [lo, hi]
         };
-        // Half of the way to the next one on each side of it, by the drawing; beyond the last one
-        // by a hip as much as on its other side. With each how long the next one is.
+        // Half of the way to the next one of the slope on each side of it, by the drawing; beyond
+        // the last one by a hip as much as on its other side. With each where along this one that
+        // one begins and ends.
         let bays = |r: &Whole| {
-            let mut both = [(f64::MAX, 0.0); 2];
+            let mut both = [(f64::MAX, 0.0, 0.0); 2];
             for o in &rafters {
                 let v = [o.way.a[0] - r.way.a[0], o.way.a[1] - r.way.a[1]];
                 let along = v[0] * r.way.u[0] + v[1] * r.way.u[1];
                 let aside = v[1] * r.way.u[0] - v[0] * r.way.u[1];
                 let same = o.way.u[0] * r.way.u[0] + o.way.u[1] * r.way.u[1] > 0.99;
-                if same && along.abs() < ON_LINE_MM && aside.abs() > ON_LINE_MM {
+                // Of one that begins farther in, at a valley, the foot is as high as the other
+                // one is there.
+                let higher = if along > 0.0 {
+                    r.height(along) - o.z
+                } else {
+                    o.height(-along) - r.z
+                };
+                let flat = along.abs() < ON_LINE_MM || higher.abs() < ON_LINE_MM && valleys_there;
+                if same && flat && aside.abs() > ON_LINE_MM {
                     let k = usize::from(aside > 0.0);
                     if aside.abs() < both[k].0 {
-                        both[k] = (aside.abs(), o.way.long);
+                        both[k] = (aside.abs(), along, along + o.way.long);
                     }
                 }
             }
             let one = both[0].0.min(both[1].0).min(step);
             both.map(|b| {
                 if b.0 == f64::MAX {
-                    (one, r.way.long - one)
+                    (one, 0.0, r.way.long - one)
                 } else {
                     b
                 }
             })
         };
         // Past the end of a shorter one beside it the battens go from a rafter to the hip: half of
-        // that way is ever less, up to nothing where it ends on the hip itself.
+        // that way is ever less, up to nothing where it ends on the hip itself. So they do before
+        // the foot of one that begins farther up a valley.
         let beside_hip = |r: &Whole| -> Vec<(f64, f64)> {
             const PARTS: u32 = 8;
-            let shorter = bays(r)
-                .into_iter()
-                .filter(|(_, long)| *long < r.way.long - ON_LINE_MM);
-            let less = shorter.flat_map(|(bay, long)| {
-                let from = long.max(0.0);
-                let part = (r.way.long - from) / f64::from(PARTS);
-                (0..PARTS).map(move |i| {
-                    let at = f64::from(i) + 0.5;
-                    (
-                        from + at * part,
-                        -bay / 2.0 * at / f64::from(PARTS) * part * 1e-3,
-                    )
-                })
+            let less = bays(r).into_iter().flat_map(|(bay, begins, ends)| {
+                let part = |i: u32| (f64::from(i) + 0.5) / f64::from(PARTS);
+                let over = (ends < r.way.long - ON_LINE_MM).then_some(ends.max(0.0));
+                let under = (begins > ON_LINE_MM).then_some(begins.min(r.way.long));
+                let over = over.into_iter().flat_map(move |from| {
+                    let long = r.way.long - from;
+                    (0..PARTS).map(move |i| {
+                        let by = bay / 2.0 * part(i) * long / f64::from(PARTS) * 1e-3;
+                        (from + part(i) * long, -by)
+                    })
+                });
+                let under = under.into_iter().flat_map(move |to| {
+                    (0..PARTS).map(move |i| {
+                        let by = bay / 2.0 * (1.0 - part(i)) * to / f64::from(PARTS) * 1e-3;
+                        (part(i) * to, -by)
+                    })
+                });
+                over.chain(under).collect::<Vec<_>>()
             });
             less.filter(|_| r.part.kind == PartKind::Jack).collect()
         };
@@ -607,13 +656,22 @@ impl<'a> Judge<'a> {
                 let top = [0, 1].map(|k| r.way.a[k] + r.way.u[k] * r.way.long);
                 on_hips.push((top, *p));
             }
+            // And on its valley.
+            if let (true, Some(p)) = (self.hangs(r), o.stands.first()) {
+                on_hips.push((r.way.a, *p));
+            }
         }
         for h in &hips {
-            let on: Vec<f64> = feet
+            let mut on: Vec<f64> = feet
                 .iter()
                 .chain(&posts)
                 .filter_map(|q| h.way.at(*q))
                 .collect();
+            // One between two ridges hangs at its lower end too.
+            let walls = self.feet(FootKind::Plate);
+            if !walls.iter().any(|q| h.way.at(*q).is_some()) {
+                on.push(0.0);
+            }
             // It goes in from the wall by its length over the root of two.
             let ways = with_top(on, h.way.long, self.lever() * 2f64.sqrt());
             // A jack rafter ends at the side of the hip.
@@ -668,7 +726,9 @@ impl<'a> Judge<'a> {
     fn slack(&self) -> Vec<(String, f64)> {
         const FACES: f64 = 1.3;
         const LEANS: f64 = 0.02;
-        if !matches!(self.roof.kind, RoofKind::Gable | RoofKind::Shed) {
+        // Hips and valleys keep the rafters from falling over themselves.
+        let hips = !self.members(&[PartKind::Hip]).is_empty();
+        if !matches!(self.roof.kind, RoofKind::Gable | RoofKind::Shed) || hips {
             return Vec::new();
         }
         let rafters = self.members(&[PartKind::Rafter, PartKind::Edge]);
@@ -769,7 +829,20 @@ impl<'a> Judge<'a> {
         let m = measure(&slopes_of(self.roof));
         let borne =
             |p: &&Part| !matches!(p.kind, PartKind::Plate | PartKind::Batten | PartKind::Brace);
-        let own: f64 = self.frame.parts.iter().filter(borne).map(|p| p.kg).sum();
+        // A part is bought by the piece it is cut from; what its ends lose does not lie there.
+        let left = |p: &Part| {
+            let one = self.frame.members.iter().find(|m| m.mark == p.mark);
+            let [a, b] = one.map_or([[0; 3]; 2], |m| [m.a, m.b]);
+            let way = [0, 1, 2].map(|k| (b[k] - a[k]) as f64);
+            let long = way.iter().map(|v| v * v).sum::<f64>().sqrt();
+            if long > 0.0 {
+                (long / p.length_mm as f64).min(1.0)
+            } else {
+                1.0
+            }
+        };
+        let own = self.frame.parts.iter().filter(borne);
+        let own: f64 = own.map(|p| p.kg * left(p)).sum();
         let weight = m.area_mm2 / 1e6 * self.covering() + own * G / 1000.0;
         let more = self.above.fell.max(self.above.men) * m.plan_mm2 / 1e6;
         let feet = &self.frame.feet;
@@ -782,8 +855,9 @@ impl<'a> Judge<'a> {
     }
 }
 
-/// The beams the roof stands on, each with its outer corners.
-fn beams(p: &Project) -> Vec<(String, P3, P3)> {
+/// The concrete under the roof, each piece with its outer corners: the beams it stands on, and
+/// what goes up of the columns over the storey.
+fn concrete(p: &Project) -> Vec<(String, P3, P3)> {
     let on = |id: &GrdId| {
         p.grid
             .iter()
@@ -812,12 +886,27 @@ fn beams(p: &Project) -> Vec<(String, P3, P3)> {
             [a[0].max(c[0]) + more[0], a[1].max(c[1]) + more[1], top],
         ))
     };
-    p.structure
-        .beams
-        .iter()
-        .filter(|b| b.kind == BeamKind::Roof)
-        .filter_map(of)
-        .collect()
+    let storeys = p.levels.iter();
+    let top = storeys.map(|l| l.elevation_mm.0 + l.height_mm.0).max();
+    let post = |c: &Column| {
+        let top = top.filter(|t| c.top_z_mm.0 > *t)?;
+        let s = p.lib.sections.iter().find(|s| s.id == c.section)?;
+        let at = [on(&c.node.x)?, on(&c.node.y)?];
+        let sides = match c.rotation_deg % 180 {
+            90 => [s.h_mm, s.b_mm],
+            _ => [s.b_mm, s.h_mm],
+        };
+        let half = sides.map(|v| v.0 as f64 / 2.0);
+        Some((
+            c.id.to_string(),
+            [at[0] - half[0], at[1] - half[1], top as f64],
+            [at[0] + half[0], at[1] + half[1], c.top_z_mm.0 as f64],
+        ))
+    };
+    let beams = p.structure.beams.iter();
+    let beams = beams.filter(|b| b.kind == BeamKind::Roof).filter_map(of);
+    let columns = p.structure.columns.iter().filter_map(post);
+    beams.chain(columns).collect()
 }
 
 fn near(a: [i64; 3], b: [i64; 3]) -> bool {
@@ -862,7 +951,7 @@ pub fn issues(model: &Project, f: &RoofFrame, rules: Option<&Sha256Hex>) -> Vec<
         out.push(Issue::new(Code::UtilOver, ids(), &detail));
     }
     // What cannot be built.
-    let into = in_concrete(f, &beams(model));
+    let into = in_concrete(f, &concrete(model));
     for w in wrong(f).into_iter().chain(into) {
         let vars = [
             ("joint", joint_name(w.joint)),
@@ -877,6 +966,7 @@ pub fn issues(model: &Project, f: &RoofFrame, rules: Option<&Sha256Hex>) -> Vec<
             (Kind::Near, _) => "bolt_near",
             (Kind::Loose, _) => "loose",
             (Kind::OnStud, _) => "on_stud",
+            (Kind::Studs, _) => "studs_near",
             (Kind::Beyond, _) => "beyond",
         };
         let detail = [("detail", text(key, &vars.collect::<Vec<_>>()))];

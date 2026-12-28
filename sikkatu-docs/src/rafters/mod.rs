@@ -5,8 +5,8 @@
 //! A sheet is a DXF of its own, in millimetres of the house, with a frame and a title block
 //! ([`crate::paper`]): what the roof was reckoned for and what it is made of; the whole frame
 //! from above one corner; the plan of the plates, the posts and all that stands in the concrete
-//! before it is poured; the plan of the rafters; two sections; every kind of joint in two or
-//! three views with its sizes; the members as they are cut. The words are those of
+//! before it is poured; the plan of the rafters; two sections, over a house that is no rectangle
+//! more of them; every kind of joint in two or three views with its sizes; the members as they are cut. The words are those of
 //! `data/texts_*.json`, object `rafters`.
 
 use sikkatu_model::rafters::{JointKind, RoofFrame};
@@ -15,12 +15,15 @@ use sikkatu_model::Project;
 use crate::paper::{sheets, Paper, Title, P2};
 
 mod buy;
+mod cover;
 mod cuts;
 mod house;
 mod joint;
+mod notes;
 mod parts;
 mod plan;
 mod table;
+mod valley;
 mod whole;
 mod words;
 
@@ -31,9 +34,6 @@ use house::House;
 use joint::{free, Drawing};
 use table::Table;
 
-/// How many times as small as it is a joint is drawn: the first of these at which it has room on
-/// a sheet.
-const JOINT_SCALES: [f64; 4] = [10.0, 15.0, 20.0, 25.0];
 /// Between two joints on a sheet, millimetres of paper.
 const JOINTS_APART: P2 = [10.0, 6.0];
 
@@ -160,14 +160,15 @@ fn spread(all: &mut [Drawing]) -> Vec<Spread> {
     // The two scales a joint may have.
     let mut may: Vec<[bool; 2]> = Vec::new();
     for d in all.iter_mut() {
+        let own = d.scales();
         let mut high = |k: f64| place(d, k, &[]).map(|_| d.size[1]);
-        let two = JOINT_SCALES[..2]
+        let two = own[..2]
             .iter()
             .find(|k| high(**k).is_some_and(|h| h <= HALF_MM));
-        let one = || JOINT_SCALES.iter().find(|k| high(**k).is_some());
-        let last = &JOINT_SCALES[JOINT_SCALES.len() - 1];
+        let one = || own.iter().find(|k| high(**k).is_some());
+        let last = &own[own.len() - 1];
         scales.push(*two.or_else(one).unwrap_or(last));
-        may.push([0, 1].map(|k| high(JOINT_SCALES[k]).is_some()));
+        may.push([0, 1].map(|k| high(own[k]).is_some()));
     }
     // Another scale for one of them where that saves a sheet.
     let mut count = pack(all, &scales).len();
@@ -176,7 +177,7 @@ fn spread(all: &mut [Drawing]) -> Vec<Spread> {
         for i in 0..all.len() {
             for k in [0, 1] {
                 let mut other = scales.clone();
-                other[i] = JOINT_SCALES[k];
+                other[i] = all[i].scales()[k];
                 if may[i][k] && other[i] != scales[i] {
                     let n = pack(all, &other).len();
                     if n < count {
@@ -201,9 +202,31 @@ fn lowered(text: &str) -> String {
     first + all.as_str()
 }
 
-/// The sheet the others are told on: what the roof was reckoned for, the sheets, what is to be
-/// bought.
-fn first(h: &House, names: &[(String, String)], lists: &[Table]) -> Result<Page, String> {
+/// The sheets with what is on them.
+fn sheet_list(names: &[(String, String)]) -> Table {
+    let w = words();
+    let heads = [
+        (w.column("sheet"), 18.0, false),
+        (w.column("title"), column() - 18.0, false),
+    ];
+    let mut list = Table::new(w.head("sheets"), &heads);
+    let row = |(n, t): &(String, String)| vec![n.clone(), t.clone()];
+    list.rows = names.iter().map(row).collect();
+    list.of_sheets = true;
+    list.fitted()
+}
+
+/// Whether the list of the sheets has room under the notes.
+fn under_notes(h: &House, list: &Table) -> Result<bool, String> {
+    let mut scratch = Paper::new(1.0)?;
+    let all = buy::notes(h.f);
+    let used = table::notes(&mut scratch, "", &all, [0.0; 2], column());
+    Ok(FIRST_MM + used + 6.0 + list.high() <= room()[1])
+}
+
+/// The sheet the others are told on: what the roof was reckoned for, the sheets, under that or
+/// `beside` it, what is to be bought.
+fn first(h: &House, list: &Table, beside: bool, lists: &[Table]) -> Result<Page, String> {
     let w = words();
     let mut paper = Paper::new(1.0)?;
     let [l, b, _, _] = sheets().margins_mm;
@@ -217,21 +240,16 @@ fn first(h: &House, names: &[(String, String)], lists: &[Table]) -> Result<Page,
         [top[0], top[1] - y],
         column,
     );
-    let heads = [
-        (w.column("sheet"), 18.0, false),
-        (w.column("title"), column - 18.0, false),
-    ];
-    let mut list = Table::new(w.head("sheets"), &heads);
-    list.rows = names
-        .iter()
-        .map(|(n, t)| vec![n.clone(), t.clone()])
-        .collect();
-    list.of_sheets = true;
-    let list = list.fitted();
-    list.draw(&mut paper, [top[0], top[1] - y - used - 6.0]);
     let mut down = y;
+    let right = top[0] + column + COLUMNS_APART;
+    if beside {
+        list.draw(&mut paper, [right, top[1] - down]);
+        down += list.high() + TABLES_APART;
+    } else {
+        list.draw(&mut paper, [top[0], top[1] - y - used - 6.0]);
+    }
     for t in lists {
-        t.draw(&mut paper, [top[0] + column + COLUMNS_APART, top[1] - down]);
+        t.draw(&mut paper, [right, top[1] - down]);
         down += t.high() + TABLES_APART;
     }
     Ok(Page {
@@ -269,8 +287,9 @@ const FIRST_MM: f64 = 12.0;
 const TABLES_APART: f64 = 8.0;
 
 /// All that holds the roof together, and the steel of its joints by their numbers: what has
-/// room over the title block of the first sheet, and what goes on in the schedule.
-fn lists(h: &House, numbers: &[String]) -> [Vec<Table>; 2] {
+/// room over the title block of the first sheet under what is `used` there, and what goes on in
+/// the schedule.
+fn lists(h: &House, numbers: &[String], mut used: f64) -> [Vec<Table>; 2] {
     let w = words();
     let room = room()[1] - sheets().title_mm[1] - FIRST_MM - 4.0;
     let heads = [
@@ -295,7 +314,6 @@ fn lists(h: &House, numbers: &[String]) -> [Vec<Table>; 2] {
     t.rows = buy::piece_rows(w, h.f, Some(numbers));
     all.extend(t.trimmed().parts(room));
     let mut out = [Vec::new(), Vec::new()];
-    let mut used = 0.0;
     for t in all {
         let more = t.high() + TABLES_APART;
         // One after another: none stands before one that comes before it.
@@ -373,9 +391,9 @@ pub fn papers(p: &Project, f: &RoofFrame) -> Result<Vec<(String, Vec<u8>)>, Stri
         .map(|d| Drawing::new(f, d, tops.clone()))
         .collect();
     let on = spread(&mut joints);
-    // The notes, the whole of it, two plans and two sections come before the joints.
+    // The notes, the whole of it, two plans and the sections come before the joints.
     let lines = cuts::cuts(&h);
-    const BEFORE: usize = 6;
+    let before = 4 + lines.len();
     let mut refs = Refs {
         numbers: vec![String::new(); joints.len()],
         sheets: vec![String::new(); joints.len()],
@@ -388,7 +406,7 @@ pub fn papers(p: &Project, f: &RoofFrame) -> Result<Vec<(String, Vec<u8>)>, Stri
         for (i, _) in &sheet.joints {
             last += 1;
             refs.numbers[*i] = last.to_string();
-            refs.sheets[*i] = number(BEFORE + n + 1);
+            refs.sheets[*i] = number(before + n + 1);
         }
     }
     for i in 0..joints.len() {
@@ -451,11 +469,23 @@ pub fn papers(p: &Project, f: &RoofFrame) -> Result<Vec<(String, Vec<u8>)>, Stri
     }
     let before = pages.len();
     pages.extend(parts::pages(&h)?);
-    let [on_first, rest] = lists(&h, &refs.numbers);
-    pages.extend(schedule(&h, rest)?);
-    let rest = pages[before..].iter().enumerate();
-    names.extend(rest.map(|(i, p)| (number(before + i + 2), p.title.clone())));
-    pages.insert(0, first(&h, &names, &on_first)?);
+    let told = names.len();
+    // Many sheets have no room under the notes: they are told in the other column.
+    let mut used = 0.0;
+    let (list, on_first) = loop {
+        let [on_first, rest] = lists(&h, &refs.numbers, used);
+        let more = schedule(&h, rest)?;
+        names.truncate(told);
+        let own = pages[before..].iter().chain(&more).enumerate();
+        names.extend(own.map(|(i, p)| (number(before + i + 2), p.title.clone())));
+        let list = sheet_list(&names);
+        if used > 0.0 || under_notes(&h, &list)? {
+            pages.extend(more);
+            break (list, on_first);
+        }
+        used = list.high() + TABLES_APART;
+    };
+    pages.insert(0, first(&h, &list, used > 0.0, &on_first)?);
     let count = pages.len();
     let date = date(p);
     let mut out = Vec::new();

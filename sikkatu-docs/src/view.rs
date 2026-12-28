@@ -283,59 +283,6 @@ fn straight(ring: Vec<P2>) -> Vec<P2> {
     }
 }
 
-/// The part of a body on the inner side of the plane through `at` that `out` looks out of.
-pub fn inside(s: &Solid, at: P3, out: P3) -> Solid {
-    let right = if out[2].abs() > 0.5 {
-        [1.0, 0.0, 0.0]
-    } else {
-        unit([-out[1], out[0], 0.0])
-    };
-    let eye = Eye::new(at, right, cross(out, right));
-    let seen = s.moved(|p| eye.see(p));
-    let back = |p: P3| {
-        let of = |k: usize| at[k] + eye.right[k] * p[0] + eye.up[k] * p[1] + eye.toward()[k] * p[2];
-        [of(0), of(1), of(2)]
-    };
-    let all = |f: &dyn Fn(f64) -> bool| seen.faces.iter().flatten().all(|p| f(p[2]));
-    if all(&|z| z <= 1e-6) {
-        return s.clone();
-    }
-    let mut out = Solid::default();
-    if all(&|z| z >= -1e-6) {
-        return out;
-    }
-    for f in &seen.faces {
-        let f = beyond(f, 0.0);
-        if f.len() > 2 {
-            out.faces.push(f.into_iter().map(back).collect());
-        }
-    }
-    for ring in section(&seen.faces, 0.0) {
-        let lid: Vec<P3> = ring.iter().map(|p| back([p[0], p[1], 0.0])).collect();
-        let next = |i: usize| lid[(i + 1) % lid.len()];
-        out.edges
-            .extend(lid.iter().enumerate().map(|(i, p)| [*p, next(i)]));
-        out.faces.push(lid);
-    }
-    for [a, b] in &seen.edges {
-        let (mut a, mut b) = (*a, *b);
-        if a[2] > -1e-6 && b[2] > -1e-6 {
-            continue;
-        }
-        if a[2] > 0.0 || b[2] > 0.0 {
-            let k = a[2] / (a[2] - b[2]);
-            let mid = [0, 1, 2].map(|i| a[i] + (b[i] - a[i]) * k);
-            if a[2] > 0.0 {
-                a = mid;
-            } else {
-                b = mid;
-            }
-        }
-        out.edges.push([back(a), back(b)]);
-    }
-    out
-}
-
 /// What `eye` sees of `bodies`; with `cut` everything nearer than the plane through that
 /// distance is taken away. Of what is farther than `deep` behind it nothing is drawn.
 pub fn look(bodies: &[Solid], eye: &Eye, cut: Option<f64>, deep: f64) -> Seen {
@@ -493,23 +440,6 @@ mod tests {
         assert_eq!(seen.cuts[0].1.len(), 8);
         let sum: f64 = 100.0 + 50.0 + 50.0 + 10.0 + 10.0 + 40.0 + 40.0 + 80.0;
         assert!((long(&seen, 0) - sum).abs() < 0.1);
-    }
-
-    #[test]
-    fn a_body_is_broken_off_at_a_plane() {
-        let b = Solid::upright([0.0; 3], [100.0, 50.0, 20.0]);
-        let s = inside(&b, [60.0, 0.0, 0.0], [1.0, 0.0, 0.0]);
-        assert!(
-            (s.volume() - 60.0 * 50.0 * 20.0).abs() < 1e-6,
-            "{}",
-            s.volume()
-        );
-        assert_eq!(s.faces.len(), 6);
-        // From below: what is left lies over the plane.
-        let s = inside(&b, [0.0, 0.0, 5.0], [0.0, 0.0, -1.0]);
-        assert!((s.volume() - 100.0 * 50.0 * 15.0).abs() < 1e-6);
-        assert_eq!(inside(&b, [-1.0, 0.0, 0.0], [1.0, 0.0, 0.0]).faces.len(), 0);
-        assert_eq!(inside(&b, [200.0, 0.0, 0.0], [1.0, 0.0, 0.0]), b);
     }
 
     #[test]

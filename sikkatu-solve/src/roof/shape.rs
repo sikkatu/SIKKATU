@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! The slopes of a pitched roof over a rectangle as its rafters see them: each with the wall it
-//! starts from, how it goes up and where it ends; and the concrete under it that can carry
-//! something.
+//! The slopes of a pitched roof as its rafters see them: each with the wall it starts from, how it
+//! goes up and where it ends; the hips, valleys and ridges they meet in; and the concrete under
+//! them that can carry something. Those over a house that is no rectangle are in [`super::wings`].
 
 use sikkatu_model::roof::Slope;
 use sikkatu_model::{
@@ -9,6 +9,34 @@ use sikkatu_model::{
 };
 
 use crate::scheme::V3;
+
+/// What a slope ends at beside its eaves.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Side {
+    Gable,
+    /// Over a corner of the house, or over one that looks into it.
+    Hip,
+    Valley,
+}
+
+/// A straight part of the edge a slope ends at above, or of the valley it begins at: between two
+/// places along its eaves, level or as much farther in as it goes aside.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Rim {
+    pub lo: f64,
+    pub hi: f64,
+    /// How far in it is at one place, and the way it goes farther from there: 1, -1, or 0 of a
+    /// level one.
+    pub s: f64,
+    pub t: f64,
+    pub way: f64,
+}
+
+impl Rim {
+    pub fn at(&self, s: f64) -> f64 {
+        self.t + self.way * (s - self.s)
+    }
+}
 
 /// One slope. A place on it is `s` along its eaves (the coordinate of the plan) and `t` in from
 /// the axis of its wall; the overhang has `t` below zero.
@@ -22,10 +50,13 @@ pub struct Face {
     /// The axes of the walls at the ends of its eaves.
     pub from: f64,
     pub to: f64,
-    /// How far in the ridge is, or the high wall of a shed.
+    /// How far in the ridge is, or the high wall of a shed; the highest of its ridges.
     pub deep: f64,
-    /// Its ends lean on hips.
-    pub hips: bool,
+    pub ends: [Side; 2],
+    /// Where it ends above, one part beside the other; and the valleys it begins at beyond its
+    /// own wall.
+    pub over: Vec<Rim>,
+    pub under: Vec<Rim>,
     pub eaves: f64,
     pub rake: f64,
     /// The top of the walls.
@@ -61,10 +92,37 @@ const ABOVE_MM: f64 = 175.0;
 const BELOW_MM: f64 = 75.0;
 /// How far above the bend of its slope the top of a short rafter is at the least.
 const JOINED_MM: f64 = 480.0;
+/// The same of one that begins on a valley: its upright end leaves less of it for the bolts.
+const HUNG_JOINED_MM: f64 = 540.0;
+/// A bay is at the most so much of a step where there is no other way.
+const WIDEST: f64 = 1.2;
+/// Rafters are laid out to so much.
+const BY_MM: f64 = 5.0;
+
+/// How much of the room it needs a rafter has that ends on a hip or a valley `t` in from the
+/// walls, with the head of a post under that at `post`.
+pub fn beside(t: f64, post: f64) -> f64 {
+    if t < post {
+        (post - t) / BELOW_MM
+    } else {
+        (t - post) / ABOVE_MM
+    }
+}
+
+/// How much of it a short one has beyond the line where its slope bends: right above that the
+/// two pieces of one that ends on a hip cannot be joined, right under it those of one that begins
+/// on a `valley`.
+pub fn joined(band: Option<(f64, f64)>, t: f64, valley: bool) -> f64 {
+    match band {
+        Some((_, to)) if valley && t < to => (to - t) / HUNG_JOINED_MM,
+        Some((_, to)) if !valley && t > to => (t - to) / JOINED_MM,
+        _ => 1.0,
+    }
+}
 
 /// The first of the ways to lay rafters out that keeps clear of all posts, or the one that comes
 /// nearest to it; `clear` tells the part of the room there has to be.
-fn clearest(ways: impl Iterator<Item = Vec<f64>>, clear: impl Fn(f64) -> f64) -> Vec<f64> {
+pub fn clearest(ways: impl Iterator<Item = Vec<f64>>, clear: impl Fn(f64) -> f64) -> Vec<f64> {
     let mut best: Option<(f64, Vec<f64>)> = None;
     for v in ways {
         let part = v.iter().map(|s| clear(*s)).fold(1.0, f64::min);
@@ -118,37 +176,110 @@ impl Face {
         }
     }
 
+    /// Whether hips or valleys are at both its ends.
+    pub fn hips(&self) -> bool {
+        !self.ends.contains(&Side::Gable)
+    }
+
     /// How far in the slope goes at `s`: to the ridge, or to the hip.
     pub fn top(&self, s: f64) -> f64 {
-        if self.hips {
-            self.deep.min(s - self.from).min(self.to - s)
-        } else {
-            self.deep
+        let here = self.over.iter().filter(|r| r.lo <= s && s <= r.hi);
+        let here = here.map(|r| r.at(s)).reduce(f64::min);
+        // Beyond its ends as its last part goes on.
+        let last = || match self.over.first() {
+            Some(r) if s < r.lo => Some(r.at(s)),
+            _ => self.over.last().map(|r| r.at(s)),
+        };
+        here.or_else(last).unwrap_or(self.deep)
+    }
+
+    /// How far in it begins at `s`: at the edge of the roof, beyond the wall, or at a valley.
+    pub fn low(&self, s: f64) -> f64 {
+        let valley = |k: usize| match k {
+            0 => self.from - s,
+            _ => s - self.to,
+        };
+        let own = (0..2).filter(|k| self.ends[*k] == Side::Valley).map(valley);
+        own.fold(-self.eaves, f64::max)
+    }
+
+    /// How much of it there is between two places along its eaves, by the plan: beyond the wall
+    /// and over the house.
+    pub fn between(&self, a: f64, b: f64) -> [f64; 2] {
+        let mut at = vec![a, b, self.from, self.to];
+        at.extend([self.from + self.eaves, self.to - self.eaves]);
+        at.extend(self.over.iter().flat_map(|r| [r.lo, r.hi]));
+        at.retain(|s| (a..=b).contains(s));
+        at.sort_by(f64::total_cmp);
+        let high = |s: f64| {
+            let (low, top) = (self.low(s), self.top(s));
+            [top.min(0.0) - low, top - low.max(0.0)].map(|v| v.max(0.0))
+        };
+        let mut out = [0.0; 2];
+        for w in at.windows(2) {
+            let (u, v) = (high(w[0]), high(w[1]));
+            for k in 0..2 {
+                out[k] += (u[k] + v[k]) / 2.0 * (w[1] - w[0]);
+            }
         }
+        out
     }
 
-    /// The widest bay between them.
-    pub fn widest(&self, step: f64, least: f64) -> f64 {
-        let all = self.places(step, least);
-        all.windows(2).map(|w| w[1] - w[0]).fold(0.0, f64::max)
+    /// Whether a rafter at `s` goes up to a ridge.
+    pub fn is_level(&self, s: f64) -> bool {
+        let on = |r: &&Rim| r.way == 0.0 && s >= r.lo - 1.0 && s <= r.hi + 1.0;
+        self.over.iter().any(|r| on(&r))
     }
 
-    /// Where the rafters lie: from end to end of a gable no farther than `step` from each other.
-    /// Beside a hip none comes to the end of the ridge, where the hips meet: the nearest ones
-    /// are half a step from it on both sides, and on from there step by step, so that those of
-    /// two slopes meet on the hip, down to the shortest one worth its while. They stand closer
-    /// where one would end on the head of a post ([`Keep`]), or a little farther apart.
-    pub fn places(&self, step: f64, least: f64) -> Vec<f64> {
-        /// How many bays more, and how much of the step at the least and at the most.
+    /// The part of its eaves under it, from the first place a rafter of it could be at to the
+    /// last one.
+    pub fn reach(&self) -> (f64, f64) {
+        let lo = self.over.iter().map(|r| r.lo).fold(self.from, f64::min);
+        let hi = self.over.iter().map(|r| r.hi).fold(self.to, f64::max);
+        (lo, hi)
+    }
+
+    /// Where the slope is so far in: the parts along its eaves.
+    pub fn across(&self, t: f64) -> Vec<(f64, f64)> {
+        let (lo, hi) = self.reach();
+        let mut at = vec![lo, hi];
+        for r in self.over.iter().chain(&self.under) {
+            at.extend([r.lo, r.hi]);
+            if r.way != 0.0 {
+                at.push(r.s + (t - r.t) * r.way);
+            }
+        }
+        at.retain(|s| (lo..=hi).contains(s));
+        at.sort_by(f64::total_cmp);
+        at.dedup();
+        let mut out: Vec<(f64, f64)> = Vec::new();
+        for w in at.windows(2) {
+            let mid = (w[0] + w[1]) / 2.0;
+            if self.top(mid) < t || self.low(mid) > t {
+                continue;
+            }
+            match out.last_mut() {
+                Some(o) if o.1 == w[0] => o.1 = w[1],
+                _ => out.push((w[0], w[1])),
+            }
+        }
+        out
+    }
+
+    /// Where the rafters of a slope over one side of a rectangle lie: from end to end of a gable
+    /// no farther than `step` from each other. Beside a hip none comes to the end of the ridge,
+    /// where the hips meet: the nearest ones are half a step from it on both sides, and on from
+    /// there step by step, so that those of two slopes meet on the hip, down to the shortest one
+    /// worth its while. They stand closer where one would end on the head of a post ([`Keep`]),
+    /// or a little farther apart.
+    fn places(&self, step: f64, least: f64) -> Vec<f64> {
+        /// How many bays more.
         const MORE: usize = 6;
-        const LEAST: f64 = 0.75;
-        const WIDEST: f64 = 1.2;
-        const BY_MM: f64 = 5.0;
         let on_ridge = |s: f64| {
             let far = self.keep.ridge.iter().map(|p| (p - s).abs() / CLEAR_MM);
             far.fold(1.0, f64::min)
         };
-        if !self.hips {
+        if !self.hips() {
             let (a, b) = (self.from, self.to);
             let n = ((b - a) / step - 1e-6).ceil().max(1.0) as usize;
             let of = |n: usize| {
@@ -172,20 +303,10 @@ impl Face {
         // head of a post however close they are, one after another.
         let top = self.deep.min(a - self.from);
         let on_hip = |t: f64| {
-            let far = |p: &f64| {
-                if t < *p {
-                    (p - t) / BELOW_MM
-                } else {
-                    (t - p) / ABOVE_MM
-                }
-            };
-            let clear = self.keep.hips.iter().map(far).fold(1.0, f64::min);
+            let posts = self.keep.hips.iter().map(|p| beside(t, *p));
             // Nor does it end so little above the line where the slope bends that its two pieces
             // cannot be joined.
-            match self.band {
-                Some((_, to)) if t > to => clear.min((t - to) / JOINED_MM),
-                _ => clear,
-            }
+            posts.fold(1.0, f64::min).min(joined(self.band, t, false))
         };
         // Of the way between the two at the end of the ridge the part below it.
         const PLATED: f64 = 0.4;
@@ -195,35 +316,16 @@ impl Face {
         } else {
             0.5
         };
-        let even = |step: f64| -> Vec<f64> {
-            let at = |k: usize| top - (k as f64 + part) * step;
-            (0..).map(at).take_while(|t| *t >= least).collect()
-        };
-        let steps = ((1.0 - LEAST) * step / BY_MM) as usize;
-        let mut ways = (0..=steps).map(|i| even(step - BY_MM * i as f64));
-        let short = ways.find(|v| v.iter().all(|t| on_hip(*t) >= 1.0));
         let bare = b - a < shortest;
-        let short = short.unwrap_or_else(|| {
-            // The first of them may stand lower, or, where there is none beside it on the ridge
-            // and no plates where the hips meet, higher.
-            let own = part * step;
-            let first = match (bare, self.keep.plates) {
-                (false, _) => [own, own.max(0.8 * step)],
-                (true, true) => [own, own],
-                (true, false) => [0.1 * step, WIDEST / 2.0 * step],
-            };
-            let own = own - first[0];
-            let high = top - first[0];
-            let all: Vec<f64> = (0..)
-                .map(|i| high - BY_MM * f64::from(i))
-                .take_while(|t| *t >= least)
-                .collect();
-            let far = |by: f64| (by / BY_MM + 1e-6) as usize;
-            let begins = 0..=far(first[1] - first[0]);
-            let begins = begins.map(|i| (i, 10.0 * (BY_MM * i as f64 - own).abs() / step));
-            let gaps = far(0.4 * step).max(1)..=far(WIDEST * step);
-            clear_of_all(&all, on_hip, begins, far(step), gaps, far(step))
-        });
+        // The first of them may stand lower, or, where there is none beside it on the ridge and
+        // no plates where the hips meet, higher.
+        let own = part * step;
+        let first = match (bare, self.keep.plates) {
+            (false, _) => [own, own.max(0.8 * step)],
+            (true, true) => [own, own],
+            (true, false) => [0.1 * step, WIDEST / 2.0 * step],
+        };
+        let short = on_a_hip(top, step, least, part, first, &on_hip);
         // Those on the ridge: the last ones a step from the first of the short ones, or one in
         // the middle of a short ridge.
         let left = step - short.first().map_or(part * step, |t| top - t);
@@ -280,6 +382,68 @@ impl Face {
         }
         out
     }
+}
+
+/// Where the short rafters end on a hip whose top is `top` in, from there down to the shortest one
+/// of `least`: a `part` of a step from its top the first one, and so step by step, or evenly closer
+/// where the head of a post is not `free`; or, where some would come to one however close they
+/// are, one after another, the first of them within `first` from the top.
+pub fn on_a_hip(
+    top: f64,
+    step: f64,
+    least: f64,
+    part: f64,
+    first: [f64; 2],
+    free: &dyn Fn(f64) -> f64,
+) -> Vec<f64> {
+    /// How much of the step they stand from each other at the least.
+    const LEAST: f64 = 0.75;
+    let even = |step: f64| -> Vec<f64> {
+        let at = |k: usize| top - (k as f64 + part) * step;
+        (0..).map(at).take_while(|t| *t >= least).collect()
+    };
+    let steps = ((1.0 - LEAST) * step / BY_MM) as usize;
+    let mut ways = (0..=steps).map(|i| even(step - BY_MM * i as f64));
+    let short = ways.find(|v| v.iter().all(|t| free(*t) >= 1.0));
+    short.unwrap_or_else(|| {
+        let own = part * step - first[0];
+        let high = top - first[0];
+        let all: Vec<f64> = (0..)
+            .map(|i| high - BY_MM * f64::from(i))
+            .take_while(|t| *t >= least)
+            .collect();
+        let far = |by: f64| (by / BY_MM + 1e-6) as usize;
+        let begins = 0..=far(first[1] - first[0]);
+        let begins = begins.map(|i| (i, 10.0 * (BY_MM * i as f64 - own).abs() / step));
+        let gaps = far(0.4 * step).max(1)..=far(WIDEST * step);
+        clear_of_all(&all, free, begins, far(step), gaps, far(step))
+    })
+}
+
+/// Rafters over what is `wide`, one not as far from the next as any other, but clear of what is
+/// not `free`; at both ends no farther from there than so much of a `step`, and with a rafter
+/// right there where that is nothing; no nearer to them than the `least`, and no two of them
+/// nearer to each other than `apart`.
+pub fn clear_between(
+    wide: f64,
+    ends: [f64; 2],
+    least: [f64; 2],
+    [apart, step, most]: [f64; 3],
+    free: &dyn Fn(f64) -> f64,
+) -> Vec<f64> {
+    const NEAREST: f64 = 0.4;
+    let [lo, hi] = [0, 1].map(|k| (ends[k].min(NEAREST) * step).max(least[k]));
+    let cells = ((wide - lo - hi) / BY_MM).floor();
+    if cells < 0.0 {
+        return Vec::new();
+    }
+    let by = (wide - lo - hi) / cells.max(1.0);
+    let all: Vec<f64> = (0..=cells as usize).map(|i| lo + by * i as f64).collect();
+    let far = |v: f64| (v / BY_MM + 1e-6) as usize;
+    let own = [0, 1].map(|k| far((ends[k] * step - [lo, hi][k]).max(0.0)));
+    let gaps = far(apart.max(NEAREST * step)).max(1)..=far(most);
+    let begins = (0..=own[0]).map(|i| (i, 0.05 * own[0].abs_diff(i) as f64 * BY_MM / step));
+    clear_of_all(&all, free, begins, far(step), gaps, own[1] + 1)
 }
 
 /// Those of `all`, places at equal distances from each other, where the fewest rafters stand, each
@@ -367,10 +531,77 @@ pub fn bars_of(wide: f64, on: Option<f64>) -> [f64; 2] {
     ]
 }
 
+/// Where two slopes meet along a sloping line: a hip, or a valley. In plan it goes in from the
+/// place where the walls of both cross, as far along the one as along the other.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Crease {
+    pub valley: bool,
+    /// The slope whose eaves run along x, and the other one.
+    pub faces: [usize; 2],
+    pub corner: [f64; 2],
+    /// The way in along x and along y: 1 or -1.
+    pub way: [f64; 2],
+    /// How far in from the walls it begins, below zero at the edge of the roof, and ends.
+    pub from: f64,
+    pub to: f64,
+}
+
+/// A ridge: the line it runs along and its ends.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Top {
+    pub along_x: bool,
+    pub pos: f64,
+    pub lo: f64,
+    pub hi: f64,
+    pub z: f64,
+    /// How far in from its walls it is, and the slopes that meet in it.
+    pub deep: f64,
+    pub faces: [usize; 2],
+}
+
+/// The posts the tops of rafters keep clear of over a house that is no rectangle, as [`Keep`]
+/// has them of one slope: by their places along each ridge, and how far in on each hip or valley.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Posts {
+    pub ridges: Vec<Vec<f64>>,
+    pub creases: Vec<Vec<f64>>,
+    pub plates: bool,
+    pub rooms: Rooms,
+}
+
+/// How far the nearest rafters stay from where hips, valleys and ridges meet, along the walls,
+/// for the bolts there.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Rooms {
+    /// From the top of a valley.
+    pub star_mm: f64,
+    /// From the top of two hips.
+    pub hips_mm: f64,
+}
+
+impl Rooms {
+    /// The least there has to be, and what there may be for more bolts.
+    pub const ALL: [Rooms; 3] = [
+        Rooms::of(330.0, 235.0),
+        Rooms::of(430.0, 330.0),
+        Rooms::of(560.0, 330.0),
+    ];
+
+    const fn of(star_mm: f64, hips_mm: f64) -> Rooms {
+        Rooms { star_mm, hips_mm }
+    }
+}
+
 /// The slopes of a roof and the concrete under them.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Shape {
     pub faces: Vec<Face>,
+    /// Where they meet; those over a corner of the house first.
+    pub creases: Vec<Crease>,
+    pub ridges: Vec<Top>,
+    /// The house is a rectangle.
+    pub whole: bool,
+    pub posts: Posts,
     pub kind: RoofKind,
     /// The axes of the outside walls and of the open edges of a terrace: x0, y0, x1, y1.
     pub around: [f64; 4],
@@ -424,11 +655,98 @@ pub struct UnderRidge {
     pub on: Option<f64>,
     /// How far from it the plate on the nearest beam beside it is that carries one slope.
     pub by: Option<f64>,
-    /// The top of the beam right under a ridge of steel, that stands on it by posts.
+    /// How far over a ridge of steel the top of the beam right under it is, that it stands on by
+    /// posts: below zero where that is lower.
     pub posts: Option<f64>,
 }
 
 impl Shape {
+    /// The concrete that goes on by so much at the least on both sides of a place in the plan.
+    pub fn through(&self, p: [f64; 2], far: f64) -> Option<&Under> {
+        self.under.iter().find(|u| {
+            let (across, along) = if u.along_x {
+                (p[1], p[0])
+            } else {
+                (p[0], p[1])
+            };
+            (across - u.pos).abs() < 1.0 && along - u.lo >= far && u.hi - along >= far
+        })
+    }
+
+    /// Whether a place of the plan is on an outer wall under the eaves.
+    pub fn on_wall(&self, p: [f64; 2]) -> bool {
+        const NEAR_MM: f64 = 100.0;
+        self.faces.iter().any(|f| {
+            let (across, along) = if f.along_x {
+                (p[1], p[0])
+            } else {
+                (p[0], p[1])
+            };
+            (across - f.foot).abs() < NEAR_MM && along > f.from - 1.0 && along < f.to + 1.0
+        })
+    }
+
+    /// Whether hips hold the ridges at their ends: then these lie between the rafters. Over a
+    /// gable they lean on each other there.
+    pub fn hipped(&self) -> bool {
+        !self.creases.is_empty()
+    }
+
+    /// Whether the rafters of two slopes lean on each other at a ridge from gable to gable.
+    pub fn leans(&self) -> bool {
+        !self.hipped() && !self.ridges.is_empty()
+    }
+
+    /// Where the rafters of every slope lie, no farther than `step` from each other, none
+    /// shorter than `least` ([`Face::places`]).
+    pub fn places(&self, step: f64, least: f64) -> Vec<Vec<f64>> {
+        if !self.whole {
+            return self.in_strips(step, least);
+        }
+        self.faces.iter().map(|f| f.places(step, least)).collect()
+    }
+
+    /// The widest bay between them. Over wings a batten may reach farther beside the last of them,
+    /// to the valley or to the hip there; how far it is from the first of them to the hip over a
+    /// corner of the house is told apart.
+    pub fn widest(&self, step: f64, least: f64) -> f64 {
+        let all = self.places(step, least);
+        let bays = all.iter().flat_map(|v| v.windows(2));
+        let mut out = bays.map(|w| w[1] - w[0]).fold(0.0, f64::max);
+        if self.whole {
+            return out;
+        }
+        for (f, v) in self.faces.iter().zip(&all) {
+            // Right above the top of each of them, right under its foot, and at the ends of what
+            // the slope goes up to.
+            const NEAR_MM: f64 = 1.0;
+            let own = v
+                .iter()
+                .flat_map(|s| [f.top(*s) + NEAR_MM, f.low(*s) - NEAR_MM]);
+            let ends = f.over.iter().flat_map(|r| [r.at(r.lo), r.at(r.hi)]);
+            for t in own.chain(ends.map(|t| t - NEAR_MM)).filter(|t| *t > 0.0) {
+                let under = |s: &&f64| f.low(**s) <= t && t <= f.top(**s);
+                for (a, b) in f.across(t) {
+                    let corner = [
+                        f.ends[0] == Side::Hip && (a - f.from - t).abs() < NEAR_MM,
+                        f.ends[1] == Side::Hip && (f.to - b - t).abs() < NEAR_MM,
+                    ];
+                    let on = v.iter().filter(|s| a < **s && **s < b).filter(under);
+                    let on: Vec<f64> = on.copied().collect();
+                    let first = on.first().filter(|s| corner[0] && Some(*s) == v.first());
+                    let last = on.last().filter(|s| corner[1] && Some(*s) == v.last());
+                    let from = first.copied().unwrap_or(a);
+                    let to = last.copied().unwrap_or(b);
+                    let mut at = vec![from];
+                    at.extend(on.iter().filter(|s| from < **s && **s < to));
+                    at.push(to);
+                    out = at.windows(2).map(|w| w[1] - w[0]).fold(out, f64::max);
+                }
+            }
+        }
+        out
+    }
+
     /// The sine of the angle between the two ways a rafter goes, or a hip.
     pub fn turn(&self, hip: bool) -> f64 {
         let f = &self.faces[0];
@@ -538,7 +856,8 @@ fn tangent(deg: f64) -> f64 {
     libm::tan(deg / 180.0 * core::f64::consts::PI)
 }
 
-/// The slopes of the roof `r` of `p`; `None` where it is not one over a rectangle with slopes.
+/// The slopes of the roof `r` of `p` and the concrete under them; `None` where it has none, or
+/// not one like the other.
 pub fn shape_of(p: &Project, r: &Roof) -> Option<Shape> {
     let top = p
         .levels
@@ -548,6 +867,30 @@ pub fn shape_of(p: &Project, r: &Roof) -> Option<Shape> {
     if r.kind == RoofKind::Flat || r.slope_deg.0 <= 0.0 {
         return None;
     }
+    let tan = tangent(r.slope_deg.0);
+    let band = r
+        .edge
+        .map(|e| (tangent(e.slope_deg.0), e.depth_mm.0 as f64));
+    let made = match over_a_rectangle(p, r, top, tan, band) {
+        Some(s) => s,
+        None => super::wings::slopes(p, r, top, tan, band)?,
+    };
+    Some(Shape {
+        under: beams(p, top),
+        columns: columns(p),
+        floor: first as f64,
+        ..made
+    })
+}
+
+/// The slopes of a roof over a house that is a rectangle, or over a part of it that is one.
+fn over_a_rectangle(
+    p: &Project,
+    r: &Roof,
+    top: &Level,
+    tan: f64,
+    band: Option<(f64, f64)>,
+) -> Option<Shape> {
     // The planes say which way the roof looks and how far it goes.
     let points = || r.planes.iter().flat_map(|f| &f.points);
     let far = |of: fn(&Xyz) -> i64| Some((points().map(of).min()?, points().map(of).max()?));
@@ -597,9 +940,6 @@ pub fn shape_of(p: &Project, r: &Roof) -> Option<Shape> {
     }
     let over = |along_x: bool| if along_x { y0 - py0 } else { x0 - px0 };
     let z = (top.elevation_mm.0 + top.height_mm.0) as f64;
-    let band = r
-        .edge
-        .map(|e| (tangent(e.slope_deg.0), e.depth_mm.0 as f64));
     // The plane that goes up as steep as `tan` on the side a slope is on.
     let steep = |along_x: bool, high: bool, tan: f64| -> Option<usize> {
         let of = |i: usize| {
@@ -611,7 +951,6 @@ pub fn shape_of(p: &Project, r: &Roof) -> Option<Shape> {
         let all = (0..r.planes.len()).filter_map(of);
         all.min_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0)
     };
-    let tan = tangent(r.slope_deg.0);
     let face = |along_x: bool, high: bool, deep: f64, hips: bool| -> Option<Face> {
         let (lo, hi) = if along_x { (y0, y1) } else { (x0, x1) };
         let (from, to) = if along_x { (x0, x1) } else { (y0, y1) };
@@ -623,7 +962,9 @@ pub fn shape_of(p: &Project, r: &Roof) -> Option<Shape> {
             from,
             to,
             deep,
-            hips,
+            ends: [if hips { Side::Hip } else { Side::Gable }; 2],
+            over: over_eaves(from, to, deep, hips),
+            under: Vec::new(),
             eaves,
             rake: if hips { 0.0 } else { over(!along_x) },
             z,
@@ -658,14 +999,84 @@ pub fn shape_of(p: &Project, r: &Roof) -> Option<Shape> {
         }
         RoofKind::Flat => return None,
     };
+    let faces = faces?;
+    let hips = match r.kind {
+        // The corners at the low or the high end along x and along y.
+        RoofKind::Hip => vec![(false, false), (true, false), (true, true), (false, true)],
+        _ => Vec::new(),
+    };
+    let creases = hips.into_iter().map(|(cx, cy)| Crease {
+        valley: false,
+        faces: [usize::from(cy), 2 + usize::from(cx)],
+        corner: [if cx { x1 } else { x0 }, if cy { y1 } else { y0 }],
+        way: [cx, cy].map(|high| if high { -1.0 } else { 1.0 }),
+        from: -eaves,
+        to: w.min(d) / 2.0,
+    });
     Some(Shape {
-        faces: faces?,
+        creases: creases.collect(),
+        ridges: ridge(&faces, r.kind).into_iter().collect(),
+        faces,
+        whole: true,
+        posts: Posts::default(),
         kind: r.kind,
         around: [x0, y0, x1, y1],
-        under: beams(p, top),
-        columns: columns(p),
-        floor: first as f64,
+        under: Vec::new(),
+        columns: Vec::new(),
+        floor: 0.0,
         at_ridge: UnderRidge::default(),
+    })
+}
+
+/// Where a slope over one side of a rectangle ends above: at the ridge, and at its hips.
+fn over_eaves(from: f64, to: f64, deep: f64, hips: bool) -> Vec<Rim> {
+    let level = |lo: f64, hi: f64| Rim {
+        lo,
+        hi,
+        s: lo,
+        t: deep,
+        way: 0.0,
+    };
+    if !hips {
+        return vec![level(from, to)];
+    }
+    let hip = |lo: f64, hi: f64, s: f64, way: f64| Rim {
+        lo,
+        hi,
+        s,
+        t: 0.0,
+        way,
+    };
+    let (a, b) = (from + deep, to - deep);
+    let mut out = vec![hip(from, a, from, 1.0), hip(b, to, to, -1.0)];
+    if b > a {
+        out.insert(1, level(a, b));
+    }
+    out
+}
+
+/// The ridge over a rectangle; one of no length over a square.
+fn ridge(faces: &[Face], kind: RoofKind) -> Option<Top> {
+    if kind == RoofKind::Shed {
+        return None;
+    }
+    // The slopes along the longer side meet in it.
+    let long = |f: &Face| f.to - f.from;
+    let f = faces.iter().max_by(|a, b| long(a).total_cmp(&long(b)))?;
+    let (lo, hi) = if f.hips() {
+        (f.from + f.deep, f.to - f.deep)
+    } else {
+        (f.from, f.to)
+    };
+    let mut two = (0..faces.len()).filter(|i| faces[*i].along_x == f.along_x);
+    Some(Top {
+        along_x: f.along_x,
+        pos: f.foot + f.inwards * f.deep,
+        lo: lo.min(hi),
+        hi: hi.max(lo),
+        z: f.z + f.rise(f.deep),
+        deep: f.deep,
+        faces: [two.next()?, two.next()?],
     })
 }
 
@@ -681,7 +1092,9 @@ mod tests {
             from: 0.0,
             to: 11_000.0,
             deep: 5_000.0,
-            hips,
+            ends: [if hips { Side::Hip } else { Side::Gable }; 2],
+            over: over_eaves(0.0, 11_000.0, 5_000.0, hips),
+            under: Vec::new(),
             eaves: 500.0,
             rake: 0.0,
             z: 3_000.0,
@@ -727,6 +1140,7 @@ mod tests {
         // Under the middle of a ridge of 11 m, where one would be: a bay more.
         let mut f = face(false, None);
         f.to = 12_000.0;
+        f.over = over_eaves(f.from, f.to, f.deep, false);
         assert!(f.places(600.0, 300.0).contains(&6_000.0));
         f.keep.ridge = vec![6_000.0];
         let s = f.places(600.0, 300.0);
@@ -763,6 +1177,7 @@ mod tests {
         // A ridge of 200 mm bears none of its own.
         let mut f = face(true, None);
         f.to = 10_200.0;
+        f.over = over_eaves(f.from, f.to, f.deep, true);
         let s = f.places(600.0, 300.0);
         assert_eq!((s.len(), s[7], s[8]), (16, 4_700.0, 5_500.0));
         let g = face(false, None).places(600.0, 300.0);

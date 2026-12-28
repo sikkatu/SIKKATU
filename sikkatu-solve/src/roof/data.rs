@@ -243,6 +243,7 @@ pub struct Timber {
     pub nail: Nail,
     pub angles: Angles,
     pub screw: Screw,
+    pub hanger: Hanger,
     /// The farthest from one stud under a plate to the next.
     pub step_mm: f64,
 }
@@ -266,6 +267,8 @@ pub struct Gives {
     pub rafter_top: f64,
     pub hip_top: f64,
     pub loose_top: f64,
+    /// Of a rafter that begins on a valley, along itself there.
+    pub hung: f64,
     /// Of a rafter along itself on a purlin.
     pub seat: f64,
 }
@@ -398,6 +401,18 @@ pub struct Angle {
     pub nails: [u32; 2],
     pub lift_kn: f64,
     pub slide_kn: f64,
+}
+
+/// The hangers of jack rafters: the screws of the plate behind one, how far they are from each
+/// other along the grain and across it, how long its shelf is along the rafter, and the bolts
+/// one of which goes through its cheeks.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Hanger {
+    pub screw: Screw,
+    pub apart_mm: [f64; 2],
+    pub shelf_mm: f64,
+    pub bolts_mm: Vec<f64>,
 }
 
 /// A screw, with so much of its length in thread.
@@ -633,9 +648,11 @@ impl Rules {
         let key = match kind {
             PartKind::Edge => "edge",
             PartKind::Hip => "hip",
+            PartKind::Valley => "valley",
             PartKind::Purlin => "purlin",
             PartKind::Ridge => "ridge",
             PartKind::Post => "post",
+            PartKind::Girder => "girder",
             _ => "rafter",
         };
         match m {
@@ -855,6 +872,8 @@ mod tests {
                 PartKind::Purlin,
                 PartKind::Ridge,
                 PartKind::Post,
+                PartKind::Valley,
+                PartKind::Girder,
             ] {
                 let all = r.sections(m, k);
                 assert!(all.windows(2).all(|w| w[0].area <= w[1].area * 1.35));

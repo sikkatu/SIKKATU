@@ -2,8 +2,8 @@
 //! Whether a sheet can be read by one who builds from it. Its DXF is taken the way any CAD takes
 //! it, group by group, with nothing of what the sheet was drawn by: two texts at one place, a
 //! text that goes over a line of a table, a text or a line beyond the frame or on the title block
-//! are named, and so is a dimension that says another length than there is between its two points,
-//! or that ends at nothing drawn.
+//! are named, and so are a text that the line under another one goes through, a dimension that says
+//! another length than there is between its two points, and one that ends at nothing drawn.
 //!
 //! `cargo xtask chain` asks it about every drawing of a release, and the tests about the sheets
 //! of roofs of any shape.
@@ -171,6 +171,31 @@ fn meet(a: &[P2; 4], b: &[P2; 4], least: f64) -> bool {
         .any(|(of, k)| apart(of, k))
 }
 
+/// Level lines of the layer of texts that are longer have words over them.
+const SHELF_MM: f64 = 8.0;
+
+/// Whether a line goes through the room of a text, more than `least` from each of its sides.
+fn through(line: [P2; 2], room: &[P2; 4], least: f64) -> bool {
+    let (mut from, mut to) = (0.0f64, 1.0f64);
+    for k in [1, 3] {
+        let side = [room[k][0] - room[0][0], room[k][1] - room[0][1]];
+        let long = (side[0] * side[0] + side[1] * side[1]).sqrt();
+        let on = |p: P2| along([p[0] - room[0][0], p[1] - room[0][1]], side) / long;
+        let [a, b] = line.map(on);
+        let ends = [least, long - least];
+        if (b - a).abs() < 1e-9 {
+            if a <= ends[0] || a >= ends[1] {
+                return false;
+            }
+            continue;
+        }
+        let [s, t] = ends.map(|v| (v - a) / (b - a));
+        from = from.max(s.min(t));
+        to = to.min(s.max(t));
+    }
+    from < to
+}
+
 /// So far from what is drawn a dimension may end, and so much another length it may say than it
 /// measures, millimetres: a sheet has whole ones.
 const END_MM: f64 = 1.0;
@@ -306,6 +331,20 @@ pub fn faults(dxf: &[u8]) -> Vec<String> {
             }
         }
     }
+    for e in all.iter().filter(|e| e.kind == "LINE") {
+        let [a, b] = e.points()[..] else { continue };
+        if e.layer() != "TEXT" || (a[1] - b[1]).abs() > least || (a[0] - b[0]).abs() < SHELF_MM * k
+        {
+            continue;
+        }
+        let own = texts
+            .iter()
+            .filter(|(_, room)| through([a, b], room, least));
+        out.extend(own.map(|(e, _)| {
+            let text = e.text(1).unwrap_or_default();
+            format!("\"{text}\" has the line under another text through it")
+        }));
+    }
     let of_tables = |e: &&Entity| e.kind == "LINE" && e.layer() == "TITLE";
     let of_tables: Vec<[P2; 2]> = all
         .iter()
@@ -384,6 +423,24 @@ mod tests {
         });
         assert_eq!(row.len(), 1, "{row:?}");
         assert!(row[0].contains("\"1000\""), "{row:?}");
+    }
+
+    /// The line under a text keeps off the others; that to what it is of may go anywhere.
+    #[test]
+    fn a_shelf_goes_through_no_text() {
+        let ink = crate::paper::Ink::Thin;
+        let at = |a: P2, b: P2| {
+            sheet(|p| {
+                p.text("word", [1000.0, 1000.0], 2.5, Stand::Left, "TEXT");
+                p.line(a, b, "TEXT", ink);
+            })
+        };
+        assert!(at([1000.0, 992.0], [1200.0, 992.0]).is_empty());
+        let one = ["\"word\" has the line under another text through it"];
+        assert_eq!(at([1000.0, 1010.0], [1200.0, 1010.0]), one);
+        assert!(at([1000.0, 960.0], [1040.0, 1060.0]).is_empty());
+        // A short one is the arrow of a mark.
+        assert!(at([1000.0, 1010.0], [1050.0, 1010.0]).is_empty());
     }
 
     /// A dimension goes from something drawn to something drawn: from a corner, from the middle

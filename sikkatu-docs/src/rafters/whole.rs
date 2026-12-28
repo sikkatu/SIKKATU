@@ -7,7 +7,8 @@ use std::collections::BTreeMap;
 use sikkatu_model::rafters::{bodies, Brace, Made, PartKind};
 use sikkatu_model::solid::{add, around, cross, scale, sub, unit, Solid};
 
-use super::house::{side, House};
+use super::house::{side, House, Side};
+use super::notes::{clear, Aimed};
 use super::words::words;
 use super::Page;
 use crate::paper::{note_reach, sheets, Ink, Note, Paper, P2};
@@ -20,17 +21,29 @@ const TO_NOTES: f64 = 10.0;
 const NOTES: f64 = 74.0;
 
 /// What is told, in this order where two are at one height.
-const TOLD: [PartKind; 9] = [
+const TOLD: [PartKind; 11] = [
     PartKind::Ridge,
     PartKind::Rafter,
     PartKind::Edge,
     PartKind::Jack,
     PartKind::Hip,
+    PartKind::Valley,
     PartKind::Purlin,
     PartKind::Post,
+    PartKind::Girder,
     PartKind::Plate,
     PartKind::Brace,
 ];
+
+/// Of a house with wings: before its inner corner, where the valley is.
+fn from(h: &House) -> P2 {
+    let inner = |along_x: bool| h.sides.iter().find(|s| !s.outer && s.along_x == along_x);
+    let out = |s: Option<&Side>| s.map(|s| -s.inwards.signum());
+    match (out(inner(false)), out(inner(true))) {
+        (Some(x), Some(y)) => [FROM[0].abs() * x, FROM[1].abs() * y],
+        _ => FROM,
+    }
+}
 
 /// A member at this scale is as wide and as high as it is, no more.
 fn plain(m: &Made) -> Made {
@@ -98,7 +111,7 @@ fn strap(h: &House, b: &Brace, made: &Made) -> Solid {
 }
 
 /// A point of the body `n` that is seen, as far to the right and as well inside it as can be.
-fn point_of(seen: &Seen, eye: &Eye, body: &Solid, n: usize) -> Option<P2> {
+pub fn point_of(seen: &Seen, eye: &Eye, body: &Solid, n: usize) -> Option<P2> {
     let shown = |p: P2| seen.front(p).is_some_and(|f| f.0 == n);
     let (mut best, mut most) = (None, f64::MIN);
     for face in &body.faces {
@@ -123,7 +136,7 @@ fn point_of(seen: &Seen, eye: &Eye, body: &Solid, n: usize) -> Option<P2> {
 /// The sheet of the whole frame.
 pub fn page(h: &House) -> Result<Page, String> {
     let w = words();
-    let eye = Eye::aslant([0.0; 3], FROM);
+    let eye = Eye::aslant([0.0; 3], from(h));
     let mut all = concrete(h);
     let beams = all.len();
     all.extend(h.pillars.iter().map(|q| {
@@ -180,27 +193,41 @@ pub fn page(h: &House) -> Result<Page, String> {
         };
         paper.line(s.a, s.b, layer, Ink::Seen);
     }
-    let mut notes: Vec<Note> = Vec::new();
+    // Each at the one that is farthest to the right, or at another one just like that, where the
+    // lines to them would cross.
+    let mut notes: Vec<Aimed> = Vec::new();
+    let mut tell = |mut at: Vec<P2>, [over, under]: [String; 2]| {
+        at.sort_by(|a, b| b[0].total_cmp(&a[0]));
+        let mut at = at.into_iter();
+        notes.extend(at.next().map(|first| Aimed {
+            note: Note {
+                at: first,
+                up: 0.0,
+                over,
+                under,
+            },
+            others: at.collect(),
+        }));
+    };
+    let point = |n: usize| point_of(&seen, &eye, &all[n], n);
     for kind in TOLD {
         let own = told.iter().enumerate().filter(|(_, t)| t.0 == kind);
-        let own = own.filter_map(|(i, t)| {
-            let n = cast + i;
-            Some((point_of(&seen, &eye, &all[n], n)?, t))
-        });
-        if let Some((at, (_, mark, made))) = own.max_by(|a, b| a.0[0].total_cmp(&b.0[0])) {
-            let name = format!("{} {mark}", w.part(kind, h.f.material));
-            notes.push(Note {
-                at,
-                over: name,
-                under: made.clone(),
-            });
-        }
+        let own: Vec<(P2, &str, &str)> = own
+            .filter_map(|(i, t)| Some((point(cast + i)?, &*t.1, &*t.2)))
+            .collect();
+        let Some((_, mark, made)) = own.iter().max_by(|a, b| a.0[0].total_cmp(&b.0[0])) else {
+            continue;
+        };
+        let alike = own.iter().filter(|o| o.1 == *mark).map(|o| o.0);
+        let name = format!("{} {mark}", w.part(kind, h.f.material));
+        tell(alike.collect(), [name, (*made).to_string()]);
     }
-    let concrete = (0..beams).filter_map(|n| point_of(&seen, &eye, &all[n], n));
-    if let Some(at) = concrete.max_by(|a, b| a[0].total_cmp(&b[0])) {
-        let [over, under] = w.told("concrete", &[]);
-        notes.push(Note { at, over, under });
-    }
+    tell(
+        (0..beams).filter_map(point).collect(),
+        w.told("concrete", &[]),
+    );
+    let notes = clear(notes, x1 + TO_NOTES * k, &[], k).into_iter();
+    let notes: Vec<Note> = notes.map(|n| n.note).collect();
     paper.notes(&notes, x1 + TO_NOTES * k, true);
     debug_assert!(note_reach(&notes, k).is_some());
     Ok(Page {

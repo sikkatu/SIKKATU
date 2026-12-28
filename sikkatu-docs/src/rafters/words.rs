@@ -66,6 +66,12 @@ impl Words {
         of(&self.joints, &key(k))
     }
 
+    /// The place where a valley ends at the ridges of two wings.
+    pub fn top_of_valley(&self) -> String {
+        let k = JointKind::HipTop.named(Some(PartKind::Valley));
+        k.map_or(String::new(), |k| of(&self.joints, k))
+    }
+
     pub fn why(&self, w: Why) -> String {
         of(&self.why, &key(w))
     }
@@ -197,11 +203,14 @@ impl Words {
     ) -> String {
         // Two pieces of a timber beam meet on the head of a post.
         let on_post = kind == JointKind::Splice && made.is_none();
-        let mut s = if on_post {
-            self::of(&self.joints, "splice_post")
-        } else {
-            name
+        // Those of a valley and of a beam under a post have names of their own.
+        let own = kind.named(of);
+        let mut s = match own {
+            Some(k) => self::of(&self.joints, k),
+            None if on_post => self::of(&self.joints, "splice_post"),
+            None => name,
         };
+        let of = of.filter(|_| own.is_none());
         if let Some(k) = of {
             s = format!("{s}: {}", self.part(k, material).to_lowercase());
         }
@@ -214,8 +223,12 @@ impl Words {
         s
     }
 
-    /// What holds a joint, in words.
+    /// What holds a joint, in words, and where a valley ends at its top.
     pub fn fix(&self, f: &Fix) -> String {
+        self.fix_of(f, None)
+    }
+
+    pub fn fix_of(&self, f: &Fix, member: Option<PartKind>) -> String {
         let bolts = |b: &Bolted| -> Vec<(&'static str, String)> {
             vec![
                 ("n", b.n.to_string()),
@@ -253,6 +266,7 @@ impl Words {
                 t_mm,
                 high_mm,
                 long_mm,
+                fitted,
             } => {
                 let mut v = bolts(&b);
                 v.extend([
@@ -260,7 +274,12 @@ impl Words {
                     ("high", mm(high_mm)),
                     ("long", mm(long_mm)),
                 ]);
-                (if steel { "covers_steel" } else { "covers" }, v)
+                let k = match (steel, fitted) {
+                    (true, true) => "covers_fitted",
+                    (true, false) => "covers_steel",
+                    _ => "covers",
+                };
+                (k, v)
             }
             Fix::Bent {
                 hip,
@@ -268,12 +287,19 @@ impl Words {
                 high_mm,
                 shelf,
                 ridge,
+                short,
                 ..
             } => {
                 let mut v = bolts(&hip);
+                let star = member == Some(PartKind::Valley);
+                let legs = if star {
+                    ["shelf_legs", "shelf_legs_over"]
+                } else {
+                    ["shelf", "shelf_over"]
+                };
                 // Under the hip and over the ridge, or the other way round.
                 let shelves = [
-                    (["shelf", "shelf_over"], shelf),
+                    (legs, shelf),
                     (["shelf_ridge", "shelf_under"], ridge.and_then(|r| r.shelf)),
                 ];
                 for (keys, s) in shelves {
@@ -282,20 +308,37 @@ impl Words {
                     let vars = [("t", mm(s.t_mm)), ("long", mm(s.long_mm))];
                     more.push(fill(&of(&self.fixes, k), &vars));
                 }
+                if let Some(h) = short.filter(|_| star) {
+                    let vars = [
+                        ("t", mm(h.t_mm)),
+                        ("high", mm(h.high_mm)),
+                        ("long", mm(h.long_mm)),
+                        ("s", mm(h.shelf.t_mm)),
+                        ("shelf", mm(h.shelf.long_mm)),
+                    ];
+                    let k = if h.shelf.long_mm > 0.0 {
+                        "bent_short"
+                    } else {
+                        "bent_alone"
+                    };
+                    more.push(fill(&of(&self.fixes, k), &vars));
+                    if h.n > 0 {
+                        let vars = [("n", h.n.to_string()), ("d", mm(h.d_mm))];
+                        more.push(fill(&of(&self.fixes, "bent_short_bolts"), &vars));
+                    }
+                }
                 v.extend([("t", mm(t_mm)), ("high", mm(high_mm))]);
                 // Of a ridge that is hardly there: none.
                 let ridge = ridge.filter(|r| r.bolts.n > 0);
                 if let Some(r) = ridge {
                     v.extend([("m", r.bolts.n.to_string()), ("e", mm(r.bolts.d_mm))]);
                 }
-                (
-                    if ridge.is_some() {
-                        "bent"
-                    } else {
-                        "bent_point"
-                    },
-                    v,
-                )
+                let k = match (star, ridge) {
+                    (true, _) => "bent_star",
+                    (_, Some(_)) => "bent",
+                    _ => "bent_point",
+                };
+                (k, v)
             }
             Fix::Nails { n, d_mm, l_mm } => (
                 "nails",
@@ -321,6 +364,32 @@ impl Words {
                     ("wide", mm(wide_mm.min(long_mm))),
                     ("t", mm(t_mm)),
                     ("side", mm(side_mm)),
+                ],
+            ),
+            Fix::Hanger {
+                t_mm,
+                wide_mm,
+                high_mm,
+                n,
+                d_mm,
+                l_mm,
+                shelf_mm,
+                cheek_mm,
+                bolt_mm,
+                ..
+            } => (
+                "hanger",
+                vec![
+                    ("t", mm(t_mm)),
+                    ("wide", mm(wide_mm)),
+                    ("high", mm(high_mm)),
+                    ("n", n.to_string()),
+                    ("d", mm(d_mm)),
+                    ("l", mm(l_mm)),
+                    ("shelf", mm(shelf_mm)),
+                    ("cheek", mm(cheek_mm[0])),
+                    ("up", mm(cheek_mm[1])),
+                    ("e", mm(bolt_mm)),
                 ],
             ),
             Fix::Studs {

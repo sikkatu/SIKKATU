@@ -20,10 +20,7 @@ use sikkatu_brief::plot::about;
 use sikkatu_brief::{missing, summary, summary_hash};
 use sikkatu_docs::picture as draw;
 use sikkatu_model::loads_file::ModelFile;
-use sikkatu_model::roof::Slope;
-use sikkatu_model::{
-    from_json_str, sha256_hex, Issue, Project, Roof, RoomKind, Severity, Space, Xyz,
-};
+use sikkatu_model::{from_json_str, sha256_hex, Issue, Project, RoomKind, Severity, Space};
 use sikkatu_struct::results_file;
 use sikkatu_verify::{rules_of, Input, Suite};
 
@@ -274,7 +271,7 @@ fn rafters(model: &Project, roof: Option<&Framed>, sheets: Option<&Sheets>, root
         return Value::Null;
     };
     let Some(f) = roof else {
-        return match over_a_rectangle(r) {
+        return match sikkatu_solve::roof::takes(model, r) {
             true => json!({"fresh": false, "of": [], "refused": refused(model, root)}),
             false => Value::Null,
         };
@@ -321,19 +318,6 @@ fn refused(model: &Project, root: &Path) -> Option<String> {
     let asked = last.args["material"].as_str();
     let of = asked.or(said.as_ref().and_then(Value::as_str));
     Some(of.unwrap_or("auto").to_string())
-}
-
-/// Whether the slopes of `r` cover the whole of the box round them. Over an L they leave a part of
-/// it bare, and `roof.run` has no rafters for a valley yet: nobody is offered them there.
-fn over_a_rectangle(r: &Roof) -> bool {
-    let side = |of: fn(&Xyz) -> i64| {
-        let all = || r.planes.iter().flat_map(|f| &f.points).map(of);
-        all().max().zip(all().min()).map_or(0, |(a, b)| a - b) as f64
-    };
-    let whole = side(|q| q.0 .0) * side(|q| q.1 .0);
-    let slopes = r.planes.iter().filter_map(Slope::of);
-    let covered: f64 = slopes.map(|s| s.plan_mm2()).sum();
-    (whole - covered).abs() <= whole / 1_000.0
 }
 
 /// The variants of the plan for the brief as it stands, the newest run.

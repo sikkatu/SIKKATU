@@ -3,16 +3,18 @@
 //! posts and all that has to stand in the concrete before it is poured. Both lie in the
 //! millimetres of the house.
 
-use sikkatu_model::rafters::{batten_places, Fix, JointKind, Member, Part, PartKind, SetKind, Way};
+use sikkatu_model::rafters::{
+    batten_places, Detail, Fix, JointKind, Member, Part, PartKind, SetKind, Thing, Way, What,
+};
 use sikkatu_model::roof::Slope;
 use sikkatu_model::solid::around;
 
-use super::house::{outline, side, House};
+use super::house::{outline, side, House, Side};
 use super::table::{fits, Table};
 use super::words::words;
 use super::{Page, Refs};
 use crate::paper::{
-    far, plus, raised_steps, sheets, wide, Fill, Ink, Paper, Stand, Taken, BUBBLE_END, P2,
+    far, plus, raised_steps, sheets, wide, Fill, Ink, Paper, Stand, Taken, ALIKE, BUBBLE_END, P2,
 };
 
 /// Beside the edge of the roof on the paper: the rows of sizes with the marks of the axes, and
@@ -36,17 +38,21 @@ struct Ground {
     more: P2,
 }
 
-/// The least scale the plan fits its sheet at; the places told along its left side and below it.
-fn ground(h: &House, left: &[f64], below: &[f64]) -> Result<Ground, String> {
+/// The least scale the plan fits its sheet at; the places told below it, over it, on its left and
+/// on its right.
+fn ground(h: &House, [below, over, left, right]: &[Vec<f64>; 4]) -> Result<Ground, String> {
     let [x0, y0, x1, y1] = h.edge;
     let title = sheets().title_mm;
+    // Beside one row alone there is room for the numbers of short steps, up to so much of it.
+    let beyond = |at: &[f64], room: f64, k: f64| (raised_steps(at, k) - room).max(0.0);
+    let on_top = |k: f64| NARROW + 8.0 + beyond(over, 10.0, k);
     let of = |format: &'static str, k: f64| -> Option<(P2, P2)> {
         let [w, t] = sheets().formats_mm[format];
         let [l, b, r, u] = sheets().margins_mm;
         let inner = [w - l - r - 4.0, t - b - u - 4.0];
         let need = [
-            (x1 - x0) / k + WIDE + raised_steps(left, k) + NARROW,
-            (y1 - y0) / k + WIDE + raised_steps(below, k) + NARROW + 8.0,
+            (x1 - x0) / k + WIDE + raised_steps(left, k) + NARROW + beyond(right, 2.0, k),
+            (y1 - y0) / k + WIDE + raised_steps(below, k) + on_top(k),
         ];
         let over = need[0] <= inner[0] && need[1] <= inner[1] - title[1];
         let beside = need[0] <= inner[0] - title[0] && need[1] <= inner[1];
@@ -71,7 +77,7 @@ fn ground(h: &House, left: &[f64], below: &[f64]) -> Result<Ground, String> {
     // The upper left corner of the plan with its sizes is that of the frame.
     let corner = [
         x0 - (WIDE + more[0] + l + 2.0) * k,
-        y1 + (NARROW + 8.0 + u + 2.0 - high) * k,
+        y1 + (on_top(k) + u + 2.0 - high) * k,
     ];
     let beside = [
         corner[0] + (l + 2.0 + need[0] + 4.0) * k,
@@ -120,20 +126,41 @@ fn base(h: &House, p: &mut Paper, more: P2, taken: &mut Taken) {
             marks.push((if dir == 0 { [*v, on[1]] } else { [on[0], *v] }, label));
             points.push(if dir == 0 { [*v, y0] } else { [x0, *v] });
         }
-        p.bubbles(&marks, if dir == 0 { [0.0, -1.0] } else { [-1.0, 0.0] });
+        for b in p.bubbles(&marks, if dir == 0 { [0.0, -1.0] } else { [-1.0, 0.0] }) {
+            taken.take([b[0], b[1]], [b[2], b[3]]);
+        }
         let way = if dir == 0 { [1.0, 0.0] } else { [0.0, 1.0] };
+        let k = p.scale;
         let row = |n: f64| {
             let out = FIRST + 7.0 * n;
-            [x0 - p.mm(out + more[0]), y0 - p.mm(out + more[1])]
+            [x0 - (out + more[0]) * k, y0 - (out + more[1]) * k]
         };
-        let (one, all) = (row(1.0), row(2.0));
+        let one = row(1.0);
         // Under the line where it has another row over it.
         p.chain_by(&points, way, one, dir == 0, &[]);
+        let mut numbers = Taken::default();
         for b in p.numbers(&points, way, one, dir == 0) {
+            numbers.take([b[0], b[1]], [b[2], b[3]]);
             taken.take([b[0], b[1]], [b[2], b[3]]);
         }
         if let (true, Some(a), Some(b)) = (points.len() > 2, points.first(), points.last()) {
-            p.chain(&[*a, *b], way, all);
+            // A little farther out where its number would stand on one of those.
+            let ends = [*a, *b];
+            let clear = |(n, at): &(f64, f64)| {
+                numbers.covered(&[p.number_at(ends, way, row(*n), *at)]) == 0
+            };
+            let places = [
+                (2.0, 0.5),
+                (2.4, 0.5),
+                (2.0, 0.4),
+                (2.0, 0.6),
+                (2.0, 0.3),
+                (2.0, 0.7),
+            ];
+            let (n, at) = places.into_iter().find(clear).unwrap_or(places[0]);
+            p.dim_at(ends, way, row(n), at);
+            let b = p.number_at(ends, way, row(n), at);
+            taken.take([b[0], b[1]], [b[2], b[3]]);
         }
     }
 }
@@ -167,6 +194,8 @@ fn mark(p: &mut Paper, taken: &mut Taken, (m, part): (&Member, &Part), from: f64
     let read = if back { w.along.map(|v| -v) } else { w.along };
     let up = [-read[1], read[0]];
     let long = p.mm(wide(&m.mark) * MARK);
+    // Beside the middle of a short one.
+    let from = from.min((w.long - long) / 2.0 / p.scale);
     let half = side(&part.made) / 2.0 + p.mm(0.6);
     let inwards = (mid[0] - a[0]) * up[0] + (mid[1] - a[1]) * up[1] >= -1.0;
     let mut sides = [half, -half - p.mm(MARK)];
@@ -221,10 +250,13 @@ fn aside(p: &mut Paper, taken: &mut Taken, (w, name): (&Way, &str), long: f64) -
         }
     }
     let free = |x: &&(P2, P2, P2)| taken.is_free(&[(x.0, [1.0, 0.0])], long, high);
-    let Some(&(at, from, to)) = places.iter().find(free) else {
+    let all = || places.iter().filter(free);
+    let clear = all().find(|x| !taken.struck([x.1, x.2]));
+    let Some(&(at, from, to)) = clear.or_else(|| all().next()) else {
         return false;
     };
     taken.first(&[(at, [1.0, 0.0])], long, high);
+    taken.lead(from, to);
     p.line(from, to, "TEXT", Ink::Thin);
     p.line(at, plus(at, [1.0, 0.0], long), "TEXT", Ink::Thin);
     p.dot(from);
@@ -239,42 +271,112 @@ pub fn circled(p: &Paper, taken: &mut Taken, at: P2) {
     taken.take(plus(at, [-r, -r], 1.0), plus(at, [r, r], 1.0));
 }
 
-/// Where a joint is drawn: its circle, and the shelf where there is room for it; first where
-/// `out` points.
-pub fn call(p: &mut Paper, taken: &mut Taken, at: P2, out: P2, number: &str, sheet: &str) {
-    let high = 2.5;
-    let long = p.mm(wide(number).max(wide(sheet)) * high + 1.6);
-    let mut places = Vec::new();
-    for far in [7.0, 11.0, 16.0, 22.0] {
-        for [x, y] in [[1.0, 1.0], [1.0, -1.0], [-1.0, 1.0], [-1.0, -1.0]] {
-            let shelf = [
-                at[0] + p.mm(far * out[0] * x),
-                at[1] + p.mm(far * out[1] * y),
-            ];
-            let left = if shelf[0] < at[0] {
-                shelf[0] - long
-            } else {
-                shelf[0]
-            };
-            places.push(([left, shelf[1] - p.mm(3.6)], [1.0, 0.0]));
-        }
-    }
-    let Some((low, _)) = taken.first(&places, long, p.mm(7.4)) else {
-        return;
-    };
-    let y = low[1] + p.mm(3.6);
-    let shelf = if low[0] + long <= at[0] {
-        [low[0] + long, y]
-    } else {
-        [low[0], y]
-    };
-    p.callout(at, shelf, number, sheet);
+/// A joint that is told on a plan or on a section: where it is, which way its shelf goes out
+/// first, its number and the sheet it is drawn on.
+pub struct Call<'a> {
+    pub at: P2,
+    pub out: P2,
+    pub number: &'a str,
+    pub sheet: &'a str,
 }
 
-/// Where the rafters stand along each side of the house: below, above, on the left, on the
-/// right.
-fn rows(h: &House) -> [Vec<f64>; 4] {
-    let mut out: [Vec<f64>; 4] = Default::default();
+/// A place for the shelf of one: where it begins, and the room of its words.
+type Shelf = (P2, [f64; 4]);
+
+impl Call<'_> {
+    /// Where its shelf may be, the first ones where it would be best.
+    fn places(&self, p: &Paper) -> Vec<Shelf> {
+        const HIGH: f64 = 2.5;
+        let long = p.mm(wide(self.number).max(wide(self.sheet)) * HIGH + 1.6);
+        let ways = [[1.0, 1.0], [1.0, 0.4], [0.4, 1.0]];
+        let fars = [7.0, 11.0, 16.0, 22.0, 30.0, 40.0, 50.0];
+        let all = ways.into_iter().flat_map(|w| fars.map(|f| (f, w)));
+        let of = |(far, [a, b]): (f64, P2)| {
+            [[a, b], [a, -b], [-a, b], [-a, -b]].map(|[x, y]| {
+                let shelf = plus(self.at, [self.out[0] * x, self.out[1] * y], p.mm(far));
+                let left = if shelf[0] < self.at[0] {
+                    shelf[0] - long
+                } else {
+                    shelf[0]
+                };
+                let low = shelf[1] - p.mm(3.6);
+                (shelf, [left, low, left + long, low + p.mm(7.4)])
+            })
+        };
+        all.flat_map(of).collect()
+    }
+}
+
+/// Where the joints are drawn: the circle of each and its shelf, where there is room for that and
+/// its line goes through no other word and crosses no other one.
+pub fn calls(p: &mut Paper, taken: &mut Taken, all: &[Call]) {
+    let places: Vec<Vec<Shelf>> = all.iter().map(|c| c.places(p)).collect();
+    // How bad a place is with what is there, first of all words on words, then lines through them.
+    let bad = |on: &Taken, i: usize, n: usize| -> usize {
+        let (shelf, room) = &places[i][n];
+        let (words, lines) = on.under(room);
+        let through = on.struck([all[i].at, *shelf]);
+        usize::from(words) * 1_000_000 + usize::from(through) * 10_000 + lines * 100 + n
+    };
+    let with = |on: &mut Taken, i: usize, n: usize| {
+        let (shelf, [x0, y0, x1, y1]) = places[i][n];
+        on.take([x0, y0], [x1, y1]);
+        on.lead(all[i].at, shelf);
+    };
+    let mut at: Vec<usize> = Vec::new();
+    for (i, own) in places.iter().enumerate() {
+        let mut there = taken.clone();
+        for (j, n) in at.iter().enumerate() {
+            with(&mut there, j, *n);
+        }
+        let best = (0..own.len()).min_by_key(|n| bad(&there, i, *n));
+        at.push(best.unwrap_or(0));
+    }
+    // Two that are in each other's way find their places together.
+    for i in 0..all.len() {
+        for j in 0..i {
+            // How bad each of the two is for the other one: words on words, or lines through them.
+            let between = |n: usize, m: usize| -> usize {
+                let of = |a: usize, n: usize, b: usize, m: usize| {
+                    let mut other = Taken::default();
+                    with(&mut other, b, m);
+                    bad(&other, a, n) / 10_000
+                };
+                of(i, n, j, m) + of(j, m, i, n)
+            };
+            if between(at[i], at[j]) == 0 {
+                continue;
+            }
+            let mut there = taken.clone();
+            for (k, n) in at.iter().enumerate() {
+                if k != i && k != j {
+                    with(&mut there, k, *n);
+                }
+            }
+            let alone = |i: usize| -> Vec<usize> {
+                let own = 0..places[i].len();
+                own.map(|n| bad(&there, i, n)).collect()
+            };
+            let (a, b) = (alone(i), alone(j));
+            let both = (0..a.len()).flat_map(|n| (0..b.len()).map(move |m| (n, m)));
+            let cost = |(n, m): &(usize, usize)| a[*n] + b[*m] + 10_000 * between(*n, *m);
+            if let Some((n, m)) = both.min_by_key(cost) {
+                (at[i], at[j]) = (n, m);
+            }
+        }
+    }
+    for (i, n) in at.into_iter().enumerate() {
+        with(taken, i, n);
+        let c = &all[i];
+        p.callout(c.at, places[i][n].0, c.number, c.sheet);
+    }
+}
+
+/// Where the rafters stand that begin at the eaves over a wall, with its ends.
+fn row(h: &House, s: &Side) -> Vec<f64> {
+    const NEAR_MM: f64 = 5.0;
+    let k = usize::from(!s.along_x);
+    let mut out = Vec::new();
     for (m, part) in h.members() {
         if !matches!(
             part.kind,
@@ -283,29 +385,244 @@ fn rows(h: &House) -> [Vec<f64>; 4] {
             continue;
         }
         let (a, way) = (flat(m.a), Way::of(m).along);
-        let side = match (way[0] > 0.5, way[0] < -0.5, way[1] > 0.5) {
-            (true, ..) => 2,
-            (_, true, _) => 3,
-            (_, _, true) => 0,
-            _ => 1,
-        };
-        out[side].push(if side < 2 { a[0] } else { a[1] });
+        let up = way[1 - k] * s.inwards > 0.5;
+        // Of a rectangle all of them do; else some begin at a valley.
+        let here = (a[1 - k] - s.edge).abs() < NEAR_MM && a[k] > s.lo - 1.0 && a[k] < s.hi + 1.0;
+        if up && (h.whole() || here) {
+            out.push(a[k]);
+        }
     }
-    let [x0, y0, x1, y1] = h.walls;
-    for (side, at) in out.iter_mut().enumerate().filter(|x| !x.1.is_empty()) {
-        at.extend(if side < 2 { [x0, x1] } else { [y0, y1] });
+    if !out.is_empty() {
+        out.extend([s.lo, s.hi]);
     }
     out
+}
+
+/// A row of sizes along a wall, from points on the edge of the roof beyond that.
+struct Walled {
+    points: Vec<P2>,
+    way: P2,
+    /// Out from the edge of the roof, and where that is.
+    out: P2,
+    edge: P2,
+    /// Short ones have their numbers under the line; so many like ones are told as one.
+    down: bool,
+    least: usize,
+}
+
+impl Walled {
+    fn new(s: &Side, at: &[f64]) -> Walled {
+        let point = |v: f64| if s.along_x { [v, s.edge] } else { [s.edge, v] };
+        let axis = |v: f64| if s.along_x { [0.0, v] } else { [v, 0.0] };
+        Walled {
+            points: at.iter().map(|v| point(*v)).collect(),
+            way: if s.along_x { [1.0, 0.0] } else { [0.0, 1.0] },
+            out: axis(-s.inwards),
+            edge: axis(s.edge),
+            // Those have their numbers away from the house.
+            down: matches!(s.place(), 0 | 3),
+            // Those in the inner corner cross each other there.
+            least: if s.outer { ALIKE } else { ALIKE - 1 },
+        }
+    }
+
+    fn on(&self, off: f64) -> P2 {
+        plus(self.edge, self.out, off)
+    }
+
+    /// The room its numbers take where it stands so far from the edge of the roof, and its lines.
+    fn laid(&self, p: &Paper, off: f64) -> (Vec<[f64; 4]>, Vec<[P2; 2]>) {
+        // Without the gaps at the ends of the numbers.
+        const GAP_MM: f64 = 0.4;
+        let boxes = p.step_boxes(
+            &self.points,
+            self.way,
+            self.on(off),
+            (self.down, self.least),
+        );
+        let gap = self.way.map(|v| v * p.mm(GAP_MM));
+        let own = |[x0, y0, x1, y1]: [f64; 4]| [x0 + gap[0], y0 + gap[1], x1 - gap[0], y1 - gap[1]];
+        let boxes = boxes.into_iter().map(own).collect();
+        let feet: Vec<[P2; 2]> = self
+            .points
+            .iter()
+            .map(|q| [*q, plus(*q, self.out, off)])
+            .collect();
+        let along = |q: &P2| q[0] * self.way[0] + q[1] * self.way[1];
+        let ends = feet.iter().map(|f| f[1]);
+        let first = ends.clone().min_by(|a, b| along(a).total_cmp(&along(b)));
+        let last = ends.max_by(|a, b| along(a).total_cmp(&along(b)));
+        let line = first.zip(last).map(|(a, b)| [a, b]);
+        (boxes, feet.into_iter().chain(line).collect())
+    }
+
+    fn draw(&self, p: &mut Paper, off: f64, taken: &mut Taken) {
+        for b in p.steps(
+            &self.points,
+            self.way,
+            self.on(off),
+            (self.down, self.least),
+        ) {
+            taken.take([b[0], b[1]], [b[2], b[3]]);
+        }
+    }
+}
+
+/// The rows along the walls at the outer sides of the house, each as far out as the others.
+fn outside(h: &House, of: &dyn Fn(&Side) -> Vec<f64>, p: &mut Paper, taken: &mut Taken) {
+    for s in h.sides.iter().filter(|s| s.outer) {
+        let at = of(s);
+        if !at.is_empty() {
+            Walled::new(s, &at).draw(p, p.mm(FIRST), taken);
+        }
+    }
+}
+
+/// How bad it is that numbers stand on what is there: one on another is worse than any number of
+/// lines through it.
+fn worth(on: &Taken, boxes: &[[f64; 4]]) -> usize {
+    const ON_WORDS: usize = 1_000;
+    let of = |b: &[f64; 4]| {
+        let (words, lines) = on.under(b);
+        ON_WORDS * usize::from(words) + lines.min(2)
+    };
+    boxes.iter().map(of).sum()
+}
+
+/// The rows along the walls in its inner corners: each so far from its wall that their numbers
+/// and lines stand clear of each other and of the boxes `also`. What stands there right across
+/// from what an outer row tells needs none.
+fn in_corners(
+    h: &House,
+    of: &dyn Fn(&Side) -> Vec<f64>,
+    also: &[[f64; 4]],
+    p: &mut Paper,
+    taken: &mut Taken,
+) {
+    // So many places a quarter of a millimetre of paper apart, from the first one on.
+    const PLACES: usize = 220;
+    const FROM_MM: f64 = 7.0;
+    let mut there = taken.clone();
+    for b in also {
+        there.take([b[0], b[1]], [b[2], b[3]]);
+    }
+    // The rows outside come after these, each where it has to.
+    for s in h.sides.iter().filter(|s| s.outer) {
+        let at = of(s);
+        if at.is_empty() {
+            continue;
+        }
+        let (boxes, lines) = Walled::new(s, &at).laid(p, p.mm(FIRST));
+        for b in boxes {
+            there.take([b[0], b[1]], [b[2], b[3]]);
+        }
+        for [a, b] in lines {
+            there.line(a, b);
+        }
+    }
+    let told = |along_x: bool| -> Vec<f64> {
+        let outer = h.sides.iter().filter(|s| s.outer && s.along_x == along_x);
+        outer.flat_map(of).collect()
+    };
+    let told = [false, true].map(told);
+    let own = h.sides.iter().filter(|s| !s.outer).map(|s| (s, of(s)));
+    let own = own.filter(|(s, at)| {
+        let there = |v: &f64| {
+            told[usize::from(s.along_x)]
+                .iter()
+                .any(|o| (o - v).abs() < 1.0)
+        };
+        let ends = |v: &f64| (v - s.lo).abs().min((v - s.hi).abs()) < 1.0;
+        !at.iter().all(|v| ends(v) || there(v))
+    });
+    let rows: Vec<Walled> = own.map(|(s, at)| Walled::new(s, &at)).collect();
+    // What each of them takes at each place, and how much of that stands on what is there.
+    type Laid = (Vec<[f64; 4]>, Vec<[P2; 2]>, usize);
+    let far = |n: usize| FROM_MM + 0.25 * n as f64;
+    let laid = |row: &Walled| -> Vec<Laid> {
+        let of = |n: usize| {
+            let (boxes, lines) = row.laid(p, p.mm(far(n)));
+            let own = worth(&there, &boxes);
+            (boxes, lines, own)
+        };
+        (0..PLACES).map(of).collect()
+    };
+    let laid: Vec<Vec<Laid>> = rows.iter().map(laid).collect();
+    let between = |a: &Laid, b: &Laid| {
+        let mut on = Taken::default();
+        for b in &b.0 {
+            on.take([b[0], b[1]], [b[2], b[3]]);
+        }
+        for [a, b] in &b.1 {
+            on.line(*a, *b);
+        }
+        worth(&on, &a.0)
+    };
+    // Of each two of them at each two places.
+    let n = rows.len();
+    let of = |i: usize, j: usize| -> Vec<usize> {
+        let all = (0..PLACES).flat_map(|a| (0..PLACES).map(move |b| (a, b)));
+        let one = |(a, b): (usize, usize)| {
+            let (a, b) = (&laid[i][a], &laid[j][b]);
+            between(a, b) + between(b, a)
+        };
+        all.map(one).collect()
+    };
+    let pairs: Vec<Vec<Vec<usize>>> = (0..n).map(|i| (0..i).map(|j| of(i, j)).collect()).collect();
+    let worse = |at: &[usize]| -> usize {
+        let one = |i: usize| {
+            let others = (0..i).map(|j| pairs[i][j][at[i] * PLACES + at[j]]);
+            laid[i][at[i]].2 + others.sum::<usize>()
+        };
+        (0..n).map(one).sum()
+    };
+    // Two of them at a time, the others where they are.
+    let mut at = vec![0; n];
+    for _ in 0..3 {
+        let was = at.clone();
+        for i in 0..n {
+            for j in 0..=i {
+                let ways = (0..PLACES).flat_map(|a| (0..PLACES).map(move |b| [a, b]));
+                let of = |[a, b]: [usize; 2]| {
+                    let mut own = at.clone();
+                    (own[j], own[i]) = (b, a);
+                    own
+                };
+                let best = ways.map(of);
+                let best = best.min_by_key(|v| (worse(v), v.iter().sum::<usize>()));
+                at = best.unwrap_or_else(|| at.clone());
+            }
+        }
+        if at == was {
+            break;
+        }
+    }
+    for (row, n) in rows.iter().zip(at) {
+        let (_, lines) = row.laid(p, p.mm(far(n)));
+        for [a, b] in lines {
+            taken.line(a, b);
+        }
+        row.draw(p, p.mm(far(n)), taken);
+    }
+}
+
+/// The places told below the house, over it, on its left and on its right.
+fn outer_rows(h: &House, of: &dyn Fn(&Side) -> Vec<f64>) -> [Vec<f64>; 4] {
+    [0, 1, 2, 3].map(|place| {
+        let own = h.sides.iter().filter(|s| s.outer && s.place() == place);
+        own.map(of).next().unwrap_or_default()
+    })
 }
 
 /// The plan of the rafters.
 pub fn rafters(h: &House, refs: &Refs) -> Result<Page, String> {
     let w = words();
-    let rows = rows(h);
-    let mut g = ground(h, &rows[2], &rows[0])?;
+    let mut g = ground(h, &outer_rows(h, &|s| row(h, s)))?;
     let more = g.more;
-    let p = &mut g.paper;
     let mut taken = Taken::default();
+    let table = members(h, &|k| !matches!(k, PartKind::Batten | PartKind::Plate));
+    let tables = beside(&g, vec![table], &mut taken);
+    let p = &mut g.paper;
     base(h, p, more, &mut taken);
     let [x0, y0, x1, y1] = h.edge;
     let mid = [(x0 + x1) / 2.0, (y0 + y1) / 2.0];
@@ -323,8 +640,23 @@ pub fn rafters(h: &House, refs: &Refs) -> Result<Page, String> {
             }
         }
     }
+    if !h.whole() {
+        // Some of the sections end in the inner corner, where a row of sizes finds its place.
+        lookouts(h, p, &mut taken);
+        let marks = super::cuts::mark_boxes(h, p);
+        in_corners(h, &|s| row(h, s), &marks, p, &mut taken);
+        outside(h, &|s| row(h, s), p, &mut taken);
+        super::cuts::marks(h, p, &mut taken);
+    } else {
+        // The marks of the sections stand where they do: words keep off them.
+        for [x0, y0, x1, y1] in super::cuts::mark_boxes(h, p) {
+            taken.take([x0, y0], [x1, y1]);
+        }
+    }
     slopes(h, p, &mut taken);
-    lookouts(h, p, &mut taken);
+    if h.whole() {
+        lookouts(h, p, &mut taken);
+    }
     // What lies under the rafters first, in dashes.
     let mut hips: Vec<(&Member, &Part)> = Vec::new();
     let mut rafters: Vec<(&Member, &Part)> = Vec::new();
@@ -333,13 +665,13 @@ pub fn rafters(h: &House, refs: &Refs) -> Result<Page, String> {
         match part.kind {
             PartKind::Plate | PartKind::Batten => {}
             PartKind::Post => p.fill(&ring, Fill::Solid),
-            PartKind::Purlin => p.path(&ring, true, "HIDDEN", Ink::Seen),
+            PartKind::Purlin | PartKind::Girder => p.path(&ring, true, "HIDDEN", Ink::Seen),
             _ => p.path(&ring, true, layer(part), Ink::Seen),
         }
         match part.kind {
             PartKind::Rafter | PartKind::Edge | PartKind::Jack => rafters.push((m, part)),
-            PartKind::Hip => hips.push((m, part)),
-            PartKind::Purlin | PartKind::Ridge => hips.push((m, part)),
+            PartKind::Hip | PartKind::Valley => hips.push((m, part)),
+            PartKind::Purlin | PartKind::Ridge | PartKind::Girder => hips.push((m, part)),
             _ => {}
         }
     }
@@ -349,7 +681,7 @@ pub fn rafters(h: &House, refs: &Refs) -> Result<Page, String> {
         mark(p, &mut taken, of, 1.5, mid);
     }
     for (m, part) in hips {
-        let from = if part.kind == PartKind::Hip {
+        let from = if matches!(part.kind, PartKind::Hip | PartKind::Valley) {
             18.0
         } else {
             6.0
@@ -357,39 +689,26 @@ pub fn rafters(h: &House, refs: &Refs) -> Result<Page, String> {
         mark(p, &mut taken, (m, part), from, mid);
     }
     braces(h, p, &mut taken);
-    let out = FIRST * p.scale;
-    for (side, at) in rows.into_iter().enumerate() {
-        if at.is_empty() {
-            continue;
-        }
-        let (way, on) = match side {
-            0 => ([1.0, 0.0], [0.0, y0 - out]),
-            1 => ([1.0, 0.0], [0.0, y1 + out]),
-            2 => ([0.0, 1.0], [x0 - out, 0.0]),
-            _ => ([0.0, 1.0], [x1 + out, 0.0]),
-        };
-        let points = at.iter().map(|v| match side {
-            0 => [*v, y0],
-            1 => [*v, y1],
-            2 => [x0, *v],
-            _ => [x1, *v],
-        });
-        let points: Vec<P2> = points.collect();
-        // Short ones have their numbers away from the house.
-        for b in p.steps(&points, way, on, matches!(side, 0 | 3)) {
-            taken.take([b[0], b[1]], [b[2], b[3]]);
-        }
+    if h.whole() {
+        outside(h, &|s| row(h, s), p, &mut taken);
+        super::cuts::marks(h, p, &mut taken);
     }
-    super::cuts::marks(h, p, &mut taken);
     // The joints no section shows.
-    for i in own {
+    let of = |i: usize| {
         let at = flat(h.f.details[i].at);
-        // Outwards from the middle of the house.
-        let k = [0, 1].map(|c| if at[c] < mid[c] - 1.0 { -1.0 } else { 1.0 });
-        call(p, &mut taken, at, k, &refs.numbers[i], &refs.sheets[i]);
+        Call {
+            at,
+            // Outwards from the middle of the house.
+            out: [0, 1].map(|c| if at[c] < mid[c] - 1.0 { -1.0 } else { 1.0 }),
+            number: &refs.numbers[i],
+            sheet: &refs.sheets[i],
+        }
+    };
+    let joints: Vec<Call> = own.into_iter().map(of).collect();
+    calls(p, &mut taken, &joints);
+    for (t, at) in tables {
+        t.draw(p, at);
     }
-    let table = members(h, &|k| !matches!(k, PartKind::Batten | PartKind::Plate));
-    beside(&mut g, vec![table]);
     Ok(Page {
         name: "rafters".into(),
         title: w.head("plan"),
@@ -457,7 +776,7 @@ fn slopes(h: &House, p: &mut Paper, taken: &mut Taken) {
 }
 
 /// Whether a point is inside a ring.
-fn holds(ring: &[P2], at: P2) -> bool {
+pub fn holds(ring: &[P2], at: P2) -> bool {
     let mut inside = false;
     for (i, a) in ring.iter().enumerate() {
         let b = ring[(i + 1) % ring.len()];
@@ -493,61 +812,99 @@ fn braces(h: &House, p: &mut Paper, taken: &mut Taken) {
     }
 }
 
+/// The line the boards of the eaves on a last rafter go from: at a gable the edge of the roof
+/// beyond it, at a corner under a hip the edge that meets its eaves there, where no other jack
+/// rafter is nearer to that. Where it is, and which way it is from there to the rafter.
+fn from_edge(h: &House, m: &Member, part: &Part) -> Option<(f64, f64)> {
+    const NEAR_MM: f64 = 5.0;
+    let w = Way::of(m);
+    let k = usize::from(w.along[0].abs() > 0.5);
+    let n = h.outline.len();
+    let edges = (0..n).map(|i| (h.outline[i], h.outline[(i + 1) % n]));
+    if part.kind == PartKind::Edge {
+        let beside = edges.filter(|(a, b)| {
+            let (lo, hi) = (a[1 - k].min(b[1 - k]), a[1 - k].max(b[1 - k]));
+            let mid = (m.a[1 - k] + m.b[1 - k]) as f64 / 2.0;
+            (a[k] - b[k]).abs() < 1.0 && lo < mid && mid < hi
+        });
+        let far = |e: &(P2, P2)| (e.0[k] - w.a[k]).abs();
+        let near = beside.min_by(|a, b| far(a).total_cmp(&far(b)))?;
+        return Some((near.0[k], (w.a[k] - near.0[k]).signum()));
+    }
+    // It has to begin at the eaves, and those to end at a corner that looks out.
+    let on = |p: P2, (a, b): (P2, P2)| {
+        let (lo, hi) = (a[k].min(b[k]), a[k].max(b[k]));
+        let level = (a[1 - k] - b[1 - k]).abs() < 1.0;
+        level && (p[1 - k] - a[1 - k]).abs() < NEAR_MM && lo < p[k] && p[k] < hi
+    };
+    let mut own = edges.enumerate().filter(|(_, e)| on([w.a[0], w.a[1]], *e));
+    let (i, eaves) = own.next()?;
+    let ends = [(i, eaves.0), ((i + 1) % n, eaves.1)];
+    let far = |e: &(usize, P2)| (e.1[k] - w.a[k]).abs();
+    let near = ends.into_iter().min_by(|a, b| far(a).total_cmp(&far(b)))?;
+    let (a, b, c) = (
+        h.outline[(near.0 + n - 1) % n],
+        near.1,
+        h.outline[(near.0 + 1) % n],
+    );
+    let out = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]) > 0.0;
+    let hip = h.members().any(|(o, q)| {
+        let d = [o.a[0] as f64 - b[0], o.a[1] as f64 - b[1]];
+        q.kind == PartKind::Hip && d[0].abs().max(d[1].abs()) < 300.0
+    });
+    let nearer = h.members().any(|(o, q)| {
+        let p = flat(o.a);
+        q.kind == PartKind::Jack
+            && turned_as(Way::of(o).along, w.along)
+            && on(p, eaves)
+            && (p[k] - b[k]).abs() < (w.a[k] - b[k]).abs() - 1.0
+    });
+    (out && hip && !nearer).then_some((b[k], (w.a[k] - b[k]).signum()))
+}
+
+/// Whether two ways are one.
+fn turned_as(a: P2, b: P2) -> bool {
+    far(a, b) < 0.1
+}
+
 /// The boards that carry the eaves beyond the last rafters, over what they lie on, and their
 /// mark once on each side: at a gable from inside over the last rafter to the edge of the roof,
 /// at a corner from the second jack rafter to the hip.
 fn lookouts(h: &House, p: &mut Paper, taken: &mut Taken) {
-    let of = |k: PartKind| h.f.parts.iter().find(|x| x.kind == k);
-    let (Some(own), Some(batten)) = (of(PartKind::Lookout), of(PartKind::Batten)) else {
+    let of = |k: PartKind| h.f.parts.iter().filter(move |x| x.kind == k);
+    let (boards, Some(batten)): (Vec<&Part>, _) =
+        (of(PartKind::Lookout).collect(), of(PartKind::Batten).next())
+    else {
         return;
     };
-    let edge = [[h.edge[0], h.edge[2]], [h.edge[1], h.edge[3]]];
-    let step = h.f.batten_step_mm as f64;
-    let (broad, apart) = (side(&own.made), h.f.spacing_mm as f64);
-    // The last rafters: from the lower edge, on each side of the house.
-    let mut last: Vec<(&Member, &Part)> = Vec::new();
-    let from_edge = |m: &Member| {
-        let k = usize::from(Way::of(m).along[0].abs() > 0.5);
-        let at = m.a[k] as f64;
-        (at - edge[k][0]).min(edge[k][1] - at)
+    // Those of the gables come first; the battens may do it there.
+    let gables = of(PartKind::Edge).next().is_some();
+    let own = |d: &Detail| {
+        let lies = |t: &Thing| t.what == What::Lookout;
+        d.kind == JointKind::Batten && d.things.iter().any(lies)
     };
+    let wider = gables && h.f.details.iter().any(own);
+    let at_gable = boards.first().filter(|_| wider);
+    let at_corner = boards.get(usize::from(wider));
+    let step = h.f.batten_step_mm as f64;
+    let apart = h.f.spacing_mm as f64;
     for (m, part) in h.members() {
         let first = !h.f.members.iter().any(|o| o.b == m.a);
-        match part.kind {
-            PartKind::Edge => last.push((m, part)),
-            PartKind::Jack if first => {
-                // Nearer to a corner than any other on that side of the house.
-                let w = Way::of(m);
-                let k = usize::from(w.along[0].abs() > 0.5);
-                let mid = (edge[k][0] + edge[k][1]) / 2.0;
-                let nearer = h.members().any(|(o, q)| {
-                    let v = Way::of(o);
-                    q.kind == PartKind::Jack
-                        && far(v.along, w.along) < 0.1
-                        && (o.a[k] as f64 > mid) == (m.a[k] as f64 > mid)
-                        && o.a[1 - k] == m.a[1 - k]
-                        && from_edge(o) < from_edge(m) - 1.0
-                });
-                if !nearer {
-                    last.push((m, part));
-                }
-            }
-            _ => {}
-        }
-    }
-    for (m, part) in last {
+        let gable = part.kind == PartKind::Edge;
+        let own = match part.kind {
+            PartKind::Edge => at_gable,
+            PartKind::Jack if first => at_corner,
+            _ => None,
+        };
+        let Some((own, (from, way))) = own.zip(from_edge(h, m, part)) else {
+            continue;
+        };
+        let broad = side(&own.made);
         let w = Way::of(m);
         let steep = w.steep();
         let k = usize::from(w.along[0].abs() > 0.5);
-        let gable = part.kind == PartKind::Edge;
         // From the edge of the roof inwards.
-        let [lo, hi] = edge[k];
-        let (from, way) = if w.a[k] - lo < hi - w.a[k] {
-            (lo, 1.0)
-        } else {
-            (hi, -1.0)
-        };
-        let here = from_edge(m);
+        let here = (w.a[k] - from) * way;
         let on = |x: f64, s: f64| {
             let at = w.at(s, 0.0, 0.0);
             let x = from + way * x;
@@ -603,17 +960,28 @@ fn lookouts(h: &House, p: &mut Paper, taken: &mut Taken) {
     }
 }
 
-/// The tables that fit into the room beside a plan, one under another.
-fn beside(g: &mut Ground, tables: Vec<Table>) {
+/// The tables that fit into the room beside a plan, one under another, with the upper left corner
+/// of each: nothing else stands there, nor on the title block, nor beyond the frame.
+fn beside(g: &Ground, tables: Vec<Table>, taken: &mut Taken) -> Vec<(Table, P2)> {
+    let [lo, hi] = g.paper.inside(g.corner, g.format);
+    let k = g.paper.scale;
+    taken.within(plus(lo, [1.0, 1.0], k), plus(hi, [-1.0, -1.0], k));
+    let [w, t] = sheets().title_mm;
+    let title = plus([hi[0], lo[1]], [-w - 1.0, t + 1.0], k);
+    taken.take([title[0], lo[1]], [hi[0], title[1]]);
     let mut y = 0.0;
+    let mut out = Vec::new();
     for t in tables {
-        let high = t.high();
-        if t.wide() <= g.room[0] && y + high <= g.room[1] {
+        let (wide, high) = (t.wide(), t.high());
+        if wide <= g.room[0] && y + high <= g.room[1] {
             let at = plus(g.beside, [0.0, -y], g.paper.scale);
-            t.draw(&mut g.paper, at);
+            let low = plus(at, [0.0, -high], g.paper.scale);
+            taken.take(low, plus(at, [wide, 0.0], g.paper.scale));
+            out.push((t, at));
             y += high + 6.0;
         }
     }
+    out
 }
 
 /// The marks on a plan with what they are.
@@ -692,8 +1060,8 @@ impl Along {
 /// Rows of sizes along beams that cross: each beside its beam where its numbers stand clear of
 /// the others, and those of its line.
 fn along_beams(rows: &[Along], p: &mut Paper, taken: &mut Taken) {
-    const PLACES: [f64; 10] = [
-        -7.5, 7.5, -13.0, 13.0, -10.0, 10.0, -16.0, 16.0, -20.0, 20.0,
+    const PLACES: [f64; 14] = [
+        -7.5, 7.5, -13.0, 13.0, -10.0, 10.0, -16.0, 16.0, -20.0, 20.0, -24.0, 24.0, -28.0, 28.0,
     ];
     let mut at = vec![0; rows.len()];
     // Each in its turn, until none has a better place.
@@ -715,7 +1083,7 @@ fn along_beams(rows: &[Along], p: &mut Paper, taken: &mut Taken) {
                 let mut line = Taken::default();
                 line.line(a, b);
                 let theirs: usize = others.iter().map(|(b, _)| line.covered(b)).sum();
-                all.covered(&boxes) + theirs
+                worth(&all, &boxes) + theirs
             };
             at[i] = (0..PLACES.len()).min_by_key(worse).unwrap_or(0);
         }
@@ -739,32 +1107,36 @@ pub fn plates(h: &House, refs: &Refs) -> Result<Page, String> {
     let w = words();
     // The studs of the plates on the left wall and on that below, but for those of the shoes at
     // their ends.
-    let along = |k: usize| {
+    let along = |s: &Side| {
         const CORNER_MM: f64 = 350.0;
-        let (from, to) = (h.walls[k], h.walls[k + 2]);
+        let k = usize::from(!s.along_x);
         let studs = h.f.sets.iter().filter(|s| s.kind == SetKind::Stud);
         let at = studs.map(|s| flat(s.at)).filter(|q| {
-            let far = (q[k] - from).min(to - q[k]);
-            (q[1 - k] - h.walls[1 - k]).abs() < 90.0 && far > CORNER_MM
+            let far = (q[k] - s.lo).min(s.hi - q[k]);
+            (q[1 - k] - s.pos).abs() < 90.0 && far > CORNER_MM
         });
-        at.map(|q| q[k]).chain([from, to]).collect::<Vec<_>>()
+        at.map(|q| q[k]).chain([s.lo, s.hi]).collect::<Vec<_>>()
     };
-    let mut g = ground(h, &along(1), &along(0))?;
+    let mut g = ground(h, &outer_rows(h, &along))?;
     let more = g.more;
-    let p = &mut g.paper;
     let mut taken = Taken::default();
+    let marked = members(h, &|k| {
+        matches!(k, PartKind::Post | PartKind::Girder | PartKind::Plate)
+    });
+    let tables = beside(&g, vec![marked, sets(h)], &mut taken);
+    let p = &mut g.paper;
     base(h, p, more, &mut taken);
     let [x0, y0, x1, y1] = h.edge;
-    let edge = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
     let mid = [(x0 + x1) / 2.0, (y0 + y1) / 2.0];
-    p.path(&edge, true, "ROOF", Ink::Thin);
-    let own = |k: JointKind| {
-        matches!(
-            k,
+    p.path(&h.outline, true, "ROOF", Ink::Thin);
+    let own = |d: &Detail| {
+        let foot = matches!(
+            d.kind,
             JointKind::HipFoot | JointKind::PostFoot | JointKind::Eaves
-        )
+        );
+        foot || d.kind == JointKind::Beam && d.of == Some(PartKind::Girder)
     };
-    for d in h.f.details.iter().filter(|d| own(d.kind)) {
+    for d in h.f.details.iter().filter(|d| own(d)) {
         circled(p, &mut taken, flat(d.at));
     }
     /// How far from the middle of the shoe of a post or a hip its studs stand at the most, and
@@ -775,12 +1147,29 @@ pub fn plates(h: &House, refs: &Refs) -> Result<Page, String> {
         let (at, r) = (flat(s.at), p.mm(1.6));
         taken.take(plus(at, [-r, -r], 1.0), plus(at, [r, r], 1.0));
     }
-    // The posts on each beam inside, from the axes beside them.
-    let posts: Vec<P2> = h
+    // The posts on each beam inside, from the axes beside them; so are the beams under others,
+    // where they end on those of concrete.
+    let girders: Vec<(&Member, &Part)> = h
         .members()
-        .filter(|(_, q)| q.kind == PartKind::Post)
-        .map(|(m, _)| flat(m.a))
+        .filter(|(_, q)| q.kind == PartKind::Girder)
         .collect();
+    let on_girder = |at: P2| {
+        girders.iter().any(|(m, _)| {
+            let w = Way::of(m);
+            let d = [at[0] - w.a[0], at[1] - w.a[1]];
+            let on = d[0] * w.along[0] + d[1] * w.along[1];
+            let off = d[1] * w.along[0] - d[0] * w.along[1];
+            off.abs() < 60.0 && on > 0.0 && on < w.long
+        })
+    };
+    let posts = h.members().filter(|(_, q)| q.kind == PartKind::Post);
+    let posts = posts.map(|(m, _)| flat(m.a));
+    let (borne, posts): (Vec<P2>, Vec<P2>) = posts.partition(|at| on_girder(*at));
+    let ends: Vec<P2> = girders
+        .iter()
+        .flat_map(|(m, _)| girder_ends(h, m))
+        .collect();
+    let posts: Vec<P2> = posts.into_iter().chain(ends).collect();
     let mut told = vec![false; posts.len()];
     let mut lines: Vec<(usize, f64, Vec<f64>)> = Vec::new();
     for b in &h.beams {
@@ -815,7 +1204,6 @@ pub fn plates(h: &House, refs: &Refs) -> Result<Page, String> {
         Along { k, pos, on }
     });
     let rows: Vec<Along> = rows.collect();
-    along_beams(&rows, p, &mut taken);
     let foot = |kind: JointKind, of: Option<PartKind>| {
         let own = h.f.joints.iter();
         let own = own.filter(move |j| j.kind == kind && j.of == of);
@@ -829,11 +1217,50 @@ pub fn plates(h: &House, refs: &Refs) -> Result<Page, String> {
             _ => None,
         })
     };
+    let studs = h.f.sets.iter().filter(|s| s.kind == SetKind::Stud);
+    let studs: Vec<P2> = studs.map(|s| flat(s.at)).collect();
+    // The plates about the studs of the hips and of the valleys.
+    let mut feet = Vec::new();
+    if let Some(size) = foot(JointKind::HipFoot, None) {
+        feet = hip_feet(h, &studs, size);
+    }
+    feet.extend(valley_feet(h));
+    let mut shoes = posts;
+    shoes.extend(feet.iter().map(|f| f.0));
+    // Where the studs stand along each wall, from its axes.
+    let rows_of = |s: &Side| -> Vec<f64> {
+        let k = usize::from(!s.along_x);
+        // Two of a steel rafter stand across the wall.
+        let own = studs.iter().filter(|q| {
+            let here = (q[1 - k] - s.pos).abs() < ACROSS_MM;
+            let here = here && (h.whole() || q[k] > s.lo - 1.0 && q[k] < s.hi + 1.0);
+            here && !shoes.iter().any(|c| far(*c, **q) < SHOE_MM)
+        });
+        let mut at: Vec<f64> = own.map(|q| q[k]).collect();
+        if !at.is_empty() {
+            at.extend([s.lo, s.hi]);
+        }
+        at
+    };
+    in_corners(h, &rows_of, &[], p, &mut taken);
+    along_beams(&rows, p, &mut taken);
     for (m, part) in h.members() {
         match part.kind {
             PartKind::Plate => {
                 p.path(&outline(m, &part.made), true, layer(part), Ink::Seen);
                 mark(p, &mut taken, (m, part), 14.0, mid);
+            }
+            PartKind::Girder => {
+                p.path(&outline(m, &part.made), true, layer(part), Ink::Seen);
+                mark(p, &mut taken, (m, part), 14.0, mid);
+                let of = Some(PartKind::Girder);
+                if let Some([long, wide]) = foot(JointKind::Beam, of) {
+                    let way = Way::of(m).along;
+                    for at in girder_ends(h, m) {
+                        let ring = boxed(at, [wide, long], way);
+                        p.path(&ring, true, "STEEL", Ink::Seen);
+                    }
+                }
             }
             PartKind::Post => {
                 p.path(&outline(m, &part.made), true, layer(part), Ink::Seen);
@@ -856,6 +1283,9 @@ pub fn plates(h: &House, refs: &Refs) -> Result<Page, String> {
                 if let Some((q, _)) = taken.first(&places, long, p.mm(MARK)) {
                     p.text(&m.mark, q, MARK, Stand::Left, "TEXT");
                 }
+                if borne.contains(&at) {
+                    continue;
+                }
                 // Under a hip it stands askew, on a shoe of its own.
                 let askew = m.turn_deg.is_some_and(|t| t % 90 != 0);
                 let of = askew.then_some(PartKind::Hip);
@@ -876,37 +1306,8 @@ pub fn plates(h: &House, refs: &Refs) -> Result<Page, String> {
             _ => {}
         }
     }
-    // The shoes of the hips and of steel rafters: the plates about their studs.
-    let studs: Vec<P2> =
-        h.f.sets
-            .iter()
-            .filter(|s| s.kind == SetKind::Stud)
-            .map(|s| flat(s.at))
-            .collect();
-    let mut shoes = posts;
-    if let Some(size) = foot(JointKind::HipFoot, None) {
-        let hips = h
-            .members()
-            .filter(|(m, q)| q.kind == PartKind::Hip && !h.f.members.iter().any(|o| o.b == m.a));
-        for (m, _) in hips {
-            let way = Way::of(m).along;
-            // Its middle is that of the studs on its line.
-            let a = flat(m.a);
-            let near = studs.iter().filter(|s| {
-                let d = [s[0] - a[0], s[1] - a[1]];
-                let (on, off) = (d[0] * way[0] + d[1] * way[1], d[1] * way[0] - d[0] * way[1]);
-                on > 0.0 && on < 1_500.0 && off.abs() < size[1] / 2.0
-            });
-            let near: Vec<&P2> = near.collect();
-            let n = near.len() as f64;
-            if n > 1.0 {
-                let mid = near
-                    .iter()
-                    .fold([0.0; 2], |c, s| [c[0] + s[0] / n, c[1] + s[1] / n]);
-                shoes.push(mid);
-                p.path(&boxed(mid, size, way), true, "STEEL", Ink::Seen);
-            }
-        }
+    for (_, ring) in &feet {
+        p.path(ring, true, "STEEL", Ink::Seen);
     }
     for s in &h.f.sets {
         let at = flat(s.at);
@@ -931,57 +1332,18 @@ pub fn plates(h: &House, refs: &Refs) -> Result<Page, String> {
             }
         }
     }
-    // Where the studs stand along each wall, from its axes.
-    let [wx0, wy0, wx1, wy1] = h.walls;
-    let out = FIRST * p.scale;
-    for side in 0..4 {
-        let (level, k, ends) = match side {
-            0 => (wy0, 1, [wx0, wx1]),
-            1 => (wy1, 1, [wx0, wx1]),
-            2 => (wx0, 0, [wy0, wy1]),
-            _ => (wx1, 0, [wy0, wy1]),
-        };
-        // Two of a steel rafter stand across the wall.
-        let own = studs.iter().filter(|s| {
-            (s[k] - level).abs() < ACROSS_MM && !shoes.iter().any(|q| far(*q, **s) < SHOE_MM)
-        });
-        let mut at: Vec<f64> = own.map(|s| s[1 - k]).collect();
-        if at.is_empty() {
-            continue;
-        }
-        at.extend(ends);
-        let (way, on) = match side {
-            0 => ([1.0, 0.0], [0.0, y0 - out]),
-            1 => ([1.0, 0.0], [0.0, y1 + out]),
-            2 => ([0.0, 1.0], [x0 - out, 0.0]),
-            _ => ([0.0, 1.0], [x1 + out, 0.0]),
-        };
-        let points = at.iter().map(|v| match side {
-            0 => [*v, y0],
-            1 => [*v, y1],
-            2 => [x0, *v],
-            _ => [x1, *v],
-        });
-        let points: Vec<P2> = points.collect();
-        for b in p.steps(&points, way, on, matches!(side, 0 | 3)) {
-            taken.take([b[0], b[1]], [b[2], b[3]]);
-        }
+    outside(h, &rows_of, p, &mut taken);
+    let joints = h.f.details.iter().enumerate().filter(|(_, d)| own(d));
+    let joints = joints.map(|(i, d)| Call {
+        at: flat(d.at),
+        out: [1.0, 1.0],
+        number: &refs.numbers[i],
+        sheet: &refs.sheets[i],
+    });
+    calls(p, &mut taken, &joints.collect::<Vec<_>>());
+    for (t, at) in tables {
+        t.draw(p, at);
     }
-    for (i, d) in h.f.details.iter().enumerate() {
-        if own(d.kind) {
-            call(
-                p,
-                &mut taken,
-                flat(d.at),
-                [1.0, 1.0],
-                &refs.numbers[i],
-                &refs.sheets[i],
-            );
-        }
-    }
-    let marked = members(h, &|k| matches!(k, PartKind::Post | PartKind::Plate));
-    let sets = sets(h);
-    beside(&mut g, vec![marked, sets]);
     Ok(Page {
         name: "plates".into(),
         title: w.head("plates"),
@@ -990,6 +1352,89 @@ pub fn plates(h: &House, refs: &Refs) -> Result<Page, String> {
         corner: g.corner,
         aslant: false,
     })
+}
+
+/// Where a beam under posts ends: over the axes of the concrete beams its shoes stand on.
+fn girder_ends(h: &House, m: &Member) -> [P2; 2] {
+    const NEAR_MM: f64 = 200.0;
+    let k = usize::from(Way::of(m).along[0].abs() < 0.5);
+    [m.a, m.b].map(|p| {
+        let p = flat(p);
+        let own = h.beams.iter().filter(|b| {
+            let across = b.along_x == (k == 1);
+            across && b.lo - 1.0 <= p[1 - k] && p[1 - k] <= b.hi + 1.0
+        });
+        let far = own.map(|b| b.pos).filter(|v| (v - p[k]).abs() < NEAR_MM);
+        let near = far.min_by(|a, b| (a - p[k]).abs().total_cmp(&(b - p[k]).abs()));
+        let mut at = p;
+        at[k] = near.unwrap_or(p[k]);
+        at
+    })
+}
+
+/// The plates under the feet of the hips, each about its studs: their middle, and its corners.
+fn hip_feet(h: &House, studs: &[P2], size: P2) -> Vec<(P2, Vec<P2>)> {
+    const CORNER_MM: f64 = 300.0;
+    let hips = h.members().filter(|(m, q)| {
+        // One that goes up from the top of a valley has none.
+        let near = |c: &P2| far(*c, flat(m.a)) < CORNER_MM;
+        let down = h.whole() || h.outline.iter().any(near);
+        q.kind == PartKind::Hip && down && !h.f.members.iter().any(|o| o.b == m.a)
+    });
+    let of = |(m, _): (&Member, &Part)| {
+        let way = Way::of(m).along;
+        // Its middle is that of the studs on its line.
+        let a = flat(m.a);
+        let near = studs.iter().filter(|s| {
+            let d = [s[0] - a[0], s[1] - a[1]];
+            let (on, off) = (d[0] * way[0] + d[1] * way[1], d[1] * way[0] - d[0] * way[1]);
+            on > 0.0 && on < 1_500.0 && off.abs() < size[1] / 2.0
+        });
+        let near: Vec<&P2> = near.collect();
+        let n = near.len() as f64;
+        let mid = near
+            .iter()
+            .fold([0.0; 2], |c, s| [c[0] + s[0] / n, c[1] + s[1] / n]);
+        (n > 1.0).then(|| (mid, boxed(mid, size, way).to_vec()))
+    };
+    hips.filter_map(of).collect()
+}
+
+/// The plates under the feet of the valleys as one of them is drawn, each about the corner of
+/// the walls it stands on.
+fn valley_feet(h: &House) -> Vec<(P2, Vec<P2>)> {
+    let of = |d: &&Detail| d.kind == JointKind::HipFoot && d.of == Some(PartKind::Valley);
+    let Some(d) = h.f.details.iter().find(of) else {
+        return Vec::new();
+    };
+    let Some(base) = d.things.iter().find(|t| t.what == What::Base) else {
+        return Vec::new();
+    };
+    let feet = h
+        .members()
+        .filter(|(m, q)| q.kind == PartKind::Valley && !h.f.members.iter().any(|o| o.b == m.a));
+    let feet: Vec<&Member> = feet.map(|x| x.0).collect();
+    // From its lower end to the corner, along it.
+    let far = feet.iter().map(|m| {
+        let (w, at) = (Way::of(m), flat(d.at));
+        let e = [at[0] - w.a[0], at[1] - w.a[1]];
+        let (on, off) = (
+            e[0] * w.along[0] + e[1] * w.along[1],
+            e[1] * w.along[0] - e[0] * w.along[1],
+        );
+        (off.abs() < 5.0 && on > 0.0 && on < w.long).then_some(on)
+    });
+    let Some(far) = far.flatten().next() else {
+        return Vec::new();
+    };
+    let one = |m: &&Member| {
+        let w = Way::of(m);
+        let at = [w.a[0] + w.along[0] * far, w.a[1] + w.along[1] * far];
+        let aside = [-w.along[1], w.along[0]];
+        let on = |p: &[f64; 3]| plus(plus(at, w.along, p[0]), aside, p[1]);
+        (at, base.face.iter().map(on).collect())
+    };
+    feet.iter().map(one).collect()
 }
 
 /// A rectangle about its middle, its longer side along `way`.

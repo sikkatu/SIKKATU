@@ -117,6 +117,7 @@
     "shed": "The top of the roof is {top} m above the floor of the first storey, the slope has {area} m², the eaves reach {eaves} m beyond the wall.",
     "wings": "The roof follows the shape of the house, with {valley} m of valleys; its top is {top} m above the floor of the first storey, the slopes have {area} m², the eaves reach {eaves} m beyond the wall.",
     "edge": "Along the edges the slope is {edge}° in a band {width} m wide from the edge of the roof, {deg}° above it.",
+    "edge_wider": "That is wider than the {asked} m you asked for: the slope bends {wall} m inside the walls, because nearer to them there is no room to join the rafters.",
     "rake": "At the gables the roof reaches {rake} m beyond the wall.",
     "short": {
       "boundary": "The usual overhang is {usual} m; it is shorter because the boundary of the plot is near and the rain from the roof has to stay on your land.",

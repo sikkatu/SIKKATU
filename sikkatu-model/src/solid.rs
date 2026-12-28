@@ -291,10 +291,94 @@ impl Solid {
         lines
     }
 
+    /// The outlines of the cut along that plane, without the corners on a straight side.
+    pub fn section(&self, at: P3, out: P3) -> Vec<Vec<P3>> {
+        /// Points nearer to each other than this are one.
+        const NEAR: f64 = 0.02;
+        let near = |p: P3, q: P3| length(sub(p, q)) < NEAR;
+        let mut ways = self.sliced(at, out);
+        ways.retain(|[a, b]| !near(*a, *b));
+        let mut rings = Vec::new();
+        while let Some([from, mut to]) = ways.pop() {
+            let mut ring = vec![from];
+            while !near(from, to) {
+                ring.push(to);
+                let next = ways.iter().position(|w| near(w[0], to) || near(w[1], to));
+                let Some(k) = next else { break };
+                let w = ways.swap_remove(k);
+                to = if near(w[0], to) { w[1] } else { w[0] };
+            }
+            let n = ring.len();
+            let bends = |i: &usize| {
+                let p = ring[*i];
+                let (d, e) = (sub(p, ring[(i + n - 1) % n]), sub(ring[(i + 1) % n], p));
+                length(cross(d, e)) > 1e-4 * length(d) * length(e)
+            };
+            let keep: Vec<P3> = (0..n).filter(bends).map(|i| ring[i]).collect();
+            if keep.len() > 2 {
+                rings.push(keep);
+            }
+        }
+        rings
+    }
+
+    /// What is left of it on the inner side of the plane through `at` that `out` looks out of.
+    pub fn inside(&self, at: P3, out: P3) -> Solid {
+        let far = |p: P3| dot(sub(p, at), out);
+        let all = |f: &dyn Fn(f64) -> bool| self.faces.iter().flatten().all(|p| f(far(*p)));
+        if all(&|d| d <= 1e-6) {
+            return self.clone();
+        }
+        let mut left = Solid::default();
+        if all(&|d| d >= -1e-6) {
+            return left;
+        }
+        let through = |a: P3, b: P3| add(a, scale(sub(b, a), far(a) / (far(a) - far(b))));
+        for f in &self.faces {
+            let mut ring = Vec::new();
+            for (i, a) in f.iter().enumerate() {
+                let b = f[(i + 1) % f.len()];
+                if far(*a) <= 0.0 {
+                    ring.push(*a);
+                }
+                if far(*a) * far(b) < 0.0 {
+                    ring.push(through(*a, b));
+                }
+            }
+            if ring.len() > 2 {
+                left.faces.push(ring);
+            }
+        }
+        for mut lid in self.section(at, out) {
+            let next = |i: usize| lid[(i + 1) % lid.len()];
+            let sides = lid.iter().enumerate().map(|(i, p)| [*p, next(i)]);
+            left.edges.extend(sides);
+            // It looks out of the body as the other sides do.
+            if (dot(normal(&lid), out) > 0.0) != (self.signed() > 0.0) {
+                lid.reverse();
+            }
+            left.faces.push(lid);
+        }
+        for [a, b] in &self.edges {
+            match (far(*a) > -1e-6, far(*b) > -1e-6) {
+                (true, true) => {}
+                (true, false) if far(*a) > 0.0 => left.edges.push([through(*a, *b), *b]),
+                (false, true) if far(*b) > 0.0 => left.edges.push([*a, through(*a, *b)]),
+                _ => left.edges.push([*a, *b]),
+            }
+        }
+        left
+    }
+
+    /// More than nothing where its sides are told as one goes round them from outside.
+    fn signed(&self) -> f64 {
+        let of = |f: &Vec<P3>| dot(normal(f), f[0]) / 6.0;
+        self.faces.iter().map(of).sum()
+    }
+
     /// How much room it takes, mm3.
     pub fn volume(&self) -> f64 {
-        let of = |f: &Vec<P3>| dot(normal(f), f[0]) / 6.0;
-        self.faces.iter().map(of).sum::<f64>().abs()
+        self.signed().abs()
     }
 }
 
@@ -320,6 +404,24 @@ mod tests {
         assert_eq!(half.edges.len(), 8);
         let there = s.moved(|p| [p[0] + 5.0, p[1], p[2]]);
         assert!((there.volume() - s.volume()).abs() < 1e-3);
+    }
+
+    #[test]
+    fn a_body_is_broken_off_at_a_plane() {
+        let b = Solid::upright([0.0; 3], [100.0, 50.0, 20.0]);
+        let s = b.inside([60.0, 0.0, 0.0], [1.0, 0.0, 0.0]);
+        assert!((s.volume() - 60.0 * 50.0 * 20.0).abs() < 1e-6, "{s:?}");
+        assert_eq!((s.faces.len(), s.edges.len()), (6, 12));
+        // From below: what is left lies over the plane.
+        let s = b.inside([0.0, 0.0, 5.0], [0.0, 0.0, -1.0]);
+        assert!((s.volume() - 100.0 * 50.0 * 15.0).abs() < 1e-6);
+        assert_eq!(b.inside([-1.0, 0.0, 0.0], [1.0, 0.0, 0.0]).faces.len(), 0);
+        assert_eq!(b.inside([200.0, 0.0, 0.0], [1.0, 0.0, 0.0]), b);
+        // A corner of it, aslant.
+        let k = 0.5f64.sqrt();
+        let s = b.inside([90.0, 50.0, 0.0], [k, k, 0.0]);
+        assert!((s.volume() - 20.0 * (5_000.0 - 50.0)).abs() < 1e-6);
+        assert_eq!((s.faces.len(), s.edges.len()), (7, 15));
     }
 
     #[test]

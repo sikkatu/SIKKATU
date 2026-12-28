@@ -701,6 +701,15 @@ fn the_edges_may_be_gentler_than_the_middle() {
         width_mm: Some(Mm(9_000)),
     };
     assert_eq!(of(None, wide).roof.edge.unwrap().depth_mm, Mm(3_000));
+    // Nor does it bend right by the wall, where its rafters could not be joined: he is told.
+    let narrow = EdgeWish {
+        slope_deg: None,
+        width_mm: Some(Mm(1_000)),
+    };
+    let b = of(None, narrow);
+    assert_eq!(b.roof.edge.unwrap().depth_mm, Mm(800));
+    let told = texts.edge_wider.split("{wall}").next().unwrap();
+    assert!(b.said.contains(&told.replace("{asked}", "1")), "{}", b.said);
 }
 
 /// Eaves as long as the user wants them, and the sky they leave to a window.

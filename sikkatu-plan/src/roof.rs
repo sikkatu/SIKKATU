@@ -893,10 +893,11 @@ impl Want<'_> {
         let of = self.edge_slope(slope)?;
         let said = self.wish?.edge.as_ref()?.width_mm;
         let width = said.map_or(whole(rules.edge.width_share * (o + run) as f64), |w| w.0);
-        let most = whole(rules.edge.most_share * run as f64);
+        let most = whole(rules.edge.most_share * run as f64).max(0);
+        let least = rules.edge.from_wall_mm.min(most);
         Some(RoofEdge {
             slope_deg: Deg(of),
-            depth_mm: Mm((width - o).clamp(0, most.max(0))),
+            depth_mm: Mm((width - o).clamp(least, most)),
         })
     }
 
@@ -1201,6 +1202,11 @@ fn say(p: &Project, want: &Want, w: &Worked, roof: &Roof, fp: Option<&Rect>) -> 
             ("deg", deg.clone()),
         ];
         more(fill(&t.edge, &vars));
+        let said = want.wish.and_then(|w| w.edge.as_ref()?.width_mm);
+        if let Some(s) = said.filter(|s| s.0 < o.eaves + e.depth_mm.0) {
+            let vars = [("asked", metres(s.0)), ("wall", metres(e.depth_mm.0))];
+            more(fill(&t.edge_wider, &vars));
+        }
     }
     if o.rake != o.eaves {
         more(fill(&t.rake, &[("rake", metres(o.rake - face))]));

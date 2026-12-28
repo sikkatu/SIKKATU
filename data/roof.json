@@ -19,7 +19,7 @@
     "long_mm": 1300,
     "eye_mm": 1600
   },
-  "edge": {"less_deg": 10, "least_deg": 12, "width_share": 0.35, "most_share": 0.75},
+  "edge": {"less_deg": 10, "least_deg": 12, "width_share": 0.35, "most_share": 0.75, "from_wall_mm": 800},
   "least_deg": 12,
   "covers": [
     {"key": "tiles", "from_deg": 22},

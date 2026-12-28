@@ -19,16 +19,17 @@
 //! Under a pitched roof the beams at the top of the storey make a ring in every bay, the
 //! columns go on up to the underside of the roof where it is `post_mm` or more above, and
 //! a beam joins the tops of two neighbours of one height. There the ring is left out when
-//! no wall stands in the bay: nothing needs it. Under a hip the columns end with their storey
-//! and its beams are all there are: the posts of the roof stand on those (`roof.run`), and
-//! concrete farther up would be in the way of its ridge. Rafters lie on these beams; they are
-//! not part of the frame.
+//! no wall stands in the bay: nothing needs it. Under a hip, and under a gable that turns with
+//! the wings of a house, the columns end with their storey and its beams are all there are: the
+//! posts of the roof stand on those (`roof.run`), and concrete farther up would be in the way
+//! of its ridge or of its valley. Rafters lie on these beams; they are not part of the frame.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use sikkatu_geom::ortho::{Mask, Rect};
-use sikkatu_geom::Pt;
-use sikkatu_model::{GridDir, RoofKind, Xyz};
+use sikkatu_geom::{Location, Poly, Pt};
+use sikkatu_model::roof::{edges, slopes_of, EdgeKind};
+use sikkatu_model::{GridDir, Roof, RoofKind, RoofPlane, Xyz};
 
 use crate::map::{Map, Seg, Step};
 use crate::rules::{down_to, struct_rules, up};
@@ -142,7 +143,7 @@ fn roof_over(m: &Map, q: (i64, i64)) -> Option<i64> {
     planes
         .filter_map(|r| {
             let ring: Vec<Pt> = r.points.iter().map(|v| Pt::new(v.0 .0, v.1 .0)).collect();
-            if !sikkatu_geom::Poly::new(ring).contains(Pt::new(q.0, q.1)) {
+            if !Poly::new(ring).contains(Pt::new(q.0, q.1)) {
                 return None;
             }
             height(&r.points, q)
@@ -600,14 +601,20 @@ fn beside_well(m: &Map, pieces: &Pieces, on: &Mask, w: &Rect) -> Vec<Seg> {
     best.map_or(Vec::new(), |b| b.1)
 }
 
-/// Whether `q` lies under a hip roof.
-fn under_hip(m: &Map, q: (i64, i64)) -> bool {
-    let hips = m.p.arch.roofs.iter().filter(|r| r.kind == RoofKind::Hip);
-    let mut planes = hips.flat_map(|r| &r.planes);
-    planes.any(|f| {
-        let ring: Vec<Pt> = f.points.iter().map(|v| Pt::new(v.0 .0, v.1 .0)).collect();
-        sikkatu_geom::Poly::new(ring).locate(Pt::new(q.0, q.1)) != sikkatu_geom::Location::Outside
-    })
+/// The slopes of the roofs under which no column goes farther up than its storey: of a hip, and
+/// of any roof with a valley.
+fn with_low_columns(m: &Map) -> Vec<Poly> {
+    let valley = |r: &Roof| {
+        let edges = edges(&slopes_of(r));
+        edges.iter().any(|e| e.kind == EdgeKind::Valley)
+    };
+    let roofs = m.p.arch.roofs.iter();
+    let low = roofs.filter(|r| r.kind == RoofKind::Hip || valley(r));
+    let of = |f: &RoofPlane| {
+        let ring = f.points.iter().map(|v| Pt::new(v.0 .0, v.1 .0));
+        Poly::new(ring.collect())
+    };
+    low.flat_map(|r| &r.planes).map(of).collect()
 }
 
 impl Scheme {
@@ -617,6 +624,11 @@ impl Scheme {
         let n = m.levels.len();
         let decks: Vec<Deck> = (1..=n).map(|k| Deck::of(m, k)).collect();
         // The columns: how high each stands, and how high it would with the least sides.
+        let low = with_low_columns(m);
+        let ends_there = |x: i64, y: i64| {
+            let mut all = low.iter().map(|p| p.locate(Pt::new(x, y)));
+            all.any(|at| at != Location::Outside)
+        };
         let mut columns: Vec<ColumnLine> = Vec::new();
         let mut usual: Vec<(usize, i64)> = Vec::new();
         for &(x, y) in &m.nodes {
@@ -636,7 +648,7 @@ impl Scheme {
                 let half = sides.map(|s| s / 2);
                 let under = [(-1, -1), (-1, 1), (1, -1), (1, 1)]
                     .iter()
-                    .filter(|_| !under_hip(m, (x, y)))
+                    .filter(|_| !ends_there(x, y))
                     .filter_map(|(i, j)| roof_over(m, (x + i * half[0], y + j * half[1])))
                     .min()
                     .map(|z| down_to(z, r.roof.round_mm));

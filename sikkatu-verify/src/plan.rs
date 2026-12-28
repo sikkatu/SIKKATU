@@ -290,8 +290,10 @@ pub struct RoofTexts {
     pub shed: String,
     /// The same of a gable or a hip roof over an outline that is no rectangle.
     pub wings: String,
-    /// The band along the eaves with a slope of its own.
+    /// The band along the eaves with a slope of its own, and why it is wider than the user has
+    /// named.
     pub edge: String,
+    pub edge_wider: String,
     /// The overhang at the gables, where it is another than at the eaves.
     pub rake: String,
     /// Why the eaves are shorter than the usual ones: `boundary`, `setback`, `openings`; and

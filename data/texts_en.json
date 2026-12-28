@@ -646,9 +646,11 @@
       "edge": "Gable rafter",
       "jack": "Jack rafter",
       "hip": "Hip rafter",
+      "valley": "Valley rafter",
       "purlin": "Purlin",
       "ridge": "Ridge beam",
       "post": "Post",
+      "girder": "Beam under a post",
       "plate": "Wall plate",
       "batten": "Battens",
       "lookout": "Eaves board",
@@ -668,11 +670,16 @@
       "splice": "Splice",
       "splice_post": "Splice on a post",
       "jack": "Jack rafter at the hip",
+      "jack_valley": "Jack rafter at the valley",
       "hip_foot": "Hip rafter on the corner of the walls",
+      "valley_foot": "Valley rafter on the corner of the walls",
       "hip_top": "Tops of the hips at the ridge",
       "hip_top_point": "Tops of the hips",
+      "valley_top": "Top of the valley",
       "post_top": "Head of the post",
       "post_foot": "Foot of the post",
+      "post_girder": "Post on a beam",
+      "girder_end": "End of the beam under a post",
       "batten": "Battens on the rafters",
       "gable": "Eaves of the gable",
       "brace": "End of a brace"
@@ -682,15 +689,23 @@
       "angles_wide": "135° angles {leg}×{leg}×{wide}×{t}, {n} pcs, nails {d}×{l} in each: {a} and {b}",
       "covers": "two cover boards {t}×{high}, {long} long, {n} bolts M{d} in {rows} rows on each side of the joint",
       "covers_steel": "two steel cover plates {t}×{high}, {long} long, {n} bolts M{d} in {rows} rows on each side of the joint",
+      "covers_fitted": "two steel cover plates {t}×{high}, {long} long, {n} bolts M{d} in {rows} rows on each side of the joint, the ends of the pieces fitted tight to each other",
       "bent": "welded gussets of steel {t}×{high} on both sides, {n} bolts M{d} ({rows} rows) in the hip and {m} bolts M{e} in the ridge",
       "bent_point": "welded gussets of steel {t}×{high} on both sides, {n} bolts M{d} ({rows} rows) in each hip",
+      "bent_star": "welded gussets of steel {t}×{high} on both sides of every member, {n} bolts M{d} ({rows} rows) in the valley and in each hip, {m} bolts M{e} in the ridge",
+      "bent_short": "the short hip between whole gussets {t}×{high}×{long}, on a shelf {s}×{shelf}",
+      "bent_short_bolts": "{n} bolts M{d} in the short hip",
+      "bent_alone": "whole gussets {t}×{high}×{long}, with no wood between them, from the top of the valley to that of the hips",
       "shelf": "a shelf {t}×{long} under the hip",
       "shelf_ridge": "a shelf {t}×{long} over the ridge",
       "shelf_over": "a shelf {t}×{long} over the hip",
       "shelf_under": "a shelf {t}×{long} under the ridge",
+      "shelf_legs": "a shelf {t}×{long} under each of them",
+      "shelf_legs_over": "a shelf {t}×{long} over each of them",
       "nails": "nails {d}×{l}, {n} into every rafter",
       "screws": "screws {d}×{l}, {n} into every rafter",
       "cap": "a steel cap {t}×{wide}×{long} with side plates of {side} mm, bolts M{d}, {n} into the post and {n} into the beam over it",
+      "hanger": "a hanger welded of {t} mm steel: a back plate {wide}×{high} with {n} screws {d}×{l}, a shelf {shelf} long under the rafter, side plates {cheek}×{up} and a bolt M{e} through them",
       "studs": "studs M{d} every {step}, {deep} in the concrete, washers {washer}×{washer}",
       "shoe": "a steel shoe {t}×{wide}×{long} on {n} studs M{d}, {m} bolts M{e}",
       "shoe_welded": "a steel shoe {t}×{wide}×{long} on {n} studs M{d}, the member is welded to it",
@@ -710,10 +725,13 @@
       "sharp": "Ring shank nails {d}×{l} for the angles",
       "screws": "Screws {d}×{l}",
       "butt": "Butt weld with full penetration",
-      "weld": "Weld, leg {leg}"
+      "weld": "Weld, leg {leg}",
+      "valley_board": "Boarding of the valley {t} thick, a strip {wide} wide",
+      "valley_gutter": "Gutter of the valley of galvanised steel, on the boarding"
     },
     "pieces": {
       "base": "Base plate",
+      "back": "Back plate",
       "side": "Side plate",
       "seat": "Seat",
       "gusset": "Gusset",
@@ -733,6 +751,8 @@
       "steel_pair": "two tubes {name} side by side",
       "askew": "turned by 45° to the beam",
       "notch": "notch {long}×{deep}",
+      "over": "upper corner cut off {long}×{deep}",
+      "tip": "sharp corner cut off {n}×{n}",
       "cut": "{b}×{h}, cut from {from}",
       "strap": "perforated strap {b}×{h}",
       "flat": "flat bar {b}×{h}"
@@ -823,12 +843,17 @@
       "stack": "A wall plate built up of timbers one on another: plane the top one to the height, fasten them to each other; the studs go through all of them.",
       "steel": "Steel of 245 MPa yield, electrodes for it. Clean the welds, prime the steel and paint it twice.",
       "box": "Weld two channels toe to toe into a box: seams 50 mm long every 300 mm above and below, leg 3.",
+      "caps": "Close the ends of tubes and boxes, and corners that are cut off them, with a plate {cap} mm thick, welded all round.",
       "backs": "Channels of rafters and jack rafters stand with their backs to the right as one looks up the slope; those of the outermost rafters with their backs to the house.",
+      "backs_valley": "Channels of rafters and jack rafters stand with their backs to the right as one looks up the slope; those of the outermost rafters with their backs to the house, those beside the foot of a valley with their backs away from it.",
       "straps": "Braces: {strap}, crosswise over the tops of the rafters, under the battens, from the wall to the ridge. Pull them tight. Lay the ends down the side of the rafter and nail them: {ends} nails {nail} at each end, {each} more into every rafter under the strap. At the bottom nail it to the plate too.",
       "flats": "Braces: {strap}, crosswise over the tops of the rafters, under the battens, from the wall to the ridge. Weld them to every rafter on both sides; at the ends a weld of {long}, leg {ends}.",
       "sets": "Set the studs and the cast-in plates by the plan {sheet} before the concrete is poured and fix them to the formwork: afterwards they cannot be moved.",
       "missing": "Earthquakes are not reckoned for the roof yet. Build by these sheets once they are.",
-      "open": "The angles at the hips are open to 135° and have no rib. Where nobody sells them, bend open plain ones without a rib, as thick as those."
+      "open": "Jack rafters are held by angles open to 135°, without a rib. Where nobody sells them, bend open plain ones without a rib, as thick as those.",
+      "filler": "A jack rafter or its angle may come to a board over the joint of a hip or a valley. Where the board ends there, or lies lower than the upper edge of the hip or valley, nail an offcut as thick to that, with nails twice as long as it is thick: the end of the jack and the angle have to lie on wood all over.",
+      "one": "Where the wall plate ends right beside a rafter, with no room for a second angle, one on the other side is enough.",
+      "valley": "Valley: between the battens lay solid boarding as thick as those, {board} mm on each side of the line. On it a gutter of galvanised steel, its pieces lapped by {lap} mm down the water; the covering reaches at least {over} mm over the gutter on each side."
     },
     "told": {
       "concrete": [
@@ -859,9 +884,25 @@
         "Cover plates, steel {t}×{high}, {n} pcs",
         "{long} long\nunder them the ends are butt welded\nwith full penetration"
       ],
+      "board_beside": [
+        "Board over the joint",
+        "a board {t}×{high}"
+      ],
+      "offcut": [
+        "Offcut of a board {t}",
+        "nailed on, see the notes"
+      ],
+      "covers_fitted": [
+        "Cover plates, steel {t}×{high}, {n} pcs",
+        "{long} long\nthe ends of the pieces\nfitted tight"
+      ],
       "base": [
         "Base plate {t}×{wide}×{long}",
         ""
+      ],
+      "back": [
+        "Back plate {t}×{wide}×{long}",
+        "{n} screws {d}×{l}"
       ],
       "side": [
         "Side plate {t}×{wide}×{long}, {n} pcs",
@@ -882,6 +923,10 @@
       "shelf": [
         "Shelf {t}×{wide}×{long}, {n} pcs",
         "welded to the gussets, leg 4"
+      ],
+      "shelf_alone": [
+        "Shelf {t}×{wide}×{long}",
+        "welded all round, leg 4"
       ],
       "tiles": [
         "Roof tiles",
@@ -927,6 +972,10 @@
         "Bolt M{d}×{l}, {n} pcs",
         "washers under the head and the nut"
       ],
+      "sunk": [
+        "sunk into the cover under a jack rafter",
+        ""
+      ],
       "stud": [
         "Stud M{d}, {n} pcs",
         "{deep} in the concrete, a nut and a washer below"
@@ -959,6 +1008,7 @@
     "bolt_near": "a bolt of the joint \"{joint}\" is {got} mm from an edge, an end or the next bolt and has to be {want}",
     "loose": "a fastener of the joint \"{joint}\" holds nothing",
     "on_stud": "{of} stands on a stud",
+    "studs_near": "two studs stand in the concrete {got} mm from each other, and need {want}",
     "beyond": "a steel plate of the joint \"{joint}\" goes beyond what it is welded to or lies on",
     "build_hint": "Call roof.run again; if the finding stays, the program is wrong here: do not build by this joint."
   },

@@ -330,10 +330,12 @@ pub fn beam_type(kind: BeamKind) -> &'static str {
 /// The predefined type of a member of the frame of a roof.
 pub fn member_type(kind: PartKind) -> &'static str {
     match kind {
-        PartKind::Rafter | PartKind::Edge | PartKind::Jack | PartKind::Hip => "RAFTER",
+        PartKind::Rafter | PartKind::Edge | PartKind::Jack | PartKind::Hip | PartKind::Valley => {
+            "RAFTER"
+        }
         PartKind::Purlin | PartKind::Ridge | PartKind::Batten | PartKind::Lookout => "PURLIN",
         PartKind::Post => "POST",
-        PartKind::Barge => "MEMBER",
+        PartKind::Barge | PartKind::Girder => "MEMBER",
         PartKind::Brace => "BRACE",
         PartKind::Plate => "PLATE",
     }

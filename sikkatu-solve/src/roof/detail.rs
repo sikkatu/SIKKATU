@@ -9,23 +9,25 @@ use std::collections::BTreeMap;
 
 use sikkatu_model::rafters::{
     batten_places, outlines, turned, Bolted, CastBar, Detail, End, Fix, Joint, JointKind, Made,
-    Member, PartKind, Pin, PinKind, Seam, Set, SetKind, Thing, Way, What,
+    Member, PartKind, Pin, PinKind, Seam, Set, SetKind, Shelf, ShortHip, Thing, Way, What,
 };
-use sikkatu_model::solid::{add, around, cross, scale, P3};
+use sikkatu_model::solid::{add, around, cross, scale, sub, P3};
 use sikkatu_model::RoofKind;
 
 use super::batten::Batten;
 use super::data::{rules, Profile};
 use super::joints::{
-    across, along, astride, cap_reach, corners, edge, hip_shelf, hip_side, hip_stud, past_corner,
-    post_columns, post_plates, steel_edge, upright, Beam, Row, HIP_ENDS_MM, RIB_FROM_MM,
-    RIB_FRONT_MM, RIDGE_COVER_MM, STUD_EDGE_MM, STUD_OUT_MM,
+    across, along, astride, cap_reach, corners, edge, hip_shelf, hip_side, hip_stud, in_line,
+    past_corner, post_columns, post_plates, steel_edge, upright, upright_on_valley, Beam, Row,
+    HIP_ENDS_MM, RIB_FROM_MM, RIB_FRONT_MM, RIDGE_COVER_MM, STUD_EDGE_MM, STUD_OUT_MM,
 };
-use super::lay::{along_hip, HIP_SEAT_MM};
-use super::net::{ridge, Stop};
-use super::place::{Cut, Place, HEAD_MM};
-use super::shape::{Stood, Under};
+use super::lay::{along_hip, HIP_SEAT_MM, LEGS, SCREWS_MM};
+use super::net::{along_crease, Stop};
+use super::place::{beside_one, valley, Cut, Place, HEAD_MM};
+use super::shape::{Stood, Top, Under};
 use super::size::own_kind;
+
+mod hub;
 
 const X: P3 = [1.0, 0.0, 0.0];
 const Y: P3 = [0.0, 1.0, 0.0];
@@ -36,11 +38,13 @@ const BROKEN_MM: f64 = 40.0;
 /// How far a stud goes up over the nut.
 const STUD_OVER_MM: f64 = 12.0;
 
-const OTHERS: [PartKind; 8] = [
+const OTHERS: [PartKind; 10] = [
     PartKind::Rafter,
     PartKind::Jack,
     PartKind::Edge,
     PartKind::Hip,
+    PartKind::Valley,
+    PartKind::Girder,
     PartKind::Ridge,
     PartKind::Purlin,
     PartKind::Post,
@@ -82,6 +86,24 @@ impl Joint3 {
             pins: Vec::new(),
             seams: Vec::new(),
         }
+    }
+
+    /// The same upside down.
+    fn over_turned(mut self) -> Joint3 {
+        let down = |p: &mut P3| p[2] = -p[2];
+        for t in &mut self.things {
+            t.face.iter_mut().for_each(down);
+            down(&mut t.by);
+        }
+        for p in &mut self.pins {
+            down(&mut p.a);
+            down(&mut p.b);
+        }
+        for s in &mut self.seams {
+            down(&mut s.a);
+            down(&mut s.b);
+        }
+        self
     }
 
     /// The same so much higher.
@@ -334,6 +356,27 @@ fn back_of(m: &Member) -> f64 {
     }
 }
 
+/// The part of a board over the joint of a leg that is near the end of a short rafter at `at`,
+/// in the axes of that joint: as much of it as of the leg is shown there.
+fn by_end(t: &Thing, at: P3) -> Option<Thing> {
+    const FAR_MM: f64 = 330.0;
+    let [a, b, c, d] = t.face[..] else {
+        return None;
+    };
+    let out = at[0].signum();
+    let [from, to] = [-FAR_MM, FAR_MM].map(|v| at[0] + out * v);
+    let on = |begin: P3, end: P3, x: f64| {
+        let part = (x - begin[0]) / (end[0] - begin[0]);
+        add(begin, scale(sub(end, begin), part.clamp(0.0, 1.0)))
+    };
+    let face = if out > 0.0 {
+        vec![on(a, b, from), on(a, b, to), on(d, c, to), on(d, c, from)]
+    } else {
+        vec![on(b, a, to), on(b, a, from), on(c, d, from), on(c, d, to)]
+    };
+    Some(Thing { face, ..t.clone() })
+}
+
 fn degrees(way: [f64; 2]) -> i64 {
     let of = |deg: i64| {
         let [x, y] = turned(deg);
@@ -363,6 +406,20 @@ impl Details<'_> {
             .collect();
         all.sort_by_key(|i| (-self.cuts[*i].long, *i));
         all
+    }
+
+    /// How far from the member `n`, a rafter at the end of a slope, the next ones on that are.
+    fn inwards(&self, n: usize) -> Vec<f64> {
+        let all = &self.place.net.sticks;
+        let own = |x: &&super::net::Stick| x.face == all[n].face && x.kind != PartKind::Purlin;
+        let mut out: Vec<f64> = all
+            .iter()
+            .filter(own)
+            .map(|x| (x.s - all[n].s).abs())
+            .filter(|v| *v > 1.0)
+            .collect();
+        out.sort_by(f64::total_cmp);
+        out
     }
 
     /// The members that come so near to the point that they are drawn: those of these kinds
@@ -484,18 +541,23 @@ impl Details<'_> {
             (JointKind::Eaves, Stop::Plate),
             (JointKind::Beam, Stop::Beam),
         ] {
-            for of in self.kinds_at(kind) {
+            let own = self.kinds_at(kind).into_iter();
+            for of in own.filter(|k| *k != Some(PartKind::Girder)) {
                 out.extend(self.on_plate(kind, stop, of));
             }
         }
-        out.extend(self.hip_foot());
+        for k in LEGS {
+            out.extend(self.hip_foot(k));
+        }
+        out.extend(self.girder_end());
+        out.extend(self.on_girder());
         for askew in [false, true] {
             out.extend(self.post_foot(askew));
         }
         for of in self.kinds_at(JointKind::Middle) {
             out.extend(self.on_purlin(of));
         }
-        for k in [PartKind::Hip, PartKind::Ridge] {
+        for k in [PartKind::Hip, PartKind::Valley, PartKind::Ridge] {
             out.extend(self.under(k));
         }
         for of in self.kinds_at(JointKind::Ridge) {
@@ -503,7 +565,10 @@ impl Details<'_> {
         }
         out.extend(self.gable());
         out.extend(self.hip_top());
-        out.extend(self.jack());
+        out.extend(self.star());
+        for k in LEGS {
+            out.extend(self.jack(k));
+        }
         for (i, j) in self.joints.iter().enumerate() {
             out.extend(match j.kind {
                 JointKind::Break => self.bend(j, self.only.get(&i)),
@@ -527,6 +592,8 @@ impl Details<'_> {
     fn typical(&self, stop: Stop, of: Option<PartKind>) -> Option<(usize, f64)> {
         let net = self.place.net;
         let studs = self.plate_studs();
+        // Not one that has an angle on one side alone.
+        let narrow = self.place.narrow();
         let mut best: Option<(i64, usize, f64)> = None;
         for (i, c) in self.cuts.iter().enumerate() {
             let own = match of {
@@ -551,6 +618,8 @@ impl Details<'_> {
                         1_000_000
                     };
                 let score = score + if posts { 0 } else { 500_000 };
+                let alone = narrow.contains(&(n, k));
+                let score = score + if alone { 200_000 } else { 0 };
                 // With a stud on the side it is seen from.
                 let axes = Axes {
                     at: f.at(x.s, x.at[k]).map(|v| v.round() as i64),
@@ -584,6 +653,12 @@ impl Details<'_> {
     /// The concrete beam under a post: of two that meet there the one that goes on on both its
     /// sides.
     fn beam_at(&self, p: P3) -> Option<&Under> {
+        // A steel post may stand a little beside the middle of it.
+        let aside = if self.timber() { 1.0 } else { 56.0 };
+        self.beam_near(p, 1.0).or_else(|| self.beam_near(p, aside))
+    }
+
+    fn beam_near(&self, p: P3, aside: f64) -> Option<&Under> {
         let mut best: Option<(f64, &Under)> = None;
         for u in &self.place.s.under {
             let (across, along) = if u.along_x {
@@ -592,7 +667,7 @@ impl Details<'_> {
                 (p[0], p[1])
             };
             let on = (along - u.lo).min(u.hi - along);
-            let here = (across - u.pos).abs() < 1.0 && on >= -1.0 && (u.top - p[2]).abs() < 61.0;
+            let here = (across - u.pos).abs() < aside && on >= -1.0 && (u.top - p[2]).abs() < 61.0;
             if here && best.is_none_or(|b| on > b.0 + 1.0) {
                 best = Some((on, u));
             }
@@ -736,6 +811,8 @@ impl Details<'_> {
     /// would come upon a bar in the corner of a beam, those side by side with it are a little
     /// farther from what the shoe bears, as far as the plate goes, or a little nearer.
     fn studs_of(&self, s: &Shoe, axes: Axes, at: P3, of: PartKind, half: f64) -> Vec<P3> {
+        /// A post may stand a little beside the middle of its beam: its studs are nearer to that.
+        const ASIDE_MM: i64 = 25;
         /// The nut keeps clear of the seam of the plate upright beside it.
         const NEARER_MM: f64 = 8.0;
         /// No stud goes farther than this.
@@ -749,7 +826,7 @@ impl Details<'_> {
         };
         let all = s.stud_places().into_iter();
         let all: Vec<P3> = all.map(|[x, y]| add(at, [x, y, 0.0])).collect();
-        if of == PartKind::Hip {
+        if s.beside {
             let one = |p: &P3| {
                 let lay = self.place.lay;
                 let to = hip_stud([p[0], p[1]], lay.concrete, lay.bars[0], s.d);
@@ -758,22 +835,30 @@ impl Details<'_> {
             return all.iter().map(one).collect();
         }
         // Away from the member: a post stands in the middle of its plate, and a rafter too, or all
-        // of it lies on one side of that.
-        let (k, wide) = match of {
-            PartKind::Post => (0, s.long / 2.0),
-            _ => (1, s.wide / 2.0),
+        // of it lies on one side of that. So does what lies on a line of them.
+        let post = s.line || of == PartKind::Post;
+        let (k, wide) = match post {
+            true => (0, s.long / 2.0),
+            false => (1, s.wide / 2.0),
         };
         let out = |p: &P3| {
             let on = p[k] - at[k];
-            if of == PartKind::Post || s.astride.is_some() {
+            if post || s.astride.is_some() {
                 on.signum()
             } else {
                 at[k].signum()
             }
         };
         let one = |p: &P3| {
-            let (away, on) = (out(p), p[k] - at[k]);
-            let room = wide - away * on - EDGE * s.d;
+            let away = out(p);
+            // Those at one end of a plate go together.
+            let with = |q: &&P3| match post {
+                true => out(q) == away,
+                false => (q[k] - p[k]).abs() < 1.0,
+            };
+            let line: Vec<P3> = all.iter().filter(with).copied().collect();
+            let on = line.iter().map(|q| away * (q[k] - at[k]));
+            let room = wide - on.fold(f64::MIN, f64::max) - EDGE * s.d;
             // Those on both sides of a rafter may have more of it on the other side.
             let free = s.astride.map_or(0.0, |_| {
                 let back = p[k].signum() == at[k].signum();
@@ -783,16 +868,27 @@ impl Details<'_> {
             let ends = [-(NEARER_MM + free).min(FAR_MM), room.clamp(0.0, FAR_MM)].map(|v| v as i64);
             let mut to = [0.0; 3];
             to[k] = away;
-            let line = all.iter().filter(|q| (q[k] - p[k]).abs() < 1.0);
-            let line: Vec<P3> = line.map(|q| axes.world(*q)).collect();
-            add(*p, scale(to, self.moved(&line, s.d, way(to), ends)))
+            let by = |aside: i64| {
+                let aside = scale(Y, aside as f64);
+                let line: Vec<P3> = line.iter().map(|q| axes.world(add(*q, aside))).collect();
+                let by = self.moves(&line, s.d, way(to), ends)?;
+                Some(add(add(*p, aside), scale(to, by)))
+            };
+            let aside = if post { ASIDE_MM } else { 0 };
+            let mut tried = (0..=aside).flat_map(|v| [v, -v]);
+            tried.find_map(by).unwrap_or(*p)
         };
         all.iter().map(one).collect()
     }
 
-    /// How far studs `d` thick have to be moved along `way` to go down between those bars, from
-    /// `ends[0]` to `ends[1]` and the nearest place first; nought where there is no such place.
+    /// How far studs `d` thick have to be moved along `way` to go down between those bars; nought
+    /// where there is no such place ([`Details::moves`]).
     fn moved(&self, at: &[P3], d: f64, way: P3, ends: [i64; 2]) -> f64 {
+        self.moves(at, d, way, ends).unwrap_or(0.0)
+    }
+
+    /// The same, from `ends[0]` to `ends[1]` and the nearest place first.
+    fn moves(&self, at: &[P3], d: f64, way: P3, ends: [i64; 2]) -> Option<f64> {
         let far = ends[0].abs().max(ends[1].abs());
         let tried = || {
             let all = (0..=far).flat_map(|v| [v, -v]);
@@ -811,7 +907,7 @@ impl Details<'_> {
             let to = |v: i64| at.iter().map(move |p| add(*p, scale(way, v as f64)));
             tried().find(|v| to(*v).all(|p| past(p, *columns)))
         });
-        found.unwrap_or(0) as f64
+        found.map(|v| v as f64)
     }
 
     /// Where the studs of the plates stand, and how high each plate is: in the bays between the
@@ -840,6 +936,7 @@ impl Details<'_> {
             // How far along the plate its rafters are, and how much room each takes there with
             // the angle beside it.
             let mut on: Vec<(f64, f64)> = Vec::new();
+            let mut leg = 0.0;
             for (n, x) in net.sticks.iter().enumerate() {
                 if x.face.is_none() && x.kind != PartKind::Ridge || x.kind == PartKind::Purlin {
                     continue;
@@ -863,7 +960,7 @@ impl Details<'_> {
                         } else {
                             own
                         };
-                        let leg = bracket(held).map_or(0.0, |a| a.leg);
+                        leg = bracket(held).map_or(0.0, |a| a.leg);
                         let side = match kind {
                             JointKind::Ridge => {
                                 let ends = along < 1.0 || along > w.long - 1.0;
@@ -903,7 +1000,9 @@ impl Details<'_> {
                 })
                 .collect();
             let Some(bay) = bays.first().map(|b| b[1] - b[0]) else {
-                put(w.long / 2.0);
+                let one = on.first();
+                let one = one.map(|(at, room)| beside_one(w.long, *at, [room - leg, leg]).0);
+                put(one.unwrap_or(w.long / 2.0));
                 continue;
             };
             let middle = |[a, b, lo, hi]: [f64; 4]| {
@@ -935,10 +1034,18 @@ impl Details<'_> {
                 continue;
             }
             let every = (step / bay).round().max(1.0) as usize;
+            // A bay so narrow that the angles in it leave a stud no room does without.
+            let room = |i: usize| bays[i][2] <= bays[i][3];
+            let wide: Vec<usize> = (0..bays.len()).filter(|i| room(*i)).collect();
+            let all: Vec<usize> = if wide.is_empty() {
+                (0..bays.len()).collect()
+            } else {
+                wide
+            };
             let mut last: Option<usize> = None;
-            for i in 0..bays.len() {
+            for (k, i) in all.iter().copied().enumerate() {
                 let due = last.is_none_or(|l| i - l >= every);
-                if due || i + 1 == bays.len() {
+                if due || k + 1 == all.len() {
                     put(middle(bays[i]));
                     last = Some(i);
                 }
@@ -958,10 +1065,14 @@ impl Details<'_> {
         let wide = half;
         let half: f64 = 50.0;
         // Beside the ridge it ends before the side of that.
-        let far = ridge(self.place.s).map_or(f64::MAX, |r| {
+        let s0 = self.place.s;
+        let face = c.stick.and_then(|n| self.place.net.sticks[n].face);
+        let own = |r: &&Top| s0.whole || face.is_some_and(|i| r.faces.contains(&i));
+        let far = s0.ridges.iter().filter(own).map(|r| {
             let at = if r.along_x { axes.at[1] } else { axes.at[0] };
             (at as f64 - r.pos).abs() - self.side(PartKind::Ridge) / 2.0 - 10.0
         });
+        let far = far.fold(f64::MAX, f64::min);
         let ahead = half.min(far);
         let up = |x: f64| axes.under(w, x);
         let high = c.made.h_mm * w.steep();
@@ -1007,6 +1118,13 @@ impl Details<'_> {
         Shoe::of(self.place.held(kind, of), what)
     }
 
+    /// The shoe of a hip, or of a valley: that is askew to a beam that goes on on both its sides.
+    fn leg_shoe(&self, leg: PartKind) -> Option<Shoe> {
+        let askew = leg == PartKind::Valley && !self.place.lay.at_end;
+        let what = if askew { Stands::Line } else { Stands::Hip };
+        Shoe::of(self.place.own(JointKind::HipFoot, valley(leg)), what)
+    }
+
     /// The plate of a shoe on the concrete, its middle at `at`, with its studs on both sides:
     /// `long` lies along X, or, of one that stands on a line of two studs, across the member. The
     /// part of it under a rafter lies where `front` of Y points.
@@ -1028,12 +1146,13 @@ impl Details<'_> {
         }
     }
 
-    /// A hip on the corner of the walls.
-    fn hip_foot(&self) -> Option<Detail> {
-        let i = *self
-            .of(PartKind::Hip)
-            .iter()
-            .find(|i| self.cuts[**i].piece.is_some_and(|q| q.from == 0))?;
+    /// A hip on the corner of the walls, or a valley.
+    fn hip_foot(&self, leg: PartKind) -> Option<Detail> {
+        let i = *self.of(leg).iter().find(|i| {
+            let c = &self.cuts[**i];
+            let on = |n: usize| self.place.net.sticks[n].stops.contains(&Stop::Plate);
+            c.piece.is_some_and(|q| q.from == 0) && c.stick.is_some_and(on)
+        })?;
         let c = &self.cuts[i];
         let w = Way::of(&c.member);
         let x = &self.place.net.sticks[c.stick?];
@@ -1048,35 +1167,52 @@ impl Details<'_> {
         let up = c.member.tail_mm.map_or(0.0, |t| t[1] as f64);
         let down = as_low(axes.under(&w, -out) + up);
         let reach = [out as i64 + 100, 520, 420, down];
-        let s = self.shoe(JointKind::HipFoot, None)?;
+        let s = self.leg_shoe(leg)?;
         let mut j = Joint3::new();
         self.concrete(&mut j, axes, reach);
-        let shift = self.place.hip_shift();
-        self.base(&mut j, &s, [shift, 0.0, 0.0], 1.0);
+        let shift = self.place.leg_shift(leg);
+        if leg == PartKind::Valley && !self.place.lay.at_end {
+            // Along the concrete that goes on on both its sides.
+            let on = self.under_valley(p, s.long / 2.0, axes.at);
+            let mut own = Joint3::new();
+            self.base(&mut own, &s, [0.0; 3], 1.0);
+            j.take(own, on, axes);
+        } else {
+            self.base(&mut j, &s, [shift, 0.0, 0.0], 1.0);
+        }
         for bar in s.cast(self.place.lay.bars[0]) {
             for w in bar.line.windows(2) {
                 j.pin(PinKind::Bar, bar.d_mm, w[0], w[1]);
             }
         }
-        let side = self.side(PartKind::Hip);
+        let side = self.side(leg);
         let me = c.made.h_mm * w.steep();
         let half = HIP_SEAT_MM / 2.0;
         let (lo, hi) = (shift - half, shift + half);
         let under = |x: f64| axes.under(&w, x);
         let seat = s.high;
+        // Over the plate of a valley that lies askew under it what stands on that goes as far as
+        // it does.
+        let on_plate = |y: f64| -> [f64; 2] {
+            if leg != PartKind::Valley || self.place.lay.at_end {
+                return [lo, hi];
+            }
+            const EDGE_MM: f64 = 5.0;
+            let on = self.under_valley(p, s.long / 2.0, axes.at);
+            let across = axes.local(on.world(Y));
+            let out = y * (side / 2.0 + s.side);
+            let far = |k: f64| (k * (s.wide / 2.0 - EDGE_MM) - out * across[1]) / across[0];
+            let (a, b) = (far(1.0), far(-1.0));
+            [lo.max(a.min(b)), hi.min(a.max(b))]
+        };
         // What fills the room between the plate and the seat: a plate as thick as that, or one
         // on the plates upright on both sides.
-        if seat >= 3.0 * s.t {
-            let at = [lo, -side / 2.0, seat - s.t];
-            j.block(What::Seat, at, [hi, side / 2.0, seat], Some(s.t));
-        } else if seat - s.t > 1.0 {
-            let t = (seat - s.t).round();
-            j.block(
-                What::Seat,
-                [lo, -side / 2.0, s.t],
-                [hi, side / 2.0, seat],
-                Some(t),
-            );
+        let low = if seat >= 3.0 * s.t { seat - s.t } else { s.t };
+        if seat - low > 1.0 {
+            let of = |y: f64| on_plate(y).map(|x| [x, y * side / 2.0, low]);
+            let ([a, b], [d, c]) = (of(-1.0), of(1.0));
+            let t = (seat - low).round();
+            j.thing(What::Seat, Some(t), &[a, b, c, d], [0.0, 0.0, seat - low]);
         }
         // The plates on both sides stand on that of the shoe. Of steel the hip is welded to them,
         // through timber go bolts: along the grain, row over row, and the plates go on along the
@@ -1085,7 +1221,7 @@ impl Details<'_> {
         let mut ring = Vec::new();
         if s.bolts > 0 {
             let d = s.bolt;
-            let b = self.place.lay.over_seat(f.tan_at(0.0), s.bolts, d)?;
+            let b = self.place.lay.over_seat(leg, f.tan_at(0.0), s.bolts, d)?;
             let mut far = hi;
             let mut high = 0.0f64;
             for i in 0..b.columns {
@@ -1109,7 +1245,26 @@ impl Details<'_> {
         }
         for y in [1.0, -1.0] {
             let y0 = y * side / 2.0;
-            let face: Vec<P3> = ring.iter().map(|p| [p[0], y0, p[1]]).collect();
+            let [a, b] = on_plate(y);
+            let at = |x: f64| match x {
+                x if x == lo => a,
+                x if x == hi => b,
+                x => x,
+            };
+            let mut face: Vec<P3> = ring.iter().map(|p| [at(p[0]), y0, p[1]]).collect();
+            if self.timber() && b - a < hi - lo {
+                // Over that plate they go on to the bolts, with their lower corners cut.
+                face = ring.iter().map(|p| [p[0], y0, p[1]]).collect();
+                let cut = [[a, y0, s.t], [b, y0, s.t], [hi, y0, s.t + hi - b]];
+                face.splice(0..2, cut);
+                face.push([lo, y0, s.t + a - lo]);
+                let bare = |p: &P3, q: &P3| (p[0] - q[0]).abs() + (p[2] - q[2]).abs() < 1.0;
+                face.dedup_by(|p, q| bare(p, q));
+                if bare(&face[0], &face[face.len() - 1]) {
+                    face.pop();
+                }
+            }
+            let [lo, hi] = [a, b];
             j.thing(What::Side, Some(s.side), &face, [0.0, y * s.side, 0.0]);
             if !self.timber() {
                 let leg = rules().steel.weld.leg_mm;
@@ -1118,8 +1273,108 @@ impl Details<'_> {
                 j.seam(leg, [hi, y0, under(hi)], [hi, y0, over]);
             }
         }
-        let kinds = [PartKind::Hip, PartKind::Plate];
-        Some(self.detail((JointKind::HipFoot, None), axes, reach, &kinds, j))
+        let kinds = [leg, PartKind::Plate];
+        Some(self.detail((JointKind::HipFoot, valley(leg)), axes, reach, &kinds, j))
+    }
+
+    /// The axes of the shoe of a valley over a corner of the walls: along the beam that goes on
+    /// there on both sides.
+    fn under_valley(&self, p: P3, far: f64, at: [i64; 3]) -> Axes {
+        let on = self.place.s.through([p[0], p[1]], far);
+        let along_x = on.is_none_or(|u| u.along_x);
+        Axes {
+            at,
+            turn: if along_x { 0 } else { 90 },
+        }
+    }
+
+    /// The end of a beam under a post on the concrete it goes across: X along that.
+    fn girder_end(&self) -> Option<Detail> {
+        let c = &self.cuts[*self.of(PartKind::Girder).first()?];
+        let x = &self.place.net.sticks[c.stick?];
+        let held = self.place.own(JointKind::Beam, Some(PartKind::Girder));
+        let s = Shoe::of(held, Stands::Line)?;
+        // The end over the outer wall, where there is one: it comes out under the slope there.
+        let ends = [0, x.nodes.len() - 1].map(|k| self.place.net.joints[x.nodes[k]]);
+        let way = Way::of(&c.member).along;
+        let on_wall = |p: &P3| {
+            let faces = self.place.s.faces.iter();
+            faces.into_iter().any(|f| {
+                let across = if f.along_x { p[1] } else { p[0] };
+                f.along_x == (way[0].abs() < 0.5) && (across - f.foot).abs() < 1.0
+            })
+        };
+        let p = *ends.iter().find(|p| on_wall(p)).unwrap_or(&ends[0]);
+        let axes = Axes {
+            at: p.map(|v| v.round() as i64),
+            turn: if way[0].abs() < 0.5 { 0 } else { 90 },
+        };
+        let reach = [330, 330, 420, DOWN_MM];
+        let mut j = Joint3::new();
+        self.concrete(&mut j, axes, reach);
+        self.base(&mut j, &s, [0.0; 3], 1.0);
+        let (side, high) = (self.side(PartKind::Girder), self.high(PartKind::Girder));
+        let half = s.wide / 2.0;
+        // As far over the seat as its bolts need, or half of the beam.
+        let d = s.bolt;
+        let up = if s.bolts > 0 {
+            let rows = f64::from(s.bolts - 1) * across(d);
+            edge(d).max(steel_edge(d)) + rows + steel_edge(d)
+        } else {
+            (0.5 * high).max(60.0)
+        };
+        for k in [1.0, -1.0] {
+            let at = [k * side / 2.0, -half, s.t];
+            let ways = [scale(Y, s.wide), scale(Z, up)];
+            j.plate(What::Side, at, ways, scale(X, k * s.side), s.side);
+            if s.bolts == 0 {
+                let leg = rules().steel.weld.leg_mm;
+                j.seam(leg, [at[0], -half, s.t], [at[0], -half, s.t + up]);
+                j.seam(leg, [at[0], half, s.t], [at[0], half, s.t + up]);
+            }
+        }
+        // Seven diameters from the end of the beam, one over another.
+        let q = axes.local(c.member.a.map(|v| v as f64));
+        let o = axes.local(c.member.b.map(|v| v as f64));
+        let end = if q[1].abs() < o[1].abs() { q[1] } else { o[1] };
+        let y = end - end.signum() * along(d);
+        for i in 0..s.bolts {
+            let z = s.t + edge(d) + f64::from(i) * across(d);
+            let far = side / 2.0 + s.side;
+            j.bolt(d, [far, y, z], [-far, y, z]);
+        }
+        let of = Some(PartKind::Girder);
+        let kinds = [PartKind::Girder, PartKind::Plate];
+        Some(self.detail((JointKind::Beam, of), axes, reach, &kinds, j))
+    }
+
+    /// The foot of a post on a beam: what is at the head of one, upside down.
+    fn on_girder(&self) -> Option<Detail> {
+        let net = self.place.net;
+        let all = self.of(PartKind::Post);
+        let on = |i: &&usize| {
+            let n = self.cuts[**i].stick;
+            n.is_some_and(|n| net.on_girders.contains_key(&n))
+        };
+        let c = &self.cuts[*all.iter().find(on)?];
+        let beam = net.on_girders.get(&c.stick?)?;
+        let beam = self.cuts.iter().find(|o| o.stick == Some(*beam))?;
+        let turn = degrees(Way::of(&beam.member).along);
+        let top = beam.member.a[2] as f64 + beam.made.h_mm;
+        let axes = Axes {
+            at: [c.member.a[0], c.member.a[1], top.round() as i64],
+            turn,
+        };
+        let mut j = Joint3::new();
+        let of = (JointKind::PostFoot, PartKind::Girder);
+        // The post is turned with the ridge it bears.
+        let turned = (c.member.turn_deg? - turn).rem_euclid(180) == 90;
+        self.cap(&mut j, of, [0.0; 3], X, 0.0, turned);
+        let high = beam.made.h_mm as i64;
+        let reach = [330, 330, 300, high + 60];
+        let kinds = [PartKind::Post, PartKind::Girder];
+        let of = (JointKind::PostFoot, Some(PartKind::Girder));
+        Some(self.detail(of, axes, reach, &kinds, j.over_turned()))
     }
 
     /// A bolt across, along Y, through `half` on both sides of a point.
@@ -1130,8 +1385,12 @@ impl Details<'_> {
     /// The foot of a post on the concrete.
     fn post_foot(&self, askew: bool) -> Option<Detail> {
         let all = self.of(PartKind::Post);
+        let on_wood = |c: &&Cut| {
+            let of = &self.place.net.on_girders;
+            c.stick.is_some_and(|n| of.contains_key(&n))
+        };
         let mut all = all.iter().map(|i| &self.cuts[*i]);
-        let c = all.find(|c| c.askew() == askew)?;
+        let c = all.find(|c| c.askew() == askew && !on_wood(c))?;
         let p = c.member.a.map(|v| v as f64);
         let z = p[2] - rules().steel.foot.thick_mm;
         let u = self.beam_at([p[0], p[1], z])?;
@@ -1231,6 +1490,7 @@ impl Details<'_> {
                 [0.0, 0.0, -purlin.high],
                 Y,
                 0.0,
+                false,
             );
             j.of_next(from, kind);
         }
@@ -1276,9 +1536,22 @@ impl Details<'_> {
 
     /// The head of a post under a member that goes along `way`, `tan` steep, its underside over
     /// the middle of the post at `at`; or under two pieces of it that meet there.
-    fn cap(&self, j: &mut Joint3, (kind, on): (JointKind, PartKind), at: P3, way: P3, tan: f64) {
+    /// The deeper side of the post goes along the member, or across it where it is `turned`.
+    fn cap(
+        &self,
+        j: &mut Joint3,
+        (kind, on): (JointKind, PartKind),
+        at: P3,
+        way: P3,
+        tan: f64,
+        turned: bool,
+    ) {
         let held = self.place.held(kind, Some(on));
         let post = &self.place.stands.sections[&PartKind::Post];
+        let mut post = post.clone();
+        if turned {
+            (post.high, post.side) = (post.side, post.high);
+        }
         let side_way = cross(Z, way);
         let steep = (1.0 + tan * tan).sqrt();
         let point = |x: f64, y: f64, z: f64| {
@@ -1301,7 +1574,7 @@ impl Details<'_> {
             let half = self.side(on) / 2.0;
             // Under a hip no wider than that: rafters may end right beside it.
             let y = match on {
-                PartKind::Hip => (post.side / 2.0 + 5.0).max(half - 10.0),
+                PartKind::Hip | PartKind::Valley => (post.side / 2.0 + 5.0).max(half - 10.0),
                 _ => half.max(post.side / 2.0) + 10.0,
             };
             let x = post.high / 2.0 + 10.0;
@@ -1445,7 +1718,7 @@ impl Details<'_> {
         let [back, ahead] = self.past_rafters(axes, [330, 330]);
         let reach = [back, ahead, 300, 320];
         let mut j = Joint3::new();
-        self.cap(&mut j, (JointKind::PostTop, on), [0.0; 3], X, w.tan);
+        self.cap(&mut j, (JointKind::PostTop, on), [0.0; 3], X, w.tan, false);
         let kinds = [
             PartKind::Post,
             on,
@@ -1475,7 +1748,7 @@ impl Details<'_> {
         let [back, ahead] = self.past_rafters(axes, [430, 430]);
         let reach = [back, ahead, 300, 320.max(down)];
         let mut j = Joint3::new();
-        self.cap(&mut j, (JointKind::Splice, on), [0.0; 3], X, 0.0);
+        self.cap(&mut j, (JointKind::Splice, on), [0.0; 3], X, 0.0, false);
         let kinds = [
             PartKind::Post,
             on,
@@ -1492,8 +1765,9 @@ impl Details<'_> {
         if s.kind == RoofKind::Shed {
             return None;
         }
-        // The one nearest to the middle.
-        let r = ridge(s)?;
+        // The one nearest to the middle of the longest ridge.
+        let long = |r: &&Top| r.hi - r.lo;
+        let r = s.ridges.iter().min_by(|a, b| long(b).total_cmp(&long(a)))?;
         let mid = (r.lo + r.hi) / 2.0;
         let all = self.of(of.unwrap_or(PartKind::Rafter));
         let last = |i: &&usize| {
@@ -1501,22 +1775,43 @@ impl Details<'_> {
             let (Some(n), Some(q)) = (c.stick, c.piece) else {
                 return false;
             };
-            q.to + 1 == self.place.net.sticks[n].nodes.len()
+            let x = &self.place.net.sticks[n];
+            let on = s.whole || x.face.is_some_and(|i| r.faces.contains(&i));
+            q.to + 1 == x.nodes.len() && on
         };
         let far = |i: &usize| {
             let n = self.cuts[*i].stick.unwrap_or(0);
             (self.place.net.sticks[n].s - mid).abs()
         };
+        // The one it meets there on the other side of the ridge: over wings a short one from a valley
+        // may, and right by the end of a ridge there may be none.
+        let other = |i: &usize| {
+            let on = |c: &Cut| c.stick.map(|n| &self.place.net.sticks[n]);
+            let x = on(&self.cuts[*i])?;
+            let there = |c: &&Cut| {
+                let of = matches!(c.kind, PartKind::Rafter | PartKind::Edge | PartKind::Jack);
+                let same = |y: &super::net::Stick| {
+                    let on = y.face.is_some_and(|i| r.faces.contains(&i));
+                    let level = y.face.is_some_and(|i| s.faces[i].is_level(y.s));
+                    y.face != x.face && on && level && (y.s - x.s).abs() < 1.0
+                };
+                of && on(c).is_some_and(same)
+            };
+            self.cuts.iter().find(there).map(|c| c.kind)
+        };
         let all: Vec<usize> = all.iter().filter(last).copied().collect();
-        let i = *all
-            .iter()
-            .min_by(|a, b| far(a).total_cmp(&far(b)).then(a.cmp(b)))?;
+        let i = *all.iter().min_by(|a, b| {
+            let alone = [a, b].map(|i| other(i).is_none());
+            let near = far(a).total_cmp(&far(b)).then(a.cmp(b));
+            alone[0].cmp(&alone[1]).then(near)
+        })?;
+        let other = other(&i);
         let c = &self.cuts[i];
         let w = Way::of(&c.member);
         let n = c.stick?;
         let f = &s.faces[self.place.net.sticks[n].face?];
-        let top = self.place.under(f, f.deep);
-        let p = f.at(self.place.net.sticks[n].s, f.deep);
+        let top = self.place.under(f, r.deep);
+        let p = f.at(self.place.net.sticks[n].s, r.deep);
         let axes = Axes {
             at: [p[0], p[1], top].map(|v| v.round() as i64),
             turn: degrees(w.along),
@@ -1559,6 +1854,7 @@ impl Details<'_> {
             let pins = j.pins.len();
             // The same on the other side of the ridge.
             let turn = |p: P3| [-p[0], p[1], p[2]];
+            let (from, pins) = other.map_or((0, 0), |_| (from, pins));
             for t in 0..from {
                 let o = j.things[t].clone();
                 j.things.push(Thing {
@@ -1593,6 +1889,7 @@ impl Details<'_> {
             PartKind::Edge,
             PartKind::Ridge,
             PartKind::Plate,
+            other.unwrap_or(PartKind::Rafter),
         ];
         Some(self.detail((JointKind::Ridge, of), axes, reach, &kinds, j))
     }
@@ -1679,9 +1976,17 @@ impl Details<'_> {
     fn gable(&self) -> Option<Detail> {
         let b = self.batten;
         let e = b.ends.as_ref()?;
-        let c = &self.cuts[*self.of(PartKind::Edge).first()?];
+        // Where the bays are as wide as those they are worked out for.
+        let edges = self.of(PartKind::Edge);
+        let far = |i: &&usize| {
+            let own = self.cuts[**i].stick.map(|n| self.inwards(n));
+            let last = own.and_then(|v| v.get(e.back.max(1) - 1).copied());
+            last.is_some_and(|v| (v - e.back as f64 * e.bay).abs() < 1.0)
+        };
+        let c = &self.cuts[*edges.iter().find(far).or(edges.first())?];
         let w = Way::of(&c.member);
         let x = &self.place.net.sticks[c.stick?];
+        let bays = self.inwards(c.stick?);
         let f = &self.place.s.faces[x.face?];
         let out = if x.s < (f.from + f.to) / 2.0 {
             -1.0
@@ -1707,8 +2012,13 @@ impl Details<'_> {
             [x, up_y * y, (u * w.tan + n) / steep - zero * w.tan]
         };
         let side = ((b.step + e.of.side / 2.0 + 20.0) / steep).min(450.0);
-        let arm = e.back as f64 * e.bay;
-        let rake = e.long - arm;
+        // Over a house that is no rectangle the bays there are not all alike.
+        let back = |k: usize| match k.checked_sub(1).and_then(|i| bays.get(i)) {
+            Some(v) if !self.place.s.whole => *v,
+            _ => k as f64 * e.bay,
+        };
+        let arm = back(e.back);
+        let rake = e.long - e.back as f64 * e.bay;
         const BACK_MM: f64 = 330.0;
         let reach = [arm + BACK_MM, rake + 60.0, side, side * w.tan + 80.0].map(|v| v as i64);
         let mut j = Joint3::new();
@@ -1735,7 +2045,7 @@ impl Details<'_> {
                 stick(&mut j, What::Batten, &b.of, [-arm - BACK_MM - 50.0, rake]);
             }
             for k in 0..=e.back {
-                let at = -(k as f64) * e.bay;
+                let at = -back(k);
                 let of = if k == 0 { &c.made } else { inside };
                 self.held_down(
                     &mut j,
@@ -1826,18 +2136,35 @@ impl Details<'_> {
     /// The tops of two hips at the end of the ridge.
     fn hip_top(&self) -> Option<Detail> {
         let s = self.place.s;
+        if self.timber() && !s.whole {
+            return self.plates_at(false);
+        }
         let hips = self.of(PartKind::Hip);
         let i = *hips.iter().find(|i| {
             let c = &self.cuts[**i];
             let last = |n: usize| self.place.net.sticks[n].nodes.len();
-            matches!((c.stick, c.piece), (Some(n), Some(q)) if q.to + 1 == last(n))
+            let top = matches!((c.stick, c.piece), (Some(n), Some(q)) if q.to + 1 == last(n));
+            // One of the section of its kind.
+            let own = c.made.b_mm * f64::from(c.made.n) == self.side(PartKind::Hip);
+            top && own && c.member.ends[1] == End::Point
         })?;
         let c = &self.cuts[i];
         let w = Way::of(&c.member);
-        let r = ridge(s)?;
         let p = c.member.b.map(|v| v as f64);
+        // The ridge it holds.
+        let of = &s.creases[self.place.net.sticks[c.stick?].on];
+        let q = along_crease(of, of.to);
+        let r = s.ridges.iter().find(|r| {
+            let (along, aside) = if r.along_x {
+                (q[0], q[1])
+            } else {
+                (q[1], q[0])
+            };
+            let end = (along - r.lo).abs().min((along - r.hi).abs());
+            (aside - r.pos).abs() + end < 1.0
+        })?;
         let f = &s.faces[0];
-        let top = self.place.under(f, f.deep);
+        let top = self.place.under(f, r.deep);
         // Along the ridge, away from the hips; over a square along one of its sides.
         let mid = (r.lo + r.hi) / 2.0;
         let turn = match (
@@ -1890,6 +2217,7 @@ impl Details<'_> {
             long_mm,
             shelf,
             ridge: on_ridge,
+            ..
         }) = self
             .place
             .held(JointKind::HipTop, None)
@@ -2051,77 +2379,249 @@ impl Details<'_> {
         Some(self.detail((JointKind::HipTop, None), axes, reach, &kinds, j))
     }
 
-    /// The top of a jack rafter at the side of a hip.
-    fn jack(&self) -> Option<Detail> {
+    /// Where a valley ends at its top: all that ends there is welded together, or held between
+    /// plates that are.
+    fn star(&self) -> Option<Detail> {
+        let s = self.place.s;
+        if self.timber() {
+            return self.plates_at(true);
+        }
+        let c = s.creases.iter().find(|c| c.valley)?;
+        let p = along_crease(c, c.to);
+        let (r, high) = self.place.star_ridge_at(p)?;
+        let f = &s.faces[0];
+        let top = self.place.under(f, c.to);
+        // Along the ridge, away from its end.
+        let turn = match (r.along_x, high) {
+            (true, false) => 0,
+            (true, true) => 180,
+            (false, false) => 90,
+            (false, true) => 270,
+        };
+        let axes = Axes {
+            at: [p[0], p[1], top].map(|v| v.round() as i64),
+            turn,
+        };
+        let reach = [420, 420, 420, 480];
+        let mut j = Joint3::new();
+        let leg = rules().steel.weld.leg_mm;
+        // Each of the others at the side or at the end of the ridge: up both edges of its cut.
+        for c in self.cuts {
+            let Some(q) = c.piece.filter(|_| LEGS.contains(&c.kind)) else {
+                continue;
+            };
+            let w = Way::of(&c.member);
+            let last = c.stick.map_or(0, |n| self.place.net.sticks[n].nodes.len());
+            let ends = [q.from == 0, q.to + 1 == last];
+            for (k, there) in ends.into_iter().enumerate() {
+                let at = if k == 0 { c.member.a } else { c.member.b };
+                let at = axes.local(at.map(|v| v as f64));
+                if !there || at[0].abs().max(at[1].abs()) > 250.0 {
+                    continue;
+                }
+                let half = c.made.b_mm * f64::from(c.made.n) / 2.0;
+                let long = if k == 0 { 0.0 } else { w.long };
+                let turns = match (c.member.ends[k], k) {
+                    (End::Left, 0) | (End::Right, 1) => -1.0,
+                    (End::Right, 0) | (End::Left, 1) => 1.0,
+                    _ => 0.0,
+                };
+                let up = c.made.h_mm * w.steep();
+                for y in [half, -half] {
+                    let x = long + turns * y;
+                    let foot = axes.local(w.at(x, y, x * w.tan));
+                    j.seam(leg, foot, add(foot, [0.0, 0.0, up]));
+                }
+            }
+        }
+        let kinds = [PartKind::Hip, PartKind::Valley, PartKind::Ridge];
+        let of = Some(PartKind::Valley);
+        Some(self.detail((JointKind::HipTop, of), axes, reach, &kinds, j))
+    }
+
+    /// The end of a jack rafter at the side of a hip, or of a valley.
+    fn jack(&self, leg: PartKind) -> Option<Detail> {
         let all = self.of(PartKind::Jack);
-        let last = |i: &&usize| self.cuts[**i].member.ends[1] != End::Square;
+        let all_jacks = all.clone();
+        // By its upper end, or by the lower one.
+        let k = usize::from(leg == PartKind::Hip);
+        let net = self.place.net;
+        let last = |i: &&usize| {
+            let c = &self.cuts[**i];
+            let hung = |n: usize| net.sticks[n].links[k].is_some();
+            c.member.ends[k] != End::Square && c.stick.is_some_and(hung)
+        };
         // One that comes to the hip itself, not to the covers on it.
         let covered = |i: &usize| {
             let n = self.cuts[*i].stick;
-            n.is_some_and(|n| self.place.beside_covers(&self.place.net.sticks[n]) > 0.0)
+            n.is_some_and(|n| self.place.beside_covers(&net.sticks[n], k == 1) > 0.0)
         };
         let (on, bare): (Vec<usize>, Vec<usize>) =
             all.iter().filter(last).copied().partition(covered);
-        let all = if bare.is_empty() { on } else { bare };
-        let i = *all.get(all.len() / 2)?;
+        let end = |c: &Cut| if k == 0 { c.member.a } else { c.member.b };
+        // Where all of them come to those there is one beside them, and they are drawn with it.
+        let hidden = bare.is_empty();
+        let all = if hidden { on } else { bare };
+        let own = self.joints.iter().filter(|j| hidden && j.of == Some(leg));
+        let covers = own.filter_map(|j| match j.kind {
+            JointKind::Break => self.bent(j, None).map(|b| (j.kind, b)),
+            JointKind::Splice => {
+                let (c, axes, covers, _) = self.spliced(j)?;
+                Some((j.kind, (c, c, axes, covers)))
+            }
+            _ => None,
+        });
+        // The nearest of them to some covers, and those.
+        let near = |there: &Axes| {
+            let far = |i: &usize| {
+                let at = end(&self.cuts[*i]);
+                (at[0] - there.at[0]).abs() + (at[1] - there.at[1]).abs()
+            };
+            all.iter().map(|i| (far(i), *i)).min_by_key(|v| v.0)
+        };
+        let covers = covers.filter_map(|(kind, c)| Some((near(&c.2)?, kind, c)));
+        let covers = covers.min_by_key(|c| c.0 .0);
+        let i = match &covers {
+            Some(((_, i), ..)) => *i,
+            None => *all.get(all.len() / 2)?,
+        };
         let c = &self.cuts[i];
         let w = Way::of(&c.member);
         let axes = Axes {
-            at: c.member.b,
+            at: end(c),
             turn: degrees(w.along),
         };
-        let reach = [400, 330, 330, 480];
-        let mut j = self.on_hip(c, axes)?;
+        let mut j = self.on_hip(c, axes, leg)?;
+        if let Some((_, kind, (below, above, there, covers))) = covers {
+            let at = there.local(end(c).map(|v| v as f64));
+            let leg = if at[0] > 0.0 { above } else { below };
+            let mut offcuts = Joint3::new();
+            offcuts.things = self.offcuts(&covers, there, leg, at);
+            // What of the covers is near by; their bolts are told with them.
+            let mut near = Joint3::new();
+            near.things = covers.things.iter().filter_map(|t| by_end(t, at)).collect();
+            let from = j.things.len();
+            j.take(near, there, axes);
+            j.of_next(from, kind);
+            j.take(offcuts, there, axes);
+        }
+        let hanger = j.things.iter().any(|t| t.what == What::Back);
+        let reach = match (k, hanger) {
+            (0, false) => [330, 400, 330, 480],
+            (_, false) => [400, 330, 330, 480],
+            (0, true) => [230, 270, 210, 480],
+            (_, true) => [270, 230, 210, 480],
+        };
         // The one that comes to the hip from its other side near by.
         for o in all.iter().map(|k| &self.cuts[*k]) {
             let other = Axes {
-                at: o.member.b,
+                at: end(o),
                 turn: degrees(Way::of(&o.member).along),
             };
-            let p = axes.local(o.member.b.map(|v| v as f64));
+            let p = axes.local(end(o).map(|v| v as f64));
             let near = p[0].abs().max(p[1].abs()) < 250.0;
-            if near && other.turn != axes.turn {
+            if near && other.turn != axes.turn && !hanger {
                 let from = j.things.len();
-                j.take(self.on_hip(o, other)?, other, axes);
+                j.take(self.on_hip(o, other, leg)?, other, axes);
                 j.of_next(from, JointKind::Jack);
                 break;
             }
         }
-        let kinds = [PartKind::Jack, PartKind::Hip];
-        Some(self.detail((JointKind::Jack, None), axes, reach, &kinds, j))
+        let kinds = [PartKind::Jack, leg];
+        let mut d = self.detail((JointKind::Jack, valley(leg)), axes, reach, &kinds, j);
+        if hanger {
+            // One alone, for it is drawn larger.
+            let others = (0..self.cuts.len()).filter(|k| *k != i && all_jacks.contains(k));
+            let others: Vec<usize> = others.map(|k| self.order[k]).collect();
+            d.members.retain(|n| !others.contains(n));
+        }
+        Some(d)
     }
 
-    /// What holds a rafter on the side of a hip, in the axes of the rafter from there.
-    fn on_hip(&self, c: &Cut, axes: Axes) -> Option<Joint3> {
+    /// The offcuts nailed to the leg `c` where its `covers` end behind a short rafter, whose end
+    /// is at `at` in their axes `there`, or behind its angles, and where they lie lower than the
+    /// leg: as thick as they are, up to its upper edge.
+    fn offcuts(&self, covers: &Joint3, there: Axes, c: &Cut, at: P3) -> Vec<Thing> {
+        const ROOM_MM: f64 = 60.0;
+        const LEAST_MM: f64 = 5.0;
+        let open = rules().timber.angles.open.iter().map(|m| m.leg_mm);
+        let half = self.side(PartKind::Rafter) * FRAC_1_SQRT_2;
+        let far = half + open.fold(0.0, f64::max) + ROOM_MM;
+        // The side of the bend it is on, and from where to where the rafter and its angles go.
+        let out = at[0].signum();
+        let [from, to] = [-far, far].map(|v| (at[0].abs() + v).max(0.0));
+        let w = Way::of(&c.member);
+        let high = c.made.h_mm * w.steep();
+        let boards = covers.things.iter().filter(|t| t.what == What::Board);
+        let of = |t: &Thing| -> Vec<Thing> {
+            let [a, b, c, d] = t.face[..] else {
+                return Vec::new();
+            };
+            let (low, end, begin) = if out > 0.0 { (b, c, d) } else { (a, d, c) };
+            let on = |x: f64, z: f64| [out * x, low[1], z];
+            let under = |x: f64| on(x, there.under(&w, out * x));
+            let over = |x: f64| on(x, there.under(&w, out * x) + high);
+            let edge = |x: f64| {
+                let part = (out * x - begin[0]) / (end[0] - begin[0]);
+                on(x, begin[2] + (end[2] - begin[2]) * part)
+            };
+            let last = end[0].abs();
+            let mut all = Vec::new();
+            let upto = to.min(last);
+            if over(upto)[2] - edge(upto)[2] > LEAST_MM && upto - from > LEAST_MM {
+                all.push(vec![edge(from), edge(upto), over(upto), over(from)]);
+            }
+            if to > low[0].abs().max(last) {
+                all.push(vec![low, under(to), over(to), over(last), end]);
+            }
+            let of = |face| Thing { face, ..t.clone() };
+            all.into_iter().map(of).collect()
+        };
+        boards.flat_map(of).collect()
+    }
+
+    /// What holds a rafter on the side of a hip or of a valley, in the axes of the rafter from
+    /// there.
+    fn on_hip(&self, c: &Cut, axes: Axes, leg: PartKind) -> Option<Joint3> {
         let w = Way::of(&c.member);
         let side = c.made.b_mm * f64::from(c.made.n);
         let high = c.made.h_mm * w.steep();
         let mut j = Joint3::new();
-        // Where its longer side meets the hip the corner between them is the wider one.
-        let y = if c.member.ends[1] == End::Left {
-            1.0
+        // At its upper end, or at the lower one: the way out of the rafter there.
+        let upper = leg == PartKind::Hip;
+        let (end, out_x) = if upper {
+            (c.member.ends[1], 1.0)
         } else {
-            -1.0
+            (c.member.ends[0], -1.0)
         };
-        let corner = [side / 2.0, y * side / 2.0];
+        // Where its longer side meets the hip the corner between them is the wider one.
+        let y = if end == End::Left { 1.0 } else { -1.0 };
+        let corner = [out_x * side / 2.0, y * side / 2.0];
         let k = FRAC_1_SQRT_2;
         // Along the hip away from the jack, and out of its side.
-        let along = [k, y * k, 0.0];
-        let out = [-k, y * k, 0.0];
-        if self.timber() {
-            let a = bracket(self.place.held(JointKind::Jack, None))?;
-            let on = hip_side(w.tan, self.high(PartKind::Hip), a.leg);
-            let [z0, z1] = upright(w.tan, c.made.h_mm, on, a.leg);
+        let along = [out_x * k, y * k, 0.0];
+        let out = [-out_x * k, y * k, 0.0];
+        let own = self.place.own(JointKind::Jack, valley(leg));
+        if let Some(f @ Fix::Hanger { .. }) = own.first() {
+            self.hanger(&mut j, f, &w, axes, [out_x, y], side)?;
+        } else if self.timber() {
+            let a = bracket(own)?;
+            let on = hip_side(w.tan, self.high(leg), a.leg);
+            let [z0, z1] = if upper {
+                upright(w.tan, c.made.h_mm, on, a.leg)
+            } else {
+                upright_on_valley(w.tan, [side, c.made.h_mm], self.side(leg), a.leg)
+            };
             let mid = axes.under(&w, corner[0]) + (z0 + z1) / 2.0;
             for i in 0..a.n {
                 let up = (f64::from(i) - f64::from(a.n - 1) / 2.0) * a.wide;
                 let at = [corner[0], corner[1], mid + up];
-                j.angle(&a, at, Z, [neg(X), along], [scale(Y, y), out]);
+                j.angle(&a, at, Z, [scale(X, -out_x), along], [scale(Y, y), out]);
             }
         } else {
             let leg = rules().steel.weld.leg_mm;
             for y in [1.0, -1.0] {
-                let x = if c.member.ends[1] == End::Left { y } else { -y } * side / 2.0;
+                let x = if end == End::Left { y } else { -y } * out_x * side / 2.0;
                 let z = axes.under(&w, x);
                 j.seam(leg, [x, y * side / 2.0, z], [x, y * side / 2.0, z + high]);
             }
@@ -2129,8 +2629,116 @@ impl Details<'_> {
         Some(j)
     }
 
-    /// Where a member goes on at another slope: one of those of `only`, where it is not of all.
-    fn bend(&self, of: &Joint, only: Option<&Vec<usize>>) -> Option<Detail> {
+    /// The hanger of a rafter `side` thick at the side of a hip or of a valley: out of its end is
+    /// the way `out_x`, its longer side is the one to `y`.
+    fn hanger(
+        &self,
+        j: &mut Joint3,
+        f: &Fix,
+        w: &Way,
+        axes: Axes,
+        [out_x, y]: [f64; 2],
+        side: f64,
+    ) -> Option<()> {
+        let Fix::Hanger {
+            t_mm: t,
+            wide_mm: wide,
+            high_mm: high,
+            n,
+            rows,
+            d_mm: d,
+            l_mm: l,
+            low_mm: low,
+            apart_mm: [apart, rise],
+            shelf_mm: shelf,
+            cheek_mm: [cheek, up],
+            bolt_mm: bolt,
+            first_mm: first,
+            up_mm: over,
+        } = *f
+        else {
+            return None;
+        };
+        /// How far it goes down behind the shelf.
+        const WELD_MM: f64 = 8.0;
+        let k = FRAC_1_SQRT_2;
+        let along = [out_x * k, y * k, 0.0];
+        let out = [-out_x * k, y * k, 0.0];
+        let (at, tan) = (axes.under(w, 0.0), w.tan);
+        // So high over the underside of the rafter, or over where that would go on.
+        let on = |p: P3, z: f64| [p[0], p[1], at + p[0] * tan + z];
+        // The plate lies on the leg; its middle is where the axis of the rafter meets it.
+        let gap = t + SCREWS_MM;
+        let mid = add(scale(out, t - gap), scale(along, gap - t));
+        let steep = (1.0 + (along[0] * tan) * (along[0] * tan)).sqrt();
+        let behind = |u: f64| add(add(mid, scale(out, -t)), scale(along, u / steep));
+        let begin = on(behind(-wide / 2.0), -t - WELD_MM);
+        let end = on(behind(wide / 2.0), -t - WELD_MM);
+        let ways = [sub(end, begin), scale(Z, high + t + WELD_MM)];
+        j.plate(What::Back, begin, ways, scale(out, t), t);
+        let columns = n / rows.max(1);
+        for c in 0..columns {
+            let u = (f64::from(c) - f64::from(columns - 1) / 2.0) * apart;
+            for r in 0..rows {
+                let head = on(add(behind(u), scale(out, t)), low + f64::from(r) * rise);
+                j.pin(PinKind::Screw, d, head, add(head, scale(out, -l)));
+            }
+        }
+        // Along the rafter, where its side meets the front of the plate.
+        let front = |s: f64| out_x * (y * s + (gap - t) * 2.0 * k);
+        let half = side / 2.0;
+        let floor = |x: f64, s: f64, z: f64| on([x, s, 0.0], z);
+        let far = -out_x * shelf;
+        let face = [
+            floor(front(-half), -half, 0.0),
+            floor(front(half), half, 0.0),
+            floor(far, half, 0.0),
+            floor(far, -half, 0.0),
+        ];
+        j.thing(What::Shelf, Some(t), &face, [0.0, 0.0, -t]);
+        for s in [1.0, -1.0] {
+            // Its end is cut aslant, clear of the plate over its whole thickness.
+            let near = [front(s * half), front(s * (half + t))];
+            let near = if out_x > 0.0 {
+                near[0].min(near[1])
+            } else {
+                near[0].max(near[1])
+            };
+            // The other end is square to its long edges, its farther corner so far out.
+            let leans = (up + t) * tan / (1.0 + tan * tan);
+            let [lower, upper] = if out_x > 0.0 {
+                [leans - cheek, -cheek]
+            } else {
+                [cheek, cheek - leans]
+            };
+            let face = [
+                floor(near, s * half, -t),
+                floor(lower, s * half, -t),
+                floor(upper, s * half, up),
+                floor(near, s * half, up),
+            ];
+            j.thing(What::Side, Some(t), &face, [0.0, s * t, 0.0]);
+            let edge = s * (half + t);
+            j.seam(4.0, floor(near, edge, -t), floor(near, edge, up));
+            j.seam(
+                4.0,
+                floor(near, s * half, -t),
+                floor(-out_x * shelf, s * half, -t),
+            );
+        }
+        j.seam(
+            4.0,
+            floor(front(-half), -half, -t),
+            floor(front(half), half, -t),
+        );
+        let x = -out_x * first;
+        self.through(j, bolt, floor(x, 0.0, over), half + t);
+        Some(())
+    }
+
+    /// Where a member goes on at another slope: one of those of `only`, where it is not of all;
+    /// its two pieces, and what joins them, in the axes of the lower one.
+    fn bent(&self, of: &Joint, only: Option<&Vec<usize>>) -> Option<(&Cut, &Cut, Axes, Joint3)> {
         let kind = of.of?;
         let made = of.made.as_ref()?;
         let ends_there = |c: &&Cut| {
@@ -2142,13 +2750,14 @@ impl Details<'_> {
             let one = only.is_none_or(|o| c.stick.is_some_and(|n| o.contains(&n)));
             down && own && one && c.made == *made
         };
-        // Rather one that goes on as a whole rafter.
+        // Rather one that goes on as a whole rafter, and whose lower piece does not end at the side
+        // of a valley right there.
         let all: Vec<&Cut> = self.cuts.iter().filter(ends_there).collect();
         let up_of = |low: &Cut| {
             let on = |c: &&Cut| c.stick == low.stick && c.member.lean_mm.is_some_and(|l| l[0] > 0);
             self.cuts.iter().find(on)
         };
-        let long = |c: &&&Cut| up_of(c).map_or(0, |u| u.long);
+        let long = |c: &&&Cut| up_of(c).map(|u| (u.long.min(c.long), u.long));
         let low = *all.iter().max_by_key(long)?;
         let up = up_of(low)?;
         let (v, w) = (Way::of(&low.member), Way::of(&up.member));
@@ -2166,7 +2775,8 @@ impl Details<'_> {
         let mut j = Joint3::new();
         // How much each of its two ways leaves the cover, upwards where the roof bends up.
         let turn = {
-            let half = self.place.s.turn(kind == PartKind::Hip) / 2.0;
+            let leg = matches!(kind, PartKind::Hip | PartKind::Valley);
+            let half = self.place.s.turn(leg) / 2.0;
             if w.tan > v.tan {
                 half
             } else {
@@ -2174,6 +2784,13 @@ impl Details<'_> {
             }
         };
         self.covers(&mut j, &of.held, side, mid, across, low.made.h_mm, turn)?;
+        Some((low, up, axes, j))
+    }
+
+    /// The same with all that is around it.
+    fn bend(&self, of: &Joint, only: Option<&Vec<usize>>) -> Option<Detail> {
+        let made = of.made.as_ref()?;
+        let (low, up, axes, j) = self.bent(of, only)?;
         let [back, ahead] = j.far(BEYOND_MM);
         let reach = [back, ahead, 330, 900];
         let mut d = self.detail((JointKind::Break, of.of), axes, reach, &OTHERS, j);
@@ -2222,6 +2839,7 @@ impl Details<'_> {
                     t_mm: t,
                     high_mm,
                     long_mm,
+                    ..
                 } => {
                     // Lower than the member they are by its lower edge.
                     let less = across - high_mm;
@@ -2280,8 +2898,9 @@ impl Details<'_> {
         None
     }
 
-    /// Two pieces of a member longer than what the yard sells.
-    fn splice(&self, held: &Joint) -> Option<Detail> {
+    /// Where a member is longer than what the yard sells: one that is, and the covers over the cut
+    /// between its two pieces, in the axes from the foot of that; how far they reach.
+    fn spliced(&self, held: &Joint) -> Option<(&Cut, Axes, Joint3, i64)> {
         let kind = held.of?;
         let made = held.made.as_ref()?;
         let same = |c: &&Cut| !c.splices.is_empty() && own_kind(c.kind) == kind && c.made == *made;
@@ -2303,6 +2922,21 @@ impl Details<'_> {
         let up = [-ahead[1], ahead[0]];
         let mid = [up[0] * high / 2.0, up[1] * high / 2.0];
         let mut j = Joint3::new();
+        let size = self.covers(&mut j, &held.held, side, mid, ahead, high, 0.0)?;
+        Some((c, axes, j, size))
+    }
+
+    /// The same with the two pieces, and all that is around it.
+    fn splice(&self, held: &Joint) -> Option<Detail> {
+        let made = held.made.as_ref()?;
+        let (c, axes, mut j, size) = self.spliced(held)?;
+        let w = Way::of(&c.member);
+        let steep = w.steep();
+        let high = c.made.h_mm;
+        let side = c.made.b_mm * f64::from(c.made.n);
+        let ahead = [1.0 / steep, w.tan / steep];
+        let up = [-ahead[1], ahead[0]];
+        let mid = [up[0] * high / 2.0, up[1] * high / 2.0];
         let at = |x: f64, z: f64, y: f64| {
             [
                 mid[0] + ahead[0] * x + up[0] * z,
@@ -2320,11 +2954,10 @@ impl Details<'_> {
             ];
             j.thing(What::Board, None, &face, [0.0, y[1] - y[0], 0.0]);
         };
-        let size = self.covers(&mut j, &held.held, side, mid, ahead, high, 0.0)? as f64;
         let far = self.past_rafters(axes, j.far(BEYOND_MM));
         if self.timber() {
             // Each of its boards.
-            let out = size + 400.0;
+            let out = size as f64 + 400.0;
             for i in 0..c.made.n {
                 let y = -side / 2.0 + f64::from(i) * c.made.b_mm;
                 piece(&mut j, [-out, 0.0], [y, y + c.made.b_mm]);
@@ -2399,14 +3032,33 @@ impl Details<'_> {
             let first = c.piece.is_some_and(|q| q.from == 0);
             let turn = degrees(Way::of(&c.member).along);
             match c.kind {
-                PartKind::Hip if first => {
-                    let k = x.stops.iter().position(|s| *s == Stop::Plate).unwrap_or(0);
+                PartKind::Hip | PartKind::Valley if first => {
+                    let Some(k) = x.stops.iter().position(|s| *s == Stop::Plate) else {
+                        continue;
+                    };
                     let at = net.joints[x.nodes[k]].map(|v| v.round() as i64);
-                    if let Some(s) = self.shoe(JointKind::HipFoot, None) {
-                        let middle = [self.place.hip_shift(), 0.0, 0.0];
-                        on(Axes { at, turn }, &s, middle, c);
+                    if let Some(s) = self.leg_shoe(c.kind) {
+                        let middle = [self.place.leg_shift(c.kind), 0.0, 0.0];
+                        let axes = if s.beside {
+                            Axes { at, turn }
+                        } else {
+                            self.under_valley(net.joints[x.nodes[k]], s.long / 2.0, at)
+                        };
+                        on(axes, &s, middle, c);
                     }
                 }
+                PartKind::Girder => {
+                    let held = self.place.own(JointKind::Beam, Some(PartKind::Girder));
+                    let Some(s) = Shoe::of(held, Stands::Line) else {
+                        continue;
+                    };
+                    for k in [0, x.nodes.len() - 1] {
+                        let at = net.joints[x.nodes[k]].map(|v| v.round() as i64);
+                        let turn = if turn % 180 == 0 { 90 } else { 0 };
+                        on(Axes { at, turn }, &s, [0.0; 3], c);
+                    }
+                }
+                PartKind::Post if net.on_girders.contains_key(&n) => {}
                 PartKind::Post => {
                     let at = net.joints[x.nodes[0]];
                     let along = self.beam_at(at).is_none_or(|u| u.along_x);
@@ -2465,12 +3117,17 @@ enum Stands {
     Rafter(Beam, (f64, [f64; 2])),
     Post,
     Hip,
+    /// A valley askew to its beam, or the end of a beam across it: all studs are in one line along
+    /// the concrete.
+    Line,
 }
 
 /// A steel shoe by its numbers.
 struct Shoe {
     /// Its studs are in two rows beside a hip, else at the ends of its plate.
     beside: bool,
+    /// Four of them are in one line, two at each end.
+    line: bool,
     /// Those of a rafter are on both sides of it, not all behind it, and these so much farther
     /// from it than they have to be.
     astride: Option<f64>,
@@ -2495,6 +3152,7 @@ impl Shoe {
     /// As it is told, under `what`.
     fn of(held: &[Fix], what: Stands) -> Option<Shoe> {
         let beside = matches!(what, Stands::Hip);
+        let line = matches!(what, Stands::Line);
         let row = |n: u32, d: f64| match what {
             Stands::Rafter(beam, _) => Row::of(n, d, beam),
             _ => None,
@@ -2522,6 +3180,7 @@ impl Shoe {
                 high_mm,
             } => Some(Shoe {
                 beside,
+                line,
                 astride: both(n, d_mm, wide_mm),
                 n,
                 d: d_mm,
@@ -2535,7 +3194,7 @@ impl Shoe {
                 high: high_mm,
                 apart: match what {
                     Stands::Rafter(..) => 2.0 * row(n, d_mm).map_or(0.0, |r| r.off),
-                    Stands::Post => long_mm - 2.0 * STUD_EDGE_MM,
+                    Stands::Post | Stands::Line => long_mm - 2.0 * STUD_EDGE_MM,
                     Stands::Hip => (long_mm - HIP_ENDS_MM) / f64::from((n / 2).max(2) - 1),
                 },
                 bars: None,
@@ -2553,6 +3212,7 @@ impl Shoe {
                 high_mm,
             } => Some(Shoe {
                 beside,
+                line,
                 astride: None,
                 n: 0,
                 d: 0.0,
@@ -2582,9 +3242,9 @@ impl Shoe {
     }
 
     /// The bars welded to its plate from below, from the corner of the walls and with X along the
-    /// hip: half of them along each of the two beams that meet there, with their own at `bars`. They go down past
-    /// the bars in the corners of both, and along the one between those, under the ends of its
-    /// stirrups.
+    /// hip: half of them along each of the two beams that meet there, with their own at `bars`.
+    /// They go down past the bars in the corners of both, and along the one between those, under
+    /// the ends of its stirrups.
     fn cast(&self, bars: [f64; 2]) -> Vec<CastBar> {
         const UNDER_HOOKS_MM: f64 = 100.0;
         const APART: f64 = 1.4;
@@ -2626,6 +3286,11 @@ impl Shoe {
             0 => Vec::new(),
             2 if self.astride.is_some() => vec![[0.0, -side], [0.0, side]],
             2 => vec![[along(2, 0), 0.0], [along(2, 1), 0.0]],
+            _ if self.line => {
+                let out = along(2, 1);
+                let next = out - in_line(self.d);
+                [-out, -next, next, out].map(|x| [x, 0.0]).into()
+            }
             _ => {
                 let [x, y] = [along(2, 1), side];
                 vec![[-x, -y], [x, y], [-x, y], [x, -y]]
@@ -2666,6 +3331,9 @@ mod tests {
             [100.0, 40.0],
         ];
         assert_eq!(of(4, Stands::Post), four);
+        // In one line one is 80 mm behind the other.
+        let line = [[-100.0, 0.0], [-20.0, 0.0], [20.0, 0.0], [100.0, 0.0]];
+        assert_eq!(of(4, Stands::Line), line);
         // Between the bars of its beam, 40 mm from the axis.
         let own = (50.0, [38.0, 66.5]);
         let rafter = of(2, Stands::Rafter((300.0, [57.0, 92.0]), own));

@@ -119,7 +119,7 @@ pub fn braces(
     feet: &[Foot],
 ) -> Braces {
     let mut out = Braces::default();
-    if s.kind == RoofKind::Hip {
+    if s.hipped() {
         return out;
     }
     let force = push(s, on, feet) / s.faces.len() as f64;

@@ -11,7 +11,7 @@ use sikkatu_model::solid::{Solid, P3};
 
 use super::house::{side, House};
 use super::table::Table;
-use super::words::words;
+use super::words::{mm, words};
 use super::{lowered, Page};
 use crate::paper::{sheets, wide, Ink, Paper, Stand, P2};
 use crate::view::{look, Eye};
@@ -138,16 +138,25 @@ fn table(h: &House) -> Table {
         let cheek = if m.ends.contains(&End::Point) {
             w.head("point")
         } else {
-            let cut = left + right > 0;
-            if cut {
-                format!("{left} / {right}")
-            } else {
-                String::new()
-            }
+            let cut = (left + right > 0).then(|| format!("{left} / {right}"));
+            let tip = m.tip_mm.map(|n| w.cut("tip", &[("n", n.to_string())]));
+            cut.into_iter().chain(tip).collect::<Vec<_>>().join("; ")
         };
         let sloped = part.kind != PartKind::Post && s.slope > 0.05;
+        // The upper corners of a beam under the battens over a wall.
+        let over = m
+            .over_mm
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|o| o[0] > 0);
+        let over = over.map(|[long, deep]| {
+            let sizes = [("long", long.to_string()), ("deep", deep.to_string())];
+            w.cut("over", &sizes)
+        });
+        let mut over: Vec<String> = over.collect();
+        over.dedup();
         // What is cut square at both ends stands in the schedule alone.
-        if !sloped && s.ends[1] < 0.05 {
+        if !sloped && s.ends[1] < 0.05 && over.is_empty() {
             continue;
         }
         rows.push(vec![
@@ -158,7 +167,7 @@ fn table(h: &House) -> Table {
             if sloped { deg(s.slope) } else { String::new() },
             deg(s.ends[0]),
             deg(s.ends[1]),
-            seats.join("; "),
+            seats.into_iter().chain(over).collect::<Vec<_>>().join("; "),
             match s.tail {
                 Some([from, deep]) if !s.seats.is_empty() => row(&[s.begins(0) - from, deep]),
                 _ => String::new(),
@@ -201,6 +210,8 @@ struct Bench {
     title: String,
     reach: [f64; 4],
     ends: [End; 2],
+    /// How long and how deep the upper corner is cut off at each end.
+    over: [[f64; 2]; 2],
 }
 
 /// A member laid on the bench.
@@ -236,6 +247,7 @@ fn bench(m: &Member, made: &Made, splices: Vec<f64>, title: String) -> Bench {
         title,
         reach,
         ends: m.ends,
+        over: m.over_mm.unwrap_or_default().map(|o| o.map(|v| v as f64)),
     }
 }
 
@@ -247,7 +259,7 @@ fn kinds(h: &House) -> Vec<Bench> {
     for part in &h.f.parts {
         let Some(m) = first(h, part) else { continue };
         let way = Way::of(m);
-        if way.long < 1.0 || way.tan <= 0.0 {
+        if way.long < 1.0 || way.tan <= 0.0 && m.over_mm.is_none() {
             continue;
         }
         let either = |e: End| if e == End::Right { End::Left } else { e };
@@ -326,12 +338,25 @@ impl Bench {
         for s in &look(&self.solids, &eye, None, 0.0).strokes {
             p.line(on(s.a), on(s.b), layer, Ink::Seen);
         }
-        p.dim(
-            on([x0, z1]),
-            on([x1, z1]),
-            [1.0, 0.0],
-            on([0.0, z1 + 6.0 * k]),
-        );
+        let over = on([0.0, z1 + 6.0 * k]);
+        if self.over.iter().any(|o| o[0] > 0.0) {
+            // The whole of it is told under it.
+            let [a, b] = self.over;
+            let places = [x0, x0 + a[0], x1 - b[0], x1].map(|x| on([x, z1]));
+            p.chain(&places, [1.0, 0.0], over);
+            for ([long, deep], x, stand) in
+                [(a, x0 + a[0], Stand::Left), (b, x1 - b[0], Stand::Right)]
+            {
+                if long > 0.0 {
+                    let sizes = [("long", mm(long)), ("deep", mm(deep))];
+                    let off = if stand == Stand::Left { k } else { -k };
+                    let at = on([x + off, z1 - 3.5 * k]);
+                    p.text(&w.cut("over", &sizes), at, 2.0, stand, "TEXT");
+                }
+            }
+        } else {
+            p.dim(on([x0, z1]), on([x1, z1]), [1.0, 0.0], over);
+        }
         let low = on([0.0, z0 - 7.0 * k]);
         let whole = self.length_under();
         let points: Vec<P2> = self.marks().iter().map(|x| on([*x, z0])).collect();
@@ -409,10 +434,23 @@ impl Bench {
             // Along the upright line on its side the saw is tilted; what is seen here is not that.
             let [low, up] = self.ends.map(|e| e != End::Square);
             let saw = w.head("saw");
-            for (told, x, stand) in [(low, x0, Stand::Left), (up, x1, Stand::Right)] {
-                if told {
-                    p.text(&saw, on([x, -half - 4.0 * k]), 2.5, stand, "TEXT");
-                }
+            // Under a short one they have no room beside each other; that of the upper end stands
+            // beside it where the whole is shorter than one of them.
+            let long = wide(&saw) * 2.5 * k;
+            let under = if low && up && x1 - x0 < 2.0 * long + k {
+                3.6
+            } else {
+                0.0
+            };
+            if low {
+                let at = on([x0, -half - 4.0 * k]);
+                p.text(&saw, at, 2.5, Stand::Left, "TEXT");
+            }
+            if up && x1 - x0 < long {
+                p.text(&saw, on([x1 + 1.5 * k, -1.2 * k]), 2.5, Stand::Left, "TEXT");
+            } else if up {
+                let at = on([x1, -half - (4.0 + under) * k]);
+                p.text(&saw, at, 2.5, Stand::Right, "TEXT");
             }
         }
     }
@@ -521,6 +559,8 @@ mod tests {
                 z_mm: 3000 + rise + up,
             }],
             tail_mm: tail.map(|up| [1000, up]),
+            over_mm: None,
+            tip_mm: None,
             turn_deg: None,
             back_left: false,
         }
