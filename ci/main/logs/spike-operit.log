@@ -4,7 +4,7 @@ Hosted Compute Agent
 Version: 20261207.648
 Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
 Build Date: 2026-12-07T12:11:09Z
-Worker ID: {0353ec19-fcaf-40ff-8598-fae9aff7e63c}
+Worker ID: {0be227e0-1aee-4831-94e2-ea3e7dcde549}
 Region: centralus
 Cloud: Azure
 ##[endgroup]
@@ -56,7 +56,7 @@ Working directory is '/home/runner/work/SIKKATU/SIKKATU'
 [command]/usr/bin/git version
 git version 2.56.1
 ##[endgroup]
-Temporarily overriding HOME='/home/runner/work/_temp/6381b064-9f07-403f-993c-a5c53d47cd2c' before making global git config changes
+Temporarily overriding HOME='/home/runner/work/_temp/c498db6a-27f2-4f61-a2da-7bd11b4251b8' before making global git config changes
 Adding repository directory to the temporary git global config as a safe directory
 [command]/usr/bin/git config --global --add safe.directory /home/runner/work/SIKKATU/SIKKATU
 Deleting the contents of '/home/runner/work/SIKKATU/SIKKATU'
@@ -130,20 +130,20 @@ env:
 ##[endgroup]
     Updating crates.io index
  Downloading crates ...
-  Downloaded itoa v1.0.19
   Downloaded httparse v1.10.1
-  Downloaded memchr v2.8.4
-  Downloaded zmij v1.0.23
   Downloaded serde_core v1.0.230
+  Downloaded itoa v1.0.19
+  Downloaded zmij v1.0.23
+  Downloaded memchr v2.8.4
   Downloaded serde_json v1.0.157
    Compiling zmij v1.0.23
    Compiling serde_core v1.0.230
-   Compiling httparse v1.10.1
    Compiling serde_json v1.0.157
+   Compiling httparse v1.10.1
     Checking memchr v2.8.4
     Checking itoa v1.0.19
     Checking s-operit-probe v0.1.0 (/home/runner/work/SIKKATU/SIKKATU/spikes/operit-probe)
-    Finished `release` profile [optimized] target(s) in 1.74s
+    Finished `release` profile [optimized] target(s) in 2.95s
 ##[group]Run cargo test --release --locked
 cargo test --release --locked
 shell: /usr/bin/bash -e {0}
@@ -152,26 +152,26 @@ env:
   CARGO_NET_RETRY: 10
   RUSTUP_MAX_RETRIES: 10
 ##[endgroup]
-   Compiling serde_core v1.0.230
    Compiling zmij v1.0.23
+   Compiling serde_core v1.0.230
    Compiling memchr v2.8.4
    Compiling itoa v1.0.19
    Compiling httparse v1.10.1
    Compiling serde_json v1.0.157
    Compiling s-operit-probe v0.1.0 (/home/runner/work/SIKKATU/SIKKATU/spikes/operit-probe)
-    Finished `release` profile [optimized] target(s) in 5.25s
+    Finished `release` profile [optimized] target(s) in 8.72s
      Running unittests src/lib.rs (target/release/deps/s_operit_probe-522a505554e99410)
 
 running 16 tests
 test cad::tests::address_from_url ... ok
 test client::tests::parses_content_length_and_chunked_bodies ... ok
-test journal::tests::chain_and_seq ... ok
 test ops::tests::catalog_and_summary ... ok
+test journal::tests::chain_and_seq ... ok
 test ops::tests::codes_statuses_exits ... ok
 test report::tests::empty_log_says_not_checked ... ok
 test report::tests::no_cyrillic_in_the_report ... ok
-test report::tests::verdicts_from_entries ... ok
 test report::tests::route_b_needs_the_package_cyrillic_and_a_long_job ... ok
+test report::tests::verdicts_from_entries ... ok
 test texts::tests::keys_and_placeholders ... ok
 test texts::tests::missing_key_panics - should panic ... ok
 test util::tests::secrets_compare ... ok
@@ -181,8 +181,8 @@ test util::tests::sha256_matches_the_standard_vectors ... ok
 test ops::tests::echo_types_and_wait ... ok
 
 test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.30s
-
      Running unittests src/main.rs (target/release/deps/probe-4be87730473bb716)
+
 
 running 0 tests
 
@@ -200,7 +200,7 @@ test mcp_initialize_era ... ok
 test http_routes_tokens_and_jobs ... ok
 test lock_in_a_local_directory_and_report ... ok
 
-test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.01s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.02s
 
    Doc-tests s_operit_probe
 
@@ -211,7 +211,7 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 Post job cleanup.
 [command]/usr/bin/git version
 git version 2.56.1
-Temporarily overriding HOME='/home/runner/work/_temp/8eb3cd15-12b5-48ea-bbea-ce845f1f55d8' before making global git config changes
+Temporarily overriding HOME='/home/runner/work/_temp/46444c59-7bb1-4285-ab23-4723aefc0d41' before making global git config changes
 Adding repository directory to the temporary git global config as a safe directory
 [command]/usr/bin/git config --global --add safe.directory /home/runner/work/SIKKATU/SIKKATU
 [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand

@@ -4,9 +4,9 @@ Hosted Compute Agent
 Version: 20261207.648
 Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
 Build Date: 2026-12-07T12:11:09Z
-Worker ID: {e9f57b56-3f87-4e74-8564-8aaf1ea5a78f}
-Region: us-east-1
-Cloud: AWS
+Worker ID: {740c2fa1-11ab-49e8-a66d-145fdb57ef0f}
+Region: westus
+Cloud: Azure
 ##[endgroup]
 ##[group]Operating System
 Ubuntu
@@ -56,7 +56,7 @@ Working directory is '/home/runner/work/SIKKATU/SIKKATU'
 [command]/usr/bin/git version
 git version 2.56.1
 ##[endgroup]
-Temporarily overriding HOME='/home/runner/work/_temp/39540402-6cf5-4068-9561-f902391bb79b' before making global git config changes
+Temporarily overriding HOME='/home/runner/work/_temp/c5db4dc4-a978-4793-b0cd-a32b89eaf177' before making global git config changes
 Adding repository directory to the temporary git global config as a safe directory
 [command]/usr/bin/git config --global --add safe.directory /home/runner/work/SIKKATU/SIKKATU
 Deleting the contents of '/home/runner/work/SIKKATU/SIKKATU'
@@ -141,7 +141,7 @@ licenses ok, sources ok
 Post job cleanup.
 [command]/usr/bin/git version
 git version 2.56.1
-Temporarily overriding HOME='/home/runner/work/_temp/edd0ef59-b96b-44bf-955c-e3f92a238777' before making global git config changes
+Temporarily overriding HOME='/home/runner/work/_temp/b8c87e36-ac8d-4f7a-ac62-c0be4c56dea8' before making global git config changes
 Adding repository directory to the temporary git global config as a safe directory
 [command]/usr/bin/git config --global --add safe.directory /home/runner/work/SIKKATU/SIKKATU
 [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
