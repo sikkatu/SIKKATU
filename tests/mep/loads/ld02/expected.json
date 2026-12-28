@@ -1,0 +1,116 @@
+{
+ "station": "coast.ddy",
+ "house": {
+  "when": {
+   "month": 11,
+   "hour": 16,
+   "humid": true
+  },
+  "sensible_w": 1911.7,
+  "latent_w": 1324.2,
+  "parts": {
+   "sun": {
+    "sensible_w": 948.3,
+    "latent_w": 0.0
+   },
+   "glass": {
+    "sensible_w": 44.8,
+    "latent_w": 0.0
+   },
+   "walls": {
+    "sensible_w": 108.9,
+    "latent_w": 0.0
+   },
+   "roof": {
+    "sensible_w": 151.5,
+    "latent_w": 0.0
+   },
+   "floor": {
+    "sensible_w": 146.1,
+    "latent_w": 0.0
+   },
+   "people": {
+    "sensible_w": 207.9,
+    "latent_w": 188.0
+   },
+   "lamps": {
+    "sensible_w": 16.0,
+    "latent_w": 0.0
+   },
+   "things": {
+    "sensible_w": 81.5,
+    "latent_w": 6.2
+   },
+   "air": {
+    "sensible_w": 206.8,
+    "latent_w": 1130.0
+   }
+  },
+  "total_w": 3235.9
+ },
+ "rooms": [
+  {
+   "name": "Living room",
+   "when": {
+    "month": 11,
+    "hour": 16,
+    "humid": true
+   },
+   "sensible_w": 1911.7,
+   "latent_w": 1324.2,
+   "parts": {
+    "sun": {
+     "sensible_w": 948.3,
+     "latent_w": 0.0
+    },
+    "glass": {
+     "sensible_w": 44.8,
+     "latent_w": 0.0
+    },
+    "walls": {
+     "sensible_w": 108.9,
+     "latent_w": 0.0
+    },
+    "roof": {
+     "sensible_w": 151.5,
+     "latent_w": 0.0
+    },
+    "floor": {
+     "sensible_w": 146.1,
+     "latent_w": 0.0
+    },
+    "people": {
+     "sensible_w": 207.9,
+     "latent_w": 188.0
+    },
+    "lamps": {
+     "sensible_w": 16.0,
+     "latent_w": 0.0
+    },
+    "things": {
+     "sensible_w": 81.5,
+     "latent_w": 6.2
+    },
+    "air": {
+     "sensible_w": 206.8,
+     "latent_w": 1130.0
+    }
+   },
+   "total_w": 3235.9
+  }
+ ],
+ "by_month_w": [
+  3128,
+  3084,
+  3084,
+  3084,
+  3024,
+  2933,
+  2911,
+  2994,
+  3114,
+  3203,
+  3236,
+  3198
+ ]
+}

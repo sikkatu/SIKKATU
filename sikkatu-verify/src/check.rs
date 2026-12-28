@@ -8,6 +8,7 @@ use std::path::Path;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use sikkatu_model::brought::Brought;
+use sikkatu_model::cooling::CoolingLoads;
 use sikkatu_model::design::Design;
 use sikkatu_model::rafters::RoofFrame;
 use sikkatu_model::rebar::Rebar;
@@ -98,6 +99,12 @@ pub struct Beside<'a> {
     pub cad: Option<&'a dyn CadView>,
     /// The makers' data of the project (`inputs/vendor/`, PR 8.3).
     pub packs: Option<&'a dyn Packs>,
+    /// How much cooling the rooms need (`mep.loads`, PR 8.4), and the hash of what they would be
+    /// reckoned from now.
+    pub cooling: Option<&'a CoolingLoads>,
+    pub cooling_now: Option<&'a Sha256Hex>,
+    /// Whether the climate of the plot is there; none where nobody has looked.
+    pub climate: Option<bool>,
 }
 
 /// What a check reads. Built with [`CheckCtx::new`].
@@ -121,6 +128,9 @@ pub struct CheckCtx<'a> {
     pub rafters_rules: Option<&'a Sha256Hex>,
     pub cad: Option<&'a dyn CadView>,
     pub packs: Option<&'a dyn Packs>,
+    pub cooling: Option<&'a CoolingLoads>,
+    pub cooling_now: Option<&'a Sha256Hex>,
+    pub climate: Option<bool>,
 }
 
 impl<'a> CheckCtx<'a> {
@@ -142,6 +152,9 @@ impl<'a> CheckCtx<'a> {
             rafters_rules: beside.rafters_rules,
             cad: beside.cad,
             packs: beside.packs,
+            cooling: beside.cooling,
+            cooling_now: beside.cooling_now,
+            climate: beside.climate,
         }
     }
 }
@@ -174,6 +187,10 @@ pub trait Check: Send + Sync {
     /// The same when its scope alone is asked for.
     fn asked(&self, model: &Project) -> bool {
         self.concerns(model)
+    }
+    /// Whether what stands beside the model makes the house one it concerns (PR 8.4).
+    fn has(&self, _ctx: &CheckCtx) -> bool {
+        false
     }
     /// Why the check does not run on this context (`no-release`, `no-cad-view`,
     /// `no-results`), or `None` when it runs. A check that does not run is listed in

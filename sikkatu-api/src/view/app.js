@@ -91,6 +91,7 @@ const ICONS = {
   dark: 'M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z',
   whole: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
   bigger: 'M12 5v14M5 12h14',
+  cold: 'M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5L12 7l2.5-2.5M9.5 19.5L12 17l2.5 2.5',
   smaller: 'M5 12h14',
   out: 'M7 17L17 7M9 7h8v8',
 };
@@ -662,6 +663,7 @@ async function menu() {
     { role: 'dialog', 'aria-label': words.menu },
     line('bigger', words.new_house, begin),
     // What the systems of a house are chosen by is found once there is a plan.
+    house?.storeys.length > 0 && line('cold', words.cooling.ask, () => sayWord('cooling')),
     house?.storeys.length > 0 && line('find', words.packs.find, () => sayWord('makers')),
     all.map(one),
     deleted && undo(deleted),
@@ -1402,6 +1404,14 @@ const LISTS = {
     const text = pictures.get(pathOf(storey.id)) || '';
     const doc = new DOMParser().parseFromString(text, 'image/svg+xml');
     const rooms = [...doc.querySelectorAll('.rooms path')];
+    const cools = (!variant && house.cooling?.fresh && house.cooling.rooms) || {};
+    const size = ({ area, id }) =>
+      [
+        fill(words.area, { n: number(area) }),
+        cools[id] && fill(words.cooling.kw, { n: number(cools[id]) }),
+      ]
+        .filter(Boolean)
+        .join(' \u00b7 ');
     const one = (e) => {
       const go = async () => {
         if (level !== storey.id) {
@@ -1414,7 +1424,7 @@ const LISTS = {
         'button',
         { class: 'two', onclick: go },
         el('span', { text: e.dataset.name }),
-        el('span', { text: fill(words.area, { n: number(e.dataset.area) }) }),
+        el('span', { text: size(e.dataset) }),
       );
     };
     const chosen = variant && house.variants.of.find((v) => v.id === variant.id);
@@ -1426,7 +1436,7 @@ const LISTS = {
       el('span', { text: fill(words.area, { n: number(storey.area_m2) }) }),
     );
     const why = chosen && el('div', { text: chosen.explain });
-    return [why, sum, ...rooms.map(one), all && total(all)];
+    return [why, sum, ...rooms.map(one), all && total(all), ...(variant ? [] : cold())];
   },
 
   findings() {
@@ -1548,6 +1558,22 @@ function total(area) {
   return el('div', { class: 'two' }, el('b', { text: words.whole_house }), el('b', { text }));
 }
 
+/** How much cooling the house needs, and what is told of it; of a house as it was before only
+    that. */
+function cold() {
+  const { cooling } = house;
+  if (!cooling) return [];
+  const { whole, kw, old, again } = words.cooling;
+  if (!cooling.fresh) {
+    const ask_ = () => sayWord('cooling');
+    const button = el('button', { class: 'also', text: again, disabled: said > 0, onclick: ask_ });
+    return [el('div', {}, old, el('div', { class: 'row' }, button))];
+  }
+  const text = fill(kw, { n: number(cooling.kw) });
+  const sum = el('div', { class: 'two' }, el('b', { text: whole }), el('b', { text }));
+  return [sum, ...cooling.text.map((line_) => el('div', { text: line_ }))];
+}
+
 /** The room that was touched, as it is in the house now; none when it is there no more. */
 function roomAgain() {
   if (!room || variant) return;
@@ -1582,10 +1608,12 @@ function ofRoom(place) {
   const metres = (mm) => number(mm / 1000, 2);
   const { part } = room;
   const member = part && rafter(room.id);
+  const cool = !variant && house.cooling?.fresh && house.cooling.rooms[room.id];
   const sizeOfRoom = () => [
     fill(words.area, { n: number(room.area) }),
     room.w && fill(words.room.size, { w: metres(room.w), d: metres(room.d) }),
     storey?.name,
+    cool && fill(words.cooling.room, { n: number(cool) }),
   ];
   const size = side
     ? [sideText(side), isRoad && words.is_road]

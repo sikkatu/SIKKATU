@@ -733,8 +733,8 @@ fn check_thermal(p: &Project, out: &mut Vec<Issue>) {
             wrong("u_w_m2k", "u_w_m2k is above zero");
         }
         let shgc = t.shgc.as_ref().map(|s| s.value.0);
-        if shgc.is_some_and(|s| !window || !(0.0..=1.0).contains(&s)) {
-            wrong("shgc", "of a window, a share 0 to 1");
+        if shgc.is_some_and(|s| !t.glazed() || !(0.0..=1.0).contains(&s)) {
+            wrong("shgc", "of a window or a door of glass, a share 0 to 1");
         }
         if t.transfer_cm2
             .as_ref()

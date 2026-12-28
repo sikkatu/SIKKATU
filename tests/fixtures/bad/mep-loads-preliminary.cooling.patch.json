@@ -1,0 +1,4 @@
+[
+  {"op": "replace", "path": "/loads/mode", "value": "specific"},
+  {"op": "add", "path": "/loads/preliminary", "value": true}
+]

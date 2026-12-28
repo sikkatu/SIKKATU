@@ -69,6 +69,7 @@ vendor.set	destructive	none	no	8
 vendor.find	read	none	yes	8
 mep.set	additive/destructive	none	yes	8
 mep.explain	read	none	yes	8
+mep.climate	additive	none	yes	8
 mep.loads	additive	none	yes	8
 vrf.select	additive	none	yes	8
 vrf.apply	additive/destructive	none	yes	8

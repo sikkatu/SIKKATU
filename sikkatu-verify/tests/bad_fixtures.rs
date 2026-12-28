@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! The suite on the samples: every spoiled sample of `tests/fixtures/bad/` (a JSON Patch
-//! to `house-a`, to its analysis, to its bars or to its rafters, or a directory with a spoiled
+//! to `house-a`, to its analysis, to its bars or to its rafters, to the data of a maker or to the
+//! cooling loads of a house, or a directory with a spoiled
 //! release in `out/`) gives exactly its own code, every code a check of the suite can give has
 //! its sample, the clean samples give no error, and the answer is the same bytes run after run
 //! and machine after machine (`tests/verify/*.json`, without `timing_ms`).
@@ -13,6 +14,7 @@ use std::fs;
 use std::path::PathBuf;
 
 use serde_json::{json, Value};
+use sikkatu_model::cooling::CoolingLoads;
 use sikkatu_model::design::Design;
 use sikkatu_model::mep::{basis, PackRef};
 use sikkatu_model::patch::apply_patch;
@@ -27,7 +29,7 @@ use sikkatu_vendor::review::Review;
 use sikkatu_verify::carpentry::{wrong, Kind, Wrong};
 use sikkatu_verify::{
     verify_in, verify_text, Beside, CadRecorded, Packs, Scope, Suite, VerifyReport, BARS, DESIGN,
-    NO_FRAME, NO_PACKS, RAFTERS, RESULTS, STALE_MEP, VENDOR,
+    LOADS, MEP_INPUT, NO_COOLING, NO_FRAME, NO_PACKS, RAFTERS, RESULTS, STALE_MEP, VENDOR,
 };
 
 /// Codes given by operations, not by checks; they have tests of their operations.
@@ -111,7 +113,7 @@ fn bad_fixtures() {
             continue;
         };
         let of_runs = [
-            ".results", ".design", ".rebar", ".rafters", ".vendor", ".terrace",
+            ".results", ".design", ".rebar", ".rafters", ".vendor", ".terrace", ".cooling",
         ];
         if of_runs.iter().any(|kind| stem.ends_with(kind)) {
             continue;
@@ -138,9 +140,9 @@ fn bad_fixtures() {
         if doc["loads"]["cases"][0].is_object() {
             want.push("stale-loads");
         }
-        // So does the one of the building services.
+        // So do those of the building services, once they are designed.
         if doc["mep"].is_object() {
-            want.push("stale-mep");
+            want.extend([MEP_INPUT, STALE_MEP]);
         }
         assert_eq!(r.checks_run, want, "{name}");
         seen += 1;
@@ -327,6 +329,79 @@ fn bad_rebar_fixtures() {
     assert_eq!(seen, check.codes().into_iter().collect());
 }
 
+/// Spoiled cooling loads: `<code>.cooling.patch.json` is a JSON Patch to the loads of `ld03` of
+/// `tests/mep/loads/`, to its model and to whether its climate is there. The checks `mep-input` and
+/// `loads` find nothing in them as they are and exactly the code in the spoiled ones, each its own.
+#[test]
+fn bad_cooling_fixtures() {
+    let of = |name: &str| -> Value {
+        serde_json::from_str(&read(&format!("mep/loads/ld03/{name}.json"))).unwrap()
+    };
+    let good = serde_json::json!({"loads": of("loads"), "model": of("project"), "climate": true});
+    let judged = |v: &Value| -> VerifyReport {
+        let model: Project = from_json_str(&v["model"].to_string()).unwrap();
+        let loads: CoolingLoads = serde_json::from_value(v["loads"].clone()).unwrap();
+        // What they would be reckoned from now has not changed.
+        let now = serde_json::from_value(good["loads"]["made_from"].clone()).unwrap();
+        let beside = Beside {
+            cooling: Some(&loads),
+            cooling_now: Some(&now),
+            climate: v["climate"].as_bool(),
+            ..Beside::default()
+        };
+        verify_in(&model, Some(Scope::Mep), beside).unwrap()
+    };
+    let r = judged(&good);
+    assert_eq!(r.issues, []);
+    assert_eq!(r.checks_run, ["schema", MEP_INPUT, LOADS, STALE_MEP]);
+    let mut seen = BTreeSet::new();
+    for e in fs::read_dir(tests_dir().join("fixtures/bad")).unwrap() {
+        let name = e.unwrap().file_name().to_string_lossy().to_string();
+        let Some(stem) = name.strip_suffix(".cooling.patch.json") else {
+            continue;
+        };
+        let code = Code::parse(stem).unwrap_or_else(|| panic!("{name}: no code"));
+        let patch: Value = serde_json::from_str(&read(&format!("fixtures/bad/{name}"))).unwrap();
+        let mut spoiled = good.clone();
+        apply_patch(&mut spoiled, &patch).unwrap_or_else(|e| panic!("{name}: {e}"));
+        let found = judged(&spoiled).issues;
+        let codes: Vec<&str> = found.iter().map(|i| i.code.as_str()).collect();
+        assert_eq!(codes, [code.as_str()], "{name}");
+        let words = format!("{} {}", found[0].message, found[0].hint);
+        assert!(!words.contains(['{', '}']), "{words}");
+        seen.insert(code);
+    }
+    let checks = Suite::standard().checks().iter();
+    let ours = checks.filter(|c| [MEP_INPUT, LOADS].contains(&c.id()));
+    assert_eq!(seen, ours.flat_map(|c| c.codes()).collect());
+    // Loads of another house, by a climate that has gone, by what nobody has said: each is told.
+    let detail = |of: &str, v: Value| {
+        let mut one = good.clone();
+        one["loads"][of] = v;
+        let found = judged(&one).issues;
+        assert_eq!(found.len(), 1, "{of}");
+        found[0].data.clone().unwrap()
+    };
+    let other = detail("made_from", "0".repeat(64).into());
+    assert_eq!(
+        (&other["stale"], &other["mode"]),
+        (&true.into(), &"detailed".into())
+    );
+    let taken = detail("taken", serde_json::json!(["glass", "roof_tone"]));
+    assert_eq!(
+        (&taken["stale"], taken["taken"].as_array().unwrap().len()),
+        (&false.into(), 2)
+    );
+    // A house nobody has reckoned: it is said that nobody has.
+    let model: Project = from_json_str(&good["model"].to_string()).unwrap();
+    let bare = verify_in(&model, Some(Scope::Mep), Beside::default()).unwrap();
+    let skipped = bare
+        .checks_skipped
+        .iter()
+        .map(|s| (s.check.as_str(), s.reason.as_str()));
+    assert_eq!(skipped.collect::<Vec<_>>(), [(LOADS, NO_COOLING)]);
+}
+
 /// The makers' data a house is designed by, as they are read from the disk.
 struct OnePack(Pack, Review);
 
@@ -368,7 +443,7 @@ fn bad_vendor_fixtures() {
     let (model, as_is) = (house(&good.sha256()), OnePack(good.clone(), whole(&good)));
     let r = judged(&model, &as_is, Some(Scope::Mep));
     assert_eq!(r.issues, []);
-    assert_eq!(r.checks_run, ["schema", VENDOR, STALE_MEP]);
+    assert_eq!(r.checks_run, ["schema", VENDOR, MEP_INPUT, STALE_MEP]);
     let mut seen = BTreeSet::new();
     for e in fs::read_dir(tests_dir().join("fixtures/bad")).unwrap() {
         let name = e.unwrap().file_name().to_string_lossy().to_string();

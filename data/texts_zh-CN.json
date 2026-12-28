@@ -494,6 +494,9 @@
       ],
       "no-rafters": [
         "坡屋顶的椽子：尚未计算，风对屋顶的上掀也未检查"
+      ],
+      "no-cooling-loads": [
+        "各房间需要多少制冷量：还没有计算（mep.loads）"
       ]
     }
   },
@@ -1221,7 +1224,10 @@
     },
     "fall": "{pct} %"
   },
-  "mep_check": {"stale": "设计之后有变化的是：{list}", "parts": {"arch": "房屋平面", "struct": "框架和基础", "lib": "材料、墙体和门窗类型", "packs": "厂家资料", "inputs": "输入数据"}},
+  "mep_check": {"stale": "设计之后有变化的是：{list}", "inputs": {"inputs/local/climate.json": "地块的气候", "/site/north_angle_deg": "地块的正北方向"},
+    "loads_guess": "是按面积估算的，没有按地块的气候计算", "loads_stale": "之后房屋、气候或输入数据有变化", "loads_taken": "按常见情况取的：{list}",
+    "taken": {"indoor": "室内温度和湿度", "people": "居住人数", "walls": "墙体材料", "glass": "窗玻璃种类", "roof_insulation": "屋面保温层", "roof_tone": "屋顶颜色", "walls_tone": "外墙颜色"},
+    "parts": {"arch": "房屋平面", "struct": "框架和基础", "lib": "材料、墙体和门窗类型", "packs": "厂家资料", "inputs": "输入数据"}},
   "mep": {
     "line": "{label}：{text}",
     "labels": {"what": "这是什么", "net": "管网", "room": "房间", "under": "底面标高", "axis": "标高", "size": "尺寸", "length": "长度", "fall": "坡度", "joined": "已连接", "open": "未连接", "from": "起点", "to": "终点", "consists": "组成", "charge": "追加冷媒", "host": "位置", "middle": "中心", "serves": "穿过", "sleeve": "套管", "pack": "厂家资料", "locked": "已锁定", "made": "来源"},
@@ -1237,7 +1243,88 @@
     "level": {"ceiling_void": "吊顶内", "floor_layer": "地面垫层内", "under_slab": "底板下", "riser": "立管", "niche": "墙龛内"},
     "phrases": {"of_id": "{name}（{id}）", "round": "⌀{d}", "wall": "壁厚 {v}", "insulation": "保温层 {v}", "fall": "每米至少 {v}", "nothing": "未连接任何构件", "consists": "管段 {runs} 段，管件 {fittings} 个，总长 {length}", "charge": "{kg} 千克", "in_wall": "在墙 {id} 中", "in_slab": "在楼板 {id} 中", "in_footing": "在基础 {id} 中", "along_wall": "距墙起点 {along}，高于地面 {z}", "along_beam": "距地梁起点 {along}，标高 {z}", "in_plan": "平面上 x {x}，y {y}", "sleeve": "⌀{d}，壁厚 {wall}，长 {length}，{material}", "locked": "程序不会移动它", "made": "规则 {rule}，日志第 {line} 行", "made_user": "用户的要求，日志第 {line} 行", "made_external": "文件被手工修改，日志第 {line} 行"},
     "unusual": "{name}：{v} {unit}；通常为 {from} 至 {to} {unit}。",
-    "numbers": {"indoor_c": {"name": "室内温度", "unit": "°C"}, "indoor_pct": {"name": "室内湿度", "unit": "%"}, "tank_c": {"name": "水箱热水温度", "unit": "°C"}, "heat_h": {"name": "水箱加热时间", "unit": "小时"}, "inlet_kpa": {"name": "进水压力", "unit": "千帕"}, "inlet_l_s": {"name": "进水流量", "unit": "升每秒"}, "install_c": {"name": "连接管道时的温度", "unit": "°C"}}
+    "numbers": {"indoor_c": {"name": "室内温度", "unit": "°C"}, "indoor_pct": {"name": "室内湿度", "unit": "%"}, "tank_c": {"name": "水箱热水温度", "unit": "°C"}, "heat_h": {"name": "水箱加热时间", "unit": "小时"}, "inlet_kpa": {"name": "进水压力", "unit": "千帕"}, "inlet_l_s": {"name": "进水流量", "unit": "升每秒"}, "install_c": {"name": "连接管道时的温度", "unit": "°C"}, "window_u": {"name": "窗户传热系数", "unit": "瓦/(平方米·开)"}, "window_shgc": {"name": "窗户太阳得热系数", "unit": "SHGC"}, "roof_mm": {"name": "屋面保温层厚度", "unit": "毫米"}}
+  },
+  "cooling": {
+    "house": "整栋房子需要 {kw} 千瓦的制冷量，这是最热一小时进入室内的热量：{when}，室外 {t} °C。",
+    "damp": "其中 {kw} 千瓦是空气中的湿气。",
+    "guess": "按面积估算：整栋房子大约需要 {kw} 千瓦的制冷量。有了地块的气候数据后再精确计算。",
+    "when": "{month}{from}:00–{to}:00",
+    "humid": "{when}，潮湿天",
+    "months": [
+      "一月",
+      "二月",
+      "三月",
+      "四月",
+      "五月",
+      "六月",
+      "七月",
+      "八月",
+      "九月",
+      "十月",
+      "十一月",
+      "十二月"
+    ],
+    "rooms": "各房间：{list}。",
+    "rooms_each": "各房间（按各自最热的一小时）：{list}。",
+    "and": "；",
+    "item": "{name} {kw} 千瓦",
+    "by": "热量来源：{list}。",
+    "parts": {
+      "sun": "窗户日照",
+      "glass": "玻璃传热",
+      "walls": "外墙",
+      "roof": "屋顶",
+      "floor": "地面",
+      "people": "人",
+      "lamps": "灯具",
+      "things": "电器和做饭",
+      "air": "室外空气",
+      "rooms": "相邻房间"
+    },
+    "window": "日照最多的是{room}{side}的窗户：{kw} 千瓦。",
+    "sides": {
+      "n": "朝北",
+      "ne": "朝东北",
+      "e": "朝东",
+      "se": "朝东南",
+      "s": "朝南",
+      "sw": "朝西南",
+      "w": "朝西",
+      "nw": "朝西北"
+    },
+    "saves": "可以减少负荷的办法：{list}。",
+    "savings": {
+      "glass_solar": "换遮阳玻璃减少 {kw} 千瓦",
+      "roof_insulation": "屋面保温 {mm} 毫米减少 {kw} 千瓦",
+      "light_roof": "浅色屋顶减少 {kw} 千瓦",
+      "wall_insulation": "外墙外保温 {mm} 毫米减少 {kw} 千瓦",
+      "light_walls": "浅色外墙减少 {kw} 千瓦",
+      "all": "全部采用减少 {kw} 千瓦"
+    },
+    "warm": "热天不开空调的房间：{list}。",
+    "warmth": "{name}最高 {t} °C",
+    "taken": "您没有说明的，先按常见情况取：{list}。",
+    "habits": {
+      "indoor": "室内 {t} °C，湿度 {rh}%",
+      "people": "住 {n} 人",
+      "walls": "墙体为{name}，{mm} 毫米",
+      "glass": "窗户为{name}",
+      "roof_insulation": "屋面保温层 {mm} 毫米",
+      "roof_tone": "屋顶颜色不深不浅",
+      "walls_tone": "外墙颜色不深不浅"
+    },
+    "glass": {
+      "single": "单层透明玻璃",
+      "single_tinted": "单层有色玻璃",
+      "single_mirror": "单层镀膜反射玻璃",
+      "double": "双层透明中空玻璃",
+      "double_low_e": "双层低辐射中空玻璃",
+      "double_solar": "双层遮阳型低辐射中空玻璃",
+      "triple_low_e": "三层低辐射中空玻璃"
+    },
+    "climate": "气候数据来自 {station} 气象站，距地块 {km} 公里。",
+    "climate_only": "气候数据来自 {station} 气象站。"
   },
   "vendor": {
     "on_page": "{text}（第{page}页）",

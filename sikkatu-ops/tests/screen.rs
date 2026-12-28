@@ -301,3 +301,35 @@ fn screen_of_no_project() {
     let e = house(d.path()).unwrap_err();
     assert_eq!((e.code.as_str(), e.issues.len()), ("op-failed", 1));
 }
+
+/// How much cooling a house needs stands on the screen once it is reckoned (PR 8.4): the house and
+/// every room in kilowatts, and the words for the user. When the house changes only that stands
+/// there that it was of another one.
+#[test]
+fn screen_shows_how_much_cooling_a_house_needs() {
+    let own = tests_dir().join("mep/loads");
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path();
+    let text = fs::read_to_string(own.join("ld04/project.json")).unwrap();
+    Store::create(p, &from_json_str(&text).unwrap()).unwrap();
+    assert_eq!(house(p).unwrap()["cooling"], Value::Null);
+    fs::copy(own.join("plain.ddy"), p.join("inputs/plain.ddy")).unwrap();
+    ok("mep.climate", json!({"file": "inputs/plain.ddy"}), p);
+    let told = ok("mep.loads", json!({}), p)["told"].clone();
+    let c = house(p).unwrap()["cooling"].clone();
+    assert_eq!((&c["fresh"], &c["kw"]), (&json!(true), &json!(2.1)));
+    assert_eq!(c["rooms"], json!({"spc-1": 1.5, "spc-3": 0.9}));
+    let lines: Vec<&str> = c["text"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|l| l.as_str().unwrap())
+        .collect();
+    // The rooms have their numbers beside them, so the words do not say them again.
+    let told: Vec<&str> = told.as_str().unwrap().lines().collect();
+    assert_eq!(told.len(), lines.len() + 1);
+    assert!(lines.iter().all(|l| told.contains(l)), "{lines:?}");
+    let warm = json!({"indoor": {"t_c": 27}, "quote": "27 is enough"});
+    ok("mep.set", warm, p);
+    assert_eq!(house(p).unwrap()["cooling"]["fresh"], false);
+}

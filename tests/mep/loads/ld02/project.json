@@ -1,0 +1,549 @@
+{
+  "meta": {
+    "uuid": "00000000-0000-4000-8000-000000000002",
+    "title": "ld02",
+    "schema_version": "1.20.0",
+    "created_at": "2026-01-01T00:00:00Z",
+    "updated_at": "2026-01-01T00:00:00Z",
+    "engine_version": "0.0.0",
+    "norm_package": "sp-ru",
+    "next_id": {
+      "lvl": 2,
+      "mat": 5,
+      "opn": 3,
+      "otp": 3,
+      "rof": 2,
+      "spc": 2,
+      "wal": 5,
+      "wtp": 3
+    }
+  },
+  "site": {
+    "north_angle_deg": {
+      "value": 30,
+      "source": {
+        "kind": "user",
+        "op": 2,
+        "quote": "it never snows"
+      }
+    },
+    "snow": {
+      "value": {
+        "ground_kpa": 0
+      },
+      "source": {
+        "kind": "user",
+        "op": 2,
+        "quote": "it never snows"
+      }
+    }
+  },
+  "geology": {
+    "boreholes": [],
+    "piles": [],
+    "shallow": [],
+    "recommendations": []
+  },
+  "hazards": {},
+  "brief": {
+    "program": [],
+    "roof": {
+      "value": {
+        "type": "hip",
+        "slope_deg": 25,
+        "overhang_mm": 700
+      },
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "a hipped roof of 25 degrees, 700 over the walls"
+      }
+    },
+    "features": [],
+    "occupants": {
+      "value": 4,
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "there are 4 of us"
+      }
+    },
+    "assumptions": [],
+    "open_questions": []
+  },
+  "levels": [
+    {
+      "id": "lvl-1",
+      "name": "Storey 1",
+      "elevation_mm": 0,
+      "height_mm": 3200,
+      "origin": {
+        "op": 1,
+        "rule": "external"
+      }
+    }
+  ],
+  "grid": [],
+  "lib": {
+    "materials": [
+      {
+        "id": "mat-2",
+        "kind": "masonry",
+        "grade": "Пустотные блоки",
+        "norm_class": "masonry",
+        "density_kg_m3": 1200,
+        "lambda_w_mk": 0.9,
+        "origin": {
+          "op": 3,
+          "rule": "walls.set"
+        }
+      },
+      {
+        "id": "mat-3",
+        "kind": "insulation",
+        "grade": "Пенополистирол",
+        "norm_class": "eps",
+        "density_kg_m3": 20,
+        "lambda_w_mk": 0.043,
+        "origin": {
+          "op": 3,
+          "rule": "walls.set"
+        }
+      },
+      {
+        "id": "mat-4",
+        "kind": "facing",
+        "grade": "Штукатурка",
+        "norm_class": "render",
+        "density_kg_m3": 1800,
+        "lambda_w_mk": 0.93,
+        "origin": {
+          "op": 3,
+          "rule": "walls.set"
+        }
+      }
+    ],
+    "sections": [],
+    "wall_types": [
+      {
+        "id": "wtp-1",
+        "name": "Наружная стена 260",
+        "thickness_mm": 200,
+        "material": "mat-2",
+        "infill_gap": false,
+        "core_out_mm": 150,
+        "outside": [
+          {
+            "of": "insulation",
+            "material": "mat-3",
+            "thickness_mm": 50
+          },
+          {
+            "of": "facing",
+            "material": "mat-4",
+            "thickness_mm": 10
+          }
+        ],
+        "u_w_m2k": {
+          "value": 0.643,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/lib/materials",
+              "/lib/wall_types"
+            ]
+          }
+        },
+        "origin": {
+          "op": 3,
+          "rule": "walls.set"
+        }
+      }
+    ],
+    "opening_types": [
+      {
+        "id": "otp-1",
+        "name": "Glass door 3000",
+        "kind": "door",
+        "width_mm": 3000,
+        "height_mm": 2200,
+        "sill_mm": 0,
+        "material": "aluminium",
+        "operation": "sliding",
+        "u_w_m2k": {
+          "value": 2.6,
+          "source": {
+            "kind": "user",
+            "op": 4,
+            "quote": "the sheet of the windows says 2.6 and 0.45"
+          }
+        },
+        "shgc": {
+          "value": 0.45,
+          "source": {
+            "kind": "user",
+            "op": 4,
+            "quote": "the sheet of the windows says 2.6 and 0.45"
+          }
+        },
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "otp-2",
+        "name": "Window 1800",
+        "kind": "window",
+        "width_mm": 1800,
+        "height_mm": 1400,
+        "sill_mm": 900,
+        "material": "aluminium",
+        "u_w_m2k": {
+          "value": 2.6,
+          "source": {
+            "kind": "user",
+            "op": 4,
+            "quote": "the sheet of the windows says 2.6 and 0.45"
+          }
+        },
+        "shgc": {
+          "value": 0.45,
+          "source": {
+            "kind": "user",
+            "op": 4,
+            "quote": "the sheet of the windows says 2.6 and 0.45"
+          }
+        },
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      }
+    ]
+  },
+  "arch": {
+    "spaces": [
+      {
+        "id": "spc-1",
+        "level": "lvl-1",
+        "kind": "living",
+        "name": "Living room",
+        "contour": [
+          [
+            0,
+            0
+          ],
+          [
+            6000,
+            0
+          ],
+          [
+            6000,
+            5000
+          ],
+          [
+            0,
+            5000
+          ]
+        ],
+        "net_area_m2": 28.91,
+        "open_sides": [],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      }
+    ],
+    "walls": [
+      {
+        "id": "wal-1",
+        "level": "lvl-1",
+        "a": [
+          0,
+          0
+        ],
+        "b": [
+          6000,
+          0
+        ],
+        "type": "wtp-1",
+        "height_mm": 3200,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-2",
+        "level": "lvl-1",
+        "a": [
+          6000,
+          0
+        ],
+        "b": [
+          6000,
+          5000
+        ],
+        "type": "wtp-1",
+        "height_mm": 3200,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-3",
+        "level": "lvl-1",
+        "a": [
+          6000,
+          5000
+        ],
+        "b": [
+          0,
+          5000
+        ],
+        "type": "wtp-1",
+        "height_mm": 3200,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-4",
+        "level": "lvl-1",
+        "a": [
+          0,
+          5000
+        ],
+        "b": [
+          0,
+          0
+        ],
+        "type": "wtp-1",
+        "height_mm": 3200,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      }
+    ],
+    "openings": [
+      {
+        "id": "opn-1",
+        "host": "wal-1",
+        "kind": "door",
+        "offset_mm": 1500,
+        "width_mm": 3000,
+        "sill_mm": 0,
+        "head_mm": 2200,
+        "type": "otp-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "opn-2",
+        "host": "wal-4",
+        "kind": "window",
+        "offset_mm": 1600,
+        "width_mm": 1800,
+        "sill_mm": 900,
+        "head_mm": 2300,
+        "type": "otp-2",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      }
+    ],
+    "stairs": [],
+    "roofs": [
+      {
+        "id": "rof-1",
+        "kind": "hip",
+        "slope_deg": 25,
+        "overhang_mm": 910,
+        "thickness_mm": 250,
+        "planes": [
+          {
+            "points": [
+              [
+                -910,
+                -910,
+                2776
+              ],
+              [
+                6910,
+                -910,
+                2776
+              ],
+              [
+                3500,
+                2500,
+                4366
+              ],
+              [
+                2500,
+                2500,
+                4366
+              ]
+            ]
+          },
+          {
+            "points": [
+              [
+                6910,
+                -910,
+                2776
+              ],
+              [
+                6910,
+                5910,
+                2776
+              ],
+              [
+                3500,
+                2500,
+                4366
+              ]
+            ]
+          },
+          {
+            "points": [
+              [
+                6910,
+                5910,
+                2776
+              ],
+              [
+                -910,
+                5910,
+                2776
+              ],
+              [
+                2500,
+                2500,
+                4366
+              ],
+              [
+                3500,
+                2500,
+                4366
+              ]
+            ]
+          },
+          {
+            "points": [
+              [
+                -910,
+                5910,
+                2776
+              ],
+              [
+                -910,
+                -910,
+                2776
+              ],
+              [
+                2500,
+                2500,
+                4366
+              ]
+            ]
+          }
+        ],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      }
+    ]
+  },
+  "struct": {
+    "columns": [],
+    "beams": [],
+    "slabs": [],
+    "footings": [],
+    "piles": []
+  },
+  "loads": {
+    "cases": []
+  },
+  "design_settings": {
+    "wall_layers": {
+      "outer": {
+        "of": "hollow_block",
+        "thickness_mm": 200
+      },
+      "insulation": {
+        "of": "eps",
+        "thickness_mm": 50
+      },
+      "facing": {
+        "of": "render"
+      },
+      "source": {
+        "kind": "user",
+        "op": 3,
+        "quote": "blocks, 50 of foam and plaster"
+      }
+    }
+  },
+  "mep": {
+    "inputs": {
+      "indoor": {
+        "t_c": {
+          "value": 24,
+          "source": {
+            "kind": "user",
+            "op": 4,
+            "quote": "the sheet of the windows says 2.6 and 0.45"
+          }
+        },
+        "rh_pct": {
+          "value": 55,
+          "source": {
+            "kind": "user",
+            "op": 4,
+            "quote": "the sheet of the windows says 2.6 and 0.45"
+          }
+        }
+      },
+      "shell": {
+        "roof_insulation_mm": {
+          "value": 150,
+          "source": {
+            "kind": "user",
+            "op": 4,
+            "quote": "the sheet of the windows says 2.6 and 0.45"
+          }
+        },
+        "walls": {
+          "value": "light",
+          "source": {
+            "kind": "user",
+            "op": 4,
+            "quote": "the sheet of the windows says 2.6 and 0.45"
+          }
+        }
+      }
+    },
+    "equipment": [],
+    "nets": [],
+    "segments": [],
+    "fittings": [],
+    "fixtures": [],
+    "openings": []
+  }
+}

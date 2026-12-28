@@ -1,0 +1,132 @@
+{
+  "made_from": "704163eb5c0da96e24f7f35f08f4e5e542c3bc4f077a35c16e1dcd5e33a55fde",
+  "mode": "detailed",
+  "t_c": 25,
+  "rh_pct": 50,
+  "people": 1,
+  "climate": {
+    "station": "Coast",
+    "wmo": "",
+    "doc": "Climate.OneBuilding.Org, TMYx",
+    "edition": "coast.ddy",
+    "clause": "SizingPeriod:DesignDay",
+    "percent": 2,
+    "outside_c": 30.6
+  },
+  "house": {
+    "when": {
+      "month": 4,
+      "hour": 20
+    },
+    "sensible_w": 725,
+    "latent_w": 0,
+    "total_w": 725,
+    "parts": {
+      "floor": {
+        "sensible_w": 84,
+        "latent_w": 0
+      },
+      "lamps": {
+        "sensible_w": 36,
+        "latent_w": 0
+      },
+      "roof": {
+        "sensible_w": 98,
+        "latent_w": 0
+      },
+      "walls": {
+        "sensible_w": 507,
+        "latent_w": 0
+      }
+    }
+  },
+  "rooms": [
+    {
+      "id": "spc-1",
+      "name": "Store",
+      "kind": "storage",
+      "m2": 18.2,
+      "t_c": 25,
+      "fresh_m3_h": 0,
+      "people": 0,
+      "load": {
+        "when": {
+          "month": 4,
+          "hour": 20
+        },
+        "sensible_w": 725,
+        "latent_w": 0,
+        "total_w": 725,
+        "parts": {
+          "floor": {
+            "sensible_w": 84,
+            "latent_w": 0
+          },
+          "lamps": {
+            "sensible_w": 36,
+            "latent_w": 0
+          },
+          "roof": {
+            "sensible_w": 98,
+            "latent_w": 0
+          },
+          "walls": {
+            "sensible_w": 507,
+            "latent_w": 0
+          }
+        }
+      },
+      "with_house": {
+        "sensible_w": 726,
+        "latent_w": 0
+      }
+    }
+  ],
+  "by_month_w": [
+    671,
+    717,
+    724,
+    726,
+    691,
+    658,
+    632,
+    606,
+    598,
+    626,
+    621,
+    622
+  ],
+  "by_hour_w": [
+    629,
+    600,
+    571,
+    542,
+    514,
+    489,
+    472,
+    453,
+    438,
+    439,
+    451,
+    473,
+    500,
+    530,
+    561,
+    594,
+    630,
+    669,
+    706,
+    722,
+    726,
+    718,
+    697,
+    664
+  ],
+  "savings": [
+    {
+      "what": "wall_insulation",
+      "mm": 50,
+      "saves_w": 309
+    }
+  ]
+}

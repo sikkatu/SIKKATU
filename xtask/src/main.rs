@@ -3,7 +3,7 @@
 //! `cargo xtask --help` lists the commands; each one is a module of the
 //! `xtask` library (`schema`, `tablet`, `refs`, `verify_golden`, `ifc_golden`,
 //! `cad_record`, `brief`, `plan`, `sketch`, `chat`, `geology`, `pile`, `structure`,
-//! `loads`, `solve`, `rafters`, `second`, `chain`, `trace`, `smoke`, `operit`).
+//! `loads`, `solve`, `rafters`, `mep`, `second`, `chain`, `trace`, `smoke`, `operit`).
 
 fn main() {
     let code = run(std::env::args().skip(1).collect());
@@ -33,6 +33,7 @@ fn run(args: Vec<String>) -> i32 {
         Some("chat-golden") => xtask::chat::run(&rest),
         Some("geology-golden") => xtask::geology::run(&rest),
         Some("vendor-check") => xtask::vendor::run(&rest),
+        Some("mep-check") => xtask::mep::run(&rest),
         Some("pile-check") => xtask::pile::run(&rest),
         Some("struct-golden") => xtask::structure::run(&rest),
         Some("loads-golden") => xtask::loads::run(&rest),
@@ -104,6 +105,9 @@ fn print_help() {
     println!("  vendor-check --ask PDF KIND\n                           the questions about a document, for an answer by hand");
     println!(
         "  vendor-check --live --config FILE --profile P --pdf PATH --kind KIND [--compare PACK]\n                           a document of the owner read by a live model, compared with a pack"
+    );
+    println!(
+        "  mep-check [--only loads] [--update]\n                           the cooling loads of the houses of tests/mep/loads/ against those another program has found"
     );
     println!(
         "  pile-check               the capacity of piles against a real report and tests/pile/"

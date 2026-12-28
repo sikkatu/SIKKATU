@@ -602,9 +602,11 @@ async function call(tool, given) {
   // What an analysis has found is best seen in the house itself.
   const look = typeof shows === 'string' ? ` look="${shows}"` : '';
   const tag = `<sikkatu project="${project}"${look}></sikkatu>`;
-  // What the program says of a new roof is for the user, and written for him.
-  const { roof } = reply.result || {};
-  const notes = [typeof roof === 'string' && say('as_it_is'), MADE.cards && shows && say('show', { tag })];
+  // What the program says of a new roof or of the heat of the house is for the user, and written
+  // for him.
+  const whole = reply.result || {};
+  const texts = ['roof', 'told'].filter((name) => typeof whole[name] === 'string');
+  const notes = [...texts.map((name) => say('as_it_is', { name })), MADE.cards && shows && say('show', { tag })];
   return result(reply, notes.filter(Boolean).join(' '));
 }
 
@@ -721,6 +723,23 @@ async function sent(path, name) {
 }
 
 // ---------------------------------------------------------------- the documents of makers
+
+/** Brings the file at the address `from` of the internet to the server; it is called `kind`. */
+async function brought(from, kind, accept) {
+  if (!outside(from)) throw new Trouble('no_page', { url: from });
+  const path = `${OPERIT_CLEAN_ON_EXIT_DIR}/sikkatu_${newKey()}.${kind}`;
+  const headers = { 'User-Agent': AS_BROWSER, Accept: accept };
+  try {
+    await Tools.Files.download({ url: from, destination: path, environment: 'android', headers });
+  } catch (e) {
+    throw new Trouble('no_download', { url: from, why: why(e) });
+  }
+  try {
+    return await sent(path, nameOf(from));
+  } finally {
+    Tools.Files.deleteFile(path, false, 'android').catch(() => {});
+  }
+}
 
 /** What a page of the internet takes the package for: some give a program nothing. */
 const AS_BROWSER =
@@ -839,23 +858,33 @@ const SERVICES = {
 
   async fetch({ url }) {
     const from = String(url).trim();
-    if (!outside(from)) throw new Trouble('no_page', { url: from });
-    const path = `${OPERIT_CLEAN_ON_EXIT_DIR}/sikkatu_${newKey()}.pdf`;
-    const headers = { 'User-Agent': AS_BROWSER, Accept: 'application/pdf,*/*' };
-    try {
-      await Tools.Files.download({ url: from, destination: path, environment: 'android', headers });
-    } catch (e) {
-      throw new Trouble('no_download', { url: from, why: why(e) });
-    }
-    const file = nameOf(from);
-    try {
-      const it = await sent(path, file);
-      if (it.ok === false) return result(it);
-      // A page that leads to the file is no file.
-      if (!it.pdf) throw new Trouble('no_pdf', { url: from });
-      return { ok: true, blob: it.blob, file, size: it.size };
-    } finally {
-      Tools.Files.deleteFile(path, false, 'android').catch(() => {});
+    const it = await brought(from, 'pdf', 'application/pdf,*/*');
+    if (it.ok === false) return result(it);
+    // A page that leads to the file is no file.
+    if (!it.pdf) throw new Trouble('no_pdf', { url: from });
+    return { ok: true, blob: it.blob, file: nameOf(from), size: it.size };
+  },
+
+  // The program says what it wants next: a list of stations, another one, the file of the nearest.
+  async climate({ project, lat, lon, url }) {
+    const args = { project };
+    if (lat !== undefined && lon !== undefined) args.at = [Number(lat), Number(lon)];
+    let next = url === undefined ? null : { url: String(url).trim(), as: 'blob' };
+    const lists = [];
+    let stations = [];
+    for (;;) {
+      if (next) {
+        const it = await brought(next.url, next.as === 'lists' ? 'kml' : 'zip', '*/*');
+        if (it.ok === false) return result(it);
+        if (next.as !== 'lists') {
+          const done = await call('mep_climate', { ...args, blob: it.blob, file: nameOf(next.url) });
+          return done.result ? { ...done, stations } : done;
+        }
+        lists.push(it.blob);
+      }
+      const now = await call('mep_climate', { ...args, lists: lists.length ? lists : undefined });
+      if (!now.result || !now.result.next) return now;
+      ({ next, stations } = now.result);
     }
   },
 

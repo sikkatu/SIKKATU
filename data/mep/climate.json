@@ -1,0 +1,20 @@
+{
+  "note": "Где взять климат участка (PR 8.4, операция mep.climate). Climate.OneBuilding.Org держит файлы метеостанций всего мира: расчётные дни каждого месяца и год по часам. lists — списки станций по частям света с их прямоугольниками (широта, долгота): берётся первый, в который попал участок, а если ближайшая станция из него дальше near_km — ещё и следующий; список с country первый для участка этой страны. Когда до ближайшей станции больше far_km, ответ об этом говорит: климат там может быть другим. Сами файлы в программу не входят, их забирает планшет пользователя.",
+  "site": "https://climate.onebuilding.org/sources/",
+  "near_km": 60,
+  "far_km": 120,
+  "lists": [
+    {"file": "Region2_Region6_Russia_TMYx_EPW_Processing_locations.kml", "country": "ru", "lat": [41, 82], "lon": [19, 180]},
+    {"file": "Region6_Europe_TMYx_EPW_Processing_locations.kml", "lat": [34, 82], "lon": [-32, 50]},
+    {"file": "Region2_Asia_TMYx_EPW_Processing_locations.kml", "lat": [5.5, 56], "lon": [25, 155]},
+    {"file": "Region5_Southwest_Pacific_TMYx_EPW_Processing_locations.kml", "lat": [-56, 22], "lon": [94, 180]},
+    {"file": "Region4_USA_TMYx_EPW_Processing_locations.kml", "lat": [17, 72], "lon": [-180, -64]},
+    {"file": "Region4_NA_CA_Caribbean_TMYx_EPW_Processing_locations.kml", "lat": [5, 33], "lon": [-118, -58]},
+    {"file": "Region4_Canada_TMYx_EPW_Processing_locations.kml", "lat": [41, 84], "lon": [-142, -52]},
+    {"file": "Region3_South_America_TMYx_EPW_Processing_locations.kml", "lat": [-57, 14], "lon": [-93, -28]},
+    {"file": "Region1_Africa_TMYx_EPW_Processing_locations.kml", "lat": [-47, 38], "lon": [-32, 64]},
+    {"file": "Region2_Asia_TMYx_EPW_Processing_locations.kml", "lat": [-12, 82], "lon": [25, 180]},
+    {"file": "Region5_Southwest_Pacific_TMYx_EPW_Processing_locations.kml", "lat": [-56, 31], "lon": [-180, -120]},
+    {"file": "Region2_Region6_Russia_TMYx_EPW_Processing_locations.kml", "lat": [41, 82], "lon": [19, 180]}
+  ]
+}

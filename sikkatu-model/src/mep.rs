@@ -115,6 +115,12 @@ pub struct MepInputs {
     pub sewer_outlet: Option<SewerOutlet>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plant: Option<Plant>,
+    /// What keeps the heat out beside the walls (schema 1.20, PR 8.4).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shell: Option<Shell>,
+    /// Whether one cooks on gas: more air is drawn out then (schema 1.20, PR 8.4).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gas_hob: Option<Fact<bool>>,
     /// The temperature the pipes are joined at: hot ones grow from there, °C.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub install_t_c: Option<Fact<Real>>,
@@ -203,6 +209,73 @@ pub struct Plant {
     /// The ground or the roof the outdoor units may stand on.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pad: Option<Fact<Vec<Xy>>>,
+}
+
+/// The glass of a window, as one can name it.
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum GlassKind {
+    /// One clear pane.
+    Single,
+    /// One pane of bronze, grey or green glass.
+    SingleTinted,
+    /// One pane that throws the sun back, or with a film that does.
+    SingleMirror,
+    /// Two clear panes.
+    Double,
+    /// Two panes, one with a coating that keeps the heat in.
+    DoubleLowE,
+    /// Two panes, one with a coating that keeps the sun out too.
+    DoubleSolar,
+    /// Three panes with two coatings that keep the heat in.
+    TripleLowE,
+}
+
+impl GlassKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            GlassKind::Single => "single",
+            GlassKind::SingleTinted => "single_tinted",
+            GlassKind::SingleMirror => "single_mirror",
+            GlassKind::Double => "double",
+            GlassKind::DoubleLowE => "double_low_e",
+            GlassKind::DoubleSolar => "double_solar",
+            GlassKind::TripleLowE => "triple_low_e",
+        }
+    }
+}
+
+/// Whether a face throws the sun back or takes it in.
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum Tone {
+    /// White, cream, light grey.
+    Light,
+    /// Beige, terracotta, grey: neither.
+    Medium,
+    /// Dark grey, brown, dark red, black.
+    Dark,
+}
+
+/// What keeps the heat out of the house beside its walls, as the user has said it. What a maker
+/// tells of a window is with its type (`u_w_m2k` and `shgc`).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Shell {
+    /// The glass of all the windows whose types do not say more.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub glass: Option<Fact<GlassKind>>,
+    /// How thick the insulation of the roof is; 0 where there is none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub roof_insulation_mm: Option<Fact<Mm>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub roof: Option<Fact<Tone>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub walls: Option<Fact<Tone>>,
 }
 
 /// A package of a maker's data the services are designed by.

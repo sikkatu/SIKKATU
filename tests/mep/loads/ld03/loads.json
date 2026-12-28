@@ -1,0 +1,261 @@
+{
+  "made_from": "eae6f887ee07cdaed5666d33470efa1316d5e0e7a485b142d41bb03d79724067",
+  "mode": "detailed",
+  "t_c": 24,
+  "rh_pct": 50,
+  "people": 2,
+  "climate": {
+    "station": "Plain",
+    "wmo": "",
+    "doc": "Climate.OneBuilding.Org, TMYx",
+    "edition": "plain.ddy",
+    "clause": "SizingPeriod:DesignDay",
+    "percent": 2,
+    "outside_c": 28
+  },
+  "house": {
+    "when": {
+      "month": 7,
+      "hour": 10
+    },
+    "sensible_w": 1109,
+    "latent_w": 193,
+    "total_w": 1302,
+    "parts": {
+      "air": {
+        "sensible_w": 78,
+        "latent_w": 93
+      },
+      "floor": {
+        "sensible_w": -296,
+        "latent_w": 0
+      },
+      "glass": {
+        "sensible_w": 10,
+        "latent_w": 0
+      },
+      "lamps": {
+        "sensible_w": 29,
+        "latent_w": 0
+      },
+      "people": {
+        "sensible_w": 126,
+        "latent_w": 94
+      },
+      "roof": {
+        "sensible_w": 20,
+        "latent_w": 0
+      },
+      "sun": {
+        "sensible_w": 876,
+        "latent_w": 0
+      },
+      "things": {
+        "sensible_w": 100,
+        "latent_w": 6
+      },
+      "walls": {
+        "sensible_w": 166,
+        "latent_w": 0
+      }
+    }
+  },
+  "rooms": [
+    {
+      "id": "spc-1",
+      "name": "Living room",
+      "kind": "living",
+      "m2": 28.9,
+      "t_c": 24,
+      "fresh_m3_h": 30,
+      "people": 2,
+      "load": {
+        "when": {
+          "month": 7,
+          "hour": 9
+        },
+        "sensible_w": 638,
+        "latent_w": 145,
+        "total_w": 783,
+        "parts": {
+          "air": {
+            "sensible_w": 21,
+            "latent_w": 46
+          },
+          "floor": {
+            "sensible_w": -278,
+            "latent_w": 0
+          },
+          "glass": {
+            "sensible_w": -5,
+            "latent_w": 0
+          },
+          "lamps": {
+            "sensible_w": 19,
+            "latent_w": 0
+          },
+          "people": {
+            "sensible_w": 97,
+            "latent_w": 94
+          },
+          "roof": {
+            "sensible_w": 11,
+            "latent_w": 0
+          },
+          "sun": {
+            "sensible_w": 602,
+            "latent_w": 0
+          },
+          "things": {
+            "sensible_w": 69,
+            "latent_w": 5
+          },
+          "walls": {
+            "sensible_w": 102,
+            "latent_w": 0
+          }
+        }
+      },
+      "with_house": {
+        "sensible_w": 630,
+        "latent_w": 145
+      }
+    },
+    {
+      "id": "spc-3",
+      "name": "Bedroom",
+      "kind": "bedroom",
+      "m2": 19.1,
+      "t_c": 24,
+      "fresh_m3_h": 30,
+      "people": 2,
+      "load": {
+        "when": {
+          "month": 7,
+          "hour": 14
+        },
+        "sensible_w": 646,
+        "latent_w": 48,
+        "total_w": 694,
+        "parts": {
+          "air": {
+            "sensible_w": 74,
+            "latent_w": 46
+          },
+          "floor": {
+            "sensible_w": -19,
+            "latent_w": 0
+          },
+          "glass": {
+            "sensible_w": 37,
+            "latent_w": 0
+          },
+          "lamps": {
+            "sensible_w": 10,
+            "latent_w": 0
+          },
+          "people": {
+            "sensible_w": 21,
+            "latent_w": 0
+          },
+          "roof": {
+            "sensible_w": 10,
+            "latent_w": 0
+          },
+          "sun": {
+            "sensible_w": 412,
+            "latent_w": 0
+          },
+          "things": {
+            "sensible_w": 32,
+            "latent_w": 2
+          },
+          "walls": {
+            "sensible_w": 69,
+            "latent_w": 0
+          }
+        }
+      },
+      "with_house": {
+        "sensible_w": 481,
+        "latent_w": 48
+      }
+    }
+  ],
+  "warm": [
+    {
+      "id": "spc-2",
+      "name": "Hall",
+      "most_c": 24.4
+    }
+  ],
+  "by_month_w": [
+    0,
+    0,
+    14,
+    393,
+    854,
+    1134,
+    1304,
+    1213,
+    686,
+    161,
+    0,
+    0
+  ],
+  "by_hour_w": [
+    654,
+    607,
+    572,
+    542,
+    634,
+    866,
+    1072,
+    1187,
+    1216,
+    1264,
+    1304,
+    1299,
+    1266,
+    1284,
+    1284,
+    1249,
+    1196,
+    1142,
+    1080,
+    993,
+    936,
+    888,
+    819,
+    734
+  ],
+  "windows": [
+    {
+      "id": "opn-1",
+      "room": "spc-1",
+      "side": "se",
+      "m2": 3.6,
+      "w": 574
+    },
+    {
+      "id": "opn-5",
+      "room": "spc-3",
+      "side": "sw",
+      "m2": 1.68,
+      "w": 203
+    },
+    {
+      "id": "opn-4",
+      "room": "spc-3",
+      "side": "ne",
+      "m2": 3.78,
+      "w": 184
+    }
+  ],
+  "savings": [
+    {
+      "what": "glass_solar",
+      "saves_w": 259
+    }
+  ]
+}

@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! What the user says of the building services (`mep.inputs`): how cool the rooms are to be,
 //! how hot the water, where the water comes and the sewer goes, where the machines stand, what
-//! stands in the bathrooms. Each value is kept with the words it was said in.
+//! stands in the bathrooms, what glass and what insulation keep the heat out (PR 8.4). Each value
+//! is kept with the words it was said in. What the maker of the windows tells of them goes to
+//! their types in the library.
 //!
 //! A number is held against the limits of `data/mep/inputs.json`. One beyond the possible is a
 //! slip or another unit (bar for kPa, m3/h for l/s) and is refused; one beyond the usual is
@@ -14,10 +16,10 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use sikkatu_model::lang::{object, ByLang, TextFile};
 use sikkatu_model::mep::{
-    CoolRoom, FixtureKind, HotWater, Indoor, MepInputs, Plant, RoomFixtures, SewerOutlet,
-    WaterInlet,
+    CoolRoom, FixtureKind, GlassKind, HotWater, Indoor, MepInputs, Plant, RoomFixtures,
+    SewerOutlet, Shell, Tone, WaterInlet,
 };
-use sikkatu_model::{Fact, Mm, Project, Real, Side, Source, SpcId, Xy, Xyz};
+use sikkatu_model::{Fact, Mm, OpeningType, Project, Real, Side, Source, SpcId, Xy, Xyz};
 use sikkatu_norms::Source as Cited;
 
 use crate::plain;
@@ -45,10 +47,13 @@ pub enum Number {
     InletKpa,
     InletLS,
     InstallC,
+    WindowU,
+    WindowShgc,
+    RoofMm,
 }
 
 impl Number {
-    const ALL: [Number; 7] = [
+    const ALL: [Number; 10] = [
         Number::IndoorC,
         Number::IndoorPct,
         Number::TankC,
@@ -56,6 +61,9 @@ impl Number {
         Number::InletKpa,
         Number::InletLS,
         Number::InstallC,
+        Number::WindowU,
+        Number::WindowShgc,
+        Number::RoofMm,
     ];
 }
 
@@ -215,6 +223,44 @@ pub struct PlantSaid {
     pub pad: Option<Vec<[i64; 2]>>,
 }
 
+/// What keeps the heat out of the house beside its walls (those are `walls.set`).
+#[derive(Clone, Debug, Default, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ShellSaid {
+    /// The glass of the windows: one clear pane, one tinted, one that throws the sun back or with
+    /// a film that does, two clear panes, two that keep the heat in, two that keep the sun out
+    /// too, three that keep the heat in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub glass: Option<GlassKind>,
+    /// By the sheet of the maker: the heat a window lets through with its frame, W/(m2 K).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub window_u: Option<f64>,
+    /// By the sheet of the maker: the share of the heat of the sun that comes in, 0 to 1 (SHGC,
+    /// g-value, solar factor).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub window_shgc: Option<f64>,
+    /// How thick the insulation of the roof is, mm; 0 where there is none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub roof_insulation_mm: Option<f64>,
+    /// Whether the roof is light, dark or neither.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub roof: Option<Tone>,
+    /// The same of the outside walls.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub walls: Option<Tone>,
+}
+
+impl ShellSaid {
+    pub fn says(&self) -> bool {
+        self.glass.is_some()
+            || self.window_u.is_some()
+            || self.window_shgc.is_some()
+            || self.roof_insulation_mm.is_some()
+            || self.roof.is_some()
+            || self.walls.is_some()
+    }
+}
+
 /// A part of the inputs.
 #[derive(
     Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Deserialize, Serialize, JsonSchema,
@@ -228,6 +274,8 @@ pub enum Part {
     WaterInlet,
     SewerOutlet,
     Plant,
+    Shell,
+    GasHob,
     InstallTC,
 }
 
@@ -250,6 +298,11 @@ pub struct Said {
     pub sewer_outlet: Option<OutletSaid>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plant: Option<PlantSaid>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shell: Option<ShellSaid>,
+    /// Whether one will cook on gas.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gas_hob: Option<bool>,
     /// The temperature the pipes will be joined at, degrees Celsius.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub install_t_c: Option<f64>,
@@ -328,6 +381,16 @@ impl Said {
             add(at("pressure_kpa"), Number::InletKpa, w.pressure_kpa);
             add(at("flow_l_s"), Number::InletLS, w.flow_l_s);
         }
+        if let Some(s) = &self.shell {
+            let at = |field| format!("/shell/{field}");
+            add(at("window_u"), Number::WindowU, s.window_u);
+            add(at("window_shgc"), Number::WindowShgc, s.window_shgc);
+            add(
+                at("roof_insulation_mm"),
+                Number::RoofMm,
+                s.roof_insulation_mm,
+            );
+        }
         add("/install_t_c".into(), Number::InstallC, self.install_t_c);
         out
     }
@@ -383,6 +446,7 @@ impl Said {
                     .as_ref()
                     .map(|p| p.room.is_some() || p.pad.is_some()),
             ),
+            ("/shell", self.shell.as_ref().map(ShellSaid::says)),
         ];
         for (at, says) in parts {
             if says == Some(false) {
@@ -390,7 +454,9 @@ impl Said {
             }
         }
         let lists = !(self.cool_rooms.is_empty() && self.fixtures.is_empty());
-        let one = parts.iter().any(|(_, says)| says.is_some()) || self.install_t_c.is_some();
+        let one = parts.iter().any(|(_, says)| says.is_some())
+            || self.install_t_c.is_some()
+            || self.gas_hob.is_some();
         if !(one || lists || !self.forget.is_empty()) {
             return wrong("/indoor", Why::Nothing);
         }
@@ -447,6 +513,20 @@ impl Said {
 
     /// Writes it into the inputs of `p`, each value with `source`. It has been checked.
     pub fn write(&self, p: &mut Project, source: &Source) {
+        let shell = self.shell.as_ref();
+        // Another glass than that of the sheet, or none that was said: the numbers of the sheet
+        // are of another window.
+        if self.forget.contains(&Part::Shell) || shell.is_some_and(|s| s.glass.is_some()) {
+            for t in windows(p) {
+                (t.u_w_m2k, t.shgc) = (None, None);
+            }
+        }
+        if let Some(s) = shell {
+            for t in windows(p) {
+                put(&mut t.u_w_m2k, s.window_u.map(Real), source);
+                put(&mut t.shgc, s.window_shgc.map(Real), source);
+            }
+        }
         let inputs = &mut p.mep.inputs;
         for part in &self.forget {
             forget(inputs, *part);
@@ -496,9 +576,24 @@ impl Said {
             let pad = pad.map(|c| c.iter().map(|[x, y]| Xy(Mm(*x), Mm(*y))).collect());
             put(&mut to.pad, pad, source);
         }
+        if let Some(s) = shell {
+            let to = inputs.shell.get_or_insert_with(Shell::default);
+            put(&mut to.glass, s.glass, source);
+            let mm = s.roof_insulation_mm.map(|v| Mm(v.round() as i64));
+            put(&mut to.roof_insulation_mm, mm, source);
+            put(&mut to.roof, s.roof, source);
+            put(&mut to.walls, s.walls, source);
+        }
+        inputs.shell = inputs.shell.take().filter(|s| *s != Shell::default());
+        put(&mut inputs.gas_hob, self.gas_hob, source);
         put(&mut inputs.install_t_c, self.install_t_c.map(Real), source);
         p.mep.normalize();
     }
+}
+
+/// The types of the windows and of the doors that are of glass as they are.
+fn windows(p: &mut Project) -> impl Iterator<Item = &mut OpeningType> {
+    p.lib.opening_types.iter_mut().filter(|t| t.glazed())
 }
 
 fn fact<T>(value: T, source: &Source) -> Fact<T> {
@@ -520,6 +615,8 @@ fn forget(inputs: &mut MepInputs, part: Part) {
         Part::WaterInlet => inputs.water_inlet = None,
         Part::SewerOutlet => inputs.sewer_outlet = None,
         Part::Plant => inputs.plant = None,
+        Part::Shell => inputs.shell = None,
+        Part::GasHob => inputs.gas_hob = None,
         Part::InstallTC => inputs.install_t_c = None,
     }
 }

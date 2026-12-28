@@ -37,7 +37,7 @@ fn main() {
     if std::env::var_os(AS_PROGRAM).is_some() {
         std::process::exit(sikkatu_cli::main_with(&args));
     }
-    let tests: [(&str, fn()); 11] = [
+    let tests: [(&str, fn()); 12] = [
         (
             "the_package_brings_the_program",
             the_package_brings_the_program,
@@ -62,6 +62,10 @@ fn main() {
         (
             "a_document_of_a_maker_is_found_and_read",
             a_document_of_a_maker_is_found_and_read,
+        ),
+        (
+            "the_climate_of_the_plot_is_brought",
+            the_climate_of_the_plot_is_brought,
         ),
         ("another_program_gives_way", another_program_gives_way),
         ("the_screens_show_and_speak", the_screens_show_and_speak),
@@ -701,7 +705,8 @@ fn a_house_is_made_with_the_tools() {
     let edit = json!({"edits": roof, "reason": "the roof"});
     let v = engine.done("arch_edit_batch", house(edit));
     assert!(v["result"]["roof"].is_string(), "{v}");
-    assert!(v["note"].as_str().unwrap().starts_with(say("as_it_is")));
+    let whole = say("as_it_is").replace("{name}", "roof");
+    assert!(v["note"].as_str().unwrap().starts_with(&whole));
     // The rafters are shown in the house, and their sheets are there before the release.
     engine.done("struct_derive", house(json!({"country": "th"})));
     let v = engine.done("roof_run", house(json!({})));
@@ -1101,6 +1106,114 @@ fn a_document_of_a_maker_is_found_and_read() {
     assert!(all
         .iter()
         .all(|s| !s.contains("exports.vendor_confirm") && !s.contains("exports.vendor_set")));
+}
+
+/// The climate comes in one call: the list of the stations of that part of the world, the next one
+/// where the first has none near, the file of the nearest station. Then the house has its loads,
+/// told in the words of the user.
+fn the_climate_of_the_plot_is_brought() {
+    let tablet = Tablet::new(unpacked());
+    let engine = Engine::new(&tablet);
+    engine.done("project_new", json!({"project": "dom", "title": "t"}));
+    let own = xtask::workspace_root().join("tests/mep/loads");
+    let site = "https://climate.onebuilding.org";
+    let station = |name: &str, lat: f64, lon: f64, of: &str| {
+        format!(
+            "<Placemark><name>{name}</name><description><![CDATA[Design conditions {of}<br>\
+             URL {site}/W/{name}_TMYx.zip<br>]]></description>\
+             <Point><coordinates>{lon},{lat},5</coordinates></Point></Placemark>"
+        )
+    };
+    let list = |all: &[String]| format!("<kml>{}</kml>", all.concat()).into_bytes();
+    let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    let plain = zip::write::SimpleFileOptions::default();
+    zip.start_file("Coast_TMYx.ddy", plain).unwrap();
+    let ddy = std::fs::read(own.join("coast.ddy")).unwrap();
+    std::io::Write::write_all(&mut zip, &ddy).unwrap();
+    let zip = zip.finish().unwrap().into_inner();
+    let at = |region: &str| format!("{site}/sources/{region}_TMYx_EPW_Processing_locations.kml");
+    let books = "from ASHRAE";
+    // The nearest of all has days of design of its one year only: it is passed by.
+    let asia = [
+        station("FAR_Hill", 9.8, 98.6, books),
+        station("OWN_Year", 8.0, 98.31, "from weather file"),
+    ];
+    let islands = [
+        station("ISL_Coast", 8.1, 98.3, books),
+        station("ISL_Other", 7.6, 98.9, books),
+    ];
+    tablet.borrow_mut().internet = BTreeMap::from([
+        (at("Region2_Asia"), list(&asia)),
+        (at("Region5_Southwest_Pacific"), list(&islands)),
+        (format!("{site}/W/ISL_Coast_TMYx.zip"), zip.clone()),
+        (format!("{site}/W/ISL_Other_TMYx.zip"), zip),
+        (format!("{site}/W/FAR_Hill_TMYx.zip"), b"<html>".to_vec()),
+    ]);
+
+    // Nobody knows where the plot is, and nothing is fetched.
+    let e = engine.refused("climate", json!({"project": "dom"}));
+    let e: Value = serde_json::from_str(&e).unwrap();
+    assert_eq!(e["error"]["data"]["reason"], "climate-no-plot");
+
+    let given = json!({"project": "dom", "lat": "8.0", "lon": 98.3});
+    let v = engine.done("climate", given.clone());
+    assert_eq!(
+        (&v["ok"], &v["result"]["station"]),
+        (&json!(true), &json!("Coast")),
+        "{v}"
+    );
+    assert_eq!(v["result"]["km"], 11.1);
+    let names: Vec<&str> = v["stations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(names, ["ISL_Coast", "ISL_Other", "FAR_Hill"]);
+    let kept = std::fs::read_dir(tablet.borrow().file("/sdcard/Download/Operit/cleanOnExit"));
+    assert_eq!(kept.unwrap().count(), 0, "nothing is left on the tablet");
+    // The file of the station stays with the house, the lists do not.
+    let blobs = tablet.borrow().home("projects/dom/inputs/blobs");
+    assert_eq!(std::fs::read_dir(blobs).unwrap().count(), 1);
+    let file = tablet
+        .borrow()
+        .home("projects/dom/inputs/local/climate.json");
+    assert!(std::fs::read_to_string(&file)
+        .unwrap()
+        .contains("ISL_Coast_TMYx.zip"));
+
+    // Another station by its address, one that is none, and one of the network of the house.
+    let mut other = given.clone();
+    other["url"] = v["stations"][1]["url"].clone();
+    engine.done("climate", other.clone());
+    assert!(std::fs::read_to_string(&file)
+        .unwrap()
+        .contains("ISL_Other_TMYx.zip"));
+    other["url"] = v["stations"][2]["url"].clone();
+    let e: Value = serde_json::from_str(&engine.refused("climate", other.clone())).unwrap();
+    assert_eq!(e["error"]["data"]["reason"], "climate-not-one");
+    other["url"] = json!("http://192.168.1.1/a.zip");
+    assert_eq!(
+        engine.refused("climate", other),
+        say("no_page").replace("{url}", "http://192.168.1.1/a.zip")
+    );
+
+    // A house that somebody has put there has its loads, and what is told of them is his.
+    let home = tablet.borrow().home("projects/dom/project.json");
+    std::fs::copy(own.join("ld02/project.json"), home).unwrap();
+    let v = engine.done("mep_loads", json!({"project": "dom"}));
+    let whole = say("as_it_is").replace("{name}", "told");
+    assert_eq!(v["note"], whole.as_str());
+    assert!(
+        v["result"]["told"].as_str().unwrap().lines().count() > 5,
+        "{v}"
+    );
+    let expected = std::fs::read_to_string(own.join("ld02/loads.json")).unwrap();
+    let expected: Value = serde_json::from_str(&expected).unwrap();
+    assert_eq!(
+        v["result"]["house"]["total_w"],
+        expected["house"]["total_w"]
+    );
 }
 
 /// A package with a newer program ends the server of the old one and starts its own.

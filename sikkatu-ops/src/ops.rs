@@ -535,6 +535,7 @@ pub fn all() -> Vec<OpDef> {
     ));
     all.extend(crate::vendor::ops());
     all.extend(crate::mep::ops());
+    all.extend(crate::cooling::ops());
     all.extend(crate::quantities::ops());
     all.push(op!(
         "export.all",

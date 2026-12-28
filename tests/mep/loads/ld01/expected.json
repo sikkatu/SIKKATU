@@ -1,0 +1,74 @@
+{
+ "station": "coast.ddy",
+ "house": {
+  "when": {
+   "month": 4,
+   "hour": 20
+  },
+  "sensible_w": 724.7,
+  "latent_w": 0.0,
+  "parts": {
+   "walls": {
+    "sensible_w": 506.4,
+    "latent_w": 0.0
+   },
+   "roof": {
+    "sensible_w": 98.2,
+    "latent_w": 0.0
+   },
+   "floor": {
+    "sensible_w": 84.2,
+    "latent_w": 0.0
+   },
+   "lamps": {
+    "sensible_w": 35.9,
+    "latent_w": 0.0
+   }
+  },
+  "total_w": 724.7
+ },
+ "rooms": [
+  {
+   "name": "Store",
+   "when": {
+    "month": 4,
+    "hour": 20
+   },
+   "sensible_w": 724.7,
+   "latent_w": 0.0,
+   "parts": {
+    "walls": {
+     "sensible_w": 506.4,
+     "latent_w": 0.0
+    },
+    "roof": {
+     "sensible_w": 98.2,
+     "latent_w": 0.0
+    },
+    "floor": {
+     "sensible_w": 84.2,
+     "latent_w": 0.0
+    },
+    "lamps": {
+     "sensible_w": 35.9,
+     "latent_w": 0.0
+    }
+   },
+   "total_w": 724.7
+  }
+ ],
+ "by_month_w": [
+  669,
+  717,
+  724,
+  725,
+  690,
+  657,
+  631,
+  605,
+  597,
+  625,
+  620,
+  622
+ ]
+}

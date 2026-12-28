@@ -6,9 +6,13 @@
 use std::fs;
 use std::path::PathBuf;
 
+use sikkatu_model::cooling::{CoolingLoads, LoadsMode};
 use sikkatu_model::mep::{basis, PackRef};
-use sikkatu_model::{from_json_str, Fact, Mm, Project, Real, Severity, Sha256Hex, Source};
-use sikkatu_verify::{gate_findings, verify, Scope, VerifyReport, STALE_MEP};
+use sikkatu_model::{from_json_str, Code, Fact, Mm, Project, Real, Severity, Sha256Hex, Source};
+use sikkatu_verify::{
+    blocking, gate_findings, rules_of, verify, Beside, Input, Scope, Suite, SuiteRun, VerifyReport,
+    LOADS, MEP_INPUT, STALE_MEP,
+};
 
 fn read(rel: &str) -> Project {
     let p = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -132,4 +136,50 @@ fn a_house_without_services_does_not_hear_of_them() {
     let served = report(&served(), None);
     assert!(named(&served));
     assert!(of_services.iter().all(|l| served.not_verified.contains(l)));
+}
+
+/// How much cooling a house needs is told once somebody has reckoned it. A guess at it keeps the
+/// files of a house back only when a machine has been chosen by it (PR 8.4).
+#[test]
+fn a_guess_at_the_loads_waits_for_a_design() {
+    let house = read("tests/fixtures/house-a/project.json");
+    let loads =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../tests/mep/loads/ld01/loads.json");
+    let text = fs::read_to_string(loads).unwrap();
+    let mut loads: CoolingLoads = serde_json::from_str(&text).unwrap();
+    (loads.mode, loads.preliminary) = (LoadsMode::Specific, true);
+    let run = |p: &Project, cooling: Option<&CoolingLoads>| {
+        let beside = Beside {
+            cooling,
+            cooling_now: cooling.map(|l| &l.made_from),
+            climate: Some(false),
+            ..Beside::default()
+        };
+        let rules = rules_of(p).unwrap();
+        Suite::standard().run_with(Input::Model(p), rules, None, beside)
+    };
+    let ran = |r: &SuiteRun, id: &str| r.report_of(id).is_some();
+    let held = |r: &SuiteRun| {
+        let found = blocking("export.all", r);
+        let of = |i: &&sikkatu_model::Issue| i.code == Code::MepLoadsPreliminary;
+        found.iter().filter(of).count()
+    };
+    let r = run(&house, None);
+    assert!(!ran(&r, LOADS) && !ran(&r, MEP_INPUT));
+    assert!(r.skipped.iter().all(|s| s.check != LOADS));
+    let r = run(&house, Some(&loads));
+    assert!(ran(&r, LOADS) && !ran(&r, MEP_INPUT));
+    let found = r.issues();
+    let found: Vec<_> = found
+        .iter()
+        .filter(|i| i.code == Code::MepLoadsPreliminary)
+        .collect();
+    assert_eq!((found.len(), found[0].severity), (1, Severity::Warning));
+    assert_eq!(held(&r), 0);
+    // A water pipe has been laid: it needs no climate.
+    let mut served = house.clone();
+    served.mep.derived_from = Some(basis(&served).unwrap());
+    let r = run(&served, Some(&loads));
+    assert_eq!(held(&r), 1);
+    assert_eq!(r.report_of(MEP_INPUT).unwrap().issues, []);
 }

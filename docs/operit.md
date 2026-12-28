@@ -4,8 +4,8 @@
 model calls tools. With the package of this repository it designs houses: you talk, the model
 calls the operations of Sikkatu, and the house stands beside the conversation. All of it runs
 on the tablet; the only thing that goes outside is what you say to the model you chose, the
-pages of a soil report or of a maker's document you have it read, and the words by which such a
-document is looked for on the internet.
+pages of a soil report or of a maker's document you have it read, the words by which such a
+document is looked for on the internet, and which weather station is asked for its climate.
 
 What the package brings:
 
@@ -38,6 +38,8 @@ What the package brings:
   the water too, air inlets, copper and drain pipes, a tank: Sikkatu finds the document or takes
   yours, reads its tables, and you settle beside its page what is in doubt:
   [below](#the-documents-of-makers).
+- **How much cooling every room needs,** by the climate of the plot and by what the house is made
+  of, and what better windows or more insulation would save: [below](#the-cooling).
 - **SikkatuCAD beside it.** One button opens the house in SikkatuCAD, and what you make there
   comes back by itself: [below](#sikkatucad).
 - **The house in an answer.** Where the model writes `<sikkatu project="NAME"></sikkatu>` on a
@@ -51,8 +53,9 @@ What the package brings:
   maker in PDF), `sikkatu:save` (the finished files into the folder Download, the drawings as one
   PDF among them) and `sikkatu:more_room` (a larger limit for the answers of your model, when you
   agree: [below](#the-soil-report)). What concerns the equipment of the house is in a second
-  package that comes with the first, `sikkatu_services`: `sikkatu_services:vendor_ingest`. Two of
-  its tools are its own: `search` (documents on the internet) and `fetch` (a PDF from there).
+  package that comes with the first, `sikkatu_services`: `sikkatu_services:vendor_ingest`. Three of
+  its tools are its own: `search` (documents on the internet), `fetch` (a PDF from there) and
+  `climate` (the weather station nearest to the plot).
 - **The program itself,** for Linux on ARM64, with the core of SikkatuCAD in it, which draws the
   house and checks its files. The package puts it into the Linux of Operit and starts its server
   when it is needed. Nothing is built on the tablet.
@@ -147,6 +150,30 @@ A document that is all pictures has no numbers the program can take. Look for an
 the ones of makers have text in them. A leaflet or a catalogue has too few numbers as a rule;
 "engineering data", "technical manual" and "data book" are the words to search for.
 
+## The cooling
+
+An air conditioner is chosen by the heat it has to take out of the house, not by square metres. Once
+there is a plan, say "how much cooling do the rooms need", or press **How much cooling is needed** in
+the menu **⋮** of the screen. From then on:
+
+- **The climate is that of the plot.** Sikkatu finds the weather station nearest to it among some
+  17,000 of the whole world and takes its days of design, the hottest and the dampest of every month.
+  A plot that has no place on the map yet is looked for by the town you name.
+- **The house is reckoned as it stands:** through every wall, window and roof, hour by hour, with the
+  sun from every side, the shade of the eaves, of the storey above and of the house's own walls, what
+  the walls and slabs keep until the evening, people, light and the kitchen, and the air that comes
+  from outside. A room that is not cooled gets as warm as it gets.
+- **You hear what it is made of.** The rooms with the most, at which hour, what brings the heat in,
+  and what better glass, a light roof or more insulation would save.
+- **What nobody has said is taken as usual, and named:** the glass of the windows, how thick the
+  insulation of the roof is, how dark the walls are. Say what you have, or that the usual is right;
+  until then the numbers are a first estimate, and the files with an air conditioner chosen by them
+  are not made.
+- **It stands beside the rooms,** tab **Rooms**: the kilowatts of each and of the whole house. When the
+  house changes the screen says that the numbers are of the house as it was.
+
+Without the internet a guess by the square metre can be had, and it is called a guess everywhere.
+
 ## SikkatuCAD
 
 [SikkatuCAD](https://github.com/sikkatu/SikkatuCAD) is an application for the same tablet. It
@@ -231,6 +258,7 @@ report as well. A project that has one in its `inputs/local/llm.json` uses that.
 | the language model spent the whole limit of its answer on thinking | say yes when the model offers to raise the limit, or set **Max tokens** to 32000 yourself in the settings of the model in Operit; then ask for the report to be read again: what was read is kept |
 | every page of the report is a picture | choose a model that sees pictures, or ask the laboratory for the PDF with text in it |
 | the search on the internet did not answer | the page of the search is closed to programs for now, or there is no connection. Find the PDF of the maker yourself and attach it to the conversation |
+| the file of the weather station did not come | there is no connection, or its site is closed for now. Try later, or find the file of your town on climate.onebuilding.org yourself, a zip, and attach it to the conversation |
 | at an address there is a page and no PDF | the site shows the file on a page of its own, or asks for something first. Open it, download the PDF and attach it |
 | the document itself is not in the project | its data came as a finished file, and there is no page to show. The numbers are there all the same |
 | the sheets cannot be put on paper: no font with their letters | the tablet keeps its Chinese font elsewhere: put one, Noto Sans CJK for one, into `/root/.sikkatu/fonts/` in the Linux of Operit, then restart Operit |
@@ -269,8 +297,10 @@ the result where the link above leads.
 - A model takes a package up whole, and Operit gives it some 64,000 letters of one at most. So the
   equipment of a house has a package of its own (`PACKAGES` in `xtask/src/operit.rs`); the test
   `operit_model_reads_the_package_whole` measures both in every language.
-- The internet is asked by the package alone (`search` and `fetch` in `kit.js`), with the means of
-  Operit: the server of Sikkatu asks nobody but SikkatuCAD and a model it has been given.
+- The internet is asked by the package alone (`search`, `fetch` and `climate` in `kit.js`), with the
+  means of Operit: the server of Sikkatu asks nobody but SikkatuCAD and a model it has been given.
+  For the climate the program says what to bring next, a list of stations or the file of one
+  (`next` in the answer of `mep.climate`), and the package brings it until nothing is wanted.
 - A tool is one request: `POST /tools/NAME?wait=50` with the arguments, the project and the
   reason in one object. What takes longer comes back as a job, and the package waits for it,
   ten minutes at most, before it gives the number of the job to the model.

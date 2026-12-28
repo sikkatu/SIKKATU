@@ -73,6 +73,7 @@ cargo xtask design-golden
 cargo xtask trace-golden
 cargo xtask pile-check
 cargo xtask vendor-check
+cargo xtask mep-check
 cargo xtask refs-check --pr N.M
 ```
 

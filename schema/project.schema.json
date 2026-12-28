@@ -1,7 +1,7 @@
 {
   "$id": "https://github.com/sikkatu/SIKKATU/schema/project.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Sikkatu project.json, schema 1.19.0",
+  "title": "Sikkatu project.json, schema 1.20.0",
   "description": "The whole model, one `project.json`.",
   "type": "object",
   "properties": {
@@ -1398,6 +1398,23 @@
         "source"
       ]
     },
+    "Fact_of_GlassKind": {
+      "description": "A value with its source.",
+      "type": "object",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "value": {
+          "$ref": "#/$defs/GlassKind"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "source"
+      ]
+    },
     "Fact_of_Glazing": {
       "description": "A value with its source.",
       "type": "object",
@@ -1543,6 +1560,23 @@
         },
         "value": {
           "$ref": "#/$defs/StructureSystem"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "source"
+      ]
+    },
+    "Fact_of_Tone": {
+      "description": "A value with its source.",
+      "type": "object",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "value": {
+          "$ref": "#/$defs/Tone"
         }
       },
       "additionalProperties": false,
@@ -2321,6 +2355,46 @@
         "piles",
         "shallow",
         "recommendations"
+      ]
+    },
+    "GlassKind": {
+      "description": "The glass of a window, as one can name it.",
+      "oneOf": [
+        {
+          "description": "One clear pane.",
+          "type": "string",
+          "const": "single"
+        },
+        {
+          "description": "One pane of bronze, grey or green glass.",
+          "type": "string",
+          "const": "single_tinted"
+        },
+        {
+          "description": "One pane that throws the sun back, or with a film that does.",
+          "type": "string",
+          "const": "single_mirror"
+        },
+        {
+          "description": "Two clear panes.",
+          "type": "string",
+          "const": "double"
+        },
+        {
+          "description": "Two panes, one with a coating that keeps the heat in.",
+          "type": "string",
+          "const": "double_low_e"
+        },
+        {
+          "description": "Two panes, one with a coating that keeps the sun out too.",
+          "type": "string",
+          "const": "double_solar"
+        },
+        {
+          "description": "Three panes with two coatings that keep the heat in.",
+          "type": "string",
+          "const": "triple_low_e"
+        }
       ]
     },
     "Glazing": {
@@ -3586,6 +3660,17 @@
             "$ref": "#/$defs/RoomFixtures"
           }
         },
+        "gas_hob": {
+          "description": "Whether one cooks on gas: more air is drawn out then (schema 1.20, PR 8.4).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Fact_of_boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "indoor": {
           "anyOf": [
             {
@@ -3628,6 +3713,17 @@
           "anyOf": [
             {
               "$ref": "#/$defs/SewerOutlet"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "shell": {
+          "description": "What keeps the heat out beside the walls (schema 1.20, PR 8.4).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Shell"
             },
             {
               "type": "null"
@@ -4120,7 +4216,7 @@
           ]
         },
         "shgc": {
-          "description": "Of a window: the share of the heat of the sun that comes in through it, 0 to 1\n(schema 1.15).",
+          "description": "Of a window: the share of the heat of the sun that comes in through it, 0 to 1\n(schema 1.15); of a door of glass too (schema 1.20).",
           "anyOf": [
             {
               "$ref": "#/$defs/Fact_of_Real"
@@ -5381,6 +5477,55 @@
         "src"
       ]
     },
+    "Shell": {
+      "description": "What keeps the heat out of the house beside its walls, as the user has said it. What a maker\ntells of a window is with its type (`u_w_m2k` and `shgc`).",
+      "type": "object",
+      "properties": {
+        "glass": {
+          "description": "The glass of all the windows whose types do not say more.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Fact_of_GlassKind"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "roof": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Fact_of_Tone"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "roof_insulation_mm": {
+          "description": "How thick the insulation of the roof is; 0 where there is none.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Fact_of_Mm"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "walls": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Fact_of_Tone"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
     "Side": {
       "description": "A side of the project frame.",
       "type": "string",
@@ -6258,6 +6403,26 @@
     "Title": {
       "type": "string",
       "maxLength": 80
+    },
+    "Tone": {
+      "description": "Whether a face throws the sun back or takes it in.",
+      "oneOf": [
+        {
+          "description": "White, cream, light grey.",
+          "type": "string",
+          "const": "light"
+        },
+        {
+          "description": "Beige, terracotta, grey: neither.",
+          "type": "string",
+          "const": "medium"
+        },
+        {
+          "description": "Dark grey, brown, dark red, black.",
+          "type": "string",
+          "const": "dark"
+        }
+      ]
     },
     "UtmOrigin": {
       "description": "The project origin in UTM.",

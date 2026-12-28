@@ -75,7 +75,19 @@ pub const PACKAGES: [Package; 2] = [
         name: "sikkatu_services",
         words: "services_",
         has: |o| o.phase == SYSTEMS,
-        services: &[("search", &[("query", true)]), ("fetch", &[("url", true)])],
+        services: &[
+            (
+                "climate",
+                &[
+                    ("project", true),
+                    ("lat", false),
+                    ("lon", false),
+                    ("url", false),
+                ],
+            ),
+            ("search", &[("query", true)]),
+            ("fetch", &[("url", true)]),
+        ],
     },
 ];
 

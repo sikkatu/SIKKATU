@@ -208,7 +208,7 @@ pub struct VendorIngestArgs {
 }
 
 /// A file to read: a path of the project, or a blob with any name.
-fn check_file(file: &Option<String>, blob: &Option<Sha256Hex>) -> Result<(), ArgsError> {
+pub(crate) fn check_file(file: &Option<String>, blob: &Option<Sha256Hex>) -> Result<(), ArgsError> {
     match (file, blob) {
         (None, None) => Err(ArgsError::new("/file", "arg-missing")),
         (Some(f), None) => input_path(f).map(|_| ()),
@@ -226,7 +226,7 @@ impl Args for VendorIngestArgs {
 }
 
 /// The bytes of a file become a blob named in the arguments.
-fn as_blob(
+pub(crate) fn as_blob(
     op: &str,
     root: &Path,
     file: &Option<String>,

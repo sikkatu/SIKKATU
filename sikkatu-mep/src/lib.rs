@@ -10,8 +10,12 @@
 //! Whether they are still those of the house is told by `sikkatu_model::mep::basis`, so that
 //! the checks need nothing of this crate.
 
+pub mod cooling;
 pub mod explain;
+pub mod heat;
 pub mod inputs;
+pub mod told;
+pub mod vent;
 
 use sikkatu_model::lang::current;
 

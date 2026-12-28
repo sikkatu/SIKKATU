@@ -28,12 +28,13 @@ use std::path::Path;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use sikkatu_model::cooling::LOADS_PREFIX;
 use sikkatu_model::design::DESIGN_PREFIX;
 use sikkatu_model::lang::{object, ByLang, TextFile};
 use sikkatu_model::rafters::ROOF_PREFIX;
 use sikkatu_model::rebar::{BarSet, Cut, Position, Rebar};
 use sikkatu_model::results::{scheme_hash, Results, Second, RESULTS, RUN_PREFIX};
-use sikkatu_model::Project;
+use sikkatu_model::{Project, SpcId};
 
 use crate::call::{CallCode, CallError};
 use crate::design::Designed;
@@ -158,6 +159,8 @@ fn runs_list(model: &Project, _: &Value, ctx: &OpCtx) -> Result<Value, CallError
             ("design", d.fresh)
         } else if let Some(f) = crate::rafters::roof_in(ctx.root, &run, model) {
             ("roof", f.fresh)
+        } else if let Some(c) = crate::cooling::loads_in(ctx.root, &run, model) {
+            ("cooling", c.fresh())
         } else if let Some(file) = candidates(ctx.root, &run) {
             ("plan", now.fits(&file))
         } else {
@@ -184,6 +187,7 @@ pub enum RunPart {
     Cuts,
     Iterations,
     Roof,
+    Cooling,
     Candidates,
 }
 
@@ -196,8 +200,8 @@ pub struct RunsGetArgs {
     pub run: Option<String>,
     #[serde(default)]
     pub part: RunPart,
-    /// The elements asked for (`pil-3`, `bem-12`), the marks of a roof (`RA1`) or the variants
-    /// (`c1`); all when absent.
+    /// The elements asked for (`pil-3`, `bem-12`, a room `spc-3`), the marks of a roof (`RA1`) or
+    /// the variants (`c1`); all when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ids: Option<Vec<String>>,
 }
@@ -366,6 +370,27 @@ fn rafters_of(f: &crate::rafters::Framed, ids: &Option<Vec<String>>) -> serde_js
     Ok(out)
 }
 
+/// The cooling loads of a house: of the rooms asked for all, or of the whole house what is not
+/// of a room.
+fn cooling_of(c: &crate::cooling::Cooled, ids: &Option<Vec<String>>) -> serde_json::Result<Value> {
+    let mut all = serde_json::to_value(&c.loads)?;
+    let mut out = json!({"run": c.run, "fresh": c.fresh()});
+    let Some(ids) = ids else {
+        if let (Some(from), Some(to)) = (all.as_object_mut(), out.as_object_mut()) {
+            from.remove("rooms");
+            from.remove("made_from");
+            to.append(from);
+        }
+        return Ok(out);
+    };
+    let of = |id: &SpcId| ids.iter().any(|i| i == id.as_str());
+    let rooms = c.loads.rooms.iter().filter(|r| of(&r.id));
+    out["rooms"] = serde_json::to_value(rooms.collect::<Vec<_>>())?;
+    let windows = c.loads.windows.iter().filter(|w| of(&w.room));
+    out["windows"] = serde_json::to_value(windows.collect::<Vec<_>>())?;
+    Ok(out)
+}
+
 /// The turns of `design.iterate` in a run, or in the newest one that has them, and whether the
 /// house is still the one they came to.
 fn turns_of(
@@ -441,6 +466,15 @@ fn runs_get(model: &Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallErr
         let found = found.ok_or_else(|| op_failed(op, "runs-no-roof", &[]))?;
         return rafters_of(&found, &a.ids).map_err(internal);
     }
+    let of_cooling = |r: &String| r.starts_with(LOADS_PREFIX);
+    if a.part == RunPart::Cooling || a.run.as_ref().is_some_and(of_cooling) {
+        let found = match &a.run {
+            Some(run) => crate::cooling::loads_in(ctx.root, run, model),
+            None => crate::cooling::loads_of(ctx.root, model),
+        };
+        let found = found.ok_or_else(|| op_failed(op, "runs-no-cooling", &[]))?;
+        return cooling_of(&found, &a.ids).map_err(internal);
+    }
     let of_design = |r: &String| r.starts_with(DESIGN_PREFIX);
     let bars = matches!(a.part, RunPart::Rebar | RunPart::Cuts);
     if bars || a.part == RunPart::Design || a.run.as_ref().is_some_and(of_design) {
@@ -485,6 +519,7 @@ fn runs_get(model: &Project, args: &Value, ctx: &OpCtx) -> Result<Value, CallErr
         | RunPart::Cuts
         | RunPart::Iterations
         | RunPart::Roof
+        | RunPart::Cooling
         | RunPart::Candidates => (
             "summary",
             serde_json::to_value(&r.summary).map_err(internal)?,

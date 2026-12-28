@@ -3144,11 +3144,14 @@ dependencies = [
 name = "sikkatu-mep"
 version = "0.0.0"
 dependencies = [
+ "libm",
  "schemars",
  "serde",
  "serde_json",
+ "sikkatu-geom",
  "sikkatu-model",
  "sikkatu-norms",
+ "zip",
 ]
 
 [[package]]

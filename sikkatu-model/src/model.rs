@@ -21,7 +21,7 @@ use crate::units::{Deg, Mm, Real, Xy, Xyz};
 use crate::walls::{WallLayer, WallsSaid};
 
 /// The version of the schema this crate reads and writes.
-pub const SCHEMA_VERSION: &str = "1.19.0";
+pub const SCHEMA_VERSION: &str = "1.20.0";
 
 /// The norm package of a new project.
 pub const DEFAULT_NORM_PACKAGE: &str = "sp-ru";
@@ -952,7 +952,7 @@ pub struct OpeningType {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub u_w_m2k: Option<Fact<Real>>,
     /// Of a window: the share of the heat of the sun that comes in through it, 0 to 1
-    /// (schema 1.15).
+    /// (schema 1.15); of a door of glass too (schema 1.20).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shgc: Option<Fact<Real>>,
     /// Of a door: the free area under it or in its grille for the air to pass, cm2
@@ -975,6 +975,12 @@ impl OpeningType {
             OpeningKind::Window => OpeningMaterial::Aluminium,
             OpeningKind::Door => OpeningMaterial::Wood,
         })
+    }
+
+    /// Whether it is of glass: a window, or a door that slides.
+    pub fn glazed(&self) -> bool {
+        let slides = [Operation::Sliding, Operation::LiftSlide];
+        self.kind == OpeningKind::Window || slides.contains(&self.operation_or_default())
     }
 
     /// The way it opens: the type's, else sliding for a window and hinged for a door.

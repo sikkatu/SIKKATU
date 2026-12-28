@@ -65,7 +65,7 @@ fn operit_pkg_matches_catalog() {
     let files = unpacked(archive(None, &[], "1.2.3").unwrap());
     let services: [&[&str]; 2] = [
         &["how_to", "job", "more_room", "save", "skill", "upload"],
-        &["fetch", "how_to", "search"],
+        &["climate", "fetch", "how_to", "search"],
     ];
     for cards in [false, true] {
         let named = |op: &'_ Value| {

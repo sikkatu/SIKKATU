@@ -3,7 +3,7 @@
   "documents": {
     "gost30494": {"doc": "ГОСТ 30494-2011", "edition": "с Изменением № 1"},
     "sp30": {"doc": "СП 30.13330.2020", "edition": "с изменениями на 25.02.2025"},
-    "own": {"doc": "Sikkatu", "edition": "PR 8.2; нормами не задано"}
+    "own": {"doc": "Sikkatu", "edition": "PR 8.2 и 8.4; нормами не задано"}
   },
   "limits": {
     "indoor_c": {"possible": [16, 32], "usual": [20, 28], "source": {"doc": "gost30494", "clause": "таблица 1, тёплый период: оптимально 22–25, допустимо 20–28"}},
@@ -12,6 +12,9 @@
     "heat_h": {"possible": [0.5, 24], "usual": [1, 8], "source": {"doc": "own", "clause": "бак греется за вечер или за ночь"}},
     "inlet_kpa": {"possible": [50, 1600], "usual": [250, 450], "source": {"doc": "sp30", "clause": "8.21, 8.22: 0,2 МПа у верхнего прибора, до 0,45 МПа у нижнего"}},
     "inlet_l_s": {"possible": [0.05, 20], "usual": [0.3, 3], "source": {"doc": "own", "clause": "от одного крана до дома с поливом"}},
+    "window_u": {"possible": [0.4, 7], "usual": [0.8, 6.5], "source": {"doc": "own", "clause": "от трёх стёкол с двумя покрытиями до одного стекла в алюминии (data/mep/loads.json, glass и frame)"}},
+    "window_shgc": {"possible": [0.05, 0.9], "usual": [0.15, 0.85], "source": {"doc": "own", "clause": "от зеркального стекла до одного прозрачного (data/mep/loads.json, glass)"}},
+    "roof_mm": {"possible": [0, 600], "usual": [50, 400], "source": {"doc": "own", "clause": "от одного слоя ваты под кровлей до северного дома; 0 — утеплителя нет"}},
     "install_c": {"possible": [-20, 50], "usual": [5, 40], "source": {"doc": "own", "clause": "температура, при которой соединяют трубы"}}
   }
 }

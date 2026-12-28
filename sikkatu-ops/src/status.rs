@@ -43,6 +43,7 @@ use sikkatu_model::{from_json_str, Code, Issue, Project, Severity};
 use sikkatu_verify::{blocking, rules_of, Beside, Input, Suite, GATES};
 
 use crate::call::{CallCode, CallError};
+use crate::cooling::{loads_of, Cooled};
 use crate::design::{design_of, Designed};
 use crate::ops::{op_failed, rules_error};
 use crate::rafters::{roof_of, Framed};
@@ -94,13 +95,15 @@ impl Stage {
     }
 }
 
-/// What has been worked out of a house and stands beside its model: the analysis, the bars and
-/// the frame of the roof. Whoever has the house checked takes it from here, so all of them find
-/// the same.
+/// What has been worked out of a house and stands beside its model: the analysis, the bars, the
+/// frame of the roof and how much cooling the rooms need. Whoever has the house checked takes it
+/// from here, so all of them find the same.
 pub(crate) struct Worked {
     pub analysis: Option<Analysed>,
     pub design: Option<Designed>,
     pub roof: Option<Framed>,
+    pub cooling: Option<Cooled>,
+    climate: bool,
     packs: OnDisk,
 }
 
@@ -111,6 +114,8 @@ impl Worked {
             analysis: analysis_of(root, model),
             design: design_of(root, model),
             roof: roof_of(root, model),
+            cooling: loads_of(root, model),
+            climate: root.join(sikkatu_mep::heat::climate::FILE).is_file(),
             packs: OnDisk(root.to_path_buf()),
         }
     }
@@ -118,7 +123,7 @@ impl Worked {
     /// For the checks.
     pub(crate) fn beside(&self) -> Beside<'_> {
         let (analysis, design) = (self.analysis.as_ref(), self.design.as_ref());
-        let roof = self.roof.as_ref();
+        let (roof, cooling) = (self.roof.as_ref(), self.cooling.as_ref());
         Beside {
             results: analysis.map(|a| &a.results),
             second: analysis.and_then(|a| a.second.as_ref()),
@@ -128,6 +133,9 @@ impl Worked {
             rafters: roof.map(|f| &f.frame),
             rafters_rules: roof.and_then(|f| f.rules.as_ref()),
             packs: Some(&self.packs),
+            cooling: cooling.map(|c| &c.loads),
+            cooling_now: cooling.and_then(|c| c.now.as_ref()),
+            climate: Some(self.climate),
             ..Beside::default()
         }
     }
@@ -296,6 +304,10 @@ pub fn project_status(model: &Project, _: &Value, ctx: &OpCtx) -> Result<Value, 
         "geology_draft": ctx.root.join(crate::inputs::DRAFT_FILE).is_file(),
         "gates": {"open": open, "closed": closed},
     });
+    // How much cooling it needs, once somebody has asked (PR 8.4).
+    if let Some(c) = &worked.cooling {
+        out["cooling"] = json!({"run": c.run, "mode": c.loads.mode, "fresh": c.fresh()});
+    }
     // The sizes and the concrete of the frame a person has fixed (PR 5.3).
     let set = &model.design_settings;
     if !set.sizes.is_empty() || set.concrete.is_some() {

@@ -30,7 +30,7 @@ fn user(op: u64, quote: &str) -> Source {
 #[test]
 fn every_limit_has_its_source() {
     let all = limits();
-    assert_eq!(all.len(), 7);
+    assert_eq!(all.len(), 10);
     for (n, l) in all {
         assert!(
             l.possible[0] <= l.usual[0] && l.usual[1] <= l.possible[1],
@@ -201,4 +201,82 @@ fn what_is_unusual_is_told_in_the_language_of_the_call() {
     assert!(said(json!({"indoor": {"t_c": 25}, "quote": "so"}))
         .unusual()
         .is_empty());
+}
+
+/// The glass, the roof and the walls (PR 8.4). What the maker of the windows tells of them goes to
+/// their types and to those of the doors of glass; another glass said later takes its place.
+#[test]
+fn the_shell_is_said_by_its_glass_or_by_the_sheet_of_the_maker() {
+    let text = include_str!("../../tests/mep/loads/ld03/project.json");
+    let mut p = sikkatu_model::from_json_str(text).unwrap();
+    let sheet = |p: &Project| -> Vec<(String, Option<f64>, Option<f64>)> {
+        let types = p
+            .lib
+            .opening_types
+            .iter()
+            .filter(|t| t.shgc.is_some() || t.u_w_m2k.is_some());
+        let one = |t: &sikkatu_model::OpeningType| {
+            let of = |f: &Option<sikkatu_model::Fact<sikkatu_model::Real>>| {
+                f.as_ref().map(|v| v.value.0)
+            };
+            (t.name.to_string(), of(&t.u_w_m2k), of(&t.shgc))
+        };
+        types.map(one).collect()
+    };
+    assert_eq!(sheet(&p), []);
+    let words = "1.6 and 0.4 by the sheet, 250 of wool, a dark roof, we cook on gas";
+    said(json!({
+        "shell": {"window_u": 1.6, "window_shgc": 0.4, "roof_insulation_mm": 250, "roof": "dark"},
+        "gas_hob": true,
+        "quote": words,
+    }))
+    .write(&mut p, &user(7, words));
+    let all = |u: Option<f64>, s: Option<f64>| {
+        ["Window 2400", "Glass door 1800", "Window 1200"]
+            .map(|n| (n.to_string(), u, s))
+            .to_vec()
+    };
+    assert_eq!(sheet(&p), all(Some(1.6), Some(0.4)));
+    let shell = p.mep.inputs.shell.clone().unwrap();
+    assert_eq!(shell.roof_insulation_mm.as_ref().unwrap().value.0, 250);
+    assert_eq!(shell.roof.as_ref().unwrap().source, user(7, words));
+    // The walls were dark before and nobody has said otherwise.
+    assert_eq!(shell.walls.unwrap().value, sikkatu_model::mep::Tone::Dark);
+    assert!(p.mep.inputs.gas_hob.as_ref().unwrap().value);
+    assert!(validate(&p).is_empty(), "{:?}", validate(&p));
+
+    // One number of the sheet alone leaves the other as it was.
+    said(json!({"shell": {"window_u": 1.2}, "quote": "no, 1.2"}))
+        .write(&mut p, &user(8, "no, 1.2"));
+    assert_eq!(sheet(&p), all(Some(1.2), Some(0.4)));
+    said(json!({"shell": {"glass": "triple_low_e"}, "quote": "three panes"}))
+        .write(&mut p, &user(9, "three panes"));
+    assert_eq!(sheet(&p), []);
+    said(json!({"forget": ["shell", "gas_hob"], "quote": "I do not know"}))
+        .write(&mut p, &user(10, "I do not know"));
+    assert_eq!((&p.mep.inputs.shell, &p.mep.inputs.gas_hob), (&None, &None));
+
+    // A share in per cent and inches of wool are slips; a roof without any is only unusual.
+    let at = |v: Value| {
+        let mut v = v;
+        v["quote"] = json!("so");
+        said(v).impossible().map(|b| b.at)
+    };
+    assert_eq!(
+        at(json!({"shell": {"window_shgc": 40}})).as_deref(),
+        Some("/shell/window_shgc")
+    );
+    assert_eq!(
+        at(json!({"shell": {"window_u": 0.05}})).as_deref(),
+        Some("/shell/window_u")
+    );
+    let bare = said(json!({"shell": {"roof_insulation_mm": 0}, "quote": "none"}));
+    assert_eq!((bare.impossible(), bare.unusual().len()), (None, 1));
+    assert_eq!(
+        said(json!({"shell": {}, "quote": "so"}))
+            .wrong()
+            .unwrap()
+            .at,
+        "/shell"
+    );
 }

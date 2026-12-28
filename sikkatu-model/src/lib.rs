@@ -15,6 +15,7 @@
 pub mod brought;
 pub mod canonical;
 pub mod catalog;
+pub mod cooling;
 pub mod design;
 pub mod diff;
 pub mod extent;

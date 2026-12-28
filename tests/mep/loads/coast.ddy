@@ -1,0 +1,51 @@
+ ! made up for the tests: there is no such place
+ Site:Location,
+  Coast, 8.1, 98.3, 7, 5;
+ SizingPeriod:DesignDay,
+  Coast January 2% Condns DB=>MCWB, 1, 21, SummerDesignDay, 33.4, 8, DefaultMultipliers, , Wetbulb, 24.8, , , , , 101200, 3, 270, No, No, No, ASHRAETau, , , 0.45, 2.2;
+ SizingPeriod:DesignDay,
+  Coast January 2% Condns WB=>MCDB, 1, 21, SummerDesignDay, 30, 8, DefaultMultipliers, , Wetbulb, 26.6, , , , , 101200, 3, 270, No, No, No, ASHRAETau, , , 0.45, 2.2;
+ SizingPeriod:DesignDay,
+  Coast February 2% Condns DB=>MCWB, 2, 21, SummerDesignDay, 34.4, 8, DefaultMultipliers, , Wetbulb, 25, , , , , 101200, 3, 270, No, No, No, ASHRAETau, , , 0.47, 2.15;
+ SizingPeriod:DesignDay,
+  Coast February 2% Condns WB=>MCDB, 2, 21, SummerDesignDay, 30.5, 8, DefaultMultipliers, , Wetbulb, 26.8, , , , , 101200, 3, 270, No, No, No, ASHRAETau, , , 0.47, 2.15;
+ SizingPeriod:DesignDay,
+  Coast March 2% Condns DB=>MCWB, 3, 21, SummerDesignDay, 35, 8, DefaultMultipliers, , Wetbulb, 25.6, , , , , 101200, 3, 270, No, No, No, ASHRAETau, , , 0.5, 2.05;
+ SizingPeriod:DesignDay,
+  Coast March 2% Condns WB=>MCDB, 3, 21, SummerDesignDay, 31, 8, DefaultMultipliers, , Wetbulb, 27.4, , , , , 101200, 3, 270, No, No, No, ASHRAETau, , , 0.5, 2.05;
+ SizingPeriod:DesignDay,
+  Coast April 2% Condns DB=>MCWB, 4, 21, SummerDesignDay, 35, 8, DefaultMultipliers, , Wetbulb, 26.3, , , , , 101200, 3, 270, No, No, No, ASHRAETau, , , 0.5, 2.05;
+ SizingPeriod:DesignDay,
+  Coast April 2% Condns WB=>MCDB, 4, 21, SummerDesignDay, 31.6, 8, DefaultMultipliers, , Wetbulb, 28, , , , , 101200, 3, 270, No, No, No, ASHRAETau, , , 0.5, 2.05;
+ SizingPeriod:DesignDay,
+  Coast May 2% Condns DB=>MCWB, 5, 21, SummerDesignDay, 34, 8, DefaultMultipliers, , Wetbulb, 26.6, , , , , 101200, 3, 270, No, No, No, ASHRAETau, , , 0.47, 2.15;
+ SizingPeriod:DesignDay,
+  Coast May 2% Condns WB=>MCDB, 5, 21, SummerDesignDay, 31.5, 8, DefaultMultipliers, , Wetbulb, 28.2, , , , , 101200, 3, 270, No, No, No, ASHRAETau, , , 0.47, 2.15;
+ SizingPeriod:DesignDay,
+  Coast June 2% Condns DB=>MCWB, 6, 21, SummerDesignDay, 33.3, 8, DefaultMultipliers, , Wetbulb, 26.4, , , , , 101200, 3, 270, No, No, No, ASHRAETau, , , 0.45, 2.2;
+ SizingPeriod:DesignDay,
+  Coast June 2% Condns WB=>MCDB, 6, 21, SummerDesignDay, 31, 8, DefaultMultipliers, , Wetbulb, 27.9, , , , , 101200, 3, 270, No, No, No, ASHRAETau, , , 0.45, 2.2;
+ SizingPeriod:DesignDay,
+  Coast July 2% Condns DB=>MCWB, 7, 21, SummerDesignDay, 33, 8, DefaultMultipliers, , Wetbulb, 26.2, , , , , 101200, 3, 270, No, No, No, ASHRAETau, , , 0.45, 2.2;
+ SizingPeriod:DesignDay,
+  Coast July 2% Condns WB=>MCDB, 7, 21, SummerDesignDay, 30.8, 8, DefaultMultipliers, , Wetbulb, 27.7, , , , , 101200, 3, 270, No, No, No, ASHRAETau, , , 0.45, 2.2;
+ SizingPeriod:DesignDay,
+  Coast August 2% Condns DB=>MCWB, 8, 21, SummerDesignDay, 33, 8, DefaultMultipliers, , Wetbulb, 26.2, , , , , 101200, 3, 270, No, No, No, ASHRAETau, , , 0.46, 2.15;
+ SizingPeriod:DesignDay,
+  Coast August 2% Condns WB=>MCDB, 8, 21, SummerDesignDay, 30.8, 8, DefaultMultipliers, , Wetbulb, 27.7, , , , , 101200, 3, 270, No, No, No, ASHRAETau, , , 0.46, 2.15;
+ SizingPeriod:DesignDay,
+  Coast September 2% Condns DB=>MCWB, 9, 21, SummerDesignDay, 32.9, 8, DefaultMultipliers, , Wetbulb, 26.2, , , , , 101200, 3, 270, No, No, No, ASHRAETau, , , 0.47, 2.1;
+ SizingPeriod:DesignDay,
+  Coast September 2% Condns WB=>MCDB, 9, 21, SummerDesignDay, 30.6, 8, DefaultMultipliers, , Wetbulb, 27.6, , , , , 101200, 3, 270, No, No, No, ASHRAETau, , , 0.47, 2.1;
+ SizingPeriod:DesignDay,
+  Coast October 2% Condns DB=>MCWB, 10, 21, SummerDesignDay, 32.9, 8, DefaultMultipliers, , Wetbulb, 26, , , , , 101200, 3, 270, No, No, No, ASHRAETau, , , 0.47, 2.1;
+ SizingPeriod:DesignDay,
+  Coast October 2% Condns WB=>MCDB, 10, 21, SummerDesignDay, 30.4, 8, DefaultMultipliers, , Wetbulb, 27.5, , , , , 101200, 3, 270, No, No, No, ASHRAETau, , , 0.47, 2.1;
+ SizingPeriod:DesignDay,
+  Coast November 2% Condns DB=>MCWB, 11, 21, SummerDesignDay, 32.6, 8, DefaultMultipliers, , Wetbulb, 25.8, , , , , 101200, 3, 270, No, No, No, ASHRAETau, , , 0.45, 2.2;
+ SizingPeriod:DesignDay,
+  Coast November 2% Condns WB=>MCDB, 11, 21, SummerDesignDay, 30, 8, DefaultMultipliers, , Wetbulb, 27.3, , , , , 101200, 3, 270, No, No, No, ASHRAETau, , , 0.45, 2.2;
+ SizingPeriod:DesignDay,
+  Coast December 2% Condns DB=>MCWB, 12, 21, SummerDesignDay, 32.6, 8, DefaultMultipliers, , Wetbulb, 25.2, , , , , 101200, 3, 270, No, No, No, ASHRAETau, , , 0.44, 2.25;
+ SizingPeriod:DesignDay,
+  Coast December 2% Condns WB=>MCDB, 12, 21, SummerDesignDay, 29.8, 8, DefaultMultipliers, , Wetbulb, 26.9, , , , , 101200, 3, 270, No, No, No, ASHRAETau, , , 0.44, 2.25;

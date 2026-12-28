@@ -133,10 +133,10 @@ vendor-vi	tests/vendor/vi{01..06}/doc*.pdf tests/vendor/vi{01..06}/expected.pack
 vendor-replay	tests/vendor/vi{01..06}/ingest.replay.json	recorded	PR	8.3
 midea-pack	tests/vendor/midea/*.pack.json tests/vendor/midea/*.hand.json	ref	PR	8.3
 mep-data-vendor	data/mep/vendor_{kinds,required,docs}.json	ref	PR	8.3
-loads-ld	tests/mep/loads/ld{01..04}/*	ref	partner	8.4
-mep-data-loads	data/mep/loads.json data/norms/sp-ru/mep/vent.json	ref	partner	8.4
+loads-ld	tests/mep/loads/ld{01..04}/*	ref	PR	8.4
+mep-data-loads	data/mep/{loads,climate,cooling_rooms}.json data/norms/sp-ru/mep/vent.json	ref	PR	8.4
 vrf-vs	tests/mep/vrf/vs{01..04}/*	ref	partner	8.5
-mep-data-select	data/mep/{cooling_rooms,idu_rules,placement}.json	ref	partner	8.5
+mep-data-select	data/mep/{idu_rules,placement}.json	ref	partner	8.5
 route-rt	tests/mep/route/rt{01..08}/*	ref	coder	8.6
 vrf-vn	tests/mep/vrf/vn{01..08}/*	ref	partner	8.6
 mep-data-route	data/mep/{levels,route,struct_zones,refrigerant}.json	ref	partner	8.6

@@ -145,8 +145,8 @@ fn area<'a>(spaces: impl IntoIterator<Item = &'a Value>) -> f64 {
 
 /// The house of the project in `root` for a screen: where it stands and what is asked of the
 /// user, its plot and its storeys, what the checks find, the variants of its plan, the heavy
-/// things in it, its analysis, the frame of its roof, its drawings, the files of its release and
-/// the last changes. The texts are in the language of the project.
+/// things in it, its analysis, the frame of its roof, its drawings, how much cooling it needs, the
+/// files of its release and the last changes. The texts are in the language of the project.
 pub fn house(root: &Path) -> Result<Value, CallError> {
     let model = model_of(root)?;
     let _lang = crate::lang::Scope::enter(crate::lang::of_project(&model));
@@ -191,6 +191,8 @@ pub fn house(root: &Path) -> Result<Value, CallError> {
         "sheets": sheets,
         // What the makers of equipment say, and what of it waits for the user (PR 8.3).
         "packs": crate::packs::packs(root, &model),
+        // How much cooling the rooms need (PR 8.4).
+        "cooling": worked.cooling.as_ref().map(|c| crate::cooling::shown_of(&model, c)),
         "files": files(root, &model, &worked)?,
         "changes": changes(root),
         // Whether a report on the soil is read and waits for what the user says to it.

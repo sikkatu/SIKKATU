@@ -306,6 +306,13 @@ fn frame_faces(p: &Project, w: &Wall, ends: [f64; 2]) -> Vec<Face> {
     out
 }
 
+/// The columns and the beams in the plane of a wall: along it from and to, and from their foot to
+/// their top over the floor of the storey. They may lie over each other.
+pub fn frame_in(p: &Project, w: &Wall) -> Vec<[f64; 4]> {
+    let faces = frame_faces(p, w, [0.0, w.length()]);
+    faces.into_iter().map(|f| f.at).collect()
+}
+
 /// How far along the wall `w` from its end `a` the point `q` is, and how far aside of its line.
 fn place(w: &Wall, along: [f64; 2], q: [f64; 2]) -> (f64, f64) {
     let (x, y) = (q[0] - w.a.0 .0 as f64, q[1] - w.a.1 .0 as f64);

@@ -14,6 +14,7 @@
 pub mod answer;
 pub mod brief;
 pub mod call;
+pub mod cooling;
 pub mod deleted;
 pub mod design;
 pub mod dispatch;

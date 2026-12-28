@@ -494,6 +494,9 @@
       ],
       "no-rafters": [
         "los cabrios del techo inclinado: todavía no se han calculado, ni se revisa el viento que levanta el techo"
+      ],
+      "no-cooling-loads": [
+        "cuánto enfriamiento necesitan los cuartos: nadie lo ha calculado todavía (mep.loads)"
       ]
     }
   },
@@ -1221,7 +1224,10 @@
     },
     "fall": "{pct} %"
   },
-  "mep_check": {"stale": "después de diseñarlas cambió: {list}", "parts": {"arch": "la planta de la casa", "struct": "la estructura y la cimentación", "lib": "los materiales, los tipos de muros y ventanas", "packs": "los datos de los fabricantes", "inputs": "los datos de entrada"}},
+  "mep_check": {"stale": "después de diseñarlas cambió: {list}", "inputs": {"inputs/local/climate.json": "el clima del terreno", "/site/north_angle_deg": "dónde queda el norte del terreno"},
+    "loads_guess": "se calcularon por superficie y no por el clima del terreno", "loads_stale": "después cambiaron la casa, el clima o los datos de entrada", "loads_taken": "se tomó lo habitual: {list}",
+    "taken": {"indoor": "temperatura y humedad en los cuartos", "people": "cuántas personas viven ahí", "walls": "de qué son los muros", "glass": "el vidrio de las ventanas", "roof_insulation": "aislante del techo", "roof_tone": "color del techo", "walls_tone": "color de los muros"},
+    "parts": {"arch": "la planta de la casa", "struct": "la estructura y la cimentación", "lib": "los materiales, los tipos de muros y ventanas", "packs": "los datos de los fabricantes", "inputs": "los datos de entrada"}},
   "mep": {
     "line": "{label}: {text}",
     "labels": {"what": "Qué es", "net": "Red", "room": "Cuarto", "under": "Nivel inferior", "axis": "Nivel", "size": "Medida", "length": "Longitud", "fall": "Pendiente", "joined": "Conectado", "open": "Sin conectar", "from": "Inicio", "to": "Fin", "consists": "Consta de", "charge": "Refrigerante por agregar", "host": "Dónde", "middle": "Centro", "serves": "Para", "sleeve": "Camisa", "pack": "Datos del fabricante", "locked": "Bloqueado", "made": "De dónde viene"},
@@ -1237,7 +1243,88 @@
     "level": {"ceiling_void": "sobre el plafón", "floor_layer": "en el firme del piso", "under_slab": "bajo la losa del piso", "riser": "tubo vertical", "niche": "en un nicho del muro"},
     "phrases": {"of_id": "{name} ({id})", "round": "⌀{d}", "wall": "pared {v}", "insulation": "aislamiento {v}", "fall": "al menos {v} por metro", "nothing": "sin conectar a nada", "consists": "{runs} tramos, {fittings} conexiones, {length} en total", "charge": "{kg} kg", "in_wall": "en el muro {id}", "in_slab": "en la losa {id}", "in_footing": "en la cimentación, {id}", "along_wall": "a {along} del inicio del muro, {z} sobre el piso", "along_beam": "a {along} del inicio de la contratrabe, nivel {z}", "in_plan": "x {x}, y {y} en la planta", "sleeve": "⌀{d}, pared {wall}, {length} de largo, {material}", "locked": "el programa no lo mueve", "made": "regla {rule}, línea {line} de la bitácora", "made_user": "lo pidió el usuario, línea {line} de la bitácora", "made_external": "el archivo se editó a mano, línea {line} de la bitácora"},
     "unusual": "{name}: {v} {unit}; lo usual es de {from} a {to} {unit}.",
-    "numbers": {"indoor_c": {"name": "Temperatura en los cuartos", "unit": "°C"}, "indoor_pct": {"name": "Humedad en los cuartos", "unit": "%"}, "tank_c": {"name": "Agua caliente en el tanque", "unit": "°C"}, "heat_h": {"name": "Calentamiento del tanque", "unit": "h"}, "inlet_kpa": {"name": "Presión del agua que entra", "unit": "kPa"}, "inlet_l_s": {"name": "Caudal del agua que entra", "unit": "litros por segundo"}, "install_c": {"name": "Temperatura al unir los tubos", "unit": "°C"}}
+    "numbers": {"indoor_c": {"name": "Temperatura en los cuartos", "unit": "°C"}, "indoor_pct": {"name": "Humedad en los cuartos", "unit": "%"}, "tank_c": {"name": "Agua caliente en el tanque", "unit": "°C"}, "heat_h": {"name": "Calentamiento del tanque", "unit": "h"}, "inlet_kpa": {"name": "Presión del agua que entra", "unit": "kPa"}, "inlet_l_s": {"name": "Caudal del agua que entra", "unit": "litros por segundo"}, "install_c": {"name": "Temperatura al unir los tubos", "unit": "°C"}, "window_u": {"name": "Calor que deja pasar la ventana", "unit": "W/(m²·K)"}, "window_shgc": {"name": "Parte del sol que deja entrar la ventana", "unit": "SHGC"}, "roof_mm": {"name": "Aislante del techo", "unit": "mm"}}
+  },
+  "cooling": {
+    "house": "La casa necesita {kw} kW de enfriamiento: es el calor de su peor hora, {when}, con {t} °C afuera.",
+    "damp": "De eso, {kw} kW es humedad del aire.",
+    "guess": "Cálculo rápido por superficie: la casa necesita unos {kw} kW de enfriamiento. El número exacto sale cuando se conoce el clima del terreno.",
+    "when": "{month}, {from}:00–{to}:00",
+    "humid": "{when}, día húmedo",
+    "months": [
+      "en enero",
+      "en febrero",
+      "en marzo",
+      "en abril",
+      "en mayo",
+      "en junio",
+      "en julio",
+      "en agosto",
+      "en septiembre",
+      "en octubre",
+      "en noviembre",
+      "en diciembre"
+    ],
+    "rooms": "Por cuarto: {list}.",
+    "rooms_each": "Por cuarto, cada uno en su peor hora: {list}.",
+    "and": "; ",
+    "item": "{name} {kw} kW",
+    "by": "De dónde viene el calor: {list}.",
+    "parts": {
+      "sun": "sol en las ventanas",
+      "glass": "calor a través del vidrio",
+      "walls": "muros",
+      "roof": "techo",
+      "floor": "piso",
+      "people": "personas",
+      "lamps": "lámparas",
+      "things": "aparatos y cocina",
+      "air": "aire de afuera",
+      "rooms": "cuartos vecinos"
+    },
+    "window": "La ventana que más sol deja entrar da {side}, {room}: {kw} kW.",
+    "sides": {
+      "n": "al norte",
+      "ne": "al noreste",
+      "e": "al este",
+      "se": "al sureste",
+      "s": "al sur",
+      "sw": "al suroeste",
+      "w": "al oeste",
+      "nw": "al noroeste"
+    },
+    "saves": "Qué reduciría la carga: {list}.",
+    "savings": {
+      "glass_solar": "vidrio con control solar, {kw} kW menos",
+      "roof_insulation": "{mm} mm de aislante en el techo, {kw} kW menos",
+      "light_roof": "techo claro, {kw} kW menos",
+      "wall_insulation": "{mm} mm de aislante por fuera de los muros, {kw} kW menos",
+      "light_walls": "muros claros, {kw} kW menos",
+      "all": "todo junto, {kw} kW menos"
+    },
+    "warm": "Sin aire acondicionado en un día de calor: {list}.",
+    "warmth": "{name} hasta {t} °C",
+    "taken": "Se tomó lo habitual mientras usted no diga otra cosa: {list}.",
+    "habits": {
+      "indoor": "{t} °C y {rh} % de humedad en los cuartos",
+      "people": "{n} personas en la casa",
+      "walls": "muros de {name}, {mm} mm",
+      "glass": "ventanas con {name}",
+      "roof_insulation": "{mm} mm de aislante en el techo",
+      "roof_tone": "techo ni claro ni oscuro",
+      "walls_tone": "muros ni claros ni oscuros"
+    },
+    "glass": {
+      "single": "un vidrio claro",
+      "single_tinted": "un vidrio entintado",
+      "single_mirror": "un vidrio reflejante",
+      "double": "dos vidrios claros",
+      "double_low_e": "dos vidrios, uno con capa que guarda el calor",
+      "double_solar": "dos vidrios con control solar",
+      "triple_low_e": "tres vidrios con capas que guardan el calor"
+    },
+    "climate": "Clima según la estación meteorológica {station}, a {km} km del terreno.",
+    "climate_only": "Clima según la estación meteorológica {station}."
   },
   "vendor": {
     "on_page": "{text} (pág. {page})",

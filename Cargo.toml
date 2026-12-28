@@ -59,8 +59,8 @@ debug = false
 
 # The generator of plans searches hundreds of thousands of states; its tests (a
 # thousand random briefs) and the operations that call it run in reasonable time only
-# optimized, also in a debug build; so does the search for the places of the bars of a
-# house. Optimization does not change a bit of the result.
+# optimized, also in a debug build; so do the search for the places of the bars of a
+# house and the balance of its heat. Optimization does not change a bit of the result.
 [profile.dev.package.sikkatu-plan]
 opt-level = 3
 
@@ -77,4 +77,10 @@ opt-level = 3
 opt-level = 3
 
 [profile.dev.package.sikkatu-model]
+opt-level = 3
+
+[profile.dev.package.sikkatu-mep]
+opt-level = 3
+
+[profile.dev.package.libm]
 opt-level = 3

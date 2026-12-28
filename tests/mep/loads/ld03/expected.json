@@ -1,0 +1,168 @@
+{
+ "station": "plain.ddy",
+ "house": {
+  "when": {
+   "month": 7,
+   "hour": 10
+  },
+  "sensible_w": 1110.7,
+  "latent_w": 192.2,
+  "parts": {
+   "sun": {
+    "sensible_w": 876.0,
+    "latent_w": 0.0
+   },
+   "glass": {
+    "sensible_w": 9.8,
+    "latent_w": 0.0
+   },
+   "walls": {
+    "sensible_w": 166.3,
+    "latent_w": 0.0
+   },
+   "roof": {
+    "sensible_w": 20.3,
+    "latent_w": 0.0
+   },
+   "floor": {
+    "sensible_w": -296.1,
+    "latent_w": 0.0
+   },
+   "people": {
+    "sensible_w": 126.4,
+    "latent_w": 94.0
+   },
+   "lamps": {
+    "sensible_w": 29.2,
+    "latent_w": 0.0
+   },
+   "things": {
+    "sensible_w": 100.4,
+    "latent_w": 6.4
+   },
+   "air": {
+    "sensible_w": 78.3,
+    "latent_w": 91.8
+   }
+  },
+  "total_w": 1302.9
+ },
+ "rooms": [
+  {
+   "name": "Living room",
+   "when": {
+    "month": 7,
+    "hour": 9
+   },
+   "sensible_w": 638.0,
+   "latent_w": 144.4,
+   "parts": {
+    "sun": {
+     "sensible_w": 602.0,
+     "latent_w": 0.0
+    },
+    "glass": {
+     "sensible_w": -5.3,
+     "latent_w": 0.0
+    },
+    "walls": {
+     "sensible_w": 101.8,
+     "latent_w": 0.0
+    },
+    "roof": {
+     "sensible_w": 10.8,
+     "latent_w": 0.0
+    },
+    "floor": {
+     "sensible_w": -277.6,
+     "latent_w": 0.0
+    },
+    "people": {
+     "sensible_w": 97.3,
+     "latent_w": 94.0
+    },
+    "lamps": {
+     "sensible_w": 19.0,
+     "latent_w": 0.0
+    },
+    "things": {
+     "sensible_w": 68.8,
+     "latent_w": 4.5
+    },
+    "air": {
+     "sensible_w": 21.1,
+     "latent_w": 45.9
+    }
+   },
+   "total_w": 782.4
+  },
+  {
+   "name": "Bedroom",
+   "when": {
+    "month": 7,
+    "hour": 14
+   },
+   "sensible_w": 646.9,
+   "latent_w": 47.9,
+   "parts": {
+    "sun": {
+     "sensible_w": 412.2,
+     "latent_w": 0.0
+    },
+    "glass": {
+     "sensible_w": 37.4,
+     "latent_w": 0.0
+    },
+    "walls": {
+     "sensible_w": 68.8,
+     "latent_w": 0.0
+    },
+    "roof": {
+     "sensible_w": 9.7,
+     "latent_w": 0.0
+    },
+    "floor": {
+     "sensible_w": -18.5,
+     "latent_w": 0.0
+    },
+    "people": {
+     "sensible_w": 21.2,
+     "latent_w": 0.0
+    },
+    "lamps": {
+     "sensible_w": 10.0,
+     "latent_w": 0.0
+    },
+    "things": {
+     "sensible_w": 32.4,
+     "latent_w": 2.0
+    },
+    "air": {
+     "sensible_w": 73.6,
+     "latent_w": 45.9
+    }
+   },
+   "total_w": 694.8
+  }
+ ],
+ "warm": [
+  {
+   "name": "Hall",
+   "most_c": 24.42
+  }
+ ],
+ "by_month_w": [
+  0,
+  0,
+  0,
+  391,
+  853,
+  1133,
+  1303,
+  1212,
+  687,
+  145,
+  0,
+  0
+ ]
+}

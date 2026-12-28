@@ -1,0 +1,353 @@
+{
+  "meta": {
+    "uuid": "00000000-0000-4000-8000-000000000001",
+    "title": "ld01",
+    "schema_version": "1.20.0",
+    "created_at": "2026-01-01T00:00:00Z",
+    "updated_at": "2026-01-01T00:00:00Z",
+    "engine_version": "0.0.0",
+    "norm_package": "sp-ru",
+    "next_id": {
+      "lvl": 2,
+      "mat": 3,
+      "opn": 2,
+      "otp": 2,
+      "spc": 2,
+      "wal": 5,
+      "wtp": 3
+    }
+  },
+  "site": {
+    "north_angle_deg": {
+      "value": 0,
+      "source": {
+        "kind": "user",
+        "op": 2,
+        "quote": "it never snows"
+      }
+    },
+    "snow": {
+      "value": {
+        "ground_kpa": 0
+      },
+      "source": {
+        "kind": "user",
+        "op": 2,
+        "quote": "it never snows"
+      }
+    }
+  },
+  "geology": {
+    "boreholes": [],
+    "piles": [],
+    "shallow": [],
+    "recommendations": []
+  },
+  "hazards": {},
+  "brief": {
+    "program": [],
+    "features": [],
+    "occupants": {
+      "value": 1,
+      "source": {
+        "kind": "user",
+        "op": 1,
+        "quote": "there are 1 of us"
+      }
+    },
+    "assumptions": [],
+    "open_questions": []
+  },
+  "levels": [
+    {
+      "id": "lvl-1",
+      "name": "Storey 1",
+      "elevation_mm": 0,
+      "height_mm": 3000,
+      "origin": {
+        "op": 1,
+        "rule": "external"
+      }
+    }
+  ],
+  "grid": [],
+  "lib": {
+    "materials": [
+      {
+        "id": "mat-2",
+        "kind": "masonry",
+        "grade": "Газобетонные блоки",
+        "norm_class": "masonry",
+        "density_kg_m3": 1000,
+        "lambda_w_mk": 0.18,
+        "origin": {
+          "op": 3,
+          "rule": "walls.set"
+        }
+      }
+    ],
+    "sections": [],
+    "wall_types": [
+      {
+        "id": "wtp-1",
+        "name": "Наружная стена 200",
+        "thickness_mm": 200,
+        "material": "mat-2",
+        "infill_gap": false,
+        "u_w_m2k": {
+          "value": 0.788,
+          "source": {
+            "kind": "derived",
+            "from": [
+              "/lib/materials",
+              "/lib/wall_types"
+            ]
+          }
+        },
+        "origin": {
+          "op": 3,
+          "rule": "walls.set"
+        }
+      }
+    ],
+    "opening_types": [
+      {
+        "id": "otp-1",
+        "name": "Door 900",
+        "kind": "door",
+        "width_mm": 900,
+        "height_mm": 2100,
+        "sill_mm": 0,
+        "material": "wood",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      }
+    ]
+  },
+  "arch": {
+    "spaces": [
+      {
+        "id": "spc-1",
+        "level": "lvl-1",
+        "kind": "storage",
+        "name": "Store",
+        "contour": [
+          [
+            0,
+            0
+          ],
+          [
+            5000,
+            0
+          ],
+          [
+            5000,
+            4000
+          ],
+          [
+            0,
+            4000
+          ]
+        ],
+        "net_area_m2": 18.24,
+        "open_sides": [],
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      }
+    ],
+    "walls": [
+      {
+        "id": "wal-1",
+        "level": "lvl-1",
+        "a": [
+          0,
+          0
+        ],
+        "b": [
+          5000,
+          0
+        ],
+        "type": "wtp-1",
+        "height_mm": 3000,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-2",
+        "level": "lvl-1",
+        "a": [
+          5000,
+          0
+        ],
+        "b": [
+          5000,
+          4000
+        ],
+        "type": "wtp-1",
+        "height_mm": 3000,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-3",
+        "level": "lvl-1",
+        "a": [
+          5000,
+          4000
+        ],
+        "b": [
+          0,
+          4000
+        ],
+        "type": "wtp-1",
+        "height_mm": 3000,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      },
+      {
+        "id": "wal-4",
+        "level": "lvl-1",
+        "a": [
+          0,
+          4000
+        ],
+        "b": [
+          0,
+          0
+        ],
+        "type": "wtp-1",
+        "height_mm": 3000,
+        "external": true,
+        "load_bearing": false,
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      }
+    ],
+    "openings": [
+      {
+        "id": "opn-1",
+        "host": "wal-3",
+        "kind": "door",
+        "offset_mm": 2000,
+        "width_mm": 900,
+        "sill_mm": 0,
+        "head_mm": 2100,
+        "type": "otp-1",
+        "origin": {
+          "op": 1,
+          "rule": "external"
+        }
+      }
+    ],
+    "stairs": [],
+    "roofs": []
+  },
+  "struct": {
+    "columns": [],
+    "beams": [],
+    "slabs": [],
+    "footings": [],
+    "piles": []
+  },
+  "loads": {
+    "cases": []
+  },
+  "design_settings": {
+    "wall_layers": {
+      "outer": {
+        "of": "aac",
+        "thickness_mm": 200
+      },
+      "source": {
+        "kind": "user",
+        "op": 3,
+        "quote": "aerated concrete"
+      }
+    }
+  },
+  "mep": {
+    "inputs": {
+      "indoor": {
+        "t_c": {
+          "value": 25,
+          "source": {
+            "kind": "user",
+            "op": 4,
+            "quote": "wine at 25 degrees, a black roof, white walls"
+          }
+        },
+        "rh_pct": {
+          "value": 50,
+          "source": {
+            "kind": "user",
+            "op": 4,
+            "quote": "wine at 25 degrees, a black roof, white walls"
+          }
+        }
+      },
+      "cool_rooms": [
+        {
+          "room": "spc-1",
+          "cool": {
+            "value": true,
+            "source": {
+              "kind": "user",
+              "op": 4,
+              "quote": "wine at 25 degrees, a black roof, white walls"
+            }
+          }
+        }
+      ],
+      "shell": {
+        "roof_insulation_mm": {
+          "value": 100,
+          "source": {
+            "kind": "user",
+            "op": 4,
+            "quote": "wine at 25 degrees, a black roof, white walls"
+          }
+        },
+        "roof": {
+          "value": "dark",
+          "source": {
+            "kind": "user",
+            "op": 4,
+            "quote": "wine at 25 degrees, a black roof, white walls"
+          }
+        },
+        "walls": {
+          "value": "light",
+          "source": {
+            "kind": "user",
+            "op": 4,
+            "quote": "wine at 25 degrees, a black roof, white walls"
+          }
+        }
+      }
+    },
+    "equipment": [],
+    "nets": [],
+    "segments": [],
+    "fittings": [],
+    "fixtures": [],
+    "openings": []
+  }
+}

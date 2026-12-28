@@ -7,7 +7,8 @@
 //! frame or on its loads, the checks that must find nothing at all: loads laid on a frame
 //! of an older plan would lie beside its beams (PR 4.3). `schema` is part of every row: a
 //! model whose schema fails feeds no operation. A check of a row that is not in the suite
-//! yet blocks nothing. The rows of the engineering systems arrive with phase 8.
+//! yet blocks nothing. The rows of the engineering systems arrive with phase 8; how much
+//! cooling the house needs keeps nothing back until something is designed by it (PR 8.4).
 
 use sikkatu_model::{sort_issues, Code, Issue, Project, Severity};
 
@@ -154,7 +155,8 @@ pub fn blocking(op: &str, run: &SuiteRun) -> Vec<Issue> {
         };
         for i in &r.issues {
             let error = i.severity == Severity::Error && !g.but.contains(&i.code);
-            let any = g.codes.contains(&i.code) || g.clean.contains(&r.check);
+            let guess = i.code == Code::MepLoadsPreliminary && !run.designed;
+            let any = g.codes.contains(&i.code) && !guess || g.clean.contains(&r.check);
             let stops = (needed && error) || any;
             if stops && !out.contains(i) {
                 out.push(i.clone());

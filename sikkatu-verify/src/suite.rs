@@ -26,7 +26,7 @@ use crate::contact::{BearingCheck, FloatingCheck, OverlapCheck, RelationsCheck};
 use crate::design::DesignCheck;
 use crate::export::ExportCheck;
 use crate::input::InputCheck;
-use crate::mep::StaleMepCheck;
+use crate::mep::{designed, LoadsCheck, MepInputCheck, StaleMepCheck};
 use crate::norms::NormDataCheck;
 use crate::packs::VendorCheck;
 use crate::plan::{PlanCheck, StalePlanCheck};
@@ -89,6 +89,8 @@ pub struct SuiteRun {
     /// Whether the house has building services: only then is it told what of them is not
     /// checked (PR 8.2).
     pub services: bool,
+    /// Whether they are designed, and not only spoken of (PR 8.4).
+    pub designed: bool,
     pub timing_ms: u64,
     /// The time of each check that ran, in their order (PR 4.7: the trace of a session).
     pub times: Vec<(&'static str, Duration)>,
@@ -174,6 +176,8 @@ impl Suite {
                 Box::new(BarsCheck),
                 Box::new(RaftersCheck),
                 Box::new(VendorCheck),
+                Box::new(MepInputCheck),
+                Box::new(LoadsCheck),
                 Box::new(StaleMepCheck),
                 Box::new(BriefCheck),
                 Box::new(ExportCheck),
@@ -209,7 +213,7 @@ impl Suite {
         let mut skipped = Vec::new();
         let mut times = Vec::new();
         let mut unsaid = Vec::new();
-        let mut services = false;
+        let (mut services, mut whole) = (false, false);
         let model_hash;
         match input {
             Input::Unreadable(issue) => {
@@ -238,11 +242,12 @@ impl Suite {
                     unsaid.push("things");
                 }
                 services = !model.mep.is_empty();
+                whole = designed(model);
                 let ctx = CheckCtx::new(model, rules, beside);
                 let mut blocked = false;
                 let of_house = |c: &dyn Check| match scope {
-                    Some(s) if s == c.scope() => c.asked(model),
-                    _ => c.concerns(model),
+                    Some(s) if s == c.scope() => c.asked(model) || c.has(&ctx),
+                    _ => c.concerns(model) || c.has(&ctx),
                 };
                 for c in selected.filter(|c| of_house(c.as_ref())) {
                     if blocked {
@@ -277,6 +282,7 @@ impl Suite {
             scope,
             unsaid,
             services,
+            designed: whole,
             timing_ms: start.elapsed().as_millis() as u64,
             times,
         }

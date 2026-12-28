@@ -494,6 +494,9 @@
       ],
       "no-rafters": [
         "the rafters of the pitched roof: they have not been worked out yet, and the wind that lifts the roof is not checked"
+      ],
+      "no-cooling-loads": [
+        "how much cooling the rooms need: nobody has reckoned it yet (mep.loads)"
       ]
     }
   },
@@ -1221,7 +1224,10 @@
     },
     "fall": "{pct} %"
   },
-  "mep_check": {"stale": "since they were designed these have changed: {list}", "parts": {"arch": "the plan of the house", "struct": "the frame and the foundation", "lib": "the materials, the types of walls and windows", "packs": "the data of the makers", "inputs": "what they are designed by"}},
+  "mep_check": {"stale": "since they were designed these have changed: {list}", "inputs": {"inputs/local/climate.json": "the climate of the plot", "/site/north_angle_deg": "where the north of the plot is"},
+    "loads_guess": "they are by floor area and not by the climate of the plot", "loads_stale": "the house, the climate or the inputs have changed since", "loads_taken": "taken as usual: {list}",
+    "taken": {"indoor": "temperature and humidity in the rooms", "people": "how many people live there", "walls": "what the walls are of", "glass": "the glass of the windows", "roof_insulation": "insulation of the roof", "roof_tone": "colour of the roof", "walls_tone": "colour of the walls"},
+    "parts": {"arch": "the plan of the house", "struct": "the frame and the foundation", "lib": "the materials, the types of walls and windows", "packs": "the data of the makers", "inputs": "what they are designed by"}},
   "mep": {
     "line": "{label}: {text}",
     "labels": {"what": "What it is", "net": "Net", "room": "Room", "under": "Underside at", "axis": "Level", "size": "Size", "length": "Length", "fall": "Fall", "joined": "Joined", "open": "Joined to nothing", "from": "From", "to": "To", "consists": "Made of", "charge": "Refrigerant to add", "host": "Where", "middle": "Its middle", "serves": "For", "sleeve": "Sleeve", "pack": "Data of the maker", "locked": "Locked", "made": "Made by"},
@@ -1237,7 +1243,88 @@
     "level": {"ceiling_void": "over the ceiling", "floor_layer": "in the screed of the floor", "under_slab": "under the floor slab", "riser": "riser", "niche": "in a niche of the wall"},
     "phrases": {"of_id": "{name} ({id})", "round": "⌀{d}", "wall": "wall {v}", "insulation": "insulation {v}", "fall": "at least {v} by the metre", "nothing": "joined to nothing", "consists": "{runs} runs, {fittings} fittings, {length} in all", "charge": "{kg} kg", "in_wall": "in the wall {id}", "in_slab": "in the slab {id}", "in_footing": "in the foundation, {id}", "along_wall": "{along} from the start of the wall, {z} over the floor", "along_beam": "{along} from the start of the grade beam, level {z}", "in_plan": "x {x}, y {y} of the plan", "sleeve": "⌀{d}, wall {wall}, {length} long, {material}", "locked": "no operation moves it", "made": "rule {rule}, line {line} of the journal", "made_user": "asked for by the user, line {line} of the journal", "made_external": "the file was edited by hand, line {line} of the journal"},
     "unusual": "{name}: {v} {unit}; usually it is {from} to {to} {unit}.",
-    "numbers": {"indoor_c": {"name": "Temperature in the rooms", "unit": "°C"}, "indoor_pct": {"name": "Humidity in the rooms", "unit": "%"}, "tank_c": {"name": "Hot water in the tank", "unit": "°C"}, "heat_h": {"name": "Heating up of the tank", "unit": "h"}, "inlet_kpa": {"name": "Pressure of the incoming water", "unit": "kPa"}, "inlet_l_s": {"name": "Flow of the incoming water", "unit": "litres a second"}, "install_c": {"name": "Temperature when the pipes are joined", "unit": "°C"}}
+    "numbers": {"indoor_c": {"name": "Temperature in the rooms", "unit": "°C"}, "indoor_pct": {"name": "Humidity in the rooms", "unit": "%"}, "tank_c": {"name": "Hot water in the tank", "unit": "°C"}, "heat_h": {"name": "Heating up of the tank", "unit": "h"}, "inlet_kpa": {"name": "Pressure of the incoming water", "unit": "kPa"}, "inlet_l_s": {"name": "Flow of the incoming water", "unit": "litres a second"}, "install_c": {"name": "Temperature when the pipes are joined", "unit": "°C"}, "window_u": {"name": "Heat a window lets through", "unit": "W/(m²·K)"}, "window_shgc": {"name": "Share of the sun a window lets in", "unit": "SHGC"}, "roof_mm": {"name": "Insulation of the roof", "unit": "mm"}}
+  },
+  "cooling": {
+    "house": "The house needs {kw} kW of cooling: that is the heat of its worst hour, {when}, with {t} °C outside.",
+    "damp": "Of that, {kw} kW is moisture in the air.",
+    "guess": "A guess by floor area: the house needs about {kw} kW of cooling. The exact number comes once the climate of the plot is known.",
+    "when": "{month}, {from}:00–{to}:00",
+    "humid": "{when}, a humid day",
+    "months": [
+      "in January",
+      "in February",
+      "in March",
+      "in April",
+      "in May",
+      "in June",
+      "in July",
+      "in August",
+      "in September",
+      "in October",
+      "in November",
+      "in December"
+    ],
+    "rooms": "By room: {list}.",
+    "rooms_each": "By room, each at its own worst hour: {list}.",
+    "and": "; ",
+    "item": "{name} {kw} kW",
+    "by": "Where the heat comes from: {list}.",
+    "parts": {
+      "sun": "sun in the windows",
+      "glass": "warmth through the glass",
+      "walls": "walls",
+      "roof": "roof",
+      "floor": "floor",
+      "people": "people",
+      "lamps": "lamps",
+      "things": "appliances and cooking",
+      "air": "outside air",
+      "rooms": "neighbouring rooms"
+    },
+    "window": "The window that lets in the most sun looks {side}, {room}: {kw} kW.",
+    "sides": {
+      "n": "north",
+      "ne": "north-east",
+      "e": "east",
+      "se": "south-east",
+      "s": "south",
+      "sw": "south-west",
+      "w": "west",
+      "nw": "north-west"
+    },
+    "saves": "What would lower it: {list}.",
+    "savings": {
+      "glass_solar": "sun-control glass by {kw} kW",
+      "roof_insulation": "{mm} mm of insulation in the roof by {kw} kW",
+      "light_roof": "a light roof by {kw} kW",
+      "wall_insulation": "{mm} mm of insulation outside the walls by {kw} kW",
+      "light_walls": "light walls by {kw} kW",
+      "all": "all of it by {kw} kW"
+    },
+    "warm": "Without cooling on a hot day: {list}.",
+    "warmth": "{name} up to {t} °C",
+    "taken": "Taken as usual until you say otherwise: {list}.",
+    "habits": {
+      "indoor": "{t} °C and {rh} % humidity in the rooms",
+      "people": "{n} people in the house",
+      "walls": "walls of {name}, {mm} mm",
+      "glass": "windows with {name}",
+      "roof_insulation": "{mm} mm of insulation in the roof",
+      "roof_tone": "a roof neither light nor dark",
+      "walls_tone": "walls neither light nor dark"
+    },
+    "glass": {
+      "single": "one clear pane",
+      "single_tinted": "one tinted pane",
+      "single_mirror": "one reflective pane",
+      "double": "two clear panes",
+      "double_low_e": "two panes, one with a heat-saving coating",
+      "double_solar": "two panes with sun control",
+      "triple_low_e": "three panes with heat-saving coatings"
+    },
+    "climate": "Climate by the weather station {station}, {km} km from the plot.",
+    "climate_only": "Climate by the weather station {station}."
   },
   "vendor": {
     "on_page": "{text} (p. {page})",
