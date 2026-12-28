@@ -4,8 +4,8 @@ Hosted Compute Agent
 Version: 20261207.648
 Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
 Build Date: 2026-12-07T12:11:09Z
-Worker ID: {69275655-57b4-4753-ac61-85bd65d91ed8}
-Region: westus3
+Worker ID: {ea8406c2-a0e9-4fe2-8eed-90c78711efb4}
+Region: westus
 Cloud: Azure
 ##[endgroup]
 ##[group]Operating System
@@ -35,7 +35,7 @@ with:
   name: operit-build
   merge-multiple: false
   repository: sikkatu/SIKKATU
-  run-id: 52286531787
+  run-id: 52321512172
 env:
   CARGO_TERM_COLOR: always
   CARGO_NET_RETRY: 10
@@ -45,12 +45,12 @@ env:
 ##[endgroup]
 Downloading single artifact
 Preparing to download the following artifacts:
-- operit-build (ID: 18047112694, Size: 72439670, Expected Digest: sha256:8c92968c373e57668d33ea9b22271cc74df01ecb9064c4bf57602b973b7ebfbc)
-Redirecting to blob download url: https://productionresultssa32.blob.core.windows.net/actions-results/2c0f61f4-ca92-87cb-9b46-f96e853dc9e3/workflow-job-run-a6e36a6d-f53e-5e2e-9aec-33fb5fe4d13f/artifacts/31509507ffdbc5d345698ff63311f3329d1f13eb5b03e5c578d8b0abba93cc4b.zip
+- operit-build (ID: 18061773435, Size: 72442050, Expected Digest: sha256:17f422c07ec4caf36d7f7b2b8469ed7b7a5ac56f92b1e2d26b7ccb4cccfa8e92)
+Redirecting to blob download url: https://productionresultssa10.blob.core.windows.net/actions-results/c90767b3-9bb5-8f58-b3c4-ff63e7618c9f/workflow-job-run-ca85cb97-4c43-574c-a25b-cb55cf27129b/artifacts/31509507ffdbc5d345698ff63311f3329d1f13eb5b03e5c578d8b0abba93cc4b.zip
 Starting download of artifact to: /home/runner/work/SIKKATU/SIKKATU
-(node:2045) [DEP0005] DeprecationWarning: Buffer() is deprecated due to security and usability issues. Please use the Buffer.alloc(), Buffer.allocUnsafe(), or Buffer.from() methods instead.
+(node:2205) [DEP0005] DeprecationWarning: Buffer() is deprecated due to security and usability issues. Please use the Buffer.alloc(), Buffer.allocUnsafe(), or Buffer.from() methods instead.
 (Use `node --trace-deprecation ...` to show where the warning was created)
-SHA256 digest of downloaded artifact is 8c92968c373e57668d33ea9b22271cc74df01ecb9064c4bf57602b973b7ebfbc
+SHA256 digest of downloaded artifact is 17f422c07ec4caf36d7f7b2b8469ed7b7a5ac56f92b1e2d26b7ccb4cccfa8e92
 Artifact download completed successfully.
 Total of 1 artifact(s) downloaded
 Download artifact has finished successfully
