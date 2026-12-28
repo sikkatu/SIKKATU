@@ -1,24 +1,24 @@
 # ci on main: success
 
-- commit: `273f910890dd7bdc4ae6cbf37b7a3a9d3bbd797e` Project status: PR 8.1 completed with PR 8.3
-- run: https://github.com/sikkatu/SIKKATU/actions/runs/52321511993 (attempt 1, event push)
-- written: 2026-12-28T15:39:36Z
+- commit: `8fb8e8c3b6c8b530941f195d73b7b4f0f03478da` PR 6.9 fix: remarks name the rooms, a refused material is told
+- run: https://github.com/sikkatu/SIKKATU/actions/runs/52363579466 (attempt 1, event push)
+- written: 2026-12-28T19:25:36Z
 
 | Job | Result | Minutes | Failed steps |
 | --- | --- | --- | --- |
-| spike-operit | success | 0.5 |  |
-| spike-geopdf | success | 4.7 |  |
-| spike-ifc | success | 0.6 |  |
-| test | success | 36 |  |
-| spike-suanpan | success | 1.3 |  |
+| test | success | 26.1 |  |
+| chain (ubuntu-22.04-arm, arm64) | success | 13.5 |  |
 | deny | success | 0.3 |  |
-| spike-dxf | success | 8.8 |  |
-| cad-lib (ubuntu-latest) | success | 9.1 |  |
-| chain (ubuntu-22.04-arm, arm64) | success | 9.8 |  |
-| arm64 | success | 19.1 |  |
-| chain (ubuntu-latest, amd64) | success | 18.3 |  |
-| cad-lib (ubuntu-22.04-arm) | success | 9.5 |  |
+| spike-ifc | success | 0.6 |  |
+| spike-geopdf | success | 4.8 |  |
 | advisories | success | 0.4 |  |
+| chain (ubuntu-latest, amd64) | success | 17.9 |  |
+| cad-lib (ubuntu-latest) | success | 7.1 |  |
+| cad-lib (ubuntu-22.04-arm) | success | 7 |  |
+| spike-suanpan | success | 1.6 |  |
+| spike-dxf | success | 8.2 |  |
+| arm64 | success | 18.8 |  |
+| spike-operit | success | 0.6 |  |
 
 Logs: `logs/<job>.log`, the last 3000 lines of each finished job.
 
