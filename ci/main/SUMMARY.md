@@ -1,24 +1,24 @@
 # ci on main: success
 
-- commit: `b9eef1783c02be170c113f1b8ab8eb740560016c` Project status: PR 5.4 completed, bearing and integrity, the roof in …
-- run: https://github.com/sikkatu/SIKKATU/actions/runs/52263410589 (attempt 1, event push)
-- written: 2026-12-28T09:32:55Z
+- commit: `f566e6b54668131ce9d8759dedce448790cace46` CI: eighteen crates and the makers' documents
+- run: https://github.com/sikkatu/SIKKATU/actions/runs/52286531688 (attempt 1, event push)
+- written: 2026-12-28T12:00:58Z
 
 | Job | Result | Minutes | Failed steps |
 | --- | --- | --- | --- |
-| arm64 | success | 18.6 |  |
+| arm64 | success | 18.7 |  |
 | deny | success | 0.3 |  |
-| spike-geopdf | success | 4.8 |  |
+| chain (ubuntu-22.04-arm, arm64) | success | 13.9 |  |
 | advisories | success | 0.3 |  |
-| spike-operit | success | 0.5 |  |
-| chain (ubuntu-latest, amd64) | success | 11.9 |  |
-| spike-dxf | success | 8.5 |  |
-| chain (ubuntu-22.04-arm, arm64) | success | 13.2 |  |
-| cad-lib (ubuntu-latest) | success | 7.5 |  |
-| cad-lib (ubuntu-22.04-arm) | success | 9.4 |  |
-| test | success | 21.6 |  |
-| spike-suanpan | success | 1.5 |  |
-| spike-ifc | success | 0.7 |  |
+| chain (ubuntu-latest, amd64) | success | 14.2 |  |
+| spike-dxf | success | 8.8 |  |
+| test | success | 25.5 |  |
+| spike-geopdf | success | 3.6 |  |
+| spike-ifc | success | 0.5 |  |
+| spike-suanpan | success | 2 |  |
+| cad-lib (ubuntu-latest) | success | 8.7 |  |
+| spike-operit | success | 0.4 |  |
+| cad-lib (ubuntu-22.04-arm) | success | 7.2 |  |
 
 Logs: `logs/<job>.log`, the last 3000 lines of each finished job.
 
