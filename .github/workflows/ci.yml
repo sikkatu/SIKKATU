@@ -67,8 +67,10 @@ jobs:
         run: cargo xtask sketch-golden
       - name: cargo xtask geology-golden (PR 3.9)
         run: cargo xtask geology-golden
-      - name: cargo xtask vendor-check (PR 8.3)
-        run: cargo xtask vendor-check
+      - name: cargo xtask vendor-check (PR 8.3) and mep-check (PR 8.4)
+        run: |
+          cargo xtask vendor-check
+          cargo xtask mep-check
       - name: cargo xtask section-check (PR 5.1) and design-golden (PR 5.2)
         run: |
           cargo xtask section-check
@@ -92,11 +94,11 @@ jobs:
           fi
       - name: Rust toolchain (from rust-toolchain.toml)
         run: rustup toolchain install
-      - name: the geometry, the checks, the brief, the generator, the frame, its loads, analysis and bars, the sheets, IFC, the makers' documents
+      - name: the geometry, the checks, the brief, the generator, the frame, its loads, analysis and bars, the sheets, IFC, the makers' documents, the cooling loads
         run: |
           cargo test --locked -p sikkatu-geom -p sikkatu-verify -p sikkatu-brief \
             -p sikkatu-plan -p sikkatu-struct -p sikkatu-solve -p sikkatu-design -p sikkatu-docs \
-            -p sikkatu-ifc -p sikkatu-vendor
+            -p sikkatu-ifc -p sikkatu-vendor -p sikkatu-mep
       - name: the dialogues
         run: cargo test --locked -p sikkatu-agent --test chat
       - name: golden files
@@ -106,6 +108,7 @@ jobs:
           done
           cargo xtask section-check
           cargo xtask vendor-check
+          cargo xtask mep-check
 
   # Houses taken the whole way, from the words of the client to what their piles carry and to the
   # bars of their columns and beams (PR 5.2), with the checks to be made before an analysis is
