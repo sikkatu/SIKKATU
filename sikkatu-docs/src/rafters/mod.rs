@@ -227,6 +227,7 @@ fn first(h: &House, names: &[(String, String)], lists: &[Table]) -> Result<Page,
         .map(|(n, t)| vec![n.clone(), t.clone()])
         .collect();
     list.of_sheets = true;
+    let list = list.fitted();
     list.draw(&mut paper, [top[0], top[1] - y - used - 6.0]);
     let mut down = y;
     for t in lists {

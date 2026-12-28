@@ -1,31 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Sheets on paper (PR 6.9), to print them, or to send them to whoever builds. The core of
-//! SikkatuCAD makes a PDF of each of them (`sikkatu_verify::cad::print`): here is what it is given
-//! ([`for_print`]), and how several of them become one file ([`joined`]).
+//! SikkatuCAD makes a PDF of each of them (`sikkatu_verify::cad::print`), in letters as wide as
+//! [`crate::paper::wide`] has them; here several of them become one file.
 
 use pdf_oxide::editor::DocumentEditor;
-
-/// So much closer letters stand on paper than the font has them.
-const CLOSER: &str = "0.88";
-
-/// The sheet `dxf` for the core of SikkatuCAD. It prints in DejaVu Sans, whose letters are a tenth
-/// wider than those of Tahoma that the sheets are made for: in a row of a table, or beside
-/// another text, there would be no room for them.
-pub fn for_print(dxf: &str) -> String {
-    let mut out = String::with_capacity(dxf.len() * 9 / 8);
-    let mut lines = dxf.lines();
-    let mut is_text = false;
-    while let (Some(code), Some(value)) = (lines.next(), lines.next()) {
-        out.extend([code, "\n", value, "\n"]);
-        match code.trim() {
-            "0" => is_text = value.trim() == "TEXT",
-            // The width of its letters goes with their height.
-            "40" if is_text => out.extend([" 41\n", CLOSER, "\n"]),
-            _ => {}
-        }
-    }
-    out
-}
 
 /// The pages of `all`, one after another, as one document that is called `title`.
 pub fn joined(all: &[Vec<u8>], title: &str) -> Result<Vec<u8>, String> {
@@ -43,7 +21,6 @@ pub fn joined(all: &[Vec<u8>], title: &str) -> Result<Vec<u8>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::paper::{Paper, Stand};
 
     #[test]
     fn several_become_one() {
@@ -61,21 +38,5 @@ mod tests {
         let mut read = DocumentEditor::from_bytes(all).unwrap();
         assert_eq!(read.title().unwrap().as_deref(), Some(title));
         assert!(joined(&[], title).is_err());
-    }
-
-    #[test]
-    fn letters_stand_closer_on_paper() {
-        let mut p = Paper::new(1.0).unwrap();
-        p.text("one", [0.0; 2], 2.5, Stand::Left, "TEXT");
-        p.text("two", [0.0, 9.0], 2.5, Stand::Middle, "TEXT");
-        let dxf = String::from_utf8(p.bytes().unwrap()).unwrap();
-        let print = for_print(&dxf);
-        assert_eq!(print.matches("\n 41\n0.88\n").count(), 2);
-        let texts = |t: &str| crate::legible::texts(t.as_bytes());
-        assert_eq!(texts(&print), texts(&dxf));
-        assert_eq!(
-            print.replace(" 41\n0.88\n", "").lines().count(),
-            dxf.lines().count()
-        );
     }
 }

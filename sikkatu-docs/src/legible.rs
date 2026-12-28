@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Whether a sheet can be read by one who builds from it. Its DXF is taken the way any CAD takes
 //! it, group by group, with nothing of what the sheet was drawn by: two texts at one place, a
-//! text or a line beyond the frame or on the title block are named, and so is a dimension that
-//! says another length than there is between its two points, or that ends at nothing drawn.
+//! text that goes over a line of a table, a text or a line beyond the frame or on the title block
+//! are named, and so is a dimension that says another length than there is between its two points,
+//! or that ends at nothing drawn.
 //!
 //! `cargo xtask chain` asks it about every drawing of a release, and the tests about the sheets
 //! of roofs of any shape.
@@ -305,6 +306,20 @@ pub fn faults(dxf: &[u8]) -> Vec<String> {
             }
         }
     }
+    let of_tables = |e: &&Entity| e.kind == "LINE" && e.layer() == "TITLE";
+    let of_tables: Vec<[P2; 2]> = all
+        .iter()
+        .filter(of_tables)
+        .map(|e| about(&e.points()))
+        .collect();
+    for (e, room) in &texts {
+        let [lo, hi] = about(room);
+        let over = |[a, b]: &[P2; 2]| (0..2).all(|c| lo[c] + least < b[c] && a[c] < hi[c] - least);
+        if of_tables.iter().any(over) {
+            let text = e.text(1).unwrap_or_default();
+            out.push(format!("\"{text}\" goes over a line of a table"));
+        }
+    }
     out.extend(untrue(&all));
     out
 }
@@ -401,6 +416,30 @@ mod tests {
         let text = "0\nSECTION\n2\nENTITIES\n0\nDIMENSION\n42\n35\n13\n0\n23\n0\n14\n100\n24\n0\n";
         let all = format!("{text}0\nLINE\n8\nTIMBER\n10\n0\n20\n0\n11\n100\n21\n0\n0\nEOF\n");
         assert_eq!(untrue(&shown(&all)), ["35 measures 100"]);
+    }
+
+    /// A cell 20 mm wide: "a word" is 11.7 mm wide with letters of 2.5 mm, and a Russian one of
+    /// six letters 14.1, for so wide are they in SikkatuCAD (PR 5.4).
+    #[test]
+    fn a_text_keeps_to_its_cell() {
+        let ink = crate::paper::Ink::Seen;
+        let cell = |text: &str, from: f64| {
+            sheet(|p| {
+                for x in [1000.0, 1200.0] {
+                    p.line([x, 1000.0], [x, 1050.0], "TITLE", ink);
+                }
+                for y in [1000.0, 1050.0] {
+                    p.line([1000.0, y], [1200.0, y], "TITLE", ink);
+                }
+                p.text(text, [1000.0 + from, 1010.0], 2.5, Stand::Left, "TEXT");
+            })
+        };
+        assert!(cell("a word", 80.0).is_empty());
+        let over = |t: &str| vec![format!("\"{t}\" goes over a line of a table")];
+        assert_eq!(cell("a word", 95.0), over("a word"));
+        let wide = "\u{448}\u{438}\u{440}\u{438}\u{43d}\u{430}";
+        assert!(cell(wide, 55.0).is_empty());
+        assert_eq!(cell(wide, 65.0), over(wide));
     }
 
     #[test]

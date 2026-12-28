@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! What the far edge of the landing of a U-shaped stair rests on (PR 4.9). The landing goes into
-//! the wall there and lies on it, where it is a wall of blocks or bricks so thick that enough of
-//! it is left behind the landing. A panel made in a factory comes when the frame stands and has no
-//! room for a landing, and a thin wall would be cut through: there the landing ends at the face of
-//! the wall, and its edge has to be held by something of its own.
+//! What a stair is poured of, and what the far edge of the landing of a U-shaped one rests on
+//! (PR 4.9). The landing goes into the wall there and lies on it, where it is a wall of blocks or
+//! bricks so thick that enough of it is left behind the landing. A panel made in a factory comes
+//! when the frame stands and has no room for a landing, and a thin wall would be cut through:
+//! there the landing ends at the face of the wall, and its edge has to be held by something of its
+//! own.
 //!
 //! That are two posts (PR 5.4), one under each end of the edge, their faces those of the landing.
 //! They go down to the floor under the stair: to a slab, to the raft, to a cap, or to the grade
@@ -18,8 +19,8 @@ use sikkatu_geom::{Location, Poly, Pt};
 use crate::catalog::{flights, STAIR_BEARING_MM, STAIR_WAIST_MM, STAIR_WALL_LEAST_MM};
 use crate::facade::type_of;
 use crate::{
-    Footing, FootingKind, FtgId, GrdId, MaterialKind, Node, Project, SecId, Stair, StairKind,
-    StairStart, StrId, Wall, Xy,
+    Footing, FootingKind, FtgId, GrdId, Material, MaterialKind, Node, Project, SecId, Slab, Stair,
+    StairKind, StairStart, StrId, Wall, Xy,
 };
 
 /// The side of a post under a landing: the least there is for one that is poured on the site.
@@ -55,6 +56,17 @@ impl Edge {
             _ => 0,
         }
     }
+}
+
+/// The concrete of a stair with its landings and posts: it is poured with the floor it leads to
+/// and is of the same.
+pub fn concrete<'a>(p: &'a Project, s: &Stair) -> Option<&'a Material> {
+    let slabs = &p.structure.slabs;
+    let of = |at: &dyn Fn(&Slab) -> bool| slabs.iter().find(|q| at(q));
+    let floor = of(&|q| q.level == s.to && q.holes.contains(&s.id));
+    let floor = floor.or_else(|| of(&|q| q.level == s.to));
+    let id = &floor.or(slabs.first())?.material;
+    p.lib.materials.iter().find(|m| &m.id == id)
 }
 
 /// The far edge of a landing.

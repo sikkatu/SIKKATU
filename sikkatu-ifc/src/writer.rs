@@ -2317,6 +2317,9 @@ impl<'p> Writer<'p> {
             Some(body),
         );
         self.skt_element(s.id.as_str(), s.origin.as_ref(), e);
+        if let Some(m) = landing::concrete(self.p, s) {
+            self.associate_material(&m.id, e);
+        }
         self.common(
             CommonSet::new(
                 "Pset_StairCommon",

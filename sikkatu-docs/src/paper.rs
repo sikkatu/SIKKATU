@@ -294,72 +294,168 @@ pub const TITLE_ROW: f64 = 1.6;
 /// A space no line breaks at: it stands between a number and what it counts.
 const NO_BREAK: char = '\u{a0}';
 
-/// How wide a text is, by the height of its capitals; letters of Tahoma, a little more.
+/// How wide letters are, in hundredths of the height of a capital: those from the space to `~`, from
+/// the space no line breaks at to `\u{ff}`, the Russian ones from the first to the last, and the Thai
+/// ones with their marks, which take no room. SikkatuCAD draws and prints with these fonts, DejaVu
+/// Sans and Noto Sans Thai, and next to no letter of Tahoma, which other programs take, is wider.
+const LATIN: [u8; 95] = [
+    44, 55, 63, 115, 87, 130, 107, 38, 54, 54, 69, 115, 44, 49, 44, 46, 87, 87, 87, 87, 87, 87, 87,
+    87, 87, 87, 46, 46, 115, 115, 115, 73, 137, 94, 94, 96, 106, 87, 79, 106, 103, 40, 40, 90, 76,
+    118, 103, 108, 83, 108, 95, 87, 84, 100, 94, 136, 94, 84, 94, 54, 46, 54, 115, 69, 69, 84, 87,
+    75, 87, 84, 48, 87, 87, 38, 38, 79, 38, 134, 87, 84, 87, 87, 56, 71, 54, 87, 81, 112, 81, 81,
+    72, 87, 46, 87, 115,
+];
+const ACCENTS: [u8; 96] = [
+    44, 55, 87, 87, 87, 87, 46, 69, 69, 137, 65, 84, 115, 49, 137, 69, 69, 115, 55, 55, 69, 87, 87,
+    44, 69, 55, 65, 84, 133, 133, 133, 73, 94, 94, 94, 94, 94, 94, 134, 96, 87, 87, 87, 87, 40, 40,
+    40, 40, 106, 103, 108, 108, 108, 108, 108, 115, 108, 100, 100, 100, 100, 84, 83, 86, 84, 84,
+    84, 84, 84, 84, 135, 75, 84, 84, 84, 84, 38, 38, 38, 38, 84, 87, 84, 84, 84, 84, 84, 115, 84,
+    87, 87, 87, 87, 81, 87, 81,
+];
+const RUSSIAN: [u8; 64] = [
+    94, 94, 94, 84, 107, 87, 148, 88, 103, 103, 97, 103, 118, 103, 108, 103, 83, 96, 84, 84, 118,
+    94, 106, 94, 147, 150, 114, 121, 94, 96, 148, 95, 84, 85, 81, 72, 95, 84, 124, 73, 89, 89, 83,
+    88, 103, 90, 84, 90, 87, 75, 80, 81, 117, 81, 93, 81, 126, 129, 97, 108, 81, 75, 115, 83,
+];
+const THAI: [u8; 91] = [
+    82, 75, 75, 84, 85, 82, 74, 73, 83, 75, 76, 124, 125, 83, 83, 75, 86, 124, 125, 84, 87, 83, 84,
+    75, 84, 83, 83, 89, 89, 95, 94, 83, 84, 81, 67, 83, 78, 83, 67, 86, 88, 78, 81, 92, 79, 77, 71,
+    46, 0, 56, 56, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 80, 40, 78, 42, 40, 42, 56, 82, 0, 0, 0, 0, 0,
+    0, 0, 0, 82, 78, 75, 84, 77, 74, 74, 71, 99, 78, 69, 105, 120,
+];
+
+/// How wide a text is, by the height of its capitals.
 pub fn wide(text: &str) -> f64 {
-    let one = |c: char| -> f64 {
+    let hundredths = |c: char| -> u32 {
+        let at = |from: char, of: &[u8]| u32::from(of[(c as u32 - from as u32) as usize]);
         match c {
-            'i' | 'l' | 'j' | 'I' | '.' | ',' | ':' | ';' | '\'' | '|' | '!' | '(' | ')' | '['
-            | ']' | ' ' | NO_BREAK | '/' | '\u{b0}' => 0.46,
-            'f' | 't' | 'r' | '-' | '\u{433}' => 0.56,
-            'm' | 'w' | 'M' | 'W' | '%' | '@' | '\u{436}' | '\u{448}' | '\u{449}' | '\u{44e}'
-            | '\u{444}' | '\u{416}' | '\u{428}' | '\u{429}' | '\u{42e}' | '\u{424}' | '\u{43c}'
-            | '\u{41c}' | '\u{44b}' | '\u{2014}' => 1.05,
-            // Marks over and under the letters of Thai take no room.
-            '\u{e31}' | '\u{e34}'..='\u{e3a}' | '\u{e47}'..='\u{e4e}' => 0.0,
-            c if c.is_uppercase() => 0.9,
-            c if (c as u32) >= 0x2e80 => 1.4,
-            _ => 0.78,
+            ' '..='~' => at(' ', &LATIN),
+            NO_BREAK..='\u{ff}' => at(NO_BREAK, &ACCENTS),
+            '\u{410}'..='\u{44f}' => at('\u{410}', &RUSSIAN),
+            '\u{e01}'..='\u{e5b}' => at('\u{e01}', &THAI),
+            '\u{2192}' | '\u{2212}' | '\u{2264}' | '\u{2265}' => 115,
+            '\u{2014}' | '\u{2026}' | '\u{2116}' => 143,
+            c if (c as u32) >= 0x2e80 => 140,
+            c if c.is_uppercase() => 108,
+            _ => 87,
         }
     };
-    text.chars().map(one).sum()
+    f64::from(text.chars().map(hundredths).sum::<u32>()) / 100.0
 }
 
-/// A word in pieces no wider than that where it is of Thai letters: Thai writes many words as
-/// one. A mark over or under a letter stays with it.
+/// Whether `c` is a letter of Chinese or a mark between them.
+fn is_han(c: char) -> bool {
+    c as u32 >= 0x2e80
+}
+
+/// The marks of Chinese no line begins with, and those none ends with.
+const CLOSING: &str = "\u{3001}\u{3002}\u{3009}\u{300b}\u{300d}\u{300f}\u{3011}\u{3015}\u{ff01}\u{ff05}\u{ff09}\u{ff0c}\u{ff0e}\u{ff1a}\u{ff1b}\u{ff1f}";
+const OPENING: &str = "\u{3008}\u{300a}\u{300c}\u{300e}\u{3010}\u{3014}\u{ff08}";
+
+/// A word in the pieces a line may end between. Thai and Chinese have no spaces between words: a
+/// Chinese one is parted anywhere, a Thai one only where it is wider than `room`, and what Thai
+/// writes over, under, before and after a letter stays with it. Other words stay whole.
 fn pieces(word: &str, room: f64) -> Vec<String> {
-    let mut out = vec![String::new()];
+    let han = word.chars().any(is_han);
+    if !han && wide(word) <= room {
+        return vec![word.to_string()];
+    }
+    let before = |c: char| ('\u{e40}'..='\u{e44}').contains(&c);
+    let mut parts: Vec<String> = Vec::new();
     for c in word.chars() {
-        let own = wide(&c.to_string());
-        let full = out
-            .last()
-            .is_some_and(|w| !w.is_empty() && wide(w) + own > room);
-        if full && own > 0.0 && ('\u{e00}'..='\u{e7f}').contains(&c) {
-            out.push(String::new());
+        let last = parts.last().and_then(|p| p.chars().last());
+        let begins = ('\u{e01}'..='\u{e2e}').contains(&c)
+            || before(c)
+            || is_han(c) && !CLOSING.contains(c)
+            || last.is_some_and(is_han) && c.is_alphanumeric();
+        let held = last.is_some_and(|l| before(l) || OPENING.contains(l));
+        match parts.last_mut() {
+            Some(p) if held || !begins => p.push(c),
+            _ => parts.push(c.to_string()),
         }
-        if let Some(last) = out.last_mut() {
-            last.push(c);
+    }
+    if han {
+        return parts;
+    }
+    let mut out: Vec<String> = Vec::new();
+    for p in parts {
+        match out.last_mut() {
+            Some(o) if wide(o) + wide(&p) <= room => o.push_str(&p),
+            _ => out.push(p),
         }
     }
     out
+}
+
+/// The units no line parts from the number before them.
+const UNITS: [&str; 14] = [
+    "mm",
+    "m",
+    "kg",
+    "kN",
+    "kPa",
+    "%",
+    "\u{43c}\u{43c}",
+    "\u{43c}",
+    "\u{43a}\u{433}",
+    "\u{43a}\u{41d}",
+    "\u{43a}\u{41f}\u{430}",
+    "\u{e21}\u{e21}",
+    "\u{e21}",
+    "\u{e01}\u{e01}",
+];
+
+/// `text` with a space no line breaks at between every number and its unit.
+fn with_units(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut all = text.split(' ').peekable();
+    while let Some(word) = all.next() {
+        out.push_str(word);
+        let Some(next) = all.peek() else { break };
+        let own = |c: &char| (c.is_alphabetic() || *c == '%') && !is_han(*c);
+        let unit: String = next.chars().take_while(own).collect();
+        let number = word.ends_with(|c: char| c.is_ascii_digit());
+        let kept = number && UNITS.contains(&unit.as_str());
+        out.push(if kept { NO_BREAK } else { ' ' });
+    }
+    out
+}
+
+/// The words of a text, parted by its spaces.
+fn words(text: &str) -> impl Iterator<Item = &str> {
+    let all = text.split(|c: char| c.is_whitespace() && c != NO_BREAK);
+    all.filter(|w| !w.is_empty())
 }
 
 /// A text in lines no wider than `room` heights of its capitals.
 pub fn lines(text: &str, room: f64) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     let mut line = String::new();
-    let apart = !text.contains(' ');
-    // Chinese has no spaces: it breaks anywhere.
-    let words: Vec<String> = if apart {
-        text.chars().map(String::from).collect()
-    } else {
-        let all = text.split(|c: char| c.is_whitespace() && c != NO_BREAK);
-        let all = all.filter(|w| !w.is_empty());
-        all.flat_map(|w| pieces(w, room)).collect()
-    };
-    for word in words {
-        let space = if line.is_empty() || apart { "" } else { " " };
-        if !line.is_empty() && wide(&line) + wide(space) + wide(&word) > room {
-            out.push(std::mem::take(&mut line));
-            line.push_str(&word);
-        } else {
-            line.push_str(space);
-            line.push_str(&word);
+    for word in words(&with_units(text)) {
+        for (i, piece) in pieces(word, room).iter().enumerate() {
+            let space = if line.is_empty() || i > 0 { "" } else { " " };
+            if !line.is_empty() && wide(&line) + wide(space) + wide(piece) > room {
+                out.push(std::mem::take(&mut line));
+                line.push_str(piece);
+            } else {
+                line.push_str(space);
+                line.push_str(piece);
+            }
         }
     }
     if !line.is_empty() {
         out.push(line);
     }
     out
+}
+
+/// How wide a column of a table is at least for a text in it, by the height of its capitals: as
+/// its longest word. A Thai one is parted when it is longer than most words are.
+pub fn longest(text: &str) -> f64 {
+    const MOST: f64 = 8.0;
+    let text = with_units(text);
+    let all = words(&text).flat_map(|w| pieces(w, MOST));
+    all.map(|w| wide(&w)).fold(0.0, f64::max)
 }
 
 /// The room on a drawing that is taken by words, and the lines words keep off where they can: a
@@ -1369,19 +1465,75 @@ mod tests {
         assert!(layers().layers.iter().any(|l| l.name == "HATCH-CUT"));
     }
 
+    /// Measured with the fonts SikkatuCAD draws with, by another program (fontTools).
+    #[test]
+    fn letters_are_as_wide_as_in_sikkatucad() {
+        for (text, long) in [
+            ("Rafter RA1, 50\u{d7}150", 13.81),
+            ("Tama\u{f1}o de la l\u{e1}mina, \u{bf}cu\u{e1}l?", 19.63),
+            (
+                "\u{41c}\u{430}\u{441}\u{441}\u{430},\u{a0}\u{43a}\u{433} 12\u{b0}",
+                9.66,
+            ),
+            (
+                "\u{e08}\u{e33}\u{e19}\u{e27}\u{e19}\u{e02}\u{e2d}\u{e07}",
+                5.92,
+            ),
+        ] {
+            assert!((wide(text) - long).abs() < 0.05, "{text}: {}", wide(text));
+        }
+    }
+
     #[test]
     fn a_text_breaks_where_it_is_too_wide() {
         let rows = lines("one two three four", wide("one two") + 0.1);
         assert_eq!(rows, ["one two", "three", "four"]);
-        assert_eq!(lines("\u{4e00}\u{4e01}\u{4e03}", 3.0).len(), 2);
         // Not between a number and what it counts.
         let rows = lines("one 2\u{a0}three", wide("one 2") + 0.1);
         assert_eq!(rows, ["one", "2\u{a0}three"]);
-        // A word that is too long by itself, but no mark goes without its letter.
-        let long = "\u{e15}\u{e31}\u{e14}\u{e1b}\u{e25}\u{e32}\u{e22}";
-        let rows = lines(&format!("one {long}"), 3.2);
+        let rows = lines("one of 300 mm, two", wide("one of 300") + 0.1);
+        assert_eq!(rows, ["one of", "300\u{a0}mm,", "two"]);
+        let rows = lines("one 20 %\u{3002}", wide("one 20") + 0.1);
+        assert_eq!(rows, ["one", "20\u{a0}%\u{3002}"]);
+        // Nor inside a word, though it stands alone and is too long.
+        assert_eq!(lines("gusset", 3.0), ["gusset"]);
+        assert_eq!(longest("a gusset"), wide("gusset"));
+    }
+
+    /// Chinese has no spaces and breaks between any two letters, but no line begins with a comma or
+    /// ends with a bracket that opens.
+    #[test]
+    fn chinese_breaks_between_its_letters() {
+        let two = "\u{4e00}\u{4e01}";
+        let rows = |text: &str| lines(text, 2.9);
+        assert_eq!(rows("\u{4e00}\u{4e01}\u{4e03}"), [two, "\u{4e03}"]);
+        let comma = rows("\u{4e00}\u{4e01}\u{ff0c}\u{4e03}");
+        assert_eq!(comma, ["\u{4e00}", "\u{4e01}\u{ff0c}", "\u{4e03}"]);
+        let opens = rows("\u{4e00}\u{ff08}\u{4e01}\u{4e03}");
+        assert_eq!(opens, ["\u{4e00}", "\u{ff08}\u{4e01}", "\u{4e03}"]);
+        // With a space in it too, and a mark of Latin letters stays whole.
+        assert_eq!(
+            rows("\u{4e00}\u{4e01}RA1 \u{4e03}"),
+            [two, "RA1", "\u{4e03}"]
+        );
+    }
+
+    /// Thai has none between its words either: a word too long by itself is parted, but nothing
+    /// that is written over, under, before or after a letter goes without it.
+    #[test]
+    fn thai_keeps_its_vowels_with_their_letters() {
+        let long = "\u{e15}\u{e31}\u{e14}\u{e1b}\u{e25}\u{e32}\u{e22}\u{e40}\u{e2a}\u{e32}";
+        let rows = lines(&format!("one {long}"), 3.4);
         assert_eq!(rows.concat(), format!("one{long}"));
-        assert_eq!(rows[1], "\u{e15}\u{e31}\u{e14}\u{e1b}\u{e25}");
+        let [a, b, c] = &rows[1..] else {
+            panic!("{rows:?}")
+        };
+        assert_eq!(a, "\u{e15}\u{e31}\u{e14}\u{e1b}");
+        assert_eq!(b, "\u{e25}\u{e32}\u{e22}");
+        assert_eq!(c, "\u{e40}\u{e2a}\u{e32}");
+        // One that has room in a line of its own is not.
+        let rows = lines(&format!("one {long}"), wide(long) + 0.1);
+        assert_eq!(rows, ["one", long]);
     }
 
     #[test]

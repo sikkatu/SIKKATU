@@ -18,7 +18,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 
 use serde_json::{json, Value};
-use sikkatu_docs::pdf::{for_print, joined};
+use sikkatu_docs::pdf::joined;
 use sikkatu_ifc::guid;
 use sikkatu_model::loads_file::{MODEL_LOADS, VERSION};
 use sikkatu_model::results_file::MODEL_RESULTS;
@@ -205,8 +205,8 @@ impl Solids {
         let [from, to] = ["sheet.dxf", "sheet.pdf"].map(|name| self.dir.join(name));
         let mut pages = Vec::new();
         for s in sheets.all.iter().filter(|s| wanted(&s.head.number)) {
-            let sheet = fs::read_to_string(file_of(root, &s.path)).map_err(internal)?;
-            fs::write(&from, for_print(&sheet)).map_err(internal)?;
+            let sheet = fs::read(file_of(root, &s.path)).map_err(internal)?;
+            fs::write(&from, sheet).map_err(internal)?;
             let title = format!("{} {}", s.head.number, s.head.title);
             let (paper, scale) = s.paper;
             print(&from, &to, &title, paper, scale).map_err(internal)?;

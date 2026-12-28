@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Tables on the sheets of a roof: lines and texts, as drawings have them.
 
-use crate::paper::{lines, style, wide, Ink, Paper, Stand, P2};
+use crate::paper::{lines, longest, style, wide, Ink, Paper, Stand, P2};
 
 /// A table: its name over it, its columns with their widths in millimetres of paper, its rows.
 pub struct Table {
@@ -45,7 +45,7 @@ impl Table {
         }
     }
 
-    /// Without the columns nothing stands in.
+    /// Without the columns nothing stands in, each as wide as it has to be ([`Table::fitted`]).
     pub fn trimmed(mut self) -> Table {
         let some = |i: usize| self.rows.iter().any(|r| !r[i].is_empty());
         let keep: Vec<bool> = (0..self.columns.len()).map(some).collect();
@@ -54,6 +54,33 @@ impl Table {
         for r in &mut self.rows {
             let mut own = keep.iter();
             r.retain(|_| own.next() == Some(&true));
+        }
+        self.fitted()
+    }
+
+    /// With no column narrower than the longest word in it: what one needs more is taken from the
+    /// columns that have the most to spare, and where these have too little the table grows.
+    pub fn fitted(mut self) -> Table {
+        let high = style().letters_mm.usual;
+        let need = |(i, c): (usize, &Column)| {
+            let cells = self.rows.iter().map(|r| r[i].as_str());
+            let all = cells.chain([c.head.as_str()]).map(longest);
+            all.fold(0.0, f64::max) * high + 2.0 * GAP
+        };
+        let need: Vec<f64> = self.columns.iter().enumerate().map(need).collect();
+        const LEAST: f64 = 1e-6;
+        for i in 0..need.len() {
+            let mut more = (need[i] - self.columns[i].wide).max(0.0);
+            self.columns[i].wide += more;
+            while more > LEAST {
+                let spare = |k: usize| self.columns[k].wide - need[k];
+                let most = (0..need.len()).max_by(|a, b| spare(*a).total_cmp(&spare(*b)));
+                let Some((k, room)) = most.map(|k| (k, spare(k))).filter(|s| s.1 > LEAST) else {
+                    break;
+                };
+                self.columns[k].wide -= room.min(more);
+                more -= room.min(more);
+            }
         }
         self
     }
@@ -216,4 +243,33 @@ pub fn fits<'a>(cells: impl Iterator<Item = &'a String>, least: f64) -> f64 {
     let high = style().letters_mm.usual;
     let most = cells.map(|t| wide(t) * high + 2.0 * GAP + 0.6);
     most.fold(least, f64::max)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A column takes the room its longest word needs from the others, first from the one with the
+    /// most to spare; where these have too little, the table grows.
+    #[test]
+    fn a_column_is_as_wide_as_its_longest_word() {
+        let words = ["reinforcement of a slab", "a gusset", "c"];
+        let of = |sizes: [f64; 3]| {
+            let mut t = Table::new("a".into(), &sizes.map(|w| ("n".into(), w, false)));
+            t.rows = vec![words.map(String::from).to_vec()];
+            let wide = |t: &Table| t.columns.iter().map(|c| c.wide).collect::<Vec<f64>>();
+            wide(&t.fitted())
+        };
+        let need = ["reinforcement", "gusset", "n"];
+        let need = need.map(|w| wide(w) * style().letters_mm.usual + 2.0 * GAP);
+        assert_eq!(of([40.0, 30.0, 20.0]), [40.0, 30.0, 20.0]);
+        let [a, b, c] = of([10.0, 20.0, 20.0])[..] else {
+            panic!("three columns")
+        };
+        assert_eq!(a, need[0]);
+        assert!((c - need[2]).abs() < 1e-6 && b > need[1] && b < 20.0);
+        assert!((a + b + c - 50.0).abs() < 1e-6);
+        let all = of([10.0, 5.0, 5.0]);
+        assert!(all.iter().zip(need).all(|(a, b)| (a - b).abs() < 1e-6));
+    }
 }

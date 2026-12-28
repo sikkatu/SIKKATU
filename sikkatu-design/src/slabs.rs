@@ -107,7 +107,7 @@ impl<'a> Slabs<'a> {
         let plates = plates(p, forces, acts, norms, tie, over)?;
         let raft = plates.iter().any(|q| q.raft);
         Ok(Slabs {
-            flights: of_stairs(p, norms, &plates),
+            flights: of_stairs(p, norms),
             ground: if raft { None } else { ground(p) },
             plates,
         })
@@ -341,12 +341,8 @@ fn ground(p: &Project) -> Option<Ground> {
 }
 
 /// The flights of the stairs of a house with what they must take.
-fn of_stairs<'a>(p: &'a Project, norms: &dyn NormPackage, plates: &[Plate<'a>]) -> Vec<Flight<'a>> {
+fn of_stairs<'a>(p: &'a Project, norms: &dyn NormPackage) -> Vec<Flight<'a>> {
     let frame = &practice().spacer_mm;
-    let concrete = plates
-        .iter()
-        .find(|q| !q.raft)
-        .map(|q| q.slabs[0].body.concrete);
     let of = |s: &'a sikkatu_model::Stair| -> Option<Flight<'a>> {
         let level = |id| {
             p.levels
@@ -370,13 +366,10 @@ fn of_stairs<'a>(p: &'a Project, norms: &dyn NormPackage, plates: &[Plate<'a>]) 
         let waist = STAIR_WAIST_MM as f64;
         // By the square metre of the plan, kPa: the waist straight down and the steps on it,
         // the finish, and those who walk there.
-        let material = p.lib.materials.iter().find(|m| {
-            m.kind == sikkatu_model::MaterialKind::Concrete
-                && Some(m.norm_class.as_str()) == concrete
-        });
-        let density = material.map_or(2500.0, |m| m.density_kg_m3.0);
+        let material = sikkatu_model::landing::concrete(p, s)?;
         let g = sikkatu_norms::weights::G;
-        let own = density * g * 1e-6 * (waist + step / 2.0) + weights().stair.kpa();
+        let own =
+            material.density_kg_m3.0 * g * 1e-6 * (waist + step / 2.0) + weights().stair.kpa();
         let people = norms.floor_load(RoomKind::Stair).map_or(0.0, |q| q.q_kpa);
         let cases = norms.load_cases();
         let (fixed, moving) = (&cases[1], &cases[3]);
@@ -396,7 +389,7 @@ fn of_stairs<'a>(p: &'a Project, norms: &dyn NormPackage, plates: &[Plate<'a>]) 
             id: &s.id,
             body: Body {
                 h: waist / long,
-                concrete: concrete?,
+                concrete: &material.norm_class,
                 under: frame.frame,
                 over: Over::Concrete(frame.frame),
                 least_pct: 0.0,

@@ -976,6 +976,31 @@ fn the_layers_of_a_wall_are_bodies_of_their_own() {
     assert!((u - walls.u_w_m2k()).abs() < 0.006, "{u}");
 }
 
+/// A stair is of the concrete of the floor it leads to (PR 5.4): without a material a program
+/// that counts the concrete of the file does not know that the stair is of any.
+#[test]
+fn a_stair_is_of_the_concrete_of_its_floor() {
+    for (name, floor) in [("house-a", "slb-1"), ("house-b", "slb-1")] {
+        let p = sample(name);
+        let m = build(&p, &IfcOptions::default()).unwrap();
+        let of = |tag: &str| {
+            let named = |e: &(ifc::EntityId, &ifc::Entity)| e.1.text(2) == Some(tag);
+            let own = m.iter().find(named).unwrap().0;
+            let mut all = m.iter().map(|e| e.1);
+            let tied = all.find(|e| {
+                &*e.type_name == "IFCRELASSOCIATESMATERIAL"
+                    && refs_of(e.attribute(4)).contains(&own)
+            });
+            let material = refs_of(tied.unwrap().attribute(5))[0];
+            let e = m.get(material).unwrap();
+            assert_eq!(&*e.type_name, "IFCMATERIAL", "{name} {tag}");
+            (material, e.text(2).map(str::to_string))
+        };
+        assert_eq!(of("str-1"), of(floor), "{name}");
+        assert_eq!(of("str-1").1.as_deref(), Some("concrete"), "{name}");
+    }
+}
+
 /// The landing of the stair of `house-a` with outside walls of panels stands on two posts (PR
 /// 5.4): they are bodies of the stair, from the top of the grade beam under the wall, 100 mm under
 /// the floor, up to under the landing. The ledges under them are bodies of the beam, as deep as it.
