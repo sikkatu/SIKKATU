@@ -4,7 +4,7 @@ Hosted Compute Agent
 Version: 20261207.648
 Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
 Build Date: 2026-12-07T12:11:09Z
-Worker ID: {9a247f41-d307-47dd-8270-563b6b23e2b2}
+Worker ID: {f91273ac-c9fe-4e0d-8456-81fab803abe9}
 Region: eastus
 Cloud: Azure
 ##[endgroup]
@@ -56,7 +56,7 @@ Working directory is '/home/runner/work/SIKKATU/SIKKATU'
 [command]/usr/bin/git version
 git version 2.56.1
 ##[endgroup]
-Temporarily overriding HOME='/home/runner/work/_temp/5574f4f5-7443-4af3-ba8f-d96f13e877a9' before making global git config changes
+Temporarily overriding HOME='/home/runner/work/_temp/2c747177-97e8-49e5-be00-9595d9d303e9' before making global git config changes
 Adding repository directory to the temporary git global config as a safe directory
 [command]/usr/bin/git config --global --add safe.directory /home/runner/work/SIKKATU/SIKKATU
 Deleting the contents of '/home/runner/work/SIKKATU/SIKKATU'
@@ -91,9 +91,9 @@ Initialized empty Git repository in /home/runner/work/SIKKATU/SIKKATU/.git/
 [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
 ##[endgroup]
 ##[group]Fetching the repository
-[command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +8fb8e8c3b6c8b530941f195d73b7b4f0f03478da:refs/remotes/origin/main
+[command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +7a78397fab01276f93f97f129af566df50256c29:refs/remotes/origin/main
 From https://github.com/sikkatu/SIKKATU
- * [new ref]         8fb8e8c3b6c8b530941f195d73b7b4f0f03478da -> origin/main
+ * [new ref]         7a78397fab01276f93f97f129af566df50256c29 -> origin/main
 ##[endgroup]
 ##[group]Determining the checkout info
 ##[endgroup]
@@ -105,7 +105,7 @@ Switched to a new branch 'main'
 branch 'main' set up to track 'origin/main'.
 ##[endgroup]
 [command]/usr/bin/git log -1 --format=%H
-8fb8e8c3b6c8b530941f195d73b7b4f0f03478da
+7a78397fab01276f93f97f129af566df50256c29
 ##[group]Run rustup toolchain install
 rustup toolchain install
 shell: /usr/bin/bash -e {0}
@@ -141,7 +141,7 @@ licenses ok, sources ok
 Post job cleanup.
 [command]/usr/bin/git version
 git version 2.56.1
-Temporarily overriding HOME='/home/runner/work/_temp/2edbc4be-356d-438f-b298-ee2a345ac9c8' before making global git config changes
+Temporarily overriding HOME='/home/runner/work/_temp/3a217710-01a4-4727-b4fe-7ab6a13e1651' before making global git config changes
 Adding repository directory to the temporary git global config as a safe directory
 [command]/usr/bin/git config --global --add safe.directory /home/runner/work/SIKKATU/SIKKATU
 [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
