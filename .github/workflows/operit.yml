@@ -6,8 +6,8 @@
 # The build of the newest commit of main is always at the same address,
 #   https://github.com/sikkatu/SIKKATU/releases/download/operit/sikkatu.toolpkg
 # in the prerelease `operit`, whose files each run replaces and whose tag it moves to its commit.
-# Beside it are the program by itself (sikkatu-linux-arm64.gz), the tools of the package alone
-# (sikkatu.js) and the sha256 of all three.
+# Beside it are the program by itself (sikkatu-linux-arm64.gz), the tools of its two packages alone
+# (sikkatu.js, sikkatu_services.js) and the sha256 of all of them.
 # Before that the package is tried: its scripts against the program (xtask/tests/operit_run.rs),
 # then the program out of the archive, asked by another HTTP client (cargo xtask http-smoke), and
 # asked for a picture of a house: since PR 6.10 it carries the core of SikkatuCAD, which draws it.
@@ -130,7 +130,8 @@ jobs:
             echo "How to install it: [docs/operit.md](https://github.com/$GH_REPO/blob/main/docs/operit.md)."
             echo
             echo "Version 0.0.$GITHUB_RUN_NUMBER, for Linux on ARM64, built from commit $GITHUB_SHA by"
-            echo "\`.github/workflows/operit.yml\`. A house it designs is a draft for a licensed engineer to check."
+            echo "\`.github/workflows/operit.yml\`. What it makes is a draft: it takes the place of neither the"
+            echo "permits nor the signatures the law of your country asks for."
           } > "$RUNNER_TEMP/notes.md"
           if gh release view operit > /dev/null 2>&1; then
             gh release edit operit --notes-file "$RUNNER_TEMP/notes.md"
@@ -138,7 +139,8 @@ jobs:
             gh release create operit --prerelease --title "Sikkatu for Operit" \
               --notes-file "$RUNNER_TEMP/notes.md"
           fi
-          gh release upload operit --clobber sikkatu.toolpkg sikkatu.js sikkatu-linux-arm64.gz SHA256SUMS
+          gh release upload operit --clobber sikkatu.toolpkg sikkatu.js sikkatu_services.js \
+            sikkatu-linux-arm64.gz SHA256SUMS
           # The token of a run may not move a tag over a change of the workflows.
           gh api -X PATCH "repos/$GH_REPO/git/refs/tags/operit" -f sha="$GITHUB_SHA" -F force=true > /dev/null ||
             echo "::warning title=operit::the tag operit stays where it was; the notes name the commit"

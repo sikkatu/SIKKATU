@@ -46,9 +46,9 @@ jobs:
           SIKKATU_FAILPOINT=after-log-append cargo test -p sikkatu-ops --locked crash_recovery
           SIKKATU_FAILPOINT=during-log-append cargo test -p sikkatu-ops --locked torn_tail
           SIKKATU_FAILPOINT=during-out-swap cargo test -p sikkatu-ops --locked export_swap_crash
-      - name: cargo metadata - seventeen sikkatu-* crates and xtask
+      - name: cargo metadata - eighteen sikkatu-* crates and xtask
         run: |
-          test "$(cargo metadata --no-deps --format-version 1 | jq '.packages | length')" = 18
+          test "$(cargo metadata --no-deps --format-version 1 | jq '.packages | length')" = 19
       - name: cargo xtask schema --check
         run: cargo xtask schema --check
       - name: cargo xtask refs-check
@@ -67,6 +67,8 @@ jobs:
         run: cargo xtask sketch-golden
       - name: cargo xtask geology-golden (PR 3.9)
         run: cargo xtask geology-golden
+      - name: cargo xtask vendor-check (PR 8.3)
+        run: cargo xtask vendor-check
       - name: cargo xtask section-check (PR 5.1) and design-golden (PR 5.2)
         run: |
           cargo xtask section-check
@@ -90,11 +92,11 @@ jobs:
           fi
       - name: Rust toolchain (from rust-toolchain.toml)
         run: rustup toolchain install
-      - name: the geometry, the checks, the brief, the generator, the frame, its loads, analysis and bars, the sheets, IFC
+      - name: the geometry, the checks, the brief, the generator, the frame, its loads, analysis and bars, the sheets, IFC, the makers' documents
         run: |
           cargo test --locked -p sikkatu-geom -p sikkatu-verify -p sikkatu-brief \
             -p sikkatu-plan -p sikkatu-struct -p sikkatu-solve -p sikkatu-design -p sikkatu-docs \
-            -p sikkatu-ifc
+            -p sikkatu-ifc -p sikkatu-vendor
       - name: the dialogues
         run: cargo test --locked -p sikkatu-agent --test chat
       - name: golden files
@@ -103,10 +105,11 @@ jobs:
             cargo xtask "$g-golden"
           done
           cargo xtask section-check
+          cargo xtask vendor-check
 
   # Houses taken the whole way, from the words of the client to what their piles carry and to the
-  # bars of their columns and beams (PR 5.2), with the checks an engineer makes before he believes
-  # an analysis (PR 4.6). The numbers of each house
+  # bars of their columns and beams (PR 5.2), with the checks to be made before an analysis is
+  # believed (PR 4.6). The numbers of each house
   # must be those of tests/solve/houses.tsv on both machines; the seconds and the memory of
   # every step go to ci-evidence (chain.md).
   chain:
