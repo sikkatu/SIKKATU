@@ -4,8 +4,8 @@ Hosted Compute Agent
 Version: 20261207.648
 Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
 Build Date: 2026-12-07T12:11:09Z
-Worker ID: {8e41fcd2-20de-4f85-9bc7-31c642e26399}
-Region: northcentralus
+Worker ID: {69275655-57b4-4753-ac61-85bd65d91ed8}
+Region: westus3
 Cloud: Azure
 ##[endgroup]
 ##[group]Operating System
@@ -35,7 +35,7 @@ with:
   name: operit-build
   merge-multiple: false
   repository: sikkatu/SIKKATU
-  run-id: 52263410553
+  run-id: 52286531787
 env:
   CARGO_TERM_COLOR: always
   CARGO_NET_RETRY: 10
@@ -45,12 +45,12 @@ env:
 ##[endgroup]
 Downloading single artifact
 Preparing to download the following artifacts:
-- operit-build (ID: 18037474715, Size: 69416524, Expected Digest: sha256:b6cecbed21004a7cbd9307a57ecfd9502654745c3deb6db8117a932ba375754a)
-Redirecting to blob download url: https://productionresultssa15.blob.core.windows.net/actions-results/14293ab7-fd3f-8003-b7b4-ae72083fcdaf/workflow-job-run-85118474-bd9d-5ae7-bd8a-022da7bb6070/artifacts/31509507ffdbc5d345698ff63311f3329d1f13eb5b03e5c578d8b0abba93cc4b.zip
+- operit-build (ID: 18047112694, Size: 72439670, Expected Digest: sha256:8c92968c373e57668d33ea9b22271cc74df01ecb9064c4bf57602b973b7ebfbc)
+Redirecting to blob download url: https://productionresultssa32.blob.core.windows.net/actions-results/2c0f61f4-ca92-87cb-9b46-f96e853dc9e3/workflow-job-run-a6e36a6d-f53e-5e2e-9aec-33fb5fe4d13f/artifacts/31509507ffdbc5d345698ff63311f3329d1f13eb5b03e5c578d8b0abba93cc4b.zip
 Starting download of artifact to: /home/runner/work/SIKKATU/SIKKATU
-(node:1985) [DEP0005] DeprecationWarning: Buffer() is deprecated due to security and usability issues. Please use the Buffer.alloc(), Buffer.allocUnsafe(), or Buffer.from() methods instead.
+(node:2045) [DEP0005] DeprecationWarning: Buffer() is deprecated due to security and usability issues. Please use the Buffer.alloc(), Buffer.allocUnsafe(), or Buffer.from() methods instead.
 (Use `node --trace-deprecation ...` to show where the warning was created)
-SHA256 digest of downloaded artifact is b6cecbed21004a7cbd9307a57ecfd9502654745c3deb6db8117a932ba375754a
+SHA256 digest of downloaded artifact is 8c92968c373e57668d33ea9b22271cc74df01ecb9064c4bf57602b973b7ebfbc
 Artifact download completed successfully.
 Total of 1 artifact(s) downloaded
 Download artifact has finished successfully
@@ -61,7 +61,8 @@ sha256sum -c SHA256SUMS
   echo "How to install it: [docs/operit.md](https://github.com/$GH_REPO/blob/main/docs/operit.md)."
   echo
   echo "Version 0.0.$GITHUB_RUN_NUMBER, for Linux on ARM64, built from commit $GITHUB_SHA by"
-  echo "\`.github/workflows/operit.yml\`. A house it designs is a draft for a licensed engineer to check."
+  echo "\`.github/workflows/operit.yml\`. What it makes is a draft: it takes the place of neither the"
+  echo "permits nor the signatures the law of your country asks for."
 } > "$RUNNER_TEMP/notes.md"
 if gh release view operit > /dev/null 2>&1; then
   gh release edit operit --notes-file "$RUNNER_TEMP/notes.md"
@@ -69,7 +70,8 @@ else
   gh release create operit --prerelease --title "Sikkatu for Operit" \
     --notes-file "$RUNNER_TEMP/notes.md"
 fi
-gh release upload operit --clobber sikkatu.toolpkg sikkatu.js sikkatu-linux-arm64.gz SHA256SUMS
+gh release upload operit --clobber sikkatu.toolpkg sikkatu.js sikkatu_services.js \
+  sikkatu-linux-arm64.gz SHA256SUMS
 # The token of a run may not move a tag over a change of the workflows.
 gh api -X PATCH "repos/$GH_REPO/git/refs/tags/operit" -f sha="$GITHUB_SHA" -F force=true > /dev/null ||
   echo "::warning title=operit::the tag operit stays where it was; the notes name the commit"
@@ -84,5 +86,6 @@ env:
 sikkatu-linux-arm64.gz: OK
 sikkatu.js: OK
 sikkatu.toolpkg: OK
+sikkatu_services.js: OK
 https://github.com/sikkatu/SIKKATU/releases/tag/operit
 Cleaning up orphan processes

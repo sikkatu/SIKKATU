@@ -1,12 +1,12 @@
 # operit on main: success
 
-- commit: `b9eef1783c02be170c113f1b8ab8eb740560016c` Project status: PR 5.4 completed, bearing and integrity, the roof in …
-- run: https://github.com/sikkatu/SIKKATU/actions/runs/52263410553 (attempt 1, event push)
-- written: 2026-12-28T09:33:12Z
+- commit: `f566e6b54668131ce9d8759dedce448790cace46` CI: eighteen crates and the makers' documents
+- run: https://github.com/sikkatu/SIKKATU/actions/runs/52286531787 (attempt 1, event push)
+- written: 2026-12-28T11:58:04Z
 
 | Job | Result | Minutes | Failed steps |
 | --- | --- | --- | --- |
-| package | success | 21.6 |  |
+| package | success | 22.5 |  |
 | release | success | 0.2 |  |
 
 Logs: `logs/<job>.log`, the last 3000 lines of each finished job.
